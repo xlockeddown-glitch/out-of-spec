@@ -69,11 +69,12 @@ const SETTLING_STANDARDS: Array[String] = ["humidity_generator", "pressure_contr
 ## more [ASSUMPTION: the design gives no size; these are its paid-job bonus,
 ## 10 % and 20 %]. `giver_line`: the giver has a line for it. `xp` is section
 ## 7.2's XP multiplier for the action; Thread the Spool and Torque to Spec use
-## it (xp_factor).
+## it (xp_factor). `job_bonus` is the share of a paid job's credits a calibration
+## done for it adds [PLACEHOLDER], job_bonus().
 const GRADES: Array[Dictionary] = [
-	{ "from": 95, "name": "Reference", "residual": 0.4, "xp": 1.5, "quest_bonus": 0.2, "giver_line": true },
-	{ "from": 80, "name": "Fine", "residual": 0.6, "xp": 1.3, "quest_bonus": 0.1, "giver_line": false },
-	{ "from": 60, "name": "Good", "residual": 0.8, "xp": 1.15, "quest_bonus": 0.0, "giver_line": false },
+	{ "from": 95, "name": "Reference", "residual": 0.4, "xp": 1.5, "quest_bonus": 0.2, "job_bonus": 0.2, "giver_line": true },
+	{ "from": 80, "name": "Fine", "residual": 0.6, "xp": 1.3, "quest_bonus": 0.1, "job_bonus": 0.1, "giver_line": false },
+	{ "from": 60, "name": "Good", "residual": 0.8, "xp": 1.15, "quest_bonus": 0.0, "job_bonus": 0.0, "giver_line": false },
 ]
 const STANDARD_GRADE: String = "Standard"
 
@@ -188,6 +189,35 @@ static func quest_bonus(score: int) -> float:
 		if score >= int(grade["from"]):
 			return float(grade["quest_bonus"])
 	return 0.0
+
+
+## The share of a paid job's credits a calibration played to this score adds
+## [PLACEHOLDER: 10 % at Fine, 20 % at Reference]: 0.0 under Fine.
+static func job_bonus(score: int) -> float:
+	for grade: Dictionary in GRADES:
+		if score >= int(grade["from"]):
+			return float(grade["job_bonus"])
+	return 0.0
+
+
+## The names a cal record's `grade` may hold: every grade over Standard.
+static func grade_names() -> Array[String]:
+	var names: Array[String] = []
+	for grade: Dictionary in GRADES:
+		names.append(str(grade["name"]))
+	return names
+
+
+## "Grade: Fine" for a record (or certificate) that has a grade, else "".
+static func grade_line(record: Dictionary) -> String:
+	var grade: String = str(record.get("grade", ""))
+	return "Grade: %s" % grade if grade != "" else ""
+
+
+## Whether a calibration by this hand is one a score counts for: never a
+## robot's (no one played) or the manager's.
+static func counts_for(performed_by: String, robot_id: String) -> bool:
+	return robot_id == "" and performed_by != MANAGER
 
 
 ## Whether the quest's giver has a line for this score (Reference).
@@ -319,6 +349,7 @@ static func arm(farm: Node, instrument_id: String, score: int) -> void:
 	var hold: bool = game_for(farm, instrument_id) == HOLD_THE_READING
 	sensor.next_residual_scale = 1.0 if hold else residual_factor(score)
 	sensor.next_operator_scale = operator_factor(score) if hold else 1.0
+	sensor.next_score = score
 
 
 static func disarm(farm: Node, instrument_id: String) -> void:
@@ -326,6 +357,7 @@ static func disarm(farm: Node, instrument_id: String) -> void:
 	if sensor != null:
 		sensor.next_residual_scale = 1.0
 		sensor.next_operator_scale = 1.0
+		sensor.next_score = SKIPPED
 
 
 ## How much of the sweet spot's widening (section 7.3) this player's skill has,

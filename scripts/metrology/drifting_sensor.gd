@@ -104,6 +104,10 @@ var next_residual_scale: float = 1.0
 ## uncertainty, then 1.0 again: the score of Hold the Reading played for it
 ## (MinigameScore, GameState.calibrate). Not saved.
 var next_operator_scale: float = 1.0
+## The counted score of the mini-game played for the next calibration, then
+## MinigameScore.SKIPPED (-1) again: its grade multiplies that calibration's XP
+## and is written on its record (GameState.calibrate). Not saved.
+var next_score: int = -1
 
 var _sign: float = 1.0
 var _rng := RandomNumberGenerator.new()

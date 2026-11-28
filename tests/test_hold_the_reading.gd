@@ -669,11 +669,18 @@ func test_a_better_score_scales_the_operators_term_and_nothing_else() -> String:
 		# no lab level, nothing else.
 		var differences := PackedStringArray()
 		_differences(plain["farm"], scored["farm"], "farm", differences)
+		# Since 2026-11-28 a graded score also multiplies the calibration's XP and
+		# puts its grade on the row (tests/test_grade_rewards.gd): the XP and
+		# counts it moves, and "grade", are not what this test is about.
+		var stated: int = 0
 		for path: String in differences:
-			if not (path.ends_with("/standard_uncertainty") or path.ends_with("/tur")):
+			if path.ends_with("/standard_uncertainty") or path.ends_with("/tur"):
+				stated += 1
+			elif not (path.ends_with("/grade") or path.begins_with("farm/player_skill_xp") or path.begins_with("farm/farm_skill_xp")
+					or path.begins_with("farm/lab_xp") or path.begins_with("farm/action_counts")):
 				return "Score %d changed the farm at %s." % [score, path]
-		if differences.size() != 2:
-			return "Score %d must change the record's stated U and TUR and no more: %s" % [score, differences]
+		if stated != 2:
+			return "Score %d must change the record's stated U and TUR: %s" % [score, differences]
 	if not (stated_u[60] > stated_u[80] and stated_u[80] > stated_u[95]) or stated_u[95] != stated_u[100]:
 		return "Good states less than Standard, Excellent less than Good, Reference less again: %s" % [stated_u]
 	if plain["logged"].get("plain_tur") != plain["logged"]["tur"]:
@@ -719,14 +726,19 @@ func test_a_score_over_the_clean_line_earns_no_xp() -> String:
 		return "The record keeps the plain TUR the XP is judged on."
 	var differences := PackedStringArray()
 	_differences(skipped["farm"], scored["farm"], "farm", differences)
+	# Since 2026-11-28 the grade multiplies the calibration's XP (x1.5 at
+	# Reference), so the amounts differ; what must not differ is the sources
+	# paid: the clean-TUR source is judged on the plain TUR and is not paid.
 	for path: String in differences:
-		if not (path.ends_with("/standard_uncertainty") or path.ends_with("/tur")):
+		if not (path.ends_with("/standard_uncertainty") or path.ends_with("/tur") or path.ends_with("/grade")
+				or path.begins_with("farm/player_skill_xp") or path.begins_with("farm/farm_skill_xp")
+				or path.begins_with("farm/lab_xp") or path.begins_with("farm/action_counts")):
 			return "A Reference score over the clean line changed the farm at %s." % path
-	for key: String in ["player_skill_xp", "farm_skill_xp", "lab_xp"]:
-		if not skipped["farm"].has(key):
-			return "The test wants the farm's %s." % key
-		if skipped["farm"][key] != scored["farm"][key]:
-			return "A score must earn no %s a skip would not: %s, skip %s." % [key, scored["farm"][key], skipped["farm"][key]]
+	for who: String in skipped["farm"]["action_counts"]:
+		var counts: Dictionary = skipped["farm"]["action_counts"][who]
+		var graded: Dictionary = scored["farm"]["action_counts"].get(who, {})
+		if counts.keys() != graded.keys() or counts.has("calibrate_clean_tur"):
+			return "A score must be paid for no source a skip is not: %s, skip %s." % [graded.keys(), counts.keys()]
 	# And the line is real: a plain TUR over it does earn more than one under it.
 	var clean_plain: Dictionary = _bench([], 0, false, over_u)
 	if float(clean_plain["logged"]["tur"]) < clean:

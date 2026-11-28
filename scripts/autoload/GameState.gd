@@ -1159,9 +1159,13 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'cal_log' has an entry with a field missing."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
+		if record.has("grade") and not (record["grade"] is String and record["grade"] in MinigameScore.grade_names()):
+			return "'cal_log' has a bad grade."
 	for cert: Dictionary in data["certificate_log"]:
 		if not _optional_fields(cert, ["issuer", "cal_initials", "cert_title"], []):
 			return "'certificate_log' has a field of the wrong type."
+		if cert.has("grade") and not (cert["grade"] is String and cert["grade"] in MinigameScore.grade_names()):
+			return "'certificate_log' has a bad grade."
 		if cert.has("gold_border") and not cert["gold_border"] is bool:
 			return "'certificate_log' has a bad gold_border."
 		# A maker's certificate has no as-found; an in-house one names its reference.
@@ -1741,6 +1745,12 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	sensor.next_operator_scale = 1.0
 	if sensor.role == "standard" or robot_id != "":
 		operator_scale = 1.0
+	# The grade's score, for this calibration only, as above. Never a robot's or
+	# the manager's: a skip, a poor try and those stay exactly as they were.
+	var played: int = sensor.next_score
+	sensor.next_score = MinigameScore.SKIPPED
+	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
+		played = MinigameScore.SKIPPED
 	var missing: String = _bench_problem(instrument_id) if use_standard else ""
 	if missing != "":
 		return {
@@ -1866,6 +1876,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		# correcting for its error changes this result.
 		"suspect": false,
 	}
+	# Only a graded row has the key (Good or better), so any other row is as it was.
+	if played != MinigameScore.SKIPPED:
+		record["grade"] = MinigameScore.grade_name(played)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
 	cal_log.append(record)
@@ -1876,7 +1889,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	calibration_recorded.emit(record)
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
-	_xp_after_calibration(record)
+	_xp_after_calibration(record, MinigameScore.xp_factor(played))
 	return record
 
 
@@ -1892,6 +1905,8 @@ func _certify_on_bench(record: Dictionary) -> void:
 	cert["reference_certificate"] = record["standard_certificate"]
 	if str(record.get("cal_initials", "")) != "":
 		cert["cal_initials"] = record["cal_initials"]
+	if record.has("grade"):
+		cert["grade"] = record["grade"]
 	var by_player: String = str(record.get("performed_by", ""))
 	if str(record.get("programmed_by", "")) == "" and by_player != "" and by_player != MANAGER_ID:
 		var title: String = Cosmetics.skill_99_title(self, by_player)
@@ -3264,11 +3279,13 @@ func _xp_after_job(result: Dictionary, player_id: String) -> void:
 ## XP for a calibration (section 2.2), times the standard's tier scale. An untraceable one, or one made before
 ## the instrument has run half its interval, gives none, so it can't be repeated
 ## for XP.
-func _xp_after_calibration(record: Dictionary) -> void:
+## `grade_scale` is MinigameScore.xp_factor of the score played for it (1.0 for
+## none): it multiplies the player's XP and the lab's XP for this calibration.
+func _xp_after_calibration(record: Dictionary, grade_scale: float = 1.0) -> void:
 	if not record["traceable"] or int(record["days_in_service"]) < ceili(int(record["previous_interval_days"]) / 2.0):
 		return
 	var player: String = record["performed_by"]
-	var scale: float = calibration_xp_scale(str(record.get("standard_id", "")))
+	var scale: float = calibration_xp_scale(str(record.get("standard_id", ""))) * grade_scale
 	var by_robot: bool = record.get("programmed_by", "") != ""
 	_award_lab_xp("lab_robot_calibration" if by_robot else "lab_calibration", record["programmed_by"] if by_robot else player, scale)
 	if not by_robot and get_sensor(record["instrument_id"]).role == "standard":
