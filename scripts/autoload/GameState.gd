@@ -5283,6 +5283,8 @@ const ICE_CORE_SAMPLE_KIND: String = "ice_core"
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
 const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
+## A player's layered cores taken in Valles Marineris, for Vance's daily core bounty (no XP).
+const VALLES_CORE_COUNT: String = "take_valles_core"
 const ICE_CORE_CERTIFIED_COUNT: String = "ice_core_certified"
 const ICE_CORE_TAKEN_REPLY: String = "Took an ice core. It goes in the cold box for OIRM."
 
@@ -7827,6 +7829,9 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		})
 	if valles and kind == "sediment":
 		_note_valles_band(_player(player_id), int(taken_find.get("band", -1)))
+		if _player(player_id) != MANAGER_ID:
+			var cored: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(VALLES_CORE_COUNT, { "count": 0, "xp": 0 })
+			cored["count"] = int(cored["count"]) + 1
 	if olympus and OlympusDepth.is_vein(kind):
 		_note_olympus_vein(_player(player_id), int(taken_find.get("vein", -1)))
 	if aquifer and _player(player_id) != MANAGER_ID:
