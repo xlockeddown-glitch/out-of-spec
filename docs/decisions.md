@@ -2917,3 +2917,18 @@ Slice 35: late-level lab cosmetics (§3.4 rows 85, 92, 99), personal skill cosme
 - **Ryan's answer:** wild animal gifts (eggs, cashmere, fur) get the same `lin_price` bonus as crops. `GameState.lin_pays` no longer skips gift entries: Lin pays the gift price times the seller's `skill_factor("lin_price")`, up to 10 % more at Agronomy 99 [PLACEHOLDER].
 - **Unchanged:** a gift still gives no `sell_crop` XP and never counts in `crops_sold_in_spec`; collecting gifts still gives `collect_animal_gift` XP. The money goes to the shared wallet, as for crops.
 - No new command or synced field, so `CoopSession.PROTOCOL` is unchanged. Test: `tests/test_wild_animals.gd` `test_gifts_get_the_sellers_agronomy_bonus`.
+
+## 2026-11-28: Zone gate rows marked built
+
+Checked the nine `built: false` zone/shuttle rows in `data/skills.json` -> `lab_gates` against the code and data that enforce or warn on them today:
+
+- **Marked `built: true` (6 rows):**
+  - `lava_tubes_warning` (5), `aquifer_hub` (8), `colony_mine_hub` (12), `ice_caves_hub` (18), `deimos_hub` (26): each hub scene exists (`ZoneData.is_playable`) and its level matches `ZoneData.band(zone)[0]` (`5, 8, 12, 18, 26`) used by `ZoneData.warning_text`. Hubs remain soft-warned only, never hard-gated by lab level (`ShuttleUI` / `Shuttle.trip_problem` does not currently show the `ZoneData.warning_text` soft warning for Deimos, though `ZoneData.band(&"deimos")[0]` and `ZoneData.warning_text(&"deimos", ...)` use 26).
+  - `shuttle_license` (20): matches `Shuttle.license_level()` (`data/economy.json` `shuttle/license_level`: 20, checked by `Shuttle.trip_problem` / `Shuttle.expedition_problem`) and `shuttle_exam` in `data/quests.json` (`gates.lab_level`: 20).
+- **Left `built: false` (3 of the 9, plus `larder` at 60):**
+  - `ice_caves_cores` (35): `IceDepth` only has depth 1 (`MAX_DEPTH = 1`), `data/zones.json` `ice_caves` has no `deep_gate`, taking/sending ice cores (`_take_ice_core`, `send_ice_core`, `take_find`) has no level-35 check, and Vance's `a_core_to_certify` quest is gated at `lab_level: 12`.
+  - `phobos_deep` (40): `PhobosDepth` (`MAX_DEPTH = 1`), `PhobosDeep`, `PhobosServiceTunnel`, and `GameState.enter_phobos_deep` do not check `lab_level()` or `lab_gate_open` at level 40 (`data/zones.json` `phobos` has no `deep_gate`; Station deck 1 opens with `shuttle_license` at 20).
+  - `deimos_deep` (45): `DeimosDepth` (`MAX_DEPTH = 1`), `DeimosDeep`, `DeimosHub`, and `GameState.enter_deimos_deep` do not check `lab_level()` or `lab_gate_open` at level 45 (`data/zones.json` `deimos` has no `deep_gate`; Deep stores opens with `shuttle_license` at 20).
+  - `larder` (60): not built yet.
+- **Old saves & protocol:** `_keep_open_gates()` in `GameState.gd` never populates any of these zone/shuttle rows into `lab_gates_kept`, so loading an old save without `lab_gates_kept` cannot skip any real gate. No new saved field, no new command: `CoopSession.PROTOCOL` stays 55.
+- **Tests:** Added `test_built_zone_rows_match_code_levels_and_only_unbuilt_remain` to `tests/test_lab_gates.gd` and updated `tests/test_zone_warning.gd` for the newly `built: true` hub/shuttle rows.
