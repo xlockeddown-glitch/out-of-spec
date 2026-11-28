@@ -184,9 +184,9 @@ func _draw_crate() -> void:
 
 
 ## The notice board sign: matches the Lava hub's notice board with pipe-green
-## cap trim, mineral crust, and rusted iron footplates. Vance's notice is for later [PLACEHOLDER].
+## cap trim, mineral crust, and rusted iron footplates [PLACEHOLDER].
 func _draw_sign() -> void:
-	var board: Node3D = LavaHubProps.board_node("Vance: [later]")
+	var board: Node3D = LavaHubProps.board_node("NOTICE BOARD")
 	board.name = "NoticeSign"
 	board.position = AquiferDepth.sign_position()
 	_depth_props.add_child(board)

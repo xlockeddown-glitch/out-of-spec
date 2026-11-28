@@ -378,6 +378,147 @@ func test_heat_overload_does_not_fire_twice_on_same_trip() -> String:
 	return run if run != "" else "\n".join(problems)
 
 
+func test_reentry_within_grace_keeps_heat_and_only_new_finds_are_lost() -> String:
+	var problems: Array[String] = []
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var run: String = _at(3.0, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			gs.free()
+			return "The rover did not go in."
+		var day: int = GameClock.get_day_index()
+		var start: float = float(gs.cold_since[HOST])
+		var credits_before: int = gs.credits
+		var ore_before: int = gs.crystal_ore
+		var data: Dictionary = OlympusDepth.layout(SEED, 1, day)
+		var f0: Dictionary = (data["finds"] as Array)[0]
+		var f1: Dictionary = (data["finds"] as Array)[1]
+		var pay0: Dictionary = OlympusDepth.reward(str(f0["kind"]))
+		_at_find(gs, data, f0)
+		if gs.take_find(str(f0["id"]), day, HOST) != "":
+			gs.free()
+			return "First find was refused."
+		# Leave Olympus at about 60 % heat (finds banked), then return within the 0.75 h grace.
+		var leave_hours: float = 60.0 / OlympusDepth.HEAT_PER_HOUR
+		GameClock.elapsed_days = start + leave_hours * HOUR
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		GameClock.elapsed_days = start + (leave_hours + OlympusDepth.HEAT_GRACE_HOURS * 0.5) * HOUR
+		gs._set_place(HOST, ZONE, 0)
+		if not is_equal_approx(gs.cold_of(HOST), 60.0):
+			problems.append("Re-entry within grace did not resume heat from 60 %%: %f." % gs.cold_of(HOST))
+		_at_find(gs, data, f1)
+		if gs.take_find(str(f1["id"]), day, HOST) != "":
+			gs.free()
+			return "Second find was refused."
+		var remaining_hours: float = (OlympusDepth.HEAT_MAX - 60.0) / OlympusDepth.HEAT_PER_HOUR + 0.5
+		GameClock.elapsed_days += remaining_hours * HOUR
+		gs.check_olympus_heat()
+		var expected_credits: int = credits_before + int(pay0.get("credits", 0))
+		var expected_ore: int = ore_before + int(pay0.get("crystal_ore", 0))
+		if gs.credits != expected_credits or gs.crystal_ore != expected_ore:
+			problems.append("Only find 1 should be taken back (credits %d/%d, ore %d/%d)." % [
+				gs.credits, expected_credits, gs.crystal_ore, expected_ore])
+		var expected_line: String = OlympusDepth.heat_overload_text(1)
+		if not expected_line in gs.phone_log:
+			problems.append("Expected overload phone line '%s', got %s." % [expected_line, gs.phone_log])
+		gs.free()
+		return "")
+	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
+func test_reentry_after_overload_within_grace_does_not_overload_again() -> String:
+	var problems: Array[String] = []
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var run: String = _at(3.0, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			gs.free()
+			return "The rover did not go in."
+		var day: int = GameClock.get_day_index()
+		var start: float = float(gs.cold_since[HOST])
+		var data: Dictionary = OlympusDepth.layout(SEED, 1, day)
+		var find: Dictionary = (data["finds"] as Array)[0]
+		_at_find(gs, data, find)
+		if gs.take_find(str(find["id"]), day, HOST) != "":
+			gs.free()
+			return "Find was refused."
+		var overload_hours: float = OlympusDepth.HEAT_MAX / OlympusDepth.HEAT_PER_HOUR + 0.5
+		GameClock.elapsed_days = start + overload_hours * HOUR
+		gs.check_olympus_heat()
+		var credits_after: int = gs.credits
+		var ore_after: int = gs.crystal_ore
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		GameClock.elapsed_days += (OlympusDepth.HEAT_GRACE_HOURS * 0.5) * HOUR
+		gs._set_place(HOST, ZONE, 0)
+		gs.check_olympus_heat()
+		var overload_lines: int = 0
+		for line: String in gs.phone_log:
+			if line.begins_with("HEAT OVERLOAD:"):
+				overload_lines += 1
+		if overload_lines != 1:
+			problems.append("Expected exactly 1 overload line after grace re-entry, got %d." % overload_lines)
+		if gs.credits != credits_after or gs.crystal_ore != ore_after:
+			problems.append("Grace re-entry after overload changed credits or ore.")
+		gs.free()
+		return "")
+	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
+func test_dropping_out_of_olympus_is_the_same_as_leaving() -> String:
+	var problems: Array[String] = []
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var run: String = _at(3.0, func() -> String:
+		var day: int = GameClock.get_day_index()
+		var data: Dictionary = OlympusDepth.layout(SEED, 1, day)
+		var find: Dictionary = (data["finds"] as Array)[0]
+		var pay: Dictionary = OlympusDepth.reward(str(find["kind"]))
+		# Case 1: co-op drop (forget_place) below 100 % heat keeps the find's rewards.
+		var gs1: GameStateScript = _state()
+		if _inside(gs1) != "":
+			gs1.free()
+			return "The rover did not go in."
+		var start1: float = float(gs1.cold_since[HOST])
+		var credits1: int = gs1.credits
+		var ore1: int = gs1.crystal_ore
+		_at_find(gs1, data, find)
+		if gs1.take_find(str(find["id"]), day, HOST) != "":
+			gs1.free()
+			return "Find was refused in case 1."
+		GameClock.elapsed_days = start1 + 2.0 * HOUR
+		gs1.forget_place(HOST)
+		if gs1.credits != credits1 + int(pay.get("credits", 0)) or gs1.crystal_ore != ore1 + int(pay.get("crystal_ore", 0)):
+			problems.append("Dropping out below 100 %% heat did not keep the find's rewards.")
+		gs1.free()
+		# Case 2: co-op drop when heat is already past 100 % (no check_olympus_heat tick) takes rewards back.
+		GameClock.elapsed_days = 3.0
+		var gs2: GameStateScript = _state()
+		if _inside(gs2) != "":
+			gs2.free()
+			return "The rover did not go in on case 2."
+		var start2: float = float(gs2.cold_since[HOST])
+		var credits2: int = gs2.credits
+		var ore2: int = gs2.crystal_ore
+		_at_find(gs2, data, find)
+		if gs2.take_find(str(find["id"]), day, HOST) != "":
+			gs2.free()
+			return "Find was refused in case 2."
+		var overload_hours: float = OlympusDepth.HEAT_MAX / OlympusDepth.HEAT_PER_HOUR + 0.5
+		GameClock.elapsed_days = start2 + overload_hours * HOUR
+		gs2.forget_place(HOST)
+		if gs2.credits != credits2 or gs2.crystal_ore != ore2:
+			problems.append("Dropping out past 100 %% heat did not take back rewards: credits %d/%d, ore %d/%d." % [
+				gs2.credits, credits2, gs2.crystal_ore, ore2])
+		gs2.free()
+		return "")
+	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
 func test_heat_grace_is_the_zones_own_and_never_carries_between_zones() -> String:
 	var problems: Array[String] = []
 	var held_guest: bool = FarmCommands.guest
