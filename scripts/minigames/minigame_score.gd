@@ -200,6 +200,16 @@ static func job_bonus(score: int) -> float:
 	return 0.0
 
 
+## The share of a paid job's credits a standard whose certificate carries this
+## grade adds (Ryan, 2026-11-28: the grade of its last calibration). 0.0 for ""
+## or an unknown name.
+static func job_bonus_for_grade(grade_name: String) -> float:
+	for grade: Dictionary in GRADES:
+		if str(grade["name"]) == grade_name:
+			return float(grade["job_bonus"])
+	return 0.0
+
+
 ## The names a cal record's `grade` may hold: every grade over Standard.
 static func grade_names() -> Array[String]:
 	var names: Array[String] = []
