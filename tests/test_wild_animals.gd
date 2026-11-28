@@ -193,6 +193,37 @@ func test_gifts_threshold_collect_xp_and_lin_sale() -> String:
 	return problem
 
 
+func test_gifts_get_the_sellers_agronomy_bonus() -> String:
+	# Ryan, 2026-11-28: a gift earns the same lin_price bonus as a crop, read from
+	# the Agronomy of the player who sells. The gift's Agronomy XP is unchanged.
+	var gs: GameStateScript = _make_state()
+	var problem: String = ""
+	var seller: String = gs.local_player_id
+	var effect: Dictionary = DataManager.get_record(&"skills", "lin_price", "effects")
+	var price: int = int(gs.animal_group("dome_goat")["gift_price"])
+	var most: int = roundi(price * (1.0 - float(effect.get("full", 0.0))))
+	var entry: Dictionary = { "gift_id": "goat_cashmere", "group_id": "dome_goat", "gift_price": price }
+	if gs.lin_pays(entry, seller) != price:
+		problem = "At Agronomy 1 a gift pays its gift price %d, got %d." % [price, gs.lin_pays(entry, seller)]
+	if problem == "":
+		gs.player_skill_xp[seller] = { "agronomy": gs.xp_for_level(99) }
+		if most <= price or gs.lin_pays(entry, seller) != most:
+			problem = "At Agronomy 99 a gift pays %d (gift price %d plus lin_price), got %d." % [most, price, gs.lin_pays(entry, seller)]
+	if problem == "":
+		gs.harvest_bin = [entry.duplicate(), entry.duplicate()]
+		var credits_before: int = gs.credits
+		var xp_before: int = gs.skill_xp("agronomy", seller)
+		var paid: int = gs.sell_harvest_to_lin(seller)
+		if paid != 2 * most or gs.credits != credits_before + paid:
+			problem = "Selling two gifts at Agronomy 99 pays %d, paid %d." % [2 * most, paid]
+		elif gs.skill_xp("agronomy", seller) != xp_before:
+			problem = "Selling only gifts gives no sell_crop XP, got +%d." % (gs.skill_xp("agronomy", seller) - xp_before)
+		elif not gs.crops_sold_in_spec.is_empty():
+			problem = "Gifts never count in crops_sold_in_spec: %s" % [gs.crops_sold_in_spec]
+	_done(gs)
+	return problem
+
+
 func test_find_roll_deterministic_and_pays_once() -> String:
 	var gs: GameStateScript = _make_state(777)
 	var problem: String = ""
