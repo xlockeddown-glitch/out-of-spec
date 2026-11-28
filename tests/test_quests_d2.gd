@@ -14,7 +14,8 @@ const LIN: String = "daily_lin_reeds"
 const BRAM: String = "daily_bram_ore"
 const ODALYS: String = "daily_odalys_block"
 const ORIN: String = "daily_orin_row"
-const ASKS: Array[String] = [LIN, BRAM, ODALYS, ORIN]
+const VANCE: String = "daily_vance_core"
+const ASKS: Array[String] = [LIN, BRAM, ODALYS, ORIN, VANCE]
 const ASK: String = "Today's ask:"
 const DONE: String = "QUEST DONE:"
 const CERTIFICATE: int = 25
@@ -165,6 +166,24 @@ func _do(gs: Node, ask: String, player: String = HOST) -> void:
 			gs.check_with_block(gs.STEERING_ID, player)
 		ORIN:
 			_till(gs, player, 6)
+		VANCE:
+			var day: int = GameClock.get_day_index()
+			gs.rover_zone = VallesDepth.ZONE
+			gs.rover_lent = true
+			gs.rover_depth = 1
+			gs.player_places[player] = [VallesDepth.ZONE, 1]
+			var data: Dictionary = VallesDepth.layout(gs.world_seed, 1, day)
+			var taken: Array = ZoneDepth.taken_today(gs.finds_taken, VallesDepth.ZONE, day)
+			for find: Dictionary in data["finds"]:
+				if str(find["kind"]) == "sediment" and not str(find["id"]) in taken:
+					gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
+					gs.take_find(str(find["id"]), day, player)
+					break
+
+
+func _open_valles(gs: Node, player: String = HOST) -> void:
+	gs.quest_state["layer_by_layer"] = { "accepted": 1, "steps_done": ["bands"], "base": {}, "shown": {}, "players": [player], "done": 1 }
+	(gs.action_counts.get_or_add(player, {}) as Dictionary)["reached_valles_marineris"] = { "count": 1, "xp": 0 }
 
 
 # --- The data ---------------------------------------------------------------------
@@ -185,7 +204,7 @@ func test_the_four_asks_are_shipped() -> String:
 			if path == "" or QuestEngine.phone_line(path) == path:
 				problems.append("%s: '%s' is a path with no text at it." % [id, path])
 	if QuestEngine.daily_quests().size() != ASKS.size():
-		problems.append("There are four daily asks: %d." % QuestEngine.daily_quests().size())
+		problems.append("There are five daily asks: %d." % QuestEngine.daily_quests().size())
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"
@@ -250,9 +269,12 @@ func test_the_pick_is_the_seed_s_the_day_s_and_the_player_s() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		if not _find_block(gs):
 			return "The test needs a block."
+		_open_valles(gs, HOST)
+		_open_valles(gs, "player_2")
 		var dailies: Array[Dictionary] = QuestEngine.daily_quests()
 		var other: GameStateScript = _farm()
 		_find_block(other)
+		_open_valles(other, HOST)
 		var seen: Dictionary = {}
 		var apart: int = 0
 		for day: int in range(1, 41):
@@ -312,6 +334,8 @@ func test_each_ask_is_done_and_paid_once() -> String:
 func _check_paid_once(gs: GameStateScript, ask: String) -> String:
 	if ask == ODALYS and not _find_block(gs):
 		return "The test needs a block."
+	if ask == VANCE:
+		_open_valles(gs, HOST)
 	_morning(gs, 1)
 	if _held(gs) != [ask]:
 		return "The ask was not given: %s" % [gs.player_quest_state]
