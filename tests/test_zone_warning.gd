@@ -56,9 +56,22 @@ func test_the_warning_is_not_a_wall() -> String:
 		elif said == "" and not gs.rover_in_tunnels:
 			problem = "The rover did not go in."
 	if problem == "":
-		for id: String in ["lava_tubes_warning", "aquifer_hub", "colony_mine_hub", "ice_caves_hub", "deimos_hub"]:
-			if gs.lab_gate_level(id) != 0 or not gs.lab_gate_open(id):
-				problem = "The hub row %s must gate nothing (hubs are never hard-gated)." % id
+		# Hub rows are built: true so the level-up line names them, matching each zone's band start,
+		# while hub entry remains never hard-gated by lab level.
+		var hubs: Dictionary = {
+			"lava_tubes_warning": &"lava_tubes",
+			"aquifer_hub": &"flooded_aquifer",
+			"colony_mine_hub": &"colony_mine",
+			"ice_caves_hub": &"ice_caves",
+			"deimos_hub": &"deimos",
+		}
+		for id: String in hubs:
+			var band_start: int = ZoneData.band(hubs[id]).x
+			if gs.lab_gate_level(id) != band_start:
+				problem = "The hub row %s (%d) must match band start %d." % [id, gs.lab_gate_level(id), band_start]
+				break
+		if problem == "" and Shuttle.trip_problem(Shuttle.DEIMOS, 1, true, 500, 1, 0.1, true) != "":
+			problem = "Deimos hub must not be hard-gated by lab level once licensed."
 	gs.free()
 	return problem
 
@@ -81,6 +94,11 @@ func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
 		"deimos_hub": 26, "expedition_permit": 30, "ice_caves_cores": 35, "phobos_deep": 40,
 		"deimos_deep": 45,
 	}
+	var built_rows: Array[String] = [
+		"lava_tubes_warning", "aquifer_hub", "lava_tubes_deep", "colony_mine_hub",
+		"aquifer_deep", "ice_caves_hub", "shuttle_license", "mine_deep",
+		"deimos_hub", "expedition_permit",
+	]
 	var seen: int = 0
 	var gs: GameState = preload("res://scripts/autoload/GameState.gd").new()
 	gs.build_registry()
@@ -92,22 +110,9 @@ func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
 		seen += 1
 		if int(row["level"]) != int(wanted[id]):
 			problem = "%s is at level %d, the doc says %d." % [id, int(row["level"]), int(wanted[id])]
-		elif id == "expedition_permit":
-			# Built by zones step 18: it gates the expedition booking.
-			if not row.get("built", false) or row.get("beat", false):
-				problem = "expedition_permit must be built and no beat."
-		elif id == "lava_tubes_deep":
-			# Built by zones step 11: it gates depth 4 and below of the Lava Tubes.
-			if not row.get("built", false) or row.get("beat", false) or gs.lab_gate_level(id) != 10:
-				problem = "lava_tubes_deep must be built, level 10 and no beat."
-		elif id == "aquifer_deep":
-			# Built by slice 12: it gates depth 4 and below of the Flooded Aquifer.
-			if not row.get("built", false) or row.get("beat", false) or gs.lab_gate_level(id) != 14:
-				problem = "aquifer_deep must be built, level 14 and no beat."
-		elif id == "mine_deep":
-			# Built by slice 13: it gates depth 4 and below of the Colony Mine.
-			if not row.get("built", false) or row.get("beat", false) or gs.lab_gate_level(id) != 24:
-				problem = "mine_deep must be built, level 24 and no beat."
+		elif id in built_rows:
+			if not row.get("built", false) or row.get("beat", false) or gs.lab_gate_level(id) != int(wanted[id]):
+				problem = "%s must be built, level %d and no beat." % [id, int(wanted[id])]
 		elif row.get("built", true) or row.get("beat", false):
 			problem = "%s must be built:false and no beat." % id
 		elif gs.lab_gate_level(id) != 0 or not gs.lab_gate_open(id):

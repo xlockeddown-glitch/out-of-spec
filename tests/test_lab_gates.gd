@@ -471,3 +471,89 @@ func test_a_guest_sees_the_same_gates_as_the_host() -> String:
 	guest.free()
 	host.free()
 	return problem
+
+
+func test_built_zone_rows_match_code_levels_and_only_unbuilt_remain() -> String:
+	var gs: GameStateScript = _state()
+	var problem: String = ""
+	# Built hub/warning rows match ZoneData.band(zone).x and ZoneData.warning_text.
+	var hub_rows: Dictionary = {
+		"lava_tubes_warning": &"lava_tubes",
+		"aquifer_hub": &"flooded_aquifer",
+		"colony_mine_hub": &"colony_mine",
+		"ice_caves_hub": &"ice_caves",
+		"deimos_hub": &"deimos",
+	}
+	for gate_id: String in hub_rows:
+		var row: Dictionary = DataManager.get_record(&"skills", StringName(gate_id), "lab_gates")
+		var zone: StringName = hub_rows[gate_id]
+		var band_start: int = ZoneData.band(zone).x
+		if row.is_empty() or not bool(row.get("built", true)):
+			problem = "Hub row '%s' must be built: true." % gate_id
+			break
+		if gs.lab_gate_level(gate_id) != band_start or not ZoneData.is_playable(zone):
+			problem = "Hub row '%s' (%d) must match %s band start (%d)." % [gate_id, gs.lab_gate_level(gate_id), zone, band_start]
+			break
+		if ZoneData.warning_text(zone, band_start - 1) == "" or ZoneData.warning_text(zone, band_start) != "":
+			problem = "ZoneData.warning_text for %s does not switch at %d." % [zone, band_start]
+			break
+	# shuttle_license matches Shuttle.license_level(), Shuttle.trip_problem and shuttle_exam.
+	if problem == "":
+		var shuttle_row: Dictionary = DataManager.get_record(&"skills", &"shuttle_license", "lab_gates")
+		var exam_quest: Dictionary = DataManager.get_record(&"quests", &"shuttle_exam", "quests")
+		var exam_level: int = int((exam_quest.get("gates", {}) as Dictionary).get("lab_level", -1))
+		var lic_level: int = gs.lab_gate_level("shuttle_license")
+		if shuttle_row.is_empty() or not bool(shuttle_row.get("built", true)):
+			problem = "shuttle_license must be built: true."
+		elif lic_level != Shuttle.license_level() or exam_level != lic_level:
+			problem = "shuttle_license (%d), Shuttle.license_level (%d) and shuttle_exam (%d) disagree." % [
+				lic_level, Shuttle.license_level(), exam_level]
+		else:
+			var early: String = Shuttle.trip_problem(Shuttle.PHOBOS, lic_level - 1, false, 500, 1, 2.6 / 24.0, true)
+			var at_lvl: String = Shuttle.trip_problem(Shuttle.PHOBOS, lic_level, false, 500, 1, 2.6 / 24.0, true)
+			if not early.contains(str(lic_level)) or at_lvl != Shuttle.text("exam_first_text"):
+				problem = "Shuttle.trip_problem did not gate license at %d: '%s' / '%s'" % [lic_level, early, at_lvl]
+	# Built deep rows named by data/zones.json deep_gate match what GameState.deep_problem checks.
+	if problem == "":
+		var deep_gates: Dictionary = {
+			"lava_tubes": ZoneDepth.DEEP_GATE,
+			"flooded_aquifer": AquiferDepth.DEEP_GATE,
+			"colony_mine": MineDepth.DEEP_GATE,
+		}
+		for zone_id: String in deep_gates:
+			var gate_id: String = deep_gates[zone_id]
+			var zone_row: Dictionary = ZoneData.zone(StringName(zone_id))
+			var row: Dictionary = DataManager.get_record(&"skills", StringName(gate_id), "lab_gates")
+			if str(zone_row.get("deep_gate", "")) != gate_id or row.is_empty() or not bool(row.get("built", true)):
+				problem = "Deep gate '%s' for %s must be built and named in zones.json." % [gate_id, zone_id]
+				break
+			var level: int = gs.lab_gate_level(gate_id)
+			_at_level(gs, level - 1)
+			if not gs.deep_problem(zone_id).contains("lab level %d" % level):
+				problem = "%s deep_problem below %d did not cite lab level %d: '%s'" % [zone_id, level, level, gs.deep_problem(zone_id)]
+				break
+			_at_level(gs, level)
+			if gs.deep_problem(zone_id).contains("lab level"):
+				problem = "%s deep_problem at %d still cited lab level: '%s'" % [zone_id, level, gs.deep_problem(zone_id)]
+				break
+	# expedition_permit is built and checked by Shuttle.expedition_problem.
+	if problem == "":
+		var permit_row: Dictionary = DataManager.get_record(&"skills", &"expedition_permit", "lab_gates")
+		if permit_row.is_empty() or not bool(permit_row.get("built", true)):
+			problem = "expedition_permit must be built: true."
+		else:
+			var permit_level: int = gs.lab_gate_level("expedition_permit")
+			var msg: String = Shuttle.expedition_problem(Shuttle.DEIMOS, permit_level - 1, true, 500, 1, 0.1, true, permit_level, false, true, 0)
+			if not msg.contains("lab level %d" % permit_level):
+				problem = "Shuttle.expedition_problem did not name permit level %d: '%s'" % [permit_level, msg]
+	# Unbuilt rows: ice_caves_cores, phobos_deep, deimos_deep have no level gate in code yet; larder is unbuilt.
+	if problem == "":
+		var unbuilt: Array[String] = []
+		for row: Dictionary in _gates():
+			if not bool(row.get("built", true)):
+				unbuilt.append(str(row["id"]))
+		var expected_unbuilt: Array[String] = ["ice_caves_cores", "phobos_deep", "deimos_deep", "larder"]
+		if unbuilt != expected_unbuilt:
+			problem = "Expected unbuilt rows %s, got %s." % [expected_unbuilt, unbuilt]
+	gs.free()
+	return problem
