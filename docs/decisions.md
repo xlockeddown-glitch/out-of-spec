@@ -2897,3 +2897,9 @@ Slice 35: late-level lab cosmetics (§3.4 rows 85, 92, 99), personal skill cosme
 - **Protocol:** `CoopSession.PROTOCOL` bumped `52 -> 53` (51 was reserved but Olympus merged first at 52) for the two new host-run commands (`set_robot_cosmetic`, `set_lab_coat_color`) and `odalys_mug_sent`; all test protocol pins updated.
 - **[PLACEHOLDER]:** `ScopeTheme.GOLD` (`#D9A83B`), 4 robot paint colors (`terra`, `teal`, `amber`, `slate` + stock), 12-char nameplate cap, 3 lab coat colors (`teal`, `amber`, `terra` + standard), `"<Skill> 99"` certificate title format, total-level milestone thresholds/names (`50/150/300/500/693`), Odalys's mug phone line and bench prop dimensions/text, `HalfwayPlaque` dimensions/hint, and `RobotStand` dimensions/spacing.
 - **Tests:** `tests/test_cosmetics.gd`.
+
+## 2026-11-28: Animal gifts get the Agronomy price bonus (feat/gift-agronomy)
+
+- **Ryan's answer:** wild animal gifts (eggs, cashmere, fur) get the same `lin_price` bonus as crops. `GameState.lin_pays` no longer skips gift entries: Lin pays the gift price times the seller's `skill_factor("lin_price")`, up to 10 % more at Agronomy 99 [PLACEHOLDER].
+- **Unchanged:** a gift still gives no `sell_crop` XP and never counts in `crops_sold_in_spec`; collecting gifts still gives `collect_animal_gift` XP. The money goes to the shared wallet, as for crops.
+- No new command or synced field, so `CoopSession.PROTOCOL` is unchanged. Test: `tests/test_wild_animals.gd` `test_gifts_get_the_sellers_agronomy_bonus`.

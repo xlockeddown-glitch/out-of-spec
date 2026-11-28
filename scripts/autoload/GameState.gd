@@ -10072,10 +10072,9 @@ func crop_sale_price(entry: Dictionary) -> int:
 
 
 ## What Lin pays `player_id` ("" = the local player) for one bin entry: its
-## price, and more with the seller's Agronomy (the lin_price effect) for crops.
+## price, and more with the seller's Agronomy (the lin_price effect). Animal
+## gifts get the same bonus as crops (Ryan, 2026-11-28).
 func lin_pays(entry: Dictionary, player_id: String = "") -> int:
-	if entry.has("gift_id"):
-		return crop_sale_price(entry)
 	return roundi(crop_sale_price(entry) * skill_factor("lin_price", player_id))
 
 
@@ -10089,8 +10088,8 @@ func harvest_bin_value(player_id: String = "") -> int:
 
 ## Lin buys the whole bin. Returns the credits paid (0 if the bin was empty).
 ## The seller gets XP by the crops' price, before any fronted seed comes out
-## and without what their Agronomy adds. Gift entries pay their gift price and
-## never count toward crops_sold_in_spec.
+## and without what their Agronomy adds. Gift entries pay their gift price, with
+## the same Agronomy bonus, and never count toward crops_sold_in_spec.
 func sell_harvest_to_lin(player_id: String = "") -> int:
 	if harvest_bin.is_empty():
 		return 0
