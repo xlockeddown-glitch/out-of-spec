@@ -8872,6 +8872,13 @@ func job_finish_day(job: Dictionary, player_id: String = "") -> int:
 	return floori(GameClock.elapsed_days + job_minutes(job, player_id) / 1440.0) + 1
 
 
+## The bench grade on `standard_id`'s current certificate ("Good", "Fine",
+## "Reference"), or "" if it has none: a certificate from OIRM, or a bench
+## calibration that was not graded, carries no grade.
+func job_standard_grade(standard_id: String) -> String:
+	return str(certificates.get(standard_id, {}).get("grade", ""))
+
+
 ## Calibrates the customer's item at the bench against the best standard for
 ## the job. The bench time passes first; the job is late if the work ends
 ## after due_day, and not traceable if the standard was overdue when the work
@@ -8921,6 +8928,12 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 		points += int(_jobs_number("untraceable_job_points", -5.0))
 	if on_time and traceable:
 		points = int(_jobs_number("clean_job_points", 2.0))
+	# The bench grade of the standard's last calibration adds a share of the
+	# offered pay (Fine +10 %, Reference +20 % [PLACEHOLDER]). Only a traceable
+	# job: an overdue standard's grade vouches for nothing [ASSUMPTION].
+	var grade: String = job_standard_grade(standard_id) if traceable else ""
+	var bonus: int = roundi(offered * MinigameScore.job_bonus_for_grade(grade))
+	pay += bonus
 	var result: Dictionary = {
 		"ok": true,
 		"job_id": job_id,
@@ -8936,6 +8949,10 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 		"points": points,
 		"bench_minutes": minutes,
 	}
+	# Only a job that earned a grade bonus has these keys.
+	if bonus > 0:
+		result["grade"] = grade
+		result["grade_bonus"] = bonus
 	# A quest's job says so on its row, and only such a row has the key.
 	if str(job.get(QUEST_JOB, "")) != "":
 		result[QUEST_JOB] = str(job[QUEST_JOB])
@@ -8959,11 +8976,14 @@ func job_result_text(result: Dictionary) -> String:
 	if not result["traceable"]:
 		problems.append("NOT TRACEABLE (%s %s)" % [_model_name(result["standard_id"]), result.get("standard_problem", "overdue")])
 	var points: int = result["points"]
-	return "%s done for %s: %s CR%s, credibility %s%s." % [
+	var bonus: String = ""
+	if int(result.get("grade_bonus", 0)) > 0:
+		bonus = " (+%s CR for a %s standard)" % [SP811.integer(int(result["grade_bonus"])), result.get("grade", "")]
+	return "%s done for %s: %s CR%s%s, credibility %s%s." % [
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
 			else " of %s, %s" % [SP811.integer(result["offered"]), " and ".join(problems)],
-		"+" if points > 0 else "", SP811.integer(points)]
+		bonus, "+" if points > 0 else "", SP811.integer(points)]
 
 
 ## Each morning: jobs left past their grace days are cancelled and cost
