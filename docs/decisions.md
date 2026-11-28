@@ -2911,3 +2911,9 @@ Slice 35: late-level lab cosmetics (§3.4 rows 85, 92, 99), personal skill cosme
 - **The grade on the record.** A `cal_log` row gets `grade` ("Good", "Fine" or "Reference") only when the grade is Good or better, so a skipped or ungraded row is byte for byte what it was. A standard's in-house certificate copies it. `farm_dict_problem` refuses a `grade` that is not one of the three names, on a row and on a certificate. The bench shows "Grade: Fine" in the result, in the last-calibration line and on the standard's certificate line. `SaveGame.VERSION` stays; an old save with no key loads.
 - **Protocol.** `CoopSession.PROTOCOL` is 55 (was 54): a build before this refuses a row with `grade`. Tests that pinned 54 now ask for 54 or more.
 - **Tests:** `tests/test_grade_rewards.gd`.
+
+## 2026-11-28: Animal gifts get the Agronomy price bonus (feat/gift-agronomy)
+
+- **Ryan's answer:** wild animal gifts (eggs, cashmere, fur) get the same `lin_price` bonus as crops. `GameState.lin_pays` no longer skips gift entries: Lin pays the gift price times the seller's `skill_factor("lin_price")`, up to 10 % more at Agronomy 99 [PLACEHOLDER].
+- **Unchanged:** a gift still gives no `sell_crop` XP and never counts in `crops_sold_in_spec`; collecting gifts still gives `collect_animal_gift` XP. The money goes to the shared wallet, as for crops.
+- No new command or synced field, so `CoopSession.PROTOCOL` is unchanged. Test: `tests/test_wild_animals.gd` `test_gifts_get_the_sellers_agronomy_bonus`.
