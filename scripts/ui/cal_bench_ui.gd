@@ -618,6 +618,8 @@ func _certificate_text(instrument_id: String) -> String:
 		out += ", by %s" % str(cert["cal_initials"])
 	if str(cert.get("cert_title", "")) != "":
 		out += " [%s]" % str(cert["cert_title"])
+	if MinigameScore.grade_line(cert) != "":
+		out += ", " + MinigameScore.grade_line(cert)
 	if bool(cert.get("gold_border", false)):
 		out += " (gold border)"
 	return out
@@ -743,6 +745,8 @@ func _on_calibrate_pressed() -> void:
 		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. Interval unchanged. " + interval_note
 	if str(record.get("cal_initials", "")) != "":
 		_result_label.text += " Calibrated by %s." % str(record["cal_initials"])
+	if MinigameScore.grade_line(record) != "":
+		_result_label.text += " %s." % MinigameScore.grade_line(record)
 	var border_color: Color = DriftingSensor.band_color(band)
 	if sensor.role == "standard" and bool(GameState.certificates.get(id, {}).get("gold_border", false)):
 		border_color = ScopeTheme.GOLD
@@ -898,9 +902,10 @@ func _last_record_text(instrument_id: String) -> String:
 		verdict += ", STANDARD %s: NOT TRACEABLE" % str(record["standard_problem"]).to_upper()
 	elif not record.get("traceable", true):
 		verdict += ", NO STANDARD"
-	return "Last cal: day %d by %s, as-found %s (%s). %s" % [
+	var grade: String = MinigameScore.grade_line(record)
+	return "Last cal: day %d by %s, as-found %s (%s).%s %s" % [
 		record["day"], GameState.performer_name(record.get("performed_by", "")), sensor.format_value(record["as_found"] as float),
-		verdict, due]
+		verdict, " " + grade + "." if grade != "" else "", due]
 
 
 ## The standard used and the chain; for a standard its own certificate first.
