@@ -185,22 +185,22 @@ static func scenes_from(players: Array, farm: Node) -> Dictionary:
 
 
 ## Player -> Vector3 last known farm position (on foot: CoopWalkers; in rover:
-## the farm rover via CoopRovers when on the farm and known). Unknown positions
-## are omitted.
+## that player's farm rover via CoopRovers when on the farm and known). Unknown
+## positions are omitted.
 static func farm_positions(players: Array, farm: Node, walkers: Node, rovers: Node) -> Dictionary:
 	var positions: Dictionary = {}
 	if farm == null:
 		return positions
-	var rover_known: bool = rovers != null and not farm.rover_is_away(farm.ROVER) and rovers.has_place(farm.ROVER)
-	var rover_pos: Vector3 = rovers.place(farm.ROVER).origin if rover_known else Vector3.ZERO
 	for pid_var: Variant in players:
 		var pid: String = str(pid_var)
 		if walkers != null and walkers.is_out(pid):
 			var pose: Variant = walkers.out.get(pid)
 			if pose is Array and (pose as Array).size() >= 3:
 				positions[pid] = walkers.spot(pose)
-		elif rover_known and farm.place_of(pid) == ZonePresence.FARM:
-			positions[pid] = rover_pos
+		elif rovers != null and farm.place_of(pid) == ZonePresence.FARM:
+			var rid: String = farm.rover_for(pid)
+			if not farm.rover_is_away(rid) and rovers.has_place(rid):
+				positions[pid] = rovers.place(rid).origin
 	return positions
 
 

@@ -119,7 +119,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = CoopWalkers.REFUSAL
 	if reason == "" and Shuttle.is_moon(_farm().place_of(player_id)) and not action in ON_A_MOON:
 		reason = MOON_REFUSAL
-	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments):
+	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		reason = FAR_REFUSAL
 		CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
@@ -231,18 +231,19 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	return result
 
 
-## True unless `action` acts at a cell farther from the farm's rover than a player
-## in it reaches. Where the rover is not known or is in the tunnels, there is no reach
-## to hold to: a player on foot acts where they stand (CoopWalkers), so it is allowed.
-func is_within_reach(action: StringName, arguments: Array) -> bool:
+## True unless `action` acts at a cell farther from the player's farm rover than a
+## player in it reaches. Where the rover is not known or is in the tunnels, there is
+## no reach to hold to: a player on foot acts where they stand (CoopWalkers), so it is allowed.
+func is_within_reach(action: StringName, arguments: Array, player_id: String = "") -> bool:
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true
 	var farm: Node = _farm()
-	if not farm.rover_transforms.has(farm.ROVER) or farm.rover_is_away(farm.ROVER):
+	var rover_id: String = farm.rover_for(player_id)
+	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
 		return true
 	var cell: Vector3i = arguments[0]
 	var middle := Vector2((cell.x + 0.5) * Terrain.CELL_M, (cell.z + 0.5) * Terrain.CELL_M)
-	var rover: Vector3 = farm.parked_rover_transform(farm.ROVER).origin
+	var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
 	return middle.distance_to(Vector2(rover.x, rover.z)) <= CELL_REACH_M
 
 

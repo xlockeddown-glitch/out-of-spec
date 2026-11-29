@@ -393,8 +393,8 @@ func test_shuttle_home_is_a_host_command_allowed_on_foot_in_phobos_only() -> Str
 	var till: Variant = commands.execute(HOST, &"till", [Vector3i(1, 0, 1)])
 	if till != false:
 		problems.append("A traveller on Phobos cannot till the farm.")
-	if CoopSession.PROTOCOL != 58:
-		problems.append("The protocol is %d, not 58." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 59:
+		problems.append("The protocol is %d, not 59." % CoopSession.PROTOCOL)
 	if not FarmSync.SHOWN_BY.has(&"shuttle_trips_changed"):
 		problems.append("The trips are shown to a guest.")
 	commands.free()
@@ -711,14 +711,14 @@ func test_a_returned_traveller_is_not_put_back_in_the_rover_before_it_has_spoken
 func test_a_traveller_back_while_the_rover_is_away_is_at_the_farm_but_not_on_foot() -> String:
 	var gs: GameStateScript = _state(500)
 	var problems: Array[String] = []
-	_away(gs, GameClock.elapsed_days + 0.2, GUEST)
+	_away(gs, GameClock.elapsed_days + 0.2, HOST)
 	gs.rover_zone = "tunnels"
 	gs.rover_lent = true
-	if gs.shuttle_home(GUEST) != "":
+	if gs.shuttle_home(HOST) != "":
 		problems.append("The way home is open.")
-	if gs.place_of(GUEST) != ZonePresence.FARM or gs.shuttle_trips.has(GUEST):
-		problems.append("The guest is at the farm with no trip.")
-	if CoopWalkers.is_out(GUEST):
+	if gs.place_of(HOST) != ZonePresence.FARM or gs.shuttle_trips.has(HOST):
+		problems.append("The traveller is at the farm with no trip.")
+	if CoopWalkers.is_out(HOST):
 		problems.append("No walker is stood beside a rover that is away.")
 	gs.rover_lent = false
 	gs.rover_zone = ""

@@ -174,6 +174,7 @@ var _visual: Node3D
 var _look_of: String = ""
 var _look_parts: Dictionary = Loadout.default_parts()
 var _look_node: Node3D
+var _trim_node: MeshInstance3D
 var _factors: Dictionary = Loadout.drive(Loadout.default_parts())
 var _loadouts_dirty: bool = true
 var _tip := Quaternion.IDENTITY
@@ -195,6 +196,7 @@ func _ready() -> void:
 	floor_snap_length = ground_snap_m
 	_visual = get_node_or_null("VisualRoot") as Node3D
 	_start_transform = global_transform
+	_apply_player_tint()
 	_show_place()
 	if satellite_relay == null:
 		push_warning("%s: no SatelliteRelay linked; uplink will read as occluded." % name)
@@ -327,6 +329,8 @@ func _park() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not is_local_rover():
+		return
 	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.on_foot():
 		_till_presses.append({"seed": GameState.current_seed(), "offset": GameState.planting_offset_steps})
 
@@ -334,6 +338,14 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	_uplink_clock += delta
 	_update_line_of_sight(delta)
+	if not is_local_rover():
+		CoopRovers.moves_here(rover_id, false)
+		if not _following:
+			_set_following(true)
+		_refresh_loadout()
+		_follow(delta)
+		_lie_on_ground(delta)
+		return
 	# The keys move whoever is out, and nothing sent before reaches the rover.
 	var on_foot: bool = CoopWalkers.on_foot()
 	if on_foot:
@@ -362,10 +374,27 @@ func _physics_process(delta: float) -> void:
 
 # --- Public API -------------------------------------------------------------
 
+## True if this rover is controlled by this screen's player (their own farm rover,
+## or the shared zone trip rover).
+func is_local_rover() -> bool:
+	return GameState.can_drive_rover(GameState.local_player_id, rover_id)
+
+
+## Reassigns this rover node to `new_id` (used by MainFarm so %Rover tracks the
+## local player's own rover on guests as well as the host).
+func set_rover_id(new_id: String) -> void:
+	if new_id == "" or new_id == rover_id:
+		return
+	rover_id = new_id
+	_loadouts_dirty = true
+	_apply_player_tint()
+	_show_place()
+
+
 ## Queue a one-shot command. It executes after the current uplink lag. A TILL
 ## carries `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
-	if GameState.rover_is_away(rover_id) or CoopWalkers.on_foot():
+	if not is_local_rover() or GameState.rover_is_away(rover_id) or CoopWalkers.on_foot():
 		return
 	if command == Command.TILL and seed_id == "":
 		seed_id = GameState.current_seed()
@@ -635,7 +664,7 @@ func dig_target() -> Vector2i:
 ## True when this rover can dig at all on this screen (the outline is shown, teal or
 ## amber): on the farm's ground, in the world, not out on foot or away.
 func can_aim_dig() -> bool:
-	return visible and ground != null and not CoopWalkers.on_foot() and not GameState.rover_is_away(rover_id)
+	return visible and is_local_rover() and ground != null and not CoopWalkers.on_foot() and not GameState.rover_is_away(rover_id)
 
 
 ## Why a dig pressed now would not work, or "": the rover rolling too fast, then the
@@ -735,17 +764,82 @@ func _try_boulder() -> bool:
 	return false
 
 
-## Whose parts the rover wears and drives with: the driver's; when nobody drives, the
-## last driver's for as long as they are still in the game (so it does not change shape
-## each time a guest stops); else the host's (the one who owns the farm), else this
-## player's when playing alone.
+## Whose parts the rover wears and drives with: for a guest's own farm rover, its
+## owner; otherwise the driver's, or the last driver's while they are still in the
+## game, else the host's or the local player's.
 func loadout_owner() -> String:
+	if rover_id != GameState.TUNNEL_ROVER and rover_id != GameState.ROVER and GameState.rover_owners.has(rover_id):
+		return str(GameState.rover_owners[rover_id])
 	var driver: String = CoopRovers.driver(rover_id)
 	if driver != "":
 		return driver
 	if _look_of != "" and (CoopSession.players.has(_look_of) or (CoopSession.players.is_empty() and _look_of == GameState.local_player_id)):
 		return _look_of
 	return CoopSession.players[0] if not CoopSession.players.is_empty() else GameState.local_player_id
+
+
+## Gives each guest's farm rover a colored cab trim bar matching their suit color
+## (WalkerModel.GUEST_SUITS) so players can tell rovers apart at a glance [PLACEHOLDER].
+func _apply_player_tint() -> void:
+	if _trim_node != null and is_instance_valid(_trim_node):
+		if _trim_node.get_parent() != null:
+			_trim_node.get_parent().remove_child(_trim_node)
+		_trim_node.free()
+		_trim_node = null
+	var owner_id: String = GameState.owner_of_rover(rover_id)
+	if owner_id == "" or owner_id == GameState.HOST_PLAYER_ID or rover_id == GameState.TUNNEL_ROVER:
+		return
+	var color: Color = WalkerModel.GUEST_SUITS[WalkerModel._preferred(owner_id)]
+	var trim := MeshInstance3D.new()
+	trim.name = "OwnerTrim"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.9, 0.1, 0.25)  # [PLACEHOLDER]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.6
+	box.material = mat
+	trim.mesh = box
+	trim.position = Vector3(0.0, 1.56, 0.45)  # [PLACEHOLDER]
+	(_visual if _visual != null else self).add_child(trim)
+	_trim_node = trim
+
+
+## Builds another player's rover node on the farm by duplicating `template` (the
+## scene's Rover) without carrying over runtime ModelSlot/Loadout/OwnerTrim children.
+static func spawn_peer_from(template: RoverController, peer_rover_id: String) -> RoverController:
+	var peer: RoverController = template.duplicate(Node.DUPLICATE_SCRIPTS) as RoverController
+	peer.name = "Rover_" + peer_rover_id
+	peer.unique_name_in_owner = false
+	peer.rover_id = peer_rover_id
+	peer.satellite_relay = template.satellite_relay
+	peer.soil_grid = template.soil_grid
+	peer.ore_fissures_root = template.ore_fissures_root
+	peer.boulders_root = template.boulders_root
+	peer.ground = template.ground
+	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
+	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
+	if peer_visual != null:
+		var runtime_names: Array[String] = ["OwnerTrim"]
+		if template._visual != null:
+			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
+				runtime_names.append((template._visual as ModelSlot)._model.name)
+			if template._look_node != null:
+				runtime_names.append(template._look_node.name)
+		for child: Node in peer_visual.get_children():
+			if child.name in runtime_names:
+				peer_visual.remove_child(child)
+				child.free()
+			elif child is GeometryInstance3D:
+				(child as GeometryInstance3D).visible = true
+		if peer_visual is ModelSlot:
+			(peer_visual as ModelSlot)._model = null
+	var readout: CabReadout = peer.get_node_or_null("CabReadout") as CabReadout
+	if readout != null and peer_visual is ModelSlot:
+		readout.model_slot = peer_visual as ModelSlot
+	var beam: UplinkBeam = peer.get_node_or_null("Antenna/UplinkBeam") as UplinkBeam
+	if beam != null:
+		beam.rover = peer
+	return peer
 
 
 func _on_loadouts_changed() -> void:

@@ -319,6 +319,7 @@ func test_a_guest_far_from_the_rover_acts_on_nothing_there() -> String:
 		_free(commands)
 		return "No place is known"
 	state.rover_transforms[state.ROVER] = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 1.0))
+	state.rover_transforms[state.rover_for("player_2")] = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 1.0))
 	var near: Array = [commands.is_within_reach(&"dig", [Vector3i(0, 0, 0)]), commands.is_within_reach(&"till", [Vector3i(1, 0, 1)]),
 		commands.is_within_reach(&"fill", [Vector3i(0, 0, 2)])]
 	var far: Array = [commands.is_within_reach(&"dig", [anywhere]), commands.is_within_reach(&"plant_crop", [anywhere, "", 0]),

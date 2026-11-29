@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const ID: String = "rover_1"
+const GUEST_ID: String = "rover_player_2"
 
 var _made: Array[Node] = []
 
@@ -13,6 +14,7 @@ func _walkers(session: Node) -> Node:
 	var rovers: Node = RoversScript.new()
 	rovers.start(session, state)
 	state.rover_transforms[ID] = Transform3D.IDENTITY
+	state.rover_owners[ID] = "player_1"
 	var walkers: Node = WalkersScript.new()
 	walkers.start(session, state, rovers)
 	_made.append_array([walkers, rovers])
@@ -32,6 +34,9 @@ func _pair() -> Array:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
 	var guest: Node = _guest(host)
+	host.commands.state.rover_transforms[GUEST_ID] = Transform3D.IDENTITY
+	guest.commands.state.rover_owners[GUEST_ID] = "player_2"
+	guest.commands.state.rover_transforms[GUEST_ID] = Transform3D.IDENTITY
 	return [host, guest, mine, _walkers(guest)]
 
 
@@ -41,15 +46,15 @@ func _pose(x: float, z: float = 0.0) -> Array:
 
 func test_out_beside_the_stopped_rover_and_in_from_nearby() -> String:
 	var walkers: Node = _walkers(_session())
-	if walkers.get_out("p", 30.0, 0.0) == "" or walkers.get_out("p", NAN, 0.0) == "" or walkers.is_out("p"):
+	if walkers.get_out("player_1", 30.0, 0.0) == "" or walkers.get_out("player_1", NAN, 0.0) == "" or walkers.is_out("player_1"):
 		return _end_with("Out must be beside the rover")
-	if walkers.get_out("p", 2.0, 0.0) != "" or not walkers.is_out("p") or walkers.get_out("p", 2.0, 0.0) == "":
+	if walkers.get_out("player_1", 2.0, 0.0) != "" or not walkers.is_out("player_1") or walkers.get_out("player_1", 2.0, 0.0) == "":
 		return _end_with("Out once")
-	walkers.out["p"] = _pose(6.5)
-	if walkers.get_in("p") == "" or not walkers.is_out("p"):
+	walkers.out["player_1"] = _pose(6.5)
+	if walkers.get_in("player_1") == "" or not walkers.is_out("player_1"):
 		return _end_with("The rover must be within reach")
-	walkers.out["p"] = _pose(5.5)
-	if walkers.get_in("p") != "" or walkers.is_out("p"):
+	walkers.out["player_1"] = _pose(5.5)
+	if walkers.get_in("player_1") != "" or walkers.is_out("player_1"):
 		return _end_with("In from nearby")
 	walkers.get_out(walkers.farm.local_player_id, 2.0, 0.0)
 	walkers.went_in()
@@ -57,14 +62,16 @@ func test_out_beside_the_stopped_rover_and_in_from_nearby() -> String:
 	if walkers.on_foot():
 		return _end_with("A walker's last tick must not put its player out again")
 	walkers.farm.rover_in_tunnels = true
-	return _end_with("" if walkers.get_out("p", 2.0, 0.0) != "" else "Not out of a rover in the tunnels")
+	return _end_with("" if walkers.get_out("player_1", 2.0, 0.0) != "" else "Not out of a rover in the tunnels")
 
 
 func test_not_out_of_a_rover_someone_else_drives() -> String:
 	var all: Array = _pair()
-	all[2].rovers.moves_here(ID, true)
+	all[2].rovers._drivers[GUEST_ID] = ["player_1", Time.get_ticks_msec() + 5000]
 	if all[2].get_out("player_2", 2.0, 0.0) == "":
-		return _end_with("The host drives it")
+		return _end_with("Someone else holds the lease")
+	all[2].rovers._drivers.erase(GUEST_ID)
+	all[2].rovers.moves_here(ID, true)
 	all[2].rovers.moved(ID, Transform3D.IDENTITY, 1.0, true)
 	return _end_with("" if all[2].get_out("player_1", 2.0, 0.0) != "" else "Stop it first")
 
@@ -139,13 +146,13 @@ func test_a_guest_who_goes_is_in_the_rover() -> String:
 
 func test_a_rover_that_goes_away_takes_everyone() -> String:
 	var walkers: Node = _walkers(_session())
-	walkers.get_out("p", 2.0, 0.0)
+	walkers.get_out("player_1", 2.0, 0.0)
 	walkers.farm.rover_place_changed.emit()
-	if walkers.is_out("p"):
+	if walkers.is_out("player_1"):
 		return _end_with("Nobody is left on the farm")
-	walkers.get_out("p", 2.0, 0.0)
+	walkers.get_out("player_1", 2.0, 0.0)
 	walkers.farm.farm_loaded.emit()
-	return _end_with("" if not walkers.is_out("p") else "A loaded farm has everyone in the rover")
+	return _end_with("" if not walkers.is_out("player_1") else "A loaded farm has everyone in the rover")
 
 
 func test_older_word_does_not_undo_the_guest_s_own() -> String:
@@ -185,12 +192,12 @@ func test_on_foot_only_a_few_things_are_done() -> String:
 func test_a_walker_cannot_drive() -> String:
 	var all: Array = _pair()
 	CoopWalkers.out["player_2"] = _pose(2.0)
-	all[2].rovers._on_driven("player_2", ID, [1.0, 0.0, 0.0, 0.0, 0.0, true], 5000)
-	if all[2].rovers.driver(ID) != "":
+	all[2].rovers._on_driven("player_2", GUEST_ID, [1.0, 0.0, 0.0, 0.0, 0.0, true], 5000)
+	if all[2].rovers.driver(GUEST_ID) != "":
 		return _end_with("On foot, nobody drives")
 	CoopWalkers.out.clear()
-	all[2].rovers._on_driven("player_2", ID, [1.0, 0.0, 0.0, 0.0, 0.0, true], 5000)
-	return _end_with("" if all[2].rovers.driver(ID) == "player_2" else "In the rover, they drive")
+	all[2].rovers._on_driven("player_2", GUEST_ID, [1.0, 0.0, 0.0, 0.0, 0.0, true], 5000)
+	return _end_with("" if all[2].rovers.driver(GUEST_ID) == "player_2" else "In the rover, they drive")
 
 
 func test_the_keys_follow_the_camera() -> String:
@@ -253,7 +260,7 @@ func test_walking_at_speed_is_taken_and_so_are_the_jumps_the_game_makes() -> Str
 		return _end_with("The pit rescue must be taken")
 	# Getting out is anywhere beside the rover, however far the last walk was.
 	mine._go_in("player_2")
-	mine.farm.rover_transforms[ID] = Transform3D(Basis.IDENTITY, Vector3(-40.0, 0.0, 0.0))
+	mine.farm.rover_transforms[GUEST_ID] = Transform3D(Basis.IDENTITY, Vector3(-40.0, 0.0, 0.0))
 	if mine.get_out("player_2", -38.0, 0.0, 13000) != "":
 		return _end_with("Out beside a rover that is elsewhere")
 	mine._on_walked("player_2", _pose(-37.0), 13100)

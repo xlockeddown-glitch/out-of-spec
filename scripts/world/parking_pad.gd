@@ -19,12 +19,12 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node3D) -> void:
-	if body is RoverController:
+	if body is RoverController and (body as RoverController).is_local_rover():
 		rover_inside = true
 		rover_entered.emit()
 
 
 func _on_body_exited(body: Node3D) -> void:
-	if body is RoverController:
+	if body is RoverController and (body as RoverController).is_local_rover():
 		rover_inside = false
 		rover_exited.emit()

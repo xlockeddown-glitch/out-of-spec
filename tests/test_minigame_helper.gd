@@ -224,8 +224,9 @@ func test_live_find_helper_uses_walkers_rovers_and_watch() -> String:
 		_free_env(env)
 		return "5 m must be outside client radius ('%s') and inside host slack (%s)." % [client_far, str(host_slack)]
 
-	# Guest back in rover with host -> rover position counts; if rover is away, unknown -> does not count.
+	# Guest back in their own rover near host -> rover position counts; if host's rover is away, unknown -> does not count.
 	walkers.out.erase(GUEST)
+	gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, BAY_POS + Vector3(3.0, 0.0, 0.0))
 	var in_rover: String = MinigameHelper.find_helper(HOST, CoopWatch.BRAM_BAY, session, gs, walkers, rovers, watch)
 	if in_rover != GUEST:
 		_free_env(env)
@@ -637,8 +638,8 @@ func test_alone_never_has_a_helper() -> String:
 # --- (e) Protocol bumped to 57 -----------------------------------------------
 
 func test_protocol_is_57_and_command_shapes() -> String:
-	if CoopSession.PROTOCOL != 58:
-		return "CoopSession.PROTOCOL must be 58, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 59:
+		return "CoopSession.PROTOCOL must be 59, got %d." % CoopSession.PROTOCOL
 	var env: Dictionary = _env([HOST, GUEST] as Array[String], true, false)
 	var commands: Node = env["commands"]
 	var id: String = env["gs"].STEERING_ID

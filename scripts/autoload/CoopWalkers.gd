@@ -120,7 +120,7 @@ func on_foot() -> bool:
 
 ## Host: "" or why not.
 func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_msec()) -> String:
-	var rover_id: String = farm.ROVER
+	var rover_id: String = farm.rover_for(player_id)
 	if is_out(player_id):
 		return "You are already out."
 	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
@@ -133,7 +133,7 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	if not at.is_finite() or not _on_land(at):
 		return "There is no room to get out here."
 	at.y = Terrain.height(Vector2(x, z), farm.dug)
-	if not _near_rover(at):
+	if not _near_rover(player_id, at):
 		return "The rover is too far away."
 	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
 	_heard_at[player_id] = now
@@ -157,7 +157,7 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 
 ## Host: "" or why not.
 func get_in(player_id: String) -> String:
-	if is_out(player_id) and not _near_rover(spot(out[player_id])):
+	if is_out(player_id) and not _near_rover(player_id, spot(out[player_id])):
 		return "The rover is too far away."
 	_go_in(player_id)
 	return ""
@@ -271,8 +271,11 @@ func _go_in(player_id: String) -> void:
 	_reach.erase(player_id)
 
 
-func _near_rover(at: Vector3) -> bool:
-	return rovers.place(farm.ROVER).origin.distance_to(at) <= REACH_M
+func _near_rover(player_id: String, at: Vector3) -> bool:
+	var rover_id: String = farm.rover_for(player_id)
+	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
+		return false
+	return rovers.place(rover_id).origin.distance_to(at) <= REACH_M
 
 
 func _on_land(at: Vector3) -> bool:

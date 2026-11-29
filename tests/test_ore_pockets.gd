@@ -220,6 +220,7 @@ func test_a_guest_surveys_and_digs_through_the_host() -> String:
 	var at: Vector2 = _near(cell)
 	var problems: PackedStringArray = []
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
+	gs.rover_transforms[gs.rover_for("player_2")] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
 	var told: Dictionary = commands.execute("player_2", &"survey_ore", [])
 	if told != OrePocket.survey(gs.steering, SEED, _none, at) or not told.get("found", false):
 		problems.append("A guest must get the host's answer: %s" % [told])

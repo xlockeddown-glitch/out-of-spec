@@ -239,13 +239,16 @@ func test_only_those_on_foot_at_the_terminal_or_driving_the_rover_there_are_in_t
 	CoopWalkers.out.erase(GUEST)
 	CoopWalkers.out.erase(THIRD)
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(AT_PAD.x, 0.5, AT_PAD.z))
+	var guest_rover: String = gs.rover_for(GUEST)
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, Vector3(AT_PAD.x, 0.5, AT_PAD.z))
 	CoopRovers._drivers.erase(gs.ROVER)
+	CoopRovers._drivers.erase(guest_rover)
 	var none: Array[String] = gs.shuttle_party(HOST)
 	if GUEST in none or THIRD in none:
 		problems.append("No pose and no driving: not in the party: %s" % [none])
-	CoopRovers._drivers[gs.ROVER] = [GUEST, Time.get_ticks_msec() + 60000]
+	CoopRovers._drivers[guest_rover] = [GUEST, Time.get_ticks_msec() + 60000]
 	var with_driver: Array[String] = gs.shuttle_party(HOST)
-	CoopRovers._drivers.erase(gs.ROVER)
+	CoopRovers._drivers.erase(guest_rover)
 	if not GUEST in with_driver or THIRD in with_driver:
 		problems.append("The rover's driver at the pad is in the party, its rider is not: %s" % [with_driver])
 	_done(gs)
