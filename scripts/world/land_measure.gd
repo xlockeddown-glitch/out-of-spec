@@ -8,7 +8,7 @@ extends RefCounted
 const SIZES_M: Array[int] = [160, 240]
 ## Straight-line trips from the middle of the farm, in meters. The airlock and the
 ## tunnel mouth are where scenes/main_farm.tscn puts them; the relay is Terrain.RELAY.
-const AIRLOCK := Vector2(8.0, 14.0)
+const AIRLOCK := Vector2(22.6, 11.1)
 const TUNNEL_MOUTH := Vector2(20.5, -19.0)
 ## Distances out from the middle for a new biome's marker; 115 m is the edge of a
 ## 240 m land.

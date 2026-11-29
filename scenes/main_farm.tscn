@@ -25,6 +25,7 @@
 [ext_resource type="Shader" path="res://assets/shaders/ground.gdshader" id="35_groundshader"]
 [ext_resource type="Script" path="res://scripts/world/ford.gd" id="36_ford"]
 [ext_resource type="Script" path="res://scripts/world/cistern_gauge.gd" id="37_gauge"]
+[ext_resource type="Script" path="res://scripts/world/lab_exterior.gd" id="38_lab"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 
@@ -107,6 +108,19 @@ albedo_color = Color(0.78, 0.6, 0.45, 1)
 albedo_color = Color(0.4, 0.33, 0.28, 1)
 metallic = 0.5
 roughness = 0.7
+
+[sub_resource type="CylinderShape3D" id="LabDomeShape"]
+height = 6.0
+radius = 5.0
+
+[sub_resource type="BoxShape3D" id="LabVestibuleShape"]
+size = Vector3(3.4, 3, 1.8)
+
+[sub_resource type="BoxShape3D" id="Inspect_dome_hvac_chiller"]
+size = Vector3(2, 1.6, 1.6)
+
+[sub_resource type="BoxShape3D" id="Inspect_cal_pad_sign"]
+size = Vector3(1.6, 1.8, 0.6)
 
 [sub_resource type="BoxShape3D" id="AirlockShape"]
 size = Vector3(3, 3, 1.2)
@@ -293,7 +307,7 @@ size = Vector3(4, 3.5, 5)
 material = SubResource("MatRock")
 
 [node name="RockC" type="StaticBody3D" parent="WorldView/WorldViewport/World/Rocks"]
-position = Vector3(16, 0, 9)
+position = Vector3(27, 0, 3)
 collision_layer = 5
 collision_mask = 0
 script = ExtResource("33_boulder")
@@ -334,7 +348,7 @@ material = SubResource("MatRock")
 
 [node name="Airlock" type="Area3D" parent="WorldView/WorldViewport/World"]
 unique_name_in_owner = true
-position = Vector3(8, 0, 14)
+position = Vector3(22.6, 0, 11.1)
 rotation_degrees = Vector3(0, 45, 0)
 collision_layer = 8
 collision_mask = 0
@@ -354,6 +368,42 @@ material = SubResource("MatRelay")
 position = Vector3(0, 1.25, 0.12)
 size = Vector3(1.8, 2.3, 0.15)
 material = SubResource("MatCyanGlow")
+
+[node name="Lab" type="Node3D" parent="WorldView/WorldViewport/World/Airlock" node_paths=PackedStringArray("greybox")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -5.8)
+script = ExtResource("38_lab")
+model_path = "res://assets/voxels/geodesic_lab.glb"
+model_scale = 0.2
+greybox = [NodePath("../Frame"), NodePath("../Door")]
+
+[node name="Body" type="StaticBody3D" parent="WorldView/WorldViewport/World/Airlock/Lab"]
+collision_layer = 5
+collision_mask = 0
+
+[node name="Dome" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock/Lab/Body"]
+position = Vector3(0, 3, 0)
+shape = SubResource("LabDomeShape")
+
+[node name="Vestibule" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock/Lab/Body"]
+position = Vector3(-0.1, 1.5, -4.9)
+shape = SubResource("LabVestibuleShape")
+
+[node name="ChillerModel" type="Node3D" parent="WorldView/WorldViewport/World/Airlock/Lab"]
+position = Vector3(-5.9, 0, 0)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("12_slot")
+model_path = "res://assets/voxels/dome_hvac_chiller.glb"
+model_scale = 0.2
+
+[node name="Inspect" type="Area3D" parent="WorldView/WorldViewport/World/Airlock/Lab/ChillerModel"]
+position = Vector3(0, 0.8, 0)
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("30_inspect")
+prop_id = "dome_hvac_chiller"
+
+[node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock/Lab/ChillerModel/Inspect"]
+shape = SubResource("Inspect_dome_hvac_chiller")
 
 [node name="FieldCalPad" type="Area3D" parent="WorldView/WorldViewport/World"]
 unique_name_in_owner = true
@@ -439,6 +489,23 @@ prop_id = "px1_rotary_table"
 [node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/FieldCalPad/RotaryTable/Inspect"]
 shape = SubResource("Inspect_px1_rotary_table")
 
+
+[node name="SignModel" type="Node3D" parent="WorldView/WorldViewport/World/FieldCalPad"]
+position = Vector3(-2.6, 0, -2.6)
+rotation_degrees = Vector3(0, -135, 0)
+script = ExtResource("12_slot")
+model_path = "res://assets/voxels/cal_pad_sign.glb"
+model_scale = 0.2
+
+[node name="Inspect" type="Area3D" parent="WorldView/WorldViewport/World/FieldCalPad/SignModel"]
+position = Vector3(0, 0.9, 0)
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("30_inspect")
+prop_id = "cal_pad_sign"
+
+[node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/FieldCalPad/SignModel/Inspect"]
+shape = SubResource("Inspect_cal_pad_sign")
 [node name="TunnelMouth" type="StaticBody3D" parent="WorldView/WorldViewport/World"]
 position = Vector3(20.5, 0, -19)
 collision_mask = 0
