@@ -9,7 +9,7 @@ const ACTIONS: Array[StringName] = [
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
 	&"calibrate_at_bench", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
-	&"harvest_crop", &"hit_boulder", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_probe", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place",
+	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_probe", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"shore_room", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_phobos_find", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color",
 ]
@@ -117,6 +117,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = CoopWalkers.REFUSAL
+	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
+		reason = CoopWalkers.RIDING_REFUSAL
 	if reason == "" and Shuttle.is_moon(_farm().place_of(player_id)) and not action in ON_A_MOON:
 		reason = MOON_REFUSAL
 	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):

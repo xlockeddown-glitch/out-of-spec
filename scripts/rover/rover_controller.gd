@@ -331,7 +331,7 @@ func _park() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_local_rover():
 		return
-	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.on_foot():
+	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.away_from_own_rover():
 		_till_presses.append({"seed": GameState.current_seed(), "offset": GameState.planting_offset_steps})
 
 
@@ -347,7 +347,7 @@ func _physics_process(delta: float) -> void:
 		_lie_on_ground(delta)
 		return
 	# The keys move whoever is out, and nothing sent before reaches the rover.
-	var on_foot: bool = CoopWalkers.on_foot()
+	var on_foot: bool = CoopWalkers.away_from_own_rover()
 	if on_foot:
 		_frames.clear()
 		_commands.clear()
@@ -394,7 +394,7 @@ func set_rover_id(new_id: String) -> void:
 ## Queue a one-shot command. It executes after the current uplink lag. A TILL
 ## carries `seed_id` and `offset_steps`, or the current ones if no seed is given.
 func queue_command(command: Command, seed_id: String = "", offset_steps: int = 0) -> void:
-	if not is_local_rover() or GameState.rover_is_away(rover_id) or CoopWalkers.on_foot():
+	if not is_local_rover() or GameState.rover_is_away(rover_id) or CoopWalkers.away_from_own_rover():
 		return
 	if command == Command.TILL and seed_id == "":
 		seed_id = GameState.current_seed()
@@ -664,7 +664,7 @@ func dig_target() -> Vector2i:
 ## True when this rover can dig at all on this screen (the outline is shown, teal or
 ## amber): on the farm's ground, in the world, not out on foot or away.
 func can_aim_dig() -> bool:
-	return visible and is_local_rover() and ground != null and not CoopWalkers.on_foot() and not GameState.rover_is_away(rover_id)
+	return visible and is_local_rover() and ground != null and not CoopWalkers.away_from_own_rover() and not GameState.rover_is_away(rover_id)
 
 
 ## Why a dig pressed now would not work, or "": the rover rolling too fast, then the

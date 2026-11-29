@@ -27,6 +27,9 @@ signal rover_told(rover_id: String, driver_id: String, pose: Array)
 ## (player -> pose). See CoopWalkers.
 signal walked(player_id: String, pose: Array)
 signal walkers_told(poses: Dictionary)
+## Guest: the host says who is riding in which farm rover (player -> rover_id).
+## See CoopWalkers.
+signal crew_told(riders: Dictionary)
 ## Host: a guest's mini-game meter or grade. Guest: the host says who is playing
 ## what (player -> entry). See CoopWatch.
 signal watched(player_id: String, entry: Array)
@@ -36,11 +39,11 @@ signal watchers_told(entries: Dictionary)
 signal recalled(step: String)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 59
+const PROTOCOL: int = 60
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -240,6 +243,15 @@ func tell_walkers(poses: Dictionary) -> void:
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, false)
+
+
+## Host: tells every guest who is riding as a passenger in which farm rover
+## (player -> rover_id).
+func tell_crew(riders: Dictionary, reliable: bool = true) -> void:
+	var message: PackedByteArray = var_to_bytes([CREW, riders])
+	for id: int in _links:
+		if _links[id]["player"] != "" and not _links[id].get("gone", false):
+			_put(id, message, reliable)
 
 
 ## Guest: tells the host what this player plays and how it goes (a CoopWatch entry).
@@ -511,6 +523,13 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		if _accepted:
 			walkers_told.emit(poses)
+		return true
+	if _is_shape(message, [CREW, TYPE_DICTIONARY]):
+		var riders: Dictionary = message[1]
+		if riders.size() > MAX_PLAYERS or not riders.keys().all(_is_player_id) or not riders.values().all(CoopWalkers.is_rider_rover):
+			return false
+		if _accepted:
+			crew_told.emit(riders)
 		return true
 	if _is_shape(message, [WATCHERS, TYPE_DICTIONARY]):
 		var entries: Dictionary = message[1]
