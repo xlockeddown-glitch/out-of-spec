@@ -655,6 +655,12 @@ func test_the_bench_opens_the_instrument_kind_games_and_scores_them() -> String:
 		bench._on_calibrate_pressed()
 		if problem == "" and (not game.call("is_playing") or not game.visible):
 			problem = "%s on day %d: %s did not open." % [id, day, one[1]]
+		# Practice swing plays first on a fresh machine; finishing it opens the real round.
+		if problem == "" and not bool(game.get(&"practice")):
+			problem = "%s: first play on a fresh machine must open the practice swing." % one[1]
+		game.call("_finish", 10)
+		if problem == "" and (not game.call("is_playing") or bool(game.get(&"practice"))):
+			problem = "%s: the real round must follow the practice swing." % one[1]
 		# A score from the game goes the same way a Set the Zero score does: the
 		# host counts it and the result line names the game played.
 		game.call("_finish", 97)

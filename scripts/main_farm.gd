@@ -462,14 +462,12 @@ func _on_slot_spool_pressed() -> void:
 		if _spool_game == null:
 			_spool_game = SPOOL_SCENE.instantiate()
 			_hud.get_parent().add_child(_spool_game)
-		var was_blocked: bool = RoverController.input_blocked
-		RoverController.input_blocked = true
 		# The clock is in the seed: the next spool does not sway the same way.
 		var motion_seed: int = hash([GameState.optical_silk_spools, Time.get_ticks_usec()])
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.THREAD_SKILL)
-		_spool_game.play(share, MinigameSettings.mode(), motion_seed, "The relay's slot")
-		var score: int = await _spool_game.finished
-		RoverController.input_blocked = was_blocked
+		var score: int = await _play_farm_minigame(
+			_spool_game, MinigameScore.THREAD_THE_SPOOL, motion_seed,
+			func(seed_value: int) -> void: _spool_game.play(share, MinigameSettings.mode(), seed_value, "The relay's slot"))
 		if not is_inside_tree():
 			return
 		if score >= 0:
@@ -485,6 +483,29 @@ func _on_slot_spool_pressed() -> void:
 		_hud.push_log("%s installed%s. Uplink lag × %s.%s" % [
 			"Damaged silk spool" if GameState.slotted_spool_damaged else "Optical silk spool",
 			", the old one taken out" if replaced else "", SP811.number(GameState.get_relay_lag_multiplier(), 2), seat])
+
+
+## Plays `game` with an un-scored practice swing before the player's first real
+## round on this machine (docs/design/quests_levels_story.md section 7.5).
+## Restores `RoverController.input_blocked` even on an early exit.
+func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_round: Callable, can_continue: Callable = Callable()) -> int:
+	var was_blocked: bool = RoverController.input_blocked
+	RoverController.input_blocked = true
+	if not MinigameSettings.practiced(game_id):
+		game.set(&"practice", true)
+		play_round.call(motion_seed)
+		await Signal(game, &"finished")
+		game.set(&"practice", false)
+		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
+			RoverController.input_blocked = was_blocked
+			return MinigameScore.SKIPPED
+		MinigameSettings.mark_practiced(game_id)
+		motion_seed = hash([motion_seed, 1])
+	game.set(&"practice", false)
+	play_round.call(motion_seed)
+	var score: int = await Signal(game, &"finished")
+	RoverController.input_blocked = was_blocked
+	return score
 
 
 func _on_silk_changed(_spools: int) -> void:
@@ -713,14 +734,13 @@ func _build_block_stack() -> void:
 		if _wring_game == null:
 			_wring_game = WRING_SCENE.instantiate()
 			_hud.get_parent().add_child(_wring_game)
-		var was_blocked: bool = RoverController.input_blocked
-		RoverController.input_blocked = true
 		# The clock is in the seed: the same length again is not the same slide.
 		var motion_seed: int = hash([int(stack["target"]), Time.get_ticks_usec()])
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.WRING_SKILL)
-		_wring_game.play(share, MinigameSettings.mode(), motion_seed, stack, "Orin's length: %s" % GaugeStack.length_text(int(stack["target"])))
-		score = await _wring_game.finished
-		RoverController.input_blocked = was_blocked
+		var subject: String = "Orin's length: %s" % GaugeStack.length_text(int(stack["target"]))
+		score = await _play_farm_minigame(
+			_wring_game, MinigameScore.WRING_THE_BLOCKS, motion_seed,
+			func(seed_value: int) -> void: _wring_game.play(share, MinigameSettings.mode(), seed_value, stack, subject))
 		if not is_inside_tree():
 			return
 	# The length played goes with the score: the host builds today's, and counts
@@ -1345,14 +1365,13 @@ func _try_wheel_service() -> void:
 		if _torque_game == null:
 			_torque_game = TORQUE_SCENE.instantiate()
 			_hud.get_parent().add_child(_torque_game)
-		var was_blocked: bool = RoverController.input_blocked
-		RoverController.input_blocked = true
 		# The clock is in the seed: the next service's nuts do not click the same.
 		var motion_seed: int = hash([roundi(GameState.wheel_meters), Time.get_ticks_usec()])
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
-		_torque_game.play(share, MinigameSettings.mode(), motion_seed, "The rover's wheel nuts")
-		var score: int = await _torque_game.finished
-		RoverController.input_blocked = was_blocked
+		var score: int = await _play_farm_minigame(
+			_torque_game, MinigameScore.TORQUE_TO_SPEC, motion_seed,
+			func(seed_value: int) -> void: _torque_game.play(share, MinigameSettings.mode(), seed_value, "The rover's wheel nuts"),
+			func() -> bool: return _bram_bay.rover_inside)
 		if not is_inside_tree():
 			return
 		# The rover's controls were held, but the game may have run a long while

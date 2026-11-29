@@ -2932,3 +2932,11 @@ Checked the nine `built: false` zone/shuttle rows in `data/skills.json` -> `lab_
   - `larder` (60): not built yet.
 - **Old saves & protocol:** `_keep_open_gates()` in `GameState.gd` never populates any of these zone/shuttle rows into `lab_gates_kept`, so loading an old save without `lab_gates_kept` cannot skip any real gate. No new saved field, no new command: `CoopSession.PROTOCOL` stays 55.
 - **Tests:** Added `test_built_zone_rows_match_code_levels_and_only_unbuilt_remain` to `tests/test_lab_gates.gd` and updated `tests/test_zone_warning.gd` for the newly `built: true` hub/shuttle rows.
+
+## 2026-11-28: Practice swing
+
+- **Per-machine tracking:** `MinigameSettings.practiced(game_id)` and `mark_practiced(game_id)` store the practiced game IDs under `[minigames] practiced` in `player_settings.cfg` (not the farm save). Missing or wrong-typed values read as none practiced.
+- **Text-only practice mode:** Every mini-game (`SetTheZero`, `HoldTheReading`, `BenchGame` subclasses `FixedPoints` and `PumpToPoints`, `WringTheBlocks`, `TorqueToSpec`, `ThreadTheSpool`) has `var practice: bool = false`. Shared helpers on `MinigameScore` (`practice_title`, `practice_hint`, `practice_result`) prefix the title with `"PRACTICE: "`, explain in the hint that the practice round has no score, and show the grade followed by `"(practice, no score)"` at the result; motion, timing, and the emitted score are unchanged.
+- **Call sites:** Before the real round in `CalBenchUI._play_bench_game` (zero, hold, fixed, pump) and `MainFarm._play_farm_minigame` (spool, wring, torque), an unpracticed game runs once with `practice = true`, discards the practice score (including skips), marks the game practiced, and immediately runs the real round with a fresh motion seed (`hash([motion_seed, 1])`). Skipping practice skips only practice; closing the bench, leaving the tree, or leaving Bram's bay during practice aborts cleanly without calibrating or servicing. When `MinigameSettings.mode()` is `OFF`, neither practice nor the real round opens.
+- **Protocol & saves:** No new saved farm field and no new command; `CoopSession.PROTOCOL` stays 55. Guests practice locally on their own machine.
+- **Tests:** `tests/test_practice_swing.gd` (plus updated `tests/test_bench_games.gd`).

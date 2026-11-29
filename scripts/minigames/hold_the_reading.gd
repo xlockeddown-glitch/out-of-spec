@@ -66,6 +66,9 @@ const COLOR_MARK := Color(0.55, 1.0, 0.6)
 const COLOR_OUT := Color(1.0, 0.75, 0.3)
 const COLOR_TRACE := Color(1, 1, 1)
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -89,6 +92,9 @@ var _score: int = MinigameScore.SKIPPED
 var _carry_s: float = 0.0
 var _last_usec: int = 0
 
+var _base_title: String = ""
+
+@onready var _title_label: Label = $Panel/Content/TitleRow/Title
 @onready var _subject_label: Label = %SubjectLabel
 @onready var _stage_label: Label = %StageLabel
 @onready var _chart: Control = %Chart
@@ -135,6 +141,7 @@ static func frame_step(real_seconds: float) -> float:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_base_title = _title_label.text
 	hide()
 	set_process(false)
 	_chart.draw.connect(_draw_chart)
@@ -166,6 +173,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_bracket = clampf(_reading, -1.0 + _band, 1.0 - _band)
 	_bracket_speed = 0.0
 	_trace = PackedFloat32Array()
+	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_hold_button.disabled = false
 	_begin(Stage.READY)
@@ -305,13 +313,13 @@ func _begin(next: Stage) -> void:
 	match next:
 		Stage.READY:
 			_stage_label.text = "THE STANDARD IS SETTLING"
-			_hint_label.text = "Hold to lift your bracket, let go to let it drop. Keep the reading inside it. Press to start.\n" + SKIP_HINT
+			_hint_label.text = "Hold to lift your bracket, let go to let it drop. Keep the reading inside it. Press to start.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.HOLD:
 			_stage_label.text = "HOLD THE READING"
-			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + SKIP_HINT
+			_hint_label.text = "Hold to lift, let go to drop. The reading calms as the standard settles.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.RESULT:
 			_stage_label.text = "READING TAKEN"
-			_hint_label.text = MinigameScore.result_text(_score, MinigameScore.HOLD_THE_READING)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score, MinigameScore.HOLD_THE_READING), practice)
 			_hold_button.disabled = true
 	_chart.queue_redraw()
 

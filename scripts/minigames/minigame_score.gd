@@ -247,6 +247,24 @@ static func grade_name(score: int) -> String:
 
 ## Shown when a score was sent and the host counted none.
 const NOT_COUNTED_TEXT: String = "Score not counted (not a key moment)."
+## Practice-swing text shared by every mini-game (section 7.5).
+const PRACTICE_TITLE_PREFIX: String = "PRACTICE: "
+const PRACTICE_HINT: String = "Practice round (no score). %s/Skip goes straight to the real round."
+const PRACTICE_RESULT_SUFFIX: String = " (practice, no score)"
+
+
+static func practice_title(base_title: String, is_practice: bool) -> String:
+	return PRACTICE_TITLE_PREFIX + base_title if is_practice else base_title
+
+
+static func practice_hint(skip_hint: String, is_practice: bool, cancel_key: String = "Esc") -> String:
+	return PRACTICE_HINT % cancel_key if is_practice else skip_hint
+
+
+static func practice_result(score: int, base_result: String, is_practice: bool) -> String:
+	if not is_practice:
+		return base_result
+	return "%d of %d: %s%s" % [score, MAX_SCORE, grade_name(score).to_upper(), PRACTICE_RESULT_SUFFIX]
 
 
 ## "Zero score 97 of 100: REFERENCE, as-left residual 40 % of standard." For
