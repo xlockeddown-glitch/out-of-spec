@@ -51,7 +51,7 @@ func toggle_farm_dome() -> void:
 	var current: Node = get_tree().current_scene
 	if current != null and current.scene_file_path == TITLE_SCENE:
 		return  # no farm is open yet
-	if CoopWalkers.on_foot():
+	if CoopWalkers.away_from_own_rover():
 		return  # only the rover goes anywhere
 	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE]:
 		return  # the way home from a moon is the hub's return shuttle

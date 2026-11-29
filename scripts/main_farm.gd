@@ -129,6 +129,7 @@ const VERB_OLYMPUS_CLIMB: String = "Take the climb track"
 const VERB_TRADE: String = "Trade with Bram"
 const VERB_TERMINAL: String = "Open terminal"
 const VERB_ROVER: String = "Get in rover"
+const VERB_HOP_OFF: String = "Hop off"
 ## [PLACEHOLDER] Height above a spot's ground the prompt floats at, metres.
 const VERB_HEIGHT_M: float = 2.2
 ## [PLACEHOLDER] The hint line at the foot of the world view: its font size (set here only).
@@ -260,6 +261,8 @@ func _ready() -> void:
 	_walkers = FarmWalkers.new()
 	_walkers.rover = _rover
 	_walkers.camera = $WorldView/WorldViewport/World/IsoCamera
+	_walkers.rover_for_id = rover_node_for_id
+	_walkers.other_rovers = other_rover_nodes
 	$WorldView/WorldViewport/World.add_child(_walkers)
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
@@ -329,9 +332,18 @@ func verb_target() -> Dictionary:
 	var weigh: Dictionary = _weigh_animal_in_reach()
 	if not weigh.is_empty() and GameState.wildlife_survey_active():
 		return {"at": weigh["at"], "verb": weigh["verb"], "action": &"survey"}
+	if CoopWalkers.is_riding(GameState.local_player_id):
+		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
+		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
+			return {"at": ride_node.global_position, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
+		return {}
 	if CoopWalkers.on_foot():
 		if _walkers != null and _walkers.rover_in_reach():
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
+		if _walkers != null:
+			var other: RoverController = _walkers.nearby_other_rover()
+			if other != null and CoopWalkers.free_seats(other.rover_id) > 0:
+				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		return {}
 	if GameState.rover_is_away(_rover.rover_id):
 		return {}
@@ -868,11 +880,24 @@ func _sync_other_rovers() -> void:
 
 ## The RoverController node for `player_id` on this farm, or null.
 func rover_node_for(player_id: String) -> RoverController:
-	var rid: String = GameState.rover_for(player_id)
-	if _rover != null and _rover.rover_id == rid:
+	return rover_node_for_id(GameState.rover_for(player_id))
+
+
+## The RoverController node for `rover_id` on this farm, or null.
+func rover_node_for_id(rover_id: String) -> RoverController:
+	if _rover != null and _rover.rover_id == rover_id:
 		return _rover
-	var peer: Variant = _other_rovers.get(rid)
+	var peer: Variant = _other_rovers.get(rover_id)
 	return peer as RoverController if peer is RoverController and is_instance_valid(peer) else null
+
+
+## All other players' RoverController nodes currently shown on this farm.
+func other_rover_nodes() -> Array[RoverController]:
+	var found: Array[RoverController] = []
+	for peer: Variant in _other_rovers.values():
+		if peer is RoverController and is_instance_valid(peer):
+			found.append(peer as RoverController)
+	return found
 
 
 func _input(event: InputEvent) -> void:
@@ -997,7 +1022,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"survey") and not _weigh_animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_weigh_animal(_weigh_animal_in_reach())
-	elif CoopWalkers.on_foot():
+	elif CoopWalkers.away_from_own_rover():
 		if (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
 				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 			get_viewport().set_input_as_handled()
@@ -1113,7 +1138,7 @@ func _pad_setpoint(step: int) -> void:
 	await get_tree().create_timer(ActionsMenuUI.NUDGE_WAIT_S).timeout
 	# Overtaken by the menu, or the situation changed.
 	if (is_inside_tree() and token == ActionsMenuUI.chord_token and not QuestsUI.other_panel_open(get_tree())
-			and not CoopWalkers.on_foot() and _rover.away_text() == ""):
+			and not CoopWalkers.away_from_own_rover() and _rover.away_text() == ""):
 		_step_setpoint(step)
 
 
@@ -1495,12 +1520,48 @@ func _go_to_dome() -> void:
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
 
-## F: out of the stopped rover, or back in from nearby.
+## F: out of the stopped rover, back in from nearby, ride another rover, or hop off.
 func _get_out_or_in() -> void:
 	_tunnel_warned_day = -1
 	if CoopWalkers.asking:
 		return
+	var own: String = GameState.local_player_id
+	if CoopWalkers.is_riding(own):
+		var ride_id: String = CoopWalkers.riding_rover(own)
+		var ride_node: RoverController = rover_node_for_id(ride_id)
+		if ride_node == null or GameState.rover_is_away(ride_id):
+			_hud.push_log("ROVER: The rover is not on the farm.")
+			return
+		if not ride_node.is_stopped():
+			_hud.push_log("ROVER: Stop the rover first.")
+			return
+		var drop: Vector3 = _walkers.clear_spot(ride_node)
+		if not drop.is_finite():
+			_hud.push_log("ROVER: There is no room to get out here.")
+			return
+		CoopWalkers.asking = true
+		var hop_err: String = await FarmCommands.request(&"hop_off_rover", [drop.x, drop.z])
+		CoopWalkers.asking = false
+		if hop_err == "" and is_inside_tree():
+			CoopWalkers.went_hopped_off(drop.x, drop.z)
+			_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
+		elif is_inside_tree():
+			_hud.push_log("ROVER: " + hop_err)
+		return
 	if CoopWalkers.on_foot():
+		if _walkers != null and not _walkers.rover_in_reach():
+			var other: RoverController = _walkers.nearby_other_rover()
+			if other != null:
+				CoopWalkers.asking = true
+				var ride_err: String = await FarmCommands.request(&"ride_rover", [other.rover_id])
+				CoopWalkers.asking = false
+				if ride_err == "" and is_inside_tree():
+					CoopWalkers.went_riding(other.rover_id)
+					_robots_ui.hide()
+					_hud.push_log("Riding with %s. %s hops off." % [CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), Controls.prompt(&"get_out_in")])
+				elif is_inside_tree():
+					_hud.push_log("ON FOOT: " + ride_err)
+				return
 		CoopWalkers.asking = true
 		var refused: String = await FarmCommands.request(&"get_into_rover")
 		CoopWalkers.asking = false
@@ -1530,11 +1591,15 @@ func _get_out_or_in() -> void:
 		_hud.push_log("ROVER: " + problem)
 
 
-## Farm work is done from the rover. True, and says so, if the player is out.
+## Farm work is done from the rover. True, and says so, if the player is out or riding.
 func _refuse_on_foot() -> bool:
+	if CoopWalkers.is_riding(GameState.local_player_id):
+		_hud.push_log(CoopWalkers.RIDING_REFUSAL)
+		return true
 	if CoopWalkers.on_foot():
 		_hud.push_log(CoopWalkers.REFUSAL)
-	return CoopWalkers.on_foot()
+		return true
+	return false
 
 
 ## Says where the rover is if it is not here.

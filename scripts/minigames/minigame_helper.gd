@@ -198,7 +198,7 @@ static func farm_positions(players: Array, farm: Node, walkers: Node, rovers: No
 			if pose is Array and (pose as Array).size() >= 3:
 				positions[pid] = walkers.spot(pose)
 		elif rovers != null and farm.place_of(pid) == ZonePresence.FARM:
-			var rid: String = farm.rover_for(pid)
+			var rid: String = walkers.riding_rover(pid) if walkers != null and walkers.is_riding(pid) else farm.rover_for(pid)
 			if not farm.rover_is_away(rid) and rovers.has_place(rid):
 				positions[pid] = rovers.place(rid).origin
 	return positions

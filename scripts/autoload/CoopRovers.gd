@@ -35,6 +35,7 @@ const EDGE_M: float = 2.0
 ## Only tests set others.
 var session: Node
 var farm: Node
+var walkers: Node
 
 ## Rover id -> [player, until when]. A guest's holds only itself.
 var _drivers: Dictionary = {}
@@ -134,7 +135,7 @@ func driver(rover_id: String) -> String:
 func moves_here(rover_id: String, wants: bool, now: int = Time.get_ticks_msec()) -> bool:
 	_here_at[rover_id] = now
 	var own: String = farm.local_player_id
-	var allowed: bool = farm.can_drive_rover(own, rover_id)
+	var allowed: bool = farm.can_drive_rover(own, rover_id) and not _walkers().is_riding(own)
 	if not allowed:
 		return false
 	_local_sim_at[rover_id] = now
@@ -219,7 +220,7 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	if not farm.can_drive_rover(player_id, rover_id):
 		session.note_refusal(player_id, "refused another player's rover %s" % rover_id, now)
 		return
-	if not driver(rover_id) in ["", player_id] or not together() or CoopWalkers.is_out(player_id):
+	if not driver(rover_id) in ["", player_id] or not together() or _walkers().is_out(player_id) or _walkers().is_riding(player_id):
 		return
 	# On a day trip a player is off the farm: a late drive packet must not lease its rover.
 	var trips: Variant = farm.get("shuttle_trips")
@@ -343,6 +344,10 @@ func _is_due(rover_id: String, now: int, every_ms: int) -> bool:
 
 func _is_guest() -> bool:
 	return session._farm_commands().guest
+
+
+func _walkers() -> Node:
+	return walkers if walkers != null else CoopWalkers
 
 
 static func _pose(at: Transform3D) -> Array:

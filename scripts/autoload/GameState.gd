@@ -926,7 +926,7 @@ const NOT_SAVED: Array[String] = [
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
@@ -2148,12 +2148,22 @@ func buy_camp_supplies(player_id: String = "") -> String:
 ## "" or why not. See CoopWalkers.
 func get_out_of_rover(x: float, z: float, player_id: String = "") -> String:
 	SaveGame.saving.emit()  # the rover says where it is
-	return CoopWalkers.get_out(_player(player_id), x, z)
+	return _walkers().get_out(_player(player_id), x, z)
 
 
 func get_into_rover(player_id: String = "") -> String:
 	SaveGame.saving.emit()
-	return CoopWalkers.get_in(_player(player_id))
+	return _walkers().get_in(_player(player_id))
+
+
+func ride_rover(rover_id: String, player_id: String = "") -> String:
+	SaveGame.saving.emit()
+	return _walkers().ride(_player(player_id), rover_id)
+
+
+func hop_off_rover(x: float, z: float, player_id: String = "") -> String:
+	SaveGame.saving.emit()
+	return _walkers().hop_off(_player(player_id), x, z)
 
 
 func _player(player_id: String) -> String:
@@ -4298,8 +4308,14 @@ func shuttle_party(player_id: String = "") -> Array[String]:
 
 
 func _at_terminal_for_party(player_id: String) -> bool:
-	if CoopWalkers.is_out(player_id):
-		return Shuttle.terminal_near(CoopWalkers.spot(CoopWalkers.out[player_id]), Shuttle.HOST_SLACK_M)
+	var w: Node = _walkers()
+	if w.is_out(player_id):
+		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
+	if w.is_riding(player_id):
+		var ride_id: String = w.riding_rover(player_id)
+		if not rover_is_away(ride_id):
+			return Shuttle.terminal_near(_rover_pose_now(ride_id), Shuttle.HOST_SLACK_M)
+		return false
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	var rover_id: String = rover_for(player_id)
 	if rovers.driver(rover_id) == player_id and not rover_is_away(rover_id):
@@ -4376,6 +4392,7 @@ func _booking_problem(id: String, party_ids: Array) -> String:
 ## among the walkers, out of bed.
 func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: bool) -> void:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	var w: Node = _walkers()
 	for flyer: String in party:
 		var trip: Dictionary = { "moon": moon, "ends_at": ends_at }
 		if expedition:
@@ -4391,10 +4408,14 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		_in_transit.erase(flyer)
 		_set_place(flyer, moon, 0)
 		_trip_players.erase(flyer)
-		CoopWalkers.out.erase(flyer)
+		w.out.erase(flyer)
+		w.leave_riding(flyer)
 		rovers.release(flyer)
 		_beds().get_up(flyer)
 		_campers.erase(flyer)
+	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
+	for flyer: String in party:
+		w.drop_passengers(rover_for(flyer))
 	shuttle_trips_changed.emit()
 
 
@@ -4557,11 +4578,18 @@ func _settle_trips_on_load() -> void:
 			_set_place(id, str(shuttle_trips[id]["moon"]), 0)
 
 
-## Where a player stands on the farm: their walking pose if they are out, else
-## their own farm rover's if it is here (they are in it), else null.
+## Where a player stands on the farm: their walking pose if they are out, the
+## rover they ride if they are a passenger, else their own farm rover's if it
+## is here (they are in it), else null.
 func standing_at(player_id: String) -> Variant:
-	if CoopWalkers.is_out(player_id):
-		return CoopWalkers.spot(CoopWalkers.out[player_id])
+	var w: Node = _walkers()
+	if w.is_out(player_id):
+		return w.spot(w.out[player_id])
+	if w.is_riding(player_id):
+		var ride_id: String = w.riding_rover(player_id)
+		if rover_is_away(ride_id):
+			return null
+		return _rover_pose_now(ride_id)
 	var rover_id: String = rover_for(player_id)
 	if rover_is_away(rover_id):
 		return null
@@ -4613,6 +4641,8 @@ func _sitter_tend() -> void:
 
 func _on_day_started(day: int) -> void:
 	_in_transit.clear()
+	if not FarmCommands.guest:
+		_walkers().drop_passengers()
 	_deliver_odalys_mug_if_due()
 	_warm_ice_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -6570,6 +6600,10 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		_in_transit.erase(who)
 		_set_place(who, zone, 0)
 		_trip_players[who] = true
+		if at is Vector3 and rover_transforms.has(ROVER):
+			var kept: Transform3D = rover_transforms[ROVER]
+			kept.origin = at as Vector3
+			rover_transforms[ROVER] = kept
 	else:
 		_in_transit.erase(who)
 		_set_place(who, ZonePresence.FARM, 0)
@@ -6657,6 +6691,12 @@ func leave_zone(player_id: String = "") -> String:
 ## The leases and poses the pad check reads; the CoopRovers autoload unless a test
 ## puts its own here.
 var rovers_node: Node = null
+## The walkers/crew state; the CoopWalkers autoload unless a test puts its own here.
+var walkers_node: Node = null
+
+
+func _walkers() -> Node:
+	return walkers_node if walkers_node != null else CoopWalkers
 
 
 ## Where a rover is now, as a position, or null if it has none. Read without a
@@ -6868,6 +6908,8 @@ func _tick_recall() -> void:
 		return
 	var day: int = GameClock.get_day_index()
 	var closed: bool = TunnelRecall.closed(GameClock.elapsed_days)
+	if closed and not _walkers().riding.is_empty():
+		_walkers().drop_passengers()
 	var host_warned: bool = false
 	var out: Array[String] = []
 	# Rover not in the tunnels: the host walks out with E as today [ASSUMPTION].
@@ -6987,6 +7029,8 @@ func _evict_late_guest(leaving: String) -> void:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.driver(TUNNEL_ROVER) == leaving:
 		rovers.release(leaving)
+	_walkers().leave_riding(leaving)
+	_walkers().drop_passengers(rover_for(leaving))
 	if _nobody_on_the_trip():
 		bring_rover_home()
 
@@ -7011,6 +7055,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	# A drive lease of theirs on the rover below ends with the trip.
 	if CoopRovers.driver(TUNNEL_ROVER) == leaving:
 		CoopRovers.release(leaving)
+	_walkers().leave_riding(leaving)
+	_walkers().drop_passengers(rover_for(leaving))
 	var bill: Dictionary = TunnelRecall.cost(credits, ore)
 	if bill["credits"] > 0:
 		add_credits(-int(bill["credits"]))

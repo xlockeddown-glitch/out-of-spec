@@ -8,6 +8,14 @@ extends Node
 
 ## Out and in are this near the rover's middle: what the tunnel pad asks of it.
 const REACH_M: float = 6.0
+## Passenger seats on every farm rover (the owner is still the only driver) [PLACEHOLDER].
+const CREW_SEATS: int = 3
+## Local seat offsets on a rover for passengers 0..CREW_SEATS-1 (right, left, rear) [PLACEHOLDER].
+const SEAT_OFFSETS: Array[Vector3] = [
+	Vector3(0.65, 0.9, 0.45),
+	Vector3(-0.65, 0.9, 0.45),
+	Vector3(0.0, 0.9, 1.15),
+]
 ## A pose that changed is sent this often, and one that did not this often
 ## [PLACEHOLDER].
 const MOVING_MS: int = 50
@@ -34,11 +42,16 @@ const GRACE_MS: int = 1500
 const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
-const ON_FOOT: Array[StringName] = [&"get_into_rover", &"get_up", &"book_expedition", &"book_shuttle", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"read_probe", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"weigh_animal"]
+const ON_FOOT: Array[StringName] = [&"get_into_rover", &"ride_rover", &"get_up", &"book_expedition", &"book_shuttle", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"read_probe", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"weigh_animal"]
+## What someone riding as a passenger may ask for [ASSUMPTION].
+const WHILE_RIDING: Array[StringName] = [&"hop_off_rover", &"get_up", &"go_to_bed", &"read_probe", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"book_expedition", &"book_shuttle"]
 const REFUSAL: String = "On foot. Get in the rover first."
+const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 
 ## Player -> pose.
 var out: Dictionary = {}
+## Passenger player id -> farm rover id. Session-only: never saved.
+var riding: Dictionary = {}
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
 ## Only tests set others.
@@ -47,9 +60,13 @@ var farm: Node
 var rovers: Node
 
 var _own_changed_at: int = -GRACE_MS
+var _own_crew_changed_at: int = -GRACE_MS
+var _told_riding_own: bool = false
 ## The host's word, or a guest's own pose: when it was last sent, and its hash.
 var _sent_at: int = -STILL_MS
 var _sent_hash: int = 0
+var _crew_sent_at: int = -STILL_MS
+var _crew_sent_hash: int = 0
 var _was_guest: bool = false
 ## Host: player -> when last heard from.
 var _heard_at: Dictionary = {}
@@ -68,7 +85,11 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	rovers = with_rovers
 	session.walked.connect(_on_walked)
 	session.walkers_told.connect(_on_told)
-	session.player_left.connect(_go_in)
+	if session.has_signal(&"crew_told"):
+		session.crew_told.connect(_on_crew_told)
+	if session.has_signal(&"player_joined"):
+		session.player_joined.connect(_on_player_joined)
+	session.player_left.connect(_on_player_left)
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
 	# The rover is in another scene, and everyone with it [ASSUMPTION].
@@ -105,6 +126,11 @@ func is_sane(pose: Array) -> bool:
 	return is_pose(pose) and absf(pose[4]) <= BURST_MPS
 
 
+## A valid farm rover id in a CREW message (non-empty short string, never the tunnel rover).
+func is_rider_rover(value: Variant) -> bool:
+	return value is String and value != "" and (value as String).length() <= CoopSession.MAX_TEXT and value != GameState.TUNNEL_ROVER
+
+
 func spot(pose: Array) -> Vector3:
 	return Vector3(pose[0], pose[1], pose[2])
 
@@ -113,9 +139,58 @@ func is_out(player_id: String) -> bool:
 	return out.has(player_id)
 
 
+func is_riding(player_id: String) -> bool:
+	return riding.has(player_id)
+
+
+func riding_rover(player_id: String) -> String:
+	return str(riding.get(player_id, ""))
+
+
+## Sorted passenger player ids currently riding `rover_id`.
+func passengers_of(rover_id: String) -> Array[String]:
+	var found: Array[String] = []
+	for player_id: Variant in riding:
+		if str(riding[player_id]) == rover_id:
+			found.append(str(player_id))
+	found.sort()
+	return found
+
+
+func free_seats(rover_id: String) -> int:
+	return maxi(0, CREW_SEATS - passengers_of(rover_id).size())
+
+
+func seat_index(player_id: String) -> int:
+	if not is_riding(player_id):
+		return -1
+	return passengers_of(str(riding[player_id])).find(player_id)
+
+
+func seat_offset(index: int) -> Vector3:
+	if SEAT_OFFSETS.is_empty():
+		return Vector3.ZERO
+	return SEAT_OFFSETS[posmod(index, SEAT_OFFSETS.size())]
+
+
+## World position of a riding passenger (rover transform * seat offset), or null.
+func rider_world_pos(player_id: String) -> Variant:
+	if not is_riding(player_id):
+		return null
+	var rover_id: String = str(riding[player_id])
+	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
+		return null
+	return rovers.place(rover_id) * seat_offset(seat_index(player_id))
+
+
 ## This screen's player is out, or about to be.
 func on_foot() -> bool:
 	return asking or is_out(farm.local_player_id)
+
+
+## True when this screen's player is not in their own rover (on foot or riding another rover).
+func away_from_own_rover() -> bool:
+	return on_foot() or is_riding(farm.local_player_id)
 
 
 ## Host: "" or why not.
@@ -123,6 +198,8 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 	var rover_id: String = farm.rover_for(player_id)
 	if is_out(player_id):
 		return "You are already out."
+	if is_riding(player_id):
+		return "Hop off first."
 	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
 		return "The rover is not on the farm."
 	if not rovers.driver(rover_id) in ["", player_id]:
@@ -144,6 +221,8 @@ func get_out(player_id: String, x: float, z: float, now: int = Time.get_ticks_ms
 ## Host: puts a player on foot at `at`, as the shuttle's return does (the pad, not the
 ## rover's side). The caller has judged the place.
 func stand(player_id: String, at: Vector3, now: int = Time.get_ticks_msec()) -> void:
+	if riding.erase(player_id):
+		_broadcast_crew()
 	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
 	_heard_at[player_id] = now
 	_reach.erase(player_id)
@@ -157,10 +236,92 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 
 ## Host: "" or why not.
 func get_in(player_id: String) -> String:
+	if is_riding(player_id):
+		return "Hop off first."
 	if is_out(player_id) and not _near_rover(player_id, spot(out[player_id])):
 		return "The rover is too far away."
 	_go_in(player_id)
 	return ""
+
+
+## Host: "" or why not. Boards another player's farm rover as a passenger.
+func ride(player_id: String, rover_id: String) -> String:
+	if is_riding(player_id):
+		return "You are already riding."
+	if not is_out(player_id):
+		return "Get out on foot first."
+	if rover_id == "" or rover_id == farm.TUNNEL_ROVER:
+		return "You cannot ride that rover."
+	if rover_id == farm.rover_for(player_id):
+		return "That is your own rover. Get in instead."
+	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+		return "The rover is not on the farm."
+	if not _near_rover_id(rover_id, spot(out[player_id])):
+		return "The rover is too far away."
+	if passengers_of(rover_id).size() >= CREW_SEATS:
+		return "No free seat."
+	_go_in(player_id)
+	riding[player_id] = rover_id
+	_broadcast_crew()
+	_sent_at = -STILL_MS
+	return ""
+
+
+## Host: "" or why not. Steps off a stopped rover onto clear land beside it.
+func hop_off(player_id: String, x: float, z: float, now: int = Time.get_ticks_msec()) -> String:
+	if not is_riding(player_id):
+		return "You are not riding."
+	var rover_id: String = str(riding[player_id])
+	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
+		return "The rover is not on the farm."
+	if absf(rovers.speed(rover_id)) >= STOPPED_MPS:
+		return "Stop the rover first."
+	var at := Vector3(x, 0.0, z)
+	if not at.is_finite() or not _on_land(at):
+		return "There is no room to get out here."
+	at.y = Terrain.height(Vector2(x, z), farm.dug)
+	if not _near_rover_id(rover_id, at):
+		return "The rover is too far away."
+	riding.erase(player_id)
+	out[player_id] = [at.x, at.y, at.z, 0.0, 0.0]
+	_heard_at[player_id] = now
+	_reach.erase(player_id)
+	_broadcast_crew()
+	_sent_at = -STILL_MS
+	return ""
+
+
+## Host: removes a player from riding without standing them on foot (disconnect, shuttle).
+func leave_riding(player_id: String) -> void:
+	if riding.erase(player_id):
+		_broadcast_crew()
+
+
+## Host: puts every passenger of `rover_id` (or every riding passenger when "")
+## on foot beside their rover on clear land. Returns dropped player ids.
+func drop_passengers(rover_id: String = "", now: int = Time.get_ticks_msec()) -> Array[String]:
+	var victims: Array[String] = []
+	for pid: Variant in riding.keys():
+		var p: String = str(pid)
+		var rid: String = str(riding[pid])
+		if rover_id == "" or rid == rover_id:
+			victims.append(p)
+	if victims.is_empty():
+		return victims
+	victims.sort()
+	var slot_by_rover: Dictionary = {}
+	for p: String in victims:
+		var rid: String = str(riding[p])
+		riding.erase(p)
+		var slot: int = int(slot_by_rover.get(rid, 0))
+		slot_by_rover[rid] = slot + 1
+		var at: Vector3 = _clear_side_spot(rid, slot)
+		out[p] = [at.x, at.y, at.z, 0.0, 0.0]
+		_heard_at[p] = now
+		_reach.erase(p)
+	_broadcast_crew()
+	_sent_at = -STILL_MS
+	return victims
 
 
 ## Guest: the host said yes.
@@ -172,6 +333,24 @@ func went_out(x: float, z: float) -> void:
 func went_in() -> void:
 	_own_changed_at = Time.get_ticks_msec()
 	out.erase(farm.local_player_id)
+
+
+func went_riding(rover_id: String) -> void:
+	var now: int = Time.get_ticks_msec()
+	_own_changed_at = now
+	_own_crew_changed_at = now
+	_told_riding_own = false
+	out.erase(farm.local_player_id)
+	riding[farm.local_player_id] = rover_id
+
+
+func went_hopped_off(x: float, z: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	_own_changed_at = now
+	_own_crew_changed_at = now
+	_told_riding_own = false
+	riding.erase(farm.local_player_id)
+	out[farm.local_player_id] = [x, Terrain.height(Vector2(x, z), farm.dug), z, 0.0, 0.0]
 
 
 ## Where this screen's walker is now. Each tick.
@@ -198,23 +377,78 @@ func tick(now: int) -> void:
 			continue
 		if not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS:
 			_go_in(player_id)
-	if session.is_hosting() and session.players.size() > 1 and _is_due(out, now):
-		session.tell_walkers(out)
+	var crew_changed: bool = false
+	for player_id: String in riding.keys():
+		if player_id != farm.local_player_id and not player_id in session.players:
+			riding.erase(player_id)
+			crew_changed = true
+	if riding.has(farm.local_player_id):
+		var owner_id: String = farm.owner_of_rover(str(riding[farm.local_player_id]))
+		if owner_id != "" and owner_id != farm.local_player_id and not owner_id in session.players:
+			drop_passengers(str(riding[farm.local_player_id]), now)
+			crew_changed = false
+	if crew_changed:
+		_broadcast_crew()
+	if session.is_hosting() and session.players.size() > 1:
+		if _is_due(out, now):
+			session.tell_walkers(out)
+		if _is_crew_due(riding, now):
+			_send_crew(false)
 
 
 ## A field rover starting or going leaves those on foot at the farm where they are.
+## When a farm rover leaves the farm (e.g. ROVER lent to a zone), its passengers are
+## put on foot beside it while non-riding walkers are cleared as before.
 func _on_rover_place() -> void:
 	var only: Variant = farm.get("rover_place_scope")
-	if not (only is String and only != ""):
-		forget()
-
-
-func forget() -> void:
+	if only is String and only != "":
+		return
+	var away_riders: Dictionary = {}
+	if not _is_guest():
+		for pid: Variant in riding.keys():
+			var rid: String = str(riding[pid])
+			if farm.rover_is_away(rid):
+				away_riders[str(pid)] = rid
 	out.clear()
 	_heard_at.clear()
 	_reach.clear()
 	asking = false
 	_own_changed_at = -GRACE_MS
+	if _is_guest():
+		riding.clear()
+		_own_crew_changed_at = -GRACE_MS
+		_told_riding_own = false
+		return
+	if not away_riders.is_empty():
+		var now: int = Time.get_ticks_msec()
+		var dropped: Array[String] = []
+		for pid: String in away_riders:
+			dropped.append(pid)
+		dropped.sort()
+		var slot_by_rover: Dictionary = {}
+		for pid: String in dropped:
+			var rid: String = str(away_riders[pid])
+			riding.erase(pid)
+			var slot: int = int(slot_by_rover.get(rid, 0))
+			slot_by_rover[rid] = slot + 1
+			var at: Vector3 = _clear_side_spot(rid, slot)
+			out[pid] = [at.x, at.y, at.z, 0.0, 0.0]
+			_heard_at[pid] = now
+		_broadcast_crew()
+		_sent_at = -STILL_MS
+
+
+func forget() -> void:
+	out.clear()
+	riding.clear()
+	_heard_at.clear()
+	_reach.clear()
+	asking = false
+	_own_changed_at = -GRACE_MS
+	_own_crew_changed_at = -GRACE_MS
+	_told_riding_own = false
+	_crew_sent_at = -STILL_MS
+	_crew_sent_hash = 0
 
 
 ## Host: a guest says where it walks.
@@ -265,6 +499,40 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 			out[own] = mine
 
 
+## Guest: the host says who is riding in which rover.
+func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void:
+	if not _is_guest():
+		return
+	var own: String = farm.local_player_id
+	var mine: String = str(riding.get(own, ""))
+	var was_told: bool = _told_riding_own
+	var told: bool = riders.has(own)
+	_told_riding_own = told
+	riding = riders.duplicate()
+	if told != (mine != ""):
+		if was_told and not told:
+			return
+		if asking or now - _own_crew_changed_at <= GRACE_MS:
+			riding.erase(own)
+			if mine != "":
+				riding[own] = mine
+
+
+func _on_player_left(player_id: String) -> void:
+	_go_in(player_id)
+	if riding.erase(player_id):
+		_broadcast_crew()
+	if not _is_guest():
+		var owned_rover: String = farm.rover_for(player_id)
+		if owned_rover != "" and not passengers_of(owned_rover).is_empty():
+			drop_passengers(owned_rover)
+
+
+func _on_player_joined(_player_id: String) -> void:
+	if session != null and session.is_hosting() and not riding.is_empty():
+		_broadcast_crew()
+
+
 func _go_in(player_id: String) -> void:
 	out.erase(player_id)
 	_heard_at.erase(player_id)
@@ -272,10 +540,50 @@ func _go_in(player_id: String) -> void:
 
 
 func _near_rover(player_id: String, at: Vector3) -> bool:
-	var rover_id: String = farm.rover_for(player_id)
-	if farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
+	return _near_rover_id(farm.rover_for(player_id), at)
+
+
+func _near_rover_id(rover_id: String, at: Vector3) -> bool:
+	if rover_id == "" or farm.rover_is_away(rover_id) or not rovers.has_place(rover_id):
 		return false
 	return rovers.place(rover_id).origin.distance_to(at) <= REACH_M
+
+
+func _clear_side_spot(rover_id: String, slot: int) -> Vector3:
+	var t: Transform3D = Transform3D.IDENTITY
+	if rovers != null and rovers.has_place(rover_id):
+		t = rovers.place(rover_id)
+	elif farm != null and farm.rover_transforms.has(rover_id):
+		t = farm.parked_rover_transform(rover_id)
+	var yaw: float = t.basis.get_euler().y
+	for offset: Vector3 in FarmWalkers.spots_for(slot):
+		var at: Vector3 = t.origin + offset.rotated(Vector3.UP, yaw)
+		if _on_land(at):
+			at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
+			return at
+	for radius: float in [2.0, 3.5, 5.0]:
+		for step: int in 8:
+			var angle: float = TAU * float(step) / 8.0
+			var at := Vector3(t.origin.x + cos(angle) * radius, 0.0, t.origin.z + sin(angle) * radius)
+			if _on_land(at):
+				at.y = Terrain.height(Vector2(at.x, at.z), farm.dug)
+				return at
+	var fallback := Vector3(clampf(t.origin.x, -Terrain.HALF_M, Terrain.HALF_M), 0.0, clampf(t.origin.z, -Terrain.HALF_M, Terrain.HALF_M))
+	fallback.y = Terrain.height(Vector2(fallback.x, fallback.z), farm.dug)
+	return fallback
+
+
+func _broadcast_crew() -> void:
+	_crew_sent_at = -STILL_MS
+	if session != null and session.is_hosting() and session.players.size() > 1:
+		_send_crew(true)
+		_crew_sent_at = Time.get_ticks_msec()
+		_crew_sent_hash = hash(riding)
+
+
+func _send_crew(reliable: bool) -> void:
+	if session != null and session.has_method(&"tell_crew"):
+		session.tell_crew(riding, reliable)
 
 
 func _on_land(at: Vector3) -> bool:
@@ -288,6 +596,14 @@ func _is_due(what: Variant, now: int) -> bool:
 		return false
 	_sent_at = now
 	_sent_hash = hash(what)
+	return true
+
+
+func _is_crew_due(what: Variant, now: int) -> bool:
+	if now - _crew_sent_at < (STILL_MS if hash(what) == _crew_sent_hash else MOVING_MS):
+		return false
+	_crew_sent_at = now
+	_crew_sent_hash = hash(what)
 	return true
 
 
