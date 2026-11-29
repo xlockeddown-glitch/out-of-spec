@@ -337,18 +337,18 @@ func test_the_pod_stands_in_the_ice_hub_with_a_line_and_a_look() -> String:
 	return problem
 
 
-func test_a_pod_spinner_with_no_dome_tank_neither_molts_nor_gives_silk() -> String:
+func test_a_pod_spinner_now_has_a_dome_tank_and_molts_and_gives_silk() -> String:
 	return _in_the_caves(func(gs: GameStateScript) -> String:
 		gs.open_test_pod(HOST)
-		gs._tick_enclosures(500.0)
-		if float(gs.enclosures[SPINNER]["molt_progress"]) != 0.0:
-			return "The Spinner has no dome tank yet, so it must not molt."
-		gs.enclosures[SPINNER] = { "molt_progress": 1.0, "molt_stage": int(GameStateScript.MoltStage.MOLTED), "exuvia_until_day": 0 }
-		var spools: float = gs.optical_silk_spools
+		gs.hygrometer.error = 0.0
+		gs._tick_enclosures(gs.molt_days() + 0.001)
+		if not gs.is_enclosure_spool_ready(SPINNER):
+			return "The Spinner now has a dome tank, so it must molt after molt_days."
+		var spools: int = gs.optical_silk_spools
 		gs.lab_sitter = LabSitter.new_booking(GameClock.get_day_index())
 		gs._sitter_tend()
-		if gs.is_enclosure_spool_ready(SPINNER) or gs.collect_enclosure_spool(SPINNER, HOST) or gs.optical_silk_spools != spools:
-			return "Nothing may collect silk from a tank nobody can see."
+		if gs.is_enclosure_spool_ready(SPINNER) or gs.optical_silk_spools != spools + 1:
+			return "The lab sitter must collect the molted Spinner's spool."
 		return "")
 
 
