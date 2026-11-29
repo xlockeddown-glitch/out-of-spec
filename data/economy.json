@@ -112,6 +112,7 @@
     "booked_text": "[Odalys Brandt, BNH Dispatch] %s is booked to tend the lab on %s (%s). Sitter booked: %s. Warmly, Dispatch.",
     "report_text": "[Odalys Brandt, BNH Dispatch] %s kept the lab in good order on %s. Plots trimmed to their target: %s. Spools collected: %s. Nothing was calibrated and no reading was changed: that is bench work. Warmly, Dispatch.",
     "fed_text": "[Odalys Brandt, BNH Dispatch] %s fed the animals that were due: %s. One feed from the bin for each. Warmly, Dispatch.",
+    "unfed_text": "[Odalys Brandt, BNH Dispatch] %s could not feed: %s. The bin ran out. Warmly, Dispatch.",
     "console_in_dome": "The lab sitter is booked from the console in the dome.",
     "already": "The lab sitter is booked already. If she is on her last booked day, book again tomorrow.",
     "short": "The lab sitter costs %s CR from the shared wallet for those days. The farm has %s CR.",
