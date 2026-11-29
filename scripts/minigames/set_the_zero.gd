@@ -51,6 +51,9 @@ const COLOR_MARK := Color(0.55, 1.0, 0.6)
 const COLOR_NEEDLE := Color(1, 1, 1)
 const COLOR_FINE_RANGE := Color(0.85, 0.95, 0.88, 0.12)
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -65,6 +68,9 @@ var _score: int = MinigameScore.SKIPPED
 ## The real clock at the last frame, in microseconds.
 var _last_usec: int = 0
 
+var _base_title: String = ""
+
+@onready var _title_label: Label = $Panel/Content/TitleRow/Title
 @onready var _subject_label: Label = %SubjectLabel
 @onready var _stage_label: Label = %StageLabel
 @onready var _scale: Control = %Scale
@@ -106,6 +112,7 @@ static func score(coarse_stop: float, fine_stop: float, sweet_half: float) -> in
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_base_title = _title_label.text
 	hide()
 	set_process(false)
 	_scale.draw.connect(_draw_scale)
@@ -127,6 +134,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_score = MinigameScore.SKIPPED
 	_coarse_stop = 0.0
 	_fine_stop = 0.0
+	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_stop_button.disabled = false
 	_begin(Stage.COARSE)
@@ -213,17 +221,17 @@ func _begin(next: Stage) -> void:
 		Stage.COARSE:
 			_needle = needle_at(0.0, 1.0, COARSE_PERIOD_S / _speed, _phase)
 			_stage_label.text = "STEP 1 OF 2: COARSE ADJUST"
-			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + SKIP_HINT
+			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.SETTLE:
 			_stage_label.text = "COARSE STOP TAKEN"
 			_hint_label.text = "Now the fine adjust."
 		Stage.FINE:
 			_needle = needle_at(0.0, fine_amplitude(_coarse_stop), FINE_PERIOD_S / _speed, _fine_phase)
 			_stage_label.text = "STEP 2 OF 2: FINE ADJUST"
-			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + SKIP_HINT
+			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.RESULT:
 			_stage_label.text = "ZERO SET"
-			_hint_label.text = MinigameScore.result_text(_score)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score), practice)
 			_stop_button.disabled = true
 	_scale.queue_redraw()
 

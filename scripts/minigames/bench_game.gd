@@ -31,6 +31,9 @@ const BASE_SWEET: float = 0.03
 const SKILL_WIDENING: float = 1.0
 const SKIP_HINT: String = "%s/Skip calibrates without the game."
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -48,6 +51,7 @@ var _live: bool = false
 var _hint_base: String = ""
 var _hint_skip: bool = false
 
+var _title_label: Label
 var _subject_label: Label
 var _stage_label: Label
 var _scale: Control
@@ -169,11 +173,11 @@ func _build() -> void:
 	var title_row := HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(title_row)
-	var title := Label.new()
-	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 28)
-	title.text = game_name().to_upper()
-	title_row.add_child(title)
+	_title_label = Label.new()
+	_title_label.theme_type_variation = ScopeTheme.TITLE
+	_title_label.add_theme_font_size_override(&"font_size", 28)
+	_title_label.text = game_name().to_upper()
+	title_row.add_child(_title_label)
 	_subject_label = Label.new()
 	_subject_label.theme_type_variation = ScopeTheme.CAPTION
 	_subject_label.add_theme_font_size_override(&"font_size", 20)
@@ -225,6 +229,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_score = MinigameScore.SKIPPED
 	_point = 0
 	_point_scores.clear()
+	_title_label.text = MinigameScore.practice_title(game_name().to_upper(), practice)
 	_subject_label.text = subject
 	_action_button.disabled = false
 	_refresh_prompts()
@@ -319,7 +324,7 @@ func _point_done(point_score: int) -> void:
 		_time = 0.0
 		_score = mean_score(_point_scores)
 		_stage_label.text = "%s DONE" % game_name().to_upper()
-		_set_hint(MinigameScore.result_text(_score, game_id()), false)
+		_set_hint(MinigameScore.practice_result(_score, MinigameScore.result_text(_score, game_id()), practice), false)
 		_action_button.disabled = true
 
 
@@ -352,7 +357,8 @@ func _set_hint(base: String, with_skip: bool) -> void:
 func _show_hint() -> void:
 	var text: String = _hint_base
 	if _hint_skip:
-		text += "\n" + SKIP_HINT % Controls.short_prompt(&"ui_cancel")
+		var cancel_key: String = Controls.short_prompt(&"ui_cancel")
+		text += "\n" + MinigameScore.practice_hint(SKIP_HINT % cancel_key, practice, cancel_key)
 	if _hint_label.text != text:
 		_hint_label.text = text
 

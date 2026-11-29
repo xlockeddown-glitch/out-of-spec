@@ -669,7 +669,7 @@ Not on every calibration. Routine work stays one click. Decided (§10, 9): a min
 - **One button or two keys** for every game. No fast repeated pressing. No hold longer than 3 s.
 - **Not color alone.** The sweet spot is marked by position and shape as well as color.
 - **No time limit to start.** The game waits for the first press.
-- **A "practice" swing** before the first real one in each game type, with no score.
+- **A "practice" swing** before the first real one in each game type, with no score. *(Built: tracked per machine in `player_settings.cfg` via `MinigameSettings.practiced` / `mark_practiced`, played across all seven games from `cal_bench_ui.gd` and `main_farm.gd`.)*
 - An option to switch all mini-games off. Then every moment in §7.4 is one click with the default result.
 
 ### 7.6 Co-op

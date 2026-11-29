@@ -78,6 +78,9 @@ const COLOR_MARK := Color(0.55, 1.0, 0.6)
 const COLOR_OUT := Color(1.0, 0.75, 0.3)
 const COLOR_FILL := Color(1, 1, 1)
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
 var _time: float = 0.0
@@ -99,6 +102,9 @@ var _score: int = MinigameScore.SKIPPED
 var _carry_s: float = 0.0
 var _last_usec: int = 0
 
+var _base_title: String = ""
+
+@onready var _title_label: Label = $Panel/Content/TitleRow/Title
 @onready var _subject_label: Label = %SubjectLabel
 @onready var _stage_label: Label = %StageLabel
 @onready var _view: Control = %View
@@ -150,6 +156,7 @@ static func frame_step(real_seconds: float) -> float:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_base_title = _title_label.text
 	hide()
 	set_process(false)
 	_view.draw.connect(_draw_view)
@@ -179,6 +186,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_score = MinigameScore.SKIPPED
 	_nut = 0
 	_torque = 0.0
+	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_hold_button.disabled = false
 	_begin(Stage.READY)
@@ -321,16 +329,16 @@ func _begin(next: Stage) -> void:
 		Stage.READY:
 			_torque = 0.0
 			_stage_label.text = "NUT %d OF %d: PRESS AND HOLD" % [_nut + 1, NUTS]
-			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + SKIP_HINT
+			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.CLIMB:
 			_stage_label.text = "NUT %d OF %d: LET GO AT THE CLICK" % [_nut + 1, NUTS]
-			_hint_label.text = "Let go at the click line.\n" + SKIP_HINT
+			_hint_label.text = "Let go at the click line.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.SET:
 			_stage_label.text = "NUT %d OF %d: %s" % [_nut + 1, NUTS, _said()]
-			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, SKIP_HINT]
+			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, MinigameScore.practice_hint(SKIP_HINT, practice)]
 		Stage.RESULT:
 			_stage_label.text = "FIVE NUTS TORQUED"
-			_hint_label.text = MinigameScore.service_text(_score)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.service_text(_score), practice)
 			_hold_button.disabled = true
 	_view.queue_redraw()
 

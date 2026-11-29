@@ -48,6 +48,29 @@ static func speed_factor(of_mode: int) -> float:
 	return SPEED_FACTOR.get(of_mode, 1.0)
 
 
+static func practiced(game_id: String) -> bool:
+	return game_id != "" and _practiced_list().has(game_id)
+
+
+static func mark_practiced(game_id: String) -> void:
+	if game_id == "":
+		return
+	var done: Array[String] = _practiced_list()
+	if not done.has(game_id):
+		done.append(game_id)
+		_keep("practiced", done)
+
+
+static func _practiced_list() -> Array[String]:
+	var kept: Variant = _config().get_value(SECTION, "practiced", [])
+	var out: Array[String] = []
+	if kept is Array or kept is PackedStringArray:
+		for item: Variant in kept:
+			if item is String and not item.is_empty() and not out.has(item):
+				out.append(item)
+	return out
+
+
 static func _keep(key: String, value: Variant) -> void:
 	_config().set_value(SECTION, key, value)
 	_file.save(path)

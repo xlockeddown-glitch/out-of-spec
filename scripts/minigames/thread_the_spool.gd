@@ -70,6 +70,9 @@ const COLOR_MARK := Color(0.55, 1.0, 0.6)
 const COLOR_OUT := Color(1.0, 0.75, 0.3)
 const COLOR_SPOOL := Color(1, 1, 1)
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Which way the left stick leans (-1, 0, 1): in past 0.5, out below 0.3, so a lean counts once.
 var _stick_x: int = 0
@@ -99,6 +102,9 @@ var _carry_s: float = 0.0
 ## The real clock at the last frame, in microseconds.
 var _last_usec: int = 0
 
+var _base_title: String = ""
+
+@onready var _title_label: Label = $Panel/Content/TitleRow/Title
 @onready var _subject_label: Label = %SubjectLabel
 @onready var _stage_label: Label = %StageLabel
 @onready var _view: Control = %View
@@ -147,6 +153,7 @@ static func frame_step(real_seconds: float) -> float:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_base_title = _title_label.text
 	hide()
 	set_process(false)
 	_view.draw.connect(_draw_view)
@@ -179,6 +186,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	# The spool starts over the slot: the first press is never a chase.
 	_hand = clampf(-_sway, -REACH, REACH)
 	_hand_speed = 0.0
+	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_left_button.disabled = false
 	_right_button.disabled = false
@@ -357,13 +365,13 @@ func _begin(next: Stage) -> void:
 	match next:
 		Stage.READY:
 			_stage_label.text = "THE SPOOL IS SWAYING"
-			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + SKIP_HINT
+			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.LOWER:
 			_stage_label.text = "THREAD THE SPOOL"
-			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + SKIP_HINT
+			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.RESULT:
 			_stage_label.text = "SPOOL SEATED"
-			_hint_label.text = MinigameScore.seat_text(_score)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.seat_text(_score), practice)
 			_left_button.disabled = true
 			_right_button.disabled = true
 	_view.queue_redraw()

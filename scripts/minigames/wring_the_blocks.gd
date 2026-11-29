@@ -79,6 +79,9 @@ const COLOR_BLOCK := Color(0.62, 0.66, 0.7)
 const COLOR_BLOCK_EDGE := Color(0.9, 0.94, 0.98)
 const COLOR_BLOCK_TEXT := Color(0.05, 0.07, 0.06)
 
+## True for the un-scored practice swing before a player's first real round.
+var practice: bool = false
+
 var _stage: Stage = Stage.IDLE
 ## Which way the left stick leans (-1, 0, 1): in past 0.5, out below 0.3, so a lean counts once.
 var _stick_x: int = 0
@@ -115,6 +118,9 @@ var _hold_s: float = 0.0
 var _score: int = MinigameScore.SKIPPED
 var _last_usec: int = 0
 
+var _base_title: String = ""
+
+@onready var _title_label: Label = $Panel/Content/TitleRow/Title
 @onready var _subject_label: Label = %SubjectLabel
 @onready var _stage_label: Label = %StageLabel
 @onready var _bench: Control = %Bench
@@ -183,6 +189,7 @@ static func frame_step(real_seconds: float) -> float:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_base_title = _title_label.text
 	hide()
 	set_process(false)
 	_bench.draw.connect(_draw_bench)
@@ -216,6 +223,7 @@ func play(share: float, mode: int, motion_seed: int, stack: Dictionary, subject:
 	_joint = 0
 	_held = false
 	_score = MinigameScore.SKIPPED
+	_title_label.text = MinigameScore.practice_title(_base_title, practice)
 	_subject_label.text = subject
 	_hold_button.disabled = false
 	_begin(Stage.PICK)
@@ -431,15 +439,15 @@ func _begin(next: Stage) -> void:
 			_drag_phase = _rng.randf()
 			_turn_per_s = _rng.randf_range(TURN_MIN_PER_S, TURN_MAX_PER_S)
 			_stage_label.text = "JOINT %d OF %d: SLIDE" % [_joint + 1, joints()]
-			_hint_label.text = "Hold to push the block on, let go to ease off. Keep the speed inside the marked band.\n" + SKIP_HINT
+			_hint_label.text = "Hold to push the block on, let go to ease off. Keep the speed inside the marked band.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.TURN:
 			_angle = 0.0
 			_turning = false
 			_stage_label.text = "JOINT %d OF %d: TURN" % [_joint + 1, joints()]
-			_hint_label.text = "Hold to turn the block, and let go at the quarter-turn mark.\n" + SKIP_HINT
+			_hint_label.text = "Hold to turn the block, and let go at the quarter-turn mark.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
 		Stage.RESULT:
 			_stage_label.text = "STACK WRUNG: %s" % GaugeStack.length_text(_target)
-			_hint_label.text = MinigameScore.grade_text(GAME_NAME, _score)
+			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.grade_text(GAME_NAME, _score), practice)
 			_hold_button.disabled = true
 	_bench.queue_redraw()
 
@@ -448,7 +456,7 @@ func _show_pick() -> void:
 	_stage_label.text = "BUILD %s" % GaugeStack.length_text(_target)
 	var sum: int = GaugeStack.total(picked_sizes())
 	_hint_label.text = "Pick the blocks that add up to it: Left and Right move, the button takes a block or puts it back. In the stack: %s.\n%s" % [
-		GaugeStack.length_text(maxi(sum, 0)), SKIP_HINT]
+		GaugeStack.length_text(maxi(sum, 0)), MinigameScore.practice_hint(SKIP_HINT, practice)]
 
 
 func _finish(with_score: int) -> void:

@@ -150,6 +150,24 @@ func _skip_games() -> void:
 	_hold_game.skip()
 
 
+## Runs an un-scored practice swing first the very first time this machine plays
+## `game_id`, then the real round with a fresh motion seed. Returns SKIPPED if
+## the bench was closed or switched rows while a round was open.
+func _play_bench_game(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String, visit: int) -> int:
+	if not MinigameSettings.practiced(game_id):
+		game.set(&"practice", true)
+		game.call(&"play", share, mode, motion_seed, subject)
+		await Signal(game, &"finished")
+		game.set(&"practice", false)
+		if _visit != visit:
+			return MinigameScore.SKIPPED
+		MinigameSettings.mark_practiced(game_id)
+		motion_seed = hash([motion_seed, 1])
+	game.set(&"practice", false)
+	game.call(&"play", share, mode, motion_seed, subject)
+	return await Signal(game, &"finished")
+
+
 func open(instrument_id: String = "hygrometer") -> void:
 	_visit += 1
 	# A game still open from before ends with no score, and nothing is calibrated.
@@ -654,25 +672,20 @@ func _on_calibrate_pressed() -> void:
 		_bench_focus(false)
 		# The clock is in the seed: opening the bench again is not the same sweep.
 		var motion_seed: int = hash([id, GameState.cal_log.size(), Time.get_ticks_usec()])
-		var score: int = MinigameScore.SKIPPED
 		var subject: String = GameState.instrument_name(id, true)
 		var mode: int = MinigameSettings.mode()
 		var share: float = MinigameScore.sweet_share(GameState, GameState.local_player_id)
 		_played_game = MinigameScore.bench_game(GameState, id)
+		var game: Control = _zero_game
 		match _played_game:
 			MinigameScore.HOLD_THE_READING:
-				var slowing: float = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.HOLD_SKILL)
-				_hold_game.play(slowing, mode, motion_seed, subject)
-				score = await _hold_game.finished
+				game = _hold_game
+				share = MinigameScore.sweet_share(GameState, GameState.local_player_id, MinigameScore.HOLD_SKILL)
 			MinigameScore.FIXED_POINTS:
-				_fixed_game.play(share, mode, motion_seed, subject)
-				score = await _fixed_game.finished
+				game = _fixed_game
 			MinigameScore.PUMP_TO_POINTS:
-				_pump_game.play(share, mode, motion_seed, subject)
-				score = await _pump_game.finished
-			_:
-				_zero_game.play(share, mode, motion_seed, subject)
-				score = await _zero_game.finished
+				game = _pump_game
+		var score: int = await _play_bench_game(game, _played_game, share, mode, motion_seed, subject, visit)
 		# Closed with the game open: nothing is calibrated.
 		if _visit != visit:
 			return
