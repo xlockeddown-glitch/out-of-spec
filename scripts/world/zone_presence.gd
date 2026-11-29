@@ -80,6 +80,49 @@ static func next_to_send(acknowledged: Array, latest: Array) -> Array:
 
 const NO_ANSWER: String = "The host gave no answer."
 const NOT_CONNECTED: String = "Not connected to the host."
+## How long a guest waits for the host to acknowledge an airlock swap [PLACEHOLDER].
+const AIRLOCK_TIMEOUT_S: float = 5.0
+
+
+class _AirlockWait extends RefCounted:
+	signal done(answer: Variant)
+	var finished: bool = false
+	var value: Variant = null
+
+	func finish(answer: Variant) -> void:
+		if finished:
+			return
+		finished = true
+		value = answer
+		done.emit(answer)
+
+
+## Synchronous host/solo airlock acknowledgment (no await).
+static func request_airlock_sync(place: String) -> String:
+	return str(FarmCommands.execute(GameState.local_player_id, &"use_airlock", [place]))
+
+
+## Asks the host to let this screen's player cross the airlock to `place`.
+## Alone or as the host this runs synchronously (no await). As a guest it waits
+## up to `timeout_s` seconds for the host's reply; a timeout cancels the command
+## wait and returns `NO_ANSWER`. Returns "" on accept, or the refusal text.
+static func request_airlock(place: String, tree: SceneTree, timeout_s: float = AIRLOCK_TIMEOUT_S) -> String:
+	if not FarmCommands.guest:
+		return request_airlock_sync(place)
+	var waiter: _AirlockWait = _AirlockWait.new()
+	var ask: Callable = func() -> void:
+		var answer: Variant = await FarmCommands.request(&"use_airlock", [place])
+		waiter.finish(answer)
+	ask.call()
+	if waiter.finished:
+		return str(waiter.value)
+	if tree != null and timeout_s > 0.0:
+		var timer: SceneTreeTimer = tree.create_timer(timeout_s)
+		timer.timeout.connect(func() -> void:
+			if not waiter.finished:
+				FarmCommands.cancel_wait()
+				waiter.finish(NO_ANSWER))
+	return str(await waiter.done)
 
 static var _latest: Array = []
 static var _acknowledged: Array = []

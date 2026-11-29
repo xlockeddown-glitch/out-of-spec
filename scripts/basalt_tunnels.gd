@@ -229,7 +229,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var away: bool = _rover.away_text() != ""
 	if away and event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
-		SceneSwitcher.swap_to(SceneSwitcher.FARM_SCENE)
+		SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
 	elif away and not event is InputEventJoypadMotion and ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key)):
 		get_viewport().set_input_as_handled()
 		_say_if_away()
@@ -695,7 +695,7 @@ func _try_accept_job(index: int) -> void:
 
 
 func _go_to_dome() -> void:
-	SceneSwitcher.swap_to(SceneSwitcher.DOME_SCENE)
+	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
 
 ## Says where the rover is if it is not here.
