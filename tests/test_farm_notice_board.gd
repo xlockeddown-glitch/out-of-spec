@@ -374,6 +374,7 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 			return "%s is not a FarmCommands action." % action
 	return _at_day(0.0, func() -> String:
 		var gs: GameStateScript = _fresh_with_rover(NoticeBoard.FARM_POSITION)
+		gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, NoticeBoard.FARM_POSITION)
 		var commands: Node = _commander(gs)
 		var bad: Array[String] = [commands.problem(&"read_farm_board", [1]), commands.problem(&"read_probe", ["x"])]
 		var good: Array[String] = [commands.problem(&"read_farm_board", []), commands.problem(&"read_probe", [])]

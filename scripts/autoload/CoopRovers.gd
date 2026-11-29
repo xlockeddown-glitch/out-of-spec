@@ -52,6 +52,8 @@ var _said_driver: Dictionary = {}
 var _reach: Dictionary = {}
 ## Rover id -> when the farm scene here last had it.
 var _here_at: Dictionary = {}
+## Rover id -> when the farm scene here last simulated it locally.
+var _local_sim_at: Dictionary = {}
 
 
 func _ready() -> void:
@@ -126,14 +128,19 @@ func driver(rover_id: String) -> String:
 	return _told_driver.get(rover_id, "") if _is_guest() else ""
 
 
-## True if the rover moves here: alone, if this player drives, or on the host if
-## nobody does. `wants` is whether this player drives or tries to. Each tick.
+## True if the rover moves here: alone (for the player's own rover), if this player
+## drives it, or on the host if nobody drives an owned/shared rover. `wants` is whether
+## this player drives or tries to. Each tick.
 func moves_here(rover_id: String, wants: bool, now: int = Time.get_ticks_msec()) -> bool:
 	_here_at[rover_id] = now
+	var own: String = farm.local_player_id
+	var allowed: bool = farm.can_drive_rover(own, rover_id)
+	if not allowed:
+		return false
+	_local_sim_at[rover_id] = now
 	if not together():
 		return true
 	_expire(now)
-	var own: String = farm.local_player_id
 	if wants and driver(rover_id) in ["", own] and _may_drive(rover_id):
 		if not _drivers.has(rover_id):
 			_claimed_at[rover_id] = now
@@ -191,8 +198,8 @@ func tick(now: int) -> void:
 		if farm.rover_is_away(rover_id):
 			continue
 		if not _poses.has(rover_id):
-			# A rover in the scene here says where it is itself; the farm may lag it.
-			if now - _here_at.get(rover_id, -STILL_MS) < STILL_MS:
+			# A rover simulated in the scene here says where it is itself; the farm may lag it.
+			if now - _local_sim_at.get(rover_id, -STILL_MS) < STILL_MS:
 				continue
 			_poses[rover_id] = [_pose(farm.rover_transforms[rover_id]), now]
 		var who: String = driver(rover_id)
@@ -208,6 +215,9 @@ func tick(now: int) -> void:
 func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
 	_expire(now)
 	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
+		return
+	if not farm.can_drive_rover(player_id, rover_id):
+		session.note_refusal(player_id, "refused another player's rover %s" % rover_id, now)
 		return
 	if not driver(rover_id) in ["", player_id] or not together() or CoopWalkers.is_out(player_id):
 		return
@@ -254,9 +264,9 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 			CoopSync.send_farm.call_deferred()  # guests are told the new place now, not up to a second later
 
 
-## The farm's rover is on the land. The tunnels have their own bounds (the rock).
+## Farm rovers stay on the land. The tunnels have their own bounds (the rock).
 func _in_bounds(rover_id: String, at: Vector3) -> bool:
-	return rover_id != farm.ROVER or maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M + EDGE_M
+	return rover_id == farm.TUNNEL_ROVER or maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M + EDGE_M
 
 
 func _refuse(player_id: String, rover_id: String, what: String, now: int) -> void:
@@ -311,7 +321,7 @@ func _forget() -> void:
 	# A change that is only one rover's (a field rover starting or going) leaves
 	# every other rover's lease, pose and reach alone.
 	var only: Variant = farm.get("rover_place_scope")
-	for known: Dictionary in [_drivers, _told_driver, _poses, _claimed_at, _sent_at, _said_driver, _reach, _here_at]:
+	for known: Dictionary in [_drivers, _told_driver, _poses, _claimed_at, _sent_at, _said_driver, _reach, _here_at, _local_sim_at]:
 		if only is String and only != "":
 			known.erase(only)
 		else:

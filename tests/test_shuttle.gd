@@ -26,6 +26,7 @@ func _state(credits: int = 500) -> GameStateScript:
 ## The farm rover parked at the landing pad's terminal, so a player in it is there.
 func _park_at_terminal(gs: GameStateScript) -> void:
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y))
+	gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y))
 
 
 func _done(gs: GameStateScript) -> void:
@@ -279,11 +280,11 @@ func test_book_shuttle_checks_where_and_how_many_before_the_fare() -> String:
 	var elsewhere: String = gs.book_shuttle(Shuttle.DEIMOS, [GUEST], GUEST)
 	if elsewhere != walk:
 		problems.append("A player in another place is not at the terminal: '%s'" % elsewhere)
-	# The rover away (in the tunnels) leaves no one at the terminal.
-	gs.player_places.erase(GUEST)
+	# The rover away (in the tunnels) leaves the player in it off the terminal.
+	gs.player_places.erase(HOST)
 	gs.rover_zone = "lava_tubes"
 	gs.rover_lent = true
-	if gs.book_shuttle(Shuttle.DEIMOS, [GUEST], GUEST) != walk:
+	if gs.book_shuttle(Shuttle.DEIMOS, [HOST], HOST) != walk:
 		problems.append("With the rover away, the player in it is not at the terminal.")
 	_done(gs)
 	return "\n".join(problems)
@@ -322,8 +323,8 @@ func test_the_license_is_saved_and_an_old_save_loads_unlicensed() -> String:
 	junk["shuttle_licensed"] = 1
 	if gs.farm_dict_problem(junk) == "":
 		problems.append("A license that is no bool was accepted.")
-	if CoopSession.PROTOCOL != 58:
-		problems.append("The protocol is %d, not 58." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 59:
+		problems.append("The protocol is %d, not 59." % CoopSession.PROTOCOL)
 	back.free()
 	old.free()
 	_done(gs)

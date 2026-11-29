@@ -16,6 +16,9 @@ const STACK: float = 1.2
 
 ## Place -> [node the label hangs over, height above it in metres, pixel size].
 var places: Dictionary = {}
+## Optional callback (player_id: String) -> Node3D for hanging CoopWatch.ROVER labels
+## over that player's own rover on the farm.
+var rover_for_player: Callable
 
 ## Player -> its Label3D, kept and reused.
 var _labels: Dictionary = {}
@@ -48,6 +51,10 @@ func _process(_delta: float) -> void:
 		var label: Label3D = _label_for(player_id, spot[2])
 		# A label follows its node (the rover moves) with no new objects.
 		var node: Node3D = spot[0]
+		if entry[1] == CoopWatch.ROVER and rover_for_player.is_valid():
+			var own_node: Variant = rover_for_player.call(player_id)
+			if own_node is Node3D and is_instance_valid(own_node):
+				node = own_node as Node3D
 		label.global_position = node.global_position + Vector3(0.0, float(spot[1]) + stack * STACK * float(spot[2]) * 36.0, 0.0)
 		_show(player_id, label, entry, now)
 	for player_id: String in _labels.keys():

@@ -48,6 +48,8 @@ var _stone_kind: int = StonePieces.WALL
 var _last_band: int = DriftingSensor.Band.IN_BAND
 
 @onready var _rover: RoverController = %Rover
+## Other players' rovers shown on this farm: rover_id -> RoverController.
+var _other_rovers: Dictionary = {}
 @onready var _survey_line: SurveyLine = $WorldView/WorldViewport/World/SurveyLine
 @onready var _hud: FieldPhoneHUD = %FieldPhoneHUD
 @onready var _airlock: Clickable = %Airlock
@@ -142,6 +144,10 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_sync_other_rovers()
+	GameState.rovers_changed.connect(_sync_other_rovers)
+	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
 	_build_sinkhole()
 	_build_mine_gate()
 	_build_ice_ramp()
@@ -824,10 +830,49 @@ func _total_dug() -> int:
 func _show_dug() -> void:
 	_rover.ground.show_dug(GameState.dug)
 	_rover.keep_above_ground()
+	for peer: RoverController in _other_rovers.values():
+		if is_instance_valid(peer):
+			peer.keep_above_ground()
 	if _walkers != null:
 		_walkers.keep_above_ground()
 	if _animals != null:
 		_animals.keep_above_ground()
+
+
+func _on_farm_loaded_rovers() -> void:
+	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_sync_other_rovers()
+
+
+## Spawns or removes peer RoverController nodes so the farm scene shows every
+## known player's rover alongside the local player's %Rover.
+func _sync_other_rovers() -> void:
+	if _rover == null or _rover.get_parent() == null:
+		return
+	var ids: Array[String] = GameState.farm_rover_ids()
+	var own_id: String = _rover.rover_id
+	for rid: String in _other_rovers.keys():
+		if rid == own_id or not rid in ids:
+			var old_peer: RoverController = _other_rovers[rid] as RoverController
+			_other_rovers.erase(rid)
+			if is_instance_valid(old_peer):
+				old_peer.queue_free()
+	var parent: Node = _rover.get_parent()
+	for rid: String in ids:
+		if rid == own_id or _other_rovers.has(rid):
+			continue
+		var peer: RoverController = RoverController.spawn_peer_from(_rover, rid)
+		parent.add_child(peer)
+		_other_rovers[rid] = peer
+
+
+## The RoverController node for `player_id` on this farm, or null.
+func rover_node_for(player_id: String) -> RoverController:
+	var rid: String = GameState.rover_for(player_id)
+	if _rover != null and _rover.rover_id == rid:
+		return _rover
+	var peer: Variant = _other_rovers.get(rid)
+	return peer as RoverController if peer is RoverController and is_instance_valid(peer) else null
 
 
 func _input(event: InputEvent) -> void:
@@ -1393,7 +1438,7 @@ func _try_wheel_service() -> void:
 	var arguments: Array = []
 	var torque: String = ""
 	var due: bool = QuestEngine.has_minigame_step(GameState, MinigameScore.TORQUE_TO_SPEC, "", GameState.local_player_id)
-	if due and GameState.wheels_due() and not GameState.rover_lent and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
+	if due and GameState.wheels_due() and not GameState.rover_is_away(_rover.rover_id) and MinigameSettings.mode() != MinigameSettings.Mode.OFF:
 		# The game takes the rover's controls: a rover that is rolling through
 		# the bay is stopped first, as for Thread the Spool.
 		if _rover.away_text() == "" and not _rover.is_stopped():
@@ -1559,6 +1604,7 @@ func _build_watch_board() -> void:
 	if relay != null:
 		places[CoopWatch.RELAY] = [relay, 6.0, WatchBoard.FARM_PIXEL]
 	board.setup(places)
+	board.rover_for_player = rover_node_for
 	world.add_child(board)
 
 

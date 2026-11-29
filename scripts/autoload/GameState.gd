@@ -69,6 +69,8 @@ signal stone_changed
 signal boulders_changed
 ## The rover went into the tunnels or came out.
 signal rover_place_changed
+## A player's farm rover was added or replaced (rover_owners).
+signal rovers_changed
 ## The job board or the accepted jobs changed (paid calibration jobs).
 signal jobs_changed
 ## The lab grew, a build started or finished, or an area changed.
@@ -435,9 +437,12 @@ var world_seed: int = 0
 var rng := RandomNumberGenerator.new()
 
 ## Farm persistence across swaps.
-## rover id -> Transform3D where it was parked. Rovers belong to the farm, not
-## to a player. Change it with park_rover().
+## rover id -> Transform3D where it was parked. Change it with park_rover().
 var rover_transforms: Dictionary = {}
+## Farm rover id -> owner player id (Ryan, 2026-11-28: a rover per player).
+## The host/solo player owns ROVER ("rover_1"); guests get "rover_<player_id>" on
+## first join. TUNNEL_ROVER is the shared zone trip rover and is never in here.
+var rover_owners: Dictionary = {}
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
 ## only "lava_tubes", the tunnels, has a scene yet). It has an id in each place,
 ## so neither scene's place is taken for the other's. Change it with move_rover().
@@ -527,8 +532,16 @@ var player_places: Dictionary = {}
 ## player_left, farm_loaded, and day change. Not saved.
 var _in_transit: Dictionary = {}
 const AIRLOCK_NO_ROVER: String = "The rover is not in that zone."  # [PLACEHOLDER]
+const HOST_PLAYER_ID: String = "player_1"
 const ROVER: String = "rover_1"
 const TUNNEL_ROVER: String = "rover_1_tunnels"
+## Where new farm rovers park on their first spawn: near the farm's start spot,
+## spaced apart along X (and additional rows in Z if needed) so no two rovers overlap.
+## [PLACEHOLDER]
+const ROVER_START_ORIGIN := Vector3(0.0, 0.05, 2.0)
+const ROVER_SPAWN_OFFSETS: Array[float] = [0.0, 3.5, -3.5, 7.0]
+const ROVER_ROW_STEP_M: float = 4.5
+const ROVER_MIN_GAP_M: float = 3.0
 ## The middles of the pads that lead in and out, and how near the rover must be
 ## on the host, who hears of a friend's late [PLACEHOLDER].
 const TUNNEL_PAD := Vector3(20.5, 0.0, -15.5)
@@ -775,6 +788,7 @@ func _set_up_farm(p_seed: int) -> void:
 	# Only a new farm is told, once: it is in the phone log from then on, and a
 	# farm loaded from a save never comes through here.
 	post_phone(FARM_BOARD_LINE)
+	ensure_player_rover(HOST_PLAYER_ID)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -905,7 +919,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1021,6 +1035,17 @@ func farm_dict_problem(data: Dictionary) -> String:
 		for key: Variant in values:
 			if not (key is String or key is StringName) or not _fits(values[key], needs[1]):
 				return "'%s' has an entry of the wrong type." % needs[0]
+	var owners: Dictionary = data.get("rover_owners", {})
+	if owners.size() > MAX_KNOWN_GUESTS + 1:
+		return "'rover_owners' has too many rovers."
+	var seen_owners: Array[String] = []
+	for rid: Variant in owners:
+		var owner_id: Variant = owners[rid]
+		if not rid is String or rid == "" or (rid as String).length() > CoopSession.MAX_TEXT or rid == TUNNEL_ROVER:
+			return "'rover_owners' has a bad rover id."
+		if not owner_id is String or owner_id == "" or (owner_id as String).length() > CoopSession.MAX_TEXT or owner_id == MANAGER_ID or owner_id in seen_owners:
+			return "'rover_owners' has a bad owner."
+		seen_owners.append(owner_id)
 	for field: String in ["owned_standards", "_untraceable_since_cal"]:
 		for key: Variant in data[field]:
 			if not (key is String or key is StringName):
@@ -1451,6 +1476,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	pockets_changed.emit()
 	stone_changed.emit()
 	rover_place_changed.emit()
+	rovers_changed.emit()
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
@@ -1493,6 +1519,10 @@ func put_farm(data: Dictionary) -> void:
 		else:
 			set(field, value)
 	fresh.free()
+	if not data.has("rover_owners"):
+		# An old save had one farm rover: it goes to the host, and guests get
+		# their own on their first join (Ryan, 2026-11-28).
+		rover_owners[ROVER] = HOST_PLAYER_ID
 	if not data.has("rover_zone") and data.get("rover_in_tunnels", false):
 		# A save from before zones: the bool said the tunnels.
 		rover_zone = TUNNELS_ZONE
@@ -2408,6 +2438,8 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 			player_skill_xp[player_id][skill] = xp
 			skill_xp_changed.emit(player_id, skill)
 	_take_guest_record(player_id, record)
+	# Each player gets their own farm rover on first join (Ryan, 2026-11-28).
+	ensure_player_rover(player_id)
 	# Today's ask, if they hold none: a friend who drops in need not wait for the
 	# morning (docs/design/quests_levels_story.md section 6, D2).
 	if QuestEngine.update_daily_of(self, player_id):
@@ -2493,6 +2525,11 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_loadouts.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
+			for rid: String in rover_owners.keys():
+				if rover_owners[rid] == player_id and rid != ROVER:
+					rover_owners.erase(rid)
+					rover_transforms.erase(rid)
+					rover_uplinks.erase(rid)
 			for entry: Variant in quest_state.values():
 				if entry is Dictionary and entry.get("players") is Array:
 					(entry["players"] as Array).erase(player_id)
@@ -4264,8 +4301,9 @@ func _at_terminal_for_party(player_id: String) -> bool:
 	if CoopWalkers.is_out(player_id):
 		return Shuttle.terminal_near(CoopWalkers.spot(CoopWalkers.out[player_id]), Shuttle.HOST_SLACK_M)
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
-	if rovers.driver(ROVER) == player_id and not rover_is_away(ROVER):
-		return Shuttle.terminal_near(_rover_pose_now(ROVER), Shuttle.HOST_SLACK_M)
+	var rover_id: String = rover_for(player_id)
+	if rovers.driver(rover_id) == player_id and not rover_is_away(rover_id):
+		return Shuttle.terminal_near(_rover_pose_now(rover_id), Shuttle.HOST_SLACK_M)
 	return false
 
 
@@ -4481,7 +4519,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 ## start here but at their first farm report or pose (CoopWalkers.heard), as their
 ## screen has the host's next send, a fade and a load to get through first.
 func _stand_at_pad(player_id: String) -> void:
-	if rover_is_away(ROVER):
+	if rover_is_away(rover_for(player_id)):
 		CoopWalkers.out.erase(player_id)
 		return
 	CoopWalkers.stand(player_id, _pad_spot(), Time.get_ticks_msec() + CoopWalkers.ARRIVAL_MS)
@@ -4519,14 +4557,15 @@ func _settle_trips_on_load() -> void:
 			_set_place(id, str(shuttle_trips[id]["moon"]), 0)
 
 
-## Where a player stands on the farm: their walking pose if they are out, else the
-## farm rover's if it is here (they are in it), else null.
+## Where a player stands on the farm: their walking pose if they are out, else
+## their own farm rover's if it is here (they are in it), else null.
 func standing_at(player_id: String) -> Variant:
 	if CoopWalkers.is_out(player_id):
 		return CoopWalkers.spot(CoopWalkers.out[player_id])
-	if rover_is_away(ROVER):
+	var rover_id: String = rover_for(player_id)
+	if rover_is_away(rover_id):
 		return null
-	return _rover_pose_now(ROVER)
+	return _rover_pose_now(rover_id)
 
 
 ## 06:00 of her day: she does the morning's work, after the robots' cards.
@@ -5708,7 +5747,7 @@ func wheel_service_text() -> String:
 ## which is 1.0 for a skip and a poor try. The meters, when the nuts are next
 ## due and the rover do not see it.
 func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) -> String:
-	if rover_lent:
+	if rover_is_away(rover_for(player_id)):
 		return "The rover is in the tunnels. Bram's bay is up on the farm."
 	if not wheels_due():
 		return "The wheel nuts are not due: %s m driven of %s m." % [
@@ -7042,6 +7081,135 @@ func park_rover(rover_id: String, at: Transform3D) -> void:
 ## Where `rover_id` was parked; `fallback` if it has not been parked yet.
 func parked_rover_transform(rover_id: String, fallback: Transform3D = Transform3D.IDENTITY) -> Transform3D:
 	return rover_transforms.get(rover_id, fallback)
+
+
+## Canonical farm rover id for `player_id`: the host/solo player keeps ROVER
+## ("rover_1") so old saves and existing tests keep working; every other player
+## gets "rover_<player_id>".
+static func rover_id_for(player_id: String) -> String:
+	if player_id == "" or player_id == HOST_PLAYER_ID:
+		return ROVER
+	return "rover_" + player_id
+
+
+## The farm rover id owned by `player_id` ("" = local player).
+func rover_for(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	for rid: String in rover_owners:
+		if str(rover_owners[rid]) == who:
+			return rid
+	return rover_id_for(who)
+
+
+## The owner player id of `rover_id`, or "" for the shared zone trip rover
+## (TUNNEL_ROVER) or an unrecognised id.
+func owner_of_rover(rover_id: String) -> String:
+	if rover_id == "" or rover_id == TUNNEL_ROVER:
+		return ""
+	if rover_owners.has(rover_id):
+		return str(rover_owners[rover_id])
+	if rover_id == ROVER:
+		return HOST_PLAYER_ID
+	if rover_id.begins_with("rover_"):
+		return rover_id.trim_prefix("rover_")
+	return ""
+
+
+## True if `player_id` may drive `rover_id`. The shared zone trip rover
+## (TUNNEL_ROVER) may be driven by anyone in the zone; each farm rover may only
+## be driven by its owner.
+func can_drive_rover(player_id: String, rover_id: String) -> bool:
+	if player_id == "" or rover_id == "":
+		return false
+	if rover_id == TUNNEL_ROVER:
+		return true
+	var owner: String = owner_of_rover(rover_id)
+	if owner == "":
+		return player_id == local_player_id
+	return owner == player_id
+
+
+## Every known farm rover id (host's ROVER first, then others sorted stably).
+## Never includes TUNNEL_ROVER.
+func farm_rover_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for rid: Variant in rover_owners:
+		var s: String = str(rid)
+		if s != "" and s != TUNNEL_ROVER and not s in ids:
+			ids.append(s)
+	for rid: Variant in rover_transforms:
+		var s: String = str(rid)
+		if s != "" and s != TUNNEL_ROVER and not s in ids:
+			ids.append(s)
+	var mine: String = rover_for(local_player_id)
+	if mine != "" and mine != TUNNEL_ROVER and not mine in ids:
+		ids.append(mine)
+	ids.sort()
+	if ROVER in ids:
+		ids.erase(ROVER)
+		ids.push_front(ROVER)
+	return ids
+
+
+## Ensures `player_id` owns a farm rover and that it is parked at a non-overlapping
+## start transform near ROVER_START_ORIGIN if it has never been parked yet.
+## Returns the player's rover id.
+func ensure_player_rover(player_id: String) -> String:
+	var who: String = _player(player_id)
+	if who == "" or who == MANAGER_ID:
+		return ROVER
+	var rid: String = rover_for(who)
+	var changed: bool = false
+	if rover_owners.get(rid, "") != who:
+		rover_owners[rid] = who
+		changed = true
+	if not rover_transforms.has(rid):
+		rover_transforms[rid] = _rover_spawn_transform(who)
+		changed = true
+	if changed:
+		rovers_changed.emit()
+	return rid
+
+
+## Picks a clear, non-overlapping spawn transform near ROVER_START_ORIGIN for `player_id`.
+func _rover_spawn_transform(player_id: String) -> Transform3D:
+	var preferred: int = 0
+	if player_id != HOST_PLAYER_ID:
+		if player_id.begins_with("player_"):
+			var suffix: String = player_id.trim_prefix("player_")
+			if suffix.is_valid_int() and suffix.to_int() >= 2:
+				preferred = suffix.to_int() - 1
+			else:
+				preferred = maxi(rover_owners.size(), 1)
+		else:
+			preferred = maxi(rover_owners.size(), 1)
+	var cols: int = ROVER_SPAWN_OFFSETS.size()
+	for attempt: int in 64:
+		var slot: int = preferred + attempt
+		@warning_ignore("integer_division")
+		var row: int = slot / cols
+		var col: int = slot % cols
+		var xz := Vector2(
+			ROVER_START_ORIGIN.x + ROVER_SPAWN_OFFSETS[col],
+			ROVER_START_ORIGIN.z + float(row) * ROVER_ROW_STEP_M
+		)
+		if maxf(absf(xz.x), absf(xz.y)) > Terrain.HALF_M - 3.0:
+			continue
+		if Terrain.is_deep(xz) or HillDressing.clear_of_rocks(xz) != xz:
+			continue
+		var overlaps: bool = false
+		for existing_id: Variant in rover_transforms:
+			var eid: String = str(existing_id)
+			if eid == TUNNEL_ROVER or rover_is_away(eid):
+				continue
+			var pos: Vector3 = (rover_transforms[existing_id] as Transform3D).origin
+			if Vector2(pos.x, pos.z).distance_to(xz) < ROVER_MIN_GAP_M:
+				overlaps = true
+				break
+		if not overlaps:
+			return Transform3D(Basis.IDENTITY, Vector3(xz.x, Terrain.height(xz, dug) + ROVER_START_ORIGIN.y, xz.y))
+	var fallback_xz := Vector2(ROVER_START_ORIGIN.x + ROVER_SPAWN_OFFSETS[preferred % cols], ROVER_START_ORIGIN.z)
+	return Transform3D(Basis.IDENTITY, Vector3(fallback_xz.x, Terrain.height(fallback_xz, dug) + ROVER_START_ORIGIN.y, fallback_xz.y))
 
 
 ## The OIRM account (section 1.7): opened by sending OIRM a standard that was
@@ -9910,9 +10078,10 @@ func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM:
 		return "The farm notice board is on the farm."
-	if rover_is_away(ROVER):
+	var rover_id: String = rover_for(who)
+	if rover_is_away(rover_id):
 		return "The rover is away. Bring it back to the farm notice board."
-	var pose: Variant = _rover_pose_now(ROVER)
+	var pose: Variant = _rover_pose_now(rover_id)
 	if not pose is Vector3 or not NoticeBoard.farm_near(pose):
 		return "Drive the rover up to the farm notice board."
 	if QuestEngine.offer_board(self, players_present()):
@@ -9980,16 +10149,17 @@ func start_minigame(place: String, helper_id: String, player_id: String = "") ->
 	return { "ok": true, "helper": "" }
 
 
-## Surveys for ore from where the rover is, as OrePocket.survey() says, or
+## Surveys for ore from where the player's rover is, as OrePocket.survey() says, or
 ## { refused, reason }. It changes nothing, and takes no word from a guest on where
 ## the rover is.
-func survey_ore() -> Dictionary:
-	if rover_is_away(ROVER):
+func survey_ore(player_id: String = "") -> Dictionary:
+	var rover_id: String = rover_for(player_id)
+	if rover_is_away(rover_id):
 		return { "refused": true, "reason": "The rover is in the tunnels." }
 	SaveGame.saving.emit()  # it says where it is
-	if not rover_transforms.has(ROVER):
+	if not rover_transforms.has(rover_id):
 		return { "refused": true, "reason": "The rover's place is not known." }
-	var at: Vector3 = parked_rover_transform(ROVER).origin
+	var at: Vector3 = parked_rover_transform(rover_id).origin
 	return OrePocket.survey(get_sensor(STEERING_ID), world_seed, found_pockets, Vector2(at.x, at.z), new_pockets)
 
 
