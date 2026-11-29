@@ -81,6 +81,10 @@ const VERB_SPOOL: String = "Pick up"
 
 func _ready() -> void:
 	get_viewport().physics_object_picking = true
+	# Others at the bench show their game over it.
+	var watch_board := WatchBoard.new()
+	watch_board.setup({CoopWatch.BENCH: [_bench, 0.9, WatchBoard.DOME_PIXEL]})
+	add_child(watch_board)
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD

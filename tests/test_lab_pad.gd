@@ -134,8 +134,15 @@ func test_a_settled_device_still_changes_the_wording() -> String:
 	var before: String = _hint(dome).text
 	Controls.pad_present_override = true
 	Controls.last_device = Controls.Device.PAD
-	await (Engine.get_main_loop() as SceneTree).create_timer(0.7).timeout
-	var after: String = _hint(dome).text
+	# The words settle once Controls.DEVICE_DWELL_MSEC has passed since the first
+	# frame that saw the pad, which lands near 0.7 s: poll rather than wait once.
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var after: String = before
+	for i: int in 40:
+		await tree.create_timer(0.05).timeout
+		after = _hint(dome).text
+		if after != before:
+			break
 	_close(dome)
 	return "" if after != before and after.contains("View") else "the line did not take the pad wording: %s" % after
 

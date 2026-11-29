@@ -147,6 +147,11 @@ func is_playing() -> bool:
 	return _stage != Stage.IDLE
 
 
+## For CoopWatch: where the needle is on the scale, 0 to 1 (display only).
+func watch_meter() -> float:
+	return clampf(_needle / _view() * 0.5 + 0.5, 0.0, 1.0)
+
+
 func stage() -> Stage:
 	return _stage
 

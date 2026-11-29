@@ -27,16 +27,20 @@ signal rover_told(rover_id: String, driver_id: String, pose: Array)
 ## (player -> pose). See CoopWalkers.
 signal walked(player_id: String, pose: Array)
 signal walkers_told(poses: Dictionary)
+## Host: a guest's mini-game meter or grade. Guest: the host says who is playing
+## what (player -> entry). See CoopWatch.
+signal watched(player_id: String, entry: Array)
+signal watchers_told(entries: Dictionary)
 ## Guest: the host says the 02:00 recall is warning this player or carrying them out
 ## ("warn" or "rescue", see TunnelRecall). Said to the one player it is about.
 signal recalled(step: String)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 55
+const PROTOCOL: int = 56
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -238,6 +242,21 @@ func tell_walkers(poses: Dictionary) -> void:
 			_put(id, message, false)
 
 
+## Guest: tells the host what this player plays and how it goes (a CoopWatch entry).
+## A meter goes unreliable, as walk() does; a grade or a clear goes reliable.
+func watch(entry: Array, reliable: bool = false) -> void:
+	if _accepted:
+		_put(1, var_to_bytes([WATCH, entry]), reliable)
+
+
+## Host: tells every guest who is playing what (player -> entry).
+func tell_watchers(entries: Dictionary, reliable: bool = false) -> void:
+	var message: PackedByteArray = var_to_bytes([WATCHERS, entries])
+	for id: int in _links:
+		if _links[id]["player"] != "" and not _links[id].get("gone", false):
+			_put(id, message, reliable)
+
+
 ## Host: tells one guest the recall is warning them or carrying them out (`step` is
 ## one of TunnelRecall.STEPS). The words are the guest's own (data/economy.json), so
 ## only the step goes. False if it can't be sent.
@@ -363,6 +382,12 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 			return false
 		_let_in(from, message[2], message[3], message[4])
 		return true
+	if _is_shape(message, [WATCH, TYPE_ARRAY]):
+		# Reliable or not: a grade may go either way. Which player it is is the link's.
+		if not CoopWatch.is_shape(message[1]):
+			return false
+		watched.emit(link["player"], message[1])
+		return true
 	if not reliable and _is_shape(message, [WALK, TYPE_ARRAY]):
 		# The shape is the sender's to get right; where it says it is, is judged later.
 		if not CoopWalkers.is_shape(message[1]):
@@ -486,6 +511,13 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		if _accepted:
 			walkers_told.emit(poses)
+		return true
+	if _is_shape(message, [WATCHERS, TYPE_DICTIONARY]):
+		var entries: Dictionary = message[1]
+		if entries.size() > MAX_PLAYERS or not entries.keys().all(_is_player_id) or not entries.values().all(CoopWatch.is_told):
+			return false
+		if _accepted:
+			watchers_told.emit(entries)
 		return true
 	if not _accepted:
 		if _is_shape(message, [REFUSED, TYPE_STRING]):

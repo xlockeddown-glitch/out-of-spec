@@ -157,6 +157,7 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
 		game.call(&"play", share, mode, motion_seed, subject)
+		CoopWatch.begin(game, game_id)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if _visit != visit:
@@ -165,6 +166,7 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
 	game.call(&"play", share, mode, motion_seed, subject)
+	CoopWatch.begin(game, game_id)
 	return await Signal(game, &"finished")
 
 
