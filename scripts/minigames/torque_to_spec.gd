@@ -80,6 +80,8 @@ const COLOR_FILL := Color(1, 1, 1)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## Display name of a co-op helper holding the standard steady, or "" when alone.
+var helper_name: String = ""
 
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
@@ -171,7 +173,7 @@ func _ready() -> void:
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
 	if is_playing():
 		skip()
-	_sweet = sweet_half_width(share, MinigameSettings.sweet_factor(mode))
+	_sweet = sweet_half_width(share, MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_speed = MinigameSettings.speed_factor(mode)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = motion_seed
@@ -334,13 +336,13 @@ func _begin(next: Stage) -> void:
 		Stage.READY:
 			_torque = 0.0
 			_stage_label.text = "NUT %d OF %d: PRESS AND HOLD" % [_nut + 1, NUTS]
-			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Star order: the marked nut is next. Hold while the torque climbs, let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.CLIMB:
 			_stage_label.text = "NUT %d OF %d: LET GO AT THE CLICK" % [_nut + 1, NUTS]
-			_hint_label.text = "Let go at the click line.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Let go at the click line.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.SET:
 			_stage_label.text = "NUT %d OF %d: %s" % [_nut + 1, NUTS, _said()]
-			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, MinigameScore.practice_hint(SKIP_HINT, practice)]
+			_hint_label.text = "Closeness %d of %d.\n%s" % [_closeness[-1], MinigameScore.MAX_SCORE, MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)]
 		Stage.RESULT:
 			_stage_label.text = "FIVE NUTS TORQUED"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.service_text(_score), practice)

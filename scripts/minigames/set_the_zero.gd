@@ -53,6 +53,8 @@ const COLOR_FINE_RANGE := Color(0.85, 0.95, 0.88, 0.12)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## Display name of a co-op helper holding the standard steady, or "" when alone.
+var helper_name: String = ""
 
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
@@ -125,7 +127,7 @@ func _ready() -> void:
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
 	if is_playing():
 		skip()
-	_sweet = sweet_half_width(share, MinigameSettings.sweet_factor(mode))
+	_sweet = sweet_half_width(share, MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_speed = MinigameSettings.speed_factor(mode)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = motion_seed
@@ -226,14 +228,14 @@ func _begin(next: Stage) -> void:
 		Stage.COARSE:
 			_needle = needle_at(0.0, 1.0, COARSE_PERIOD_S / _speed, _phase)
 			_stage_label.text = "STEP 1 OF 2: COARSE ADJUST"
-			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Stop the needle as near zero as you can. Nearer leaves a narrower scale for the fine adjust.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.SETTLE:
 			_stage_label.text = "COARSE STOP TAKEN"
 			_hint_label.text = "Now the fine adjust."
 		Stage.FINE:
 			_needle = needle_at(0.0, fine_amplitude(_coarse_stop), FINE_PERIOD_S / _speed, _fine_phase)
 			_stage_label.text = "STEP 2 OF 2: FINE ADJUST"
-			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Stop the needle inside the marked sweet spot at zero.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "ZERO SET"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.result_text(_score), practice)

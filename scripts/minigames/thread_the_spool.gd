@@ -72,6 +72,8 @@ const COLOR_SPOOL := Color(1, 1, 1)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## Display name of a co-op helper holding the standard steady, or "" when alone.
+var helper_name: String = ""
 
 var _stage: Stage = Stage.IDLE
 ## Which way the left stick leans (-1, 0, 1): in past 0.5, out below 0.3, so a lean counts once.
@@ -170,7 +172,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	if is_playing():
 		skip()
 	_stick_x = 0
-	_slot = slot_half(MinigameSettings.sweet_factor(mode))
+	_slot = slot_half(MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_sway_speed = MinigameSettings.speed_factor(mode) * sway_factor(share)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = motion_seed
@@ -370,10 +372,10 @@ func _begin(next: Stage) -> void:
 	match next:
 		Stage.READY:
 			_stage_label.text = "THE SPOOL IS SWAYING"
-			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Left and Right move your hand. Keep the spool over the slot as it lowers. Press either to start.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.LOWER:
 			_stage_label.text = "THREAD THE SPOOL"
-			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Left and Right move your hand. It counts as the spool goes into the slot.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "SPOOL SEATED"
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.seat_text(_score), practice)

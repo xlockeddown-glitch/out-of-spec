@@ -84,7 +84,7 @@ func band() -> float:
 
 
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
-	_band = band_half_width(share, MinigameSettings.sweet_factor(mode))
+	_band = band_half_width(share, MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_pressure = 0.0
 	super.play(share, mode, motion_seed, subject)
 

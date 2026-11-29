@@ -83,6 +83,8 @@ var _bram_pad: bool = false
 var _wring_game: WringTheBlocks
 var _spool_game: ThreadTheSpool
 var _torque_game: TorqueToSpec
+## The co-op helper decided when the real farm round started, or "".
+var _round_helper: String = ""
 ## Sum of the dug depths when last looked at, to tell a dig from a fill.
 var _dug_depth: int = 0
 ## When this screen last pressed dig, so a snapshot or the other player's dig isn't ours.
@@ -473,7 +475,7 @@ func _on_slot_spool_pressed() -> void:
 			return
 		if score >= 0:
 			# With no game played nothing more is sent: the seat is as it always was.
-			arguments = [score]
+			arguments = [score, _round_helper]
 			seat = " " + MinigameScore.seat_text(score)
 	var replaced: bool = GameState.relay_slotted
 	if await FarmCommands.request(&"slot_spool_into_relay", arguments) and is_inside_tree():
@@ -488,12 +490,16 @@ func _on_slot_spool_pressed() -> void:
 
 ## Plays `game` with an un-scored practice swing before the player's first real
 ## round on this machine (docs/design/quests_levels_story.md section 7.5).
+## `counts` is false when no quest step can accept the score (practice only,
+## e.g. Wring the Blocks outside Orin's ask): practice rounds never get a helper.
 ## Restores `RoverController.input_blocked` even on an early exit.
-func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_round: Callable, can_continue: Callable = Callable()) -> int:
+func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_round: Callable, can_continue: Callable = Callable(), counts: bool = true) -> int:
 	var was_blocked: bool = RoverController.input_blocked
 	RoverController.input_blocked = true
+	_round_helper = ""
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
+		game.set(&"helper_name", "")
 		play_round.call(motion_seed)
 		CoopWatch.begin(game, game_id)
 		await Signal(game, &"finished")
@@ -504,11 +510,30 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 		MinigameSettings.mark_practiced(game_id)
 		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
+	if counts:
+		var place: String = CoopWatch.place_for(game_id)
+		var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, place, null, null, null, null, null, _local_farm_position())
+		var started: Variant = await FarmCommands.request(&"start_minigame", [place, claimed])
+		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
+			RoverController.input_blocked = was_blocked
+			return MinigameScore.SKIPPED
+		_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""
+		game.set(&"helper_name", CoopUI.player_name(_round_helper) if _round_helper != "" else "")
+	else:
+		game.set(&"helper_name", "")
 	play_round.call(motion_seed)
 	CoopWatch.begin(game, game_id)
 	var score: int = await Signal(game, &"finished")
+	game.set(&"helper_name", "")
 	RoverController.input_blocked = was_blocked
 	return score
+
+
+## Live world position of the local player on the farm, or null when unavailable.
+func _local_farm_position() -> Variant:
+	if _rover != null and _rover.away_text() == "":
+		return _rover.global_position
+	return null
 
 
 func _on_silk_changed(_spools: int) -> void:
@@ -716,6 +741,12 @@ func _check_with_block() -> void:
 		SP811.number(record["error_u"], 2), verdict, SP811.number(record["mpe"], 2)])
 
 
+## True when Wring the Blocks has an open quest step that can accept the score;
+## otherwise the round is practice only and never gets a co-op helper.
+static func wring_counts_for_helper(farm: Node, player_id: String) -> bool:
+	return QuestEngine.has_minigame_step(farm, MinigameScore.WRING_THE_BLOCKS, "", player_id)
+
+
 ## J: wrings a stack of gauge blocks to a length (Wring the Blocks, quests
 ## design section 7.1). The host builds it whatever the score: a skip, the
 ## game switched off and a poor try all send the same build.
@@ -733,6 +764,8 @@ func _build_block_stack() -> void:
 		_hud.push_log("BLOCK STACK: a stack takes two gauge blocks. Dig for more.")
 		return
 	var score: int = MinigameScore.SKIPPED
+	var helper_id: String = ""
+	var due: bool = wring_counts_for_helper(GameState, GameState.local_player_id)
 	if MinigameSettings.mode() != MinigameSettings.Mode.OFF:
 		if _wring_game == null:
 			_wring_game = WRING_SCENE.instantiate()
@@ -743,12 +776,15 @@ func _build_block_stack() -> void:
 		var subject: String = "Orin's length: %s" % GaugeStack.length_text(int(stack["target"]))
 		score = await _play_farm_minigame(
 			_wring_game, MinigameScore.WRING_THE_BLOCKS, motion_seed,
-			func(seed_value: int) -> void: _wring_game.play(share, MinigameSettings.mode(), seed_value, stack, subject))
+			func(seed_value: int) -> void: _wring_game.play(share, MinigameSettings.mode(), seed_value, stack, subject),
+			Callable(), due)
 		if not is_inside_tree():
 			return
+		if due and score >= 0:
+			helper_id = _round_helper
 	# The length played goes with the score: the host builds today's, and counts
 	# no score earned on another (the day can turn at 06:00 mid-game).
-	var record: Dictionary = await FarmCommands.request(&"build_block_stack", [int(stack["target"]), score])
+	var record: Dictionary = await FarmCommands.request(&"build_block_stack", [int(stack["target"]), score, helper_id])
 	if record.is_empty() or not is_inside_tree():
 		return
 	if record.get("refused", false):
@@ -1386,7 +1422,7 @@ func _try_wheel_service() -> void:
 			return
 		if score >= 0:
 			# With no game played nothing more is sent: the service is as it always was.
-			arguments = [score]
+			arguments = [score, _round_helper]
 			torque = " " + MinigameScore.service_text(score)
 	var problem: String = await FarmCommands.request(&"service_wheels", arguments)
 	if not is_inside_tree():

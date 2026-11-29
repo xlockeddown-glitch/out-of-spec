@@ -9828,6 +9828,14 @@ func build_block_stack(target: int, score: int, player_id: String = "") -> Dicti
 	return built
 
 
+## Host: marks the start of a real mini-game round at `place` (a CoopWatch place).
+## FarmCommands validates and records the round's helper on the host before
+## returning; GameState stores nothing for it.
+@warning_ignore("unused_parameter")
+func start_minigame(place: String, helper_id: String, player_id: String = "") -> Dictionary:
+	return { "ok": true, "helper": "" }
+
+
 ## Surveys for ore from where the rover is, as OrePocket.survey() says, or
 ## { refused, reason }. It changes nothing, and takes no word from a guest on where
 ## the rover is.
