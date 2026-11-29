@@ -76,7 +76,7 @@ func test_the_same_day_gives_the_same_vents_and_another_farm_or_day_differs() ->
 	return "" if differs else "Another farm drew the same vents for thirty days."
 
 
-func test_one_or_two_vents_only_at_depth_one_of_the_lava_tubes() -> String:
+func test_one_or_two_vents_at_depth_one_of_the_lava_tubes() -> String:
 	var counts: Dictionary = {}
 	for day: int in range(0, 60):
 		counts[_vents(day).size()] = true
@@ -86,8 +86,91 @@ func test_one_or_two_vents_only_at_depth_one_of_the_lava_tubes() -> String:
 		return "Sixty days never changed the number of vents."
 	if not ZoneHazards.vents_for(SEED, "flooded_aquifer", 1, 4).is_empty() \
 			or not ZoneHazards.vents_for(SEED, ZONE, 0, 4).is_empty() \
-			or not ZoneHazards.vents_for(SEED, ZONE, 2, 4).is_empty():
-		return "Vents were drawn where there is no depth one."
+			or not ZoneHazards.vents_for(SEED, "lava_tubes_deep", 2, 4).is_empty() 			or not ZoneHazards.vents_for(SEED, ZONE, 4, 4).is_empty():
+		return "Vents were drawn where there are none."
+	return ""
+
+
+func test_depths_two_and_three_get_one_or_two_vents() -> String:
+	for depth: int in [2, 3]:
+		var counts: Dictionary = {}
+		for day: int in range(0, 60):
+			counts[ZoneHazards.vents_for(SEED, ZONE, depth, day).size()] = true
+		if counts.keys().any(func(n: int) -> bool: return n < 1 or n > 2):
+			return "Depth %d had %s vents in a day." % [depth, counts.keys()]
+		if counts.size() < 2:
+			return "Depth %d never changed its number of vents in sixty days." % depth
+	return ""
+
+
+func test_deep_vents_are_deterministic_and_differ_by_depth_farm_and_day() -> String:
+	var seen: Dictionary = {}
+	for depth: int in [2, 3]:
+		for day: int in range(0, 30):
+			var vents: Array = ZoneHazards.vents_for(SEED, ZONE, depth, day)
+			if vents != ZoneHazards.vents_for(SEED, ZONE, depth, day):
+				return "Depth %d day %d changed between two calls." % [depth, day]
+			seen[str(vents)] = true
+	if seen.size() < 20:
+		return "Depths 2 and 3 gave only %d different vent sets in thirty days." % seen.size()
+	var differs: bool = false
+	for day: int in range(0, 30):
+		if ZoneHazards.vents_for(SEED, ZONE, 2, day) != ZoneHazards.vents_for(SEED + 1, ZONE, 2, day) 				or ZoneHazards.vents_for(SEED, ZONE, 2, day) != ZoneHazards.vents_for(SEED, ZONE, 3, day):
+			differs = true
+	return "" if differs else "Another farm or depth drew the same vents for thirty days."
+
+
+func test_deep_vents_are_on_floor_and_never_block_the_way_through() -> String:
+	var problems: Array[String] = []
+	for depth: int in [2, 3]:
+		for seed_value: int in [SEED, 7, 99991, 12345, 1, 31337, 55555, 808]:
+			for day: int in range(0, 60):
+				var layout: Dictionary = ZoneDepth.layout(seed_value, ZONE, depth, day)
+				var finds: Array[Vector2i] = []
+				for find: Dictionary in layout["finds"]:
+					finds.append(find["cell"])
+				var cells: Array = []
+				for vent: Dictionary in ZoneHazards.vents_for(seed_value, ZONE, depth, day):
+					var cell: Vector2i = vent["cell"]
+					cells.append(cell)
+					if layout["grid"][cell.y][cell.x] != ".":
+						problems.append("Depth %d seed %d day %d: a vent in rock at %s" % [depth, seed_value, day, cell])
+					if not ZoneHazards.trunk_for(depth).has_point(cell):
+						problems.append("Depth %d seed %d day %d: a vent off the trunk at %s" % [depth, seed_value, day, cell])
+					if cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL or cell == ZoneDepth.hatch_cell(depth) or cell in finds:
+						problems.append("Depth %d seed %d day %d: a vent on a key cell at %s" % [depth, seed_value, day, cell])
+				if not ZoneHazards.leaves_a_way(layout["grid"], cells):
+					problems.append("Depth %d seed %d day %d: the vents %s leave no way round" % [depth, seed_value, day, cells])
+	return "
+".join(problems.slice(0, 5))
+
+
+func test_deep_vents_toggle_hot_and_cool_by_the_clock() -> String:
+	for depth: int in [2, 3]:
+		var vents: Array = ZoneHazards.vents_for(SEED, ZONE, depth, DAY)
+		if vents.is_empty():
+			return "Depth %d had no vents on day %d." % [depth, DAY]
+		for vent: Dictionary in vents:
+			if not ZoneHazards.is_hot(vent, _clock_at(vent, 5)) or ZoneHazards.is_hot(vent, _clock_at(vent, ZoneHazards.HOT_MINUTES + 20)):
+				return "Depth %d vent %s did not go hot then cool by the clock." % [depth, vent["id"]]
+		var rules: String = ZoneHazards.entry_problem(vents[0]["id"], vents, _clock_at(vents[0], 5), ZONE, depth, depth)
+		if rules != "":
+			return "A hot vent at depth %d was refused: %s" % [depth, rules]
+		if ZoneHazards.entry_problem(vents[0]["id"], vents, _clock_at(vents[0], ZoneHazards.HOT_MINUTES + 20), ZONE, depth, depth) == "":
+			return "A cool vent at depth %d was taken." % depth
+		if ZoneHazards.entry_problem(vents[0]["id"], vents, _clock_at(vents[0], 5), ZONE, depth, depth + 1) == "":
+			return "A rover at another depth was struck at depth %d." % depth
+	return ""
+
+
+func test_depth_one_vents_are_unchanged() -> String:
+	# Pinned from the original rules: the depth-one trunk, count and draw tags.
+	if ZoneHazards.trunk_for(1) != ZoneHazards.TRUNK or ZoneHazards.TRUNK != Rect2i(11, 7, 2, 6):
+		return "The depth-one trunk moved."
+	for day: int in range(0, 30):
+		for vent: Dictionary in _vents(day):
+			if not Rect2i(11, 7, 2, 6).has_point(vent["cell"]):
+				return "Day %d: a depth-one vent left its trunk." % day
 	return ""
 
 
