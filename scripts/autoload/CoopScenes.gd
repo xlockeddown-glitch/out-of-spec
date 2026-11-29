@@ -69,7 +69,7 @@ func _carry_out_here() -> void:
 
 
 func _swap_done() -> void:
-	while not go_to_farm.is_valid() and SceneSwitcher.is_busy():
+	while SceneSwitcher.is_busy():
 		await SceneSwitcher.scene_swapped
 
 

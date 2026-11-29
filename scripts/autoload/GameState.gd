@@ -5788,7 +5788,11 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		if place != ZonePresence.DOME:
 			if rover_zone != "" and place == rover_zone:
 				_trip_players[player_id] = true
-			(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
+			# A guest reporting a rover zone after 02:00 is about to be carried out to bed
+			# (or was already rescued today and is finishing a late fade-in): do not wake them
+			# from bed before _tick_recall runs.
+			if not (player_id != local_player_id and _is_zone_place(place) and TunnelRecall.closed(GameClock.elapsed_days)):
+				(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
 			# A report after the hour (the clock parked at 05:59:59) is carried out now, not
 			# at a tick that never comes.
 			_tick_recall()
@@ -6821,13 +6825,14 @@ func _expedition_recall(ids: Array[String]) -> void:
 
 
 func _tick_recall() -> void:
-	# Rover not in the tunnels: the player walks out with E as today [ASSUMPTION].
-	if FarmCommands.guest or not rover_in_tunnels:
+	if FarmCommands.guest:
 		return
 	var day: int = GameClock.get_day_index()
+	var closed: bool = TunnelRecall.closed(GameClock.elapsed_days)
 	var host_warned: bool = false
 	var out: Array[String] = []
-	if _host_below() and not is_camping(local_player_id):
+	# Rover not in the tunnels: the host walks out with E as today [ASSUMPTION].
+	if rover_in_tunnels and _host_below() and not is_camping(local_player_id):
 		match TunnelRecall.phase(GameClock.elapsed_days, _recall_warned_day, _recall_rescued_day):
 			TunnelRecall.WARN:
 				_recall_warned_day = day
@@ -6838,15 +6843,19 @@ func _tick_recall() -> void:
 	for guest_id: String in _guests_below():
 		if is_camping(guest_id):
 			continue  # asleep at a camp: no warning, no rescue (zones doc 6.2)
-		match TunnelRecall.phase(GameClock.elapsed_days, int(_guest_warned_day.get(guest_id, 0)), int(_guest_rescued_day.get(guest_id, 0))):
-			TunnelRecall.WARN:
-				_guest_warned_day[guest_id] = day
-				# On their own phone: the shared log is everyone's. The host's own line
-				# already reaches a guest through that log, so it is not told twice.
-				if not host_warned:
-					_tell_guest(guest_id, TunnelRecall.WARN)
-			TunnelRecall.RESCUE:
-				out.append(guest_id)
+		if closed:
+			# At or after 02:00, no guest may be left in a rover zone — including a late
+			# fade-in arriving after their earlier rescue today or after the rover went home.
+			out.append(guest_id)
+			continue
+		if not rover_in_tunnels:
+			continue
+		if TunnelRecall.phase(GameClock.elapsed_days, int(_guest_warned_day.get(guest_id, 0)), int(_guest_rescued_day.get(guest_id, 0))) == TunnelRecall.WARN:
+			_guest_warned_day[guest_id] = day
+			# On their own phone: the shared log is everyone's. The host's own line
+			# already reaches a guest through that log, so it is not told twice.
+			if not host_warned:
+				_tell_guest(guest_id, TunnelRecall.WARN)
 	if not out.is_empty():
 		_start_carry_out(out)
 
@@ -6873,13 +6882,14 @@ func _tell_guest(player_id: String, step: String) -> void:
 		CoopSession.tell_recall(player_id, step)
 
 
-## Still below, at the moment of the carrying: the rover is in the tunnels and the
-## player is there (a guest in or in transit to a zone, the host in the tunnels scene).
+## Still below, at the moment of the carrying: the host in the tunnels scene with the
+## rover in a zone, or a guest in or in transit to any rover zone (even if an earlier
+## rescue already brought the rover home).
 func _carry_out_due(player_id: String) -> bool:
-	if not rover_in_tunnels or is_camping(player_id):
+	if is_camping(player_id):
 		return false
 	if player_id == local_player_id:
-		return _host_below()
+		return rover_in_tunnels and _host_below()
 	return _is_zone_place(_effective_place(player_id))
 
 
@@ -6889,7 +6899,9 @@ func _carry_out_due(player_id: String) -> bool:
 ## left under it). The farm is sent to the guests, then each is in bed (so the
 ## all-in-bed rule counts them), a guest is told to open the farm and the local
 ## player's farm scene opens. One who left the zone in the moment since the hour is not
-## carried out or charged, and the day it would have been is not used up.
+## carried out or charged, and the day it would have been is not used up. A guest who
+## arrives late after already being rescued today is carried out and put back to bed
+## without billing a second time.
 func _carry_out(players: Array[String]) -> void:
 	var day: int = GameClock.get_day_index()
 	var carried: Array[String] = []
@@ -6899,10 +6911,15 @@ func _carry_out(players: Array[String]) -> void:
 		if player_id == local_player_id:
 			_recall_warned_day = day
 			_recall_rescued_day = day
+			rescue_from_tunnels(player_id)
 		else:
+			var already_rescued: bool = int(_guest_rescued_day.get(player_id, 0)) == day
 			_guest_warned_day[player_id] = day
 			_guest_rescued_day[player_id] = day
-		rescue_from_tunnels(player_id)
+			if already_rescued:
+				_evict_late_guest(player_id)
+			else:
+				rescue_from_tunnels(player_id)
 		carried.append(player_id)
 	if carried.is_empty():
 		return
@@ -6916,6 +6933,23 @@ func _carry_out(players: Array[String]) -> void:
 			_tell_guest(player_id, TunnelRecall.RESCUE)
 		elif is_inside_tree():
 			SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
+
+
+## Host: moves a guest who finished fading into a zone after their rescue today back
+## to the farm, ending their trip/exposure/lease and bringing the rover home if empty,
+## without charging the recovery fee a second time.
+func _evict_late_guest(leaving: String) -> void:
+	_in_transit.erase(leaving)
+	if player_places.has(leaving) or rover_zone != "":
+		_set_place(leaving, ZonePresence.FARM, 0)
+	_cold_kept.erase(leaving)
+	_console_arrivals.erase(leaving)
+	_trip_players.erase(leaving)
+	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	if rovers.driver(TUNNEL_ROVER) == leaving:
+		rovers.release(leaving)
+	if _nobody_on_the_trip():
+		bring_rover_home()
 
 
 ## Host: pays for a rescue and brings the rover home. Returns the cost
