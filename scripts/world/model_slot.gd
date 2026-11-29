@@ -74,6 +74,32 @@ func set_part_visible(part_name: String, shown: bool) -> bool:
 	return true
 
 
+## Recolours a named emit_* part's glow (e.g. a status bar teal or amber). Returns
+## false if no model is loaded, the part isn't in it, or it has no emissive mesh.
+func set_part_color(part_name: String, color: Color) -> bool:
+	if _model == null:
+		return false
+	var part := _model.find_child(part_name, true, false) as Node3D
+	if part == null:
+		return false
+	var meshes: Array[Node] = part.find_children("*", "MeshInstance3D", true, false)
+	if part is MeshInstance3D:
+		meshes.append(part)
+	var tinted: bool = false
+	for node: Node in meshes:
+		var mesh_instance := node as MeshInstance3D
+		for i: int in mesh_instance.get_surface_override_material_count():
+			var glow := mesh_instance.get_surface_override_material(i) as BaseMaterial3D
+			if glow == null:
+				continue
+			# Plain colour glow: drop the palette texture the model glowed with.
+			glow.emission_texture = null
+			glow.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			glow.emission = color
+			tinted = true
+	return tinted
+
+
 func _hide_greybox() -> void:
 	var targets: Array[Node3D] = greybox.duplicate()
 	if targets.is_empty():
