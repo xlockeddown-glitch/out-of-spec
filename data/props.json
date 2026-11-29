@@ -44,6 +44,10 @@
     "display_name": "Brazilian Black",
     "description": "Grammostola pulchra, in a small tank of its own: tarantulas don't share a tank."
   },
+  "spinner_tank": {
+    "display_name": "Rime Carapace Spinner",
+    "description": "Cryopelma pruinosa, in a small tank of its own: tarantulas don't share a tank. [PLACEHOLDER]"
+  },
   "fm3_field_meter_case": {
     "display_name": "FM-3 Field Meter",
     "description": "Handheld field meter in its open carry case on the bench mat."

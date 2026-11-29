@@ -20,6 +20,7 @@ const TOAST_SECONDS_PER_CHAR: float = 0.04
 @onready var _spool: Clickable = %SpoolPickup
 @onready var _sentinel_tank: Terrarium = %SentinelTank
 @onready var _sentinel_click: Clickable = %SentinelClick
+@onready var _spinner_tank: Terrarium = %SpinnerTank
 @onready var _bench_ui: CalBenchUI = %CalBenchUI
 @onready var _plan_board: Clickable = %PlanBoardClick
 @onready var _plan_board_ui: PlanBoardUI = %PlanBoardUI
@@ -85,6 +86,7 @@ func _ready() -> void:
 	_plan_board.verb = VERB_PLAN_BOARD
 	_spool.verb = VERB_SPOOL
 	_sentinel_tank.spool_pickup.verb = VERB_SPOOL
+	_spinner_tank.spool_pickup.verb = VERB_SPOOL
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -113,6 +115,7 @@ func _ready() -> void:
 	_spool.clicked.connect(_on_spool_clicked)
 	_sentinel_click.clicked.connect(_on_sentinel_clicked)
 	_sentinel_tank.spool_pickup.clicked.connect(_on_sentinel_spool_clicked)
+	_spinner_tank.spool_pickup.clicked.connect(_on_spinner_spool_clicked)
 	GameState.enclosures_changed.connect(_refresh_sentinel_hint)
 	_refresh_sentinel_hint()
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
@@ -382,6 +385,12 @@ func _on_sentinel_clicked() -> void:
 func _on_sentinel_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_sentinel_tank.species_id]):
 		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % _sentinel_name())
+
+
+func _on_spinner_spool_clicked() -> void:
+	if await FarmCommands.request(&"collect_enclosure_spool", [_spinner_tank.species_id]):
+		var spinner_name: String = _field(DataManager.get_record(GameState.SPECIES_TABLE, StringName(_spinner_tank.species_id)), "common_name", "?")
+		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % spinner_name)
 
 
 func _on_calibration_recorded(record: Dictionary) -> void:
