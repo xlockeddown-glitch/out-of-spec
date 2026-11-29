@@ -212,6 +212,16 @@ func is_inside() -> bool:
 
 
 ## How far the reading has moved in this run so far.
+## For CoopWatch: how far through the hold the run is, 0 to 1 (display only).
+func watch_meter() -> float:
+	match _stage:
+		Stage.HOLD:
+			return clampf(_time / RUN_S, 0.0, 1.0)
+		Stage.RESULT:
+			return 1.0
+	return 0.0
+
+
 func travel() -> float:
 	return _travel
 

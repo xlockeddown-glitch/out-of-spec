@@ -236,6 +236,11 @@ func lowered() -> float:
 	return 0.0
 
 
+## For CoopWatch: how far down the spool is (display only).
+func watch_meter() -> float:
+	return lowered()
+
+
 ## How far the sway has moved in this run so far.
 func travel() -> float:
 	return _travel

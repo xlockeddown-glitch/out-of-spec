@@ -245,6 +245,11 @@ func rate() -> float:
 	return _rate
 
 
+## For CoopWatch: how many of the joints are done, 0 to 1 (display only).
+func watch_meter() -> float:
+	return 1.0 if _stage == Stage.RESULT else clampf(float(_joint) / maxf(1.0, float(joints())), 0.0, 1.0)
+
+
 func travel() -> float:
 	return _travel
 

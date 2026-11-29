@@ -146,6 +146,7 @@ func _ready() -> void:
 	_build_valles_road()
 	_build_olympus_track()
 	_build_notice_board()
+	_build_watch_board()
 	_setup_hint_and_prompt()
 	_rover.uplink_changed.connect(_on_uplink_changed)
 	_rover.drift_changed.connect(_on_drift_changed)
@@ -494,6 +495,7 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
 		play_round.call(motion_seed)
+		CoopWatch.begin(game, game_id)
 		await Signal(game, &"finished")
 		game.set(&"practice", false)
 		if not is_inside_tree() or (can_continue.is_valid() and not bool(can_continue.call())):
@@ -503,6 +505,7 @@ func _play_farm_minigame(game: Control, game_id: String, motion_seed: int, play_
 		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
 	play_round.call(motion_seed)
+	CoopWatch.begin(game, game_id)
 	var score: int = await Signal(game, &"finished")
 	RoverController.input_blocked = was_blocked
 	return score
@@ -1508,6 +1511,21 @@ func _on_rover_place_changed() -> void:
 
 ## Puts the farm notice board (a lava hub board's look, NoticeBoard.FARM_POSITION)
 ## in the world with a pad by it: park the rover there and press interact.
+## Others at the relay, the rover or the Bram bay show their mini-game over it.
+func _build_watch_board() -> void:
+	var world: Node3D = $WorldView/WorldViewport/World
+	var board := WatchBoard.new()
+	var places: Dictionary = {
+		CoopWatch.ROVER: [_rover, 3.0, WatchBoard.FARM_PIXEL],
+		CoopWatch.BRAM_BAY: [_bram_bay, 4.0, WatchBoard.FARM_PIXEL],
+	}
+	var relay: Node3D = world.get_node_or_null("SatelliteRelay")
+	if relay != null:
+		places[CoopWatch.RELAY] = [relay, 6.0, WatchBoard.FARM_PIXEL]
+	board.setup(places)
+	world.add_child(board)
+
+
 func _build_notice_board() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World
 	var board: Node3D = LavaHubProps.board_node("FARM NOTICE BOARD")

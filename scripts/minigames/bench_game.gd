@@ -243,6 +243,12 @@ func is_playing() -> bool:
 	return _stage != Stage.IDLE
 
 
+## For CoopWatch: how far through the points this round is, 0 to 1 (display only).
+func watch_meter() -> float:
+	var done: int = _point + (1 if _stage in [Stage.SETTLE, Stage.RESULT] else 0)
+	return 1.0 if _stage == Stage.RESULT else clampf(float(done) / maxf(1.0, float(point_count())), 0.0, 1.0)
+
+
 func stage() -> Stage:
 	return _stage
 

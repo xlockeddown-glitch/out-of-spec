@@ -204,6 +204,11 @@ func stage() -> Stage:
 	return _stage
 
 
+## For CoopWatch: how many of the nuts are done, 0 to 1 (display only).
+func watch_meter() -> float:
+	return 1.0 if _stage == Stage.RESULT else clampf(float(nuts_done()) / float(NUTS), 0.0, 1.0)
+
+
 ## How many nuts are done, 0 to NUTS.
 func nuts_done() -> int:
 	return _closeness.size()
