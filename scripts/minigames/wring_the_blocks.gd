@@ -81,6 +81,8 @@ const COLOR_BLOCK_TEXT := Color(0.05, 0.07, 0.06)
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## Display name of a co-op helper holding the standard steady, or "" when alone.
+var helper_name: String = ""
 
 var _stage: Stage = Stage.IDLE
 ## Which way the left stick leans (-1, 0, 1): in past 0.5, out below 0.3, so a lean counts once.
@@ -213,8 +215,9 @@ func play(share: float, mode: int, motion_seed: int, stack: Dictionary, subject:
 	if _target <= 0 or _tray.size() < GaugeStack.MIN_BLOCKS:
 		finished.emit(MinigameScore.SKIPPED)
 		return
-	_green = green_half_width(share, MinigameSettings.sweet_factor(mode))
-	_mark = mark_half_width(share, MinigameSettings.sweet_factor(mode))
+	var factor: float = MinigameHelper.sweet_factor(mode, helper_name, practice)
+	_green = green_half_width(share, factor)
+	_mark = mark_half_width(share, factor)
 	_speed = MinigameSettings.speed_factor(mode)
 	_rng.seed = motion_seed
 	_picked.clear()
@@ -444,12 +447,12 @@ func _begin(next: Stage) -> void:
 			_drag_phase = _rng.randf()
 			_turn_per_s = _rng.randf_range(TURN_MIN_PER_S, TURN_MAX_PER_S)
 			_stage_label.text = "JOINT %d OF %d: SLIDE" % [_joint + 1, joints()]
-			_hint_label.text = "Hold to push the block on, let go to ease off. Keep the speed inside the marked band.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Hold to push the block on, let go to ease off. Keep the speed inside the marked band.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.TURN:
 			_angle = 0.0
 			_turning = false
 			_stage_label.text = "JOINT %d OF %d: TURN" % [_joint + 1, joints()]
-			_hint_label.text = "Hold to turn the block, and let go at the quarter-turn mark.\n" + MinigameScore.practice_hint(SKIP_HINT, practice)
+			_hint_label.text = "Hold to turn the block, and let go at the quarter-turn mark.\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)
 		Stage.RESULT:
 			_stage_label.text = "STACK WRUNG: %s" % GaugeStack.length_text(_target)
 			_hint_label.text = MinigameScore.practice_result(_score, MinigameScore.grade_text(GAME_NAME, _score), practice)
@@ -461,7 +464,7 @@ func _show_pick() -> void:
 	_stage_label.text = "BUILD %s" % GaugeStack.length_text(_target)
 	var sum: int = GaugeStack.total(picked_sizes())
 	_hint_label.text = "Pick the blocks that add up to it: Left and Right move, the button takes a block or puts it back. In the stack: %s.\n%s" % [
-		GaugeStack.length_text(maxi(sum, 0)), MinigameScore.practice_hint(SKIP_HINT, practice)]
+		GaugeStack.length_text(maxi(sum, 0)), MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT, practice), helper_name, practice)]
 
 
 func _finish(with_score: int) -> void:

@@ -11,7 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"calibrate_at_bench", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_probe", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"shore_room", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate",
-	&"start_lab_grow", &"survey_ore", &"take_find", &"take_phobos_find", &"till", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color",
+	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_phobos_find", &"till", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
@@ -36,10 +36,12 @@ const FAR_REFUSAL: String = "Too far from the rover."
 const ON_A_MOON: Array[StringName] = [&"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
-## Actions that may carry a mini-game's score after their own arguments: a whole
-## number. The host cuts it to what it allows (MinigameScore.allowed, or
-## seat_allowed for the relay, or service_allowed for the wheel nuts); with
-## none, or one it does not allow, the action is as it always was.
+## Actions that may carry a mini-game's score (and optional helper id) after
+## their own arguments: a whole number, then an optional String helper id (""
+## when none). The host cuts the score to what it allows (MinigameScore.allowed,
+## or seat_allowed for the relay, or service_allowed for the wheel nuts) and
+## pays only the helper validated and recorded when the round started via
+## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels"]
 
 ## True while a guest: nothing is done here, only asked for.
@@ -49,11 +51,24 @@ var guest: bool = false
 var remote: Callable
 ## The farm acted on. Only tests set another.
 var state: Node
+## Only tests set others: where the host checks a mini-game helper.
+var session: Node
+var walkers: Node
+var rovers: Node
+var watch: Node
 
 var _waiting: bool = false
 ## The automatic place report has a wait flag of its own, so it never blocks a
 ## gameplay command and a gameplay command never blocks it.
 var _waiting_place: bool = false
+## Host-side validated helper recorded when a real mini-game round starts,
+## keyed by "player_id|place". Consumed when the round's command arrives.
+var _round_helpers: Dictionary = {}
+
+
+func _ready() -> void:
+	CoopSession.player_left.connect(clear_round_helpers)
+	GameState.farm_loaded.connect(clear_round_helpers.bind(""))
 
 
 ## Does `action` for the player at this screen and returns GameState's own answer,
@@ -87,7 +102,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
-	if reason == "" and CoopWalkers.is_out(player_id) and not action in CoopWalkers.ON_FOOT:
+	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = CoopWalkers.REFUSAL
 	if reason == "" and Shuttle.is_moon(_farm().place_of(player_id)) and not action in ON_A_MOON:
 		reason = MOON_REFUSAL
@@ -101,27 +116,43 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
 	var passed: Array = arguments.duplicate()
+	if action == &"start_minigame":
+		var start_place: String = str(passed[0])
+		var claimed: String = str(passed[1])
+		if not start_place in CoopWatch.PLACES:
+			return refusal(action, "Unknown mini-game station.")
+		var recorded: String = ""
+		if claimed != "" and MinigameHelper.host_allows(player_id, claimed, start_place, _session(), _farm(), _walkers(), _rovers(), _watch()):
+			recorded = claimed
+		_record_round_helper(player_id, start_place, recorded)
+		return { "ok": true, "helper": recorded }
 	var scored: bool = action in SCORED
 	# The bench's score works on the instrument's next calibration; the relay's
 	# is handed to the farm with the seat, and the wheel nuts' with the service.
 	var bench: bool = action == &"calibrate_at_bench"
 	var seat: bool = action == &"slot_spool_into_relay"
 	var service: bool = action == &"service_wheels"
+	var own_count: int = _own_count(action)
+	if scored and passed.size() == own_count + 2:
+		passed.pop_back()
+	elif action == &"build_block_stack" and passed.size() == own_count + 1:
+		passed.pop_back()
+	var given_score: int = MinigameScore.SKIPPED
 	var score: int = MinigameScore.SKIPPED
-	var sent: bool = scored and passed.size() > _own_count(action)
+	var sent: bool = scored and passed.size() > own_count
 	if sent:
 		# Never the sender's number as it came: the host's cut of it.
 		# problem() has let only a whole number through. If this is ever reached
 		# without that check, anything else is no score at all.
 		var last: Variant = passed.pop_back()
 		if last is int or last is float:
-			var given: int = int(last)
+			given_score = int(last)
 			if bench:
-				score = MinigameScore.allowed(_farm(), str(passed[0]), player_id, given)
+				score = MinigameScore.allowed(_farm(), str(passed[0]), player_id, given_score)
 			elif seat:
-				score = MinigameScore.seat_allowed(_farm(), player_id, given)
+				score = MinigameScore.seat_allowed(_farm(), player_id, given_score) if given_score >= 0 else MinigameScore.SKIPPED
 			elif service:
-				score = MinigameScore.service_allowed(_farm(), player_id, given)
+				score = MinigameScore.service_allowed(_farm(), player_id, given_score) if given_score >= 0 else MinigameScore.SKIPPED
 	if action == &"build_block_stack" and not QuestEngine.has_minigame_step(_farm(), MinigameScore.WRING_THE_BLOCKS, "", player_id):
 		# Wring the Blocks' score is the sender's own number: the host does not
 		# play the game again, and does not see the blocks picked on the screen
@@ -129,6 +160,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		# where it can count, for a player with an open step that carries the
 		# game. Anywhere else the build is a skip, whatever was sent.
 		passed[1] = MinigameScore.SKIPPED
+	var place: String = MinigameHelper.place_for_action(action)
+	var verified_helper: String = ""
+	var before_xp: Dictionary = {}
+	if place != "":
+		var recorded_helper: String = _take_round_helper(player_id, place)
+		if recorded_helper != "" and recorded_helper != player_id and MinigameHelper.in_session(_session()) and recorded_helper in _session().players:
+			verified_helper = recorded_helper
+			before_xp = (_farm().player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
 	if _player_index(action) >= 0:
 		passed.append(player_id)
 	if seat or service:
@@ -154,8 +193,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# ones are offered in the morning, not on top of this command's own line.
 	# A score the host counted for a calibration that happened is told to that
 	# look, for a quest step that carries the game (section 7.2's quest grade).
+	# A skipped round (given_score < 0) never counts for quest grades or helper XP.
 	var played: Dictionary = {}
-	if bench and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left"):
+	if bench and given_score >= 0 and score != MinigameScore.SKIPPED and result is Dictionary and result.has("as_left"):
 		played = QuestEngine.played_game(MinigameScore.game_for(_farm(), str(passed[0])), str(passed[0]), player_id, score)
 	# Wring the Blocks: the stack's score is the action's own argument, and the
 	# farm's answer holds it cut to 0 to 100, or as a skip where the player has
@@ -164,14 +204,17 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if action == &"build_block_stack" and result is Dictionary and int(result.get("score", MinigameScore.SKIPPED)) >= 0:
 		played = QuestEngine.played_game(MinigameScore.WRING_THE_BLOCKS, "", player_id, int(result["score"]))
 	# Thread the Spool: a score the host counted, for a spool that went in.
-	if seat and score != MinigameScore.SKIPPED and result is bool and result:
+	if seat and given_score >= 0 and score != MinigameScore.SKIPPED and result is bool and result:
 		played = QuestEngine.played_game(MinigameScore.THREAD_THE_SPOOL, "", player_id, score)
 	# Torque to Spec: a score the host counted, for a service that was done
 	# (the farm's answer is "" then, and why not otherwise).
-	if service and score != MinigameScore.SKIPPED and result is String and result == "":
+	if service and given_score >= 0 and score != MinigameScore.SKIPPED and result is String and result == "":
 		played = QuestEngine.played_game(MinigameScore.TORQUE_TO_SPEC, "", player_id, score)
+	var round_counted: bool = not played.is_empty()
 	var none: Array[String] = []
 	_farm().update_quests(none, false, played)
+	if verified_helper != "" and round_counted:
+		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result
 
 
@@ -198,9 +241,20 @@ func problem(action: StringName, arguments: Array) -> String:
 	if _player_index(action) >= 0:
 		expected = expected.slice(0, _player_index(action))
 	var given: int = arguments.size()
-	if action in SCORED and given == expected.size() + 1:
-		if typeof(arguments[-1]) != TYPE_INT:
-			return "'%s' has a bad score." % action
+	if action in SCORED:
+		if given == expected.size() + 2:
+			if typeof(arguments[-1]) != TYPE_STRING:
+				return "'%s' has a bad helper." % action
+			if typeof(arguments[-2]) != TYPE_INT:
+				return "'%s' has a bad score." % action
+			given -= 2
+		elif given == expected.size() + 1:
+			if typeof(arguments[-1]) != TYPE_INT:
+				return "'%s' has a bad score." % action
+			given -= 1
+	elif action == &"build_block_stack" and given == expected.size() + 1:
+		if typeof(arguments[-1]) != TYPE_STRING:
+			return "'%s' has a bad helper." % action
 		given -= 1
 	if given != expected.size():
 		return "'%s' takes %d arguments, not %d." % [action, expected.size(), arguments.size()]
@@ -271,3 +325,46 @@ func _method(action: StringName) -> Dictionary:
 
 func _farm() -> Node:
 	return state if state != null else GameState
+
+
+func _session() -> Node:
+	return session if session != null else CoopSession
+
+
+func _walkers() -> Node:
+	return walkers if walkers != null else CoopWalkers
+
+
+func _rovers() -> Node:
+	return rovers if rovers != null else CoopRovers
+
+
+func _watch() -> Node:
+	return watch if watch != null else CoopWatch
+
+
+## Clears host-side recorded round helpers (for one player, or everyone when "").
+func clear_round_helpers(player_id: String = "") -> void:
+	if player_id == "":
+		_round_helpers.clear()
+		return
+	var prefix: String = player_id + "|"
+	for key: Variant in _round_helpers.keys():
+		var k: String = str(key)
+		if k.begins_with(prefix) or str(_round_helpers[key]) == player_id:
+			_round_helpers.erase(key)
+
+
+func _record_round_helper(player_id: String, place: String, helper_id: String) -> void:
+	var key: String = "%s|%s" % [player_id, place]
+	if helper_id == "":
+		_round_helpers.erase(key)
+	else:
+		_round_helpers[key] = helper_id
+
+
+func _take_round_helper(player_id: String, place: String) -> String:
+	var key: String = "%s|%s" % [player_id, place]
+	var recorded: String = str(_round_helpers.get(key, ""))
+	_round_helpers.erase(key)
+	return recorded

@@ -677,7 +677,7 @@ Not on every calibration. Routine work stays one click. Decided (§10, 9): a min
 - **Who plays:** the player standing at the bench (or pad, relay or rover). Nobody else is asked.
 - **The host decides the result.** The guest's client sends the score with the command through `FarmCommands`. The host clamps it to 0 to 100 and applies it. A host among friends does not need more than that. [ASSUMPTION]
 - **Watching:** others nearby see a small meter over the bench and the grade when it lands. Built (`CoopWatch`, `WatchBoard`; display only, nothing saved; protocol 56).
-- **Helping** (later slice): a second player standing at the same bench can hold the standard steady. That widens the sweet spot by 15 %. The helper gets a quarter of the XP.
+- **Helping:** a second player standing at the same bench can hold the standard steady. That widens the sweet spot by 15 %. The helper gets a quarter of the XP. Built (`MinigameHelper`, `FarmCommands`; 4 m farm radius + 2 m host slack, decided once per real round, no new saved field; protocol 57).
 - **The clock:** bench time passes on the clock as it does today. The mini-game itself adds no game time and does not pause the day for others.
 - **XP:** the multiplier applies to the player's personal XP and to the lab XP for that action.
 

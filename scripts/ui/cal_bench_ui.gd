@@ -84,6 +84,8 @@ var _game_name_label: Label
 ## The day the label was set for, and the game the last play was.
 var _game_name_day: int = -1
 var _played_game: String = MinigameScore.SET_THE_ZERO
+## The co-op helper decided when the real bench round started, or "".
+var _round_helper: String = ""
 
 
 func _ready() -> void:
@@ -154,8 +156,10 @@ func _skip_games() -> void:
 ## `game_id`, then the real round with a fresh motion seed. Returns SKIPPED if
 ## the bench was closed or switched rows while a round was open.
 func _play_bench_game(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String, visit: int) -> int:
+	_round_helper = ""
 	if not MinigameSettings.practiced(game_id):
 		game.set(&"practice", true)
+		game.set(&"helper_name", "")
 		game.call(&"play", share, mode, motion_seed, subject)
 		CoopWatch.begin(game, game_id)
 		await Signal(game, &"finished")
@@ -165,9 +169,17 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 		MinigameSettings.mark_practiced(game_id)
 		motion_seed = hash([motion_seed, 1])
 	game.set(&"practice", false)
+	var claimed: String = MinigameHelper.find_helper(GameState.local_player_id, CoopWatch.BENCH)
+	var started: Variant = await FarmCommands.request(&"start_minigame", [CoopWatch.BENCH, claimed])
+	if _visit != visit:
+		return MinigameScore.SKIPPED
+	_round_helper = str((started as Dictionary).get("helper", "")) if started is Dictionary and (started as Dictionary).get("ok", false) else ""
+	game.set(&"helper_name", CoopUI.player_name(_round_helper) if _round_helper != "" else "")
 	game.call(&"play", share, mode, motion_seed, subject)
 	CoopWatch.begin(game, game_id)
-	return await Signal(game, &"finished")
+	var score: int = await Signal(game, &"finished")
+	game.set(&"helper_name", "")
+	return score
 
 
 func open(instrument_id: String = "hygrometer") -> void:
@@ -698,6 +710,7 @@ func _on_calibrate_pressed() -> void:
 		# A skip sends no score: the command as it always was.
 		if score != MinigameScore.SKIPPED:
 			arguments.append(score)
+			arguments.append(_round_helper)
 	var record: Dictionary = await FarmCommands.request(&"calibrate_at_bench", arguments)
 	if record.is_empty() or _visit != visit:
 		return

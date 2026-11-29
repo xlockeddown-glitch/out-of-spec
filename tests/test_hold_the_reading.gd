@@ -888,7 +888,7 @@ func test_the_host_cuts_a_guests_score_to_its_range() -> String:
 	var commands: Node = _make()
 	var id: String = commands.state.HYGROMETER_ID
 	var bad: PackedStringArray = []
-	for arguments: Array in [[id, 99.5], [id, "100"], [id, true], [id, 50, 50], [id, [100]], [id, NAN], [id, 100, "hold_the_reading"]]:
+	for arguments: Array in [[id, 99.5], [id, "100"], [id, true], [id, 50, 50], [id, [100]], [id, NAN], [id, 100, "", "hold_the_reading"]]:
 		if commands.problem(BENCH, arguments) == "":
 			bad.append(str(arguments))
 	var refused: Dictionary = commands.execute(GUEST, BENCH, [id, 99.5])

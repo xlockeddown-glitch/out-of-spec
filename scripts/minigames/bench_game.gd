@@ -33,6 +33,8 @@ const SKIP_HINT: String = "%s/Skip calibrates without the game."
 
 ## True for the un-scored practice swing before a player's first real round.
 var practice: bool = false
+## Display name of a co-op helper holding the standard steady, or "" when alone.
+var helper_name: String = ""
 
 var _stage: Stage = Stage.IDLE
 ## Seconds in this stage.
@@ -223,7 +225,7 @@ func _build() -> void:
 func play(share: float, mode: int, motion_seed: int, subject: String = "") -> void:
 	if is_playing():
 		skip()
-	_sweet = sweet_half_width(share, MinigameSettings.sweet_factor(mode))
+	_sweet = sweet_half_width(share, MinigameHelper.sweet_factor(mode, helper_name, practice))
 	_speed = MinigameSettings.speed_factor(mode)
 	_rng.seed = motion_seed
 	_score = MinigameScore.SKIPPED
@@ -364,7 +366,7 @@ func _show_hint() -> void:
 	var text: String = _hint_base
 	if _hint_skip:
 		var cancel_key: String = Controls.short_prompt(&"ui_cancel")
-		text += "\n" + MinigameScore.practice_hint(SKIP_HINT % cancel_key, practice, cancel_key)
+		text += "\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT % cancel_key, practice, cancel_key), helper_name, practice)
 	if _hint_label.text != text:
 		_hint_label.text = text
 
