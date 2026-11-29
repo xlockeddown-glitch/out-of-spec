@@ -68,13 +68,27 @@ func test_guest_lends_own_rover_and_host_rover_stays_on_farm() -> String:
 	var zone_delta: float = absf(gs.steering.error - before_zone)
 	if zone_delta <= host_delta * 1.1:
 		problems.append("Expected zone rover heat wear > host farm rover wear (%f vs %f)." % [zone_delta, host_delta])
+	var before_lent: float = gs.steering.error
+	gs.add_rover_usage(10.0, GUEST, guest_rover)
+	var lent_delta: float = absf(gs.steering.error - before_lent)
+	if lent_delta <= host_delta * 1.1:
+		problems.append("The lent guest rover must be hot too (%f vs host %f)." % [lent_delta, host_delta])
 
 	# Host can still buy ice studs on the farm; guest cannot while their rover is lent.
-	if gs.buy_ice_studs(GUEST) == "":
-		problems.append("Guest with lent rover must be refused ice studs.")
+	var guest_studs: String = gs.buy_ice_studs(GUEST)
+	if guest_studs != "The rover is in the tunnels. Bram's bay is up on the farm.":
+		problems.append("Guest with lent rover must be refused ice studs for the rover, got: %s" % guest_studs)
+	gs.player_places[HOST] = [ZonePresence.FARM, 0]
+	var host_while_lent: String = gs.buy_ice_studs(HOST)
+	if host_while_lent != "The rover is in the tunnels. Bram's bay is up on the farm.":
+		problems.append("Studs are one farm flag: host must be refused while any rover is lent, got: %s" % host_while_lent)
+	if gs.has_ice_studs:
+		problems.append("No studs may be bought while a rover is lent.")
+	gs.rover_zone = ""
+	gs.rover_lent = false
 	var host_studs: String = gs.buy_ice_studs(HOST)
 	if host_studs != "":
-		problems.append("Host on farm should be able to buy ice studs: %s" % host_studs)
+		problems.append("Host on farm should be able to buy ice studs once nothing is lent: %s" % host_studs)
 
 	gs.free()
 	return "\n".join(problems)
@@ -103,7 +117,7 @@ func test_returning_parks_guest_rover_back_and_clears_lent_from() -> String:
 		problems.append("Returned guest rover must no longer be away.")
 	var back_pos: Vector3 = (gs.rover_transforms[guest_rover] as Transform3D).origin
 	if back_pos.distance_to(GameState.ICE_PAD) > GameState.TUNNEL_PAD_REACH_M:
-		problems.append("Guest rover did not park back at ICE_PAD: %s" % back_pos)
+		problems.append("Guest rover must still be at ICE_PAD after a normal return (bring_rover_home covers the move-then-park case): %s" % back_pos)
 
 	# Also verify bring_rover_home() (rescue/recall path) parks the guest's rover back.
 	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD)
@@ -153,6 +167,53 @@ func test_old_save_with_rover_lent_true_loads_as_rover_1() -> String:
 	elif back.rover_lent_from != guest_rover or not back.rover_is_away(guest_rover) or back.rover_is_away(back.ROVER):
 		problems.append("Guest-lent save did not preserve rover_lent_from: %s" % back.rover_lent_from)
 
+	# An old save loaded after a guest-lent one must not keep the guest's id.
+	var err_old2: String = back.farm_from_dict(old_save)
+	if err_old2 != "":
+		problems.append("Old save after a guest-lent save must load: %s" % err_old2)
+	elif back.rover_lent_from != back.ROVER:
+		problems.append("Old save after guest-lent save kept a stale rover_lent_from: %s" % back.rover_lent_from)
+	# put_farm (the guest's way in): same rule.
+	back.put_farm(saved_guest)
+	back.put_farm(old_save)
+	if back.rover_lent_from != back.ROVER:
+		problems.append("put_farm of an old save after a guest-lent one kept a stale id: %s" % back.rover_lent_from)
+
+	back.free()
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD)
+	gs.player_places[GUEST] = [ZonePresence.FARM, 0]
+	var problems: Array[String] = []
+	_at(12.0, func() -> void:
+		var err: String = gs.move_rover(true, GUEST)
+		if err != "":
+			problems.append("Lend failed: %s" % err))
+	# The lender is forgotten mid-trip (evicted for room).
+	var players: Array[String] = [HOST]
+	gs._forget_a_guest(players)
+	if not gs.rover_owners.has(guest_rover) or not gs.rover_transforms.has(guest_rover):
+		problems.append("The lent rover must stay registered while the trip is on.")
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	var back: GameStateScript = _state()
+	var err_load: String = back.farm_from_dict(saved)
+	if err_load != "" or back.rover_lent_from != guest_rover:
+		problems.append("A save made mid-trip after the lender left must load: %s / %s" % [err_load, back.rover_lent_from])
+	back.bring_rover_home()
+	if back.rover_lent or back.rover_lent_from != "":
+		problems.append("Rescue after load must clear the lent state.")
+	# Return the normal way, in the original session.
+	gs.bring_rover_home()
+	if gs.rover_lent or gs.rover_owners.has(guest_rover) or gs.rover_transforms.has(guest_rover):
+		problems.append("When the trip ends the departed lender's rover is dropped.")
+	if gs.farm_dict_problem(gs.farm_to_dict()) != "":
+		problems.append("Save after the trip must validate: %s" % gs.farm_dict_problem(gs.farm_to_dict()))
 	back.free()
 	gs.free()
 	return "\n".join(problems)
@@ -167,6 +228,22 @@ func test_bad_rover_lent_from_values_are_refused_on_load() -> String:
 	gs.rover_in_tunnels = false
 	var valid_home: Dictionary = gs.farm_to_dict()
 	var problems: Array[String] = []
+
+	if gs.farm_dict_problem(valid_lent) != "":
+		problems.append("Control: valid lent save must pass: %s" % gs.farm_dict_problem(valid_lent))
+	var no_key: Dictionary = valid_lent.duplicate(true)
+	no_key.erase("rover_lent_from")
+	if gs.farm_dict_problem(no_key) != "":
+		problems.append("A lent save without rover_lent_from must pass (derived from rover_zone): %s" % gs.farm_dict_problem(no_key))
+	var no_lent: Dictionary = no_key.duplicate(true)
+	no_lent.erase("rover_lent")
+	if gs.farm_dict_problem(no_lent) != "":
+		problems.append("A save without rover_lent and rover_lent_from must pass: %s" % gs.farm_dict_problem(no_lent))
+	for bad_shape: String in ["rover_owners", "rover_transforms"]:
+		var broken: Dictionary = valid_lent.duplicate(true)
+		broken[bad_shape] = 5
+		if gs.farm_dict_problem(broken) == "":
+			problems.append("%s that is not a dictionary must be refused, not crash." % bad_shape)
 
 	for bad_val: Variant in [gs.TUNNEL_ROVER, "", "rover_unknown_99", 42]:
 		var bad: Dictionary = valid_lent.duplicate(true)
@@ -200,8 +277,8 @@ func test_guest_cannot_lend_someone_elses_rover() -> String:
 	var got: Array = box[0]
 
 	var problems: Array[String] = []
-	if got.is_empty() or got[0] == "":
-		problems.append("Guest must be refused when only host rover is on the pad: %s" % [got])
+	if got.is_empty() or got[0] != "The rover is not on the pad.":
+		problems.append("Guest must be refused with the pad message when only host rover is on the pad: %s" % [got])
 	if host_gs.rover_lent or host_gs.rover_lent_from != "" or host_gs.rover_zone != "":
 		problems.append("Refused lend must leave farm unchanged: lent=%s from=%s zone=%s" % [
 			host_gs.rover_lent, host_gs.rover_lent_from, host_gs.rover_zone])
@@ -214,4 +291,23 @@ func test_sync_and_protocol_include_rover_lent_from() -> String:
 		problems.append("Expected PROTOCOL 61, got %d" % SessionScript.PROTOCOL)
 	if not "rover_lent_from" in SyncScript.SHOWN_BY[&"rover_place_changed"]:
 		problems.append("FarmSync.SHOWN_BY[rover_place_changed] must include rover_lent_from.")
+
+	# A guest-side state really receives it.
+	var host_gs: GameStateScript = _state()
+	var guest_rover: String = host_gs.ensure_player_rover(GUEST)
+	host_gs.rover_zone = ZoneDepth.ZONE
+	host_gs.rover_lent = true
+	host_gs.rover_lent_from = guest_rover
+	var bytes: PackedByteArray = SyncScript.capture(host_gs)
+	var guest_gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	var err: String = SyncScript.update(bytes, guest_gs)
+	FarmCommands.guest = held
+	if err != "":
+		problems.append("Guest could not take the update: %s" % err)
+	elif guest_gs.rover_lent_from != guest_rover or not guest_gs.rover_is_away(guest_rover) or guest_gs.rover_is_away(guest_gs.ROVER):
+		problems.append("Guest side did not receive rover_lent_from: %s" % guest_gs.rover_lent_from)
+	host_gs.free()
+	guest_gs.free()
 	return "\n".join(problems)

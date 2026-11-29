@@ -932,7 +932,7 @@ const NOT_SAVED: Array[String] = [
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
@@ -1114,8 +1114,12 @@ func farm_dict_problem(data: Dictionary) -> String:
 		if not data["rover_lent_from"] is String:
 			return "'rover_lent_from' is not a rover id."
 		var lent_from: String = data["rover_lent_from"]
-		var known_owners: Dictionary = data.get("rover_owners", {})
-		var known_poses: Dictionary = data.get("rover_transforms", {})
+		var raw_owners: Variant = data.get("rover_owners", {})
+		var raw_poses: Variant = data.get("rover_transforms", {})
+		if not raw_owners is Dictionary or not raw_poses is Dictionary:
+			return "'rover_owners' or 'rover_transforms' is not a list of rovers."
+		var known_owners: Dictionary = raw_owners
+		var known_poses: Dictionary = raw_poses
 		var known: bool = lent_from == ROVER or known_owners.has(lent_from) or known_poses.has(lent_from)
 		if lent_from != "" and (lent_from == TUNNEL_ROVER or not known):
 			return "'rover_lent_from' is not a known farm rover."
@@ -1547,10 +1551,15 @@ func put_farm(data: Dictionary) -> void:
 	if not data.has("rover_lent"):
 		# A save from before fast travel: a rover in a zone was the farm's, lent.
 		rover_lent = rover_zone != ""
+	if not data.has("rover_lent_from"):
+		# A save from before slice 37: nothing lent, or the host's rover. (Never what an earlier
+		# farm in this session had lent.)
+		rover_lent_from = ROVER if rover_lent else ""
 	if not rover_lent:
 		rover_lent_from = ""
 	elif rover_lent_from == "":
-		rover_lent_from = ROVER  # a save from before slice 37: the lent rover was the host's
+		rover_lent_from = ROVER
+	_orphaned_rover = ""
 	if not data.has("zones_unlocked") and _has_been_to_tunnels(data) and not zones_unlocked.has(TUNNELS_ZONE):
 		zones_unlocked.append(TUNNELS_ZONE)  # it has been in there
 	if not data.has("deepest_depth") and rover_zone != "" and rover_depth > 0:
@@ -2539,6 +2548,22 @@ func _take_guest_record(player_id: String, record: Dictionary) -> void:
 		xp_certificates_changed.emit()
 
 
+## A lent farm rover whose owner was forgotten mid-trip: kept registered until the trip ends
+## (so the trip can park it and a save made meanwhile stays valid), then dropped. Not saved.
+var _orphaned_rover: String = ""
+
+
+## Drops the forgotten owner's rover once it is no longer lent.
+func _settle_orphaned_rover() -> void:
+	if _orphaned_rover == "" or (rover_lent and lent_rover() == _orphaned_rover):
+		return
+	rover_owners.erase(_orphaned_rover)
+	rover_transforms.erase(_orphaned_rover)
+	rover_uplinks.erase(_orphaned_rover)
+	_orphaned_rover = ""
+	rovers_changed.emit()
+
+
 ## So strangers can't fill the farm: the first guest who isn't in, and the skills
 ## they had here.
 func _forget_a_guest(players: Array[String]) -> void:
@@ -2559,6 +2584,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_cold_kept.erase(player_id)
 			for rid: String in rover_owners.keys():
 				if rover_owners[rid] == player_id and rid != ROVER:
+					if rover_lent and lent_rover() == rid:
+						_orphaned_rover = rid  # in a zone: it is dropped when the trip ends
+						continue
 					rover_owners.erase(rid)
 					rover_transforms.erase(rid)
 					rover_uplinks.erase(rid)
@@ -6654,6 +6682,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		_console_arrivals.clear()  # the trip is over
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
+		_settle_orphaned_rover()
 	rover_place_changed.emit()
 	return ""
 
@@ -7140,7 +7169,7 @@ func ore_carried_in() -> int:
 func bring_rover_home() -> void:
 	if FarmCommands.guest or not rover_in_tunnels:
 		return
-	if not rover_lent:
+	if not rover_lent or lent_rover() == "":
 		# A field rover, not the farm's: it goes, and the farm rover is where it was.
 		_release_field_rover()
 		_emit_field_rover_changed()
@@ -7157,6 +7186,7 @@ func bring_rover_home() -> void:
 	_console_arrivals.clear()  # the trip is over
 	_trip_players.clear()
 	rover_epoch += 1
+	_settle_orphaned_rover()
 	rover_place_changed.emit()
 
 
@@ -8315,9 +8345,11 @@ func buy_heater(player_id: String = "") -> String:
 ## wallet [PLACEHOLDER], charged once, for the rover. Bram's bay is on the farm: not while the
 ## rover is lent to the tunnels, and not for someone who is away from it. Returns "" or why not.
 func buy_ice_studs(player_id: String = "") -> String:
-	if rover_is_away(lender_rover_of(player_id)):
+	var who: String = _player(player_id)
+	# The studs are the farm's, one flag: not while any farm rover is in a zone.
+	if rover_lent or rover_is_away(lender_rover_of(who)):
 		return "The rover is in the tunnels. Bram's bay is up on the farm."
-	if place_of(_player(player_id)) != ZonePresence.FARM:
+	if place_of(who) != ZonePresence.FARM:
 		return "Bram's bay is on the farm."
 	var reason: String = IceSlick.studs_problem(has_ice_studs, credits)
 	if reason != "":
