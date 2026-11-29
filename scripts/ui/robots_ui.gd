@@ -279,10 +279,14 @@ func _add_card_rows(id: String) -> void:
 			"%s remove %d" % [id, i], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.")
 	if cards.size() >= GameState.robot_card_slots():
 		return
-	_add_card_button("ADD CARD: WATER all plots at 06:00 every day", id + " clock",
-		FarmCommands.request.bind(&"add_robot_card", [id, "clock", 6, 1]), "Card added.")
-	_add_card_button("ADD CARD: WATER all plots when the soil reads off target", id + " soil",
-		FarmCommands.request.bind(&"add_robot_card", [id, "soil", 6, 1]), "Card added.")
+	var water_gate: String = GameState.robot_job_gate(GameState.JOB_WATER)
+	if water_gate == "":
+		_add_card_button("ADD CARD: WATER all plots at 06:00 every day", id + " clock",
+			FarmCommands.request.bind(&"add_robot_card", [id, "clock", 6, 1]), "Card added.")
+		_add_card_button("ADD CARD: WATER all plots when the soil reads off target", id + " soil",
+			FarmCommands.request.bind(&"add_robot_card", [id, "soil", 6, 1]), "Card added.")
+	else:
+		_rows.add_child(PlanBoardUI._label("    " + water_gate, DIM, 18))
 	if not cards.any(func(card: Dictionary) -> bool: return card["job"] == GameState.JOB_COLLECT):
 		var problem: String = GameState.robot_job_gate(GameState.JOB_COLLECT)
 		if problem == "":

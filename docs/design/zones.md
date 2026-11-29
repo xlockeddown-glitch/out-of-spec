@@ -39,7 +39,7 @@ Written against main at `c094966`, from the code.
 
 ### 0.3 The lab, OIRM, Bram and the cast
 
-- Instruments drift with the clock; an out-of-tolerance as-found starts a recall. Plants need water. The auditor comes every 5th morning. Robots exist (`data/robots.json`: collect spool, calibrate, trellis cards today; the WATER card is designed, not built, `equipment_skills_robots.md`).
+- Instruments drift with the clock; an out-of-tolerance as-found starts a recall. Plants need water. The auditor comes every 5th morning. Robots exist (`data/robots.json`: water, collect spool and calibrate cards are built, `equipment_skills_robots.md`).
 - **No sprinkler or hired helper exists.** The Pavonis irrigation model is a prop only.
 - **OIRM:** `GameState.at_oirm`, `oirm_trips`, `certificates`, the drop pod on audit mornings. A trip takes days.
 - **Cast:** Lin (greenhouse, buys crops), Bram (garage, sells standards, ore), Old Orin (surveyor, beacons), Odalys Brandt (dispatcher), Kestrel (the contractor before you, sells slings off-world), Chet (rival, later an errand runner), Vance (inspector). Lines come from `data/dialogue_dispatches.json`.
