@@ -372,7 +372,7 @@ Rules:
 | Feature | Skill gate [PLACEHOLDER] | Equipment gate |
 |---|---|---|
 | First robot | Robotics 1, Instrumentation 3 | Torque standard owned and in tolerance |
-| WATER card | Robotics 1 | Field pressure gauge (for the tank) |
+| WATER card (built) | Robotics 1 | Field pressure gauge (`reference_gauge`, owned) |
 | COLLECT SPOOL card | Robotics 2 | Grip torque calibrated |
 | CALIBRATE card | Robotics 4, Calibration 3 | The target's standard, with TUR ≥ 4:1 counting the robot's term |
 | Each extra robot | +2 Robotics levels | none |

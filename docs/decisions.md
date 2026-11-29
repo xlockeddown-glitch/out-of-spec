@@ -2966,3 +2966,12 @@ Checked the nine `built: false` zone/shuttle rows in `data/skills.json` -> `lab_
 - **Practice choice:** a practice round is shown to watchers, marked `practice` after the bar, but never gets a grade and its entry goes the moment the round ends.
 - **[PLACEHOLDER]:** `MOVING_MS` 100, `STILL_MS` 1000, `CLEAR_MS` 4000, `SILENT_MS` 5000, `FADE_MS` 1000, label heights (bench 0.9 m, rover 3 m, Bram bay 4 m, relay 6 m), pixel sizes (dome 0.004, farm 0.012), the 8-cell `#`/`-` bar (plain ASCII, so no font has to carry block glyphs).
 - **Tests:** `tests/test_coop_watch.gd`. Tests that pinned `PROTOCOL == 55` now say 56.
+
+## 2026-11-28: WATER card gauge gate
+
+- **Data (`data/robots.json`):** added `{ "id": "water", "skill_gate": { "robotics": 1 }, "required_standard": "reference_gauge" }` to `jobs`, and documented `required_standard` in `_note` [PLACEHOLDER: ownership of the gauge only, not its tolerance].
+- **Gate (`GameState.gd`):** `robot_job_gate(job, player_id)` now also checks `required_standard` against `owned_standards` and returns `"The WATER card needs a <display_name> to check the tank."` [PLACEHOLDER] when missing. `add_robot_card` calls `robot_job_gate(JOB_WATER, player_id)` so both local calls and host-executed guest `add_robot_card` commands enforce it.
+- **Old saves:** the gate is checked only when adding a card; a robot that already has a WATER card keeps it and keeps running it without a reference gauge.
+- **UI (`scripts/ui/robots_ui.gd`):** `_add_card_rows` checks `GameState.robot_job_gate(GameState.JOB_WATER)` and shows the problem text in place of the WATER card buttons when blocked, matching `COLLECT SPOOL` and `CALIBRATE`.
+- **Protocol & saves:** no new command or saved field; `CoopSession.PROTOCOL` stays 55.
+- **Tests & docs:** added `tests/test_water_card_gate.gd`, updated `docs/design/zones.md` and `docs/design/equipment_skills_robots.md` §3.5.
