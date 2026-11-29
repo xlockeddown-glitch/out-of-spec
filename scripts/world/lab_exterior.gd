@@ -25,6 +25,11 @@ func _ready() -> void:
 	_update_beacon()
 
 
+func _exit_tree() -> void:
+	if GameState.lab_changed.is_connected(show_lab_size):
+		GameState.lab_changed.disconnect(show_lab_size)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_update_beacon()

@@ -27,6 +27,9 @@ func _ready() -> void:
 		if _pad:
 			_pad.rover_entered.connect(refresh)
 			_pad.rover_exited.connect(refresh)
+		else:
+			push_warning("LabStatusLamp %s: Source.PAD needs a ParkingPad parent; lamp left as is." % name)
+			return
 	else:
 		GameState.molt_changed.connect(_on_molt_changed)
 		GameState.calibration_recorded.connect(_on_calibration_recorded)
@@ -38,9 +41,27 @@ func _ready() -> void:
 	refresh()
 
 
+func _exit_tree() -> void:
+	if GameState.molt_changed.is_connected(_on_molt_changed):
+		GameState.molt_changed.disconnect(_on_molt_changed)
+	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
+		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
+	if is_instance_valid(_pad):
+		if _pad.rover_entered.is_connected(refresh):
+			_pad.rover_entered.disconnect(refresh)
+		if _pad.rover_exited.is_connected(refresh):
+			_pad.rover_exited.disconnect(refresh)
+
+
 ## Recomputes the lamp and recolours it if it changed.
 func refresh() -> void:
-	var good: bool = pad_free(_pad.rover_inside) if source == Source.PAD and _pad else climate_in_band(GameState.molt_pause_causes())
+	var good: bool
+	if source == Source.PAD:
+		if _pad == null:
+			return
+		good = pad_free(_pad.rover_inside)
+	else:
+		good = climate_in_band(GameState.molt_pause_causes())
 	if _applied and good == _good:
 		return
 	_good = good
