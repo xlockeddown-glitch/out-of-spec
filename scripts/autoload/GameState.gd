@@ -3610,11 +3610,15 @@ func _robot_program_problem(robot_id: String) -> String:
 ## Adds a WATER card: the robot trims the irrigation set points of growing
 ## crops by its own soil probe. "clock" runs at `hour` every `every_days` days,
 ## first at the next such time; "soil" runs when the soil reads off target.
+## The job gate is checked only when adding a card: old saves with an existing
+## WATER card on a robot keep it and keep running it without a reference gauge.
 ## Returns "" or why not.
 func add_robot_card(robot_id: String, trigger: String, hour: int = 6, every_days: int = 1, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
 	var problem: String = _robot_program_problem(robot_id)
+	if problem == "":
+		problem = robot_job_gate(JOB_WATER, player_id)
 	if problem != "":
 		return problem
 	var card: Dictionary = { "trigger": trigger, "job": JOB_WATER, "hour": hour, "every_days": every_days,
@@ -3690,11 +3694,25 @@ func _robot_skill_problem(frame: Dictionary, player_id: String = "") -> String:
 
 
 ## What a job's card still needs, or "": the lab level of its row (lab_gate in
-## data/robots.json, section 3.4), then the player's skill levels.
+## data/robots.json, section 3.4), then the player's skill levels, then any
+## required_standard the farm must own (ownership only [PLACEHOLDER]).
 func robot_job_gate(job: String, player_id: String = "") -> String:
-	var row: String = str(DataManager.get_record(ROBOTS_TABLE, job, "jobs").get("lab_gate", ""))
+	var rec: Dictionary = DataManager.get_record(ROBOTS_TABLE, job, "jobs")
+	var row: String = str(rec.get("lab_gate", ""))
 	var gate: String = "" if row == "" else lab_gate_problem(row, "%s cards" % job.replace("_", " ").to_upper())
-	return gate if gate != "" else _robot_job_skill_gate(job, player_id)
+	if gate != "":
+		return gate
+	gate = _robot_job_skill_gate(job, player_id)
+	if gate != "":
+		return gate
+	var standard: String = str(rec.get("required_standard", ""))
+	if standard != "" and not owned_standards.has(standard):
+		# [PLACEHOLDER] Job card standard-ownership gate wording.
+		var title: String = instrument_name(standard, true)
+		if job == JOB_WATER:
+			return "The WATER card needs a %s to check the tank." % title
+		return "%s cards need a %s." % [job.replace("_", " ").to_upper(), title]
+	return ""
 
 
 ## The skill levels a job's card still needs, or "".
