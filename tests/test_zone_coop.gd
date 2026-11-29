@@ -496,6 +496,8 @@ func test_a_guest_who_went_in_and_stepped_into_the_dome_is_still_on_the_trip() -
 	var guest: Node = _guest(host)
 	var gid: String = _guest_id(host)
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
+	# A joined guest owns a rover and lends only that one (slice 37).
+	gs.rover_transforms[gs.rover_for(gid)] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
 	gs.player_places[gs.local_player_id] = [ZonePresence.FARM, 0]
 	gs.player_places[gid] = [ZonePresence.FARM, 0]
 	var epoch: int = gs.rover_epoch

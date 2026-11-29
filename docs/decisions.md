@@ -3043,3 +3043,12 @@ Ryan's decision: a crew vehicle that carries more than one person (not a rider t
 - **[PLACEHOLDER]:** `CREW_SEATS = 3`, `SEAT_OFFSETS` (`(±0.65, 0.9, 0.45)`, `(0.0, 0.9, 1.15)`).
 - **[KNOWN LIMITS]:** Passengers on zone trips (passengers are dropped on foot when a farm rover leaves for a zone); a rider trailer; seat-specific animations (passengers use the idle standing `WalkerModel` pose at their seat offset).
 - **Tests:** `tests/test_crew_seats.gd` (plus protocol pin updates from 59 to 60).
+
+## 2026-11-29: Lend the trip starter's own rover into a zone
+
+Follow-up to per-player farm rovers (closes that entry's zone-trip known limit).
+
+- **Lent rover id (`GameState.rover_lent_from`):** When a player drives their own farm rover onto the tunnel pad (`_move_rover`), the lent rover is that player's (`lender_rover_of`: `rover_<id>`, or `ROVER` for the host and for a player the farm knows no rover of). `rover_lent_from` holds it, `""` when nothing is lent. `lent_rover()` reads it; `rover_is_away`, the hot rover (`add_rover_usage`), `bring_rover_home` (recall/rescue/return) and the ice-stud check use it instead of assuming `ROVER`. The host's `rover_1` stays on the farm and drivable while a guest's rover is lent. A guest may only lend their own rover. `TUNNEL_ROVER` rules are unchanged.
+- **Save:** `rover_lent_from` is in `SAVED_LATER`. On load it must be `""` or a known farm rover (`ROVER`, in `rover_owners` or `rover_transforms`), never `TUNNEL_ROVER`, and must match `rover_lent` when the save has it. An older save with `rover_lent` true (or derived from `rover_zone`) and no `rover_lent_from` loads as `ROVER`.
+- **Sync & protocol (`CoopSession.PROTOCOL` 60 -> 61):** `rover_lent_from` rides `rover_place_changed` (`FarmSync`). `SaveGame.VERSION` stays `1`.
+- **Tests:** `tests/test_zone_own_rover.gd` (plus protocol pin updates from 60 to 61; `test_zone_coop` and `test_tunnels` now park the joined guest's own rover on the pad).

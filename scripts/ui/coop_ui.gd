@@ -70,7 +70,7 @@ func _rover_here() -> String:
 	var scene: Node = get_tree().current_scene
 	if scene != null and SceneSwitcher.is_zone_scene(scene.scene_file_path):
 		return GameState.TUNNEL_ROVER
-	return GameState.rover_here()
+	return GameState.rover_here(GameState.local_player_id)
 
 
 func _process(_delta: float) -> void:
