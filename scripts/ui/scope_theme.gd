@@ -198,6 +198,11 @@ static func _build() -> Theme:
 	t.set_stylebox(&"hover", &"PopupMenu", box(Color(TEAL, 0.25), TEAL, 0, 4, 4))
 	t.set_color(&"font_color", &"PopupMenu", INK)
 	t.set_color(&"font_hover_color", &"PopupMenu", INK)
+	# Scroll bars on the glass: subtle track, teal grabber.
+	t.set_stylebox(&"scroll", &"VScrollBar", box(GLASS_DEEP, GLASS_LINE, 1, 4, 5))
+	t.set_stylebox(&"grabber", &"VScrollBar", box(Color(TEAL, 0.55), TEAL, 1, 4, 5))
+	t.set_stylebox(&"grabber_highlight", &"VScrollBar", box(Color(TEAL, 0.8), TEAL, 1, 4, 5))
+	t.set_stylebox(&"grabber_pressed", &"VScrollBar", box(TEAL, INK, 1, 4, 5))
 	return t
 
 

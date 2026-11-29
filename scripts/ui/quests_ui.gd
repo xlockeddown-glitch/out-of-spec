@@ -20,6 +20,10 @@ const MODAL_GROUP: StringName = &"modal_panel"
 const MORE: String = "+%s more"
 ## [PLACEHOLDER] The tag on a quest not seen yet.
 const NEW_TAG: String = "NEW"
+## [PLACEHOLDER] The tag on the pinned quest.
+const PINNED_TAG: String = "PINNED"
+## [PLACEHOLDER] Hint at the top of the quest list.
+const PIN_HINT: String = "Press %s on a quest to pin it."
 
 var _rows: VBoxContainer
 var _close_button: Button
@@ -60,6 +64,7 @@ func _ready() -> void:
 	scroll.custom_minimum_size = Vector2(0, 520)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	glass.add_child(scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
@@ -76,7 +81,12 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_on_changed)
 	# The contract's run is a count the list shows.
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
+	QuestPin.add_listener(_on_changed)
 	hide()
+
+
+func _exit_tree() -> void:
+	QuestPin.remove_listener(_on_changed)
 
 
 func _process(_delta: float) -> void:
@@ -138,10 +148,13 @@ func _on_changed() -> void:
 func _refresh() -> void:
 	# A rebuild must not strand a pad: remember which stop had the focus.
 	var focused: int = -1
+	var focused_quest_id: String = ""
 	var stops: Array[Node] = _rows.get_children().filter(func(n: Node) -> bool: return n is Control and (n as Control).focus_mode == Control.FOCUS_ALL)
 	var owner: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if owner != null:
 		focused = stops.find(owner)
+		if focused >= 0:
+			focused_quest_id = str(owner.get_meta(&"quest_id", ""))
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -149,17 +162,22 @@ func _refresh() -> void:
 	var open_rows: Array = lists[QuestLog.OPEN]
 	_open_rows = open_rows
 	var done_rows: Array = lists[QuestLog.DONE]
+	_rows.add_child(_text(PIN_HINT % Controls.key_label(&"ui_accept"), DIM, 16))
 	if open_rows.is_empty():
 		_rows.add_child(_text(NONE_OPEN, TEXT, 20))
-	for row: Dictionary in open_rows:
-		_rows.add_child(_card(row))
+	var pinned_id: String = QuestPin.pinned()
+	var ordered_open: Array = _ordered_open(open_rows, pinned_id)
+	for row: Dictionary in ordered_open:
+		_rows.add_child(_card(row, pinned_id != "" and str(row.get("id", "")) == pinned_id))
 	# DONE and KEEPSAKES are focus stops too, so a pad or keys can scroll to them.
 	if not done_rows.is_empty():
 		var done: VBoxContainer = VBoxContainer.new()
 		done.add_child(_text(DONE_TITLE, DIM, 20))
 		var latest: Dictionary = QuestLog.latest_done(done_rows)
 		for row: Dictionary in latest["rows"]:
-			done.add_child(_text("    " + QuestLog.title_text(row), DIM, 16))
+			var reward: String = str(row.get("reward", ""))
+			var line: String = "    " + QuestLog.title_text(row) + ("" if reward == "" else "  -  " + reward)
+			done.add_child(_text(line, DIM, 16))
 		if int(latest["more"]) > 0:
 			done.add_child(_text("    " + MORE % SP811.integer(int(latest["more"])), DIM, 16))
 		_rows.add_child(_stop(done, &"DoneStop"))
@@ -181,10 +199,31 @@ func _refresh() -> void:
 		_close_button.focus_neighbor_top = _close_button.get_path_to(last)
 		last.focus_neighbor_bottom = last.get_path_to(_close_button)
 	if focused >= 0:
-		if not now.is_empty():
+		var target: Control = null
+		if focused_quest_id != "":
+			for node: Node in now:
+				if str(node.get_meta(&"quest_id", "")) == focused_quest_id:
+					target = node as Control
+					break
+		if target != null:
+			target.grab_focus()
+		elif not now.is_empty():
 			(now[mini(focused, now.size() - 1)] as Control).grab_focus()
 		else:
 			_close_button.grab_focus()
+
+
+func _ordered_open(open_rows: Array, pinned_id: String) -> Array:
+	if pinned_id == "":
+		return open_rows
+	var pinned_rows: Array = []
+	var rest: Array = []
+	for row: Dictionary in open_rows:
+		if str(row.get("id", "")) == pinned_id:
+			pinned_rows.append(row)
+		else:
+			rest.append(row)
+	return pinned_rows + rest
 
 
 ## A block of text a pad or the keys can stop on (and so scroll to), with the big ring.
@@ -215,27 +254,47 @@ func _text(text: String, color: Color, size: int) -> Label:
 	return PlanBoardUI._label(text, color, size)
 
 
-## One open quest as a card on the glass: title, a NEW tag if unseen, the next step.
-## It takes the focus (the big teal ring), so a pad can walk the list.
-func _card(row: Dictionary) -> PanelContainer:
+## One open quest as a card on the glass: title, PINNED / NEW chips, the next step.
+## It takes the focus (the big teal ring), so a pad can walk the list; pressing
+## ui_accept or clicking pins/unpins it on the phone HUD.
+func _card(row: Dictionary, is_pinned: bool = false) -> PanelContainer:
+	var quest_id: String = str(row.get("id", ""))
 	var card := PanelContainer.new()
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = Control.FOCUS_ALL
 	var fresh: bool = QuestSeen.is_new(row)
 	card.set_meta(&"new", fresh)
+	card.set_meta(&"quest_id", quest_id)
 	var inner := VBoxContainer.new()
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(inner)
 	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override(&"separation", 12)
 	inner.add_child(top)
 	var title := _text(QuestLog.title_text(row), TEXT, 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
+	if is_pinned:
+		var pin_tag: PanelContainer = ScopeTheme.chip(PINNED_TAG, ScopeTheme.TEAL, ScopeTheme.TEAL, 18)
+		pin_tag.name = &"PinTag"
+		pin_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(pin_tag)
 	if fresh:
 		var tag: PanelContainer = ScopeTheme.chip(NEW_TAG, ScopeTheme.AMBER, ScopeTheme.AMBER, 18)
 		tag.name = &"NewTag"
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(tag)
 	inner.add_child(_text(QuestLog.step_text(row), DIM, 16))
 	_add_ring(card)
+	card.gui_input.connect(_on_card_gui_input.bind(quest_id, card))
 	return card
+
+
+func _on_card_gui_input(event: InputEvent, quest_id: String, card: PanelContainer) -> void:
+	var clicked: bool = event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+	if clicked or event.is_action_pressed(&"ui_accept"):
+		if not card.has_focus():
+			card.grab_focus()
+		card.accept_event()
+		QuestPin.toggle(quest_id)

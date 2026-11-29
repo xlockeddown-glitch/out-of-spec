@@ -42,7 +42,7 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	# Story first, then lab, then the player's own: by kind, not by the file.
 	if _ids(open) != ["story_q", "lab_q", "own_q"] or not (lists[QuestLog.DONE] as Array).is_empty():
 		return "Got %s" % [lists]
-	if open[0] != { "id": "story_q", "kind": "story", "giver": "LIN", "title": "Title of story_q", "step": "Do b.", "have": 0, "need": 0, "day": -1 }:
+	if open[0] != { "id": "story_q", "kind": "story", "giver": "LIN", "title": "Title of story_q", "step": "Do b.", "have": 0, "need": 0, "day": -1, "reward": "" }:
 		return "The row is the giver, the title and the first step not done: %s" % [open[0]]
 	if QuestLog.title_text(open[0]) != "LIN: Title of story_q  (story)" or QuestLog.step_text(open[0]) != "Do b.":
 		return "Got '%s' and '%s'" % [QuestLog.title_text(open[0]), QuestLog.step_text(open[0])]
