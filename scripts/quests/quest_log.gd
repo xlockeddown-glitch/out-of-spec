@@ -21,8 +21,9 @@ const DONE_SHOWN: int = 6
 
 ## { "open": rows, "done": rows } for one player. A row: id, kind, giver (as the
 ## phone names them), title, step (the first step not done, "" in a done row),
-## have and need (need is 0 when the step has no count to show) and day (the
-## day it was done, -1 in an open row).
+## have and need (need is 0 when the step has no count to show), day (the
+## day it was done, -1 in an open row) and reward (short words of what the quest
+## paid in a done row, "" in an open row).
 ##
 ## `farm_state` is quest_state, `own_state` the player's own entries and `kept`
 ## what the farm counts for a step with `count_from`: its name -> [have, need].
@@ -52,10 +53,12 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 				continue
 			var row: Dictionary = {
 				"id": str(quest.get("id", "")), "kind": kind, "giver": QuestEngine.giver_name(quest),
-				"title": str(quest.get("title", "")), "step": "", "have": 0, "need": 0, "day": int(entry.get("done", -1)),
+				"title": str(quest.get("title", "")), "step": "", "have": 0, "need": 0, "day": int(entry.get("done", -1)), "reward": "",
 			}
 			if row["day"] >= 0:
 				if not is_closed(quest, entry):
+					var rewards_raw: Variant = quest.get("rewards")
+					row["reward"] = reward_text(rewards_raw) if rewards_raw is Dictionary else ""
 					done.append(row)
 				continue
 			var step: Dictionary = open_step(quest, entry)
@@ -151,3 +154,42 @@ static func step_text(row: Dictionary) -> String:
 	if int(row.get("need", 0)) <= 0:
 		return str(row.get("step", ""))
 	return "%s  %s of %s" % [row.get("step", ""), SP811.integer(int(row["have"])), SP811.integer(int(row["need"]))]
+
+
+## Short words for what a quest paid, joined with ", ", for the DONE list.
+## Reads only the quest's rewards dictionary; ignores "phone" and unknown keys.
+static func reward_text(rewards: Dictionary) -> String:
+	var parts: Array[String] = []
+	var credits_raw: Variant = rewards.get("credits", 0)
+	if (credits_raw is int or credits_raw is float) and int(credits_raw) > 0:
+		parts.append("%s CR" % SP811.integer(int(credits_raw)))
+	var lab_raw: Variant = rewards.get("lab_xp", 0)
+	if (lab_raw is int or lab_raw is float) and int(lab_raw) > 0:
+		parts.append("%s lab XP" % SP811.integer(int(lab_raw)))
+	for key: Variant in rewards:
+		var key_str: String = str(key)
+		if not key_str.begins_with(QuestEngine.XP_PREFIX) or key_str == QuestEngine.XP_CERTIFICATE:
+			continue
+		var skill: String = key_str.trim_prefix(QuestEngine.XP_PREFIX)
+		if skill == "" or not DataManager.has_record(&"skills", skill, "skills"):
+			continue
+		var amount_raw: Variant = rewards[key]
+		if (amount_raw is int or amount_raw is float) and int(amount_raw) > 0:
+			var display_name: String = str(DataManager.get_record(&"skills", skill, "skills").get("display_name", skill.capitalize()))
+			parts.append("%s %s XP" % [SP811.integer(int(amount_raw)), display_name])
+	var points_raw: Variant = rewards.get("quest_points", 0)
+	if (points_raw is int or points_raw is float) and int(points_raw) > 0:
+		var points: int = int(points_raw)
+		parts.append("%s quest %s" % [SP811.integer(points), "point" if points == 1 else "points"])
+	var keepsake_raw: Variant = rewards.get(QuestEngine.KEEPSAKE, "")
+	if keepsake_raw is String and keepsake_raw != "":
+		var kname: String = QuestEngine.keepsake_name(keepsake_raw)
+		if kname != "":
+			parts.append(kname)
+	var one_use_raw: Variant = rewards.get(QuestEngine.ONE_USE, "")
+	if one_use_raw is String and one_use_raw != "":
+		parts.append("a one-use token")
+	var cert_raw: Variant = rewards.get(QuestEngine.XP_CERTIFICATE, 0)
+	if (cert_raw is int or cert_raw is float) and int(cert_raw) > 0:
+		parts.append("a certificate")
+	return ", ".join(parts)

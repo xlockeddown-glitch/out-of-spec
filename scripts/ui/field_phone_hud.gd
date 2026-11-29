@@ -42,6 +42,8 @@ var _standard_ids: PackedStringArray = []
 var _wheels_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
+## The pinned open quest's title and current step under the clock row; hidden when none.
+var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
 var _molt_label: Label
 ## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
@@ -160,6 +162,10 @@ func _ready() -> void:
 	_gauge_label.name = "GaugeSetLabel"
 	_gauge_label.hide()
 	_molt_label.add_sibling(_gauge_label)
+	_pinned_label = _credibility_label.duplicate()
+	_pinned_label.name = "PinnedQuestLabel"
+	_pinned_label.hide()
+	_credibility_label.add_sibling(_pinned_label)
 	_jobs_box = VBoxContainer.new()
 	_jobs_box.name = "JobsBox"
 	_jobs_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -174,6 +180,44 @@ func _ready() -> void:
 	_card_the_drift()
 	_card_the_header()
 	_card_the_log()
+	GameState.quests_changed.connect(_refresh_pinned)
+	GameState.credibility_changed.connect(_on_credibility_changed)
+	GameState.farm_loaded.connect(_refresh_pinned)
+	QuestPin.add_listener(_refresh_pinned)
+	_refresh_pinned()
+
+
+func _exit_tree() -> void:
+	QuestPin.remove_listener(_refresh_pinned)
+	if GameState.quests_changed.is_connected(_refresh_pinned):
+		GameState.quests_changed.disconnect(_refresh_pinned)
+	if GameState.credibility_changed.is_connected(_on_credibility_changed):
+		GameState.credibility_changed.disconnect(_on_credibility_changed)
+	if GameState.farm_loaded.is_connected(_refresh_pinned):
+		GameState.farm_loaded.disconnect(_refresh_pinned)
+
+
+func _on_credibility_changed(_points: int) -> void:
+	_refresh_pinned()
+
+
+## Shows the locally pinned quest's title and current step under the clock row,
+## or hides the line when nothing is pinned or it is not in the player's OPEN list.
+func _refresh_pinned() -> void:
+	if _pinned_label == null:
+		return
+	var pinned_id: String = QuestPin.pinned()
+	if pinned_id == "":
+		_pinned_label.hide()
+		return
+	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
+	for row: Dictionary in lists.get(QuestLog.OPEN, []):
+		if str(row.get("id", "")) == pinned_id:
+			var step: String = QuestLog.step_text(row)
+			_pinned_label.text = "PINNED: %s%s" % [str(row.get("title", "")), "" if step == "" else " - " + step]
+			_pinned_label.show()
+			return
+	_pinned_label.hide()
 
 
 ## The case and the glass carry the Scope styles. They are set as overrides (copies
