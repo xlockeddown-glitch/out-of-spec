@@ -1,0 +1,446 @@
+extends "res://tests/coop_net.gd"
+## Host-acknowledged guest airlock arrivals (Slice 8): guests ask the host via
+## `use_airlock` before fading; the host records them in transit at once so
+## zone-empty checks, 02:00 recall, and field-rover release count them correctly;
+## refusals and timeouts leave the guest put with a phone line; in-transit clears
+## on arrival report, player_left, farm_loaded, and day change.
+
+const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
+
+const ZONE: String = "lava_tubes"
+const HOME: Vector3 = Vector3(3.0, 0.0, 3.0)
+
+signal _mock_reply(answer: Variant)
+
+
+class _NoBeds:
+	extends RefCounted
+	var put_to_bed: Array[String] = []
+
+	func recall_to_bed(player_id: String) -> void:
+		put_to_bed.append(player_id)
+
+	func get_up(player_id: String) -> void:
+		put_to_bed.erase(player_id)
+
+
+func _state() -> GameStateScript:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(424242)
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, HOME)
+	gs.zones_unlocked.append(ZONE)
+	return gs
+
+
+func _at(hour: float, body: Callable) -> void:
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = TunnelRecall.at_hour(1, hour)
+	body.call()
+	GameClock.elapsed_days = held
+
+
+func _guest_id(host: Node) -> String:
+	for who: Variant in host.players:
+		if who != host.commands.state.local_player_id:
+			return str(who)
+	return ""
+
+
+# --- Registration, protocol, and NOT_SAVED -----------------------------------
+
+func test_protocol_command_and_not_saved() -> String:
+	var problems: Array[String] = []
+	if SessionScript.PROTOCOL != 58:
+		problems.append("Expected CoopSession.PROTOCOL == 58, got %d." % SessionScript.PROTOCOL)
+	if not &"use_airlock" in FarmCommands.ACTIONS:
+		problems.append("use_airlock must be registered in FarmCommands.ACTIONS.")
+	if not "_in_transit" in GameStateScript.NOT_SAVED:
+		problems.append("_in_transit must be listed in GameState.NOT_SAVED.")
+	var gs: GameStateScript = _state()
+	gs.use_airlock(ZonePresence.DOME, gs.local_player_id)
+	var saved: Dictionary = gs.farm_to_dict()
+	if saved.has("_in_transit"):
+		problems.append("_in_transit must not be written into the farm save.")
+	gs.free()
+	return "\n".join(problems)
+
+
+# --- Race 1: lent farm rover & 02:00 recall ----------------------------------
+
+func test_race1_lent_rover_recall_counts_in_transit_guest_and_does_not_strand() -> String:
+	var problems: Array[String] = []
+	# Part A: rescuing the host while a guest is in transit into the lent rover's
+	# zone must NOT bring the farm rover home and strand the guest.
+	var gs: GameStateScript = _state()
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD)
+	_at(12.0, func() -> void: gs.move_rover(true, gs.local_player_id))
+	gs.player_places[gs.local_player_id] = [ZONE, 0]
+	gs.player_places["player_2"] = [ZonePresence.DOME, 0]
+	var ack: Array[String] = []
+	_at(1.9, func() -> void: ack.append(gs.use_airlock(ZONE, "player_2")))
+	if ack[0] != "" or gs.in_transit_of("player_2") != [ZONE, 0]:
+		problems.append("Guest airlock before 02:00 must be accepted and recorded in transit: %s / %s" % [ack, gs.in_transit_of("player_2")])
+	gs.rescue_from_tunnels(gs.local_player_id)
+	if not gs.rover_lent or gs.rover_zone != ZONE:
+		problems.append("Rescuing the host must keep the lent rover while a guest is in transit to it.")
+	gs.free()
+
+	# Part B: full 02:00 _tick_recall rescues BOTH the host and the in-transit guest,
+	# clears in-transit, tells the guest RESCUE, and brings the rover home after all are out.
+	var full: GameStateScript = _state()
+	full.credits = 500
+	full.rover_transforms[full.ROVER] = Transform3D(Basis.IDENTITY, full.TUNNEL_PAD)
+	_at(12.0, func() -> void: full.move_rover(true, full.local_player_id))
+	full.player_places[full.local_player_id] = [ZONE, 0]
+	full.player_places["player_2"] = [ZonePresence.DOME, 0]
+	_at(1.95, func() -> void: full.use_airlock(ZONE, "player_2"))
+	var beds: _NoBeds = _NoBeds.new()
+	full.recall_beds = beds
+	full.recall_in_tunnels = func() -> bool: return true
+	var told: Array = []
+	full.recall_told = func(pid: String, step: String) -> void: told.append([pid, step])
+	_at(2.0, func() -> void: full._tick_recall())
+	if beds.put_to_bed != ["player_1", "player_2"]:
+		problems.append("02:00 recall must rescue host and in-transit guest: %s" % [beds.put_to_bed])
+	if told != [["player_2", TunnelRecall.RESCUE]]:
+		problems.append("In-transit guest must be told RESCUE: %s" % [told])
+	if not full.in_transit_of("player_2").is_empty():
+		problems.append("Rescuing an in-transit guest must clear their in-transit entry.")
+	if full.rover_lent or full.rover_zone != "":
+		problems.append("Once both are rescued, the lent rover comes home.")
+	full.free()
+
+	# Part C: a guest who already got ack to airlock OUT to the dome is NOT rescued at 02:00.
+	var leaving: GameStateScript = _state()
+	leaving.credits = 500
+	leaving.rover_transforms[leaving.ROVER] = Transform3D(Basis.IDENTITY, leaving.TUNNEL_PAD)
+	_at(12.0, func() -> void: leaving.move_rover(true, "player_2"))
+	leaving.player_places["player_2"] = [ZONE, 0]
+	_at(1.95, func() -> void: leaving.use_airlock(ZonePresence.DOME, "player_2"))
+	var leave_beds: _NoBeds = _NoBeds.new()
+	leaving.recall_beds = leave_beds
+	leaving.recall_in_tunnels = func() -> bool: return false
+	var leave_told: Array = []
+	leaving.recall_told = func(pid: String, step: String) -> void: leave_told.append([pid, step])
+	_at(2.0, func() -> void: leaving._tick_recall())
+	if not leave_beds.put_to_bed.is_empty() or not leave_told.is_empty() or leaving.credits != 500:
+		problems.append("A guest in transit to the dome must not be recalled: beds %s, told %s, credits %d" % [leave_beds.put_to_bed, leave_told, leaving.credits])
+	leaving.free()
+	return "\n".join(problems)
+
+
+# --- Race 2: field rover & leave_zone ----------------------------------------
+
+func test_race2_field_rover_leave_zone_keeps_rover_while_other_guest_in_transit() -> String:
+	var problems: Array[String] = []
+	# Order 1: guest A airlocks back to the zone, then guest B presses E on the exit pad.
+	var gs: GameStateScript = _state()
+	gs.player_places["player_2"] = [ZonePresence.DOME, 0]
+	gs.player_places["player_3"] = [ZonePresence.DOME, 0]
+	_at(12.0, func() -> void: gs.fast_travel(ZONE, "player_3"))
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, gs.TUNNEL_EXIT)
+	var ack: Array[String] = []
+	_at(12.0, func() -> void: ack.append(gs.use_airlock(ZONE, "player_2")))
+	var left: String = gs.leave_zone("player_3")
+	if ack[0] != "" or left != "":
+		problems.append("Expected both airlock ack and leave_zone to succeed: '%s', '%s'" % [ack[0], left])
+	if gs.rover_zone != ZONE or not gs.rover_transforms.has(gs.TUNNEL_ROVER):
+		problems.append("Field rover must NOT be released while guest A is in transit into the zone.")
+	if gs.place_of("player_3") != ZonePresence.DOME:
+		problems.append("Guest B should still be moved to the dome.")
+	gs.free()
+
+	# Order 2: guest B leaves first (releasing the field rover), then guest A's
+	# airlock request arrives -> host refuses because the rover is gone.
+	var rev: GameStateScript = _state()
+	rev.player_places["player_2"] = [ZonePresence.DOME, 0]
+	rev.player_places["player_3"] = [ZonePresence.DOME, 0]
+	_at(12.0, func() -> void: rev.fast_travel(ZONE, "player_3"))
+	rev.rover_transforms[rev.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, rev.TUNNEL_EXIT)
+	rev.leave_zone("player_3")
+	var refused: Array[String] = []
+	_at(12.0, func() -> void: refused.append(rev.use_airlock(ZONE, "player_2")))
+	if refused[0] == "" or not rev.in_transit_of("player_2").is_empty():
+		problems.append("Airlock into a zone whose field rover was released must be refused: '%s'" % refused[0])
+	rev.free()
+	return "\n".join(problems)
+
+
+# --- Race 3: depth 1 & console RE_PARK ---------------------------------------
+
+func test_race3_depth1_console_joins_instead_of_reparking_in_transit_guest() -> String:
+	var session: Node = _session()
+	var gs: GameStateScript = session.commands.state
+	gs.zones_unlocked.append(ZONE)
+	var rovers: Node = RoversScript.new()
+	rovers.start(session, gs)
+	gs.rover_zone = ZONE
+	gs.rover_depth = 1
+	var deep_pose: Transform3D = Transform3D(Basis.IDENTITY, ZoneDepth.start_transform().origin)
+	gs.rover_transforms[gs.TUNNEL_ROVER] = deep_pose
+	rovers._poses[gs.TUNNEL_ROVER] = [[deep_pose.origin.x, deep_pose.origin.y, deep_pose.origin.z, 0.0, 0.0, true, gs.rover_epoch], 0]
+	gs.player_places["player_1"] = [ZonePresence.DOME, 0]
+	gs.player_places["player_2"] = [ZonePresence.DOME, 0]
+	var epoch_before: int = gs.rover_epoch
+	var problems: Array[String] = []
+	var ack: Array[String] = []
+	var ft: Array[String] = []
+	_at(12.0, func() -> void:
+		ack.append(gs.use_airlock(ZONE, "player_2"))
+		ft.append(gs.fast_travel(ZONE, "player_1")))
+	if ack[0] != "" or ft[0] != "":
+		problems.append("Both airlock and fast_travel must succeed: '%s', '%s'" % [ack[0], ft[0]])
+	if gs.in_transit_of("player_2") != [ZONE, 1]:
+		problems.append("In-transit depth must match rover_depth 1: %s" % [gs.in_transit_of("player_2")])
+	if gs.rover_depth != 1 or gs.rover_epoch != epoch_before:
+		problems.append("Console arrival must JOIN (not RE_PARK) while a guest is in transit to depth 1: depth %d, epoch %d vs %d" % [gs.rover_depth, gs.rover_epoch, epoch_before])
+	if rovers.told_pose(gs.TUNNEL_ROVER) == null:
+		problems.append("Told pose must not be cleared when RE_PARK does not occur.")
+	rovers.free()
+	return _finish("\n".join(problems))
+
+
+# --- Refusals, gating, timeout, and solo/host sync path ----------------------
+
+func test_airlock_refusals_change_nothing() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var bad_cases: Array = []
+	_at(12.0, func() -> void:
+		bad_cases.append(["unknown", gs.use_airlock("atlantis", "player_2")])
+		bad_cases.append(["moon", gs.use_airlock(Shuttle.PHOBOS, "player_2")])
+		bad_cases.append(["no_rover", gs.use_airlock(ZONE, "player_2")])
+		gs.rover_zone = AquiferDepth.ZONE
+		bad_cases.append(["wrong_zone", gs.use_airlock(ZONE, "player_2")])
+		gs.rover_zone = ZONE
+		gs.shuttle_trips["player_2"] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0 }
+		gs.player_places["player_2"] = [Shuttle.PHOBOS, 0]
+		bad_cases.append(["from_moon", gs.use_airlock(ZonePresence.FARM, "player_2")])
+		gs.shuttle_trips.erase("player_2")
+		gs.player_places["player_2"] = [ZonePresence.DOME, 0])
+	_at(3.0, func() -> void:
+		bad_cases.append(["closed", gs.use_airlock(ZONE, "player_2")]))
+	for row: Array in bad_cases:
+		if str(row[1]) == "":
+			problems.append("Case '%s' must be refused." % row[0])
+	if not gs.in_transit_of("player_2").is_empty():
+		problems.append("Refused airlock requests must leave _in_transit empty: %s" % [gs.in_transit_of("player_2")])
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_guest_airlock_waits_for_ack_handles_refusal_and_times_out() -> String:
+	var held_guest: bool = FarmCommands.guest
+	var held_remote: Callable = FarmCommands.remote
+	var held_hook: Callable = SceneSwitcher.swap_hook
+	var held_fake: String = SceneSwitcher.fake_scene_path
+	var held_timeout: float = SceneSwitcher.airlock_timeout_s
+	var held_pending: bool = SceneSwitcher._airlock_pending
+	var held_busy: bool = SceneSwitcher._busy
+
+	var problems: Array[String] = []
+	var swaps: Array[String] = []
+	var phone: Array[String] = []
+	var on_phone: Callable = func(text: String) -> void: phone.append(text)
+	GameState.phone_message.connect(on_phone)
+
+	SceneSwitcher._busy = false
+	SceneSwitcher._airlock_pending = false
+	SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
+	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	FarmCommands.guest = true
+
+	# 1. Guest waits for ack before swapping, then swaps once accepted.
+	var asked: Array = []
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments])
+		return await _mock_reply
+	SceneSwitcher.airlock_timeout_s = 2.0
+	SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
+	if not SceneSwitcher.is_airlock_pending() or not SceneSwitcher.trip_holds_dome(SceneSwitcher.DOME_SCENE):
+		problems.append("Airlock must be pending and hold the dome while waiting for the host.")
+	if not swaps.is_empty():
+		problems.append("Guest must not swap before the host replies.")
+	if asked != [[&"use_airlock", [ZonePresence.FARM]]]:
+		problems.append("Unexpected command sent: %s" % [asked])
+	_mock_reply.emit("")
+	if swaps != [SceneSwitcher.FARM_SCENE] or SceneSwitcher.is_airlock_pending():
+		problems.append("Guest must swap once acknowledged and clear pending: swaps %s, pending %s" % [swaps, SceneSwitcher.is_airlock_pending()])
+
+	# 2. Refusal leaves guest where they were with a phone line.
+	swaps.clear()
+	phone.clear()
+	SceneSwitcher.airlock_to(SceneSwitcher.TUNNELS_SCENE)
+	_mock_reply.emit(GameState.AIRLOCK_NO_ROVER)
+	if not swaps.is_empty() or SceneSwitcher.is_airlock_pending():
+		problems.append("Refused airlock must not swap and must clear pending.")
+	if phone.size() != 1 or not phone[0].contains(GameState.AIRLOCK_NO_ROVER):
+		problems.append("Refused airlock must post a phone line: %s" % [phone])
+
+	# 3. Timeout leaves guest where they were with a phone line and unblocks FarmCommands.
+	swaps.clear()
+	phone.clear()
+	SceneSwitcher.airlock_timeout_s = 0.05
+	SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	await tree.create_timer(0.15).timeout
+	if not swaps.is_empty() or SceneSwitcher.is_airlock_pending():
+		problems.append("Timed-out airlock must not swap and must clear pending.")
+	if phone.size() != 1 or not phone[0].contains(ZonePresence.NO_ANSWER):
+		problems.append("Timed-out airlock must post a phone line: %s" % [phone])
+	if FarmCommands._waiting:
+		problems.append("Timeout must cancel FarmCommands._waiting so the guest is not locked out.")
+
+	# Resolve the old hanging coroutine cleanly before restoring state.
+	_mock_reply.emit(null)
+	GameState.phone_message.disconnect(on_phone)
+	FarmCommands.cancel_wait()
+	FarmCommands.guest = held_guest
+	FarmCommands.remote = held_remote
+	SceneSwitcher.swap_hook = held_hook
+	SceneSwitcher.fake_scene_path = held_fake
+	SceneSwitcher.airlock_timeout_s = held_timeout
+	SceneSwitcher._airlock_pending = held_pending
+	SceneSwitcher._busy = held_busy
+	return "\n".join(problems)
+
+
+func test_solo_and_host_ack_synchronously() -> String:
+	var held_guest: bool = FarmCommands.guest
+	var held_hook: Callable = SceneSwitcher.swap_hook
+	var held_fake: String = SceneSwitcher.fake_scene_path
+	var held_transit: Dictionary = GameState._in_transit.duplicate(true)
+	var held_busy: bool = SceneSwitcher._busy
+	var held_pending: bool = SceneSwitcher._airlock_pending
+
+	FarmCommands.guest = false
+	SceneSwitcher._busy = false
+	SceneSwitcher._airlock_pending = false
+	SceneSwitcher.fake_scene_path = SceneSwitcher.FARM_SCENE
+	var swaps: Array[String] = []
+	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
+
+	var problems: Array[String] = []
+	if swaps != [SceneSwitcher.DOME_SCENE]:
+		problems.append("Solo/host airlock must commit synchronously: swaps %s" % [swaps])
+	if SceneSwitcher.is_airlock_pending():
+		problems.append("Solo/host airlock must not stay pending.")
+	if GameState.in_transit_of(GameState.local_player_id) != [ZonePresence.DOME, 0]:
+		problems.append("Host must record itself in transit synchronously: %s" % [GameState.in_transit_of(GameState.local_player_id)])
+
+	GameState._in_transit = held_transit
+	SceneSwitcher.swap_hook = held_hook
+	SceneSwitcher.fake_scene_path = held_fake
+	SceneSwitcher._busy = held_busy
+	SceneSwitcher._airlock_pending = held_pending
+	FarmCommands.guest = held_guest
+	return "\n".join(problems)
+
+
+# --- Cleanup of _in_transit --------------------------------------------------
+
+func test_in_transit_clears_on_report_player_left_load_and_day_change() -> String:
+	var problems: Array[String] = []
+
+	# 1. Cleared on arrival report (report_place).
+	var gs: GameStateScript = _state()
+	gs.rover_zone = ZONE
+	gs.rover_transforms[gs.TUNNEL_ROVER] = gs.TUNNEL_START
+	_at(12.0, func() -> void: gs.use_airlock(ZONE, gs.local_player_id))
+	if gs.in_transit_of(gs.local_player_id) != [ZONE, 0]:
+		problems.append("Expected in-transit before report_place.")
+	var reported: String = gs.report_place(ZONE, 0, gs.local_player_id)
+	if reported != "" or not gs.in_transit_of(gs.local_player_id).is_empty() or gs.place_of(gs.local_player_id) != ZONE:
+		problems.append("report_place must clear in-transit and record place: '%s', transit %s" % [reported, gs.in_transit_of(gs.local_player_id)])
+
+	# 2. Cleared on player_left (forget_place), and brings rover home if last on trip.
+	gs.player_places.clear()
+	gs._trip_players.clear()
+	_at(12.0, func() -> void: gs.use_airlock(ZONE, "player_2"))
+	gs.forget_place("player_2")
+	if not gs.in_transit_of("player_2").is_empty():
+		problems.append("forget_place (player_left) must clear in-transit.")
+	if gs.rover_zone != "":
+		problems.append("Dropping while the sole in-transit player to a zone must bring/release the rover.")
+
+	# 3. Cleared on farm_loaded (farm_from_dict).
+	gs.use_airlock(ZonePresence.DOME, "player_2")
+	var loaded: String = gs.farm_from_dict(gs.farm_to_dict())
+	if loaded != "" or not gs._in_transit.is_empty():
+		problems.append("farm_from_dict (farm_loaded) must clear in-transit: '%s', %s" % [loaded, gs._in_transit])
+
+	# 4. Cleared on day change (_on_day_started).
+	gs.use_airlock(ZonePresence.DOME, "player_2")
+	gs._on_day_started(2)
+	if not gs._in_transit.is_empty():
+		problems.append("Day change (_on_day_started) must clear in-transit: %s" % [gs._in_transit])
+
+	gs.free()
+	return "\n".join(problems)
+
+
+# --- Real ENet loopback ------------------------------------------------------
+
+func test_loopback_coop_airlock_ack_and_disconnect_cleanup() -> String:
+	var host: Node = _host()
+	var gs: GameStateScript = host.commands.state
+	gs.set_world_seed(424242)
+	gs.zones_unlocked.append(ZONE)
+	gs.local_player_id = "player_1"
+	host.player_left.connect(gs.forget_place)
+	var guest: Node = _guest(host)
+	var gid: String = _guest_id(host)
+
+	# Host has a field rover live at depth 1 in lava_tubes.
+	gs.rover_zone = ZONE
+	gs.rover_depth = 1
+	gs.rover_transforms[gs.TUNNEL_ROVER] = ZoneDepth.start_transform()
+	gs.player_places[gid] = [ZonePresence.DOME, 0]
+
+	var held_clock: float = GameClock.elapsed_days
+	var held_players: Array[String] = CoopSession.players.duplicate()
+	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
+	CoopSession.players.assign(host.players)
+
+	var problems: Array[String] = []
+	var reply: Array = []
+	var send_airlock: Callable = func() -> void:
+		reply.append(await guest.commands.request(&"use_airlock", [ZONE]))
+	send_airlock.call()
+	if not _until(func() -> bool: return not reply.is_empty()):
+		problems.append("Host did not answer guest's use_airlock over loopback.")
+	elif reply[0] != "":
+		problems.append("Guest's use_airlock was refused: %s" % [reply[0]])
+	if gs.in_transit_of(gid) != [ZONE, 1]:
+		problems.append("Host did not record guest in transit at depth 1: %s" % [gs.in_transit_of(gid)])
+
+	# Arrival report clears in-transit over the wire.
+	var rep_reply: Array = []
+	var send_report: Callable = func() -> void:
+		rep_reply.append(await guest.commands.request(&"report_place", [ZONE, 1]))
+	send_report.call()
+	if not _until(func() -> bool: return not rep_reply.is_empty()):
+		problems.append("Host did not answer guest's report_place over loopback.")
+	elif rep_reply[0] != "":
+		problems.append("Guest's report_place was refused: %s" % [rep_reply[0]])
+	if not gs.in_transit_of(gid).is_empty() or gs.place_of(gid) != ZONE:
+		problems.append("Arrival report must clear in-transit: transit %s, place %s" % [gs.in_transit_of(gid), gs.place_of(gid)])
+
+	# Now guest drops while solely in transit to the zone: player_left cleans up and releases field rover.
+	gs.player_places[gid] = [ZonePresence.DOME, 0]
+	gs._trip_players.clear()
+	reply.clear()
+	send_airlock.call()
+	_until(func() -> bool: return not reply.is_empty())
+	guest.leave()
+	_until(func() -> bool: return host.players.size() == 1)
+	if not gs.in_transit_of(gid).is_empty():
+		problems.append("player_left must clear in-transit over loopback.")
+	if gs.rover_zone != "":
+		problems.append("Dropping while in transit as the sole occupant must release the field rover.")
+
+	CoopSession.players.assign(held_players)
+	GameClock.elapsed_days = held_clock
+	return _finish("\n".join(problems))

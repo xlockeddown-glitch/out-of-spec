@@ -521,6 +521,12 @@ const OLYMPUS_PAD: Vector3 = Vector3(52.0, 0.0, 76.0)
 ## player not in it is on the farm. Not saved: a loaded farm has everyone on the
 ## farm. A guest holds the host's copy, from the clock (FarmSync).
 var player_places: Dictionary = {}
+## Host: players who have been acknowledged to cross the airlock and are fading
+## to their destination, as player id -> [place, depth]. Counted for zone-empty
+## checks, 02:00 recall, and rover release; cleared on arrival report,
+## player_left, farm_loaded, and day change. Not saved.
+var _in_transit: Dictionary = {}
+const AIRLOCK_NO_ROVER: String = "The rover is not in that zone."  # [PLACEHOLDER]
 const ROVER: String = "rover_1"
 const TUNNEL_ROVER: String = "rover_1_tunnels"
 ## The middles of the pads that lead in and out, and how near the rover must be
@@ -907,7 +913,7 @@ const NOT_SAVED: Array[String] = [
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
-	"rover_in_tunnels", "player_places", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
+	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
 
@@ -1387,6 +1393,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	player_places.clear()
+	_in_transit.clear()
 	_prune_cold()
 	_cold_kept.clear()
 	strays_caught = _strays_today()
@@ -4343,6 +4350,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 			if expedition:
 				var booked: Dictionary = counts.get_or_add(EXPEDITION_BOOKED, { "count": 0, "xp": 0 })
 				booked["count"] = int(booked["count"]) + 1
+		_in_transit.erase(flyer)
 		_set_place(flyer, moon, 0)
 		_trip_players.erase(flyer)
 		CoopWalkers.out.erase(flyer)
@@ -4456,6 +4464,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	_on_phobos_deck.erase(player_id)
 	_deimos_wiped.erase(player_id)
 	_on_deimos_deck.erase(player_id)
+	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.FARM, 0)
 	_stand_at_pad(player_id)
 	shuttle_trips_changed.emit()
@@ -4564,6 +4573,7 @@ func _sitter_tend() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	_in_transit.clear()
 	_deliver_odalys_mug_if_due()
 	_warm_ice_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -5713,6 +5723,38 @@ func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) 
 
 # --- Presence (zones doc section 12.2) ----------------------------------------
 
+## Host: a player asks to cross the airlock to `place` (the farm, the dome, or
+## the zone where a rover is live). `player_id` is filled in from the connection
+## (FarmCommands). Returns "" on accept (recording the player in transit at once,
+## so zone-empty checks, 02:00 recall, and rover release count them during the
+## fade) or a refusal string.
+func use_airlock(place: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == "":
+		return "No player is named."
+	if Shuttle.is_moon(place):
+		return Shuttle.text("by_shuttle_text")
+	if not ZonePresence.is_place(place):
+		return "'%s' is not a place." % place
+	if shuttle_trips.has(who) and Shuttle.is_moon(place_of(who)):
+		return Shuttle.text("home_by_console_text")
+	var depth: int = 0
+	if not place in [ZonePresence.FARM, ZonePresence.DOME]:
+		if TunnelRecall.closed(GameClock.elapsed_days):
+			return TunnelRecall.text("closed_text")
+		if rover_zone != place:
+			return AIRLOCK_NO_ROVER
+		depth = rover_depth
+	_in_transit[who] = [place, depth]
+	return ""
+
+
+## Where `player_id` is currently in transit to ([place, depth]), or [] if not
+## crossing the airlock.
+func in_transit_of(player_id: String) -> Array:
+	return (_in_transit.get(player_id, []) as Array).duplicate()
+
+
 ## Host: a player says where they are. `player_id` is filled in from the
 ## connection (FarmCommands), never from the message. Returns "" or why not.
 func report_place(place: String, depth: int, player_id: String = "") -> String:
@@ -5729,7 +5771,10 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_moon(place) and shuttle_trips.has(player_id) and Shuttle.is_moon(place_of(player_id)):
 		return Shuttle.text("home_by_console_text")
-	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or (player_places.has(player_id) and place_of(player_id) == rover_zone))
+	var transit: Variant = _in_transit.get(player_id)
+	var transit_in_zone: bool = transit is Array and not (transit as Array).is_empty() and str(transit[0]) == rover_zone
+	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
+	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
 	if place == ZonePresence.FARM:
 		CoopWalkers.heard(player_id)  # a traveller back on foot has spoken: the silence clock starts
@@ -5741,6 +5786,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	else:
 		# Down in a zone is not in bed: whoever goes below leaves it, as for any act.
 		if place != ZonePresence.DOME:
+			if rover_zone != "" and place == rover_zone:
+				_trip_players[player_id] = true
 			(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
 			# A report after the hour (the clock parked at 05:59:59) is carried out now, not
 			# at a tick that never comes.
@@ -5908,8 +5955,11 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
+	var transit: Variant = _in_transit.get(player_id)
+	var transit_place: String = str(transit[0]) if transit is Array and not (transit as Array).is_empty() else ""
 	var on_trip: bool = _trip_players.has(player_id)
 	player_places.erase(player_id)
+	_in_transit.erase(player_id)
 	_track_cold(player_id, was)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
@@ -5923,13 +5973,13 @@ func forget_place(player_id: String) -> void:
 	if not FarmCommands.guest and shuttle_trips.has(player_id):
 		shuttle_trips.erase(player_id)
 		shuttle_trips_changed.emit()
-	if FarmCommands.guest or rover_zone == "" or not (was == rover_zone or on_trip):
+	if FarmCommands.guest or rover_zone == "" or not (was == rover_zone or transit_place == rover_zone or on_trip):
 		return
-	# The last one on the trip dropped (a quit, a lost link, in the zone or in the dome
-	# on the way): nobody is left to bring the rover back, and the host on the farm
-	# cannot reach it. It goes home as it does for a rescue, so it is neither stranded
-	# nor left with a stale heat trip (zones doc section 12.4) [PLACEHOLDER: home free
-	# of charge].
+	# The last one on the trip dropped (a quit, a lost link, in the zone, in transit to it,
+	# or in the dome on the way): nobody is left to bring the rover back, and the host on
+	# the farm cannot reach it. It goes home as it does for a rescue, so it is neither
+	# stranded nor left with a stale heat trip (zones doc section 12.4) [PLACEHOLDER: home
+	# free of charge].
 	if _nobody_on_the_trip():
 		bring_rover_home()
 
@@ -5938,12 +5988,16 @@ func forget_place(player_id: String) -> void:
 ## session ends with the last one on the trip gone sends the rover home.
 func clear_other_places() -> void:
 	var mine: Variant = player_places.get(local_player_id)
+	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
 	for who: Variant in player_places:
 		others = others or (who != local_player_id and str(player_places[who][0]) == rover_zone)
+	for who: Variant in _in_transit:
+		others = others or (who != local_player_id and str(_in_transit[who][0]) == rover_zone)
 	for who: Variant in _trip_players:
 		others = others or who != local_player_id
 	player_places.clear()
+	_in_transit.clear()
 	if not FarmCommands.guest:
 		var staying: Dictionary = {}
 		for who: Variant in shuttle_trips:
@@ -5954,6 +6008,8 @@ func clear_other_places() -> void:
 			shuttle_trips_changed.emit()
 	if mine != null:
 		player_places[local_player_id] = mine
+	if my_transit != null:
+		_in_transit[local_player_id] = my_transit
 	_prune_cold()
 	var kept: bool = _trip_players.has(local_player_id)
 	_trip_players.clear()
@@ -6468,9 +6524,11 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 	rover_lent = into_tunnels
 	if into_tunnels:
 		# Said now, not when its screen reports: a drop in the fade still counts as below.
+		_in_transit.erase(who)
 		_set_place(who, zone, 0)
 		_trip_players[who] = true
 	else:
+		_in_transit.erase(who)
 		_set_place(who, ZonePresence.FARM, 0)
 		_console_arrivals.clear()  # the trip is over
 		_trip_players.clear()
@@ -6514,6 +6572,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		zone_heat_trip = false  # a new trip from the hub
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_epoch += 1
+	_in_transit.erase(player_id)
 	_set_place(player_id, zone_id, rover_depth)
 	if zone_id in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE] and _player(player_id) != MANAGER_ID:
 		var visited_ft: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(REACHED_PREFIX + zone_id, { "count": 0, "xp": 0 })
@@ -6542,6 +6601,7 @@ func leave_zone(player_id: String = "") -> String:
 	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
 	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."
+	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.DOME, 0)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
@@ -6580,11 +6640,19 @@ func _rover_pose_now(rover_id: String) -> Variant:
 	return parked_rover_transform(rover_id).origin
 
 
-## The [place, depth] of everyone the host knows to be in `zone_id`.
+## The [place, depth] of everyone the host knows to be in `zone_id`, including
+## players in transit to it (and excluding those already in transit out of it).
 func _places_in(zone_id: String, except_player: String = "") -> Array:
 	var found: Array = []
+	var seen: Dictionary = {}
+	for who: Variant in _in_transit:
+		var id: String = str(who)
+		seen[id] = true
+		if id != except_player and str(_in_transit[who][0]) == zone_id:
+			found.append(_in_transit[who])
 	for who: Variant in player_places:
-		if who != except_player and str(player_places[who][0]) == zone_id:
+		var id: String = str(who)
+		if not seen.has(id) and id != except_player and str(player_places[who][0]) == zone_id:
 			found.append(player_places[who])
 	return found
 
@@ -6651,13 +6719,37 @@ func _local_in_tunnels() -> bool:
 	return scene != null and SceneSwitcher.is_zone_scene(scene.scene_file_path)
 
 
-## Host: the guests the host has below, in a zone and not on the farm or in the dome
-## (the same rule as for the host itself), in a fixed order.
+## True if `place` is a rover zone (not farm, dome, empty, or a moon).
+func _is_zone_place(place: String) -> bool:
+	return place != "" and not place in [ZonePresence.DOME, ZonePresence.FARM] and not Shuttle.is_moon(place)
+
+
+## Where `player_id` is effectively located for host-side recall and zone checks:
+## their in-transit destination while crossing the airlock, else their reported
+## place (or "" if unknown).
+func _effective_place(player_id: String) -> String:
+	if _in_transit.has(player_id):
+		return str(_in_transit[player_id][0])
+	if player_places.has(player_id):
+		return str(player_places[player_id][0])
+	return ""
+
+
+## Host: the guests the host has below (or in transit into a zone), in a zone and
+## not on the farm or in the dome (the same rule as for the host itself), in a
+## fixed order.
 func _guests_below() -> Array[String]:
 	var found: Array[String] = []
+	var seen: Dictionary = {}
+	for who: Variant in _in_transit:
+		var id: String = str(who)
+		seen[id] = true
+		if id != local_player_id and _is_zone_place(str(_in_transit[who][0])):
+			found.append(id)
 	for who: Variant in player_places:
-		if str(who) != local_player_id and not place_of(str(who)) in [ZonePresence.DOME, ZonePresence.FARM] 				and not Shuttle.is_moon(place_of(str(who))):
-			found.append(str(who))
+		var id: String = str(who)
+		if not seen.has(id) and id != local_player_id and _is_zone_place(place_of(id)):
+			found.append(id)
 	found.sort()
 	return found
 
@@ -6759,10 +6851,10 @@ func _tick_recall() -> void:
 		_start_carry_out(out)
 
 
-## The host is in the tunnels (out through the pad but still fading out of the tunnels
-## scene: already home).
+## The host is in the tunnels (out through the pad or airlock into the dome/farm
+## while still fading out of the tunnels scene: already home).
 func _host_below() -> bool:
-	return _local_in_tunnels() and not (player_places.has(local_player_id) and place_of(local_player_id) in [ZonePresence.DOME, ZonePresence.FARM])
+	return _local_in_tunnels() and not _effective_place(local_player_id) in [ZonePresence.DOME, ZonePresence.FARM]
 
 
 ## Not inside the clock's own signal: the day may end and the scene change.
@@ -6782,13 +6874,13 @@ func _tell_guest(player_id: String, step: String) -> void:
 
 
 ## Still below, at the moment of the carrying: the rover is in the tunnels and the
-## player is there (a guest in a zone, the host in the tunnels scene).
+## player is there (a guest in or in transit to a zone, the host in the tunnels scene).
 func _carry_out_due(player_id: String) -> bool:
 	if not rover_in_tunnels or is_camping(player_id):
 		return false
 	if player_id == local_player_id:
 		return _host_below()
-	return player_places.has(player_id) and not place_of(player_id) in [ZonePresence.DOME, ZonePresence.FARM] 		and not Shuttle.is_moon(place_of(player_id))
+	return _is_zone_place(_effective_place(player_id))
 
 
 ## The crew carries these players out of the tunnels, all of them as one act: each
@@ -6836,6 +6928,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		return TunnelRecall.cost(0, 0)  # the host decides and applies it
 	var who: String = performer_name(_player(player_id))
 	var leaving: String = player_id if player_id != "" else local_player_id
+	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
@@ -6854,11 +6947,10 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		# That ore is taken: the next one carried out of this trip is not charged for it
 		# again, only for ore gained since [PLACEHOLDER].
 		_ore_at_entry = crystal_ore
-	# With nobody else recorded below, the rover goes: the farm's lent one comes home, a
-	# field one is released (else the farm keeps rover_in_tunnels, and a save would send
-	# Continue and a second rescue back down). While someone is still recorded there it stays.
-	# [KNOWN LIMIT] a guest still fading in is not recorded yet: the unacknowledged
-	# airlock race (a follow-up needs host-acknowledged arrivals).
+	# With nobody else recorded below (or in transit into the zone via use_airlock),
+	# the rover goes: the farm's lent one comes home, a field one is released (else
+	# the farm keeps rover_in_tunnels, and a save would send Continue and a second
+	# rescue back down). While someone is still recorded or in transit there it stays.
 	if _nobody_on_the_trip():
 		bring_rover_home()  # lent: home; field: released with its scoped emit
 	post_phone(TunnelRecall.text("rescue_text") % who.to_lower())

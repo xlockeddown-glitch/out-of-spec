@@ -22,6 +22,12 @@ var outside: String = FARM_SCENE
 
 var _fade: ColorRect
 var _busy: bool = false
+## True while a guest waits for the host to acknowledge an airlock swap.
+var _airlock_pending: bool = false
+## Bumped when an airlock wait is cancelled (e.g. leaving to title menu).
+var _airlock_token: int = 0
+## How long a guest waits for an airlock ack [PLACEHOLDER]; tests may lower it.
+var airlock_timeout_s: float = ZonePresence.AIRLOCK_TIMEOUT_S
 
 
 func _ready() -> void:
@@ -50,7 +56,7 @@ func toggle_farm_dome() -> void:
 	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE]:
 		return  # the way home from a moon is the hub's return shuttle
 	var on_dome: bool = current != null and current.scene_file_path == DOME_SCENE
-	swap_to(exit_path() if on_dome else DOME_SCENE)
+	airlock_to(exit_path() if on_dome else DOME_SCENE)
 
 
 ## Where the dome's airlock leads. The tunnels only while a rover is there for
@@ -95,10 +101,16 @@ static func _zone_of_scene(path: String) -> String:
 	return MineDepth.ZONE if path == MINE_SCENE else ZoneDepth.ZONE
 
 
-## True if `scene_path` is the dome and a console request is out: nothing leaves the
-## dome until it is answered, whatever the way (Tab, the airlock, the phone).
+## True if `scene_path` is the dome and a console or airlock request is out:
+## nothing leaves the dome until it is answered, whatever the way (Tab, the
+## airlock, the phone).
 func trip_holds_dome(scene_path: String) -> bool:
-	return FastTravel.pending and scene_path == DOME_SCENE
+	return (FastTravel.pending or _airlock_pending) and scene_path == DOME_SCENE
+
+
+## True while an airlock arrival request is waiting for the host's answer.
+func is_airlock_pending() -> bool:
+	return _airlock_pending
 
 
 ## The dome stays while a console trip waits on the host; the title menu is always reachable
@@ -172,6 +184,55 @@ func is_busy() -> bool:
 	return _busy
 
 
+## Host-acknowledged airlock swap to `path`. On solo/host this acknowledges
+## synchronously and starts the fade immediately; on a guest it asks the host
+## first, so the host records the guest in transit before the fade begins. A
+## refusal or timeout leaves the guest where they were with a phone line.
+func airlock_to(path: String) -> void:
+	if _busy or _airlock_pending:
+		return
+	var current_path: String = _scene_path_now()
+	if swap_blocked(path, current_path):
+		return
+	var at: Array = ZonePresence.for_scene(path)
+	if at.is_empty():
+		_commit_swap(path)
+		return
+	var place: String = str(at[0])
+	if not FarmCommands.guest:
+		var sync_problem: String = ZonePresence.request_airlock_sync(place)
+		if sync_problem != "":
+			GameState.phone_message.emit("AIRLOCK: " + sync_problem)
+			return
+		_commit_swap(path)
+		return
+	_airlock_pending = true
+	var token: int = _airlock_token
+	var problem: String = await ZonePresence.request_airlock(place, get_tree(), airlock_timeout_s)
+	if token != _airlock_token:
+		return
+	_airlock_pending = false
+	if _scene_path_now() != current_path:
+		return
+	if problem != "":
+		GameState.phone_message.emit("AIRLOCK: " + problem)
+		if problem == ZonePresence.NO_ANSWER:
+			# The host may have taken it and the answer is late: it would then hold this
+			# player in transit to a place they never went. Say where they still are.
+			ZonePresence.forget_acknowledged()
+			CoopScenes.report_scene(current_path)
+		reconcile_trip()
+		return
+	_commit_swap(path)
+
+
+func _commit_swap(path: String) -> void:
+	if swap_hook.is_valid():
+		swap_hook.call(path)
+	else:
+		swap_to(path)
+
+
 func swap_to(path: String) -> void:
 	if _busy:
 		return
@@ -181,6 +242,8 @@ func swap_to(path: String) -> void:
 	_busy = true
 	if path == TITLE_SCENE:
 		FastTravel.pending = false  # leaving the farm: no answer is waited for
+		_airlock_pending = false
+		_airlock_token += 1
 	if not is_zone_scene(path):
 		# Anywhere but a zone, no screen is below it.
 		ZoneDepth.set_local(0, {})

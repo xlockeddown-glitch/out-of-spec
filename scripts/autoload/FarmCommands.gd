@@ -11,7 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"calibrate_at_bench", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_probe", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"shore_room", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate",
-	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_phobos_find", &"till", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color",
+	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_phobos_find", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
@@ -58,6 +58,9 @@ var rovers: Node
 var watch: Node
 
 var _waiting: bool = false
+## Bumped whenever a wait starts or is cancelled on timeout, so a late reply from
+## a timed-out request never clears a newer request's wait flag.
+var _waiting_id: int = 0
 ## The automatic place report has a wait flag of its own, so it never blocks a
 ## gameplay command and a gameplay command never blocks it.
 var _waiting_place: bool = false
@@ -84,18 +87,28 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	var presence: bool = action == &"report_place"
 	if _waiting_place if presence else _waiting:
 		return refusal(action, "Still waiting for the host.")
+	var my_id: int = 0
 	if presence:
 		_waiting_place = true
 	else:
 		_waiting = true
+		_waiting_id += 1
+		my_id = _waiting_id
 	var answer: Variant = await remote.call(action, arguments)
 	if presence:
 		_waiting_place = false
-	else:
+	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:
 		return refusal(action, "The host gave no answer.")
 	return answer
+
+
+## Clears the command wait flag when a caller gives up on a reply (e.g. airlock
+## timeout), so the player can act again without waiting for the link to expire.
+func cancel_wait() -> void:
+	_waiting = false
+	_waiting_id += 1
 
 
 ## On the host: does `action` as `player_id`, who must come from the connection.
@@ -178,8 +191,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var result: Variant = _farm().callv(action, passed)
-	if action == &"report_place":
-		# Only where someone is: nothing for the quests to look at.
+	if action in [&"report_place", &"use_airlock"]:
+		# Only where someone is or is heading: nothing for the quests to look at.
 		return result
 	if bench:
 		# A refusal zeroes nothing, so the factor is taken back here.

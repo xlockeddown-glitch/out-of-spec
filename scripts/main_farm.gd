@@ -965,7 +965,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if TunnelRecall.closed(GameClock.elapsed_days):
 			_hud.push_log("TUNNEL MOUTH: " + TunnelRecall.text("closed_text"))
 		else:
-			SceneSwitcher.swap_to(SceneSwitcher.scene_for_zone(GameState.rover_zone))
+			SceneSwitcher.airlock_to(SceneSwitcher.scene_for_zone(GameState.rover_zone))
 	elif away and not event is InputEventJoypadMotion and ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key)):
 		get_viewport().set_input_as_handled()
 		_say_if_away()
@@ -1447,7 +1447,7 @@ func _on_wheels_changed() -> void:
 func _go_to_dome() -> void:
 	if _refuse_on_foot():
 		return
-	SceneSwitcher.swap_to(SceneSwitcher.DOME_SCENE)
+	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
 
 ## F: out of the stopped rover, or back in from nearby.

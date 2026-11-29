@@ -114,7 +114,7 @@ func _ready() -> void:
 	console.clicked.connect(travel_ui.open)
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
-			SceneSwitcher.swap_to(SceneSwitcher.exit_path()))
+			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))
 	_terrarium_click.clicked.connect(_on_terrarium_clicked)
 	_spool.clicked.connect(_on_spool_clicked)
 	_sentinel_click.clicked.connect(_on_sentinel_clicked)
@@ -274,7 +274,7 @@ func _update_verb_prompt() -> void:
 	# sync_state() has just cleared an invalid pick or paused for an open panel.
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	if active_pick == null or camera == null or (active_pick == _airlock and FastTravel.pending):
+	if active_pick == null or camera == null or (active_pick == _airlock and (FastTravel.pending or SceneSwitcher.is_airlock_pending())):
 		_verb_prompt.clear()
 		return
 	_verb_prompt.point_at(camera.unproject_position(_pad_pointer.pick_point(active_pick)), VerbPrompt.verb_of(active_pick))

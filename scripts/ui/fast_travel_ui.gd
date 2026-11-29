@@ -159,7 +159,7 @@ func _refresh() -> void:
 
 
 func _on_go(place: Dictionary) -> void:
-	if _going or _booking:
+	if _going or _booking or SceneSwitcher.is_airlock_pending():
 		return
 	var id: String = str(place["id"])
 	var warning: String = str(place["warning"])
