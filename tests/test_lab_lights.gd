@@ -181,9 +181,12 @@ func test_recolour_does_not_tint_other_instances() -> String:
 
 func test_pad_lamp_without_pad_does_not_recolour() -> String:
 	var lamp: LabStatusLamp = _lamp("res://assets/voxels/cal_pad_sign.glb", LabStatusLamp.Source.PAD, "emit_display")
-	var shown: Color = _emission(lamp, "emit_display")
+	# Check the lamp never tinted, from _ready() or refresh(): a "same colour before and after
+	# refresh" check would pass if _ready() had already recoloured it.
 	lamp.refresh()
-	var problem: String = "" if _emission(lamp, "emit_display").is_equal_approx(shown) else "A PAD lamp with no pad must not recolour"
+	var problem: String = ""
+	if lamp._applied or not lamp._tinted.is_empty():
+		problem = "A PAD lamp with no pad must not recolour"
 	lamp.queue_free()
 	return problem
 
