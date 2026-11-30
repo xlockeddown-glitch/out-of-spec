@@ -37,7 +37,7 @@ Read from the code on main. I did not trace every path; [RISK] marks where I did
 | **Lab cover** | `LabSitter` | A paid sitter waters and collects spools for one day. |
 | **Hazard cycles** | `ZoneHazards` | Vents on a cycle that is a pure function of `GameClock.elapsed_days`. Debris can copy this. |
 
-What does **not** exist: a way to float (the walker always has a floor), any trip longer than two nights, a species with a vacuum or radiation rule, a prestige item of any kind, and the polar caps (`polar_caps` is a row with no scene; it is not part of this slice).
+What does **not** exist: a way to float (the walker always has a floor), any trip longer than two nights, a species with a vacuum or radiation rule, a prestige item of any kind, and nothing beyond the polar caps (Polar Caps is built in slice 44, PR #313, not yet merged; this doc treats it as done).
 
 Note: the Ice Caves, Valles and Olympus are the built far sites. Valles and Olympus are first reached by a long rover drive (`FAR_SITES`). The belt and moons cannot be driven, so they join `ZoneExposure.PLACES` but not `FAR_SITES`.
 
@@ -342,7 +342,7 @@ The order assumes the belt first (Question 12). If the moons go first, 53 to 55 
 
 ## 11. Contradictions and gaps found in existing docs
 
-- `zones.md` §11 lists the polar caps as a late-game zone and `zones.json` has a `polar_caps` row with no scene or depth class. It is not part of this slice and is the next unfilled zone.
+- Polar Caps (hub and depth 1) is built in slice 44, PR #313, which is not merged yet. This doc assumes it lands first; the belt and outer moons are the next unfilled zones after it.
 - `zones.md` describes expeditions as 2 to 3 days and `economy.json` has `expedition_nights` 2. A 4 night trip is outside that; the number must become per-zone.
 - The auditor comes every 5th morning and a 4 night trip can span one. No doc says what happens.
 - `ZoneExposure` treats a far site as a rover drive. The belt and moons are not drives (§0).
