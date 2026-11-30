@@ -36,7 +36,6 @@ var pod_click: Inspectable
 ## The expedition camp's click target (zones step 18): no collision body, layer 8 only.
 var camp_click: Clickable
 var deep_hatch_click: Clickable
-var _entering_deep: bool = false
 var _cache_padlock: Node3D
 var _cache_trim_lock: Node3D
 var _cache_lid_shut: Node3D
