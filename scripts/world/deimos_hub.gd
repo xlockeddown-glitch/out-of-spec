@@ -36,6 +36,7 @@ var pod_click: Inspectable
 ## The expedition camp's click target (zones step 18): no collision body, layer 8 only.
 var camp_click: Clickable
 var deep_hatch_click: Clickable
+var _entering_deep: bool = false
 var _cache_padlock: Node3D
 var _cache_trim_lock: Node3D
 var _cache_lid_shut: Node3D
@@ -190,10 +191,18 @@ func _make_deep_hatch() -> Clickable:
 
 
 func _on_deep_hatch() -> void:
-	if _leaving:
+	if _leaving or _entering_deep:
 		return
 	if Vector2(walker.global_position.x - DEEP_HATCH_AT.x, walker.global_position.z - DEEP_HATCH_AT.z).length() > REACH_M:
 		_toast(Shuttle.text("hub_too_far"))
+		return
+	_entering_deep = true
+	var problem: String = await FarmCommands.request(&"enter_deimos_deep")
+	_entering_deep = false
+	if not is_inside_tree() or _leaving:
+		return
+	if problem != "":
+		_toast("WAY DOWN: " + problem)
 		return
 	_leaving = true
 	if change_scene.is_valid():

@@ -8,6 +8,7 @@ extends RefCounted
 ## size, and line of text is a [PLACEHOLDER].
 
 const ZONE: String = Shuttle.DEIMOS
+const DEEP_GATE: String = "deimos_deep"
 const DEPTH: int = 1
 const MAX_DEPTH: int = 1
 
