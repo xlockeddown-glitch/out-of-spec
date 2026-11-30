@@ -211,6 +211,10 @@ func _use_find(find_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"take_find", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
 	if not is_inside_tree():
 		return
+	if problem == GameState.ICE_CORE_TAKEN_REPLY:
+		# Not a refusal: the host's own words for a core that went in the cold box. Shown as they are.
+		_hud.push_log("FIND: " + problem)
+		return
 	if problem != "":
 		_hud.push_log("FIND: " + problem)
 		return

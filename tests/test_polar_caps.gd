@@ -48,6 +48,11 @@ func _spell_day() -> int:
 	return -1
 
 
+## True if a take_find reply means the find WAS taken: no words, or the cold-box reply of a core.
+func _took(reply: String) -> bool:
+	return reply == "" or reply == GameStateScript.ICE_CORE_TAKEN_REPLY
+
+
 # --- The hub and the entrance --------------------------------------------------------
 
 func test_the_hub_scene_loads_and_the_zone_row_points_to_it() -> String:
@@ -177,7 +182,7 @@ func test_a_find_is_taken_host_run_once_a_day_and_only_by_a_player_in_the_zone()
 			problems.append("A player at the farm took a find on the caps.")
 		gs.player_places[HOST] = [ZONE, 1]
 		var why: String = gs.take_find(str(find["id"]), day, HOST)
-		if why != "":
+		if not _took(why):
 			problems.append("A find was refused: '%s'" % why)
 		if PolarDepth.is_core(str(find["kind"])):
 			if gs.ice_cores_held != cores + 1:
@@ -285,17 +290,51 @@ func test_a_guest_cannot_take_a_find_as_another_player_but_can_take_its_own() ->
 
 func test_a_guest_can_ask_the_host_to_drive_the_rover_onto_the_track() -> String:
 	var held_guest: bool = FarmCommands.guest
+	var held_clock: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 5.25
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
 	farm.rover_transforms[farm.ROVER] = Transform3D(Basis.IDENTITY, GameState.POLAR_PAD)
+	farm.player_places[HOST] = [ZonePresence.FARM, 0]
+	farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 	var guest: Node = _guest(host)
+	var commands: Node = host.commands
+	var problems: Array[String] = []
+	# The argument list is read off move_rover_polar: the yes or no, and no player.
+	var fine: String = commands.problem(&"move_rover_polar", [true])
+	if fine != "":
+		problems.append("A valid move_rover_polar command was refused: %s" % fine)
+	if commands.problem(&"move_rover_polar", [true, HOST]) == "":
+		problems.append("A move_rover_polar command that names a player was accepted.")
+	# A guest that names the host does not drive the host in.
 	var bad: Array = _request(guest, &"move_rover_polar", [true, HOST])
 	_until(func() -> bool: return not bad.is_empty())
-	var problem: String = ""
-	if bad == [""] and farm.rover_zone == ZONE and farm.player_places.get(HOST, []) == [ZONE, 0]:
-		problem = "A guest drove the host into the caps by naming the host."
+	if bad == [""]:
+		problems.append("A guest drove in by naming the host.")
+	if farm.rover_zone == ZONE:
+		problems.append("The rover went in on a command that named the host.")
+	# A valid command, as the guest, moves the rover in with the guest and not the host.
+	var went: Variant = commands.execute(GUEST, &"move_rover_polar", [true])
+	if str(went) != "":
+		problems.append("The guest's drive in was refused: %s" % [went])
+	if farm.rover_zone != ZONE:
+		problems.append("The rover did not go to the polar caps.")
+	if farm.place_of(GUEST) != ZONE:
+		problems.append("The guest is not at the polar hub: %s" % [farm.place_of(GUEST)])
+	if farm.place_of(HOST) == ZONE:
+		problems.append("The host was put on the track by the guest's drive.")
+	# And back out from the hub.
+	farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
+	var back: Variant = commands.execute(GUEST, &"move_rover_polar", [false])
+	if str(back) != "":
+		problems.append("The guest's drive out was refused: %s" % [back])
+	if farm.rover_zone == ZONE:
+		problems.append("The rover did not come back from the polar caps.")
+	if farm.place_of(GUEST) != ZonePresence.FARM:
+		problems.append("The guest is not back at the farm: %s" % [farm.place_of(GUEST)])
+	GameClock.elapsed_days = held_clock
 	FarmCommands.guest = held_guest
-	return _finish(problem)
+	return _finish("\n".join(problems))
 
 
 # --- Cold ----------------------------------------------------------------------------
@@ -421,8 +460,10 @@ func test_a_whiteout_does_not_stop_a_find_being_taken_by_a_player_who_is_by_it()
 		var data: Dictionary = PolarDepth.layout(SEED, 1, GameClock.get_day_index())
 		var find: Dictionary = (data["finds"] as Array)[0]
 		_at_find(gs, data, find)
-		if gs.take_find(str(find["id"]), GameClock.get_day_index(), HOST) != "":
+		if not _took(gs.take_find(str(find["id"]), GameClock.get_day_index(), HOST)):
 			problems.append("A white-out stopped a find being taken.")
+		if not str(find["id"]) in ZoneDepth.taken_today(gs.finds_taken, ZONE, GameClock.get_day_index()):
+			problems.append("The find taken in a white-out was not recorded.")
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)
@@ -488,6 +529,79 @@ func test_a_first_drive_that_would_end_after_the_closing_hour_is_refused() -> St
 	return run if run != "" else "\n".join(problems)
 
 
+func test_the_rover_changes_depth_between_the_hub_and_depth_one_and_no_further() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			return "The rover did not go in."
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, PolarDepth.hatch_position())
+		var down: String = gs.change_depth(1, HOST)
+		if down != "" or gs.rover_depth != 1:
+			problems.append("The way down from the hub was refused: '%s' (depth %d)." % [down, gs.rover_depth])
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.ascent_position())
+		var two: String = gs.change_depth(2, HOST)
+		if two == "" or gs.rover_depth != 1:
+			problems.append("A second depth on the caps was not refused (depth %d)." % gs.rover_depth)
+		var up: String = gs.change_depth(0, HOST)
+		if up != "" or gs.rover_depth != 0:
+			problems.append("The way back up was refused: '%s' (depth %d)." % [up, gs.rover_depth])
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_a_save_with_the_rover_below_the_last_depth_on_the_caps_is_refused() -> String:
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		var data: Dictionary = gs.farm_to_dict()
+		data["rover_zone"] = ZONE
+		data["rover_depth"] = PolarDepth.MAX_DEPTH
+		var fine: String = gs.farm_dict_problem(data)
+		data["rover_depth"] = 2
+		var refused: String = gs.farm_dict_problem(data)
+		gs.free()
+		if fine != "":
+			return "A save with the rover at the caps' depth 1 was refused: %s" % fine
+		return "" if refused != "" else "A save with the rover at depth 2 of the caps was accepted.")
+	return run
+
+
+func test_a_find_taken_today_is_refused_again_today_but_can_be_taken_tomorrow() -> String:
+	var problems: Array[String] = []
+	var day: int = 6
+	var run: String = _at(float(day - 1), func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			return "The rover did not go in."
+		day = GameClock.get_day_index()
+		var data: Dictionary = PolarDepth.layout(SEED, 1, day)
+		var find: Dictionary = (data["finds"] as Array)[0]
+		_at_find(gs, data, find)
+		if not _took(gs.take_find(str(find["id"]), day, HOST)):
+			problems.append("The first find of the day was refused.")
+		if gs.take_find(str(find["id"]), day, HOST) == "":
+			problems.append("The same find was taken twice on one day.")
+		# The next morning: a new floor, a fresh warm pack, the same hands.
+		GameClock.elapsed_days = float(day)
+		gs.cold_since[HOST] = GameClock.elapsed_days
+		var tomorrow: int = GameClock.get_day_index()
+		if tomorrow != day + 1:
+			return "The clock did not move to the next day (%d)." % tomorrow
+		var next_data: Dictionary = PolarDepth.layout(SEED, 1, tomorrow)
+		var next_find: Dictionary = (next_data["finds"] as Array)[0]
+		_at_find(gs, next_data, next_find)
+		if not _took(gs.take_find(str(next_find["id"]), tomorrow, HOST)):
+			problems.append("A find the next day was refused.")
+		if not str(next_find["id"]) in ZoneDepth.taken_today(gs.finds_taken, ZONE, tomorrow):
+			problems.append("The next day's find was not recorded.")
+		if gs.take_find(str(next_find["id"]), tomorrow, HOST) == "":
+			problems.append("The next day's find was taken twice.")
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
 # --- The fields ----------------------------------------------------------------------
 
 func test_the_state_round_trips_syncs_to_a_guest_and_an_old_save_loads() -> String:
@@ -503,8 +617,10 @@ func test_the_state_round_trips_syncs_to_a_guest_and_an_old_save_loads() -> Stri
 		var find: Dictionary = (data["finds"] as Array)[0]
 		_at_find(host, data, find)
 		host.cold_since[HOST] = GameClock.elapsed_days
-		if host.take_find(str(find["id"]), day, HOST) != "":
+		if not _took(host.take_find(str(find["id"]), day, HOST)):
 			return "The find was refused."
+		if not str(find["id"]) in ZoneDepth.taken_today(host.finds_taken, ZONE, day):
+			return "The find was not recorded."
 		var saved: Dictionary = bytes_to_var(var_to_bytes(host.farm_to_dict()))
 		var back: GameStateScript = _state()
 		if back.farm_from_dict(saved) != "":

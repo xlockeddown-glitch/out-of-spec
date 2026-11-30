@@ -178,7 +178,7 @@ static func reward_text(kind: String) -> String:
 	if pay.has("credits"):
 		parts.append("%d credits" % int(pay["credits"]))
 	if kind == "core":
-		return "Took %s: into the cold box (or %s if it is full)." % [NAMES[kind], " and ".join(parts)]
+		return "Took %s. It goes in the cold box for OIRM (or pays %s if the box is full)." % [NAMES[kind], " and ".join(parts)]
 	return "Took %s: %s." % [NAMES.get(kind, kind), " and ".join(parts)]
 
 
