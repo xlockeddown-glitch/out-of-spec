@@ -8,6 +8,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const ZONE: String = "ice_caves"
 const GATE: String = "ice_caves_cores"
 
@@ -42,9 +43,13 @@ func _at_hatch(gs: GameStateScript) -> void:
 
 ## A day from `start_day` on with a deep core on depth 2, or -1.
 func _day_with_deep_core(start_day: int = 2) -> int:
+	return _day_with_kind("deep_core", start_day)
+
+
+func _day_with_kind(kind: String, start_day: int = 2) -> int:
 	for day: int in range(start_day, start_day + 40):
 		for find: Variant in IceDepth.layout(SEED, 2, day).get("finds", []):
-			if str((find as Dictionary).get("kind", "")) == "deep_core":
+			if str((find as Dictionary).get("kind", "")) == kind:
 				return day
 	return -1
 
@@ -139,6 +144,8 @@ func test_a_rover_saved_at_depth_2_is_held_at_depth_1_while_the_gate_is_shut() -
 	var data: Dictionary = gs.farm_to_dict()
 	var shut: GameStateScript = _state()
 	var problem: String = shut.farm_from_dict(data)
+	if problem == "" and shut.rover_depth != 2:
+		problem = "A level 40 save at depth 2 came back at depth %d." % shut.rover_depth
 	if problem == "":
 		# Same save, lab level lost: the load puts the rover back at depth 1.
 		data["lab_xp"] = 0
@@ -231,8 +238,9 @@ func test_a_deep_core_is_taken_once_a_day_and_held_apart() -> String:
 			problems.append("Taking a deep core paid on the spot.")
 		if not str(res["find"]["id"]) in ZoneDepth.taken_today(gs.finds_taken, ZONE, day):
 			problems.append("The find was not recorded under the Ice Caves.")
-		if gs.take_find(str(res["find"]["id"]), day, HOST) == "":
-			problems.append("A deep core was taken twice on one day.")
+		var again: String = gs.take_find(str(res["find"]["id"]), day, HOST)
+		if again == "" or again == GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY:
+			problems.append("A deep core was taken twice on one day: '%s'." % again)
 		if gs.deep_ice_cores_held != 1:
 			problems.append("The second take added a core.")
 		gs.free()
@@ -268,8 +276,8 @@ func test_a_deep_core_is_refused_while_the_gate_is_shut_and_a_full_box_sells_it(
 		var gs: GameStateScript = _state()
 		_at_level(gs, 20)
 		var res: Dictionary = _take_deep_core(gs, day)
-		if str(res.get("reply", "")) == "" or gs.deep_ice_cores_held != 0:
-			problems.append("A find below the gate was taken: '%s'." % str(res.get("reply", "")))
+		if str(res.get("reply", "")) != gs.ice_deep_problem() or gs.ice_deep_problem() == "" or gs.deep_ice_cores_held != 0:
+			problems.append("A find below the gate was not refused with the gate's words: '%s'." % str(res.get("reply", "")))
 		_at_level(gs, 35)
 		gs.deep_ice_cores_held = GameStateScript.ICE_CORES_CAP
 		var credits: int = gs.credits
@@ -383,3 +391,141 @@ func test_a_guest_gets_deep_ice_cores_held_on_join_and_on_update() -> String:
 
 func test_the_protocol_moved_with_the_new_synced_field() -> String:
 	return "" if CoopSession.PROTOCOL == 61 else "The protocol is %d, not 61." % CoopSession.PROTOCOL
+
+
+# --- Review additions -------------------------------------------------------------------
+
+func _commands(gs: GameStateScript) -> Node:
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	return commands
+
+
+func test_a_guest_is_held_to_the_gate_and_cannot_retake_the_hosts_deep_core() -> String:
+	var day: int = _day_with_deep_core()
+	if day < 0:
+		return "Could not find an Ice Caves depth 2 day with a deep core."
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1), func() -> String:
+		var gs: GameStateScript = _state()
+		var commands: Node = _commands(gs)
+		_at_level(gs, 34)
+		_at_hatch(gs)
+		gs.player_places["player_2"] = [ZONE, 1]
+		var shut: String = gs.ice_deep_problem()
+		var asked: Variant = commands.execute("player_2", &"change_depth", [2])
+		if shut == "" or asked != shut or gs.rover_depth != 1:
+			problems.append("A guest went through a shut hatch or got other words: '%s'." % str(asked))
+		# Below the gate, a guest at depth 2 (a rover held there) takes nothing.
+		var data: Dictionary = IceDepth.layout(SEED, 2, day)
+		var find: Dictionary = {}
+		for each: Dictionary in data["finds"]:
+			if str(each["kind"]) == "deep_core":
+				find = each
+				break
+		gs.rover_depth = 2
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
+		gs.player_places[HOST] = [ZONE, 2]
+		gs.player_places["player_2"] = [ZONE, 2]
+		var refused: Variant = commands.execute("player_2", &"take_find", [str(find["id"]), day])
+		if str(refused) != gs.ice_deep_problem() or gs.deep_ice_cores_held != 0:
+			problems.append("A guest took a deep core below level 35: '%s'." % str(refused))
+		# Open: the host takes it, then the guest cannot take the same core.
+		_at_level(gs, 35)
+		var host_reply: String = gs.take_find(str(find["id"]), day, HOST)
+		var guest_reply: Variant = commands.execute("player_2", &"take_find", [str(find["id"]), day])
+		if host_reply != GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY or str(guest_reply) == "" or str(guest_reply) == GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY or gs.deep_ice_cores_held != 1:
+			problems.append("The guest took the host's deep core again: '%s', held %d." % [str(guest_reply), gs.deep_ice_cores_held])
+		commands.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_a_deep_core_trip_in_flight_survives_the_save() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(4.0, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.drop_pod_present = true
+		gs.give_lab_xp(50000)
+		gs.deep_ice_cores_held = 1
+		gs.credits = 2000
+		var sent: Dictionary = gs.send_ice_core(HOST)
+		if not sent.get("ok", false):
+			gs.free()
+			return "send_ice_core failed: %s" % [sent]
+		var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		var back: GameStateScript = _state()
+		var loaded: String = back.farm_from_dict(data)
+		if loaded != "":
+			problems.append("The save with a trip in flight was refused: %s" % loaded)
+		elif back.oirm_trips.size() != 1 or str(back.oirm_trips[0].get("sample_kind", "")) != GameStateScript.DEEP_ICE_CORE_SAMPLE_KIND or not GameStateScript.is_sample_oirm_trip(back.oirm_trips[0]):
+			problems.append("The deep core trip did not come back: %s." % [back.oirm_trips])
+		else:
+			var credits: int = back.credits
+			back._receive_oirm_returns(int(sent["return_day"]))
+			if back.credits != credits + GameStateScript.DEEP_ICE_CORE_RETURN_CREDITS:
+				problems.append("The loaded trip paid %d CR, not the deep return." % (back.credits - credits))
+		back.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_a_plain_core_still_pays_the_plain_return_after_a_deep_one() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(4.0, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.drop_pod_present = true
+		gs.give_lab_xp(50000)
+		gs.ice_cores_held = 1
+		gs.deep_ice_cores_held = 1
+		gs.credits = 2000
+		var first: Dictionary = gs.send_ice_core(HOST)
+		gs._receive_oirm_returns(int(first.get("return_day", 0)))
+		GameClock.elapsed_days = 20.0
+		var second: Dictionary = gs.send_ice_core(HOST)
+		if not first.get("ok", false) or not second.get("ok", false) or gs.ice_cores_held != 0 or gs.deep_ice_cores_held != 0:
+			problems.append("Both cores were not sent: %s, %s." % [first, second])
+		var credits: int = gs.credits
+		var xp: int = gs.lab_xp
+		gs._receive_oirm_returns(int(second.get("return_day", 0)))
+		if gs.credits - credits != 140 or gs.lab_xp - xp != 80 or GameStateScript.ICE_CORE_RETURN_CREDITS != 140 or GameStateScript.ICE_CORE_RETURN_LAB_XP != 80:
+			problems.append("The plain core paid %d CR and %d XP, not 140 and 80." % [gs.credits - credits, gs.lab_xp - xp])
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_depth_2_minerals_and_probes_pay_the_deep_rewards() -> String:
+	var problems: Array[String] = []
+	for kind: String in ["mineral", "probe"]:
+		var day: int = _day_with_kind(kind)
+		if day < 0:
+			return "Could not find an Ice Caves depth 2 day with a %s." % kind
+		var deep_pay: Dictionary = IceDepth.DEEP_REWARDS[kind]
+		var shallow_pay: Dictionary = IceDepth.REWARDS[kind]
+		if deep_pay == shallow_pay:
+			problems.append("The deep %s pays the same as the shallow one." % kind)
+		var run: String = _at(float(day - 1), func() -> String:
+			var gs: GameStateScript = _state()
+			_at_level(gs, 35)
+			var data: Dictionary = IceDepth.layout(SEED, 2, day)
+			for find: Dictionary in data["finds"]:
+				if str(find["kind"]) != kind:
+					continue
+				gs.rover_zone = ZONE
+				gs.rover_depth = 2
+				gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
+				gs.player_places[HOST] = [ZONE, 2]
+				var credits: int = gs.credits
+				var ore: int = gs.crystal_ore
+				var reply: String = gs.take_find(str(find["id"]), day, HOST)
+				if gs.credits - credits != int(deep_pay.get("credits", 0)) or gs.crystal_ore - ore != int(deep_pay.get("crystal_ore", 0)):
+					problems.append("A depth 2 %s paid %d CR and %d ore (want %s): '%s'." % [kind, gs.credits - credits, gs.crystal_ore - ore, deep_pay, reply])
+				break
+			gs.free()
+			return "")
+		if run != "":
+			return run
+	return "\n".join(problems)
