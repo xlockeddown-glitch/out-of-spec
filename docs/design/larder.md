@@ -65,13 +65,13 @@ This is a proposal. It assumes a quest in `data/quests.json`, scope `farm`, give
 6. **Calibrate the Larder.** The robots' beds need three instruments (a gauge, a thermometer, a scale) checked against your own reference instruments, which you must bring calibrated. This is the metrology beat: you certify the greenhouse. Each one done is recorded on its own (§7), so progress survives a recall. The checks reuse the zone-calibration quests ("Window Dressing" style) [ASSUMPTION].
 7. **Release the colony.** A final interact, allowed once all three are calibrated, seeds the bed. **The crate is consumed here.** The robots start the schedule.
 8. **Flight home.** The recall at 02:00 still applies. If the beat is not done, the party is dropped home and the state stays (§7): the crate stays at the dock, and calibrations already done stay done. A recall between steps 5 and 7 costs only the trip, and the next visit resumes at the dock.
+9. **The first harvest.** After [PLACEHOLDER: 3 game days] the Larder sends a crate down. Collect it at the farm landing pad. That is the pay (§4).
+10. **The first export.** Lin and Kestrel ship certified silk with the crops on the same rocket. Project Sunsetting is cancelled in a phone line from Odalys. End of the story line.
 
 Failure states:
 
 - **No calibrated references.** The party arrives with reference instruments that are missing or out of calibration. Step 6 refuses with a phone line from Odalys naming what is missing; nothing is lost and the crate stays. [ASSUMPTION]
-- **Under level 60 through the soft gate, before Odalys calls.** The gate warns and lets the party in. The wing's bulkhead stays shut until the quest is at step 5, which only Odalys's call at lab 60 starts. So an early visit shows the sealed door and a log line, and changes no state. A player under 60 who runs the quest early (provisional way through, §3.2.1) is Question 7's business. [ASSUMPTION]
-9. **The first harvest.** After [PLACEHOLDER: 3 game days] the Larder sends a crate down. Collect it at the farm landing pad. That is the pay (§4).
-10. **The first export.** Lin and Kestrel ship certified silk with the crops on the same rocket. Project Sunsetting is cancelled in a phone line from Odalys. End of the story line.
+- **Under level 60 through the soft gate, before Odalys calls.** The gate warns and lets the party in. The wing's bulkhead stays shut until the quest is at step 5, which only Odalys's call at lab 60 starts. So an early visit shows the sealed door and a log line, and changes no state. A player under 60 who runs the quest early (provisional way through, `quests_levels_story.md` §3.2.1) is Question 7's business. [ASSUMPTION]
 
 Steps 2 to 7 are one trip or several, depending on Question 3. Steps 9 and 10 happen at the farm and need no zone.
 
@@ -118,7 +118,7 @@ New state, proposal level. All of it is farm-scoped.
 - The sealed crate is a `crate` stage in `larder_state` (`sealed`, `at_dock`, `consumed`) plus the colony count it holds. It is not a pack item, so it agrees with §6 and a guest leaving cannot lose it. The substrate pallet is part of the same crate and has no count of its own.
 - Calibration progress: `calibrated` (Array of the three instrument ids [PLACEHOLDER: `gauge`, `thermometer`, `scale`]) is in `larder_state`, so a 02:00 recall keeps partial progress.
 - `SaveGame.VERSION` stays 1. New fields load with defaults.
-- `CoopSession.PROTOCOL` goes from 60 to 61 [PLACEHOLDER], because guests need the new synced state and the new commands. `FarmSync.SHOWN_BY` gets `larder_state`. All of this lands in slice 44 (§8).
+- `CoopSession.PROTOCOL` goes from 60 to 61 [PLACEHOLDER], because guests need the new synced state and the crate commands. `FarmSync.SHOWN_BY` gets `larder_state`. All of this lands in slice 44 (§8). Slice 45 bumps it once more for the wing commands.
 - No new autoload. [ASSUMPTION]
 
 ## 8. Build plan
@@ -126,7 +126,7 @@ New state, proposal level. All of it is farm-scoped.
 Small slices. Each leaves the game playable.
 
 1. **Slice 44, the quest shell and the sync (no new zone).** `larder` quest in `data/quests.json` with steps that reuse existing checks (colony size, shuttle trip). `larder_state` (stage, crate, `calibrated`), `larder_dict_problem`, the sealed-crate state and its host commands (for example `larder_crate`), the `FarmSync.SHOWN_BY` entry, and the `CoopSession.PROTOCOL` bump 60 to 61, all in this slice so guests never see a half-synced state. Phone lines. A test that an old save loads. If Question 7 is a, flip `built: true` on the `larder` gate here; if 7 is c, leave it `built: false`. If Question 9 is a, this slice also fills the species climate numbers in `data/tarantula_species.json` [PLACEHOLDER]; if 9 is b, it does not.
-2. **Slice 45, the wing.** The Larder wing scene past deck 1, the sealed bulkhead, the dock, the three calibrations, the release interact, and the host commands for them (they use the state and sync from slice 44; no new protocol bump unless a new synced field is added).
+2. **Slice 45, the wing.** The Larder wing scene past deck 1, the sealed bulkhead, the dock, the three calibrations, the release interact, and the host commands for them (they use the state and sync from slice 44). New entries in `FarmCommands.ACTIONS` change the wire protocol, so this slice bumps `CoopSession.PROTOCOL` again (61 to 62 [PLACEHOLDER]).
 3. **Slice 46, the harvest and the export.** The harvest crate at the pad, the first-export sale, the Project Sunsetting call. If Question 3 picks a Phobos camp, that camp is its own slice before 45.
 
 Each slice follows the `oos-slice` pipeline. [ASSUMPTION] No new art is needed in slice 44.
@@ -156,7 +156,7 @@ Each slice follows the `oos-slice` pipeline. [ASSUMPTION] No new art is needed i
 5. **How big is the lab XP reward?**
    - a. About one level at 60, about 13 840 base XP (recommended: noticeable, not a skip; a quest's `lab_xp` is not multiplied by lab size, so it is about one level in any lab).
    - b. Half a level, about 6 920.
-   - c. Scale with lab size, so the reward is a fixed share of a level in any lab (a code change: quest rewards are not size-scaled today).
+   - c. Scale with lab size like work XP (x1 / x3 / x8), so a larger lab gets a bigger jump: about 1, 3 or 8 levels (a code change: quest rewards are not size-scaled today).
 
 6. **Does the Larder need the whole party?**
    - a. No. One player on site is enough; anyone can interact (recommended: it keeps the quest from stalling when someone is away).
