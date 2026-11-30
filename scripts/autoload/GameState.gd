@@ -484,7 +484,6 @@ var rover_lent: bool = false:
 		rover_lent = value and rover_zone != ""
 		if not rover_lent:
 			rover_lent_from = ""
-			_settle_orphaned_rover()
 		elif rover_lent_from == "":
 			rover_lent_from = ROVER
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
@@ -1512,6 +1511,7 @@ func farm_from_dict(data: Dictionary) -> String:
 ## farm_from_dict() without its check, and with no signal but the sensors' own:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
+	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
 	var fresh: Node = (get_script() as GDScript).new()
 	fresh.build_registry()
 	fresh._sync_robot_sensors(data.get("robots", {}))
@@ -1560,8 +1560,7 @@ func put_farm(data: Dictionary) -> void:
 		rover_lent_from = ""
 	elif rover_lent_from == "":
 		rover_lent_from = ROVER
-	_orphaned_rover = ""
-	if rover_lent and rover_lent_from != ROVER and not _rover_owner_present(rover_lent_from):
+	if not FarmCommands.guest and rover_lent and rover_lent_from != ROVER and not _rover_owner_present(rover_lent_from):
 		_orphaned_rover = rover_lent_from  # its owner left before this save: drop it when the trip ends
 	if not data.has("zones_unlocked") and _has_been_to_tunnels(data) and not zones_unlocked.has(TUNNELS_ZONE):
 		zones_unlocked.append(TUNNELS_ZONE)  # it has been in there
@@ -2558,8 +2557,8 @@ var _orphaned_rover: String = ""
 
 ## Drops the forgotten owner's rover once it is no longer lent.
 func _settle_orphaned_rover() -> void:
-	if _orphaned_rover == "" or (rover_lent and lent_rover() == _orphaned_rover):
-		return
+	if FarmCommands.guest or _orphaned_rover == "" or (rover_lent and lent_rover() == _orphaned_rover):
+		return  # the host drops it; guests get that by sync
 	if _rover_owner_present(_orphaned_rover):
 		_orphaned_rover = ""  # its owner came back: it is theirs again
 		return
@@ -2572,8 +2571,8 @@ func _settle_orphaned_rover() -> void:
 
 ## Whether `rover_id`'s owner is the host or a guest the farm still knows.
 func _rover_owner_present(rover_id: String) -> bool:
-	var owner: String = rover_owners.get(rover_id, "")
-	return owner == HOST_PLAYER_ID or owner in guest_ids.values()
+	var owner_id: String = rover_owners.get(rover_id, "")
+	return owner_id == HOST_PLAYER_ID or owner_id in guest_ids.values()
 
 
 ## So strangers can't fill the farm: the first guest who isn't in, and the skills

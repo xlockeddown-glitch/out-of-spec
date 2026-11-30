@@ -249,6 +249,32 @@ func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
 	return "; ".join(problems)
 
 
+func test_known_lender_save_load_keeps_their_rover() -> String:
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.next_player_number = 3  # player_2 is a real guest
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD)
+	gs.player_places[GUEST] = [ZonePresence.FARM, 0]
+	var problems: Array[String] = []
+	_at(12.0, func() -> void:
+		var err: String = gs.move_rover(true, GUEST)
+		if err != "":
+			problems.append("Lend failed: %s" % err))
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	var back: GameStateScript = _state()
+	back._orphaned_rover = "rover_stale"  # a mark left from this session must not carry over
+	var err_load: String = back.farm_from_dict(saved)
+	if err_load != "":
+		problems.append("Mid-trip save with the lender still known must load: %s" % err_load)
+	if back._orphaned_rover != "":
+		problems.append("A lender still known to the farm is not orphaned, got %s." % back._orphaned_rover)
+	back.bring_rover_home()
+	if back.rover_owners.get(guest_rover, "") != GUEST or not back.rover_transforms.has(guest_rover):
+		problems.append("The known lender keeps their rover when the loaded trip ends.")
+	return "; ".join(problems)
+
+
 func test_bad_rover_lent_from_values_are_refused_on_load() -> String:
 	var gs: GameStateScript = _state()
 	gs.rover_zone = ZoneDepth.ZONE
