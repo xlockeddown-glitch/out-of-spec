@@ -481,9 +481,12 @@ var rover_place_scope: String = ""
 
 var rover_lent: bool = false:
 	set(value):
+		var was_lent: bool = rover_lent
 		rover_lent = value and rover_zone != ""
 		if not rover_lent:
 			rover_lent_from = ""
+			if was_lent and not _putting_farm:
+				_settle_orphaned_rover()  # every way a trip ends: a forgotten owner's rover goes
 		elif rover_lent_from == "":
 			rover_lent_from = ROVER
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
@@ -932,7 +935,7 @@ const NOT_SAVED: Array[String] = [
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
@@ -1511,6 +1514,7 @@ func farm_from_dict(data: Dictionary) -> String:
 ## farm_from_dict() without its check, and with no signal but the sensors' own:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
+	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
 	var fresh: Node = (get_script() as GDScript).new()
 	fresh.build_registry()
@@ -1616,6 +1620,7 @@ func put_farm(data: Dictionary) -> void:
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
 		_keep_open_gates()
+	_putting_farm = false
 
 
 func get_sensor(instrument_id: String) -> DriftingSensor:
@@ -2553,6 +2558,8 @@ func _take_guest_record(player_id: String, record: Dictionary) -> void:
 ## A lent farm rover whose owner was forgotten mid-trip: kept registered until the trip ends
 ## (so the trip can park it and a save made meanwhile stays valid), then dropped. Not saved.
 var _orphaned_rover: String = ""
+## True while put_farm runs, so loading a not-lent save never counts as a trip ending.
+var _putting_farm: bool = false
 
 
 ## Drops the forgotten owner's rover once it is no longer lent.

@@ -267,11 +267,82 @@ func test_known_lender_save_load_keeps_their_rover() -> String:
 	var err_load: String = back.farm_from_dict(saved)
 	if err_load != "":
 		problems.append("Mid-trip save with the lender still known must load: %s" % err_load)
+	if not back.rover_lent or back.lent_rover() != guest_rover:
+		problems.append("The loaded farm must still have the guest's rover lent, got %s." % back.lent_rover())
 	if back._orphaned_rover != "":
 		problems.append("A lender still known to the farm is not orphaned, got %s." % back._orphaned_rover)
 	back.bring_rover_home()
+	if back.rover_lent:
+		problems.append("The trip must end when the rover is brought home.")
 	if back.rover_owners.get(guest_rover, "") != GUEST or not back.rover_transforms.has(guest_rover):
 		problems.append("The known lender keeps their rover when the loaded trip ends.")
+	back.free()
+	gs.free()
+	return "; ".join(problems)
+
+
+func test_not_lent_save_over_a_marked_rover_keeps_it() -> String:
+	# The saved farm has the guest's rover at home, owner known; this session had marked
+	# that same rover to drop. Loading must neither drop it nor carry the mark over.
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.next_player_number = 3
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD)
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	var back: GameStateScript = _state()
+	back.ensure_player_rover(GUEST)
+	back.rover_zone = GameState.TUNNELS_ZONE
+	back.rover_lent_from = guest_rover
+	back.rover_lent = true
+	back._orphaned_rover = guest_rover
+	var problems: Array[String] = []
+	var err_load: String = back.farm_from_dict(saved)
+	if err_load != "":
+		problems.append("The not-lent save must load: %s" % err_load)
+	if back._orphaned_rover != "":
+		problems.append("The session's mark must not survive the load, got %s." % back._orphaned_rover)
+	if back.rover_owners.get(guest_rover, "") != GUEST or not back.rover_transforms.has(guest_rover):
+		problems.append("Loading must not drop the saved farm's guest rover.")
+	back.bring_rover_home()
+	if back.rover_owners.get(guest_rover, "") != GUEST:
+		problems.append("A later trip end must not drop it either.")
+	back.free()
+	gs.free()
+	return "; ".join(problems)
+
+
+func test_orphan_dropped_on_every_way_a_trip_ends() -> String:
+	var problems: Array[String] = []
+	for way: String in ["drive_back", "continue_on_farm"]:
+		var gs: GameStateScript = _state()
+		var guest_rover: String = gs.ensure_player_rover(GUEST)
+		gs.guest_ids["hashed_guest"] = GUEST
+		gs.next_player_number = 3
+		gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD)
+		gs.player_places[GUEST] = [ZonePresence.FARM, 0]
+		_at(12.0, func() -> void:
+			var err: String = gs.move_rover(true, GUEST)
+			if err != "":
+				problems.append("%s: lend failed: %s" % [way, err]))
+		var players: Array[String] = [HOST]
+		gs._forget_a_guest(players)
+		if gs._orphaned_rover != guest_rover:
+			problems.append("%s: the forgotten lender's rover must be marked." % way)
+		if way == "drive_back":
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
+			gs.player_places[HOST] = [GameState.TUNNELS_ZONE, 0]
+			_at(12.0, func() -> void:
+				var err_out: String = gs.move_rover(false, HOST)
+				if err_out != "":
+					problems.append("drive_back: return failed: %s" % err_out))
+		else:
+			gs.rover_in_tunnels = false  # what continuing a farm save on the farm does
+		if gs.rover_lent:
+			problems.append("%s: the trip must be over." % way)
+		if gs.rover_owners.has(guest_rover) or gs.rover_transforms.has(guest_rover) or gs._orphaned_rover != "":
+			problems.append("%s: the forgotten lender's rover must go when the trip ends." % way)
+		gs.free()
 	return "; ".join(problems)
 
 
