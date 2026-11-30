@@ -356,7 +356,7 @@ Ryan chose all three: far Mars sites, the asteroid belt and the outer moons (dec
 |---|---|---|---|---|
 | **Valles Marineris** | 50 to 62 | A canyon system; layered rock on both walls | Wind, long drives, thin air | Old sediment samples, layered rock |
 | **Olympus Mons caves** | 55 to 70 | Lava tubes at a larger scale, a cousin of the Lava Tubes | Heat, scale, getting lost | Mineral veins, big skylights |
-| **Polar caps** | 60 to 72 | The cap itself: spiral troughs, layered ice | Cold, white-out | Ice cores of old climate |
+| **Polar caps** | 60 to 72 | The cap itself: spiral troughs, layered ice | Cold, white-out | Ice cores of old climate. Built, slice 44 (hub and depth 1) |
 | **Asteroid belt** | 70 to 85 | A mining outpost between rocks; a different calibration problem (almost no gravity) | Drift in the real sense, vacuum, debris | Metal samples, a spider farm in a tin can [ASSUMPTION] |
 | **Outer moons** (Europa/Ganymede-style ice) | 85 to 99 | Ice shells over oceans, radiation, a long way from home | Radiation, cold, a long trip home | A prestige tarantula and a prestige standard [PLACEHOLDER] |
 

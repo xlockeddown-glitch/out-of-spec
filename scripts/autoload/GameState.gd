@@ -455,7 +455,7 @@ var rover_zone: String = "":
 		rover_zone = value
 		# Depth is only below the Lava Tubes: it goes when the rover really leaves them
 		# (setting the same zone again, as a load does, keeps it).
-		if value != old and value != TUNNELS_ZONE and value != AquiferDepth.ZONE and value != MineDepth.ZONE and value != IceDepth.ZONE and value != VallesDepth.ZONE and value != OlympusDepth.ZONE:
+		if value != old and value != TUNNELS_ZONE and value != AquiferDepth.ZONE and value != MineDepth.ZONE and value != IceDepth.ZONE and value != VallesDepth.ZONE and value != OlympusDepth.ZONE and value != PolarDepth.ZONE:
 			rover_depth = 0
 		if value != old:
 			zone_heat_trip = false  # a heat trip is one rover trip: every way the rover leaves or arrives ends it
@@ -525,6 +525,8 @@ const ICE_TRIGGER_SIZE: Vector3 = Vector3(5.0, 3.0, 3.0)
 const VALLES_PAD: Vector3 = Vector3(76.0, 0.0, 16.0)
 ## Where the farm's rover goes up into the Olympus Mons caves: a track at the map's south edge [PLACEHOLDER].
 const OLYMPUS_PAD: Vector3 = Vector3(52.0, 0.0, 76.0)
+## Where the farm's rover goes onto the Polar Caps: a track at the map's west edge [PLACEHOLDER].
+const POLAR_PAD: Vector3 = Vector3(-76.0, 0.0, 28.0)
 ## Host: where each player is, as player id -> [place, depth] (ZonePresence). A
 ## player not in it is on the farm. Not saved: a loaded farm has everyone on the
 ## farm. A guest holds the host's copy, from the clock (FarmSync).
@@ -1103,7 +1105,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var depth: Variant = data.get("rover_depth", 0)
 	if depth is int and (depth < 0 or depth > ZoneDepth.max_depth_of(str(data.get("rover_zone", TUNNELS_ZONE)))):
 		return "'rover_depth' is out of range."
-	if depth is int and depth > 0 and not data.get("rover_zone", "") in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
+	if depth is int and depth > 0 and not data.get("rover_zone", "") in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "'rover_depth' is set for a rover that is not in a zone with depths."
 	if data.has("rover_lent") and not data["rover_lent"] is bool:
 		return "'rover_lent' is not a yes or no."
@@ -6184,6 +6186,7 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	var ice: bool = rover_zone == IceDepth.ZONE
 	var valles: bool = rover_zone == VallesDepth.ZONE
 	var olympus: bool = rover_zone == OlympusDepth.ZONE
+	var polar: bool = rover_zone == PolarDepth.ZONE
 	if target_depth < 0 or target_depth > ZoneDepth.max_depth_of(rover_zone) or absi(target_depth - rover_depth) != 1:
 		return "There is no way there from here."
 	var going_down: bool = target_depth > rover_depth
@@ -6195,14 +6198,14 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 		reason = ice_deep_problem()
 		if reason != "":
 			return reason
-	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else ZoneDepth.descent_position(0)))))
+	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0))))))
 	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
 	reason = _rover_reach_problem(there, rover_zone)
 	if reason != "":
 		return reason
 	var pose: Transform3D = ZoneDepth.arrival_pose(target_depth, going_down, false)
-	if (aquifer or mine or ice or valles or olympus) and not going_down and target_depth == 0:
+	if (aquifer or mine or ice or valles or olympus or polar) and not going_down and target_depth == 0:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
 	_move_rover_to(target_depth, pose)
 	return ""
@@ -6288,7 +6291,7 @@ func lava_deep_problem() -> String:
 ## second after the rover stops): the host and solo player, or a player who is in the
 ## tunnels at the rover's depth; or, while someone drives, that player. Returns "" or why.
 func _rover_trip_problem(player_id: String) -> String:
-	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
+	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
 		return "The rover is not in a zone."
 	var driver: String = CoopRovers.driver(TUNNEL_ROVER)
 	if driver == "":
@@ -6557,6 +6560,11 @@ func move_rover_olympus(into: bool, player_id: String = "") -> String:
 	return _move_rover(OlympusDepth.ZONE, into, player_id)
 
 
+## Host: the same for the Polar Caps' track at the west edge. No key (soft gate).
+func move_rover_polar(into: bool, player_id: String = "") -> String:
+	return _move_rover(PolarDepth.ZONE, into, player_id)
+
+
 ## Host: the player leaves a marker where the rover stands on the depth they are on, so the field
 ## phone can point them back to the skylight there [PLACEHOLDER: one marker per player per depth per
 ## day]. `player_id` is filled in from the connection. Returns "" or why not.
@@ -6595,6 +6603,8 @@ func _mouth_of(zone: String) -> Vector3:
 		return VALLES_PAD
 	if zone == OlympusDepth.ZONE:
 		return OLYMPUS_PAD
+	if zone == PolarDepth.ZONE:
+		return POLAR_PAD
 	if zone == AquiferDepth.ZONE:
 		return AQUIFER_PAD
 	if zone == MineDepth.ZONE:
@@ -6643,7 +6653,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		if not zones_unlocked.has(zone):
 			_charge_first_drive(zone)
 			zones_unlocked.append(zone)  # the first real visit opens it to the console
-		if zone in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE] and who != MANAGER_ID:
+		if zone in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] and who != MANAGER_ID:
 			var visited: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(REACHED_PREFIX + zone, { "count": 0, "xp": 0 })
 			visited["count"] = int(visited["count"]) + 1
 	rover_zone = zone if into_tunnels else ""
@@ -6704,7 +6714,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		rover_epoch += 1
 	_in_transit.erase(player_id)
 	_set_place(player_id, zone_id, rover_depth)
-	if zone_id in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE] and _player(player_id) != MANAGER_ID:
+	if zone_id in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] and _player(player_id) != MANAGER_ID:
 		var visited_ft: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(REACHED_PREFIX + zone_id, { "count": 0, "xp": 0 })
 		visited_ft["count"] = int(visited_ft["count"]) + 1
 	_trip_players[player_id] = true
@@ -8181,12 +8191,13 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
 		return "That was yesterday's floor. Look again."
-	var zone: String = rover_zone if rover_zone in [AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE] else ZoneDepth.ZONE
+	var zone: String = rover_zone if rover_zone in [AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] else ZoneDepth.ZONE
 	var aquifer: bool = zone == AquiferDepth.ZONE
 	var mine: bool = zone == MineDepth.ZONE
 	var ice: bool = zone == IceDepth.ZONE
 	var valles: bool = zone == VallesDepth.ZONE
 	var olympus: bool = zone == OlympusDepth.ZONE
+	var polar: bool = zone == PolarDepth.ZONE
 	finds_taken = ZoneDepth.prune(finds_taken, day)
 	pools_drained = ZoneDepth.prune(pools_drained, day)
 	valves_shut = ZoneDepth.prune(valves_shut, day)
@@ -8203,6 +8214,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		today = VallesDepth.layout(world_seed, rover_depth, day)
 	elif olympus:
 		today = OlympusDepth.layout(world_seed, rover_depth, day)
+	elif polar:
+		today = PolarDepth.layout(world_seed, rover_depth, day)
 	else:
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day)
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
@@ -8237,13 +8250,15 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		return reason
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
-	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else ZoneDepth.reward(kind, rover_depth)))))
+	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	var reply: String = ""
 	if ice and kind == "core":
 		reply = _take_ice_core(pay, _player(player_id))
 	elif ice and kind == "deep_core":
 		reply = _take_deep_ice_core(pay, _player(player_id))
+	elif polar and PolarDepth.is_core(kind):
+		reply = _take_ice_core(pay, _player(player_id))  # an old-climate core is an ice core: the same stock
 	else:
 		if pay.has("crystal_ore"):
 			crystal_ore += int(pay["crystal_ore"])

@@ -3057,3 +3057,16 @@ Ryan's gate row `ice_caves_cores` (lab level 35 [PLACEHOLDER]) is now built.
 - **Phone and bench:** the Cal Bench send-core button counts both kinds ("Send an ice core (N held, M deep)").
 - **Left out:** no lift from depth 2, no deeper depths, no new art. Vance's `a_core_to_certify` is still gated at lab level 12.
 - **Tests:** `tests/test_ice_deep.gd` (gate shut, open at 35, open through `lab_gates_kept`, layout deterministic and clear, once a day, sending pays, save round-trip, bad values, guest sync); `tests/test_lab_gates.gd` now lists `ice_caves_cores` as built.
+
+## 2026-11-30: Polar Caps hub and depth 1 (slice 44, the third far site)
+
+The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in layered ice and one depth below. Every number is a [PLACEHOLDER].
+
+- **Entrance:** a polar track at the farm's west edge (`GameState.POLAR_PAD`), a long first drive (4 game hours, refused if it would end after closing), then fast travel. The hub is never hard-gated: a lab level under 60 warns. `lab_gates` row `polar_caps_hub` (60, warning, built).
+- **Hub and depth:** `PolarDepth` (pure rules), `PolarHub`, `PolarLook`, `PolarRock`, `scenes/polar_caps.tscn`. The hub is a spiral of two-cell troughs, a notice board and a core rack at the centre. Depth 1 is three flat ice halls joined by a trunk and crevasses, two finds a hall, same seed and day give the same floor.
+- **Finds:** old-climate ice cores (the Ice Caves' cold box, `ice_cores_held`, credits only when it is full), dust layer samples and air-bubble samples. Once a day each, host-run through `take_find`.
+- **Cold:** the shared `cold_since` stamp, read through `cold_of` (`ZoneExposure`), 12 % an hour. A spent pack refuses finds. There is no trip ledger or loss on overload, as Olympus has; leaving and coming back within 45 minutes keeps the cold.
+- **White-out:** a pure function of the world seed and the shared clock (`PolarDepth.whiteout_active`), so every PC agrees. Fog on, finds beyond 6 m are not drawn; they can still be taken. No saved or synced state.
+- **Co-op:** one new host command, `move_rover_polar`, in `FarmCommands.ACTIONS`. `CoopSession.PROTOCOL` 61 -> 62; every test pin moved. No new saved fields.
+- **Left out:** no heater, markers, deeper depths, quest or art. The pad location and the look are placeholders.
+- **Tests:** `tests/test_polar_caps.gd`; `test_lab_gates`, `test_zone_warning` and `test_zone_presence` know the zone.

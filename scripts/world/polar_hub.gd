@@ -1,0 +1,250 @@
+class_name PolarHub
+extends "res://scripts/basalt_tunnels.gd"
+## The Polar Caps' scene (the third far site): the tunnels' scene with a hub of spiral troughs cut
+## in layered ice (a core rack at the centre, ice spires, a notice board, the way down) and one
+## depth below (layered-ice halls and old-climate ice cores to find). Built in code from primitives
+## (PolarLook); the rules are PolarDepth's and the host's. The cold is told on the HUD; it is
+## GameState's (`cold_since`, read through `cold_of`). The white-out is a pure function of the seed
+## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
+
+const SIGN: String = "sign"
+## Cells of the hub's troughs the ice spires stand in, with their heights in metres
+## [PLACEHOLDER]. None is on the stem (columns 10 to 12), the sign or the core rack.
+const SPIRES: Array = [
+	[Vector2i(2, 2), 3.4], [Vector2i(20, 2), 3.0], [Vector2i(6, 5), 2.6], [Vector2i(21, 8), 3.2],
+	[Vector2i(6, 8), 2.8], [Vector2i(2, 11), 3.6], [Vector2i(19, 11), 2.4],
+]
+## Ice layers standing in the spiral, off the walk: [cell, footprint, height] [PLACEHOLDER].
+const LAYERS: Array = [
+	[Vector2i(14, 4), Vector2(2.0, 2.0), 2.2],
+	[Vector2i(12, 8), Vector2(2.6, 2.0), 1.8],
+]
+
+## The cold reading last told, in steps of COLD_STEP percent, and whether it was past the warning.
+const COLD_STEP: int = 10
+var _told_cold_step: int = -1
+var _told_warn: bool = false
+var _whiteout_on: bool = false
+var _environment: Environment
+var _decor: Node3D
+
+
+func _zone_id() -> String:
+	return PolarDepth.ZONE
+
+
+func _build_zone() -> void:
+	_below = ZoneDepth.local_depth > 0 and not ZoneDepth.local_layout.is_empty()
+	_built_depth = ZoneDepth.local_depth if _below else 0
+	_built_day = GameClock.get_day_index()
+	GameClock.day_started.connect(_on_new_day)
+	_depth_props = ZoneDepthProps.new()
+	_rover.get_parent().add_child(_depth_props)
+	_decor = Node3D.new()
+	_decor.name = "PolarDecor"
+	_rover.get_parent().add_child(_decor)
+	_build_whiteout()
+	if _below:
+		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		if _built_depth < PolarDepth.MAX_DEPTH:
+			_depth_props.build_hatch(_built_depth)
+		GameState.finds_changed.connect(_on_finds_changed)
+		_build_depth_decor()
+	else:
+		_depth_props.build_hatch()
+		_draw_sign()
+		_build_hub_decor()
+
+
+## The spiral's dressing: ice spires in the troughs, two stacks of layered ice, the core rack at
+## the centre and a drift by the hatch (visual only, zero collision, the stem stays clear)
+## [PLACEHOLDER].
+func _build_hub_decor() -> void:
+	var grid: PackedStringArray = PolarDepth.hub_grid()
+	var salt: int = 0
+	for entry: Array in SPIRES:
+		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt)
+		salt += 3
+	for entry: Array in LAYERS:
+		PolarLook.add_ice_layers(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], entry[2], salt)
+		salt += 3
+	PolarLook.add_core_rack(_decor, PolarDepth.centre_position())
+	var hatch: Vector3 = PolarDepth.hatch_position()
+	PolarLook.add_snow_drift(_decor, Vector3(hatch.x + 2.4, 0.0, hatch.z + 1.0), 1.1)
+
+
+## Depth 1's dressing: a spire in each hall and a drift by the trunk (visual only).
+func _build_depth_decor() -> void:
+	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
+	var salt: int = 40
+	for room: Rect2i in ZoneDepth.local_layout.get("rooms", []):
+		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, room.position), 2.6, salt)
+		salt += 3
+	PolarLook.add_snow_drift(_decor, TunnelRock.at_in(grid, Vector2i(9, 17)), 1.2)
+
+
+## The white-out's fog: this scene's own copy of the environment (the shared one is never
+## touched), switched on and off by the synced clock.
+func _build_whiteout() -> void:
+	var holder := get_node_or_null("WorldView/WorldViewport/World/WorldEnvironment") as WorldEnvironment
+	if holder == null or holder.environment == null:
+		return
+	_environment = holder.environment.duplicate() as Environment
+	holder.environment = _environment
+	_whiteout_on = PolarDepth.whiteout_active(GameState.world_seed, GameClock.elapsed_days)
+	if _whiteout_on:
+		_set_fog(true)
+
+
+func _set_fog(on: bool) -> void:
+	if _environment == null:
+		return
+	_environment.fog_enabled = on
+	_environment.fog_light_color = PolarLook.SNOW_WHITE
+	_environment.fog_density = PolarDepth.FOG_DENSITY
+
+
+## Fog by the synced clock and the seed (a pure function: every PC agrees); finds beyond
+## PolarDepth.SEE_FINDS_M are not drawn while it lasts. Props that are not finds are never
+## touched, so the hatch and the way out stay in view. A log line when it starts and ends.
+func _watch_whiteout() -> void:
+	var on: bool = PolarDepth.whiteout_active(GameState.world_seed, GameClock.elapsed_days)
+	if on != _whiteout_on:
+		_whiteout_on = on
+		_set_fog(on)
+		_hud.push_log(PolarDepth.WORDS["in" if on else "out"])
+		if not on and _below:
+			_depth_props.show_taken(_taken_today())
+	if on and _below:
+		_hide_far_finds()
+
+
+func _hide_far_finds() -> void:
+	var taken: Array = _taken_today()
+	for find: Variant in ZoneDepth.local_layout.get("finds", []):
+		var id: String = str((find as Dictionary)["id"])
+		var node: Node3D = _depth_props.find_node(id)
+		if node != null:
+			var distance: float = node.global_position.distance_to(_rover.global_position)
+			node.visible = not id in taken and PolarDepth.shown_in_whiteout(true, distance)
+
+
+## The notice board with a snow cap and the cap's notices [PLACEHOLDER].
+func _draw_sign() -> void:
+	var board: Node3D = LavaHubProps.board_node("NOTICE BOARD")
+	board.name = "NoticeSign"
+	board.position = PolarDepth.sign_position()
+	_depth_props.add_child(board)
+	PolarLook.add_sign_trim(board)
+
+
+func _process(_delta: float) -> void:
+	_resync_depth()
+	_hud.set_clock(GameClock.format_now())
+	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+	_in_reach = false  # no Sentinel here
+	_hub_near = _polar_near() if _rover.away_text() == "" else {}
+	_tell_hub()
+	_tell_cold()
+	_watch_whiteout()
+
+
+## The way down or the sign at the hub; below, the way further down or the nearest find: or {}.
+func _polar_near() -> Dictionary:
+	var at: Vector3 = _rover.global_position
+	if _below:
+		if _built_depth < PolarDepth.MAX_DEPTH and ZoneDepth.near_descent(at, _built_depth):
+			return { "kind": HATCH, "id": "" }
+		return _nearest_find()
+	if PolarDepth.near_hatch(at):
+		return { "kind": HATCH, "id": "" }
+	if PolarDepth.near_sign(at):
+		return { "kind": SIGN, "id": "" }
+	return {}
+
+
+## The pack's warmth, told in the log when the player comes in, every COLD_STEP percent, and when
+## it crosses (or comes back under) the warning.
+func _tell_cold() -> void:
+	var used: float = GameState.cold_of(GameState.local_player_id)
+	var step: int = int(used) / COLD_STEP
+	var warn: bool = used >= PolarDepth.COLD_WARN
+	if step == _told_cold_step and warn == _told_warn:
+		return
+	var first: bool = _told_cold_step < 0
+	_told_cold_step = step
+	_told_warn = warn
+	if first and used <= 0.0:
+		return
+	_hud.push_log("COLD: " + PolarDepth.cold_text(used))
+
+
+func _tell_hub() -> void:
+	var key: String = "%s:%s" % [_hub_near.get("kind", ""), _hub_near.get("id", "")] if not _hub_near.is_empty() else ""
+	if key == _told_hub:
+		return
+	_told_hub = key
+	match _hub_near.get("kind", ""):
+		HATCH:
+			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down.")
+		FIND:
+			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		SIGN:
+			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+
+
+func _use_hub(target: Dictionary) -> void:
+	match target["kind"]:
+		SIGN:
+			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
+					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):
+				_hud.push_log(line)
+		_:
+			super._use_hub(target)
+
+
+func _taken_today() -> Array:
+	return ZoneDepth.taken_today(GameState.finds_taken, PolarDepth.ZONE, GameClock.get_day_index())
+
+
+func _use_find(find_id: String) -> void:
+	var problem: String = await FarmCommands.request(&"take_find", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_hud.push_log("FIND: " + problem)
+		return
+	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
+	_hud.push_log("FIND: " + PolarDepth.reward_text(str(find.get("kind", ""))))
+
+
+func _on_rover_entered_exit() -> void:
+	_hud.push_log(("WAY UP: press " + Controls.prompt(&"interact") + " to go up.") if _below else "POLAR TRACK: press " + Controls.prompt(&"interact") + " to drive down to the farm.")
+
+
+## Takes the rover out onto the polar track and goes with it.
+func _leave_tunnels() -> void:
+	if _moving:
+		return
+	_moving = true
+	if not GameState.rover_lent:
+		# A field rover (the dome console's): the way home is the dome.
+		var left: String = await FarmCommands.request(&"leave_zone")
+		if not is_inside_tree():
+			return
+		if left != "":
+			_moving = false
+			_hud.push_log("POLAR TRACK: " + left)
+			return
+		SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
+		SceneSwitcher.go_to(SceneSwitcher.DOME_SCENE)
+		return
+	var problem: String = await FarmCommands.request(&"move_rover_polar", [false])
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_moving = false
+		_hud.push_log("POLAR TRACK: " + problem)
+		return
+	_move_granted = true
+	_on_rover_place_changed()
