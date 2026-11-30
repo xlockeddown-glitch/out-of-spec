@@ -2,6 +2,10 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-30: The Larder design proposal (docs/larder-design)
+
+Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. **Nothing is decided until Ryan answers.** No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
+
 ## 2026-11-28: OIRM master audit and intrinsic silk standard (feat/master-audit)
 
 Slice 34. Every number, rule tweak, and line of text below is a [PLACEHOLDER].
