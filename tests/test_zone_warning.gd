@@ -97,7 +97,7 @@ func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
 	var built_rows: Array[String] = [
 		"lava_tubes_warning", "aquifer_hub", "lava_tubes_deep", "colony_mine_hub",
 		"aquifer_deep", "ice_caves_hub", "shuttle_license", "mine_deep",
-		"deimos_hub", "expedition_permit",
+		"deimos_hub", "expedition_permit", "ice_caves_cores",
 	]
 	var seen: int = 0
 	var gs: GameState = preload("res://scripts/autoload/GameState.gd").new()

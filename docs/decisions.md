@@ -3043,3 +3043,17 @@ Ryan's decision: a crew vehicle that carries more than one person (not a rider t
 - **[PLACEHOLDER]:** `CREW_SEATS = 3`, `SEAT_OFFSETS` (`(±0.65, 0.9, 0.45)`, `(0.0, 0.9, 1.15)`).
 - **[KNOWN LIMITS]:** Passengers on zone trips (passengers are dropped on foot when a farm rover leaves for a zone); a rider trailer; seat-specific animations (passengers use the idle standing `WalkerModel` pose at their seat offset).
 - **Tests:** `tests/test_crew_seats.gd` (plus protocol pin updates from 59 to 60).
+
+## 2026-11-30: Ice Caves depth 2 and deep ice cores
+
+Ryan's gate row `ice_caves_cores` (lab level 35 [PLACEHOLDER]) is now built.
+
+- **The way down:** a hatch at depth 1, at the trunk's hatch cell (11, 13) like the Lava tubes, goes down to depth 2. `GameState.ice_deep_problem()` returns "" or plain words ("The way below depth 1 is shut. Depth 2 needs lab level 35 (the lab is level N)."), from `lab_gate_problem("ice_caves_cores")`, so `lab_gates_kept` opens it too. `change_depth` (the host) refuses with that line and the player does not move; the hatch prompt shows it as "WAY DOWN: ...". `take_find` and a rover loaded below depth 1 are held by the same check (`_hold_deep_rover` drops it to depth 1).
+- **Layout:** `IceDepth.layout(depth)` at depth 2 is drawn from the same integer hash as depth 1 (deterministic for a farm seed), with three rooms joined by passages and the trunk hatch cell and the way up (start and up cells) always clear. It reuses the zone-wide cold rules (`IceSlick` keeps the hatch cell off the skid targets). One depth, no lift [PLACEHOLDER]. `IceDepth.MAX_DEPTH` is 2.
+- **Deep ice cores:** `deep_core` finds at depth 2 (`finds_taken`, once a day each, host-authoritative through `take_find`). A deep core is held apart in `deep_ice_cores_held` (same cap as ice cores, `ICE_CORES_CAP`; when full it sells for 30 CR [PLACEHOLDER]). `send_ice_core` sends a deep core first, with sample kind `deep_ice_core`; it pays 320 CR and 200 lab XP on return [PLACEHOLDER] (a plain core pays 80 XP and its old credits). Depth 2 also holds minerals (2 crystal ore and 12 CR [PLACEHOLDER]) and a probe (48 CR [PLACEHOLDER]).
+- **Old saves:** no migration. An old save could not reach depth 2, so it holds no depth 2 find ids and `deep_ice_cores_held` loads as 0 when missing. `SaveGame.VERSION` stays 1.
+- **New saved field:** `deep_ice_cores_held` (in `SAVED_LATER`; load rejects a value under 0 or over `ICE_CORES_CAP`; in the `oirm_changed` sync group, so guests see it).
+- **Protocol:** `CoopSession.PROTOCOL` 60 -> 61 for the new synced field; every test pin is updated.
+- **Phone and bench:** the Cal Bench send-core button counts both kinds ("Send an ice core (N held, M deep)").
+- **Left out:** no lift from depth 2, no deeper depths, no new art. Vance's `a_core_to_certify` is still gated at lab level 12.
+- **Tests:** `tests/test_ice_deep.gd` (gate shut, open at 35, open through `lab_gates_kept`, layout deterministic and clear, once a day, sending pays, save round-trip, bad values, guest sync); `tests/test_lab_gates.gd` now lists `ice_caves_cores` as built.

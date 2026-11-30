@@ -387,6 +387,9 @@ var at_oirm: Dictionary = {}
 var oirm_trips: Array[Dictionary] = []
 ## Layered ice cores in the cold box waiting for an OIRM trip (saved, synced).
 var ice_cores_held: int = 0
+## Deep ice cores (Ice Caves depth 2) in the cold box, held apart: they pay more on return
+## (saved, synced).
+var deep_ice_cores_held: int = 0
 ## Unit id -> day a recall made its calibration suspect. A traceable
 ## recalibration clears it; Vance fines what is left at the audit.
 var suspect_units: Dictionary = {}
@@ -919,7 +922,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1002,6 +1005,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return IceDepth.cold_problem(data["cold_since"])
 	if data.has("ice_cores_held") and (int(data["ice_cores_held"]) < 0 or int(data["ice_cores_held"]) > ICE_CORES_CAP):
 		return "'ice_cores_held' is out of range."
+	if data.has("deep_ice_cores_held") and (int(data["deep_ice_cores_held"]) < 0 or int(data["deep_ice_cores_held"]) > ICE_CORES_CAP):
+		return "'deep_ice_cores_held' is out of range."
 	if data.has("last_interlock_override_day") and int(data["last_interlock_override_day"]) < -1:
 		return "'last_interlock_override_day' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
@@ -5391,8 +5396,12 @@ const ICE_CORE_OIRM_FEE: int = 50
 ## Credits and lab XP paid when an ice core returns certified from OIRM [PLACEHOLDER].
 const ICE_CORE_RETURN_CREDITS: int = 140
 const ICE_CORE_RETURN_LAB_XP: int = 80
+## The same for a deep ice core from Ice Caves depth 2 [PLACEHOLDER].
+const DEEP_ICE_CORE_RETURN_CREDITS: int = 320
+const DEEP_ICE_CORE_RETURN_LAB_XP: int = 200
 ## Sample kind recorded on oirm_trips entries for ice cores (distinguishes samples from standards).
 const ICE_CORE_SAMPLE_KIND: String = "ice_core"
+const DEEP_ICE_CORE_SAMPLE_KIND: String = "deep_ice_core"
 ## Action counters for Vance's quest A Core to Certify (no XP on their own).
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
@@ -5401,6 +5410,7 @@ const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
 const VALLES_CORE_COUNT: String = "take_valles_core"
 const ICE_CORE_CERTIFIED_COUNT: String = "ice_core_certified"
 const ICE_CORE_TAKEN_REPLY: String = "Took an ice core. It goes in the cold box for OIRM."
+const DEEP_ICE_CORE_TAKEN_REPLY: String = "Took a deep ice core. It goes in the cold box for OIRM."
 
 
 ## True when an oirm_trips entry is a sample (such as an ice core) rather than a reference standard.
@@ -5430,6 +5440,31 @@ func _take_ice_core(pay: Dictionary, who: String) -> String:
 	return "Cold box is full (%d/%d): sold the ice core for %s CR." % [ice_cores_held, ICE_CORES_CAP, SP811.integer(fallback)]
 
 
+## Host helper for take_find on an Ice Caves depth 2 "deep_core": the cold box holds it (up to
+## ICE_CORES_CAP deep cores, counted apart) or, when full, pays its fallback credits.
+func _take_deep_ice_core(pay: Dictionary, who: String) -> String:
+	if who != MANAGER_ID:
+		var took: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(ICE_CORE_TAKEN_COUNT, { "count": 0, "xp": 0 })
+		took["count"] = int(took["count"]) + 1
+	if deep_ice_cores_held < ICE_CORES_CAP:
+		deep_ice_cores_held += 1
+		oirm_changed.emit()
+		return DEEP_ICE_CORE_TAKEN_REPLY
+	var fallback: int = int(pay.get("credits", 0))
+	if fallback > 0:
+		add_credits(fallback)
+	return "Cold box is full (%d/%d): sold the deep ice core for %s CR." % [deep_ice_cores_held, ICE_CORES_CAP, SP811.integer(fallback)]
+
+
+## "" if the farm may go down to Ice Caves depth 2, or what is missing in plain words: the lab
+## level of the gate row IceDepth.DEEP_GATE. Nothing is charged by asking.
+func ice_deep_problem() -> String:
+	var level: String = lab_gate_problem(IceDepth.DEEP_GATE, "Depth 2")
+	if level == "":
+		return ""
+	return "The way below depth %d is shut. %s" % [IceDepth.DEEP_DEPTH - 1, level]
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
@@ -5439,7 +5474,7 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "Only the host sends an ice core to OIRM." }
 	if _player(player_id) == MANAGER_ID:
 		return { "ok": false, "reason": "The manager does not send ice cores." }
-	if ice_cores_held <= 0:
+	if ice_cores_held + deep_ice_cores_held <= 0:
 		return { "ok": false, "reason": "No ice cores in the cold box." }
 	if not has_oirm_account() and not lab_gate_open("oirm_account"):
 		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
@@ -5447,25 +5482,30 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 	var fee: int = ice_core_oirm_fee()
 	if credits < fee:
 		return { "ok": false, "reason": "OIRM charges %s CR; balance %s CR." % [SP811.integer(fee), SP811.integer(credits)] }
-	ice_cores_held -= 1
+	# A deep core goes first: it is the one worth the most on return.
+	var deep: bool = deep_ice_cores_held > 0
+	if deep:
+		deep_ice_cores_held -= 1
+	else:
+		ice_cores_held -= 1
 	add_credits(-fee)
 	var today: int = GameClock.get_day_index()
 	var return_day: int = today + oirm_courier_days() if courier else next_audit_day(today)
 	oirm_trips.append({
 		"standard_id": "",
-		"sample_kind": ICE_CORE_SAMPLE_KIND,
+		"sample_kind": DEEP_ICE_CORE_SAMPLE_KIND if deep else ICE_CORE_SAMPLE_KIND,
 		"sent_day": today,
 		"return_day": return_day,
 		"courier": courier,
 		"returned": false,
 	})
 	if courier:
-		post_phone("OIRM: Ice core collected by courier. Fee %s CR (%s CR + %s CR courier). Certified return on day %d." % [
-			SP811.integer(fee), SP811.integer(ICE_CORE_OIRM_FEE),
+		post_phone("OIRM: %s collected by courier. Fee %s CR (%s CR + %s CR courier). Certified return on day %d." % [
+			"Deep ice core" if deep else "Ice core", SP811.integer(fee), SP811.integer(ICE_CORE_OIRM_FEE),
 			SP811.integer(oirm_courier_surcharge()), return_day])
 	else:
-		post_phone("OIRM: Ice core loaded on the drop pod. Fee %s CR. Certified return on the day %d pod." % [
-			SP811.integer(fee), return_day])
+		post_phone("OIRM: %s loaded on the drop pod. Fee %s CR. Certified return on the day %d pod." % [
+			"Deep ice core" if deep else "Ice core", SP811.integer(fee), return_day])
 	oirm_changed.emit()
 	return { "ok": true, "reason": "", "return_day": return_day, "courier": courier, "fee": fee }
 
@@ -5475,20 +5515,24 @@ func send_ice_core(player_id: String = "") -> Dictionary:
 func _receive_ice_core_returns(day: int) -> void:
 	var certified: int = 0
 	for trip: Dictionary in oirm_trips:
-		if not is_sample_oirm_trip(trip) or str(trip.get("sample_kind", "")) != ICE_CORE_SAMPLE_KIND:
+		var sample: String = str(trip.get("sample_kind", ""))
+		if not is_sample_oirm_trip(trip) or not sample in [ICE_CORE_SAMPLE_KIND, DEEP_ICE_CORE_SAMPLE_KIND]:
 			continue
+		var deep: bool = sample == DEEP_ICE_CORE_SAMPLE_KIND
+		var pay_credits: int = DEEP_ICE_CORE_RETURN_CREDITS if deep else ICE_CORE_RETURN_CREDITS
+		var pay_xp: int = DEEP_ICE_CORE_RETURN_LAB_XP if deep else ICE_CORE_RETURN_LAB_XP
 		if bool(trip.get("returned", false)) or int(trip.get("return_day", 0)) > day:
 			continue
 		trip["returned"] = true
 		trip["return_day"] = day
-		add_credits(ICE_CORE_RETURN_CREDITS)
-		give_lab_xp(ICE_CORE_RETURN_LAB_XP)
+		add_credits(pay_credits)
+		give_lab_xp(pay_xp)
 		# Counted on the host whoever sent it: right for the farm quest a_core_to_certify,
 		# wrong for any future player-scope quest reading ice_core_certified.
 		var done: Dictionary = (action_counts.get_or_add(local_player_id, {}) as Dictionary).get_or_add(ICE_CORE_CERTIFIED_COUNT, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
-		post_phone("OIRM: Ice core certified. Credited %s CR and %s lab XP." % [
-			SP811.integer(ICE_CORE_RETURN_CREDITS), SP811.integer(ICE_CORE_RETURN_LAB_XP)])
+		post_phone("OIRM: %s certified. Credited %s CR and %s lab XP." % [
+			"Deep ice core" if deep else "Ice core", SP811.integer(pay_credits), SP811.integer(pay_xp)])
 		certified += 1
 	if certified > 0:
 		oirm_changed.emit()
@@ -6147,6 +6191,10 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 		reason = deep_problem(rover_zone)
 		if reason != "":
 			return reason
+	if ice and going_down and target_depth >= IceDepth.DEEP_DEPTH:  # the hatch to depth 2 opens at the lab gate
+		reason = ice_deep_problem()
+		if reason != "":
+			return reason
 	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else ZoneDepth.descent_position(0)))))
 	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
@@ -6165,6 +6213,11 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 ## pump is gone, or the lift at depth 3 is broken) has it back up at depth 3's start: it loads, but the deep
 ## floors stay out of reach until the gate is met [PLACEHOLDER].
 func _hold_deep_rover() -> void:
+	if rover_zone == IceDepth.ZONE and rover_depth >= IceDepth.DEEP_DEPTH and ice_deep_problem() != "":
+		rover_depth = IceDepth.DEEP_DEPTH - 1  # the Ice Caves' depth 2 is behind its own gate
+		rover_transforms[TUNNEL_ROVER] = ZoneDepth.start_transform()
+		rover_epoch += 1
+		return
 	if not ZoneDepth.is_deep(rover_depth) or deep_problem(rover_zone) == "":
 		return
 	rover_depth = ZoneDepth.FIRST_DEEP - 1
@@ -8160,6 +8213,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		reason = "Finds lie where the rover is."
 	if reason == "" and (zone == ZoneDepth.ZONE or aquifer or mine) and ZoneDepth.is_deep(rover_depth):
 		reason = deep_problem(zone)  # the deep floors pay only once the way there is open
+	if reason == "" and ice and rover_depth >= IceDepth.DEEP_DEPTH:
+		reason = ice_deep_problem()  # so does the Ice Caves' depth 2
 	if reason == "":
 		reason = ZoneDepth.take_problem(find_id, today.get("finds", []), taken, place_of(player_id), depth_of(player_id), zone)
 	if reason == "" and mine:
@@ -8182,11 +8237,13 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		return reason
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
-	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else ZoneDepth.reward(kind, rover_depth)))))
+	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else ZoneDepth.reward(kind, rover_depth)))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	var reply: String = ""
 	if ice and kind == "core":
 		reply = _take_ice_core(pay, _player(player_id))
+	elif ice and kind == "deep_core":
+		reply = _take_deep_ice_core(pay, _player(player_id))
 	else:
 		if pay.has("crystal_ore"):
 			crystal_ore += int(pay["crystal_ore"])

@@ -351,8 +351,8 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 	var old: GameStateScript = _state(1, false)
 	if old.farm_from_dict(data) != "" or old.is_lift_repaired("lava_tubes", 6) or old.lava_deep_problem() == "":
 		problems.append("An old save was refused or let in below depth 3.")
-	if CoopSession.PROTOCOL != 60:
-		problems.append("The protocol is %d, not 60." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 61:
+		problems.append("The protocol is %d, not 61." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()
@@ -363,7 +363,7 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 
 func test_each_zone_has_its_own_most_depth_and_the_moons_have_none() -> String:
 	var problems: Array[String] = []
-	var limits: Dictionary = {"lava_tubes": 6, "flooded_aquifer": 6, "colony_mine": 6, "ice_caves": 1, "phobos": 0, "deimos": 0}
+	var limits: Dictionary = {"lava_tubes": 6, "flooded_aquifer": 6, "colony_mine": 6, "ice_caves": 2, "phobos": 0, "deimos": 0}
 	for zone: String in limits:
 		var most: int = limits[zone]
 		if ZoneDepth.max_depth_of(zone) != most:

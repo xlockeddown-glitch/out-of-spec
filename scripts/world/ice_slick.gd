@@ -54,7 +54,7 @@ const WORDS: Dictionary = {
 ## Cells a slick patch may not sit on or touch: the start, the way up (and the hub's hatch),
 ## and every find.
 static func protected_cells(layout: Dictionary) -> Array[Vector2i]:
-	var keep: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, IceDepth.HATCH_CELL]
+	var keep: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, IceDepth.HATCH_CELL, ZoneDepth.HATCH_CELL]
 	var start: Variant = layout.get("start", null)
 	if start is Vector2i:
 		keep.append(start as Vector2i)
@@ -124,7 +124,7 @@ static func skid_target(grid: PackedStringArray, find_cells: Array, cell: Vector
 		return cell
 	if grid[next.y][next.x] != ".":
 		return cell
-	if next in find_cells or next == ZoneDepth.START_CELL or next == ZoneDepth.UP_CELL or next == IceDepth.HATCH_CELL:
+	if next in find_cells or next == ZoneDepth.START_CELL or next == ZoneDepth.UP_CELL or next == IceDepth.HATCH_CELL or next == ZoneDepth.HATCH_CELL:
 		return cell
 	return next
 
