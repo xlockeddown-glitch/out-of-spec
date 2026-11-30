@@ -484,6 +484,7 @@ var rover_lent: bool = false:
 		rover_lent = value and rover_zone != ""
 		if not rover_lent:
 			rover_lent_from = ""
+			_settle_orphaned_rover()
 		elif rover_lent_from == "":
 			rover_lent_from = ROVER
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
@@ -1560,6 +1561,8 @@ func put_farm(data: Dictionary) -> void:
 	elif rover_lent_from == "":
 		rover_lent_from = ROVER
 	_orphaned_rover = ""
+	if rover_lent and rover_lent_from != ROVER and not _rover_owner_present(rover_lent_from):
+		_orphaned_rover = rover_lent_from  # its owner left before this save: drop it when the trip ends
 	if not data.has("zones_unlocked") and _has_been_to_tunnels(data) and not zones_unlocked.has(TUNNELS_ZONE):
 		zones_unlocked.append(TUNNELS_ZONE)  # it has been in there
 	if not data.has("deepest_depth") and rover_zone != "" and rover_depth > 0:
@@ -2557,11 +2560,20 @@ var _orphaned_rover: String = ""
 func _settle_orphaned_rover() -> void:
 	if _orphaned_rover == "" or (rover_lent and lent_rover() == _orphaned_rover):
 		return
+	if _rover_owner_present(_orphaned_rover):
+		_orphaned_rover = ""  # its owner came back: it is theirs again
+		return
 	rover_owners.erase(_orphaned_rover)
 	rover_transforms.erase(_orphaned_rover)
 	rover_uplinks.erase(_orphaned_rover)
 	_orphaned_rover = ""
 	rovers_changed.emit()
+
+
+## Whether `rover_id`'s owner is the host or a guest the farm still knows.
+func _rover_owner_present(rover_id: String) -> bool:
+	var owner: String = rover_owners.get(rover_id, "")
+	return owner == HOST_PLAYER_ID or owner in guest_ids.values()
 
 
 ## So strangers can't fill the farm: the first guest who isn't in, and the skills
@@ -7169,7 +7181,7 @@ func ore_carried_in() -> int:
 func bring_rover_home() -> void:
 	if FarmCommands.guest or not rover_in_tunnels:
 		return
-	if not rover_lent or lent_rover() == "":
+	if not rover_lent:
 		# A field rover, not the farm's: it goes, and the farm rover is where it was.
 		_release_field_rover()
 		_emit_field_rover_changed()
@@ -7281,6 +7293,8 @@ func ensure_player_rover(player_id: String) -> String:
 		return ROVER
 	var rid: String = rover_for(who)
 	var changed: bool = false
+	if rid == _orphaned_rover:
+		_orphaned_rover = ""  # its owner is back: keep it
 	if rover_owners.get(rid, "") != who:
 		rover_owners[rid] = who
 		changed = true

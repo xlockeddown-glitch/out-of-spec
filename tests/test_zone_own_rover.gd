@@ -74,7 +74,7 @@ func test_guest_lends_own_rover_and_host_rover_stays_on_farm() -> String:
 	if lent_delta <= host_delta * 1.1:
 		problems.append("The lent guest rover must be hot too (%f vs host %f)." % [lent_delta, host_delta])
 
-	# Host can still buy ice studs on the farm; guest cannot while their rover is lent.
+	# No one buys ice studs while a rover is lent; the guest is told their rover is away.
 	var guest_studs: String = gs.buy_ice_studs(GUEST)
 	if guest_studs != "The rover is in the tunnels. Bram's bay is up on the farm.":
 		problems.append("Guest with lent rover must be refused ice studs for the rover, got: %s" % guest_studs)
@@ -205,9 +205,13 @@ func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
 	var err_load: String = back.farm_from_dict(saved)
 	if err_load != "" or back.rover_lent_from != guest_rover:
 		problems.append("A save made mid-trip after the lender left must load: %s / %s" % [err_load, back.rover_lent_from])
+	if back._orphaned_rover != guest_rover:
+		problems.append("Loading that save must mark the departed lender's rover to drop.")
 	back.bring_rover_home()
 	if back.rover_lent or back.rover_lent_from != "":
 		problems.append("Rescue after load must clear the lent state.")
+	if back.rover_owners.has(guest_rover) or back.rover_transforms.has(guest_rover):
+		problems.append("After load, the departed lender's rover must be dropped when the trip ends.")
 	# Return the normal way, in the original session.
 	gs.bring_rover_home()
 	if gs.rover_lent or gs.rover_owners.has(guest_rover) or gs.rover_transforms.has(guest_rover):
@@ -217,6 +221,32 @@ func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
 	back.free()
 	gs.free()
 	return "\n".join(problems)
+
+
+func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD)
+	gs.player_places[GUEST] = [ZonePresence.FARM, 0]
+	var problems: Array[String] = []
+	_at(12.0, func() -> void:
+		var err: String = gs.move_rover(true, GUEST)
+		if err != "":
+			problems.append("Lend failed: %s" % err))
+	var players: Array[String] = [HOST]
+	gs._forget_a_guest(players)
+	if gs._orphaned_rover != guest_rover:
+		problems.append("The forgotten lender's rover must be marked to drop.")
+	# The same player id is known again before the trip ends.
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.ensure_player_rover(GUEST)
+	if gs._orphaned_rover != "":
+		problems.append("A rover handed back to its owner must not be dropped.")
+	gs.bring_rover_home()
+	if not gs.rover_owners.has(guest_rover) or gs.rover_owners[guest_rover] != GUEST:
+		problems.append("The returning owner keeps their rover when the trip ends.")
+	return "; ".join(problems)
 
 
 func test_bad_rover_lent_from_values_are_refused_on_load() -> String:
