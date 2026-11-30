@@ -430,7 +430,7 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 		GameState.lab_xp = open_xp
 		GameState.lab_gates_kept.append(PhobosDepth.DEEP_GATE)
 		await tunnel._on_deep_hatch()
-		if seen2 != [PhobosDeep.SCENE_PATH]:
+		if problem == "" and seen2 != [PhobosDeep.SCENE_PATH]:
 			problem = "Service tunnel deep hatch must open Station deck 1, got %s." % [seen2]
 		_drop(tunnel)
 

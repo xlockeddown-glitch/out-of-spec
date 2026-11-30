@@ -200,6 +200,9 @@ func _on_deep_hatch() -> void:
 	var problem: String = await FarmCommands.request(&"enter_deimos_deep")
 	_entering_deep = false
 	if not is_inside_tree() or _leaving:
+		# Left another way while the host answered: take back the deck flag it set.
+		if problem == "":
+			FarmCommands.request(&"leave_deimos_deep")
 		return
 	if problem != "":
 		_toast("WAY DOWN: " + problem)

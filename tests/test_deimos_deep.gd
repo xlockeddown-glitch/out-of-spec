@@ -508,7 +508,7 @@ func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_ha
 		GameState.lab_xp = open_xp
 		GameState.lab_gates_kept.append(DeimosDepth.DEEP_GATE)
 		await hub._on_deep_hatch()
-		if seen2 != [DeimosDeep.SCENE_PATH]:
+		if problem == "" and seen2 != [DeimosDeep.SCENE_PATH]:
 			problem = "DeimosHub deep hatch must open Deep stores, got %s." % [seen2]
 		_drop(hub)
 
