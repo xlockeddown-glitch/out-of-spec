@@ -3054,6 +3054,13 @@ Ryan's decision: a crew vehicle that carries more than one person (not a rider t
 - **[KNOWN LIMITS]:** Passengers on zone trips (passengers are dropped on foot when a farm rover leaves for a zone); a rider trailer; seat-specific animations (passengers use the idle standing `WalkerModel` pose at their seat offset).
 - **Tests:** `tests/test_crew_seats.gd` (plus protocol pin updates from 59 to 60).
 
+## 2026-11-29: Lava Tubes vents on depths 2 and 3
+
+- **Vents below depth 1 [PLACEHOLDER]:** `ZoneHazards.vents_for` now draws vents on Lava Tubes depths 1 to 3 (`VENT_DEPTHS`), 1 to 2 a day on each (the same `MIN_VENTS` / `MAX_VENTS`), from the same world-seed hash and the same `leaves_a_way` check against that depth's grid. Depth 1 is unchanged for every seed. Depths 2 and 3 have a longer trunk, so their vents lie in `DEEP_TRUNK` (`Rect2i(11, 5, 2, 7)`), clear of the hatch and landing. Depths 4 to 6 stay without vents.
+- **Host rule:** `GameState.enter_vent` and `ZoneHazards.entry_problem` use the player's own depth (it must match the rover's) instead of depth 1. `BasaltTunnels` already built and watched vents for any depth below.
+- **Protocol & saves:** No new message or saved field; `CoopSession.PROTOCOL` and `SaveGame.VERSION` are unchanged.
+- **Tests:** `tests/test_zone_hazards.gd` (counts, determinism, way through on many seeds, hot/cool by the clock, depth 1 trunk) and `tests/test_zone_depths.gd`.
+
 ## 2026-11-29: Lend the trip starter's own rover into a zone
 
 Follow-up to per-player farm rovers (closes that entry's zone-trip known limit).

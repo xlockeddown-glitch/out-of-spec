@@ -8591,7 +8591,7 @@ func shut_valve(seal_id: String, layout_day: int, player_id: String = "") -> Str
 	return ""
 
 
-## Host: the rover is in a vent's cell (Lava Tubes, depth 1), for the player there.
+## Host: the rover is in a vent's cell (Lava Tubes, depths 1 to 3), for the player there.
 ## `player_id` is filled in from the connection (FarmCommands). Returns "" or why not.
 ## The host decides from its own state: the player is at that depth, the vent is one
 ## of today's and is hot at the HOST's clock (a guest's clock can differ by a few game
@@ -8604,10 +8604,10 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
 		return "That was yesterday's floor. Look again."
-	var vents: Array = ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, ZoneDepth.DEPTH, day)
+	var vents: Array = ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
 	var reason: String = ZoneHazards.entry_problem(vent_id, vents, GameClock.elapsed_days, place_of(player_id), depth_of(player_id), rover_depth)
 	if reason == "":
-		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, ZoneDepth.DEPTH, day)
+		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
 		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)
