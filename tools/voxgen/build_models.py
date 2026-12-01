@@ -889,6 +889,18 @@ TERRACE = ("terrace_ramp_block", "terrace_mid_deck", "terrace_upper_bluff", "ret
            "terrace_switchback_block", "rim_overhang_shelf")
 
 
+# Gemini Neon's geodesic lab exterior props (2026-11-29), in the dome's slate-and-teal palette.
+# dome_hvac_chiller (10 x 8 x 8) sits flush against the lab's base ring wall, copper coolant
+# lines out the back (+Y) into the dome; the teal status bar (G1) and dim diagnostic strip (G2)
+# glow. cal_pad_sign (8 x 5 x 9) is a twin-post stanchion for the approach; its teal readout
+# bars (G1) and amber corner beacon (A1) glow. Slate M1/M2 are swapped from
+# Gemini's #2B333B/#556370 to geodesic_lab()'s strut/hub greys so they match the lab.
+DOME_HVAC_CHILLER = {"M1": "#3A4150", "M2": "#6B7078", "S1": "#14181D", "O1": "#C86D3B",
+                     "G1": "#38E1C6", "G2": "#1A7F8E"}
+CAL_PAD_SIGN = {"M1": "#3A4150", "M2": "#6B7078", "S1": "#14181D", "G1": "#38E1C6",
+                "A1": "#F5A623"}
+
+
 def front_to_minus_z(name: str, cells: dict[tuple[int, int, int], str], w: int, d: int,
                      colors: dict[str, str], part: str = "prop",
                      parts: dict[str, str] | None = None) -> Model:
@@ -911,6 +923,152 @@ def prop_sheet(name: str, colors: dict[str, str] | None = None, part: str = "pro
              for x, cell in enumerate(row) if cell != ".."}
     return front_to_minus_z(name, cells, w, d, colors or FIELD_PROPS[name], part, parts)
 
+
+# --- Geodesic calibration lab (exterior), 2026-11-29 -------------------------------------
+# 2V geodesic half dome, 9.6 m across at 0.2 m, airlock facing -Z. Origin = dome centre.
+def _ico_vertex_up():
+    """Unit icosahedron with a vertex straight up (+Y), split once (2V). With a vertex up, the
+    2V split puts 10 vertices exactly on the equator, so the hemisphere cuts clean."""
+    t = math.atan(0.5)  # latitude of the two 5-vertex rings
+    v = [(0.0, 1.0, 0.0)]
+    v += [(math.cos(t) * math.cos(k * 2 * math.pi / 5), math.sin(t),
+           math.cos(t) * math.sin(k * 2 * math.pi / 5)) for k in range(5)]
+    v += [(math.cos(t) * math.cos((k + 0.5) * 2 * math.pi / 5), -math.sin(t),
+           math.cos(t) * math.sin((k + 0.5) * 2 * math.pi / 5)) for k in range(5)]
+    v.append((0.0, -1.0, 0.0))
+    f = []
+    for k in range(5):
+        a, b = 1 + k, 1 + (k + 1) % 5
+        c, d = 6 + k, 6 + (k + 1) % 5
+        f += [(0, a, b), (a, c, b), (b, c, d), (c, 11, d)]
+    cache: dict = {}
+
+    def mid(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in cache:
+            p = [(v[i][n] + v[j][n]) / 2 for n in range(3)]
+            ln = math.sqrt(sum(q * q for q in p))
+            cache[key] = len(v)
+            v.append(tuple(q / ln for q in p))
+        return cache[key]
+    f = [g for a, b, c in f for g in ((a, mid(a, b), mid(c, a)), (b, mid(b, c), mid(a, b)),
+                                     (c, mid(c, a), mid(b, c)), (mid(a, b), mid(b, c), mid(c, a)))]
+    return v, f
+
+
+def geodesic_lab() -> Model:
+    """Exterior of the calibration lab: a 2V geodesic half-dome (9.6 m across) on a 1.2 m
+    riser, in the dome room's own colours so outside matches inside. Struts are drawn as
+    slim arcs (standing proud of the glass) with steel hubs; the glass is
+    see-through, so the floor and a teal calibration column read inside. Six panels
+    are emit_lab_l1..l3 (two each, glass behind) that the game can light as the lab levels up; they
+    start hidden. The airlock vestibule faces -Z, about the size of the farm's Airlock frame
+    (3.2 m wide, 3 m tall, door 2 x 2.4 m). Origin = dome centre at ground."""
+    m = Model("geodesic_lab")
+    WALL, STRUT, HUB, GLASS, DOOR, DEEP, FLOOR = ("#4A5262", "#3A4150", "#6B7078", "#243442",
+                                                   "#2F3540", "#14181D", "#3F4756")
+    R, H = 24.0, 6                       # outer radius (voxels), riser height
+    verts, faces = _ico_vertex_up()
+    hemi = [f for f in faces if min(verts[i][1] for i in f) > -1e-6]
+    edges = {(min(a, b), max(a, b)) for f in hemi for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0]))}
+
+    def cells(lo: float, hi: float, ymin: int):
+        for x in range(-25, 25):
+            for z in range(-25, 25):
+                for y in range(ymin, H + 26):
+                    px, py, pz = x + 0.5, y + 0.5 - H, z + 0.5
+                    d = math.sqrt(px * px + py * py + pz * pz)
+                    if lo < d <= hi and py >= 0:
+                        yield x, y, z, (px / d, py / d, pz / d)
+
+    # floor slab, riser wall with a foundation lip and a continuous teal light band (from Gemini's take)
+    m.disc_y("floor", 0, 0, R - 1.5, 0, FLOOR)
+    for y in range(0, H):
+        for x in range(-26, 26):
+            for z in range(-26, 26):
+                d = math.hypot(x + 0.5, z + 0.5)
+                if y == 0 and R - 1.7 < d <= R + 1.2:
+                    m.put("shell", x, y, z, HUB)
+                elif R - 1.7 < d <= R + 0.3:
+                    lit = y == 2 and d > R - 0.7
+                    m.put("emit_base_ring" if lit else "shell", x, y, z, TEAL if lit else WALL)
+
+    # glass skin, with lit linings in six chosen panels
+    cents = [tuple(sum(verts[i][n] for i in f) / 3 for n in range(3)) for f in hemi]
+    band = sorted((k for k, c in enumerate(cents) if 0.25 < c[1] < 0.75),
+                  key=lambda k: math.atan2(cents[k][0], -cents[k][2]))
+    front = [k for k in band if cents[k][2] < -0.3]
+    back = [k for k in band if cents[k][2] > 0.3]
+    picks = {}
+    mid_i = len(front) // 2
+    for lvl, ks in ((1, front[mid_i - 1:mid_i + 1]), (2, front[:1] + front[-1:]), (3, back[:1] + back[-1:])):
+        for k in ks:
+            picks[k] = f"emit_lab_l{lvl}"
+
+    def nearest(p):
+        return max(range(len(hemi)), key=lambda k: sum(p[n] * cents[k][n] for n in range(3)))
+
+    for x, y, z, p in cells(R - 1.8, R - 0.6, H):
+        k = nearest(p)
+        m.put(picks.get(k, "glass"), x, y, z, TEAL if k in picks else GLASS)
+    for x, y, z, p in cells(R - 2.8, R - 1.8, H + 1):   # glass behind lit panels, so a hidden
+        if nearest(p) in picks:                         # panel still reads as glass
+            m.put("glass", x, y, z, GLASS)
+    for lvl in (1, 2, 3):
+        m.hidden_parts.add(f"emit_lab_l{lvl}")
+
+    # struts as great-circle arcs, then hubs
+    def blob(part, c, rad, color):
+        for x in range(math.floor(c[0] - rad), math.ceil(c[0] + rad) + 1):
+            for y in range(math.floor(c[1] - rad), math.ceil(c[1] + rad) + 1):
+                for z in range(math.floor(c[2] - rad), math.ceil(c[2] + rad) + 1):
+                    if (y >= H - 1 and (x + 0.5 - c[0]) ** 2 + (y + 0.5 - c[1]) ** 2
+                            + (z + 0.5 - c[2]) ** 2 <= rad * rad):
+                        m.put(part, x, y, z, color)
+
+    def on_shell(p, rr):
+        return (p[0] * rr, p[1] * rr + H, p[2] * rr)
+
+    for a, b in edges:
+        va, vb = verts[a], verts[b]
+        om = math.acos(max(-1.0, min(1.0, sum(va[n] * vb[n] for n in range(3)))))
+        steps = max(2, int(om * R * 3))
+        for s in range(steps + 1):
+            t = s / steps
+            wa, wb = math.sin((1 - t) * om) / math.sin(om), math.sin(t * om) / math.sin(om)
+            p = tuple(wa * va[n] + wb * vb[n] for n in range(3))
+            blob("shell", on_shell(p, R - 0.9), 0.85, STRUT)
+    for i in {i for e in edges for i in e}:
+        blob("shell", on_shell(verts[i], R - 0.8), 1.4, HUB)
+
+    # inside: a calibration column under the apex, seen through the glass
+    m.box("shell", -2, 1, 1, 1, -2, 1, HUB)
+    m.box("emit_core", -1, 0, 2, 12, -1, 0, TEAL)
+    m.box("shell", -2, 1, 13, 13, -2, 1, HUB)
+
+    # airlock vestibule on the -Z side
+    zf, zb = -int(R) - 5, -int(R) + 3       # front face, back end (buried in the dome)
+    m.clear_box(-9, 8, 0, 15, zf - 1, zb)
+    m.box("shell", -8, 7, 0, 14, zf, zb, WALL)             # casing
+    m.box("shell", -9, 8, 0, 0, zf - 1, zb, HUB)           # step / lip
+    m.box("shell", -8, 7, 14, 14, zf, zb, HUB)             # roof trim
+    m.clear_box(-5, 4, 1, 12, zf, zf + 1)                  # door recess
+    m.box("shell", -5, 4, 1, 12, zf + 2, zf + 2, DOOR)     # door
+    for y in range(1, 13):
+        m.put("shell", 0 if y % 4 < 2 else -1, y, zf + 2, DEEP)  # jagged seam, like the interior door
+    for y in range(1, 14):
+        m.put("emit_airlock_ring", -6, y, zf, TEAL)
+        m.put("emit_airlock_ring", 5, y, zf, TEAL)
+    m.box("emit_airlock_ring", -6, 5, 13, 13, zf, zf, TEAL)
+    m.box("emit_status", -1, 0, 15, 15, zf + 1, zf + 1, AMBER)  # status lamp over the door
+
+    # mast and beacon at the apex
+    top = H + int(R)
+    m.box("shell", -1, 0, top - 1, top + 5, -1, 0, HUB)
+    m.box("shell", -3, 2, top + 2, top + 2, -1, 0, STRUT)
+    m.box("emit_beacon", -1, 0, top + 6, top + 7, -1, 0, AMBER)
+    m.glass_parts.add("glass")
+    return m
 
 # The Cobalt Sentinel's parts and its tank; G1 is see-through, as the camera looks down.
 COBALT = {"B1": "#1F4E8C", "B2": "#3A7BC8", "B3": "#162642", "H1": "#5CA8C9", "F1": "#2E3844", "S": SHADOW}
@@ -977,6 +1135,11 @@ MODELS = [
       for n in ENV_VARIANTS],
     *[((lambda n=n: prop_sheet(n, TERRACE_COLORS, "rock", {"EC": "emit_crystal"})), 0.2)
       for n in TERRACE],
+    (lambda: prop_sheet("dome_hvac_chiller", DOME_HVAC_CHILLER, "prop",
+                        {"G1": "emit_status_bar", "G2": "emit_diagnostic"}), 0.2),
+    (lambda: prop_sheet("cal_pad_sign", CAL_PAD_SIGN, "prop",
+                        {"G1": "emit_display", "A1": "emit_beacon"}), 0.2),
+    (geodesic_lab, 0.2),
     *[((lambda n=n: prop_sheet(n, COBALT, "spider")), 0.025) for n in ("cobalt_body", "cobalt_leg")],
     (sentinel_crib, 0.05),
     (mug_ring, 0.025),
