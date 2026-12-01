@@ -394,6 +394,10 @@ func test_old_save_loads_and_guest_receives_ice_cores_held() -> String:
 			junk["ice_cores_held"] = bad
 			if host.farm_dict_problem(junk) == "":
 				problems.append("Out-of-range ice_cores_held %d was accepted." % bad)
+			junk["ice_cores_held"] = 0
+			junk["deep_ice_cores_held"] = bad
+			if host.farm_dict_problem(junk) == "":
+				problems.append("Out-of-range deep_ice_cores_held %d was accepted." % bad)
 		# Guest join receives ice_cores_held
 		var guest: GameStateScript = _state()
 		guest.local_player_id = GUEST
@@ -419,8 +423,8 @@ func test_old_save_loads_and_guest_receives_ice_cores_held() -> String:
 
 
 func test_protocol_is_48_and_command_is_registered() -> String:
-	if CoopSession.PROTOCOL != 61:
-		return "CoopSession.PROTOCOL is %d, expected 61." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 63:
+		return "CoopSession.PROTOCOL is %d, expected 63." % CoopSession.PROTOCOL
 	if not &"send_ice_core" in FarmCommands.ACTIONS:
 		return "send_ice_core is not in FarmCommands.ACTIONS."
 	if not "ice_cores_held" in GameStateScript.SAVED_LATER:

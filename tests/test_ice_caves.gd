@@ -106,8 +106,8 @@ func test_depth_one_is_the_same_for_the_same_seed_and_day_and_new_the_next_day()
 		return "Four new days gave the same depth 1."
 	if (a["finds"] as Array).size() != IceDepth.find_count() or a.has("rockfalls"):
 		return "Depth 1 has %d finds (want %d), or has rockfalls." % [(a["finds"] as Array).size(), IceDepth.find_count()]
-	if not IceDepth.layout(SEED, 0, 5).is_empty() or not IceDepth.layout(SEED, 2, 5).is_empty() or ZoneDepth.max_depth_of(ZONE) != 1:
-		return "The Ice Caves have a depth other than 1."
+	if not IceDepth.layout(SEED, 0, 5).is_empty() or not IceDepth.layout(SEED, 3, 5).is_empty() or ZoneDepth.max_depth_of(ZONE) != 2:
+		return "The Ice Caves have a depth other than 1 or 2."
 	for find: Dictionary in a["finds"]:
 		if not str(find["kind"]) in IceDepth.KINDS or IceDepth.reward(str(find["kind"])).is_empty():
 			return "A find has no kind or no reward: %s" % [find]
@@ -449,16 +449,16 @@ func test_a_host_who_joins_a_rover_already_in_the_caves_gets_a_cold_stamp() -> S
 
 
 func test_the_protocol_is_the_current_one() -> String:
-	return "" if CoopSession.PROTOCOL == 61 else "The protocol is %d, not 61." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 63 else "The protocol is %d, not 63." % CoopSession.PROTOCOL
 
 
 # --- Presence and recall -------------------------------------------------------------
 
-func test_zone_presence_accepts_depth_one_in_the_caves_and_no_deeper() -> String:
-	for depth: int in [0, 1]:
+func test_zone_presence_accepts_depths_one_and_two_in_the_caves_and_no_deeper() -> String:
+	for depth: int in [0, 1, 2]:
 		if ZonePresence.place_problem(ZONE, depth) != "":
 			return "Depth %d in the Ice Caves was refused: %s" % [depth, ZonePresence.place_problem(ZONE, depth)]
-	return "" if ZonePresence.place_problem(ZONE, 2) != "" else "Depth 2 in the Ice Caves was accepted: there is none."
+	return "" if ZonePresence.place_problem(ZONE, 3) != "" else "Depth 3 in the Ice Caves was accepted: there is none."
 
 
 func test_the_two_oclock_rescue_brings_a_player_home_from_the_caves_and_ends_the_cold() -> String:

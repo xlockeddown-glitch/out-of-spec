@@ -13,6 +13,7 @@ const MINE_SCENE: String = "res://scenes/colony_mine.tscn"
 const ICE_SCENE: String = "res://scenes/ice_caves.tscn"
 const VALLES_SCENE: String = "res://scenes/valles_marineris.tscn"
 const OLYMPUS_SCENE: String = "res://scenes/olympus_caves.tscn"
+const POLAR_SCENE: String = "res://scenes/polar_caps.tscn"
 const PHOBOS_SCENE: String = "res://scenes/phobos_hub.tscn"
 const DEIMOS_SCENE: String = "res://scenes/deimos_hub.tscn"
 const FADE_SECONDS: float = 0.1  # each way; ~0.2 s total per the Week 2 board
@@ -72,7 +73,7 @@ func exit_path() -> String:
 ## True if `path` is the hub scene of a zone the farm's rover goes into (the Lava
 ## Tubes' tunnels, the Flooded Aquifer): one that shows a depth below it.
 static func is_zone_scene(path: String) -> bool:
-	return path == TUNNELS_SCENE or path == AQUIFER_SCENE or path == MINE_SCENE or path == ICE_SCENE or path == VALLES_SCENE or path == OLYMPUS_SCENE
+	return path == TUNNELS_SCENE or path == AQUIFER_SCENE or path == MINE_SCENE or path == ICE_SCENE or path == VALLES_SCENE or path == OLYMPUS_SCENE or path == POLAR_SCENE
 
 
 ## The hub scene of the zone the rover is in: the Aquifer's, else the tunnels'.
@@ -85,6 +86,8 @@ static func scene_for_zone(zone: String) -> String:
 		return VALLES_SCENE
 	if zone == OlympusDepth.ZONE:
 		return OLYMPUS_SCENE
+	if zone == PolarDepth.ZONE:
+		return POLAR_SCENE
 	return AQUIFER_SCENE if zone == AquiferDepth.ZONE else TUNNELS_SCENE
 
 
@@ -98,6 +101,8 @@ static func _zone_of_scene(path: String) -> String:
 		return VallesDepth.ZONE
 	if path == OLYMPUS_SCENE:
 		return OlympusDepth.ZONE
+	if path == POLAR_SCENE:
+		return PolarDepth.ZONE
 	return MineDepth.ZONE if path == MINE_SCENE else ZoneDepth.ZONE
 
 
