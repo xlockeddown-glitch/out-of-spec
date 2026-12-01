@@ -12,11 +12,16 @@ extends RefCounted
 ## wear on a rover driven in the caves is multiplied by DRIFT_MULTIPLIER. Nothing else changes.
 ## A heater cartridge (the hub crate, credits) resets it; leaving the caves pauses it
 ## (back within the grace it resumes; later, after a rescue or on a new day it starts from 0).
-## Slick ice and white-out are IceSlick. Not built here (later PRs): the lift, depth 2 and below, an Ice camp.
+## Slick ice and white-out are IceSlick. Depth 2 is the deep-cores depth (build step 16). Not built here (later PRs): the lift, depth 3 and below.
 
 const ZONE: String = "ice_caves"
-## One depth below the hub: no lift, no depth 2.
-const MAX_DEPTH: int = 1
+## Two depths below the hub (build step 16): depth 1, and depth 2 behind the deep-cores gate.
+## No lift.
+const MAX_DEPTH: int = 2
+## The deep depth, and the lab gate (data/skills.json `lab_gates`, level 35) that shuts the hatch
+## down to it.
+const DEEP_DEPTH: int = 2
+const DEEP_GATE: String = "ice_caves_cores"
 ## The hub's way down, the heater crate and the notice board (all floor in the hub's map).
 const HATCH_CELL := Vector2i(8, 16)
 const CRATE_CELL := Vector2i(12, 18)
@@ -53,7 +58,18 @@ const REWARDS: Dictionary = {
 	"mineral": { "crystal_ore": 1, "credits": 6 },
 	"probe": { "credits": 24 },
 }
-const NAMES: Dictionary = { "core": "an ice core", "mineral": "a mineral", "probe": "a frozen probe" }
+const NAMES: Dictionary = { "core": "an ice core", "mineral": "a mineral", "probe": "a frozen probe",
+		"deep_core": "a deep ice core" }
+## Depth 2: the rooms sit a column nearer the edge, and the finds are mostly deep cores [PLACEHOLDER].
+const DEEP_ROOMS: Array[Rect2i] = [Rect2i(1, 9, 7, 5), Rect2i(16, 9, 7, 5), Rect2i(9, 2, 6, 5)]
+const DEEP_KINDS: Array[String] = ["deep_core", "deep_core", "deep_core", "mineral", "probe"]
+## What a deep core pays when the pack can't hold another (a deep core is worth keeping for the
+## lab; see GameState) and what depth 2's other finds pay [PLACEHOLDER].
+const DEEP_REWARDS: Dictionary = {
+	"deep_core": { "credits": 30 },
+	"mineral": { "crystal_ore": 2, "credits": 12 },
+	"probe": { "credits": 48 },
+}
 
 
 # --- The hub --------------------------------------------------------------------
@@ -102,27 +118,38 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
+	var deep: bool = depth >= DEEP_DEPTH
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	var cells: Array = _blank_cells()
-	for room: Rect2i in ROOMS:
+	var room_set: Array[Rect2i] = DEEP_ROOMS if deep else ROOMS
+	for room: Rect2i in room_set:
 		_carve(cells, room)
 	for area: Rect2i in CARVES:
 		_carve(cells, area)
 	# The passages join the west and east rooms to the trunk; the hash moves each a row.
 	var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
 	var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-	_carve(cells, Rect2i(8, west_y, 5, 2))
-	_carve(cells, Rect2i(11, east_y, 5, 2))
+	# Depth 2's passages run from the room edges, so each is a longer walk (never a closed way).
+	if deep:
+		_carve(cells, Rect2i(7, west_y, 6, 2))
+		_carve(cells, Rect2i(11, east_y, 6, 2))
+	else:
+		_carve(cells, Rect2i(8, west_y, 5, 2))
+		_carve(cells, Rect2i(11, east_y, 5, 2))
 	var grid: PackedStringArray = _join(cells)
-	var rooms: Array[Rect2i] = ROOMS.duplicate()
+	var rooms: Array[Rect2i] = room_set.duplicate()
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+	# The trunk's hatch (the way down from depth 1) is kept clear of finds.
+	if has_way_down(depth):
+		used.append(ZoneDepth.HATCH_CELL)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": _finds(base, grid, rooms, used) }
+			"finds": _finds(base, grid, rooms, used, depth) }
 
 
 ## The finds: PER_ROOM in each room and ON_LANDING on the landing, never on the start or the
-## way up. Ids are "d1_f<number>" in this order; "room" is the room's number, or -1 on the landing.
-static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], used_in: Array[Vector2i]) -> Array:
+## way up. Ids are "d<depth>_f<number>" in this order; "room" is the room's number, or -1 on the landing.
+static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], used_in: Array[Vector2i], depth: int = 1) -> Array:
+	var kinds: Array[String] = DEEP_KINDS if depth >= DEEP_DEPTH else KINDS
 	var finds: Array = []
 	var used: Array[Vector2i] = used_in.duplicate()
 	var places: Array = []
@@ -141,7 +168,7 @@ static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], use
 			var index: int = finds.size()
 			var cell: Vector2i = free[ZoneDepth.draw(base, 100 + index, free.size())]
 			used.append(cell)
-			finds.append({ "id": ZoneDepth.find_id(index, 1), "kind": KINDS[ZoneDepth.draw(base, 200 + index, KINDS.size())],
+			finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": kinds[ZoneDepth.draw(base, 200 + index, kinds.size())],
 					"cell": cell, "room": int(area[2]) })
 	return finds
 
@@ -151,13 +178,19 @@ static func find_count() -> int:
 
 
 ## What a find pays: { "crystal_ore": n, "credits": n }, only what it has.
-static func reward(kind: String) -> Dictionary:
-	return (REWARDS.get(kind, {}) as Dictionary).duplicate()
+static func reward(kind: String, depth: int = 1) -> Dictionary:
+	var table: Dictionary = DEEP_REWARDS if depth >= DEEP_DEPTH else REWARDS
+	return (table.get(kind, REWARDS.get(kind, {})) as Dictionary).duplicate()
 
 
-static func reward_text(kind: String) -> String:
+## Whether depth `depth` has a hatch down (only depth 1 does; the hub keeps its own).
+static func has_way_down(depth: int) -> bool:
+	return depth == 1 and depth < MAX_DEPTH
+
+
+static func reward_text(kind: String, depth: int = 1) -> String:
 	var parts: PackedStringArray = []
-	var pay: Dictionary = reward(kind)
+	var pay: Dictionary = reward(kind, depth)
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):

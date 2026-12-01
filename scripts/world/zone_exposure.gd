@@ -1,14 +1,14 @@
 class_name ZoneExposure
 extends RefCounted
 ## The zones that run on the shared exposure clock: GameState's `cold_since` stamps (saved and
-## synced) read as the Ice Caves' cold, Valles Marineris' thin air or the Olympus Mons caves' heat.
+## synced) read as the Ice Caves' cold, Valles Marineris' thin air, the Olympus Mons caves' heat or the Polar Caps' cold.
 ## One lookup per zone, from the one table below, instead of a branch per zone in the farm: the grace
 ## on leaving, the reading, whether a spent suit stops finds, the words, and the first long drive of
-## the far sites. Every number is the zone's own (IceDepth, VallesDepth, OlympusDepth); nothing here is a number.
+## the far sites. Every number is the zone's own (IceDepth, VallesDepth, OlympusDepth, PolarDepth); nothing here is a number.
 
-const PLACES: Array[String] = [IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]
+const PLACES: Array[String] = [IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 ## The far sites: a first trip costs rover time, then fast travel is free.
-const FAR_SITES: Array[String] = [VallesDepth.ZONE, OlympusDepth.ZONE]
+const FAR_SITES: Array[String] = [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 
 ## A zone with no entry here (the Ice Caves have no spent-suit rule or drive) reads as the Ice
 ## Caves' cold, and a zone with no `is_out`, `out_reply` or `late` as Valles' thin air did before the
@@ -28,6 +28,9 @@ static func _table() -> Dictionary:
 			OlympusDepth.ZONE: { "grace": OlympusDepth.within_grace, "used": OlympusDepth.heat_used, "blocks": true,
 				"is_out": OlympusDepth.heat_is_out, "out_reply": OlympusDepth.heat_out_reply,
 				"drive": OlympusDepth.drive_hours, "late": OlympusDepth.drive_too_late_text },
+			PolarDepth.ZONE: { "grace": PolarDepth.within_grace, "used": PolarDepth.cold_used, "blocks": true,
+				"is_out": PolarDepth.cold_is_out, "out_reply": PolarDepth.cold_out_reply,
+				"drive": PolarDepth.drive_hours, "late": PolarDepth.drive_too_late_text },
 		}
 	return _rows
 

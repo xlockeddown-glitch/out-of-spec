@@ -58,7 +58,7 @@ func _plain_find(depth: int, day: int) -> Dictionary:
 func test_the_mine_has_six_depths_and_the_gate_row_is_built_at_level_twenty_four() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state(1, false)
-	if ZoneDepth.max_depth_of(ZONE) != 6 or ZoneDepth.max_depth_of("flooded_aquifer") != 6 or ZoneDepth.max_depth_of("ice_caves") != 1:
+	if ZoneDepth.max_depth_of(ZONE) != 6 or ZoneDepth.max_depth_of("flooded_aquifer") != 6 or ZoneDepth.max_depth_of("ice_caves") != 2:
 		problems.append("max_depth_of: mine %d, aquifer %d, ice %d." % [ZoneDepth.max_depth_of(ZONE), ZoneDepth.max_depth_of("flooded_aquifer"), ZoneDepth.max_depth_of("ice_caves")])
 	if gs.lab_gate_level(MineDepth.DEEP_GATE) != GATE_LEVEL:
 		problems.append("The gate is at lab level %d." % gs.lab_gate_level(MineDepth.DEEP_GATE))
@@ -940,7 +940,7 @@ func test_the_lava_tubes_and_the_aquifer_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 

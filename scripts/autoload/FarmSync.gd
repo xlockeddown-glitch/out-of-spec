@@ -32,7 +32,7 @@ const SHOWN_BY: Dictionary = {
 	&"ore_changed": ["crystal_ore"],
 	&"fissures_changed": ["mined_fissures"],
 	&"upgrades_changed": ["has_wide_treads", "has_ice_studs", "owned_standards", "tier1_unlocked", "traceable_lab"],
-	&"oirm_changed": ["at_oirm", "oirm_trips", "certificate_log", "suspect_units", "_untraceable_since_cal", "ice_cores_held", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "audit_held_day"],
+	&"oirm_changed": ["at_oirm", "oirm_trips", "certificate_log", "suspect_units", "_untraceable_since_cal", "ice_cores_held", "deep_ice_cores_held", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "audit_held_day"],
 	&"credibility_changed": ["credibility", "_best_band", "contract_state", "contract_run"],
 	&"crops_changed": ["plantings", "harvest_bin"],
 	&"animals_changed": ["feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"],

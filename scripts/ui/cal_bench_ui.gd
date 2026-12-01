@@ -523,7 +523,8 @@ func _show_send() -> void:
 
 
 func _show_send_core() -> void:
-	var held: int = GameState.ice_cores_held
+	var deep_held: int = GameState.deep_ice_cores_held
+	var held: int = GameState.ice_cores_held + deep_held
 	var show_button: bool = held > 0
 	if not show_button and _send_core_button.has_focus():
 		# A pad must not lose focus with the last core gone.
@@ -531,7 +532,7 @@ func _show_send_core() -> void:
 	_send_core_button.visible = show_button
 	if not show_button:
 		return
-	_send_core_button.text = "Send an ice core (%d held)" % held
+	_send_core_button.text = ("Send an ice core (%d held, %d deep)" % [held, deep_held]) if deep_held > 0 else ("Send an ice core (%d held)" % held)
 	_send_core_button.disabled = false
 
 
