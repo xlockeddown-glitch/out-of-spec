@@ -35,6 +35,8 @@ func _build_zone() -> void:
 	_build_ice_hazards()
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		if IceDepth.has_way_down(_built_depth):
+			_depth_props.build_hatch(_built_depth)  # the trunk's hatch down to depth 2 (lab-gated)
 		_build_depth_decor()
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
@@ -188,9 +190,11 @@ func _process(_delta: float) -> void:
 
 ## The way down, the crate or the sign at the hub; below, the nearest find: or {}.
 func _ice_near() -> Dictionary:
-	if _below:
-		return _nearest_find()
 	var at: Vector3 = _rover.global_position
+	if _below:
+		if IceDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
+			return { "kind": HATCH, "id": "" }
+		return _nearest_find()
 	if IceDepth.near_hatch(at):
 		return { "kind": HATCH, "id": "" }
 	if IceDepth.near_crate(at):
@@ -225,7 +229,8 @@ func _tell_hub() -> void:
 	_told_hub = key
 	match _hub_near.get("kind", ""):
 		HATCH:
-			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down.")
+			var shut: String = GameState.ice_deep_problem() if _below else ""
+			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		CRATE:
@@ -283,7 +288,7 @@ func _use_find(find_id: String) -> void:
 		_hud.push_log("FIND: " + problem)
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
-	_hud.push_log("FIND: " + IceDepth.reward_text(str(find.get("kind", ""))))
+	_hud.push_log("FIND: " + IceDepth.reward_text(str(find.get("kind", "")), _built_depth))
 
 
 func _on_rover_entered_exit() -> void:

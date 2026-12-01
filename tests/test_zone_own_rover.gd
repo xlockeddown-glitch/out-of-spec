@@ -414,8 +414,8 @@ func test_guest_cannot_lend_someone_elses_rover() -> String:
 
 func test_sync_and_protocol_include_rover_lent_from() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 62:
-		problems.append("Expected PROTOCOL 62, got %d" % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != 64:
+		problems.append("Expected PROTOCOL 64, got %d" % SessionScript.PROTOCOL)
 	if not "rover_lent_from" in SyncScript.SHOWN_BY[&"rover_place_changed"]:
 		problems.append("FarmSync.SHOWN_BY[rover_place_changed] must include rover_lent_from.")
 
