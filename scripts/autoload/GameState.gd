@@ -379,7 +379,8 @@ var master_audit: Dictionary = {}
 ## Day of the most recent robot safety interlock override (-1 if never overridden).
 var last_interlock_override_day: int = -1
 ## The day of an audit held back because every player was away on its morning (0 = none held). The held
-## audit runs the first morning someone is home; one audit is held once (belt_and_outer_moons.md section 8).
+## audit runs the morning after someone is first home; one audit is held once (belt_and_outer_moons.md section 8). Negative:
+## armed on that morning (minus its day), and it runs the next one whoever is home.
 var audit_held_day: int = 0
 ## True once the farm has completed the intrinsic silk standard contract (lab 56).
 var intrinsic_standard: bool = false
@@ -1016,7 +1017,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'ice_cores_held' is out of range."
 	if data.has("last_interlock_override_day") and int(data["last_interlock_override_day"]) < -1:
 		return "'last_interlock_override_day' is out of range."
-	if data.has("audit_held_day") and (typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT] or int(data["audit_held_day"]) < 0):
+	if data.has("audit_held_day") and typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT]:
 		return "'audit_held_day' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
@@ -4659,21 +4660,30 @@ func _everyone_away() -> bool:
 
 
 ## The morning's audit, with the hold (belt_and_outer_moons.md section 8). A due audit waits when
-## every player is away; the held audit then runs the first morning someone is home (and
-## stands for any audit that fell due meanwhile), so an audit is held once and the lab is never
-## audited with nobody in it [PLACEHOLDER].
+## every player is away: audit_held_day is that morning (positive). The held audit then runs
+## the morning AFTER the first morning someone is home (the traveller lands at 06:00, so the
+## landing morning only arms it: audit_held_day becomes minus that day). An armed audit is
+## committed: it runs the next morning whoever is home, so trips cannot be chained to defer it.
+## While one is held or armed it stands for any audit that falls due, so each audit is held once
+## and the lab is never audited with nobody in it [PLACEHOLDER].
 func _audit_morning(day: int, cadence: int) -> void:
-	if audit_held_day > 0 and day > audit_held_day:
-		if not _everyone_away():
+	if audit_held_day < 0:
+		if day > -audit_held_day:
 			audit_held_day = 0
 			oirm_changed.emit()
 			_run_audit(day)
-	elif cadence > 0 and day % cadence == 0:
-		if audit_held_day == 0 and _everyone_away():
+		return
+	if audit_held_day > 0:
+		if day > audit_held_day and not _everyone_away():
+			audit_held_day = -day
+			oirm_changed.emit()
+		return
+	if cadence > 0 and day % cadence == 0:
+		if _everyone_away():
 			audit_held_day = day
 			oirm_changed.emit()
 			post_phone(Shuttle.text("audit_held_text") % SP811.integer(day))
-		elif audit_held_day == 0:
+		else:
 			_run_audit(day)
 
 
@@ -4777,7 +4787,7 @@ func _settle_trips_on_load() -> void:
 				shuttle_trips.erase(id)  # a day trip's guest is not here; a long haul's waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
-			var planned: bool = Shuttle.is_expedition(shuttle_trips[id])
+			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)
 			shuttle_trips.erase(id)
 			# No walker is stood: farm_loaded (below, in farm_from_dict) has CoopWalkers
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
@@ -6069,7 +6079,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if reason != "":
 		return reason
 	# A moon has no depth: no tunnel, no dig.
-	if Shuttle.is_moon(place) and depth != 0:
+	if Shuttle.is_away_place(place) and depth != 0:
 		return Shuttle.text("not_away_text")
 	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
 	if Shuttle.is_away_place(place) and str((shuttle_trips.get(player_id, {}) as Dictionary).get("moon", "")) != place:

@@ -261,10 +261,46 @@ func test_a_held_audit_runs_the_morning_after_someone_is_home_and_only_once() ->
 		problems.append("Another audit falling due while held is absorbed (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
 	gs.shuttle_trips.erase(HOST)
 	gs._on_day_started(11)
+	if _audits(gs) != 0 or gs.audit_held_day != -11:
+		problems.append("Home on the 11th: only armed (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+	gs._on_day_started(12)
 	if _audits(gs) != 1 or gs.audit_held_day != 0:
-		problems.append("Home on the 11th: the held audit runs once and the hold clears (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+		problems.append("The 12th runs it once and clears the hold (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+	gs._on_day_started(13)
+	if _audits(gs) != 1:
+		problems.append("It does not run again on the 13th")
 	_done(gs)
-	return "\n".join(problems)
+	return "
+".join(problems)
+
+
+## The real landing: the traveller comes home just before 06:00 (_end_due_trips), the morning
+## roll follows, and the audit does not run until the morning after.
+func test_a_landing_morning_does_not_run_the_held_audit_but_the_next_does() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	CoopSession.players.clear()
+	var ends: float = 11.25
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": ends, "expedition": true }
+	gs.player_places[HOST] = [PLACE, 0]
+	gs._on_day_started(10)
+	if gs.audit_held_day != 10:
+		problems.append("Held on the 10th: %d" % gs.audit_held_day)
+	GameClock.elapsed_days = ends
+	gs._end_due_trips()
+	gs._on_day_started(12)
+	if gs.shuttle_trips.has(HOST):
+		problems.append("The traveller landed")
+	if _audits(gs) != 0 or gs.audit_held_day != -12:
+		problems.append("The landing morning arms it (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+	# Away again at once: the armed audit is committed and cannot be held again.
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	gs._on_day_started(13)
+	if _audits(gs) != 1 or gs.audit_held_day != 0:
+		problems.append("Armed audit runs next morning even if everyone left again (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+	_done(gs)
+	return "
+".join(problems)
 
 
 func test_an_audit_is_held_only_once() -> String:
@@ -275,20 +311,23 @@ func test_an_audit_is_held_only_once() -> String:
 	gs._on_day_started(5)
 	gs.shuttle_trips.erase(HOST)
 	gs._on_day_started(6)
+	gs._on_day_started(7)
 	var after_run: int = _audits(gs)
 	# Away again on the next due day: that is a fresh audit, held once more, never the old one twice.
 	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
 	gs._on_day_started(10)
 	if after_run != 1:
-		problems.append("The held audit ran on the 6th: %d" % after_run)
+		problems.append("The held audit ran on the 7th: %d" % after_run)
 	if gs.audit_held_day != 10 or _audits(gs) != 1:
 		problems.append("The next audit is its own hold (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
 	gs.shuttle_trips.erase(HOST)
 	gs._on_day_started(11)
+	gs._on_day_started(12)
 	if _audits(gs) != 2 or gs.audit_held_day != 0:
 		problems.append("It runs the morning after (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
 	_done(gs)
-	return "\n".join(problems)
+	return "
+".join(problems)
 
 
 func test_the_hold_survives_save_and_reload() -> String:
@@ -301,16 +340,29 @@ func test_the_hold_survives_save_and_reload() -> String:
 	if gs.farm_dict_problem(data) != "":
 		problems.append("The save is valid: %s" % gs.farm_dict_problem(data))
 	var bad: Dictionary = data.duplicate(true)
-	bad["audit_held_day"] = -1
+	bad["audit_held_day"] = "five"
 	if gs.farm_dict_problem(bad) == "":
-		problems.append("A negative hold is refused")
+		problems.append("A non-number hold is refused")
+	var armed: Dictionary = data.duplicate(true)
+	armed["audit_held_day"] = -5
+	if gs.farm_dict_problem(armed) != "":
+		problems.append("An armed (negative) hold is a valid save")
+	var future: Dictionary = { "clock": { "elapsed_days": 3.5 }, "farm": data.duplicate(true) }
+	future["farm"]["audit_held_day"] = 9
+	if SaveGame.data_problem(future) == "":
+		problems.append("A hold dated after the save's day (4) is refused")
+	future["farm"]["audit_held_day"] = -4
+	if SaveGame.data_problem(future) != "":
+		problems.append("A hold armed on the save's day is fine: %s" % SaveGame.data_problem(future))
 	var back: GameStateScript = _state()
 	var loaded: String = back.farm_from_dict(data)
 	if loaded != "" or back.audit_held_day != 5:
 		problems.append("The reload keeps the hold: '%s', %d" % [loaded, back.audit_held_day])
 	var fresh: GameStateScript = _state()
 	fresh.audit_held_day = 3
-	var reset: Dictionary = _state().farm_to_dict()
+	var blank: GameStateScript = _state()
+	var reset: Dictionary = blank.farm_to_dict()
+	_done(blank)
 	reset.erase("audit_held_day")
 	if fresh.farm_from_dict(reset) != "" or fresh.audit_held_day != 0:
 		problems.append("A save with no hold resets it to 0")
@@ -351,6 +403,210 @@ func test_a_reconnecting_guest_lands_in_the_camp_never_at_home() -> String:
 		problems.append("A finished haul's row is cleared on reconnect")
 	_done(gs)
 	return "\n".join(problems)
+
+
+# --- Through the command door ------------------------------------------------------------
+
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+
+
+func _door(gs: GameStateScript) -> Node:
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	return commands
+
+
+func _booked(gs: GameStateScript) -> String:
+	gs.force_haul_hub = true
+	return _book(gs, _open_day())
+
+
+func test_the_recovery_flight_is_asked_for_on_foot_and_on_the_haul() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var commands: Node = _door(gs)
+	var booked: String = _booked(gs)
+	if booked != "":
+		problems.append("Booking: %s" % booked)
+	var on_haul: Variant = commands.execute(HOST, &"call_recovery_flight", [])
+	if on_haul != "":
+		problems.append("The flight is refused on the haul: '%s'" % str(on_haul))
+	# On foot (a traveller who has stepped out) and riding: the door lets it through.
+	gs.shuttle_trips[HOST]["ends_at"] = GameClock.elapsed_days + 3.5
+	CoopWalkers.stand(HOST, Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y))
+	var foot: Variant = commands.execute(HOST, &"call_recovery_flight", [])
+	if foot == CoopWalkers.REFUSAL:
+		problems.append("The flight is refused on foot")
+	CoopWalkers.out.clear()
+	gs.shuttle_trips[HOST]["ends_at"] = GameClock.elapsed_days + 3.5
+	CoopWalkers.riding[HOST] = "rover_x"
+	var riding: Variant = commands.execute(HOST, &"call_recovery_flight", [])
+	if riding == CoopWalkers.RIDING_REFUSAL:
+		problems.append("The flight is refused while riding")
+	CoopWalkers.riding.clear()
+	commands.free()
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_a_guest_on_a_haul_calls_the_flight_through_the_door() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var commands: Node = _door(gs)
+	gs.force_haul_hub = true
+	var at: float = _open_day()
+	GameClock.elapsed_days = at
+	gs.shuttle_trips[GUEST] = { "moon": PLACE, "ends_at": at + 3.5, "expedition": true }
+	gs.player_places[GUEST] = [PLACE, 0]
+	var result: Variant = commands.execute(GUEST, &"call_recovery_flight", [])
+	if result != "":
+		problems.append("A guest at the camp is refused: '%s'" % str(result))
+	elif float(gs.shuttle_trips[GUEST]["ends_at"]) >= at + 3.5:
+		problems.append("Their row's end moved up")
+	commands.free()
+	_done(gs)
+	return "\n".join(problems)
+
+
+# --- No free way home -----------------------------------------------------------------------
+
+func test_a_traveller_has_no_free_way_home_from_a_haul() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var booked: String = _booked(gs)
+	if booked != "":
+		problems.append("Booking: %s" % booked)
+	var credits: int = gs.credits
+	var report: String = gs.report_place(ZonePresence.FARM, 0, HOST)
+	if report != Shuttle.text("haul_no_report_text"):
+		problems.append("A report of the farm from the haul: '%s'" % report)
+	if gs.shuttle_home(HOST) == "":
+		problems.append("shuttle_home is refused on a haul")
+	if not gs.shuttle_trips.has(HOST) or gs.place_of(HOST) != PLACE:
+		problems.append("The traveller is still at the camp (place '%s')" % gs.place_of(HOST))
+	# The 02:00 recall leaves a haul alone: no fee, no flight home.
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0 + 2.0 / 24.0 + 0.001
+	gs._tick_expeditions()
+	if not gs.shuttle_trips.has(HOST) or gs.credits != credits:
+		problems.append("The 02:00 recall touched a long haul (credits %d -> %d)" % [credits, gs.credits])
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_the_camp_cannot_be_reached_by_a_report_when_not_booked() -> String:
+	var gs: GameStateScript = _state()
+	GameClock.elapsed_days = _open_day()
+	var reason: String = gs.report_place(PLACE, 0, HOST)
+	var deep: String = gs.report_place(PLACE, 2, HOST)
+	_done(gs)
+	var problems: Array[String] = []
+	if reason == "":
+		problems.append("A report of the belt with no booking is refused")
+	if deep == "":
+		problems.append("A report of a belt depth is refused")
+	return "\n".join(problems)
+
+
+func test_a_haul_is_never_credited_as_a_finished_expedition() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var at: float = _open_day()
+	GameClock.elapsed_days = at
+	var ends: float = at + 3.5
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": ends, "expedition": true }
+	gs.player_places[HOST] = [PLACE, 0]
+	GameClock.elapsed_days = ends
+	gs._end_due_trips()
+	if gs.shuttle_trips.has(HOST):
+		problems.append("The traveller landed")
+	if (gs.action_counts.get(HOST, {}) as Dictionary).has(GameStateScript.EXPEDITION_DONE):
+		problems.append("A landing credited an expedition")
+	_done(gs)
+
+	# The same on a load past the end.
+	gs = _state()
+	GameClock.elapsed_days = ends + 1.0
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": ends, "expedition": true }
+	gs._settle_trips_on_load()
+	if gs.shuttle_trips.has(HOST):
+		problems.append("A load past the end brings them home")
+	if (gs.action_counts.get(HOST, {}) as Dictionary).has(GameStateScript.EXPEDITION_DONE):
+		problems.append("A load credited an expedition")
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_a_save_keeps_the_traveller_at_the_camp() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var booked: String = _booked(gs)
+	if booked != "":
+		problems.append("Booking: %s" % booked)
+	var data: Dictionary = gs.farm_to_dict()
+	var back: GameStateScript = _state()
+	var loaded: String = back.farm_from_dict(data)
+	if loaded != "":
+		problems.append("The reload: %s" % loaded)
+	if str((back.shuttle_trips.get(HOST, {}) as Dictionary).get("moon", "")) != PLACE:
+		problems.append("The row survives the reload: %s" % str(back.shuttle_trips))
+	if back.place_of(HOST) != PLACE:
+		problems.append("Still away after the reload, not at '%s'" % back.place_of(HOST))
+	_done(back)
+	_done(gs)
+	return "\n".join(problems)
+
+
+# --- A party -----------------------------------------------------------------------------
+
+func _terminal_pose() -> Vector3:
+	return Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y)
+
+
+func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	gs.force_haul_hub = true
+	CoopSession.players.assign([HOST, GUEST])
+	CoopWalkers.stand(GUEST, _terminal_pose())
+	var at: float = _open_day()
+	GameClock.elapsed_days = at
+	var total: int = int(Shuttle.haul_cost(PLACE, 2, gs.camp_supplies)["total"])
+	var before: int = gs.credits
+	var party: Array = [HOST, GUEST]
+	var problem: String = gs.book_long_haul(PLACE, party, total, HOST)
+	if problem != "":
+		problems.append("The party booking was refused: %s" % problem)
+	if before - gs.credits != total:
+		problems.append("Charged %d, shown %d" % [before - gs.credits, total])
+	for id: String in party:
+		var row: Variant = gs.shuttle_trips.get(id)
+		if not row is Dictionary or str(row["moon"]) != PLACE or not bool(row.get("expedition", false)):
+			problems.append("%s has no haul row: %s" % [id, str(row)])
+	_done(gs)
+	CoopSession.players.clear()
+
+	# A guest already away: the party no longer matches and nothing is charged.
+	gs = _state()
+	gs.force_haul_hub = true
+	CoopSession.players.assign([HOST, GUEST])
+	CoopWalkers.stand(GUEST, _terminal_pose())
+	GameClock.elapsed_days = at
+	gs.shuttle_trips[GUEST] = { "moon": Shuttle.OUTER_MOONS, "ends_at": at + 5.0, "expedition": true }
+	before = gs.credits
+	var refused: String = gs.book_long_haul(PLACE, party, total, HOST)
+	if refused == "":
+		problems.append("A party with a guest already away is refused")
+	if gs.credits != before or gs.shuttle_trips.has(HOST):
+		problems.append("The refused party was charged or flown")
+	_done(gs)
+	CoopSession.players.clear()
+	return "\n".join(problems)
+
+
+func test_the_hold_reaches_guests_with_the_oirm_signal() -> String:
+	if not "audit_held_day" in (FarmSync.SHOWN_BY.get(&"oirm_changed", []) as Array):
+		return "audit_held_day is not synced to guests by oirm_changed"
+	return ""
 
 
 # --- The protocol ------------------------------------------------------------------------
