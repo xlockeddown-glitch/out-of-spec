@@ -65,6 +65,12 @@ static func is_moon(moon: String) -> bool:
 	return moon in MOONS
 
 
+## True for a moon or a long haul's place: anywhere the shuttle takes a traveller who is then away
+## from the farm (the moon-only guards cover moons alone; a haul's place is not a moon).
+static func is_away_place(place: String) -> bool:
+	return is_moon(place) or is_long_haul(place)
+
+
 ## The moon's name for a line of text.
 static func moon_name(moon: String) -> String:
 	return moon.capitalize()

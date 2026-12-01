@@ -2,6 +2,21 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-30: Long-haul booking, recovery flight and the audit hold (feat/long-haul-booking)
+
+Slice 48 (`docs/design/belt_and_outer_moons.md` section 10 item 2; sections 3.3, 5.5, 7, 8). Host commands only, no UI. Every number and line of text below is a [PLACEHOLDER].
+
+- **Commands:** `book_long_haul(place, party, shown_total)` and `call_recovery_flight()`, both farm commands (a long-haul traveller may not ride or use other commands; `call_recovery_flight` is allowed away from home). Booking follows `book_expedition`: the party rules, then `Shuttle.haul_problem`, then the shown price must match. It charges the fare plus the supplies short of a night each (added to the camp supplies) once, and writes an expedition row per passenger ending at `Shuttle.haul_end`. No quest, no camp to open.
+- **No hub yet:** `haul_problem` still ends on `no_hub_text`, so the real command refuses today. Tests flip `GameState.force_haul_hub` to drive the success path; nothing else sets it.
+- **Hauls are not moons, so the moon-only guards were widened** through a new `Shuttle.is_away_place` (moon or haul): `report_place`, the zone place helpers, `ZonePresence.in_zone`, `SaveGame` restore, and the FarmCommands moon check. Without this a haul traveller could go home free by reporting the farm or by the 02:00 recall.
+- **Hauls do not count as an Expedition done** (`EXPEDITION_DONE`): that count belongs to Deimos's quest.
+- **Recovery flight:** price is `Shuttle.recovery_cost` (twice the fare), a short wallet waived to what it holds, never below 0. It moves the row's end up to the next 06:00 landing; the player stays in camp until then and `_end_due_trips` brings them home. A second call is refused.
+- **Dropped guest:** the host keeps their `shuttle_trips` row (`forget_place`, `clear_other_places` and the load keep a haul row that is not yet due). On reconnect (`let_in_guest`) they are back in the hub camp, never at home; a finished haul's row is cleared and they are simply home.
+- **Audit hold:** a due audit waits only when every player here is away (a dropped guest does not count as away: they are not present). It is saved in `audit_held_day` (0 = none): save, load, validator, the reset on a new farm and co-op sync (`oirm_changed`). The hold is a signed day: positive = held that day (everyone away); the first morning roll after it with someone home ARMS it (stored as minus that day), and the audit runs on the next morning roll whoever is home, so a landing morning never runs it and a traveller leaving again cannot re-hold it. A held or armed audit absorbs any audit that fell due meanwhile, so each audit is held once. No new field, no PROTOCOL change. Review fixes: `call_recovery_flight` is allowed on foot and riding (CoopWalkers); `_settle_trips_on_load` no longer credits EXPEDITION_DONE for a long haul; `SaveGame.data_problem` refuses a hold dated after the save's day; the `report_place` depth guard uses `is_away_place`.
+- **Lab sitter:** `max_days` 3 -> 4 [PLACEHOLDER], so a sitter can cover the longest haul.
+- **PROTOCOL 61 -> 62:** the new field and commands change the wire; every test pin was updated.
+- **Tests:** `tests/test_long_haul_booking.gd`.
+
 ## 2026-11-30: Long-haul rules, the belt and the outer moons (feat/long-haul-rules)
 
 Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 12 question is Ryan's option (a)). Every number and line of text below is a [PLACEHOLDER].
