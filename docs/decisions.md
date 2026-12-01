@@ -14,6 +14,7 @@ Slice 46 follow-up. Ryan answered all 16 questions in `docs/design/belt_and_oute
 - **Order:** the belt first, then the moons.
 
 Every number stays a [PLACEHOLDER].
+
 ## 2026-11-30: The Larder design proposal (docs/larder-design)
 
 Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
