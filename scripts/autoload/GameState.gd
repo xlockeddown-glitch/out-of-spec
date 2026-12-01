@@ -4595,9 +4595,12 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 	add_credits(-int(cost["total"]))
 	camp_supplies += int(cost["buy"])
 	var ends_at: float = Shuttle.haul_end(place, GameClock.elapsed_days)
+	# The booking is the key (no quest opens a haul's camp), and the camp is open before the flight.
+	var was_open: bool = camps_open.has(place)
+	open_camp(place)
 	_fly_party(party, place, ends_at, true)
-	open_camp(place)  # the booking is the key: no quest opens a haul's camp (emits camps_changed)
-	camps_changed.emit()
+	if was_open:
+		camps_changed.emit()  # open_camp stayed quiet, but camp_supplies changed
 	post_phone(Shuttle.text("haul_booked_text") % [Shuttle.haul_name(place), Shuttle.clock_text(GameClock.elapsed_days),
 		SP811.integer(party.size()), SP811.integer(Shuttle.haul_nights(place)), SP811.integer(int(cost["total"])),
 		SP811.integer(floori(ends_at) + 1), Shuttle.clock_text(ends_at)])

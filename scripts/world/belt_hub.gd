@@ -197,8 +197,8 @@ func _on_console() -> void:
 	_busy = true
 	var problem: String = await FarmCommands.request(&"call_recovery_flight")
 	_busy = false
-	if problem != "" and is_inside_tree():
-		_toast(problem)
+	if is_inside_tree():
+		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
 ## The camp's hint is worded again when the camp opens or shuts (camps_changed) and when the

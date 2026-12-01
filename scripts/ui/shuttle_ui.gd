@@ -265,13 +265,27 @@ func _refresh_haul(people: int) -> void:
 	var view: Dictionary = haul_view(BELT, GameClock.elapsed_days, maxi(people, 1))
 	var shown: Array[String] = []
 	shown.assign(view["lines"])
+	var away: bool = haul_party_away(_party_ids)
+	if away:
+		shown.append(Shuttle.text("haul_already_text"))
 	for line: String in shown:
 		var label: Label = PlanBoardUI._label(line, TEXT, 18)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_haul_lines.add_child(label)
 	_haul_total = int(view["total"])
 	_haul_book.text = Shuttle.text("terminal_haul_book") % SP811.integer(_haul_total)
-	_haul_book.disabled = String(view["problem"]) != ""
+	_haul_book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
+
+
+## True when the local traveller or anyone in `party` is already away on a trip (the host refuses
+## the booking then, with the same line).
+func haul_party_away(party: Array) -> bool:
+	if GameState.shuttle_trips.has(GameState.local_player_id):
+		return true
+	for id: Variant in party:
+		if GameState.shuttle_trips.has(str(id)):
+			return true
+	return false
 
 
 ## Books the long haul for the drawn party at the total shown (the host refuses if the price

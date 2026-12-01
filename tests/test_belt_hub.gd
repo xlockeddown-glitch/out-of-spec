@@ -381,3 +381,210 @@ func test_the_hub_goes_home_when_the_trip_ends_and_asks_the_host_for_a_guest() -
 	_drop_hub(guest)
 	GameState.shuttle_trips = held
 	return "\n".join(problems)
+
+
+
+# --- Review: the terminal panel, driven for real ---------------------------------------------
+
+## The globals the panel reads, put in a known state; `_put_back` restores them.
+func _globals() -> Dictionary:
+	var held: Dictionary = {
+		"credits": GameState.credits, "licensed": GameState.shuttle_licensed, "xp": GameState.lab_xp,
+		"supplies": GameState.camp_supplies, "sitter": GameState.lab_sitter.duplicate(true),
+		"trips": GameState.shuttle_trips.duplicate(true), "camps": GameState.camps_open.duplicate(),
+		"clock": GameClock.elapsed_days,
+	}
+	GameState.credits = 5000
+	GameState.shuttle_licensed = true
+	GameState.lab_xp = GameState.xp_for_level(40)
+	GameState.camp_supplies = 0
+	GameState.lab_sitter = {}
+	GameState.shuttle_trips = {}
+	GameClock.elapsed_days = _open_day()
+	return held
+
+
+func _put_back(held: Dictionary) -> void:
+	GameState.credits = int(held["credits"])
+	GameState.shuttle_licensed = bool(held["licensed"])
+	GameState.lab_xp = held["xp"]
+	GameState.camp_supplies = int(held["supplies"])
+	GameState.lab_sitter = held["sitter"]
+	GameState.shuttle_trips = held["trips"]
+	GameState.camps_open.assign(held["camps"])
+	GameClock.elapsed_days = float(held["clock"])
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
+
+
+func _panel_text(ui: ShuttleUI) -> String:
+	var parts: Array[String] = []
+	for child: Node in ui._haul_lines.get_children():
+		parts.append((child as Label).text)
+	return "\n".join(parts)
+
+
+func test_the_terminal_panel_refreshes_its_haul_lines_and_button_for_real() -> String:
+	var held: Dictionary = _globals()
+	var ui: ShuttleUI = ShuttleUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	var problems: Array[String] = []
+	ui._refresh()
+	var plan: String = Shuttle.haul_plan_line(PLACE, GameClock.elapsed_days)
+	var sitter: String = Shuttle.haul_sitter_warning(PLACE, {}, GameClock.elapsed_days)
+	if not _panel_text(ui).contains(plan) or not _panel_text(ui).contains(sitter):
+		problems.append("The lines carry the plan and the sitter warning: %s" % _panel_text(ui))
+	if ui._haul_book.disabled or not ui._haul_book.visible:
+		problems.append("A bookable haul has an enabled button")
+	# A short wallet: the refusal shows and the button is off.
+	GameState.credits = 0
+	ui._refresh()
+	var refusal: String = String(ShuttleUI.haul_view(PLACE, GameClock.elapsed_days, 1)["problem"])
+	if not ui._haul_book.disabled or refusal == "" or not _panel_text(ui).contains(refusal):
+		problems.append("A short wallet shows the refusal and disables Book: %s" % _panel_text(ui))
+	GameState.credits = 5000
+	# Away: the away line shows and the button is off.
+	GameState.shuttle_trips[GameState.local_player_id] = { "moon": PLACE, "ends_at": TRIP_FAR }
+	ui._refresh()
+	if not ui._haul_book.disabled or not _panel_text(ui).contains(Shuttle.text("haul_already_text")):
+		problems.append("Away shows the away line and disables Book: %s" % _panel_text(ui))
+	GameState.shuttle_trips = {}
+	# An empty party: no button.
+	ui._party_ids.clear()
+	ui._refresh_haul(0)
+	if not ui._haul_book.disabled:
+		problems.append("An empty party cannot book")
+	(Engine.get_main_loop() as SceneTree).root.remove_child(ui)
+	ui.free()
+	_put_back(held)
+	return "\n".join(problems)
+
+
+func test_pressing_book_sends_the_command_and_a_refusal_stays_on_the_panel() -> String:
+	var held: Dictionary = _globals()
+	var ui: ShuttleUI = ShuttleUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	var problems: Array[String] = []
+	var seen: Array[String] = []
+	ui.change_scene = func(path: String) -> void: seen.append(path)
+	ui._refresh()
+	var total: int = ui._haul_total
+	var asked: Array = []
+	var answer: Array[String] = ["The host says no."]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments])
+		return answer[0]
+	ui._haul_book.pressed.emit()
+	if asked != [[&"book_long_haul", [PLACE, [GameState.local_player_id], total]]]:
+		problems.append("Book sends the booking at the shown total: %s" % [asked])
+	if ui._status.text != "The host says no." or not seen.is_empty():
+		problems.append("A refusal is shown and the panel stays: '%s', %s" % [ui._status.text, seen])
+	answer[0] = ""
+	ui._haul_book.pressed.emit()
+	if seen != [SceneSwitcher.BELT_SCENE]:
+		problems.append("A booking goes to the hub: %s" % [seen])
+	(Engine.get_main_loop() as SceneTree).root.remove_child(ui)
+	ui.free()
+	_put_back(held)
+	return "\n".join(problems)
+
+
+func test_haul_view_is_set_up_explicitly_and_names_the_sitter_and_the_refusals() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	var at: float = GameClock.elapsed_days
+	var view: Dictionary = ShuttleUI.haul_view(PLACE, at, 1)
+	var text: String = "\n".join(view["lines"] as Array)
+	if String(view["problem"]) != "" or not text.contains(Shuttle.haul_sitter_warning(PLACE, {}, at)):
+		problems.append("A ready wallet books and the empty sitter is warned: '%s'" % view["problem"])
+	GameState.credits = 0
+	if ShuttleUI.haul_view(PLACE, at, 1)["problem"] == "":
+		problems.append("A wallet with nothing is refused")
+	GameState.credits = 5000
+	GameState.shuttle_licensed = false
+	if ShuttleUI.haul_view(PLACE, at, 1)["problem"] == "":
+		problems.append("No licence is refused")
+	GameState.shuttle_licensed = true
+	if ShuttleUI.haul_view(PLACE, at, Shuttle.party_most() + 1)["problem"] == "":
+		problems.append("A party over the most is refused")
+	GameState.lab_xp = 0
+	if ShuttleUI.haul_view(PLACE, at, 1)["problem"] == "":
+		problems.append("No permit is refused")
+	_put_back(held)
+	return "\n".join(problems)
+
+
+# --- Review: the camp, the hub staying put, the presence report -------------------------------
+
+func test_booking_again_keeps_one_camp_and_announces_camps_changed_once_each_time() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var at: float = _open_day()
+	var fired: Array[int] = [0]
+	gs.camps_changed.connect(func() -> void: fired[0] += 1)
+	if _book(gs, at) != "" or fired[0] != 1 or gs.camps_open.count(PLACE) != 1:
+		problems.append("The first booking opens the camp and says so once: %d, %s" % [fired[0], gs.camps_open])
+	GameClock.elapsed_days = float(gs.shuttle_trips[HOST]["ends_at"])
+	gs._end_due_trips()
+	var again_at: float = at + 1.0
+	for step: int in 40:
+		if Shuttle.haul_open(PLACE, again_at) and not TunnelRecall.closed(again_at):
+			break
+		again_at += 1.0
+	var again: String = _book(gs, again_at)
+	if again != "" or fired[0] != 2 or gs.camps_open.count(PLACE) != 1:
+		problems.append("A second booking keeps one camp and says so once (the supplies changed): '%s', %d, %s" % [again, fired[0], gs.camps_open])
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_the_hub_stays_when_a_guests_trip_ends_or_a_recovery_flight_moves_the_end() -> String:
+	var held: Dictionary = GameState.shuttle_trips.duplicate(true)
+	GameState.shuttle_trips = {
+		GameState.local_player_id: { "moon": PLACE, "ends_at": TRIP_FAR },
+		GUEST: { "moon": PLACE, "ends_at": TRIP_FAR },
+	}
+	var hub: BeltHub = _hub()
+	var seen: Array[String] = []
+	hub.change_scene = func(path: String) -> void: seen.append(path)
+	hub._on_trips_changed()
+	GameState.shuttle_trips.erase(GUEST)
+	hub._on_trips_changed()
+	GameState.shuttle_trips[GameState.local_player_id] = { "moon": PLACE, "ends_at": TRIP_FAR - 100.0 }
+	hub._on_trips_changed()
+	var problems: Array[String] = []
+	if not seen.is_empty():
+		problems.append("A guest's trip ending or a nearer end leaves the hub in place: %s" % [seen])
+	if Shuttle.text("recovery_called_text") == "":
+		problems.append("The console has a line for a flight called")
+	_drop_hub(hub)
+	GameState.shuttle_trips = held
+	return "\n".join(problems)
+
+
+func test_report_place_to_the_belt_is_taken_only_with_a_trip_and_no_depth() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var at: float = _open_day()
+	if gs.report_place(PLACE, 0, HOST) == "":
+		problems.append("No trip: a report from the belt is refused")
+	_book(gs, at)
+	var taken: String = gs.report_place(PLACE, 0, HOST)
+	if taken != "" or gs.place_of(HOST) != PLACE:
+		problems.append("With the trip the report is taken: '%s', at %s" % [taken, gs.place_of(HOST)])
+	if gs.report_place(PLACE, 1, HOST) == "":
+		problems.append("The belt has no depth")
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_the_widened_guards_keep_the_belt_out_of_fast_travel() -> String:
+	var problems: Array[String] = []
+	var ids: Array = [PLACE, Shuttle.OUTER_MOONS]
+	for found: Dictionary in FastTravel.destinations(40, ids):
+		if str(found["id"]) in ids:
+			problems.append("Fast travel offers %s" % found["id"])
+	if Shuttle.haul_data_problem() != "":
+		problems.append("The haul data: %s" % Shuttle.haul_data_problem())
+	return "\n".join(problems)
