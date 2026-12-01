@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://scripts/world/ford.gd" id="36_ford"]
 [ext_resource type="Script" path="res://scripts/world/cistern_gauge.gd" id="37_gauge"]
 [ext_resource type="Script" path="res://scripts/world/lab_exterior.gd" id="38_lab"]
+[ext_resource type="Script" path="res://scripts/world/lab_status_lamp.gd" id="39_lamp"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 
@@ -391,7 +392,7 @@ shape = SubResource("LabVestibuleShape")
 [node name="ChillerModel" type="Node3D" parent="WorldView/WorldViewport/World/Airlock/Lab"]
 position = Vector3(-5.9, 0, 0)
 rotation_degrees = Vector3(0, 90, 0)
-script = ExtResource("12_slot")
+script = ExtResource("39_lamp")
 model_path = "res://assets/voxels/dome_hvac_chiller.glb"
 model_scale = 0.2
 
@@ -493,9 +494,11 @@ shape = SubResource("Inspect_px1_rotary_table")
 [node name="SignModel" type="Node3D" parent="WorldView/WorldViewport/World/FieldCalPad"]
 position = Vector3(-2.6, 0, -2.6)
 rotation_degrees = Vector3(0, -135, 0)
-script = ExtResource("12_slot")
+script = ExtResource("39_lamp")
 model_path = "res://assets/voxels/cal_pad_sign.glb"
 model_scale = 0.2
+source = 1
+lamp_part = "emit_display"
 
 [node name="Inspect" type="Area3D" parent="WorldView/WorldViewport/World/FieldCalPad/SignModel"]
 position = Vector3(0, 0.9, 0)
