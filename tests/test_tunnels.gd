@@ -322,6 +322,8 @@ func test_a_guest_drives_the_rover_only_where_it_is() -> String:
 	var id: String = GameState.TUNNEL_ROVER
 	for farm: Node in [host.commands.state, guest.commands.state]:
 		farm.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD))
+		# A joined guest owns a rover and lends only that one (slice 37).
+		farm.park_rover(farm.rover_for("player_2"), Transform3D(Basis.IDENTITY, GameState.TUNNEL_PAD))
 		farm.park_rover(id, GameState.TUNNEL_START)
 	theirs._told_driver[id] = ""
 	var early: bool = theirs.moves_here(id, true)

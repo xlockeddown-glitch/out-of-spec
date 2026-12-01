@@ -82,7 +82,8 @@ const FIELDS: Dictionary = {
 ## own rocks are read from HillDressing.ROCKS, not listed here.
 const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(0, 2, 1.2, 1.6),        # rover start
-	Vector4(8, 14, 2.5, 2.0),       # dome airlock
+	Vector4(18.5, 7, 5.5, 5.5),     # the lab dome, its airlock and chiller
+	Vector4(21.5, 10.2, 2.0, 2.0),  # the lab's airlock vestibule
 	Vector4(13.5, 14.5, 3.5, 3.0),  # field calibration pad, with its tripod, jig and table
 	Vector4(-3, 14, 2.0, 2.0),      # drop pod
 	Vector4(1.5, 17.5, 3.5, 3.5),   # farm notice board (its pad is 7 by 7)
@@ -102,7 +103,7 @@ const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(63, 8, 8.0, 6.0),       # the wash
 	Vector4(-17, -10, 2.5, 2.0),    # RockA, solid
 	Vector4(-9, -17, 2.0, 2.5),     # RockB, solid
-	Vector4(16, 9, 2.0, 2.0),       # RockC, solid
+	Vector4(27, 3, 2.0, 2.0),       # RockC, solid
 	Vector4(5, -16, 1.5, 1.5),      # RockD, solid
 	Vector4(5.5, 16.5, 0.5, 0.5),   # weather mast
 	Vector4(-9.5, 17, 0.8, 0.6),    # solar skid

@@ -29,6 +29,7 @@ func _on_phobos(body: Callable) -> String:
 	GameClock.elapsed_days = 6.25
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
+	gs.lab_gates_kept = [PhobosDepth.DEEP_GATE]
 	gs.set_world_seed(717171)
 	gs.local_player_id = HOST
 	gs.player_places[HOST] = [Shuttle.PHOBOS, 0]
@@ -174,6 +175,7 @@ func test_guest_find_and_wipe_go_through_host_and_sync_to_late_joiner() -> Strin
 	GameClock.elapsed_days = 6.25
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
+	farm.lab_gates_kept = [PhobosDepth.DEEP_GATE]
 	farm.player_places[GUEST] = [Shuttle.PHOBOS, 0]
 	var guest: Node = _guest(host)
 	var day: int = GameClock.get_day_index()
@@ -254,6 +256,7 @@ func test_guest_cannot_spoof_player_id_and_off_phobos_guest_is_refused() -> Stri
 	GameClock.elapsed_days = 6.25
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
+	farm.lab_gates_kept = [PhobosDepth.DEEP_GATE]
 	farm.player_places[HOST] = [Shuttle.PHOBOS, 0]
 	farm.enter_phobos_deep(HOST)
 	farm.player_places[GUEST] = [ZonePresence.FARM, 0]
@@ -353,6 +356,7 @@ func test_dust_cuts_pay_until_wiped_reclogs_next_trip_and_never_blocks_leaving()
 
 
 func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> String:
+	var held_gates: Array[String] = GameState.lab_gates_kept
 	var held_clock: float = GameClock.elapsed_days
 	var held_trips: Dictionary = GameState.shuttle_trips.duplicate(true)
 	var held_places: Dictionary = GameState.player_places.duplicate(true)
@@ -367,6 +371,8 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 	GameState._phobos_wiped = {}
 	GameState._on_phobos_deck = {}
 
+	GameState.lab_gates_kept = [PhobosDepth.DEEP_GATE]
+	GameState.enter_phobos_deep()
 	var deep: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
 	var problem: String = ""
 	if not deep.dusty or not "Dusty" in deep._hint.text:
@@ -390,6 +396,7 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 	# Re-enter and wipe dust -> logs "Dusty" wiped line.
 	if problem == "":
 		PhobosServiceTunnel.arrive_at_deep_hatch = false
+		GameState.enter_phobos_deep()
 		var deep2: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
 		deep2.walker.position = PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL)
 		await deep2._on_wipe_stop()
@@ -413,8 +420,17 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 		var seen2: Array[String] = []
 		tunnel.change_scene = func(path: String) -> void: seen2.append(path)
 		tunnel.walker.position = PhobosServiceTunnel.DEEP_HATCH_AT
-		tunnel._on_deep_hatch()
-		if seen2 != [PhobosDeep.SCENE_PATH]:
+		var open_xp: int = GameState.lab_xp
+		GameState.lab_xp = 0
+		GameState.lab_gates_kept.clear()
+		GameState.leave_phobos_deep()
+		await tunnel._on_deep_hatch()
+		if not seen2.is_empty() or tunnel._hint.text != "WAY DOWN: " + GameState.phobos_deep_problem():
+			problem = "The closed hatch must show the lab gate refusal and stay in place."
+		GameState.lab_xp = open_xp
+		GameState.lab_gates_kept.append(PhobosDepth.DEEP_GATE)
+		await tunnel._on_deep_hatch()
+		if problem == "" and seen2 != [PhobosDeep.SCENE_PATH]:
 			problem = "Service tunnel deep hatch must open Station deck 1, got %s." % [seen2]
 		_drop(tunnel)
 
@@ -425,6 +441,7 @@ func test_scene_logs_dusty_on_enter_and_wipe_and_leaving_is_never_blocked() -> S
 	GameState.phobos_finds_taken = held_finds
 	GameState.player_places = held_places
 	GameState.shuttle_trips = held_trips
+	GameState.lab_gates_kept = held_gates
 	GameClock.elapsed_days = held_clock
 	return problem
 
@@ -488,6 +505,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_phobos_deep", &"leave_phobos_deep", &"take_phobos_find", &"wipe_phobos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 60:
-		return "CoopSession.PROTOCOL must be 60, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 61:
+		return "CoopSession.PROTOCOL must be 61, got %d." % CoopSession.PROTOCOL
 	return ""

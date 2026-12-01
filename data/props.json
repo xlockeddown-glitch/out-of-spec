@@ -127,5 +127,13 @@
   "field_hanging_scale": {
     "display_name": "Hanging Field Scale",
     "description": "A hanging spring scale on a short post by the scrub, used to weigh feral stock."
+  },
+  "dome_hvac_chiller": {
+    "display_name": "Lab Chiller",
+    "description": "Cools the calibration lab."
+  },
+  "cal_pad_sign": {
+    "display_name": "Cal Pad Sign",
+    "description": "Marks the field calibration pad."
   }
 }
