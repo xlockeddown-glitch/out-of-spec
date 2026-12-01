@@ -64,6 +64,7 @@ func test_the_warning_is_not_a_wall() -> String:
 			"colony_mine_hub": &"colony_mine",
 			"ice_caves_hub": &"ice_caves",
 			"deimos_hub": &"deimos",
+			"polar_caps_hub": &"polar_caps",
 		}
 		for id: String in hubs:
 			var band_start: int = ZoneData.band(hubs[id]).x
@@ -92,12 +93,12 @@ func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
 		"lava_tubes_warning": 5, "aquifer_hub": 8, "lava_tubes_deep": 10, "colony_mine_hub": 12,
 		"aquifer_deep": 14, "ice_caves_hub": 18, "shuttle_license": 20, "mine_deep": 24,
 		"deimos_hub": 26, "expedition_permit": 30, "ice_caves_cores": 35, "phobos_deep": 40,
-		"deimos_deep": 45,
+		"deimos_deep": 45, "polar_caps_hub": 60,
 	}
 	var built_rows: Array[String] = [
 		"lava_tubes_warning", "aquifer_hub", "lava_tubes_deep", "colony_mine_hub",
 		"aquifer_deep", "ice_caves_hub", "shuttle_license", "mine_deep",
-		"deimos_hub", "expedition_permit", "ice_caves_cores",
+		"deimos_hub", "expedition_permit", "ice_caves_cores", "polar_caps_hub",
 	]
 	var seen: int = 0
 	var gs: GameState = preload("res://scripts/autoload/GameState.gd").new()

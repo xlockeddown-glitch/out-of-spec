@@ -483,6 +483,7 @@ func test_built_zone_rows_match_code_levels_and_only_unbuilt_remain() -> String:
 		"colony_mine_hub": &"colony_mine",
 		"ice_caves_hub": &"ice_caves",
 		"deimos_hub": &"deimos",
+		"polar_caps_hub": &"polar_caps",
 	}
 	for gate_id: String in hub_rows:
 		var row: Dictionary = DataManager.get_record(&"skills", StringName(gate_id), "lab_gates")
