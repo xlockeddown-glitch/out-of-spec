@@ -1017,7 +1017,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'ice_cores_held' is out of range."
 	if data.has("last_interlock_override_day") and int(data["last_interlock_override_day"]) < -1:
 		return "'last_interlock_override_day' is out of range."
-	if data.has("audit_held_day") and typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT]:
+	if data.has("audit_held_day") and (typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(data["audit_held_day"]))):
 		return "'audit_held_day' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
@@ -4743,6 +4743,11 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.FARM, 0)
 	_stand_at_pad(player_id)
+	if audit_held_day > 0:
+		# Someone is home: the held audit is committed to the next morning roll, however soon
+		# everyone leaves again (a 06:00 landing arms it that same morning, so it runs the one after).
+		audit_held_day = -GameClock.get_day_index()
+		oirm_changed.emit()
 	shuttle_trips_changed.emit()
 	var named: String = Shuttle.haul_name(moon) if Shuttle.is_long_haul(moon) else (Shuttle.moon_name(moon) if moon != "" else "the moon")
 	post_phone(line % named if "%s" in line else line)

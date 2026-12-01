@@ -507,6 +507,27 @@ func test_the_camp_cannot_be_reached_by_a_report_when_not_booked() -> String:
 	return "\n".join(problems)
 
 
+func test_a_booked_traveller_still_cannot_report_a_belt_depth() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	gs.force_haul_hub = true
+	var at: float = _open_day()
+	var booked: String = _book(gs, at)
+	if booked != "":
+		problems.append("The booking was refused: %s" % booked)
+	# Depth is never allowed: where the belt is a zone ZonePresence refuses it by range, and where it
+	# is not, the depth guard in report_place does. (A depth-0 report by a booked traveller is the
+	# camp's own place, which the hub slice makes playable, so it is not asserted either way.)
+	var why: String = gs.report_place(PLACE, 2, HOST)
+	if why == "":
+		problems.append("A booked report of a belt depth is accepted")
+	if (gs.player_places.get(HOST, []) as Array)[1] != 0:
+		problems.append("A refused depth report moved the traveller")
+	_done(gs)
+	return "
+".join(problems)
+
+
 func test_a_haul_is_never_credited_as_a_finished_expedition() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
@@ -600,6 +621,7 @@ func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() 
 		problems.append("The refused party was charged or flown")
 	_done(gs)
 	CoopSession.players.clear()
+	CoopWalkers.out.clear()
 	return "\n".join(problems)
 
 
@@ -620,3 +642,59 @@ func test_the_protocol_is_62_and_the_hold_is_a_saved_field() -> String:
 		problems.append("A new farm has no hold")
 	_done(gs)
 	return "\n".join(problems)
+
+
+# --- Re-review: a bad hold in a save, and a mid-day return ---------------------------------
+
+func test_a_save_with_a_malformed_hold_is_refused_not_crashed() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var data: Dictionary = gs.farm_to_dict()
+	var values: Array = [null, {}, [], NAN, INF, -INF, "5", true]
+	for value: Variant in values:
+		var save: Dictionary = { "clock": { "elapsed_days": 3.5 }, "farm": data.duplicate(true) }
+		save["farm"]["audit_held_day"] = value
+		var why: String = SaveGame.data_problem(save)
+		if why == "":
+			problems.append("A hold of %s is accepted" % str(value))
+		if gs.farm_dict_problem(save["farm"]) == "":
+			problems.append("farm_dict_problem accepts a hold of %s" % str(value))
+	_done(gs)
+	return "
+".join(problems)
+
+
+## Held on day 10, then a traveller comes home mid-day: the hold is armed at once, so it runs
+## on the next morning roll even if everyone is away again before 06:00.
+func test_a_mid_day_return_arms_the_held_audit_so_it_runs_next_morning() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	CoopSession.players.clear()
+	GameClock.elapsed_days = 9.5
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	gs.player_places[HOST] = [PLACE, 0]
+	gs._on_day_started(10)
+	if gs.audit_held_day != 10:
+		problems.append("Held on the 10th: %d" % gs.audit_held_day)
+	gs._return_traveller(HOST, "home")
+	if gs.audit_held_day != -10:
+		problems.append("A mid-day return arms the hold at once: %d" % gs.audit_held_day)
+	# Everyone leaves again before 06:00; the armed audit is committed regardless.
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	gs._on_day_started(11)
+	if _audits(gs) != 1 or gs.audit_held_day != 0:
+		problems.append("It runs on the 11th although all left again (%d, hold %d)" % [_audits(gs), gs.audit_held_day])
+	_done(gs)
+
+	# A return with no hold held leaves the hold alone.
+	gs = _state()
+	CoopSession.players.clear()
+	GameClock.elapsed_days = 9.5
+	gs.shuttle_trips[HOST] = { "moon": PLACE, "ends_at": 100.0, "expedition": true }
+	gs.player_places[HOST] = [PLACE, 0]
+	gs._return_traveller(HOST, "home")
+	if gs.audit_held_day != 0:
+		problems.append("A return with nothing held arms nothing: %d" % gs.audit_held_day)
+	_done(gs)
+	return "
+".join(problems)

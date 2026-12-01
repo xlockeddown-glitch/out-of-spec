@@ -184,10 +184,13 @@ func data_problem(data: Dictionary) -> String:
 	var elapsed: Variant = clock.get("elapsed_days")
 	if typeof(elapsed) != TYPE_FLOAT or not is_finite(elapsed) or elapsed < 0.0:
 		return "The save's clock is bad."
+	var farm_problem: String = GameState.farm_dict_problem(farm)
+	if farm_problem != "":
+		return farm_problem
 	var held: int = absi(int((farm as Dictionary).get("audit_held_day", 0)))
 	if held > floori(elapsed) + 1:
 		return "The save's audit hold is dated after the save's day."
-	return GameState.farm_dict_problem(farm)
+	return ""
 
 
 ## Saves the farm. The save before it is kept beside it as ".bak". Returns ""
