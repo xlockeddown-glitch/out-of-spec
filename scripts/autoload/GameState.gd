@@ -5881,7 +5881,7 @@ func wheel_service_text() -> String:
 ## due and the rover do not see it.
 func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) -> String:
 	if rover_is_away(rover_for(player_id)):
-		return "The rover is in the tunnels. Bram's bay is up on the farm."
+		return "The rover is %s. Bram's bay is up on the farm." % rover_place_phrase()
 	if not wheels_due():
 		return "The wheel nuts are not due: %s m driven of %s m." % [
 			SP811.integer(floori(wheel_meters)), SP811.integer(roundi(wheel_service_due_m()))]
@@ -6871,6 +6871,16 @@ func _emit_field_rover_changed() -> void:
 	rover_place_scope = TUNNEL_ROVER
 	rover_place_changed.emit()
 	rover_place_scope = ""
+
+
+## Where the rover is, in words for a refusal or a prompt: "in the tunnels" for the
+## Lava Tubes, else in the zone's own name ("in Polar Ice Caves"): a cave zone is not the tunnels.
+func rover_place_phrase() -> String:
+	if rover_zone != "" and rover_zone != TUNNELS_ZONE:
+		var zone_name: String = str(ZoneData.zone(StringName(rover_zone)).get("name", ""))
+		if zone_name != "":
+			return "in %s" % zone_name
+	return "in the tunnels"
 
 
 ## Host: a field rover (not the farm's) goes away: the zone has none live. Nothing
@@ -8419,7 +8429,7 @@ func buy_ice_studs(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	# The studs are the farm's, one flag: not while any farm rover is in a zone.
 	if rover_lent or rover_is_away(lender_rover_of(who)):
-		return "The rover is in the tunnels. Bram's bay is up on the farm."
+		return "The rover is %s. Bram's bay is up on the farm." % rover_place_phrase()
 	if place_of(who) != ZonePresence.FARM:
 		return "Bram's bay is on the farm."
 	var reason: String = IceSlick.studs_problem(has_ice_studs, credits)
@@ -10349,7 +10359,7 @@ func start_minigame(place: String, helper_id: String, player_id: String = "") ->
 func survey_ore(player_id: String = "") -> Dictionary:
 	var rover_id: String = rover_for(player_id)
 	if rover_is_away(rover_id):
-		return { "refused": true, "reason": "The rover is in the tunnels." }
+		return { "refused": true, "reason": "The rover is %s." % rover_place_phrase() }
 	SaveGame.saving.emit()  # it says where it is
 	if not rover_transforms.has(rover_id):
 		return { "refused": true, "reason": "The rover's place is not known." }

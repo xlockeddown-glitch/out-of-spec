@@ -304,8 +304,14 @@ func test_not_lent_save_over_a_marked_rover_keeps_it() -> String:
 		problems.append("The session's mark must not survive the load, got %s." % back._orphaned_rover)
 	if back.rover_owners.get(guest_rover, "") != GUEST or not back.rover_transforms.has(guest_rover):
 		problems.append("Loading must not drop the saved farm's guest rover.")
-	back.bring_rover_home()
-	if back.rover_owners.get(guest_rover, "") != GUEST:
+	# A real later trip end, with the owner no longer known: only a mark that had survived
+	# the load could drop the rover now.
+	back.guest_ids.erase("hashed_guest")
+	back.rover_zone = GameState.TUNNELS_ZONE
+	back.rover_lent_from = guest_rover
+	back.rover_lent = true
+	back.rover_lent = false
+	if back.rover_owners.get(guest_rover, "") != GUEST or not back.rover_transforms.has(guest_rover):
 		problems.append("A later trip end must not drop it either.")
 	back.free()
 	gs.free()
@@ -314,7 +320,7 @@ func test_not_lent_save_over_a_marked_rover_keeps_it() -> String:
 
 func test_orphan_dropped_on_every_way_a_trip_ends() -> String:
 	var problems: Array[String] = []
-	for way: String in ["drive_back", "continue_on_farm"]:
+	for way: String in ["drive_back", "bring_home", "continue_on_farm"]:
 		var gs: GameStateScript = _state()
 		var guest_rover: String = gs.ensure_player_rover(GUEST)
 		gs.guest_ids["hashed_guest"] = GUEST
@@ -329,6 +335,7 @@ func test_orphan_dropped_on_every_way_a_trip_ends() -> String:
 		gs._forget_a_guest(players)
 		if gs._orphaned_rover != guest_rover:
 			problems.append("%s: the forgotten lender's rover must be marked." % way)
+		var target: GameStateScript = gs
 		if way == "drive_back":
 			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, GameState.TUNNEL_EXIT)
 			gs.player_places[HOST] = [GameState.TUNNELS_ZONE, 0]
@@ -336,13 +343,105 @@ func test_orphan_dropped_on_every_way_a_trip_ends() -> String:
 				var err_out: String = gs.move_rover(false, HOST)
 				if err_out != "":
 					problems.append("drive_back: return failed: %s" % err_out))
+		elif way == "bring_home":
+			gs.bring_rover_home()
 		else:
-			gs.rover_in_tunnels = false  # what continuing a farm save on the farm does
-		if gs.rover_lent:
+			# The real path: a save made mid-trip after the forget, loaded fresh, then the
+			# continue-on-the-farm step (SaveGame.continue_farm) puts the rover home.
+			var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+			target = _state()
+			var err_load: String = target.farm_from_dict(saved)
+			if err_load != "":
+				problems.append("continue_on_farm: the mid-trip save must load: %s" % err_load)
+			if target._putting_farm:
+				problems.append("continue_on_farm: a load must leave _putting_farm false.")
+			if not target.rover_lent or target._orphaned_rover != guest_rover:
+				problems.append("continue_on_farm: the load must re-derive the mark, got lent=%s mark=%s." % [target.rover_lent, target._orphaned_rover])
+			target.rover_in_tunnels = false  # what continuing a farm save on the farm does
+		if target.rover_lent:
 			problems.append("%s: the trip must be over." % way)
-		if gs.rover_owners.has(guest_rover) or gs.rover_transforms.has(guest_rover) or gs._orphaned_rover != "":
+		if target.rover_owners.has(guest_rover) or target.rover_transforms.has(guest_rover) or target._orphaned_rover != "":
 			problems.append("%s: the forgotten lender's rover must go when the trip ends." % way)
+		if target != gs:
+			target.free()
 		gs.free()
+	return "; ".join(problems)
+
+
+func test_putting_farm_flag_stops_a_load_settling() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.rover_zone = GameState.TUNNELS_ZONE
+	gs.rover_lent_from = guest_rover
+	gs.rover_lent = true
+	# While a load runs, ending the lend is no trip ending: the mark and the rover stay.
+	gs._orphaned_rover = guest_rover
+	gs.rover_owners.erase(guest_rover)
+	gs.rover_transforms[guest_rover] = Transform3D(Basis.IDENTITY, HOME)
+	gs._putting_farm = true
+	gs.rover_lent = false
+	if gs._orphaned_rover != guest_rover or not gs.rover_transforms.has(guest_rover):
+		problems.append("With _putting_farm set, clearing rover_lent must not settle the orphan.")
+	# The same write outside a load is a trip ending.
+	gs._putting_farm = false
+	gs.rover_zone = GameState.TUNNELS_ZONE
+	gs.rover_lent_from = guest_rover
+	gs.rover_lent = true
+	gs.rover_lent = false
+	if gs._orphaned_rover != "" or gs.rover_transforms.has(guest_rover):
+		problems.append("Outside a load, clearing rover_lent must settle the orphan.")
+	# And a load puts the flag back down.
+	var fresh: GameStateScript = _state()
+	var err: String = gs.farm_from_dict(fresh.farm_to_dict())
+	if err != "":
+		problems.append("A new farm must load: %s" % err)
+	if gs._putting_farm:
+		problems.append("farm_from_dict must leave _putting_farm false.")
+	fresh.free()
+	gs.free()
+	return "; ".join(problems)
+
+
+func test_new_farm_and_load_clear_a_stale_orphan_mark_first() -> String:
+	# Every reset or new-farm path ends in put_farm, which clears the mark before anything
+	# can clear rover_lent: a stale mark must not erase a rover of the farm that replaces it.
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var guest_rover: String = gs.ensure_player_rover(GUEST)
+	gs.rover_zone = GameState.TUNNELS_ZONE
+	gs.rover_lent_from = guest_rover
+	gs.rover_lent = true
+	gs._orphaned_rover = guest_rover
+	gs.new_farm()
+	if gs._orphaned_rover != "":
+		problems.append("new_farm must clear the session's mark, got %s." % gs._orphaned_rover)
+	if gs.rover_lent or gs.rover_zone != "":
+		problems.append("A new farm starts with its rover home.")
+	# The new farm gets the same guest id back, lends it, and ends the trip.
+	var again: String = gs.ensure_player_rover(GUEST)
+	gs.guest_ids["hashed_guest"] = GUEST
+	gs.next_player_number = 3
+	gs.rover_zone = GameState.TUNNELS_ZONE
+	gs.rover_lent_from = again
+	gs.rover_lent = true
+	gs.rover_lent = false
+	if gs.rover_owners.get(again, "") != GUEST:
+		problems.append("A stale mark from the old farm must not drop the new farm's rover.")
+	gs.free()
+	return "; ".join(problems)
+
+
+func test_rover_place_phrase_names_the_zone() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	gs.rover_zone = GameState.TUNNELS_ZONE
+	if gs.rover_place_phrase() != "in the tunnels":
+		problems.append("The Lava Tubes are the tunnels: %s" % gs.rover_place_phrase())
+	gs.rover_zone = IceDepth.ZONE
+	if gs.rover_place_phrase() != "in Polar Ice Caves":
+		problems.append("Ice Caves are not the tunnels: %s" % gs.rover_place_phrase())
+	gs.free()
 	return "; ".join(problems)
 
 
