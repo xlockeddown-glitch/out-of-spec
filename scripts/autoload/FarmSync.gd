@@ -45,7 +45,7 @@ const SHOWN_BY: Dictionary = {
 	&"blocks_changed": ["found_blocks"],
 	&"pockets_changed": ["found_pockets", "new_pockets", "pocket_pending"],
 	&"stone_changed": ["stone", "stone_pieces"],
-	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked"],
+	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],
 	&"sentinel_changed": ["sentinel_out", "sentinel_days_unseen"],
 	&"rover_lights_changed": ["rover_lights"],
@@ -224,7 +224,7 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 ## starting, going or changing depth touches the zone's alone; only a new unlock
 ## touches none (a name no rover has).
 static func _place_scope(farm: Node, before: Dictionary) -> String:
-	if farm.rover_lent != before["rover_lent"]:
+	if farm.rover_lent != before["rover_lent"] or farm.rover_lent_from != before["rover_lent_from"]:
 		return ""
 	for field: String in ["rover_zone", "rover_depth", "rover_epoch"]:
 		if farm.get(field) != before[field]:

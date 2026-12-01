@@ -67,6 +67,7 @@ var _idle_t: float = 0.0
 var _seen_trip: bool = false
 var _since_s: float = 0.0
 var _leaving: bool = false
+var _entering_deep: bool = false
 var _asking: bool = false
 ## Where scene swaps go; only tests set it (the real swap calls SceneSwitcher.go_to).
 var change_scene: Callable = Callable()
@@ -447,7 +448,7 @@ func _near(at: Vector3) -> bool:
 
 
 func _on_ladder() -> void:
-	if _leaving or not _near(LADDER_AT):
+	if _leaving or _entering_deep or not _near(LADDER_AT):
 		return
 	_leaving = true
 	PhobosHub.arrive_at_hatch = true
@@ -455,7 +456,18 @@ func _on_ladder() -> void:
 
 
 func _on_deep_hatch() -> void:
-	if _leaving or not _near(DEEP_HATCH_AT):
+	if _leaving or _entering_deep or not _near(DEEP_HATCH_AT):
+		return
+	_entering_deep = true
+	var problem: String = await FarmCommands.request(&"enter_phobos_deep")
+	_entering_deep = false
+	if not is_inside_tree() or _leaving:
+		# Left another way while the host answered: take back the deck flag it set.
+		if problem == "":
+			FarmCommands.request(&"leave_phobos_deep")
+		return
+	if problem != "":
+		_toast("WAY DOWN: " + problem)
 		return
 	_leaving = true
 	_swap_to(PhobosDeep.SCENE_PATH)

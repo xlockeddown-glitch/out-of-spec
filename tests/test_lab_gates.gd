@@ -547,13 +547,13 @@ func test_built_zone_rows_match_code_levels_and_only_unbuilt_remain() -> String:
 			var msg: String = Shuttle.expedition_problem(Shuttle.DEIMOS, permit_level - 1, true, 500, 1, 0.1, true, permit_level, false, true, 0)
 			if not msg.contains("lab level %d" % permit_level):
 				problem = "Shuttle.expedition_problem did not name permit level %d: '%s'" % [permit_level, msg]
-	# Unbuilt rows: phobos_deep, deimos_deep have no level gate in code yet (ice_caves_cores is built); larder is unbuilt.
+	# Only the larder is unbuilt; ice_caves_cores, phobos_deep and deimos_deep are built.
 	if problem == "":
 		var unbuilt: Array[String] = []
 		for row: Dictionary in _gates():
 			if not bool(row.get("built", true)):
 				unbuilt.append(str(row["id"]))
-		var expected_unbuilt: Array[String] = ["phobos_deep", "deimos_deep", "larder"]
+		var expected_unbuilt: Array[String] = ["larder"]
 		if unbuilt != expected_unbuilt:
 			problem = "Expected unbuilt rows %s, got %s." % [expected_unbuilt, unbuilt]
 	gs.free()

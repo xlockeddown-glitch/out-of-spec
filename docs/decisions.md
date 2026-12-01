@@ -2,6 +2,16 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
+
+Slice 39. Every line of text below is a [PLACEHOLDER].
+
+- **What "feeding" is:** the game has no feeding for the tank spiders (they molt and give spools by climate alone). The only feeding is the wild animal groups' (`feed_animals`: one feed from the shared `feed_bin`, once a day per group, which feeds trust). Dana feeds those.
+- **Her round (`GameState._sitter_feed`):** in the morning of each booked day, after her trim and spool round, every group not fed today (`animal_fed_today`) is fed through `feed_animals(group, MANAGER_ID)`: the players' rule and cost, one feed each, no credits. A group already fed is left alone; the first empty bin ends the round without trying the rest (they stay unfed and trust drops as it does for a player who forgets), and a second phone line (`lab_sitter/unfed_text`) names them. Not at the closing round: it falls after the dawn that clears `fed_today`, so it would feed a day she is not booked. One phone line (`lab_sitter/fed_text`) names who was fed. Host only: `_open_lab_sitter` does nothing on a guest (guests never roll the day anyway). Feeds go through `feed_animals`, whose `animals_changed` FarmSync already carries (`feed_bin`, `animal_groups`), so guests see them as they see a player's feed. A load does not re-run the open, and `fed_today` is saved, so she cannot feed twice. Her booking and the report line are unchanged, so nothing new is saved.
+- **Reward:** the held booking already exists: the farm's `lab_sitter` one-use reward (`one_use_held`, spent by `book_lab_sitter` for one free day, placed on a day of the player's choice from the dome console). `old_props` (Bram, lab 12) already pays it; no new reward type was added and no quest changed.
+- **Saves and co-op:** no new saved field, no new command or synced field; the protocol is unchanged.
+- **Tests:** `tests/test_sitter_spiders.gd`.
+
 ## 2026-11-28: OIRM master audit and intrinsic silk standard (feat/master-audit)
 
 Slice 34. Every number, rule tweak, and line of text below is a [PLACEHOLDER].
@@ -3070,3 +3080,17 @@ The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in l
 - **Co-op:** one new host command, `move_rover_polar`, in `FarmCommands.ACTIONS`. `CoopSession.PROTOCOL` 61 -> 62; every test pin moved. No new saved fields.
 - **Left out:** no heater, markers, deeper depths, quest or art. The pad location and the look are placeholders.
 - **Tests:** `tests/test_polar_caps.gd`; `test_lab_gates`, `test_zone_warning` and `test_zone_presence` know the zone.
+
+## 2026-11-29: Lend the trip starter's own rover into a zone
+
+Follow-up to per-player farm rovers (closes that entry's zone-trip known limit).
+
+- **Lent rover id (`GameState.rover_lent_from`):** When a player drives their own farm rover onto the tunnel pad (`_move_rover`), the lent rover is that player's (`lender_rover_of`: `rover_<id>`, or `ROVER` for the host and for a player the farm knows no rover of). `rover_lent_from` holds it, `""` when nothing is lent. `lent_rover()` reads it; `rover_is_away`, the hot rover (`add_rover_usage`), `bring_rover_home` (recall/rescue/return) and the ice-stud check use it instead of assuming `ROVER`. The host's `rover_1` stays on the farm and drivable while a guest's rover is lent. A guest may only lend their own rover. `TUNNEL_ROVER` rules are unchanged.
+- **Save:** `rover_lent_from` is in `SAVED_LATER`. On load it must be `""` or a known farm rover (`ROVER`, in `rover_owners` or `rover_transforms`), never `TUNNEL_ROVER`, and must match `rover_lent` when the save has it. An older save with `rover_lent` true (or derived from `rover_zone`) and no `rover_lent_from` loads as `ROVER`.
+- **Sync & protocol (`CoopSession.PROTOCOL` 60 -> 61):** `rover_lent_from` rides `rover_place_changed` (`FarmSync`). `SaveGame.VERSION` stays `1`.
+- **Tests:** `tests/test_zone_own_rover.gd` (plus protocol pin updates from 60 to 61; `test_zone_coop` and `test_tunnels` now park the joined guest's own rover on the pad).
+- **Review fixes:** (1) A lender who leaves mid-trip: `_forget_a_guest` keeps their rover registered while it is the lent one (`_orphaned_rover`, not saved) and `_settle_orphaned_rover` drops it when the trip ends (`_move_rover` out, `bring_rover_home`), so recall/rescue parks a registered rover and a save made meanwhile validates. (2) `put_farm` derives `rover_lent_from` from `rover_lent` when the save lacks it, so an old save never keeps a previous farm's guest id. (3) `buy_ice_studs` is refused while any rover is lent (`has_ice_studs` is one farm-wide flag), and resolves the player like `_move_rover`. (4) Validation refuses non-Dictionary `rover_owners`/`rover_transforms`; `bring_rover_home` treats a lent state with no id as a field rover. `ensure_player_rover` runs in `let_in_guest` before the guest can act, so their rover is registered and parked before they can reach a pad.
+
+## 2026-11-30: Merge note, Ice Caves depth 2 and Polar Caps after the lent rover
+
+Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Caves depth 2 (61) and Polar Caps (62) work was open. On merge `PROTOCOL` is 63, every test pin moved to 63, and `SAVED_LATER` keeps both `deep_ice_cores_held` and `rover_lent_from`.

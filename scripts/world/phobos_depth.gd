@@ -8,6 +8,7 @@ extends RefCounted
 ## is a [PLACEHOLDER].
 
 const ZONE: String = Shuttle.PHOBOS
+const DEEP_GATE: String = "phobos_deep"
 const DEPTH: int = 1
 const MAX_DEPTH: int = 1
 

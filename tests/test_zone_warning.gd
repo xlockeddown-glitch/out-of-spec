@@ -1,7 +1,7 @@
 extends RefCounted
 ## The soft-gate warning (docs/design/zones.md section 7.1, build step 3) and the
 ## zone rows of lab_gates (section 7.2): a player under a band's start is told,
-## in plain words, and is never walled; zone rows gate nothing yet.
+## in plain words, and can still enter the hub.
 
 
 func test_under_the_band_the_tunnels_warn() -> String:
@@ -88,7 +88,7 @@ func test_a_deep_gate_must_name_a_row() -> String:
 	return ""
 
 
-func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
+func test_the_zone_rows_have_the_expected_levels_and_built_flags() -> String:
 	var wanted: Dictionary = {
 		"lava_tubes_warning": 5, "aquifer_hub": 8, "lava_tubes_deep": 10, "colony_mine_hub": 12,
 		"aquifer_deep": 14, "ice_caves_hub": 18, "shuttle_license": 20, "mine_deep": 24,
@@ -98,7 +98,8 @@ func test_the_zone_rows_are_in_order_and_gate_nothing() -> String:
 	var built_rows: Array[String] = [
 		"lava_tubes_warning", "aquifer_hub", "lava_tubes_deep", "colony_mine_hub",
 		"aquifer_deep", "ice_caves_hub", "shuttle_license", "mine_deep",
-		"deimos_hub", "expedition_permit", "ice_caves_cores", "polar_caps_hub",
+		"deimos_hub", "expedition_permit", "ice_caves_cores", "phobos_deep",
+		"deimos_deep", "polar_caps_hub",
 	]
 	var seen: int = 0
 	var gs: GameState = preload("res://scripts/autoload/GameState.gd").new()

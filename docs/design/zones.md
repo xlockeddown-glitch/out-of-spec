@@ -363,6 +363,7 @@ Ryan chose all three: far Mars sites, the asteroid belt and the outer moons (dec
 - Real science, lightly: belt rocks are very far apart and gravity there is almost none. Europa and Ganymede are real ice-covered worlds. Jupiter is about 35 to 55 light-minutes from Mars, so radio delay is minutes, not days; **travel time** is a separate thing and is long, so these trips are multi-day by nature (expeditions, §8.3). Shallow liquid groundwater on Mars is speculative; the Aquifer is fiction in that sense.
 - Everything here is **optional** and reuses the zone frame: a hub, depths by seed, hazards as time/items/wear, soft gates, fast travel after the first visit.
 - The doc does not design these yet. §13 ends with them on purpose.
+- The belt and the outer moons are now designed in `docs/design/belt_and_outer_moons.md` (slice 46, a proposal until Ryan answers its questions). **Deliberate change to the fast travel line above:** they do not get fast travel after the first visit. Every trip is a booked long haul with an outbound window and a return window (see §3.1 and Question 5 of that doc).
 
 ## 12. Technical approach and co-op
 

@@ -30,6 +30,7 @@ func _on_deimos(body: Callable) -> String:
 	GameClock.elapsed_days = 6.25
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
+	gs.lab_gates_kept = [DeimosDepth.DEEP_GATE]
 	gs.set_world_seed(818181)
 	gs.local_player_id = HOST
 	gs.player_places[HOST] = [Shuttle.DEIMOS, 0]
@@ -298,6 +299,7 @@ func test_guest_crate_and_wipe_go_through_host_cannot_spoof_and_sync_to_late_joi
 	GameClock.elapsed_days = 6.25
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
+	farm.lab_gates_kept = [DeimosDepth.DEEP_GATE]
 	farm.player_places[HOST] = [Shuttle.DEIMOS, 0]
 	farm.enter_deimos_deep(HOST)
 	farm.player_places[GUEST] = [ZonePresence.FARM, 0]
@@ -391,6 +393,7 @@ func test_guest_crate_and_wipe_go_through_host_cannot_spoof_and_sync_to_late_joi
 
 
 func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_hatch() -> String:
+	var held_gates: Array[String] = GameState.lab_gates_kept
 	var held_clock: float = GameClock.elapsed_days
 	var held_trips: Dictionary = GameState.shuttle_trips.duplicate(true)
 	var held_places: Dictionary = GameState.player_places.duplicate(true)
@@ -429,6 +432,8 @@ func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_ha
 	counts["reached_deimos"] = { "count": 1, "xp": 0 }
 	QuestEngine.update(GameState, [GameState.local_player_id])
 
+	GameState.lab_gates_kept = [DeimosDepth.DEEP_GATE]
+	GameState.enter_deimos_deep()
 	var deep: DeimosDeep = _open(DeimosDeep.SCENE_PATH) as DeimosDeep
 	var problem: String = ""
 	if not deep.dusty or not "Dusty" in deep._hint.text:
@@ -462,6 +467,7 @@ func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_ha
 	# Re-enter, wipe dust, and open the mislabelled crate -> toast reveals "Wrong label".
 	if problem == "":
 		DeimosHub.arrive_at_deep_hatch = false
+		GameState.enter_deimos_deep()
 		var deep2: DeimosDeep = _open(DeimosDeep.SCENE_PATH) as DeimosDeep
 		deep2.walker.position = DeimosDepth.cell_to_world(DeimosDepth.WIPE_CELL)
 		await deep2._on_wipe_stop()
@@ -492,8 +498,17 @@ func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_ha
 		var seen2: Array[String] = []
 		hub.change_scene = func(path: String) -> void: seen2.append(path)
 		hub.walker.position = DeimosHub.DEEP_HATCH_AT
-		hub._on_deep_hatch()
-		if seen2 != [DeimosDeep.SCENE_PATH]:
+		var open_xp: int = GameState.lab_xp
+		GameState.lab_xp = 0
+		GameState.lab_gates_kept.clear()
+		GameState.leave_deimos_deep()
+		await hub._on_deep_hatch()
+		if not seen2.is_empty() or hub._hint.text != "WAY DOWN: " + GameState.deimos_deep_problem():
+			problem = "The closed hatch must show the lab gate refusal and stay in place."
+		GameState.lab_xp = open_xp
+		GameState.lab_gates_kept.append(DeimosDepth.DEEP_GATE)
+		await hub._on_deep_hatch()
+		if problem == "" and seen2 != [DeimosDeep.SCENE_PATH]:
 			problem = "DeimosHub deep hatch must open Deep stores, got %s." % [seen2]
 		_drop(hub)
 
@@ -511,6 +526,7 @@ func test_scene_leaving_never_blocked_wrong_label_hidden_until_opened_and_hub_ha
 	GameState.deimos_crates_opened = held_opened
 	GameState.player_places = held_places
 	GameState.shuttle_trips = held_trips
+	GameState.lab_gates_kept = held_gates
 	GameClock.elapsed_days = held_clock
 	return problem
 
@@ -573,6 +589,7 @@ func test_old_saves_load_and_other_zones_and_deimos_hub_features_unchanged() -> 
 			gs.player_places[HOST] = [Shuttle.PHOBOS, 0]
 			var p_data: Dictionary = PhobosDepth.layout(gs.world_seed, day)
 			var p_fid: String = str(p_data["finds"][0]["id"])
+			gs.lab_gates_kept.append(PhobosDepth.DEEP_GATE)
 			if gs.enter_phobos_deep(HOST) != "" or gs.take_phobos_find(p_fid, day, HOST) != "":
 				problem = "Phobos deep must remain unchanged."
 
@@ -584,6 +601,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_deimos_deep", &"leave_deimos_deep", &"open_deimos_crate", &"wipe_deimos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 62:
-		return "CoopSession.PROTOCOL must be 62, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 63:
+		return "CoopSession.PROTOCOL must be 63, got %d." % CoopSession.PROTOCOL
 	return ""

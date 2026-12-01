@@ -98,7 +98,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_polar" in FarmCommands.ACTIONS:
 		return "move_rover_polar is not a farm command."
-	return "" if SessionScript.PROTOCOL == 62 else "The protocol is %d, not 62." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 63 else "The protocol is %d, not 63." % SessionScript.PROTOCOL
 
 
 func test_the_hub_spiral_is_one_connected_floor_with_the_stem_the_sign_and_the_rack() -> String:
@@ -298,6 +298,8 @@ func test_a_guest_can_ask_the_host_to_drive_the_rover_onto_the_track() -> String
 	farm.player_places[HOST] = [ZonePresence.FARM, 0]
 	farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 	var guest: Node = _guest(host)
+	# A guest lends their own rover (rover_lent_from), so it is theirs that waits at the track.
+	farm.rover_transforms[farm.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, GameState.POLAR_PAD)
 	var commands: Node = host.commands
 	var problems: Array[String] = []
 	# The argument list is read off move_rover_polar: the yes or no, and no player.
