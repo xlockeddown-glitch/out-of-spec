@@ -26,6 +26,9 @@ const EMIT_ENERGY := 1.2
 @export var emit_energy_overrides: Dictionary[String, float] = {}
 
 var _model: Node3D = null
+## Per-surface private copies of the glow material, so recolouring one slot never
+## tints another instance of the same model. Keyed by "<mesh instance id>:<surface>".
+var _tinted: Dictionary[String, BaseMaterial3D] = {}
 
 
 func _ready() -> void:
@@ -49,6 +52,7 @@ func swap_model(path: String) -> bool:
 		return false
 	if _model:
 		_model.queue_free()
+	_tinted.clear()
 	_hide_greybox()
 	instance.scale = Vector3.ONE * model_scale
 	apply_emission(instance, emit_energy_overrides)
@@ -72,6 +76,38 @@ func set_part_visible(part_name: String, shown: bool) -> bool:
 		return false
 	part.visible = shown
 	return true
+
+
+## Recolours a named emit_* part's glow (e.g. a status bar teal or amber). Returns
+## false if no model is loaded, the part isn't in it, or it has no emissive mesh.
+func set_part_color(part_name: String, color: Color) -> bool:
+	if _model == null:
+		return false
+	var part := _model.find_child(part_name, true, false) as Node3D
+	if part == null:
+		return false
+	var meshes: Array[Node] = part.find_children("*", "MeshInstance3D", true, false)
+	if part is MeshInstance3D:
+		meshes.append(part)
+	var tinted: bool = false
+	for node: Node in meshes:
+		var mesh_instance := node as MeshInstance3D
+		for i: int in mesh_instance.get_surface_override_material_count():
+			var key: String = "%d:%d" % [mesh_instance.get_instance_id(), i]
+			var glow: BaseMaterial3D = _tinted.get(key)
+			if glow == null:
+				var shared := mesh_instance.get_surface_override_material(i) as BaseMaterial3D
+				if shared == null:
+					continue
+				glow = shared.duplicate() as BaseMaterial3D
+				_tinted[key] = glow
+				mesh_instance.set_surface_override_material(i, glow)
+			# Plain colour glow: drop the palette texture the model glowed with.
+			glow.emission_texture = null
+			glow.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			glow.emission = color
+			tinted = true
+	return tinted
 
 
 func _hide_greybox() -> void:
