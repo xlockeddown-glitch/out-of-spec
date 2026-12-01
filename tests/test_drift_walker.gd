@@ -164,15 +164,79 @@ func test_fast_push_slips_past_and_a_miss_costs_the_set_time() -> String:
 	return "\n".join(problems)
 
 
-func test_a_push_into_nothing_is_a_miss_and_deep_claims_cost_more() -> String:
+func test_a_push_into_nothing_is_refused_not_an_instant_miss() -> String:
+	var w: DriftWalker = _room()
+	var problems: Array[String] = []
+	if w.push_off(Vector3(-1, 0, -1), 0.5):
+		problems.append("Pushing away from every handhold is refused.")
+	if w.mode != DriftWalker.Mode.HELD or w.time_lost_min != 0 or w.velocity != Vector3.ZERO:
+		problems.append("A refused push leaves the walker held and costs nothing.")
+	w.free()
+	return "
+".join(problems)
+
+
+func test_deep_claims_cost_more_per_miss() -> String:
 	var w: DriftWalker = _room()
 	w.depth = 5
-	w.push_off(Vector3(-1, 0, -1), 0.5)
-	var problems: Array[String] = []
-	if w.mode != DriftWalker.Mode.TETHERED or w.time_lost_min != 30:
-		problems.append("Pushing away from every handhold misses at once and costs 30 game min at depth 5.")
+	w.push_off(Vector3(1, 0, 0), 1.0)
+	_run(w, 6.0)
+	var ok: bool = w.mode == DriftWalker.Mode.TETHERED and w.time_lost_min == 30
 	w.free()
-	return "\n".join(problems)
+	return "" if ok else "A miss costs 30 game min at depth 5."
+
+
+func test_push_off_is_refused_unanchored_or_tethered() -> String:
+	var problems: Array[String] = []
+	var fresh := DriftWalker.new()
+	fresh.holds = [Vector3.ZERO, Vector3(10, 0, 0)] as Array[Vector3]
+	if fresh.push_off(Vector3(1, 0, 0)) or fresh.mode != DriftWalker.Mode.HELD:
+		problems.append("No handhold held yet: no push.")
+	fresh.hold_on(-1)
+	fresh.hold_on(9)
+	if fresh.anchor != -1:
+		problems.append("hold_on ignores an index out of range.")
+	fresh.tick(Vector3.ZERO, DT)
+	fresh.free()
+	var empty := DriftWalker.new()
+	if empty.push_off(Vector3(1, 0, 0)):
+		problems.append("No handholds at all: no push.")
+	empty.free()
+	var w: DriftWalker = _room()
+	w.push_off(Vector3(1, 0, 0), 1.0)
+	_run(w, 6.0)
+	if w.mode != DriftWalker.Mode.TETHERED or w.push_off(Vector3(1, 0, 0), 0.5):
+		problems.append("A tethered walker cannot push off.")
+	w.free()
+	return "
+".join(problems)
+
+
+func test_catch_picks_the_nearest_along_the_path_and_handles_edges() -> String:
+	var problems: Array[String] = []
+	var holds: Array[Vector3] = [Vector3(8, 0, 0), Vector3(3, 0, 0)]
+	if DriftMotion.catch_index(Vector3.ZERO, Vector3(10, 0, 0), 2.0, holds) != 1:
+		problems.append("The nearer handhold wins even with the higher index.")
+	var at := Vector3(2, 0, 0)
+	if DriftMotion.segment_distance(at, at, Vector3(2, 0.5, 0)) != 0.5 or DriftMotion.segment_t(at, at, Vector3(9, 0, 0)) != 0.0:
+		problems.append("A zero-length segment measures from its point.")
+	if not DriftMotion.catches(at, at, 0.0, Vector3(2, 0.3, 0)) or DriftMotion.catches(at, at, 0.0, Vector3(2, 1.0, 0)):
+		problems.append("A still walker catches only within reach.")
+	var behind := Vector3(-5, 0, 0)
+	if not is_equal_approx(DriftMotion.segment_distance(Vector3.ZERO, Vector3(4, 0, 0), behind), 5.0) 			or DriftMotion.segment_t(Vector3.ZERO, Vector3(4, 0, 0), behind) != 0.0:
+		problems.append("A handhold behind the start clamps to the start (t below 0).")
+	if DriftMotion.catches(Vector3.ZERO, Vector3(4, 0, 0), 2.0, behind):
+		problems.append("A handhold behind the start is not caught.")
+	return "
+".join(problems)
+
+
+func test_a_handhold_within_reach_but_behind_is_not_a_miss() -> String:
+	if DriftMotion.is_missed(Vector3(1, 0, 0), Vector3(1, 0, 0), [Vector3(0.7, 0.2, 0)] as Array[Vector3]):
+		return "A handhold behind but within reach is not a miss."
+	if not DriftMotion.is_missed(Vector3(5, 0, 0), Vector3(1, 0, 0), [Vector3(0.3, 0, 0)] as Array[Vector3]):
+		return "Behind and out of reach is a miss."
+	return ""
 
 
 func test_tether_reels_back_to_a_handhold_and_then_it_can_push_again() -> String:
@@ -188,17 +252,19 @@ func test_tether_reels_back_to_a_handhold_and_then_it_can_push_again() -> String
 		problems.append("Steering back to the handholds catches one.")
 	if w.time_lost_min != 15:
 		problems.append("Coming home costs no more than the miss.")
-	if not w.push_off(Vector3(1, 0, 0), 0.0):
-		problems.append("Held again, it can push off.")
+	if not w.push_off(Vector3(5, 0, 5) - w.position, 0.0):
+		problems.append("Held again, it can push off toward a handhold.")
 	w.free()
 	return "\n".join(problems)
 
 
 func test_a_second_miss_costs_again() -> String:
 	var w: DriftWalker = _room()
-	w.push_off(Vector3(-1, 0, 0), 0.5)
+	w.push_off(Vector3(1, 0, 0), 1.0)
+	_run(w, 6.0)
 	w.hold_on(0)
-	w.push_off(Vector3(0, 1, 0), 0.5)
+	w.push_off(Vector3(1, 0, 0), 1.0)
+	_run(w, 6.0)
 	var ok: bool = w.misses == 2 and w.time_lost_min == 30
 	w.free()
 	return "" if ok else "Each miss costs the set time on its own."

@@ -61,13 +61,29 @@ static func catches(from: Vector3, to: Vector3, speed: float, hold: Vector3) -> 
 	return speed <= CATCH_MAX_MPS and segment_distance(from, to, hold) <= CATCH_RADIUS_M
 
 
-## The index in `holds` of the first handhold caught this tick, or -1. `skip` is a
-## handhold to ignore (the one just pushed off from), or -1.
+## How far along the segment a to b (0 to 1) its closest point to `point` lies.
+static func segment_t(a: Vector3, b: Vector3, point: Vector3) -> float:
+	var d: Vector3 = b - a
+	var len2: float = d.length_squared()
+	if len2 < 0.000001:
+		return 0.0
+	return clampf((point - a).dot(d) / len2, 0.0, 1.0)
+
+
+## The index in `holds` of the handhold caught this tick, or -1: of those caught, the
+## nearest along the path (smallest t; ties go to the lower index), not the first in
+## the array. `skip` is a handhold to ignore (the one just pushed off from), or -1.
 static func catch_index(from: Vector3, to: Vector3, speed: float, holds: Array[Vector3], skip: int = -1) -> int:
+	var best: int = -1
+	var best_t: float = INF
 	for i: int in holds.size():
-		if i != skip and catches(from, to, speed, holds[i]):
-			return i
-	return -1
+		if i == skip or not catches(from, to, speed, holds[i]):
+			continue
+		var t: float = segment_t(from, to, holds[i])
+		if t < best_t:
+			best = i
+			best_t = t
+	return best
 
 
 ## Whether the drift is lost: no handhold other than `skip` still ahead of the walker

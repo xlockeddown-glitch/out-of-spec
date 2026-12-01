@@ -29,25 +29,37 @@ var anchor: int = -1
 
 ## Holds handhold `index`: placed on it, not moving.
 func hold_on(index: int) -> void:
+	if index < 0 or index >= holds.size():
+		return
 	anchor = index
 	mode = Mode.HELD
 	velocity = Vector3.ZERO
 	position = holds[index]
 
 
-## Pushes off along `dir` with `charge` (0 to 1). Only a held walker can push.
+## Pushes off along `dir` with `charge` (0 to 1). Only a walker that holds a real
+## handhold can push, and only toward something: a push with no other handhold ahead is
+## refused rather than counted as an instant miss (which would bounce the walker back onto
+## the handhold it just left). A miss comes only from drifting past.
 func push_off(dir: Vector3, charge: float = 0.5) -> bool:
 	var v: Vector3 = DriftMotion.push_velocity(dir, charge)
-	if mode != Mode.HELD or v == Vector3.ZERO:
+	if mode != Mode.HELD or v == Vector3.ZERO or not _anchored():
+		return false
+	if DriftMotion.is_missed(position, v, holds, anchor):
 		return false
 	velocity = v
 	mode = Mode.DRIFTING
-	_check_missed()
 	return true
+
+
+func _anchored() -> bool:
+	return anchor >= 0 and anchor < holds.size()
 
 
 ## One tick. `heading` steers only on the tether.
 func tick(heading: Vector3, delta: float) -> void:
+	if not _anchored() and mode != Mode.HELD:
+		return
 	match mode:
 		Mode.DRIFTING:
 			var to: Vector3 = DriftMotion.drift_position(position, velocity, delta)
