@@ -2,6 +2,23 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-30: Dose and wear rules (feat/dose-rules)
+
+Slice 57. Every number below (rates, limit, wear share, bag factor) is a [PLACEHOLDER].
+
+- **Pure rules (`scripts/world/dose_rules.gd`, `DoseRules`):** no scene, no autoload. `dose_state` is player id -> `[dose, stamp]`, stamps in `GameClock.elapsed_days`. The reading is `dose + rate(depth) * (now - stamp)`; a fold sets the dose to the reading and the stamp to now. Rates per game day by depth: 1 = 1200 (about 2 game hours to a full reading), then 400, 240, 120, 60, and 0 at depth 6.
+- **Judgement calls:**
+  - The dose is capped at `LIMIT` (100). The cap keeps wear bounded and the fold associative (clamping at each step gives the same answer however the folds are split).
+  - Depth 0 (the hub camp), an unknown depth and the shelter all have rate 0.
+  - Pause is a fold: what was taken is folded, then `resume` moves the stamp to now and adds nothing, so offline time is never dosed.
+  - A clock gone backwards adds nothing and keeps the stamp.
+  - Wear is expressed as MPE shares (`wear_from(taken, bag_factor)`, 0.5 per limit), with a shielded-bag factor (0.25) as a parameter, not a state.
+  - `dose_state` is saved unpruned (stale player ids are kept, like `cold_since`).
+  - No `GameState` hooks and no zone yet: the hub, shelter and call sites land in slices 56 and 58. This slice is the rules, the saved field and the sync only.
+- **Save and sync:** `dose_state` is a `SAVED_LATER` field (old saves load with an empty dict, `new_farm()` resets it), refused by `farm_dict_problem` through `DoseRules.dose_problem` (modelled on `IceDepth.cold_problem`). New signal `dose_changed`, shown by `FarmSync.SHOWN_BY`, so a late join and updates carry it.
+- **Protocol:** `CoopSession.PROTOCOL` 61 -> 62 (new synced field); every test pin updated.
+- **Tests:** `tests/test_dose_rules.gd`.
+
 ## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
 
 Slice 39. Every line of text below is a [PLACEHOLDER].
