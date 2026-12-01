@@ -189,8 +189,9 @@ func test_a_late_join_sends_the_dose_and_an_update_announces_it() -> String:
 		problem = "A late join must carry the dose: '%s', %s." % [joined, guest.dose_state]
 	if problem == "":
 		host.dose_state = { HOST: [0.0, 5.0], GUEST: [7.0, 5.0] }
+		heard[0] = 0
 		var upd: String = FarmSync.update(FarmSync.capture(host), guest)
-		if upd != "" or guest.dose_state != host.dose_state or heard[0] < 1:
+		if upd != "" or guest.dose_state != host.dose_state or heard[0] != 1:
 			problem = "An update must change the dose and say so: '%s', heard %d." % [upd, heard[0]]
 	FarmCommands.guest = false
 	host.free()
@@ -200,3 +201,60 @@ func test_a_late_join_sends_the_dose_and_an_update_announces_it() -> String:
 
 func test_the_protocol_is_62() -> String:
 	return "" if CoopSession.PROTOCOL == 62 else "PROTOCOL is %d, not 62." % CoopSession.PROTOCOL
+
+
+func test_taken_stops_at_the_cap_and_is_spent_reads_the_limit() -> String:
+	var s1: Dictionary = DoseRules.fold([0.0, 0.0], 0.05, 1)
+	var first: Array = s1["state"]
+	if not _near(float(first[0]), 60.0) or not _near(float(s1["taken"]), 60.0):
+		return "First leg should take 60: %s." % [s1]
+	var s2: Dictionary = DoseRules.fold(first, 0.05 + 80.0 / DoseRules.rate(1), 1)
+	if not _near(float(s2["taken"]), 40.0) or float(s2["state"][0]) != DoseRules.LIMIT:
+		return "Across the cap taken must be 40: %s." % [s2]
+	var s3: Dictionary = DoseRules.fold(s2["state"], 1.0, 1)
+	if float(s3["taken"]) != 0.0:
+		return "At the cap nothing more is taken: %s." % [s3]
+	if DoseRules.is_spent(99.99) or not DoseRules.is_spent(DoseRules.LIMIT) or not DoseRules.is_spent(150.0) or DoseRules.is_spent(0.0):
+		return "is_spent must be true from the limit up."
+	return ""
+
+
+func test_validator_boundaries() -> String:
+	if DoseRules.dose_problem({ HOST: [DoseRules.LIMIT, 0.0] }) != "":
+		return "Dose exactly at the limit with stamp 0.0 must be accepted."
+	if DoseRules.dose_problem({ HOST: [0.0, 0.0] }) != "":
+		return "Zero dose and stamp 0.0 must be accepted."
+	if DoseRules.dose_problem({ HOST: [DoseRules.LIMIT + 0.001, 0.0] }) == "":
+		return "Just over the limit must be refused."
+	return ""
+
+
+func test_non_finite_times_change_nothing_anywhere() -> String:
+	var state: Array = [30.0, 5.0]
+	for bad: float in [NAN, INF, -INF]:
+		for depth: int in [0, 1, 6]:
+			if DoseRules.reading(state, bad, depth) != 30.0:
+				return "reading with %f at depth %d changed the dose." % [bad, depth]
+			var got: Dictionary = DoseRules.fold(state, bad, depth)
+			if got["state"] != [30.0, 5.0] or float(got["taken"]) != 0.0:
+				return "fold with %f at depth %d changed the state: %s." % [bad, depth, got]
+			var paused: Dictionary = DoseRules.pause(state, bad, depth)
+			if paused["state"] != [30.0, 5.0] or float(paused["taken"]) != 0.0:
+				return "pause with %f changed the state." % bad
+		if DoseRules.resume(state, bad) != [30.0, 5.0]:
+			return "resume with %f changed the state." % bad
+		if DoseRules.fresh(bad) != [0.0, 0.0] or DoseRules.shelter_reset(bad) != [0.0, 0.0]:
+			return "fresh and shelter_reset must turn %f into stamp 0." % bad
+		if DoseRules.wear_from(bad) != 0.0 or DoseRules.wear_from(10.0, bad) != 0.0:
+			return "wear_from must give nothing for %f." % bad
+	if DoseRules.fresh(-4.0) != [0.0, 0.0] or DoseRules.shelter_reset(-1.0) != [0.0, 0.0]:
+		return "A negative time must become 0."
+	# A rate-0 depth with a huge stamp gap never reads as spent.
+	if DoseRules.reading([10.0, 0.0], 1.0e300, 6) != 10.0:
+		return "Depth 6 must add nothing however long."
+	return ""
+
+
+func test_resume_with_a_backwards_clock_keeps_the_stamp() -> String:
+	var back: Array = DoseRules.resume([12.0, 8.0], 3.0)
+	return "" if back == [12.0, 8.0] else "A backwards resume must keep the stamp: %s." % [back]

@@ -30,13 +30,24 @@ static func rate(depth: int, sheltered: bool = false) -> float:
 
 ## A player's first state: no dose, stamped at `now`.
 static func fresh(now: float) -> Array:
-	return [0.0, now]
+	return [0.0, _clean_time(now)]
+
+
+## A stamp that can be saved: a non-finite or negative time becomes 0.
+static func _clean_time(now: float) -> float:
+	return now if is_finite(now) and now >= 0.0 else 0.0
 
 
 ## The dose a player at `depth` would read at `now` (a state is [dose, stamp]); never past LIMIT.
 static func reading(state: Array, now: float, depth: int, sheltered: bool = false) -> float:
-	var elapsed: float = maxf(now - float(state[1]), 0.0)
-	return minf(float(state[0]) + rate(depth, sheltered) * elapsed, LIMIT)
+	var dose: float = float(state[0])
+	if not is_finite(now):
+		return dose
+	var per_day: float = rate(depth, sheltered)
+	var elapsed: float = now - float(state[1])
+	if per_day <= 0.0 or elapsed <= 0.0:
+		return dose
+	return minf(dose + per_day * elapsed, LIMIT)
 
 
 ## Folds the state to `now`: { "state": [dose, stamp], "taken": the dose added since the stamp }.
@@ -44,6 +55,8 @@ static func reading(state: Array, now: float, depth: int, sheltered: bool = fals
 ## backwards adds nothing and leaves the stamp where it was.
 static func fold(state: Array, now: float, depth: int, sheltered: bool = false) -> Dictionary:
 	var before: float = float(state[0])
+	if not is_finite(now):
+		return { "state": [before, float(state[1])], "taken": 0.0 }
 	var after: float = reading(state, now, depth, sheltered)
 	return { "state": [after, maxf(float(state[1]), now)], "taken": after - before }
 
@@ -57,6 +70,8 @@ static func pause(state: Array, now: float, depth: int, sheltered: bool = false)
 ## Back from a pause: the stamp jumps to `now` and nothing is added for the time away. A reconnecting
 ## guest goes to the hub camp, where dose does not build.
 static func resume(state: Array, now: float) -> Array:
+	if not is_finite(now):
+		return [float(state[0]), float(state[1])]
 	return [float(state[0]), maxf(float(state[1]), now)]
 
 
@@ -73,6 +88,8 @@ static func is_spent(dose: float) -> bool:
 ## The drift a fold adds to a carried instrument, in MPE shares: proportional to the dose taken,
 ## scaled by `bag_factor` (1.0 without a shielded bag, SHIELDED_BAG_FACTOR with one).
 static func wear_from(taken: float, bag_factor: float = 1.0) -> float:
+	if not is_finite(taken) or not is_finite(bag_factor):
+		return 0.0
 	return maxf(taken, 0.0) / LIMIT * WEAR_MPE_PER_LIMIT * clampf(bag_factor, 0.0, 1.0)
 
 
