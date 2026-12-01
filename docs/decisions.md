@@ -4,7 +4,9 @@ Short log of calls that shape code and data. Newest first.
 
 ## 2026-11-30: The Larder design proposal (docs/larder-design)
 
-Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. **Nothing is decided until Ryan answers.** No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
+Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
+
+Ryan answered all 10 the same day with the recommended options (`larder.md` §9.1): settlers first, then the export; a one-off credit and lab XP reward (about one level at 60, not size-scaled) plus a one-time export sale; a checkpointed multi-trip quest so a 02:00 recall costs only that trip; a new sealed wing past Phobos deck 1; one player on site is enough; a soft level-60 warning; the sealed crate keeps its own colony count; the Silk-Spinner check is a size and tolerance band (numbers in slice 44); Odalys makes the call, Lin and Kestrel are the export crew.
 
 ## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
 

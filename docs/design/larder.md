@@ -1,6 +1,6 @@
 # The Larder: the level-60 story beat on Phobos (design proposal)
 
-Status: **design, 2026-11-30. Nothing here is decided until Ryan answers §9.** This PR changes no code and no data. Every number, name and rule below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
+Status: **design, 2026-11-30. Ryan answered §9 the same day (§9.1): every recommended option.** This PR changes no code and no data. Every number, name and rule below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Slice 43. The Larder is the one story beat that needs a zone (`docs/design/quests_levels_story.md` §3.4, row 60). The unlock table calls it "NEW" and gives it no design. This doc fills that row.
 
@@ -182,6 +182,23 @@ Each slice follows the `oos-slice` pipeline. [ASSUMPTION] No new art is needed i
     - a. Odalys on the phone for the call, Lin and Kestrel as the export crew (recommended: it matches the story drafts).
     - b. Vance, as the OIRM sign-off, in place of Odalys.
     - c. No new voice; plain log text.
+
+### 9.1 Ryan's answers (2026-11-30)
+
+Ryan chose the recommended option for every question on 2026-11-30. These answers replace the matching [ASSUMPTION] markers above; numbers stay [PLACEHOLDER] until tuned.
+
+| # | Question | Ryan's answer |
+|---|---|---|
+| 1 | What the Larder is for | a. Both, in order: settlers first, then the export. |
+| 2 | What it pays | a. A one-off credit and lab XP reward, plus the first export as a one-time lump sale. |
+| 3 | How it fits the 6 h Phobos trip | a. A checkpointed multi-trip quest; a 02:00 recall costs only that trip. Progress is kept in `larder_state`. |
+| 4 | Where it sits | a. A new sealed wing past Phobos deck 1, tuned for level 60. |
+| 5 | Lab XP reward | a. About one level at 60, about 13 840 base XP, not scaled by lab size. |
+| 6 | Whole party needed? | a. No. One player on site is enough; anyone can interact. |
+| 7 | Level 60 gate | a. A soft warning only. |
+| 8 | Colony dies after sealing | a. The crate keeps its own count, separate from the farm colony. |
+| 9 | Silk-Spinner colony check | a. A size and a tolerance band for the species, numbers set in slice 44. |
+| 10 | Who voices the end | a. Odalys on the phone; Lin and Kestrel as the export crew. |
 
 ## 10. Contradictions and gaps found in existing docs
 
