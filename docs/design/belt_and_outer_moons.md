@@ -1,6 +1,6 @@
 # The asteroid belt and the outer moons: the last two zones (design proposal)
 
-Status: **design, 2026-11-30, revised after review. Nothing here is decided until Ryan answers §12.** This PR changes no code and no data. Every number, name and rule below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
+Status: **design, 2026-11-30, revised after review. Ryan answered §12 the same day (§12.1): every recommended option.** This PR changes no code and no data. Every number, name and rule below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Slice 46. `docs/design/zones.md` §11 sketches both zones in one table row each and says "the doc does not design these yet". This doc designs them. They are the last two rows of the zone list.
 
@@ -480,6 +480,29 @@ Each has a recommended option. Pick one, or say something else.
     - a. The belt first, then the moons (recommended: a shorter trip, adds the free-float walker, and the moons reuse that work).
     - b. The moons first.
     - c. Both hubs together, then both depths.
+
+### 12.1 Ryan's answers (2026-11-30)
+
+Ryan chose the recommended option for every question on 2026-11-30. These answers replace the matching [ASSUMPTION] markers above; numbers stay [PLACEHOLDER] until tuned.
+
+| # | Question | Ryan's answer |
+|---|---|---|
+| 1 | How you get there | a. Long-haul trips on the existing shuttle and expedition system, booked at the pad terminal. |
+| 2 | Trip length | a. Belt 3 nights, outer moons 4. |
+| 3 | Windows with a fixed stay | a. Separate outbound and return windows; the return day is shown at booking. |
+| 4 | Does the flight take days? | a. No: an instant fade. Nobody is in transit at the day's end. |
+| 5 | Fast travel after the first visit | a. No: every trip is a booked long haul. `zones.md` §11 changes. |
+| 6 | Permit | a. The existing expedition permit (lab 30), plus a soft warning under the band's level. |
+| 7 | Auditor on a long trip | a. The audit waits when every player is away, once per audit, and runs the morning after the first player is home. |
+| 8 | Moving in the belt | a. A free-float walker: push off, drift to a handhold, a tether with full steering. |
+| 9 | Belt calibration twist | a. A new inertial balance and calibration job (timed spring swing). |
+| 10 | Spider farm in a tin can | a. A sealed can at the outpost: catch one belt-morph tarantula a day and bring it home. |
+| 11 | Prestige tarantula | a. A cosmetic morph (a species row copying its base), once per farm at the lowest depth, no stat edge. |
+| 12 | Outer moons: one zone or two | a. One zone, one hub, a safe side and a deep side. |
+| 13 | Going home early | a. A recovery flight at twice the fare, landing next morning; a short wallet is waived, never below 0. |
+| 14 | Radiation display | a. An accumulated dose per player with an update stamp, a shelter that resets it, deeper is safer; "Count the Dose" is a separate badge job. |
+| 15 | Prestige standard | a. A water triple-point cell: a display and a plaque, no stat. |
+| 16 | Which zone first | a. The belt first, then the moons. |
 
 ## 13. Assumptions in one place
 

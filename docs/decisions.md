@@ -2,6 +2,19 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-30: Ryan's answers for the belt and the outer moons (docs/belt-answers)
+
+Slice 46 follow-up. Ryan answered all 16 questions in `docs/design/belt_and_outer_moons.md` §12 with the recommended options (§12.1). No code or data changed. The shape is now fixed for the zone slices (47 and up):
+
+- **Travel:** long-haul trips on the existing shuttle and expedition permit (lab 30), booked at the pad; belt 3 nights, outer moons 4; separate outbound and return windows with the return day shown at booking; the flight is an instant fade with no transit state; no free fast travel after the first visit (`zones.md` §11's line is superseded).
+- **Away from the farm:** the audit waits when every player is away, once per audit, and runs the morning after the first player is home. Going home early is a recovery flight at twice the fare, landing next morning; a short wallet is waived, never below 0.
+- **Belt:** a free-float walker (push off, handholds, tether); a new inertial balance and calibration job; a sealed tin can where you catch one belt-morph tarantula a day.
+- **Outer moons:** one zone with one hub, a safe side and a deep side; radiation is an accumulated per-player dose with an update stamp, a shelter resets it, deeper is safer; "Count the Dose" is a separate badge job.
+- **Prestige:** a cosmetic tarantula morph (once per farm, no stat edge) and a water triple-point cell plaque (no stat).
+- **Order:** the belt first, then the moons.
+
+Every number stays a [PLACEHOLDER].
+
 ## 2026-11-30: The Larder design proposal (docs/larder-design)
 
 Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
