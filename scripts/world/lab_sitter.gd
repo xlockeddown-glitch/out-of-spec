@@ -42,7 +42,7 @@ static func fee() -> int:
 
 ## The most days in a row one booking may cover [PLACEHOLDER].
 static func max_days() -> int:
-	return maxi(int(number("max_days", 3.0)), 1)
+	return maxi(int(number("max_days", 4.0)), 1)
 
 
 ## What `days` days cost, all taken at booking. No discount for a longer run [PLACEHOLDER].
