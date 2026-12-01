@@ -78,12 +78,24 @@ func test_with_no_hub_the_host_refuses_and_charges_nothing() -> String:
 	if at < 0.0:
 		_done(gs)
 		return "No open day found."
-	var problem: String = _book(gs, at)
+	# The belt has its hub now (slice 49): the outer moons are the place with none.
+	var place: String = Shuttle.OUTER_MOONS
+	var open_at: float = -1.0
+	for day: int in 80:
+		if Shuttle.haul_open(place, float(day) + 0.1) and not TunnelRecall.closed(float(day) + 0.1):
+			open_at = float(day) + 0.1
+			break
+	if open_at < 0.0:
+		_done(gs)
+		return "No open day for the outer moons found."
+	GameClock.elapsed_days = open_at
+	var party: Array = [HOST]
+	var problem: String = gs.book_long_haul(place, party, int(Shuttle.haul_cost(place, 1, gs.camp_supplies)["total"]), HOST)
 	var wallet: int = gs.credits
 	var row: bool = gs.shuttle_trips.has(HOST)
 	_done(gs)
 	var problems: Array[String] = []
-	if problem != Shuttle.text("no_hub_text") % Shuttle.haul_name(PLACE):
+	if problem != Shuttle.text("no_hub_text") % Shuttle.haul_name(place):
 		problems.append("Expected the no-hub refusal, got '%s'" % problem)
 	if wallet != 5000 or row:
 		problems.append("A refusal charges nothing and books nothing (wallet %d, row %s)" % [wallet, row])

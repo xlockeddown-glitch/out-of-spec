@@ -336,6 +336,26 @@ static func haul_plan_line(place: String, elapsed_days: float) -> String:
 	return text("haul_plan_text") % [SP811.integer(haul_nights(place)), SP811.integer(floori(back) + 1), clock_text(back)]
 
 
+## The terminal's sitter warning for a long haul booked at `elapsed_days` with `booking` the
+## farm's lab sitter (LabSitter, {} when none): "" when she works every whole day the farm is left
+## empty, else the words. The days left empty are the ones after the booking day up to the
+## morning before the return (the return morning itself is a day at home); the booking day's
+## rest is never covered, as she starts at 06:00 the next day (LabSitter.booked_day). The terminal
+## warns and offers nothing else: she is booked from the dome console. No saved field.
+static func haul_sitter_warning(place: String, booking: Dictionary, elapsed_days: float) -> String:
+	if not is_long_haul(place):
+		return ""
+	var today: int = floori(elapsed_days + EPSILON_H / 24.0) + 1
+	var days: int = haul_nights(place) - 1
+	var bare: int = 0
+	for d: int in range(today + 1, today + 1 + days):
+		if not LabSitter.works_on(booking, d):
+			bare += 1
+	if bare == 0:
+		return ""
+	return text("haul_sitter_text") % [SP811.integer(bare), SP811.integer(days)]
+
+
 ## "" or why a long haul to `place` for `people` can't go at `elapsed_days`. The reasons come in
 ## this order: not a long haul, a bad party, no license, the outbound window down, no
 ## expedition permit, the booking hours shut (02:00 to 06:00), the wallet short (fare and the
