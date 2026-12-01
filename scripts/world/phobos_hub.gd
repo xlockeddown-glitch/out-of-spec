@@ -50,6 +50,8 @@ var _toast_left: float = 0.0
 var _seen_trip: bool = false
 var _since_s: float = 0.0
 var _leaving: bool = false
+## A way down is being asked of the host (DeimosHub): no other way out until it answers.
+var _entering_deep: bool = false
 var _busy: bool = false
 var _asking: bool = false
 ## Where the way home goes; only tests set it (the real swap would change the scene).
@@ -401,7 +403,7 @@ func _near(part_name: String) -> bool:
 
 
 func _on_console() -> void:
-	if _busy or not _near("Console"):
+	if _busy or _entering_deep or not _near("Console"):
 		return
 	_busy = true
 	var problem: String = await FarmCommands.request(&"shuttle_home")
@@ -419,7 +421,7 @@ func _on_hatch() -> void:
 	if _moon() != MOON:
 		_toast(Shuttle.text("hub_hatch_text"))
 		return
-	if not _near("Hatch") or _leaving:
+	if not _near("Hatch") or _leaving or _entering_deep:
 		return
 	_leaving = true
 	if change_scene.is_valid():

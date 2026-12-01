@@ -190,10 +190,21 @@ func _make_deep_hatch() -> Clickable:
 
 
 func _on_deep_hatch() -> void:
-	if _leaving:
+	if _leaving or _entering_deep:
 		return
 	if Vector2(walker.global_position.x - DEEP_HATCH_AT.x, walker.global_position.z - DEEP_HATCH_AT.z).length() > REACH_M:
 		_toast(Shuttle.text("hub_too_far"))
+		return
+	_entering_deep = true
+	var problem: String = await FarmCommands.request(&"enter_deimos_deep")
+	_entering_deep = false
+	if not is_inside_tree() or _leaving:
+		# Left another way while the host answered: take back the deck flag it set.
+		if problem == "":
+			FarmCommands.request(&"leave_deimos_deep")
+		return
+	if problem != "":
+		_toast("WAY DOWN: " + problem)
 		return
 	_leaving = true
 	if change_scene.is_valid():
