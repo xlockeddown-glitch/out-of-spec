@@ -275,7 +275,7 @@ Built mostly from things that exist or are already designed in `docs/design/equi
 | 48 | The relay dish azimuth and the Gossamer link | Orbital Silk-Spinner reticle silk (`story.md`) | built (quest + 20 % lag cut; Loom panel left out) |
 | 52 | The master audit can be asked for | Accredited | built (two-morning audit, Jig-3 beat, lab quest + bench button) |
 | 56 | The intrinsic silk standard contract | master audit passed | built (lab quest + conservatory chain root) |
-| 60 | The Larder | | NEW |
+| 60 | The Larder (design proposal: `docs/design/larder.md`) | | NEW |
 | 65 | Third robot; job board shows 5 jobs | | NEW |
 | 75 | Fourth robot | | NEW |
 | 85 | Robot paint and nameplates | | built (cosmetic) |
