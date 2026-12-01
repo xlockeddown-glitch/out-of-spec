@@ -104,6 +104,8 @@ func _notify_enter_deep() -> void:
 		return
 	if str(problem) == "":
 		dusty = true if FarmCommands.guest else GameState.is_deimos_dusty(GameState.local_player_id)
+	else:
+		_toast("WAY DOWN: " + str(problem))
 
 
 func _has_trip() -> bool:

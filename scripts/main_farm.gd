@@ -374,7 +374,7 @@ func verb_target() -> Dictionary:
 
 ## True when the tunnel mouth would take the rover: open, and no one else drives.
 func _tunnel_open() -> bool:
-	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here()) in ["", GameState.local_player_id]
+	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 
 
 ## Puts the verb prompt over the target, or hides it.
@@ -1618,7 +1618,7 @@ func _enter_zone(zone: StringName) -> void:
 	# asked on its own screen before the command goes to the host.
 	# Skipped when the host will refuse anyway (the mouth is closed after the
 	# rescue hour, or someone else drives): the player then sees only that refusal.
-	var refused: bool = TunnelRecall.closed(GameClock.elapsed_days) or not CoopRovers.driver(GameState.rover_here()) in ["", GameState.local_player_id]
+	var refused: bool = TunnelRecall.closed(GameClock.elapsed_days) or not CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 	var warning: String = "" if refused else ZoneData.warning_text(zone, GameState.lab_level())
 	var label: String = "SINKHOLE" if zone == AQUIFER_ZONE else ("MINE GATE" if zone == MINE_ZONE else ("ICE RAMP" if zone == ICE_ZONE else ("CANYON ROAD" if zone == VALLES_ZONE else ("CLIMB TRACK" if zone == OLYMPUS_ZONE else "TUNNEL MOUTH"))))
 	# A sealed gate says so and nothing else happens (no warning, no command).
