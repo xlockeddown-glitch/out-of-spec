@@ -2851,6 +2851,12 @@ func _keep_open_gates() -> void:
 		"collect_spool_card": _had_robot_job(JOB_COLLECT),
 		"calibrate_card": _had_robot_job(JOB_CALIBRATE),
 	}
+	# Shuttle visits are recorded per player, but access to the decks is farm-wide.
+	for player: String in action_counts:
+		if action_count(REACHED_PREFIX + Shuttle.PHOBOS, player) > 0:
+			had[PhobosDepth.DEEP_GATE] = true
+		if action_count(REACHED_PREFIX + Shuttle.DEIMOS, player) > 0:
+			had[DeimosDepth.DEEP_GATE] = true
 	for id: String in all_standard_ids():
 		var tier: int = (sensors[id] as DriftingSensor).tier
 		if tier >= 2 and (owned_standards.has(id) or (not _is_contract_stock(id) and _tier_condition_problem(id) == "")):
@@ -7843,6 +7849,11 @@ func is_phobos_dusty(player_id: String = "") -> bool:
 	return not bool(_phobos_wiped.get(_player(player_id), false))
 
 
+## "" when the lab gate is open, or what the hatch needs.
+func phobos_deep_problem() -> String:
+	return lab_gate_problem(PhobosDepth.DEEP_GATE, "The station deck")
+
+
 ## Host: marks a player's new trip down to Phobos depth 1 as dusty until wiped.
 func enter_phobos_deep(player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -7850,6 +7861,9 @@ func enter_phobos_deep(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != Shuttle.PHOBOS:
 		return "Station deck 1 is on Phobos."
+	var problem: String = phobos_deep_problem()
+	if problem != "":
+		return problem
 	_on_phobos_deck[who] = true
 	_phobos_wiped.erase(who)
 	return ""
@@ -8097,6 +8111,11 @@ func is_deimos_dusty(player_id: String = "") -> bool:
 	return not bool(_deimos_wiped.get(_player(player_id), false))
 
 
+## "" when the lab gate is open, or what the hatch needs.
+func deimos_deep_problem() -> String:
+	return lab_gate_problem(DeimosDepth.DEEP_GATE, "The deep stores")
+
+
 ## Host: marks a player's new trip down to Deimos depth 1 as dusty until wiped.
 func enter_deimos_deep(player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -8104,6 +8123,9 @@ func enter_deimos_deep(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != Shuttle.DEIMOS:
 		return "Deep stores is on Deimos."
+	var problem: String = deimos_deep_problem()
+	if problem != "":
+		return problem
 	_on_deimos_deck[who] = true
 	_deimos_wiped.erase(who)
 	return ""
