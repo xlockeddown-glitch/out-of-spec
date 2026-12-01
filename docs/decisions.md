@@ -2,6 +2,20 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-30: Long-haul rules, the belt and the outer moons (feat/long-haul-rules)
+
+Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 12 question is Ryan's option (a)). Every number and line of text below is a [PLACEHOLDER].
+
+- **What is in:** `Shuttle` gains the long hauls: `BELT` (`asteroid_belt`) and `OUTER_MOONS` (`outer_moons`), their stay (3 and 4 nights), fare (150 and 300 CR a person), outbound window, return window, the level warning, the early-home flight and the plan and window lines. They are zone ids, not moons: `is_moon` stays the day trips' and Deimos's, so nothing that asks "is this a moon" changes.
+- **Windows:** the outbound window is open `window_days` of every `period_days` whole days; the return window is the same one moved on by the stay. All in whole days (the data check enforces it), so a traveller who leaves on any open day is home on a return-window morning: a test sweeps every open hour for both places.
+- **Booked at the pad, one instant fade:** `haul_problem` is the booking's one reason list (license, window out, the existing lab-30 expedition permit, the 02:00 to 06:00 shut hours, supplies and fare, and a landing). No transit state and no fast travel after the first visit are rules for the booking slice; nothing here stores them.
+- **Level only warns:** `haul_warning` reuses the zones' warning line with the place's own extra words; it never refuses.
+- **Recovery flight:** twice the fare each (`recovery_times`), lands at 06:00 the next morning (or the return morning if sooner). A short wallet is waived: it takes what there is and the wallet never goes below 0 (the 02:00 rescue's rule).
+- **Nothing is bookable:** the zones have no hub scene, so `haul_problem` ends on `no_hub_text` and the terminal rows stay hidden. No scene, no command, no new save field and no PROTOCOL change (61).
+- **Trip rows:** `trip_shape_problem` takes a haul row (`{moon, ends_at, expedition: true}`) when the zone exists (a hub scene is not needed); a haul row with no `expedition` flag, a day trip to a haul, or a bad `ends_at` is refused as before.
+- **`ZoneExposure`:** its `if` chains over the three exposure zones are now one table with one entry per zone; behaviour and the public functions are unchanged, and a new place is one entry.
+- **Tests:** `tests/test_long_haul.gd`.
+
 ## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
 
 Slice 39. Every line of text below is a [PLACEHOLDER].
