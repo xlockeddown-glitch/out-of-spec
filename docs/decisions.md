@@ -2,6 +2,16 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
+
+Slice 39. Every line of text below is a [PLACEHOLDER].
+
+- **What "feeding" is:** the game has no feeding for the tank spiders (they molt and give spools by climate alone). The only feeding is the wild animal groups' (`feed_animals`: one feed from the shared `feed_bin`, once a day per group, which feeds trust). Dana feeds those.
+- **Her round (`GameState._sitter_feed`):** in the morning of each booked day, after her trim and spool round, every group not fed today (`animal_fed_today`) is fed through `feed_animals(group, MANAGER_ID)`: the players' rule and cost, one feed each, no credits. A group already fed is left alone; the first empty bin ends the round without trying the rest (they stay unfed and trust drops as it does for a player who forgets), and a second phone line (`lab_sitter/unfed_text`) names them. Not at the closing round: it falls after the dawn that clears `fed_today`, so it would feed a day she is not booked. One phone line (`lab_sitter/fed_text`) names who was fed. Host only: `_open_lab_sitter` does nothing on a guest (guests never roll the day anyway). Feeds go through `feed_animals`, whose `animals_changed` FarmSync already carries (`feed_bin`, `animal_groups`), so guests see them as they see a player's feed. A load does not re-run the open, and `fed_today` is saved, so she cannot feed twice. Her booking and the report line are unchanged, so nothing new is saved.
+- **Reward:** the held booking already exists: the farm's `lab_sitter` one-use reward (`one_use_held`, spent by `book_lab_sitter` for one free day, placed on a day of the player's choice from the dome console). `old_props` (Bram, lab 12) already pays it; no new reward type was added and no quest changed.
+- **Saves and co-op:** no new saved field, no new command or synced field; the protocol is unchanged.
+- **Tests:** `tests/test_sitter_spiders.gd`.
+
 ## 2026-11-28: OIRM master audit and intrinsic silk standard (feat/master-audit)
 
 Slice 34. Every number, rule tweak, and line of text below is a [PLACEHOLDER].

@@ -4665,9 +4665,12 @@ func standing_at(player_id: String) -> Variant:
 
 
 ## 06:00 of her day: she does the morning's work, after the robots' cards.
+## Host only: a guest's clock never rolls the day (GameClock.advance), and the
+## guard keeps a stray call from feeding on a guest's copy.
 func _open_lab_sitter(day: int) -> void:
-	if LabSitter.works_on(lab_sitter, day):
+	if not FarmCommands.guest and LabSitter.works_on(lab_sitter, day):
 		_sitter_tend()
+		_sitter_feed()
 
 
 ## 06:00 after her day: the last of the work (anything that came up during the
@@ -4685,7 +4688,7 @@ func _close_lab_sitter(day: int) -> void:
 ## each growing plot's set point by the lab's soil probe and collects the spools
 ## that are ready, as the Manager (no skill XP). She never calibrates and
 ## never touches a sensor's drift or a reading. The lab's shared XP for a spool
-## is still given. The spiders are not fed: the game has no feeding.
+## is still given. Feeding is `_sitter_feed`, once, in the morning.
 func _sitter_tend() -> void:
 	var watered: int = 0
 	var spools: int = 0
@@ -4705,6 +4708,32 @@ func _sitter_tend() -> void:
 	lab_sitter["watered"] = int(lab_sitter["watered"]) + watered
 	lab_sitter["spools"] = int(lab_sitter["spools"]) + spools
 	lab_sitter_changed.emit()
+
+
+## Her morning feed: each animal group not fed today gets one feed from the
+## shared bin, by feed_animals (the players' rule and cost). A group already
+## fed is left alone. The first empty bin ends the round: the groups after it
+## are not tried, and one phone line says who she could not feed [PLACEHOLDER].
+## Only in the morning: a second round at the close would feed a day she is not booked.
+func _sitter_feed() -> void:
+	var fed: PackedStringArray = PackedStringArray()
+	var unfed: PackedStringArray = PackedStringArray()
+	var ids: Array[String] = animal_group_ids()
+	for i: int in ids.size():
+		var group_id: String = ids[i]
+		if animal_fed_today(group_id):
+			continue
+		if feed_bin_total() <= 0:
+			for rest: String in ids.slice(i):
+				if not animal_fed_today(rest):
+					unfed.append(str(animal_group(rest).get("name", rest)))
+			break
+		if feed_animals(group_id, MANAGER_ID) == "":
+			fed.append(str(animal_group(group_id).get("name", group_id)))
+	if not fed.is_empty():
+		post_phone(LabSitter.text("fed_text") % [LabSitter.sitter_name(), ", ".join(fed)])
+	if not unfed.is_empty():
+		post_phone(LabSitter.text("unfed_text") % [LabSitter.sitter_name(), ", ".join(unfed)])
 
 
 func _on_day_started(day: int) -> void:
