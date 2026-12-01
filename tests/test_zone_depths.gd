@@ -328,8 +328,8 @@ func test_a_repaired_lift_and_the_deepest_depth_are_saved_and_checked() -> Strin
 		junk["deepest_depth"] = bad
 		if gs.farm_dict_problem(junk) == "":
 			problems.append("A bad deepest_depth was accepted: %s" % [bad])
-	if CoopSession.PROTOCOL != 61:
-		problems.append("The protocol is %d, not 61." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 63:
+		problems.append("The protocol is %d, not 63." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()
@@ -573,8 +573,8 @@ func test_the_two_a_m_rescue_works_from_depth_three() -> String:
 	return "\n".join(problems)
 
 
-func test_vents_stay_on_depth_one() -> String:
-	for depth: int in [2, 3]:
+func test_vents_stay_off_the_deep_depths() -> String:
+	for depth: int in [0, 4, 5, 6]:
 		if not ZoneHazards.vents_for(SEED, ZoneDepth.ZONE, depth, 3).is_empty():
 			return "Depth %d has vents." % depth
 	return ""

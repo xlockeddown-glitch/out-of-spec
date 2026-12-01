@@ -116,6 +116,8 @@ static func grid() -> PackedStringArray:
 		return VallesDepth.hub_grid()
 	if ZoneDepth.local_zone == OlympusDepth.ZONE:
 		return OlympusDepth.hub_grid()
+	if ZoneDepth.local_zone == PolarDepth.ZONE:
+		return PolarDepth.hub_grid()
 	return MAP
 
 

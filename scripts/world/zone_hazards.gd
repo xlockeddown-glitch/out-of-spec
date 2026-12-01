@@ -33,6 +33,11 @@ const MAX_VENTS: int = 2
 const MIN_ROW_GAP: int = 2
 ## Vents lie in the trunk's two-wide stretch: these cells of the depth's grid.
 const TRUNK := Rect2i(11, 7, 2, 6)
+## Depths with vents [PLACEHOLDER]: depth 1, then 2 and 3, each with 1 to 2 vents (the
+## same MIN_VENTS and MAX_VENTS). Depths 2 and 3 have a longer trunk, so their vents lie
+## in these cells instead, kept off the hatch (11, 13) and the landing below it.
+const VENT_DEPTHS: Array[int] = [1, 2, 3]
+const DEEP_TRUNK := Rect2i(11, 5, 2, 7)
 ## How near the rover's middle must be to a vent's middle to be in it, and the host's
 ## slack on top (the reliable command can arrive before the rover's latest position)
 ## [PLACEHOLDER]. A cell is 3 m wide.
@@ -53,10 +58,11 @@ const WORDS: Dictionary = {
 
 ## The vents of `zone` at `depth` on `day` for this farm: Array of { "id", "cell"
 ## (Vector2i of the depth's grid), "phase" (minutes into the cycle at minute 0) }.
-## Only the Lava Tubes' depth 1 has any: anything else asks for [].
+## Only the Lava Tubes' depths 1 to 3 have any: anything else asks for [].
 static func vents_for(world_seed: int, zone: String, depth: int, day: int) -> Array:
-	if depth != DEPTH:
-		return []  # vents stay on depth 1 [PLACEHOLDER]: depths 2 and 3 have none
+	if zone != ZONE or not depth in VENT_DEPTHS:
+		return []  # vents stay on depths 1 to 3 [PLACEHOLDER]
+	var trunk: Rect2i = trunk_for(depth)
 	var layout: Dictionary = ZoneDepth.layout(world_seed, zone, depth, day)
 	if layout.is_empty():
 		return []
@@ -70,8 +76,8 @@ static func vents_for(world_seed: int, zone: String, depth: int, day: int) -> Ar
 	var cells: Array = []
 	for index: int in count:
 		var options: Array = []
-		for y: int in range(TRUNK.position.y, TRUNK.end.y):
-			for x: int in range(TRUNK.position.x, TRUNK.end.x):
+		for y: int in range(trunk.position.y, trunk.end.y):
+			for x: int in range(trunk.position.x, trunk.end.x):
 				var cell := Vector2i(x, y)
 				if grid[y][x] == "." and not cell in kept_clear and _row_gap_ok(cell, cells) \
 						and leaves_a_way(grid, cells + [cell]):
@@ -82,6 +88,11 @@ static func vents_for(world_seed: int, zone: String, depth: int, day: int) -> Ar
 		cells.append(chosen)
 		out.append({ "id": vent_id(index), "cell": chosen, "phase": ZoneDepth.draw(base, 320 + index, PERIOD) })
 	return out
+
+
+## The cells of the depth's grid its vents lie in.
+static func trunk_for(depth: int) -> Rect2i:
+	return TRUNK if depth == DEPTH else DEEP_TRUNK
 
 
 static func vent_id(index: int) -> String:
@@ -179,8 +190,8 @@ static func hint(vent: Dictionary, elapsed_days: float) -> String:
 ## by `vent_id_text` among today's `vents` at the clock `elapsed_days`, or "". The one
 ## rule for the host's command; nearness is its own check (reach_problem).
 static func entry_problem(vent_id_text: String, vents: Array, elapsed_days: float, place: String, depth: int, rover_depth: int) -> String:
-	if place != ZONE or depth != DEPTH or rover_depth != DEPTH:
-		return "Vents are in the Lava Tubes, one level down."
+	if place != ZONE or not depth in VENT_DEPTHS or rover_depth != depth:
+		return "Vents are in the Lava Tubes, one to three levels down."
 	var vent: Dictionary = vent_in(vents, vent_id_text)
 	if vent.is_empty():
 		return "There is no vent '%s' here today." % vent_id_text

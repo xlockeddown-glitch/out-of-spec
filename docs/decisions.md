@@ -12,6 +12,12 @@ Slice 50 (`docs/design/belt_and_outer_moons.md` section 10 item 4). Ryan chose o
 - **Saves and co-op:** none; no saved field, no command, `CoopSession.PROTOCOL` unchanged.
 - **Tests:** `tests/test_drift_walker.gd`.
 
+## 2026-11-30: The Larder design proposal (docs/larder-design)
+
+Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
+
+Ryan answered all 10 the same day with the recommended options (`larder.md` §9.1): settlers first, then the export; a one-off credit and lab XP reward (about one level at 60, not size-scaled) plus a one-time export sale; a checkpointed multi-trip quest so a 02:00 recall costs only that trip; a new sealed wing past Phobos deck 1; one player on site is enough; a soft level-60 warning; the sealed crate keeps its own colony count; the Silk-Spinner check is a size and tolerance band (numbers in slice 44); Odalys makes the call, Lin and Kestrel are the export crew.
+
 ## 2026-11-29: Dana feeds the animals (feat/dana-feeds-spiders)
 
 Slice 39. Every line of text below is a [PLACEHOLDER].
@@ -3064,6 +3070,13 @@ Ryan's decision: a crew vehicle that carries more than one person (not a rider t
 - **[KNOWN LIMITS]:** Passengers on zone trips (passengers are dropped on foot when a farm rover leaves for a zone); a rider trailer; seat-specific animations (passengers use the idle standing `WalkerModel` pose at their seat offset).
 - **Tests:** `tests/test_crew_seats.gd` (plus protocol pin updates from 59 to 60).
 
+## 2026-11-29: Lava Tubes vents on depths 2 and 3
+
+- **Vents below depth 1 [PLACEHOLDER]:** `ZoneHazards.vents_for` now draws vents on Lava Tubes depths 1 to 3 (`VENT_DEPTHS`), 1 to 2 a day on each (the same `MIN_VENTS` / `MAX_VENTS`), from the same world-seed hash and the same `leaves_a_way` check against that depth's grid. Depth 1 is unchanged for every seed. Depths 2 and 3 have a longer trunk, so their vents lie in `DEEP_TRUNK` (`Rect2i(11, 5, 2, 7)`), clear of the hatch and landing. Depths 4 to 6 stay without vents.
+- **Host rule:** `GameState.enter_vent` and `ZoneHazards.entry_problem` use the player's own depth (it must match the rover's) instead of depth 1. `BasaltTunnels` already built and watched vents for any depth below.
+- **Protocol & saves:** No new message or saved field; `CoopSession.PROTOCOL` and `SaveGame.VERSION` are unchanged.
+- **Tests:** `tests/test_zone_hazards.gd` (counts, determinism, way through on many seeds, hot/cool by the clock, depth 1 trunk) and `tests/test_zone_depths.gd`.
+
 ## 2026-11-29: Lend the trip starter's own rover into a zone
 
 Follow-up to per-player farm rovers (closes that entry's zone-trip known limit).
@@ -3073,3 +3086,34 @@ Follow-up to per-player farm rovers (closes that entry's zone-trip known limit).
 - **Sync & protocol (`CoopSession.PROTOCOL` 60 -> 61):** `rover_lent_from` rides `rover_place_changed` (`FarmSync`). `SaveGame.VERSION` stays `1`.
 - **Tests:** `tests/test_zone_own_rover.gd` (plus protocol pin updates from 60 to 61; `test_zone_coop` and `test_tunnels` now park the joined guest's own rover on the pad).
 - **Review fixes:** (1) A lender who leaves mid-trip: `_forget_a_guest` keeps their rover registered while it is the lent one (`_orphaned_rover`, not saved) and `_settle_orphaned_rover` drops it when the trip ends (`_move_rover` out, `bring_rover_home`), so recall/rescue parks a registered rover and a save made meanwhile validates. (2) `put_farm` derives `rover_lent_from` from `rover_lent` when the save lacks it, so an old save never keeps a previous farm's guest id. (3) `buy_ice_studs` is refused while any rover is lent (`has_ice_studs` is one farm-wide flag), and resolves the player like `_move_rover`. (4) Validation refuses non-Dictionary `rover_owners`/`rover_transforms`; `bring_rover_home` treats a lent state with no id as a field rover. `ensure_player_rover` runs in `let_in_guest` before the guest can act, so their rover is registered and parked before they can reach a pad.
+
+## 2026-11-30: Ice Caves depth 2 and deep ice cores
+
+Ryan's gate row `ice_caves_cores` (lab level 35 [PLACEHOLDER]) is now built.
+
+- **The way down:** a hatch at depth 1, at the trunk's hatch cell (11, 13) like the Lava tubes, goes down to depth 2. `GameState.ice_deep_problem()` returns "" or plain words ("The way below depth 1 is shut. Depth 2 needs lab level 35 (the lab is level N)."), from `lab_gate_problem("ice_caves_cores")`, so `lab_gates_kept` opens it too. `change_depth` (the host) refuses with that line and the player does not move; the hatch prompt shows it as "WAY DOWN: ...". `take_find` and a rover loaded below depth 1 are held by the same check (`_hold_deep_rover` drops it to depth 1).
+- **Layout:** `IceDepth.layout(depth)` at depth 2 is drawn from the same integer hash as depth 1 (deterministic for a farm seed), with three rooms joined by passages and the trunk hatch cell and the way up (start and up cells) always clear. It reuses the zone-wide cold rules (`IceSlick` keeps the hatch cell off the skid targets). One depth, no lift [PLACEHOLDER]. `IceDepth.MAX_DEPTH` is 2.
+- **Deep ice cores:** `deep_core` finds at depth 2 (`finds_taken`, once a day each, host-authoritative through `take_find`). A deep core is held apart in `deep_ice_cores_held` (same cap as ice cores, `ICE_CORES_CAP`; when full it sells for 30 CR [PLACEHOLDER]). `send_ice_core` sends a deep core first, with sample kind `deep_ice_core`; it pays 320 CR and 200 lab XP on return [PLACEHOLDER] (a plain core pays 80 XP and its old credits). Depth 2 also holds minerals (2 crystal ore and 12 CR [PLACEHOLDER]) and a probe (48 CR [PLACEHOLDER]).
+- **Old saves:** no migration. An old save could not reach depth 2, so it holds no depth 2 find ids and `deep_ice_cores_held` loads as 0 when missing. `SaveGame.VERSION` stays 1.
+- **New saved field:** `deep_ice_cores_held` (in `SAVED_LATER`; load rejects a value under 0 or over `ICE_CORES_CAP`; in the `oirm_changed` sync group, so guests see it).
+- **Protocol:** `CoopSession.PROTOCOL` 60 -> 61 for the new synced field; every test pin is updated.
+- **Phone and bench:** the Cal Bench send-core button counts both kinds ("Send an ice core (N held, M deep)").
+- **Left out:** no lift from depth 2, no deeper depths, no new art. Vance's `a_core_to_certify` is still gated at lab level 12.
+- **Tests:** `tests/test_ice_deep.gd` (gate shut, open at 35, open through `lab_gates_kept`, layout deterministic and clear, once a day, sending pays, save round-trip, bad values, guest sync); `tests/test_lab_gates.gd` now lists `ice_caves_cores` as built.
+
+## 2026-11-30: Polar Caps hub and depth 1 (slice 44, the third far site)
+
+The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in layered ice and one depth below. Every number is a [PLACEHOLDER].
+
+- **Entrance:** a polar track at the farm's west edge (`GameState.POLAR_PAD`), a long first drive (4 game hours, refused if it would end after closing), then fast travel. The hub is never hard-gated: a lab level under 60 warns. `lab_gates` row `polar_caps_hub` (60, warning, built).
+- **Hub and depth:** `PolarDepth` (pure rules), `PolarHub`, `PolarLook`, `PolarRock`, `scenes/polar_caps.tscn`. The hub is a spiral of two-cell troughs, a notice board and a core rack at the centre. Depth 1 is three flat ice halls joined by a trunk and crevasses, two finds a hall, same seed and day give the same floor.
+- **Finds:** old-climate ice cores (the Ice Caves' cold box, `ice_cores_held`, credits only when it is full), dust layer samples and air-bubble samples. Once a day each, host-run through `take_find`.
+- **Cold:** the shared `cold_since` stamp, read through `cold_of` (`ZoneExposure`), 12 % an hour. A spent pack refuses finds. There is no trip ledger or loss on overload, as Olympus has; leaving and coming back within 45 minutes keeps the cold.
+- **White-out:** a pure function of the world seed and the shared clock (`PolarDepth.whiteout_active`), so every PC agrees. Fog on, finds beyond 6 m are not drawn; they can still be taken. No saved or synced state.
+- **Co-op:** one new host command, `move_rover_polar`, in `FarmCommands.ACTIONS`. `CoopSession.PROTOCOL` 61 -> 62; every test pin moved. No new saved fields.
+- **Left out:** no heater, markers, deeper depths, quest or art. The pad location and the look are placeholders.
+- **Tests:** `tests/test_polar_caps.gd`; `test_lab_gates`, `test_zone_warning` and `test_zone_presence` know the zone.
+
+## 2026-11-30: Merge note, Ice Caves depth 2 and Polar Caps after the lent rover
+
+Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Caves depth 2 (61) and Polar Caps (62) work was open. On merge `PROTOCOL` is 63, every test pin moved to 63, and `SAVED_LATER` keeps both `deep_ice_cores_held` and `rover_lent_from`.
