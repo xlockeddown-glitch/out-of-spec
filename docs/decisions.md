@@ -35,6 +35,17 @@ Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 1
 - **`ZoneExposure`:** its `if` chains over the three exposure zones are now one table with one entry per zone; behaviour and the public functions are unchanged, and a new place is one entry.
 - **Tests:** `tests/test_long_haul.gd`.
 
+## 2026-11-30: Orphaned-rover review notes (fix/rover-orphan-notes)
+
+Slice 45. Follow-ups to the slice 37 review. Wording is [PLACEHOLDER]; no rules, saves or protocol changed.
+
+- **N1:** `bring_rover_home` writes the lent rover's transform before it clears `rover_lent`, so the setter's settle cannot hand the dropped rover a transform back. The orphan test loop now runs `drive_back`, `bring_home` and `continue_on_farm`.
+- **N2:** the `continue_on_farm` leg saves mid-trip after the forget, loads into a fresh state (the mark is re-derived in `put_farm`, `_putting_farm` is back to false), then sets `rover_in_tunnels = false`, as `SaveGame.continue_farm` does.
+- **N3:** the "later trip end" in the not-lent-save test is now a real lend and return with the owner unknown, so only a mark that survived the load could drop the rover. A new test pins `_putting_farm` itself: set, clearing `rover_lent` does not settle; unset, it does; a load leaves it false.
+- **N4:** every new-farm, reset or load path ends in `put_farm` (`new_farm` goes through `farm_from_dict`; `SaveGame.continue_farm` and `start_new` use those), which clears `_orphaned_rover` before anything can clear `rover_lent`. No code change; a test shows a stale mark does not drop the new farm's rover for the same player id.
+- **Wording:** refusals and the away prompt said "in the tunnels" for every zone. `GameState.rover_place_phrase()` says "in the tunnels" for the Lava Tubes and "in <zone name>" otherwise (Ice Caves: "in Polar Ice Caves"). Used by the away text on the farm and the wheel-service, ice-stud and ore-survey refusals.
+- **Tests:** `tests/test_zone_own_rover.gd`.
+
 ## 2026-11-30: The Larder design proposal (docs/larder-design)
 
 Slice 43. `docs/design/larder.md` proposes the level-60 Phobos story beat: fiction, route, beat steps, pay, co-op, saves, a three-slice build plan, and ten questions for Ryan. No code or data changed. Every number and name in it is a [PLACEHOLDER] or [ASSUMPTION].
