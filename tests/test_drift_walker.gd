@@ -172,8 +172,7 @@ func test_a_push_into_nothing_is_refused_not_an_instant_miss() -> String:
 	if w.mode != DriftWalker.Mode.HELD or w.time_lost_min != 0 or w.velocity != Vector3.ZERO:
 		problems.append("A refused push leaves the walker held and costs nothing.")
 	w.free()
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 func test_deep_claims_cost_more_per_miss() -> String:
@@ -208,8 +207,7 @@ func test_push_off_is_refused_unanchored_or_tethered() -> String:
 	if w.mode != DriftWalker.Mode.TETHERED or w.push_off(Vector3(1, 0, 0), 0.5):
 		problems.append("A tethered walker cannot push off.")
 	w.free()
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 func test_catch_picks_the_nearest_along_the_path_and_handles_edges() -> String:
@@ -223,12 +221,12 @@ func test_catch_picks_the_nearest_along_the_path_and_handles_edges() -> String:
 	if not DriftMotion.catches(at, at, 0.0, Vector3(2, 0.3, 0)) or DriftMotion.catches(at, at, 0.0, Vector3(2, 1.0, 0)):
 		problems.append("A still walker catches only within reach.")
 	var behind := Vector3(-5, 0, 0)
-	if not is_equal_approx(DriftMotion.segment_distance(Vector3.ZERO, Vector3(4, 0, 0), behind), 5.0) 			or DriftMotion.segment_t(Vector3.ZERO, Vector3(4, 0, 0), behind) != 0.0:
+	if not is_equal_approx(DriftMotion.segment_distance(Vector3.ZERO, Vector3(4, 0, 0), behind), 5.0) \
+			or DriftMotion.segment_t(Vector3.ZERO, Vector3(4, 0, 0), behind) != 0.0:
 		problems.append("A handhold behind the start clamps to the start (t below 0).")
 	if DriftMotion.catches(Vector3.ZERO, Vector3(4, 0, 0), 2.0, behind):
 		problems.append("A handhold behind the start is not caught.")
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 func test_a_handhold_within_reach_but_behind_is_not_a_miss() -> String:
@@ -268,3 +266,49 @@ func test_a_second_miss_costs_again() -> String:
 	var ok: bool = w.misses == 2 and w.time_lost_min == 30
 	w.free()
 	return "" if ok else "Each miss costs the set time on its own."
+
+
+func test_a_miss_past_the_tether_length_pulls_the_walker_back_to_it() -> String:
+	# The far handhold is 20 m out, so the miss fires past the 14 m tether and the clamp acts.
+	var w := DriftWalker.new()
+	w.holds = [Vector3.ZERO, Vector3(20, 0, 0)] as Array[Vector3]
+	w.hold_on(0)
+	var problems: Array[String] = []
+	if not w.push_off(Vector3(1, 0, 0), 1.0):
+		problems.append("A push toward the far handhold is allowed.")
+	var seen: Array[float] = []
+	w.missed.connect(func(_cost: int) -> void: seen.append(w.position.distance_to(w.holds[0])))
+	var before: float = 0.0
+	for i: int in int(8.0 / DT):
+		before = w.position.distance_to(w.holds[0])
+		w.tick(Vector3.ZERO, DT)
+		if w.mode == DriftWalker.Mode.TETHERED:
+			break
+	if w.misses != 1 or seen.size() != 1:
+		problems.append("One miss, reported once.")
+	if before <= DriftMotion.TETHER_LEN_M:
+		problems.append("The test must miss past the tether's length (it was %f m out)." % before)
+	if not is_equal_approx(w.position.distance_to(w.holds[0]), DriftMotion.TETHER_LEN_M):
+		problems.append("The tether pulls the walker back to its length, not %f m." % w.position.distance_to(w.holds[0]))
+	w.free()
+	return "\n".join(problems)
+
+
+func test_leaving_the_drift_limit_is_a_miss_even_with_a_handhold_ahead() -> String:
+	# A handhold far ahead keeps the drift "not missed" until the walker passes the limit.
+	var w := DriftWalker.new()
+	w.holds = [Vector3.ZERO, Vector3(100, 0, 50)] as Array[Vector3]
+	w.hold_on(0)
+	var problems: Array[String] = []
+	if not w.push_off(Vector3(1, 0, 0), 0.0):
+		problems.append("A push with a handhold ahead is allowed.")
+	_run(w, 20.0)
+	if w.mode != DriftWalker.Mode.DRIFTING or w.misses != 0:
+		problems.append("Inside the limit, with a handhold ahead, the drift goes on.")
+	_run(w, 10.0)
+	if w.mode != DriftWalker.Mode.TETHERED or w.misses != 1:
+		problems.append("Past %d m from the room's middle the drift is a miss." % int(DriftMotion.DRIFT_LIMIT_M))
+	if not is_equal_approx(w.position.distance_to(w.holds[0]), DriftMotion.TETHER_LEN_M):
+		problems.append("After the miss the tether holds the walker at its length.")
+	w.free()
+	return "\n".join(problems)
