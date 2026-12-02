@@ -127,7 +127,7 @@
     "phobos": { "period_hours": 11, "open_hours": 1, "offset_hours": 2.5 },
     "deimos": { "open_hours": 60, "shut_hours": 60, "offset_hours": 0 },
     "asteroid_belt": { "stay_nights": 3, "fare_credits": 150, "window_days": 3, "period_days": 9, "offset_days": 0, "warn_extra": "It is three nights out and a long way to ask for help." },
-    "outer_moons": { "stay_nights": 4, "fare_credits": 300, "window_days": 3, "period_days": 15, "offset_days": 0, "warn_extra": "Four nights out, hard radiation on the surface, and the window out opens every two weeks." },
+    "outer_moons": { "stay_nights": 4, "fare_credits": 300, "window_days": 3, "period_days": 15, "offset_days": 0, "warn_extra": "Four nights out, hard radiation on the surface, and the window out opens every 15 days." },
     "recovery_times": 2,
     "not_yet_text": "You are lab level %s. The shuttle license is Vance's exam, offered at lab level %s.",
     "granted_text": "The shuttle license is the farm's. Day trips cost %s CR a person.",

@@ -633,7 +633,7 @@ func test_the_hold_reaches_guests_with_the_oirm_signal() -> String:
 
 # --- The protocol ------------------------------------------------------------------------
 
-func test_the_protocol_is_62_and_the_hold_is_a_saved_field() -> String:
+func test_the_protocol_is_64_and_the_hold_is_a_saved_field() -> String:
 	var problems: Array[String] = []
 	if CoopSession.PROTOCOL != 64:
 		problems.append("PROTOCOL is %d, expected 64" % CoopSession.PROTOCOL)
