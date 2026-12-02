@@ -20,7 +20,7 @@ Slice 57. Every number below (rates, limit, wear share, bag factor) is a [PLACEH
   - `dose_state` is saved unpruned (stale player ids are kept, like `cold_since`).
   - No `GameState` hooks and no zone yet: the hub, shelter and call sites land in slices 56 and 58. This slice is the rules, the saved field and the sync only.
 - **Save and sync:** `dose_state` is a `SAVED_LATER` field (old saves load with an empty dict, `new_farm()` resets it), refused by `farm_dict_problem` through `DoseRules.dose_problem` (modelled on `IceDepth.cold_problem`). New signal `dose_changed`, shown by `FarmSync.SHOWN_BY`, so a late join and updates carry it.
-- **Protocol:** `CoopSession.PROTOCOL` 61 -> 62 (new synced field); every test pin updated.
+- **Protocol:** `CoopSession.PROTOCOL` 61 -> 62 (new synced field), 64 after the merge with `main` (see the merge note above); every test pin updated.
 - **Tests:** `tests/test_dose_rules.gd`.
 
 ## 2026-11-30: Orphaned-rover review notes (fix/rover-orphan-notes)

@@ -59,6 +59,30 @@ func test_a_walk_across_depths_gives_the_same_dose_however_the_folds_are_split()
 	return "" if float(long_one[0]) == DoseRules.LIMIT and float(long_two[0]) == DoseRules.LIMIT else "The dose must stop at the limit."
 
 
+func test_a_split_walk_that_crosses_the_limit_gives_the_same_capped_dose() -> String:
+	# About 2.9 game hours at depths 1 and 2 read past the limit, so the cap is hit mid-walk.
+	var legs: Array = [[2, 0.030], [1, 0.050], [2, 0.020], [1, 0.020]]
+	var start: float = 1.5
+	var state: Array = DoseRules.fresh(start)
+	var now: float = start
+	for leg: Array in legs:
+		now += float(leg[1])
+		state = DoseRules.fold(state, now, int(leg[0]))["state"]
+	var split: Array = DoseRules.fresh(start)
+	var t: float = start
+	var taken_sum: float = 0.0
+	for leg: Array in legs:
+		for i: int in 5:
+			t += float(leg[1]) / 5.0
+			var got: Dictionary = DoseRules.fold(split, t, int(leg[0]))
+			split = got["state"]
+			taken_sum += float(got["taken"])
+	if float(state[0]) != DoseRules.LIMIT or float(split[0]) != DoseRules.LIMIT:
+		return "The walk must end at the limit: one fold per leg read %s, the split read %s." % [state, split]
+	if not _near(float(state[1]), float(split[1])):
+		return "The stamps differ: %s and %s." % [state, split]
+	return "" if _near(taken_sum, DoseRules.LIMIT) else "The doses taken add up to %f, not the limit." % taken_sum
+
 func test_a_fold_moves_the_stamp_and_a_clock_gone_backwards_adds_nothing() -> String:
 	var folded: Dictionary = DoseRules.fold([10.0, 5.0], 5.001, 3)
 	if not _near(float(folded["state"][1]), 5.001) or float(folded["taken"]) <= 0.0:
@@ -199,7 +223,7 @@ func test_a_late_join_sends_the_dose_and_an_update_announces_it() -> String:
 	return problem
 
 
-func test_the_protocol_is_62() -> String:
+func test_the_protocol_is_64() -> String:
 	return "" if CoopSession.PROTOCOL == 64 else "PROTOCOL is %d, not 64." % CoopSession.PROTOCOL
 
 
