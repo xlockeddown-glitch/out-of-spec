@@ -2,6 +2,10 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-03: Merge note, long-haul rules, booking and the belt hub after the dose rules
+
+Merging `main` (with #320, the dose and wear rules) into `feat/long-haul-rules`. Both sides took `CoopSession.PROTOCOL` 64, so the merge is **65** and every test pin moved with it. `GameState`'s saved-field list keeps both new fields (`audit_held_day` and `dose_state`). The zone presence tests now use `outer_moons` as the zone with no hub, since the belt has one.
+
 ## 2026-12-01: Merge note, long-haul rules and booking after the Polar Caps and the Larder
 
 Merging `main` into `feat/long-haul-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `ZoneExposure` keeps this branch's one-table form, and `main`'s Polar Caps exposure (`PolarDepth` cold, grace, spent-suit block, drive) is now a row in that table instead of an `if` branch; no behaviour changed.
@@ -49,6 +53,27 @@ Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 1
 - **Trip rows:** `trip_shape_problem` takes a haul row (`{moon, ends_at, expedition: true}`) when the zone exists (a hub scene is not needed); a haul row with no `expedition` flag, a day trip to a haul, or a bad `ends_at` is refused as before.
 - **`ZoneExposure`:** its `if` chains over the three exposure zones are now one table with one entry per zone; behaviour and the public functions are unchanged, and a new place is one entry.
 - **Tests:** `tests/test_long_haul.gd`.
+
+## 2026-12-01: Merge note, dose and wear rules after the Polar Caps and the Larder
+
+Merging `main` into `feat/dose-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `dose_state` and `main`'s new saved fields are both kept in `GameState`'s lists. No behaviour changed.
+
+## 2026-11-30: Dose and wear rules (feat/dose-rules)
+
+Slice 57. Every number below (rates, limit, wear share, bag factor) is a [PLACEHOLDER].
+
+- **Pure rules (`scripts/world/dose_rules.gd`, `DoseRules`):** no scene, no autoload. `dose_state` is player id -> `[dose, stamp]`, stamps in `GameClock.elapsed_days`. The reading is `dose + rate(depth) * (now - stamp)`; a fold sets the dose to the reading and the stamp to now. Rates per game day by depth: 1 = 1200 (about 2 game hours to a full reading), then 400, 240, 120, 60, and 0 at depth 6.
+- **Judgement calls:**
+  - The dose is capped at `LIMIT` (100). The cap keeps wear bounded and the fold associative (clamping at each step gives the same answer however the folds are split).
+  - Depth 0 (the hub camp), an unknown depth and the shelter all have rate 0.
+  - Pause is a fold: what was taken is folded, then `resume` moves the stamp to now and adds nothing, so offline time is never dosed.
+  - A clock gone backwards adds nothing and keeps the stamp.
+  - Wear is expressed as MPE shares (`wear_from(taken, bag_factor)`, 0.5 per limit), with a shielded-bag factor (0.25) as a parameter, not a state.
+  - `dose_state` is saved unpruned (stale player ids are kept, like `cold_since`).
+  - No `GameState` hooks and no zone yet: the hub, shelter and call sites land in slices 56 and 58. This slice is the rules, the saved field and the sync only.
+- **Save and sync:** `dose_state` is a `SAVED_LATER` field (old saves load with an empty dict, `new_farm()` resets it), refused by `farm_dict_problem` through `DoseRules.dose_problem` (modelled on `IceDepth.cold_problem`). New signal `dose_changed`, shown by `FarmSync.SHOWN_BY`, so a late join and updates carry it.
+- **Protocol:** `CoopSession.PROTOCOL` 61 -> 62 (new synced field), 64 after the merge with `main` (see the merge note above); every test pin updated.
+- **Tests:** `tests/test_dose_rules.gd`.
 
 ## 2026-11-30: DriftWalker, the free-float walker (feat/drift-walker)
 
