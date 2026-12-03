@@ -12,6 +12,7 @@ signal enclosures_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
 signal strays_changed  # a Phobos service-tunnel stray was caught today
+signal belt_finds_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
 signal test_pod_changed  # the Ice Caves test pod was opened today (feat/test-pod)
@@ -262,6 +263,8 @@ var strays_caught: Dictionary = {}
 ## Phobos depth-1 finds taken today: { "day": int, "ids": Array of find ids } (PhobosDepth).
 ## Pruned to today on save and load; host-run, synced via phobos_finds_changed.
 var phobos_finds_taken: Dictionary = {}
+## Daily belt finds, shared by every traveller.
+var belt_finds_taken: Dictionary = {}
 ## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
 var _phobos_wiped: Dictionary = {}
 ## Host-only per-player deck flags: player_id -> true while down on Phobos Station deck 1.
@@ -941,7 +944,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -971,6 +974,7 @@ func farm_to_dict() -> Dictionary:
 	out["packs_wet"] = AquiferDepth.prune_packs_wet(packs_wet, GameClock.get_day_index())
 	out["rooms_shored"] = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
+	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["phobos_finds_taken"] = _phobos_finds_today()
 	out["deimos_cache"] = _deimos_cache_today()
 	out["test_pod"] = _test_pod_today()
@@ -1174,6 +1178,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var stray_problem: String = _stray_problem(data.get("strays_caught", {}), data.get("enclosure_origins", {}), tanks)
 	if stray_problem != "":
 		return stray_problem
+	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
+	if belt_finds_problem != "":
+		return belt_finds_problem
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -1467,6 +1474,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_cold_kept.clear()
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
+	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	_phobos_wiped.clear()
 	_on_phobos_deck.clear()
 	deimos_cache = _deimos_cache_today()
@@ -1498,6 +1506,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
 	deimos_crates_changed.emit()
+	belt_finds_changed.emit()
 	phobos_finds_changed.emit()
 	silk_changed.emit(optical_silk_spools)
 	relay_changed.emit(relay_slotted)
@@ -2022,6 +2031,8 @@ func go_to_bed(player_id: String = "") -> String:
 	# On a moon: only an expedition's camp is a bed (zones step 18).
 	var on_moon: String = _moon_place_of(id)
 	if on_moon != "":
+		if on_moon == BeltDepth.ZONE and depth_of(id) > 0:
+			return Shuttle.text("belt_claim_hub")
 		return _go_to_moon_camp_bed(id, on_moon)
 	# Somewhere in a zone: only an open camp's hub is a bed (zones doc 6.2 and 12.4).
 	var camp_zone: String = _zone_place_of(id)
@@ -6139,11 +6150,13 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var reason: String = ZonePresence.problem(place, depth, player_id, player_id, here)
 	if reason != "":
 		return reason
-	# A moon has no depth: no tunnel, no dig.
-	if Shuttle.is_away_place(place) and depth != 0:
-		return Shuttle.text("not_away_text")
 	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
 	if Shuttle.is_away_place(place) and str((shuttle_trips.get(player_id, {}) as Dictionary).get("moon", "")) != place:
+		return Shuttle.text("not_away_text")
+	# The hatch command authorizes belt depth changes before the scene reports.
+	if place == BeltDepth.ZONE and depth != depth_of(player_id):
+		return Shuttle.text("belt_claim_step")
+	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
 		# No free way home from a camp: the return morning or a paid recovery flight is the way.
@@ -6178,7 +6191,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
-	var was_place: String = place_of(player_id) if player_places.has(player_id) else ""
+	var was_place: String = _exposure_place(player_id)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
 
@@ -6192,7 +6205,7 @@ func _track_cold(player_id: String, was_place: String) -> void:
 	if FarmCommands.guest:
 		return
 	var now: float = GameClock.elapsed_days
-	var here: String = place_of(player_id) if player_places.has(player_id) else ""
+	var here: String = _exposure_place(player_id)
 	var in_caves: bool = _is_cold_place(here)
 	var was_in_caves: bool = _is_cold_place(was_place)
 	# Straight from one cold zone to the other: the cold is the zone's own, so it starts again.
@@ -6301,7 +6314,7 @@ func _cold_in_caves() -> Dictionary:
 		return cold_since.duplicate()
 	var kept: Dictionary = {}
 	for who: Variant in cold_since:
-		if _is_cold_place(place_of(str(who))):
+		if _is_cold_place(_exposure_place(str(who))):
 			kept[who] = cold_since[who]
 	return kept
 
@@ -6310,7 +6323,7 @@ func _cold_in_caves() -> Dictionary:
 ## in the caves; a guest reads the stamp the host sent (it has one only while in them).
 func cold_of(player_id: String = "") -> float:
 	var who: String = player_id if player_id != "" else local_player_id
-	if not cold_since.has(who) or (not FarmCommands.guest and not _is_cold_place(place_of(who))):
+	if not cold_since.has(who) or (not FarmCommands.guest and not _is_cold_place(_exposure_place(who))):
 		return 0.0
 	return ZoneExposure.used(place_of(who), float(cold_since[who]), GameClock.elapsed_days)  # cold, thin air or heat: the same stamp
 
@@ -6778,6 +6791,12 @@ func move_rover_valles(into: bool, player_id: String = "") -> String:
 ## Whether leaving a cold zone at `left` is still within that zone's own grace at `now`.
 func _grace_of(zone: String, left: float, now: float) -> bool:
 	return ZoneExposure.within_grace(zone, left, now)
+
+
+## The pressurized belt hub pauses suit air. Claims share one air stamp.
+func _exposure_place(player_id: String) -> String:
+	var place: String = place_of(player_id)
+	return "" if place == BeltDepth.ZONE and depth_of(player_id) == 0 else place
 
 
 ## Thin air and heat share the cold stamp: a place where time in the zone is the clock.
@@ -11212,3 +11231,54 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 		"true_kg": true_kg,
 		"reason": "",
 	}
+
+
+# --- Belt claims ---------------------------------------------------------------
+
+func _on_belt_trip(who: String) -> bool:
+	return place_of(who) == BeltDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == BeltDepth.ZONE
+
+
+func change_belt_depth(depth: int, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not _on_belt_trip(who):
+		return Shuttle.text("belt_claim_wrong")
+	if depth < 0 or depth > BeltDepth.MAX_DEPTH or absi(depth - depth_of(who)) != 1:
+		return Shuttle.text("belt_claim_step")
+	_set_place(who, BeltDepth.ZONE, depth)
+	return ""
+
+
+func take_belt_find(find_id: String, layout_day: int, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var depth: int = depth_of(who)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
+		return Shuttle.text("belt_claim_wrong")
+	var day: int = GameClock.get_day_index()
+	if layout_day != day:
+		return Shuttle.text("belt_claim_stale")
+	if ZoneDepth.find_in(BeltDepth.layout(world_seed, depth, day), find_id).is_empty():
+		return Shuttle.text("belt_claim_missing")
+	if find_id in belt_finds_taken_today():
+		return Shuttle.text("belt_claim_taken")
+	if BeltDepth.air_is_out(cold_of(who)):
+		return BeltDepth.air_out_reply()
+	belt_finds_taken = PhobosDepth.with_taken(belt_finds_taken, day, find_id)
+	add_credits(BeltDepth.reward_credits(depth))
+	belt_finds_changed.emit()
+	return ""
+
+
+func belt_finds_taken_today() -> Array[String]:
+	return PhobosDepth.taken_today(belt_finds_taken, GameClock.get_day_index())
+
+
+## Movement is local. The host accepts a miss only from a traveller in a claim
+## and determines the clock cost from their current depth.
+func miss_belt_catch(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var depth: int = depth_of(who)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
+		return Shuttle.text("belt_claim_wrong")
+	GameClock.advance(float(DriftMotion.miss_cost_min(depth)) / (24.0 * 60.0))
+	return ""

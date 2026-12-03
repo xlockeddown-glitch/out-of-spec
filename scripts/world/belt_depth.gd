@@ -1,0 +1,68 @@
+class_name BeltDepth
+extends RefCounted
+## Daily claim layouts and suit air. Layout draws use the same integer stream as the
+## rover depths. All tuning and player-facing text are [PLACEHOLDER].
+
+const ZONE: String = "asteroid_belt"
+const MAX_DEPTH: int = 3 # [PLACEHOLDER]
+const FINDS_PER_CLAIM: int = 2 # [PLACEHOLDER]
+const KIND: String = "metal_sample"
+
+
+static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
+	if depth < 1 or depth > MAX_DEPTH:
+		return {}
+	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
+	# [PLACEHOLDER] Each claim has a chain of grips, with wider gaps deeper in.
+	# Every adjacent gap fits inside the tether, so a miss always has a way back.
+	var gap: float = 4.0 + float(depth)
+	var holds: Array[Vector3] = []
+	for index: int in range(2 + FINDS_PER_CLAIM):
+		var offset: float = float(ZoneDepth.draw(base, index, 5) - 2)
+		holds.append(Vector3(offset, 0.0, (1.5 - float(index)) * gap))
+	var finds: Array[Dictionary] = []
+	for index: int in FINDS_PER_CLAIM:
+		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KIND, "hold": index + 1 })
+	return { "depth": depth, "day": day, "holds": holds, "finds": finds }
+
+
+static func reward_credits(depth: int) -> int:
+	return int(Shuttle.number("belt_sample_credits", 0.0)) * depth
+
+
+static func taken_problem(taken: Variant) -> String:
+	if not taken is Dictionary:
+		return "'belt_finds_taken' must be a dictionary."
+	if taken.is_empty():
+		return ""
+	var day: Variant = taken.get("day")
+	var ids: Variant = taken.get("ids")
+	if taken.size() != 2 or not day is int or day < 1 or not ids is Array:
+		return "'belt_finds_taken' is not a day and its taken finds."
+	var valid: Array[String] = []
+	for depth: int in range(1, MAX_DEPTH + 1):
+		for index: int in FINDS_PER_CLAIM:
+			valid.append(ZoneDepth.find_id(index, depth))
+	for id: Variant in ids:
+		if not id is String or not valid.has(id):
+			return "'belt_finds_taken' holds a find id that is not valid or is repeated."
+		valid.erase(id)
+	return ""
+
+
+static func air_used(since: float, now: float) -> float:
+	var air_hours: float = Shuttle.number("belt_air_hours", 6.0) # [PLACEHOLDER]
+	return clampf((now - since) * 24.0 / air_hours * 100.0, 0.0, 100.0)
+
+
+static func air_is_out(used: float) -> bool:
+	return is_equal_approx(used, 100.0)
+
+
+static func within_grace(left: float, now: float) -> bool:
+	var grace: float = Shuttle.number("belt_air_grace_hours", 0.75) # [PLACEHOLDER]
+	return now >= left and (now - left) * 24.0 <= grace
+
+
+static func air_out_reply() -> String:
+	return Shuttle.text("belt_air_out")

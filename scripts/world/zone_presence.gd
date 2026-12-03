@@ -21,8 +21,7 @@ static func is_place(place: String) -> bool:
 	return place == FARM or place == DOME or (place != "" and ZoneData.is_playable(StringName(place)))
 
 
-## The most depth `place` has: its own zone's (0 for the farm, the dome and every zone
-## with no depths, the moons among them).
+## The most depth `place` allows in a report: zero for the farm, dome and moon hubs.
 static func _max_depth(place: String) -> int:
 	return ZoneDepth.max_depth_of(place)
 
@@ -53,6 +52,8 @@ static func problem(place: String, depth: int, about: String, sender: String, pl
 ## [place, depth] for a scene, or an empty array for a scene that is no place
 ## (the title menu). The tunnels scene is the hub of whichever zone owns it.
 static func for_scene(path: String) -> Array:
+	if path == BeltClaim.SCENE_PATH:
+		return [BeltDepth.ZONE, BeltClaim.local_depth]
 	if path == SceneSwitcher.FARM_SCENE:
 		return [FARM, 0]
 	if path == SceneSwitcher.DOME_SCENE:

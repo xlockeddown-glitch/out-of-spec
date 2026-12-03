@@ -2,6 +2,16 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-03: Belt claims (feat/belt-depths)
+
+Slice 51 (belt and outer moons design §10 item 5 and §§4.2–4.4, 4.7, 7–8). Every new tuning number, prop dimension, colour and player-facing line is a [PLACEHOLDER]. The new copy is in `economy.json` under the belt claim entries.
+
+- The hub hatch leads to claims 1–3. A farm seed, depth and day lay out four grips with up to 2 m of lateral offset. Grip spacing along the run grows from 5 m to 7 m. The first and last grips carry the hatches. A claim reseeds at 06:00 and the walker starts at the entry grip.
+- Click a grip for a half-charge push or hold Shift for a full-charge push. Use the movement keys on the tether. The host charges the existing 15 game min on a reported miss. The guest simulates its own walker and the host derives the cost from the player's claim.
+- Each claim has two metal samples at its middle grips. Each sample pays 15 CR times the depth into the shared wallet, once per farm per day. `take_belt_find` checks the traveller's claim, layout day, sample ID, prior take and suit air on the host.
+- Six game hours of suit air share `cold_since` across claims. The hub pauses air use during the 0.75 game hour grace and refills the suit after the grace. Spent air blocks samples. The hatches stay usable.
+- `belt_finds_taken` validates and syncs with the farm, prunes to today on save/load, and resets on a new farm. Protocol rises from 65 to 66 for the field and the three host commands.
+
 ## 2026-12-03: Merge note, long-haul rules, booking and the belt hub after the dose rules
 
 Merging `main` (with #320, the dose and wear rules) into `feat/long-haul-rules`. Both sides took `CoopSession.PROTOCOL` 64, so the merge is **65** and every test pin moved with it. `GameState`'s saved-field list keeps both new fields (`audit_held_day` and `dose_state`). The zone presence tests now use `outer_moons` as the zone with no hub, since the belt has one.

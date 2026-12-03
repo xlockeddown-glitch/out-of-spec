@@ -415,6 +415,8 @@ static func _layout_of(zone: String, depth: int, world_seed: int, day: int) -> D
 
 ## The most depth a zone has (0 for a zone with none).
 static func max_depth_of(zone: String) -> int:
+	if zone == BeltDepth.ZONE:
+		return BeltDepth.MAX_DEPTH
 	if zone == ZONE:
 		return MAX_DEPTH
 	if zone == MineDepth.ZONE:
