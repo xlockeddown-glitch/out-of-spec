@@ -6,6 +6,21 @@ Short log of calls that shape code and data. Newest first.
 
 Merging `main` into `feat/long-haul-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `ZoneExposure` keeps this branch's one-table form, and `main`'s Polar Caps exposure (`PolarDepth` cold, grace, spent-suit block, drive) is now a row in that table instead of an `if` branch; no behaviour changed.
 
+## 2026-11-30: The belt hub (feat/belt-hub)
+
+Slice 49 (`docs/design/belt_and_outer_moons.md` section 10 item 3; sections 3, 5, 8). The asteroid belt gets its hub scene, so the long haul can be booked for real. Every number and line of text below is a [PLACEHOLDER].
+
+- **Scene:** `scenes/belt_hub.tscn` and `scripts/world/belt_hub.gd`, built from boxes on the `PhobosHub` base: a dock where you arrive, a board (the notice and the return day), a camp (sleep and get up) and the return console (`call_recovery_flight`, the paid early flight). No new art.
+- **No more hook for the belt:** `zones.json` gives `asteroid_belt` its `hub_scene`, so `haul_problem` stops refusing it. `outer_moons` keeps an empty `hub_scene` and still ends on `no_hub_text`. `force_haul_hub` stays as a test hook for the outer moons only.
+- **Booking UI:** the pad terminal has a long-haul section for the belt only: the plan line with the return day, the total, the sitter warning and a Book button that sends `book_long_haul` with the shown total.
+- **Sitter warning:** `Shuttle.haul_sitter_warning` counts the days from the morning after leaving to the one before the return that no lab sitter covers (a farm left unattended), and names them. It shows on the terminal only; booking is never blocked by it.
+- **Camp opens on booking:** no quest opens the belt camp, so `book_long_haul` calls `open_camp(place)` before `camps_changed`. The belt joins `Camp.MOON_SPOTS`, so the Deimos camp bed path is reused and a night uses a supply and counts as an expedition night.
+- **Moon guards widened again:** `is_moon` became `is_away_place` at the rover zone and zones-unlocked validators, `use_airlock`, `fast_travel`, `leave_zone`, `_moon_place_of` and the fast-travel screen, so a playable belt is not treated as a rover zone. The 02:00 recall and `shuttle_home` stay moon-only: a haul camper has no free walk home, only the recovery flight.
+- **First visit:** recorded by the existing `_fly_party` as `reached_asteroid_belt`; `camps_open` in the save gains the belt. `PROTOCOL` stays 62 (no new field or command).
+- **Home on the return morning:** the hub reuses slice 48's trip end (`_end_due_trips` returns an expedition traveller to the pad); the hub goes to the farm when its row ends, and a reconnecting guest asks the host with `report_place`.
+- **Judgement calls:** no gravity or hop for the belt walker (it falls back to farm walking); the board toast carries the return day while the painted board stays short; `PhobosHub` gains `_console_label` and `_console_hint` virtuals.
+- **Tests:** `tests/test_belt_hub.gd` (booking with no hook and the outer moons still refusing, arrival, a night in camp, the return morning, the recovery console, a guest, the terminal lines, the hub scene); `test_long_haul_booking.gd`'s no-hub test now uses the outer moons.
+
 ## 2026-11-30: Long-haul booking, recovery flight and the audit hold (feat/long-haul-booking)
 
 Slice 48 (`docs/design/belt_and_outer_moons.md` section 10 item 2; sections 3.3, 5.5, 7, 8). Host commands only, no UI. Every number and line of text below is a [PLACEHOLDER].

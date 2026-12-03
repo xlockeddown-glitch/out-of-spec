@@ -1113,7 +1113,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	if not liters is float or liters < 0.0 or liters > CISTERN_CAPACITY_L:
 		return "'cistern_liters' is out of range."
 	var zone: Variant = data.get("rover_zone", "")
-	if zone is String and zone != "" and (not ZoneData.is_playable(StringName(zone)) or Shuttle.is_moon(zone)):
+	if zone is String and zone != "" and (not ZoneData.is_playable(StringName(zone)) or Shuttle.is_away_place(zone)):
 		return "'rover_zone' is not a zone with a scene."
 	if data.has("rover_epoch") and data["rover_epoch"] is int and data["rover_epoch"] < 0:
 		return "'rover_epoch' is out of range."
@@ -1149,7 +1149,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 				return "'shuttle_trips' has a trip that is not one."
 	var seen_zones: Array[String] = []
 	for zone_id: Variant in data.get("zones_unlocked", []):
-		if not zone_id is String or not ZoneData.is_playable(StringName(zone_id)) or Shuttle.is_moon(zone_id):
+		if not zone_id is String or not ZoneData.is_playable(StringName(zone_id)) or Shuttle.is_away_place(zone_id):
 			return "'zones_unlocked' holds a zone that does not exist."
 		if seen_zones.has(zone_id):
 			return "'zones_unlocked' holds a zone twice."
@@ -2042,7 +2042,7 @@ func _moon_place_of(player_id: String) -> String:
 	if not player_places.has(player_id):
 		return ""
 	var place: String = place_of(player_id)
-	return place if Shuttle.is_moon(place) else ""
+	return place if Shuttle.is_away_place(place) else ""
 
 
 ## The zone the player is in (not the farm, the dome or a moon), or "".
@@ -4575,7 +4575,7 @@ func _haul_hub_ready(place: String) -> bool:
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
 ## terminal. The day trip's party rules (_booking_problem), then Shuttle.haul_problem's reasons
 ## in their order (the window, the permit, the wallet, and no hub: refused while the zone has
-## none). There is no quest and no camp to open. `shown_total` is the total the terminal showed;
+## none). There is no quest: the booking opens the place's camp (open_camp). `shown_total` is the total the terminal showed;
 ## if the host works out another nothing is booked. Booked means the fare for each person plus
 ## the supplies short of a night each (bought now, added to the shared camp supplies) paid once,
 ## and an expedition row for each passenger that ends at 06:00 after the last night
@@ -4602,8 +4602,12 @@ func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id
 	add_credits(-int(cost["total"]))
 	camp_supplies += int(cost["buy"])
 	var ends_at: float = Shuttle.haul_end(place, GameClock.elapsed_days)
+	# The booking is the key (no quest opens a haul's camp), and the camp is open before the flight.
+	var was_open: bool = camps_open.has(place)
+	open_camp(place)
 	_fly_party(party, place, ends_at, true)
-	camps_changed.emit()
+	if was_open:
+		camps_changed.emit()  # open_camp stayed quiet, but camp_supplies changed
 	post_phone(Shuttle.text("haul_booked_text") % [Shuttle.haul_name(place), Shuttle.clock_text(GameClock.elapsed_days),
 		SP811.integer(party.size()), SP811.integer(Shuttle.haul_nights(place)), SP811.integer(int(cost["total"])),
 		SP811.integer(floori(ends_at) + 1), Shuttle.clock_text(ends_at)])
@@ -6098,11 +6102,11 @@ func use_airlock(place: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == "":
 		return "No player is named."
-	if Shuttle.is_moon(place):
+	if Shuttle.is_away_place(place):
 		return Shuttle.text("by_shuttle_text")
 	if not ZonePresence.is_place(place):
 		return "'%s' is not a place." % place
-	if shuttle_trips.has(who) and Shuttle.is_moon(place_of(who)):
+	if shuttle_trips.has(who) and Shuttle.is_away_place(place_of(who)):
 		return Shuttle.text("home_by_console_text")
 	var depth: int = 0
 	if not place in [ZonePresence.FARM, ZonePresence.DOME]:
@@ -6964,7 +6968,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 ## nobody below (FastTravel.arrival_plan): then it starts again at the hub, as a
 ## new epoch. Shut after the rescue hour, like the mouth.
 func fast_travel(zone_id: String, player_id: String = "") -> String:
-	if Shuttle.is_moon(zone_id):
+	if Shuttle.is_away_place(zone_id):
 		return Shuttle.text("by_shuttle_text")  # a moon is reached by the shuttle alone
 	if not ZoneData.is_playable(StringName(zone_id)) or not zones_unlocked.has(zone_id):
 		return FastTravel.text("no_zone")
@@ -7009,7 +7013,7 @@ func leave_zone(player_id: String = "") -> String:
 	var zone: String = place_of(player_id)
 	if zone == ZonePresence.FARM or zone == ZonePresence.DOME:
 		return "You are not in a zone."
-	if Shuttle.is_moon(zone):
+	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
