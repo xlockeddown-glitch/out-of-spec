@@ -23,6 +23,7 @@ signal beacons_changed
 signal finds_changed
 signal pump_changed  # the farm's pump was bought, or a pool was pumped dry
 signal olympus_changed  # the Olympus Mons markers changed (someone left a marker)
+signal dose_changed  # the Outer Moons' dose states changed (a fold, a shelter reset)
 signal ice_changed  # the Ice Caves' cold stamps changed (someone came in, left, or bought a heater)
 signal mine_changed  # the Colony Mine's gate opened, shoring props were bought, or a room was shored
 signal camps_changed  # a camp was opened for the farm, or its supplies were bought or used
@@ -317,6 +318,9 @@ var rooms_shored: Dictionary = {}
 ## (when they came in, or last bought a heater; shifted on a return within the grace so the cold
 ## resumes where it paused). Host-run, saved, synced; IceDepth.cold reads it.
 var cold_since: Dictionary = {}
+## The Outer Moons' radiation, per player: player id -> [accumulated dose, update stamp] (DoseRules).
+## Not a single stamp like cold_since: the rate changes with depth. Host-run, saved, synced.
+var dose_state: Dictionary = {}
 ## The Olympus Mons caves' markers, today's only: "<player id>:<depth>" -> [day, cell x, cell y]
 ## (OlympusDepth). Host-run, saved, synced; one per player per depth per day.
 var olympus_markers: Dictionary = {}
@@ -933,7 +937,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1014,6 +1018,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return MineDepth.props_problem(data["mine_props"])
 	if data.has("cold_since") and IceDepth.cold_problem(data["cold_since"]) != "":
 		return IceDepth.cold_problem(data["cold_since"])
+	if data.has("dose_state") and DoseRules.dose_problem(data["dose_state"]) != "":
+		return DoseRules.dose_problem(data["dose_state"])
 	if data.has("ice_cores_held") and (int(data["ice_cores_held"]) < 0 or int(data["ice_cores_held"]) > ICE_CORES_CAP):
 		return "'ice_cores_held' is out of range."
 	if data.has("deep_ice_cores_held") and (int(data["deep_ice_cores_held"]) < 0 or int(data["deep_ice_cores_held"]) > ICE_CORES_CAP):

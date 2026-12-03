@@ -638,8 +638,8 @@ func test_alone_never_has_a_helper() -> String:
 # --- (e) Protocol bumped to 57 -----------------------------------------------
 
 func test_protocol_is_57_and_command_shapes() -> String:
-	if CoopSession.PROTOCOL != 63:
-		return "CoopSession.PROTOCOL must be 63, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 64:
+		return "CoopSession.PROTOCOL must be 64, got %d." % CoopSession.PROTOCOL
 	var env: Dictionary = _env([HOST, GUEST] as Array[String], true, false)
 	var commands: Node = env["commands"]
 	var id: String = env["gs"].STEERING_ID
