@@ -1,14 +1,50 @@
 class_name ZoneExposure
 extends RefCounted
 ## The zones that run on the shared exposure clock: GameState's `cold_since` stamps (saved and
-## synced) read as the Ice Caves' cold, Valles Marineris' thin air the Olympus Mons caves' heat or the Polar Caps' cold.
-## One lookup per zone instead of a branch per zone in the farm: the grace on leaving, the reading,
-## whether a spent suit stops finds, the words, and the first long drive of the far sites. Every
-## number is the zone's own (IceDepth, VallesDepth, OlympusDepth, PolarDepth); nothing here is a number.
+## synced) read as the Ice Caves' cold, Valles Marineris' thin air, the Olympus Mons caves' heat or the Polar Caps' cold.
+## One lookup per zone, from the one table below, instead of a branch per zone in the farm: the grace
+## on leaving, the reading, whether a spent suit stops finds, the words, and the first long drive of
+## the far sites. Every number is the zone's own (IceDepth, VallesDepth, OlympusDepth, PolarDepth); nothing here is a number.
 
 const PLACES: Array[String] = [IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 ## The far sites: a first trip costs rover time, then fast travel is free.
 const FAR_SITES: Array[String] = [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
+
+## A zone with no entry here (the Ice Caves have no spent-suit rule or drive) reads as the Ice
+## Caves' cold, and a zone with no `is_out`, `out_reply` or `late` as Valles' thin air did before the
+## table. A new place is one entry and one name in PLACES. Entries: `grace` (left, now) -> bool,
+## `used` (since, now) -> float, `blocks` (a spent suit stops finds), `is_out` (reading) -> bool,
+## `out_reply` () -> String, `drive` (visited) -> float, `late` () -> String.
+static var _rows: Dictionary = {}
+
+
+static func _table() -> Dictionary:
+	if _rows.is_empty():
+		_rows = {
+			IceDepth.ZONE: { "grace": IceDepth.within_grace, "used": IceDepth.cold, "blocks": false },
+			VallesDepth.ZONE: { "grace": VallesDepth.within_grace, "used": VallesDepth.air_used, "blocks": true,
+				"is_out": VallesDepth.air_is_out, "out_reply": VallesDepth.air_out_reply,
+				"drive": VallesDepth.drive_hours, "late": VallesDepth.drive_too_late_text },
+			OlympusDepth.ZONE: { "grace": OlympusDepth.within_grace, "used": OlympusDepth.heat_used, "blocks": true,
+				"is_out": OlympusDepth.heat_is_out, "out_reply": OlympusDepth.heat_out_reply,
+				"drive": OlympusDepth.drive_hours, "late": OlympusDepth.drive_too_late_text },
+			PolarDepth.ZONE: { "grace": PolarDepth.within_grace, "used": PolarDepth.cold_used, "blocks": true,
+				"is_out": PolarDepth.cold_is_out, "out_reply": PolarDepth.cold_out_reply,
+				"drive": PolarDepth.drive_hours, "late": PolarDepth.drive_too_late_text },
+		}
+	return _rows
+
+
+## The zone's entry, or the Ice Caves' for a name that has none.
+static func _row(zone: String) -> Dictionary:
+	var rows: Dictionary = _table()
+	return rows[zone] if rows.has(zone) else rows[IceDepth.ZONE]
+
+
+## The Valles entry's Callable `key` for a zone whose own entry has none.
+static func _call_of(zone: String, key: String) -> Callable:
+	var row: Dictionary = _row(zone)
+	return row[key] if row.has(key) else _table()[VallesDepth.ZONE][key]
 
 
 static func is_place(place: String) -> bool:
@@ -21,61 +57,40 @@ static func is_far(zone: String) -> bool:
 
 ## Whether leaving `zone` at `left` is still within its own grace at `now`.
 static func within_grace(zone: String, left: float, now: float) -> bool:
-	if zone == VallesDepth.ZONE:
-		return VallesDepth.within_grace(left, now)
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.within_grace(left, now)
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.within_grace(left, now)
-	return IceDepth.within_grace(left, now)
+	var grace: Callable = _row(zone)["grace"]
+	return grace.call(left, now)
 
 
 ## The reading, 0 to 100 %, of a player in `zone` who came in at stamp `since`, at `now`.
 static func used(zone: String, since: float, now: float) -> float:
-	if zone == VallesDepth.ZONE:
-		return VallesDepth.air_used(since, now)
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.heat_used(since, now)
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.cold_used(since, now)
-	return IceDepth.cold(since, now)
+	var reading: Callable = _row(zone)["used"]
+	return reading.call(since, now)
 
 
 ## True for a zone whose spent suit stops the host taking finds (not the Ice Caves').
 static func blocks_finds(zone: String) -> bool:
-	return zone == VallesDepth.ZONE or zone == OlympusDepth.ZONE or zone == PolarDepth.ZONE
+	return _row(zone)["blocks"] == true
 
 
 static func is_out(zone: String, reading: float) -> bool:
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.heat_is_out(reading)
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.cold_is_out(reading)
-	return VallesDepth.air_is_out(reading)
+	var out: Callable = _call_of(zone, "is_out")
+	return out.call(reading)
 
 
 static func out_reply(zone: String) -> String:
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.heat_out_reply()
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.cold_out_reply()
-	return VallesDepth.air_out_reply()
+	var reply: Callable = _call_of(zone, "out_reply")
+	return reply.call()
 
 
 ## The game hours a first trip into `zone` costs (0 once visited, and for a zone that is no far site).
 static func drive_hours(zone: String, visited: bool) -> float:
-	if zone == VallesDepth.ZONE:
-		return VallesDepth.drive_hours(visited)
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.drive_hours(visited)
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.drive_hours(visited)
-	return 0.0
+	var row: Dictionary = _row(zone)
+	if not row.has("drive"):
+		return 0.0
+	var hours: Callable = row["drive"]
+	return hours.call(visited)
 
 
 static func drive_too_late_text(zone: String) -> String:
-	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.drive_too_late_text()
-	if zone == PolarDepth.ZONE:
-		return PolarDepth.drive_too_late_text()
-	return VallesDepth.drive_too_late_text()
+	var late: Callable = _call_of(zone, "late")
+	return late.call()

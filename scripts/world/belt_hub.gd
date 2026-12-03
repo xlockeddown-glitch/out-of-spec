@@ -1,0 +1,236 @@
+class_name BeltHub
+extends PhobosHub
+## The asteroid belt hub (docs/design/belt_and_outer_moons.md section 10, slice 49): a tin
+## outpost on a slab of rock in the dark, built from boxes only (no art files). A dock where
+## the long-haul shuttle puts you down, a notice board, the camp where you sleep (and where a
+## guest who reconnects lands), and a return console that calls the recovery flight home.
+##
+## It is PhobosHub's hub with `_moon()` as the belt: the trip's end (the return morning, the
+## recovery flight) sends the screen home through `_on_trips_changed`, and a guest that is
+## here with no trip is asked about as on a moon. What differs from a moon: there is no walk
+## home (the console calls the paid recovery flight, `call_recovery_flight`), the walker has
+## the farm's pull (MoonGravity gives a non-moon the farm's), and the camp is opened by the
+## booking (GameState.book_long_haul), not a quest. Every shape, colour and line is a
+## [PLACEHOLDER].
+
+## The place this hub is.
+const BELT: String = "asteroid_belt"
+
+## Where the parts stand: name -> position. The camp is Camp.position(BELT).
+const BELT_SPOTS: Dictionary[String, Vector3] = {
+	"Console": Vector3(-6.0, 0.0, 3.0),
+	"Board": Vector3(-3.0, 0.0, -8.6),
+	"Dock": Vector3(-14.0, 0.0, 1.0),
+}
+## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
+const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
+## The deck's half width (m): the rim stands here so nobody walks off the rock.
+const HALF_M: float = 25.0
+
+const DECK_SKY := Color(0.02, 0.02, 0.04)
+const DECK_AMBIENT := Color(0.46, 0.46, 0.52)
+const DECK_ROCK := Color(0.30, 0.28, 0.27)
+const DECK_ROCK_DARK := Color(0.2, 0.19, 0.19)
+const DECK_PLATE := Color(0.42, 0.42, 0.45)
+const HULL := Color(0.72, 0.7, 0.62)
+const HULL_WING := Color(0.5, 0.5, 0.48)
+const HAB := Color(0.55, 0.57, 0.6)
+
+## The camp's click target: no collision body, layer 8 only (as Deimos').
+var camp_click: Clickable
+var dock_click: Clickable
+## Whether the local player was in bed when the camp hint was last worded.
+var _hint_asleep: bool = false
+
+
+func _moon() -> String:
+	return BELT
+
+
+func _title() -> String:
+	return Shuttle.text("belt_hub_title")
+
+
+func _spots() -> Dictionary[String, Vector3]:
+	return BELT_SPOTS
+
+
+func _console_label() -> String:
+	return Shuttle.text("belt_console_label")
+
+
+func _console_hint() -> String:
+	return Shuttle.text("belt_hint_console")
+
+
+## The painted board: the short notice only (the return day would go stale on a panel).
+func _board_painted() -> String:
+	return Shuttle.text("belt_board_notice")
+
+
+## The notice, then when the flight home lands for the local player, read fresh at each click.
+func _board_text() -> String:
+	return "%s %s" % [Shuttle.text("belt_board_notice"), return_line()]
+
+
+## When this player's flight home lands (their row's end), or that none is booked.
+static func return_line() -> String:
+	var trip: Variant = GameState.shuttle_trips.get(GameState.local_player_id)
+	if not trip is Dictionary or str((trip as Dictionary).get("moon", "")) != BELT:
+		return Shuttle.text("belt_board_none")
+	var ends: float = float((trip as Dictionary).get("ends_at", 0.0))
+	return Shuttle.text("belt_board_return") % [SP811.integer(floori(ends) + 1), Shuttle.clock_text(ends)]
+
+
+func _build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = DECK_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = DECK_AMBIENT
+	env.ambient_light_energy = 0.7
+	var world_env := WorldEnvironment.new()
+	world_env.name = "Sky"
+	world_env.environment = env
+	add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-35.0, 40.0, 0.0)
+	sun.light_energy = 0.9
+	add_child(sun)
+	MoonLook.add_starfield(self, 4303, 110)
+	# The deck: one flat slab of rock with a plate of bolted panels on it, and a low rim.
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "Deck"
+	floor_body.collision_layer = 1
+	var floor_shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(HALF_M * 2.0, 1.0, HALF_M * 2.0)
+	floor_shape.shape = slab
+	floor_shape.position.y = -0.5
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+	add_child(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), DECK_ROCK))
+	add_child(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), DECK_PLATE))
+	_build_rim()
+	_build_drifters()
+	_build_dock()
+	_build_hab()
+	console_click = _make_console()
+	board_click = _make_board()
+	board_click.hint = Shuttle.text("belt_hint_board")
+	console_click.clicked.connect(_on_console)
+	board_click.clicked.connect(_on_board)
+	dock_click.clicked.connect(_on_dock)
+	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
+	add_child(CampProps.new(BELT))
+	camp_click = _clickable(Clickable.new(), Camp.position(BELT) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
+	camp_click.name = "CampClick"
+	camp_click.clicked.connect(_on_camp)
+	GameState.camps_changed.connect(_refresh_camp_hint)
+	_refresh_camp_hint()
+
+
+func _build_walker() -> void:
+	super()
+	walker.position = DOCK_ARRIVE_AT
+
+
+## Four low rim rocks round the deck's edge, solid, so the walker cannot leave the rock.
+func _build_rim() -> void:
+	var span: float = HALF_M * 2.0
+	add_child(_part("RimNorth", Vector3(0.0, 0.7, -HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true))
+	add_child(_part("RimSouth", Vector3(0.0, 0.7, HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true))
+	add_child(_part("RimWest", Vector3(-HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true))
+	add_child(_part("RimEast", Vector3(HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true))
+
+
+## Tumbling boxes of rock past the edge: the belt itself, scenery only.
+func _build_drifters() -> void:
+	var rocks: Array[Vector3] = [
+		Vector3(-34.0, 3.0, -20.0), Vector3(30.0, 5.0, -30.0), Vector3(38.0, -2.0, 14.0), Vector3(-30.0, 6.0, 26.0),
+		Vector3(8.0, 8.0, -40.0), Vector3(-44.0, 1.0, 2.0), Vector3(20.0, 4.0, 38.0),
+	]
+	for i: int in rocks.size():
+		var size: float = 2.5 + float(i % 3) * 1.6
+		var rock: Node3D = _part("Drifter%d" % i, rocks[i], Vector3(size, size * 0.8, size * 1.2), DECK_ROCK if i % 2 == 0 else DECK_ROCK_DARK)
+		rock.rotation_degrees = Vector3(20.0 * float(i), 35.0 * float(i), 12.0 * float(i))
+		add_child(rock)
+
+
+## The dock: a landing square, the parked long-haul shuttle (solid boxes) and its gantry.
+func _build_dock() -> void:
+	var at: Vector3 = BELT_SPOTS["Dock"]
+	add_child(_part("DockPad", at + Vector3(0.0, 0.05, 0.0), Vector3(13.0, 0.1, 7.0), DECK_ROCK_DARK))
+	add_child(_part("ShuttleBody", at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.2, 3.6), HULL, true))
+	add_child(_part("ShuttleCockpit", at + Vector3(-5.2, 1.9, 0.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
+	add_child(_part("ShuttleWingA", at + Vector3(1.0, 0.5, -3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
+	add_child(_part("ShuttleWingB", at + Vector3(1.0, 0.5, 3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
+	add_child(_part("DockGantry", at + Vector3(5.6, 2.0, 0.0), Vector3(0.6, 4.0, 5.0), HAB, true))
+	add_child(_label("DOCK", at + Vector3(0.0, 4.2, 0.0), 40, MoonLook.SCREEN_GLOW))
+	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"))
+	dock_click.name = "Dock"
+
+
+## The outpost hab: a flat grey box with a door, a window and a dish, tucked behind the camp.
+func _build_hab() -> void:
+	var hab := Vector3(10.0, 0.0, -12.0)
+	add_child(_part("HabBody", hab + Vector3(0.0, 1.6, 0.0), Vector3(7.0, 3.2, 5.0), HAB, true))
+	add_child(_part("HabRoof", hab + Vector3(0.0, 3.3, 0.0), Vector3(7.4, 0.3, 5.4), DECK_ROCK_DARK))
+	add_child(_part("HabDoor", hab + Vector3(-1.6, 1.1, 2.55), Vector3(1.1, 2.2, 0.15), DECK_ROCK_DARK))
+	add_child(_part("HabWindow", hab + Vector3(1.6, 1.9, 2.55), Vector3(1.6, 0.8, 0.15), MoonLook.WINDOW_GLOW))
+	add_child(_part("HabDish", hab + Vector3(1.0, 3.9, 0.0), Vector3(1.4, 0.2, 1.4), MoonLook.CREAM))
+	add_child(_part("HabMast", hab + Vector3(1.0, 3.7, 0.0), Vector3(0.12, 0.8, 0.12), DECK_ROCK_DARK))
+
+
+## The dock says what it is; the shuttle does not go back from here (the console does).
+func _on_dock() -> void:
+	_toast(Shuttle.text("belt_hint_dock"))
+
+
+## The console calls the recovery flight home (twice the fare, landing next morning or on the
+## return morning if that comes first). The host does the paying and moves the row's end; this
+## screen is sent home by the trip's end like any other.
+func _on_console() -> void:
+	if _busy or not _near("Console"):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"call_recovery_flight")
+	_busy = false
+	if is_inside_tree():
+		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
+
+
+## The camp's hint is worded again when the camp opens or shuts (camps_changed) and when the
+## local player's bed changes (watched here: CoopBeds has no signal for it).
+func _process(delta: float) -> void:
+	if CoopBeds.in_bed.has(GameState.local_player_id) != _hint_asleep:
+		_refresh_camp_hint()
+	super(delta)
+
+
+func _refresh_camp_hint() -> void:
+	if camp_click == null:
+		return
+	_hint_asleep = CoopBeds.in_bed.has(GameState.local_player_id)
+	if not GameState.camps_open.has(BELT):
+		camp_click.hint = Shuttle.text("camp_shut_hint")
+	else:
+		camp_click.hint = Shuttle.text("camp_hint_up" if _hint_asleep else "camp_hint")
+
+
+## A click on the camp: turn in for the night, or get up. The host cannot know where the
+## walker stands, so the reach is checked here; the host decides the rest (a long haul, an
+## open camp, a night's supplies). The nights pass in bed and the return morning ends the trip.
+func _on_camp() -> void:
+	if _busy or not GameState.camps_open.has(BELT):
+		return
+	if not Camp.near(BELT, walker.global_position):
+		_toast(Shuttle.text("camp_far_text"))
+		return
+	var asleep: bool = CoopBeds.in_bed.has(GameState.local_player_id)
+	_busy = true
+	var problem: String = await FarmCommands.request(&"get_up" if asleep else &"go_to_bed", [])
+	_busy = false
+	if is_inside_tree():
+		_toast(problem if problem != "" else Shuttle.text("camp_up_text" if asleep else "camp_in_text"))

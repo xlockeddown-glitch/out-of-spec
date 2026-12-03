@@ -382,6 +382,10 @@ var master_audit_passed: bool = false
 var master_audit: Dictionary = {}
 ## Day of the most recent robot safety interlock override (-1 if never overridden).
 var last_interlock_override_day: int = -1
+## The day of an audit held back because every player was away on its morning (0 = none held). The held
+## audit runs the morning after someone is first home; one audit is held once (belt_and_outer_moons.md section 8). Negative:
+## armed on that morning (minus its day), and it runs the next one whoever is home.
+var audit_held_day: int = 0
 ## True once the farm has completed the intrinsic silk standard contract (lab 56).
 var intrinsic_standard: bool = false
 ## standard_id -> the day it comes back (next audit pod, or courier).
@@ -937,11 +941,11 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_pad_problems",
+	"_pad_problems", "force_haul_hub",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
@@ -1026,6 +1030,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'deep_ice_cores_held' is out of range."
 	if data.has("last_interlock_override_day") and int(data["last_interlock_override_day"]) < -1:
 		return "'last_interlock_override_day' is out of range."
+	if data.has("audit_held_day") and (typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(data["audit_held_day"]))):
+		return "'audit_held_day' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
 		if ma_problem != "":
@@ -1113,7 +1119,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	if not liters is float or liters < 0.0 or liters > CISTERN_CAPACITY_L:
 		return "'cistern_liters' is out of range."
 	var zone: Variant = data.get("rover_zone", "")
-	if zone is String and zone != "" and (not ZoneData.is_playable(StringName(zone)) or Shuttle.is_moon(zone)):
+	if zone is String and zone != "" and (not ZoneData.is_playable(StringName(zone)) or Shuttle.is_away_place(zone)):
 		return "'rover_zone' is not a zone with a scene."
 	if data.has("rover_epoch") and data["rover_epoch"] is int and data["rover_epoch"] < 0:
 		return "'rover_epoch' is out of range."
@@ -1149,7 +1155,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 				return "'shuttle_trips' has a trip that is not one."
 	var seen_zones: Array[String] = []
 	for zone_id: Variant in data.get("zones_unlocked", []):
-		if not zone_id is String or not ZoneData.is_playable(StringName(zone_id)) or Shuttle.is_moon(zone_id):
+		if not zone_id is String or not ZoneData.is_playable(StringName(zone_id)) or Shuttle.is_away_place(zone_id):
 			return "'zones_unlocked' holds a zone that does not exist."
 		if seen_zones.has(zone_id):
 			return "'zones_unlocked' holds a zone twice."
@@ -2042,7 +2048,7 @@ func _moon_place_of(player_id: String) -> String:
 	if not player_places.has(player_id):
 		return ""
 	var place: String = place_of(player_id)
-	return place if Shuttle.is_moon(place) else ""
+	return place if Shuttle.is_away_place(place) else ""
 
 
 ## The zone the player is in (not the farm, the dome or a moon), or "".
@@ -2050,7 +2056,7 @@ func _zone_place_of(player_id: String) -> String:
 	if not player_places.has(player_id):
 		return ""
 	var place: String = place_of(player_id)
-	return "" if place in [ZonePresence.FARM, ZonePresence.DOME] or Shuttle.is_moon(place) else place
+	return "" if place in [ZonePresence.FARM, ZonePresence.DOME] or Shuttle.is_away_place(place) else place
 
 
 ## The zone whose hub scene is on screen, or "" (the farm, the dome, a menu, a moon).
@@ -2060,7 +2066,7 @@ func _scene_zone_here() -> String:
 	if scene == null:
 		return ""
 	var at: Array = ZonePresence.for_scene(scene.scene_file_path)
-	if at.is_empty() or str(at[0]) in [ZonePresence.FARM, ZonePresence.DOME] or Shuttle.is_moon(str(at[0])):
+	if at.is_empty() or str(at[0]) in [ZonePresence.FARM, ZonePresence.DOME] or Shuttle.is_away_place(str(at[0])):
 		return ""
 	return str(at[0])
 
@@ -2491,6 +2497,7 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 		if guest_ids.size() >= MAX_KNOWN_GUESTS:
 			_forget_a_guest(players)
 		guest_ids[hashed] = player_id
+	_restore_trip_on_return(player_id)
 	if not player_skill_xp.has(player_id):
 		player_skill_xp[player_id] = {}
 	for skill: String in skill_ids():
@@ -4562,6 +4569,141 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	return ""
 
 
+## Whether the hub for a long haul to `place` can be landed at: the zone has a hub scene.
+## Tests set `force_haul_hub` to drive the success path while no hub exists.
+var force_haul_hub: bool = false
+
+
+func _haul_hub_ready(place: String) -> bool:
+	return force_haul_hub or (Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place)))
+
+
+## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
+## terminal. The day trip's party rules (_booking_problem), then Shuttle.haul_problem's reasons
+## in their order (the window, the permit, the wallet, and no hub: refused while the zone has
+## none). There is no quest: the booking opens the place's camp (open_camp). `shown_total` is the total the terminal showed;
+## if the host works out another nothing is booked. Booked means the fare for each person plus
+## the supplies short of a night each (bought now, added to the shared camp supplies) paid once,
+## and an expedition row for each passenger that ends at 06:00 after the last night
+## (Shuttle.haul_end). A refusal charges nothing. Returns "" when booked, else why not.
+func book_long_haul(place: String, party_ids: Array, shown_total: int, player_id: String = "") -> String:
+	var id: String = _player(player_id)
+	if shuttle_trips.has(id):
+		return Shuttle.text("haul_already_text")
+	var problem: String = _booking_problem(id, party_ids)
+	if problem != "":
+		return problem
+	var party: Array[String] = shuttle_party(id)
+	for flyer: String in party:
+		if shuttle_trips.has(flyer):
+			return Shuttle.text("haul_already_text")
+	var permit: String = "expedition_permit"
+	var reason: String = Shuttle.haul_problem(place, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days,
+		_haul_hub_ready(place), lab_gate_level(permit), lab_gate_open(permit), camp_supplies)
+	if reason != "":
+		return reason
+	var cost: Dictionary = Shuttle.haul_cost(place, party.size(), camp_supplies)
+	if shown_total != int(cost["total"]):
+		return Shuttle.text("expedition_changed_text") % SP811.integer(int(cost["total"]))
+	add_credits(-int(cost["total"]))
+	camp_supplies += int(cost["buy"])
+	var ends_at: float = Shuttle.haul_end(place, GameClock.elapsed_days)
+	# The booking is the key (no quest opens a haul's camp), and the camp is open before the flight.
+	var was_open: bool = camps_open.has(place)
+	open_camp(place)
+	_fly_party(party, place, ends_at, true)
+	if was_open:
+		camps_changed.emit()  # open_camp stayed quiet, but camp_supplies changed
+	post_phone(Shuttle.text("haul_booked_text") % [Shuttle.haul_name(place), Shuttle.clock_text(GameClock.elapsed_days),
+		SP811.integer(party.size()), SP811.integer(Shuttle.haul_nights(place)), SP811.integer(int(cost["total"])),
+		SP811.integer(floori(ends_at) + 1), Shuttle.clock_text(ends_at)])
+	return ""
+
+
+## Host: the player at a long haul's camp calls the recovery flight home early. It costs
+## Shuttle.recovery_cost (twice the fare), a short wallet waived to what it holds (never
+## below 0), and lands them at 06:00 next morning (Shuttle.recovery_landing): the row's end
+## moves up to it, and _end_due_trips brings them home then, so they stay at the camp until
+## it comes. Needs an open long-haul row; a flight already due (a second call, or the return
+## morning is the next one) is refused. Returns "" or why not.
+func call_recovery_flight(player_id: String = "") -> String:
+	var id: String = _player(player_id)
+	var row: Variant = shuttle_trips.get(id)
+	if not row is Dictionary or not Shuttle.is_long_haul(str((row as Dictionary).get("moon", ""))):
+		return Shuttle.text("recovery_none_text")
+	var place: String = str(row["moon"])
+	var landing: float = Shuttle.recovery_landing(GameClock.elapsed_days, float(row["ends_at"]))
+	if float(row["ends_at"]) <= landing + Shuttle.EPSILON_H / 24.0:
+		return Shuttle.text("recovery_again_text") % [Shuttle.clock_text(float(row["ends_at"])), SP811.integer(floori(float(row["ends_at"])) + 1)]
+	var cost: Dictionary = Shuttle.recovery_cost(place, 1, credits)
+	if int(cost["charged"]) > 0:
+		add_credits(-int(cost["charged"]))
+	row["ends_at"] = landing
+	shuttle_trips_changed.emit()
+	var line: String = Shuttle.text("recovery_booked_text") % [Shuttle.haul_name(place), SP811.integer(int(cost["charged"])), SP811.integer(floori(landing) + 1), Shuttle.clock_text(landing)]
+	if int(cost["waived"]) > 0:
+		line += " " + Shuttle.text("recovery_waived_text") % [SP811.integer(int(cost["charged"])), SP811.integer(int(cost["waived"]))]
+	post_phone(line)
+	return ""
+
+
+## Whether a long haul's row of `player_id` is kept while they are away from the session: it is a
+## long haul and its end has not come.
+func _haul_row_stays(player_id: String) -> bool:
+	var row: Variant = shuttle_trips.get(player_id)
+	return row is Dictionary and Shuttle.is_long_haul(str((row as Dictionary).get("moon", ""))) \
+			and GameClock.elapsed_days < float((row as Dictionary).get("ends_at", 0.0)) - Shuttle.EPSILON_H / 24.0
+
+
+## Host: a guest joins who has a long haul still open: they are back in the hub camp, never at
+## home (no free way home by dropping and coming back). One whose haul has ended is simply home.
+func _restore_trip_on_return(player_id: String) -> void:
+	if FarmCommands.guest or not shuttle_trips.has(player_id):
+		return
+	if not _haul_row_stays(player_id):
+		shuttle_trips.erase(player_id)
+		shuttle_trips_changed.emit()
+		return
+	_set_place(player_id, str(shuttle_trips[player_id]["moon"]), 0)
+
+
+## True when every player here has a trip (the farm is empty of anyone to be audited).
+func _everyone_away() -> bool:
+	var here: Array[String] = players_present()
+	for id: String in here:
+		if not shuttle_trips.has(id):
+			return false
+	return not here.is_empty()
+
+
+## The morning's audit, with the hold (belt_and_outer_moons.md section 8). A due audit waits when
+## every player is away: audit_held_day is that morning (positive). The held audit then runs
+## the morning AFTER the first morning someone is home (the traveller lands at 06:00, so the
+## landing morning only arms it: audit_held_day becomes minus that day). An armed audit is
+## committed: it runs the next morning whoever is home, so trips cannot be chained to defer it.
+## While one is held or armed it stands for any audit that falls due, so each audit is held once
+## and the lab is never audited with nobody in it [PLACEHOLDER].
+func _audit_morning(day: int, cadence: int) -> void:
+	if audit_held_day < 0:
+		if day > -audit_held_day:
+			audit_held_day = 0
+			oirm_changed.emit()
+			_run_audit(day)
+		return
+	if audit_held_day > 0:
+		if day > audit_held_day and not _everyone_away():
+			audit_held_day = -day
+			oirm_changed.emit()
+		return
+	if cadence > 0 and day % cadence == 0:
+		if _everyone_away():
+			audit_held_day = day
+			oirm_changed.emit()
+			post_phone(Shuttle.text("audit_held_text") % SP811.integer(day))
+		else:
+			_run_audit(day)
+
+
 ## Host: the player takes the return shuttle from the moon's hub console, at any time
 ## (the way home ignores the windows, and costs nothing) [PLACEHOLDER]. `player_id` is
 ## filled in from the connection. Returns "" or why not. See _return_traveller.
@@ -4587,7 +4729,7 @@ func _end_due_trips() -> void:
 			# An expedition is not sent home at the day's end or the recall hour: it
 			# runs to its planned morning, and ends there free (zones step 18).
 			if GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
-				_return_traveller(id, Shuttle.text("expedition_over_text"), true)
+				_return_traveller(id, Shuttle.text("expedition_over_text"), not Shuttle.is_long_haul(str(shuttle_trips[id]["moon"])))
 		elif closed or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]):
 			_return_traveller(id, Shuttle.text("trip_over_text"))
 
@@ -4604,6 +4746,11 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(EXPEDITION_DONE, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
 	shuttle_trips.erase(player_id)
+	if Shuttle.is_long_haul(moon) and not player_id in players_present():
+		# A guest whose long haul ran out while they were away: the row is over, and nobody is
+		# stood or told (they are put on the farm when they next join).
+		shuttle_trips_changed.emit()
+		return
 	_beds().get_up(player_id)  # up from the camp's bed, if they slept there
 	_campers.erase(player_id)
 	_phobos_wiped.erase(player_id)
@@ -4613,8 +4760,13 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.FARM, 0)
 	_stand_at_pad(player_id)
+	if audit_held_day > 0:
+		# Someone is home: the held audit is committed to the next morning roll, however soon
+		# everyone leaves again (a 06:00 landing arms it that same morning, so it runs the one after).
+		audit_held_day = -GameClock.get_day_index()
+		oirm_changed.emit()
 	shuttle_trips_changed.emit()
-	var named: String = Shuttle.moon_name(moon) if moon != "" else "the moon"
+	var named: String = Shuttle.haul_name(moon) if Shuttle.is_long_haul(moon) else (Shuttle.moon_name(moon) if moon != "" else "the moon")
 	post_phone(line % named if "%s" in line else line)
 
 
@@ -4653,10 +4805,11 @@ func _settle_trips_on_load() -> void:
 		return
 	for id: String in shuttle_trips.keys():
 		if id != local_player_id:
-			shuttle_trips.erase(id)
+			if not _haul_row_stays(id):
+				shuttle_trips.erase(id)  # a day trip's guest is not here; a long haul's waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
-			var planned: bool = Shuttle.is_expedition(shuttle_trips[id])
+			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)
 			shuttle_trips.erase(id)
 			# No walker is stood: farm_loaded (below, in farm_from_dict) has CoopWalkers
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
@@ -4799,8 +4952,7 @@ func _on_day_started(day: int) -> void:
 	_open_lab_sitter(day)
 	_note_dawn_soil()
 	var cadence: int = int(_schedule("cadence_days", 5.0))
-	if cadence > 0 and day % cadence == 0:
-		_run_audit(day)
+	_audit_morning(day, cadence)
 	_run_master_audit(day)
 	_morning = false
 	# After the audit, so the board matches the band the lab ends the morning in.
@@ -5956,11 +6108,11 @@ func use_airlock(place: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == "":
 		return "No player is named."
-	if Shuttle.is_moon(place):
+	if Shuttle.is_away_place(place):
 		return Shuttle.text("by_shuttle_text")
 	if not ZonePresence.is_place(place):
 		return "'%s' is not a place." % place
-	if shuttle_trips.has(who) and Shuttle.is_moon(place_of(who)):
+	if shuttle_trips.has(who) and Shuttle.is_away_place(place_of(who)):
 		return Shuttle.text("home_by_console_text")
 	var depth: int = 0
 	if not place in [ZonePresence.FARM, ZonePresence.DOME]:
@@ -5988,13 +6140,14 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	if reason != "":
 		return reason
 	# A moon has no depth: no tunnel, no dig.
-	if Shuttle.is_moon(place) and depth != 0:
+	if Shuttle.is_away_place(place) and depth != 0:
 		return Shuttle.text("not_away_text")
-	# A moon is reached by booking the shuttle, never by a report.
-	if Shuttle.is_moon(place) and str((shuttle_trips.get(player_id, {}) as Dictionary).get("moon", "")) != place:
+	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
+	if Shuttle.is_away_place(place) and str((shuttle_trips.get(player_id, {}) as Dictionary).get("moon", "")) != place:
 		return Shuttle.text("not_away_text")
-	if not Shuttle.is_moon(place) and shuttle_trips.has(player_id) and Shuttle.is_moon(place_of(player_id)):
-		return Shuttle.text("home_by_console_text")
+	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
+		# No free way home from a camp: the return morning or a paid recovery flight is the way.
+		return Shuttle.text("haul_no_report_text" if Shuttle.is_long_haul(place_of(player_id)) else "home_by_console_text")
 	var transit: Variant = _in_transit.get(player_id)
 	var transit_in_zone: bool = transit is Array and not (transit as Array).is_empty() and str(transit[0]) == rover_zone
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
@@ -6198,7 +6351,9 @@ func forget_place(player_id: String) -> void:
 	_on_deimos_deck.erase(player_id)
 	# Gone mid-trip: the day trip is over with them, and nothing is charged. The shuttle
 	# is not the farm's rover, so nothing is sent home.
-	if not FarmCommands.guest and shuttle_trips.has(player_id):
+	# A long haul is kept: the traveller who drops is still away, and has no free way home by
+	# disconnecting (let_in_guest puts them back in the camp).
+	if not FarmCommands.guest and shuttle_trips.has(player_id) and not _haul_row_stays(player_id):
 		shuttle_trips.erase(player_id)
 		shuttle_trips_changed.emit()
 	if FarmCommands.guest or rover_zone == "" or not (was == rover_zone or transit_place == rover_zone or on_trip):
@@ -6229,7 +6384,7 @@ func clear_other_places() -> void:
 	if not FarmCommands.guest:
 		var staying: Dictionary = {}
 		for who: Variant in shuttle_trips:
-			if who == local_player_id:
+			if who == local_player_id or _haul_row_stays(str(who)):
 				staying[who] = shuttle_trips[who]
 		if staying.size() != shuttle_trips.size():
 			shuttle_trips = staying  # a trip of someone who is gone is over
@@ -6819,7 +6974,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 ## nobody below (FastTravel.arrival_plan): then it starts again at the hub, as a
 ## new epoch. Shut after the rescue hour, like the mouth.
 func fast_travel(zone_id: String, player_id: String = "") -> String:
-	if Shuttle.is_moon(zone_id):
+	if Shuttle.is_away_place(zone_id):
 		return Shuttle.text("by_shuttle_text")  # a moon is reached by the shuttle alone
 	if not ZoneData.is_playable(StringName(zone_id)) or not zones_unlocked.has(zone_id):
 		return FastTravel.text("no_zone")
@@ -6864,7 +7019,7 @@ func leave_zone(player_id: String = "") -> String:
 	var zone: String = place_of(player_id)
 	if zone == ZonePresence.FARM or zone == ZonePresence.DOME:
 		return "You are not in a zone."
-	if Shuttle.is_moon(zone):
+	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
@@ -7009,7 +7164,7 @@ func _local_in_tunnels() -> bool:
 
 ## True if `place` is a rover zone (not farm, dome, empty, or a moon).
 func _is_zone_place(place: String) -> bool:
-	return place != "" and not place in [ZonePresence.DOME, ZonePresence.FARM] and not Shuttle.is_moon(place)
+	return place != "" and not place in [ZonePresence.DOME, ZonePresence.FARM] and not Shuttle.is_away_place(place)
 
 
 ## Where `player_id` is effectively located for host-side recall and zone checks:

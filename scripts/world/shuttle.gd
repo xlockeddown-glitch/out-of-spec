@@ -12,6 +12,12 @@ const PATH: String = "shuttle/"
 const PHOBOS: String = "phobos"
 const DEIMOS: String = "deimos"
 const MOONS: Array[String] = [PHOBOS, DEIMOS]
+## The long hauls (docs/design/belt_and_outer_moons.md section 3): zone ids of data/zones.json.
+## Not moons: is_moon() stays the day trips' and Deimos's, so nothing that asks "is this a
+## moon" starts to answer yes for a place with no hub.
+const BELT: String = "asteroid_belt"
+const OUTER_MOONS: String = "outer_moons"
+const HAULS: Array[String] = [BELT, OUTER_MOONS]
 ## A window counts as open from its start to just before its end, whatever a
 ## float did to the clock on the way (in game hours).
 const EPSILON_H: float = 0.000001
@@ -57,6 +63,12 @@ static func party_most() -> int:
 ## True for a moon the shuttle flies to.
 static func is_moon(moon: String) -> bool:
 	return moon in MOONS
+
+
+## True for a moon or a long haul's place: anywhere the shuttle takes a traveller who is then away
+## from the farm (the moon-only guards cover moons alone; a haul's place is not a moon).
+static func is_away_place(place: String) -> bool:
+	return is_moon(place) or is_long_haul(place)
 
 
 ## The moon's name for a line of text.
@@ -178,21 +190,230 @@ static func expedition_cost(people: int, held: int) -> Dictionary:
 
 
 ## "" or why `trip` (one row of GameState.shuttle_trips) is not one: a moon with a hub
-## and a finite end.
+## and a finite end, or a long haul (an expedition row to the belt or the outer moons;
+## those need a zone row, not a hub scene, so they are valid while nothing can book them).
 static func trip_shape_problem(trip: Variant) -> String:
 	if not trip is Dictionary:
 		return "is not a dictionary"
 	var row: Dictionary = trip
 	# An expedition row carries one more key, `expedition: true`; a day trip's has two.
 	var shaped: bool = row.size() == 2 or (row.size() == 3 and row.get("expedition") == true)
-	if not shaped or not row.get("moon") is String or not is_moon(row["moon"]) 			or not ZoneData.is_playable(StringName(row["moon"])):
+	if not shaped or not row.get("moon") is String:
 		return "has a moon with no hub"
-	if row.get("expedition") == true and row["moon"] != DEIMOS:
+	var place: String = row["moon"]
+	if is_long_haul(place):
+		if row.get("expedition") != true:
+			return "has a long haul that is not an expedition"
+		if not ZoneData.has_zone(StringName(place)):
+			return "has a long haul to a place with no zone"
+	elif not is_moon(place) or not ZoneData.is_playable(StringName(place)):
+		return "has a moon with no hub"
+	elif row.get("expedition") == true and place != DEIMOS:
 		return "has an expedition to a moon with no camp"
 	var ends: Variant = row.get("ends_at")
 	if not ends is float or not is_finite(ends) or ends < 0.0:
 		return "has an end that is not a time"
 	return ""
+
+
+# --- Long hauls: the belt and the outer moons (docs/design/belt_and_outer_moons.md section 3) -----
+# A trip of nights, not hours: booked at the pad like an expedition, with a fixed stay at the camp.
+# The outbound and the return window are pure functions of the game clock, in whole days, the
+# return one the outbound one moved on by the stay, so anyone who leaves on an open day is home
+# inside a return window. The row is the expedition's ({moon: the zone id, ends_at, expedition:
+# true}). Every number is in data/economy.json ("shuttle/<place>/...") [PLACEHOLDER].
+
+## True for a place the shuttle flies a long haul to.
+static func is_long_haul(place: String) -> bool:
+	return place in HAULS
+
+
+## The place's name for a line of text (the zone's own).
+static func haul_name(place: String) -> String:
+	return str(ZoneData.zone(StringName(place)).get("name", place.capitalize()))
+
+
+## The nights the stay lasts [PLACEHOLDER 3 belt, 4 outer moons].
+static func haul_nights(place: String) -> int:
+	return clampi(int(number(place + "/stay_nights", 3.0)), 1, 7)
+
+
+## What a long haul costs each person, in the shared wallet's credits [PLACEHOLDER].
+static func haul_fare(place: String) -> int:
+	return maxi(int(number(place + "/fare_credits", 150.0)), 0)
+
+
+## The outbound window's cycle in game days: [period, open for, first opens at]. Counted from
+## 06:00 of day 1.
+static func haul_cycle(place: String) -> Array[float]:
+	var key: String = place + "/"
+	var open: float = maxf(number(key + "window_days", 3.0), 1.0)
+	return [maxf(number(key + "period_days", 9.0), open + 1.0), open, maxf(number(key + "offset_days", 0.0), 0.0)]
+
+
+## The same cycle test as is_open(), in days: open from `start` to just before `start + width`.
+static func _in_window(elapsed_days: float, start: float, period: float, width: float) -> bool:
+	return fposmod(elapsed_days - start + EPSILON_H / 24.0, period) < width
+
+
+## True when the outbound window of `place` is open at `elapsed_days`.
+static func haul_open(place: String, elapsed_days: float) -> bool:
+	if not is_long_haul(place):
+		return false
+	var c: Array[float] = haul_cycle(place)
+	return _in_window(elapsed_days, c[2], c[0], c[1])
+
+
+## True when the return window of `place` is open at `elapsed_days`: the outbound window moved on
+## by the stay.
+static func haul_return_open(place: String, elapsed_days: float) -> bool:
+	if not is_long_haul(place):
+		return false
+	var c: Array[float] = haul_cycle(place)
+	return _in_window(elapsed_days, c[2] + float(haul_nights(place)), c[0], c[1])
+
+
+## When the open outbound window ends, in elapsed days; -1.0 when it is down.
+static func haul_closes_at(place: String, elapsed_days: float) -> float:
+	if not haul_open(place, elapsed_days):
+		return -1.0
+	var c: Array[float] = haul_cycle(place)
+	var k: float = floorf((elapsed_days - c[2] + EPSILON_H / 24.0) / c[0])
+	return k * c[0] + c[2] + c[1]
+
+
+## The next outbound window to START after `elapsed_days` as { "start", "end" } in elapsed days;
+## empty for a name that is no long haul.
+static func haul_next_window(place: String, elapsed_days: float) -> Dictionary:
+	if not is_long_haul(place):
+		return {}
+	var c: Array[float] = haul_cycle(place)
+	var k: float = floorf((elapsed_days - c[2] + EPSILON_H / 24.0) / c[0]) + 1.0
+	var start: float = k * c[0] + c[2]
+	return { "start": start, "end": start + c[1] }
+
+
+## When a long haul booked at `elapsed_days` ends: 06:00 `stay` mornings after the booking morning,
+## so one booked on day 1 with 3 nights ends 06:00 on day 4 (the expedition's rule).
+static func haul_end(place: String, elapsed_days: float) -> float:
+	return float(floori(elapsed_days + EPSILON_H / 24.0)) + float(haul_nights(place))
+
+
+## The short line for the terminal: the window is open and when it closes, or when it opens next.
+static func haul_window_line(place: String, elapsed_days: float) -> String:
+	if not is_long_haul(place):
+		return text("no_moon_text")
+	if haul_open(place, elapsed_days):
+		return text("haul_open_text") % [haul_name(place), span_text((haul_closes_at(place, elapsed_days) - elapsed_days) * 24.0)]
+	var start: float = float(haul_next_window(place, elapsed_days)["start"])
+	return text("haul_next_text") % [haul_name(place), span_text((start - elapsed_days) * 24.0), SP811.integer(floori(start) + 1), clock_text(start)]
+
+
+## What a long haul for `people` costs when `held` nights of supplies are on hand: the fare for
+## each person plus the supplies short of a night each person sleeps there (an expedition's
+## sum). { fare, needed, buy, supplies, total }.
+static func haul_cost(place: String, people: int, held: int) -> Dictionary:
+	var needed: int = people * haul_nights(place)
+	var buy: int = maxi(needed - held, 0)
+	var fare_total: int = haul_fare(place) * people
+	var supplies: int = buy * Camp.SUPPLY_COST_CREDITS
+	return { "fare": fare_total, "needed": needed, "buy": buy, "supplies": supplies, "total": fare_total + supplies }
+
+
+## "" or the soft warning for a player of `lab_level` going to `place` (the band's start is its
+## level): it warns and never walls (zones.md section 7.1).
+static func haul_warning(place: String, lab_level: int) -> String:
+	var start: int = ZoneData.band(StringName(place)).x
+	if not is_long_haul(place) or start <= 0 or lab_level >= start:
+		return ""
+	var line: String = str(DataManager.get_value(ZoneData.TABLE, "warning/line", ZoneData.WARNING_LINE))
+	return line % [SP811.integer(start), SP811.integer(lab_level), text(place + "/warn_extra")]
+
+
+## The plan line the terminal shows before anyone pays: the nights and the return day and time.
+static func haul_plan_line(place: String, elapsed_days: float) -> String:
+	var back: float = haul_end(place, elapsed_days)
+	return text("haul_plan_text") % [SP811.integer(haul_nights(place)), SP811.integer(floori(back) + 1), clock_text(back)]
+
+
+## The terminal's sitter warning for a long haul booked at `elapsed_days` with `booking` the
+## farm's lab sitter (LabSitter, {} when none): "" when she works every whole day the farm is left
+## empty, else the words. The days left empty are the ones after the booking day up to the
+## morning before the return (the return morning itself is a day at home); the booking day's
+## rest is never covered, as she starts at 06:00 the next day (LabSitter.booked_day). The terminal
+## warns and offers nothing else: she is booked from the dome console. No saved field.
+static func haul_sitter_warning(place: String, booking: Dictionary, elapsed_days: float) -> String:
+	if not is_long_haul(place):
+		return ""
+	var today: int = floori(elapsed_days + EPSILON_H / 24.0) + 1
+	var days: int = haul_nights(place) - 1
+	var bare: int = 0
+	for d: int in range(today + 1, today + 1 + days):
+		if not LabSitter.works_on(booking, d):
+			bare += 1
+	if bare == 0:
+		return ""
+	return text("haul_sitter_text") % [SP811.integer(bare), SP811.integer(days)]
+
+
+## "" or why a long haul to `place` for `people` can't go at `elapsed_days`. The reasons come in
+## this order: not a long haul, a bad party, no license, the outbound window down, no
+## expedition permit, the booking hours shut (02:00 to 06:00), the wallet short (fare and the
+## supplies the nights need), and no hub to land at (`hub_ready`, false while the zone has no
+## hub scene). The level only warns (haul_warning).
+static func haul_problem(place: String, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float,
+		hub_ready: bool, permit_level: int, permitted: bool, held: int) -> String:
+	if not is_long_haul(place):
+		return text("no_moon_text")
+	if people < 1 or people > party_most():
+		return text("bad_party_text") % SP811.integer(party_most())
+	var license: String = license_problem(lab_level, licensed)
+	if license != "":
+		return license
+	if not haul_open(place, elapsed_days):
+		return text("moon_down_text") % haul_window_line(place, elapsed_days)
+	if not permitted:
+		return text("haul_no_permit_text") % [haul_name(place), SP811.integer(permit_level), SP811.integer(lab_level)]
+	if TunnelRecall.closed(elapsed_days):
+		return text("expedition_closed_text")
+	var cost: Dictionary = haul_cost(place, people, held)
+	if credits < int(cost["total"]):
+		return text("haul_short_text") % [haul_name(place), SP811.integer(int(cost["total"])), SP811.integer(int(cost["fare"])),
+			SP811.integer(people), SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["buy"])), SP811.integer(int(cost["needed"])), SP811.integer(credits)]
+	if not hub_ready:
+		return text("no_hub_text") % haul_name(place)
+	return ""
+
+
+## The recovery flight's price for `people` going home early: the fare times recovery_times
+## each [PLACEHOLDER twice].
+static func recovery_price(place: String, people: int) -> int:
+	return haul_fare(place) * maxi(int(number("recovery_times", 2.0)), 1) * maxi(people, 0)
+
+
+## What the flight takes from a wallet of `wallet` credits: { price, charged, waived }. A short
+## wallet is waived (the crew takes what there is, as the 02:00 rescue does), so charged is never
+## more than the wallet and the wallet never goes below 0.
+static func recovery_cost(place: String, people: int, wallet: int) -> Dictionary:
+	var price: int = recovery_price(place, people)
+	var charged: int = clampi(wallet, 0, price)
+	return { "price": price, "charged": charged, "waived": price - charged }
+
+
+## When a recovery flight called at `elapsed_days` lands: 06:00 the next morning, or the return
+## morning `ends_at` if that comes first.
+static func recovery_landing(elapsed_days: float, ends_at: float) -> float:
+	return minf(float(floori(elapsed_days + EPSILON_H / 24.0)) + 1.0, ends_at)
+
+
+## The terminal's line for a recovery flight: the price, how many go, when they land, and the
+## waived part when the wallet is short.
+static func recovery_line(place: String, people: int, wallet: int, elapsed_days: float, ends_at: float) -> String:
+	var cost: Dictionary = recovery_cost(place, people, wallet)
+	var line: String = text("recovery_text") % [haul_name(place), SP811.integer(int(cost["price"])), SP811.integer(people), clock_text(recovery_landing(elapsed_days, ends_at))]
+	if int(cost["waived"]) > 0:
+		line += " " + text("recovery_waived_text") % [SP811.integer(wallet), SP811.integer(int(cost["waived"]))]
+	return line
 
 
 ## "" or why the farm can't use the shuttle yet: the license is the farm's.
@@ -292,6 +513,36 @@ static func data_problem() -> String:
 			period = open + number(moon + "/shut_hours", 0.0)
 		if open <= 0.0 or period <= open or number(moon + "/offset_hours", 0.0) < 0.0:
 			return "%s has a window that is not sane." % moon
+	return haul_data_problem()
+
+
+## "" or why the long hauls' numbers in the data can't be used: every number there, the windows in
+## whole days (so a leaving day's return morning always lands in the return window), a window
+## narrower than its period, a stay and a fare in range, and a recovery flight that costs at
+## least the fare.
+static func haul_data_problem() -> String:
+	if typeof(DataManager.get_value(TABLE, PATH + "recovery_times")) not in [TYPE_INT, TYPE_FLOAT] or number("recovery_times", 0.0) < 1.0:
+		return "the recovery flight must cost at least the fare."
+	for place: String in HAULS:
+		for key: String in ["stay_nights", "fare_credits", "window_days", "period_days", "offset_days"]:
+			var value: Variant = DataManager.get_value(TABLE, PATH + place + "/" + key)
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
+				return "%s '%s' is not a number." % [place, key]
+		for key: String in ["stay_nights", "window_days", "period_days", "offset_days"]:
+			var whole: float = number(place + "/" + key, 0.0)
+			if not is_equal_approx(whole, roundf(whole)):
+				return "%s '%s' must be a whole number of days." % [place, key]
+		var stay: float = number(place + "/stay_nights", 0.0)
+		var fare_credits: float = number(place + "/fare_credits", 0.0)
+		var open: float = number(place + "/window_days", 0.0)
+		if stay < 1.0 or stay > 7.0:
+			return "%s must stay 1 to 7 nights." % place
+		if fare_credits < 1.0 or fare_credits > 5000.0:
+			return "%s has a fare that is out of range." % place
+		if open < 1.0 or number(place + "/period_days", 0.0) <= open or number(place + "/offset_days", 0.0) < 0.0:
+			return "%s has a window that is not sane." % place
+		if text(place + "/warn_extra") == "":
+			return "%s has no level warning words." % place
 	return ""
 
 

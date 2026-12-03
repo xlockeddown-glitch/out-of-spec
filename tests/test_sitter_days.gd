@@ -249,8 +249,8 @@ func test_the_text_is_plain_and_data_driven() -> String:
 	var booking: Dictionary = LabSitter.new_booking(4, 3, 40)
 	if LabSitter.days_text(booking) != "days 4-6" or LabSitter.days_text(LabSitter.new_booking(4)) != "day 4":
 		problems.append("Plain days wording: '%s'" % LabSitter.days_text(booking))
-	if LabSitter.total_fee(3) != 120 or LabSitter.max_days() != 3:
-		problems.append("The data gives 40 CR a day and at most 3 days with no discount.")
+	if LabSitter.total_fee(3) != 120 or LabSitter.max_days() != 4:
+		problems.append("The data gives 40 CR a day and at most 4 days with no discount.")
 	if LabSitter.future_days(booking, 3) != 3 or LabSitter.future_days(booking, 4) != 2 or LabSitter.future_days(booking, 6) != 0:
 		problems.append("Future days count the mornings not yet come.")
 	for key: String in ["days_one", "days_many", "total_text", "cancel", "cancel_text", "refund_text", "no_refund_text", "bad_days", "cancel_nothing", "cancel_started"]:

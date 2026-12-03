@@ -125,8 +125,8 @@
       "band": [70, 85],
       "hazards": ["vacuum", "drift", "debris"],
       "finds": ["metal_samples", "tarantulas"],
-      "hub_scene": "",
-      "entrance": "Not designed yet (an expedition; section 11).",
+      "hub_scene": "res://scenes/belt_hub.tscn",
+      "entrance": "A long haul from the pad terminal (belt_and_outer_moons.md section 3): the belt hub, a dock, a board, a camp and the return console. Nothing past the hub yet.",
       "tarantula_hook": "A spider farm in a tin can [ASSUMPTION].",
       "notes": "Sketched only."
     },

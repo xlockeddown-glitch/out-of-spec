@@ -2,6 +2,58 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-03: Merge note, long-haul rules, booking and the belt hub after the dose rules
+
+Merging `main` (with #320, the dose and wear rules) into `feat/long-haul-rules`. Both sides took `CoopSession.PROTOCOL` 64, so the merge is **65** and every test pin moved with it. `GameState`'s saved-field list keeps both new fields (`audit_held_day` and `dose_state`). The zone presence tests now use `outer_moons` as the zone with no hub, since the belt has one.
+
+## 2026-12-01: Merge note, long-haul rules and booking after the Polar Caps and the Larder
+
+Merging `main` into `feat/long-haul-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `ZoneExposure` keeps this branch's one-table form, and `main`'s Polar Caps exposure (`PolarDepth` cold, grace, spent-suit block, drive) is now a row in that table instead of an `if` branch; no behaviour changed.
+
+## 2026-11-30: The belt hub (feat/belt-hub)
+
+Slice 49 (`docs/design/belt_and_outer_moons.md` section 10 item 3; sections 3, 5, 8). The asteroid belt gets its hub scene, so the long haul can be booked for real. Every number and line of text below is a [PLACEHOLDER].
+
+- **Scene:** `scenes/belt_hub.tscn` and `scripts/world/belt_hub.gd`, built from boxes on the `PhobosHub` base: a dock where you arrive, a board (the notice and the return day), a camp (sleep and get up) and the return console (`call_recovery_flight`, the paid early flight). No new art.
+- **No more hook for the belt:** `zones.json` gives `asteroid_belt` its `hub_scene`, so `haul_problem` stops refusing it. `outer_moons` keeps an empty `hub_scene` and still ends on `no_hub_text`. `force_haul_hub` stays as a test hook for the outer moons only.
+- **Booking UI:** the pad terminal has a long-haul section for the belt only: the plan line with the return day, the total, the sitter warning and a Book button that sends `book_long_haul` with the shown total.
+- **Sitter warning:** `Shuttle.haul_sitter_warning` counts the days from the morning after leaving to the one before the return that no lab sitter covers (a farm left unattended), and names them. It shows on the terminal only; booking is never blocked by it.
+- **Camp opens on booking:** no quest opens the belt camp, so `book_long_haul` calls `open_camp(place)` before `camps_changed`. The belt joins `Camp.MOON_SPOTS`, so the Deimos camp bed path is reused and a night uses a supply and counts as an expedition night.
+- **Moon guards widened again:** `is_moon` became `is_away_place` at the rover zone and zones-unlocked validators, `use_airlock`, `fast_travel`, `leave_zone`, `_moon_place_of` and the fast-travel screen, so a playable belt is not treated as a rover zone. The 02:00 recall and `shuttle_home` stay moon-only: a haul camper has no free walk home, only the recovery flight.
+- **First visit:** recorded by the existing `_fly_party` as `reached_asteroid_belt`; `camps_open` in the save gains the belt. `PROTOCOL` stays 62 (no new field or command).
+- **Home on the return morning:** the hub reuses slice 48's trip end (`_end_due_trips` returns an expedition traveller to the pad); the hub goes to the farm when its row ends, and a reconnecting guest asks the host with `report_place`.
+- **Judgement calls:** no gravity or hop for the belt walker (it falls back to farm walking); the board toast carries the return day while the painted board stays short; `PhobosHub` gains `_console_label` and `_console_hint` virtuals.
+- **Tests:** `tests/test_belt_hub.gd` (booking with no hook and the outer moons still refusing, arrival, a night in camp, the return morning, the recovery console, a guest, the terminal lines, the hub scene); `test_long_haul_booking.gd`'s no-hub test now uses the outer moons.
+
+## 2026-11-30: Long-haul booking, recovery flight and the audit hold (feat/long-haul-booking)
+
+Slice 48 (`docs/design/belt_and_outer_moons.md` section 10 item 2; sections 3.3, 5.5, 7, 8). Host commands only, no UI. Every number and line of text below is a [PLACEHOLDER].
+
+- **Commands:** `book_long_haul(place, party, shown_total)` and `call_recovery_flight()`, both farm commands (a long-haul traveller may not ride or use other commands; `call_recovery_flight` is allowed away from home). Booking follows `book_expedition`: the party rules, then `Shuttle.haul_problem`, then the shown price must match. It charges the fare plus the supplies short of a night each (added to the camp supplies) once, and writes an expedition row per passenger ending at `Shuttle.haul_end`. No quest, no camp to open.
+- **No hub yet:** `haul_problem` still ends on `no_hub_text`, so the real command refuses today. Tests flip `GameState.force_haul_hub` to drive the success path; nothing else sets it.
+- **Hauls are not moons, so the moon-only guards were widened** through a new `Shuttle.is_away_place` (moon or haul): `report_place`, the zone place helpers, `ZonePresence.in_zone`, `SaveGame` restore, and the FarmCommands moon check. Without this a haul traveller could go home free by reporting the farm or by the 02:00 recall.
+- **Hauls do not count as an Expedition done** (`EXPEDITION_DONE`): that count belongs to Deimos's quest.
+- **Recovery flight:** price is `Shuttle.recovery_cost` (twice the fare), a short wallet waived to what it holds, never below 0. It moves the row's end up to the next 06:00 landing; the player stays in camp until then and `_end_due_trips` brings them home. A second call is refused.
+- **Dropped guest:** the host keeps their `shuttle_trips` row (`forget_place`, `clear_other_places` and the load keep a haul row that is not yet due). On reconnect (`let_in_guest`) they are back in the hub camp, never at home; a finished haul's row is cleared and they are simply home.
+- **Audit hold:** a due audit waits only when every player here is away (a dropped guest does not count as away: they are not present). It is saved in `audit_held_day` (0 = none): save, load, validator, the reset on a new farm and co-op sync (`oirm_changed`). The hold is a signed day: positive = held that day (everyone away); the first morning roll after it with someone home ARMS it (stored as minus that day), and the audit runs on the next morning roll whoever is home, so a landing morning never runs it and a traveller leaving again cannot re-hold it. A held or armed audit absorbs any audit that fell due meanwhile, so each audit is held once. No new field, no PROTOCOL change. Review fixes: `call_recovery_flight` is allowed on foot and riding (CoopWalkers); `_settle_trips_on_load` no longer credits EXPEDITION_DONE for a long haul; `SaveGame.data_problem` refuses a hold dated after the save's day; the `report_place` depth guard uses `is_away_place`.
+- **Lab sitter:** `max_days` 3 -> 4 [PLACEHOLDER], so a sitter can cover the longest haul.
+- **PROTOCOL 61 -> 62:** the new field and commands change the wire; every test pin was updated.
+- **Tests:** `tests/test_long_haul_booking.gd`.
+
+## 2026-11-30: Long-haul rules, the belt and the outer moons (feat/long-haul-rules)
+
+Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 12 question is Ryan's option (a)). Every number and line of text below is a [PLACEHOLDER].
+
+- **What is in:** `Shuttle` gains the long hauls: `BELT` (`asteroid_belt`) and `OUTER_MOONS` (`outer_moons`), their stay (3 and 4 nights), fare (150 and 300 CR a person), outbound window, return window, the level warning, the early-home flight and the plan and window lines. They are zone ids, not moons: `is_moon` stays the day trips' and Deimos's, so nothing that asks "is this a moon" changes.
+- **Windows:** the outbound window is open `window_days` of every `period_days` whole days; the return window is the same one moved on by the stay. All in whole days (the data check enforces it), so a traveller who leaves on any open day is home on a return-window morning: a test sweeps every open hour for both places.
+- **Booked at the pad, one instant fade:** `haul_problem` is the booking's one reason list (license, window out, the existing lab-30 expedition permit, the 02:00 to 06:00 shut hours, supplies and fare, and a landing). No transit state and no fast travel after the first visit are rules for the booking slice; nothing here stores them.
+- **Level only warns:** `haul_warning` reuses the zones' warning line with the place's own extra words; it never refuses.
+- **Recovery flight:** twice the fare each (`recovery_times`), lands at 06:00 the next morning (or the return morning if sooner). A short wallet is waived: it takes what there is and the wallet never goes below 0 (the 02:00 rescue's rule).
+- **Nothing is bookable:** the zones have no hub scene, so `haul_problem` ends on `no_hub_text` and the terminal rows stay hidden. No scene, no command, no new save field and no PROTOCOL change (61).
+- **Trip rows:** `trip_shape_problem` takes a haul row (`{moon, ends_at, expedition: true}`) when the zone exists (a hub scene is not needed); a haul row with no `expedition` flag, a day trip to a haul, or a bad `ends_at` is refused as before.
+- **`ZoneExposure`:** its `if` chains over the three exposure zones are now one table with one entry per zone; behaviour and the public functions are unchanged, and a new place is one entry.
+- **Tests:** `tests/test_long_haul.gd`.
+
 ## 2026-12-01: Merge note, dose and wear rules after the Polar Caps and the Larder
 
 Merging `main` into `feat/dose-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `dose_state` and `main`'s new saved fields are both kept in `GameState`'s lists. No behaviour changed.

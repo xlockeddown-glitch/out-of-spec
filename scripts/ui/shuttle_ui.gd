@@ -12,6 +12,8 @@ const TEXT: Color = SkillsUI.TEXT
 const DIM: Color = SkillsUI.DIM
 ## How often the open panel looks at who is at the terminal, in seconds.
 const WATCH_S: float = 0.5
+## The one long haul the terminal offers so far: the asteroid belt (the outer moons have no hub).
+const BELT: String = "asteroid_belt"
 
 var _lines: VBoxContainer
 var _status: Label
@@ -26,6 +28,11 @@ var _exp_lines: VBoxContainer
 var _exp_book: Button
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
+## The long-haul section (slice 49): its lines and the Book button for the belt, with the total shown.
+var _haul_title: Label
+var _haul_lines: VBoxContainer
+var _haul_book: Button
+var _haul_total: int = 0
 ## Where a booked screen goes; only tests set it (the real swap would change the scene).
 var change_scene: Callable = Callable()
 
@@ -49,6 +56,32 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 	var problem: String = Shuttle.expedition_problem(Shuttle.DEIMOS, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(&"deimos"), GameState.lab_gate_level(permit), GameState.lab_gate_open(permit),
 		GameState.expedition_quest_taken(GameState.local_player_id), held)
+	if problem != "":
+		out.append(problem)
+	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
+
+
+## The long-haul section for `place` with `people` flying at `elapsed_days` ({ lines, problem, total }):
+## the window, the nights and the return day, the whole cost, the lab and sitter warnings, and why it
+## can't be booked (""  when it can). The host checks again with the same rule (Shuttle.haul_problem).
+static func haul_view(place: String, elapsed_days: float, people: int) -> Dictionary:
+	var out: Array[String] = []
+	out.append(Shuttle.haul_window_line(place, elapsed_days))
+	out.append(Shuttle.haul_plan_line(place, elapsed_days))
+	var held: int = GameState.camp_supplies
+	var cost: Dictionary = Shuttle.haul_cost(place, people, held)
+	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place)), SP811.integer(people),
+		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
+	var warning: String = Shuttle.haul_warning(place, GameState.lab_level())
+	if warning != "":
+		out.append(warning)
+	var sitter: String = Shuttle.haul_sitter_warning(place, GameState.lab_sitter, elapsed_days)
+	if sitter != "":
+		out.append(sitter)
+	var permit: String = "expedition_permit"
+	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
+		elapsed_days, GameState.force_haul_hub or ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
+		GameState.lab_gate_open(permit), held)
 	if problem != "":
 		out.append(problem)
 	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
@@ -106,6 +139,17 @@ func _ready() -> void:
 	_exp_book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_exp_book.pressed.connect(_on_book_expedition)
 	column.add_child(_exp_book)
+	_haul_title = PlanBoardUI._label(Shuttle.text("terminal_haul_title"), TEAL, 24)
+	column.add_child(_haul_title)
+	_haul_lines = VBoxContainer.new()
+	_haul_lines.name = "HaulLines"
+	_haul_lines.add_theme_constant_override(&"separation", 4)
+	column.add_child(_haul_lines)
+	_haul_book = PlanBoardUI._button(Shuttle.text("terminal_haul_book") % "0")
+	_haul_book.name = "Book_" + BELT
+	_haul_book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_haul_book.pressed.connect(_on_book_haul.bind(BELT))
+	column.add_child(_haul_book)
 	_status = PlanBoardUI._label("", TEXT, 18)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -187,6 +231,7 @@ func _refresh() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_lines.add_child(label)
 	_refresh_expedition(_party_ids.size())
+	_refresh_haul(_party_ids.size())
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -204,6 +249,62 @@ func _refresh_expedition(people: int) -> void:
 	_exp_total = int(view["total"])
 	_exp_book.text = Shuttle.text("terminal_exp_book") % SP811.integer(_exp_total)
 	_exp_book.disabled = String(view["problem"]) != ""
+
+
+## Redraws the long-haul section: shown only while the belt is playable (ZoneData.is_playable).
+func _refresh_haul(people: int) -> void:
+	for child: Node in _haul_lines.get_children():
+		_haul_lines.remove_child(child)
+		child.queue_free()
+	var shown_section: bool = ZoneData.is_playable(StringName(BELT))
+	_haul_title.visible = shown_section
+	_haul_lines.visible = shown_section
+	_haul_book.visible = shown_section
+	if not shown_section:
+		return
+	var view: Dictionary = haul_view(BELT, GameClock.elapsed_days, maxi(people, 1))
+	var shown: Array[String] = []
+	shown.assign(view["lines"])
+	var away: bool = haul_party_away(_party_ids)
+	if away:
+		shown.append(Shuttle.text("haul_already_text"))
+	for line: String in shown:
+		var label: Label = PlanBoardUI._label(line, TEXT, 18)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_haul_lines.add_child(label)
+	_haul_total = int(view["total"])
+	_haul_book.text = Shuttle.text("terminal_haul_book") % SP811.integer(_haul_total)
+	_haul_book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
+
+
+## True when the local traveller or anyone in `party` is already away on a trip (the host refuses
+## the booking then, with the same line).
+func haul_party_away(party: Array) -> bool:
+	if GameState.shuttle_trips.has(GameState.local_player_id):
+		return true
+	for id: Variant in party:
+		if GameState.shuttle_trips.has(str(id)):
+			return true
+	return false
+
+
+## Books the long haul for the drawn party at the total shown (the host refuses if the price
+## moved), then goes to the hub.
+func _on_book_haul(place: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var ids: Array = []
+	ids.assign(_party_ids)
+	var problem: String = await FarmCommands.request(&"book_long_haul", [place, ids, _haul_total])
+	_busy = false
+	if not is_inside_tree():
+		return
+	_status.text = problem
+	_refresh()
+	if problem == "":
+		close()
+		_enter_hub(place)
 
 
 ## Books the expedition for the drawn party at the total the section shows (the host

@@ -68,7 +68,7 @@ static func for_scene(path: String) -> Array:
 ## (the shuttle: GameState.shuttle_home), free of charge.
 static func in_zone(path: String) -> bool:
 	var at: Array = for_scene(path)
-	return not at.is_empty() and not at[0] in [FARM, DOME] and not Shuttle.is_moon(str(at[0]))
+	return not at.is_empty() and not at[0] in [FARM, DOME] and not Shuttle.is_away_place(str(at[0]))
 
 
 ## What to send next: `latest` if it is not what the host last acknowledged, else

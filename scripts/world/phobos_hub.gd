@@ -99,6 +99,16 @@ func _board_text() -> String:
 	return Shuttle.text("hub_board_log")
 
 
+## The words on the console's screen and under the cursor. BeltHub says its own (its console
+## calls a recovery flight, not the return shuttle).
+func _console_label() -> String:
+	return "RETURN SHUTTLE"
+
+
+func _console_hint() -> String:
+	return Shuttle.text("hub_hint_console")
+
+
 ## What the board panel shows, painted once: short and unchanging. The toast says
 ## `_board_text()`, which may carry things that change (a shuttle window).
 func _board_painted() -> String:
@@ -346,9 +356,9 @@ func _make_console() -> Clickable:
 	screen.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
 	root.add_child(screen)
 	MoonLook.add_console_detail(root)
-	root.add_child(_label("RETURN SHUTTLE", Vector3(0.0, 1.3, -0.02), 40, MoonLook.SCREEN_GLOW))
+	root.add_child(_label(_console_label(), Vector3(0.0, 1.3, -0.02), 40, MoonLook.SCREEN_GLOW))
 	add_child(root)
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), Shuttle.text("hub_hint_console"))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint())
 	click.name = "Console"
 	return click
 
