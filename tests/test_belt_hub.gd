@@ -1,6 +1,6 @@
 extends "res://tests/coop_net.gd"
 ## The belt hub (docs/design/belt_and_outer_moons.md section 10, slice 49): booking the long haul
-## to the asteroid belt with no test hook (the outer moons still refuse for want of a hub), the
+## to the asteroid belt with no test hook, the
 ## arrival (the trip row, the camp opened, the first visit counted), a night in the camp, the
 ## flight home on the return morning, a reconnecting guest, the terminal's lines (the return day
 ## and the sitter warning), and the hub scene itself. Every node is freed; the clock is put back.
@@ -54,7 +54,7 @@ func _count(gs: GameStateScript, who: String, key: String) -> int:
 
 # --- Booking with no hook ------------------------------------------------------------------
 
-func test_the_belt_books_without_the_hook_and_the_outer_moons_still_refuse() -> String:
+func test_the_belt_books_without_the_hook() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
 	var at: float = _open_day()
@@ -70,22 +70,6 @@ func test_the_belt_books_without_the_hook_and_the_outer_moons_still_refuse() -> 
 		problems.append("The belt row is not made: %s" % [gs.shuttle_trips])
 	_done(gs)
 
-	gs = _state()
-	var t: float = float(Shuttle.haul_cycle(Shuttle.OUTER_MOONS)[2]) + 0.5
-	for day: int in 80:
-		if Shuttle.haul_open(Shuttle.OUTER_MOONS, float(day) + 0.1):
-			t = float(day) + 0.1
-			break
-	GameClock.elapsed_days = t
-	var party: Array = [HOST]
-	var refused: String = gs.book_long_haul(Shuttle.OUTER_MOONS, party, int(Shuttle.haul_cost(Shuttle.OUTER_MOONS, 1, 0)["total"]), HOST)
-	var wallet: int = gs.credits
-	var row: bool = gs.shuttle_trips.has(HOST)
-	_done(gs)
-	if refused == "" or wallet != 5000 or row:
-		problems.append("The outer moons must refuse and charge nothing: '%s', %d CR, row %s" % [refused, wallet, row])
-	if ZoneData.hub_scene(&"outer_moons") != "":
-		problems.append("The outer moons have no hub scene yet")
 	return "\n".join(problems)
 
 
@@ -93,8 +77,8 @@ func test_the_belt_has_its_hub_scene_and_its_rules_follow_the_zone() -> String:
 	var problems: Array[String] = []
 	if ZoneData.hub_scene(&"asteroid_belt") != SceneSwitcher.BELT_SCENE or SceneSwitcher.BELT_SCENE != "res://scenes/belt_hub.tscn":
 		problems.append("The belt's hub scene is %s" % ZoneData.hub_scene(&"asteroid_belt"))
-	if not ZoneData.is_playable(&"asteroid_belt") or ZoneData.is_playable(&"outer_moons"):
-		problems.append("The belt is playable; the outer moons are not")
+	if not ZoneData.is_playable(&"asteroid_belt"):
+		problems.append("The belt is playable")
 	if not Camp.has_camp(PLACE) or not Camp.zones().has(PLACE):
 		problems.append("The belt has a camp")
 	var trip: Dictionary = { "moon": PLACE, "ends_at": TRIP_FAR }
@@ -287,10 +271,8 @@ func test_the_terminal_panel_has_the_belt_book_button_and_books_through_the_comm
 	var book: Node = ui.find_child("Book_" + PLACE, true, false)
 	if book == null or not book is Button:
 		problems.append("The panel has a belt Book button")
-	if ui.find_child("HaulLines", true, false) == null:
+	if ui.find_child("HaulLines_" + PLACE, true, false) == null:
 		problems.append("The panel has its long-haul lines")
-	if ui.find_child("Book_" + Shuttle.OUTER_MOONS, true, false) != null:
-		problems.append("No outer moons button")
 	(Engine.get_main_loop() as SceneTree).root.remove_child(ui)
 	ui.free()
 	return "\n".join(problems)
@@ -419,7 +401,7 @@ func _put_back(held: Dictionary) -> void:
 
 func _panel_text(ui: ShuttleUI) -> String:
 	var parts: Array[String] = []
-	for child: Node in ui._haul_lines.get_children():
+	for child: Node in ui._haul_rows[PLACE].lines.get_children():
 		parts.append((child as Label).text)
 	return "\n".join(parts)
 
@@ -434,25 +416,25 @@ func test_the_terminal_panel_refreshes_its_haul_lines_and_button_for_real() -> S
 	var sitter: String = Shuttle.haul_sitter_warning(PLACE, {}, GameClock.elapsed_days)
 	if not _panel_text(ui).contains(plan) or not _panel_text(ui).contains(sitter):
 		problems.append("The lines carry the plan and the sitter warning: %s" % _panel_text(ui))
-	if ui._haul_book.disabled or not ui._haul_book.visible:
+	if ui._haul_rows[PLACE].book.disabled or not ui._haul_rows[PLACE].book.visible:
 		problems.append("A bookable haul has an enabled button")
 	# A short wallet: the refusal shows and the button is off.
 	GameState.credits = 0
 	ui._refresh()
 	var refusal: String = String(ShuttleUI.haul_view(PLACE, GameClock.elapsed_days, 1)["problem"])
-	if not ui._haul_book.disabled or refusal == "" or not _panel_text(ui).contains(refusal):
+	if not ui._haul_rows[PLACE].book.disabled or refusal == "" or not _panel_text(ui).contains(refusal):
 		problems.append("A short wallet shows the refusal and disables Book: %s" % _panel_text(ui))
 	GameState.credits = 5000
 	# Away: the away line shows and the button is off.
 	GameState.shuttle_trips[GameState.local_player_id] = { "moon": PLACE, "ends_at": TRIP_FAR }
 	ui._refresh()
-	if not ui._haul_book.disabled or not _panel_text(ui).contains(Shuttle.text("haul_already_text")):
+	if not ui._haul_rows[PLACE].book.disabled or not _panel_text(ui).contains(Shuttle.text("haul_already_text")):
 		problems.append("Away shows the away line and disables Book: %s" % _panel_text(ui))
 	GameState.shuttle_trips = {}
 	# An empty party: no button.
 	ui._party_ids.clear()
-	ui._refresh_haul(0)
-	if not ui._haul_book.disabled:
+	ui._refresh_haul(PLACE, 0)
+	if not ui._haul_rows[PLACE].book.disabled:
 		problems.append("An empty party cannot book")
 	(Engine.get_main_loop() as SceneTree).root.remove_child(ui)
 	ui.free()
@@ -468,20 +450,20 @@ func test_pressing_book_sends_the_command_and_a_refusal_stays_on_the_panel() -> 
 	var seen: Array[String] = []
 	ui.change_scene = func(path: String) -> void: seen.append(path)
 	ui._refresh()
-	var total: int = ui._haul_total
+	var total: int = ui._haul_rows[PLACE].total
 	var asked: Array = []
 	var answer: Array[String] = ["The host says no."]
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
 		asked.append([action, arguments])
 		return answer[0]
-	ui._haul_book.pressed.emit()
+	ui._haul_rows[PLACE].book.pressed.emit()
 	if asked != [[&"book_long_haul", [PLACE, [GameState.local_player_id], total]]]:
 		problems.append("Book sends the booking at the shown total: %s" % [asked])
 	if ui._status.text != "The host says no." or not seen.is_empty():
 		problems.append("A refusal is shown and the panel stays: '%s', %s" % [ui._status.text, seen])
 	answer[0] = ""
-	ui._haul_book.pressed.emit()
+	ui._haul_rows[PLACE].book.pressed.emit()
 	if seen != [SceneSwitcher.BELT_SCENE]:
 		problems.append("A booking goes to the hub: %s" % [seen])
 	(Engine.get_main_loop() as SceneTree).root.remove_child(ui)

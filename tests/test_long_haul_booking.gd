@@ -1,7 +1,6 @@
 extends RefCounted
 ## Booking a long haul, the recovery flight and the audit hold (docs/design/belt_and_outer_moons.md
-## sections 3.3, 5.5, 7 and 8, slice 48; host commands, no UI, no hub scene yet). The success
-## path is driven with `force_haul_hub`. Every GameState is freed and the clock put back.
+## sections 3.3, 5.5, 7 and 8, slice 48; host booking commands). Every GameState is freed and the clock put back.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
@@ -78,7 +77,7 @@ func test_with_no_hub_the_host_refuses_and_charges_nothing() -> String:
 	if at < 0.0:
 		_done(gs)
 		return "No open day found."
-	# The belt has its hub now (slice 49): the outer moons are the place with none.
+	# Temporarily exercise a known long-haul destination whose hub has yet to open.
 	var place: String = Shuttle.OUTER_MOONS
 	var open_at: float = -1.0
 	for day: int in 80:
@@ -90,7 +89,14 @@ func test_with_no_hub_the_host_refuses_and_charges_nothing() -> String:
 		return "No open day for the outer moons found."
 	GameClock.elapsed_days = open_at
 	var party: Array = [HOST]
+	var zones: Dictionary = DataManager._section_index(ZoneData.TABLE, ZoneData.SECTION)
+	var id: StringName = StringName(place)
+	var original: Dictionary = zones[id]
+	var scene_less: Dictionary = original.duplicate()
+	scene_less["hub_scene"] = ""
+	zones[id] = scene_less
 	var problem: String = gs.book_long_haul(place, party, int(Shuttle.haul_cost(place, 1, gs.camp_supplies)["total"]), HOST)
+	zones[id] = original
 	var wallet: int = gs.credits
 	var row: bool = gs.shuttle_trips.has(HOST)
 	_done(gs)
@@ -104,7 +110,6 @@ func test_with_no_hub_the_host_refuses_and_charges_nothing() -> String:
 
 func test_a_booking_charges_once_and_makes_the_row() -> String:
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	var at: float = _open_day()
 	var before: int = gs.credits
 	var supplies: int = gs.camp_supplies
@@ -139,14 +144,12 @@ func test_a_booking_charges_once_and_makes_the_row() -> String:
 func test_a_changed_price_a_closed_window_and_a_player_already_away_are_refused() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	var at: float = _open_day()
 	if _book(gs, at, _total(gs) + 1) == "" or gs.shuttle_trips.has(HOST) or gs.credits != 5000:
 		problems.append("A total that differs from the shown one books nothing")
 	_done(gs)
 
 	gs = _state()
-	gs.force_haul_hub = true
 	var shut: float = _closed_day()
 	if shut < 0.0:
 		_done(gs)
@@ -157,7 +160,6 @@ func test_a_changed_price_a_closed_window_and_a_player_already_away_are_refused(
 	_done(gs)
 
 	gs = _state()
-	gs.force_haul_hub = true
 	gs.shuttle_trips[HOST] = { "moon": Shuttle.DEIMOS, "ends_at": at + 1.0, "expedition": true }
 	var away: String = _book(gs, at)
 	if away != Shuttle.text("haul_already_text") or gs.credits != 5000:
@@ -171,7 +173,6 @@ func test_a_changed_price_a_closed_window_and_a_player_already_away_are_refused(
 func test_a_recovery_flight_needs_a_haul_and_lands_at_the_next_six() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	if gs.call_recovery_flight(HOST) != Shuttle.text("recovery_none_text"):
 		problems.append("No haul, no flight")
 	var at: float = _open_day()
@@ -198,7 +199,6 @@ func test_a_recovery_flight_needs_a_haul_and_lands_at_the_next_six() -> String:
 func test_a_recovery_flight_with_an_empty_wallet_is_waived_and_the_wallet_stays_up() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	var at: float = _open_day()
 	_book(gs, at)
 	gs.credits = 0
@@ -210,7 +210,6 @@ func test_a_recovery_flight_with_an_empty_wallet_is_waived_and_the_wallet_stays_
 	_done(gs)
 
 	gs = _state()
-	gs.force_haul_hub = true
 	_book(gs, at)
 	gs.credits = 7
 	problem = gs.call_recovery_flight(HOST)
@@ -429,7 +428,6 @@ func _door(gs: GameStateScript) -> Node:
 
 
 func _booked(gs: GameStateScript) -> String:
-	gs.force_haul_hub = true
 	return _book(gs, _open_day())
 
 
@@ -465,7 +463,6 @@ func test_a_guest_on_a_haul_calls_the_flight_through_the_door() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
 	var commands: Node = _door(gs)
-	gs.force_haul_hub = true
 	var at: float = _open_day()
 	GameClock.elapsed_days = at
 	gs.shuttle_trips[GUEST] = { "moon": PLACE, "ends_at": at + 3.5, "expedition": true }
@@ -522,7 +519,6 @@ func test_the_camp_cannot_be_reached_by_a_report_when_not_booked() -> String:
 func test_a_booked_traveller_still_cannot_report_a_belt_depth() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	var at: float = _open_day()
 	var booked: String = _book(gs, at)
 	if booked != "":
@@ -598,7 +594,6 @@ func _terminal_pose() -> Vector3:
 func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	gs.force_haul_hub = true
 	CoopSession.players.assign([HOST, GUEST])
 	CoopWalkers.stand(GUEST, _terminal_pose())
 	var at: float = _open_day()
@@ -620,7 +615,6 @@ func test_a_party_of_two_is_charged_and_both_get_rows_and_one_away_refuses_it() 
 
 	# A guest already away: the party no longer matches and nothing is charged.
 	gs = _state()
-	gs.force_haul_hub = true
 	CoopSession.players.assign([HOST, GUEST])
 	CoopWalkers.stand(GUEST, _terminal_pose())
 	GameClock.elapsed_days = at

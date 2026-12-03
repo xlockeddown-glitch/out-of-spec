@@ -2,6 +2,15 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-02: Frostline Base, the Outer Moons hub (feat/outer-moons-hub)
+
+Slice 56 of the belt and outer moons design. All new geometry, colors, sizes, UI dimensions, and player-facing wording in this entry and the hub data are [PLACEHOLDER].
+
+- Frostline Base shares the Belt's box-built dock, notice board, expedition camp, and paid recovery console. The shelter is a walk-in shielded bay with a dose readout. The ice deck and open roof keep the walker visible.
+- The pad terminal draws a section per playable long haul, with its own price, return plan, and lab sitter warning. The scroll area keeps both bookings reachable. Outer Moons bookings, reconnects, and return mornings use the existing shuttle and scene routing. The fast-travel exclusion and moon-only free return and recall still apply. The scene-less booking hook is scoped to Outer Moons.
+- The host resets dose with `DoseRules` at Outer Moons hub arrival, at camp sleep, and when the shelter requests a reset through the existing depth-zero place report. The shelter reads at the shielded hub rate. Depth exposure and instrument wear are future slices.
+- `camps_open` and `reached_outer_moons` use the existing saved and synced camp and action-count fields. `dose_state` uses its existing validator, new-farm reset, and FarmSync updates. Protocol stays 65.
+
 ## 2026-12-03: Merge note, long-haul rules, booking and the belt hub after the dose rules
 
 Merging `main` (with #320, the dose and wear rules) into `feat/long-haul-rules`. Both sides took `CoopSession.PROTOCOL` 64, so the merge is **65** and every test pin moved with it. `GameState`'s saved-field list keeps both new fields (`audit_held_day` and `dose_state`). The zone presence tests now use `outer_moons` as the zone with no hub, since the belt has one.

@@ -2156,7 +2156,10 @@ func _go_to_moon_camp_bed(player_id: String, moon: String) -> String:
 		# The job's next step is open before the night is counted (a count is kept from
 		# the step opening).
 		update_quests([], false)
-	return _camp_night(player_id, Camp.EXPEDITION_NIGHT_COUNT, paid)
+	var problem: String = _camp_night(player_id, Camp.EXPEDITION_NIGHT_COUNT, paid)
+	if problem == "" and moon == Shuttle.OUTER_MOONS:
+		_reset_moon_dose(player_id)
+	return problem
 
 
 ## `scene_path` is the hub, at its first depth, of a zone whose camp the farm has opened:
@@ -4569,13 +4572,12 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	return ""
 
 
-## Whether the hub for a long haul to `place` can be landed at: the zone has a hub scene.
-## Tests set `force_haul_hub` to drive the success path while no hub exists.
+## Test hook for a scene-less Outer Moons row.
 var force_haul_hub: bool = false
 
 
 func _haul_hub_ready(place: String) -> bool:
-	return force_haul_hub or (Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place)))
+	return (force_haul_hub and place == Shuttle.OUTER_MOONS) or (Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place)))
 
 
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
@@ -6181,6 +6183,18 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = place_of(player_id) if player_places.has(player_id) else ""
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
+	if place == Shuttle.OUTER_MOONS and depth == 0:
+		_reset_moon_dose(player_id)
+
+
+## The shielded hub and camp clear a traveller's dose on the host.
+func _reset_moon_dose(player_id: String) -> void:
+	if FarmCommands.guest:
+		return
+	var reset: Array = DoseRules.shelter_reset(GameClock.elapsed_days)
+	if dose_state.get(player_id) != reset:
+		dose_state[player_id] = reset
+		dose_changed.emit()
 
 
 ## Host: a player's cold stamp follows where they are. Coming into the caves stamps now (and

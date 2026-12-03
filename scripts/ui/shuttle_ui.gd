@@ -12,9 +12,6 @@ const TEXT: Color = SkillsUI.TEXT
 const DIM: Color = SkillsUI.DIM
 ## How often the open panel looks at who is at the terminal, in seconds.
 const WATCH_S: float = 0.5
-## The one long haul the terminal offers so far: the asteroid belt (the outer moons have no hub).
-const BELT: String = "asteroid_belt"
-
 var _lines: VBoxContainer
 var _status: Label
 var _close_button: Button
@@ -28,11 +25,14 @@ var _exp_lines: VBoxContainer
 var _exp_book: Button
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
-## The long-haul section (slice 49): its lines and the Book button for the belt, with the total shown.
-var _haul_title: Label
-var _haul_lines: VBoxContainer
-var _haul_book: Button
-var _haul_total: int = 0
+class HaulRow:
+	var title: Label
+	var lines: VBoxContainer
+	var book: Button
+	var total: int
+
+
+var _haul_rows: Dictionary[String, HaulRow] = {}
 ## Where a booked screen goes; only tests set it (the real swap would change the scene).
 var change_scene: Callable = Callable()
 
@@ -80,7 +80,7 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 		out.append(sitter)
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
-		elapsed_days, GameState.force_haul_hub or ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
+		elapsed_days, ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
 		GameState.lab_gate_open(permit), held)
 	if problem != "":
 		out.append(problem)
@@ -116,10 +116,22 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label(Shuttle.text("terminal_title"), TEAL, 30))
-	column.add_child(PlanBoardUI._label(Shuttle.text("terminal_hint"), DIM, 18))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	var fit_scroll: Callable = func() -> void:
+		scroll.custom_minimum_size.y = minf(640.0, maxf(0.0, size.y - 180.0))  # [PLACEHOLDER]
+	resized.connect(fit_scroll)
+	fit_scroll.call()
+	column.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override(&"separation", 12)
+	scroll.add_child(content)
+	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_hint"), DIM, 18))
 	_lines = VBoxContainer.new()
 	_lines.add_theme_constant_override(&"separation", 6)
-	column.add_child(_lines)
+	content.add_child(_lines)
 	var books := HBoxContainer.new()
 	books.name = "Books"
 	books.add_theme_constant_override(&"separation", 12)
@@ -128,28 +140,31 @@ func _ready() -> void:
 		book.name = "Book_" + moon
 		book.pressed.connect(_on_book.bind(moon))
 		books.add_child(book)
-	column.add_child(books)
-	column.add_child(PlanBoardUI._label(Shuttle.text("terminal_exp_title"), TEAL, 24))
+	content.add_child(books)
+	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_exp_title"), TEAL, 24))
 	_exp_lines = VBoxContainer.new()
 	_exp_lines.name = "ExpeditionLines"
 	_exp_lines.add_theme_constant_override(&"separation", 4)
-	column.add_child(_exp_lines)
+	content.add_child(_exp_lines)
 	_exp_book = PlanBoardUI._button(Shuttle.text("terminal_exp_book") % "0")
 	_exp_book.name = "Book_expedition"
 	_exp_book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_exp_book.pressed.connect(_on_book_expedition)
-	column.add_child(_exp_book)
-	_haul_title = PlanBoardUI._label(Shuttle.text("terminal_haul_title"), TEAL, 24)
-	column.add_child(_haul_title)
-	_haul_lines = VBoxContainer.new()
-	_haul_lines.name = "HaulLines"
-	_haul_lines.add_theme_constant_override(&"separation", 4)
-	column.add_child(_haul_lines)
-	_haul_book = PlanBoardUI._button(Shuttle.text("terminal_haul_book") % "0")
-	_haul_book.name = "Book_" + BELT
-	_haul_book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_haul_book.pressed.connect(_on_book_haul.bind(BELT))
-	column.add_child(_haul_book)
+	content.add_child(_exp_book)
+	for place: String in Shuttle.HAULS:
+		var row := HaulRow.new()
+		row.title = PlanBoardUI._label(Shuttle.text("terminal_haul_title") % Shuttle.haul_name(place), TEAL, 24)
+		content.add_child(row.title)
+		row.lines = VBoxContainer.new()
+		row.lines.name = "HaulLines_" + place
+		row.lines.add_theme_constant_override(&"separation", 4)
+		content.add_child(row.lines)
+		row.book = PlanBoardUI._button(Shuttle.text("terminal_haul_book") % "0")
+		row.book.name = "Book_" + place
+		row.book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row.book.pressed.connect(_on_book_haul.bind(place))
+		content.add_child(row.book)
+		_haul_rows[place] = row
 	_status = PlanBoardUI._label("", TEXT, 18)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -231,7 +246,8 @@ func _refresh() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_lines.add_child(label)
 	_refresh_expedition(_party_ids.size())
-	_refresh_haul(_party_ids.size())
+	for place: String in _haul_rows:
+		_refresh_haul(place, _party_ids.size())
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -251,18 +267,19 @@ func _refresh_expedition(people: int) -> void:
 	_exp_book.disabled = String(view["problem"]) != ""
 
 
-## Redraws the long-haul section: shown only while the belt is playable (ZoneData.is_playable).
-func _refresh_haul(people: int) -> void:
-	for child: Node in _haul_lines.get_children():
-		_haul_lines.remove_child(child)
+## Redraws the long-haul section: shown only while the destination is playable (ZoneData.is_playable).
+func _refresh_haul(place: String, people: int) -> void:
+	var row: HaulRow = _haul_rows[place]
+	for child: Node in row.lines.get_children():
+		row.lines.remove_child(child)
 		child.queue_free()
-	var shown_section: bool = ZoneData.is_playable(StringName(BELT))
-	_haul_title.visible = shown_section
-	_haul_lines.visible = shown_section
-	_haul_book.visible = shown_section
+	var shown_section: bool = ZoneData.is_playable(StringName(place))
+	row.title.visible = shown_section
+	row.lines.visible = shown_section
+	row.book.visible = shown_section
 	if not shown_section:
 		return
-	var view: Dictionary = haul_view(BELT, GameClock.elapsed_days, maxi(people, 1))
+	var view: Dictionary = haul_view(place, GameClock.elapsed_days, maxi(people, 1))
 	var shown: Array[String] = []
 	shown.assign(view["lines"])
 	var away: bool = haul_party_away(_party_ids)
@@ -271,10 +288,10 @@ func _refresh_haul(people: int) -> void:
 	for line: String in shown:
 		var label: Label = PlanBoardUI._label(line, TEXT, 18)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_haul_lines.add_child(label)
-	_haul_total = int(view["total"])
-	_haul_book.text = Shuttle.text("terminal_haul_book") % SP811.integer(_haul_total)
-	_haul_book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
+		row.lines.add_child(label)
+	row.total = int(view["total"])
+	row.book.text = Shuttle.text("terminal_haul_book") % SP811.integer(row.total)
+	row.book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
 
 
 ## True when the local traveller or anyone in `party` is already away on a trip (the host refuses
@@ -296,7 +313,7 @@ func _on_book_haul(place: String) -> void:
 	_busy = true
 	var ids: Array = []
 	ids.assign(_party_ids)
-	var problem: String = await FarmCommands.request(&"book_long_haul", [place, ids, _haul_total])
+	var problem: String = await FarmCommands.request(&"book_long_haul", [place, ids, _haul_rows[place].total])
 	_busy = false
 	if not is_inside_tree():
 		return

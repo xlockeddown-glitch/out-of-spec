@@ -137,7 +137,7 @@
       "band": [85, 99],
       "hazards": ["radiation", "cold", "long_trip"],
       "finds": ["tarantulas", "lost_standards"],
-      "hub_scene": "",
+      "hub_scene": "res://scenes/moon_hub.tscn",
       "entrance": "Not designed yet (an expedition; section 11).",
       "tarantula_hook": "A prestige tarantula [PLACEHOLDER].",
       "notes": "Sketched only; Europa and Ganymede style ice."

@@ -36,7 +36,7 @@ func _problem(place: String, t: float, credits: int = 5000, people: int = 1, hel
 
 # --- The places --------------------------------------------------------------------------
 
-func test_the_belt_and_the_outer_moons_are_places_with_their_stays_and_the_belt_alone_has_a_hub() -> String:
+func test_the_belt_and_the_outer_moons_are_places_with_their_stays_and_both_have_hubs() -> String:
 	var problems: Array[String] = []
 	if Shuttle.haul_nights(Shuttle.BELT) != 3 or Shuttle.haul_nights(Shuttle.OUTER_MOONS) != 4:
 		problems.append("The belt is 3 nights and the outer moons 4: %d, %d" % [Shuttle.haul_nights(Shuttle.BELT), Shuttle.haul_nights(Shuttle.OUTER_MOONS)])
@@ -45,8 +45,8 @@ func test_the_belt_and_the_outer_moons_are_places_with_their_stays_and_the_belt_
 			problems.append("%s has no zone row" % place)
 		if Shuttle.is_moon(place) or not Shuttle.is_long_haul(place):
 			problems.append("%s is a long haul and not a moon (the day trips' and Deimos's list)" % place)
-		if ZoneData.is_playable(StringName(place)) != (place == Shuttle.BELT):
-			problems.append("%s: only the belt has a hub scene (slice 49)" % place)
+		if not ZoneData.is_playable(StringName(place)):
+			problems.append("%s: expected a playable hub scene" % place)
 		if Shuttle.haul_name(place) == "" or Shuttle.haul_name(place) == place:
 			problems.append("%s has no name: '%s'" % [place, Shuttle.haul_name(place)])
 	if Shuttle.is_long_haul(Shuttle.DEIMOS) or Shuttle.is_long_haul("nowhere"):
@@ -62,10 +62,10 @@ func test_nothing_is_bookable_without_a_hub_scene() -> String:
 		var open_at: float = float(Shuttle.haul_cycle(place)[2]) + 0.5
 		if _problem(place, open_at) != "":
 			problems.append("%s: with everything in order the haul is refused: %s" % [place, _problem(place, open_at)])
-		var hub: String = _problem(place, open_at, 5000, 1, 99, true, ZoneData.is_playable(StringName(place)))
-		var want: String = "" if place == Shuttle.BELT else Shuttle.text("no_hub_text") % Shuttle.haul_name(place)
+		var hub: String = _problem(place, open_at, 5000, 1, 99, true, false)
+		var want: String = Shuttle.text("no_hub_text") % Shuttle.haul_name(place)
 		if hub != want:
-			problems.append("%s: the last reason is the missing landing only with no hub scene (the belt has one since slice 49): '%s'" % [place, hub])
+			problems.append("%s: the last reason is the missing landing only with no hub scene: '%s'" % [place, hub])
 	return "\n".join(problems)
 
 
