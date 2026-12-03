@@ -35,6 +35,16 @@ Slice 47, the rules only (`docs/design/belt_and_outer_moons.md`; every section 1
 - **`ZoneExposure`:** its `if` chains over the three exposure zones are now one table with one entry per zone; behaviour and the public functions are unchanged, and a new place is one entry.
 - **Tests:** `tests/test_long_haul.gd`.
 
+## 2026-11-30: DriftWalker, the free-float walker (feat/drift-walker)
+
+Slice 50 (`docs/design/belt_and_outer_moons.md` section 10 item 4). Ryan chose option (a) for belt movement: a free-float walker. Every number below is a [PLACEHOLDER].
+
+- **Pure rules (`DriftMotion`):** push-off speed from 1.5 to 5 m/s by charge; a drift with no pull, no drag and no steering; a catch when the path (not just the tick's end, so a fast walker cannot tunnel) comes within 0.6 m of a handhold at 3.5 m/s or slower, so a hard push slips through; the tether gives full flat steering at 3 m/s within 14 m of its anchor; a miss costs 15 game min, 30 at depth 4 and below (the "long coast" row of section 4.4).
+- **A miss:** drifting until nothing is ahead but the handhold just left (a handhold behind but within reach does not count as passed), or leaving 40 m from the room's middle, is a miss. A push with nothing ahead is refused outright (review fix), not counted as an instant miss, so the walker never bounces back onto the handhold it just left; a walker with no valid handhold cannot push, `hold_on` ignores a bad index, and `catch_index` picks the nearest handhold along the path. It puts the walker on the tether (as `PhobosWalker`'s tether, but forced by the miss and paid out from the handhold pushed off from) and reports the cost once. Steering back to any handhold catches it and ends the tether.
+- **`DriftWalker`** is a plain `Node3D` stepped by `tick(heading, delta)`, so a bare room and tests drive it the same way. It emits `missed(cost_min)` and `caught(index)` and totals `time_lost_min`; the caller applies the cost to the clock later (no hub uses it yet). No input binding, no scene.
+- **Saves and co-op:** none; no saved field, no command, `CoopSession.PROTOCOL` unchanged.
+- **Tests:** `tests/test_drift_walker.gd`.
+
 ## 2026-11-30: Orphaned-rover review notes (fix/rover-orphan-notes)
 
 Slice 45. Follow-ups to the slice 37 review. Wording is [PLACEHOLDER]; no rules, saves or protocol changed.
