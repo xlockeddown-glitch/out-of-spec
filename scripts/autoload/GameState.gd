@@ -11952,6 +11952,7 @@ func _repair_belt_station(who: String) -> String:
 ## the colony's size. The sealed crate records the same number as its own count (Ryan, question 8a).
 const LARDER_COLONY_SIZE: int = 6
 const LARDER_SPECIES: StringName = &"orbital_silk_spinner"
+const QUEST_LARDER: String = "larder"
 ## The crate's states: none, sealed at the farm, unloaded at the Larder dock, consumed by the release.
 const LARDER_CRATES: Array[String] = ["none", "sealed", "at_dock", "consumed"]
 ## The instruments the Larder's beds are calibrated with (slice 63) [PLACEHOLDER].
@@ -12001,7 +12002,19 @@ func larder_dict_problem(raw: Variant) -> String:
 ## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
 ## errors within its tolerances (enclosure_pause_reason), which needs the set point to be in the data.
 func larder_colony_in_tolerance(species_id: StringName = LARDER_SPECIES) -> bool:
-	return enclosure_pause_reason(String(species_id)) == ""
+	return larder_colony_held(species_id) and enclosure_pause_reason(String(species_id)) == ""
+
+
+## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The Silk-Spinner is not
+## a catchable tank species, so the spools are the only sign of a colony.)
+func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
+	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
+
+
+## True once Odalys's `larder` quest is on this farm's books (offered at lab level 60, accepted at once):
+## the soft gate. Only then can Lin seal a crate (larder.md section 3). The bench button follows it.
+func larder_crate_open() -> bool:
+	return quest_state.get(QUEST_LARDER, null) is Dictionary
 
 
 ## Host: Lin seals the colony and the substrate pallet into the Larder crate. `player_id` is filled in
@@ -12015,6 +12028,8 @@ func larder_crate(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) not in [ZonePresence.FARM, ZonePresence.DOME]:
 		return "Lin seals crates at the farm."
+	if not larder_crate_open():
+		return "Odalys has not asked for a colony yet."
 	var crate: String = str(larder_state.get("crate", "none"))
 	if crate == "consumed":
 		return "The Larder already has its colony."
@@ -12022,7 +12037,7 @@ func larder_crate(player_id: String = "") -> String:
 		return "The colony is already crated."
 	var held: int = whole_spools_of(LARDER_SPECIES)
 	if held < LARDER_COLONY_SIZE:
-		return "Lin needs a colony of %d Orbital Silk-Spinners to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
+		return "Lin needs %d Orbital Silk-Spinner spools to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
 	var why: String = enclosure_pause_reason(String(LARDER_SPECIES))
 	if why != "":
 		return "Lin will not crate a colony outside its climate band: %s." % why

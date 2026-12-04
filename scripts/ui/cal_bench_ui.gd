@@ -50,6 +50,7 @@ var _send_core_button := Button.new()
 ## Requests the OIRM two-morning master audit (lab 52, Accredited).
 var _master_audit_button := Button.new()
 var _larder_crate_button := Button.new()
+var _larder_busy: bool = false
 
 ## After the U and TUR of a record a Hold the Reading score made smaller.
 const STEADY_HOLD_NOTE: String = "U and TUR with your steady hold"
@@ -549,16 +550,16 @@ func _show_send_core() -> void:
 	_send_core_button.disabled = false
 
 
-## Lin seals the Larder colony at the bench once the lab has the Larder row open and no crate exists yet.
+## Lin seals the Larder colony at the bench once Odalys has asked for the colony and no crate exists yet.
 func _show_larder_crate() -> void:
-	var show_button: bool = GameState.lab_gate_open("larder") and str(GameState.larder_state.get("crate", "none")) == "none"
+	var show_button: bool = GameState.larder_crate_open() and str(GameState.larder_state.get("crate", "none")) == "none"
 	if not show_button and _larder_crate_button.has_focus():
 		_calibrate_button.grab_focus()
 	_larder_crate_button.visible = show_button
 	_larder_crate_button.focus_mode = Control.FOCUS_ALL if show_button else Control.FOCUS_NONE
 	if show_button:
 		_larder_crate_button.text = "SEAL LARDER CRATE"
-		_larder_crate_button.disabled = false
+		_larder_crate_button.disabled = _larder_busy
 
 
 func _show_master_audit() -> void:
@@ -912,15 +913,22 @@ func _on_master_audit_pressed() -> void:
 
 
 func _on_larder_crate_pressed() -> void:
+	if _larder_busy:
+		return
 	var visit: int = _visit
+	_larder_busy = true
 	_larder_crate_button.disabled = true
 	var err: String = await FarmCommands.request(&"larder_crate", [])
+	_larder_busy = false
 	if _visit != visit:
 		return
 	_show_larder_crate()
 	_wire_focus()
 	if err == "":
-		_result_label.text = "CRATE SEALED: Lin crated %s Orbital Silk-Spinners." % SP811.integer(int(GameState.larder_state.get("crate_count", 0)))
+		var crated: int = int(GameState.larder_state.get("crate_count", 0))
+		if crated <= 0:
+			crated = GameState.LARDER_COLONY_SIZE  # a guest before the host's state arrives
+		_result_label.text = "CRATE SEALED: Lin crated %s Orbital Silk-Spinner spools." % SP811.integer(crated)
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
 	_show_refusal("NOT SEALED: ", { "reason": err })

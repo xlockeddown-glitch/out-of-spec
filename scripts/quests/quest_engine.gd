@@ -757,6 +757,13 @@ static func data_problem(quest: Dictionary) -> String:
 		if str(step.get("check", "")) == "colony_in_tolerance":
 			if not step.get("species") is String or DataManager.get_record(&"tarantula_species", StringName(step["species"])).is_empty():
 				return "step '%s' checks a colony's climate and names no known species." % id
+		if str(step.get("check", "")) == "larder_crate":
+			var crate_is: Variant = step.get("is")
+			if not crate_is is Array or (crate_is as Array).is_empty():
+				return "step '%s' checks the Larder crate and names no crate states." % id
+			for crate_state: Variant in crate_is:
+				if not crate_state is String or not str(crate_state) in GameState.LARDER_CRATES:
+					return "step '%s' checks the Larder crate for unknown state '%s'." % [id, crate_state]
 		if str(step.get("check", "")) == "silk_stock":
 			if not step.get("species") is String or step["species"] == "":
 				return "step '%s' checks silk stock and names no species." % id

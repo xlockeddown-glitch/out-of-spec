@@ -8,6 +8,7 @@ const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const SPECIES: StringName = &"orbital_silk_spinner"
 const QUEST_ID: String = "larder"
+const BENCH_SCENE: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 
 
 func _with_farm(body: Callable) -> String:
@@ -31,8 +32,15 @@ func _with_farm(body: Callable) -> String:
 	return result
 
 
-## Six whole Silk-Spinner spools and a dome in tolerance.
+## Lab level 60: Odalys's quest is on the books.
+func _open(farm: GameStateScript) -> void:
+	farm.lab_xp = farm.xp_for_level(60)
+	farm.update_quests()
+
+
+## Six whole spools and a dome in tolerance, and Odalys's quest accepted.
 func _colony(farm: GameStateScript, size: int = GameState.LARDER_COLONY_SIZE) -> void:
+	_open(farm)
 	for i: int in size:
 		farm._add_spool(SPECIES, false)
 	_climate(farm, 0.0)
@@ -87,6 +95,8 @@ func test_the_validator_refuses_bad_larder_states() -> String:
 			{ "crate_count": -1 }, { "crate_count": 999 }, { "crate_count": 0 }, { "calibrated": ["gauge", "gauge"] },
 			{ "calibrated": ["laser"] }, { "calibrated": "gauge" }, { "calibrated": [3] }, { "released_day": -2 },
 			{ "released_day": 1.0 }, { "harvests_taken": -1 }, { "harvests_taken": 10000000 },
+			{ "crate": "none", "crate_count": 3 }, { "crate": "at_dock", "crate_count": 0 },
+			{ "released_day": GameStateScript.BELT_SPIDER_DAY_MAX + 1 },
 		]
 		for bad: Dictionary in bads:
 			var state: Dictionary = good.duplicate(true)
@@ -97,6 +107,17 @@ func test_the_validator_refuses_bad_larder_states() -> String:
 			broken["larder_state"] = state
 			if farm.farm_dict_problem(broken) == "":
 				return "A save with %s must be refused." % [bad]
+		var renamed: Dictionary = good.duplicate(true)
+		renamed.erase("harvests_taken")
+		renamed["harvest_taken"] = 0
+		if farm.larder_dict_problem(renamed) == "":
+			return "A wrong key name must be refused."
+		for count: int in [0, 6]:
+			var spent: Dictionary = good.duplicate(true)
+			spent["crate"] = "consumed"
+			spent["crate_count"] = count
+			if farm.larder_dict_problem(spent) != "":
+				return "A consumed crate with count %d must be accepted: %s." % [count, farm.larder_dict_problem(spent)]
 		var missing: Dictionary = good.duplicate(true)
 		missing.erase("harvests_taken")
 		var extra: Dictionary = good.duplicate(true)
@@ -112,10 +133,9 @@ func test_larder_crate_seals_a_colony_in_tolerance_and_keeps_its_own_count() -> 
 	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
 		if &"larder_crate" not in CommandsScript.ACTIONS:
 			return "larder_crate must be a farm command."
-		var phone: int = farm.phone_log.size()
-		var spools: int = farm.optical_silk_spools
 		_colony(farm)
-		spools = farm.optical_silk_spools
+		var phone: int = _lin_lines(farm)
+		var spools: int = farm.optical_silk_spools
 		if commands.execute(HOST, &"larder_crate", []) != "":
 			return "A colony of six in tolerance must be crated: %s." % [farm.larder_state]
 		var crate: Dictionary = farm.larder_state
@@ -123,7 +143,7 @@ func test_larder_crate_seals_a_colony_in_tolerance_and_keeps_its_own_count() -> 
 			return "The sealed crate has its own count and stage 2: %s." % [crate]
 		if farm.whole_spools_of(SPECIES) != GameStateScript.LARDER_COLONY_SIZE or farm.optical_silk_spools != spools:
 			return "The crate keeps its own count: the farm's colony stays where it was."
-		if farm.phone_log.size() <= phone or not str(farm.phone_log[-1]).begins_with("LIN:"):
+		if _lin_lines(farm) <= phone:
 			return "Lin must log the sealing."
 		if commands.execute(HOST, &"larder_crate", []) != "The colony is already crated.":
 			return "A second crate while one is sealed must be refused."
@@ -137,9 +157,16 @@ func test_larder_crate_seals_a_colony_in_tolerance_and_keeps_its_own_count() -> 
 func test_larder_crate_refuses_cleanly_and_changes_nothing() -> String:
 	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
 		var before: Dictionary = farm.larder_state.duplicate(true)
-		var phone: int = farm.phone_log.size()
+		var unasked: Variant = commands.execute(HOST, &"larder_crate", [])
+		if unasked != "Odalys has not asked for a colony yet.":
+			return "Without Odalys's quest the crate is refused: %s." % [unasked]
+		if farm.larder_crate_open():
+			return "No quest, no open crate."
+		_open(farm)
+		if not farm.larder_crate_open():
+			return "At lab 60 Odalys's quest is on the books."
 		var small: Variant = commands.execute(HOST, &"larder_crate", [])
-		if not small is String or not str(small).contains("needs a colony of 6"):
+		if not small is String or not str(small).contains("needs 6 Orbital Silk-Spinner spools"):
 			return "No colony must be refused with the size: %s." % [small]
 		_colony(farm, 5)
 		if commands.execute(HOST, &"larder_crate", []) == "":
@@ -153,12 +180,18 @@ func test_larder_crate_refuses_cleanly_and_changes_nothing() -> String:
 		if not cold is String or not str(cold).contains("climate band"):
 			return "A colony out of tolerance must be refused: %s." % [cold]
 		_climate(farm, 0.0)
+		var phone: int = _lin_lines(farm)
 		farm.larder_state = before.duplicate(true)
 		farm._set_place(HOST, Shuttle.PHOBOS, 0)
 		if commands.execute(HOST, &"larder_crate", []) == "":
 			return "A player away on Phobos cannot ask Lin to seal a crate."
 		farm._set_place(HOST, ZonePresence.FARM, 0)
-		if farm.larder_state != before or farm.phone_log.size() != phone:
+		farm.larder_state["crate"] = "at_dock"
+		farm.larder_state["crate_count"] = 6
+		if commands.execute(HOST, &"larder_crate", []) != "The colony is already crated.":
+			return "A crate at the dock refuses a new one."
+		farm.larder_state = before.duplicate(true)
+		if farm.larder_state != before or _lin_lines(farm) != phone:
 			return "Refusals must change nothing: %s." % [farm.larder_state]
 		FarmCommands.guest = true
 		var guest: String = farm.larder_crate(HOST)
@@ -258,6 +291,14 @@ func test_the_quest_steps_advance_with_the_colony_the_crate_and_the_trip() -> St
 		var done: Array = farm.quest_state[QUEST_ID]["steps_done"]
 		if not done.is_empty():
 			return "No step is done on offer: %s." % [done]
+		# A dome in band with no colony (0 spools) is not a tolerance.
+		_climate(farm, 0.0)
+		farm.update_quests(none, false)
+		if "tolerance" in farm.quest_state[QUEST_ID]["steps_done"]:
+			return "No spools: tolerance must not complete."
+		farm.update_quests(none, false)
+		if "tolerance" in farm.quest_state[QUEST_ID]["steps_done"] or farm.larder_colony_in_tolerance():
+			return "With 0 spools tolerance must not complete."
 		for i: int in 5:
 			farm._add_spool(SPECIES, false)
 		_climate(farm, 5.0)
@@ -297,6 +338,97 @@ func test_the_quest_steps_advance_with_the_colony_the_crate_and_the_trip() -> St
 	)
 
 
+func test_data_problem_refuses_bad_larder_steps() -> String:
+	var base: Dictionary = {}
+	for row: Dictionary in QuestEngine.quests():
+		if str(row["id"]) == QUEST_ID:
+			base = row
+	for step_id: String in ["tolerance", "crate"]:
+		var bads: Array = [{ "species": "no_such_spider" }, { "species": 3 }] if step_id == "tolerance" else [{ "is": [] }, { "is": "sealed" }, { "is": [3] }, { "is": ["lost"] }, { "is": null }]
+		for bad: Dictionary in bads:
+			var quest: Dictionary = base.duplicate(true)
+			for step: Dictionary in quest["steps"]:
+				if str(step["id"]) == step_id:
+					step.merge(bad, true)
+			if QuestEngine.data_problem(quest) == "":
+				return "Step '%s' with %s must be a data problem." % [step_id, bad]
+		var gone: Dictionary = base.duplicate(true)
+		for step: Dictionary in gone["steps"]:
+			if str(step["id"]) == step_id:
+				step.erase("species" if step_id == "tolerance" else "is")
+		if QuestEngine.data_problem(gone) == "":
+			return "Step '%s' without its field must be a data problem." % step_id
+	return ""
+
+
+func test_the_checks_answer_on_a_synced_guest() -> String:
+	return _with_farm(func(host: GameStateScript, commands: Node) -> String:
+		_colony(host)
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(FarmSync.capture(host), guest)
+		var present: Array[String] = [HOST]
+		var tolerance: Dictionary = { "check": "colony_in_tolerance", "species": String(SPECIES) }
+		var crated: Dictionary = { "check": "larder_crate", "is": ["sealed", "at_dock"] }
+		if problem == "" and (QuestEngine.check_value(guest, tolerance, present) != 1 or QuestEngine.check_value(guest, crated, present) != 0):
+			problem = "A synced guest sees the colony in tolerance and no crate yet."
+		FarmCommands.guest = false
+		if problem == "" and commands.execute(HOST, &"larder_crate", []) != "":
+			problem = "Setup: the crate must seal."
+		if problem == "":
+			FarmCommands.guest = true
+			problem = FarmSync.update(FarmSync.capture(host), guest)
+			if problem == "" and QuestEngine.check_value(guest, crated, present) != 1:
+				problem = "A synced guest sees the sealed crate."
+		FarmCommands.guest = false
+		guest.free()
+		return problem
+	)
+
+
+func test_larder_crate_works_from_the_dome() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		_colony(farm)
+		farm._set_place(HOST, ZonePresence.DOME, 0)
+		if commands.execute(HOST, &"larder_crate", []) != "":
+			return "Lin seals the crate for a player in the dome."
+		return ""
+	)
+
+
+func test_the_bench_button_follows_the_quest_and_the_crate() -> String:
+	var held_state: Dictionary = GameState.larder_state.duplicate(true)
+	var held_quests: Dictionary = GameState.quest_state.duplicate(true)
+	GameState.larder_state = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0 }
+	GameState.quest_state.erase(QUEST_ID)
+	var bench: CalBenchUI = BENCH_SCENE.instantiate() as CalBenchUI
+	(Engine.get_main_loop() as SceneTree).root.add_child(bench)
+	bench.open(GameState.STEERING_ID)
+	var problem: String = ""
+	if bench._larder_crate_button.visible:
+		problem = "No quest, no crate button."
+	GameState.quest_state[QUEST_ID] = { "accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+	bench._show_larder_crate()
+	if problem == "" and not bench._larder_crate_button.visible:
+		problem = "With the quest on the books and no crate, the button shows."
+	bench._larder_busy = true
+	bench._show_larder_crate()
+	if problem == "" and not bench._larder_crate_button.disabled:
+		problem = "The button stays disabled while the request is in flight."
+	bench._larder_busy = false
+	GameState.larder_state["crate"] = "sealed"
+	GameState.larder_state["crate_count"] = 6
+	bench._show_larder_crate()
+	if problem == "" and bench._larder_crate_button.visible:
+		problem = "A crated colony hides the button."
+	bench.get_parent().remove_child(bench)
+	bench.free()
+	GameState.larder_state = held_state
+	GameState.quest_state = held_quests
+	return problem
+
+
 # --- The species ------------------------------------------------------------------
 
 func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_numbers() -> String:
@@ -307,7 +439,7 @@ func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_number
 	if float(rec["temp_tolerance_c"]) <= 0.0 or float(rec["humidity_tolerance_pct"]) <= 0.0:
 		return "The tolerances are a band, above zero."
 	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
-		_climate(farm, 0.0)
+		_colony(farm)
 		if not farm.larder_colony_in_tolerance() or farm.enclosure_pause_reason(String(SPECIES)) != "":
 			return "A dome at its set point is in tolerance: '%s'." % farm.enclosure_pause_reason(String(SPECIES))
 		_climate(farm, float(rec["humidity_tolerance_pct"]) + 0.5)
@@ -318,3 +450,13 @@ func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_number
 			return "Species with unset numbers still hold their molt."
 		return ""
 	)
+
+
+## Lin's lines in the phone log. Quest steps post their own lines on the same change, so the last line
+## need not be Lin's.
+func _lin_lines(farm: GameStateScript) -> int:
+	var n: int = 0
+	for line: Variant in farm.phone_log:
+		if str(line).begins_with("LIN:"):
+			n += 1
+	return n
