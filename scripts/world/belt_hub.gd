@@ -23,6 +23,7 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Dock": Vector3(-14.0, 0.0, 1.0),
 	"Hatch": Vector3(6.0, 0.0, 4.0), # [PLACEHOLDER]
 	"Shop": Vector3(3.0, 0.0, -6.0), # [PLACEHOLDER]
+	"Can": Vector3(0.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54)
 }
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
@@ -133,6 +134,7 @@ func _build_world() -> void:
 	dock_click.clicked.connect(_on_dock)
 	_build_hatch()
 	_build_shop()
+	_build_can()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
@@ -171,6 +173,27 @@ func _build_shop() -> void:
 		click.clicked.connect(_on_shop.bind(id))
 		_shop_clicks[id] = click
 	GameState.loadouts_changed.connect(_refresh_shop)
+
+
+## The sealed can (slice 54): a squat tin drum on a plinth with a warm window. One spider a day.
+func _build_can() -> void:
+	var at: Vector3 = BELT_SPOTS["Can"]
+	add_child(_part("CanPlinth", at + Vector3(0.0, 0.25, 0.0), Vector3(2.2, 0.5, 2.2), DECK_ROCK_DARK, true)) # [PLACEHOLDER]
+	add_child(_part("CanBody", at + Vector3(0.0, 1.2, 0.0), Vector3(1.6, 1.4, 1.6), HULL_WING, true))
+	add_child(_part("CanWindow", at + Vector3(0.0, 1.3, 0.85), Vector3(0.8, 0.5, 0.1), MoonLook.WINDOW_GLOW))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.2, 0.0), Vector3(2.0, 1.6, 2.0), Shuttle.text("belt_can_hint"))
+	click.name = "CanClick"
+	click.clicked.connect(_on_can)
+
+
+func _on_can() -> void:
+	if _busy or _leaving or not _near("Can"):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"catch_belt_spider", [])
+	_busy = false
+	if is_inside_tree():
+		_toast(problem if problem != "" else Shuttle.text("belt_can_caught"))
 
 
 func _refresh_shop() -> void:
