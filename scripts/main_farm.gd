@@ -131,6 +131,7 @@ const VERB_OLYMPUS_CLIMB: String = "Take the climb track"
 const VERB_POLAR_TRACK: String = "Take the polar track"
 const VERB_TRADE: String = "Trade with Bram"
 const VERB_TERMINAL: String = "Open terminal"
+const VERB_LARDER_HARVEST: String = "Collect Larder harvest"
 const VERB_ROVER: String = "Get in rover"
 const VERB_HOP_OFF: String = "Hop off"
 ## [PLACEHOLDER] Height above a spot's ground the prompt floats at, metres.
@@ -333,6 +334,8 @@ func _setup_hint_and_prompt() -> void:
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
 	if _terminal_in_reach():
+		if GameState.larder_harvest_waiting():
+			return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 		return {"at": _landing.terminal_click.global_position, "verb": VerbPrompt.verb_of(_landing.terminal_click), "action": &"interact"}
 	var animal: Dictionary = _animal_in_reach()
 	if not animal.is_empty():
@@ -927,6 +930,8 @@ func _input(event: InputEvent) -> void:
 func _terminal_prompt() -> String:
 	if not _terminal_in_reach():
 		return ""
+	if GameState.larder_harvest_waiting():
+		return "Larder harvest crate: press %s." % Controls.prompt(&"interact")
 	return "Shuttle terminal: press %s." % Controls.prompt(&"interact")
 
 
@@ -942,6 +947,12 @@ func _open_shuttle_terminal() -> void:
 		_shuttle_ui.open()
 	else:
 		_hud.push_log("SHUTTLE TERMINAL: " + Shuttle.text("far_text"))
+
+
+func _collect_larder_harvest() -> void:
+	var problem: String = str(await FarmCommands.request(&"larder_harvest"))
+	if is_inside_tree() and problem != "":
+		_hud.push_log("LARDER: " + problem)
 
 
 func _animal_in_reach() -> Dictionary:
@@ -1032,7 +1043,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# At the landing pad's terminal, on foot or in the rover: the same key as the
 		# dome's console, handled before the on-foot refusal below.
 		get_viewport().set_input_as_handled()
-		_open_shuttle_terminal()
+		if GameState.larder_harvest_waiting():
+			_collect_larder_harvest()
+		else:
+			_open_shuttle_terminal()
 	elif event.is_action_pressed(&"interact") and not _animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_interact_animal(_animal_in_reach())

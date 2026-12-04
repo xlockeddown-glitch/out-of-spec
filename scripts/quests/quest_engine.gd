@@ -114,7 +114,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "caught_species"]
+const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -771,6 +771,10 @@ static func data_problem(quest: Dictionary) -> String:
 			for crate_state: Variant in crate_is:
 				if not crate_state is String or not str(crate_state) in GameState.LARDER_CRATES:
 					return "step '%s' checks the Larder crate for unknown state '%s'." % [id, crate_state]
+		if str(step.get("check", "")) == "larder_stage_at_least":
+			var target_stage: Variant = step.get("at_least")
+			if not (target_stage is int or target_stage is float) or int(target_stage) < 1 or int(target_stage) > GameState.LARDER_STAGE_MAX:
+				return "step '%s' checks Larder stage with an invalid 'at_least'." % id
 		if str(step.get("check", "")) == "silk_stock":
 			if not step.get("species") is String or step["species"] == "":
 				return "step '%s' checks silk stock and names no species." % id
@@ -1167,6 +1171,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			# `is`: the crate states that count (GameState.LARDER_CRATES).
 			var wanted_crate: Variant = step.get("is", [])
 			return int(str(farm.larder_state.get("crate", "none")) in (wanted_crate if wanted_crate is Array else [wanted_crate]))
+		"larder_stage_at_least":
+			return int(farm.larder_state.get("stage", 0))
 	return 0
 
 

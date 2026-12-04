@@ -127,7 +127,7 @@ Small slices. Each leaves the game playable.
 
 1. **Slice 44, the quest shell and the sync (no new zone).** `larder` quest in `data/quests.json` with steps that reuse existing checks (colony size, shuttle trip). `larder_state` (stage, crate, `calibrated`), `larder_dict_problem`, the sealed-crate state and its host commands (for example `larder_crate`), the `FarmSync.SHOWN_BY` entry, and the `CoopSession.PROTOCOL` bump 60 to 61, all in this slice so guests never see a half-synced state. Phone lines. A test that an old save loads. If Question 7 is a, flip `built: true` on the `larder` gate here; if 7 is c, leave it `built: false`. If Question 9 is a, this slice also fills the species climate numbers in `data/tarantula_species.json` [PLACEHOLDER]; if 9 is b, it does not.
 2. **Slice 45, the wing (built as slice 63).** The Larder wing scene past deck 1, the sealed bulkhead, the dock, the three calibrations, the release interact, and the host commands for them (they use the state and sync from slice 44). New entries in `FarmCommands.ACTIONS` change the wire protocol, so this slice bumps `CoopSession.PROTOCOL` again (76 to 77 in slice 63).
-3. **Slice 46, the harvest and the export.** The harvest crate at the pad, the first-export sale, the Project Sunsetting call. If Question 3 picks a Phobos camp, that camp is its own slice before 45.
+3. **Slice 46, the harvest and the export (built as slice 64).** The harvest crate at the pad, the first-export sale, the Project Sunsetting call. If Question 3 picks a Phobos camp, that camp is its own slice before 45.
 
 Each slice follows the `oos-slice` pipeline. [ASSUMPTION] No new art is needed in slice 44.
 

@@ -72,7 +72,7 @@ const SHOWN_BY: Dictionary = {
 	&"larder_changed": ["larder_state"],
 }
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],

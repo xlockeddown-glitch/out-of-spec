@@ -37,6 +37,10 @@ const GANTRY_BEAM_M: float = 0.35
 const SPOT_CLEAR_M: float = 1.0
 const LAMP_CLEAR_M: float = 1.0
 const HINT: String = "Shuttle terminal: launch windows and day trips"
+## Where the Larder harvest crate lands when due: beside the terminal, off the slab and walk/drive path [PLACEHOLDER].
+const CRATE_AT := Vector2(9.2, 100.5)
+const CRATE_MODEL_PATH: String = "res://assets/voxels/harvest_crate.glb"
+const CRATE_MODEL_SCALE: float = 0.1
 
 static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
@@ -52,6 +56,7 @@ var _click_shape: CollisionShape3D
 var _slab: MeshInstance3D
 var _gantry: Node3D
 var _terminal: Node3D
+var _larder_crate: ModelSlot
 var _lit: bool = false
 var _unlit_material: StandardMaterial3D
 var _lit_material: StandardMaterial3D
@@ -151,6 +156,8 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(refresh)
 	GameState.terrain_changed.connect(_on_terrain_changed)
 	GameState.stone_changed.connect(_on_stone_changed)
+	GameState.larder_changed.connect(refresh_larder)
+	GameClock.day_started.connect(_on_day_started)
 
 
 func _on_audit_completed(_report: Dictionary) -> void:
@@ -333,6 +340,13 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_terminal.add_child(terminal_click)
 	_terminal.position = Vector3(TERMINAL_AT.x, 0.0, TERMINAL_AT.y)
 	add_child(_terminal)
+	_larder_crate = ModelSlot.new()
+	_larder_crate.name = "LarderHarvestCrate"
+	_larder_crate.model_path = CRATE_MODEL_PATH
+	_larder_crate.model_scale = CRATE_MODEL_SCALE
+	_larder_crate.position = Vector3(CRATE_AT.x, 0.0, CRATE_AT.y)
+	_larder_crate.visible = false
+	add_child(_larder_crate)
 	settle(dug)
 	refresh()
 
@@ -364,6 +378,8 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 	_screen.position.y = terminal_top - 0.4
 	(_click_shape.shape as BoxShape3D).size.y = terminal_top - terminal_foot
 	_click_shape.position.y = (terminal_top + terminal_foot) * 0.5
+	if _larder_crate != null:
+		_larder_crate.position = Vector3(CRATE_AT.x, Terrain.height(CRATE_AT, dug), CRATE_AT.y)
 
 
 ## Stretches a box post to reach from `foot` to `top`.
@@ -372,11 +388,26 @@ func _seat(post: MeshInstance3D, foot: float, top: float, width: float, depth: f
 	post.position.y = (top + foot) * 0.5
 
 
-## Lights the pad when the Landing Field is open, dark otherwise.
+## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.
 func refresh() -> void:
 	_lit = BiomeData.is_open(BIOME, GameState.lab_level(), GameState.audit_log.size())
 	for head: MeshInstance3D in _lights:
 		head.material_override = _lit_material if _lit else _unlit_material
+	refresh_larder()
+
+
+func _on_day_started(_day: int) -> void:
+	refresh_larder()
+
+
+## Shows the Larder harvest crate at the pad while the first harvest is due and waiting.
+func refresh_larder() -> void:
+	if _larder_crate != null:
+		_larder_crate.visible = GameState.larder_harvest_waiting()
+
+
+func larder_crate_position() -> Vector3:
+	return _larder_crate.global_position if _larder_crate != null else Vector3(CRATE_AT.x, 0.0, CRATE_AT.y)
 
 
 ## Whether the pad's lights are lit right now.
