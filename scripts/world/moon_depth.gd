@@ -1,0 +1,119 @@
+class_name MoonDepth
+extends RefCounted
+## The Outer Moons' depths 1 to 4 (docs/design/belt_and_outer_moons.md section 5.3, slice 58). Depth 1
+## is the surface (the highest dose, DoseRules.RATE_PER_DAY) and the dose falls with each step down.
+## Depths 5 and 6, the lift and the hard gate are a later slice. Pure rules, nothing stored here:
+## the layout is a function of the seed and the day (the same integer stream as every other depth),
+## `moon_finds_taken` is the one saved record (the same { "day", "ids" } as the belt's), and the cold
+## is the shared `cold_since` stamp read through ZoneExposure. All tuning and text are [PLACEHOLDER].
+
+const ZONE: String = Shuttle.OUTER_MOONS
+const MAX_DEPTH: int = 4 # [PLACEHOLDER] 5 and 6 come with the lift and the hard gate
+const FINDS_PER_DEPTH: int = 2 # [PLACEHOLDER]
+## Which find (by index) sits at the head of the slope; the others are on the flat.
+const SLICK_FIND: int = 1
+## Find kinds by index, from section 5.7: salts on the flat, a deep find above the slope.
+const KINDS: Array[String] = ["frost_salt", "ice_core"]
+## Where the depth's hatches stand in the scene (up at the near end, down at the far end).
+const HATCH_UP_AT := Vector3(-8.0, 0.0, 0.0)
+const HATCH_DOWN_AT := Vector3(8.0, 0.0, 0.0)
+## The slope's foot and head are this far apart along z (m).
+const SLOPE_LENGTH_M: float = 6.0
+
+
+## The depth `depth` on `day`: { "depth", "day", "foot", "head" (the slope, Vector3s), "finds": [ { "id",
+## "kind", "at", "slick" } ] }. Empty for a depth outside 1 to MAX_DEPTH.
+static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
+	if depth < 1 or depth > MAX_DEPTH:
+		return {}
+	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
+	var side: float = float(ZoneDepth.draw(base, 0, 7)) - 3.0
+	var foot := Vector3(side, 0.0, 3.0)
+	var head := Vector3(side, 0.0, 3.0 - SLOPE_LENGTH_M)
+	var finds: Array[Dictionary] = []
+	for index: int in FINDS_PER_DEPTH:
+		var at: Vector3 = head + Vector3(1.5, 0.0, 0.0)
+		if index != SLICK_FIND:
+			at = Vector3(float(ZoneDepth.draw(base, 1 + index, 9)) - 4.0, 0.0, 4.5 + float(ZoneDepth.draw(base, 10 + index, 3)))
+		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KINDS[index % KINDS.size()], "at": at, "slick": index == SLICK_FIND })
+	return { "depth": depth, "day": day, "foot": foot, "head": head, "finds": finds }
+
+
+static func reward_credits(depth: int) -> int:
+	return int(Shuttle.number("moon_find_credits", 12.0)) * depth
+
+
+# --- Slick ice ----------------------------------------------------------------------
+
+## Whether a climb to the head of the slope slides back to the foot: slick ice without cleats.
+static func slides(slick: bool, cleats: bool) -> bool:
+	return slick and not cleats
+
+
+## Game minutes a slide back costs (the climb again).
+static func slide_cost_min() -> int:
+	return maxi(int(Shuttle.number("moon_slide_min", 45.0)), 0)
+
+
+# --- Cold (the shared `cold_since` stamp, read through ZoneExposure) -------------------
+
+## The cold, 0 to 100 %, of a player who came down at stamp `since`, at `now`.
+## Slower than the Ice Caves': IceDepth.COLD_PER_HOUR is 10 an hour here it is 100 / moon_cold_hours.
+static func cold_used(since: float, now: float) -> float:
+	var hours: float = maxf(Shuttle.number("moon_cold_hours", 16.0), 0.01) # [PLACEHOLDER]
+	return clampf((now - since) * 24.0 / hours * 100.0, 0.0, 100.0)
+
+
+static func cold_is_out(used: float) -> bool:
+	return is_equal_approx(used, 100.0)
+
+
+static func within_grace(left: float, now: float) -> bool:
+	var grace: float = Shuttle.number("moon_cold_grace_hours", 1.0) # [PLACEHOLDER]
+	return now >= left and (now - left) * 24.0 <= grace
+
+
+static func cold_out_reply() -> String:
+	return Shuttle.text("moon_cold_out")
+
+
+static func dose_out_reply() -> String:
+	return Shuttle.text("moon_dose_out")
+
+
+## Why a heater cartridge can't be bought, or "". It is the Ice Caves' cartridge (IceDepth.HEATER_COST_CREDITS)
+## sold at the base's shop: the next descent starts warm.
+static func heater_problem(depth: int, credits: int) -> String:
+	if depth != 0:
+		return Shuttle.text("belt_gear_wrong")
+	if credits < IceDepth.HEATER_COST_CREDITS:
+		return Shuttle.text("belt_gear_short")
+	return ""
+
+
+# --- Finds taken ----------------------------------------------------------------------
+
+## Every find id the depths can hold, in order.
+static func find_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for depth: int in range(1, MAX_DEPTH + 1):
+		for index: int in FINDS_PER_DEPTH:
+			ids.append(ZoneDepth.find_id(index, depth))
+	return ids
+
+
+static func taken_problem(taken: Variant) -> String:
+	if not taken is Dictionary:
+		return "'moon_finds_taken' must be a dictionary."
+	if taken.is_empty():
+		return ""
+	var day: Variant = taken.get("day")
+	var ids: Variant = taken.get("ids")
+	if taken.size() != 2 or not day is int or day < 0 or not ids is Array:
+		return "'moon_finds_taken' is not a day and its taken finds."
+	var valid: Array[String] = find_ids()
+	for id: Variant in ids:
+		if not id is String or not valid.has(id):
+			return "'moon_finds_taken' holds a find id that is not valid or is repeated."
+		valid.erase(id)
+	return ""

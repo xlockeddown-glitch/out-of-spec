@@ -138,7 +138,7 @@
       "hazards": ["radiation", "cold", "long_trip"],
       "finds": ["tarantulas", "lost_standards"],
       "hub_scene": "res://scenes/moon_hub.tscn",
-      "entrance": "Frostline Base, the expedition hub (slice 56); the depths are not designed yet.",
+      "entrance": "Frostline Base, the expedition hub (slice 56); depths 1 to 4 sit below it (slice 58), 5 and 6 are not built yet.",
       "tarantula_hook": "A prestige tarantula [PLACEHOLDER].",
       "notes": "Hub built (slice 56); depths sketched only; Europa and Ganymede style ice."
     }

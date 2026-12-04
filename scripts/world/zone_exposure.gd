@@ -1,12 +1,12 @@
 class_name ZoneExposure
 extends RefCounted
 ## The zones that run on the shared exposure clock: GameState's `cold_since` stamps (saved and
-## synced) read as the Ice Caves' cold, Valles Marineris' thin air, the Olympus Mons caves' heat, the Polar Caps' cold or the belt claims' suit air.
+## synced) read as the Ice Caves' cold, Valles Marineris' thin air, the Olympus Mons caves' heat, the Polar Caps' cold, the belt claims' suit air or the Outer Moons' cold.
 ## One lookup per zone, from the one table below, instead of a branch per zone in the farm: the grace
 ## on leaving, the reading, whether a spent suit stops finds, the words, and the first long drive of
 ## the far sites. Every number is the zone's own (IceDepth, VallesDepth, OlympusDepth, PolarDepth, BeltDepth); nothing here is a number.
 
-const PLACES: Array[String] = [IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE, BeltDepth.ZONE]
+const PLACES: Array[String] = [IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE, BeltDepth.ZONE, MoonDepth.ZONE]
 ## The far sites: a first trip costs rover time, then fast travel is free.
 const FAR_SITES: Array[String] = [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 
@@ -23,6 +23,8 @@ static func _table() -> Dictionary:
 		_rows = {
 			BeltDepth.ZONE: { "grace": BeltDepth.within_grace, "used": BeltDepth.air_used, "blocks": true,
 				"is_out": BeltDepth.air_is_out, "out_reply": BeltDepth.air_out_reply },
+			MoonDepth.ZONE: { "grace": MoonDepth.within_grace, "used": MoonDepth.cold_used, "blocks": true,
+				"is_out": MoonDepth.cold_is_out, "out_reply": MoonDepth.cold_out_reply },
 			IceDepth.ZONE: { "grace": IceDepth.within_grace, "used": IceDepth.cold, "blocks": false },
 			VallesDepth.ZONE: { "grace": VallesDepth.within_grace, "used": VallesDepth.air_used, "blocks": true,
 				"is_out": VallesDepth.air_is_out, "out_reply": VallesDepth.air_out_reply,
