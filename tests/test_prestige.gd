@@ -315,5 +315,5 @@ func test_the_cell_display_hides_and_disables_its_click_until_owned() -> String:
 	return problem
 
 
-func test_the_protocol_is_73() -> String:
-	return "" if CoopSession.PROTOCOL == 73 else "PROTOCOL is %d, expected 73." % CoopSession.PROTOCOL
+func test_the_protocol_is_74() -> String:
+	return "" if CoopSession.PROTOCOL == 74 else "PROTOCOL is %d, expected 74." % CoopSession.PROTOCOL

@@ -3241,6 +3241,15 @@ The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in l
 Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Caves depth 2 (61) and Polar Caps (62) work was open. On merge `PROTOCOL` is 63, every test pin moved to 63, and `SAVED_LATER` keeps both `deep_ice_cores_held` and `rover_lent_from`.
 - **Slice 54: tin-can farm (`catch_belt_spider`, `belt_spider_day`).** Host-run, no arguments, at the belt hub (on a belt trip, depth 0); one Tin-Can Drifter a day for the farm. Species row `tin_can_drifter` copies `curlyhair`'s climate, silk and lag numbers (no stat edge); goes into a dome tank through `catch_species`, origin `belt_can` (`enclosure_origins` check extended). Once the farm holds it the can refuses and the day is not spent. `belt_spider_day` is saved (`SAVED_LATER`, default 0) and synced via `belt_spider_changed`. `CoopSession.PROTOCOL` 68 to 69.
 
+## 2026-12-04: Larder 1, quest shell and sync (slice 62)
+
+- **Colony proxy.** A colony is 6 whole Orbital Silk-Spinner spools (`GameState.LARDER_COLONY_SIZE`); the spool stock stands in for the animals until slice 63. Climate is judged by `enclosure_pause_reason`. Silk-Spinner set point 14 C, 45 % [PLACEHOLDER], tolerances unchanged.
+- **Crate keeps its own count (7a/8a).** `larder_crate` (host-run, no args, at the farm) seals `larder_state.crate = "sealed"`, `crate_count = 6`, and removes nothing from the farm. Lin logs it.
+- **`larder_state`** is in SAVED_LATER (old saves load the defaults), validated by `larder_dict_problem`, shown to guests by `FarmSync.SHOWN_BY[larder_changed]`. SaveGame.VERSION stays 1. `CoopSession.PROTOCOL` 73 -> 74.
+- **Quest `larder`** (Odalys, farm scope, lab gate soft warning): colony, tolerance, crate, fly (`reached_phobos` counter), dock. The `dock` step needs `crate` at_dock, which only slice 63 sets, so the quest cannot finish yet. Reward 13840 lab XP, 1500 credits [PLACEHOLDER].
+- **Gate row** `larder` is `built: true` (soft warning only). The Larder has no zone XP (zones.md 10.2).
+- **Soft gate.** No lab-level lock: lab 60 only offers the quest. `larder_crate` and the bench button need Odalys's quest on the books (`GameState.larder_crate_open`), which is the story order (larder.md section 3 failure states). The tolerance check also needs the 6 spools held (the Silk-Spinner has no tank, so spools are the only colony sign).
+
 ## 2026-12-04: Quest log headed lists (slice 67)
 
 The open quests on the QUESTS view are the four headed lists of `quests_levels_story.md` section 5.5, in this order: STORY, LAB, PERSONAL, TODAY (daily asks). DONE and KEEPSAKES follow as before.

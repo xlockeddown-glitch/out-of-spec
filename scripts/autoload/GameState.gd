@@ -15,6 +15,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
+signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
@@ -311,6 +312,12 @@ var belt_spider_day: int = 0
 ## Whether the farm owns the prestige water triple-point cell (a display and plaque in the lab, no stat).
 ## Host-run (take_prestige_cell), saved, synced via prestige_changed. Never goes back to false.
 var prestige_cell_owned: bool = false
+## The Larder beat (docs/design/larder.md section 7, slice 62): stage (0 to LARDER_STAGE_MAX), crate (one of
+## LARDER_CRATES), crate_count (the colony the sealed crate holds: its own count, kept apart from the
+## farm's colony, so sealing removes nothing from the farm), calibrated (Larder instrument ids done),
+## released_day (-1 until the colony is released) and harvests_taken. Host-run, saved (SAVED_LATER, so an
+## old save loads these defaults), shown to guests by larder_changed. Never a pack item.
+var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0 }
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1010,7 +1017,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1250,6 +1257,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return stray_problem
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
+	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
+		return larder_dict_problem(data["larder_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -1595,6 +1604,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	enclosures_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
+	larder_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -11970,4 +11980,108 @@ func _repair_belt_station(who: String) -> String:
 	lifts_repaired[BeltDepth.ZONE] = [BeltHazards.STATION_DEPTH]
 	lifts_changed.emit()
 	post_phone(Shuttle.text("belt_station_done"))
+	return ""
+
+
+# --- The Larder (docs/design/larder.md, slice 62) --------------------------------
+
+## The colony the Larder asks for: this many whole Orbital Silk-Spinner spools in stock
+## [PLACEHOLDER]. The game keeps no per-animal count, so the stock of whole spools stands in for
+## the colony's size. The sealed crate records the same number as its own count (Ryan, question 8a).
+const LARDER_COLONY_SIZE: int = 6
+const LARDER_SPECIES: StringName = &"orbital_silk_spinner"
+const QUEST_LARDER: String = "larder"
+## The crate's states: none, sealed at the farm, unloaded at the Larder dock, consumed by the release.
+const LARDER_CRATES: Array[String] = ["none", "sealed", "at_dock", "consumed"]
+## The instruments the Larder's beds are calibrated with (slice 63) [PLACEHOLDER].
+const LARDER_INSTRUMENTS: Array[String] = ["gauge", "thermometer", "scale"]
+## stage: 0 none, 1 colony raised, 2 crate sealed, 3 wing open and crate at dock, 4 calibrated,
+## 5 released and crate consumed, 6 harvested, 7 exported.
+const LARDER_STAGE_MAX: int = 7
+const LARDER_COUNT_MAX: int = 64
+const LARDER_HARVESTS_MAX: int = 1000000
+
+
+## Why `raw` is not a larder_state, or "".
+func larder_dict_problem(raw: Variant) -> String:
+	if not raw is Dictionary:
+		return "'larder_state' is not a dictionary."
+	var state: Dictionary = raw
+	if state.size() != 6:
+		return "'larder_state' has the wrong keys."
+	for key: String in ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]:
+		if not state.has(key):
+			return "'larder_state' has the wrong keys."
+	for key: String in ["stage", "crate_count", "released_day", "harvests_taken"]:
+		if typeof(state[key]) != TYPE_INT:
+			return "'larder_state' %s is not a whole number." % key
+	if int(state["stage"]) < 0 or int(state["stage"]) > LARDER_STAGE_MAX:
+		return "'larder_state' stage is out of range."
+	if not state["crate"] is String or not str(state["crate"]) in LARDER_CRATES:
+		return "'larder_state' crate is not a crate state."
+	if int(state["crate_count"]) < 0 or int(state["crate_count"]) > LARDER_COUNT_MAX:
+		return "'larder_state' crate_count is out of range."
+	if (str(state["crate"]) == "none") != (int(state["crate_count"]) == 0) and str(state["crate"]) != "consumed":
+		return "'larder_state' crate and crate_count disagree."
+	if int(state["released_day"]) < -1 or int(state["released_day"]) > BELT_SPIDER_DAY_MAX:
+		return "'larder_state' released_day is not a day."
+	if int(state["harvests_taken"]) < 0 or int(state["harvests_taken"]) > LARDER_HARVESTS_MAX:
+		return "'larder_state' harvests_taken is out of range."
+	if not state["calibrated"] is Array:
+		return "'larder_state' calibrated is not a list."
+	var seen: Array[String] = []
+	for id: Variant in state["calibrated"]:
+		if not id is String or not str(id) in LARDER_INSTRUMENTS or str(id) in seen:
+			return "'larder_state' calibrated holds an instrument it should not."
+		seen.append(str(id))
+	return ""
+
+
+## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
+## errors within its tolerances (enclosure_pause_reason), which needs the set point to be in the data.
+func larder_colony_in_tolerance(species_id: StringName = LARDER_SPECIES) -> bool:
+	return larder_colony_held(species_id) and enclosure_pause_reason(String(species_id)) == ""
+
+
+## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The Silk-Spinner is not
+## a catchable tank species, so the spools are the only sign of a colony.)
+func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
+	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
+
+
+## True once Odalys's `larder` quest is on this farm's books (offered at lab level 60, accepted at once):
+## the soft gate. Only then can Lin seal a crate (larder.md section 3). The bench button follows it.
+func larder_crate_open() -> bool:
+	return quest_state.get(QUEST_LARDER, null) is Dictionary
+
+
+## Host: Lin seals the colony and the substrate pallet into the Larder crate. `player_id` is filled in
+## from the connection (FarmCommands). The farm must hold LARDER_COLONY_SIZE whole Silk-Spinner spools
+## and its climate must be inside the species' band. The crate keeps its own count (the colony's size at
+## sealing) and takes nothing out of the farm's stock: one crate holds the colony, the farm keeps
+## its own. One crate at a time. The crate is farm state, never a pack item. Returns "" or why not.
+func larder_crate(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host seals the crate."
+	var who: String = _player(player_id)
+	if place_of(who) not in [ZonePresence.FARM, ZonePresence.DOME]:
+		return "Lin seals crates at the farm."
+	if not larder_crate_open():
+		return "Odalys has not asked for a colony yet."
+	var crate: String = str(larder_state.get("crate", "none"))
+	if crate == "consumed":
+		return "The Larder already has its colony."
+	if crate != "none":
+		return "The colony is already crated."
+	var held: int = whole_spools_of(LARDER_SPECIES)
+	if held < LARDER_COLONY_SIZE:
+		return "Lin needs %d Orbital Silk-Spinner spools to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
+	var why: String = enclosure_pause_reason(String(LARDER_SPECIES))
+	if why != "":
+		return "Lin will not crate a colony outside its climate band: %s." % why
+	larder_state["crate"] = "sealed"
+	larder_state["crate_count"] = LARDER_COLONY_SIZE
+	larder_state["stage"] = maxi(int(larder_state["stage"]), 2)
+	post_phone("LIN: Colony crated and sealed with the substrate pallet. It stays at the farm until you fly it to Phobos.")
+	larder_changed.emit()
 	return ""

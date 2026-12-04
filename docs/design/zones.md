@@ -326,6 +326,8 @@ Using the four kinds (story, lab, personal, daily) from `quests_levels_story.md`
 | **Personal** | A favor or a challenge for one player: catch a tarantula, reach a depth, find a block. Personal XP, quest points, keepsakes. |
 | **Daily** | A small ask per zone per day: "bring back 3 vent samples" [PLACEHOLDER]. |
 
+**Bands for the two deep places (slice 62).** Phobos deep station takes the Phobos band (21 to 40, `zones.json`). The Larder is not a zone: it is a lab-level area at lab level 60 (`larder.md` section 2), so it follows the lab level, not the Phobos band, and gives **no zone XP**. Its quest (`larder`) is a lab quest paying lab XP (about one level at 60) and credits [PLACEHOLDER]. The band table above is unchanged.
+
 ### 10.3 Example quests per band [PLACEHOLDER names and numbers]
 
 | Band | Kind | Example | Giver | Reward |

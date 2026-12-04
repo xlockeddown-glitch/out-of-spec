@@ -509,6 +509,30 @@
       "rewards": { "credits": 500, "lab_xp": 1000, "phone": "npcs/odalys/quests/gossamer_link_done" }
     },
     {
+      "id": "larder",
+      "kind": "lab",
+      "giver": "odalys",
+      "title": "The Larder",
+      "scope": "farm",
+      "gates": { "lab_gate": "larder" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/odalys/quests/larder_offer",
+      "_note": "[PLACEHOLDER] Slice 62 shell. The last step needs the Larder wing (slice 63), so the quest cannot finish yet; credits and the 13840 lab XP (larder.md Q5a, about one level at 60) pay on completion.",
+      "steps": [
+        { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools: the colony Lin will crate.",
+          "check": "silk_stock", "species": "orbital_silk_spinner", "at_least": 6 },
+        { "id": "tolerance", "text": "Keep the Orbital Silk-Spinner colony inside its climate band (14 C, 45 % relative humidity).",
+          "check": "colony_in_tolerance", "species": "orbital_silk_spinner" },
+        { "id": "crate", "text": "Have Lin seal the colony and the substrate pallet in a crate (the crate command).",
+          "check": "larder_crate", "is": ["sealed", "at_dock", "consumed"] },
+        { "id": "fly", "text": "Take the shuttle to Phobos.",
+          "check": "counter", "counter": "reached_phobos", "at_least": 1 },
+        { "id": "dock", "text": "Unload the crate at the Larder dock on Phobos (the wing opens in a later update).",
+          "check": "larder_crate", "is": ["at_dock", "consumed"] }
+      ],
+      "rewards": { "credits": 1500, "lab_xp": 13840, "phone": "npcs/odalys/quests/larder_done" }
+    },
+    {
       "id": "master_audit",
       "kind": "lab",
       "giver": "oirm",
