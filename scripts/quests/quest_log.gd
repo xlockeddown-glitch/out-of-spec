@@ -11,6 +11,8 @@ extends RefCounted
 
 ## The order of the list: by kind, then as the data file has them.
 const KIND_ORDER: Array[String] = ["story", "lab", "personal", "daily"]
+## [PLACEHOLDER] The headings of the four lists (section 5.5), by kind.
+const SECTION_TITLES: Dictionary = { "story": "STORY", "lab": "LAB", "personal": "PERSONAL", "daily": "TODAY" }
 const OPEN: String = "open"
 const DONE: String = "done"
 ## A step's `count_from` the view can show, and the key of `kept` it is read from.
@@ -70,6 +72,32 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			row["need"] = count[1]
 			open.append(row)
 	return { OPEN: open, DONE: done }
+
+
+## The open rows as the view lists them: { "pinned": the pinned row or {},
+## "sections": [{ "key", "title", "rows" }] } with the sections in KIND_ORDER
+## (STORY, LAB, PERSONAL, TODAY), the rows in the order given, and a section with
+## no row left out. The pinned row (when it is among `open_rows`) is taken out of
+## its section and returned apart: the view puts it first, above the headings
+## [ASSUMPTION]. Pure: the same rows give the same sections for a guest.
+static func sections(open_rows: Array, pinned_id: String = "") -> Dictionary:
+	var pinned: Dictionary = {}
+	var by_kind: Dictionary = {}
+	for row: Variant in open_rows:
+		if not row is Dictionary:
+			continue
+		if pinned_id != "" and str(row.get("id", "")) == pinned_id and pinned.is_empty():
+			pinned = row
+			continue
+		var kind: String = str(row.get("kind", ""))
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+		(by_kind[kind] as Array).append(row)
+	var out: Array[Dictionary] = []
+	for kind: String in KIND_ORDER:
+		if by_kind.has(kind):
+			out.append({ "key": kind, "title": SECTION_TITLES[kind], "rows": by_kind[kind] })
+	return { "pinned": pinned, "sections": out }
 
 
 ## The latest day a daily ask in `own_state` was accepted, or -1 with none.

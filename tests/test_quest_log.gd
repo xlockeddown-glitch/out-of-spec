@@ -52,6 +52,61 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	return ""
 
 
+func _grouping_lists() -> Dictionary:
+	var quests: Array = [
+		_quest("ask_q", "daily", "player", [_step("a")]),
+		_quest("own_q", "personal", "player", [_step("a")]),
+		_quest("lab_q", "lab", "farm", [_step("a")]),
+		_quest("story_q", "story", "farm", [_step("a")]),
+		_quest("story_2", "story", "farm", [_step("a")]),
+	]
+	var farm_state: Dictionary = { "lab_q": _entry(), "story_q": _entry(), "story_2": _entry() }
+	var own_state: Dictionary = { "own_q": _entry(), "ask_q": _entry([], -1, {}, 4) }
+	return QuestLog.build(quests, farm_state, own_state)
+
+
+func test_sections_are_story_lab_personal_today_in_order() -> String:
+	var grouped: Dictionary = QuestLog.sections(_grouping_lists()[QuestLog.OPEN])
+	var sections: Array = grouped["sections"]
+	var titles: Array = sections.map(func(s: Dictionary) -> String: return s["title"])
+	if titles != ["STORY", "LAB", "PERSONAL", "TODAY"]:
+		return "Got %s" % [titles]
+	if _ids(sections[0]["rows"]) != ["story_q", "story_2"] or _ids(sections[2]["rows"]) != ["own_q"] or _ids(sections[3]["rows"]) != ["ask_q"]:
+		return "Rows under their headings: %s" % [sections]
+	return "" if (grouped["pinned"] as Dictionary).is_empty() else "No pin, nothing pinned."
+
+
+func test_empty_sections_are_left_out() -> String:
+	var rows: Array = (_grouping_lists()[QuestLog.OPEN] as Array).filter(func(r: Dictionary) -> bool: return r["kind"] in ["lab", "daily"])
+	var titles: Array = (QuestLog.sections(rows)["sections"] as Array).map(func(s: Dictionary) -> String: return s["title"])
+	if titles != ["LAB", "TODAY"]:
+		return "Got %s" % [titles]
+	return "" if (QuestLog.sections([])["sections"] as Array).is_empty() else "Nothing open, no heading."
+
+
+func test_the_pinned_row_is_apart_and_not_listed_twice() -> String:
+	var open: Array = _grouping_lists()[QuestLog.OPEN]
+	var grouped: Dictionary = QuestLog.sections(open, "lab_q")
+	if str((grouped["pinned"] as Dictionary).get("id", "")) != "lab_q":
+		return "Got %s" % [grouped["pinned"]]
+	var titles: Array = (grouped["sections"] as Array).map(func(s: Dictionary) -> String: return s["title"])
+	if titles != ["STORY", "PERSONAL", "TODAY"]:
+		return "A section whose only quest is pinned has no heading: %s" % [titles]
+	var all_ids: Array = []
+	for section: Dictionary in grouped["sections"]:
+		all_ids.append_array(_ids(section["rows"]))
+	if all_ids.size() != open.size() - 1 or "lab_q" in all_ids:
+		return "Pinned row listed twice: %s" % [all_ids]
+	var unknown: Dictionary = QuestLog.sections(open, "no_such")
+	return "" if (unknown["pinned"] as Dictionary).is_empty() and (unknown["sections"] as Array).size() == 4 else "An unknown pin changes nothing."
+
+
+func test_a_guest_builds_the_same_sections() -> String:
+	var open: Array = _grouping_lists()[QuestLog.OPEN]
+	var copy: Array = open.duplicate(true)
+	return "" if QuestLog.sections(open, "story_2") == QuestLog.sections(copy, "story_2") else "Same rows, same sections."
+
+
 func test_done_quests_are_listed_apart() -> String:
 	var closed_q: Dictionary = _quest("closed_q", "lab", "farm", [_step("a")])
 	closed_q["closed_when"] = { "check": "flag" }

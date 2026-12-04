@@ -269,6 +269,12 @@ func test_quests_ui_pin_ordering_tag_ui_accept_and_done_rewards() -> String:
 	elif cards[1].find_child("PinTag", true, false) != null:
 		problem = "Unpinned card must not have a PinTag chip."
 
+	# The headed lists: the pinned card is above them, so a heading shows only for the rest.
+	if problem == "":
+		var headings: Array[Node] = ui._rows.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Heading_"))
+		if headings.size() != 1:
+			problem = "One quest is left after the pin, so one heading: got %d." % headings.size()
+
 	# Verify scroll bar is always shown and theme has VScrollBar grabber style.
 	if problem == "":
 		var scroll := ui.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer

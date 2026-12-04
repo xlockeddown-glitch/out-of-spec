@@ -3240,3 +3240,17 @@ The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in l
 
 Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Caves depth 2 (61) and Polar Caps (62) work was open. On merge `PROTOCOL` is 63, every test pin moved to 63, and `SAVED_LATER` keeps both `deep_ice_cores_held` and `rover_lent_from`.
 - **Slice 54: tin-can farm (`catch_belt_spider`, `belt_spider_day`).** Host-run, no arguments, at the belt hub (on a belt trip, depth 0); one Tin-Can Drifter a day for the farm. Species row `tin_can_drifter` copies `curlyhair`'s climate, silk and lag numbers (no stat edge); goes into a dome tank through `catch_species`, origin `belt_can` (`enclosure_origins` check extended). Once the farm holds it the can refuses and the day is not spent. `belt_spider_day` is saved (`SAVED_LATER`, default 0) and synced via `belt_spider_changed`. `CoopSession.PROTOCOL` 68 to 69.
+
+## 2026-12-04: Quest log headed lists (slice 67)
+
+The open quests on the QUESTS view are the four headed lists of `quests_levels_story.md` section 5.5, in this order: STORY, LAB, PERSONAL, TODAY (daily asks). DONE and KEEPSAKES follow as before.
+
+- **Grouping is pure:** `QuestLog.sections(open_rows, pinned_id)` returns the pinned row and the sections (`key`, `title`, `rows`) in `KIND_ORDER`; `QuestsUI` only renders. `QuestLog.build` is unchanged, so a guest, who reads the host's state, gets the same sections.
+- **[PLACEHOLDER]** The heading words (`QuestLog.SECTION_TITLES`), drawn as dim 20 px labels like DONE and KEEPSAKES. No new colours, fonts or frames.
+- **[ASSUMPTION]** A heading with no open quest is left out. With nothing open the "No open quests..." line stays.
+- **[ASSUMPTION]** The pinned card stays first, above the headings, with its PINNED chip, and is not repeated in its section; a section whose only quest is pinned has no heading.
+- **Kept:** pin, focus restore across rebuilds, pad and keyboard walk, scroll bar, NEW tag, counts, reward text. Headings are not focus stops.
+- **Not built, waits on Ryan:** accepting a quest from the view. It needs an OFFERED state in `quest_state` / `player_quest_state` and a new host command `accept_quest` (`CoopSession.PROTOCOL` +1), because quests accept themselves when offered today.
+- **No save, data or network change.** `SaveGame.VERSION` and `CoopSession.PROTOCOL` stay as they are.
+- **Tests:** `tests/test_quest_log.gd` (section order, empty sections omitted, daily under TODAY, personal under PERSONAL, pin interplay, guest builds the same); `tests/test_quest_log_pin.gd` (heading count with a pin).
+
