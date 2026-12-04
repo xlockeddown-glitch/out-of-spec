@@ -77,13 +77,13 @@ func test_harvest_reach_is_the_crates_not_the_terminals() -> String:
 			return setup_err
 		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
 		# West of the terminal: inside its reach, outside the crate's (even with the host's slack).
-		_park_at(farm, HOST, Shuttle.TERMINAL_AT - Vector2(Shuttle.REACH_M, 0.0))
+		_park_at(farm, HOST, Shuttle.TERMINAL_AT - Vector2(0.99 * Shuttle.REACH_M, 0.0))
 		if not Shuttle.terminal_near(farm.standing_at(HOST)) or LarderWing.crate_near(farm.standing_at(HOST), Shuttle.HOST_SLACK_M):
 			return "Setup: the spot must be in terminal reach and out of crate reach."
 		if commands.execute(HOST, &"larder_harvest", []) == "" or int(farm.larder_state["stage"]) != 5:
 			return "Harvest must refuse at the terminal when out of crate reach."
 		# East of the crate: inside the crate's reach, outside the terminal's.
-		_park_at(farm, HOST, LarderWing.PAD_CRATE_AT + Vector2(Shuttle.REACH_M, 0.0))
+		_park_at(farm, HOST, LarderWing.PAD_CRATE_AT + Vector2(0.99 * Shuttle.REACH_M, 0.0))
 		if Shuttle.terminal_near(farm.standing_at(HOST)) or not LarderWing.crate_near(farm.standing_at(HOST)):
 			return "Setup: the spot must be in crate reach and out of terminal reach."
 		if commands.execute(HOST, &"larder_harvest", []) != "" or int(farm.larder_state["stage"]) != 6:
@@ -514,3 +514,40 @@ func test_landing_pad_crate_prop_follows_waiting_state() -> String:
 
 func test_the_protocol_is_78() -> String:
 	return "" if CoopSession.PROTOCOL == 78 else "PROTOCOL is %d, expected 78." % CoopSession.PROTOCOL
+
+
+## The complete_now fallback: the larder_export quest is not on the books (and, separately, the
+## larder quest is not marked done) at export time. The Sunsetting call still posts exactly once,
+## and no offer line follows the export.
+func test_export_delivers_sunsetting_once_when_the_quest_is_not_on_the_books() -> String:
+	for drop_larder: bool in [false, true]:
+		var problem: String = _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+			var setup_err: String = _release_larder(farm, commands)
+			if setup_err != "":
+				return setup_err
+			GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+			_park_at_pad(farm, HOST)
+			if commands.execute(HOST, &"larder_harvest", []) != "":
+				return "Setup: harvest."
+			farm.quest_state.erase(GameState.QUEST_LARDER_EXPORT)
+			if drop_larder:
+				farm.quest_state.erase("larder")
+			var offer: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_offer")
+			var offers_before: int = _lines_with(farm, offer)
+			_park_at_terminal(farm, HOST)
+			if commands.execute(HOST, &"larder_export", []) != "":
+				return "Export must succeed with the quest off the books (drop_larder=%s)." % drop_larder
+			var sunsetting: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_done")
+			if _lines_with(farm, sunsetting) != 1:
+				return "Sunsetting must post once (drop_larder=%s), got %d." % [drop_larder, _lines_with(farm, sunsetting)]
+			if _lines_with(farm, offer) != offers_before:
+				return "No offer line may follow the export (drop_larder=%s)." % drop_larder
+			farm.update_quests()
+			farm.update_quests()
+			if _lines_with(farm, sunsetting) != 1 or _lines_with(farm, offer) != offers_before:
+				return "Later quest passes must not repeat Sunsetting or offer the quest (drop_larder=%s)." % drop_larder
+			return ""
+		)
+		if problem != "":
+			return problem
+	return ""
