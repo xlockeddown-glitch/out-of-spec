@@ -2,6 +2,18 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-03: Belt hazards and gear (feat/belt-hazards)
+
+Slice 52 (belt and outer moons design §10 item 6 and §4.4). Every number, price, prop and line is a [PLACEHOLDER]. Copy is in `economy.json` under the `belt_gear_*`, `belt_float_*`, `belt_station_*` and `belt_debris_hit` entries.
+
+- The debris cycle is a function of the clock (`BeltHazards`): a pass crosses a claim every 180 game min and lasts 20, each claim 60 min after the one above. The host judges: each player in a claim (by the place they last reported) is hit once per pass at their claim, through `_judge_debris` on the clock tick, and a pass is never judged twice for a player. `_debris_judged` is not saved, so a reload may judge one pass again. A large clock jump counts every pass it crossed as one exposure each [ASSUMPTION].
+- A knock wears one pack instrument that is in service (`soil_probe`, `field_hanging_scale`; the pass picks which by a hash) by 0.25 of its MPE through `DriftingSensor.add_wear`. The bench decides what that means. The shelter-behind-a-rock mechanic of the design is not modelled.
+- The shielded bag stops a knock outright and cuts a fold's dose wear through `DoseRules.SHIELDED_BAG_FACTOR` (`GameState.bag_factor`, for slice 58). The anchor line caps a miss's clock cost at the first claim's. The suit clip refuses drops.
+- Only crystal ore floats (`drop_item`). Quest items, one-use rewards, keepsakes and gauge blocks never do, and the validator refuses them in a save. The client asks for the drop after an accepted miss when it has no clip; the host decides. Up to 24 floaters a day. A drop rests beside a grip the host picks. `fetch_floater` works from the claim it floats in. `floaters_today` is saved (SAVED_LATER, default `{}`), synced through `floaters_changed` and cleared at 06:00 on load, on save and at the day start.
+- Gear lives in the loadout entry (`gear`, a list of ids from `Loadout.GEAR_IDS`), so it is per player and old saves have none. `set_loadout` and `set_lab_coat_color` keep it; `loadout_of` is unchanged. The Belt outpost shop sells it for 10, 40 and 60 CR from the shared wallet (`buy_zone_gear`).
+- The tether station at claim 3 is that claim's lift: `repair_lift` at the belt costs 150 CR and 3 crystal ore and records depth 3 in `lifts_repaired`. `ZoneDepth.max_depth_of` now knows the belt so the record validates.
+- Protocol 67 -> 68: three commands (`drop_item`, `fetch_floater`, `buy_zone_gear`), one synced field (`floaters_today`).
+
 ## 2026-12-03: Belt claims (feat/belt-depths)
 
 Slice 51 (belt and outer moons design §10 item 5 and §§4.2–4.4, 4.7, 7–8). Every new tuning number, prop dimension, colour and player-facing line is a [PLACEHOLDER]. The new copy is in `economy.json` under the belt claim entries.

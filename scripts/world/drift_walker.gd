@@ -18,6 +18,8 @@ signal caught(index: int)
 var holds: Array[Vector3] = []
 ## The claim's depth, which sets what a miss costs.
 var depth: int = 1
+## True with an anchor line: a long coast costs no more than a short one (BeltHazards).
+var anchored: bool = false
 var mode: Mode = Mode.HELD
 var velocity: Vector3 = Vector3.ZERO
 ## Total game minutes lost to misses since this walker was made.
@@ -84,7 +86,7 @@ func tick(heading: Vector3, delta: float) -> void:
 func _check_missed() -> void:
 	if mode != Mode.DRIFTING or not DriftMotion.is_missed(position, velocity, holds, anchor):
 		return
-	var cost: int = DriftMotion.miss_cost_min(depth)
+	var cost: int = BeltHazards.miss_cost_min(depth, anchored)
 	time_lost_min += cost
 	misses += 1
 	# The tether is paid out from the handhold the walker pushed off from.

@@ -266,6 +266,13 @@ func add_usage(amount: float) -> void:
 		error += _sign * usage_drift_rate * amount
 
 
+## A knock or a dose of radiation: drift in the instrument's own direction of `share` of its MPE,
+## whatever the clock or the usage. Wear shows at the next check (BeltHazards, DoseRules.wear_from).
+func add_wear(share: float) -> void:
+	if is_finite(share) and share > 0.0:
+		error += _sign * mpe * share
+
+
 ## Zeroes the instrument against a reference whose own true error is
 ## `reference_error` (0.0 = a perfect reference). Returns the observed values,
 ## { "as_found": float, "as_left": float }: as-found is error - reference_error.

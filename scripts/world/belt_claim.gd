@@ -16,6 +16,9 @@ var _suit: WalkerModel
 var _claim: Node3D
 var _day: int
 var _samples: Dictionary[String, Clickable] = {}
+## The slice 52 targets: the drifting kit (rebuilt from the host's record), the station.
+var _floats: Array[Node] = []
+var _station: Clickable
 
 
 ## A refused belt report means this screen and the host disagree: take the host's depth.
@@ -91,10 +94,13 @@ func _build_walker() -> void:
 	add_child(camera)
 	camera.current = true
 	GameState.belt_finds_changed.connect(_show_samples)
+	GameState.floaters_changed.connect(_show_hazards)
+	GameState.lifts_changed.connect(_show_hazards)
 
 
 func _dress_walker() -> void:
 	_suit.set_loadout(GameState.loadout_of()["parts"])
+	drift.anchored = GameState.has_gear(BeltHazards.ANCHOR_LINE, GameState.local_player_id)  # the line caps a miss's cost
 
 
 func _build_claim(from_deeper: bool) -> void:
@@ -124,8 +130,18 @@ func _build_claim(from_deeper: bool) -> void:
 		var at: Vector3 = drift.holds[index] + Vector3(1.3, 0.25, 0.0)
 		_samples[id] = _add_target("Sample", at, Vector3(0.65, 0.5, 0.65), SAMPLE_COLOUR,
 			"belt_claim_take", _take_sample.bind(id, index))
+	_floats.clear()
+	_station = null
+	_add_target("Drop", drift.holds[0] + Vector3(-1.8, 0.45, 0.0), Vector3(0.7, 0.5, 0.7), HATCH_COLOUR,
+		"belt_drop_hint", _drop_ore.bind(0))
+	if local_depth == BeltHazards.STATION_DEPTH:
+		_station = _add_target("Station", drift.holds[last] + Vector3(-1.8, 0.45, 0.0), Vector3(1.0, 1.0, 1.0), HATCH_COLOUR,
+			"belt_station_hint", _repair_station.bind(last))
+		var cost: Vector2i = BeltHazards.station_cost()
+		_station.hint = Shuttle.text("belt_station_hint") % [SP811.integer(cost.x), SP811.integer(cost.y)]
 	drift.hold_on(last if from_deeper else 0)
 	_show_samples()
+	_show_hazards()
 
 
 func _add_hatch(index: int, depth: int, hint_key: String) -> void:
@@ -220,12 +236,70 @@ func _show_samples() -> void:
 		click.enabled = click.visible
 
 
+## Redraws the kit drifting in this claim from the host's record, and hides the station once mended.
+func _show_hazards() -> void:
+	if not is_instance_valid(_claim):
+		return
+	for node: Node in _floats:
+		if is_instance_valid(node):
+			node.queue_free()
+	_floats.clear()
+	for entry: Dictionary in GameState.floaters_now():
+		if int(entry["depth"]) != local_depth:
+			continue
+		var at: Vector3 = BeltHazards.position_of(entry)
+		var near: int = 0
+		for index: int in drift.holds.size():
+			if drift.holds[index].distance_to(at) < drift.holds[near].distance_to(at):
+				near = index
+		var click: Clickable = _add_target("Floater", at, Vector3(0.6, 0.6, 0.6), SAMPLE_COLOUR,
+			"belt_float_hint", _fetch.bind(str(entry["id"]), near))
+		click.hint = Shuttle.text("belt_float_hint") % str(entry["item"]).replace("_", " ")
+		_floats.append(click)
+	if _station != null:
+		_station.visible = not GameState.is_lift_repaired(BeltDepth.ZONE, local_depth)
+		_station.enabled = _station.visible
+
+
+func _drop_ore(index: int) -> void:
+	if _busy or _leaving or not _at_grip(index):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"drop_item", ["crystal_ore"])
+	_busy = false
+	if is_inside_tree() and not _leaving:
+		_toast(problem if problem != "" else Shuttle.text("belt_float_dropped"))
+
+
+func _fetch(floater_id: String, index: int) -> void:
+	if _busy or _leaving or not _at_grip(index):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"fetch_floater", [floater_id])
+	_busy = false
+	if is_inside_tree() and not _leaving:
+		_toast(problem if problem != "" else Shuttle.text("belt_float_fetched"))
+
+
+func _repair_station(index: int) -> void:
+	if _busy or _leaving or not _at_grip(index):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"repair_lift")
+	_busy = false
+	if is_inside_tree() and not _leaving:
+		_toast(problem if problem != "" else Shuttle.text("belt_station_done"))
+
+
 ## The walker stays locked for at least the host's miss gap, so an honest second miss is never
 ## refused as too soon.
 func _on_missed(_cost_min: int) -> void:
 	_busy = true
 	var started: int = Time.get_ticks_msec()
 	var problem: String = await FarmCommands.request(&"miss_belt_catch")
+	if problem == "" and GameState.crystal_ore > 0 and not GameState.has_gear(BeltHazards.SUIT_CLIP, GameState.local_player_id) and is_inside_tree():
+		# A miss lets go of a chunk of ore unless the suit clip holds it (the host decides).
+		await FarmCommands.request(&"drop_item", ["crystal_ore"])
 	var left_ms: int = GameState.BELT_MISS_GAP_MS + MISS_MARGIN_MS - (Time.get_ticks_msec() - started)
 	if left_ms > 0 and is_inside_tree() and not _leaving:
 		await get_tree().create_timer(float(left_ms) / 1000.0).timeout

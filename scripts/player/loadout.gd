@@ -28,6 +28,9 @@ const DRIVE_KEYS: Array[StringName] = [&"speed", &"accel", &"brake", &"turn", &"
 ## accepts a rover pose only up to CoopRovers.REACH_MPS, and the base is 6 m/s. The best
 ## pair of parts gives 1.21; drive() clamps to this, so no table edit can pass it.
 const MAX_SPEED_FACTOR: float = 1.21
+## The zone gear the belt outpost's shop sells (BeltHazards). A player's entry may list the ones
+## they own under "gear"; no entry, or no key, is none of it.
+const GEAR_IDS: Array[String] = ["suit_clip", "anchor_line", "shielded_bag"]
 ## Matte roughness for generated tractor loadout look meshes [PLACEHOLDER].
 const LOOK_ROUGHNESS: float = 0.9
 
@@ -273,4 +276,6 @@ static func entry_problem(entry: Variant) -> String:
 			return "a loadout part that is not text"
 	if (entry as Dictionary).has("coat_color") and not Cosmetics.is_coat_color((entry as Dictionary)["coat_color"]):
 		return "a loadout with a bad coat_color"
+	if (entry as Dictionary).has("gear") and BeltHazards.gear_problem((entry as Dictionary)["gear"]) != "":
+		return BeltHazards.gear_problem((entry as Dictionary)["gear"])
 	return ""

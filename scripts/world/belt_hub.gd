@@ -22,6 +22,7 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Board": Vector3(-3.0, 0.0, -8.6),
 	"Dock": Vector3(-14.0, 0.0, 1.0),
 	"Hatch": Vector3(6.0, 0.0, 4.0), # [PLACEHOLDER]
+	"Shop": Vector3(3.0, 0.0, -6.0), # [PLACEHOLDER]
 }
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
@@ -45,6 +46,8 @@ static var hatch_pending: bool = false
 
 var camp_click: Clickable
 var dock_click: Clickable
+## The shop's gear clicks by gear id (their hints say what is owned).
+var _shop_clicks: Dictionary[String, Clickable] = {}
 ## Whether the local player was in bed when the camp hint was last worded.
 var _hint_asleep: bool = false
 
@@ -129,6 +132,7 @@ func _build_world() -> void:
 	board_click.clicked.connect(_on_board)
 	dock_click.clicked.connect(_on_dock)
 	_build_hatch()
+	_build_shop()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
@@ -151,6 +155,44 @@ func _build_hatch() -> void:
 		if _leaving:
 			ZonePresence.discard_hub_report()  # off to the claim: the claim says where the player is
 		hatch_pending = false)
+
+
+## The outpost shop (slice 52): a counter with the three pieces of zone gear on it. The Outer
+## Moons hub has none (MoonHub leaves it out).
+func _build_shop() -> void:
+	var at: Vector3 = BELT_SPOTS["Shop"]
+	add_child(_part("ShopCounter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
+	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0), 40, MoonLook.SCREEN_GLOW))
+	for i: int in Loadout.GEAR_IDS.size():
+		var id: String = Loadout.GEAR_IDS[i]
+		var spot: Vector3 = at + Vector3(-1.8 + 1.8 * float(i), 1.3, 0.0)
+		add_child(_part("Shop_%s" % id, spot, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM))
+		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id))
+		click.clicked.connect(_on_shop.bind(id))
+		_shop_clicks[id] = click
+	GameState.loadouts_changed.connect(_refresh_shop)
+
+
+func _refresh_shop() -> void:
+	for id: String in _shop_clicks:
+		(_shop_clicks[id] as Clickable).hint = _shop_hint(id)
+
+
+func _shop_hint(gear_id: String) -> String:
+	var text: String = Shuttle.text("belt_gear_%s_text" % gear_id)
+	if GameState.has_gear(gear_id, GameState.local_player_id):
+		text = Shuttle.text("belt_gear_owned")
+	return Shuttle.text("belt_gear_hint") % [BeltHazards.gear_name(gear_id), SP811.integer(BeltHazards.price(gear_id)), text]
+
+
+func _on_shop(gear_id: String) -> void:
+	if _busy or _leaving or not _near("Shop"):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"buy_zone_gear", [gear_id])
+	_busy = false
+	if is_inside_tree():
+		_toast(problem if problem != "" else Shuttle.text("belt_gear_bought") % [BeltHazards.gear_name(gear_id), SP811.integer(BeltHazards.price(gear_id))])
 
 
 func _build_walker() -> void:

@@ -13,6 +13,7 @@ signal enclosures_changed
 signal sentinel_changed
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
+signal floaters_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
 signal test_pod_changed  # the Ice Caves test pod was opened today (feat/test-pod)
@@ -265,6 +266,9 @@ var strays_caught: Dictionary = {}
 var phobos_finds_taken: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
+## Kit drifting loose in the belt's claims today (BeltHazards): { "day", "next", "items" }. Saved and
+## synced; pruned to today on save and load and gone at 06:00. Host-run (drop_item, fetch_floater).
+var floaters_today: Dictionary = {}
 ## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
 var _phobos_wiped: Dictionary = {}
 ## Host-only per-player deck flags: player_id -> true while down on Phobos Station deck 1.
@@ -332,6 +336,9 @@ var olympus_markers: Dictionary = {}
 var _cold_kept: Dictionary = {}
 ## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
 var _belt_miss_at: Dictionary = {}
+## Host: player id -> { claim depth: the last debris pass (BeltHazards index) that judged them } (not
+## saved): a pass is judged once for each player however many ticks it lasts.
+var _debris_judged: Dictionary = {}
 ## The least real time between two accepted belt misses, in ms [PLACEHOLDER]: a miss costs
 ## shared clock time, so a looping guest must not fast-forward everyone's day.
 const BELT_MISS_GAP_MS: int = 1500
@@ -949,11 +956,11 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_pad_problems",
+	"_pad_problems", "_debris_judged",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
@@ -980,6 +987,7 @@ func farm_to_dict() -> Dictionary:
 	out["rooms_shored"] = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	out["phobos_finds_taken"] = _phobos_finds_today()
 	out["deimos_cache"] = _deimos_cache_today()
 	out["test_pod"] = _test_pod_today()
@@ -1186,6 +1194,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	var floaters_problem: String = BeltHazards.floaters_problem(data.get("floaters_today", {}))
+	if floaters_problem != "":
+		return floaters_problem
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -1478,9 +1489,11 @@ func farm_from_dict(data: Dictionary) -> String:
 	_prune_cold()
 	_cold_kept.clear()
 	_belt_miss_at.clear()
+	_debris_judged.clear()
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	_phobos_wiped.clear()
 	_on_phobos_deck.clear()
 	deimos_cache = _deimos_cache_today()
@@ -1513,6 +1526,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	test_pod_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
+	floaters_changed.emit()
 	phobos_finds_changed.emit()
 	silk_changed.emit(optical_silk_spools)
 	relay_changed.emit(relay_slotted)
@@ -2301,6 +2315,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	if fmod(GameClock.elapsed_days, 1.0) != 0.0:
 		_run_robot_cards()
 	_note_flare_start(delta_days)
+	_judge_debris(delta_days)
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
 		drop_pod_present = false
 		drop_pod_changed.emit(false)
@@ -2837,6 +2852,9 @@ func set_lab_coat_color(color_id: String, player_id: String = "") -> String:
 	var entry: Dictionary = { "name": current["name"], "parts": current["parts"] }
 	if color_id != "":
 		entry["coat_color"] = color_id
+	var gear: Array[String] = gear_of(player_id)
+	if not gear.is_empty():
+		entry["gear"] = gear
 	player_loadouts[player_id] = entry
 	loadouts_changed.emit()
 	return ""
@@ -3365,6 +3383,9 @@ func set_loadout(character_name: String, choice: String, player_id: String = "")
 	var prev: Variant = player_loadouts.get(player_id, {})
 	if prev is Dictionary and str((prev as Dictionary).get("coat_color", "")) != "":
 		entry["coat_color"] = str((prev as Dictionary)["coat_color"])
+	var gear: Array[String] = gear_of(player_id)
+	if not gear.is_empty():
+		entry["gear"] = gear  # the shop's gear is not the picker's to take back
 	if player_loadouts.get(player_id, {}) == entry:
 		return ""
 	player_loadouts[player_id] = entry
@@ -4936,6 +4957,9 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not floaters_today.is_empty() and BeltHazards.prune(floaters_today, day).is_empty():
+		floaters_today = {}  # 06:00: what drifted off yesterday is gone
+		floaters_changed.emit()
 	_phobos_wiped.clear()
 	_on_phobos_deck.clear()
 	_deimos_wiped.clear()
@@ -6377,6 +6401,7 @@ func forget_place(player_id: String) -> void:
 	player_places.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)
+	_debris_judged.erase(player_id)
 	_track_cold(player_id, was)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
@@ -6651,6 +6676,8 @@ func repaired_lift_depth(zone: String) -> int:
 ## within reach of the lift, the lift is not repaired yet, and the shared wallet and
 ## stock hold the cost (ZoneDepth.lift_cost: more at the deep lift, taken once).
 func repair_lift(player_id: String = "") -> String:
+	if player_id != "" and place_of(player_id) == BeltDepth.ZONE:
+		return _repair_belt_station(player_id)  # the belt's lift is its tether station
 	var depth: int = depth_of(player_id) if player_id != "" else rover_depth
 	var zone: String = rover_zone if rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE] else TUNNELS_ZONE
 	if player_id != "" and place_of(player_id) != zone:
@@ -11317,5 +11344,175 @@ func miss_belt_catch(player_id: String = "") -> String:
 	if _belt_miss_at.has(who) and now_ms - int(_belt_miss_at[who]) < BELT_MISS_GAP_MS:
 		return Shuttle.text("belt_claim_miss_wait")
 	_belt_miss_at[who] = now_ms
-	GameClock.advance(float(DriftMotion.miss_cost_min(depth)) / (24.0 * 60.0))
+	GameClock.advance(float(BeltHazards.miss_cost_min(depth, has_gear(BeltHazards.ANCHOR_LINE, who))) / (24.0 * 60.0))
+	return ""
+
+
+# --- Belt hazards and gear (slice 52) ------------------------------------------
+
+## The zone gear `player_id` owns, in the order the shop lists it. It lives in the player's loadout
+## entry ("gear"), so a save from before the shop has none.
+func gear_of(player_id: String = "") -> Array[String]:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	var listed: Variant = (kept as Dictionary).get("gear", []) if kept is Dictionary else []
+	var out: Array[String] = []
+	if listed is Array:
+		for id: String in Loadout.GEAR_IDS:
+			if id in (listed as Array):
+				out.append(id)
+	return out
+
+
+func has_gear(gear_id: String, player_id: String = "") -> bool:
+	return gear_id in gear_of(player_id)
+
+
+## What the shielded bag leaves of a fold's wear for `player_id` (DoseRules.wear_from's bag_factor):
+## 1.0 without the bag. A debris knock is stopped outright by it (_debris_hit).
+func bag_factor(player_id: String = "") -> float:
+	return DoseRules.SHIELDED_BAG_FACTOR if has_gear(BeltHazards.SHIELDED_BAG, player_id) else 1.0
+
+
+## Host: buys one piece of zone gear at the belt outpost's shop, for the player who asks, from the
+## shared wallet. Refused away from the outpost, for an unknown or owned piece or a short wallet.
+func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0:
+		return Shuttle.text("belt_gear_wrong")
+	if not gear_id in Loadout.GEAR_IDS:
+		return Shuttle.text("belt_gear_unknown")
+	if has_gear(gear_id, who):
+		return Shuttle.text("belt_gear_owned")
+	if not player_loadouts.has(who) and player_loadouts.size() > MAX_KNOWN_GUESTS:
+		return "The farm knows too many players."
+	var cost: int = BeltHazards.price(gear_id)
+	if credits < cost:
+		return Shuttle.text("belt_gear_short")
+	add_credits(-cost)
+	var entry: Dictionary = { "name": "", "parts": {} }
+	var prev: Variant = player_loadouts.get(who, {})
+	if prev is Dictionary:
+		entry = (prev as Dictionary).duplicate(true)
+	var owned: Array[String] = gear_of(who)
+	owned.append(gear_id)
+	entry["gear"] = owned
+	player_loadouts[who] = entry
+	loadouts_changed.emit()
+	post_phone(Shuttle.text("belt_gear_bought") % [BeltHazards.gear_name(gear_id), SP811.integer(cost)])
+	return ""
+
+
+func _carried_count(item_id: String) -> int:
+	return crystal_ore if item_id == "crystal_ore" else 0
+
+
+func _set_carried(item_id: String, count: int) -> void:
+	if item_id == "crystal_ore":
+		crystal_ore = maxi(count, 0)
+		ore_changed.emit(crystal_ore)
+
+
+## The kit drifting in the claims today, oldest first (copies).
+func floaters_now() -> Array[Dictionary]:
+	return BeltHazards.today(floaters_today, GameClock.get_day_index())
+
+
+## Host: lets one of a stack go in a claim. It floats to rest beside one of today's grips (a place
+## the host picks, so a guest cannot choose where) until it is fetched or 06:00 takes it. A suit
+## clip holds it fast and quest items and gauge blocks are never let go.
+func drop_item(item_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var depth: int = depth_of(who)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
+		return Shuttle.text("belt_claim_wrong")
+	if BeltHazards.never_floats(item_id):
+		return Shuttle.text("belt_float_exempt")
+	if not item_id in BeltHazards.DROPPABLE:
+		return Shuttle.text("belt_float_unknown")
+	if has_gear(BeltHazards.SUIT_CLIP, who):
+		return Shuttle.text("belt_float_clipped")
+	if _carried_count(item_id) < 1:
+		return Shuttle.text("belt_float_none")
+	var day: int = GameClock.get_day_index()
+	if BeltHazards.is_full(floaters_today, day):
+		return Shuttle.text("belt_float_full")
+	var serial: int = int(BeltHazards.prune(floaters_today, day).get("next", 0))
+	var holds: Array = BeltDepth.layout(world_seed, depth, day)["holds"]
+	var made: Array = BeltHazards.with_floater(floaters_today, day, depth, item_id, BeltHazards.rest_position(holds, depth, serial))
+	floaters_today = made[0]
+	_set_carried(item_id, _carried_count(item_id) - 1)
+	floaters_changed.emit()
+	return ""
+
+
+## Host: picks a floater up in the claim it floats in. The stack goes back where it came from.
+func fetch_floater(floater_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var depth: int = depth_of(who)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
+		return Shuttle.text("belt_claim_wrong")
+	var day: int = GameClock.get_day_index()
+	var floater: Dictionary = BeltHazards.find(floaters_today, day, floater_id)
+	if floater.is_empty():
+		return Shuttle.text("belt_float_missing")
+	if int(floater["depth"]) != depth:
+		return Shuttle.text("belt_float_far")
+	if BeltDepth.air_is_out(cold_of(who)):
+		return BeltDepth.air_out_reply()
+	var item_id: String = str(floater["item"])
+	floaters_today = BeltHazards.without(floaters_today, day, floater_id)
+	_set_carried(item_id, _carried_count(item_id) + 1)
+	floaters_changed.emit()
+	return ""
+
+
+## Host: judges the debris passes that crossed the claims in the last `delta_days`. Each player who
+## was in a claim (by the place they last reported) is hit once by each pass at their claim; the
+## pass itself is BeltHazards, a function of the clock. Nothing a guest sends is read here.
+func _judge_debris(delta_days: float) -> void:
+	if FarmCommands.guest or delta_days <= 0.0:
+		return
+	var now: float = GameClock.elapsed_days
+	for who: String in player_places.keys():
+		var depth: int = depth_of(who)
+		if depth < 1 or not _on_belt_trip(who):
+			continue
+		var seen: Dictionary = _debris_judged.get(who, {})
+		var last: int = int(seen.get(depth, -1))
+		for index: int in BeltHazards.passes_between(depth, now - delta_days, now):
+			if index > last:
+				last = index
+				_debris_hit(who, depth, index)
+		seen[depth] = last
+		_debris_judged[who] = seen
+
+
+## Host: one pass strikes `who`'s pack. The shielded bag stops it; otherwise one instrument they
+## carry that is in service drifts by a share of its MPE (wear shows at the bench).
+func _debris_hit(who: String, depth: int, index: int) -> void:
+	if has_gear(BeltHazards.SHIELDED_BAG, who):
+		return
+	for id: String in BeltHazards.knock_order(who, depth, index):
+		if is_in_service(id):
+			(sensors[id] as DriftingSensor).add_wear(BeltHazards.KNOCK_WEAR_MPE)
+			post_phone(Shuttle.text("belt_debris_hit") % instrument_name(id, true))
+			return
+
+
+## Host: repairs the tether station at the last claim, for the credits and crystal ore it costs. It
+## stands where a lift would, so the same record (lifts_repaired) keeps it and the lift is not here.
+func _repair_belt_station(who: String) -> String:
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != BeltHazards.STATION_DEPTH:
+		return Shuttle.text("belt_station_wrong")
+	if is_lift_repaired(BeltDepth.ZONE, BeltHazards.STATION_DEPTH):
+		return Shuttle.text("belt_station_repaired")
+	var cost: Vector2i = BeltHazards.station_cost()
+	if credits < cost.x or crystal_ore < cost.y:
+		return Shuttle.text("belt_station_short") % [SP811.integer(cost.x), SP811.integer(cost.y)]
+	add_credits(-cost.x)
+	crystal_ore -= cost.y
+	ore_changed.emit(crystal_ore)
+	lifts_repaired[BeltDepth.ZONE] = [BeltHazards.STATION_DEPTH]
+	lifts_changed.emit()
+	post_phone(Shuttle.text("belt_station_done"))
 	return ""
