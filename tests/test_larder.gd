@@ -300,8 +300,8 @@ func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_no
 	)
 
 
-func test_the_protocol_is_74() -> String:
-	return "" if CoopSession.PROTOCOL == 74 else "PROTOCOL is %d, expected 74." % CoopSession.PROTOCOL
+func test_the_protocol_is_75() -> String:
+	return "" if CoopSession.PROTOCOL == 75 else "PROTOCOL is %d, expected 75." % CoopSession.PROTOCOL
 
 
 # --- The quest ------------------------------------------------------------------

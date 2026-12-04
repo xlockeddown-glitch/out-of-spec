@@ -305,8 +305,8 @@ func test_the_command_rules_and_the_guest_path() -> String:
 	_tune(host)
 	if not "belt_weigh_day" in (FarmSync.SHOWN_BY.get(&"belt_weigh_changed", []) as Array):
 		problem = "belt_weigh_day must be shown by FarmSync on belt_weigh_changed."
-	elif CoopSession.PROTOCOL != 74:
-		problem = "CoopSession.PROTOCOL is %d, not 74." % CoopSession.PROTOCOL
+	elif CoopSession.PROTOCOL != 75:
+		problem = "CoopSession.PROTOCOL is %d, not 75." % CoopSession.PROTOCOL
 	elif host_cmd.problem(&"weigh_belt_sample", []) == "" or host_cmd.problem(&"weigh_belt_sample", [1]) == "":
 		problem = "The command takes one instrument id string."
 	elif host_cmd.problem(&"weigh_belt_sample", [BALANCE]) != "":
