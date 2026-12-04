@@ -228,15 +228,18 @@ func test_cards_only_rows() -> String:
 	if problem == "":
 		var first: Control = null
 		for row: Node in robots._rows.get_children():
-			if row is Button and str((row as Button).get_meta(&"row", "")).begins_with("loom_ready"):
+			if row is Button and str((row as Button).get_meta(&"row", "")).begins_with("loom_ready "):
 				first = row as Control
 		first.grab_focus()
-		GameState.robots_changed.emit()
-		var owner: Control = robots.get_viewport().gui_get_focus_owner()
-		if first.is_inside_tree() and not first.is_queued_for_deletion():
-			problem = "A robots change should rebuild the rows."
-		elif owner == null or not robots.is_ancestor_of(owner) or owner.is_queued_for_deletion() or owner == first:
-			problem = "A robots change should restore focus to a live row inside the editor."
+		if not first.has_focus():
+			problem = "Precondition: the first card row should have focus."
+		if problem == "":
+			GameState.robots_changed.emit()
+			var owner: Control = robots.get_viewport().gui_get_focus_owner()
+			if first.is_inside_tree() and not first.is_queued_for_deletion():
+				problem = "A robots change should rebuild the rows."
+			elif not robots.visible or owner == null or not robots.is_ancestor_of(owner) or owner.is_queued_for_deletion() or owner == first:
+				problem = "A robots change should restore focus to a live row inside the editor."
 	robots.free()
 	GameState.robots = saved_robots
 	GameState.robots_changed.emit()
@@ -276,12 +279,15 @@ func test_cancel_returns_to_loom() -> String:
 	var robots: RobotsUI = dome.get_node("UI/LoomRobotsUI") as RobotsUI
 	loom.open()
 	loom._robots_button.pressed.emit()
-	var cancel := InputEventAction.new()
-	cancel.action = &"ui_cancel"
-	cancel.pressed = true
-	robots._unhandled_input(cancel)
 	var problem: String = ""
-	if robots.visible or not loom.visible:
-		problem = "ui_cancel in the card editor should return to the Loom, which stays open."
+	if not robots.visible or loom.visible:
+		problem = "Precondition: Program Robots should be visible and Loom hidden before cancel."
+	if problem == "":
+		var cancel := InputEventAction.new()
+		cancel.action = &"ui_cancel"
+		cancel.pressed = true
+		tree.root.push_input(cancel)
+		if robots.visible or not loom.visible:
+			problem = "ui_cancel in the card editor should return to the Loom, which stays open."
 	dome.free()
 	return problem

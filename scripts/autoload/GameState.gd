@@ -79,6 +79,8 @@ signal boulders_changed
 signal rover_place_changed
 ## A player's farm rover was added or replaced (rover_owners).
 signal rovers_changed
+## A farm rover's autopilot route changed or cleared (rover_routes).
+signal routes_changed
 ## The job board or the accepted jobs changed (paid calibration jobs).
 signal jobs_changed
 ## The lab grew, a build started or finished, or an area changed.
@@ -536,6 +538,9 @@ var rover_transforms: Dictionary = {}
 ## The host/solo player owns ROVER ("rover_1"); guests get "rover_<player_id>" on
 ## first join. TUNNEL_ROVER is the shared zone trip rover and is never in here.
 var rover_owners: Dictionary = {}
+## Farm rover id -> { "stops": Array[String], "index": int } for autopilot routes (slice 69b).
+var rover_routes: Dictionary = {}
+const AUTOPILOT_FLARE_SPECIES: StringName = &"orbital_silk_spinner"
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
 ## only "lava_tubes", the tunnels, has a scene yet). It has an id in each place,
 ## so neither scene's place is taken for the other's. Change it with move_rover().
@@ -582,6 +587,8 @@ var rover_lent: bool = false:
 				_settle_orphaned_rover()  # every way a trip ends: a forgotten owner's rover goes
 		elif rover_lent_from == "":
 			rover_lent_from = ROVER
+		if rover_lent and rover_lent_from != "" and not _putting_farm:
+			clear_rover_route(rover_lent_from)
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
 var rover_lent_from: String = ""
 ## How far below the hub the one rover is: 0 is the hub, 1 the first depth
@@ -1006,6 +1013,7 @@ const SAVED_FIELDS: Array[String] = [
 	"contract_run", "job_board", "active_jobs", "job_log", "_next_job_number",
 	"_board_day", "_board_band", "_board_taken", "lab_size", "lab_areas", "lab_build",
 	"lab_layout", "plantings", "harvest_bin", "seed_crop_id", "planting_offset_steps",
+	"rover_routes",
 ]
 ## Guests a farm remembers [PLACEHOLDER].
 const MAX_KNOWN_GUESTS: int = 64
@@ -1153,6 +1161,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var owners: Dictionary = data.get("rover_owners", {})
 	if owners.size() > MAX_KNOWN_GUESTS + 1:
 		return "'rover_owners' has too many rovers."
+	var route_problem: String = RoverAutopilot.routes_problem(data["rover_routes"])
+	if route_problem != "":
+		return route_problem
 	var seen_owners: Array[String] = []
 	for rid: Variant in owners:
 		var owner_id: Variant = owners[rid]
@@ -1642,6 +1653,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	stone_changed.emit()
 	rover_place_changed.emit()
 	rovers_changed.emit()
+	routes_changed.emit()
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
@@ -2792,6 +2804,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 					rover_owners.erase(rid)
 					rover_transforms.erase(rid)
 					rover_uplinks.erase(rid)
+					clear_rover_route(rid)
 			for entry: Variant in quest_state.values():
 				if entry is Dictionary and entry.get("players") is Array:
 					(entry["players"] as Array).erase(player_id)
@@ -7798,6 +7811,81 @@ func park_rover(rover_id: String, at: Transform3D) -> void:
 		return  # it is where the host parked it
 	if at.is_finite():
 		rover_transforms[rover_id] = at
+
+
+## True when solar-flare interference holds farm autopilot routes.
+## A whole Orbital Silk-Spinner spool seated in the relay lifts the hold.
+func autopilot_holding() -> bool:
+	return is_flare_day(GameClock.get_day_index()) and not has_relay_spool(AUTOPILOT_FLARE_SPECIES)
+
+
+## Reason shown in the Loom roster on flare days, or "" on normal days.
+func autopilot_flare_reason() -> String:
+	if not is_flare_day(GameClock.get_day_index()):
+		return ""
+	return "Silk-Spinner link: autopilot on" if has_relay_spool(AUTOPILOT_FLARE_SPECIES) else "Flare: autopilot holding"
+
+
+## True if `rover_id` has an active route and is not away or held by a flare.
+func is_autopilot_moving(rover_id: String) -> bool:
+	return rover_routes.has(rover_id) and not rover_is_away(rover_id) and not autopilot_holding() and CoopRovers.driver(rover_id) == ""
+
+
+## Host command: sets or clears an autopilot loop route for `rover_id`.
+func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if rover_id == "" or rover_id == TUNNEL_ROVER:
+		return "Only farm rovers can run autopilot routes."
+	if not rover_id in farm_rover_ids():
+		return "Unknown rover."
+	if not can_drive_rover(who, rover_id):
+		return "You can only route your own rover."
+	if rover_is_away(rover_id):
+		return "Rover is away."
+	if stops.is_empty():
+		clear_rover_route(rover_id)
+		return ""
+	if CoopRovers.driver(rover_id) != "":
+		return "Someone is driving the rover."
+	if stops.size() < RoverAutopilot.MIN_STOPS or stops.size() > RoverAutopilot.MAX_STOPS:
+		return "Pick %d to %d stops for a route." % [RoverAutopilot.MIN_STOPS, RoverAutopilot.MAX_STOPS]
+	var clean_stops: Array[String] = []
+	for stop: Variant in stops:
+		if not stop is String or not RoverAutopilot.is_known_stop(stop as String):
+			return "Unknown farm stop."
+		clean_stops.append(stop as String)
+	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
+	routes_changed.emit()
+	return ""
+
+
+## Clears `rover_id`'s autopilot route on the host.
+func clear_rover_route(rover_id: String) -> void:
+	if FarmCommands.guest:
+		return
+	if rover_routes.erase(rover_id):
+		routes_changed.emit()
+
+
+## Host tick: advances every routed farm rover toward its next stop.
+func step_autopilot(delta_s: float) -> void:
+	if FarmCommands.guest or delta_s <= 0.0 or rover_routes.is_empty():
+		return
+	if autopilot_holding():
+		return
+	for rover_id: String in rover_routes.keys():
+		if rover_is_away(rover_id) or CoopRovers.driver(rover_id) != "":
+			clear_rover_route(rover_id)
+			continue
+		var route: Dictionary = rover_routes[rover_id]
+		var stops: Array = route["stops"]
+		var idx: int = clampi(int(route["index"]), 0, stops.size() - 1)
+		var target_pos: Vector3 = RoverAutopilot.stop_position(str(stops[idx]))
+		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
+		var step_result: Dictionary = RoverAutopilot.step_toward(current, target_pos, delta_s)
+		park_rover(rover_id, step_result["transform"] as Transform3D)
+		if step_result["arrived"]:
+			route["index"] = (idx + 1) % stops.size()
 
 
 ## Where `rover_id` was parked; `fallback` if it has not been parked yet.
