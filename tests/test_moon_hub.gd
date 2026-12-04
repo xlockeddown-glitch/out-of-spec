@@ -42,7 +42,7 @@ func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var saved_dose: Array = (saved.get("dose_state", {}) as Dictionary).get(HOST, [])
 	var problem: String = loaded.farm_from_dict(saved)
 	var visit: Dictionary = loaded.action_counts.get(HOST, {}).get("reached_outer_moons", {})
-	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1 and CoopSession.PROTOCOL == 65
+	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1 and CoopSession.PROTOCOL == 66
 	# The save holds the dose; loading puts the host back at the hub, which clears it again.
 	ok = ok and arrival_clear and saved_dose == farm.dose_state.get(HOST) and loaded.dose_state.get(HOST) == DoseRules.shelter_reset(GameClock.elapsed_days)
 	ok = ok and loaded.dose_state.get(GUEST) == away_dose

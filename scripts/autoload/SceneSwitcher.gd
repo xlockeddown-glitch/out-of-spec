@@ -56,7 +56,7 @@ func toggle_farm_dome() -> void:
 		return  # no farm is open yet
 	if CoopWalkers.away_from_own_rover():
 		return  # only the rover goes anywhere
-	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, MOON_HUB_SCENE]:
+	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH, MOON_HUB_SCENE]:
 		return  # the way home from a moon is the hub's return shuttle
 	var on_dome: bool = current != null and current.scene_file_path == DOME_SCENE
 	airlock_to(exit_path() if on_dome else DOME_SCENE)

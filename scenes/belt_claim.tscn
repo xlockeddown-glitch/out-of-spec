@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/belt_claim.gd" id="1_claim"]
+
+[node name="BeltClaim" type="Node3D"]
+script = ExtResource("1_claim")
