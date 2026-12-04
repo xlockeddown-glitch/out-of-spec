@@ -1943,26 +1943,61 @@ func _bench_problem(instrument_id: String) -> String:
 	return ""
 
 
-## Why `calibrate_at_bench` would refuse `instrument_id` right now, or "".
-## Mirrors the checks in `calibrate()` and `calibrate_at_bench()`.
+## The refusal record `calibrate()` gives when `instrument_id` cannot be calibrated
+## against its standard right now (no standard on the colony, TUR under the floor,
+## the standard at OIRM), or {}. The one source of these checks: `bench_problem()`
+## and the Loom's bench rows read the same reason.
+func _calibration_refusal(instrument_id: String, performed_by: String, by_robot: bool) -> Dictionary:
+	var sensor: DriftingSensor = get_sensor(instrument_id)
+	if sensor == null:
+		return {}
+	var missing: String = _bench_problem(instrument_id)
+	if missing != "":
+		return {
+			"instrument_id": instrument_id,
+			"refused": true,
+			"standard_id": sensor.calibrated_by,
+			"tur": 0.0,
+			"reason": missing,
+		}
+	var budget: Dictionary = calibration_budget(instrument_id, performed_by, by_robot)
+	if budget.get("refused", false):
+		return {
+			"instrument_id": instrument_id,
+			"refused": true,
+			"standard_id": budget["standard_id"],
+			"tur": budget["tur"],
+			"reason": "TUR %s:1 is under the %s:1 floor. The standard is not good enough for this instrument." % [
+				SP811.number(budget["tur"], 1), SP811.number(CalUncertainty.tur_floor(), 0)],
+		}
+	if not budget.is_empty() and at_oirm.has(budget["standard_id"]):
+		return {
+			"instrument_id": instrument_id,
+			"refused": true,
+			"standard_id": budget["standard_id"],
+			"tur": budget["tur"],
+			"reason": "%s is at OIRM until day %d." % [
+				instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]],
+		}
+	return {}
+
+
+## Why a bench calibration of `instrument_id` by `performed_by` would be refused right
+## now, or "": the same checks in the same order as `FarmCommands` (on a moon),
+## `calibrate_at_bench()` (past 06:00 with friends in) and `calibrate()`
+## (`_calibration_refusal`), so the Loom shows the host's own reason.
 func bench_problem(instrument_id: String, performed_by: String = "") -> String:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	if sensor == null:
 		return "Unknown instrument '%s'." % instrument_id
-	var missing: String = _bench_problem(instrument_id)
-	if missing != "":
-		return missing
-	var budget: Dictionary = calibration_budget(instrument_id, _player(performed_by))
-	if budget.get("refused", false):
-		return "TUR %s:1 is under the %s:1 floor. The standard is not good enough for this instrument." % [
-			SP811.number(budget["tur"], 1), SP811.number(CalUncertainty.tur_floor(), 0)]
-	if not budget.is_empty() and at_oirm.has(budget["standard_id"]):
-		return "%s is at OIRM until day %d." % [
-			instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]]
-	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", _player(performed_by))
+	var who: String = _player(performed_by)
+	var place: String = place_of(who)
+	if Shuttle.is_moon(place) or Shuttle.is_long_haul(place):
+		return FarmCommands.MOON_REFUSAL
+	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", performed_by)
 	if GameClock.waits_within(minutes / 1440.0):
 		return NO_TIME_TONIGHT
-	return ""
+	return str(_calibration_refusal(instrument_id, who, false).get("reason", ""))
 
 
 ## Why a calibration made with this standard is not traceable right now, or "".
@@ -2022,34 +2057,11 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	sensor.next_score = MinigameScore.SKIPPED
 	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
 		played = MinigameScore.SKIPPED
-	var missing: String = _bench_problem(instrument_id) if use_standard else ""
-	if missing != "":
-		return {
-			"instrument_id": instrument_id,
-			"refused": true,
-			"standard_id": sensor.calibrated_by,
-			"tur": 0.0,
-			"reason": missing,
-		}
+	if use_standard:
+		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "")
+		if not refusal.is_empty():
+			return refusal
 	var budget: Dictionary = calibration_budget(instrument_id, performed_by, robot_id != "") if use_standard else {}
-	if budget.get("refused", false):
-		return {
-			"instrument_id": instrument_id,
-			"refused": true,
-			"standard_id": budget["standard_id"],
-			"tur": budget["tur"],
-			"reason": "TUR %s:1 is under the %s:1 floor. The standard is not good enough for this instrument." % [
-				SP811.number(budget["tur"], 1), SP811.number(CalUncertainty.tur_floor(), 0)],
-		}
-	if not budget.is_empty() and at_oirm.has(budget["standard_id"]):
-		return {
-			"instrument_id": instrument_id,
-			"refused": true,
-			"standard_id": budget["standard_id"],
-			"tur": budget["tur"],
-			"reason": "%s is at OIRM until day %d." % [
-				instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]],
-		}
 	var standard: DriftingSensor = get_sensor(budget["standard_id"]) if not budget.is_empty() else null
 	# What the record states as U and TUR: the budget with the operator's term
 	# times a played Hold the Reading's factor (quests_levels_story.md section
@@ -9533,14 +9545,19 @@ func gossamer_link_up() -> bool:
 	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES)
 
 
-## Why the Loom cannot be opened from the field phone right now, or "".
-## Requires both the Loom lab gate (level 40) and the relay dish linked (The Gossamer Link done).
+## The lab gate the Loom console (and the phone Loom) sits behind.
+const LOOM_GATE: String = "loom"
+
+
+## Why the Loom cannot be opened from the field phone right now (lowercase, to follow
+## "Loom"), or "". Requires both the Loom lab gate (level 40) and the relay dish linked
+## (The Gossamer Link done).
 func phone_loom_problem() -> String:
-	var gate: String = lab_gate_note(LoomUI.GATE)
+	var gate: String = lab_gate_note(LOOM_GATE)
 	if gate != "":
-		return "Loom " + gate
+		return gate
 	if not gossamer_link_unlocked():
-		return "Needs The Gossamer Link (relay dish)."
+		return "needs The Gossamer Link (relay dish)"
 	return ""
 
 

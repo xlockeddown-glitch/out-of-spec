@@ -2,7 +2,10 @@ class_name LoomUI
 extends Control
 ## The lab console for resuming a rover and opening the robot card editor.
 
-const GATE: String = "loom"
+const GATE: String = GameState.LOOM_GATE
+## How often (seconds) the bench rows re-read their refusal reasons while open; the
+## signals below refresh them at once on any change.
+const BENCH_REFRESH_S: float = 0.5
 
 var robots_ui: RobotsUI
 var bench_ui: CalBenchUI
@@ -17,6 +20,9 @@ var _status_labels: Dictionary[String, Label] = {}
 var _bench_buttons: Dictionary[String, Button] = {}
 var _bench_labels: Dictionary[String, Label] = {}
 var _bench_note: Label
+var _bench_age: float = 0.0
+## The bench row handed to the bench; focus goes back to it on return.
+var _bench_return_id: String = ""
 var _draft_stops: Dictionary[String, Array] = {}
 var _stop_buttons: Dictionary[String, Dictionary] = {}
 var _route_start_buttons: Dictionary[String, Button] = {}
@@ -66,7 +72,7 @@ func _ready() -> void:
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
 	GameState.routes_changed.connect(_on_routes_changed)
-	GameState.calibration_recorded.connect(_on_benches_changed.unbind(1))
+	GameState.calibration_recorded.connect(_on_benches_changed.unbind(1))  # carries the record
 	GameState.upgrades_changed.connect(_on_benches_changed)
 	GameState.oirm_changed.connect(_on_benches_changed)
 	GameState.quests_changed.connect(_on_benches_changed)
@@ -105,6 +111,17 @@ func open() -> void:
 	_rebuild_benches()
 	_refresh()
 	show()
+	var back_id: String = _bench_return_id
+	_bench_return_id = ""
+	if _bench_buttons.has(back_id) and not _bench_buttons[back_id].disabled:
+		_bench_buttons[back_id].grab_focus()
+	else:
+		_grab_fallback()
+
+
+## Focus goes to the first enabled DRIVE, else the first enabled bench CALIBRATE, else
+## PROGRAM ROBOTS: the one order for opening and for a focused button going disabled.
+func _grab_fallback() -> void:
 	for button: Button in _drive_buttons.values():
 		if not button.disabled:
 			button.grab_focus()
@@ -121,15 +138,31 @@ func _on_routes_changed() -> void:
 		_refresh()
 
 
+## Rows are rebuilt only when the instrument list changed; otherwise they are updated in
+## place so a focused CALIBRATE keeps focus.
 func _on_benches_changed() -> void:
-	if visible:
+	if not visible:
+		return
+	var focused: String = ""
+	for id: String in _bench_buttons:
+		if _bench_buttons[id].has_focus():
+			focused = id
+	var rebuilt: bool = _bench_buttons.keys() != bench_instrument_ids()
+	if rebuilt:
 		_rebuild_benches()
-		_refresh()
+	_refresh()
+	if rebuilt and focused != "":
+		if _bench_buttons.has(focused) and not _bench_buttons[focused].disabled:
+			_bench_buttons[focused].grab_focus()
+		else:
+			_grab_fallback()
 
 
-func _process(_delta: float) -> void:
-	if visible:
-		_refresh()
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_bench_age += delta
+	_refresh(_bench_age >= BENCH_REFRESH_S)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -159,12 +192,17 @@ func _drive_problem(id: String, who: String) -> String:
 	if FastTravel.pending or SceneSwitcher.is_airlock_pending() or SceneSwitcher.is_busy():
 		return "A scene change is in progress."
 	var path: String = drive_path(id, GameState.rover_zone)
-	if path != "" and SceneSwitcher._scene_path_now() == path:
+	var here: String = SceneSwitcher._scene_path_now()
+	if path != "" and here == path:
 		return "Already here."
+	# Driving leaves through the dome airlock: from the farm or a zone (the phone Loom)
+	# there is no airlock to take, so the trip home and out again is not skipped.
+	if here != SceneSwitcher.DOME_SCENE and here != "" and not ZonePresence.for_scene(here).is_empty():
+		return "Drive from the dome console."
 	return ""
 
 
-func _refresh() -> void:
+func _refresh(with_benches: bool = true) -> void:
 	for id: String in _drive_buttons:
 		var tunnel: bool = id == GameState.TUNNEL_ROVER
 		var rover_name: String = "Field rover" if tunnel else "Your rover"
@@ -198,10 +236,11 @@ func _refresh() -> void:
 		var had_focus: bool = button.has_focus()
 		button.disabled = problem != ""
 		if button.disabled and had_focus:
-			_robots_button.grab_focus()
+			_grab_fallback()
 		if not tunnel and _route_start_buttons.has(id):
 			_refresh_route_controls(id, who)
-	_refresh_benches()
+	if with_benches:
+		_refresh_benches()
 
 
 ## Instruments listed in the Loom's Benches section: the same units and standards
@@ -231,6 +270,7 @@ func _rebuild_benches() -> void:
 
 
 func _refresh_benches() -> void:
+	_bench_age = 0.0
 	var today: int = GameClock.get_day_index()
 	for id: String in _bench_buttons:
 		var sensor: DriftingSensor = GameState.get_sensor(id)
@@ -248,36 +288,34 @@ func _refresh_benches() -> void:
 		var had_focus: bool = btn.has_focus()
 		btn.disabled = problem != ""
 		if btn.disabled and had_focus:
-			_robots_button.grab_focus()
+			_grab_fallback()
 
 
+## Hands the instrument to the bench (the full bench UI and its game): the Loom is no
+## bypass of it. Refused with the host's own reason, or when no bench is wired.
 func _calibrate(id: String) -> void:
 	if id not in bench_instrument_ids():
 		return
-	if bench_ui != null:
-		if GameState.bench_problem(id, GameState.local_player_id) != "":
-			return
-		hide()
-		_returning = true
-		if not bench_ui.closed.is_connected(_on_bench_closed):
-			bench_ui.closed.connect(_on_bench_closed)
-		bench_ui.open(id)
+	if bench_ui == null:
+		_bench_note.text = "No bench is wired to this Loom."
 		return
-	var record: Variant = await FarmCommands.request(&"calibrate_at_bench", [id])
-	if not is_inside_tree():
+	var problem: String = GameState.bench_problem(id, GameState.local_player_id)
+	if problem != "":
+		_bench_note.text = problem
 		return
-	if record is Dictionary:
-		if record.get("refused", false):
-			_bench_note.text = str(record.get("reason", ""))
-		elif not record.is_empty():
-			_bench_note.text = "%s calibrated (%s)." % [
-				GameState.instrument_name(id), str(record.get("result", "")).to_upper()]
-	_refresh()
+	_bench_note.text = ""
+	bench_ui.open(id)
+	if not bench_ui.visible:
+		return
+	# Only now the Loom steps aside, and comes back when this bench visit closes.
+	hide()
+	_returning = true
+	_bench_return_id = id
+	bench_ui.closed.connect(_on_bench_closed, CONNECT_ONE_SHOT)
 
 
 func _on_bench_closed() -> void:
-	if _returning:
-		_returning = false
+	if _returning and is_inside_tree():
 		open()
 
 
@@ -353,11 +391,7 @@ func _refresh_route_controls(id: String, who: String) -> void:
 				if not stop_btn.disabled:
 					stop_btn.grab_focus()
 					return
-			var drive_btn: Button = _drive_buttons[id]
-			if not drive_btn.disabled:
-				drive_btn.grab_focus()
-			else:
-				_robots_button.grab_focus()
+			_grab_fallback()
 
 
 func _pick_stop(id: String, stop_id: String) -> void:

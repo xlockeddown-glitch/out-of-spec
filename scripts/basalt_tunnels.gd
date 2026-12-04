@@ -119,7 +119,7 @@ func _ready() -> void:
 	_hud.loom_pressed.connect(func() -> void:
 		var problem: String = GameState.phone_loom_problem()
 		if problem != "":
-			_hud.push_log(problem)
+			_hud.push_log("Loom " + problem)
 		elif not QuestsUI.other_panel_open(get_tree()):
 			loom_ui.open())
 	_hud.get_parent().add_child(_cup)

@@ -148,14 +148,17 @@ func test_disable_reasons_and_focus() -> String:
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[own].disabled or loom._drive_buttons[field].disabled):
 		problem = "Only the driven own rover should be disabled."
-	if problem == "" and not loom._robots_button.has_focus():
-		problem = "Focus should hand off to Program Robots when the focused Drive is disabled."
+	if problem == "" and not loom._drive_buttons[field].has_focus():
+		problem = "Focus should hand off to the other enabled Drive when the focused Drive is disabled."
+	var hygrometer_row: Button = loom._bench_buttons.get(GameState.HYGROMETER_ID)
+	if problem == "" and (hygrometer_row == null or hygrometer_row.disabled):
+		problem = "Precondition: the hygrometer bench row should be enabled."
 	if problem == "":
 		loom._drive_buttons[field].grab_focus()
 		CoopRovers._drivers[field] = ["other_player", Time.get_ticks_msec() + CoopRovers.HOLD_MS]
 		loom._refresh()
-		if not loom._robots_button.has_focus():
-			problem = "A focused Drive button that becomes disabled should hand focus to Program Robots."
+		if not hygrometer_row.has_focus() and not loom._bench_buttons.values().any(func(b: Button) -> bool: return b.has_focus()):
+			problem = "With no Drive left, a disabled focused Drive should hand focus to a bench Calibrate."
 		CoopRovers._drivers.erase(field)
 		loom._refresh()
 	CoopRovers._drivers.clear()
@@ -172,14 +175,24 @@ func test_disable_reasons_and_focus() -> String:
 	if problem == "" and loom.get_viewport().gui_get_focus_owner() != null:
 		problem = "Precondition: focus should be released before reopening."
 	loom.open()
-	# With no Drive enabled, focus falls to the first enabled bench Calibrate, else Program Robots.
-	var expected_focus: Button = loom._robots_button
+	# With no Drive enabled, focus falls to the first enabled bench Calibrate.
+	var first_bench: Button = null
 	for bench_btn: Button in loom._bench_buttons.values():
 		if not bench_btn.disabled:
-			expected_focus = bench_btn
+			first_bench = bench_btn
 			break
-	if problem == "" and not expected_focus.has_focus():
-		problem = "Opening with every Drive disabled should focus the first enabled bench button, else Program Robots."
+	if problem == "" and (first_bench == null or not first_bench.has_focus()):
+		problem = "Opening with every Drive disabled should focus the first enabled bench button."
+	# With every bench disabled as well, Program Robots.
+	var saved_owned: Dictionary = GameState.owned_standards.duplicate()
+	GameState.owned_standards.clear()
+	loom.get_viewport().gui_release_focus()
+	loom.open()
+	var all_off: bool = loom._bench_buttons.values().all(func(b: Button) -> bool: return b.disabled)
+	var robots_focused: bool = loom._robots_button.has_focus()
+	GameState.owned_standards = saved_owned
+	if problem == "" and not (all_off and robots_focused):
+		problem = "Opening with every Drive and bench disabled should focus Program Robots."
 	SceneSwitcher._airlock_pending = false
 	var saved_lent: bool = GameState.rover_lent
 	var saved_from: String = GameState.rover_lent_from
