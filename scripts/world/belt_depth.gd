@@ -4,10 +4,37 @@ extends RefCounted
 ## rover depths. All tuning and player-facing text are [PLACEHOLDER].
 
 const ZONE: String = "asteroid_belt"
-const MAX_DEPTH: int = 3 # [PLACEHOLDER]
+const MAX_DEPTH: int = 6 # [PLACEHOLDER]
+## Claims from this depth on are the deep belt: the hard gate (section 4.8) stands in front of them,
+## their runs are longer and their grips fewer.
+const FIRST_DEEP: int = 4 # [PLACEHOLDER]
+const DEEP_LAB_LEVEL: int = 78 # [PLACEHOLDER]
 const FINDS_PER_CLAIM: int = 2 # [PLACEHOLDER]
 const KIND: String = "metal_sample"
 const DEPTH_TAG: String = "@belt-depth:"
+
+
+## Grips in a claim: the deep claims keep only what the finds need (one to stand at and one
+## beside each find, the hatches sharing the ends).
+static func hold_count(depth: int) -> int:
+	return 1 + FINDS_PER_CLAIM if depth >= FIRST_DEEP else 2 + FINDS_PER_CLAIM
+
+
+## The lab level the deep belt asks for.
+static func deep_lab_level() -> int:
+	return maxi(int(Shuttle.number("belt_deep_lab_level", float(DEEP_LAB_LEVEL))), 0)
+
+
+## Why a player at `lab_level` may not go down to `depth`, or "": the host's hard gate. Depths
+## below FIRST_DEEP are never gated, and nothing here stops a way up.
+static func deep_gate_problem(depth: int, lab_level: int, station_repaired: bool) -> String:
+	if depth < FIRST_DEEP:
+		return ""
+	if lab_level < deep_lab_level():
+		return Shuttle.text("belt_deep_level") % SP811.integer(deep_lab_level())
+	if not station_repaired:
+		return Shuttle.text("belt_deep_station")
+	return ""
 
 
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
@@ -16,9 +43,10 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	# [PLACEHOLDER] Each claim has a chain of grips, with wider gaps deeper in.
 	# Every adjacent gap fits inside the tether, so a miss always has a way back.
-	var gap: float = 4.0 + float(depth)
+	# The deep claims have fewer grips, so each gap is longer (still inside the tether).
+	var gap: float = float(7 + depth) if depth >= FIRST_DEEP else 4.0 + float(depth)
 	var holds: Array[Vector3] = []
-	for index: int in range(2 + FINDS_PER_CLAIM):
+	for index: int in hold_count(depth):
 		var offset: float = float(ZoneDepth.draw(base, index, 5) - 2)
 		holds.append(Vector3(offset, 0.0, (1.5 - float(index)) * gap))
 	var finds: Array[Dictionary] = []
