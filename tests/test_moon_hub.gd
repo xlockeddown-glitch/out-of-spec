@@ -24,6 +24,13 @@ func _farm() -> GameStateScript:
 	return farm
 
 
+## Slice 56 puts `outer_moons` in the places table (accepted at depth 0), so a build without it
+## refuses the host's clock while the host is at Frostline: the protocol is 67, one past
+## the belt claims' 66.
+func test_the_protocol_is_67() -> String:
+	return "" if CoopSession.PROTOCOL == 67 else "PROTOCOL is %d, not 67." % CoopSession.PROTOCOL
+
+
 func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var before: float = GameClock.elapsed_days
 	var walkers: Dictionary = CoopWalkers.out.duplicate(true)
@@ -42,7 +49,7 @@ func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var saved_dose: Array = (saved.get("dose_state", {}) as Dictionary).get(HOST, [])
 	var problem: String = loaded.farm_from_dict(saved)
 	var visit: Dictionary = loaded.action_counts.get(HOST, {}).get("reached_outer_moons", {})
-	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1 and CoopSession.PROTOCOL == 66
+	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1
 	# The save holds the dose; loading puts the host back at the hub, which clears it again.
 	ok = ok and arrival_clear and saved_dose == farm.dose_state.get(HOST) and loaded.dose_state.get(HOST) == DoseRules.shelter_reset(GameClock.elapsed_days)
 	ok = ok and loaded.dose_state.get(GUEST) == away_dose
@@ -76,6 +83,13 @@ func test_sleep_and_recall_keep_the_traveller_away_until_the_return_morning() ->
 	# farm or a zone by travel or report.
 	var no_walk: String = Shuttle.text("haul_no_report_text")
 	_chk(bad, "fast travel to the moons refused", farm.fast_travel(PLACE, HOST) == Shuttle.text("by_shuttle_text"))
+	# Fast travel from the moons to the farm or a zone: the console refuses them (unlocked, so
+	# the zone is refused for the player not being in the dome, not for being locked).
+	var unlocked: Array[String] = farm.zones_unlocked.duplicate()
+	farm.zones_unlocked.append("ice_caves")
+	_chk(bad, "fast travel to the farm refused", farm.fast_travel(ZonePresence.FARM, HOST) == FastTravel.text("no_zone"))
+	_chk(bad, "fast travel to a zone refused", farm.fast_travel("ice_caves", HOST) == FastTravel.text("console_in_dome"))
+	farm.zones_unlocked.assign(unlocked)
 	_chk(bad, "report to the farm refused for the trip", farm.report_place(ZonePresence.FARM, 0, HOST) == no_walk)
 	_chk(bad, "report to a zone refused for the trip and still on it", farm.report_place("ice_caves", 1, HOST) == no_walk and farm.place_of(HOST) == PLACE and farm.shuttle_trips.has(HOST))
 	# The day runs 06:00 to 06:00, so 0.9 of it is 03:36, past the 02:00 recall hour.
@@ -95,7 +109,7 @@ func test_sleep_and_recall_keep_the_traveller_away_until_the_return_morning() ->
 	farm.player_places.erase(GUEST)
 	_chk(bad, "control", due and ticked)
 	_chk(bad, "booked and stayed at the moons with their supplies", booked == "" and farm.place_of(HOST) == PLACE and farm.camp_supplies == supplies)
-	_chk(bad, "no shuttle_home / fast travel to the moons", farm.shuttle_home(HOST) != "" and farm.fast_travel(PLACE, HOST) == Shuttle.text("by_shuttle_text"))
+	_chk(bad, "no shuttle_home / fast travel to the moons", farm.shuttle_home(HOST) == Shuttle.text("not_away_text") and farm.fast_travel(PLACE, HOST) == Shuttle.text("by_shuttle_text"))
 	# Back to the next morning (as the earlier form of this test did) for the night's sleep.
 	GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.125
 	clock.elapsed_days = GameClock.elapsed_days
@@ -190,12 +204,21 @@ func test_the_hub_shelter_resets_the_host_reading() -> String:
 		if GameState.dose_state[who][0] != DoseRules.LIMIT or hub._hint.text == Shuttle.text("moon_shelter_reading") % SP811.integer(0):
 			problems.append("A refused report must not read zero: %s, '%s'" % [GameState.dose_state[who], hub._hint.text])
 		GameState.shuttle_trips[who] = trip
-		# Inside the box with the trip: the click (through its signal) clears the dose and the toast reads it.
-		hub.shelter_click.clicked.emit()
+		# Inside the box with the trip: the handler is awaited, then clears the dose and the toast reads it.
+		await hub._on_shelter()
 		if GameState.dose_state[who] != DoseRules.shelter_reset(GameClock.elapsed_days):
 			problems.append("The host did not clear the dose: %s" % [GameState.dose_state[who]])
 		if hub.shelter_reading() != 0.0 or hub._hint.text != Shuttle.text("moon_shelter_reading") % SP811.integer(0):
 			problems.append("The shelter did not read zero: '%s'" % hub._hint.text)
+		# The click's signal reaches the same handler (a separate check: emit cannot be awaited,
+		# so wait for frames until it has finished).
+		GameState.dose_state[who] = [DoseRules.LIMIT, GameClock.elapsed_days]
+		hub.shelter_click.clicked.emit()
+		for _i in 5:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		# The clock runs while frames pass, so the stamp is not compared, only the cleared reading.
+		if float(GameState.dose_state[who][0]) != 0.0:
+			problems.append("The shelter click did not clear the dose: %s" % [GameState.dose_state[who]])
 	GameState.shuttle_trips.erase(who)
 	hub._on_trips_changed()
 	hub.free()
@@ -298,4 +321,12 @@ func test_the_terminal_shows_the_outer_moons_plan_and_sitter_warning() -> String
 	GameState.lab_sitter = sitter
 	GameClock.elapsed_days = before
 	ui.free()
+	GameState.credits = int(held["credits"])
+	GameState.shuttle_licensed = bool(held["licensed"])
+	GameState.lab_xp = held["xp"]
+	GameState.shuttle_trips = held["trips"]
+	GameState.camp_supplies = int(held["supplies"])
+	var leaked: Dictionary = { "credits": GameState.credits, "licensed": GameState.shuttle_licensed, "xp": GameState.lab_xp, "trips": GameState.shuttle_trips, "supplies": GameState.camp_supplies }
+	if leaked != held:
+		problems.append("The test leaked into the singleton: %s vs %s" % [leaked, held])
 	return "\n".join(problems)
