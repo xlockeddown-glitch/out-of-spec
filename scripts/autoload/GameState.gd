@@ -11297,6 +11297,10 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 		return ""  # already there: a repeat after a lost reply
 	if depth < 0 or depth > BeltDepth.MAX_DEPTH or absi(depth - depth_of(who)) != 1:
 		return Shuttle.text("belt_claim_step")
+	if depth > depth_of(who):
+		var gate: String = BeltDepth.deep_gate_problem(depth, lab_level(), is_lift_repaired(BeltDepth.ZONE, BeltHazards.STATION_DEPTH))
+		if gate != "":
+			return gate
 	_set_place(who, BeltDepth.ZONE, depth)
 	return ""
 
