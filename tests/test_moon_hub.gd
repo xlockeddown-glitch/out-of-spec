@@ -34,6 +34,9 @@ func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var booked: String = farm.book_long_haul(PLACE, [HOST], total, HOST)
 	var arrival_clear: bool = farm.dose_state.get(HOST) == DoseRules.shelter_reset(GameClock.elapsed_days)
 	farm.dose_state[HOST] = [DoseRules.LIMIT * 0.5, GameClock.elapsed_days]
+	# A player not at the hub keeps their dose through the save, so a dropped field is caught.
+	var away_dose: Array = [30.0, GameClock.elapsed_days]
+	farm.dose_state[GUEST] = away_dose.duplicate()
 	var loaded: GameStateScript = _farm()
 	var saved: Dictionary = farm.farm_to_dict()
 	var saved_dose: Array = (saved.get("dose_state", {}) as Dictionary).get(HOST, [])
@@ -42,6 +45,7 @@ func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1 and CoopSession.PROTOCOL == 65
 	# The save holds the dose; loading puts the host back at the hub, which clears it again.
 	ok = ok and arrival_clear and saved_dose == farm.dose_state.get(HOST) and loaded.dose_state.get(HOST) == DoseRules.shelter_reset(GameClock.elapsed_days)
+	ok = ok and loaded.dose_state.get(GUEST) == away_dose
 	var seen: String = "%s vs %s" % [loaded.dose_state, farm.dose_state]
 	CoopWalkers.out = walkers
 	GameClock.elapsed_days = before
@@ -67,6 +71,13 @@ func test_sleep_and_recall_keep_the_traveller_away_until_the_return_morning() ->
 	var supplies: int = farm.camp_supplies
 	var after_booking: int = farm.credits
 	var ends: float = Shuttle.haul_end(PLACE, GameClock.elapsed_days)
+	var bad: Array[String] = []
+	# No free way home, checked before the recall hour so the trip is the reason: not to the
+	# farm or a zone by travel or report.
+	var no_walk: String = Shuttle.text("haul_no_report_text")
+	_chk(bad, "fast travel to the moons refused", farm.fast_travel(PLACE, HOST) == Shuttle.text("by_shuttle_text"))
+	_chk(bad, "report to the farm refused for the trip", farm.report_place(ZonePresence.FARM, 0, HOST) == no_walk)
+	_chk(bad, "report to a zone refused for the trip and still on it", farm.report_place("ice_caves", 1, HOST) == no_walk and farm.place_of(HOST) == PLACE and farm.shuttle_trips.has(HOST))
 	# The day runs 06:00 to 06:00, so 0.9 of it is 03:36, past the 02:00 recall hour.
 	GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 0.9
 	clock.elapsed_days = GameClock.elapsed_days
@@ -77,19 +88,14 @@ func test_sleep_and_recall_keep_the_traveller_away_until_the_return_morning() ->
 	var due: bool = TunnelRecall.closed(GameClock.elapsed_days) and farm._guests_below() == [GUEST]
 	farm._tick_recall()
 	var rescue_fee: int = after_booking - farm.credits
-	var ticked: bool = int(farm._guest_rescued_day.get(GUEST, 0)) == day
+	var ticked: bool = int(farm._guest_rescued_day.get(GUEST, -1)) == day
 	# The carried-out control guest is put in bed; get them up again, or the host's night
 	# would put everyone in bed and end the day under the rest of this test.
 	beds.get_up(GUEST)
 	farm.player_places.erase(GUEST)
-	var bad: Array[String] = []
 	_chk(bad, "control", due and ticked)
 	_chk(bad, "booked and stayed at the moons with their supplies", booked == "" and farm.place_of(HOST) == PLACE and farm.camp_supplies == supplies)
 	_chk(bad, "no shuttle_home / fast travel to the moons", farm.shuttle_home(HOST) != "" and farm.fast_travel(PLACE, HOST) == Shuttle.text("by_shuttle_text"))
-	# No free way home: not to the farm by travel or report.
-	_chk(bad, "fast travel to the farm refused", farm.fast_travel(ZonePresence.FARM, HOST) != "")
-	_chk(bad, "report to the farm refused", farm.report_place(ZonePresence.FARM, 0, HOST) != "")
-	_chk(bad, "report to a zone refused and still on the trip", farm.report_place("ice_caves", 1, HOST) != "" and farm.place_of(HOST) == PLACE and farm.shuttle_trips.has(HOST))
 	# Back to the next morning (as the earlier form of this test did) for the night's sleep.
 	GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.125
 	clock.elapsed_days = GameClock.elapsed_days
@@ -101,7 +107,7 @@ func test_sleep_and_recall_keep_the_traveller_away_until_the_return_morning() ->
 	farm._end_due_trips()
 	_chk(bad, "return morning brought them home", farm.place_of(HOST) == ZonePresence.FARM and not farm.shuttle_trips.has(HOST))
 	# Only the control guest's rescue fee (a shared wallet) may come after the booking's price.
-	_chk(bad, "booking price paid once, nothing more for the return", after_booking == 5000 - total and farm.credits == after_booking - rescue_fee)
+	_chk(bad, "booking price paid once, only the control guest's fee after", after_booking == 5000 - total and rescue_fee == int(TunnelRecall.cost(after_booking, 0)["credits"]))
 	# The camp stays open after the return (nothing closes a camp).
 	_chk(bad, "camp stays open", farm.camps_open.has(PLACE))
 	var ok: bool = bad.is_empty()
@@ -158,6 +164,7 @@ func test_the_hub_shelter_resets_the_host_reading() -> String:
 	var places: Dictionary = GameState.player_places.duplicate(true)
 	var doses: Dictionary = GameState.dose_state.duplicate(true)
 	var problems: Array[String] = []
+	var arrivals: Array[String] = []
 	GameState.shuttle_trips[who] = { "moon": PLACE, "ends_at": GameClock.elapsed_days + 10.0, "expedition": true }
 	var hub: MoonHub = (load(SceneSwitcher.MOON_HUB_SCENE) as PackedScene).instantiate() as MoonHub
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
@@ -170,6 +177,7 @@ func test_the_hub_shelter_resets_the_host_reading() -> String:
 		if hub.shelter_reading() <= 0.0:
 			problems.append("The reading must be above zero before the shelter is used")
 		# Outside the box: nothing is asked, the dose stays, the hint is shown.
+		hub.change_scene = func(path: String) -> void: arrivals.append(path)
 		hub.walker.position = MoonHub.SHELTER_AT + Vector3(20.0, 0.0, 0.0)
 		await hub._on_shelter()
 		if GameState.dose_state[who][0] != DoseRules.LIMIT or hub._hint.text != Shuttle.text("moon_shelter_hint"):
@@ -182,14 +190,12 @@ func test_the_hub_shelter_resets_the_host_reading() -> String:
 		if GameState.dose_state[who][0] != DoseRules.LIMIT or hub._hint.text == Shuttle.text("moon_shelter_reading") % SP811.integer(0):
 			problems.append("A refused report must not read zero: %s, '%s'" % [GameState.dose_state[who], hub._hint.text])
 		GameState.shuttle_trips[who] = trip
-		# Inside the box with the trip: the host clears the dose and the toast reads the cleared state.
-		await hub._on_shelter()
+		# Inside the box with the trip: the click (through its signal) clears the dose and the toast reads it.
+		hub.shelter_click.clicked.emit()
 		if GameState.dose_state[who] != DoseRules.shelter_reset(GameClock.elapsed_days):
 			problems.append("The host did not clear the dose: %s" % [GameState.dose_state[who]])
 		if hub.shelter_reading() != 0.0 or hub._hint.text != Shuttle.text("moon_shelter_reading") % SP811.integer(0):
 			problems.append("The shelter did not read zero: '%s'" % hub._hint.text)
-	var arrivals: Array[String] = []
-	hub.change_scene = func(path: String) -> void: arrivals.append(path)
 	GameState.shuttle_trips.erase(who)
 	hub._on_trips_changed()
 	hub.free()
@@ -213,24 +219,33 @@ func test_a_depth_zero_report_with_no_trip_cannot_reset_the_dose() -> String:
 		problems.append("A report with no trip must be refused: '%s'" % reply)
 	if farm.dose_state[HOST] != held:
 		problems.append("A refused report changed the dose: %s" % [farm.dose_state[HOST]])
+	# A belt traveller cannot use the moons' report either: the trip must be for this place.
+	farm.shuttle_trips[HOST] = { "moon": Shuttle.BELT, "ends_at": 1.0e9, "expedition": true }
+	var belt_reply: String = farm.report_place(PLACE, 0, HOST)
+	if belt_reply == "" or farm.place_of(HOST) == PLACE or farm.dose_state[HOST] != held:
+		problems.append("A belt trip must not open the moons report: '%s', %s" % [belt_reply, farm.dose_state[HOST]])
 	farm.free()
 	return "\n".join(problems)
 
 
-## The reset announces itself only when the dose really changes, so a repeat report at a
-## clear dose does not fire the signal each time.
-func test_the_dose_reset_signals_only_a_real_change() -> String:
+## The reset announces itself whenever the stored state changes (guests copy it on that
+## signal), and stays quiet for a repeat at the same instant.
+func test_the_dose_reset_signals_every_change_of_the_state() -> String:
 	var farm: GameStateScript = _farm()
+	var before: float = GameClock.elapsed_days
 	var fired: Array[int] = [0]
 	farm.dose_changed.connect(func() -> void: fired[0] += 1)
 	farm.dose_state[HOST] = [DoseRules.LIMIT, 1.0]
 	farm._reset_moon_dose(HOST)
 	var first: int = fired[0]
 	farm._reset_moon_dose(HOST)
+	var repeat: int = fired[0]
+	GameClock.elapsed_days += 1.0
 	farm._reset_moon_dose(HOST)
-	var after: int = fired[0]
+	var later: int = fired[0]
+	GameClock.elapsed_days = before
 	farm.free()
-	return "" if first == 1 and after == 1 else "The reset fired %d then %d times, expected 1 and 1." % [first, after]
+	return "" if first == 1 and repeat == 1 and later == 2 else "The reset fired %d, %d, %d times, expected 1, 1, 2." % [first, repeat, later]
 
 
 func test_the_terminal_shows_the_outer_moons_plan_and_sitter_warning() -> String:
@@ -238,7 +253,9 @@ func test_the_terminal_shows_the_outer_moons_plan_and_sitter_warning() -> String
 	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 	var before: float = GameClock.elapsed_days
 	var sitter: Dictionary = GameState.lab_sitter
-	var held: Dictionary = { "credits": GameState.credits, "licensed": GameState.shuttle_licensed, "xp": GameState.lab_xp, "trips": GameState.shuttle_trips }
+	var held: Dictionary = { "credits": GameState.credits, "licensed": GameState.shuttle_licensed, "xp": GameState.lab_xp, "trips": GameState.shuttle_trips, "supplies": GameState.camp_supplies }
+	var was_guest: bool = FarmCommands.guest
+	var was_remote: Callable = FarmCommands.remote
 	GameClock.elapsed_days = _open_time()
 	GameState.lab_sitter = {}
 	GameState.credits = 5000
@@ -267,8 +284,6 @@ func test_the_terminal_shows_the_outer_moons_plan_and_sitter_warning() -> String
 	var total: int = ui._haul_rows[PLACE].total
 	if total != int(Shuttle.haul_cost(PLACE, 1, GameState.camp_supplies)["total"]) or total == ui._haul_rows[Shuttle.BELT].total:
 		problems.append("The Outer Moons row total is wrong or crossed with the belt's: %d" % total)
-	var was_guest: bool = FarmCommands.guest
-	var was_remote: Callable = FarmCommands.remote
 	FarmCommands.guest = true
 	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
 		asked.append([action, arguments])

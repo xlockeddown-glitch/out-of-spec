@@ -6189,10 +6189,10 @@ func _reset_moon_dose(player_id: String) -> void:
 	if FarmCommands.guest:
 		return
 	var reset: Array = DoseRules.shelter_reset(GameClock.elapsed_days)
-	var held: Variant = dose_state.get(player_id)
-	dose_state[player_id] = reset
-	# Announce only a real change of the dose; a repeat report at an already-clear dose is quiet.
-	if not held is Array or float((held as Array)[0]) != float(reset[0]):
+	# Announce whenever the stored state changes (the stamp too: guests copy the whole
+	# state through FarmSync on this signal); a repeat at the same instant is quiet.
+	if dose_state.get(player_id) != reset:
+		dose_state[player_id] = reset
 		dose_changed.emit()
 
 
