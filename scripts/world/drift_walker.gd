@@ -4,8 +4,8 @@ extends Node3D
 ## handhold, pushes off, drifts in a straight line and either catches a handhold or
 ## misses. A miss puts it on the tether, which gives full steering back to a handhold,
 ## and costs the set time (DriftMotion.miss_cost_min). Nothing here is saved or sent, and
-## no hub uses it yet: it steps by `tick`, so a bare room and the tests drive it the
-## same way. The caller applies the cost to the clock; the walker only reports it.
+## the claim scene and tests step it with `tick`. The caller applies the cost to the
+## clock; the walker only reports it.
 
 enum Mode { HELD, DRIFTING, TETHERED }
 

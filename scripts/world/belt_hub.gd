@@ -21,6 +21,7 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Console": Vector3(-6.0, 0.0, 3.0),
 	"Board": Vector3(-3.0, 0.0, -8.6),
 	"Dock": Vector3(-14.0, 0.0, 1.0),
+	"Hatch": Vector3(6.0, 0.0, 4.0), # [PLACEHOLDER]
 }
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
@@ -37,6 +38,11 @@ const HULL_WING := Color(0.5, 0.5, 0.48)
 const HAB := Color(0.55, 0.57, 0.6)
 
 ## The camp's click target: no collision body, layer 8 only (as Deimos').
+static var arrive_at_claim_hatch: bool = false
+## True while a hatch request waits for the host: the scene's (belt, 0) report must not
+## race it and drag the host back to the hub after it accepted the move (ZonePresence).
+static var hatch_pending: bool = false
+
 var camp_click: Clickable
 var dock_click: Clickable
 ## Whether the local player was in bed when the camp hint was last worded.
@@ -122,6 +128,17 @@ func _build_world() -> void:
 	console_click.clicked.connect(_on_console)
 	board_click.clicked.connect(_on_board)
 	dock_click.clicked.connect(_on_dock)
+	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
+	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
+	add_child(_part("ClaimHatch", hatch_at, hatch_size, HAB, true))
+	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"))
+	hatch_click.clicked.connect(_on_hatch)
+	# A hub freed mid-request never resumes its coroutine: the flag must not outlive it.
+	hatch_pending = false
+	tree_exiting.connect(func() -> void:
+		if _leaving:
+			ZonePresence.discard_hub_report()  # off to the claim: the claim says where the player is
+		hatch_pending = false)
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(BELT))
 	camp_click = _clickable(Clickable.new(), Camp.position(BELT) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
@@ -133,7 +150,8 @@ func _build_world() -> void:
 
 func _build_walker() -> void:
 	super()
-	walker.position = DOCK_ARRIVE_AT
+	walker.position = BELT_SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET if arrive_at_claim_hatch else DOCK_ARRIVE_AT
+	arrive_at_claim_hatch = false
 
 
 ## Four low rim rocks round the deck's edge, solid, so the walker cannot leave the rock.
@@ -234,3 +252,34 @@ func _on_camp() -> void:
 	_busy = false
 	if is_inside_tree():
 		_toast(problem if problem != "" else Shuttle.text("camp_up_text" if asleep else "camp_in_text"))
+
+
+func _go_to(path: String) -> void:
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		SceneSwitcher.go_to(path)
+
+
+func _on_hatch() -> void:
+	if _busy or _leaving or not _near("Hatch"):
+		return
+	_busy = true
+	hatch_pending = true
+	var problem: String = await FarmCommands.request(&"change_belt_depth", [1])
+	_busy = false
+	if problem != "" or not is_inside_tree() or _leaving:
+		hatch_pending = false
+	if not is_inside_tree() or _leaving:
+		return
+	if problem != "":
+		_toast(problem)
+		return
+	# Accepted: the flag stays set until this scene exits (tree_exiting), so a held hub report
+	# cannot undo the hatch before the claim scene reports.
+	_leaving = true
+	BeltClaim.local_depth = 1
+	if change_scene.is_valid():
+		change_scene.call(BeltClaim.SCENE_PATH)
+	else:
+		SceneSwitcher.go_to(BeltClaim.SCENE_PATH)

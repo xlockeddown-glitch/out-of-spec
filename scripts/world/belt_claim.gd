@@ -1,0 +1,234 @@
+class_name BeltClaim
+extends PhobosHub
+## A free-float claim. The hub base supplies the HUD and return-flight handling.
+## Prop geometry, colours and control tuning are [PLACEHOLDER].
+
+const SCENE_PATH: String = "res://scenes/belt_claim.tscn"
+const GRIP_COLOUR := Color(0.21, 0.78, 0.76)
+const SAMPLE_COLOUR := Color(0.95, 0.66, 0.23)
+const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
+
+static var local_depth: int = 1
+## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
+const MISS_MARGIN_MS: int = 300
+var drift: DriftWalker
+var _suit: WalkerModel
+var _claim: Node3D
+var _day: int
+var _samples: Dictionary[String, Clickable] = {}
+
+
+## A refused belt report means this screen and the host disagree: take the host's depth.
+## In a claim scene that rebuilds the claim, or goes to the hub for 0; at the hub it goes down
+## to the claim for depth above 0. `scene` is the running scene (the tree's by default).
+## `host_depth` is the depth the host's refusal carried (-1: none, read this machine's table).
+static func adopt_host_depth(scene: Node = null, host_depth: int = -1) -> void:
+	var depth: int = host_depth
+	if depth < 0:
+		if GameState.place_of(GameState.local_player_id) != BeltDepth.ZONE:
+			return
+		depth = GameState.depth_of(GameState.local_player_id)
+	if depth > BeltDepth.MAX_DEPTH:
+		return
+	if scene == null:
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		scene = tree.current_scene if tree != null else null
+	var claim: BeltClaim = scene as BeltClaim
+	var hub: BeltHub = scene as BeltHub
+	if depth > 0:
+		local_depth = depth
+		if claim != null and not claim._leaving:
+			if claim.drift != null and claim.drift.depth != depth:
+				claim._build_claim(false)
+		elif hub != null and not hub._leaving:
+			hub._leaving = true
+			hub._go_to(SCENE_PATH)
+	elif claim != null and not claim._leaving:
+		claim._leaving = true
+		BeltHub.arrive_at_claim_hatch = true
+		claim._go_to(SceneSwitcher.BELT_SCENE)
+
+
+## Changes scene through `change_scene` when a test set one.
+func _go_to(path: String) -> void:
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		SceneSwitcher.go_to(path)
+
+
+func _moon() -> String:
+	return BeltDepth.ZONE
+
+
+func _title() -> String:
+	return Shuttle.text("belt_hub_title")
+
+
+func _build_world() -> void:
+	drift = DriftWalker.new()
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = BeltHub.DECK_SKY
+	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.environment.ambient_light_color = BeltHub.DECK_AMBIENT
+	add_child(environment)
+	MoonLook.add_starfield(self, 4303, 110)
+	_build_claim(false)
+
+
+func _build_walker() -> void:
+	add_child(drift)
+	_suit = WalkerModel.new()
+	drift.add_child(_suit)
+	_suit.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	_dress_walker()
+	GameState.loadouts_changed.connect(_dress_walker)
+	drift.missed.connect(_on_missed)
+	camera = IsoCamera.new()
+	camera.target = drift
+	add_child(camera)
+	camera.current = true
+	GameState.belt_finds_changed.connect(_show_samples)
+
+
+func _dress_walker() -> void:
+	_suit.set_loadout(GameState.loadout_of()["parts"])
+
+
+func _build_claim(from_deeper: bool) -> void:
+	if is_instance_valid(_claim):
+		remove_child(_claim)
+		_claim.queue_free()
+	_claim = Node3D.new()
+	add_child(_claim)
+	_samples.clear()
+	_day = GameClock.get_day_index()
+	var layout: Dictionary = BeltDepth.layout(GameState.world_seed, local_depth, _day)
+	drift.depth = local_depth
+	drift.holds.assign(layout["holds"])
+	var last: int = drift.holds.size() - 1
+	for index: int in drift.holds.size():
+		var at: Vector3 = drift.holds[index]
+		var rock: Node3D = _part("Rock", at + Vector3.DOWN, Vector3(3.8, 1.4, 3.1), BeltHub.DECK_ROCK)
+		rock.rotation.y = at.x * 0.3
+		_claim.add_child(rock)
+		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))
+	_add_hatch(0, local_depth - 1, "belt_claim_hub" if local_depth == 1 else "belt_claim_up")
+	if local_depth < BeltDepth.MAX_DEPTH:
+		_add_hatch(last, local_depth + 1, "belt_claim_down")
+	for sample: Dictionary in layout["finds"]:
+		var index: int = sample["hold"]
+		var id: String = sample["id"]
+		var at: Vector3 = drift.holds[index] + Vector3(1.3, 0.25, 0.0)
+		_samples[id] = _add_target("Sample", at, Vector3(0.65, 0.5, 0.65), SAMPLE_COLOUR,
+			"belt_claim_take", _take_sample.bind(id, index))
+	drift.hold_on(last if from_deeper else 0)
+	_show_samples()
+
+
+func _add_hatch(index: int, depth: int, hint_key: String) -> void:
+	var at: Vector3 = drift.holds[index] + Vector3(1.8, 0.45, 0.0)
+	_add_target("Hatch", at, Vector3(1.2, 0.9, 1.4), HATCH_COLOUR, hint_key, _move_claim.bind(depth, index))
+
+
+func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint_key: String, action: Callable) -> Clickable:
+	var click := Clickable.new()
+	_claim.add_child(click)
+	_clickable(click, at, size, Shuttle.text(hint_key))
+	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
+	click.clicked.connect(action)
+	return click
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _leaving:
+		return
+	if not _busy and _day != GameClock.get_day_index():
+		_build_claim(false)
+	var stamp: float = float(GameState.cold_since.get(GameState.local_player_id, GameClock.elapsed_days))
+	var used: float = BeltDepth.air_used(stamp, GameClock.elapsed_days)
+	_clock.text += "   " + Shuttle.text("belt_claim_title") % [local_depth, "%d %%" % floori(used)]
+	if _toast_left <= 0.0 and (Clickable.hovered == null or Clickable.hovered.hint == ""):
+		_hint.text = Shuttle.text("belt_claim_controls")
+
+
+func _physics_process(delta: float) -> void:
+	if not _busy and not _leaving and _seen_trip:
+		var keys: Vector2 = Vector2.ZERO
+		if not RoverController.input_blocked and not RoverController.panel_has_stick(get_tree()):
+			keys = Input.get_vector(&"rover_steer_left", &"rover_steer_right", &"rover_forward", &"rover_reverse")
+		drift.tick(Walker.heading(keys, camera.global_basis), delta)
+
+
+func _push_to(index: int) -> void:
+	if _busy or _leaving or not _seen_trip:
+		return
+	var charge: float = 1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.5
+	drift.push_off(drift.holds[index] - drift.position, charge)
+
+
+func _at_grip(index: int) -> bool:
+	if drift.mode == DriftWalker.Mode.HELD and drift.anchor == index:
+		return true
+	_toast(Shuttle.text("belt_claim_reach"))
+	return false
+
+
+func _move_claim(depth: int, index: int) -> void:
+	if _busy or _leaving or not _at_grip(index):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"change_belt_depth", [depth])
+	_busy = false
+	if not is_inside_tree() or _leaving:
+		return
+	if problem != "":
+		_toast(problem)
+		return
+	if depth == 0:
+		_leaving = true
+		BeltHub.arrive_at_claim_hatch = true
+		if change_scene.is_valid():
+			change_scene.call(SceneSwitcher.BELT_SCENE)
+		else:
+			SceneSwitcher.go_to(SceneSwitcher.BELT_SCENE)
+		return
+	var from_deeper: bool = depth < local_depth
+	local_depth = depth
+	_build_claim(from_deeper)
+
+
+func _take_sample(id: String, index: int) -> void:
+	if _busy or _leaving or not _at_grip(index):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"take_belt_find", [id, _day])
+	_busy = false
+	if not is_inside_tree() or _leaving:
+		return
+	_toast(problem if problem != "" else Shuttle.text("belt_claim_reward") % SP811.integer(BeltDepth.reward_credits(local_depth)))
+
+
+func _show_samples() -> void:
+	var taken: Array[String] = GameState.belt_finds_taken_today()
+	for id: String in _samples:
+		var click: Clickable = _samples[id]
+		click.visible = not id in taken
+		click.enabled = click.visible
+
+
+## The walker stays locked for at least the host's miss gap, so an honest second miss is never
+## refused as too soon.
+func _on_missed(_cost_min: int) -> void:
+	_busy = true
+	var started: int = Time.get_ticks_msec()
+	var problem: String = await FarmCommands.request(&"miss_belt_catch")
+	var left_ms: int = GameState.BELT_MISS_GAP_MS + MISS_MARGIN_MS - (Time.get_ticks_msec() - started)
+	if left_ms > 0 and is_inside_tree() and not _leaving:
+		await get_tree().create_timer(float(left_ms) / 1000.0).timeout
+	_busy = false
+	if is_inside_tree() and not _leaving:
+		_toast(problem if problem != "" else Shuttle.text("belt_claim_miss"))

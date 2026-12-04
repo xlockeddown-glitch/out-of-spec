@@ -21,9 +21,10 @@ static func is_place(place: String) -> bool:
 	return place == FARM or place == DOME or (place != "" and ZoneData.is_playable(StringName(place)))
 
 
-## The most depth `place` has: its own zone's (0 for the farm, the dome and every zone
-## with no depths, the moons among them).
+## The most depth `place` allows in a report: zero for the farm, dome and moon hubs.
 static func _max_depth(place: String) -> int:
+	if place == BeltDepth.ZONE:
+		return BeltDepth.MAX_DEPTH  # the claims, reached only by the hatch command
 	return ZoneDepth.max_depth_of(place)
 
 
@@ -53,6 +54,8 @@ static func problem(place: String, depth: int, about: String, sender: String, pl
 ## [place, depth] for a scene, or an empty array for a scene that is no place
 ## (the title menu). The tunnels scene is the hub of whichever zone owns it.
 static func for_scene(path: String) -> Array:
+	if path == BeltClaim.SCENE_PATH:
+		return [BeltDepth.ZONE, BeltClaim.local_depth]
 	if path == SceneSwitcher.FARM_SCENE:
 		return [FARM, 0]
 	if path == SceneSwitcher.DOME_SCENE:
@@ -132,6 +135,12 @@ static var _sending: bool = false
 static var _session: int = 0
 ## Counts every scene report, so a repeat of the same place is still news.
 static var _reports: int = 0
+## How often a report held back by a pending hatch looks again (s).
+const HATCH_WAIT_S: float = 0.1
+## The longest a hub report is held for a hatch request; past it the report goes out anyway.
+static var hatch_hold_max_s: float = 5.0
+## The latest refusal of a belt report, as the player would read it (no protocol prefix).
+static var last_refusal: String = ""
 
 
 ## A session started or ended: forget what the host took and what was waiting,
@@ -149,6 +158,12 @@ static func reset_reports() -> void:
 	_acknowledged = []
 	_sending = false
 	_session += 1
+
+
+## Drops a hub report that has not been sent yet (the hub scene is being left for the claim).
+static func discard_hub_report() -> void:
+	if _latest == [BeltDepth.ZONE, 0]:
+		_latest = []
 
 
 ## What the sender knows the host holds after one try of `sent`: the place when the
@@ -178,6 +193,7 @@ static func report_scene(path: String, tree: SceneTree, tries: int, wait_s: floa
 	var session: int = _session
 	var failed: int = 0
 	var counted: int = -1
+	var held_s: float = 0.0
 	while session == _session:
 		var now: Array = next_to_send(_acknowledged, _latest)
 		if now.is_empty():
@@ -187,10 +203,24 @@ static func report_scene(path: String, tree: SceneTree, tries: int, wait_s: floa
 			# trip there and back, or one made during a retry wait): fresh tries.
 			counted = _reports
 			failed = 0
+		if now == [BeltDepth.ZONE, 0] and BeltHub.hatch_pending and held_s < hatch_hold_max_s:
+			# The hatch request is in flight: the hub says nothing until it is answered, then
+			# whatever is newest is sent (a refused or lost hatch leaves the hub's word to say).
+			# The hold is bounded, so an accepted hatch whose scene change never happens still
+			# gets its repair report.
+			await tree.create_timer(HATCH_WAIT_S).timeout
+			held_s += HATCH_WAIT_S
+			if session != _session:
+				break
+			continue
 		var answer: Variant = await FarmCommands.request(&"report_place", now)
 		if session != _session or answer == NOT_CONNECTED:
 			break
 		_acknowledged = acknowledged_after(now, answer)
+		if answer is String and answer != "" and answer != NO_ANSWER and str(now[0]) == BeltDepth.ZONE:
+			# Refused: the host's depth is the truth. The reason is kept as display text, prefix stripped.
+			last_refusal = BeltDepth.refusal_text(answer)
+			BeltClaim.adopt_host_depth(null, BeltDepth.depth_in(answer))
 		if answer != NO_ANSWER:
 			continue
 		if _reports != counted:

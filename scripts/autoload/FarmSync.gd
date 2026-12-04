@@ -21,6 +21,7 @@ const SHOWN_BY: Dictionary = {
 	&"molt_changed": ["dome_species_id", "molt_progress", "molt_stage", "exuvia_until_day"],
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
 	&"strays_changed": ["strays_caught"],
+	&"belt_finds_changed": ["belt_finds_taken"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],
