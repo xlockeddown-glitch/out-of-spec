@@ -84,8 +84,8 @@ func test_the_belt_has_its_hub_scene_and_its_rules_follow_the_zone() -> String:
 		problems.append("A guest on the farm follows the host's belt trip to the belt hub")
 	if Shuttle.hub_to_join(trip, SceneSwitcher.BELT_SCENE) != "":
 		problems.append("Already at the belt hub stays there")
-	if CoopSession.PROTOCOL != 69:
-		problems.append("PROTOCOL is %d, expected 69" % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 70:
+		problems.append("PROTOCOL is %d, expected 70" % CoopSession.PROTOCOL)
 	return "\n".join(problems)
 
 
@@ -325,6 +325,24 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 	GameState.camps_open.assign(opened)
 	GameState.shuttle_trips = held
 	return "\n".join(problems)
+
+
+func test_the_sealed_can_is_built_clickable_and_ignores_a_click_from_far_away() -> String:
+	var hub: BeltHub = _hub()
+	var problem: String = ""
+	var click: Clickable = hub.get_node_or_null("CanClick") as Clickable
+	if hub.get_node_or_null("CanBody") == null or click == null:
+		problem = "The hub has a can and a CanClick."
+	elif click.hint != Shuttle.text("belt_can_hint") or not click.clicked.is_connected(hub._on_can):
+		problem = "CanClick carries the hint and calls _on_can."
+	else:
+		var day: int = GameState.belt_spider_day
+		hub.walker.position = BeltHub.DOCK_ARRIVE_AT + Vector3(200.0, 0.0, 200.0)
+		hub._on_can()
+		if hub._busy or GameState.belt_spider_day != day:
+			problem = "A click from out of reach does nothing."
+	_drop_hub(hub)
+	return problem
 
 
 func test_the_hub_goes_home_when_the_trip_ends_and_asks_the_host_for_a_guest() -> String:

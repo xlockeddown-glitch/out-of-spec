@@ -13,7 +13,7 @@ Slice 52 (belt and outer moons design §10 item 6 and §4.4). Every number, pric
 - Gear lives in the loadout entry (`gear`, a list of ids from `Loadout.GEAR_IDS`), so it is per player and old saves have none. `set_loadout` and `set_lab_coat_color` keep it; `loadout_of` is unchanged. The Belt outpost shop sells it for 10, 40 and 60 CR from the shared wallet (`buy_zone_gear`).
 - The tether station at claim 3 is that claim's lift: `repair_lift` at the belt costs 150 CR and 3 crystal ore and records depth 3 in `lifts_repaired`. `ZoneDepth.max_depth_of` now knows the belt so the record validates.
 - Protocol 67 -> 68: three commands (`drop_item`, `fetch_floater`, `buy_zone_gear`), one synced field (`floaters_today`).
-- Protocol 68 -> 69: one command (`take_moon_find`), one synced field (`moon_finds_taken`); moon depths 1 to 4 (slice 58), dose folded on the host, cleats and the base heater.
+- Protocol 69 -> 70: one command (`take_moon_find`), one synced field (`moon_finds_taken`); moon depths 1 to 4 (slice 58), dose folded on the host, cleats and the base heater.
 
 ## 2026-12-03: Belt claims (feat/belt-depths)
 
@@ -3239,3 +3239,4 @@ The `polar_caps` zone (lab band 60 to 72) is built: a spiral-trough hub cut in l
 ## 2026-11-30: Merge note, Ice Caves depth 2 and Polar Caps after the lent rover
 
 Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Caves depth 2 (61) and Polar Caps (62) work was open. On merge `PROTOCOL` is 63, every test pin moved to 63, and `SAVED_LATER` keeps both `deep_ice_cores_held` and `rover_lent_from`.
+- **Slice 54: tin-can farm (`catch_belt_spider`, `belt_spider_day`).** Host-run, no arguments, at the belt hub (on a belt trip, depth 0); one Tin-Can Drifter a day for the farm. Species row `tin_can_drifter` copies `curlyhair`'s climate, silk and lag numbers (no stat edge); goes into a dome tank through `catch_species`, origin `belt_can` (`enclosure_origins` check extended). Once the farm holds it the can refuses and the day is not spent. `belt_spider_day` is saved (`SAVED_LATER`, default 0) and synced via `belt_spider_changed`. `CoopSession.PROTOCOL` 68 to 69.

@@ -25,10 +25,10 @@ func _farm() -> GameStateScript:
 
 
 ## Slice 56 puts `outer_moons` in the places table (accepted at depth 0), so a build without it
-## refuses the host's clock while the host is at Frostline: the protocol is 68, one past
+## refuses the host's clock while the host is at Frostline: the protocol is 69, one past
 ## the belt claims' 66.
 func test_the_protocol_is_67() -> String:
-	return "" if CoopSession.PROTOCOL == 69 else "PROTOCOL is %d, not 69." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 70 else "PROTOCOL is %d, not 70." % CoopSession.PROTOCOL
 
 
 func test_booking_opens_the_camp_and_saves_the_visit() -> String:
