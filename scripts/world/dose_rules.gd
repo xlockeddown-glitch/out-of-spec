@@ -16,7 +16,7 @@ const RATE_PER_DAY: Dictionary = { 1: 1200.0, 2: 400.0, 3: 240.0, 4: 120.0, 5: 6
 const DEEPEST: int = 6
 ## One full reading's drift on a carried instrument, as a share of its MPE [PLACEHOLDER].
 const WEAR_MPE_PER_LIMIT: float = 0.5
-## What a shielded instrument bag leaves of that wear [PLACEHOLDER]. The bag lands later (slice 52);
+## What a shielded instrument bag leaves of that wear [PLACEHOLDER]. The bag is the outpost shop's (slice 52, GameState.bag_factor);
 ## callers pass 1.0 without one.
 const SHIELDED_BAG_FACTOR: float = 0.25
 

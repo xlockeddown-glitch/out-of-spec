@@ -417,6 +417,8 @@ static func _layout_of(zone: String, depth: int, world_seed: int, day: int) -> D
 static func max_depth_of(zone: String) -> int:
 	if zone == ZONE:
 		return MAX_DEPTH
+	if zone == BeltDepth.ZONE:
+		return BeltDepth.MAX_DEPTH  # the belt's tether station is its lift (slice 52)
 	if zone == MineDepth.ZONE:
 		return MineDepth.MAX_DEPTH
 	if zone == IceDepth.ZONE:

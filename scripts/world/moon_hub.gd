@@ -40,6 +40,11 @@ func _build_hatch() -> void:
 	pass
 
 
+## No shop either.
+func _build_shop() -> void:
+	pass
+
+
 func _build_hab() -> void:
 	add_child(_part("ShelterFloor", SHELTER_AT, Vector3(5.6, 0.12, 4.4), ICE_PLATE))
 	# Leave the front and the top open so the walker is visible from the camera.
