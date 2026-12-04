@@ -174,11 +174,25 @@ func test_the_finds_taken_round_trip_prune_sync_and_validate() -> String:
 				problem = "Both save and load must prune yesterday's finds. " + load_error
 			GameClock.elapsed_days -= 1.0
 		if problem == "":
-			for bad: Array in [[fid, fid], ["not_a_find"], [5]]:
+			for bad: Array in [[fid, fid], ["not_a_find"], [5], [ZoneDepth.find_id(0, MoonDepth.MAX_DEPTH + 1)]]:
 				saved["moon_finds_taken"]["ids"] = bad
 				if SaveGame.data_problem({ "farm": saved, "clock": { "elapsed_days": GameClock.elapsed_days } }) == "":
 					problem = "The save validator must reject %s." % str(bad)
 					break
+		if problem == "":
+			var shapes: Array = ["not a dictionary", { "day": -1, "ids": [] }, { "day": day, "ids": [], "extra": 1 }, { "day": day }]
+			for shape: Variant in shapes:
+				saved["moon_finds_taken"] = shape
+				if SaveGame.data_problem({ "farm": saved, "clock": { "elapsed_days": GameClock.elapsed_days } }) == "":
+					problem = "The save validator must reject %s." % str(shape)
+					break
+		if problem == "":
+			saved["moon_finds_taken"] = { "day": day, "ids": [fid] }
+			saved["player_loadouts"] = { HOST: { "name": "", "parts": {}, "gear": ["ice_cleats"] } }
+			if SaveGame.data_problem({ "farm": saved, "clock": { "elapsed_days": GameClock.elapsed_days } }) != "":
+				problem = "A save holding the ice cleats in a loadout must be valid."
+			elif other.farm_from_dict(saved) != "" or not other.has_gear("ice_cleats", HOST):
+				problem = "The ice cleats must survive a save and load."
 		other.free()
 		return problem
 	)
@@ -245,3 +259,172 @@ func test_the_protocol_is_69_and_the_command_is_listed() -> String:
 	if not &"take_moon_find" in FarmCommands.ACTIONS or not &"take_moon_find" in FarmCommands.ON_A_MOON:
 		return "take_moon_find must be a farm command allowed on a moon."
 	return ""
+
+
+func _wear_sum(farm: GameStateScript, before: Dictionary) -> float:
+	var total: float = 0.0
+	for id: Variant in farm.sensors:
+		total += absf((farm.sensors[id] as DriftingSensor).error - float(before[id]))
+	return total
+
+
+func test_the_dose_folds_once_per_depth_change_with_exact_numbers() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		var before: Dictionary = {}
+		for id: Variant in farm.sensors:
+			var sensor: DriftingSensor = farm.sensors[id]
+			if sensor.calibrated_by != "":
+				farm.owned_standards[sensor.calibrated_by] = 0
+			before[id] = sensor.error
+		_arrive(farm)
+		GameClock.elapsed_days += 0.3  # a long stay at the hub: no dose, no wear
+		if _descend(farm, commands, 1) != "" or farm.dose_of(HOST) != 0.0 or _wear_sum(farm, before) != 0.0:
+			return "Hub time must not count toward the dose or the wear."
+		var dt1: float = 0.01
+		var dt2: float = 0.05
+		var dt3: float = 0.005
+		GameClock.elapsed_days += dt1
+		if _descend(farm, commands, 2) != "":
+			return "The hatch must lead to depth 2."
+		var want1: float = dt1 * DoseRules.rate(1)
+		if absf(float(farm.dose_state[HOST][0]) - want1) > 0.0001 or absf(farm.dose_of(HOST) - want1) > 0.0001:
+			return "The first fold must hold dt1 * rate(1) = %f (got %f)." % [want1, float(farm.dose_state[HOST][0])]
+		var wear1: float = _wear_sum(farm, before)
+		if wear1 <= 0.0:
+			return "The first fold must wear a pack instrument."
+		if commands.execute(HOST, &"report_place", [MOON, 2]) != "" or absf(float(farm.dose_state[HOST][0]) - want1) > 0.0001 or not is_equal_approx(_wear_sum(farm, before), wear1):
+			return "Re-reporting the same depth must not fold or wear again."
+		GameClock.elapsed_days += dt2
+		if commands.execute(HOST, &"report_place", [MOON, 1]) != "":
+			return "The hatch must lead back up to depth 1."
+		var want2: float = want1 + dt2 * DoseRules.rate(2)
+		if absf(float(farm.dose_state[HOST][0]) - want2) > 0.0001:
+			return "The second fold must add dt2 * rate(2): want %f (got %f)." % [want2, float(farm.dose_state[HOST][0])]
+		var wear2: float = _wear_sum(farm, before)
+		if absf(wear2 - wear1 * want2 / want1) > wear2 * 0.001:
+			return "Wear must follow the dose of each fold once (%f after %f of dose, %f after %f)." % [wear1, want1, wear2, want2]
+		GameClock.elapsed_days += dt3
+		if commands.execute(HOST, &"report_place", [MOON, 0]) != "":
+			return "The hatch must lead back to the hub."
+		var want3: float = want2 + dt3 * DoseRules.rate(1)
+		var wear3: float = _wear_sum(farm, before)
+		if absf(wear3 - wear1 * want3 / want1) > wear3 * 0.001:
+			return "The last fold must wear once before the hub (%f for %f of dose)." % [wear3, want3]
+		if farm.dose_of(HOST) != 0.0 or float(farm.dose_state[HOST][0]) != 0.0:
+			return "The hub must clear the dose."
+		GameClock.elapsed_days += 0.2
+		if farm.dose_of(HOST) != 0.0 or not is_equal_approx(_wear_sum(farm, before), wear3):
+			return "Time at the hub must add neither dose nor wear."
+		return ""
+	)
+
+
+func test_the_hatches_go_one_depth_at_a_time_and_stay_inside_the_depths() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		var step: String = Shuttle.text("moon_depth_step")
+		if commands.execute(HOST, &"report_place", [MOON, 1]) == "":
+			return "The depths cannot be entered from the farm."
+		_arrive(farm)
+		if commands.execute(HOST, &"report_place", [MOON, 2]) == "" or farm.depth_of(HOST) != 0:
+			return "The hub leads only to depth 1."
+		if _descend(farm, commands, 1) != "":
+			return "The hatch must lead to depth 1."
+		if commands.execute(HOST, &"report_place", [MOON, 0]) != "":
+			return "Depth 1 must lead back to the hub."
+		for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
+			if _descend(farm, commands, depth) != "":
+				return "The hatch must lead to depth %d." % depth
+			if depth >= 2 and (commands.execute(HOST, &"report_place", [MOON, 0]) != step or farm.depth_of(HOST) != depth):
+				return "Depth %d must not jump to the hub." % depth
+		for depth: int in [MoonDepth.MAX_DEPTH + 1, MoonDepth.MAX_DEPTH + 2]:
+			if commands.execute(HOST, &"report_place", [MOON, depth]) == "" or farm.depth_of(HOST) != MoonDepth.MAX_DEPTH:
+				return "Depth %d does not exist." % depth
+		# Another zone at the same depth does not open the moon's depth.
+		farm._set_place(HOST, IceDepth.ZONE, 2)
+		if commands.execute(HOST, &"report_place", [MOON, 2]) != Shuttle.text("moon_depth_wrong") or farm.place_of(HOST) != IceDepth.ZONE:
+			return "Another zone's depth 2 must not lead to the moon's depth 2."
+		if commands.execute(HOST, &"report_place", [MOON, 0]) != "" or farm.place_of(HOST) != MOON or farm.depth_of(HOST) != 0:
+			return "The hub must stay reachable from another zone."
+		return ""
+	)
+
+
+func test_the_moon_hub_sells_the_heater_and_clears_the_kept_cold() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		farm.credits = 500
+		_arrive(farm)
+		if _descend(farm, commands, 1) != "":
+			return "The hatch must lead to depth 1."
+		var before: int = farm.credits
+		if commands.execute(HOST, &"buy_heater", []) == "" or farm.credits != before:
+			return "No heater is sold at depth 1."
+		GameClock.elapsed_days += 0.5 * HOUR
+		if commands.execute(HOST, &"report_place", [MOON, 0]) != "" or not farm._cold_kept.has(HOST):
+			return "Leaving the cold must keep it aside."
+		farm.credits = IceDepth.HEATER_COST_CREDITS - 1
+		if commands.execute(HOST, &"buy_heater", []) == "" or farm.credits != IceDepth.HEATER_COST_CREDITS - 1 or not farm._cold_kept.has(HOST):
+			return "Too few credits must refuse the heater."
+		farm.credits = 500
+		var was_guest: bool = FarmCommands.guest
+		FarmCommands.guest = true
+		var as_guest: String = farm.buy_heater(HOST)
+		FarmCommands.guest = was_guest
+		if as_guest == "" or farm.credits != 500:
+			return "A guest cannot buy the heater."
+		var reply: String = commands.execute(HOST, &"buy_heater", [])
+		if reply != "" or farm.credits != 500 - IceDepth.HEATER_COST_CREDITS or farm._cold_kept.has(HOST):
+			return "The heater must cost its credits and clear the kept cold (%s)." % reply
+		if _descend(farm, commands, 1) != "" or farm.cold_of(HOST) != 0.0:
+			return "Going back down after the heater must start at no cold."
+		return ""
+	)
+
+
+func test_a_guest_or_another_player_cannot_take_finds_or_buy_at_the_hub() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		var day: int = GameClock.get_day_index()
+		var fid: String = ZoneDepth.find_id(0, 1)
+		farm.credits = 500
+		_arrive(farm)
+		if _descend(farm, commands, 1) != "":
+			return "The hatch must lead to depth 1."
+		var was_guest: bool = FarmCommands.guest
+		FarmCommands.guest = true
+		var find_reply: String = farm.take_moon_find(fid, day, HOST)
+		farm._set_place(HOST, MOON, 0)
+		var gear_reply: String = farm.buy_zone_gear("ice_cleats", HOST)
+		var heater_reply: String = farm.buy_heater(HOST)
+		FarmCommands.guest = was_guest
+		if find_reply == "" or gear_reply == "" or heater_reply == "":
+			return "A guest must be refused the find, the gear and the heater."
+		if not farm.moon_finds_taken.is_empty() or farm.has_gear("ice_cleats", HOST) or farm.credits != 500:
+			return "A refused guest must change nothing."
+		var other: String = "player_2"
+		if farm.take_moon_find(fid, day, other) == "" or farm.buy_zone_gear("ice_cleats", other) == "" or farm.buy_heater(other) == "":
+			return "A player who is not on the moon trip must be refused."
+		if not farm.moon_finds_taken.is_empty() or farm.has_gear("ice_cleats", other) or farm.credits != 500:
+			return "A refused player must change nothing."
+		return ""
+	)
+
+
+func test_a_late_join_gets_the_finds_and_the_dose_with_their_signals() -> String:
+	return _with_moon(func(farm: GameStateScript, _commands: Node) -> String:
+		var day: int = GameClock.get_day_index()
+		var fid: String = ZoneDepth.find_id(0, 2)
+		farm.moon_finds_taken = { "day": day, "ids": [fid] }
+		farm.dose_state[HOST] = [37.0, GameClock.elapsed_days]
+		var late: GameStateScript = GameStateScript.new()
+		late.build_registry()
+		var finds: Array = []
+		var doses: Array = []
+		late.moon_finds_changed.connect(func() -> void: finds.append(true))
+		late.dose_changed.connect(func() -> void: doses.append(true))
+		var problem: String = late.farm_from_dict(farm.farm_to_dict())
+		if problem == "" and (finds.is_empty() or doses.is_empty()):
+			problem = "A late join must announce the finds and the dose."
+		if problem == "" and (late.moon_finds_taken_today() != [fid] or absf(float(late.dose_state[HOST][0]) - 37.0) > 0.0001):
+			problem = "A late join must carry the taken find and the folded dose."
+		late.free()
+		return problem
+	)

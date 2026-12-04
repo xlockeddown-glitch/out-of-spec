@@ -1536,6 +1536,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
+	dose_changed.emit()
 	floaters_changed.emit()
 	phobos_finds_changed.emit()
 	silk_changed.emit(optical_silk_spools)
@@ -6200,10 +6201,13 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		if place_of(player_id) == BeltDepth.ZONE:
 			return BeltDepth.step_refusal(depth_of(player_id))
 		return Shuttle.text("belt_claim_step")
-	if place == MoonDepth.ZONE and depth != 0 and depth != depth_of(player_id):
+	# Moon depths: coming in from another zone is only at the hub; inside the zone every depth change
+	# (the way back to the hub included) is one hatch at a time.
+	if place == MoonDepth.ZONE:
 		if place_of(player_id) != MoonDepth.ZONE:
-			return Shuttle.text("moon_depth_wrong")
-		if absi(depth - depth_of(player_id)) != 1:
+			if depth != 0:
+				return Shuttle.text("moon_depth_wrong")
+		elif depth != depth_of(player_id) and absi(depth - depth_of(player_id)) != 1:
 			return Shuttle.text("moon_depth_step")
 	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and place != MoonDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
