@@ -46,9 +46,10 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	# The deep claims have fewer grips, so each gap is longer (still inside the tether).
 	var gap: float = float(7 + depth) if depth >= FIRST_DEEP else 4.0 + float(depth)
 	var holds: Array[Vector3] = []
+	var middle: float = float(hold_count(depth) - 1) * 0.5  # centres both the 4-grip and the 3-grip claims
 	for index: int in hold_count(depth):
 		var offset: float = float(ZoneDepth.draw(base, index, 5) - 2)
-		holds.append(Vector3(offset, 0.0, (1.5 - float(index)) * gap))
+		holds.append(Vector3(offset, 0.0, (middle - float(index)) * gap))
 	var finds: Array[Dictionary] = []
 	for index: int in FINDS_PER_CLAIM:
 		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KIND, "hold": index + 1 })

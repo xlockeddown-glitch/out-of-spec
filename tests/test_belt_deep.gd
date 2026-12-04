@@ -3,6 +3,7 @@ extends "res://tests/coop_net.gd"
 
 const HOST: String = GameState.HOST_PLAYER_ID
 const BELT: String = BeltDepth.ZONE
+const OTHER: String = "player_2"
 
 
 func _with_claims(level: int, repaired: bool, body: Callable) -> String:
@@ -54,6 +55,21 @@ func test_the_gate_refuses_without_the_station() -> String:
 	)
 
 
+func test_the_gate_holds_for_a_guest_too() -> String:
+	return _with_claims(BeltDepth.DEEP_LAB_LEVEL - 1, true, func(farm: GameStateScript, commands: Node) -> String:
+		farm.shuttle_trips[OTHER] = { "moon": BELT, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
+		farm._set_place(OTHER, BELT, 0)
+		for step: int in range(1, 4):
+			if commands.execute(OTHER, &"change_belt_depth", [step]) != "":
+				return "A guest should reach claim %d." % step
+		if commands.execute(OTHER, &"change_belt_depth", [4]) != Shuttle.text("belt_deep_level") % SP811.integer(BeltDepth.DEEP_LAB_LEVEL):
+			return "The host must refuse a guest's step into claim 4 under the lab level."
+		if farm.depth_of(OTHER) != 3:
+			return "A refused guest stays at claim 3."
+		return ""
+	)
+
+
 func test_the_gate_opens_with_both_and_the_way_up_is_never_shut() -> String:
 	return _with_claims(BeltDepth.DEEP_LAB_LEVEL, true, func(farm: GameStateScript, commands: Node) -> String:
 		var why: String = _down_to(commands, BeltDepth.MAX_DEPTH)
@@ -98,6 +114,21 @@ func test_long_coast_cost_with_and_without_the_anchor_line() -> String:
 			return "The anchor line removes the extra cost: 15 game min, not %f." % cost
 		return ""
 	)
+
+
+func test_the_worst_deep_gap_still_fits_the_tether() -> String:
+	# Grips sway up to 2 m either side, so two neighbours can be 4 m apart across the run.
+	if Vector2(4.0, float(7 + BeltDepth.MAX_DEPTH)).length() > DriftMotion.TETHER_LEN_M:
+		return "The worst gap at the deepest claim must fit inside the tether."
+	for depth: int in range(BeltDepth.FIRST_DEEP, BeltDepth.MAX_DEPTH + 1):
+		for day: int in range(1, 30):
+			var holds: Array[Vector3] = BeltDepth.layout(99 + day, depth, day)["holds"]
+			for index: int in range(1, holds.size()):
+				if holds[index - 1].distance_to(holds[index]) > DriftMotion.TETHER_LEN_M:
+					return "Depth %d day %d has a gap longer than the tether." % [depth, day]
+			if absf(holds[0].z + holds[holds.size() - 1].z) > 0.001:
+				return "Depth %d's grips should be centred on the claim." % depth
+	return ""
 
 
 func test_depths_4_to_6_repeat_from_the_same_seed_and_reseed_daily() -> String:
@@ -148,6 +179,10 @@ func test_validators_accept_depths_4_to_6_and_reject_7() -> String:
 		return "A lift record naming claim 6 with claim 3 repaired is valid."
 	if ZoneDepth.lifts_problem({ BELT: [6] }) == "":
 		return "Claim 6's lift needs claim 3's."
+	if ZoneDepth.lifts_problem({ BELT: [3, 6, 9] }) == "":
+		return "There is no claim 9, so no lift there."
+	if ZoneDepth.lifts_problem({ BELT: [3, 7] }) == "":
+		return "Claim 7 has no lift."
 	var floater: Dictionary = { "day": 1, "next": 1, "items": [{ "id": "fl_0", "zone": BELT, "depth": 6, "item": "crystal_ore", "pos": [0.0, 0.0, 0.0] }] }
 	if BeltHazards.floaters_problem(floater) != "":
 		return "A floater at claim 6 must be accepted."
