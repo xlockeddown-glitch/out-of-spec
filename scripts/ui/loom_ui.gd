@@ -234,7 +234,7 @@ func _refresh_benches() -> void:
 	var today: int = GameClock.get_day_index()
 	for id: String in _bench_buttons:
 		var sensor: DriftingSensor = GameState.get_sensor(id)
-		var problem: String = GameState.bench_problem(id)
+		var problem: String = GameState.bench_problem(id, GameState.local_player_id)
 		var due: String = ""
 		if sensor != null:
 			due = DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today) else "Due day %d" % sensor.cal_due_day
@@ -255,7 +255,7 @@ func _calibrate(id: String) -> void:
 	if id not in bench_instrument_ids():
 		return
 	if bench_ui != null:
-		if GameState.bench_problem(id) != "":
+		if GameState.bench_problem(id, GameState.local_player_id) != "":
 			return
 		hide()
 		_returning = true

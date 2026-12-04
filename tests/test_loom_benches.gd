@@ -68,16 +68,16 @@ func test_remote_calibration_record_and_contract() -> String:
 		elif GameState.contract_run != 1:
 			problem = "Remote calibration must count toward OIRM contract_run (got %d)." % GameState.contract_run
 	if problem == "":
+		# The Second Contract counts cal_log rows (traceable, on time, interval evidence, by a
+		# player's own hand, programmed_by ""): the remote record must be such a row.
 		GameState.contract_state = "complete"
-		GameState.quest_state["second_contract"] = {
-			"accepted": GameClock.get_day_index(),
-			"steps_done": [],
-			"counts": { "calibrations": 0 },
-		}
 		await loom._calibrate(GameState.STEERING_ID)
-		var q_count: int = int(GameState.quest_state.get("second_contract", {}).get("counts", {}).get("calibrations", 0))
-		if q_count != 1:
-			problem = "Remote calibration must count toward second_contract (got %d)." % q_count
+		var row: Dictionary = GameState.cal_log.back()
+		var counts: bool = bool(row.get("traceable", false)) and bool(row.get("on_time", false))
+		counts = counts and bool(row.get("interval_evidence", false))
+		counts = counts and str(row.get("performed_by", "")) == "player_1" and str(row.get("programmed_by", "x")) == ""
+		if str(row.get("instrument_id", "")) != GameState.STEERING_ID or not counts:
+			problem = "A remote calibration must be a cal_log row that counts toward second_contract: %s" % [row]
 	loom.free()
 	GameState.local_player_id = saved_player
 	GameClock.elapsed_days = saved_day
@@ -132,6 +132,7 @@ func test_host_refuses_same_cases_as_bench_and_handoff() -> String:
 	var saved_day: float = GameClock.elapsed_days
 	var saved_players: Array[String] = CoopSession.players.duplicate()
 	var saved_places: Dictionary = GameState.player_places.duplicate(true)
+	var saved_waits: bool = GameClock.morning_waits
 	GameClock.elapsed_days = 10.0
 	var count_before: int = GameState.cal_log.size()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -153,11 +154,13 @@ func test_host_refuses_same_cases_as_bench_and_handoff() -> String:
 	# 3. Past 06:00 with friends in refused.
 	if problem == "":
 		CoopSession.players = ["player_1", "player_2"]
+		GameClock.morning_waits = true
 		GameClock.elapsed_days = 10.99
 		await loom._calibrate(GameState.HYGROMETER_ID)
 		if GameState.cal_log.size() != count_before or loom._bench_note.text != GameState.NO_TIME_TONIGHT:
 			problem = "Remote calibration past 06:00 with friends in must be refused."
 		CoopSession.players.assign(saved_players)
+		GameClock.morning_waits = saved_waits
 		GameClock.elapsed_days = 10.0
 	# 4. On a moon refused by FarmCommands.
 	if problem == "":
@@ -183,6 +186,7 @@ func test_host_refuses_same_cases_as_bench_and_handoff() -> String:
 	loom.free()
 	GameState.player_places = saved_places
 	CoopSession.players.assign(saved_players)
+	GameClock.morning_waits = saved_waits
 	GameClock.elapsed_days = saved_day
 	var back: String = SaveGame.restore(held)
 	return problem if problem != "" else back

@@ -172,8 +172,14 @@ func test_disable_reasons_and_focus() -> String:
 	if problem == "" and loom.get_viewport().gui_get_focus_owner() != null:
 		problem = "Precondition: focus should be released before reopening."
 	loom.open()
-	if problem == "" and not loom._robots_button.has_focus():
-		problem = "Opening with every Drive disabled should focus Program Robots."
+	# With no Drive enabled, focus falls to the first enabled bench Calibrate, else Program Robots.
+	var expected_focus: Button = loom._robots_button
+	for bench_btn: Button in loom._bench_buttons.values():
+		if not bench_btn.disabled:
+			expected_focus = bench_btn
+			break
+	if problem == "" and not expected_focus.has_focus():
+		problem = "Opening with every Drive disabled should focus the first enabled bench button, else Program Robots."
 	SceneSwitcher._airlock_pending = false
 	var saved_lent: bool = GameState.rover_lent
 	var saved_from: String = GameState.rover_lent_from
