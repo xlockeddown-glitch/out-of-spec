@@ -80,6 +80,12 @@ func test_the_scale_reads_near_zero_in_the_belt_and_normally_at_the_farm() -> St
 	var timed: float = GameState.balance_reading_kg(3.0, 0.0, 0.0)
 	if absf(timed - 3.0) > 1e-6:
 		return "A true balance reads the mass, got %f." % timed
+	var offset: float = GameState.balance_reading_kg(3.0, 0.5, 0.0)
+	if absf(offset - 3.5) > 1e-6:
+		return "The balance error is an offset, got %f." % offset
+	var slow: float = GameState.balance_reading_kg(3.0, 0.0, 1000.0)
+	if absf(slow - 3.0 * (1.0 + 2.0 * 1000.0 * 1e-6)) > 1e-6:
+		return "The timebase error scales the reading twice over, got %f." % slow
 	return ""
 
 
@@ -87,17 +93,23 @@ func test_the_scale_is_refused_and_a_tuned_balance_is_accepted() -> String:
 	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
 		_arrive(farm, HOST)
 		_tune(farm)
+		var heard: Array[int] = [0]
+		farm.belt_weigh_changed.connect(func() -> void: heard[0] += 1)
 		var scale_try: Dictionary = farm.weigh_belt_sample(SCALE, HOST)
 		if bool(scale_try.get("accepted", true)) or str(scale_try.get("reason", "")) != Shuttle.text("belt_weigh_no_weight"):
 			return "The scale must refuse with 'no weight here': %s." % [scale_try]
 		if farm.belt_weighed_today():
 			return "A refused scale weighing must not spend the day."
+		if heard[0] != 0:
+			return "A refused weighing must not raise belt_weigh_changed."
 		var xp: int = farm.skill_xp("calibration", HOST)
 		var done: Dictionary = farm.weigh_belt_sample(BALANCE, HOST)
 		if not bool(done.get("accepted", false)) or not farm.belt_weighed_today():
 			return "A tuned balance should be accepted: %s." % [done]
 		if farm.skill_xp("calibration", HOST) != xp + 5:
 			return "An accepted weighing should give 5 calibration XP."
+		if heard[0] != 1:
+			return "An accepted weighing must raise belt_weigh_changed once, got %d." % heard[0]
 		if absf(float(done["reading_kg"]) - float(done["true_kg"])) > 0.01:
 			return "A tuned balance reads the true mass: %s." % [done]
 		var unknown: Dictionary = farm.weigh_belt_sample("hygrometer", HOST)
@@ -251,6 +263,16 @@ func test_the_save_round_trips_and_the_validator_refuses_bad_values() -> String:
 			if other.farm_from_dict(old) != "" or other.belt_weigh_day != -1:
 				problem = "A save from before the balance must load with day -1."
 		if problem == "":
+			var older: Dictionary = saved.duplicate(true)
+			older.erase("belt_weigh_day")
+			(older["sensors"] as Dictionary).erase(BALANCE)
+			if other.farm_from_dict(older) != "":
+				problem = "A save from before the balance must load without its sensor."
+			else:
+				_reach_belt(other, HOST)
+				if BALANCE in other.unit_ids():
+					problem = "The balance must stay unaudited until the offer and a calibration."
+		if problem == "":
 			other.belt_weigh_day = 5
 			other.new_farm()
 			if other.belt_weigh_day != -1:
@@ -281,7 +303,11 @@ func test_the_command_rules_and_the_guest_path() -> String:
 	var problem: String = ""
 	_arrive(host, OTHER)
 	_tune(host)
-	if host_cmd.problem(&"weigh_belt_sample", []) == "" or host_cmd.problem(&"weigh_belt_sample", [1]) == "":
+	if not "belt_weigh_day" in (FarmSync.SHOWN_BY.get(&"belt_weigh_changed", []) as Array):
+		problem = "belt_weigh_day must be shown by FarmSync on belt_weigh_changed."
+	elif CoopSession.PROTOCOL != 71:
+		problem = "CoopSession.PROTOCOL is %d, not 71." % CoopSession.PROTOCOL
+	elif host_cmd.problem(&"weigh_belt_sample", []) == "" or host_cmd.problem(&"weigh_belt_sample", [1]) == "":
 		problem = "The command takes one instrument id string."
 	elif host_cmd.problem(&"weigh_belt_sample", [BALANCE]) != "":
 		problem = "A well-formed command should pass the argument check."
@@ -300,6 +326,19 @@ func test_the_command_rules_and_the_guest_path() -> String:
 			problem = "The weighing guest gets the XP on the host."
 		elif guest_state.belt_weigh_day != -1:
 			problem = "A guest does not set the day itself."
+		else:
+			var held_guest: bool = FarmCommands.guest
+			FarmCommands.guest = false
+			var bytes: PackedByteArray = FarmSync.capture(host)
+			FarmCommands.guest = true
+			var emitted: Array[bool] = [false]
+			guest_state.belt_weigh_changed.connect(func() -> void: emitted[0] = true)
+			var sync_err: String = FarmSync.update(bytes, guest_state)
+			FarmCommands.guest = held_guest
+			if sync_err != "":
+				problem = "FarmSync.update failed: %s" % sync_err
+			elif not emitted[0] or guest_state.belt_weigh_day != host.belt_weigh_day:
+				problem = "FarmSync must deliver belt_weigh_day and raise belt_weigh_changed on the guest."
 	host_cmd.free()
 	guest_cmd.free()
 	host.free()

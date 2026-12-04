@@ -254,6 +254,7 @@
     "belt_can_taken": "The can's keeper has let one spider go today. Come back tomorrow.",
     "belt_can_kept": "Every spider in the can is already in the dome.",
     "belt_weigh_hint": "Inertial balance",
+    "belt_scale_hint": "Hanging field scale",
     "belt_weigh_wrong": "The inertial balance is at the belt outpost.",
     "belt_weigh_unknown": "That cannot weigh a sample here.",
     "belt_weigh_no_weight": "No weight here. A scale reads the pull, and the pull is almost nothing. Use the inertial balance.",

@@ -198,7 +198,7 @@ func _build_balance() -> void:
 	var balance: Clickable = _clickable(Clickable.new(), at + Vector3(0.4, 1.2, 0.0), Vector3(0.9, 0.9, 0.9), Shuttle.text("belt_weigh_hint"))
 	balance.name = "BalanceClick"
 	balance.clicked.connect(_on_balance.bind(GameState.INERTIAL_BALANCE_ID))
-	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_weigh_hint"))
+	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
 
