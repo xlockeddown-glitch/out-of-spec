@@ -22,6 +22,7 @@ const SHOWN_BY: Dictionary = {
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
+	&"moon_finds_changed": ["moon_finds_taken"],
 	&"floaters_changed": ["floaters_today"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],
 	&"deimos_cache_changed": ["deimos_cache"],

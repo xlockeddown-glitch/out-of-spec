@@ -13,6 +13,7 @@ Slice 52 (belt and outer moons design §10 item 6 and §4.4). Every number, pric
 - Gear lives in the loadout entry (`gear`, a list of ids from `Loadout.GEAR_IDS`), so it is per player and old saves have none. `set_loadout` and `set_lab_coat_color` keep it; `loadout_of` is unchanged. The Belt outpost shop sells it for 10, 40 and 60 CR from the shared wallet (`buy_zone_gear`).
 - The tether station at claim 3 is that claim's lift: `repair_lift` at the belt costs 150 CR and 3 crystal ore and records depth 3 in `lifts_repaired`. `ZoneDepth.max_depth_of` now knows the belt so the record validates.
 - Protocol 67 -> 68: three commands (`drop_item`, `fetch_floater`, `buy_zone_gear`), one synced field (`floaters_today`).
+- Protocol 68 -> 69: one command (`take_moon_find`), one synced field (`moon_finds_taken`); moon depths 1 to 4 (slice 58), dose folded on the host, cleats and the base heater.
 
 ## 2026-12-03: Belt claims (feat/belt-depths)
 

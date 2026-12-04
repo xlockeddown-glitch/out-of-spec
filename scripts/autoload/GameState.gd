@@ -13,6 +13,7 @@ signal enclosures_changed
 signal sentinel_changed
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
+signal moon_finds_changed
 signal floaters_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
@@ -266,6 +267,9 @@ var strays_caught: Dictionary = {}
 var phobos_finds_taken: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
+## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
+## host-run, synced via moon_finds_changed.
+var moon_finds_taken: Dictionary = {}
 ## Kit drifting loose in the belt's claims today (BeltHazards): { "day", "next", "items" }. Saved and
 ## synced; pruned to today on save and load and gone at 06:00. Host-run (drop_item, fetch_floater).
 var floaters_today: Dictionary = {}
@@ -956,7 +960,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -987,6 +991,7 @@ func farm_to_dict() -> Dictionary:
 	out["rooms_shored"] = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	out["phobos_finds_taken"] = _phobos_finds_today()
 	out["deimos_cache"] = _deimos_cache_today()
@@ -1194,6 +1199,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
+	var moon_finds_problem: String = MoonDepth.taken_problem(data.get("moon_finds_taken", {}))
+	if moon_finds_problem != "":
+		return moon_finds_problem
 	var floaters_problem: String = BeltHazards.floaters_problem(data.get("floaters_today", {}))
 	if floaters_problem != "":
 		return floaters_problem
@@ -1493,6 +1501,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	_phobos_wiped.clear()
 	_on_phobos_deck.clear()
@@ -1526,6 +1535,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	test_pod_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
+	moon_finds_changed.emit()
 	floaters_changed.emit()
 	phobos_finds_changed.emit()
 	silk_changed.emit(optical_silk_spools)
@@ -2053,6 +2063,8 @@ func go_to_bed(player_id: String = "") -> String:
 	if on_moon != "":
 		if on_moon == BeltDepth.ZONE and depth_of(id) > 0:
 			return Shuttle.text("belt_claim_hub")
+		if on_moon == MoonDepth.ZONE and depth_of(id) > 0:
+			return Shuttle.text("moon_bed_hub")
 		return _go_to_moon_camp_bed(id, on_moon)
 	# Somewhere in a zone: only an open camp's hub is a bed (zones doc 6.2 and 12.4).
 	var camp_zone: String = _zone_place_of(id)
@@ -6188,7 +6200,12 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		if place_of(player_id) == BeltDepth.ZONE:
 			return BeltDepth.step_refusal(depth_of(player_id))
 		return Shuttle.text("belt_claim_step")
-	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and depth != 0:
+	if place == MoonDepth.ZONE and depth != 0 and depth != depth_of(player_id):
+		if place_of(player_id) != MoonDepth.ZONE:
+			return Shuttle.text("moon_depth_wrong")
+		if absi(depth - depth_of(player_id)) != 1:
+			return Shuttle.text("moon_depth_step")
+	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and place != MoonDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
 		# No free way home from a camp: the return morning or a paid recovery flight is the way.
@@ -6224,10 +6241,52 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
 	if place == Shuttle.OUTER_MOONS and depth == 0:
 		_reset_moon_dose(player_id)
+
+
+## Host: folds `player_id`'s dose to now at the depth they are leaving (DoseRules.fold), and wears a
+## pack instrument by what it took, scaled by the shielded bag. Only moves that involve the moon
+## depths fold; arriving at depth 1 stamps now so the stale hub stamp never counts.
+func _fold_moon_dose(player_id: String, to_place: String, to_depth: int) -> void:
+	if FarmCommands.guest:
+		return
+	var was_depth: int = depth_of(player_id) if place_of(player_id) == MoonDepth.ZONE else 0
+	if was_depth < 1 and not (to_place == MoonDepth.ZONE and to_depth >= 1):
+		return
+	var now: float = GameClock.elapsed_days
+	var folded: Dictionary = DoseRules.fold(dose_state.get(player_id, DoseRules.fresh(now)), now, was_depth)
+	var state: Array = folded["state"]
+	var changed: bool = dose_state.get(player_id) != state
+	dose_state[player_id] = state
+	_wear_pack_from_dose(player_id, float(folded["taken"]))
+	if changed:
+		dose_changed.emit()
+
+
+## Host: the first in-service instrument drifts by `taken` dose's wear, less the shielded bag.
+func _wear_pack_from_dose(player_id: String, taken: float) -> void:
+	var share: float = DoseRules.wear_from(taken, bag_factor(player_id))
+	if share <= 0.0:
+		return
+	var ids: Array = sensors.keys()
+	ids.sort()
+	for id: Variant in ids:
+		if is_in_service(str(id)):
+			(sensors[id] as DriftingSensor).add_wear(share)
+			return
+
+
+## A player's dose now, 0 to DoseRules.LIMIT (the reading at the depth they are at).
+func dose_of(player_id: String = "") -> float:
+	var who: String = _player(player_id)
+	if not dose_state.has(who):
+		return 0.0
+	var depth: int = depth_of(who) if place_of(who) == MoonDepth.ZONE else 0
+	return DoseRules.reading(dose_state[who], GameClock.elapsed_days, depth)
 
 
 ## The shielded hub and camp clear a traveller's dose on the host.
@@ -6846,7 +6905,7 @@ func _grace_of(zone: String, left: float, now: float) -> bool:
 ## The pressurized belt hub pauses suit air. Claims share one air stamp.
 func _exposure_place(player_id: String) -> String:
 	var place: String = place_of(player_id)
-	return "" if place == BeltDepth.ZONE and depth_of(player_id) == 0 else place
+	return "" if (place == BeltDepth.ZONE or place == MoonDepth.ZONE) and depth_of(player_id) == 0 else place
 
 
 ## Thin air and heat share the cold stamp: a place where time in the zone is the clock.
@@ -8712,6 +8771,16 @@ func open_mine_gate() -> String:
 ## Returns "" or why not (IceDepth.heater_problem).
 func buy_heater(player_id: String = "") -> String:
 	var who: String = _player(player_id)
+	if place_of(who) == MoonDepth.ZONE:
+		# The base's shop sells the same cartridge; cold is paused at the hub, so it clears the kept cold.
+		var moon_reason: String = MoonDepth.heater_problem(depth_of(who), credits) if not FarmCommands.guest and _on_moon_trip(who) else Shuttle.text("belt_gear_wrong")
+		if moon_reason != "":
+			return moon_reason
+		add_credits(-IceDepth.HEATER_COST_CREDITS)
+		_cold_kept.erase(who)
+		ice_changed.emit()
+		post_phone(Shuttle.text("moon_heater_bought") % SP811.integer(IceDepth.HEATER_COST_CREDITS))
+		return ""
 	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
 	var near: bool = rover_zone == IceDepth.ZONE and rover_depth == 0 and at != null and IceDepth.near_crate(at)
 	var here: String = place_of(who) if rover_zone == IceDepth.ZONE else ""
@@ -11301,6 +11370,43 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 	return ""
 
 
+func _on_moon_trip(who: String) -> bool:
+	return place_of(who) == MoonDepth.ZONE and str(shuttle_trips.get(who, {}).get("moon", "")) == MoonDepth.ZONE
+
+
+## Host: a find at a moon depth. Refused for a guest, away from the depths, a stale or unknown
+## find, one already taken or a spent suit (dose at the limit or the cold out). Slick ice without
+## cleats slides the climb back first: the clock moves on.
+func take_moon_find(find_id: String, layout_day: int, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var depth: int = depth_of(who)
+	if FarmCommands.guest or not _on_moon_trip(who) or depth < 1:
+		return Shuttle.text("moon_find_wrong")
+	var day: int = GameClock.get_day_index()
+	if layout_day != day:
+		return Shuttle.text("moon_find_stale")
+	var find: Dictionary = ZoneDepth.find_in(MoonDepth.layout(world_seed, depth, day), find_id)
+	if find.is_empty():
+		return Shuttle.text("moon_find_missing")
+	if find_id in moon_finds_taken_today():
+		return Shuttle.text("moon_find_taken")
+	if DoseRules.is_spent(dose_of(who)):
+		return MoonDepth.dose_out_reply()
+	if ZoneExposure.is_out(MoonDepth.ZONE, cold_of(who)):
+		return MoonDepth.cold_out_reply()
+	if MoonDepth.slides(bool(find.get("slick", false)), has_gear(BeltHazards.ICE_CLEATS, who)):
+		GameClock.advance(float(MoonDepth.slide_cost_min()) / (24.0 * 60.0))
+		return Shuttle.text("moon_find_slid") % SP811.integer(MoonDepth.slide_cost_min())
+	moon_finds_taken = PhobosDepth.with_taken(moon_finds_taken, day, find_id)
+	add_credits(MoonDepth.reward_credits(depth))
+	moon_finds_changed.emit()
+	return ""
+
+
+func moon_finds_taken_today() -> Array[String]:
+	return PhobosDepth.taken_today(moon_finds_taken, GameClock.get_day_index())
+
+
 func take_belt_find(find_id: String, layout_day: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var depth: int = depth_of(who)
@@ -11361,7 +11467,7 @@ func gear_of(player_id: String = "") -> Array[String]:
 	var listed: Variant = (kept as Dictionary).get("gear", []) if kept is Dictionary else []
 	var out: Array[String] = []
 	if listed is Array:
-		for id: String in Loadout.GEAR_IDS:
+		for id: String in Loadout.all_gear_ids():
 			if id in (listed as Array):
 				out.append(id)
 	return out
@@ -11381,9 +11487,16 @@ func bag_factor(player_id: String = "") -> float:
 ## shared wallet. Refused away from the outpost, for an unknown or owned piece or a short wallet.
 func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0:
+	var at_hub: bool = (_on_belt_trip(who) or _on_moon_trip(who)) and depth_of(who) == 0
+	if FarmCommands.guest or not at_hub:
 		return Shuttle.text("belt_gear_wrong")
-	if not gear_id in Loadout.GEAR_IDS:
+	# The belt outpost sells the belt's gear; the moon base sells the bag and the cleats.
+	var sold: Array[String] = []
+	if _on_belt_trip(who):
+		sold.assign(Loadout.GEAR_IDS)
+	else:
+		sold.assign([BeltHazards.SHIELDED_BAG, BeltHazards.ICE_CLEATS])
+	if not gear_id in sold:
 		return Shuttle.text("belt_gear_unknown")
 	if has_gear(gear_id, who):
 		return Shuttle.text("belt_gear_owned")

@@ -449,7 +449,7 @@ func test_a_host_who_joins_a_rover_already_in_the_caves_gets_a_cold_stamp() -> S
 
 
 func test_the_protocol_is_the_current_one() -> String:
-	return "" if CoopSession.PROTOCOL == 68 else "The protocol is %d, not 68." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 69 else "The protocol is %d, not 69." % CoopSession.PROTOCOL
 
 
 # --- Presence and recall -------------------------------------------------------------

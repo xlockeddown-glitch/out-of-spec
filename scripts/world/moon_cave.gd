@@ -1,0 +1,168 @@
+class_name MoonCave
+extends PhobosHub
+## One of the Outer Moons' depths 1 to 4 (slice 58): a cold ice cave under Frostline Base. A hatch
+## up at the near end, a hatch down at the far end (not at the last depth), flat finds and one find at
+## the head of a slick slope. The host decides everything (report_place, take_moon_find); this
+## screen only draws MoonDepth.layout. Prop geometry and colours are [PLACEHOLDER].
+
+const SCENE_PATH: String = "res://scenes/moon_cave.tscn"
+const FIND_COLOUR := Color(0.95, 0.66, 0.23)
+const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
+const SLOPE_COLOUR := Color(0.78, 0.9, 0.97)
+const WALL_COLOUR := Color(0.28, 0.4, 0.5)
+const HALF_X: float = 12.0
+const HALF_Z: float = 8.0
+
+static var local_depth: int = 1
+
+var _day: int = 0
+var _finds: Dictionary[String, Clickable] = {}
+var _cave: Node3D
+
+
+func _moon() -> String:
+	return MoonDepth.ZONE
+
+
+func _title() -> String:
+	var dose: float = GameState.dose_of(GameState.local_player_id)
+	var cold: float = GameState.cold_of(GameState.local_player_id)
+	return Shuttle.text("moon_depth_title") % [SP811.integer(local_depth), SP811.integer(roundi(dose)), SP811.integer(roundi(cold))]
+
+
+func _spots() -> Dictionary[String, Vector3]:
+	return {}
+
+
+func _build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.03, 0.05, 0.08)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.62, 0.7)
+	var world_env := WorldEnvironment.new()
+	world_env.name = "Sky"
+	world_env.environment = env
+	add_child(world_env)
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "CaveFloor"
+	floor_body.collision_layer = 1
+	var floor_shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(HALF_X * 2.0, 1.0, HALF_Z * 2.0)
+	floor_shape.shape = slab
+	floor_shape.position.y = -0.5
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+	add_child(_part("CaveRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_X * 2.0, 0.2, HALF_Z * 2.0), MoonHub.ICE_PLATE))
+	add_child(_part("WallNorth", Vector3(0.0, 1.0, -HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true))
+	add_child(_part("WallSouth", Vector3(0.0, 1.0, HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true))
+	add_child(_part("WallWest", Vector3(-HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true))
+	add_child(_part("WallEast", Vector3(HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true))
+	_build_depth()
+
+
+func _build_depth() -> void:
+	if is_instance_valid(_cave):
+		remove_child(_cave)
+		_cave.queue_free()
+	_cave = Node3D.new()
+	_cave.name = "Depth"
+	add_child(_cave)
+	_finds.clear()
+	_day = GameClock.get_day_index()
+	var layout: Dictionary = MoonDepth.layout(GameState.world_seed, local_depth, _day)
+	if layout.is_empty():
+		return
+	var foot: Vector3 = layout["foot"]
+	var head: Vector3 = layout["head"]
+	var middle: Vector3 = (foot + head) * 0.5
+	_cave.add_child(_part("Slope", middle + Vector3(0.0, 0.03, 0.0), Vector3(2.4, 0.06, absf(foot.z - head.z)), SLOPE_COLOUR))
+	_add_target("HatchUp", MoonDepth.HATCH_UP_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
+		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1))
+	if local_depth < MoonDepth.MAX_DEPTH:
+		_add_target("HatchDown", MoonDepth.HATCH_DOWN_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
+			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1))
+	for find: Dictionary in layout["finds"]:
+		var id: String = find["id"]
+		var at: Vector3 = find["at"]
+		var hint: String = Shuttle.text("moon_find_take")
+		if bool(find["slick"]):
+			hint = "%s. %s" % [hint, Shuttle.text("moon_depth_floor")]
+		_finds[id] = _add_target("Find", at + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.5, 0.6), FIND_COLOUR, hint, _take.bind(id, at, foot))
+	_show_finds()
+
+
+func _build_walker() -> void:
+	super()
+	walker.position = _arrival()
+	GameState.moon_finds_changed.connect(_show_finds)
+
+
+func _arrival() -> Vector3:
+	return MoonDepth.HATCH_UP_AT + Vector3(2.0, 0.0, 0.0)
+
+
+func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint: String, action: Callable) -> Clickable:
+	var click: Clickable = _clickable(Clickable.new(), at, size, hint)
+	click.name = part_name
+	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
+	click.clicked.connect(action)
+	_cave.add_child(click)
+	return click
+
+
+func _near_at(at: Vector3) -> bool:
+	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= REACH_M:
+		return true
+	_toast(Shuttle.text("hub_too_far"))
+	return false
+
+
+## A hatch: the host moves the depth first (one step at a time), then this scene follows.
+func _move(depth: int) -> void:
+	if _busy or _leaving:
+		return
+	var hatch: Vector3 = MoonDepth.HATCH_UP_AT if depth < local_depth else MoonDepth.HATCH_DOWN_AT
+	if not _near_at(hatch):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"report_place", [MoonDepth.ZONE, depth])
+	_busy = false
+	if not is_inside_tree() or _leaving:
+		return
+	if problem != "":
+		_toast(problem)
+		return
+	if depth == 0:
+		_leaving = true
+		MoonHub.arrive_at_cave_hatch = true
+		if change_scene.is_valid():
+			change_scene.call(SceneSwitcher.MOON_HUB_SCENE)
+		else:
+			SceneSwitcher.go_to(SceneSwitcher.MOON_HUB_SCENE)
+		return
+	local_depth = depth
+	walker.position = _arrival()
+	_build_depth()
+
+
+func _take(id: String, at: Vector3, foot: Vector3) -> void:
+	if _busy or _leaving or not _near_at(at):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"take_moon_find", [id, _day])
+	_busy = false
+	if not is_inside_tree() or _leaving:
+		return
+	if problem == Shuttle.text("moon_find_slid") % SP811.integer(MoonDepth.slide_cost_min()):
+		walker.position = foot  # slick ice without cleats: back to the foot of the slope
+	_toast(problem if problem != "" else Shuttle.text("moon_find_reward") % SP811.integer(MoonDepth.reward_credits(local_depth)))
+
+
+func _show_finds() -> void:
+	var taken: Array[String] = GameState.moon_finds_taken_today()
+	for id: String in _finds:
+		var click: Clickable = _finds[id]
+		click.visible = not id in taken
+		click.enabled = click.visible
