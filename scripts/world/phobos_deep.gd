@@ -24,6 +24,13 @@ var layout_data: Dictionary = {}
 var dusty: bool = true
 
 var _deck_root: Node3D
+var _larder_door: StaticBody3D
+var _larder_door_click: Clickable
+var _larder_crate_prop: MeshInstance3D
+var _larder_bed_lights: Dictionary = {}
+var _larder_controls: Dictionary = {}
+var _wing_reported: bool = false
+var _was_in_wing: bool = false
 var _hint: Label
 var _clock: Label
 var _toast_left: float = 0.0
@@ -45,6 +52,8 @@ func _ready() -> void:
 	_build_hud()
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phobos_finds_changed.connect(_show_finds)
+	GameState.larder_changed.connect(_show_larder)
+	GameState.quests_changed.connect(_show_larder)
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
@@ -59,6 +68,10 @@ func _exit_tree() -> void:
 		GameState.shuttle_trips_changed.disconnect(_on_trips_changed)
 	if GameState.phobos_finds_changed.is_connected(_show_finds):
 		GameState.phobos_finds_changed.disconnect(_show_finds)
+	if GameState.larder_changed.is_connected(_show_larder):
+		GameState.larder_changed.disconnect(_show_larder)
+	if GameState.quests_changed.is_connected(_show_larder):
+		GameState.quests_changed.disconnect(_show_larder)
 	if GameState.loadouts_changed.is_connected(_dress_walker):
 		GameState.loadouts_changed.disconnect(_dress_walker)
 	if GameState.phone_message.is_connected(_toast):
@@ -79,6 +92,14 @@ func _process(delta: float) -> void:
 		dusty = true
 		if _seen_trip:
 			_notify_enter_deep()
+	var in_wing: bool = LarderWing.contains_position(walker.position)
+	if in_wing and not _was_in_wing:
+		var warning: String = LarderWing.level_warning(GameState.lab_level(), GameState.lab_gate_level(GameState.QUEST_LARDER))
+		if warning != "":
+			_toast(warning)
+	_was_in_wing = in_wing
+	if _seen_trip and not _leaving and not _busy and _wing_reported and not in_wing:
+		_report_wing_exit()
 	if not FarmCommands.guest:
 		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
 	var dust_tag: String = "DUSTY" if dusty else "CLEAN"
@@ -101,6 +122,7 @@ func _notify_enter_deep() -> void:
 	if not is_inside_tree():
 		return
 	if str(problem) == "":
+		_wing_reported = false
 		dusty = true if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 	else:
 		_toast("WAY DOWN: " + str(problem))
@@ -238,6 +260,7 @@ func _build_deck(day: int) -> void:
 	wipe_click = _build_wipe_stop(PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL))
 	wipe_click.clicked.connect(_on_wipe_stop)
 	_build_finds(day)
+	_build_larder()
 
 
 func _touches_floor(grid: PackedStringArray, cell: Vector2i) -> bool:
@@ -352,6 +375,135 @@ func _build_finds(day: int) -> void:
 		find_ids.append(fid)
 		find_kinds.append(kind)
 	_show_finds()
+
+
+func _build_larder() -> void:
+	var trim: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION_TRIM)
+	var steel: Material = TunnelLook.flat_mat(MoonLook.STEEL)
+	var door_at: Vector3 = PhobosDepth.cell_to_world(LarderWing.BULKHEAD)
+	var door_size := Vector3(0.45, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.CELL_M)
+	var door_center: Vector3 = door_at + Vector3.UP * door_size.y * 0.5
+	_larder_door = StaticBody3D.new()
+	_larder_door.name = "LarderBulkhead"
+	_larder_door.position = door_center
+	_larder_door.add_child(_larder_shape(door_size))
+	_larder_door.add_child(TunnelLook.part(TunnelLook.box(door_size), Vector3.ZERO, steel))
+	_deck_root.add_child(_larder_door)
+	var header_size := Vector3(0.65, 0.24, PhobosDepth.CELL_M)
+	var header_at: Vector3 = door_at + Vector3.UP * (door_size.y - header_size.y * 0.5)
+	_deck_root.add_child(TunnelLook.part(TunnelLook.box(header_size), header_at, trim))
+	_deck_root.add_child(TunnelLook.label(LarderWing.TITLE, door_at + Vector3(0.0, 3.8, 0.0), MoonLook.SCREEN_GLOW))
+	_larder_door_click = _larder_click("LarderBulkheadClick", door_center, door_size, _on_larder_bulkhead.bind(door_at))
+
+	var dock: Vector3 = PhobosDepth.cell_to_world(LarderWing.DOCK)
+	_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.16, 1.6)), dock + Vector3.UP * 0.08, trim))
+	_larder_crate_prop = TunnelLook.part(TunnelLook.box(Vector3(1.2, 0.95, 1.0)), dock + Vector3.UP * 0.635,
+		TunnelLook.flat_mat(MoonLook.CRATE_PHOBOS))
+	_larder_crate_prop.name = "LarderCrate"
+	_deck_root.add_child(_larder_crate_prop)
+	_larder_controls.clear()
+	_larder_bed_lights.clear()
+	_larder_controls["dock"] = _build_larder_control("dock", LarderWing.DOCK, FarmCommands.request.bind(&"larder_dock"), false)
+	_larder_controls["release"] = _build_larder_control("release", LarderWing.RELEASE, FarmCommands.request.bind(&"larder_release"), true)
+	for instrument: String in GameState.LARDER_INSTRUMENTS:
+		var cell: Vector2i = LarderWing.BEDS[instrument]
+		_larder_controls[instrument] = _build_larder_control(instrument, cell, FarmCommands.request.bind(&"larder_calibrate", [instrument]), true)
+		var at: Vector3 = PhobosDepth.cell_to_world(cell) + Vector3(0.0, 0.86, 0.51)
+		var light: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.22, 0.06)), at,
+			TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.9))
+		_deck_root.add_child(light)
+		_larder_bed_lights[instrument] = light
+	_show_larder()
+
+
+func _build_larder_control(id: String, cell: Vector2i, command: Callable, needs_wing: bool) -> Clickable:
+	var at: Vector3 = PhobosDepth.cell_to_world(cell)
+	if id != "dock":
+		_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.25, 1.1, 1.0)), at + Vector3.UP * 0.55,
+			TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)))
+	_deck_root.add_child(TunnelLook.label(LarderWing.LABELS[id], at + Vector3.UP * 1.45, MoonLook.SCREEN_GLOW))
+	return _larder_click("Larder_" + id, at + Vector3.UP * 0.6, Vector3(1.8, 1.2, 1.6),
+		_on_larder_control.bind(at, command, needs_wing))
+
+
+func _larder_click(id: String, at: Vector3, size: Vector3, use: Callable) -> Clickable:
+	var click := Clickable.new()
+	click.name = id
+	click.position = at
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.add_child(_larder_shape(size))
+	click.clicked.connect(use)
+	_deck_root.add_child(click)
+	return click
+
+
+func _larder_shape(size: Vector3) -> CollisionShape3D:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	return shape
+
+
+func _show_larder() -> void:
+	var crate: String = str(GameState.larder_state["crate"])
+	var unlocked: bool = LarderWing.bulkhead_open(GameState.larder_crate_open(), crate)
+	_larder_door.visible = not unlocked
+	_larder_door.set_deferred("collision_layer", 0 if unlocked else 1)
+	_larder_door_click.hint = LarderWing.bulkhead_text(unlocked, GameState.lab_level(), GameState.lab_gate_level(GameState.QUEST_LARDER))
+	_larder_door_click.collision_layer = 0 if unlocked else 8
+	_larder_door_click.enabled = not unlocked
+	_larder_crate_prop.visible = crate == "at_dock"
+	for id: String in _larder_controls:
+		var click: Clickable = _larder_controls[id]
+		var calibrated: bool = id in GameState.larder_state["calibrated"]
+		click.hint = LarderWing.control_hint(id, crate, calibrated)
+		click.enabled = unlocked
+		click.collision_layer = 8 if unlocked else 0
+		if _larder_bed_lights.has(id):
+			(_larder_bed_lights[id] as MeshInstance3D).visible = calibrated
+
+
+func _on_larder_bulkhead(at: Vector3) -> void:
+	if _near(at):
+		_toast(_larder_door_click.hint)
+
+
+func _report_wing_exit() -> void:
+	_busy = true
+	_wing_reported = false
+	var problem: Variant = await FarmCommands.request(&"larder_wing_presence", [false])
+	_busy = false
+	if is_inside_tree() and str(problem) != "":
+		_toast(str(problem))
+
+
+func _on_larder_control(at: Vector3, command: Callable, needs_wing: bool) -> void:
+	if _busy or not _near(at):
+		return
+	var in_wing: bool = LarderWing.contains_position(walker.position)
+	if needs_wing and not in_wing:
+		_toast(LarderWing.INSIDE)
+		return
+	_busy = true
+	if in_wing != _wing_reported:
+		var presence: Variant = await FarmCommands.request(&"larder_wing_presence", [in_wing])
+		if not is_inside_tree() or _leaving:
+			_busy = false
+			return
+		if str(presence) != "":
+			_busy = false
+			_toast(str(presence))
+			return
+		_wing_reported = in_wing
+		if needs_wing and not LarderWing.contains_position(walker.position):
+			_busy = false
+			return
+	var problem: Variant = await command.call()
+	_busy = false
+	if is_inside_tree() and str(problem) != "":
+		_toast(str(problem))
 
 
 func _build_walker() -> void:

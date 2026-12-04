@@ -337,7 +337,7 @@ var floaters_today: Dictionary = {}
 var badge_dose: Dictionary = {}
 ## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
 var _phobos_wiped: Dictionary = {}
-## Host-only per-player deck flags: player_id -> true while down on Phobos Station deck 1.
+## Host-only Phobos trip presence: player_id -> 1 on the deck or 2 in its Larder wing.
 var _on_phobos_deck: Dictionary = {}
 ## Today's Deimos smuggler cache state: { "day": int, "opened": true }, or {} when not
 ## opened today. Pruned to today on save and load. Host-run, saved, shown to guests.
@@ -8410,7 +8410,7 @@ func enter_phobos_deep(player_id: String = "") -> String:
 	var problem: String = phobos_deep_problem()
 	if problem != "":
 		return problem
-	_on_phobos_deck[who] = true
+	_on_phobos_deck[who] = PhobosDepth.DEPTH
 	_phobos_wiped.erase(who)
 	return ""
 
@@ -12060,7 +12060,7 @@ func _repair_belt_station(who: String) -> String:
 	return ""
 
 
-# --- The Larder (docs/design/larder.md, slice 62) --------------------------------
+# --- The Larder (docs/design/larder.md, slices 62–63) --------------------------------
 
 ## The colony the Larder asks for: this many whole Orbital Silk-Spinner spools in stock
 ## [PLACEHOLDER]. The game keeps no per-animal count, so the stock of whole spools stands in for
@@ -12072,6 +12072,15 @@ const QUEST_LARDER: String = "larder"
 const LARDER_CRATES: Array[String] = ["none", "sealed", "at_dock", "consumed"]
 ## The instruments the Larder's beds are calibrated with (slice 63) [PLACEHOLDER].
 const LARDER_INSTRUMENTS: Array[String] = ["gauge", "thermometer", "scale"]
+## Farm unit kinds from sensor_drift_config.json, matched by measurand [PLACEHOLDER]:
+## dome atmosphere gauge (kPa), terrarium thermometer (degC), and either mass unit (kg): the field
+## hanging scale or the inertial balance. Each entry lists the acceptable kinds; any one in service
+## with a current calibration will do. Both mass units only enter service once their quest is offered.
+const LARDER_REFERENCE_KINDS: Dictionary = {
+	"gauge": ["dome_pressure"],
+	"thermometer": ["terrarium_thermometer"],
+	"scale": ["field_hanging_scale", "inertial_balance"],
+}
 ## stage: 0 none, 1 colony raised, 2 crate sealed, 3 wing open and crate at dock, 4 calibrated,
 ## 5 released and crate consumed, 6 harvested, 7 exported.
 const LARDER_STAGE_MAX: int = 7
@@ -12160,5 +12169,97 @@ func larder_crate(player_id: String = "") -> String:
 	larder_state["crate_count"] = LARDER_COLONY_SIZE
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 2)
 	post_phone("LIN: Colony crated and sealed with the substrate pallet. It stays at the farm until you fly it to Phobos.")
+	larder_changed.emit()
+	return ""
+
+
+## The moon walker reports crossing the bulkhead, as the deck scene reports hatch entry.
+## This is trip presence, cleared by the existing deck exit, recall and disconnect paths.
+func larder_wing_presence(inside: bool, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var problem: String = _larder_site_problem(who)
+	if problem != "":
+		return problem
+	if inside and not LarderWing.bulkhead_open(larder_crate_open(), str(larder_state["crate"])):
+		return LarderWing.SEALED
+	_on_phobos_deck[who] = PhobosDepth.DEPTH + int(inside)
+	return ""
+
+
+func _larder_site_problem(who: String, wing: bool = false) -> String:
+	if FarmCommands.guest:
+		return LarderWing.HOST_ONLY
+	var deck_presence: int = int(_on_phobos_deck.get(who, 0))
+	if place_of(who) != Shuttle.PHOBOS or deck_presence < PhobosDepth.DEPTH:
+		return LarderWing.ON_DECK
+	if wing and deck_presence == PhobosDepth.DEPTH:
+		return LarderWing.INSIDE
+	return ""
+
+
+func larder_dock(player_id: String = "") -> String:
+	var problem: String = _larder_site_problem(_player(player_id))
+	if problem != "":
+		return problem
+	problem = LarderWing.dock_problem(larder_crate_open(), str(larder_state["crate"]))
+	if problem != "":
+		return problem
+	larder_state["crate"] = "at_dock"
+	larder_state["stage"] = maxi(int(larder_state["stage"]), 3)
+	post_phone(LarderWing.DOCKED)
+	larder_changed.emit()
+	return ""
+
+
+func larder_calibrate(instrument: String, player_id: String = "") -> String:
+	var problem: String = _larder_site_problem(_player(player_id), true)
+	if problem != "":
+		return problem
+	var calibrated: Array = larder_state["calibrated"]
+	problem = LarderWing.calibration_problem(str(larder_state["crate"]), instrument, calibrated, LARDER_INSTRUMENTS)
+	if problem != "":
+		return problem
+	var kinds: Array = LARDER_REFERENCE_KINDS[instrument]
+	if not _larder_reference_ready(kinds):
+		var names: Array[String] = []
+		for kind: String in kinds:
+			names.append(instrument_name(kind))
+		var missing: String = LarderWing.MISSING_REFERENCE % [" or ".join(names), instrument]
+		if instrument == "scale":
+			missing += " " + LarderWing.SCALE_HINT
+		post_phone(missing)
+		return missing
+	calibrated.append(instrument)
+	if larder_all_calibrated():
+		larder_state["stage"] = maxi(int(larder_state["stage"]), 4)
+	post_phone(LarderWing.CALIBRATED % instrument)
+	larder_changed.emit()
+	return ""
+
+
+func _larder_reference_ready(kinds: Array) -> bool:
+	var day: int = GameClock.get_day_index()
+	for id: String in unit_ids():
+		var unit: DriftingSensor = sensors[id]
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day):
+			return true
+	return false
+
+
+func larder_all_calibrated() -> bool:
+	return LarderWing.all_calibrated(larder_state["calibrated"], LARDER_INSTRUMENTS)
+
+
+func larder_release(player_id: String = "") -> String:
+	var problem: String = _larder_site_problem(_player(player_id), true)
+	if problem != "":
+		return problem
+	problem = LarderWing.release_problem(str(larder_state["crate"]), larder_all_calibrated())
+	if problem != "":
+		return problem
+	larder_state["crate"] = "consumed"
+	larder_state["released_day"] = GameClock.get_day_index()
+	larder_state["stage"] = maxi(int(larder_state["stage"]), 5)
+	post_phone(LarderWing.RELEASED)
 	larder_changed.emit()
 	return ""
