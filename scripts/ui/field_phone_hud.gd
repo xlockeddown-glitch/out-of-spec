@@ -9,6 +9,7 @@ signal zero_steering_pressed
 signal slot_spool_pressed
 signal wrap_encoder_pressed
 signal enter_dome_pressed
+signal loom_pressed
 signal trade_pressed
 signal wheel_service_pressed
 ## A Tier 1 standard's buy button (milestone 3a).
@@ -41,6 +42,7 @@ var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
 var _standard_ids: PackedStringArray = []
 var _wheels_button: Button
+var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
@@ -131,6 +133,17 @@ func _ready() -> void:
 	_slot_spool_button.pressed.connect(func() -> void: slot_spool_pressed.emit())
 	_wrap_encoder_button.pressed.connect(func() -> void: wrap_encoder_pressed.emit())
 	_dome_button.pressed.connect(func() -> void: enter_dome_pressed.emit())
+	_loom_button = Button.new()
+	_loom_button.name = "LoomButton"
+	_loom_button.focus_mode = Control.FOCUS_NONE
+	_loom_button.theme_type_variation = ScopeTheme.PHONE_KEY
+	_loom_button.custom_minimum_size = Vector2(0, scaled(40.0))
+	_loom_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_loom_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_loom_button.pressed.connect(func() -> void: loom_pressed.emit())
+	var action_row: Node = _dome_button.get_parent()
+	action_row.get_parent().add_child(_loom_button)
+	action_row.get_parent().move_child(_loom_button, action_row.get_index() + 1)
 	_trade_button.pressed.connect(func() -> void: trade_pressed.emit())
 	_wheels_button = Button.new()
 	_wheels_button.name = "WheelServiceButton"
@@ -184,20 +197,41 @@ func _ready() -> void:
 	_card_the_header()
 	_card_the_log()
 	GameState.quests_changed.connect(_refresh_pinned)
+	GameState.quests_changed.connect(_refresh_loom)
+	GameState.lab_xp_changed.connect(_refresh_loom)
 	GameState.credibility_changed.connect(_on_credibility_changed)
 	GameState.farm_loaded.connect(_refresh_pinned)
+	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
 	_refresh_pinned()
+	_refresh_loom()
 
 
 func _exit_tree() -> void:
 	QuestPin.remove_listener(_refresh_pinned)
 	if GameState.quests_changed.is_connected(_refresh_pinned):
 		GameState.quests_changed.disconnect(_refresh_pinned)
+	if GameState.quests_changed.is_connected(_refresh_loom):
+		GameState.quests_changed.disconnect(_refresh_loom)
+	if GameState.lab_xp_changed.is_connected(_refresh_loom):
+		GameState.lab_xp_changed.disconnect(_refresh_loom)
 	if GameState.credibility_changed.is_connected(_on_credibility_changed):
 		GameState.credibility_changed.disconnect(_on_credibility_changed)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
 		GameState.farm_loaded.disconnect(_refresh_pinned)
+	if GameState.farm_loaded.is_connected(_refresh_loom):
+		GameState.farm_loaded.disconnect(_refresh_loom)
+
+
+func _refresh_loom() -> void:
+	set_loom(GameState.phone_loom_problem())
+
+
+func set_loom(problem: String) -> void:
+	if _loom_button == null:
+		return
+	_loom_button.disabled = problem != ""
+	_loom_button.text = "LOOM" if problem == "" else "LOOM (%s)" % problem
 
 
 func _on_credibility_changed(_points: int) -> void:

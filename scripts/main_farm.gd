@@ -303,6 +303,24 @@ func _ready() -> void:
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
 	_hud.get_parent().add_child(_robots_ui)
+	var loom_robots := RobotsUI.new()
+	loom_robots.name = "LoomRobotsUI"
+	loom_robots.cards_only = true
+	_hud.get_parent().add_child(loom_robots)
+	var loom_bench: CalBenchUI = preload("res://ui/cal_bench_ui.tscn").instantiate() as CalBenchUI
+	loom_bench.name = "LoomBenchUI"
+	_hud.get_parent().add_child(loom_bench)
+	var loom_ui := LoomUI.new()
+	loom_ui.name = "LoomUI"
+	loom_ui.robots_ui = loom_robots
+	loom_ui.bench_ui = loom_bench
+	_hud.get_parent().add_child(loom_ui)
+	_hud.loom_pressed.connect(func() -> void:
+		var problem: String = GameState.phone_loom_problem()
+		if problem != "":
+			_hud.push_log("Loom " + problem)
+		elif not QuestsUI.other_panel_open(get_tree()):
+			loom_ui.open())
 	var robot_stand := RobotStand.new()
 	robot_stand.name = "RobotStand"
 	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)

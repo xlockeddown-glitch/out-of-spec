@@ -26,6 +26,9 @@ const LONG_VALUE_CHARS: int = 14
 const LONG_VALUE_SIZE: int = 38
 
 var _ids: Array[String] = []
+## Set by the Loom for the visit it starts: the instruments only, no accepted-job rows
+## (jobs are worked at the bench itself).
+var instruments_only: bool = false
 var _current_id: String = ""
 ## The shown result is from this session's calibration.
 var _calibrated: bool = false
@@ -321,6 +324,8 @@ func _rebuild_list() -> void:
 	for id: String in _ids:
 		_instrument_option.add_item(GameState.instrument_name(id, true))
 	for job: Dictionary in GameState.active_jobs:
+		if instruments_only:
+			break
 		_ids.append(JOB_PREFIX + str(job["job_id"]))
 		_instrument_option.add_item("%s: %s for %s" % [job["job_id"], job.get("item", "?"), job.get("customer", "?")])
 
