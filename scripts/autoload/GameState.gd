@@ -2449,13 +2449,22 @@ func kestrel_present() -> bool:
 
 func _note_flare_start(delta_days: float) -> void:
 	if kestrel_present() and GameClock.elapsed_days - delta_days < _flare_start(GameClock.get_day_index()):
-		# One line: the first flare night leads with the green sky.
+		# One line: the first flare night the farm experiences leads with the green sky (nobody has
+		# a flare_night count yet), whichever day that is: a sleep or a save past day 10 still gets it.
 		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock." % (
-			FIRST_FLARE_LINE + " " if GameClock.get_day_index() == int(_flare_number("first_day", 10.0)) else ""))
+			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else ""))
 		# Host only (guests follow the clock): one count of a flare night for the host, which
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
-		if local_player_id != MANAGER_ID:
+		if not FarmCommands.guest:
 			_count_test_pod(local_player_id, FLARE_NIGHT_COUNT)
+
+
+## Flare nights counted for any player on this farm.
+func _flare_nights_counted() -> int:
+	var total: int = 0
+	for who: Variant in action_counts:
+		total += int((action_counts[who] as Dictionary).get(FLARE_NIGHT_COUNT, {}).get("count", 0))
+	return total
 
 
 ## Standards Kestrel sells, in data order (owned ones included). A standard
