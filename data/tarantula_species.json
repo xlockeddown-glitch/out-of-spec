@@ -213,5 +213,25 @@
     "optical_silk_yield": 4,
     "lag_reduction_pct": 22,
     "_note": "Every numeric value is a [PLACEHOLDER]. Heavy low-gravity Deimos cache morph with the widest climate band (docs/design/zones.md §2, §10)."
+  },
+  {
+    "id": "tin_can_drifter",
+    "common_name": "Tin-Can Drifter",
+    "scientific_name": "Tliltocatl albopilosus var. cinctus",
+    "tier": "belt_morph",
+    "base_species": "curlyhair",
+    "found_in": "asteroid_belt",
+    "visual_hook": "pale_long_legs",
+    "source": "docs/design/belt_and_outer_moons.md 4.6 (reading a)",
+    "substrate": "Chilled dark basalt",
+    "ideal_temp_c": 24,
+    "temp_tolerance_c": 4,
+    "ideal_humidity_pct": 68,
+    "humidity_tolerance_pct": 14,
+    "molt_days": 9,
+    "silk_grade": 1,
+    "optical_silk_yield": 3,
+    "lag_reduction_pct": 5,
+    "_note": "A belt morph: the climate and silk numbers are copied from curlyhair, so it has no stat edge. Name is a [PLACEHOLDER]."
   }
 ]
