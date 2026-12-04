@@ -111,8 +111,9 @@ func _refresh() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	if cards_only:
-		for id: String in GameState.robots:
-			if GameState.robots[id]["state"] == "released":
+		for key: Variant in GameState.robots:
+			var id: String = str(key)
+			if GameState.robots[key]["state"] == "released":
 				_rows.add_child(PlanBoardUI._label(GameState.robot_display_name(id), TEAL, 20))
 				_add_card_rows(id)
 		if _rows.get_child_count() == 0:

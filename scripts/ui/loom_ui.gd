@@ -130,14 +130,26 @@ func _refresh() -> void:
 func _drive(id: String) -> void:
 	if id not in _rover_ids() or _drive_problem(id, CoopRovers.driver(id)) != "":
 		return
-	# The farm scene binds the local player's rover; zone scenes bind TUNNEL_ROVER.
-	var path: String = SceneSwitcher.FARM_SCENE
-	if id == GameState.TUNNEL_ROVER:
-		path = SceneSwitcher.scene_for_zone(GameState.rover_zone)
+	var path: String = drive_path(id, GameState.rover_zone)
+	if path == "":
+		return
 	hide()
 	SceneSwitcher.airlock_to(path)
 
 
+## The farm scene binds the local player's rover; zone scenes bind TUNNEL_ROVER.
+## "" when the field rover has no zone to go to.
+static func drive_path(id: String, zone: String) -> String:
+	if id != GameState.TUNNEL_ROVER:
+		return SceneSwitcher.FARM_SCENE
+	if zone == "":
+		return ""
+	return SceneSwitcher.scene_for_zone(zone)
+
+
 func _open_robots() -> void:
 	hide()
+	# Closing the card editor comes back to the Loom.
+	if not robots_ui.hidden.is_connected(open):
+		robots_ui.hidden.connect(open, CONNECT_ONE_SHOT)
 	robots_ui.open()
