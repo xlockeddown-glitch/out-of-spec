@@ -15,6 +15,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
+signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
@@ -140,6 +141,15 @@ const MOST_SKILL_XP: int = 1000000000
 const SOIL_PROBE_ID: String = "soil_probe"
 const HANGING_SCALE_ID: String = "field_hanging_scale"
 const WILDLIFE_SURVEY_QUEST: String = "colony_wildlife_survey"
+## Slice 53 (belt calibration twist): the inertial balance weighs without weight, timed against
+## the relay timebase; the belt quest that offers it.
+const INERTIAL_BALANCE_ID: String = "inertial_balance"
+const TIMEBASE_ID: String = "relay_timebase"
+const BELT_WEIGH_QUEST: String = "belt_balance_job"
+## What a field scale is built for (m/s^2: its reading is true_kg * g_here / this), and the
+## belt's pull [PLACEHOLDER: a few millimetres per second squared].
+const SCALE_REF_G_MPS2: float = 9.8
+const BELT_G_MPS2: float = 0.002
 ## Who did a calibration when it wasn't a player: the manager's grace cal.
 ## Player ids must never be this or LEGACY_LOCAL_PERFORMER.
 const MANAGER_ID: String = "Manager"
@@ -278,6 +288,10 @@ var moon_finds_taken: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
 ## Host-run (catch_belt_spider), saved, synced via belt_spider_changed.
 var belt_spider_day: int = 0
+## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
+## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
+## action count of the "weigh_belt_sample" XP source (saved with action_counts).
+var belt_weigh_day: int = -1
 ## Kit drifting loose in the belt's claims today (BeltHazards): { "day", "next", "items" }. Saved and
 ## synced; pruned to today on save and load and gone at 06:00. Host-run (drop_item, fetch_floater).
 var floaters_today: Dictionary = {}
@@ -968,7 +982,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1207,6 +1221,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
+	var belt_weigh: Variant = data.get("belt_weigh_day", -1)
+	if not belt_weigh is int or belt_weigh < -1 or belt_weigh > BELT_SPIDER_DAY_MAX:
+		return "'belt_weigh_day' is not a day."
 	var belt_finds_problem: String = BeltDepth.taken_problem(data.get("belt_finds_taken", {}))
 	if belt_finds_problem != "":
 		return belt_finds_problem
@@ -1706,7 +1723,8 @@ func get_sensor(instrument_id: String) -> DriftingSensor:
 ## the offer would fine the farm for an instrument it was never told about).
 func unit_ids() -> Array[String]:
 	return bench_unit_ids().filter(func(id: String) -> bool:
-		return not is_commissioning(id) and (id != HANGING_SCALE_ID or hanging_scale_in_service()))
+		return not is_commissioning(id) and (id != HANGING_SCALE_ID or hanging_scale_in_service()) \
+			and (id != INERTIAL_BALANCE_ID or inertial_balance_in_service()))
 
 
 ## The hanging field scale is audited once the survey quest is offered and the
@@ -1716,6 +1734,15 @@ func hanging_scale_in_service() -> bool:
 		return false
 	var scale: DriftingSensor = sensors.get(HANGING_SCALE_ID) as DriftingSensor
 	return scale != null and scale.last_cal_day >= 0
+
+
+## The inertial balance is audited once the belt quest is offered and the balance has been
+## calibrated at least once (it drifts from day 0, as the hanging scale does).
+func inertial_balance_in_service() -> bool:
+	if not quest_state.has(BELT_WEIGH_QUEST):
+		return false
+	var balance: DriftingSensor = sensors.get(INERTIAL_BALANCE_ID) as DriftingSensor
+	return balance != null and balance.last_cal_day >= 0
 
 
 ## unit_ids() and the sensors of robots not released yet, in data order.
@@ -11368,6 +11395,73 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 		"true_kg": true_kg,
 		"reason": "",
 	}
+
+
+# --- Belt weighing (slice 53) --------------------------------------------------
+
+## The pull at `place` (m/s^2) as a field scale feels it: the belt's is almost none, anywhere
+## else the scale's own reference (it weighs true).
+static func gravity_at(place: String) -> float:
+	return BELT_G_MPS2 if place == BeltDepth.ZONE else SCALE_REF_G_MPS2
+
+
+## What a hanging field scale reads (kg) for `true_kg` under `g_here`: a spring scale weighs the
+## pull, so the reading falls with it; its own error rides on top. Never below zero.
+static func scale_reading_kg(true_kg: float, g_here: float, scale_error: float) -> float:
+	return maxf(0.0, true_kg * (g_here / SCALE_REF_G_MPS2) + scale_error)
+
+
+## What the inertial balance reports (kg): the true mass, the timebase's fractional error (x 1e-6)
+## twice over (the swing's period is squared in the mass), and the balance's own error.
+static func balance_reading_kg(true_kg: float, balance_error: float, timebase_error_e6: float) -> float:
+	return true_kg * (1.0 + 2.0 * timebase_error_e6 * 1e-6) + balance_error
+
+
+## The belt sample's true mass on `day` (kg), the same for the whole farm [PLACEHOLDER].
+static func belt_sample_true_kg(seed_value: int, day: int) -> float:
+	return animal_true_weight_kg(seed_value, "belt_sample", day, 3.0, 0.2)
+
+
+func belt_weighed_today() -> bool:
+	return belt_weigh_day == GameClock.get_day_index()
+
+
+## Host: weighs the day's belt sample at the outpost with `instrument_id` (the hanging field scale
+## or the inertial balance). On a belt trip at the hub, not in a claim. The scale reads about
+## nothing here and refuses. The balance is accepted only within MPE and not overdue, and so is
+## the relay timebase once the colony has one in service (without one there is nothing to
+## drift). One accepted weighing a farm a day; a refusal spends nothing.
+func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != 0:
+		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_wrong") }
+	if not instrument_id in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID]:
+		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_unknown") }
+	var today: int = GameClock.get_day_index()
+	var true_kg: float = belt_sample_true_kg(world_seed, today)
+	var sensor: DriftingSensor = get_sensor(instrument_id)
+	if instrument_id == HANGING_SCALE_ID:
+		var shown: float = scale_reading_kg(true_kg, gravity_at(BeltDepth.ZONE), sensor.error if sensor != null else 0.0)
+		return { "ok": false, "accepted": false, "instrument_id": instrument_id, "reading_kg": shown,
+			"true_kg": true_kg, "reason": Shuttle.text("belt_weigh_no_weight") }
+	if belt_weigh_day == today:
+		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_done") }
+	var timebase: DriftingSensor = get_sensor(TIMEBASE_ID)
+	var timed: bool = timebase != null and is_in_service(TIMEBASE_ID)
+	var reading_kg: float = balance_reading_kg(true_kg, sensor.error if sensor != null else 0.0,
+		timebase.error if timed else 0.0)
+	var balance_ok: bool = (sensor != null and sensor.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
+		and not sensor.is_overdue(today))
+	var timebase_ok: bool = (not timed or (timebase.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
+		and not timebase.is_overdue(today)))
+	if not balance_ok or not timebase_ok:
+		return { "ok": false, "accepted": false, "instrument_id": instrument_id, "reading_kg": reading_kg,
+			"true_kg": true_kg, "reason": Shuttle.text("belt_weigh_balance_off" if not balance_ok else "belt_weigh_timebase_off") }
+	belt_weigh_day = today
+	_award_xp("weigh_belt_sample", who)
+	belt_weigh_changed.emit()
+	return { "ok": true, "accepted": true, "instrument_id": instrument_id, "reading_kg": reading_kg,
+		"true_kg": true_kg, "reason": "" }
 
 
 # --- Belt claims ---------------------------------------------------------------

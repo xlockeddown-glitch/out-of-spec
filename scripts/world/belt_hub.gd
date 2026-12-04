@@ -24,6 +24,7 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Hatch": Vector3(6.0, 0.0, 4.0), # [PLACEHOLDER]
 	"Shop": Vector3(3.0, 0.0, -6.0), # [PLACEHOLDER]
 	"Can": Vector3(0.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54)
+	"Balance": Vector3(-2.0, 0.0, 8.0), # [PLACEHOLDER] the weighing bench (slice 53)
 }
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
@@ -135,6 +136,7 @@ func _build_world() -> void:
 	_build_hatch()
 	_build_shop()
 	_build_can()
+	_build_balance()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
@@ -184,6 +186,36 @@ func _build_can() -> void:
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.2, 0.0), Vector3(2.0, 1.6, 2.0), Shuttle.text("belt_can_hint"))
 	click.name = "CanClick"
 	click.clicked.connect(_on_can)
+
+## The weighing bench (slice 53): a table with a spring and a mass, boxes only. Two ways to weigh
+## the day's sample: the hanging scale reads nothing here, the inertial balance times a swing.
+func _build_balance() -> void:
+	var at: Vector3 = BELT_SPOTS["Balance"]
+	add_child(_part("BalanceBench", at + Vector3(0.0, 0.45, 0.0), Vector3(2.0, 0.9, 1.0), DECK_ROCK_DARK, true)) # [PLACEHOLDER]
+	add_child(_part("BalanceSpring", at + Vector3(0.4, 1.05, 0.0), Vector3(0.12, 0.3, 0.12), HULL_WING))
+	add_child(_part("BalanceMass", at + Vector3(0.4, 1.3, 0.0), Vector3(0.4, 0.2, 0.4), HULL_WING))
+	add_child(_part("ScaleHook", at + Vector3(-0.5, 1.4, 0.0), Vector3(0.1, 0.8, 0.1), HULL_WING))
+	var balance: Clickable = _clickable(Clickable.new(), at + Vector3(0.4, 1.2, 0.0), Vector3(0.9, 0.9, 0.9), Shuttle.text("belt_weigh_hint"))
+	balance.name = "BalanceClick"
+	balance.clicked.connect(_on_balance.bind(GameState.INERTIAL_BALANCE_ID))
+	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"))
+	scale_click.name = "ScaleClick"
+	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
+
+
+func _on_balance(instrument_id: String) -> void:
+	if _busy or _leaving or not _near("Balance"):
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"weigh_belt_sample", [instrument_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	var result: Dictionary = answer if answer is Dictionary else {}
+	if bool(result.get("accepted", false)):
+		_toast(Shuttle.text("belt_weigh_ok") % SP811.number(float(result.get("reading_kg", 0.0)), 2))
+	else:
+		_toast(str(result.get("reason", Shuttle.text("belt_weigh_wrong"))))
 
 
 func _on_can() -> void:

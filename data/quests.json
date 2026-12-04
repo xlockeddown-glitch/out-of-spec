@@ -555,6 +555,17 @@
           "check": "counter", "counter": "survey_weighings", "where": { "group_id": "dome_rabbit" } }
       ],
       "rewards": { "credits": 120, "lab_xp": 150, "phone": "npcs/oirm/quests/colony_wildlife_survey_done" }
+    },
+    {
+      "id": "belt_balance_job", "kind": "lab", "giver": "oirm", "title": "Weigh Without Weight", "scope": "farm", "zone": "asteroid_belt",
+      "gates": {},
+      "offer": { "when": "counter", "counter": "reached_asteroid_belt", "at_least": 1 },
+      "offer_line": "npcs/oirm/quests/belt_balance_job_offer",
+      "steps": [
+        { "id": "weigh_samples", "text": "Weigh the belt outpost's sample on a calibrated inertial balance, on three different days.",
+          "check": "counter", "counter": "weigh_belt_sample", "at_least": 3 }
+      ],
+      "rewards": { "credits": 150, "lab_xp": 200, "phone": "npcs/oirm/quests/belt_balance_job_done" }
     }
   ],
   "keepsakes": [
