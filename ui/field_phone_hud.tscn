@@ -207,6 +207,15 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 18
 text = "ENTER DOME  [Tab]"
 
+[node name="WrapEncoderButton" type="Button" parent="Bezel/Screen/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"ScopePhoneKey"
+theme_override_font_sizes/font_size = 18
+text = "WRAP ENCODER"
+
 [node name="BramPanel" type="VBoxContainer" parent="Bezel/Screen/Content"]
 unique_name_in_owner = true
 visible = false

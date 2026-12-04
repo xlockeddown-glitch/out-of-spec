@@ -465,6 +465,22 @@
       "rewards": { "quest_points": 1, "phone": "npcs/aud1t/quests/aud1t_gauge_done" }
     },
     {
+      "id": "terracotta_knee", "kind": "story", "giver": "orin", "title": "The Terracotta Knee", "scope": "farm",
+      "gates": { "band": "Trusted" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/terracotta_knee_offer",
+      "steps": [
+        { "id": "take", "text": "npcs/orin/quests/terracotta_knee_take",
+          "check": "caught_species", "species": "terracotta_knee" },
+        { "id": "collect", "text": "npcs/orin/quests/terracotta_knee_collect",
+          "check": "counter", "counter": "collect_terracotta_filaments", "ever": true },
+        { "id": "wrap", "text": "npcs/orin/quests/terracotta_knee_wrap",
+          "check": "counter", "counter": "wrap_steering_filaments", "ever": true }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 50, "phone": "npcs/orin/quests/terracotta_knee_done" },
+      "_note": "50 lab XP [PLACEHOLDER]."
+    },
+    {
       "id": "the_sump_sample", "kind": "lab", "giver": "vance", "title": "The Sump Sample", "scope": "farm", "zone": "flooded_aquifer", "camp": "flooded_aquifer",
       "gates": { "lab_level": 8 },
       "offer": { "when": "counter", "counter": "reached_flooded_aquifer", "at_least": 1 },

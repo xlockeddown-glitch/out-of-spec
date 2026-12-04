@@ -184,7 +184,12 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee"]
+const TERRACOTTA_KNEE: String = "terracotta_knee"
+const ORIN_ORIGIN: String = "orin_plateau"
+const ORIN_LINE: String = "Found by Old Orin on the plateau"
+const TERRACOTTA_COLLECT_COUNT: String = "collect_terracotta_filaments"
+const TERRACOTTA_WRAP_COUNT: String = "wrap_steering_filaments"
 ## The Banded Regolith Runner: station stock that got loose in Phobos's warm service
 ## tunnels, caught there (catch_stray). Its tank record stays the three-field molt
 ## record every tank has (_is_tank), so the marker that it is station stock is kept
@@ -1507,7 +1512,8 @@ static func _stray_problem(strays: Variant, origins: Variant, tanks: Dictionary)
 		var ok_pod: bool = id is String and StringName(id) == TEST_POD_SPECIES and origins[id] is String and origins[id] == TEST_POD_ORIGIN
 		var ok_belt: bool = id is String and StringName(id) == BELT_MORPH and origins[id] is String and origins[id] == BELT_ORIGIN
 		var ok_prestige: bool = id is String and StringName(id) == PRESTIGE_MORPH and origins[id] is String and origins[id] == PRESTIGE_ORIGIN
-		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige) or not tanks.has(id):
+		var ok_orin: bool = id is String and id == TERRACOTTA_KNEE and origins[id] is String and origins[id] == ORIN_ORIGIN
+		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin) or not tanks.has(id):
 			return "'enclosure_origins' has an entry that is not a caught tarantula's origin."
 	return ""
 
@@ -2466,7 +2472,7 @@ func _note_flare_start(delta_days: float) -> void:
 		# Host only (guests follow the clock): one count of a flare night for the host, which
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
 		if not FarmCommands.guest:
-			_count_test_pod(local_player_id, FLARE_NIGHT_COUNT)
+			_count_quest_action(local_player_id, FLARE_NIGHT_COUNT)
 
 
 ## Flare nights counted for any player on this farm.
@@ -2513,8 +2519,8 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 		credibility_changed.emit(credibility)
 		post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
 	_award_lab_xp("buy_standard", player_id, calibration_xp_scale(standard_id))
-	_count_test_pod(_player(player_id), TEST_POD_KESTREL_COUNT)
-	_count_test_pod(_player(player_id), FLARE_BUY_COUNT)
+	_count_quest_action(_player(player_id), TEST_POD_KESTREL_COUNT)
+	_count_quest_action(_player(player_id), FLARE_BUY_COUNT)
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
@@ -6243,12 +6249,13 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# instruments that ride the rover; the wheel nuts' count below is not wear.
 	# Only the rover that is in the zone feels it: the field rover, or the farm rover while
 	# lent. The farm rover on the farm never does.
-	var hot_rover: bool = rover_id == TUNNEL_ROVER or (rover_lent and rover_id == lent_rover())
-	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and hot_rover else 1.0
+	var zone_rover: bool = rover_id == TUNNEL_ROVER or (rover_lent and rover_id == lent_rover())
+	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover else 1.0
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
-	if hot_rover and rover_zone == IceDepth.ZONE:
+	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
-	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id))
+	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
+	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
 	# counted unless it is the farm rover lent to the zone.
@@ -8313,10 +8320,12 @@ func _is_taken_before(index: int, other: int, least_first: bool) -> bool:
 
 ## The one way a tarantula joins the dome: caught once, and kept for good. Not a
 ## farm command: only the host's own game decides a catch. False if it can't be caught.
-func catch_species(species_id: String) -> bool:
+func catch_species(species_id: String, origin: String = "") -> bool:
 	if FarmCommands.guest or not StringName(species_id) in CATCHABLE or is_caught(species_id):
 		return false
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE), "exuvia_until_day": 0 }
+	if species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN:
+		enclosure_origins[species_id] = origin
 	enclosures_changed.emit()
 	return true
 
@@ -8620,13 +8629,13 @@ func open_test_pod(player_id: String = "") -> String:
 		reply = "The pod held nothing new: its Spinner is already in the dome. Found %s CR in the pod's spares." % SP811.integer(TEST_POD_FALLBACK_CREDITS)
 	else:
 		reply = TEST_POD_EMPTY_LINE
-	_count_test_pod(who, TEST_POD_COUNT)
+	_count_quest_action(who, TEST_POD_COUNT)
 	test_pod_changed.emit()
 	return reply
 
 
-## One count of a test-pod quest counter for a player (not the manager); no XP.
-func _count_test_pod(who: String, counter: String) -> void:
+## One count of a quest action for a player (not the manager); no XP.
+func _count_quest_action(who: String, counter: String) -> void:
 	if who == MANAGER_ID:
 		return
 	var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(counter, { "count": 0, "xp": 0 })
@@ -9290,6 +9299,8 @@ func enclosure_text(species_id: String) -> String:
 		enclosure_pause_reason(species_id))
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
+	if origin == ORIN_ORIGIN:
+		return line + ". " + ORIN_LINE
 	if origin == STATION_ORIGIN:
 		return line + ". " + STATION_LINE
 	if origin == TEST_POD_ORIGIN:
@@ -9318,6 +9329,9 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	if not is_enclosure_spool_ready(species_id):
 		return false
 	_add_spool(StringName(species_id))
+	if species_id == TERRACOTTA_KNEE:
+		var who: String = _player(player_id)
+		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
 	_award_xp("collect_spool", player_id)
@@ -9325,6 +9339,39 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
+
+
+## Whether the wrap is the farm's next step. Used by the rover's phone.
+func terracotta_wrap_open() -> bool:
+	if not _quest_open(TERRACOTTA_KNEE):
+		return false
+	var steps: Array = quest_state[TERRACOTTA_KNEE]["steps_done"]
+	return "collect" in steps and not "wrap" in steps
+
+
+## Host command: spend one whole spool and finish the farm's wrap step.
+func wrap_steering_filaments(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Ask the host to wrap the encoder."
+	if QuestEngine.is_done(self, TERRACOTTA_KNEE):
+		return "The steering encoder is already wrapped."
+	if not terracotta_wrap_open():
+		return "Collect filaments from Orin's tank first."
+	var index: int = _find_whole_spool(StringName(TERRACOTTA_KNEE))
+	if index < 0:
+		return "The encoder needs one whole Terracotta Knee spool."
+	_take_spool_at(index)
+	_count_quest_action(_player(player_id), TERRACOTTA_WRAP_COUNT)
+	update_quests([], false)
+	silk_changed.emit(optical_silk_spools)
+	return ""
+
+
+## Usage multiplier on the zone rover in the Basalt Thermal Tunnels.
+func terracotta_usage_multiplier() -> float:
+	if not QuestEngine.is_done(self, TERRACOTTA_KNEE):
+		return 1.0
+	return clampf(DataManager.get_number(DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0), 0.0, 1.0)
 
 
 # --- Relay ----------------------------------------------------------------------

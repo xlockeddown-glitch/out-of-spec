@@ -3281,3 +3281,10 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - [ASSUMPTION] Project the last recorded as-left error by adding published daily drift for each whole day since calibration. Drift follows the record's sign. With zero as-left error, use the drift magnitude. The projected magnitude trips the trigger at or above the configured green limit (0.8 × MPE). A unit with no record calls for a check. The trigger uses only the record and published specs.
 - Co-op protocol goes from 74 to 75 so peers agree on the amber trigger. The same save format holds both old and amber cards.
 - The “Damaged silk spools” entry already covers grip damage. The existing COLLECT test checks the overridden bad grip and hand collection.
+
+## 2026-12-04: The Terracotta Knee (slice 66)
+
+- Old Orin gives the dome one Terracotta Knee at Trusted. Its tank reuses the existing terrarium art. The climate set points are 27 C and 40% RH [PLACEHOLDER].
+- Collect a spool from its tank, then use Wrap Encoder on the farm phone. The host spends one whole spool. The quest pays 1 quest point and 50 lab XP [PLACEHOLDER].
+- The finished quest cuts steering usage drift by 30% [PLACEHOLDER] while the rover drives in the Basalt Thermal Tunnels. The tunnels stay open throughout.
+- The wrap uses existing saved quest state. The guest command moves co-op PROTOCOL from 75 to 76.

@@ -2,7 +2,7 @@ class_name QuestEngine
 extends RefCounted
 ## The quests of data/quests.json (docs/design/quests_levels_story.md section 5).
 ##
-## It only watches: every check reads what the farm (a GameState) already keeps,
+## Checks read what the farm (a GameState) already keeps,
 ## and nothing here calibrates, sells or buys. The farm holds the state
 ## (quest_state, player_quest_state, quest_points) and calls update() on the
 ## host; a guest's copy is the host's and never runs this. With the data file
@@ -51,7 +51,7 @@ extends RefCounted
 ## takes, and no day is kept for it. Nothing new is saved: the job and its
 ## job_log row carry the quest's id (`quest`), and the `quest_job` check and a
 ## `count` of job_log rows read that. Handing out that job is the one thing the
-## engine asks the farm to do; the rest of it only watches.
+## engine asks the farm to do besides Orin's gift on the first Terracotta Knee offer.
 ##
 ## A quest of kind "daily" is a daily ask (section 6, D2): a player's own, and
 ## one a day. On an offering look each player present who holds none of today's
@@ -114,7 +114,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate"]
+const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "caught_species"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -380,6 +380,8 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 				return true
 			return false
 		state[id] = _accepted(farm, quest, present, owner)
+		if owner == "" and id == "terracotta_knee":
+			farm.catch_species(id, farm.ORIN_ORIGIN)
 	var entry: Dictionary = state[id]
 	if int(entry["done"]) >= 0:
 		return false
@@ -426,7 +428,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		if have >= need:
 			done.append(step_id)
 			_keep_score(farm, entry, step, played, owner)
-			finished.append(str(step.get("text", "")))
+			finished.append(step_text(step))
 			for player: String in present:
 				if not player in entry["players"]:
 					(entry["players"] as Array).append(player)
@@ -435,7 +437,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 			continue
 		# A count that grew is told once; a contract's run has its own line.
 		if need > 1 and grew:
-			farm.post_phone("QUEST %s: %d of %d. %s" % [title, have, need, str(step.get("text", ""))])
+			farm.post_phone("QUEST %s: %d of %d. %s" % [title, have, need, step_text(step)])
 		if in_order:
 			break
 	if done.size() >= steps.size():
@@ -1068,8 +1070,12 @@ static func step_count(farm: Node, step: Dictionary, entry: Dictionary, present:
 static func current_step_text(quest: Dictionary, entry: Dictionary) -> String:
 	for step: Variant in quest["steps"]:
 		if not str(step.get("id", "")) in entry["steps_done"]:
-			return str(step.get("text", ""))
+			return step_text(step)
 	return ""
+
+
+static func step_text(step: Dictionary) -> String:
+	return phone_line(str(step.get("text", "")))
 
 
 ## [have, need] for the quest log (build step 7). A step with `count_from` shows
@@ -1129,6 +1135,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			for player: String in farm._known_players():
 				total += _action_count(farm, str(step.get("counter", "")), player)
 			return total
+		"caught_species":
+			return int(farm.is_caught(str(step.get("species", ""))))
 		"quest_job":
 			return int(farm.has_quest_job(str(step.get("quest", ""))))
 		"found_blocks":

@@ -509,6 +509,7 @@ func test_a_guest_sees_the_caught_tarantula_and_old_farms_have_none() -> String:
 		if guest.farm_from_dict(loaded) != "" or not guest.is_enclosure_spool_ready("cobalt_sentinel"):
 			return "The tank must load."
 		loaded.erase("enclosures")
+		loaded.erase("enclosure_origins")
 		if guest.farm_from_dict(loaded) != "" or not guest.enclosures.is_empty() or counts["enclosures_changed"] != 4:
 			return "A farm from before this must load with an empty tank, and be shown."
 		return "")
