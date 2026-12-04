@@ -126,6 +126,12 @@ func _ready() -> void:
 		prop.inspected.connect(_toast)
 	($KeepsakeShelf as KeepsakeShelf).inspected.connect(_toast)
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
+	var cell := TriplePointCell.new()
+	cell.name = "TriplePointCell"
+	cell.position = ($KeepsakeShelf as Node3D).position + Vector3(0.0, 0.0, -0.9)
+	cell.rotation = ($KeepsakeShelf as Node3D).rotation
+	add_child(cell)
+	cell.inspected.connect(_toast)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.phone_message.connect(_on_phone_message)
 	GameState.skill_leveled.connect(_on_skill_leveled)

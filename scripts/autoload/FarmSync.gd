@@ -24,6 +24,7 @@ const SHOWN_BY: Dictionary = {
 	&"belt_finds_changed": ["belt_finds_taken"],
 	&"moon_finds_changed": ["moon_finds_taken"],
 	&"belt_spider_changed": ["belt_spider_day"],
+	&"prestige_changed": ["prestige_cell_owned"],
 	&"belt_weigh_changed": ["belt_weigh_day"],
 	&"floaters_changed": ["floaters_today"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],

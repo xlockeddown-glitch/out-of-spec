@@ -233,5 +233,25 @@
     "optical_silk_yield": 3,
     "lag_reduction_pct": 5,
     "_note": "A belt morph: the climate and silk numbers are copied from curlyhair, so it has no stat edge. Name is a [PLACEHOLDER]."
+  },
+  {
+    "id": "frostline_ember_knee",
+    "common_name": "Frostline Ember-Knee",
+    "scientific_name": "Brachypelma hamorii var. glacialis",
+    "tier": "prestige_morph",
+    "base_species": "mexican_redknee",
+    "found_in": "outer_moons",
+    "visual_hook": "frost_white_banded_knees",
+    "source": "docs/design/belt_and_outer_moons.md 5.8",
+    "substrate": "Chilled dark basalt",
+    "ideal_temp_c": 25,
+    "temp_tolerance_c": 3,
+    "ideal_humidity_pct": 54,
+    "humidity_tolerance_pct": 12,
+    "molt_days": 8,
+    "silk_grade": 1,
+    "optical_silk_yield": 2,
+    "lag_reduction_pct": 8,
+    "_note": "A prestige morph: the climate and silk numbers are copied from mexican_redknee, so it has no stat edge. Name is a [PLACEHOLDER]."
   }
 ]

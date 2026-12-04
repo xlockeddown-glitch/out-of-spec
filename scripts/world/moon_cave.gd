@@ -11,6 +11,11 @@ const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 const SLOPE_COLOUR := Color(0.78, 0.9, 0.97)
 const WALL_COLOUR := Color(0.28, 0.4, 0.5)
 const HALF_X: float = 12.0
+## The prestige finds at the lowest depth (slice 60) [PLACEHOLDER shapes and spots].
+const PRESTIGE_SPIDER_AT := Vector3(8.0, 0.0, -4.0)
+const PRESTIGE_CELL_AT := Vector3(8.0, 0.0, 4.0)
+const PRESTIGE_SPIDER_COLOUR := Color(0.85, 0.92, 0.97)
+const PRESTIGE_CELL_COLOUR := Color(0.6, 0.85, 1.0)
 const HALF_Z: float = 8.0
 
 static var local_depth: int = 1
@@ -18,6 +23,8 @@ static var local_depth: int = 1
 var _day: int = 0
 var _finds: Dictionary[String, Clickable] = {}
 var _cave: Node3D
+var _prestige_spider: Clickable
+var _prestige_cell: Clickable
 
 
 func _moon() -> String:
@@ -97,6 +104,14 @@ func _build_depth() -> void:
 		if bool(find["slick"]):
 			hint = "%s. %s" % [hint, Shuttle.text("moon_depth_floor")]
 		_finds[id] = _add_target("Find", at + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.5, 0.6), FIND_COLOUR, hint, _take.bind(id, at, foot))
+	if local_depth == MoonDepth.MAX_DEPTH:
+		_prestige_spider = _add_target("PrestigeSpider", PRESTIGE_SPIDER_AT + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.4, 0.6), PRESTIGE_SPIDER_COLOUR,
+			Shuttle.text("prestige_hint_spider"), _take_prestige_spider)
+		_prestige_cell = _add_target("PrestigeCell", PRESTIGE_CELL_AT + Vector3(0.0, 0.3, 0.0), Vector3(0.4, 0.5, 0.4), PRESTIGE_CELL_COLOUR,
+			Shuttle.text("prestige_hint_cell"), _take_prestige_cell)
+	else:
+		_prestige_spider = null
+		_prestige_cell = null
 	_show_finds()
 
 
@@ -104,6 +119,8 @@ func _build_walker() -> void:
 	super()
 	walker.position = _arrival()
 	GameState.moon_finds_changed.connect(_show_finds)
+	GameState.enclosures_changed.connect(_show_finds)
+	GameState.prestige_changed.connect(_show_finds)
 
 
 func _arrival() -> Vector3:
@@ -183,7 +200,35 @@ func _take(id: String, at: Vector3, foot: Vector3) -> void:
 	_toast(problem if problem != "" else Shuttle.text("moon_find_reward") % SP811.integer(MoonDepth.reward_credits(local_depth)))
 
 
+## One of the prestige finds: the host decides (refused if held, or away from the lowest depth).
+func _take_prestige_spider() -> void:
+	if _busy or _leaving or not _near_at(PRESTIGE_SPIDER_AT):
+		return
+	_busy = true
+	_after_prestige(await FarmCommands.request(&"take_prestige_spider", []), "prestige_spider_caught")
+
+
+func _take_prestige_cell() -> void:
+	if _busy or _leaving or not _near_at(PRESTIGE_CELL_AT):
+		return
+	_busy = true
+	_after_prestige(await FarmCommands.request(&"take_prestige_cell", []), "prestige_cell_taken")
+
+
+func _after_prestige(problem: String, done_key: String) -> void:
+	_busy = false
+	if not is_inside_tree() or _leaving:
+		return
+	_toast(problem if problem != "" else Shuttle.text(done_key))
+
+
 func _show_finds() -> void:
+	if is_instance_valid(_prestige_spider):
+		_prestige_spider.visible = not GameState.is_caught(String(GameState.PRESTIGE_MORPH))
+		_prestige_spider.enabled = _prestige_spider.visible
+	if is_instance_valid(_prestige_cell):
+		_prestige_cell.visible = not GameState.prestige_cell_owned
+		_prestige_cell.enabled = _prestige_cell.visible
 	var taken: Array[String] = GameState.moon_finds_taken_today()
 	for id: String in _finds:
 		var click: Clickable = _finds[id]

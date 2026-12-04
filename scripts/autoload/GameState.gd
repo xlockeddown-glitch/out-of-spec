@@ -15,6 +15,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
+signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
@@ -182,7 +183,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee"]
 ## The Banded Regolith Runner: station stock that got loose in Phobos's warm service
 ## tunnels, caught there (catch_stray). Its tank record stays the three-field molt
 ## record every tank has (_is_tank), so the marker that it is station stock is kept
@@ -207,6 +208,12 @@ const DEIMOS_CACHE_LABEL_TAG: int = 701
 ## The belt's sealed can (slice 54): one Tin-Can Drifter, a belt morph of curlyhair, a day for the farm.
 const BELT_MORPH: StringName = &"tin_can_drifter"
 const BELT_ORIGIN: String = "belt_can"
+## The prestige finds (slice 60), at the Outer Moons' lowest depth (MoonDepth.MAX_DEPTH): a Frostline
+## Ember-Knee, a cosmetic morph of mexican_redknee (no stat edge), and a water triple-point cell for the
+## lab shelf. `enclosures` is keyed by species id, so the farm cannot hold the morph twice.
+const PRESTIGE_MORPH: StringName = &"frostline_ember_knee"
+const PRESTIGE_ORIGIN: String = "prestige_find"
+const PRESTIGE_LINE: String = "Found at the bottom of the moon's ice"
 const BELT_LINE: String = "Bred in a sealed can at the belt outpost"
 const TEST_POD_SPECIES: StringName = &"rime_carapace_spinner"
 const TEST_POD_ORIGIN: String = "test_pod"
@@ -293,6 +300,9 @@ var moon_finds_taken: Dictionary = {}
 ## The day the belt's sealed can last gave a spider (0 for never): one a day for the farm.
 ## Host-run (catch_belt_spider), saved, synced via belt_spider_changed.
 var belt_spider_day: int = 0
+## Whether the farm owns the prestige water triple-point cell (a display and plaque in the lab, no stat).
+## Host-run (take_prestige_cell), saved, synced via prestige_changed. Never goes back to false.
+var prestige_cell_owned: bool = false
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -992,7 +1002,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1230,6 +1240,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var stray_problem: String = _stray_problem(data.get("strays_caught", {}), data.get("enclosure_origins", {}), tanks)
 	if stray_problem != "":
 		return stray_problem
+	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
+		return "'prestige_cell_owned' is not a yes or no."
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -1477,7 +1489,8 @@ static func _stray_problem(strays: Variant, origins: Variant, tanks: Dictionary)
 		var ok_cache: bool = id is String and StringName(id) in DEIMOS_CACHE_SPECIES and origins[id] is String and origins[id] == CACHE_ORIGIN
 		var ok_pod: bool = id is String and StringName(id) == TEST_POD_SPECIES and origins[id] is String and origins[id] == TEST_POD_ORIGIN
 		var ok_belt: bool = id is String and StringName(id) == BELT_MORPH and origins[id] is String and origins[id] == BELT_ORIGIN
-		if not (ok_station or ok_cache or ok_pod or ok_belt) or not tanks.has(id):
+		var ok_prestige: bool = id is String and StringName(id) == PRESTIGE_MORPH and origins[id] is String and origins[id] == PRESTIGE_ORIGIN
+		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige) or not tanks.has(id):
 			return "'enclosure_origins' has an entry that is not a caught tarantula's origin."
 	return ""
 
@@ -9205,6 +9218,8 @@ func enclosure_text(species_id: String) -> String:
 		return line + ". " + CACHE_LINE
 	if origin == BELT_ORIGIN:
 		return line + ". " + BELT_LINE
+	if origin == PRESTIGE_ORIGIN:
+		return line + ". " + PRESTIGE_LINE
 	return line
 
 
@@ -11640,6 +11655,50 @@ func catch_belt_spider(player_id: String = "") -> String:
 	# catch_species announced the tank before its origin was written: tell the dome again.
 	enclosures_changed.emit()
 	belt_spider_changed.emit()
+	return ""
+
+
+## Whether the player is at the lowest moon depth on a moon trip, where the prestige finds lie.
+func _at_prestige_depth(who: String) -> bool:
+	return not FarmCommands.guest and _on_moon_trip(who) and depth_of(who) == MoonDepth.MAX_DEPTH
+
+
+## Host: the player lifts the prestige spider (a Frostline Ember-Knee) at the lowest moon depth. Refused
+## for a guest, anywhere else, a spent suit, or when the farm already holds it (`enclosures` is keyed by
+## species id, so it can never be held twice and a refused take changes nothing). It goes into a dome
+## habitat through catch_species like any caught animal.
+func take_prestige_spider(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _at_prestige_depth(who):
+		return Shuttle.text("prestige_wrong")
+	if is_caught(String(PRESTIGE_MORPH)):
+		return Shuttle.text("prestige_spider_kept")
+	if DoseRules.is_spent(dose_of(who)):
+		return MoonDepth.dose_out_reply()
+	if ZoneExposure.is_out(MoonDepth.ZONE, cold_of(who)):
+		return MoonDepth.cold_out_reply()
+	if not catch_species(String(PRESTIGE_MORPH)):
+		return Shuttle.text("prestige_wrong")
+	enclosure_origins[String(PRESTIGE_MORPH)] = PRESTIGE_ORIGIN
+	# catch_species announced the tank before its origin was written: tell the dome again.
+	enclosures_changed.emit()
+	return ""
+
+
+## Host: the player lifts the water triple-point cell at the lowest moon depth. Same refusals as the
+## spider; the farm owns it once (`prestige_cell_owned`, saved and synced).
+func take_prestige_cell(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if not _at_prestige_depth(who):
+		return Shuttle.text("prestige_wrong")
+	if prestige_cell_owned:
+		return Shuttle.text("prestige_cell_kept")
+	if DoseRules.is_spent(dose_of(who)):
+		return MoonDepth.dose_out_reply()
+	if ZoneExposure.is_out(MoonDepth.ZONE, cold_of(who)):
+		return MoonDepth.cold_out_reply()
+	prestige_cell_owned = true
+	prestige_changed.emit()
 	return ""
 
 
