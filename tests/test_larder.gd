@@ -157,9 +157,12 @@ func test_larder_crate_seals_a_colony_in_tolerance_and_keeps_its_own_count() -> 
 func test_larder_crate_refuses_cleanly_and_changes_nothing() -> String:
 	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
 		var before: Dictionary = farm.larder_state.duplicate(true)
+		var phone: int = _lin_lines(farm)
 		var unasked: Variant = commands.execute(HOST, &"larder_crate", [])
 		if unasked != "Odalys has not asked for a colony yet.":
 			return "Without Odalys's quest the crate is refused: %s." % [unasked]
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The unasked refusal must change nothing."
 		if farm.larder_crate_open():
 			return "No quest, no open crate."
 		_open(farm)
@@ -168,31 +171,41 @@ func test_larder_crate_refuses_cleanly_and_changes_nothing() -> String:
 		var small: Variant = commands.execute(HOST, &"larder_crate", [])
 		if not small is String or not str(small).contains("needs 6 Orbital Silk-Spinner spools"):
 			return "No colony must be refused with the size: %s." % [small]
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The no-colony refusal must change nothing."
 		_colony(farm, 5)
 		if commands.execute(HOST, &"larder_crate", []) == "":
 			return "Five is not a colony."
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The five-spool refusal must change nothing."
 		farm._add_spool(SPECIES, true)
 		if commands.execute(HOST, &"larder_crate", []) == "":
 			return "A damaged spool does not count towards the colony."
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The damaged-spool refusal must change nothing."
 		farm._add_spool(SPECIES, false)
 		_climate(farm, 5.0)
 		var cold: Variant = commands.execute(HOST, &"larder_crate", [])
 		if not cold is String or not str(cold).contains("climate band"):
 			return "A colony out of tolerance must be refused: %s." % [cold]
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The out-of-tolerance refusal must change nothing."
 		_climate(farm, 0.0)
-		var phone: int = _lin_lines(farm)
-		farm.larder_state = before.duplicate(true)
 		farm._set_place(HOST, Shuttle.PHOBOS, 0)
 		if commands.execute(HOST, &"larder_crate", []) == "":
 			return "A player away on Phobos cannot ask Lin to seal a crate."
+		if farm.larder_state != before or _lin_lines(farm) != phone:
+			return "The Phobos refusal must change nothing."
 		farm._set_place(HOST, ZonePresence.FARM, 0)
-		farm.larder_state["crate"] = "at_dock"
-		farm.larder_state["crate_count"] = 6
+		var docked: Dictionary = before.duplicate(true)
+		docked["crate"] = "at_dock"
+		docked["crate_count"] = 6
+		farm.larder_state = docked.duplicate(true)
 		if commands.execute(HOST, &"larder_crate", []) != "The colony is already crated.":
 			return "A crate at the dock refuses a new one."
+		if farm.larder_state != docked or _lin_lines(farm) != phone:
+			return "The at_dock refusal must keep the crate at_dock with 6: %s." % [farm.larder_state]
 		farm.larder_state = before.duplicate(true)
-		if farm.larder_state != before or _lin_lines(farm) != phone:
-			return "Refusals must change nothing: %s." % [farm.larder_state]
 		FarmCommands.guest = true
 		var guest: String = farm.larder_crate(HOST)
 		FarmCommands.guest = false
@@ -247,6 +260,38 @@ func test_a_guest_gets_larder_state_through_farmsync() -> String:
 			problem = FarmSync.update(update, guest)
 			if problem == "" and (not emitted[0] or guest.larder_state["crate"] != "at_dock" or guest.larder_state["calibrated"] != ["gauge"]):
 				problem = "A later change must reach the guest and raise larder_changed: %s." % [guest.larder_state]
+		FarmCommands.guest = false
+		guest.free()
+		return problem
+	)
+
+
+func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_not() -> String:
+	return _with_farm(func(host: GameStateScript, commands: Node) -> String:
+		_colony(host)
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		var heard: Array[int] = [0]
+		guest.larder_changed.connect(func() -> void: heard[0] += 1)
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(FarmSync.capture(host), guest)
+		heard[0] = 0
+		FarmCommands.guest = false
+		var same: PackedByteArray = FarmSync.capture(host)
+		FarmCommands.guest = true
+		if problem == "":
+			problem = FarmSync.update(same, guest)
+		if problem == "" and heard[0] != 0:
+			problem = "An update with no larder change must not raise larder_changed."
+		FarmCommands.guest = false
+		if problem == "" and commands.execute(OTHER, &"larder_crate", []) != "":
+			problem = "Setup: any player's command seals the crate on the host."
+		var later: PackedByteArray = FarmSync.capture(host)
+		FarmCommands.guest = true
+		if problem == "":
+			problem = FarmSync.update(later, guest)
+		if problem == "" and (heard[0] != 1 or guest.larder_state["crate"] != "sealed" or guest.larder_state["crate_count"] != 6):
+			problem = "The sealing must reach the guest as one larder_changed: %d, %s." % [heard[0], guest.larder_state]
 		FarmCommands.guest = false
 		guest.free()
 		return problem
@@ -409,17 +454,17 @@ func test_the_bench_button_follows_the_quest_and_the_crate() -> String:
 	if bench._larder_crate_button.visible:
 		problem = "No quest, no crate button."
 	GameState.quest_state[QUEST_ID] = { "accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
-	bench._show_larder_crate()
+	GameState.quests_changed.emit()
 	if problem == "" and not bench._larder_crate_button.visible:
 		problem = "With the quest on the books and no crate, the button shows."
 	bench._larder_busy = true
-	bench._show_larder_crate()
+	GameState.larder_changed.emit()
 	if problem == "" and not bench._larder_crate_button.disabled:
 		problem = "The button stays disabled while the request is in flight."
 	bench._larder_busy = false
 	GameState.larder_state["crate"] = "sealed"
 	GameState.larder_state["crate_count"] = 6
-	bench._show_larder_crate()
+	GameState.larder_changed.emit()
 	if problem == "" and bench._larder_crate_button.visible:
 		problem = "A crated colony hides the button."
 	bench.get_parent().remove_child(bench)

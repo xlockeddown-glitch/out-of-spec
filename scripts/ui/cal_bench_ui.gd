@@ -135,6 +135,7 @@ func _ready() -> void:
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
 	GameState.larder_changed.connect(_on_master_audit_state_changed)
+	GameState.quests_changed.connect(_on_master_audit_state_changed)
 	GameState.jobs_changed.connect(_on_jobs_changed)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
@@ -921,6 +922,8 @@ func _on_larder_crate_pressed() -> void:
 	var err: String = await FarmCommands.request(&"larder_crate", [])
 	_larder_busy = false
 	if _visit != visit:
+		if visible:
+			_show_larder_crate()
 		return
 	_show_larder_crate()
 	_wire_focus()
