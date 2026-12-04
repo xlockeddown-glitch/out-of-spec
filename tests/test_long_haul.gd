@@ -338,8 +338,8 @@ func test_a_long_haul_row_survives_a_save_and_an_old_save_loads() -> String:
 	if gs.farm_dict_problem(data) == "":
 		problems.append("A belt day trip row loads")
 	# The protocol is untouched.
-	if CoopSession.PROTOCOL != 75:
-		problems.append("The protocol is %d, not 75." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 76:
+		problems.append("The protocol is %d, not 76." % CoopSession.PROTOCOL)
 	back.free()
 	outer.free()
 	_done(gs)
