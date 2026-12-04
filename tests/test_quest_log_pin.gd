@@ -271,9 +271,22 @@ func test_quests_ui_pin_ordering_tag_ui_accept_and_done_rewards() -> String:
 
 	# The headed lists: the pinned card is above them, so a heading shows only for the rest.
 	if problem == "":
-		var headings: Array[Node] = ui._rows.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Heading_"))
+		var kids: Array[Node] = ui._rows.get_children()
+		var headings: Array[Node] = kids.filter(func(n: Node) -> bool: return n.name.begins_with("Heading_"))
+		var rest_row: Dictionary = {}
+		for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id)[QuestLog.OPEN]:
+			if row["id"] == ids[0]:
+				rest_row = row
 		if headings.size() != 1:
 			problem = "One quest is left after the pin, so one heading: got %d." % headings.size()
+		elif rest_row.is_empty() or (headings[0] as Label).text != QuestLog.SECTION_TITLES[rest_row["kind"]]:
+			problem = "The heading says its section's title: '%s'." % (headings[0] as Label).text
+		elif (headings[0] as Control).focus_mode != Control.FOCUS_NONE:
+			problem = "A heading is not a focus stop."
+		elif kids.find(cards[0]) > kids.find(headings[0]):
+			problem = "The pinned card is above the first heading."
+		elif kids.find(cards[1]) != kids.find(headings[0]) + 1:
+			problem = "A card follows its heading."
 
 	# Verify scroll bar is always shown and theme has VScrollBar grabber style.
 	if problem == "":
@@ -311,6 +324,8 @@ func test_quests_ui_pin_ordering_tag_ui_accept_and_done_rewards() -> String:
 				problem = "Newly pinned quest %s must move first with PinTag." % ids[0]
 			elif _root().gui_get_focus_owner() != cards[0]:
 				problem = "Focus must stay on the pinned card after rebuild."
+			elif ui._rows.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Heading_")).size() != 1:
+				problem = "After the rebuild the quest left apart from the pin has its heading."
 		# Press pad A (ui_accept) again -> unpins it.
 		if problem == "":
 			await _send(_pad(JOY_BUTTON_A))
@@ -326,6 +341,17 @@ func test_quests_ui_pin_ordering_tag_ui_accept_and_done_rewards() -> String:
 			cards[0].gui_input.emit(click)
 			if QuestPin.pinned() != str(cards[0].get_meta(&"quest_id", "")):
 				problem = "Clicking a quest card must pin it."
+
+	# Nothing open: the NONE_OPEN line and no heading.
+	if problem == "":
+		GameState.quest_state = { ids[2]: _done_entry([], 5) }
+		ui._refresh()
+		await _frame()
+		var texts: Array = ui._rows.get_children().filter(func(n: Node) -> bool: return n is Label).map(func(n: Node) -> String: return (n as Label).text)
+		if not QuestsUI.NONE_OPEN in texts:
+			problem = "With nothing open the view says so."
+		elif not ui._rows.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Heading_")).is_empty() or not _cards(ui).is_empty():
+			problem = "With nothing open there is no heading and no card."
 
 	_free(ui)
 	_restore(snap)

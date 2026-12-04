@@ -71,7 +71,7 @@ func test_sections_are_story_lab_personal_today_in_order() -> String:
 	var titles: Array = sections.map(func(s: Dictionary) -> String: return s["title"])
 	if titles != ["STORY", "LAB", "PERSONAL", "TODAY"]:
 		return "Got %s" % [titles]
-	if _ids(sections[0]["rows"]) != ["story_q", "story_2"] or _ids(sections[2]["rows"]) != ["own_q"] or _ids(sections[3]["rows"]) != ["ask_q"]:
+	if _ids(sections[0]["rows"]) != ["story_q", "story_2"] or _ids(sections[1]["rows"]) != ["lab_q"] or _ids(sections[2]["rows"]) != ["own_q"] or _ids(sections[3]["rows"]) != ["ask_q"]:
 		return "Rows under their headings: %s" % [sections]
 	return "" if (grouped["pinned"] as Dictionary).is_empty() else "No pin, nothing pinned."
 
@@ -102,9 +102,56 @@ func test_the_pinned_row_is_apart_and_not_listed_twice() -> String:
 
 
 func test_a_guest_builds_the_same_sections() -> String:
-	var open: Array = _grouping_lists()[QuestLog.OPEN]
-	var copy: Array = open.duplicate(true)
-	return "" if QuestLog.sections(open, "story_2") == QuestLog.sections(copy, "story_2") else "Same rows, same sections."
+	var quests: Array = [
+		_quest("ask_q", "daily", "player", [_step("a")]),
+		_quest("own_q", "personal", "player", [_step("a")]),
+		_quest("lab_q", "lab", "farm", [_step("a")]),
+		_quest("story_q", "story", "farm", [_step("a")]),
+	]
+	var farm_state: Dictionary = { "lab_q": _entry(), "story_q": _entry() }
+	var host_own: Dictionary = { "own_q": _entry(), "ask_q": _entry([], -1, {}, 4) }
+	# The guest's own entries, as the host sent them: a different day accepted, the same open quests.
+	var guest_own: Dictionary = { "own_q": _entry([], -1, {}, 3), "ask_q": _entry([], -1, {}, 4) }
+	var host_open: Array = QuestLog.build(quests, farm_state.duplicate(true), host_own)[QuestLog.OPEN]
+	var guest_open: Array = QuestLog.build(quests, farm_state.duplicate(true), guest_own)[QuestLog.OPEN]
+	var host_sections: Dictionary = QuestLog.sections(host_open, "story_q")
+	var guest_sections: Dictionary = QuestLog.sections(guest_open, "story_q")
+	if host_sections != guest_sections:
+		return "Same farm, own entries alike in what is listed: %s vs %s" % [host_sections, guest_sections]
+	var keys: Array = (guest_sections["sections"] as Array).map(func(s: Dictionary) -> String: return s["key"])
+	if keys != ["lab", "personal", "daily"] or str((guest_sections["pinned"] as Dictionary).get("id", "")) != "story_q":
+		return "The guest's sections: %s" % [guest_sections]
+	# A guest with no entries of their own sees the farm's quests only.
+	var bare: Dictionary = QuestLog.sections(QuestLog.build(quests, farm_state, {})[QuestLog.OPEN])
+	return "" if (bare["sections"] as Array).map(func(s: Dictionary) -> String: return s["key"]) == ["story", "lab"] else "Farm quests alone: %s" % [bare]
+
+
+func test_a_row_of_no_known_kind_goes_in_the_last_section() -> String:
+	var rows: Array = (_grouping_lists()[QuestLog.OPEN] as Array).duplicate(true)
+	rows.append({ "id": "odd_q", "kind": "seasonal" })
+	rows.append({ "id": "bare_q" })
+	var sections: Array = QuestLog.sections(rows)["sections"]
+	var keys: Array = sections.map(func(s: Dictionary) -> String: return s["key"])
+	if keys != ["story", "lab", "personal", "daily", "other"] or sections[4]["title"] != "OTHER":
+		return "The fallback section is last: %s" % [keys]
+	if _ids(sections[4]["rows"]) != ["odd_q", "bare_q"]:
+		return "Both odd rows are in it: %s" % [sections[4]]
+	var count: int = 0
+	for section: Dictionary in sections:
+		count += (section["rows"] as Array).size()
+	if count != rows.size():
+		return "Every row lands in exactly one section: %d of %d" % [count, rows.size()]
+	# All odd: still listed, and a pinned odd row is taken apart.
+	var only: Dictionary = QuestLog.sections([{ "id": "x", "kind": "weird" }, { "id": "y", "kind": "" }], "y")
+	return "" if only["pinned"]["id"] == "y" and _ids(only["sections"][0]["rows"]) == ["x"] and only["sections"][0]["key"] == "other" else "Got %s" % [only]
+
+
+func test_pinning_one_of_many_keeps_the_heading() -> String:
+	var grouped: Dictionary = QuestLog.sections(_grouping_lists()[QuestLog.OPEN], "story_q")
+	var sections: Array = grouped["sections"]
+	if str(grouped["pinned"]["id"]) != "story_q" or sections[0]["title"] != "STORY" or _ids(sections[0]["rows"]) != ["story_2"]:
+		return "The STORY heading stays with the rest: %s" % [grouped]
+	return ""
 
 
 func test_done_quests_are_listed_apart() -> String:

@@ -13,6 +13,9 @@ extends RefCounted
 const KIND_ORDER: Array[String] = ["story", "lab", "personal", "daily"]
 ## [PLACEHOLDER] The headings of the four lists (section 5.5), by kind.
 const SECTION_TITLES: Dictionary = { "story": "STORY", "lab": "LAB", "personal": "PERSONAL", "daily": "TODAY" }
+## The last section: open rows whose kind is missing or not in KIND_ORDER.
+const OTHER: String = "other"
+const OTHER_TITLE: String = "OTHER"  # [PLACEHOLDER]
 const OPEN: String = "open"
 const DONE: String = "done"
 ## A step's `count_from` the view can show, and the key of `kept` it is read from.
@@ -97,6 +100,13 @@ static func sections(open_rows: Array, pinned_id: String = "") -> Dictionary:
 	for kind: String in KIND_ORDER:
 		if by_kind.has(kind):
 			out.append({ "key": kind, "title": SECTION_TITLES[kind], "rows": by_kind[kind] })
+	# A row of a kind not in KIND_ORDER (or none) is never dropped: it goes last.
+	var other: Array = []
+	for kind: Variant in by_kind:
+		if not str(kind) in KIND_ORDER:
+			other.append_array(by_kind[kind])
+	if not other.is_empty():
+		out.append({ "key": OTHER, "title": OTHER_TITLE, "rows": other })
 	return { "pinned": pinned, "sections": out }
 
 

@@ -3249,6 +3249,7 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - **[PLACEHOLDER]** The heading words (`QuestLog.SECTION_TITLES`), drawn as dim 20 px labels like DONE and KEEPSAKES. No new colours, fonts or frames.
 - **[ASSUMPTION]** A heading with no open quest is left out. With nothing open the "No open quests..." line stays.
 - **[ASSUMPTION]** The pinned card stays first, above the headings, with its PINNED chip, and is not repeated in its section; a section whose only quest is pinned has no heading.
+- **[ASSUMPTION]** An open row whose kind is missing or not in `KIND_ORDER` is never dropped: it goes in a last section, key `other`, titled OTHER [PLACEHOLDER].
 - **Kept:** pin, focus restore across rebuilds, pad and keyboard walk, scroll bar, NEW tag, counts, reward text. Headings are not focus stops.
 - **Not built, waits on Ryan:** accepting a quest from the view. It needs an OFFERED state in `quest_state` / `player_quest_state` and a new host command `accept_quest` (`CoopSession.PROTOCOL` +1), because quests accept themselves when offered today.
 - **No save, data or network change.** `SaveGame.VERSION` and `CoopSession.PROTOCOL` stay as they are.
