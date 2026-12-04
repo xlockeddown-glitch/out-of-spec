@@ -512,7 +512,7 @@ func test_landing_pad_crate_prop_follows_waiting_state() -> String:
 	return problem
 
 
-func test_the_protocol_is_78() -> String:
+func test_the_protocol_is_79() -> String:
 	return "" if CoopSession.PROTOCOL == 79 else "PROTOCOL is %d, expected 79." % CoopSession.PROTOCOL
 
 

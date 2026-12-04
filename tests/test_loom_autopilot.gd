@@ -91,17 +91,52 @@ func test_driving_and_lent_clear_route() -> String:
 	GameClock.elapsed_days = 0.5
 	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
 	var problem: String = ""
-	GameState.set_rover_route(own, ["dome_door", "bram_bay"], GameState.HOST_PLAYER_ID)
-	CoopRovers.moves_here(own, true, Time.get_ticks_msec())
-	if GameState.rover_routes.has(own):
-		problem = "Taking the wheel (moves_here with wants=true) should clear the route."
-	if problem == "":
-		GameState.set_rover_route(own, ["dome_door", "bram_bay"], GameState.HOST_PLAYER_ID)
-		GameState.rover_zone = GameState.TUNNELS_ZONE
-		GameState.rover_lent_from = own
-		GameState.rover_lent = true
+	CoopRovers._drivers.clear()
+	if GameState.set_rover_route(own, ["dome_door", "bram_bay"], GameState.HOST_PLAYER_ID) != "" or not GameState.rover_routes.has(own):
+		problem = "Precondition: the route should be set."
+	elif CoopRovers.moves_here(own, false, Time.get_ticks_msec()) or not GameState.rover_routes.has(own):
+		problem = "A routed rover is not simulated by the scene (wants=false), and keeps its route."
+	else:
+		CoopRovers.moves_here(own, true, Time.get_ticks_msec())
 		if GameState.rover_routes.has(own):
-			problem = "Becoming lent/away should clear the route."
+			problem = "Taking the wheel (moves_here with wants=true) should clear the route."
+	if problem == "":
+		if GameState.set_rover_route(own, ["dome_door", "bram_bay"], GameState.HOST_PLAYER_ID) != "" or not GameState.rover_routes.has(own):
+			problem = "Precondition: the route should be set again."
+		else:
+			GameState.rover_zone = GameState.TUNNELS_ZONE
+			GameState.rover_lent_from = own
+			GameState.rover_lent = true
+			if GameState.rover_routes.has(own):
+				problem = "Becoming lent/away should clear the route."
+	if problem == "":
+		# Lent set before lent_from: the late rover_lent_from must still clear its route.
+		GameState.rover_lent = false
+		GameState.rover_zone = GameState.TUNNELS_ZONE
+		var other: String = GameState.ensure_player_rover("player_2")
+		GameState.rover_routes[other] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+		GameState.rover_lent = true
+		GameState.rover_lent_from = other
+		if GameState.rover_routes.has(other):
+			problem = "Setting rover_lent_from after rover_lent should clear that rover's route."
+	if problem == "":
+		# A route that survives on an away rover goes at the next tick, flare day or not, and can be cleared.
+		var third: String = GameState.ensure_player_rover("player_3")
+		GameState.rover_lent = false
+		GameState.rover_zone = ""
+		GameState.rover_routes[third] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+		GameState.rover_lent_from = third
+		GameState.rover_zone = GameState.TUNNELS_ZONE
+		GameState.rover_lent = true
+		GameState.rover_routes[third] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+		GameClock.elapsed_days = 9.5
+		GameState.step_autopilot(0.1)
+		if GameState.rover_routes.has(third):
+			problem = "step_autopilot should clear an away rover's route even on a flare day."
+		else:
+			GameState.rover_routes[third] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+			if GameState.set_rover_route(third, [], "player_3") != "" or GameState.rover_routes.has(third):
+				problem = "An away rover's route must be clearable."
 	CoopRovers._drivers = saved_drivers
 	GameClock.elapsed_days = saved_day
 	var back: String = SaveGame.restore(held)
@@ -143,18 +178,65 @@ func test_flare_day_holds_and_silk_spinner_lifts_hold() -> String:
 	return problem if problem != "" else back
 
 
+func _bad_routes_refused(data: Dictionary) -> String:
+	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
+	var good: Dictionary = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+	var cases: Dictionary = {
+		"a bad index": { own: { "stops": ["dome_door", "bram_bay"], "index": 2 } },
+		"a negative index": { own: { "stops": ["dome_door", "bram_bay"], "index": -1 } },
+		"one stop": { own: { "stops": ["dome_door"], "index": 0 } },
+		"five stops": { own: { "stops": ["dome_door", "bram_bay", "crop_fields", "relay_dish", "tunnel_mouth"], "index": 0 } },
+		"an unknown stop": { own: { "stops": ["dome_door", "nowhere"], "index": 0 } },
+		"the tunnel rover": { GameState.TUNNEL_ROVER: good },
+		"an extra key": { own: { "stops": ["dome_door", "bram_bay"], "index": 0, "x": 1 } },
+		"a non-dictionary entry": { own: [1, 2] },
+	}
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	var out: String = ""
+	for label: String in cases:
+		var bad: Dictionary = data.duplicate(true)
+		bad["rover_routes"] = cases[label]
+		if gs.farm_dict_problem(bad) == "":
+			out = "A save with %s must be refused." % label
+			break
+	if out == "":
+		var not_dict: Dictionary = data.duplicate(true)
+		not_dict["rover_routes"] = [1]
+		if gs.farm_dict_problem(not_dict) == "":
+			out = "A save whose rover_routes is not a dictionary must be refused."
+	gs.free()
+	return out
+
+
 func test_save_load_and_guest_snapshot() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var saved_day: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.5
 	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
-	GameState.set_rover_route(own, ["dome_door", "relay_dish", "crop_fields"], GameState.HOST_PLAYER_ID)
+	var set_problem: String = GameState.set_rover_route(own, ["dome_door", "relay_dish", "crop_fields"], GameState.HOST_PLAYER_ID)
+	GameState.rover_routes[own]["index"] = 2
 	var data: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
 	var fresh: GameStateScript = GameStateScript.new()
 	fresh.build_registry()
-	var problem: String = fresh.farm_from_dict(data)
-	if problem == "" and fresh.rover_routes != GameState.rover_routes:
-		problem = "Save/load round trip should preserve rover_routes."
+	var problem: String = set_problem
+	if problem == "" and (GameState.rover_routes.is_empty() or int(GameState.rover_routes[own]["index"]) != 2):
+		problem = "Precondition: a route at index 2 must be stored."
+	if problem == "":
+		problem = fresh.farm_from_dict(data)
+	if problem == "" and (fresh.rover_routes.is_empty() or fresh.rover_routes != GameState.rover_routes):
+		problem = "Save/load round trip should preserve a non-empty rover_routes, mid-route index included."
+	if problem == "":
+		# An old save has no rover_routes at all and must still load, with no routes.
+		var old: Dictionary = data.duplicate(true)
+		old.erase("rover_routes")
+		var elder: GameStateScript = GameStateScript.new()
+		elder.build_registry()
+		if elder.farm_dict_problem(old) != "" or elder.farm_from_dict(old) != "" or not elder.rover_routes.is_empty():
+			problem = "A save without rover_routes should load with no routes."
+		elder.free()
+	if problem == "":
+		problem = _bad_routes_refused(data)
 	if problem == "":
 		var guest: GameStateScript = GameStateScript.new()
 		guest.build_registry()
@@ -165,8 +247,8 @@ func test_save_load_and_guest_snapshot() -> String:
 		FarmCommands.guest = saved_guest
 		if join_problem != "":
 			problem = "Guest FarmSync.join failed: " + join_problem
-		elif guest.rover_routes != GameState.rover_routes:
-			problem = "Guest should see rover_routes via farm snapshot."
+		elif guest.rover_routes.is_empty() or guest.rover_routes != GameState.rover_routes:
+			problem = "Guest should see a non-empty rover_routes via farm snapshot."
 		guest.free()
 	fresh.free()
 	GameClock.elapsed_days = saved_day
@@ -191,17 +273,28 @@ func test_loom_ui_route_controls_and_status() -> String:
 	tree.root.add_child(loom)
 	loom.open()
 	var problem: String = ""
-	if loom._route_start_buttons.has(GameState.TUNNEL_ROVER):
+	if not loom._drive_buttons.has(GameState.TUNNEL_ROVER):
+		problem = "Precondition: the Loom should list the field rover."
+	elif loom._route_start_buttons.has(GameState.TUNNEL_ROVER):
 		problem = "TUNNEL_ROVER must not have route controls."
 	elif not loom._route_start_buttons[own].disabled:
 		problem = "Start route should be disabled with fewer than 2 stops picked."
 	if problem == "":
 		loom._stop_buttons[own]["dome_door"].pressed.emit()
 		loom._stop_buttons[own]["bram_bay"].pressed.emit()
-		if loom._route_start_buttons[own].disabled:
+		loom._stop_buttons[own]["crop_fields"].pressed.emit()
+		loom._stop_buttons[own]["relay_dish"].pressed.emit()
+		loom._stop_buttons[own]["tunnel_mouth"].pressed.emit()
+		if (loom._draft_stops[own] as Array).size() != RoverAutopilot.MAX_STOPS or not (loom._stop_buttons[own]["dome_door"] as Button).disabled:
+			problem = "The draft should stop at 4 stops and disable the stop buttons."
+		loom._draft_stops[own] = ["dome_door", "bram_bay"]
+		loom._refresh()
+		if problem == "" and loom._route_start_buttons[own].disabled:
 			problem = "Start route should enable once 2 stops are picked."
 		loom._route_start_buttons[own].pressed.emit()
-		if not GameState.rover_routes.has(own):
+		if problem != "":
+			pass
+		elif not GameState.rover_routes.has(own):
 			problem = "Pressing Start should set the rover route."
 		elif not loom._status_labels[own].text.contains("Dome door") or not loom._status_labels[own].text.contains("Flare: autopilot holding"):
 			problem = "Loom status should show current stop and flare holding reason."
@@ -211,11 +304,195 @@ func test_loom_ui_route_controls_and_status() -> String:
 		loom._refresh()
 		if not loom._status_labels[own].text.contains("Silk-Spinner link: autopilot on"):
 			problem = "Loom status should show Silk-Spinner link reason when slotted."
+		# A route change on the host refreshes the open Loom without a poll.
+		GameState.rover_routes[own]["index"] = 1
+		GameState.routes_changed.emit()
+		if not loom._status_labels[own].text.contains("(2/2)"):
+			problem = "The Loom should refresh on routes_changed."
 		loom._route_clear_buttons[own].pressed.emit()
 		if GameState.rover_routes.has(own):
 			problem = "Pressing Clear should clear the rover route."
+		elif not loom._route_clear_buttons[own].disabled:
+			problem = "CLEAR should be disabled with no draft and no route."
+		elif LoomUI._note_of(false) != "" or LoomUI._note_of(null) != "" or LoomUI._note_of("Nope.") != "Nope.":
+			problem = "The route note should show only a String answer."
+	if problem == "":
+		# Focus on the fourth stop pick goes to this rover's START, not PROGRAM ROBOTS.
+		loom._draft_stops[own] = ["dome_door", "bram_bay", "crop_fields"]
+		loom._refresh()
+		var last: Button = loom._stop_buttons[own]["relay_dish"]
+		last.grab_focus()
+		if last.has_focus():
+			last.pressed.emit()
+			if not loom._route_start_buttons[own].has_focus() and (loom._route_start_buttons[own] as Button).is_inside_tree():
+				problem = "After the 4th stop, focus should move to START."
 	loom.free()
 	GameState.rover_zone = saved_zone
+	CoopRovers._drivers = saved_drivers
+	GameClock.elapsed_days = saved_day
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func test_arrival_emits_routes_changed_and_guest_shows_it() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var saved_day: float = GameClock.elapsed_days
+	var saved_drivers: Dictionary = CoopRovers._drivers.duplicate()
+	CoopRovers._drivers.clear()
+	GameClock.elapsed_days = 0.5
+	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
+	var problem: String = ""
+	var counts: Array[int] = [0]
+	var count_one: Callable = func() -> void: counts[0] += 1
+	if not "rover_routes" in FarmSync.SHOWN_BY[&"routes_changed"]:
+		problem = "FarmSync.SHOWN_BY[routes_changed] must list rover_routes."
+	GameState.routes_changed.connect(count_one)
+	if problem == "":
+		GameState.park_rover(own, Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("crop_fields")))
+		if GameState.set_rover_route(own, ["bram_bay", "crop_fields"], GameState.HOST_PLAYER_ID) != "" or counts[0] != 1:
+			problem = "Setting a route should emit routes_changed once."
+	if problem == "":
+		GameState.step_autopilot(0.1)  # on the way: no arrival, no emit
+		if counts[0] != 1 or int(GameState.rover_routes[own]["index"]) != 0:
+			problem = "A tick on the way should not emit routes_changed."
+	if problem == "":
+		for _i: int in 40:
+			if int(GameState.rover_routes[own]["index"]) == 1:
+				break
+			GameState.step_autopilot(1.0)
+		if int(GameState.rover_routes[own]["index"]) != 1 or counts[0] != 2:
+			problem = "Arrival should advance the index and emit routes_changed exactly once (emits: %d)." % counts[0]
+	if problem == "":
+		# A guest applying the host's next farm update sees the new index, and its own signal fires.
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		var saved_guest: bool = FarmCommands.guest
+		FarmCommands.guest = true
+		var seen: Array[int] = [0]
+		var see_one: Callable = func() -> void: seen[0] += 1
+		guest.routes_changed.connect(see_one)
+		var join_problem: String = FarmSync.join(FarmSync.capture(GameState), guest)
+		seen[0] = 0
+		GameState.rover_routes[own]["index"] = 0
+		var update_problem: String = FarmSync.update(FarmSync.capture(GameState), guest)
+		FarmCommands.guest = saved_guest
+		if join_problem != "" or update_problem != "":
+			problem = "Guest sync failed: %s %s" % [join_problem, update_problem]
+		elif int(guest.rover_routes[own]["index"]) != 0 or seen[0] < 1:
+			problem = "A guest should see an index change and get routes_changed."
+		guest.free()
+	GameState.routes_changed.disconnect(count_one)
+	CoopRovers._drivers = saved_drivers
+	GameClock.elapsed_days = saved_day
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func test_command_path_shape_and_refusals() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var saved_drivers: Dictionary = CoopRovers._drivers.duplicate()
+	CoopRovers._drivers.clear()
+	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
+	var problem: String = ""
+	var ok_args: Array = [own, ["dome_door", "bram_bay"]]
+	if FarmCommands.problem(&"set_rover_route", ok_args) != "":
+		problem = "[String, Array] should be a well-shaped set_rover_route."
+	elif FarmCommands.problem(&"set_rover_route", [own, ["dome_door", "bram_bay"], "player_2"]) == "":
+		problem = "A client must not supply the player_id argument."
+	elif FarmCommands.problem(&"set_rover_route", [own, "dome_door"]) == "":
+		problem = "A non-Array stops must be refused before the call."
+	elif FarmCommands.problem(&"set_rover_route", [own]) == "":
+		problem = "A missing stops argument must be refused."
+	elif CoopSession.plain_arguments([own, ["a", "b", "c", "d", "e"]]):
+		problem = "plain_arguments should refuse a list over its size limit (MAX_PLAYERS)."
+	elif CoopSession.plain_arguments([own, [1, 2]]):
+		problem = "plain_arguments should refuse non-String stops."
+	elif CoopSession.plain_arguments([own, ["x".repeat(CoopSession.MAX_TEXT + 1), "y"]]):
+		problem = "plain_arguments should refuse an over-long stop id."
+	if problem == "":
+		var before: Dictionary = GameState.rover_routes.duplicate(true)
+		var answers: Array = [
+			FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", [own, [1, 2]]),
+			FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", ["rover_nobody", ["dome_door", "bram_bay"]]),
+			FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", [GameState.TUNNEL_ROVER, ["dome_door", "bram_bay"]]),
+			FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", [own, ["dome_door", "dome_door"]]),
+		]
+		for answer: Variant in answers:
+			if not answer is String or answer == "":
+				problem = "Each bad route must be refused with a reason, got %s." % str(answer)
+		if problem == "" and GameState.rover_routes != before:
+			problem = "A refused route must leave rover_routes unchanged."
+	if problem == "":
+		CoopRovers._drivers[own] = ["player_2", Time.get_ticks_msec() + 5000]
+		var driven_answer: Variant = FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", [own, ["dome_door", "bram_bay"]])
+		CoopRovers._drivers.clear()
+		if not driven_answer is String or driven_answer == "" or GameState.rover_routes.has(own):
+			problem = "A rover someone is driving must refuse a route."
+	if problem == "":
+		var lent_rover: String = GameState.ensure_player_rover("player_2")
+		GameState.rover_zone = GameState.TUNNELS_ZONE
+		GameState.rover_lent_from = lent_rover
+		GameState.rover_lent = true
+		var away_answer: String = GameState.set_rover_route(lent_rover, ["dome_door", "bram_bay"], "player_2")
+		if away_answer == "" or GameState.rover_routes.has(lent_rover):
+			problem = "An away rover must refuse a route."
+		elif GameState.set_rover_route(lent_rover, ["dome_door", "bram_bay"], GameState.HOST_PLAYER_ID) == "":
+			problem = "Routing another player's rover must be refused."
+	if problem == "":
+		var good: Variant = FarmCommands.execute(GameState.HOST_PLAYER_ID, &"set_rover_route", ok_args)
+		if good != "" or not GameState.rover_routes.has(own):
+			problem = "The host should be able to route its own rover through FarmCommands.execute."
+	CoopRovers._drivers = saved_drivers
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func test_unknown_rover_route_is_dropped_not_parked() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var saved_day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.5
+	var problem: String = ""
+	GameState.rover_routes["rover_ghost"] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+	GameState.step_autopilot(1.0)
+	if GameState.rover_routes.has("rover_ghost"):
+		problem = "A route for a rover that does not exist should be dropped."
+	elif GameState.rover_transforms.has("rover_ghost"):
+		problem = "A phantom rover must not be parked."
+	GameClock.elapsed_days = saved_day
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func test_guest_does_not_step_and_dt_is_clamped() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var saved_day: float = GameClock.elapsed_days
+	var saved_guest: bool = FarmCommands.guest
+	var saved_drivers: Dictionary = CoopRovers._drivers.duplicate()
+	var saved_ms: int = CoopRovers._last_autopilot_ms
+	CoopRovers._drivers.clear()
+	GameClock.elapsed_days = 0.5
+	var own: String = GameState.rover_for(GameState.HOST_PLAYER_ID)
+	var start: Vector3 = RoverAutopilot.stop_position("crop_fields")
+	GameState.park_rover(own, Transform3D(Basis.IDENTITY, start))
+	var problem: String = ""
+	if GameState.set_rover_route(own, ["bram_bay", "crop_fields"], GameState.HOST_PLAYER_ID) != "":
+		problem = "Precondition: the route should be set."
+	else:
+		FarmCommands.guest = true
+		GameState.step_autopilot(1.0)
+		FarmCommands.guest = saved_guest
+		if GameState.parked_rover_transform(own).origin != start:
+			problem = "A guest must not step autopilot."
+	if problem == "":
+		# A long gap between ticks moves the rover by at most 0.25 s of travel.
+		CoopRovers._last_autopilot_ms = 1000
+		CoopRovers.tick(61000)
+		var moved: float = GameState.parked_rover_transform(own).origin.distance_to(start)
+		if moved <= 0.0 or moved > RoverAutopilot.SPEED_MPS * 0.25 + 0.01:
+			problem = "CoopRovers.tick should clamp dt to 0.25 s (moved %.2f m)." % moved
+		elif CoopRovers.speed(own) != 0.0:
+			problem = "Solo, a routed rover reports no pose speed."
+	CoopRovers._last_autopilot_ms = saved_ms
 	CoopRovers._drivers = saved_drivers
 	GameClock.elapsed_days = saved_day
 	var back: String = SaveGame.restore(held)

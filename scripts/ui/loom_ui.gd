@@ -48,6 +48,7 @@ func _ready() -> void:
 	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
+	GameState.routes_changed.connect(_on_routes_changed)
 	column.add_child(_close_button)
 	hide()
 
@@ -85,6 +86,11 @@ func open() -> void:
 			button.grab_focus()
 			return
 	_robots_button.grab_focus()
+
+
+func _on_routes_changed() -> void:
+	if visible:
+		_refresh()
 
 
 func _process(_delta: float) -> void:
@@ -207,22 +213,36 @@ func _refresh_route_controls(id: String, who: String) -> void:
 	var away: bool = GameState.rover_is_away(id)
 	var driven: bool = who != ""
 	var full: bool = draft.size() >= RoverAutopilot.MAX_STOPS
+	var start_btn: Button = _route_start_buttons[id]
+	var clear_btn: Button = _route_clear_buttons[id]
+	var lost_focus: bool = false
 	for stop_id: String in _stop_buttons[id]:
 		var btn: Button = _stop_buttons[id][stop_id]
-		var had_focus: bool = btn.has_focus()
-		btn.disabled = full or away
-		if btn.disabled and had_focus:
-			_robots_button.grab_focus()
-	var start_btn: Button = _route_start_buttons[id]
-	var start_focus: bool = start_btn.has_focus()
-	start_btn.disabled = draft.size() < RoverAutopilot.MIN_STOPS or away or driven
-	if start_btn.disabled and start_focus:
-		_robots_button.grab_focus()
-	var clear_btn: Button = _route_clear_buttons[id]
-	var clear_focus: bool = clear_btn.has_focus()
-	clear_btn.disabled = draft.is_empty() and not GameState.rover_routes.has(id)
-	if clear_btn.disabled and clear_focus:
-		_robots_button.grab_focus()
+		var now_off: bool = full or away
+		lost_focus = lost_focus or (now_off and btn.has_focus())
+		btn.disabled = now_off
+	var start_off: bool = draft.size() < RoverAutopilot.MIN_STOPS or away or driven
+	lost_focus = lost_focus or (start_off and start_btn.has_focus())
+	start_btn.disabled = start_off
+	var clear_off: bool = draft.is_empty() and not GameState.rover_routes.has(id)
+	lost_focus = lost_focus or (clear_off and clear_btn.has_focus())
+	clear_btn.disabled = clear_off
+	if lost_focus:
+		# Stay in this rover's row: START, then CLEAR, then a stop still open, else the roster.
+		if not start_btn.disabled:
+			start_btn.grab_focus()
+		elif not clear_btn.disabled:
+			clear_btn.grab_focus()
+		else:
+			for stop_btn: Button in (_stop_buttons[id] as Dictionary).values():
+				if not stop_btn.disabled:
+					stop_btn.grab_focus()
+					return
+			var drive_btn: Button = _drive_buttons[id]
+			if not drive_btn.disabled:
+				drive_btn.grab_focus()
+			else:
+				_robots_button.grab_focus()
 
 
 func _pick_stop(id: String, stop_id: String) -> void:
@@ -237,8 +257,7 @@ func _pick_stop(id: String, stop_id: String) -> void:
 
 func _start_route(id: String) -> void:
 	var draft: Array = _draft_stops.get(id, [])
-	var err: String = str(await FarmCommands.request(&"set_rover_route", [id, draft.duplicate()]))
-	_route_note.text = err
+	_route_note.text = _note_of(await FarmCommands.request(&"set_rover_route", [id, draft.duplicate()]))
 	if is_inside_tree():
 		_refresh()
 
@@ -246,12 +265,16 @@ func _start_route(id: String) -> void:
 func _clear_route(id: String) -> void:
 	_draft_stops[id] = []
 	if GameState.rover_routes.has(id):
-		var err: String = str(await FarmCommands.request(&"set_rover_route", [id, []]))
-		_route_note.text = err
+		_route_note.text = _note_of(await FarmCommands.request(&"set_rover_route", [id, []]))
 	else:
 		_route_note.text = ""
 	if is_inside_tree():
 		_refresh()
+
+
+## The text of a command answer; a refusal shaped as false or null shows nothing.
+static func _note_of(answer: Variant) -> String:
+	return answer if answer is String else ""
 
 
 func _drive(id: String) -> void:

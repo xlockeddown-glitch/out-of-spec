@@ -590,7 +590,11 @@ var rover_lent: bool = false:
 		if rover_lent and rover_lent_from != "" and not _putting_farm:
 			clear_rover_route(rover_lent_from)
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
-var rover_lent_from: String = ""
+var rover_lent_from: String = "":
+	set(value):
+		rover_lent_from = value
+		if rover_lent and value != "" and not _putting_farm:
+			clear_rover_route(value)
 ## How far below the hub the one rover is: 0 is the hub, 1 the first depth
 ## (ZoneDepth). The rover has one depth, so every screen in the tunnels shows it:
 ## nobody is at another depth than the rover. Saved, and sent to guests with
@@ -1013,7 +1017,6 @@ const SAVED_FIELDS: Array[String] = [
 	"contract_run", "job_board", "active_jobs", "job_log", "_next_job_number",
 	"_board_day", "_board_band", "_board_taken", "lab_size", "lab_areas", "lab_build",
 	"lab_layout", "plantings", "harvest_bin", "seed_crop_id", "planting_offset_steps",
-	"rover_routes",
 ]
 ## Guests a farm remembers [PLACEHOLDER].
 const MAX_KNOWN_GUESTS: int = 64
@@ -1031,7 +1034,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1161,7 +1164,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var owners: Dictionary = data.get("rover_owners", {})
 	if owners.size() > MAX_KNOWN_GUESTS + 1:
 		return "'rover_owners' has too many rovers."
-	var route_problem: String = RoverAutopilot.routes_problem(data["rover_routes"])
+	var route_problem: String = RoverAutopilot.routes_problem(data.get("rover_routes", {}))
 	if route_problem != "":
 		return route_problem
 	var seen_owners: Array[String] = []
@@ -7840,11 +7843,11 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		return "Unknown rover."
 	if not can_drive_rover(who, rover_id):
 		return "You can only route your own rover."
-	if rover_is_away(rover_id):
-		return "Rover is away."
 	if stops.is_empty():
 		clear_rover_route(rover_id)
 		return ""
+	if rover_is_away(rover_id):
+		return "Rover is away."
 	if CoopRovers.driver(rover_id) != "":
 		return "Someone is driving the rover."
 	if stops.size() < RoverAutopilot.MIN_STOPS or stops.size() > RoverAutopilot.MAX_STOPS:
@@ -7854,6 +7857,8 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		if not stop is String or not RoverAutopilot.is_known_stop(stop as String):
 			return "Unknown farm stop."
 		clean_stops.append(stop as String)
+	if clean_stops.count(clean_stops[0]) == clean_stops.size():
+		return "Pick at least two different stops."
 	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
 	routes_changed.emit()
 	return ""
@@ -7871,11 +7876,14 @@ func clear_rover_route(rover_id: String) -> void:
 func step_autopilot(delta_s: float) -> void:
 	if FarmCommands.guest or delta_s <= 0.0 or rover_routes.is_empty():
 		return
-	if autopilot_holding():
-		return
+	var known: Array[String] = farm_rover_ids()
+	var holding: bool = autopilot_holding()
 	for rover_id: String in rover_routes.keys():
-		if rover_is_away(rover_id) or CoopRovers.driver(rover_id) != "":
+		# A route for a rover that is gone, away or driven goes, even on a flare day.
+		if not rover_id in known or rover_is_away(rover_id) or CoopRovers.driver(rover_id) != "":
 			clear_rover_route(rover_id)
+			continue
+		if holding:
 			continue
 		var route: Dictionary = rover_routes[rover_id]
 		var stops: Array = route["stops"]
@@ -7886,6 +7894,7 @@ func step_autopilot(delta_s: float) -> void:
 		park_rover(rover_id, step_result["transform"] as Transform3D)
 		if step_result["arrived"]:
 			route["index"] = (idx + 1) % stops.size()
+			routes_changed.emit()  # once per leg, so a guest's Loom follows
 
 
 ## Where `rover_id` was parked; `fallback` if it has not been parked yet.
