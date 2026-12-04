@@ -219,13 +219,13 @@ func _refresh_route_controls(id: String, who: String) -> void:
 	for stop_id: String in _stop_buttons[id]:
 		var btn: Button = _stop_buttons[id][stop_id]
 		var now_off: bool = full or away
-		lost_focus = lost_focus or (now_off and btn.has_focus())
+		lost_focus = lost_focus or (now_off and not btn.disabled and btn.has_focus())
 		btn.disabled = now_off
 	var start_off: bool = draft.size() < RoverAutopilot.MIN_STOPS or away or driven
-	lost_focus = lost_focus or (start_off and start_btn.has_focus())
+	lost_focus = lost_focus or (start_off and not start_btn.disabled and start_btn.has_focus())
 	start_btn.disabled = start_off
 	var clear_off: bool = draft.is_empty() and not GameState.rover_routes.has(id)
-	lost_focus = lost_focus or (clear_off and clear_btn.has_focus())
+	lost_focus = lost_focus or (clear_off and not clear_btn.disabled and clear_btn.has_focus())
 	clear_btn.disabled = clear_off
 	if lost_focus:
 		# Stay in this rover's row: START, then CLEAR, then a stop still open, else the roster.

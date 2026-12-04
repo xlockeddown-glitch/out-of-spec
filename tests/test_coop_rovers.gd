@@ -142,6 +142,15 @@ func test_a_guest_the_host_never_answers_stops() -> String:
 	return _end_with("" if theirs.driver(GUEST_ID) == "" and theirs.place(GUEST_ID) == _at(5.0) else "The host's word must win")
 
 
+func test_a_guest_taking_the_wheel_clears_the_rovers_route() -> String:
+	var all: Array = _pair()
+	var state: Node = all[0].commands.state
+	var mine: Node = all[2]
+	state.rover_routes[GUEST_ID] = { "stops": ["dome_door", "bram_bay"], "index": 0 }
+	mine._on_driven("player_2", GUEST_ID, _pose(1.0), 5000)
+	return _end_with("" if mine.driver(GUEST_ID) == "player_2" and not state.rover_routes.has(GUEST_ID) else "A guest taking the wheel must clear the route")
+
+
 func test_the_relay_is_seen_from_a_guest_s_rover_only_if_the_host_has_none_here() -> String:
 	var all: Array = _pair()
 	var state: Node = all[0].commands.state

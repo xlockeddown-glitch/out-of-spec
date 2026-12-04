@@ -64,6 +64,8 @@ static func routes_problem(routes: Variant) -> String:
 		for stop: Variant in stops_val:
 			if not stop is String or not is_known_stop(stop as String):
 				return "'rover_routes' has an unknown stop."
+		if (stops_val as Array).count((stops_val as Array)[0]) == (stops_val as Array).size():
+			return "'rover_routes' has a route of one repeated stop."
 		if not index_val is int or (index_val as int) < 0 or (index_val as int) >= (stops_val as Array).size():
 			return "'rover_routes' has a bad stop index."
 	return ""
