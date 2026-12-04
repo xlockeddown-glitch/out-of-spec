@@ -956,7 +956,7 @@ const NOT_SAVED: Array[String] = [
 	"_pad_problems", "force_haul_hub",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
@@ -1477,6 +1477,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_in_transit.clear()
 	_prune_cold()
 	_cold_kept.clear()
+	_belt_miss_at.clear()
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
@@ -6360,6 +6361,7 @@ func forget_place(player_id: String) -> void:
 	var on_trip: bool = _trip_players.has(player_id)
 	player_places.erase(player_id)
 	_in_transit.erase(player_id)
+	_belt_miss_at.erase(player_id)
 	_track_cold(player_id, was)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
@@ -11283,12 +11285,20 @@ func belt_finds_taken_today() -> Array[String]:
 
 ## Movement is local. The host accepts a miss only from a traveller in a claim
 ## and determines the clock cost from their current depth.
+## Real time in ms for the miss throttle. A test overrides `belt_clock` to step it.
+var belt_clock: Callable = Callable()
+
+
+func _now_ms() -> int:
+	return int(belt_clock.call()) if belt_clock.is_valid() else Time.get_ticks_msec()
+
+
 func miss_belt_catch(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var depth: int = depth_of(who)
 	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
 		return Shuttle.text("belt_claim_wrong")
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = _now_ms()
 	if _belt_miss_at.has(who) and now_ms - int(_belt_miss_at[who]) < BELT_MISS_GAP_MS:
 		return Shuttle.text("belt_claim_miss_wait")
 	_belt_miss_at[who] = now_ms

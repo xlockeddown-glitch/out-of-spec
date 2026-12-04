@@ -16,6 +16,40 @@ var _day: int
 var _samples: Dictionary[String, Clickable] = {}
 
 
+## A refused belt report means this screen and the host disagree: take the host's depth.
+## In a claim scene that rebuilds the claim, or goes to the hub for 0; at the hub it goes down
+## to the claim for depth above 0. `scene` is the running scene (the tree's by default).
+static func adopt_host_depth(scene: Node = null) -> void:
+	if GameState.place_of(GameState.local_player_id) != BeltDepth.ZONE:
+		return
+	var depth: int = GameState.depth_of(GameState.local_player_id)
+	if scene == null:
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		scene = tree.current_scene if tree != null else null
+	var claim: BeltClaim = scene as BeltClaim
+	var hub: BeltHub = scene as BeltHub
+	if depth > 0:
+		local_depth = depth
+		if claim != null and not claim._leaving:
+			if claim.drift.depth != depth:
+				claim._build_claim(false)
+		elif hub != null and not hub._leaving:
+			hub._leaving = true
+			hub._go_to(SCENE_PATH)
+	elif claim != null and not claim._leaving:
+		claim._leaving = true
+		BeltHub.arrive_at_claim_hatch = true
+		claim._go_to(SceneSwitcher.BELT_SCENE)
+
+
+## Changes scene through `change_scene` when a test set one.
+func _go_to(path: String) -> void:
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		SceneSwitcher.go_to(path)
+
+
 func _moon() -> String:
 	return BeltDepth.ZONE
 
@@ -179,9 +213,15 @@ func _show_samples() -> void:
 		click.enabled = click.visible
 
 
+## The walker stays locked for at least the host's miss gap, so an honest second miss is never
+## refused as too soon.
 func _on_missed(_cost_min: int) -> void:
 	_busy = true
+	var started: int = Time.get_ticks_msec()
 	var problem: String = await FarmCommands.request(&"miss_belt_catch")
+	var left_ms: int = GameState.BELT_MISS_GAP_MS - (Time.get_ticks_msec() - started)
+	if left_ms > 0 and is_inside_tree() and not _leaving:
+		await get_tree().create_timer(float(left_ms) / 1000.0).timeout
 	_busy = false
 	if is_inside_tree() and not _leaving:
 		_toast(problem if problem != "" else Shuttle.text("belt_claim_miss"))

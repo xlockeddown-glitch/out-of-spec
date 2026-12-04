@@ -39,6 +39,9 @@ const HAB := Color(0.55, 0.57, 0.6)
 
 ## The camp's click target: no collision body, layer 8 only (as Deimos').
 static var arrive_at_claim_hatch: bool = false
+## True while a hatch request waits for the host: the scene's (belt, 0) report must not
+## race it and drag the host back to the hub after it accepted the move (ZonePresence).
+static var hatch_pending: bool = false
 
 var camp_click: Clickable
 var dock_click: Clickable
@@ -245,11 +248,20 @@ func _on_camp() -> void:
 		_toast(problem if problem != "" else Shuttle.text("camp_up_text" if asleep else "camp_in_text"))
 
 
+func _go_to(path: String) -> void:
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		SceneSwitcher.go_to(path)
+
+
 func _on_hatch() -> void:
 	if _busy or _leaving or not _near("Hatch"):
 		return
 	_busy = true
+	hatch_pending = true
 	var problem: String = await FarmCommands.request(&"change_belt_depth", [1])
+	hatch_pending = false
 	_busy = false
 	if not is_inside_tree() or _leaving:
 		return
