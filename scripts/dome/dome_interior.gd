@@ -123,6 +123,7 @@ func _ready() -> void:
 	var loom_ui := LoomUI.new()
 	loom_ui.name = "LoomUI"
 	loom_ui.robots_ui = robots_ui
+	loom_ui.bench_ui = _bench_ui
 	$UI.add_child(loom_ui)
 	var loom := LoomConsole.new()
 	loom.name = "LoomConsole"

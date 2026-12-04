@@ -1943,6 +1943,28 @@ func _bench_problem(instrument_id: String) -> String:
 	return ""
 
 
+## Why `calibrate_at_bench` would refuse `instrument_id` right now, or "".
+## Mirrors the checks in `calibrate()` and `calibrate_at_bench()`.
+func bench_problem(instrument_id: String, performed_by: String = "") -> String:
+	var sensor: DriftingSensor = get_sensor(instrument_id)
+	if sensor == null:
+		return "Unknown instrument '%s'." % instrument_id
+	var missing: String = _bench_problem(instrument_id)
+	if missing != "":
+		return missing
+	var budget: Dictionary = calibration_budget(instrument_id, _player(performed_by))
+	if budget.get("refused", false):
+		return "TUR %s:1 is under the %s:1 floor. The standard is not good enough for this instrument." % [
+			SP811.number(budget["tur"], 1), SP811.number(CalUncertainty.tur_floor(), 0)]
+	if not budget.is_empty() and at_oirm.has(budget["standard_id"]):
+		return "%s is at OIRM until day %d." % [
+			instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]]
+	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", _player(performed_by))
+	if GameClock.waits_within(minutes / 1440.0):
+		return NO_TIME_TONIGHT
+	return ""
+
+
 ## Why a calibration made with this standard is not traceable right now, or "".
 func standard_problem(standard_id: String) -> String:
 	if not certificates.has(standard_id):
@@ -9509,6 +9531,17 @@ func gossamer_link_unlocked() -> bool:
 ## True when the Gossamer link is active: quest done AND a whole Silk-Spinner spool seated.
 func gossamer_link_up() -> bool:
 	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES)
+
+
+## Why the Loom cannot be opened from the field phone right now, or "".
+## Requires both the Loom lab gate (level 40) and the relay dish linked (The Gossamer Link done).
+func phone_loom_problem() -> String:
+	var gate: String = lab_gate_note(LoomUI.GATE)
+	if gate != "":
+		return "Loom " + gate
+	if not gossamer_link_unlocked():
+		return "Needs The Gossamer Link (relay dish)."
+	return ""
 
 
 ## Phone/HUD status text for the Gossamer link once unlocked, or "" before then.

@@ -5,13 +5,18 @@ extends Control
 const GATE: String = "loom"
 
 var robots_ui: RobotsUI
-## Set while the card editor was opened from here and not yet closed.
+var bench_ui: CalBenchUI
+## Set while the card editor or bench was opened from here and not yet closed.
 var _returning: bool = false
 var _rows: VBoxContainer
+var _bench_rows: VBoxContainer
 var _close_button: Button
 var _robots_button: Button
 var _drive_buttons: Dictionary[String, Button] = {}
 var _status_labels: Dictionary[String, Label] = {}
+var _bench_buttons: Dictionary[String, Button] = {}
+var _bench_labels: Dictionary[String, Label] = {}
+var _bench_note: Label
 var _draft_stops: Dictionary[String, Array] = {}
 var _stop_buttons: Dictionary[String, Dictionary] = {}
 var _route_start_buttons: Dictionary[String, Button] = {}
@@ -41,6 +46,18 @@ func _ready() -> void:
 	column.add_child(_rows)
 	_route_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
 	column.add_child(_route_note)
+	column.add_child(PlanBoardUI._label("BENCHES", SkillsUI.TEAL, 20))
+	var bench_scroll := ScrollContainer.new()
+	bench_scroll.custom_minimum_size = Vector2(0, 180)
+	bench_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bench_scroll.follow_focus = true
+	column.add_child(bench_scroll)
+	_bench_rows = VBoxContainer.new()
+	_bench_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bench_rows.add_theme_constant_override(&"separation", 6)
+	bench_scroll.add_child(_bench_rows)
+	_bench_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
+	column.add_child(_bench_note)
 	column.add_child(PlanBoardUI._label("ROBOTS", SkillsUI.TEAL, 20))
 	_robots_button = PlanBoardUI._button("PROGRAM ROBOTS")
 	_robots_button.pressed.connect(_open_robots)
@@ -49,6 +66,11 @@ func _ready() -> void:
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
 	GameState.routes_changed.connect(_on_routes_changed)
+	GameState.calibration_recorded.connect(_on_benches_changed.unbind(1))
+	GameState.upgrades_changed.connect(_on_benches_changed)
+	GameState.oirm_changed.connect(_on_benches_changed)
+	GameState.quests_changed.connect(_on_benches_changed)
+	GameState.robots_changed.connect(_on_benches_changed)
 	column.add_child(_close_button)
 	hide()
 
@@ -56,6 +78,7 @@ func _ready() -> void:
 func open() -> void:
 	_returning = false
 	_route_note.text = ""
+	_bench_note.text = ""
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -79,9 +102,14 @@ func open() -> void:
 		_drive_buttons[id] = drive
 		if id != GameState.TUNNEL_ROVER:
 			_add_route_controls(id)
+	_rebuild_benches()
 	_refresh()
 	show()
 	for button: Button in _drive_buttons.values():
+		if not button.disabled:
+			button.grab_focus()
+			return
+	for button: Button in _bench_buttons.values():
 		if not button.disabled:
 			button.grab_focus()
 			return
@@ -90,6 +118,12 @@ func open() -> void:
 
 func _on_routes_changed() -> void:
 	if visible:
+		_refresh()
+
+
+func _on_benches_changed() -> void:
+	if visible:
+		_rebuild_benches()
 		_refresh()
 
 
@@ -124,6 +158,9 @@ func _drive_problem(id: String, who: String) -> String:
 		return TunnelRecall.text("closed_text")
 	if FastTravel.pending or SceneSwitcher.is_airlock_pending() or SceneSwitcher.is_busy():
 		return "A scene change is in progress."
+	var path: String = drive_path(id, GameState.rover_zone)
+	if path != "" and SceneSwitcher._scene_path_now() == path:
+		return "Already here."
 	return ""
 
 
@@ -164,6 +201,84 @@ func _refresh() -> void:
 			_robots_button.grab_focus()
 		if not tunnel and _route_start_buttons.has(id):
 			_refresh_route_controls(id, who)
+	_refresh_benches()
+
+
+## Instruments listed in the Loom's Benches section: the same units and standards
+## CalBenchUI lists (bench_unit_ids() + standard_ids()).
+static func bench_instrument_ids() -> Array[String]:
+	return GameState.bench_unit_ids() + GameState.standard_ids()
+
+
+func _rebuild_benches() -> void:
+	for child: Node in _bench_rows.get_children():
+		_bench_rows.remove_child(child)
+		child.queue_free()
+	_bench_buttons.clear()
+	_bench_labels.clear()
+	for id: String in bench_instrument_ids():
+		var row := HBoxContainer.new()
+		_bench_rows.add_child(row)
+		var label: Label = PlanBoardUI._label("", SkillsUI.TEXT, 16)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		_bench_labels[id] = label
+		var btn: Button = PlanBoardUI._button("CALIBRATE")
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.pressed.connect(_calibrate.bind(id))
+		row.add_child(btn)
+		_bench_buttons[id] = btn
+
+
+func _refresh_benches() -> void:
+	var today: int = GameClock.get_day_index()
+	for id: String in _bench_buttons:
+		var sensor: DriftingSensor = GameState.get_sensor(id)
+		var problem: String = GameState.bench_problem(id)
+		var due: String = ""
+		if sensor != null:
+			due = DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today) else "Due day %d" % sensor.cal_due_day
+		var line: String = "%s  ·  %s" % [GameState.instrument_name(id, true), due]
+		if problem != "":
+			line += "  ·  " + problem
+		var label: Label = _bench_labels[id]
+		if label.text != line:
+			label.text = line
+		var btn: Button = _bench_buttons[id]
+		var had_focus: bool = btn.has_focus()
+		btn.disabled = problem != ""
+		if btn.disabled and had_focus:
+			_robots_button.grab_focus()
+
+
+func _calibrate(id: String) -> void:
+	if id not in bench_instrument_ids():
+		return
+	if bench_ui != null:
+		if GameState.bench_problem(id) != "":
+			return
+		hide()
+		_returning = true
+		if not bench_ui.closed.is_connected(_on_bench_closed):
+			bench_ui.closed.connect(_on_bench_closed)
+		bench_ui.open(id)
+		return
+	var record: Variant = await FarmCommands.request(&"calibrate_at_bench", [id])
+	if not is_inside_tree():
+		return
+	if record is Dictionary:
+		if record.get("refused", false):
+			_bench_note.text = str(record.get("reason", ""))
+		elif not record.is_empty():
+			_bench_note.text = "%s calibrated (%s)." % [
+				GameState.instrument_name(id), str(record.get("result", "")).to_upper()]
+	_refresh()
+
+
+func _on_bench_closed() -> void:
+	if _returning:
+		_returning = false
+		open()
 
 
 func _add_route_controls(id: String) -> void:

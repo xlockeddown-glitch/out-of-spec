@@ -104,6 +104,24 @@ func _ready() -> void:
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
 	_hud.get_parent().add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	var loom_robots := RobotsUI.new()
+	loom_robots.name = "LoomRobotsUI"
+	loom_robots.cards_only = true
+	_hud.get_parent().add_child(loom_robots)
+	var loom_bench: CalBenchUI = preload("res://ui/cal_bench_ui.tscn").instantiate() as CalBenchUI
+	loom_bench.name = "LoomBenchUI"
+	_hud.get_parent().add_child(loom_bench)
+	var loom_ui := LoomUI.new()
+	loom_ui.name = "LoomUI"
+	loom_ui.robots_ui = loom_robots
+	loom_ui.bench_ui = loom_bench
+	_hud.get_parent().add_child(loom_ui)
+	_hud.loom_pressed.connect(func() -> void:
+		var problem: String = GameState.phone_loom_problem()
+		if problem != "":
+			_hud.push_log(problem)
+		elif not QuestsUI.other_panel_open(get_tree()):
+			loom_ui.open())
 	_hud.get_parent().add_child(_cup)
 	_cup.closed.connect(_on_cup_closed)
 	if _rover.away_text() == "":
