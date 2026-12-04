@@ -248,7 +248,7 @@ func test_review_guards_for_misses_repeats_and_resync() -> String:
 		commands.execute(HOST, &"change_belt_depth", [1])
 		if commands.execute(HOST, &"miss_belt_catch", []) != "":
 			return "A fresh arrival carries no stamp from before."
-		if commands.execute(HOST, &"report_place", [BeltDepth.ZONE, 2]) != Shuttle.text("belt_claim_step"):
+		if BeltDepth.depth_in(commands.execute(HOST, &"report_place", [BeltDepth.ZONE, 2])) != 1:
 			return "A report may not move a traveller deeper."
 		if commands.execute(HOST, &"report_place", [BeltDepth.ZONE, 0]) != "" or farm.depth_of(HOST) != 0:
 			return "A depth-0 report must resync the traveller to the hub."
@@ -260,6 +260,8 @@ func test_day_zero_is_valid_and_a_float_day_matches_the_phobos_rule() -> String:
 	if BeltDepth.taken_problem({ "day": 0, "ids": [] }) != "":
 		return "Day 0 must be accepted."
 	var as_float: Dictionary = { "day": 3.0, "ids": [] }
+	if BeltDepth.taken_problem(as_float) == "":
+		return "A float day is refused, as the Phobos list refuses it."
 	# Saves are binary (var_to_bytes), so a day stays an int; belt and Phobos must agree.
 	if (BeltDepth.taken_problem(as_float) == "") != (PhobosDepth.taken_problem(as_float) == ""):
 		return "A float day must be treated as the Phobos list treats it."
@@ -306,7 +308,7 @@ func test_the_camp_bed_wakes_a_sleeper_before_the_hatch_and_no_one_enters_a_clai
 		# The hub is the belt place, not the farm or dome, so the hatch counts as an act: it
 		# gets the sleeper up first, then moves them. Nobody enters a claim asleep.
 		var result: Variant = commands.execute(HOST, &"change_belt_depth", [1])
-		var woke: bool = not HOST in CoopBeds.in_bed
+		var woke: bool = not HOST in CoopBeds.in_bed and not farm.is_camping(HOST)
 		CoopBeds.in_bed.erase(HOST)
 		farm._campers.erase(HOST)
 		if not asleep or result != "" or not woke or farm.depth_of(HOST) != 1:
@@ -411,7 +413,7 @@ func test_a_refused_report_makes_the_scene_adopt_the_host_depth() -> String:
 	var claim: BeltClaim = (load(BeltClaim.SCENE_PATH) as PackedScene).instantiate()
 	claim.change_scene = go
 	tree.root.add_child(claim)
-	if GameState.report_place(BeltDepth.ZONE, 1, who) != Shuttle.text("belt_claim_step"):
+	if BeltDepth.depth_in(GameState.report_place(BeltDepth.ZONE, 1, who)) != 2:
 		problem = "A stale depth report must be refused."
 	else:
 		BeltClaim.adopt_host_depth(claim)
@@ -421,7 +423,7 @@ func test_a_refused_report_makes_the_scene_adopt_the_host_depth() -> String:
 		# A refusal seen by the report sender repairs the static depth (the scene is not the tree's here).
 		BeltClaim.local_depth = 1
 		ZonePresence.reset_reports()
-		ZonePresence.report_scene(BeltClaim.SCENE_PATH, tree, 0, 0.0)
+		await ZonePresence.report_scene(BeltClaim.SCENE_PATH, tree, 0, 0.0)
 		if BeltClaim.local_depth != 2:
 			problem = "A refused report must make the client adopt the host's depth."
 	if problem == "":
@@ -449,7 +451,7 @@ func test_a_refused_report_makes_the_scene_adopt_the_host_depth() -> String:
 	return problem
 
 
-func test_a_late_hub_report_cannot_undo_an_accepted_hatch() -> String:
+func test_a_late_hub_report_waits_for_the_hatch_then_is_sent() -> String:
 	var held: Dictionary = _scene_state()
 	var who: String = GameState.local_player_id
 	var tree: SceneTree = Engine.get_main_loop()
@@ -460,19 +462,83 @@ func test_a_late_hub_report_cannot_undo_an_accepted_hatch() -> String:
 	ZonePresence.reset_reports()
 	var says: Array = ZonePresence.for_scene(SceneSwitcher.BELT_SCENE)
 	ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)
+	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
 	var held_at: int = GameState.depth_of(who)
-	var after: int = -1
-	if held_at == 1:
-		# Once the request is answered the hub's report goes through again.
-		BeltHub.hatch_pending = false
-		ZonePresence.reset_reports()
-		ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)
-		after = GameState.depth_of(who)
+	# The hatch is refused or lost: the pending flag clears and the held report goes out by itself.
 	BeltHub.hatch_pending = false
+	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
+	var after: int = GameState.depth_of(who)
 	_restore_scene_state(held)
 	if says != [BeltDepth.ZONE, 0]:
 		return "The hub scene must report (belt, 0): %s" % [says]
 	if held_at != 1:
-		return "A hub report must not be sent while the hatch request is pending (host depth %d)." % held_at
-	return "" if after == 0 else "With no hatch pending the hub report is sent as usual."
+		return "A hub report must wait while the hatch request is pending (host depth %d)." % held_at
+	return "" if after == 0 else "Once the hatch is answered the held hub report must be sent (host depth %d)." % after
 
+
+func test_a_hub_freed_mid_request_does_not_leave_the_pending_flag_set() -> String:
+	var held: Dictionary = _scene_state()
+	var tree: SceneTree = Engine.get_main_loop()
+	_arrive(GameState, GameState.local_player_id)
+	var hub: BeltHub = (load(SceneSwitcher.BELT_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(hub)
+	BeltHub.hatch_pending = true  # a request in flight that the freed hub will never finish
+	tree.root.remove_child(hub)
+	var cleared: bool = not BeltHub.hatch_pending
+	hub.free()
+	_restore_scene_state(held)
+	return "" if cleared else "Leaving the tree must clear the pending hatch flag."
+
+
+func test_the_refusal_carries_the_host_depth_so_a_stale_table_does_not_matter() -> String:
+	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	var tree: SceneTree = Engine.get_main_loop()
+	if BeltDepth.depth_in(BeltDepth.step_refusal(2)) != 2 or BeltDepth.depth_in(Shuttle.text("belt_claim_step")) != -1 or BeltDepth.depth_in("nope") != -1:
+		return "The refusal must carry its depth and nothing else must parse as one."
+	BeltClaim.local_depth = 1
+	var claim: BeltClaim = (load(BeltClaim.SCENE_PATH) as PackedScene).instantiate()
+	tree.root.add_child(claim)
+	# This machine's table is stale (it still says the farm): the refusal's depth is used.
+	GameState.player_places[who] = [ZonePresence.FARM, 0]
+	BeltClaim.adopt_host_depth(claim, 2)
+	var problem: String = ""
+	if BeltClaim.local_depth != 2 or claim.drift.depth != 2:
+		problem = "The claim must adopt the depth the refusal carried."
+	else:
+		# And the scene is found through the tree when none is passed.
+		var was: Node = tree.current_scene
+		tree.current_scene = claim
+		BeltClaim.adopt_host_depth(null, 3)
+		tree.current_scene = was
+		if claim.drift.depth != 3:
+			problem = "With no scene passed the tree's current scene must be rebuilt."
+	claim.free()
+	_restore_scene_state(held)
+	return problem
+
+
+func test_a_claim_stays_locked_past_the_host_gap_after_a_miss() -> String:
+	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	var tree: SceneTree = Engine.get_main_loop()
+	var clock: float = GameClock.elapsed_days
+	_arrive(GameState, who)
+	GameState.change_belt_depth(1, who)
+	BeltClaim.local_depth = 1
+	var claim: BeltClaim = (load(BeltClaim.SCENE_PATH) as PackedScene).instantiate()
+	tree.root.add_child(claim)
+	claim._on_missed(15)
+	var problem: String = ""
+	if not claim._busy:
+		problem = "The claim must be locked while a miss is reported."
+	await tree.create_timer(float(GameState.BELT_MISS_GAP_MS) / 1000.0).timeout
+	if problem == "" and not claim._busy:
+		problem = "The lockout must outlast the host's gap."
+	await tree.create_timer(float(BeltClaim.MISS_MARGIN_MS + 200) / 1000.0).timeout
+	if problem == "" and claim._busy:
+		problem = "The lockout must end after the gap and its margin."
+	claim.free()
+	GameClock.elapsed_days = clock
+	_restore_scene_state(held)
+	return problem

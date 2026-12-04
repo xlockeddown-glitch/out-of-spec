@@ -9,6 +9,8 @@ const SAMPLE_COLOUR := Color(0.95, 0.66, 0.23)
 const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 
 static var local_depth: int = 1
+## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
+const MISS_MARGIN_MS: int = 300
 var drift: DriftWalker
 var _suit: WalkerModel
 var _claim: Node3D
@@ -19,10 +21,15 @@ var _samples: Dictionary[String, Clickable] = {}
 ## A refused belt report means this screen and the host disagree: take the host's depth.
 ## In a claim scene that rebuilds the claim, or goes to the hub for 0; at the hub it goes down
 ## to the claim for depth above 0. `scene` is the running scene (the tree's by default).
-static func adopt_host_depth(scene: Node = null) -> void:
-	if GameState.place_of(GameState.local_player_id) != BeltDepth.ZONE:
+## `host_depth` is the depth the host's refusal carried (-1: none, read this machine's table).
+static func adopt_host_depth(scene: Node = null, host_depth: int = -1) -> void:
+	var depth: int = host_depth
+	if depth < 0:
+		if GameState.place_of(GameState.local_player_id) != BeltDepth.ZONE:
+			return
+		depth = GameState.depth_of(GameState.local_player_id)
+	if depth > BeltDepth.MAX_DEPTH:
 		return
-	var depth: int = GameState.depth_of(GameState.local_player_id)
 	if scene == null:
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		scene = tree.current_scene if tree != null else null
@@ -31,7 +38,7 @@ static func adopt_host_depth(scene: Node = null) -> void:
 	if depth > 0:
 		local_depth = depth
 		if claim != null and not claim._leaving:
-			if claim.drift.depth != depth:
+			if claim.drift != null and claim.drift.depth != depth:
 				claim._build_claim(false)
 		elif hub != null and not hub._leaving:
 			hub._leaving = true
@@ -219,7 +226,7 @@ func _on_missed(_cost_min: int) -> void:
 	_busy = true
 	var started: int = Time.get_ticks_msec()
 	var problem: String = await FarmCommands.request(&"miss_belt_catch")
-	var left_ms: int = GameState.BELT_MISS_GAP_MS - (Time.get_ticks_msec() - started)
+	var left_ms: int = GameState.BELT_MISS_GAP_MS + MISS_MARGIN_MS - (Time.get_ticks_msec() - started)
 	if left_ms > 0 and is_inside_tree() and not _leaving:
 		await get_tree().create_timer(float(left_ms) / 1000.0).timeout
 	_busy = false

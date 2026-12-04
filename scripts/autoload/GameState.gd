@@ -6162,7 +6162,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	# The hatch command authorizes belt claim depths before the scene reports. The hub (depth 0)
 	# is always allowed: it pauses suit air and gains nothing, and it repairs a lost hatch reply.
 	if place == BeltDepth.ZONE and depth != 0 and depth != depth_of(player_id):
-		return Shuttle.text("belt_claim_step")
+		return BeltDepth.step_refusal(depth_of(player_id))
 	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
@@ -11283,8 +11283,6 @@ func belt_finds_taken_today() -> Array[String]:
 	return PhobosDepth.taken_today(belt_finds_taken, GameClock.get_day_index())
 
 
-## Movement is local. The host accepts a miss only from a traveller in a claim
-## and determines the clock cost from their current depth.
 ## Real time in ms for the miss throttle. A test overrides `belt_clock` to step it.
 var belt_clock: Callable = Callable()
 
@@ -11293,6 +11291,8 @@ func _now_ms() -> int:
 	return int(belt_clock.call()) if belt_clock.is_valid() else Time.get_ticks_msec()
 
 
+## Movement is local. The host accepts a miss only from a traveller in a claim
+## and determines the clock cost from their current depth.
 func miss_belt_catch(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	var depth: int = depth_of(who)

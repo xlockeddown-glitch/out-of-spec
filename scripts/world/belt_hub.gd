@@ -133,6 +133,9 @@ func _build_world() -> void:
 	add_child(_part("ClaimHatch", hatch_at, hatch_size, HAB, true))
 	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"))
 	hatch_click.clicked.connect(_on_hatch)
+	# A hub freed mid-request never resumes its coroutine: the flag must not outlive it.
+	hatch_pending = false
+	tree_exiting.connect(func() -> void: hatch_pending = false)
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(BELT))
 	camp_click = _clickable(Clickable.new(), Camp.position(BELT) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")

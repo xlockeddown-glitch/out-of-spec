@@ -7,6 +7,7 @@ const ZONE: String = "asteroid_belt"
 const MAX_DEPTH: int = 3 # [PLACEHOLDER]
 const FINDS_PER_CLAIM: int = 2 # [PLACEHOLDER]
 const KIND: String = "metal_sample"
+const DEPTH_TAG: String = "host depth "
 
 
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
@@ -24,6 +25,21 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	for index: int in FINDS_PER_CLAIM:
 		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KIND, "hold": index + 1 })
 	return { "depth": depth, "day": day, "holds": holds, "finds": finds }
+
+
+## The refusal of a report that names the wrong claim, carrying the host's depth so the
+## refused screen need not wait for the places table to sync.
+static func step_refusal(host_depth: int) -> String:
+	return "%s [%s%d]" % [Shuttle.text("belt_claim_step"), DEPTH_TAG, host_depth]
+
+
+## The host depth a refusal carries, or -1.
+static func depth_in(refusal: String) -> int:
+	var at: int = refusal.rfind("[" + DEPTH_TAG)
+	if at < 0 or not refusal.begins_with(Shuttle.text("belt_claim_step")) or not refusal.ends_with("]"):
+		return -1
+	var digits: String = refusal.substr(at + 1 + DEPTH_TAG.length(), refusal.length() - at - 2 - DEPTH_TAG.length())
+	return int(digits) if digits.is_valid_int() else -1
 
 
 static func reward_credits(depth: int) -> int:

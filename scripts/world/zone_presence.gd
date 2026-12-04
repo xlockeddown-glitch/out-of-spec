@@ -135,6 +135,8 @@ static var _sending: bool = false
 static var _session: int = 0
 ## Counts every scene report, so a repeat of the same place is still news.
 static var _reports: int = 0
+## How often a report held back by a pending hatch looks again (s).
+const HATCH_WAIT_S: float = 0.1
 
 
 ## A session started or ended: forget what the host took and what was waiting,
@@ -191,13 +193,16 @@ static func report_scene(path: String, tree: SceneTree, tries: int, wait_s: floa
 			counted = _reports
 			failed = 0
 		if now == [BeltDepth.ZONE, 0] and BeltHub.hatch_pending:
-			break  # the hatch request is in flight: the hub says nothing until it is answered
+			# The hatch request is in flight: the hub says nothing until it is answered, then
+			# whatever is newest is sent (a refused or lost hatch leaves the hub's word to say).
+			await tree.create_timer(HATCH_WAIT_S).timeout
+			continue
 		var answer: Variant = await FarmCommands.request(&"report_place", now)
 		if session != _session or answer == NOT_CONNECTED:
 			break
 		_acknowledged = acknowledged_after(now, answer)
 		if answer is String and answer != "" and answer != NO_ANSWER and str(now[0]) == BeltDepth.ZONE:
-			BeltClaim.adopt_host_depth()  # refused: the host's depth is the truth
+			BeltClaim.adopt_host_depth(null, BeltDepth.depth_in(answer))  # refused: the host's depth is the truth
 		if answer != NO_ANSWER:
 			continue
 		if _reports != counted:
