@@ -6546,6 +6546,9 @@ func forget_place(player_id: String) -> void:
 	var transit: Variant = _in_transit.get(player_id)
 	var transit_place: String = str(transit[0]) if transit is Array and not (transit as Array).is_empty() else ""
 	var on_trip: bool = _trip_players.has(player_id)
+	# A guest who drops folds their dose to now at the depth they were at (slice 61, belt doc 5.5):
+	# once they have no place they read at depth 0, so the time offline is never dosed at a depth rate.
+	_fold_moon_dose(player_id, ZonePresence.FARM, 0)
 	player_places.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)
