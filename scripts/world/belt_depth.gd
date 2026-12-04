@@ -7,7 +7,7 @@ const ZONE: String = "asteroid_belt"
 const MAX_DEPTH: int = 3 # [PLACEHOLDER]
 const FINDS_PER_CLAIM: int = 2 # [PLACEHOLDER]
 const KIND: String = "metal_sample"
-const DEPTH_TAG: String = "host depth "
+const DEPTH_TAG: String = "@belt-depth:"
 
 
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
@@ -28,18 +28,25 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 
 
 ## The refusal of a report that names the wrong claim, carrying the host's depth so the
-## refused screen need not wait for the places table to sync.
+## refused screen need not wait for the places table to sync. The depth is a machine-readable
+## prefix, apart from the display text: `refusal_text` strips it, `depth_in` reads it.
 static func step_refusal(host_depth: int) -> String:
-	return "%s [%s%d]" % [Shuttle.text("belt_claim_step"), DEPTH_TAG, host_depth]
+	return "%s%d %s" % [DEPTH_TAG, host_depth, Shuttle.text("belt_claim_step")]
 
 
 ## The host depth a refusal carries, or -1.
 static func depth_in(refusal: String) -> int:
-	var at: int = refusal.rfind("[" + DEPTH_TAG)
-	if at < 0 or not refusal.begins_with(Shuttle.text("belt_claim_step")) or not refusal.ends_with("]"):
+	if not refusal.begins_with(DEPTH_TAG):
 		return -1
-	var digits: String = refusal.substr(at + 1 + DEPTH_TAG.length(), refusal.length() - at - 2 - DEPTH_TAG.length())
+	var digits: String = refusal.substr(DEPTH_TAG.length()).get_slice(" ", 0)
 	return int(digits) if digits.is_valid_int() else -1
+
+
+## The refusal as the player reads it, without the depth prefix.
+static func refusal_text(refusal: String) -> String:
+	if depth_in(refusal) < 0:
+		return refusal
+	return refusal.substr(refusal.find(" ") + 1)
 
 
 static func reward_credits(depth: int) -> int:

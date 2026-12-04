@@ -6162,7 +6162,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	# The hatch command authorizes belt claim depths before the scene reports. The hub (depth 0)
 	# is always allowed: it pauses suit air and gains nothing, and it repairs a lost hatch reply.
 	if place == BeltDepth.ZONE and depth != 0 and depth != depth_of(player_id):
-		return BeltDepth.step_refusal(depth_of(player_id))
+		if place_of(player_id) == BeltDepth.ZONE:
+			return BeltDepth.step_refusal(depth_of(player_id))
+		return Shuttle.text("belt_claim_step")
 	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):

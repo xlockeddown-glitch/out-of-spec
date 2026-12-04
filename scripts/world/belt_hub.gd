@@ -264,13 +264,16 @@ func _on_hatch() -> void:
 	_busy = true
 	hatch_pending = true
 	var problem: String = await FarmCommands.request(&"change_belt_depth", [1])
-	hatch_pending = false
 	_busy = false
+	if problem != "" or not is_inside_tree() or _leaving:
+		hatch_pending = false
 	if not is_inside_tree() or _leaving:
 		return
 	if problem != "":
 		_toast(problem)
 		return
+	# Accepted: the flag stays set until this scene exits (tree_exiting), so a held hub report
+	# cannot undo the hatch before the claim scene reports.
 	_leaving = true
 	BeltClaim.local_depth = 1
 	if change_scene.is_valid():

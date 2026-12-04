@@ -439,3 +439,21 @@ func test_the_title_menu_note() -> String:
 	if not with_backup.contains("Bad.") or not with_backup.contains("Continue") or not without.contains("Bad.") or without.contains("Continue"):
 		return "%s / %s" % [with_backup, without]
 	return ""
+
+
+func test_belt_finds_survive_a_file_round_trip_and_a_new_farm_forgets_misses() -> String:
+	return _with_live(func() -> String:
+		var fid: String = ZoneDepth.find_id(0, 3)
+		GameState.belt_finds_taken = { "day": GameClock.get_day_index(), "ids": [fid] }
+		var problem: String = SaveGame.write(PATH)
+		if problem != "":
+			return problem
+		GameState.belt_finds_taken = {}
+		if SaveGame.read(PATH) != "" or GameState.belt_finds_taken_today() != [fid]:
+			return "The taken belt finds must come back from the save file."
+		GameState._belt_miss_at[GameState.local_player_id] = 12345
+		GameState.new_farm()
+		if not GameState._belt_miss_at.is_empty() or not GameState.belt_finds_taken.is_empty():
+			return "A new farm must forget belt misses and taken finds."
+		return ""
+	)

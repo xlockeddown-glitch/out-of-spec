@@ -542,3 +542,49 @@ func test_a_claim_stays_locked_past_the_host_gap_after_a_miss() -> String:
 	GameClock.elapsed_days = clock
 	_restore_scene_state(held)
 	return problem
+
+
+func test_a_refusal_off_the_belt_carries_no_depth_and_the_prefix_is_not_display_text() -> String:
+	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	GameState.player_places[who] = [ZonePresence.FARM, 0]
+	GameState.shuttle_trips.erase(who)
+	var plain: String = Shuttle.text("belt_claim_step")
+	var refused: String = GameState.report_place(BeltDepth.ZONE, 2, who)
+	var problem: String = ""
+	if refused == "" or BeltDepth.depth_in(refused) != -1:
+		problem = "A refusal for a player the host has off the belt must not carry a depth."
+	elif BeltDepth.refusal_text(BeltDepth.step_refusal(2)) != plain or BeltDepth.refusal_text(plain) != plain:
+		problem = "The depth prefix must strip back to the plain display text."
+	_restore_scene_state(held)
+	return problem
+
+
+func test_an_accepted_hatch_keeps_the_hub_quiet_until_the_claim_reports() -> String:
+	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	var tree: SceneTree = Engine.get_main_loop()
+	_arrive(GameState, who)
+	ZonePresence.reset_reports()
+	var hub: BeltHub = (load(SceneSwitcher.BELT_SCENE) as PackedScene).instantiate()
+	BeltHub.arrive_at_claim_hatch = true
+	tree.root.add_child(hub)
+	hub.change_scene = func(_path: String) -> void: pass
+	# A hub report is held while the hatch request is out.
+	hub._on_hatch()
+	ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)
+	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
+	# The hatch was accepted and the scene is about to change: the held report must stay held.
+	var still_held: bool = BeltHub.hatch_pending and GameState.depth_of(who) == 1
+	# The claim scene reports its own depth; the held (belt, 0) report is replaced and never sent.
+	ZonePresence.report_scene(BeltClaim.SCENE_PATH, tree, 0, 0.0)
+	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
+	var depth: int = GameState.depth_of(who)
+	hub.free()
+	var cleared: bool = not BeltHub.hatch_pending
+	_restore_scene_state(held)
+	if not still_held:
+		return "An accepted hatch must keep the hub report held (host depth %d)." % depth
+	if depth != 1:
+		return "A held hub report must not undo an accepted hatch (host depth %d)." % depth
+	return "" if cleared else "Leaving the hub must clear the pending flag."
