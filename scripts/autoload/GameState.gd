@@ -3876,9 +3876,12 @@ const JOB_WATER: String = "water"
 const JOB_CALIBRATE: String = "calibrate"
 const JOB_COLLECT: String = "collect_spool"
 ## What can start each job's card: a clock time, soil that reads off target, an
-## instrument coming due, or a silk spool that is ready.
-const CARD_TRIGGERS: Dictionary[String, Array] = { JOB_WATER: ["clock", "soil"], JOB_CALIBRATE: ["clock", "due"],
-	JOB_COLLECT: ["spool"] }
+## instrument coming due or nearing the guard band, or a silk spool that is ready.
+const CARD_TRIGGERS: Dictionary[String, Array] = {
+	JOB_WATER: ["clock", "soil"],
+	JOB_CALIBRATE: ["clock", "due", "amber"],
+	JOB_COLLECT: ["spool"],
+}
 ## The robot sensors each job wears, by one use a job.
 const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_WATER: ["robot_joint_encoder", "robot_tank_pressure", "robot_soil_probe"],
@@ -3942,8 +3945,8 @@ func add_robot_card(robot_id: String, trigger: String, hour: int = 6, every_days
 
 
 ## Adds a CALIBRATE card for `target`, a unit the bench calibrates, against the
-## standard it always uses. "due" runs as the target comes due, "clock" as in
-## add_robot_card. Returns "" or why not.
+## standard it always uses. "due" runs as the target comes due, "amber" as its
+## record nears the guard band, and "clock" as in add_robot_card. Returns "" or why not.
 func add_robot_calibrate_card(robot_id: String, target: String, trigger: String = "due", hour: int = 6,
 		every_days: int = 1, player_id: String = "") -> String:
 	if player_id == "":
@@ -3955,8 +3958,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 		problem = _robot_target_problem(robot_id, target, player_id)
 	if problem != "":
 		return problem
-	# A due card may run at once; a clock card waits for its next time.
-	var last_day: int = _latest_day_at(hour) + (-1 if trigger == "due" else 1 - every_days)
+	# Due and amber cards may run at once [ASSUMPTION]; clock cards wait.
+	var last_day: int = _latest_day_at(hour) + (-1 if trigger in ["due", "amber"] else 1 - every_days)
 	var card: Dictionary = { "trigger": trigger, "job": JOB_CALIBRATE, "hour": hour, "every_days": every_days,
 		"last_day": last_day, "added_by": player_id, "target": target }
 	if not _is_card(card):
@@ -4092,6 +4095,8 @@ func robot_card_text(card: Dictionary) -> String:
 			return job + " when the soil reads off target"
 		"due":
 			return job + " as it comes due"
+		"amber":
+			return job + " when its record nears the guard band"
 	return job + " at %02d:00 %s" % [card["hour"],
 		"every day" if card["every_days"] == 1 else "every %s days" % SP811.integer(card["every_days"])]
 
@@ -4146,11 +4151,19 @@ func _card_is_due(robot_id: String, card: Dictionary) -> bool:
 		return _latest_day_at(card["hour"]) - int(card["last_day"]) >= int(card["every_days"])
 	if card["trigger"] == "spool":
 		return is_spool_ready()
-	if card["trigger"] == "due":
-		# Tried once a day, so one that can't be done isn't reported every tick.
+	if card["trigger"] in ["due", "amber"]:
+		# One try per card day [ASSUMPTION], including refused calibrations.
+		if _latest_day_at(card["hour"]) <= int(card["last_day"]):
+			return false
 		var target: DriftingSensor = get_sensor(card["target"])
-		return target != null and _latest_day_at(card["hour"]) > int(card["last_day"]) \
-				and target.cal_due_day - GameClock.get_day_index() <= DUE_CARD_LEAD_DAYS
+		if target == null:
+			return false
+		var today: int = GameClock.get_day_index()
+		if card["trigger"] == "due":
+			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS
+		# These spec fields come from sensor_drift_config, including the guard-band ratio.
+		return record_reaches_guard_band(last_cal_records.get(card["target"], {}), today,
+			target.daily_drift_rate, target.mpe, target.acceptance_ratio)
 	# Off by a plot it can't bring the soil it reads on target, so it tries once
 	# a day [PLACEHOLDER] instead of every tick.
 	if _robot_plot_offset(robot_id) != 0 and _latest_day_at(card["hour"]) <= int(card["last_day"]):
@@ -4160,6 +4173,20 @@ func _card_is_due(robot_id: String, card: Dictionary) -> bool:
 		if absf(_robot_soil_gap(robot_id, cell)) > limit and _robot_trim_steps(robot_id, cell) != 0:
 			return true
 	return false
+
+
+## Projects the recorded as-left error using only published daily drift and whole
+## days since the record [ASSUMPTION]. An unknown record calls for a check
+## [ASSUMPTION]. The configured guard-band edge is inclusive for this trigger.
+static func record_reaches_guard_band(record: Dictionary, today: int, daily_drift: float,
+		mpe: float, guard_band_ratio: float) -> bool:
+	if record.is_empty():
+		return true
+	var as_left: float = float(record["as_left"])
+	var days: int = maxi(0, today - int(record["day"]))
+	# Drift follows the record's sign [ASSUMPTION]; zero uses the drift magnitude.
+	var drift: float = absf(daily_drift) * days
+	return absf(as_left + (-drift if as_left < 0.0 else drift)) >= guard_band_ratio * mpe
 
 
 ## The crop's target less what the robot's own probe reads (fractions). 0.0 for

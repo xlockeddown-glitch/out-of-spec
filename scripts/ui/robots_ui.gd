@@ -305,6 +305,9 @@ func _add_card_rows(id: String) -> void:
 			continue
 		_add_card_button("ADD CARD: CALIBRATE %s as it comes due" % GameState.instrument_name(target, true),
 			"%s calibrate %s" % [id, target], FarmCommands.request.bind(&"add_robot_calibrate_card", [id, target, "due", 6, 1]), "Card added.")
+		_add_card_button("ADD CARD: CALIBRATE %s when its record nears the guard band" % GameState.instrument_name(target, true),
+			"%s calibrate %s amber" % [id, target],
+			FarmCommands.request.bind(&"add_robot_calibrate_card", [id, target, "amber", 6, 1]), "Card added.")
 	var gaps: Dictionary = GameState.robot_calibrate_gaps(id)
 	for reason: String in gaps:
 		var names: Array = gaps[reason].map(func(unit: String) -> String: return GameState.instrument_name(unit, true))

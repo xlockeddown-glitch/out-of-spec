@@ -2,6 +2,7 @@ extends RefCounted
 ## Milestone 5: the robots' CALIBRATE card, u_robot and the recall of what a bad
 ## robot calibrated.
 
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const JobsTest: GDScript = preload("res://tests/test_robot_jobs.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ROBOT: String = "TR-1"
@@ -122,6 +123,106 @@ func _check_due(gs: GameStateScript) -> String:
 		return "It wears the joint encoder."
 	_tick(gs, now + 0.02)
 	return "" if gs.cal_log.size() == count + 1 else "Once a day is enough."
+
+
+func test_amber_projection() -> String:
+	var ratio: float = DataManager.get_number(DriftingSensor.CONFIG_TABLE, "guardband/green/max_error_ratio_inclusive", 0.0)
+	if ratio != 0.8:
+		return "The green edge should be 0.8 MPE."
+	var record: Dictionary = { "day": 3, "as_left": 7.0 }
+	if GameStateScript.record_reaches_guard_band(record, 3, 2.0, 10.0, ratio):
+		return "A record inside the guard band is not amber."
+	record["as_left"] = -8.0
+	if not GameStateScript.record_reaches_guard_band(record, 3, 2.0, 10.0, ratio):
+		return "The guard-band edge itself is amber."
+	record["as_left"] = -7.0
+	if not GameStateScript.record_reaches_guard_band(record, 4, 2.0, 10.0, ratio):
+		return "Daily drift pushes the negative record past the guard-band edge."
+	record["as_left"] = 0.0
+	if not GameStateScript.record_reaches_guard_band(record, 7, 2.0, 10.0, ratio):
+		return "A zero record takes the magnitude of projected drift."
+	return "" if GameStateScript.record_reaches_guard_band({}, 3, 2.0, 10.0, ratio) else "An unknown record calls for a check."
+
+
+func test_amber_card() -> String:
+	return _run(_check_amber)
+
+
+func _check_amber(gs: GameStateScript) -> String:
+	var sensor: DriftingSensor = gs.get_sensor(TARGET)
+	var edge: float = sensor.acceptance_ratio * sensor.mpe
+	var problem: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "amber")
+	if problem != "":
+		return problem
+	var card: Dictionary = gs.robot_cards(ROBOT)[0]
+	if gs.robot_card_text(card) != "CALIBRATE Rover Tire Gauge when its record nears the guard band":
+		return "Wrong amber card label: %s" % gs.robot_card_text(card)
+	if not gs._card_is_due(ROBOT, card):
+		return "A new amber card can check a unit with no record immediately."
+	gs.get_sensor(sensor.calibrated_by).error = 0.0
+	gs.calibrate(TARGET)
+	var record: Dictionary = gs.last_cal_records[TARGET]
+	record["as_left"] = edge - sensor.daily_drift_rate / 2.0
+	sensor.error = (edge + sensor.mpe) / 2.0
+	var count: int = gs.cal_log.size()
+	_tick(gs, 7.3)
+	if gs.cal_log.size() != count:
+		return "Hidden amber error alone must not run the card."
+	sensor.error = 0.0
+	_tick(gs, 8.3)
+	if gs.cal_log.size() != count + 1 or gs.last_cal_records[TARGET]["performed_by"] != ROBOT:
+		return "The card should run once the record projects amber."
+	gs.last_cal_records[TARGET]["as_left"] = edge
+	_tick(gs, 8.4)
+	if gs.cal_log.size() != count + 1:
+		return "A still-amber record must wait until the next card day."
+	_tick(gs, 9.3)
+	return "" if gs.cal_log.size() == count + 2 else "An amber card is eligible again on the next day."
+
+
+func test_amber_guest_and_save() -> String:
+	return _run(_check_amber_guest_and_save)
+
+
+func _check_amber_guest_and_save(gs: GameStateScript) -> String:
+	var problem: String = gs.add_robot_calibrate_card(ROBOT, OTHER, "due")
+	if problem != "":
+		return problem
+	problem = _check_card_save(gs)
+	if problem != "":
+		return problem
+	var guest_id: String = "player_2"
+	gs.player_skill_xp[guest_id] = gs.player_skill_xp[gs.local_player_id].duplicate()
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	var answer: Variant = commands.execute(guest_id, &"add_robot_calibrate_card", [ROBOT, TARGET, "amber", 6, 1])
+	commands.free()
+	if answer != "":
+		return "The host refused the guest's amber card: %s" % str(answer)
+	var card: Dictionary = gs.robot_cards(ROBOT).back()
+	if not GameStateScript._is_card(card) or card["added_by"] != guest_id or card["trigger"] != "amber":
+		return "The host must keep the guest and amber trigger on the card."
+	return _check_card_save(gs)
+
+
+func _check_card_save(gs: GameStateScript) -> String:
+	var cards: Array = gs.robot_cards(ROBOT).duplicate(true)
+	var result: Dictionary = SaveGame.from_bytes(SaveGame.to_bytes({
+		"farm": gs.farm_to_dict(), "clock": { "elapsed_days": GameClock.elapsed_days },
+	}), "robot cards")
+	if not result.has("data"):
+		return str(result.get("problem", "The card save could not be read."))
+	var loaded: GameStateScript = GameStateScript.new()
+	loaded.build_registry()
+	var problem: String = loaded.farm_from_dict(result["data"]["farm"])
+	if problem == "" and loaded.robot_cards(ROBOT) != cards:
+		problem = "The robot cards changed after loading."
+	loaded.free()
+	return problem
+
+
+func test_amber_protocol() -> String:
+	return "" if CoopSession.PROTOCOL == 75 else "Amber cards require co-op protocol 75."
 
 
 func test_refusals_are_reported_once() -> String:

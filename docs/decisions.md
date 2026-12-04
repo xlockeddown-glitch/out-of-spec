@@ -3272,3 +3272,12 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - **The bias.** `compliance_fine/aud1t_gauge_bias_kpa` 3.0 [PLACEHOLDER], read by `GameState.aud1t_gauge_bias_kpa()` and passed to `AuditEngine.tire_check(error, bias_kpa)`, which shrinks the magnitude of the true gauge error by the bias (never past 0). So until the quest is done AUD-1T's offset and fine are lenient; after, they are correct, which is worse. `aud1t_gauge_calibrated()` is `QuestEngine.is_done`, so no new saved field. This changes audits for every farm that has not done the quest.
 - **Co-op and saves:** action counts and `quest_state` are already saved and synced. No new host command, no saved field, `CoopSession.PROTOCOL` unchanged.
 - **Tests:** `tests/test_story_flare_gauge.gd`.
+
+## 2026-12-04: Amber guard-band trigger for CALIBRATE cards
+
+### Agent's notes (flagged for Ryan, not his words)
+
+- CALIBRATE cards can run when the target's record nears the guard band. They try once per card day, as due cards do.
+- [ASSUMPTION] Project the last recorded as-left error by adding published daily drift for each whole day since calibration. Drift follows the record's sign. With zero as-left error, use the drift magnitude. The projected magnitude trips the trigger at or above the configured green limit (0.8 × MPE). A unit with no record calls for a check. The trigger uses only the record and published specs.
+- Co-op protocol goes from 74 to 75 so peers agree on the amber trigger. The same save format holds both old and amber cards.
+- The “Damaged silk spools” entry already covers grip damage. The existing COLLECT test checks the overridden bad grip and hand collection.

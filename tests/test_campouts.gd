@@ -471,7 +471,7 @@ func test_a_guest_who_drops_while_camped_is_forgotten() -> String:
 
 
 func test_the_protocol_is_38() -> String:
-	return "" if CoopSession.PROTOCOL == 74 else "PROTOCOL is %d, not 74." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 75 else "PROTOCOL is %d, not 75." % CoopSession.PROTOCOL
 
 
 # --- The quest --------------------------------------------------------------------------
