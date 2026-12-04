@@ -12,6 +12,12 @@ var _close_button: Button
 var _robots_button: Button
 var _drive_buttons: Dictionary[String, Button] = {}
 var _status_labels: Dictionary[String, Label] = {}
+var _draft_stops: Dictionary[String, Array] = {}
+var _stop_buttons: Dictionary[String, Dictionary] = {}
+var _route_start_buttons: Dictionary[String, Button] = {}
+var _route_clear_buttons: Dictionary[String, Button] = {}
+var _route_draft_labels: Dictionary[String, Label] = {}
+var _route_note: Label
 
 
 func _ready() -> void:
@@ -22,7 +28,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 0)
+	panel.custom_minimum_size = Vector2(820, 0)
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
@@ -31,7 +37,10 @@ func _ready() -> void:
 	column.add_child(PlanBoardUI._label("LOOM", SkillsUI.TEAL, 30))
 	column.add_child(PlanBoardUI._label("ROVERS", SkillsUI.TEAL, 20))
 	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override(&"separation", 8)
 	column.add_child(_rows)
+	_route_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
+	column.add_child(_route_note)
 	column.add_child(PlanBoardUI._label("ROBOTS", SkillsUI.TEAL, 20))
 	_robots_button = PlanBoardUI._button("PROGRAM ROBOTS")
 	_robots_button.pressed.connect(_open_robots)
@@ -39,17 +48,23 @@ func _ready() -> void:
 	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
+	GameState.routes_changed.connect(_on_routes_changed)
 	column.add_child(_close_button)
 	hide()
 
 
 func open() -> void:
 	_returning = false
+	_route_note.text = ""
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
 	_drive_buttons.clear()
 	_status_labels.clear()
+	_stop_buttons.clear()
+	_route_start_buttons.clear()
+	_route_clear_buttons.clear()
+	_route_draft_labels.clear()
 	for id: String in _rover_ids():
 		var row := HBoxContainer.new()
 		_rows.add_child(row)
@@ -62,6 +77,8 @@ func open() -> void:
 		drive.pressed.connect(_drive.bind(id))
 		row.add_child(drive)
 		_drive_buttons[id] = drive
+		if id != GameState.TUNNEL_ROVER:
+			_add_route_controls(id)
 	_refresh()
 	show()
 	for button: Button in _drive_buttons.values():
@@ -69,6 +86,11 @@ func open() -> void:
 			button.grab_focus()
 			return
 	_robots_button.grab_focus()
+
+
+func _on_routes_changed() -> void:
+	if visible:
+		_refresh()
 
 
 func _process(_delta: float) -> void:
@@ -119,6 +141,18 @@ func _refresh() -> void:
 		var status: Label = _status_labels[id]
 		var line: String = "%s  ·  %s  ·  %s  ·  Driver: %s  ·  Lag ×%s" % [
 			rover_name, zone, availability, driver_name, SP811.number(GameState.get_relay_lag_multiplier(), 2)]
+		if not tunnel:
+			var route_parts: Array[String] = []
+			if GameState.rover_routes.has(id):
+				var route: Dictionary = GameState.rover_routes[id]
+				var stops: Array = route["stops"]
+				var idx: int = clampi(int(route["index"]), 0, stops.size() - 1)
+				route_parts.append("Autopilot: -> %s (%d/%d)" % [RoverAutopilot.stop_name(str(stops[idx])), idx + 1, stops.size()])
+			var flare_reason: String = GameState.autopilot_flare_reason()
+			if flare_reason != "":
+				route_parts.append(flare_reason)
+			if not route_parts.is_empty():
+				line += "\n" + "  ·  ".join(route_parts)
 		if problem != "":
 			line += "\n" + problem
 		if status.text != line:
@@ -128,6 +162,119 @@ func _refresh() -> void:
 		button.disabled = problem != ""
 		if button.disabled and had_focus:
 			_robots_button.grab_focus()
+		if not tunnel and _route_start_buttons.has(id):
+			_refresh_route_controls(id, who)
+
+
+func _add_route_controls(id: String) -> void:
+	if not _draft_stops.has(id):
+		var initial: Array = []
+		if GameState.rover_routes.has(id):
+			initial.assign(GameState.rover_routes[id]["stops"])
+		_draft_stops[id] = initial
+	var stops_row := HBoxContainer.new()
+	stops_row.add_theme_constant_override(&"separation", 6)
+	_rows.add_child(stops_row)
+	var per_stop: Dictionary = {}
+	for stop: Dictionary in RoverAutopilot.stops():
+		var stop_id: String = str(stop["id"])
+		var btn: Button = PlanBoardUI._button("+ %s" % str(stop["name"]))
+		btn.pressed.connect(_pick_stop.bind(id, stop_id))
+		stops_row.add_child(btn)
+		per_stop[stop_id] = btn
+	_stop_buttons[id] = per_stop
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override(&"separation", 8)
+	_rows.add_child(action_row)
+	var draft_label: Label = PlanBoardUI._label("", SkillsUI.DIM, 16)
+	draft_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_row.add_child(draft_label)
+	_route_draft_labels[id] = draft_label
+	var start_btn: Button = PlanBoardUI._button("START")
+	start_btn.pressed.connect(_start_route.bind(id))
+	action_row.add_child(start_btn)
+	_route_start_buttons[id] = start_btn
+	var clear_btn: Button = PlanBoardUI._button("CLEAR")
+	clear_btn.pressed.connect(_clear_route.bind(id))
+	action_row.add_child(clear_btn)
+	_route_clear_buttons[id] = clear_btn
+
+
+func _refresh_route_controls(id: String, who: String) -> void:
+	var draft: Array = _draft_stops.get(id, [])
+	var draft_label: Label = _route_draft_labels[id]
+	if draft.is_empty():
+		draft_label.text = "Route: pick %d-%d stops" % [RoverAutopilot.MIN_STOPS, RoverAutopilot.MAX_STOPS]
+	else:
+		var names: Array[String] = []
+		for stop_id: Variant in draft:
+			names.append(RoverAutopilot.stop_name(str(stop_id)))
+		draft_label.text = "Route: " + " -> ".join(names)
+	var away: bool = GameState.rover_is_away(id)
+	var driven: bool = who != ""
+	var full: bool = draft.size() >= RoverAutopilot.MAX_STOPS
+	var start_btn: Button = _route_start_buttons[id]
+	var clear_btn: Button = _route_clear_buttons[id]
+	var lost_focus: bool = false
+	for stop_id: String in _stop_buttons[id]:
+		var btn: Button = _stop_buttons[id][stop_id]
+		var now_off: bool = full or away
+		lost_focus = lost_focus or (now_off and not btn.disabled and btn.has_focus())
+		btn.disabled = now_off
+	var start_off: bool = draft.size() < RoverAutopilot.MIN_STOPS or away or driven
+	lost_focus = lost_focus or (start_off and not start_btn.disabled and start_btn.has_focus())
+	start_btn.disabled = start_off
+	var clear_off: bool = draft.is_empty() and not GameState.rover_routes.has(id)
+	lost_focus = lost_focus or (clear_off and not clear_btn.disabled and clear_btn.has_focus())
+	clear_btn.disabled = clear_off
+	if lost_focus:
+		# Stay in this rover's row: START, then CLEAR, then a stop still open, else the roster.
+		if not start_btn.disabled:
+			start_btn.grab_focus()
+		elif not clear_btn.disabled:
+			clear_btn.grab_focus()
+		else:
+			for stop_btn: Button in (_stop_buttons[id] as Dictionary).values():
+				if not stop_btn.disabled:
+					stop_btn.grab_focus()
+					return
+			var drive_btn: Button = _drive_buttons[id]
+			if not drive_btn.disabled:
+				drive_btn.grab_focus()
+			else:
+				_robots_button.grab_focus()
+
+
+func _pick_stop(id: String, stop_id: String) -> void:
+	var draft: Array = _draft_stops.get(id, [])
+	if draft.size() >= RoverAutopilot.MAX_STOPS:
+		return
+	draft.append(stop_id)
+	_draft_stops[id] = draft
+	_route_note.text = ""
+	_refresh()
+
+
+func _start_route(id: String) -> void:
+	var draft: Array = _draft_stops.get(id, [])
+	_route_note.text = _note_of(await FarmCommands.request(&"set_rover_route", [id, draft.duplicate()]))
+	if is_inside_tree():
+		_refresh()
+
+
+func _clear_route(id: String) -> void:
+	_draft_stops[id] = []
+	if GameState.rover_routes.has(id):
+		_route_note.text = _note_of(await FarmCommands.request(&"set_rover_route", [id, []]))
+	else:
+		_route_note.text = ""
+	if is_inside_tree():
+		_refresh()
+
+
+## The text of a command answer; a refusal shaped as false or null shows nothing.
+static func _note_of(answer: Variant) -> String:
+	return answer if answer is String else ""
 
 
 func _drive(id: String) -> void:

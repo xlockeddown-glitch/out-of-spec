@@ -33,6 +33,7 @@ const DATA_FILES: Dictionary = {
 	&"quests": "res://data/quests.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
+	&"farm_stops": "res://data/farm_stops.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -77,6 +78,9 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"animals": {
 		"groups": ["group_size", "home_kind", "gift_id", "gift_count", "gift_price", "model_path"],
+	},
+	&"farm_stops": {
+		"": ["name", "position"],
 	},
 }
 

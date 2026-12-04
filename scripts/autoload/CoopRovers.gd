@@ -55,6 +55,8 @@ var _reach: Dictionary = {}
 var _here_at: Dictionary = {}
 ## Rover id -> when the farm scene here last simulated it locally.
 var _local_sim_at: Dictionary = {}
+## Host/solo: last tick timestamp for stepping autopilot routes.
+var _last_autopilot_ms: int = -1
 
 
 func _ready() -> void:
@@ -139,6 +141,11 @@ func moves_here(rover_id: String, wants: bool, now: int = Time.get_ticks_msec())
 	if not allowed:
 		return false
 	_local_sim_at[rover_id] = now
+	if not _is_guest() and farm.get("rover_routes") is Dictionary and (farm.rover_routes as Dictionary).has(rover_id):
+		if wants and driver(rover_id) in ["", own]:
+			farm.clear_rover_route(rover_id)
+		elif not wants:
+			return false
 	if not together():
 		return true
 	_expire(now)
@@ -181,7 +188,15 @@ func has_place(rover_id: String) -> bool:
 
 
 func speed(rover_id: String) -> float:
-	return _poses[rover_id][0][4] if _poses.has(rover_id) and driver(rover_id) != "" else 0.0
+	if not _poses.has(rover_id):
+		return 0.0
+	if driver(rover_id) != "" or _autopilot_moving(rover_id):
+		return _poses[rover_id][0][4]
+	return 0.0
+
+
+func _autopilot_moving(rover_id: String) -> bool:
+	return farm.has_method("is_autopilot_moving") and farm.is_autopilot_moving(rover_id)
 
 
 ## Host: says where the rovers are.
@@ -189,25 +204,37 @@ func tick(now: int) -> void:
 	_expire(now)
 	if "settle_due" in farm and farm.settle_due:
 		farm.settle_rover_depth()
+	if not _is_guest() and farm.has_method("step_autopilot"):
+		var dt: float = 0.0 if _last_autopilot_ms < 0 else clampf(float(now - _last_autopilot_ms) / 1000.0, 0.0, 0.25)
+		_last_autopilot_ms = now
+		if dt > 0.0:
+			farm.step_autopilot(dt)
 	if not together():
 		# Where it was with friends in isn't where it is when the next one joins.
 		for known: Dictionary in [_drivers, _poses, _sent_at, _said_driver, _reach]:
 			known.clear()
 	if not session.is_hosting() or session.players.size() < 2:
 		return
+	var routes: Variant = farm.get("rover_routes")
 	for rover_id: String in farm.rover_transforms:
 		if farm.rover_is_away(rover_id):
 			continue
-		if not _poses.has(rover_id):
+		var who: String = driver(rover_id)
+		if who == "" and routes is Dictionary and (routes as Dictionary).has(rover_id):
+			var auto_speed: float = RoverAutopilot.SPEED_MPS if _autopilot_moving(rover_id) else 0.0
+			var uplinks: Variant = farm.get("rover_uplinks")
+			var has_los: bool = uplinks.get(rover_id, true) if uplinks is Dictionary else true
+			_poses[rover_id] = [_pose(farm.rover_transforms[rover_id], auto_speed, has_los), now]
+		elif not _poses.has(rover_id):
 			# A rover simulated in the scene here says where it is itself; the farm may lag it.
 			if now - _local_sim_at.get(rover_id, -STILL_MS) < STILL_MS:
 				continue
 			_poses[rover_id] = [_pose(farm.rover_transforms[rover_id]), now]
-		var who: String = driver(rover_id)
 		# At once, so that someone else may drive.
 		if _said_driver.get(rover_id, "") != who:
 			_sent_at.erase(rover_id)
-		if _is_due(rover_id, now, STILL_MS if who == "" else MOVING_MS):
+		var moving: bool = who != "" or _autopilot_moving(rover_id)
+		if _is_due(rover_id, now, MOVING_MS if moving else STILL_MS):
 			_said_driver[rover_id] = who
 			session.tell_rover(rover_id, who, _poses[rover_id][0] + [farm.rover_epoch])
 
@@ -253,6 +280,9 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	_reach[rover_id] = [left - distance, now]
 	_drivers[rover_id] = [player_id, now + HOLD_MS]
 	_poses[rover_id] = [pose, now]
+	if farm.has_method("clear_rover_route") and farm.get("rover_routes") is Dictionary and (farm.rover_routes as Dictionary).has(rover_id):
+		farm.clear_rover_route(rover_id)
+		CoopSync.send_farm.call_deferred()
 	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id)
 	farm.park_rover(rover_id, to)
 	farm.watch_sentinel(rover_id, to.origin, pose[4])
@@ -327,6 +357,8 @@ func _forget() -> void:
 			known.erase(only)
 		else:
 			known.clear()
+	if not (only is String and only != ""):
+		_last_autopilot_ms = -1
 
 
 func _may_drive(rover_id: String) -> bool:
@@ -350,8 +382,8 @@ func _walkers() -> Node:
 	return walkers if walkers != null else CoopWalkers
 
 
-static func _pose(at: Transform3D) -> Array:
-	return [at.origin.x, at.origin.y, at.origin.z, at.basis.get_euler().y, 0.0, true]
+static func _pose(at: Transform3D, speed_mps: float = 0.0, has_los: bool = true) -> Array:
+	return [at.origin.x, at.origin.y, at.origin.z, at.basis.get_euler().y, speed_mps, has_los]
 
 
 static func _transform(pose: Array) -> Transform3D:

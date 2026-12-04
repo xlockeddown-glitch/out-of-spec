@@ -1,0 +1,27 @@
+[
+  {
+    "id": "dome_door",
+    "name": "Dome door",
+    "position": [16.0, 0.05, 13.5]
+  },
+  {
+    "id": "bram_bay",
+    "name": "Bram's bay",
+    "position": [16.0, 0.05, -2.0]
+  },
+  {
+    "id": "crop_fields",
+    "name": "Crop fields",
+    "position": [0.0, 0.05, -4.0]
+  },
+  {
+    "id": "relay_dish",
+    "name": "Relay dish",
+    "position": [-66.0, 0.05, -66.0]
+  },
+  {
+    "id": "tunnel_mouth",
+    "name": "Tunnel mouth",
+    "position": [20.5, 0.05, -15.5]
+  }
+]
