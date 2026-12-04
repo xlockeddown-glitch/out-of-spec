@@ -168,11 +168,13 @@ func test_larder_crate_refuses_cleanly_and_changes_nothing() -> String:
 		_open(farm)
 		if not farm.larder_crate_open():
 			return "At lab 60 Odalys's quest is on the books."
+		# Reaching lab 60 posts other lines (other quests' offers); only the refusals must post none.
+		phone = _lin_lines(farm)
 		var small: Variant = commands.execute(HOST, &"larder_crate", [])
 		if not small is String or not str(small).contains("needs 6 Orbital Silk-Spinner spools"):
 			return "No colony must be refused with the size: %s." % [small]
 		if farm.larder_state != before or _lin_lines(farm) != phone:
-			return "The no-colony refusal must change nothing."
+			return "The no-colony refusal must change nothing: %s, Lin lines %d -> %d." % [farm.larder_state, phone, _lin_lines(farm)]
 		_colony(farm, 5)
 		if commands.execute(HOST, &"larder_crate", []) == "":
 			return "Five is not a colony."
