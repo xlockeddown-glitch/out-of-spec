@@ -547,21 +547,40 @@ func test_a_claim_stays_locked_past_the_host_gap_after_a_miss() -> String:
 func test_a_refusal_off_the_belt_carries_no_depth_and_the_prefix_is_not_display_text() -> String:
 	var held: Dictionary = _scene_state()
 	var who: String = GameState.local_player_id
-	GameState.player_places[who] = [ZonePresence.FARM, 0]
-	GameState.shuttle_trips.erase(who)
 	var plain: String = Shuttle.text("belt_claim_step")
+	_arrive(GameState, who)
+	GameState.change_belt_depth(1, who)
+	var on_belt: String = GameState.report_place(BeltDepth.ZONE, 2, who)
+	GameState.player_places[who] = [ZonePresence.FARM, 0]
 	var refused: String = GameState.report_place(BeltDepth.ZONE, 2, who)
 	var problem: String = ""
-	if refused == "" or BeltDepth.depth_in(refused) != -1:
-		problem = "A refusal for a player the host has off the belt must not carry a depth."
-	elif BeltDepth.refusal_text(BeltDepth.step_refusal(2)) != plain or BeltDepth.refusal_text(plain) != plain:
+	if BeltDepth.depth_in(on_belt) != 1:
+		problem = "On the belt at depth 1 a report for 2 must be refused with depth 1 (got '%s')." % on_belt
+	elif refused != plain:
+		problem = "A player the host has off the belt must get the plain refusal (got '%s')." % refused
+	elif BeltDepth.refusal_text(on_belt) != plain or BeltDepth.refusal_text(plain) != plain:
 		problem = "The depth prefix must strip back to the plain display text."
 	_restore_scene_state(held)
 	return problem
 
 
-func test_an_accepted_hatch_keeps_the_hub_quiet_until_the_claim_reports() -> String:
+func test_the_sender_keeps_a_refusal_as_plain_display_text() -> String:
 	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	var tree: SceneTree = Engine.get_main_loop()
+	_arrive(GameState, who)
+	GameState.change_belt_depth(1, who)
+	ZonePresence.reset_reports()
+	ZonePresence.last_refusal = ""
+	BeltClaim.local_depth = 2
+	await ZonePresence.report_scene(BeltClaim.SCENE_PATH, tree, 0, 0.0)
+	var shown: String = ZonePresence.last_refusal
+	_restore_scene_state(held)
+	return "" if shown == Shuttle.text("belt_claim_step") else "A refusal must be kept without its prefix (got '%s')." % shown
+
+
+## The hub's accepted hatch: the hub leaves first (flag clears), then the claim reports.
+func _accepted_hatch_depth(wait_between: bool) -> int:
 	var who: String = GameState.local_player_id
 	var tree: SceneTree = Engine.get_main_loop()
 	_arrive(GameState, who)
@@ -570,21 +589,49 @@ func test_an_accepted_hatch_keeps_the_hub_quiet_until_the_claim_reports() -> Str
 	BeltHub.arrive_at_claim_hatch = true
 	tree.root.add_child(hub)
 	hub.change_scene = func(_path: String) -> void: pass
-	# A hub report is held while the hatch request is out.
-	hub._on_hatch()
-	ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)
+	await hub._on_hatch()
+	ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)  # held: the hatch flag is set
 	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
-	# The hatch was accepted and the scene is about to change: the held report must stay held.
-	var still_held: bool = BeltHub.hatch_pending and GameState.depth_of(who) == 1
-	# The claim scene reports its own depth; the held (belt, 0) report is replaced and never sent.
+	hub.free()  # the scene swap: the flag clears
+	if wait_between:
+		await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
 	ZonePresence.report_scene(BeltClaim.SCENE_PATH, tree, 0, 0.0)
 	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 2.5).timeout
-	var depth: int = GameState.depth_of(who)
-	hub.free()
+	return GameState.depth_of(who)
+
+
+func test_an_accepted_hatch_keeps_the_hub_quiet_until_the_claim_reports() -> String:
+	var held: Dictionary = _scene_state()
+	var depth: int = await _accepted_hatch_depth(false)
 	var cleared: bool = not BeltHub.hatch_pending
 	_restore_scene_state(held)
-	if not still_held:
-		return "An accepted hatch must keep the hub report held (host depth %d)." % depth
 	if depth != 1:
 		return "A held hub report must not undo an accepted hatch (host depth %d)." % depth
 	return "" if cleared else "Leaving the hub must clear the pending flag."
+
+
+func test_a_held_hub_report_is_dropped_when_the_hub_leaves_for_the_claim() -> String:
+	# A fade or async load between the hub leaving and the claim reporting: the hub's held
+	# report is dropped on leaving, so it cannot undo the hatch while the claim is not up yet.
+	var held: Dictionary = _scene_state()
+	var depth: int = await _accepted_hatch_depth(true)
+	_restore_scene_state(held)
+	return "" if depth == 1 else "The claim's report must win after a slow swap (host depth %d)." % depth
+
+
+func test_a_hold_is_bounded_when_the_scene_never_changes() -> String:
+	var held: Dictionary = _scene_state()
+	var who: String = GameState.local_player_id
+	var tree: SceneTree = Engine.get_main_loop()
+	var bound: float = ZonePresence.hatch_hold_max_s
+	ZonePresence.hatch_hold_max_s = ZonePresence.HATCH_WAIT_S * 2.0
+	_arrive(GameState, who)
+	GameState.change_belt_depth(1, who)
+	ZonePresence.reset_reports()
+	BeltHub.hatch_pending = true  # an accepted hatch whose scene change never happened
+	ZonePresence.report_scene(SceneSwitcher.BELT_SCENE, tree, 0, 0.0)
+	await tree.create_timer(ZonePresence.HATCH_WAIT_S * 6.0).timeout
+	var after: int = GameState.depth_of(who)
+	ZonePresence.hatch_hold_max_s = bound
+	_restore_scene_state(held)
+	return "" if after == 0 else "A hub report held past the bound must be sent (host depth %d)." % after

@@ -449,8 +449,11 @@ func test_belt_finds_survive_a_file_round_trip_and_a_new_farm_forgets_misses() -
 		if problem != "":
 			return problem
 		GameState.belt_finds_taken = {}
+		GameState._belt_miss_at[GameState.local_player_id] = 777
 		if SaveGame.read(PATH) != "" or GameState.belt_finds_taken_today() != [fid]:
 			return "The taken belt finds must come back from the save file."
+		if not GameState._belt_miss_at.is_empty():
+			return "Loading a farm must drop the belt miss stamps."
 		GameState._belt_miss_at[GameState.local_player_id] = 12345
 		GameState.new_farm()
 		if not GameState._belt_miss_at.is_empty() or not GameState.belt_finds_taken.is_empty():
