@@ -3288,3 +3288,12 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - Collect a spool from its tank, then use Wrap Encoder on the farm phone. The host spends one whole spool. The quest pays 1 quest point and 50 lab XP [PLACEHOLDER].
 - The finished quest cuts steering usage drift by 30% [PLACEHOLDER] while the rover drives in the Basalt Thermal Tunnels. The tunnels stay open throughout.
 - The wrap uses existing saved quest state. The guest command moves co-op PROTOCOL from 75 to 76.
+
+## 2026-12-04: The Loom, remote control panel design (slice 69)
+
+The user's answers to the open Loom calls (`story.md` §3 Act III: "From the control panel you run rovers and benches you aren't standing at"; left out of slice 29, see above):
+
+- **What it runs:** remote rover driving, multi-rover autopilot routes, remote bench calibrations, and changing or setting a robot's automation task (its cards) from the panel.
+- **Where:** it starts as a console in the lab (the dome interior). A phone version unlocks later, when the relay dish is in place.
+- **Contracts:** a calibration started from the panel counts as done by the player's own hand (`performed_by` the player, `programmed_by` ""), so it counts for contracts.
+- **Split:** 69a is the lab console with the rover roster, remote drive and robot task changes. 69b is multi-rover autopilot routes (the Orbital Silk-Spinner flare-day unlock). 69c is remote benches and the phone Loom behind the relay dish.
