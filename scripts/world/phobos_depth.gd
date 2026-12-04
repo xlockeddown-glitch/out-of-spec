@@ -100,6 +100,8 @@ static func layout(world_seed: int, day: int) -> Dictionary:
 
 	_carve(cells, HATCH_ROOM)
 	_carve(cells, TRUNK)
+	_carve(cells, LarderWing.ROOM)
+	_put(cells, LarderWing.BULKHEAD, ".")
 
 	# Hash-shifted passages joining the west and east rooms to the central trunk.
 	var west_y: int = 3 + ZoneDepth.draw(base, 30, 3)
