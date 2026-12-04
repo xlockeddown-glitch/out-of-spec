@@ -14,6 +14,9 @@ const EXPORT_QUEST: String = "larder_export"
 func _with_farm(body: Callable) -> String:
 	var held: float = GameClock.elapsed_days
 	var held_guest: bool = FarmCommands.guest
+	# GameClock.advance() runs the global GameState's day start too, so put its larder state and log back.
+	var held_larder: Dictionary = GameState.larder_state.duplicate(true)
+	var held_phone: Array[String] = GameState.phone_log.duplicate()
 	GameClock.elapsed_days = 6.25
 	FarmCommands.guest = false
 	var commands: Node = CommandsScript.new()
@@ -29,7 +32,28 @@ func _with_farm(body: Callable) -> String:
 	farm.free()
 	FarmCommands.guest = held_guest
 	GameClock.elapsed_days = held
+	GameState.larder_state = held_larder
+	GameState.phone_log = held_phone
 	return result
+
+
+func _lines_with(farm: GameStateScript, text: String) -> int:
+	var hits: int = 0
+	for line: String in farm.phone_log:
+		if line.contains(text):
+			hits += 1
+	return hits
+
+
+## A fresh farm loaded from `save` (never freed by the caller on success: returned for inspection).
+func _load_into_new(save: Dictionary) -> GameStateScript:
+	var loaded: GameStateScript = GameStateScript.new()
+	loaded.build_registry()
+	loaded.local_player_id = HOST
+	if loaded.farm_from_dict(save) != "":
+		loaded.free()
+		return null
+	return loaded
 
 
 func _park_at_pad(farm: GameStateScript, who: String = HOST) -> void:
@@ -239,6 +263,8 @@ func test_export_also_sells_crops_in_harvest_bin_when_present() -> String:
 			return "Export with crops in bin must succeed."
 		if not farm.harvest_bin.is_empty() or farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS + bin_val:
 			return "Export must sell waiting crops in the same lump."
+		if _lines_with(farm, "certified silk with the crops") != 1:
+			return "The EXPORT line must mention the crops that were sold."
 		return ""
 	)
 
@@ -284,11 +310,28 @@ func test_validator_and_saves_at_stages_5_6_7() -> String:
 			loaded7.free()
 			return "Stage 7 save must load cleanly."
 		loaded7.free()
+		# Stage 6 round-trips too.
+		var loaded6: GameStateScript = _load_into_new(save6)
+		if loaded6 == null or int(loaded6.larder_state["stage"]) != 6 or int(loaded6.larder_state["harvests_taken"]) != 1:
+			if loaded6 != null:
+				loaded6.free()
+			return "Stage 6 save must load cleanly with its harvest."
+		loaded6.free()
 		# Bad inconsistent states must be refused.
 		var base_good: Dictionary = {
 			"stage": 6, "crate": "consumed", "crate_count": 6,
 			"calibrated": ["gauge", "thermometer", "scale"], "released_day": 6, "harvests_taken": 1,
 		}
+		if farm.larder_dict_problem(base_good) != "":
+			return "base_good must be a valid larder_state: %s." % farm.larder_dict_problem(base_good)
+		var announced_ok: Dictionary = base_good.duplicate(true)
+		announced_ok["harvest_announced"] = true
+		if farm.larder_dict_problem(announced_ok) != "":
+			return "A larder_state with harvest_announced must be valid."
+		var bad_marker: Dictionary = base_good.duplicate(true)
+		bad_marker["harvest_announced"] = 1
+		if farm.larder_dict_problem(bad_marker) == "":
+			return "A harvest_announced that is not a bool must be refused."
 		var bads: Array[Dictionary] = [
 			{ "stage": 5, "released_day": -1 },
 			{ "stage": 6, "released_day": -1 },
@@ -302,6 +345,86 @@ func test_validator_and_saves_at_stages_5_6_7() -> String:
 			st.merge(bad, true)
 			if farm.larder_dict_problem(st) == "":
 				return "Inconsistent larder_state %s must be refused." % [bad]
+		return ""
+	)
+
+
+func _stage5_save(farm: GameStateScript, commands: Node, with_marker: bool) -> Dictionary:
+	var save: Dictionary = farm.farm_to_dict()
+	if not with_marker:
+		(save["larder_state"] as Dictionary).erase("harvest_announced")  # a slice 63 save
+	return save
+
+
+func test_arrival_call_posts_once_across_repeats_skips_and_loads() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var setup_err: String = _release_larder(farm, commands)
+		if setup_err != "":
+			return setup_err
+		var call_line: String = QuestEngine.phone_line("npcs/odalys/quests/larder_harvest_waiting")
+		var released_day: int = int(farm.larder_state["released_day"])
+		# A slice 63 style stage 5 save has no marker and still validates.
+		var old_save: Dictionary = _stage5_save(farm, commands, false)
+		if (old_save["larder_state"] as Dictionary).has("harvest_announced") or farm.farm_dict_problem(old_save) != "":
+			return "A stage 5 save without harvest_announced must validate: %s." % farm.farm_dict_problem(old_save)
+		# Not due yet: no call, a load posts nothing.
+		var early: GameStateScript = _load_into_new(old_save)
+		if early == null or _lines_with(early, call_line) != 0 or early.larder_state.get("harvest_announced", false):
+			return "No arrival call before the due day."
+		early.free()
+		# A skipped due day: the first day start after it (day +5) still posts, and only once.
+		GameClock.elapsed_days = float(released_day - 1) + 5.25
+		var day: int = GameClock.get_day_index()
+		farm._on_day_started(day)
+		farm._on_day_started(day)
+		farm._on_day_started(day + 1)
+		if _lines_with(farm, call_line) != 1 or not farm.larder_state["harvest_announced"]:
+			return "Arrival call must post exactly once after a skipped due day, got %d." % _lines_with(farm, call_line)
+		# A late-loaded old save: the load announces the waiting crate once, and reloads do not repeat it.
+		var late: GameStateScript = _load_into_new(old_save)
+		if late == null or _lines_with(late, call_line) != 1 or not late.larder_state["harvest_announced"]:
+			if late != null:
+				late.free()
+			return "Loading an old save after the due day must announce once."
+		late._on_day_started(GameClock.get_day_index())
+		var again_save: Dictionary = late.farm_to_dict()
+		late.free()
+		var again: GameStateScript = _load_into_new(again_save)
+		if again == null or _lines_with(again, call_line) != 1:
+			if again != null:
+				again.free()
+			return "A save that already announced must not announce again."
+		again.free()
+		return ""
+	)
+
+
+func test_guest_refuses_larder_export_locally_and_sunsetting_posts_once() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var setup_err: String = _release_larder(farm, commands)
+		if setup_err != "":
+			return setup_err
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		_park_at_pad(farm, HOST)
+		if commands.execute(HOST, &"larder_harvest", []) != "":
+			return "Setup: harvest."
+		FarmCommands.guest = true
+		var refused: String = farm.larder_export(HOST)
+		FarmCommands.guest = false
+		if refused == "" or int(farm.larder_state["stage"]) != 6:
+			return "A guest must refuse larder_export locally."
+		var credits_before: int = farm.credits
+		if commands.execute(HOST, &"larder_export", []) != "":
+			return "Export at the pad must succeed."
+		if farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS:
+			return "Export must pay once."
+		farm.update_quests()
+		farm.update_quests()
+		var sunsetting: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_done")
+		if _lines_with(farm, sunsetting) != 1:
+			return "Sunsetting call must post exactly once, got %d." % _lines_with(farm, sunsetting)
+		if _lines_with(farm, "certified silk with the crops") != 0:
+			return "The EXPORT line must not claim crops when none were sold."
 		return ""
 	)
 

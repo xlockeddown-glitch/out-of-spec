@@ -54,7 +54,7 @@ func _climate(farm: GameStateScript, error: float) -> void:
 
 func test_the_default_state_and_an_old_save_load() -> String:
 	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
-		if farm.larder_state != { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0 }:
+		if farm.larder_state != { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0, "harvest_announced": false }:
 			return "The default larder_state is wrong: %s." % [farm.larder_state]
 		if not "larder_state" in GameStateScript.SAVED_LATER:
 			return "larder_state must be in SAVED_LATER so old saves load."

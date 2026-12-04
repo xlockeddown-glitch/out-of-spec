@@ -320,9 +320,10 @@ var prestige_cell_owned: bool = false
 ## The Larder beat (docs/design/larder.md section 7, slice 62): stage (0 to LARDER_STAGE_MAX), crate (one of
 ## LARDER_CRATES), crate_count (the colony the sealed crate holds: its own count, kept apart from the
 ## farm's colony, so sealing removes nothing from the farm), calibrated (Larder instrument ids done),
-## released_day (-1 until the colony is released) and harvests_taken. Host-run, saved (SAVED_LATER, so an
+## released_day (-1 until the colony is released), harvests_taken and harvest_announced (Odalys's arrival
+## call for the harvest crate has been posted; absent in a slice 62-63 save, read as false). Host-run, saved (SAVED_LATER, so an
 ## old save loads these defaults), shown to guests by larder_changed. Never a pack item.
-var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0 }
+var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0, "harvest_announced": false }
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1610,6 +1611,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	enclosures_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
+	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
@@ -5157,10 +5159,7 @@ func _on_day_started(day: int) -> void:
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
-	if not FarmCommands.guest and int(larder_state.get("released_day", -1)) >= 0 \
-			and day == int(larder_state["released_day"]) + LARDER_HARVEST_DAYS and larder_harvest_waiting(day):
-		post_phone("ODALYS: %s" % QuestEngine.phone_line("npcs/odalys/quests/larder_harvest_waiting"))
-		larder_changed.emit()
+	_announce_larder_harvest(day)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -12102,11 +12101,15 @@ func larder_dict_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'larder_state' is not a dictionary."
 	var state: Dictionary = raw
-	if state.size() != 6:
+	# harvest_announced is optional: a slice 62-63 save has only the six keys.
+	var required: Array[String] = ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]
+	if state.size() != required.size() + (1 if state.has("harvest_announced") else 0):
 		return "'larder_state' has the wrong keys."
-	for key: String in ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]:
+	for key: String in required:
 		if not state.has(key):
 			return "'larder_state' has the wrong keys."
+	if state.has("harvest_announced") and typeof(state["harvest_announced"]) != TYPE_BOOL:
+		return "'larder_state' harvest_announced is not true or false."
 	for key: String in ["stage", "crate_count", "released_day", "harvests_taken"]:
 		if typeof(state[key]) != TYPE_INT:
 			return "'larder_state' %s is not a whole number." % key
@@ -12137,6 +12140,8 @@ func larder_dict_problem(raw: Variant) -> String:
 		return "'larder_state' stage %d requires harvests_taken >= 1." % stage_val
 	if harvests_val > 0 and stage_val < 6:
 		return "'larder_state' harvests_taken requires stage >= 6."
+	if state.get("harvest_announced", false) and int(state["released_day"]) < 0:
+		return "'larder_state' harvest_announced requires released_day."
 	return ""
 
 
@@ -12288,6 +12293,17 @@ func larder_harvest_waiting(day: int = GameClock.get_day_index()) -> bool:
 	return LarderWing.harvest_waiting(larder_state, day, LARDER_HARVEST_DAYS)
 
 
+## Odalys's arrival call, once: posts when the crate is waiting on `day` and the persisted marker is
+## unset, then sets it (so it syncs to guests through larder_changed). Run at every day start and after a
+## load, so a skipped due day or a slice 63 save loaded late still gets the line, and never twice.
+func _announce_larder_harvest(day: int) -> void:
+	if FarmCommands.guest or not larder_harvest_waiting(day) or bool(larder_state.get("harvest_announced", false)):
+		return
+	larder_state["harvest_announced"] = true
+	post_phone("ODALYS: %s" % QuestEngine.phone_line("npcs/odalys/quests/larder_harvest_waiting"))
+	larder_changed.emit()
+
+
 ## Host: collects the waiting Larder harvest crate at the farm landing pad. Adds one whole
 ## Orbital Silk-Spinner spool (certified silk) to the farm's spool stock and advances stage to 6.
 func larder_harvest(player_id: String = "") -> String:
@@ -12301,6 +12317,8 @@ func larder_harvest(player_id: String = "") -> String:
 		return problem
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 6)
 	larder_state["harvests_taken"] = mini(int(larder_state.get("harvests_taken", 0)) + 1, LARDER_HARVESTS_MAX)
+	# The yield is an ordinary whole Silk-Spinner spool (documented choice): it counts in silk_stock.
+	# _add_spool cannot refuse (it returns nothing) and does not emit, so silk_changed is emitted here.
 	_add_spool(LARDER_SPECIES, false)
 	silk_changed.emit(optical_silk_spools)
 	post_phone(LarderWing.HARVESTED)
@@ -12310,8 +12328,8 @@ func larder_harvest(player_id: String = "") -> String:
 
 ## Host: launches the one-time first export from the farm landing pad terminal (stage 6 -> 7).
 ## Pays LARDER_EXPORT_CREDITS (credits only, no zone XP) and sells any crops waiting in harvest_bin
-## in the same lump via sell_harvest_to_lin(). Logs the intrinsic silk standard chain and Odalys's
-## Project Sunsetting cancellation call.
+## via sell_harvest_to_lin(). Logs the intrinsic silk standard chain; the larder_export quest posts
+## Odalys's Project Sunsetting cancellation call.
 func larder_export(player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return LarderWing.HOST_ONLY
@@ -12321,13 +12339,17 @@ func larder_export(player_id: String = "") -> String:
 	var problem: String = LarderWing.export_problem(larder_state)
 	if problem != "":
 		return problem
-	if not harvest_bin.is_empty():
-		sell_harvest_to_lin(who)
+	# sell_harvest_to_lin never refuses (it returns the credits paid, 0 for an empty bin). The crops go
+	# through the normal sale path, so its own LIN log line and crop sale XP apply on top of the lump;
+	# the lump itself is credits only.
+	var crops_sold: int = sell_harvest_to_lin(who) if not harvest_bin.is_empty() else 0
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk with the crops on the same rocket; Kestrel signed the manifest (%s CR). Chain: %s." % [
-		SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
-	if not quest_state.has(QUEST_LARDER_EXPORT):
-		post_phone("ODALYS: %s" % QuestEngine.phone_line("npcs/odalys/quests/larder_export_done"))
+	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
+	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
+		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
 	larder_changed.emit()
+	# One source for Odalys's Sunsetting call: the larder_export quest's reward (gated on larder done,
+	# always true at stage 5+), which completes here.
+	update_quests()
 	return ""
