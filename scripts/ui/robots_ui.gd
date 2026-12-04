@@ -10,6 +10,9 @@ const AMBER: Color = Color("F5A623")
 const TEXT: Color = Color(0.85, 0.95, 0.88)
 const DIM: Color = Color(0.6, 0.68, 0.63)
 
+## The Loom uses the same card editor without the bay controls.
+var cards_only: bool = false
+
 var _funds: Label
 var _rows: VBoxContainer
 var _result: Label
@@ -28,7 +31,7 @@ func _ready() -> void:
 	# Centered in the area left of the phone, not the whole screen.
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.anchor_right = PHONE_LEFT_ANCHOR
+	center.anchor_right = 1.0 if cards_only else PHONE_LEFT_ANCHOR
 	center.offset_right = 0.0
 	add_child(center)
 	var panel := PanelContainer.new()
@@ -39,9 +42,10 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label("ROBOTS", TEAL, 30))
-	column.add_child(PlanBoardUI._label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
-	_funds = PlanBoardUI._label("", TEXT, 20)
-	column.add_child(_funds)
+	if not cards_only:
+		column.add_child(PlanBoardUI._label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
+		_funds = PlanBoardUI._label("", TEXT, 20)
+		column.add_child(_funds)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 420)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -103,11 +107,19 @@ func _on_robots_changed() -> void:
 
 
 func _refresh() -> void:
-	_funds.text = "You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
-		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()]
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	if cards_only:
+		for id: String in GameState.robots:
+			if GameState.robots[id]["state"] == "released":
+				_rows.add_child(PlanBoardUI._label(GameState.robot_display_name(id), TEAL, 20))
+				_add_card_rows(id)
+		if _rows.get_child_count() == 0:
+			_rows.add_child(PlanBoardUI._label("No released robots.", DIM, 18))
+		return
+	_funds.text = "You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
+		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()]
 	for frame: Dictionary in DataManager.get_records(&"robots", "frames"):
 		_rows.add_child(_order_row(frame))
 	for id: Variant in GameState.robots:

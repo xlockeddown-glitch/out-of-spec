@@ -116,6 +116,24 @@ func _ready() -> void:
 	console.position = Vector3(-5.6, 0, -2.4)
 	add_child(console)
 	console.clicked.connect(travel_ui.open)
+	var robots_ui := RobotsUI.new()
+	robots_ui.name = "LoomRobotsUI"
+	robots_ui.cards_only = true
+	$UI.add_child(robots_ui)
+	var loom_ui := LoomUI.new()
+	loom_ui.name = "LoomUI"
+	loom_ui.robots_ui = robots_ui
+	$UI.add_child(loom_ui)
+	var loom := LoomConsole.new()
+	loom.name = "LoomConsole"
+	loom.position = Vector3(-3.95, 0, -2.4)
+	add_child(loom)
+	loom.clicked.connect(func() -> void:
+		var note: String = GameState.lab_gate_note(LoomUI.GATE)
+		if note == "":
+			loom_ui.open()
+		else:
+			_toast("Loom " + note))
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))

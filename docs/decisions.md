@@ -3297,3 +3297,10 @@ The user's answers to the open Loom calls (`story.md` §3 Act III: "From the con
 - **Where:** it starts as a console in the lab (the dome interior). A phone version unlocks later, when the relay dish is in place.
 - **Contracts:** a calibration started from the panel counts as done by the player's own hand (`performed_by` the player, `programmed_by` ""), so it counts for contracts.
 - **Split:** 69a is the lab console with the rover roster, remote drive and robot task changes. 69b is multi-rover autopilot routes (the Orbital Silk-Spinner flare-day unlock). 69c is remote benches and the phone Loom behind the relay dish.
+
+## 2026-12-04: The Loom console (slice 69a)
+
+- The dome console opens at lab level 40 [PLACEHOLDER]. Its position next to Fast Travel and its desk and screen geometry are [PLACEHOLDER].
+- The rover roster shows zone, availability, driver and relay lag. Drive opens the available rover's scene. Guests can use the Loom for their own rover.
+- The Robots section opens the existing card editor with its host programming checks, including relay line of sight.
+- Co-op PROTOCOL stays at 76. There are no new commands or synced fields.
