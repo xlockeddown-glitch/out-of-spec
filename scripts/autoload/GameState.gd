@@ -945,7 +945,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_pad_problems", "force_haul_hub",
+	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
@@ -4572,12 +4572,9 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 	return ""
 
 
-## Test hook for a scene-less Outer Moons row.
-var force_haul_hub: bool = false
-
-
+## Whether the hub for a long haul to `place` can be landed at: the zone has a hub scene.
 func _haul_hub_ready(place: String) -> bool:
-	return (force_haul_hub and place == Shuttle.OUTER_MOONS) or (Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place)))
+	return Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place))
 
 
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
@@ -6192,8 +6189,10 @@ func _reset_moon_dose(player_id: String) -> void:
 	if FarmCommands.guest:
 		return
 	var reset: Array = DoseRules.shelter_reset(GameClock.elapsed_days)
-	if dose_state.get(player_id) != reset:
-		dose_state[player_id] = reset
+	var held: Variant = dose_state.get(player_id)
+	dose_state[player_id] = reset
+	# Announce only a real change of the dose; a repeat report at an already-clear dose is quiet.
+	if not held is Array or float((held as Array)[0]) != float(reset[0]):
 		dose_changed.emit()
 
 

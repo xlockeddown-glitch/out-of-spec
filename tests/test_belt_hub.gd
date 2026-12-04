@@ -61,8 +61,6 @@ func test_the_belt_books_without_the_hook() -> String:
 	if at < 0.0:
 		_done(gs)
 		return "No open day found."
-	if gs.force_haul_hub:
-		problems.append("The hook is off by default")
 	var problem: String = _book(gs, at)
 	if problem != "":
 		problems.append("The belt is refused with no hook: %s" % problem)

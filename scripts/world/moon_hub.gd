@@ -63,8 +63,9 @@ func _on_shelter() -> void:
 		return
 	var dose: float = shelter_reading()
 	if dose > 0.0:
-		# An accepted depth-zero report clears dose on the host. Its synced state can
-		# arrive after the reply, so use the confirmed reset for this reading.
+		# An accepted depth-zero report always clears dose on the host (_set_place runs on
+		# every accepted report, even at an unchanged place). A guest's synced state can
+		# arrive after the reply, so the reading is the confirmed reset, not a guess.
 		_busy = true
 		var problem: String = await FarmCommands.request(&"report_place", [_moon(), 0])
 		_busy = false
