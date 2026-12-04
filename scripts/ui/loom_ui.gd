@@ -5,6 +5,8 @@ extends Control
 const GATE: String = "loom"
 
 var robots_ui: RobotsUI
+## Set while the card editor was opened from here and not yet closed.
+var _returning: bool = false
 var _rows: VBoxContainer
 var _close_button: Button
 var _robots_button: Button
@@ -42,6 +44,7 @@ func _ready() -> void:
 
 
 func open() -> void:
+	_returning = false
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -147,9 +150,20 @@ static func drive_path(id: String, zone: String) -> String:
 	return SceneSwitcher.scene_for_zone(zone)
 
 
+func _on_robots_closed() -> void:
+	if _returning:
+		open()
+
+
+func _on_robots_hidden() -> void:
+	_returning = false
+
+
 func _open_robots() -> void:
 	hide()
-	# Closing the card editor comes back to the Loom.
-	if not robots_ui.hidden.is_connected(open):
-		robots_ui.hidden.connect(open, CONNECT_ONE_SHOT)
+	# Closing the card editor (by the player) comes back to the Loom.
+	_returning = true
+	if not robots_ui.closed.is_connected(_on_robots_closed):
+		robots_ui.closed.connect(_on_robots_closed)
+		robots_ui.hidden.connect(_on_robots_hidden)
 	robots_ui.open()

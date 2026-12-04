@@ -13,6 +13,10 @@ const DIM: Color = Color(0.6, 0.68, 0.63)
 ## The Loom uses the same card editor without the bay controls.
 var cards_only: bool = false
 
+## Emitted, just before the view hides, only when the player closes it
+## (the CLOSE button or ui_cancel); not when it is hidden any other way.
+signal closed
+
 var _funds: Label
 var _rows: VBoxContainer
 var _result: Label
@@ -77,6 +81,7 @@ func _close() -> void:
 		_keyboard.close()
 	_keyboard_field = null
 	_keyboard_robot_id = ""
+	closed.emit()
 	hide()
 
 

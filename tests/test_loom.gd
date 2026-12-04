@@ -148,8 +148,16 @@ func test_disable_reasons_and_focus() -> String:
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[own].disabled or loom._drive_buttons[field].disabled):
 		problem = "Only the driven own rover should be disabled."
-	if problem == "" and not loom._drive_buttons[field].has_focus() and not loom._robots_button.has_focus():
-		problem = "Focus should leave the Drive button that became disabled."
+	if problem == "" and not loom._robots_button.has_focus():
+		problem = "Focus should hand off to Program Robots when the focused Drive is disabled."
+	if problem == "":
+		loom._drive_buttons[field].grab_focus()
+		CoopRovers._drivers[field] = ["other_player", Time.get_ticks_msec() + CoopRovers.HOLD_MS]
+		loom._refresh()
+		if not loom._robots_button.has_focus():
+			problem = "A focused Drive button that becomes disabled should hand focus to Program Robots."
+		CoopRovers._drivers.erase(field)
+		loom._refresh()
 	CoopRovers._drivers.clear()
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.0) + 0.001
 	loom._refresh()
@@ -160,10 +168,20 @@ func test_disable_reasons_and_focus() -> String:
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[own].disabled or not loom._status_labels[own].text.contains("A scene change is in progress.")):
 		problem = "A pending scene change should disable Drive with its reason."
-	if problem == "" and not loom._robots_button.has_focus():
-		problem = "With every Drive disabled, focus should fall back to Program Robots."
-	SceneSwitcher._airlock_pending = false
 	loom.open()
+	if problem == "" and not loom._robots_button.has_focus():
+		problem = "Opening with every Drive disabled should focus Program Robots."
+	SceneSwitcher._airlock_pending = false
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	var saved_lent: bool = GameState.rover_lent
+	var saved_from: String = GameState.rover_lent_from
+	GameState.rover_lent = true
+	GameState.rover_lent_from = ""
+	loom._refresh()
+	if problem == "" and (GameState.lent_rover() != own or not loom._drive_buttons[own].disabled or not loom._status_labels[own].text.contains("Rover is away.")):
+		problem = "A lent own rover should have a disabled Drive button and a reason."
+	GameState.rover_lent = saved_lent
+	GameState.rover_lent_from = saved_from
 	loom.free()
 	SceneSwitcher._airlock_pending = saved_pending
 	FarmCommands.guest = saved_guest
@@ -174,37 +192,68 @@ func test_disable_reasons_and_focus() -> String:
 
 
 func test_cards_only_rows() -> String:
-	var saved_robots: Dictionary = GameState.robots.duplicate(true)
+	var saved_robots: Dictionary = GameState.robots
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var robots := RobotsUI.new()
 	robots.cards_only = true
 	tree.root.add_child(robots)
 	GameState.robots = {
-		"loom_ready": {"state": "released", "name": "Ready One", "cards": []},
+		"loom_ready": {"state": "released", "name": "Ready One", "cards": [
+			{"job": GameState.JOB_WATER, "trigger": "clock", "hour": 6, "every_days": 1}]},
 		"loom_new": {"state": "commissioning", "name": "Unreleased Two", "cards": []},
 	}
 	robots.open()
 	var problem: String = ""
 	var labels: Array[String] = []
+	var ready_rows: int = 0
 	for row: Node in robots._rows.get_children():
 		if row is Label:
 			labels.append((row as Label).text)
 		elif row is Button:
-			if str((row as Button).get_meta(&"row", "")).begins_with("loom_new"):
+			var id: String = str((row as Button).get_meta(&"row", ""))
+			if id.begins_with("loom_new"):
 				problem = "An unreleased robot should have no card rows."
+			elif id.begins_with("loom_ready"):
+				ready_rows += 1
 	if problem == "" and not labels.has("Ready One"):
 		problem = "The released robot should be listed."
 	if problem == "" and (labels.has("Unreleased Two") or labels.has("No released robots.")):
 		problem = "Only released robots should be listed."
-	if problem == "" and robots._funds != null:
-		problem = "Cards-only mode should have no funds label."
+	if problem == "" and (ready_rows == 0 or robots._funds != null):
+		problem = "The released robot should have card rows and there should be no funds label."
 	if problem == "":
-		for row: Node in robots._rows.get_children():
-			if row is Button and str((row as Button).get_meta(&"row", "")).begins_with("loom_ready") == false:
-				problem = "Card rows should all belong to the released robot (no order rows)."
-	GameState.robots_changed.emit()
-	if problem == "" and not robots.visible:
-		problem = "A robots change should leave the editor open."
+		var first: Node = robots._rows.get_child(1)
+		GameState.robots_changed.emit()
+		if first.is_inside_tree() and not first.is_queued_for_deletion():
+			problem = "A robots change should rebuild the rows."
+		elif not robots.visible or robots.get_viewport().gui_get_focus_owner() == null:
+			problem = "A robots change should keep the editor open with focus restored."
 	robots.free()
 	GameState.robots = saved_robots
+	GameState.robots_changed.emit()
+	return problem
+
+
+func test_close_returns_to_loom_only_on_user_close() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var dome: Node = DOME.instantiate()
+	tree.root.add_child(dome)
+	var loom: LoomUI = dome.get_node("UI/LoomUI") as LoomUI
+	var robots: RobotsUI = dome.get_node("UI/LoomRobotsUI") as RobotsUI
+	var problem: String = ""
+	loom.open()
+	loom._robots_button.pressed.emit()
+	robots._close_button.pressed.emit()
+	if not loom.visible or robots.visible or not (loom._drive_buttons.values().any(func(b: Button) -> bool: return b.has_focus()) or loom._robots_button.has_focus()):
+		problem = "Closing the card editor should return to a visible, focused Loom."
+	loom.hide()
+	loom.open()
+	loom._robots_button.pressed.emit()
+	robots.hide()
+	if problem == "" and loom.visible:
+		problem = "Hiding the card editor another way should not reopen the Loom."
+	robots.closed.emit()
+	if problem == "" and loom.visible:
+		problem = "A later close must not return after an unrelated hide."
+	dome.free()
 	return problem
