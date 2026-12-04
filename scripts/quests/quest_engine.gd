@@ -363,6 +363,10 @@ static func daily_done(farm: Node, player_id: String) -> bool:
 ## (`owner` is then that player, and `present` that player alone).
 static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String], offers: bool, owner: String, played: Dictionary = {}) -> bool:
 	var id: String = str(quest["id"])
+	# A repeatable quest (a farm quest with "repeatable": true) is given again on a morning after it was
+	# paid: the old entry goes and the offer starts afresh, its counters counting from the new day.
+	if offers and owner == "" and state.has(id) and bool(quest.get("repeatable", false)) 			and int((state[id] as Dictionary).get("done", -1)) >= 0 			and int((state[id] as Dictionary)["done"]) < GameClock.get_day_index() 			and is_offered(farm, quest, present, owner):
+		state.erase(id)
 	var is_new: bool = not state.has(id)
 	if is_new:
 		if not offers:

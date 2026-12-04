@@ -83,6 +83,13 @@ func _build_depth() -> void:
 	if local_depth < MoonDepth.MAX_DEPTH:
 		_add_target("HatchDown", MoonDepth.HATCH_DOWN_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1))
+	if local_depth == MoonDepth.LIFT_DEPTH:
+		_add_target("Lift", MoonDepth.LIFT_AT + Vector3(0.0, 0.5, 0.0), Vector3(1.6, 1.0, 1.6), HATCH_COLOUR,
+			Shuttle.text("moon_lift_hint") % [SP811.integer(MoonDepth.lift_cost().x), SP811.integer(MoonDepth.lift_cost().y)], _repair_lift)
+	if local_depth == MoonDepth.WINDOW_DEPTH:
+		# The sealed window onto the ocean: a view and nothing to take [PLACEHOLDER boxes].
+		_add_target("Window", MoonDepth.WINDOW_AT + Vector3(0.0, 1.0, 0.0), Vector3(4.0, 2.0, 0.3), Color(0.05, 0.2, 0.35),
+			Shuttle.text("moon_window_text"), _look_through_window)
 	for find: Dictionary in layout["finds"]:
 		var id: String = find["id"]
 		var at: Vector3 = find["at"]
@@ -145,6 +152,22 @@ func _move(depth: int) -> void:
 	local_depth = depth
 	walker.position = _arrival()
 	_build_depth()
+
+
+func _repair_lift() -> void:
+	if _busy or _leaving or not _near_at(MoonDepth.LIFT_AT):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"repair_lift", [])
+	_busy = false
+	if is_inside_tree() and not _leaving:
+		_toast(problem if problem != "" else Shuttle.text("moon_lift_done"))
+
+
+func _look_through_window() -> void:
+	if not _near_at(MoonDepth.WINDOW_AT):
+		return
+	_toast(Shuttle.text("moon_window_text"))
 
 
 func _take(id: String, at: Vector3, foot: Vector3) -> void:

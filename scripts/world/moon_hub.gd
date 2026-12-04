@@ -144,3 +144,21 @@ func _on_shelter() -> void:
 		var now: float = GameClock.elapsed_days
 		dose = DoseRules.reading(DoseRules.shelter_reset(now), now, 0, true)
 	_toast(Shuttle.text("moon_shelter_reading") % SP811.integer(roundi(dose)))
+	_log_badge()
+
+
+## The dose badge job (slice 59): the badge carried up from the depths is read here and logged against
+## the shelter's reference. The host answers; a visit with nothing on the badge says nothing more.
+func _log_badge() -> void:
+	if not GameState.quest_state.has(GameState.DOSE_QUEST):
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"log_dose_badge", [])
+	_busy = false
+	if not is_inside_tree():
+		return
+	var result: Dictionary = answer if answer is Dictionary else {}
+	if bool(result.get("accepted", false)):
+		_toast(Shuttle.text("moon_badge_ok") % [SP811.number(float(result.get("reading", 0.0)), 1), SP811.number(float(result.get("reference", 0.0)), 1)])
+	elif result.get("reason", "") != Shuttle.text("moon_badge_none"):
+		_toast(str(result.get("reason", Shuttle.text("moon_badge_wrong"))))

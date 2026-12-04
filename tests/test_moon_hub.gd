@@ -28,7 +28,7 @@ func _farm() -> GameStateScript:
 ## refuses the host's clock while the host is at Frostline: the protocol is 69, one past
 ## the belt claims' 66.
 func test_the_protocol_is_67() -> String:
-	return "" if CoopSession.PROTOCOL == 71 else "PROTOCOL is %d, not 71." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 72 else "PROTOCOL is %d, not 72." % CoopSession.PROTOCOL
 
 
 func test_booking_opens_the_camp_and_saves_the_visit() -> String:

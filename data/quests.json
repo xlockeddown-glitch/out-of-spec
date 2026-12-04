@@ -566,6 +566,28 @@
           "check": "counter", "counter": "weigh_belt_sample", "at_least": 3 }
       ],
       "rewards": { "credits": 150, "lab_xp": 200, "phone": "npcs/oirm/quests/belt_balance_job_done" }
+    },
+    {
+      "id": "core_for_the_lab", "kind": "lab", "giver": "oirm", "title": "Core for the Lab", "scope": "farm", "zone": "outer_moons", "repeatable": true,
+      "gates": {},
+      "offer": { "when": "counter", "counter": "reached_outer_moons", "at_least": 1 },
+      "offer_line": "npcs/oirm/quests/core_for_the_lab_offer",
+      "steps": [
+        { "id": "take_core", "text": "Bring up a sealed ice core from depth 4 or lower on the Outer Moons.",
+          "check": "counter", "counter": "take_moon_core", "at_least": 1 }
+      ],
+      "rewards": { "credits": 120, "lab_xp": 150, "phone": "npcs/oirm/quests/core_for_the_lab_done" }
+    },
+    {
+      "id": "count_the_dose", "kind": "lab", "giver": "oirm", "title": "Count the Dose", "scope": "farm", "zone": "outer_moons", "repeatable": true,
+      "gates": {},
+      "offer": { "when": "counter", "counter": "reached_outer_moons", "at_least": 1 },
+      "offer_line": "npcs/oirm/quests/count_the_dose_offer",
+      "steps": [
+        { "id": "log_badge", "text": "Carry the dose badge down, read it at the shelter and log it against the shelter's reference.",
+          "check": "counter", "counter": "log_dose_badge", "at_least": 1 }
+      ],
+      "rewards": { "credits": 100, "lab_xp": 150, "phone": "npcs/oirm/quests/count_the_dose_done" }
     }
   ],
   "keepsakes": [
