@@ -1994,7 +1994,7 @@ func bench_problem(instrument_id: String, performed_by: String = "") -> String:
 	var place: String = place_of(who)
 	if Shuttle.is_moon(place) or Shuttle.is_long_haul(place):
 		return FarmCommands.MOON_REFUSAL
-	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", performed_by)
+	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", who)
 	if GameClock.waits_within(minutes / 1440.0):
 		return NO_TIME_TONIGHT
 	return str(_calibration_refusal(instrument_id, who, false).get("reason", ""))
@@ -9557,7 +9557,7 @@ func phone_loom_problem() -> String:
 	if gate != "":
 		return gate
 	if not gossamer_link_unlocked():
-		return "needs The Gossamer Link (relay dish)"
+		return "needs The Gossamer Link, the relay dish"
 	return ""
 
 

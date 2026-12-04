@@ -197,7 +197,7 @@ func _drive_problem(id: String, who: String) -> String:
 		return "Already here."
 	# Driving leaves through the dome airlock: from the farm or a zone (the phone Loom)
 	# there is no airlock to take, so the trip home and out again is not skipped.
-	if here != SceneSwitcher.DOME_SCENE and here != "" and not ZonePresence.for_scene(here).is_empty():
+	if here != SceneSwitcher.DOME_SCENE and here != "":
 		return "Drive from the dome console."
 	return ""
 
@@ -304,8 +304,11 @@ func _calibrate(id: String) -> void:
 		_bench_note.text = problem
 		return
 	_bench_note.text = ""
+	# The visit is for the listed instruments only: no job rows from the Loom.
+	bench_ui.instruments_only = true
 	bench_ui.open(id)
 	if not bench_ui.visible:
+		bench_ui.instruments_only = false
 		return
 	# Only now the Loom steps aside, and comes back when this bench visit closes.
 	hide()
@@ -315,6 +318,8 @@ func _calibrate(id: String) -> void:
 
 
 func _on_bench_closed() -> void:
+	if bench_ui != null:
+		bench_ui.instruments_only = false
 	if _returning and is_inside_tree():
 		open()
 

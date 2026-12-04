@@ -142,7 +142,7 @@ func test_disable_reasons_and_focus() -> String:
 	var field: String = GameState.TUNNEL_ROVER
 	var problem: String = ""
 	loom.open()
-	if not loom._drive_buttons[own].has_focus():
+	if not loom._drive_buttons[own].has_focus() or loom._drive_buttons[own].disabled:
 		problem = "Focus should start on the first enabled Drive button."
 	CoopRovers._drivers[own] = ["other_player", Time.get_ticks_msec() + CoopRovers.HOLD_MS]
 	loom._refresh()
@@ -183,15 +183,22 @@ func test_disable_reasons_and_focus() -> String:
 			break
 	if problem == "" and (first_bench == null or not first_bench.has_focus()):
 		problem = "Opening with every Drive disabled should focus the first enabled bench button."
-	# With every bench disabled as well, Program Robots.
-	var saved_owned: Dictionary = GameState.owned_standards.duplicate()
-	GameState.owned_standards.clear()
+	# With every bench disabled as well (past 06:00 with friends in), Program Robots.
+	var saved_players: Array[String] = []
+	saved_players.assign(CoopSession.players)
+	var saved_waits: bool = GameClock.morning_waits
+	CoopSession.players.assign([GameState.local_player_id, "loom_friend"])
+	GameClock.morning_waits = true
+	GameClock.elapsed_days = 0.99
 	loom.get_viewport().gui_release_focus()
 	loom.open()
+	var listed: bool = not loom._bench_buttons.is_empty()
 	var all_off: bool = loom._bench_buttons.values().all(func(b: Button) -> bool: return b.disabled)
 	var robots_focused: bool = loom._robots_button.has_focus()
-	GameState.owned_standards = saved_owned
-	if problem == "" and not (all_off and robots_focused):
+	CoopSession.players.assign(saved_players)
+	GameClock.morning_waits = saved_waits
+	GameClock.elapsed_days = 0.5
+	if problem == "" and not (listed and all_off and robots_focused):
 		problem = "Opening with every Drive and bench disabled should focus Program Robots."
 	SceneSwitcher._airlock_pending = false
 	var saved_lent: bool = GameState.rover_lent

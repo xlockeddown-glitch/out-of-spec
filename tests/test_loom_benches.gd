@@ -97,6 +97,11 @@ func _calibrate_through_bench(loom: LoomUI, bench: CalBenchUI, id: String) -> St
 	loom._calibrate(id)
 	if loom.visible or not bench.visible or bench._current_id != id:
 		return "The Loom must hand %s to the bench and step aside." % id
+	if not bench._instrument_option.has_focus():
+		return "The bench must keep the focus it took when the Loom steps aside."
+	for listed: String in bench._ids:
+		if listed.begins_with(CalBenchUI.JOB_PREFIX):
+			return "A bench visit from the Loom must list no job rows."
 	await bench._on_calibrate_pressed()
 	bench.close()
 	if bench.visible or not loom.visible:
@@ -193,12 +198,12 @@ func _body_rows_in_place() -> String:
 		GameState.owned_standards[extra] = 0
 		GameState.upgrades_changed.emit()
 		var rebuilt: Button = loom._bench_buttons[GameState.HYGROMETER_ID]
-		if loom._bench_buttons.keys() != LoomUI.bench_instrument_ids():
-			problem = "The rows must follow the instrument list."
+		if loom._bench_buttons.keys() != LoomUI.bench_instrument_ids() or not loom._bench_buttons.has(extra):
+			problem = "The rows must follow the instrument list, including the new standard %s." % extra
+		elif rebuilt == row or row.is_inside_tree():
+			problem = "A changed instrument list must rebuild the rows."
 		elif not rebuilt.has_focus():
 			problem = "Focus must come back to the same instrument's row after a rebuild."
-	# A signal that carries a record reaches the Loom without a failed call.
-	GameState.calibration_recorded.emit({})
 	_free_all(made)
 	return problem
 
@@ -308,6 +313,17 @@ func _body_parity(saved: Dictionary) -> String:
 		CoopSession.players.assign([HOST, GUEST])
 		GameClock.morning_waits = true
 		GameClock.elapsed_days = 10.99 })
+	cases.append({ "name": "past 06:00 with the standard at OIRM", "id": hygro, "setup": func() -> void:
+		GameState.at_oirm[standard_id] = 99
+		CoopSession.players.assign([HOST, GUEST])
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = 10.99 })
+	cases.append({ "name": "on a moon, past 06:00, standard at OIRM", "id": hygro, "setup": func() -> void:
+		GameState.at_oirm[standard_id] = 99
+		CoopSession.players.assign([HOST, GUEST])
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = 10.99
+		GameState.player_places[HOST] = [Shuttle.PHOBOS, 0] })
 	cases.append({ "name": "on a moon", "id": hygro, "setup": func() -> void: GameState.player_places[HOST] = [Shuttle.PHOBOS, 0] })
 	for one: Dictionary in cases:
 		var held: Dictionary = SaveGame.snapshot()
@@ -348,10 +364,14 @@ func _body_parity(saved: Dictionary) -> String:
 func test_no_refusal_when_the_bench_would_accept() -> String:
 	var saved: Dictionary = _pin()
 	var shown: String = GameState.bench_problem(GameState.HYGROMETER_ID, HOST)
+	var log_before: int = GameState.cal_log.size()
 	var host: String = _host_reason(GameState.HYGROMETER_ID, HOST)
+	var logged: int = GameState.cal_log.size() - log_before
 	var back: String = _unpin(saved)
 	if shown != "" or host != "":
 		return "A pinned, in-service hygrometer should have no refusal: '%s' / '%s'." % [shown, host]
+	if logged != 1:
+		return "The host should have calibrated (one cal_log row), not just answered with no reason (%d rows)." % logged
 	return back
 
 
@@ -409,6 +429,13 @@ func _body_visits() -> String:
 			bench.close()
 		if not loom.visible or loom._returning:
 			problem = "Each CALIBRATE visit must return to the Loom once, leaving nothing pending."
+	if problem == "":
+		# After Loom visits, a physical open and close still must not bring the Loom back.
+		loom.hide()
+		bench.open(GameState.HYGROMETER_ID)
+		bench.close()
+		if loom.visible or bench.instruments_only:
+			problem = "A physical bench visit after Loom visits must not reopen the Loom or keep the instruments-only mode."
 	_free_all([bench, loom])
 	return problem
 
@@ -467,6 +494,11 @@ func _body_drive() -> String:
 	var own: String = GameState.rover_for(HOST)
 	var swaps: Array[String] = []
 	SceneSwitcher.swap_hook = func(path: String) -> void: swaps.append(path)
+	var saved_pending: bool = SceneSwitcher._airlock_pending
+	var saved_travel: bool = FastTravel.pending
+	var saved_drivers: Dictionary = CoopRovers._drivers.duplicate()
+	var saved_zone: String = GameState.rover_zone
+	CoopRovers._drivers.clear()
 	var problem: String = ""
 	# On the farm: already there.
 	SceneSwitcher.fake_scene_path = SceneSwitcher.FARM_SCENE
@@ -481,6 +513,19 @@ func _body_drive() -> String:
 	loom._drive(own)
 	if problem == "" and not swaps.is_empty():
 		problem = "Pressing Drive outside the dome must not change scene."
+	# On the farm and in a zone the field rover (parked in a zone) is off too, for every rover.
+	var field: String = GameState.TUNNEL_ROVER
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	GameClock.elapsed_days = 10.5
+	for scene_path: String in [SceneSwitcher.FARM_SCENE, SceneSwitcher.scene_for_zone(MineDepth.ZONE)]:
+		SceneSwitcher.fake_scene_path = scene_path
+		loom._refresh()
+		if problem == "" and (not loom._rover_ids().has(field) or not loom._drive_buttons[field].disabled or not loom._status_labels[field].text.contains("Drive from the dome console.")):
+			problem = "The field rover's Drive must be off with the dome reason in %s." % scene_path
+		loom._drive(field)
+		if problem == "" and not swaps.is_empty():
+			problem = "Pressing the field rover's Drive in %s must not change scene." % scene_path
+	GameClock.elapsed_days = 10.0
 	# In the dome: enabled, and pressing it airlocks out to the farm.
 	SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
 	loom._refresh()
@@ -491,6 +536,10 @@ func _body_drive() -> String:
 		if swaps != [SceneSwitcher.FARM_SCENE]:
 			problem = "Drive from the dome should airlock to the farm: %s." % [swaps]
 	loom.free()
+	SceneSwitcher._airlock_pending = saved_pending
+	FastTravel.pending = saved_travel
+	CoopRovers._drivers = saved_drivers
+	GameState.rover_zone = saved_zone
 	return problem
 
 
@@ -508,9 +557,15 @@ func test_scenes_wire_the_phone_loom() -> String:
 			problem = "%s must have a LoomUI with a bench and a card editor beside the phone." % root.name
 		else:
 			GameState.quest_state[GameState.GOSSAMER_QUEST_ID] = { "done": 10, "steps_done": ["seat_silk", "calibrate_dish"] }
+			GameState.lab_gates_kept.clear()
 			GameState.lab_xp = 0
 			hud.loom_pressed.emit()
 			var locked_open: bool = loom.visible
+			GameState.lab_xp = GameState.xp_for_level(48)
+			GameState.quest_state.erase(GameState.GOSSAMER_QUEST_ID)
+			hud.loom_pressed.emit()
+			var dish_locked_open: bool = loom.visible
+			GameState.quest_state[GameState.GOSSAMER_QUEST_ID] = { "done": 10, "steps_done": ["seat_silk", "calibrate_dish"] }
 			GameState.lab_xp = GameState.xp_for_level(48)
 			hud.loom_pressed.emit()
 			var unlocked_open: bool = loom.visible
@@ -521,7 +576,7 @@ func test_scenes_wire_the_phone_loom() -> String:
 			hud.loom_pressed.emit()
 			var blocked_open: bool = loom.visible
 			blocker.free()
-			if locked_open or not unlocked_open or blocked_open:
+			if locked_open or dish_locked_open or not unlocked_open or blocked_open:
 				problem = "%s: the phone Loom should open only when unlocked and no other panel is up." % root.name
 		root.free()
 		if problem != "":
