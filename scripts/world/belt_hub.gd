@@ -16,7 +16,7 @@ extends PhobosHub
 ## The place this hub is.
 const BELT: String = "asteroid_belt"
 
-## Where the parts stand: name -> position. The camp is Camp.position(BELT).
+## Where the parts stand: name -> position. The camp is Camp.position(_moon()).
 const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Console": Vector3(-6.0, 0.0, 3.0),
 	"Board": Vector3(-3.0, 0.0, -8.6),
@@ -76,13 +76,13 @@ func _board_painted() -> String:
 
 ## The notice, then when the flight home lands for the local player, read fresh at each click.
 func _board_text() -> String:
-	return "%s %s" % [Shuttle.text("belt_board_notice"), return_line()]
+	return "%s %s" % [_board_painted(), return_line()]
 
 
 ## When this player's flight home lands (their row's end), or that none is booked.
-static func return_line() -> String:
+func return_line() -> String:
 	var trip: Variant = GameState.shuttle_trips.get(GameState.local_player_id)
-	if not trip is Dictionary or str((trip as Dictionary).get("moon", "")) != BELT:
+	if not trip is Dictionary or str((trip as Dictionary).get("moon", "")) != _moon():
 		return Shuttle.text("belt_board_none")
 	var ends: float = float((trip as Dictionary).get("ends_at", 0.0))
 	return Shuttle.text("belt_board_return") % [SP811.integer(floori(ends) + 1), Shuttle.clock_text(ends)]
@@ -116,8 +116,8 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), DECK_ROCK))
-	add_child(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), DECK_PLATE))
+	add_child(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color()))
+	add_child(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color()))
 	_build_rim()
 	_build_drifters()
 	_build_dock()
@@ -128,6 +128,18 @@ func _build_world() -> void:
 	console_click.clicked.connect(_on_console)
 	board_click.clicked.connect(_on_board)
 	dock_click.clicked.connect(_on_dock)
+	_build_hatch()
+	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
+	add_child(CampProps.new(_moon()))
+	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
+	camp_click.name = "CampClick"
+	camp_click.clicked.connect(_on_camp)
+	GameState.camps_changed.connect(_refresh_camp_hint)
+	_refresh_camp_hint()
+
+
+## The belt's claim hatch (slice 51). The Outer Moons hub has no depths yet and leaves it out.
+func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
 	add_child(_part("ClaimHatch", hatch_at, hatch_size, HAB, true))
@@ -139,13 +151,6 @@ func _build_world() -> void:
 		if _leaving:
 			ZonePresence.discard_hub_report()  # off to the claim: the claim says where the player is
 		hatch_pending = false)
-	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
-	add_child(CampProps.new(BELT))
-	camp_click = _clickable(Clickable.new(), Camp.position(BELT) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
-	camp_click.name = "CampClick"
-	camp_click.clicked.connect(_on_camp)
-	GameState.camps_changed.connect(_refresh_camp_hint)
-	_refresh_camp_hint()
 
 
 func _build_walker() -> void:
@@ -178,7 +183,7 @@ func _build_drifters() -> void:
 
 ## The dock: a landing square, the parked long-haul shuttle (solid boxes) and its gantry.
 func _build_dock() -> void:
-	var at: Vector3 = BELT_SPOTS["Dock"]
+	var at: Vector3 = _spots()["Dock"]
 	add_child(_part("DockPad", at + Vector3(0.0, 0.05, 0.0), Vector3(13.0, 0.1, 7.0), DECK_ROCK_DARK))
 	add_child(_part("ShuttleBody", at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.2, 3.6), HULL, true))
 	add_child(_part("ShuttleCockpit", at + Vector3(-5.2, 1.9, 0.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
@@ -231,7 +236,7 @@ func _refresh_camp_hint() -> void:
 	if camp_click == null:
 		return
 	_hint_asleep = CoopBeds.in_bed.has(GameState.local_player_id)
-	if not GameState.camps_open.has(BELT):
+	if not GameState.camps_open.has(_moon()):
 		camp_click.hint = Shuttle.text("camp_shut_hint")
 	else:
 		camp_click.hint = Shuttle.text("camp_hint_up" if _hint_asleep else "camp_hint")
@@ -241,9 +246,9 @@ func _refresh_camp_hint() -> void:
 ## walker stands, so the reach is checked here; the host decides the rest (a long haul, an
 ## open camp, a night's supplies). The nights pass in bed and the return morning ends the trip.
 func _on_camp() -> void:
-	if _busy or not GameState.camps_open.has(BELT):
+	if _busy or not GameState.camps_open.has(_moon()):
 		return
-	if not Camp.near(BELT, walker.global_position):
+	if not Camp.near(_moon(), walker.global_position):
 		_toast(Shuttle.text("camp_far_text"))
 		return
 	var asleep: bool = CoopBeds.in_bed.has(GameState.local_player_id)
@@ -283,3 +288,11 @@ func _on_hatch() -> void:
 		change_scene.call(BeltClaim.SCENE_PATH)
 	else:
 		SceneSwitcher.go_to(BeltClaim.SCENE_PATH)
+
+
+func _deck_color() -> Color:
+	return DECK_ROCK
+
+
+func _plate_color() -> Color:
+	return DECK_PLATE

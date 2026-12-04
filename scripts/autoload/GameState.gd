@@ -953,7 +953,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_pad_problems", "force_haul_hub",
+	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
@@ -2173,7 +2173,10 @@ func _go_to_moon_camp_bed(player_id: String, moon: String) -> String:
 		# The job's next step is open before the night is counted (a count is kept from
 		# the step opening).
 		update_quests([], false)
-	return _camp_night(player_id, Camp.EXPEDITION_NIGHT_COUNT, paid)
+	var problem: String = _camp_night(player_id, Camp.EXPEDITION_NIGHT_COUNT, paid)
+	if problem == "" and moon == Shuttle.OUTER_MOONS:
+		_reset_moon_dose(player_id)
+	return problem
 
 
 ## `scene_path` is the hub, at its first depth, of a zone whose camp the farm has opened:
@@ -4587,12 +4590,8 @@ func book_expedition(moon: String, party_ids: Array, shown_total: int, player_id
 
 
 ## Whether the hub for a long haul to `place` can be landed at: the zone has a hub scene.
-## Tests set `force_haul_hub` to drive the success path while no hub exists.
-var force_haul_hub: bool = false
-
-
 func _haul_hub_ready(place: String) -> bool:
-	return force_haul_hub or (Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place)))
+	return Shuttle.is_long_haul(place) and ZoneData.is_playable(StringName(place))
 
 
 ## Host: books a long haul to `place` (the belt or the outer moons) for the party at the pad's
@@ -6203,6 +6202,20 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
+	if place == Shuttle.OUTER_MOONS and depth == 0:
+		_reset_moon_dose(player_id)
+
+
+## The shielded hub and camp clear a traveller's dose on the host.
+func _reset_moon_dose(player_id: String) -> void:
+	if FarmCommands.guest:
+		return
+	var reset: Array = DoseRules.shelter_reset(GameClock.elapsed_days)
+	# Announce whenever the stored state changes (the stamp too: guests copy the whole
+	# state through FarmSync on this signal); a repeat at the same instant is quiet.
+	if dose_state.get(player_id) != reset:
+		dose_state[player_id] = reset
+		dose_changed.emit()
 
 
 ## Host: a player's cold stamp follows where they are. Coming into the caves stamps now (and

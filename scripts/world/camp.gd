@@ -22,6 +22,7 @@ const CELLS: Dictionary[String, Vector2i] = {
 const MOON_SPOTS: Dictionary[String, Vector3] = {
 	"deimos": Vector3(6.0, 0.0, 8.0),
 	"asteroid_belt": Vector3(7.0, 0.0, -2.0),
+	"outer_moons": Vector3(7.0, 0.0, -2.0),  # [PLACEHOLDER]
 }
 ## A walker is this near a moon camp (m) to use it [PLACEHOLDER]. The host cannot know a
 ## moon walker's position, so the hub checks this on the screen, as it does the console.

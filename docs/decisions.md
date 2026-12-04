@@ -20,6 +20,17 @@ Slice 51 (belt and outer moons design §10 item 5 and §§4.2–4.4, 4.7, 7–8)
 
 Merging `main` (with #320, the dose and wear rules) into `feat/long-haul-rules`. Both sides took `CoopSession.PROTOCOL` 64, so the merge is **65** and every test pin moved with it. `GameState`'s saved-field list keeps both new fields (`audit_held_day` and `dose_state`). The zone presence tests now use `outer_moons` as the zone with no hub, since the belt has one.
 
+## 2026-12-02: Frostline Base, the Outer Moons hub (feat/outer-moons-hub)
+
+Slice 56 of the belt and outer moons design. All new geometry, colors, sizes, UI dimensions, and player-facing wording in this entry and the hub data are [PLACEHOLDER].
+
+- Frostline Base shares the Belt's box-built dock, notice board, expedition camp, and paid recovery console. The shelter is a walk-in shielded bay with a dose readout. The ice deck and open roof keep the walker visible.
+- The pad terminal draws a section per playable long haul, with its own price, return plan, and lab sitter warning. The scroll area keeps both bookings reachable. Outer Moons bookings, reconnects, and return mornings use the existing shuttle and scene routing. The fast-travel exclusion and moon-only free return and recall still apply.
+- The scene-less booking hook (`force_haul_hub`) is removed: no row lacks a hub scene now, and the no-hub tests patch the zone data instead.
+- The depth-0 reset (a shelter click sends `report_place(outer_moons, 0)`, and any accepted depth-0 report clears the dose) becomes a shelter-only command in slice 58, once depths exist and a report at depth 0 could otherwise be a free reset. Loading a save or a guest reconnecting while at the hub also re-clears the dose, so slice 58 must gate those the same way. Until then only a traveller booked for that very place can send the report: `report_place` refuses an away place unless the trip's moon is that place.
+- The host resets dose with `DoseRules` at Outer Moons hub arrival, at camp sleep, and when the shelter requests a reset through the existing depth-zero place report. The shelter reads at the shielded hub rate. Depth exposure and instrument wear are future slices.
+- `camps_open` and `reached_outer_moons` use the existing saved and synced camp and action-count fields. `dose_state` uses its existing validator, new-farm reset, and FarmSync updates. **Protocol 66 -> 67.** The places table now accepts `outer_moons` at depth 0. A build without this slice refuses a clock that carries that entry, so a guest on 66 would drop the host while the host is at Frostline. `main` already ships 66 (belt claims) without this slice, so the slice bumps. No new field, command or message shape; every test pin moved to 67.
+
 ## 2026-12-01: Merge note, long-haul rules and booking after the Polar Caps and the Larder
 
 Merging `main` into `feat/long-haul-rules`. Both sides raised `CoopSession.PROTOCOL` from 61 (this branch to 62, `main` to 63), so the merge is **64** and every test pin moved with it. `ZoneExposure` keeps this branch's one-table form, and `main`'s Polar Caps exposure (`PolarDepth` cold, grace, spent-suit block, drive) is now a row in that table instead of an `if` branch; no behaviour changed.

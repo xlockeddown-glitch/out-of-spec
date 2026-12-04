@@ -120,7 +120,7 @@ func test_the_validator_judges_a_report() -> String:
 		["ice_caves", 2, "player_2", "player_2", true],
 		["ice_caves", 3, "player_2", "player_2", false],
 		["asteroid_belt", 0, "player_2", "player_2", true],
-		["outer_moons", 0, "player_2", "player_2", false],
+		["outer_moons", 0, "player_2", "player_2", true],
 		["polar_caps", 0, "player_2", "player_2", true],
 		["polar_caps", 1, "player_2", "player_2", true],
 		["polar_caps", 2, "player_2", "player_2", false],
@@ -202,9 +202,9 @@ func test_the_host_clock_carries_places_to_a_guest() -> String:
 	bad["places"] = { "player_2": ["atlantis", 0] }
 	var refused: String = FarmSync.follow_clock(bad, guest)
 	var kept: bool = guest.player_places == copy
-	# The same rule as the host's command: no depth on the farm, no scene-less zone.
+	# The same rule as the host's command: no depths beyond those a zone supports.
 	var also_bad: Array[String] = []
-	for entry: Array in [["farm", 1], ["dome", 1], ["ice_caves", 3], ["outer_moons", 0], ["polar_caps", 2], ["colony_mine", 7], ["flooded_aquifer", 7], ["lava_tubes", 7]]:
+	for entry: Array in [["farm", 1], ["dome", 1], ["ice_caves", 3], ["outer_moons", 1], ["polar_caps", 2], ["colony_mine", 7], ["flooded_aquifer", 7], ["lava_tubes", 7]]:
 		bad["places"] = { "player_2": entry }
 		also_bad.append(FarmSync.follow_clock(bad, guest))
 	if "" in also_bad:
@@ -240,13 +240,13 @@ func test_the_page_says_where_each_player_is() -> String:
 # --- Review fixes --------------------------------------------------------------
 
 func test_the_clock_and_the_command_share_one_rule() -> String:
-	for entry: Array in [["farm", 1], ["dome", 1], ["ice_caves", 3], ["outer_moons", 0], ["polar_caps", 2], ["colony_mine", 7], ["flooded_aquifer", 7], ["lava_tubes", 7], ["lava_tubes", -1], ["nowhere", 0]]:
+	for entry: Array in [["farm", 1], ["dome", 1], ["ice_caves", 3], ["outer_moons", 1], ["polar_caps", 2], ["colony_mine", 7], ["flooded_aquifer", 7], ["lava_tubes", 7], ["lava_tubes", -1], ["nowhere", 0]]:
 		if ZonePresence.place_problem(entry[0], entry[1]) == "" or ZonePresence.table_problem({ "player_2": entry }) == "":
 			return "%s was accepted" % [entry]
-	for entry: Array in [["farm", 0], ["dome", 0], ["lava_tubes", 0], ["lava_tubes", 1], ["flooded_aquifer", 0], ["flooded_aquifer", 1], ["colony_mine", 0], ["colony_mine", 1], ["ice_caves", 0], ["ice_caves", 1], ["ice_caves", 2], ["polar_caps", 0], ["polar_caps", 1], ["asteroid_belt", 0]]:
+	for entry: Array in [["farm", 0], ["dome", 0], ["lava_tubes", 0], ["lava_tubes", 1], ["flooded_aquifer", 0], ["flooded_aquifer", 1], ["colony_mine", 0], ["colony_mine", 1], ["ice_caves", 0], ["ice_caves", 1], ["ice_caves", 2], ["polar_caps", 0], ["polar_caps", 1], ["asteroid_belt", 0], ["outer_moons", 0]]:
 		if ZonePresence.place_problem(entry[0], entry[1]) != "" or ZonePresence.table_problem({ "player_2": entry }) != "":
 			return "%s was refused" % [entry]
-	return "" if ZoneData.is_playable(&"lava_tubes") and ZoneData.is_playable(&"phobos") and ZoneData.is_playable(&"deimos") and ZoneData.is_playable(&"flooded_aquifer") and ZoneData.is_playable(&"colony_mine") and ZoneData.is_playable(&"ice_caves") and ZoneData.is_playable(&"polar_caps") and ZoneData.is_playable(&"asteroid_belt") and not ZoneData.is_playable(&"outer_moons") else "Playable zones are wrong."
+	return "" if ZoneData.is_playable(&"lava_tubes") and ZoneData.is_playable(&"phobos") and ZoneData.is_playable(&"deimos") and ZoneData.is_playable(&"flooded_aquifer") and ZoneData.is_playable(&"colony_mine") and ZoneData.is_playable(&"ice_caves") and ZoneData.is_playable(&"polar_caps") and ZoneData.is_playable(&"asteroid_belt") and ZoneData.is_playable(&"outer_moons") else "Playable zones are wrong."
 
 
 func test_only_the_newest_place_is_sent() -> String:
@@ -365,3 +365,18 @@ func test_a_session_change_stops_the_old_sender() -> String:
 	else:
 		GameState.player_places[me] = before
 	return "" if told == ZonePresence.DOME else "A report after a session change was not sent"
+
+
+
+func test_a_zone_without_a_hub_is_refused_by_the_command_and_clock() -> String:
+	var zones: Dictionary = DataManager._section_index(ZoneData.TABLE, ZoneData.SECTION)
+	var id: StringName = &"outer_moons"
+	var original: Dictionary = zones[id]
+	var scene_less: Dictionary = original.duplicate()
+	scene_less["hub_scene"] = ""
+	zones[id] = scene_less
+	var here: Array[String] = ["player_2"]
+	var report: String = ZonePresence.problem("outer_moons", 0, "player_2", "player_2", here)
+	var sync: String = ZonePresence.table_problem({ "player_2": ["outer_moons", 0] })
+	zones[id] = original
+	return "" if report != "" and sync != "" else "A scene-less zone was accepted."

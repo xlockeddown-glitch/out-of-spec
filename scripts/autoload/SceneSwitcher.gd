@@ -17,6 +17,7 @@ const POLAR_SCENE: String = "res://scenes/polar_caps.tscn"
 const PHOBOS_SCENE: String = "res://scenes/phobos_hub.tscn"
 const DEIMOS_SCENE: String = "res://scenes/deimos_hub.tscn"
 const BELT_SCENE: String = "res://scenes/belt_hub.tscn"
+const MOON_HUB_SCENE: String = "res://scenes/moon_hub.tscn"
 const FADE_SECONDS: float = 0.1  # each way; ~0.2 s total per the Week 2 board
 
 ## Where the dome's airlock leads: the farm or the tunnels, whichever was left.
@@ -55,7 +56,7 @@ func toggle_farm_dome() -> void:
 		return  # no farm is open yet
 	if CoopWalkers.away_from_own_rover():
 		return  # only the rover goes anywhere
-	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH]:
+	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH, MOON_HUB_SCENE]:
 		return  # the way home from a moon is the hub's return shuttle
 	var on_dome: bool = current != null and current.scene_file_path == DOME_SCENE
 	airlock_to(exit_path() if on_dome else DOME_SCENE)

@@ -137,10 +137,10 @@
       "band": [85, 99],
       "hazards": ["radiation", "cold", "long_trip"],
       "finds": ["tarantulas", "lost_standards"],
-      "hub_scene": "",
-      "entrance": "Not designed yet (an expedition; section 11).",
+      "hub_scene": "res://scenes/moon_hub.tscn",
+      "entrance": "Frostline Base, the expedition hub (slice 56); the depths are not designed yet.",
       "tarantula_hook": "A prestige tarantula [PLACEHOLDER].",
-      "notes": "Sketched only; Europa and Ganymede style ice."
+      "notes": "Hub built (slice 56); depths sketched only; Europa and Ganymede style ice."
     }
   ]
 }
