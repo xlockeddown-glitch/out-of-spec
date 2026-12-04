@@ -21,8 +21,10 @@ const PACK_INSTRUMENTS: Array[String] = ["soil_probe", "field_hanging_scale"]
 const SUIT_CLIP: String = "suit_clip"
 const ANCHOR_LINE: String = "anchor_line"
 const SHIELDED_BAG: String = "shielded_bag"
+## The Outer Moons' shop sells the bag and these cleats, which stop a slide on slick ice.
+const ICE_CLEATS: String = "ice_cleats"
 ## Credits each costs when economy.json names no price.
-const GEAR_PRICE_DEFAULT: Dictionary[String, int] = { SUIT_CLIP: 10, ANCHOR_LINE: 40, SHIELDED_BAG: 60 }
+const GEAR_PRICE_DEFAULT: Dictionary[String, int] = { SUIT_CLIP: 10, ANCHOR_LINE: 40, SHIELDED_BAG: 60, ICE_CLEATS: 40 }
 
 ## The claim whose tether station replaces the lift (every third depth, ZoneDepth.LIFT_EVERY).
 const STATION_DEPTH: int = ZoneDepth.LIFT_EVERY
@@ -111,7 +113,7 @@ static func gear_problem(gear: Variant) -> String:
 		return "a loadout whose gear is not a list"
 	var seen: Array[String] = []
 	for id: Variant in gear:
-		if not id is String or not id in Loadout.GEAR_IDS:
+		if not id is String or not (id in Loadout.GEAR_IDS or id in Loadout.MOON_GEAR_IDS):
 			return "a loadout with gear that is not for sale"
 		if id in seen:
 			return "a loadout with the same gear twice"

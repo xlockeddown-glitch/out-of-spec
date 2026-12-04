@@ -31,6 +31,16 @@ const MAX_SPEED_FACTOR: float = 1.21
 ## The zone gear the belt outpost's shop sells (BeltHazards). A player's entry may list the ones
 ## they own under "gear"; no entry, or no key, is none of it.
 const GEAR_IDS: Array[String] = ["suit_clip", "anchor_line", "shielded_bag"]
+## The gear only the Outer Moons' shop sells (slice 58): a saved loadout may list it too.
+const MOON_GEAR_IDS: Array[String] = ["ice_cleats"]
+
+
+## Every piece of gear a loadout may list, in shop order.
+static func all_gear_ids() -> Array[String]:
+	var ids: Array[String] = []
+	ids.append_array(GEAR_IDS)
+	ids.append_array(MOON_GEAR_IDS)
+	return ids
 ## Matte roughness for generated tractor loadout look meshes [PLACEHOLDER].
 const LOOK_ROUGHNESS: float = 0.9
 

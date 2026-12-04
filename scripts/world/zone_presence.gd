@@ -25,6 +25,8 @@ static func is_place(place: String) -> bool:
 static func _max_depth(place: String) -> int:
 	if place == BeltDepth.ZONE:
 		return BeltDepth.MAX_DEPTH  # the claims, reached only by the hatch command
+	if place == MoonDepth.ZONE:
+		return MoonDepth.MAX_DEPTH  # the depths, reached one hatch at a time (GameState.report_place)
 	return ZoneDepth.max_depth_of(place)
 
 
@@ -56,6 +58,8 @@ static func problem(place: String, depth: int, about: String, sender: String, pl
 static func for_scene(path: String) -> Array:
 	if path == BeltClaim.SCENE_PATH:
 		return [BeltDepth.ZONE, BeltClaim.local_depth]
+	if path == MoonCave.SCENE_PATH:
+		return [MoonDepth.ZONE, MoonCave.local_depth]
 	if path == SceneSwitcher.FARM_SCENE:
 		return [FARM, 0]
 	if path == SceneSwitcher.DOME_SCENE:
