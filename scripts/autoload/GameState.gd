@@ -9361,8 +9361,11 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 	if index < 0:
 		return "The encoder needs one whole Terracotta Knee spool."
 	_take_spool_at(index)
-	_count_quest_action(_player(player_id), TERRACOTTA_WRAP_COUNT)
-	update_quests([], false)
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		who = local_player_id
+	_count_quest_action(who, TERRACOTTA_WRAP_COUNT)
+	update_quests([who], false)
 	silk_changed.emit(optical_silk_spools)
 	return ""
 

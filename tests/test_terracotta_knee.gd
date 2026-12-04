@@ -175,7 +175,86 @@ func test_guest_wrap_uses_the_host_command() -> String:
 		FarmCommands.guest = true
 		var problem: String = FarmSync.update(FarmSync.capture(gs), copy)
 		var synced: bool = QuestEngine.is_done(copy, KNEE) and copy.is_caught(KNEE) and copy.optical_silk_spools == 0
+		var multiplier: float = DataManager.get_number(copy.DRIFT_TABLE, "terracotta_filaments/usage_drift_multiplier", 1.0)
+		var copy_multiplier: float = copy.terracotta_usage_multiplier()
 		copy.free()
 		if problem != "" or not synced:
 			return "The guest must receive the caught Knee, spent spool and finished wrap: " + problem
+		if not is_equal_approx(copy_multiplier, multiplier):
+			return "The synced guest copy must carry the configured multiplier."
+		return "")
+
+
+func _ready_to_wrap(gs: GameStateScript) -> void:
+	_offer(gs)
+	_molt(gs)
+	gs.collect_enclosure_spool(KNEE, HOST)
+	gs.update_quests([HOST], false)
+
+
+func test_wrap_command_validates_arguments_and_refuses_guests() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		if FarmCommands.problem(ACTION, []) != "":
+			return "The wrap command must take no arguments."
+		if FarmCommands.problem(ACTION, [HOST]) == "":
+			return "A client must not be able to name the wrapping player."
+		_ready_to_wrap(gs)
+		FarmCommands.guest = true
+		var answer: String = gs.wrap_steering_filaments()
+		FarmCommands.guest = false
+		if answer == "" or QuestEngine.is_done(gs, KNEE) or gs.whole_spools_of(StringName(KNEE)) != 1:
+			return "A guest calling the wrap directly must be refused without spending the spool."
+		return "")
+
+
+func test_wrap_multiplier_stays_in_the_tunnels() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		_ready_to_wrap(gs)
+		gs.rover_zone = IceDepth.ZONE
+		var baseline: float = _wear(gs, gs.TUNNEL_ROVER)
+		if gs.wrap_steering_filaments() != "":
+			return "The wrap must succeed."
+		if not is_equal_approx(_wear(gs, gs.TUNNEL_ROVER), baseline):
+			return "The multiplier must not apply outside the Basalt Thermal Tunnels."
+		return "")
+
+
+func test_wrap_waits_for_the_wrap_step() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		gs.catch_species(KNEE)
+		gs._add_spool(StringName(KNEE))
+		if gs.wrap_steering_filaments() == "" or gs.optical_silk_spools != 1:
+			return "Wrapping must refuse before the quest is offered."
+		_offer(gs)
+		if gs.wrap_steering_filaments() == "" or gs.optical_silk_spools != 1:
+			return "Wrapping must refuse while the quest is on the collect step."
+		if QuestEngine.is_done(gs, KNEE) or gs.terracotta_usage_multiplier() != 1.0:
+			return "A refused wrap must not finish the quest."
+		return "")
+
+
+func test_wrap_cannot_spend_the_relay_spool() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		_ready_to_wrap(gs)
+		if not gs.slot_spool_into_relay() or gs.optical_silk_spools != 0:
+			return "The Knee spool must seat in the relay."
+		if gs.wrap_steering_filaments() == "" or QuestEngine.is_done(gs, KNEE):
+			return "The wrap must not spend a spool seated in the relay."
+		if not gs.relay_slotted or gs.slotted_spool_species != StringName(KNEE):
+			return "The relay must keep its spool."
+		return "")
+
+
+func test_reoffer_after_load_keeps_the_knee() -> String:
+	return await _run(func(gs: GameStateScript) -> String:
+		_offer(gs)
+		gs.enclosures[KNEE]["molt_progress"] = 0.3
+		var problem: String = gs.farm_from_dict(gs.farm_to_dict())
+		if problem != "":
+			return "The farm must load: " + problem
+		_offer(gs)
+		if gs.enclosures[KNEE]["molt_progress"] != 0.3 or gs.enclosure_origins.get(KNEE) != gs.ORIN_ORIGIN:
+			return "Re-offering after a load must not re-place or reset the Knee."
+		if gs.quest_state[KNEE]["steps_done"] != ["take"]:
+			return "Re-offering after a load must keep the quest steps."
 		return "")
