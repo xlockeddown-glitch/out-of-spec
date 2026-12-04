@@ -39,7 +39,7 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
 	column.add_child(_rows)
-	_route_note = PlanBoardUI._label("", SkillsUI.AMBER, 16)
+	_route_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
 	column.add_child(_route_note)
 	column.add_child(PlanBoardUI._label("ROBOTS", SkillsUI.TEAL, 20))
 	_robots_button = PlanBoardUI._button("PROGRAM ROBOTS")

@@ -63,14 +63,22 @@ func test_multi_rover_advances_and_loops() -> String:
 		if GameState.parked_rover_transform(r2).origin.distance_to(start_a) >= stop_b.distance_to(start_a):
 			problem = "Second routed rover should advance simultaneously."
 	if problem == "":
+		# Leg is ~16 m at SPEED_MPS; step until each arrival rather than a fixed count.
 		for _i: int in 40:
+			if int(GameState.rover_routes[r1]["index"]) == 1:
+				break
 			GameState.step_autopilot(1.0)
 		if int(GameState.rover_routes[r1]["index"]) != 1:
 			problem = "Arriving at stop 0 should advance index to 1."
-		for _i: int in 40:
-			GameState.step_autopilot(1.0)
-		if int(GameState.rover_routes[r1]["index"]) != 0:
-			problem = "Arriving at last stop should loop back to index 0."
+		elif GameState.parked_rover_transform(r1).origin.distance_to(stop_b) > RoverAutopilot.ARRIVE_M + 0.1:
+			problem = "Rover should sit at stop 0 when the index advances."
+		else:
+			for _i: int in 40:
+				if int(GameState.rover_routes[r1]["index"]) == 0:
+					break
+				GameState.step_autopilot(1.0)
+			if int(GameState.rover_routes[r1]["index"]) != 0:
+				problem = "Arriving at last stop should loop back to index 0."
 	GameClock.elapsed_days = saved_day
 	var back: String = SaveGame.restore(held)
 	return problem if problem != "" else back
