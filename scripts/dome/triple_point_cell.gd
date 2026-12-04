@@ -12,6 +12,8 @@ const CELL_SIZE: Vector3 = Vector3(0.12, 0.2, 0.12)
 const PLAQUE_SIZE: Vector3 = Vector3(0.3, 0.08, 0.02)
 const GLASS_COLOUR := Color(0.7, 0.9, 1.0, 0.6)
 
+var _click: Clickable
+
 
 func _ready() -> void:
 	GameState.prestige_changed.connect(refresh)
@@ -26,7 +28,8 @@ func is_shown() -> bool:
 
 func refresh() -> void:
 	visible = GameState.prestige_cell_owned
-	if get_child_count() > 0:
+	if _click != null:
+		_click.enabled = visible
 		return
 	_add_box("Plank", PLANK_SIZE, Vector3(0.0, -CELL_SIZE.y / 2.0 - PLANK_SIZE.y / 2.0, 0.0), Color(0.45, 0.35, 0.25))
 	_add_box("Cell", CELL_SIZE, Vector3.ZERO, GLASS_COLOUR)
@@ -39,6 +42,8 @@ func refresh() -> void:
 	text.position = Vector3(0.0, -CELL_SIZE.y / 2.0 - PLANK_SIZE.y - 0.04, 0.135)
 	add_child(text)
 	var click := Clickable.new()
+	_click = click
+	click.enabled = visible
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = Shuttle.text("prestige_hint_cell")

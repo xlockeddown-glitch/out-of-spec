@@ -231,8 +231,88 @@ func test_a_guest_over_the_wire_takes_both_finds_through_the_host() -> String:
 			problem = "The guest's takes should be accepted: %s %s" % [spider, cell]
 		elif not gs.is_caught(MORPH) or not gs.prestige_cell_owned or gs.enclosure_origins.get(MORPH) != GameState.PRESTIGE_ORIGIN:
 			problem = "The host must record both finds for the guest."
+		else:
+			# A repeat (or a guest racing the host) is refused by the host and changes nothing.
+			var again_spider: Array = _request(guest, &"take_prestige_spider")
+			_until(func() -> bool: return not again_spider.is_empty())
+			var again_cell: Array = _request(guest, &"take_prestige_cell")
+			_until(func() -> bool: return not again_cell.is_empty())
+			if again_spider != [Shuttle.text("prestige_spider_kept")] or again_cell != [Shuttle.text("prestige_cell_kept")]:
+				problem = "Repeat takes over the wire must be refused: %s %s" % [again_spider, again_cell]
+			elif gs.enclosures.keys().count(String(MORPH)) != 1:
+				problem = "The farm must still hold the morph once."
+	# The guest's own copy is filled by the snapshot path (FarmSync capture/update), tested in
+	# test_the_cell_flag_and_the_spider_are_synced_to_guests: a live CoopSync cannot run here,
+	# since host and guest share this process and FarmCommands.guest is one flag for both.
 	GameClock.elapsed_days = held
 	return _finish(problem)
+
+
+func test_the_spider_survives_a_reload_and_a_second_take_is_still_refused() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		_arrive(farm, HOST, MoonDepth.MAX_DEPTH)
+		if commands.execute(HOST, &"take_prestige_spider", []) != "":
+			return "The take should work."
+		var other: GameStateScript = _reload(farm, farm.farm_to_dict())
+		if other == null:
+			return "The saved farm should load."
+		var problem: String = ""
+		if not other.is_caught(MORPH) or other.enclosure_origins.get(MORPH) != GameState.PRESTIGE_ORIGIN:
+			problem = "The morph and its origin must survive a reload."
+		else:
+			var twin: Node = CommandsScript.new()
+			twin.state = other
+			_arrive(other, HOST, MoonDepth.MAX_DEPTH)
+			if twin.execute(HOST, &"take_prestige_spider", []) != Shuttle.text("prestige_spider_kept"):
+				problem = "A second take after a reload must be refused."
+			twin.free()
+		other.free()
+		return problem
+	)
+
+
+func test_a_spent_suit_refuses_both_takes_and_changes_nothing() -> String:
+	return _with_moon(func(farm: GameStateScript, commands: Node) -> String:
+		_arrive(farm, HOST, MoonDepth.MAX_DEPTH)
+		farm.cold_since[HOST] = GameClock.elapsed_days - 1.0  # a day down: the cold is out
+		for action: StringName in [&"take_prestige_spider", &"take_prestige_cell"]:
+			if commands.execute(HOST, action, []) != MoonDepth.cold_out_reply():
+				return "%s with a suit out of heat must be refused." % action
+		farm.cold_since[HOST] = GameClock.elapsed_days
+		farm.dose_state[HOST] = [DoseRules.LIMIT, GameClock.elapsed_days]
+		if not DoseRules.is_spent(farm.dose_of(HOST)):
+			return "The test needs a suit at the dose limit."
+		for action: StringName in [&"take_prestige_spider", &"take_prestige_cell"]:
+			if commands.execute(HOST, action, []) != MoonDepth.dose_out_reply():
+				return "%s with a spent suit must be refused." % action
+		if farm.is_caught(MORPH) or farm.prestige_cell_owned:
+			return "A refused take must change nothing."
+		return ""
+	)
+
+
+func test_the_cell_display_hides_and_disables_its_click_until_owned() -> String:
+	var held: bool = GameState.prestige_cell_owned
+	GameState.prestige_cell_owned = false
+	var cell: TriplePointCell = TriplePointCell.new()
+	cell.refresh()
+	var problem: String = ""
+	var click: Clickable = null
+	for child: Node in cell.get_children():
+		if child is Clickable:
+			click = child
+	if click == null:
+		problem = "The cell must hold a Clickable."
+	elif cell.is_shown() or click.enabled:
+		problem = "On a fresh farm the cell is hidden and its click disabled."
+	else:
+		GameState.prestige_cell_owned = true
+		cell.refresh()
+		if not cell.is_shown() or not click.enabled:
+			problem = "Once owned the cell is shown and clickable."
+	GameState.prestige_cell_owned = held
+	cell.free()
+	return problem
 
 
 func test_the_protocol_is_72() -> String:
