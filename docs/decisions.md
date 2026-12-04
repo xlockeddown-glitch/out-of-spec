@@ -2,6 +2,16 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-04 — Larder 3: harvest and export (slice 64)
+
+- **Due rule:** `LarderWing.harvest_waiting(state, day, LARDER_HARVEST_DAYS)` is a pure function of `larder_state` and the day (`stage == 5`, `crate == "consumed"`, `released_day >= 0`, `harvests_taken == 0`, `day >= released_day + 3` [PLACEHOLDER]). No tick needed, so saves before the day work. `GameState._on_day_started` posts Odalys's arrival line once on `day == released_day + LARDER_HARVEST_DAYS` and emits `larder_changed` (`FarmSync.SHOW_THE_DAY` includes `&"larder_changed"`).
+- **Harvest (`larder_harvest`):** host command at the farm landing pad (`Shuttle.terminal_near` with `HOST_SLACK_M`). Advances `stage` to 6, increments `harvests_taken` (capped by `LARDER_HARVESTS_MAX`), and grants 1 whole `orbital_silk_spinner` spool into the existing silk stock (`_add_spool`, no new top-level state).
+- **Export (`larder_export`):** one-time host command at stage 6 at the landing pad terminal (`stage` -> 7). Pays `LARDER_EXPORT_CREDITS` (3 000 CR [PLACEHOLDER], credits only, no zone XP) and sells any crops waiting in `harvest_bin` in the same lump via `sell_harvest_to_lin`, without requiring crops. Logs `Intrinsic silk standard (your conservatory)` and Odalys's Project Sunsetting cancellation call naming Lin and Kestrel.
+- **Pad prop & UI:** `LandingDressing` reuses `res://assets/voxels/harvest_crate.glb` at `CRATE_AT = Vector2(9.2, 100.5)` (offset from `TERMINAL_AT` and `RETURN_AT`, off the slab). Pressing `interact` at the pad collects the waiting crate; `ShuttleUI` shows the export button at stage 6.
+- **Spool kept:** export neither requires nor consumes the harvested spool: the harvest is the silk, and the export is the one-time Larder lump pay (3 000 CR [PLACEHOLDER]). The crate verb and host check measure from `LarderWing.PAD_CRATE_AT`, not the terminal; export stays at the terminal.
+- **Quest chain:** new `larder_export` quest in `data/quests.json` (`scope: "farm"`, `giver: "odalys"`, `gates: { "quest_done": "larder" }`) with `larder_stage_at_least` steps at 6 and 7, no zone XP and no second `intrinsic_standard`.
+- **Co-op:** `CoopSession.PROTOCOL` 77 -> 78 for `larder_harvest` and `larder_export`.
+
 ## 2026-12-04 — The Larder wing (slice 63)
 
 The fixed bulkhead off Station deck 1 opens once Odalys's quest is on the books and the crate is sealed, at the dock, or consumed. Below lab level 60 the wing shows a warning. The 02:00 recall preserves the docked crate and each completed calibration.

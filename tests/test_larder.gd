@@ -54,7 +54,7 @@ func _climate(farm: GameStateScript, error: float) -> void:
 
 func test_the_default_state_and_an_old_save_load() -> String:
 	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
-		if farm.larder_state != { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0 }:
+		if farm.larder_state != { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0, "harvest_announced": false }:
 			return "The default larder_state is wrong: %s." % [farm.larder_state]
 		if not "larder_state" in GameStateScript.SAVED_LATER:
 			return "larder_state must be in SAVED_LATER so old saves load."
@@ -300,8 +300,8 @@ func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_no
 	)
 
 
-func test_the_protocol_is_77() -> String:
-	return "" if CoopSession.PROTOCOL == 77 else "PROTOCOL is %d, expected 77." % CoopSession.PROTOCOL
+func test_the_protocol_is_78() -> String:
+	return "" if CoopSession.PROTOCOL == 78 else "PROTOCOL is %d, expected 78." % CoopSession.PROTOCOL
 
 
 # --- The quest ------------------------------------------------------------------

@@ -131,6 +131,7 @@ const VERB_OLYMPUS_CLIMB: String = "Take the climb track"
 const VERB_POLAR_TRACK: String = "Take the polar track"
 const VERB_TRADE: String = "Trade with Bram"
 const VERB_TERMINAL: String = "Open terminal"
+const VERB_LARDER_HARVEST: String = "Collect Larder harvest"
 const VERB_ROVER: String = "Get in rover"
 const VERB_HOP_OFF: String = "Hop off"
 ## [PLACEHOLDER] Height above a spot's ground the prompt floats at, metres.
@@ -332,6 +333,8 @@ func _setup_hint_and_prompt() -> void:
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
+	if _larder_crate_in_reach():
+		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 	if _terminal_in_reach():
 		return {"at": _landing.terminal_click.global_position, "verb": VerbPrompt.verb_of(_landing.terminal_click), "action": &"interact"}
 	var animal: Dictionary = _animal_in_reach()
@@ -925,6 +928,8 @@ func _input(event: InputEvent) -> void:
 ## A line for someone within reach of the shuttle terminal who is not pointing at it
 ## (a controller has no pointer): the key that opens it.
 func _terminal_prompt() -> String:
+	if _larder_crate_in_reach():
+		return "Larder harvest crate: press %s." % Controls.prompt(&"interact")
 	if not _terminal_in_reach():
 		return ""
 	return "Shuttle terminal: press %s." % Controls.prompt(&"interact")
@@ -942,6 +947,21 @@ func _open_shuttle_terminal() -> void:
 		_shuttle_ui.open()
 	else:
 		_hud.push_log("SHUTTLE TERMINAL: " + Shuttle.text("far_text"))
+
+
+## True while the harvest crate waits and the local player is within reach of the crate itself,
+## whether or not the terminal is also in reach. Same pose source as _terminal_in_reach.
+func _larder_crate_in_reach() -> bool:
+	return GameState.larder_harvest_waiting() and LarderWing.crate_near(GameState.standing_at(GameState.local_player_id))
+
+
+## Asks the host to hand over the crate. On a refusal the key still opens the terminal.
+func _collect_larder_harvest() -> void:
+	var problem: String = str(await FarmCommands.request(&"larder_harvest"))
+	if not is_inside_tree() or problem == "":
+		return
+	_hud.push_log("LARDER: " + problem)
+	_open_shuttle_terminal()
 
 
 func _animal_in_reach() -> Dictionary:
@@ -1028,11 +1048,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"get_out_in"):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
-	elif event.is_action_pressed(&"interact") and _terminal_in_reach():
-		# At the landing pad's terminal, on foot or in the rover: the same key as the
+	elif event.is_action_pressed(&"interact") and (_terminal_in_reach() or _larder_crate_in_reach()):
+		# At the landing pad's terminal or harvest crate, on foot or in the rover: the same key as the
 		# dome's console, handled before the on-foot refusal below.
 		get_viewport().set_input_as_handled()
-		_open_shuttle_terminal()
+		if _larder_crate_in_reach():
+			_collect_larder_harvest()
+		else:
+			_open_shuttle_terminal()
 	elif event.is_action_pressed(&"interact") and not _animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_interact_animal(_animal_in_reach())

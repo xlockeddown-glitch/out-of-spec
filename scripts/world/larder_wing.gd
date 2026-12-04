@@ -36,6 +36,28 @@ const MISSING_REFERENCE: String = "ODALYS: Bring an in-service %s with a current
 const SCALE_HINT: String = "Put a scale into service by taking the wildlife survey or belt weighing job and calibrating it once at the bench."
 const CALIBRATED: String = "ODALYS: The bed %s is calibrated."
 const RELEASED: String = "ODALYS: The colony is in the bed. The robots have started their schedule."
+const HARVEST_DAYS: int = 3
+## Where the first harvest crate lands on the farm landing pad (x, z): beside the terminal, off the slab
+## and walk/drive path [PLACEHOLDER]. LandingDressing builds the prop here; the crate verb and the host
+## check measure from here, not from the terminal.
+const PAD_CRATE_AT := Vector2(9.2, 100.5)
+
+## True if a player at `where` (the farm's x, y, z; null when unknown) is within reach of the harvest
+## crate. `slack` is what the host allows beyond Shuttle.REACH_M for a late pose.
+static func crate_near(where: Variant, slack: float = 0.0) -> bool:
+	if not where is Vector3:
+		return false
+	var at: Vector3 = where
+	return Vector2(PAD_CRATE_AT.x - at.x, PAD_CRATE_AT.y - at.z).length() <= Shuttle.REACH_M + slack
+
+
+const AT_PAD: String = "Go to the farm landing pad first."
+const NEED_RELEASE: String = "Release the Silk-Spinner colony in the Larder first."
+const HARVEST_NOT_DUE: String = "The first Larder harvest is due on day %s."
+const ALREADY_HARVESTED: String = "The first Larder harvest has already been collected."
+const NEED_HARVEST: String = "Collect the first Larder harvest at the landing pad first."
+const ALREADY_EXPORTED: String = "The first Larder export has already launched."
+const HARVESTED: String = "[PLACEHOLDER] LIN: First Larder harvest crate is off the pad — certified Orbital Silk-Spinner silk, ready to ship with the crops."
 
 
 static func bulkhead_open(quest_on_books: bool, crate: String) -> bool:
@@ -77,6 +99,41 @@ static func release_problem(crate: String, calibrated: bool) -> String:
 	if problem != "":
 		return problem
 	return "" if calibrated else NEED_CALIBRATION
+
+
+## Pure rule: true while the first harvest crate is due and waiting at the farm landing pad
+## (stage 5, colony released, not yet taken, and `day >= released_day + harvest_days`).
+static func harvest_waiting(state: Dictionary, day: int, harvest_days: int = HARVEST_DAYS) -> bool:
+	if int(state.get("stage", 0)) != 5:
+		return false
+	if str(state.get("crate", "none")) != "consumed":
+		return false
+	var released_day: int = int(state.get("released_day", -1))
+	if released_day < 0 or int(state.get("harvests_taken", 0)) >= 1:
+		return false
+	return day >= released_day + harvest_days
+
+
+static func harvest_problem(state: Dictionary, day: int, harvest_days: int = HARVEST_DAYS) -> String:
+	var stage: int = int(state.get("stage", 0))
+	if stage >= 6 or int(state.get("harvests_taken", 0)) >= 1:
+		return ALREADY_HARVESTED
+	var released_day: int = int(state.get("released_day", -1))
+	if stage < 5 or str(state.get("crate", "none")) != "consumed" or released_day < 0:
+		return NEED_RELEASE
+	var due_day: int = released_day + harvest_days
+	if day < due_day:
+		return HARVEST_NOT_DUE % SP811.integer(due_day)
+	return ""
+
+
+static func export_problem(state: Dictionary) -> String:
+	var stage: int = int(state.get("stage", 0))
+	if stage >= 7:
+		return ALREADY_EXPORTED
+	if stage < 6:
+		return NEED_HARVEST
+	return ""
 
 
 static func all_calibrated(calibrated: Array, instruments: Array[String]) -> bool:

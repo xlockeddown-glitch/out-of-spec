@@ -553,6 +553,24 @@
       "rewards": { "credits": 1500, "lab_xp": 13840, "phone": "npcs/odalys/quests/larder_done" }
     },
     {
+      "id": "larder_export",
+      "kind": "lab",
+      "giver": "odalys",
+      "title": "The First Export",
+      "scope": "farm",
+      "gates": { "quest_done": "larder" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/odalys/quests/larder_export_offer",
+      "_note": "[PLACEHOLDER] Slice 64. Unlocks after `larder` is done. Steps complete on larder_harvest (stage 6) and larder_export (stage 7). No zone XP and no second intrinsic_standard; the lump sale is paid by larder_export.",
+      "steps": [
+        { "id": "harvest", "text": "Collect the first Larder harvest crate at the farm landing pad.",
+          "check": "larder_stage_at_least", "at_least": 6 },
+        { "id": "export", "text": "Launch the first certified silk export from the landing pad terminal.",
+          "check": "larder_stage_at_least", "at_least": 7 }
+      ],
+      "rewards": { "phone": "npcs/odalys/quests/larder_export_done" }
+    },
+    {
       "id": "master_audit",
       "kind": "lab",
       "giver": "oirm",

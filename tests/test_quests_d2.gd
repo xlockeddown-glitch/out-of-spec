@@ -215,8 +215,8 @@ func test_the_four_asks_are_shipped() -> String:
 	for id: Variant in QuestEngine.player_quests():
 		if QuestEngine.is_daily_id(str(id)) or str(id) in ASKS:
 			problems.append("%s is a daily ask among the quests that travel." % id)
-	if SessionScript.PROTOCOL != 77:
-		problems.append("Expected protocol 77, got %d." % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != 78:
+		problems.append("Expected protocol 78, got %d." % SessionScript.PROTOCOL)
 	return "\n".join(problems)
 
 

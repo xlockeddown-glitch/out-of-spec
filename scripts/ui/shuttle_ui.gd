@@ -33,6 +33,7 @@ class HaulRow:
 
 
 var _haul_rows: Dictionary[String, HaulRow] = {}
+var _larder_export_button: Button
 ## Where a booked screen goes; only tests set it (the real swap would change the scene).
 var change_scene: Callable = Callable()
 
@@ -165,6 +166,12 @@ func _ready() -> void:
 		row.book.pressed.connect(_on_book_haul.bind(place))
 		content.add_child(row.book)
 		_haul_rows[place] = row
+	_larder_export_button = PlanBoardUI._button("[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS))
+	_larder_export_button.name = "LarderExport"
+	_larder_export_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_larder_export_button.pressed.connect(_on_larder_export)
+	_larder_export_button.hide()
+	content.add_child(_larder_export_button)
 	_status = PlanBoardUI._label("", TEXT, 18)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -174,6 +181,7 @@ func _ready() -> void:
 	_close_button.pressed.connect(close)
 	column.add_child(_close_button)
 	GameState.shuttle_license_changed.connect(_on_license_changed)
+	GameState.larder_changed.connect(_on_license_changed)
 	hide()
 
 
@@ -248,6 +256,9 @@ func _refresh() -> void:
 	_refresh_expedition(_party_ids.size())
 	for place: String in _haul_rows:
 		_refresh_haul(place, _party_ids.size())
+	if _larder_export_button != null:
+		_larder_export_button.visible = int(GameState.larder_state.get("stage", 0)) == 6
+		_larder_export_button.disabled = _busy
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -363,6 +374,21 @@ func _on_book(moon: String) -> void:
 		# Booked and paid: the shuttle has left, and this screen is at the moon's hub.
 		close()
 		_enter_hub(moon)
+
+
+func _on_larder_export() -> void:
+	if _busy:
+		return
+	_busy = true
+	_larder_export_button.disabled = true
+	var problem: String = str(await FarmCommands.request(&"larder_export"))
+	_busy = false
+	if not is_inside_tree():
+		return
+	_status.text = problem
+	_refresh()
+	if problem == "":
+		close()
 
 
 ## This screen goes to `moon`'s hub, unless it is there or on its way: a guest's screen
