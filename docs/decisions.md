@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-04 — The Larder wing (slice 63)
+
+The fixed bulkhead off Station deck 1 opens once Odalys's quest is on the books and the crate is sealed, at the dock, or consumed. Below lab level 60 the wing shows a warning. The 02:00 recall preserves the docked crate and each completed calibration.
+
+The bed gauge uses the farm's dome atmosphere gauge (kPa), the thermometer uses the terrarium thermometer (°C), and the scale uses the hanging field scale (kg). Each reference must be in service with a current calibration. Releasing the colony completes the quest and pays 1,500 credits and 13,840 lab XP [PLACEHOLDER].
+
 ## 2026-12-03: Belt hazards and gear (feat/belt-hazards)
 
 Slice 52 (belt and outer moons design §10 item 6 and §4.4). Every number, price, prop and line is a [PLACEHOLDER]. Copy is in `economy.json` under the `belt_gear_*`, `belt_float_*`, `belt_station_*` and `belt_debris_hit` entries.

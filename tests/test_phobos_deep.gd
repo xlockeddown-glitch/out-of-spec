@@ -57,8 +57,9 @@ func test_layout_is_deterministic_reachable_and_reseeds_next_day() -> String:
 			if finds.size() < PhobosDepth.MIN_FINDS or finds.size() > PhobosDepth.MAX_FINDS:
 				return "Seed %d day %d produced %d finds (expected %d..%d)." % [seed_val, day, finds.size(), PhobosDepth.MIN_FINDS, PhobosDepth.MAX_FINDS]
 			var reached: Array[Vector2i] = ZoneDepth.reachable(grid, PhobosDepth.START_CELL)
-			if not PhobosDepth.HATCH_CELL in reached or not PhobosDepth.WIPE_CELL in reached:
-				return "Hatch or wipe stop unreachable on seed %d day %d." % [seed_val, day]
+			for fixed: Vector2i in [PhobosDepth.HATCH_CELL, PhobosDepth.WIPE_CELL, LarderWing.BULKHEAD, LarderWing.DOCK]:
+				if not fixed in reached:
+					return "Fixed cell %s unreachable on seed %d day %d." % [fixed, seed_val, day]
 			var floor_count: int = 0
 			for y: int in grid.size():
 				for x: int in grid[y].length():
@@ -505,6 +506,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_phobos_deep", &"leave_phobos_deep", &"take_phobos_find", &"wipe_phobos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 76:
-		return "CoopSession.PROTOCOL must be 76, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 77:
+		return "CoopSession.PROTOCOL must be 77, got %d." % CoopSession.PROTOCOL
 	return ""
