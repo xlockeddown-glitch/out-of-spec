@@ -216,7 +216,7 @@ static func floaters_problem(record: Variant) -> String:
 		var floater: Dictionary = entry
 		var id: Variant = floater.get("id")
 		if not id is String or not (id as String).begins_with("fl_") or not (id as String).substr(3).is_valid_int() \
-				or int((id as String).substr(3)) >= next or id in seen:
+				or int((id as String).substr(3)) < 0 or int((id as String).substr(3)) >= next or id in seen:
 			return "'floaters_today' has a floater with a bad or repeated id."
 		seen.append(id)
 		var depth: Variant = floater.get("depth")

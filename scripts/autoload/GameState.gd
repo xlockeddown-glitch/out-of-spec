@@ -11345,6 +11345,10 @@ func miss_belt_catch(player_id: String = "") -> String:
 		return Shuttle.text("belt_claim_miss_wait")
 	_belt_miss_at[who] = now_ms
 	GameClock.advance(float(BeltHazards.miss_cost_min(depth, has_gear(BeltHazards.ANCHOR_LINE, who))) / (24.0 * 60.0))
+	# A miss lets go of a chunk of ore unless the suit clip holds it (host decides, not the client).
+	if not has_gear(BeltHazards.SUIT_CLIP, who) and crystal_ore >= 1 \
+			and not BeltHazards.is_full(floaters_today, GameClock.get_day_index()):
+		drop_item("crystal_ore", who)
 	return ""
 
 
@@ -11391,7 +11395,7 @@ func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	add_credits(-cost)
 	var entry: Dictionary = { "name": "", "parts": {} }
 	var prev: Variant = player_loadouts.get(who, {})
-	if prev is Dictionary:
+	if prev is Dictionary and not (prev as Dictionary).is_empty():
 		entry = (prev as Dictionary).duplicate(true)
 	var owned: Array[String] = gear_of(who)
 	owned.append(gear_id)

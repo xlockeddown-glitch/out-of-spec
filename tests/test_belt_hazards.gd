@@ -285,6 +285,8 @@ func test_the_shop_sells_gear_and_the_loadout_keeps_it() -> String:
 			return "Gear belongs to the buyer only."
 		if farm.bag_factor(HOST) != DoseRules.SHIELDED_BAG_FACTOR or farm.bag_factor(OTHER) != 1.0:
 			return "The bag must reduce wear through DoseRules.SHIELDED_BAG_FACTOR."
+		if SaveGame.data_problem({ "farm": farm.farm_to_dict(), "clock": { "elapsed_days": GameClock.elapsed_days } }) != "":
+			return "Gear bought before any loadout change must save and validate."
 		if farm.set_loadout("Ada", Loadout.encode(Loadout.default_parts()), HOST) != "" or farm.gear_of(HOST) != Loadout.GEAR_IDS:
 			return "Changing the character must keep the gear."
 		var saved: Dictionary = farm.farm_to_dict()
@@ -365,4 +367,134 @@ func test_the_tether_station_is_repaired_for_credits_and_ore() -> String:
 			out = "A repaired station must survive a save. " + load_problem
 		other.free()
 		return out
+	)
+
+
+func test_a_first_purchase_makes_a_valid_loadout_entry() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		farm.credits = 500
+		_arrive(farm, HOST)
+		if farm.player_loadouts.has(HOST):
+			return "The test needs a buyer with no loadout yet."
+		if commands.execute(HOST, &"buy_zone_gear", ["suit_clip"]) != "":
+			return "The first purchase should go through."
+		var entry: Dictionary = farm.player_loadouts[HOST]
+		if str(entry.get("name", "x")) != "" or not entry.get("parts") is Dictionary or entry.get("gear") != ["suit_clip"]:
+			return "A first purchase must write a whole entry: %s" % [entry]
+		var saved: Dictionary = farm.farm_to_dict()
+		if SaveGame.data_problem({ "farm": saved, "clock": { "elapsed_days": GameClock.elapsed_days } }) != "":
+			return "A farm with a first purchase must validate: %s" % SaveGame.data_problem({ "farm": saved, "clock": { "elapsed_days": GameClock.elapsed_days } })
+		var other: GameStateScript = GameStateScript.new()
+		other.build_registry()
+		var load_problem: String = other.farm_from_dict(saved)
+		var out: String = ""
+		if load_problem != "" or other.gear_of(HOST) != ["suit_clip"]:
+			out = "A first purchase must round-trip a save. " + load_problem
+		other.free()
+		return out
+	)
+
+
+func test_a_miss_drops_ore_on_the_host_unless_the_clip_holds_it() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.crystal_ore = 3
+		if commands.execute(HOST, &"miss_belt_catch", []) != "" or farm.crystal_ore != 2 or farm.floaters_now().size() != 1:
+			return "A miss with no clip must drop one ore as a floater on the host."
+		farm.player_loadouts[HOST] = { "name": "", "parts": {}, "gear": ["suit_clip"] }
+		farm._belt_miss_at.clear()
+		if commands.execute(HOST, &"miss_belt_catch", []) != "" or farm.crystal_ore != 2 or farm.floaters_now().size() != 1:
+			return "A miss with the clip must drop nothing."
+		farm.player_loadouts[HOST] = { "name": "", "parts": {}, "gear": [] }
+		farm.crystal_ore = 0
+		farm._belt_miss_at.clear()
+		if commands.execute(HOST, &"miss_belt_catch", []) != "" or farm.floaters_now().size() != 1:
+			return "A miss with no ore drops nothing."
+		return ""
+	)
+
+
+func test_a_negative_floater_serial_is_refused() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.crystal_ore = 1
+		commands.execute(HOST, &"drop_item", ["crystal_ore"])
+		var saved: Dictionary = farm.farm_to_dict()
+		saved["floaters_today"]["items"][0]["id"] = "fl_-1"
+		if BeltHazards.floaters_problem(saved["floaters_today"]) == "":
+			return "A floater id of fl_-1 must be refused."
+		return ""
+	)
+
+
+func test_06_00_clears_the_floaters_live_and_says_so() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.crystal_ore = 2
+		commands.execute(HOST, &"drop_item", ["crystal_ore"])
+		var shown: Array = []
+		farm.floaters_changed.connect(func() -> void: shown.append(true))
+		farm._on_day_started(GameClock.get_day_index())
+		if shown.size() != 0 or farm.floaters_today.is_empty():
+			return "The same day's start must keep today's floaters."
+		GameClock.elapsed_days += 1.0
+		farm._on_day_started(GameClock.get_day_index())
+		if shown.size() != 1 or not farm.floaters_today.is_empty():
+			return "The next day's start must clear the floaters and emit floaters_changed."
+		return ""
+	)
+
+
+func test_passes_between_exact_boundaries() -> String:
+	var start_days: float = 6.25  # claim 1's pass 50 begins at minute 9000 (exact in binary)
+	var end_days: float = (9000.0 + float(BeltHazards.LENGTH_MIN)) / 1440.0
+	var tick: float = 1.0e-6  # well under a game second
+	if BeltHazards.passes_between(1, 6.2, start_days) != []:
+		return "A window ending where a pass starts holds no part of it."
+	if BeltHazards.passes_between(1, end_days + tick, end_days + 0.01) != []:
+		return "A window starting after a pass ends holds no part of it."
+	if BeltHazards.passes_between(1, 6.2, start_days + tick) != [50]:
+		return "A window reaching a moment into a pass counts it."
+	if BeltHazards.passes_between(1, end_days - tick, end_days + 0.01) != [50]:
+		return "A window starting a moment before the pass ends counts it."
+	return ""
+
+
+func test_fetch_is_refused_when_the_air_is_out() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		farm.crystal_ore = 1
+		commands.execute(HOST, &"drop_item", ["crystal_ore"])
+		var id: String = farm.floaters_now()[0]["id"]
+		GameClock.elapsed_days += Shuttle.number("belt_air_hours", 6.0) / 24.0
+		if not BeltDepth.air_is_out(farm.cold_of(HOST)):
+			return "The test needs the air spent."
+		if commands.execute(HOST, &"fetch_floater", [id]) != BeltDepth.air_out_reply():
+			return "A spent suit must not fetch."
+		if farm.floaters_now().size() != 1 or farm.crystal_ore != 0:
+			return "A refused fetch must change nothing."
+		return ""
+	)
+
+
+func test_a_coat_color_keeps_the_gear() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		farm.credits = 500
+		_arrive(farm, HOST)
+		if commands.execute(HOST, &"buy_zone_gear", ["suit_clip"]) != "":
+			return "The purchase should go through."
+		farm.player_skill_xp[HOST] = { "agronomy": farm.xp_for_level(Cosmetics.LAB_COAT_LEVEL) }
+		if farm.set_lab_coat_color("teal", HOST) != "":
+			return "The coat colour should be allowed at the unlock level."
+		if farm.gear_of(HOST) != ["suit_clip"] or farm.lab_coat_color(HOST) != "teal":
+			return "Changing the coat colour must keep the gear."
+		return ""
 	)

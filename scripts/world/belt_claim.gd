@@ -297,9 +297,6 @@ func _on_missed(_cost_min: int) -> void:
 	_busy = true
 	var started: int = Time.get_ticks_msec()
 	var problem: String = await FarmCommands.request(&"miss_belt_catch")
-	if problem == "" and GameState.crystal_ore > 0 and not GameState.has_gear(BeltHazards.SUIT_CLIP, GameState.local_player_id) and is_inside_tree():
-		# A miss lets go of a chunk of ore unless the suit clip holds it (the host decides).
-		await FarmCommands.request(&"drop_item", ["crystal_ore"])
 	var left_ms: int = GameState.BELT_MISS_GAP_MS + MISS_MARGIN_MS - (Time.get_ticks_msec() - started)
 	if left_ms > 0 and is_inside_tree() and not _leaving:
 		await get_tree().create_timer(float(left_ms) / 1000.0).timeout
