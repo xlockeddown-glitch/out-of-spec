@@ -47,13 +47,26 @@ func _tune_badge(farm: GameStateScript, error: float) -> void:
 
 
 ## Down to depth 1, `days` of surface work, back up to the shelter: the badge now holds that dose.
-func _carry_dose(_farm: GameStateScript, commands: Node, days: float) -> String:
-	var problem: String = _down_to(commands, HOST, 1)
+func _carry_dose(_farm: GameStateScript, commands: Node, days: float, who: String = HOST) -> String:
+	var problem: String = _down_to(commands, who, 1)
 	if problem != "":
 		return problem
 	GameClock.elapsed_days += days
-	_farm._set_place(HOST, MOON, 0)
-	return ""
+	return commands.execute(who, &"report_place", [MOON, 0])
+
+
+## A second traveller (OTHER) at the shelter on a moon trip, present in the session. Returns the
+## players to put back with _leave_guest.
+func _join_guest(farm: GameStateScript) -> Array[String]:
+	farm.shuttle_trips[OTHER] = { "moon": MOON, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
+	farm._set_place(OTHER, MOON, 0)
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([HOST, OTHER])
+	return held
+
+
+func _leave_guest(held: Array[String]) -> void:
+	CoopSession.players.assign(held)
 
 
 func _reach_moons(farm: GameStateScript) -> void:
@@ -365,5 +378,209 @@ func test_core_for_the_lab_wants_a_core_from_depth_4_or_lower_and_repeats() -> S
 			farm.update_quests()
 			if not QuestEngine.is_done(farm, GameState.CORE_QUEST):
 				return "A core from depth 4 should finish the job (lap %d)." % lap
+		return ""
+	)
+
+
+# --- Review fixes: the carried dose is saved and ends with the trip ---------------------------
+
+func test_the_carried_dose_is_saved_validated_and_cleared_on_a_new_game() -> String:
+	return _with_moon(1, false, func(farm: GameStateScript, commands: Node) -> String:
+		_tune_badge(farm, 0.0)
+		var problem: String = _carry_dose(farm, commands, 0.01)
+		if problem != "":
+			return problem
+		var carried: float = float(farm.badge_dose.get(HOST, 0.0))
+		if carried <= 0.0:
+			return "Climbing out must carry a dose up."
+		var saved: Dictionary = farm.farm_to_dict()
+		var other: GameStateScript = GameStateScript.new()
+		other.build_registry()
+		other.badge_dose[OTHER] = 9.0  # stale: loading must replace it
+		var result: String = other.farm_from_dict(saved)
+		if result == "" and (absf(float(other.badge_dose.get(HOST, -1.0)) - carried) > 1e-6 or other.badge_dose.has(OTHER)):
+			result = "A save and load must keep the carried dose and drop what was in memory: %s." % [other.badge_dose]
+		if result == "":
+			var clock: Dictionary = { "elapsed_days": GameClock.elapsed_days }
+			saved["badge_dose"] = { HOST: 3.0 }
+			if SaveGame.data_problem({ "farm": saved, "clock": clock }) != "":
+				result = "A save with a carried dose must be valid."
+			for bad: Variant in [{ HOST: -1.0 }, { HOST: "5" }, { 7: 1.0 }, { HOST: DoseRules.LIMIT + 1.0 }, { HOST: [1.0] }]:
+				saved["badge_dose"] = bad
+				if result == "" and SaveGame.data_problem({ "farm": saved, "clock": clock }) == "":
+					result = "The save validator must reject the carried dose %s." % [bad]
+			saved.erase("badge_dose")
+			if result == "" and (other.farm_from_dict(saved) != "" or not other.badge_dose.is_empty()):
+				result = "A save with no carried dose must load with none."
+		other.free()
+		if result != "":
+			return result
+		farm.new_farm()
+		return "" if farm.badge_dose.is_empty() else "A new game must clear the carried dose."
+	)
+
+
+func test_the_end_of_a_moon_trip_clears_the_carried_dose() -> String:
+	return _with_moon(1, false, func(farm: GameStateScript, commands: Node) -> String:
+		_tune_badge(farm, 0.0)
+		var problem: String = _carry_dose(farm, commands, 0.01)
+		if problem != "" or not farm.badge_dose.has(HOST):
+			return "The dose should be carried up: '%s'." % problem
+		farm._return_traveller(HOST, "Home.")
+		if farm.badge_dose.has(HOST):
+			return "Going home must clear the unlogged dose."
+		# And the flight home: a later trip cannot log it.
+		farm.shuttle_trips[HOST] = { "moon": MOON, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
+		farm._set_place(HOST, MOON, 0)
+		if str(farm.log_dose_badge(HOST).get("reason", "")) != Shuttle.text("moon_badge_none"):
+			return "A new trip must have no dose to log."
+		return ""
+	)
+
+
+# --- Review fixes: the commands ----------------------------------------------------------------
+
+func test_log_dose_badge_goes_through_the_commands_for_host_and_guest() -> String:
+	if FarmCommands.problem(&"log_dose_badge", []) != "":
+		return "log_dose_badge takes no arguments."
+	if FarmCommands.problem(&"log_dose_badge", [HOST]) == "":
+		return "log_dose_badge must refuse an extra argument (no logging for another player)."
+	if FarmCommands.problem(&"report_place", [MOON, 0, OTHER]) == "":
+		return "report_place must refuse an extra argument."
+	return _with_moon(1, false, func(farm: GameStateScript, commands: Node) -> String:
+		_tune_badge(farm, 0.0)
+		var held: Array[String] = _join_guest(farm)
+		var problem: String = _carry_dose(farm, commands, 0.01, HOST)
+		if problem == "":
+			problem = _carry_dose(farm, commands, 0.02, OTHER)
+		if problem != "":
+			_leave_guest(held)
+			return problem
+		var host_dose: float = float(farm.badge_dose.get(HOST, 0.0))
+		var guest_dose: float = float(farm.badge_dose.get(OTHER, 0.0))
+		var result: String = ""
+		if host_dose <= 0.0 or guest_dose <= host_dose:
+			result = "Each traveller carries their own dose up (%f, %f)." % [host_dose, guest_dose]
+		elif bool((commands.execute(OTHER, &"log_dose_badge", [HOST]) as Dictionary).get("ok", true)):
+			result = "The command must refuse an extra argument."
+		elif not farm.badge_dose.has(OTHER) or not farm.badge_dose.has(HOST):
+			result = "A refused command spends nothing."
+		elif not bool((commands.execute(OTHER, &"log_dose_badge", []) as Dictionary).get("accepted", false)):
+			result = "The guest's own log should run on the host."
+		elif farm.badge_dose.has(OTHER):
+			result = "A guest's log must use up the guest's own dose."
+		elif absf(float(farm.badge_dose.get(HOST, 0.0)) - host_dose) > 1e-9:
+			result = "A guest cannot use up or change the host's dose."
+		elif not bool((commands.execute(HOST, &"log_dose_badge", []) as Dictionary).get("accepted", false)) or farm.badge_dose.has(HOST):
+			result = "The host's own log should use up the host's dose."
+		_leave_guest(held)
+		return result
+	)
+
+
+# --- Review fixes: the badge's tolerance ---------------------------------------------------------
+
+func test_the_badge_accepts_exactly_the_mpe_and_refuses_beyond_it() -> String:
+	return _with_moon(1, false, func(farm: GameStateScript, commands: Node) -> String:
+		var badge: DriftingSensor = farm.get_sensor(BADGE)
+		var mpe: float = badge.mpe
+		for error: float in [mpe * 1.01, -mpe * 1.01]:
+			if _carry_dose(farm, commands, 0.0004) != "":
+				return "The dose should be carried up."
+			_tune_badge(farm, error)  # after the climb: the ice wears the badge
+			var refused: Dictionary = farm.log_dose_badge(HOST)
+			if bool(refused.get("accepted", true)) or not farm.badge_dose.has(HOST):
+				return "An error of %f (just past the MPE) must be refused and keep the entry: %s." % [error, refused]
+		_tune_badge(farm, -mpe)
+		var low: Dictionary = farm.log_dose_badge(HOST)
+		if not bool(low.get("accepted", false)) or float(low["reading"]) != 0.0:
+			return "An error of exactly -MPE is accepted, and a negative reading clamps to 0: %s." % [low]
+		if _carry_dose(farm, commands, 0.0004) != "":
+			return "The dose should be carried up again."
+		_tune_badge(farm, mpe)
+		var high: Dictionary = farm.log_dose_badge(HOST)
+		if not bool(high.get("accepted", false)) or absf(float(high["reading"]) - float(high["reference"]) - mpe) > 1e-6:
+			return "An error of exactly +MPE is accepted: %s." % [high]
+		return ""
+	)
+
+
+func test_an_overdue_badge_in_tolerance_is_refused_and_keeps_the_entry() -> String:
+	return _with_moon(1, false, func(farm: GameStateScript, commands: Node) -> String:
+		_tune_badge(farm, 0.0)
+		farm.get_sensor(BADGE).cal_due_day = GameClock.get_day_index() - 1
+		if _carry_dose(farm, commands, 0.01) != "":
+			return "The dose should be carried up."
+		var xp: int = farm.skill_xp("calibration", HOST)
+		var refused: Dictionary = farm.log_dose_badge(HOST)
+		if bool(refused.get("accepted", true)) or str(refused.get("reason", "")) != Shuttle.text("moon_badge_off"):
+			return "An overdue badge must be refused even at zero error: %s." % [refused]
+		if not farm.badge_dose.has(HOST) or farm.skill_xp("calibration", HOST) != xp:
+			return "A refusal keeps the entry and gives nothing."
+		farm.get_sensor(BADGE).cal_due_day = GameClock.get_day_index() + 5
+		return "" if bool(farm.log_dose_badge(HOST).get("accepted", false)) else "Calibrated again, the reading logs."
+	)
+
+
+# --- Review fixes: co-op lift repair, service gating, quest repeat -----------------------------------
+
+func test_a_guest_repairs_the_lift_on_the_host_and_a_second_repair_is_not_charged() -> String:
+	return _with_moon(MoonDepth.DEEP_LAB_LEVEL, false, func(farm: GameStateScript, commands: Node) -> String:
+		var held: Array[String] = _join_guest(farm)
+		var result: String = ""
+		var cost: Vector2i = MoonDepth.lift_cost()
+		if _down_to(commands, OTHER, 3) != "" or _down_to(commands, HOST, 3) != "":
+			result = "Both should reach depth 3."
+		else:
+			farm.credits = cost.x + 10
+			farm.crystal_ore = cost.y
+			if commands.execute(OTHER, &"repair_lift", []) != "" or not farm.is_lift_repaired(MOON, 3):
+				result = "A guest's repair runs on the host and mends the lift."
+			elif farm.credits != 10 or farm.crystal_ore != 0:
+				result = "The repair is charged to the farm once."
+			elif commands.execute(HOST, &"repair_lift", []) != Shuttle.text("moon_lift_repaired"):
+				result = "The host's second repair must be refused as already repaired."
+			elif farm.credits != 10 or farm.crystal_ore != 0:
+				result = "A double repair must not be charged again."
+		_leave_guest(held)
+		return result
+	)
+
+
+func test_the_dose_badge_is_a_bench_unit_only_once_the_job_is_offered_and_it_is_calibrated() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	var badge: DriftingSensor = farm.get_sensor(BADGE)
+	farm.owned_standards[badge.calibrated_by] = true
+	var result: String = ""
+	if farm.dose_badge_in_service() or BADGE in farm.unit_ids():
+		result = "With no job offered the badge is not on the bench."
+	else:
+		farm.quest_state[GameState.DOSE_QUEST] = { "done": -1 }
+		badge.last_cal_day = -1
+		if farm.dose_badge_in_service() or BADGE in farm.unit_ids():
+			result = "A badge never calibrated is not in service."
+		else:
+			badge.last_cal_day = 0
+			if not farm.dose_badge_in_service() or not BADGE in farm.unit_ids():
+				result = "An offered job and a first calibration put the badge on the bench."
+	farm.free()
+	return result
+
+
+func test_a_quest_that_is_not_repeatable_stays_completed_the_next_morning() -> String:
+	return _with_moon(1, false, func(farm: GameStateScript, _commands: Node) -> String:
+		var id: String = "every_sticker_counts"
+		for quest: Dictionary in QuestEngine.quests():
+			if str(quest["id"]) == id and bool(quest.get("repeatable", false)):
+				return "The test quest must not be repeatable."
+		farm.tier1_unlocked = true
+		farm.update_quests()
+		if not QuestEngine.is_done(farm, id):
+			return "The quest should be done once its flag is set."
+		GameClock.elapsed_days += 1.0
+		farm.update_quests()
+		if not farm.quest_state.has(id) or not QuestEngine.is_done(farm, id):
+			return "A one-off quest must stay completed the next morning."
 		return ""
 	)

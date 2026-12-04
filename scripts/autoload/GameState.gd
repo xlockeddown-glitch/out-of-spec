@@ -302,7 +302,8 @@ var belt_weigh_day: int = -1
 var floaters_today: Dictionary = {}
 ## The dose each player carried up from the depths to the shelter, read off the badge at the shelter
 ## (player id to the true accumulated dose, set when they climb out of a depth, used up by
-## log_dose_badge). Host-only and not saved: a fresh descent makes a new one.
+## log_dose_badge). Host-run and saved (so a save and load between the climb and the log keeps it); a load or a new
+## farm replaces it, and the end of a moon trip clears the traveller's entry.
 var badge_dose: Dictionary = {}
 ## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
 var _phobos_wiped: Dictionary = {}
@@ -991,7 +992,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -999,7 +1000,7 @@ const NOT_SAVED: Array[String] = [
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
-	"badge_dose", "rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
+	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
 
@@ -1077,6 +1078,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return IceDepth.cold_problem(data["cold_since"])
 	if data.has("dose_state") and DoseRules.dose_problem(data["dose_state"]) != "":
 		return DoseRules.dose_problem(data["dose_state"])
+	if data.has("badge_dose") and DoseRules.badge_dose_problem(data["badge_dose"]) != "":
+		return DoseRules.badge_dose_problem(data["badge_dose"])
 	if data.has("ice_cores_held") and (int(data["ice_cores_held"]) < 0 or int(data["ice_cores_held"]) > ICE_CORES_CAP):
 		return "'ice_cores_held' is out of range."
 	if data.has("deep_ice_cores_held") and (int(data["deep_ice_cores_held"]) < 0 or int(data["deep_ice_cores_held"]) > ICE_CORES_CAP):
@@ -4769,6 +4772,7 @@ func _restore_trip_on_return(player_id: String) -> void:
 		return
 	if not _haul_row_stays(player_id):
 		shuttle_trips.erase(player_id)
+		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
 		return
 	_set_place(player_id, str(shuttle_trips[player_id]["moon"]), 0)
@@ -4853,6 +4857,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(EXPEDITION_DONE, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
 	shuttle_trips.erase(player_id)
+	badge_dose.erase(player_id)  # an unlogged reading does not outlast the trip
 	if Shuttle.is_long_haul(moon) and not player_id in players_present():
 		# A guest whose long haul ran out while they were away: the row is over, and nobody is
 		# stood or told (they are put on the farm when they next join).
@@ -4913,11 +4918,13 @@ func _settle_trips_on_load() -> void:
 	for id: String in shuttle_trips.keys():
 		if id != local_player_id:
 			if not _haul_row_stays(id):
-				shuttle_trips.erase(id)  # a day trip's guest is not here; a long haul's waits for them
+				shuttle_trips.erase(id)
+				badge_dose.erase(id)  # a day trip's guest is not here; a long haul's waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
 			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)
 			shuttle_trips.erase(id)
+			badge_dose.erase(id)
 			# No walker is stood: farm_loaded (below, in farm_from_dict) has CoopWalkers
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
 			post_phone(Shuttle.text("expedition_over_text" if planned else "trip_over_text") % Shuttle.moon_name(moon))
@@ -6544,6 +6551,7 @@ func forget_place(player_id: String) -> void:
 	# disconnecting (let_in_guest puts them back in the camp).
 	if not FarmCommands.guest and shuttle_trips.has(player_id) and not _haul_row_stays(player_id):
 		shuttle_trips.erase(player_id)
+		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
 	if FarmCommands.guest or rover_zone == "" or not (was == rover_zone or transit_place == rover_zone or on_trip):
 		return
@@ -6576,6 +6584,9 @@ func clear_other_places() -> void:
 			if who == local_player_id or _haul_row_stays(str(who)):
 				staying[who] = shuttle_trips[who]
 		if staying.size() != shuttle_trips.size():
+			for who: Variant in shuttle_trips:
+				if not staying.has(who):
+					badge_dose.erase(who)
 			shuttle_trips = staying  # a trip of someone who is gone is over
 			shuttle_trips_changed.emit()
 	if mine != null:

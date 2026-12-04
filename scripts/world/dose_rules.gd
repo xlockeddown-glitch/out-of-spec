@@ -108,3 +108,16 @@ static func dose_problem(table: Variant) -> String:
 		if float(pair[0]) < 0.0 or float(pair[0]) > LIMIT or float(pair[1]) < 0.0:
 			return "'dose_state' has a dose outside 0 to %d or a negative stamp." % int(LIMIT)
 	return ""
+
+
+## Why `table` (player id -> the dose carried up from the depths) can't load, or "".
+static func badge_dose_problem(table: Variant) -> String:
+	if not table is Dictionary:
+		return "'badge_dose' is not a dictionary."
+	for who: Variant in table:
+		var dose: Variant = table[who]
+		if not who is String or not (dose is float or dose is int):
+			return "'badge_dose' has an entry that is not a player and a number."
+		if not is_finite(float(dose)) or float(dose) < 0.0 or float(dose) > LIMIT:
+			return "'badge_dose' has a dose outside 0 to %d." % int(LIMIT)
+	return ""
