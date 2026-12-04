@@ -146,6 +146,11 @@ const WILDLIFE_SURVEY_QUEST: String = "colony_wildlife_survey"
 const INERTIAL_BALANCE_ID: String = "inertial_balance"
 const TIMEBASE_ID: String = "relay_timebase"
 const BELT_WEIGH_QUEST: String = "belt_balance_job"
+## Slice 59 (moon deep and the dose job): the dose badge (a pack instrument with its own drift), the
+## two repeatable moon quests, and the XP sources their counters read.
+const DOSE_BADGE_ID: String = "dose_badge"
+const DOSE_QUEST: String = "count_the_dose"
+const CORE_QUEST: String = "core_for_the_lab"
 ## What a field scale is built for (m/s^2: its reading is true_kg * g_here / this), and the
 ## belt's pull [PLACEHOLDER: a few millimetres per second squared].
 const SCALE_REF_G_MPS2: float = 9.8
@@ -295,6 +300,11 @@ var belt_weigh_day: int = -1
 ## Kit drifting loose in the belt's claims today (BeltHazards): { "day", "next", "items" }. Saved and
 ## synced; pruned to today on save and load and gone at 06:00. Host-run (drop_item, fetch_floater).
 var floaters_today: Dictionary = {}
+## The dose each player carried up from the depths to the shelter, read off the badge at the shelter
+## (player id to the true accumulated dose, set when they climb out of a depth, used up by
+## log_dose_badge). Host-run and saved (so a save and load between the climb and the log keeps it); a load or a new
+## farm replaces it, and the end of a moon trip clears the traveller's entry.
+var badge_dose: Dictionary = {}
 ## Host-only per-trip dust wipe flags: player_id -> true while wiped on the current trip down.
 var _phobos_wiped: Dictionary = {}
 ## Host-only per-player deck flags: player_id -> true while down on Phobos Station deck 1.
@@ -982,7 +992,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1068,6 +1078,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return IceDepth.cold_problem(data["cold_since"])
 	if data.has("dose_state") and DoseRules.dose_problem(data["dose_state"]) != "":
 		return DoseRules.dose_problem(data["dose_state"])
+	if data.has("badge_dose") and DoseRules.badge_dose_problem(data["badge_dose"]) != "":
+		return DoseRules.badge_dose_problem(data["badge_dose"])
 	if data.has("ice_cores_held") and (int(data["ice_cores_held"]) < 0 or int(data["ice_cores_held"]) > ICE_CORES_CAP):
 		return "'ice_cores_held' is out of range."
 	if data.has("deep_ice_cores_held") and (int(data["deep_ice_cores_held"]) < 0 or int(data["deep_ice_cores_held"]) > ICE_CORES_CAP):
@@ -1724,7 +1736,8 @@ func get_sensor(instrument_id: String) -> DriftingSensor:
 func unit_ids() -> Array[String]:
 	return bench_unit_ids().filter(func(id: String) -> bool:
 		return not is_commissioning(id) and (id != HANGING_SCALE_ID or hanging_scale_in_service()) \
-			and (id != INERTIAL_BALANCE_ID or inertial_balance_in_service()))
+			and (id != INERTIAL_BALANCE_ID or inertial_balance_in_service()) \
+			and (id != DOSE_BADGE_ID or dose_badge_in_service()))
 
 
 ## The hanging field scale is audited once the survey quest is offered and the
@@ -1743,6 +1756,14 @@ func inertial_balance_in_service() -> bool:
 		return false
 	var balance: DriftingSensor = sensors.get(INERTIAL_BALANCE_ID) as DriftingSensor
 	return balance != null and balance.last_cal_day >= 0
+
+
+## The dose badge is audited once the dose quest is offered and the badge has been calibrated once.
+func dose_badge_in_service() -> bool:
+	if not quest_state.has(DOSE_QUEST):
+		return false
+	var badge: DriftingSensor = sensors.get(DOSE_BADGE_ID) as DriftingSensor
+	return badge != null and badge.last_cal_day >= 0
 
 
 ## unit_ids() and the sensors of robots not released yet, in data order.
@@ -4751,6 +4772,7 @@ func _restore_trip_on_return(player_id: String) -> void:
 		return
 	if not _haul_row_stays(player_id):
 		shuttle_trips.erase(player_id)
+		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
 		return
 	_set_place(player_id, str(shuttle_trips[player_id]["moon"]), 0)
@@ -4835,6 +4857,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(EXPEDITION_DONE, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
 	shuttle_trips.erase(player_id)
+	badge_dose.erase(player_id)  # an unlogged reading does not outlast the trip
 	if Shuttle.is_long_haul(moon) and not player_id in players_present():
 		# A guest whose long haul ran out while they were away: the row is over, and nobody is
 		# stood or told (they are put on the farm when they next join).
@@ -4895,11 +4918,13 @@ func _settle_trips_on_load() -> void:
 	for id: String in shuttle_trips.keys():
 		if id != local_player_id:
 			if not _haul_row_stays(id):
-				shuttle_trips.erase(id)  # a day trip's guest is not here; a long haul's waits for them
+				shuttle_trips.erase(id)
+				badge_dose.erase(id)  # a day trip's guest is not here; a long haul's waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
 			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)
 			shuttle_trips.erase(id)
+			badge_dose.erase(id)
 			# No walker is stood: farm_loaded (below, in farm_from_dict) has CoopWalkers
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
 			post_phone(Shuttle.text("expedition_over_text" if planned else "trip_over_text") % Shuttle.moon_name(moon))
@@ -6248,6 +6273,11 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 				return Shuttle.text("moon_depth_wrong")
 		elif depth != depth_of(player_id) and absi(depth - depth_of(player_id)) != 1:
 			return Shuttle.text("moon_depth_step")
+		elif depth > depth_of(player_id):
+			# The hard gate to the deep ice, host-checked (a guest's report is judged here too).
+			var moon_gate: String = MoonDepth.deep_gate_problem(depth, lab_level(), is_lift_repaired(MoonDepth.ZONE, MoonDepth.LIFT_DEPTH))
+			if moon_gate != "":
+				return moon_gate
 	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and place != MoonDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
 	if not Shuttle.is_away_place(place) and shuttle_trips.has(player_id) and Shuttle.is_away_place(place_of(player_id)):
@@ -6284,10 +6314,13 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
 	if place == Shuttle.OUTER_MOONS and depth == 0:
+		if climbing_out and not FarmCommands.guest:
+			badge_dose[player_id] = float((dose_state.get(player_id, DoseRules.fresh(0.0)) as Array)[0])  # the badge's dose, before the shelter clears it
 		_reset_moon_dose(player_id)
 
 
@@ -6518,6 +6551,7 @@ func forget_place(player_id: String) -> void:
 	# disconnecting (let_in_guest puts them back in the camp).
 	if not FarmCommands.guest and shuttle_trips.has(player_id) and not _haul_row_stays(player_id):
 		shuttle_trips.erase(player_id)
+		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
 	if FarmCommands.guest or rover_zone == "" or not (was == rover_zone or transit_place == rover_zone or on_trip):
 		return
@@ -6550,6 +6584,9 @@ func clear_other_places() -> void:
 			if who == local_player_id or _haul_row_stays(str(who)):
 				staying[who] = shuttle_trips[who]
 		if staying.size() != shuttle_trips.size():
+			for who: Variant in shuttle_trips:
+				if not staying.has(who):
+					badge_dose.erase(who)
 			shuttle_trips = staying  # a trip of someone who is gone is over
 			shuttle_trips_changed.emit()
 	if mine != null:
@@ -6780,6 +6817,8 @@ func repaired_lift_depth(zone: String) -> int:
 func repair_lift(player_id: String = "") -> String:
 	if player_id != "" and place_of(player_id) == BeltDepth.ZONE:
 		return _repair_belt_station(player_id)  # the belt's lift is its tether station
+	if player_id != "" and place_of(player_id) == MoonDepth.ZONE:
+		return _repair_moon_lift(player_id)  # the moons' lift is at depth 3
 	var depth: int = depth_of(player_id) if player_id != "" else rover_depth
 	var zone: String = rover_zone if rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE] else TUNNELS_ZONE
 	if player_id != "" and place_of(player_id) != zone:
@@ -11464,6 +11503,37 @@ func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Diction
 		"true_kg": true_kg, "reason": "" }
 
 
+# --- The dose badge (slice 59) --------------------------------------------------
+
+## What the badge shows (a dose, 0 to DoseRules.LIMIT) for a true dose of `true_dose`: the true dose and
+## the badge's own error, never outside the scale.
+static func badge_reading(true_dose: float, badge_error: float) -> float:
+	return clampf(true_dose + badge_error, 0.0, DoseRules.LIMIT)
+
+
+## Host: reads the dose badge at the shelter and logs it. The badge shows the dose this player carried
+## up from the depths (the true accumulated dose, `badge_dose`) with the badge's own error, and the
+## shelter's reference (the true dose) checks it: accepted only if the badge is in tolerance and not
+## overdue. A reading is logged once: it is used up. A refusal spends nothing.
+func log_dose_badge(player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if FarmCommands.guest or not _on_moon_trip(who) or depth_of(who) != 0:
+		return { "ok": false, "accepted": false, "reason": Shuttle.text("moon_badge_wrong") }
+	var reference: float = float(badge_dose.get(who, 0.0))
+	if reference <= 0.0:
+		return { "ok": false, "accepted": false, "reason": Shuttle.text("moon_badge_none") }
+	var sensor: DriftingSensor = get_sensor(DOSE_BADGE_ID)
+	var shown: float = badge_reading(reference, sensor.error if sensor != null else 0.0)
+	var today: int = GameClock.get_day_index()
+	var tolerance_ok: bool = (sensor != null and sensor.get_band() != DriftingSensor.Band.OUT_OF_TOLERANCE
+		and not sensor.is_overdue(today))
+	if not tolerance_ok:
+		return { "ok": false, "accepted": false, "reading": shown, "reference": reference, "reason": Shuttle.text("moon_badge_off") }
+	badge_dose.erase(who)
+	_award_xp("log_dose_badge", who)
+	return { "ok": true, "accepted": true, "reading": shown, "reference": reference, "reason": "" }
+
+
 # --- Belt claims ---------------------------------------------------------------
 
 func _on_belt_trip(who: String) -> bool:
@@ -11515,6 +11585,8 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 		return Shuttle.text("moon_find_slid") % SP811.integer(MoonDepth.slide_cost_min())
 	moon_finds_taken = PhobosDepth.with_taken(moon_finds_taken, day, find_id)
 	add_credits(MoonDepth.reward_credits(depth))
+	if MoonDepth.is_deep_core(find, depth):
+		_award_xp("take_moon_core", who)  # counts for "Core for the Lab"
 	moon_finds_changed.emit()
 	return ""
 
@@ -11762,6 +11834,26 @@ func _debris_hit(who: String, depth: int, index: int) -> void:
 
 ## Host: repairs the tether station at the last claim, for the credits and crystal ore it costs. It
 ## stands where a lift would, so the same record (lifts_repaired) keeps it and the lift is not here.
+## Host: the Outer Moons' depth 3 lift, repaired for good for the whole farm. Standing at depth 3 of a
+## moon trip; the shared wallet and stock hold the cost (MoonDepth.lift_cost). It is half of the gate
+## to depths 5 and 6 (MoonDepth.deep_gate_problem).
+func _repair_moon_lift(who: String) -> String:
+	if FarmCommands.guest or not _on_moon_trip(who) or depth_of(who) != MoonDepth.LIFT_DEPTH:
+		return Shuttle.text("moon_lift_wrong")
+	if is_lift_repaired(MoonDepth.ZONE, MoonDepth.LIFT_DEPTH):
+		return Shuttle.text("moon_lift_repaired")
+	var cost: Vector2i = MoonDepth.lift_cost()
+	if credits < cost.x or crystal_ore < cost.y:
+		return Shuttle.text("moon_lift_short") % [SP811.integer(cost.x), SP811.integer(cost.y)]
+	add_credits(-cost.x)
+	crystal_ore -= cost.y
+	ore_changed.emit(crystal_ore)
+	lifts_repaired[MoonDepth.ZONE] = [MoonDepth.LIFT_DEPTH]
+	lifts_changed.emit()
+	post_phone(Shuttle.text("moon_lift_done"))
+	return ""
+
+
 func _repair_belt_station(who: String) -> String:
 	if FarmCommands.guest or not _on_belt_trip(who) or depth_of(who) != BeltHazards.STATION_DEPTH:
 		return Shuttle.text("belt_station_wrong")

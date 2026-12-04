@@ -1,14 +1,24 @@
 class_name MoonDepth
 extends RefCounted
-## The Outer Moons' depths 1 to 4 (docs/design/belt_and_outer_moons.md section 5.3, slice 58). Depth 1
-## is the surface (the highest dose, DoseRules.RATE_PER_DAY) and the dose falls with each step down.
-## Depths 5 and 6, the lift and the hard gate are a later slice. Pure rules, nothing stored here:
+## The Outer Moons' depths 1 to 6 (docs/design/belt_and_outer_moons.md section 5.3, slices 58 and 59).
+## Depth 1 is the surface (the highest dose, DoseRules.RATE_PER_DAY) and the dose falls with each step
+## down, to nothing at depth 6: a sealed window onto ocean water, a view and no swim. The lift is at
+## depth 3 (every third depth) and depths 5 and 6 are the hard gate (lab level and that lift). Pure rules, nothing stored here:
 ## the layout is a function of the seed and the day (the same integer stream as every other depth),
 ## `moon_finds_taken` is the one saved record (the same { "day", "ids" } as the belt's), and the cold
 ## is the shared `cold_since` stamp read through ZoneExposure. All tuning and text are [PLACEHOLDER].
 
 const ZONE: String = Shuttle.OUTER_MOONS
-const MAX_DEPTH: int = 4 # [PLACEHOLDER] 5 and 6 come with the lift and the hard gate
+const MAX_DEPTH: int = 6 # [PLACEHOLDER]
+## Depths from this one on are the deep ice: the hard gate stands in front of them (section 5.9).
+const FIRST_DEEP: int = 5 # [PLACEHOLDER]
+const DEEP_LAB_LEVEL: int = 94 # [PLACEHOLDER]
+## The lift is at depth 3 (ZoneDepth.LIFT_EVERY); its repair is `lifts_repaired["outer_moons"]`.
+const LIFT_DEPTH: int = 3
+## The bottom: the sealed window onto the ocean. A view, not a swim; the dose rate here is zero.
+const WINDOW_DEPTH: int = 6
+## A sealed ice core from this depth or lower is what "Core for the Lab" asks for.
+const CORE_QUEST_DEPTH: int = 4
 const FINDS_PER_DEPTH: int = 2 # [PLACEHOLDER]
 ## Which find (by index) sits at the head of the slope; the others are on the flat.
 const SLICK_FIND: int = 1
@@ -17,6 +27,9 @@ const KINDS: Array[String] = ["frost_salt", "ice_core"]
 ## Where the depth's hatches stand in the scene (up at the near end, down at the far end).
 const HATCH_UP_AT := Vector3(-8.0, 0.0, 0.0)
 const HATCH_DOWN_AT := Vector3(8.0, 0.0, 0.0)
+## Where the depth 3 lift's console and the depth 6 window stand in the scene [PLACEHOLDER].
+const LIFT_AT := Vector3(5.0, 0.0, 5.0)
+const WINDOW_AT := Vector3(0.0, 0.0, -7.0)
 ## The slope's foot and head are this far apart along z (m).
 const SLOPE_LENGTH_M: float = 6.0
 
@@ -37,6 +50,33 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 			at = Vector3(float(ZoneDepth.draw(base, 1 + index, 9)) - 4.0, 0.0, 4.5 + float(ZoneDepth.draw(base, 10 + index, 3)))
 		finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KINDS[index % KINDS.size()], "at": at, "slick": index == SLICK_FIND })
 	return { "depth": depth, "day": day, "foot": foot, "head": head, "finds": finds }
+
+
+## The lab level the deep ice asks for.
+static func deep_lab_level() -> int:
+	return maxi(int(Shuttle.number("moon_deep_lab_level", float(DEEP_LAB_LEVEL))), 0)
+
+
+## Why a player at `lab_level` may not go down to `depth`, or "": the host's hard gate. Depths below
+## FIRST_DEEP are never gated, and nothing here stops a way up.
+static func deep_gate_problem(depth: int, lab_level: int, lift_repaired: bool) -> String:
+	if depth < FIRST_DEEP:
+		return ""
+	if lab_level < deep_lab_level():
+		return Shuttle.text("moon_deep_level") % SP811.integer(deep_lab_level())
+	if not lift_repaired:
+		return Shuttle.text("moon_deep_lift")
+	return ""
+
+
+## What repairing the depth 3 lift costs: x credits, y crystal ore.
+static func lift_cost() -> Vector2i:
+	return Vector2i(maxi(int(Shuttle.number("moon_lift_credits", 200.0)), 0), maxi(int(Shuttle.number("moon_lift_ore", 4.0)), 0))
+
+
+## Whether the find `find` (a layout entry) is a sealed core at CORE_QUEST_DEPTH or lower.
+static func is_deep_core(find: Dictionary, depth: int) -> bool:
+	return depth >= CORE_QUEST_DEPTH and str(find.get("kind", "")) == "ice_core"
 
 
 static func reward_credits(depth: int) -> int:

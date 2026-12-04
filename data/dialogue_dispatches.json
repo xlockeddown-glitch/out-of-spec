@@ -272,6 +272,10 @@
         "colony_wildlife_survey_offer": "[PLACEHOLDER] The colony registry requires yearly weights of the feral stock around your farm. Weigh a hen, a goat and a rabbit with the hanging field scale. Only readings from a calibrated scale are accepted.",
         "colony_wildlife_survey_done": "[PLACEHOLDER] Three species logged on a calibrated scale. The colony registry is updated; 120 CR and 150 lab XP are credited to your account.",
         "belt_balance_job_offer": "[PLACEHOLDER] The belt outpost has a spring balance and a standard mass. A scale reads weight and there is none out there, so time the swing instead. Weigh the day's sample on a calibrated inertial balance, three days running if you can.",
+        "core_for_the_lab_offer": "[PLACEHOLDER] The lab wants a sealed core of the moon's shell ice, from depth 4 or lower where the layers are clean. Keep it cold and bring it up.",
+        "core_for_the_lab_done": "[PLACEHOLDER] Core received and sealed in the cold box. The lab register is updated; 120 CR and 150 lab XP are credited.",
+        "count_the_dose_offer": "[PLACEHOLDER] A badge counts what you take. Carry it down, read it at the shelter and log it. It drifts like any instrument, so check it against the shelter's reference first.",
+        "count_the_dose_done": "[PLACEHOLDER] Badge read and logged against the shelter's reference. The dose register is updated; 100 CR and 150 lab XP are credited.",
         "belt_balance_job_done": "[PLACEHOLDER] Three samples timed and logged against the standard mass. The belt register is updated; 150 CR and 200 lab XP are credited."
       }
     },

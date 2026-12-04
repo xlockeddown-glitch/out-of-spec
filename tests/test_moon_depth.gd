@@ -202,8 +202,9 @@ func test_the_dose_falls_with_depth_and_the_moon_has_cold() -> String:
 	var last: float = INF
 	for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
 		var rate: float = DoseRules.rate(depth)
-		if rate >= last or rate <= 0.0:
-			return "The dose at depth %d (%f) must be positive and below the depth above (%f)." % [depth, rate, last]
+		# It falls every step and is zero at the bottom, the sealed window (slice 59).
+		if rate >= last or (rate <= 0.0 and depth != MoonDepth.WINDOW_DEPTH):
+			return "The dose at depth %d (%f) must be positive (zero only at the window) and below the depth above (%f)." % [depth, rate, last]
 		last = rate
 	if not ZoneExposure.is_place(MOON):
 		return "The Outer Moons must run on the exposure clock."
@@ -254,8 +255,8 @@ func test_cleats_stop_the_slide_on_slick_ice() -> String:
 
 
 func test_the_protocol_is_69_and_the_command_is_listed() -> String:
-	if SessionScript.PROTOCOL != 71:
-		return "Expected CoopSession.PROTOCOL == 71, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 72:
+		return "Expected CoopSession.PROTOCOL == 72, got %d." % SessionScript.PROTOCOL
 	if not &"take_moon_find" in FarmCommands.ACTIONS or not &"take_moon_find" in FarmCommands.ON_A_MOON:
 		return "take_moon_find must be a farm command allowed on a moon."
 	return ""
@@ -331,6 +332,9 @@ func test_the_hatches_go_one_depth_at_a_time_and_stay_inside_the_depths() -> Str
 			return "The hatch must lead to depth 1."
 		if commands.execute(HOST, &"report_place", [MOON, 0]) != "":
 			return "Depth 1 must lead back to the hub."
+		# Depths 5 and 6 are the hard gate (slice 59): a farm with the level and the lift goes all the way.
+		farm.lab_xp = farm.xp_for_level(MoonDepth.DEEP_LAB_LEVEL)
+		farm.lifts_repaired[MOON] = [MoonDepth.LIFT_DEPTH]
 		for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
 			if _descend(farm, commands, depth) != "":
 				return "The hatch must lead to depth %d." % depth

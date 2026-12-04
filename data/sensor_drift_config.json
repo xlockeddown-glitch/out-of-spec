@@ -310,6 +310,21 @@
       "bench_minutes": 28,
       "_note": "Belt calibration twist (docs/design/belt_and_outer_moons.md section 4.5). Every number is [PLACEHOLDER]: weighs by oscillation period, so it works at zero gravity where the hanging scale reads nothing. MPE 0.10 kg, drifts to MPE in 5 days, calibrated at the bench against the gravimetric kit."
     },
+    "dose_badge": {
+      "role": "unit",
+      "display_name": "Dose Badge",
+      "short_name": "Dose badge",
+      "error_unit": "%",
+      "daily_drift_rate": 1.0,
+      "max_permissible_error": 5.0,
+      "as_left_residual": 0.2,
+      "resolution": 0.1,
+      "display_decimals": 1,
+      "calibrated_by": "gravimetric_kit",
+      "standard_sensitivity": 0.5,
+      "bench_minutes": 20,
+      "_note": "Moon deep and the dose job (docs/design/belt_and_outer_moons.md section 5.6). Every number is [PLACEHOLDER]: a carried badge that reads the accumulated dose in percent of the limit, MPE 5 points, drifts to MPE in 5 days without calibration, calibrated at the bench against the gravimetric kit."
+    },
     "_note": "role unit = audited and calibrated at the bench against calibrated_by; role standard = Tier 0 reference, drifts, audited for a lapsed certificate only (not while at OIRM); starts with a founding-stock OIRM certificate. Tier 0 standards' daily_drift_rate takes one from zero to its MPE in about 60 days, Tier 1 in about 120 days (Ryan, 2026-11-22), so skipping an OIRM cycle risks a recall. resolution (one digit of the unit under test), bench_minutes and the standards' specs and drift rates are placeholders (docs/design/equipment_skills_robots.md section 1.5). tier 0 (or absent) = owned from the start; tier 1+ = bought, arrives with a maker's certificate traceable to OIRM (section 1.7). A unit is in service (audited, on the bench) only while its calibrated_by standard is owned. standard_sensitivity (default 1) converts the standard's unit into the unit's own. display_decimals sets how many decimals readings show."
   },
   "robot_sensors": {

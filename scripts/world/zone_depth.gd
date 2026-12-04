@@ -419,6 +419,8 @@ static func max_depth_of(zone: String) -> int:
 		return MAX_DEPTH
 	if zone == BeltDepth.ZONE:
 		return BeltDepth.MAX_DEPTH  # the belt's tether station is its lift (slice 52)
+	if zone == MoonDepth.ZONE:
+		return MoonDepth.MAX_DEPTH  # the moons' lift is at depth 3 (slice 59)
 	if zone == MineDepth.ZONE:
 		return MineDepth.MAX_DEPTH
 	if zone == IceDepth.ZONE:
