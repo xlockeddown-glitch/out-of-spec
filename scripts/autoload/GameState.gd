@@ -330,6 +330,11 @@ var olympus_markers: Dictionary = {}
 ## Host only, not saved or synced: the cold of players who left the caves, kept for the grace
 ## (IceDepth.COLD_GRACE_HOURS): player id -> [their cold_since stamp, the elapsed_days they left].
 var _cold_kept: Dictionary = {}
+## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
+var _belt_miss_at: Dictionary = {}
+## The least real time between two accepted belt misses, in ms [PLACEHOLDER]: a miss costs
+## shared clock time, so a looping guest must not fast-forward everyone's day.
+const BELT_MISS_GAP_MS: int = 1500
 ## Host only, not saved or synced: Olympus finds taken by each player on their current trip down
 ## (rewards are paid immediately on take_find() like every other zone, so this ledger lets the host
 ## take them back if heat hits 100 % before the player leaves).
@@ -951,7 +956,7 @@ const NOT_SAVED: Array[String] = [
 	"_pad_problems", "force_haul_hub",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded",
 ]
 
@@ -6153,8 +6158,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
 	if Shuttle.is_away_place(place) and str((shuttle_trips.get(player_id, {}) as Dictionary).get("moon", "")) != place:
 		return Shuttle.text("not_away_text")
-	# The hatch command authorizes belt depth changes before the scene reports.
-	if place == BeltDepth.ZONE and depth != depth_of(player_id):
+	# The hatch command authorizes belt claim depths before the scene reports. The hub (depth 0)
+	# is always allowed: it pauses suit air and gains nothing, and it repairs a lost hatch reply.
+	if place == BeltDepth.ZONE and depth != 0 and depth != depth_of(player_id):
 		return Shuttle.text("belt_claim_step")
 	if Shuttle.is_away_place(place) and place != BeltDepth.ZONE and depth != 0:
 		return Shuttle.text("not_away_text")
@@ -11243,6 +11249,8 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if FarmCommands.guest or not _on_belt_trip(who):
 		return Shuttle.text("belt_claim_wrong")
+	if depth == depth_of(who):
+		return ""  # already there: a repeat after a lost reply
 	if depth < 0 or depth > BeltDepth.MAX_DEPTH or absi(depth - depth_of(who)) != 1:
 		return Shuttle.text("belt_claim_step")
 	_set_place(who, BeltDepth.ZONE, depth)
@@ -11280,5 +11288,9 @@ func miss_belt_catch(player_id: String = "") -> String:
 	var depth: int = depth_of(who)
 	if FarmCommands.guest or not _on_belt_trip(who) or depth < 1:
 		return Shuttle.text("belt_claim_wrong")
+	var now_ms: int = Time.get_ticks_msec()
+	if _belt_miss_at.has(who) and now_ms - int(_belt_miss_at[who]) < BELT_MISS_GAP_MS:
+		return Shuttle.text("belt_claim_miss_wait")
+	_belt_miss_at[who] = now_ms
 	GameClock.advance(float(DriftMotion.miss_cost_min(depth)) / (24.0 * 60.0))
 	return ""

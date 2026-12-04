@@ -214,6 +214,7 @@
     "belt_claim_take": "Take the metal sample",
     "belt_claim_reward": "Metal sample recovered. The contractor earned %s CR.",
     "belt_claim_miss": "Missed the grip. Tether deployed.",
+    "belt_claim_miss_wait": "Still reeling in the tether.",
     "belt_claim_wrong": "You need to be in a belt claim.",
     "belt_claim_step": "Use the hatch to an adjacent claim.",
     "belt_claim_stale": "The claims have shifted since dawn. Look again.",

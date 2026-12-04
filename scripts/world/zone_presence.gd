@@ -23,6 +23,8 @@ static func is_place(place: String) -> bool:
 
 ## The most depth `place` allows in a report: zero for the farm, dome and moon hubs.
 static func _max_depth(place: String) -> int:
+	if place == BeltDepth.ZONE:
+		return BeltDepth.MAX_DEPTH  # the claims, reached only by the hatch command
 	return ZoneDepth.max_depth_of(place)
 
 

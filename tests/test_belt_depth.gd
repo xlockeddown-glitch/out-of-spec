@@ -204,3 +204,32 @@ func test_hub_hatch_and_claim_scene_follow_host_depth() -> String:
 	BeltClaim.local_depth = depth
 	BeltHub.arrive_at_claim_hatch = arrive
 	return problem
+
+
+func test_review_guards_for_misses_repeats_and_resync() -> String:
+	for action: StringName in [&"take_belt_find", &"change_belt_depth", &"miss_belt_catch"]:
+		if not action in FarmCommands.ACTIONS or not action in FarmCommands.ON_A_MOON or action in FarmCommands.NO_WAKE:
+			return "Belt commands must be registered, moon-only and wake sleepers."
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		if commands.execute(HOST, &"miss_belt_catch", []) != Shuttle.text("belt_claim_wrong"):
+			return "A miss without a belt trip must be refused."
+		_arrive(farm, HOST)
+		if commands.execute(HOST, &"miss_belt_catch", []) != Shuttle.text("belt_claim_wrong"):
+			return "A miss at the pressurized hub must be refused."
+		commands.execute(HOST, &"change_belt_depth", [1])
+		if commands.execute(HOST, &"change_belt_depth", [1]) != "" or farm.depth_of(HOST) != 1:
+			return "A repeated depth change must be a harmless no-op."
+		var before: float = GameClock.elapsed_days
+		if commands.execute(HOST, &"miss_belt_catch", []) != "":
+			return "The first miss in a claim must be accepted."
+		if commands.execute(HOST, &"miss_belt_catch", []) != Shuttle.text("belt_claim_miss_wait"):
+			return "A second miss straight after the first must be refused."
+		var cost: float = (GameClock.elapsed_days - before) * 24.0 * 60.0
+		if not is_equal_approx(cost, float(DriftMotion.miss_cost_min(1))):
+			return "Only the accepted miss may charge the clock."
+		if farm.report_place(BeltDepth.ZONE, 2, HOST) != Shuttle.text("belt_claim_step"):
+			return "A report may not move a traveller deeper."
+		if farm.report_place(BeltDepth.ZONE, 0, HOST) != "" or farm.depth_of(HOST) != 0:
+			return "A depth-0 report must resync the traveller to the hub."
+		return ""
+	)

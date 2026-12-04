@@ -37,7 +37,7 @@ static func taken_problem(taken: Variant) -> String:
 		return ""
 	var day: Variant = taken.get("day")
 	var ids: Variant = taken.get("ids")
-	if taken.size() != 2 or not day is int or day < 1 or not ids is Array:
+	if taken.size() != 2 or not day is int or day < 0 or not ids is Array:
 		return "'belt_finds_taken' is not a day and its taken finds."
 	var valid: Array[String] = []
 	for depth: int in range(1, MAX_DEPTH + 1):
