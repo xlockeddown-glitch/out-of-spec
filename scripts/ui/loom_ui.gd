@@ -85,7 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _rover_ids() -> Array[String]:
 	var player: String = GameState.local_player_id
 	var ids: Array[String] = [GameState.rover_for(player)]
-	if not FarmCommands.guest and GameState.can_drive_rover(player, GameState.TUNNEL_ROVER):
+	if not FarmCommands.guest and GameState.can_drive_rover(GameState.local_player_id, GameState.TUNNEL_ROVER):
 		ids.append(GameState.TUNNEL_ROVER)
 	return ids
 
