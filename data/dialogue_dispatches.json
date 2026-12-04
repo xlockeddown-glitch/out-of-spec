@@ -331,13 +331,23 @@
         "spot_needs_beacon": "Nothing in your hands. The rack by the mouth has the beacons."
       }
     },
+    "aud1t": {
+      "name": "AUD-1T",
+      "quests": {
+        "aud1t_gauge_offer": "[PLACEHOLDER] *chime* This unit's tire gauge has fined you for years. It was never calibrated. This unit requests calibration. An envelope is under your airlock.",
+        "aud1t_gauge_again": "[PLACEHOLDER] *chime* The envelope is under your airlock again. The gauge is still uncalibrated. This unit is still waiting.",
+        "aud1t_gauge_done": "[PLACEHOLDER] *chime* Calibration received. This unit's gauge now reads true. Its fines will be correct. Please remain compliant."
+      }
+    },
     "kestrel": {
       "name": "Kestrel",
       "quests": {
         "a_quiet_crate_offer": "[PLACEHOLDER] So you made it out to Deimos. There is a warm crate on the pad that does not belong to OIRM and does not open for polite knocking. Take my proof, pop the latch, and keep whatever has eight legs inside. No certificate.",
         "a_quiet_crate_done": "[PLACEHOLDER] Latch off, stock moved, nobody filed a form. Keep the dome warm for it. We are square.",
         "test_pod_offer": "[PLACEHOLDER] Polar ice, huh. There was a trial pod down there, heated, sealed, nobody left to sign it off. Open it once a day, take whatever is breathing inside, and do not ask who paid for it. No certificate. If the cold does not suit you, a standard from me counts as a favour too.",
-        "test_pod_done": "[PLACEHOLDER] Seal broken, tenant moved, and your name on nothing. Keep it warm. That is the last of my favours for the year."
+        "test_pod_done": "[PLACEHOLDER] Seal broken, tenant moved, and your name on nothing. Keep it warm. That is the last of my favours for the year.",
+        "first_flare_night_offer": "[PLACEHOLDER] Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
+        "first_flare_night_done": "[PLACEHOLDER] One standard, no paperwork, and the sky is back to its usual colour. I will be at the door next flare. Bring credits, not questions."
       }
     }
   }

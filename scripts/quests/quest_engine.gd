@@ -730,7 +730,12 @@ static func ending_line(farm: Node, quest: Dictionary, present: Array[String], o
 
 ## The giver as the phone's other lines name them: "VANCE", "OIRM".
 static func giver_name(quest: Dictionary) -> String:
-	return str(quest.get("giver", "quest")).to_upper()
+	var giver: String = str(quest.get("giver", "quest"))
+	return GIVER_NAMES.get(giver, giver.to_upper())
+
+
+## Givers whose phone name is not their id in capitals.
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T" }
 
 
 ## "" or what is wrong with a quest as the data file has it. update() leaves

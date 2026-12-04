@@ -438,6 +438,33 @@
       "rewards": { "quest_points": 1, "phone": "npcs/kestrel/quests/test_pod_done" }
     },
     {
+      "id": "first_flare_night", "kind": "story", "giver": "kestrel", "title": "First Flare Night", "scope": "farm",
+      "gates": { "band": "Provisional" },
+      "offer": { "when": "counter", "counter": "flare_night", "at_least": 1 },
+      "offer_line": "npcs/kestrel/quests/first_flare_night_offer",
+      "steps": [
+        { "id": "buy", "text": "Buy a standard from Kestrel at the airlock on a solar flare night. It comes with no paperwork.",
+          "check": "counter", "counter": "flare_night:buy", "ever": true }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 50, "phone": "npcs/kestrel/quests/first_flare_night_done" }
+    },
+    {
+      "id": "aud1t_gauge", "kind": "story", "giver": "aud1t", "title": "AUD-1T's Gauge", "scope": "farm",
+      "gates": { "band": "Trusted" },
+      "offer": { "when": "count", "log": "audit_log", "at_least": 2 },
+      "offer_line": "npcs/aud1t/quests/aud1t_gauge_offer",
+      "job": { "id": "aud1t_tire_gauge", "customer": "AUD-1T", "item": "AUD-1T's tire gauge",
+        "discipline": "pressure", "min_tier": 1, "pay": 160, "due_in_days": 3, "bench_minutes": 40, "flat_cut_pct": 50 },
+      "job_again_line": "npcs/aud1t/quests/aud1t_gauge_again",
+      "steps": [
+        { "id": "take", "text": "Take AUD-1T's gauge job from under the airlock.",
+          "check": "quest_job", "quest": "aud1t_gauge" },
+        { "id": "calibrate", "text": "Calibrate AUD-1T's tire gauge at the bench and hand it back.",
+          "check": "count", "log": "job_log", "where": { "quest": "aud1t_gauge" }, "ever": true }
+      ],
+      "rewards": { "quest_points": 1, "phone": "npcs/aud1t/quests/aud1t_gauge_done" }
+    },
+    {
       "id": "the_sump_sample", "kind": "lab", "giver": "vance", "title": "The Sump Sample", "scope": "farm", "zone": "flooded_aquifer", "camp": "flooded_aquifer",
       "gates": { "lab_level": 8 },
       "offer": { "when": "counter", "counter": "reached_flooded_aquifer", "at_least": 1 },

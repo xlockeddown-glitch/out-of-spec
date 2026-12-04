@@ -166,9 +166,16 @@ func _refresh() -> void:
 	if open_rows.is_empty():
 		_rows.add_child(_text(NONE_OPEN, TEXT, 20))
 	var pinned_id: String = QuestPin.pinned()
-	var ordered_open: Array = _ordered_open(open_rows, pinned_id)
-	for row: Dictionary in ordered_open:
-		_rows.add_child(_card(row, pinned_id != "" and str(row.get("id", "")) == pinned_id))
+	var grouped: Dictionary = QuestLog.sections(open_rows, pinned_id)
+	# The pinned card is first, above the headings [ASSUMPTION].
+	if not (grouped["pinned"] as Dictionary).is_empty():
+		_rows.add_child(_card(grouped["pinned"], true))
+	for section: Dictionary in grouped["sections"]:
+		var heading: Label = _text(str(section["title"]), DIM, 20)
+		heading.name = "Heading_%s" % section["key"]
+		_rows.add_child(heading)
+		for row: Dictionary in section["rows"]:
+			_rows.add_child(_card(row, false))
 	# DONE and KEEPSAKES are focus stops too, so a pad or keys can scroll to them.
 	if not done_rows.is_empty():
 		var done: VBoxContainer = VBoxContainer.new()
@@ -211,19 +218,6 @@ func _refresh() -> void:
 			(now[mini(focused, now.size() - 1)] as Control).grab_focus()
 		else:
 			_close_button.grab_focus()
-
-
-func _ordered_open(open_rows: Array, pinned_id: String) -> Array:
-	if pinned_id == "":
-		return open_rows
-	var pinned_rows: Array = []
-	var rest: Array = []
-	for row: Dictionary in open_rows:
-		if str(row.get("id", "")) == pinned_id:
-			pinned_rows.append(row)
-		else:
-			rest.append(row)
-	return pinned_rows + rest
 
 
 ## A block of text a pad or the keys can stop on (and so scroll to), with the big ring.

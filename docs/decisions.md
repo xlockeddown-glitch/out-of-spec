@@ -3249,3 +3249,26 @@ Main took `CoopSession.PROTOCOL` 60 -> 61 for `rover_lent_from` while the Ice Ca
 - **Quest `larder`** (Odalys, farm scope, lab gate soft warning): colony, tolerance, crate, fly (`reached_phobos` counter), dock. The `dock` step needs `crate` at_dock, which only slice 63 sets, so the quest cannot finish yet. Reward 13840 lab XP, 1500 credits [PLACEHOLDER].
 - **Gate row** `larder` is `built: true` (soft warning only). The Larder has no zone XP (zones.md 10.2).
 - **Soft gate.** No lab-level lock: lab 60 only offers the quest. `larder_crate` and the bench button need Odalys's quest on the books (`GameState.larder_crate_open`), which is the story order (larder.md section 3 failure states). The tolerance check also needs the 6 spools held (the Silk-Spinner has no tank, so spools are the only colony sign).
+
+## 2026-12-04: Quest log headed lists (slice 67)
+
+The open quests on the QUESTS view are the four headed lists of `quests_levels_story.md` section 5.5, in this order: STORY, LAB, PERSONAL, TODAY (daily asks). DONE and KEEPSAKES follow as before.
+
+- **Grouping is pure:** `QuestLog.sections(open_rows, pinned_id)` returns the pinned row and the sections (`key`, `title`, `rows`) in `KIND_ORDER`; `QuestsUI` only renders. `QuestLog.build` is unchanged, so a guest, who reads the host's state, gets the same sections.
+- **[PLACEHOLDER]** The heading words (`QuestLog.SECTION_TITLES`), drawn as dim 20 px labels like DONE and KEEPSAKES. No new colours, fonts or frames.
+- **[ASSUMPTION]** A heading with no open quest is left out. With nothing open the "No open quests..." line stays.
+- **[ASSUMPTION]** The pinned card stays first, above the headings, with its PINNED chip, and is not repeated in its section; a section whose only quest is pinned has no heading.
+- **[ASSUMPTION]** An open row whose kind is missing or not in `KIND_ORDER` is never dropped: it goes in a last section, key `other`, titled OTHER [PLACEHOLDER].
+- **Kept:** pin, focus restore across rebuilds, pad and keyboard walk, scroll bar, NEW tag, counts, reward text. Headings are not focus stops.
+- **Not built, waits on Ryan:** accepting a quest from the view. It needs an OFFERED state in `quest_state` / `player_quest_state` and a new host command `accept_quest` (`CoopSession.PROTOCOL` +1), because quests accept themselves when offered today.
+- **No save, data or network change.** `SaveGame.VERSION` and `CoopSession.PROTOCOL` stay as they are.
+- **Tests:** `tests/test_quest_log.gd` (section order, empty sections omitted, daily under TODAY, personal under PERSONAL, pin interplay, guest builds the same); `tests/test_quest_log_pin.gd` (heading count with a pin).
+
+
+## 2026-12-04: Story leftovers, Kestrel's first flare night and AUD-1T's gauge (slice 65)
+
+- **First flare night.** `GameState._note_flare_start` (host only, guests follow the clock) counts `flare_night` for the host on every flare start and posts "The link drops and the sky goes green." on the first one the farm experiences (no `flare_night` count yet, so a sleep or a save past `flares/first_day` still gets it; guests count nothing and read the synced counts), folded into the one flare notice line. Quest `first_flare_night` (Kestrel, farm, `band` Provisional) offers on `flare_night` >= 1 (the next morning), and a purchase from Kestrel counts under its own source id `flare_night:buy` (`buy_from_kestrel`); the step is `ever`, so a first-night purchase counts. Reward: 1 quest point, 50 lab XP [PLACEHOLDER]. The design's "buy anything or decline" is the buy only: no honest check exists for declining.
+- **AUD-1T's gauge.** Quest `aud1t_gauge` (giver `aud1t`, shown as AUD-1T on the phone via `QuestEngine.GIVER_NAMES`, farm, Trusted, offered once the farm has two audits in `audit_log`, so it never lands on a morning's first audit flood) uses the existing quest-job mechanism (`job`, as `certified_in_three_fonts`), not a board template: a quest job has no `min_band`, so the Trusted gate is the quest's `band`. Job `aud1t_tire_gauge`: pressure, tier 1, 160 CR, 3 days, 40 min bench, `flat_cut_pct` 50 [PLACEHOLDER]. Done when delivered (any result), 1 quest point.
+- **The bias.** `compliance_fine/aud1t_gauge_bias_kpa` 3.0 [PLACEHOLDER], read by `GameState.aud1t_gauge_bias_kpa()` and passed to `AuditEngine.tire_check(error, bias_kpa)`, which shrinks the magnitude of the true gauge error by the bias (never past 0). So until the quest is done AUD-1T's offset and fine are lenient; after, they are correct, which is worse. `aud1t_gauge_calibrated()` is `QuestEngine.is_done`, so no new saved field. This changes audits for every farm that has not done the quest.
+- **Co-op and saves:** action counts and `quest_state` are already saved and synced. No new host command, no saved field, `CoopSession.PROTOCOL` unchanged.
+- **Tests:** `tests/test_story_flare_gauge.gd`.
