@@ -62,7 +62,7 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			var press: String = ""
 			if prompts and step.get("prompt") is String and Controls.prompt(StringName(step["prompt"])) != "":
 				press = " [%s]" % Controls.prompt(StringName(step["prompt"]))
-			out.append("BOARD: %s. Accepted. Next: %s%s%s" % [title, str(step.get("text", "")), press, count])
+			out.append("BOARD: %s. Accepted. Next: %s%s%s" % [title, QuestEngine.step_text(step), press, count])
 	if out.is_empty():
 		out.append("BOARD: no notices.")
 	return out

@@ -401,6 +401,10 @@
       "min_error_ratio_exclusive": 1.0
     }
   },
+  "terracotta_filaments": {
+    "usage_drift_multiplier": 0.7,
+    "_note": "[PLACEHOLDER] Steering encoder usage drift in the Basalt Thermal Tunnels after the Terracotta Knee wrap."
+  },
   "compliance_fine": {
     "base_credits": 50,
     "credits_per_excess_ratio": 100,

@@ -194,6 +194,7 @@ func _ready() -> void:
 	_rover.tilled_cell_used.connect(_on_tilled_cell_used)
 	_hud.zero_steering_pressed.connect(_on_zero_pressed)
 	_hud.slot_spool_pressed.connect(_on_slot_spool_pressed)
+	_hud.wrap_encoder_pressed.connect(_on_wrap_encoder_pressed)
 	_hud.enter_dome_pressed.connect(_go_to_dome)
 	_airlock.clicked.connect(_go_to_dome)
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
@@ -468,6 +469,12 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
 
 
+func _on_wrap_encoder_pressed() -> void:
+	var reason: String = await FarmCommands.request(&"wrap_steering_filaments")
+	if is_inside_tree():
+		_hud.push_log("Steering encoder wrapped." if reason == "" else reason)
+
+
 ## Seats a spool in the relay. While an open quest step carries Thread the
 ## Spool for this player (quests design section 7.4), the game is played first.
 ## The host seats the same spool whatever the score: a skip, the game switched
@@ -583,6 +590,7 @@ func _on_quests_changed() -> void:
 
 func _refresh_relay_hud() -> void:
 	_hud.set_relay(GameState.relay_slotted, GameState.slotted_spool_damaged, GameState.spool_count_text(), GameState.can_slot_spool(), GameState.gossamer_status_text(), GameState.gossamer_link_up())
+	_hud.set_encoder_wrap(GameState.terracotta_wrap_open(), GameState.whole_spools_of(StringName(GameState.TERRACOTTA_KNEE)) > 0)
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:

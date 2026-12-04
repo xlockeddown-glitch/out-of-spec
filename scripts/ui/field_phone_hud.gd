@@ -7,6 +7,7 @@ extends Control
 
 signal zero_steering_pressed
 signal slot_spool_pressed
+signal wrap_encoder_pressed
 signal enter_dome_pressed
 signal trade_pressed
 signal wheel_service_pressed
@@ -71,6 +72,7 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _relay_status_label: Label = %RelayStatusLabel
 @onready var _spool_label: Label = %SpoolLabel
 @onready var _slot_spool_button: Button = %SlotSpoolButton
+@onready var _wrap_encoder_button: Button = %WrapEncoderButton
 @onready var _dome_button: Button = %DomeButton
 @onready var _clock_label: Label = %ClockLabel
 @onready var _credits_label: Label = %CreditsLabel
@@ -127,6 +129,7 @@ func _ready() -> void:
 	_scale_scene_nodes(self)
 	_zero_button.pressed.connect(func() -> void: zero_steering_pressed.emit())
 	_slot_spool_button.pressed.connect(func() -> void: slot_spool_pressed.emit())
+	_wrap_encoder_button.pressed.connect(func() -> void: wrap_encoder_pressed.emit())
 	_dome_button.pressed.connect(func() -> void: enter_dome_pressed.emit())
 	_trade_button.pressed.connect(func() -> void: trade_pressed.emit())
 	_wheels_button = Button.new()
@@ -396,6 +399,11 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 	_relay_status_label.add_theme_color_override("font_color", color)
 	_spool_label.text = "SILK SPOOLS %s" % spools
 	_slot_spool_button.disabled = not can_slot
+
+
+func set_encoder_wrap(open: bool, has_spool: bool) -> void:
+	_wrap_encoder_button.visible = open
+	_wrap_encoder_button.disabled = not has_spool
 
 
 func set_clock(text: String) -> void:

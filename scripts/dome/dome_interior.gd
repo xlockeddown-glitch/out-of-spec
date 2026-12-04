@@ -21,6 +21,9 @@ const TOAST_SECONDS_PER_CHAR: float = 0.04
 @onready var _sentinel_tank: Terrarium = %SentinelTank
 @onready var _sentinel_click: Clickable = %SentinelClick
 @onready var _spinner_tank: Terrarium = %SpinnerTank
+@onready var _terracotta_tank: Terrarium = %TerracottaTank
+@onready var _terracotta_click: Clickable = %TerracottaTank/Inspect
+@onready var _terracotta_stand: Node3D = %TerracottaStand
 @onready var _bench_ui: CalBenchUI = %CalBenchUI
 @onready var _plan_board: Clickable = %PlanBoardClick
 @onready var _plan_board_ui: PlanBoardUI = %PlanBoardUI
@@ -91,6 +94,7 @@ func _ready() -> void:
 	_spool.verb = VERB_SPOOL
 	_sentinel_tank.spool_pickup.verb = VERB_SPOOL
 	_spinner_tank.spool_pickup.verb = VERB_SPOOL
+	_terracotta_tank.spool_pickup.verb = VERB_SPOOL
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -120,6 +124,10 @@ func _ready() -> void:
 	_sentinel_click.clicked.connect(_on_sentinel_clicked)
 	_sentinel_tank.spool_pickup.clicked.connect(_on_sentinel_spool_clicked)
 	_spinner_tank.spool_pickup.clicked.connect(_on_spinner_spool_clicked)
+	_terracotta_click.clicked.connect(_on_terracotta_clicked)
+	_terracotta_tank.spool_pickup.clicked.connect(_on_terracotta_spool_clicked)
+	GameState.enclosures_changed.connect(_refresh_terracotta_tank)
+	_refresh_terracotta_tank()
 	GameState.enclosures_changed.connect(_refresh_sentinel_hint)
 	_refresh_sentinel_hint()
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
@@ -401,6 +409,27 @@ func _on_spinner_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_spinner_tank.species_id]):
 		var spinner_name: String = _field(DataManager.get_record(GameState.SPECIES_TABLE, StringName(_spinner_tank.species_id)), "common_name", "?")
 		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % spinner_name)
+
+
+func _refresh_terracotta_tank() -> void:
+	var caught: bool = GameState.is_caught(_terracotta_tank.species_id)
+	_terracotta_tank.visible = caught
+	_terracotta_stand.visible = caught
+	_terracotta_click.enabled = caught
+
+
+func _on_terracotta_clicked() -> void:
+	var id: String = _terracotta_tank.species_id
+	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
+	_toast("Terracotta Knee: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%. %s." % [
+		_field(species, "ideal_temp_c", "?"), _field(species, "temp_tolerance_c", "?"),
+		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
+		GameState.enclosure_text(id)])
+
+
+func _on_terracotta_spool_clicked() -> void:
+	if await FarmCommands.request(&"collect_enclosure_spool", [_terracotta_tank.species_id]):
+		_toast("Collected 1 Terracotta Knee spool.")
 
 
 func _on_calibration_recorded(record: Dictionary) -> void:

@@ -69,7 +69,7 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			var step: Dictionary = open_step(quest, entry)
 			if step.is_empty():
 				continue
-			row["step"] = str(step.get("text", ""))
+			row["step"] = QuestEngine.step_text(step)
 			var count: Array[int] = step_count(step, entry, kept)
 			row["have"] = count[0]
 			row["need"] = count[1]

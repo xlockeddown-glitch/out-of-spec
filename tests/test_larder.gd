@@ -300,8 +300,8 @@ func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_no
 	)
 
 
-func test_the_protocol_is_75() -> String:
-	return "" if CoopSession.PROTOCOL == 75 else "PROTOCOL is %d, expected 75." % CoopSession.PROTOCOL
+func test_the_protocol_is_76() -> String:
+	return "" if CoopSession.PROTOCOL == 76 else "PROTOCOL is %d, expected 76." % CoopSession.PROTOCOL
 
 
 # --- The quest ------------------------------------------------------------------
@@ -493,7 +493,7 @@ func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_number
 		if farm.larder_colony_in_tolerance():
 			return "A dome outside the band is not in tolerance."
 		# The other species that still have no numbers keep their old reason.
-		if farm.enclosure_pause_reason("terracotta_knee") == "":
+		if farm.enclosure_pause_reason("crystal_weaver") == "":
 			return "Species with unset numbers still hold their molt."
 		return ""
 	)
