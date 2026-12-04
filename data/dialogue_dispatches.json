@@ -298,7 +298,7 @@
         "larder_done": "[PLACEHOLDER] The Larder robots have their schedule and a colony to certify against. First harvest will come down on the pad. Warmly, Dispatch.",
         "larder_harvest_waiting": "[PLACEHOLDER] Dispatch. The Larder's first harvest crate has landed at the farm pad. Pick it up there when you are ready to ship. Warmly, Dispatch.",
         "larder_export_offer": "[PLACEHOLDER] Dispatch. The first silk harvest is a few days out and will come down to the pad. Collect it there and launch the export with Lin and Kestrel at the terminal. Warmly, Dispatch.",
-        "larder_export_done": "[PLACEHOLDER] Project Sunsetting is cancelled — paused for learnings, officially. Lin sealed the silk with the crops and Kestrel has the export crew manifest. That is the end of the line. Warmly, Dispatch."
+        "larder_export_done": "[PLACEHOLDER] Project Sunsetting is cancelled — paused for learnings, officially. Lin sealed the silk and Kestrel has the export crew manifest. That is the end of the line. Warmly, Dispatch."
       }
     },
     "chet": {

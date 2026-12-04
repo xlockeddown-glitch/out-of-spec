@@ -470,6 +470,28 @@ static func _accepted(farm: Node, quest: Dictionary, present: Array[String], own
 	return entry
 
 
+## Host: completes farm quest `quest_id` now, whatever its gates and steps say, through the normal
+## payout (_finish), once. For a caller whose own action is the proof (larder_export). Returns true if
+## it paid here; false if the quest is unknown or already done.
+static func complete_now(farm: Node, quest_id: String, present: Array[String]) -> bool:
+	if is_done(farm, quest_id):
+		return false
+	for quest: Dictionary in quests():
+		if str(quest.get("id", "")) != quest_id or data_problem(quest) != "":
+			continue
+		var entry: Dictionary = farm.quest_state.get(quest_id, {})
+		if entry.is_empty():
+			entry = _accepted(farm, quest, present)
+		var done: Array = entry["steps_done"]
+		for step: Variant in quest["steps"]:
+			if not str(step.get("id", "")) in done:
+				done.append(str(step.get("id", "")))
+		farm.quest_state[quest_id] = entry
+		_finish(farm, quest, entry, present)
+		return true
+	return false
+
+
 ## Marks it done and pays it, once: update() never comes back to a done quest.
 ## A player's own quest (`owner`) pays that player.
 static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "") -> void:

@@ -56,9 +56,40 @@ func _load_into_new(save: Dictionary) -> GameStateScript:
 	return loaded
 
 
+## At the harvest crate (the harvest verb's anchor); the terminal is within reach of it too.
 func _park_at_pad(farm: GameStateScript, who: String = HOST) -> void:
+	_park_at(farm, who, LarderWing.PAD_CRATE_AT)
+
+
+func _park_at_terminal(farm: GameStateScript, who: String = HOST) -> void:
+	_park_at(farm, who, Shuttle.TERMINAL_AT)
+
+
+func _park_at(farm: GameStateScript, who: String, at: Vector2) -> void:
 	var rid: String = farm.rover_for(who)
-	farm.park_rover(rid, Transform3D(Basis.IDENTITY, Vector3(Shuttle.TERMINAL_AT.x, 0.05, Shuttle.TERMINAL_AT.y)))
+	farm.park_rover(rid, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.05, at.y)))
+
+
+func test_harvest_reach_is_the_crates_not_the_terminals() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var setup_err: String = _release_larder(farm, commands)
+		if setup_err != "":
+			return setup_err
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		# West of the terminal: inside its reach, outside the crate's (even with the host's slack).
+		_park_at(farm, HOST, Shuttle.TERMINAL_AT - Vector2(Shuttle.REACH_M, 0.0))
+		if not Shuttle.terminal_near(farm.standing_at(HOST)) or LarderWing.crate_near(farm.standing_at(HOST), Shuttle.HOST_SLACK_M):
+			return "Setup: the spot must be in terminal reach and out of crate reach."
+		if commands.execute(HOST, &"larder_harvest", []) == "" or int(farm.larder_state["stage"]) != 5:
+			return "Harvest must refuse at the terminal when out of crate reach."
+		# East of the crate: inside the crate's reach, outside the terminal's.
+		_park_at(farm, HOST, LarderWing.PAD_CRATE_AT + Vector2(Shuttle.REACH_M, 0.0))
+		if Shuttle.terminal_near(farm.standing_at(HOST)) or not LarderWing.crate_near(farm.standing_at(HOST)):
+			return "Setup: the spot must be in crate reach and out of terminal reach."
+		if commands.execute(HOST, &"larder_harvest", []) != "" or int(farm.larder_state["stage"]) != 6:
+			return "Harvest must work from the crate even outside terminal reach."
+		return ""
+	)
 
 
 func _park_away(farm: GameStateScript, who: String = HOST) -> void:
@@ -212,7 +243,7 @@ func test_larder_export_pays_once_logs_chain_and_odalys_calls_once() -> String:
 		_park_away(farm, HOST)
 		if commands.execute(HOST, &"larder_export", []) == "":
 			return "Export must refuse off the pad."
-		_park_at_pad(farm, HOST)
+		_park_at_terminal(farm, HOST)
 		if commands.execute(HOST, &"larder_export", [HOST]) == "":
 			return "Export must refuse extra arguments."
 		# Export succeeds at stage 6, pays lump credits only (no zone XP), completes larder_export.
@@ -418,11 +449,13 @@ func test_guest_refuses_larder_export_locally_and_sunsetting_posts_once() -> Str
 			return "Export at the pad must succeed."
 		if farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS:
 			return "Export must pay once."
-		farm.update_quests()
-		farm.update_quests()
 		var sunsetting: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_done")
 		if _lines_with(farm, sunsetting) != 1:
-			return "Sunsetting call must post exactly once, got %d." % _lines_with(farm, sunsetting)
+			return "The export itself must deliver the Sunsetting call once, got %d." % _lines_with(farm, sunsetting)
+		farm.update_quests()
+		farm.update_quests()
+		if _lines_with(farm, sunsetting) != 1:
+			return "Sunsetting call must stay at one line, got %d." % _lines_with(farm, sunsetting)
 		if _lines_with(farm, "certified silk with the crops") != 0:
 			return "The EXPORT line must not claim crops when none were sold."
 		return ""

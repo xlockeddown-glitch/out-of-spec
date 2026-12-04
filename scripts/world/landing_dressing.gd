@@ -37,8 +37,8 @@ const GANTRY_BEAM_M: float = 0.35
 const SPOT_CLEAR_M: float = 1.0
 const LAMP_CLEAR_M: float = 1.0
 const HINT: String = "Shuttle terminal: launch windows and day trips"
-## Where the Larder harvest crate lands when due: beside the terminal, off the slab and walk/drive path [PLACEHOLDER].
-const CRATE_AT := Vector2(9.2, 100.5)
+## Where the Larder harvest crate lands when due (LarderWing.PAD_CRATE_AT).
+const CRATE_AT := LarderWing.PAD_CRATE_AT
 const CRATE_MODEL_PATH: String = "res://assets/voxels/harvest_crate.glb"
 const CRATE_MODEL_SCALE: float = 0.1
 

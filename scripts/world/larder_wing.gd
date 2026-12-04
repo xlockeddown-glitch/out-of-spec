@@ -37,6 +37,20 @@ const SCALE_HINT: String = "Put a scale into service by taking the wildlife surv
 const CALIBRATED: String = "ODALYS: The bed %s is calibrated."
 const RELEASED: String = "ODALYS: The colony is in the bed. The robots have started their schedule."
 const HARVEST_DAYS: int = 3
+## Where the first harvest crate lands on the farm landing pad (x, z): beside the terminal, off the slab
+## and walk/drive path [PLACEHOLDER]. LandingDressing builds the prop here; the crate verb and the host
+## check measure from here, not from the terminal.
+const PAD_CRATE_AT := Vector2(9.2, 100.5)
+
+## True if a player at `where` (the farm's x, y, z; null when unknown) is within reach of the harvest
+## crate. `slack` is what the host allows beyond Shuttle.REACH_M for a late pose.
+static func crate_near(where: Variant, slack: float = 0.0) -> bool:
+	if not where is Vector3:
+		return false
+	var at: Vector3 = where
+	return Vector2(PAD_CRATE_AT.x - at.x, PAD_CRATE_AT.y - at.z).length() <= Shuttle.REACH_M + slack
+
+
 const AT_PAD: String = "Go to the farm landing pad first."
 const NEED_RELEASE: String = "Release the Silk-Spinner colony in the Larder first."
 const HARVEST_NOT_DUE: String = "The first Larder harvest is due on day %s."

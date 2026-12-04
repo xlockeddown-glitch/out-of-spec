@@ -1611,6 +1611,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	enclosures_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
+	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	deimos_crates_changed.emit()
@@ -12293,7 +12294,8 @@ func larder_harvest_waiting(day: int = GameClock.get_day_index()) -> bool:
 	return LarderWing.harvest_waiting(larder_state, day, LARDER_HARVEST_DAYS)
 
 
-## Odalys's arrival call, once: posts when the crate is waiting on `day` and the persisted marker is
+## Odalys's arrival call, once (harvest_announced covers the first and, in this slice, only harvest: harvest_waiting
+## needs harvests_taken == 0, so a later crate would need the marker reset on collection). Posts when the crate is waiting on `day` and the persisted marker is
 ## unset, then sets it (so it syncs to guests through larder_changed). Run at every day start and after a
 ## load, so a skipped due day or a slice 63 save loaded late still gets the line, and never twice.
 func _announce_larder_harvest(day: int) -> void:
@@ -12310,7 +12312,7 @@ func larder_harvest(player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return LarderWing.HOST_ONLY
 	var who: String = _player(player_id)
-	if place_of(who) != ZonePresence.FARM or not Shuttle.terminal_near(standing_at(who), Shuttle.HOST_SLACK_M):
+	if place_of(who) != ZonePresence.FARM or not LarderWing.crate_near(standing_at(who), Shuttle.HOST_SLACK_M):
 		return LarderWing.AT_PAD
 	var problem: String = LarderWing.harvest_problem(larder_state, GameClock.get_day_index(), LARDER_HARVEST_DAYS)
 	if problem != "":
@@ -12349,7 +12351,10 @@ func larder_export(player_id: String = "") -> String:
 	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
 		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
 	larder_changed.emit()
-	# One source for Odalys's Sunsetting call: the larder_export quest's reward (gated on larder done,
-	# always true at stage 5+), which completes here.
+	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
+	# complete it in that pass (never offered, or not yet in quest_state), complete it through the engine
+	# here so the line posts exactly once whatever the quest state was.
 	update_quests()
+	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
+		quests_changed.emit()
 	return ""

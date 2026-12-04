@@ -333,9 +333,9 @@ func _setup_hint_and_prompt() -> void:
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
+	if _larder_crate_in_reach():
+		return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 	if _terminal_in_reach():
-		if _larder_crate_in_reach():
-			return {"at": _landing.larder_crate_position(), "verb": VERB_LARDER_HARVEST, "action": &"interact"}
 		return {"at": _landing.terminal_click.global_position, "verb": VerbPrompt.verb_of(_landing.terminal_click), "action": &"interact"}
 	var animal: Dictionary = _animal_in_reach()
 	if not animal.is_empty():
@@ -928,10 +928,10 @@ func _input(event: InputEvent) -> void:
 ## A line for someone within reach of the shuttle terminal who is not pointing at it
 ## (a controller has no pointer): the key that opens it.
 func _terminal_prompt() -> String:
-	if not _terminal_in_reach():
-		return ""
 	if _larder_crate_in_reach():
 		return "Larder harvest crate: press %s." % Controls.prompt(&"interact")
+	if not _terminal_in_reach():
+		return ""
 	return "Shuttle terminal: press %s." % Controls.prompt(&"interact")
 
 
@@ -949,13 +949,10 @@ func _open_shuttle_terminal() -> void:
 		_hud.push_log("SHUTTLE TERMINAL: " + Shuttle.text("far_text"))
 
 
-## True while the harvest crate waits and the local player is within reach of the crate itself
-## (the terminal alone is not enough: the crate stands a little way off).
+## True while the harvest crate waits and the local player is within reach of the crate itself,
+## whether or not the terminal is also in reach. Same pose source as _terminal_in_reach.
 func _larder_crate_in_reach() -> bool:
-	if not GameState.larder_harvest_waiting():
-		return false
-	var at: Variant = GameState.standing_at(GameState.local_player_id)
-	return at is Vector3 and Vector2(LandingDressing.CRATE_AT.x - at.x, LandingDressing.CRATE_AT.y - at.z).length() <= Shuttle.REACH_M
+	return GameState.larder_harvest_waiting() and LarderWing.crate_near(GameState.standing_at(GameState.local_player_id))
 
 
 ## Asks the host to hand over the crate. On a refusal the key still opens the terminal.
@@ -1051,8 +1048,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"get_out_in"):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
-	elif event.is_action_pressed(&"interact") and _terminal_in_reach():
-		# At the landing pad's terminal, on foot or in the rover: the same key as the
+	elif event.is_action_pressed(&"interact") and (_terminal_in_reach() or _larder_crate_in_reach()):
+		# At the landing pad's terminal or harvest crate, on foot or in the rover: the same key as the
 		# dome's console, handled before the on-foot refusal below.
 		get_viewport().set_input_as_handled()
 		if _larder_crate_in_reach():
