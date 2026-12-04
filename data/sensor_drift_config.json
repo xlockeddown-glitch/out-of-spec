@@ -411,8 +411,9 @@
     "suspect_cal_credits": 75,
     "aud1t_tire_limit_kpa": 6.9,
     "aud1t_tire_credits": 20,
+    "aud1t_gauge_bias_kpa": 3.0,
     "interlock_override_credits": 100,
-    "_note": "interlock_override_credits: each robot whose interlock was overridden since the last audit [PLACEHOLDER]. suspect_cal_credits: a unit whose calibration was made suspect by a recall and not redone before the audit (milestone 2). Placeholder. aud1t_tire_*: AUD-1T measures the rover tires on audit day (Ryan, 2026-11-22: 'AUD-1T's own line'); tires are filled to what the tire gauge reads, so they sit off the set point by minus the gauge's true error. [PLACEHOLDER] limit 6.9 kPa (1 psi, about 2 x the gauge MPE) and 20 CR petty fine are the agent's picks, not researched; tune in playtest."
+    "_note": "interlock_override_credits: each robot whose interlock was overridden since the last audit [PLACEHOLDER]. suspect_cal_credits: a unit whose calibration was made suspect by a recall and not redone before the audit (milestone 2). Placeholder. aud1t_tire_*: AUD-1T measures the rover tires on audit day (Ryan, 2026-11-22: 'AUD-1T's own line'); tires are filled to what the tire gauge reads, so they sit off the set point by minus the gauge's true error. [PLACEHOLDER] limit 6.9 kPa (1 psi, about 2 x the gauge MPE) and 20 CR petty fine are the agent's picks, not researched; tune in playtest. aud1t_gauge_bias_kpa: until the quest aud1t_gauge is done, AUD-1T's own tire gauge was never calibrated and reads every tire this much nearer the set point, so its offsets and fines are too lenient; once done it reads true (the fines become correct, which is worse). [PLACEHOLDER] 3.0 kPa, about 0.4 x the limit."
   },
   "flares": {
     "first_day": 10,

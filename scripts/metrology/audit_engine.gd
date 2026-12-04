@@ -110,7 +110,12 @@ const TIRE_REPORT_KPA: float = 0.1
 ## gauge_error_kpa. Returns offset_kpa (tires minus set point, as AUD-1T
 ## reports it to TIRE_REPORT_KPA), limit_kpa, violation and fine. AUD-1T
 ## judges the value it reports, so the phone line and the fine always agree.
-static func tire_check(gauge_error_kpa: float) -> Dictionary:
+## bias_kpa is AUD-1T's own uncalibrated gauge (see aud1t_gauge_bias_kpa): it
+## reads every tire that much nearer the set point, so the offset and the fine
+## are the lenient ones. 0 is a calibrated AUD-1T.
+static func tire_check(gauge_error_kpa: float, bias_kpa: float = 0.0) -> Dictionary:
+	if bias_kpa > 0.0:
+		gauge_error_kpa = signf(gauge_error_kpa) * maxf(absf(gauge_error_kpa) - bias_kpa, 0.0)
 	# Offset and limit both become whole report steps, rounded half away from
 	# zero by magnitude, and limit_kpa is returned rounded, so the phone shows
 	# exactly the two numbers AUD-1T compares.
