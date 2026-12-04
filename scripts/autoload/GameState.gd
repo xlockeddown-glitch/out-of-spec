@@ -4874,6 +4874,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	if Shuttle.is_long_haul(moon) and not player_id in players_present():
 		# A guest whose long haul ran out while they were away: the row is over, and nobody is
 		# stood or told (they are put on the farm when they next join).
+		_reset_moon_dose(player_id)  # a dropped guest's folded dose does not wait at the farm for them
 		shuttle_trips_changed.emit()
 		return
 	_beds().get_up(player_id)  # up from the camp's bed, if they slept there
@@ -4884,6 +4885,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 	_on_deimos_deck.erase(player_id)
 	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.FARM, 0)
+	_reset_moon_dose(player_id)  # home: the trip's dose is behind them (the fold above counted the last stretch)
 	_stand_at_pad(player_id)
 	if audit_held_day > 0:
 		# Someone is home: the held audit is committed to the next morning roll, however soon

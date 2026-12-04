@@ -83,6 +83,7 @@ func test_a_late_joiners_snapshot_carries_finds_floaters_dose_and_the_cold_stamp
 	var now: float = GameClock.elapsed_days
 	gs.moon_finds_taken = PhobosDepth.with_taken({}, day, ZoneDepth.find_id(0, 1))
 	gs.belt_finds_taken = PhobosDepth.with_taken({}, day, ZoneDepth.find_id(0, 1))
+	gs.phobos_finds_taken = PhobosDepth.with_taken({}, day, ZoneDepth.find_id(0, 1))
 	gs.floaters_today = BeltHazards.with_floater({}, day, 2, "crystal_ore", Vector3(1.0, 2.0, 3.0))[0]
 	gs.dose_state[HOST] = [12.5, now]
 	gs.dose_state[GUEST] = [40.0, now]
@@ -95,7 +96,9 @@ func test_a_late_joiners_snapshot_carries_finds_floaters_dose_and_the_cold_stamp
 	if gs.farm_dict_problem(data) != "":
 		problems.append("The snapshot is not valid: %s" % gs.farm_dict_problem(data))
 	var late: GameStateScript = _state()
+	FarmCommands.guest = true  # a late joiner is a guest: a host's load would prune stamps of players it does not place
 	var loaded: String = late.farm_from_dict(data)
+	FarmCommands.guest = false
 	if loaded != "":
 		problems.append("The late joiner cannot read it: %s" % loaded)
 	if late.moon_finds_taken != gs.moon_finds_taken or late.belt_finds_taken != gs.belt_finds_taken:
@@ -104,8 +107,10 @@ func test_a_late_joiners_snapshot_carries_finds_floaters_dose_and_the_cold_stamp
 		problems.append("The floaters do not arrive: %s" % str(late.floaters_today))
 	if late.dose_state.get(HOST) != [12.5, now] or late.dose_state.get(GUEST) != [40.0, now]:
 		problems.append("Each player's dose must arrive: %s" % str(late.dose_state))
-	if (data.get("cold_since", {}) as Dictionary).get(GUEST) == null:
-		problems.append("The cold stamp of a player in the caves must be in the snapshot: %s" % str(data.get("cold_since")))
+	if not late.cold_since.has(GUEST) or absf(float(late.cold_since[GUEST]) - (now - 0.01)) > 0.0001:
+		problems.append("The cold stamp must arrive on the late joiner: %s" % str(late.cold_since))
+	if (late.phobos_finds_taken as Dictionary).is_empty() or late.phobos_finds_taken != gs._phobos_finds_today():
+		problems.append("The Phobos finds taken today must arrive: %s" % str(late.phobos_finds_taken))
 	_done(late)
 	_done(gs)
 	return "\n".join(problems)
@@ -150,10 +155,6 @@ func test_a_split_party_has_its_own_return_days_and_each_goes_home_alone() -> St
 	gs._set_place(HOST, BELT, 0)
 	gs._set_place(GUEST, BELT, 0)
 	CoopSession.players.assign([HOST, GUEST] as Array[String])
-	if float(gs.shuttle_trips[HOST]["ends_at"]) == float(gs.shuttle_trips[GUEST]["ends_at"]):
-		problems.append("The rows must differ")
-	if floori(early) + 1 == floori(late) + 1:
-		problems.append("The return days differ")
 	GameClock.elapsed_days = early
 	gs._end_due_trips()
 	if gs.shuttle_trips.has(HOST) or gs.place_of(HOST) != ZonePresence.FARM:
@@ -198,23 +199,69 @@ func test_the_audit_holds_only_when_every_player_is_away_with_a_split_party() ->
 	return "\n".join(problems)
 
 
-func test_the_hold_survives_a_save_for_a_split_party_and_a_dropped_guest_counts_as_away() -> String:
+func test_the_hold_survives_a_save_for_a_split_party_and_a_dropped_guest_is_away_only_on_a_haul() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
-	CoopSession.players.assign([HOST] as Array[String])
-	gs.shuttle_trips[HOST] = _row(BELT, GameClock.elapsed_days + 4.0)
-	gs.shuttle_trips[GUEST] = _row(BELT, GameClock.elapsed_days + 4.0)  # dropped, not in players
-	if not gs._everyone_away():
-		problems.append("The host away with the guest dropped on a haul: nobody is home")
+	var now: float = GameClock.elapsed_days
+	CoopSession.players.assign([HOST, GUEST] as Array[String])
+	gs.shuttle_trips[HOST] = _row(BELT, now + 2.0)  # a split party: different return days
+	gs.shuttle_trips[GUEST] = _row(BELT, now + 4.0)
+	gs._set_place(GUEST, BELT, 0)
+	gs.forget_place(GUEST)  # a long haul stays with a dropped guest (section 3.3: not a free way home)
+	if not gs.shuttle_trips.has(GUEST) or not gs._everyone_away():
+		problems.append("A dropped guest WITH a haul row counts as away: %s" % str(gs.shuttle_trips.keys()))
 	gs.audit_held_day = 12
 	var back: GameStateScript = _state()
 	var loaded: String = back.farm_from_dict(gs.farm_to_dict())
 	if loaded != "" or back.audit_held_day != 12:
 		problems.append("The hold reloads: '%s' %d" % [loaded, back.audit_held_day])
-	CoopSession.players.clear()
+	if not back.shuttle_trips.has(HOST) or not back.shuttle_trips.has(GUEST) or not back._everyone_away():
+		problems.append("The split party's rows reload and still hold the audit: %s" % str(back.shuttle_trips.keys()))
+	elif float(back.shuttle_trips[HOST]["ends_at"]) == float(back.shuttle_trips[GUEST]["ends_at"]):
+		problems.append("The return days stay split after the reload")
 	_done(back)
+	# A dropped guest WITHOUT a haul row (a day trip's row goes with them) is simply home.
+	gs.shuttle_trips.erase(GUEST)
+	gs.shuttle_trips[GUEST] = _row(Shuttle.PHOBOS, now + 1.0)
+	gs._set_place(GUEST, Shuttle.PHOBOS, 0)
+	gs.forget_place(GUEST)
+	if gs.shuttle_trips.has(GUEST):
+		problems.append("Without a haul the row goes with the dropped guest")
+	if gs._everyone_away():
+		problems.append("A guest with no row is not away, so the audit is not held while they are listed")
+	CoopSession.players.clear()
 	_done(gs)
-	return "\n".join(problems)
+	return "
+".join(problems)
+
+
+func test_a_dropped_guests_haul_ending_offline_brings_them_home_with_no_dose() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var start: float = GameClock.elapsed_days
+	gs.guest_ids["key".sha256_text()] = GUEST
+	gs.shuttle_trips[GUEST] = _row(MOON, start + 3.0)
+	gs._set_place(GUEST, MOON, 0)
+	gs._set_place(GUEST, MOON, 1)
+	GameClock.elapsed_days = start + 0.01
+	gs.forget_place(GUEST)
+	if float((gs.dose_state.get(GUEST, [0.0])[0])) <= 0.0:
+		problems.append("The drop folds a dose first: %s" % str(gs.dose_state.get(GUEST)))
+	CoopSession.players.assign([HOST] as Array[String])
+	GameClock.elapsed_days = start + 3.5  # the haul runs out while they are offline
+	gs._end_due_trips()
+	if gs.shuttle_trips.has(GUEST):
+		problems.append("The ended row is gone")
+	if gs.dose_of(GUEST) != 0.0:
+		problems.append("They come home with no dose: %f %s" % [gs.dose_of(GUEST), str(gs.dose_state.get(GUEST))])
+	var players: Array[String] = [HOST]
+	gs.let_in_guest("key", {}, players)
+	if gs.place_of(GUEST) == MOON or gs.dose_of(GUEST) != 0.0:
+		problems.append("On rejoining they are home, undosed: %s %f" % [gs.place_of(GUEST), gs.dose_of(GUEST)])
+	CoopSession.players.clear()
+	_done(gs)
+	return "
+".join(problems)
 
 
 func test_a_camp_sleeper_and_someone_at_home_end_the_day_together() -> String:
