@@ -168,11 +168,13 @@ func test_disable_reasons_and_focus() -> String:
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[own].disabled or not loom._status_labels[own].text.contains("A scene change is in progress.")):
 		problem = "A pending scene change should disable Drive with its reason."
+	loom.get_viewport().gui_release_focus()
+	if problem == "" and loom.get_viewport().gui_get_focus_owner() != null:
+		problem = "Precondition: focus should be released before reopening."
 	loom.open()
 	if problem == "" and not loom._robots_button.has_focus():
 		problem = "Opening with every Drive disabled should focus Program Robots."
 	SceneSwitcher._airlock_pending = false
-	GameState.rover_zone = GameState.TUNNELS_ZONE
 	var saved_lent: bool = GameState.rover_lent
 	var saved_from: String = GameState.rover_lent_from
 	GameState.rover_lent = true
@@ -213,8 +215,10 @@ func test_cards_only_rows() -> String:
 			var id: String = str((row as Button).get_meta(&"row", ""))
 			if id.begins_with("loom_new"):
 				problem = "An unreleased robot should have no card rows."
-			elif id.begins_with("loom_ready"):
+			elif id.begins_with("loom_ready "):
 				ready_rows += 1
+			else:
+				problem = "Cards-only mode should have only the released robot's card buttons, no order rows."
 	if problem == "" and not labels.has("Ready One"):
 		problem = "The released robot should be listed."
 	if problem == "" and (labels.has("Unreleased Two") or labels.has("No released robots.")):
@@ -222,12 +226,17 @@ func test_cards_only_rows() -> String:
 	if problem == "" and (ready_rows == 0 or robots._funds != null):
 		problem = "The released robot should have card rows and there should be no funds label."
 	if problem == "":
-		var first: Node = robots._rows.get_child(1)
+		var first: Control = null
+		for row: Node in robots._rows.get_children():
+			if row is Button and str((row as Button).get_meta(&"row", "")).begins_with("loom_ready"):
+				first = row as Control
+		first.grab_focus()
 		GameState.robots_changed.emit()
+		var owner: Control = robots.get_viewport().gui_get_focus_owner()
 		if first.is_inside_tree() and not first.is_queued_for_deletion():
 			problem = "A robots change should rebuild the rows."
-		elif not robots.visible or robots.get_viewport().gui_get_focus_owner() == null:
-			problem = "A robots change should keep the editor open with focus restored."
+		elif owner == null or not robots.is_ancestor_of(owner) or owner.is_queued_for_deletion() or owner == first:
+			problem = "A robots change should restore focus to a live row inside the editor."
 	robots.free()
 	GameState.robots = saved_robots
 	GameState.robots_changed.emit()
@@ -255,5 +264,24 @@ func test_close_returns_to_loom_only_on_user_close() -> String:
 	robots.closed.emit()
 	if problem == "" and loom.visible:
 		problem = "A later close must not return after an unrelated hide."
+	dome.free()
+	return problem
+
+
+func test_cancel_returns_to_loom() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var dome: Node = DOME.instantiate()
+	tree.root.add_child(dome)
+	var loom: LoomUI = dome.get_node("UI/LoomUI") as LoomUI
+	var robots: RobotsUI = dome.get_node("UI/LoomRobotsUI") as RobotsUI
+	loom.open()
+	loom._robots_button.pressed.emit()
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	robots._unhandled_input(cancel)
+	var problem: String = ""
+	if robots.visible or not loom.visible:
+		problem = "ui_cancel in the card editor should return to the Loom, which stays open."
 	dome.free()
 	return problem
