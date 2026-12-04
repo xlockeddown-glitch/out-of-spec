@@ -399,6 +399,9 @@ func test_the_quest_steps_advance_with_the_colony_the_crate_and_the_trip() -> St
 			return "Release records the day, consumes the crate, and keeps its count."
 		if farm.larder_dict_problem(farm.larder_state) != "":
 			return "The released state must validate."
+		if not LarderWing.bulkhead_open(farm.larder_crate_open(), str(farm.larder_state["crate"])) \
+				or commands.execute(HOST, &"larder_wing_presence", [true]) != "":
+			return "The bulkhead stays open and the wing enterable once the quest is done."
 		if commands.execute(HOST, &"larder_release", []) == "" or commands.execute(HOST, &"larder_dock", []) == "" \
 				or commands.execute(HOST, &"larder_calibrate", ["gauge"]) == "":
 			return "Every repeat must refuse after release."
@@ -539,7 +542,7 @@ func _larder_reference(farm: GameStateScript, instrument: String) -> DriftingSen
 			"accepted": GameClock.get_day_index(), "steps_done": [], "base": {},
 			"shown": {}, "players": [], "done": -1,
 		}
-	var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument])
+	var reference: DriftingSensor = farm.get_sensor(GameState.LARDER_REFERENCE_KINDS[instrument][0])
 	farm.owned_standards.get_or_add(reference.calibrated_by, GameClock.get_day_index())
 	return reference
 
@@ -716,3 +719,77 @@ func test_the_deck_scene_refreshes_the_bulkhead_crate_and_beds() -> String:
 	GameState.larder_state = held_state
 	GameState.quest_state = held_quests
 	return problem
+
+
+## Seals, docks and enters the wing as OTHER on deck 1; returns "" or what failed.
+func _wing_setup(farm: GameStateScript, commands: Node) -> String:
+	farm.lab_xp = farm.xp_for_level(60)
+	_colony(farm)
+	farm._set_place(OTHER, Shuttle.PHOBOS, 0)
+	if commands.execute(HOST, &"larder_crate", []) != "" or commands.execute(OTHER, &"enter_phobos_deep", []) != "":
+		return "Setup: seal the crate and go down to the deck."
+	if commands.execute(OTHER, &"larder_dock", []) != "" or commands.execute(OTHER, &"larder_wing_presence", [true]) != "":
+		return "Setup: dock and enter the wing."
+	if int(farm._on_phobos_deck.get(OTHER, 0)) != PhobosDepth.DEPTH + 1:
+		return "Setup: wing presence is 2."
+	return ""
+
+
+func test_wing_presence_clears_on_walking_out_leaving_the_deck_and_disconnect() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _wing_setup(farm, commands)
+		if problem != "":
+			return problem
+		if commands.execute(OTHER, &"larder_wing_presence", [false]) != "" \
+				or int(farm._on_phobos_deck.get(OTHER, 0)) != PhobosDepth.DEPTH:
+			return "Walking out of the wing sets presence back to the deck (1)."
+		if commands.execute(OTHER, &"larder_wing_presence", [true]) != "":
+			return "Re-entering the wing works."
+		farm.leave_phobos_deep(OTHER)
+		if farm._on_phobos_deck.has(OTHER):
+			return "Leaving the deck from inside the wing clears presence."
+		if commands.execute(OTHER, &"enter_phobos_deep", []) != "" \
+				or commands.execute(OTHER, &"larder_wing_presence", [true]) != "":
+			return "Back on the deck the wing can be re-entered."
+		farm.forget_place(OTHER)
+		if farm._on_phobos_deck.has(OTHER):
+			return "A disconnect from inside the wing clears presence."
+		return ""
+	)
+
+
+func test_larder_wing_presence_rejects_extra_arguments() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _wing_setup(farm, commands)
+		if problem != "":
+			return problem
+		if commands.execute(OTHER, &"larder_wing_presence", [false, HOST]) == "" \
+				or commands.execute(OTHER, &"larder_wing_presence", [true, HOST]) == "" \
+				or commands.execute(OTHER, &"larder_wing_presence", []) == "":
+			return "larder_wing_presence must reject extra or missing arguments."
+		if int(farm._on_phobos_deck.get(OTHER, 0)) != PhobosDepth.DEPTH + 1:
+			return "A rejected presence command must change nothing."
+		return ""
+	)
+
+
+func test_the_scale_bed_accepts_the_inertial_balance_and_names_how_to_get_a_scale() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var problem: String = _wing_setup(farm, commands)
+		if problem != "":
+			return problem
+		var missing: String = str(commands.execute(OTHER, &"larder_calibrate", ["scale"]))
+		if not missing.contains(LarderWing.SCALE_HINT) or farm.phone_log.back() != missing:
+			return "A missing scale reference must say how to put a scale into service."
+		var day: int = GameClock.get_day_index()
+		farm.quest_state[GameState.BELT_WEIGH_QUEST] = {
+			"accepted": day, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1,
+		}
+		var balance: DriftingSensor = farm.get_sensor(GameState.INERTIAL_BALANCE_ID)
+		balance.last_cal_day = day
+		balance.cal_due_day = day
+		farm.owned_standards.get_or_add(balance.calibrated_by, day)
+		if commands.execute(OTHER, &"larder_calibrate", ["scale"]) != "" or not "scale" in farm.larder_state["calibrated"]:
+			return "A calibrated in-service inertial balance counts as the scale reference."
+		return ""
+	)

@@ -12073,11 +12073,13 @@ const LARDER_CRATES: Array[String] = ["none", "sealed", "at_dock", "consumed"]
 ## The instruments the Larder's beds are calibrated with (slice 63) [PLACEHOLDER].
 const LARDER_INSTRUMENTS: Array[String] = ["gauge", "thermometer", "scale"]
 ## Farm unit kinds from sensor_drift_config.json, matched by measurand [PLACEHOLDER]:
-## dome atmosphere gauge (kPa), terrarium thermometer (degC), field hanging scale (kg).
+## dome atmosphere gauge (kPa), terrarium thermometer (degC), and either mass unit (kg): the field
+## hanging scale or the inertial balance. Each entry lists the acceptable kinds; any one in service
+## with a current calibration will do. Both mass units only enter service once their quest is offered.
 const LARDER_REFERENCE_KINDS: Dictionary = {
-	"gauge": "dome_pressure",
-	"thermometer": "terrarium_thermometer",
-	"scale": "field_hanging_scale",
+	"gauge": ["dome_pressure"],
+	"thermometer": ["terrarium_thermometer"],
+	"scale": ["field_hanging_scale", "inertial_balance"],
 }
 ## stage: 0 none, 1 colony raised, 2 crate sealed, 3 wing open and crate at dock, 4 calibrated,
 ## 5 released and crate consumed, 6 harvested, 7 exported.
@@ -12217,9 +12219,14 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 	problem = LarderWing.calibration_problem(str(larder_state["crate"]), instrument, calibrated, LARDER_INSTRUMENTS)
 	if problem != "":
 		return problem
-	var kind: String = LARDER_REFERENCE_KINDS[instrument]
-	if not _larder_reference_ready(kind):
-		var missing: String = LarderWing.MISSING_REFERENCE % [instrument_name(kind), instrument]
+	var kinds: Array = LARDER_REFERENCE_KINDS[instrument]
+	if not _larder_reference_ready(kinds):
+		var names: Array[String] = []
+		for kind: String in kinds:
+			names.append(instrument_name(kind))
+		var missing: String = LarderWing.MISSING_REFERENCE % [" or ".join(names), instrument]
+		if instrument == "scale":
+			missing += " " + LarderWing.SCALE_HINT
 		post_phone(missing)
 		return missing
 	calibrated.append(instrument)
@@ -12230,11 +12237,11 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 	return ""
 
 
-func _larder_reference_ready(kind: String) -> bool:
+func _larder_reference_ready(kinds: Array) -> bool:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
-		if unit.instrument_id == kind and unit.last_cal_day >= 0 and not unit.is_overdue(day):
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day):
 			return true
 	return false
 

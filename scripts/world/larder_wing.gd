@@ -33,6 +33,7 @@ const ALREADY_DOCKED: String = "The colony crate is already at the dock."
 const ALREADY_RELEASED: String = "The Larder already has its colony."
 const DOCKED: String = "ODALYS: The crate is at the dock. Check the three bed instruments before opening it."
 const MISSING_REFERENCE: String = "ODALYS: Bring an in-service %s with a current calibration for the bed %s."
+const SCALE_HINT: String = "Put a scale into service by taking the wildlife survey or belt weighing job and calibrating it once at the bench."
 const CALIBRATED: String = "ODALYS: The bed %s is calibrated."
 const RELEASED: String = "ODALYS: The colony is in the bed. The robots have started their schedule."
 

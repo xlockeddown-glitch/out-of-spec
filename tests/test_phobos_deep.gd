@@ -73,6 +73,8 @@ func test_layout_is_deterministic_reachable_and_reseeds_next_day() -> String:
 					return "Find %s at %s unreachable on seed %d day %d." % [find["id"], cell, seed_val, day]
 				if cell in [PhobosDepth.START_CELL, PhobosDepth.HATCH_CELL, PhobosDepth.WIPE_CELL]:
 					return "Find %s overlaps fixed cell %s." % [find["id"], cell]
+				if LarderWing.ROOM.has_point(cell) or cell == LarderWing.BULKHEAD:
+					return "Find %s at %s lands in the Larder wing on seed %d day %d." % [find["id"], cell, seed_val, day]
 			var sig: String = "|".join(grid) + "::" + str(finds)
 			if prev_sig != "" and sig != prev_sig:
 				changed_days += 1
