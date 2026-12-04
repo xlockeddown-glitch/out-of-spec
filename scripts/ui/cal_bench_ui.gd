@@ -49,6 +49,7 @@ var _send_button := Button.new()
 var _send_core_button := Button.new()
 ## Requests the OIRM two-morning master audit (lab 52, Accredited).
 var _master_audit_button := Button.new()
+var _larder_crate_button := Button.new()
 
 ## After the U and TUR of a record a Hold the Reading score made smaller.
 const STEADY_HOLD_NOTE: String = "U and TUR with your steady hold"
@@ -112,6 +113,11 @@ func _ready() -> void:
 	_master_audit_button.hide()
 	_send_core_button.add_sibling(_master_audit_button)
 	_master_audit_button.pressed.connect(_on_master_audit_pressed)
+	_larder_crate_button.custom_minimum_size = _calibrate_button.custom_minimum_size
+	_larder_crate_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
+	_larder_crate_button.hide()
+	_master_audit_button.add_sibling(_larder_crate_button)
+	_larder_crate_button.pressed.connect(_on_larder_crate_pressed)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -127,6 +133,7 @@ func _ready() -> void:
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
+	GameState.larder_changed.connect(_on_master_audit_state_changed)
 	GameState.jobs_changed.connect(_on_jobs_changed)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
@@ -206,7 +213,7 @@ func _dress() -> void:
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seal.add_child(stamp)
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
-	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"]]:
+	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
@@ -278,6 +285,9 @@ func _bench_focus(on: bool) -> void:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
+	_larder_crate_button.focus_mode = mode if _larder_crate_button.visible else Control.FOCUS_NONE
+	if (not on or not _larder_crate_button.visible) and _larder_crate_button.has_focus():
+		_larder_crate_button.release_focus()
 	_master_audit_button.focus_mode = mode if not _master_audit_button.disabled else Control.FOCUS_NONE
 	if (not on or _master_audit_button.disabled) and _master_audit_button.has_focus():
 		_master_audit_button.release_focus()
@@ -287,7 +297,7 @@ func _bench_focus(on: bool) -> void:
 ## to the pickers. Never points at a hidden button or a gated-shut master audit button.
 func _wire_focus() -> void:
 	var row: Array[Control] = []
-	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _close_button]:
+	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _close_button]:
 		if button.visible and (button != _master_audit_button or not button.disabled):
 			row.append(button)
 	for i: int in row.size():
@@ -383,6 +393,7 @@ func _on_pod_or_oirm_changed() -> void:
 		_show_chain(_current_id)
 		_show_send_core()
 		_show_master_audit()
+		_show_larder_crate()
 		_wire_focus()
 
 
@@ -390,6 +401,7 @@ func _on_master_audit_state_changed() -> void:
 	if not visible:
 		return
 	_show_master_audit()
+	_show_larder_crate()
 	_wire_focus()
 
 
@@ -469,6 +481,7 @@ func _select(index: int) -> void:
 	_send_button.hide()
 	_show_send_core()
 	_show_master_audit()
+	_show_larder_crate()
 	if _current_id.begins_with(JOB_PREFIX):
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
 		return
@@ -534,6 +547,18 @@ func _show_send_core() -> void:
 		return
 	_send_core_button.text = ("Send an ice core (%d held, %d deep)" % [held, deep_held]) if deep_held > 0 else ("Send an ice core (%d held)" % held)
 	_send_core_button.disabled = false
+
+
+## Lin seals the Larder colony at the bench once the lab has the Larder row open and no crate exists yet.
+func _show_larder_crate() -> void:
+	var show_button: bool = GameState.lab_gate_open("larder") and str(GameState.larder_state.get("crate", "none")) == "none"
+	if not show_button and _larder_crate_button.has_focus():
+		_calibrate_button.grab_focus()
+	_larder_crate_button.visible = show_button
+	_larder_crate_button.focus_mode = Control.FOCUS_ALL if show_button else Control.FOCUS_NONE
+	if show_button:
+		_larder_crate_button.text = "SEAL LARDER CRATE"
+		_larder_crate_button.disabled = false
 
 
 func _show_master_audit() -> void:
@@ -884,6 +909,21 @@ func _on_master_audit_pressed() -> void:
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
 		return
 	_show_refusal("NOT BOOKED: ", { "reason": err })
+
+
+func _on_larder_crate_pressed() -> void:
+	var visit: int = _visit
+	_larder_crate_button.disabled = true
+	var err: String = await FarmCommands.request(&"larder_crate", [])
+	if _visit != visit:
+		return
+	_show_larder_crate()
+	_wire_focus()
+	if err == "":
+		_result_label.text = "CRATE SEALED: Lin crated %s Orbital Silk-Spinners." % SP811.integer(int(GameState.larder_state.get("crate_count", 0)))
+		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.IN_BAND))
+		return
+	_show_refusal("NOT SEALED: ", { "reason": err })
 
 
 ## A refusal is no finding: amber, and the button stays for another try.
