@@ -223,6 +223,14 @@ const TEST_POD_EMPTY_LINE: String = "Empty but for a warm film of condensation."
 ## Quest counters that finish The Test Pod (the quest counts test_pod:*): the pod opened, or the
 ## non-zone way, a purchase from Kestrel.
 const TEST_POD_COUNT: String = "test_pod:open"
+## Flare nights that began (host's count, no XP) and a player's purchases from Kestrel on one
+## (no XP): Kestrel's first_flare_night quest offers on the first and is done by the second.
+const FLARE_NIGHT_COUNT: String = "flare_night"
+const FLARE_BUY_COUNT: String = "flare_night:buy"
+## Phone line on the first flare night only [PLACEHOLDER].
+const FIRST_FLARE_LINE: String = "The link drops and the sky goes green."
+## The quest that calibrates AUD-1T's own tire gauge (data/quests.json aud1t_gauge).
+const AUD1T_GAUGE_QUEST_ID: String = "aud1t_gauge"
 const TEST_POD_KESTREL_COUNT: String = "test_pod:kestrel"
 ## Species caught with a tank record but no dome tank yet: they sit out the molt and the
 ## lab sitter's round until the tank exists (nothing could show or collect them).
@@ -2441,7 +2449,22 @@ func kestrel_present() -> bool:
 
 func _note_flare_start(delta_days: float) -> void:
 	if kestrel_present() and GameClock.elapsed_days - delta_days < _flare_start(GameClock.get_day_index()):
-		post_phone("Solar flare tonight. Kestrel is at the dome airlock.")
+		# One line: the first flare night the farm experiences leads with the green sky (nobody has
+		# a flare_night count yet), whichever day that is: a sleep or a save past day 10 still gets it.
+		post_phone("%sSolar flare tonight. Kestrel is at the dome airlock." % (
+			FIRST_FLARE_LINE + " " if _flare_nights_counted() == 0 else ""))
+		# Host only (guests follow the clock): one count of a flare night for the host, which
+		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
+		if not FarmCommands.guest:
+			_count_test_pod(local_player_id, FLARE_NIGHT_COUNT)
+
+
+## Flare nights counted for any player on this farm.
+func _flare_nights_counted() -> int:
+	var total: int = 0
+	for who: Variant in action_counts:
+		total += int((action_counts[who] as Dictionary).get(FLARE_NIGHT_COUNT, {}).get("count", 0))
+	return total
 
 
 ## Standards Kestrel sells, in data order (owned ones included). A standard
@@ -2481,6 +2504,7 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 		post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
 	_award_lab_xp("buy_standard", player_id, calibration_xp_scale(standard_id))
 	_count_test_pod(_player(player_id), TEST_POD_KESTREL_COUNT)
+	_count_test_pod(_player(player_id), FLARE_BUY_COUNT)
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
@@ -5133,7 +5157,7 @@ func _run_audit(day: int) -> void:
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
 	if is_in_service(TIRE_ID):
-		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error)
+		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
 		report["tire_check"] = tire
 		if tire["violation"]:
 			report["passed"] = false
@@ -5218,6 +5242,20 @@ func _run_audit(day: int) -> void:
 		report["gold_border"] = true
 	audit_log.append(report)
 	audit_completed.emit(report)
+
+
+## True once AUD-1T's own tire gauge has been calibrated: the quest aud1t_gauge is done
+## (derived from quest_state, no saved flag).
+func aud1t_gauge_calibrated() -> bool:
+	return QuestEngine.is_done(self, AUD1T_GAUGE_QUEST_ID)
+
+
+## The fixed bias AUD-1T's tire gauge reads with, in kPa: the config's until the gauge is
+## calibrated, then 0, and its fines are correct.
+func aud1t_gauge_bias_kpa() -> float:
+	if aud1t_gauge_calibrated():
+		return 0.0
+	return maxf(DataManager.get_number(DRIFT_TABLE, "compliance_fine/aud1t_gauge_bias_kpa", 0.0), 0.0)
 
 
 ## "AUD-1T: Rover tires 7.2 kPa below set point (limit 6.9 kPa). PETTY FINE 20 CR"

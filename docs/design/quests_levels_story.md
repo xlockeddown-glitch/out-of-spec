@@ -586,7 +586,9 @@ Reward: 30 to 60 CR and a small XP certificate. A missed ask is gone the next mo
 7. One-use rewards: Bram's 10 % discount on a standard (P1) and a free refit of one lab area (L4).
 8. Keepsakes and cosmetics: the pocket watch (P2), the felt-lined case (P3), and a place to see them. They do nothing but exist.
 
-Left for later slices: the first flare night with Kestrel, the Terracotta Knee, AUD-1T's uncalibrated gauge, anything past Trusted.
+**Built (2026-12-04):** the first flare night and AUD-1T's gauge. `first_flare_night` (Kestrel, farm story quest, Provisional): the host counts `flare_night` when each flare starts (the first also posts "The link drops and the sky goes green."); the quest offers on it the next morning and is done by a purchase from Kestrel (`flare_night:buy`, her own source id, `ever`); 1 quest point and 50 lab XP [PLACEHOLDER]. `aud1t_gauge` (AUD-1T, farm story quest, Trusted): hands out a quest job ("AUD-1T's tire gauge", pressure, tier 1, 160 CR, 3 days [PLACEHOLDER]) and is done when it is delivered. Until then AUD-1T's tire reading carries `aud1t_gauge_bias_kpa` (3.0 kPa [PLACEHOLDER]) toward the set point, so its offset and fine are lenient; once done the bias is 0 (derived from `quest_state`, no saved field). No protocol bump.
+
+Left for later slices: the Terracotta Knee, anything past Trusted.
 
 ## 7. Bench mini-games (NEW)
 
