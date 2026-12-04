@@ -11351,10 +11351,14 @@ func catch_belt_spider(player_id: String = "") -> String:
 		return Shuttle.text("belt_can_wrong")
 	if belt_spider_day == GameClock.get_day_index():
 		return Shuttle.text("belt_can_taken")
-	if not catch_species(String(BELT_MORPH)):
+	if is_caught(String(BELT_MORPH)):
 		return Shuttle.text("belt_can_kept")
+	if not catch_species(String(BELT_MORPH)):
+		return Shuttle.text("belt_can_wrong")
 	belt_spider_day = GameClock.get_day_index()
 	enclosure_origins[String(BELT_MORPH)] = BELT_ORIGIN
+	# catch_species announced the tank before its origin was written: tell the dome again.
+	enclosures_changed.emit()
 	belt_spider_changed.emit()
 	return ""
 

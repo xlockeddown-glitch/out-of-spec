@@ -66,6 +66,8 @@ func test_the_can_gives_one_spider_a_day_and_a_second_catch_is_refused() -> Stri
 		GameClock.elapsed_days += 1.0
 		if commands.execute(OTHER, &"catch_belt_spider", []) != Shuttle.text("belt_can_kept"):
 			return "A farm that holds the Drifter has nothing new to take."
+		if farm.belt_spider_day != GameClock.get_day_index() - 1:
+			return "A refused 'already held' catch must not spend the new day: %d" % farm.belt_spider_day
 		return ""
 	)
 
@@ -131,6 +133,18 @@ func test_extra_arguments_and_the_wrong_place_are_refused() -> String:
 			return "A refused catch changes nothing."
 		if not &"catch_belt_spider" in CommandsScript.ON_A_MOON or &"catch_belt_spider" in CommandsScript.NO_WAKE:
 			return "The can is asked for from a moon and wakes a sleeper."
+		# Like buy_zone_gear: below-only, so a stale one from a sleeper on the farm wakes nobody.
+		for twin: StringName in [&"catch_belt_spider", &"buy_zone_gear"]:
+			if not twin in CommandsScript.BELOW_ONLY:
+				return "%s must be below-only." % twin
+		var was_in_bed: Array[String] = CoopBeds.in_bed.duplicate()
+		CoopBeds.in_bed.assign([HOST])
+		farm._set_place(HOST, ZonePresence.FARM, 0)
+		var stale: String = commands.execute(HOST, &"catch_belt_spider", [])
+		var still_asleep: bool = HOST in CoopBeds.in_bed
+		CoopBeds.in_bed.assign(was_in_bed)
+		if stale != wrong or not still_asleep:
+			return "A stale can request from the farm must be refused and leave the sleeper in bed."
 		return ""
 	)
 
@@ -187,6 +201,55 @@ func test_the_day_is_synced_to_guests() -> String:
 		other.free()
 		return problem
 	)
+
+
+func test_a_guest_instance_refuses_a_direct_catch_and_the_origin_reads_in_the_tank_text() -> String:
+	return _with_can(func(farm: GameStateScript, commands: Node) -> String:
+		_arrive(farm, HOST)
+		var was_guest: bool = FarmCommands.guest
+		FarmCommands.guest = true
+		var refused: String = farm.catch_belt_spider(HOST)
+		FarmCommands.guest = was_guest
+		if refused != Shuttle.text("belt_can_wrong") or farm.is_caught(MORPH) or farm.belt_spider_day != 0:
+			return "A guest instance must refuse a direct catch and change nothing."
+		var heard: Array = []
+		farm.enclosures_changed.connect(func() -> void: heard.append(farm.enclosure_origins.get(MORPH, "")))
+		if commands.execute(HOST, &"catch_belt_spider", []) != "":
+			return "The catch should work."
+		if heard.is_empty() or heard[heard.size() - 1] != GameState.BELT_ORIGIN:
+			return "The last enclosures_changed must be sent with the origin already written: %s" % [heard]
+		if not farm.enclosure_text(MORPH).ends_with(GameState.BELT_LINE):
+			return "The tank text names the can: %s" % farm.enclosure_text(MORPH)
+		return ""
+	)
+
+
+func test_a_guest_over_the_wire_takes_the_day_and_the_host_records_it_for_the_connection() -> String:
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 6.25
+	var host: Node = _host()
+	var gs: GameStateScript = host.commands.state
+	gs.set_world_seed(545454)
+	gs.local_player_id = HOST
+	var guest: Node = _guest(host)
+	var gid: String = ""
+	for who: Variant in host.players:
+		if who != HOST:
+			gid = str(who)
+	var problem: String = ""
+	if gid == "":
+		problem = "No loopback guest."
+	else:
+		_arrive(gs, gid)
+		var reply: Array = _request(guest, &"catch_belt_spider")
+		if not _until(func() -> bool: return not reply.is_empty()) or str(reply[0]) != "":
+			problem = "The guest's catch should be accepted: %s" % [reply]
+		elif gs.belt_spider_day != GameClock.get_day_index() or gs.enclosure_origins.get(MORPH) != GameState.BELT_ORIGIN:
+			problem = "The host must record the day and origin for the guest, under the connection's id."
+		elif FarmSync.capture(gs).is_empty():
+			problem = "The host must have state to sync."
+	GameClock.elapsed_days = held
+	return _finish(problem)
 
 
 func test_the_protocol_is_one_past_the_floaters() -> String:
