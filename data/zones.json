@@ -183,6 +183,17 @@
     },
     {
       "id": "polar_caps",
+      "density": {
+        "grade": 2,
+        "deeper": -1,
+        "clutter": [
+          {"kind": "ice_column", "weight": 2},
+          {"kind": "ice_block", "weight": 2},
+          {"kind": "frozen_probe", "weight": 1},
+          {"kind": "polar_ice_spire", "weight": 2},
+          {"kind": "polar_frost_drift", "weight": 1}
+        ]
+      },
       "name": "Polar caps",
       "area": "far",
       "band": [60, 72],

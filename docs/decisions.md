@@ -2,6 +2,13 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Slice 104: ZoneScatter 3, Polar Caps
+
+- `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now wires `polar_caps` (`PolarDepth.ZONE`) in `ZONES`, `zone_keep_clear`, and `_plain_layout`, and `PolarHub._build_zone()` calls `_add_scatter()`. Depth 1 stays clear (`_scatters_at_depth` keeps depth 1 empty; `PolarDepth.MAX_DEPTH` is 1, so only the hub scatters). `CoopSession.PROTOCOL` stays at 91; no collision, no `Light3D`, no saved state, and no RPCs.
+- **Density [ASSUMPTION] / [PLACEHOLDER]:** Copied `ice_caves`'s `grade: 2` and `deeper: -1` with clutter `ice_column` (2), `ice_block` (2), and `frozen_probe` (1), plus two new voxel-model kinds: `polar_ice_spire` (weight 2, recipe `Vector3i(11, 20, 11)` sixteenths, `Shape.CYLINDER` fallback) and `polar_frost_drift` (weight 1, recipe `Vector3i(18, 8, 11)` sixteenths, `Shape.PRISM` fallback).
+- **Model rendering:** `ZoneScatter._model_mesh` caches the first valid `Mesh` from each GLB scene (`res://assets/voxels/polar_ice_spire.glb`, `res://assets/voxels/polar_frost_drift.glb`) per kind in `_model_meshes`, scales its AABB (with the mesh node's transform relative to the GLB root, identity in both current GLBs) to the recipe size in `_drawing`, keeps the GLB's own materials, clears the cache in `reset()`, and falls back to the recipe primitive if the GLB cannot be loaded.
+- **Keep-clear [PLACEHOLDER]:** Hub keeps `ZoneDepth.START_CELL`, `ZoneDepth.UP_CELL`, `BEACON_CELL`, `HUB_HATCH_CELL` (+ `Vector2i.DOWN`), `PolarDepth.SIGN_CELL`, `PolarDepth.CENTRE_CELL`, and `Camp.CELLS` (if present) clear with `MARGIN = 1`, plus the `PolarHub.SPIRES` and `PolarHub.LAYERS` cells and the hatch snow drift as plain cells. The decor cells are copied into `POLAR_HUB_DECOR` (a test keeps it equal to `PolarHub`); the drift offset is `PolarHub.DRIFT_OFFSET` and its cell also gets a margin. Depth keep-clear adds nothing: polar depths are clear because depth 1 never scatters.
+
 ## 2026-12-05 — Olympus breakdown blocks (slice 111)
 
 - Olympus halls gain up to 3 breakdown blocks per depth starting at depth 2 [PLACEHOLDER]. Each is 2×2 cells on the 24×22 grid of 3 m cells (6×6 m), with a 4.5 m main slab [PLACEHOLDER]. A 1-cell floor margin [PLACEHOLDER] separates each footprint from the hall edge, other blocks, finds, skylight, START/UP/HATCH/LIFT, and the trunk, landing and both connector carves.
