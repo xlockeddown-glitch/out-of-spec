@@ -7,6 +7,8 @@ const CHUNK_M: int = 32
 const VISIBLE_M: float = 90.0
 const FADE_M: float = 12.0
 const BLEND_M: float = 10.0
+const OUTER_RING_M: float = 80.0 # Section 4 outer ring, measured by Chebyshev distance.
+const OPEN_BAND_M: float = 5.0 # [ASSUMPTION] Half the ~10 m blend band.
 const RING_FADE_M: float = 100.0
 const RELAY_CLEAR_M: float = 10.0
 const ENTRANCE_CLEAR_M: float = 4.0
@@ -25,6 +27,7 @@ const _SCALES: Array[int] = [12, 14, 16, 18]
 # Sine in 1/1024 parts, rounded up, for the 17 steps in a quarter turn.
 const _QUARTER_SINE: Array[int] = [0, 101, 200, 298, 392, 483, 569, 650, 725, 792, 852, 904, 947, 980, 1005, 1020, 1024]
 const _BLEND_STEPS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+const _DIAGONAL_STEPS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 
 enum Shape { BOX, PRISM, CYLINDER }
 
@@ -110,7 +113,26 @@ static func _grade_for(at: Vector2, biome: StringName) -> int:
 		grade = _blended_grade(at, grade, neighbours)
 	if maxf(absf(at.x), absf(at.y)) > RING_FADE_M and not DensityData.in_pocket_or_clearing(density, at):
 		grade = maxi(1, grade - 1)
+	if in_open_band(at, biome):
+		grade = mini(grade, 1)
 	return grade
+
+
+static func in_open_band(at: Vector2, biome: StringName) -> bool:
+	var radius: float = maxf(absf(at.x), absf(at.y))
+	if radius <= OUTER_RING_M or radius > Terrain.HALF_M or biome == BiomeData.FARM or biome == &"":
+		return false
+	if DensityData.in_pocket_or_clearing(BiomeData.density(biome), at):
+		return false
+	for direction: Vector2 in _BLEND_STEPS:
+		var other: StringName = _biome_at(at + direction * OPEN_BAND_M)
+		if other != biome and other != BiomeData.FARM and other != &"":
+			return true
+	for direction: Vector2 in _DIAGONAL_STEPS:
+		var other: StringName = _biome_at(at + direction.normalized() * OPEN_BAND_M)
+		if other != biome and other != BiomeData.FARM and other != &"":
+			return true
+	return false
 
 
 static func _blended_grade(at: Vector2, grade: int, neighbours: Array[StringName]) -> int:
