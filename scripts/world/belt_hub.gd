@@ -46,6 +46,12 @@ static var arrive_at_claim_hatch: bool = false
 ## race it and drag the host back to the hub after it accepted the move (ZonePresence).
 static var hatch_pending: bool = false
 
+# Outpost prompt verbs [PLACEHOLDER].
+const VERB_RECOVERY: String = "Call recovery"
+const VERB_TRADE: String = "Trade"
+const VERB_WEIGH: String = "Weigh"
+const VERB_CHECK_SCALE: String = "Check scale"
+
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -68,6 +74,18 @@ func _spots() -> Dictionary[String, Vector3]:
 
 func _console_label() -> String:
 	return Shuttle.text("belt_console_label")
+
+
+func _console_verb() -> String:
+	return VERB_RECOVERY
+
+
+func _can_prompt_console() -> bool:
+	if not super():
+		return false
+	var trip: Dictionary = GameState.shuttle_trips[GameState.local_player_id]
+	var end: float = float(trip["ends_at"])
+	return end > Shuttle.recovery_landing(GameClock.elapsed_days, end) + Shuttle.EPSILON_H / 24.0
 
 
 func _console_hint() -> String:
@@ -139,7 +157,7 @@ func _build_world() -> void:
 	_build_balance()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
-	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
+	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "", VERB_CAMP, _can_prompt_camp)
 	camp_click.name = "CampClick"
 	camp_click.clicked.connect(_on_camp)
 	GameState.camps_changed.connect(_refresh_camp_hint)
@@ -151,7 +169,7 @@ func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
 	add_child(_part("ClaimHatch", hatch_at, hatch_size, HAB, true))
-	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"))
+	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"), VERB_DOWN, _can_prompt_hatch)
 	hatch_click.clicked.connect(_on_hatch)
 	# A hub freed mid-request never resumes its coroutine: the flag must not outlive it.
 	hatch_pending = false
@@ -161,8 +179,11 @@ func _build_hatch() -> void:
 		hatch_pending = false)
 
 
-## The outpost shop (slice 52): a counter with the three pieces of zone gear on it. The Outer
-## Moons hub has none (MoonHub leaves it out).
+func _can_prompt_hatch() -> bool:
+	return not _busy and not hatch_pending and _in_reach("Hatch")
+
+
+## The outpost shop (slice 52): a counter with the three pieces of zone gear on it.
 func _build_shop() -> void:
 	var at: Vector3 = BELT_SPOTS["Shop"]
 	add_child(_part("ShopCounter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
@@ -171,7 +192,7 @@ func _build_shop() -> void:
 		var id: String = Loadout.GEAR_IDS[i]
 		var spot: Vector3 = at + Vector3(-1.8 + 1.8 * float(i), 1.3, 0.0)
 		add_child(_part("Shop_%s" % id, spot, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM))
-		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id))
+		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id), VERB_TRADE, _can_prompt_shop.bind(id))
 		click.clicked.connect(_on_shop.bind(id))
 		_shop_clicks[id] = click
 	GameState.loadouts_changed.connect(_refresh_shop)
@@ -183,7 +204,7 @@ func _build_can() -> void:
 	add_child(_part("CanPlinth", at + Vector3(0.0, 0.25, 0.0), Vector3(2.2, 0.5, 2.2), DECK_ROCK_DARK, true)) # [PLACEHOLDER]
 	add_child(_part("CanBody", at + Vector3(0.0, 1.2, 0.0), Vector3(1.6, 1.4, 1.6), HULL_WING, true))
 	add_child(_part("CanWindow", at + Vector3(0.0, 1.3, 0.85), Vector3(0.8, 0.5, 0.1), MoonLook.WINDOW_GLOW))
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.2, 0.0), Vector3(2.0, 1.6, 2.0), Shuttle.text("belt_can_hint"))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.2, 0.0), Vector3(2.0, 1.6, 2.0), Shuttle.text("belt_can_hint"), VERB_LOOK, _in_reach.bind("Can"))
 	click.name = "CanClick"
 	click.clicked.connect(_on_can)
 
@@ -195,10 +216,12 @@ func _build_balance() -> void:
 	add_child(_part("BalanceSpring", at + Vector3(0.4, 1.05, 0.0), Vector3(0.12, 0.3, 0.12), HULL_WING))
 	add_child(_part("BalanceMass", at + Vector3(0.4, 1.3, 0.0), Vector3(0.4, 0.2, 0.4), HULL_WING))
 	add_child(_part("ScaleHook", at + Vector3(-0.5, 1.4, 0.0), Vector3(0.1, 0.8, 0.1), HULL_WING))
-	var balance: Clickable = _clickable(Clickable.new(), at + Vector3(0.4, 1.2, 0.0), Vector3(0.9, 0.9, 0.9), Shuttle.text("belt_weigh_hint"))
+	var balance: Clickable = _clickable(Clickable.new(), at + Vector3(0.4, 1.2, 0.0), Vector3(0.9, 0.9, 0.9), Shuttle.text("belt_weigh_hint"), VERB_WEIGH,
+		func() -> bool: return not _busy and _in_reach("Balance") and GameState.belt_weigh_day != GameClock.get_day_index())
 	balance.name = "BalanceClick"
 	balance.clicked.connect(_on_balance.bind(GameState.INERTIAL_BALANCE_ID))
-	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"))
+	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"), VERB_CHECK_SCALE,
+		func() -> bool: return not _busy and _in_reach("Balance"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
 
@@ -231,6 +254,11 @@ func _on_can() -> void:
 func _refresh_shop() -> void:
 	for id: String in _shop_clicks:
 		(_shop_clicks[id] as Clickable).hint = _shop_hint(id)
+
+
+func _can_prompt_shop(gear_id: String) -> bool:
+	return not _busy and _in_reach("Shop") and not GameState.has_gear(gear_id, GameState.local_player_id) \
+		and GameState.credits >= BeltHazards.price(gear_id)
 
 
 func _shop_hint(gear_id: String) -> String:
@@ -288,7 +316,7 @@ func _build_dock() -> void:
 	add_child(_part("ShuttleWingB", at + Vector3(1.0, 0.5, 3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
 	add_child(_part("DockGantry", at + Vector3(5.6, 2.0, 0.0), Vector3(0.6, 4.0, 5.0), HAB, true))
 	add_child(_label("DOCK", at + Vector3(0.0, 4.2, 0.0), 40, MoonLook.SCREEN_GLOW))
-	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"))
+	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"
 
 
@@ -334,8 +362,10 @@ func _refresh_camp_hint() -> void:
 		return
 	_hint_asleep = CoopBeds.in_bed.has(GameState.local_player_id)
 	if not GameState.camps_open.has(_moon()):
+		camp_click.verb = VERB_CAMP
 		camp_click.hint = Shuttle.text("camp_shut_hint")
 	else:
+		camp_click.verb = VERB_GET_UP if _hint_asleep else VERB_SLEEP
 		camp_click.hint = Shuttle.text("camp_hint_up" if _hint_asleep else "camp_hint")
 
 
