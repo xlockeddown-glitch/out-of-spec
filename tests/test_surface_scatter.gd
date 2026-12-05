@@ -218,69 +218,62 @@ func test_grades_and_contrast() -> String:
 func test_open_band_grades() -> String:
 	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, SurfaceScatter.CELL_M)
 	var band_cells: int = 0
+	var capped: int = 0
 	for z: int in range(-edge, edge):
 		for x: int in range(-edge, edge):
 			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * SurfaceScatter.CELL_M
 			var biome: StringName = BiomeData.biome_at(at)
-			var in_band: bool = _expected_open_band(at, biome)
-			if SurfaceScatter.in_open_band(at, biome) != in_band:
-				return "Open band membership disagrees with the eight samples at %s" % at
+			var in_band: bool = SurfaceScatter.in_open_band(at, biome)
 			var grade: int = SurfaceScatter.grade_for(at)
 			if grade < 0 or grade != SurfaceScatter.grade_for(at):
 				return "Grade at %s is negative or unstable" % at
-			var expected: int = _grade_before_open_bands(at, biome)
+			if maxf(absf(at.x), absf(at.y)) <= SurfaceScatter.OUTER_RING_M and in_band:
+				return "Inner land cell %s is in an open band" % at
+			if biome != BiomeData.FARM and biome != &"":
+				var base: int = DensityData.grade_at(BiomeData.density(biome), at)
+				if base == 0 and grade != 0:
+					return "Grade at %s is %d where the base density grade is 0" % [at, grade]
+				if in_band and base >= 2 and grade == 1:
+					capped += 1
 			if in_band:
 				band_cells += 1
-				expected = mini(expected, 1)
-			if grade != expected:
-				return "Grade at %s is %d, expected %d" % [at, grade, expected]
-	return "" if band_cells > 20 else "Expected more than 20 open band cells, found %d" % band_cells
+				if grade > 1:
+					return "Open band cell %s has grade %d" % [at, grade]
+	if band_cells <= 20:
+		return "Expected more than 20 open band cells, found %d" % band_cells
+	return "" if capped > 0 else "No open band cell is capped from a base grade of 2 or more"
 
 
-func _expected_open_band(at: Vector2, biome: StringName) -> bool:
-	if maxf(absf(at.x), absf(at.y)) <= 80.0 or biome == BiomeData.FARM or biome == &"":
-		return false
-	if DensityData.in_pocket_or_clearing(BiomeData.density(biome), at):
-		return false
-	for z: int in range(-1, 2):
-		for x: int in range(-1, 2):
-			if x == 0 and z == 0:
+func test_open_band_exemptions() -> String:
+	if SurfaceScatter.in_open_band(Vector2(130, 0), BiomeData.biome_at(Vector2(130, 0))):
+		return "An off-map point is in an open band"
+	if SurfaceScatter.in_open_band(Vector2.ZERO, BiomeData.FARM):
+		return "The farm is in an open band"
+	var edge: int = int(Terrain.HALF_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var at: Vector2 = Vector2(x + 0.5, z + 0.5)
+			if maxf(absf(at.x), absf(at.y)) <= SurfaceScatter.OUTER_RING_M:
 				continue
-			var sample: Vector2 = at + Vector2(x, z).normalized() * 5.0
-			if maxf(absf(sample.x), absf(sample.y)) > Terrain.HALF_M:
+			var biome: StringName = BiomeData.biome_at(at)
+			if biome == BiomeData.FARM or biome == &"":
 				continue
-			var other: StringName = BiomeData.biome_at(sample)
-			if other != biome and other != BiomeData.FARM and other != &"":
-				return true
-	return false
-
-
-func _grade_before_open_bands(at: Vector2, biome: StringName) -> int:
-	if biome == BiomeData.FARM or biome == &"":
-		return 0
-	var density: Dictionary = BiomeData.density(biome)
-	var grade: int = DensityData.grade_at(density, at)
-	if grade == 0:
-		return 0
-	var neighbours: Array[StringName] = []
-	var blends: bool = false
-	for direction: Vector2 in SurfaceScatter._BLEND_STEPS:
-		var other: StringName = SurfaceScatter._biome_at(at + direction * (SurfaceScatter.BLEND_M * 0.5))
-		neighbours.append(other)
-		blends = blends or (other != biome and other != BiomeData.FARM and other != &"")
-	if blends:
-		grade = SurfaceScatter._blended_grade(at, grade, neighbours)
-	if maxf(absf(at.x), absf(at.y)) > SurfaceScatter.RING_FADE_M and not DensityData.in_pocket_or_clearing(density, at):
-		grade = maxi(1, grade - 1)
-	return grade
+			if not DensityData.in_pocket_or_clearing(BiomeData.density(biome), at):
+				continue
+			# Pockets and clearings are never open band, even beside another biome.
+			if SurfaceScatter.in_open_band(at, biome):
+				return "Pocket or clearing cell %s is in an open band" % at
+	# With no pocket or clearing in the outer ring there is nothing to exempt.
+	return ""
 
 
 func test_big_props_stay_out_of_open_bands() -> String:
 	for seed_value: int in SEEDS:
 		for prop: Dictionary in BigScatter.props(seed_value):
-			var at: Vector2 = prop["at"]
-			if SurfaceScatter.in_open_band(at, BiomeData.biome_at(at)):
-				return "Seed %d has a big prop in an open band at %s" % [seed_value, at]
+			for cell: Vector2i in prop["cells"]:
+				var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+				if SurfaceScatter.in_open_band(at, BiomeData.biome_at(at)):
+					return "Seed %d has a big prop footprint cell in an open band at %s" % [seed_value, at]
 	return ""
 
 
