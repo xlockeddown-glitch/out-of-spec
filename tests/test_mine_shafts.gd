@@ -101,7 +101,6 @@ func test_mine_shafts_check_rejects_disconnected_plan() -> String:
 	if not MineDepth._shafts_connected(grid, kept, mouths, layout["finds"]):
 		return "The check rejects a good plan."
 	var sealed: PackedStringArray = grid.duplicate()
-	var cut: Vector2i = ZoneDepth.START_CELL + Vector2i.UP
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i.ZERO]:
 		var at: Vector2i = ZoneDepth.START_CELL + step
 		sealed[at.y] = sealed[at.y].substr(0, at.x) + "#" + sealed[at.y].substr(at.x + 1)
