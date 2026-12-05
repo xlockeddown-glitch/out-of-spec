@@ -15,12 +15,15 @@ func test_small_layout_matches_slice_107() -> String:
 
 
 func test_big_layout_is_repeatable_and_within_budget() -> String:
+	var lanes: Dictionary[Vector2i, bool] = BigScatter.lane_cells(
+		BigScatter.ROVER_HALF_M + BigScatter.LANE_MARGIN_M + BigScatter.CELL_CORNER_M)
 	for seed_value: int in SEEDS:
 		var layout: Array[Dictionary] = BigScatter.props(seed_value)
 		if layout.is_empty() or layout != BigScatter.props(seed_value):
 			return "Seed %d has an empty or unstable big layout" % seed_value
 		var counts: Dictionary[StringName, int] = {}
 		var blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(seed_value)
+		var drive_blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(seed_value, true)
 		for prop: Dictionary in layout:
 			var biome: StringName = prop["biome"]
 			var at: Vector2 = prop["at"]
@@ -30,13 +33,82 @@ func test_big_layout_is_repeatable_and_within_budget() -> String:
 			var cell := Vector2i((at / SurfaceScatter.CELL_M).floor())
 			if not SurfaceScatter.cell_props(seed_value, cell.x, cell.y).is_empty():
 				return "Big prop overlaps small scatter at %s" % at
+			var clearance: Dictionary[Vector2i, bool] = drive_blocked if grade == 5 else blocked
 			for footprint_cell: Vector2i in prop["cells"]:
-				if blocked.has(footprint_cell):
+				if clearance.has(footprint_cell) or lanes.has(footprint_cell):
 					return "Big prop overlaps keep-clear cell %s" % footprint_cell
+				if SurfaceScatter._rough_ground(footprint_cell, Terrain.PAD_STEP_M):
+					return "Big prop overlaps steep or deep ground at %s" % footprint_cell
+				if grade < 5 and SurfaceScatter._rough_ground(footprint_cell, HillDressing.SLOPE):
+					return "Grade %d big prop overlaps plant-steep ground at %s" % [grade, footprint_cell]
+				var centre: Vector2 = (Vector2(footprint_cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+				if SurfaceScatter.in_open_band(centre, BiomeData.biome_at(centre)):
+					return "Big prop overlaps an open band at %s" % centre
+				if not ReferenceBlock.at(seed_value, footprint_cell).is_empty():
+					return "Big prop overlaps a reference block at %s" % footprint_cell
 			counts[biome] = counts.get(biome, 0) + 1
 			if counts[biome] > MAX_PER_BIOME:
 				return "Seed %d exceeds the big clutter budget in %s" % [seed_value, biome]
 	return ""
+
+
+func test_basalt_big_props_cluster_in_packed_patches() -> String:
+	for seed_value: int in SEEDS:
+		var patches: Dictionary[Vector2i, int] = {}
+		var basalt: int = 0
+		var packed: int = 0
+		for prop: Dictionary in BigScatter.props(seed_value):
+			if prop["biome"] != &"basalt_ridge":
+				continue
+			basalt += 1
+			var at: Vector2 = prop["at"]
+			if SurfaceScatter.grade_for(at) == 5:
+				var patch := Vector2i((at / 12.0).floor())
+				patches[patch] = patches.get(patch, 0) + 1
+				packed += 1
+		if basalt < 15 or basalt > MAX_PER_BIOME:
+			return "Seed %d generated %d Basalt big props" % [seed_value, basalt]
+		var neighbours: int = 0
+		for count: int in patches.values():
+			if count > 1:
+				neighbours += count
+		if packed == 0 or neighbours * 2 < packed:
+			return "Seed %d has only %d of %d packed props sharing a patch" % [seed_value, neighbours, packed]
+	return ""
+
+
+func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
+	var world_seed: int = SEEDS[0]
+	var rough_cells: Array[Vector2i] = []
+	for prop: Dictionary in BigScatter.props(world_seed):
+		for cell: Vector2i in prop["cells"]:
+			if SurfaceScatter._rough_ground(cell, HillDressing.SLOPE):
+				rough_cells.append(cell)
+	if rough_cells.is_empty():
+		return "No big prop uses the newly eligible ground"
+	var scatter := BigScatter.new()
+	scatter.build(world_seed)
+	var saved_seed: int = GameState.world_seed
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	GameState.world_seed = world_seed
+	GameState.stone_pieces = {}
+	var edits: Dictionary[Vector2i, int] = {}
+	var result: String = ""
+	for cell: Vector2i in rough_cells:
+		var centre: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		var pose := Transform3D(Basis.IDENTITY, Vector3(centre.x, Terrain.height(centre, edits), centre.y))
+		if scatter.big_props_at(cell).is_empty():
+			result = "Big prop missing from the footprint index at %s" % cell
+		elif Terrain.can_dig(cell) and Terrain.dig_problem(cell, edits) != "A boulder is in the way.":
+			result = "Digging was not refused by the big prop at %s" % cell
+		elif SurfaceScatter.nudge_saved_pose(pose, world_seed, edits, edits) == pose:
+			result = "Saved pose stayed on the big prop at %s" % cell
+		if not result.is_empty():
+			break
+	GameState.world_seed = saved_seed
+	GameState.stone_pieces = saved_stone
+	scatter.free()
+	return result
 
 
 func test_all_surface_routes_stay_open() -> String:

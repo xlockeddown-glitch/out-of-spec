@@ -5,6 +5,11 @@ extends Node3D
 # [PLACEHOLDER] Roll thresholds out of 256, indexed by grade.
 const CHANCE: Array[int] = [0, 0, 0, 3, 5, 13]
 const ROLL_SALT: int = 64 # [PLACEHOLDER] Separate from the small scatter salts.
+# [PLACEHOLDER] Each 3 × 3 block of scatter cells shares a patch roll.
+const PATCH_CELLS: int = 3
+const PATCH_SALT: int = 67
+const PATCH_THRESHOLD: int = 150
+const PATCH_CHANCE: int = 142
 const WORLD_LAYER: int = 1
 # [PLACEHOLDER] Metres, and position ticks (sixteenths of a metre) for lane rasterization.
 const ROVER_HALF_M: float = 1.25
@@ -30,8 +35,10 @@ var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
 var _hidden: Dictionary[int, bool] = {}
 
 
+## Each prop stores half-extents in "size".
 static func props(world_seed: int) -> Array[Dictionary]:
 	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed)
+	var packed_blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, true)
 	var weights: Dictionary[StringName, Dictionary] = {}
 	for biome: StringName in BiomeData.ids():
 		var ends: Dictionary[StringName, int] = {}
@@ -48,23 +55,35 @@ static func props(world_seed: int) -> Array[Dictionary]:
 	for z: int in range(-edge, edge):
 		for x: int in range(-edge, edge):
 			var roll: int = SurfaceScatter.cell_hash(world_seed, x, z, ROLL_SALT) & 255
-			if roll >= CHANCE.back():
+			if roll >= PATCH_CHANCE:
 				continue
-			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, weights, blocked)
+			var packed: bool = _packed_patch(world_seed, x, z)
+			if roll >= CHANCE[5] and not packed:
+				continue
+			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, packed, weights, blocked, packed_blocked)
 			if not prop.is_empty():
 				out.append(prop)
 	return out
 
 
-static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, weights: Dictionary, blocked: Dictionary) -> Dictionary:
+static func _packed_patch(world_seed: int, cx: int, cz: int) -> bool:
+	var patch_x: int = SurfaceScatter._floor_div(cx, PATCH_CELLS)
+	var patch_z: int = SurfaceScatter._floor_div(cz, PATCH_CELLS)
+	return (SurfaceScatter.cell_hash(world_seed, patch_x, patch_z, PATCH_SALT) & 255) < PATCH_THRESHOLD
+
+
+static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool, weights: Dictionary,
+		blocked: Dictionary[Vector2i, bool], packed_blocked: Dictionary[Vector2i, bool]) -> Dictionary:
 	var corner: Vector2i = cell * SurfaceScatter.CELL_M
 	var at: Vector2i = corner + Vector2i.ONE * (SurfaceScatter.CELL_M >> 1)
 	var grade: int = SurfaceScatter.grade_for(Vector2(at))
-	if roll >= CHANCE[grade]:
+	var chance: int = PATCH_CHANCE if grade == 5 and packed else CHANCE[grade]
+	if roll >= chance:
 		return {}
 	var biome: StringName = BiomeData.biome_at(Vector2(at))
 	if not weights.has(biome):
 		return {}
+	var clearance: Dictionary[Vector2i, bool] = packed_blocked if grade == 5 else blocked
 	# The centred recipes overlap every terrain cell in this scatter cell.
 	var cells: Array[Vector2i] = []
 	var first := Vector2i(SurfaceScatter._floor_div(corner.x, Terrain.CELL_M), SurfaceScatter._floor_div(corner.y, Terrain.CELL_M))
@@ -72,7 +91,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, weights: Dict
 	for z: int in across:
 		for x: int in across:
 			var terrain_cell: Vector2i = first + Vector2i(x, z)
-			if blocked.has(terrain_cell):
+			if clearance.has(terrain_cell):
 				return {}
 			var centre: Vector2 = (Vector2(terrain_cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 			if SurfaceScatter.in_open_band(centre, BiomeData.biome_at(centre)):
@@ -88,13 +107,13 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, weights: Dict
 			var size: Vector3i = RECIPES[kind][0]
 			if turn != 0:
 				size = Vector3i(size.z, size.y, size.x)
-			return {"kind": kind, "at": Vector2(at), "size": Vector3(size) * 0.5, "cells": cells, "biome": biome}
+			return {"kind": kind, "at": Vector2(at), "size": Vector3(size) * 0.25, "cells": cells, "biome": biome}
 	return {}
 
 
-## The small scatter's keep-clear set plus the big bodies' extra clearance.
-static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
-	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+## Placement clearance, also used with the default slope for save nudge destinations.
+static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed, use_drive_limit)
 	mark_keep_clear(blocked)
 	return blocked
 
@@ -172,7 +191,8 @@ func build(world_seed: int) -> void:
 	for prop: Dictionary in props(world_seed):
 		var kind: StringName = prop["kind"]
 		var at: Vector2 = prop["at"]
-		var size: Vector3 = prop["size"]
+		var half: Vector3 = prop["size"]
+		var size: Vector3 = half * 2.0
 		var body := StaticBody3D.new()
 		body.collision_layer = WORLD_LAYER
 		body.collision_mask = 0

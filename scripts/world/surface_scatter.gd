@@ -50,6 +50,7 @@ static var _big_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 static var _big_footprints: Array[Array] = []
 static var _lane_table: Dictionary[Vector2i, bool] = {}
 static var _static_clear: Dictionary[Vector2i, bool] = {}
+static var _drive_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
 static var _delta_ready: bool = false
@@ -158,14 +159,16 @@ static func _floor_div(value: int, divisor: int) -> int:
 
 static func reset() -> void:
 	_static_clear.clear()
+	_drive_clear.clear()
 	_delta.clear()
 	_delta_ready = false
 	_weights_by_biome.clear()
 
 
 ## The fixed keep-clear set plus the seed's ore and reference cells. Big props add more in `BigScatter.keep_clear`.
-static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
-	var blocked: Dictionary[Vector2i, bool] = _fixed().duplicate()
+static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
+	var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving() if use_drive_limit else _fixed()
+	var blocked: Dictionary[Vector2i, bool] = fixed.duplicate()
 	blocked.merge(_seed_delta(world_seed))
 	return blocked
 
@@ -180,10 +183,17 @@ static func _fixed() -> Dictionary[Vector2i, bool]:
 	return _static_clear
 
 
+static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
+	if _drive_clear.is_empty():
+		_drive_clear = _fixed_clear(Terrain.PAD_STEP_M)
+	return _drive_clear
+
+
 ## Ore pockets and reference blocks, kept for the latest seed only.
 static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _delta_seed != world_seed or not _delta_ready:
-		var fixed: Dictionary[Vector2i, bool] = _fixed()
+		# Include blocks on ground that only packed big clutter can use.
+		var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving()
 		var delta: Dictionary[Vector2i, bool] = {}
 		for cell: Vector2i in OrePocket.cells(world_seed):
 			delta[cell] = true
@@ -199,7 +209,7 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 	return _delta
 
 
-static func _fixed_clear() -> Dictionary[Vector2i, bool]:
+static func _fixed_clear(max_slope: float = HillDressing.SLOPE) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = {}
 	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
 	_mark_box(blocked, Vector2.ZERO, Vector2.ONE * plot)
@@ -214,7 +224,7 @@ static func _fixed_clear() -> Dictionary[Vector2i, bool]:
 			var cell := Vector2i(x, z)
 			if blocked.has(cell):
 				continue
-			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or _rough_ground(cell):
+			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or _rough_ground(cell, max_slope):
 				blocked[cell] = true
 	return blocked
 

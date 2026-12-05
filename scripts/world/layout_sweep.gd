@@ -34,8 +34,8 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	for prop: Dictionary in BigScatter.props(world_seed):
-		var size: Vector3 = prop["size"]
-		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
+		var half: Vector3 = prop["size"]
+		_box(obstacles, prop["at"], Vector2(half.x, half.z), str(prop["kind"]))
 	var targets: Dictionary[String, Vector2] = context["targets"]
 	var visited: Dictionary[Vector2i, bool] = _reachable(obstacles)
 	var unreachable: Array[String] = []
@@ -89,6 +89,32 @@ static func budget_sweep(seeds: Array[int]) -> Dictionary:
 			_record(tally["small"], count["small"], LandMeasure.SMALL_BUDGET)
 			_record(tally["big"], count["big"], LandMeasure.BIG_BUDGET)
 	return biomes
+
+
+static func basalt_grade_five_coverage(seeds: Array[int]) -> Vector3:
+	var cells: int = 0
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, SurfaceScatter.CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * SurfaceScatter.CELL_M
+			if BiomeData.biome_at(at) == &"basalt_ridge" and SurfaceScatter.grade_for(at) == 5:
+				cells += 1
+	if cells == 0 or seeds.is_empty():
+		return Vector3.ZERO
+	var minimum: float = INF
+	var maximum: float = 0.0
+	var sum: float = 0.0
+	for world_seed: int in seeds:
+		var area: float = 0.0
+		for prop: Dictionary in BigScatter.props(world_seed):
+			if prop["biome"] == &"basalt_ridge" and SurfaceScatter.grade_for(prop["at"]) == 5:
+				var half: Vector3 = prop["size"]
+				area += 4.0 * half.x * half.z
+		minimum = minf(minimum, area)
+		maximum = maxf(maximum, area)
+		sum += area
+	var land_area: float = cells * SurfaceScatter.CELL_M * SurfaceScatter.CELL_M
+	return Vector3(minimum, sum / seeds.size(), maximum) * (100.0 / land_area)
 
 
 static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:

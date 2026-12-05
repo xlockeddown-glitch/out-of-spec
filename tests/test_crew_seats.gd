@@ -441,8 +441,8 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 
 
 func test_protocol_commands_and_bad_crew_packet() -> String:
-	if SessionScript.PROTOCOL != 90:
-		return "Expected CoopSession.PROTOCOL == 90, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 91:
+		return "Expected CoopSession.PROTOCOL == 91, got %d." % SessionScript.PROTOCOL
 	if not &"ride_rover" in FarmCommands.ACTIONS or not &"hop_off_rover" in FarmCommands.ACTIONS:
 		return "ride_rover and hop_off_rover must be registered in FarmCommands.ACTIONS."
 	if not &"ride_rover" in WalkersScript.ON_FOOT:
