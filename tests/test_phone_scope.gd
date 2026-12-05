@@ -16,6 +16,55 @@ func _free(hud: FieldPhoneHUD) -> void:
 	hud.free()
 
 
+func test_speed_formats_reverse_and_clears_when_the_rover_is_away() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	var label: Label = hud.get_node("%SpeedLabel")
+	var problem: String = ""
+	if label.visible:
+		problem = "The shared phone must hide speed until a rover zone supplies it."
+	hud.set_speed(-3.46)
+	if problem == "" and (not label.visible or label.text != "SPEED  3.5 m/s"):
+		problem = "Reverse speed must display as a positive value with one decimal."
+	hud.set_rover_away()
+	if problem == "" and (not label.visible or label.text != "SPEED  --"):
+		problem = "An away rover must clear the live speed."
+	_free(hud)
+	return problem
+
+
+func test_tunnel_phone_refreshes_speed_before_draw() -> String:
+	var scene: Node = (load("res://scenes/basalt_tunnels.tscn") as PackedScene).instantiate()
+	var rover: RoverController = scene.get_node("WorldView/WorldViewport/World/Rover")
+	var hud: FieldPhoneHUD = scene.get_node("HUDLayer/FieldPhoneHUD")
+	var zone_before: String = GameState.rover_zone
+	var depth_before: int = GameState.rover_depth
+	var heat_before: bool = GameState.zone_heat_trip
+	var lent_before: bool = GameState.rover_lent
+	var lent_from_before: String = GameState.rover_lent_from
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	GameState.rover_zone = ZoneDepth.ZONE
+	root.add_child(scene)
+	var label: Label = hud.get_node("%SpeedLabel")
+	var problem: String = ""
+	rover._speed_mps = -2.76
+	# Headless rendering does not emit the draw signal itself.
+	RenderingServer.frame_pre_draw.emit()
+	if not label.visible or label.text != "SPEED  2.8 m/s" or not is_equal_approx(rover.speed_mps(), 2.76):
+		problem = "The tunnel phone must read the rover's current speed before draw."
+	GameState.rover_zone = ""
+	RenderingServer.frame_pre_draw.emit()
+	if problem == "" and (not label.visible or label.text != "SPEED  --"):
+		problem = "The tunnel phone must clear speed when the rover leaves."
+	root.remove_child(scene)
+	scene.free()
+	GameState.rover_zone = zone_before
+	GameState.rover_depth = depth_before
+	GameState.zone_heat_trip = heat_before
+	GameState.rover_lent_from = lent_from_before
+	GameState.rover_lent = lent_before
+	return problem
+
+
 func test_the_phone_uses_the_scope_theme() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	var problem: String = ""
@@ -116,6 +165,17 @@ func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 		problem = "A working relay must be teal."
 	if problem == "" and hud._link_label.get_theme_color("font_color") != ScopeTheme.INK_MUTED:
 		problem = "The link text must be muted until the uplink is set."
+	hud.set_speed(6.0)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	await tree.process_frame
+	var speed: Label = hud.get_node("%SpeedLabel")
+	var bezel: Control = hud.get_node("Bezel")
+	var text_width: float = speed.get_theme_font("font").get_string_size(
+		speed.text, HORIZONTAL_ALIGNMENT_LEFT, -1, speed.get_theme_font_size("font_size")).x
+	if problem == "" and (speed.get_line_count() != 1 or text_width > speed.size.x
+			or not hud.get_global_rect().encloses(bezel.get_global_rect())):
+		problem = "Speed must fit on one line and the bezel must fit inside the 1080p phone."
 	holder.remove_child(hud)
 	hud.free()
 	(Engine.get_main_loop() as SceneTree).root.remove_child(holder)

@@ -115,6 +115,7 @@ func _ready() -> void:
 	_hud.configure(_rover.satellite_relay.relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_last_band = _rover.get_drift_band()
 	_gossamer_up = GameState.gossamer_link_up()
+	_hud.set_speed(_rover.speed_mps())
 	_rover.broadcast_state()
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
@@ -150,6 +151,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_verb_prompt)
 	# After every _process (the zone scenes each run their own), so the prompt reads this frame's target.
 	RenderingServer.frame_pre_draw.connect(_update_verb_prompt)
+	RenderingServer.frame_pre_draw.connect(_update_phone_speed)
 	_cup.closed.connect(_on_cup_closed)
 	if _rover.away_text() == "":
 		_hud.push_log("LIGHTS: press " + Controls.prompt(&"rover_lights") + " to turn them low or on.")
@@ -270,6 +272,15 @@ func _enter_vent(vent_id: String) -> void:
 func _exit_tree() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_update_verb_prompt):
 		RenderingServer.frame_pre_draw.disconnect(_update_verb_prompt)
+	if RenderingServer.frame_pre_draw.is_connected(_update_phone_speed):
+		RenderingServer.frame_pre_draw.disconnect(_update_phone_speed)
+
+
+func _update_phone_speed() -> void:
+	if _rover.away_text() != "":
+		_hud.set_rover_away()
+	else:
+		_hud.set_speed(_rover.speed_mps())
 
 
 ## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },

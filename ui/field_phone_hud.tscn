@@ -119,6 +119,14 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "UPLINK LAG  -- ms"
 
+[node name="SpeedLabel" type="Label" parent="Bezel/Screen/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "SPEED  --"
+clip_text = true
+
 [node name="Sep1" type="HSeparator" parent="Bezel/Screen/Content"]
 layout_mode = 2
 
