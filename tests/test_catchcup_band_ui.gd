@@ -274,6 +274,12 @@ func test_band_meter_draws_beyond_span() -> String:
 		problem = "The meter should draw with a reading beyond its span."
 	draws.clear()
 	meter.value = -2.0 * meter.mpe * meter.span_mpe
+	# The meter is in the tree, so the needle settles: finish that before drawing.
+	if meter._tween != null:
+		meter._tween.custom_step(BandMeter.SETTLE_SECONDS)
+	if problem.is_empty() and not meter._shown < -meter.mpe * meter.span_mpe:
+		problem = "The needle should settle below the span before the redraw."
+	draws.clear()
 	meter.queue_redraw()
 	await tree.process_frame
 	await tree.process_frame
