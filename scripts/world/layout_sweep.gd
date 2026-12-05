@@ -1,0 +1,287 @@
+class_name LayoutSweep
+extends RefCounted
+## Seed measurements for layout_density.md sections 2 and 6.
+
+const DIRECTIONS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+const FALLBACK_DEPTHS: Dictionary[String, int] = {
+	MineDepth.ZONE: MineDepth.MAX_DEPTH,
+	IceDepth.ZONE: IceDepth.MAX_DEPTH,
+	AquiferDepth.ZONE: AquiferDepth.MAX_DEPTH,
+}
+
+
+static func lane_context() -> Dictionary:
+	var farm: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
+	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
+	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world)
+	var targets: Dictionary[String, Vector2] = _targets(world)
+	farm.free()
+	return {"fixed": fixed, "targets": targets, "lane": BigScatter.lane_cells()}
+
+
+static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
+	var fixed: Dictionary[Vector2i, String] = context["fixed"]
+	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = prop["size"]
+		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
+	var targets: Dictionary[String, Vector2] = context["targets"]
+	var visited: Dictionary[Vector2i, bool] = _reachable(obstacles)
+	var unreachable: Array[String] = []
+	var target_problem: String = ""
+	for label: String in targets:
+		var at: Vector2 = targets[label]
+		if not _has_approach(visited, at):
+			unreachable.append(label)
+			if target_problem.is_empty():
+				var cell: Vector2i = Terrain.cell_at(at)
+				target_problem = "Seed %d cannot reach %s at %s (%s)" % [world_seed, label, at, obstacles.get(cell, "disconnected")]
+	var lane: Dictionary[Vector2i, bool] = context["lane"]
+	var lane_problem: String = ""
+	for cell: Vector2i in lane:
+		if obstacles.has(cell):
+			lane_problem = "Seed %d has %s in lane/turning cell %s (world %s)" % [world_seed, obstacles[cell], cell, _centre(cell)]
+			break
+	if lane_problem.is_empty():
+		lane_problem = target_problem
+	if lane_problem.is_empty():
+		for cell: Vector2i in lane:
+			if not visited.has(cell):
+				lane_problem = "Seed %d cannot reach lane/turning cell %s" % [world_seed, cell]
+				break
+	return {"unreachable": unreachable, "problem": lane_problem}
+
+
+static func lane_sweep(seeds: Array[int]) -> Dictionary:
+	var context: Dictionary = lane_context()
+	var passed: int = 0
+	var failures: Dictionary[int, Array] = {}
+	for world_seed: int in seeds:
+		var result: Dictionary = lane_result(world_seed, context)
+		var unreachable: Array[String] = result["unreachable"]
+		if unreachable.is_empty():
+			passed += 1
+		elif failures.size() < 5:
+			failures[world_seed] = unreachable
+	return {"passed": passed, "seeds": seeds.size(), "failures": failures}
+
+
+static func budget_sweep(seeds: Array[int]) -> Dictionary:
+	var biomes: Dictionary = {}
+	for biome: StringName in BiomeData.ids():
+		biomes[String(biome)] = {"small": _new_tally(), "big": _new_tally()}
+	for world_seed: int in seeds:
+		var counts: Dictionary = LandMeasure.scatter_counts(world_seed)
+		for biome: String in counts:
+			var tally: Dictionary = biomes[biome]
+			var count: Dictionary = counts[biome]
+			_record(tally["small"], count["small"], LandMeasure.SMALL_BUDGET)
+			_record(tally["big"], count["big"], LandMeasure.BIG_BUDGET)
+	return biomes
+
+
+static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:
+	var fallback: Dictionary = {}
+	var scatter: Dictionary = {}
+	for zone: String in ZoneScatter.ZONES:
+		var depths: Dictionary = {}
+		scatter[zone] = depths
+		var fallback_depths: Dictionary = {}
+		if FALLBACK_DEPTHS.has(zone):
+			fallback[zone] = fallback_depths
+		for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
+			var props: Dictionary = _new_tally()
+			depths[depth] = props
+			var measure_fallback: bool = depth >= 2 and depth <= FALLBACK_DEPTHS.get(zone, 0)
+			var attempts: Dictionary = {"tries": 0, "fallbacks": 0}
+			if measure_fallback:
+				fallback_depths[depth] = attempts
+			for world_seed: int in seeds:
+				for day: int in days:
+					var layout_data: Dictionary = ZoneScatter._plain_layout(zone, depth, world_seed, day)
+					if measure_fallback:
+						attempts["tries"] += 1
+						attempts["fallbacks"] += int(fell_back(zone, depth, world_seed, day, layout_data))
+					var count: int = ZoneScatter.zone_props(zone, depth, world_seed, day, layout_data).size()
+					_record(props, count, ZoneScatter.BUDGET)
+	return {"fallback": fallback, "scatter": scatter}
+
+
+## Replays the connectivity decision with the original stream, carve and finds.
+static func fell_back(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> bool:
+	if depth < 2 or depth > FALLBACK_DEPTHS.get(zone, 0):
+		return false
+	if zone == AquiferDepth.ZONE:
+		return not layout_data.has("basins")
+	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
+	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+	var rooms: Array[Rect2i] = layout_data["rooms"]
+	if zone == MineDepth.ZONE:
+		var cells: Array = MineDepth._blank_cells()
+		for room: Rect2i in rooms:
+			MineDepth._carve(cells, room)
+		for area: Rect2i in MineDepth.CARVES:
+			MineDepth._carve(cells, area)
+		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
+		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
+		MineDepth._carve(cells, Rect2i(8, west_y, 5, 2))
+		MineDepth._carve(cells, Rect2i(11, east_y, 5, 2))
+		var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
+		used.append_array(ZoneDepth._kept_clear(depth))
+		for fall: Dictionary in layout_data["rockfalls"]:
+			used.append(fall["cell"])
+		MineDepth._carve_shafts(cells, base, depth)
+		var grid: PackedStringArray = MineDepth._join(cells)
+		var finds: Array = MineDepth._finds(base, grid, rooms, used, depth)
+		return not MineDepth._shafts_connected(grid, used, mouths, finds)
+	var cavern_cells: Array = IceDepth._blank_cells()
+	if IceDepth.has_way_down(depth):
+		used.append(ZoneDepth.HATCH_CELL)
+	IceDepth._carve_caverns(cavern_cells, base)
+	var caverns: PackedStringArray = IceDepth._join(cavern_cells)
+	var cavern_finds: Array = IceDepth._finds(base, caverns, rooms, used, depth)
+	return not IceDepth._caverns_connected(caverns, used, cavern_finds)
+
+
+static func mean(tally: Dictionary) -> float:
+	return float(tally["sum"]) / float(maxi(tally["n"], 1))
+
+
+static func _new_tally() -> Dictionary:
+	return {"min": 0, "max": 0, "sum": 0, "n": 0, "over": 0}
+
+
+static func _record(tally: Dictionary, count: int, budget: int) -> void:
+	tally["min"] = count if tally["n"] == 0 else mini(tally["min"], count)
+	tally["max"] = maxi(tally["max"], count)
+	tally["sum"] += count
+	tally["n"] += 1
+	tally["over"] += int(count > budget)
+
+
+static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
+	var result: Dictionary[Vector2i, String] = {}
+	var half_cell: float = Terrain.CELL_M * 0.5
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, Terrain.CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var cell := Vector2i(x, z)
+			if SurfaceScatter._rough_ground(cell, Terrain.PAD_STEP_M):
+				_box(result, _centre(cell), Vector2.ONE * half_cell, "steep/deep ground")
+	for rock: Vector2i in HillDressing.ROCKS:
+		_box(result, Vector2(rock), HillDressing.rock_half_m(rock), "hill rock")
+	_scene_colliders(result, world, Transform3D.IDENTITY)
+	# Runtime-built surface colliders (the scene is never in the tree here, so _ready does
+	# not run): HillDressing rocks are above; the Ford's deep-water blockers are these.
+	# Pit water and stone pieces are save state, which the BFS ignores (layout_density §2.3).
+	for block: Rect2 in Ford.blocks():
+		_box(result, block.get_center(), block.size * 0.5, "ford deep water")
+	# These authored footprints are also treated as obstacles for clear routes.
+	for fissure: Node3D in world.get_node("Fissures").get_children():
+		_box(result, _xz(fissure.position), Vector2.ONE * OreFissure.FOOTPRINT_HALF_M, str(fissure.name))
+	for biome: StringName in BiomeMarkers.spoke_ids():
+		var sign: Vector2 = BiomeData.marker(biome) + Vector2.RIGHT * BiomeMarkers.SIGN_OFFSET_M
+		_box(result, sign, Vector2(BiomeMarkers.BOARD_SIZE.x, BiomeMarkers.SIGN_DEPTH_M) * 0.5, "sign")
+		for lamp: Vector2 in RoadLamps.spots(biome):
+			_box(result, lamp, Vector2.ONE * RoadLamps.HEAD_SIZE_M * 0.5, "road lamp")
+	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
+	return result
+
+
+static func _scene_colliders(out: Dictionary[Vector2i, String], node: Node3D, parent_pose: Transform3D) -> void:
+	var pose: Transform3D = parent_pose * node.transform
+	if node is CollisionShape3D and node.get_parent() is StaticBody3D and not node.disabled:
+		var collider: CollisionShape3D = node
+		var label: String = str(node.get_parent().name) + "/" + str(node.name)
+		if collider.shape is BoxShape3D:
+			var size: Vector3 = (collider.shape as BoxShape3D).size
+			var bounds: AABB = pose * AABB(-size * 0.5, size)
+			_box(out, _xz(bounds.get_center()), _xz(bounds.size) * 0.5, label)
+		elif collider.shape is CylinderShape3D:
+			var radius: float = (collider.shape as CylinderShape3D).radius
+			_box(out, _xz(pose.origin), Vector2.ONE * radius, label, true)
+	for child: Node in node.get_children():
+		if child is Node3D:
+			_scene_colliders(out, child, pose)
+
+
+static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
+	var result: Dictionary[String, Vector2] = {}
+	for biome: StringName in BiomeData.ids():
+		result["%s pad" % biome] = BiomeData.marker(biome)
+		var density: Dictionary = BiomeData.density(biome)
+		for clearing: Dictionary in DensityData.clearings(density):
+			result[clearing["id"]] = clearing["at"]
+		for lane: Dictionary in DensityData.lanes(density):
+			var points: Array[Vector2] = lane["points"]
+			for i: int in points.size():
+				result["%s waypoint %d" % [lane["id"], i]] = points[i]
+		for zone: StringName in BiomeData.zones(biome):
+			var at: Variant = BiomeData.entrance_at(biome, zone)
+			if at is Vector2:
+				# The mouth has a solid back and sides. Its surface approach is the parking pad.
+				result["%s way in" % zone] = _xz(GameState.TUNNEL_PAD) if zone == &"lava_tubes" else at
+	for entry: Vector3 in BigScatter.surface_ways_in():
+		result["surface way in %s" % entry] = _xz(entry)
+	for pad: String in ["FieldCalPad", "TunnelPad", "BramBay"]:
+		result[pad] = _xz((world.get_node(pad) as Node3D).position)
+	result["landing slab"] = LandingDressing.SLAB_AT
+	result["shuttle arrival"] = Shuttle.RETURN_AT
+	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.
+	return result
+
+
+static func _box(out: Dictionary[Vector2i, String], at: Vector2, half: Vector2, label: String, circle: bool = false) -> void:
+	var grow: float = BigScatter.ROVER_HALF_M
+	var extent: Vector2 = half + Vector2.ONE * grow
+	var first: Vector2i = Terrain.cell_at(at - extent)
+	var last: Vector2i = Terrain.cell_at(at + extent)
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			var offset: Vector2 = (_centre(cell) - at).abs()
+			var distance: float = offset.length() - half.x if circle else (offset - half).max(Vector2.ZERO).length()
+			if distance <= grow:
+				out[cell] = label
+
+
+static func _centre(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+
+
+static func _xz(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
+
+
+## At a cell boundary, either adjacent rover centre can serve the destination.
+static func _has_approach(visited: Dictionary[Vector2i, bool], at: Vector2) -> bool:
+	var radius: float = BigScatter.CELL_CORNER_M
+	var low: Vector2i = Terrain.cell_at(at - Vector2.ONE * radius)
+	var high: Vector2i = Terrain.cell_at(at + Vector2.ONE * radius)
+	for z: int in range(low.y, high.y + 1):
+		for x: int in range(low.x, high.x + 1):
+			var cell := Vector2i(x, z)
+			if visited.has(cell) and _centre(cell).distance_squared_to(at) <= radius * radius:
+				return true
+	return false
+
+
+static func _reachable(obstacles: Dictionary[Vector2i, String]) -> Dictionary[Vector2i, bool]:
+	var start: Vector2i = Terrain.cell_at(BiomeData.centre(BiomeData.FARM))
+	if obstacles.has(start):
+		return {}
+	var seen: Dictionary[Vector2i, bool] = {start: true}
+	var pending: Array[Vector2i] = [start]
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, Terrain.CELL_M)
+	var cursor: int = 0
+	while cursor < pending.size():
+		var cell: Vector2i = pending[cursor]
+		cursor += 1
+		for step: Vector2i in DIRECTIONS:
+			var next: Vector2i = cell + step
+			if next.x < -edge or next.x >= edge or next.y < -edge or next.y >= edge:
+				continue
+			if not obstacles.has(next) and not seen.has(next):
+				seen[next] = true
+				pending.append(next)
+	return seen
