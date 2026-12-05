@@ -2,15 +2,10 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 # SHA-256 of the pipe-separated grid rows from the pre-pump-house layout rules.
-const DEPTH_GRIDS: Dictionary[Vector3i, String] = {
+const DEPTH_ONE_GRIDS: Dictionary[Vector3i, String] = {
 	Vector3i(1, 1, 1): "83644f6e0425dbfc835739ce1f65dda87a0f62b0e45b46cb0ac6de16ddf2c0d3",
 	Vector3i(99, 1, 7): "0c9a8e80c4d408d477e5b84282864a3d3427f3fb8de8d48ccbf63db6337ab96e",
 	Vector3i(424242, 1, 100): "9614344567dacc72c9de712f0bbd21bd620adc1c650de0492d6cedc68d6845cb",
-	Vector3i(99, 2, 7): "80c596c99b9063ac054530ccddcb88a854bbb94a3d8b6923023c42c61f95bb5a",
-	Vector3i(99, 3, 7): "2bfb7786dd920cdf09726c182a33d3835f0db84acfc2b48bc7f0d92923b7b616",
-	Vector3i(99, 4, 7): "9614344567dacc72c9de712f0bbd21bd620adc1c650de0492d6cedc68d6845cb",
-	Vector3i(99, 5, 7): "11840c921598197d685ffa7598da10be0b5f65cfed45bf7ce0145cbbecead904",
-	Vector3i(99, 6, 7): "e0b15c2a9c95725da0ef11d481581781cfc365590051be1b5f806478b8149e31",
 }
 const OTHER_HUB_GRIDS: Dictionary[String, String] = {
 	ZoneDepth.ZONE: "c132a45c2a9a2d59f94801c60329db8e779200a054fc628d99a00a25beab4220",
@@ -84,10 +79,10 @@ func test_aquifer_hub_routing_and_other_hubs_unchanged() -> String:
 	return problem
 
 
-func test_aquifer_depth_grids_unchanged() -> String:
-	for sample: Vector3i in DEPTH_GRIDS:
+func test_aquifer_depth_one_grids_unchanged() -> String:
+	for sample: Vector3i in DEPTH_ONE_GRIDS:
 		var grid: PackedStringArray = AquiferDepth.layout(sample.x, sample.y, sample.z)["grid"]
-		if "|".join(grid).sha256_text() != DEPTH_GRIDS[sample]:
+		if "|".join(grid).sha256_text() != DEPTH_ONE_GRIDS[sample]:
 			return "Aquifer grid changed for (seed, depth, day) %s." % str(sample)
 	return ""
 
@@ -125,4 +120,4 @@ func test_aquifer_hub_loads_old_rover_parking() -> String:
 
 
 func test_pump_house_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 86 else "The pump-house hub requires protocol 86."
+	return "" if CoopSession.PROTOCOL == 87 else "The pump-house hub requires protocol 87."

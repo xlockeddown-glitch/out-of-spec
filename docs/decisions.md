@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Aquifer chambers (slice 89, LD7b)
+
+- Slice 89 floods the interiors of the existing rooms on Flooded Aquifer depths 2–6 [PLACEHOLDER]. Each room gets one [PLACEHOLDER] permanent basin, 4–5 by 3 cells [PLACEHOLDER], with a dry rim at least 1 cell wide [PLACEHOLDER]. The existing 2-cell channels [PLACEHOLDER] lead through the pumpable pools to the trunk. The integer stream chooses basin widths and offsets.
+- Find IDs, counts, room assignments, and hazard IDs stay the same. The reachability check treats the pumpable pools as drained and checks the landing, exits, lift clearance, and finds. If a layout fails, generation uses the previous carve. The hub and first depth retain their existing layouts.
+- Permanent basins use the deep-water tint and solid water cells. Draining a pumpable pool exposes its silt floor. The layout change raises `CoopSession.PROTOCOL` from 86 [PLACEHOLDER] to 87 [PLACEHOLDER].
+
 ## 2026-12-05 — Land measure scatter report (slice 75)
 
 - Slice 75 reports scatter milliseconds and their share of the measured 240 m ground build time for information only. The scatter ms vs ground ms comparison is not a gate. The roughly 735 ms headless ground-plus-tint figure in layout_density.md §6 is a historical reference.
