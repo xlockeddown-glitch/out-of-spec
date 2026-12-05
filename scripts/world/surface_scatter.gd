@@ -424,10 +424,61 @@ static func ground_edit_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], 
 	_ensure_big_table(GameState.world_seed)
 	if _lane_table.has(cell):
 		return "Keep the rover lane clear." # [PLACEHOLDER]
+	return "A boulder is in the way." if _has_visible_big_prop(cell, dug, pieces) else "" # [PLACEHOLDER]
+
+
+static func _has_visible_big_prop(cell: Vector2i, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
 	for index: int in _big_cells.get(cell, PackedInt32Array()):
 		if not _big_prop_hidden(index, dug, pieces):
-			return "A boulder is in the way." # [PLACEHOLDER]
-	return ""
+			return true
+	return false
+
+
+## Keep an old pose unless a visible big prop now occupies its cell.
+static func nudge_saved_pose(pose: Transform3D, world_seed: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> Transform3D:
+	var at := Vector2(pose.origin.x, pose.origin.z)
+	var cell: Vector2i = Terrain.cell_at(at)
+	_ensure_big_table(world_seed)
+	if not _has_visible_big_prop(cell, dug, pieces):
+		return pose
+	var blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed)
+	for covered: Vector2i in _big_cells:
+		if _has_visible_big_prop(covered, dug, pieces):
+			blocked[covered] = true
+	for pit: Vector2i in dug:
+		if dug[pit] > 0:
+			blocked[pit] = true
+	for piece: Vector2i in pieces:
+		blocked[piece] = true
+	var clear: Vector2i = nearest_clear_cell(cell, blocked)
+	if clear != cell:
+		var centre: Vector2 = (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+		pose.origin.y += Terrain.height(centre, dug) - Terrain.height(at, dug)
+		pose.origin.x = centre.x
+		pose.origin.z = centre.y
+	return pose
+
+
+## Nearest by squared cell distance, with ties decided by ring and row order.
+## Return the original cell if there is no destination on the surface.
+static func nearest_clear_cell(start: Vector2i, blocked: Dictionary[Vector2i, bool]) -> Vector2i:
+	var edge: int = _floor_div(Terrain.HALF_M, Terrain.CELL_M)
+	var best: Vector2i = start
+	var best_distance: int = 8 * edge * edge
+	for radius: int in range(1, 2 * edge):
+		if radius * radius >= best_distance:
+			break
+		for z: int in range(maxi(-edge, start.y - radius), mini(edge, start.y + radius + 1)):
+			for x: int in range(maxi(-edge, start.x - radius), mini(edge, start.x + radius + 1)):
+				var cell := Vector2i(x, z)
+				var offset: Vector2i = cell - start
+				if maxi(absi(offset.x), absi(offset.y)) != radius:
+					continue
+				var distance: int = offset.length_squared()
+				if distance < best_distance and not blocked.has(cell):
+					best = cell
+					best_distance = distance
+	return best
 
 
 ## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.

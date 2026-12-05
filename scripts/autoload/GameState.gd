@@ -1579,6 +1579,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		return problem
 	put_farm(data)
 	_hold_deep_rover()
+	_nudge_surface_rovers()
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -1668,6 +1669,16 @@ func farm_from_dict(data: Dictionary) -> String:
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
 	return ""
+
+
+## Players resume in their saved rovers. Walkers are transient, and the field
+## rover has its own pose even when a farm rover is lent to a zone.
+func _nudge_surface_rovers() -> void:
+	if FarmCommands.guest:
+		return
+	for id: Variant in rover_transforms:
+		if id != TUNNEL_ROVER:
+			rover_transforms[id] = SurfaceScatter.nudge_saved_pose(rover_transforms[id], world_seed, dug, stone_pieces)
 
 
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
