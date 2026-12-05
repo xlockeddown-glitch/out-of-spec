@@ -1,0 +1,51 @@
+class_name WayUpBeacon
+extends RefCounted
+## Visual exit landmark for the deeper floors.
+
+const MODEL_PATH := "res://assets/voxels/way_up_beacon_post.glb"
+const EMISSION_ENERGY := 2.8  # [PLACEHOLDER]
+const PAD_OFFSET := Vector3(1.15, 0.04, 1.0)  # [PLACEHOLDER] Off centre, on top of the slab.
+
+
+static func wanted(depth: int) -> bool:
+	return depth >= 2
+
+
+static func add_to_pad(pad: Node3D, depth: int) -> void:
+	if wanted(depth):
+		var beacon := make()
+		beacon.position = PAD_OFFSET
+		pad.add_child(beacon)
+
+
+static func make() -> Node3D:
+	var beacon := Node3D.new()
+	beacon.name = "WayUpBeacon"
+	if ResourceLoader.exists(MODEL_PATH, "PackedScene"):
+		var packed := load(MODEL_PATH) as PackedScene
+		if packed != null and packed.can_instantiate():
+			var model := packed.instantiate()
+			var lamp := model.find_child("emit_light", true, false) as MeshInstance3D
+			if lamp != null and lamp.mesh != null:
+				var material := lamp.get_active_material(0) as StandardMaterial3D
+				if material != null and material.emission_enabled:
+					var bright := material.duplicate() as StandardMaterial3D
+					bright.emission_energy_multiplier = EMISSION_ENERGY
+					lamp.set_surface_override_material(0, bright)
+					beacon.add_child(model)
+					return beacon
+			model.free()
+
+	var box := BoxMesh.new()
+	box.size = Vector3(0.6, 3.0, 0.6)
+	var teal := StandardMaterial3D.new()
+	teal.albedo_color = Color("#38e1c6")
+	teal.emission_enabled = true
+	teal.emission = teal.albedo_color
+	teal.emission_energy_multiplier = EMISSION_ENERGY
+	box.material = teal
+	var fallback := MeshInstance3D.new()
+	fallback.mesh = box
+	fallback.position.y = box.size.y * 0.5
+	beacon.add_child(fallback)
+	return beacon

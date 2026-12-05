@@ -167,6 +167,7 @@ func _build_zone() -> void:
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
+	WayUpBeacon.add_to_pad(_exit_pad, _built_depth)
 	if _below:
 		# The depth has its own finds, and none of the hub's rack, board or beacons.
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())

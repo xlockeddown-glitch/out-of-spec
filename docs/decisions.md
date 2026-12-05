@@ -7,6 +7,10 @@ Short log of calls that shape code and data. Newest first.
 
 Ryan chose four Ice Caves depths [PLACEHOLDER] and a lift. The existing lab level 35 gate [PLACEHOLDER] still governs depths 2 through 4. The shared lift repair at depth 3 costs 100 CR and 2 crystal ore once [PLACEHOLDER], gives free travel both ways, and opens depth 4 [ASSUMPTION]. Cavern credits scale by 25% of the depth-2 reward per level, and minerals add one crystal ore per level [PLACEHOLDER]. The lift and depth records use the existing save fields. Co-op protocol is 92.
 
+## 2026-12-05 — Feel: depth way-up beacon (slice 117)
+
+- WAY UP pads from depth 2 down in the Lava Tubes, Colony Mine, Flooded Aquifer, Olympus Caves and Valles Marineris get a visual-only teal beacon post. The lamp uses emission only (2.8× [PLACEHOLDER]) with no light nodes. The post is offset from the pad centre by 1.15 m in X and 1.0 m in Z, with its base 0.04 m up on the slab [PLACEHOLDER].
+
 ## 2026-12-05 — Slice 104: ZoneScatter 3, Polar Caps
 
 - `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now wires `polar_caps` (`PolarDepth.ZONE`) in `ZONES`, `zone_keep_clear`, and `_plain_layout`, and `PolarHub._build_zone()` calls `_add_scatter()`. Depth 1 stays clear (`_scatters_at_depth` keeps depth 1 empty; `PolarDepth.MAX_DEPTH` is 1, so only the hub scatters). `CoopSession.PROTOCOL` stays at 91; no collision, no `Light3D`, no saved state, and no RPCs.
@@ -3496,3 +3500,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - [PLACEHOLDER] Four pale equipment pads alternate sides of the relay road in the Lab Quarter, about 6 m off its center line. The `lab_quarter_pad.glb` model uses 0.1 m voxels and doubles in width and depth for a 4.8 m square. Each far corner carries a `lab_quarter_antenna.glb` model at 1.5 times its original scale for 5.4 m of height.
 - The pieces are visual only. Dig and stone hide them at their fixed seats. SurfaceScatter keeps small props clear of their footprints. BigScatter placement is unchanged and co-op protocol stays 91.
+
+## Frost Flats wind (slice 110)
+
+- Open grade-1 Frost Flats has camera-local ice and dust drift. The grade-4 probe pocket stays calm. The effect uses one CPUParticles3D with a budget of at most 40 quads. It is visual only. Co-op protocol stays at 91.
+- [PLACEHOLDER] Wind comes from the northwest at 3–5 m/s. The emitter uses 24 quads with a 3 s lifetime in a 24 × 24 m footprint and checks the camera focus every 0.25 s.
