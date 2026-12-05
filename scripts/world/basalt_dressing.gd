@@ -274,6 +274,9 @@ static func landmark_footprints() -> Dictionary[String, Rect2]:
 		while distance <= length:
 			for side: int in [-1, 1]:
 				var at: Vector2 = a + forward * distance + edge * side
+				# Posts that would stand on the cooled-flow plates are left out.
+				if at.distance_to(clearing["at"]) <= FLOW_RADIUS_M + LANE_MARK_HALF_M + 1.0:
+					continue
 				out["LaneMarker_%d_%d" % [index, side]] = LandmarkDressing.footprint(at, Vector2.ONE * LANE_MARK_HALF_M)
 			index += 1
 			distance += LANE_MARK_SPACING_M

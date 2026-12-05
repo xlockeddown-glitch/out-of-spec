@@ -41,9 +41,16 @@ func _check_build() -> String:
 		&"basalt_ridge": basalt.get_node("Landmarks"),
 		&"farm": farm,
 	}
+	var owners: Dictionary = {
+		&"frost_flats": frost,
+		&"landing_field": landing,
+		&"basalt_ridge": basalt,
+		&"farm": farm,
+	}
 	var feet_by_biome: Dictionary = _footprints()
 	for biome: StringName in feet_by_biome:
 		var group: LandmarkDressing = dressings[biome]
+		var holder: Node3D = owners[biome]
 		var feet: Dictionary = feet_by_biome[biome]
 		if group.get_child_count() != feet.size():
 			return "%s landmark count differs from its footprints" % biome
@@ -59,16 +66,16 @@ func _check_build() -> String:
 				return "%s is off its natural seat" % label
 			var original: Transform3D = piece.transform
 			dig = {Terrain.cell_at(at): 1}
-			group.settle(dig)
-			group.cover(dig)
-			group.settle(none)
+			holder.call("settle", dig)
+			holder.call("cover", dig)
+			holder.call("settle", none)
 			if piece.visible:
 				return "%s showed through stone" % label
-			group.settle(dig)
-			group.cover(none)
+			holder.call("settle", dig)
+			holder.call("cover", none)
 			if piece.visible:
 				return "%s showed through a dug cell" % label
-			group.settle(none)
+			holder.call("settle", none)
 			if not piece.visible or piece.transform != original:
 				return "%s did not return to its exact seat" % label
 	var mast := frost.get_node("Landmarks/ProbeMast") as Node3D
@@ -170,6 +177,69 @@ func test_landmarks_and_their_margin_exclude_scatter_across_seeds() -> String:
 			for cell: Vector2i in prop["cells"]:
 				if reserved.has(cell):
 					return "Scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
+	return ""
+
+
+func test_landing_slab_dashes_follow_the_whole_slab() -> String:
+	var landing := LandingDressing.new()
+	_roots.assign([landing])
+	var none: Dictionary[Vector2i, int] = {}
+	landing.build(none)
+	var group := landing.get_node("Landmarks") as LandmarkDressing
+	var slab := Rect2(Vector2(-4, 102), Vector2(8, 8))
+	var on_slab: Array[Node3D] = []
+	var off_slab: Array[Node3D] = []
+	for label: String in LandingDressing.landmark_footprints():
+		if not label.begins_with("Taxi_"):
+			continue
+		var piece := group.get_node(label) as Node3D
+		var foot: Rect2 = LandingDressing.landmark_footprints()[label]
+		if slab.encloses(foot):
+			on_slab.append(piece)
+		else:
+			off_slab.append(piece)
+	if on_slab.is_empty() or off_slab.is_empty():
+		return "The Landing needs taxi dashes both on and off the slab"
+	# A slab corner cell, away from every dash.
+	var corner: Dictionary[Vector2i, int] = {Terrain.cell_at(slab.position + Vector2.ONE * 0.5): 1}
+	for dash: Node3D in on_slab:
+		if LandingDressing.landmark_footprints()[String(dash.name)].intersects(Rect2(slab.position, Vector2.ONE)):
+			return "%s is not away from the slab corner" % dash.name
+	landing.settle(corner)
+	for dash: Node3D in on_slab:
+		if dash.visible:
+			return "%s showed over a dug slab corner" % dash.name
+	for dash: Node3D in off_slab:
+		if not dash.visible:
+			return "%s was hidden by a dug slab corner" % dash.name
+	landing.settle(none)
+	for dash: Node3D in on_slab:
+		if not dash.visible:
+			return "%s stayed hidden after the corner was refilled" % dash.name
+	landing.cover(corner)
+	for dash: Node3D in on_slab:
+		if dash.visible:
+			return "%s showed over stone on a slab corner" % dash.name
+	for dash: Node3D in off_slab:
+		if not dash.visible:
+			return "%s was hidden by stone on a slab corner" % dash.name
+	landing.cover(none)
+	for dash: Node3D in on_slab:
+		if not dash.visible:
+			return "%s stayed hidden after the stone was lifted" % dash.name
+	_cleanup()
+	return ""
+
+
+func test_cooled_flow_stays_clear_of_lane_posts_and_vents() -> String:
+	var basalt: Dictionary[String, Rect2] = BasaltDressing.landmark_footprints()
+	var center: Vector2 = basalt["CooledFlow"].get_center()
+	for label: String in basalt:
+		if label.begins_with("LaneMarker_") and basalt[label].get_center().distance_to(center) <= BasaltDressing.FLOW_RADIUS_M:
+			return "%s stands on the cooled-flow plates" % label
+	for spot: Vector2 in BasaltDressing.spots():
+		if spot.distance_to(center) <= BasaltDressing.FLOW_RADIUS_M:
+			return "The vent at %s is under the cooled-flow plates" % spot
 	return ""
 
 
