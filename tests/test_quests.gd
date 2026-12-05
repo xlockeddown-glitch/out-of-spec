@@ -144,9 +144,9 @@ func _check_l1(gs: GameStateScript) -> String:
 	gs.lab_size = gs.lab_sizes().size() - 1
 	var before: int = gs.lab_xp
 	gs.update_quests()
-	if not _is_done(gs, L1) or gs.lab_xp != before + 250:
-		return "L1 pays 250 lab XP as written: %d" % (gs.lab_xp - before)
-	if not _has_line(gs, "QUEST DONE: Every Sticker Counts. Reward: 250 lab XP.") or not _has_line(gs, "VANCE: One audit with nothing to write down."):
+	if not _is_done(gs, L1) or gs.lab_xp != before:
+		return "L1 pays no lab XP as written (retuned 2026-12-05): %d" % (gs.lab_xp - before)
+	if not _has_line(gs, "QUEST DONE: Every Sticker Counts.") or not _has_line(gs, "VANCE: One audit with nothing to write down."):
 		return "Finishing is a phone line and Vance's line: %s" % [gs.phone_log]
 	if gs.quest_state[L1]["players"] != [HOST] or not gs.quest_points.is_empty():
 		return "The host took part, and a lab quest pays no points."
@@ -248,14 +248,14 @@ func _check_old_save(gs: GameStateScript) -> String:
 		return "A save with no quests loads with none: %s" % problem
 	var before: int = gs.lab_xp
 	gs.update_quests()
-	if not _is_done(gs, L1) or not _is_done(gs, L3) or gs.lab_xp != before + 650:
+	if not _is_done(gs, L1) or not _is_done(gs, L3) or gs.lab_xp != before + 400:
 		return "Both are done and paid: %d" % (gs.lab_xp - before)
 	if _has_line(gs, "New quest"):
 		return "A quest that is already done is not offered first."
 	var again: GameStateScript = _farm()
 	problem = again.farm_from_dict(gs.farm_to_dict())
 	again.update_quests()
-	var out: String = "" if problem == "" and again.lab_xp == before + 650 and again.quest_state == gs.quest_state \
+	var out: String = "" if problem == "" and again.lab_xp == before + 400 and again.quest_state == gs.quest_state \
 		and _lines(again, "QUEST DONE") == 2 else "A loaded farm is not paid again: %s" % problem
 	again.free()
 	return out
@@ -535,10 +535,10 @@ func _check_morning(gs: GameStateScript) -> String:
 	gs._update_clean_audit_gate({ "passed": true })
 	var before: int = gs.lab_xp
 	gs._on_day_started(3)
-	if not _is_done(gs, L1) or gs.lab_xp != before + 250 or _lines(gs, "QUEST DONE: Every Sticker Counts.") != 1:
+	if not _is_done(gs, L1) or gs.lab_xp != before or _lines(gs, "QUEST DONE: Every Sticker Counts.") != 1:
 		return "The morning after a clean audit pays L1: %d" % (gs.lab_xp - before)
 	gs._on_day_started(4)
-	return "" if gs.lab_xp == before + 250 and _lines(gs, "New quest, Every Sticker Counts") == 1 else "L1 is offered and paid once."
+	return "" if gs.lab_xp == before and _lines(gs, "New quest, Every Sticker Counts") == 1 else "L1 is offered and paid once."
 
 
 # --- Rewards --------------------------------------------------------------------

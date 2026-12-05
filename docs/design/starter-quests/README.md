@@ -9,7 +9,7 @@ Checked against `docs/canon.md`, `docs/design/quests_levels_story.md`, `data/que
 - **Decided (Ryan, 2026-12-05).** Hydrogen is the spine: MASA, Desk 4, its voice, quest order and texts. Neon and Fable add a few ideas. Opus is not used. The game is not changed.
 - The path is 10 quests, all data-only entries in `data/quests.json` plus a new `masa` giver. It wraps Lin's starters and the Vance, Odalys and Bram quests.
 - Hydrogen's flaws are fixed: real XP math, real actions in place of acknowledge-only steps, and the real audit timing (the morning of day 5, pod leaves at 18:00).
-- XP: the forgiven path is L8 at the day-5 audit. A clean path reaches L12 there, and L13 to L14 after Tier 1, because of existing rewards. One number (`every_sticker_counts` lab XP to 0) brings it to about L10 to L11. That is Ryan's call.
+- XP: the forgiven path is L8 at the day-5 audit. A clean path is L10 there and about L11 at the end. This uses Ryan's decision (2026-12-05) to set `every_sticker_counts` lab XP to 0; that change is made in this PR.
 
 ## Side-by-side
 
@@ -88,9 +88,9 @@ Answered on 2026-12-05 unless marked open.
 3. **Voice.** Decided: Hydrogen's earnest, apologetic desk staff. Opus's voice is not used. Fable's units and Neon's sign-off slip may be mixed in.
 4. **Replace or wrap Lin's starters?** Decided: wrap. `first_water` and `read_the_probe` are offered only up to day 2, so quest 1 opens on day 1.
 5. **Phone threads or contacts.** Decided: none for now. Later and optional.
-6. **Target end level.** Open. The forgiven path ends L8 at day 5. A clean path overshoots (L12 at the audit) without retuning. See the XP math below.
+6. **Target end level.** Decided by the retune in question 8: L8 (forgiven) or L10 (clean) at the day-5 audit, about L11 at the end. See the XP math below.
 7. **The expired hygrometer and catch cup.** Decided: quest 3, as in Hydrogen, opened early on day 2.
-8. **Tune `every_sticker_counts`?** Open. The smallest change is lab XP to 0 (one number). Without it a clean path reaches L13 to L14.
+8. **Tune `every_sticker_counts`?** Decided (Ryan, 2026-12-05): lab XP 250 → 0. Made in this PR (`data/quests.json`).
 9. **Do quests depend on the audit?** Decided: quest 7 needs `tier1_unlocked`, and quest 10 needs a second audit on file, which gives a forgiven player the day-10 window.
 10. **Key names in text.** Decided: none in phone text. On-screen step prompts may show keys.
 11. **Texts per hazard.** Decided: once, one quest ahead (the Sentinel rule is in quest 3). A forecast line is optional later.
@@ -155,7 +155,7 @@ Format: giver and scope, gate, opening text, steps, teaching beat, reward, runni
 - Teaching: the audit reads your log, and the first slip is forgiven once.
 - Reward: 100 CR. Lab XP 0. Running total 375, L6 (L7 needs 386).
 - Fun: Neon's mug ring on the Manager's note.
-- Hook: wraps `warmly_dispatch` (100) and `every_sticker_counts` (250).
+- Hook: wraps `warmly_dispatch` (100) and `every_sticker_counts` (0 lab XP after the retune; was 250).
 
 **7. Torque, Tires and Tier 1.** Gate: `quest_done` quest 6 and flag `tier1_unlocked`. Source: Hydrogen.
 - Opening: "Now that you've survived an audit, swing by Bram's bay. Your rover wheels need re-torquing every 1500 m, and Bram sells Tier 1 standards once your lab is cleared for them. Watch how a tighter standard improves your TUR. - Desk 4, MASA"
@@ -187,18 +187,18 @@ All numbers use the real data, minigames skipped, a small lab. Levels: L2 50, L3
 
 - **Before the audit (end of day 4):** Lin's starters 100, five first calibrations 125, spool 25 + slot 25, `a_clean_line` 100. Total 375, L6.
 - **Day-5 audit, forgiven:** `warmly_dispatch` +100 = 475, **L8** (474, so one XP of margin).
-- **Day-5 audit, clean:** +100 +250 (`every_sticker_counts`) +250 (clean audit award) = 975, **L12**.
+- **Day-5 audit, clean:** +100 +0 (`every_sticker_counts`, retuned) +250 (clean audit award) = 725, **L10**. (Before the retune it was 975, L12.)
 - **Tier 1 (quest 7):** the 400 CR buy pays 113, the tire gauge calibration 38, own 10. About +161, or +261 with `to_the_click`. Quests 8 to 10 add 30.
-- **End of series, clean path, no retune:** about 1166 (L13), or 1266 (L14) with `to_the_click`.
-- **End of series, forgiven path, no retune:** quest 7 waits for the day-10 clean audit. That audit pays +500, so the player reaches the same totals, L13 to L14.
+- **End of series, clean path:** about 916 (L11), or about 1016 (L11) with `to_the_click`. (Before the retune: about 1166 to 1266, L13 to L14.)
+- **End of series, forgiven path:** quest 7 waits for the day-10 clean audit. That audit now pays +250 (it was +500), so the player reaches the same totals, about L11.
 
-**Tuning need.** Without a change, a clean path overshoots the 7 to 10 target. The cause is `every_sticker_counts` (250) plus the clean audit award (250), not the series. The smallest change is one number: `every_sticker_counts` lab XP to 0. Then a clean path is 725 at the audit (L10), about 886 after Tier 1 (L11), and about 916 at the end (L11). The forgiven path is L8 at day 5 and about L11 at the end. Staying at L10 would also need the Tier 1 buy to be optional. That is Ryan's call. The series itself needs no retune.
+**Tuning (decided by Ryan, 2026-12-05, made in this PR).** Without a change, a clean path overshoots the 7 to 10 target. The cause is `every_sticker_counts` (250) plus the clean audit award (250), not the series. The smallest change is one number: `every_sticker_counts` lab XP to 0. Then a clean path is 725 at the audit (L10), about 886 after Tier 1 (L11), and about 916 at the end (L11). The forgiven path is L8 at day 5 and about L11 at the end. Staying at L10 would also need the Tier 1 buy to be optional. The series itself needs no other retune.
 
 ### Minimal [NEW] list, smallest first
 
 1. **Data-only.** Giver `masa`, the `npcs.masa` dialogue block, and the ten quest entries.
 2. **Data-only.** Offer gates on `day_at_least` and state checks, with `quest_done` chains for quests 7 to 10.
-3. **Data-only (one number, if approved).** `every_sticker_counts` lab XP to 0.
+3. **Data-only (one number, done in this PR).** `every_sticker_counts` lab XP to 0.
 4. **Small code (`scripts/quests/quest_engine.gd`).** A `GIVER_NAMES` entry, only if "MASA" must render differently from the default (not needed).
 5. **Small code (`scripts/autoload/GameState.gd`, optional).** The bench-log receipt text (Fable), built from the real `cal_log`.
 6. **Small code (optional).** A "controls guide opened" counter, if Ryan wants Hydrogen's first step back.
