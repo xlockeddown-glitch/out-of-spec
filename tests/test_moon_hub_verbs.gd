@@ -86,23 +86,41 @@ func _make_hub(idx: int) -> PhobosHub:
 
 
 func test_space_and_tether_are_not_swallowed_by_the_pad_pointer() -> String:
+	var picking: bool = _root().physics_object_picking
 	var hub: PhobosHub = _make_hub(0)
+	var board: Clickable = hub.board_click
+	hub.walker.global_position = hub._spots()["Board"]
+	var camera := Camera3D.new()
+	hub.add_child(camera)
+	camera.global_position = board.global_position + Vector3(0.0, 0.0, 5.0)
+	camera.make_current()
 	var pointer: DomePadPointer = hub.get_node("DomePadPointer") as DomePadPointer
-	pointer.selected = hub.board_click
+	pointer.selected = board
+	var clicks: Array[int] = [0]
+	board.clicked.connect(func() -> void: clicks[0] += 1)
+	# Control: the advertised interact button does accept the pick.
+	var accept := InputEventJoypadButton.new()
+	accept.button_index = JOY_BUTTON_A
+	accept.pressed = true
+	hub._unhandled_input(accept)
+	var accept_worked: bool = clicks[0] == 1
 	var space := InputEventKey.new()
 	space.keycode = KEY_SPACE
 	space.pressed = true
 	hub._unhandled_input(space)
-	var space_kept: bool = hub._hint.text != hub._board_text()
+	var space_kept: bool = clicks[0] == 1
 	var tether := InputEventJoypadButton.new()
 	tether.button_index = JOY_BUTTON_DPAD_LEFT  # moon_tether's pad button, which also steps the pick
 	tether.pressed = true
 	hub._unhandled_input(tether)
-	var tether_kept: bool = hub._hint.text != hub._board_text() and pointer.selected == hub.board_click
+	var tether_kept: bool = clicks[0] == 1 and pointer.selected == board
 	hub.free()
+	_root().physics_object_picking = picking
+	if not accept_worked:
+		return "the interact button should accept the pad pick (test setup)"
 	if not space_kept:
 		return "Space should not accept the pad pick"
-	return "" if tether_kept else "moon_tether should not accept the pad pick"
+	return "" if tether_kept else "moon_tether should not accept or step the pad pick"
 
 
 func test_toast_beats_the_hint_and_the_mouse_hover_hint_is_the_fallback() -> String:
