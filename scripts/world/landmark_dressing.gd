@@ -29,6 +29,22 @@ func place(label: String, foot: Rect2) -> Node3D:
 	return piece
 
 
+## Adds a hover label with a box in the piece's local coordinates.
+static func add_hint(piece: Node3D, hint: String, bounds: AABB) -> void:
+	var click := Clickable.new()
+	click.name = "HoverHint"
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.hint = hint
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = bounds.size
+	shape.shape = box
+	shape.position = bounds.get_center()
+	click.add_child(shape)
+	piece.add_child(click)
+
+
 func settle(dug: Dictionary[Vector2i, int]) -> void:
 	_dug = dug
 	_refresh()
@@ -54,6 +70,10 @@ func _refresh() -> void:
 			if not shown:
 				break
 		piece.visible = shown
+		var click := piece.get_node_or_null("HoverHint") as Clickable
+		if click != null and click.enabled != shown:
+			# Disabling also clears hover through Clickable's setter.
+			click.enabled = shown
 
 
 static func _mesh(shape: String) -> PrimitiveMesh:

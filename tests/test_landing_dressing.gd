@@ -299,11 +299,12 @@ func test_the_terminal_is_a_clickable_on_layer_8() -> String:
 	return result
 
 
-func test_the_dressing_has_no_collision_but_the_clickable() -> String:
+func test_the_pad_and_gantry_have_no_collision() -> String:
 	var dressing: LandingDressing = _dressed()
 	var result: String = ""
+	var landmarks: Node = dressing.get_node("Landmarks")
 	for node: Node in dressing.find_children("*", "CollisionObject3D", true, false):
-		if node != dressing.terminal_click:
+		if node != dressing.terminal_click and not landmarks.is_ancestor_of(node):
 			result = "%s collides; the pad and gantry are scenery" % node.name
 	_cleanup()
 	return result

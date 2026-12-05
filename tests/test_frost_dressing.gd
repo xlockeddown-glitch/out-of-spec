@@ -246,12 +246,11 @@ func test_a_rock_hides_under_stone_and_shows_again() -> String:
 func test_a_rock_is_dressing_only() -> String:
 	var dressing: FrostDressing = _dressed()
 	var problem: String = ""
-	if not dressing.find_children("*", "CollisionObject3D", true, false).is_empty():
-		problem = "A rock has collision"
-	if not dressing.find_children("*", "Light3D", true, false).is_empty():
-		problem = "A rock has a light"
-	if not dressing.find_children("*", "Clickable", true, false).is_empty():
-		problem = "A rock can be clicked"
+	for rock: Node in dressing.find_children("Rock_*", "MeshInstance3D", false, false):
+		if not rock.find_children("*", "CollisionObject3D", true, false).is_empty():
+			problem = "%s has collision" % rock.name
+		if not rock.find_children("*", "Light3D", true, false).is_empty():
+			problem = "%s has a light" % rock.name
 	_cleanup()
 	return problem
 

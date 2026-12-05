@@ -277,6 +277,10 @@ func _seat(vent: Node3D, dug: Dictionary[Vector2i, int]) -> void:
 	(vent.get_node("Puff") as Node3D).position = Vector3(0.0, height, 0.0)
 
 
+# [PLACEHOLDER] Hover names for the clearing and the rover lane's posts.
+const COOLED_FLOW_HINT: String = "Cooled lava flow"
+const LANE_POST_HINT: String = "Lane post: the rover lane to the Basalt field"
+
 # [PLACEHOLDER] The plates are inset from the clearing edge to leave the existing vents exposed.
 const FLOW_RADIUS_M: float = 5.5
 const LANE_MARK_HALF_M: float = 0.23
@@ -362,6 +366,8 @@ func _build_landmarks() -> void:
 				Vector3.UP * 0.52, _lane_unlit_material.albedo_color)
 			cap.name = "Cap"
 			_lane_caps.append(cap)
+			LandmarkDressing.add_hint(piece, LANE_POST_HINT,
+				AABB(Vector3(-0.165, -0.065, -0.165), Vector3(0.33, 0.645, 0.33)))
 	refresh()
 
 
@@ -393,3 +399,6 @@ static func _flow_surface(piece: Node3D) -> void:
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floor_mesh.visibility_range_end = LandmarkDressing.RANGE_M
 	piece.add_child(floor_mesh)
+	var bounds: AABB = floor_mesh.get_aabb()
+	bounds.size.y += 0.1
+	LandmarkDressing.add_hint(piece, COOLED_FLOW_HINT, bounds)
