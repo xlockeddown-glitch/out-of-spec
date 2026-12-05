@@ -5,14 +5,27 @@ extends TunnelRock
 ## dark basalt and the floor in ash, with the arches and lights to match.
 
 
+var _breakdown: Array[Rect2i] = []
+
+
 func _enter_tree() -> void:
 	# Before any child's _ready: the map is the one the rover is at.
 	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), OlympusDepth.ZONE)
 
 
 func _ready() -> void:
+	if ZoneDepth.local_depth >= OlympusDepth.BLOCK_FROM_DEPTH and not ZoneDepth.local_layout.is_empty():
+		_breakdown = ZoneDepth.local_layout["blocks"]
 	super._ready()
 	_apply_olympus_look()
+
+
+## The slabs replace the wall meshes on their cells. TunnelRock still builds the collision.
+func _is_drawn(cell: Vector2i) -> bool:
+	for block: Rect2i in _breakdown:
+		if block.has_point(cell):
+			return false
+	return super._is_drawn(cell)
 
 
 func _apply_olympus_look() -> void:

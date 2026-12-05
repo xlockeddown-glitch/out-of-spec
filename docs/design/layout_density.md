@@ -115,6 +115,6 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 5. **Colony Mine hub and shafts.** Its own head-frame yard hub and packed shaft-grid room pieces for depths 2 to 6 (after slice 13 lands). PROTOCOL bump. **Hub built in slice 78. Shafts built in slice 83.**
 6. **Ice Caves hub and caverns.** Ice-hall hub built in slice 81 (LD6a, PROTOCOL 84). Open cavern pieces for depth 2 built in slice 87 (LD6b, PROTOCOL 85), working with slick ice and white-out.
 7. **Aquifer chambers.** Pump-house hub built in slice 85 (LD7a, PROTOCOL 86). Flooded-chamber pieces for depths 2–6 built in slice 89 (LD7b, PROTOCOL 87).
-8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each.
+8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each. Depth 2 now has colliding breakdown blocks (slice 111).
 
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.

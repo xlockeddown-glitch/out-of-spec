@@ -1,13 +1,13 @@
 extends RefCounted
 ## ZoneScatter 2 (slice 96): small clutter with no collision in the Phobos, Deimos,
-## Valles Marineris and Olympus Mons zones (hubs and depths from 2 down, never depth 1).
+## Valles Marineris and Olympus Mons hubs, plus Valles depths from 2 down.
 
 const SEEDS: Array[int] = [7, 99, 424242]
 const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["phobos", "deimos", "valles_marineris", "olympus_caves"]
 const FAR_ZONES: Array[String] = ["valles_marineris", "olympus_caves"]
 const MOON_ZONES: Array[String] = ["phobos", "deimos"]
-const PROTOCOL: int = 88
+const PROTOCOL: int = 89
 const SCENES: Array[String] = [
 	"res://scripts/world/phobos_hub.gd",
 	"res://scripts/world/deimos_hub.gd",
@@ -47,8 +47,8 @@ func _list(zone: String, depth: int, seed_value: int, day: int) -> Array[Diction
 
 func _depths(zone: String) -> Array[int]:
 	var out: Array[int] = [0]
-	if zone in MOON_ZONES:
-		return out  # the moons' deck hubs only: their depths are other scenes, not wired
+	if zone in MOON_ZONES or zone == OlympusDepth.ZONE:
+		return out
 	for depth: int in range(2, ZoneDepth.max_depth_of(zone) + 1):
 		out.append(depth)
 	return out
@@ -276,5 +276,16 @@ func test_moon_depths_get_none_and_cells_round_trip() -> String:
 	return ""
 
 
-func test_protocol_unchanged() -> String:
-	return "" if CoopSession.PROTOCOL == PROTOCOL else "PROTOCOL moved to %d; scatter must not change it" % CoopSession.PROTOCOL
+func test_olympus_breakdown_scatter_is_hub_only() -> String:
+	var hub: Array[Dictionary] = ZoneScatter.zone_props(OlympusDepth.ZONE, 0, 424242, 0)
+	if not hub.any(func(prop: Dictionary) -> bool: return prop["kind"] == &"breakdown_block"):
+		return "Olympus hub lost its breakdown scatter."
+	for seed_value: int in SEEDS:
+		for day: int in DAYS:
+			if not ZoneScatter.zone_props(OlympusDepth.ZONE, 2, seed_value, day).is_empty():
+				return "Olympus depth 2 still gets breakdown scatter."
+	return ""
+
+
+func test_protocol_pin() -> String:
+	return "" if CoopSession.PROTOCOL == PROTOCOL else "Expected protocol %d, got %d" % [PROTOCOL, CoopSession.PROTOCOL]

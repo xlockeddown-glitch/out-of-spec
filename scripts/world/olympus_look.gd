@@ -70,37 +70,41 @@ static func add_skylight(parent: Node3D, at: Vector3) -> Node3D:
 	return shaft
 
 
-## A huge breakdown block: a big slab and a smaller one leaning on it, `size` wide, deep and tall
-## (the big slab is solid, so the rover cannot drive through it; the stem, the landing and the open
-## middle of the hall stay clear of the blocks).
-static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt: int = 0) -> Node3D:
+## A huge breakdown block with a smaller slab leaning against it. Grid-aligned blocks
+## use the depth grid's colliders and keep the mesh within the same footprint.
+static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt: int = 0, grid_aligned: bool = false) -> Node3D:
 	var block := Node3D.new()
 	block.name = "BreakdownBlock"
 	block.position = at
-	parent.add_child(block)
+	parent.add_child(block, true)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt)
+	var yaw: float = 0.0 if grid_aligned else float(h % 90)
 	block.add_child(TunnelLook.part(
 		TunnelLook.box(size),
 		Vector3(0.0, size.y * 0.5, 0.0),
 		rock_mat(BLOCK_TONES[h % BLOCK_TONES.size()]),
-		Vector3(0.0, float(h % 90), 0.0)
+		Vector3(0.0, yaw, 0.0)
 	))
-	var body := StaticBody3D.new()
-	body.name = "BlockBody"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	body.position = Vector3(0.0, size.y * 0.5, 0.0)
-	body.rotation_degrees = Vector3(0.0, float(h % 90), 0.0)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	block.add_child(body)
+	if not grid_aligned:
+		var body := StaticBody3D.new()
+		body.name = "BlockBody"
+		body.collision_layer = 1
+		body.collision_mask = 0
+		body.position = Vector3(0.0, size.y * 0.5, 0.0)
+		body.rotation_degrees = Vector3(0.0, yaw, 0.0)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		shape.shape = box
+		body.add_child(shape)
+		block.add_child(body)
 	var lean: Vector3 = size * 0.55
+	var lean_at := Vector3(size.x * 0.45, lean.y * 0.5, size.z * 0.3)
+	if grid_aligned:
+		lean_at = Vector3(size.x * 0.1, size.y - lean.y * 0.4, size.z * 0.1)
 	block.add_child(TunnelLook.part(
 		TunnelLook.box(lean),
-		Vector3(size.x * 0.45, lean.y * 0.5, size.z * 0.3),
+		lean_at,
 		rock_mat(BLOCK_TONES[(h / 3) % BLOCK_TONES.size()]),
 		Vector3(float((h / 7) % 14), float((h / 5) % 90), float((h / 11) % 12))
 	))
