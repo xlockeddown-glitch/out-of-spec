@@ -317,7 +317,7 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pad_ok: 
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):
 		return BiomeData.ROAD_TEXT
-	var scatter_problem: String = SurfaceScatter.ground_edit_problem(cell)
+	var scatter_problem: String = "" if pad_ok else SurfaceScatter.ground_edit_problem(cell, dug, GameState.stone_pieces)
 	if scatter_problem != "":
 		return scatter_problem
 	if is_near_water(cell):

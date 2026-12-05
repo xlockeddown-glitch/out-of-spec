@@ -41,7 +41,11 @@ const SMALL: Dictionary[StringName, Array] = {
 	&"scrap": [Shape.BOX, Vector3i(11, 3, 8), Color(0.57, 0.32, 0.24)],
 }
 
-static var _active: SurfaceScatter
+static var _big_table_ready: bool = false
+static var _big_table_seed: int = 0
+static var _big_cells: Dictionary[Vector2i, PackedInt32Array] = {}
+static var _big_footprints: Array[Array] = []
+static var _lane_table: Dictionary[Vector2i, bool] = {}
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
@@ -414,25 +418,42 @@ static func signature(list: Array[Dictionary]) -> int:
 	return result
 
 
-## Why surface clutter or a marked lane keeps this cell clear of digging and stone.
-static func ground_edit_problem(cell: Vector2i) -> String:
-	if not is_instance_valid(_active):
-		return ""
-	if _active._lane_cells.has(cell):
+## Why surface clutter or a marked lane keeps this cell clear of digging and stone. It reads
+## only the world seed and the given edits, so a host off the farm refuses the same as on it.
+static func ground_edit_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> String:
+	_ensure_big_table(GameState.world_seed)
+	if _lane_table.has(cell):
 		return "Keep the rover lane clear." # [PLACEHOLDER]
-	for index: int in _active.big_props_at(cell):
-		if not _active.big.is_hidden(index):
+	for index: int in _big_cells.get(cell, PackedInt32Array()):
+		if not _big_prop_hidden(index, dug, pieces):
 			return "A boulder is in the way." # [PLACEHOLDER]
 	return ""
 
 
-func _enter_tree() -> void:
-	_active = self
+## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
+static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
+	for cell: Vector2i in _big_footprints[index]:
+		if dug.get(cell, 0) > 0 or pieces.has(cell):
+			return true
+	return false
 
 
-func _exit_tree() -> void:
-	if _active == self:
-		_active = null
+static func _ensure_big_table(world_seed: int) -> void:
+	if _big_table_ready and _big_table_seed == world_seed:
+		return
+	_big_cells.clear()
+	_big_footprints.clear()
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var cells: Array[Vector2i] = prop["cells"]
+		var index: int = _big_footprints.size()
+		_big_footprints.append(cells)
+		for cell: Vector2i in cells:
+			var indices: PackedInt32Array = _big_cells.get(cell, PackedInt32Array())
+			indices.append(index)
+			_big_cells[cell] = indices
+	_lane_table = BigScatter.lane_cells()
+	_big_table_seed = world_seed
+	_big_table_ready = true
 
 
 func _ready() -> void:
