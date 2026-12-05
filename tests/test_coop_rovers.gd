@@ -333,3 +333,50 @@ func test_the_fastest_loadout_climbs_the_steepest_real_grade_without_being_refus
 	mine._on_driven("player_2", GUEST_ID, [0.0, 17.0, 0.0, 0.0, 0.0, true], base + 20000)
 	mine._on_driven("player_2", GUEST_ID, [0.0, 34.0, 0.0, 0.0, 0.0, true], base + 20050)
 	return _end_with("" if state.rover_transforms[GUEST_ID].origin.y < 30.0 else "A rise without a run must still be charged")
+
+
+## Drives a rover through `moved` along the farm to Lab Quarter line, 1 m a step.
+func _drive_to_lab(rovers: Node, rover_id: String) -> void:
+	var from: Vector2 = BiomeData.centre(BiomeData.FARM)
+	var to: Vector2 = BiomeData.centre(&"lab_quarter")
+	var steps: int = ceili(from.distance_to(to))
+	for i: int in range(steps + 1):
+		var at: Vector2 = from.lerp(to, float(i) / steps)
+		rovers.moved(rover_id, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)), 3.0, true)
+
+
+func test_a_driven_surface_rover_posts_its_crossing() -> String:
+	var rovers: Node = _rovers(_session())
+	var state: Node = rovers.farm
+	_drive_to_lab(rovers, ID)
+	return _end_with("" if state.phone_log == ["Entering Lab Quarter."] else "Expected one crossing line, got %s" % [state.phone_log])
+
+
+func test_the_tunnel_rover_and_unknown_rovers_never_post_a_surface_biome() -> String:
+	var rovers: Node = _rovers(_session())
+	var state: Node = rovers.farm
+	state.rover_transforms[state.TUNNEL_ROVER] = Transform3D.IDENTITY
+	_drive_to_lab(rovers, state.TUNNEL_ROVER)
+	_drive_to_lab(rovers, "rover_not_on_the_farm")
+	return _end_with("" if state.phone_log.is_empty() else "Off the surface posted %s" % [state.phone_log])
+
+
+func test_a_guest_never_posts_a_crossing() -> String:
+	var all: Array = _pair()
+	var theirs: Node = all[3]
+	_drive_to_lab(theirs, GUEST_ID)
+	return _end_with("" if theirs.farm.phone_log.is_empty() else "A guest posted %s" % [theirs.farm.phone_log])
+
+
+func test_forgetting_one_rover_reseeds_only_that_rover() -> String:
+	var rovers: Node = _rovers(_session())
+	var state: Node = rovers.farm
+	rovers.moved(ID, _at(0.0), 3.0, true)
+	state.rover_transforms[GUEST_ID] = Transform3D.IDENTITY
+	rovers.moved(GUEST_ID, _at(0.0), 3.0, true)
+	state.rover_place_scope = ID
+	rovers._forget()
+	var cleared: bool = not rovers._biome_crossings.has(ID) and rovers._biome_crossings.has(GUEST_ID)
+	state.rover_place_scope = ""
+	rovers._forget()
+	return _end_with("" if cleared and rovers._biome_crossings.is_empty() else "Forget must clear the named rover, then all")

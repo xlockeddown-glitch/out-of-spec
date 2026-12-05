@@ -210,6 +210,7 @@ func _exit_tree() -> void:
 
 
 func _unpark() -> void:
+	CoopRovers.reset_biome_crossing(rover_id)
 	global_transform = CoopRovers.place(rover_id) if CoopRovers.together() and CoopRovers.has_place(rover_id) else GameState.parked_rover_transform(rover_id, _start_transform)
 	_put_back_on_land()
 
