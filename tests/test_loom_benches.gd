@@ -102,6 +102,7 @@ func _calibrate_through_bench(loom: LoomUI, bench: CalBenchUI, id: String) -> St
 		GameState.active_jobs.pop_back()
 		return "The Loom must hand %s to the bench and step aside." % id
 	if not bench._instrument_option.has_focus():
+		GameState.active_jobs.pop_back()
 		return "The bench must keep the focus it took when the Loom steps aside."
 	for listed: String in bench._ids:
 		if listed.begins_with(CalBenchUI.JOB_PREFIX):
