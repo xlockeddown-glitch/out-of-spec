@@ -240,6 +240,7 @@ static func slab_top(dug: Dictionary[Vector2i, int]) -> float:
 ## Puts the pad, the gantry and the terminal in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		LandmarkDressing.release_hover(child)
 		remove_child(child)
 		child.queue_free()
 	_lights.clear()

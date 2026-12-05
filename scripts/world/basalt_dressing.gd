@@ -152,6 +152,7 @@ func _on_stone_changed() -> void:
 ## Puts the vents in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		LandmarkDressing.release_hover(child)
 		remove_child(child)
 		child.queue_free()
 	_vents.clear()
@@ -399,6 +400,6 @@ static func _flow_surface(piece: Node3D) -> void:
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floor_mesh.visibility_range_end = LandmarkDressing.RANGE_M
 	piece.add_child(floor_mesh)
-	var bounds: AABB = floor_mesh.get_aabb()
+	var bounds: AABB = floor_mesh.transform * floor_mesh.get_aabb()
 	bounds.size.y += 0.1
 	LandmarkDressing.add_hint(piece, COOLED_FLOW_HINT, bounds)

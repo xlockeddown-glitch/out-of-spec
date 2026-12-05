@@ -30,7 +30,9 @@ func place(label: String, foot: Rect2) -> Node3D:
 
 
 ## Adds a hover label with a box in the piece's local coordinates.
-static func add_hint(piece: Node3D, hint: String, bounds: AABB) -> void:
+## `box_transform` places the box (bounds are in that transform's space).
+static func add_hint(piece: Node3D, hint: String, bounds: AABB,
+		box_transform: Transform3D = Transform3D.IDENTITY) -> void:
 	var click := Clickable.new()
 	click.name = "HoverHint"
 	click.collision_layer = 8
@@ -40,9 +42,15 @@ static func add_hint(piece: Node3D, hint: String, bounds: AABB) -> void:
 	var box := BoxShape3D.new()
 	box.size = bounds.size
 	shape.shape = box
-	shape.position = bounds.get_center()
+	shape.transform = box_transform * Transform3D(Basis.IDENTITY, bounds.get_center())
 	click.add_child(shape)
 	piece.add_child(click)
+
+
+## Drops hover if it sits in `root`; call before freeing pieces, in or out of the tree.
+static func release_hover(root: Node) -> void:
+	if Clickable.hovered != null and root.is_ancestor_of(Clickable.hovered):
+		Clickable.hovered.set_hover(false)
 
 
 func settle(dug: Dictionary[Vector2i, int]) -> void:
