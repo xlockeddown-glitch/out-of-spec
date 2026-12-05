@@ -62,7 +62,7 @@ func test_mine_depth_one_layout_hash() -> String:
 
 
 func test_mine_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 84 else "The Mine hub requires protocol 84."
+	return "" if CoopSession.PROTOCOL == 85 else "The Mine hub requires protocol 85."
 
 
 func test_mine_hub_rover_footprint() -> String:

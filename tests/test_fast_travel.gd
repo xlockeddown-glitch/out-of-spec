@@ -106,8 +106,8 @@ func test_the_lent_flag_survives_a_save_and_old_saves_read_it_from_the_zone() ->
 
 func test_the_protocol_and_the_commands_and_the_sync_know_fast_travel() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 84:
-		problems.append("Expected protocol 84, got %d." % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != 85:
+		problems.append("Expected protocol 85, got %d." % SessionScript.PROTOCOL)
 	for action: StringName in [&"fast_travel", &"leave_zone"]:
 		if not action in FarmCommands.ACTIONS:
 			problems.append("%s is not a farm command" % action)

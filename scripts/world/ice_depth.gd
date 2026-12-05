@@ -125,11 +125,11 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 	return Vector2(there.x - at.x, there.z - at.z).length() <= ZoneDepth.REACH_M
 
 
-# --- Depth 1 --------------------------------------------------------------------
+# --- Depths ---------------------------------------------------------------------
 
 ## Depth `depth` on `day`: { "depth", "day", "grid", "start", "rooms", "finds" (Array of
-## { "id", "kind", "cell", "room" }) }. "room" is -1 for the landing. Only depth 1 exists:
-## any other asks for {}. The same seed and day give the same layout.
+## { "id", "kind", "cell", "room" }) }. "room" is -1 for the landing. Depths 1 to MAX_DEPTH
+## exist: any other asks for {}. The same seed and day give the same layout.
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
@@ -144,7 +144,7 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	# The passages join the west and east rooms to the trunk; the hash moves each a row.
 	var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
 	var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-	# Depth 2's passages run from the room edges, so each is a longer walk (never a closed way).
+	# Depth 2's fallback passages run from the room edges, so each is a longer walk.
 	if deep:
 		_carve(cells, Rect2i(7, west_y, 6, 2))
 		_carve(cells, Rect2i(11, east_y, 6, 2))
@@ -157,8 +157,105 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	# The trunk's hatch (the way down from depth 1) is kept clear of finds.
 	if has_way_down(depth):
 		used.append(ZoneDepth.HATCH_CELL)
+	var finds: Array = []
+	if deep:
+		var cavern_cells: Array = _blank_cells()
+		_carve_caverns(cavern_cells, base)
+		var caverns: PackedStringArray = _join(cavern_cells)
+		var cavern_finds: Array = _finds(base, caverns, rooms, used, depth)
+		if _caverns_connected(caverns, used, cavern_finds):
+			grid = caverns
+			finds = cavern_finds
+	if finds.is_empty():
+		finds = _finds(base, grid, rooms, used, depth)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": _finds(base, grid, rooms, used, depth) }
+			"finds": finds }
+
+
+## Broad overlapping caverns for depth 2 with a handful of single-cell rock columns [PLACEHOLDER].
+static func _carve_caverns(cells: Array, base: int) -> void:
+	for room: Rect2i in DEEP_ROOMS:
+		_carve(cells, room)
+	for area: Rect2i in CARVES:
+		_carve(cells, area)
+	_carve(cells, Rect2i(6, 5, 12, 10))
+	var west_y: int = 6 + ZoneDepth.draw(base, 30, 3)
+	var west_h: int = 6 + ZoneDepth.draw(base, 32, 2)
+	_carve(cells, Rect2i(2, west_y, 7, west_h))
+	var east_y: int = 6 + ZoneDepth.draw(base, 31, 3)
+	var east_h: int = 6 + ZoneDepth.draw(base, 33, 2)
+	_carve(cells, Rect2i(15, east_y, 7, east_h))
+	var north_x: int = 6 + ZoneDepth.draw(base, 34, 4)
+	var north_w: int = 9 + ZoneDepth.draw(base, 35, 3)
+	_carve(cells, Rect2i(north_x, 2, north_w, 5))
+	var south_x: int = 5 + ZoneDepth.draw(base, 36, 3)
+	_carve(cells, Rect2i(south_x, 14, 12, 4))
+	var keep_floor: Array[Vector2i] = []
+	for room: Rect2i in DEEP_ROOMS:
+		keep_floor.append(room.get_center())
+	keep_floor.append(ZoneDepth.START_CELL)
+	keep_floor.append(ZoneDepth.UP_CELL)
+	for ly: int in range(LANDING.position.y, LANDING.end.y):
+		for lx: int in range(LANDING.position.x, LANDING.end.x):
+			keep_floor.append(Vector2i(lx, ly))
+	var pre_grid: PackedStringArray = _join(cells)
+	var options: Array[Vector2i] = ZoneDepth._floor_cells(pre_grid, Rect2i(3, 3, 18, 12))
+	var placed: Array[Vector2i] = []
+	var columns: int = 4 + ZoneDepth.draw(base, 40, 3)
+	for i: int in columns:
+		var open_cells: Array[Vector2i] = []
+		for cell: Vector2i in options:
+			if cell in keep_floor:
+				continue
+			var clear: bool = true
+			for other: Vector2i in placed:
+				if absi(cell.x - other.x) <= 1 and absi(cell.y - other.y) <= 1:
+					clear = false
+					break
+			if clear:
+				open_cells.append(cell)
+		if open_cells.is_empty():
+			break
+		var pick: Vector2i = open_cells[ZoneDepth.draw(base, 41 + i, open_cells.size())]
+		placed.append(pick)
+		cells[pick.y][pick.x] = "#"
+
+
+## Check the cavern floor plan from START_CELL before using it.
+static func _caverns_connected(grid: PackedStringArray, kept: Array[Vector2i], finds: Array) -> bool:
+	if finds.size() != find_count():
+		return false
+	var bounds := Rect2i(0, 0, ZoneDepth.WIDTH, ZoneDepth.HEIGHT)
+	if grid[ZoneDepth.START_CELL.y][ZoneDepth.START_CELL.x] != ".":
+		return false
+	var queue: Array[Vector2i] = [ZoneDepth.START_CELL]
+	var seen: Dictionary = {ZoneDepth.START_CELL: true}
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if bounds.has_point(next) and not seen.has(next) and grid[next.y][next.x] == ".":
+				seen[next] = true
+				queue.append(next)
+	var floor_count: int = 0
+	for row: String in grid:
+		floor_count += row.count(".")
+	if seen.size() != floor_count:
+		return false
+	if not seen.has(LANDING.get_center()):
+		return false
+	for room: Rect2i in DEEP_ROOMS:
+		if not seen.has(room.get_center()):
+			return false
+	for cell: Vector2i in kept:
+		if not seen.has(cell):
+			return false
+	for find: Dictionary in finds:
+		if not seen.has(find["cell"]):
+			return false
+	return true
 
 
 ## The finds: PER_ROOM in each room and ON_LANDING on the landing, never on the start or the

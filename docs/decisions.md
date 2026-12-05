@@ -3427,3 +3427,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Polar Ice Caves hall (slice 81, LD6a)
 
 - [PLACEHOLDER] A broad hall with layered ice walls and blocks opens at the ramp foot. The hatch, heater crate, test pod, camp and notice board keep their cells. Old saves with the Ice hub rover off the new floor return it to the ramp landing. All layout and prop numbers are [PLACEHOLDER]. Co-op protocol is 84.
+
+## Polar Ice Caves caverns (slice 87, LD6b)
+
+- [PLACEHOLDER] Ice Caves depth 2 (`IceDepth.DEEP_DEPTH`) replaces the narrow room-and-passage carve with broad overlapping cavern carves from the integer hash and a handful of single-cell rock columns so sight lines stay long. Depth 1 and `IceDepth.hub_grid()` are unchanged, and the 3 `DEEP_ROOMS` ids, `START_CELL`, `UP_CELL`, `LANDING` and find placements stay valid and verified reachable by a BFS flood fill (falling back to the old depth-2 carve if disconnected). All layout and column numbers are [PLACEHOLDER]. Co-op protocol is 85.
