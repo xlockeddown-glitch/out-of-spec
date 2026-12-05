@@ -138,7 +138,7 @@ static func rows() -> Array[Dictionary]:
 		if (found["errors"] as Array).is_empty():
 			_cache.assign(found["rows"])
 			for row: Dictionary in _cache:
-				_freeze(row)
+				DataManager.freeze(row)
 		_cache.make_read_only()
 		_loaded = true
 	return _cache
@@ -192,18 +192,6 @@ static func read_file(path: String) -> Dictionary:
 	return out
 
 
-## Makes a row and everything inside it read-only (DataManager does the same).
-static func _freeze(value: Variant) -> void:
-	if value is Dictionary:
-		for key: Variant in (value as Dictionary).keys():
-			_freeze((value as Dictionary)[key])
-		(value as Dictionary).make_read_only()
-	elif value is Array:
-		for item: Variant in value as Array:
-			_freeze(item)
-		(value as Array).make_read_only()
-
-
 # --- Readers --------------------------------------------------------------------
 
 static func ids() -> Array[StringName]:
@@ -223,6 +211,18 @@ static func biome(id: StringName) -> Dictionary:
 		if str(row.get("id", "")) == String(id):
 			return row
 	return {}
+
+
+## The optional density block from the frozen row.
+static func density(id: StringName) -> Dictionary:
+	return biome(id).get("density", {})
+
+
+static func density_grade_at(at: Vector2) -> int:
+	# The Badlands fallback covers unclaimed land within the map.
+	if absf(at.x) > Terrain.HALF_M or absf(at.y) > Terrain.HALF_M:
+		return 0
+	return DensityData.grade_at(density(biome_at(at)), at)
 
 
 static func display_name(id: StringName) -> String:
@@ -626,7 +626,35 @@ static func _row_problems(label: String, row: Dictionary) -> Array[String]:
 		out.append("%s: bearing_deg %s must be from 0 up to 360" % [label, bearing])
 	for i: int in (row["entrances"] as Array).size():
 		out.append_array(_entrance_problems(label, i, (row["entrances"] as Array)[i]))
+	if row.has("density"):
+		out.append_array(_density_problems(label + " density", row))
 	return out
+
+
+static func _density_problems(label: String, row: Dictionary) -> Array[String]:
+	var raw: Variant = row["density"]
+	var out: Array[String] = DensityData.problems(label, raw, true)
+	if not out.is_empty():
+		return out
+	var block: Dictionary = raw
+	var middle: Vector2 = _point(row["centre"])
+	var limit: float = float(row["reach_m"]) + EDGE_MARGIN_M
+	var shapes: Array[Dictionary] = DensityData.areas(block)
+	shapes.append_array(DensityData.lanes(block))
+	shapes.append_array(DensityData.pockets(block))
+	shapes.append_array(DensityData.clearings(block))
+	for shape: Dictionary in shapes:
+		if shape.has("at"):
+			_check_density_reach(out, label, shape["id"], shape["at"], middle, limit)
+		elif shape.has("points"):
+			for point: Vector2 in shape["points"]:
+				_check_density_reach(out, label, shape["id"], point, middle, limit)
+	return out
+
+
+static func _check_density_reach(out: Array[String], label: String, id: String, point: Vector2, middle: Vector2, limit: float) -> void:
+	if point.distance_to(middle) > limit:
+		out.append("%s: %s point %s is outside the biome's reach" % [label, id, point])
 
 
 ## "opens" names only lab_level (1 to 99) and audits (1 or more), whole numbers;
