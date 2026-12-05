@@ -25,10 +25,10 @@ var _vents: Dictionary = {}
 ## A way down: a stepped steel & basalt hatch with cross-ribs, brass lugs, teal
 ## rim ring, and a support-beam arch over the mouth. `depth` is the one it is at
 ## (0, the hub; or 1 or 2 below, by the trunk).
-func build_hatch(depth: int = 0) -> void:
+func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	var hatch := Node3D.new()
 	hatch.name = "Hatch"
-	hatch.position = ZoneDepth.descent_position(depth)
+	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth)
 	add_child(hatch)
 	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.42, 0.08), Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
 	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.28, 0.06), Vector3(0.0, 0.07, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))

@@ -371,8 +371,8 @@ func test_the_mine_commands_are_on_the_list_and_run_through_the_commander() -> S
 	for action: StringName in [&"buy_mine_props", &"shore_room", &"move_rover_mine"]:
 		if not action in FarmCommands.ACTIONS:
 			return "%s is not a command." % action
-	if CoopSession.PROTOCOL != 81:
-		return "The protocol is %d, not 81." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 82:
+		return "The protocol is %d, not 82." % CoopSession.PROTOCOL
 	var gs: GameStateScript = _state()
 	gs.crystal_ore = 5
 	_rover_at(gs, 0, MineDepth.crate_position())
@@ -431,9 +431,13 @@ func test_the_new_fields_round_trip_and_an_old_save_loads() -> String:
 		fresh.free()
 		var in_mine: Dictionary = gs.farm_to_dict()
 		in_mine["rover_zone"] = ZONE
+		var old_floor: Vector3 = TunnelRock.at_in(TunnelRock.MAP, Vector2i(5, 11))
+		in_mine["rover_transforms"][GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, old_floor)
 		var there: GameStateScript = _state()
 		if there.farm_from_dict(in_mine) != "" or there.rover_zone != ZONE:
 			problems.append("A save with the rover in the Mine did not load.")
+		elif there.parked_rover_transform(GameState.TUNNEL_ROVER) != GameState.TUNNEL_START:
+			problems.append("The loaded rover was not moved off the former Mine hub floor.")
 		there.free()
 		gs.free()
 		back.free()

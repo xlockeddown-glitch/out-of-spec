@@ -3414,3 +3414,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 - [ASSUMPTION] The farm supplies stand in rows west of the plot. The rows reuse `harvest_crate.glb` and `shipping_pallet.glb` beside primitive hoses and tool racks. The robot bay is a painted floor rectangle.
 - The additions are visual only. They sit on natural ground and hide under stone or digging. They add no collision, save fields or network state. Co-op protocol stays at 79.
 - SurfaceScatter reserves each authored footprint with a 1 m margin [PLACEHOLDER]. LD3 big colliding clutter must skip these footprints through the same keep-clear.
+
+## Colony Mine head-frame yard
+
+- [PLACEHOLDER] The Mine hub has its own packed yard grid with interior rock blocks, a shaft-top head-frame, and a winch house. The gate approach, lift, hatch, Bram's crate and notice board keep their positions. Yard dressing is visual only. All layout and prop numbers are [PLACEHOLDER].

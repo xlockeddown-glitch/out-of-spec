@@ -51,7 +51,7 @@ func _build_zone() -> void:
 			_depth_props.build_hatch(_built_depth)
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
-		_depth_props.build_hatch()
+		_depth_props.build_hatch(0, MineDepth.ZONE)
 		_draw_crate()
 		_draw_sign()
 		_build_hub_decor()
@@ -61,15 +61,13 @@ func _build_zone() -> void:
 		GameState.lifts_changed.connect(_on_lifts_changed)
 
 
-## Hub dressing: old timber sets along the passages, a short abandoned rail
-## track, dead hanging lamps, and a faded colony stencil sign (visual only,
-## zero collision, rover path clear) [PLACEHOLDER].
+## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
 func _build_hub_decor() -> void:
+	var shaft: Vector3 = MineDepth.hatch_position()
+	MineLook.add_head_frame(_decor, shaft)
+	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL))
 	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 24.8), 7.8, 3.0, 0.0, true)
-	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 13.5), 7.8, 3.0, 0.0, true)
-	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 7.5), 7.8, 3.0, 0.0, false)
-	MineLook.add_timber_set(_decor, Vector3(-4.5, 0.0, 3.0), 5.4, 2.9, 90.0, true)
-	MineLook.add_rail_track(_decor, Vector3(-1.5, 0.0, 21.6), 5.0, 0.0, true)  # north of the lift station
+	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
 	MineLook.add_stencil_sign(_decor, Vector3(2.4, 0.0, 23.4), "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
 
 

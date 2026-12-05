@@ -1,0 +1,23 @@
+job 1204-235120-3048 · Code_Builder (route_repo_build) · done · 223s
+
+[ai-router: repo_build → tier 1 chatgpt:cli (effort provider default, model gpt-6.2-sol); result 17d9bdad6f8e4c0f]
+[Antigravity Claude not used: snoozed until Sat 02:39 AM (quota: reported reset)]
+
+Implemented Slice 78. The Colony Mine hub now uses a dedicated 24 × 22 head-frame yard with a winch house and interior rock blocks. The landing, gate, hatch, lift, Bram’s crate, and notice board keep their positions. Older saves with a rover parked off the new floor return it to the landing.
+
+Static verification found all 49 floor cells connected, including every key cell. `MineDepth.layout` and the existing depth-one hash tests are byte-identical. Co-op protocol is 82, and all test pins were updated. `git diff --check` passed.
+
+Godot was left for the caller’s gate. Windows `tasklist` failed through WSL, and no Godot process was launched. No commit or push was made.
+
+**Files changed**
+
+- `docs/decisions.md`
+- `scripts/autoload/{CoopSession,GameState}.gd`
+- `scripts/world/{colony_mine,mine_depth,mine_look,mine_rock,tunnel_rock,zone_depth,zone_depth_props}.gd`
+- Added `tests/test_mine_hub.gd`. Updated `tests/test_mine_look.gd` and `tests/test_colony_mine.gd` for the scene and save behavior.
+- Updated protocol pins in 60 test files, including `tests/test_colony_mine.gd` and `tests/test_mine_deep.gd`.
+
+[orchestration: slice 1204-235120-3048 · Claude Code · reviewer Gemini (rotation) · terms pending · deadline 2026-12-05T23:59:59-06:00]
+[orchestration: 1204-235120-3048: delivered (builder chatgpt:cli)]
+[autoscore: queued one review from a company other than OpenAI (finished ok); the verdict becomes a league slice, or the job shows as unscored in Switchboard]
+[autoscore: GPT-6.2 Sol 6.0 by claude:claude-opus-5-5 -> slice 'auto 1204-235120-3048']

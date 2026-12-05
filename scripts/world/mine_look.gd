@@ -119,6 +119,48 @@ static func add_timber_set(parent: Node3D, at: Vector3, span_m: float, height_m:
 	return frame
 
 
+## Timber head-frame with a sheave and hoist line above the shaft hatch [PLACEHOLDER].
+static func add_head_frame(parent: Node3D, at: Vector3) -> void:
+	var tower := Node3D.new()
+	tower.name = &"HeadFrame"
+	tower.position = at
+	var timber: Material = flat_mat(TIMBER_OLD)
+	var iron: Material = flat_mat(RUST_IRON)
+	for z: float in [-1.8, 1.8]:
+		add_timber_set(tower, Vector3(0.0, 0.0, z), 3.6, 4.6, 0.0, z < 0.0)
+	for x: float in [-1.8, 1.8]:
+		tower.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.28, 3.2)),
+				Vector3(x, 4.65, 0.0), timber))
+		tower.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 4.4, 0.16)),
+				Vector3(x, 2.6, 0.0), iron, Vector3(39.0, 0.0, 0.0)))
+	tower.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.8, 0.26, 0.32)),
+			Vector3(0.0, 4.75, 0.0), timber))
+	tower.add_child(TunnelLook.part(TunnelLook.cylinder(0.61, 0.22),
+			Vector3(0.0, 5.24, 0.0), iron, Vector3(0.0, 0.0, 90.0)))
+	tower.add_child(TunnelLook.part(TunnelLook.cylinder(0.035, 5.0),
+			Vector3(0.0, 2.74, 0.60), flat_mat(IRON_DARK)))
+	parent.add_child(tower)
+
+
+## Weathered box over the winch with a roof lip and a shutter facing the yard [PLACEHOLDER].
+static func add_winch_house(parent: Node3D, at: Vector3) -> void:
+	var house := Node3D.new()
+	house.name = &"WinchHouse"
+	house.position = at
+	var trim: Material = flat_mat(RUST_IRON)
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.45, 2.2, 2.25)),
+			Vector3(0.0, 1.1, 0.0), flat_mat(TIMBER_AGED)))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.78, 0.18, 2.60)),
+			Vector3(0.0, 2.29, 0.0), trim))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.45, 1.65, 0.12)),
+			Vector3(0.0, 0.825, 1.14), flat_mat(IRON_DARK)))
+	for y: float in [0.38, 0.80, 1.22]:
+		house.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.38, 0.07, 0.05)),
+				Vector3(0.0, y, 1.22), trim))
+	house.add_child(TunnelLook.label("WINCH HOUSE", Vector3(0.0, 2.65, 0.0)))
+	parent.add_child(house)
+
+
 ## Short abandoned steel rail track with timber sleepers and rusted tie plates
 ## flush to the floor (visual only, no collision) [PLACEHOLDER].
 static func add_rail_track(parent: Node3D, at: Vector3, length_m: float, rot_y_deg: float = 0.0, broken_end: bool = false) -> Node3D:
