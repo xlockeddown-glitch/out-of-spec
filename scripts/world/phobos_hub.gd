@@ -29,6 +29,15 @@ const TOAST_SECONDS: float = 4.0
 ## The moon this hub is.
 const MOON: String = Shuttle.PHOBOS
 
+# Hub prompt verbs [PLACEHOLDER].
+const VERB_FLY_HOME: String = "Fly home"
+const VERB_READ: String = "Read"
+const VERB_DOWN: String = "Go down"
+const VERB_LOOK: String = "Look"
+const VERB_CAMP: String = "Camp"
+const VERB_SLEEP: String = "Sleep"
+const VERB_GET_UP: String = "Get up"
+
 ## Where the parts stand: name -> position.
 const SPOTS: Dictionary[String, Vector3] = {
 	"Console": Vector3(-6.0, 0.0, 3.0),
@@ -46,6 +55,9 @@ var hook_click: Inspectable
 
 var _hint: Label
 var _clock: Label
+var _pad_pointer: DomePadPointer
+var _verb_prompt: VerbPrompt
+var _verb_checks: Dictionary[Clickable, Callable] = {}
 var _toast_left: float = 0.0
 var _seen_trip: bool = false
 var _since_s: float = 0.0
@@ -69,16 +81,49 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var pad_pick: Clickable = null
+	if _pad_pointer != null:
+		_pad_pointer.sync_state()
+		pad_pick = _pad_pointer.active_selection()
+		_update_verb_prompt(pad_pick)
 	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), _title()]
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = Clickable.hovered
+		var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
 			_trip_not_seen()
+
+
+func _update_verb_prompt(pick: Clickable) -> void:
+	if pick == null or get_viewport().get_camera_3d() == null or not _can_prompt(pick):
+		_verb_prompt.clear()
+		return
+	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)
+
+
+func _can_prompt(pick: Clickable) -> bool:
+	if _leaving or pick.verb.is_empty():
+		return false
+	var check: Callable = _verb_checks.get(pick, Callable())
+	return not check.is_valid() or bool(check.call())
+
+
+func _input(event: InputEvent) -> void:
+	if _pad_pointer != null:
+		_pad_pointer.handle_input(event)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _pad_pointer == null or event.is_action_pressed(&"moon_tether"):
+		return
+	# Only the advertised interact action accepts a pick. Space still jumps.
+	if event.is_action_pressed(&"ui_accept") and not event.is_action_pressed(&"interact"):
+		return
+	_pad_pointer.handle_unhandled_input(event)
 
 
 ## What differs between the moons' hubs: which moon, the title line, where the parts stand
@@ -103,6 +148,14 @@ func _board_text() -> String:
 ## calls a recovery flight, not the return shuttle).
 func _console_label() -> String:
 	return "RETURN SHUTTLE"
+
+
+func _console_verb() -> String:
+	return VERB_FLY_HOME
+
+
+func _can_prompt_console() -> bool:
+	return not _busy and not _entering_deep and _has_trip() and _in_reach("Console")
 
 
 func _console_hint() -> String:
@@ -283,6 +336,14 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	# The two underground scenes also build this HUD, but have no hub console.
+	if console_click != null:
+		_pad_pointer = DomePadPointer.new()
+		_pad_pointer.name = "DomePadPointer"
+		add_child(_pad_pointer)
+		_verb_prompt = VerbPrompt.new()
+		_verb_prompt.floor_px = -_hint.offset_top
+		ui.add_child(_verb_prompt)
 	ui.add_child(SkillsUI.new())
 	ui.add_child(ToolRollUI.new())
 	ui.add_child(PickerUI.new())
@@ -318,7 +379,11 @@ func _flat(colour: Color) -> StandardMaterial3D:
 
 
 ## A click target: layer 8, no mask, a box of `size` at `at`.
-func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String) -> Clickable:
+func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String,
+		verb: String = "", can_prompt: Callable = Callable()) -> Clickable:
+	click.verb = verb
+	if can_prompt.is_valid():
+		_verb_checks[click] = can_prompt
 	click.collision_layer = 8
 	click.collision_mask = 0
 	if hint_text != "":
@@ -358,7 +423,7 @@ func _make_console() -> Clickable:
 	MoonLook.add_console_detail(root)
 	root.add_child(_label(_console_label(), Vector3(0.0, 1.3, -0.02), 40, MoonLook.SCREEN_GLOW))
 	add_child(root)
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint())
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"
 	return click
 
@@ -368,7 +433,7 @@ func _make_board() -> Clickable:
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
 	MoonLook.add_board_detail(self, at)
 	add_child(_label(_board_painted(), at + Vector3(0.0, 1.6, 0.1), 24, MoonLook.CREAM))
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))
 	click.name = "Board"
 	return click
 
@@ -383,7 +448,7 @@ func _make_hook_sign() -> Inspectable:
 	# The sign is placed in the scene file (its prop_id is data/props.json's); this
 	# gives it a shape and a place.
 	var click: Inspectable = get_node("HookSign") as Inspectable
-	_clickable(click, at + Vector3(0.4, 0.6, 0.2), Vector3(2.2, 1.4, 0.9), "")
+	_clickable(click, at + Vector3(0.4, 0.6, 0.2), Vector3(2.2, 1.4, 0.9), "", VERB_LOOK)
 	return click
 
 
@@ -392,7 +457,8 @@ func _make_hatch() -> Clickable:
 	add_child(_part("HatchPlate", at + Vector3(0.0, 0.06, 0.0), Vector3(2.4, 0.12, 2.4), MoonLook.HATCH_RIM))
 	add_child(_part("HatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.PHOBOS_BOULDER))
 	MoonLook.add_hatch_detail(self, at)
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.3, 0.0), Vector3(2.6, 0.8, 2.6), Shuttle.text("hub_hint_hatch"))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.3, 0.0), Vector3(2.6, 0.8, 2.6), Shuttle.text("hub_hint_hatch"), VERB_DOWN,
+		func() -> bool: return not _busy and not _entering_deep and _in_reach("Hatch"))
 	click.name = "Hatch"
 	return click
 
@@ -405,8 +471,16 @@ func distance_to(part_name: String) -> float:
 	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length()
 
 
+func _in_reach(part_name: String) -> bool:
+	return distance_to(part_name) <= REACH_M
+
+
+func _can_prompt_camp() -> bool:
+	return not _busy and GameState.camps_open.has(_moon()) and Camp.near(_moon(), walker.global_position)
+
+
 func _near(part_name: String) -> bool:
-	if distance_to(part_name) <= REACH_M:
+	if _in_reach(part_name):
 		return true
 	_toast(Shuttle.text("hub_too_far"))
 	return false
