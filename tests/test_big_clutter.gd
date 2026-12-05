@@ -102,6 +102,11 @@ func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	for rock: Vector2i in HillDressing.ROCKS:
 		_box(result, Vector2(rock), HillDressing.rock_half_m(rock), "hill rock")
 	_scene_colliders(result, world, Transform3D.IDENTITY)
+	# Runtime-built surface colliders (the scene is never in the tree here, so _ready does
+	# not run): HillDressing rocks are above; the Ford's deep-water blockers are these.
+	# Pit water and stone pieces are save state, which the BFS ignores (layout_density §2.3).
+	for block: Rect2 in Ford.blocks():
+		_box(result, block.get_center(), block.size * 0.5, "ford deep water")
 	# These authored footprints are also treated as obstacles for clear routes.
 	for fissure: Node3D in world.get_node("Fissures").get_children():
 		_box(result, _xz(fissure.position), Vector2.ONE * OreFissure.FOOTPRINT_HALF_M, str(fissure.name))
@@ -333,3 +338,18 @@ func test_clearing_dig_keeps_big_prop_hidden_while_stone_covers_it() -> String:
 	GameState.dug = saved_dug
 	GameState.stone_pieces = saved_stone
 	return result
+
+
+## Guards the BFS's obstacle list: every script that builds a surface StaticBody3D at
+## runtime must be one the BFS models (or save state it may ignore).
+func test_runtime_surface_colliders_are_all_modelled() -> String:
+	var known: Array[String] = ["big_scatter.gd", "ford.gd", "hill_dressing.gd", "pit_water_view.gd", "stone_pieces_view.gd"]
+	var farm: String = FileAccess.get_file_as_string(LandMeasure.SCENE_PATH)
+	var dir := DirAccess.open("res://scripts/world")
+	for file: String in dir.get_files():
+		if not file.ends_with(".gd") or known.has(file):
+			continue
+		var source: String = FileAccess.get_file_as_string("res://scripts/world/" + file)
+		if source.contains("StaticBody3D.new()") and farm.contains("res://scripts/world/" + file):
+			return "%s builds a surface collider the route BFS does not model" % file
+	return ""
