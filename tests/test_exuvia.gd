@@ -30,3 +30,13 @@ func test_exuvia_lingers_until_next_morning() -> String:
 	if next_morning:
 		return "The exuvia must be gone on the next morning."
 	return ""
+
+
+func test_molted_line_tells_the_player_to_click_the_tank() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.molt_stage = GameStateScript.MoltStage.MOLTED
+	var line: String = gs.molt_text()
+	gs.free()
+	if not line.begins_with("MOLTED") or not line.contains("click the tank"):
+		return "The molted line must tell the player to click the tank, got: " + line
+	return ""
