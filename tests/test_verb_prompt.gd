@@ -2,6 +2,9 @@ extends RefCounted
 ## The "[E] verb" prompt over the thing in reach: the right key and verb, hidden when
 ## nothing is in reach or a panel holds the screen, the glyph following the device.
 
+const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+
 
 func _root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
@@ -312,4 +315,101 @@ func test_on_foot_has_no_pad_prompt_and_the_terminal_comes_first() -> String:
 		return "On foot away from the rover and terminal there should be no prompt, got %s" % far
 	if near.is_empty() or near["verb"] != "Open terminal":
 		return "At the terminal the prompt should be Open terminal, got %s" % near
+	return ""
+
+
+# --- The dome: every clickable names its verb (slice 77) -------------------------------
+
+## Paths, from `root`, of the Clickables under `at` that would read the fallback "Use".
+func _reads_use(root: Node, at: Node) -> PackedStringArray:
+	var bad: PackedStringArray = []
+	for child: Node in at.get_children():
+		if child is Clickable and VerbPrompt.verb_of(child) == VerbPrompt.FALLBACK_VERB:
+			bad.append(str(root.get_path_to(child)))
+		bad.append_array(_reads_use(root, child))
+	return bad
+
+
+func _clickable_count(at: Node) -> int:
+	var count: int = 0
+	for child: Node in at.get_children():
+		if child is Clickable:
+			count += 1
+		count += _clickable_count(child)
+	return count
+
+
+## The whole dome, with what builds clickables later already there: the triple-point
+## cell, Odalys's mug, a keepsake on the shelf, and certificates and the lab-92 plaque
+## on the wall. No clickable may read "Use".
+func test_every_dome_clickable_names_a_verb() -> String:
+	var pid: String = GameState.local_player_id
+	var saved: Dictionary = {
+		"cell": GameState.prestige_cell_owned, "grace": GameState.audit_grace_used,
+		"mug": GameState.odalys_mug_sent, "own": GameState.player_quest_state.duplicate(true),
+		"picking": _root().physics_object_picking,
+	}
+	GameState.prestige_cell_owned = true
+	GameState.audit_grace_used = true
+	GameState.odalys_mug_sent = true
+	var own: Dictionary = (GameState.player_quest_state.get(pid, {}) as Dictionary).duplicate(true)
+	own["on_the_dot"] = {
+		"accepted": 1, "steps_done": ["on_time"], "base": {}, "shown": {}, "players": [pid], "done": 2, "carried": {},
+	}
+	GameState.player_quest_state[pid] = own
+	var dome: Node = DOME.instantiate()
+	_root().add_child(dome)
+	var bad: PackedStringArray = _reads_use(dome, dome)
+	var seen: int = _clickable_count(dome)
+	var shelf: KeepsakeShelf = dome.get_node("KeepsakeShelf") as KeepsakeShelf
+	var kept: int = shelf.shown_ids().size()
+	var cell: TriplePointCell = dome.get_node("TriplePointCell") as TriplePointCell
+	var cell_shown: bool = cell.is_shown()
+	# The wall's frames come from its farm: hand it one at lab level 92 with clean audits.
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	farm.lab_xp = farm.xp_for_level(92)
+	for day: int in [3, 5]:
+		farm.audit_log.append({"day": day, "lines": [], "total_fine": 0, "passed": true, "warning": false})
+	var wall: CertificateWall = dome.get_node("CertificateWall") as CertificateWall
+	wall.set_farm(farm)
+	wall.refresh()
+	var framed: int = wall.shown_certificates().size()
+	for path: String in _reads_use(dome, dome):
+		if not bad.has(path):
+			bad.append(path)
+	_root().remove_child(dome)
+	dome.free()
+	farm.free()
+	GameState.prestige_cell_owned = saved["cell"]
+	GameState.audit_grace_used = saved["grace"]
+	GameState.odalys_mug_sent = saved["mug"]
+	GameState.player_quest_state = saved["own"]
+	_root().physics_object_picking = saved["picking"]
+	Clickable.hovered = null
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	if seen == 0:
+		return "Test setup: the dome should have clickables"
+	if kept == 0:
+		return "Test setup: the shelf should hold the pocket watch"
+	if not cell_shown:
+		return "Test setup: the triple-point cell should be on its shelf"
+	if framed == 0:
+		return "Test setup: the wall should show certificates"
+	return "" if bad.is_empty() else "These dome clickables read \"%s\": %s" % [VerbPrompt.FALLBACK_VERB, ", ".join(bad)]
+
+
+func test_loom_and_fast_travel_consoles_name_their_verbs() -> String:
+	var loom := LoomConsole.new()
+	var travel := FastTravelConsole.new()
+	_root().add_child(loom)
+	_root().add_child(travel)
+	var loom_verb: String = VerbPrompt.verb_of(loom.click)
+	var travel_verb: String = VerbPrompt.verb_of(travel.click)
+	loom.free()
+	travel.free()
+	if loom_verb != LoomConsole.VERB or loom_verb == VerbPrompt.FALLBACK_VERB:
+		return "Loom console: expected \"%s\", got \"%s\"" % [LoomConsole.VERB, loom_verb]
+	if travel_verb != FastTravelConsole.VERB or travel_verb == VerbPrompt.FALLBACK_VERB:
+		return "Fast-travel console: expected \"%s\", got \"%s\"" % [FastTravelConsole.VERB, travel_verb]
 	return ""

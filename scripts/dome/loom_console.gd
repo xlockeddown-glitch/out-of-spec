@@ -5,6 +5,8 @@ extends Node3D
 signal clicked
 
 const HINT: String = "Loom console"
+## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt.
+const VERB: String = "Open Loom"
 
 var click: Clickable
 
@@ -36,7 +38,7 @@ func _ready() -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = HINT
-	click.verb = "Open Loom"
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.2, 1.6, 0.7)
