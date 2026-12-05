@@ -8388,7 +8388,7 @@ func molt_text() -> String:
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
 	if at == MoltStage.MOLTED:
-		return "MOLTED: optical silk spool ready"
+		return "MOLTED: optical silk spool ready, click the tank"
 	var stage: String = "PRE-MOLT" if at == MoltStage.PRE_MOLT else "MOLT"
 	return (stage + " PAUSED: " + pause_reason if pause_reason != ""
 		else "%s  %s %%" % [stage, SP811.number(progress * 100.0, 0)])
