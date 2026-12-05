@@ -162,11 +162,12 @@ func test_disable_reasons_and_focus() -> String:
 		CoopRovers._drivers.erase(field)
 		loom._refresh()
 	CoopRovers._drivers.clear()
+	var day_before_recall: float = GameClock.elapsed_days
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.0) + 0.001
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[field].disabled or not loom._status_labels[field].text.contains(TunnelRecall.text("closed_text"))):
 		problem = "The field rover should be disabled with the recall-closed reason."
-	GameClock.elapsed_days = 0.5
+	GameClock.elapsed_days = day_before_recall
 	SceneSwitcher._airlock_pending = true
 	loom._refresh()
 	if problem == "" and (not loom._drive_buttons[own].disabled or not loom._status_labels[own].text.contains("A scene change is in progress.")):
@@ -189,6 +190,7 @@ func test_disable_reasons_and_focus() -> String:
 	var saved_waits: bool = GameClock.morning_waits
 	CoopSession.players.assign([GameState.local_player_id, "loom_friend"])
 	GameClock.morning_waits = true
+	var day_before_all_off: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.99
 	loom.get_viewport().gui_release_focus()
 	loom.open()
@@ -197,7 +199,7 @@ func test_disable_reasons_and_focus() -> String:
 	var robots_focused: bool = loom._robots_button.has_focus()
 	CoopSession.players.assign(saved_players)
 	GameClock.morning_waits = saved_waits
-	GameClock.elapsed_days = 0.5
+	GameClock.elapsed_days = day_before_all_off
 	if problem == "" and not (listed and all_off and robots_focused):
 		problem = "Opening with every Drive and bench disabled should focus Program Robots."
 	SceneSwitcher._airlock_pending = false

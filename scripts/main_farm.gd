@@ -973,13 +973,13 @@ func _larder_crate_in_reach() -> bool:
 	return GameState.larder_harvest_waiting() and LarderWing.crate_near(GameState.standing_at(GameState.local_player_id))
 
 
-## Asks the host to hand over the crate. On a refusal the key still opens the terminal.
+## Asks the host to hand over the crate. A refusal shows its own line and stops there: it does not
+## fall through to the terminal's "too far" text.
 func _collect_larder_harvest() -> void:
 	var problem: String = str(await FarmCommands.request(&"larder_harvest"))
 	if not is_inside_tree() or problem == "":
 		return
 	_hud.push_log("LARDER: " + problem)
-	_open_shuttle_terminal()
 
 
 func _animal_in_reach() -> Dictionary:
