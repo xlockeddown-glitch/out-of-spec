@@ -3,6 +3,53 @@ extends RefCounted
 ## it is fast. The full 160 m and 240 m run is tools/measure_land.gd.
 
 const SMALL_HALF_M: int = 32
+const SCATTER_SEED: int = 0
+
+
+func test_scatter_counts_match_generated_props() -> String:
+	var counts: Dictionary = LandMeasure.scatter_counts(SCATTER_SEED)
+	var ids: Array = BiomeData.ids()
+	if counts.size() != ids.size():
+		return "counted %d biomes, expected %d" % [counts.size(), ids.size()]
+	var expected: Dictionary = {}
+	for id: Variant in ids:
+		if not counts.has(String(id)):
+			return "no count for biome %s" % String(id)
+		expected[String(id)] = {"small": 0, "big": 0}
+	var small_props: Array = SurfaceScatter.props(SCATTER_SEED)
+	var big_props: Array = BigScatter.props(SCATTER_SEED)
+	if small_props.is_empty() or big_props.is_empty():
+		return "seed %d made %d small and %d big props, expected both above 0" % [
+			SCATTER_SEED, small_props.size(), big_props.size()]
+	for prop: Dictionary in small_props:
+		expected[String(prop["biome"])]["small"] += 1
+	for prop: Dictionary in big_props:
+		expected[String(prop["biome"])]["big"] += 1
+	for biome: String in expected:
+		var tally: Dictionary = counts[biome]
+		if int(tally["small"]) != int(expected[biome]["small"]) or int(tally["big"]) != int(expected[biome]["big"]):
+			return "%s counted %s, expected %s" % [biome, str(tally), str(expected[biome])]
+	return ""
+
+
+func test_scatter_over_budget_flags_either_ceiling() -> String:
+	var counts: Dictionary = {
+		"small_over": {"small": 601, "big": 0},
+		"big_over": {"small": 0, "big": 41},
+		"at_budget": {"small": 600, "big": 40},
+	}
+	var over: Array[String] = LandMeasure.over_budget(counts)
+	if over.size() != 2 or "small_over" not in over or "big_over" not in over:
+		return "expected only small_over and big_over, got %s" % str(over)
+	return ""
+
+
+func test_scatter_is_within_budget() -> String:
+	var counts: Dictionary = LandMeasure.scatter_counts(SCATTER_SEED)
+	var over: Array[String] = LandMeasure.over_budget(counts)
+	if not over.is_empty():
+		return "seed %d exceeds the scatter budget in %s" % [SCATTER_SEED, str(over)]
+	return ""
 
 
 func test_rover_speed_is_read() -> String:
