@@ -57,6 +57,13 @@ func _check_loads(gs: Node, player_rover: String, footprint: Array[Vector2i], bl
 	if problem != "" or gs.parked_rover_transform(GameState.ROVER) != moved:
 		return "Loading the same old pose gave a different result: " + problem
 
+	problem = _check_height(gs, save, boulder_pose)
+	if problem != "":
+		return problem
+	problem = _check_blocked_destination(gs, save, destination, distance, blocked, footprint[0])
+	if problem != "":
+		return problem
+
 	FarmCommands.guest = true
 	problem = _expect_unchanged(gs, save, "guest")
 	FarmCommands.guest = false
@@ -75,6 +82,66 @@ func _check_loads(gs: Node, player_rover: String, footprint: Array[Vector2i], bl
 	poses[GameState.ROVER] = clear_pose
 	poses[player_rover] = clear_pose
 	return _expect_unchanged(gs, save, "clear poses")
+
+
+func _check_height(gs: Node, save: Dictionary, boulder_pose: Transform3D) -> String:
+	var poses: Dictionary = save["rover_transforms"]
+	var raised := Transform3D(boulder_pose.basis, boulder_pose.origin + Vector3(0.0, 0.5, 0.0))
+	poses[GameState.ROVER] = raised
+	var problem: String = gs.farm_from_dict(save)
+	poses[GameState.ROVER] = boulder_pose
+	if problem != "":
+		return problem
+	var moved: Transform3D = gs.parked_rover_transform(GameState.ROVER)
+	var dug: Dictionary[Vector2i, int] = {}
+	var old_at := Vector2(raised.origin.x, raised.origin.z)
+	var new_centre := Vector2(moved.origin.x, moved.origin.z)
+	var expected: float = raised.origin.y + Terrain.height(new_centre, dug) - Terrain.height(old_at, dug)
+	if not is_equal_approx(moved.origin.y, expected):
+		return "The nudge did not keep the rover's offset above the terrain"
+	return ""
+
+
+func _check_blocked_destination(gs: Node, save: Dictionary, first: Vector2i, first_distance: int, blocked: Dictionary[Vector2i, bool], start: Vector2i) -> String:
+	for scenario: String in ["pit", "stone"]:
+		save["dug"].clear()
+		save["stone_pieces"].clear()
+		if scenario == "pit":
+			save["dug"][first] = 1
+		else:
+			save["stone_pieces"][first] = StonePieces.CHANNEL
+		var problem: String = gs.farm_from_dict(save)
+		if problem != "":
+			save["dug"].clear()
+			save["stone_pieces"].clear()
+			return problem
+		var moved: Transform3D = gs.parked_rover_transform(GameState.ROVER)
+		var cell: Vector2i = Terrain.cell_at(Vector2(moved.origin.x, moved.origin.z))
+		save["dug"].clear()
+		save["stone_pieces"].clear()
+		if cell == first or cell == start or blocked.has(cell):
+			return "The nudge landed on a %s-blocked or occupied cell" % scenario
+		if (cell - start).length_squared() < first_distance:
+			return "The %s case picked a cell closer than the original nearest" % scenario
+	return ""
+
+
+func test_nearest_clear_cell_bounds_and_ties() -> String:
+	var edge: int = floori(float(Terrain.HALF_M) / Terrain.CELL_M)
+	var start := Vector2i(0, 0)
+	var all_blocked: Dictionary[Vector2i, bool] = {}
+	for z: int in range(-edge - 1, edge + 2):
+		for x: int in range(-edge - 1, edge + 2):
+			all_blocked[Vector2i(x, z)] = true
+	if SurfaceScatter.nearest_clear_cell(start, all_blocked) != start:
+		return "All-blocked surface did not fall back to the start cell"
+	var open: Dictionary[Vector2i, bool] = {}
+	var first: Vector2i = SurfaceScatter.nearest_clear_cell(start, open)
+	if first != SurfaceScatter.nearest_clear_cell(start, open):
+		return "Tie-breaking was not deterministic"
+	if first != Vector2i(0, -1):
+		return "Ties were not decided by ring and row order"
+	return ""
 
 
 func _expect_unchanged(gs: Node, save: Dictionary, scenario: String) -> String:
