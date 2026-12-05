@@ -126,6 +126,7 @@ func _on_stone_changed() -> void:
 ## Puts the rocks in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		LandmarkDressing.release_hover(child)
 		remove_child(child)
 		child.queue_free()
 	_rocks.clear()
@@ -215,6 +216,9 @@ func _seat(node: Node3D, rock: Vector4, dug: Dictionary[Vector2i, int]) -> void:
 	node.position.y = top - span
 
 
+# [PLACEHOLDER] Hover name for the crashed probe's mast.
+const PROBE_MAST_HINT: String = "Crashed probe mast"
+
 # [PLACEHOLDER] A tipped pod and one ring of split rocks around the pocket.
 const PROBE_MAST_HEIGHT_M: float = 9.5
 const PROBE_ROCK_OFFSETS: Array[Vector2] = [
@@ -259,6 +263,9 @@ func _build_landmarks() -> void:
 	glow.emission = glow.albedo_color
 	glow.emission_energy_multiplier = 0.75
 	cap.material_override = glow
+	var mast_bounds := AABB(Vector3(-0.325, 0.0, -0.325),
+		Vector3(0.65, PROBE_MAST_HEIGHT_M + 0.18, 0.65))
+	LandmarkDressing.add_hint(mast, PROBE_MAST_HINT, mast_bounds, pole.transform)
 	for i: int in PROBE_ROCK_OFFSETS.size():
 		var label: String = "SplitBoulder_%d" % i
 		var rock: Node3D = _landmarks.place(label, feet[label])

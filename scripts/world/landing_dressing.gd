@@ -240,6 +240,7 @@ static func slab_top(dug: Dictionary[Vector2i, int]) -> float:
 ## Puts the pad, the gantry and the terminal in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		LandmarkDressing.release_hover(child)
 		remove_child(child)
 		child.queue_free()
 	_lights.clear()
@@ -430,6 +431,9 @@ func slab_top_now() -> float:
 	return _slab.position.y + _slab_mesh.size.y * 0.5
 
 
+# [PLACEHOLDER] Shared hover name for the three scrap pieces.
+const SCRAPYARD_HINT: String = "Scrapyard"
+
 # [PLACEHOLDER] The approach is open down the middle. Cargo rows sit to the west,
 # away from the terminal and Larder delivery spot to the east.
 const TAXI_X_M: Array[float] = [-2.4, 2.4]
@@ -503,6 +507,17 @@ func _build_landmarks() -> void:
 						var scrap: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(1.35, 0.18, 0.7),
 							Vector3(float(i - 1) * 0.37, 0.09 + float(i) * 0.15, 0.0), RUST if i == 1 else STEEL)
 						scrap.rotation_degrees = Vector3(float(i) * 9.0, float(i) * 39.0, float(i) * 7.0)
+
+		if label.begins_with("Scrap"):
+			var height: float = 0.65
+			match label:
+				"ScrapCargo":
+					height = 1.1
+				"ScrapTank":
+					height = 1.6
+			var size := Vector3(foot.size.x, height, foot.size.y)
+			LandmarkDressing.add_hint(piece, SCRAPYARD_HINT,
+				AABB(Vector3(-size.x * 0.5, -0.1, -size.z * 0.5), size + Vector3.UP * 0.1))
 
 
 static func _cargo(piece: Node3D, tint: Color) -> void:

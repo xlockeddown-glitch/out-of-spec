@@ -19,7 +19,7 @@ func _footprints() -> Dictionary[StringName, Dictionary]:
 	}
 
 
-func test_landmarks_build_at_natural_height_without_collision() -> String:
+func test_landmarks_build_at_natural_height_without_blocking_collision() -> String:
 	var problem: String = _check_build()
 	_cleanup()
 	return problem
@@ -54,9 +54,14 @@ func _check_build() -> String:
 		var feet: Dictionary = feet_by_biome[biome]
 		if group.get_child_count() != feet.size():
 			return "%s landmark count differs from its footprints" % biome
-		for forbidden: String in ["CollisionObject3D", "CollisionShape3D", "Light3D"]:
-			if not group.find_children("*", forbidden, true, false).is_empty():
-				return "%s landmarks contain %s" % [biome, forbidden]
+		if not group.find_children("*", "Light3D", true, false).is_empty():
+			return "%s landmarks contain lights" % biome
+		for object: CollisionObject3D in group.find_children("*", "CollisionObject3D", true, false):
+			if not object is Clickable or object.collision_layer != 8 or object.collision_mask != 0:
+				return "%s landmarks contain a collider outside the hover layer" % biome
+		for shape: CollisionShape3D in group.find_children("*", "CollisionShape3D", true, false):
+			if not shape.get_parent() is Clickable:
+				return "%s landmarks contain a shape outside a Clickable" % biome
 		for label: String in feet:
 			var piece := group.get_node_or_null(label) as Node3D
 			var at: Vector2 = feet[label].get_center()
