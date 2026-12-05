@@ -420,9 +420,13 @@ func get_drift_band() -> DriftingSensor.Band:
 	return steering.get_observed_band()
 
 
+func speed_mps() -> float:
+	return absf(_speed_mps)
+
+
 ## True once the rover has braked to a standstill (the field cal pad needs it).
 func is_stopped() -> bool:
-	return absf(_speed_mps) < 0.05
+	return speed_mps() < 0.05
 
 
 ## "" if the rover is in this scene, or where it is.
