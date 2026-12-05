@@ -85,6 +85,28 @@ func test_ice_hub_connects_key_cells() -> String:
 	return ""
 
 
+func test_ice_hub_rover_footprint() -> String:
+	var grid: PackedStringArray = IceDepth.hub_grid()
+	for cell: Vector2i in [TunnelRock.cell_of(GameState.TUNNEL_START.origin), IceDepth.HATCH_CELL, IceDepth.CRATE_CELL,
+			IceDepth.POD_CELL, IceDepth.SIGN_CELL, Camp.cell(IceDepth.ZONE)]:
+		if not TunnelRock.holds_body_in(grid, Transform3D(Basis.IDENTITY, TunnelRock.at_in(grid, cell))):
+			return "A rover does not fit at Ice hub cell %s." % str(cell)
+	for cell: Vector2i in [Vector2i(7, 12), Vector2i(15, 14), Vector2i(17, 15)]:
+		if TunnelRock.holds_body_in(grid, Transform3D(Basis.IDENTITY, TunnelRock.at_in(grid, cell))):
+			return "A rover fits on an ice block at %s." % str(cell)
+	return ""
+
+
+func test_ice_hub_decor_on_floor() -> String:
+	var grid: PackedStringArray = IceDepth.hub_grid()
+	for pos: Vector3 in [Vector3(-1.5, 0.0, 20.5), Vector3(-7.5, 0.0, 19.5), Vector3(-1.5, 0.0, 14.0),
+			Vector3(4.6, 0.0, 19.2), Vector3(-6.2, 0.0, 15.4)]:
+		var cell: Vector2i = TunnelRock.cell_of(pos)
+		if grid[cell.y][cell.x] != ".":
+			return "Ice hub decor at %s sits on rock (cell %s)." % [str(pos), str(cell)]
+	return ""
+
+
 func test_ice_depth_one_layout_and_routing() -> String:
 	var layout: Dictionary = IceDepth.layout(1, 1, 0)
 	if layout["grid"] != DEPTH_ONE_GRID or ZoneDepth.grid_for(1, 1, 0, IceDepth.ZONE) != DEPTH_ONE_GRID:
