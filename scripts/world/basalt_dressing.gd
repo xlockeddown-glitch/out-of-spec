@@ -2,7 +2,8 @@ class_name BasaltDressing
 extends Node3D
 ## Steam vents on the Basalt Ridge (docs/design/biomes.md section 6, step 10): a few
 ## low dark rings that breathe a slow, thin puff. Scene dressing only: no collision,
-## nothing to click, nothing saved or sent, no light. Every machine builds the same
+## nothing to click, nothing saved or sent, no light nodes. Lane post caps glow
+## when the ridge opens (docs/design/layout_density.md section 3). Every machine builds the same
 ## vents from the same list. A vent keeps off roads, the plot, pads and signs, every
 ## way in (4 m), fissures, rocks, built things and the ridge's lamps, and sits on the
 ## ground as dug leaves it. Every number is a stand-in [PLACEHOLDER].
@@ -44,6 +45,10 @@ static var _plants_ready: bool = false
 var _landmarks: LandmarkDressing
 
 var _vents: Array[Node3D] = []
+var _lane_caps: Array[MeshInstance3D] = []
+var _lane_unlit_material: StandardMaterial3D
+var _lane_lit_material: StandardMaterial3D
+var _lane_lit: bool = false
 
 
 ## The vents that pass the clearance rules, in list order. Worked out once.
@@ -110,6 +115,30 @@ func _ready() -> void:
 	cover(GameState.stone_pieces)
 	GameState.terrain_changed.connect(_on_terrain_changed)
 	GameState.stone_changed.connect(_on_stone_changed)
+	GameState.lab_xp_changed.connect(refresh)
+	GameState.audit_completed.connect(_on_audit_completed)
+	GameState.farm_loaded.connect(refresh)
+
+
+func _on_audit_completed(_report: Dictionary) -> void:
+	refresh()
+
+
+## Lights the lane caps when the Basalt Ridge is open.
+func refresh() -> void:
+	_lane_lit = BiomeData.is_open(&"basalt_ridge", GameState.lab_level(), GameState.audit_log.size())
+	for cap: MeshInstance3D in _lane_caps:
+		cap.material_override = _lane_lit_material if _lane_lit else _lane_unlit_material
+
+
+## Whether the lane caps are glowing.
+func is_lane_lit() -> bool:
+	return _lane_lit
+
+
+## How many lane caps there are.
+func lane_cap_count() -> int:
+	return _lane_caps.size()
 
 
 func _on_terrain_changed() -> void:
@@ -308,6 +337,16 @@ static func _lane_marker_clear(foot: Rect2, points: Array, half: float) -> bool:
 
 
 func _build_landmarks() -> void:
+	_lane_caps.clear()
+	if _lane_unlit_material == null:
+		# Lane cap colours and glow strength [PLACEHOLDER].
+		_lane_unlit_material = StandardMaterial3D.new()
+		_lane_unlit_material.albedo_color = Color(0.32, 0.21, 0.10)
+		_lane_lit_material = StandardMaterial3D.new()
+		_lane_lit_material.albedo_color = Color(0.92, 0.62, 0.27)
+		_lane_lit_material.emission_enabled = true
+		_lane_lit_material.emission = Color(1.0, 0.7, 0.3)
+		_lane_lit_material.emission_energy_multiplier = 2.0
 	_landmarks = LandmarkDressing.new()
 	_landmarks.name = "Landmarks"
 	add_child(_landmarks)
@@ -316,11 +355,14 @@ func _build_landmarks() -> void:
 		var piece: Node3D = _landmarks.place(label, feet[label])
 		if label == "CooledFlow":
 			_flow_surface(piece)
-		else:
+		elif label.begins_with("LaneMarker_"):
 			LandmarkDressing.primitive(piece, "box", Vector3(0.23, 0.55, 0.23),
 				Vector3.UP * 0.21, Color(0.27, 0.28, 0.32))
-			LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
-				Vector3.UP * 0.52, Color(0.92, 0.62, 0.27))
+			var cap: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
+				Vector3.UP * 0.52, _lane_unlit_material.albedo_color)
+			cap.name = "Cap"
+			_lane_caps.append(cap)
+	refresh()
 
 
 
