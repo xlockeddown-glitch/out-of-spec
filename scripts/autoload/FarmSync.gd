@@ -27,6 +27,7 @@ const SHOWN_BY: Dictionary = {
 	&"prestige_changed": ["prestige_cell_owned"],
 	&"belt_weigh_changed": ["belt_weigh_day"],
 	&"floaters_changed": ["floaters_today"],
+	&"debris_judged_changed": ["_debris_judged"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],
@@ -156,6 +157,8 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	if got.has("problem"):
 		return got["problem"]
 	var before: Dictionary = farm.farm_to_dict()
+	# Compare the guest's live table even if a clock packet already advanced its day.
+	before["_debris_judged"] = farm.get("_debris_judged")
 	var levels: Dictionary = _levels(farm)
 	# What this player will plant next is their own.
 	for field: String in OWN:
