@@ -179,11 +179,15 @@ func reset_biome_crossing(rover_id: String) -> void:
 
 ## The host posts from local motion and accepted guest poses.
 func _sample_biome(rover_id: String, at: Vector3, speed_mps: float) -> void:
-	if _is_guest() or rover_id == farm.TUNNEL_ROVER or not farm.has_method("post_phone"):
+	if _is_guest() or not farm.has_method("post_phone"):
+		return
+	# Only surface rovers: farm.rover_transforms never holds TUNNEL_ROVER (the zone rover),
+	# and a rover that is away (lent to a zone trip) is not on the surface map.
+	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
 		return
 	if not _biome_crossings.has(rover_id):
 		_biome_crossings[rover_id] = BiomeCrossing.new()
-	var line: String = _biome_crossings[rover_id].sample(Vector2(at.x, at.z), speed_mps != 0.0)
+	var line: String = _biome_crossings[rover_id].sample(Vector2(at.x, at.z), absf(speed_mps) > BiomeCrossing.MOVING_MPS)
 	if not line.is_empty():
 		farm.post_phone(line)
 
@@ -378,10 +382,11 @@ func _forget() -> void:
 			known.erase(only)
 		else:
 			known.clear()
-	if not (only is String and only != ""):
+	if only is String and only != "":
+		_biome_crossings.erase(only)
+	else:
 		_last_autopilot_ms = -1
-		for crossing: BiomeCrossing in _biome_crossings.values():
-			crossing.reset()
+		_biome_crossings.clear()
 
 
 func _may_drive(rover_id: String) -> bool:

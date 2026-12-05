@@ -50,8 +50,8 @@ func test_boundary_jitter_posts_only_once() -> String:
 
 func test_teleport_reseeds_silently() -> String:
 	var crossing: BiomeCrossing = _boundary()
-	crossing.sample(Vector2(-5, 0))
-	var lines: Array[String] = _drive(crossing, Vector2(1, 0), Vector2(7, 0))
+	crossing.sample(Vector2(-30, 0))
+	var lines: Array[String] = _drive(crossing, Vector2(5, 0), Vector2(9, 0))
 	return "" if lines.is_empty() else "Teleport produced %s" % [lines]
 
 
@@ -62,11 +62,48 @@ func test_returning_to_the_farm_posts_its_name() -> String:
 	return "" if lines == [expected] else "Expected '%s', got %s" % [expected, lines]
 
 
-func test_same_biome_does_not_repeat_after_silent_relocation() -> String:
+func test_same_biome_does_not_repeat_while_inside_it() -> String:
 	var crossing: BiomeCrossing = _boundary()
 	var lines: Array[String] = _drive(crossing, Vector2(-1, 0), Vector2(4, 0))
-	lines.append_array(_drive(crossing, Vector2(-2, 0), Vector2(4, 0)))
+	lines.append_array(_drive(crossing, Vector2(4, 0), Vector2(8, 0)))
 	return "" if lines == ["Entering Frost Flats."] else "Expected one crossing line, got %s" % [lines]
+
+
+func test_reset_clears_so_re_entering_posts_again() -> String:
+	var crossing: BiomeCrossing = _boundary()
+	var lines: Array[String] = _drive(crossing, Vector2(-1, 0), Vector2(4, 0))
+	crossing.reset()
+	crossing.sample(Vector2(-2, 0))
+	lines.append_array(_drive(crossing, Vector2(-2, 0), Vector2(4, 0)))
+	return "" if lines == ["Entering Frost Flats.", "Entering Frost Flats."] else "Expected two crossing lines, got %s" % [lines]
+
+
+func test_stopping_inside_the_hold_window_then_resuming_still_posts() -> String:
+	var crossing: BiomeCrossing = _boundary()
+	var lines: Array[String] = _drive(crossing, Vector2(-1, 0), Vector2(2, 0))
+	if not crossing.sample(Vector2(2.5, 0), false).is_empty():
+		return "A stopped rover posted"
+	lines.append(crossing.sample(Vector2(3.0, 0)))
+	return "" if lines == ["Entering Frost Flats."] else "The crossing was lost after a stop: %s" % [lines]
+
+
+func test_fast_steps_under_the_jump_limit_still_post() -> String:
+	var crossing: BiomeCrossing = _boundary()
+	crossing.sample(Vector2(-6, 0))
+	var lines: Array[String] = []
+	for x: float in [0.0, 6.0, 8.0]:
+		var line: String = crossing.sample(Vector2(x, 0))
+		if not line.is_empty():
+			lines.append(line)
+	return "" if lines == ["Entering Frost Flats."] else "Fast driving produced %s" % [lines]
+
+
+func test_a_parked_sample_never_reseeds() -> String:
+	var crossing: BiomeCrossing = _boundary()
+	crossing.sample(Vector2(-1, 0))
+	crossing.sample(Vector2(1, 0), false)
+	var lines: Array[String] = _drive(crossing, Vector2(1, 0), Vector2(5, 0))
+	return "" if lines == ["Entering Frost Flats."] else "A parked sample reseeded: %s" % [lines]
 
 
 func test_unnamed_biome_is_silent() -> String:
