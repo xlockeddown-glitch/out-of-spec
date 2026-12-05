@@ -141,5 +141,29 @@ func test_caverns_connectivity_guard_rejects_broken_grids() -> String:
 	return ""
 
 
+func test_caverns_are_used_on_every_sample_never_the_fallback() -> String:
+	for seed_val: int in SEEDS:
+		for day: int in DAYS:
+			var grid: PackedStringArray = IceDepth.layout(seed_val, IceDepth.DEEP_DEPTH, day)["grid"]
+			var rock: int = 0
+			for y: int in range(5, 15):
+				for x: int in range(6, 18):
+					if grid[y][x] == "#":
+						rock += 1
+			if rock > 6:
+				return "Depth 2 central cavern has %d rock cells (fallback?) for seed %d day %d." % [rock, seed_val, day]
+	return ""
+
+
+func test_caverns_guard_rejects_an_isolated_floor_pocket() -> String:
+	var data: Dictionary = IceDepth.layout(424242, IceDepth.DEEP_DEPTH, 1)
+	var pocket: PackedStringArray = data["grid"].duplicate()
+	pocket[0] = "#.#" + pocket[0].substr(3)
+	var kept: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+	if IceDepth._caverns_connected(pocket, kept, data["finds"]):
+		return "_caverns_connected accepted a floor pocket cut off from the start."
+	return ""
+
+
 func test_protocol_is_85() -> String:
 	return "" if CoopSession.PROTOCOL == 85 else "Expected CoopSession.PROTOCOL == 85, got %d." % CoopSession.PROTOCOL

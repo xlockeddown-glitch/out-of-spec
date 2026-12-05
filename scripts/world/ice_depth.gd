@@ -193,12 +193,17 @@ static func _carve_caverns(cells: Array, base: int) -> void:
 	var keep_floor: Array[Vector2i] = []
 	for room: Rect2i in DEEP_ROOMS:
 		keep_floor.append(room.get_center())
+	keep_floor.append(ZoneDepth.START_CELL)
+	keep_floor.append(ZoneDepth.UP_CELL)
+	for ly: int in range(LANDING.position.y, LANDING.end.y):
+		for lx: int in range(LANDING.position.x, LANDING.end.x):
+			keep_floor.append(Vector2i(lx, ly))
 	var pre_grid: PackedStringArray = _join(cells)
 	var options: Array[Vector2i] = ZoneDepth._floor_cells(pre_grid, Rect2i(3, 3, 18, 12))
 	var placed: Array[Vector2i] = []
 	var columns: int = 4 + ZoneDepth.draw(base, 40, 3)
 	for i: int in columns:
-		var free: Array[Vector2i] = []
+		var open_cells: Array[Vector2i] = []
 		for cell: Vector2i in options:
 			if cell in keep_floor:
 				continue
@@ -208,10 +213,10 @@ static func _carve_caverns(cells: Array, base: int) -> void:
 					clear = false
 					break
 			if clear:
-				free.append(cell)
-		if free.is_empty():
+				open_cells.append(cell)
+		if open_cells.is_empty():
 			break
-		var pick: Vector2i = free[ZoneDepth.draw(base, 41 + i, free.size())]
+		var pick: Vector2i = open_cells[ZoneDepth.draw(base, 41 + i, open_cells.size())]
 		placed.append(pick)
 		cells[pick.y][pick.x] = "#"
 
