@@ -114,6 +114,8 @@ static func grid() -> PackedStringArray:
 		return AquiferDepth.hub_grid()
 	if ZoneDepth.local_zone == MineDepth.ZONE:
 		return MineDepth.hub_grid()
+	if ZoneDepth.local_zone == IceDepth.ZONE:
+		return IceDepth.hub_grid()
 	if ZoneDepth.local_zone == VallesDepth.ZONE:
 		return VallesDepth.hub_grid()
 	if ZoneDepth.local_zone == OlympusDepth.ZONE:

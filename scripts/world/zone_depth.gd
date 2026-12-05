@@ -448,6 +448,8 @@ static func grid_for(depth: int, world_seed: int, day: int, zone: String = ZONE)
 		return PolarDepth.hub_grid()
 	if zone == MineDepth.ZONE:
 		return MineDepth.hub_grid()
+	if zone == IceDepth.ZONE:
+		return IceDepth.hub_grid()
 	return AquiferDepth.hub_grid() if zone == AquiferDepth.ZONE else TunnelRock.MAP
 
 

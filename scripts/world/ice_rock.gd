@@ -3,8 +3,7 @@ extends TunnelRock
 ## The Ice Caves' rock: TunnelRock, but it follows the caves' depth (TunnelRock's own
 ## _enter_tree is not edited, so this replaces it, with no super) and overrides the
 ## scene's rock, arch, and floor materials for a glossy layered polar-ice look.
-## The hub is the Lava hub's grid for now [PLACEHOLDER]; a hub grid of the caves' own
-## is a later PR.
+## IceDepth supplies the hall grid and each depth layout.
 
 
 func _enter_tree() -> void:
@@ -56,7 +55,7 @@ func _apply_ice_rock_look() -> void:
 				var floor_col: Color = IceLook.FROST_WHITE if (h % 5 == 0) else (IceLook.ICE_PALE if (h % 2 == 0) else IceLook.ICE_BLUE)
 				mm.set_instance_color(i, base_col.lerp(floor_col, 0.36 + frac * 0.22))
 
-	# Replace hub magma pool visual with deep glacial cyan ice (no orange lava in the ice caves).
+	# Give any magma tiles a deep glacial cyan ice look.
 	var magma: MultiMeshInstance3D = get_node_or_null("Magma") as MultiMeshInstance3D
 	if magma != null and magma.multimesh != null:
 		var magma_mm: MultiMesh = magma.multimesh

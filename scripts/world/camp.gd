@@ -13,7 +13,7 @@ const CELLS: Dictionary[String, Vector2i] = {
 	# The Aquifer's hub is a stem and one room with a pool: the camp sits in the room's
 	# south west corner, two cells from the pool, off the hatch, lift, crate and sign [PLACEHOLDER].
 	"flooded_aquifer": Vector2i(9, 12),
-	# The Ice Caves' hub is the Lava hub's map: the same east chamber as the Lava camp [PLACEHOLDER].
+	# The east side of the Ice Caves' hall [PLACEHOLDER].
 	"ice_caves": Vector2i(16, 12),
 }
 ## A moon's camp spot, on its hub's deck (x, y, z) [PLACEHOLDER]: Deimos' expedition camp

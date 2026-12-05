@@ -74,20 +74,35 @@ const DEEP_REWARDS: Dictionary = {
 
 # --- The hub --------------------------------------------------------------------
 
+static var _hub: PackedStringArray
+
+
+## The ramp approach, landing and open ice hall [PLACEHOLDER].
+static func hub_grid() -> PackedStringArray:
+	if _hub.is_empty():
+		var cells: Array = _blank_cells()
+		for area: Rect2i in [Rect2i(10, 18, 3, 3), Rect2i(6, 16, 10, 3),
+				Rect2i(4, 11, 15, 6), Rect2i(7, 10, 10, 2)]:
+			_carve(cells, area)
+		for block: Vector2i in [Vector2i(7, 12), Vector2i(15, 14), Vector2i(17, 15)]:
+			cells[block.y][block.x] = "#"
+		_hub = _join(cells)
+	return _hub
+
 static func hatch_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, HATCH_CELL)
+	return TunnelRock.at_in(hub_grid(), HATCH_CELL)
 
 
 static func crate_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, CRATE_CELL)
+	return TunnelRock.at_in(hub_grid(), CRATE_CELL)
 
 
 static func sign_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, SIGN_CELL)
+	return TunnelRock.at_in(hub_grid(), SIGN_CELL)
 
 
 static func pod_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, POD_CELL)
+	return TunnelRock.at_in(hub_grid(), POD_CELL)
 
 
 static func near_pod(at: Vector3) -> bool:
