@@ -39,7 +39,7 @@ extends RefCounted
 ## The four underground zones (this slice):
 ##   zone_props(zone_id, depth, world_seed, day, layout_data = {}) -> Array[Dictionary]
 ##   zone_keep_clear(zone_id, depth, layout_data, world_seed, day) -> Dictionary[Vector2i, bool]
-## zone_props answers [] for any zone not in ZONES (the moons are slice 96's).
+## zone_props answers [] for any zone not in ZONES.
 
 ## The zones wired in ZoneScatter (slice 93: four underground; slice 96: moons & far sites).
 const ZONES: Array[String] = [
@@ -341,6 +341,8 @@ static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, l
 	if not zone_id in ZONES or depth == 1 or depth < 0 or depth > ZoneDepth.max_depth_of(zone_id):
 		return out
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
+		if depth != 0:
+			return out
 		var moon_keep: Dictionary[Vector2i, bool] = zone_keep_clear(zone_id, 0, {}, world_seed, 0)
 		return props(zone_id, 0, moon_cells(), moon_keep, stream_seed(world_seed, zone_id, 0, 0))
 	var data: Dictionary = {}
@@ -382,7 +384,17 @@ static func _add_moon_circle(into: Array[Vector2i], center: Vector2, radius_m: f
 		for x: int in MOON_GRID_SIZE.x:
 			var wx: float = (float(x) - (MOON_GRID_SIZE.x - 1) * 0.5) * CELL_M
 			var wz: float = (float(y) - (MOON_GRID_SIZE.y - 1) * 0.5) * CELL_M
-			if Vector2(wx - center.x, wz - center.y).length() <= radius_m:
+			if Vector2(wx - center.x, wz - center.y).length() <= radius_m + CELL_M * 0.7071:
+				into.append(Vector2i(x, y))
+
+
+## The cells of the depth grid (GRID_SIZE) whose footprint a circle of `radius_m` reaches.
+static func _add_grid_circle(into: Array[Vector2i], center: Vector3, radius_m: float) -> void:
+	for y: int in GRID_SIZE.y:
+		for x: int in GRID_SIZE.x:
+			var wx: float = (float(x) - (GRID_SIZE.x - 1) * 0.5) * CELL_M
+			var wz: float = (float(y) - (GRID_SIZE.y - 1) * 0.5) * CELL_M
+			if Vector2(wx - center.x, wz - center.z).length() <= radius_m + CELL_M * 0.7071:
 				into.append(Vector2i(x, y))
 
 
@@ -391,7 +403,7 @@ static func _add_moon_rect(into: Array[Vector2i], min_xz: Vector2, max_xz: Vecto
 		for x: int in MOON_GRID_SIZE.x:
 			var wx: float = (float(x) - (MOON_GRID_SIZE.x - 1) * 0.5) * CELL_M
 			var wz: float = (float(y) - (MOON_GRID_SIZE.y - 1) * 0.5) * CELL_M
-			if wx >= min_xz.x and wx <= max_xz.x and wz >= min_xz.y and wz <= max_xz.y:
+			if wx >= min_xz.x - CELL_M * 0.5 and wx <= max_xz.x + CELL_M * 0.5 and wz >= min_xz.y - CELL_M * 0.5 and wz <= max_xz.y + CELL_M * 0.5:
 				into.append(Vector2i(x, y))
 
 
@@ -461,11 +473,23 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			plain.append_array(ICE_HUB_DECOR)
 		elif zone_id == VallesDepth.ZONE:
 			fixtures.append(VallesDepth.SIGN_CELL)
+			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
+			# rack by the sign and the post pair at the hatch.
+			for talus_x: float in [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]:
+				_add_grid_circle(plain, Vector3(talus_x, 0.0, -17.0), 2.5)
+				_add_grid_circle(plain, Vector3(talus_x + 2.5, 0.0, 2.3), 2.0)
+			var valles_sign: Vector3 = VallesDepth.sign_position()
+			_add_grid_circle(plain, Vector3(valles_sign.x + 3.0, 0.0, valles_sign.z), 1.5)
+			var valles_hatch: Vector3 = VallesDepth.hatch_position()
+			_add_grid_circle(plain, Vector3(valles_hatch.x, 0.0, valles_hatch.z - 1.6), 2.5)
 		elif zone_id == OlympusDepth.ZONE:
 			fixtures.append(OlympusDepth.SIGN_CELL)
 			fixtures.append(OlympusDepth.HUB_SKYLIGHT_CELL)
 			for entry: Array in OlympusHub.BLOCKS:
-				fixtures.append(entry[0])
+				var block_cell: Vector2i = entry[0]
+				var block_size: Vector3 = entry[1]
+				fixtures.append(block_cell)
+				_add_grid_circle(plain, Vector3((block_cell.x - (GRID_SIZE.x - 1) * 0.5) * CELL_M, 0.0, (block_cell.y - (GRID_SIZE.y - 1) * 0.5) * CELL_M), maxf(block_size.x, block_size.z) * 0.5)
 	else:
 		var start: Variant = layout_data.get("start")
 		if start is Vector2i:

@@ -47,6 +47,8 @@ func _list(zone: String, depth: int, seed_value: int, day: int) -> Array[Diction
 
 func _depths(zone: String) -> Array[int]:
 	var out: Array[int] = [0]
+	if zone in MOON_ZONES:
+		return out  # the moons' deck hubs only: their depths are other scenes, not wired
 	for depth: int in range(2, ZoneDepth.max_depth_of(zone) + 1):
 		out.append(depth)
 	return out
@@ -259,6 +261,18 @@ func test_kinds_and_grades_follow_the_data() -> String:
 	var valles_grades: Dictionary[Vector2i, int] = ZoneScatter.area_grades(VallesDepth.ZONE, 0, VallesDepth.hub_grid())
 	if not 4 in valles_grades.values():
 		return "Valles hub has no grade 4 wall_foot area"
+	return ""
+
+
+func test_moon_depths_get_none_and_cells_round_trip() -> String:
+	for zone: String in MOON_ZONES:
+		for depth: int in [2, 3]:
+			if not ZoneScatter.zone_props(zone, depth, 7, 0).is_empty():
+				return "%s depth %d got the hub's scatter" % [zone, depth]
+	for cell: Vector2i in ZoneScatter.moon_cells():
+		var at: Vector3 = ZoneScatter.world_position({"at": Vector2(cell.x, cell.y)}, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
+		if ZoneScatter.moon_cell_of(at) != cell:
+			return "moon cell %s does not round-trip (%s)" % [cell, at]
 	return ""
 
 
