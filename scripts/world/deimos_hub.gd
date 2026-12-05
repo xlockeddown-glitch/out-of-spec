@@ -24,6 +24,7 @@ const DEIMOS_SPOTS: Dictionary[String, Vector3] = {
 	"Pod": Vector3(16.0, 0.0, -2.5),
 }
 
+const VERB_OPEN: String = "Open" # [PLACEHOLDER]
 const CACHE_OPENED_TEXT: String = "The crate is open. Something warm inside."
 ## Hatch down to Deimos depth 1 ("Deep stores"), clear of the camp, cache, pod, and shuttle pad [PLACEHOLDER].
 const DEEP_HATCH_AT := Vector3(15.0, 0.0, 6.0)
@@ -159,10 +160,11 @@ func _build_world() -> void:
 	cache_click.clicked.connect(_on_cache)
 	pod_click.inspected.connect(_toast)
 	GameState.deimos_cache_changed.connect(_refresh_cache)
+	GameState.quests_changed.connect(_refresh_cache)
 	_refresh_cache()
 	# The expedition camp (Camp.MOON_SPOTS): the camp props show once a quest opens it.
 	add_child(CampProps.new(DEIMOS))
-	camp_click = _clickable(Clickable.new(), Camp.position(DEIMOS) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "")
+	camp_click = _clickable(Clickable.new(), Camp.position(DEIMOS) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "", VERB_CAMP, _can_prompt_camp)
 	camp_click.name = "CampClick"
 	camp_click.clicked.connect(_on_camp)
 	GameState.camps_changed.connect(_refresh_camp_hint)
@@ -184,15 +186,21 @@ func _make_deep_hatch() -> Clickable:
 	add_child(_part("DeepHatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.DEIMOS_CRATER))
 	add_child(_drum("DeepHatchCollar", at + Vector3(0.0, 0.10, 0.0), 0.72, 0.12, MoonLook.DEIMOS_HAB_SKIRT, 12))
 	add_child(_label("DEEP STORES", at + Vector3(0.0, 0.95, 0.0), 28, MoonLook.SCREEN_GLOW))
-	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.35, 0.0), Vector3(2.6, 0.9, 2.6), DeimosDepth.HUB_HATCH_HINT)
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.35, 0.0), Vector3(2.6, 0.9, 2.6), DeimosDepth.HUB_HATCH_HINT, VERB_DOWN,
+		func() -> bool: return not _entering_deep and _near_deep_hatch() and GameState.lab_gate_open(DeimosDepth.DEEP_GATE))
 	click.name = "DeepHatch"
 	return click
+
+
+func _near_deep_hatch() -> bool:
+	var offset: Vector3 = walker.global_position - DEEP_HATCH_AT
+	return Vector2(offset.x, offset.z).length() <= REACH_M
 
 
 func _on_deep_hatch() -> void:
 	if _leaving or _entering_deep:
 		return
-	if Vector2(walker.global_position.x - DEEP_HATCH_AT.x, walker.global_position.z - DEEP_HATCH_AT.z).length() > REACH_M:
+	if not _near_deep_hatch():
 		_toast(Shuttle.text("hub_too_far"))
 		return
 	_entering_deep = true
@@ -235,8 +243,10 @@ func _refresh_camp_hint() -> void:
 		return
 	_hint_asleep = CoopBeds.in_bed.has(GameState.local_player_id)
 	if not GameState.camps_open.has(DEIMOS):
+		camp_click.verb = VERB_CAMP
 		camp_click.hint = Shuttle.text("camp_shut_hint")
 	else:
+		camp_click.verb = VERB_GET_UP if _hint_asleep else VERB_SLEEP
 		camp_click.hint = Shuttle.text("camp_hint_up" if _hint_asleep else "camp_hint")
 
 
@@ -315,8 +325,12 @@ func _make_cache() -> Inspectable:
 		elif part.position.z > 0.4:
 			_cache_trim_lock = part
 	var click: Inspectable = get_node("CacheSign") as Inspectable
-	_clickable(click, at + Vector3(0.0, 0.9, 0.0), Vector3(3.2, 2.0, 2.4), "")
+	_clickable(click, at + Vector3(0.0, 0.9, 0.0), Vector3(3.2, 2.0, 2.4), "", VERB_LOOK, _can_prompt_cache)
 	return click
+
+
+func _can_prompt_cache() -> bool:
+	return not _busy and _in_reach("Cache")
 
 
 ## Updates the cache's shut/opened look and hover hint for today's state and label.
@@ -334,6 +348,7 @@ func _refresh_cache() -> void:
 		_cache_open_group.visible = opened
 	if cache_click == null:
 		return
+	cache_click.verb = VERB_OPEN if not opened and GameState.has_kestrel_proof(GameState.local_player_id) else VERB_LOOK
 	var mislabeled: bool = GameState.is_deimos_cache_mislabeled(day)
 	if opened:
 		cache_click.hint = "Smuggler Cache (wrong label, opened today)" if mislabeled else "Smuggler Cache (opened today)"
@@ -369,5 +384,5 @@ func _make_pod() -> Inspectable:
 	add_child(_part("PodWarmth", at + Vector3(0.0, 0.1, 1.5), Vector3(1.2, 0.1, 0.5), MoonLook.WINDOW_GLOW))
 	MoonLook.add_pod_detail(self, at)
 	var click: Inspectable = get_node("PodSign") as Inspectable
-	_clickable(click, at + Vector3(0.0, 0.9, 0.5), Vector3(2.4, 1.8, 3.4), "")
+	_clickable(click, at + Vector3(0.0, 0.9, 0.5), Vector3(2.4, 1.8, 3.4), "", VERB_LOOK)
 	return click

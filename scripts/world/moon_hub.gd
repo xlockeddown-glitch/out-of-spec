@@ -8,6 +8,8 @@ const SHELTER_HALF := Vector2(2.5, 2.0)
 const ICE := Color(0.67, 0.81, 0.88)
 const ICE_PLATE := Color(0.39, 0.57, 0.66)
 
+const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
+
 var shelter_click: Clickable
 
 
@@ -40,7 +42,7 @@ func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
 	add_child(_part("DepthHatch", hatch_at, hatch_size, HAB, true))
-	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("moon_depth_hatch"))
+	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("moon_depth_hatch"), VERB_DOWN, _can_prompt_hatch)
 	hatch_click.clicked.connect(_on_hatch)
 
 
@@ -54,12 +56,13 @@ func _build_shop() -> void:
 		var id: String = ids[i]
 		var spot: Vector3 = at + Vector3(-1.8 + 1.8 * float(i), 1.3, 0.0)
 		add_child(_part("Shop_%s" % id, spot, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM))
-		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id))
+		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id), VERB_TRADE, _can_prompt_shop.bind(id))
 		click.clicked.connect(_on_shop.bind(id))
 		_shop_clicks[id] = click
 	var heater_at: Vector3 = at + Vector3(1.8, 1.3, 0.0)
 	add_child(_part("Shop_heater", heater_at, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM))
-	var heater: Clickable = _clickable(Clickable.new(), heater_at, Vector3(1.2, 1.0, 1.2), Shuttle.text("moon_heater_hint") % SP811.integer(IceDepth.HEATER_COST_CREDITS))
+	var heater: Clickable = _clickable(Clickable.new(), heater_at, Vector3(1.2, 1.0, 1.2), Shuttle.text("moon_heater_hint") % SP811.integer(IceDepth.HEATER_COST_CREDITS), VERB_TRADE,
+		func() -> bool: return not _busy and _in_reach("Shop") and MoonDepth.heater_problem(0, GameState.credits).is_empty())
 	heater.clicked.connect(_on_heater)
 	GameState.loadouts_changed.connect(_refresh_shop)
 
@@ -110,7 +113,7 @@ func _build_hab() -> void:
 	add_child(_part("ShelterEast", SHELTER_AT + Vector3(2.7, 1.5, 0), Vector3(0.4, 3, 4.4), HAB, true))
 	add_child(_part("ShelterLintel", SHELTER_AT + Vector3(0, 3.1, 2.2), Vector3(5.8, 0.2, 0.6), ICE_PLATE))
 	add_child(_label(Shuttle.text("moon_shelter_label"), SHELTER_AT + Vector3(0, 3.5, 2.3), 32, MoonLook.SCREEN_GLOW))
-	shelter_click = _clickable(Clickable.new(), SHELTER_AT + Vector3(0, 0.1, 0), Vector3(5, 0.2, 4), Shuttle.text("moon_shelter_hint"))
+	shelter_click = _clickable(Clickable.new(), SHELTER_AT + Vector3(0, 0.1, 0), Vector3(5, 0.2, 4), Shuttle.text("moon_shelter_hint"), VERB_CHECK_DOSE, _can_prompt_shelter)
 	shelter_click.name = "Shelter"
 	shelter_click.clicked.connect(_on_shelter)
 
@@ -121,11 +124,19 @@ func shelter_reading() -> float:
 	return DoseRules.reading(state, now, 0, true)
 
 
+func _in_shelter() -> bool:
+	var offset: Vector3 = walker.global_position - SHELTER_AT
+	return absf(offset.x) <= SHELTER_HALF.x and absf(offset.z) <= SHELTER_HALF.y
+
+
+func _can_prompt_shelter() -> bool:
+	return not _busy and _in_shelter()
+
+
 func _on_shelter() -> void:
 	if _busy:
 		return
-	var offset: Vector3 = walker.global_position - SHELTER_AT
-	if absf(offset.x) > SHELTER_HALF.x or absf(offset.z) > SHELTER_HALF.y:
+	if not _in_shelter():
 		_toast(Shuttle.text("moon_shelter_hint"))
 		return
 	var dose: float = shelter_reading()
