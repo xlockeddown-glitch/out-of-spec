@@ -109,6 +109,9 @@ func _strip(extra: int) -> Array[Vector2i]:
 						break
 					built[next] = StonePieces.PAD
 				elif over < 0 and why == "too steep":
+					# Steepness must be its only problem (not a big prop, say).
+					if StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug) != "Too steep to level.":
+						break
 					over = i
 				elif over < 0:
 					break
