@@ -102,10 +102,19 @@ func _tree() -> SceneTree:
 
 ## Presses like a click: the handler awaits FarmCommands.request, so two frames
 ## pass before anything is checked.
-func _press(button: Button) -> void:
+## Returns "" or why it did not press: a disabled or hidden button can't be
+## clicked, so a regression that disables or hides one fails the calling test.
+func _press(button: Button) -> String:
+	if button == null:
+		return "There is no button to press."
+	if button.disabled:
+		return "The '%s' button is disabled, so it can't be pressed." % button.text
+	if not button.is_visible_in_tree():
+		return "The '%s' button is not visible, so it can't be pressed." % button.text
 	button.pressed.emit()
 	await _tree().process_frame
 	await _tree().process_frame
+	return ""
 
 
 func _find_button(node: Node, prefix: String) -> Button:
@@ -277,7 +286,9 @@ func _check_grow_press(board: PlanBoardUI) -> String:
 	GameState.credits = int(next.get("credits", 0)) + 10
 	GameState.crystal_ore = int(next.get("ore", 0)) + 10
 	board.open()
-	await _press(board._grow_button)
+	var refused1: String = await _press(board._grow_button)
+	if refused1 != "":
+		return refused1
 	if GameState.lab_build.is_empty():
 		return "GROW with enough credits and ore should start the build."
 	if board._result_label.text != "Building started. Your areas keep working meanwhile.":
@@ -308,7 +319,9 @@ func _check_grow_too_poor(board: PlanBoardUI) -> String:
 	board.open()
 	if board._grow_button.disabled:
 		return "GROW should stay pressable when only the money is short, so the press can say why."
-	await _press(board._grow_button)
+	var refused2: String = await _press(board._grow_button)
+	if refused2 != "":
+		return refused2
 	if board._result_label.text != expected or _color(board._result_label) != PlanBoardUI.AMBER:
 		return "A short GROW should show '%s' in AMBER, got '%s'." % [expected, board._result_label.text]
 	if not GameState.lab_build.is_empty() or GameState.credits != credits_before or GameState.crystal_ore != ore_before:
@@ -362,7 +375,9 @@ func _check_fit_free(board: PlanBoardUI) -> String:
 	var fit: Button = _find_meta(board, &"focus_key", "fit:" + discipline)
 	if fit == null:
 		return "No FIT OUT button for %s." % discipline
-	await _press(fit)
+	var refused3: String = await _press(fit)
+	if refused3 != "":
+		return refused3
 	if GameState.lab_space(discipline) != before + 1:
 		return "FIT OUT should add one %s space: %d then %d." % [discipline, before, GameState.lab_space(discipline)]
 	if board._result_label.text != "The %s area has one more space." % discipline or _color(board._result_label) != PlanBoardUI.TEAL:
@@ -385,7 +400,9 @@ func _check_fit_full(board: PlanBoardUI) -> String:
 	var fit: Button = _find_meta(board, &"focus_key", "fit:" + discipline)
 	if fit == null:
 		return "No FIT OUT button for %s." % discipline
-	await _press(fit)
+	var refused4: String = await _press(fit)
+	if refused4 != "":
+		return refused4
 	if board._result_label.text != expected or _color(board._result_label) != PlanBoardUI.AMBER:
 		return "A full lab's FIT OUT should show '%s' in AMBER, got '%s'." % [expected, board._result_label.text]
 	if GameState.lab_space(discipline) != 0:
@@ -398,6 +415,10 @@ func test_plan_board_clear_one_names_the_cost() -> String:
 
 
 func _check_clear(board: PlanBoardUI) -> String:
+	# No free refit held, so this takes the paid path.
+	GameState.one_use_held.erase(GameState.FARM_HOLDER)
+	if GameState.one_use_count(GameState.ONE_USE_REFIT) != 0 or GameState.lab_refit_text().contains("free refit"):
+		return "The farm should hold no free refit for the paid path."
 	var discipline: String = _fitted_discipline()
 	if discipline == "" or GameState.lab_clear_problem(discipline) != "":
 		return "A founding area should be clearable: %s" % GameState.lab_clear_problem(discipline)
@@ -407,7 +428,9 @@ func _check_clear(board: PlanBoardUI) -> String:
 	var clear: Button = _find_meta(board, &"focus_key", "clear:" + discipline)
 	if clear == null or clear.disabled:
 		return "The %s row should have an enabled CLEAR ONE." % discipline
-	await _press(clear)
+	var refused5: String = await _press(clear)
+	if refused5 != "":
+		return refused5
 	if GameState.lab_space(discipline) != before - 1 or str(GameState.lab_build.get("kind", "")) != "refit":
 		return "CLEAR ONE should take a %s space and start the refit, %d then %d, build %s." % [discipline, before, GameState.lab_space(discipline), GameState.lab_build]
 	if board._result_label.text != "Clearing one %s space: %s." % [discipline, cost] or _color(board._result_label) != PlanBoardUI.TEAL:
@@ -431,11 +454,45 @@ func _check_clear_free_refit(board: PlanBoardUI) -> String:
 	var clear: Button = _find_meta(board, &"focus_key", "clear:" + discipline)
 	if clear == null or clear.disabled:
 		return "The %s row should have an enabled CLEAR ONE." % discipline
-	await _press(clear)
+	var refused6: String = await _press(clear)
+	if refused6 != "":
+		return refused6
 	if GameState.one_use_count(GameState.ONE_USE_REFIT) != held - 1:
 		return "Clearing should use the free refit."
 	if board._result_label.text != "Clearing one %s space: %s." % [discipline, cost]:
 		return "The answer should name the cost read before the press ('%s'), got '%s'." % [cost, board._result_label.text]
+	return ""
+
+
+func test_plan_board_refused_clear_one_shows_amber() -> String:
+	return await _with_board(_check_clear_refused)
+
+
+func _check_clear_refused(board: PlanBoardUI) -> String:
+	var discipline: String = _fitted_discipline()
+	if discipline == "":
+		return "The founding lab should have a fitted area."
+	GameState.lab_build = { "kind": "grow", "size": GameState.lab_size + 1, "done_day": GameClock.get_day_index() + 3 }
+	var expected: String = GameState.lab_clear_problem(discipline)
+	if expected == "":
+		return "With a build running, clearing a %s space should be refused." % discipline
+	var spaces_before: int = GameState.lab_space(discipline)
+	var free_before: int = GameState.lab_free_spaces()
+	var credits_before: int = GameState.credits
+	var build_before: Dictionary = GameState.lab_build.duplicate(true)
+	board.open()
+	var clear: Button = _find_meta(board, &"focus_key", "clear:" + discipline)
+	if clear == null or clear.disabled:
+		return "CLEAR ONE should stay pressable so the press can say why it is refused."
+	var refused: String = await _press(clear)
+	if refused != "":
+		return refused
+	if board._result_label.text != expected or _color(board._result_label) != PlanBoardUI.AMBER:
+		return "A refused CLEAR ONE should show '%s' in AMBER, got '%s'." % [expected, board._result_label.text]
+	if GameState.lab_space(discipline) != spaces_before or GameState.lab_free_spaces() != free_before:
+		return "A refused CLEAR ONE should leave the lab space unchanged."
+	if GameState.credits != credits_before or GameState.lab_build != build_before:
+		return "A refused CLEAR ONE should cost nothing and leave the build as it was."
 	return ""
 
 
@@ -478,7 +535,9 @@ func _check_focus_kept(board: PlanBoardUI) -> String:
 	old.grab_focus()
 	if _focused(board) != old:
 		return "The FIT OUT button should take keyboard focus."
-	await _press(old)
+	var refused7: String = await _press(old)
+	if refused7 != "":
+		return refused7
 	if is_instance_valid(old) and board._areas_box.is_ancestor_of(old):
 		return "The press should rebuild the rows."
 	var now: Control = _focused(board)
@@ -525,7 +584,9 @@ func _check_board_close(board: PlanBoardUI) -> String:
 	if close_button == null:
 		return "The board should have a CLOSE button."
 	board.open()
-	close_button.pressed.emit()
+	var refused_close: String = await _press(close_button)
+	if refused_close != "":
+		return refused_close
 	if board.visible or closes.size() != 2:
 		return "CLOSE should hide the board and emit closed (%d)." % closes.size()
 	return ""
@@ -687,6 +748,22 @@ func _check_kestrel_row_texts(case_ui: KestrelUI) -> String:
 	var expected: String = "%s: %s" % [GameState.instrument_name(noted), GameState.tier_lab_note(noted)]
 	if noted_row == null or noted_row.text != expected:
 		return "A row with a lab-level note should read '%s', got '%s'." % [expected, noted_row.text if noted_row != null else "no row"]
+	if noted_row.disabled:
+		return "A lab-level row should stay enabled (only owned rows are disabled), so a press can give the reason."
+	var credits_before: int = GameState.credits
+	var refused_note: String = await _press(noted_row)
+	if refused_note != "":
+		return refused_note
+	noted_row = _kestrel_row(case_ui, noted)
+	if case_ui._armed_id != "" or noted_row == null or noted_row.text.begins_with("PRESS AGAIN"):
+		return "Pressing a lab-level row should not arm it."
+	var note: String = GameState.kestrel_purchase_problem(noted)
+	if note == "" or not note.contains(GameState.tier_lab_note(noted)):
+		return "The refusal '%s' should carry the tier note '%s'." % [note, GameState.tier_lab_note(noted)]
+	if case_ui._result.text != note or _color(case_ui._result) != KestrelUI.AMBER:
+		return "The tier note '%s' should show in AMBER, got '%s'." % [note, case_ui._result.text]
+	if GameState.owned_standards.has(noted) or GameState.credits != credits_before:
+		return "A refused lab-level press should buy nothing."
 	return ""
 
 
@@ -705,13 +782,17 @@ func _check_kestrel_buy(case_ui: KestrelUI) -> String:
 	var row: Button = _kestrel_row(case_ui, id)
 	if row == null:
 		return "No row for %s." % id
-	await _press(row)
+	var refused8: String = await _press(row)
+	if refused8 != "":
+		return refused8
 	row = _kestrel_row(case_ui, id)
 	if case_ui._armed_id != id or row == null or not row.text.begins_with("PRESS AGAIN TO BUY") or not row.text.ends_with("NO CERTIFICATE"):
 		return "The first press should arm the row ('PRESS AGAIN TO BUY ... NO CERTIFICATE'), got '%s'." % (row.text if row != null else "no row")
 	if GameState.credits != credits_before or GameState.owned_standards.has(id):
 		return "The first press should buy nothing."
-	await _press(row)
+	var refused9: String = await _press(row)
+	if refused9 != "":
+		return refused9
 	row = _kestrel_row(case_ui, id)
 	var spent: int = credits_before - GameState.credits
 	if not GameState.owned_standards.has(id):
@@ -739,13 +820,17 @@ func _check_kestrel_rearm(case_ui: KestrelUI) -> String:
 	var first_row: Button = _kestrel_row(case_ui, first)
 	if first_row == null:
 		return "No row for %s." % first
-	await _press(first_row)
+	var refused10: String = await _press(first_row)
+	if refused10 != "":
+		return refused10
 	if case_ui._armed_id != first:
 		return "Pressing %s should arm it." % first
 	var second_row: Button = _kestrel_row(case_ui, second)
 	if second_row == null:
 		return "No row for %s." % second
-	await _press(second_row)
+	var refused11: String = await _press(second_row)
+	if refused11 != "":
+		return refused11
 	first_row = _kestrel_row(case_ui, first)
 	second_row = _kestrel_row(case_ui, second)
 	if case_ui._armed_id != second or second_row == null or not second_row.text.begins_with("PRESS AGAIN TO BUY"):
@@ -774,7 +859,9 @@ func _check_kestrel_problem(case_ui: KestrelUI) -> String:
 	var row: Button = _kestrel_row(case_ui, id)
 	if row == null:
 		return "No row for %s." % id
-	await _press(row)
+	var refused12: String = await _press(row)
+	if refused12 != "":
+		return refused12
 	row = _kestrel_row(case_ui, id)
 	if case_ui._armed_id != "" or row == null or row.text.begins_with("PRESS AGAIN"):
 		return "A press with a purchase problem should not arm the row."
@@ -798,7 +885,9 @@ func _check_kestrel_reopen(case_ui: KestrelUI) -> String:
 	var row: Button = _kestrel_row(case_ui, id)
 	if row == null:
 		return "No row for %s." % id
-	await _press(row)
+	var refused13: String = await _press(row)
+	if refused13 != "":
+		return refused13
 	if case_ui._armed_id != id:
 		return "The press should arm the row."
 	case_ui._result.text = "An old answer."
@@ -840,7 +929,9 @@ func _check_kestrel_close(case_ui: KestrelUI) -> String:
 	if case_ui.visible:
 		return "Cancel on the hidden case should do nothing."
 	case_ui.open()
-	case_ui._close_button.pressed.emit()
+	var refused_close: String = await _press(case_ui._close_button)
+	if refused_close != "":
+		return refused_close
 	if case_ui.visible:
 		return "CLOSE should hide the case."
 	return ""
@@ -874,4 +965,130 @@ func _check_kestrel_credits_changed(case_ui: KestrelUI) -> String:
 	GameState.credits_changed.emit(GameState.credits)
 	if _focused(case_ui) != case_ui._close_button:
 		return "With focus on CLOSE, credits_changed should leave it there."
+	return ""
+
+
+func _enabled_rows(case_ui: KestrelUI) -> Array[Button]:
+	var out: Array[Button] = []
+	for child: Node in case_ui._rows.get_children():
+		var button: Button = child as Button
+		if button != null and not button.disabled:
+			out.append(button)
+	return out
+
+
+func test_kestrel_ui_open_focuses_the_first_enabled_row() -> String:
+	return await _with_kestrel(_check_kestrel_open_focus)
+
+
+func _check_kestrel_open_focus(case_ui: KestrelUI) -> String:
+	var catalog: Array[String] = _catalog()
+	if catalog.size() < 2:
+		return "Kestrel should sell more than one standard."
+	case_ui.open()
+	var first: Button = _enabled_rows(case_ui)[0] if not _enabled_rows(case_ui).is_empty() else null
+	if first == null or _focused(case_ui) != first:
+		return "open() should focus the first enabled row."
+	case_ui.hide()
+	GameState.owned_standards[catalog[0]] = GameClock.get_day_index()
+	case_ui.open()
+	var now: Button = _enabled_rows(case_ui)[0] if not _enabled_rows(case_ui).is_empty() else null
+	if now == null or now.get_meta(&"standard") == catalog[0] or _focused(case_ui) != now:
+		return "With the first standard owned, open() should focus the first enabled row, not the owned one."
+	case_ui.hide()
+	for id: String in catalog:
+		GameState.owned_standards[id] = GameClock.get_day_index()
+	case_ui.open()
+	if not _enabled_rows(case_ui).is_empty():
+		return "With every standard owned, every row should be disabled."
+	if _focused(case_ui) != case_ui._close_button:
+		return "With every row disabled, open() should focus CLOSE."
+	return ""
+
+
+func test_kestrel_ui_focus_after_a_purchase() -> String:
+	return await _with_kestrel(_check_kestrel_focus_after_buy)
+
+
+func _check_kestrel_focus_after_buy(case_ui: KestrelUI) -> String:
+	var buyable: Array[String] = _buyable()
+	if buyable.is_empty():
+		return "Kestrel should have a standard to sell: %s" % _purchase_problems()
+	var id: String = buyable[0]
+	case_ui.open()
+	var row: Button = _kestrel_row(case_ui, id)
+	if row == null:
+		return "No row for %s." % id
+	var refused: String = await _press(row)
+	if refused != "":
+		return refused
+	row = _kestrel_row(case_ui, id)
+	refused = await _press(row)
+	if refused != "":
+		return refused
+	if not GameState.owned_standards.has(id):
+		return "The second press should buy the %s: %s" % [id, case_ui._result.text]
+	var now: Control = _focused(case_ui)
+	if now == null:
+		return "After a purchase, focus should not be lost."
+	var button: Button = now as Button
+	if button == null or button.disabled:
+		return "After a purchase, focus should be on an enabled control, not the bought row."
+	if button != case_ui._close_button and (not case_ui._rows.is_ancestor_of(button) or str(button.get_meta(&"standard", "")) == id):
+		return "After a purchase, focus should be on another row or CLOSE."
+	return ""
+
+
+func test_kestrel_ui_second_press_refuses_when_credits_drop() -> String:
+	return await _with_kestrel(_check_kestrel_credits_drop)
+
+
+func _check_kestrel_credits_drop(case_ui: KestrelUI) -> String:
+	var buyable: Array[String] = _buyable()
+	if buyable.is_empty():
+		return "Kestrel should have a standard to sell: %s" % _purchase_problems()
+	var id: String = buyable[0]
+	case_ui.open()
+	var row: Button = _kestrel_row(case_ui, id)
+	if row == null:
+		return "No row for %s." % id
+	var refused: String = await _press(row)
+	if refused != "":
+		return refused
+	if case_ui._armed_id != id:
+		return "The first press should arm the row."
+	GameState.credits = 0
+	var expected: String = GameState.kestrel_purchase_problem(id)
+	if expected == "":
+		return "With no credits, buying the %s should have a problem." % id
+	row = _kestrel_row(case_ui, id)
+	refused = await _press(row)
+	if refused != "":
+		return refused
+	row = _kestrel_row(case_ui, id)
+	if case_ui._armed_id != "" or row == null or row.text.begins_with("PRESS AGAIN"):
+		return "A second press that is refused should disarm the row."
+	if case_ui._result.text != expected or _color(case_ui._result) != KestrelUI.AMBER:
+		return "The refusal '%s' should show in AMBER, got '%s'." % [expected, case_ui._result.text]
+	if GameState.owned_standards.has(id) or GameState.credits != 0:
+		return "A refused second press should buy nothing."
+	return ""
+
+
+func test_kestrel_ui_credits_changed_while_hidden() -> String:
+	return await _with_kestrel(_check_kestrel_hidden_signal)
+
+
+func _check_kestrel_hidden_signal(case_ui: KestrelUI) -> String:
+	if case_ui.visible:
+		return "Kestrel's case should start hidden."
+	var funds_before: String = case_ui._funds.text
+	var rows_before: int = case_ui._rows.get_child_count()
+	GameState.credits += 55
+	GameState.credits_changed.emit(GameState.credits)
+	GameState.ore_changed.emit(GameState.crystal_ore)
+	if case_ui.visible:
+		return "credits_changed while hidden should not show the case."
+	if case_ui._funds.text != funds_before or case_ui._rows.get_child_count() != rows_before:
+		return "credits_changed while hidden should not refresh the case."
 	return ""
