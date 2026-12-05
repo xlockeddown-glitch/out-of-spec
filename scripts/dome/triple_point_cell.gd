@@ -11,6 +11,8 @@ const PLANK_SIZE: Vector3 = Vector3(0.5, 0.05, 0.3)
 const CELL_SIZE: Vector3 = Vector3(0.12, 0.2, 0.12)
 const PLAQUE_SIZE: Vector3 = Vector3(0.3, 0.08, 0.02)
 const GLASS_COLOUR := Color(0.7, 0.9, 1.0, 0.6)
+## [PLACEHOLDER] What the interact key does at the cell, for the "[E] verb" prompt.
+const VERB: String = "Look"
 
 var _click: Clickable
 
@@ -47,6 +49,7 @@ func refresh() -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = Shuttle.text("prestige_hint_cell")
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()
 	hit.size = CELL_SIZE
