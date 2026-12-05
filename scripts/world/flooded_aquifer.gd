@@ -320,6 +320,17 @@ func _tell_hub() -> void:
 			_hud.push_log("OPEN SEAL: press " + Controls.prompt(&"interact") + " to shut the valve.")
 
 
+func _hub_verb(target: Dictionary) -> String:
+	match target.get("kind", ""):
+		CRATE:
+			return "Check the pump" if GameState.pump_owned else "Buy the pump"
+		POOL:
+			return "Pump it dry"
+		SEAL:
+			return "Shut the valve"
+	return super._hub_verb(target)
+
+
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		CRATE:
