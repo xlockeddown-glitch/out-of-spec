@@ -127,6 +127,22 @@ static func build_median(parent: Node, half_m: int) -> Dictionary:
 	return runs[BUILD_RUNS / 2]
 
 
+## Times one surface scatter build with cold scatter caches.
+## Scatter builds after the natural height grid is warm, as it does on farm boot.
+static func build_scatter(parent: Node) -> Dictionary:
+	SurfaceScatter.reset()
+	var scatter := SurfaceScatter.new()
+	var started_us: int = Time.get_ticks_usec()
+	parent.add_child(scatter)
+	var elapsed_ms: float = float(Time.get_ticks_usec() - started_us) / 1000.0
+	var instances: int = 0
+	for drawing: MultiMeshInstance3D in scatter.get_children():
+		instances += drawing.multimesh.instance_count
+	var result: Dictionary = {"ms": elapsed_ms, "groups": scatter.get_child_count(), "instances": instances}
+	scatter.free()
+	return result
+
+
 ## The natural ground at a whole-meter point of a land reaching `half_m`.
 static func ground_m(point: Vector2i, half_m: int) -> float:
 	return Terrain.natural(point) if half_m == Terrain.HALF_M else Terrain.natural_on(point, half_m)

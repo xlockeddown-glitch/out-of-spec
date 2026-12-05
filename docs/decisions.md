@@ -3371,3 +3371,23 @@ Ryan approved the six recommended answers on 2026-12-04.
 | deimos | 2 | — | 0 (default) | `abandoned_kit` 2, `pod` 1 |
 | valles_marineris | 1 | `walls` at `wall_foot`, grade 4 | 0 (default) | `talus` 3, `fallen_layer` 2 |
 | olympus_caves | 2 | — | 0 (default) | `breakdown_block` 1 |
+
+## Surface scatter, small clutter (slice 72, LD2)
+
+- SurfaceScatter reads the biome density blocks and rolls fixed small clusters from the farm seed and each grid cell. It skips the Farm and leaves big clutter and hand-placed rows to later slices. MultiMeshes share a primitive mesh per kind and group instances by chunk. The voxel library has no suitable small clutter (pebbles, scrub, ice chips or cable), so this pass uses primitives.
+- [PLACEHOLDER] Cells are 4 m and chunks are 32 m. Visibility ends at 90 m with a 12 m fade margin. A 10 m blend band averages the local grades across biome boundaries. Beyond 100 m Chebyshev distance, grades drop by one, down to grade 1. Pockets and clearings keep their grade against the outer-ring falloff. Position steps are 1/16 m, yaw steps are 1/64 turn, and scale choices are 12, 14, 16 or 18 sixteenths.
+- [PLACEHOLDER] Grades 1 through 5 use chances of 6, 18, 36, 60 and 90 out of 256, with respective cluster maxima of 1, 2, 3, 3 and 4. The test budget is 600 per biome.
+- A scatter cell stays empty if any of its 2 m terrain cells is reserved. Keep clear of roads and all density lanes (1 m beyond the half-width), the farm and plot (3 m plot margin), marker pads (2 m margin) and signs, built things and fissures (1 m margin), entrances (4 m), road lamps (1.5 m), hill plant footprints and rock cells, Landing parts and lights, Frost rocks and Basalt vents (1 m beyond their footprints), and the relay (10 m). Also reserve all initial ore pocket cells, all old-land gauge block cells, natural deep water and steep ground. The slope threshold is HillDressing's 0.08, checked from quantized natural heights. Distances are [PLACEHOLDER].
+- Dug cells and stone pieces hide every prop whose footprint touches them. Clearing the cells shows the same transforms at the same natural ground height. Scatter adds no collision, clicking, lights, physics or uplink obstruction. Nothing is saved or sent, and co-op protocol stays at 79.
+
+| Small kind | Primitive | Size in 1/16 m (x, height, z) [PLACEHOLDER] |
+|---|---|---|
+| cable_run | Box | 20 × 2 × 3 |
+| survey_stake | Cylinder | 3 × 12 × 3 |
+| instrument_case | Box | 9 × 5 × 6 |
+| low_fence | Box | 18 × 6 × 2 |
+| scrub | Cylinder | 10 × 7 × 10 |
+| dig_spoil | Prism | 15 × 4 × 11 |
+| glass_shard | Prism | 5 × 8 × 4 |
+| ice_chip | Prism | 8 × 4 × 5 |
+| scrap | Box | 11 × 3 × 8 |

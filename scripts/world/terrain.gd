@@ -202,16 +202,16 @@ static func _wash(at: Vector2, land_m: float) -> float:
 
 ## The water's depth at a point: nothing but in the wash, where it is the
 ## level less the natural ground.
-static func water_depth_m(at: Vector2) -> float:
+static func water_depth_m(at: Vector2, natural_only: bool = false) -> float:
 	if wash_out(at) >= 1.0:
 		return 0.0
 	var none: Dictionary[Vector2i, int] = {}
-	return maxf(WASH_LEVEL_M - height(at, none), 0.0)
+	return maxf(WASH_LEVEL_M - height(at, none, natural_only), 0.0)
 
 
 ## Whether water here stops a rover or a walker: the wash's, or a dug pit's.
-static func is_deep(at: Vector2) -> bool:
-	return water_depth_m(at) >= WASH_BLOCK_M or PitWater.is_deep(at)
+static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
+	return water_depth_m(at, natural_only) >= WASH_BLOCK_M or (not natural_only and PitWater.is_deep(at))
 
 
 ## `at`, or a place south of it, away from the arch, where a rover turned any way is
@@ -497,10 +497,14 @@ static func _dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
 
 
 ## The ground anywhere on the land; past its edge, the ground at the edge.
-static func height(at: Vector2, dug: Dictionary[Vector2i, int]) -> float:
+static func height(at: Vector2, dug: Dictionary[Vector2i, int], natural_only: bool = false) -> float:
 	var inside: Vector2 = at.clampf(-HALF_M, HALF_M)
 	var low: Vector2i = Vector2i(inside.floor()).mini(HALF_M - 1)
 	var t: Vector2 = inside - Vector2(low)
+	if natural_only:
+		var near_natural: float = lerpf(natural(low), natural(low + Vector2i(1, 0)), t.x)
+		var far_natural: float = lerpf(natural(low + Vector2i(0, 1)), natural(low + Vector2i.ONE), t.x)
+		return lerpf(near_natural, far_natural, t.y)
 	var near: float = lerpf(point_height(low, dug), point_height(low + Vector2i(1, 0), dug), t.x)
 	var far: float = lerpf(point_height(low + Vector2i(0, 1), dug), point_height(low + Vector2i.ONE, dug), t.x)
 	return lerpf(near, far, t.y)

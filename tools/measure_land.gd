@@ -34,6 +34,8 @@ func _run() -> void:
 		var built: Dictionary = measure.call("build_median", holder, half_m)
 		print("BUILD %d m: %.0f ms (median of %d), %d points, %d chunks, %d vertices" % [
 			half_m * 2, built["ms"], measure.get("BUILD_RUNS"), built["points"], built["chunks"], built["vertices"]])
+	var scatter: Dictionary = measure.call("build_scatter", holder)
+	print("SURFACE SCATTER: %.1f ms, %d groups, %d instances" % [scatter["ms"], scatter["groups"], scatter["instances"]])
 	holder.free()
 	for half_m: int in halves:
 		var land: Dictionary = measure.call("physics_land", self, half_m)

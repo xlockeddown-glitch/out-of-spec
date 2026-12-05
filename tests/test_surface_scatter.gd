@@ -1,0 +1,268 @@
+extends RefCounted
+
+const SEED: int = 424242
+const SEEDS: Array[int] = [1, 7, 99, SEED, 123456]
+const HILLS = preload("res://tests/test_hills.gd")
+const FORD = preload("res://tests/test_ford.gd")
+
+var _lists: Dictionary[int, Array] = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		SurfaceScatter.reset()
+
+
+func _props(seed_value: int) -> Array[Dictionary]:
+	if not _lists.has(seed_value):
+		_lists[seed_value] = SurfaceScatter.props(seed_value)
+	return _lists[seed_value]
+
+
+func test_same_seed_and_separate_builds() -> String:
+	var expected: Array[Dictionary] = _props(SEED)
+	SurfaceScatter.reset()
+	if SurfaceScatter.props(SEED) != expected:
+		return "A cold repeat changed the layout"
+	if SurfaceScatter.signature(expected) == SurfaceScatter.signature(_props(99)):
+		return "Two seeds gave the same signature"
+	var first := SurfaceScatter.new()
+	var second := SurfaceScatter.new()
+	first.build(SEED)
+	second.build(SEED)
+	var matches: bool = first._transforms == second._transforms and first._groups == second._groups
+	var all_built: bool = first._transforms.size() == expected.size()
+	first.free()
+	second.free()
+	return "" if matches and all_built else "Separate nodes did not build the same complete layout"
+
+
+func test_cells_are_independent_of_order_and_digging() -> String:
+	var expected: Array[Dictionary] = _props(SEED)
+	var by_cell: Dictionary[Vector2i, Array] = {}
+	for prop: Dictionary in expected:
+		var at: Vector2 = prop["at"]
+		var key := Vector2i((at / SurfaceScatter.CELL_M).floor())
+		by_cell.get_or_add(key, []).append(prop)
+	for z: int in range(29, -30, -7):
+		for x: int in range(29, -30, -3):
+			if SurfaceScatter.cell_props(SEED, x, z) != by_cell.get(Vector2i(x, z), []):
+				return "Cell %s disagrees with the map" % Vector2i(x, z)
+	var saved: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	var old_levels: Dictionary[Vector2i, float] = Terrain.level_points
+	var first_cell: Vector2i = expected[0]["cells"][0]
+	var at: Vector2i = first_cell * Terrain.CELL_M
+	GameState.dug[first_cell] = 1
+	Terrain.level_points = {at: 10.0, at + Vector2i.ONE: 10.0}
+	SurfaceScatter.reset()
+	var after: Array[Dictionary] = SurfaceScatter.props(SEED)
+	GameState.dug = saved
+	Terrain.level_points = old_levels
+	return "" if after == expected else "Digging or pad levels changed which props exist"
+
+
+func test_budget_and_farm() -> String:
+	var frost_total: int = 0
+	for seed_value: int in SEEDS:
+		var counts: Dictionary[StringName, int] = {}
+		for prop: Dictionary in _props(seed_value):
+			var at: Vector2 = prop["at"]
+			var biome: StringName = prop["biome"]
+			counts[biome] = counts.get(biome, 0) + 1
+			if biome == &"farm" or BiomeData.biome_at(at) == &"farm":
+				return "Scatter at %s is in the farm" % at
+			if maxf(absf(at.x), absf(at.y)) < BiomeData.PLOT_HALF_M:
+				return "Scatter at %s is in the plot" % at
+		for biome: StringName in counts:
+			if counts[biome] > 600:
+				return "Seed %d has %d props in %s" % [seed_value, counts[biome], biome]
+		for biome: StringName in [&"lab_quarter", &"badlands", &"basalt_ridge", &"landing_field"]:
+			if counts.get(biome, 0) == 0:
+				return "Seed %d left %s empty" % [seed_value, biome]
+		frost_total += int(counts.get(&"frost_flats", 0))
+	return "" if frost_total > 0 else "No seeds put a prop on the Frost Flats"
+
+
+func test_keep_clear() -> String:
+	var lane: Dictionary = DensityData.lanes(BiomeData.density(&"basalt_ridge"))[0]
+	var points: Array[Vector2] = lane["points"]
+	var lamps: Array[Vector2] = []
+	var entrances: Array[Vector2] = []
+	for id: StringName in BiomeData.ids():
+		lamps.append_array(RoadLamps.spots(id))
+		for zone: StringName in BiomeData.zones(id):
+			var entrance: Variant = BiomeData.entrance_at(id, zone)
+			if entrance is Vector2:
+				entrances.append(entrance)
+	var ore: Array[Vector2i] = OrePocket.cells(SEED)
+	for prop: Dictionary in _props(SEED):
+		for cell: Vector2i in prop["cells"]:
+			var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+			if BiomeData.road_gap(at) < BiomeData.ROAD_HALF_M + 1.0 or BiomeMarkers.is_blocked_cell(cell):
+				return "Scatter blocks a road, pad or sign at %s" % at
+			for i: int in range(points.size() - 1):
+				if BiomeData.segment_gap(at, points[i], points[i + 1]) < float(lane["half_m"]) + 1.0:
+					return "Scatter blocks the basalt lane at %s" % at
+			if at.distance_to(Terrain.RELAY) < SurfaceScatter.RELAY_CLEAR_M:
+				return "Scatter is too close to the relay at %s" % at
+			if cell in ore or not ReferenceBlock.at(SEED, cell).is_empty():
+				return "Scatter covers a find at %s" % at
+			for entrance: Vector2 in entrances:
+				if at.distance_to(entrance) < SurfaceScatter.ENTRANCE_CLEAR_M:
+					return "Scatter is too close to an entrance at %s" % at
+			for lamp: Vector2 in lamps:
+				if at.distance_to(lamp) < 1.5:
+					return "Scatter is too close to a lamp at %s" % at
+	return ""
+
+
+func test_grades_and_contrast() -> String:
+	var expected: Dictionary[Vector2, int] = {
+		Terrain.WASH_AT: 2, Vector2(88, 50): 4, Vector2(24, -18): 3, Vector2(65, -48): 5,
+		Vector2(52, -38): 1, Vector2(12, -110): 4, Vector2(0, -95): 1, Vector2(18, 112): 4,
+		Vector2(99, 65): 4, Vector2(110, 65): 3, Vector2(0, -102): 1, Vector2(38, -80): 3,
+		Vector2(23, 0): 0, Vector2(121, 0): 0,
+	}
+	for at: Vector2 in expected:
+		var grade: int = SurfaceScatter.grade_for(at)
+		if grade != expected[at]:
+			return "Grade at %s is %d, expected %d" % [at, grade, expected[at]]
+	# Compare equal areas of wash and core across the budget seeds.
+	var wash: int = 0
+	var core: int = 0
+	for seed_value: int in SEEDS:
+		for prop: Dictionary in _props(seed_value):
+			var at: Vector2 = prop["at"]
+			wash += int(at.distance_to(Terrain.WASH_AT) <= 16.0)
+			core += int(at.distance_to(Vector2(88, 50)) <= 16.0)
+	return "" if wash < core else "The wash has %d props and an equal area of core has %d" % [wash, core]
+
+
+func test_small_kinds_only() -> String:
+	var known: Dictionary[StringName, bool] = {}
+	for biome: StringName in BiomeData.ids():
+		for entry: Dictionary in DensityData.clutter(BiomeData.density(biome)):
+			known[StringName(entry["kind"])] = true
+	for kind: StringName in SurfaceScatter.SMALL:
+		if not known.has(kind):
+			return "Unknown clutter kind %s" % kind
+	for seed_value: int in SEEDS:
+		for prop: Dictionary in _props(seed_value):
+			if not SurfaceScatter.is_small(prop["kind"]):
+				return "A large prop was scattered: %s" % prop["kind"]
+	return ""
+
+
+func test_chunked_noncolliding_dressing() -> String:
+	var scatter := SurfaceScatter.new()
+	scatter.build(SEED)
+	var problem: String = _chunk_problem(scatter)
+	scatter.free()
+	return problem
+
+
+func _chunk_problem(scatter: SurfaceScatter) -> String:
+	for type_name: String in ["CollisionObject3D", "CollisionShape3D", "Light3D"]:
+		if not scatter.find_children("*", type_name, true, false).is_empty():
+			return "Scatter contains %s" % type_name
+	if scatter.get_child_count() != scatter._groups.size() or scatter.get_child_count() == 0:
+		return "Expected one drawing per occupied chunk and kind"
+	for group: Vector3i in scatter._groups:
+		var drawing: MultiMeshInstance3D = scatter.get_node("%s_%d_%d" % [SurfaceScatter.SMALL.keys()[group.y], group.x, group.z])
+		if drawing.visibility_range_end != SurfaceScatter.VISIBLE_M or drawing.visibility_range_end_margin <= 0.0:
+			return "A chunk has no fading visibility range"
+		if drawing.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			return "A chunk casts shadows"
+		var bounds := Rect2(Vector2(drawing.position.x, drawing.position.z), Vector2.ONE * SurfaceScatter.CHUNK_M)
+		for index: int in scatter._groups[group]:
+			var origin: Vector3 = scatter._transforms[index].origin
+			if not bounds.has_point(Vector2(origin.x, origin.z)):
+				return "An instance at %s lies outside its chunk" % origin
+	return ""
+
+
+func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	GameState.dug = {}
+	GameState.stone_pieces = {}
+	var saved_seed: Dictionary = _use_seed(SEED)
+	var scatter := SurfaceScatter.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scatter)
+	var cell: Vector2i = _props(SEED)[0]["cells"][0]
+	var indexed: PackedInt32Array = scatter.props_at(cell)
+	var before: int = _visible(scatter)
+	GameState.dug[cell] = 1
+	GameState.terrain_changed.emit()
+	var dug: int = _visible(scatter)
+	GameState.stone_pieces[cell] = 0
+	GameState.stone_changed.emit()
+	GameState.dug.clear()
+	GameState.terrain_changed.emit()
+	var stoned: int = _visible(scatter)
+	GameState.stone_pieces.clear()
+	GameState.stone_changed.emit()
+	var restored: int = _visible(scatter)
+	scatter.free()
+	GameState.dug = saved_dug
+	GameState.stone_pieces = saved_stone
+	_restore_seed(saved_seed)
+	GameState.terrain_changed.emit()
+	GameState.stone_changed.emit()
+	if indexed.is_empty() or dug != before - indexed.size() or stoned != dug or restored != before:
+		return "Visibility was %d, %d, %d, %d for %d indexed props" % [before, dug, stoned, restored, indexed.size()]
+	return ""
+
+
+func _visible(scatter: SurfaceScatter) -> int:
+	var count: int = 0
+	for drawing: MultiMeshInstance3D in scatter.get_children():
+		count += drawing.multimesh.visible_instance_count
+	return count
+
+
+func test_pinned_land_hashes_and_protocol_after_build() -> String:
+	var scatter := SurfaceScatter.new()
+	scatter.build(SEED)
+	var hills: RefCounted = HILLS.new()
+	var ford: RefCounted = FORD.new()
+	var results: Array[String] = [
+		hills.test_the_same_land_on_every_pc(), hills.test_the_same_240_m_land_on_every_pc(),
+		ford.test_the_land_is_the_same_outside_the_wash(),
+	]
+	scatter.free()
+	for result: String in results:
+		if not result.is_empty():
+			return result
+	return "" if CoopSession.PROTOCOL == 79 else "Scatter must keep co-op protocol 79"
+
+
+func _use_seed(seed_value: int) -> Dictionary:
+	var saved: Dictionary = {
+		"seed": GameState.world_seed, "rng": GameState.rng.state, "sensors": GameState.sensors_to_dict(),
+	}
+	GameState.set_world_seed(seed_value)
+	return saved
+
+
+func _restore_seed(saved: Dictionary) -> void:
+	GameState.set_world_seed(saved["seed"])
+	GameState.rng.state = saved["rng"]
+	GameState.sensors_from_dict(saved["sensors"])
+
+
+func test_live_seed_change_rebuilds() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var saved: Dictionary = _use_seed(7)
+	var scatter := SurfaceScatter.new()
+	tree.root.add_child(scatter)
+	GameState.set_world_seed(SEED)
+	await tree.process_frame
+	await tree.process_frame
+	var expected := SurfaceScatter.new()
+	expected.build(SEED)
+	var matches: bool = scatter._built_seed == SEED and scatter._transforms == expected._transforms
+	expected.free()
+	scatter.free()
+	_restore_seed(saved)
+	return "" if matches else "The live scatter did not rebuild for the new seed"

@@ -186,6 +186,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(FrostDressing.new())
 	var landing := LandingDressing.new()
 	$WorldView/WorldViewport/World.add_child(landing)
+	var scatter := SurfaceScatter.new()
+	scatter.name = "SurfaceScatter"
+	$WorldView/WorldViewport/World.add_child(scatter)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
