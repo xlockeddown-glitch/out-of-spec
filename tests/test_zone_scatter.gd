@@ -6,7 +6,7 @@ const SEEDS: Array[int] = [7, 99, 424242]
 const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves"]
 const DEEPEST: int = 6
-const PROTOCOL: int = 91
+const PROTOCOL: int = 92
 const SCENES: Array[String] = [
 	"res://scripts/basalt_tunnels.gd", "res://scripts/world/flooded_aquifer.gd",
 	"res://scripts/world/colony_mine.gd", "res://scripts/world/ice_caves.gd",
@@ -133,8 +133,7 @@ func _held(zone: String, depth: int, seed_value: int, day: int) -> Array[Vector2
 	var held: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, Vector2i(10, 19)]
 	if depth == 0:
 		held.append(Vector2i(8, 16))
-		if zone != IceDepth.ZONE:
-			held.append(ZoneDepth.HUB_LIFT_CELL)
+		held.append(ZoneDepth.HUB_LIFT_CELL)
 		if Camp.CELLS.has(zone):
 			held.append(Camp.CELLS[zone])
 		var fixed: Array = []
@@ -153,7 +152,7 @@ func _held(zone: String, depth: int, seed_value: int, day: int) -> Array[Vector2
 	var data: Dictionary = _layout(zone, depth, seed_value, day)
 	for find: Dictionary in data["finds"]:
 		held.append(find["cell"])
-	if zone != IceDepth.ZONE and depth < DEEPEST:
+	if depth < ZoneDepth.max_depth_of(zone):
 		held.append(ZoneDepth.HATCH_CELL)
 	if depth % ZoneDepth.LIFT_EVERY == 0:
 		held.append(ZoneDepth.LIFT_CELL)

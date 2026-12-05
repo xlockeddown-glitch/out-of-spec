@@ -369,7 +369,7 @@ func test_presence_reports_the_depths_and_no_deeper() -> String:
 		return "MAX_DEPTH is %d." % ZonePresence.MAX_DEPTH
 	if ZonePresence.place_problem("lava_tubes", 6) != "" or ZonePresence.place_problem("lava_tubes", 7) == "":
 		return "Depth 6 should be accepted and depth 7 refused."
-	if ZonePresence.place_problem("ice_caves", 4) == "":
+	if ZonePresence.place_problem("ice_caves", 6) == "":
 		return "Another zone took the Lava Tubes' depths."
 	if ZonePresence.place_problem("farm", 1) == "":
 		return "A depth on the farm was accepted."

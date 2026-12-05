@@ -2,6 +2,11 @@
 
 Short log of calls that shape code and data. Newest first.
 
+
+## 2026-12-05 · Ice Caves depths 3 and 4 and the lift (slice 120)
+
+Ryan chose four Ice Caves depths [PLACEHOLDER] and a lift. The existing lab level 35 gate [PLACEHOLDER] still governs depths 2 through 4. The shared lift repair at depth 3 costs 100 CR and 2 crystal ore once [PLACEHOLDER], gives free travel both ways, and opens depth 4 [ASSUMPTION]. Cavern credits scale by 25% of the depth-2 reward per level, and minerals add one crystal ore per level [PLACEHOLDER]. The lift and depth records use the existing save fields. Co-op protocol is 92.
+
 ## 2026-12-05 — Slice 104: ZoneScatter 3, Polar Caps
 
 - `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now wires `polar_caps` (`PolarDepth.ZONE`) in `ZONES`, `zone_keep_clear`, and `_plain_layout`, and `PolarHub._build_zone()` calls `_add_scatter()`. Depth 1 stays clear (`_scatters_at_depth` keeps depth 1 empty; `PolarDepth.MAX_DEPTH` is 1, so only the hub scatters). `CoopSession.PROTOCOL` stays at 91; no collision, no `Light3D`, no saved state, and no RPCs.
