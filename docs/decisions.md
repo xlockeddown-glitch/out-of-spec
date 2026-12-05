@@ -3500,3 +3500,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - Open grade-1 Frost Flats has camera-local ice and dust drift. The grade-4 probe pocket stays calm. The effect uses one CPUParticles3D with a budget of at most 40 quads. It is visual only. Co-op protocol stays at 91.
 - [PLACEHOLDER] Wind comes from the northwest at 3–5 m/s. The emitter uses 24 quads with a 3 s lifetime in a 24 × 24 m footprint and checks the camera focus every 0.25 s.
+
+## 2026-12-05: Story Acts II to IV decisions
+
+- The story Acts II to IV path follows Fable's concept with Neon's additions (`docs/design/story-acts/`).
+- The OIRM master audit awards ACCREDITED instead of requiring it, as in `story.md` Act III. [PLACEHOLDER] It is gated on TRUSTED plus a clean-audit streak. This changes built code (slice 13 of the story-acts path).
+- Default, not final: once Odalys has arrived, she hands over her mug in person and only the lab-99 reward text changes.

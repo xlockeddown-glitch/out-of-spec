@@ -12,7 +12,7 @@ Checked against `docs/story/story.md`, `docs/decisions.md`, `data/quests.json`, 
 - **Neon has the most play.** It puts Certainty Plus into the world (an "approx." canteen scale, an airlock that opens onto a mop closet, colony rovers driving in circles), and it gives Chet an errand queue. It spots a real data conflict: the master audit needs ACCREDITED in code, but story.md has it award ACCREDITED.
 - **Hydrogen has the tightest plan** (10 slices). It adds a predictive sticker the player buys to mask a due date, a Sora-7 that suspends its own credential the moment it goes overdue, a fixed four-cross recipe tree, and a fix for the lab-99 mug once Odalys has moved in.
 - **Path:** Fable's 20 slices plus one (the master-audit gate), 17 of them PROTOCOL Y, batched into four save versions. Start with names, Drift Exposure and tag out.
-- **Still open for Ryan:** the master-audit gate (question 2) and the lab-99 mug (question 6). The others take Fable's answer.
+- **Ryan's answers (2026-12-05):** the master audit awards ACCREDITED (question 2). The lab-99 mug (question 6) takes the recommended default for now. The others take Fable's answer.
 
 ## Side-by-side
 
@@ -76,11 +76,11 @@ Checked against `docs/story/story.md`, `docs/decisions.md`, `data/quests.json`, 
 *Decision (Ryan, 2026-12-05): Fable is the spine and Neon adds ideas, so where the two differ the recommendation below is Fable's. Questions 2 and 6 are still open.*
 
 1. **Jig-N: robot slot or trust grade?** The Jig-3 self-quarantine text runs inside the master audit (lab 52), but `robot_3` unlocks at lab 65 (`data/skills.json`). *Recommended (Fable):* Jig-1/2/3 are trust grades on any Trellis robot; `robot_1..4` stay the robot count, so no gate changes.
-2. **Master audit: needs ACCREDITED, or awards it?** Code gates it on ACCREDITED (`data/quests.json` `master_audit` gates; `skills.json` says "needs Accredited credibility"). story.md Act III reads "TRUSTED to ACCREDITED" with the audit as the climax. *Recommended (Neon; Fable does not raise it):* gate on TRUSTED plus a clean streak, and passing awards ACCREDITED. This touches built code, so it is its own slice (13).
+2. **Master audit: needs ACCREDITED, or awards it?** Code gates it on ACCREDITED (`data/quests.json` `master_audit` gates; `skills.json` says "needs Accredited credibility"). story.md Act III reads "TRUSTED to ACCREDITED" with the audit as the climax. **Decided (Ryan, 2026-12-05): passing awards ACCREDITED.** Gate on TRUSTED plus a clean streak (Neon), the streak length [PLACEHOLDER]. This touches built code, so it is its own slice (13).
 3. **May Certainty Plus touch the player's own instruments?** *Recommended (Fable):* yes, as an opt-in subscription that masks overdue items as green and passes routine audits until Act III. The temptation only means something if it works for a while, and the collapse is the bill. Neon's in-world gags stay on colony props, not your farm.
 4. **Can the player undo Sora-7's credential?** *Recommended (Fable):* no. Only OIRM suspension or Sora-7's own surrender undoes it, and a Long Recal plus a retake restores it. The game state is never stuck; the player's signature just can't be taken back.
 5. **Do fines stop when the spiders run the dome?** *Recommended (Fable):* yes. The ACCREDITED lock is the cost.
-6. **What happens to the lab-99 mug once Odalys has arrived?** *Recommended (Neon):* she hands you her original chipped mug in person, and only the text of the lab-99 reward changes.
+6. **What happens to the lab-99 mug once Odalys has arrived?** *Default until Ryan decides (Neon):* she hands you her original chipped mug in person, and only the text of the lab-99 reward changes. Ryan was unsure on 2026-12-05; cheap to change later because it is text only.
 
 ## Recommended combined path
 
@@ -133,7 +133,7 @@ Fable's 20 slices, with Neon's additions folded in and one added slice (13).
 | 10 | Sampling plan | Jig-3 review plan with switching rules | Code | Y |
 | 11 | Certainty Plus stickers | Sticker source, subscription, phone mask, withdrawn jobs | Code plus data | Y |
 | 12 | The collapse | Recall from Certainty Plus, Neon's world gags, walk-ins, colony recovery (slice 7), evidence quest, Vance's peel | Code plus data | Y |
-| 13 | Master audit gate | TRUSTED plus streak gates it; passing awards ACCREDITED (only if question 2 is yes) (Neon) | Code plus data | N |
+| 13 | Master audit gate | TRUSTED plus streak gates it; passing awards ACCREDITED (decided) (Neon) | Code plus data | N |
 | 14 | Chet's errands | Courier jobs, guess log, the uncertainty payoff | Data, small code | N |
 | 15 | Breeding core | Trait mask on spider instances, pairing tank, guard-banded window, sac | Code | Y |
 | 16 | Lineage | Midpoint-and-shrink, hybrid spools, pedigree in chain view | Code | Y |
