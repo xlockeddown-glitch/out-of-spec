@@ -3423,3 +3423,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - [PLACEHOLDER] Depths 2 to 6 use two-cell shafts on the 3 m grid: a cross-cut in the trunk and drifts off the landing, west and east, each with a branch shaft down, with a hash-chosen offset. Rock stays between the shafts and every room, so rooms are still reached only through their rockfall mouths. The rooms gain depth + 1 single-cell pillars in total (3 at depth 2), one more per level.
 - The floor check starts at the landing and falls back to the original carve for the same depth and day if the shafts cut off a room, access cell, rockfall mouth or find. Depth 1 and the head-frame yard keep their layouts. Co-op protocol is 83.
+
+## Polar Ice Caves hall (slice 81, LD6a)
+
+- [PLACEHOLDER] A broad hall with layered ice walls and blocks opens at the ramp foot. The hatch, heater crate, test pod, camp and notice board keep their cells. Old saves with the Ice hub rover off the new floor return it to the ramp landing. All layout and prop numbers are [PLACEHOLDER]. Co-op protocol is 84.

@@ -222,7 +222,7 @@ func _check_card_save(gs: GameStateScript) -> String:
 
 
 func test_amber_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 83 else "Amber cards require co-op protocol 83."
+	return "" if CoopSession.PROTOCOL == 84 else "Amber cards require co-op protocol 84."
 
 
 func test_refusals_are_reported_once() -> String:

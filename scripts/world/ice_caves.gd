@@ -43,26 +43,20 @@ func _build_zone() -> void:
 		_depth_props.build_hatch()
 		IceLook.add_heater_crate(_depth_props, IceDepth.crate_position())
 		IceLook.add_test_pod(_depth_props, IceDepth.pod_position())
-		_draw_walls()
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(IceDepth.ZONE))
 
 
-## Hub dressing: hanging icicles along wall tops and the north arch, flush
-## floor frost patches, a half-buried frozen probe tucked against the east wall,
-## and an ice-core drill rack flat against the north wall (visual only, zero
-## collision, rover path clear) [PLACEHOLDER].
+## Hub dressing: icicles along the hall walls, frost patches on the approach,
+## and a frozen probe and drill rack near the landing (visual only) [PLACEHOLDER].
 func _build_hub_decor() -> void:
-	var hatch: Vector3 = IceDepth.hatch_position()
-	var sign_pos: Vector3 = IceDepth.sign_position()
 	IceLook.add_frost_patch(_decor, Vector3(-1.5, 0.0, 20.5), Vector2(3.2, 2.4), 6.0)
 	IceLook.add_frost_patch(_decor, Vector3(-7.5, 0.0, 19.5), Vector2(2.8, 2.2), -12.0)
 	IceLook.add_frost_patch(_decor, Vector3(-1.5, 0.0, 14.0), Vector2(2.4, 2.8), 4.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(-1.5, 2.85, 10.5), 4.2, 0.85, 0.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(hatch.x - 6.9, 2.6, hatch.z + 4.5), 3.6, 0.85, 90.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(hatch.x + 6.9, 2.6, hatch.z + 4.5), 3.6, 0.85, -90.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(sign_pos.x, 2.2, sign_pos.z + 1.3), 3.8, 0.70, 0.0)
+	IceLook.add_icicle_cluster(_decor, Vector3(-1.5, 2.45, -2.85), 4.2, 0.85, 0.0)
+	IceLook.add_icicle_cluster(_decor, Vector3(-23.85, 2.45, 7.5), 3.6, 0.85, 90.0)
+	IceLook.add_icicle_cluster(_decor, Vector3(20.85, 2.45, 7.5), 3.6, 0.85, -90.0)
 	IceLook.add_frozen_probe(_decor, Vector3(4.6, 0.0, 19.2), -28.0)
 	IceLook.add_drill_rack(_decor, Vector3(-6.2, 0.0, 15.4), 0.0)
 
@@ -80,14 +74,6 @@ func _build_depth_decor() -> void:
 	IceLook.add_icicle_cluster(_decor, Vector3(0.0, 2.8, -13.5), 3.6, 0.85, 0.0)
 	IceLook.add_frozen_probe(_decor, Vector3(-11.4, 0.0, 15.0), 35.0)
 	IceLook.add_drill_rack(_decor, Vector3(8.4, 0.0, 16.5), -90.0)
-
-
-## Pale layered ice along the hub's west and east edges and behind the board [PLACEHOLDER].
-func _draw_walls() -> void:
-	var hatch: Vector3 = IceDepth.hatch_position()
-	for side: float in [-1.0, 1.0]:
-		IceLook.add_ice_wall(_depth_props, Vector3(hatch.x + side * 7.5, 0.0, hatch.z + 4.5), Vector2(1.4, 5.0), 2.6)
-	IceLook.add_ice_wall(_depth_props, IceDepth.sign_position() + Vector3(0.0, 0.0, 1.8), Vector2(5.0, 1.0), 2.2)
 
 
 ## The notice board: the Lava hub's with frosted ice trim and the Ice Caves' notices [PLACEHOLDER].

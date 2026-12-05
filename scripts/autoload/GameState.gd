@@ -6776,17 +6776,16 @@ func _nobody_on_the_trip() -> bool:
 	return rover_zone != "" and _places_in(rover_zone).is_empty() and _trip_players.is_empty()
 
 
-## Host: the rover below is on today's floor. Check the Mine hub on load as well,
-## since older saves can park the rover on the former Lava grid. A save loaded on
-## another day, or the morning, has the layout change under it: a rover whose body is not on floor
+## Host: the rover below is on today's floor. Check the Mine and Ice hubs on load as well,
+## since older saves can park the rover on the former Lava grid. A rover whose body is not on floor
 ## (every corner of its footprint, not just its middle) starts the depth again; one
 ## that is stays where it is. Never one that someone drives: that is left to the
 ## next check (`settle_due`, asked again by CoopRovers). A re-park is a new epoch.
 ## `refresh` asks the screen's rover where it is first (not on a load). Returns true
 ## if it was moved.
 func settle_rover_depth(refresh: bool = true) -> bool:
-	var loading_mine_hub: bool = not refresh and rover_depth == 0 and rover_zone == MineDepth.ZONE
-	if FarmCommands.guest or (rover_depth <= 0 and not loading_mine_hub):
+	var loading_changed_hub: bool = not refresh and rover_depth == 0 and rover_zone in [MineDepth.ZONE, IceDepth.ZONE]
+	if FarmCommands.guest or (rover_depth <= 0 and not loading_changed_hub):
 		settle_due = false
 		return false
 	if refresh:
@@ -6798,7 +6797,7 @@ func settle_rover_depth(refresh: bool = true) -> bool:
 	var map: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index(), rover_zone)
 	if rover_transforms.has(TUNNEL_ROVER) and TunnelRock.holds_body_in(map, parked_rover_transform(TUNNEL_ROVER)):
 		return false
-	rover_transforms[TUNNEL_ROVER] = TUNNEL_START if loading_mine_hub else ZoneDepth.start_transform()
+	rover_transforms[TUNNEL_ROVER] = TUNNEL_START if loading_changed_hub else ZoneDepth.start_transform()
 	rover_epoch += 1
 	_emit_field_rover_changed()  # the field rover moved: a lease on the farm rover stays
 	return true

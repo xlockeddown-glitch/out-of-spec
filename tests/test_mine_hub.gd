@@ -14,7 +14,7 @@ func test_mine_hub_grid_and_routing() -> String:
 	var old_layout: Dictionary = ZoneDepth.local_layout
 	var old_zone: String = ZoneDepth.local_zone
 	var problem: String = ""
-	for zone: String in [MineDepth.ZONE, ZoneDepth.ZONE, IceDepth.ZONE]:
+	for zone: String in [MineDepth.ZONE, ZoneDepth.ZONE]:
 		var expected: PackedStringArray = grid if zone == MineDepth.ZONE else TunnelRock.MAP
 		ZoneDepth.set_local(0, {}, zone)
 		if TunnelRock.grid() != expected or ZoneDepth.grid_for(0, 1, 0, zone) != expected:
@@ -62,7 +62,7 @@ func test_mine_depth_one_layout_hash() -> String:
 
 
 func test_mine_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 83 else "The Mine hub requires protocol 83."
+	return "" if CoopSession.PROTOCOL == 84 else "The Mine hub requires protocol 84."
 
 
 func test_mine_hub_rover_footprint() -> String:
