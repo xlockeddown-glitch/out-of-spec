@@ -443,7 +443,9 @@ func _process(delta: float) -> void:
 	var hovered: Clickable = Clickable.hovered
 	if hovered:
 		_hover_hint.text = hovered.hint
+		_hover_hint.add_theme_color_override(&"font_color", hint_color(hovered.hint))
 		return
+	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	var lines: PackedStringArray = []
 	for line: String in [_rover.away_text(), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
@@ -451,8 +453,18 @@ func _process(delta: float) -> void:
 	_hover_hint.text = "  ·  ".join(lines)
 
 
+## The hover label's colour for `text`: the band colour when the text names a
+## band (IN TOLERANCE teal, GUARD BAND amber, OUT OF TOLERANCE red), else plain ink.
+static func hint_color(text: String) -> Color:
+	for band: int in [DriftingSensor.Band.OUT_OF_TOLERANCE, DriftingSensor.Band.GUARDBAND, DriftingSensor.Band.IN_BAND]:
+		if text.contains(DriftingSensor.band_label(band)):
+			return DriftingSensor.band_color(band)
+	return ScopeTheme.INK
+
+
 func _show_inspect(text: String) -> void:
 	_hover_hint.text = text
+	_hover_hint.add_theme_color_override(&"font_color", hint_color(text))
 	_inspect_left = maxf(INSPECT_SECONDS, text.length() * INSPECT_SECONDS_PER_CHAR)
 
 
