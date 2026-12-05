@@ -3391,3 +3391,12 @@ Ryan approved the six recommended answers on 2026-12-04.
 | glass_shard | Prism | 5 × 8 × 4 |
 | ice_chip | Prism | 8 × 4 × 5 |
 | scrap | Box | 11 × 3 × 8 |
+
+## 2026-12-04: Slice 73 (LD4) landmarks and hand-placed rows
+
+- [PLACEHOLDER] Frost Flats has one probe pocket at (12, -110). A half-buried `drop_pod.glb` stands in for crashed-probe art. Split primitive boulders ring the pocket. The tilted 9.5 m primitive mast has an emissive cap and no distance cutoff. The normal farm camera still frames the rover and its immediate surroundings.
+- [PLACEHOLDER] Landing Field has the new `woodlands_generator.glb` and `city_farm_pumping_engine.glb` in the scrapyard at (18, 112), with loose scrap, a cargo pod and a tank. Painted taxi dashes run over the approach and slab. Two rows of cargo pods stand west of the slab. Fuel tanks and light posts stand off the approach. Cargo pods, tanks, posts and paint use primitives pending dedicated art.
+- [PLACEHOLDER] Basalt Ridge has dark cooled-flow plates at (52, -38) and primitive posts on both edges of the rover lane. The vent at (46, -41) is inside the clearing, and the vent at (34, -26) is on the lane. Both stay in place. The plates are inset to leave the clearing vent exposed.
+- [ASSUMPTION] The farm supplies stand in rows west of the plot. The rows reuse `harvest_crate.glb` and `shipping_pallet.glb` beside primitive hoses and tool racks. The robot bay is a painted floor rectangle.
+- The additions are visual only. They sit on natural ground and hide under stone or digging. They add no collision, save fields or network state. Co-op protocol stays at 79.
+- SurfaceScatter reserves each authored footprint with a 1 m margin [PLACEHOLDER]. LD3 big colliding clutter must skip these footprints through the same keep-clear.

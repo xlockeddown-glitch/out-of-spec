@@ -37,6 +37,8 @@ static var _spots_ready: bool = false
 static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
 
+var _landmarks: LandmarkDressing
+
 var _rocks: Array[MeshInstance3D] = []
 
 
@@ -148,6 +150,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_rocks.append(node)
 		_seat(node, rock, dug)
 		index += 1
+	_build_landmarks()
+	_landmarks.settle(dug)
 
 
 ## The lowest ground under a rock's footprint at `at`.
@@ -173,12 +177,14 @@ func rock_count() -> int:
 
 ## Re-seats every rock on the ground as `dug` leaves it.
 func settle(dug: Dictionary[Vector2i, int]) -> void:
+	_landmarks.settle(dug)
 	for i: int in _rocks.size():
 		_seat(_rocks[i], spots()[i], dug)
 
 
 ## Hides a rock while a stone piece covers its footprint.
 func cover(pieces: Dictionary[Vector2i, int]) -> void:
+	_landmarks.cover(pieces)
 	for i: int in _rocks.size():
 		_rocks[i].visible = not covered_by(spots()[i], pieces)
 
@@ -207,3 +213,58 @@ func _seat(node: Node3D, rock: Vector4, dug: Dictionary[Vector2i, int]) -> void:
 	var span: float = maxf(top - foot, rock.w) / (1.0 - BURIED_SHARE)
 	node.scale = Vector3(rock.z, span, rock.z * 0.85)
 	node.position.y = top - span
+
+
+# [PLACEHOLDER] A tipped pod and one ring of split rocks around the pocket.
+const PROBE_MAST_HEIGHT_M: float = 9.5
+const PROBE_ROCK_OFFSETS: Array[Vector2] = [
+	Vector2(-6.4, -1.8), Vector2(-4.5, -5.2), Vector2(0.8, -6.6),
+	Vector2(5.5, -4.6), Vector2(7.0, 0.5), Vector2(4.4, 5.1),
+	Vector2(0.1, 6.7), Vector2(-4.9, 4.5),
+]
+
+
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	var pocket: Dictionary = DensityData.pockets(BiomeData.density(&"frost_flats"))[0]
+	var at: Vector2 = pocket["at"]
+	var out: Dictionary[String, Rect2] = {
+		"ProbeMast": LandmarkDressing.footprint(at, Vector2(2.4, 0.9)),
+		"CrashedProbe": LandmarkDressing.footprint(at + Vector2(-3.5, 0), Vector2(2.4, 1.85)),
+	}
+	for i: int in PROBE_ROCK_OFFSETS.size():
+		out["SplitBoulder_%d" % i] = LandmarkDressing.footprint(at + PROBE_ROCK_OFFSETS[i], Vector2.ONE * 1.3)
+	return out
+
+
+func _build_landmarks() -> void:
+	_landmarks = LandmarkDressing.new()
+	_landmarks.name = "Landmarks"
+	add_child(_landmarks)
+	var feet: Dictionary[String, Rect2] = landmark_footprints()
+	var pod: Node3D = _landmarks.place("CrashedProbe", feet["CrashedProbe"])
+	var hull: Node3D = LandmarkDressing.model(pod, "drop_pod", 0.2)
+	hull.rotation_degrees.z = 67.0
+	hull.position = Vector3(1.6, -0.55, 0.0)
+	var mast: Node3D = _landmarks.place("ProbeMast", feet["ProbeMast"])
+	var pole := Node3D.new()
+	pole.rotation_degrees.z = -12.0
+	mast.add_child(pole)
+	LandmarkDressing.primitive(pole, "box", Vector3(0.4, PROBE_MAST_HEIGHT_M, 0.4),
+		Vector3.UP * (PROBE_MAST_HEIGHT_M * 0.5), Color(0.27, 0.31, 0.34), 0.0)
+	var cap: MeshInstance3D = LandmarkDressing.primitive(pole, "box", Vector3(0.65, 0.36, 0.65),
+		Vector3.UP * PROBE_MAST_HEIGHT_M, Color(0.95, 0.48, 0.19), 0.0)
+	cap.name = "Cap"
+	var glow := cap.material_override.duplicate() as StandardMaterial3D
+	glow.emission_enabled = true
+	glow.emission = glow.albedo_color
+	glow.emission_energy_multiplier = 0.75
+	cap.material_override = glow
+	for i: int in PROBE_ROCK_OFFSETS.size():
+		var label: String = "SplitBoulder_%d" % i
+		var rock: Node3D = _landmarks.place(label, feet[label])
+		rock.rotation.y = float(i) * 1.7
+		var height: float = 1.2 + float(i % 3) * 0.23
+		LandmarkDressing.primitive(rock, "rock", Vector3(1.25, height, 1.6),
+			Vector3(-0.49, 0.22, 0.0), ROCK_COLOR)
+		LandmarkDressing.primitive(rock, "rock", Vector3(1.0, height * 0.76, 1.45),
+			Vector3(0.55, 0.16, -0.12), Color(0.67, 0.77, 0.83))

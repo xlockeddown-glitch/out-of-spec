@@ -125,7 +125,7 @@ func test_vents_sit_on_the_ground_with_the_lip_above_every_edge() -> String:
 		_cleanup()
 		return "The scene has %d vents, not %d" % [dressing.vent_count(), BasaltDressing.spots().size()]
 	var problem: String = ""
-	for vent: Node in dressing.get_children():
+	for vent: Node in dressing.find_children("Vent_*", "Node3D", false, false):
 		var node := vent as Node3D
 		var at := Vector2(node.position.x, node.position.z)
 		var top: float = node.position.y + (node.get_node("Puff") as Node3D).position.y
@@ -221,7 +221,7 @@ func test_a_vent_hides_under_stone_and_shows_again() -> String:
 func test_a_vent_is_dressing_only() -> String:
 	var dressing: BasaltDressing = _dressed()
 	var problem: String = ""
-	for vent: Node in dressing.get_children():
+	for vent: Node in dressing.find_children("Vent_*", "Node3D", false, false):
 		var ring: MeshInstance3D = vent.get_node("Ring") as MeshInstance3D
 		var puff: CPUParticles3D = vent.get_node("Puff") as CPUParticles3D
 		if ring == null or puff == null:

@@ -184,6 +184,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
 	$WorldView/WorldViewport/World.add_child(BasaltDressing.new())
 	$WorldView/WorldViewport/World.add_child(FrostDressing.new())
+	$WorldView/WorldViewport/World.add_child(FarmYard.new())
 	var landing := LandingDressing.new()
 	$WorldView/WorldViewport/World.add_child(landing)
 	var scatter := SurfaceScatter.new()
