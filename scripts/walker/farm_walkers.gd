@@ -164,6 +164,7 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	if not _riders.has(player_id):
 		var made := WalkerModel.new()
 		made.name = "Rider_" + player_id
+		made.set_seated(true)
 		add_child(made)
 		_riders[player_id] = made
 	var model: WalkerModel = _riders[player_id]
@@ -175,7 +176,6 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	var offset: Vector3 = CoopWalkers.seat_offset(CoopWalkers.seat_index(player_id))
 	model.global_position = ride_node.global_transform * offset
 	model.rotation.y = ride_node.global_rotation.y
-	model.speed_mps = 0.0
 
 
 func _show_friend(player_id: String, pose: Array, delta: float) -> void:
@@ -186,6 +186,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		add_child(_friends[player_id])
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]
+	model.set_seated(false)
 	model.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))

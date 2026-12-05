@@ -3226,7 +3226,9 @@ Ryan's decision: a crew vehicle that carries more than one person (not a rider t
 - **Input & prompts (`MainFarm`, `FarmWalkers`):** Reuses `&"get_out_in"`: near your own rover it still gets in; near another player's rover it boards as a passenger (`"Ride with <name>"`, or `"No free seat"` when full); while riding it hops off (`"Hop off"`), shown in both the bottom hint line and the floating `VerbPrompt`.
 - **Sync & protocol (`CoopSession.PROTOCOL` 59 -> 60):** Host-authoritative commands (`ride_rover`, `hop_off_rover`) plus a new `CoopSession.CREW` message (`tell_crew` / `crew_told`) broadcasting `riding` (`player_id -> rover_id`) with strict guest validation (`MAX_PLAYERS`, valid ids, never `TUNNEL_ROVER`). `SaveGame.VERSION` stays `1`; riding is not saved.
 - **[PLACEHOLDER]:** `CREW_SEATS = 3`, `SEAT_OFFSETS` (`(±0.65, 0.9, 0.45)`, `(0.0, 0.9, 1.15)`).
-- **[KNOWN LIMITS]:** Passengers on zone trips (passengers are dropped on foot when a farm rover leaves for a zone); a rider trailer; seat-specific animations (passengers use the idle standing `WalkerModel` pose at their seat offset).
+- **Seated pose:** The seat offset marks the hips. Legs rotate forward 90 degrees [PLACEHOLDER] from the hips and arms rest forward and down at 0.35 rad [PLACEHOLDER]. The upper body is lowered by the standing hip height of three voxels [PLACEHOLDER], and the walking animation is paused.
+- **Slice 86:** Added the seated passenger pose and tests for pose transitions and seat clearance in `tests/test_seated_pose.gd`.
+- **[KNOWN LIMITS]:** Passengers are dropped on foot when a farm rover leaves for a zone. Rider trailers and seat-specific animations remain out of scope.
 - **Tests:** `tests/test_crew_seats.gd` (plus protocol pin updates from 59 to 60).
 
 ## 2026-11-29: Lava Tubes vents on depths 2 and 3
