@@ -7,7 +7,7 @@ const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["phobos", "deimos", "valles_marineris", "olympus_caves"]
 const FAR_ZONES: Array[String] = ["valles_marineris", "olympus_caves"]
 const MOON_ZONES: Array[String] = ["phobos", "deimos"]
-const PROTOCOL: int = 89
+const PROTOCOL: int = 90
 const SCENES: Array[String] = [
 	"res://scripts/world/phobos_hub.gd",
 	"res://scripts/world/deimos_hub.gd",

@@ -74,6 +74,9 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, weights: Dict
 			var terrain_cell: Vector2i = first + Vector2i(x, z)
 			if blocked.has(terrain_cell):
 				return {}
+			var centre: Vector2 = (Vector2(terrain_cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+			if SurfaceScatter.in_open_band(centre, BiomeData.biome_at(centre)):
+				return {}
 			cells.append(terrain_cell)
 	if not SurfaceScatter.cell_props(world_seed, cell.x, cell.y).is_empty():
 		return {}

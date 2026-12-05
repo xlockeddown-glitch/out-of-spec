@@ -35,6 +35,8 @@ func _run() -> void:
 		print("BUDGET %s small %s, big %s" % [
 			biome, _format_tally(sweep, budget["small"]), _format_tally(sweep, budget["big"])])
 
+	print("open band cells: %d" % sweep.call("open_band_cells"))
+
 	var zones: Dictionary = sweep.call("zone_sweep", seeds, DAYS)
 	var fallback: Dictionary = zones["fallback"]
 	for zone: String in fallback:

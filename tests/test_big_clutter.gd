@@ -5,9 +5,9 @@ const SEEDS: Array[int] = [0, 7, 99, 424242]
 const MAX_PER_BIOME: int = 40
 
 
-func test_small_layout_matches_slice_73() -> String:
-	# Signatures from the small-only implementation at cc333bb.
-	var expected: Dictionary[int, int] = {0: 2536482418, 7: 1838034759, 99: 972869124, 424242: 3898598514}
+func test_small_layout_matches_slice_107() -> String:
+	# Signatures after slice 107's open bands (slice 73 pinned the pre-band layout at cc333bb).
+	var expected: Dictionary[int, int] = {0: 1323471097, 7: 412392441, 99: 2752012339, 424242: 1088353156}
 	for seed_value: int in SEEDS:
 		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != expected[seed_value]:
 			return "The small layout changed for seed %d" % seed_value

@@ -10,6 +10,17 @@ const FALLBACK_DEPTHS: Dictionary[String, int] = {
 }
 
 
+static func open_band_cells() -> int:
+	var count: int = 0
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, SurfaceScatter.CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * SurfaceScatter.CELL_M
+			if SurfaceScatter.in_open_band(at, BiomeData.biome_at(at)):
+				count += 1
+	return count
+
+
 static func lane_context() -> Dictionary:
 	var farm: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
