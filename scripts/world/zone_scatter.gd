@@ -1,0 +1,547 @@
+class_name ZoneScatter
+extends RefCounted
+## Small clutter with no collision for the zone hubs and the depths from 2 down (slice 93,
+## ZoneScatter 1; docs/design/layout_density.md sections 5, 6 and 8). Decoration only: no
+## collision, no clicking, no dig interaction, nothing saved or sent, so CoopSession.PROTOCOL
+## stays as it is. Nothing ever needs hiding: the scene is built again (and this freed with
+## it) whenever the depth or the day changes.
+##
+## Stateless and the same on every PC: which props exist depends only on (zone id, depth, the
+## layout's seed, the candidate cells, the keep-clear cells), through integer hashes
+## (ZoneDepth.mix), never Godot's random numbers, running totals, physics or float tests.
+## Every number here is a [PLACEHOLDER] (docs/decisions.md, slice 93).
+##
+## Public API (generic, so slice 96 can reuse it for the moons):
+##   props(zone_id, depth, cells, keep_clear, layout_seed, grades = {}) -> Array[Dictionary]
+##       The roll. `cells` are the candidate cells (any grid, any order: each cell rolls on its
+##       own, so the result per cell does not depend on the others); no prop is on a cell of
+##       `keep_clear`; `layout_seed` is one integer for the place (stream_seed); `grades`
+##       overrides the zone's core density grade cell by cell (sub-areas, area_grades). The
+##       kinds and weights are the zone's density `clutter` list in data/zones.json (kinds
+##       without a recipe in RECIPES are skipped); the chance per cell follows the grade
+##       (CHANCE, CLUSTER), moved by the density `deeper` field per level below depth 1.
+##       Depth 1 never gets any, in every zone (section 5: depth 1 stays as built).
+##       Each prop is { "kind": StringName, "cell": Vector2i, "offset": Vector2i (1/16 m from
+##       the cell's middle), "at": Vector2 (in cells, the cell's middle at whole numbers),
+##       "turn": int (of TURN_STEPS), "yaw": float, "scale_parts": int (16ths), "scale": float,
+##       "grade": int }. A prop's footprint stays inside its own cell.
+##   build_scatter(parent, props, grid_size = GRID_SIZE, cell_m = CELL_M) -> Node3D
+##       A "ZoneScatter" Node3D with one MultiMeshInstance3D per kind (primitive meshes),
+##       added to `parent` when it is not null. No CollisionObject3D, body or shape.
+##   world_position(prop, grid_size, cell_m) -> Vector3 (as TunnelRock.at_in)
+##   transform_of(prop, grid_size, cell_m) -> Transform3D
+##   stream_seed(world_seed, zone_id, depth, day) -> int
+##   floor_cells(grid) -> Array[Vector2i]
+##   area_grades(zone_id, depth, grid, rooms = []) -> Dictionary[Vector2i, int]
+##   with_margin(cells, margin = MARGIN) -> Dictionary[Vector2i, bool]
+##   chance_for(zone_id, depth, grade) -> int (out of 256)
+##   signature(props) -> int
+## The four underground zones (this slice):
+##   zone_props(zone_id, depth, world_seed, day, layout_data = {}) -> Array[Dictionary]
+##   zone_keep_clear(zone_id, depth, layout_data, world_seed, day) -> Dictionary[Vector2i, bool]
+## zone_props answers [] for any zone not in ZONES (the moons are slice 96's).
+
+## The zones wired in this slice.
+const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves"]
+## The depth grid every zone uses (ZoneDepth.WIDTH by ZoneDepth.HEIGHT, TunnelRock.CELL_M).
+const GRID_SIZE := Vector2i(24, 22)
+const CELL_M: float = TunnelRock.CELL_M
+## Most small instances in a zone depth or hub (section 6). A test ceiling, not a cutoff.
+const BUDGET: int = 300
+## Cells kept clear round a fixture, so the rover's way stays visibly clear.
+const MARGIN: int = 1
+## Chance out of 256 that a 3 m cell has props, and the most props in it, by grade 0 to 5
+## (SurfaceScatter's idea, tuned for 3 m cave cells) [PLACEHOLDER].
+const CHANCE: Array[int] = [0, 10, 24, 44, 64, 84]
+const CLUSTER: Array[int] = [0, 1, 2, 3, 3, 4]
+## The density `deeper` field (-1, 0 or 1) moves the chance by this much per level below
+## depth 1 [PLACEHOLDER]: the Mine fills up, the Ice Caves open out.
+const DEEPER_STEP: int = 6
+const TURN_STEPS: int = 64
+## Sizes and positions are in sixteenths of a metre.
+const PARTS: int = 16
+const CELL_TICKS: int = 48
+## A prop's footprint keeps this far inside its cell's edge.
+const EDGE_TICKS: int = 2
+const SCALES: Array[int] = [12, 14, 16, 18]
+const FLOOR: String = "."
+const WATER: String = "w"
+## The tunnels scene's beacon mast (it has a body) stands here at every depth and hub.
+const BEACON_CELL := Vector2i(10, 19)
+## Every hub's way down (ZoneDepth.DESCENT_CELL and each zone's HATCH_CELL).
+const HUB_HATCH_CELL := Vector2i(8, 16)
+## The Lava hub's pool hollow (TunnelRock.POOL), where the Sentinel lives.
+const LAVA_POOL_CELLS: Array[Vector2i] = [
+	Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+	Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3),
+]
+## Cells the existing decor stands on (pipe runs, racks, probes, timber sets, rails, signs),
+## from the positions in FloodedAquifer, ColonyMine and IceCaves. Kept clear without a margin.
+const AQUIFER_HUB_DECOR: Array[Vector2i] = [
+	Vector2i(6, 7), Vector2i(6, 8), Vector2i(6, 9), Vector2i(6, 10),
+	Vector2i(9, 5), Vector2i(10, 5), Vector2i(11, 5), Vector2i(12, 5),
+]
+const AQUIFER_DEPTH_DECOR: Array[Vector2i] = [
+	Vector2i(8, 15), Vector2i(8, 16), Vector2i(8, 17), Vector2i(2, 9), Vector2i(2, 10), Vector2i(2, 11),
+	Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(17, 8), Vector2i(18, 8), Vector2i(19, 8),
+	Vector2i(9, 1), Vector2i(10, 1), Vector2i(11, 1), Vector2i(12, 1),
+]
+const MINE_HUB_DECOR: Array[Vector2i] = [
+	Vector2i(10, 19), Vector2i(11, 19), Vector2i(12, 19), Vector2i(7, 14), Vector2i(8, 14),
+	Vector2i(9, 14), Vector2i(8, 15), Vector2i(12, 18),
+]
+const MINE_DEPTH_DECOR: Array[Vector2i] = [
+	Vector2i(11, 7), Vector2i(12, 7), Vector2i(11, 8), Vector2i(12, 8), Vector2i(11, 9), Vector2i(12, 9),
+	Vector2i(11, 10), Vector2i(12, 10), Vector2i(11, 11), Vector2i(12, 11), Vector2i(11, 12), Vector2i(12, 12),
+	Vector2i(11, 14), Vector2i(12, 14), Vector2i(9, 10), Vector2i(10, 10), Vector2i(13, 10), Vector2i(14, 10),
+	Vector2i(14, 15), Vector2i(15, 15),
+]
+const ICE_HUB_DECOR: Array[Vector2i] = [
+	Vector2i(13, 17), Vector2i(9, 15), Vector2i(9, 16), Vector2i(10, 15), Vector2i(10, 16),
+]
+const ICE_DEPTH_DECOR: Array[Vector2i] = [
+	Vector2i(8, 15), Vector2i(8, 16), Vector2i(14, 15), Vector2i(14, 16), Vector2i(14, 17),
+]
+
+const _SALT: int = 0x5CA77E93
+
+enum Shape { BOX, PRISM, CYLINDER, PIPE }
+
+## Recipes: shape, size in sixteenths of a metre (x, height, z; a PIPE lies along x with
+## height as its thickness), and tint [PLACEHOLDER]. The moon kinds are here for slice 96.
+const RECIPES: Dictionary[StringName, Array] = {
+	&"breakdown_rubble": [Shape.PRISM, Vector3i(10, 6, 8), Color(0.22, 0.23, 0.26)],
+	&"lava_drip": [Shape.CYLINDER, Vector3i(4, 9, 4), Color(0.30, 0.16, 0.12)],
+	&"glass_wall": [Shape.PRISM, Vector3i(7, 10, 3), Color(0.16, 0.19, 0.24)],
+	&"pipe": [Shape.PIPE, Vector3i(24, 3, 3), Color(0.30, 0.40, 0.33)],
+	&"old_pump": [Shape.BOX, Vector3i(8, 9, 7), Color(0.36, 0.30, 0.24)],
+	&"mineral_crust": [Shape.PRISM, Vector3i(12, 3, 9), Color(0.80, 0.82, 0.76)],
+	&"prop_beam": [Shape.BOX, Vector3i(22, 3, 3), Color(0.42, 0.32, 0.22)],
+	&"ore_cart": [Shape.BOX, Vector3i(10, 7, 7), Color(0.45, 0.26, 0.18)],
+	&"old_crate": [Shape.BOX, Vector3i(8, 8, 8), Color(0.50, 0.38, 0.24)],
+	&"cable": [Shape.BOX, Vector3i(26, 1, 2), Color(0.12, 0.12, 0.13)],
+	&"collapsed_timber": [Shape.PRISM, Vector3i(18, 5, 8), Color(0.38, 0.28, 0.19)],
+	&"ice_column": [Shape.CYLINDER, Vector3i(6, 20, 6), Color(0.78, 0.90, 0.96)],
+	&"ice_block": [Shape.BOX, Vector3i(9, 7, 8), Color(0.70, 0.86, 0.94)],
+	&"frozen_probe": [Shape.CYLINDER, Vector3i(4, 8, 4), Color(0.55, 0.60, 0.66)],
+	&"service_crate": [Shape.BOX, Vector3i(9, 7, 7), Color(0.62, 0.62, 0.58)],
+	&"regolith_pile": [Shape.PRISM, Vector3i(14, 5, 11), Color(0.55, 0.42, 0.32)],
+	&"abandoned_kit": [Shape.BOX, Vector3i(10, 4, 6), Color(0.45, 0.47, 0.50)],
+	&"pod": [Shape.CYLINDER, Vector3i(8, 10, 8), Color(0.80, 0.80, 0.76)],
+	&"talus": [Shape.PRISM, Vector3i(12, 6, 10), Color(0.58, 0.40, 0.28)],
+}
+
+## Zone id -> [[kind, running weight end], ...] for the kinds that have a recipe.
+static var _weights_by_zone: Dictionary = {}
+
+
+static func reset() -> void:
+	_weights_by_zone.clear()
+
+
+# --- The roll (generic) ----------------------------------------------------------
+
+static func props(zone_id: String, depth: int, cells: Array[Vector2i], keep_clear: Dictionary[Vector2i, bool], layout_seed: int, grades: Dictionary[Vector2i, int] = {}) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if depth == 1 or depth < 0:
+		return out
+	var weights: Array = _weights(zone_id)
+	if weights.is_empty():
+		return out
+	var core: int = DensityData.grade(ZoneData.density(StringName(zone_id)))
+	var chances: Array[int] = []
+	for level: int in CHANCE.size():
+		chances.append(chance_for(zone_id, depth, level))
+	for cell: Vector2i in cells:
+		if keep_clear.has(cell):
+			continue
+		var grade: int = clampi(int(grades.get(cell, core)), 0, CHANCE.size() - 1)
+		if grade <= 0:
+			continue
+		var base: int = _cell_base(layout_seed, cell)
+		if (ZoneDepth.mix(base, 0) & 255) >= chances[grade]:
+			continue
+		var count: int = 1 + ZoneDepth.mix(base, 1) % CLUSTER[grade]
+		for index: int in count:
+			out.append(_prop(base, cell, index, grade, weights))
+	return out
+
+
+## The chance out of 256 that a cell of `grade` has props in `zone_id` at `depth`.
+static func chance_for(zone_id: String, depth: int, grade: int) -> int:
+	if grade <= 0 or grade >= CHANCE.size():
+		return 0
+	var deeper: int = DensityData.deeper(ZoneData.density(StringName(zone_id)))
+	return clampi(CHANCE[grade] + deeper * DEEPER_STEP * maxi(depth - 1, 0), 0, 255)
+
+
+## One integer for a place's scatter: its layout's stream (ZoneDepth.stream), salted.
+static func stream_seed(world_seed: int, zone_id: String, depth: int, day: int) -> int:
+	return ZoneDepth.mix(ZoneDepth.stream(world_seed, zone_id, depth, day), _SALT)
+
+
+## The hash of question `salt` for `cell` of the place `layout_seed`.
+static func cell_hash(layout_seed: int, cell: Vector2i, salt: int) -> int:
+	return ZoneDepth.mix(_cell_base(layout_seed, cell), salt)
+
+
+static func _cell_base(layout_seed: int, cell: Vector2i) -> int:
+	return ZoneDepth.mix(ZoneDepth.mix(ZoneDepth.fold(_SALT, layout_seed), cell.x), cell.y)
+
+
+static func _weights(zone_id: String) -> Array:
+	if not _weights_by_zone.has(zone_id):
+		var ends: Array = []
+		var total: int = 0
+		for entry: Dictionary in DensityData.clutter(ZoneData.density(StringName(zone_id))):
+			var kind := StringName(str(entry["kind"]))
+			var weight: int = roundi(float(entry["weight"]) * PARTS)
+			if RECIPES.has(kind) and weight > 0:
+				total += weight
+				ends.append([kind, total])
+		_weights_by_zone[zone_id] = ends
+	return _weights_by_zone[zone_id]
+
+
+static func _prop(base: int, cell: Vector2i, index: int, grade: int, weights: Array) -> Dictionary:
+	var salt: int = 2 + index * 5
+	var last: Array = weights.back()
+	var pick: int = ZoneDepth.mix(base, salt) % int(last[1])
+	var kind: StringName = last[0]
+	for pair: Array in weights:
+		if pick < int(pair[1]):
+			kind = pair[0]
+			break
+	var turn: int = ZoneDepth.mix(base, salt + 1) % TURN_STEPS
+	var scale_parts: int = SCALES[ZoneDepth.mix(base, salt + 2) % SCALES.size()]
+	var room: int = maxi(0, (CELL_TICKS >> 1) - EDGE_TICKS - half_ticks(kind, scale_parts))
+	var span: int = room * 2 + 1
+	var offset := Vector2i(ZoneDepth.mix(base, salt + 3) % span - room, ZoneDepth.mix(base, salt + 4) % span - room)
+	return {
+		"kind": kind, "cell": cell, "offset": offset, "at": Vector2(cell) + Vector2(offset) / float(CELL_TICKS),
+		"turn": turn, "yaw": TAU * turn / TURN_STEPS, "scale_parts": scale_parts,
+		"scale": float(scale_parts) / PARTS, "grade": grade,
+	}
+
+
+## Half the widest the kind's footprint can be at any turn, in sixteenths of a metre
+## (rounded up): half the width plus depth for a box, half the diameter for a cylinder.
+static func half_ticks(kind: StringName, scale_parts: int) -> int:
+	var recipe: Array = RECIPES[kind]
+	var size: Vector3i = recipe[1]
+	var span: int = size.x + size.z
+	match int(recipe[0]):
+		Shape.CYLINDER:
+			span = size.x
+		Shape.PIPE:
+			span = size.x + size.y
+	return (span * scale_parts + 31) >> 5
+
+
+## A number for a prop list, the same for the same list on every PC.
+static func signature(list: Array[Dictionary]) -> int:
+	var h: int = 17
+	for prop: Dictionary in list:
+		for byte: int in str(prop["kind"]).to_utf8_buffer():
+			h = ZoneDepth.mix(h, byte)
+		var cell: Vector2i = prop["cell"]
+		var offset: Vector2i = prop["offset"]
+		for value: int in [cell.x, cell.y, offset.x, offset.y, int(prop["turn"]), int(prop["scale_parts"])]:
+			h = ZoneDepth.mix(h, value)
+	return h
+
+
+# --- Cells and grades (generic) --------------------------------------------------
+
+## The plain floor cells of a grid ("."), in reading order. Arches, water and rock are not.
+static func floor_cells(grid: PackedStringArray) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y: int in grid.size():
+		for x: int in grid[y].length():
+			if grid[y][x] == FLOOR:
+				out.append(Vector2i(x, y))
+	return out
+
+
+## The cells whose grade a density sub-area sets (the first matching area wins): "hub" at
+## depth 0, "beside_water" next to a w cell (eight ways), "wall_foot" next to rock, and
+## "junction" a floor cell open on all four sides outside `rooms` (Rect2i). Others keep the core.
+static func area_grades(zone_id: String, depth: int, grid: PackedStringArray, rooms: Array = []) -> Dictionary[Vector2i, int]:
+	var out: Dictionary[Vector2i, int] = {}
+	var areas: Array[Dictionary] = DensityData.areas(ZoneData.density(StringName(zone_id)))
+	if areas.is_empty():
+		return out
+	for cell: Vector2i in floor_cells(grid):
+		for area: Dictionary in areas:
+			if _in_area(str(area.get("where", "")), depth, grid, cell, rooms):
+				out[cell] = int(area["grade"])
+				break
+	return out
+
+
+static func _in_area(where: String, depth: int, grid: PackedStringArray, cell: Vector2i, rooms: Array) -> bool:
+	match where:
+		"hub":
+			return depth == 0
+		"beside_water":
+			return _touches(grid, cell, WATER)
+		"wall_foot":
+			return _touches(grid, cell, "#")
+		"junction":
+			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if not _tile(grid, cell + side) in [".", "A", "B"]:
+					return false
+			for room: Variant in rooms:
+				if room is Rect2i and (room as Rect2i).has_point(cell):
+					return false
+			return true
+	return false
+
+
+static func _tile(grid: PackedStringArray, cell: Vector2i) -> String:
+	if cell.y < 0 or cell.y >= grid.size() or cell.x < 0 or cell.x >= grid[cell.y].length():
+		return "#"
+	return grid[cell.y][cell.x]
+
+
+static func _touches(grid: PackedStringArray, cell: Vector2i, tile: String) -> bool:
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if (dx != 0 or dy != 0) and _tile(grid, cell + Vector2i(dx, dy)) == tile:
+				return true
+	return false
+
+
+## Every cell within `margin` (eight ways) of one of `cells`.
+static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in cells:
+		for dy: int in range(-margin, margin + 1):
+			for dx: int in range(-margin, margin + 1):
+				out[cell + Vector2i(dx, dy)] = true
+	return out
+
+
+# --- The four underground zones ----------------------------------------------------
+
+## The props of `zone_id` at `depth` (0 the hub) for this farm. A hub uses day 0 (it is not
+## built again at 06:00); a depth uses its layout's day. `layout_data` is the layout the scene
+## shows (ZoneDepth.local_layout); left empty, the zone's plain layout for (seed, depth, day)
+## is used. Today's drained pools and shored rooms do not change the result (the pools,
+## seals and rockfalls are kept clear whatever their state).
+static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, layout_data: Dictionary = {}) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not zone_id in ZONES or depth == 1 or depth < 0 or depth > ZoneDepth.max_depth_of(zone_id):
+		return out
+	var data: Dictionary = {}
+	var grid: PackedStringArray
+	var on_day: int = 0
+	if depth == 0:
+		grid = ZoneDepth.grid_for(0, world_seed, 0, zone_id)
+	else:
+		data = layout_data if not layout_data.is_empty() else _plain_layout(zone_id, depth, world_seed, day)
+		if data.is_empty() or not data.has("grid"):
+			return out
+		grid = data["grid"]
+		on_day = int(data.get("day", day))
+	var keep: Dictionary[Vector2i, bool] = zone_keep_clear(zone_id, depth, data, world_seed, on_day)
+	var rooms: Array = data.get("rooms", [])
+	var grades: Dictionary[Vector2i, int] = area_grades(zone_id, depth, grid, rooms)
+	return props(zone_id, depth, floor_cells(grid), keep, stream_seed(world_seed, zone_id, depth, on_day), grades)
+
+
+## The cells no prop may sit on: the start, the way up, the beacon, the hatch and lift (and
+## the cells a rover comes out at beside them), the finds, rockfalls, vents, pools, seals,
+## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
+## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
+static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary, world_seed: int, day: int) -> Dictionary[Vector2i, bool]:
+	var fixtures: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
+	var plain: Array[Vector2i] = []
+	if depth <= 0:
+		fixtures.append(HUB_HATCH_CELL)
+		fixtures.append(HUB_HATCH_CELL + Vector2i.DOWN)
+		if ZoneDepth.max_depth_of(zone_id) >= ZoneDepth.LIFT_EVERY:
+			fixtures.append(ZoneDepth.HUB_LIFT_CELL)
+			fixtures.append(ZoneDepth.HUB_LIFT_CELL + Vector2i.DOWN)
+		if Camp.CELLS.has(zone_id):
+			fixtures.append(Camp.CELLS[zone_id])
+		if zone_id == ZoneDepth.ZONE:
+			for spot: Vector2i in LavaHub.SPOTS.values():
+				fixtures.append(spot)
+			fixtures.append(LavaHub.RACK_CELL)
+			fixtures.append(LavaHub.BOARD_CELL)
+			fixtures.append_array(LAVA_POOL_CELLS)
+		elif zone_id == AquiferDepth.ZONE:
+			fixtures.append(AquiferDepth.CRATE_CELL)
+			fixtures.append(AquiferDepth.SIGN_CELL)
+			fixtures.append(AquiferDepth.PUMP_HOUSE_CELL)
+			plain.append_array(AQUIFER_HUB_DECOR)
+		elif zone_id == MineDepth.ZONE:
+			fixtures.append(MineDepth.CRATE_CELL)
+			fixtures.append(MineDepth.SIGN_CELL)
+			fixtures.append(MineDepth.WINCH_CELL)
+			plain.append_array(MINE_HUB_DECOR)
+		elif zone_id == IceDepth.ZONE:
+			fixtures.append(IceDepth.CRATE_CELL)
+			fixtures.append(IceDepth.SIGN_CELL)
+			fixtures.append(IceDepth.POD_CELL)
+			plain.append_array(ICE_HUB_DECOR)
+	else:
+		var start: Variant = layout_data.get("start")
+		if start is Vector2i:
+			fixtures.append(start)
+		if _has_way_down(zone_id, depth):
+			fixtures.append(ZoneDepth.HATCH_CELL)
+			fixtures.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
+		if ZoneDepth.is_lift_depth(depth) and depth <= ZoneDepth.max_depth_of(zone_id):
+			fixtures.append(ZoneDepth.LIFT_CELL)
+			fixtures.append(ZoneDepth.LIFT_CELL + Vector2i.DOWN)
+		_add_cells(fixtures, layout_data.get("finds", []))
+		_add_cells(fixtures, layout_data.get("rockfalls", []))
+		_add_cells(fixtures, layout_data.get("seals", []))
+		for pool: Variant in layout_data.get("pools", []):
+			if pool is Dictionary and (pool as Dictionary).get("rect") is Rect2i:
+				var rect: Rect2i = (pool as Dictionary)["rect"]
+				for y: int in range(rect.position.y, rect.end.y):
+					for x: int in range(rect.position.x, rect.end.x):
+						fixtures.append(Vector2i(x, y))
+		if zone_id == ZoneDepth.ZONE:
+			_add_cells(fixtures, ZoneHazards.vents_for(world_seed, zone_id, depth, day))
+			var fall: Variant = layout_data.get("fall", {})
+			if fall is Dictionary and not (fall as Dictionary).is_empty():
+				var beside: Variant = (fall as Dictionary).get("beside")
+				if beside is Vector2i:
+					fixtures.append(beside)
+				for blocked: Variant in (fall as Dictionary).get("cells", []):
+					if blocked is Vector2i:
+						fixtures.append(blocked)
+		elif zone_id == AquiferDepth.ZONE:
+			plain.append_array(AQUIFER_DEPTH_DECOR)
+		elif zone_id == MineDepth.ZONE:
+			plain.append_array(MINE_DEPTH_DECOR)
+		elif zone_id == IceDepth.ZONE:
+			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
+			plain.append_array(ICE_DEPTH_DECOR)
+	var out: Dictionary[Vector2i, bool] = with_margin(fixtures, MARGIN)
+	for cell: Vector2i in plain:
+		out[cell] = true
+	return out
+
+
+## The "cell" of each entry of `entries` (finds, rockfalls, seals, vents).
+static func _add_cells(into: Array[Vector2i], entries: Variant) -> void:
+	if not entries is Array:
+		return
+	for entry: Variant in entries:
+		if entry is Dictionary and (entry as Dictionary).get("cell") is Vector2i:
+			into.append((entry as Dictionary)["cell"])
+
+
+static func _has_way_down(zone_id: String, depth: int) -> bool:
+	if zone_id == IceDepth.ZONE:
+		return IceDepth.has_way_down(depth)
+	return depth >= 0 and depth < ZoneDepth.max_depth_of(zone_id)
+
+
+## The zone's layout for (seed, depth, day) with nothing drained or shored: the same cells
+## the scene's layout has (state only flags pools and rockfalls, which are kept clear).
+static func _plain_layout(zone_id: String, depth: int, world_seed: int, day: int) -> Dictionary:
+	if zone_id == ZoneDepth.ZONE:
+		return ZoneDepth.layout(world_seed, zone_id, depth, day)
+	if zone_id == AquiferDepth.ZONE:
+		return AquiferDepth.layout(world_seed, depth, day)
+	if zone_id == MineDepth.ZONE:
+		return MineDepth.layout(world_seed, depth, day)
+	if zone_id == IceDepth.ZONE:
+		return IceDepth.layout(world_seed, depth, day)
+	return {}
+
+
+# --- Drawing (generic) -------------------------------------------------------------
+
+## Where a prop stands on a grid of `grid_size` cells of `cell_m` metres (as TunnelRock.at_in).
+static func world_position(prop: Dictionary, grid_size: Vector2i = GRID_SIZE, cell_m: float = CELL_M) -> Vector3:
+	var at: Vector2 = prop["at"]
+	return Vector3((at.x - (grid_size.x - 1) * 0.5) * cell_m, 0.0, (at.y - (grid_size.y - 1) * 0.5) * cell_m)
+
+
+## The prop's transform, standing on the floor (y 0); a pipe lies on its side.
+static func transform_of(prop: Dictionary, grid_size: Vector2i = GRID_SIZE, cell_m: float = CELL_M) -> Transform3D:
+	var recipe: Array = RECIPES[prop["kind"]]
+	var size: Vector3i = recipe[1]
+	var scale_m: float = float(prop["scale_parts"]) / PARTS
+	var turned := Basis(Vector3.UP, float(prop["yaw"]))
+	if int(recipe[0]) == Shape.PIPE:
+		turned = turned * Basis(Vector3.BACK, PI * 0.5)
+	turned = turned.scaled(Vector3.ONE * scale_m)
+	var lift_m: float = float(size.y) / PARTS * scale_m * 0.5
+	return Transform3D(turned, world_position(prop, grid_size, cell_m) + Vector3.UP * lift_m)
+
+
+static func build_scatter(parent: Node, list: Array[Dictionary], grid_size: Vector2i = GRID_SIZE, cell_m: float = CELL_M) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ZoneScatter"
+	var by_kind: Dictionary[StringName, Array] = {}
+	for prop: Dictionary in list:
+		var kind: StringName = prop["kind"]
+		if RECIPES.has(kind):
+			by_kind.get_or_add(kind, []).append(prop)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = TunnelLook.MATTE_ROUGHNESS
+	for kind: StringName in RECIPES:
+		if by_kind.has(kind):
+			root.add_child(_drawing(kind, by_kind[kind], grid_size, cell_m, material))
+	if parent != null:
+		parent.add_child(root)
+	return root
+
+
+static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m: float, material: Material) -> MultiMeshInstance3D:
+	var recipe: Array = RECIPES[kind]
+	var tint: Color = recipe[2]
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = _mesh(recipe, material)
+	multi.instance_count = list.size()
+	for i: int in list.size():
+		multi.set_instance_transform(i, transform_of(list[i], grid_size, cell_m))
+		multi.set_instance_color(i, tint)
+	var drawing := MultiMeshInstance3D.new()
+	drawing.name = kind
+	drawing.multimesh = multi
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return drawing
+
+
+static func _mesh(recipe: Array, material: Material) -> Mesh:
+	var size: Vector3 = Vector3(recipe[1]) / PARTS
+	var mesh: PrimitiveMesh
+	match int(recipe[0]):
+		Shape.PRISM:
+			var prism := PrismMesh.new()
+			prism.size = size
+			mesh = prism
+		Shape.CYLINDER:
+			var cylinder := CylinderMesh.new()
+			cylinder.radial_segments = 6
+			cylinder.rings = 0
+			cylinder.top_radius = size.x * 0.3
+			cylinder.bottom_radius = size.x * 0.5
+			cylinder.height = size.y
+			mesh = cylinder
+		Shape.PIPE:
+			var pipe := CylinderMesh.new()
+			pipe.radial_segments = 6
+			pipe.rings = 0
+			pipe.top_radius = size.y * 0.5
+			pipe.bottom_radius = size.y * 0.5
+			pipe.height = size.x
+			mesh = pipe
+		_:
+			var box := BoxMesh.new()
+			box.size = size
+			mesh = box
+	mesh.material = material
+	return mesh

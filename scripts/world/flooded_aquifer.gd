@@ -77,6 +77,7 @@ func _build_zone() -> void:
 	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(AquiferDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
+	_add_scatter()
 
 
 ## The pump house stands over the basin, with drainage runs on the north and west
