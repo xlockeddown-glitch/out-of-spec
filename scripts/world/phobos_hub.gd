@@ -458,7 +458,7 @@ func _make_hatch() -> Clickable:
 	add_child(_part("HatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.PHOBOS_BOULDER))
 	MoonLook.add_hatch_detail(self, at)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.3, 0.0), Vector3(2.6, 0.8, 2.6), Shuttle.text("hub_hint_hatch"), VERB_DOWN,
-		func() -> bool: return not _entering_deep and _in_reach("Hatch"))
+		func() -> bool: return not _busy and not _entering_deep and _in_reach("Hatch"))
 	click.name = "Hatch"
 	return click
 
@@ -476,7 +476,7 @@ func _in_reach(part_name: String) -> bool:
 
 
 func _can_prompt_camp() -> bool:
-	return not _busy and Camp.near(_moon(), walker.global_position)
+	return not _busy and GameState.camps_open.has(_moon()) and Camp.near(_moon(), walker.global_position)
 
 
 func _near(part_name: String) -> bool:

@@ -180,7 +180,7 @@ func _build_hatch() -> void:
 
 
 func _can_prompt_hatch() -> bool:
-	return not _busy and _in_reach("Hatch")
+	return not _busy and not hatch_pending and _in_reach("Hatch")
 
 
 ## The outpost shop (slice 52): a counter with the three pieces of zone gear on it.
@@ -220,7 +220,8 @@ func _build_balance() -> void:
 		func() -> bool: return not _busy and _in_reach("Balance") and GameState.belt_weigh_day != GameClock.get_day_index())
 	balance.name = "BalanceClick"
 	balance.clicked.connect(_on_balance.bind(GameState.INERTIAL_BALANCE_ID))
-	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"), VERB_CHECK_SCALE, _in_reach.bind("Balance"))
+	var scale_click: Clickable = _clickable(Clickable.new(), at + Vector3(-0.5, 1.2, 0.0), Vector3(0.6, 1.2, 0.6), Shuttle.text("belt_scale_hint"), VERB_CHECK_SCALE,
+		func() -> bool: return not _busy and _in_reach("Balance"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
 
