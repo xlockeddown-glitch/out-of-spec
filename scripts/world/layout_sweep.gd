@@ -34,8 +34,8 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = context["fixed"]
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	for prop: Dictionary in BigScatter.props(world_seed):
-		var half: Vector3 = prop["size"]
-		_box(obstacles, prop["at"], Vector2(half.x, half.z), str(prop["kind"]))
+		var size: Vector3 = prop["size"]
+		_box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
 	var targets: Dictionary[String, Vector2] = context["targets"]
 	var visited: Dictionary[Vector2i, bool] = _reachable(obstacles)
 	var unreachable: Array[String] = []
@@ -108,8 +108,8 @@ static func basalt_grade_five_coverage(seeds: Array[int]) -> Vector3:
 		var area: float = 0.0
 		for prop: Dictionary in BigScatter.props(world_seed):
 			if prop["biome"] == &"basalt_ridge" and SurfaceScatter.grade_for(prop["at"]) == 5:
-				var half: Vector3 = prop["size"]
-				area += 4.0 * half.x * half.z
+				var size: Vector3 = prop["size"]
+				area += size.x * size.z
 		minimum = minf(minimum, area)
 		maximum = maxf(maximum, area)
 		sum += area

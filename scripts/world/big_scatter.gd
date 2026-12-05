@@ -35,7 +35,6 @@ var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
 var _hidden: Dictionary[int, bool] = {}
 
 
-## Each prop stores half-extents in "size".
 static func props(world_seed: int) -> Array[Dictionary]:
 	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed)
 	var packed_blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, true)
@@ -107,7 +106,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 			var size: Vector3i = RECIPES[kind][0]
 			if turn != 0:
 				size = Vector3i(size.z, size.y, size.x)
-			return {"kind": kind, "at": Vector2(at), "size": Vector3(size) * 0.25, "cells": cells, "biome": biome}
+			return {"kind": kind, "at": Vector2(at), "size": Vector3(size) * 0.5, "cells": cells, "biome": biome}
 	return {}
 
 
@@ -191,8 +190,7 @@ func build(world_seed: int) -> void:
 	for prop: Dictionary in props(world_seed):
 		var kind: StringName = prop["kind"]
 		var at: Vector2 = prop["at"]
-		var half: Vector3 = prop["size"]
-		var size: Vector3 = half * 2.0
+		var size: Vector3 = prop["size"]
 		var body := StaticBody3D.new()
 		body.collision_layer = WORLD_LAYER
 		body.collision_mask = 0
