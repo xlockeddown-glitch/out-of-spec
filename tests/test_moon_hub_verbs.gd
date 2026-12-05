@@ -94,11 +94,11 @@ func test_space_and_tether_are_not_swallowed_by_the_pad_pointer() -> String:
 	space.pressed = true
 	hub._unhandled_input(space)
 	var space_kept: bool = hub._hint.text != hub._board_text()
-	var tether := InputEventAction.new()
-	tether.action = &"moon_tether"
+	var tether := InputEventJoypadButton.new()
+	tether.button_index = JOY_BUTTON_DPAD_LEFT  # moon_tether's pad button, which also steps the pick
 	tether.pressed = true
 	hub._unhandled_input(tether)
-	var tether_kept: bool = hub._hint.text != hub._board_text()
+	var tether_kept: bool = hub._hint.text != hub._board_text() and pointer.selected == hub.board_click
 	hub.free()
 	if not space_kept:
 		return "Space should not accept the pad pick"
