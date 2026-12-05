@@ -24,6 +24,25 @@ const LIFT: String = "lift"
 const FIND: String = "find"
 ## The camp at the hub, once a quest has opened it (Camp).
 const CAMP: String = "camp"
+## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
+const VERB_FARM: String = "Go to the farm"
+const VERB_UP: String = "Go up"
+const VERB_DOWN: String = "Go down"
+const VERB_HOME: String = "Go home"
+const VERB_LEAVE: String = "Drive out"
+const VERB_CATCH: String = "Open catch cup"
+const VERB_RACK: String = "Take a beacon"
+const VERB_BOARD: String = "Read the board"
+const VERB_SPOT: String = "Set the beacon"
+const VERB_LIFT: String = "Ride the lift"
+const VERB_LIFT_REPAIR: String = "Repair the lift"
+const VERB_FIND: String = "Take the find"
+const VERB_SIGN: String = "Read the sign"
+const VERB_SLEEP: String = "Sleep"
+const VERB_GET_UP: String = "Get up"
+const VERB_SUPPLIES: String = "Buy supplies"
+## Metres above the rover the prompt hangs.
+const VERB_HEIGHT_M: float = 2.2
 
 ## The rack, the board or a beacon spot the rover is by (LavaHub.nearest), or {}.
 var _hub_near: Dictionary = {}
@@ -48,6 +67,10 @@ var _near_vent: String = ""
 @onready var _rover: RoverController = %Rover
 @onready var _hud: FieldPhoneHUD = %FieldPhoneHUD
 @onready var _exit_pad: ParkingPad = %ExitPad
+@onready var _world_view: Control = $WorldView as Control
+@onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
+## The "[E] verb" label over what the interact key would use.
+var _verb_prompt: VerbPrompt
 
 
 func _ready() -> void:
@@ -123,6 +146,10 @@ func _ready() -> void:
 		elif not QuestsUI.other_panel_open(get_tree()):
 			loom_ui.open())
 	_hud.get_parent().add_child(_cup)
+	_verb_prompt = VerbPrompt.new()
+	_hud.get_parent().add_child(_verb_prompt)
+	# After every _process (the zone scenes each run their own), so the prompt reads this frame's target.
+	RenderingServer.frame_pre_draw.connect(_update_verb_prompt)
 	_cup.closed.connect(_on_cup_closed)
 	if _rover.away_text() == "":
 		_hud.push_log("LIGHTS: press " + Controls.prompt(&"rover_lights") + " to turn them low or on.")
@@ -238,6 +265,66 @@ func _enter_vent(vent_id: String) -> void:
 		return
 	if problem != "":
 		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
+
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_update_verb_prompt):
+		RenderingServer.frame_pre_draw.disconnect(_update_verb_prompt)
+
+
+## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },
+## or {} (nothing in reach, a swap under way, or a verb E would only refuse).
+func verb_target() -> Dictionary:
+	if SceneSwitcher.is_busy():
+		return {}
+	var at: Vector3 = _rover.global_position
+	if _rover.away_text() != "":
+		return { "at": at, "verb": VERB_FARM }
+	if _exit_pad.rover_inside:
+		return { "at": at, "verb": VERB_UP if _below else (VERB_LEAVE if GameState.rover_lent else VERB_HOME) }
+	if _in_reach:
+		return { "at": at, "verb": VERB_CATCH }
+	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
+	return { "at": at, "verb": verb } if verb != "" else {}
+
+
+## The verb for a _hub_near target ("" for none). The zones add their own kinds.
+func _hub_verb(target: Dictionary) -> String:
+	match target.get("kind", ""):
+		LavaHub.RACK:
+			return VERB_RACK
+		LavaHub.BOARD:
+			return VERB_BOARD
+		LavaHub.SPOT:
+			return VERB_SPOT
+		HATCH:
+			var shut: String = GameState.deep_problem(_zone_id()) if ZoneDepth.is_deep(_built_depth + 1) else ""
+			return VERB_DOWN if shut == "" else ""
+		LIFT:
+			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
+		FIND:
+			return VERB_FIND
+		"sign":
+			return VERB_SIGN
+		CAMP:
+			if CoopBeds.in_bed.has(GameState.local_player_id):
+				return VERB_GET_UP
+			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+	return ""
+
+
+## Puts the verb prompt over the target, or hides it.
+func _update_verb_prompt() -> void:
+	var target: Dictionary = verb_target()
+	if target.is_empty() or _world_camera == null:
+		_verb_prompt.clear()
+		return
+	var at: Vector3 = (target["at"] as Vector3) + Vector3(0.0, VERB_HEIGHT_M, 0.0)
+	if _world_camera.is_position_behind(at):
+		_verb_prompt.clear()
+		return
+	_verb_prompt.limit = _world_view.size
+	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]))
 
 
 func _unhandled_input(event: InputEvent) -> void:
