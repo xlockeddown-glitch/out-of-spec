@@ -438,7 +438,22 @@ func test_the_new_fields_round_trip_and_an_old_save_loads() -> String:
 			problems.append("A save with the rover in the Mine did not load.")
 		elif there.parked_rover_transform(GameState.TUNNEL_ROVER) != GameState.TUNNEL_START:
 			problems.append("The loaded rover was not moved off the former Mine hub floor.")
+		elif there.rover_epoch != int(in_mine.get("rover_epoch", 0)) + 1:
+			problems.append("Moving an old-save rover did not bump rover_epoch.")
 		there.free()
+		var new_floor: Vector3 = MineDepth.hatch_position()
+		in_mine["rover_transforms"][GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, new_floor)
+		var stays: GameStateScript = _state()
+		if stays.farm_from_dict(in_mine) != "" or stays.parked_rover_transform(GameState.TUNNEL_ROVER).origin != new_floor:
+			problems.append("A rover on valid new Mine hub floor was moved on load.")
+		stays.free()
+		var lava: Dictionary = in_mine.duplicate(true)
+		lava["rover_zone"] = ZoneDepth.ZONE
+		lava["rover_transforms"][GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, old_floor)
+		var lava_state: GameStateScript = _state()
+		if lava_state.farm_from_dict(lava) != "" or lava_state.parked_rover_transform(GameState.TUNNEL_ROVER).origin != old_floor:
+			problems.append("A rover on Lava hub floor was moved by the Mine hub change.")
+		lava_state.free()
 		gs.free()
 		back.free()
 		return "")
