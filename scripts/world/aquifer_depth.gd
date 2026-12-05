@@ -28,8 +28,11 @@ const DEEP_GATE: String = "aquifer_deep"
 const HATCH_CELL := Vector2i(8, 16)
 const CRATE_CELL := Vector2i(14, 16)
 const SIGN_CELL := Vector2i(8, 18)
-## The hub's pool (decoration: deep water in the room north of the landing).
-const HUB_POOL := Rect2i(10, 9, 3, 2)
+## The gallery circles this basin, with rock abutments by the pump house [PLACEHOLDER].
+const HUB_POOL := Rect2i(10, 7, 5, 4)
+const HUB_WATER_Y: float = -0.18
+const PUMP_ABUTMENTS: Array[Vector2i] = [Vector2i(8, 8), Vector2i(8, 9)]
+const PUMP_HOUSE_CELL := Vector2i(10, 8)
 ## What a pump costs, from the shared wallet [PLACEHOLDER].
 const PUMP_COST_CREDITS: int = 150
 ## The pump reaches a pool (and a player shuts a valve) this many metres from it [PLACEHOLDER].
@@ -83,16 +86,17 @@ static var _hub: PackedStringArray = PackedStringArray()
 
 # --- The hub --------------------------------------------------------------------
 
-## The hub's map: the landing and stem (the same cells as the Lava Tubes' hub, so the
-## way up and the start are the same), and a room above with its pool.
+## The landing and stem lead to a broad gallery around the flooded hall [PLACEHOLDER].
 static func hub_grid() -> PackedStringArray:
 	if _hub.is_empty():
 		var cells: Array = _blank_cells()
-		for area: Rect2i in [LANDING, Rect2i(10, 13, 3, 8), Rect2i(8, 8, 7, 5)]:
+		for area: Rect2i in [LANDING, Rect2i(10, 13, 3, 8), Rect2i(6, 5, 12, 10)]:
 			_carve(cells, area)
 		for y: int in range(HUB_POOL.position.y, HUB_POOL.end.y):
 			for x: int in range(HUB_POOL.position.x, HUB_POOL.end.x):
 				cells[y][x] = "w"
+		for block: Vector2i in PUMP_ABUTMENTS:
+			cells[block.y][block.x] = "#"
 		_hub = _join(cells)
 	return _hub
 

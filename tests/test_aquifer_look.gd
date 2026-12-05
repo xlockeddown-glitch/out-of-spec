@@ -366,6 +366,11 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 		problem = "Hub AquiferDecor missing stalactite clusters or pipe runs."
 	elif hub_pool == null or not Vector2(hub_pool.position.x, hub_pool.position.z).is_equal_approx(hub_expected_centre):
 		problem = "Hub pool missing or moved."
+	elif not Vector2((hub_pool.mesh as BoxMesh).size.x, (hub_pool.mesh as BoxMesh).size.z).is_equal_approx(hub_box.size) \
+			or hub_pool.position.y + (hub_pool.mesh as BoxMesh).size.y * 0.5 >= 0.0:
+		problem = "The hub pool must cover the basin below the gallery floor."
+	elif hub._decor.get_node_or_null("PumpHouse/PipeRun") == null or not hub._decor.has_node("PumpHouseLamp"):
+		problem = "The hub must dress the pump house with a pipe run and lamp."
 	elif hub_crate == null or hub_crate.position != AquiferDepth.crate_position():
 		problem = "Hub PumpCrate missing or moved."
 	elif hub_sign == null or hub_sign.position != AquiferDepth.sign_position():

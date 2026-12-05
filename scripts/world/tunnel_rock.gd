@@ -419,6 +419,8 @@ func _build_blocks() -> void:
 								rock.append(_block(part + Vector3.UP * (base_h + mid_h * 0.35), Vector3(half + 0.06, SEAM_BAND_HEIGHT_M * 0.45, half * 0.45)))
 								rock_colors.append(TEAL)
 					else:
+						if aquifer and ZoneDepth.local_depth == 0 and kind == "w":
+							top_m = AquiferDepth.HUB_WATER_Y - 0.04
 						# Packed regolith floor tint (kept cool in Aquifer) + occasional scree [PLACEHOLDER].
 						if not aquifer:
 							color = color.lerp(TunnelLook.REGOLITH_DARK, pick2 * REGOLITH_BLEND_MAX)
