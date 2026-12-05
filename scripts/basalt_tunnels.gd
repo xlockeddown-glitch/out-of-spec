@@ -173,6 +173,10 @@ func _build_zone() -> void:
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
 		_depth_props.build_rockfall(ZoneDepth.local_layout)
+		if _zone_id() == ZoneDepth.ZONE:
+			var skylight_at: Vector3 = LavaSkylight.position(ZoneDepth.local_layout, GameState.world_seed, _zone_id(), _built_depth, _built_day)
+			if skylight_at != Vector3.INF:
+				LavaSkylight.build(_rover.get_parent(), skylight_at)
 		if ZoneDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
 		GameState.finds_changed.connect(_on_finds_changed)
