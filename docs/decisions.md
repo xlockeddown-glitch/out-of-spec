@@ -3479,3 +3479,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Flooded Aquifer pump house (slice 85, LD7a)
 
 - [PLACEHOLDER] A pump house stands at the gallery around a broad flooded hall. The hatch, pump crate, notice board, camp, lift and sinkhole keep their cells. Old saves with the Aquifer hub rover off the new floor return it to the landing. All layout and prop numbers are [PLACEHOLDER]. Co-op protocol is 86.
+
+## 2026-12-05: Slice 103 Lab Quarter antennas and pads
+
+- [PLACEHOLDER] Four pale equipment pads alternate sides of the relay road in the Lab Quarter, about 6 m off its center line. The `lab_quarter_pad.glb` model uses 0.1 m voxels and doubles in width and depth for a 4.8 m square. Each far corner carries a `lab_quarter_antenna.glb` model at 1.5 times its original scale for 5.4 m of height.
+- The pieces are visual only. Dig and stone hide them at their fixed seats. SurfaceScatter keeps small props clear of their footprints. BigScatter placement is unchanged and co-op protocol stays 91.

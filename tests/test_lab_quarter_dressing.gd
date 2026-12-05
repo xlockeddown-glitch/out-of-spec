@@ -1,0 +1,122 @@
+extends RefCounted
+
+
+func test_lab_quarter_pads_and_antennas() -> String:
+	var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var dressing := farm.get_node_or_null("WorldView/WorldViewport/World/LabQuarterDressing") as LabQuarterDressing
+	var problem: String = "The farm scene is missing its Lab Quarter dressing"
+	if dressing != null:
+		dressing.get_parent().remove_child(dressing)
+		var saved_dug: Dictionary[Vector2i, int] = GameState.dug
+		var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+		GameState.dug = {}
+		GameState.stone_pieces = {}
+		(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
+		problem = _check_dressing(dressing)
+		dressing.free()
+		GameState.dug = saved_dug
+		GameState.stone_pieces = saved_stone
+		GameState.terrain_changed.emit()
+		GameState.stone_changed.emit()
+	farm.free()
+	return problem
+
+
+func _check_dressing(dressing: LabQuarterDressing) -> String:
+	if not LabQuarterDressing.all_clear():
+		return "A Lab Quarter pad fails its placement checks"
+	var feet: Dictionary[String, Rect2] = LabQuarterDressing.landmark_footprints()
+	if feet.size() != 8 or dressing.get_child_count() != 8:
+		return "Expected four pads and four antennas"
+	for forbidden: String in ["CollisionObject3D", "CollisionShape3D", "Light3D"]:
+		if not dressing.find_children("*", forbidden, true, false).is_empty():
+			return "Lab Quarter dressing contains %s" % forbidden
+	var previous_side: float = 0.0
+	for i: int in range(4):
+		var pad := dressing.get_node_or_null("Pad_%d" % i) as Node3D
+		var antenna := dressing.get_node_or_null("Antenna_%d" % i) as Node3D
+		if pad == null or antenna == null:
+			return "Missing pad or antenna %d" % i
+		var pad_foot: Rect2 = feet[String(pad.name)]
+		var antenna_foot: Rect2 = feet[String(antenna.name)]
+		var side: float = signf(pad_foot.get_center().dot(Terrain.RELAY_WAY.orthogonal()))
+		if side == previous_side:
+			return "Pads must alternate sides of the relay road"
+		previous_side = side
+		if not pad_foot.encloses(antenna_foot) or not is_equal_approx(antenna.position.y, pad.position.y + 0.3):
+			return "Antenna %d is off its pad" % i
+		if _road_gap(antenna_foot.get_center()) <= _road_gap(pad_foot.get_center()):
+			return "Antenna %d is too close to the road side of its pad" % i
+		if not is_equal_approx(pad.position.y, Terrain.height(pad_foot.get_center(), {}, true)):
+			return "Pad %d is off its natural seat" % i
+		for piece: Node3D in [pad, antenna]:
+			var at := Vector2(piece.position.x, piece.position.z)
+			var gap: float = _road_gap(at)
+			if BiomeData.biome_at(at) != &"lab_quarter" or gap < 2.5 or gap > 8.0:
+				return "%s sits outside the Lab Quarter relay roadside" % piece.name
+			var meshes: Array[Node] = piece.find_children("*", "MeshInstance3D", true, false)
+			if meshes.is_empty():
+				return "%s has no imported model" % piece.name
+			for mesh: Node in meshes:
+				if (mesh as MeshInstance3D).visibility_range_end != LandmarkDressing.RANGE_M:
+					return "%s has the wrong visibility range" % piece.name
+		var pad_pose: Transform3D = pad.transform
+		var antenna_pose: Transform3D = antenna.transform
+		var edit: Dictionary[Vector2i, int] = {Terrain.cell_at(pad_foot.position): 1}
+		GameState.dug = edit
+		GameState.terrain_changed.emit()
+		if pad.visible or antenna.visible:
+			return "Pad %d and its antenna should hide over a dug corner" % i
+		GameState.stone_pieces = edit
+		GameState.stone_changed.emit()
+		GameState.dug = {}
+		GameState.terrain_changed.emit()
+		if pad.visible or antenna.visible:
+			return "Pad %d and its antenna should hide under stone" % i
+		GameState.stone_pieces = {}
+		GameState.stone_changed.emit()
+		if not pad.visible or not antenna.visible or pad.transform != pad_pose or antenna.transform != antenna_pose:
+			return "Pad %d and its antenna did not return to their exact seats" % i
+	return ""
+
+
+func _road_gap(at: Vector2) -> float:
+	return BiomeData.segment_gap(at, Vector2.ZERO, Terrain.RELAY)
+
+
+func test_lab_quarter_reserves_small_scatter() -> String:
+	var reserved: Dictionary[Vector2i, bool] = {}
+	for foot: Rect2 in LabQuarterDressing.landmark_footprints().values():
+		var first: Vector2i = Terrain.cell_at(foot.position - Vector2.ONE)
+		var last: Vector2i = Terrain.cell_at(foot.end + Vector2.ONE)
+		for z: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				reserved[Vector2i(x, z)] = true
+	for world_seed: int in range(10):
+		var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+		for cell: Vector2i in reserved:
+			if not blocked.has(cell):
+				return "Small scatter keep-clear omits %s" % cell
+		for prop: Dictionary in SurfaceScatter.props(world_seed):
+			for cell: Vector2i in prop["cells"]:
+				if reserved.has(cell):
+					return "Small scatter overlaps %s in seed %d" % [cell, world_seed]
+	return ""
+
+
+func test_big_scatter_matches_main() -> String:
+	# SHA-256 of the full, ordered BigScatter.props output at a873f34.
+	var expected: Dictionary[int, String] = {
+		0: "672d7e3cc1c9ade03c410dec71f6508c871917602ffa2234c117b58f95983cce",
+		7: "26acb2e2f158d27793b7a6f566dce6ac6c77a395cce17d6ff2a679be4553965b",
+		99: "69bed6a141621415c1448daf69a2ec95931e7c939878efba056dea2846d48e16",
+		424242: "e09521a963036e57905471f8e957831c940262b22ed4c4c5ac1174fec9be90a5",
+	}
+	for world_seed: int in expected:
+		if JSON.stringify(BigScatter.props(world_seed)).sha256_text() != expected[world_seed]:
+			return "Big scatter changed for seed %d" % world_seed
+	return ""
+
+
+func test_protocol_pin() -> String:
+	return "" if CoopSession.PROTOCOL == 91 else "Expected co-op protocol 91"

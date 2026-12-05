@@ -96,7 +96,8 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 			if SurfaceScatter.in_open_band(centre, BiomeData.biome_at(centre)):
 				return {}
 			cells.append(terrain_cell)
-	if not SurfaceScatter.cell_props(world_seed, cell.x, cell.y).is_empty():
+	# Keep the original small-scatter veto so visual pads cannot open new big placements.
+	if not SurfaceScatter.cell_props(world_seed, cell.x, cell.y, false).is_empty():
 		return {}
 	var ends: Dictionary = weights[biome]
 	var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, ROLL_SALT + 1) % int(ends.values().back())
@@ -112,7 +113,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 
 ## Placement clearance, also used with the default slope for save nudge destinations.
 static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
-	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed, use_drive_limit)
+	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(world_seed, use_drive_limit)
 	mark_keep_clear(blocked)
 	return blocked
 
