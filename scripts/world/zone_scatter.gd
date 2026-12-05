@@ -514,6 +514,9 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 					for x: int in range(rect.position.x, rect.end.x):
 						fixtures.append(Vector2i(x, y))
 		if zone_id == ZoneDepth.ZONE:
+			var skylight: Vector2i = LavaSkylight.cell(layout_data, world_seed, zone_id, depth, day)
+			if skylight != LavaSkylight.NO_CELL:
+				fixtures.append(skylight)
 			_add_cells(fixtures, ZoneHazards.vents_for(world_seed, zone_id, depth, day))
 			var fall: Variant = layout_data.get("fall", {})
 			if fall is Dictionary and not (fall as Dictionary).is_empty():
