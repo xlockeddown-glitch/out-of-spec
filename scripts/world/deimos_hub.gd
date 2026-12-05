@@ -171,6 +171,7 @@ func _build_world() -> void:
 	_refresh_camp_hint()
 	deep_hatch_click = _make_deep_hatch()
 	deep_hatch_click.clicked.connect(_on_deep_hatch)
+	_add_scatter()
 
 
 func _build_walker() -> void:

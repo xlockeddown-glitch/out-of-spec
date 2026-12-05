@@ -39,13 +39,18 @@ extends RefCounted
 ## The four underground zones (this slice):
 ##   zone_props(zone_id, depth, world_seed, day, layout_data = {}) -> Array[Dictionary]
 ##   zone_keep_clear(zone_id, depth, layout_data, world_seed, day) -> Dictionary[Vector2i, bool]
-## zone_props answers [] for any zone not in ZONES (the moons are slice 96's).
+## zone_props answers [] for any zone not in ZONES.
 
-## The zones wired in this slice.
-const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves"]
-## The depth grid every zone uses (ZoneDepth.WIDTH by ZoneDepth.HEIGHT, TunnelRock.CELL_M).
+## The zones wired in ZoneScatter (slice 93: four underground; slice 96: moons & far sites).
+const ZONES: Array[String] = [
+	"lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves",
+	"phobos", "deimos", "valles_marineris", "olympus_caves",
+]
+## The depth grid every underground/far zone uses (ZoneDepth.WIDTH by ZoneDepth.HEIGHT, TunnelRock.CELL_M).
 const GRID_SIZE := Vector2i(24, 22)
 const CELL_M: float = TunnelRock.CELL_M
+## The moon hub deck grid (22 x 22 at 3 m = 66 x 66 m, inside the 72 m DeckPlate and PhobosWalker.EDGE_M).
+const MOON_GRID_SIZE := Vector2i(22, 22)
 ## Most small instances in a zone depth or hub (section 6). A test ceiling, not a cutoff.
 const BUDGET: int = 300
 ## Cells kept clear round a fixture, so the rover's way stays visibly clear.
@@ -129,6 +134,8 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"abandoned_kit": [Shape.BOX, Vector3i(10, 4, 6), Color(0.45, 0.47, 0.50)],
 	&"pod": [Shape.CYLINDER, Vector3i(8, 10, 8), Color(0.80, 0.80, 0.76)],
 	&"talus": [Shape.PRISM, Vector3i(12, 6, 10), Color(0.58, 0.40, 0.28)],
+	&"fallen_layer": [Shape.BOX, Vector3i(16, 4, 10), Color(0.68, 0.48, 0.36)],
+	&"breakdown_block": [Shape.BOX, Vector3i(22, 14, 18), Color(0.24, 0.20, 0.19)],
 }
 
 ## Zone id -> [[kind, running weight end], ...] for the kinds that have a recipe.
@@ -322,7 +329,7 @@ static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Diction
 	return out
 
 
-# --- The four underground zones ----------------------------------------------------
+# --- The wired zones ---------------------------------------------------------------
 
 ## The props of `zone_id` at `depth` (0 the hub) for this farm. A hub uses day 0 (it is not
 ## built again at 06:00); a depth uses its layout's day. `layout_data` is the layout the scene
@@ -333,6 +340,11 @@ static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, l
 	var out: Array[Dictionary] = []
 	if not zone_id in ZONES or depth == 1 or depth < 0 or depth > ZoneDepth.max_depth_of(zone_id):
 		return out
+	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
+		if depth != 0:
+			return out
+		var moon_keep: Dictionary[Vector2i, bool] = zone_keep_clear(zone_id, 0, {}, world_seed, 0)
+		return props(zone_id, 0, moon_cells(), moon_keep, stream_seed(world_seed, zone_id, 0, 0))
 	var data: Dictionary = {}
 	var grid: PackedStringArray
 	var on_day: int = 0
@@ -350,11 +362,84 @@ static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, l
 	return props(zone_id, depth, floor_cells(grid), keep, stream_seed(world_seed, zone_id, depth, on_day), grades)
 
 
+## All walkable cells of a moon hub deck (MOON_GRID_SIZE), in reading order.
+static func moon_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y: int in MOON_GRID_SIZE.y:
+		for x: int in MOON_GRID_SIZE.x:
+			out.append(Vector2i(x, y))
+	return out
+
+
+## Converts a world (x, z) position on a moon hub deck to its cell in MOON_GRID_SIZE.
+static func moon_cell_of(pos: Vector3) -> Vector2i:
+	return Vector2i(
+		roundi(pos.x / CELL_M + (MOON_GRID_SIZE.x - 1) * 0.5),
+		roundi(pos.z / CELL_M + (MOON_GRID_SIZE.y - 1) * 0.5)
+	)
+
+
+static func _add_moon_circle(into: Array[Vector2i], center: Vector2, radius_m: float) -> void:
+	for y: int in MOON_GRID_SIZE.y:
+		for x: int in MOON_GRID_SIZE.x:
+			var wx: float = (float(x) - (MOON_GRID_SIZE.x - 1) * 0.5) * CELL_M
+			var wz: float = (float(y) - (MOON_GRID_SIZE.y - 1) * 0.5) * CELL_M
+			if Vector2(wx - center.x, wz - center.y).length() <= radius_m + CELL_M * 0.7071:
+				into.append(Vector2i(x, y))
+
+
+## The cells of the depth grid (GRID_SIZE) whose footprint a circle of `radius_m` reaches.
+static func _add_grid_circle(into: Array[Vector2i], center: Vector3, radius_m: float) -> void:
+	for y: int in GRID_SIZE.y:
+		for x: int in GRID_SIZE.x:
+			var wx: float = (float(x) - (GRID_SIZE.x - 1) * 0.5) * CELL_M
+			var wz: float = (float(y) - (GRID_SIZE.y - 1) * 0.5) * CELL_M
+			if Vector2(wx - center.x, wz - center.z).length() <= radius_m + CELL_M * 0.7071:
+				into.append(Vector2i(x, y))
+
+
+static func _add_moon_rect(into: Array[Vector2i], min_xz: Vector2, max_xz: Vector2) -> void:
+	for y: int in MOON_GRID_SIZE.y:
+		for x: int in MOON_GRID_SIZE.x:
+			var wx: float = (float(x) - (MOON_GRID_SIZE.x - 1) * 0.5) * CELL_M
+			var wz: float = (float(y) - (MOON_GRID_SIZE.y - 1) * 0.5) * CELL_M
+			if wx >= min_xz.x - CELL_M * 0.5 and wx <= max_xz.x + CELL_M * 0.5 and wz >= min_xz.y - CELL_M * 0.5 and wz <= max_xz.y + CELL_M * 0.5:
+				into.append(Vector2i(x, y))
+
+
 ## The cells no prop may sit on: the start, the way up, the beacon, the hatch and lift (and
 ## the cells a rover comes out at beside them), the finds, rockfalls, vents, pools, seals,
 ## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
 ## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
 static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary, world_seed: int, day: int) -> Dictionary[Vector2i, bool]:
+	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
+		var moon_fixtures: Array[Vector2i] = [moon_cell_of(PhobosHub.ARRIVE_AT)]
+		var moon_plain: Array[Vector2i] = []
+		# Lander pad, shuttle and landing apron (-14, 1), radius 10.2 m.
+		_add_moon_circle(moon_plain, Vector2(-14.0, 1.0), 10.2)
+		if zone_id == Shuttle.PHOBOS:
+			for spot: Vector3 in PhobosHub.SPOTS.values():
+				moon_fixtures.append(moon_cell_of(spot))
+			moon_fixtures.append(moon_cell_of(PhobosHub.SPOTS["Hatch"] + PhobosHub.HATCH_ARRIVE_OFFSET))
+			moon_fixtures.append(moon_cell_of(PhobosHub.SPOTS["Hatch"] + Vector3(1.85, 0.0, -1.5)))
+			_add_moon_rect(moon_plain, Vector2(-12.0, -19.2), Vector2(15.6, -9.0))
+			for crater: Vector3 in [Vector3(-14.0, 0.0, -16.0), Vector3(18.0, 0.0, 12.0), Vector3(-22.0, 0.0, 14.0), Vector3(6.0, 0.0, -24.0)]:
+				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.5)
+		else:
+			for spot: Vector3 in DeimosHub.DEIMOS_SPOTS.values():
+				moon_fixtures.append(moon_cell_of(spot))
+			moon_fixtures.append(moon_cell_of(DeimosHub.DEEP_HATCH_AT))
+			moon_fixtures.append(moon_cell_of(DeimosHub.DEEP_HATCH_AT + DeimosHub.DEEP_HATCH_ARRIVE_OFFSET))
+			_add_moon_circle(moon_plain, Vector2(4.0, -15.0), 7.6)
+			var camp_at: Vector3 = Camp.position(Shuttle.DEIMOS)
+			moon_fixtures.append(moon_cell_of(camp_at))
+			_add_moon_circle(moon_plain, Vector2(camp_at.x, camp_at.z), 3.8)
+			for crater: Vector3 in [Vector3(18.0, 0.0, 14.0), Vector3(-24.0, 0.0, -18.0)]:
+				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.2)
+		var moon_out: Dictionary[Vector2i, bool] = with_margin(moon_fixtures, MARGIN)
+		for cell: Vector2i in moon_plain:
+			moon_out[cell] = true
+		return moon_out
 	var fixtures: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
 	var plain: Array[Vector2i] = []
 	if depth <= 0:
@@ -386,6 +471,25 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			fixtures.append(IceDepth.SIGN_CELL)
 			fixtures.append(IceDepth.POD_CELL)
 			plain.append_array(ICE_HUB_DECOR)
+		elif zone_id == VallesDepth.ZONE:
+			fixtures.append(VallesDepth.SIGN_CELL)
+			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
+			# rack by the sign and the post pair at the hatch.
+			for talus_x: float in [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]:
+				_add_grid_circle(plain, Vector3(talus_x, 0.0, -17.0), 2.5)
+				_add_grid_circle(plain, Vector3(talus_x + 2.5, 0.0, 2.3), 2.0)
+			var valles_sign: Vector3 = VallesDepth.sign_position()
+			_add_grid_circle(plain, Vector3(valles_sign.x + 3.0, 0.0, valles_sign.z), 1.5)
+			var valles_hatch: Vector3 = VallesDepth.hatch_position()
+			_add_grid_circle(plain, Vector3(valles_hatch.x, 0.0, valles_hatch.z - 1.6), 2.5)
+		elif zone_id == OlympusDepth.ZONE:
+			fixtures.append(OlympusDepth.SIGN_CELL)
+			fixtures.append(OlympusDepth.HUB_SKYLIGHT_CELL)
+			for entry: Array in OlympusHub.BLOCKS:
+				var block_cell: Vector2i = entry[0]
+				var block_size: Vector3 = entry[1]
+				fixtures.append(block_cell)
+				_add_grid_circle(plain, Vector3((block_cell.x - (GRID_SIZE.x - 1) * 0.5) * CELL_M, 0.0, (block_cell.y - (GRID_SIZE.y - 1) * 0.5) * CELL_M), maxf(block_size.x, block_size.z) * 0.5)
 	else:
 		var start: Variant = layout_data.get("start")
 		if start is Vector2i:
@@ -422,6 +526,10 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)
+		elif zone_id == OlympusDepth.ZONE:
+			var sky: Variant = layout_data.get("skylight")
+			if sky is Vector2i:
+				fixtures.append(sky)
 	var out: Dictionary[Vector2i, bool] = with_margin(fixtures, MARGIN)
 	for cell: Vector2i in plain:
 		out[cell] = true
@@ -454,6 +562,10 @@ static func _plain_layout(zone_id: String, depth: int, world_seed: int, day: int
 		return MineDepth.layout(world_seed, depth, day)
 	if zone_id == IceDepth.ZONE:
 		return IceDepth.layout(world_seed, depth, day)
+	if zone_id == VallesDepth.ZONE:
+		return VallesDepth.layout(world_seed, depth, day)
+	if zone_id == OlympusDepth.ZONE:
+		return OlympusDepth.layout(world_seed, depth, day)
 	return {}
 
 

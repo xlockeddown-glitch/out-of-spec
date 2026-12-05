@@ -2,6 +2,15 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — ZoneScatter 2: moons and far sites (slice 96)
+
+- `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now covers `phobos`, `deimos`, `valles_marineris`, and `olympus_caves` in `ZONES`, `zone_props`, `zone_keep_clear`, and `_plain_layout`. All props are non-colliding `MultiMeshInstance3D` decoration; nothing is saved or synced, and `CoopSession.PROTOCOL` stays at 88.
+- **Moon hub deck grid [PLACEHOLDER]:** Phobos and Deimos hubs use `MOON_GRID_SIZE = Vector2i(22, 22)` at `CELL_M = 3.0` m (`[-33, +33]` m on the 72 m `DeckPlate`, inside `PhobosWalker.EDGE_M = 34.0` m). [ASSUMPTION] `PhobosDeep` and `DeimosDeep` are depth 1 only (so they get no scatter), and `PhobosServiceTunnel` is the cramped conduit to depth 1 (no scatter).
+- **Moon keep-clear [PLACEHOLDER]:** Lander pad/shuttle apron at `(-14, 1)` radius 10.2 m, Phobos station rect `[-12, -19.2]..[15.6, -9.0]` and craters (radius 4.5 m), Deimos hab at `(4, -15)` radius 7.6 m, Deimos camp at `(6, 8)` radius 3.8 m, and Deimos craters (radius 4.2 m) are kept clear, plus `MARGIN = 1` cell around `ARRIVE_AT`, consoles, boards, signs, hatches/arrivals, cache, and pod.
+- **Valles Marineris & Olympus Mons:** Both reuse the 24x22 `ZoneDepth` grid for hub (depth 0) and depth 2 (depth 1 gets none). Valles uses `area_grades` `"wall_foot"` (grade 4 beside `#`, grade 1 on open floor). Keep-clear adds `VallesDepth.SIGN_CELL`, `OlympusDepth.SIGN_CELL`, `OlympusDepth.HUB_SKYLIGHT_CELL`, `OlympusHub.BLOCKS`, and depth `skylight` with `MARGIN = 1`.
+- **New recipes [PLACEHOLDER] / [ASSUMPTION]:** Added `&"fallen_layer"` (`Shape.BOX`, `Vector3i(16, 4, 10)`, `Color(0.68, 0.48, 0.36)`) and `&"breakdown_block"` (`Shape.BOX`, `Vector3i(22, 14, 18)`, `Color(0.24, 0.20, 0.19)`). Both stay non-colliding and within a 3 m cell (`half_ticks <= 23`).
+- **Hooks & tests:** `_add_scatter()` called at the end of `PhobosHub._build_world()`, `DeimosHub._build_world()`, `VallesHub._build_zone()`, and `OlympusHub._build_zone()`. Updated `test_only_these_zones_and_generic_roll` in `tests/test_zone_scatter.gd` and added `tests/test_zone_scatter_moons.gd`.
+
 ## 2026-12-05 — Zone small clutter (slice 93, ZoneScatter 1)
 
 - `ZoneScatter` (scripts/world/zone_scatter.gd) adds small clutter with no collision to the hubs and the depths from 2 down of the Lava Tubes, the Flooded Aquifer, the Colony Mine and the Ice Caves (layout_density.md §5, §6, §8). Depth 1 of every zone gets none (§5, Ryan's answer to Q4). The props are decoration only: no body or shape, no clicking, no dig interaction, nothing saved or sent. `CoopSession.PROTOCOL` stays at 88 (§6 Co-op: only colliding props bump it).

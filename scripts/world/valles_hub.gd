@@ -43,6 +43,7 @@ func _build_zone() -> void:
 		_draw_walls()
 		_draw_sign()
 		_build_hub_decor()
+	_add_scatter()
 
 
 ## The canyon's two walls: a banded face along the north and the south edge of the floor [PLACEHOLDER].
