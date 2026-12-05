@@ -4,9 +4,9 @@ extends RefCounted
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
+## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
+const NO_SCREEN_YET: Array[StringName] = []
 ## Not actions, and not for a screen to call either.
-## Host commands whose screen is a later slice (the long-haul terminal rows; no hub scene yet).
-const NO_SCREEN_YET: Array[StringName] = [&"book_long_haul", &"call_recovery_flight"]
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
 signal answered(answer: Variant)
@@ -308,6 +308,11 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 	for action: StringName in asked:
 		if not action in CommandsScript.ACTIONS:
 			problems.append("%s is not an action" % action)
+	for action: StringName in NO_SCREEN_YET:
+		if asked.has(action):
+			problems.append("NO_SCREEN_YET lists %s but a screen asks for it" % action)
+		if not action in CommandsScript.ACTIONS:
+			problems.append("NO_SCREEN_YET lists %s but it is not an action" % action)
 	return "\n".join(problems)
 
 
