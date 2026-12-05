@@ -25,6 +25,9 @@ const SCENE_PATH := "res://scenes/main_farm.tscn"
 const GROUND_NODE := "Ground"
 ## How many times a build is timed; the middle one is kept.
 const BUILD_RUNS: int = 3
+## Per-biome data-tuning ceilings (layout_density.md section 6).
+const SMALL_BUDGET: int = 600
+const BIG_BUDGET: int = 40
 
 
 ## The rover's speed on flat ground, from RoverController's own numbers and the law
@@ -125,6 +128,29 @@ static func build_median(parent: Node, half_m: int) -> Dictionary:
 	runs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["ms"]) < float(b["ms"]))
 	@warning_ignore("integer_division")
 	return runs[BUILD_RUNS / 2]
+
+
+## Counts generated surface props, including zero counts for empty biomes.
+static func scatter_counts(world_seed: int) -> Dictionary:
+	var counts: Dictionary = {}
+	for biome: StringName in BiomeData.ids():
+		counts[String(biome)] = {"small": 0, "big": 0}
+	for prop: Dictionary in SurfaceScatter.props(world_seed):
+		var tally: Dictionary = counts[String(prop["biome"])]
+		tally["small"] += 1
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var tally: Dictionary = counts[String(prop["biome"])]
+		tally["big"] += 1
+	return counts
+
+
+static func over_budget(counts: Dictionary) -> Array[String]:
+	var over: Array[String] = []
+	for biome: Variant in counts:
+		var tally: Dictionary = counts[biome]
+		if int(tally["small"]) > SMALL_BUDGET or int(tally["big"]) > BIG_BUDGET:
+			over.append(String(biome))
+	return over
 
 
 ## Times one surface scatter build with cold scatter caches.
