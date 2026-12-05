@@ -66,6 +66,7 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _relay_label: Label = %RelayLabel
 @onready var _link_label: Label = %LinkLabel
 @onready var _lag_label: Label = %LagLabel
+@onready var _speed_label: Label = %SpeedLabel
 @onready var _drift_value: Label = %DriftValue
 @onready var _tolerance_label: Label = %ToleranceLabel
 @onready var _status_label: Label = %StatusLabel
@@ -403,12 +404,18 @@ func set_uplink(has_los: bool, quality: float, lag_s: float) -> void:
 	_lag_label.text = "UPLINK LAG  %d ms" % roundi(lag_s * 1000.0)
 
 
-## The rover is in the other scene, so there is no link to show.
+func set_speed(mps: float) -> void:
+	_speed_label.text = "SPEED  %.1f m/s" % absf(mps)
+	_speed_label.show()
+
+
+## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
 	set_uplink(false, 0.0, 0.0)
 	_link_label.text = "NO ROVER HERE"
 	_link_label.add_theme_color_override("font_color", COLOR_WARN)
 	_lag_label.text = "UPLINK LAG  --"
+	_speed_label.text = "SPEED  --"
 
 
 ## band is a DriftingSensor.Band value.
