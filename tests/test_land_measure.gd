@@ -8,19 +8,27 @@ const SCATTER_SEED: int = 0
 
 func test_scatter_counts_match_generated_props() -> String:
 	var counts: Dictionary = LandMeasure.scatter_counts(SCATTER_SEED)
-	var small: int = 0
-	var big: int = 0
-	for biome: String in counts:
+	var ids: Array = BiomeData.ids()
+	if counts.size() != ids.size():
+		return "counted %d biomes, expected %d" % [counts.size(), ids.size()]
+	var expected: Dictionary = {}
+	for id: Variant in ids:
+		if not counts.has(String(id)):
+			return "no count for biome %s" % String(id)
+		expected[String(id)] = {"small": 0, "big": 0}
+	var small_props: Array = SurfaceScatter.props(SCATTER_SEED)
+	var big_props: Array = BigScatter.props(SCATTER_SEED)
+	if small_props.is_empty() or big_props.is_empty():
+		return "seed %d made %d small and %d big props, expected both above 0" % [
+			SCATTER_SEED, small_props.size(), big_props.size()]
+	for prop: Dictionary in small_props:
+		expected[String(prop["biome"])]["small"] += 1
+	for prop: Dictionary in big_props:
+		expected[String(prop["biome"])]["big"] += 1
+	for biome: String in expected:
 		var tally: Dictionary = counts[biome]
-		if int(tally["small"]) < 0 or int(tally["big"]) < 0:
-			return "%s has a negative scatter count" % biome
-		small += int(tally["small"])
-		big += int(tally["big"])
-	var expected_small: int = SurfaceScatter.props(SCATTER_SEED).size()
-	var expected_big: int = BigScatter.props(SCATTER_SEED).size()
-	if small != expected_small or big != expected_big:
-		return "counted %d small and %d big props, expected %d small and %d big" % [
-			small, big, expected_small, expected_big]
+		if int(tally["small"]) != int(expected[biome]["small"]) or int(tally["big"]) != int(expected[biome]["big"]):
+			return "%s counted %s, expected %s" % [biome, str(tally), str(expected[biome])]
 	return ""
 
 

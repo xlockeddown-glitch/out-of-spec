@@ -50,8 +50,11 @@ func _run() -> void:
 			biome, tally["small"], small_budget, tally["big"], big_budget,
 			" [OVER]" if biome in over else ""])
 	var scatter_ms: float = scatter["ms"]
-	print("SCATTER BUILD: %.1f ms vs %.1f ms for 240 m ground (%.1f%% of ground build time)" % [
-		scatter_ms, ground_240_ms, 100.0 * scatter_ms / ground_240_ms])
+	if ground_240_ms > 0.0:
+		print("SCATTER BUILD: %.1f ms vs %.1f ms for 240 m ground (%.1f%% of ground build time)" % [
+			scatter_ms, ground_240_ms, 100.0 * scatter_ms / ground_240_ms])
+	else:
+		print("SCATTER BUILD: %.1f ms (no 240 m ground time to compare)" % scatter_ms)
 	holder.free()
 	for half_m: int in halves:
 		var land: Dictionary = measure.call("physics_land", self, half_m)

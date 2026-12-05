@@ -2,7 +2,9 @@
 
 Short log of calls that shape code and data. Newest first.
 
-- [PLACEHOLDER] Slice 75 reports scatter milliseconds and their share of the measured 240 m ground build time for information only. The roughly 735 ms headless ground-plus-tint figure in layout_density.md §6 is a historical reference.
+## 2026-12-05 — Land measure scatter report (slice 75)
+
+- Slice 75 reports scatter milliseconds and their share of the measured 240 m ground build time for information only. The scatter ms vs ground ms comparison is not a gate. The roughly 735 ms headless ground-plus-tint figure in layout_density.md §6 is a historical reference.
 
 ## 2026-12-04 — Surface big clutter (slice 74, LD3a)
 
