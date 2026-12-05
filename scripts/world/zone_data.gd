@@ -62,6 +62,15 @@ static func zone(id: StringName) -> Dictionary:
 	return DataManager.get_record(TABLE, id, SECTION)
 
 
+## The optional density block from the frozen row.
+static func density(id: StringName) -> Dictionary:
+	return zone(id).get("density", {})
+
+
+static func density_grade(id: StringName) -> int:
+	return DensityData.grade(density(id))
+
+
 ## The lab-level band of `id` as (min, max), or (0, 0) for an unknown zone.
 static func band(id: StringName) -> Vector2i:
 	return band_of(zone(id))
@@ -161,6 +170,8 @@ static func problems(table: Array) -> Array[String]:
 			out.append("%s: deep_gate %s is not a lab_gates row" % [label, deep])
 		out.append_array(_words_problems(label, "hazards", row.get("hazards"), HAZARDS))
 		out.append_array(_words_problems(label, "finds", row.get("finds"), FINDS))
+		if row.has("density"):
+			out.append_array(DensityData.problems(label + " density", row["density"], false))
 		var scene: Variant = row.get("hub_scene")
 		if scene is String and not (scene as String).is_empty():
 			if not (scene as String).begins_with("res://") or not (scene as String).ends_with(".tscn") or not ResourceLoader.exists(scene, "PackedScene"):

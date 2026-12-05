@@ -242,9 +242,23 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 			push_warning("DataManager[%s] '%s' missing %s; skipped." % [label, id, missing])
 			continue
 
+		if label == "zones/zones":
+			freeze(record.get("density"))
 		record.make_read_only()
 		index[id] = record
 	return index
+
+
+## Makes a dictionary or array and its nested collections read-only.
+static func freeze(value: Variant) -> void:
+	if value is Dictionary:
+		for key: Variant in (value as Dictionary).keys():
+			freeze((value as Dictionary)[key])
+		(value as Dictionary).make_read_only()
+	elif value is Array:
+		for item: Variant in value as Array:
+			freeze(item)
+		(value as Array).make_read_only()
 
 
 func _fail(table: StringName, reason: String) -> bool:

@@ -1,6 +1,6 @@
 # Layout and density: how full each place is (design proposal)
 
-Status: **design, 2026-11-27. Waiting on Ryan's answers (§7).** This PR changes no code and no data. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
+Status: **design approved 2026-12-04 (§7).** Slice 71 implements the density data in step 1. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Ryan, 2026-11-27: "Do we have map organization and filling out planned? Some parts should be cluttered, some more open, etc. Just depends on the biome/area."
 
@@ -97,12 +97,14 @@ Today every depth is the same 24 by 22 grid with three rooms. Proposal: **each z
 
 ## 7. Questions for Ryan
 
-1. **The grades in §4 and §5:** do they match what you picture? (Recommended: as written.)
-2. **Frost Flats fully open (grade 1)**, with one boulder pocket round a crashed probe? Or a little more broken? (Recommended: open with one pocket.)
-3. **Basalt Ridge packed (grade 5) beyond the pad apron**, reached by one marked rover lane? (Recommended: yes.)
-4. **Zone depth 1:** keep every depth 1 exactly as built, or rework the Mine's and Ice Caves' depth 1 too so the pair feels different on the first visit? (Recommended: keep depth 1; its hashes and saved room ids stay safe. The new hubs already show the difference.)
-5. **Clutter you can move?** Should some small clutter be pushable by the rover, or is all clutter fixed? (Recommended: fixed; physics clutter costs co-op sync.)
-6. **Order:** start with the Mine and Ice Caves hubs (zones), or the surface scatter (biomes)? (Recommended: surface scatter first, since every session sees it.)
+Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/decisions.md).
+
+1. **The grades in §4 and §5:** do they match what you picture? (Recommended: as written.) **Answer: as written.**
+2. **Frost Flats fully open (grade 1)**, with one boulder pocket round a crashed probe? Or a little more broken? (Recommended: open with one pocket.) **Answer: open with one probe pocket.**
+3. **Basalt Ridge packed (grade 5) beyond the pad apron**, reached by one marked rover lane? (Recommended: yes.) **Answer: packed beyond the pad apron, with one marked rover lane.**
+4. **Zone depth 1:** keep every depth 1 exactly as built, or rework the Mine's and Ice Caves' depth 1 too so the pair feels different on the first visit? (Recommended: keep depth 1; its hashes and saved room ids stay safe. The new hubs already show the difference.) **Answer: keep depth 1 unchanged in every zone.**
+5. **Clutter you can move?** Should some small clutter be pushable by the rover, or is all clutter fixed? (Recommended: fixed; physics clutter costs co-op sync.) **Answer: all clutter is fixed, with no physics clutter.**
+6. **Order:** start with the Mine and Ice Caves hubs (zones), or the surface scatter (biomes)? (Recommended: surface scatter first, since every session sees it.) **Answer: surface scatter first.**
 
 ## 8. Build order (small PRs, one job each)
 

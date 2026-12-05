@@ -3338,3 +3338,36 @@ The user's answers to the open Loom calls (`story.md` §3 Act III: "From the con
 - **Command, save, sync, and protocol:** Added `set_rover_route(rover_id, stops, player_id)` to `FarmCommands.ACTIONS` (enforcing `can_drive_rover`, farm-only rovers, 2–4 known stops, empty list to clear; `Array` of `String`s within `CoopSession.plain_arguments`). Added `rover_routes` to `GameState.SAVED_FIELDS` (validated in `farm_dict_problem`) and synced via `routes_changed` in `FarmSync.SHOWN_BY`. Raised `CoopSession.PROTOCOL` from **78 to 79** (rebased after slice 64 took 78) and updated test protocol pins.
 - **Loom UI (`scripts/ui/loom_ui.gd`):** Added per-farm-rover stop picker buttons, `START` / `CLEAR` controls, and roster status showing the current stop and flare reason (`"Flare: autopilot holding"` / `"Silk-Spinner link: autopilot on"`) [PLACEHOLDER].
 - **Tests:** Added `tests/test_loom_autopilot.gd` and tightened `tests/test_loom.gd` (`test_cancel_returns_to_loom` via `push_input`, `first.has_focus()`, `robots.visible`, consistent `"loom_ready "` prefix).
+
+## Layout density: Ryan's answers and density data (slice 71, LD1)
+
+Ryan approved the six recommended answers on 2026-12-04.
+
+1. Keep the grades as written in §§4 and 5 of the layout density design.
+2. Keep Frost Flats open with one probe pocket.
+3. Keep Basalt Ridge packed beyond the pad apron, with one marked rover lane.
+4. Keep depth 1 unchanged in every zone.
+5. Keep all clutter fixed, with no physics clutter.
+6. Build surface scatter first.
+
+- [PLACEHOLDER] The shipped core grades, local overrides, lane dimensions, and clutter weights are listed below. Surface coordinates use metres in (x, z) order. Farm and Landing Field use hand-placed rows. Zone depth directions use −1 for more open, 0 for steady, and +1 for more cluttered. `DensityData.ZONE_WHERE` allows `beside_water`, `wall_foot`, `junction`, and `hub`. `grade_at` has no blending or outer-ring falloff yet. Those are part of LD2.
+
+| Biome | Core grade | Local grades and lanes | Clutter kinds and weights |
+|---|---:|---|---|
+| farm | 3 | — | `crate` 3, `hose` 2, `tool_rack` 2, `robot_bay` 1 |
+| lab_quarter | 2 | — | `cable_run` 3, `survey_stake` 3, `instrument_case` 2, `low_fence` 1 |
+| badlands | 4 | `wash` at (63, 8), radius 16 m, grade 2. `fan` at (70, 0), radius 10 m, grade 2. `dig_flat` at (88, 22), radius 8 m, grade 1 | `boulder` 4, `fallen_slab` 3, `scrub` 3, `broken_ledge` 2, `dig_spoil` 1 |
+| basalt_ridge | 5 | `pad_apron` at (24, -18), radius 12 m, grade 3. `cooled_flow` at (52, -38), radius 7 m, grade 1. `rover_lane` through (28, -20), (38, -26), (48, -32), (58, -38), half-width 3 m | `basalt_block` 4, `flow_ridge` 2, `vent` 1, `glass_shard` 3 |
+| frost_flats | 1 | `probe_pocket` at (12, -110), radius 9 m, grade 4 | `frost_boulder` 3, `frost_slab` 2, `ice_chip` 4 |
+| landing_field | 2 | `scrapyard` at (18, 112), radius 7 m, grade 4 | `cargo_pod` 3, `fuel_tank` 2, `light_post` 1, `scrap` 2 |
+
+| Zone | Core grade | Local grades | Deeper | Clutter kinds and weights |
+|---|---:|---|---:|---|
+| lava_tubes | 3 | — | 0 | `breakdown_rubble` 3, `lava_drip` 2, `glass_wall` 1 |
+| flooded_aquifer | 2 | `banks` at `beside_water`, grade 4 | 0 | `pipe` 3, `old_pump` 1, `mineral_crust` 2 |
+| colony_mine | 5 | `junctions` at `junction`, grade 3 | +1 | `prop_beam` 3, `ore_cart` 2, `old_crate` 3, `cable` 2, `collapsed_timber` 2 |
+| ice_caves | 2 | — | -1 | `ice_column` 2, `ice_block` 2, `frozen_probe` 1 |
+| phobos | 3 | — | 0 (default) | `service_crate` 3, `cable` 2, `regolith_pile` 2 |
+| deimos | 2 | — | 0 (default) | `abandoned_kit` 2, `pod` 1 |
+| valles_marineris | 1 | `walls` at `wall_foot`, grade 4 | 0 (default) | `talus` 3, `fallen_layer` 2 |
+| olympus_caves | 2 | — | 0 (default) | `breakdown_block` 1 |
