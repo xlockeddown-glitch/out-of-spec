@@ -242,7 +242,9 @@ func test_band_meter_replaces_in_flight_tween() -> String:
 	tree.root.add_child(meter)
 	meter.value = 1.0
 	var first_tween: Tween = meter._tween
-	await tree.create_timer(BandMeter.SETTLE_SECONDS / 3.0).timeout
+	# Step the tween by hand so a slow frame cannot finish it before the check.
+	if first_tween != null:
+		first_tween.custom_step(BandMeter.SETTLE_SECONDS / 3.0)
 	var problem: String = ""
 	if first_tween == null or not first_tween.is_running() or meter._shown <= 0.0 or meter._shown >= 1.0:
 		problem = "The first reading should be mid-settle before changing the target."
@@ -270,5 +272,12 @@ func test_band_meter_draws_beyond_span() -> String:
 	var problem: String = ""
 	if draws.is_empty():
 		problem = "The meter should draw with a reading beyond its span."
+	draws.clear()
+	meter.value = -2.0 * meter.mpe * meter.span_mpe
+	meter.queue_redraw()
+	await tree.process_frame
+	await tree.process_frame
+	if problem.is_empty() and draws.is_empty():
+		problem = "The meter should draw with a reading below its span."
 	meter.free()
 	return problem
