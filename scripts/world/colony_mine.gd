@@ -228,6 +228,15 @@ func _tell_hub() -> void:
 			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
 
 
+func _hub_verb(target: Dictionary) -> String:
+	match target.get("kind", ""):
+		CRATE:
+			return "Buy a prop"
+		ROCKFALL:
+			return "Shore it up"
+	return super._hub_verb(target)
+
+
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		CRATE:

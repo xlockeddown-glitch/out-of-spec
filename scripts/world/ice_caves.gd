@@ -244,6 +244,15 @@ func _tell_hub() -> void:
 			_tell_camp()
 
 
+func _hub_verb(target: Dictionary) -> String:
+	match target.get("kind", ""):
+		CRATE:
+			return "Buy a heater"
+		POD:
+			return "" if GameState.test_pod_opened_today() else "Open the pod"
+	return super._hub_verb(target)
+
+
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		CRATE:
