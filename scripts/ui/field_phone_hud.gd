@@ -63,6 +63,7 @@ var _jobs_scroll: ScrollContainer
 var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
+var _fit_runs: int = 0 # for tests: how often the fit has run
 var _log_shown: int = MAX_LOG_LINES
 var _last_fit_height: float = 0.0
 @onready var _bezel: Control = $Bezel
@@ -659,6 +660,7 @@ func _fit_to_viewport() -> void:
 
 
 func _fit_once() -> void:
+	_fit_runs += 1
 	_jobs_cap = INF
 	_log_shown = MAX_LOG_LINES
 	_draw_log()

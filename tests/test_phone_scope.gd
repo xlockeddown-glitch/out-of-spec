@@ -171,9 +171,6 @@ func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 	await tree.process_frame
 	var speed: Label = hud.get_node("%SpeedLabel")
 	var bezel: Control = hud.get_node("Bezel")
-	var settled_h: float = bezel.size.y
-	await tree.process_frame
-	await tree.process_frame
 	var text_width: float = speed.get_theme_font("font").get_string_size(
 		speed.text, HORIZONTAL_ALIGNMENT_LEFT, -1, speed.get_theme_font_size("font_size")).x
 	if problem == "" and (speed.get_line_count() != 1 or text_width > speed.size.x
@@ -334,6 +331,7 @@ func test_full_trusted_phone_fits_1080() -> String:
 	var log_label: Label = hud.get_node("%LogLabel")
 	var relay_label: Label = hud.get_node("%RelayStatusLabel")
 	var settled_h: float = bezel.size.y
+	var runs_before: int = hud._fit_runs
 	for _i: int in 3:
 		await tree.process_frame
 	var rect: Rect2 = bezel.get_global_rect()
@@ -345,8 +343,16 @@ func test_full_trusted_phone_fits_1080() -> String:
 		problem = "Log must keep at least 3 entries, newest first (got %d, first '%s')" % [entries.size(), entries[0]]
 	elif not is_equal_approx(settled_h, bezel.size.y):
 		problem = "The fit must settle, not keep changing the phone height (%.0f then %.0f)" % [settled_h, bezel.size.y]
+	elif hud._fit_runs != runs_before:
+		problem = "The fit must stop refitting once settled (%d extra runs)" % (hud._fit_runs - runs_before)
 	elif not relay_label.tooltip_text.contains("stuttering"):
 		problem = "A trimmed relay line must keep its full text in the tooltip"
+	if problem == "":
+		holder.size = Vector2(1920, 3000)
+		for _i: int in 6:
+			await tree.process_frame
+		if log_label.text.split("\n").size() != 8:
+			problem = "A roomy screen must restore all 8 log entries"
 	if problem != "":
 		var wide: PackedStringArray = []
 		for c: Node in hud.find_children("*", "Control", true, false):
