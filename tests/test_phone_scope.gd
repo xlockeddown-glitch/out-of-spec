@@ -171,6 +171,9 @@ func test_the_case_is_the_same_size_and_the_other_keys_still_work() -> String:
 	await tree.process_frame
 	var speed: Label = hud.get_node("%SpeedLabel")
 	var bezel: Control = hud.get_node("Bezel")
+	var settled_h: float = bezel.size.y
+	await tree.process_frame
+	await tree.process_frame
 	var text_width: float = speed.get_theme_font("font").get_string_size(
 		speed.text, HORIZONTAL_ALIGNMENT_LEFT, -1, speed.get_theme_font_size("font_size")).x
 	if problem == "" and (speed.get_line_count() != 1 or text_width > speed.size.x
@@ -329,14 +332,21 @@ func test_full_trusted_phone_fits_1080() -> String:
 		await tree.process_frame
 	var bezel: Control = hud.get_node("Bezel")
 	var log_label: Label = hud.get_node("%LogLabel")
+	var relay_label: Label = hud.get_node("%RelayStatusLabel")
+	var settled_h: float = bezel.size.y
+	for _i: int in 3:
+		await tree.process_frame
 	var rect: Rect2 = bezel.get_global_rect()
+	var entries: PackedStringArray = log_label.text.split("\n")
 	var problem: String = ""
 	if rect.position.y < 0.0 or rect.end.y > 1080.0 or rect.position.x < 0.0 or rect.end.x > 1920.0:
-		problem = "Full Trusted phone spills outside 1920x1080: %s (log h %.0f entries %d, jobs h %.0f, content min %.0f)" % [str(rect), log_label.size.y, log_label.text.count("
-") + 1, (hud.find_child("JobsScroll", true, false) as Control).size.y, hud.get_node("Bezel").get_combined_minimum_size().y]
-	elif log_label.size.y < log_label.get_line_height() * 3.0 or log_label.text.count("
-") < 2:
-		problem = "Log shows fewer than 3 entries (height %.0f)" % log_label.size.y
+		problem = "Full Trusted phone spills outside 1920x1080: %s (log h %.0f entries %d, jobs h %.0f, content min %.0f)" % [str(rect), log_label.size.y, entries.size(), (hud.find_child("JobsScroll", true, false) as Control).size.y, bezel.get_combined_minimum_size().y]
+	elif entries.size() < 3 or not entries[0].begins_with("Log line 7"):
+		problem = "Log must keep at least 3 entries, newest first (got %d, first '%s')" % [entries.size(), entries[0]]
+	elif not is_equal_approx(settled_h, bezel.size.y):
+		problem = "The fit must settle, not keep changing the phone height (%.0f then %.0f)" % [settled_h, bezel.size.y]
+	elif not relay_label.tooltip_text.contains("stuttering"):
+		problem = "A trimmed relay line must keep its full text in the tooltip"
 	if problem != "":
 		var wide: PackedStringArray = []
 		for c: Node in hud.find_children("*", "Control", true, false):

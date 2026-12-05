@@ -209,6 +209,7 @@ func _ready() -> void:
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
 	resized.connect(_queue_fit_to_viewport)
+	_bezel.get_node("Screen/Content").minimum_size_changed.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
 	_card_the_drift()
 	_card_the_header()
@@ -654,6 +655,7 @@ func _fit_to_viewport() -> void:
 		_queue_fit_to_viewport()
 	else:
 		_fit_passes = 0
+		_last_fit_height = settled
 
 
 func _fit_once() -> void:
@@ -664,12 +666,14 @@ func _fit_once() -> void:
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
 	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
 	var avail: float = size.y - _bezel.offset_top + _bezel.offset_bottom
+	if avail <= 0.0:
+		return
 	var over: float = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
 	# Tighten the gaps between rows first; this alone often covers a Trusted phone.
 	var content: VBoxContainer = _bezel.get_node("Screen/Content")
-	content.add_theme_constant_override("separation", TIGHT_SEPARATION)
+	content.add_theme_constant_override("separation", roundi(scaled(float(TIGHT_SEPARATION))))
 	over = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
@@ -698,8 +702,7 @@ func hide_bram() -> void:
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
-	_log_label.text = "
-".join(newest_first.slice(0, _log_shown))
+	_log_label.text = "\n".join(newest_first.slice(0, _log_shown))
 
 
 func push_log(line: String) -> void:
