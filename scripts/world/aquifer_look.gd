@@ -190,6 +190,28 @@ static func add_stalactite_cluster(parent: Node3D, at: Vector3, width_m: float =
 	return cluster
 
 
+## Sheet-metal pump house on piers over the basin [PLACEHOLDER].
+static func build_pump_house(at: Vector3) -> Node3D:
+	var house := Node3D.new()
+	house.name = "PumpHouse"
+	house.position = at
+	var iron: Material = flat_mat(IRON_DARK)
+	for x: float in [-0.9, 0.9]:
+		for z: float in [-0.65, 0.65]:
+			house.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.65, 0.24)),
+					Vector3(x, 0.1, z), iron))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.4, 1.65, 1.8)),
+			Vector3(0.0, 1.2, 0.0), flat_mat(PIPE_GREEN_DARK)))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.7, 0.18, 2.1)),
+			Vector3(0.0, 2.1, 0.0), flat_mat(RUST_OXIDE)))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.75, 1.35, 0.08)),
+			Vector3(-0.5, 1.1, 0.93), iron))
+	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.16, 0.12)),
+			Vector3(-0.5, 1.9, 0.98), flat_mat(LABEL_TEAL)))
+	add_pipe_run(house, Vector3(0.0, 0.0, 1.05), 2.2, 1.35)
+	return house
+
+
 ## Rusted pipe-green drainage pipe run mounted along a tunnel wall: twin
 ## horizontal pipes, bolted flanges, iron wall brackets, rust collars, and a
 ## vertical standpipe elbow (visual only, no collision) [PLACEHOLDER].

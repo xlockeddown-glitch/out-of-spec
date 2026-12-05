@@ -1,8 +1,7 @@
 class_name FloodedAquifer
 extends "res://scripts/basalt_tunnels.gd"
 ## The Flooded Aquifer's scene (zones step 13): the Lava Tubes' scene with the Aquifer's
-## hub (wet rock and a pool, the way up, a notice board sign, the hatch down, the pump's
-## crate) and its one depth (rooms, finds, pools). Built in code from primitives; the
+## pump-house hub and flooded depths (rooms, finds, pools). Built from primitives; the
 ## rules are AquiferDepth's and the host's. A look [PLACEHOLDER]: no art yet.
 
 const CRATE: String = "crate"
@@ -79,21 +78,21 @@ func _build_zone() -> void:
 		GameState.lifts_changed.connect(_on_lifts_changed)
 
 
-## Hub dressing: dripping stalactite clusters, rusted pipe-green drainage runs,
-## pale mineral wall streaks (strictly on full-height north and west walls so
-## nothing floats over camera cut-away walls), and 1 subtle cavern accent light
-## (visual only, zero collision, rover path clear) [PLACEHOLDER].
+## The pump house stands over the basin, with drainage runs on the north and west
+## walls. The hut and its pipes stay clear of the gallery floor [PLACEHOLDER].
 func _build_hub_decor() -> void:
-	AquiferLook.add_stalactite_cluster(_decor, Vector3(-1.5, 3.2, -8.7), 5.2, 0.90, 0.0)
-	AquiferLook.add_stalactite_cluster(_decor, Vector3(-11.7, 3.1, -1.5), 4.0, 0.85, 90.0)
-	AquiferLook.add_stalactite_cluster(_decor, Vector3(-11.7, 3.1, 18.0), 4.0, 0.85, 90.0)
-	AquiferLook.add_pipe_run(_decor, Vector3(-11.7, 0.0, -1.5), 7.2, 1.70, 90.0)
-	AquiferLook.add_pipe_run(_decor, Vector3(-1.5, 0.0, -8.7), 6.4, 1.65, 0.0)
-	AquiferLook.add_pipe_run(_decor, Vector3(-11.7, 0.0, 18.0), 5.6, 1.55, 90.0)
-	AquiferLook.add_mineral_streak(_decor, Vector3(-5.5, 0.0, -8.85), 1.6, 2.5, 0.0)
-	AquiferLook.add_mineral_streak(_decor, Vector3(2.5, 0.0, -8.85), 1.6, 2.4, 0.0)
-	AquiferLook.add_mineral_streak(_decor, Vector3(-11.85, 0.0, 21.0), 1.5, 2.3, 90.0)
+	AquiferLook.add_stalactite_cluster(_decor, Vector3(-1.5, 3.2, -17.7), 5.2, 0.90, 0.0)
+	AquiferLook.add_stalactite_cluster(_decor, Vector3(-17.7, 3.1, -7.5), 4.0, 0.85, 90.0)
+	AquiferLook.add_pipe_run(_decor, Vector3(-17.7, 0.0, -7.5), 7.2, 1.70, 90.0)
+	AquiferLook.add_pipe_run(_decor, Vector3(-1.5, 0.0, -17.7), 6.4, 1.65, 0.0)
+	AquiferLook.add_mineral_streak(_decor, Vector3(-5.5, 0.0, -17.85), 1.6, 2.5, 0.0)
+	AquiferLook.add_mineral_streak(_decor, Vector3(-17.85, 0.0, -1.5), 1.5, 2.3, 90.0)
 	_add_cavern_light(Vector3(5.5, 2.3, 16.5), "LandingLamp")
+
+	var house_at: Vector3 = TunnelRock.at_in(AquiferDepth.hub_grid(), AquiferDepth.PUMP_HOUSE_CELL)
+	var house: Node3D = AquiferLook.build_pump_house(house_at)
+	_decor.add_child(house)
+	_add_cavern_light(house_at + Vector3(0.0, 2.0, 1.1), "PumpHouseLamp")
 
 
 ## Depth 1 dressing: dripping stalactites, rusted pipe-green drainage runs,
@@ -154,13 +153,15 @@ func _draw_pool(pool: Dictionary, pool_id: String) -> void:
 	else:
 		material = AquiferLook.water_mat(AquiferLook.WATER_DEEP, DEEP_ROUGHNESS, DEEP_ALPHA)
 
+	var water_y: float = AquiferDepth.HUB_WATER_Y if pool_id == "" else 0.03
 	var slab: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(box.size.x, 0.05, box.size.y)),
-			Vector3(centre.x, 0.03, centre.y), material)
+			Vector3(centre.x, water_y, centre.y), material)
 	slab.name = "Pool_" + pool_id
 	_water.add_child(slab)
 
 	var trim := Node3D.new()
 	trim.name = "PoolTrim_" + pool_id
+	trim.position.y = water_y - 0.03
 	_water.add_child(trim)
 	AquiferLook.add_pool_trim(trim, box, rect, drained, shallow)
 

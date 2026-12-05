@@ -114,7 +114,7 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 4. **Landmarks and hand-placed rows.** The Frost Flats pillar or probe mast and its pocket, the Landing Field scrapyard corner and painted taxi lines, the Basalt clearing, the farm yard rows. PROTOCOL bump if any of them collide.
 5. **Colony Mine hub and shafts.** Its own head-frame yard hub and packed shaft-grid room pieces for depths 2 to 6 (after slice 13 lands). PROTOCOL bump. **Hub built in slice 78. Shafts built in slice 83.**
 6. **Ice Caves hub and caverns.** Ice-hall hub built in slice 81 (LD6a, PROTOCOL 84). Open cavern pieces for depth 2 built in slice 87 (LD6b, PROTOCOL 85), working with slick ice and white-out.
-7. **Aquifer chambers.** Flooded-chamber pieces for depths 2 and down and a pump-house hub. PROTOCOL bump.
+7. **Aquifer chambers.** Pump-house hub built in slice 85 (LD7a, PROTOCOL 86). Flooded-chamber pieces for depths 2 and down are planned for a later slice.
 8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each.
 
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.

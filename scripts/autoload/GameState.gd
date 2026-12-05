@@ -6776,15 +6776,15 @@ func _nobody_on_the_trip() -> bool:
 	return rover_zone != "" and _places_in(rover_zone).is_empty() and _trip_players.is_empty()
 
 
-## Host: the rover below is on today's floor. Check the Mine and Ice hubs on load as well,
-## since older saves can park the rover on the former Lava grid. A rover whose body is not on floor
+## Host: the rover below is on today's floor. Check rebuilt hubs on load as well,
+## since an older save may park the rover on a blocked cell. A rover whose body is not on floor
 ## (every corner of its footprint, not just its middle) starts the depth again; one
 ## that is stays where it is. Never one that someone drives: that is left to the
 ## next check (`settle_due`, asked again by CoopRovers). A re-park is a new epoch.
 ## `refresh` asks the screen's rover where it is first (not on a load). Returns true
 ## if it was moved.
 func settle_rover_depth(refresh: bool = true) -> bool:
-	var loading_changed_hub: bool = not refresh and rover_depth == 0 and rover_zone in [MineDepth.ZONE, IceDepth.ZONE]
+	var loading_changed_hub: bool = not refresh and rover_depth == 0 and rover_zone in [MineDepth.ZONE, IceDepth.ZONE, AquiferDepth.ZONE]
 	if FarmCommands.guest or (rover_depth <= 0 and not loading_changed_hub):
 		settle_due = false
 		return false

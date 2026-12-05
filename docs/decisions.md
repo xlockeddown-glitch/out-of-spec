@@ -3435,3 +3435,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Polar Ice Caves caverns (slice 87, LD6b)
 
 - [PLACEHOLDER] Ice Caves depth 2 (`IceDepth.DEEP_DEPTH`) replaces the narrow room-and-passage carve with broad overlapping cavern carves from the integer hash and a handful of single-cell rock columns so sight lines stay long. Depth 1 and `IceDepth.hub_grid()` are unchanged, and the 3 `DEEP_ROOMS` ids, `START_CELL`, `UP_CELL`, `LANDING` and find placements stay valid and verified reachable by a BFS flood fill (falling back to the old depth-2 carve if disconnected). All layout and column numbers are [PLACEHOLDER]. Co-op protocol is 85.
+
+
+## Flooded Aquifer pump house (slice 85, LD7a)
+
+- [PLACEHOLDER] A pump house stands at the gallery around a broad flooded hall. The hatch, pump crate, notice board, camp, lift and sinkhole keep their cells. Old saves with the Aquifer hub rover off the new floor return it to the landing. All layout and prop numbers are [PLACEHOLDER]. Co-op protocol is 86.

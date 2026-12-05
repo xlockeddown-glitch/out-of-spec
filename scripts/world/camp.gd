@@ -10,8 +10,7 @@ extends RefCounted
 ## A later PR gives another zone a camp with one line here.
 const CELLS: Dictionary[String, Vector2i] = {
 	"lava_tubes": Vector2i(16, 12),
-	# The Aquifer's hub is a stem and one room with a pool: the camp sits in the room's
-	# south west corner, two cells from the pool, off the hatch, lift, crate and sign [PLACEHOLDER].
+	# The Aquifer camp sits on the gallery's southwest bank [PLACEHOLDER].
 	"flooded_aquifer": Vector2i(9, 12),
 	# The east side of the Ice Caves' hall [PLACEHOLDER].
 	"ice_caves": Vector2i(16, 12),
