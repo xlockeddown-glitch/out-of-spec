@@ -80,3 +80,79 @@ func test_zone_scatter_count() -> String:
 	if tally["n"] != 1 or tally["min"] != expected or tally["max"] != expected or tally["sum"] != expected:
 		return "Mine depth 2 scatter tally disagrees with zone_props"
 	return ""
+
+
+func test_lane_result_flags_blocked_lane_cell() -> String:
+	var context: Dictionary = LayoutSweep.lane_context()
+	var lane: Dictionary[Vector2i, bool] = context["lane"]
+	var fixed: Dictionary[Vector2i, String] = context["fixed"]
+	var blocked: Dictionary[Vector2i, String] = fixed.duplicate()
+	blocked[lane.keys()[0]] = "test block"
+	var changed: Dictionary = context.duplicate()
+	changed["fixed"] = blocked
+	var result: Dictionary = LayoutSweep.lane_result(SEEDS[0], changed)
+	var problem: String = result["problem"]
+	if problem.is_empty():
+		return "A blocked lane cell did not produce a problem"
+	var sweep_context: Dictionary = LayoutSweep.lane_result(SEEDS[0], context)
+	var clean: String = sweep_context["problem"]
+	if not clean.is_empty():
+		return "Unmodified context already has a problem: %s" % clean
+	return ""
+
+
+func test_lane_result_flags_walled_in_target() -> String:
+	var context: Dictionary = LayoutSweep.lane_context()
+	var targets: Dictionary[String, Vector2] = context["targets"]
+	var label: String = targets.keys()[0]
+	var centre: Vector2i = Terrain.cell_at(targets[label])
+	var fixed: Dictionary[Vector2i, String] = context["fixed"]
+	var walled: Dictionary[Vector2i, String] = fixed.duplicate()
+	for z: int in range(centre.y - 8, centre.y + 9):
+		for x: int in range(centre.x - 8, centre.x + 9):
+			walled[Vector2i(x, z)] = "test wall"
+	var changed: Dictionary = context.duplicate()
+	changed["fixed"] = walled
+	var result: Dictionary = LayoutSweep.lane_result(SEEDS[0], changed)
+	var unreachable: Array[String] = result["unreachable"]
+	if not unreachable.has(label):
+		return "Walled-in target %s is not listed as unreachable" % label
+	var problem: String = result["problem"]
+	if problem.is_empty():
+		return "Walled-in target %s produced no problem" % label
+	return ""
+
+
+func test_fell_back_aquifer_follows_basins() -> String:
+	var world_seed: int = SEEDS[0]
+	var day: int = DAYS[0]
+	var with_basins: Dictionary = AquiferDepth.layout(world_seed, 2, day).duplicate()
+	with_basins["basins"] = []
+	var without: Dictionary = with_basins.duplicate()
+	without.erase("basins")
+	if not LayoutSweep.fell_back(AquiferDepth.ZONE, 2, world_seed, day, without):
+		return "Aquifer layout without basins did not count as a fallback"
+	if LayoutSweep.fell_back(AquiferDepth.ZONE, 2, world_seed, day, with_basins):
+		return "Aquifer layout with basins counted as a fallback"
+	for zone: String in LayoutSweep.FALLBACK_DEPTHS:
+		if LayoutSweep.fell_back(zone, 1, world_seed, day, without):
+			return "%s depth 1 counted as a fallback" % zone
+	return ""
+
+
+func test_fell_back_matches_real_grid() -> String:
+	for zone: String in [MineDepth.ZONE, IceDepth.ZONE]:
+		for depth: int in range(2, LayoutSweep.FALLBACK_DEPTHS[zone] + 1):
+			for world_seed: int in SEEDS:
+				for day: int in DAYS:
+					var layout_data: Dictionary
+					if zone == MineDepth.ZONE:
+						layout_data = MineDepth.layout(world_seed, depth, day)
+					else:
+						layout_data = IceDepth.layout(world_seed, depth, day)
+					var candidate: PackedStringArray = LayoutSweep.candidate_grid(zone, depth, world_seed, day, layout_data)
+					var fell: bool = LayoutSweep.fell_back(zone, depth, world_seed, day, layout_data)
+					var same: bool = layout_data["grid"] == candidate
+					if fell == same:
+						return "%s d%d seed %d day %d: fell_back %s but grid match is %s" % [zone, depth, world_seed, day, fell, same]
+	return ""

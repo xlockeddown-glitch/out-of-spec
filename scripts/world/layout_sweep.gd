@@ -55,14 +55,14 @@ static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
 static func lane_sweep(seeds: Array[int]) -> Dictionary:
 	var context: Dictionary = lane_context()
 	var passed: int = 0
-	var failures: Dictionary[int, Array] = {}
+	var failures: Dictionary[int, String] = {}
 	for world_seed: int in seeds:
 		var result: Dictionary = lane_result(world_seed, context)
-		var unreachable: Array[String] = result["unreachable"]
-		if unreachable.is_empty():
+		var problem: String = result["problem"]
+		if problem.is_empty():
 			passed += 1
 		elif failures.size() < 5:
-			failures[world_seed] = unreachable
+			failures[world_seed] = problem
 	return {"passed": passed, "seeds": seeds.size(), "failures": failures}
 
 
@@ -116,7 +116,27 @@ static func fell_back(zone: String, depth: int, world_seed: int, day: int, layou
 	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
 	var rooms: Array[Rect2i] = layout_data["rooms"]
+	var grid: PackedStringArray = candidate_grid(zone, depth, world_seed, day, layout_data)
 	if zone == MineDepth.ZONE:
+		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
+		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
+		var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
+		used.append_array(ZoneDepth._kept_clear(depth))
+		for fall: Dictionary in layout_data["rockfalls"]:
+			used.append(fall["cell"])
+		var finds: Array = MineDepth._finds(base, grid, rooms, used, depth)
+		return not MineDepth._shafts_connected(grid, used, mouths, finds)
+	if IceDepth.has_way_down(depth):
+		used.append(ZoneDepth.HATCH_CELL)
+	var cavern_finds: Array = IceDepth._finds(base, grid, rooms, used, depth)
+	return not IceDepth._caverns_connected(grid, used, cavern_finds)
+
+
+## The grid the new carve (Mine shafts, Ice caverns) would give; empty for other zones.
+static func candidate_grid(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> PackedStringArray:
+	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
+	if zone == MineDepth.ZONE:
+		var rooms: Array[Rect2i] = layout_data["rooms"]
 		var cells: Array = MineDepth._blank_cells()
 		for room: Rect2i in rooms:
 			MineDepth._carve(cells, room)
@@ -126,21 +146,13 @@ static func fell_back(zone: String, depth: int, world_seed: int, day: int, layou
 		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
 		MineDepth._carve(cells, Rect2i(8, west_y, 5, 2))
 		MineDepth._carve(cells, Rect2i(11, east_y, 5, 2))
-		var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
-		used.append_array(ZoneDepth._kept_clear(depth))
-		for fall: Dictionary in layout_data["rockfalls"]:
-			used.append(fall["cell"])
 		MineDepth._carve_shafts(cells, base, depth)
-		var grid: PackedStringArray = MineDepth._join(cells)
-		var finds: Array = MineDepth._finds(base, grid, rooms, used, depth)
-		return not MineDepth._shafts_connected(grid, used, mouths, finds)
-	var cavern_cells: Array = IceDepth._blank_cells()
-	if IceDepth.has_way_down(depth):
-		used.append(ZoneDepth.HATCH_CELL)
-	IceDepth._carve_caverns(cavern_cells, base)
-	var caverns: PackedStringArray = IceDepth._join(cavern_cells)
-	var cavern_finds: Array = IceDepth._finds(base, caverns, rooms, used, depth)
-	return not IceDepth._caverns_connected(caverns, used, cavern_finds)
+		return MineDepth._join(cells)
+	if zone == IceDepth.ZONE:
+		var cavern_cells: Array = IceDepth._blank_cells()
+		IceDepth._carve_caverns(cavern_cells, base)
+		return IceDepth._join(cavern_cells)
+	return PackedStringArray()
 
 
 static func mean(tally: Dictionary) -> float:

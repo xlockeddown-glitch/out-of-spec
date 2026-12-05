@@ -27,7 +27,7 @@ func _run() -> void:
 	print("LANES %d/%d passed (%.1f%%)" % [lanes["passed"], count, 100.0 * float(lanes["passed"]) / float(count)])
 	var failures: Dictionary = lanes["failures"]
 	for world_seed: int in failures:
-		print("LANES seed %d unreachable %s" % [world_seed, ", ".join(failures[world_seed])])
+		print("LANES seed %d: %s" % [world_seed, failures[world_seed]])
 
 	var budgets: Dictionary = sweep.call("budget_sweep", seeds)
 	for biome: String in budgets:
