@@ -277,7 +277,7 @@ func _exit_tree() -> void:
 func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
-	var at: Vector3 = _rover.global_position
+	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
 	if _rover.away_text() != "":
 		return { "at": at, "verb": VERB_FARM }
 	if _exit_pad.rover_inside:
