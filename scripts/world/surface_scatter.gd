@@ -10,6 +10,11 @@ const BLEND_M: float = 10.0
 const RING_FADE_M: float = 100.0
 const RELAY_CLEAR_M: float = 10.0
 const ENTRANCE_CLEAR_M: float = 4.0
+# [PLACEHOLDER] Freeze the original Basalt strip and marker exclusions for the small layout.
+const SMALL_BASALT_LANE := {
+	"id": "rover_lane", "points": [Vector2(28, -20), Vector2(38, -26), Vector2(48, -32), Vector2(58, -38)],
+	"half_m": 3.0,
+}
 const CHANCE: Array[int] = [0, 6, 18, 36, 60, 90]
 const CLUSTER: Array[int] = [0, 1, 2, 3, 3, 4]
 
@@ -49,7 +54,9 @@ var _groups: Dictionary[Vector3i, PackedInt32Array] = {}
 var _drawings: Dictionary[Vector3i, MultiMesh] = {}
 var _prop_groups: Array[Vector3i] = []
 var _hidden: Dictionary[int, bool] = {}
+var _landmark_hidden: Dictionary[int, bool] = {}
 var _built_seed: int
+var big: BigScatter
 
 
 static func is_small(kind: StringName) -> bool:
@@ -128,7 +135,7 @@ static func reset() -> void:
 	_weights_by_biome.clear()
 
 
-## The full keep-clear set for a seed. Builds a merged copy, so hot paths use _is_blocked.
+## The fixed keep-clear set plus the seed's ore and reference cells. Big props add more in `BigScatter.keep_clear`.
 static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = _fixed().duplicate()
 	blocked.merge(_seed_delta(world_seed))
@@ -187,8 +194,8 @@ static func _fixed_clear() -> Dictionary[Vector2i, bool]:
 static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
 	for id: StringName in BiomeData.ids():
 		_mark_box(blocked, BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + 2.0))
-		for lane: Dictionary in DensityData.lanes(BiomeData.density(id)):
-			var points: Array[Vector2] = lane["points"]
+		for lane: Dictionary in small_lanes(id):
+			var points: Array = lane["points"]
 			for i: int in range(points.size() - 1):
 				_mark_lane(blocked, points[i], points[i + 1], float(lane["half_m"]) + 1.0)
 		for zone: StringName in BiomeData.zones(id):
@@ -199,11 +206,19 @@ static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
 			_mark_circle(blocked, lamp, 1.5)
 
 
+static func small_lanes(biome: StringName) -> Array[Dictionary]:
+	if biome != &"basalt_ridge":
+		return DensityData.lanes(BiomeData.density(biome))
+	var lanes: Array[Dictionary] = []
+	for lane: Dictionary in DensityData.lanes(BiomeData.density(biome)):
+		lanes.append(SMALL_BASALT_LANE if lane["id"] == SMALL_BASALT_LANE["id"] else lane)
+	return lanes
+
+
 static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
-			BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints()]:
-		for foot: Rect2 in feet.values():
-			_mark_box(blocked, foot.get_center(), foot.size * 0.5 + Vector2.ONE)
+			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints()]:
+		_mark_footprints(blocked, feet)
 	var boxes: Array[Vector4] = BiomeData.spots()
 	boxes.append_array(LandingDressing.parts().values())
 	for rock: Vector4 in FrostDressing.spots():
@@ -231,6 +246,11 @@ static func _mark_hill_rocks(blocked: Dictionary[Vector2i, bool]) -> void:
 				var cell := Vector2i(x, z)
 				if not blocked.has(cell) and HillDressing.is_at_rock(cell):
 					blocked[cell] = true
+
+
+static func _mark_footprints(blocked: Dictionary[Vector2i, bool], feet: Dictionary) -> void:
+	for foot: Rect2 in feet.values():
+		_mark_box(blocked, foot.get_center(), foot.size * 0.5 + Vector2.ONE)
 
 
 static func _mark_box(blocked: Dictionary[Vector2i, bool], at: Vector2, half: Vector2) -> void:
@@ -264,11 +284,11 @@ static func _mark_lane(blocked: Dictionary[Vector2i, bool], a: Vector2, b: Vecto
 				blocked[cell] = true
 
 
-static func _rough_ground(cell: Vector2i) -> bool:
+static func _rough_ground(cell: Vector2i, max_slope: float = HillDressing.SLOPE) -> bool:
 	var corner: Vector2i = cell * Terrain.CELL_M
 	# Check the 1 m samples over the 2 m cell. Central differences span 2 m,
 	# so the threshold is expressed in squared 1/256 m height parts.
-	var limit: float = HillDressing.SLOPE * 2.0 * Terrain.HEIGHT_PARTS
+	var limit: float = max_slope * 2.0 * Terrain.HEIGHT_PARTS
 	var limit_squared: int = ceili(limit * limit)
 	for z: int in Terrain.CELL_M + 1:
 		for x: int in Terrain.CELL_M + 1:
@@ -415,12 +435,30 @@ func build(world_seed: int) -> void:
 	_drawings.clear()
 	_prop_groups.clear()
 	_hidden.clear()
+	_landmark_hidden.clear()
 	var kinds: Array[StringName] = SMALL.keys()
 	for prop: Dictionary in props(world_seed):
 		_index_prop(prop, kinds)
+	# The rerouted lane's live posts can cover an otherwise valid original roll.
+	var landmark_cells: Dictionary[Vector2i, bool] = {}
+	_mark_footprints(landmark_cells, BasaltDressing.landmark_footprints())
+	# Small rolls stay on the original lane, so hide any that sit on the live lanes and turning circles.
+	landmark_cells.merge(BigScatter.lane_cells())
+	for cell: Vector2i in landmark_cells:
+		for index: int in props_at(cell):
+			_landmark_hidden[index] = true
+	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
 		_add_group(group, kinds[group.y])
+	big = BigScatter.new()
+	big.name = "BigScatter"
+	big.build(world_seed)
+	add_child(big)
 	_refresh()
+
+
+func big_props_at(cell: Vector2i) -> PackedInt32Array:
+	return big.big_props_at(cell) if is_instance_valid(big) else PackedInt32Array()
 
 
 func _index_prop(prop: Dictionary, kinds: Array[StringName]) -> void:
@@ -498,7 +536,9 @@ func _mesh_of(kind: StringName) -> Mesh:
 
 
 func _refresh() -> void:
-	var hidden_now: Dictionary[int, bool] = {}
+	if is_instance_valid(big):
+		big.refresh()
+	var hidden_now: Dictionary[int, bool] = _landmark_hidden.duplicate()
 	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
 		for cell: Vector2i in edits:
 			for index: int in props_at(cell):

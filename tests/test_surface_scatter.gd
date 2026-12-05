@@ -98,8 +98,8 @@ func test_budget_and_farm() -> String:
 
 
 func test_keep_clear() -> String:
-	var lane: Dictionary = DensityData.lanes(BiomeData.density(&"basalt_ridge"))[0]
-	var points: Array[Vector2] = lane["points"]
+	var lane: Dictionary = SurfaceScatter.small_lanes(&"basalt_ridge")[0]
+	var points: Array = lane["points"]
 	var lamps: Array[Vector2] = []
 	var entrances: Array[Vector2] = []
 	for id: StringName in BiomeData.ids():
@@ -130,6 +130,23 @@ func test_keep_clear() -> String:
 	return ""
 
 
+func test_no_visible_small_prop_sits_on_the_live_lanes() -> String:
+	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
+	for seed_value: int in SEEDS:
+		var scatter := SurfaceScatter.new()
+		scatter.build(seed_value)
+		for group: Vector3i in scatter._drawings:
+			var multi: MultiMesh = scatter._drawings[group]
+			var origin := Vector3(group.x * SurfaceScatter.CHUNK_M, 0, group.z * SurfaceScatter.CHUNK_M)
+			for slot: int in multi.visible_instance_count:
+				var at: Vector3 = multi.get_instance_transform(slot).origin + origin
+				if lane.has(Terrain.cell_at(Vector2(at.x, at.z))):
+					scatter.free()
+					return "Seed %d has a visible small prop on a live lane at %s" % [seed_value, at]
+		scatter.free()
+	return ""
+
+
 func _overlaps(cell: Vector2i, centre: Vector2, half: Vector2) -> bool:
 	var corner := Vector2(cell * Terrain.CELL_M)
 	var low: Vector2 = corner - half
@@ -149,8 +166,8 @@ func test_keep_clear_of_every_fixed_feature() -> String:
 		for cell: Vector2i in prop["cells"]:
 			var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 			for id: StringName in BiomeData.ids():
-				for lane: Dictionary in DensityData.lanes(BiomeData.density(id)):
-					var points: Array[Vector2] = lane["points"]
+				for lane: Dictionary in SurfaceScatter.small_lanes(id):
+					var points: Array = lane["points"]
 					for i: int in range(points.size() - 1):
 						if BiomeData.segment_gap(middle, points[i], points[i + 1]) < float(lane["half_m"]) + 1.0:
 							return "Scatter blocks a %s lane at %s" % [id, middle]
@@ -222,10 +239,11 @@ func test_chunked_noncolliding_dressing() -> String:
 
 
 func _chunk_problem(scatter: SurfaceScatter) -> String:
-	for type_name: String in ["CollisionObject3D", "CollisionShape3D", "Light3D"]:
-		if not scatter.find_children("*", type_name, true, false).is_empty():
-			return "Scatter contains %s" % type_name
-	if scatter.get_child_count() != scatter._groups.size() or scatter.get_child_count() == 0:
+	var drawings: Array[Node] = scatter.find_children("*", "MultiMeshInstance3D", false, false)
+	for drawing: Node in drawings:
+		if drawing.get_child_count() != 0:
+			return "A small scatter drawing contains extra nodes"
+	if drawings.size() != scatter._groups.size() or drawings.is_empty():
 		return "Expected one drawing per occupied chunk and kind"
 	for group: Vector3i in scatter._groups:
 		var drawing: MultiMeshInstance3D = scatter.get_node("%s_%d_%d" % [SurfaceScatter.SMALL.keys()[group.y], group.x, group.z])
@@ -280,7 +298,7 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 
 func _shown_transforms(scatter: SurfaceScatter) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
-	for drawing: MultiMeshInstance3D in scatter.get_children():
+	for drawing: MultiMeshInstance3D in scatter.find_children("*", "MultiMeshInstance3D", false, false):
 		for i: int in drawing.multimesh.visible_instance_count:
 			out.append(drawing.multimesh.get_instance_transform(i))
 	return out
@@ -288,7 +306,7 @@ func _shown_transforms(scatter: SurfaceScatter) -> Array[Transform3D]:
 
 func _visible(scatter: SurfaceScatter) -> int:
 	var count: int = 0
-	for drawing: MultiMeshInstance3D in scatter.get_children():
+	for drawing: MultiMeshInstance3D in scatter.find_children("*", "MultiMeshInstance3D", false, false):
 		count += drawing.multimesh.visible_instance_count
 	return count
 
@@ -306,7 +324,7 @@ func test_pinned_land_hashes_and_protocol_after_build() -> String:
 	for result: String in results:
 		if not result.is_empty():
 			return result
-	return "" if CoopSession.PROTOCOL == 79 else "Scatter must keep co-op protocol 79"
+	return "" if CoopSession.PROTOCOL == 80 else "Expected co-op protocol 80"
 
 
 func _use_seed(seed_value: int) -> Dictionary:

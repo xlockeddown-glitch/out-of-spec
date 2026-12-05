@@ -255,21 +255,22 @@ const LANE_MARK_SPACING_M: float = 5.0
 const LANE_MARK_START_M: float = 7.0
 
 
-static func landmark_footprints() -> Dictionary[String, Rect2]:
+static func landmark_footprints(lane_override: Dictionary = {}) -> Dictionary[String, Rect2]:
 	var density: Dictionary = BiomeData.density(&"basalt_ridge")
 	var clearing: Dictionary = DensityData.clearings(density)[0]
-	var lane: Dictionary = DensityData.lanes(density)[0]
+	var lane: Dictionary = DensityData.lanes(density)[0] if lane_override.is_empty() else lane_override
 	var out: Dictionary[String, Rect2] = {
 		"CooledFlow": LandmarkDressing.footprint(clearing["at"], Vector2.ONE * FLOW_RADIUS_M),
 	}
-	var points: Array[Vector2] = lane["points"]
+	var points: Array = lane["points"]
+	var half: float = lane["half_m"]
 	var distance: float = LANE_MARK_START_M
 	var index: int = 0
 	for i: int in range(points.size() - 1):
 		var a: Vector2 = points[i]
 		var b: Vector2 = points[i + 1]
 		var forward: Vector2 = a.direction_to(b)
-		var edge: Vector2 = forward.orthogonal() * float(lane["half_m"])
+		var edge: Vector2 = forward.orthogonal() * half
 		var length: float = a.distance_to(b)
 		while distance <= length:
 			for side: int in [-1, 1]:
@@ -277,11 +278,33 @@ static func landmark_footprints() -> Dictionary[String, Rect2]:
 				# Posts that would stand on the cooled-flow plates are left out.
 				if at.distance_to(clearing["at"]) <= FLOW_RADIUS_M + LANE_MARK_HALF_M + 1.0:
 					continue
-				out["LaneMarker_%d_%d" % [index, side]] = LandmarkDressing.footprint(at, Vector2.ONE * LANE_MARK_HALF_M)
+				var foot: Rect2 = LandmarkDressing.footprint(at, Vector2.ONE * LANE_MARK_HALF_M)
+				if lane_override.is_empty() and not _lane_marker_clear(foot, points, half):
+					continue
+				out["LaneMarker_%d_%d" % [index, side]] = foot
 			index += 1
 			distance += LANE_MARK_SPACING_M
 		distance -= length
 	return out
+
+
+## Bends can put a marker inside another segment, and the new lane passes a way in.
+static func _lane_marker_clear(foot: Rect2, points: Array, half: float) -> bool:
+	var at: Vector2 = foot.get_center()
+	# Posts stay out of the turning circle at each lane end, by the post's half-diagonal.
+	var circle: float = BigScatter.TURN_RADIUS_M + LANE_MARK_HALF_M * sqrt(2.0)
+	for end: Vector2 in [points.front(), points.back()]:
+		if at.distance_to(end) < circle:
+			return false
+	for i: int in range(points.size() - 1):
+		var gap: float = BiomeData.segment_gap(at, points[i], points[i + 1])
+		if gap < half and not is_equal_approx(gap, half):
+			return false
+	for zone: StringName in BiomeData.zones(&"basalt_ridge"):
+		var entrance: Variant = BiomeData.entrance_at(&"basalt_ridge", zone)
+		if entrance is Vector2 and foot.grow(ENTRANCE_CLEAR_M).has_point(entrance):
+			return false
+	return true
 
 
 func _build_landmarks() -> void:

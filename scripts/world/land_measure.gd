@@ -136,9 +136,10 @@ static func build_scatter(parent: Node) -> Dictionary:
 	parent.add_child(scatter)
 	var elapsed_ms: float = float(Time.get_ticks_usec() - started_us) / 1000.0
 	var instances: int = 0
-	for drawing: MultiMeshInstance3D in scatter.get_children():
+	var drawings: Array[Node] = scatter.find_children("*", "MultiMeshInstance3D", false, false)
+	for drawing: MultiMeshInstance3D in drawings:
 		instances += drawing.multimesh.instance_count
-	var result: Dictionary = {"ms": elapsed_ms, "groups": scatter.get_child_count(), "instances": instances}
+	var result: Dictionary = {"ms": elapsed_ms, "groups": drawings.size(), "instances": instances, "big": scatter.big.get_child_count()}
 	scatter.free()
 	return result
 

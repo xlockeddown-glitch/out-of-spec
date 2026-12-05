@@ -110,12 +110,18 @@ func test_landmarks_match_the_pockets_clearing_and_lane() -> String:
 	var basalt: Dictionary[String, Rect2] = BasaltDressing.landmark_footprints()
 	if basalt["CooledFlow"].get_center() != Vector2(52, -38):
 		return "The cooled-flow plates are off their clearing center"
+	var lane: Dictionary = DensityData.lanes(BiomeData.density(&"basalt_ridge"))[0]
+	var points: Array[Vector2] = lane["points"]
+	var found: bool = false
 	for label: String in basalt:
 		if label.begins_with("LaneMarker_"):
-			var gap: float = BiomeData.segment_gap(basalt[label].get_center(), Vector2(28, -20), Vector2(58, -38))
-			if not is_equal_approx(gap, 3.0):
+			var gap: float = INF
+			for i: int in range(points.size() - 1):
+				gap = minf(gap, BiomeData.segment_gap(basalt[label].get_center(), points[i], points[i + 1]))
+			if not is_equal_approx(gap, float(lane["half_m"])):
 				return "%s is off the rover lane edge" % label
-	return ""
+			found = true
+	return "" if found else "The rover lane has no markers"
 
 
 func test_landmark_footprints_stay_in_their_biomes_and_keep_routes_open() -> String:
@@ -169,15 +175,38 @@ func test_landmarks_and_their_margin_exclude_scatter_across_seeds() -> String:
 			for cell: Vector2i in _cells(foot.grow(1.0)):
 				reserved[cell] = true
 	for world_seed: int in [17, 271, 813]:
-		var keep: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+		var keep: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed)
 		for cell: Vector2i in reserved:
 			if not keep.has(cell):
 				return "Landmark keep-clear omits %s (seed %d)" % [cell, world_seed]
-		for prop: Dictionary in SurfaceScatter.props(world_seed):
-			for cell: Vector2i in prop["cells"]:
-				if reserved.has(cell):
-					return "Scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
+		var scatter := SurfaceScatter.new()
+		scatter.build(world_seed)
+		var shown: Dictionary[Vector2i, bool] = _shown_instances(scatter)
+		for cell: Vector2i in reserved:
+			for index: int in scatter.props_at(cell):
+				if shown.has(_instance_key(scatter._transforms[index].origin)):
+					scatter.free()
+					return "Visible scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
+			if not scatter.big_props_at(cell).is_empty():
+				scatter.free()
+				return "Big scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
+		scatter.free()
 	return ""
+
+
+## The visible MultiMesh slots of every group, as world position keys.
+func _shown_instances(scatter: SurfaceScatter) -> Dictionary[Vector2i, bool]:
+	var shown: Dictionary[Vector2i, bool] = {}
+	for group: Vector3i in scatter._drawings:
+		var multi: MultiMesh = scatter._drawings[group]
+		var origin := Vector3(group.x * SurfaceScatter.CHUNK_M, 0, group.z * SurfaceScatter.CHUNK_M)
+		for slot: int in multi.visible_instance_count:
+			shown[_instance_key(multi.get_instance_transform(slot).origin + origin)] = true
+	return shown
+
+
+func _instance_key(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x * 1024.0), roundi(at.z * 1024.0))
 
 
 func test_landing_slab_dashes_follow_the_whole_slab() -> String:
@@ -243,8 +272,8 @@ func test_cooled_flow_stays_clear_of_lane_posts_and_vents() -> String:
 	return ""
 
 
-func test_protocol_stays_at_79() -> String:
-	return "" if CoopSession.PROTOCOL == 79 else "Visual landmarks must leave protocol at 79"
+func test_protocol_pin() -> String:
+	return "" if CoopSession.PROTOCOL == 80 else "Expected co-op protocol 80"
 
 
 func _cells(foot: Rect2) -> Array[Vector2i]:
