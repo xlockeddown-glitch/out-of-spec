@@ -301,3 +301,58 @@ func test_basalt_ground_reads_apart_from_the_badlands_and_the_hub() -> String:
 	if basalt > hub * DARK_VS_HUB:
 		return "Basalt (%.3f) is not clearly darker than the hub (%.3f)" % [basalt, hub]
 	return ""
+
+
+func _lane_cap_problem(dressing: BasaltDressing, lit: bool) -> String:
+	if dressing.is_lane_lit() != lit:
+		return "The lane glow state should be %s" % lit
+	var markers: Array[Node] = dressing.find_children("LaneMarker_*", "Node3D", true, false)
+	if markers.is_empty() or dressing.lane_cap_count() != markers.size():
+		return "Expected one cap per lane marker, got %d caps for %d markers" % [dressing.lane_cap_count(), markers.size()]
+	var shared: StandardMaterial3D
+	for marker: Node in markers:
+		var cap := marker.get_node_or_null("Cap") as MeshInstance3D
+		var material := cap.material_override as StandardMaterial3D if cap != null else null
+		if material == null or material.emission_enabled != lit:
+			return "The cap on %s has the wrong material for glow state %s" % [marker.name, lit]
+		if shared != null and material != shared:
+			return "Lane caps should share a material"
+		shared = material
+	return ""
+
+
+func test_lane_caps_follow_the_basalt_gate() -> String:
+	var xp: int = GameState.lab_xp
+	var audits: Array[Dictionary] = GameState.audit_log.duplicate()
+	var gate: Dictionary = BiomeData.opens(&"basalt_ridge")
+	var level: int = int(gate["lab_level"])
+	for i: int in int(gate.get("audits", 0)):
+		GameState.audit_log.append({})
+	GameState.lab_xp = GameState.xp_for_level(level - 1)
+	var dressing := BasaltDressing.new()
+	_nodes.append(dressing)
+	(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
+	var flow := dressing.get_node("Landmarks/CooledFlow").get_child(0) as MeshInstance3D
+	var flow_material := flow.material_override as StandardMaterial3D
+	var problems: Array[String] = []
+	problems.append(_lane_cap_problem(dressing, false))
+	GameState.lab_xp = GameState.xp_for_level(level)
+	GameState.lab_xp_changed.emit()
+	problems.append(_lane_cap_problem(dressing, true))
+	if flow.material_override != flow_material or flow_material.emission_enabled:
+		problems.append("The cooled flow material changed when the ridge opened")
+	if not dressing.find_children("*", "Light3D", true, false).is_empty():
+		problems.append("Basalt dressing contains a Light3D")
+	GameState.lab_xp = GameState.xp_for_level(level - 1)
+	GameState.farm_loaded.emit()
+	problems.append(_lane_cap_problem(dressing, false))
+	GameState.lab_xp = GameState.xp_for_level(level)
+	GameState.audit_completed.emit({})
+	problems.append(_lane_cap_problem(dressing, true))
+	if flow.material_override != flow_material or flow_material.emission_enabled:
+		problems.append("The cooled flow material changed after refreshing the caps")
+	_cleanup()
+	GameState.lab_xp = xp
+	GameState.audit_log.assign(audits)
+	problems = problems.filter(func(problem: String) -> bool: return not problem.is_empty())
+	return "\n".join(problems)
