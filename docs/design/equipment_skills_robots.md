@@ -1,6 +1,16 @@
 # Test equipment, player skills and utility robots (design proposal)
 
-Status: **proposal, 2026-11-22; Ryan answered all open questions the same day (§6).** Those answers are design decisions for this feature; they still need logging in `docs/decisions.md` when the first slice lands. Numbers marked [PLACEHOLDER] are still open. This PR changes no code and no data table.
+**Status, 2026-12-05:** The §5 milestone sequence has shipped. This file is the original 22 Nov 2026 proposal, kept for history. `[PLACEHOLDER]` numbers in the body may still be open. The lines below about "this PR changes no code" and "what the game has today" are from that proposal, not a current snapshot.
+
+Shipped as:
+
+- M1 Calibration core: [PR #28](https://github.com/xlockeddown-glitch/out-of-spec/pull/28), [PR #29](https://github.com/xlockeddown-glitch/out-of-spec/pull/29)
+- M2 OIRM and traceability: [PR #30](https://github.com/xlockeddown-glitch/out-of-spec/pull/30), [PR #31](https://github.com/xlockeddown-glitch/out-of-spec/pull/31)
+- M3a sensors and Tier 1: [PR #42](https://github.com/xlockeddown-glitch/out-of-spec/pull/42), [PR #43](https://github.com/xlockeddown-glitch/out-of-spec/pull/43), [PR #44](https://github.com/xlockeddown-glitch/out-of-spec/pull/44), [PR #45](https://github.com/xlockeddown-glitch/out-of-spec/pull/45). M3b Tier 2 and 3, and Kestrel: [PR #101](https://github.com/xlockeddown-glitch/out-of-spec/pull/101), [PR #102](https://github.com/xlockeddown-glitch/out-of-spec/pull/102), [PR #103](https://github.com/xlockeddown-glitch/out-of-spec/pull/103)
+- M4 Skills: [PR #104](https://github.com/xlockeddown-glitch/out-of-spec/pull/104), [PR #105](https://github.com/xlockeddown-glitch/out-of-spec/pull/105)
+- M5 Trellis robots: [PR #107](https://github.com/xlockeddown-glitch/out-of-spec/pull/107), [PR #108](https://github.com/xlockeddown-glitch/out-of-spec/pull/108), [PR #109](https://github.com/xlockeddown-glitch/out-of-spec/pull/109), [PR #111](https://github.com/xlockeddown-glitch/out-of-spec/pull/111), [PR #113](https://github.com/xlockeddown-glitch/out-of-spec/pull/113), [PR #114](https://github.com/xlockeddown-glitch/out-of-spec/pull/114), [PR #115](https://github.com/xlockeddown-glitch/out-of-spec/pull/115)
+
+Original status (2026-11-22): **proposal; Ryan answered all open questions the same day (§6).** Those answers were logged in `docs/decisions.md` as the slices landed. Numbers marked [PLACEHOLDER] are still open unless a later decision replaced them. This PR changes no code and no data table.
 
 Ryan asked for three systems today:
 
