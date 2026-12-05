@@ -420,6 +420,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			moon_fixtures.append(moon_cell_of(DeimosHub.DEEP_HATCH_AT + DeimosHub.DEEP_HATCH_ARRIVE_OFFSET))
 			_add_moon_circle(moon_plain, Vector2(4.0, -15.0), 7.6)
 			var camp_at: Vector3 = Camp.position(Shuttle.DEIMOS)
+			moon_fixtures.append(moon_cell_of(camp_at))
 			_add_moon_circle(moon_plain, Vector2(camp_at.x, camp_at.z), 3.8)
 			for crater: Vector3 in [Vector3(18.0, 0.0, 14.0), Vector3(-24.0, 0.0, -18.0)]:
 				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.2)
