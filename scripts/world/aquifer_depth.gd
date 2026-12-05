@@ -54,6 +54,12 @@ const DEEP_EXTRA_M_PER_LEVEL: float = 0.1
 const ROOMS: Array[Rect2i] = [Rect2i(2, 8, 7, 5), Rect2i(15, 8, 7, 5), Rect2i(8, 1, 7, 5)]
 const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i(11, 6, 2, 8)]
 const LANDING := Rect2i(8, 15, 7, 4)
+## One basin per room with a dry rim, sized in cells [PLACEHOLDER].
+const BASIN_RIM: int = 1
+const BASIN_MIN_WIDTH: int = 4
+const BASIN_WIDTH_CHOICES: int = 2
+const BASIN_HEIGHT: int = 3
+const BASIN_SALT: int = 320
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
 ## Tells which pool is which: "p0" is across the trunk to the north room and is always
@@ -169,6 +175,7 @@ static func pool_choices(depth: int) -> Array[float]:
 ## stands), "start", "rooms", "finds" (Array of { "id", "kind", "cell", "room" }),
 ## "pools" (Array of { "id", "rect" (Rect2i), "depth_m", "drained" }), "seals" (Array of
 ## { "id", "room", "cell", "shut" }) }. `drained` and `shut` hold storage ids (storage_id).
+## Flooded chambers also carry "basins", the permanent water rectangles.
 ## Only depths 1 to MAX_DEPTH exist: any other asks for {}.
 static func layout(world_seed: int, depth: int, day: int, drained: Array = [], shut: Array = []) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
@@ -195,10 +202,27 @@ static func layout(world_seed: int, depth: int, day: int, drained: Array = [], s
 	var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
 	var open_room: int = seal_room(base)
 	var seals: Array = [{ "id": SEAL_IDS[open_room], "room": open_room, "cell": mouths[open_room], "shut": storage_id(depth, SEAL_IDS[open_room]) in shut }]
-	var dry: PackedStringArray = _join(cells)
+	var grid: PackedStringArray = _join(cells)
 	var rooms: Array[Rect2i] = ROOMS.duplicate()
-	var out: Dictionary = { "depth": depth, "day": day, "grid": dry, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": _finds(base, dry, rooms, pools, seals, depth), "pools": pools, "seals": seals }
+	var finds: Array = []
+	var basins: Array[Rect2i] = []
+	if depth > 1:
+		var chamber_cells: Array = cells.duplicate(true)
+		basins = _carve_chambers(chamber_cells, base)
+		var chamber_grid: PackedStringArray = _join(chamber_cells)
+		var chamber_finds: Array = _finds(base, chamber_grid, rooms, pools, seals, depth)
+		# Check with the pumpable pools still dry, so only permanent water can break the route.
+		if _chambers_connected(chamber_grid, depth, chamber_finds):
+			cells = chamber_cells
+			finds = chamber_finds
+		else:
+			basins.clear()
+	if finds.is_empty():
+		finds = _finds(base, grid, rooms, pools, seals, depth)
+	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+			"finds": finds, "pools": pools, "seals": seals }
+	if not basins.is_empty():
+		out["basins"] = basins
 	# The water, as it stands: a deep pool that is not drained is `w`.
 	for pool: Dictionary in pools:
 		if is_deep(pool) and not bool(pool["drained"]):
@@ -208,6 +232,42 @@ static func layout(world_seed: int, depth: int, day: int, drained: Array = [], s
 					cells[y][x] = "w"
 	out["grid"] = _join(cells)
 	return out
+
+
+## Flood the room interiors, keeping the rims and existing two-cell passages to the trunk.
+static func _carve_chambers(cells: Array, base: int) -> Array[Rect2i]:
+	var basins: Array[Rect2i] = []
+	for index: int in ROOMS.size():
+		var room: Rect2i = ROOMS[index]
+		var salt: int = BASIN_SALT + index * 2
+		var width: int = BASIN_MIN_WIDTH + ZoneDepth.draw(base, salt, BASIN_WIDTH_CHOICES)
+		var shifts: int = room.size.x - width - 2 * BASIN_RIM + 1
+		var offset: int = ZoneDepth.draw(base, salt + 1, shifts)
+		var basin := Rect2i(room.position + Vector2i(BASIN_RIM + offset, BASIN_RIM), Vector2i(width, BASIN_HEIGHT))
+		basins.append(basin)
+		for y: int in range(basin.position.y, basin.end.y):
+			for x: int in range(basin.position.x, basin.end.x):
+				cells[y][x] = "w"
+	return basins
+
+
+static func _chambers_connected(grid: PackedStringArray, depth: int, finds: Array) -> bool:
+	if finds.size() != find_count():
+		return false
+	var seen: Array[Vector2i] = ZoneDepth.reachable(grid, ZoneDepth.START_CELL)
+	if not ZoneDepth.START_CELL in seen or not ZoneDepth.UP_CELL in seen:
+		return false
+	for cell: Vector2i in ZoneDepth._kept_clear(depth):
+		if not cell in seen:
+			return false
+	for y: int in range(LANDING.position.y, LANDING.end.y):
+		for x: int in range(LANDING.position.x, LANDING.end.x):
+			if not Vector2i(x, y) in seen:
+				return false
+	for find: Dictionary in finds:
+		if not find["cell"] in seen:
+			return false
+	return true
 
 
 ## Today's depth: the pools drained today (GameState.pools_drained) are dry and the seals

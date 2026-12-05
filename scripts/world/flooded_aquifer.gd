@@ -59,6 +59,7 @@ func _build_zone() -> void:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		for pool: Dictionary in ZoneDepth.local_layout.get("pools", []):
 			_draw_pool(pool, str(pool["id"]))
+		_draw_basins()
 		_rebuild_seals()
 		_build_depth_decor()
 		if ZoneDepth.has_way_down(_built_depth):
@@ -176,6 +177,21 @@ func _draw_pool(pool: Dictionary, pool_id: String) -> void:
 	else:
 		var text: String = "%s %s" % [pool_id.to_upper(), "DRAINED" if drained else ("WADE" if shallow else "DEEP")]
 		_water.add_child(TunnelLook.label(text, Vector3(centre.x, 1.3, centre.y), AquiferLook.LABEL_TEAL))
+
+
+## Permanent basin water shares the deep pool tint and sits above the seal sheet.
+func _draw_basins() -> void:
+	var basins: Array = ZoneDepth.local_layout.get("basins", [])
+	if basins.is_empty():
+		return
+	var material: StandardMaterial3D = AquiferLook.water_mat(AquiferLook.WATER_DEEP, DEEP_ROUGHNESS, DEEP_ALPHA)
+	for basin: Rect2i in basins:
+		var box: Rect2 = AquiferDepth.pool_metres({ "rect": basin })
+		var centre: Vector2 = box.get_center()
+		var slab: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(box.size.x, 0.05, box.size.y)),
+				Vector3(centre.x, 0.03, centre.y), material)
+		slab.name = "Basin_%d_%d" % [basin.position.x, basin.position.y]
+		_water.add_child(slab)
 
 
 ## The crate that sells the pump: pipe-green rusted housing, iron skids,
