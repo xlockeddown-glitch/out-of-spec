@@ -135,11 +135,10 @@ static func reset() -> void:
 	_weights_by_biome.clear()
 
 
-## The full keep-clear set for a seed, including the colliding layout's lane clearance.
+## The fixed keep-clear set plus the seed's ore and reference cells. Big props add more in `BigScatter.keep_clear`.
 static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = _fixed().duplicate()
 	blocked.merge(_seed_delta(world_seed))
-	BigScatter.mark_keep_clear(blocked)
 	return blocked
 
 
@@ -443,10 +442,12 @@ func build(world_seed: int) -> void:
 	# The rerouted lane's live posts can cover an otherwise valid original roll.
 	var landmark_cells: Dictionary[Vector2i, bool] = {}
 	_mark_footprints(landmark_cells, BasaltDressing.landmark_footprints())
+	# Small rolls stay on the original lane, so hide any that sit on the live lanes and turning circles.
+	landmark_cells.merge(BigScatter.lane_cells())
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
-	_hidden = _landmark_hidden.duplicate()
+	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
 		_add_group(group, kinds[group.y])
 	big = BigScatter.new()

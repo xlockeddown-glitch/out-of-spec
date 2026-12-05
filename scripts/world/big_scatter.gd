@@ -31,7 +31,7 @@ var _hidden: Dictionary[int, bool] = {}
 
 
 static func props(world_seed: int) -> Array[Dictionary]:
-	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed)
 	var weights: Dictionary[StringName, Dictionary] = {}
 	for biome: StringName in BiomeData.ids():
 		var ends: Dictionary[StringName, int] = {}
@@ -87,6 +87,13 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, weights: Dict
 				size = Vector3i(size.z, size.y, size.x)
 			return {"kind": kind, "at": Vector2(at), "size": Vector3(size) * 0.5, "cells": cells, "biome": biome}
 	return {}
+
+
+## The small scatter's keep-clear set plus the big bodies' extra clearance.
+static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+	mark_keep_clear(blocked)
+	return blocked
 
 
 ## Extra clearance for big bodies and their rover approaches.

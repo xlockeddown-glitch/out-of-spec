@@ -175,15 +175,16 @@ func test_landmarks_and_their_margin_exclude_scatter_across_seeds() -> String:
 			for cell: Vector2i in _cells(foot.grow(1.0)):
 				reserved[cell] = true
 	for world_seed: int in [17, 271, 813]:
-		var keep: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+		var keep: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed)
 		for cell: Vector2i in reserved:
 			if not keep.has(cell):
 				return "Landmark keep-clear omits %s (seed %d)" % [cell, world_seed]
 		var scatter := SurfaceScatter.new()
 		scatter.build(world_seed)
+		var shown: Dictionary[Vector2i, bool] = _shown_instances(scatter)
 		for cell: Vector2i in reserved:
 			for index: int in scatter.props_at(cell):
-				if not scatter._landmark_hidden.has(index):
+				if shown.has(_instance_key(scatter._transforms[index].origin)):
 					scatter.free()
 					return "Visible scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
 			if not scatter.big_props_at(cell).is_empty():
@@ -191,6 +192,21 @@ func test_landmarks_and_their_margin_exclude_scatter_across_seeds() -> String:
 				return "Big scatter overlaps a landmark at %s (seed %d)" % [cell, world_seed]
 		scatter.free()
 	return ""
+
+
+## The visible MultiMesh slots of every group, as world position keys.
+func _shown_instances(scatter: SurfaceScatter) -> Dictionary[Vector2i, bool]:
+	var shown: Dictionary[Vector2i, bool] = {}
+	for group: Vector3i in scatter._drawings:
+		var multi: MultiMesh = scatter._drawings[group]
+		var origin := Vector3(group.x * SurfaceScatter.CHUNK_M, 0, group.z * SurfaceScatter.CHUNK_M)
+		for slot: int in multi.visible_instance_count:
+			shown[_instance_key(multi.get_instance_transform(slot).origin + origin)] = true
+	return shown
+
+
+func _instance_key(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x * 1024.0), roundi(at.z * 1024.0))
 
 
 func test_landing_slab_dashes_follow_the_whole_slab() -> String:

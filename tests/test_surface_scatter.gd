@@ -130,6 +130,23 @@ func test_keep_clear() -> String:
 	return ""
 
 
+func test_no_visible_small_prop_sits_on_the_live_lanes() -> String:
+	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
+	for seed_value: int in SEEDS:
+		var scatter := SurfaceScatter.new()
+		scatter.build(seed_value)
+		for group: Vector3i in scatter._drawings:
+			var multi: MultiMesh = scatter._drawings[group]
+			var origin := Vector3(group.x * SurfaceScatter.CHUNK_M, 0, group.z * SurfaceScatter.CHUNK_M)
+			for slot: int in multi.visible_instance_count:
+				var at: Vector3 = multi.get_instance_transform(slot).origin + origin
+				if lane.has(Terrain.cell_at(Vector2(at.x, at.z))):
+					scatter.free()
+					return "Seed %d has a visible small prop on a live lane at %s" % [seed_value, at]
+		scatter.free()
+	return ""
+
+
 func _overlaps(cell: Vector2i, centre: Vector2, half: Vector2) -> bool:
 	var corner := Vector2(cell * Terrain.CELL_M)
 	var low: Vector2 = corner - half

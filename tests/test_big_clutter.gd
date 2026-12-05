@@ -21,7 +21,7 @@ func test_big_layout_is_repeatable_and_within_budget() -> String:
 		if layout.is_empty() or layout != BigScatter.props(seed_value):
 			return "Seed %d has an empty or unstable big layout" % seed_value
 		var counts: Dictionary[StringName, int] = {}
-		var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(seed_value)
+		var blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(seed_value)
 		for prop: Dictionary in layout:
 			var biome: StringName = prop["biome"]
 			var at: Vector2 = prop["at"]
@@ -47,6 +47,10 @@ func test_all_surface_routes_stay_open() -> String:
 	var targets: Dictionary[String, Vector2] = _targets(world)
 	farm.free()
 	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
+	# Landmark posts are visual only, so the BFS skips them, but none may stand in a lane or turning circle.
+	var post_problem: String = _post_in_lane()
+	if not post_problem.is_empty():
+		return post_problem
 	for seed_value: int in SEEDS:
 		var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 		for prop: Dictionary in BigScatter.props(seed_value):
@@ -64,6 +68,25 @@ func test_all_surface_routes_stay_open() -> String:
 		for cell: Vector2i in lane:
 			if not visited.has(cell):
 				return "Seed %d cannot reach lane/turning cell %s" % [seed_value, cell]
+	return ""
+
+
+func _post_in_lane() -> String:
+	var feet: Dictionary[String, Rect2] = BasaltDressing.landmark_footprints()
+	for label: String in feet:
+		if not label.begins_with("LaneMarker"):
+			continue
+		var foot: Rect2 = feet[label]
+		for biome: StringName in BiomeData.ids():
+			for live: Dictionary in DensityData.lanes(BiomeData.density(biome)):
+				var points: Array[Vector2] = live["points"]
+				for i: int in range(points.size() - 1):
+					# Posts stand on the strip edge, so only a post centre inside the strip fails.
+					if BiomeData.segment_gap(foot.get_center(), points[i], points[i + 1]) < float(live["half_m"]) - 0.01:
+						return "%s at %s stands in a lane strip" % [label, foot.get_center()]
+				for end: Vector2 in [points.front(), points.back()]:
+					if foot.get_center().distance_to(end) < BigScatter.TURN_RADIUS_M + BasaltDressing.LANE_MARK_HALF_M:
+						return "%s at %s is inside a turning circle" % [label, foot.get_center()]
 	return ""
 
 
@@ -258,3 +281,55 @@ func _collision_problem(tree: SceneTree, holder: Node3D, scatter: SurfaceScatter
 	if not body.visible or body.transform != original or space.intersect_ray(ray).get("collider") != body:
 		return "Clearing the stone failed to restore the prop and its collider in place"
 	return ""
+
+
+func test_build_over_existing_edits_disables_big_props_out_of_tree() -> String:
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	var cells: Array[Vector2i] = BigScatter.props(SEEDS[0])[0]["cells"]
+	var result: String = ""
+	for edit: int in 3:
+		GameState.dug = {}
+		GameState.stone_pieces = {}
+		if edit == 0:
+			GameState.dug[cells[0]] = 1
+		elif edit == 1:
+			GameState.stone_pieces[cells.back()] = 0
+		else:
+			GameState.dug[cells[0]] = 1
+			GameState.stone_pieces[cells.back()] = 0
+		var scatter := SurfaceScatter.new()
+		scatter.build(SEEDS[0])
+		if scatter.big._bodies[0].visible or not scatter.big._shapes[0].disabled:
+			result = "Building over an existing edit (%d) left the big prop visible or solid" % edit
+		scatter.free()
+		if not result.is_empty():
+			break
+	GameState.dug = saved_dug
+	GameState.stone_pieces = saved_stone
+	return result
+
+
+func test_clearing_dig_keeps_big_prop_hidden_while_stone_covers_it() -> String:
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	var cells: Array[Vector2i] = BigScatter.props(SEEDS[0])[0]["cells"]
+	GameState.dug = {cells[0]: 1}
+	GameState.stone_pieces = {cells.back(): 0}
+	var scatter := SurfaceScatter.new()
+	scatter.build(SEEDS[0])
+	var body: StaticBody3D = scatter.big._bodies[0]
+	var shape: CollisionShape3D = scatter.big._shapes[0]
+	var result: String = ""
+	GameState.dug.clear()
+	scatter._refresh()
+	if body.visible or not shape.disabled:
+		result = "Clearing the dug cell revealed a prop that stone still covers"
+	GameState.stone_pieces.clear()
+	scatter._refresh()
+	if result.is_empty() and (not body.visible or shape.disabled):
+		result = "Clearing the last edit failed to restore the prop"
+	scatter.free()
+	GameState.dug = saved_dug
+	GameState.stone_pieces = saved_stone
+	return result

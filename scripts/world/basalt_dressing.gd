@@ -291,6 +291,11 @@ static func landmark_footprints(lane_override: Dictionary = {}) -> Dictionary[St
 ## Bends can put a marker inside another segment, and the new lane passes a way in.
 static func _lane_marker_clear(foot: Rect2, points: Array, half: float) -> bool:
 	var at: Vector2 = foot.get_center()
+	# Posts stay out of the turning circle at each lane end, by the post's half-diagonal.
+	var circle: float = BigScatter.TURN_RADIUS_M + LANE_MARK_HALF_M * sqrt(2.0)
+	for end: Vector2 in [points.front(), points.back()]:
+		if at.distance_to(end) < circle:
+			return false
 	for i: int in range(points.size() - 1):
 		var gap: float = BiomeData.segment_gap(at, points[i], points[i + 1])
 		if gap < half and not is_equal_approx(gap, half):
