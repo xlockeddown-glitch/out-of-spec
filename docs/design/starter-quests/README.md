@@ -6,15 +6,16 @@ Checked against `docs/canon.md`, `docs/design/quests_levels_story.md`, `data/que
 
 ## TL;DR
 
-- All four make the agency a friendly third party beside BNH and OIRM. It reads your numbers and cannot fine you. They differ on name, voice and how much new tech they need.
-- **Fable** is the best base. It is the only one with correct XP math and a clean fit with the existing quests. **Opus** has the best voice and the best teaching line (the as-found reaches back to past data).
-- **Neon** has the best structure for hazards and the best lore joke. **Hydrogen** adds the least. Its XP math is wrong and some steps only ask the player to acknowledge a text.
-- Every concept pays lab XP badly. The existing quests already pay a lot: a clean first audit gives 250 (audit) + 250 (`every_sticker_counts`) + 100 (`warmly_dispatch`). Without tuning, a clean path reaches about L12 in the first hour.
-- The recommended path below is 10 quests plus one epilogue. It needs one tuning edit and a few counters. Phone threads can wait.
+- **Decided (Ryan, 2026-12-05).** Hydrogen is the spine: MASA, Desk 4, its voice, quest order and texts. Neon and Fable add a few ideas. Opus is not used. The game is not changed.
+- The path is 10 quests, all data-only entries in `data/quests.json` plus a new `masa` giver. It wraps Lin's starters and the Vance, Odalys and Bram quests.
+- Hydrogen's flaws are fixed: real XP math, real actions in place of acknowledge-only steps, and the real audit timing (the morning of day 5, pod leaves at 18:00).
+- XP: the forgiven path is L8 at the day-5 audit. A clean path reaches L12 there, and L13 to L14 after Tier 1, because of existing rewards. One number (`every_sticker_counts` lab XP to 0) brings it to about L10 to L11. That is Ryan's call.
 
 ## Side-by-side
 
-| | **Gemini 4 Neon** | **Claude Fable 5.2** | **Claude Opus 5.5** | **Gemini 4 Hydrogen** |
+*Decision (Ryan, 2026-12-05): Hydrogen is the spine, Neon and Fable add ideas, Opus is not used. The comparison below is kept as it was written.*
+
+| | **Gemini 4 Neon** | **Claude Fable 5.2** | **Claude Opus 5.5 (not used)** | **Gemini 4 Hydrogen** |
 |---|---|---|---|---|
 | Read the repo? | Yes | Yes | No | No |
 | Agency name(s) | MASA; ARSA; MSO | MSA; ARES; TSO | MARSA; TSO; PGTD | MASA; ARES; MARSCOM |
@@ -43,7 +44,7 @@ Sender MSA Surface Desk. Quests: Signal Check (L1), Headcount (L3), Pulls to the
 
 **Weaknesses.** Quest 5's "210 ms" is wrong. By canon a Curlyhair spool gives about 170 ms. Quest 3 wraps `to_the_click`, which is only offered after 1500 m of driving, not on day 2. "Anything past half its interval is fair to calibrate" is an invented rule. The counters were not checked against the code. Its list of new triggers is thin (the "20 s after first move" trigger is not listed).
 
-### Claude Opus 5.5
+### Claude Opus 5.5 (not used, Ryan, 2026-12-05)
 Sender MARSA, voice CAPCOM. Quests: Acquisition of Signal (L1), Read Back (L2), The Empty Cup (L2), As Found (L3), Pull to the Left (L4), Ground Truth, Literally (L4), Launch Readiness Review (L8 or L5), Link Budget (L8 or L6), Better Than the Thing (L9), Loss of Signal (L9), Nominal (finale).
 
 **Strengths.** The best voice, with a persona and a neat rule: a hold is not a scrub. The as-found texts branch on the real result. The teaching is the most honest: zeroing is an adjustment, a block is only steel until it is traced, a certificate is only as good as its chain. The silent phone in the tunnel is a good joke.
@@ -80,147 +81,142 @@ Sender MASA, Desk 4. Quests: Public-Lease Orientation (L2), As-Found, Not As-Wis
 
 ## Open design questions for Ryan
 
-1. **Agency name, and new or folded into OIRM?** Options: (a) a new agency, as all four propose (MSA, MASA, MARSA, TSO); (b) fold the voice into OIRM, so no new sender, but OIRM's account opens only at L12 and OIRM is the "truth" body, so early friendly texts would break its lofty role; (c) a new agency that claims no authority (Fable, Opus). I lean (c). The name is your call. MSA and MASA read as "Mars NASA" at a glance. TSO is the most modest.
-2. **Which relation to BNH?** Options: it built the station and BNH leased it (Neon, Hydrogen), or it is BNH's customer who reads your numbers (Fable, Opus). The customer version has more game use because it gives a reason to care that the numbers are true.
-3. **Voice.** Options: dry units and uncertainty (Fable), a mission-control persona with Flight Rules (Opus), or soft apologetic desk staff (Neon, Hydrogen). They mix: Fable's rules with Opus's "hold is not a scrub".
-4. **Replace or wrap Lin's farm-board starters?** Options: wrap them unchanged (Fable, Opus, Hydrogen; keeps 100 lab XP and the board), or replace them with agency quests (Neon; one thread but the board is bare and the XP goes). I recommend wrap. Note `first_water` and `read_the_probe` are only offered up to day 2.
-5. **Phone threads or contacts [NEW]: worth building?** Options: none (agency texts share the 8-line log), a sender label only (small, all four want it), or full threads with unread state (Neon's tab, big). I recommend the label now and threads later, only if the log fills up.
-6. **Target end level: 7 or 10?** Options: L7 (grace path, ends before the Tier 1 quest), L10 (clean audit), or Opus's "4 XP short of L10" nudge. L10 opens the job board and L8 the certificate wall, so L10 ends on a real hand-off. The cost is a tuning edit (question 8).
-7. **How hard to lean on the expired hygrometer and catch cup.** Options: (a) make it quest 3 and the whole series' proof, as Fable and Opus do; (b) mention it in a side text (Hydrogen's Q3 sits late); (c) fix the cup so it names the cause in the HUD, without a quest. Playtest called it "the game's best lesson", so I lean (a) plus a one-line hint on a failed cup.
-8. **Tune `every_sticker_counts`?** It pays 250 lab XP and the clean audit pays another 250. Options: leave it (a clean path reaches about 950 XP, past L12 at about 927), set it to 0 (Fable), or trim it to 100 (Neon). The path below assumes 0.
-9. **Do quests depend on the audit?** Options: gate the epilogue on the clean audit (Opus, forgiven players wait for the day 10 audit), or let it open for everyone. Tier 1 needs a clean audit anyway, so it cannot open for the grace path until the next audit.
-10. **Do key names ever appear?** The brief bans them in sent text. On-screen step prompts may show keys (the tilling hint does). Confirm that rule.
-11. **Texts per hazard: one or repeat?** Options: once, one quest ahead (all four), or a weekly forecast line after the finale (Fable). I recommend both.
+Answered on 2026-12-05 unless marked open.
+
+1. **Agency name.** Decided: MASA, Desk 4 (Hydrogen). It is a third party with no authority to fine.
+2. **Relation to BNH.** Decided: Hydrogen's. MASA built the station and outsourced it to BNH.
+3. **Voice.** Decided: Hydrogen's earnest, apologetic desk staff. Opus's voice is not used. Fable's units and Neon's sign-off slip may be mixed in.
+4. **Replace or wrap Lin's starters?** Decided: wrap. `first_water` and `read_the_probe` are offered only up to day 2, so quest 1 opens on day 1.
+5. **Phone threads or contacts.** Decided: none for now. Later and optional.
+6. **Target end level.** Open. The forgiven path ends L8 at day 5. A clean path overshoots (L12 at the audit) without retuning. See the XP math below.
+7. **The expired hygrometer and catch cup.** Decided: quest 3, as in Hydrogen, opened early on day 2.
+8. **Tune `every_sticker_counts`?** Open. The smallest change is lab XP to 0 (one number). Without it a clean path reaches L13 to L14.
+9. **Do quests depend on the audit?** Decided: quest 7 needs `tier1_unlocked`, and quest 10 needs a second audit on file, which gives a forgiven player the day-10 window.
+10. **Key names in text.** Decided: none in phone text. On-screen step prompts may show keys.
+11. **Texts per hazard.** Decided: once, one quest ahead (the Sentinel rule is in quest 3). A forecast line is optional later.
 
 ## Recommended combined path
 
-Base: Fable's structure and XP discipline. Voice: Fable's dry units plus Opus's "hold is not a scrub". Name in drafts: **MSA, Surface Desk** (placeholder). Quests overlap across days, and none has a timer. Quest 8 is a side door.
+*Decided by Ryan on 2026-12-05.* Hydrogen is the spine: MASA, Desk 4, its voice, its quest order and its texts. Neon and Fable add a few good ideas. Opus is not used. The game is not changed. The series is data first.
 
-**XP rule used below.** 50 × 1.10^(n−1) per level, so L2 50, L3 105, L4 166, L5 232, L6 305, L7 386, L8 474, L9 572, L10 679. Each calibration at Tier 0 gives 25 lab XP. The existing quest rewards are counted. `every_sticker_counts` is tuned to 0 (question 8).
+### Ground rules
 
-### 1. Signal Check (player)
-- **Trigger:** day 1, shortly after the first move. (Fable)
-- **Text:** "Good morning. This is the Mars Surface Administration. Please confirm your link: the controls guide, the quest log, the farm board. MSA Surface Desk"
-- **Steps:** open the controls guide; open the quest log; visit the farm board [NEW counters].
-- **Teaches:** where help lives, before it is needed.
-- **Reward:** 20 CR. Lab XP 0. **Total 0, L1.**
-- **Surprise:** "Link confirmed. Lag 450 ms. That is poor. It is also your job. Later." (Fable)
+- **Data first.** Each quest is a new entry in `data/quests.json` that uses check types the engine already has. Texts go through `GameState.post_phone`. The offer text is the quest's `offer_line`, and the lines live under a new `npcs.masa` block in `data/dialogue_dispatches.json`. The agency is a new `giver` id, `masa`. The engine prefixes the text with "MASA:" (no code change, since `giver_name` upper-cases an unknown id).
+- **No phone threads, no contacts, no inbox.** They are a later, optional idea. Texts share the existing phone log.
+- **No existing quest, number or system changes** (one exception, the tuning note below). Lin's starters and the Vance, Odalys and Bram quests are wrapped by pointing at them. The series pays small lab XP of its own: 0 for quests 1 to 6, 10 each for quests 7 to 10.
+- **Pacing.** Offers open only each morning, so a chain of `quest_done` gates opens one quest per day. A day is 12 minutes. To fit before the day-5 audit, quests open in parallel on `day_at_least` or on state gates. Scope is farm for all ten, so any player's action counts. Farm quests cannot pay keepsakes (engine rule: a keepsake is for a player's own quest). The series pays none.
+- **Audit timing.** The audit runs on the morning of every 5th day, so the first is the morning of day 5. Vance and AUD-1T land that morning and the pod leaves at 18:00. Texts say that, never "06:00". The audit is held if everyone is away on a trip.
+- **Rules kept.** Honest metrology, no permanent failure, no key names in phone text, SP 811 formatting, and comedy aimed at the paperwork.
 
-### 2. Read Back (player)
-- **Trigger:** quest 1 done, day 1 or 2. Wraps Lin's `first_water` and `read_the_probe`, unchanged.
-- **Text:** "Your soil probe sent us a number. Numbers come from instruments. Lin has two notices about this. MSA Surface Desk"
-- **Steps:** till and plant a seed (the existing tilling hint stays); read the soil probe.
-- **Teaches:** a reading is a number plus the instrument behind it. A false probe costs 15 % to 40 % at Lin's crate, and nothing warns you.
-- **Reward:** 30 CR; Lin pays 25 + 25 lab XP. **Total 50, L2.**
-- **Surprise:** "Soil moisture rising. We have it on a chart. We love the chart." (Opus)
-- **From:** Opus, wrapping Fable-style.
+### The ten quests
 
-### 3. Headcount (farm)
-- **Trigger:** quest 2 done, or the cup fails. Wraps `first_calibration`.
-- **Text:** "Census day. We believe you have 1 tarantula. Please confirm with the catch cup in the dome. MSA Surface Desk"
-- **Steps:** try the cup (it fails) [NEW counter]; calibrate the Terrarium Hygrometer against the MD-2P (Hold the Reading is optional); use the cup again.
-- **Teaches:** as-found, as-left, green/amber/red. An expired sticker means "unknown", not "wrong". Then the receipt (from the bench log) teaches that an out-of-tolerance as-found means the data since the last good calibration needs review.
-- **Reward:** 40 CR, Calibration XP 40, keepsake *Census Form, 1 spider*. Lab: `first_calibration` 50 + calibration 25. **Total 125, L3** (daily asks open).
-- **Surprise:** after the failed cup: "The cup trusts the hygrometer. The hygrometer's sticker expired before you landed. Nobody knows what it reads. Start at the bench." After calibration, the receipt branches on the real verdict [NEW template].
-- **From:** Fable (frame, receipt), Opus (as-found text).
+Format: giver and scope, gate, opening text, steps, teaching beat, reward, running lab XP, fun moment, hook, source. All giver `masa`, scope farm.
 
-### 4. Pulls to the Left (player)
-- **Trigger:** the steering encoder first goes amber, or day 2 [NEW trigger].
-- **Text:** "Your steering encoder drifts as you drive. After about 130 m it will lie to you. Zero it from your phone. Then bring it to the bench. MSA Surface Desk"
-- **Steps:** use ZERO STEERING [NEW counter]; calibrate the encoder against the PX-1.
-- **Teaches:** drift from use against drift from time. A field zero is an adjustment, not a calibration, so it earns no sticker.
-- **Reward:** 40 CR, Field Ops XP 20, Calibration XP 25. Lab: calibration 25. **Total 150, L3.**
-- **Surprise:** the first red line: "Steering just went red. Red is a message, not weather." (Opus)
-- **From:** Fable (trigger, wording), Opus (calibration after zero, red line).
+**1. Public-Lease Orientation.** Gate: `day_at_least 1`. Source: Hydrogen.
+- Opening: "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA"
+- Steps: counter `till` or `plant_crop` (prompt `rover_till`), then counter `read_probe`. Hydrogen's "open the controls guide" step is dropped, because nothing can check it. The guide and quest log are named in the text only.
+- Teaching: you do the first jobs by doing them.
+- Reward: 40 CR. Lab XP 0. Running total: Lin's `first_water` and `read_the_probe` pay 25 each, so 50 XP, L2.
+- Fun: the lease calls a rover "self-orienting equipment".
+- Hook: wraps `first_water` and `read_the_probe`.
 
-### 5. Your Lag Is Our Lag (farm)
-- **Trigger:** first spool ready, or day 3. Wraps `a_clean_line`.
-- **Text:** "The relay runs on spider silk. We did not design this. Collect a spool and seat it. If she is molting, leave her alone. MSA Surface Desk"
-- **Steps:** check the Curlyhair; collect a spool; seat it (Thread the Spool is optional); read the lag.
-- **Teaches:** the spider, silk, uplink loop, and that a molt means waiting. Husbandry 3 puts the molt on the phone (the reward aims at it).
-- **Reward:** 40 CR, Husbandry XP 50. Lab: `a_clean_line` 100. **Total 250, L5.**
-- **Surprise:** the next text arrives visibly faster, with the live lag in it, about 170 ms for a Curlyhair spool.
-- **From:** Fable. Opus's postmark gag.
+**2. As-Found, Not As-Wished.** Gate: `day_at_least 2`. Source: Hydrogen, with Fable's "as-found" idea.
+- Opening: "Saw your soil-probe log. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Take it to the cal bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA"
+- Step: `count cal_log where {instrument_id: soil_probe, traceable: true}` at least 1. The gravimetric kit is owned from the start, so this is open on day 1 to 2.
+- Teaching: the as-found reading is written down before any change.
+- Reward: 60 CR. Lab XP 0 (the bench pays 25, Lin's `first_calibration` 50). Running total 125, L3.
+- Hook: wraps `first_calibration`.
 
-### 6. Survey Marks (player)
-- **Trigger:** quest 5 done.
-- **Text:** "Old survey teams buried reference blocks near your farm. Survey the fissure before you swing. The controls guide lists the tools. MSA Surface Desk"
-- **Steps:** each step shows its on-screen prompt: ore survey, mine one fissure, dig up one block, check an instrument against it.
-- **Teaches:** the hidden tools. A block is a quick check between calibrations. It says whether to trust, not how to correct. "A standard is a number plus a chain, not an object."
-- **Reward:** 40 CR, Earthworks XP 40, Field Ops XP 40. Lab 0. **Total 250, L5.**
-- **Surprise:** the block is stamped "PROPERTY OF MSA. IF FOUND, KEEP. WE CANNOT AFFORD POSTAGE." The step counts toward Orin's `missing_blocks`.
-- **From:** Fable, Opus.
+**3. The Sticky Catch.** Gate: `day_at_least 2`. Source: Hydrogen, Neon (the rule before the bolt), Fable (hazard one quest ahead).
+- Opening: "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Bring the hygrometer to the bench with the humidity generator. - Desk 4, MASA"
+- Steps: (1) `count cal_log where {instrument_id: hygrometer, traceable: true}`; (2) `caught_species cobalt_sentinel`. The cup sits over the Cobalt Sentinel in the basalt tunnels, so the text says "in the tunnels", not the dome. The catch is the one try: close the cup at the humidity the hygrometer reads.
+- Teaching: a bad sticker gives a bad number, and the cup shows it. This is the series' best lesson (Ryan's playtest).
+- Reward: 80 CR. Lab XP 0. Running total 150, L3.
+- Fun: "BNH regrets that the expired sticker is 'within the spirit of the lease'."
+- Hook: the Sentinel rule is stated here, one quest ahead: lights off, move slow, it bolts if startled. The text costs nothing if it bolts. Do not retry-shame.
 
-### 7. Lights Off, Walk Slow (player)
-- **Trigger:** the first evening after quest 6.
-- **Text:** "Two notices for the tunnel mouth. The Sentinel bolts from lights and from hurry. Recall is at 00:00. A rescue at 02:00 has a fee. MSA Surface Desk"
-- **Steps:** approach the Sentinel without it bolting [NEW check]; be home before 00:00.
-- **Teaches:** the Sentinel's rules and the tunnel clock, before either bites.
-- **Reward:** 30 CR, Field Ops XP 50, keepsake *Sentinel Sighting Form*. Lab 0. **Total 250, L5.**
-- **Surprise:** if it bolts: "It does that. Try tomorrow. Nothing is lost." The step stays open. In the tunnel the phone goes quiet. On exit: "Welcome back. We were extremely calm the entire time." (cosmetic [NEW])
-- **From:** Fable, Opus.
+**4. Pulling to Starboard.** Gate: `day_at_least 3`. Source: Hydrogen, Fable ("A field zero is not a calibration").
+- Opening: "Rover pulling? The Steering Encoder drifts with distance. You can run ZERO STEERING on your phone for a quick fix, but BNH doesn't count a field zero as a calibration. Bring it to the rotary table when you're back. - Desk 4, MASA"
+- Steps: (1) `count cal_log where {instrument_id: rover_steering_encoder, traceable: false}` at least 1; (2) the same with `traceable: true`.
+- Teaching: a zero adjusts, a bench calibration traces.
+- Reward: 80 CR. Lab XP 0. Running total 175, L4 (first calibration of the encoder pays 25).
+- Fun: "A field zero is a courtesy, not a calibration. Please file accordingly."
 
-### 8. Other Duties as Assigned (player, side door)
-- **Trigger:** from quest 5 on, any time (daily asks need L3).
-- **Text:** "Your contract lists 'other duties'. We found three. Do any two: weigh an animal, give a robot a card, finish a daily ask. MSA Surface Desk"
-- **Steps:** any two of the three [NEW "any 2 of 3" group].
-- **Teaches:** animals, robots and daily asks exist, with no pressure to buy anything.
-- **Reward:** 40 CR, 30 XP in each skill used. Lab 0. **Total 250, L5.**
-- **Surprise:** "1.9 kg. Thank you. That hen is now the best-measured hen on Mars."
-- **From:** Fable.
+**5. Silk in the Uplink.** Gate: `day_at_least 3`. Source: Hydrogen.
+- Opening: "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA"
+- Steps: counter `collect_spool`, then counter `slot_spool`.
+- Teaching: the link is only as good as its silk.
+- Reward: 80 CR. Lab XP 0 (spools pay 25 + 25, wrapped `a_clean_line` 100). Running total 325, L6.
+- Hook: wraps `a_clean_line`.
 
-### 9. Sticker Survey (farm)
-- **Trigger:** the day before the first audit.
-- **Text:** "Audit tomorrow. Each overdue instrument costs 50 CR. Walk your stickers today. Calibrate what is due, not everything. MSA Surface Desk"
-- **Steps:** calibrate two instruments that are due (the Hanging Field Scale is a good one).
-- **Teaches:** intervals. A pass lengthens the interval, an out-of-tolerance as-found shortens it. Calibrating everything daily wastes bench minutes.
-- **Reward:** 50 CR, Calibration XP 60. Lab: 2 × 25. **Total 300, L5.** (L6 needs 305.)
-- **Surprise:** MSA forwards BNH's prep memo with one line highlighted: "Every Sticker Counts (stickers billed separately)."
-- **From:** Fable, Opus (launch readiness).
+**6. Audit Eve.** Gate: `day_at_least 4`. Source: Hydrogen, Neon (mug ring).
+- Opening: "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Check your Hanging Field Scale, azimuth, balance and dose badge. If you slip once, the Manager usually covers it. - Desk 4, MASA"
+- Step: `count cal_log where {traceable: true}` at least 2 (two in-service units calibrated). Hydrogen's atmosphere gauge and thermometer are dropped here: they are not in service until a Tier 1 standard is bought, so an audit never inspects them.
+- Teaching: the audit reads your log, and the first slip is forgiven once.
+- Reward: 100 CR. Lab XP 0. Running total 375, L6 (L7 needs 386).
+- Fun: Neon's mug ring on the Manager's note.
+- Hook: wraps `warmly_dispatch` (100) and `every_sticker_counts` (250).
 
-### 10. Audit Morning (farm, finale)
-- **Trigger:** the first audit. Wraps `warmly_dispatch` and `every_sticker_counts` (tuned to 0).
-- **Text:** "Inspector Vance and AUD-1T are at your door. Whatever they find was already true yesterday. Good luck is not a metrological term, but good luck. MSA Surface Desk"
-- **Steps:** have the audit on file.
-- **Teaches:** an audit only reads what you already did. Credibility (Trusted 30, Accredited 60) is the long game.
-- **Reward:** 100 CR, 25 lab XP, keepsake *Surface Operator Card* with five standing notices (audits every fifth morning, everything drifts, flare nights from day 10, recall at 00:00, Trusted 30 opens paid jobs). Lab: `warmly_dispatch` 100 + 25.
-  - **Forgiven audit: 425, L7.**
-  - **Clean audit: 425 + 250 = 675, L9, 4 XP short of L10.** The next calibration tips it over. (Opus)
-- **Surprise:** clean: MSA texts before BNH does. Forgiven: "Someone recalibrated your bench overnight and left a mug ring. We did not see who. We have a guess." (Fable, Neon)
+**7. Torque, Tires and Tier 1.** Gate: `quest_done` quest 6 and flag `tier1_unlocked`. Source: Hydrogen.
+- Opening: "Now that you've survived an audit, swing by Bram's bay. Your rover wheels need re-torquing every 1500 m, and Bram sells Tier 1 standards once your lab is cleared for them. Watch how a tighter standard improves your TUR. - Desk 4, MASA"
+- Steps: `owns_standard reference_gauge`, then `count cal_log where {instrument_id: rover_tire_pressure, traceable: true}`.
+- Teaching: a better standard shrinks the uncertainty (TUR).
+- Reward: 120 CR, lab XP 10. Running total from the XP math below.
+- Hook: wraps `to_the_click` (100) if wheels are due. Fable's receipt idea can be added later (small code).
 
-### 11. Better Than the Thing (epilogue and hand-off)
-- **Trigger:** L5 and a clean audit on file. A forgiven player is told: "Holding for weather. The next audit is your window." (Opus)
-- **Text:** "Bram sells Tier 1 standards. A standard should be much better than what it checks. The bench shows that ratio as TUR. MSA Surface Desk"
-- **Steps:** buy a Tier 1 standard; recalibrate one instrument with it; compare the TUR and the chain with the Tier 0 run.
-- **Teaches:** TUR and a shorter chain. A certificate is only as good as its chain (a nod to Chet's `certified_in_three_fonts`).
-- **Reward:** 100 CR, Uncertainty XP 30. Lab: buy 113 + calibration 38 (checked in code: `buy_standard` and `lab_calibration` are scaled by `calibration_tier_xp` = 1.5 for Tier 1, `GameState.gd` `calibration_xp_scale`).
-  - **Both paths: about 826, just into L11** (L11 is about 797). The forgiven path reaches the same number after its day 10 clean audit (+250).
-  - To end on exactly L10, trim about 30 lab XP from an earlier quest (for example Sticker Survey), or accept L11. L12 (about 927, the OIRM account) stays out of reach either way.
-- **Surprise:** "Your chain is now one link shorter and two links more honest." (Opus)
-- **Hook:** "You are now a certified surface operator. We have nothing more to teach you that we can afford. OIRM will write to you when you matter to them." The thread becomes a short morning forecast (days to audit, instruments due, flare odds). (Fable)
+**8. Below the Shelf.** Gate: `quest_done` quest 7. Source: Hydrogen, Fable (block stamp).
+- Opening: "Field Ops memo: there are crystal-ore fissures and buried reference gauge blocks out past the shelf. Dig with care. - Desk 4, MASA"
+- Steps: counter `mine_fissure`, counter `dig`, then `found_blocks` at least 1. The block find rate has not been checked: playtest it, or drop the last step and let Orin's `missing_blocks` carry it.
+- Reward: 120 CR, lab XP 10.
+- Hook: points at Orin's `missing_blocks`, which stays gated on Earthworks 5 or two found blocks. The Lava Tubes step is dropped: no counter exists for entering them. The 02:00 tunnel recall stays as a text warning.
 
-**Also leave alone:** `to_the_click` is offered after 1500 m, so MSA only notes it once when it fires. `thirsty_probe`, Chet, Orin, Kestrel's first flare night and the dailies stay as they are.
+**9. Hens, Goats and Quiet Steps.** Gate: `quest_done` quest 8. Source: Hydrogen.
+- Opening: "Two quick items before we close your file: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA"
+- Step: counter `weigh_animal`. The "acknowledge the bulletin" step is dropped. The Sentinel text moved to quest 3.
+- Reward: 120 CR, lab XP 10.
+
+**10. The Gray Frequency.** Gate: `quest_done` quest 9. Source: Hydrogen, Neon ("Warmly, no, sorry" sign-off slip).
+- Opening: "That wraps Desk 4's onboarding. Watch for solar flare nights, push your credibility to 30 for the Job Board, and aim for lab level 12 to open your OIRM account. Warmly, no, sorry. Regards. - Desk 4, MASA"
+- Step: `count audit_log` at least 2 with `ever: true`. This replaces Hydrogen's "review standing" step with a real event: a second audit on file. A forgiven player gets the day-10 audit as their window.
+- Reward: 150 CR, lab XP 10.
+- Hook: Kestrel's flare nights (`first_flare_night`, 50), the credibility 30 job board, OIRM at L12.
+
+### XP math
+
+All numbers use the real data, minigames skipped, a small lab. Levels: L2 50, L3 105, L4 166, L5 232, L6 305, L7 386, L8 474, L9 572, L10 679, L11 797, L12 927, L13 1069, L14 1226.
+
+- **Before the audit (end of day 4):** Lin's starters 100, five first calibrations 125, spool 25 + slot 25, `a_clean_line` 100. Total 375, L6.
+- **Day-5 audit, forgiven:** `warmly_dispatch` +100 = 475, **L8** (474, so one XP of margin).
+- **Day-5 audit, clean:** +100 +250 (`every_sticker_counts`) +250 (clean audit award) = 975, **L12**.
+- **Tier 1 (quest 7):** the 400 CR buy pays 113, the tire gauge calibration 38, own 10. About +161, or +261 with `to_the_click`. Quests 8 to 10 add 30.
+- **End of series, clean path, no retune:** about 1166 (L13), or 1266 (L14) with `to_the_click`.
+- **End of series, forgiven path, no retune:** quest 7 waits for the day-10 clean audit. That audit pays +500, so the player reaches the same totals, L13 to L14.
+
+**Tuning need.** Without a change, a clean path overshoots the 7 to 10 target. The cause is `every_sticker_counts` (250) plus the clean audit award (250), not the series. The smallest change is one number: `every_sticker_counts` lab XP to 0. Then a clean path is 725 at the audit (L10), about 886 after Tier 1 (L11), and about 916 at the end (L11). The forgiven path is L8 at day 5 and about L11 at the end. Staying at L10 would also need the Tier 1 buy to be optional. That is Ryan's call. The series itself needs no retune.
 
 ### Minimal [NEW] list, smallest first
 
-1. **Tuning:** `every_sticker_counts` lab XP 250 to 0. Data only. Ryan's call.
-2. **Sender `msa`:** phone text files, 11 quest entries, 3 keepsakes. Data only.
-3. **Sender label on dispatch lines** ("MSA ›"). Small UI. No threads.
-4. **About 6 zero-XP counters:** controls guide opened, quest log opened, farm board visited, catch cup failed, zero steering, chain viewed. Some may exist.
-5. **Step prompt ids** for ore survey, dig and spool. Uses the existing `prompt` field.
-6. **Two offer triggers:** steering first amber; the evening before an audit. (The after-quest gate already exists: `gates.quest_done`.)
-7. **Bench-log text templates** (`{as_found}`, `{verdict}`, `{lag}`) with one branch on verdict. Medium.
-8. **"Any 2 of 3" step group.** Medium.
-9. **Calm-approach Sentinel check.** Medium. Needs the Sentinel code.
-10. **Morning forecast line.** Medium. Can follow the series.
-11. **Later, only if needed:** phone threads, unread state, contacts.
+1. **Data-only.** Giver `masa`, the `npcs.masa` dialogue block, and the ten quest entries.
+2. **Data-only.** Offer gates on `day_at_least` and state checks, with `quest_done` chains for quests 7 to 10.
+3. **Data-only (one number, if approved).** `every_sticker_counts` lab XP to 0.
+4. **Small code (`scripts/quests/quest_engine.gd`).** A `GIVER_NAMES` entry, only if "MASA" must render differently from the default (not needed).
+5. **Small code (`scripts/autoload/GameState.gd`, optional).** The bench-log receipt text (Fable), built from the real `cal_log`.
+6. **Small code (optional).** A "controls guide opened" counter, if Ryan wants Hydrogen's first step back.
+7. **Larger (optional, later).** A morning forecast line (Fable). Phone threads, contacts and an inbox.
 
-### Suggested slices
+### Slices
 
-1. **Voice and first hour.** Items 1 to 4 and quests 1 to 3, with the receipt template. This is the part that shows whether the agency works.
-2. **Rover, spools and tools.** Items 5 and 6, plus the Sentinel check (item 9). Quests 4 to 7.
-3. **Duties and audit.** Item 8, the audit branch texts, the Operator Card. Quests 8 to 10.
-4. **Hand-off.** Quest 11, the forecast line (item 10). Threads only if Ryan asks.
+1. **Slice A: quests 1 to 5.** `masa` giver, dialogue block, five entries, tests for the data checks. Data-only.
+2. **Slice B: quests 6 to 10.** Five entries, the audit-on-file step, the optional XP tuning. Data-only.
+3. **Slice C (optional).** The receipt text and the forecast line. Small code.
+
+### What this does not change
+
+- Lin's starters, `thirsty_probe`, Vance's, Odalys', Bram's and Orin's quests, and their rewards.
+- The audit schedule, the grace rule and the Tier 1 gate.
+- The XP curve, the lab gates, the lab XP sources.
+- The phone app and its 40-line log.
+- The catch cup, and every other minigame.
 
 ## Rule check on the concepts
 
@@ -234,5 +230,5 @@ Base: Fable's structure and XP discipline. Voice: Fable's dry units plus Opus's 
 
 - [Gemini 4 Neon](concept-gemini-neon.md)
 - [Claude Fable 5.2](concept-fable.md)
-- [Claude Opus 5.5](concept-opus.md)
+- [Claude Opus 5.5](concept-opus.md) (not used, Ryan, 2026-12-05)
 - [Gemini 4 Hydrogen](concept-gemini-hydrogen.md)
