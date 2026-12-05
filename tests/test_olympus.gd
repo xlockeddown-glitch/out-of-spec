@@ -254,6 +254,92 @@ func test_loading_a_rover_on_a_new_block_reparks_it_and_keeps_the_marker() -> St
 		return problem)
 
 
+func test_the_depth_two_scene_builds_one_breakdown_block_per_layout_block_with_grid_collision() -> String:
+	var day: int = GameClock.get_day_index()
+	var data: Dictionary = OlympusDepth.layout(SEED, 2, day)
+	var blocks: Array[Rect2i] = data["blocks"]
+	if blocks.is_empty():
+		return "The fixture has no breakdown block."
+	var held: Dictionary = {
+		"rover_zone": GameState.rover_zone,
+		"rover_depth": GameState.rover_depth,
+		"rover_lent": GameState.rover_lent,
+		"world_seed": GameState.world_seed,
+		"cold_since": GameState.cold_since.duplicate(true),
+		"olympus_markers": GameState.olympus_markers.duplicate(true),
+		"local_zone": ZoneDepth.local_zone,
+		"local_depth": ZoneDepth.local_depth,
+		"local_layout": ZoneDepth.local_layout.duplicate(true),
+		"arrive_pending": ZoneDepth.arrive_pending,
+	}
+	GameState.world_seed = SEED
+	GameState.rover_zone = ZONE
+	GameState.rover_depth = 2
+	GameState.rover_lent = true
+	# A marker on a newly blocked cell: drawing it must not fail.
+	GameState.olympus_markers = OlympusDepth.with_marker({}, GameState.local_player_id, 2, day, blocks[0].position)
+	var packed: PackedScene = load("res://scenes/olympus_caves.tscn") as PackedScene
+	var hub: OlympusHub = packed.instantiate() as OlympusHub
+	var tree_root: Window = (Engine.get_main_loop() as SceneTree).root
+	tree_root.add_child(hub)
+	var problem: String = ""
+	var world: Node3D = hub.get_node_or_null("WorldView/WorldViewport/World") as Node3D
+	var rock: Node3D = null if world == null else world.get_node_or_null("Rock") as Node3D
+	var wall_mesh: MultiMeshInstance3D = null if rock == null else rock.get_node_or_null("Blocks") as MultiMeshInstance3D
+	if world == null or rock == null or wall_mesh == null or hub._decor == null or hub._beacons == null:
+		problem = "The depth 2 scene did not build its world, rock, decor or beacons."
+	elif ZoneDepth.local_depth != 2 or ZoneDepth.local_layout["blocks"] != blocks:
+		problem = "The scene did not follow the depth 2 layout."
+	else:
+		var placed: int = 0
+		var bodies: int = 0
+		for child: Node in hub._decor.get_children():
+			if String(child.name).begins_with("BreakdownBlock"):
+				placed += 1
+				if child.get_node_or_null("BlockBody") != null:
+					bodies += 1
+		var half: float = TunnelRock.CELL_M * 0.5
+		for block: Rect2i in blocks:
+			for y: int in range(block.position.y, block.end.y):
+				for x: int in range(block.position.x, block.end.x):
+					var centre: Vector3 = TunnelRock.at(Vector2i(x, y))
+					var solid: bool = false
+					for body: Node in rock.get_children():
+						var shape: CollisionShape3D = null if not body is StaticBody3D else body.get_child(0) as CollisionShape3D
+						var box: BoxShape3D = null if shape == null else shape.shape as BoxShape3D
+						if String(body.name).begins_with("Rock") and box != null:
+							var at: Vector3 = (body as StaticBody3D).position
+							if absf(at.x - centre.x) <= box.size.x * 0.5 + 0.01 and absf(at.z - centre.z) <= box.size.z * 0.5 + 0.01:
+								solid = true
+								break
+					if not solid:
+						problem = "No Rock collider covers block cell %s." % Vector2i(x, y)
+					var mm: MultiMesh = wall_mesh.multimesh
+					for i: int in mm.instance_count:
+						var origin: Vector3 = mm.get_instance_transform(i).origin
+						if absf(origin.x - centre.x) < half - 0.01 and absf(origin.z - centre.z) < half - 0.01:
+							problem = "A wall mesh is drawn on block cell %s." % Vector2i(x, y)
+							break
+		if problem == "" and (placed != blocks.size() or bodies != 0):
+			problem = "Expected %d grid-aligned BreakdownBlock nodes without a BlockBody, got %d with %d bodies." % [blocks.size(), placed, bodies]
+		elif problem == "" and hub._beacons.get_child_count() != 1:
+			problem = "The marker on a block cell was not drawn (%d beacons)." % hub._beacons.get_child_count()
+	if hub.get_parent() != null:
+		hub.get_parent().remove_child(hub)
+	hub.free()
+	GameState.rover_zone = str(held["rover_zone"])
+	GameState.rover_depth = int(held["rover_depth"])
+	GameState.rover_lent = bool(held["rover_lent"])
+	GameState.world_seed = int(held["world_seed"])
+	GameState.cold_since = (held["cold_since"] as Dictionary).duplicate(true)
+	GameState.olympus_markers = (held["olympus_markers"] as Dictionary).duplicate(true)
+	ZoneDepth.local_zone = str(held["local_zone"])
+	ZoneDepth.local_depth = int(held["local_depth"])
+	ZoneDepth.local_layout = (held["local_layout"] as Dictionary).duplicate(true)
+	ZoneDepth.arrive_pending = bool(held["arrive_pending"])
+	return problem
+
+
 func test_a_find_is_taken_host_run_once_a_day_and_only_by_a_player_in_the_zone() -> String:
 	var problems: Array[String] = []
 	var day: int = 6

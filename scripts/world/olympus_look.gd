@@ -76,7 +76,7 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	var block := Node3D.new()
 	block.name = "BreakdownBlock"
 	block.position = at
-	parent.add_child(block)
+	parent.add_child(block, true)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt)
 	var yaw: float = 0.0 if grid_aligned else float(h % 90)
 	block.add_child(TunnelLook.part(
