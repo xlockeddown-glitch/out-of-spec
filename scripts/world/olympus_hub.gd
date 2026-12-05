@@ -17,6 +17,8 @@ const BLOCKS: Array = [
 	[Vector2i(15, 11), Vector3(4.0, 3.0, 3.5)],
 ]
 
+const BREAKDOWN_HEIGHT_M: float = 4.5  # [PLACEHOLDER]
+
 ## The heat reading last told, in steps of HEAT_STEP percent, and whether it was past the warning.
 const HEAT_STEP: int = 10
 var _told_heat_step: int = -1
@@ -51,6 +53,10 @@ func _build_zone() -> void:
 		_draw_markers()
 		var sky: Vector3 = skylight_position()
 		OlympusLook.add_skylight(_decor, sky)
+		for block: Rect2i in ZoneDepth.local_layout["blocks"]:
+			var centre: Vector3 = (TunnelRock.at(block.position) + TunnelRock.at(block.end - Vector2i.ONE)) * 0.5
+			var size := Vector3(block.size.x * TunnelRock.CELL_M, BREAKDOWN_HEIGHT_M, block.size.y * TunnelRock.CELL_M)
+			OlympusLook.add_breakdown_block(_decor, centre, size, 0, true)
 	else:
 		_depth_props.build_hatch()
 		_draw_sign()
