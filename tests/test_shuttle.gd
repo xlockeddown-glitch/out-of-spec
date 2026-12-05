@@ -323,8 +323,8 @@ func test_the_license_is_saved_and_an_old_save_loads_unlicensed() -> String:
 	junk["shuttle_licensed"] = 1
 	if gs.farm_dict_problem(junk) == "":
 		problems.append("A license that is no bool was accepted.")
-	if CoopSession.PROTOCOL != 81:
-		problems.append("The protocol is %d, not 81." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 82:
+		problems.append("The protocol is %d, not 82." % CoopSession.PROTOCOL)
 	back.free()
 	old.free()
 	_done(gs)

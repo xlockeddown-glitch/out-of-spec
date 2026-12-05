@@ -27,7 +27,7 @@ const DEEP_GATE: String = "lava_tubes_deep"
 const WIDTH: int = 24
 const HEIGHT: int = 22
 ## The hub cell the way down is in, and the cell the rover starts at below.
-## Both are floor. The hub's cells are TunnelRock.MAP's, the depth's the layout's.
+## Both are floor. Zone-specific hubs can define their own way down.
 const DESCENT_CELL := Vector2i(8, 16)
 const START_CELL := Vector2i(11, 18)
 ## The way down of depths 1 and 2 (a hatch in the two-wide strip above the landing, a
@@ -446,6 +446,8 @@ static func grid_for(depth: int, world_seed: int, day: int, zone: String = ZONE)
 		return OlympusDepth.hub_grid()
 	if zone == PolarDepth.ZONE:
 		return PolarDepth.hub_grid()
+	if zone == MineDepth.ZONE:
+		return MineDepth.hub_grid()
 	return AquiferDepth.hub_grid() if zone == AquiferDepth.ZONE else TunnelRock.MAP
 
 
@@ -584,7 +586,7 @@ static func lift_depths() -> Array[int]:
 
 ## Where the lift station is at `depth` (0 is the hub's).
 static func lift_position(depth: int) -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP if depth <= 0 else _blank(), HUB_LIFT_CELL if depth <= 0 else LIFT_CELL)
+	return TunnelRock.at_in(_blank(), HUB_LIFT_CELL if depth <= 0 else LIFT_CELL)
 
 
 ## True if a rover at `at` is within reach of the lift at `depth` (0 is the hub's).

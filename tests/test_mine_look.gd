@@ -124,16 +124,17 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	elif hub_decor == null or _count_named_prefix(hub_decor, "TimberSet") < 3 \
 			or _count_named_prefix(hub_decor, "RailTrack") < 1 \
 			or _count_named_prefix(hub_decor, "DeadLamp") < 1 \
-			or _count_named_prefix(hub_decor, "StencilSign") < 1:
-		problem = "Hub MineDecor missing timber sets, rail track, dead lamp, or stencil sign."
+			or _count_named_prefix(hub_decor, "StencilSign") < 1 \
+			or not hub_decor.has_node("HeadFrame") or not hub_decor.has_node("WinchHouse"):
+		problem = "Hub MineDecor is missing the head-frame, winch house, or passage dressing."
 	elif _has_collision(hub_decor):
 		problem = "Hub MineDecor added collision bodies."
 	elif hub_crate == null or hub_crate.position != MineDepth.crate_position():
 		problem = "Hub PropCrate missing or moved."
 	elif hub_sign == null or hub_sign.position != MineDepth.sign_position():
 		problem = "Hub NoticeSign missing or moved."
-	elif hub_hatch == null:
-		problem = "Hub Hatch missing."
+	elif hub_hatch == null or hub_hatch.position != MineDepth.hatch_position():
+		problem = "Hub Hatch is missing or at the wrong cell."
 	_free(hub)
 
 	# 2. Depth 1 (with one shored room and at least one unshored rockfall if available)

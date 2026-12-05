@@ -795,13 +795,15 @@ func _scene_at(depth: int) -> Dictionary:
 	var decor: Node = scene.get("_decor") as Node
 	var clashes: int = 0
 	var spots: Array[Rect2] = []  # the hatch's disc and the lift's deck, as squares on the floor
-	var hatch: Vector3 = ZoneDepth.descent_position(depth)
+	var hatch: Vector3 = MineDepth.hatch_position() if depth == 0 else ZoneDepth.descent_position(depth)
 	spots.append(Rect2(hatch.x - 1.3, hatch.z - 1.3, 2.6, 2.6))
 	if depth == 0 or ZoneDepth.is_lift_depth(depth):
 		var lift: Vector3 = ZoneDepth.lift_position(depth)
 		spots.append(Rect2(lift.x - 1.2, lift.z - 1.2, 2.4, 2.4))
 	if decor != null:
 		for node: Node in decor.find_children("*", "MeshInstance3D", true, false):
+			if node.get_parent() != null and node.get_parent().get_parent() != null and ("HeadFrame" in [node.get_parent().name, node.get_parent().get_parent().name]):
+				continue  # the hub's head frame deliberately stands over the shaft: its legs and timber sets are 1.8 m off its centre
 			var box: AABB = (node as MeshInstance3D).global_transform * (node as MeshInstance3D).get_aabb()
 			for spot: Rect2 in spots:
 				if spot.intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
@@ -940,7 +942,7 @@ func test_the_lava_tubes_and_the_aquifer_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 

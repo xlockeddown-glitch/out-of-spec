@@ -24,6 +24,7 @@ const DEEP_GATE: String = "mine_deep"
 const HATCH_CELL := Vector2i(8, 16)
 const CRATE_CELL := Vector2i(12, 18)
 const SIGN_CELL := Vector2i(8, 18)
+const WINCH_CELL := Vector2i(14, 15)
 ## What a shoring prop costs, in shared crystal ore, and how many props a purchase is [PLACEHOLDER].
 const GATE_SEALED_TEXT: String = "The gate is sealed. Bram has the key: ask him about the old mine."
 const PROP_COST_ORE: int = 2
@@ -83,16 +84,31 @@ static var _block_cells_ready: bool = false
 
 # --- The hub --------------------------------------------------------------------
 
+static var _hub: PackedStringArray
+
+
+## The gate approach, shaft-top yard and winch bay [PLACEHOLDER].
+static func hub_grid() -> PackedStringArray:
+	if _hub.is_empty():
+		var cells: Array = _blank_cells()
+		for area: Rect2i in [Rect2i(10, 18, 3, 3), Rect2i(7, 15, 7, 4), Rect2i(8, 13, 8, 3)]:
+			_carve(cells, area)
+		for block: Vector2i in [Vector2i(10, 14), Vector2i(13, 14), Vector2i(10, 16)]:
+			cells[block.y][block.x] = "#"
+		_hub = _join(cells)
+	return _hub
+
+
 static func hatch_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, HATCH_CELL)
+	return TunnelRock.at_in(hub_grid(), HATCH_CELL)
 
 
 static func crate_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, CRATE_CELL)
+	return TunnelRock.at_in(hub_grid(), CRATE_CELL)
 
 
 static func sign_position() -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP, SIGN_CELL)
+	return TunnelRock.at_in(hub_grid(), SIGN_CELL)
 
 
 static func near_hatch(at: Vector3) -> bool:

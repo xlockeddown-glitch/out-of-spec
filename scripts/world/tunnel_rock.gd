@@ -105,13 +105,15 @@ var _lintels: Dictionary[Vector3, StandardMaterial3D] = {}
 var _lintel_trims: Dictionary[Vector3, StandardMaterial3D] = {}
 
 
-## The map in use: the hub's MAP, or below it (ZoneDepth) the layout of the depth
+## The map in use: the zone's hub, or below it (ZoneDepth) the layout of the depth
 ## this screen's player is in. The same size, so a cell is in the same place.
 static func grid() -> PackedStringArray:
 	if ZoneDepth.local_depth > 0 and not ZoneDepth.local_layout.is_empty():
 		return ZoneDepth.local_layout["grid"]
 	if ZoneDepth.local_zone == AquiferDepth.ZONE:
 		return AquiferDepth.hub_grid()
+	if ZoneDepth.local_zone == MineDepth.ZONE:
+		return MineDepth.hub_grid()
 	if ZoneDepth.local_zone == VallesDepth.ZONE:
 		return VallesDepth.hub_grid()
 	if ZoneDepth.local_zone == OlympusDepth.ZONE:
