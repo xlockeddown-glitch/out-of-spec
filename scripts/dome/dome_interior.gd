@@ -75,11 +75,18 @@ var _default_text: String = ""
 var _use_text: String = ""
 
 
-## [PLACEHOLDER] What the interact key does at the dome's main clickables (others read "Use").
+## [PLACEHOLDER] What the interact key does at the dome's clickables. The Loom and
+## fast-travel consoles, the certificate wall, the keepsake shelf and the triple-point
+## cell name their own (none reads "Use").
 const VERB_BENCH: String = "Calibrate"
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"
+## The tanks and the terrarium.
+const VERB_INSPECT: String = "Inspect"
+const VERB_KESTREL: String = "Talk to Kestrel"
+## Props, the mug ring and Odalys's mug.
+const VERB_LOOK: String = "Look"
 
 
 func _ready() -> void:
@@ -95,6 +102,11 @@ func _ready() -> void:
 	_sentinel_tank.spool_pickup.verb = VERB_SPOOL
 	_spinner_tank.spool_pickup.verb = VERB_SPOOL
 	_terracotta_tank.spool_pickup.verb = VERB_SPOOL
+	_terrarium_click.verb = VERB_INSPECT
+	_sentinel_click.verb = VERB_INSPECT
+	_terracotta_click.verb = VERB_INSPECT
+	_kestrel_click.verb = VERB_KESTREL
+	_mug_ring_click.verb = VERB_LOOK
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -150,6 +162,7 @@ func _ready() -> void:
 	GameState.enclosures_changed.connect(_refresh_sentinel_hint)
 	_refresh_sentinel_hint()
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
+		prop.verb = VERB_LOOK
 		prop.inspected.connect(_toast)
 	($KeepsakeShelf as KeepsakeShelf).inspected.connect(_toast)
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
@@ -221,6 +234,7 @@ func _build_odalys_mug() -> void:
 	_odalys_mug_click.collision_layer = 8
 	_odalys_mug_click.collision_mask = 0
 	_odalys_mug_click.hint = Cosmetics.ODALYS_MUG_HINT
+	_odalys_mug_click.verb = VERB_LOOK
 	_odalys_mug_click.enabled = false
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()

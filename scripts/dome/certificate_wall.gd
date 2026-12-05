@@ -32,6 +32,8 @@ const FRAME_SIZE: Vector3 = Vector3(0.32, 0.24, 0.03)
 const PAPER_SIZE: Vector3 = Vector3(0.26, 0.18, 0.02)
 const SEAL_SIZE: Vector3 = Vector3(0.05, 0.05, 0.015)
 const COL_STEP: float = 0.40
+## [PLACEHOLDER] What the interact key does at a frame or plaque, for the "[E] verb" prompt.
+const VERB: String = "Read"
 const ROW_STEP: float = 0.32
 
 const GROUP_BOARD: StringName = &"certificate_board"
@@ -345,6 +347,7 @@ func _add_plaque(text: String, heading: String) -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = text
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()
 	hit.size = PLAQUE_SIZE
@@ -390,6 +393,7 @@ func _add_certificate(cert: Dictionary, at: Vector3, extra: int) -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = text
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()
 	hit.size = FRAME_SIZE
@@ -437,6 +441,7 @@ func _add_halfway_plaque() -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = HALFWAY_HINT
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()
 	hit.size = HALFWAY_PLAQUE_SIZE

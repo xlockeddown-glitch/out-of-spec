@@ -15,6 +15,8 @@ const PLANK_SIZE: Vector3 = Vector3(1.6, 0.05, 0.3)
 const ITEM_SIZE: Vector3 = Vector3(0.2, 0.14, 0.14)
 ## Placeholder shapes by keepsake: "cylinder" for the watch, a box otherwise.
 const CYLINDER_IDS: Array[String] = ["pocket_watch"]
+## [PLACEHOLDER] What the interact key does at a keepsake, for the "[E] verb" prompt.
+const VERB: String = "Read"
 
 var _shown: Array[String] = []
 
@@ -93,6 +95,7 @@ func _add_item(id: String, x: float) -> void:
 	click.collision_layer = 8
 	click.collision_mask = 0
 	click.hint = QuestEngine.keepsake_name(id)
+	click.verb = VERB
 	var shape := CollisionShape3D.new()
 	var hit := BoxShape3D.new()
 	hit.size = ITEM_SIZE
