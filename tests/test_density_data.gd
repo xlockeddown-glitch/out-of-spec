@@ -60,7 +60,7 @@ func test_surface_lookup_and_rover_lane() -> String:
 		if BiomeData.density_grade_at(Vector2((edge + 0.1) * side, 0)) != 0 or BiomeData.density_grade_at(Vector2(0, (edge + 0.1) * side)) != 0:
 			return "Points just outside the map must have grade 0"
 	var basalt: Dictionary = BiomeData.density(&"basalt_ridge")
-	if not DensityData.on_lane(basalt, Vector2(33, -23)) or DensityData.on_lane(basalt, Vector2(40, -15)):
+	if not DensityData.on_lane(basalt, Vector2(35, -23)) or DensityData.on_lane(basalt, Vector2(40, -15)):
 		return "The rover lane did not cover its strip"
 	return ""
 
@@ -164,7 +164,7 @@ func test_readers_normalise_and_default() -> String:
 	var basalt: Dictionary = BiomeData.density(&"basalt_ridge")
 	var lane: Dictionary = DensityData.lanes(basalt)[0]
 	var points: Array = lane["points"]
-	if not points.is_typed() or points.get_typed_builtin() != TYPE_VECTOR2 or points[0] != Vector2(28, -20):
+	if not points.is_typed() or points.get_typed_builtin() != TYPE_VECTOR2 or points[0] != Vector2(35, -23):
 		return "Lane waypoints must be a typed Vector2 array"
 	var area: Dictionary = DensityData.areas(basalt)[0]
 	if area["at"] != Vector2(24, -18) or not area["radius_m"] is float or not area["grade"] is int or not lane["half_m"] is float:

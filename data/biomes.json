@@ -153,7 +153,7 @@
           {"id": "pad_apron", "at": [24, -18], "radius_m": 12, "grade": 3}
         ],
         "lanes": [
-          {"id": "rover_lane", "points": [[28, -20], [38, -26], [48, -32], [58, -38]], "half_m": 3}
+          {"id": "rover_lane", "points": [[35, -23], [44, -24], [51, -26], [58, -36]], "half_m": 3}
         ],
         "clearings": [
           {"id": "cooled_flow", "at": [52, -38], "radius_m": 7, "grade": 1}

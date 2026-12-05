@@ -2,7 +2,7 @@ extends "res://tests/coop_net.gd"
 ## Slice 64: Larder 3 — harvest and export.
 ## Pure due rule, host-run larder_harvest and larder_export at the landing pad, Odalys's calls,
 ## the chained `larder_export` quest, the pad crate prop, save/load and larder_dict_problem,
-## FarmCommands guest execution, and PROTOCOL 79. Every node is freed.
+## FarmCommands guest execution, and PROTOCOL 80. Every node is freed.
 
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
@@ -536,8 +536,8 @@ func test_landing_pad_crate_prop_follows_waiting_state() -> String:
 	return problem
 
 
-func test_the_protocol_is_79() -> String:
-	return "" if CoopSession.PROTOCOL == 79 else "PROTOCOL is %d, expected 79." % CoopSession.PROTOCOL
+func test_protocol_pin() -> String:
+	return "" if CoopSession.PROTOCOL == 80 else "PROTOCOL is %d, expected 80." % CoopSession.PROTOCOL
 
 
 ## The complete_now fallback: the larder_export quest is not on the books (and, separately, the
