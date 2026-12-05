@@ -227,6 +227,14 @@ static func grade_at(block: Dictionary, at: Vector2) -> int:
 	return grade(block)
 
 
+static func in_pocket_or_clearing(block: Dictionary, at: Vector2) -> bool:
+	for field: String in ["pockets", "clearings"]:
+		for entry: Dictionary in block.get(field, []):
+			if _contains(entry, at):
+				return true
+	return false
+
+
 static func on_lane(block: Dictionary, at: Vector2) -> bool:
 	for raw: Variant in block.get("lanes", []):
 		var entry: Dictionary = raw

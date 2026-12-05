@@ -65,6 +65,7 @@ signal animals_changed
 signal soil_tilled(cell: Vector3i)
 ## Ground was dug or filled.
 signal terrain_changed
+signal world_seed_changed
 ## Ground water rose in a pit (or a pit stopped holding it).
 signal pit_seep_changed
 ## A reference block was dug up.
@@ -949,9 +950,12 @@ func build_registry() -> void:
 
 ## Sets the farm's seed: the shared generator and every sensor restart from it.
 func set_world_seed(p_seed: int) -> void:
+	var changed: bool = world_seed != p_seed
 	world_seed = p_seed
 	rng.seed = p_seed
 	_seed_sensors()
+	if changed:
+		world_seed_changed.emit()
 
 
 ## Each sensor gets its own stable seed from the world seed and its id, so
@@ -1666,7 +1670,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	return ""
 
 
-## farm_from_dict() without its check, and with no signal but the sensors' own:
+## farm_from_dict() without its check. The sensors and world seed signal when set:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending

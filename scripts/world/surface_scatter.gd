@@ -1,0 +1,524 @@
+class_name SurfaceScatter
+extends Node3D
+## Seeded, fixed decoration over natural ground. The layout never reads live farm state.
+
+const CELL_M: int = 4
+const CHUNK_M: int = 32
+const VISIBLE_M: float = 90.0
+const FADE_M: float = 12.0
+const BLEND_M: float = 10.0
+const RING_FADE_M: float = 100.0
+const RELAY_CLEAR_M: float = 10.0
+const ENTRANCE_CLEAR_M: float = 4.0
+const CHANCE: Array[int] = [0, 6, 18, 36, 60, 90]
+const CLUSTER: Array[int] = [0, 1, 2, 3, 3, 4]
+
+const _MASK: int = 0xffffffff
+const _PARTS: int = 16
+const _TURN_STEPS: int = 64
+const _SCALES: Array[int] = [12, 14, 16, 18]
+# Sine in 1/1024 parts, rounded up, for the 17 steps in a quarter turn.
+const _QUARTER_SINE: Array[int] = [0, 101, 200, 298, 392, 483, 569, 650, 725, 792, 852, 904, 947, 980, 1005, 1020, 1024]
+const _BLEND_STEPS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+
+enum Shape { BOX, PRISM, CYLINDER }
+
+## Recipes are shape, size in sixteenths of a metre (x, height, z), and tint.
+const SMALL: Dictionary[StringName, Array] = {
+	&"cable_run": [Shape.BOX, Vector3i(20, 2, 3), Color(0.24, 0.23, 0.21)],
+	&"survey_stake": [Shape.CYLINDER, Vector3i(3, 12, 3), Color(0.84, 0.62, 0.22)],
+	&"instrument_case": [Shape.BOX, Vector3i(9, 5, 6), Color(0.34, 0.41, 0.43)],
+	&"low_fence": [Shape.BOX, Vector3i(18, 6, 2), Color(0.48, 0.38, 0.29)],
+	&"scrub": [Shape.CYLINDER, Vector3i(10, 7, 10), Color(0.39, 0.42, 0.23)],
+	&"dig_spoil": [Shape.PRISM, Vector3i(15, 4, 11), Color(0.54, 0.34, 0.23)],
+	&"glass_shard": [Shape.PRISM, Vector3i(5, 8, 4), Color(0.27, 0.30, 0.34)],
+	&"ice_chip": [Shape.PRISM, Vector3i(8, 4, 5), Color(0.62, 0.84, 0.93)],
+	&"scrap": [Shape.BOX, Vector3i(11, 3, 8), Color(0.57, 0.32, 0.24)],
+}
+
+static var _static_clear: Dictionary[Vector2i, bool] = {}
+static var _delta: Dictionary[Vector2i, bool] = {}
+static var _delta_seed: int = 0
+static var _delta_ready: bool = false
+static var _weights_by_biome: Dictionary[StringName, Dictionary] = {}
+
+var _meshes: Dictionary[StringName, Mesh] = {}
+var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
+var _transforms: Array[Transform3D] = []
+var _groups: Dictionary[Vector3i, PackedInt32Array] = {}
+var _drawings: Dictionary[Vector3i, MultiMesh] = {}
+var _prop_groups: Array[Vector3i] = []
+var _hidden: Dictionary[int, bool] = {}
+var _built_seed: int
+
+
+static func is_small(kind: StringName) -> bool:
+	return SMALL.has(kind)
+
+
+static func cell_hash(world_seed: int, cx: int, cz: int, salt: int) -> int:
+	var mixed: int = ((world_seed & _MASK) ^ _mix((world_seed >> 32) & _MASK)) & _MASK
+	mixed ^= (cx * 0x9e3779b1) & _MASK
+	mixed ^= (cz * 0x85ebca77) & _MASK
+	mixed ^= (salt * 0xc2b2ae3d) & _MASK
+	return _mix(mixed)
+
+
+static func _mix(value: int) -> int:
+	value = ((value ^ (value >> 16)) * 0x45d9f3b) & _MASK
+	value = ((value ^ (value >> 16)) * 0x45d9f3b) & _MASK
+	return (value ^ (value >> 16)) & _MASK
+
+
+static func grade_for(at: Vector2) -> int:
+	return _grade_for(at, _biome_at(at))
+
+
+static func _biome_at(at: Vector2) -> StringName:
+	if maxf(absf(at.x), absf(at.y)) > Terrain.HALF_M:
+		return &""
+	return BiomeData.biome_at(at)
+
+
+static func _grade_for(at: Vector2, biome: StringName) -> int:
+	if biome == BiomeData.FARM or biome == &"":
+		return 0
+	var density: Dictionary = BiomeData.density(biome)
+	var grade: int = DensityData.grade_at(density, at)
+	if grade == 0:
+		return 0
+	var neighbours: Array[StringName] = []
+	var blends: bool = false
+	for direction: Vector2 in _BLEND_STEPS:
+		var other: StringName = _biome_at(at + direction * (BLEND_M * 0.5))
+		neighbours.append(other)
+		blends = blends or (other != biome and other != BiomeData.FARM and other != &"")
+	if blends:
+		grade = _blended_grade(at, grade, neighbours)
+	if maxf(absf(at.x), absf(at.y)) > RING_FADE_M and not DensityData.in_pocket_or_clearing(density, at):
+		grade = maxi(1, grade - 1)
+	return grade
+
+
+static func _blended_grade(at: Vector2, grade: int, neighbours: Array[StringName]) -> int:
+	var total: int = grade
+	var count: int = 1
+	for i: int in neighbours.size():
+		var id: StringName = neighbours[i]
+		if id == BiomeData.FARM or id == &"":
+			continue
+		var sample: Vector2 = at + _BLEND_STEPS[i] * (BLEND_M * 0.5)
+		var nearby: int = DensityData.grade_at(BiomeData.density(id), sample)
+		if nearby > 0:
+			total += nearby
+			count += 1
+	@warning_ignore("integer_division")
+	return (total + (count >> 1)) / count
+
+
+static func _floor_div(value: int, divisor: int) -> int:
+	@warning_ignore("integer_division")
+	return (value - posmod(value, divisor)) / divisor
+
+
+static func reset() -> void:
+	_static_clear.clear()
+	_delta.clear()
+	_delta_ready = false
+	_weights_by_biome.clear()
+
+
+## The full keep-clear set for a seed. Builds a merged copy, so hot paths use _is_blocked.
+static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, bool] = _fixed().duplicate()
+	blocked.merge(_seed_delta(world_seed))
+	return blocked
+
+
+static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
+	return _fixed().has(cell) or _seed_delta(world_seed).has(cell)
+
+
+static func _fixed() -> Dictionary[Vector2i, bool]:
+	if _static_clear.is_empty():
+		_static_clear = _fixed_clear()
+	return _static_clear
+
+
+## Ore pockets and reference blocks, kept for the latest seed only.
+static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
+	if _delta_seed != world_seed or not _delta_ready:
+		var fixed: Dictionary[Vector2i, bool] = _fixed()
+		var delta: Dictionary[Vector2i, bool] = {}
+		for cell: Vector2i in OrePocket.cells(world_seed):
+			delta[cell] = true
+		var edge: int = _floor_div(Terrain.OLD_HALF_M, Terrain.CELL_M)
+		for z: int in range(-edge, edge):
+			for x: int in range(-edge, edge):
+				var cell := Vector2i(x, z)
+				if not fixed.has(cell) and not delta.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
+					delta[cell] = true
+		_delta = delta
+		_delta_seed = world_seed
+		_delta_ready = true
+	return _delta
+
+
+static func _fixed_clear() -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, bool] = {}
+	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
+	_mark_box(blocked, Vector2.ZERO, Vector2.ONE * plot)
+	_mark_circle(blocked, BiomeData.centre(BiomeData.FARM), BiomeData.reach(BiomeData.FARM))
+	_mark_circle(blocked, Terrain.RELAY, RELAY_CLEAR_M)
+	_mark_biomes(blocked)
+	_mark_dressings(blocked)
+	_mark_hill_rocks(blocked)
+	var edge: int = _floor_div(Terrain.HALF_M, Terrain.CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var cell := Vector2i(x, z)
+			if blocked.has(cell):
+				continue
+			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or _rough_ground(cell):
+				blocked[cell] = true
+	return blocked
+
+
+static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
+	for id: StringName in BiomeData.ids():
+		_mark_box(blocked, BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + 2.0))
+		for lane: Dictionary in DensityData.lanes(BiomeData.density(id)):
+			var points: Array[Vector2] = lane["points"]
+			for i: int in range(points.size() - 1):
+				_mark_lane(blocked, points[i], points[i + 1], float(lane["half_m"]) + 1.0)
+		for zone: StringName in BiomeData.zones(id):
+			var entrance: Variant = BiomeData.entrance_at(id, zone)
+			if entrance is Vector2:
+				_mark_circle(blocked, entrance, ENTRANCE_CLEAR_M)
+		for lamp: Vector2 in RoadLamps.spots(id):
+			_mark_circle(blocked, lamp, 1.5)
+
+
+static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
+	var boxes: Array[Vector4] = BiomeData.spots()
+	boxes.append_array(LandingDressing.parts().values())
+	for rock: Vector4 in FrostDressing.spots():
+		boxes.append(Vector4(rock.x, rock.y, rock.z, rock.z))
+	for box: Vector4 in boxes:
+		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
+	# LandingDressing.plants() is the cached HillDressing.plants() list.
+	for plant: HillDressing.Placed in LandingDressing.plants():
+		_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
+	for lamp: Vector2 in LandingDressing.light_spots():
+		_mark_circle(blocked, lamp, LandingDressing.LIGHT_SIZE_M * 0.5 + 1.0)
+	for vent: Vector2 in BasaltDressing.spots():
+		_mark_circle(blocked, vent, BasaltDressing.VENT_HALF_M + 1.0)
+
+
+## Only cells near an authored rock can pass HillDressing's rock-cell test.
+static func _mark_hill_rocks(blocked: Dictionary[Vector2i, bool]) -> void:
+	var margin: float = HillDressing.ROCK_MARGIN_M + Terrain.CELL_M * 0.5
+	for rock: Vector2i in HillDressing.ROCKS:
+		var half: Vector2 = HillDressing.rock_half_m(rock) + Vector2.ONE * margin
+		var first: Vector2i = Terrain.cell_at(Vector2(rock) - half)
+		var last: Vector2i = Terrain.cell_at(Vector2(rock) + half)
+		for z: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				var cell := Vector2i(x, z)
+				if not blocked.has(cell) and HillDressing.is_at_rock(cell):
+					blocked[cell] = true
+
+
+static func _mark_box(blocked: Dictionary[Vector2i, bool], at: Vector2, half: Vector2) -> void:
+	var first: Vector2i = Terrain.cell_at(at - half)
+	var last: Vector2i = Terrain.cell_at(at + half)
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			blocked[Vector2i(x, z)] = true
+
+
+static func _mark_circle(blocked: Dictionary[Vector2i, bool], at: Vector2, radius: float) -> void:
+	var first: Vector2i = Terrain.cell_at(at - Vector2.ONE * radius)
+	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * radius)
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			var corner := Vector2(cell * Terrain.CELL_M)
+			var closest: Vector2 = at.clamp(corner, corner + Vector2.ONE * Terrain.CELL_M)
+			if at.distance_squared_to(closest) <= radius * radius:
+				blocked[cell] = true
+
+
+static func _mark_lane(blocked: Dictionary[Vector2i, bool], a: Vector2, b: Vector2, half: float) -> void:
+	var first: Vector2i = Terrain.cell_at(a.min(b) - Vector2.ONE * half)
+	var last: Vector2i = Terrain.cell_at(a.max(b) + Vector2.ONE * half)
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+			if BiomeData.segment_gap(middle, a, b) < half:
+				blocked[cell] = true
+
+
+static func _rough_ground(cell: Vector2i) -> bool:
+	var corner: Vector2i = cell * Terrain.CELL_M
+	# Check the 1 m samples over the 2 m cell. Central differences span 2 m,
+	# so the threshold is expressed in squared 1/256 m height parts.
+	var limit: float = HillDressing.SLOPE * 2.0 * Terrain.HEIGHT_PARTS
+	var limit_squared: int = ceili(limit * limit)
+	for z: int in Terrain.CELL_M + 1:
+		for x: int in Terrain.CELL_M + 1:
+			var at: Vector2i = corner + Vector2i(x, z)
+			var dx: int = int((Terrain.natural(at + Vector2i.RIGHT) - Terrain.natural(at + Vector2i.LEFT)) * Terrain.HEIGHT_PARTS)
+			var dz: int = int((Terrain.natural(at + Vector2i.DOWN) - Terrain.natural(at + Vector2i.UP)) * Terrain.HEIGHT_PARTS)
+			if dx * dx + dz * dz >= limit_squared or Terrain.is_deep(Vector2(at), true):
+				return true
+	return false
+
+
+static func cell_props(world_seed: int, cx: int, cz: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var roll: int = cell_hash(world_seed, cx, cz, 0) & 255
+	if roll >= CHANCE[5]:
+		return out
+	var corner := Vector2i(cx * CELL_M, cz * CELL_M)
+	if corner.x < -Terrain.HALF_M or corner.x >= Terrain.HALF_M or corner.y < -Terrain.HALF_M or corner.y >= Terrain.HALF_M:
+		return out
+	var first := Vector2i(_floor_div(corner.x, Terrain.CELL_M), _floor_div(corner.y, Terrain.CELL_M))
+	var across: int = _floor_div(CELL_M, Terrain.CELL_M)
+	for z: int in across:
+		for x: int in across:
+			if _is_blocked(world_seed, first + Vector2i(x, z)):
+				return out
+	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
+	var biome: StringName = BiomeData.biome_at(middle)
+	var grade: int = _grade_for(middle, biome)
+	if roll >= CHANCE[grade]:
+		return out
+	var weights: Dictionary = _small_weights(biome)
+	if weights.is_empty():
+		return out
+	var count: int = 1 + cell_hash(world_seed, cx, cz, 1) % CLUSTER[grade]
+	for i: int in count:
+		out.append(_cell_prop(world_seed, Vector2i(cx, cz), i, biome, weights))
+	return out
+
+
+static func _small_weights(biome: StringName) -> Dictionary:
+	if not _weights_by_biome.has(biome):
+		var ends: Dictionary[StringName, int] = {}
+		var total: int = 0
+		for entry: Dictionary in DensityData.clutter(BiomeData.density(biome)):
+			var kind := StringName(entry["kind"])
+			if is_small(kind):
+				total += maxi(1, roundi(float(entry["weight"]) * 1024.0))
+				ends[kind] = total
+		_weights_by_biome[biome] = ends
+	return _weights_by_biome[biome]
+
+
+static func _cell_prop(world_seed: int, cell: Vector2i, index: int, biome: StringName, weights: Dictionary) -> Dictionary:
+	var salt: int = 2 + index * 5
+	var kinds: Array = weights.keys()
+	var pick: int = cell_hash(world_seed, cell.x, cell.y, salt) % int(weights[kinds.back()])
+	var kind: StringName = kinds.back()
+	for candidate: StringName in weights:
+		if pick < int(weights[candidate]):
+			kind = candidate
+			break
+	var turn: int = cell_hash(world_seed, cell.x, cell.y, salt + 1) % _TURN_STEPS
+	var scale_parts: int = _SCALES[cell_hash(world_seed, cell.x, cell.y, salt + 2) % _SCALES.size()]
+	var half: Vector2i = _footprint_half(kind, turn, scale_parts)
+	var span: Vector2i = Vector2i.ONE * CELL_M * _PARTS - half * 2
+	var offset := Vector2i(
+		half.x + cell_hash(world_seed, cell.x, cell.y, salt + 3) % span.x,
+		half.y + cell_hash(world_seed, cell.x, cell.y, salt + 4) % span.y)
+	var ticks: Vector2i = cell * CELL_M * _PARTS + offset
+	return {
+		"kind": kind, "at": Vector2(ticks) / _PARTS, "yaw": turn * TAU / _TURN_STEPS,
+		"scale": float(scale_parts) / _PARTS, "biome": biome, "cells": _footprint_cells(ticks, half),
+	}
+
+
+## The enclosing footprint box, rounded out to position ticks.
+static func _footprint_half(kind: StringName, turn: int, scale_parts: int) -> Vector2i:
+	var recipe: Array = SMALL[kind]
+	var size: Vector3i = recipe[1]
+	if recipe[0] == Shape.CYLINDER:
+		return Vector2i.ONE * ((size.x * scale_parts + 31) >> 5)
+	var angle: int = turn & 31
+	angle = mini(angle, 32 - angle)
+	var sine: int = _QUARTER_SINE[angle]
+	var cosine: int = _QUARTER_SINE[16 - angle]
+	# Divide by 1024 for the sine, 16 for the scale and 2 for the half extent.
+	return Vector2i(
+		((size.x * cosine + size.z * sine) * scale_parts + 32767) >> 15,
+		((size.x * sine + size.z * cosine) * scale_parts + 32767) >> 15)
+
+
+static func _footprint_cells(ticks: Vector2i, half: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	# The upper edge is exclusive.
+	var step: int = Terrain.CELL_M * _PARTS
+	for z: int in range(_floor_div(ticks.y - half.y, step), _floor_div(ticks.y + half.y - 1, step) + 1):
+		for x: int in range(_floor_div(ticks.x - half.x, step), _floor_div(ticks.x + half.x - 1, step) + 1):
+			cells.append(Vector2i(x, z))
+	return cells
+
+
+static func props(world_seed: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var edge: int = _floor_div(Terrain.HALF_M, CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			out.append_array(cell_props(world_seed, x, z))
+	return out
+
+
+static func signature(list: Array[Dictionary]) -> int:
+	var result: int = 17
+	for prop: Dictionary in list:
+		var kind: StringName = prop["kind"]
+		var label := String(kind)
+		for i: int in label.length():
+			result = (result * 31 + label.unicode_at(i)) & _MASK
+		var at: Vector2i = Vector2i(Vector2(prop["at"]) * _PARTS)
+		result = cell_hash(result, at.x, at.y, roundi(float(prop["yaw"]) * _TURN_STEPS / TAU))
+		result = (result * 31 + roundi(float(prop["scale"]) * _PARTS)) & _MASK
+	return result
+
+
+func _ready() -> void:
+	build(GameState.world_seed)
+	GameState.terrain_changed.connect(_refresh)
+	GameState.stone_changed.connect(_refresh)
+	# Loading puts the seed in before the farm fields. Read both after that update.
+	GameState.world_seed_changed.connect(_rebuild_on_seed, CONNECT_DEFERRED)
+
+
+func _rebuild_on_seed() -> void:
+	if _built_seed != GameState.world_seed:
+		build(GameState.world_seed)
+
+
+func build(world_seed: int) -> void:
+	for child: Node in get_children():
+		child.free()
+	_built_seed = world_seed
+	_props_at.clear()
+	_transforms.clear()
+	_groups.clear()
+	_drawings.clear()
+	_prop_groups.clear()
+	_hidden.clear()
+	var kinds: Array[StringName] = SMALL.keys()
+	for prop: Dictionary in props(world_seed):
+		_index_prop(prop, kinds)
+	for group: Vector3i in _groups:
+		_add_group(group, kinds[group.y])
+	_refresh()
+
+
+func _index_prop(prop: Dictionary, kinds: Array[StringName]) -> void:
+	var at: Vector2 = prop["at"]
+	var chunk := Vector2i((at / CHUNK_M).floor())
+	var group := Vector3i(chunk.x, kinds.find(prop["kind"]), chunk.y)
+	var index: int = _transforms.size()
+	var scale_m: float = prop["scale"]
+	var size: Vector3i = SMALL[prop["kind"]][1]
+	var y: float = Terrain.height(at, {}, true) + float(size.y) * scale_m / (_PARTS * 2.0)
+	var orientation := Basis(Vector3.UP, prop["yaw"])
+	_transforms.append(Transform3D(orientation.scaled(Vector3.ONE * scale_m), Vector3(at.x, y, at.y)))
+	_prop_groups.append(group)
+	_groups[group] = _with_index(_groups.get(group, PackedInt32Array()), index)
+	for cell: Vector2i in prop["cells"]:
+		_props_at[cell] = _with_index(props_at(cell), index)
+
+
+static func _with_index(indices: PackedInt32Array, index: int) -> PackedInt32Array:
+	indices.append(index)
+	return indices
+
+
+func props_at(cell: Vector2i) -> PackedInt32Array:
+	return _props_at.get(cell, PackedInt32Array())
+
+
+func _add_group(group: Vector3i, kind: StringName) -> void:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = _mesh_of(kind)
+	multi.instance_count = _groups[group].size()
+	var drawing := MultiMeshInstance3D.new()
+	drawing.name = "%s_%d_%d" % [kind, group.x, group.z]
+	drawing.position = Vector3(group.x * CHUNK_M, 0, group.z * CHUNK_M)
+	drawing.multimesh = multi
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drawing.visibility_range_end = VISIBLE_M
+	drawing.visibility_range_end_margin = FADE_M
+	drawing.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(drawing)
+	_drawings[group] = multi
+	_pack_group(group)
+
+
+func _mesh_of(kind: StringName) -> Mesh:
+	if _meshes.has(kind):
+		return _meshes[kind]
+	var recipe: Array = SMALL[kind]
+	var size: Vector3 = Vector3(recipe[1]) / _PARTS
+	var mesh: PrimitiveMesh
+	match recipe[0]:
+		Shape.PRISM:
+			var prism := PrismMesh.new()
+			prism.size = size
+			mesh = prism
+		Shape.CYLINDER:
+			var cylinder := CylinderMesh.new()
+			cylinder.radial_segments = 6
+			cylinder.rings = 0
+			cylinder.top_radius = size.x * 0.3
+			cylinder.bottom_radius = size.x * 0.5
+			cylinder.height = size.y
+			mesh = cylinder
+		_:
+			var box := BoxMesh.new()
+			box.size = size
+			mesh = box
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	mesh.material = material
+	_meshes[kind] = mesh
+	return mesh
+
+
+func _refresh() -> void:
+	var hidden_now: Dictionary[int, bool] = {}
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
+		for cell: Vector2i in edits:
+			for index: int in props_at(cell):
+				hidden_now[index] = true
+	var dirty: Dictionary[Vector3i, bool] = {}
+	for index: int in _hidden:
+		if not hidden_now.has(index):
+			dirty[_prop_groups[index]] = true
+	for index: int in hidden_now:
+		if not _hidden.has(index):
+			dirty[_prop_groups[index]] = true
+	_hidden = hidden_now
+	for group: Vector3i in dirty:
+		_pack_group(group)
+
+
+func _pack_group(group: Vector3i) -> void:
+	var multi: MultiMesh = _drawings[group]
+	var tint: Color = SMALL[SMALL.keys()[group.y]][2]
+	var origin := Vector3(group.x * CHUNK_M, 0, group.z * CHUNK_M)
+	var shown: int = 0
+	for index: int in _groups[group]:
+		if not _hidden.has(index):
+			multi.set_instance_transform(shown, _transforms[index].translated(-origin))
+			multi.set_instance_color(shown, tint)
+			shown += 1
+	multi.visible_instance_count = shown
