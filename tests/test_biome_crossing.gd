@@ -106,6 +106,14 @@ func test_a_parked_sample_never_reseeds() -> String:
 	return "" if lines == ["Entering Frost Flats."] else "A parked sample reseeded: %s" % [lines]
 
 
+func test_a_parked_jump_reseeds_silently() -> String:
+	var crossing: BiomeCrossing = _boundary()
+	crossing.sample(Vector2(5, 0))
+	crossing.sample(Vector2(-30, 0), false)
+	var lines: Array[String] = _drive(crossing, Vector2(-30, 0), Vector2(-25, 0))
+	return "" if lines.is_empty() else "A parked jump posted: %s" % [lines]
+
+
 func test_unnamed_biome_is_silent() -> String:
 	var lines: Array[String] = _drive(_boundary(), Vector2(9, 0), Vector2(15, 0))
 	return "" if lines.is_empty() else "Unnamed biome produced %s" % [lines]

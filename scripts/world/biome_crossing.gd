@@ -34,11 +34,11 @@ func reset() -> void:
 
 
 ## Returns a phone line when a driven crossing has held long enough. A sample
-## without `moving` only remembers the position.
+## without `moving` only remembers the position, unless it is a jump.
 func sample(at: Vector2, moving: bool = true) -> String:
 	var step: float = at.distance_to(_previous)
 	_previous = at
-	if _seeded and (step == 0.0 or not moving):
+	if _seeded and step <= JUMP_M and (step == 0.0 or not moving):
 		return ""
 	var biome: StringName = _biome_at.call(at)
 	if not _seeded or step > JUMP_M:
