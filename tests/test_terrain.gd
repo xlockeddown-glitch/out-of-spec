@@ -129,6 +129,15 @@ func test_digging_keeps_to_one_step_between_neighbors() -> String:
 
 
 func test_digging_keeps_off_the_edge_and_level_ground() -> String:
+	# Seed 0 has no big prop on these cells; other seeds may pack a Basalt boulder on (17, 0).
+	var saved_seed: int = GameState.world_seed
+	GameState.world_seed = 0
+	var result: String = _digging_edges()
+	GameState.world_seed = saved_seed
+	return result
+
+
+func _digging_edges() -> String:
 	for cell: Vector2i in [Vector2i(-60, 20), Vector2i(59, 20), Vector2i(20, -60), Vector2i(20, 59), Vector2i(20, 1000),
 			Vector2i(0, 0), Vector2i(14, 0), Vector2i(16, 0), Vector2i(-17, 0), Vector2i(0, 14), Vector2i(-35, -35), Vector2i(-31, -35)]:
 		if Terrain.dig_problem(cell, {}) == "" or Terrain.dug_problem({ cell: 1 }) == "":

@@ -94,6 +94,7 @@ func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
 	GameState.stone_pieces = {}
 	var edits: Dictionary[Vector2i, int] = {}
 	var result: String = ""
+	var checked_dig: bool = false
 	for cell: Vector2i in rough_cells:
 		var centre: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 		var pose := Transform3D(Basis.IDENTITY, Vector3(centre.x, Terrain.height(centre, edits), centre.y))
@@ -105,6 +106,9 @@ func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
 			result = "Saved pose stayed on the big prop at %s" % cell
 		if not result.is_empty():
 			break
+		checked_dig = checked_dig or Terrain.can_dig(cell)
+	if result.is_empty() and not checked_dig:
+		result = "No diggable cell under a big prop on the newly eligible ground"
 	GameState.world_seed = saved_seed
 	GameState.stone_pieces = saved_stone
 	scatter.free()

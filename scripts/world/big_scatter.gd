@@ -9,7 +9,7 @@ const ROLL_SALT: int = 64 # [PLACEHOLDER] Separate from the small scatter salts.
 const PATCH_CELLS: int = 3
 const PATCH_SALT: int = 67
 const PATCH_THRESHOLD: int = 150
-const PATCH_CHANCE: int = 142
+const PATCH_CHANCE: int = 112
 const WORLD_LAYER: int = 1
 # [PLACEHOLDER] Metres, and position ticks (sixteenths of a metre) for lane rasterization.
 const ROVER_HALF_M: float = 1.25

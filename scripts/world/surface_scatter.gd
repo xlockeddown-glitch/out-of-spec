@@ -179,13 +179,13 @@ static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
 
 static func _fixed() -> Dictionary[Vector2i, bool]:
 	if _static_clear.is_empty():
-		_static_clear = _fixed_clear()
+		_build_fixed()
 	return _static_clear
 
 
 static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
-	if _drive_clear.is_empty():
-		_drive_clear = _fixed_clear(Terrain.PAD_STEP_M)
+	if _static_clear.is_empty():
+		_build_fixed()
 	return _drive_clear
 
 
@@ -209,7 +209,9 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 	return _delta
 
 
-static func _fixed_clear(max_slope: float = HillDressing.SLOPE) -> Dictionary[Vector2i, bool]:
+## One pass fills both fixed sets: `_static_clear` treats ground past the plant slope as
+## rough, `_drive_clear` only ground past the rover drive limit (a subset of it).
+static func _build_fixed() -> void:
 	var blocked: Dictionary[Vector2i, bool] = {}
 	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
 	_mark_box(blocked, Vector2.ZERO, Vector2.ONE * plot)
@@ -218,15 +220,22 @@ static func _fixed_clear(max_slope: float = HillDressing.SLOPE) -> Dictionary[Ve
 	_mark_biomes(blocked)
 	_mark_dressings(blocked)
 	_mark_hill_rocks(blocked)
+	var drive: Dictionary[Vector2i, bool] = blocked.duplicate()
 	var edge: int = _floor_div(Terrain.HALF_M, Terrain.CELL_M)
 	for z: int in range(-edge, edge):
 		for x: int in range(-edge, edge):
 			var cell := Vector2i(x, z)
 			if blocked.has(cell):
 				continue
-			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or _rough_ground(cell, max_slope):
+			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
 				blocked[cell] = true
-	return blocked
+				drive[cell] = true
+			elif _rough_ground(cell):
+				blocked[cell] = true
+				if _rough_ground(cell, Terrain.PAD_STEP_M):
+					drive[cell] = true
+	_static_clear = blocked
+	_drive_clear = drive
 
 
 static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
