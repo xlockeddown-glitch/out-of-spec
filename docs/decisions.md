@@ -2,6 +2,10 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Feel: depth way-up beacon (slice 117)
+
+- WAY UP pads from depth 2 down in the Lava Tubes, Colony Mine, Flooded Aquifer, Olympus Caves and Valles Marineris get a visual-only teal beacon post. The lamp uses emission only (2.8× [PLACEHOLDER]) with no light nodes. The post is offset from the pad centre by 1.15 m in X and 1.0 m in Z, with its base 0.04 m up on the slab [PLACEHOLDER].
+
 ## 2026-12-05 — Slice 104: ZoneScatter 3, Polar Caps
 
 - `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now wires `polar_caps` (`PolarDepth.ZONE`) in `ZONES`, `zone_keep_clear`, and `_plain_layout`, and `PolarHub._build_zone()` calls `_add_scatter()`. Depth 1 stays clear (`_scatters_at_depth` keeps depth 1 empty; `PolarDepth.MAX_DEPTH` is 1, so only the hub scatters). `CoopSession.PROTOCOL` stays at 91; no collision, no `Light3D`, no saved state, and no RPCs.
