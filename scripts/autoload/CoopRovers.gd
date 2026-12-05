@@ -57,6 +57,8 @@ var _here_at: Dictionary = {}
 var _local_sim_at: Dictionary = {}
 ## Host/solo: last tick timestamp for stepping autopilot routes.
 var _last_autopilot_ms: int = -1
+## Host/solo: surface rover id -> its unsaved crossing tracker.
+var _biome_crossings: Dictionary[String, BiomeCrossing] = {}
 
 
 func _ready() -> void:
@@ -160,12 +162,34 @@ func moves_here(rover_id: String, wants: bool, now: int = Time.get_ticks_msec())
 
 ## Where a rover that moves here is now.
 func moved(rover_id: String, at: Transform3D, speed_mps: float, has_los: bool, now: int = Time.get_ticks_msec()) -> void:
+	_sample_biome(rover_id, at.origin, speed_mps)
 	if not together():
 		return
 	var pose: Array = [at.origin.x, at.origin.y, at.origin.z, at.basis.get_euler().y, speed_mps, has_los]
 	_poses[rover_id] = [pose, now]
 	if _is_guest() and _is_due(rover_id, now, MOVING_MS):
 		session.drive(rover_id, pose + [farm.rover_epoch])
+
+
+## Start the next surface sample silently after a scene placement.
+func reset_biome_crossing(rover_id: String) -> void:
+	if _biome_crossings.has(rover_id):
+		_biome_crossings[rover_id].reset()
+
+
+## The host posts from local motion and accepted guest poses.
+func _sample_biome(rover_id: String, at: Vector3, speed_mps: float) -> void:
+	if _is_guest() or not farm.has_method("post_phone"):
+		return
+	# Only surface rovers: farm.rover_transforms never holds TUNNEL_ROVER (the zone rover),
+	# and a rover that is away (lent to a zone trip) is not on the surface map.
+	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
+		return
+	if not _biome_crossings.has(rover_id):
+		_biome_crossings[rover_id] = BiomeCrossing.new()
+	var line: String = _biome_crossings[rover_id].sample(Vector2(at.x, at.z), absf(speed_mps) > BiomeCrossing.MOVING_MPS)
+	if not line.is_empty():
+		farm.post_phone(line)
 
 
 ## Where the rover is as last heard, moved on by its speed for `lead_s` at most.
@@ -285,6 +309,7 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 		CoopSync.send_farm.call_deferred()
 	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id)
 	farm.park_rover(rover_id, to)
+	_sample_biome(rover_id, to.origin, pose[4])
 	farm.watch_sentinel(rover_id, to.origin, pose[4])
 	# A rover in the host's own scene looks for the relay itself.
 	if now - _here_at.get(rover_id, -STILL_MS) >= STILL_MS:
@@ -357,8 +382,11 @@ func _forget() -> void:
 			known.erase(only)
 		else:
 			known.clear()
-	if not (only is String and only != ""):
+	if only is String and only != "":
+		_biome_crossings.erase(only)
+	else:
 		_last_autopilot_ms = -1
+		_biome_crossings.clear()
 
 
 func _may_drive(rover_id: String) -> bool:
