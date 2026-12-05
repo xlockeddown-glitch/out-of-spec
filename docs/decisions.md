@@ -3491,3 +3491,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - [PLACEHOLDER] Four pale equipment pads alternate sides of the relay road in the Lab Quarter, about 6 m off its center line. The `lab_quarter_pad.glb` model uses 0.1 m voxels and doubles in width and depth for a 4.8 m square. Each far corner carries a `lab_quarter_antenna.glb` model at 1.5 times its original scale for 5.4 m of height.
 - The pieces are visual only. Dig and stone hide them at their fixed seats. SurfaceScatter keeps small props clear of their footprints. BigScatter placement is unchanged and co-op protocol stays 91.
+
+## Frost Flats wind (slice 110)
+
+- Open grade-1 Frost Flats has camera-local ice and dust drift. The grade-4 probe pocket stays calm. The effect uses one CPUParticles3D with a budget of at most 40 quads. It is visual only. Co-op protocol stays at 91.
+- [PLACEHOLDER] Wind comes from the northwest at 3–5 m/s. The emitter uses 24 quads with a 3 s lifetime in a 24 × 24 m footprint and checks the camera focus every 0.25 s.

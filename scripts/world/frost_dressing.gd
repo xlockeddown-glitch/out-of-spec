@@ -111,6 +111,9 @@ func _ready() -> void:
 	name = "FrostDressing"
 	build(GameState.dug)
 	cover(GameState.stone_pieces)
+	var wind := FrostWind.new()
+	wind.name = "Wind"
+	add_child(wind)
 	GameState.terrain_changed.connect(_on_terrain_changed)
 	GameState.stone_changed.connect(_on_stone_changed)
 
@@ -126,6 +129,8 @@ func _on_stone_changed() -> void:
 ## Puts the rocks in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		if child is FrostWind:
+			continue
 		LandmarkDressing.release_hover(child)
 		remove_child(child)
 		child.queue_free()
