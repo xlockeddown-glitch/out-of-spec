@@ -13,7 +13,7 @@
         { "id": "clean_audit", "text": "Pass an audit with no findings.",
           "check": "flag", "flag": "tier1_unlocked" }
       ],
-      "rewards": { "lab_xp": 250, "phone": "npcs/vance/quests/every_sticker_counts_done" }
+      "rewards": { "lab_xp": 0, "phone": "npcs/vance/quests/every_sticker_counts_done" }
     },
     {
       "id": "first_contract",
