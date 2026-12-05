@@ -47,6 +47,18 @@ func test_surface_lookup_and_rover_lane() -> String:
 		return "The farm centre must be grade 3"
 	if BiomeData.density_grade_at(Vector2(500, 500)) != 0:
 		return "Points outside the map must have grade 0"
+	var routed: Array[Array] = [
+		[Vector2(24, -18), 3], [Vector2(52, -38), 1], [Vector2(12, -110), 4], [Vector2(18, 112), 4],
+	]
+	for item: Array in routed:
+		if BiomeData.density_grade_at(item[0]) != int(item[1]):
+			return "Wrong routed grade at %s" % item[0]
+	var edge: float = float(Terrain.HALF_M)
+	for side: float in [1.0, -1.0]:
+		if BiomeData.density_grade_at(Vector2(edge * side, 0)) <= 0 or BiomeData.density_grade_at(Vector2(0, edge * side)) <= 0:
+			return "Points on the map edge must have a grade"
+		if BiomeData.density_grade_at(Vector2((edge + 0.1) * side, 0)) != 0 or BiomeData.density_grade_at(Vector2(0, (edge + 0.1) * side)) != 0:
+			return "Points just outside the map must have grade 0"
 	var basalt: Dictionary = BiomeData.density(&"basalt_ridge")
 	if not DensityData.on_lane(basalt, Vector2(33, -23)) or DensityData.on_lane(basalt, Vector2(40, -15)):
 		return "The rover lane did not cover its strip"
@@ -90,6 +102,19 @@ func test_bad_blocks_report_the_schema_problem() -> String:
 		[{"grade": 3, "deeper": 1}, true, "deeper is zone only"],
 		[{"grade": 3, "clutter": [{"kind": "crate", "weight": 0}]}, true, "weight must be a number above 0"],
 		[{"grade": 3, "clutter": [{"kind": "crate", "weight": 2}, {"kind": "crate", "weight": 3}]}, true, "duplicate kind crate"],
+		[[1, 2], true, "must be an object"],
+		[{"grade": 3, "hand_placed": "yes"}, true, "hand_placed must be a bool"],
+		[{"grade": 3, "areas": [{"grade": 2, "at": [0, 0], "radius_m": 1}]}, true, "id must be a non-empty string"],
+		[{"grade": 3, "areas": [_with(circle, {"id": ""})]}, true, "id must be a non-empty string"],
+		[{"grade": 3, "areas": [_with(circle, {"id": "   "})]}, true, "id must be a non-empty string"],
+		[{"grade": 3, "clutter": [{"kind": "", "weight": 1}]}, true, "kind must be a non-empty string"],
+		[{"grade": 3, "pockets": [{"id": "p", "where": "hub", "grade": 4}]}, false, "pockets is surface only"],
+		[{"grade": 3, "clearings": [{"id": "c", "where": "hub", "grade": 1}]}, false, "clearings is surface only"],
+		[{"grade": 3, "lanes": [_with(strip, {"half_m": 0})]}, true, "half_m must be a number above 0"],
+		[{"grade": 3, "areas": [_with(circle, {"at": [NAN, 0]})]}, true, "at must be [x, z]"],
+		[{"grade": 3, "areas": [_with(circle, {"at": [0, INF]})]}, true, "at must be [x, z]"],
+		[{"grade": 3, "areas": [_with(circle, {"radius_m": INF})]}, true, "radius_m must be a number above 0"],
+		[{"grade": 3, "lanes": [_with(strip, {"points": [[0, 0], [NAN, 1]]})]}, true, "waypoint 1 must be [x, z]"],
 	]
 	for item: Array in cases:
 		var issues: Array[String] = DensityData.problems("trial density", item[0], item[1])
@@ -147,9 +172,12 @@ func test_readers_normalise_and_default() -> String:
 	var farm: Dictionary = BiomeData.density(&"farm")
 	if not DensityData.hand_placed(farm) or not DensityData.clutter(farm)[0]["weight"] is float or DensityData.total_weight(farm) != 8.0 or DensityData.total_weight(empty) != 0.0:
 		return "Unexpected hand-placement flag or clutter weights"
-	for value: int in range(DensityData.GRADE_MIN, DensityData.GRADE_MAX + 1):
-		if DensityData.grade_name(value) != DensityData.GRADE_NAMES[value - 1]:
+	var names: Array[String] = ["Open", "Scattered", "Broken", "Cluttered", "Packed"]
+	for value: int in range(1, 6):
+		if DensityData.grade_name(value) != names[value - 1]:
 			return "Wrong name for grade %d" % value
+	if DensityData.grade_name(0) != "" or DensityData.grade_name(6) != "":
+		return "Out-of-range grades must have no name"
 	return ""
 
 

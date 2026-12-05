@@ -33,6 +33,7 @@ static func problems(label: String, block: Variant, surface: bool) -> Array[Stri
 			continue
 		if not surface and field in ["lanes", "pockets", "clearings"]:
 			out.append("%s: %s is surface only" % [label, field])
+			continue
 		_check_list(out, label, fields, field, surface)
 	return out
 
@@ -51,8 +52,8 @@ static func _check_list(out: Array[String], label: String, block: Dictionary, fi
 		var entry: Dictionary = entries[i]
 		var name_key: String = "kind" if field == "clutter" else "id"
 		var entry_name: Variant = entry.get(name_key)
-		if not entry_name is String or (name_key == "kind" and (entry_name as String).strip_edges().is_empty()):
-			out.append("%s %s must be %s" % [entry_label, name_key, "a non-empty string" if name_key == "kind" else "a string"])
+		if not entry_name is String or (entry_name as String).strip_edges().is_empty():
+			out.append("%s %s must be a non-empty string" % [entry_label, name_key])
 		elif seen.has(entry_name):
 			out.append("%s duplicate %s %s" % [entry_label, name_key, entry_name])
 		else:
@@ -215,17 +216,20 @@ static func _entries(block: Dictionary, field: String) -> Array[Dictionary]:
 	return out
 
 
-## First match in each list wins. Lanes are queried separately.
+## First match in each list wins. Lanes are queried separately. These read the
+## validated rows directly, so a point query allocates no entry or waypoint copies.
 static func grade_at(block: Dictionary, at: Vector2) -> int:
 	for field: String in ["clearings", "pockets", "areas"]:
-		for entry: Dictionary in _entries(block, field):
+		for raw: Variant in block.get(field, []):
+			var entry: Dictionary = raw
 			if _contains(entry, at):
 				return int(entry["grade"])
 	return grade(block)
 
 
 static func on_lane(block: Dictionary, at: Vector2) -> bool:
-	for entry: Dictionary in lanes(block):
+	for raw: Variant in block.get("lanes", []):
+		var entry: Dictionary = raw
 		if _contains(entry, at):
 			return true
 	return false
@@ -233,12 +237,15 @@ static func on_lane(block: Dictionary, at: Vector2) -> bool:
 
 static func _contains(entry: Dictionary, at: Vector2) -> bool:
 	if entry.has("at"):
-		var centre: Vector2 = entry["at"]
-		return centre.distance_to(at) <= float(entry["radius_m"])
+		var centre: Array = entry["at"]
+		return Vector2(float(centre[0]), float(centre[1])).distance_to(at) <= float(entry["radius_m"])
 	if entry.has("points"):
-		var points: Array[Vector2] = entry["points"]
+		var points: Array = entry["points"]
+		var half: float = float(entry["half_m"])
 		for i: int in range(points.size() - 1):
-			if BiomeData.segment_gap(at, points[i], points[i + 1]) <= float(entry["half_m"]):
+			var a: Array = points[i]
+			var b: Array = points[i + 1]
+			if BiomeData.segment_gap(at, Vector2(float(a[0]), float(a[1])), Vector2(float(b[0]), float(b[1]))) <= half:
 				return true
 	return false
 
