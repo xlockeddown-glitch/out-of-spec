@@ -552,8 +552,8 @@ func test_a_guest_s_seat_is_graded_like_the_host_s() -> String:
 
 
 func test_no_save_or_message_changed() -> String:
-	if SessionScript.PROTOCOL != 89:
-		return "Expected protocol 89, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 90:
+		return "Expected protocol 90, got %d." % SessionScript.PROTOCOL
 	if SaveGame.VERSION != 1:
 		return "Nothing new is saved: the save version is still 1."
 	if not SEAT in CommandsScript.SCORED:

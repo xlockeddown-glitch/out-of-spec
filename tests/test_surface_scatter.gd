@@ -215,6 +215,75 @@ func test_grades_and_contrast() -> String:
 	return "" if wash < core else "The wash has %d props and an equal area of core has %d" % [wash, core]
 
 
+func test_open_band_grades() -> String:
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, SurfaceScatter.CELL_M)
+	var band_cells: int = 0
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * SurfaceScatter.CELL_M
+			var biome: StringName = BiomeData.biome_at(at)
+			var in_band: bool = _expected_open_band(at, biome)
+			if SurfaceScatter.in_open_band(at, biome) != in_band:
+				return "Open band membership disagrees with the eight samples at %s" % at
+			var grade: int = SurfaceScatter.grade_for(at)
+			if grade < 0 or grade != SurfaceScatter.grade_for(at):
+				return "Grade at %s is negative or unstable" % at
+			var expected: int = _grade_before_open_bands(at, biome)
+			if in_band:
+				band_cells += 1
+				expected = mini(expected, 1)
+			if grade != expected:
+				return "Grade at %s is %d, expected %d" % [at, grade, expected]
+	return "" if band_cells > 20 else "Expected more than 20 open band cells, found %d" % band_cells
+
+
+func _expected_open_band(at: Vector2, biome: StringName) -> bool:
+	if maxf(absf(at.x), absf(at.y)) <= 80.0 or biome == BiomeData.FARM or biome == &"":
+		return false
+	if DensityData.in_pocket_or_clearing(BiomeData.density(biome), at):
+		return false
+	for z: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			if x == 0 and z == 0:
+				continue
+			var sample: Vector2 = at + Vector2(x, z).normalized() * 5.0
+			if maxf(absf(sample.x), absf(sample.y)) > Terrain.HALF_M:
+				continue
+			var other: StringName = BiomeData.biome_at(sample)
+			if other != biome and other != BiomeData.FARM and other != &"":
+				return true
+	return false
+
+
+func _grade_before_open_bands(at: Vector2, biome: StringName) -> int:
+	if biome == BiomeData.FARM or biome == &"":
+		return 0
+	var density: Dictionary = BiomeData.density(biome)
+	var grade: int = DensityData.grade_at(density, at)
+	if grade == 0:
+		return 0
+	var neighbours: Array[StringName] = []
+	var blends: bool = false
+	for direction: Vector2 in SurfaceScatter._BLEND_STEPS:
+		var other: StringName = SurfaceScatter._biome_at(at + direction * (SurfaceScatter.BLEND_M * 0.5))
+		neighbours.append(other)
+		blends = blends or (other != biome and other != BiomeData.FARM and other != &"")
+	if blends:
+		grade = SurfaceScatter._blended_grade(at, grade, neighbours)
+	if maxf(absf(at.x), absf(at.y)) > SurfaceScatter.RING_FADE_M and not DensityData.in_pocket_or_clearing(density, at):
+		grade = maxi(1, grade - 1)
+	return grade
+
+
+func test_big_props_stay_out_of_open_bands() -> String:
+	for seed_value: int in SEEDS:
+		for prop: Dictionary in BigScatter.props(seed_value):
+			var at: Vector2 = prop["at"]
+			if SurfaceScatter.in_open_band(at, BiomeData.biome_at(at)):
+				return "Seed %d has a big prop in an open band at %s" % [seed_value, at]
+	return ""
+
+
 func test_small_kinds_only() -> String:
 	var known: Dictionary[StringName, bool] = {}
 	for biome: StringName in BiomeData.ids():
@@ -324,7 +393,7 @@ func test_pinned_land_hashes_and_protocol_after_build() -> String:
 	for result: String in results:
 		if not result.is_empty():
 			return result
-	return "" if CoopSession.PROTOCOL == 89 else "Expected co-op protocol 89"
+	return "" if CoopSession.PROTOCOL == 90 else "Expected co-op protocol 90"
 
 
 func _use_seed(seed_value: int) -> Dictionary:

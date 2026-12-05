@@ -117,4 +117,6 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 7. **Aquifer chambers.** Pump-house hub built in slice 85 (LD7a, PROTOCOL 86). Flooded-chamber pieces for depths 2–6 built in slice 89 (LD7b, PROTOCOL 87).
 8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each. Depth 2 now has colliding breakdown blocks (slice 111).
 
+Open bands between biomes in the outer ring (grade 1 within 5 m of a boundary): built in slice 107.
+
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.

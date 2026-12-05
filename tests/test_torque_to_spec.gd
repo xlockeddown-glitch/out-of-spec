@@ -726,8 +726,8 @@ func test_a_refused_service_takes_no_score() -> String:
 
 
 func test_no_save_or_message_changed() -> String:
-	if SessionScript.PROTOCOL != 89:
-		return "Expected protocol 89, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 90:
+		return "Expected protocol 90, got %d." % SessionScript.PROTOCOL
 	if SaveGame.VERSION != 1:
 		return "Nothing new is saved: the save version is still 1."
 	if not SERVICE in CommandsScript.SCORED:
