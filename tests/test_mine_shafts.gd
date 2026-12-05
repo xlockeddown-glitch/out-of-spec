@@ -54,17 +54,75 @@ func test_mine_shafts_connect_and_keep_find_slots() -> String:
 
 
 func test_mine_shafts_get_more_cluttered_with_depth() -> String:
-	var totals: Dictionary = {}
-	for depth: int in range(2, 7):
-		var rocks: int = 0
-		for seed_value: int in SEEDS:
-			for day: int in DAYS:
-				rocks += _rock_count(MineDepth.layout(seed_value, depth, day)["grid"])
-		totals[depth] = rocks
-	for depth: int in range(3, 7):
-		if totals[depth] < totals[2]:
-			return "Depth %d has fewer rock cells on average than depth 2." % depth
+	for seed_value: int in SEEDS:
+		for day: int in DAYS:
+			var last: int = -1
+			for depth: int in range(2, 7):
+				var grid: PackedStringArray = MineDepth.layout(seed_value, depth, day)["grid"]
+				var pillars: int = 0
+				for room: Rect2i in ORIGINAL_ROOMS:
+					for y: int in range(room.position.y, room.end.y):
+						for x: int in range(room.position.x, room.end.x):
+							if grid[y][x] == "#":
+								pillars += 1
+				if pillars != depth + 1:
+					return "Depth %d has %d room pillars, not %d." % [depth, pillars, depth + 1]
+				if pillars <= last:
+					return "Depth %d is not more cluttered than the one above." % depth
+				last = pillars
 	return ""
+
+
+## A rockfall still seals its room: with the unshored falls (full mouth width) as walls, the room is not reachable.
+func test_mine_shafts_keep_rockfalls_sealing_rooms() -> String:
+	for seed_value: int in SEEDS:
+		for day: int in DAYS:
+			for depth: int in range(2, 7):
+				var layout: Dictionary = MineDepth.layout(seed_value, depth, day)
+				var grid: PackedStringArray = layout["grid"]
+				var seen: Dictionary = _reachable(grid, _fall_cells(layout))
+				for fall: Dictionary in layout["rockfalls"]:
+					var room: Rect2i = ORIGINAL_ROOMS[int(fall["room"])]
+					for y: int in range(room.position.y, room.end.y):
+						for x: int in range(room.position.x, room.end.x):
+							if seen.has(Vector2i(x, y)):
+								return "Seed %d depth %d day %d: blocked room %d is reachable around its rockfall." % [seed_value, depth, day, fall["room"]]
+	return ""
+
+
+## The connectivity check rejects a disconnected plan (the fallback path).
+func test_mine_shafts_check_rejects_disconnected_plan() -> String:
+	var layout: Dictionary = MineDepth.layout(1, 2, 3)
+	var grid: PackedStringArray = layout["grid"]
+	var kept: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+	var mouths: Array[Vector2i] = []
+	for fall: Dictionary in layout["rockfalls"]:
+		mouths.append(fall["cell"])
+	if not MineDepth._shafts_connected(grid, kept, mouths, layout["finds"]):
+		return "The check rejects a good plan."
+	var sealed: PackedStringArray = grid.duplicate()
+	var cut: Vector2i = ZoneDepth.START_CELL + Vector2i.UP
+	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i.ZERO]:
+		var at: Vector2i = ZoneDepth.START_CELL + step
+		sealed[at.y] = sealed[at.y].substr(0, at.x) + "#" + sealed[at.y].substr(at.x + 1)
+	if MineDepth._shafts_connected(sealed, kept, mouths, layout["finds"]):
+		return "The check accepts a plan with the start walled in."
+	var short_finds: Array = (layout["finds"] as Array).duplicate()
+	short_finds.pop_back()
+	if MineDepth._shafts_connected(grid, kept, mouths, short_finds):
+		return "The check accepts a plan with a find missing."
+	return ""
+
+
+func _fall_cells(layout: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for fall: Dictionary in layout["rockfalls"]:
+		if not fall["shored"]:
+			# A mouth is two cells wide: the marker's cell and its neighbour across the passage.
+			var cell: Vector2i = fall["cell"]
+			cells.append(cell)
+			cells.append(cell + (Vector2i.RIGHT if int(fall["room"]) == 2 else Vector2i.DOWN))
+	return cells
 
 
 func test_mine_shafts_protocol() -> String:
@@ -78,7 +136,7 @@ func _rock_count(grid: PackedStringArray) -> int:
 	return rocks
 
 
-func _reachable(grid: PackedStringArray) -> Dictionary:
+func _reachable(grid: PackedStringArray, walls: Array[Vector2i] = []) -> Dictionary:
 	var start: Vector2i = ZoneDepth.START_CELL
 	var seen: Dictionary = {}
 	if grid[start.y][start.x] != ".":
@@ -90,7 +148,7 @@ func _reachable(grid: PackedStringArray) -> Dictionary:
 		var cell: Vector2i = queue.pop_front()
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var next: Vector2i = cell + step
-			if bounds.has_point(next) and not seen.has(next) and grid[next.y][next.x] == ".":
+			if bounds.has_point(next) and not seen.has(next) and not next in walls and grid[next.y][next.x] == ".":
 				seen[next] = true
 				queue.append(next)
 	return seen

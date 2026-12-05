@@ -41,9 +41,8 @@ const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i
 const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
-## Deep shafts are two cells wide, with one shared offset per axis [PLACEHOLDER].
+## Deep shafts are two cells wide [PLACEHOLDER].
 const SHAFT_WIDTH: int = 2
-const SHAFT_SPACING := Vector2i(13, 7)
 ## A room's rockfall id is "r" and its room number (0 west, 1 east, 2 north).
 const ROCKFALL_IDS: Array[String] = ["r0", "r1", "r2"]
 ## At least this many rooms are blocked each day, and at most this many [PLACEHOLDER].
@@ -177,25 +176,25 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = []) ->
 			"finds": finds, "rockfalls": rockfalls }
 
 
-## The cross shafts meet the original trunk and side drifts. Rock between the shafts
-## stays solid, and room pillars sit outside the two-wide runs.
+## Straight two-wide shafts in the rock between the rooms: a cross-cut in the trunk and
+## drifts off the landing, west and east, with a branch shaft down each. None touches a
+## room (rock stays between), so every room is still reached only through its rockfall
+## mouth. Room pillars sit clear of the mouths. [PLACEHOLDER]
 static func _carve_shafts(cells: Array, base: int, depth: int) -> void:
-	var left: int = 4 + ZoneDepth.draw(base, 32, 2)
-	var top: int = 2 + ZoneDepth.draw(base, 33, 2)
-	var right: int = left + SHAFT_SPACING.x
-	var bottom: int = top + SHAFT_SPACING.y
-	for y: int in [top, bottom]:
-		_carve(cells, Rect2i(left, y, SHAFT_SPACING.x + SHAFT_WIDTH, SHAFT_WIDTH))
-	for x: int in [left, right]:
-		_carve(cells, Rect2i(x, top, SHAFT_WIDTH, SHAFT_SPACING.y + SHAFT_WIDTH))
-	# Each room gets a pillar at depth 2, then one more per level across the three rooms.
-	var north_y: int = 4 if top == 2 else 2
-	var side_y: int = north_y + SHAFT_SPACING.y
+	var drift_y: int = 15 + ZoneDepth.draw(base, 32, 3)
+	var west_x: int = 3 + ZoneDepth.draw(base, 33, 3)
+	var east_x: int = 16 + ZoneDepth.draw(base, 34, 3)
+	_carve(cells, Rect2i(10, 7, 4, SHAFT_WIDTH))
+	_carve(cells, Rect2i(west_x, drift_y, 8 - west_x + 1, SHAFT_WIDTH))
+	_carve(cells, Rect2i(14, drift_y, east_x - 14 + SHAFT_WIDTH, SHAFT_WIDTH))
+	_carve(cells, Rect2i(west_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
+	_carve(cells, Rect2i(east_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
+	# One pillar more per level, packed into the three rooms.
 	var pillars: Array[Vector2i] = [
-		Vector2i(3, side_y), Vector2i(20, side_y), Vector2i(9, north_y),
-		Vector2i(7, side_y), Vector2i(16, side_y), Vector2i(13, north_y), Vector2i(11, north_y),
+		Vector2i(3, 12), Vector2i(20, 12), Vector2i(9, 2),
+		Vector2i(5, 9), Vector2i(18, 9), Vector2i(13, 2), Vector2i(3, 8),
 	]
-	for index: int in depth + 1:
+	for index: int in mini(depth + 1, pillars.size()):
 		var cell: Vector2i = pillars[index]
 		cells[cell.y][cell.x] = "#"
 
