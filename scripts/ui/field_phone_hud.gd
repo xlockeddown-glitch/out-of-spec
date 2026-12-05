@@ -30,6 +30,9 @@ const MAX_LOG_LINES: int = 8
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
 const LOG_MIN_HEIGHT: float = 80.0
+const JOBS_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE; the job list shrinks to this on a short screen
+const MIN_LOG_ENTRIES: int = 3
+const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
 const COLOR_BAR_OFF := ScopeTheme.GLASS_LINE
 const COLOR_OK := DriftingSensor.COLOR_IN_BAND
@@ -57,6 +60,12 @@ var _gauge_label: Label
 var _jobs_box: VBoxContainer
 ## Holds _jobs_box; scrolls when the jobs are taller than JOBS_MAX_HEIGHT.
 var _jobs_scroll: ScrollContainer
+var _jobs_cap: float = INF
+var _fit_queued: bool = false
+var _fit_passes: int = 0
+var _log_shown: int = MAX_LOG_LINES
+var _last_fit_height: float = 0.0
+@onready var _bezel: Control = $Bezel
 ## The state chip on the drift card, and its three styles (one per band colour), built once.
 var _status_chip: PanelContainer
 var _status_color: Color = COLOR_OK
@@ -130,6 +139,12 @@ func _ready() -> void:
 	_style_case()
 	_refresh_keys()
 	_scale_scene_nodes(self)
+	# A long relay line is trimmed (full text in the tooltip) instead of widening the
+	# phone past the screen edge.
+	_relay_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_relay_status_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_relay_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relay_status_label.custom_minimum_size.x = scaled(60.0)
 	_zero_button.pressed.connect(func() -> void: zero_steering_pressed.emit())
 	_slot_spool_button.pressed.connect(func() -> void: slot_spool_pressed.emit())
 	_wrap_encoder_button.pressed.connect(func() -> void: wrap_encoder_pressed.emit())
@@ -193,6 +208,7 @@ func _ready() -> void:
 	clock_row.get_parent().add_child(_jobs_scroll)
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
+	resized.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
 	_card_the_drift()
 	_card_the_header()
@@ -437,6 +453,7 @@ func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gos
 	var color: Color = ScopeTheme.INK_MUTED if not slotted else COLOR_WARN if damaged else ScopeTheme.TEAL
 	if gossamer != "" and not gossamer_up:
 		color = COLOR_WARN
+	_relay_status_label.tooltip_text = _relay_status_label.text
 	_relay_status_label.add_theme_color_override("font_color", color)
 	_spool_label.text = "SILK SPOOLS %s" % spools
 	_slot_spool_button.disabled = not can_slot
@@ -468,12 +485,14 @@ func set_credibility(text: String, contract: String = "", lab: String = "") -> v
 func set_gauge_set(text: String) -> void:
 	_gauge_label.visible = text != ""
 	_gauge_label.text = text
+	_queue_fit_to_viewport()
 
 
 ## The enclosure's molt, "" to hide the row.
 func set_molt(text: String) -> void:
 	_molt_label.visible = text != ""
 	_molt_label.text = text
+	_queue_fit_to_viewport()
 
 
 ## The rover's headlights row, shown in the tunnels. ON is amber and LOW green, so they differ.
@@ -609,7 +628,62 @@ func _add_jobs_label(text: String, muted: bool) -> void:
 
 ## As tall as the job list, up to JOBS_MAX_HEIGHT; it scrolls beyond that.
 func _fit_jobs_scroll() -> void:
+	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, minf(scaled(JOBS_MAX_HEIGHT), _jobs_cap))
+	_queue_fit_to_viewport()
+
+
+## playtest.md #4: when every row is filled (Trusted), the panel must still fit the
+## viewport. The job list shrinks first (it scrolls), then the log shows fewer lines.
+func _queue_fit_to_viewport() -> void:
+	if _fit_queued or not is_inside_tree():
+		return
+	_fit_queued = true
+	_fit_to_viewport.call_deferred()
+
+
+func _fit_to_viewport() -> void:
+	_fit_queued = false
+	if not is_inside_tree() or _bezel == null:
+		return
+	_fit_once()
+	# Wrapped text settles over a frame or two after a width change; measure again.
+	var settled: float = _bezel.get_combined_minimum_size().y
+	if absf(settled - _last_fit_height) > 1.0 and _fit_passes < 4:
+		_fit_passes += 1
+		_last_fit_height = settled
+		_queue_fit_to_viewport()
+	else:
+		_fit_passes = 0
+
+
+func _fit_once() -> void:
+	_jobs_cap = INF
+	_log_shown = MAX_LOG_LINES
+	_draw_log()
+	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
+	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
 	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
+	var avail: float = size.y - _bezel.offset_top + _bezel.offset_bottom
+	var over: float = _bezel.get_combined_minimum_size().y - avail
+	if over <= 0.0:
+		return
+	# Tighten the gaps between rows first; this alone often covers a Trusted phone.
+	var content: VBoxContainer = _bezel.get_node("Screen/Content")
+	content.add_theme_constant_override("separation", TIGHT_SEPARATION)
+	over = _bezel.get_combined_minimum_size().y - avail
+	if over <= 0.0:
+		return
+	var jobs_min: float = scaled(JOBS_MIN_HEIGHT)
+	var jobs_now: float = _jobs_scroll.custom_minimum_size.y
+	var cut: float = minf(over, maxf(jobs_now - jobs_min, 0.0))
+	if cut > 0.0:
+		_jobs_cap = jobs_now - cut
+		_jobs_scroll.custom_minimum_size.y = _jobs_cap
+		over -= cut
+	while over > 0.0 and _log_shown > MIN_LOG_ENTRIES:
+		_log_shown -= 1
+		_draw_log()
+		over = _bezel.get_combined_minimum_size().y - avail
 
 
 func hide_bram() -> void:
@@ -618,15 +692,22 @@ func hide_bram() -> void:
 	_log_label.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 
 
+## Newest first, like a phone's notification list: long wrapped lines
+## would otherwise push the latest message (e.g. an audit) out of view.
+## On a short screen only the newest `_log_shown` entries are drawn.
+func _draw_log() -> void:
+	var newest_first: PackedStringArray = _log_lines.duplicate()
+	newest_first.reverse()
+	_log_label.text = "
+".join(newest_first.slice(0, _log_shown))
+
+
 func push_log(line: String) -> void:
 	_log_lines.append(line)
 	while _log_lines.size() > MAX_LOG_LINES:
 		_log_lines.remove_at(0)
-	# Newest first, like a phone's notification list: long wrapped lines
-	# would otherwise push the latest message (e.g. an audit) out of view.
-	var newest_first: PackedStringArray = _log_lines.duplicate()
-	newest_first.reverse()
-	_log_label.text = "\n".join(newest_first)
+	_draw_log()
+	_queue_fit_to_viewport()
 
 
 func _set_status(text: String, color: Color) -> void:

@@ -287,3 +287,70 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 		problem = "Leaving Bram's bay must hide his panel."
 	_free(hud)
 	return problem
+
+
+## playtest.md #4: a Trusted phone (every row and line filled, tunnel speed included)
+## must fit a 1920x1080 viewport, with room left for the log.
+func test_full_trusted_phone_fits_1080() -> String:
+	var holder := Control.new()
+	holder.size = Vector2(1920, 1080)
+	(Engine.get_main_loop() as SceneTree).root.add_child(holder)
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	holder.add_child(hud)
+	hud.set_clock("DAY 12  14:30")
+	hud.set_credits(12345)
+	hud.configure("OPTICAL SILK RELAY", 0.5, 0.8)
+	hud.set_uplink(true, 0.9, 171.0)
+	hud.set_speed(3.4)
+	hud.set_drift(1.2, 1)
+	hud.set_relay(true, true, "2 (1 DAMAGED)", true, "Gossamer link: stuttering", false)
+	hud.set_encoder_wrap(true, true)
+	hud.set_credibility("TRUSTED (120)", "CONTRACT: Deliver 3 gauge sets to the Foundry by day 14", "Lab bench certified, Tier 1 standards open")
+	hud.set_gauge_set("GAUGE SET: 2 of 3 certified")
+	hud.set_molt("MOLTED: optical silk spool ready - click the tank")
+	hud.set_lights(true)
+	hud.set_ore(14)
+	hud.show_wheel_service("WHEELS: service due in 2 days", true)
+	hud.set_loom("")
+	var standards: Array[Dictionary] = [
+		{ "id": "a", "text": "BUY STANDARD A  (200 CR, 3 ore)", "disabled": false },
+		{ "id": "b", "text": "BUY STANDARD B  (400 CR, 6 ore)", "disabled": true },
+		{ "id": "c", "text": "BUY STUDS  (50 CR)", "disabled": false },
+	]
+	hud.show_standards(standards, "")
+	var offers: Array[Dictionary] = []
+	for i: int in 5:
+		offers.append({ "text": "JOB %d: haul %d crates to the Foundry, pays %d CR" % [i, i + 2, 300 + i], "disabled": i > 2, "tooltip": "" })
+	hud.show_jobs(PackedStringArray(["ACTIVE: Deliver 3 gauge sets", "ACTIVE: Calibrate the relay"]), offers, "", "Next job slot opens at 18:00")
+	for i: int in 8:
+		hud.push_log("Log line %d: tilled a cell and logged a long enough message to wrap" % i)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for _i: int in 6:
+		await tree.process_frame
+	var bezel: Control = hud.get_node("Bezel")
+	var log_label: Label = hud.get_node("%LogLabel")
+	var rect: Rect2 = bezel.get_global_rect()
+	var problem: String = ""
+	if rect.position.y < 0.0 or rect.end.y > 1080.0 or rect.position.x < 0.0 or rect.end.x > 1920.0:
+		problem = "Full Trusted phone spills outside 1920x1080: %s (log h %.0f entries %d, jobs h %.0f, content min %.0f)" % [str(rect), log_label.size.y, log_label.text.count("
+") + 1, (hud.find_child("JobsScroll", true, false) as Control).size.y, hud.get_node("Bezel").get_combined_minimum_size().y]
+	elif log_label.size.y < log_label.get_line_height() * 3.0 or log_label.text.count("
+") < 2:
+		problem = "Log shows fewer than 3 entries (height %.0f)" % log_label.size.y
+	if problem != "":
+		var wide: PackedStringArray = []
+		for c: Node in hud.find_children("*", "Control", true, false):
+			var m: float = (c as Control).get_combined_minimum_size().x
+			if m > 400.0:
+				wide.append("%s %.0f" % [c.name, m])
+		problem += " wide: " + ", ".join(wide)
+		var rows: PackedStringArray = []
+		for c: Node in hud.get_node("Bezel/Screen/Content").get_children():
+			if c is Control and (c as Control).visible:
+				rows.append("%s %.0f" % [c.name, (c as Control).size.y])
+		problem += " rows: " + ", ".join(rows)
+	holder.remove_child(hud)
+	hud.free()
+	tree.root.remove_child(holder)
+	holder.free()
+	return problem
