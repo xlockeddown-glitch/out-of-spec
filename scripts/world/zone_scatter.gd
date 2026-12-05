@@ -150,7 +150,7 @@ static func reset() -> void:
 
 static func props(zone_id: String, depth: int, cells: Array[Vector2i], keep_clear: Dictionary[Vector2i, bool], layout_seed: int, grades: Dictionary[Vector2i, int] = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if depth == 1 or depth < 0:
+	if not _scatters_at_depth(zone_id, depth):
 		return out
 	var weights: Array = _weights(zone_id)
 	if weights.is_empty():
@@ -329,6 +329,10 @@ static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Diction
 	return out
 
 
+static func _scatters_at_depth(zone_id: String, depth: int) -> bool:
+	return depth >= 0 and depth != 1 and (zone_id != OlympusDepth.ZONE or depth < OlympusDepth.BLOCK_FROM_DEPTH)
+
+
 # --- The wired zones ---------------------------------------------------------------
 
 ## The props of `zone_id` at `depth` (0 the hub) for this farm. A hub uses day 0 (it is not
@@ -338,7 +342,7 @@ static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Diction
 ## seals and rockfalls are kept clear whatever their state).
 static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, layout_data: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if not zone_id in ZONES or depth == 1 or depth < 0 or depth > ZoneDepth.max_depth_of(zone_id):
+	if not zone_id in ZONES or not _scatters_at_depth(zone_id, depth) or depth > ZoneDepth.max_depth_of(zone_id):
 		return out
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
 		if depth != 0:

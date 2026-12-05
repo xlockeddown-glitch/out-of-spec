@@ -39,6 +39,11 @@ const ROOMS: Dictionary = {
 const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i(11, 6, 2, 8)]
 const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
+const BLOCK_FROM_DEPTH: int = 2
+const BLOCKS_PER_DEPTH: int = 3
+const BLOCK_SIZE: Vector2i = Vector2i(2, 2)
+const BLOCK_MARGIN: int = 1
+const BLOCK_TRIES: int = 8
 
 ## The hub: one huge hall, the stem and the landing.
 const HALL := Rect2i(1, 2, 22, 11)
@@ -102,7 +107,8 @@ static func hub_skylight_position() -> Vector3:
 
 ## Depth `depth` on `day`: { "depth", "day", "grid", "start", "rooms", "skylight" (the cell a shaft
 ## of light falls at), "finds" (Array of { "id", "kind", "cell", "room", "vein" }) }. "vein" is the
-## vein kind a mineral sample is cut from (-1 for ore). The same seed and day give the same layout.
+## vein kind a mineral sample is cut from (-1 for ore). "blocks" holds solid breakdown cell rects.
+## The same seed and day give the same layout.
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
@@ -116,13 +122,60 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 		_carve(cells, area)
 	var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
 	var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-	_carve(cells, Rect2i(8, west_y, 5, 2))
-	_carve(cells, Rect2i(11, east_y, 5, 2))
+	var connectors: Array[Rect2i] = [Rect2i(8, west_y, 5, 2), Rect2i(11, east_y, 5, 2)]
+	for connector: Rect2i in connectors:
+		_carve(cells, connector)
 	var grid: PackedStringArray = _join(cells)
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL]
 	var finds: Array = _finds(base, depth, grid, rooms, used)
+	var skylight: Vector2i = _skylight(base, grid, rooms, finds)
+	var blocks: Array[Rect2i] = []
+	if depth >= BLOCK_FROM_DEPTH:
+		var protected_areas: Array[Rect2i] = CARVES.duplicate()
+		protected_areas.append(LANDING)
+		protected_areas.append_array(connectors)
+		used.append_array([ZoneDepth.LIFT_CELL, skylight])
+		for find: Dictionary in finds:
+			used.append(find["cell"])
+		for cell: Vector2i in used:
+			protected_areas.append(Rect2i(cell, Vector2i.ONE))
+		blocks = _place_blocks(base, cells, rooms, protected_areas)
+		grid = _join(cells)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"skylight": _skylight(base, grid, rooms, finds), "finds": finds }
+			"skylight": skylight, "finds": finds, "blocks": blocks }
+
+
+static func _place_blocks(base: int, cells: Array, rooms: Array[Rect2i], protected_areas: Array[Rect2i]) -> Array[Rect2i]:
+	var candidates: Array[Rect2i] = []
+	for room: Rect2i in rooms:
+		var interior: Rect2i = room.grow(-BLOCK_MARGIN)
+		for y: int in range(interior.position.y, interior.end.y - BLOCK_SIZE.y + 1):
+			for x: int in range(interior.position.x, interior.end.x - BLOCK_SIZE.x + 1):
+				var block := Rect2i(Vector2i(x, y), BLOCK_SIZE)
+				var margin: Rect2i = block.grow(BLOCK_MARGIN)
+				if not protected_areas.any(func(area: Rect2i) -> bool: return margin.intersects(area)):
+					candidates.append(block)
+	var floor_count: int = 0
+	for row: Array in cells:
+		floor_count += row.count(".")
+	var blocks: Array[Rect2i] = []
+	for slot: int in BLOCKS_PER_DEPTH:
+		for attempt: int in BLOCK_TRIES:
+			if candidates.is_empty():
+				return blocks
+			var index: int = ZoneDepth.draw(base, 500 + slot * BLOCK_TRIES + attempt, candidates.size())
+			var block: Rect2i = candidates.pop_at(index)
+			_carve(cells, block, "#")
+			var reached: Array[Vector2i] = ZoneDepth._flood(cells, ZoneDepth.START_CELL, [])
+			var remaining: int = floor_count - block.get_area()
+			if reached.size() == remaining and ZoneDepth.UP_CELL in reached:
+				blocks.append(block)
+				floor_count = remaining
+				var margin: Rect2i = block.grow(BLOCK_MARGIN)
+				candidates = candidates.filter(func(other: Rect2i) -> bool: return not margin.intersects(other))
+				break
+			_carve(cells, block)
+	return blocks
 
 
 ## The cell of the skylight: a floor cell of one of the halls that holds no find.
@@ -314,11 +367,11 @@ static func _blank_cells() -> Array:
 	return cells
 
 
-static func _carve(cells: Array, area: Rect2i) -> void:
+static func _carve(cells: Array, area: Rect2i, tile: String = ".") -> void:
 	for y: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			if y >= 0 and y < ZoneDepth.HEIGHT and x >= 0 and x < ZoneDepth.WIDTH:
-				cells[y][x] = "."
+				cells[y][x] = tile
 
 
 static func _join(cells: Array) -> PackedStringArray:

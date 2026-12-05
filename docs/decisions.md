@@ -2,6 +2,13 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Olympus breakdown blocks (slice 111)
+
+- Olympus halls gain up to 3 breakdown blocks per depth starting at depth 2 [PLACEHOLDER]. Each is 2×2 cells on the 24×22 grid of 3 m cells (6×6 m), with a 4.5 m main slab [PLACEHOLDER]. A 1-cell floor margin [PLACEHOLDER] separates each footprint from the hall edge, other blocks, finds, skylight, START/UP/HATCH/LIFT, and the trunk, landing and both connector carves.
+- Finds and skylight are picked on the original floor first. Find IDs, cells, kinds and veins are unchanged. Blocks use the integer seed/depth/day stream with tags 500–523 and up to 8 distinct candidate tries per block [PLACEHOLDER]. The flood from START must reach UP, all finds, the skylight and every remaining floor cell. A slot can be skipped if no candidate passes.
+- [ASSUMPTION] The large blocks collide, as proposed in slice 93. Their solid grid cells provide player and rover collision and drive the host's footprint checks. The host's existing save-load check re-parks an overlapping rover at START. Saved markers are kept. The slabs replace small breakdown scatter from depth 2 down, while depth 1 and the hub keep their existing behavior.
+- `CoopSession.PROTOCOL` moves from 88 to 89 because both peers derive the new collision layout from the seed.
+
 ## 2026-12-05 — ZoneScatter 2: moons and far sites (slice 96)
 
 - `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now covers `phobos`, `deimos`, `valles_marineris`, and `olympus_caves` in `ZONES`, `zone_props`, `zone_keep_clear`, and `_plain_layout`. All props are non-colliding `MultiMeshInstance3D` decoration; nothing is saved or synced, and `CoopSession.PROTOCOL` stays at 88.

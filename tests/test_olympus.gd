@@ -100,7 +100,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_commands_are_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_olympus" in FarmCommands.ACTIONS or not &"place_marker" in FarmCommands.ACTIONS:
 		return "move_rover_olympus or place_marker is not a farm command."
-	return "" if SessionScript.PROTOCOL == 88 else "The protocol is %d, not 88." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 89 else "The protocol is %d, not 89." % SessionScript.PROTOCOL
 
 
 # --- The depths ----------------------------------------------------------------------
@@ -148,6 +148,196 @@ func test_every_find_the_skylight_and_the_start_are_reachable_every_day() -> Str
 			if reach.size() != floor_cells:
 				return "Day %d depth %d: only %d of %d floor cells reach the start (a room is sealed)." % [day, depth, reach.size(), floor_cells]
 	return ""
+
+
+func test_depth_two_breakdown_blocks_keep_the_floor_connected() -> String:
+	for seed_value: int in 50:
+		for day: int in 4:
+			var shallow: Dictionary = OlympusDepth.layout(seed_value, 1, day)
+			if not (shallow["blocks"] as Array).is_empty():
+				return "Depth 1 has breakdown blocks."
+			var deeper: Dictionary = OlympusDepth.layout(seed_value, 2, day)
+			var fixture: String = "Seed %d day %d" % [seed_value, day]
+			var problem: String = _check_breakdown_layout(seed_value, day, deeper)
+			if problem != "":
+				return "%s: %s" % [fixture, problem]
+	return ""
+
+
+func _check_breakdown_layout(seed_value: int, day: int, data: Dictionary) -> String:
+	var blocks: Array[Rect2i] = data["blocks"]
+	if blocks.is_empty() or blocks.size() > OlympusDepth.BLOCKS_PER_DEPTH:
+		return "Unexpected block count %d." % blocks.size()
+	if blocks != OlympusDepth.layout(seed_value, 2, day)["blocks"]:
+		return "Block placement changed on rebuild."
+
+	# Rebuild the pre-block floor and run the original find and skylight picks on it.
+	var base: int = ZoneDepth.stream(seed_value, ZONE, 2, day)
+	var rooms: Array[Rect2i] = data["rooms"]
+	var protected_areas: Array[Rect2i] = OlympusDepth.CARVES.duplicate()
+	protected_areas.append(OlympusDepth.LANDING)
+	protected_areas.append(Rect2i(8, 9 + ZoneDepth.draw(base, 30, 2), 5, 2))
+	protected_areas.append(Rect2i(11, 9 + ZoneDepth.draw(base, 31, 2), 5, 2))
+	var cells: Array = OlympusDepth._blank_cells()
+	for room: Rect2i in rooms:
+		OlympusDepth._carve(cells, room)
+	for area: Rect2i in protected_areas:
+		OlympusDepth._carve(cells, area)
+	var original: PackedStringArray = OlympusDepth._join(cells)
+	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL]
+	var old_finds: Array = OlympusDepth._finds(base, 2, original, rooms, used)
+	var skylight: Vector2i = data["skylight"]
+	if data["finds"] != old_finds or skylight != OlympusDepth._skylight(base, original, rooms, old_finds):
+		return "A find or skylight changed from the pre-block layout."
+
+	var reachable: Array[Vector2i] = ZoneDepth.reachable(data["grid"], ZoneDepth.START_CELL)
+	var destinations: Array[Vector2i] = [ZoneDepth.UP_CELL, skylight]
+	for find: Dictionary in old_finds:
+		destinations.append(find["cell"])
+	for cell: Vector2i in destinations:
+		if cell not in reachable:
+			return "Breakdown blocks cut off %s." % cell
+	used.append_array(destinations)
+	used.append(ZoneDepth.LIFT_CELL)
+	for cell: Vector2i in used:
+		protected_areas.append(Rect2i(cell, Vector2i.ONE))
+
+	var grid: PackedStringArray = data["grid"]
+	for block: Rect2i in blocks:
+		var margin: Rect2i = block.grow(1)
+		if block.size != Vector2i(2, 2) or not rooms.any(func(room: Rect2i) -> bool: return room.encloses(margin)):
+			return "Invalid block footprint or hall clearance at %s." % block
+		if protected_areas.any(func(area: Rect2i) -> bool: return area.intersects(margin)):
+			return "Block margin overlaps a protected area at %s." % block
+		for y: int in range(margin.position.y, margin.end.y):
+			for x: int in range(margin.position.x, margin.end.x):
+				var expected: String = "#" if block.has_point(Vector2i(x, y)) else "."
+				if grid[y][x] != expected:
+					return "Wrong grid tile at %s for block %s." % [Vector2i(x, y), block]
+		var parked := Transform3D(Basis.IDENTITY, TunnelRock.at_in(grid, block.position))
+		if TunnelRock.holds_body_in(grid, parked):
+			return "The host accepts a rover parked on block %s." % block
+		OlympusDepth._carve(cells, block, "#")
+	if OlympusDepth._join(cells) != grid:
+		return "The grid changed outside the breakdown blocks."
+	var floor_count: int = 0
+	for row: String in grid:
+		floor_count += row.count(".")
+	return "" if reachable.size() == floor_count else "Some floor cells are cut off."
+
+
+func test_loading_a_rover_on_a_new_block_reparks_it_and_keeps_the_marker() -> String:
+	return _at(3.0, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			gs.free()
+			return "The rover did not go in."
+		var day: int = GameClock.get_day_index()
+		var data: Dictionary = OlympusDepth.layout(SEED, 2, day)
+		var blocks: Array[Rect2i] = data["blocks"]
+		if blocks.is_empty():
+			gs.free()
+			return "The fixture has no breakdown block."
+		var cell: Vector2i = blocks[0].position
+		gs.rover_depth = 2
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], cell))
+		gs.olympus_markers = OlympusDepth.with_marker({}, HOST, 2, day, cell)
+		var saved: Dictionary = gs.farm_to_dict()
+		var loaded: GameStateScript = _state()
+		var problem: String = loaded.farm_from_dict(saved)
+		if problem == "" and (loaded.rover_depth != 2 or loaded.parked_rover_transform(gs.TUNNEL_ROVER) != ZoneDepth.start_transform()):
+			problem = "The rover did not move from the new block to the depth start."
+		if problem == "" and loaded.olympus_markers != gs.olympus_markers:
+			problem = "Loading removed the marker on the block."
+		loaded.free()
+		gs.free()
+		return problem)
+
+
+func test_the_depth_two_scene_builds_one_breakdown_block_per_layout_block_with_grid_collision() -> String:
+	var day: int = GameClock.get_day_index()
+	var data: Dictionary = OlympusDepth.layout(SEED, 2, day)
+	var blocks: Array[Rect2i] = data["blocks"]
+	if blocks.is_empty():
+		return "The fixture has no breakdown block."
+	var held: Dictionary = {
+		"rover_zone": GameState.rover_zone,
+		"rover_depth": GameState.rover_depth,
+		"rover_lent": GameState.rover_lent,
+		"world_seed": GameState.world_seed,
+		"cold_since": GameState.cold_since.duplicate(true),
+		"olympus_markers": GameState.olympus_markers.duplicate(true),
+		"local_zone": ZoneDepth.local_zone,
+		"local_depth": ZoneDepth.local_depth,
+		"local_layout": ZoneDepth.local_layout.duplicate(true),
+		"arrive_pending": ZoneDepth.arrive_pending,
+	}
+	GameState.world_seed = SEED
+	GameState.rover_zone = ZONE
+	GameState.rover_depth = 2
+	GameState.rover_lent = true
+	# A marker on a newly blocked cell: drawing it must not fail.
+	GameState.olympus_markers = OlympusDepth.with_marker({}, GameState.local_player_id, 2, day, blocks[0].position)
+	var packed: PackedScene = load("res://scenes/olympus_caves.tscn") as PackedScene
+	var hub: OlympusHub = packed.instantiate() as OlympusHub
+	var tree_root: Window = (Engine.get_main_loop() as SceneTree).root
+	tree_root.add_child(hub)
+	var problem: String = ""
+	var world: Node3D = hub.get_node_or_null("WorldView/WorldViewport/World") as Node3D
+	var rock: Node3D = null if world == null else world.get_node_or_null("Rock") as Node3D
+	var wall_mesh: MultiMeshInstance3D = null if rock == null else rock.get_node_or_null("Blocks") as MultiMeshInstance3D
+	if world == null or rock == null or wall_mesh == null or hub._decor == null or hub._beacons == null:
+		problem = "The depth 2 scene did not build its world, rock, decor or beacons."
+	elif ZoneDepth.local_depth != 2 or ZoneDepth.local_layout["blocks"] != blocks:
+		problem = "The scene did not follow the depth 2 layout."
+	else:
+		var placed: int = 0
+		var bodies: int = 0
+		for child: Node in hub._decor.get_children():
+			if String(child.name).begins_with("BreakdownBlock"):
+				placed += 1
+				if child.get_node_or_null("BlockBody") != null:
+					bodies += 1
+		var half: float = TunnelRock.CELL_M * 0.5
+		for block: Rect2i in blocks:
+			for y: int in range(block.position.y, block.end.y):
+				for x: int in range(block.position.x, block.end.x):
+					var centre: Vector3 = TunnelRock.at(Vector2i(x, y))
+					var solid: bool = false
+					for body: Node in rock.get_children():
+						var shape: CollisionShape3D = null if not body is StaticBody3D else body.get_child(0) as CollisionShape3D
+						var box: BoxShape3D = null if shape == null else shape.shape as BoxShape3D
+						if String(body.name).begins_with("Rock") and box != null:
+							var at: Vector3 = (body as StaticBody3D).position
+							if absf(at.x - centre.x) <= box.size.x * 0.5 + 0.01 and absf(at.z - centre.z) <= box.size.z * 0.5 + 0.01:
+								solid = true
+								break
+					if not solid:
+						problem = "No Rock collider covers block cell %s." % Vector2i(x, y)
+					var mm: MultiMesh = wall_mesh.multimesh
+					for i: int in mm.instance_count:
+						var origin: Vector3 = mm.get_instance_transform(i).origin
+						if absf(origin.x - centre.x) < half - 0.01 and absf(origin.z - centre.z) < half - 0.01:
+							problem = "A wall mesh is drawn on block cell %s." % Vector2i(x, y)
+							break
+		if problem == "" and (placed != blocks.size() or bodies != 0):
+			problem = "Expected %d grid-aligned BreakdownBlock nodes without a BlockBody, got %d with %d bodies." % [blocks.size(), placed, bodies]
+		elif problem == "" and hub._beacons.get_child_count() != 1:
+			problem = "The marker on a block cell was not drawn (%d beacons)." % hub._beacons.get_child_count()
+	if hub.get_parent() != null:
+		hub.get_parent().remove_child(hub)
+	hub.free()
+	GameState.rover_zone = str(held["rover_zone"])
+	GameState.rover_depth = int(held["rover_depth"])
+	GameState.rover_lent = bool(held["rover_lent"])
+	GameState.world_seed = int(held["world_seed"])
+	GameState.cold_since = (held["cold_since"] as Dictionary).duplicate(true)
+	GameState.olympus_markers = (held["olympus_markers"] as Dictionary).duplicate(true)
+	ZoneDepth.local_zone = str(held["local_zone"])
+	ZoneDepth.local_depth = int(held["local_depth"])
+	ZoneDepth.local_layout = (held["local_layout"] as Dictionary).duplicate(true)
+	ZoneDepth.arrive_pending = bool(held["arrive_pending"])
+	return problem
 
 
 func test_a_find_is_taken_host_run_once_a_day_and_only_by_a_player_in_the_zone() -> String:
