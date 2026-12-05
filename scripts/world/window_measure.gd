@@ -79,6 +79,7 @@ static func summary(frame_us: PackedInt64Array) -> Dictionary:
 		total_us += float(us)
 	var mid: int = n >> 1
 	var median_us: float = float(sorted[mid]) if (n & 1) == 1 else float(sorted[mid - 1] + sorted[mid]) * 0.5
+	@warning_ignore("integer_division")
 	var p95_idx: int = clampi((95 * n + 99) / 100 - 1, 0, n - 1)
 	return {
 		"median_ms": median_us / 1000.0,

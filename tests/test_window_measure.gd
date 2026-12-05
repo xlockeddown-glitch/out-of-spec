@@ -244,10 +244,14 @@ func test_set_scatter_visible_nested_two_matches_and_non_node3d() -> String:
 	var inner: Node3D = _named_node3d(holder, "Inner")
 	var deep: Node3D = _named_node3d(inner, "SurfaceScatter")
 	var top: Node3D = _named_node3d(root, "SurfaceScatter")
+	var other: Node3D = _named_node3d(root, "Other")
+	# Under its own parent, so add_child keeps the name (a clashing sibling is renamed).
 	var plain: Node = Node.new()
 	plain.name = "SurfaceScatter"
-	root.add_child(plain)
-	var other: Node3D = _named_node3d(root, "Other")
+	other.add_child(plain)
+	if plain.name != &"SurfaceScatter":
+		root.free()
+		return "test setup: the plain Node did not keep the name SurfaceScatter"
 
 	var changed: int = WindowMeasure.set_scatter_visible(root, false)
 	var ok: bool = changed == 2 and not deep.visible and not top.visible

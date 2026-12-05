@@ -14,8 +14,20 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## Set once the farm is in the tree, so a failure can take it out before quitting.
+var _farm: Node = null
+
+
 func _fail(message: String) -> void:
 	printerr("measure_windowed: " + message)
+	# Never quit with the farm open: SaveGame saves on close while farm_open is true.
+	var save_game: Node = root.get_node_or_null("SaveGame")
+	if save_game != null:
+		save_game.set(&"farm_open", false)
+	if _farm != null and is_instance_valid(_farm):
+		root.remove_child(_farm)
+		_farm.free()
+		_farm = null
 	quit(1)
 
 
@@ -92,6 +104,7 @@ func _run() -> void:
 		_fail("could not instantiate main_farm.tscn")
 		return
 	root.add_child(farm)
+	_farm = farm
 	if _farm_open_state(save_game) != 0:
 		_fail("SaveGame.farm_open is not false after adding the farm; refusing to measure (could autosave).")
 		return
@@ -179,13 +192,15 @@ func _run() -> void:
 		var on_ms: float = (float(on_stats["median_ms"]) + float(on2_stats["median_ms"])) * 0.5
 		var off_ms: float = float(off_stats["median_ms"])
 		var noise_ms: float = absf(float(on_stats["median_ms"]) - float(on2_stats["median_ms"]))
+		var noise_draws: float = absf(float(on_stats["draw_calls"]) - float(on2_stats["draw_calls"]))
 		var delta_draws: float = (float(on_stats["draw_calls"]) + float(on2_stats["draw_calls"])) * 0.5 - float(off_stats["draw_calls"])
 		var delta_world: float = (float(on_stats["world_draw_calls"]) + float(on2_stats["world_draw_calls"])) * 0.5 - float(off_stats["world_draw_calls"])
 		var delta_ms: float = on_ms - off_ms
-		print("DELTA %-14s  draw %+.1f (world %+.1f)  median %+.2f ms  noise ±%.2f ms" % [
+		print("DELTA %-14s  draw %+.1f (world %+.1f, noise ±%.1f)  median %+.3f ms  noise ±%.3f ms" % [
 			spot_name,
 			delta_draws,
 			delta_world,
+			noise_draws,
 			delta_ms,
 			noise_ms,
 		])
@@ -198,7 +213,15 @@ func _run() -> void:
 		sum_delta_world_draws += delta_world
 
 	var count: float = float(maxi(spots.size(), 1))
-	print("TOTAL mean over %d spots: on %.2f ms  off %.2f ms  delta %+.2f ms  noise ±%.2f ms  draw %+.1f (world %+.1f)" % [
+	# Frames locked to the display refresh make ms deltas meaningless (both states fit one interval).
+	var refresh_hz: float = DisplayServer.screen_get_refresh_rate()
+	if refresh_hz > 0.0:
+		var interval_ms: float = 1000.0 / refresh_hz
+		var on_mean: float = sum_on_ms / count
+		var multiple: float = on_mean / interval_ms
+		if multiple > 0.5 and absf(multiple - roundf(multiple)) < 0.02:
+			print("WARNING frame time %.2f ms is a multiple of the %.1f Hz refresh interval; looks refresh-locked, ms deltas invalid" % [on_mean, refresh_hz])
+	print("TOTAL mean over %d spots: on %.3f ms  off %.3f ms  delta %+.3f ms  noise ±%.3f ms  draw %+.1f (world %+.1f)" % [
 		spots.size(),
 		sum_on_ms / count,
 		sum_off_ms / count,
