@@ -15,10 +15,10 @@ The process (asking Ryan multiple-choice questions with a write-in, asking 2 to 
 - **Player-facing text follows NIST SP 811.** See [`docs/sp811.md`](docs/sp811.md). In GDScript, format numbers with `SP811`.
 - **Palette:** teal `#38E1C6` in tolerance, amber `#F5A623` guard band, red `#FF5A5F` only when something is truly out of tolerance, shadow `#1D222B`. Red is earned, and the semantic colors are the only glow colors (never plain paint). See [Status palette](docs/canon.md#status-palette) and [Voxel global rules](docs/art/voxel_models.md#global-rules).
 - **Stay in scope.** One PR does one job. Write follow-ups down as open questions or follow-up PRs instead of folding them in.
-- **Keep it co-op ready.** Online co-op for 2 to 4 players is planned after milestone 5 ([decision](docs/decisions.md#2026-11-22-co-op-is-the-goal-build-so-it-can-be-added)). Until then:
+- **Keep it co-op safe.** Online co-op for 2 to 4 players is in: host or join from the title screen or F7 ([decision](docs/decisions.md#2026-11-22-co-op-is-the-goal-build-so-it-can-be-added)). Shared-state rules still apply:
   - Keep shared game state in the autoloads (`GameState`, `GameClock`) as plain data (numbers, strings, arrays, dictionaries, ids), never node references, so it can be saved and sent to a joining player. View-only state (camera, open menus, animation) stays local.
-  - Change shared state only through `GameState` functions, so a host can later run them for every player. Pass ids and plain values, not nodes or objects. UI and input call those functions and react to signals; they never write state fields directly.
-  - Don't assume there is one player. Anything that belongs to a person (position, held item, skills) should be easy to key by a player id later. Credits stay one farm wallet, but rovers become a list (the farm can buy more), so key rover state by a rover id (as `GameState.rover_transforms` does) and don't add more single-rover state like `steering`; see Ryan's answers in the decision.
+  - Change shared state only through `GameState` functions, so the host can run them for every player. Pass ids and plain values, not nodes or objects. UI and input call those functions and react to signals; they never write state fields directly.
+  - Don't assume there is one player. Anything that belongs to a person (position, held item, skills) should be keyed by a player id. Credits stay one farm wallet, but rovers become a list (the farm can buy more), so key rover state by a rover id (as `GameState.rover_transforms` does) and don't add more single-rover state like `steering`; see Ryan's answers in the decision.
   - Keep randomness in seeded `RandomNumberGenerator`s owned by the simulation, never the global `randf()`, `shuffle()` or `pick_random()`. Use `GameState.rng` (seeded from `GameState.world_seed`) or give the object its own generator reseeded from the world seed, as `DriftingSensor.reseed()` does.
   - Drive the simulation from `GameClock` (`time_advanced`, `day_started`), not `_process` delta.
   - Calibration records name a player by `GameState.local_player_id`; `GameState.performer_name()` gives the name to show. `DriftingSensor` state saves with `to_dict()`/`apply_dict()` (all of it: `GameState.sensors_to_dict()`).
@@ -145,9 +145,18 @@ godot --headless --export-release "Windows Desktop"
 
 Run `build/OutOfSpec.exe`. The Windows x86_64 preset embeds the game pack and includes the runtime JSON tables. For the [18-minute playtest](docs/playtest.md), use `--export-debug` in place of `--export-release` to enable the F9 morning skip. Both commands write to the same output path.
 
-## Vertical slice plan
+## Where it is
+
+Weeks 1–4 of the first vertical slice are in, and so are the five calibration milestones in the [equipment spec's build order](docs/design/equipment_skills_robots.md#5-build-order-milestone-prs-decided):
 
 1. Week 1: greybox rover, field-phone HUD, LOS-based uplink lag, steering drift, tilling
 2. Week 2: one terrarium, sensor drift, bench zeroing, silk harvest
 3. Week 3: day clock, morning dispatches, drop-pod, first audit
 4. Week 4: MagicaVoxel models, lighting, one colonist
+5. M1 Calibration core (sensor registry, Tier 0 standards, TUR)
+6. M2 OIRM and traceability (certificates, courier, recall)
+7. M3 Equipment tiers and new sensors (Tier 1 through 3, including Kestrel)
+8. M4 Skills (XP and levels)
+9. M5 Utility robots (Trellis: build, job cards, calibrate, collect spool)
+
+Later work now in, in short: host-or-join co-op, an upgradeable lab, paid calibration jobs, credibility and OIRM contracts, crops sold to Lin, zones away from the farm (lava tubes, the aquifer, the colony mine, ice caves, Phobos and Deimos, Valles, Olympus, the polar caps, the belt and the outer moons), the Larder on Phobos, and the Loom.
