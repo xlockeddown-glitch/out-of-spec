@@ -2,6 +2,13 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Slice 104: ZoneScatter 3, Polar Caps
+
+- `ZoneScatter` ([scripts/world/zone_scatter.gd](../scripts/world/zone_scatter.gd)) now wires `polar_caps` (`PolarDepth.ZONE`) in `ZONES`, `zone_keep_clear`, and `_plain_layout`, and `PolarHub._build_zone()` calls `_add_scatter()`. Depth 1 stays clear (`_scatters_at_depth` keeps depth 1 empty; `PolarDepth.MAX_DEPTH` is 1, so only the hub scatters). `CoopSession.PROTOCOL` stays at 91; no collision, no `Light3D`, no saved state, and no RPCs.
+- **Density [ASSUMPTION] / [PLACEHOLDER]:** Copied `ice_caves`'s `grade: 2` and `deeper: -1` with clutter `ice_column` (2), `ice_block` (2), and `frozen_probe` (1), plus two new voxel-model kinds: `polar_ice_spire` (weight 2, recipe `Vector3i(11, 20, 11)` sixteenths, `Shape.CYLINDER` fallback) and `polar_frost_drift` (weight 1, recipe `Vector3i(18, 8, 11)` sixteenths, `Shape.PRISM` fallback).
+- **Model rendering:** `ZoneScatter._model_mesh` caches the first valid `Mesh` from each GLB scene (`res://assets/voxels/polar_ice_spire.glb`, `res://assets/voxels/polar_frost_drift.glb`) per kind in `_model_meshes`, scales its AABB to the recipe size in `_drawing`, and falls back to the recipe primitive if the GLB cannot be loaded.
+- **Keep-clear [PLACEHOLDER]:** Hub keeps `ZoneDepth.START_CELL`, `ZoneDepth.UP_CELL`, `BEACON_CELL`, `HUB_HATCH_CELL` (+ `Vector2i.DOWN`), `PolarDepth.SIGN_CELL`, `PolarDepth.CENTRE_CELL`, and `Camp.CELLS` (if present) clear with `MARGIN = 1`, plus `PolarHub.SPIRES`, `PolarHub.LAYERS`, and the hatch snow drift (`hatch + (2.4, 0, 1.0)` m) as plain cells. Depth keep-clear also reserves each room's `position`, `Vector2i(9, 17)`, and `PolarDepth.LANDING`.
+
 ## 2026-12-05 — Olympus breakdown blocks (slice 111)
 
 - Olympus halls gain up to 3 breakdown blocks per depth starting at depth 2 [PLACEHOLDER]. Each is 2×2 cells on the 24×22 grid of 3 m cells (6×6 m), with a 4.5 m main slab [PLACEHOLDER]. A 1-cell floor margin [PLACEHOLDER] separates each footprint from the hall edge, other blocks, finds, skylight, START/UP/HATCH/LIFT, and the trunk, landing and both connector carves.
@@ -3484,3 +3491,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - [PLACEHOLDER] Four pale equipment pads alternate sides of the relay road in the Lab Quarter, about 6 m off its center line. The `lab_quarter_pad.glb` model uses 0.1 m voxels and doubles in width and depth for a 4.8 m square. Each far corner carries a `lab_quarter_antenna.glb` model at 1.5 times its original scale for 5.4 m of height.
 - The pieces are visual only. Dig and stone hide them at their fixed seats. SurfaceScatter keeps small props clear of their footprints. BigScatter placement is unchanged and co-op protocol stays 91.
+
+## Slice 104: ZoneScatter 3, Polar Caps
+
+- [ASSUMPTION] Polar Caps borrows the Ice Caves density grade (2), deeper adjustment (-1), and ice column, ice block and frozen probe weights (2, 2 and 1). Scatter appears in the hub. Depth 1 follows the shared clear-depth rule.
+- [PLACEHOLDER] The voxel ice spire has weight 2 and measures 11 × 20 × 11 sixteenths of a metre. The frost drift has weight 1 and measures 18 × 8 × 11 sixteenths. These sizes approximate the authored voxel proportions.

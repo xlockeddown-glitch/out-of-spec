@@ -26,7 +26,7 @@ extends RefCounted
 ##       "turn": int (of TURN_STEPS), "yaw": float, "scale_parts": int (16ths), "scale": float,
 ##       "grade": int }. A prop's footprint stays inside its own cell.
 ##   build_scatter(parent, props, grid_size = GRID_SIZE, cell_m = CELL_M) -> Node3D
-##       A "ZoneScatter" Node3D with one MultiMeshInstance3D per kind (primitive meshes),
+##       A "ZoneScatter" Node3D with one MultiMeshInstance3D per kind,
 ##       added to `parent` when it is not null. No CollisionObject3D, body or shape.
 ##   world_position(prop, grid_size, cell_m) -> Vector3 (as TunnelRock.at_in)
 ##   transform_of(prop, grid_size, cell_m) -> Transform3D
@@ -36,15 +36,16 @@ extends RefCounted
 ##   with_margin(cells, margin = MARGIN) -> Dictionary[Vector2i, bool]
 ##   chance_for(zone_id, depth, grade) -> int (out of 256)
 ##   signature(props) -> int
-## The four underground zones (this slice):
+## Zone integration:
 ##   zone_props(zone_id, depth, world_seed, day, layout_data = {}) -> Array[Dictionary]
 ##   zone_keep_clear(zone_id, depth, layout_data, world_seed, day) -> Dictionary[Vector2i, bool]
 ## zone_props answers [] for any zone not in ZONES.
 
-## The zones wired in ZoneScatter (slice 93: four underground; slice 96: moons & far sites).
+## The zones wired in ZoneScatter (slice 93: four underground; slice 96: moons & far sites;
+## slice 104: Polar Caps).
 const ZONES: Array[String] = [
 	"lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves",
-	"phobos", "deimos", "valles_marineris", "olympus_caves",
+	"phobos", "deimos", "valles_marineris", "olympus_caves", PolarDepth.ZONE,
 ]
 ## The depth grid every underground/far zone uses (ZoneDepth.WIDTH by ZoneDepth.HEIGHT, TunnelRock.CELL_M).
 const GRID_SIZE := Vector2i(24, 22)
@@ -74,7 +75,7 @@ const WATER: String = "w"
 ## The tunnels scene's beacon mast (it has a body) stands here at every depth and hub.
 const BEACON_CELL := Vector2i(10, 19)
 ## Every hub's way down (ZoneDepth.DESCENT_CELL and each zone's HATCH_CELL).
-const HUB_HATCH_CELL := Vector2i(8, 16)
+const HUB_HATCH_CELL := ZoneDepth.DESCENT_CELL
 ## The Lava hub's pool hollow (TunnelRock.POOL), where the Sentinel lives.
 const LAVA_POOL_CELLS: Array[Vector2i] = [
 	Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
@@ -113,7 +114,7 @@ const _SALT: int = 0x5CA77E93
 enum Shape { BOX, PRISM, CYLINDER, PIPE }
 
 ## Recipes: shape, size in sixteenths of a metre (x, height, z; a PIPE lies along x with
-## height as its thickness), and tint [PLACEHOLDER]. The moon kinds are here for slice 96.
+## height as its thickness), tint [PLACEHOLDER], and optional model path.
 const RECIPES: Dictionary[StringName, Array] = {
 	&"breakdown_rubble": [Shape.PRISM, Vector3i(10, 6, 8), Color(0.22, 0.23, 0.26)],
 	&"lava_drip": [Shape.CYLINDER, Vector3i(4, 9, 4), Color(0.30, 0.16, 0.12)],
@@ -136,7 +137,12 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"talus": [Shape.PRISM, Vector3i(12, 6, 10), Color(0.58, 0.40, 0.28)],
 	&"fallen_layer": [Shape.BOX, Vector3i(16, 4, 10), Color(0.68, 0.48, 0.36)],
 	&"breakdown_block": [Shape.BOX, Vector3i(22, 14, 18), Color(0.24, 0.20, 0.19)],
+	&"polar_ice_spire": [Shape.CYLINDER, Vector3i(11, 20, 11), Color(0.78, 0.90, 0.96), "res://assets/voxels/polar_ice_spire.glb"],
+	&"polar_frost_drift": [Shape.PRISM, Vector3i(18, 8, 11), Color(0.88, 0.94, 0.98), "res://assets/voxels/polar_frost_drift.glb"],
 }
+
+## Model kind -> imported mesh, or null if the primitive fallback is needed.
+static var _model_meshes: Dictionary[StringName, Mesh] = {}
 
 ## Zone id -> [[kind, running weight end], ...] for the kinds that have a recipe.
 static var _weights_by_zone: Dictionary = {}
@@ -232,16 +238,16 @@ static func _prop(base: int, cell: Vector2i, index: int, grade: int, weights: Ar
 
 
 ## Half the widest the kind's footprint can be at any turn, in sixteenths of a metre
-## (rounded up): half the width plus depth for a box, half the diameter for a cylinder.
+## (rounded up): half the sum of width and depth for boxes and models, or half the
+## diameter for a primitive cylinder.
 static func half_ticks(kind: StringName, scale_parts: int) -> int:
 	var recipe: Array = RECIPES[kind]
 	var size: Vector3i = recipe[1]
 	var span: int = size.x + size.z
-	match int(recipe[0]):
-		Shape.CYLINDER:
-			span = size.x
-		Shape.PIPE:
-			span = size.x + size.y
+	if recipe.size() == 3 and int(recipe[0]) == Shape.CYLINDER:
+		span = size.x
+	elif int(recipe[0]) == Shape.PIPE:
+		span = size.x + size.y
 	return (span * scale_parts + 31) >> 5
 
 
@@ -330,6 +336,7 @@ static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Diction
 
 
 static func _scatters_at_depth(zone_id: String, depth: int) -> bool:
+	# Depth 1 never gets scatter. Polar Caps currently ends at depth 1, leaving only its hub.
 	return depth >= 0 and depth != 1 and (zone_id != OlympusDepth.ZONE or depth < OlympusDepth.BLOCK_FROM_DEPTH)
 
 
@@ -475,6 +482,17 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			fixtures.append(IceDepth.SIGN_CELL)
 			fixtures.append(IceDepth.POD_CELL)
 			plain.append_array(ICE_HUB_DECOR)
+		elif zone_id == PolarDepth.ZONE:
+			# The common start cell covers the scene and farm arrival at (-1.5, 0.05, 22.5).
+			# The common hatch and its walk-up cell cover arrival from below.
+			fixtures.append(PolarDepth.SIGN_CELL)
+			fixtures.append(PolarDepth.CENTRE_CELL)
+			for entry: Array in PolarHub.SPIRES:
+				plain.append(entry[0])
+			for entry: Array in PolarHub.LAYERS:
+				plain.append(entry[0])
+			var drift_at: Vector3 = PolarDepth.hatch_position() + Vector3(2.4, 0.0, 1.0)
+			plain.append(AquiferDepth.cell_in(PolarDepth.hub_grid(), drift_at))
 		elif zone_id == VallesDepth.ZONE:
 			fixtures.append(VallesDepth.SIGN_CELL)
 			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
@@ -533,6 +551,14 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)
+		elif zone_id == PolarDepth.ZONE:
+			for room: Rect2i in layout_data.get("rooms", []):
+				plain.append(room.position)
+			plain.append(Vector2i(9, 17))
+			var landing: Rect2i = PolarDepth.LANDING
+			for y: int in range(landing.position.y, landing.end.y):
+				for x: int in range(landing.position.x, landing.end.x):
+					plain.append(Vector2i(x, y))
 		elif zone_id == OlympusDepth.ZONE:
 			var sky: Variant = layout_data.get("skylight")
 			if sky is Vector2i:
@@ -573,6 +599,8 @@ static func _plain_layout(zone_id: String, depth: int, world_seed: int, day: int
 		return VallesDepth.layout(world_seed, depth, day)
 	if zone_id == OlympusDepth.ZONE:
 		return OlympusDepth.layout(world_seed, depth, day)
+	if zone_id == PolarDepth.ZONE:
+		return PolarDepth.layout(world_seed, depth, day)
 	return {}
 
 
@@ -622,16 +650,44 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
-	multi.mesh = _mesh(recipe, material)
+	var model: Mesh = _model_mesh(kind, recipe[3]) if recipe.size() > 3 else null
+	var fit := Transform3D.IDENTITY
+	if model == null:
+		multi.mesh = _mesh(recipe, material)
+	else:
+		multi.mesh = model
+		var bounds: AABB = model.get_aabb()
+		var size: Vector3 = Vector3(recipe[1]) / PARTS
+		var scale_to_size: Vector3 = size / bounds.size
+		fit = Transform3D(Basis.from_scale(scale_to_size), -bounds.get_center() * scale_to_size)
 	multi.instance_count = list.size()
 	for i: int in list.size():
-		multi.set_instance_transform(i, transform_of(list[i], grid_size, cell_m))
-		multi.set_instance_color(i, tint)
+		multi.set_instance_transform(i, transform_of(list[i], grid_size, cell_m) * fit)
+		multi.set_instance_color(i, tint if model == null else Color.WHITE)
 	var drawing := MultiMeshInstance3D.new()
 	drawing.name = kind
 	drawing.multimesh = multi
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return drawing
+
+
+static func _model_mesh(kind: StringName, path: String) -> Mesh:
+	if not _model_meshes.has(kind):
+		var mesh: Mesh
+		if ResourceLoader.exists(path, "PackedScene"):
+			var model := load(path) as PackedScene
+			if model != null:
+				var scene: Node = model.instantiate()
+				if scene != null:
+					for instance: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+						if instance.mesh != null:
+							var size: Vector3 = instance.mesh.get_aabb().size
+							if size.x > 0.0 and size.y > 0.0 and size.z > 0.0:
+								mesh = instance.mesh
+							break
+					scene.free()
+		_model_meshes[kind] = mesh
+	return _model_meshes[kind]
 
 
 static func _mesh(recipe: Array, material: Material) -> Mesh:

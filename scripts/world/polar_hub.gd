@@ -54,6 +54,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch()
 		_draw_sign()
 		_build_hub_decor()
+	_add_scatter()
 
 
 ## The spiral's dressing: ice spires in the troughs, two stacks of layered ice, the core rack at
