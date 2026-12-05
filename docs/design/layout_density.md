@@ -119,4 +119,6 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 
 Open bands between biomes in the outer ring (grade 1 within 5 m of a boundary): built in slice 107.
 
+Packed Basalt patches beyond the pad apron use the rover slope limit for big props: built in slice 108 (PROTOCOL 91).
+
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.

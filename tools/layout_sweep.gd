@@ -35,6 +35,8 @@ func _run() -> void:
 		print("BUDGET %s small %s, big %s" % [
 			biome, _format_tally(sweep, budget["small"]), _format_tally(sweep, budget["big"])])
 
+	var coverage: Vector3 = sweep.call("basalt_grade_five_coverage", seeds)
+	print("basalt grade-5 big coverage: %.2f/%.2f/%.2f %%" % [coverage.x, coverage.y, coverage.z])
 	print("open band cells: %d" % sweep.call("open_band_cells"))
 
 	var zones: Dictionary = sweep.call("zone_sweep", seeds, DAYS)

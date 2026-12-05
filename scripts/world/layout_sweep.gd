@@ -91,6 +91,32 @@ static func budget_sweep(seeds: Array[int]) -> Dictionary:
 	return biomes
 
 
+static func basalt_grade_five_coverage(seeds: Array[int]) -> Vector3:
+	var cells: int = 0
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, SurfaceScatter.CELL_M)
+	for z: int in range(-edge, edge):
+		for x: int in range(-edge, edge):
+			var at: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * SurfaceScatter.CELL_M
+			if BiomeData.biome_at(at) == &"basalt_ridge" and SurfaceScatter.grade_for(at) == 5:
+				cells += 1
+	if cells == 0 or seeds.is_empty():
+		return Vector3.ZERO
+	var minimum: float = INF
+	var maximum: float = 0.0
+	var sum: float = 0.0
+	for world_seed: int in seeds:
+		var area: float = 0.0
+		for prop: Dictionary in BigScatter.props(world_seed):
+			if prop["biome"] == &"basalt_ridge" and SurfaceScatter.grade_for(prop["at"]) == 5:
+				var size: Vector3 = prop["size"]
+				area += size.x * size.z
+		minimum = minf(minimum, area)
+		maximum = maxf(maximum, area)
+		sum += area
+	var land_area: float = cells * SurfaceScatter.CELL_M * SurfaceScatter.CELL_M
+	return Vector3(minimum, sum / seeds.size(), maximum) * (100.0 / land_area)
+
+
 static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:
 	var fallback: Dictionary = {}
 	var scatter: Dictionary = {}
