@@ -55,6 +55,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch()
 		_draw_sign()
 		_build_hub_decor()
+	_add_scatter()
 
 
 ## Where the skylight is on the screen the rover is on: the hall's, or the depth's own.

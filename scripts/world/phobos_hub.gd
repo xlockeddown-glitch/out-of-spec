@@ -289,6 +289,14 @@ func _build_world() -> void:
 	board_click.clicked.connect(_on_board)
 	hatch_click.clicked.connect(_on_hatch)
 	hook_click.inspected.connect(_toast)
+	_add_scatter()
+
+
+## Small clutter with no collision (ZoneScatter, slice 96), freed with this hub scene.
+func _add_scatter() -> void:
+	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
+	if not list.is_empty():
+		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 
 
 func _build_walker() -> void:
