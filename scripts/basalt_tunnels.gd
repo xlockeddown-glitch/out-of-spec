@@ -190,6 +190,17 @@ func _build_zone() -> void:
 	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(_zone_id(), _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
+	_add_scatter()
+
+
+## The small clutter with no collision (ZoneScatter, slice 93): at the hub and the depths from
+## 2 down, never depth 1. Drawn once the layout is known, as a child of the world, so it is
+## freed with the scene when a new depth or day builds it again. Nothing to hide or update.
+func _add_scatter() -> void:
+	var layout_data: Dictionary = ZoneDepth.local_layout if _below else {}
+	var list: Array[Dictionary] = ZoneScatter.zone_props(_zone_id(), _built_depth, GameState.world_seed, _built_day, layout_data)
+	if not list.is_empty():
+		ZoneScatter.build_scatter(_rover.get_parent(), list)
 
 
 ## The zone this scene shows (ZoneDepth.ZONE): the Flooded Aquifer's scene says its own.

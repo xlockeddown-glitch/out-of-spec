@@ -59,6 +59,7 @@ func _build_zone() -> void:
 	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
+	_add_scatter()
 
 
 ## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.

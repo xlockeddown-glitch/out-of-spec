@@ -46,6 +46,7 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(IceDepth.ZONE))
+	_add_scatter()
 
 
 ## Hub dressing: icicles along the hall walls, frost patches on the approach,
