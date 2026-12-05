@@ -410,11 +410,13 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 	if problem == "":
 		CoopWalkers.out.erase("player_1")
 		CoopWalkers.riding["player_1"] = guest_rover_id
+		CoopWalkers.out[guest_id] = [12.0, 0.05, 0.0, 0.0, 0.0]
 		walkers._physics_process(0.016)
 		walkers._process(0.016)
 		var hop_hint: String = walkers.hint()
 		var hop_verb: Dictionary = farm.call(&"verb_target")
 		var rider_model: WalkerModel = walkers._riders.get("player_1") as WalkerModel
+		var friend_model: WalkerModel = walkers._friends.get(guest_id) as WalkerModel
 		var expected_pos: Vector3 = guest_rover.global_transform * CoopWalkers.seat_offset(0)
 		if not "Hop off" in hop_hint:
 			problem = "While riding, hint must say 'Hop off', got '%s'." % hop_hint
@@ -422,6 +424,10 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 			problem = "While riding, verb_target must offer Hop off, got %s." % [hop_verb]
 		elif rider_model == null or not rider_model.global_position.is_equal_approx(expected_pos):
 			problem = "Seated rider model must sit at rover transform * seat offset."
+		elif not rider_model.is_seated():
+			problem = "The passenger must use the seated pose."
+		elif friend_model == null or friend_model.is_seated():
+			problem = "The friend on foot must use the standing pose."
 		elif walkers.camera.target != rider_model:
 			problem = "Camera must follow the seated rider on the rover."
 

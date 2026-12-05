@@ -1,7 +1,8 @@
 class_name WalkerModel
 extends Node3D
 ## The Remote Operator on foot, original voxels in code: a colored suit, gray
-## boots, a dark pack, teal visor [PLACEHOLDER]. Feet at the origin, facing -Z.
+## boots, a dark pack, teal visor [PLACEHOLDER]. Faces -Z with the origin at
+## the feet when standing and at the hips when seated.
 
 const VOXEL_M: float = 0.2
 ## The host's suit, and the solo one.
@@ -21,8 +22,15 @@ const SWING_M: float = 0.2
 ## Arms swing against the legs, this many radians at most [PLACEHOLDER].
 const ARM_SWING: float = 0.45
 
+## Standing hip height in voxels and seated joint angles [PLACEHOLDER].
+const HIP_VOXELS: float = 3.0
+const SEATED_LEG_RAD: float = PI / 2.0
+const SEATED_ARM_RAD: float = 0.35
+
 var speed_mps: float = 0.0
 
+var _seated: bool = false
+var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
 var _suit_materials: Array[StandardMaterial3D] = []
@@ -39,14 +47,16 @@ var _name_tag: Label3D = null
 
 func _init() -> void:
 	# Place and size in voxels: 4 wide, 8 tall, 3 deep.
+	add_child(_upper)
 	for x: float in [-1.0, 1.0]:
-		var leg: MeshInstance3D = _box(Vector3(x * 0.75, 1.5, 0.0), Vector3(1.0, 3.0, 1.0), SUIT)
+		var leg: MeshInstance3D = _made(Vector3(x * 0.75, HIP_VOXELS / 2.0, 0.0), Vector3(1.0, HIP_VOXELS, 1.0), SUIT)
+		add_child(leg)
 		leg.add_child(_made(Vector3(0.0, -1.0, -0.1), Vector3(1.1, 1.0, 1.3), BOOT))
 		_legs.append(leg)
 		# The arm hangs from the shoulder, so it swings about it.
 		var arm := Node3D.new()
 		arm.position = Vector3(x * 1.625, 5.0, 0.0) * VOXEL_M
-		add_child(arm)
+		_upper.add_child(arm)
 		arm.add_child(_made(Vector3(0.0, -1.0, 0.0), Vector3(0.75, 2.0, 1.0), SUIT))
 		arm.add_child(_made(Vector3(0.0, -2.1, 0.0), Vector3(0.8, 0.5, 1.1), DARK))
 		arm.add_child(_made(Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.6, 1.3), SUIT, true))
@@ -63,17 +73,45 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
+	if _seated:
+		return
 	_walked_m += speed_mps * delta
 	step(0.0 if speed_mps < 0.1 else (1.0 if fmod(_walked_m, STEP_M * 2.0) < STEP_M else -1.0))
 
 
 ## 1 or -1 for which leg is in front, 0 to stand.
 func step(front: float) -> void:
+	if _seated:
+		return
 	_legs[0].position.z = -front * SWING_M
 	_legs[1].position.z = front * SWING_M
 	# Each arm goes forward with the opposite leg.
 	_arms[0].rotation.x = -front * ARM_SWING
 	_arms[1].rotation.x = front * ARM_SWING
+
+
+## Place the hips at the seat surface and rotate the legs forward about them.
+func set_seated(on: bool) -> void:
+	if _seated == on:
+		return
+	_seated = on
+	var hip_height: float = HIP_VOXELS * VOXEL_M
+	var half_leg: Vector3 = Vector3.DOWN * (hip_height / 2.0)
+	var seated_center: Vector3 = half_leg.rotated(Vector3.RIGHT, SEATED_LEG_RAD)
+	_upper.position.y = -hip_height if on else 0.0
+	if _coat_root != null:
+		_coat_root.position.y = _upper.position.y
+	for leg: MeshInstance3D in _legs:
+		# A positive X rotation takes the downward leg toward -Z.
+		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
+		leg.position.y = seated_center.y if on else hip_height / 2.0
+		leg.position.z = seated_center.z if on else 0.0
+	for arm: Node3D in _arms:
+		arm.rotation.x = SEATED_ARM_RAD if on else 0.0
+
+
+func is_seated() -> bool:
+	return _seated
 
 
 ## Dresses the model in `color`. Shoulder pads are a darker shade of it.
@@ -99,12 +137,12 @@ func set_loadout(parts: Dictionary) -> void:
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
 		for spec: Dictionary in Loadout.part(slot, cleaned[slot])["look"]:
 			var at: Vector3 = spec["at"]
-			var parent: Node3D = self
+			var parent: Node3D = _upper
 			if slot == Loadout.LOWER:
 				# Leg gear swings with its leg.
 				var side: int = 0 if at.x < 0.0 else 1
 				parent = _legs[side]
-				at -= Vector3(-0.75 if side == 0 else 0.75, 1.5, 0.0)
+				at -= Vector3(-0.75 if side == 0 else 0.75, HIP_VOXELS / 2.0, 0.0)
 			var box: MeshInstance3D = _made(at, spec["size"], spec["color"])
 			parent.add_child(box)
 			_dressing.append(box)
@@ -138,6 +176,7 @@ func set_coat_color(color_id: String) -> void:
 	var tint: Color = Cosmetics.coat_color(clean)
 	_coat_root = Node3D.new()
 	_coat_root.name = "LabCoatColor"
+	_coat_root.position.y = _upper.position.y
 	# Back panel behind the torso (+Z), stopping at z = 0.95 so the DARK pack (0.75..1.75) stays visible.
 	var back: MeshInstance3D = _made(Vector3(0.0, 3.9, 0.775), Vector3(3.0, 3.25, 0.35), tint)
 	back.name = "BackPanel"
@@ -171,7 +210,7 @@ func set_name_tag(text: String) -> void:
 		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_name_tag.modulate = ScopeTheme.INK
 		_name_tag.position = Vector3(0.0, 9.6, 0.0) * VOXEL_M
-		add_child(_name_tag)
+		_upper.add_child(_name_tag)
 	if _name_tag.text != text:
 		_name_tag.text = text
 	_name_tag.visible = true
@@ -209,7 +248,7 @@ static func _preferred(player_id: String) -> int:
 
 func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var made: MeshInstance3D = _made(at, size, color)
-	add_child(made)
+	_upper.add_child(made)
 	return made
 
 
