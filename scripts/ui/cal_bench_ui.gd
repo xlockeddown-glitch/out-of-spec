@@ -334,6 +334,8 @@ func close() -> void:
 	_visit += 1
 	# A game left open ends with no score, and nothing is calibrated.
 	_skip_games()
+	# A visit from the Loom is for that visit only, however it ends.
+	instruments_only = false
 	hide()
 	closed.emit()
 

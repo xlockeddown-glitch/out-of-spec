@@ -290,6 +290,7 @@ func test_export_also_sells_crops_in_harvest_bin_when_present() -> String:
 		farm.harvest_bin.append({ "crop_id": crop_id, "in_spec": true, "out_of_band_days": 0 })
 		var bin_val: int = farm.harvest_bin_value(HOST)
 		var credits_before: int = farm.credits
+		_park_at_terminal(farm, HOST)
 		if commands.execute(HOST, &"larder_export", []) != "":
 			return "Export with crops in bin must succeed."
 		if not farm.harvest_bin.is_empty() or farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS + bin_val:
@@ -329,6 +330,7 @@ func test_validator_and_saves_at_stages_5_6_7() -> String:
 		if farm.farm_dict_problem(save6) != "":
 			return "Stage 6 save must validate: %s." % farm.farm_dict_problem(save6)
 		# Advance to stage 7 and round-trip.
+		_park_at_terminal(farm, HOST)
 		if commands.execute(HOST, &"larder_export", []) != "":
 			return "Setup: export."
 		var save7: Dictionary = farm.farm_to_dict()
@@ -445,6 +447,7 @@ func test_guest_refuses_larder_export_locally_and_sunsetting_posts_once() -> Str
 		if refused == "" or int(farm.larder_state["stage"]) != 6:
 			return "A guest must refuse larder_export locally."
 		var credits_before: int = farm.credits
+		_park_at_terminal(farm, HOST)
 		if commands.execute(HOST, &"larder_export", []) != "":
 			return "Export at the pad must succeed."
 		if farm.credits != credits_before + GameState.LARDER_EXPORT_CREDITS:
@@ -473,10 +476,31 @@ func test_guest_commands_run_by_host_through_farm_commands() -> String:
 			return "Host must run larder_harvest for connected guest at the pad."
 		if int(farm.larder_state["stage"]) != 6:
 			return "Guest harvest must advance host stage to 6."
+		_park_at_terminal(farm, OTHER)
 		if commands.execute(OTHER, &"larder_export", []) != "":
 			return "Host must run larder_export for connected guest at the pad."
 		if int(farm.larder_state["stage"]) != 7:
 			return "Guest export must advance host stage to 7."
+		return ""
+	)
+
+
+## The host checks the acting player's own pose, not its own: a guest at the crate harvests while
+## the host is away, and a guest away is refused while the host stands at the crate.
+func test_harvest_uses_the_acting_players_own_pose() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
+		var setup_err: String = _release_larder(farm, commands)
+		if setup_err != "":
+			return setup_err
+		GameClock.elapsed_days += float(GameState.LARDER_HARVEST_DAYS)
+		_park_at_pad(farm, HOST)
+		_park_away(farm, OTHER)
+		if commands.execute(OTHER, &"larder_harvest", []) == "" or int(farm.larder_state["stage"]) != 5:
+			return "A guest away from the crate must be refused even with the host at it."
+		_park_away(farm, HOST)
+		_park_at_pad(farm, OTHER)
+		if commands.execute(OTHER, &"larder_harvest", []) != "" or int(farm.larder_state["stage"]) != 6:
+			return "A guest at the crate must harvest even with the host away."
 		return ""
 	)
 
@@ -533,11 +557,22 @@ func test_export_delivers_sunsetting_once_when_the_quest_is_not_on_the_books() -
 			if drop_larder:
 				farm.quest_state.erase("larder")
 			var offer: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_offer")
+			var sunsetting: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_done")
+			var larder_offer: String = QuestEngine.phone_line("npcs/odalys/quests/larder_offer")
+			var larder_done: String = QuestEngine.phone_line("npcs/odalys/quests/larder_done")
+			if offer == "" or sunsetting == "" or larder_offer == "" or larder_done == "":
+				return "Setup: the Odalys phone lines must resolve (drop_larder=%s)." % drop_larder
 			var offers_before: int = _lines_with(farm, offer)
+			if offers_before < 1:
+				return "Setup: the export offer must have posted before the export (drop_larder=%s)." % drop_larder
+			if _lines_with(farm, sunsetting) != 0:
+				return "Setup: Sunsetting must not have posted before the export (drop_larder=%s)." % drop_larder
+			var larder_before: Array[int] = [_lines_with(farm, larder_offer), _lines_with(farm, larder_done)]
 			_park_at_terminal(farm, HOST)
 			if commands.execute(HOST, &"larder_export", []) != "":
 				return "Export must succeed with the quest off the books (drop_larder=%s)." % drop_larder
-			var sunsetting: String = QuestEngine.phone_line("npcs/odalys/quests/larder_export_done")
+			if not QuestEngine.is_done(farm, GameState.QUEST_LARDER_EXPORT):
+				return "complete_now must have finished the quest right at the export (drop_larder=%s)." % drop_larder
 			if _lines_with(farm, sunsetting) != 1:
 				return "Sunsetting must post once (drop_larder=%s), got %d." % [drop_larder, _lines_with(farm, sunsetting)]
 			if _lines_with(farm, offer) != offers_before:
@@ -546,8 +581,41 @@ func test_export_delivers_sunsetting_once_when_the_quest_is_not_on_the_books() -
 			farm.update_quests()
 			if _lines_with(farm, sunsetting) != 1 or _lines_with(farm, offer) != offers_before:
 				return "Later quest passes must not repeat Sunsetting or offer the quest (drop_larder=%s)." % drop_larder
+			# The gate bypass: with the larder quest on the books it must not replay its lines. With it
+			# dropped, the normal path may re-run it, but never after Sunsetting.
+			if not drop_larder and (_lines_with(farm, larder_offer) != larder_before[0] or _lines_with(farm, larder_done) != larder_before[1]):
+				return "The larder offer and done lines must not post across the export."
+			var sunset_at: int = -1
+			var last_larder: int = -1
+			for i: int in farm.phone_log.size():
+				if farm.phone_log[i].contains(sunsetting):
+					sunset_at = i
+				if farm.phone_log[i].contains(larder_offer) or farm.phone_log[i].contains(larder_done):
+					last_larder = i
+			if last_larder > sunset_at:
+				return "A larder line posted after Sunsetting (drop_larder=%s)." % drop_larder
 			return ""
 		)
 		if problem != "":
 			return problem
 	return ""
+
+
+## complete_now's silent-false paths: an unknown quest and an already-done quest pay nothing and
+## post nothing (the data_problem path returns the same false before any state is touched).
+func test_complete_now_refuses_unknown_and_done_quests_silently() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var present: Array[String] = [HOST]
+		var phone_before: int = farm.phone_log.size()
+		var credits_before: int = farm.credits
+		if QuestEngine.complete_now(farm, "no_such_quest_for_complete_now", present):
+			return "An unknown quest must not complete."
+		if farm.quest_state.has("no_such_quest_for_complete_now"):
+			return "An unknown quest must leave no entry behind."
+		farm.quest_state[EXPORT_QUEST] = {"done": 1, "steps_done": [], "players": [HOST]}
+		if QuestEngine.complete_now(farm, EXPORT_QUEST, present):
+			return "A done quest must not complete twice."
+		if farm.phone_log.size() != phone_before or farm.credits != credits_before:
+			return "A refused complete_now must post and pay nothing."
+		return ""
+	)

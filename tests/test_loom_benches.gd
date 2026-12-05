@@ -94,18 +94,35 @@ func _free_all(nodes: Array) -> void:
 ## Presses CALIBRATE in the Loom, then the bench's own button; returns why it did not get
 ## there, or "".
 func _calibrate_through_bench(loom: LoomUI, bench: CalBenchUI, id: String) -> String:
+	# One active job, so "no job rows" in the Loom visit cannot pass for lack of any.
+	var job_row: String = CalBenchUI.JOB_PREFIX + "loom_visit_job"
+	GameState.active_jobs.append({"job_id": "loom_visit_job", "item": "test item", "customer": "test customer"})
 	loom._calibrate(id)
 	if loom.visible or not bench.visible or bench._current_id != id:
+		GameState.active_jobs.pop_back()
 		return "The Loom must hand %s to the bench and step aside." % id
 	if not bench._instrument_option.has_focus():
+		GameState.active_jobs.pop_back()
 		return "The bench must keep the focus it took when the Loom steps aside."
 	for listed: String in bench._ids:
 		if listed.begins_with(CalBenchUI.JOB_PREFIX):
+			GameState.active_jobs.pop_back()
 			return "A bench visit from the Loom must list no job rows."
 	await bench._on_calibrate_pressed()
 	bench.close()
 	if bench.visible or not loom.visible:
+		GameState.active_jobs.pop_back()
 		return "Closing the bench opened from the Loom must bring the Loom back."
+	if bench.instruments_only:
+		GameState.active_jobs.pop_back()
+		return "Closing the bench must clear the instruments-only mode."
+	# A later physical visit rebuilds the list and shows the job again.
+	bench.open(id)
+	var has_job: bool = bench.visible and bench._ids.has(job_row)
+	bench.close()
+	GameState.active_jobs.pop_back()
+	if not has_job:
+		return "A physical bench visit after a Loom visit must open and list the job rows."
 	return ""
 
 
@@ -440,6 +457,19 @@ func _body_visits() -> String:
 	return problem
 
 
+func test_bench_close_clears_instruments_only_itself() -> String:
+	var saved: Dictionary = _pin()
+	var bench: CalBenchUI = BENCH_SCENE.instantiate() as CalBenchUI
+	_tree().root.add_child(bench)
+	bench.instruments_only = true
+	bench.open(GameState.HYGROMETER_ID)
+	bench.close()
+	var problem: String = "" if not bench.instruments_only else "CalBenchUI.close() must clear instruments_only by itself."
+	_free_all([bench])
+	var back: String = _unpin(saved)
+	return problem if problem != "" else back
+
+
 func test_phone_loom_relay_dish_and_lab_gate() -> String:
 	var saved: Dictionary = _pin()
 	var problem: String = _body_phone_gate()
@@ -516,6 +546,7 @@ func _body_drive() -> String:
 	# On the farm and in a zone the field rover (parked in a zone) is off too, for every rover.
 	var field: String = GameState.TUNNEL_ROVER
 	GameState.rover_zone = GameState.TUNNELS_ZONE
+	var day_before_field: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 10.5
 	for scene_path: String in [SceneSwitcher.FARM_SCENE, SceneSwitcher.scene_for_zone(MineDepth.ZONE)]:
 		SceneSwitcher.fake_scene_path = scene_path
@@ -525,7 +556,7 @@ func _body_drive() -> String:
 		loom._drive(field)
 		if problem == "" and not swaps.is_empty():
 			problem = "Pressing the field rover's Drive in %s must not change scene." % scene_path
-	GameClock.elapsed_days = 10.0
+	GameClock.elapsed_days = day_before_field
 	# In the dome: enabled, and pressing it airlocks out to the farm.
 	SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
 	loom._refresh()
