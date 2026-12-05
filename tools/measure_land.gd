@@ -30,12 +30,28 @@ func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var halves: Array[int] = [80, 120]
+	var ground_240_ms: float = 0.0
 	for half_m: int in halves:
 		var built: Dictionary = measure.call("build_median", holder, half_m)
+		if half_m == 120:
+			ground_240_ms = built["ms"]
 		print("BUILD %d m: %.0f ms (median of %d), %d points, %d chunks, %d vertices" % [
 			half_m * 2, built["ms"], measure.get("BUILD_RUNS"), built["points"], built["chunks"], built["vertices"]])
 	var scatter: Dictionary = measure.call("build_scatter", holder)
 	print("SURFACE SCATTER: %.1f ms, %d groups, %d small instances, %d big bodies" % [scatter["ms"], scatter["groups"], scatter["instances"], scatter["big"]])
+	var world_seed: int = root.get_node("GameState").get("world_seed")
+	var counts: Dictionary = measure.call("scatter_counts", world_seed)
+	var over: Array[String] = measure.call("over_budget", counts)
+	var small_budget: int = measure.get("SMALL_BUDGET")
+	var big_budget: int = measure.get("BIG_BUDGET")
+	for biome: String in counts:
+		var tally: Dictionary = counts[biome]
+		print("SCATTER %s: small %d/%d, big %d/%d%s" % [
+			biome, tally["small"], small_budget, tally["big"], big_budget,
+			" [OVER]" if biome in over else ""])
+	var scatter_ms: float = scatter["ms"]
+	print("SCATTER BUILD: %.1f ms vs %.1f ms for 240 m ground (%.1f%% of ground build time)" % [
+		scatter_ms, ground_240_ms, 100.0 * scatter_ms / ground_240_ms])
 	holder.free()
 	for half_m: int in halves:
 		var land: Dictionary = measure.call("physics_land", self, half_m)

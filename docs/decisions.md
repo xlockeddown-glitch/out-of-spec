@@ -2,6 +2,8 @@
 
 Short log of calls that shape code and data. Newest first.
 
+- [PLACEHOLDER] Slice 75 reports scatter milliseconds and their share of the measured 240 m ground build time for information only. The roughly 735 ms headless ground-plus-tint figure in layout_density.md §6 is a historical reference.
+
 ## 2026-12-04 — Surface big clutter (slice 74, LD3a)
 
 - `SurfaceScatter` builds `BigScatter` on the farm surface. The big roll uses the existing 4 m cell grid, grade lookup and keep-clear map. A separate hash stream rolls weighted boulders, slabs, ledges, basalt blocks, flow ridges and frost rocks in grades 3–5. Big props take only cells with an empty original small roll, so the small layout and signature remain stable. Cargo rows and vents stay with their dressings.

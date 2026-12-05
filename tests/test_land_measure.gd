@@ -3,6 +3,45 @@ extends RefCounted
 ## it is fast. The full 160 m and 240 m run is tools/measure_land.gd.
 
 const SMALL_HALF_M: int = 32
+const SCATTER_SEED: int = 0
+
+
+func test_scatter_counts_match_generated_props() -> String:
+	var counts: Dictionary = LandMeasure.scatter_counts(SCATTER_SEED)
+	var small: int = 0
+	var big: int = 0
+	for biome: String in counts:
+		var tally: Dictionary = counts[biome]
+		if int(tally["small"]) < 0 or int(tally["big"]) < 0:
+			return "%s has a negative scatter count" % biome
+		small += int(tally["small"])
+		big += int(tally["big"])
+	var expected_small: int = SurfaceScatter.props(SCATTER_SEED).size()
+	var expected_big: int = BigScatter.props(SCATTER_SEED).size()
+	if small != expected_small or big != expected_big:
+		return "counted %d small and %d big props, expected %d small and %d big" % [
+			small, big, expected_small, expected_big]
+	return ""
+
+
+func test_scatter_over_budget_flags_either_ceiling() -> String:
+	var counts: Dictionary = {
+		"small_over": {"small": 601, "big": 0},
+		"big_over": {"small": 0, "big": 41},
+		"at_budget": {"small": 600, "big": 40},
+	}
+	var over: Array[String] = LandMeasure.over_budget(counts)
+	if over.size() != 2 or "small_over" not in over or "big_over" not in over:
+		return "expected only small_over and big_over, got %s" % str(over)
+	return ""
+
+
+func test_scatter_is_within_budget() -> String:
+	var counts: Dictionary = LandMeasure.scatter_counts(SCATTER_SEED)
+	var over: Array[String] = LandMeasure.over_budget(counts)
+	if not over.is_empty():
+		return "seed %d exceeds the scatter budget in %s" % [SCATTER_SEED, str(over)]
+	return ""
 
 
 func test_rover_speed_is_read() -> String:
