@@ -11,6 +11,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `terrarium.glb` | Tank, substrate, hygrometer pod, lamp hood (`Terrarium/TankModel`) | Leave the hygrometer LED out; the game drives it. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
 | `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | |
+| `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
+| `lab_quarter_pad.glb` | Pale equipment pads beside the Lab Quarter relay road (`LabQuarterDressing`) | |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |

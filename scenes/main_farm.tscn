@@ -27,6 +27,7 @@
 [ext_resource type="Script" path="res://scripts/world/cistern_gauge.gd" id="37_gauge"]
 [ext_resource type="Script" path="res://scripts/world/lab_exterior.gd" id="38_lab"]
 [ext_resource type="Script" path="res://scripts/world/lab_status_lamp.gd" id="39_lamp"]
+[ext_resource type="Script" path="res://scripts/world/lab_quarter_dressing.gd" id="103_lab_quarter"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 
@@ -229,6 +230,9 @@ size = Vector2i(1305, 1080)
 render_target_update_mode = 4
 
 [node name="World" type="Node3D" parent="WorldView/WorldViewport" unique_id=494122415]
+
+[node name="LabQuarterDressing" type="Node3D" parent="WorldView/WorldViewport/World"]
+script = ExtResource("103_lab_quarter")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="WorldView/WorldViewport/World" unique_id=207294089]
 environment = SubResource("Env")

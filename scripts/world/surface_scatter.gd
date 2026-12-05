@@ -49,6 +49,7 @@ static var _big_table_seed: int = 0
 static var _big_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 static var _big_footprints: Array[Array] = []
 static var _lane_table: Dictionary[Vector2i, bool] = {}
+static var _lab_quarter_clear: Dictionary[Vector2i, bool] = {}
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _drive_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
@@ -158,6 +159,7 @@ static func _floor_div(value: int, divisor: int) -> int:
 
 
 static func reset() -> void:
+	_lab_quarter_clear.clear()
 	_static_clear.clear()
 	_drive_clear.clear()
 	_delta.clear()
@@ -165,8 +167,15 @@ static func reset() -> void:
 	_weights_by_biome.clear()
 
 
-## The fixed keep-clear set plus the seed's ore and reference cells. Big props add more in `BigScatter.keep_clear`.
+## Small scatter clearance, including the Lab Quarter's visual dressing.
 static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, bool] = shared_keep_clear(world_seed, use_drive_limit)
+	blocked.merge(lab_quarter_blocked())
+	return blocked
+
+
+## The original fixed and seed-dependent clearance shared by small and big scatter.
+static func shared_keep_clear(world_seed: int, use_drive_limit: bool) -> Dictionary[Vector2i, bool]:
 	var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving() if use_drive_limit else _fixed()
 	var blocked: Dictionary[Vector2i, bool] = fixed.duplicate()
 	blocked.merge(_seed_delta(world_seed))
@@ -175,6 +184,13 @@ static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictio
 
 static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
 	return _fixed().has(cell) or _seed_delta(world_seed).has(cell)
+
+
+## Cells the Lab Quarter's pads and antennas reserve from small scatter only (BigScatter ignores them).
+static func lab_quarter_blocked() -> Dictionary[Vector2i, bool]:
+	if _lab_quarter_clear.is_empty():
+		_mark_footprints(_lab_quarter_clear, LabQuarterDressing.landmark_footprints())
+	return _lab_quarter_clear
 
 
 static func _fixed() -> Dictionary[Vector2i, bool]:
@@ -347,7 +363,8 @@ static func _rough_ground(cell: Vector2i, max_slope: float = HillDressing.SLOPE)
 	return false
 
 
-static func cell_props(world_seed: int, cx: int, cz: int) -> Array[Dictionary]:
+static func cell_props(world_seed: int, cx: int, cz: int,
+		include_lab_quarter_clearance: bool = true) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var roll: int = cell_hash(world_seed, cx, cz, 0) & 255
 	if roll >= CHANCE[5]:
@@ -359,7 +376,8 @@ static func cell_props(world_seed: int, cx: int, cz: int) -> Array[Dictionary]:
 	var across: int = _floor_div(CELL_M, Terrain.CELL_M)
 	for z: int in across:
 		for x: int in across:
-			if _is_blocked(world_seed, first + Vector2i(x, z)):
+			var cell: Vector2i = first + Vector2i(x, z)
+			if _is_blocked(world_seed, cell) or (include_lab_quarter_clearance and lab_quarter_blocked().has(cell)):
 				return out
 	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
 	var biome: StringName = BiomeData.biome_at(middle)
