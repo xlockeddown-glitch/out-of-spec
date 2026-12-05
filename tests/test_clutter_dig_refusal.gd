@@ -1,0 +1,107 @@
+extends RefCounted
+
+# [PLACEHOLDER] Fixed regression seed and refusal text.
+const SEED: int = 0
+const BOULDER_TEXT: String = "A boulder is in the way."
+const LANE_TEXT: String = "Keep the rover lane clear."
+
+
+func test_big_prop_refusal_follows_visibility() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	gs.stone = 1
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	GameState.dug = gs.dug
+	GameState.stone_pieces = gs.stone_pieces
+	var footprint: Array[Vector2i] = _clear_footprint(gs)
+	var scatter := SurfaceScatter.new()
+	tree.root.add_child(scatter)
+	gs.terrain_changed.connect(scatter._refresh)
+	gs.stone_changed.connect(scatter._refresh)
+	var result: String = _visibility_problem(gs, scatter, footprint)
+	scatter.free()
+	if result == "" and gs.dig_problem(footprint[0]) != "":
+		result = "A freed scatter still refuses digging"
+	gs.free()
+	GameState.dug = saved_dug
+	GameState.stone_pieces = saved_stone
+	return result
+
+
+func _clear_footprint(gs: Node) -> Array[Vector2i]:
+	for prop: Dictionary in BigScatter.props(SEED):
+		var cells: Array[Vector2i] = prop["cells"]
+		var clear: bool = true
+		for cell: Vector2i in cells:
+			if gs.dig_problem(cell) != "" or StonePieces.problem(cell, StonePieces.CHANNEL, gs.stone_pieces, [], gs.dug) != "":
+				clear = false
+				break
+		if clear:
+			return cells
+	return []
+
+
+func _visibility_problem(gs: Node, scatter: SurfaceScatter, footprint: Array[Vector2i]) -> String:
+	if footprint.is_empty():
+		return "No clear big prop footprint to test"
+	var pit: Vector2i = footprint[0]
+	var other: Vector2i = footprint[1]
+	var at := Vector3i(pit.x, 0, pit.y)
+	var beside := Vector3i(other.x, 0, other.y)
+	scatter.build(SEED)
+	var indices: PackedInt32Array = scatter.big_props_at(pit)
+	scatter.build(SEED)
+	if indices.is_empty() or scatter.big_props_at(pit) != indices:
+		return "The same seed changed the footprint lookup"
+	for cell: Vector2i in footprint:
+		if not Terrain.can_dig(cell) or gs.dig_problem(cell, true) != BOULDER_TEXT:
+			return "The outline or can_dig disagrees at %s" % cell
+		if gs.dig(Vector3i(cell.x, 0, cell.y)) != BOULDER_TEXT or gs.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.CHANNEL) != BOULDER_TEXT:
+			return "The visible big prop failed to refuse an edit at %s" % cell
+	# Load an old pit with enough clearance to dig another step.
+	gs.dug[pit] = 1
+	for neighbor: Vector2i in Terrain.neighbors(pit):
+		gs.dug[neighbor] = 1
+	scatter.build(SEED)
+	if gs.dig_problem(pit, true) != "":
+		return "The hidden prop still blocks deepening the old pit"
+	for neighbor: Vector2i in Terrain.neighbors(pit):
+		gs.dug.erase(neighbor)
+	if gs.dig_problem(other, true) != "" or gs.place_stone(beside, StonePieces.CHANNEL) != "":
+		return "The old pit failed to clear the rest of the footprint"
+	if gs.fill(at) != "" or gs.dig_problem(pit, true) != "":
+		return "The prop refused while stone still covered part of its footprint"
+	if gs.place_stone(beside, StonePieces.TAKE_UP) != "":
+		return "The old stone couldn't be removed"
+	if gs.dig_problem(pit, true) != BOULDER_TEXT or gs.place_stone(at, StonePieces.CHANNEL) != BOULDER_TEXT:
+		return "Clearing the last edit failed to restore refusal"
+	gs.dug[pit] = 1
+	gs.terrain_changed.emit()
+	if gs.fill(at) != "" or gs.dig_problem(pit, true) != BOULDER_TEXT or not Terrain.can_dig(pit):
+		return "Refilling the pit failed to restore refusal with can_dig unchanged"
+	return ""
+
+
+func test_marked_lane_refuses_dig_and_stone_even_for_a_pocket() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	var scatter := SurfaceScatter.new()
+	tree.root.add_child(scatter)
+	var result: String = "No clear marked lane cell to test"
+	for cell: Vector2i in BigScatter.lane_cells():
+		if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell) or BiomeMarkers.is_blocked_cell(cell) or BiomeData.is_road_cell(cell):
+			continue
+		var at := Vector3i(cell.x, 0, cell.y)
+		gs.new_pockets.append(cell)
+		result = ""
+		if gs.dig_problem(cell, true) != LANE_TEXT or gs.dig(at) != LANE_TEXT or gs.place_stone(at, StonePieces.CHANNEL) != LANE_TEXT:
+			result = "The marked lane failed to refuse digging or stone at %s" % cell
+		break
+	scatter.free()
+	gs.free()
+	return result

@@ -41,6 +41,7 @@ const SMALL: Dictionary[StringName, Array] = {
 	&"scrap": [Shape.BOX, Vector3i(11, 3, 8), Color(0.57, 0.32, 0.24)],
 }
 
+static var _active: SurfaceScatter
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
@@ -56,6 +57,7 @@ var _prop_groups: Array[Vector3i] = []
 var _hidden: Dictionary[int, bool] = {}
 var _landmark_hidden: Dictionary[int, bool] = {}
 var _built_seed: int
+var _lane_cells: Dictionary[Vector2i, bool] = {}
 var big: BigScatter
 
 
@@ -412,6 +414,27 @@ static func signature(list: Array[Dictionary]) -> int:
 	return result
 
 
+## Why surface clutter or a marked lane keeps this cell clear of digging and stone.
+static func ground_edit_problem(cell: Vector2i) -> String:
+	if not is_instance_valid(_active):
+		return ""
+	if _active._lane_cells.has(cell):
+		return "Keep the rover lane clear." # [PLACEHOLDER]
+	for index: int in _active.big_props_at(cell):
+		if not _active.big.is_hidden(index):
+			return "A boulder is in the way." # [PLACEHOLDER]
+	return ""
+
+
+func _enter_tree() -> void:
+	_active = self
+
+
+func _exit_tree() -> void:
+	if _active == self:
+		_active = null
+
+
 func _ready() -> void:
 	build(GameState.world_seed)
 	GameState.terrain_changed.connect(_refresh)
@@ -443,7 +466,8 @@ func build(world_seed: int) -> void:
 	var landmark_cells: Dictionary[Vector2i, bool] = {}
 	_mark_footprints(landmark_cells, BasaltDressing.landmark_footprints())
 	# Small rolls stay on the original lane, so hide any that sit on the live lanes and turning circles.
-	landmark_cells.merge(BigScatter.lane_cells())
+	_lane_cells = BigScatter.lane_cells()
+	landmark_cells.merge(_lane_cells)
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true

@@ -61,6 +61,9 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return BiomeMarkers.BLOCKED_TEXT
 	if BiomeData.is_road_cell(cell):
 		return BiomeData.ROAD_TEXT
+	var scatter_problem: String = SurfaceScatter.ground_edit_problem(cell)
+	if scatter_problem != "":
+		return scatter_problem
 	if pieces.has(cell):
 		return "Something is built here."
 	if kind != CHANNEL and Terrain.is_near_water(cell):
