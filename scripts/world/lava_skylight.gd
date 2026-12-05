@@ -17,7 +17,6 @@ const BEAM_HEIGHT_M: float = TunnelRock.ARCH_HIGH_M
 const BEAM_ALPHA: float = 0.16
 const POOL_ALPHA: float = 0.45
 const POOL_HEIGHT_M: float = 0.04
-const POOL_EMISSION: float = 0.7
 ## Pale rubble ring around the hole, in metres [PLACEHOLDER].
 const RUBBLE_COUNT: int = 6
 const RUBBLE_RADIUS_M: float = 1.15
@@ -89,7 +88,7 @@ static func position(layout_data: Dictionary, world_seed: int, zone: String, dep
 
 ## A pale shaft of sky from the floor to the roof, a faint pool of light, and a
 ## ring of rubble under the hole. No collision and no Light3D: the depth's light
-## budget is already spent, so the pool is emissive only.
+## budget is already spent, so the pool is unshaded (self-lit) only.
 static func build(parent: Node3D, at: Vector3) -> Node3D:
 	var skylight := Node3D.new()
 	skylight.name = "LavaSkylight"
@@ -112,9 +111,6 @@ static func build(parent: Node3D, at: Vector3) -> Node3D:
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.albedo_color = Color(SKY_COLOR, POOL_ALPHA)
-	pool_mat.emission_enabled = true
-	pool_mat.emission = SKY_COLOR
-	pool_mat.emission_energy_multiplier = POOL_EMISSION
 	var pool := TunnelLook.part(
 		TunnelLook.cylinder(BEAM_RADIUS_M * 0.9, POOL_HEIGHT_M),
 		Vector3.UP * (POOL_HEIGHT_M * 0.5), pool_mat
