@@ -207,6 +207,10 @@ func big_props_at(cell: Vector2i) -> PackedInt32Array:
 	return _props_at.get(cell, PackedInt32Array())
 
 
+func is_hidden(index: int) -> bool:
+	return _hidden.has(index)
+
+
 func refresh() -> void:
 	var hidden_now: Dictionary[int, bool] = {}
 	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:

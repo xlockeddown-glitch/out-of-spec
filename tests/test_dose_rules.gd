@@ -224,7 +224,7 @@ func test_a_late_join_sends_the_dose_and_an_update_announces_it() -> String:
 
 
 func test_the_protocol_is_64() -> String:
-	return "" if CoopSession.PROTOCOL == 80 else "PROTOCOL is %d, not 80." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 81 else "PROTOCOL is %d, not 81." % CoopSession.PROTOCOL
 
 
 func test_taken_stops_at_the_cap_and_is_spent_reads_the_limit() -> String:

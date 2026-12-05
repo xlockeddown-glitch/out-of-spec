@@ -41,6 +41,11 @@ const SMALL: Dictionary[StringName, Array] = {
 	&"scrap": [Shape.BOX, Vector3i(11, 3, 8), Color(0.57, 0.32, 0.24)],
 }
 
+static var _big_table_ready: bool = false
+static var _big_table_seed: int = 0
+static var _big_cells: Dictionary[Vector2i, PackedInt32Array] = {}
+static var _big_footprints: Array[Array] = []
+static var _lane_table: Dictionary[Vector2i, bool] = {}
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
@@ -56,6 +61,7 @@ var _prop_groups: Array[Vector3i] = []
 var _hidden: Dictionary[int, bool] = {}
 var _landmark_hidden: Dictionary[int, bool] = {}
 var _built_seed: int
+var _lane_cells: Dictionary[Vector2i, bool] = {}
 var big: BigScatter
 
 
@@ -412,6 +418,44 @@ static func signature(list: Array[Dictionary]) -> int:
 	return result
 
 
+## Why surface clutter or a marked lane keeps this cell clear of digging and stone. It reads
+## only the world seed and the given edits, so a host off the farm refuses the same as on it.
+static func ground_edit_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> String:
+	_ensure_big_table(GameState.world_seed)
+	if _lane_table.has(cell):
+		return "Keep the rover lane clear." # [PLACEHOLDER]
+	for index: int in _big_cells.get(cell, PackedInt32Array()):
+		if not _big_prop_hidden(index, dug, pieces):
+			return "A boulder is in the way." # [PLACEHOLDER]
+	return ""
+
+
+## Mirrors BigScatter.refresh: any edit on a footprint cell hides the prop.
+static func _big_prop_hidden(index: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> bool:
+	for cell: Vector2i in _big_footprints[index]:
+		if dug.get(cell, 0) > 0 or pieces.has(cell):
+			return true
+	return false
+
+
+static func _ensure_big_table(world_seed: int) -> void:
+	if _big_table_ready and _big_table_seed == world_seed:
+		return
+	_big_cells.clear()
+	_big_footprints.clear()
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var cells: Array[Vector2i] = prop["cells"]
+		var index: int = _big_footprints.size()
+		_big_footprints.append(cells)
+		for cell: Vector2i in cells:
+			var indices: PackedInt32Array = _big_cells.get(cell, PackedInt32Array())
+			indices.append(index)
+			_big_cells[cell] = indices
+	_lane_table = BigScatter.lane_cells()
+	_big_table_seed = world_seed
+	_big_table_ready = true
+
+
 func _ready() -> void:
 	build(GameState.world_seed)
 	GameState.terrain_changed.connect(_refresh)
@@ -443,7 +487,8 @@ func build(world_seed: int) -> void:
 	var landmark_cells: Dictionary[Vector2i, bool] = {}
 	_mark_footprints(landmark_cells, BasaltDressing.landmark_footprints())
 	# Small rolls stay on the original lane, so hide any that sit on the live lanes and turning circles.
-	landmark_cells.merge(BigScatter.lane_cells())
+	_lane_cells = BigScatter.lane_cells()
+	landmark_cells.merge(_lane_cells)
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
