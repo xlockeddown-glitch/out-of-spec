@@ -35,6 +35,7 @@ func _build_zone() -> void:
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
+	WayUpBeacon.add_to_pad(_exit_pad, _built_depth)
 	_rockfalls = Node3D.new()
 	_rockfalls.name = "Rockfalls"
 	_rover.get_parent().add_child(_rockfalls)
