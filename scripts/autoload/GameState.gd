@@ -19,6 +19,7 @@ signal larder_changed  # the Larder state (crate, calibrations) changed (slice 6
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
+signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
 signal test_pod_changed  # the Ice Caves test pod was opened today (feat/test-pod)
@@ -406,8 +407,8 @@ var olympus_markers: Dictionary = {}
 var _cold_kept: Dictionary = {}
 ## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
 var _belt_miss_at: Dictionary = {}
-## Host: player id -> { claim depth: the last debris pass (BeltHazards index) that judged them } (not
-## saved): a pass is judged once for each player however many ticks it lasts.
+## Host-run, saved and synced: player id -> { claim depth: last debris pass judged today }.
+## A pass is judged once for each player however many ticks it lasts.
 var _debris_judged: Dictionary = {}
 ## The least real time between two accepted belt misses, in ms [PLACEHOLDER]: a miss costs
 ## shared clock time, so a looping guest must not fast-forward everyone's day.
@@ -1038,11 +1039,11 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_pad_problems", "_debris_judged",
+	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
@@ -1071,6 +1072,7 @@ func farm_to_dict() -> Dictionary:
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	out["floaters_today"] = BeltHazards.prune(floaters_today, GameClock.get_day_index())
+	out["_debris_judged"] = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	out["phobos_finds_taken"] = _phobos_finds_today()
 	out["deimos_cache"] = _deimos_cache_today()
 	out["test_pod"] = _test_pod_today()
@@ -1298,6 +1300,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var floaters_problem: String = BeltHazards.floaters_problem(data.get("floaters_today", {}))
 	if floaters_problem != "":
 		return floaters_problem
+	var judged_problem: String = BeltHazards.judged_problem(data.get("_debris_judged", {}), MAX_KNOWN_GUESTS + 1)
+	if judged_problem != "":
+		return judged_problem
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -1577,6 +1582,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	var problem: String = farm_dict_problem(data)
 	if problem != "":
 		return problem
+	var judged_before: Dictionary = _debris_judged
 	put_farm(data)
 	_hold_deep_rover()
 	_nudge_surface_rovers()
@@ -1594,7 +1600,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_prune_cold()
 	_cold_kept.clear()
 	_belt_miss_at.clear()
-	_debris_judged.clear()
+	_debris_judged = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
 	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
@@ -1638,6 +1644,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	moon_finds_changed.emit()
 	dose_changed.emit()
 	floaters_changed.emit()
+	if _debris_judged != judged_before:
+		debris_judged_changed.emit()
 	phobos_finds_changed.emit()
 	silk_changed.emit(optical_silk_spools)
 	relay_changed.emit(relay_slotted)
@@ -5187,6 +5195,10 @@ func _on_day_started(day: int) -> void:
 	if not floaters_today.is_empty() and BeltHazards.prune(floaters_today, day).is_empty():
 		floaters_today = {}  # 06:00: what drifted off yesterday is gone
 		floaters_changed.emit()
+	var judged_today: Dictionary = BeltHazards.prune_judged(_debris_judged, day)
+	if judged_today != _debris_judged:
+		_debris_judged = judged_today
+		debris_judged_changed.emit()
 	_phobos_wiped.clear()
 	_on_phobos_deck.clear()
 	_deimos_wiped.clear()
@@ -6705,7 +6717,8 @@ func forget_place(player_id: String) -> void:
 	player_places.erase(player_id)
 	_in_transit.erase(player_id)
 	_belt_miss_at.erase(player_id)
-	_debris_judged.erase(player_id)
+	if _debris_judged.erase(player_id):
+		debris_judged_changed.emit()
 	_track_cold(player_id, was)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
@@ -12162,18 +12175,22 @@ func _judge_debris(delta_days: float) -> void:
 	if FarmCommands.guest or delta_days <= 0.0:
 		return
 	var now: float = GameClock.elapsed_days
+	var changed: bool = false
 	for who: String in player_places.keys():
 		var depth: int = depth_of(who)
-		if depth < 1 or not _on_belt_trip(who):
+		if depth < 1 or depth > BeltDepth.MAX_DEPTH or not _on_belt_trip(who):
 			continue
 		var seen: Dictionary = _debris_judged.get(who, {})
-		var last: int = int(seen.get(depth, -1))
+		var last: int = seen.get(depth, -1)
 		for index: int in BeltHazards.passes_between(depth, now - delta_days, now):
 			if index > last:
 				last = index
+				seen[depth] = index
+				_debris_judged[who] = seen
+				changed = true
 				_debris_hit(who, depth, index)
-		seen[depth] = last
-		_debris_judged[who] = seen
+	if changed:
+		debris_judged_changed.emit()
 
 
 ## Host: one pass strikes `who`'s pack. The shielded bag stops it; otherwise one instrument they

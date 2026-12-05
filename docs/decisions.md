@@ -2,6 +2,11 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-05 — Belt debris save (slice 91)
+
+- Saves and co-op snapshots carry the last debris pass judged for each player at each Belt claim. The 06:00 rollover and save/load discard past-day entries. Older saves start with an empty record.
+- Reloading during an already judged pass preserves the judgment and prevents a second instrument hit. The new synced field raises `CoopSession.PROTOCOL` to 88.
+
 ## 2026-12-05 — Aquifer chambers (slice 89, LD7b)
 
 - Slice 89 floods the interiors of the existing rooms on Flooded Aquifer depths 2–6 [PLACEHOLDER]. Each room gets one [PLACEHOLDER] permanent basin, 4–5 by 3 cells [PLACEHOLDER], with a dry rim at least 1 cell wide [PLACEHOLDER]. The existing 2-cell channels [PLACEHOLDER] lead through the pumpable pools to the trunk. The integer stream chooses basin widths and offsets.
@@ -52,7 +57,7 @@ The bed gauge uses the farm's dome atmosphere gauge (kPa), the thermometer uses 
 
 Slice 52 (belt and outer moons design §10 item 6 and §4.4). Every number, price, prop and line is a [PLACEHOLDER]. Copy is in `economy.json` under the `belt_gear_*`, `belt_float_*`, `belt_station_*` and `belt_debris_hit` entries.
 
-- The debris cycle is a function of the clock (`BeltHazards`): a pass crosses a claim every 180 game min and lasts 20, each claim 60 min after the one above. The host judges: each player in a claim (by the place they last reported) is hit once per pass at their claim, through `_judge_debris` on the clock tick, and a pass is never judged twice for a player. `_debris_judged` is not saved, so a reload may judge one pass again. A large clock jump counts every pass it crossed as one exposure each [ASSUMPTION].
+- The debris cycle is a function of the clock (`BeltHazards`): a pass crosses a claim every 180 game min and lasts 20, each claim 60 min after the one above. The host judges: each player in a claim (by the place they last reported) is hit once per pass at their claim, through `_judge_debris` on the clock tick, and a pass is never judged twice for a player. `_debris_judged` is saved for the current day, so a reload preserves a pass already judged. A large clock jump counts every pass it crossed as one exposure each [ASSUMPTION].
 - A knock wears one pack instrument that is in service (`soil_probe`, `field_hanging_scale`; the pass picks which by a hash) by 0.25 of its MPE through `DriftingSensor.add_wear`. The bench decides what that means. The shelter-behind-a-rock mechanic of the design is not modelled.
 - The shielded bag stops a knock outright and cuts a fold's dose wear through `DoseRules.SHIELDED_BAG_FACTOR` (`GameState.bag_factor`, for slice 58). The anchor line caps a miss's clock cost at the first claim's. The suit clip refuses drops.
 - Only crystal ore floats (`drop_item`). Quest items, one-use rewards, keepsakes and gauge blocks never do, and the validator refuses them in a save. `miss_belt_catch` itself drops one ore on the host after an accepted miss when the player has no clip, has ore and the floaters are not full; the client sends no second request. Up to 24 floaters a day. A drop rests beside a grip the host picks. `fetch_floater` works from the claim it floats in. `floaters_today` is saved (SAVED_LATER, default `{}`), synced through `floaters_changed` and cleared at 06:00 on load, on save and at the day start.

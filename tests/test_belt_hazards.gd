@@ -498,3 +498,123 @@ func test_a_coat_color_keeps_the_gear() -> String:
 			return "Changing the coat colour must keep the gear."
 		return ""
 	)
+
+
+func test_debris_judgments_round_trip_and_old_saves_start_empty() -> String:
+	return _with_claims(func(farm: GameStateScript, _commands: Node) -> String:
+		var today: Dictionary = {HOST: {1: 48, 4: 47}}
+		var mixed: Dictionary = {HOST: {1: 48, 4: 47, 2: 47, 3: -1}, OTHER: {1: 47}}
+		farm._debris_judged = mixed.duplicate(true)
+		var saved: Dictionary = farm.farm_to_dict()
+		if saved["_debris_judged"] != today or farm._debris_judged != mixed:
+			return "Saving should drop past passes and empty players from the copy."
+		farm._debris_judged.clear()
+		var problem: String = farm.farm_from_dict(saved)
+		if problem != "" or farm._debris_judged != today:
+			return "Today's judgments must round-trip. " + problem
+		saved["_debris_judged"] = mixed
+		problem = farm.farm_from_dict(saved)
+		if problem != "" or farm._debris_judged != today:
+			return "Loading should prune older passes using each claim's offset. " + problem
+		saved.erase("_debris_judged")
+		problem = farm.farm_from_dict(saved)
+		if problem != "" or not farm._debris_judged.is_empty():
+			return "An old save should replace existing judgments with an empty table. " + problem
+		return ""
+	)
+
+
+func test_bad_debris_judgments_are_refused() -> String:
+	return _with_claims(func(farm: GameStateScript, _commands: Node) -> String:
+		farm._debris_judged = {HOST: {1: 48}}
+		var saved: Dictionary = farm.farm_to_dict()
+		var oversized: Dictionary = {}
+		for player: int in range(GameState.MAX_KNOWN_GUESTS + 2):
+			oversized[str(player)] = {1: 48}
+		var malformed: Array = [
+			[], {1: {1: 48}}, {HOST: []}, {HOST: {"1": 48}}, {HOST: {0: 48}},
+			{HOST: {BeltDepth.MAX_DEPTH + 1: 48}}, {HOST: {1: 48.0}},
+			{HOST: {1: NAN}}, {HOST: {1: -2}}, oversized,
+		]
+		for bad: Variant in malformed:
+			saved["_debris_judged"] = bad
+			var problem: String = farm.farm_from_dict(saved)
+			if not problem.contains("_debris_judged") or farm._debris_judged != {HOST: {1: 48}}:
+				return "A bad judgment must be refused without replacing the farm: %s" % [bad]
+		return ""
+	)
+
+
+func test_debris_judgments_prune_at_day_start_and_on_departure() -> String:
+	return _with_claims(func(farm: GameStateScript, _commands: Node) -> String:
+		farm._debris_judged = {HOST: {1: 55}, OTHER: {4: 55}}
+		var shown: Array = []
+		farm.debris_judged_changed.connect(func() -> void: shown.append(true))
+		GameClock.elapsed_days = 7.0
+		farm._on_day_started(GameClock.get_day_index())
+		if farm._debris_judged != {OTHER: {4: 55}} or shown.size() != 1:
+			return "Day start must prune past judgments once and keep the new day's passes."
+		farm.forget_place(OTHER)
+		if not farm._debris_judged.is_empty() or shown.size() != 2:
+			return "Forgetting a player must erase their judgments and signal the change."
+		return ""
+	)
+
+
+func test_reloading_inside_a_judged_pass_does_not_apply_a_second_knock() -> String:
+	return _with_claims(func(farm: GameStateScript, commands: Node) -> String:
+		GameClock.elapsed_days = 6.255
+		var probe: DriftingSensor = _service(farm, "soil_probe")
+		var scale: DriftingSensor = _service(farm, "field_hanging_scale")
+		var problem: String = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		var before: Array = [probe.error, scale.error]
+		var shown: Array = []
+		farm.debris_judged_changed.connect(func() -> void: shown.append(true))
+		farm._judge_debris(0.002)
+		if [probe.error, scale.error] == before or shown.size() != 1:
+			return "The first judgment must apply wear and signal its record."
+		problem = farm.farm_from_dict(farm.farm_to_dict())
+		if problem != "":
+			return problem
+		# A loaded farm forgets places. Report the claim again during the same pass.
+		problem = _to_depth(farm, commands, HOST, 1)
+		if problem != "":
+			return problem
+		var after_reload: Array = [probe.error, scale.error]
+		farm._judge_debris(0.002)
+		if [probe.error, scale.error] != after_reload or shown.size() != 1:
+			return "Reloading during the same pass must apply no second knock or judgment."
+		return ""
+	)
+
+
+func test_a_late_joiner_receives_debris_judgments_and_updates() -> String:
+	return _with_claims(func(farm: GameStateScript, _commands: Node) -> String:
+		farm._debris_judged = {HOST: {1: 49}}
+		var snapshot: PackedByteArray = FarmSync.capture(farm)
+		var late: GameStateScript = GameStateScript.new()
+		late.build_registry()
+		var shown: Array = []
+		late.debris_judged_changed.connect(func() -> void: shown.append(true))
+		var was_guest: bool = FarmCommands.guest
+		var was_open: bool = SaveGame.farm_open
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(snapshot, late)
+		var joined: bool = problem == "" and late._debris_judged == farm._debris_judged and shown.size() == 1
+		farm._debris_judged[HOST][1] = 50
+		problem = FarmSync.update(FarmSync.capture(farm), late) if joined else problem
+		var updated: bool = problem == "" and late._debris_judged == farm._debris_judged and shown.size() == 2
+		GameClock.elapsed_days = 7.0  # the day's clock packet may reach the guest first
+		problem = FarmSync.update(FarmSync.capture(farm), late) if updated else problem
+		var cleared: bool = problem == "" and late._debris_judged.is_empty() and shown.size() == 3
+		FarmCommands.guest = was_guest
+		SaveGame.farm_open = was_open
+		late.free()
+		if not joined:
+			return "The late joiner must receive the judgments in the snapshot. " + problem
+		if not updated:
+			return "The guest must receive and signal later judgments. " + problem
+		return "" if cleared else "The guest must signal the removal of past judgments. " + problem
+	)

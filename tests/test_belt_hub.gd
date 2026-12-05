@@ -84,8 +84,8 @@ func test_the_belt_has_its_hub_scene_and_its_rules_follow_the_zone() -> String:
 		problems.append("A guest on the farm follows the host's belt trip to the belt hub")
 	if Shuttle.hub_to_join(trip, SceneSwitcher.BELT_SCENE) != "":
 		problems.append("Already at the belt hub stays there")
-	if CoopSession.PROTOCOL != 87:
-		problems.append("PROTOCOL is %d, expected 87" % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 88:
+		problems.append("PROTOCOL is %d, expected 88" % CoopSession.PROTOCOL)
 	return "\n".join(problems)
 
 

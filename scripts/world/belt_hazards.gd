@@ -2,8 +2,8 @@ class_name BeltHazards
 extends RefCounted
 ## The belt's hazards and the gear against them (docs/design/belt_and_outer_moons.md section 4.4,
 ## slice 52). Pure rules, nothing stored here: the debris cycle is a function of the clock (as
-## the vents are, ZoneHazards), the host judges who was hit, and the floaters are one saved
-## record that GameState keeps (`floaters_today`). Every number is a [PLACEHOLDER].
+## the vents are, ZoneHazards). GameState saves the host's debris judgments and the day's
+## floaters. Every number is a [PLACEHOLDER].
 
 ## One debris pass crosses each claim every PERIOD_MIN game minutes and lasts LENGTH_MIN of them.
 ## Claim `depth` is offset from the one above by OFFSET_MIN, so the claims are never all hit at once.
@@ -74,6 +74,40 @@ static func passes_between(depth: int, from_days: float, to_days: float) -> Arra
 		var start: float = float(pass_start_min(depth, index))
 		if start < to_min and start + float(LENGTH_MIN) > from_min:
 			out.append(index)
+	return out
+
+
+## Why saved debris judgments cannot load, or "" if their shape is valid.
+static func judged_problem(judged: Variant, max_players: int) -> String:
+	if not judged is Dictionary or judged.size() > max_players:
+		return "'_debris_judged' must be a bounded dictionary of players."
+	for who: Variant in judged:
+		var claims: Variant = judged[who]
+		if not who is String or who.is_empty() or not claims is Dictionary or claims.size() > BeltDepth.MAX_DEPTH:
+			return "'_debris_judged' has a bad player or claim table."
+		for depth: Variant in claims:
+			if not depth is int or depth < 1 or depth > BeltDepth.MAX_DEPTH:
+				return "'_debris_judged' has a depth outside the Belt's claims."
+			var index: Variant = claims[depth]
+			if not index is int or index < -1:
+				return "'_debris_judged' has a bad pass index."
+	return ""
+
+
+## Keeps only passes that start today. The claim offset can put the same index on a different day.
+static func prune_judged(judged: Dictionary, day: int) -> Dictionary:
+	var start_min: float = _minutes(float(day - 1))
+	var end_min: float = _minutes(float(day))
+	var out: Dictionary = {}
+	for who: String in judged:
+		var claims: Dictionary = {}
+		for depth: int in judged[who]:
+			var index: int = judged[who][depth]
+			var pass_min: float = float(index) * PERIOD_MIN + float(pass_start_min(depth, 0))
+			if index >= 0 and pass_min >= start_min and pass_min < end_min:
+				claims[depth] = index
+		if not claims.is_empty():
+			out[who] = claims
 	return out
 
 
