@@ -126,11 +126,11 @@ static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:
 		var fallback_depths: Dictionary = {}
 		if FALLBACK_DEPTHS.has(zone):
 			fallback[zone] = fallback_depths
-		if zone == PolarDepth.ZONE:
-			var hub: Dictionary = _new_tally()
-			for world_seed: int in seeds:
-				_record(hub, ZoneScatter.zone_props(zone, 0, world_seed, 0).size(), ZoneScatter.BUDGET)
-			depths[0] = hub
+		# Depth 0 is the hub (zone_props handles the moons too); depths 1.. are below.
+		var hub: Dictionary = _new_tally()
+		for world_seed: int in seeds:
+			_record(hub, ZoneScatter.zone_props(zone, 0, world_seed, 0).size(), ZoneScatter.BUDGET)
+		depths[0] = hub
 		for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
 			var props: Dictionary = _new_tally()
 			depths[depth] = props

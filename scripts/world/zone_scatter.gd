@@ -105,6 +105,11 @@ const MINE_DEPTH_DECOR: Array[Vector2i] = [
 const ICE_HUB_DECOR: Array[Vector2i] = [
 	Vector2i(13, 17), Vector2i(9, 15), Vector2i(9, 16), Vector2i(10, 15), Vector2i(10, 16),
 ]
+## PolarHub.SPIRES and PolarHub.LAYERS cells (a test keeps them equal).
+const POLAR_HUB_DECOR: Array[Vector2i] = [
+	Vector2i(2, 2), Vector2i(20, 2), Vector2i(6, 5), Vector2i(21, 8), Vector2i(6, 8), Vector2i(2, 11),
+	Vector2i(19, 11), Vector2i(14, 4), Vector2i(12, 8),
+]
 const ICE_DEPTH_DECOR: Array[Vector2i] = [
 	Vector2i(8, 15), Vector2i(8, 16), Vector2i(14, 15), Vector2i(14, 16), Vector2i(14, 17),
 ]
@@ -143,6 +148,8 @@ const RECIPES: Dictionary[StringName, Array] = {
 
 ## Model kind -> imported mesh, or null if the primitive fallback is needed.
 static var _model_meshes: Dictionary[StringName, Mesh] = {}
+## Model kind -> the mesh node's transform relative to the GLB scene root.
+static var _model_offsets: Dictionary[StringName, Transform3D] = {}
 
 ## Zone id -> [[kind, running weight end], ...] for the kinds that have a recipe.
 static var _weights_by_zone: Dictionary = {}
@@ -150,6 +157,8 @@ static var _weights_by_zone: Dictionary = {}
 
 static func reset() -> void:
 	_weights_by_zone.clear()
+	_model_meshes.clear()
+	_model_offsets.clear()
 
 
 # --- The roll (generic) ----------------------------------------------------------
@@ -487,12 +496,11 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			# The common hatch and its walk-up cell cover arrival from below.
 			fixtures.append(PolarDepth.SIGN_CELL)
 			fixtures.append(PolarDepth.CENTRE_CELL)
-			for entry: Array in PolarHub.SPIRES:
-				plain.append(entry[0])
-			for entry: Array in PolarHub.LAYERS:
-				plain.append(entry[0])
-			var drift_at: Vector3 = PolarDepth.hatch_position() + Vector3(2.4, 0.0, 1.0)
-			plain.append(AquiferDepth.cell_in(PolarDepth.hub_grid(), drift_at))
+			# Every spire (radius <= 0.8 m) and layer (<= 2.6 m wide) fits its own 3 m cell.
+			plain.append_array(POLAR_HUB_DECOR)
+			# The drift (radius 1.1 m) can reach a neighbour, so it gets a margin.
+			var drift_at: Vector3 = PolarDepth.hatch_position() + PolarHub.DRIFT_OFFSET
+			fixtures.append(AquiferDepth.cell_in(PolarDepth.hub_grid(), drift_at))
 		elif zone_id == VallesDepth.ZONE:
 			fixtures.append(VallesDepth.SIGN_CELL)
 			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
@@ -551,14 +559,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)
-		elif zone_id == PolarDepth.ZONE:
-			for room: Rect2i in layout_data.get("rooms", []):
-				plain.append(room.position)
-			plain.append(Vector2i(9, 17))
-			var landing: Rect2i = PolarDepth.LANDING
-			for y: int in range(landing.position.y, landing.end.y):
-				for x: int in range(landing.position.x, landing.end.x):
-					plain.append(Vector2i(x, y))
+		# Polar depths are clear: depth 1 never scatters and PolarDepth.MAX_DEPTH is 1.
 		elif zone_id == OlympusDepth.ZONE:
 			var sky: Variant = layout_data.get("skylight")
 			if sky is Vector2i:
@@ -656,10 +657,7 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 		multi.mesh = _mesh(recipe, material)
 	else:
 		multi.mesh = model
-		var bounds: AABB = model.get_aabb()
-		var size: Vector3 = Vector3(recipe[1]) / PARTS
-		var scale_to_size: Vector3 = size / bounds.size
-		fit = Transform3D(Basis.from_scale(scale_to_size), -bounds.get_center() * scale_to_size)
+		fit = model_fit(kind)
 	multi.instance_count = list.size()
 	for i: int in list.size():
 		multi.set_instance_transform(i, transform_of(list[i], grid_size, cell_m) * fit)
@@ -671,9 +669,22 @@ static func _drawing(kind: StringName, list: Array, grid_size: Vector2i, cell_m:
 	return drawing
 
 
+## The transform that centres a model kind's mesh on its origin and scales it to the recipe box
+## (identity if the kind has no loaded model).
+static func model_fit(kind: StringName) -> Transform3D:
+	var recipe: Array = RECIPES[kind]
+	var model: Mesh = _model_mesh(kind, recipe[3]) if recipe.size() > 3 else null
+	if model == null:
+		return Transform3D.IDENTITY
+	var bounds: AABB = _model_offsets[kind] * model.get_aabb()
+	var scale_to_size: Vector3 = Vector3(recipe[1]) / PARTS / bounds.size
+	return Transform3D(Basis.from_scale(scale_to_size), -bounds.get_center() * scale_to_size) * _model_offsets[kind]
+
+
 static func _model_mesh(kind: StringName, path: String) -> Mesh:
 	if not _model_meshes.has(kind):
 		var mesh: Mesh
+		var offset := Transform3D.IDENTITY
 		if ResourceLoader.exists(path, "PackedScene"):
 			var model := load(path) as PackedScene
 			if model != null:
@@ -684,10 +695,22 @@ static func _model_mesh(kind: StringName, path: String) -> Mesh:
 							var size: Vector3 = instance.mesh.get_aabb().size
 							if size.x > 0.0 and size.y > 0.0 and size.z > 0.0:
 								mesh = instance.mesh
-							break
+								offset = _offset_in(instance, scene)
+								break
 					scene.free()
 		_model_meshes[kind] = mesh
+		_model_offsets[kind] = offset
 	return _model_meshes[kind]
+
+
+## `node`'s transform relative to `root` (the scene is not in a tree, so walk the parents).
+static func _offset_in(node: Node3D, root: Node) -> Transform3D:
+	var offset: Transform3D = node.transform
+	var parent := node.get_parent() as Node3D
+	while parent != null and parent != root:
+		offset = parent.transform * offset
+		parent = parent.get_parent() as Node3D
+	return offset
 
 
 static func _mesh(recipe: Array, material: Material) -> Mesh:

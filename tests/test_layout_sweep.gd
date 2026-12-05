@@ -58,6 +58,14 @@ func test_fallback_counts() -> String:
 	return ""
 
 
+func test_polar_hub_tally() -> String:
+	var scatter: Dictionary = LayoutSweep.zone_sweep(SEEDS, DAYS)["scatter"]
+	var depths: Dictionary = scatter[PolarDepth.ZONE]
+	if not depths.has(0) or depths[0]["n"] != SEEDS.size() or depths[0]["max"] < 1:
+		return "Polar Caps has no depth 0 hub tally"
+	return ""
+
+
 func test_sweeps_are_deterministic() -> String:
 	if LayoutSweep.lane_sweep(SEEDS) != LayoutSweep.lane_sweep(SEEDS):
 		return "Lane results changed"

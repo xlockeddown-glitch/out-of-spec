@@ -20,6 +20,9 @@ const LAYERS: Array = [
 	[Vector2i(12, 8), Vector2(2.6, 2.0), 1.8],
 ]
 
+## The snow drift's offset from the hatch (ZoneScatter keeps its cell clear).
+const DRIFT_OFFSET := Vector3(2.4, 0.0, 1.0)
+
 ## The cold reading last told, in steps of COLD_STEP percent, and whether it was past the warning.
 const COLD_STEP: int = 10
 var _told_cold_step: int = -1
@@ -71,7 +74,7 @@ func _build_hub_decor() -> void:
 		salt += 3
 	PolarLook.add_core_rack(_decor, PolarDepth.centre_position())
 	var hatch: Vector3 = PolarDepth.hatch_position()
-	PolarLook.add_snow_drift(_decor, Vector3(hatch.x + 2.4, 0.0, hatch.z + 1.0), 1.1)
+	PolarLook.add_snow_drift(_decor, hatch + DRIFT_OFFSET, 1.1)
 
 
 ## Depth 1's dressing: a spire in each hall and a drift by the trunk (visual only).
