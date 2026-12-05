@@ -65,7 +65,7 @@ func _build_zone() -> void:
 func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
-	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL))
+	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
 	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 24.8), 7.8, 3.0, 0.0, true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
 	MineLook.add_stencil_sign(_decor, Vector3(2.4, 0.0, 23.4), "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)

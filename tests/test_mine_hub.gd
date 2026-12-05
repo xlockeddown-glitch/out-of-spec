@@ -63,3 +63,15 @@ func test_mine_depth_one_layout_hash() -> String:
 
 func test_mine_hub_protocol() -> String:
 	return "" if CoopSession.PROTOCOL == 82 else "The Mine hub requires protocol 82."
+
+
+func test_mine_hub_rover_footprint() -> String:
+	var grid: PackedStringArray = MineDepth.hub_grid()
+	for cell: Vector2i in [TunnelRock.cell_of(GameState.TUNNEL_START.origin), MineDepth.HATCH_CELL, MineDepth.CRATE_CELL,
+			MineDepth.SIGN_CELL, ZoneDepth.HUB_LIFT_CELL]:
+		if not TunnelRock.holds_body_in(grid, Transform3D(Basis.IDENTITY, TunnelRock.at_in(grid, cell))):
+			return "A rover does not fit at Mine hub cell %s." % str(cell)
+	for cell: Vector2i in [Vector2i(10, 14), Vector2i(13, 14), Vector2i(10, 16), Vector2i(5, 11)]:
+		if TunnelRock.holds_body_in(grid, Transform3D(Basis.IDENTITY, TunnelRock.at_in(grid, cell))):
+			return "A rover fits on rock or former Lava floor at %s." % str(cell)
+	return ""

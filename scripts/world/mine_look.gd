@@ -143,10 +143,11 @@ static func add_head_frame(parent: Node3D, at: Vector3) -> void:
 
 
 ## Weathered box over the winch with a roof lip and a shutter facing the yard [PLACEHOLDER].
-static func add_winch_house(parent: Node3D, at: Vector3) -> void:
+static func add_winch_house(parent: Node3D, at: Vector3, rot_y_deg: float = 0.0) -> void:
 	var house := Node3D.new()
 	house.name = &"WinchHouse"
 	house.position = at
+	house.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	var trim: Material = flat_mat(RUST_IRON)
 	house.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.45, 2.2, 2.25)),
 			Vector3(0.0, 1.1, 0.0), flat_mat(TIMBER_AGED)))
