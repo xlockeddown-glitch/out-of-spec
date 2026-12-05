@@ -52,13 +52,22 @@ func test_cells_are_independent_of_order_and_digging() -> String:
 	var old_levels: Dictionary[Vector2i, float] = Terrain.level_points
 	var first_cell: Vector2i = expected[0]["cells"][0]
 	var at: Vector2i = first_cell * Terrain.CELL_M
+	var plain := SurfaceScatter.new()
+	plain.build(SEED)
 	GameState.dug[first_cell] = 1
 	Terrain.level_points = {at: 10.0, at + Vector2i.ONE: 10.0}
 	SurfaceScatter.reset()
 	var after: Array[Dictionary] = SurfaceScatter.props(SEED)
+	var edited := SurfaceScatter.new()
+	edited.build(SEED)
 	GameState.dug = saved
 	Terrain.level_points = old_levels
-	return "" if after == expected else "Digging or pad levels changed which props exist"
+	var same_heights: bool = plain._transforms == edited._transforms
+	plain.free()
+	edited.free()
+	if after != expected:
+		return "Digging or pad levels changed which props exist"
+	return "" if same_heights else "Digging or pad levels moved a fixed prop"
 
 
 func test_budget_and_farm() -> String:
@@ -113,6 +122,52 @@ func test_keep_clear() -> String:
 			for lamp: Vector2 in lamps:
 				if at.distance_to(lamp) < 1.5:
 					return "Scatter is too close to a lamp at %s" % at
+	return ""
+
+
+func _overlaps(cell: Vector2i, centre: Vector2, half: Vector2) -> bool:
+	var corner := Vector2(cell * Terrain.CELL_M)
+	var low: Vector2 = corner - half
+	var high: Vector2 = corner + Vector2.ONE * Terrain.CELL_M + half
+	return centre.x > low.x and centre.x < high.x and centre.y > low.y and centre.y < high.y
+
+
+func test_keep_clear_of_every_fixed_feature() -> String:
+	var boxes: Array[Vector4] = BiomeData.spots()
+	boxes.append_array(LandingDressing.parts().values())
+	for rock: Vector4 in FrostDressing.spots():
+		boxes.append(Vector4(rock.x, rock.y, rock.z, rock.z))
+	var plants: Array[HillDressing.Placed] = LandingDressing.plants()
+	var lights: Array[Vector2] = LandingDressing.light_spots()
+	var vents: Array[Vector2] = BasaltDressing.spots()
+	for prop: Dictionary in _props(SEED):
+		for cell: Vector2i in prop["cells"]:
+			var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+			for id: StringName in BiomeData.ids():
+				for lane: Dictionary in DensityData.lanes(BiomeData.density(id)):
+					var points: Array[Vector2] = lane["points"]
+					for i: int in range(points.size() - 1):
+						if BiomeData.segment_gap(middle, points[i], points[i + 1]) < float(lane["half_m"]) + 1.0:
+							return "Scatter blocks a %s lane at %s" % [id, middle]
+			if HillDressing.is_at_rock(cell):
+				return "Scatter sits at a hill rock at %s" % middle
+			for box: Vector4 in boxes:
+				if _overlaps(cell, Vector2(box.x, box.y), Vector2(box.z, box.w)):
+					return "Scatter covers a spot, part or rock at %s" % middle
+			for plant: HillDressing.Placed in plants:
+				if _overlaps(cell, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()):
+					return "Scatter covers a hill plant at %s" % middle
+			for lamp: Vector2 in lights:
+				if middle.distance_to(lamp) < LandingDressing.LIGHT_SIZE_M * 0.5:
+					return "Scatter covers a landing light at %s" % middle
+			for vent: Vector2 in vents:
+				if middle.distance_to(vent) < BasaltDressing.VENT_HALF_M:
+					return "Scatter covers a basalt vent at %s" % middle
+			if SurfaceScatter._rough_ground(cell):
+				return "Scatter is on steep ground or deep water at %s" % middle
+	var full: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(SEED)
+	if full.size() < SurfaceScatter._fixed().size() or not full.has(Vector2i.ZERO):
+		return "keep_clear(seed) is missing the fixed set"
 	return ""
 
 
@@ -192,6 +247,7 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 	var cell: Vector2i = _props(SEED)[0]["cells"][0]
 	var indexed: PackedInt32Array = scatter.props_at(cell)
 	var before: int = _visible(scatter)
+	var before_transforms: Array[Transform3D] = _shown_transforms(scatter)
 	GameState.dug[cell] = 1
 	GameState.terrain_changed.emit()
 	var dug: int = _visible(scatter)
@@ -203,6 +259,7 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 	GameState.stone_pieces.clear()
 	GameState.stone_changed.emit()
 	var restored: int = _visible(scatter)
+	var restored_transforms: Array[Transform3D] = _shown_transforms(scatter)
 	scatter.free()
 	GameState.dug = saved_dug
 	GameState.stone_pieces = saved_stone
@@ -211,7 +268,17 @@ func test_dig_and_stone_hide_and_restore_fixed_props() -> String:
 	GameState.stone_changed.emit()
 	if indexed.is_empty() or dug != before - indexed.size() or stoned != dug or restored != before:
 		return "Visibility was %d, %d, %d, %d for %d indexed props" % [before, dug, stoned, restored, indexed.size()]
+	if restored_transforms != before_transforms:
+		return "Restored instances do not match the original transforms"
 	return ""
+
+
+func _shown_transforms(scatter: SurfaceScatter) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for drawing: MultiMeshInstance3D in scatter.get_children():
+		for i: int in drawing.multimesh.visible_instance_count:
+			out.append(drawing.multimesh.get_instance_transform(i))
+	return out
 
 
 func _visible(scatter: SurfaceScatter) -> int:

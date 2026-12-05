@@ -37,7 +37,9 @@ const SMALL: Dictionary[StringName, Array] = {
 }
 
 static var _static_clear: Dictionary[Vector2i, bool] = {}
-static var _clear_by_seed: Dictionary[int, Dictionary] = {}
+static var _delta: Dictionary[Vector2i, bool] = {}
+static var _delta_seed: int = 0
+static var _delta_ready: bool = false
 static var _weights_by_biome: Dictionary[StringName, Dictionary] = {}
 
 var _meshes: Dictionary[StringName, Mesh] = {}
@@ -90,7 +92,7 @@ static func _grade_for(at: Vector2, biome: StringName) -> int:
 	for direction: Vector2 in _BLEND_STEPS:
 		var other: StringName = _biome_at(at + direction * (BLEND_M * 0.5))
 		neighbours.append(other)
-		blends = blends or other != biome
+		blends = blends or (other != biome and other != BiomeData.FARM and other != &"")
 	if blends:
 		grade = _blended_grade(at, grade, neighbours)
 	if maxf(absf(at.x), absf(at.y)) > RING_FADE_M and not DensityData.in_pocket_or_clearing(density, at):
@@ -121,25 +123,45 @@ static func _floor_div(value: int, divisor: int) -> int:
 
 static func reset() -> void:
 	_static_clear.clear()
-	_clear_by_seed.clear()
+	_delta.clear()
+	_delta_ready = false
 	_weights_by_biome.clear()
 
 
+## The full keep-clear set for a seed. Builds a merged copy, so hot paths use _is_blocked.
 static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
-	if not _clear_by_seed.has(world_seed):
-		if _static_clear.is_empty():
-			_static_clear = _fixed_clear()
-		var blocked: Dictionary[Vector2i, bool] = _static_clear.duplicate()
+	var blocked: Dictionary[Vector2i, bool] = _fixed().duplicate()
+	blocked.merge(_seed_delta(world_seed))
+	return blocked
+
+
+static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
+	return _fixed().has(cell) or _seed_delta(world_seed).has(cell)
+
+
+static func _fixed() -> Dictionary[Vector2i, bool]:
+	if _static_clear.is_empty():
+		_static_clear = _fixed_clear()
+	return _static_clear
+
+
+## Ore pockets and reference blocks, kept for the latest seed only.
+static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
+	if _delta_seed != world_seed or not _delta_ready:
+		var fixed: Dictionary[Vector2i, bool] = _fixed()
+		var delta: Dictionary[Vector2i, bool] = {}
 		for cell: Vector2i in OrePocket.cells(world_seed):
-			blocked[cell] = true
+			delta[cell] = true
 		var edge: int = _floor_div(Terrain.OLD_HALF_M, Terrain.CELL_M)
 		for z: int in range(-edge, edge):
 			for x: int in range(-edge, edge):
 				var cell := Vector2i(x, z)
-				if not blocked.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
-					blocked[cell] = true
-		_clear_by_seed[world_seed] = blocked
-	return _clear_by_seed[world_seed]
+				if not fixed.has(cell) and not delta.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
+					delta[cell] = true
+		_delta = delta
+		_delta_seed = world_seed
+		_delta_ready = true
+	return _delta
 
 
 static func _fixed_clear() -> Dictionary[Vector2i, bool]:
@@ -184,6 +206,7 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 		boxes.append(Vector4(rock.x, rock.y, rock.z, rock.z))
 	for box: Vector4 in boxes:
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
+	# LandingDressing.plants() is the cached HillDressing.plants() list.
 	for plant: HillDressing.Placed in LandingDressing.plants():
 		_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
 	for lamp: Vector2 in LandingDressing.light_spots():
@@ -262,11 +285,10 @@ static func cell_props(world_seed: int, cx: int, cz: int) -> Array[Dictionary]:
 	if corner.x < -Terrain.HALF_M or corner.x >= Terrain.HALF_M or corner.y < -Terrain.HALF_M or corner.y >= Terrain.HALF_M:
 		return out
 	var first := Vector2i(_floor_div(corner.x, Terrain.CELL_M), _floor_div(corner.y, Terrain.CELL_M))
-	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed)
 	var across: int = _floor_div(CELL_M, Terrain.CELL_M)
 	for z: int in across:
 		for x: int in across:
-			if blocked.has(first + Vector2i(x, z)):
+			if _is_blocked(world_seed, first + Vector2i(x, z)):
 				return out
 	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
 	var biome: StringName = BiomeData.biome_at(middle)
