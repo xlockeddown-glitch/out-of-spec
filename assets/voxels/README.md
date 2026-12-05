@@ -11,6 +11,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `terrarium.glb` | Tank, substrate, hygrometer pod, lamp hood (`Terrarium/TankModel`) | Leave the hygrometer LED out; the game drives it. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
 | `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | |
+| `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
+| `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |
 | `relay_mast.glb` | Mast and dish (`SatelliteRelay/MastModel`) | Model the spool bay empty; the spool is game-driven. |
 | `boulder_a.glb` … `boulder_d.glb` | Farm boulders (`Rocks/Rock<A–D>/Model`) | 0.2 m voxels, origin at ground level. Each fills its rock's box collider, except that B's model is 3.6 m tall against a 3.5 m collider. Built from Gemini's layer grids (`tools/voxgen/sheets/boulder_a.txt` … `boulder_d.txt`). |

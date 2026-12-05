@@ -200,6 +200,10 @@ static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
 
 
 static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
+	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
+			BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints()]:
+		for foot: Rect2 in feet.values():
+			_mark_box(blocked, foot.get_center(), foot.size * 0.5 + Vector2.ONE)
 	var boxes: Array[Vector4] = BiomeData.spots()
 	boxes.append_array(LandingDressing.parts().values())
 	for rock: Vector4 in FrostDressing.spots():

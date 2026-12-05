@@ -41,6 +41,8 @@ static var _spots_ready: bool = false
 static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
 
+var _landmarks: LandmarkDressing
+
 var _vents: Array[Node3D] = []
 
 
@@ -177,6 +179,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_seat(vent, dug)
 		_vents.append(vent)
 		index += 1
+	_build_landmarks()
+	_landmarks.settle(dug)
 
 
 ## The lowest ground under a vent's ring at `at`, so no edge hangs in the air.
@@ -212,6 +216,7 @@ func vent_count() -> int:
 
 ## Re-seats every vent on the ground as `dug` leaves it.
 func settle(dug: Dictionary[Vector2i, int]) -> void:
+	_landmarks.settle(dug)
 	for vent: Node3D in _vents:
 		_seat(vent, dug)
 
@@ -219,6 +224,7 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 ## Hides a vent, and stops its puff, while a stone piece covers its foot; shows it again
 ## when the stone is taken up.
 func cover(pieces: Dictionary[Vector2i, int]) -> void:
+	_landmarks.cover(pieces)
 	for vent: Node3D in _vents:
 		var shown: bool = not covered_by(Vector2(vent.position.x, vent.position.z), pieces)
 		vent.visible = shown
@@ -240,3 +246,85 @@ func _seat(vent: Node3D, dug: Dictionary[Vector2i, int]) -> void:
 	ring.scale = Vector3(1.0, height / RING_HEIGHT_M, 1.0)
 	ring.position = Vector3(0.0, height * 0.5, 0.0)
 	(vent.get_node("Puff") as Node3D).position = Vector3(0.0, height, 0.0)
+
+
+# [PLACEHOLDER] The plates are inset from the clearing edge to leave the existing vents exposed.
+const FLOW_RADIUS_M: float = 5.5
+const LANE_MARK_HALF_M: float = 0.23
+const LANE_MARK_SPACING_M: float = 5.0
+const LANE_MARK_START_M: float = 7.0
+
+
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	var density: Dictionary = BiomeData.density(&"basalt_ridge")
+	var clearing: Dictionary = DensityData.clearings(density)[0]
+	var lane: Dictionary = DensityData.lanes(density)[0]
+	var out: Dictionary[String, Rect2] = {
+		"CooledFlow": LandmarkDressing.footprint(clearing["at"], Vector2.ONE * FLOW_RADIUS_M),
+	}
+	var points: Array[Vector2] = lane["points"]
+	var distance: float = LANE_MARK_START_M
+	var index: int = 0
+	for i: int in range(points.size() - 1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var forward: Vector2 = a.direction_to(b)
+		var edge: Vector2 = forward.orthogonal() * float(lane["half_m"])
+		var length: float = a.distance_to(b)
+		while distance <= length:
+			for side: int in [-1, 1]:
+				var at: Vector2 = a + forward * distance + edge * side
+				# Posts that would stand on the cooled-flow plates are left out.
+				if at.distance_to(clearing["at"]) <= FLOW_RADIUS_M + LANE_MARK_HALF_M + 1.0:
+					continue
+				out["LaneMarker_%d_%d" % [index, side]] = LandmarkDressing.footprint(at, Vector2.ONE * LANE_MARK_HALF_M)
+			index += 1
+			distance += LANE_MARK_SPACING_M
+		distance -= length
+	return out
+
+
+func _build_landmarks() -> void:
+	_landmarks = LandmarkDressing.new()
+	_landmarks.name = "Landmarks"
+	add_child(_landmarks)
+	var feet: Dictionary[String, Rect2] = landmark_footprints()
+	for label: String in feet:
+		var piece: Node3D = _landmarks.place(label, feet[label])
+		if label == "CooledFlow":
+			_flow_surface(piece)
+		else:
+			LandmarkDressing.primitive(piece, "box", Vector3(0.23, 0.55, 0.23),
+				Vector3.UP * 0.21, Color(0.27, 0.28, 0.32))
+			LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
+				Vector3.UP * 0.52, Color(0.92, 0.62, 0.27))
+
+
+
+## Match the ground's metre grid and triangle edges so the smooth plates never
+## form a visual step across the rover lane on the sloped ridge.
+static func _flow_surface(piece: Node3D) -> void:
+	var at := Vector2(piece.position.x, piece.position.z)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var limit: int = floori(FLOW_RADIUS_M)
+	for z: int in range(-limit, limit):
+		for x: int in range(-limit, limit):
+			var tile := Vector2(x, z)
+			if (tile + Vector2.ONE * 0.5).length() > FLOW_RADIUS_M - 0.5:
+				continue
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+				var offset: Vector2 = tile + corner
+				var height: float = Terrain.height(at + offset, {}, true) - piece.position.y
+				surface.add_vertex(Vector3(offset.x, height + LandmarkDressing.PAINT_LIFT_M, offset.y))
+	surface.index()
+	surface.generate_normals()
+	var floor_mesh := MeshInstance3D.new()
+	floor_mesh.mesh = surface.commit()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.095, 0.101, 0.12)
+	material.roughness = 0.43
+	floor_mesh.material_override = material
+	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	floor_mesh.visibility_range_end = LandmarkDressing.RANGE_M
+	piece.add_child(floor_mesh)

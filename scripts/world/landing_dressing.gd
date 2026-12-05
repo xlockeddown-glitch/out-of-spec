@@ -46,6 +46,8 @@ static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
 
 var terminal_click: Clickable
+var _landmarks: LandmarkDressing
+
 var _lights: Array[MeshInstance3D] = []
 var _slab_mesh: BoxMesh
 var _posts: Array[MeshInstance3D] = []
@@ -187,6 +189,7 @@ static func covered_by(part: Vector4, pieces: Dictionary[Vector2i, int]) -> bool
 ## Hides the slab (and its lights), a gantry or the terminal while a stone piece
 ## covers its footprint.
 func cover(pieces: Dictionary[Vector2i, int]) -> void:
+	_landmarks.cover(pieces)
 	var found: Dictionary[String, Vector4] = parts()
 	var slab_hidden: bool = covered_by(found["slab"], pieces)
 	_slab.visible = not slab_hidden
@@ -208,8 +211,8 @@ func shown() -> Dictionary[String, bool]:
 
 ## The highest ground under a footprint (x, z, half x, half z): every metre across it
 ## and its edges, so no vertex under a slab pokes through its top.
-static func highest_under(part: Vector4, dug: Dictionary[Vector2i, int]) -> float:
-	return _extreme(part, dug, true)
+static func highest_under(part: Vector4, dug: Dictionary[Vector2i, int], natural_only: bool = false) -> float:
+	return _extreme(part, dug, true, natural_only)
 
 
 ## The lowest ground under a footprint, so a part there has no foot in the air.
@@ -217,14 +220,14 @@ static func lowest_under(part: Vector4, dug: Dictionary[Vector2i, int]) -> float
 	return _extreme(part, dug, false)
 
 
-static func _extreme(part: Vector4, dug: Dictionary[Vector2i, int], highest: bool) -> float:
+static func _extreme(part: Vector4, dug: Dictionary[Vector2i, int], highest: bool, natural_only: bool = false) -> float:
 	var found: float = -INF if highest else INF
 	var nx: int = maxi(2, ceili(part.z * 2.0))
 	var nz: int = maxi(2, ceili(part.w * 2.0))
 	for i: int in nx + 1:
 		for j: int in nz + 1:
 			var at := Vector2(part.x - part.z + part.z * 2.0 * float(i) / float(nx), part.y - part.w + part.w * 2.0 * float(j) / float(nz))
-			var ground: float = Terrain.height(at, dug)
+			var ground: float = Terrain.height(at, dug, natural_only)
 			found = maxf(found, ground) if highest else minf(found, ground)
 	return found
 
@@ -347,6 +350,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_larder_crate.position = Vector3(CRATE_AT.x, 0.0, CRATE_AT.y)
 	_larder_crate.visible = false
 	add_child(_larder_crate)
+	_build_landmarks()
 	settle(dug)
 	refresh()
 
@@ -356,6 +360,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 ## and each post stands on the lowest ground under it with its top at the set height
 ## over the highest, so digging beside it neither buries nor hangs it.
 func settle(dug: Dictionary[Vector2i, int]) -> void:
+	_landmarks.settle(dug)
 	var found: Dictionary[String, Vector4] = parts()
 	var top: float = slab_top(dug)
 	var bottom: float = minf(top - SLAB_THICKNESS_M, lowest_under(found["slab"], dug) - 0.05)
@@ -423,3 +428,128 @@ func light_count() -> int:
 ## The slab's top as it stands now (the node's), for a test.
 func slab_top_now() -> float:
 	return _slab.position.y + _slab_mesh.size.y * 0.5
+
+
+# [PLACEHOLDER] The approach is open down the middle. Cargo rows sit to the west,
+# away from the terminal and Larder delivery spot to the east.
+const TAXI_X_M: Array[float] = [-2.4, 2.4]
+const TAXI_Z_M: Array[float] = [94.0, 96.0, 98.0, 100.0, 103.5, 105.5, 107.5]
+const CARGO_X_M: Array[float] = [-12.5, -8.5]
+const CARGO_Z_M: Array[float] = [99.0, 103.0, 107.0]
+const TANK_SPOTS: Array[Vector2] = [Vector2(12, 95), Vector2(12, 98)]
+const POST_SPOTS: Array[Vector2] = [Vector2(-5.5, 93), Vector2(5.5, 93), Vector2(-5.5, 108), Vector2(5.5, 108)]
+const TAXI_YELLOW := Color(0.86, 0.64, 0.25)
+const CARGO_BLUE := Color(0.26, 0.41, 0.47)
+const STEEL := Color(0.32, 0.34, 0.36)
+const RUST := Color(0.46, 0.25, 0.16)
+
+
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	var pocket: Dictionary = DensityData.pockets(BiomeData.density(BIOME))[0]
+	var at: Vector2 = pocket["at"]
+	var out: Dictionary[String, Rect2] = {
+		"Generator": LandmarkDressing.footprint(at + Vector2(-2, -1.5), Vector2(1.5, 1.1)),
+		"PumpingEngine": LandmarkDressing.footprint(at + Vector2(2, 1.5), Vector2(1.6, 0.8)),
+		"ScrapHeap": LandmarkDressing.footprint(at + Vector2(-3, 2.5), Vector2(1.25, 1.0)),
+		"ScrapCargo": LandmarkDressing.footprint(at + Vector2(2.5, -2.6), Vector2(1.4, 1.4)),
+		"ScrapTank": LandmarkDressing.footprint(at + Vector2(0, 4.5), Vector2.ONE),
+	}
+	for x: int in TAXI_X_M.size():
+		for z: int in TAXI_Z_M.size():
+			out["Taxi_%d_%d" % [x, z]] = LandmarkDressing.footprint(Vector2(TAXI_X_M[x], TAXI_Z_M[z]), Vector2(0.10, 0.48))
+	for x: int in CARGO_X_M.size():
+		for z: int in CARGO_Z_M.size():
+			out["Cargo_%d_%d" % [x, z]] = LandmarkDressing.footprint(Vector2(CARGO_X_M[x], CARGO_Z_M[z]), Vector2(0.95, 1.3))
+	for i: int in TANK_SPOTS.size():
+		out["Tank_%d" % i] = LandmarkDressing.footprint(TANK_SPOTS[i], Vector2.ONE * 0.68)
+	for i: int in POST_SPOTS.size():
+		out["LightPost_%d" % i] = LandmarkDressing.footprint(POST_SPOTS[i], Vector2.ONE * 0.35)
+	return out
+
+
+func _build_landmarks() -> void:
+	_landmarks = LandmarkDressing.new()
+	_landmarks.name = "Landmarks"
+	add_child(_landmarks)
+	var slab_foot := LandmarkDressing.footprint(SLAB_AT, Vector2.ONE * SLAB_HALF_M)
+	var paint_y: float = highest_under(parts()["slab"], {}, true) + SLAB_LIFT_M
+	var feet: Dictionary[String, Rect2] = landmark_footprints()
+	for label: String in feet:
+		var foot: Rect2 = feet[label]
+		var piece: Node3D = _landmarks.place(label, foot)
+		if label.begins_with("Taxi_"):
+			var on_slab: bool = slab_foot.encloses(foot)
+			LandmarkDressing.paint(piece, Vector2.ZERO, foot.size * 0.5, TAXI_YELLOW, paint_y if on_slab else INF)
+			if on_slab:
+				_landmarks.watch_footprint(piece, slab_foot)
+		elif label.begins_with("Cargo_") or label == "ScrapCargo":
+			var scrap: bool = label == "ScrapCargo"
+			piece.rotation_degrees.y = 23.0 if scrap else 0.0
+			_cargo(piece, RUST if scrap else CARGO_BLUE)
+		elif label.begins_with("Tank_") or label == "ScrapTank":
+			_tank(piece, label == "ScrapTank")
+		elif label.begins_with("LightPost_"):
+			LandmarkDressing.primitive(piece, "box", Vector3(0.19, 2.8, 0.19), Vector3.UP * 1.3, STEEL)
+			var head: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(0.62, 0.21, 0.37), Vector3.UP * 2.76, TAXI_YELLOW)
+			head.material_override = _post_glow()
+		else:
+			match label:
+				"Generator":
+					LandmarkDressing.model(piece, "woodlands_generator", 0.2)
+				"PumpingEngine":
+					LandmarkDressing.model(piece, "city_farm_pumping_engine", 0.2)
+				"ScrapHeap":
+					for i: int in 3:
+						var scrap: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(1.35, 0.18, 0.7),
+							Vector3(float(i - 1) * 0.37, 0.09 + float(i) * 0.15, 0.0), RUST if i == 1 else STEEL)
+						scrap.rotation_degrees = Vector3(float(i) * 9.0, float(i) * 39.0, float(i) * 7.0)
+
+
+static func _cargo(piece: Node3D, tint: Color) -> void:
+	LandmarkDressing.primitive(piece, "box", Vector3(1.65, 1.10, 2.45), Vector3.UP * 0.48, tint)
+	var ribs := MultiMeshInstance3D.new()
+	ribs.multimesh = _cargo_ribs()
+	ribs.visibility_range_end = LandmarkDressing.RANGE_M
+	piece.add_child(ribs)
+	LandmarkDressing.primitive(piece, "box", Vector3(0.62, 0.12, 0.02), Vector3(0, 0.76, -1.23), TAXI_YELLOW)
+
+
+static var _ribs: MultiMesh
+
+
+static func _cargo_ribs() -> MultiMesh:
+	if _ribs == null:
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.78, 1.17, 0.17)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = STEEL
+		mesh.material = material
+		_ribs = MultiMesh.new()
+		_ribs.transform_format = MultiMesh.TRANSFORM_3D
+		_ribs.mesh = mesh
+		_ribs.instance_count = 2
+		_ribs.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0, 0.49, -0.87)))
+		_ribs.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(0, 0.49, 0.87)))
+	return _ribs
+
+
+static func _tank(piece: Node3D, scrap: bool) -> void:
+	var tank: MeshInstance3D = LandmarkDressing.primitive(piece, "cylinder", Vector3(1.26, 1.55, 1.26),
+		Vector3.UP * (0.52 if scrap else 0.72), RUST if scrap else STEEL)
+	if scrap:
+		tank.rotation_degrees.z = 25.0
+	else:
+		LandmarkDressing.primitive(piece, "cylinder", Vector3(1.29, 0.14, 1.29), Vector3.UP, TAXI_YELLOW)
+
+
+static var _post_material: StandardMaterial3D
+
+
+static func _post_glow() -> StandardMaterial3D:
+	if _post_material == null:
+		_post_material = StandardMaterial3D.new()
+		_post_material.albedo_color = TAXI_YELLOW
+		_post_material.emission_enabled = true
+		_post_material.emission = TAXI_YELLOW
+		_post_material.emission_energy_multiplier = 0.65
+	return _post_material
