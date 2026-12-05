@@ -41,6 +41,8 @@ const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i
 const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
+## Deep shafts are two cells wide [PLACEHOLDER].
+const SHAFT_WIDTH: int = 2
 ## A room's rockfall id is "r" and its room number (0 west, 1 east, 2 north).
 const ROCKFALL_IDS: Array[String] = ["r0", "r1", "r2"]
 ## At least this many rooms are blocked each day, and at most this many [PLACEHOLDER].
@@ -160,8 +162,73 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = []) ->
 		used.append_array(ZoneDepth._kept_clear(depth))
 	for fall: Dictionary in rockfalls:
 		used.append(fall["cell"])
+	var finds: Array = []
+	if depth >= 2:
+		_carve_shafts(cells, base, depth)
+		var shafts: PackedStringArray = _join(cells)
+		var shaft_finds: Array = _finds(base, shafts, rooms, used, depth)
+		if _shafts_connected(shafts, used, mouths, shaft_finds):
+			grid = shafts
+			finds = shaft_finds
+	if finds.is_empty():
+		finds = _finds(base, grid, rooms, used, depth)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": _finds(base, grid, rooms, used, depth), "rockfalls": rockfalls }
+			"finds": finds, "rockfalls": rockfalls }
+
+
+## Straight two-wide shafts in the rock between the rooms: a cross-cut in the trunk and
+## drifts off the landing, west and east, with a branch shaft down each. None touches a
+## room (rock stays between), so every room is still reached only through its rockfall
+## mouth. Room pillars sit clear of the mouths. [PLACEHOLDER]
+static func _carve_shafts(cells: Array, base: int, depth: int) -> void:
+	var drift_y: int = 15 + ZoneDepth.draw(base, 32, 3)
+	var west_x: int = 3 + ZoneDepth.draw(base, 33, 3)
+	var east_x: int = 16 + ZoneDepth.draw(base, 34, 3)
+	_carve(cells, Rect2i(10, 7, 4, SHAFT_WIDTH))
+	_carve(cells, Rect2i(west_x, drift_y, 8 - west_x + 1, SHAFT_WIDTH))
+	_carve(cells, Rect2i(14, drift_y, east_x - 14 + SHAFT_WIDTH, SHAFT_WIDTH))
+	_carve(cells, Rect2i(west_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
+	_carve(cells, Rect2i(east_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
+	# One pillar more per level, packed into the three rooms.
+	var pillars: Array[Vector2i] = [
+		Vector2i(3, 12), Vector2i(20, 12), Vector2i(9, 2),
+		Vector2i(5, 9), Vector2i(18, 9), Vector2i(13, 2), Vector2i(3, 8),
+	]
+	for index: int in mini(depth + 1, pillars.size()):
+		var cell: Vector2i = pillars[index]
+		cells[cell.y][cell.x] = "#"
+
+
+## Check the floor plan before using it. Rockfall markers participate as floor targets.
+static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mouths: Array[Vector2i], finds: Array) -> bool:
+	if finds.size() != find_count():
+		return false
+	var bounds := Rect2i(0, 0, ZoneDepth.WIDTH, ZoneDepth.HEIGHT)
+	var queue: Array[Vector2i] = [ZoneDepth.START_CELL]
+	var seen: Dictionary = {ZoneDepth.START_CELL: true}
+	if grid[ZoneDepth.START_CELL.y][ZoneDepth.START_CELL.x] != ".":
+		return false
+	var head: int = 0
+	while head < queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if bounds.has_point(next) and not seen.has(next) and grid[next.y][next.x] == ".":
+				seen[next] = true
+				queue.append(next)
+	if not seen.has(LANDING.get_center()):
+		return false
+	for room: Rect2i in ROOMS:
+		if not seen.has(room.get_center()):
+			return false
+	for cell: Vector2i in kept + mouths:
+		if not seen.has(cell):
+			return false
+	for find: Dictionary in finds:
+		if not seen.has(find["cell"]):
+			return false
+	return true
 
 
 ## Today's depth: the rooms the farm has shored today (GameState.rooms_shored) are clear.

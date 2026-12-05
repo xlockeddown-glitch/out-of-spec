@@ -3419,3 +3419,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Colony Mine head-frame yard
 
 - [PLACEHOLDER] The Mine hub has its own packed yard grid with interior rock blocks, a shaft-top head-frame, and a winch house. The gate approach, lift, hatch, Bram's crate and notice board keep their positions. Yard dressing is visual only. All layout and prop numbers are [PLACEHOLDER].
+## Colony Mine shafts (slice 83, LD5b)
+
+- [PLACEHOLDER] Depths 2 to 6 use two-cell shafts on the 3 m grid: a cross-cut in the trunk and drifts off the landing, west and east, each with a branch shaft down, with a hash-chosen offset. Rock stays between the shafts and every room, so rooms are still reached only through their rockfall mouths. The rooms gain depth + 1 single-cell pillars in total (3 at depth 2), one more per level.
+- The floor check starts at the landing and falls back to the original carve for the same depth and day if the shafts cut off a room, access cell, rockfall mouth or find. Depth 1 and the head-frame yard keep their layouts. Co-op protocol is 83.
