@@ -170,7 +170,7 @@ static func reset() -> void:
 ## Small scatter clearance, including the Lab Quarter's visual dressing.
 static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = shared_keep_clear(world_seed, use_drive_limit)
-	blocked.merge(_lab_quarter_clear)
+	blocked.merge(lab_quarter_blocked())
 	return blocked
 
 
@@ -184,6 +184,13 @@ static func shared_keep_clear(world_seed: int, use_drive_limit: bool) -> Diction
 
 static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
 	return _fixed().has(cell) or _seed_delta(world_seed).has(cell)
+
+
+## Cells the Lab Quarter's pads and antennas reserve from small scatter only (BigScatter ignores them).
+static func lab_quarter_blocked() -> Dictionary[Vector2i, bool]:
+	if _lab_quarter_clear.is_empty():
+		_mark_footprints(_lab_quarter_clear, LabQuarterDressing.landmark_footprints())
+	return _lab_quarter_clear
 
 
 static func _fixed() -> Dictionary[Vector2i, bool]:
@@ -275,7 +282,6 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints()]:
 		_mark_footprints(blocked, feet)
-	_mark_footprints(_lab_quarter_clear, LabQuarterDressing.landmark_footprints())
 	var boxes: Array[Vector4] = BiomeData.spots()
 	boxes.append_array(LandingDressing.parts().values())
 	for rock: Vector4 in FrostDressing.spots():
@@ -371,7 +377,7 @@ static func cell_props(world_seed: int, cx: int, cz: int,
 	for z: int in across:
 		for x: int in across:
 			var cell: Vector2i = first + Vector2i(x, z)
-			if _is_blocked(world_seed, cell) or (include_lab_quarter_clearance and _lab_quarter_clear.has(cell)):
+			if _is_blocked(world_seed, cell) or (include_lab_quarter_clearance and lab_quarter_blocked().has(cell)):
 				return out
 	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
 	var biome: StringName = BiomeData.biome_at(middle)

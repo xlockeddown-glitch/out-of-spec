@@ -43,7 +43,7 @@ func _check_dressing(dressing: LabQuarterDressing) -> String:
 		if side == previous_side:
 			return "Pads must alternate sides of the relay road"
 		previous_side = side
-		if not pad_foot.encloses(antenna_foot) or not is_equal_approx(antenna.position.y, pad.position.y + 0.3):
+		if not pad_foot.encloses(antenna_foot) or not is_equal_approx(antenna.position.y, pad.position.y + LabQuarterDressing.PAD_DECK_M):
 			return "Antenna %d is off its pad" % i
 		if _road_gap(antenna_foot.get_center()) <= _road_gap(pad_foot.get_center()):
 			return "Antenna %d is too close to the road side of its pad" % i
@@ -93,10 +93,14 @@ func test_lab_quarter_reserves_small_scatter() -> String:
 			for x: int in range(first.x, last.x + 1):
 				reserved[Vector2i(x, z)] = true
 	for world_seed: int in range(10):
-		var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
-		for cell: Vector2i in reserved:
-			if not blocked.has(cell):
-				return "Small scatter keep-clear omits %s" % cell
+		for drive: bool in [false, true]:
+			# A fresh cache must still reserve the pads, for both slope sets.
+			SurfaceScatter.reset()
+			var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed, drive)
+			for cell: Vector2i in reserved:
+				if not blocked.has(cell):
+					return "Small scatter keep-clear omits %s (drive %s)" % [cell, drive]
+		SurfaceScatter.reset()
 		for prop: Dictionary in SurfaceScatter.props(world_seed):
 			for cell: Vector2i in prop["cells"]:
 				if reserved.has(cell):
@@ -115,6 +119,24 @@ func test_big_scatter_matches_main() -> String:
 	for world_seed: int in expected:
 		if JSON.stringify(BigScatter.props(world_seed)).sha256_text() != expected[world_seed]:
 			return "Big scatter changed for seed %d" % world_seed
+	return ""
+
+
+func test_big_keep_clear_ignores_pads() -> String:
+	# Save-pose nudging uses BigScatter.keep_clear; the visual pads must not change it.
+	for drive: bool in [false, true]:
+		SurfaceScatter.reset()
+		var big: Dictionary[Vector2i, bool] = BigScatter.keep_clear(7, drive)
+		var shared: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(7, drive)
+		BigScatter.mark_keep_clear(shared)
+		if big.size() != shared.size():
+			return "BigScatter.keep_clear picked up Lab Quarter cells (drive %s)" % drive
+		var only_pads: int = 0
+		for cell: Vector2i in SurfaceScatter.lab_quarter_blocked():
+			if not big.has(cell):
+				only_pads += 1
+		if only_pads == 0:
+			return "Expected some pad cells outside BigScatter.keep_clear"
 	return ""
 
 

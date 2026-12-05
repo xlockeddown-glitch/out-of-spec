@@ -12,6 +12,8 @@ const ROAD_SPOTS: Array[Vector2] = [
 ]
 const PAD_HALF_M: float = 2.4
 const PAD_HEIGHT_M: float = 0.3
+# The pad's top layer is only a rim and corner bolts; the solid deck ends at 0.2 m.
+const PAD_DECK_M: float = 0.2
 const ANTENNA_HALF_M: float = 0.75
 const ANTENNA_INSET_M: float = 1.4
 const CLEAR_M: float = 1.0
@@ -134,7 +136,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		var pad: Node3D = place(pad_name, feet[pad_name])
 		model(pad, "lab_quarter_pad", 0.1).scale *= Vector3(2.0, 1.0, 2.0)
 		var antenna: Node3D = place(antenna_name, feet[antenna_name])
-		antenna.position.y = pad.position.y + PAD_HEIGHT_M
+		antenna.position.y = pad.position.y + PAD_DECK_M
 		model(antenna, "lab_quarter_antenna", 0.15)
 		watch_footprint(antenna, feet[pad_name])
 	settle(dug)
