@@ -3,6 +3,14 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Aquifer drips and water sound (slice 174)
+
+- `AquiferAmbience` ([scripts/world/aquifer_ambience.gd](../scripts/world/aquifer_ambience.gd)) adds purely cosmetic, local-only ceiling drips (`CPUParticles3D` `"Drips"`, unshaded billboard quads, `cast_shadow = OFF`) and a water-sound hook (`AudioStreamPlayer` `"WaterAmbience"`) to `FloodedAquifer._build_zone()` ([scripts/world/flooded_aquifer.gd](../scripts/world/flooded_aquifer.gd)). Nothing is saved or synced; `CoopSession.PROTOCOL` is untouched.
+- `AquiferAmbience.strength_at_depth(depth)` reads `DEPTH_STRENGTH` (`[0.0, 0.2, 0.35, 0.5, 0.68, 0.84, 1.0]` for hub `0` and depths `1..6`, clamped above `MAX_DEPTH`) [PLACEHOLDER]. `amount_ratio` scales with strength within `MAX_DRIP_COUNT = 24` [PLACEHOLDER] (matching `FrostWind.DRIFT_COUNT`), and `WaterAmbience` scales `volume_db` (`MIN_VOLUME_DB = -24.0` to `MAX_VOLUME_DB = -8.0`) and `pitch_scale` (`MAX_PITCH_SCALE = 1.05` down to `MIN_PITCH_SCALE = 0.85`) [PLACEHOLDER] with `stream = null` [PLACEHOLDER] because no water `.ogg`/`.wav` asset exists in `assets/` yet.
+- No existing `reduce_motion` / reduced-effects / particles setting was found in the repo, so `AquiferAmbience.reduced_effects` (and `drips_enabled()`) provides the local hook to turn drips off.
+- Tests: [tests/test_aquifer_ambience.gd](../tests/test_aquifer_ambience.gd).
+
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
