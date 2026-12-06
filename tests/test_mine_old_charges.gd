@@ -1,7 +1,7 @@
 extends RefCounted
 ## Slice 185: Abandoned Colony Mine "old charges" hazard ([ASSUMPTION]):
-## deterministic charges, counts by depth, never in a rockfall/pocket room or on a find,
-## find refusal within CHARGE_REACH_M (no lockout), find_problem order (lockout > rockfall >
+## deterministic charges, counts by depth (1-2 at every depth 3 to 6), never in a rockfall room, on the pocket cell or on a find,
+## find refusal within CHARGE_REACH_CELLS (Chebyshev, no lockout), find_problem order (lockout > rockfall >
 ## air > charge), make_charge_safe refusals/payout/count/per-day/per-depth, save round-trip
 ## and pruning, FarmSync join/update, and FarmCommands.problem argument shapes.
 
@@ -54,7 +54,7 @@ func _day_with_charge(depth: int, from_day: int = 1) -> int:
 func test_charge_determinism_counts_and_placement() -> String:
 	for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
 		var counts: Dictionary = {}
-		var days: int = 40
+		var days: int = 120
 		for day: int in range(1, days + 1):
 			var a: Dictionary = MineDepth.layout(SEED, depth, day)
 			var b: Dictionary = MineDepth.layout(SEED, depth, day)
@@ -64,35 +64,42 @@ func test_charge_determinism_counts_and_placement() -> String:
 			var blocked_rooms: Array[int] = []
 			for fall: Dictionary in a.get("rockfalls", []):
 				blocked_rooms.append(int(fall["room"]))
-			var air_room: int = int((a.get("bad_air", {}) as Dictionary).get("room", -2))
 			var find_cells: Array[Vector2i] = []
 			for find: Dictionary in a.get("finds", []):
 				find_cells.append(find["cell"])
 			var charge_cells: Array[Vector2i] = []
-			var has_open_room: bool = false
-			for i: int in MineDepth.ROOMS.size():
-				if not i in blocked_rooms and i != air_room:
-					has_open_room = true
-			if depth == MineDepth.ALL_BLOCKED_AT and not charges.is_empty():
-				return "Depth %d day %d placed charges when every room is blocked." % [depth, day]
-			if depth <= 2 and charges.size() > 1:
+			var pocket_cell := Vector2i(-1, -1)
+			if not (a.get("bad_air", {}) as Dictionary).is_empty():
+				pocket_cell = a["bad_air"]["cell"]
+			if depth < MineDepth.CHARGE_DEEP_FROM and charges.size() > 1:
 				return "Depth %d day %d placed %d charges, max 1." % [depth, day, charges.size()]
-			if depth >= MineDepth.CHARGE_DEEP_FROM and has_open_room and (charges.size() < 1 or charges.size() > 2):
+			if depth >= MineDepth.CHARGE_DEEP_FROM and (charges.size() < 1 or charges.size() > 2):
 				return "Depth %d day %d placed %d charges, expected 1-2." % [depth, day, charges.size()]
-			if not has_open_room and not charges.is_empty():
-				return "Depth %d day %d placed charges with no open non-pocket room." % [depth, day]
 			counts[charges.size()] = true
 			for charge: Dictionary in charges:
 				var room: int = int(charge["room"])
 				var cell: Vector2i = charge["cell"]
-				if room < 0 or room >= MineDepth.ROOMS.size():
+				if room < -1 or room >= MineDepth.ROOMS.size():
 					return "Depth %d day %d charge %s has invalid room %d." % [depth, day, charge["id"], room]
-				if room in blocked_rooms:
-					return "Depth %d day %d charge landed in rockfall room %d." % [depth, day, room]
-				if room == air_room:
-					return "Depth %d day %d charge landed in bad-air pocket room %d." % [depth, day, room]
-				if not MineDepth.ROOMS[room].has_point(cell):
-					return "Depth %d day %d charge cell %s is outside room %d." % [depth, day, str(cell), room]
+				if room == -1:
+					# Corridor fallback: only when no side room is open, on carved floor off the landing.
+					if blocked_rooms.size() < MineDepth.ROOMS.size() and depth < MineDepth.ALL_BLOCKED_AT:
+						return "Depth %d day %d used a corridor with a side room free." % [depth, day]
+					var in_carve: bool = false
+					for area: Rect2i in MineDepth.CARVES:
+						if area != MineDepth.LANDING and area.has_point(cell):
+							in_carve = true
+					if not in_carve or MineDepth.LANDING.has_point(cell) or cell in ZoneDepth._kept_clear(depth):
+						return "Depth %d day %d corridor charge cell %s is not a plain corridor cell." % [depth, day, str(cell)]
+				else:
+					if room in blocked_rooms:
+						return "Depth %d day %d charge landed in rockfall room %d." % [depth, day, room]
+					if not MineDepth.ROOMS[room].has_point(cell):
+						return "Depth %d day %d charge cell %s is outside room %d." % [depth, day, str(cell), room]
+				if cell == pocket_cell:
+					return "Depth %d day %d charge sits on the bad-air pocket cell." % [depth, day]
+				if cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL:
+					return "Depth %d day %d charge sits on the start or the way up." % [depth, day]
 				if a["grid"][cell.y][cell.x] != ".":
 					return "Depth %d day %d charge cell %s is not floor." % [depth, day, str(cell)]
 				if cell in find_cells:
@@ -100,10 +107,38 @@ func test_charge_determinism_counts_and_placement() -> String:
 				if cell in charge_cells:
 					return "Depth %d day %d two charges share cell %s." % [depth, day, str(cell)]
 				charge_cells.append(cell)
-		if depth <= 2 and (not counts.has(0) or not counts.has(1)):
+		if depth < MineDepth.CHARGE_DEEP_FROM and (not counts.has(0) or not counts.has(1)):
 			return "Depth %d should vary between 0 and 1 charges (%s)." % [depth, str(counts.keys())]
-		if depth == 3 and (not counts.has(1) or not counts.has(2)):
-			return "Depth 3 should vary between 1 and 2 charges (%s)." % str(counts.keys())
+		if depth >= MineDepth.CHARGE_DEEP_FROM and (not counts.has(1) or not counts.has(2)):
+			return "Depth %d should vary between 1 and 2 charges (%s)." % [depth, str(counts.keys())]
+	return ""
+
+
+func test_charges_do_not_depend_on_shoring_or_cleared_air() -> String:
+	for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
+		for day: int in range(1, 41):
+			var plain: Dictionary = MineDepth.layout(SEED, depth, day)
+			var all_shored: Array = []
+			for fall: Dictionary in plain["rockfalls"]:
+				all_shored.append(str(fall["id"]))
+			var cleared: Array = [MineDepth.BAD_AIR_ID]
+			var variants: Array[Dictionary] = [
+				MineDepth.layout(SEED, depth, day, all_shored),
+				MineDepth.layout(SEED, depth, day, [], cleared),
+				MineDepth.layout(SEED, depth, day, all_shored, cleared),
+				MineDepth.layout(SEED, depth, day, all_shored, cleared, ["c0", "c1"]),
+			]
+			for v: Dictionary in variants:
+				var a: Array = plain["charges"]
+				var b: Array = v["charges"]
+				if a.size() != b.size():
+					return "Depth %d day %d charge count changed with shoring or air." % [depth, day]
+				for i: int in a.size():
+					if a[i]["id"] != b[i]["id"] or a[i]["cell"] != b[i]["cell"] or a[i]["room"] != b[i]["room"]:
+						return "Depth %d day %d charge %s moved with shoring or air." % [depth, day, a[i]["id"]]
+			for i: int in (plain["charges"] as Array).size():
+				if bool(variants[3]["charges"][i]["safe"]) != true or bool(plain["charges"][i]["safe"]):
+					return "Depth %d day %d: only the safe flag should flip." % [depth, day]
 	return ""
 
 
@@ -115,8 +150,7 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 	var charge: Dictionary = base_layout["charges"][0]
 	var charge_cell: Vector2i = charge["cell"]
 	var charge_pos: Vector3 = MineDepth.charge_position(charge)
-	# Pick a find cell in the same room within CHARGE_REACH_M (3.0 m) of the charge.
-	# Since 1 cell is 3.0 m, an adjacent cell is within 3.0 m.
+	# Reach is in cells (Chebyshev <= CHARGE_REACH_CELLS): orthogonal and diagonal neighbours count.
 	var near_cell := Vector2i(-1, -1)
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var candidate: Vector2i = charge_cell + step
@@ -133,11 +167,15 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 	}
 	if MineDepth.charge_problem(synthetic, "f0") != MineDepth.CHARGE_REFUSAL_TEXT:
 		return "Adjacent find was not refused by unsafe charge."
-	# Farther than CHARGE_REACH_M is allowed.
+	var diagonal: Vector2i = charge_cell + Vector2i(1, 1)
+	synthetic["finds"][0]["cell"] = diagonal
+	if MineDepth.charge_problem(synthetic, "f0") != MineDepth.CHARGE_REFUSAL_TEXT:
+		return "Diagonal neighbour find was not refused by unsafe charge."
+	# Two cells away is allowed.
 	var far_cell: Vector2i = charge_cell + Vector2i(2, 0)
 	synthetic["finds"][0]["cell"] = far_cell
 	if MineDepth.charge_problem(synthetic, "f0") != "":
-		return "Find > CHARGE_REACH_M away was refused."
+		return "Find two cells away was refused."
 	# Safe charge allows adjacent find.
 	synthetic["finds"][0]["cell"] = near_cell
 	synthetic["charges"][0]["safe"] = true
@@ -148,7 +186,7 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 	var problems: Array[String] = []
 	var run: String = _at(float(day - 1) + 0.25, func() -> String:
 		var gs: GameStateScript = _state()
-		# Find a day/depth where a real find is within CHARGE_REACH_M of an unsafe charge.
+		# Find a day/depth where a real find is within CHARGE_REACH_CELLS of an unsafe charge.
 		var hit_day: int = -1
 		var hit_depth: int = 1
 		var hit_find: Dictionary = {}
@@ -158,10 +196,13 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 			for dy: int in range(1, 80):
 				var data: Dictionary = MineDepth.layout(SEED, d, dy)
 				for ch: Dictionary in data.get("charges", []):
-					var cpos: Vector3 = MineDepth.charge_position(ch)
+					var cc: Vector2i = ch["cell"]
 					for f: Dictionary in data.get("finds", []):
-						var fpos: Vector3 = TunnelRock.at_in(data["grid"], f["cell"])
-						if Vector2(cpos.x - fpos.x, cpos.z - fpos.z).length() <= MineDepth.CHARGE_REACH_M:
+						var fc: Vector2i = f["cell"]
+						var pocket: Dictionary = data.get("bad_air", {})
+						if not pocket.is_empty() and int(pocket["room"]) == int(f["room"]):
+							continue  # the air refusal would come first
+						if maxi(absi(cc.x - fc.x), absi(cc.y - fc.y)) <= MineDepth.CHARGE_REACH_CELLS:
 							hit_day = dy
 							hit_depth = d
 							hit_find = f
@@ -175,7 +216,7 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 			if hit_day >= 0:
 				break
 		if hit_day < 0:
-			problems.append("No real layout had a find within CHARGE_REACH_M of a charge.")
+			problems.append("No real layout had a find within CHARGE_REACH_CELLS of a charge.")
 			gs.free()
 			return ""
 		GameClock.elapsed_days = float(hit_day - 1) + 0.25
@@ -186,9 +227,14 @@ func test_find_refusal_near_unsafe_charge_allowed_once_safe_and_no_lockout() -> 
 		if not gs.bad_air_until.is_empty():
 			problems.append("Charge refusal must not set a bad_air_until lockout.")
 		# Make it safe, then take_find succeeds.
-		_rover_at(gs, hit_depth, MineDepth.charge_position(hit_charge))
-		if gs.make_charge_safe(str(hit_charge["id"]), hit_day, HOST) != "":
-			problems.append("make_charge_safe failed.")
+		var hit_cell: Vector2i = hit_find["cell"]
+		for ch2: Dictionary in hit_data["charges"]:
+			var c2: Vector2i = ch2["cell"]
+			if maxi(absi(c2.x - hit_cell.x), absi(c2.y - hit_cell.y)) > MineDepth.CHARGE_REACH_CELLS:
+				continue
+			_rover_at(gs, hit_depth, MineDepth.charge_position(ch2))
+			if gs.make_charge_safe(str(ch2["id"]), hit_day, HOST) != "":
+				problems.append("make_charge_safe failed.")
 		_rover_at(gs, hit_depth, TunnelRock.at_in(hit_data["grid"], hit_find["cell"]))
 		var after: String = gs.take_find(str(hit_find["id"]), hit_day, HOST)
 		if after != "" and not MineDepth.is_case_fallback_reply(after):

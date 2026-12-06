@@ -18,7 +18,7 @@ extends RefCounted
 ## up to one bad-air pocket per depth per day in an unblocked side room; cleared for the
 ## day with a fan (bought at the hub crate for credits). Old charges (slice 185,
 ## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in open non-pocket side rooms;
-## refuses finds within CHARGE_REACH_M until made safe for the day (free, pays a spent
+## refuses finds within CHARGE_REACH_CELLS (Chebyshev, diagonals count) until made safe for the day (free, pays a spent
 ## detonator).
 
 const ZONE: String = "colony_mine"
@@ -89,7 +89,7 @@ const CHARGE_IDS: Array[String] = ["c0", "c1"]
 const CHARGE_DAY_TAG: int = 420
 const CHARGE_SLOT_TAG: int = 421
 const CHARGE_DEEP_FROM: int = 3
-const CHARGE_REACH_M: float = 3.0
+const CHARGE_REACH_CELLS: int = 1
 const CHARGE_REFUSAL_TEXT: String = "An old charge sits by it, wires bare. Make it safe first."
 const CHARGE_COUNT: String = "make_charge_safe"
 const CHARGE_FIND_KIND: String = "old_charges"
@@ -709,25 +709,41 @@ static func charge_count(base: int, depth: int) -> int:
 
 
 ## Today's old charges at `depth`: [{ "id": "c0", "room": int, "cell": Vector2i, "safe": bool }, ...],
-## on floor cells inside open side rooms that are not blocked by a rockfall and not the bad-air
-## pocket room, and never on a find cell. Empty array when none.
+## on floor cells inside side rooms not blocked by a rockfall (the bad-air pocket's room is fine,
+## its pocket cell is not), never on a find cell. With no side room left (depth 6, or two
+## rockfalls and the pocket) they go on the carved corridors' floor outside the landing, off the
+## lift and hatch cells. Depends only on the hash-drawn rockfalls and pocket, never on shoring or
+## clearing, so ids and cells hold all day. Empty array only when none are rolled.
 static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: Array[Rect2i],
 		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array = []) -> Array:
 	var want: int = mini(charge_count(base, depth), CHARGE_IDS.size())
 	if want <= 0:
 		return []
-	var air_room: int = int(bad_air.get("room", -1))
+	var pocket_cell := Vector2i(-1, -1)
+	if not bad_air.is_empty():
+		pocket_cell = bad_air.get("cell", pocket_cell)
 	var find_cells: Array[Vector2i] = []
 	for find: Variant in finds:
 		if find is Dictionary:
 			find_cells.append((find as Dictionary)["cell"])
 	var candidates: Array[Dictionary] = []
 	for i: int in rooms.size():
-		if i in blocked or i == air_room:
+		if i in blocked:
 			continue
 		for cell: Vector2i in ZoneDepth._floor_cells(grid, rooms[i]):
-			if not cell in find_cells:
+			if not cell in find_cells and cell != pocket_cell:
 				candidates.append({ "room": i, "cell": cell })
+	if candidates.is_empty():
+		var kept: Array[Vector2i] = ZoneDepth._kept_clear(depth)
+		var seen: Dictionary = {}
+		for area: Rect2i in CARVES:
+			if area == LANDING:
+				continue
+			for cell: Vector2i in ZoneDepth._floor_cells(grid, area):
+				if LANDING.has_point(cell) or cell in find_cells or cell in kept or seen.has(cell) or cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL:
+					continue
+				seen[cell] = true
+				candidates.append({ "room": -1, "cell": cell })
 	var out: Array = []
 	for idx: int in want:
 		if candidates.is_empty():
@@ -758,17 +774,17 @@ static func charge_position(charge: Dictionary) -> Vector3:
 	return TunnelRock.at_in(ZoneDepth._blank(), charge["cell"])
 
 
-## Why a find can't be taken for an unsafe old charge within CHARGE_REACH_M, or "".
+## Why a find can't be taken for an unsafe old charge within CHARGE_REACH_CELLS (Chebyshev), or "".
 static func charge_problem(layout_data: Dictionary, find_id_text: String) -> String:
 	var find: Dictionary = ZoneDepth.find_in(layout_data, find_id_text)
 	if find.is_empty():
 		return ""
-	var find_pos: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), find["cell"])
+	var find_cell: Vector2i = find["cell"]
 	for charge: Variant in layout_data.get("charges", []):
 		if not charge is Dictionary or bool((charge as Dictionary).get("safe", false)):
 			continue
-		var there: Vector3 = charge_position(charge as Dictionary)
-		if Vector2(there.x - find_pos.x, there.z - find_pos.z).length() <= CHARGE_REACH_M:
+		var there: Vector2i = (charge as Dictionary)["cell"]
+		if maxi(absi(there.x - find_cell.x), absi(there.y - find_cell.y)) <= CHARGE_REACH_CELLS:
 			return CHARGE_REFUSAL_TEXT
 	return ""
 

@@ -318,12 +318,16 @@ func _mine_near() -> Dictionary:
 
 ## The nearest unsafe old charge within reach of `at`, or {}.
 func _charge_near(at: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = INF
 	for charge: Variant in ZoneDepth.local_layout.get("charges", []):
 		if charge is Dictionary and not bool((charge as Dictionary).get("safe", false)):
 			var there: Vector3 = MineDepth.charge_position(charge as Dictionary)
-			if Vector2(there.x - at.x, there.z - at.z).length() <= MineDepth.SHORE_REACH_M:
-				return { "kind": CHARGE, "id": str((charge as Dictionary)["id"]) }
-	return {}
+			var d: float = Vector2(there.x - at.x, there.z - at.z).length()
+			if d <= MineDepth.SHORE_REACH_M and d < best_d:
+				best_d = d
+				best = { "kind": CHARGE, "id": str((charge as Dictionary)["id"]) }
+	return best
 
 
 ## The uncleared bad-air pocket within reach of `at`, or {}.
