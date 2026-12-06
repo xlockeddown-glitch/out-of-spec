@@ -101,7 +101,8 @@ func set_bad_air(in_pocket: bool) -> void:
 		return
 	var owner_node: Variant = _headlights.get_meta(DIM_OWNER_META, null)
 	if owner_node == null or owner_node == self:
-		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
+		# Claims ownership too, so the write is restored when this zone exits.
+		_apply_lamp_dim()
 
 
 func _apply_lamp_dim() -> void:

@@ -186,6 +186,7 @@ func test_pause_ui_resyncs_toggle_on_open() -> String:
 		pause.close()
 	_root().remove_child(pause)
 	pause.free()
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()
