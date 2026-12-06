@@ -87,7 +87,7 @@ func test_a_bad_road_is_refused_with_a_line_that_names_it() -> String:
 		["through the pad's sign", "frost_flats", [[0, -34], [8, -78], [2, -78]], "road touches the thing at (2.7"],
 		["through another pad", "badlands", [[31, 11], [28, -17], [67, 21]], "road touches the thing at (28.0, -17.0)"],
 		["through another pad's sign", "badlands", [[31, 11], [30.7, -17], [67, 21]], "road touches the thing at (30.7"],
-		["over a placed entrance", "badlands", [[31, 11], [50, -24], [67, 21]], "road touches the thing at (50.0, -24.0)"],
+		["over a placed entrance", "frost_flats", [[0, -34], [12, -34], [0, -76]], "road touches the thing at (12.0, -34.0)"],
 		["ending at its pad's middle", "frost_flats", [[0, -34], [0, -78]], "not at its pad's edge"],
 		["across its own pad", "frost_flats", [[0, -34], [0, -76], [0, -80]], "road runs over its own pad"],
 	]
@@ -348,4 +348,4 @@ func test_an_old_save_with_digging_and_stone_on_a_road_loads_and_can_be_put_righ
 
 
 func test_the_protocol_is_38() -> String:
-	return "" if CoopSession.PROTOCOL == 100 else "The protocol is %d, not 100." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 101 else "The protocol is %d, not 101." % CoopSession.PROTOCOL
