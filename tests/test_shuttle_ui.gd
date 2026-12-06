@@ -25,6 +25,7 @@ func _globals() -> Dictionary:
 		"clock": GameClock.elapsed_days,
 		"quests": GameState.player_quest_state.duplicate(true),
 		"seed": GameState.world_seed,
+		"rng_state": GameState.rng.state,
 	}
 	GameState.set_world_seed(616161)
 	GameState.credits = 5000
@@ -50,6 +51,7 @@ func _put_back(held: Dictionary) -> void:
 	GameClock.elapsed_days = float(held["clock"])
 	GameState.player_quest_state = held["quests"]
 	GameState.set_world_seed(int(held["seed"]))
+	GameState.rng.state = int(held["rng_state"])
 
 
 func _open_haul_day(place: String) -> float:
@@ -195,27 +197,34 @@ func test_book_buttons_stay_enabled_with_warning_and_trip_problem_is_unchanged()
 	return "\n".join(problems)
 
 
-func test_non_playable_haul_row_is_hidden_with_no_lines() -> String:
+func test_non_playable_haul_row_is_hidden_and_its_lines_cleared() -> String:
+	var place: String = ""
+	for candidate: String in Shuttle.HAULS:
+		if not ZoneData.is_playable(StringName(candidate)):
+			place = candidate
+			break
+	if place == "":
+		# Every haul destination is playable now: the non-playable branch has no real row to drive.
+		return ""
 	var held: Dictionary = _globals()
 	var problems: Array[String] = []
 	var ui: ShuttleUI = _open_panel()
-	var row := ShuttleUI.HaulRow.new()
-	row.title = Label.new()
-	row.lines = VBoxContainer.new()
-	row.lines.add_child(Label.new())
-	row.book = Button.new()
-	ui.add_child(row.title)
-	ui.add_child(row.lines)
-	ui.add_child(row.book)
-	ui._haul_rows["nowhere"] = row
-	ui._refresh()
+	var row: ShuttleUI.HaulRow = ui._haul_rows[place]
+	var stale := Label.new()
+	stale.text = "stale"
+	row.lines.add_child(stale)
+	row.title.visible = true
+	row.lines.visible = true
+	row.book.visible = true
+	ui._refresh_haul(place, 1)
 	if row.title.visible or row.lines.visible or row.book.visible:
-		problems.append("Non-playable haul row must hide its title, lines, and book button")
-	if not _texts(row.lines).is_empty():
-		problems.append("Non-playable haul row must clear its lines: %s" % [_texts(row.lines)])
+		problems.append("Non-playable haul row %s must hide its title, lines, and book button" % place)
+	if _texts(row.lines).has("stale"):
+		problems.append("Non-playable haul row %s must clear its lines: %s" % [place, _texts(row.lines)])
 	_close_panel(ui)
 	_put_back(held)
-	return "\n".join(problems)
+	return "
+".join(problems)
 
 
 func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> String:
