@@ -404,8 +404,7 @@ func test_phone_log_shows_quest_lines_in_order() -> String:
 
 	# FieldPhoneHUD renders newest-first in _log_label.text.
 	if problem == "":
-		var hud_lines: Array = Array(hud._log_label.text.split("
-"))
+		var hud_lines: Array = Array(hud._log_label.text.split("\n"))
 		var h: Array[int] = []
 		for needle: String in needles:
 			h.append(hud_lines.find_custom(func(l: Variant) -> bool: return str(l).contains(needle)))
