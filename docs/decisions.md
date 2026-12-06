@@ -10,7 +10,8 @@ Short log of calls that shape code and data. Newest first.
   - Threshold boundaries (`SKIPPED`, `0`, `59`/`60`, `79`/`80`, `94`/`95`, `100`): `grade_name`, `is_graded`, `residual_factor`, `operator_factor`, `xp_factor`, `quest_bonus`, `job_bonus`, `earns_line`, plus `SetTheZero.score` sweet-spot edge (`SWEET_SCORE`) and `MISS_AT` cut-off.
   - Hand calibration score paths (`SKIPPED`, poor `59`, good `60`, perfect `100`): `record["grade"]`, `next_residual_scale` / `as_left` scaling, disarming after `calibrate()`, `calibration` and `lab_xp` scaling, and `HoldTheReading` (`hygrometer`) `next_operator_scale` arming.
   - Robot-score paths not in `tests/test_robots.gd`: robot on each instrument role (external unit, `HoldTheReading` unit with `operator_scale` forced to `1.0`, robot's own sensor, and bench-calibratable standard `reference_gauge` where `role == "standard"` disables `robot_score` and certificate grading), personal `calibration` XP staying unchanged vs `robotics` XP, and `robot_score` never exceeding `Good`.
-- Gaps/bugs: none found in game code; no game files were modified. (Not executed locally per headless run rules; orchestrator runs the gate.)
+- Review round: exact XP, robot score, residual and certificate-grade assertions now come from the real formulas; added offset sweeps, a MISS_AT just-inside check, Mode.OFF, refused and failed calibrations, a second player, a positive certificate grade and a Hold the Reading `calibrate()` test; scene setup frees its nodes and restores `MinigameSettings` path and mode even when a step stops early.
+- Gaps/bugs: no game bugs found and no game files modified. The test file has not been run yet; the gate decides. The Mode.OFF rule that keeps a game from opening lives in `cal_bench_ui.gd` and `main_farm.gd`, so only the game-side SKIPPED path and the calibration it leads to are tested.
 
 ## 2026-12-05 — Quest zone checks (slice 170)
 
