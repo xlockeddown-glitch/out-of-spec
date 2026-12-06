@@ -164,8 +164,8 @@ func test_existing_places_stay_in_their_biomes() -> String:
 	for p: Vector2 in want:
 		if BiomeData.biome_at(p) != want[p]:
 			return "%s should be %s, it is %s" % [p, want[p], BiomeData.biome_at(p)]
-	if BiomeData.entrance_at(&"badlands", &"flooded_aquifer") == null:
-		return "The Aquifer sinkhole must be the Badlands' entrance (Question 12)"
+	if BiomeData.entrance_at(&"lab_quarter", &"flooded_aquifer") != Vector2(-24, -22):
+		return "The Aquifer sinkhole must be the Lab Quarter's entrance, at its pad"
 	if BiomeData.entrance_at(&"basalt_ridge", &"lava_tubes") != Vector2(20.5, -19):
 		return "The tunnel mouth must be the Basalt Ridge's lava_tubes entrance"
 	return ""
@@ -353,8 +353,8 @@ func test_the_checker_catches_bad_rows() -> String:
 		["unknown zone", "basalt_ridge", "entrances", [{"zone": "moon_base", "at": [28, -30]}], "basalt_ridge: entrance 0 zone moon_base is not a zones.json id"],
 		["entrance without at", "lab_quarter", "entrances", [{"zone": "ice_caves"}], "lab_quarter: entrance 0 must be {zone, at}"],
 		["entrance claimed twice", "frost_flats", "entrances", [{"zone": "lava_tubes", "at": null}], "frost_flats: zone lava_tubes is also an entrance of basalt_ridge"],
-		["marker on its entrance", "badlands", "entrances", [{"zone": "flooded_aquifer", "at": [69, 22]}], "badlands: marker is on the flooded_aquifer entrance of badlands"],
-		["entrance in another biome", "badlands", "entrances", [{"zone": "flooded_aquifer", "at": [0, 0]}], "badlands: its flooded_aquifer entrance falls in farm"],
+		["marker on its entrance", "lab_quarter", "entrances", [{"zone": "flooded_aquifer", "at": [-41, -28]}], "lab_quarter: marker is on the flooded_aquifer entrance of lab_quarter"],
+		["entrance in another biome", "lab_quarter", "entrances", [{"zone": "flooded_aquifer", "at": [0, 0]}], "lab_quarter: its flooded_aquifer entrance falls in farm"],
 		["unknown role", "lab_quarter", "role", "wedge", "lab_quarter: unknown role wedge"],
 		["marker in another biome", "lab_quarter", "marker", [0, 40], "lab_quarter: its marker falls in"],
 		["bearing far off", "frost_flats", "bearing_deg", 180, "frost_flats: bearing_deg 180"],

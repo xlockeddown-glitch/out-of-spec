@@ -3780,3 +3780,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 - The Aquifer screen no longer reads the wording of a take. `GameState.take_find_result` answers `{ok, block, wet, text}` (`AquiferDepth.find_result`; readers `result_ok`, `result_block`, `result_wet`, `result_text`) and `flooded_aquifer.gd` logs from the fields. A refusal is `ok` false with its words in `text`; a refusal FarmCommands makes itself has `ok` unset, so it reads as not taken.
 - `take_find` stays as a thin String wrapper (`result_text`) because every other zone's screen and the tests read its String; it keeps the same words. `AquiferDepth.is_success_reply` is removed.
 - Co-op PROTOCOL 100: a new command `take_find_result`, so a mixed 99/100 pair is refused instead of misreading a reply. Save data is unchanged.
+
+## 2026-12-06: Pad data truth (slice 204)
+
+- **The pads win.** `GameState.AQUIFER_PAD` (-24, -22) and `MINE_PAD` (12, -34) are where the ways in are built; `data/biomes.json` listed (80, 35) and (50, -24). The data now matches the pads.
+- **Biomes.** By `BiomeData.biome_at` the Aquifer pad is in the Lab Quarter, so its entry moved there from the Badlands (this overrides the place in biomes.md Question 12). The Mine pad stays in the Basalt Ridge.
+- **Lab Quarter road.** Its first waypoint moved from (-27, -19) to (-28, -18) to clear the sinkhole's pad. Ground height is unchanged.
+- **Guard.** `tests/test_entrance_pads.gd` holds each placed entrance to its pad. Not changed: the Ice Caves entrance is still unplaced (`ICE_PAD` is built), and Valles, Olympus and the Polar Caps have pads but no biomes.json entry.

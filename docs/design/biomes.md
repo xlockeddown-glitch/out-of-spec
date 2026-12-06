@@ -35,8 +35,8 @@ The farm is the centre. Around it, **five biomes**, each with one main job and, 
 | Biome | Job in play | Systems | Look [ASSUMPTION] | What you find | Level band [PLACEHOLDER] | Zone entrance |
 |---|---|---|---|---|---|---|
 | **Farm** (centre) | Grow, water, harvest, sleep | Plot, bed, bin, Lin buying crops, robots working | Warm terracotta flat, tidy | Crops, the day loop | Always | None |
-| **Lab Quarter** | Metrology: dome, calibration pad, uplink | Dome airlock, field calibration pad, relay road, OIRM drop pod | Pale pads, antennas, cable runs | Instruments, standards, audits | Lab 1 to 20 | None (the dome is a scene) |
-| **Badlands** | Hills, digging, stone, pit water, gauge blocks | `Terrain`, `PitWater`, `StonePieces`, `GaugeSet`, ore pockets, fissures | Rolling hills, mesas, the wash | Ore, blocks, stone, water | Earthworks 1 to 30 | Aquifer sinkhole (Flooded Aquifer, 8 to 24) |
+| **Lab Quarter** | Metrology: dome, calibration pad, uplink | Dome airlock, field calibration pad, relay road, OIRM drop pod | Pale pads, antennas, cable runs | Instruments, standards, audits | Lab 1 to 20 | Aquifer sinkhole (Flooded Aquifer, 8 to 24); the dome is a scene |
+| **Badlands** | Hills, digging, stone, pit water, gauge blocks | `Terrain`, `PitWater`, `StonePieces`, `GaugeSet`, ore pockets, fissures | Rolling hills, mesas, the wash | Ore, blocks, stone, water | Earthworks 1 to 30 | None (the Aquifer sinkhole's built pad is in the Lab Quarter) |
 | **Basalt Ridge** | Tunnel mouth, beacons, rover trips | Rover, Orin's beacons, the lava hub | Dark basalt, steam, cooler colour | Crystal ore, the Sentinel | Lab 5 to 20 | Lava Tubes mouth (built); Colony Mine gate on the ridge road (12 to 30) |
 | **Frost Flats** (north) | Cold, long drives, ice | Rover range and uplink limits, heater supplies | Pale ice, frost, long shadows | Ice samples, minerals | Lab 18 to 35 | Polar Ice Caves ramp (18 to 35) |
 | **Landing Field** | Shuttle, OIRM drop, off-world | Shuttle pad, Odalys's desk, fast-travel terminal | Concrete pad, lights, a gantry | Trips, parts, mail | Lab 20 and up (shuttle) | Phobos and Deimos (by shuttle) |
@@ -292,7 +292,7 @@ Each has a recommended option first.
 | 9 | First-hour teaching | (a) A farm quest board with three starter jobs, plus lit roads |
 | 10 | Digging | (a) Everywhere except roads and pads; the Badlands pays best |
 | 11 | Old saves | (a) Keep their ground |
-| 12 | First surface zone entrance | (a) The Aquifer sinkhole in the Badlands |
+| 12 | First surface zone entrance | (a) The Aquifer sinkhole in the Badlands (since 2026-12-06 the built pad, GameState.AQUIFER_PAD, is authoritative; it lies in the Lab Quarter) |
 
 What follows from the answers:
 

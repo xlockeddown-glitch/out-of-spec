@@ -7,7 +7,8 @@ const MAX_PER_BIOME: int = 40
 
 func test_small_layout_signatures() -> String:
 	# Slice 103 removes one Lab Quarter prop at seed 7 and two at 424242.
-	var expected: Dictionary[int, int] = {0: 1323471097, 7: 74631433, 99: 2752012339, 424242: 2294451411}
+	# Slice 204 moved the Aquifer and Mine ways in, so the clearings round them moved too.
+	var expected: Dictionary[int, int] = {0: 3872996466, 7: 1729901401, 99: 1433088349, 424242: 2882906501}
 	for seed_value: int in SEEDS:
 		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != expected[seed_value]:
 			return "The small layout changed for seed %d" % seed_value
