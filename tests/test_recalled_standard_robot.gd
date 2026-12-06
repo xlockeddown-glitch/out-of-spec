@@ -96,7 +96,9 @@ func _check_recalled_after(gs: GameStateScript) -> String:
 	var std_id: String = target_sensor.calibrated_by
 	var std_sensor: DriftingSensor = gs.get_sensor(std_id)
 	std_sensor.error = 0.0
-	target_sensor.error = 0.0
+	# A recall only makes a record suspect when the standard's error would flip
+	# its result, so the unit is found just inside its acceptance limit.
+	target_sensor.error = target_sensor.mpe - 0.2
 	target_sensor.cal_due_day = 8
 
 	gs.add_robot_calibrate_card(ROBOT, TARGET, "due")
@@ -108,7 +110,9 @@ func _check_recalled_after(gs: GameStateScript) -> String:
 	# Standard drifts out of tolerance and is found OOT at OIRM on day 8.
 	# Error > target MPE ensures rejudging flips PASS -> FAIL.
 	GameClock.elapsed_days = 8.0
-	std_sensor.error = maxf(std_sensor.mpe * 2.0, target_sensor.mpe * 2.0)
+	# The setter clamps a standard's error (0.375 for the reference gauge); that,
+	# carried onto 3.25 kPa, pushes the record past its 3.45 kPa MPE.
+	std_sensor.error = std_sensor.mpe * 3.0
 	gs.oirm_calibrate(std_id, 8)
 
 	if not rec.get("suspect", false) or rec.get("recalled_by", "") != std_id:
