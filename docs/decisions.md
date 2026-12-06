@@ -8,6 +8,28 @@ Short log of calls that shape code and data. Newest first.
 - Added [§9 Low-end PC measurement checklist](design/layout_density.md#9-low-end-pc-measurement-checklist) to [docs/design/layout_density.md](design/layout_density.md) (where the `layout_density.md` doc lives in this repo) and updated §8 step 2 to point to it.
 - Covers hardware notes, measurement tools (Godot editor Monitors / external overlay / `tools/measure_windowed.gd`, noting no in-game FPS overlay exists; `F8`/`F9` are debug-only biome map and morning skip), the heaviest scenes (dense `main_farm.tscn`, `dome_interior.tscn`, all zones at max depth, and co-op with guests), existing reference ceilings (`budget not set` for FPS/frame-time/load-time/memory), and a results table template. No code changes.
 
+## 2026-12-05 — Phobos content check (slice 172)
+
+- **Outcome:** Phobos is already covered on all three axes (native species, daily finds, and quests) by earlier slices (`feat/phobos-strays` and `feat/phobos-deep` plus `larder`). No new content or save/protocol change is needed; `CoopSession.PROTOCOL` is untouched.
+- **Comparison across all 11 zones** (`data/zones.json`, `data/tarantula_species.json`, `data/quests.json`, and `scripts/world/*_depth.gd`):
+
+| Zone | Native species | Finds taken there | Quests sending the player there |
+|---|---|---|---|
+| `lava_tubes` | `cobalt_sentinel` (wild catch in `basalt_tunnels.gd`) | `ZoneDepth` (depths 1–6): `ore`, `mineral`, `sample` | `beacon_run`, `two_sunsets`, `masa_sticky_catch`, `the_gate_key` |
+| `flooded_aquifer` | None | `AquiferDepth` (depths 1–6): `water`, `brine`, `gear`, plus `case` (depths 4–6) | `the_sump_sample` |
+| `colony_mine` | None | `MineDepth` (depths 1–6): `ore`, `mineral`, `scrap`, plus `colonist_case` (1 day in 2) | `the_gate_key`, `old_props`, `colonists_set` |
+| `ice_caves` | `rime_carapace_spinner` (`open_test_pod`) | `IceDepth` (depths 1–4): `core` / `deep_core`, `mineral`, `probe`, plus test pod | `a_core_to_certify`, `test_pod`, `a_night_on_the_ice` |
+| **`phobos`** | **`banded_regolith_runner`** (`PhobosServiceTunnel` `catch_stray`) | **`PhobosDepth`** (depth 1, 3–5/day): `station_data`, `robot_parts`; plus 3 daily strays in `PhobosServiceTunnel` | **`strays`** (`reached_phobos` -> `catch_stray`), **`larder`** (fly to Phobos, dock crate, calibrate bed, release) |
+| `deimos` | `brass_glint_reticle`, `low_g_titan_carapace` (`open_cache`) | `DeimosDepth` (depth 1, 2–4 crates/day): `lost_standard`, `station_stock`; plus hub `open_cache` | `a_quiet_crate`, `deimos_survey` |
+| `valles_marineris` | None | `VallesDepth` (depths 1–2): `sediment`, `mineral` | `layer_by_layer`, `daily_vance_core` |
+| `olympus_caves` | None | `OlympusDepth` (depths 1–2): `mineral`, `ore` | `three_veins` |
+| `polar_caps` | None | `PolarDepth` (depths 1–3): `core`, `dust`, `bubble` | None |
+| `asteroid_belt` | `tin_can_drifter` (hub sealed can) | `BeltDepth` (claims 1–6): `metal_sample`, plus belt species | `belt_balance_job` |
+| `outer_moons` | `frostline_ember_knee` | `MoonDepth` (depths 1–6): `frost_salt`, `ice_core`, plus prestige species | `core_for_the_lab`, `count_the_dose` |
+
+- **Zones doc check (review fix).** Against `docs/design/zones.md` section 5 (zone table and "Phobos and Deimos as distinct places"), section 10.3 (example quests) and build step 17: met are the shuttle entrance, station-data and robot-parts finds (`PhobosDepth`, depth 1), escaped stock in warm tunnels (`banded_regolith_runner`, found_in phobos, 3 strays a day), Odalys as giver, low gravity, dust with a wipe stop, and the **Strays** personal quest (Husbandry XP, a new species). The band 21-40 is in `zones.json`. Honest answers: (1) depth 1 only matches the doc, which names no depth count for Phobos and calls the station "deep station" (section 10.2 band note); the Larder wing hangs off that deck. (2) `strays` and `larder` use `counter` steps (`reached_phobos`, `catch_stray`), not the section 10.2 checks `zone_visited`, `depth_reached`, `find_in_zone`; the doc requires no particular check, so this is not a gap, but they could be migrated. (3) The `zones.json` finds list is `station_data`, `robot_parts`, `tarantulas`, `gauge_blocks`, which covers the doc's "station data, robot parts, escaped station stock". **Open gaps (not built here):** section 10.3's Phobos **Story** quest *The Station's Last Log* (reach the old research desk, Odalys, quest point and XP certificate) and **Lab** quest *Window Dressing* (field-calibrated gauge before the window, Vance, Lab XP) have no quest record and no research-desk prop. Both are doc examples marked [PLACEHOLDER], so they are content for a later slice. No production bug found.
+- **Cleanup & test:** Updated the stale class docstring in [scripts/world/phobos_hub.gd](../scripts/world/phobos_hub.gd) that still said Phobos had no species, find, or quest yet (`NEXT_SLICES.md` was not present in the repo). Added [tests/test_phobos_content.gd](../tests/test_phobos_content.gd) to pin Phobos's playable hub, native species, daily depth finds, and `strays`/`larder` quest coverage.
+
 ## 2026-12-05 — Bench score tests (slice 168)
 
 - Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:
