@@ -110,7 +110,7 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 ## 8. Build order (small PRs, one job each)
 
 1. **Density data.** The `density` blocks in `data/biomes.json` and `data/zones.json`, a pure reader, tests. No change on screen. **Built in slice 71 (LD1, `DensityData`).**
-2. **Surface scatter, small clutter only.** `SurfaceScatter` with no-collision clutter for the four outer biomes and the outer ring, chunked MultiMesh, keep-clear rules, lanes, budget test, same-on-every-PC test (two builds, same seed, same set), land-hash tests. **Built in slice 72.** Scatter measure in `tools/measure_land.gd` in slice 75; windowed draw-call and frame-time measure, scatter on and off, in slice 106 (scatter adds about 5 draw calls per view; a low-end PC run is still owed).
+2. **Surface scatter, small clutter only.** `SurfaceScatter` with no-collision clutter for the four outer biomes and the outer ring, chunked MultiMesh, keep-clear rules, lanes, budget test, same-on-every-PC test (two builds, same seed, same set), land-hash tests. **Built in slice 72.** Scatter measure in `tools/measure_land.gd` in slice 75; windowed draw-call and frame-time measure, scatter on and off, in slice 106 (scatter adds about 5 draw calls per view; a low-end PC run is still owed; checklist in [§9](#9-low-end-pc-measurement-checklist)).
 3. **Surface big clutter.** Colliding boulders and blocks for grades 3 to 5, the `dig_problem` refusal, the old-save move, full-obstacle lane BFS with turning spaces, PROTOCOL bump. Marked grade 5 lanes refuse digging and stone like roads [ASSUMPTION], so a lane is never cut. **Built:** big colliding clutter and lane BFS in slice 74 (LD3a, PROTOCOL 80); dig and stone refusal under big props and on rover lanes in slice 76 (PROTOCOL 81); the old-save move in slice 80.
 4. **Landmarks and hand-placed rows.** The Frost Flats pillar or probe mast and its pocket, the Landing Field scrapyard corner and painted taxi lines, the Basalt clearing, the farm yard rows. PROTOCOL bump if any of them collide. **Built in slice 73 (LD4), visual only, no PROTOCOL bump.** Later: Basalt lane-post caps glow once the ridge opens (slice 101); Lab Quarter antennas and pads on the west road, kept clear of scatter (slice 103); hover names on the probe mast, scrapyard, cooled flow and lane posts (slice 109).
 5. **Colony Mine hub and shafts.** Its own head-frame yard hub and packed shaft-grid room pieces for depths 2 to 6 (after slice 13 lands). PROTOCOL bump. **Hub built in slice 78 (LD5a, PROTOCOL 82). Shafts built in slice 83 (LD5b, PROTOCOL 83).**
@@ -131,3 +131,89 @@ Other layout work: the phone names the biome when the rover crosses into it (sli
 Checks: `tools/layout_sweep.gd` runs 100 seeds for lane BFS, per-biome budgets, the depth 2 fallback rate and ZoneScatter counts (slice 105); host and guest get the same `BigScatter`, `LandmarkDressing` and `ZoneScatter` on the same seed in all nine scattered zones (slice 116).
 
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.
+
+## 9. Low-end PC measurement checklist
+
+Added in slice 179. **The low-end PC run is still owed:** no run has been done and the results table in §9.5 is empty. Every number recorded here is a measurement, not a target (§9.4).
+
+### 9.1 Run of record, hardware and build notes
+
+- **Run of record:** an exported Windows debug build of the `Windows Desktop` preset in `export_presets.cfg` (`build/OutOfSpec.exe`), run on the low-end PC. A debug export keeps the debug-only keys (`F8` biome map, `F9` skip to 06:00). Editor runs (F5) are not the run of record, because the editor and its Monitors add overhead; use them only for a cross-check.
+- **Window and display:** `project.godot` sets a `1920x1080` viewport, `Forward Plus` and `msaa_3d=2`. Record the real window size and any lower test resolution.
+- **VSync:** `project.godot` has no VSync setting, so Godot's default applies, and the game has no VSync option. Check it in the GPU driver's control panel and the OS display settings (the driver can force it on or off). The only code that changes it is `tools/measure_windowed.gd`, which disables VSync and uncaps FPS for its run and prints `vsync_mode=` in its first output line (`0` is disabled). The playtest in `docs/playtest.md` read a 60 fps VSync cap.
+
+Record before running:
+- **CPU:** model, core/thread count, base/boost clock
+- **GPU:** model (integrated or discrete), VRAM, driver version
+- **RAM:** total system memory (GB)
+- **OS:** Windows/Linux/macOS version
+- **Build:** the exported build's date or commit, and the `world_seed` of the save
+
+### 9.2 What to measure and how
+
+There is **no in-game FPS or performance overlay** in the repo. The tools that exist:
+- **`tools/measure_windowed.gd`** (windowed, uncaps FPS and disables VSync): `godot --path . --script res://tools/measure_windowed.gd -- [seed=N] [warmup=N] [frames=N]` (run with the Godot 4.7 binary). It samples the six surface spots in `WindowMeasure.SPOTS` (`Farm`, `Lab Quarter`, `Badlands`, `Basalt Ridge`, `Frost Flats`, `Landing Field`) and prints median / p95 / mean / max frame time (ms) plus `RenderingServer` draw calls, objects and primitives. **This is the only source of p95 in the repo, and only for those six surface spots.** It does not cover the dome, the zones, digs, panels or co-op.
+- **An external frame-rate overlay** (the GPU vendor's or any other; none is in the repo) for FPS min / avg in the exported build.
+- **OS tools** for memory: the process's peak working set (Task Manager or Resource Monitor) for RAM; the GPU vendor's tool for VRAM.
+- **A stopwatch or screen recording** for load time. The game logs no load time.
+- **The Godot editor Debugger's Monitors tab** (FPS, process time, memory, draw calls, video memory; use the names the 4.7 editor shows) only for an editor cross-check run.
+
+Record for each row of §9.5:
+1. **FPS (min / avg)** over 30 to 60 s of driving, walking or an idle camera sweep, from the overlay.
+2. **Frame time (p95 / max ms):** p95 from `measure_windowed.gd` for the six surface spots only. Elsewhere write `p95 n/a` and give the worst hitch seen from the overlay as max. Watch for hitches during digging (`G`), opening panels (`O` Quests, `K` Skills, `I` Tool Roll, `F7` Co-op) and scene swaps (`Tab` farm and dome, zone hatches and lifts).
+3. **Load time (s):** with the stopwatch, from pressing CONTINUE on the title screen to the first moment the rover or walker answers input (cold `main_farm.tscn`, ground plus `SurfaceScatter`); and from pressing a scene swap (`Tab`) or a hatch to control again.
+4. **Memory:** peak RAM and peak VRAM over the row's run, from the OS and GPU tools.
+
+### 9.3 Heaviest scenes to load
+
+**Getting a progressed save.** No debug route exists that sets the lab level, unlocks a zone or fills the plot: the only debug keys are `F8` (biome map) and `F9` (skip to the next 06:00), both debug builds only. Play to the state, or copy a progressed save onto the test PC: the game saves to `user://farm.save` (`SaveGame.DEFAULT_PATH`) and the title screen's CONTINUE loads it. The deep depths sit behind lab-level gates (for example `MoonDepth.DEEP_LAB_LEVEL` 94 and `BeltDepth.DEEP_LAB_LEVEL` 78), so a save that has reached them is needed for the rows marked max depth. Record which rows you could not reach.
+
+Test on that save with a full 144-cell plot (`GameState.PLOT`) and the zones unlocked:
+
+1. **Dense farm (`res://scenes/main_farm.tscn`):** full planted `FarmGrid`, robots, walkers, and `SurfaceScatter` / `BigScatter` across the 240 m land (drive across Farm, Lab Quarter, Badlands, Basalt Ridge, Frost Flats, Landing Field).
+2. **Dome interior (`res://scenes/dome_interior.tscn`):** baseline indoor scene with terrariums and calibration bench.
+3. **Each zone at max depth** (hub scene, then descend to the depth shown; the depths are each zone's `MAX_DEPTH` constant):
+   - **Lava Tubes** (`res://scenes/basalt_tunnels.tscn`): depth **6** (`ZoneDepth.MAX_DEPTH`)
+   - **Flooded Aquifer** (`res://scenes/flooded_aquifer.tscn`): depth **6** (`AquiferDepth.MAX_DEPTH`)
+   - **Abandoned Colony Mine** (`res://scenes/colony_mine.tscn`): depth **6** (`MineDepth.MAX_DEPTH`)
+   - **Ice Caves** (`res://scenes/ice_caves.tscn`): depth **4** (`IceDepth.MAX_DEPTH`)
+   - **Valles Marineris** (`res://scenes/valles_marineris.tscn`): depth **4** (`VallesDepth.MAX_DEPTH`)
+   - **Olympus Mons caves** (`res://scenes/olympus_caves.tscn`): depth **2** (`OlympusDepth.MAX_DEPTH`)
+   - **Polar Caps** (`res://scenes/polar_caps.tscn`): depth **3** (`PolarDepth.MAX_DEPTH`)
+   - **Asteroid belt** (`res://scenes/belt_hub.tscn`, then `res://scenes/belt_claim.tscn`): depth **6** (`BeltDepth.MAX_DEPTH`)
+   - **Outer moons** (`res://scenes/moon_hub.tscn`, then `res://scenes/moon_cave.tscn`): depth **6** (`MoonDepth.MAX_DEPTH`, the sealed window; depths 5 and 6 are behind lab level 94 and the depth 3 lift). `data/zones.json` still says depths 5 and 6 are not built; the code (`MoonCave`, `MoonDepth.WINDOW_DEPTH`) builds them, so measure depth 6 and record if you cannot get there.
+   - **Phobos** (`res://scenes/phobos_hub.tscn`, then `res://scenes/phobos_service_tunnel.tscn`, then `res://scenes/phobos_deep.tscn`) and **Deimos** (`res://scenes/deimos_hub.tscn`, then `res://scenes/deimos_deep.tscn`): depth **1** (`PhobosDepth.MAX_DEPTH`, `DeimosDepth.MAX_DEPTH`)
+4. **Co-op (`F7` / `CoopSession`, up to `MAX_PLAYERS = 4`):** the **host is the low-end PC** (the host runs the shared checks and saves), and the guests are other machines. Do not run guest instances on the low-end PC, which would skew its numbers. Rows: host plus 1 to 3 guests on `res://scenes/main_farm.tscn`, then the same with one player in a max-depth zone and the others on the farm.
+
+### 9.4 Budgets to compare against
+
+- **FPS, frame-time spikes, load time, memory:** **budget not set** (do not invent targets; record raw measurements and flag any subjective hitching or unplayable dips for Ryan).
+- **Reference data ceilings (not FPS gates; every number is a [PLACEHOLDER]):**
+  - `SurfaceScatter` / `BigScatter` (§6): **600 small instances** and **40 big props** max per biome; **~5 draw calls** added per view (slice 106).
+  - `ZoneScatter` (§6): **300 small instances** max per zone depth.
+  - Frost Flats wind (`docs/decisions.md` slice 110): `CPUParticles3D` budget of **at most 40 quads**.
+  - Historical headless ground+tint build reference (§6): **~735 ms** (`docs/decisions.md` notes this is a historical reference, not a gate).
+- **Earlier playtest reading (not a target):** `docs/playtest.md` read 60 fps (VSync cap) on the farm, dome and tunnels, with dips to 28 to 56 fps on digs, panel opens and scene swaps; uncapped was not measured.
+
+### 9.5 Results table template
+
+| Scene / Condition | Resolution & VSync | FPS (Min / Avg) | Frame Time (p95 / Max ms) | Load Time | Peak Memory (RAM / VRAM) | Notes (spikes, digs, panels, swaps) |
+|---|---|---|---|---|---|---|
+| `main_farm.tscn` (dense plot + scatter) | | | | | | |
+| `dome_interior.tscn` | | | | | | |
+| `basalt_tunnels.tscn` (depth 6) | | | | | | |
+| `flooded_aquifer.tscn` (depth 6) | | | | | | |
+| `colony_mine.tscn` (depth 6) | | | | | | |
+| `ice_caves.tscn` (depth 4) | | | | | | |
+| `valles_marineris.tscn` (depth 4) | | | | | | |
+| `olympus_caves.tscn` (depth 2) | | | | | | |
+| `polar_caps.tscn` (depth 3) | | | | | | |
+| `belt_claim.tscn` (depth 6) | | | | | | |
+| `moon_cave.tscn` (depth 6) | | | | | | |
+| `phobos_service_tunnel.tscn` | | | | | | |
+| `phobos_deep.tscn` | | | | | | |
+| `deimos_deep.tscn` | | | | | | |
+| Co-op, host on the low-end PC (`main_farm.tscn`, N guests) | | | | | | |
+| Co-op, host on the low-end PC (split farm and max-depth zone) | | | | | | |
+
+Zone rows name the scene you measure at that depth; Phobos and Deimos each get their own rows, and the belt and moon rows are the depth scenes, not the hubs.

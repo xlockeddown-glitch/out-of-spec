@@ -3,6 +3,12 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — Low-end PC checklist (slice 179)
+
+- Added [§9 Low-end PC measurement checklist](design/layout_density.md#9-low-end-pc-measurement-checklist) to [docs/design/layout_density.md](design/layout_density.md) and updated §8 step 2 to point to it.
+- Covers hardware notes, measurement tools (`tools/measure_windowed.gd`, an external overlay, OS tools and a stopwatch; no in-game FPS overlay exists; `F8`/`F9` are debug-only biome map and morning skip), the heaviest scenes (dense `main_farm.tscn`, `dome_interior.tscn`, all zones at max depth, and co-op with guests), existing reference ceilings (`budget not set` for FPS/frame-time/load-time/memory), and a results table template. No code changes.
+- **Review fixes (slice 179):** the owed line is back (a low-end PC run is still owed; no run done). Max depths now match the code (`VallesDepth` 4, `OlympusDepth` 2, `MoonDepth` 6, behind lab level 94; `data/zones.json` still calls moon depths 5 and 6 not built, left alone). The table is fillable: run of record is a Windows debug export of the `Windows Desktop` preset; p95 only from `measure_windowed.gd` on six surface spots (`p95 n/a` elsewhere); load time by stopwatch; no debug route for a progressed save exists (only `F8`/`F9`), so copy `user://farm.save`; in co-op the host is the low-end PC; VSync is not set in `project.godot`, so check the driver or OS. Dropped the unverified Godot Monitor names. Phobos service tunnel has its own row.
+
 ## 2026-12-05 — Recalled standards and robot work (slice 169)
 
 - **Standard selection & co-op:** Both hand work (`GameState.calibrate_at_bench()` -> `calibrate()`) and robot cards (`GameState._robot_calibrate()` -> `calibrate()`) pick the unit's fixed `sensor.calibrated_by` from the farm's shared `sensors`, `owned_standards`, `certificates`, and `suspect_units` (`GameState` runs robot cards host-side in `_run_robot_cards()`, using `card["added_by"]` for skill/XP attribution while sharing farm standards in co-op).
