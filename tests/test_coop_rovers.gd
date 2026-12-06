@@ -309,7 +309,9 @@ func test_the_fastest_loadout_climbs_the_steepest_real_grade_without_being_refus
 	var all: Array = _pair()
 	var state: Node = all[0].commands.state
 	var mine: Node = all[2]
-	var speed: float = RoverController.new().max_speed_mps * Loadout.MAX_SPEED_FACTOR
+	var probe := RoverController.new()
+	var speed: float = probe.max_speed_mps * Loadout.MAX_SPEED_FACTOR
+	probe.free()
 	var step_m: float = speed * 0.05
 	# Poses stamped in the past, as the host reads its own clock for where a rover is now.
 	var base: int = Time.get_ticks_msec() - 60000

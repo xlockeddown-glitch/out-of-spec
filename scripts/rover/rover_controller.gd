@@ -633,14 +633,18 @@ func _lean(delta: float) -> Quaternion:
 	var yaw: float = global_rotation.y
 	var forward: Vector3 = -global_basis.z
 	var moved: Vector3 = global_position - _last_pos
-	var speed: float = Vector2(moved.x, moved.z).dot(Vector2(forward.x, forward.z)) / delta if delta > 0.0 else _last_speed
-	if not _lean_ready or delta <= 0.0 or moved.length() > 5.0:
-		_lean_ready = true
-		speed = 0.0 if delta <= 0.0 else speed
-		_last_yaw = yaw
-		_last_speed = speed
-		_last_pos = global_position
+	if delta <= 0.0 and _lean_ready:
 		return Quaternion(Basis.from_euler(Vector3(_lean_pitch, 0.0, _lean_roll)))
+	if not _lean_ready or delta <= 0.0 or moved.length() > 5.0:
+		# First frame or a teleport: start fresh, standing level and still.
+		_lean_ready = true
+		_lean_roll = 0.0
+		_lean_pitch = 0.0
+		_last_yaw = yaw
+		_last_speed = 0.0
+		_last_pos = global_position
+		return Quaternion.IDENTITY
+	var speed: float = Vector2(moved.x, moved.z).dot(Vector2(forward.x, forward.z)) / delta
 	var turn_rate: float = angle_difference(_last_yaw, yaw) / delta
 	var sideways: float = speed * turn_rate  # m/s2 toward the inside of the turn
 	var surge: float = (speed - _last_speed) / delta
