@@ -9257,7 +9257,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		sampled["count"] = int(sampled["count"]) + 1
 	if mine and kind == MineDepth.CASE:
 		var who_case: String = _player(player_id)
-		var next_cell: Variant = MineDepth.next_block_cell(world_seed, found_blocks)
+		var next_cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks)
 		if not (next_cell is Vector2i and _find_block_at(next_cell, who_case)):
 			add_credits(MineDepth.CASE_FALLBACK_CREDITS)
 			reply = MineDepth.case_fallback_reply()
@@ -9265,6 +9265,11 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 			var opened: Dictionary = (action_counts.get_or_add(who_case, {}) as Dictionary).get_or_add(CASE_COUNT, { "count": 0, "xp": 0 })
 			opened["count"] = int(opened["count"]) + 1
 	if aquifer:
+		if kind == AquiferDepth.CASE:
+			var who_aquifer_case: String = _player(player_id)
+			var cache: Variant = GaugeSet.cache_cell(world_seed, found_blocks)
+			if cache is Vector2i and _find_block_at(cache, who_aquifer_case):
+				reply = AquiferDepth.CASE_BLOCK_REPLY
 		var find_cell: Vector2i = taken_find["cell"]
 		var rover_cell: Vector2i = AquiferDepth.cell_in(today["grid"], rover_at)
 		if AquiferDepth.wades_to(today, today.get("start", ZoneDepth.START_CELL), find_cell) \
@@ -9276,7 +9281,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 				if spoiled:
 					camp_supplies = maxi(camp_supplies - AquiferDepth.RATIONS_SPOILED, 0)
 					camps_changed.emit()
-				reply = AquiferDepth.wet_pack_reply(spoiled)
+				var wet_reply: String = AquiferDepth.wet_pack_reply(spoiled)
+				reply = wet_reply if reply == "" else "%s %s" % [reply, wet_reply]
 	finds_changed.emit()
 	return reply
 

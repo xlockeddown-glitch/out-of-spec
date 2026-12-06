@@ -3,6 +3,17 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 (feat/gauge-cache-missing) — Zone gauge-block caches fill only missing set pieces (slice 192)
+
+- Implemented [docs/design/zones.md](design/zones.md) §10.1 ("Gauge blocks") and §14.1 answer 11 in [scripts/metrology/gauge_set.gd](../scripts/metrology/gauge_set.gd), [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd), and [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd).
+- **Shared helper (`[ASSUMPTION]`):** `GaugeSet.cache_cell(world_seed, found)` returns the next unfound buried block cell from `MineDepth.block_cells(world_seed)` (sorted `(x, y)` order) that raises the count of distinct placed sizes in `GaugeSet.placed(world_seed, found.keys())`, or `null` once `size_count()` (81) sizes are held or no unfound buried block adds a new size. `MineDepth.next_block_cell` delegates to `GaugeSet.cache_cell`.
+- **Mine colonist case (`[ASSUMPTION]`):** `GameState.take_find` uses `GaugeSet.cache_cell(world_seed, found_blocks)` so the case claims a block only while the 81-piece set has gaps; once full (even while unfound buried blocks remain), it pays `MineDepth.CASE_FALLBACK_CREDITS` (15 `[PLACEHOLDER]`) with `MineDepth.case_fallback_reply()`.
+- **Aquifer deep sealed case (`[ASSUMPTION]`):** on depths 4–6, `GameState.take_find` keeps the existing `"case"` ore + credits reward (`AquiferDepth.reward`) and additionally claims `GaugeSet.cache_cell(world_seed, found_blocks)` through `_find_block_at(cache, who)` (`found_blocks`, `find_block` XP, `blocks_changed`). When a block is claimed, it replies `AquiferDepth.CASE_BLOCK_REPLY` (`"The case holds a gauge block your set was missing."` `[PLACEHOLDER]`), joined with a space before `AquiferDepth.wet_pack_reply` if wading also fires; when the set is full, nothing extra is claimed and the usual reply is returned.
+- **Not built:** exotic low-expansion gauge blocks (§14.1 answer 11) are left out of this slice.
+- **Protocol:** `CoopSession.PROTOCOL` stays `98` (no new command or synced field; `found_blocks` is already saved and synced).
+- **Tests:** added [tests/test_gauge_cache.gd](../tests/test_gauge_cache.gd) covering `cache_cell` gap-filling and full-set `null`, Mine case gap vs fallback, Aquifer deep case block + pay + wet-pack combination, determinism, guest host-only guard, and `PROTOCOL == 98`.
+
+
 ## 2026-12-06 (feat/mine-finds) — Colony Mine lost gear and robot parts (slice 186)
 
 - Added `"lost_gear"` and `"robot_parts"` finds to the Abandoned Colony Mine in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), matching `data/zones.json` (except `"gauge_blocks"`, which remains a later slice).

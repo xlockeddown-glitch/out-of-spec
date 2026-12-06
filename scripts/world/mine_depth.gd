@@ -442,12 +442,10 @@ static func block_cells(world_seed: int) -> Array[Vector2i]:
 	return _block_cells
 
 
-## The first farm cell holding a reference block not yet in `found`, or null when all are found.
+## The first farm cell holding a reference block not yet in `found` that fills a gap in
+## the 81-piece GaugeSet, or null when the set is full or all buried blocks are found.
 static func next_block_cell(world_seed: int, found: Dictionary) -> Variant:
-	for cell: Vector2i in block_cells(world_seed):
-		if not found.has(cell):
-			return cell
-	return null
+	return GaugeSet.cache_cell(world_seed, found)
 
 
 ## The hub notice board's lines for the Colony Mine's quests (`zone`: `colony_mine`).
