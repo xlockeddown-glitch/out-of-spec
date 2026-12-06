@@ -3,6 +3,12 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Personal-quest phone lines once per pass (slice 163)
+
+- [ASSUMPTION] Within one `QuestEngine.update()` pass over a `"scope": "player"` quest's owners (daily asks are unchanged: each player is told their own ask and its end), each identical phone line is posted once to `farm.post_phone` via a per-pass set, instead of once per owner. A later pass (such as a second player finishing on a later day) still posts its lines, farm-scope quests are unchanged, and per-player quest state and rewards are unchanged. `CoopSession.PROTOCOL` stays 93 with no new saved fields or commands.
+- The existing 1925 open question for Ryan ("should personal lines be shown only to their player?") stays open.
+
+
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
 
 Ryan chose two more depths for each far zone. The Polar Caps gain two wide layered-ice halls with longer sight lines, the same kinds of finds, and way-up beacons. The cold and white-out apply on both floors. Co-op protocol is 93.

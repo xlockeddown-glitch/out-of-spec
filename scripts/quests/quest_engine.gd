@@ -211,11 +211,12 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 				if _update_one(farm, quest, farm.quest_state, present, offers, "", played):
 					moved = true
 			elif scope == SCOPE_PLAYER:
+				var posted: Dictionary = {}
 				for player: String in present:
 					# Kept only once it holds something.
 					var own: Dictionary = farm.player_quest_state.get(player, {})
 					var alone: Array[String] = [player]
-					if _update_one(farm, quest, own, alone, offers, player, played):
+					if _update_one(farm, quest, own, alone, offers, player, played, posted):
 						farm.player_quest_state[player] = own
 						moved = true
 		if not moved:
@@ -361,7 +362,8 @@ static func daily_done(farm: Node, player_id: String) -> bool:
 
 ## One quest in `state`: the farm's quest_state, or one player's own entries
 ## (`owner` is then that player, and `present` that player alone).
-static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String], offers: bool, owner: String, played: Dictionary = {}) -> bool:
+## `posted` tracks phone lines already posted in this pass for a player-scope quest.
+static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String], offers: bool, owner: String, played: Dictionary = {}, posted: Dictionary = {}) -> bool:
 	var id: String = str(quest["id"])
 	# A repeatable quest (a farm quest with "repeatable": true) is given again on a morning after it was
 	# paid: the old entry goes and the offer starts afresh, its counters counting from the new day.
@@ -437,11 +439,11 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 			continue
 		# A count that grew is told once; a contract's run has its own line.
 		if need > 1 and grew:
-			farm.post_phone("QUEST %s: %d of %d. %s" % [title, have, need, step_text(step)])
+			_post_phone(farm, "QUEST %s: %d of %d. %s" % [title, have, need, step_text(step)], posted, owner)
 		if in_order:
 			break
 	if done.size() >= steps.size():
-		_finish(farm, quest, entry, present, owner)
+		_finish(farm, quest, entry, present, owner, posted)
 		return true
 	var next: String = current_step_text(quest, entry)
 	if is_new:
@@ -449,13 +451,13 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		var said: String = phone_line(str(quest.get("offer_line", "")))
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.
-			farm.post_phone("%s: %sToday's ask: %s" % [giver_name(quest), "" if said == "" else said + " ", next])
+			_post_phone(farm, "%s: %sToday's ask: %s" % [giver_name(quest), "" if said == "" else said + " ", next], posted, owner)
 		else:
-			farm.post_phone("%s: New quest, %s. %s%s" % [giver_name(quest), title, "" if said == "" else said + " ", next])
+			_post_phone(farm, "%s: New quest, %s. %s%s" % [giver_name(quest), title, "" if said == "" else said + " ", next], posted, owner)
 		if not issued.is_empty():
 			farm.post_phone(farm.quest_job_text(issued))
 	elif not finished.is_empty():
-		farm.post_phone("QUEST %s: step done. Next: %s" % [title, next])
+		_post_phone(farm, "QUEST %s: step done. Next: %s" % [title, next], posted, owner)
 	return moved
 
 
@@ -494,7 +496,7 @@ static func complete_now(farm: Node, quest_id: String, present: Array[String]) -
 
 ## Marks it done and pays it, once: update() never comes back to a done quest.
 ## A player's own quest (`owner`) pays that player.
-static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "") -> void:
+static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "", posted: Dictionary = {}) -> void:
 	entry["done"] = GameClock.get_day_index()
 	if owner == "" and str(quest.get("kind", "")) == "lab" and str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM \
 			and str(quest.get("giver", "")) != "oirm" \
@@ -503,7 +505,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	# Before anything is paid: a reward must not change which ending it is.
 	var line: String = phone_line(ending_line(farm, quest, present, owner))
 	var reward: String = reward_text(quest)
-	farm.post_phone("QUEST DONE: %s.%s" % [str(quest["title"]), "" if reward == "" else " Reward: %s." % reward])
+	_post_phone(farm, "QUEST DONE: %s.%s" % [str(quest["title"]), "" if reward == "" else " Reward: %s." % reward], posted, owner)
 	var rewards: Dictionary = quest.get("rewards", {})
 	# Those who took part and are still known here: a guest the farm has
 	# forgotten is not given a place again.
@@ -522,7 +524,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	# the level of the row that names this quest, worked out after the lump.
 	var lift: int = farm.provisional_lab_xp(str(quest.get("id", "")))
 	if lift > 0:
-		farm.post_phone("OIRM counts \"%s\" toward the lab level: %s lab XP." % [str(quest.get("title", "")), SP811.integer(lift)])
+		_post_phone(farm, "OIRM counts \"%s\" toward the lab level: %s lab XP." % [str(quest.get("title", "")), SP811.integer(lift)], posted, owner)
 		farm.give_lab_xp(lift)
 	for key: Variant in rewards:
 		var skill: String = _reward_skill(str(key))
@@ -557,7 +559,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			if (is_daily(quest) or not farm.has_had_xp_certificate(str(quest["id"]), player)) and farm.give_xp_certificate(player, str(quest["id"]), certificate) != "":
 				given += 1
 	if given > 0:
-		farm.post_phone("XP CERTIFICATE: %s XP in a skill of your choice, for each player who took part. Open SKILLS to spend it." % SP811.integer(certificate))
+		_post_phone(farm, "XP CERTIFICATE: %s XP in a skill of your choice, for each player who took part. Open SKILLS to spend it." % SP811.integer(certificate), posted, owner)
 	# One each for a reward of a player, one for the farm for the farm's: held
 	# until the action it is for uses it (GameState.give_one_use).
 	var one_use: String = str(rewards.get(ONE_USE, ""))
@@ -572,7 +574,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			if farm.give_one_use(one_use, holder):
 				held += 1
 		if held > 0 and one_use_held_line(one_use) != "":
-			farm.post_phone(one_use_held_line(one_use))
+			_post_phone(farm, one_use_held_line(one_use), posted, owner)
 	# Section 7.2: a mini-game step played to Fine or better adds to the quest's
 	# credits. A skip or a poor try kept no score, and is paid as written.
 	# The same share more of its skill XP [ASSUMPTION], so a quest that pays no
@@ -595,15 +597,24 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			farm.give_skill_xp(skill, extra, player)
 		more.append("%s %s XP" % [SP811.integer(extra), str(DataManager.get_record(&"skills", skill, "skills").get("display_name", skill))])
 	if not more.is_empty():
-		farm.post_phone("QUEST BONUS: %s, played to %s. %s more." % [str(quest["title"]), MinigameScore.grade_name(score).to_upper(), ", ".join(more)])
+		_post_phone(farm, "QUEST BONUS: %s, played to %s. %s more." % [str(quest["title"]), MinigameScore.grade_name(score).to_upper(), ", ".join(more)], posted, owner)
 	if line != "":
-		farm.post_phone("%s: %s" % [giver_name(quest), line])
+		_post_phone(farm, "%s: %s" % [giver_name(quest), line], posted, owner)
 	# The best grade also has a line from the giver, one for each such step.
 	if MinigameScore.earns_line(score):
 		for step: Variant in quest["steps"]:
 			var said: String = phone_line(str(step.get(MINIGAME_LINE, "")))
 			if step.has("minigame") and said != "":
-				farm.post_phone("%s: %s" % [giver_name(quest), said])
+				_post_phone(farm, "%s: %s" % [giver_name(quest), said], posted, owner)
+
+
+## Posts `line` to the phone log, skipping duplicates within one owner-loop pass.
+static func _post_phone(farm: Node, line: String, posted: Dictionary, owner: String) -> void:
+	if owner != "":
+		if posted.has(line):
+			return
+		posted[line] = true
+	farm.post_phone(line)
 
 
 ## "250 lab XP, 1 quest point": what the quest pays, for the phone.
