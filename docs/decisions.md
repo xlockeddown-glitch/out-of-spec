@@ -3,6 +3,14 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Mine lamp dim and dust (slice 175)
+
+- `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) adds purely cosmetic, local-only depth atmosphere for `ColonyMine` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)): `strength_at_depth(depth)`, `lamp_dim_multiplier(depth)`, and `dust_count(depth, reduced_effects)` drive rover headlight dimming (`RoverLights.depth_dim_multiplier` in [scripts/rover/rover_lights.gd](../scripts/rover/rover_lights.gd), kept separate from `ENERGY` so slice 184 bad-air dimming can combine with it) and a single `CPUParticles3D` (`DustMotes`) positioned ahead of the headlights when lit.
+- Nothing is saved or synced; `CoopSession.PROTOCOL` and `SaveGame` are untouched. No global reduced-effects setting exists in this branch yet, so `reduced_effects` is wired via `dust_count(depth, reduced_effects)` / `set_reduced_effects(enabled)`.
+- Placeholders (`[PLACEHOLDER]`): `STRENGTH_BY_DEPTH = [0.0, 0.15, 0.30, 0.48, 0.66, 0.84, 1.0]`, `LAMP_DIM_BY_DEPTH = [1.0, 0.96, 0.90, 0.84, 0.78, 0.72, 0.66]`, `LAMP_DIM_FLOOR = 0.60`, `DUST_COUNT_BY_DEPTH = [0, 6, 10, 14, 18, 22, 26]` (`MAX_DUST_COUNT = 26`), `DUST_MOTE_SIZE_M = 0.05`, `DUST_BOX_EXTENTS = Vector3(3.5, 0.9, 4.5)`, `DUST_AHEAD_OFFSET = Vector3(0.0, 0.1, -4.5)`, `DUST_LIFETIME_S = 3.5`.
+- Tests: [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd).
+
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
