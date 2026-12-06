@@ -224,7 +224,7 @@ func test_gear_pins_headroom_and_share() -> String:
 	var scrap_slots: int = 0
 	var gear: int = 0
 	var robots: int = 0
-	for day: int in range(1, 121):
+	for day: int in range(1, 1001):
 		var base: int = ZoneDepth.stream(SEED, ZONE, 3, day)
 		for i: int in MineDepth.find_count():
 			if MineDepth.KINDS[ZoneDepth.draw(base, 200 + i, MineDepth.KINDS.size())] != "scrap":
@@ -233,11 +233,11 @@ func test_gear_pins_headroom_and_share() -> String:
 			var kind: String = MineDepth.gear_kind(base, i, 3)
 			gear += 1 if kind == "lost_gear" else 0
 			robots += 1 if kind == "robot_parts" else 0
-	if scrap_slots < 100:
+	if scrap_slots < 1500:
 		return "Too few scrap slots (%d) to judge the share." % scrap_slots
 	for share: Array in [["lost_gear", gear], ["robot_parts", robots]]:
 		var ratio: float = float(int(share[1])) / float(scrap_slots)
-		if ratio < 0.15 or ratio > 0.35:
+		if ratio < 0.21 or ratio > 0.29:
 			return "%s is %.2f of scrap slots, expected about 0.25." % [share[0], ratio]
 	return ""
 

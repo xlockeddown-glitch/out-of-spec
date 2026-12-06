@@ -6,10 +6,14 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
+const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
 const ZONE := "colony_mine"
+const LOCAL := "127.0.0.1"
 
 
 class _NoBeds:
@@ -339,6 +343,243 @@ func test_farmsync_and_guest_command_path() -> String:
 	return run if run != "" else "\n".join(problems)
 
 
+func test_scene_set_bad_air_changes_ambience() -> String:
+	var day: int = _day_with_pocket(1)
+	if day < 0:
+		return "No bad-air pocket found at depth 1."
+	var held_days: float = GameClock.elapsed_days
+	var held_seed: int = GameState.world_seed
+	var held_zone: String = GameState.rover_zone
+	var held_depth: int = GameState.rover_depth
+	var held_lent: bool = GameState.rover_lent
+	var held_lights: bool = GameState.rover_lights
+	var held_air: Dictionary = GameState.air_cleared.duplicate(true)
+	var held_local_zone: String = ZoneDepth.local_zone
+	var held_local_depth: int = ZoneDepth.local_depth
+	var held_local_layout: Dictionary = ZoneDepth.local_layout.duplicate(true)
+	var held_arrive: bool = ZoneDepth.arrive_pending
+
+	GameClock.elapsed_days = float(day - 1) + 0.25
+	GameState.set_world_seed(SEED)
+	GameState.rover_zone = ZONE
+	GameState.rover_depth = 1
+	GameState.rover_lent = true
+	GameState.rover_lights = true
+	GameState.air_cleared = {}
+	var layout: Dictionary = MineDepth.layout(SEED, 1, day)
+	ZoneDepth.local_zone = ZONE
+	ZoneDepth.local_depth = 1
+	ZoneDepth.local_layout = layout
+	ZoneDepth.arrive_pending = false
+
+	var problem: String = ""
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var scene: ColonyMine = packed.instantiate() as ColonyMine if packed != null else null
+	var world: Node3D = null
+	if scene == null:
+		problem = "Could not load or instantiate colony_mine.tscn."
+	else:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		root.add_child(scene)
+		world = scene.get_node_or_null("WorldView/WorldViewport/World") as Node3D
+	var ambience: MineAmbience = world.get_node_or_null("MineAmbience") as MineAmbience if world != null else null
+	var headlights: RoverLights = world.get_node_or_null("Rover/Headlights") as RoverLights if world != null else null
+	var rover: RoverController = world.get_node_or_null("Rover") as RoverController if world != null else null
+	if problem != "":
+		pass
+	elif ambience == null or headlights == null or rover == null:
+		problem = "ColonyMine missing MineAmbience, Rover, or Headlights."
+	else:
+		var clear_mult: float = MineAmbience.combined_lamp_multiplier(1, false)
+		var air_mult: float = MineAmbience.combined_lamp_multiplier(1, true)
+		if is_equal_approx(clear_mult, air_mult):
+			problem = "Precondition: bad-air and clear multipliers are equal at depth 1 (%f)." % clear_mult
+		var pocket_rect: Rect2i = MineDepth.pocket_rect(ZoneDepth.local_layout)
+		var pocket_cells: Array[Vector2i] = ZoneDepth._floor_cells(ZoneDepth.local_layout["grid"], pocket_rect)
+		if problem != "":
+			pass
+		elif pocket_cells.is_empty():
+			problem = "Pocket room has no floor cells."
+		else:
+			var clear_pos: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], ZoneDepth.START_CELL)
+			var pocket_pos: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], pocket_cells[0])
+			rover.global_position = clear_pos
+			scene._process(0.016)
+			if bool(ambience.get("_in_bad_air")):
+				problem = "MineAmbience reported bad air outside the pocket."
+			elif not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
+				problem = "Outside pocket multiplier was %f, expected %f." % [headlights.depth_dim_multiplier, clear_mult]
+			else:
+				rover.global_position = pocket_pos
+				scene._process(0.016)
+				if not bool(ambience.get("_in_bad_air")):
+					problem = "MineAmbience did not report bad air inside the pocket."
+				elif not is_equal_approx(headlights.depth_dim_multiplier, air_mult):
+					problem = "Inside pocket multiplier was %f, expected %f." % [headlights.depth_dim_multiplier, air_mult]
+				else:
+					var lights: int = 0
+					for child: Node in headlights.get_children():
+						if child is SpotLight3D:
+							lights += 1
+						if child is SpotLight3D and not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY * air_mult):
+							problem = "SpotLight3D energy was %f, expected %f." % [(child as SpotLight3D).light_energy, RoverLights.ENERGY * air_mult]
+							break
+					if problem == "" and lights == 0:
+						problem = "Headlights has no direct SpotLight3D children to check."
+				if problem == "":
+					rover.global_position = clear_pos
+					scene._process(0.016)
+					if bool(ambience.get("_in_bad_air")) or not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
+						problem = "Leaving pocket did not restore multiplier to %f (got %f)." % [clear_mult, headlights.depth_dim_multiplier]
+
+	if scene != null:
+		if scene.get_parent() != null:
+			scene.get_parent().remove_child(scene)
+		scene.free()
+	GameClock.elapsed_days = held_days
+	GameState.set_world_seed(held_seed)
+	GameState.rover_zone = held_zone
+	GameState.rover_depth = held_depth
+	GameState.rover_lent = held_lent
+	GameState.rover_lights = held_lights
+	GameState.air_cleared = held_air
+	ZoneDepth.local_zone = held_local_zone
+	ZoneDepth.local_depth = held_local_depth
+	ZoneDepth.local_layout = held_local_layout
+	ZoneDepth.arrive_pending = held_arrive
+	return problem
+
+
+func _new_loopback_session(sessions: Array[Node]) -> Node:
+	var session: Node = SessionScript.new()
+	session.commands = CommandsScript.new()
+	session.commands.state = GameStateScript.new()
+	session.commands.state.build_registry()
+	session.profile = ProfileScript.new()
+	session.profile.path = ""
+	sessions.append(session)
+	return session
+
+
+func _pump_sessions(sessions: Array[Node], done: Callable) -> bool:
+	var deadline: int = Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < deadline:
+		for session: Node in sessions:
+			session.poll()
+		if done.call():
+			return true
+		OS.delay_msec(1)
+	return false
+
+
+## Like _pump_sessions, but also ticks the host's state sync (monotonic clock) until `done`.
+func _pump_synced(sessions: Array[Node], host_sync: Node, done: Callable) -> bool:
+	var deadline: int = Time.get_ticks_msec() + 3000
+	var now: int = 2000000
+	while Time.get_ticks_msec() < deadline:
+		now += 1000000
+		host_sync.tick(now)
+		for session: Node in sessions:
+			session.poll()
+		if done.call():
+			return true
+		OS.delay_msec(1)
+	return false
+
+
+func test_wire_coop_loopback_bad_air_state() -> String:
+	var day: int = _day_with_pocket(1)
+	if day < 0:
+		return "No bad-air pocket found at depth 1."
+	var data: Dictionary = MineDepth.layout(SEED, 1, day)
+	var pocket: Dictionary = data["bad_air"]
+	var p_find: Dictionary = _pocket_find(data)
+	if p_find.is_empty():
+		return "No pocket find at depth 1."
+
+	var held_days: float = GameClock.elapsed_days
+	var held_speed: float = GameClock.seconds_per_day
+	var held_paused: bool = GameClock.paused
+	var held_open: bool = SaveGame.farm_open
+	var held_guest: bool = FarmCommands.guest
+
+	GameClock.elapsed_days = float(day - 1) + 0.25
+	var sessions: Array[Node] = []
+	var host: Node = _new_loopback_session(sessions)
+	host.commands.state.set_world_seed(SEED)
+	host.commands.state.credits = 500
+	host.commands.state.lab_xp = host.commands.state.xp_for_level(24)
+	var hosted: String = host.host(0, LOCAL)
+	var host_sync: Node = SyncScript.new()
+	host_sync.start(host, host.commands.state)
+
+	FarmCommands.guest = true
+	var guest: Node = _new_loopback_session(sessions)
+	var guest_sync: Node = SyncScript.new()
+	var ready_flag: Array[bool] = [false]
+	guest_sync.farm_ready.connect(func() -> void: ready_flag[0] = true)
+	guest_sync.start(guest, guest.commands.state)
+	guest.join(LOCAL, host.port())
+
+	var problem: String = ""
+	if hosted != "":
+		problem = "Host failed to bind loopback: %s." % hosted
+	elif not _pump_sessions(sessions, func() -> bool: return ready_flag[0]):
+		problem = "Guest failed to join host over loopback."
+	else:
+		var host_gs: GameStateScript = host.commands.state
+		var guest_gs: GameStateScript = guest.commands.state
+		var guest_id: String = guest_gs.local_player_id
+		_rover_at(host_gs, 0, MineDepth.crate_position())
+		host_gs.player_places[guest_id] = [ZONE, 0]
+		var buy_reply: Array = []
+		var ask_buy: Callable = func() -> void: buy_reply.append(await guest.commands.request(&"buy_mine_fan", []))
+		ask_buy.call()
+		if not _pump_sessions(sessions, func() -> bool: return not buy_reply.is_empty()) or buy_reply[0] != "":
+			problem = "Guest buy_mine_fan over wire failed: %s." % str(buy_reply)
+		elif not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.mine_fans == 1):
+			problem = "Guest did not receive mine_fans == 1 over wire (got %d)." % guest_gs.mine_fans
+
+		if problem == "":
+			_rover_at(host_gs, 1, TunnelRock.at_in(data["grid"], p_find["cell"]))
+			host_gs.player_places[guest_id] = [ZONE, 1]
+			var take_reply: Array = []
+			var ask_take: Callable = func() -> void: take_reply.append(await guest.commands.request(&"take_find", [str(p_find["id"]), day]))
+			ask_take.call()
+			if not _pump_sessions(sessions, func() -> bool: return not take_reply.is_empty()) or take_reply[0] != MineDepth.AIR_REFUSAL_TEXT:
+				problem = "Guest take_find in bad air over wire returned %s." % str(take_reply)
+			else:
+				if not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.bad_air_until.has(guest_id)):
+					problem = "Guest did not receive bad_air_until over wire."
+
+		if problem == "":
+			_rover_at(host_gs, 1, MineDepth.pocket_position(pocket))
+			host_gs.player_places[guest_id] = [ZONE, 1]
+			var clear_reply: Array = []
+			var ask_clear: Callable = func() -> void: clear_reply.append(await guest.commands.request(&"clear_bad_air", [str(pocket["id"]), day]))
+			ask_clear.call()
+			if not _pump_sessions(sessions, func() -> bool: return not clear_reply.is_empty()) or clear_reply[0] != "":
+				problem = "Guest clear_bad_air over wire failed: %s." % str(clear_reply)
+			elif not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.mine_fans == 0 and MineDepth.air_cleared_today(guest_gs.air_cleared, day, 1) == [str(pocket["id"])]):
+				problem = "Guest did not receive cleared air state over wire (fans=%d, cleared=%s)." % [
+					guest_gs.mine_fans, str(MineDepth.air_cleared_today(guest_gs.air_cleared, day, 1))]
+
+	host_sync.free()
+	guest_sync.free()
+	for session: Node in sessions:
+		session.leave()
+		session.profile.free()
+		session.commands.state.free()
+		session.commands.free()
+		session.free()
+	FarmCommands.guest = held_guest
+	GameClock.elapsed_days = held_days
+	GameClock.seconds_per_day = held_speed
+	GameClock.paused = held_paused
+	SaveGame.farm_open = held_open
+	return problem
+
+
 func test_mine_ambience_combined_lamp_multiplier() -> String:
 	if not is_equal_approx(MineAmbience.combined_lamp_multiplier(0, false), 1.0):
 		return "Hub un-pocketed should be 1.0."
@@ -360,15 +601,26 @@ func test_fan_crate_anchor_is_shared_by_prompt_and_host() -> String:
 	if not fan.is_equal_approx(prop + MineDepth.FAN_CRATE_OFFSET):
 		return "fan_crate_position is not the prop crate plus the offset."
 	var reach: float = ZoneDepth.REACH_M
+	var span: float = Vector2(prop.x - fan.x, prop.z - fan.z).length()
+	var dir: Vector3 = (prop - fan).normalized()
+	var mid: Vector3 = (fan + prop) * 0.5
+	# Step off the midpoint into the overlap region (within reach of both crates, nearer one).
+	var overlap_step: float = minf(span * 0.25, maxf(0.05, (reach - span * 0.5) * 0.5))
+	var overlap_fan: Vector3 = mid - dir * overlap_step
+	var overlap_prop: Vector3 = mid + dir * overlap_step
 	var problems: Array[String] = []
+	if not (MineDepth.near_fan_crate(overlap_fan) and MineDepth.near_crate(overlap_fan)):
+		problems.append("Derived fan overlap point is not within REACH_M of both crates.")
+	if not (MineDepth.near_fan_crate(overlap_prop) and MineDepth.near_crate(overlap_prop)):
+		problems.append("Derived prop overlap point is not within REACH_M of both crates.")
 	# The prompt's choice: each exclusive zone, the overlap on either side, the tie and out of reach.
 	var cases: Array = [
-		[fan + Vector3(-reach + 0.1, 0.0, 0.0), "fan"],  # only the fan crate reaches
-		[prop + Vector3(reach - 0.1, 0.0, 0.0), "prop"],  # only the prop crate reaches
-		[fan + Vector3(-0.5, 0.0, 0.0), "fan"],  # overlap, nearer the fan crate
-		[prop + Vector3(0.5, 0.0, 0.0), "prop"],  # overlap, nearer the prop crate
-		[(fan + prop) * 0.5, "prop"],  # exact tie goes to the prop crate
-		[fan + Vector3(-reach - 1.0, 0.0, 0.0), ""],
+		[fan - dir * (reach - 0.1), "fan"],  # only the fan crate reaches
+		[prop + dir * (reach - 0.1), "prop"],  # only the prop crate reaches
+		[overlap_fan, "fan"],  # overlap, nearer the fan crate
+		[overlap_prop, "prop"],  # overlap, nearer the prop crate
+		[mid, "prop"],  # exact tie goes to the prop crate
+		[fan - dir * (reach + 1.0), ""],
 	]
 	for item: Array in cases:
 		var got: String = MineDepth.crate_kind_near(item[0])
