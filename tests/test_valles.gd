@@ -584,8 +584,9 @@ func test_depths_one_and_two_are_unchanged() -> String:
 	if VallesDepth.ROOMS[2] != [Rect2i(1, 7, 8, 7), Rect2i(14, 9, 8, 5), Rect2i(9, 1, 6, 6)]:
 		return "Depth 2's ROOMS changed."
 	for kind: String in VallesDepth.REWARDS:
-		if VallesDepth.reward(kind, 1) != VallesDepth.REWARDS[kind]:
-			return "Depth 1 reward for %s changed." % kind
+		for depth: int in [1, 2]:
+			if VallesDepth.reward(kind, depth) != VallesDepth.REWARDS[kind]:
+				return "Depth %d reward for %s changed." % [depth, kind]
 	for depth: int in [1, 2]:
 		var a: Dictionary = VallesDepth.layout(SEED, depth, 5)
 		var b: Dictionary = VallesDepth.layout(SEED, depth, 5)
@@ -599,37 +600,48 @@ func test_depths_one_and_two_are_unchanged() -> String:
 func test_depths_three_and_four_build_are_reachable_and_pay_more() -> String:
 	if VallesDepth.MAX_DEPTH != 4 or not VallesDepth.layout(SEED, 5, 1).is_empty():
 		return "Valles Marineris should have exactly four depths."
-	for day: int in range(1, 61):
-		for depth: int in range(1, VallesDepth.MAX_DEPTH + 1):
-			var today: Dictionary = VallesDepth.layout(SEED, depth, day)
-			if today.is_empty() or var_to_bytes(today) != var_to_bytes(VallesDepth.layout(SEED, depth, day)):
-				return "Depth %d day %d is missing or differs for the same seed." % [depth, day]
-			var reach: Array[Vector2i] = ZoneDepth.reachable(today["grid"], ZoneDepth.START_CELL)
-			var needed: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
-			if VallesDepth.has_way_down(depth):
-				needed.append(ZoneDepth.HATCH_CELL)
-				needed.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
-			for cell: Vector2i in needed:
-				if not cell in reach:
-					return "Depth %d day %d cuts off %s." % [depth, day, cell]
-			var finds: Array = today["finds"]
-			if finds.size() != VallesDepth.find_count():
-				return "Depth %d day %d has the wrong number of finds." % [depth, day]
-			for find: Dictionary in finds:
-				if not find["cell"] in reach or not str(find["kind"]) in VallesDepth.KINDS:
-					return "Depth %d day %d has a cut-off or unknown find: %s." % [depth, day, find]
-				if str(find["kind"]) == "sediment" and int(find["band"]) not in range(VallesDepth.BAND_NAMES.size()):
-					return "Depth %d day %d sediment find has bad band: %s." % [depth, day, find]
-			var floor_cells: int = 0
-			for line: String in today["grid"]:
-				floor_cells += line.count(".")
-			if reach.size() != floor_cells:
-				return "Depth %d day %d has disconnected floor cells." % [depth, day]
+	var fixed: Array[Vector2i] = [ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i.DOWN, ZoneDepth.UP_CELL, ZoneDepth.START_CELL]
+	for world_seed: int in [SEED, 7, 1234, 99001, 31337]:
+		for day: int in range(1, 61 if world_seed == SEED else 13):
+			for depth: int in range(1, VallesDepth.MAX_DEPTH + 1):
+				var today: Dictionary = VallesDepth.layout(world_seed, depth, day)
+				if today.is_empty() or var_to_bytes(today) != var_to_bytes(VallesDepth.layout(world_seed, depth, day)):
+					return "Depth %d day %d is missing or differs for the same seed." % [depth, day]
+				var reach: Array[Vector2i] = ZoneDepth.reachable(today["grid"], ZoneDepth.START_CELL)
+				var needed: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+				if VallesDepth.has_way_down(depth):
+					needed.append(ZoneDepth.HATCH_CELL)
+					needed.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
+				for cell: Vector2i in needed:
+					if not cell in reach:
+						return "Depth %d day %d cuts off %s." % [depth, day, cell]
+				var finds: Array = today["finds"]
+				if finds.size() != VallesDepth.find_count():
+					return "Depth %d day %d has the wrong number of finds." % [depth, day]
+				for find: Dictionary in finds:
+					if not find["cell"] in reach or not str(find["kind"]) in VallesDepth.KINDS:
+						return "Depth %d day %d has a cut-off or unknown find: %s." % [depth, day, find]
+					if depth >= VallesDepth.DEEP_DEPTH and find["cell"] in fixed:
+						return "Seed %d depth %d day %d has a find on a fixed cell: %s." % [world_seed, depth, day, find]
+					if str(find["kind"]) == "sediment" and int(find["band"]) not in range(VallesDepth.BAND_NAMES.size()):
+						return "Depth %d day %d sediment find has bad band: %s." % [depth, day, find]
+				var floor_cells: int = 0
+				var grid: PackedStringArray = today["grid"]
+				for line: String in grid:
+					floor_cells += line.count(".")
+				for x: int in grid[0].length():
+					if grid[0][x] == "." or grid[grid.size() - 1][x] == ".":
+						return "Seed %d depth %d day %d has floor on the top or bottom border." % [world_seed, depth, day]
+				for line: String in grid:
+					if line[0] == "." or line[line.length() - 1] == ".":
+						return "Seed %d depth %d day %d has floor on the side border." % [world_seed, depth, day]
+				if reach.size() != floor_cells:
+					return "Depth %d day %d has disconnected floor cells." % [depth, day]
 	for depth: int in [1, 2, 3, 4]:
 		if VallesDepth.has_way_down(depth) != (depth < 4):
 			return "Depth %d has the wrong hatch status." % depth
 	for kind: String in VallesDepth.KINDS:
-		for depth: int in [2, 3, 4]:
+		for depth: int in [3, 4]:
 			var pay: Dictionary = VallesDepth.reward(kind, depth)
 			var previous: Dictionary = VallesDepth.reward(kind, depth - 1)
 			for currency: String in previous:
@@ -710,8 +722,10 @@ func test_the_gate_blocks_on_foot_for_finds_and_on_save_load() -> String:
 		if gs.take_find(str(find["id"]), day, HOST) != shut:
 			problems.append("take_find allowed depth 3 below level 56.")
 		gs.lab_xp = gs.xp_for_level(56)
+		gs.player_places[HOST] = [ZONE, 2]
 		if gs.report_place(ZONE, 3, HOST) != "":
 			problems.append("report_place refused depth 3 at level 56.")
+		gs.player_places[HOST] = [ZONE, 3]
 		var credits_before: int = gs.credits
 		var ore_before: int = gs.crystal_ore
 		var took: String = gs.take_find(str(find["id"]), day, HOST)
@@ -766,30 +780,70 @@ func test_no_lift_at_valles_depth_three() -> String:
 	return run
 
 
-func test_depth_three_layout_parity_for_host_and_guest() -> String:
+func test_depth_four_works_at_level_fifty_six_and_a_guest_command_obeys_the_gate() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			return "The rover did not go in."
+		var day: int = GameClock.get_day_index()
+		gs.lab_xp = gs.xp_for_level(56)
+		var saved: Dictionary = gs.farm_to_dict()
+		saved["rover_zone"] = ZONE
+		saved["rover_in_tunnels"] = true
+		saved["rover_depth"] = 4
+		if gs.farm_from_dict(saved) != "" or gs.rover_depth != 4:
+			problems.append("A level 56 save with the rover at depth 4 was pulled to depth %d." % gs.rover_depth)
+		gs.player_places[HOST] = [ZONE, 3]
+		if gs.report_place(ZONE, 4, HOST) != "":
+			problems.append("report_place refused depth 4 at level 56.")
+		gs.player_places[HOST] = [ZonePresence.FARM, 0]
+		if gs.use_airlock(ZONE, HOST) != "":
+			problems.append("use_airlock refused the rover at depth 4 at level 56.")
+		gs.player_places[HOST] = [ZONE, 4]
+		var data: Dictionary = VallesDepth.layout(SEED, 4, day)
+		var find: Dictionary = (data["finds"] as Array)[0]
+		gs.rover_depth = 4
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
+		var credits: int = gs.credits
+		var ore: int = gs.crystal_ore
+		var took: String = gs.take_find(str(find["id"]), day, HOST)
+		var pay: Dictionary = VallesDepth.reward(str(find["kind"]), 4)
+		if took != "" or gs.credits - credits != int(pay.get("credits", 0)) or gs.crystal_ore - ore != int(pay.get("crystal_ore", 0)):
+			problems.append("Depth 4 find failed or paid wrong at level 56: '%s'." % took)
+		if gs.deepest_depth.get(ZONE, 0) > VallesDepth.MAX_DEPTH:
+			problems.append("deepest_depth passed MAX_DEPTH.")
+		gs.free()
+		return "")
+	if run != "":
+		return run
+	# A guest's own take_find at depth 3 over the wire: refused at level 55, accepted at 56.
 	var held_clock: float = GameClock.elapsed_days
 	var held_guest: bool = FarmCommands.guest
 	GameClock.elapsed_days = 5.25
 	var host: Node = _host()
-	var host_sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
-	host_sync.start(host, host.commands.state)
-	host.commands.state.set_world_seed(SEED)
-	FarmCommands.guest = true
-	var guest: Node = _session()
-	var guest_sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
-	guest_sync.start(guest, guest.commands.state)
-	guest.join(LOCAL, host.port())
-	var problem: String = "The guest did not receive the host's farm."
-	if _until(guest_sync.has_farm):
-		var day: int = GameClock.get_day_index()
-		var host_layout: Dictionary = VallesDepth.layout(host.commands.state.world_seed, 3, day)
-		var guest_layout: Dictionary = VallesDepth.layout(guest.commands.state.world_seed, 3, day)
-		if host_layout.is_empty() or var_to_bytes(host_layout) != var_to_bytes(guest_layout):
-			problem = "Host and guest depth-3 layouts differ."
-		else:
-			problem = ""
-	host_sync.free()
-	guest_sync.free()
+	var farm: GameStateScript = host.commands.state
+	farm.rover_zone = ZONE
+	farm.rover_lent = true
+	farm.player_places[HOST] = [ZonePresence.FARM, 0]
+	farm.player_places[GUEST] = [ZONE, 3]
+	var guest: Node = _guest(host)
+	var day: int = GameClock.get_day_index()
+	var layout: Dictionary = VallesDepth.layout(farm.world_seed, 3, day)
+	var found: Dictionary = (layout["finds"] as Array)[0]
+	var id: String = str(found["id"])
+	farm.rover_depth = 3
+	farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(layout["grid"], found["cell"]))
+	farm.lab_xp = farm.xp_for_level(55)
+	var shut: Array = _request(guest, &"take_find", [id, day])
+	_until(func() -> bool: return not shut.is_empty())
+	if shut == [""] or id in ZoneDepth.taken_today(farm.finds_taken, ZONE, day):
+		problems.append("A guest took a depth 3 find at level 55: %s" % [shut])
+	farm.lab_xp = farm.xp_for_level(56)
+	var open: Array = _request(guest, &"take_find", [id, day])
+	_until(func() -> bool: return not open.is_empty())
+	if not id in ZoneDepth.taken_today(farm.finds_taken, ZONE, day):
+		problems.append("A guest was refused a depth 3 find at level 56: %s" % [open])
 	GameClock.elapsed_days = held_clock
 	FarmCommands.guest = held_guest
-	return _finish(problem)
+	return _finish("\n".join(problems))

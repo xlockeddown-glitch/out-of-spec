@@ -32,7 +32,7 @@ const REWARDS: Dictionary = {
 	"sediment": { "credits": 14 },
 	"mineral": { "crystal_ore": 1, "credits": 8 },
 }
-## Growth per level below depth 1 [PLACEHOLDER].
+## Growth per level from DEEP_DEPTH up; depths 1 and 2 pay the base [PLACEHOLDER].
 const CREDIT_RATE: float = 0.25
 const ORE_PER_LEVEL: int = 1
 const KINDS: Array[String] = ["sediment", "sediment", "sediment", "mineral"]
@@ -179,7 +179,7 @@ static func find_count() -> int:
 ## What a find pays: { "crystal_ore": n, "credits": n }, only what it has.
 static func reward(kind: String, depth: int = 1) -> Dictionary:
 	var pay: Dictionary = (REWARDS.get(kind, {}) as Dictionary).duplicate()
-	var levels: int = maxi(depth - 1, 0)
+	var levels: int = maxi(depth - DEEP_DEPTH + 1, 0)
 	if pay.has("credits"):
 		pay["credits"] = roundi(int(pay["credits"]) * (1.0 + CREDIT_RATE * levels))
 	if pay.has("crystal_ore"):

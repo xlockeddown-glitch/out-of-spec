@@ -6930,8 +6930,7 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 ## A loaded farm whose rover is below depth 3 of the Lava Tubes, the Flooded Aquifer or the
 ## Colony Mine while the way there is shut (an old or edited save: the lab level is low, the
 ## pump is gone, or the lift at depth 3 is broken) has it back up at depth 3's start: it loads, but the deep
-## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves and Polar Caps
-## The Ice Caves, Valles Marineris and Polar Caps lab gates hold the rover above their deep floors.
+## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves, Valles Marineris and Polar Caps lab gates hold the rover above their deep floors.
 func _hold_deep_rover() -> void:
 	var lab_hold_depth: int = 0
 	if rover_zone == IceDepth.ZONE and rover_depth >= IceDepth.DEEP_DEPTH and ice_deep_problem() != "":

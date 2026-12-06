@@ -142,6 +142,8 @@ func _tell_wind() -> void:
 
 func _tell_hub() -> void:
 	var key: String = "%s:%s" % [_hub_near.get("kind", ""), _hub_near.get("id", "")] if not _hub_near.is_empty() else ""
+	if _hub_near.get("kind", "") == HATCH:
+		key += ":shut" if GameState.valles_depth_problem(_built_depth + 1) != "" else ":open"  # re-told when the lab opens the way
 	if key == _told_hub:
 		return
 	_told_hub = key
