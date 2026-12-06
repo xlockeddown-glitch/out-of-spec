@@ -250,7 +250,10 @@ func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 				problems.append("%s: a shut camp is no interact target" % zone)
 		tree.root.remove_child(scene)
 		scene.free()
-		# After a depth change below the hub (depth 1), no CampProps is built; returning to depth 0 restores 1.
+		# Below the hub (depth 1) the same scene is built from ZoneDepth.local_depth: no CampProps; back at depth 0 there is one.
+		GameState.camps_open.assign([zone])
+		ZoneDepth.arrive_pending = false
+		ZoneDepth.local_layout = {}
 		GameState.rover_depth = 1
 		ZoneDepth.follow(1, GameState.world_seed, GameClock.get_day_index(), zone)
 		var deep_scene: Node = packed.instantiate()
@@ -269,6 +272,8 @@ func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 			problems.append("%s hub scene after returning from depth 1 has %d CampProps, wanted 1" % [zone, back_props.size()])
 		tree.root.remove_child(back_scene)
 		back_scene.free()
+		ZoneDepth.arrive_pending = false
+		ZoneDepth.local_layout = {}
 	GameState.camps_open.assign(saved_open)
 	GameState.camps_changed.emit()
 	GameState.world_seed = saved_seed
