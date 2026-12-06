@@ -425,6 +425,7 @@ func test_game_settings_reduced_effects_applies_to_colony_mine() -> String:
 				problem = "DustMotes did not stop emitting when GameSettings.reduced_effects changed to true"
 
 	_free(scene)
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_settings_path
 	GameSettings.reset()
@@ -455,6 +456,7 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 	_free(ambience)
 	_free(lights)
 	_free(rig["slot"])
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()
@@ -504,6 +506,7 @@ func test_detached_ambience_ignores_settings_bus() -> String:
 	ambience.free()
 	_free(rig["lights"])
 	_free(rig["slot"])
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()
@@ -543,15 +546,46 @@ func test_superseded_zone_bad_air_does_not_steal_lights() -> String:
 	_root().add_child(zone_b)
 	zone_b.apply(MineDepth.MAX_DEPTH, lights)
 	var expected: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
-	zone_a.set_bad_air(true)
 	var problem: String = ""
-	if not is_equal_approx(lights.depth_dim_multiplier, expected):
+	if expected >= 1.0 or expected >= MineAmbience.lamp_dim_multiplier(1):
+		problem = "Precondition: B's depth must dim more than A's and below 1.0"
+	elif lights.get_meta(MineAmbience.DIM_OWNER_META, null) != zone_b or not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Precondition: B should own the lights with its dim applied"
+	zone_a.set_bad_air(true)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Superseded zone's bad air rewrote the lights: got %f" % lights.depth_dim_multiplier
 	_root().remove_child(zone_a)
 	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Superseded zone exit wiped B's dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
 	zone_a.free()
 	_free(zone_b)
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_bad_air_on_unowned_lights_is_restored_on_exit() -> String:
+	var rig: Dictionary = _lit_rig(1)
+	var lights: RoverLights = rig["lights"]
+	var zone_a: MineAmbience = rig["ambience"]
+	var zone_b := MineAmbience.new()
+	_root().add_child(zone_b)
+	zone_b.apply(MineDepth.MAX_DEPTH, lights)
+	_root().remove_child(zone_b)
+	var problem: String = ""
+	if lights.has_meta(MineAmbience.DIM_OWNER_META) or not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Precondition: B's exit should leave the lights unowned at 1.0"
+	zone_a.set_bad_air(true)
+	var expected: float = MineAmbience.combined_lamp_multiplier(1, true)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Bad air did not dim the unowned lights: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	_root().remove_child(zone_a)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Zone exit left the bad-air dim stuck: got %f" % lights.depth_dim_multiplier
+	elif problem == "" and lights.has_meta(MineAmbience.DIM_OWNER_META):
+		problem = "Zone exit left lamp ownership behind"
+	zone_a.free()
+	zone_b.free()
 	_free(lights)
 	_free(rig["slot"])
 	return problem

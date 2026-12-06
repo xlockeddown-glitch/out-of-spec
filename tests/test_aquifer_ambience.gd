@@ -313,6 +313,7 @@ func test_game_settings_reduced_effects_applies_to_flooded_aquifer() -> String:
 			zone.get_parent().remove_child(zone)
 		zone.free()
 
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_settings_path
 	GameSettings.reset()
@@ -352,6 +353,7 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 		problem = "Drips should be off after re-entry with reduced effects"
 	_root().remove_child(ambience)
 	ambience.free()
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()
@@ -379,6 +381,7 @@ func test_detached_ambience_ignores_settings_bus() -> String:
 		if ambience.reduced_effects:
 			problem = "Detached ambience reacted to the settings bus"
 	ambience.free()
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()
