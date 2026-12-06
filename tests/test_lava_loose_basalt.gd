@@ -1,0 +1,298 @@
+extends RefCounted
+## Slice 188: Lava Tubes "loose basalt" hazard ([ASSUMPTION]):
+## cleared layout opens cells only for that day/depth, uncleared layouts unchanged,
+## clear_loose_basalt refusals/ore cost/action_counts, steering knock once per player
+## per depth per day (not when cleared, not going up, host only), save round-trip and
+## pruning with wrong-zone key rejection, FarmSync join/update, and FarmCommands.problem
+## argument shapes.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const HOST := "player_1"
+const GUEST := "player_2"
+const SEED := 424242
+const ZONE := "lava_tubes"
+
+
+func _state(level: int = 10, lift3: bool = true) -> GameStateScript:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	gs.local_player_id = HOST
+	gs.lab_xp = gs.xp_for_level(level)
+	gs.credits = 1000
+	gs.crystal_ore = 20
+	if lift3:
+		gs.lifts_repaired = { ZONE: [3] }
+	return gs
+
+
+func _at(elapsed: float, body: Callable) -> String:
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = elapsed
+	var out: Variant = body.call()
+	GameClock.elapsed_days = held
+	return out if out is String else "The test stopped early or did not return a String."
+
+
+func _rover_at(gs: GameStateScript, depth: int, at: Vector3) -> void:
+	gs.rover_zone = ZONE
+	gs.rover_lent = true
+	gs.rover_depth = depth
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	gs.player_places[HOST] = [ZONE, depth]
+
+
+func _day_with_fall(depth: int, from_day: int = 1) -> int:
+	for day: int in range(from_day, from_day + 60):
+		var data: Dictionary = ZoneDepth.layout(SEED, ZONE, depth, day)
+		if not (data.get("fall", {}) as Dictionary).is_empty():
+			return day
+	return -1
+
+
+func test_cleared_layout_opens_cells_only_for_that_day_and_depth_and_uncleared_unchanged() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var plain: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day)
+	var explicit_false: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day, false)
+	if var_to_bytes(plain) != var_to_bytes(explicit_false):
+		return "Uncleared layout with default and false differ."
+	var cleared: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day, true)
+	var fall: Dictionary = plain["fall"]
+	var cleared_fall: Dictionary = cleared["fall"]
+	if not bool(cleared_fall.get("cleared", false)):
+		return "Cleared layout fall does not carry cleared = true."
+	for cell: Vector2i in fall["cells"]:
+		if plain["grid"][cell.y][cell.x] != "#":
+			return "Uncleared cell %s is not rock." % str(cell)
+		if cleared["grid"][cell.y][cell.x] != ".":
+			return "Cleared cell %s did not reopen to floor." % str(cell)
+	if var_to_str(plain["finds"]) != var_to_str(cleared["finds"]):
+		return "Clearing loose basalt changed the layout's finds."
+	# Only for that day and depth: Farm/ZoneDepth storage is scoped by day and depth.
+	var cleared_map: Dictionary = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+	if not ZoneDepth.basalt_cleared_today(cleared_map, day, 4):
+		return "Depth 4 was not marked cleared for day %d." % day
+	if ZoneDepth.basalt_cleared_today(cleared_map, day, 5):
+		return "Clearing depth 4 cleared depth 5."
+	if ZoneDepth.basalt_cleared_today(cleared_map, day + 1, 4):
+		return "Clearing day %d carried over to day %d." % [day, day + 1]
+	return ""
+
+
+func test_clear_loose_basalt_refusals_ore_cost_and_count() -> String:
+	var day: int = _day_with_fall(4, 2)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var data: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day)
+	var beside: Vector3 = TunnelRock.at_in(data["grid"], data["fall"]["beside"])
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		# Stale day refused.
+		_rover_at(gs, 4, beside)
+		if gs.clear_loose_basalt(day - 1, HOST) != "That was yesterday's floor. Look again.":
+			problems.append("Stale day was not refused.")
+		# Wrong depth / no loose basalt here (depth 1 has no fall).
+		_rover_at(gs, 1, ZoneDepth.start_transform().origin)
+		if gs.clear_loose_basalt(day, HOST) != "No loose basalt here.":
+			problems.append("Depth 1 did not refuse with 'No loose basalt here.'")
+		# Wrong zone.
+		gs.rover_zone = MineDepth.ZONE
+		gs.player_places[HOST] = [MineDepth.ZONE, 4]
+		if gs.clear_loose_basalt(day, HOST) != "No loose basalt here.":
+			problems.append("Wrong zone did not refuse with 'No loose basalt here.'")
+		# Too far.
+		_rover_at(gs, 4, ZoneDepth.start_transform().origin)
+		if gs.clear_loose_basalt(day, HOST) != "Too far.":
+			problems.append("Far rover did not refuse with 'Too far.'")
+		# Not enough crystal ore.
+		_rover_at(gs, 4, beside)
+		gs.crystal_ore = ZoneDepth.BASALT_CLEAR_ORE - 1
+		if gs.clear_loose_basalt(day, HOST) != "Not enough crystal ore.":
+			problems.append("Short ore did not refuse with 'Not enough crystal ore.'")
+		if gs.crystal_ore != ZoneDepth.BASALT_CLEAR_ORE - 1:
+			problems.append("Refusal changed crystal_ore.")
+		# Success spends ore, marks cleared, counts action_counts per player.
+		gs.crystal_ore = 10
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		gs.player_places[GUEST] = [ZONE, 4]
+		var ok: String = commands.execute(GUEST, &"clear_loose_basalt", [day])
+		if ok != "":
+			problems.append("Guest clear_loose_basalt failed: '%s'." % ok)
+		if gs.crystal_ore != 10 - ZoneDepth.BASALT_CLEAR_ORE:
+			problems.append("Ore after clear is %d, expected %d." % [gs.crystal_ore, 10 - ZoneDepth.BASALT_CLEAR_ORE])
+		if not ZoneDepth.basalt_cleared_today(gs.basalt_cleared, day, 4):
+			problems.append("basalt_cleared did not record depth 4.")
+		if int(gs.action_counts.get(GUEST, {}).get(GameStateScript.BASALT_CLEAR_COUNT, {}).get("count", 0)) != 1:
+			problems.append("Guest clear_loose_basalt count is not 1.")
+		if int(gs.action_counts.get(HOST, {}).get(GameStateScript.BASALT_CLEAR_COUNT, {}).get("count", 0)) != 0:
+			problems.append("Guest clear_loose_basalt counted for host.")
+		# Already cleared today.
+		if gs.clear_loose_basalt(day, HOST) != "Already cleared today.":
+			problems.append("Second clear did not refuse with 'Already cleared today.'")
+		if gs.crystal_ore != 10 - ZoneDepth.BASALT_CLEAR_ORE:
+			problems.append("Second clear spent ore.")
+		# Manager is not counted in action_counts.
+		var mgr: GameStateScript = _state()
+		_rover_at(mgr, 4, beside)
+		mgr.player_places[GameStateScript.MANAGER_ID] = [ZONE, 4]
+		if mgr.clear_loose_basalt(day, GameStateScript.MANAGER_ID) != "":
+			problems.append("Manager clear_loose_basalt failed.")
+		if mgr.action_counts.has(GameStateScript.MANAGER_ID) and (mgr.action_counts[GameStateScript.MANAGER_ID] as Dictionary).has(GameStateScript.BASALT_CLEAR_COUNT):
+			problems.append("Manager clear_loose_basalt was counted.")
+		mgr.free()
+		commands.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_steering_knock_once_per_player_per_depth_per_day() -> String:
+	var day: int = _day_with_fall(4, 2)
+	while day >= 0 and (ZoneDepth.layout(SEED, ZONE, 5, day).get("fall", {}) as Dictionary).is_empty():
+		day = _day_with_fall(4, day + 1)
+	if day < 0:
+		return "No day with loose basalt falls at depths 4 and 5."
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.steering.error = 0.0  # |error| is clamped, so zero it before each step and look for a jump
+		var messages: Array[String] = []
+		gs.phone_message.connect(func(line: String) -> void: messages.append(line))
+		# Host goes down to depth 4: knocked once.
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		if gs.change_depth(4, HOST) != "":
+			problems.append("Host could not go down to depth 4.")
+		if is_equal_approx(gs.steering.error, 0.0):
+			problems.append("Going down into uncleared depth 4 did not knock steering.")
+		if not "Loose basalt: the steering takes a knock." in messages:
+			problems.append("Knock did not post phone message.")
+		# Going up to 3 and down to 4 again on the same day does not knock host again.
+		gs.steering.error = 0.0
+		_rover_at(gs, 4, ZoneDepth.ascent_position())
+		if gs.change_depth(3, HOST) != "":
+			problems.append("Host could not go up to depth 3.")
+		if not is_equal_approx(gs.steering.error, 0.0):
+			problems.append("Going up knocked steering.")
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		if gs.change_depth(4, HOST) != "":
+			problems.append("Host second descent to depth 4 failed.")
+		if not is_equal_approx(gs.steering.error, 0.0):
+			problems.append("Host was knocked twice at depth 4 on the same day.")
+		# Guest going down to depth 4 on the same day IS knocked once.
+		gs.steering.error = 0.0
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		gs.player_places[GUEST] = [ZONE, 3]
+		if gs.change_depth(4, GUEST) != "":
+			problems.append("Guest could not go down to depth 4.")
+		if is_equal_approx(gs.steering.error, 0.0):
+			problems.append("Guest going down into uncleared depth 4 did not knock steering.")
+		# Host going down to depth 5 on the same day IS knocked (depth 5 is separate).
+		gs.steering.error = 0.0
+		_rover_at(gs, 4, ZoneDepth.descent_position(4))
+		if gs.change_depth(5, HOST) != "":
+			problems.append("Host could not go down to depth 5.")
+		if is_equal_approx(gs.steering.error, 0.0):
+			problems.append("Going down into uncleared depth 5 did not knock steering.")
+		# If depth 6 is already cleared today, going down does NOT knock.
+		var day6_cleared: int = _day_with_fall(6, day)
+		if day6_cleared >= 0:
+			GameClock.elapsed_days = float(day6_cleared - 1) + 0.25
+			gs.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day6_cleared, ZoneDepth.basalt_storage_id(6))
+			gs.steering.error = 0.0
+			_rover_at(gs, 5, ZoneDepth.descent_position(5))
+			if gs.change_depth(6, HOST) != "":
+				problems.append("Host could not go down to cleared depth 6.")
+			if not is_equal_approx(gs.steering.error, 0.0):
+				problems.append("Cleared depth 6 knocked steering.")
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_save_round_trip_pruning_and_wrong_zone_rejected() -> String:
+	var day: int = 5
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+		gs.basalt_knocked = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_knock_id(4, HOST))
+		var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		if gs.farm_dict_problem(saved) != "":
+			problems.append("Valid save refused: %s" % gs.farm_dict_problem(saved))
+		var back: GameStateScript = _state()
+		if back.farm_from_dict(saved) != "":
+			problems.append("Load refused valid save.")
+		if not ZoneDepth.basalt_cleared_today(back.basalt_cleared, day, 4):
+			problems.append("basalt_cleared did not survive save round-trip.")
+		if not ZoneDepth.basalt_knocked_today(back.basalt_knocked, day, 4, HOST):
+			problems.append("basalt_knocked did not survive save round-trip.")
+		# Past-day entries are pruned on save and load.
+		gs.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day - 1, ZoneDepth.basalt_storage_id(4))
+		gs.basalt_knocked = ZoneDepth.with_taken({}, ZONE, day - 1, ZoneDepth.basalt_knock_id(4, HOST))
+		var pruned_save: Dictionary = gs.farm_to_dict()
+		if (pruned_save["basalt_cleared"] as Dictionary).has(ZONE) or (pruned_save["basalt_knocked"] as Dictionary).has(ZONE):
+			problems.append("Past-day basalt entries were not pruned on save.")
+		var stale: Dictionary = bytes_to_var(var_to_bytes(saved))
+		stale["basalt_cleared"] = ZoneDepth.with_taken({}, ZONE, day - 1, ZoneDepth.basalt_storage_id(4))
+		stale["basalt_knocked"] = ZoneDepth.with_taken({}, ZONE, day - 1, ZoneDepth.basalt_knock_id(4, HOST))
+		if back.farm_from_dict(stale) != "" or back.basalt_cleared.has(ZONE) or back.basalt_knocked.has(ZONE):
+			problems.append("Past-day basalt entries survived load.")
+		# Wrong-zone keys are rejected.
+		for field: String in ["basalt_cleared", "basalt_knocked"]:
+			var bad: Dictionary = bytes_to_var(var_to_bytes(saved))
+			bad[field] = { "colony_mine": { "day": day, "ids": [ZoneDepth.basalt_storage_id(4)] } }
+			if gs.farm_dict_problem(bad) == "":
+				problems.append("Wrong-zone key in %s was accepted." % field)
+		back.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_farmsync_join_update_and_commands_shapes() -> String:
+	var held_guest: bool = FarmCommands.guest
+	var problems: Array[String] = []
+	var run: String = _at(4.25, func() -> String:
+		var day: int = GameClock.get_day_index()
+		var host: GameStateScript = _state()
+		var guest: GameStateScript = _state()
+		guest.local_player_id = GUEST
+		host.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+		FarmCommands.guest = true
+		if FarmSync.join(FarmSync.capture(host), guest) != "":
+			problems.append("FarmSync.join failed.")
+		if not ZoneDepth.basalt_cleared_today(guest.basalt_cleared, day, 4):
+			problems.append("FarmSync.join did not copy basalt_cleared.")
+		var heard: Array[int] = [0]
+		guest.lava_changed.connect(func() -> void: heard[0] += 1)
+		host.basalt_cleared = ZoneDepth.with_taken(host.basalt_cleared, ZONE, day, ZoneDepth.basalt_storage_id(5))
+		if FarmSync.update(FarmSync.capture(host), guest) != "":
+			problems.append("FarmSync.update failed.")
+		if not ZoneDepth.basalt_cleared_today(guest.basalt_cleared, day, 5):
+			problems.append("FarmSync.update did not copy basalt_cleared.")
+		if heard[0] != 1:
+			problems.append("FarmSync.update emitted lava_changed %d times, wanted 1." % heard[0])
+		FarmCommands.guest = false
+		host.free()
+		guest.free()
+		return "")
+	FarmCommands.guest = held_guest
+	if run != "":
+		return run
+	var commands: Node = CommandsScript.new()
+	if not &"clear_loose_basalt" in commands.ACTIONS or not &"clear_loose_basalt" in commands.BELOW_ONLY:
+		problems.append("clear_loose_basalt missing from FarmCommands lists.")
+	if commands.problem(&"clear_loose_basalt", [3]) != "":
+		problems.append("clear_loose_basalt with (day) was refused.")
+	for bad: Array in [[], ["3"], [3.5], [3, 4], [3, "a"]]:
+		if commands.problem(&"clear_loose_basalt", bad) == "":
+			problems.append("clear_loose_basalt accepted %s." % str(bad))
+	commands.free()
+	if CoopSession.PROTOCOL != 98:
+		problems.append("CoopSession.PROTOCOL is %d, expected 98." % CoopSession.PROTOCOL)
+	return "\n".join(problems)

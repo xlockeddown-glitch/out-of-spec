@@ -265,6 +265,16 @@ func _ready() -> void:
 				_build_piece(cell, tile(cell))
 
 
+## Rebuilds colliders and blocks from ZoneDepth.local_layout when a passage opens in place.
+func rebuild_from_layout() -> void:
+	for child: Node in get_children():
+		if child is StaticBody3D or child.name in ["Blocks", "Magma"]:
+			remove_child(child)
+			child.free()
+	_build_colliders()
+	_build_blocks()
+
+
 func _process(delta: float) -> void:
 	if rover == null:
 		return

@@ -115,6 +115,13 @@ const LIFT_COST_ORE: int = 2
 ## The deep lift (depth 6) costs twice as much [PLACEHOLDER].
 const DEEP_LIFT_COST_CREDITS: int = 200
 const DEEP_LIFT_COST_ORE: int = 4
+## Loose basalt (slice 188, [ASSUMPTION]): crystal ore spent to drill it clear, steering
+## wear (metres-equivalent) when going down into an uncleared deep depth, and action counter
+## [PLACEHOLDER].
+const BASALT_CLEAR_ORE: int = 2
+const BASALT_KNOCK_M: float = 400.0
+const BASALT_CLEAR_COUNT: String = "clear_loose_basalt"
+const BASALT_FALL_ID: String = "fall"
 ## Finds in each room, and on the landing.
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
@@ -168,7 +175,7 @@ static func draw(base: int, tag: int, count: int) -> int:
 ## (PackedStringArray, 24 by 22, # rock . floor, laid out like TunnelRock.MAP),
 ## "start" (a cell), "rooms" (Array of Rect2i), "finds" (Array of { "id", "kind",
 ## "cell" }) }. Only the Lava Tubes' depths 1 to MAX_DEPTH exist: any other asks for {}.
-static func layout(world_seed: int, zone: String, depth: int, day: int) -> Dictionary:
+static func layout(world_seed: int, zone: String, depth: int, day: int, cleared: bool = false) -> Dictionary:
 	if zone != ZONE or depth < DEPTH or depth > MAX_DEPTH:
 		return {}
 	var plan: Dictionary = PLANS[depth]
@@ -205,8 +212,12 @@ static func layout(world_seed: int, zone: String, depth: int, day: int) -> Dicti
 	var fall: Dictionary = {}
 	if depth >= FIRST_DEEP:
 		fall = _rockfall(base, cells, rooms, plan, passage_rects)
-		for blocked: Vector2i in fall.get("cells", []):
-			_put(cells, blocked, "#")
+		if not fall.is_empty():
+			if cleared:
+				fall["cleared"] = true
+			else:
+				for blocked: Vector2i in fall.get("cells", []):
+					_put(cells, blocked, "#")
 	var grid := PackedStringArray()
 	for row: Array in cells:
 		grid.append("".join(row))
@@ -215,10 +226,13 @@ static func layout(world_seed: int, zone: String, depth: int, day: int) -> Dicti
 	return out
 
 
-## The loose basalt of a deep depth, { "cells" (the blocked cells, rock now), "beside" (a
-## floor cell next to them, where the rubble is shown) }, or {} if none could be dropped.
-## It falls across one of the side passages (not in a room, the trunk or the landing) and
-## is simply blocked [PLACEHOLDER]: no wear, no way through. The hash picks where to look
+## The loose basalt of a deep depth, { "cells" (the blocked cells, rock when uncleared),
+## "beside" (a floor cell next to them, where the rubble is shown), and "cleared": true
+## once drilled clear for the day }, or {} if none could be dropped. It falls across one of
+## the side passages (not in a room, the trunk or the landing) [ASSUMPTION]: going down into
+## an uncleared deep depth knocks the rover's steering once per player per depth per day
+## (BASALT_KNOCK_M [PLACEHOLDER]), and clear_loose_basalt spends BASALT_CLEAR_ORE [PLACEHOLDER]
+## at `beside` to open the cells back to floor for the day. The hash picks where to look
 ## first, and a fall that would cut any floor off from the start (so the way up, the
 ## hatch or a find) is passed over for the next one.
 static func _rockfall(base: int, cells: Array, rooms: Array[Rect2i], plan: Dictionary, passages: Array[Rect2i]) -> Dictionary:
@@ -387,7 +401,7 @@ static func local_for(world_seed: int, day: int) -> Dictionary:
 	if local_depth < DEPTH or local_depth > MAX_DEPTH:
 		return {}
 	if local_layout.is_empty() or int(local_layout.get("day", -1)) != day or int(local_layout.get("depth", -1)) != local_depth:
-		local_layout = layout(world_seed, ZONE, local_depth, day)
+		local_layout = layout(world_seed, ZONE, local_depth, day, basalt_cleared_today(GameState.basalt_cleared, day, local_depth))
 	return local_layout
 
 
@@ -410,7 +424,7 @@ static func _layout_of(zone: String, depth: int, world_seed: int, day: int) -> D
 		return OlympusDepth.layout(world_seed, depth, day)
 	if zone == PolarDepth.ZONE:
 		return PolarDepth.layout(world_seed, depth, day)
-	return layout(world_seed, ZONE, depth, day)
+	return layout(world_seed, ZONE, depth, day, basalt_cleared_today(GameState.basalt_cleared, day, depth))
 
 
 ## The most depth a zone has (0 for a zone with none).
@@ -829,5 +843,79 @@ static func deepest_lines(deepest: Dictionary) -> String:
 		var line: String = deepest_text(deepest, String(zone))
 		if line != "":
 			lines.append(line)
-	return "
-".join(lines)
+	return "\n".join(lines)
+
+
+# --- Loose basalt (slice 188, [ASSUMPTION]) -------------------------------------
+
+static func basalt_storage_id(depth: int) -> String:
+	return "d%d_%s" % [depth, BASALT_FALL_ID]
+
+
+static func basalt_cleared_today(cleared: Dictionary, day: int, depth: int) -> bool:
+	return basalt_storage_id(depth) in taken_today(cleared, ZONE, day)
+
+
+static func basalt_knock_id(depth: int, player_id: String) -> String:
+	return "d%d_%s" % [depth, player_id]
+
+
+static func basalt_knocked_today(knocked: Dictionary, day: int, depth: int, player_id: String) -> bool:
+	return basalt_knock_id(depth, player_id) in taken_today(knocked, ZONE, day)
+
+
+## Why a saved `basalt_cleared` can't be, or "". Shape only: a past day is dropped on load.
+static func basalt_cleared_problem(cleared: Variant) -> String:
+	if not cleared is Dictionary:
+		return "'basalt_cleared' is not a dictionary."
+	var valid_ids: Array[String] = []
+	for depth: int in range(FIRST_DEEP, MAX_DEPTH + 1):
+		valid_ids.append(basalt_storage_id(depth))
+	for zone: Variant in cleared:
+		var entry: Variant = cleared[zone]
+		if not zone is String or zone != ZONE or not entry is Dictionary:
+			return "'basalt_cleared' has an entry that is not the Lava Tubes' record."
+		var day: Variant = entry.get("day")
+		if not day is int or day < 0:
+			return "'basalt_cleared' has a day that is not a day."
+		var ids: Variant = entry.get("ids")
+		if not ids is Array:
+			return "'basalt_cleared' has ids that are not a list."
+		var seen: Array[String] = []
+		for id: Variant in ids:
+			if not id is String or not id in valid_ids or id in seen:
+				return "'basalt_cleared' has an id that is not a loose-basalt fall's, or has it twice."
+			seen.append(id)
+	return ""
+
+
+## Why a saved `basalt_knocked` can't be, or "". Shape only: a past day is dropped on load.
+static func basalt_knocked_problem(knocked: Variant) -> String:
+	if not knocked is Dictionary:
+		return "'basalt_knocked' is not a dictionary."
+	var prefixes: Array[String] = []
+	for depth: int in range(FIRST_DEEP, MAX_DEPTH + 1):
+		prefixes.append("d%d_" % depth)
+	for zone: Variant in knocked:
+		var entry: Variant = knocked[zone]
+		if not zone is String or zone != ZONE or not entry is Dictionary:
+			return "'basalt_knocked' has an entry that is not the Lava Tubes' record."
+		var day: Variant = entry.get("day")
+		if not day is int or day < 0:
+			return "'basalt_knocked' has a day that is not a day."
+		var ids: Variant = entry.get("ids")
+		if not ids is Array:
+			return "'basalt_knocked' has ids that are not a list."
+		var seen: Array[String] = []
+		for id: Variant in ids:
+			if not id is String or id in seen:
+				return "'basalt_knocked' has an id that is not a string, or has it twice."
+			var valid_prefix: bool = false
+			for prefix: String in prefixes:
+				if (id as String).begins_with(prefix) and (id as String).length() > prefix.length():
+					valid_prefix = true
+					break
+			if not valid_prefix:
+				return "'basalt_knocked' has an id that is not a depth-and-player knock."
+			seen.append(id)
+	return ""
