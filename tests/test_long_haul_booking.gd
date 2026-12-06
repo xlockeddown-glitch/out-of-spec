@@ -641,8 +641,8 @@ func test_the_hold_reaches_guests_with_the_oirm_signal() -> String:
 
 func test_the_protocol_is_64_and_the_hold_is_a_saved_field() -> String:
 	var problems: Array[String] = []
-	if CoopSession.PROTOCOL != 98:
-		problems.append("PROTOCOL is %d, expected 98" % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 99:
+		problems.append("PROTOCOL is %d, expected 99" % CoopSession.PROTOCOL)
 	var gs: GameStateScript = _state()
 	if gs.audit_held_day != 0:
 		problems.append("A new farm has no hold")

@@ -3,6 +3,19 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 (feat/lava-loose-basalt) — Lava Tubes loose basalt hazard (slice 188)
+
+- Built the Lava Tubes loose-basalt rover wear and drill-clear hazard in [scripts/world/zone_depth.gd](../scripts/world/zone_depth.gd), [scripts/world/zone_depth_props.gd](../scripts/world/zone_depth_props.gd), [scripts/world/tunnel_rock.gd](../scripts/world/tunnel_rock.gd), [scripts/basalt_tunnels.gd](../scripts/basalt_tunnels.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [scripts/autoload/FarmCommands.gd](../scripts/autoload/FarmCommands.gd), and [scripts/autoload/FarmSync.gd](../scripts/autoload/FarmSync.gd).
+- **Rules & state (`[ASSUMPTION]`):**
+  - `ZoneDepth.layout(world_seed, zone, depth, day, cleared = false)` keeps uncleared layouts byte-identical; when `cleared` is `true` and a deep fall exists, `fall["cells"]` stay `"."` (floor) and `fall["cleared"] = true`.
+  - Host-run `GameState.clear_loose_basalt(layout_day, player_id)` (in `FarmCommands.ACTIONS` and `BELOW_ONLY`) requires the rover in `lava_tubes` at a depth with a non-empty `"fall"`, within `ZoneDepth.REACH_M + ZoneDepth.HOST_REACH_SLACK_M` of `fall["beside"]`, and spends `BASALT_CLEAR_ORE` crystal ore from the shared stock; refuses with `"No loose basalt here."`, `"Too far."`, `"Already cleared today."`, or `"Not enough crystal ore."`. Marks the fall cleared for the day per depth in `basalt_cleared` (keyed via `basalt_storage_id(depth)`), increments `"clear_loose_basalt"` in `action_counts` per player, and emits `lava_changed`.
+  - Going down (`GameState.change_depth`, and `use_lift` down) into a deep Lava depth whose fall is not cleared today knocks steering once per player per depth per day via `steering.add_usage(BASALT_KNOCK_M)` (host-only, recorded in `basalt_knocked` with the same per-day storage shape as `basalt_cleared`, posts `"Loose basalt: the steering takes a knock."`).
+  - `basalt_cleared` and `basalt_knocked` are in `SAVED_LATER`, pruned by day on save, load, and clear/knock, validated in `farm_dict_problem` (including wrong-zone key rejection), and synced on `FarmSync.SHOWN_BY[&"lava_changed"]` and join (`farm_from_dict`).
+- **Look:** `ZoneDepthProps.build_rockfall` removes the pile and `"LOOSE BASALT"` label when cleared and places small rubble boxes at `"beside"` (primitives only, zero colliders); `BasaltTunnels._resync_depth` rebuilds `ZoneDepthProps` and `TunnelRock.rebuild_from_layout()` in place so blocked-cell colliders are gone once cleared, and offers `"Drill it clear (2 ore)"` near an uncleared pile.
+- **Placeholders (`[PLACEHOLDER]`):** `BASALT_CLEAR_ORE = 2` crystal ore; `BASALT_KNOCK_M = 400.0` metres-equivalent steering wear; `ZoneDepth.REACH_M = 4.0` (+ `HOST_REACH_SLACK_M = 1.5`); cleared rubble box offsets/sizes; refusal and prompt strings.
+- **Protocol:** bumped `CoopSession.PROTOCOL` `98 -> 99` in [scripts/autoload/CoopSession.gd](../scripts/autoload/CoopSession.gd) and updated PROTOCOL pins in [tests/test_mine_hub.gd](../tests/test_mine_hub.gd) and [tests/test_mine_deep.gd](../tests/test_mine_deep.gd).
+- **Tests:** added [tests/test_lava_loose_basalt.gd](../tests/test_lava_loose_basalt.gd).
+
 ## 2026-12-06 (feat/gauge-cache-missing) — Zone gauge-block caches fill only missing set pieces (slice 192)
 
 - Implemented [docs/design/zones.md](design/zones.md) §10.1 ("Gauge blocks") and §14.1 answer 11 in [scripts/metrology/gauge_set.gd](../scripts/metrology/gauge_set.gd), [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd), and [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd).
