@@ -198,7 +198,7 @@ func test_airlock_gates_depths_two_and_three_same_for_host_and_guest() -> String
 		var h_d1: String = str(host.commands.execute(HOST, &"use_airlock", [ZONE]))
 		var g_d1: String = str(_ask_guest(guest, &"use_airlock", [ZONE]))
 		if h_d1 != "" or g_d1 != "" or not _transit_is(farm, HOST, 1) or not _transit_is(farm, GUEST, 1):
-			return "Depth 1 airlock failed: host='%s' guest='%s'." % [h_d1, g_d1]
+			return "Depth 1 airlock failed: host='%s' guest='%s' transit host=%s guest=%s." % [h_d1, g_d1, farm.in_transit_of(HOST), farm.in_transit_of(GUEST)]
 
 		# Depths 2 and 3 at level 65: both blocked with polar_depth_problem(depth).
 		for depth: int in [2, 3]:
@@ -291,6 +291,8 @@ func test_guest_cannot_skip_to_depth_three_without_host_unlock() -> String:
 		var deepest_before: int = int(farm.deepest_depth.get(ZONE, 0))
 		_enter_polar(farm, 1)
 		var g_open_rep: String = str(_ask_guest(guest, &"report_place", [ZONE, 3]))
+		if g_open_rep == "__TIMEOUT__":
+			return "Unlocked report_place never reached the host."
 		if farm.rover_depth != 1 or int(farm.deepest_depth.get(ZONE, 0)) != deepest_before:
 			return "report_place ('%s') moved the rover to %d or deepest to %s." % [g_open_rep, farm.rover_depth, farm.deepest_depth.get(ZONE, 0)]
 		return ""
@@ -403,9 +405,9 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		var post_host_core: String = back.take_find(core_id_d3, day, HOST)
 		var back_cores: int = back.ice_cores_held
 		var back_host_count: int = back.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, HOST)
-		var cores_loaded: int = farm.ice_cores_held
+		var back_guest_count: int = back.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, GUEST)
 		back.free()
-		if post_guest_core != TAKEN_TEXT or post_host_core != TAKEN_TEXT or cores_loaded != 1 or back_cores != 1 or back_host_count != 0:
-			return "Loaded farm double-take of depth 3 core: guest='%s' host='%s' (want '%s') cores=%d/%d host_count=%d." % [post_guest_core, post_host_core, TAKEN_TEXT, cores_loaded, back_cores, back_host_count]
+		if post_guest_core != TAKEN_TEXT or post_host_core != TAKEN_TEXT or back_cores != 1 or back_host_count != 0 or back_guest_count != 1:
+			return "Loaded farm double-take of depth 3 core: guest='%s' host='%s' (want '%s') cores=%d host_count=%d guest_count=%d." % [post_guest_core, post_host_core, TAKEN_TEXT, back_cores, back_host_count, back_guest_count]
 		return ""
 	)
