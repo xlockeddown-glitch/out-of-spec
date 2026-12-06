@@ -7,10 +7,11 @@ Short log of calls that shape code and data. Newest first.
 
 - `HazardHints` (`scripts/world/hazard_hints.gd`) gives one `TIP:` line the first time this PC's player meets each hazard kind: heat (hot vent, tunnels), cold, slick ice and white-out (Ice Caves), water (pool or wet pack) and open seal (Aquifer), rockfall (Colony Mine), dust (Phobos and Deimos decks), drift (a missed catch in the Belt). Each line names what helps (zones.md section 5).
 - No hint store existed. It reuses the `QuestSeen` pattern: a local ConfigFile (`user://hazards_seen.cfg`) keyed by farm seed, player and kind. It is never in the farm save and never sent, so a guest is told on its own screen and the host is not told about the guest's contact. It survives quitting and reloading the same farm on the same PC. No new saved or co-op fields; `CoopSession.PROTOCOL` stays 93.
-- Shown where the hazard line already shows: the log in the Mars zones, the toast on Phobos, Deimos and the Belt. Slick ice is only told for the host's own drive, as the skid line is today. Zones.md hazards with no code yet (loose basalt, bad air, low gravity, the window, locked crates) get no hint. The exposure meters (Olympus heat, Moon and Belt air) are not hinted in this slice either.
+- Shown where the hazard line already shows: the log in the Mars zones, the toast on Phobos, Deimos and the Belt. Slick ice is told on whichever PC drives onto a slick cell: the host when its own roll skids, a guest on its own screen when its rover enters the cell (the host still decides the skid). Zones.md section 5 hazards with no hint: bad air (not built), low gravity and the window (no cost or contact event), locked crates (no contact event), and loose basalt (drawn as a pile in the deep Lava Tubes, but only a layout, with no contact event to hook; the Colony Mine's rockfall at the hub is hinted). The exposure meters (Olympus heat, Moon and Belt air) are not hinted in this slice either.
 
 **Decisions for Ryan**
 
+- Tests: `tests/run_tests.gd` points `HazardHints.path` at a test file so no suite writes the real `user://hazards_seen.cfg`; the Phobos and Deimos dust hint only fires on a real shuttle trip, not on a bare scene load. Hook-site tests are in `tests/test_hazard_hints.gd`.
 - [PLACEHOLDER] All nine lines in `HazardHints.WORDS`, e.g. "TIP: the cold drains cells and drifts the pack. A heater cartridge from the hub crate resets it."
 - [PLACEHOLDER] Hints are per PC, not in the save: a player who moves to another PC is told again.
 

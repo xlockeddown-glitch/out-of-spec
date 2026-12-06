@@ -122,7 +122,7 @@ func _build_ice_hazards() -> void:
 ## watched by the host from the poses it accepts (CoopRovers), so a guest sends nothing and does
 ## nothing here.
 func _watch_ice() -> void:
-	if not _below or _slick.is_empty() or FarmCommands.guest:
+	if not _below or _slick.is_empty():
 		return
 	var cell: Vector2i = ZoneHazards.cell_of(_rover.global_position)
 	if cell == _slick_last:
@@ -132,6 +132,11 @@ func _watch_ice() -> void:
 	var free: bool = _rover.away_text() == "" and not SceneSwitcher.is_busy() and not _moving \
 			and CoopRovers.driver(GameState.TUNNEL_ROVER) in ["", GameState.local_player_id]
 	if not free:
+		return
+	if FarmCommands.guest:
+		# The host decides the skid; a guest's own screen is told on meeting the slick ice.
+		if IceSlick.is_slick(_slick, cell):
+			_tell_tip(&"slick")
 		return
 	if GameState.ice_rolled(GameState.local_player_id, from, cell, _rover.global_basis):
 		_hud.push_log("ICE: " + IceSlick.WORDS["skid"])
