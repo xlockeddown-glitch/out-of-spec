@@ -3,6 +3,13 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
+
+- `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps moons (`phobos`, `deimos`) and long-haul places (`asteroid_belt`, `outer_moons`) to their `ZoneData` id (`&""` otherwise).
+- `ShuttleUI` ([scripts/ui/shuttle_ui.gd](../scripts/ui/shuttle_ui.gd)) now shows `ZoneData.warning_text(zone, GameState.lab_level())` in the day-trip rows (`lines()`) when licensed and in `expedition_view()`, and hides the soft warning in `expedition_view()` and `haul_view()` whenever a hard problem already shows. Book buttons stay enabled, `trip_problem`/`expedition_problem`/`haul_problem` and host checks are unchanged, and `CoopSession.PROTOCOL` stays untouched.
+- Tests: [tests/test_shuttle_ui.gd](../tests/test_shuttle_ui.gd).
+
+
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
 
 Ryan chose two more depths for each far zone. The Polar Caps gain two wide layered-ice halls with longer sight lines, the same kinds of finds, and way-up beacons. The cold and white-out apply on both floors. Co-op protocol is 93.
