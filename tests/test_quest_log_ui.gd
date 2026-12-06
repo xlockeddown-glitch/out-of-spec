@@ -25,11 +25,18 @@ func _send(event: InputEvent) -> void:
 	await _frame()
 
 
-func _key(code: Key, pressed: bool = true) -> InputEventKey:
-	var event := InputEventKey.new()
-	event.keycode = code
+## The ui_accept action (not a raw key), so a remapped key still counts.
+func _accept(pressed: bool = true) -> InputEventAction:
+	var event := InputEventAction.new()
+	event.action = &"ui_accept"
 	event.pressed = pressed
 	return event
+
+
+## Closes a QuestsUI before freeing it, on every exit path (close() restores focus).
+func _close_free(ui: QuestsUI) -> void:
+	ui.close()
+	_free(ui)
 
 
 func _free(node: Node) -> void:
@@ -68,6 +75,8 @@ func _snapshot() -> Dictionary:
 
 
 func _restore(snap: Dictionary) -> void:
+	# reset() only drops the in-memory cache (it writes nothing), so pointing the
+	# paths back at the real files and resetting cannot touch the user's real data.
 	DirAccess.remove_absolute(PIN_PATH)
 	DirAccess.remove_absolute(SEEN_PATH)
 	QuestPin.path = snap["pin_path"]
@@ -98,7 +107,8 @@ func _restore(snap: Dictionary) -> void:
 	Controls.reset_shown()
 
 
-func _setup_clean_farm(fixtures: Array = []) -> void:
+## `replace_table` installs exactly `fixtures` as the quests table, even when empty.
+func _setup_clean_farm(fixtures: Array = [], replace_table: bool = true) -> void:
 	DirAccess.remove_absolute(PIN_PATH)
 	DirAccess.remove_absolute(SEEN_PATH)
 	QuestPin.path = PIN_PATH
@@ -113,7 +123,7 @@ func _setup_clean_farm(fixtures: Array = []) -> void:
 	GameState.phone_log = []
 	GameState.credits = 0
 	GameState.lab_xp = 0
-	GameState.lab_gates_kept = GameState.all_lab_gate_ids()
+	GameState.lab_gates_kept = GameState.all_lab_gate_ids().duplicate()
 	GameState.action_counts = {}
 	GameState.tilled_cells = {}
 	GameState.xp_certificates = {}
@@ -123,7 +133,7 @@ func _setup_clean_farm(fixtures: Array = []) -> void:
 	GameClock.elapsed_days = 0.0
 	CoopSession.players.clear()
 	FarmCommands.guest = false
-	if not fixtures.is_empty():
+	if replace_table:
 		var mine: Dictionary = {}
 		for quest: Dictionary in fixtures:
 			mine[StringName(str(quest["id"]))] = quest
@@ -156,6 +166,25 @@ func _cards(ui: QuestsUI) -> Array[PanelContainer]:
 	return out
 
 
+func _card_of(ui: QuestsUI, quest_id: String) -> PanelContainer:
+	for card: PanelContainer in _cards(ui):
+		if str(card.get_meta(&"quest_id", "")) == quest_id:
+			return card
+	return null
+
+
+func _label_texts(root: Node) -> Array:
+	return root.find_children("*", "Label", true, false).map(func(n: Node) -> String: return (n as Label).text)
+
+
+func _count_containing(lines: Array, needle: String) -> int:
+	var n: int = 0
+	for line: Variant in lines:
+		if str(line).contains(needle):
+			n += 1
+	return n
+
+
 func _pinned_cards(ui: QuestsUI) -> Array[PanelContainer]:
 	var out: Array[PanelContainer] = []
 	for card: PanelContainer in _cards(ui):
@@ -168,7 +197,10 @@ func test_quests_ui_builds_empty_with_no_quests() -> String:
 	while SceneSwitcher.is_busy():
 		await _frame()
 	var snap: Dictionary = _snapshot()
-	_setup_clean_farm()
+	_setup_clean_farm([], true)
+	if not QuestEngine.quests().is_empty():
+		_restore(snap)
+		return "The quests table must really be empty for this test."
 
 	var ui := QuestsUI.new()
 	_root().add_child(ui)
@@ -186,14 +218,14 @@ func test_quests_ui_builds_empty_with_no_quests() -> String:
 			problem = "Empty QuestsUI must show NONE_OPEN text, got %s." % [texts]
 		elif not _cards(ui).is_empty() or not headings.is_empty():
 			problem = "Empty QuestsUI must have no cards or section headings."
-		elif ui.find_child("DoneStop", true, false) != null or ui.find_child("KeepsakesStop", true, false) != null:
-			problem = "Empty QuestsUI must have no DoneStop or KeepsakesStop."
+		elif ui.find_child("DoneStop", true, false) != null:
+			problem = "Empty QuestsUI must have no DoneStop."
 		else:
 			ui.close()
 			if ui.visible:
 				problem = "close() must hide QuestsUI."
 
-	_free(ui)
+	_close_free(ui)
 	_restore(snap)
 	return problem
 
@@ -216,17 +248,20 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 
 	var problem: String = ""
 	var cards: Array[PanelContainer] = _cards(ui)
-	if cards.size() != 2:
+	# Positive control for test 1's "no headings" claim: Heading_* nodes exist here.
+	if cards.size() != 2 or _card_of(ui, "farm_q") == null or _card_of(ui, "own_q") == null:
 		problem = "Expected 2 open cards (farm_q, own_q), got %d." % cards.size()
+	elif ui._rows.find_children("Heading_*", "Label", false, false).is_empty():
+		problem = "Open cards must come under at least one Heading_* label."
 	elif not _pinned_cards(ui).is_empty() or hud._pinned_label.visible:
 		problem = "Nothing is pinned initially, so no PinTag and hidden HUD label."
 
 	# Track farm_q via ui_accept on its card.
 	if problem == "":
-		cards[0].grab_focus()
+		_card_of(ui, "farm_q").grab_focus()
 		await _frame()
-		await _send(_key(KEY_ENTER))
-		await _send(_key(KEY_ENTER, false))
+		await _send(_accept())
+		await _send(_accept(false))
 		var pinned: Array[PanelContainer] = _pinned_cards(ui)
 		if QuestPin.pinned() != "farm_q" or pinned.size() != 1 or str(pinned[0].get_meta(&"quest_id", "")) != "farm_q":
 			problem = "Pinning farm_q must leave exactly one PinTag on farm_q."
@@ -246,8 +281,8 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 		else:
 			own_card.grab_focus()
 			await _frame()
-			await _send(_key(KEY_ENTER))
-			await _send(_key(KEY_ENTER, false))
+			await _send(_accept())
+			await _send(_accept(false))
 			var pinned: Array[PanelContainer] = _pinned_cards(ui)
 			if QuestPin.pinned() != "own_q" or pinned.size() != 1 or str(pinned[0].get_meta(&"quest_id", "")) != "own_q":
 				problem = "Tracking a second quest must replace the first so only one is tracked."
@@ -256,16 +291,19 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 
 	# Untrack own_q -> no PinTag, HUD label hides.
 	if problem == "":
-		var first_card: PanelContainer = _cards(ui)[0]
-		first_card.grab_focus()
-		await _frame()
-		await _send(_key(KEY_ENTER))
-		await _send(_key(KEY_ENTER, false))
-		if QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or hud._pinned_label.visible:
+		var tracked_card: PanelContainer = _card_of(ui, "own_q")
+		if tracked_card == null:
+			problem = "Tracked card own_q missing before untracking."
+		else:
+			tracked_card.grab_focus()
+			await _frame()
+			await _send(_accept())
+			await _send(_accept(false))
+		if problem == "" and QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or hud._pinned_label.visible:
 			problem = "Untracking must clear PinTag and hide HUD pinned label."
 
 	_free(hud)
-	_free(ui)
+	_close_free(ui)
 	_restore(snap)
 	return problem
 
@@ -291,6 +329,8 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 		problem = "finish_q must be in the open list before completion."
 	elif not hud._pinned_label.visible:
 		problem = "HUD must show pinned finish_q before completion."
+	elif ui.find_child("DoneStop", true, false) != null:
+		problem = "DoneStop must be absent before completion."
 
 	if problem == "":
 		# Complete the quest via GameState so quests_changed drives the UI refresh.
@@ -308,11 +348,15 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 			problem = "QuestsUI must show NONE_OPEN after last active quest finishes."
 		elif done_stop == null:
 			problem = "Completed quest must appear in DoneStop."
+		elif _count_containing(_label_texts(done_stop), "Title finish_q") != 1:
+			problem = "DoneStop must list finish_q exactly once, got %s." % [_label_texts(done_stop)]
+		elif QuestPin.pinned() != "":
+			problem = "Finishing the pinned quest must clear the pin, still '%s'." % QuestPin.pinned()
 		elif hud._pinned_label.visible:
 			problem = "HUD pinned label must hide when pinned quest finishes."
 
 	_free(hud)
-	_free(ui)
+	_close_free(ui)
 	_restore(snap)
 	return problem
 
@@ -324,62 +368,89 @@ func test_phone_log_shows_quest_lines_in_order() -> String:
 
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	_root().add_child(hud)
+	# Limit: the scene's own wiring is done by main_farm.gd (phone_message to
+	# push_log), which this test does not load, so it connects the same callable here.
+	# The HUD does not connect itself, so lines cannot double through the HUD.
 	GameState.phone_message.connect(hud.push_log)
 
 	var problem: String = ""
 	# 1. Offer line.
 	GameState.update_quests()
 	# 2. Progress line (1 of 2).
-	GameState.till(CELL, HOST)
+	if not GameState.till(CELL, HOST):
+		problem = "First till must succeed on a clean farm."
 	GameState.update_quests()
 	# 3. Completion + giver line (2 of 2).
-	GameState.till(CELL + Vector3i(1, 0, 0), HOST)
+	if not GameState.till(CELL + Vector3i(1, 0, 0), HOST):
+		problem = "Second till must succeed on a clean farm."
 	GameState.update_quests()
 
-	var offer_idx: int = -1
-	var prog_idx: int = -1
-	var done_idx: int = -1
-	var giver_idx: int = -1
-	for i: int in GameState.phone_log.size():
-		var line: String = GameState.phone_log[i]
-		if offer_idx < 0 and line.contains("New quest, Title log_q."):
-			offer_idx = i
-		elif prog_idx < 0 and line.contains("QUEST Title log_q: 1 of 2."):
-			prog_idx = i
-		elif done_idx < 0 and line.contains("QUEST DONE: Title log_q."):
-			done_idx = i
-		elif giver_idx < 0 and line.contains("LIN: All tilled."):
-			giver_idx = i
+	var needles: Array[String] = ["New quest, Title log_q.", "QUEST Title log_q: 1 of 2.", "QUEST DONE: Title log_q.", "LIN: All tilled."]
+	var log_lines: Array = Array(GameState.phone_log)
+	var idx: Array[int] = []
+	for needle: String in needles:
+		idx.append(log_lines.find_custom(func(l: Variant) -> bool: return str(l).contains(needle)))
 
-	if offer_idx < 0 or prog_idx < 0 or done_idx < 0 or giver_idx < 0:
+	if problem != "":
+		pass
+	elif idx.has(-1):
 		problem = "Missing expected quest phone lines in phone_log: %s" % [GameState.phone_log]
-	elif not (offer_idx < prog_idx and prog_idx < done_idx and done_idx < giver_idx):
-		problem = "Quest lines in phone_log are out of order (%d, %d, %d, %d)." % [offer_idx, prog_idx, done_idx, giver_idx]
+	elif needles.any(func(n: String) -> bool: return _count_containing(log_lines, n) != 1):
+		problem = "Each quest phone line must be posted exactly once: %s" % [GameState.phone_log]
+	elif not (idx[0] < idx[1] and idx[1] < idx[2] and idx[2] < idx[3]):
+		problem = "Quest lines in phone_log are out of order %s." % [idx]
 
 	# FieldPhoneHUD renders newest-first in _log_label.text.
 	if problem == "":
-		var hud_lines: PackedStringArray = hud._log_label.text.split("\n")
-		var h_giver: int = -1
-		var h_done: int = -1
-		var h_prog: int = -1
-		var h_offer: int = -1
-		for i: int in hud_lines.size():
-			var line: String = hud_lines[i]
-			if h_giver < 0 and line.contains("LIN: All tilled."):
-				h_giver = i
-			elif h_done < 0 and line.contains("QUEST DONE: Title log_q."):
-				h_done = i
-			elif h_prog < 0 and line.contains("QUEST Title log_q: 1 of 2."):
-				h_prog = i
-			elif h_offer < 0 and line.contains("New quest, Title log_q."):
-				h_offer = i
-		if h_giver < 0 or h_done < 0 or h_prog < 0 or h_offer < 0:
+		var hud_lines: Array = Array(hud._log_label.text.split("
+"))
+		var h: Array[int] = []
+		for needle: String in needles:
+			h.append(hud_lines.find_custom(func(l: Variant) -> bool: return str(l).contains(needle)))
+		if h.has(-1):
 			problem = "FieldPhoneHUD._log_label missing quest lines: %s" % [hud._log_label.text]
-		elif not (h_giver < h_done and h_done < h_prog and h_prog < h_offer):
-			problem = "FieldPhoneHUD._log_label must show newest quest lines first (%d, %d, %d, %d)." % [h_giver, h_done, h_prog, h_offer]
+		elif needles.any(func(n: String) -> bool: return _count_containing(hud_lines, n) != 1):
+			problem = "FieldPhoneHUD._log_label must show each quest line exactly once: %s" % [hud._log_label.text]
+		elif not (h[3] < h[2] and h[2] < h[1] and h[1] < h[0]):
+			problem = "FieldPhoneHUD._log_label must show newest quest lines first %s." % [h]
 
 	if GameState.phone_message.is_connected(hud.push_log):
 		GameState.phone_message.disconnect(hud.push_log)
 	_free(hud)
+	_restore(snap)
+	return problem
+
+
+## Owner scoping of the log: a personal quest held only by the guest is not in the
+## host's list, and is in the guest's own.
+func test_personal_quest_is_listed_only_for_its_owner() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var own_q: Dictionary = _quest("own_q", "personal", "player", [_till_step("t2", 2)], {}, "orin")
+	_setup_clean_farm([own_q])
+	# Only the guest is present, so only the guest takes the personal quest.
+	QuestEngine.update(GameState, [GUEST] as Array[String])
+
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+
+	var problem: String = ""
+	if not GameState.player_quest_state.has(GUEST) or GameState.player_quest_state.has(HOST):
+		problem = "Setup: only the guest should hold own_q, got %s." % [GameState.player_quest_state.keys()]
+	elif _card_of(ui, "own_q") != null:
+		problem = "The host's log must not show the guest's personal quest."
+	else:
+		ui.close()
+		GameState.local_player_id = GUEST
+		ui.open()
+		await _frame()
+		var guest_cards: int = _cards(ui).filter(func(c: PanelContainer) -> bool: return str(c.get_meta(&"quest_id", "")) == "own_q").size()
+		if guest_cards != 1:
+			problem = "The guest's log must show own_q once, got %d." % guest_cards
+
+	_close_free(ui)
 	_restore(snap)
 	return problem

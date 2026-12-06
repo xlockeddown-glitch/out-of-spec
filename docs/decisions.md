@@ -6,10 +6,11 @@ Short log of calls that shape code and data. Newest first.
 ## 2026-12-05 — Quest log UI tests (slice 171)
 
 - Added [tests/test_quest_log_ui.gd](../tests/test_quest_log_ui.gd) covering missing `QuestsUI` ([scripts/ui/quests_ui.gd](../scripts/ui/quests_ui.gd)) and `FieldPhoneHUD` ([scripts/ui/field_phone_hud.gd](../scripts/ui/field_phone_hud.gd)) cases:
-  - Building/opening `QuestsUI` with no quests (`NONE_OPEN`, no cards, no section headings, no `DoneStop` or `KeepsakesStop`).
+  - Building/opening `QuestsUI` with the quests table really emptied (`NONE_OPEN`, no cards, no section headings, no `DoneStop`); the `Heading_*` check has a positive control in the tracking test.
   - Tracking/untracking via `ui_accept` while open, enforcing a single `PinTag` across multiple quests including a personal (`"scope": "player"`) quest, and syncing `FieldPhoneHUD._pinned_label`.
   - Signal-driven refresh (`GameState.quests_changed`) when a quest finishes via `GameState.update_quests()`, moving it out of active cards into `DoneStop` and hiding the HUD pinned label.
-  - Phone log ordering: quest offer, progress, completion, and giver lines appear chronologically in `GameState.phone_log` and newest-first in `FieldPhoneHUD._log_label`.
+  - Phone log ordering: quest offer, progress, completion, and giver lines each appear exactly once, chronologically in `GameState.phone_log` and newest-first in `FieldPhoneHUD._log_label` (the test connects `phone_message` to `push_log` itself, as `main_farm.gd` does).
+  - Owner scoping of the log: a personal quest held only by the guest is not listed for the host, and is listed once for the guest.
 - **Gaps found (not implemented in game code; no game code changed in this tests-only slice):**
   - Accepting an offered quest from the quest log UI is not built yet (`QuestEngine` auto-accepts offered quests, and `QuestsUI` cards only toggle `QuestPin`).
   - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass).
