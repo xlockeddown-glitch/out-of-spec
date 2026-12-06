@@ -3,6 +3,13 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Save round-trip at every max depth (slice 177)
+
+- Added [tests/test_depth_save_all.gd](../tests/test_depth_save_all.gd) (tests-only slice; no game code changed, `CoopSession.PROTOCOL` stays 93).
+- `test_save_round_trip_at_every_zones_max_depth` discovers zones from `ZoneData.ids()` + `ZoneDepth.max_depth_of(zone) > 0`: `lava_tubes` (6), `flooded_aquifer` (6), `colony_mine` (6), `ice_caves` (4), `valles_marineris` (2), `olympus_caves` (2), `polar_caps` (3), `asteroid_belt` (6), and `outer_moons` (6). Each is entered via the real path to max depth with its per-depth saved state (`finds_taken`, `lifts_repaired`, `deepest_depth`, `zones_unlocked`, `action_counts`, `pools_drained`/`valves_shut`/`packs_wet`/`pump_owned`, `rooms_shored`/`mine_props`/`mine_gate_open`, `olympus_markers`, `cold_since`, `belt_finds_taken`/`_debris_judged`, `moon_finds_taken`/`dose_state`, `shuttle_trips`) and round-tripped via `farm_to_dict()` -> `farm_dict_problem() == ""` -> `put_farm()`.
+- `test_save_round_trip_for_phobos_and_deimos_deep_decks` covers `phobos` (`PhobosDepth.MAX_DEPTH = 1`, `phobos_finds_taken`) and `deimos` (`DeimosDepth.MAX_DEPTH = 1`, `deimos_crates_opened`), which are not in `ZoneDepth.max_depth_of()` (returns 0; deck presence `_on_phobos_deck`/`_on_deimos_deck` is transient).
+- Gap: not executed in this headless run (Godot not run).
+
 ## 2026-12-05 — Halve steering usage drift (slice 133)
 
 - `rover_steering_encoder` `usage_drift_rate` in `data/sensor_drift_config.json` halved from `0.03` to `0.015` degrees per metre driven (playtest #11), giving about 260 m of driving from as-left to the 4.0° tolerance. `daily_drift_rate` and Bram's wide-tread halving are unchanged.
