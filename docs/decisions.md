@@ -3,6 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 (feat/mine-bad-air) — Colony Mine bad air hazard (slice 184)
+
+- Built the Abandoned Colony Mine bad-air hazard in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [scripts/autoload/FarmCommands.gd](../scripts/autoload/FarmCommands.gd), [scripts/autoload/FarmSync.gd](../scripts/autoload/FarmSync.gd), [scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd), and [scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd).
+- **Rules & state:** at most one pocket (`"a0"`) per depth per day in an unblocked side room (`AIR_DAY_TAG = 410`, `AIR_SLOT_TAG = 411`; none if all rooms are blocked, e.g. depth 6). `take_find()` checks `bad_air_until` lockout first, then `blocked_problem`, then `air_problem` (setting `bad_air_until` on air refusal). Host-run `buy_mine_fan` and `clear_bad_air` added to `FarmCommands.ACTIONS` and `BELOW_ONLY`. `mine_fans` and `air_cleared` are saved (`SAVED_LATER`, `air_cleared` pruned by day and keyed by depth via `storage_id`) and synced on `FarmSync.SHOWN_BY[&"mine_changed"]`. `bad_air_until` is synced via `FarmSync.clock()` / `_follow()` (late-joiner and updates), NOT saved (`NOT_SAVED`), and cleared on 02:00 recall, leaving the Mine, and 06:00.
+- **Look & ambience:** `ColonyMine` draws a greenish-yellow alpha haze box over an uncleared pocket room or a small fan prop at the edge once cleared (primitives only, zero colliders), adds a `"FAN CRATE"` (`"Buy a fan (30 CR)"`) beside `"PROP CRATE"`, and offers `"Run a fan (N held)"` at the pocket edge. `MineAmbience.combined_lamp_multiplier(depth, in_bad_air)` multiplies `BAD_AIR_LAMP_MULT` onto `lamp_dim_multiplier(depth)` (depth floor applies only to the depth part; local-only).
+- **Placeholders (`[PLACEHOLDER]`):** `AIR_ODDS_SHALLOW = 2` (1 day in 2 at depths 1–2), `AIR_DEEP_FROM = 3` (every day at depth 3+), `BAD_AIR_LOCKOUT_MIN = 15`, `FAN_COST_CREDITS = 30`, `FANS_PER_BUY = 1`, `FANS_PER_POCKET = 1`, `MAX_FANS = 9999`, `BAD_AIR_LAMP_MULT = 0.5`, `BAD_AIR_HAZE_COLOR = Color(0.68, 0.82, 0.22, 0.22)`, `BAD_AIR_HAZE_HEIGHT_M = 2.6`, `MineDepth.FAN_CRATE_OFFSET = Vector3(-2.0, 0.0, 0.0)` (fan crate reach is `ZoneDepth.REACH_M`, shared by the prompt and the host via `near_fan_crate`; where it overlaps the prop crate the nearer one is offered), and refusal/prompt strings.
+- **Protocol:** bumped `CoopSession.PROTOCOL` `95 -> 96` in [scripts/autoload/CoopSession.gd](../scripts/autoload/CoopSession.gd) and rebumped the PROTOCOL pins across the suite.
+- **Tests:** added [tests/test_mine_bad_air.gd](../tests/test_mine_bad_air.gd). Full suite: 3222 tests (3221 plus the guest argument-shape test).
+
 ## 2026-12-06 — zones.md status sync (slice 178)
 
 - Synced [docs/design/zones.md](design/zones.md) §13 (`docs/zones.md` does not exist in this repo) and updated stale header comments in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd) and [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd) (docs-only, no code changes).

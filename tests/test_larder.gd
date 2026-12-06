@@ -301,7 +301,7 @@ func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_no
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 95 else "PROTOCOL is %d, expected 95." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 96 else "PROTOCOL is %d, expected 96." % CoopSession.PROTOCOL
 
 
 # --- The quest ------------------------------------------------------------------

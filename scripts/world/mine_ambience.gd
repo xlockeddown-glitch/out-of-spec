@@ -10,6 +10,8 @@ const STRENGTH_BY_DEPTH: Array[float] = [0.0, 0.15, 0.30, 0.48, 0.66, 0.84, 1.0]
 const LAMP_DIM_BY_DEPTH: Array[float] = [1.0, 0.96, 0.90, 0.84, 0.78, 0.72, 0.66]
 ## Minimum headlight multiplier so deeper levels stay readable [PLACEHOLDER].
 const LAMP_DIM_FLOOR: float = 0.60
+## Extra headlight multiplier while inside an uncleared bad-air pocket [PLACEHOLDER].
+const BAD_AIR_LAMP_MULT: float = 0.5
 ## Dust mote particle counts by depth, kept low for low-end PCs [PLACEHOLDER].
 const DUST_COUNT_BY_DEPTH: Array[int] = [0, 6, 10, 14, 18, 22, 26]
 const MAX_DUST_COUNT: int = 26
@@ -21,6 +23,7 @@ const DUST_AHEAD_OFFSET := Vector3(0.0, 0.1, -4.5)
 const DUST_LIFETIME_S: float = 3.5
 
 var _depth: int = 0
+var _in_bad_air: bool = false
 var _headlights: RoverLights
 var _dust: CPUParticles3D
 var _reduced_effects: bool = false
@@ -40,6 +43,13 @@ static func lamp_dim_multiplier(depth: int) -> float:
 		return 1.0
 	var idx: int = mini(depth, LAMP_DIM_BY_DEPTH.size() - 1)
 	return maxf(LAMP_DIM_FLOOR, LAMP_DIM_BY_DEPTH[idx])
+
+
+## Combined headlight energy multiplier for `depth` and `in_bad_air`: depth dim
+## respects LAMP_DIM_FLOOR first, then bad-air dim multiplies on top.
+static func combined_lamp_multiplier(depth: int, in_bad_air: bool = false) -> float:
+	var base: float = lamp_dim_multiplier(depth)
+	return base * BAD_AIR_LAMP_MULT if in_bad_air else base
 
 
 ## Dust mote particle count for `depth`; 0 at the hub or when reduced-effects is on.
@@ -66,9 +76,20 @@ func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = f
 	_headlights = headlights
 	_reduced_effects = reduced_effects
 	_ensure_dust()
-	if _headlights != null and is_instance_valid(_headlights):
-		_headlights.depth_dim_multiplier = lamp_dim_multiplier(_depth)
+	_apply_lamp_dim()
 	_sync_state()
+
+
+func set_bad_air(in_pocket: bool) -> void:
+	if in_pocket == _in_bad_air:
+		return
+	_in_bad_air = in_pocket
+	_apply_lamp_dim()
+
+
+func _apply_lamp_dim() -> void:
+	if _headlights != null and is_instance_valid(_headlights):
+		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
 
 
 func set_reduced_effects(enabled: bool) -> void:
