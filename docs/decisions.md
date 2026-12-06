@@ -24,6 +24,16 @@ Short log of calls that shape code and data. Newest first.
 - No existing `reduce_motion` / reduced-effects / particles setting was found in the repo, so `AquiferAmbience.reduced_effects` (and `drips_enabled()`) provides the local hook to turn drips off. It is not wired to any setting yet, so players cannot reach it.
 - Tests: [tests/test_aquifer_ambience.gd](../tests/test_aquifer_ambience.gd).
 
+## 2026-12-05 — Mine lamp dim and dust (slice 175)
+
+- `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) adds purely cosmetic, local-only depth atmosphere for `ColonyMine` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)): `strength_at_depth(depth)`, `lamp_dim_multiplier(depth)`, and `dust_count(depth, reduced_effects)` drive rover headlight dimming (`RoverLights.depth_dim_multiplier` in [scripts/rover/rover_lights.gd](../scripts/rover/rover_lights.gd), kept separate from `ENERGY` so slice 184 bad-air dimming can combine with it) and a single `CPUParticles3D` (`DustMotes`) positioned ahead of the headlights when lit.
+- Nothing is saved or synced; `CoopSession.PROTOCOL` and `SaveGame` are untouched. No global reduced-effects setting exists in this branch yet, so `reduced_effects` is wired via `dust_count(depth, reduced_effects)` / `set_reduced_effects(enabled)`.
+- Placeholders (`[PLACEHOLDER]`): `STRENGTH_BY_DEPTH = [0.0, 0.15, 0.30, 0.48, 0.66, 0.84, 1.0]`, `LAMP_DIM_BY_DEPTH = [1.0, 0.96, 0.90, 0.84, 0.78, 0.72, 0.66]`, `LAMP_DIM_FLOOR = 0.60`, `DUST_COUNT_BY_DEPTH = [0, 6, 10, 14, 18, 22, 26]` (`MAX_DUST_COUNT = 26`), `DUST_MOTE_SIZE_M = 0.05`, `DUST_BOX_EXTENTS = Vector3(3.5, 0.9, 4.5)`, `DUST_AHEAD_OFFSET = Vector3(0.0, 0.1, -4.5)`, `DUST_LIFETIME_S = 3.5`.
+- Review fixes: `amount` is written only when it changes (it restarts the emitter); dust follows `is_visible_in_tree()`, stops (no emit at the origin) when headlights are missing or freed; the multiplier is restored to 1.0 on `_exit_tree` and on headlight swap; `ColonyMine` warns and skips ambience without a `Headlights` node and reuses an existing `MineAmbience`.
+- Co-op: the mine scene has exactly one `Rover`/`RoverLights` (the local view); other players are not drawn with their own `RoverLights` here, so the dim is local-only presentation by design. Nothing is synced.
+- `reduced_effects` is not wired to any setting yet (like the aquifer slice); production passes false. `STRENGTH_BY_DEPTH` is currently only consumed by tests (reserved for later atmosphere work).
+- Tests: [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd).
+
 ## 2026-12-05 — Hazard first-contact hints (slice 173)
 
 - `HazardHints` (`scripts/world/hazard_hints.gd`) gives one `TIP:` line the first time this PC's player meets each hazard kind: heat (hot vent, tunnels), cold, slick ice and white-out (Ice Caves), water (pool or wet pack) and open seal (Aquifer), rockfall (Colony Mine), dust (Phobos and Deimos decks), drift (a missed catch in the Belt). Each line names what helps (zones.md section 5).

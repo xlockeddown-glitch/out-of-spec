@@ -61,6 +61,17 @@ func _build_zone() -> void:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
+	var headlights: RoverLights = _rover.get_node_or_null("Headlights") as RoverLights
+	if headlights == null:
+		push_warning("ColonyMine: rover has no Headlights node; skipping mine ambience")
+		return
+	var ambience: MineAmbience = _rover.get_parent().get_node_or_null("MineAmbience") as MineAmbience
+	if ambience == null:
+		ambience = MineAmbience.new()
+		ambience.name = &"MineAmbience"
+		_rover.get_parent().add_child(ambience)
+	# reduced_effects: no global setting exists yet; see docs/decisions.md (slice 175).
+	ambience.apply(_built_depth, headlights)
 
 
 ## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
