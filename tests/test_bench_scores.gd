@@ -826,9 +826,14 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	#    NOT refused, but sensor.role == "standard" disables robot_score/residual -> no grade, unscaled as_left, no cert grade.
 	var ref_id: String = "reference_gauge"
 	var ref_sensor: DriftingSensor = gs.get_sensor(ref_id)
+	# The reference gauge has no as_left_residual in its data (0), which would make the
+	# comparison below trivially equal. Give it one for this check only.
+	var ref_residual: float = ref_sensor.as_left_residual
+	ref_sensor.as_left_residual = 0.01
 	var ref_rng: int = ref_sensor._rng.state
 	var ref_skip: Dictionary = _unit_as_left(gs, ref_id, "player_1", "", ref_rng)
 	var ref_robot: Dictionary = _unit_as_left(gs, ref_id, "player_1", "TR-1", ref_rng)
+	ref_sensor.as_left_residual = ref_residual
 	if ref_skip.get("refused", false) or ref_robot.get("refused", false):
 		return "Bench-calibratable standard must not be refused: %s / %s" % [ref_skip, ref_robot]
 	if not ref_robot.get("traceable", false):
