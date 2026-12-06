@@ -7050,7 +7050,7 @@ func repair_lift(player_id: String = "") -> String:
 		if zone == IceDepth.ZONE:
 			return "The lift is below the Ice Caves."
 		return "The lift is below the Lava Tubes." if zone == TUNNELS_ZONE else "The lift is below the Flooded Aquifer."
-	if not ZoneDepth.is_lift_depth(depth) or rover_zone != zone or rover_depth != depth:
+	if not ZoneDepth.is_lift_depth(depth, zone) or rover_zone != zone or rover_depth != depth:
 		return "There is no lift to repair here."
 	if is_lift_repaired(zone, depth):
 		return "The lift is repaired already."
@@ -7095,7 +7095,7 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 		target = repaired_lift_depth(rover_zone)
 		if target == 0:
 			return "The lift is broken. Repair it from its far end first."
-	elif not ZoneDepth.is_lift_depth(rover_depth):
+	elif not ZoneDepth.is_lift_depth(rover_depth, rover_zone):
 		return "There is no lift here."
 	elif not is_lift_repaired(rover_zone, rover_depth):
 		return "The lift is broken."

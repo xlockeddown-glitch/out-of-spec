@@ -556,7 +556,7 @@ static func near_descent(at: Vector3, depth: int = 0) -> bool:
 # --- The lift -------------------------------------------------------------------
 
 ## True if `depth` has a shared tunnel lift station. The Polar Caps use hatches.
-static func is_lift_depth(depth: int, zone: String = ZONE) -> bool:
+static func is_lift_depth(depth: int, zone: String) -> bool:
 	return zone != PolarDepth.ZONE and depth >= DEPTH and depth <= max_depth_of(zone) and depth % LIFT_EVERY == 0
 
 
@@ -581,7 +581,7 @@ static func is_deep(depth: int) -> bool:
 static func lift_depths() -> Array[int]:
 	var out: Array[int] = []
 	for depth: int in range(DEPTH, MAX_DEPTH + 1):
-		if is_lift_depth(depth):
+		if is_lift_depth(depth, ZONE):
 			out.append(depth)
 	return out
 
@@ -621,7 +621,7 @@ static func _kept_clear(depth: int) -> Array[Vector2i]:
 	if has_way_down(depth):
 		out.append(HATCH_CELL)
 		out.append(HATCH_CELL + Vector2i(0, 1))
-	if is_lift_depth(depth):
+	if is_lift_depth(depth, ZONE):
 		out.append(LIFT_CELL)
 		out.append(LIFT_CELL + Vector2i(0, 1))
 	return out

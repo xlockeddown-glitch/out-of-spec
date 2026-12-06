@@ -551,7 +551,7 @@ func test_the_cavern_floors_have_reachable_finds_hatches_and_lift() -> String:
 			var kept: Array[Vector2i] = [ZoneDepth.UP_CELL]
 			if IceDepth.has_way_down(depth):
 				kept.append(ZoneDepth.HATCH_CELL)
-			if ZoneDepth.is_lift_depth(depth):
+			if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE):
 				kept.append(ZoneDepth.LIFT_CELL)
 				kept.append(ZoneDepth.LIFT_CELL + Vector2i.DOWN)
 			if not IceDepth._caverns_connected(grid, kept, finds):

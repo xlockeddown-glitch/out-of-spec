@@ -192,7 +192,7 @@ func _build_zone() -> void:
 			_rover.get_parent().add_child(CampProps.new(_zone_id()))
 		GameState.beacons_changed.connect(_on_beacons_changed)
 	# The lift station: at the hub, and at the depth that has one. Broken until repaired.
-	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(_zone_id(), _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -531,7 +531,7 @@ func _station_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
-	if (_built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth)) and ZoneDepth.near_lift(at, _built_depth):
+	if (_built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth, _zone_id())) and ZoneDepth.near_lift(at, _built_depth):
 		return { "kind": LIFT, "id": "repaired" if GameState.is_lift_repaired(_zone_id(), _lift_depth()) else "broken" }
 	return {}
 

@@ -75,7 +75,7 @@ func _build_zone() -> void:
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(AquiferDepth.ZONE))
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
-	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(AquiferDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -292,7 +292,7 @@ func _aquifer_near() -> Dictionary:
 	var seal_near: Dictionary = _seal_near(at)
 	if not found.is_empty() and not AquiferDepth.prefer_seal(ZoneDepth.local_layout, str(found.get("id", "")), not seal_near.is_empty()):
 		return found  # a find beside the lift wins over the lift, as in the Lava scene
-	if ZoneDepth.is_lift_depth(_built_depth) and ZoneDepth.near_lift(at, _built_depth):
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 		return _station_near()
 	if not seal_near.is_empty():
 		return seal_near

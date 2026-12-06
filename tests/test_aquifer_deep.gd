@@ -689,7 +689,7 @@ func test_every_layout_at_every_depth_is_reached_with_the_pools_pumped() -> Stri
 					problems.append("%s: the way up is cut off." % where)
 				if ZoneDepth.has_way_down(depth) and not ZoneDepth.HATCH_CELL in seen:
 					problems.append("%s: the hatch down is cut off." % where)
-				if ZoneDepth.is_lift_depth(depth) and not ZoneDepth.LIFT_CELL in seen:
+				if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and not ZoneDepth.LIFT_CELL in seen:
 					problems.append("%s: the lift is cut off." % where)
 				for find: Dictionary in data["finds"]:
 					if not find["cell"] in seen:

@@ -158,7 +158,7 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	var rooms: Array[Rect2i] = room_set.duplicate()
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
 	# Keep the trunk hatch clear, with the original reservation on the first two floors.
-	if ZoneDepth.is_lift_depth(depth):
+	if ZoneDepth.is_lift_depth(depth, ZONE):
 		used.append_array(ZoneDepth._kept_clear(depth))
 	elif has_way_down(depth):
 		used.append(ZoneDepth.HATCH_CELL)

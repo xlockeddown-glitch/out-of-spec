@@ -733,7 +733,7 @@ func test_every_layout_at_every_depth_is_reached_from_the_start() -> String:
 					problems.append("%s: the way up is cut off." % where)
 				if ZoneDepth.has_way_down(depth) and not ZoneDepth.HATCH_CELL in seen:
 					problems.append("%s: the hatch down is cut off." % where)
-				if ZoneDepth.is_lift_depth(depth) and not ZoneDepth.LIFT_CELL in seen:
+				if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and not ZoneDepth.LIFT_CELL in seen:
 					problems.append("%s: the lift is cut off." % where)
 				for find: Dictionary in data["finds"]:
 					if not find["cell"] in seen:
@@ -797,7 +797,7 @@ func _scene_at(depth: int) -> Dictionary:
 	var spots: Array[Rect2] = []  # the hatch's disc and the lift's deck, as squares on the floor
 	var hatch: Vector3 = MineDepth.hatch_position() if depth == 0 else ZoneDepth.descent_position(depth)
 	spots.append(Rect2(hatch.x - 1.3, hatch.z - 1.3, 2.6, 2.6))
-	if depth == 0 or ZoneDepth.is_lift_depth(depth):
+	if depth == 0 or ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE):
 		var lift: Vector3 = ZoneDepth.lift_position(depth)
 		spots.append(Rect2(lift.x - 1.2, lift.z - 1.2, 2.4, 2.4))
 	if decor != null:
