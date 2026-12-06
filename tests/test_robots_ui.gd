@@ -143,6 +143,28 @@ func _make_released_robot() -> String:
 	return GameState.release_robot("TR-1")
 
 
+func _build_snapshot() -> Array:
+	return [GameState.robots.size(), GameState.credits, GameState.crystal_ore, GameState.optical_silk_spools]
+
+
+## Presses BUILD once on a cleared result line and checks the refusal text, unchanged
+## robots/credits/ore/spools, and that the button was not armed.
+func _build_refusal(ui: RobotsUI, needle: String) -> String:
+	var before: Array = _build_snapshot()
+	var btn: Button = _find_button(ui._rows, "BUILD Trellis")
+	if btn == null:
+		return "Missing BUILD Trellis button for refusal '%s'." % needle
+	ui._result.text = ""
+	await _press(btn)
+	if not needle in ui._result.text:
+		return "Expected refusal containing '%s', got '%s'." % [needle, ui._result.text]
+	if _build_snapshot() != before:
+		return "Refusal '%s' changed robots/credits/ore/spools: %s -> %s" % [needle, before, _build_snapshot()]
+	if _find_button(ui._rows, "PRESS AGAIN TO BUILD") != null:
+		return "Refusal '%s' must not arm the build button." % needle
+	return ""
+
+
 func _open_ui(cards_only: bool = false) -> RobotsUI:
 	var ui := RobotsUI.new()
 	ui.cards_only = cards_only
@@ -174,6 +196,16 @@ func _row_texts(ui: RobotsUI) -> Array[String]:
 			out.append((child as Label).text)
 		elif child is Button:
 			out.append((child as Button).text)
+	return out
+
+
+func _all_texts(ui: RobotsUI) -> Array[String]:
+	var out: Array[String] = []
+	for node: Node in ui._rows.find_children("*", "", true, false):
+		if node is Label:
+			out.append((node as Label).text)
+		elif node is Button:
+			out.append((node as Button).text)
 	return out
 
 
@@ -298,10 +330,7 @@ func test_order_robot_two_press_happy_path_and_refusals() -> String:
 
 	# Refusal 1: cannot order while another robot is assembling.
 	if problem == "":
-		var btn2: Button = _find_button(ui._rows, "BUILD Trellis")
-		await _press(btn2)
-		if not "still being assembled" in ui._result.text or GameState.robots.size() != 1:
-			problem = "Should refuse second order while assembling: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "still being assembled")
 
 	# Finish TR-1 assembly so we can test resource, standard, gate, and skill guards.
 	if problem == "":
@@ -310,54 +339,42 @@ func test_order_robot_two_press_happy_path_and_refusals() -> String:
 
 	# Refusal 2: Robotics level too low for a second robot.
 	if problem == "":
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Robotics" in ui._result.text or GameState.robots.size() != 1:
-			problem = "Should refuse second robot without Robotics level: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "Robotics")
 
 	# Grant Robotics 10, test lab gate closed.
 	if problem == "":
 		_set_skill("robotics", 10)
 		GameState.lab_gates_kept.clear()
 		GameState.lab_xp = 0
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "lab level" in ui._result.text:
-			problem = "Should refuse when lab gate is closed: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "lab level")
 		GameState.lab_gates_kept = GameState.all_lab_gate_ids()
 
 	# Refusal 3: missing required standard, at OIRM, overdue.
 	if problem == "":
 		GameState.owned_standards.erase(STANDARD)
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Needs the" in ui._result.text:
-			problem = "Should refuse when torque standard is not owned: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "Needs the")
 		_own(STANDARD)
+	if problem == "":
 		GameState.at_oirm[STANDARD] = 9
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "OIRM" in ui._result.text:
-			problem = "Should refuse when torque standard is at OIRM: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "OIRM")
 		GameState.at_oirm.erase(STANDARD)
+	if problem == "":
 		GameState.get_sensor(STANDARD).cal_due_day = 0
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "overdue" in ui._result.text:
-			problem = "Should refuse when torque standard is overdue: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "overdue")
 		GameState.get_sensor(STANDARD).cal_due_day = 1000
 
 	# Refusal 4: insufficient credits, ore, spools.
 	if problem == "":
 		GameState.credits = 0
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Costs" in ui._result.text:
-			problem = "Should refuse with 0 credits: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "Costs")
 		GameState.credits = 100000
+	if problem == "":
 		GameState.crystal_ore = 0
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Costs" in ui._result.text:
-			problem = "Should refuse with 0 ore: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "Costs")
 		GameState.crystal_ore = 100
+	if problem == "":
 		GameState.optical_silk_spools = 0
-		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Costs" in ui._result.text or GameState.robots.size() != 1:
-			problem = "Should refuse with 0 spools: '%s'" % ui._result.text
+		problem = await _build_refusal(ui, "Costs")
 
 	_close_ui(ui)
 	_put_back(held)
@@ -488,6 +505,8 @@ func test_job_cards_add_remove_and_gates() -> String:
 			problem = "Expected COLLECT SPOOL skill gate label: %s" % [_row_texts(ui)]
 		elif not _has_text(ui, "CALIBRATE cards need Robotics level 15"):
 			problem = "Expected CALIBRATE skill gate label: %s" % [_row_texts(ui)]
+		elif _find_button(ui._rows, "ADD CARD: COLLECT SPOOL") != null or _find_button(ui._rows, "ADD CARD: CALIBRATE") != null:
+			problem = "Skill-gated COLLECT SPOOL / CALIBRATE ADD CARD buttons must be hidden at Robotics 1."
 
 	# Refusal: no LOS prevents adding a card.
 	if problem == "":
@@ -573,7 +592,7 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 	GameState.lab_xp = GameState.xp_for_level(84)
 	var ui: RobotsUI = _open_ui()
 
-	if _find_button(ui._rows, "PAINT ") != null or _find_button(ui._rows, "SET NAMEPLATE") != null:
+	if problem == "" and (_find_button(ui._rows, "PAINT ") != null or _find_button(ui._rows, "SET NAMEPLATE") != null):
 		problem = "Cosmetic controls must stay hidden below lab level 85."
 
 	if problem == "":
@@ -595,7 +614,7 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 		await _press(_find_button(ui._rows, "SET NAMEPLATE"))
 		# LineEdit.max_length (12) trims the raw text before sanitizing: the blanks, "[" and the
 		# zero-width mark count toward 12, so only "Sparky12" is left once they are stripped.
-		if Cosmetics.clean_nameplate("  [Sparky​1234567890  ") != "Sparky123456":
+		if Cosmetics.clean_nameplate("  [Sparky\u200B1234567890  ") != "Sparky123456":
 			problem = "clean_nameplate should strip marks and cap at 12 characters."
 		elif GameState.robot_display_name("TR-1") != "Sparky12" or ui._result.text != "Nameplate updated.":
 			problem = "SET NAMEPLATE should sanitize, cap, and save nameplate: '%s'" % GameState.robot_display_name("TR-1")
@@ -627,8 +646,10 @@ func test_coop_guest_behavior_and_player_facing_text() -> String:
 	# Disconnected guest gets refusal and does not mutate GameState.
 	FarmCommands.guest = true
 	FarmCommands.remote = Callable()
-	await _press(_find_button(ui._rows, "ADD CARD: WATER all plots at 06:00"))
-	if ui._result.text != "Not connected to the host." or not GameState.robot_cards("TR-1").is_empty():
+	if problem == "":
+		ui._result.text = ""
+		await _press(_find_button(ui._rows, "ADD CARD: WATER all plots at 06:00"))
+	if problem == "" and (ui._result.text != "Not connected to the host." or not GameState.robot_cards("TR-1").is_empty()):
 		problem = "Disconnected guest should see 'Not connected to the host.': '%s'" % ui._result.text
 
 	# Connected guest: host executes for guest ("player_2").
@@ -656,16 +677,23 @@ func test_coop_guest_behavior_and_player_facing_text() -> String:
 		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 			return host_cmd.execute("player_2", action, args)
 
-		# Guest on client side has player_2 at Robotics 1, so BUILD refuses with Robotics 10.
+		# The local pre-check passes (player_2 is Robotics 10 here), so the press is sent to the host,
+		# where player_2 is still Robotics 1 (only player_1 has 10 there): the host must refuse.
 		GameState.local_player_id = "player_2"
+		_set_skill("robotics", 10, "player_2")
 		ui.open()
+		var host_credits: int = host_gs.credits
 		await _press(_find_button(ui._rows, "BUILD Trellis"))
-		if not "Robotics level 10" in ui._result.text or host_gs.robots.size() != 1:
-			problem = "Guest at Robotics 1 should be refused 2nd robot: '%s'" % ui._result.text
+		var armed_btn: Button = _find_button(ui._rows, "PRESS AGAIN TO BUILD: Trellis")
+		if armed_btn == null:
+			problem = "Local guest pre-check should pass and arm BUILD: '%s'" % ui._result.text
+		else:
+			await _press(armed_btn)
+			if not "Robotics level 10" in ui._result.text or host_gs.robots.size() != 1 or host_gs.credits != host_credits:
+				problem = "Host should refuse guest at Robotics 1 (not the host player's skill): '%s'" % ui._result.text
 
 		# Guest with Robotics 10 orders 2nd robot on host.
 		if problem == "":
-			_set_skill("robotics", 10, "player_2")
 			(host_gs.player_skill_xp.get_or_add("player_2", {}) as Dictionary)["robotics"] = host_gs.xp_for_level(10)
 			ui.open()
 			await _press(_find_button(ui._rows, "BUILD Trellis"))
@@ -676,12 +704,35 @@ func test_coop_guest_behavior_and_player_facing_text() -> String:
 		host_cmd.free()
 		host_gs.free()
 
-	# Player-facing text must not leak raw internal sensor IDs or key prompts.
+	# Player-facing text must not leak raw internal sensor IDs or key prompts, with sensor rows
+	# really shown: TR-2 is commissioning (all four sensors listed) and a TR-1 sensor is out of tolerance.
+	FarmCommands.guest = false
+	FarmCommands.remote = Callable()
 	if problem == "":
-		for text: String in _row_texts(ui):
-			if "robot_joint_encoder" in text or "press E" in text or "(E)" in text:
-				problem = "Unexpected internal id or key prompt in text: '%s'" % text
-				break
+		GameState.build_robot("trellis")
+		GameState._finish_robot_builds(GameClock.get_day_index() + 30)
+		var bad: DriftingSensor = GameState.get_sensor(SENSORS[1])
+		bad.error = bad.mpe * 1.5
+		ui.open()
+		var texts: Array[String] = _all_texts(ui)
+		if not _has_text(ui, "Trellis TR-2: commissioning") or not _has_text(ui, "out of tolerance"):
+			problem = "Leak check needs commissioning sensor rows and a tripped sensor: %s" % [texts]
+		else:
+			var sensor_rows: int = 0
+			for text: String in texts:
+				if text.begins_with("    ") and ": not calibrated" in text:
+					sensor_rows += 1
+			if sensor_rows < 4:
+				problem = "Expected the four TR-2 sensor rows to be shown, got %d: %s" % [sensor_rows, texts]
+			for text: String in texts:
+				if problem != "":
+					break
+				for sid: String in SENSORS:
+					if sid in text or sid.get_slice("@", 0) in text:
+						problem = "Raw sensor id '%s' leaked in text: '%s'" % [sid, text]
+						break
+				if "press E" in text or "(E)" in text:
+					problem = "Key prompt in text: '%s'" % text
 
 	_close_ui(ui)
 	_put_back(held)
