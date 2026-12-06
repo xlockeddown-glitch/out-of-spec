@@ -6240,6 +6240,10 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 	var flagged: Array[Dictionary] = []
 	var today: int = GameClock.get_day_index()
 	for record: Dictionary in cal_log:
+		# A partial entry can't be judged: skip it, not the ones around it.
+		if not _has_fields(record, ["standard_id", "instrument_id", "result"], ["day", "as_found", "mpe", "acceptance_limit"]) \
+				or not _optional_fields(record, ["certificate", "standard_certificate"], []):
+			continue
 		if record.get("standard_id", "") != standard_id or record.get("suspect", false):
 			continue
 		if int(record["day"]) < since_day or not record.get("traceable", false):
@@ -6321,7 +6325,7 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 func _last_traceable_record(instrument_id: String) -> Dictionary:
 	for i: int in range(cal_log.size() - 1, -1, -1):
 		var record: Dictionary = cal_log[i]
-		if record["instrument_id"] == instrument_id and record.get("traceable", false):
+		if record.get("instrument_id") is String and record["instrument_id"] == instrument_id and record.get("traceable", false):
 			return record
 	return {}
 

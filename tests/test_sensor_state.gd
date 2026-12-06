@@ -104,6 +104,22 @@ func test_rejects_state_for_another_instrument() -> String:
 	return ""
 
 
+func test_refuses_non_finite_numbers() -> String:
+	var gs: GameStateScript = _make_state(1)
+	var hygro: DriftingSensor = gs.get_sensor(gs.HYGROMETER_ID)
+	var before: Dictionary = hygro.to_dict()
+	var problem: String = ""
+	for key: String in ["error", "reference_offset", "cal_interval_days", "cal_due_day", "last_cal_day",
+			"usage_drift_rate", "sign"]:
+		for value: float in [NAN, INF, -INF]:
+			# A good value beside the bad one must not land either.
+			var data: Dictionary = {"calibrated_by": "other", key: value}
+			if problem == "" and (hygro.apply_dict(data) or hygro.to_dict() != before):
+				problem = "A '%s' of %s must be refused whole." % [key, value]
+	gs.free()
+	return problem
+
+
 func test_restoring_only_the_offset_signals() -> String:
 	var gs: GameStateScript = _make_state(1)
 	var hygro: DriftingSensor = gs.get_sensor(gs.HYGROMETER_ID)
