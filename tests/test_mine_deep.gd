@@ -43,6 +43,14 @@ func _today() -> int:
 func _shore_all(gs: GameStateScript, depth: int, day: int) -> void:
 	for plain: String in ALL_FALLS:
 		gs.rooms_shored = ZoneDepth.with_taken(gs.rooms_shored, ZONE, day, MineDepth.storage_id(depth, plain))
+	# Slices 184/185: also clear the day's bad-air pocket and make its old charges safe, so these
+	# rockfall tests do not depend on the date's hazard draw.
+	var data: Dictionary = MineDepth.layout(SEED, depth, day, ALL_FALLS)
+	var pocket: Dictionary = data.get("bad_air", {})
+	if not pocket.is_empty():
+		gs.air_cleared = ZoneDepth.with_taken(gs.air_cleared, ZONE, day, MineDepth.storage_id(depth, str(pocket["id"])))
+	for charge: Dictionary in data.get("charges", []):
+		gs.charges_safe = ZoneDepth.with_taken(gs.charges_safe, ZONE, day, MineDepth.storage_id(depth, str(charge["id"])))
 
 
 ## The first find of `depth` today that is not the colonist's case.
@@ -681,9 +689,11 @@ func test_depth_one_is_as_it_was() -> String:
 	for pin: Array in DEPTH_ONE_HASHES:
 		var plain: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), []).duplicate()
 		var shored: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), ALL_FALLS).duplicate()
-		# Slice 184 adds bad_air; the pin guards the rest.
+		# Slice 184 adds bad_air; slice 185 adds charges; the pin guards the rest.
 		plain.erase("bad_air")
 		shored.erase("bad_air")
+		plain.erase("charges")
+		shored.erase("charges")
 		if str(plain).hash() != int(pin[2]) or str(shored).hash() != int(pin[3]):
 			problems.append("Depth 1's layout for seed %d day %d is not the one main made." % [pin[0], pin[1]])
 	if DEPTH_ONE_HASHES.size() != 30:
@@ -945,7 +955,7 @@ func test_other_zones_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96, 97]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 

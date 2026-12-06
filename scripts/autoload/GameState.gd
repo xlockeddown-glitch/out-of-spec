@@ -398,6 +398,8 @@ var rooms_shored: Dictionary = {}
 var mine_fans: int = 0
 ## The Mine's bad-air pockets cleared today: zone id -> { "day": int, "ids": [pocket ids] }, like rooms_shored.
 var air_cleared: Dictionary = {}
+## The Mine's old charges made safe today: zone id -> { "day": int, "ids": [charge ids] }, like air_cleared.
+var charges_safe: Dictionary = {}
 ## Host-run bad-air lockout per player: player_id -> GameClock.elapsed_days stamp until which
 ## take_find in the Mine is refused. Synced via FarmSync, NOT saved; cleared on 02:00 recall,
 ## leaving the Mine, and 06:00.
@@ -1049,7 +1051,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1079,6 +1081,7 @@ func farm_to_dict() -> Dictionary:
 	out["packs_wet"] = AquiferDepth.prune_packs_wet(packs_wet, GameClock.get_day_index())
 	out["rooms_shored"] = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	out["air_cleared"] = ZoneDepth.prune(air_cleared, GameClock.get_day_index())
+	out["charges_safe"] = ZoneDepth.prune(charges_safe, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -1131,6 +1134,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return MineDepth.shored_problem(data["rooms_shored"])
 	if data.has("air_cleared") and MineDepth.air_cleared_problem(data["air_cleared"]) != "":
 		return MineDepth.air_cleared_problem(data["air_cleared"])
+	if data.has("charges_safe") and MineDepth.charges_safe_problem(data["charges_safe"]) != "":
+		return MineDepth.charges_safe_problem(data["charges_safe"])
 	if data.has("olympus_markers") and OlympusDepth.markers_problem(data["olympus_markers"]) != "":
 		return OlympusDepth.markers_problem(data["olympus_markers"])
 	if data.has("mine_props") and MineDepth.props_problem(data["mine_props"]) != "":
@@ -1608,6 +1613,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	packs_wet = AquiferDepth.prune_packs_wet(packs_wet, GameClock.get_day_index())
 	rooms_shored = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	air_cleared = ZoneDepth.prune(air_cleared, GameClock.get_day_index())
+	charges_safe = ZoneDepth.prune(charges_safe, GameClock.get_day_index())
 	bad_air_until.clear()
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	settle_rover_depth(false)
@@ -9158,11 +9164,12 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	packs_wet = AquiferDepth.prune_packs_wet(packs_wet, day)
 	rooms_shored = ZoneDepth.prune(rooms_shored, day)
 	air_cleared = ZoneDepth.prune(air_cleared, day)
+	charges_safe = ZoneDepth.prune(charges_safe, day)
 	var today: Dictionary = {}
 	if aquifer:
 		today = AquiferDepth.layout(world_seed, rover_depth, day, AquiferDepth.drained_today(pools_drained, day), AquiferDepth.shut_today(valves_shut, day))
 	elif mine:
-		today = MineDepth.layout(world_seed, rover_depth, day, MineDepth.shored_today(rooms_shored, day, rover_depth), MineDepth.air_cleared_today(air_cleared, day, rover_depth))
+		today = MineDepth.layout(world_seed, rover_depth, day, MineDepth.shored_today(rooms_shored, day, rover_depth), MineDepth.air_cleared_today(air_cleared, day, rover_depth), MineDepth.charges_safe_today(charges_safe, day, rover_depth))
 	elif ice:
 		today = IceDepth.layout(world_seed, rover_depth, day)
 	elif valles:
@@ -9460,6 +9467,43 @@ func clear_bad_air(pocket_id: String, layout_day: int, player_id: String = "") -
 		return reason
 	mine_fans -= MineDepth.FANS_PER_POCKET
 	air_cleared = ZoneDepth.with_taken(air_cleared, MineDepth.ZONE, day, MineDepth.storage_id(rover_depth, pocket_id))
+	mine_changed.emit()
+	return ""
+
+
+## Host: makes `charge_id` safe for today (slice 185, [ASSUMPTION]), for the player at depth.
+## Costs nothing, records the "old_charges" find (spent detonator worth 12 credits * depth
+## [PLACEHOLDER]), and counts "make_charge_safe" per player.
+func make_charge_safe(charge_id: String, layout_day: int, player_id: String = "") -> String:
+	var day: int = GameClock.get_day_index()
+	if layout_day != day:
+		return "That was yesterday's floor. Look again."
+	if rover_zone != MineDepth.ZONE or rover_depth < 1 or depth_of(player_id) != rover_depth or place_of(player_id) != MineDepth.ZONE:
+		return "Old charges are below the Colony Mine's hub, where the rover is."
+	if ZoneDepth.is_deep(rover_depth):
+		var shut_reason: String = mine_deep_problem()
+		if shut_reason != "":
+			return shut_reason
+	rooms_shored = ZoneDepth.prune(rooms_shored, day)
+	air_cleared = ZoneDepth.prune(air_cleared, day)
+	charges_safe = ZoneDepth.prune(charges_safe, day)
+	var shored: Array = MineDepth.shored_today(rooms_shored, day, rover_depth)
+	var cleared: Array = MineDepth.air_cleared_today(air_cleared, day, rover_depth)
+	var safe: Array = MineDepth.charges_safe_today(charges_safe, day, rover_depth)
+	var today: Dictionary = MineDepth.layout(world_seed, rover_depth, day, shored, cleared, safe)
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var reason: String = MineDepth.make_safe_problem(today, charge_id, safe, at if at != null else Vector3(1.0e6, 0.0, 1.0e6))
+	if reason != "":
+		return reason
+	charges_safe = ZoneDepth.with_taken(charges_safe, MineDepth.ZONE, day, MineDepth.storage_id(rover_depth, charge_id))
+	var pay: int = MineDepth.charge_reward_credits(rover_depth)
+	if pay > 0:
+		add_credits(pay)
+	var who: String = _player(player_id)
+	_count_quest_action(who, FIND_PREFIX + MineDepth.ZONE + ":" + MineDepth.CHARGE_FIND_KIND)
+	if who != MANAGER_ID:
+		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(MineDepth.CHARGE_COUNT, { "count": 0, "xp": 0 })
+		done["count"] = int(done["count"]) + 1
 	mine_changed.emit()
 	return ""
 

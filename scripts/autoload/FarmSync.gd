@@ -60,7 +60,7 @@ const SHOWN_BY: Dictionary = {
 	&"beacons_changed": ["beacons_placed"],
 	&"finds_changed": ["finds_taken"],
 	&"pump_changed": ["pump_owned", "pools_drained", "valves_shut"],
-	&"mine_changed": ["mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared"],
+	&"mine_changed": ["mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe"],
 	&"ice_changed": ["cold_since"],
 	&"dose_changed": ["dose_state"],
 	&"olympus_changed": ["olympus_markers"],
