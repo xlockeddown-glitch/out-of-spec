@@ -1,15 +1,24 @@
 extends RefCounted
 ## Slice 186: Abandoned Colony Mine "lost_gear" and "robot_parts" finds ([ASSUMPTION]):
 ## deterministic redraw of "scrap" finds via gear_kind(base, index, depth), both new kinds
-## appear over many days, robot_parts never at depth 1, only scrap finds change (ids, cells,
-## rooms, ore+mineral count untouched), colonist case still wins over gear, take_find pays
-## the right credits at depth 1 and 4, and names exist for both kinds.
+## appear over many days (about a quarter of scrap-slot finds each, share bounded), robot_parts
+## never at depth 1, only scrap finds change (ids, find count and ore+mineral count are checked
+## here; cells and rooms at depth 1 by the test_mine_deep hash pin), colonist case still wins over
+## gear, literal pins fix the draw, take_find pays the right credits at depth 1, 2 and 4 and says
+## the new names, and the gear tag range keeps clear of later tags.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST := "player_1"
 const SEED := 424242
 const ZONE := "colony_mine"
 const ALL_FALLS: Array = ["r0", "r1", "r2"]
+## seed, depth, day, find kinds by slot [PLACEHOLDER pins, filled from the shipped rule].
+const GEAR_PINS: Array = [
+	[424242, 1, 3, "lost_gear,ore,scrap,ore,colonist_case,ore,scrap"],
+	[424242, 3, 7, "lost_gear,colonist_case,scrap,mineral,robot_parts,robot_parts,ore"],
+	[7, 2, 5, "ore,ore,ore,ore,robot_parts,scrap,ore"],
+	[7, 6, 60, "mineral,ore,colonist_case,scrap,lost_gear,robot_parts,scrap"],
+]
 
 
 func _state(level: int = 24, lift3: bool = true) -> GameStateScript:
@@ -159,6 +168,7 @@ func test_names_and_take_find_payouts_at_depth_one_and_four() -> String:
 		return "robot_parts rewards at depth 1/4 are wrong."
 	var cases: Array = [
 		[1, "lost_gear", 16],
+		[2, "robot_parts", 32],
 		[4, "lost_gear", 31],
 		[4, "robot_parts", 48],
 	]
@@ -181,7 +191,10 @@ func test_names_and_take_find_payouts_at_depth_one_and_four() -> String:
 			var count_before: int = int(gs.action_counts.get(HOST, {}).get(count_key, {}).get("count", 0))
 			var reply: String = gs.take_find(str(find["id"]), day, HOST)
 			var err: String = ""
-			if reply != "":
+			var shown: String = MineDepth.reward_text(kind, depth)
+			if not shown.begins_with("Took %s:" % str(MineDepth.NAMES[kind])) or shown.find("%d credits" % expected_credits) < 0:
+				err = "reward_text(%s, depth %d) reads '%s'." % [kind, depth, shown]
+			elif reply != "":
 				err = "take_find(%s, depth %d) failed: '%s'." % [kind, depth, reply]
 			elif gs.credits != credits_before + expected_credits:
 				err = "take_find(%s, depth %d) paid %d, expected %d." % [kind, depth, gs.credits - credits_before, expected_credits]
@@ -192,3 +205,39 @@ func test_names_and_take_find_payouts_at_depth_one_and_four() -> String:
 		if run != "":
 			return run
 	return ""
+
+
+func test_gear_pins_headroom_and_share() -> String:
+	if MineDepth.GEAR_TAG + MineDepth.find_count() > MineDepth.GEAR_TAG_LIMIT:
+		return "Gear tags %d..%d run past %d." % [MineDepth.GEAR_TAG, MineDepth.GEAR_TAG + MineDepth.find_count() - 1, MineDepth.GEAR_TAG_LIMIT]
+	# Literal pins (seed, depth, day -> kinds by slot, scrap slots only) so a changed tag, modulus or
+	# roll mapping fails here; computed from the shipped rule.
+	for pin: Array in GEAR_PINS:
+		var data: Dictionary = MineDepth.layout(int(pin[0]), int(pin[1]), int(pin[2]))
+		var kinds: Array[String] = []
+		for find: Dictionary in data.get("finds", []):
+			kinds.append(str(find["kind"]))
+		if str(pin[3]) != ",".join(kinds):
+			return "Seed %d depth %d day %d finds are now %s, pinned %s." % [pin[0], pin[1], pin[2], ",".join(kinds), pin[3]]
+	# Share: of the slots that are scrap by KINDS, about a quarter each become lost_gear / robot_parts
+	# (robot_parts only from depth 2), so a wrong modulus shows.
+	var scrap_slots: int = 0
+	var gear: int = 0
+	var robots: int = 0
+	for day: int in range(1, 121):
+		var base: int = ZoneDepth.stream(SEED, ZONE, 3, day)
+		for i: int in MineDepth.find_count():
+			if MineDepth.KINDS[ZoneDepth.draw(base, 200 + i, MineDepth.KINDS.size())] != "scrap":
+				continue
+			scrap_slots += 1
+			var kind: String = MineDepth.gear_kind(base, i, 3)
+			gear += 1 if kind == "lost_gear" else 0
+			robots += 1 if kind == "robot_parts" else 0
+	if scrap_slots < 100:
+		return "Too few scrap slots (%d) to judge the share." % scrap_slots
+	for share: Array in [["lost_gear", gear], ["robot_parts", robots]]:
+		var ratio: float = float(int(share[1])) / float(scrap_slots)
+		if ratio < 0.15 or ratio > 0.35:
+			return "%s is %.2f of scrap slots, expected about 0.25." % [share[0], ratio]
+	return ""
+

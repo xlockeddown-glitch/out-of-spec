@@ -687,8 +687,8 @@ const DEPTH_ONE_HASHES: Array = [
 func test_depth_one_is_as_it_was() -> String:
 	var problems: Array[String] = []
 	for pin: Array in DEPTH_ONE_HASHES:
-		var plain: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), []).duplicate()
-		var shored: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), ALL_FALLS).duplicate()
+		var plain: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), []).duplicate(true)
+		var shored: Dictionary = MineDepth.layout(int(pin[0]), 1, int(pin[1]), ALL_FALLS).duplicate(true)
 		# Slice 184 adds bad_air; slice 185 adds charges; the pin guards the rest.
 		plain.erase("bad_air")
 		shored.erase("bad_air")
@@ -964,7 +964,7 @@ func test_other_zones_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96, 98, 98]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96, 97, 98]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 

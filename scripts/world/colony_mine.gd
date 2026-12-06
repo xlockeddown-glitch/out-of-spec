@@ -68,6 +68,7 @@ func _build_zone() -> void:
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		_build_cases(ZoneDepth.local_layout)
+		_build_gear(ZoneDepth.local_layout)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
 		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))
@@ -246,6 +247,32 @@ func _build_cases(layout_data: Dictionary) -> void:
 			node.remove_child(child)
 			child.free()
 		_draw_colonist_case(node)
+
+
+## Replaces the default marker on each lost gear and robot parts find (slice 186) with a small
+## primitive pile and its own name label: gear is a slumped pack with a rust strap, robot
+## parts a grey casing, an arm stub and a teal sensor eye. Visual only, no collision [PLACEHOLDER].
+func _build_gear(layout_data: Dictionary) -> void:
+	for find: Dictionary in layout_data.get("finds", []):
+		var kind: String = str(find.get("kind", ""))
+		if kind != "lost_gear" and kind != "robot_parts":
+			continue
+		var node: Node3D = _depth_props.find_node(str(find.get("id", "")))
+		if node == null:
+			continue
+		for child: Node in node.get_children():
+			node.remove_child(child)
+			child.free()
+		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.08, 0.7)), Vector3(0.0, 0.04, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
+		if kind == "lost_gear":
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.52, 0.34, 0.30)), Vector3(0.0, 0.25, 0.0), MineLook.flat_mat(MineLook.CRATE_BODY), Vector3(0.0, 14.0, 6.0)))
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.06, 0.34)), Vector3(0.0, 0.26, 0.0), MineLook.flat_mat(MineLook.RUST_IRON), Vector3(0.0, 14.0, 6.0)))
+			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.07, 0.5), Vector3(0.3, 0.14, 0.2), MineLook.flat_mat(MineLook.LAMP_BRASS, 0.65), Vector3(0.0, 0.0, 80.0)))
+		else:
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.3, 0.4)), Vector3(0.0, 0.23, 0.0), MineLook.flat_mat(TunnelLook.STEEL), Vector3(0.0, -18.0, 0.0)))
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.12, 0.12, 0.5)), Vector3(0.34, 0.14, 0.12), MineLook.flat_mat(MineLook.RUST_IRON), Vector3(0.0, 28.0, 0.0)))
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.08, 0.04)), Vector3(0.0, 0.3, 0.21), TunnelLook.glow_mat(TunnelLook.CRYSTAL, 0.9), Vector3(0.0, -18.0, 0.0)))
+		node.add_child(TunnelLook.label(str(MineDepth.NAMES.get(kind, kind)), Vector3(0.0, 1.5, 0.0), MineLook.CRATE_LABEL))
 
 
 func _draw_colonist_case(node: Node3D) -> void:

@@ -102,6 +102,8 @@ const CASE_FALLBACK_CREDITS: int = 15
 ## GEAR_TAG + find index over GEAR_ROLL_MOD (4): 0 -> "lost_gear", 1 -> "robot_parts" at
 ## depth >= GEAR_ROBOT_MIN_DEPTH (at depth 1 it stays "scrap"), 2-3 -> "scrap" [PLACEHOLDER].
 const GEAR_TAG: int = 430
+## GEAR_TAG + find index must stay below this: tags 430-439 are the gear draws, 440 on is for later slices.
+const GEAR_TAG_LIMIT: int = 440
 const GEAR_ROLL_MOD: int = 4
 const GEAR_ROBOT_MIN_DEPTH: int = 2
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
