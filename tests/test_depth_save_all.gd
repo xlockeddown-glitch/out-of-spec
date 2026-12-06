@@ -371,9 +371,10 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 			return "Setup: the clock must land on day %d, got %d." % [day, GameClock.get_day_index()]
 		for zone: String in [PhobosDepth.ZONE, DeimosDepth.ZONE]:
 			var gs: GameStateScript = _fresh_state()
-			if gs.world_seed != SEED:
+			var got_seed: int = gs.world_seed
+			if got_seed != SEED:
 				gs.free()
-				return "Setup: the state's world seed %d must be the day search's seed %d." % [gs.world_seed, SEED]
+				return "Setup: the state's world seed %d must be the day search's seed %d." % [got_seed, SEED]
 			gs.shuttle_trips[HOST] = { "moon": zone, "ends_at": GameClock.elapsed_days + 1.0 }
 			gs._set_place(HOST, zone, 0)
 			var counts: Dictionary = gs.action_counts.get_or_add(HOST, {}) as Dictionary
