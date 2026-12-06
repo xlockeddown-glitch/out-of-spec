@@ -60,6 +60,34 @@ func test_hub_scatter_and_depth_one() -> String:
 	return ""
 
 
+func test_deep_scatter_keeps_hatches_finds_and_way_up_clear() -> String:
+	for depth: int in [2, 3]:
+		var layout: Dictionary = PolarDepth.layout(7, depth, 1)
+		var cells: Array[Vector2i] = ZoneScatter.floor_cells(layout["grid"])
+		var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(ZONE, depth, layout, 7, 1)
+		var fixtures: Array[Vector2i] = [
+			ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL, PolarHub.DEPTH_DRIFT_CELL,
+		]
+		if PolarDepth.has_way_down(depth):
+			fixtures.append(ZoneDepth.HATCH_CELL)
+			fixtures.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
+		for find: Dictionary in layout["finds"]:
+			fixtures.append(find["cell"])
+		for cell: Vector2i in ZoneScatter.with_margin(fixtures):
+			if not keep.has(cell):
+				return "Depth %d leaves fixture margin %s exposed to scatter." % [depth, cell]
+		for room: Rect2i in layout["rooms"]:
+			if not keep.has(room.position):
+				return "Depth %d leaves the hall spire cell exposed to scatter." % depth
+		var props: Array[Dictionary] = ZoneScatter.zone_props(ZONE, depth, 7, 1, layout)
+		if props.is_empty() or props != ZoneScatter.zone_props(ZONE, depth, 7, 1):
+			return "Depth %d has missing or inconsistent scatter." % depth
+		for prop: Dictionary in props:
+			if prop["cell"] not in cells or keep.has(prop["cell"]):
+				return "Depth %d scattered on excluded cell %s." % [depth, prop["cell"]]
+	return ""
+
+
 func test_hub_decor_const_matches_polar_hub() -> String:
 	var expected: Array[Vector2i] = []
 	for entry: Array in PolarHub.SPIRES + PolarHub.LAYERS:

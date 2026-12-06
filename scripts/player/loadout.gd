@@ -25,7 +25,7 @@ const UNNAMED: String = "Operator"
 ## A part names only those it changes; the others are 1.
 const DRIVE_KEYS: Array[StringName] = [&"speed", &"accel", &"brake", &"turn", &"wade"]
 ## The top speed all multipliers together may reach, as a share of the base: the host
-## accepts a rover pose only up to CoopRovers.REACH_MPS, and the base is 6 m/s. The best
+## accepts a rover pose only up to CoopRovers.REACH_MPS, and the base is 7.5 m/s (RoverController.max_speed_mps). The best
 ## pair of parts gives 1.21; drive() clamps to this, so no table edit can pass it.
 const MAX_SPEED_FACTOR: float = 1.21
 ## The zone gear the belt outpost's shop sells (BeltHazards). A player's entry may list the ones

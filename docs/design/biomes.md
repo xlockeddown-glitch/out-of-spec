@@ -103,7 +103,7 @@ Each biome has one marked place on its road: **a sign and a rover-sized pad**. T
 
 ### 3.1 Distances
 
-The land is 160 m square today. The times are measured (PR 211, `tools/measure_land.gd`): the rover tops out at 6 m/s after 0.75 s, and the walker goes 4 m/s. They are straight lines on flat ground, so hills and turns add some.
+The land is 160 m square today. The times are measured (PR 211, `tools/measure_land.gd`): the rover tops out at 6 m/s after 0.75 s (7.5 m/s after about 0.54 s since the 2026-12-05 tractor tune), and the walker goes 4 m/s. They are straight lines on flat ground, so hills and turns add some.
 
 | Trip | Straight line | On foot | By rover |
 |---|---|---|---|

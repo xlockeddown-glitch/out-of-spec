@@ -378,7 +378,7 @@ func test_a_guest_gets_deep_ice_cores_held_on_join_and_on_update() -> String:
 
 
 func test_the_protocol_moved_with_the_new_synced_field() -> String:
-	return "" if CoopSession.PROTOCOL == 92 else "The protocol is %d, not 92." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 94 else "The protocol is %d, not 94." % CoopSession.PROTOCOL
 
 
 # --- Review additions -------------------------------------------------------------------
@@ -551,7 +551,7 @@ func test_the_cavern_floors_have_reachable_finds_hatches_and_lift() -> String:
 			var kept: Array[Vector2i] = [ZoneDepth.UP_CELL]
 			if IceDepth.has_way_down(depth):
 				kept.append(ZoneDepth.HATCH_CELL)
-			if ZoneDepth.is_lift_depth(depth):
+			if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE):
 				kept.append(ZoneDepth.LIFT_CELL)
 				kept.append(ZoneDepth.LIFT_CELL + Vector2i.DOWN)
 			if not IceDepth._caverns_connected(grid, kept, finds):

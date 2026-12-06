@@ -3,6 +3,16 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
+
+Ryan chose two more depths for each far zone. The Polar Caps gain two wide layered-ice halls with longer sight lines, the same kinds of finds, and way-up beacons. The cold and white-out apply on both floors. Co-op protocol is 93.
+
+**Decisions for Ryan**
+
+- Lab level 66 [ASSUMPTION] uses the Ice Caves depth 2 mechanism, a lab gate on the hatch down from depth 1. The Ice Caves gate's level 35 is below the Polar Caps hub band and would already be open on reaching it. Level 66 sits inside the 60–72 band.
+- Depth 3 uses hatches for travel [ASSUMPTION].
+- Each depth below 1 adds 25% of the base credits and one crystal ore to finds that already pay ore [PLACEHOLDER]. Cores still go in the cold box when it has room.
+
 ## 2026-12-05 · Ice Caves depths 3 and 4 and the lift (slice 120)
 
 Ryan chose four Ice Caves depths [PLACEHOLDER] and a lift. The existing lab level 35 gate [PLACEHOLDER] still governs depths 2 through 4. The shared lift repair at depth 3 costs 100 CR and 2 crystal ore once [PLACEHOLDER], gives free travel both ways, and opens depth 4 [ASSUMPTION]. Cavern credits scale by 25% of the depth-2 reward per level, and minerals add one crystal ore per level [PLACEHOLDER]. The lift and depth records use the existing save fields. Co-op protocol is 92.
@@ -3511,3 +3521,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 - The story Acts II to IV path follows Fable's concept with Neon's additions (`docs/design/story-acts/`).
 - The OIRM master audit awards ACCREDITED instead of requiring it, as in `story.md` Act III. [PLACEHOLDER] It is gated on TRUSTED plus a clean-audit streak. This changes built code (slice 13 of the story-acts path).
 - Default, not final: once Odalys has arrived, she hands over her mug in person and only the lab-99 reward text changes.
+
+## 2026-12-05: Zippier tractor
+
+- **Drive.** `RoverController` top speed 7.5 m/s (was 6), reverse 4 (was 3), acceleration 14 m/s2 (was 8, so it tops out in about 0.54 s), braking 20 (was 12), steering lock 34 degrees (was 32). [PLACEHOLDER] numbers, tuned for feel.
+- **Steering.** The wheels swing toward the stick at 5 full locks per second instead of snapping, and keep 60% of their lock at top speed (full lock when slow), so fast turns carve instead of spinning.
+- **Body lean.** The visual rolls into turns and pitches on throttle and brake, from how the body actually moved, so another player's rover leans the same way. A look only; the collider and the synced pose are unchanged.
+- **Co-op.** The host's `CoopRovers.REACH_MPS` is 9.5 m/s (was 7.5) against the new loadout cap of 7.5 x 1.21 = 9.075 m/s, the same rule as before with a 0.425 m/s margin on the steepest grade. `Loadout.MAX_SPEED_FACTOR` stays 1.21. PROTOCOL 94, because an older host would refuse a newer guest's faster poses.

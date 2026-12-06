@@ -17,10 +17,10 @@ const CLAIM_MS: int = 1500
 const MOVING_MS: int = 50
 const STILL_MS: int = 1000
 ## A guest's rover may go this far at once, and this fast after that: above the
-## rover's 6 m/s, for a late message [PLACEHOLDER]. At once is past the 16 m a dig
+## rover's 7.5 m/s top (9.075 with the best parts), for a late message [PLACEHOLDER]. At once is past the 16 m a dig
 ## that floods the spot sends a rover (PIT_SEARCH_M).
 const REACH_M: float = 18.0
-const REACH_MPS: float = 7.5
+const REACH_MPS: float = 9.5
 ## A rover reports its speed along the ground, so a climb costs the budget only its
 ## horizontal distance, up to this rise per metre run. The steepest drivable ground is
 ## the dug pit's corner at about 44 degrees (rise 0.97) and the rover's 45 degree floor
@@ -106,7 +106,7 @@ func is_pose(pose: Array) -> bool:
 
 
 ## What a move costs the driver's budget: the ground covered, plus any rise beyond what
-## a climb of CLIMB_PER_M explains. At the loadout speed cap (7.26 m/s along the ground)
+## a climb of CLIMB_PER_M explains. At the loadout speed cap (9.075 m/s along the ground)
 ## a rover on the steepest drivable slope stays inside REACH_MPS; measured in 3D it
 ## would not.
 func _charged_distance(from: Vector3, to: Vector3) -> float:
