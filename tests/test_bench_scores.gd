@@ -26,7 +26,6 @@ func _run(body: Callable) -> String:
 	var saved_days: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 6.0
 	var gs: GameStateScript = GameStateScript.new()
-	gs.set_world_seed(77)
 	gs.lab_gates_kept = gs.all_lab_gate_ids()
 	gs.build_registry()
 	gs.credits = 100000
@@ -691,14 +690,19 @@ func _check_second_player(gs: GameStateScript) -> String:
 	return ""
 
 
-## A refused guest calibration (both via GameState.calibrate directly and via
-## FarmCommands.execute on the host) disarms next_residual_scale so the next
-## calibration gets the plain residual.
+## A refused calibration by a second player disarms next_residual_scale (and the
+## other armed fields) so the next calibration gets the plain residual: directly
+## on GameState.calibrate() (the part that fails without the slice 194 line), and
+## through the host's FarmCommands.execute() (a regression guard: execute() already
+## disarmed on a refusal). Also: a standard-less and a robot calibration use the
+## armed factor up. The guest client never arms anything itself; arming happens
+## only in the host's execute(), so no guest-local copy exists to clear.
 func test_guest_refusal_disarms_residual_scale() -> String:
 	return _run(_check_guest_refusal)
 
 
 func _check_guest_refusal(gs: GameStateScript) -> String:
+	gs.set_world_seed(77)  # a local instance: no global to restore
 	var id: String = gs.STEERING_ID
 	var sensor: DriftingSensor = gs.get_sensor(id)
 	if sensor == null:
@@ -739,6 +743,17 @@ func _check_guest_refusal(gs: GameStateScript) -> String:
 	var after_direct: Dictionary = gs.calibrate(id, "player_2")
 	if after_direct.get("refused", false) or not is_equal_approx(float(after_direct["as_left"]), baseline_as_left):
 		return "Calibration after refused guest calibrate() must be plain (%s vs %s)." % [after_direct.get("as_left"), baseline_as_left]
+
+	# Armed, then a calibration without a standard, and a robot's: both use it up.
+	MinigameScore.arm(gs, id, 100)
+	gs.calibrate(id, "player_2", false)
+	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
+		return "A calibration without a standard must use up the armed factor (residual=%s)." % sensor.next_residual_scale
+	MinigameScore.arm(gs, id, 100)
+	gs.calibrate(id, "player_2", true, 0.0, "no_such_robot")
+	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
+		return "A robot's calibration must take back the armed factor (residual=%s)." % sensor.next_residual_scale
+	sensor.last_cal_day = -1
 
 	# 2. Host FarmCommands.execute() path for a guest's calibrate_at_bench request.
 	var commands: Node = CommandsScript.new()
