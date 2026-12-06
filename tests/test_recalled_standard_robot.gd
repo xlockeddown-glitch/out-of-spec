@@ -516,3 +516,140 @@ func _check_coop_guest(gs: GameStateScript) -> String:
 	if not rec.get("suspect", false) or rec.get("recalled_by", "") != std_id or not gs.suspect_units.has(TARGET):
 		return "A recall of the shared standard must flag the guest-programmed record: %s" % [rec]
 	return ""
+
+
+## A standard's max_error clamp cannot be bypassed by direct assignment, negative
+## error, apply_dict(), or long drift.
+func test_standard_error_clamp_cannot_be_bypassed() -> String:
+	return _run(_check_clamp_bypass)
+
+
+func _check_clamp_bypass(gs: GameStateScript) -> String:
+	gs.set_world_seed(424242)
+	for std_id: String in [STD, PARENT]:
+		var std: DriftingSensor = gs.get_sensor(std_id)
+		if not is_finite(std.max_error) or std.max_error <= std.mpe:
+			return "Setup: %s must have a finite max_error above MPE (%s vs %s)." % [std_id, std.max_error, std.mpe]
+		std.error = std.mpe * 100.0
+		if not is_equal_approx(std.error, std.max_error):
+			return "%s positive error bypassed clamp: %s vs %s." % [std_id, std.error, std.max_error]
+		std.error = -std.mpe * 100.0
+		if not is_equal_approx(std.error, -std.max_error):
+			return "%s negative error bypassed clamp: %s vs -%s." % [std_id, std.error, std.max_error]
+		if not std.apply_dict({ "instrument_id": std_id, "error": std.mpe * 100.0 }) or not is_equal_approx(std.error, std.max_error):
+			return "%s apply_dict bypassed positive clamp: %s vs %s." % [std_id, std.error, std.max_error]
+		if not std.apply_dict({ "instrument_id": std_id, "error": -std.mpe * 100.0 }) or not is_equal_approx(std.error, -std.max_error):
+			return "%s apply_dict bypassed negative clamp: %s vs -%s." % [std_id, std.error, std.max_error]
+		std.advance_days(100000.0)
+		if absf(std.error) > std.max_error + 0.0001:
+			return "%s advance_days bypassed clamp: %s vs %s." % [std_id, std.error, std.max_error]
+	return ""
+
+
+## Missing keys in job cards, cal_log entries, and certificates are guarded cleanly.
+func test_missing_key_guards_in_recall_and_cards() -> String:
+	return _run(_check_missing_keys)
+
+
+func _check_missing_keys(gs: GameStateScript) -> String:
+	gs.set_world_seed(424242)
+	if GameStateScript._is_card("not a dictionary"):
+		return "Non-dictionary must not pass _is_card."
+	var full_card: Dictionary = {
+		"trigger": "clock",
+		"job": GameStateScript.JOB_CALIBRATE,
+		"hour": 12,
+		"every_days": 1,
+		"last_day": 0,
+		"added_by": gs.local_player_id,
+		"target": TARGET,
+	}
+	for key: String in full_card.keys():
+		var partial: Dictionary = full_card.duplicate()
+		partial.erase(key)
+		if GameStateScript._is_card(partial):
+			return "Card missing '%s' must be rejected by _is_card." % key
+
+	gs.cal_log.append({})
+	gs.cal_log.append({ "standard_id": STD, "day": 7 })
+	gs.cal_log.append({ "standard_id": STD, "day": 7, "traceable": true })
+	var flagged: Array[Dictionary] = gs.recall(STD, gs.get_sensor(STD).max_error, 1, "CERT-1")
+	if not flagged.is_empty():
+		return "Partial cal_log entries without matching certificate must not be recalled: %s" % [flagged]
+
+	gs.certificates.erase(STD)
+	if gs.standard_problem(STD) != "without a certificate":
+		return "Missing certificate must report 'without a certificate', got '%s'." % gs.standard_problem(STD)
+	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "clock", 12)
+	if added != "":
+		return "Setup: the robot CALIBRATE card was refused: %s" % added
+	var log_before: int = gs.cal_log.size()
+	var posts_before: int = gs.phone_log.size()
+	_tick(gs, 7.26)
+	if gs.cal_log.size() != log_before or gs.phone_log.size() != posts_before + 1:
+		return "Missing certificate must refuse the robot card once without logging a calibration."
+	return ""
+
+
+## A refused robot CALIBRATE card stays quiet for the rest of that card day, then
+## retries and posts again once the next card day rolls over.
+func test_refused_robot_card_retries_on_day_rollover() -> String:
+	return _run(_check_day_rollover)
+
+
+func _check_day_rollover(gs: GameStateScript) -> String:
+	gs.set_world_seed(424242)
+	var out: Dictionary = {}
+	var setup: String = _recall_std(gs, out)
+	if setup != "":
+		return setup
+	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "clock", 12)
+	if added != "":
+		return "Setup: the robot CALIBRATE card was refused: %s" % added
+	var log_before: int = gs.cal_log.size()
+	var posts_before: int = gs.phone_log.size()
+	var xp_before: int = gs.skill_xp("robotics")
+	var errors_before: Dictionary = _robot_errors(gs)
+
+	_tick(gs, 7.26)
+	if gs.phone_log.size() != posts_before + 1 or gs.cal_log.size() != log_before:
+		return "Day 7 refusal must post once without calibrating: %s" % [gs.phone_log.slice(posts_before)]
+	_tick(gs, 7.30)
+	if gs.phone_log.size() != posts_before + 1:
+		return "Same-day tick must not repeat the refusal."
+
+	# Day rollover with the standard still suspect: retries once on day 8.
+	_tick(gs, 8.26)
+	if gs.phone_log.size() != posts_before + 2 or gs.cal_log.size() != log_before:
+		return "Day 8 rollover must retry and post a second refusal: %s" % [gs.phone_log.slice(posts_before)]
+	_tick(gs, 8.30)
+	if gs.phone_log.size() != posts_before + 2:
+		return "Same-day tick on day 8 must not repeat the refusal."
+	if gs.skill_xp("robotics") != xp_before or _robot_errors(gs) != errors_before:
+		return "Repeated day-rollover refusals must not award XP or wear the robot."
+	return ""
+
+
+## In co-op, a guest without the CALIBRATE skills is refused even when the host has them.
+func test_low_skill_guest_refused_calibrate_card() -> String:
+	return _run(_check_low_skill_guest)
+
+
+func _check_low_skill_guest(gs: GameStateScript) -> String:
+	gs.set_world_seed(424242)
+	var guest_id: String = "player_2"
+	gs.player_skill_xp[gs.local_player_id] = { "robotics": gs.xp_for_level(15), "calibration": gs.xp_for_level(10) }
+	gs.player_skill_xp[guest_id] = { "robotics": 0, "calibration": 0 }
+	if gs.robot_job_gate(gs.JOB_CALIBRATE, gs.local_player_id) != "":
+		return "Setup: host must meet the CALIBRATE skill gate."
+	if gs.robot_job_gate(gs.JOB_CALIBRATE, guest_id) == "":
+		return "Setup: guest must fail the CALIBRATE skill gate."
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	var err: Variant = commands.execute(guest_id, &"add_robot_calibrate_card", [ROBOT, TARGET, "clock", 12, 1])
+	commands.free()
+	if str(err) == "":
+		return "Low-skill guest must be refused add_robot_calibrate_card."
+	if not gs.robot_cards(ROBOT).is_empty():
+		return "Refused guest card must not be added to the robot: %s" % [gs.robot_cards(ROBOT)]
+	return ""
