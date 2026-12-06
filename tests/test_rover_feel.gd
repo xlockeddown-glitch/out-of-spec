@@ -77,14 +77,14 @@ func test_the_lean_rolls_into_a_turn_within_its_limit_and_leaves_the_body_alone(
 	for i: int in 120:
 		rover.rotate_y(1.5 * dt)
 		rover.global_position += -rover.global_basis.z * 7.0 * dt
+		var pose: Transform3D = rover.global_transform
 		lean = _degrees(rover._lean(dt))
-	var pose: Transform3D = rover.global_transform
+		if not rover.global_transform.is_equal_approx(pose):
+			return _done(rover, "The lean must not move the rover itself")
 	if absf(lean.z) < 1.0:
 		return _done(rover, "A hard turn must roll the body, got %.2f deg" % lean.z)
 	if absf(lean.z) > rover.lean_max_deg + 0.01 or absf(lean.x) > rover.lean_max_deg + 0.01:
 		return _done(rover, "The lean must stay within %.1f deg, got %s" % [rover.lean_max_deg, lean])
-	if not rover.global_transform.is_equal_approx(pose):
-		return _done(rover, "The lean must not move the rover itself")
 	return _done(rover, "")
 
 
