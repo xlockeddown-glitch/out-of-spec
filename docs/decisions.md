@@ -3785,5 +3785,6 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - **The pads win.** `GameState.AQUIFER_PAD` (-24, -22) and `MINE_PAD` (12, -34) are where the ways in are built; `data/biomes.json` listed (80, 35) and (50, -24). The data now matches the pads.
 - **Biomes.** By `BiomeData.biome_at` the Aquifer pad is in the Lab Quarter, so its entry moved there from the Badlands (this overrides the place in biomes.md Question 12). The Mine pad stays in the Basalt Ridge.
-- **Lab Quarter road.** Its first waypoint moved from (-27, -19) to (-28, -18) to clear the sinkhole's pad. Ground height is unchanged.
+- **Lab Quarter road.** Its first waypoint moved from (-27, -19) to (-31, -13), so the road runs over 10 m from the sinkhole's pad and its lamps stay beyond the pad's 6 m reach. Ground height is unchanged.
+- **Co-op and saves.** PROTOCOL 101: the road, lamps and scatter are worked out on each machine, so a mixed 100/101 pair is refused. Save data is unchanged, but an existing farm will see small props and clutter move: they return round the old spots (80, 35) and (50, -24) and clear round the pads and the new road.
 - **Guard.** `tests/test_entrance_pads.gd` holds each placed entrance to its pad. Not changed: the Ice Caves entrance is still unplaced (`ICE_PAD` is built), and Valles, Olympus and the Polar Caps have pads but no biomes.json entry.

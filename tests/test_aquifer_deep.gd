@@ -794,6 +794,6 @@ func test_each_depth_is_a_little_darker_with_no_new_lights() -> String:
 # --- Nothing new on the wire ------------------------------------------------------------
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
-	if CoopSession.PROTOCOL != 100:
-		return "Expected protocol 100, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 101:
+		return "Expected protocol 101, got %d." % CoopSession.PROTOCOL
 	return ""
