@@ -461,7 +461,8 @@ func test_scene_rebuilds_in_place_on_a_clear_with_magma_pile_and_colliders() -> 
 		var props: Node = tubes._depth_props
 		if props.find_children("Rockfall", "", false, false).size() != 1 or props.get_node("Rockfall").find_children("*", "Label3D", true, false).size() != 0:
 			problems.append("The scene still shows the loose basalt pile after the clear.")
-		tubes.queue_free()
+		tubes.get_parent().remove_child(tubes)
+		tubes.free()
 		return "")
 	GameState.rover_zone = held["zone"]
 	GameState.rover_depth = held["depth"]
