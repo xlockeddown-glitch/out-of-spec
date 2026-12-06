@@ -6060,6 +6060,18 @@ func polar_depth_problem(depth: int) -> String:
 	return polar_deep_problem() if depth >= PolarDepth.DEEP_DEPTH else ""
 
 
+## The Valles Marineris lab gate covers depths 3 and 4 [ASSUMPTION].
+func valles_deep_problem() -> String:
+	var level: String = lab_gate_problem(VallesDepth.DEEP_GATE, "Depth %d" % VallesDepth.DEEP_DEPTH)
+	if level == "":
+		return ""
+	return "The way below depth %d is shut. %s" % [VallesDepth.DEEP_DEPTH - 1, level]
+
+
+func valles_depth_problem(depth: int) -> String:
+	return valles_deep_problem() if depth >= VallesDepth.DEEP_DEPTH else ""
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
@@ -6458,6 +6470,10 @@ func use_airlock(place: String, player_id: String = "") -> String:
 			var gate: String = polar_depth_problem(depth)
 			if gate != "":
 				return gate
+		if place == VallesDepth.ZONE:
+			var gate: String = valles_depth_problem(depth)
+			if gate != "":
+				return gate
 	_in_transit[who] = [place, depth]
 	return ""
 
@@ -6478,6 +6494,10 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		return reason
 	if place == PolarDepth.ZONE and (place_of(player_id) != place or depth > depth_of(player_id)):
 		reason = polar_depth_problem(depth)
+		if reason != "":
+			return reason
+	if place == VallesDepth.ZONE and (place_of(player_id) != place or depth > depth_of(player_id)):
+		reason = valles_depth_problem(depth)
 		if reason != "":
 			return reason
 	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
@@ -6894,6 +6914,9 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	elif polar:
 		if going_down:
 			reason = polar_depth_problem(target_depth)
+	elif valles:
+		if going_down:
+			reason = valles_depth_problem(target_depth)
 	elif ZoneDepth.is_deep(target_depth):
 		reason = deep_problem(rover_zone)
 	if reason != "":
@@ -6915,14 +6938,15 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 ## A loaded farm whose rover is below depth 3 of the Lava Tubes, the Flooded Aquifer or the
 ## Colony Mine while the way there is shut (an old or edited save: the lab level is low, the
 ## pump is gone, or the lift at depth 3 is broken) has it back up at depth 3's start: it loads, but the deep
-## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves and Polar Caps
-## lab gates hold the rover at depth 1.
+## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves, Valles Marineris and Polar Caps lab gates hold the rover above their deep floors.
 func _hold_deep_rover() -> void:
 	var lab_hold_depth: int = 0
 	if rover_zone == IceDepth.ZONE and rover_depth >= IceDepth.DEEP_DEPTH and ice_deep_problem() != "":
 		lab_hold_depth = IceDepth.DEEP_DEPTH - 1
 	elif rover_zone == PolarDepth.ZONE and polar_depth_problem(rover_depth) != "":
 		lab_hold_depth = PolarDepth.DEEP_DEPTH - 1
+	elif rover_zone == VallesDepth.ZONE and valles_depth_problem(rover_depth) != "":
+		lab_hold_depth = VallesDepth.DEEP_DEPTH - 1
 	if lab_hold_depth > 0:
 		rover_depth = lab_hold_depth
 		rover_transforms[TUNNEL_ROVER] = ZoneDepth.start_transform()
@@ -9132,6 +9156,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		reason = ice_depth_problem(rover_depth)
 	if reason == "" and polar:
 		reason = polar_depth_problem(rover_depth)
+	if reason == "" and valles:
+		reason = valles_depth_problem(rover_depth)
 	if reason == "":
 		reason = ZoneDepth.take_problem(find_id, today.get("finds", []), taken, place_of(player_id), depth_of(player_id), zone)
 	if reason == "" and mine:
@@ -9154,7 +9180,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		return reason
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
-	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
+	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind, rover_depth) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	_count_quest_action(_player(player_id), FIND_PREFIX + zone + ":" + kind)
 	var reply: String = ""
