@@ -3,6 +3,19 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Robot work passes or is a skip (slice 167)
+
+- `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
+- `GameState.calibrate()` scores a robot's bench calibration only when its effect applies: a standard is used, the instrument is not itself a standard, and the robot exists. The instrument being calibrated is left out of the count. The factor is a local passed to `zero()`, never written to the sensor, and a factor a player armed is taken back, so nothing leaks into the next calibration. Otherwise the robot's row is a skip with no grade.
+- `record["grade"]` (Good) feeds the certificate grade only for a standard, which a robot never earns, so job bonuses are unchanged. The XP multiplier goes to the programming player's lab and Robotics XP. `counts_for()` is unchanged, so quest steps needing a player's hand still ignore robot rows. Only the host runs robot cards (`GameClock.advance` is host only). No new saved or co-op fields; `CoopSession.PROTOCOL` is untouched.
+
+**Decisions for Ryan**
+
+- [DECISION for Ryan] The slice text said the certificate grade would follow the robot's score. As built, a robot never changes a certificate grade or a job bonus: a grade reaches a certificate only for a standard's own calibration, which a robot never grades, so only the residual (and the record row's grade) is delivered. Say if a robot should grade certificates.
+- [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
+
+- `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade) for a robot with all other sensors in tolerance.
+
 ## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
 
 - `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps the moons (`phobos`, `deimos`) to their `ZoneData` id (`&""` otherwise, long-haul places included; hauls keep `Shuttle.haul_warning`).
