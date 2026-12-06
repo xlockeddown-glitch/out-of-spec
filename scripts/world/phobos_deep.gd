@@ -36,6 +36,8 @@ var _clock: Label
 var _toast_left: float = 0.0
 var _built_day: int = -1
 var _seen_trip: bool = false
+## The dust hint told on entry, kept so a WAY DOWN toast does not hide it.
+var _dust_tip: String = ""
 var _since_s: float = 0.0
 var _leaving: bool = false
 var _asking: bool = false
@@ -58,7 +60,10 @@ func _ready() -> void:
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 	dusty = true
-	_toast(PhobosDepth.DUSTY_START_TEXT)
+	# The dust hint only on a real trip: a bare scene load is not a first contact.
+	var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
+	_dust_tip = tip
+	_toast(PhobosDepth.DUSTY_START_TEXT + ("\n" + tip if tip != "" else ""))
 	if _seen_trip:
 		_notify_enter_deep()
 
@@ -125,7 +130,8 @@ func _notify_enter_deep() -> void:
 		_wing_reported = false
 		dusty = true if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 	else:
-		_toast("WAY DOWN: " + str(problem))
+		_toast("WAY DOWN: " + str(problem) + ("\n" + _dust_tip if _dust_tip != "" else ""))
+	_dust_tip = ""
 
 
 func _has_trip() -> bool:
