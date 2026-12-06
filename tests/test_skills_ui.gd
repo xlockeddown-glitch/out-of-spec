@@ -245,9 +245,9 @@ func _check_multi_certs(view: SkillsUI) -> String:
 	if picker._note.text != ARMED_NOTE:
 		return "Re-arming must keep the confirmation note: %s" % picker._note.text
 	_row(picker, "certificate lump#2").pressed.emit()
-	if GameState.skill_xp("calibration", me) != cal_before or GameState.held_xp_certificates(me).size() != 2:
+	if GameState.skill_xp("calibration", me) != cal_before or GameState.skill_xp("agronomy", me) != agr_before or GameState.held_xp_certificates(me).size() != 2:
 		return "Switching certificate while armed must not spend."
-	if picker._note.text != "" or _row(picker, "skill calibration").text.begins_with("Spend on"):
+	if picker._note.text != "" or _row(picker, "skill agronomy").text.begins_with("Spend on"):
 		return "Switching certificate must clear confirmation and note."
 	if _row(picker, "certificate thirsty_probe#1").text.begins_with("> ") or not _row(picker, "certificate lump#2").text.begins_with("> "):
 		return "Selection marker > must move to the newly picked certificate."
@@ -393,6 +393,8 @@ func _check_host_refusals(view: SkillsUI, commands: Node) -> String:
 	GameState.xp_certificates = { HOST: { "hosts#1": 200 } }
 	GameState.xp_certificates_changed.emit()
 	picker.open()
+	if picker._note.text != "":
+		return "Reopening the picker must clear the old note: %s" % picker._note.text
 	await picker._spend("hosts#1", "agronomy")
 	if _remote_calls != [[&"spend_xp_certificate", ["hosts#1", "agronomy"]]]:
 		return "The wrong-owner spend must go to the host once: %s" % [_remote_calls]
@@ -431,6 +433,10 @@ func _check_coop_players(view: SkillsUI, commands: Node, host_cal: int, guest_ca
 	# Host sees and spends only host's certificate, without asking the host path.
 	GameState.local_player_id = HOST
 	FarmCommands.guest = false
+	# Record any stray remote call while the host spends; there should be none.
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		_remote_calls.append([action, args.duplicate()])
+		return null
 	view.open()
 	var open_btns: Array[Button] = _buttons(view._rows)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (1 held)":
