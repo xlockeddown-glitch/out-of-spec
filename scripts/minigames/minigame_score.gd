@@ -8,12 +8,9 @@ extends RefCounted
 ## No game was played, or its score did not count.
 const SKIPPED: int = -1
 const MAX_SCORE: int = 100
-## Flat score for a robot's bench/calibration work (section 7.4) [PLACEHOLDER],
-## lowered per out-of-tolerance robot sensor, above SKIPPED and below Fine.
+## The score a robot's bench calibration counts as when all of its other
+## sensors are in tolerance (section 7.4): Good [PLACEHOLDER].
 const ROBOT_SCORE: int = 60
-const ROBOT_OOT_PENALTY: int = 15
-const ROBOT_MIN_SCORE: int = 1
-const ROBOT_MAX_SCORE: int = 79
 ## The field a scored command's answer gains: the score the host counted.
 const RECORD_KEY: String = "zero_score"
 ## The Calibration unlock (data/skills.json) that opens the CAREFUL switch.
@@ -236,12 +233,11 @@ static func counts_for(performed_by: String, robot_id: String) -> bool:
 	return robot_id == "" and performed_by != MANAGER
 
 
-## Flat score a robot's bench/calibration work counts as: ROBOT_SCORE (Good)
-## when all of its own sensors are in tolerance, lowered by ROBOT_OOT_PENALTY
-## for each out-of-tolerance sensor, never at or below SKIPPED and always below
-## the top player grades (Fine / Reference).
+## What a robot's bench calibration counts as: ROBOT_SCORE (Good) with all of
+## its other sensors in tolerance, else SKIPPED, as a poor try is for a player.
+## A robot is never worse than a skip and never better than Good.
 static func robot_score(oot_sensors: int) -> int:
-	return clampi(ROBOT_SCORE - maxi(oot_sensors, 0) * ROBOT_OOT_PENALTY, ROBOT_MIN_SCORE, ROBOT_MAX_SCORE)
+	return ROBOT_SCORE if oot_sensors <= 0 else SKIPPED
 
 
 ## Whether the quest's giver has a line for this score (Reference).

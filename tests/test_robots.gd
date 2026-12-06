@@ -331,44 +331,167 @@ func _check_lab_level(gs: GameStateScript) -> String:
 	return ""
 
 
-func test_robot_flat_score() -> String:
-	if MinigameScore.robot_score(0) != MinigameScore.ROBOT_SCORE or MinigameScore.robot_score(0) != 60:
-		return "A robot with all sensors in tolerance scores 60."
-	if MinigameScore.grade_name(MinigameScore.robot_score(0)) != "Good" or not MinigameScore.is_graded(MinigameScore.robot_score(0)):
-		return "A robot's flat 60 must be a Good grade."
-	var prev: int = MinigameScore.robot_score(0)
-	for oot: int in [1, 2, 3]:
-		var s: int = MinigameScore.robot_score(oot)
-		if s >= prev:
-			return "Each OOT sensor must lower robot_score: %d at %d after %d." % [s, oot, prev]
-		prev = s
-	if MinigameScore.robot_score(100) <= MinigameScore.SKIPPED or MinigameScore.robot_score(100) <= 0:
-		return "A robot must always beat skipping: got %d." % MinigameScore.robot_score(100)
-	if MinigameScore.robot_score(0) >= 80 or MinigameScore.robot_score(-5) >= 80:
-		return "A careful player (Fine 80 / Reference 95) must always beat a robot."
+func _good_from() -> int:
+	return int(MinigameScore.GRADES[MinigameScore.GRADES.size() - 1]["from"])
+
+
+func test_robot_score_pass_or_skip() -> String:
+	var good: int = _good_from()
+	if MinigameScore.robot_score(0) != MinigameScore.ROBOT_SCORE or MinigameScore.robot_score(0) < good:
+		return "A robot with all sensors in tolerance must earn at least the lowest grade."
+	if MinigameScore.grade_name(MinigameScore.robot_score(0)) != str(MinigameScore.GRADES[MinigameScore.GRADES.size() - 1]["name"]):
+		return "A robot's score must be the lowest grade."
+	for oot: int in [1, 2, 4, 100]:
+		if MinigameScore.robot_score(oot) != MinigameScore.SKIPPED:
+			return "A robot with %d out-of-tolerance sensors must be a skip." % oot
+	if MinigameScore.robot_score(0) >= int(MinigameScore.GRADES[MinigameScore.GRADES.size() - 2]["from"]):
+		return "A player's better grades must beat a robot."
 	if not MinigameScore.counts_for("player_1", "") or MinigameScore.counts_for("player_1", "TR-1") \
 			or MinigameScore.counts_for(MinigameScore.MANAGER, ""):
 		return "counts_for must stay unchanged."
 	return _run(_check_robot_calibration_score)
 
 
-func _check_robot_calibration_score(gs: GameStateScript) -> String:
+func _ready_robot(gs: GameStateScript) -> String:
 	_built(gs)
 	var problem: String = _calibrate_all(gs)
 	if problem != "":
 		return problem
 	if gs.release_robot("TR-1") != "":
 		return "TR-1 must release."
+	_zero_robot_sensors(gs)
+	return ""
+
+
+func _zero_robot_sensors(gs: GameStateScript) -> void:
 	for id: String in SENSORS:
 		gs.get_sensor(id).error = 0.0
-	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-1")
-	if record.get("refused", false) or record.get("grade", "") != "Good":
-		return "A robot calibration with in-tolerance sensors must record Good grade: %s" % [record]
-	if gs.farm_dict_problem(gs.farm_to_dict()) != "":
-		return "A robot calibration with Good grade must validate: %s" % gs.farm_dict_problem(gs.farm_to_dict())
-	var bad_sensor: DriftingSensor = gs.get_sensor(SENSORS[0])
-	bad_sensor.error = bad_sensor.mpe * 1.5
-	var degraded: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-1")
-	if degraded.get("refused", false) or degraded.has("grade"):
-		return "A robot calibration with an OOT sensor drops below Good and carries no grade: %s" % [degraded]
+
+
+## The as-left of the instrument's next calibration, from the same random state.
+func _as_left(gs: GameStateScript, rng_state: int, robot_id: String) -> Variant:
+	var sensor: DriftingSensor = gs.get_sensor(gs.STEERING_ID)
+	sensor.error = 0.0
+	sensor._rng.state = rng_state
+	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, robot_id)
+	if record.get("refused", false):
+		return null
+	return record
+
+
+func _check_robot_calibration_score(gs: GameStateScript) -> String:
+	var problem: String = _ready_robot(gs)
+	if problem != "":
+		return problem
+	var sensor: DriftingSensor = gs.get_sensor(gs.STEERING_ID)
+	var rng_state: int = sensor._rng.state
+	# A skip (a player who played nothing) is the baseline.
+	var skipped: Variant = _as_left(gs, rng_state, "")
+	var good: Variant = _as_left(gs, rng_state, "TR-1")
+	if skipped == null or good == null:
+		return "Both calibrations must go ahead: %s / %s" % [skipped, good]
+	var lowest: Dictionary = MinigameScore.GRADES[MinigameScore.GRADES.size() - 1]
+	if good.get("grade", "") != lowest["name"] or skipped.has("grade"):
+		return "A robot with sensors in tolerance records the lowest grade, a skip none: %s / %s" % [good, skipped]
+	if absf(float(skipped["as_left"])) <= 0.0:
+		return "The test needs an instrument with an as-left residual."
+	if not is_equal_approx(absf(float(good["as_left"])), absf(float(skipped["as_left"])) * float(lowest["residual"])):
+		return "The robot's residual must be the grade's share of a skip's: %s vs %s" % [good["as_left"], skipped["as_left"]]
+	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED \
+			or not is_equal_approx(sensor.next_operator_scale, 1.0):
+		return "The next_* fields must be neutral after the call."
+	# The next player calibration is a plain skip: nothing leaked.
+	var after: Variant = _as_left(gs, rng_state, "")
+	if after == null or not is_equal_approx(float(after["as_left"]), float(skipped["as_left"])) or after.has("grade"):
+		return "The next calibration must be unchanged by the robot's: %s" % [after]
+	# A player's armed factor is not the robot's.
+	MinigameScore.arm(gs, gs.STEERING_ID, 100)
+	var armed: Variant = _as_left(gs, rng_state, "TR-1")
+	if armed == null or not is_equal_approx(float(armed["as_left"]), float(good["as_left"])) or armed["grade"] != lowest["name"]:
+		return "A robot ignores a player's armed score: %s" % [armed]
+	if not is_equal_approx(sensor.next_residual_scale, 1.0):
+		return "A robot calibration leaves next_residual_scale neutral."
+	# The grade survives a save and a load.
+	var data: Dictionary = gs.farm_to_dict()
+	if gs.farm_dict_problem(data) != "":
+		return "The farm must validate: %s" % gs.farm_dict_problem(data)
+	var loaded: String = gs.farm_from_dict(data)
+	if loaded != "":
+		return "The farm must load: %s" % loaded
+	var kept: Dictionary = gs.last_cal_records.get(gs.STEERING_ID, {})
+	var found: bool = false
+	for row: Dictionary in gs.cal_log:
+		if row.get("performed_by", "") == "TR-1" and row.get("grade", "") == lowest["name"]:
+			found = true
+	if not found:
+		return "A robot row's grade must survive farm_to_dict and load (last row %s)." % [kept]
+	return ""
+
+
+func test_robot_out_of_tolerance_is_a_skip() -> String:
+	return _run(_check_robot_oot)
+
+
+func _check_robot_oot(gs: GameStateScript) -> String:
+	var problem: String = _ready_robot(gs)
+	if problem != "":
+		return problem
+	var sensor: DriftingSensor = gs.get_sensor(gs.STEERING_ID)
+	var rng_state: int = sensor._rng.state
+	var bad: DriftingSensor = gs.get_sensor(SENSORS[0])
+	bad.error = bad.mpe * 1.5
+	var skipped: Variant = _as_left(gs, rng_state, "")
+	var robot: Variant = _as_left(gs, rng_state, "TR-1")
+	if skipped == null or robot == null:
+		return "Both calibrations must go ahead: %s / %s" % [skipped, robot]
+	if robot.has("grade") or MinigameScore.is_graded(MinigameScore.robot_score(1)):
+		return "A robot with an out-of-tolerance sensor carries no grade: %s" % [robot]
+	if not is_equal_approx(float(robot["as_left"]), float(skipped["as_left"])):
+		return "A degraded robot must equal a skip, no worse: %s vs %s" % [robot["as_left"], skipped["as_left"]]
+	# The instrument being calibrated is not counted against the robot.
+	var own: Variant = _as_left_of(gs, SENSORS[0], "TR-1")
+	if own == null:
+		return "The robot's own sensor must calibrate."
+	if own.get("grade", "") == "":
+		return "The robot's own out-of-tolerance sensor must not count against it: %s" % [own]
+	return ""
+
+
+func _as_left_of(gs: GameStateScript, id: String, robot_id: String) -> Variant:
+	var sensor: DriftingSensor = gs.get_sensor(id)
+	sensor.error = sensor.mpe * 1.5
+	var record: Dictionary = gs.calibrate(id, "player_1", true, 0.0, robot_id)
+	return null if record.get("refused", false) else record
+
+
+func test_robot_grade_needs_the_residual_effect() -> String:
+	return _run(_check_robot_no_effect)
+
+
+func _check_robot_no_effect(gs: GameStateScript) -> String:
+	var problem: String = _ready_robot(gs)
+	if problem != "":
+		return problem
+	var without: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", false, 0.0, "TR-1")
+	if without.has("grade"):
+		return "No standard, no grade: %s" % [without]
+	if not gs.get_sensor(gs.STEERING_ID).next_residual_scale == 1.0:
+		return "next_residual_scale must stay neutral."
+	var unknown: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-99")
+	if unknown.has("grade"):
+		return "An unknown robot earns no grade: %s" % [unknown]
+	var standard: Dictionary = gs.calibrate(STANDARD, "player_1", true, 0.0, "TR-1")
+	if standard.has("grade"):
+		return "A robot calibrating a standard earns no grade: %s" % [standard]
+	var manager: Dictionary = gs.calibrate(gs.STEERING_ID, GameStateScript.MANAGER_ID)
+	if manager.has("grade"):
+		return "The player path is unchanged: the manager earns no grade."
+	MinigameScore.arm(gs, gs.STEERING_ID, 100)
+	var player: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1")
+	if player.get("grade", "") != MinigameScore.grade_name(100):
+		return "A player's graded try keeps its grade: %s" % [player]
+	MinigameScore.arm(gs, gs.STEERING_ID, _good_from() - 1)
+	var poor: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1")
+	if poor.has("grade"):
+		return "A player's poor try is still a skip: %s" % [poor]
 	return ""

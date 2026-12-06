@@ -2074,15 +2074,15 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	sensor.next_operator_scale = 1.0
 	if sensor.role == "standard" or robot_id != "":
 		operator_scale = 1.0
-	# The grade's score, for this calibration only, as above. A robot's bench
-	# calibration gets MinigameScore.robot_score() (Good when all of its own
-	# sensors are in tolerance, less per OOT sensor); the manager's, a skip and
-	# a poor try stay SKIPPED.
+	# The grade's score, for this calibration only, as above. Never a robot's or
+	# the manager's: a skip and a poor try stay exactly as they were. A robot's
+	# own score is set below, once the standard is known. A residual factor a
+	# player armed is taken back for a robot too: the robot's is a local.
 	var played: int = sensor.next_score
 	sensor.next_score = MinigameScore.SKIPPED
 	if robot_id != "":
-		played = MinigameScore.robot_score(robot_out_of_tolerance(robot_id).size())
-	elif not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
+		sensor.next_residual_scale = 1.0
+	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
 		played = MinigameScore.SKIPPED
 	if use_standard:
 		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "")
@@ -2099,8 +2099,15 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var stated: Dictionary = budget
 	if standard != null and operator_scale < 1.0:
 		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale, float(budget["u_robot"]))
-	if robot_id != "" and standard != null:
-		sensor.next_residual_scale = MinigameScore.residual_factor(played)
+	# A robot's bench calibration against a standard of a unit (not a standard's
+	# own, whose U goes on its certificate) takes MinigameScore.robot_score() of
+	# its other sensors: Good, or a skip. The instrument itself is not counted.
+	var robot_residual: float = 1.0
+	if robot_id != "" and standard != null and sensor.role != "standard" and robots.has(robot_id):
+		var oot: Array[String] = robot_out_of_tolerance(robot_id)
+		oot.erase(instrument_id)
+		played = MinigameScore.robot_score(oot.size())
+		robot_residual = MinigameScore.residual_factor(played)
 	var today: int = GameClock.get_day_index()
 	var on_time: bool = not sensor.is_overdue(today)
 	# Without a standard the unit is zeroed against its own idea of zero, which
@@ -2110,7 +2117,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# sensitivity (FM-3 volts into thermometer degrees Celsius, section 1.5).
 	# The Calibration skill needs a standard to work against.
 	var zeroed: Dictionary = (sensor.zero(standard.error * sensor.standard_sensitivity + _robot_cal_error(robot_id, sensor.mpe),
-			skill_factor("as_left_residual", performed_by))
+			skill_factor("as_left_residual", performed_by) * robot_residual)
 		if standard else sensor.zero(sensor.reference_offset))
 	var as_found: float = zeroed["as_found"]
 	var as_left: float = zeroed["as_left"]
@@ -2189,7 +2196,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		"suspect": false,
 	}
 	# Only a graded row has the key (Good or better), so any other row is as it was.
-	if MinigameScore.is_graded(played):
+	if played != MinigameScore.SKIPPED:
 		record["grade"] = MinigameScore.grade_name(played)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)

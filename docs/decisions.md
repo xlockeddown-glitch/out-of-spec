@@ -3,17 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
-## 2026-12-05 — Robot work scores a flat 60 (slice 167)
+## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
-- Added `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd`. A robot's bench/calibration work counts as `ROBOT_SCORE = 60` (Good grade) when all of its own sensors are in tolerance, lowered by `ROBOT_OOT_PENALTY = 15` per out-of-tolerance sensor, clamped to `[ROBOT_MIN_SCORE = 1, ROBOT_MAX_SCORE = 79]` so it always beats skipping (`SKIPPED = -1`) and stays below Fine (`80`) and Reference (`95`).
-- `GameState.calibrate()` now applies `MinigameScore.robot_score(robot_out_of_tolerance(robot_id).size())` when `robot_id != ""`: applying `residual_factor`, `xp_factor`, and setting `record["grade"]` (e.g. `"Good"`, shown on the bench via `CalBenchUI._last_record_text`) when `is_graded()` holds. `MinigameScore.counts_for()` is unchanged, so quest steps requiring a player's hand still ignore robot rows. No new saved or co-op synced fields were added; `CoopSession.PROTOCOL` stays untouched.
+- `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
+- `GameState.calibrate()` scores a robot's bench calibration only when its effect applies: a standard is used, the instrument is not itself a standard, and the robot exists. The instrument being calibrated is left out of the count. The factor is a local passed to `zero()`, never written to the sensor, and a factor a player armed is taken back, so nothing leaks into the next calibration. Otherwise the robot's row is a skip with no grade.
+- `record["grade"]` (Good) feeds the certificate grade only for a standard, which a robot never earns, so job bonuses are unchanged. The XP multiplier goes to the programming player's lab and Robotics XP. `counts_for()` is unchanged, so quest steps needing a player's hand still ignore robot rows. Only the host runs robot cards (`GameClock.advance` is host only). No new saved or co-op fields; `CoopSession.PROTOCOL` is untouched.
 
 **Decisions for Ryan**
 
-- `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade).
-- `MinigameScore.ROBOT_OOT_PENALTY = 15` [PLACEHOLDER] per out-of-tolerance robot sensor.
-- `MinigameScore.ROBOT_MIN_SCORE = 1` [PLACEHOLDER] floor (always above `SKIPPED = -1`).
-- `MinigameScore.ROBOT_MAX_SCORE = 79` [PLACEHOLDER] cap (always below Fine at `80`).
+- `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade) for a robot with all other sensors in tolerance.
 
 
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
