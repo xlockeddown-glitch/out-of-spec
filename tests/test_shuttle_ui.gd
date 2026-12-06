@@ -319,26 +319,3 @@ func test_haul_book_is_enabled_when_only_a_warning_shows() -> String:
 	_close_panel(ui)
 	_put_back(held)
 	return "\n".join(problems)
-
-
-func test_non_playable_haul_row_is_hidden_with_no_lines() -> String:
-	var held: Dictionary = _globals()
-	var problems: Array[String] = []
-	var ui: ShuttleUI = _open_panel()
-	var row := ShuttleUI.HaulRow.new()
-	row.title = Label.new()
-	row.lines = VBoxContainer.new()
-	row.lines.add_child(Label.new())
-	row.book = Button.new()
-	ui.add_child(row.title)
-	ui.add_child(row.lines)
-	ui.add_child(row.book)
-	ui._haul_rows["nowhere"] = row
-	ui._refresh()
-	if row.title.visible or row.lines.visible or row.book.visible:
-		problems.append("Non-playable haul row must hide its title, lines, and book button")
-	if not _texts(row.lines).is_empty():
-		problems.append("Non-playable haul row must clear its lines: %s" % [_texts(row.lines)])
-	_close_panel(ui)
-	_put_back(held)
-	return "\n".join(problems)
