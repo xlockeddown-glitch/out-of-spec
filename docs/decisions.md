@@ -3,6 +3,18 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Quest zone checks (slice 170)
+
+- Added the three `zones.md` §10.2 step checks (`zone_visited`, `depth_reached`, `find_in_zone`) to `QuestEngine` ([scripts/quests/quest_engine.gd](../scripts/quests/quest_engine.gd)): `CHECKS`, `data_problem()`, `check_value()`, and SP811-clean `progress_text()`.
+- Recorded per-player visits (`reached_<zone>` for all zones including `lava_tubes` and `colony_mine`), per-player deepest depths (`depth_<zone>`), and per-player finds/species (`find:<zone>:<kind_or_species>`) in `GameState.action_counts` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)), which is already saved and synced. Farm-scope steps also read existing `zones_unlocked`, `deepest_depth`, and `enclosures`; player-scope steps read only the owner's `action_counts`. `CoopSession.PROTOCOL` stays unchanged (no new saved or synced fields).
+- Added unit tests in [tests/test_quests_zone_checks.gd](../tests/test_quests_zone_checks.gd).
+
+**Decisions for Ryan**
+
+- [PLACEHOLDER] Progress text templates (`"Visit %s"` / `"Visited %s"`, `"%s: depth %s of %s"`, `"Find %s in %s"` / `"Found %s in %s"`) and `action_counts` key prefixes (`depth_`, `find:`) are placeholders until tuned or wired into `QuestLog` rows.
+- [ASSUMPTION] Existing `data/quests.json` quests that use `counter` (`reached_*`, `catch_stray`, `take_*`) were left untouched so no shipped quest behavior or save state changes.
+
+
 ## 2026-12-05 — Personal-quest phone lines once per pass (slice 163)
 
 - [ASSUMPTION] Within one `QuestEngine.update()` call (all its rounds), an identical phone line of a `"scope": "player"` quest is posted to `farm.post_phone` once: a line is skipped only when a different owner already posted it (a per-quest map of line to first owner). One owner's own repeated lines post as before. Daily asks are not deduplicated: each player is told their own ask and its end. The per-player job line stays raw. A later `update()` call (even the same day) posts its lines again. Farm-scope quests, per-player state and rewards are unchanged. `CoopSession.PROTOCOL` stays 93 with no new saved fields or commands.
