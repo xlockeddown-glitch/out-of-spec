@@ -60,6 +60,14 @@ static func dust_count(depth: int, reduced_effects: bool = false) -> int:
 	return clampi(DUST_COUNT_BY_DEPTH[idx], 0, MAX_DUST_COUNT)
 
 
+func _enter_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if not bus.is_connected(&"reduced_effects_changed", set_reduced_effects):
+		bus.connect(&"reduced_effects_changed", set_reduced_effects)
+	_apply_lamp_dim()
+	_sync_state()
+
+
 func _ready() -> void:
 	_ensure_dust()
 	_sync_state()
@@ -67,8 +75,6 @@ func _ready() -> void:
 
 ## Applies depth ambience to `headlights` and configures the local dust emitter.
 ## Swapping headlights restores the multiplier on the previous ones.
-## `reduced_effects` has no global setting to read yet (documented in decisions.md),
-## so production callers leave it false until one exists.
 func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = false) -> void:
 	if headlights != _headlights:
 		_restore_headlights()
@@ -98,6 +104,9 @@ func set_reduced_effects(enabled: bool) -> void:
 
 
 func _exit_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if bus.is_connected(&"reduced_effects_changed", set_reduced_effects):
+		bus.disconnect(&"reduced_effects_changed", set_reduced_effects)
 	_restore_headlights()
 	if _dust != null:
 		_dust.emitting = false

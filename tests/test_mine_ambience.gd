@@ -321,3 +321,100 @@ func test_nothing_in_saves_or_network_state() -> String:
 	if protocol_before != CoopSession.PROTOCOL:
 		return "CoopSession.PROTOCOL changed"
 	return ""
+
+
+func test_lamp_dim_reapplied_on_reentry() -> String:
+	var saved: Dictionary = _save_state()
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_ambience_reentry.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var expected_dim: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
+	var problem: String = ""
+
+	_root().remove_child(ambience)
+	if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Exiting tree should restore headlights to 1.0"
+	else:
+		_root().add_child(ambience)
+		if not is_equal_approx(lights.depth_dim_multiplier, expected_dim):
+			problem = "Re-entering tree did not re-apply lamp dim: got %f, expected %f" % [
+				lights.depth_dim_multiplier, expected_dim]
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+
+	if problem == "":
+		var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+		var day: int = GameClock.get_day_index()
+		GameState.world_seed = SEED
+		GameState.rover_zone = MineDepth.ZONE
+		GameState.rover_lent = true
+		GameState.rover_lights = true
+		GameState.rover_depth = MineDepth.MAX_DEPTH
+		ZoneDepth.local_zone = MineDepth.ZONE
+		ZoneDepth.local_depth = MineDepth.MAX_DEPTH
+		ZoneDepth.local_layout = MineDepth.layout(SEED, MineDepth.MAX_DEPTH, day)
+		for pass_idx: int in 2:
+			var scene: ColonyMine = packed.instantiate() as ColonyMine
+			_root().add_child(scene)
+			var hl: RoverLights = scene.get_node("WorldView/WorldViewport/World/Rover/Headlights") as RoverLights
+			if not is_equal_approx(hl.depth_dim_multiplier, expected_dim):
+				problem = "ColonyMine entry %d did not apply lamp dim: got %f, expected %f" % [
+					pass_idx + 1, hl.depth_dim_multiplier, expected_dim]
+			_free(scene)
+			if problem != "":
+				break
+
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
+	_restore_state(saved)
+	return problem
+
+
+func test_game_settings_reduced_effects_applies_to_colony_mine() -> String:
+	var saved: Dictionary = _save_state()
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_ambience_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	GameSettings.set_reduced_effects(true)
+
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var day: int = GameClock.get_day_index()
+	GameState.world_seed = SEED
+	GameState.rover_zone = MineDepth.ZONE
+	GameState.rover_lent = true
+	GameState.rover_lights = true
+	GameState.rover_depth = MineDepth.MAX_DEPTH
+	ZoneDepth.local_zone = MineDepth.ZONE
+	ZoneDepth.local_depth = MineDepth.MAX_DEPTH
+	ZoneDepth.local_layout = MineDepth.layout(SEED, MineDepth.MAX_DEPTH, day)
+	var scene: ColonyMine = packed.instantiate() as ColonyMine
+	_root().add_child(scene)
+
+	var world: Node3D = scene.get_node("WorldView/WorldViewport/World") as Node3D
+	var dust: CPUParticles3D = world.get_node("MineAmbience/DustMotes") as CPUParticles3D
+	var problem: String = ""
+	if dust.emitting:
+		problem = "DustMotes should not emit on entry when GameSettings.reduced_effects is true"
+	else:
+		GameSettings.set_reduced_effects(false)
+		if not dust.emitting:
+			problem = "DustMotes did not start emitting when GameSettings.reduced_effects changed to false"
+		else:
+			GameSettings.set_reduced_effects(true)
+			if dust.emitting:
+				problem = "DustMotes did not stop emitting when GameSettings.reduced_effects changed to true"
+
+	_free(scene)
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
+	_restore_state(saved)
+	return problem

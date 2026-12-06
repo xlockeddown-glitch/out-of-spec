@@ -9,6 +9,7 @@ extends Control
 var _title: Label
 var _text: Label
 var _note: Label
+var _reduced_effects_button: CheckButton
 var _resume_button: Button
 var _quit_button: Button
 var _glyph: Label
@@ -60,6 +61,13 @@ func _ready() -> void:
 	body.add_child(_text)
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 20)
 	body.add_child(_note)
+	_reduced_effects_button = CheckButton.new()
+	_reduced_effects_button.name = "ReducedEffectsButton"
+	_reduced_effects_button.text = "Reduced effects"
+	_reduced_effects_button.add_theme_font_size_override(&"font_size", 18)
+	_reduced_effects_button.button_pressed = GameSettings.reduced_effects()
+	_reduced_effects_button.toggled.connect(GameSettings.set_reduced_effects)
+	body.add_child(_reduced_effects_button)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_resume_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
@@ -110,6 +118,8 @@ func open() -> void:
 		_blocked_before = RoverController.input_blocked
 	_armed = false
 	_note.text = ""
+	if _reduced_effects_button != null:
+		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
 	var alone: bool = is_alone()
 	_apply(alone)
 	_text.text = _body(alone)

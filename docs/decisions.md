@@ -3,6 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — Zone ambience fixes: mine lamp re-entry, reduced effects setting, aquifer parenting (slice 195)
+
+- **Mine lamp dim on re-entry:** `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) now defines `_enter_tree()` to re-apply `_apply_lamp_dim()` and `_sync_state()` when re-entering the scene tree after `_exit_tree()` restored `Headlights.depth_dim_multiplier` to `1.0`. `ColonyMine._build_zone()` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)) continues to call `apply(...)` on scene entry/rebuild.
+- **Local `Reduced effects` setting:** Added `GameSettings` ([scripts/game_settings.gd](../scripts/game_settings.gd)), a local-only `ConfigFile` (`user://settings.cfg`, never in `SaveGame` or `CoopSession`) with `reduced_effects()` / `set_reduced_effects(enabled)` and a `bus().reduced_effects_changed` signal. Added a `"Reduced effects"` `CheckButton` (`ReducedEffectsButton`) to `PauseUI` ([scripts/ui/pause_ui.gd](../scripts/ui/pause_ui.gd)). Wired `ColonyMine`, `MineAmbience`, `FloodedAquifer` ([scripts/world/flooded_aquifer.gd](../scripts/world/flooded_aquifer.gd)), and `AquiferAmbience` ([scripts/world/aquifer_ambience.gd](../scripts/world/aquifer_ambience.gd)) to read `GameSettings.reduced_effects()` on entry and react live when toggled.
+- **Aquifer ambience parenting:** Verified `FloodedAquifer._build_ambience()` already parents `AquiferAmbience` beside `_rover` (`_rover.get_parent().add_child(_ambience)` inside `WorldView/WorldViewport/World`), so it follows the camera focus and is freed with the zone; strengthened the scene test assertion.
+- **Protocol & saves:** `CoopSession.PROTOCOL` and `SaveGame` are unchanged (all ambience and settings remain local-only).
+- **Tests:** Added re-entry, `GameSettings` persistence, and live toggle scene tests in [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd) and [tests/test_aquifer_ambience.gd](../tests/test_aquifer_ambience.gd). (Headless no-shell run: `gh pr view`, `check.sh`, and `git commit` were not executed.)
+
+
 ## 2026-12-06 — Disarm next_residual_scale on calibrate() refusal (slice 194)
 
 - Fixed the slice 168 gap in `GameState.calibrate()` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)): `next_operator_scale` and `next_score` are already taken at function entry, and `next_residual_scale` is taken back there for a robot or the manager, but a refused calibration (the only return between entry and the zeroing, which consumes the factor itself) left a player's armed Set the Zero factor in place. The refusal branch now resets `sensor.next_residual_scale` to `1.0`, so direct `calibrate()` callers match `FarmCommands.execute()`. An unknown instrument returns before anything is armed.

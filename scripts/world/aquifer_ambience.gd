@@ -59,6 +59,22 @@ static func drips_enabled(depth_level: int, is_reduced_effects: bool) -> bool:
 	return not is_reduced_effects and strength_at_depth(depth_level) > 0.0
 
 
+func _enter_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if not bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
+		bus.connect(&"reduced_effects_changed", _on_reduced_effects_changed)
+
+
+func _exit_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
+		bus.disconnect(&"reduced_effects_changed", _on_reduced_effects_changed)
+
+
+func _on_reduced_effects_changed(enabled: bool) -> void:
+	reduced_effects = enabled
+
+
 func _ready() -> void:
 	_build_drips()
 	_build_audio()

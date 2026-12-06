@@ -227,6 +227,8 @@ func test_zone_builds_exactly_one_ambience_and_a_rebuild_does_not_stack() -> Str
 	var found: Array[Node] = zone.find_children("AquiferAmbience", "", true, false)
 	if found.size() != 1:
 		problem = "Expected exactly one AquiferAmbience after build, got %d" % found.size()
+	elif (found[0] as Node).get_parent() != zone._rover.get_parent():
+		problem = "AquiferAmbience should be parented beside the rover, not under %s" % (found[0] as Node).get_parent().name
 	elif (found[0] as AquiferAmbience).depth != zone._built_depth:
 		problem = "AquiferAmbience.depth should equal _built_depth"
 	elif (found[0] as AquiferAmbience).target != null:
@@ -242,6 +244,78 @@ func test_zone_builds_exactly_one_ambience_and_a_rebuild_does_not_stack() -> Str
 	zone.free()
 	if problem == "" and is_instance_valid(ambience):
 		problem = "AquiferAmbience should be freed with the zone"
+	GameState.rover_zone = str(held["zone"])
+	GameState.rover_depth = int(held["depth"])
+	GameState.rover_lent = bool(held["lent"])
+	GameState.rover_transforms = (held["tf"] as Dictionary).duplicate(true)
+	GameState.world_seed = int(held["seed"])
+	ZoneDepth.local_zone = str(held["local_zone"])
+	ZoneDepth.local_depth = int(held["local_depth"])
+	ZoneDepth.local_layout = (held["layout"] as Dictionary).duplicate(true)
+	ZoneDepth.arrive_at = held["arrive_at"] as Transform3D
+	ZoneDepth.arrive_pending = bool(held["arrive_pending"])
+	return problem
+
+
+func test_game_settings_reduced_effects_applies_to_flooded_aquifer() -> String:
+	var held: Dictionary = {
+		"zone": GameState.rover_zone, "depth": GameState.rover_depth,
+		"lent": GameState.rover_lent, "tf": GameState.rover_transforms.duplicate(true),
+		"seed": GameState.world_seed, "local_zone": ZoneDepth.local_zone,
+		"local_depth": ZoneDepth.local_depth, "layout": ZoneDepth.local_layout.duplicate(true),
+		"arrive_at": ZoneDepth.arrive_at, "arrive_pending": ZoneDepth.arrive_pending,
+	}
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_aquifer_ambience_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+
+	GameSettings.set_reduced_effects(true)
+	GameSettings.reset()
+	var problem: String = ""
+	if not GameSettings.reduced_effects():
+		problem = "GameSettings.reduced_effects did not persist across reset()"
+
+	if problem == "":
+		var day: int = GameClock.get_day_index()
+		GameState.world_seed = 424242
+		GameState.rover_zone = AquiferDepth.ZONE
+		GameState.rover_depth = 2
+		GameState.rover_lent = true
+		GameState.rover_transforms.erase(GameState.TUNNEL_ROVER)
+		ZoneDepth.local_zone = AquiferDepth.ZONE
+		ZoneDepth.local_depth = 2
+		ZoneDepth.local_layout = AquiferDepth.layout(GameState.world_seed, 2, day)
+		var zone: FloodedAquifer = (load("res://scenes/flooded_aquifer.tscn") as PackedScene).instantiate() as FloodedAquifer
+		_root().add_child(zone)
+		var ambience: AquiferAmbience = zone._ambience
+		var drips: CPUParticles3D = ambience.get_node("Drips") as CPUParticles3D
+		if not ambience.reduced_effects or drips.emitting:
+			problem = "FloodedAquifer should disable drips on entry when GameSettings.reduced_effects is true"
+		else:
+			var pause := PauseUI.new()
+			_root().add_child(pause)
+			var toggle: CheckButton = pause.find_child("ReducedEffectsButton", true, false) as CheckButton
+			if toggle == null or not toggle.button_pressed:
+				problem = "PauseUI missing ReducedEffectsButton reflecting GameSettings.reduced_effects"
+			else:
+				toggle.button_pressed = false
+				if GameSettings.reduced_effects() or not drips.emitting:
+					problem = "Toggling PauseUI ReducedEffectsButton off did not enable drips live"
+				else:
+					toggle.button_pressed = true
+					if not GameSettings.reduced_effects() or drips.emitting:
+						problem = "Toggling PauseUI ReducedEffectsButton on did not disable drips live"
+			if pause.get_parent() != null:
+				pause.get_parent().remove_child(pause)
+			pause.free()
+		if zone.get_parent() != null:
+			zone.get_parent().remove_child(zone)
+		zone.free()
+
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
 	GameState.rover_zone = str(held["zone"])
 	GameState.rover_depth = int(held["depth"])
 	GameState.rover_lent = bool(held["lent"])
