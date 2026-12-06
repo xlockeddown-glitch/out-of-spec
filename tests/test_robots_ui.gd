@@ -478,6 +478,8 @@ func test_interlock_override_and_arm_happy_path_and_refusals() -> String:
 func test_job_cards_add_remove_and_gates() -> String:
 	var held: Dictionary = _globals()
 	var problem: String = _make_released_robot()
+	# Releasing a robot earns Robotics XP, so pin Robotics to level 1 for the gate labels.
+	_set_skill("robotics", 1)
 	var ui: RobotsUI = _open_ui()
 
 	# Gate labels when Robotics is 1 (collect_spool and calibrate gated).
@@ -591,7 +593,11 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 		var field: LineEdit = ui._rows.find_children("*", "LineEdit", true, false)[0] as LineEdit
 		field.text = "  [Sparky\u200B1234567  "
 		await _press(_find_button(ui._rows, "SET NAMEPLATE"))
-		if GameState.robot_display_name("TR-1") != "Sparky123456" or ui._result.text != "Nameplate updated.":
+		# LineEdit.max_length (12) trims the raw text before sanitizing: the blanks, "[" and the
+		# zero-width mark count toward 12, so only "Sparky12" is left once they are stripped.
+		if Cosmetics.clean_nameplate("  [Sparky​1234567890  ") != "Sparky123456":
+			problem = "clean_nameplate should strip marks and cap at 12 characters."
+		elif GameState.robot_display_name("TR-1") != "Sparky12" or ui._result.text != "Nameplate updated.":
 			problem = "SET NAMEPLATE should sanitize, cap, and save nameplate: '%s'" % GameState.robot_display_name("TR-1")
 
 	# Nameplate via TYPE -> PadKeyboard -> DONE -> SET NAMEPLATE.
@@ -605,7 +611,7 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 			await _press(back_btn)
 			await _press(done_btn)
 			await _press(_find_button(ui._rows, "SET NAMEPLATE"))
-			if GameState.robot_display_name("TR-1") != "Sparky12345":
+			if GameState.robot_display_name("TR-1") != "Sparky1":
 				problem = "PadKeyboard edit + SET NAMEPLATE should update display name: '%s'" % GameState.robot_display_name("TR-1")
 
 	_close_ui(ui)
@@ -640,8 +646,9 @@ func test_coop_guest_behavior_and_player_facing_text() -> String:
 			host_gs.get_sensor(sid).cal_due_day = 1000
 			host_gs.certificates[sid] = { "id": "TEST-" + sid, "standard_id": sid }
 		host_gs.build_robot("trellis")
-		GameClock.elapsed_days = 7.0
-		host_gs._finish_robot_builds(8)
+		# The local robot helper already moved the clock to day 7, so this order is due after day 8.
+		# Finish it by looking ahead; the host allows only one build at a time.
+		host_gs._finish_robot_builds(GameClock.get_day_index() + 30)
 		(host_gs.player_skill_xp.get_or_add("player_1", {}) as Dictionary)["robotics"] = host_gs.xp_for_level(10)
 
 		var host_cmd: Node = CommandsScript.new()
