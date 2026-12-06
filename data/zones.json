@@ -161,7 +161,7 @@
       "hub_scene": "res://scenes/valles_marineris.tscn",
       "entrance": "A long drive east along the canyon road.",
       "tarantula_hook": "",
-      "notes": "Sketched only; no story beat above level 60."
+      "notes": "Built in slices 30 and 122: banded canyon floor with talus shelter, 4 depths (1-2 slice 30, 3-4 slice 122), wind and thin air [PLACEHOLDER]; no story beat above level 60."
     },
     {
       "id": "olympus_caves",
@@ -212,9 +212,9 @@
       "hazards": ["vacuum", "drift", "debris"],
       "finds": ["metal_samples", "tarantulas"],
       "hub_scene": "res://scenes/belt_hub.tscn",
-      "entrance": "A long haul from the pad terminal (belt_and_outer_moons.md section 3): the belt hub, a dock, a board, a camp and the return console. Nothing past the hub yet.",
+      "entrance": "A long haul from the pad terminal (belt_and_outer_moons.md section 3): the belt hub (slice 49) with a dock, board, camp, recovery console, shop, spider can, and weighing bench; a claim hatch leads to 6 seeded depths (slices 51 and 55).",
       "tarantula_hook": "A spider farm in a tin can [ASSUMPTION].",
-      "notes": "Sketched only."
+      "notes": "Built in slices 49 to 55. Free-float claims (6 depths, tether station at depth 3, deep gate at lab level 78 [PLACEHOLDER]), suit air, debris passes, floating ore, outpost gear, inertial balance, and the sealed tin-can spider farm [ASSUMPTION]."
     },
     {
       "id": "outer_moons",
@@ -224,9 +224,9 @@
       "hazards": ["radiation", "cold", "long_trip"],
       "finds": ["tarantulas", "lost_standards"],
       "hub_scene": "res://scenes/moon_hub.tscn",
-      "entrance": "Frostline Base, the expedition hub (slice 56); depths 1 to 4 sit below it (slice 58), 5 and 6 are not built yet.",
+      "entrance": "A long haul from the pad terminal to Frostline Base, the expedition hub (slice 56), with its dock, board, camp, recovery console, shop, and shielded shelter; a hatch leads down through 6 seeded ice depths (slices 58 and 59).",
       "tarantula_hook": "A prestige tarantula [PLACEHOLDER].",
-      "notes": "Hub built (slice 56); depths sketched only; Europa and Ganymede style ice."
+      "notes": "Built in slices 56 to 60. Europa and Ganymede style ice with 6 depths (lift at depth 3, deep gate at lab level 94 [PLACEHOLDER], sealed ocean window and prestige finds at depth 6), radiation dose falling with depth, cold, slick ice, and repeatable dose and core quests [PLACEHOLDER]."
     }
   ]
 }
