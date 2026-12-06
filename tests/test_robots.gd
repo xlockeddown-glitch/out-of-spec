@@ -486,9 +486,11 @@ func _check_robot_no_effect(gs: GameStateScript) -> String:
 	# refused call is reported (and the case would need another route).
 	if unknown.get("refused", false) or unknown.has("grade"):
 		return "An unknown robot earns no grade and must not be refused: %s" % [unknown]
+	# A standard is calibrated only at OIRM (the bench refuses it), so the
+	# robot-on-a-standard guard in calibrate() cannot be reached from here.
 	var standard: Dictionary = gs.calibrate(STANDARD, "player_1", true, 0.0, "TR-1")
-	if standard.get("refused", false) or standard.has("grade"):
-		return "A robot calibrating a standard earns no grade: %s" % [standard]
+	if standard.has("grade"):
+		return "A robot calibrating a standard earns no grade (refused or not): %s" % [standard]
 	MinigameScore.arm(gs, gs.STEERING_ID, 100)
 	var manager: Dictionary = gs.calibrate(gs.STEERING_ID, GameStateScript.MANAGER_ID)
 	if not is_equal_approx(gs.get_sensor(gs.STEERING_ID).next_residual_scale, 1.0):
