@@ -473,6 +473,22 @@ func test_a_guest_sees_the_same_gates_as_the_host() -> String:
 	return problem
 
 
+func test_polar_caps_deep_halls_open_at_level_66() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var row: Dictionary = DataManager.get_record(&"skills", StringName(PolarDepth.DEEP_GATE), "lab_gates")
+	_at_level(gs, 65)
+	var early: String = gs.polar_deep_problem()
+	var first: String = gs.polar_depth_problem(1)
+	_at_level(gs, 66)
+	var open: String = gs.polar_depth_problem(3)
+	gs.free()
+	if not row.get("built", false) or row.get("level") != 66:
+		return "The Polar Caps deep halls need a built row at level 66."
+	if not early.contains("needs lab level 66") or first != "" or open != "":
+		return "The Polar Caps deep gate should open at 66 and leave depth 1 open."
+	return ""
+
+
 func test_built_zone_rows_match_code_levels_and_only_unbuilt_remain() -> String:
 	var gs: GameStateScript = _state()
 	var problem: String = ""

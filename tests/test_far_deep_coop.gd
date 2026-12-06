@@ -51,6 +51,35 @@ func test_ice_depth_two_level_gate_applies_to_host_and_guest() -> String:
 	return _finish("")
 
 
+func test_polar_deep_gate_applies_to_a_guest_at_the_hatch() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	if not _got(guest, "joined"):
+		return _finish("The guest could not join the Polar Caps farm.")
+	var gs: GameStateScript = host.commands.state
+	var gid: String = guest.commands.state.local_player_id
+	_at_depth(gs, PolarDepth.ZONE, 1, ZoneDepth.descent_position(1))
+	gs.player_places[gid] = [PolarDepth.ZONE, 1]
+	gs.lab_xp = gs.xp_for_level(65)
+	var shut: String = gs.polar_deep_problem()
+	var epoch: int = gs.rover_epoch
+	var reply: String = _guest_command(guest, &"change_depth", [2])
+	if shut.is_empty() or reply != shut or gs.rover_depth != 1 or gs.rover_epoch != epoch:
+		return _finish("The guest got '%s' at the closed Polar Caps hatch." % reply)
+	# Presence uses the live session roster, so supply the loopback host's roster for this report.
+	var held_players: Array[String] = CoopSession.players
+	CoopSession.players = host.players.duplicate()
+	var foot_reply: String = _guest_command(guest, &"report_place", [PolarDepth.ZONE, 2])
+	CoopSession.players = held_players
+	if foot_reply != shut or gs.depth_of(gid) != 1:
+		return _finish("The guest reporting depth 2 on foot got '%s'." % foot_reply)
+	gs.lab_xp = gs.xp_for_level(66)
+	reply = _guest_command(guest, &"change_depth", [2])
+	if reply != "" or gs.rover_depth != 2:
+		return _finish("The guest got '%s' at the open Polar Caps hatch." % reply)
+	return _finish("")
+
+
 func _guest_descent(zone: String, from_depth: int, hatch: Vector3) -> String:
 	var host: Node = _host()
 	var guest: Node = _guest(host)
@@ -133,7 +162,8 @@ func _late_join(zone: String, depth: int) -> String:
 	var gs: GameStateScript = host.commands.state
 	gs.set_world_seed(SEED)
 	gs.zones_unlocked.append(zone)
-	gs.lab_xp = gs.xp_for_level(gs.lab_gate_level(IceDepth.DEEP_GATE))
+	var gate: String = PolarDepth.DEEP_GATE if zone == PolarDepth.ZONE else IceDepth.DEEP_GATE
+	gs.lab_xp = gs.xp_for_level(gs.lab_gate_level(gate))
 	gs.deepest_depth[zone] = depth
 	gs.rover_in_tunnels = true
 	_at_depth(gs, zone, depth, ZoneDepth.ascent_position() + Vector3(0.25, 0.0, 0.5))
@@ -175,6 +205,11 @@ func _check_snapshot(host: GameStateScript, guest: GameStateScript, zone: String
 		return "The late guest lost the unlock or depth record for %s." % zone
 	if zone == IceDepth.ZONE:
 		return _check_ice_layout(host, guest, day)
+	if zone == PolarDepth.ZONE:
+		var ours: Dictionary = PolarDepth.layout(host.world_seed, depth, day)
+		var theirs: Dictionary = PolarDepth.layout(guest.world_seed, guest.rover_depth, GameClock.get_day_index())
+		if ours.is_empty() or ours != theirs:
+			return "The late guest got a different Polar Caps layout."
 	return ""
 
 
@@ -198,8 +233,8 @@ func test_late_guest_gets_ice_depth_two_rover_and_wide_caverns() -> String:
 	return _late_join(IceDepth.ZONE, IceDepth.DEEP_DEPTH)
 
 
-func test_late_guest_gets_polar_caps_depth_one_and_rover_pose() -> String:
-	return _late_join(PolarDepth.ZONE, 1)
+func test_late_guest_gets_polar_caps_depth_three_and_rover_pose() -> String:
+	return _late_join(PolarDepth.ZONE, 3)
 
 
 func test_late_guest_gets_valles_depth_two_and_rover_pose() -> String:

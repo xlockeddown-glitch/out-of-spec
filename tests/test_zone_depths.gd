@@ -105,7 +105,7 @@ func test_every_depth_is_joined_up_with_reachable_finds_off_the_start() -> Strin
 					return "Depth %d day %d: %s is not that depth's id." % [depth, day, find["id"]]
 				if ZoneDepth.has_way_down(depth) and cell in [ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i(0, 1)]:
 					return "Depth %d day %d: a find sits under the hatch." % [depth, day]
-				if ZoneDepth.is_lift_depth(depth) and cell in [ZoneDepth.LIFT_CELL, ZoneDepth.LIFT_CELL + Vector2i(0, 1)]:
+				if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and cell in [ZoneDepth.LIFT_CELL, ZoneDepth.LIFT_CELL + Vector2i(0, 1)]:
 					return "Depth %d day %d: a find sits under the lift." % [depth, day]
 				cells.append(cell)
 				ids.append(str(find["id"]))
@@ -113,7 +113,7 @@ func test_every_depth_is_joined_up_with_reachable_finds_off_the_start() -> Strin
 				return "Depth %d day %d has %d finds." % [depth, day, ids.size()]
 			if ZoneDepth.has_way_down(depth) and not ZoneDepth.hatch_cell(depth) in reach:
 				return "Depth %d day %d: the way down is not reachable." % [depth, day]
-			if ZoneDepth.is_lift_depth(depth) and not ZoneDepth.LIFT_CELL in reach:
+			if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and not ZoneDepth.LIFT_CELL in reach:
 				return "Depth %d day %d: the lift is not reachable." % [depth, day]
 			if not ZoneDepth.UP_CELL in reach:
 				return "Depth %d day %d: the way up is not reachable." % [depth, day]
@@ -328,8 +328,8 @@ func test_a_repaired_lift_and_the_deepest_depth_are_saved_and_checked() -> Strin
 		junk["deepest_depth"] = bad
 		if gs.farm_dict_problem(junk) == "":
 			problems.append("A bad deepest_depth was accepted: %s" % [bad])
-	if CoopSession.PROTOCOL != 93:
-		problems.append("The protocol is %d, not 93." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 94:
+		problems.append("The protocol is %d, not 94." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()

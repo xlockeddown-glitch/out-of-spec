@@ -1,5 +1,5 @@
 extends "res://tests/coop_net.gd"
-## Polar Caps (docs/design/zones.md section 11, slice 44): the spiral hub, one depth of layered ice
+## Polar Caps (docs/design/zones.md section 11, slices 44 and 121): the spiral hub, three depths of layered ice
 ## from the seed, cold on the shared exposure clock, the white-out, the old-climate ice cores, the
 ## long first drive and the co-op rules. Every number is a [PLACEHOLDER].
 
@@ -33,11 +33,12 @@ func _inside(gs: GameStateScript) -> String:
 	return gs.move_rover_polar(true, HOST)
 
 
-## The host's rover on depth 1 at a find of `data`, the host there.
+## The host and rover at a find in this layout.
 func _at_find(gs: GameStateScript, data: Dictionary, find: Dictionary) -> void:
-	gs.rover_depth = 1
+	var depth: int = int(data["depth"])
+	gs.rover_depth = depth
 	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
-	gs.player_places[HOST] = [ZONE, 1]
+	gs.player_places[HOST] = [ZONE, depth]
 
 
 ## The first day, from a seed and a day count, that has a white-out spell.
@@ -98,7 +99,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_polar" in FarmCommands.ACTIONS:
 		return "move_rover_polar is not a farm command."
-	return "" if SessionScript.PROTOCOL == 93 else "The protocol is %d, not 93." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 94 else "The protocol is %d, not 94." % SessionScript.PROTOCOL
 
 
 func test_the_hub_spiral_is_one_connected_floor_with_the_stem_the_sign_and_the_rack() -> String:
@@ -138,23 +139,140 @@ func test_depth_is_the_same_for_the_same_seed_and_day_and_differs_by_day() -> St
 	return ""
 
 
-func test_every_find_and_the_start_are_reachable_every_day() -> String:
-	for day: int in range(1, 61):
-		var today: Dictionary = PolarDepth.layout(SEED, 1, day)
-		var reach: Array[Vector2i] = ZoneDepth.reachable(today["grid"], ZoneDepth.START_CELL)
-		if not (today["start"] as Vector2i) in reach or not ZoneDepth.HATCH_CELL in reach:
-			return "Day %d: the start or the way up is cut off." % day
-		for find: Dictionary in today["finds"]:
-			if not find["cell"] in reach:
-				return "Day %d: find %s at %s is cut off." % [day, find["id"], find["cell"]]
-			if not str(find["kind"]) in PolarDepth.KINDS:
-				return "Day %d: find %s has kind %s." % [day, find["id"], find["kind"]]
-		var floor_cells: int = 0
-		for line: String in today["grid"]:
-			floor_cells += line.count(".")
-		if reach.size() != floor_cells:
-			return "Day %d: only %d of %d floor cells reach the start (a hall is sealed)." % [day, reach.size(), floor_cells]
+func test_depth_one_matches_the_original_layout_and_finds() -> String:
+	var layout: Dictionary = PolarDepth.layout(SEED, 1, 5)
+	var signature: int = 0
+	for row: String in layout["grid"]:
+		for tile: int in row.to_ascii_buffer():
+			signature = ZoneDepth.mix(signature, tile)
+	if signature != 2121099346:
+		return "Depth 1's original grid changed."
+	var cells: Array[Vector2i] = [Vector2i(9, 7), Vector2i(5, 7), Vector2i(14, 10), Vector2i(22, 10), Vector2i(5, 1), Vector2i(15, 2)]
+	var kinds: Array[String] = ["core", "core", "dust", "dust", "dust", "core"]
+	var finds: Array = layout["finds"]
+	if finds.size() != cells.size():
+		return "Depth 1's original find count changed."
+	for index: int in cells.size():
+		var expected: Dictionary = { "id": "d1_f%d" % index, "kind": kinds[index], "cell": cells[index], "room": index >> 1 }
+		if finds[index] != expected:
+			return "Depth 1's original find %d changed." % index
 	return ""
+
+
+func test_all_three_layouts_are_connected_and_open_up_with_depth() -> String:
+	if PolarDepth.MAX_DEPTH != 3 or not PolarDepth.layout(SEED, 4, 1).is_empty():
+		return "Polar Caps should have exactly three depths."
+	for day: int in range(1, 61):
+		var previous_floor: int = 0
+		for depth: int in range(1, 4):
+			var today: Dictionary = PolarDepth.layout(SEED, depth, day)
+			if today.is_empty() or var_to_bytes(today) != var_to_bytes(PolarDepth.layout(SEED, depth, day)):
+				return "Depth %d day %d is missing or differs for the same seed." % [depth, day]
+			var reach: Array[Vector2i] = ZoneDepth.reachable(today["grid"], ZoneDepth.START_CELL)
+			for cell: Vector2i in [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i.DOWN]:
+				if not cell in reach:
+					return "Depth %d day %d cuts off %s." % [depth, day, cell]
+			var finds: Array = today["finds"]
+			if finds.size() != PolarDepth.find_count():
+				return "Depth %d day %d has the wrong number of finds." % [depth, day]
+			for find: Dictionary in finds:
+				if not find["cell"] in reach or not str(find["kind"]) in PolarDepth.KINDS:
+					return "Depth %d day %d has a cut-off or unknown find: %s." % [depth, day, find]
+			var floor_cells: int = 0
+			for line: String in today["grid"]:
+				floor_cells += line.count(".")
+			if reach.size() != floor_cells or floor_cells <= previous_floor:
+				return "Depth %d day %d has a blocked hall or less open floor." % [depth, day]
+			previous_floor = floor_cells
+	return ""
+
+
+func test_deeper_finds_pay_more_and_only_depths_one_and_two_have_hatches() -> String:
+	for depth: int in [1, 2, 3]:
+		if PolarDepth.has_way_down(depth) != (depth < 3):
+			return "Depth %d has the wrong hatch status." % depth
+	for kind: String in PolarDepth.KINDS:
+		for depth: int in [2, 3]:
+			var pay: Dictionary = PolarDepth.reward(kind, depth)
+			var previous: Dictionary = PolarDepth.reward(kind, depth - 1)
+			for currency: String in previous:
+				if int(pay.get(currency, 0)) <= int(previous[currency]):
+					return "%s did not pay more %s at depth %d." % [kind, currency, depth]
+	return ""
+
+
+func test_the_host_gates_depth_three_finds_and_pays_the_depth_reward() -> String:
+	return _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		var entered: String = _inside(gs)
+		if entered != "":
+			gs.free()
+			return entered
+		var day: int = GameClock.get_day_index()
+		var depth: int = 3
+		var data: Dictionary = PolarDepth.layout(SEED, depth, day)
+		var find: Dictionary = {}
+		for candidate: Dictionary in data["finds"]:
+			if not PolarDepth.is_core(str(candidate["kind"])):
+				find = candidate
+				break
+		if find.is_empty():
+			gs.free()
+			return "Depth 3 had no find that is not an ice core to test the reward with."
+		_at_find(gs, data, find)
+		gs.lab_xp = gs.xp_for_level(65)
+		var shut: String = gs.polar_deep_problem()
+		var refused: String = gs.take_find(find["id"], day, HOST)
+		var credits: int = gs.credits
+		var ore: int = gs.crystal_ore
+		gs.lab_xp = gs.xp_for_level(66)
+		var opened: String = gs.take_find(find["id"], day, HOST)
+		var pay: Dictionary = PolarDepth.reward(find["kind"], depth)
+		var paid: bool = gs.credits - credits == int(pay.get("credits", 0)) and gs.crystal_ore - ore == int(pay.get("crystal_ore", 0))
+		gs.free()
+		if opened != "":
+			return "The open depth 3 take_find was refused: '%s'." % opened
+		return "" if refused == shut and paid else "The host did not gate or pay the depth 3 find as expected.")
+
+
+func test_a_core_on_depth_two_or_three_goes_into_the_cold_box_when_there_is_room() -> String:
+	var found: Dictionary = {}
+	for step: int in range(0, 40):
+		var held: float = GameClock.elapsed_days
+		GameClock.elapsed_days = 5.25 + float(step)
+		var day: int = GameClock.get_day_index()
+		GameClock.elapsed_days = held
+		for depth: int in [2, 3]:
+			for candidate: Dictionary in PolarDepth.layout(SEED, depth, day)["finds"]:
+				if found.is_empty() and PolarDepth.is_core(str(candidate["kind"])):
+					found = { "step": step, "depth": depth, "id": str(candidate["id"]) }
+		if not found.is_empty():
+			break
+	if found.is_empty():
+		return "No ice core was found on depth 2 or 3 in 40 days."
+	return _at(5.25 + float(found["step"]), func() -> String:
+		var gs: GameStateScript = _state()
+		var entered: String = _inside(gs)
+		if entered != "":
+			gs.free()
+			return entered
+		gs.lab_xp = gs.xp_for_level(66)
+		var day: int = GameClock.get_day_index()
+		var depth: int = int(found["depth"])
+		var data: Dictionary = PolarDepth.layout(SEED, depth, day)
+		var find: Dictionary = {}
+		for candidate: Dictionary in data["finds"]:
+			if str(candidate["id"]) == str(found["id"]):
+				find = candidate
+		_at_find(gs, data, find)
+		gs.cold_since[HOST] = GameClock.elapsed_days
+		gs.ice_cores_held = 0
+		var reply: String = gs.take_find(str(found["id"]), day, HOST)
+		var held_now: int = gs.ice_cores_held
+		gs.free()
+		if not _took(reply):
+			return "The core was refused: '%s'." % reply
+		return "" if held_now == 1 else "The core did not go into the cold box (%d held)." % held_now)
 
 
 func test_a_find_is_taken_host_run_once_a_day_and_only_by_a_player_in_the_zone() -> String:
@@ -531,7 +649,7 @@ func test_a_first_drive_that_would_end_after_the_closing_hour_is_refused() -> St
 	return run if run != "" else "\n".join(problems)
 
 
-func test_the_rover_changes_depth_between_the_hub_and_depth_one_and_no_further() -> String:
+func test_the_rover_uses_hatches_and_the_lab_gate() -> String:
 	var problems: Array[String] = []
 	var run: String = _at(5.25, func() -> String:
 		var gs: GameStateScript = _state()
@@ -541,16 +659,55 @@ func test_the_rover_changes_depth_between_the_hub_and_depth_one_and_no_further()
 		var down: String = gs.change_depth(1, HOST)
 		if down != "" or gs.rover_depth != 1:
 			problems.append("The way down from the hub was refused: '%s' (depth %d)." % [down, gs.rover_depth])
-		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.ascent_position())
+		gs.lab_xp = gs.xp_for_level(65)
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
 		var two: String = gs.change_depth(2, HOST)
-		if two == "" or gs.rover_depth != 1:
-			problems.append("A second depth on the caps was not refused (depth %d)." % gs.rover_depth)
-		var up: String = gs.change_depth(0, HOST)
-		if up != "" or gs.rover_depth != 0:
-			problems.append("The way back up was refused: '%s' (depth %d)." % [up, gs.rover_depth])
+		if two != "The way below depth 1 is shut. Depth 2 needs lab level 66 (the lab is level 65)." or gs.rover_depth != 1:
+			problems.append("Depth 2 should be shut at level 65: '%s' (depth %d)." % [two, gs.rover_depth])
+		gs.lab_xp = gs.xp_for_level(66)
+		for depth: int in [2, 3]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth - 1))
+			var reply: String = gs.change_depth(depth, HOST)
+			if reply != "" or gs.rover_depth != depth:
+				problems.append("Depth %d should open at level 66: '%s'." % [depth, reply])
+		if gs.change_depth(4, HOST) == "" or gs.use_lift(0, HOST) == "":
+			problems.append("Depth 3 offered a way down or a lift.")
+		gs.lab_xp = gs.xp_for_level(65)
+		for depth: int in [2, 1, 0]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.ascent_position())
+			var up: String = gs.change_depth(depth, HOST)
+			if up != "" or gs.rover_depth != depth:
+				problems.append("The way back up was refused: '%s' (depth %d)." % [up, gs.rover_depth])
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)
+
+
+func test_a_loaded_rover_is_held_at_depth_one_if_the_lab_gate_is_shut() -> String:
+	var gs: GameStateScript = _state()
+	var data: Dictionary = gs.farm_to_dict()
+	data["rover_zone"] = ZONE
+	data["rover_in_tunnels"] = true
+	data["rover_depth"] = 3
+	var problem: String = gs.farm_from_dict(data)
+	if problem == "" and gs.rover_depth != 1:
+		problem = "The loaded Polar Caps rover was left at depth %d." % gs.rover_depth
+	gs.free()
+	return problem
+
+
+func test_a_loaded_rover_stays_at_depth_three_when_the_lab_gate_is_open() -> String:
+	var gs: GameStateScript = _state()
+	gs.lab_xp = gs.xp_for_level(66)
+	var data: Dictionary = gs.farm_to_dict()
+	data["rover_zone"] = ZONE
+	data["rover_in_tunnels"] = true
+	data["rover_depth"] = 3
+	var problem: String = gs.farm_from_dict(data)
+	if problem == "" and gs.rover_depth != 3:
+		problem = "The loaded Polar Caps rover was moved to depth %d at lab level 66." % gs.rover_depth
+	gs.free()
+	return problem
 
 
 func test_a_save_with_the_rover_below_the_last_depth_on_the_caps_is_refused() -> String:
@@ -560,13 +717,42 @@ func test_a_save_with_the_rover_below_the_last_depth_on_the_caps_is_refused() ->
 		data["rover_zone"] = ZONE
 		data["rover_depth"] = PolarDepth.MAX_DEPTH
 		var fine: String = gs.farm_dict_problem(data)
-		data["rover_depth"] = 2
+		data["rover_depth"] = 4
 		var refused: String = gs.farm_dict_problem(data)
 		gs.free()
 		if fine != "":
-			return "A save with the rover at the caps' depth 1 was refused: %s" % fine
-		return "" if refused != "" else "A save with the rover at depth 2 of the caps was accepted.")
+			return "A save with the rover at the caps' depth 3 was refused: %s" % fine
+		return "" if refused != "" else "A save with the rover at depth 4 of the caps was accepted.")
 	return run
+
+
+func test_the_lift_cannot_be_repaired_on_polar_caps_depth_three() -> String:
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			gs.free()
+			return "The rover did not go in."
+		gs.lab_xp = gs.xp_for_level(66)
+		gs.rover_depth = 3
+		gs.player_places[HOST] = [ZONE, 3]
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(3))
+		gs.credits = 100000
+		gs.crystal_ore = 1000
+		var credits: int = gs.credits
+		var ore: int = gs.crystal_ore
+		var reply: String = gs.repair_lift(HOST)
+		var repaired: bool = gs.lifts_repaired.has(ZONE)
+		var spent: bool = gs.credits != credits or gs.crystal_ore != ore
+		gs.free()
+		if reply == "" or repaired or spent:
+			return "Polar Caps depth 3 let the lift be repaired ('%s')." % reply
+		return "")
+	return run
+
+
+func test_a_polar_lift_record_is_refused() -> String:
+	var problem: String = ZoneDepth.lifts_problem({ ZONE: [3] })
+	return "" if not ZoneDepth.is_lift_depth(3, ZONE) and problem != "" else "Polar Caps accepted a lift at depth 3."
 
 
 func test_a_find_taken_today_is_refused_again_today_but_can_be_taken_tomorrow() -> String:

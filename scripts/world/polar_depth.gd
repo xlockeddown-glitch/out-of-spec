@@ -1,7 +1,7 @@
 class_name PolarDepth
 extends RefCounted
 ## The Polar Caps, the third far site (docs/design/zones.md section 11, build slice 44): a hub of
-## spiral troughs cut in layered ice, one depth of layered-ice halls below it, and two hazards: the
+## spiral troughs cut in layered ice, three depths of layered-ice halls below it, and two hazards: the
 ## cold and the white-out. Laid out from the same integer hash as the other zones (ZoneDepth.stream)
 ## on the same 24 by 22 grid of 3 m cells, so the tunnels scene, the rover's hold and the host's
 ## checks work unchanged. Pure rules and words; the props are the scene's, the cold stamps are
@@ -15,11 +15,14 @@ extends RefCounted
 ## pure function of the world seed and the shared clock, so every PC agrees without being told.
 ## The long drive: the first trip costs FIRST_DRIVE_HOURS of game time; fast travel after the
 ## first visit costs none. The old-climate ice cores go into the cold box the Ice Caves' cores do.
-## Not built here: a way below depth 1.
+## The hatch below depth 1 opens at the lab gate.
 
 const ZONE: String = "polar_caps"
-## One depth below the hub [PLACEHOLDER].
-const MAX_DEPTH: int = 1
+## Three depths below the hub [PLACEHOLDER].
+const MAX_DEPTH: int = 3
+## A lab gate on the hatch from depth 1 [ASSUMPTION].
+const DEEP_DEPTH: int = 2
+const DEEP_GATE: String = "polar_caps_deep"
 const NAMES: Dictionary = {
 	"core": "an old-climate ice core",
 	"dust": "a dust layer sample",
@@ -32,6 +35,9 @@ const REWARDS: Dictionary = {
 	"dust": { "crystal_ore": 1, "credits": 6 },
 	"bubble": { "credits": 22 },
 }
+## Growth per level below depth 1 [PLACEHOLDER].
+const CREDIT_RATE: float = 0.25
+const ORE_PER_LEVEL: int = 1
 const KINDS: Array[String] = ["core", "core", "dust", "bubble"]
 
 ## The halls of depth 1 [PLACEHOLDER]: three flat layers of ice, joined by the trunk.
@@ -127,6 +133,18 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	var cells: Array = _blank_cells()
 	var rooms: Array[Rect2i] = []
+	if depth >= DEEP_DEPTH:
+		rooms = _deep_rooms(base, depth)
+		for room: Rect2i in rooms:
+			_carve(cells, room)
+		# The wide spine overlaps all three halls and reaches both the hatch and the landing.
+		_carve(cells, Rect2i(8, 4, 7, 17))
+		_carve(cells, LANDING)
+		var deep_grid: PackedStringArray = _join(cells)
+		var kept: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL,
+				ZoneDepth.HATCH_CELL + Vector2i.DOWN]
+		return { "depth": depth, "day": day, "grid": deep_grid, "start": ZoneDepth.START_CELL,
+				"rooms": rooms, "finds": _finds(base, depth, deep_grid, rooms, kept) }
 	for room: Rect2i in ROOMS:
 		rooms.append(room)
 		_carve(cells, room)
@@ -139,6 +157,19 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL]
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
 			"finds": _finds(base, depth, grid, rooms, used) }
+
+
+## Layered halls [PLACEHOLDER]. The hash shifts the cross hall and north wall. The lower
+## floor has wider side halls and a wider north hall, with no change to the spine.
+static func _deep_rooms(base: int, depth: int) -> Array[Rect2i]:
+	var spread: int = depth - DEEP_DEPTH
+	var cross_y: int = 7 + ZoneDepth.draw(base, 30, 3)
+	var north_x: int = 3 + ZoneDepth.draw(base, 31, 3) - spread
+	return [
+		Rect2i(north_x, 2, 14 + 2 * spread, cross_y - 1),
+		Rect2i(1, cross_y, 10 + spread, 6 + spread),
+		Rect2i(13 - spread, cross_y, 10 + spread, 6 + spread),
+	]
 
 
 static func _finds(base: int, depth: int, grid: PackedStringArray, rooms: Array[Rect2i], used_in: Array[Vector2i]) -> Array:
@@ -166,13 +197,23 @@ static func find_count() -> int:
 
 
 ## What a find pays: { "crystal_ore": n, "credits": n }, only what it has.
-static func reward(kind: String) -> Dictionary:
-	return (REWARDS.get(kind, {}) as Dictionary).duplicate()
+static func reward(kind: String, depth: int = 1) -> Dictionary:
+	var pay: Dictionary = (REWARDS.get(kind, {}) as Dictionary).duplicate()
+	var levels: int = maxi(depth - 1, 0)
+	if pay.has("credits"):
+		pay["credits"] = roundi(int(pay["credits"]) * (1.0 + CREDIT_RATE * levels))
+	if pay.has("crystal_ore"):
+		pay["crystal_ore"] = int(pay["crystal_ore"]) + ORE_PER_LEVEL * levels
+	return pay
 
 
-static func reward_text(kind: String) -> String:
+static func has_way_down(depth: int) -> bool:
+	return depth >= 0 and depth < MAX_DEPTH
+
+
+static func reward_text(kind: String, depth: int = 1) -> String:
 	var parts: PackedStringArray = []
-	var pay: Dictionary = reward(kind)
+	var pay: Dictionary = reward(kind, depth)
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):

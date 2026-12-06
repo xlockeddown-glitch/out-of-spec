@@ -733,7 +733,7 @@ func test_every_layout_at_every_depth_is_reached_from_the_start() -> String:
 					problems.append("%s: the way up is cut off." % where)
 				if ZoneDepth.has_way_down(depth) and not ZoneDepth.HATCH_CELL in seen:
 					problems.append("%s: the hatch down is cut off." % where)
-				if ZoneDepth.is_lift_depth(depth) and not ZoneDepth.LIFT_CELL in seen:
+				if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and not ZoneDepth.LIFT_CELL in seen:
 					problems.append("%s: the lift is cut off." % where)
 				for find: Dictionary in data["finds"]:
 					if not find["cell"] in seen:
@@ -797,7 +797,7 @@ func _scene_at(depth: int) -> Dictionary:
 	var spots: Array[Rect2] = []  # the hatch's disc and the lift's deck, as squares on the floor
 	var hatch: Vector3 = MineDepth.hatch_position() if depth == 0 else ZoneDepth.descent_position(depth)
 	spots.append(Rect2(hatch.x - 1.3, hatch.z - 1.3, 2.6, 2.6))
-	if depth == 0 or ZoneDepth.is_lift_depth(depth):
+	if depth == 0 or ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE):
 		var lift: Vector3 = ZoneDepth.lift_position(depth)
 		spots.append(Rect2(lift.x - 1.2, lift.z - 1.2, 2.4, 2.4))
 	if decor != null:
@@ -942,7 +942,7 @@ func test_other_zones_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 93]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 
