@@ -3,6 +3,11 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — Low-end PC checklist (slice 179)
+
+- Added [§9 Low-end PC measurement checklist](design/layout_density.md#9-low-end-pc-measurement-checklist) to [docs/design/layout_density.md](design/layout_density.md) (where the `layout_density.md` doc lives in this repo) and updated §8 step 2 to point to it.
+- Covers hardware notes, measurement tools (Godot editor Monitors / external overlay / `tools/measure_windowed.gd`, noting no in-game FPS overlay exists; `F8`/`F9` are debug-only biome map and morning skip), the heaviest scenes (dense `main_farm.tscn`, `dome_interior.tscn`, all zones at max depth, and co-op with guests), existing reference ceilings (`budget not set` for FPS/frame-time/load-time/memory), and a results table template. No code changes.
+
 ## 2026-12-05 — Bench score tests (slice 168)
 
 - Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:
