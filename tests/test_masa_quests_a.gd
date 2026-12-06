@@ -107,7 +107,14 @@ func test_steering_needs_a_field_zero_then_a_traceable_calibration() -> String:
 
 func _check_steering(gs: GameStateScript) -> String:
 	gs.update_quests([HOST])
-	_log_calibration(gs, "rover_steering_encoder", false)
+	var before: int = gs.cal_log.size()
+	var zeroed: Dictionary = gs.zero_steering(HOST)
+	gs.update_quests([HOST], false)
+	if zeroed.has("refused") or gs.cal_log.size() != before + 1:
+		return "The real zero must log one steering record: %s" % [zeroed]
+	var record: Dictionary = gs.cal_log[gs.cal_log.size() - 1]
+	if record.get("instrument_id") != "rover_steering_encoder" or record.get("traceable") != false:
+		return "The remote zero must log an untraceable steering record: %s" % [record]
 	if gs.quest_state[STEERING]["steps_done"] != ["zero"] or QuestEngine.is_done(gs, STEERING):
 		return "An untraceable steering record must finish only the zero step."
 	_log_calibration(gs, "rover_steering_encoder", true)
@@ -119,6 +126,96 @@ func _check_steering(gs: GameStateScript) -> String:
 func _log_calibration(gs: GameStateScript, instrument: String, traceable: bool) -> void:
 	gs.cal_log.append({ "instrument_id": instrument, "traceable": traceable, "day": GameClock.get_day_index() })
 	gs.update_quests([HOST], false)
+
+
+func test_sticky_catch_needs_a_traceable_hygrometer_calibration_then_the_catch() -> String:
+	return _run(2, _check_sticky_catch)
+
+
+func _check_sticky_catch(gs: GameStateScript) -> String:
+	const QUEST: String = "masa_sticky_catch"
+	gs.update_quests([HOST])
+	if gs.quest_state[QUEST]["steps_done"] != []:
+		return "The Sticky Catch must start with no steps done."
+	_log_calibration(gs, "hygrometer", false)
+	if gs.quest_state[QUEST]["steps_done"] != []:
+		return "An untraceable hygrometer record must leave the first step open."
+	_log_calibration(gs, "hygrometer", true)
+	if gs.quest_state[QUEST]["steps_done"] != ["calibrate"] or QuestEngine.is_done(gs, QUEST):
+		return "A traceable hygrometer record must finish only the calibrate step."
+	if gs.is_caught("cobalt_sentinel"):
+		return "The test farm must start with no Cobalt Sentinel."
+	if not gs.catch_species("cobalt_sentinel"):
+		return "The Cobalt Sentinel must be catchable."
+	gs.update_quests([HOST], false)
+	if gs.quest_state[QUEST]["steps_done"] != ["calibrate", "catch"] or not QuestEngine.is_done(gs, QUEST):
+		return "Catching the Cobalt Sentinel must finish the quest."
+	return ""
+
+
+func test_silk_counts_only_spools_collected_and_seated_after_the_offer() -> String:
+	return _run(1, _check_silk)
+
+
+func _take_and_seat(gs: GameStateScript, seat: bool) -> String:
+	gs.molt_stage = GameStateScript.MoltStage.MOLTED
+	if not gs.collect_spool(HOST):
+		return "A molted tank must give a spool."
+	if seat:
+		gs.relay_slotted = false
+		if not gs.slot_spool_into_relay(HOST):
+			return "A held spool must seat in an empty relay."
+	gs.update_quests([HOST], false)
+	return ""
+
+
+func _check_silk(gs: GameStateScript) -> String:
+	const QUEST: String = "masa_silk_in_the_uplink"
+	gs.update_quests([HOST])
+	var problem: String = _take_and_seat(gs, true)
+	if problem != "":
+		return problem
+	GameClock.elapsed_days = 1.0
+	gs.update_quests([HOST])
+	problem = _take_and_seat(gs, true)
+	if problem != "":
+		return problem
+	if gs.quest_state.has(QUEST):
+		return "Silk must not be offered before day 3."
+	GameClock.elapsed_days = 2.0
+	gs.update_quests([HOST])
+	if gs.quest_state[QUEST]["steps_done"] != [] or QuestEngine.is_done(gs, QUEST):
+		return "Spools handled on days 1 and 2 must not count once Silk is offered."
+	problem = _take_and_seat(gs, false)
+	if problem != "":
+		return problem
+	if gs.quest_state[QUEST]["steps_done"] != ["collect"] or QuestEngine.is_done(gs, QUEST):
+		return "Collecting after the offer must finish only the collect step."
+	gs.relay_slotted = false
+	if not gs.slot_spool_into_relay(HOST):
+		return "The collected spool must seat in an empty relay."
+	gs.update_quests([HOST], false)
+	if gs.quest_state[QUEST]["steps_done"] != ["collect", "seat"] or not QuestEngine.is_done(gs, QUEST):
+		return "Seating a spool after collecting must finish the quest."
+	return ""
+
+
+func test_a_guest_finishes_a_farm_scope_masa_step_for_the_farm() -> String:
+	return _run(1, _check_guest_till)
+
+
+func _check_guest_till(gs: GameStateScript) -> String:
+	const GUEST: String = "player_2"
+	var both: Array[String] = [HOST, GUEST]
+	gs.update_quests(both)
+	if not gs.till(Vector3i.ZERO, GUEST):
+		return "The guest must be able to till the test plot."
+	gs.update_quests(both, false)
+	if gs.action_count("till", GUEST) != 1 or gs.action_count("till", HOST) != 0:
+		return "Only the guest may have tilled."
+	if gs.quest_state[ORIENTATION]["steps_done"] != ["till"] or QuestEngine.is_done(gs, ORIENTATION):
+		return "A guest's tilling must finish the till step for the farm."
+	return ""
 
 
 func test_orientation_advances_with_tilling_then_reading_the_probe() -> String:
