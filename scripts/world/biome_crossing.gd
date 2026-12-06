@@ -4,7 +4,7 @@ extends RefCounted
 
 ## [PLACEHOLDER] How far to drive from the first sample inside the new biome.
 const HOLD_M: float = 3.0
-## [PLACEHOLDER] A larger step is a relocation. Rover top speed is 6 m/s
+## [PLACEHOLDER] A larger step is a relocation. Rover top speed is 7.5 m/s
 ## (rover_controller max_speed_mps, more with upgrades) and a guest's poses arrive
 ## over the network, so a step of a second or more of top-speed driving, or a dropped
 ## packet or two, must still read as driving. Real relocations reset explicitly

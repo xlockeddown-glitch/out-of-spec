@@ -114,11 +114,21 @@ class UplinkCommand:
 @export_file("*.glb", "*.gltf", "*.tscn") var wide_tread_model_path: String = "res://assets/voxels/tractor_wide.glb"
 
 @export_group("Drive")
-@export var max_speed_mps: float = 6.0
-@export var reverse_speed_mps: float = 3.0
-@export var acceleration_mps2: float = 8.0
-@export var braking_mps2: float = 12.0
-@export var max_steer_deg: float = 32.0
+@export var max_speed_mps: float = 7.5
+@export var reverse_speed_mps: float = 4.0
+@export var acceleration_mps2: float = 14.0
+@export var braking_mps2: float = 20.0
+@export var max_steer_deg: float = 34.0
+## How fast the wheels swing toward the stick, in full locks per second. Smooths
+## keyboard taps into a quick, clean turn-in.
+@export var steer_rate_per_s: float = 5.0
+## Share of the steering lock left at top speed, so it carves instead of spinning out.
+@export_range(0.0, 1.0) var top_speed_steer: float = 0.6
+## Body roll into turns and pitch on throttle and brake: a look only.
+@export var lean_roll_deg_per_mps2: float = 0.9
+@export var lean_pitch_deg_per_mps2: float = 0.35
+@export var lean_max_deg: float = 6.0
+@export var lean_per_s: float = 6.0
 @export var wheelbase_m: float = 2.2
 ## Half the width between its wheels, for lying on a slope [PLACEHOLDER].
 @export var half_track_m: float = 0.8
@@ -178,6 +188,13 @@ var _trim_node: MeshInstance3D
 var _factors: Dictionary = Loadout.drive(Loadout.default_parts())
 var _loadouts_dirty: bool = true
 var _tip := Quaternion.IDENTITY
+var _steer_now: float = 0.0
+var _lean_roll: float = 0.0
+var _lean_pitch: float = 0.0
+var _last_yaw: float = 0.0
+var _last_speed: float = 0.0
+var _last_pos := Vector3.ZERO
+var _lean_ready: bool = false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 
@@ -539,11 +556,13 @@ func _drive(delta: float) -> void:
 	var target_speed: float = _applied_throttle * top_speed
 	var rate: float = acceleration_mps2 * _factors[&"accel"] if absf(target_speed) > absf(_speed_mps) else braking_mps2 * _factors[&"brake"]
 	_speed_mps = move_toward(_speed_mps, target_speed, rate * delta)
+	_steer_now = move_toward(_steer_now, _applied_steer, steer_rate_per_s * delta)
 
 	if absf(_speed_mps) > 0.01:
 		# Kinematic bicycle model: yaw rate = v / L * tan(steer angle).
 		# Drift is an offset on the steering zero, so a hands-off rover curves.
-		var steer_rad: float = deg_to_rad(_applied_steer * max_steer_deg * _factors[&"turn"] + steering_drift_deg)
+		var grip: float = lerpf(1.0, top_speed_steer, clampf(absf(_speed_mps) / max_speed_mps, 0.0, 1.0))
+		var steer_rad: float = deg_to_rad(_steer_now * grip * max_steer_deg * _factors[&"turn"] + steering_drift_deg)
 		rotate_y(_speed_mps / wheelbase_m * tan(steer_rad) * delta)
 
 	var forward: Vector3 = -global_transform.basis.z
@@ -597,7 +616,7 @@ func _lie_on_ground(delta: float) -> void:
 	var lies: Basis = ground.lie_at(global_position, -global_basis.z, wheelbase_m * 0.5, half_track_m)
 	var share: float = 1.0 - exp(-tip_per_s * delta)
 	_tip = _tip.slerp((global_basis.inverse() * lies).get_rotation_quaternion(), share)
-	_visual.basis = Basis(_tip)
+	_visual.basis = Basis(_tip * _lean(delta))
 	var highest_m: float = ground.height_at(global_position)
 	var middle_m: float = highest_m
 	for side: float in [-half_track_m, half_track_m]:
@@ -606,6 +625,35 @@ func _lie_on_ground(delta: float) -> void:
 	# Another player's rover is told its height late, so it is seen on the ground.
 	var sits_m: float = middle_m - (global_position.y if _following else highest_m)
 	_visual.position.y = lerpf(_visual.position.y, sits_m, share)
+
+
+## Roll into turns and pitch on throttle and brake, measured from how the body
+## actually moved, so another player's rover leans the same way. A look only.
+func _lean(delta: float) -> Quaternion:
+	var yaw: float = global_rotation.y
+	var forward: Vector3 = -global_basis.z
+	var moved: Vector3 = global_position - _last_pos
+	var speed: float = Vector2(moved.x, moved.z).dot(Vector2(forward.x, forward.z)) / delta if delta > 0.0 else _last_speed
+	if not _lean_ready or delta <= 0.0 or moved.length() > 5.0:
+		_lean_ready = true
+		speed = 0.0 if delta <= 0.0 else speed
+		_last_yaw = yaw
+		_last_speed = speed
+		_last_pos = global_position
+		return Quaternion(Basis.from_euler(Vector3(_lean_pitch, 0.0, _lean_roll)))
+	var turn_rate: float = angle_difference(_last_yaw, yaw) / delta
+	var sideways: float = speed * turn_rate  # m/s2 toward the inside of the turn
+	var surge: float = (speed - _last_speed) / delta
+	var most: float = deg_to_rad(lean_max_deg)
+	var roll_to: float = clampf(-sideways * deg_to_rad(lean_roll_deg_per_mps2), -most, most)
+	var pitch_to: float = clampf(surge * deg_to_rad(lean_pitch_deg_per_mps2), -most, most)
+	var share: float = 1.0 - exp(-lean_per_s * delta)
+	_lean_roll = lerpf(_lean_roll, roll_to, share)
+	_lean_pitch = lerpf(_lean_pitch, pitch_to, share)
+	_last_yaw = yaw
+	_last_speed = speed
+	_last_pos = global_position
+	return Quaternion(Basis.from_euler(Vector3(_lean_pitch, 0.0, _lean_roll)))
 
 
 ## Lifts it out of ground that rose under it. To ground that sank it falls.

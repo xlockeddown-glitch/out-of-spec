@@ -120,4 +120,4 @@ func test_aquifer_hub_loads_old_rover_parking() -> String:
 
 
 func test_pump_house_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 92 else "The pump-house hub requires protocol 92."
+	return "" if CoopSession.PROTOCOL == 93 else "The pump-house hub requires protocol 93."

@@ -258,7 +258,7 @@ func test_a_pose_that_is_not_real_is_refused_and_the_guest_stays() -> String:
 	var mine: Node = all[2]
 	mine._on_driven("player_2", GUEST_ID, _pose(1.0), 1000)
 	for bad: Array in [[NAN, 0.0, 0.0, 0.0, 0.0, true], [INF, 0.0, 0.0, 0.0, 0.0, true], [501.0, 0.0, 0.0, 0.0, 0.0, true],
-			[0.0, 0.0, 0.0, 0.0, 9.0, true], [Terrain.HALF_M + 20.0, 0.0, 0.0, 0.0, 0.0, true]]:
+			[0.0, 0.0, 0.0, 0.0, 12.0, true], [Terrain.HALF_M + 20.0, 0.0, 0.0, 0.0, 0.0, true]]:
 		mine._on_driven("player_2", GUEST_ID, bad, 1000)
 		if state.rover_transforms[GUEST_ID] != _at(1.0):
 			return _end_with("%s must be refused" % [bad])
@@ -272,8 +272,8 @@ func test_a_pose_that_is_not_real_is_refused_and_the_guest_stays() -> String:
 	mine._on_driven("player_2", GUEST_ID, _pose(Terrain.HALF_M + 1.0), 5100)
 	if state.rover_transforms[GUEST_ID] != _at(Terrain.HALF_M + 1.0):
 		return _end_with("A rover 1 m past the edge is still on the land")
-	if mine.is_sane([0.0, 0.0, 0.0, 0.0, 7.6, true]) or not mine.is_sane([0.0, 0.0, 0.0, 0.0, 6.0, true]):
-		return _end_with("A rover goes 6 m/s and no more than 7.5")
+	if mine.is_sane([0.0, 0.0, 0.0, 0.0, 9.6, true]) or not mine.is_sane([0.0, 0.0, 0.0, 0.0, 9.0, true]):
+		return _end_with("A rover goes 9 m/s (top speed with the best parts) and no more than 9.5")
 	# One packet of nonsense does not end the connection.
 	all[1]._put(1, var_to_bytes([SessionScript.DRIVE, GUEST_ID, [NAN, 0.0, 0.0, 0.0, 0.0, true]]), false)
 	var polls: Array = [0]
@@ -309,7 +309,7 @@ func test_the_fastest_loadout_climbs_the_steepest_real_grade_without_being_refus
 	var all: Array = _pair()
 	var state: Node = all[0].commands.state
 	var mine: Node = all[2]
-	var speed: float = 6.0 * Loadout.MAX_SPEED_FACTOR
+	var speed: float = RoverController.new().max_speed_mps * Loadout.MAX_SPEED_FACTOR
 	var step_m: float = speed * 0.05
 	# Poses stamped in the past, as the host reads its own clock for where a rover is now.
 	var base: int = Time.get_ticks_msec() - 60000
