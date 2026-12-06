@@ -3,6 +3,14 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Recalled standards and robot work (slice 169)
+
+- **Standard selection & co-op:** Both hand work (`GameState.calibrate_at_bench()` -> `calibrate()`) and robot cards (`GameState._robot_calibrate()` -> `calibrate()`) pick the unit's fixed `sensor.calibrated_by` from the farm's shared `sensors`, `owned_standards`, `certificates`, and `suspect_units` (`GameState` runs robot cards host-side in `_run_robot_cards()`, using `card["added_by"]` for skill/XP attribution while sharing farm standards in co-op).
+- **Already-recalled standard:** Hand work (`calibrate_at_bench()` / `calibrate()`) does not refuse when `standard_problem(standard_id)` is `"suspect"` (or `"overdue"`, etc.); it adjusts the unit untraceably (`traceable = false`, `standard_problem = "suspect"`, `_untraceable_since_cal[id] = true`, `cal_due_day` unchanged, no XP). By contrast, `GameState._robot_calibrate()` explicitly checks `standard_problem(standard_id)` and **refuses** any non-traceable standard (`"The <standard> is suspect."` / `"overdue"` / etc.), posting once per card day and leaving `cal_log`, robot wear, and XP untouched. Kept this intentional refusal (already pinned for `"overdue"` by `tests/test_robot_calibrate.gd::test_refusals_are_reported_once`) rather than weakening `_robot_calibrate()` to calibrate untraceably.
+- **Post-job recall & audit trail:** When a standard is recalled after a robot's traceable calibration (`oirm_calibrate()` / `_certify_on_bench()` -> `recall()`), `recall()` scans all `cal_log` entries regardless of `performed_by` / `programmed_by`, marks the robot's record `suspect = true` (`recalled_by`), populates `suspect_units`, breaks `traceability_chain()`, and triggers `AuditEngine.evaluate()` fines on the next audit identically to hand work.
+- **Tests:** Added [tests/test_recalled_standard_robot.gd](../tests/test_recalled_standard_robot.gd) covering already-recalled standard refusal vs hand untraceable adjustment, post-job recall/audit trail, and co-op guest card shared-standard handling. `CoopSession.PROTOCOL` and save format untouched.
+
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
