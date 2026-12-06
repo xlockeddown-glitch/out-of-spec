@@ -373,9 +373,13 @@ func _as_left(gs: GameStateScript, rng_state: int, robot_id: String) -> Variant:
 	var sensor: DriftingSensor = gs.get_sensor(gs.STEERING_ID)
 	sensor.error = 0.0
 	sensor._rng.state = rng_state
+	# The player's skill (so its as-left factor) grows with each calibration's XP,
+	# so as-lefts are compared per unit of that factor.
+	var skill: float = gs.skill_factor("as_left_residual", "player_1")
 	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, robot_id)
 	if record.get("refused", false):
 		return null
+	record["_unit"] = absf(float(record["as_left"])) / skill
 	return record
 
 
@@ -393,21 +397,21 @@ func _check_robot_calibration_score(gs: GameStateScript) -> String:
 	var lowest: Dictionary = MinigameScore.GRADES[MinigameScore.GRADES.size() - 1]
 	if good.get("grade", "") != lowest["name"] or skipped.has("grade"):
 		return "A robot with sensors in tolerance records the lowest grade, a skip none: %s / %s" % [good, skipped]
-	if absf(float(skipped["as_left"])) <= 0.0:
+	if float(skipped["_unit"]) <= 0.0:
 		return "The test needs an instrument with an as-left residual."
-	if not is_equal_approx(absf(float(good["as_left"])), absf(float(skipped["as_left"])) * float(lowest["residual"])):
+	if not is_equal_approx(float(good["_unit"]), float(skipped["_unit"]) * float(lowest["residual"])):
 		return "The robot's residual must be the grade's share of a skip's: %s vs %s" % [good["as_left"], skipped["as_left"]]
 	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED \
 			or not is_equal_approx(sensor.next_operator_scale, 1.0):
 		return "The next_* fields must be neutral after the call."
 	# The next player calibration is a plain skip: nothing leaked.
 	var after: Variant = _as_left(gs, rng_state, "")
-	if after == null or not is_equal_approx(float(after["as_left"]), float(skipped["as_left"])) or after.has("grade"):
+	if after == null or not is_equal_approx(float(after["_unit"]), float(skipped["_unit"])) or after.has("grade"):
 		return "The next calibration must be unchanged by the robot's: %s" % [after]
 	# A player's armed factor is not the robot's.
 	MinigameScore.arm(gs, gs.STEERING_ID, 100)
 	var armed: Variant = _as_left(gs, rng_state, "TR-1")
-	if armed == null or not is_equal_approx(float(armed["as_left"]), float(good["as_left"])) or armed["grade"] != lowest["name"]:
+	if armed == null or not is_equal_approx(float(armed["_unit"]), float(good["_unit"])) or armed["grade"] != lowest["name"]:
 		return "A robot ignores a player's armed score: %s" % [armed]
 	if not is_equal_approx(sensor.next_residual_scale, 1.0):
 		return "A robot calibration leaves next_residual_scale neutral."
@@ -446,7 +450,7 @@ func _check_robot_oot(gs: GameStateScript) -> String:
 		return "Both calibrations must go ahead: %s / %s" % [skipped, robot]
 	if robot.has("grade") or MinigameScore.is_graded(MinigameScore.robot_score(1)):
 		return "A robot with an out-of-tolerance sensor carries no grade: %s" % [robot]
-	if not is_equal_approx(float(robot["as_left"]), float(skipped["as_left"])):
+	if not is_equal_approx(float(robot["_unit"]), float(skipped["_unit"])):
 		return "A degraded robot must equal a skip, no worse: %s vs %s" % [robot["as_left"], skipped["as_left"]]
 	# The instrument being calibrated is not counted against the robot.
 	var own: Variant = _as_left_of(gs, SENSORS[0], "TR-1")
