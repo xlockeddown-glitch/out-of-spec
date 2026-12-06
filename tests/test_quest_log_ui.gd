@@ -53,6 +53,7 @@ func _snapshot() -> Dictionary:
 		"lab_xp": GameState.lab_xp,
 		"lab_gates_kept": GameState.lab_gates_kept.duplicate(),
 		"action_counts": GameState.action_counts.duplicate(true),
+		"tilled_cells": GameState.tilled_cells.duplicate(true),
 		"xp_certificates": GameState.xp_certificates.duplicate(true),
 		"xp_certificates_spent": GameState.xp_certificates_spent.duplicate(true),
 		"one_use_held": GameState.one_use_held.duplicate(true),
@@ -84,6 +85,7 @@ func _restore(snap: Dictionary) -> void:
 	GameState.lab_xp = int(snap["lab_xp"])
 	GameState.lab_gates_kept.assign(snap["lab_gates_kept"])
 	GameState.action_counts = snap["action_counts"]
+	GameState.tilled_cells = snap["tilled_cells"]
 	GameState.xp_certificates = snap["xp_certificates"]
 	GameState.xp_certificates_spent = snap["xp_certificates_spent"]
 	GameState.one_use_held = snap["one_use_held"]
@@ -113,6 +115,7 @@ func _setup_clean_farm(fixtures: Array = []) -> void:
 	GameState.lab_xp = 0
 	GameState.lab_gates_kept = GameState.all_lab_gate_ids()
 	GameState.action_counts = {}
+	GameState.tilled_cells = {}
 	GameState.xp_certificates = {}
 	GameState.xp_certificates_spent = {}
 	GameState.one_use_held = {}
@@ -291,12 +294,15 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 
 	if problem == "":
 		# Complete the quest via GameState so quests_changed drives the UI refresh.
-		GameState.till(CELL, HOST)
+		if not GameState.till(CELL, HOST):
+			problem = "till(CELL) must succeed on a clean farm."
 		GameState.update_quests()
 		await _frame()
 		var texts: Array = ui._rows.get_children().filter(func(n: Node) -> bool: return n is Label).map(func(n: Node) -> String: return (n as Label).text)
 		var done_stop: Control = ui.find_child("DoneStop", true, false) as Control
-		if not _cards(ui).is_empty():
+		if problem != "":
+			pass
+		elif not _cards(ui).is_empty():
 			problem = "Completed quest must leave the active card list, got %d cards." % _cards(ui).size()
 		elif not QuestsUI.NONE_OPEN in texts:
 			problem = "QuestsUI must show NONE_OPEN after last active quest finishes."
