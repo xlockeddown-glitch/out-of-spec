@@ -58,11 +58,16 @@ func test_fallback_counts() -> String:
 	return ""
 
 
-func test_polar_hub_tally() -> String:
+func test_polar_hub_and_depth_tallies() -> String:
 	var scatter: Dictionary = LayoutSweep.zone_sweep(SEEDS, DAYS)["scatter"]
 	var depths: Dictionary = scatter[PolarDepth.ZONE]
 	if not depths.has(0) or depths[0]["n"] != SEEDS.size() or depths[0]["max"] < 1:
 		return "Polar Caps has no depth 0 hub tally"
+	for depth: int in [1, 2, 3]:
+		if not depths.has(depth) or depths[depth]["n"] != SEEDS.size() * DAYS.size():
+			return "Polar Caps has no scatter tally for depth %d" % depth
+		if (depths[depth]["max"] > 0) != (depth > 1):
+			return "Polar Caps has the wrong scatter count at depth %d" % depth
 	return ""
 
 

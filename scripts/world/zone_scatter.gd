@@ -345,7 +345,7 @@ static func with_margin(cells: Array[Vector2i], margin: int = MARGIN) -> Diction
 
 
 static func _scatters_at_depth(zone_id: String, depth: int) -> bool:
-	# Depth 1 never gets scatter. Polar Caps currently ends at depth 1, leaving only its hub.
+	# Depth 1 never gets scatter.
 	return depth >= 0 and depth != 1 and (zone_id != OlympusDepth.ZONE or depth < OlympusDepth.BLOCK_FROM_DEPTH)
 
 
@@ -465,7 +465,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 	if depth <= 0:
 		fixtures.append(HUB_HATCH_CELL)
 		fixtures.append(HUB_HATCH_CELL + Vector2i.DOWN)
-		if ZoneDepth.max_depth_of(zone_id) >= ZoneDepth.LIFT_EVERY:
+		if ZoneDepth.is_lift_depth(ZoneDepth.LIFT_EVERY, zone_id):
 			fixtures.append(ZoneDepth.HUB_LIFT_CELL)
 			fixtures.append(ZoneDepth.HUB_LIFT_CELL + Vector2i.DOWN)
 		if Camp.CELLS.has(zone_id):
@@ -527,7 +527,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		if _has_way_down(zone_id, depth):
 			fixtures.append(ZoneDepth.HATCH_CELL)
 			fixtures.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
-		if ZoneDepth.is_lift_depth(depth) and depth <= ZoneDepth.max_depth_of(zone_id):
+		if ZoneDepth.is_lift_depth(depth, zone_id):
 			fixtures.append(ZoneDepth.LIFT_CELL)
 			fixtures.append(ZoneDepth.LIFT_CELL + Vector2i.DOWN)
 		_add_cells(fixtures, layout_data.get("finds", []))
@@ -559,7 +559,10 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)
-		# Polar depths are clear: depth 1 never scatters and PolarDepth.MAX_DEPTH is 1.
+		elif zone_id == PolarDepth.ZONE:
+			for room: Rect2i in layout_data.get("rooms", []):
+				plain.append(room.position)
+			fixtures.append(PolarHub.DEPTH_DRIFT_CELL)
 		elif zone_id == OlympusDepth.ZONE:
 			var sky: Variant = layout_data.get("skylight")
 			if sky is Vector2i:

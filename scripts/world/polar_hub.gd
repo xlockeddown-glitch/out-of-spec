@@ -1,8 +1,8 @@
 class_name PolarHub
 extends "res://scripts/basalt_tunnels.gd"
 ## The Polar Caps' scene (the third far site): the tunnels' scene with a hub of spiral troughs cut
-## in layered ice (a core rack at the centre, ice spires, a notice board, the way down) and one
-## depth below (layered-ice halls and old-climate ice cores to find). Built in code from primitives
+## in layered ice (a core rack at the centre, ice spires, a notice board, the way down) and three
+## depths below (layered-ice halls and old-climate ice cores to find). Built in code from primitives
 ## (PolarLook); the rules are PolarDepth's and the host's. The cold is told on the HUD; it is
 ## GameState's (`cold_since`, read through `cold_of`). The white-out is a pure function of the seed
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
@@ -22,6 +22,7 @@ const LAYERS: Array = [
 
 ## The snow drift's offset from the hatch (ZoneScatter keeps its cell clear).
 const DRIFT_OFFSET := Vector3(2.4, 0.0, 1.0)
+const DEPTH_DRIFT_CELL := Vector2i(9, 17)
 
 ## The cold reading last told, in steps of COLD_STEP percent, and whether it was past the warning.
 const COLD_STEP: int = 10
@@ -43,13 +44,14 @@ func _build_zone() -> void:
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
+	WayUpBeacon.add_to_pad(_exit_pad, _built_depth)
 	_decor = Node3D.new()
 	_decor.name = "PolarDecor"
 	_rover.get_parent().add_child(_decor)
 	_build_whiteout()
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
-		if _built_depth < PolarDepth.MAX_DEPTH:
+		if PolarDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
 		GameState.finds_changed.connect(_on_finds_changed)
 		_build_depth_decor()
@@ -77,14 +79,14 @@ func _build_hub_decor() -> void:
 	PolarLook.add_snow_drift(_decor, hatch + DRIFT_OFFSET, 1.1)
 
 
-## Depth 1's dressing: a spire in each hall and a drift by the trunk (visual only).
+## The depths' dressing: a spire in each hall and a drift by the trunk (visual only).
 func _build_depth_decor() -> void:
 	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
 	var salt: int = 40
 	for room: Rect2i in ZoneDepth.local_layout.get("rooms", []):
 		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, room.position), 2.6, salt)
 		salt += 3
-	PolarLook.add_snow_drift(_decor, TunnelRock.at_in(grid, Vector2i(9, 17)), 1.2)
+	PolarLook.add_snow_drift(_decor, TunnelRock.at_in(grid, DEPTH_DRIFT_CELL), 1.2)
 
 
 ## The white-out's fog: this scene's own copy of the environment (the shared one is never
@@ -157,7 +159,7 @@ func _process(_delta: float) -> void:
 func _polar_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if _below:
-		if _built_depth < PolarDepth.MAX_DEPTH and ZoneDepth.near_descent(at, _built_depth):
+		if PolarDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
 		return _nearest_find()
 	if PolarDepth.near_hatch(at):
@@ -190,11 +192,18 @@ func _tell_hub() -> void:
 	_told_hub = key
 	match _hub_near.get("kind", ""):
 		HATCH:
-			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down.")
+			var shut: String = GameState.polar_depth_problem(_built_depth + 1)
+			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+
+
+func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind", "") == HATCH and GameState.polar_depth_problem(_built_depth + 1) != "":
+		return ""
+	return super._hub_verb(target)
 
 
 func _use_hub(target: Dictionary) -> void:
@@ -223,7 +232,7 @@ func _use_find(find_id: String) -> void:
 		_hud.push_log("FIND: " + problem)
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
-	_hud.push_log("FIND: " + PolarDepth.reward_text(str(find.get("kind", ""))))
+	_hud.push_log("FIND: " + PolarDepth.reward_text(str(find.get("kind", "")), _built_depth))
 
 
 func _on_rover_entered_exit() -> void:

@@ -6,6 +6,7 @@ const ZONES := {
 	AquiferDepth.ZONE: "flooded_aquifer",
 	OlympusDepth.ZONE: "olympus_caves",
 	VallesDepth.ZONE: "valles_marineris",
+	PolarDepth.ZONE: "polar_caps",
 }
 
 
@@ -32,7 +33,8 @@ func test_way_up_beacon_is_off_centre_on_deep_exit_pads_only() -> String:
 	for zone: String in ZONES:
 		var packed := load("res://scenes/%s.tscn" % ZONES[zone]) as PackedScene
 		GameState.rover_zone = zone
-		for depth: int in [0, 1, 2]:
+		var last_depth: int = 3 if zone == PolarDepth.ZONE else 2
+		for depth: int in range(last_depth + 1):
 			GameState.rover_depth = depth
 			ZoneDepth.set_local(depth, {}, zone)
 			var scene := packed.instantiate()
@@ -41,10 +43,10 @@ func test_way_up_beacon_is_off_centre_on_deep_exit_pads_only() -> String:
 			var beacon := scene.find_child("WayUpBeacon", true, false) as Node3D
 			if depth < 2 and beacon != null:
 				problem = "%s depth %d has a beacon." % [zone, depth]
-			elif depth == 2 and (beacon == null or beacon.get_parent() != pad \
+			elif depth >= 2 and (beacon == null or beacon.get_parent() != pad \
 					or is_zero_approx(beacon.position.x) or absf(beacon.position.x) >= 2.0
 					or absf(beacon.position.z) >= 2.0):
-				problem = "%s depth 2 is missing the beacon at the corner of the exit pad." % zone
+				problem = "%s depth %d is missing the beacon at the corner of the exit pad." % [zone, depth]
 			scene.free()
 			if problem != "":
 				break
