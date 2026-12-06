@@ -15,7 +15,8 @@ const ZONE_SCRIPTS: Array[String] = [
 func _snapshot() -> Dictionary:
 	return {
 		"path": HazardHints.path, "local": GameState.local_player_id, "seed": GameState.world_seed,
-		"guest": FarmCommands.guest, "rover_zone": GameState.rover_zone, "trips": GameState.shuttle_trips.duplicate(true),
+		"guest": FarmCommands.guest, "rover_zone": GameState.rover_zone, "zone": ZoneDepth.local_zone, "depth": ZoneDepth.local_depth,
+		"layout": ZoneDepth.local_layout, "arrive_at": ZoneDepth.arrive_at, "arrive_pending": ZoneDepth.arrive_pending, "trips": GameState.shuttle_trips.duplicate(true),
 	}
 
 
@@ -27,6 +28,11 @@ func _restore(snap: Dictionary) -> void:
 	GameState.world_seed = snap["seed"]
 	FarmCommands.guest = snap["guest"]
 	GameState.rover_zone = snap["rover_zone"]
+	ZoneDepth.local_zone = snap["zone"]
+	ZoneDepth.local_depth = snap["depth"]
+	ZoneDepth.local_layout = snap["layout"]
+	ZoneDepth.arrive_at = snap["arrive_at"]
+	ZoneDepth.arrive_pending = snap["arrive_pending"]
 	GameState.shuttle_trips = snap["trips"]
 
 
