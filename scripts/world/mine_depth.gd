@@ -17,7 +17,7 @@ extends RefCounted
 ## Not built here (later PRs): Old Props' lift step, a Mine camp. Bad air (slice 184):
 ## up to one bad-air pocket per depth per day in an unblocked side room; cleared for the
 ## day with a fan (bought at the hub crate for credits). Old charges (slice 185,
-## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in open non-pocket side rooms;
+## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in side rooms not blocked by a rockfall (corridors when all three are);
 ## refuses finds within CHARGE_REACH_CELLS (Chebyshev, diagonals count) until made safe for the day (free, pays a spent
 ## detonator).
 
@@ -83,8 +83,9 @@ const FAN_COST_CREDITS: int = 30
 const FANS_PER_BUY: int = 1
 const FANS_PER_POCKET: int = 1
 const MAX_FANS: int = 9999
-## Old charges (slice 185, [ASSUMPTION]): 0-1 at depths 1-2, 1-2 at depth 3+ in open non-pocket
-## side rooms, never on a find cell [PLACEHOLDER].
+## Old charges (slice 185, [ASSUMPTION]): 0-1 at depths 1-2, 1-2 at depth 3+ in side rooms not blocked
+## by a rockfall (on corridor floor when all three are), never on a find cell [PLACEHOLDER]. Corridor
+## charges at depth 6 are rarely within reach of a finds (they live in rooms), and reach ignores walls.
 const CHARGE_IDS: Array[String] = ["c0", "c1"]
 const CHARGE_DAY_TAG: int = 420
 const CHARGE_SLOT_TAG: int = 421
@@ -230,7 +231,10 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 			finds = shaft_finds
 	if finds.is_empty():
 		finds = _finds(base, grid, rooms, used, depth)
-	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe)
+	var fall_cells: Array[Vector2i] = []
+	for fall: Dictionary in rockfalls:
+		fall_cells.append(fall["cell"])
+	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe, fall_cells)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
 			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
 
@@ -710,12 +714,12 @@ static func charge_count(base: int, depth: int) -> int:
 
 ## Today's old charges at `depth`: [{ "id": "c0", "room": int, "cell": Vector2i, "safe": bool }, ...],
 ## on floor cells inside side rooms not blocked by a rockfall (the bad-air pocket's room is fine,
-## its pocket cell is not), never on a find cell. With no side room left (depth 6, or two
-## rockfalls and the pocket) they go on the carved corridors' floor outside the landing, off the
-## lift and hatch cells. Depends only on the hash-drawn rockfalls and pocket, never on shoring or
+## its pocket cell is not), never on a find cell. With no side room left (every room blocked, depth 6)
+## they go on the carved corridors' floor (room -1) outside the landing, never in a ROOMS rect,
+## off the lift, hatch, start and way-up cells and off rockfall markers and their neighbours. Depends only on the hash-drawn rockfalls and pocket, never on shoring or
 ## clearing, so ids and cells hold all day. Empty array only when none are rolled.
 static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: Array[Rect2i],
-		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array = []) -> Array:
+		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array = [], fall_cells: Array[Vector2i] = []) -> Array:
 	var want: int = mini(charge_count(base, depth), CHARGE_IDS.size())
 	if want <= 0:
 		return []
@@ -742,6 +746,14 @@ static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: A
 			for cell: Vector2i in ZoneDepth._floor_cells(grid, area):
 				if LANDING.has_point(cell) or cell in find_cells or cell in kept or seen.has(cell) or cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL:
 					continue
+				var in_room: bool = false
+				for room_rect: Rect2i in rooms:
+					in_room = in_room or room_rect.has_point(cell)
+				var by_fall: bool = false
+				for fall_cell: Vector2i in fall_cells:
+					by_fall = by_fall or maxi(absi(cell.x - fall_cell.x), absi(cell.y - fall_cell.y)) <= 1
+				if in_room or by_fall:
+					continue
 				seen[cell] = true
 				candidates.append({ "room": -1, "cell": cell })
 	var out: Array = []
@@ -759,6 +771,38 @@ static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: A
 			"safe": cid in safe,
 		})
 	return out
+
+
+## The id of the nearest unsafe old charge within SHORE_REACH_M of `at`, or "".
+static func charge_in_reach(layout_data: Dictionary, at: Vector3) -> String:
+	var best: String = ""
+	var best_d: float = INF
+	for charge: Variant in layout_data.get("charges", []):
+		if charge is Dictionary and not bool((charge as Dictionary).get("safe", false)):
+			var there: Vector3 = charge_position(charge as Dictionary)
+			var d: float = Vector2(there.x - at.x, there.z - at.z).length()
+			if d <= SHORE_REACH_M and d < best_d:
+				best_d = d
+				best = str((charge as Dictionary)["id"])
+	return best
+
+
+## True if an uncleared bad-air pocket is within SHORE_REACH_M of `at`.
+static func pocket_in_reach(layout_data: Dictionary, at: Vector3) -> bool:
+	var pocket: Variant = layout_data.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty() or bool((pocket as Dictionary).get("cleared", false)):
+		return false
+	var there: Vector3 = pocket_position(pocket as Dictionary)
+	return Vector2(there.x - at.x, there.z - at.z).length() <= SHORE_REACH_M
+
+
+## Which hazard the prompt offers when several are in reach: rockfall, then bad air, then charge.
+static func hazard_kind(fall_near: bool, air_near: bool, charge_near: bool) -> String:
+	if fall_near:
+		return "rockfall"
+	if air_near:
+		return "bad_air"
+	return "charge" if charge_near else ""
 
 
 ## The old charge with `charge_id` in `layout_data`, or {}.

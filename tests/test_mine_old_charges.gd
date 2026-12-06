@@ -89,6 +89,13 @@ func test_charge_determinism_counts_and_placement() -> String:
 					for area: Rect2i in MineDepth.CARVES:
 						if area != MineDepth.LANDING and area.has_point(cell):
 							in_carve = true
+					for room_rect: Rect2i in MineDepth.ROOMS:
+						if room_rect.has_point(cell):
+							return "Depth %d day %d corridor charge cell %s is inside a room rect." % [depth, day, str(cell)]
+					for fall: Dictionary in a["rockfalls"]:
+						var fcell: Vector2i = fall["cell"]
+						if maxi(absi(cell.x - fcell.x), absi(cell.y - fcell.y)) <= 1:
+							return "Depth %d day %d corridor charge %s is on or beside a rockfall marker." % [depth, day, str(cell)]
 					if not in_carve or MineDepth.LANDING.has_point(cell) or cell in ZoneDepth._kept_clear(depth):
 						return "Depth %d day %d corridor charge cell %s is not a plain corridor cell." % [depth, day, str(cell)]
 				else:
@@ -285,13 +292,25 @@ func test_make_charge_safe_refusals_payout_count_and_per_day_depth() -> String:
 		var gs: GameStateScript = _state()
 		var pos1: Vector3 = MineDepth.charge_position(c1)
 		_rover_at(gs, 1, pos1)
-		if gs.make_charge_safe(str(c1["id"]), day - 1, HOST) == "":
-			problems.append("Accepted stale layout_day.")
-		if gs.make_charge_safe("c9", day, HOST) == "":
-			problems.append("Accepted non-existent charge.")
+		if gs.make_charge_safe(str(c1["id"]), day - 1, HOST) != "That was yesterday's floor. Look again.":
+			problems.append("Stale layout_day refusal text is wrong.")
+		if gs.make_charge_safe("c9", day, HOST) != "There is no old charge 'c9' here today.":
+			problems.append("Unknown charge refusal text is wrong.")
 		_rover_at(gs, 1, pos1 + Vector3(30.0, 0.0, 0.0))
-		if gs.make_charge_safe(str(c1["id"]), day, HOST) == "":
-			problems.append("Accepted charge from too far.")
+		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "The rover is too far from that old charge.":
+			problems.append("Too-far refusal text is wrong.")
+		_rover_at(gs, 0, pos1)
+		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "Old charges are below the Colony Mine's hub, where the rover is.":
+			problems.append("Hub-depth refusal text is wrong.")
+		_rover_at(gs, 1, pos1)
+		gs.rover_zone = "lava_tubes"
+		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "Old charges are below the Colony Mine's hub, where the rover is.":
+			problems.append("Wrong-zone refusal text is wrong.")
+		_rover_at(gs, 1, pos1)
+		gs.player_places[HOST] = [ZONE, 2]
+		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "Old charges are below the Colony Mine's hub, where the rover is.":
+			problems.append("Different-depth refusal text is wrong.")
+		_rover_at(gs, 1, pos1)
 		_rover_at(gs, 1, pos1)
 		var credits_before: int = gs.credits
 		var count_before: int = int(gs.action_counts.get(HOST, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0))
@@ -305,7 +324,7 @@ func test_make_charge_safe_refusals_payout_count_and_per_day_depth() -> String:
 		if int(gs.action_counts.get(HOST, {}).get("find:%s:%s" % [ZONE, MineDepth.CHARGE_FIND_KIND], {}).get("count", 0)) != find_before + 1:
 			problems.append("old_charges find action count did not increment.")
 		# Already safe refusal pays nothing.
-		if gs.make_charge_safe(str(c1["id"]), day, HOST) == "" or gs.credits != credits_before + 12:
+		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "That old charge is safe already." or gs.credits != credits_before + 12:
 			problems.append("Made same charge safe twice or paid twice.")
 		# Depth 3 is still unsafe (per-depth storage) and pays 12 * 3 = 36.
 		if not MineDepth.charges_safe_today(gs.charges_safe, day, 3).is_empty():
@@ -394,7 +413,9 @@ func test_farmsync_and_guest_command_path() -> String:
 			problems.append("Late-joiner did not receive charges_safe.")
 		FarmCommands.guest = false
 		var day3: int = _day_with_charge(3, day)
-		if day3 >= 0:
+		if day3 < 0:
+			problems.append("No day with a depth-3 charge found.")
+		else:
 			var charge3: Dictionary = MineDepth.layout(SEED, 3, day3)["charges"][0]
 			GameClock.elapsed_days = float(day3 - 1) + 0.25
 			_rover_at(host, 3, MineDepth.charge_position(charge3))
@@ -411,6 +432,136 @@ func test_farmsync_and_guest_command_path() -> String:
 		guest.free()
 		return "")
 	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
+func test_depth_six_corridor_charge_pays_72_and_draws() -> String:
+	var problems: Array[String] = []
+	var checked: int = 0
+	for day: int in range(1, 30):
+		var data: Dictionary = MineDepth.layout(SEED, 6, day)
+		for charge: Dictionary in data["charges"]:
+			if int(charge["room"]) != -1:
+				problems.append("Depth 6 day %d charge %s is not a corridor charge." % [day, charge["id"]])
+		if checked > 0 or (data["charges"] as Array).is_empty():
+			continue
+		checked += 1
+		var charge: Dictionary = data["charges"][0]
+		var run: String = _at(float(day - 1) + 0.25, func() -> String:
+			var gs: GameStateScript = _state()
+			var credits: int = gs.credits
+			_rover_at(gs, 6, MineDepth.charge_position(charge))
+			if gs.make_charge_safe(str(charge["id"]), day, HOST) != "":
+				problems.append("Depth 6 make_charge_safe failed with the gate open.")
+			if gs.credits != credits + 72:
+				problems.append("Depth 6 payout was %d, expected 72." % (gs.credits - credits))
+			var shut: GameStateScript = _state(1, false)
+			_rover_at(shut, 6, MineDepth.charge_position(charge))
+			if shut.make_charge_safe(str(charge["id"]), day, HOST) == "" or shut.credits != 500:
+				problems.append("Depth 6 charge was made safe with the mine_deep gate shut.")
+			shut.free()
+			gs.free()
+			return "")
+		if run != "":
+			return run
+		var mine: Node = (load("res://scripts/world/colony_mine.gd") as GDScript).new()
+		mine.set("_charges", Node3D.new())
+		mine.call("_draw_charge", charge)
+		var holder: Node = mine.get("_charges")
+		if holder.get_child_count() != 1:
+			problems.append("Drawing a depth 6 charge made %d nodes." % holder.get_child_count())
+		else:
+			var stack: Array[Node] = [holder.get_child(0)]
+			while not stack.is_empty():
+				var n: Node = stack.pop_back()
+				if n is CollisionObject3D or n is CollisionShape3D:
+					problems.append("A drawn charge has a collider.")
+				stack.append_array(n.get_children())
+		holder.free()
+		mine.free()
+	if checked == 0:
+		problems.append("No depth 6 day with a charge in 29 days.")
+	return "\n".join(problems)
+
+
+func test_charge_and_fan_prompts_both_reachable_in_the_pocket_room() -> String:
+	for depth: int in [4, 5]:
+		var days_checked: int = 0
+		for day: int in range(1, 60):
+			var data: Dictionary = MineDepth.layout(SEED, depth, day)
+			var pocket: Dictionary = data["bad_air"]
+			if pocket.is_empty() or (data["charges"] as Array).is_empty():
+				continue
+			var rect: Rect2i = MineDepth.ROOMS[int(pocket["room"])]
+			var kinds: Dictionary = {}
+			for cell: Vector2i in ZoneDepth._floor_cells(data["grid"], rect):
+				var at: Vector3 = TunnelRock.at_in(data["grid"], cell)
+				kinds[MineDepth.hazard_kind(false, MineDepth.pocket_in_reach(data, at), MineDepth.charge_in_reach(data, at) != "")] = true
+			if not kinds.has("charge") or not kinds.has("bad_air"):
+				return "Depth %d day %d: the pocket room does not offer both prompts (%s)." % [depth, day, str(kinds.keys())]
+			days_checked += 1
+		if days_checked < 10:
+			return "Depth %d had only %d days with a pocket and a charge." % [depth, days_checked]
+	if MineDepth.hazard_kind(true, true, true) != "rockfall" or MineDepth.hazard_kind(false, true, true) != "bad_air" or MineDepth.hazard_kind(false, false, true) != "charge" or MineDepth.hazard_kind(false, false, false) != "":
+		return "hazard_kind priority is not rockfall, bad air, charge."
+	return ""
+
+
+func test_real_make_safe_saves_prunes_and_counts_per_player() -> String:
+	var day: int = _day_with_charge(1, 3)
+	if day < 0:
+		return "No day with a depth-1 charge."
+	var data: Dictionary = MineDepth.layout(SEED, 1, day)
+	var charge: Dictionary = data["charges"][0]
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		# A stale entry from yesterday is pruned by make_charge_safe.
+		gs.charges_safe = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(2, "c0"))
+		_rover_at(gs, 1, MineDepth.charge_position(charge))
+		gs.player_places[GUEST] = [ZONE, 1]
+		if commands.execute(GUEST, &"make_charge_safe", [str(charge["id"]), day]) != "":
+			problems.append("Guest make_charge_safe failed.")
+		if not MineDepth.charges_safe_today(gs.charges_safe, day - 1, 2).is_empty() or (gs.charges_safe[ZONE] as Dictionary).get("day", -1) != day:
+			problems.append("make_charge_safe did not prune yesterday's entry.")
+		if int(gs.action_counts.get(GUEST, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0)) != 1:
+			problems.append("The guest's make_charge_safe count is not 1.")
+		if int(gs.action_counts.get(HOST, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0)) != 0:
+			problems.append("The guest's make_charge_safe was counted for the host.")
+		# Real save round-trip after a real make_charge_safe passes farm_dict_problem.
+		var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		if gs.farm_dict_problem(saved) != "":
+			problems.append("Save after make_charge_safe fails farm_dict_problem: %s" % gs.farm_dict_problem(saved))
+		var back: GameStateScript = _state()
+		if back.farm_from_dict(saved) != "" or MineDepth.charges_safe_today(back.charges_safe, day, 1) != [str(charge["id"])]:
+			problems.append("Real make_charge_safe did not survive the save round-trip.")
+		for who: String in [GUEST, HOST]:
+			if int(back.action_counts.get(who, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0)) != int(gs.action_counts.get(who, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0)):
+				problems.append("%s's make_charge_safe count changed over save." % who)
+		# The manager is not counted.
+		var mgr: GameStateScript = _state()
+		_rover_at(mgr, 1, MineDepth.charge_position(charge))
+		mgr.player_places[GameStateScript.MANAGER_ID] = [ZONE, 1]
+		if mgr.make_charge_safe(str(charge["id"]), day, GameStateScript.MANAGER_ID) != "":
+			problems.append("Manager make_charge_safe failed.")
+		if mgr.action_counts.has(GameStateScript.MANAGER_ID) and (mgr.action_counts[GameStateScript.MANAGER_ID] as Dictionary).has(MineDepth.CHARGE_COUNT):
+			problems.append("The manager's make_charge_safe was counted.")
+		mgr.free()
+		# take_find prunes a stale entry too.
+		var taker: GameStateScript = _state()
+		taker.charges_safe = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(2, "c0"))
+		var find: Dictionary = data["finds"][0]
+		_rover_at(taker, 1, TunnelRock.at_in(data["grid"], find["cell"]))
+		taker.take_find(str(find["id"]), day, HOST)
+		if not MineDepth.charges_safe_today(taker.charges_safe, day - 1, 2).is_empty() or (taker.charges_safe.has(ZONE) and (taker.charges_safe[ZONE] as Dictionary).get("day", -1) != day):
+			problems.append("take_find did not prune yesterday's charges_safe.")
+		taker.free()
+		back.free()
+		commands.free()
+		gs.free()
+		return "")
 	return run if run != "" else "\n".join(problems)
 
 

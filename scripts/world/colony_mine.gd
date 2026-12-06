@@ -309,25 +309,20 @@ func _mine_near() -> Dictionary:
 		return found  # a find beside the lift wins over the lift
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 		return _station_near()
-	if not fall_near.is_empty():
-		return fall_near
-	if not air_near.is_empty():
-		return air_near
-	return charge_near
+	match MineDepth.hazard_kind(not fall_near.is_empty(), not air_near.is_empty(), not charge_near.is_empty()):
+		"rockfall":
+			return fall_near
+		"bad_air":
+			return air_near
+		"charge":
+			return charge_near
+	return {}
 
 
 ## The nearest unsafe old charge within reach of `at`, or {}.
 func _charge_near(at: Vector3) -> Dictionary:
-	var best: Dictionary = {}
-	var best_d: float = INF
-	for charge: Variant in ZoneDepth.local_layout.get("charges", []):
-		if charge is Dictionary and not bool((charge as Dictionary).get("safe", false)):
-			var there: Vector3 = MineDepth.charge_position(charge as Dictionary)
-			var d: float = Vector2(there.x - at.x, there.z - at.z).length()
-			if d <= MineDepth.SHORE_REACH_M and d < best_d:
-				best_d = d
-				best = { "kind": CHARGE, "id": str((charge as Dictionary)["id"]) }
-	return best
+	var id: String = MineDepth.charge_in_reach(ZoneDepth.local_layout, at)
+	return { "kind": CHARGE, "id": id } if id != "" else {}
 
 
 ## The uncleared bad-air pocket within reach of `at`, or {}.
