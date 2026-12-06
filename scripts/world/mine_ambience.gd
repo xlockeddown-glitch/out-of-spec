@@ -95,7 +95,13 @@ func set_bad_air(in_pocket: bool) -> void:
 	if in_pocket == _in_bad_air:
 		return
 	_in_bad_air = in_pocket
-	_apply_lamp_dim()
+	# Only an attached ambience that owns (or nobody owns) the lights may write them;
+	# a detached or superseded zone must not re-dim or steal the lights.
+	if not is_inside_tree() or _headlights == null or not is_instance_valid(_headlights):
+		return
+	var owner_node: Variant = _headlights.get_meta(DIM_OWNER_META, null)
+	if owner_node == null or owner_node == self:
+		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
 
 
 func _apply_lamp_dim() -> void:
@@ -121,7 +127,7 @@ func _exit_tree() -> void:
 ## Only the ambience that last dimmed the lights may restore them, so an old zone
 ## leaving the tree after a new zone's apply() does not wipe the new dim.
 func _restore_headlights() -> void:
-	if _headlights != null and is_instance_valid(_headlights) 			and _headlights.get_meta(DIM_OWNER_META, null) == self:
+	if _headlights != null and is_instance_valid(_headlights) and _headlights.get_meta(DIM_OWNER_META, null) == self:
 		_headlights.remove_meta(DIM_OWNER_META)
 		_headlights.depth_dim_multiplier = 1.0
 

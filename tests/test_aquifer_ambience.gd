@@ -338,14 +338,15 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 	ambience.depth = 2
 	_root().add_child(ambience)
 	var drips_node := ambience.get_node("Drips") as CPUParticles3D
+	var problem: String = ""
 	if not drips_node.emitting:
-		ambience.free()
-		return "Precondition: drips should emit at depth 2 before the detach"
+		problem = "Precondition: drips should emit at depth 2 before the detach"
 	_root().remove_child(ambience)
 	GameSettings.set_reduced_effects(true)
 	_root().add_child(ambience)
-	var problem: String = ""
-	if not ambience.reduced_effects:
+	if problem != "":
+		pass
+	elif not ambience.reduced_effects:
 		problem = "reduced_effects should be re-read on re-entry"
 	elif (ambience.get_node("Drips") as CPUParticles3D).emitting:
 		problem = "Drips should be off after re-entry with reduced effects"
@@ -360,6 +361,7 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 func test_detached_ambience_ignores_settings_bus() -> String:
 	var prev_path: String = GameSettings.path
 	GameSettings.path = "user://test_aquifer_bus.cfg"
+	GameSettings.set_reduced_effects(false)
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	var bus: Object = GameSettings.bus()
@@ -373,7 +375,7 @@ func test_detached_ambience_ignores_settings_bus() -> String:
 	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
 		problem = "Ambience kept its settings-bus connection after leaving the tree"
 	if problem == "":
-		bus.reduced_effects_changed.emit(true)
+		GameSettings.set_reduced_effects(true)
 		if ambience.reduced_effects:
 			problem = "Detached ambience reacted to the settings bus"
 	ambience.free()
