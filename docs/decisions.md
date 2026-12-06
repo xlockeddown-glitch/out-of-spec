@@ -3,6 +3,18 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Quest log UI tests (slice 171)
+
+- Added [tests/test_quest_log_ui.gd](../tests/test_quest_log_ui.gd) covering missing `QuestsUI` ([scripts/ui/quests_ui.gd](../scripts/ui/quests_ui.gd)) and `FieldPhoneHUD` ([scripts/ui/field_phone_hud.gd](../scripts/ui/field_phone_hud.gd)) cases:
+  - Building/opening `QuestsUI` with no quests (`NONE_OPEN`, no cards, no section headings, no `DoneStop` or `KeepsakesStop`).
+  - Tracking/untracking via `ui_accept` while open, enforcing a single `PinTag` across multiple quests including a personal (`"scope": "player"`) quest, and syncing `FieldPhoneHUD._pinned_label`.
+  - Signal-driven refresh (`GameState.quests_changed`) when a quest finishes via `GameState.update_quests()`, moving it out of active cards into `DoneStop` and hiding the HUD pinned label.
+  - Phone log ordering: quest offer, progress, completion, and giver lines appear chronologically in `GameState.phone_log` and newest-first in `FieldPhoneHUD._log_label`.
+- **Gaps found (not implemented in game code; no game code changed in this tests-only slice):**
+  - Accepting an offered quest from the quest log UI is not built yet (`QuestEngine` auto-accepts offered quests, and `QuestsUI` cards only toggle `QuestPin`).
+  - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass).
+
+
 ## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
 
 - `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps the moons (`phobos`, `deimos`) to their `ZoneData` id (`&""` otherwise, long-haul places included; hauls keep `Shuttle.haul_warning`).
