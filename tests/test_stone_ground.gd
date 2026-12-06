@@ -76,13 +76,13 @@ func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
 			var lean: float = StonePieces.cell_range_m(cell, _no_dug)
 			if lean >= at_least:
 				ranges[cell] = lean
-	GameState.world_seed = kept_seed
-	Terrain.level_points = kept_levels
 	var cells: Array = ranges.keys()
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return ranges[a] > ranges[b] or (ranges[a] == ranges[b] and a < b))
 	for cell: Vector2i in cells:
 		if found.size() < count:
 			found.append(cell)
+	GameState.world_seed = kept_seed
+	Terrain.level_points = kept_levels
 	return found
 
 
@@ -449,9 +449,6 @@ func _body_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
 
 func _body_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it() -> String:
 	var kept: Dictionary = _keep()
-	GameState.world_seed = SEED
-	GameState.dug.clear()
-	_hold({})
 	var strip: Array[Vector2i] = _strip(3)
 	if strip.size() < 6:
 		_restore(kept)
@@ -881,13 +878,16 @@ func _body_a_pad_change_settles_the_pit_water_again() -> String:
 
 
 # Runs a test body with the world seed pinned to SEED, so open land is the same whatever
-# earlier test files left behind; restores the old seed on every return path.
+# earlier test files left behind, on a clean slate (no dug ground, pieces or levelled
+# points); restores it all after the body, even one that errored.
 func _pinned(body: Callable) -> String:
-	var kept_seed: int = GameState.world_seed
+	var kept: Dictionary = _keep()
 	GameState.world_seed = SEED
-	var result: String = body.call()
-	GameState.world_seed = kept_seed
-	return result
+	GameState.dug.clear()
+	_hold({})
+	var result: Variant = body.call()
+	_restore(kept)
+	return result if result is String else "test body errored"
 
 
 func test_a_pad_levels_the_ground_under_it() -> String:
