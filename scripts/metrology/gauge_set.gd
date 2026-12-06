@@ -6,7 +6,9 @@ extends RefCounted
 ## come from the farm's seed and its cell, so every PC agrees. Nothing here is
 ## saved; the set is worked out from the cells found (GameState.found_blocks),
 ## which the save already lists and checks, so the host owns it and a guest is
-## only told.
+## only told. Zone gauge-block caches (`cache_cell`, [ASSUMPTION]) hold only
+## pieces the farm has not found that fill a gap in the 81-piece set; exotic
+## low-expansion blocks (docs/design/zones.md §14.1 answer 11) are not built.
 ##
 ## The real composition of the standard 81-piece inch set is 9 blocks of
 ## 0.1001-0.1009 in, 49 of 0.101-0.149 in, 19 of 0.050-0.950 in and 4 of 1, 2, 3
@@ -162,3 +164,24 @@ static func text(held: Dictionary) -> String:
 	if is_complete(held):
 		return "GAUGE SET %d/%d: GRADE %s" % [held.size(), size_count(), GRADES[set_grade(held)]]
 	return "GAUGE SET %d/%d, worst piece grade %s" % [held.size(), size_count(), GRADES[set_grade(held)]]
+
+
+## [ASSUMPTION] The first of `candidates` (the caller's buried block cells, in its
+## order) not yet in `found` that fills a gap in the 81-piece set, or null when all 81
+## sizes are held or no candidate adds a size. `placed` gives each block its own size
+## until the set is full, so every unfound block cell adds one; a candidate with no
+## block is skipped. Takes the cells so GaugeSet does not depend on MineDepth.
+static func cache_cell(world_seed: int, found: Dictionary, candidates: Array) -> Variant:
+	if _distinct_size_count(placed(world_seed, found.keys())) >= size_count():
+		return null
+	for cell: Variant in candidates:
+		if cell is Vector2i and not found.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
+			return cell
+	return null
+
+
+static func _distinct_size_count(spots: Dictionary) -> int:
+	var sizes: Dictionary = {}
+	for cell: Variant in spots:
+		sizes[(spots[cell] as Dictionary)["size"]] = true
+	return sizes.size()
