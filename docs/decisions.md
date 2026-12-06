@@ -3,6 +3,13 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — Disarm next_residual_scale on calibrate() refusal (slice 194)
+
+- Fixed the slice 168 gap in `GameState.calibrate()` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)): when `_calibration_refusal()` returns a refusal, `sensor.next_residual_scale` is now reset to `1.0` alongside `next_operator_scale` and `next_score`, so a refusal uses up an armed Set the Zero residual factor for direct `calibrate()` callers as well as `FarmCommands.execute()`.
+- Updated `test_refused_and_failed_calibration_with_score_armed` in [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) to assert `next_residual_scale == 1.0` after a refusal (removing the manual `MinigameScore.disarm()` workaround) and added `test_guest_refusal_disarms_residual_scale` covering both direct `GameState.calibrate()` and `FarmCommands.execute()` for a guest.
+- `CoopSession.PROTOCOL` and save format are unchanged.
+
+
 ## 2026-12-06 (feat/camps-mine-polar) — Colony Mine and Polar Caps camps (slice 189)
 
 - Added camps for the Abandoned Colony Mine (`colony_mine`) and Polar Caps (`polar_caps`) in [scripts/world/camp.gd](../scripts/world/camp.gd), [scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd), [scripts/world/polar_hub.gd](../scripts/world/polar_hub.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [data/quests.json](../data/quests.json), and [data/dialogue_dispatches.json](../data/dialogue_dispatches.json).
