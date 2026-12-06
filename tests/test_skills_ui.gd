@@ -289,10 +289,14 @@ func _check_refusals(view: SkillsUI) -> String:
 	view.open()
 	_buttons(view._rows)[0].pressed.emit()
 	var guest_agr_before: int = GameState.skill_xp("agronomy", GUEST)
-	# Host removes stale#2 before guest's second click arrives.
+	# The first click only asks (and rebuilds the rows from live state), so the host
+	# removes stale#2 after it, before the guest's second click arrives.
+	_row(picker, "skill agronomy").pressed.emit()
+	var confirm_btn: Button = _row(picker, "skill agronomy")
 	(GameState.xp_certificates[GUEST] as Dictionary).erase("stale#2")
-	_row(picker, "skill agronomy").pressed.emit()
-	_row(picker, "skill agronomy").pressed.emit()
+	if confirm_btn == null:
+		return "Picker must still offer the skill awaiting its second click."
+	confirm_btn.pressed.emit()
 	commands.free()
 	if picker._note.text == "" or picker._note.text == "Spent." or "stale#2" in picker._spent:
 		return "Host refusal must show refusal text and not mark certificate spent: %s" % picker._note.text
