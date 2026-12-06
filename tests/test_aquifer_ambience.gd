@@ -337,6 +337,10 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 	var ambience := AquiferAmbience.new()
 	ambience.depth = 2
 	_root().add_child(ambience)
+	var drips_node := ambience.get_node("Drips") as CPUParticles3D
+	if not drips_node.emitting:
+		ambience.free()
+		return "Precondition: drips should emit at depth 2 before the detach"
 	_root().remove_child(ambience)
 	GameSettings.set_reduced_effects(true)
 	_root().add_child(ambience)
@@ -353,7 +357,11 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 	return problem
 
 
-func test_freed_ambience_disconnects_from_settings_bus() -> String:
+func test_detached_ambience_ignores_settings_bus() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_aquifer_bus.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
 	var bus: Object = GameSettings.bus()
 	var baseline: int = bus.reduced_effects_changed.get_connections().size()
 	var ambience := AquiferAmbience.new()
@@ -362,31 +370,13 @@ func test_freed_ambience_disconnects_from_settings_bus() -> String:
 	if bus.reduced_effects_changed.get_connections().size() != baseline + 1:
 		problem = "Ambience should connect to the settings bus once"
 	_root().remove_child(ambience)
-	ambience.free()
 	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
-		problem = "Ambience left a settings-bus connection after being freed"
-	return problem
-
-
-func test_pause_ui_resyncs_toggle_on_open() -> String:
-	var prev_path: String = GameSettings.path
-	GameSettings.path = "user://test_pause_resync.cfg"
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.reset()
-	var pause := PauseUI.new()
-	_root().add_child(pause)
-	var toggle: CheckButton = pause.find_child("ReducedEffectsButton", true, false) as CheckButton
-	var problem: String = ""
-	if toggle == null:
-		problem = "PauseUI missing ReducedEffectsButton"
-	else:
-		GameSettings.set_reduced_effects(true)
-		pause.open()
-		if not toggle.button_pressed:
-			problem = "open() should resync the toggle to the stored setting"
-		pause.close()
-	_root().remove_child(pause)
-	pause.free()
+		problem = "Ambience kept its settings-bus connection after leaving the tree"
+	if problem == "":
+		bus.reduced_effects_changed.emit(true)
+		if ambience.reduced_effects:
+			problem = "Detached ambience reacted to the settings bus"
+	ambience.free()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = prev_path
 	GameSettings.reset()

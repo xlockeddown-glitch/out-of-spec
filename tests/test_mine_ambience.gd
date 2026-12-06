@@ -232,7 +232,7 @@ func test_reduced_effects_turns_dust_off() -> String:
 	lights.model_slot = slot
 	_root().add_child(slot)
 	_root().add_child(lights)
-	ambience.apply(MineDepth.MAX_DEPTH, lights, false)
+	ambience.apply(MineDepth.MAX_DEPTH, lights)
 	var dust := ambience.get_node_or_null("DustMotes") as CPUParticles3D
 	var problem: String = ""
 	if dust == null:
@@ -431,6 +431,12 @@ func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
 	var dust := ambience.get_node("DustMotes") as CPUParticles3D
 	var problem: String = ""
 	lights.visible = true
+	ambience._process(0.016)
+	if not dust.emitting:
+		_free(ambience)
+		_free(lights)
+		_free(rig["slot"])
+		return "Precondition: dust should emit before the detach"
 	_root().remove_child(ambience)
 	GameSettings.set_reduced_effects(true)
 	_root().add_child(ambience)
@@ -466,16 +472,52 @@ func test_bad_air_survives_exit_and_reentry() -> String:
 	return problem
 
 
-func test_freed_ambience_disconnects_from_settings_bus() -> String:
+func test_detached_ambience_ignores_settings_bus() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_bus.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
 	var bus: Object = GameSettings.bus()
 	var baseline: int = bus.reduced_effects_changed.get_connections().size()
 	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var ambience: MineAmbience = rig["ambience"]
 	var problem: String = ""
 	if bus.reduced_effects_changed.get_connections().size() != baseline + 1:
 		problem = "Ambience should connect to the settings bus once while in the tree"
-	_free(rig["ambience"])
+	_root().remove_child(ambience)
+	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
+		problem = "Ambience kept its settings-bus connection after leaving the tree"
+	if problem == "":
+		bus.reduced_effects_changed.emit(true)
+		if ambience._reduced_effects:
+			problem = "Detached ambience reacted to the settings bus"
+	ambience.free()
 	_free(rig["lights"])
 	_free(rig["slot"])
-	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
-		problem = "Ambience left a settings-bus connection after being freed"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
+
+
+func test_old_zone_exit_after_new_zone_apply_keeps_new_dim() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var zone_a: MineAmbience = rig["ambience"]
+	var zone_b := MineAmbience.new()
+	_root().add_child(zone_b)
+	zone_b.apply(1, lights)
+	var expected: float = MineAmbience.lamp_dim_multiplier(1)
+	_root().remove_child(zone_a)
+	var problem: String = ""
+	if not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Old zone exit wiped the new zone's dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	else:
+		_root().remove_child(zone_b)
+		if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+			problem = "Last owner exit should restore headlights to 1.0"
+	zone_a.free()
+	zone_b.free()
+	_free(lights)
+	_free(rig["slot"])
 	return problem

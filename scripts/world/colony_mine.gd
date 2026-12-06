@@ -102,7 +102,7 @@ func _build_zone() -> void:
 		ambience.name = &"MineAmbience"
 		_rover.get_parent().add_child(ambience)
 	_ambience = ambience
-	_ambience.apply(_built_depth, headlights, GameSettings.reduced_effects())
+	_ambience.apply(_built_depth, headlights)
 
 
 ## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.

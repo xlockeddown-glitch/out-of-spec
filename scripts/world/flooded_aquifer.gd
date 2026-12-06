@@ -92,7 +92,6 @@ func _build_ambience() -> void:
 	_ambience = AquiferAmbience.new()
 	_ambience.name = "AquiferAmbience"
 	_ambience.depth = _built_depth
-	_ambience.reduced_effects = GameSettings.reduced_effects()
 	_rover.get_parent().add_child(_ambience)
 
 

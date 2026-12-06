@@ -22,6 +22,8 @@ const DUST_BOX_EXTENTS := Vector3(3.5, 0.9, 4.5)
 const DUST_AHEAD_OFFSET := Vector3(0.0, 0.1, -4.5)
 const DUST_LIFETIME_S: float = 3.5
 
+const DIM_OWNER_META: StringName = &"mine_ambience_dim_owner"
+
 var _depth: int = 0
 var _in_bad_air: bool = false
 var _headlights: RoverLights
@@ -76,13 +78,14 @@ func _ready() -> void:
 
 
 ## Applies depth ambience to `headlights` and configures the local dust emitter.
-## Swapping headlights restores the multiplier on the previous ones.
-func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = GameSettings.reduced_effects()) -> void:
+## Swapping headlights restores the multiplier on the previous ones. Reduced
+## effects always comes from GameSettings (the only source; read on every tree entry).
+func apply(depth: int, headlights: RoverLights = null) -> void:
 	if headlights != _headlights:
 		_restore_headlights()
 	_depth = depth
 	_headlights = headlights
-	_reduced_effects = reduced_effects
+	_reduced_effects = GameSettings.reduced_effects()
 	_ensure_dust()
 	_apply_lamp_dim()
 	_sync_state()
@@ -97,6 +100,7 @@ func set_bad_air(in_pocket: bool) -> void:
 
 func _apply_lamp_dim() -> void:
 	if _headlights != null and is_instance_valid(_headlights):
+		_headlights.set_meta(DIM_OWNER_META, self)
 		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
 
 
@@ -114,8 +118,11 @@ func _exit_tree() -> void:
 		_dust.emitting = false
 
 
+## Only the ambience that last dimmed the lights may restore them, so an old zone
+## leaving the tree after a new zone's apply() does not wipe the new dim.
 func _restore_headlights() -> void:
-	if _headlights != null and is_instance_valid(_headlights):
+	if _headlights != null and is_instance_valid(_headlights) 			and _headlights.get_meta(DIM_OWNER_META, null) == self:
+		_headlights.remove_meta(DIM_OWNER_META)
 		_headlights.depth_dim_multiplier = 1.0
 
 

@@ -28,7 +28,9 @@ var depth: int = 0:
 		if _drips != null or _audio != null:
 			refresh()
 
-## Local accessibility / reduced-effects toggle: turns ceiling drips off.
+## Local accessibility / reduced-effects toggle: turns ceiling drips off. GameSettings is
+## the source of truth: it is re-read on every tree entry, so a value set while detached
+## does not survive add_child.
 var reduced_effects: bool = false:
 	set(value):
 		reduced_effects = value
