@@ -56,12 +56,17 @@ func _ready() -> void:
 
 
 ## Applies depth ambience to `headlights` and configures the local dust emitter.
+## Swapping headlights restores the multiplier on the previous ones.
+## `reduced_effects` has no global setting to read yet (documented in decisions.md),
+## so production callers leave it false until one exists.
 func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = false) -> void:
+	if headlights != _headlights:
+		_restore_headlights()
 	_depth = depth
 	_headlights = headlights
 	_reduced_effects = reduced_effects
 	_ensure_dust()
-	if _headlights != null:
+	if _headlights != null and is_instance_valid(_headlights):
 		_headlights.depth_dim_multiplier = lamp_dim_multiplier(_depth)
 	_sync_state()
 
@@ -69,6 +74,17 @@ func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = f
 func set_reduced_effects(enabled: bool) -> void:
 	_reduced_effects = enabled
 	_sync_state()
+
+
+func _exit_tree() -> void:
+	_restore_headlights()
+	if _dust != null:
+		_dust.emitting = false
+
+
+func _restore_headlights() -> void:
+	if _headlights != null and is_instance_valid(_headlights):
+		_headlights.depth_dim_multiplier = 1.0
 
 
 func _process(_delta: float) -> void:
@@ -82,12 +98,20 @@ func _sync_state() -> void:
 	if count <= 0:
 		_dust.emitting = false
 		return
-	_dust.amount = count
-	if _headlights != null and is_instance_valid(_headlights) and _headlights.is_inside_tree():
+	# Writing `amount` restarts the particle system, so only write it on change.
+	if _dust.amount != count:
+		_dust.amount = count
+	# No (valid) headlights, nothing to light the motes: do not emit at the origin.
+	if _headlights == null or not is_instance_valid(_headlights):
+		_headlights = null
+		_dust.emitting = false
+		return
+	if _headlights.is_inside_tree() and _headlights.is_visible_in_tree():
 		_dust.global_position = _headlights.to_global(DUST_AHEAD_OFFSET)
-		_dust.emitting = _headlights.visible
+		_dust.global_rotation = Vector3(0.0, _headlights.global_rotation.y, 0.0)
+		_dust.emitting = true
 	else:
-		_dust.emitting = _headlights == null or _headlights.visible
+		_dust.emitting = false
 
 
 func _ensure_dust() -> void:

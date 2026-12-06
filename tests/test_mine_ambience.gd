@@ -91,12 +91,132 @@ func test_lamp_never_dims_below_readable_floor() -> String:
 		if child is SpotLight3D:
 			spots += 1
 			var energy: float = (child as SpotLight3D).light_energy
-			if energy < RoverLights.ENERGY * MineAmbience.LAMP_DIM_FLOOR - 0.001 or energy <= 0.0:
-				problem = "SpotLight3D energy fell below readable floor: %f" % energy
+			var want: float = RoverLights.ENERGY * MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
+			if not is_equal_approx(energy, want) or energy < RoverLights.ENERGY * MineAmbience.LAMP_DIM_FLOOR - 0.001:
+				problem = "SpotLight3D energy %f should equal ENERGY * multiplier %f" % [energy, want]
 	if spots == 0:
 		problem = "RoverLights created no SpotLight3D children"
+	lights.depth_dim_multiplier = 1.0
+	for child: Node in lights.get_children():
+		if child is SpotLight3D and not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY):
+			problem = "Resetting the multiplier to 1.0 did not restore full energy"
 	_free(lights)
 	_free(slot)
+	return problem
+
+
+func test_multiplier_set_before_add_child_applies() -> String:
+	var slot := ModelSlot.new()
+	var lights := RoverLights.new()
+	lights.model_slot = slot
+	lights.depth_dim_multiplier = 0.7
+	_root().add_child(slot)
+	_root().add_child(lights)
+	var problem: String = ""
+	var spots: int = 0
+	for child: Node in lights.get_children():
+		if child is SpotLight3D:
+			spots += 1
+			if not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY * 0.7):
+				problem = "Multiplier set before _ready was not applied to the beams"
+	if spots == 0:
+		problem = "No beams created"
+	_free(lights)
+	_free(slot)
+	return problem
+
+
+func _lit_rig(depth: int) -> Dictionary:
+	var slot := ModelSlot.new()
+	var lights := RoverLights.new()
+	lights.model_slot = slot
+	_root().add_child(slot)
+	_root().add_child(lights)
+	var ambience := MineAmbience.new()
+	_root().add_child(ambience)
+	ambience.apply(depth, lights)
+	return {"slot": slot, "lights": lights, "ambience": ambience}
+
+
+func test_dust_follows_headlights_and_stops_when_hidden() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var dust := ambience.get_node("DustMotes") as CPUParticles3D
+	var problem: String = ""
+	lights.visible = true
+	lights.global_position = Vector3(10.0, 0.0, -5.0)
+	ambience._process(0.016)
+	if not dust.emitting:
+		problem = "Dust should emit with lit headlights"
+	elif not dust.global_position.is_equal_approx(lights.to_global(MineAmbience.DUST_AHEAD_OFFSET)):
+		problem = "Dust did not follow the headlights"
+	else:
+		lights.visible = false
+		ambience._process(0.016)
+		if dust.emitting:
+			problem = "Dust kept emitting with the lights off"
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_freed_headlights_stop_dust_without_error() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var ambience: MineAmbience = rig["ambience"]
+	var dust := ambience.get_node("DustMotes") as CPUParticles3D
+	_free(rig["lights"])
+	_free(rig["slot"])
+	ambience._process(0.016)
+	ambience._process(0.016)
+	var problem: String = "" if not dust.emitting else "Dust kept emitting after the headlights were freed"
+	_free(ambience)
+	return problem
+
+
+func test_dust_amount_stable_across_frames() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var ambience: MineAmbience = rig["ambience"]
+	var dust := ambience.get_node("DustMotes") as CPUParticles3D
+	var want: int = MineAmbience.dust_count(MineDepth.MAX_DEPTH)
+	var problem: String = ""
+	for i: int in 5:
+		ambience._process(0.016)
+		if dust.amount != want:
+			problem = "Dust amount %d != %d on frame %d" % [dust.amount, want, i]
+	_free(ambience)
+	_free(rig["lights"])
+	_free(rig["slot"])
+	return problem
+
+
+func test_multiplier_restored_on_exit_and_swap() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var problem: String = ""
+	if is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Multiplier was not applied"
+	else:
+		var slot2 := ModelSlot.new()
+		var lights2 := RoverLights.new()
+		lights2.model_slot = slot2
+		_root().add_child(slot2)
+		_root().add_child(lights2)
+		ambience.apply(MineDepth.MAX_DEPTH, lights2)
+		if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+			problem = "Old headlights kept the dim after a swap"
+		elif is_equal_approx(lights2.depth_dim_multiplier, 1.0):
+			problem = "New headlights were not dimmed"
+		_root().remove_child(ambience)
+		if not is_equal_approx(lights2.depth_dim_multiplier, 1.0):
+			problem = "Multiplier not restored when the ambience left the tree"
+		_free(lights2)
+		_free(slot2)
+	ambience.free()
+	_free(lights)
+	_free(rig["slot"])
 	return problem
 
 
@@ -107,7 +227,12 @@ func test_reduced_effects_turns_dust_off() -> String:
 
 	var ambience := MineAmbience.new()
 	_root().add_child(ambience)
-	ambience.apply(MineDepth.MAX_DEPTH, null, false)
+	var slot := ModelSlot.new()
+	var lights := RoverLights.new()
+	lights.model_slot = slot
+	_root().add_child(slot)
+	_root().add_child(lights)
+	ambience.apply(MineDepth.MAX_DEPTH, lights, false)
 	var dust := ambience.get_node_or_null("DustMotes") as CPUParticles3D
 	var problem: String = ""
 	if dust == null:
@@ -119,6 +244,8 @@ func test_reduced_effects_turns_dust_off() -> String:
 		if dust.emitting:
 			problem = "DustMotes kept emitting when reduced_effects was turned on"
 	_free(ambience)
+	_free(lights)
+	_free(slot)
 	return problem
 
 
@@ -148,9 +275,15 @@ func test_colony_mine_applies_ambience_without_collision_or_lights() -> String:
 			problem = "ColonyMine missing MineAmbience at depth %d" % depth
 		elif _has_forbidden_node(ambience):
 			problem = "MineAmbience added collision, Light3D, or GPUParticles3D at depth %d" % depth
+		elif world.get_children().filter(func(n: Node) -> bool: return n is MineAmbience).size() != 1:
+			problem = "Expected exactly one MineAmbience at depth %d" % depth
 		elif not is_equal_approx(headlights.depth_dim_multiplier, expected_dim):
 			problem = "Headlights depth_dim_multiplier mismatch at depth %d: got %f, expected %f" % [
 				depth, headlights.depth_dim_multiplier, expected_dim]
+		if problem == "":
+			for child: Node in headlights.get_children():
+				if child is SpotLight3D and not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY * expected_dim):
+					problem = "Beam energy not dimmed at depth %d" % depth
 		_free(scene)
 		if problem != "":
 			break
@@ -161,9 +294,8 @@ func test_colony_mine_applies_ambience_without_collision_or_lights() -> String:
 
 func test_nothing_in_saves_or_network_state() -> String:
 	var saved: Dictionary = _save_state()
-	var before_farm: Dictionary = GameState.farm_to_dict()
-	var before_keys: Array = before_farm.keys()
-	before_keys.sort()
+	var before: String = JSON.stringify(GameState.farm_to_dict())
+	var protocol_before: int = CoopSession.PROTOCOL
 
 	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
 	var day: int = GameClock.get_day_index()
@@ -174,21 +306,18 @@ func test_nothing_in_saves_or_network_state() -> String:
 	ZoneDepth.local_zone = MineDepth.ZONE
 	ZoneDepth.local_depth = MineDepth.MAX_DEPTH
 	ZoneDepth.local_layout = MineDepth.layout(SEED, MineDepth.MAX_DEPTH, day)
+	var before_snap: String = JSON.stringify(SaveGame.snapshot()["farm"])
 	var scene: ColonyMine = packed.instantiate() as ColonyMine
 	_root().add_child(scene)
-
-	var after_farm: Dictionary = GameState.farm_to_dict()
-	var after_keys: Array = after_farm.keys()
-	after_keys.sort()
-	var snap: Dictionary = SaveGame.snapshot()
-	var snap_farm: Dictionary = snap.get("farm", {}) as Dictionary
-
+	var after_snap: String = JSON.stringify(SaveGame.snapshot()["farm"])
+	var after: String = JSON.stringify(GameState.farm_to_dict())
 	_free(scene)
 	_restore_state(saved)
 
-	if before_keys != after_keys:
-		return "GameState.farm_to_dict() keys changed after building MineAmbience"
-	for forbidden: String in ["mine_ambience", "lamp_dim", "dust_motes", "depth_dim_multiplier"]:
-		if snap_farm.has(forbidden) or after_farm.has(forbidden):
-			return "Cosmetic ambience key '%s' leaked into save state" % forbidden
+	if before_snap != after_snap:
+		return "Building the mine ambience changed the save snapshot"
+	if before == "" or after == "":
+		return "farm_to_dict produced nothing"
+	if protocol_before != CoopSession.PROTOCOL:
+		return "CoopSession.PROTOCOL changed"
 	return ""

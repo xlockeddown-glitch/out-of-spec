@@ -3,13 +3,6 @@
 Short log of calls that shape code and data. Newest first.
 
 
-## 2026-12-05 — Mine lamp dim and dust (slice 175)
-
-- `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) adds purely cosmetic, local-only depth atmosphere for `ColonyMine` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)): `strength_at_depth(depth)`, `lamp_dim_multiplier(depth)`, and `dust_count(depth, reduced_effects)` drive rover headlight dimming (`RoverLights.depth_dim_multiplier` in [scripts/rover/rover_lights.gd](../scripts/rover/rover_lights.gd), kept separate from `ENERGY` so slice 184 bad-air dimming can combine with it) and a single `CPUParticles3D` (`DustMotes`) positioned ahead of the headlights when lit.
-- Nothing is saved or synced; `CoopSession.PROTOCOL` and `SaveGame` are untouched. No global reduced-effects setting exists in this branch yet, so `reduced_effects` is wired via `dust_count(depth, reduced_effects)` / `set_reduced_effects(enabled)`.
-- Placeholders (`[PLACEHOLDER]`): `STRENGTH_BY_DEPTH = [0.0, 0.15, 0.30, 0.48, 0.66, 0.84, 1.0]`, `LAMP_DIM_BY_DEPTH = [1.0, 0.96, 0.90, 0.84, 0.78, 0.72, 0.66]`, `LAMP_DIM_FLOOR = 0.60`, `DUST_COUNT_BY_DEPTH = [0, 6, 10, 14, 18, 22, 26]` (`MAX_DUST_COUNT = 26`), `DUST_MOTE_SIZE_M = 0.05`, `DUST_BOX_EXTENTS = Vector3(3.5, 0.9, 4.5)`, `DUST_AHEAD_OFFSET = Vector3(0.0, 0.1, -4.5)`, `DUST_LIFETIME_S = 3.5`.
-- Tests: [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd).
-
 ## 2026-12-06 — zones.md status sync (slice 178)
 
 - Synced [docs/design/zones.md](design/zones.md) §13 (`docs/zones.md` does not exist in this repo) and updated stale header comments in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd) and [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd) (docs-only, no code changes).
@@ -22,6 +15,16 @@ Short log of calls that shape code and data. Newest first.
   - **Polar Ice Caves (§13 item 15):** step 15's "Left out on purpose: the lift, depth 2 and below" contradicted the later depth 2 and depths 3–4+lift bullets, and omitted `IceSlick` (`scripts/world/ice_slick.gd`).
   - **Late game zones & quest zone checks (§13 item 19):** had no status; all 5 far sites (`VallesDepth`, `OlympusDepth`, `PolarDepth`, `BeltDepth`, `MoonDepth`) and §10.2 quest checks (`zone_visited`, `depth_reached`, `find_in_zone` in `QuestEngine.CHECKS` / `GameState.action_counts`, slice 170) are built.
 - **Review fixes (slice 178):** removed the leftover contradictions in §13 (vents on depths 1–3 only, never 4–6; Mine lifts at 3 and 6 with only the `old_props` lift step unbuilt; Ice Caves depth 1 "had no lift" is now history, not current; Aquifer seals on every depth). The `feat/aquifer-deep` bullet was moved intact under step 13 (not dropped) with the save, gate, `PROTOCOL` 42 and [PLACEHOLDER] facts. The vent cell ranges are back (depth 1: x 11–12, y 7–12; depths 2–3: `DEEP_TRUNK`). Moon hub scene is `scenes/moon_hub.tscn`. Olympus breakdown blocks are slice 111. Re-review: two new [PLACEHOLDER] tags (200 CR / 4 ore, lab level 14; untagged on main) are added to the moved bullet; Ice Caves white-out is confirmed in `IceSlick` / `ice_caves.gd` (`whiteout_active`), so the text stays; the Mine's colonist's case is placed on every depth with side rooms (`MineDepth._finds`, `has_case`), so "Each depth" is correct. The `.gd` changes are comments only.
+
+## 2026-12-05 — Mine lamp dim and dust (slice 175)
+
+- `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) adds purely cosmetic, local-only depth atmosphere for `ColonyMine` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)): `strength_at_depth(depth)`, `lamp_dim_multiplier(depth)`, and `dust_count(depth, reduced_effects)` drive rover headlight dimming (`RoverLights.depth_dim_multiplier` in [scripts/rover/rover_lights.gd](../scripts/rover/rover_lights.gd), kept separate from `ENERGY` so slice 184 bad-air dimming can combine with it) and a single `CPUParticles3D` (`DustMotes`) positioned ahead of the headlights when lit.
+- Nothing is saved or synced; `CoopSession.PROTOCOL` and `SaveGame` are untouched. No global reduced-effects setting exists in this branch yet, so `reduced_effects` is wired via `dust_count(depth, reduced_effects)` / `set_reduced_effects(enabled)`.
+- Placeholders (`[PLACEHOLDER]`): `STRENGTH_BY_DEPTH = [0.0, 0.15, 0.30, 0.48, 0.66, 0.84, 1.0]`, `LAMP_DIM_BY_DEPTH = [1.0, 0.96, 0.90, 0.84, 0.78, 0.72, 0.66]`, `LAMP_DIM_FLOOR = 0.60`, `DUST_COUNT_BY_DEPTH = [0, 6, 10, 14, 18, 22, 26]` (`MAX_DUST_COUNT = 26`), `DUST_MOTE_SIZE_M = 0.05`, `DUST_BOX_EXTENTS = Vector3(3.5, 0.9, 4.5)`, `DUST_AHEAD_OFFSET = Vector3(0.0, 0.1, -4.5)`, `DUST_LIFETIME_S = 3.5`.
+- Review fixes: `amount` is written only when it changes (it restarts the emitter); dust follows `is_visible_in_tree()`, stops (no emit at the origin) when headlights are missing or freed; the multiplier is restored to 1.0 on `_exit_tree` and on headlight swap; `ColonyMine` warns and skips ambience without a `Headlights` node and reuses an existing `MineAmbience`.
+- Co-op: the mine scene has exactly one `Rover`/`RoverLights` (the local view); other players are not drawn with their own `RoverLights` here, so the dim is local-only presentation by design. Nothing is synced.
+- `reduced_effects` is not wired to any setting yet (like the aquifer slice); production passes false. `STRENGTH_BY_DEPTH` is currently only consumed by tests (reserved for later atmosphere work).
+- Tests: [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd).
 
 ## 2026-12-05 — Hazard first-contact hints (slice 173)
 
