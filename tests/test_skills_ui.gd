@@ -7,6 +7,11 @@ extends RefCounted
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
+const ARMED_NOTE: String = "Click again to spend it there. A spent certificate can't be taken back."
+const NO_SUCH: String = "You hold no such XP certificate."
+
+## What FarmCommands.remote was asked, as [action, arguments] (a guest's host path).
+var _remote_calls: Array = []
 
 
 func _tree() -> SceneTree:
@@ -59,7 +64,30 @@ func _cards(view: SkillsUI) -> Array[Array]:
 	return out
 
 
+## Points a guest's FarmCommands.remote at `commands` as `player`, recording each call.
+func _host_path(commands: Node, player: String) -> void:
+	commands.state = GameState
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		_remote_calls.append([action, args.duplicate()])
+		return commands.execute(player, action, args)
+
+
+## All text a player can read under `root`: labels, rich labels and buttons, recursively.
+func _all_texts(root: Node, out: Array[String] = []) -> Array[String]:
+	if root is Label:
+		out.append((root as Label).text)
+	elif root is RichTextLabel:
+		out.append((root as RichTextLabel).text)
+	elif root is Button:
+		out.append((root as Button).text)
+	for child: Node in root.get_children():
+		_all_texts(child, out)
+	return out
+
+
 func _run(body: Callable) -> String:
+	_remote_calls = []
 	var kept: Dictionary = SaveGame.snapshot()
 	var saved_local: String = GameState.local_player_id
 	var saved_players: Array[String] = CoopSession.players.duplicate()
@@ -163,14 +191,22 @@ func _check_skill_cards(view: SkillsUI) -> String:
 	if not "3" in cards[1][0] or not "2" in cards[skills.find("agronomy") + 1][0]:
 		return "Skill cards must show real levels."
 	# Live refresh while open when skill XP or lab XP changes.
+	# skill_xp_changed first, on its own: lab_xp_changed would rebuild every card and hide a miss.
+	var cal_card_before: String = cards[1][0]
+	var lab_card_before: String = cards[0][0]
 	GameState.give_skill_xp("calibration", 300, me)
+	cards = _cards(view)
+	if cards[1][0] == cal_card_before or cards[1][0] != GameState.skill_text("calibration"):
+		return "Calibration card must refresh on skill_xp_changed alone: %s" % [cards[1]]
+	if view._total_label.text != SkillsUI.total_level_text():
+		return "Total level label must refresh on skill_xp_changed."
 	GameState.lab_xp += 500
 	GameState.lab_xp_changed.emit()
 	cards = _cards(view)
+	if cards[0][0] == lab_card_before or cards[0][0] != GameState.lab_text():
+		return "Lab card must refresh on lab_xp_changed."
 	if view._total_label.text != SkillsUI.total_level_text():
-		return "Total level label must refresh on XP change."
-	if cards[0][0] != GameState.lab_text() or cards[1][0] != GameState.skill_text("calibration"):
-		return "Cards must refresh live on lab_xp_changed and skill_xp_changed."
+		return "Total level label must refresh on lab_xp_changed."
 	return ""
 
 
@@ -198,8 +234,16 @@ func _check_multi_certs(view: SkillsUI) -> String:
 	var agr_before: int = GameState.skill_xp("agronomy", me)
 	# Arm calibration on cert1, then switch to cert2: must cancel arming without spending.
 	_row(picker, "skill calibration").pressed.emit()
-	if picker._note.text != "Click again to spend it there. A spent certificate can't be taken back.":
+	if picker._note.text != ARMED_NOTE:
 		return "Arming must show confirmation note: %s" % picker._note.text
+	# Clicking a different skill row while armed re-arms there and spends nothing.
+	_row(picker, "skill agronomy").pressed.emit()
+	if GameState.skill_xp("calibration", me) != cal_before or GameState.skill_xp("agronomy", me) != agr_before or GameState.held_xp_certificates(me).size() != 2:
+		return "Clicking another skill while armed must not spend either skill."
+	if _row(picker, "skill calibration").text.begins_with("Spend on") or not _row(picker, "skill agronomy").text.begins_with("Spend on Agronomy"):
+		return "Clicking another skill while armed must move the question to it."
+	if picker._note.text != ARMED_NOTE:
+		return "Re-arming must keep the confirmation note: %s" % picker._note.text
 	_row(picker, "certificate lump#2").pressed.emit()
 	if GameState.skill_xp("calibration", me) != cal_before or GameState.held_xp_certificates(me).size() != 2:
 		return "Switching certificate while armed must not spend."
@@ -227,15 +271,26 @@ func _check_multi_certs(view: SkillsUI) -> String:
 	# Arm on remaining certificate, then cancel with Esc: nothing spent.
 	open_btns[0].pressed.emit()
 	_row(picker, "skill calibration").pressed.emit()
+	if not _row(picker, "skill calibration").text.begins_with("Spend on"):
+		return "Setup: calibration click must arm confirmation."
 	view._unhandled_input(_action(&"ui_cancel"))
 	if GameState.skill_xp("calibration", me) != cal_before or GameState.held_xp_certificates(me) != { "thirsty_probe#1": 200 }:
 		return "Esc on armed confirmation must cancel without spending."
+	if not picker.visible or picker._note.text != "" or _row(picker, "skill calibration").text.begins_with("Spend on"):
+		return "Esc on armed confirmation must disarm, clear the note and keep the picker open."
+	# Esc again closes the picker (SkillsUI stays), and once more closes SkillsUI.
+	view._unhandled_input(_action(&"ui_cancel"))
+	if picker.visible or not view.visible:
+		return "Esc with the picker open must close the picker and keep SkillsUI open."
+	view._unhandled_input(_action(&"ui_cancel"))
+	if view.visible or GameState.held_xp_certificates(me) != { "thirsty_probe#1": 200 }:
+		return "Esc with only SkillsUI open must close it without spending."
 	return ""
 
 
-# --- Refusals: no certificates, top level, disconnected, wrong owner -----------
+# --- Refusals: no certificates, top level, disconnected, stale, wrong owner ----
 
-func test_refusals_top_level_empty_and_wrong_owner() -> String:
+func test_refusals_top_level_empty_stale_and_wrong_owner() -> String:
 	return await _run(_check_refusals)
 
 
@@ -244,17 +299,23 @@ func _check_refusals(view: SkillsUI) -> String:
 	var picker: XpCertificateUI = view._picker
 	# 1. No certificates held: picker shows empty message and no buttons.
 	GameState.xp_certificates = {}
+	var cal_start: int = GameState.skill_xp("calibration", me)
 	view.open()
 	picker.open()
 	var empty_labels: Array[Label] = _labels(picker._rows)
 	if not _buttons(picker._rows).is_empty() or empty_labels.size() != 1 or empty_labels[0].text != "You hold no XP certificate.":
 		return "Empty picker must show 'You hold no XP certificate.' with no buttons."
+	if not GameState.xp_certificates.is_empty() or GameState.skill_xp("calibration", me) != cal_start:
+		return "Opening the empty picker must leave GameState unchanged."
 	picker._close_button.pressed.emit()
+	if picker.visible:
+		return "BACK must close the empty picker."
 
 	# 2. Skill at top level: button is disabled and says 'top level'.
 	GameState.give_skill_xp("calibration", GameState.xp_for_level(GameState.max_skill_level()), me)
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_given = 1
+	var cal_top: int = GameState.skill_xp("calibration", me)
 	view.open()
 	_buttons(view._rows)[0].pressed.emit()
 	var top_btn: Button = _row(picker, "skill calibration")
@@ -263,7 +324,7 @@ func _check_refusals(view: SkillsUI) -> String:
 		return "Top-level skill button must be disabled and say top level."
 	if agr_btn == null or agr_btn.disabled:
 		return "Non-maxed skill button must remain enabled."
-	if GameState.held_xp_certificates(me) != { "lump#1": 200 }:
+	if picker._note.text != "" or GameState.skill_xp("calibration", me) != cal_top or GameState.held_xp_certificates(me) != { "lump#1": 200 }:
 		return "Inspecting top-level skill must leave GameState unchanged."
 
 	# 3. Disconnected guest refusal: FarmCommands.guest = true with invalid remote.
@@ -271,37 +332,76 @@ func _check_refusals(view: SkillsUI) -> String:
 	FarmCommands.guest = true
 	FarmCommands.remote = Callable()
 	_row(picker, "skill agronomy").pressed.emit()
+	if picker._note.text != ARMED_NOTE:
+		return "First click must arm confirmation: %s" % picker._note.text
 	_row(picker, "skill agronomy").pressed.emit()
 	if picker._note.text != "Not connected to the host." or "lump#1" in picker._spent:
 		return "Disconnected guest must show refusal and not mark spent: %s" % picker._note.text
-	if GameState.skill_xp("agronomy", me) != agr_before or GameState.held_xp_certificates(me) != { "lump#1": 200 }:
-		return "Disconnected refusal must leave GameState unchanged."
+	if GameState.skill_xp("agronomy", me) != agr_before or GameState.held_xp_certificates(me) != { "lump#1": 200 } or not _remote_calls.is_empty():
+		return "Disconnected refusal must leave GameState unchanged and send nothing."
+	picker._close_button.pressed.emit()
+	if picker.visible:
+		return "BACK must close the picker after a refusal."
 
-	# 4. Wrong owner / host refusal when guest's UI is stale.
+	# 4 and 5 go through a real host.
 	CoopSession.players.assign([HOST, GUEST])
+	var commands: Node = CommandsScript.new()
+	var out: String = await _check_host_refusals(view, commands)
+	commands.free()
+	return out
+
+
+func _check_host_refusals(view: SkillsUI, commands: Node) -> String:
+	var picker: XpCertificateUI = view._picker
 	GameState.local_player_id = GUEST
 	GameState.xp_certificates = { HOST: { "hosts#1": 200 }, GUEST: { "stale#2": 50 } }
 	GameState.xp_certificates_given = 2
-	var commands: Node = CommandsScript.new()
-	commands.state = GameState
-	FarmCommands.guest = true
-	FarmCommands.remote = func(action: StringName, args: Array) -> Variant: return commands.execute(GUEST, action, args)
+	_host_path(commands, GUEST)
 	view.open()
 	_buttons(view._rows)[0].pressed.emit()
-	var guest_agr_before: int = GameState.skill_xp("agronomy", GUEST)
-	# The first click only asks (and rebuilds the rows from live state), so the host
-	# removes stale#2 after it, before the guest's second click arrives.
+	if picker._note.text != "":
+		return "Opening the picker must clear the note: %s" % picker._note.text
+	var guest_agr: int = GameState.skill_xp("agronomy", GUEST)
+	var host_agr: int = GameState.skill_xp("agronomy", HOST)
+
+	# 4. Stale certificate: the host removes stale#2 after the guest's first click,
+	# before the second arrives, so the host refuses it.
 	_row(picker, "skill agronomy").pressed.emit()
+	if picker._note.text != ARMED_NOTE:
+		return "First click must arm confirmation: %s" % picker._note.text
 	var confirm_btn: Button = _row(picker, "skill agronomy")
-	(GameState.xp_certificates[GUEST] as Dictionary).erase("stale#2")
 	if confirm_btn == null:
 		return "Picker must still offer the skill awaiting its second click."
+	(GameState.xp_certificates[GUEST] as Dictionary).erase("stale#2")
 	confirm_btn.pressed.emit()
-	commands.free()
-	if picker._note.text == "" or picker._note.text == "Spent." or "stale#2" in picker._spent:
-		return "Host refusal must show refusal text and not mark certificate spent: %s" % picker._note.text
-	if GameState.skill_xp("agronomy", GUEST) != guest_agr_before or GameState.held_xp_certificates(HOST) != { "hosts#1": 200 }:
-		return "Host refusal must leave both guest and host GameState unchanged."
+	if _remote_calls != [[&"spend_xp_certificate", ["stale#2", "agronomy"]]]:
+		return "The stale spend must go to the host once: %s" % [_remote_calls]
+	if picker._note.text != NO_SUCH or "stale#2" in picker._spent:
+		return "Host refusal must show its text and not mark certificate spent: %s" % picker._note.text
+	if GameState.skill_xp("agronomy", GUEST) != guest_agr or GameState.skill_xp("agronomy", HOST) != host_agr:
+		return "Stale refusal must leave both players' skill XP unchanged."
+	if not GameState.held_xp_certificates(GUEST).is_empty() or GameState.held_xp_certificates(HOST) != { "hosts#1": 200 }:
+		return "Stale refusal must leave the certificates as they were."
+	picker._close_button.pressed.emit()
+	if picker.visible:
+		return "BACK must close the picker after the host's refusal."
+
+	# 5. Wrong owner: the guest's screen asks to spend the host's certificate. The picker
+	# only lists the local player's, so it is asked directly.
+	_remote_calls = []
+	view.open()
+	GameState.xp_certificates = { HOST: { "hosts#1": 200 } }
+	GameState.xp_certificates_changed.emit()
+	picker.open()
+	await picker._spend("hosts#1", "agronomy")
+	if _remote_calls != [[&"spend_xp_certificate", ["hosts#1", "agronomy"]]]:
+		return "The wrong-owner spend must go to the host once: %s" % [_remote_calls]
+	if picker._note.text != NO_SUCH or "hosts#1" in picker._spent:
+		return "Wrong-owner spend must be refused and not marked spent: %s" % picker._note.text
+	if GameState.skill_xp("agronomy", GUEST) != guest_agr or GameState.skill_xp("agronomy", HOST) != host_agr:
+		return "Wrong-owner refusal must leave both players' skill XP unchanged."
+	if GameState.held_xp_certificates(HOST) != { "hosts#1": 200 } or not GameState.held_xp_certificates(GUEST).is_empty():
+		return "Wrong-owner refusal must leave the host's certificate with the host."
 	return ""
 
 
@@ -316,8 +416,19 @@ func _check_coop(view: SkillsUI) -> String:
 	GameState.give_skill_xp("agronomy", 100, GUEST)
 	GameState.xp_certificates = { HOST: { "hosts#1": 200 }, GUEST: { "guests#2": 120 } }
 	GameState.xp_certificates_given = 2
+	# Other tests may leave XP on the host; only what this spend changes is checked.
+	var host_cal: int = GameState.skill_xp("calibration", HOST)
+	var guest_cal: int = GameState.skill_xp("calibration", GUEST)
+	var host_agr: int = GameState.skill_xp("agronomy", HOST)
+	var guest_agr: int = GameState.skill_xp("agronomy", GUEST)
+	var commands: Node = CommandsScript.new()
+	var out: String = _check_coop_players(view, commands, host_cal, guest_cal, host_agr, guest_agr)
+	commands.free()
+	return out
 
-	# Host sees and spends only host's certificate.
+
+func _check_coop_players(view: SkillsUI, commands: Node, host_cal: int, guest_cal: int, host_agr: int, guest_agr: int) -> String:
+	# Host sees and spends only host's certificate, without asking the host path.
 	GameState.local_player_id = HOST
 	FarmCommands.guest = false
 	view.open()
@@ -330,40 +441,46 @@ func _check_coop(view: SkillsUI) -> String:
 	if host_labels.is_empty() or not "hosts (200 XP)" in host_labels[0].text:
 		return "Host picker must show host's certificate."
 	_row(picker, "skill calibration").pressed.emit()
+	if picker._note.text != ARMED_NOTE:
+		return "Host's first click must only ask: %s" % picker._note.text
 	_row(picker, "skill calibration").pressed.emit()
-	if GameState.skill_xp("calibration", HOST) != 200 or GameState.skill_xp("calibration", GUEST) != 0:
+	if picker._note.text != "Spent.":
+		return "Host spend must succeed: %s" % picker._note.text
+	if GameState.skill_xp("calibration", HOST) != host_cal + 200 or GameState.skill_xp("calibration", GUEST) != guest_cal:
 		return "Host spend must give XP only to host."
 	if GameState.held_xp_certificates(HOST).size() != 0 or GameState.held_xp_certificates(GUEST) != { "guests#2": 120 }:
 		return "Host spend must leave guest's certificate untouched."
+	if not _remote_calls.is_empty():
+		return "A host's spend must not go through FarmCommands.remote: %s" % [_remote_calls]
+	picker._close_button.pressed.emit()
 
 	# Give host another certificate, then switch to Guest: guest sees and spends only guest's.
 	GameState.give_xp_certificate(HOST, "hosts", 150)
 	GameState.local_player_id = GUEST
-	var commands: Node = CommandsScript.new()
-	commands.state = GameState
-	FarmCommands.guest = true
-	FarmCommands.remote = func(action: StringName, args: Array) -> Variant: return commands.execute(GUEST, action, args)
+	_host_path(commands, GUEST)
 	view.open()
 	var cards: Array[Array] = _cards(view)
 	var agr_idx: int = GameState.skill_ids().find("agronomy") + 1
 	if cards[agr_idx][0] != GameState.skill_text("agronomy", GUEST):
-		commands.free()
 		return "Guest SkillsUI must show guest's own skill text."
 	open_btns = _buttons(view._rows)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (1 held)":
-		commands.free()
 		return "Guest must see only 1 held certificate."
 	open_btns[0].pressed.emit()
+	if picker._note.text != "":
+		return "Reopening the picker must clear the host's 'Spent.': %s" % picker._note.text
 	var guest_labels: Array[Label] = _labels(picker._rows)
 	if guest_labels.is_empty() or not "guests (120 XP)" in guest_labels[0].text:
-		commands.free()
 		return "Guest picker must show guest's certificate."
 	_row(picker, "skill agronomy").pressed.emit()
+	if picker._note.text != ARMED_NOTE or not _remote_calls.is_empty():
+		return "Guest's first click must only ask: %s" % picker._note.text
 	_row(picker, "skill agronomy").pressed.emit()
-	commands.free()
+	if _remote_calls != [[&"spend_xp_certificate", ["guests#2", "agronomy"]]]:
+		return "Guest spend must go to the host once: %s" % [_remote_calls]
 	if picker._note.text != "Spent.":
 		return "Guest spend must succeed: %s" % picker._note.text
-	if GameState.skill_xp("agronomy", GUEST) != 220 or GameState.skill_xp("agronomy", HOST) != 0:
+	if GameState.skill_xp("agronomy", GUEST) != guest_agr + 120 or GameState.skill_xp("agronomy", HOST) != host_agr:
 		return "Guest spend must give XP only to guest."
 	if not GameState.held_xp_certificates(GUEST).is_empty() or GameState.held_xp_certificates(HOST) != { "hosts#3": 150 }:
 		return "Guest spend must leave host's certificate untouched."
@@ -385,17 +502,22 @@ func _check_text_hygiene(view: SkillsUI) -> String:
 	var picker: XpCertificateUI = view._picker
 	_row(picker, "skill calibration").pressed.emit()
 	var spot := RegEx.create_from_string("[Pp]ress [A-Z0-9]\\b|\\[(?:E|Y|R|Tab|Space)\\]|\\((?:Esc|K|O|T|F7)\\)|\\bSpace\\b")
-	var texts: Array[String] = [view._total_label.text, picker._note.text]
-	for card: Array in _cards(view):
-		for t: String in card:
-			texts.append(t)
-	for b: Button in _buttons(view._rows):
-		texts.append(b.text)
-	for l: Label in _labels(picker._rows):
-		texts.append(l.text)
-	for b: Button in _buttons(picker._rows):
-		texts.append(b.text)
+	# The two close buttons print the player's real key through Controls.key_label, so
+	# they are matched exactly instead; every other label and button is walked.
+	var close_texts: Array[String] = [
+		"CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")],
+		"BACK  (%s)" % Controls.key_label(&"ui_cancel"),
+	]
+	var texts: Array[String] = _all_texts(view)
+	if texts.size() < 12:
+		return "Text walk found too little text (%d): is it reaching the picker?" % texts.size()
+	if not view._close_button.text in close_texts or not picker._close_button.text in close_texts:
+		return "Close buttons must print the real keys: %s / %s" % [view._close_button.text, picker._close_button.text]
 	for t: String in texts:
+		if t in close_texts:
+			continue
 		if spot.search(t) != null:
 			return "Unexpected key name in player-facing text: %s" % t
+	if not ARMED_NOTE in texts:
+		return "The walk must reach the picker's note."
 	return ""
