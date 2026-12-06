@@ -167,7 +167,7 @@ func _check_chain_and_steps(gs: GameStateScript) -> String:
 	gs.update_quests([HOST], false)
 	if gs.quest_state[BELOW]["steps_done"] != ["mine", "dig"] or QuestEngine.is_done(gs, BELOW):
 		return "Digging must finish step 2 of Below."
-	gs.found_blocks["b1"] = 1
+	gs.found_blocks[Vector2i(1, 1)] = true
 	gs.update_quests([HOST], false)
 	if gs.quest_state[BELOW]["steps_done"] != ["mine", "dig", "block"] or not QuestEngine.is_done(gs, BELOW):
 		return "Finding a block must finish Below."
@@ -241,9 +241,9 @@ func test_slice_a_and_audit_quests_unchanged() -> String:
 		if rewards.get("credits") != slice_a[id] or rewards.get("lab_xp") != 0:
 			return "%s must keep its slice A rewards: %s" % [id, rewards]
 	var every: Dictionary = _quest("every_sticker_counts").get("rewards", {})
-	if every != { "lab_xp": 0, "phone": "npcs/vance/quests/every_sticker_counts_done" }:
+	if every.size() != 2 or int(every.get("lab_xp", -1)) != 0 or str(every.get("phone", "")) != "npcs/vance/quests/every_sticker_counts_done":
 		return "every_sticker_counts rewards must remain unchanged: %s" % [every]
 	var warmly: Dictionary = _quest("warmly_dispatch").get("rewards", {})
-	if warmly != { "lab_xp": 100, "quest_points": 1 }:
+	if warmly.size() != 2 or int(warmly.get("lab_xp", -1)) != 100 or int(warmly.get("quest_points", -1)) != 1:
 		return "warmly_dispatch rewards must remain unchanged: %s" % [warmly]
 	return ""
