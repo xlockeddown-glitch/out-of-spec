@@ -143,6 +143,20 @@ func test_charges_do_not_depend_on_shoring_or_cleared_air() -> String:
 				for i: int in a.size():
 					if a[i]["id"] != b[i]["id"] or a[i]["cell"] != b[i]["cell"] or a[i]["room"] != b[i]["room"]:
 						return "Depth %d day %d charge %s moved with shoring or air." % [depth, day, a[i]["id"]]
+			if not (plain["rockfalls"] as Array).is_empty():
+				var one: Array = [str(plain["rockfalls"][0]["id"])]
+				var partial: Dictionary = MineDepth.layout(SEED, depth, day, one)
+				if partial["rockfalls"].size() != plain["rockfalls"].size():
+					return "Depth %d day %d shoring one fall changed the rockfalls list." % [depth, day]
+				for i: int in (plain["rockfalls"] as Array).size():
+					if partial["rockfalls"][i]["cell"] != plain["rockfalls"][i]["cell"]:
+						return "Depth %d day %d shoring moved a rockfall cell." % [depth, day]
+				var pc: Array = partial["charges"]
+				if pc.size() != (plain["charges"] as Array).size():
+					return "Depth %d day %d charge count changed when one fall was shored." % [depth, day]
+				for i: int in pc.size():
+					if pc[i]["id"] != plain["charges"][i]["id"] or pc[i]["cell"] != plain["charges"][i]["cell"]:
+						return "Depth %d day %d charge %s moved when one fall was shored." % [depth, day, pc[i]["id"]]
 			for i: int in (plain["charges"] as Array).size():
 				if bool(variants[3]["charges"][i]["safe"]) != true or bool(plain["charges"][i]["safe"]):
 					return "Depth %d day %d: only the safe flag should flip." % [depth, day]
@@ -311,7 +325,6 @@ func test_make_charge_safe_refusals_payout_count_and_per_day_depth() -> String:
 		if gs.make_charge_safe(str(c1["id"]), day, HOST) != "Old charges are below the Colony Mine's hub, where the rover is.":
 			problems.append("Different-depth refusal text is wrong.")
 		_rover_at(gs, 1, pos1)
-		_rover_at(gs, 1, pos1)
 		var credits_before: int = gs.credits
 		var count_before: int = int(gs.action_counts.get(HOST, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0))
 		var find_before: int = int(gs.action_counts.get(HOST, {}).get("find:%s:%s" % [ZONE, MineDepth.CHARGE_FIND_KIND], {}).get("count", 0))
@@ -457,9 +470,24 @@ func test_depth_six_corridor_charge_pays_72_and_draws() -> String:
 				problems.append("Depth 6 payout was %d, expected 72." % (gs.credits - credits))
 			var shut: GameStateScript = _state(1, false)
 			_rover_at(shut, 6, MineDepth.charge_position(charge))
-			if shut.make_charge_safe(str(charge["id"]), day, HOST) == "" or shut.credits != 500:
+			if shut.make_charge_safe(str(charge["id"]), day, HOST) != shut.mine_deep_problem() or shut.mine_deep_problem() == "" or shut.credits != 500:
 				problems.append("Depth 6 charge was made safe with the mine_deep gate shut.")
 			shut.free()
+			# A find at depth 6 with a corridor charge present: the other consumer of room -1.
+			var fresh: GameStateScript = _state()
+			var open_find: Dictionary = {}
+			for f: Dictionary in data["finds"]:
+				if MineDepth.find_problem(data, str(f["id"]), 0.0, 1.0) == "":
+					open_find = f
+					break
+			if open_find.is_empty():
+				problems.append("Depth 6 day %d has no find free of every hazard." % day)
+			else:
+				_rover_at(fresh, 6, TunnelRock.at_in(data["grid"], open_find["cell"]))
+				var took: String = fresh.take_find(str(open_find["id"]), day, HOST)
+				if took != "":
+					problems.append("Depth 6 take_find with a corridor charge present failed: '%s'." % took)
+			fresh.free()
 			gs.free()
 			return "")
 		if run != "":
@@ -471,6 +499,8 @@ func test_depth_six_corridor_charge_pays_72_and_draws() -> String:
 		if holder.get_child_count() != 1:
 			problems.append("Drawing a depth 6 charge made %d nodes." % holder.get_child_count())
 		else:
+			if not (holder.get_child(0) as Node3D).position.is_equal_approx(MineDepth.charge_position(charge)):
+				problems.append("A depth 6 charge is drawn at %s, not %s." % [(holder.get_child(0) as Node3D).position, MineDepth.charge_position(charge)])
 			var stack: Array[Node] = [holder.get_child(0)]
 			while not stack.is_empty():
 				var n: Node = stack.pop_back()
@@ -524,7 +554,7 @@ func test_real_make_safe_saves_prunes_and_counts_per_player() -> String:
 		gs.player_places[GUEST] = [ZONE, 1]
 		if commands.execute(GUEST, &"make_charge_safe", [str(charge["id"]), day]) != "":
 			problems.append("Guest make_charge_safe failed.")
-		if not MineDepth.charges_safe_today(gs.charges_safe, day - 1, 2).is_empty() or (gs.charges_safe[ZONE] as Dictionary).get("day", -1) != day:
+		if not MineDepth.charges_safe_today(gs.charges_safe, day, 2).is_empty() or (gs.charges_safe[ZONE] as Dictionary).get("day", -1) != day:
 			problems.append("make_charge_safe did not prune yesterday's entry.")
 		if int(gs.action_counts.get(GUEST, {}).get(MineDepth.CHARGE_COUNT, {}).get("count", 0)) != 1:
 			problems.append("The guest's make_charge_safe count is not 1.")
@@ -552,10 +582,19 @@ func test_real_make_safe_saves_prunes_and_counts_per_player() -> String:
 		# take_find prunes a stale entry too.
 		var taker: GameStateScript = _state()
 		taker.charges_safe = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(2, "c0"))
-		var find: Dictionary = data["finds"][0]
-		_rover_at(taker, 1, TunnelRock.at_in(data["grid"], find["cell"]))
-		taker.take_find(str(find["id"]), day, HOST)
-		if not MineDepth.charges_safe_today(taker.charges_safe, day - 1, 2).is_empty() or (taker.charges_safe.has(ZONE) and (taker.charges_safe[ZONE] as Dictionary).get("day", -1) != day):
+		var find: Dictionary = {}
+		for f: Dictionary in data["finds"]:
+			if MineDepth.find_problem(data, str(f["id"]), 0.0, 1.0) == "":
+				find = f
+				break
+		if find.is_empty():
+			problems.append("No hazard-free find at depth 1 on day %d." % day)
+		else:
+			_rover_at(taker, 1, TunnelRock.at_in(data["grid"], find["cell"]))
+			var took: String = taker.take_find(str(find["id"]), day, HOST)
+			if took != "":
+				problems.append("take_find in the prune test was refused: '%s'." % took)
+		if not MineDepth.charges_safe_today(taker.charges_safe, day, 2).is_empty() or (taker.charges_safe.has(ZONE) and (taker.charges_safe[ZONE] as Dictionary).get("day", -1) != day):
 			problems.append("take_find did not prune yesterday's charges_safe.")
 		taker.free()
 		back.free()

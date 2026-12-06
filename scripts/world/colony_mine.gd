@@ -327,16 +327,9 @@ func _charge_near(at: Vector3) -> Dictionary:
 
 ## The uncleared bad-air pocket within reach of `at`, or {}.
 func _bad_air_near(at: Vector3) -> Dictionary:
-	var pocket: Variant = ZoneDepth.local_layout.get("bad_air", {})
-	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+	if not MineDepth.pocket_in_reach(ZoneDepth.local_layout, at):
 		return {}
-	var p: Dictionary = pocket as Dictionary
-	if bool(p.get("cleared", false)):
-		return {}
-	var there: Vector3 = MineDepth.pocket_position(p)
-	if Vector2(there.x - at.x, there.z - at.z).length() <= MineDepth.SHORE_REACH_M:
-		return { "kind": BAD_AIR, "id": str(p["id"]) }
-	return {}
+	return { "kind": BAD_AIR, "id": str((ZoneDepth.local_layout["bad_air"] as Dictionary)["id"]) }
 
 
 ## The nearest rockfall still standing within shoring reach of `at`, or {}.

@@ -85,7 +85,7 @@ const FANS_PER_POCKET: int = 1
 const MAX_FANS: int = 9999
 ## Old charges (slice 185, [ASSUMPTION]): 0-1 at depths 1-2, 1-2 at depth 3+ in side rooms not blocked
 ## by a rockfall (on corridor floor when all three are), never on a find cell [PLACEHOLDER]. Corridor
-## charges at depth 6 are rarely within reach of a finds (they live in rooms), and reach ignores walls.
+## charges at depth 6 are rarely within reach of a find (they live in rooms), and reach ignores walls.
 const CHARGE_IDS: Array[String] = ["c0", "c1"]
 const CHARGE_DAY_TAG: int = 420
 const CHARGE_SLOT_TAG: int = 421
@@ -719,7 +719,7 @@ static func charge_count(base: int, depth: int) -> int:
 ## off the lift, hatch, start and way-up cells and off rockfall markers and their neighbours. Depends only on the hash-drawn rockfalls and pocket, never on shoring or
 ## clearing, so ids and cells hold all day. Empty array only when none are rolled.
 static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: Array[Rect2i],
-		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array = [], fall_cells: Array[Vector2i] = []) -> Array:
+		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array, fall_cells: Array[Vector2i]) -> Array:
 	var want: int = mini(charge_count(base, depth), CHARGE_IDS.size())
 	if want <= 0:
 		return []
