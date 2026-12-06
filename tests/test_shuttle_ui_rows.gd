@@ -129,7 +129,7 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 	GameClock.elapsed_days = exp_day
 	GameState.lab_xp = GameState.xp_for_level(30)
 	GameState.lab_gates_kept.append("expedition_permit")
-	GameState.player_quest_state[GameState.local_player_id] = { QUEST: {} }
+	GameState.player_quest_state[GameState.local_player_id] = { QUEST: _open_entry() }
 
 	var ui: ShuttleUI = _open_panel()
 	# Day trips: window lines, fare, party, total, licensed, and enabled Book buttons.
@@ -289,7 +289,7 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 	GameState.credits = 5000
 	GameState.camp_supplies = 0
 	GameState.lab_gates_kept.append("expedition_permit")
-	GameState.player_quest_state[GameState.local_player_id] = { QUEST: {} }
+	GameState.player_quest_state[GameState.local_player_id] = { QUEST: _open_entry() }
 	GameClock.elapsed_days = exp_day
 	entered.clear()
 	var exp_ui: ShuttleUI = _open_panel(entered)
@@ -368,7 +368,7 @@ func test_warnings_show_once_on_the_right_row_and_vanish_when_cleared() -> Strin
 
 	GameClock.elapsed_days = exp_day
 	GameState.lab_gates_kept.append("expedition_permit")
-	GameState.player_quest_state[GameState.local_player_id] = { QUEST: {} }
+	GameState.player_quest_state[GameState.local_player_id] = { QUEST: _open_entry() }
 	GameState.lab_xp = GameState.xp_for_level(20)
 
 	var ui: ShuttleUI = _open_panel()
@@ -452,7 +452,7 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 	GameState.shuttle_licensed = false
 	GameState.lab_xp = GameState.xp_for_level(20)
 	GameState.lab_gates_kept.append("expedition_permit")
-	GameState.player_quest_state[GameState.local_player_id] = { QUEST: {} }
+	GameState.player_quest_state[GameState.local_player_id] = { QUEST: _open_entry() }
 
 	var ui: ShuttleUI = _open_panel()
 	var deimos_warn: String = ZoneData.warning_text(&"deimos", 20)
@@ -479,3 +479,8 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 	_close_panel(ui)
 	_put_back(held)
 	return "\n".join(problems)
+
+
+## An open (taken, not finished) quest entry in the shape QuestEngine writes.
+func _open_entry() -> Dictionary:
+	return { "accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1, "carried": {} }
