@@ -57,7 +57,7 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
-	if ZoneDepth.is_lift_depth(_built_depth) or _built_depth == 0:
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -193,7 +193,7 @@ func _mine_near() -> Dictionary:
 	# A find in a buried room cannot be taken yet: the rockfall in reach is the better prompt.
 	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
-	if ZoneDepth.is_lift_depth(_built_depth) and ZoneDepth.near_lift(at, _built_depth):
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 		return _station_near()
 	return fall_near
 

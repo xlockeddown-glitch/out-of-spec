@@ -46,7 +46,7 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(IceDepth.ZONE))
-	if _built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth):
+	if _built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth, _zone_id()):
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(IceDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
@@ -187,7 +187,7 @@ func _ice_near() -> Dictionary:
 		var found: Dictionary = _nearest_find()
 		if not found.is_empty():
 			return found
-		if ZoneDepth.is_lift_depth(_built_depth) and ZoneDepth.near_lift(at, _built_depth):
+		if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 			return _lift_target()
 		return {}
 	if IceDepth.near_hatch(at):

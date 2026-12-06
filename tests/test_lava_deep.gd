@@ -97,7 +97,7 @@ func test_depth_three_has_a_hatch_now_and_six_is_the_last() -> String:
 	var problems: Array[String] = []
 	if ZoneDepth.MAX_DEPTH != 6 or ZonePresence.MAX_DEPTH != 6:
 		problems.append("The deepest is not 6.")
-	if not ZoneDepth.has_way_down(3) or ZoneDepth.has_way_down(6) or not ZoneDepth.is_lift_depth(6):
+	if not ZoneDepth.has_way_down(3) or ZoneDepth.has_way_down(6) or not ZoneDepth.is_lift_depth(6, ZoneDepth.ZONE):
 		problems.append("The hatches or the lift are on the wrong depths.")
 	if ZonePresence.place_problem("ice_caves", 6) == "":
 		problems.append("The Ice Caves accepted the Lava Tubes' deepest floor.")
@@ -120,14 +120,14 @@ func test_the_deep_floors_differ_by_depth_and_by_day_and_are_all_reachable() -> 
 				return "Depth %d day %d: %d floor cells, %d reached." % [depth, day, _floor_count(grid), reach.size()]
 			if not ZoneDepth.UP_CELL in reach or (ZoneDepth.has_way_down(depth) and not ZoneDepth.hatch_cell(depth) in reach):
 				return "Depth %d day %d: the way up or down is cut off." % [depth, day]
-			if ZoneDepth.is_lift_depth(depth) and not ZoneDepth.LIFT_CELL in reach:
+			if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and not ZoneDepth.LIFT_CELL in reach:
 				return "Depth %d day %d: the lift is cut off." % [depth, day]
 			var cells: Array[Vector2i] = []
 			for find: Dictionary in data["finds"]:
 				var cell: Vector2i = find["cell"]
 				if not cell in reach or cell == ZoneDepth.START_CELL or cell in cells:
 					return "Depth %d day %d: %s is off the floor, on the start or doubled." % [depth, day, find["id"]]
-				if cell == ZoneDepth.UP_CELL or (ZoneDepth.has_way_down(depth) and cell in [ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i(0, 1)]) or (ZoneDepth.is_lift_depth(depth) and cell == ZoneDepth.LIFT_CELL):
+				if cell == ZoneDepth.UP_CELL or (ZoneDepth.has_way_down(depth) and cell in [ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i(0, 1)]) or (ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE) and cell == ZoneDepth.LIFT_CELL):
 					return "Depth %d day %d: %s is on a pad." % [depth, day, find["id"]]
 				cells.append(cell)
 			if data["finds"].size() != ZoneDepth.find_count(depth):
@@ -351,8 +351,8 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 	var old: GameStateScript = _state(1, false)
 	if old.farm_from_dict(data) != "" or old.is_lift_repaired("lava_tubes", 6) or old.lava_deep_problem() == "":
 		problems.append("An old save was refused or let in below depth 3.")
-	if CoopSession.PROTOCOL != 92:
-		problems.append("The protocol is %d, not 92." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 93:
+		problems.append("The protocol is %d, not 93." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()

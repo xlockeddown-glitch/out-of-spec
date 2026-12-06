@@ -202,7 +202,7 @@
       "hub_scene": "res://scenes/polar_caps.tscn",
       "entrance": "A polar track out over the ice sheet to a spiral of troughs cut in layered ice.",
       "tarantula_hook": "",
-      "notes": "Built (slice 44): a hub of spiral troughs in layered ice, one depth of ice halls, cold and white-out, old-climate ice cores [PLACEHOLDER]; the third far site, after Olympus and Valles."
+      "notes": "Built in slices 44 and 121. The third far site has a hub of spiral troughs and three depths of layered-ice halls with cold, white-out, and old-climate ice cores [PLACEHOLDER]."
     },
     {
       "id": "asteroid_belt",
