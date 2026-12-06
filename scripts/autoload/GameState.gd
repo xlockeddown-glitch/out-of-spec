@@ -2074,11 +2074,15 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	sensor.next_operator_scale = 1.0
 	if sensor.role == "standard" or robot_id != "":
 		operator_scale = 1.0
-	# The grade's score, for this calibration only, as above. Never a robot's or
-	# the manager's: a skip, a poor try and those stay exactly as they were.
+	# The grade's score, for this calibration only, as above. A robot's bench
+	# calibration gets MinigameScore.robot_score() (Good when all of its own
+	# sensors are in tolerance, less per OOT sensor); the manager's, a skip and
+	# a poor try stay SKIPPED.
 	var played: int = sensor.next_score
 	sensor.next_score = MinigameScore.SKIPPED
-	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
+	if robot_id != "":
+		played = MinigameScore.robot_score(robot_out_of_tolerance(robot_id).size())
+	elif not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
 		played = MinigameScore.SKIPPED
 	if use_standard:
 		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "")
@@ -2095,6 +2099,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var stated: Dictionary = budget
 	if standard != null and operator_scale < 1.0:
 		stated = CalUncertainty.budget(sensor, standard, float(budget["u_op"]) * operator_scale, float(budget["u_robot"]))
+	if robot_id != "" and standard != null:
+		sensor.next_residual_scale = MinigameScore.residual_factor(played)
 	var today: int = GameClock.get_day_index()
 	var on_time: bool = not sensor.is_overdue(today)
 	# Without a standard the unit is zeroed against its own idea of zero, which
@@ -2183,7 +2189,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		"suspect": false,
 	}
 	# Only a graded row has the key (Good or better), so any other row is as it was.
-	if played != MinigameScore.SKIPPED:
+	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)

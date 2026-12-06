@@ -3,6 +3,19 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Robot work scores a flat 60 (slice 167)
+
+- Added `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd`. A robot's bench/calibration work counts as `ROBOT_SCORE = 60` (Good grade) when all of its own sensors are in tolerance, lowered by `ROBOT_OOT_PENALTY = 15` per out-of-tolerance sensor, clamped to `[ROBOT_MIN_SCORE = 1, ROBOT_MAX_SCORE = 79]` so it always beats skipping (`SKIPPED = -1`) and stays below Fine (`80`) and Reference (`95`).
+- `GameState.calibrate()` now applies `MinigameScore.robot_score(robot_out_of_tolerance(robot_id).size())` when `robot_id != ""`: applying `residual_factor`, `xp_factor`, and setting `record["grade"]` (e.g. `"Good"`, shown on the bench via `CalBenchUI._last_record_text`) when `is_graded()` holds. `MinigameScore.counts_for()` is unchanged, so quest steps requiring a player's hand still ignore robot rows. No new saved or co-op synced fields were added; `CoopSession.PROTOCOL` stays untouched.
+
+**Decisions for Ryan**
+
+- `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade).
+- `MinigameScore.ROBOT_OOT_PENALTY = 15` [PLACEHOLDER] per out-of-tolerance robot sensor.
+- `MinigameScore.ROBOT_MIN_SCORE = 1` [PLACEHOLDER] floor (always above `SKIPPED = -1`).
+- `MinigameScore.ROBOT_MAX_SCORE = 79` [PLACEHOLDER] cap (always below Fine at `80`).
+
+
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
 
 Ryan chose two more depths for each far zone. The Polar Caps gain two wide layered-ice halls with longer sight lines, the same kinds of finds, and way-up beacons. The cold and white-out apply on both floors. Co-op protocol is 93.

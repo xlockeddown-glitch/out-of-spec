@@ -329,3 +329,46 @@ func _check_lab_level(gs: GameStateScript) -> String:
 	if gs.robot_build_problem("trellis").contains("lab level") or gs.robot_job_gate("collect_spool").contains("lab level"):
 		return "At the level the gates are open."
 	return ""
+
+
+func test_robot_flat_score() -> String:
+	if MinigameScore.robot_score(0) != MinigameScore.ROBOT_SCORE or MinigameScore.robot_score(0) != 60:
+		return "A robot with all sensors in tolerance scores 60."
+	if MinigameScore.grade_name(MinigameScore.robot_score(0)) != "Good" or not MinigameScore.is_graded(MinigameScore.robot_score(0)):
+		return "A robot's flat 60 must be a Good grade."
+	var prev: int = MinigameScore.robot_score(0)
+	for oot: int in [1, 2, 3]:
+		var s: int = MinigameScore.robot_score(oot)
+		if s >= prev:
+			return "Each OOT sensor must lower robot_score: %d at %d after %d." % [s, oot, prev]
+		prev = s
+	if MinigameScore.robot_score(100) <= MinigameScore.SKIPPED or MinigameScore.robot_score(100) <= 0:
+		return "A robot must always beat skipping: got %d." % MinigameScore.robot_score(100)
+	if MinigameScore.robot_score(0) >= 80 or MinigameScore.robot_score(-5) >= 80:
+		return "A careful player (Fine 80 / Reference 95) must always beat a robot."
+	if not MinigameScore.counts_for("player_1", "") or MinigameScore.counts_for("player_1", "TR-1") \
+			or MinigameScore.counts_for(MinigameScore.MANAGER, ""):
+		return "counts_for must stay unchanged."
+	return _run(_check_robot_calibration_score)
+
+
+func _check_robot_calibration_score(gs: GameStateScript) -> String:
+	_built(gs)
+	var problem: String = _calibrate_all(gs)
+	if problem != "":
+		return problem
+	if gs.release_robot("TR-1") != "":
+		return "TR-1 must release."
+	for id: String in SENSORS:
+		gs.get_sensor(id).error = 0.0
+	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-1")
+	if record.get("refused", false) or record.get("grade", "") != "Good":
+		return "A robot calibration with in-tolerance sensors must record Good grade: %s" % [record]
+	if gs.farm_dict_problem(gs.farm_to_dict()) != "":
+		return "A robot calibration with Good grade must validate: %s" % gs.farm_dict_problem(gs.farm_to_dict())
+	var bad_sensor: DriftingSensor = gs.get_sensor(SENSORS[0])
+	bad_sensor.error = bad_sensor.mpe * 1.5
+	var degraded: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-1")
+	if degraded.get("refused", false) or degraded.has("grade"):
+		return "A robot calibration with an OOT sensor drops below Good and carries no grade: %s" % [degraded]
+	return ""
