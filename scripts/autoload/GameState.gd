@@ -6498,8 +6498,10 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
-	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and depth > 0:
-		_note_player_depth(player_id, place, depth)
+	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME:
+		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth.
+		_note_player_visit(_player(player_id), place)
+		_note_player_depth(_player(player_id), place, depth)
 	if place == ZonePresence.FARM:
 		CoopWalkers.heard(player_id)  # a traveller back on foot has spoken: the silence clock starts
 		_trip_players.erase(player_id)  # back on the farm: not on the trip
@@ -7032,14 +7034,20 @@ func _note_player_depth(who: String, zone: String, depth: int) -> void:
 		entry["count"] = depth
 
 
-## Records `depth` for `acting_player` and everyone currently present in `zone`.
+## Records `depth` for `acting_player` only. The rover's depth moves no one else: a passenger
+## is credited when their own report_place arrives at that depth.
 func _note_zone_depth(zone: String, depth: int, acting_player: String = "") -> void:
 	if zone == "" or depth <= 0:
 		return
 	_note_player_depth(_player(acting_player), zone, depth)
-	for who: Variant in player_places:
-		if str(player_places[who][0]) == zone:
-			_note_player_depth(str(who), zone, depth)
+
+
+## Records a first visit to `zone` (a ZoneData zone) for `who`, once; no XP.
+func _note_player_visit(who: String, zone: String) -> void:
+	if who == "" or who == MANAGER_ID or zone == "" or not ZoneData.has_zone(StringName(zone)):
+		return
+	if action_count(REACHED_PREFIX + zone, who) <= 0:
+		_count_quest_action(who, REACHED_PREFIX + zone)
 
 
 ## True if the lift at `depth` of `zone` has been repaired.
@@ -11959,6 +11967,7 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 		if gate != "":
 			return gate
 	_set_place(who, BeltDepth.ZONE, depth)
+	_note_player_visit(who, BeltDepth.ZONE)
 	_note_player_depth(who, BeltDepth.ZONE, depth)
 	return ""
 

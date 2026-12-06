@@ -59,110 +59,264 @@ func _step(id: String, check: String, more: Dictionary = {}) -> Dictionary:
 	return step
 
 
+const TUBES: String = "lava_tubes"
+
+
+## Puts both players in the room (report_place refuses a sender who is not on the farm).
+func _both(gs: GameStateScript) -> Array[String]:
+	CoopSession.players.assign([HOST, GUEST])
+	gs.local_player_id = HOST
+	return [HOST, GUEST]
+
+
+## `who` drives the tunnel rover in and parks it at the top hatch.
+func _drive_in(gs: GameStateScript, who: String) -> String:
+	gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD))
+	var err: String = gs.move_rover(true, who)
+	if err != "":
+		return "move_rover(%s) failed: %s" % [who, err]
+	gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(0)))
+	return ""
+
+
+## `who` drives the rover down to `target` (one step at a time).
+func _drive_down(gs: GameStateScript, who: String, target: int) -> String:
+	for depth: int in range(1, target + 1):
+		var err: String = gs.change_depth(depth, who)
+		if err != "":
+			return "change_depth(%d, %s) failed: %s" % [depth, who, err]
+		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth)))
+	return ""
+
+
 func test_zone_visited_check() -> String:
-	var q: Dictionary = _quest("visit_tubes", [_step("visit", "zone_visited", { "zone": "lava_tubes" })])
+	var q: Dictionary = _quest("visit_tubes", [_step("visit", "zone_visited", { "zone": TUBES })])
+	var q_own: Dictionary = _quest("own_visit_tubes", [_step("visit", "zone_visited", { "zone": TUBES })], "player")
 	return _run(func(gs: GameStateScript) -> String:
-		gs.update_quests([HOST])
-		if QuestEngine.is_done(gs, "visit_tubes"):
+		var both: Array[String] = _both(gs)
+		gs.update_quests(both)
+		if QuestEngine.is_done(gs, "visit_tubes") or QuestEngine.is_done(gs, "own_visit_tubes", HOST):
 			return "zone_visited must be false before visiting."
 		gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD))
 		var err: String = gs.move_rover(true, HOST)
 		if err != "":
 			return "move_rover failed: %s" % err
-		gs.update_quests([HOST])
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) < 1:
+			return "move_rover must write the host's own reached_lava_tubes record."
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0:
+			return "The host's drive must not write a visit for the guest."
+		gs.update_quests(both)
 		if not QuestEngine.is_done(gs, "visit_tubes"):
-			return "zone_visited must be true after entering Lava Tubes."
-		return "", [q])
+			return "Farm-scope zone_visited must be true after entering Lava Tubes."
+		if not QuestEngine.is_done(gs, "own_visit_tubes", HOST):
+			return "Player-scope zone_visited must be true for the host who drove in."
+		if QuestEngine.is_done(gs, "own_visit_tubes", GUEST):
+			return "Player-scope zone_visited must stay open for a guest who has not arrived."
+		# The guest walks in (a passenger reports the place): the visit is theirs too.
+		err = gs.report_place(TUBES, 0, GUEST)
+		if err != "":
+			return "report_place(guest) failed: %s" % err
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "own_visit_tubes", GUEST):
+			return "A guest's arrival report must complete their player-scope zone_visited."
+		return "", [q, q_own])
+
+
+func test_host_report_place_records_a_visit_and_depth() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_both(gs)
+		var err: String = gs.report_place(TUBES, 1)  # the default id: the host's own report
+		if err != "":
+			return "report_place failed: %s" % err
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 1:
+			return "A default-id report must be recorded for the local player."
+		return "")
 
 
 func test_depth_reached_check() -> String:
-	var q: Dictionary = _quest("deep_tubes", [_step("depth", "depth_reached", { "zone": "lava_tubes", "depth": 2 })])
+	var q: Dictionary = _quest("deep_tubes", [_step("depth", "depth_reached", { "zone": TUBES, "depth": 2 })])
+	var q_own: Dictionary = _quest("own_deep_tubes", [_step("depth", "depth_reached", { "zone": TUBES, "depth": 2 })], "player")
 	return _run(func(gs: GameStateScript) -> String:
-		gs.update_quests([HOST])
-		if QuestEngine.is_done(gs, "deep_tubes"):
-			return "depth_reached must be false before reaching depth 2."
-		gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD))
-		var err: String = gs.move_rover(true, HOST)
+		var both: Array[String] = _both(gs)
+		var err: String = _drive_in(gs, HOST)
 		if err != "":
-			return "move_rover failed: %s" % err
-		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(0)))
+			return err
+		# The guest stands at depth 0 in the zone while the host drives down.
+		err = gs.report_place(TUBES, 0, GUEST)
+		if err != "":
+			return "report_place(guest, 0) failed: %s" % err
 		err = gs.change_depth(1, HOST)
 		if err != "":
 			return "change_depth(1) failed: %s" % err
-		gs.update_quests([HOST])
-		if QuestEngine.is_done(gs, "deep_tubes"):
-			return "depth_reached(2) must still be false at depth 1."
+		gs.update_quests(both)
+		if QuestEngine.is_done(gs, "deep_tubes") or QuestEngine.is_done(gs, "own_deep_tubes", HOST):
+			return "depth_reached(2) must be false at depth 1."
 		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1)))
 		err = gs.change_depth(2, HOST)
 		if err != "":
 			return "change_depth(2) failed: %s" % err
-		gs.update_quests([HOST])
-		if not QuestEngine.is_done(gs, "deep_tubes"):
-			return "depth_reached(2) must be true at depth 2."
-		return "", [q])
+		if gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 2:
+			return "change_depth must write the host's depth_lava_tubes record (2)."
+		if gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 0:
+			return "The host's descent must not credit a guest left at depth 0."
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "deep_tubes") or not QuestEngine.is_done(gs, "own_deep_tubes", HOST):
+			return "depth_reached(2) must be true for the host at depth 2."
+		if QuestEngine.is_done(gs, "own_deep_tubes", GUEST):
+			return "Player-scope depth_reached must stay open for the guest at depth 0."
+		# The guest arrives at depth 2 by their own report: now it is theirs.
+		err = gs.report_place(TUBES, 2, GUEST)
+		if err != "":
+			return "report_place(guest, 2) failed: %s" % err
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "own_deep_tubes", GUEST):
+			return "The guest's own arrival at depth 2 must complete their step."
+		return "", [q, q_own])
+
+
+func test_guest_commands_write_the_guests_records() -> String:
+	var q_host: Dictionary = _quest("host_trip", [
+		_step("visit", "zone_visited", { "zone": TUBES }),
+		_step("depth", "depth_reached", { "zone": TUBES, "depth": 1 }),
+	], "player")
+	return _run(func(gs: GameStateScript) -> String:
+		var both: Array[String] = _both(gs)
+		var err: String = _drive_in(gs, GUEST)
+		if err != "":
+			return err
+		err = _drive_down(gs, GUEST, 1)
+		if err != "":
+			return err
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 1:
+			return "A guest-driven trip must be keyed to the guest."
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) != 0 or gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 0:
+			return "A guest-driven trip must not be keyed to the host."
+		gs.update_quests(both)
+		var host_done: Array = gs.player_quest_state.get(HOST, {}).get("host_trip", {}).get("steps_done", [])
+		if not host_done.is_empty():
+			return "The host must have no steps done from the guest's trip: %s" % [host_done]
+		if not QuestEngine.is_done(gs, "host_trip", GUEST):
+			return "The guest's own trip must complete the guest's steps."
+		return "", [q_host])
 
 
 func test_find_in_zone_check_find_and_species() -> String:
-	var today_layout: Dictionary = ZoneDepth.layout(77, ZoneDepth.ZONE, 1, GameClock.get_day_index())
-	var first_find: Dictionary = today_layout["finds"][0]
-	var find_kind: String = str(first_find["kind"])
-	var q_find: Dictionary = _quest("find_ore", [_step("find", "find_in_zone", { "zone": "lava_tubes", "find": find_kind })])
-	var q_species: Dictionary = _quest("find_stray", [_step("stray", "find_in_zone", { "zone": "phobos", "species": "banded_regolith_runner" })])
+	var q_find: Dictionary = _quest("find_ore", [_step("find", "find_in_zone", { "zone": TUBES, "find": "ore" })], "player")
+	var q_species: Dictionary = _quest("find_stray", [_step("stray", "find_in_zone", { "zone": "phobos", "species": "banded_regolith_runner" })], "player")
 	return _run(func(gs: GameStateScript) -> String:
-		gs.update_quests([HOST])
-		if QuestEngine.is_done(gs, "find_ore") or QuestEngine.is_done(gs, "find_stray"):
+		var both: Array[String] = _both(gs)
+		# The layout is today's, computed after _run reset the clock.
+		var today_layout: Dictionary = ZoneDepth.layout(77, ZoneDepth.ZONE, 1, GameClock.get_day_index())
+		var first_find: Dictionary = today_layout["finds"][0]
+		var find_kind: String = str(first_find["kind"])
+		(q_find["steps"][0] as Dictionary)["find"] = find_kind
+		gs.update_quests(both)
+		if QuestEngine.is_done(gs, "find_ore", HOST) or QuestEngine.is_done(gs, "find_stray", HOST):
 			return "find_in_zone must be false before finding."
-		gs.park_rover(gs.ROVER, Transform3D(Basis.IDENTITY, gs.TUNNEL_PAD))
-		var err: String = gs.move_rover(true, HOST)
+		var err: String = _drive_in(gs, HOST)
 		if err != "":
-			return "move_rover failed: %s" % err
-		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(0)))
+			return err
 		err = gs.change_depth(1, HOST)
 		if err != "":
 			return "change_depth(1) failed: %s" % err
+		err = gs.report_place(TUBES, 1, HOST)  # the real flow: the player's own report puts them at depth 1
+		if err != "":
+			return "report_place failed: %s" % err
 		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, TunnelRock.at_in(today_layout["grid"], first_find["cell"])))
-		# The player rides down with the rover: finds lie where the rover is.
-		gs.player_places[HOST] = [ZoneDepth.ZONE, 1]
 		err = gs.take_find(str(first_find["id"]), GameClock.get_day_index(), HOST)
 		if err != "":
 			return "take_find failed: %s" % err
-		gs.update_quests([HOST])
-		if not QuestEngine.is_done(gs, "find_ore"):
+		if gs.action_count(gs.FIND_PREFIX + TUBES + ":" + find_kind, HOST) != 1:
+			return "take_find must write find:lava_tubes:%s for the host." % find_kind
+		if gs.action_count(gs.FIND_PREFIX + TUBES + ":" + find_kind, GUEST) != 0:
+			return "The host's find must not be written for the guest."
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "find_ore", HOST):
 			return "find_in_zone(lava_tubes, %s) must be true after take_find." % find_kind
+		if QuestEngine.is_done(gs, "find_ore", GUEST):
+			return "The host's find must not complete the guest's step."
 		gs.shuttle_trips[HOST] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0 }
 		gs.player_places[HOST] = [Shuttle.PHOBOS, 0]
 		var stray_idx: int = PhobosServiceTunnel.stray_indices_for_day(GameClock.get_day_index())[0]
 		err = gs.catch_stray(stray_idx, GameClock.get_day_index(), HOST)
 		if err != "":
 			return "catch_stray failed: %s" % err
-		gs.update_quests([HOST])
-		if not QuestEngine.is_done(gs, "find_stray"):
+		if gs.action_count(gs.FIND_PREFIX + "phobos:banded_regolith_runner", HOST) != 1:
+			return "catch_stray must write the host's find record."
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "find_stray", HOST):
 			return "find_in_zone(phobos, banded_regolith_runner) must be true after catch_stray."
+		if QuestEngine.is_done(gs, "find_stray", GUEST) or gs.action_count(gs.FIND_PREFIX + "phobos:banded_regolith_runner", GUEST) != 0:
+			return "The host's catch must not count for the guest."
 		return "", [q_find, q_species])
 
 
-func test_player_scope_uses_owners_records() -> String:
-	var q: Dictionary = _quest("own_zone_trip", [
-		_step("visit", "zone_visited", { "zone": "lava_tubes" }),
-		_step("depth", "depth_reached", { "zone": "lava_tubes", "depth": 2 }),
-		_step("find", "find_in_zone", { "zone": "lava_tubes", "find": "ore" }),
-	], "player")
+func test_farm_scope_species_needs_a_find_record() -> String:
+	var q: Dictionary = _quest("farm_stray", [_step("stray", "find_in_zone", { "zone": "phobos", "species": "banded_regolith_runner" })])
 	return _run(func(gs: GameStateScript) -> String:
-		var both: Array[String] = [HOST, GUEST]
+		var both: Array[String] = _both(gs)
+		gs.catch_species("banded_regolith_runner")  # caught some other way: no find record
 		gs.update_quests(both)
-		# Guest visits, reaches depth 2, and finds ore in Lava Tubes.
-		gs._count_quest_action(GUEST, gs.REACHED_PREFIX + "lava_tubes")
-		gs._note_player_depth(GUEST, "lava_tubes", 2)
-		gs._count_quest_action(GUEST, gs.FIND_PREFIX + "lava_tubes:ore")
+		if QuestEngine.is_done(gs, "farm_stray"):
+			return "A species caught elsewhere must not count as found in Phobos."
+		gs._count_quest_action(GUEST, gs.FIND_PREFIX + "phobos:banded_regolith_runner")
 		gs.update_quests(both)
-		if not QuestEngine.is_done(gs, "own_zone_trip", GUEST):
-			return "Guest's own records must complete guest's player-scope quest."
-		if QuestEngine.is_done(gs, "own_zone_trip", HOST):
-			return "Guest's visit/depth/find must not complete host's player-scope quest."
-		var host_done: Array = gs.player_quest_state.get(HOST, {}).get("own_zone_trip", {}).get("steps_done", [])
-		if not host_done.is_empty():
-			return "Host must have no steps done from guest's actions: %s" % [host_done]
+		if not QuestEngine.is_done(gs, "farm_stray"):
+			return "Any player's find record must complete a farm-scope step."
 		return "", [q])
+
+
+func test_fast_travel_records_the_travellers_visit() -> String:
+	var q: Dictionary = _quest("travel_tubes", [_step("visit", "zone_visited", { "zone": TUBES })], "player")
+	return _run(func(gs: GameStateScript) -> String:
+		var both: Array[String] = _both(gs)
+		GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
+		gs.zones_unlocked.append(TUBES)
+		gs.player_places[GUEST] = [ZonePresence.DOME, 0]
+		var err: String = gs.fast_travel(TUBES, GUEST)
+		if err != "":
+			return "fast_travel failed: %s" % err
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) < 1 or gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) != 0:
+			return "fast_travel must record the visit for the traveller only."
+		gs.update_quests(both)
+		if not QuestEngine.is_done(gs, "travel_tubes", GUEST) or QuestEngine.is_done(gs, "travel_tubes", HOST):
+			return "Only the traveller's player-scope zone_visited completes."
+		return "", [q])
+
+
+func test_belt_depth_records_the_walkers_depth() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_both(gs)
+		gs.player_places[GUEST] = [BeltDepth.ZONE, 0]
+		gs.shuttle_trips[GUEST] = { "moon": BeltDepth.ZONE, "ends_at": 1.0 }
+		var err: String = gs.change_belt_depth(1, GUEST)
+		if err != "":
+			return "change_belt_depth failed: %s" % err
+		if gs.action_count(gs.DEPTH_PREFIX + BeltDepth.ZONE, GUEST) != 1 or gs.action_count(gs.REACHED_PREFIX + BeltDepth.ZONE, GUEST) < 1:
+			return "change_belt_depth must record the guest's visit and depth."
+		if gs.action_count(gs.DEPTH_PREFIX + BeltDepth.ZONE, HOST) != 0:
+			return "change_belt_depth must not record anything for the host."
+		return "")
+
+
+func test_record_zone_ids_are_zone_data_ids() -> String:
+	for zone: String in [Shuttle.PHOBOS, Shuttle.DEIMOS, MoonDepth.ZONE, BeltDepth.ZONE, IceDepth.ZONE, ZoneDepth.ZONE, GameStateScript.TUNNELS_ZONE]:
+		if not ZoneData.has_zone(StringName(zone)):
+			return "'%s' is written into quest records but is not a ZoneData id." % zone
+	return ""
+
+
+func test_zone_records_survive_a_json_round_trip() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_both(gs)
+		gs._count_quest_action(GUEST, gs.REACHED_PREFIX + TUBES)
+		gs._note_player_depth(GUEST, TUBES, 2)
+		gs._count_quest_action(GUEST, gs.FIND_PREFIX + TUBES + ":ore")
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(gs.action_counts)) as Dictionary
+		for key: String in [gs.REACHED_PREFIX + TUBES, gs.DEPTH_PREFIX + TUBES, gs.FIND_PREFIX + TUBES + ":ore"]:
+			if int((kept[GUEST] as Dictionary).get(key, {}).get("count", 0)) < 1:
+				return "'%s' did not survive a JSON round trip." % key
+		return "")
 
 
 func test_data_problem_validates_zone_checks() -> String:
@@ -183,7 +337,7 @@ func test_data_problem_validates_zone_checks() -> String:
 	return ""
 
 
-func test_progress_text_is_sp811_clean() -> String:
+func test_progress_text_reads_the_records() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var s_visit: Dictionary = _step("v", "zone_visited", { "zone": "lava_tubes" })
 		var s_depth: Dictionary = _step("d", "depth_reached", { "zone": "lava_tubes", "depth": 3 })

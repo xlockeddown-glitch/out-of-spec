@@ -830,7 +830,7 @@ static func data_problem(quest: Dictionary) -> String:
 			if not step.get("zone") is String or step["zone"] == "" or not ZoneData.has_zone(StringName(step["zone"])):
 				return "step '%s' checks depth_reached with unknown zone '%s'." % [id, step.get("zone", "")]
 			var target_depth: Variant = step.get("depth")
-			if not (target_depth is int or target_depth is float) or int(target_depth) < 1:
+			if not (target_depth is int or (target_depth is float and float(target_depth) == floorf(float(target_depth)))) or int(target_depth) < 1 or int(target_depth) > ZoneDepth.MAX_DEPTH:
 				return "step '%s' checks depth_reached with an invalid 'depth'." % id
 		if str(step.get("check", "")) == "find_in_zone":
 			if not step.get("zone") is String or step["zone"] == "" or not ZoneData.has_zone(StringName(step["zone"])):
@@ -841,6 +841,8 @@ static func data_problem(quest: Dictionary) -> String:
 			var has_species: bool = species_val is String and species_val != ""
 			if not has_find and not has_species:
 				return "step '%s' checks find_in_zone and names no find or species." % id
+			if has_find and has_species:
+				return "step '%s' checks find_in_zone and names both a find and a species." % id
 			if has_species and DataManager.get_record(&"tarantula_species", StringName(species_val)).is_empty():
 				return "step '%s' checks find_in_zone for unknown species '%s'." % [id, species_val]
 		if step.has(MINIGAME_LINE) and not step.has("minigame"):
@@ -1250,7 +1252,7 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			return 0
 		"depth_reached":
 			var zone: String = str(step.get("zone", ""))
-			var target: int = int(step.get("depth", step.get("at_least", 1)))
+			var target: int = int(step.get("depth", 1))
 			if zone == "" or not ZoneData.has_zone(StringName(zone)) or target < 1:
 				return 0
 			return int(_depth_reached_value(farm, zone, owner) >= target)
@@ -1264,8 +1266,6 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			var key: String = farm.FIND_PREFIX + zone + ":" + target
 			if owner != "":
 				return int(farm.action_count(key, owner) > 0)
-			if species_id != "" and farm.is_caught(species_id):
-				return 1
 			for player: String in farm._known_players():
 				if farm.action_count(key, player) > 0:
 					return 1
@@ -1304,7 +1304,7 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var visited: bool = check_value(farm, step, [], owner) >= 1
 			return "Visited %s" % zone_label if visited else "Visit %s" % zone_label
 		"depth_reached":
-			var target: int = maxi(int(step.get("depth", step.get("at_least", 1))), 1)
+			var target: int = maxi(int(step.get("depth", 1)), 1)
 			var reached: int = mini(_depth_reached_value(farm, zone, owner), target)
 			return "%s: depth %s of %s" % [zone_label, SP811.integer(reached), SP811.integer(target)]
 		"find_in_zone":
