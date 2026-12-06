@@ -125,11 +125,11 @@ func test_zone_visited_check() -> String:
 func test_host_report_place_records_a_visit_and_depth() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_both(gs)
-		var err: String = gs.report_place(TUBES, 1)  # the default id: the host's own report
+		var err: String = gs.report_place(TUBES, 1, HOST)  # the host's own report
 		if err != "":
 			return "report_place failed: %s" % err
 		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 1:
-			return "A default-id report must be recorded for the local player."
+			return "The host's own report must be recorded for the host."
 		return "")
 
 
