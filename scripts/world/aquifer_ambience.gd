@@ -5,14 +5,14 @@ extends Node3D
 ## Never synced over co-op and never written to saves.
 
 ## [PLACEHOLDER] Ambience strength (0.0..1.0) by aquifer depth (0 = hub, 1..6 = depths).
-const DEPTH_STRENGTH: Array[float] = [0.0, 0.2, 0.35, 0.5, 0.68, 0.84, 1.0]
+const DEPTH_STRENGTH: Array[float] = [0.0, 0.3, 0.4, 0.5, 0.68, 0.84, 1.0]
 
 ## [PLACEHOLDER] Low-end PC drip budget (matches FrostWind.DRIFT_COUNT).
 const MAX_DRIP_COUNT: int = 24
 const CHECK_INTERVAL_S: float = 0.25
 const DRIP_CEILING_Y: float = 3.0
-const DRIP_EXTENTS := Vector3(10.0, 0.2, 10.0)
-const DRIP_LIFETIME_S: float = 0.85
+const DRIP_EXTENTS := Vector3(7.0, 0.2, 7.0)
+const DRIP_LIFETIME_S: float = 0.7
 
 ## [PLACEHOLDER] Water-sound hook tuning (AudioStreamPlayer stream left null until audio lands).
 const MUTE_VOLUME_DB: float = -80.0
@@ -83,7 +83,7 @@ func _build_drips() -> void:
 	fade.set_color(0, Color(AquiferLook.POOL_GLOW_COLOR, 0.0))
 	fade.set_color(1, Color(AquiferLook.WATER_SHALLOW, 0.0))
 	fade.add_point(0.15, bright)
-	fade.add_point(0.75, mid)
+	fade.add_point(0.55, mid)
 
 	_drips = CPUParticles3D.new()
 	_drips.name = "Drips"
@@ -127,6 +127,7 @@ func refresh() -> void:
 			if _drips.amount != want:
 				_drips.amount = want
 		_drips.emitting = emit_drips
+		set_process(emit_drips)
 	if _audio != null:
 		if strength <= 0.0:
 			_audio.volume_db = MUTE_VOLUME_DB
