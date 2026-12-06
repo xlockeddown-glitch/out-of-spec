@@ -297,16 +297,14 @@ func _check_tiers(nodes: Array) -> String:
 
 	# Pump to Points: more time in the band for the same time out never scores lower.
 	var last_pump: int = -1
-	var pump_rose: bool = false
 	for inside: float in [0.0, 0.25, 0.5, 1.0, 1.5, 3.0]:
 		var p: int = PumpToPoints.point_score(inside, 1.0)
 		if p < last_pump:
 			return "PumpToPoints score fell to %d at %s s inside (was %d)." % [p, inside, last_pump]
-		pump_rose = pump_rose or p > last_pump
 		last_pump = p
 	if PumpToPoints.point_score(0.0, 1.0) != 0 or PumpToPoints.point_score(0.0, 0.0) != 0:
 		return "PumpToPoints must score 0 with no time inside the band."
-	if not pump_rose or PumpToPoints.point_score(3.0, 0.0) != MinigameScore.MAX_SCORE:
+	if PumpToPoints.point_score(3.0, 1.0) <= PumpToPoints.point_score(0.0, 1.0) or PumpToPoints.point_score(3.0, 0.0) != MinigameScore.MAX_SCORE:
 		return "PumpToPoints must rise with time inside and reach %d with no time outside." % MinigameScore.MAX_SCORE
 	return ""
 
@@ -607,8 +605,11 @@ func _check_refused_and_failed(gs: GameStateScript) -> String:
 		return "A refusal must award no XP."
 	if sensor.next_score != MinigameScore.SKIPPED or not is_equal_approx(sensor.next_operator_scale, 1.0):
 		return "A refusal must use up the armed score."
-	# calibrate() leaves next_residual_scale armed after a refusal; only FarmCommands takes it
-	# back (see decisions.md). Done here as the host does, so the next try starts clean.
+	# KNOWN PRODUCTION GAP (see decisions.md): calibrate() leaves next_residual_scale armed
+	# after a refusal and only FarmCommands takes it back. A production fix should flip this
+	# check on purpose. Then disarm as the host does, so the next try starts clean.
+	if is_equal_approx(sensor.next_residual_scale, 1.0) or not is_equal_approx(sensor.next_residual_scale, MinigameScore.residual_factor(100)):
+		return "Known gap: a refusal should leave next_residual_scale at residual_factor(100), got %s." % sensor.next_residual_scale
 	MinigameScore.disarm(gs, id)
 
 	# After the standard is back, the next calibration carries nothing over from the refused one.
