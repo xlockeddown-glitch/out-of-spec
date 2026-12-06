@@ -13,7 +13,7 @@ extends RefCounted
 ## Pressure drop & wet pack: each day one side room has an open seal at its doorway
 ## (`valves_shut` shuts it for today), and taking a find that could only be reached by
 ## wading wets the taker's pack (`packs_wet`), spoiling one camp ration once per day.
-## Depths 2 to 6 (feat/aquifer-deep, slice 89): permanent flooded room basins (`_carve_chambers`),
+## Depths 2 to 6 (feat/aquifer-deep; the permanent flooded room basins `_carve_chambers` are slice 89),
 ## a hatch down from every depth but the last, lifts at depths 3 and 6 (`FloodedAquifer`),
 ## depths 4 to 6 behind `aquifer_deep`, and pools/valves stored by depth (`storage_id`), so
 ## draining a pool on depth 2 leaves depth 5 wet. The Aquifer camp (`Camp.CELLS`) and Vance's
