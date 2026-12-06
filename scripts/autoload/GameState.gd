@@ -6848,7 +6848,8 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 		return "There is no way there from here."
 	var going_down: bool = target_depth > rover_depth
 	if ice:
-		reason = ice_depth_problem(target_depth)
+		if going_down:  # the way up is never gated
+			reason = ice_depth_problem(target_depth)
 	elif ZoneDepth.is_deep(target_depth):
 		reason = deep_problem(rover_zone)
 	if reason != "":

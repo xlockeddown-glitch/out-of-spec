@@ -207,8 +207,15 @@ func _lift_target() -> Dictionary:
 	return { "kind": LIFT, "id": "repaired" if GameState.is_lift_repaired(IceDepth.ZONE, _lift_depth()) else "broken" }
 
 
+## What shuts the lift: only the ride down from the hub is gated, the way up never is.
+func _lift_gate() -> String:
+	if _built_depth != 0:
+		return ""
+	return GameState.ice_depth_problem(ZoneDepth.LIFT_EVERY)
+
+
 func _lift_prompt() -> String:
-	var shut: String = GameState.ice_depth_problem(ZoneDepth.LIFT_EVERY)
+	var shut: String = _lift_gate()
 	return super._lift_prompt() if shut == "" else "LIFT: " + shut
 
 
@@ -257,7 +264,7 @@ func _hub_verb(target: Dictionary) -> String:
 		HATCH:
 			return VERB_DOWN if GameState.ice_depth_problem(_built_depth + 1) == "" else ""
 		LIFT:
-			return super._hub_verb(target) if GameState.ice_depth_problem(ZoneDepth.LIFT_EVERY) == "" else ""
+			return super._hub_verb(target) if _lift_gate() == "" else ""
 		CRATE:
 			return "Buy a heater"
 		POD:
