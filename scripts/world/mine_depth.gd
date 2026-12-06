@@ -419,7 +419,7 @@ static func reward_text(kind: String, depth: int = 1) -> String:
 
 
 static func case_fallback_reply() -> String:
-	return "Took a colonist's case: every reference block on the farm is found already, so you keep %d credits." % CASE_FALLBACK_CREDITS
+	return "Took a colonist's case: your gauge block set is full already, so you keep %d credits." % CASE_FALLBACK_CREDITS
 
 
 static func is_case_fallback_reply(text: String) -> bool:
@@ -440,12 +440,6 @@ static func block_cells(world_seed: int) -> Array[Vector2i]:
 				if not ReferenceBlock.at(world_seed, cell).is_empty():
 					_block_cells.append(cell)
 	return _block_cells
-
-
-## The first farm cell holding a reference block not yet in `found` that fills a gap in
-## the 81-piece GaugeSet, or null when the set is full or all buried blocks are found.
-static func next_block_cell(world_seed: int, found: Dictionary) -> Variant:
-	return GaugeSet.cache_cell(world_seed, found)
 
 
 ## The hub notice board's lines for the Colony Mine's quests (`zone`: `colony_mine`).

@@ -166,18 +166,16 @@ static func text(held: Dictionary) -> String:
 	return "GAUGE SET %d/%d, worst piece grade %s" % [held.size(), size_count(), GRADES[set_grade(held)]]
 
 
-## [ASSUMPTION] Next unfound buried block cell (in MineDepth.block_cells sorted order)
-## that raises the count of distinct placed sizes in `found`, or null when the 81-piece
-## set is full or no unfound buried block adds a new size.
-static func cache_cell(world_seed: int, found: Dictionary) -> Variant:
-	var held: Array = found.keys()
-	var before: int = _distinct_size_count(placed(world_seed, held))
-	if before >= size_count():
+## [ASSUMPTION] The first of `candidates` (the caller's buried block cells, in its
+## order) not yet in `found` that fills a gap in the 81-piece set, or null when all 81
+## sizes are held or no candidate adds a size. `placed` gives each block its own size
+## until the set is full, so every unfound block cell adds one; a candidate with no
+## block is skipped. Takes the cells so GaugeSet does not depend on MineDepth.
+static func cache_cell(world_seed: int, found: Dictionary, candidates: Array) -> Variant:
+	if _distinct_size_count(placed(world_seed, found.keys())) >= size_count():
 		return null
-	for cell: Vector2i in MineDepth.block_cells(world_seed):
-		if found.has(cell):
-			continue
-		if _distinct_size_count(placed(world_seed, held + [cell])) > before:
+	for cell: Variant in candidates:
+		if cell is Vector2i and not found.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
 			return cell
 	return null
 

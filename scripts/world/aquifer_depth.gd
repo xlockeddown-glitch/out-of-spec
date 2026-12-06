@@ -586,6 +586,14 @@ static func is_wet_pack_reply(text: String) -> bool:
 	return text == WET_PACK_SPOILED_TEXT or text == WET_PACK_TEXT
 
 
+## True for every reply a successful Aquifer take can give: "", the wet-pack text, the
+## case's gauge block line, or that line then the wet-pack text.
+static func is_success_reply(text: String) -> bool:
+	if text == "" or is_wet_pack_reply(text) or text == CASE_BLOCK_REPLY:
+		return true
+	return text.begins_with(CASE_BLOCK_REPLY + " ") and is_wet_pack_reply(text.substr(CASE_BLOCK_REPLY.length() + 1))
+
+
 ## Keeps only today's wet-pack entries (player id -> day). A copy.
 static func prune_packs_wet(wet: Dictionary, day: int) -> Dictionary:
 	var out: Dictionary = {}

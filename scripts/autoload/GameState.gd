@@ -9257,7 +9257,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		sampled["count"] = int(sampled["count"]) + 1
 	if mine and kind == MineDepth.CASE:
 		var who_case: String = _player(player_id)
-		var next_cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks)
+		var next_cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
 		if not (next_cell is Vector2i and _find_block_at(next_cell, who_case)):
 			add_credits(MineDepth.CASE_FALLBACK_CREDITS)
 			reply = MineDepth.case_fallback_reply()
@@ -9267,7 +9267,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	if aquifer:
 		if kind == AquiferDepth.CASE:
 			var who_aquifer_case: String = _player(player_id)
-			var cache: Variant = GaugeSet.cache_cell(world_seed, found_blocks)
+			var cache: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
 			if cache is Vector2i and _find_block_at(cache, who_aquifer_case):
 				reply = AquiferDepth.CASE_BLOCK_REPLY
 		var find_cell: Vector2i = taken_find["cell"]

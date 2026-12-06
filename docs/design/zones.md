@@ -310,7 +310,7 @@ The one-use rewards system already holds the shape: `one_use_rewards` in `data/q
 | Find | Where it goes at home |
 |---|---|
 | **Rare tarantulas** | A **dome habitat**: a terrarium sized for the species, with temperature and humidity set to its needs (`ideal_temp_c`, `ideal_humidity_pct`). A moon-adapted tarantula may have a *wider* band [PLACEHOLDER] since it adapted in service tunnels. |
-| **Gauge blocks** | Toward the 81-piece set. Today `found_blocks` lists farm cells and each piece's size and grade come from the farm's seed. **Decided and built (slice 192, `[ASSUMPTION]`):** `GaugeSet.cache_cell` picks the next unfound buried block in sorted `(x, y)` order that raises the count of distinct placed sizes, returning `null` once all 81 sizes are held (no duplicate is claimed). Exotic low-expansion blocks (§14.1 answer 11) are **not built**. |
+| **Gauge blocks** | Toward the 81-piece set. Today `found_blocks` lists farm cells and each piece's size and grade come from the farm's seed. **Decided and built (slice 192, `[ASSUMPTION]`):** `GaugeSet.cache_cell(world_seed, found, candidates)` picks the first unfound buried block among the caller's candidates (`MineDepth.block_cells`, sorted `(x, y)`), returning `null` once all 81 sizes are held (no duplicate or grade upgrade is claimed). Exotic low-expansion blocks (§14.1 answer 11) are **not built**. |
 | **Robot parts** | The robot builder (`build_robot`). Parts are a discount, or a card. |
 | **OIRM samples** | A pod trip to OIRM; a certificate when it comes back (`certificates`). |
 | **Ore and minerals** | The shared stock. |
