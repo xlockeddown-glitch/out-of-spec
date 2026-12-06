@@ -37,6 +37,7 @@ func _keep() -> Dictionary:
 		"seep": GameState.pit_seep.duplicate(),
 		"tunnels": GameState.rover_in_tunnels,
 		"rovers": GameState.rover_transforms.duplicate(),
+		"seed": GameState.world_seed,
 	}
 
 
@@ -48,6 +49,7 @@ func _restore(kept: Dictionary) -> void:
 	GameState.pit_seep.assign(kept["seep"])
 	GameState.rover_in_tunnels = kept["tunnels"]
 	GameState.rover_transforms = kept["rovers"]
+	GameState.world_seed = kept["seed"]
 	CoopWalkers.out.erase("test_walker")
 
 
@@ -60,6 +62,10 @@ func _hold(pieces: Dictionary[Vector2i, int]) -> void:
 ## Cells on open land where the ground leans: the highest minus the lowest of
 ## their points is over `at_least` m, steepest first, and a pad can be built.
 func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
+	var kept_seed: int = GameState.world_seed
+	var kept_levels: Dictionary[Vector2i, float] = Terrain.level_points
+	GameState.world_seed = SEED
+	Terrain.level_points = {}
 	var found: Array[Vector2i] = []
 	var ranges: Dictionary[Vector2i, float] = {}
 	for x: int in range(-38, 38):
@@ -70,6 +76,8 @@ func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
 			var lean: float = StonePieces.cell_range_m(cell, _no_dug)
 			if lean >= at_least:
 				ranges[cell] = lean
+	GameState.world_seed = kept_seed
+	Terrain.level_points = kept_levels
 	var cells: Array = ranges.keys()
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return ranges[a] > ranges[b] or (ranges[a] == ranges[b] and a < b))
 	for cell: Vector2i in cells:
@@ -92,7 +100,10 @@ func _pair() -> Array[Vector2i]:
 ## `extra` cells after it first does: [] if the hill has none. With extra = 0 the
 ## strip without its last cell can be levelled and the whole strip can't.
 func _strip(extra: int) -> Array[Vector2i]:
-	for start: Vector2i in _sloped(30):
+	var starts: Array[Vector2i] = _sloped(30)
+	var kept_seed: int = GameState.world_seed
+	GameState.world_seed = SEED
+	for start: Vector2i in starts:
 		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
 			var line: Array[Vector2i] = []
 			var built: Dictionary[Vector2i, int] = {}
@@ -116,7 +127,12 @@ func _strip(extra: int) -> Array[Vector2i]:
 				elif over < 0:
 					break
 				if over >= 0 and i == over + extra:
-					return line
+					if Terrain.group_unlevelled(line, _no_dug) == "too steep" \
+							and (extra == 0 or Terrain.group_unlevelled(line.slice(1), _no_dug) == "too steep"):
+						GameState.world_seed = kept_seed
+						return line
+					break
+	GameState.world_seed = kept_seed
 	return []
 
 
@@ -432,11 +448,15 @@ func test_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
 
 
 func test_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it() -> String:
+	var kept: Dictionary = _keep()
+	GameState.world_seed = SEED
+	GameState.dug.clear()
+	_hold({})
 	var strip: Array[Vector2i] = _strip(3)
 	if strip.size() < 6:
+		_restore(kept)
 		return "No strip of cells up a hill that goes well over the limit."
 	var problems: PackedStringArray = []
-	var kept: Dictionary = _keep()
 	_hold(_pads(strip))
 	if not Terrain.level_points.is_empty():
 		problems.append("A strip over the limit (an old save's) must not be levelled.")
