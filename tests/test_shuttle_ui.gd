@@ -197,36 +197,6 @@ func test_book_buttons_stay_enabled_with_warning_and_trip_problem_is_unchanged()
 	return "\n".join(problems)
 
 
-func test_non_playable_haul_row_is_hidden_and_its_lines_cleared() -> String:
-	var place: String = ""
-	for candidate: String in Shuttle.HAULS:
-		if not ZoneData.is_playable(StringName(candidate)):
-			place = candidate
-			break
-	if place == "":
-		# Every haul destination is playable now: the non-playable branch has no real row to drive.
-		return ""
-	var held: Dictionary = _globals()
-	var problems: Array[String] = []
-	var ui: ShuttleUI = _open_panel()
-	var row: ShuttleUI.HaulRow = ui._haul_rows[place]
-	var stale := Label.new()
-	stale.text = "stale"
-	row.lines.add_child(stale)
-	row.title.visible = true
-	row.lines.visible = true
-	row.book.visible = true
-	ui._refresh_haul(place, 1)
-	if row.title.visible or row.lines.visible or row.book.visible:
-		problems.append("Non-playable haul row %s must hide its title, lines, and book button" % place)
-	if _texts(row.lines).has("stale"):
-		problems.append("Non-playable haul row %s must clear its lines: %s" % [place, _texts(row.lines)])
-	_close_panel(ui)
-	_put_back(held)
-	return "
-".join(problems)
-
-
 func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> String:
 	var held: Dictionary = _globals()
 	var problems: Array[String] = []

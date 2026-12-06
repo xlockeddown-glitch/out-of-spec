@@ -16,6 +16,7 @@ const NOT_WITH_ROVER_TEXT: String = "Only someone with the rover can take it up 
 const TAKEN_TEXT: String = "That has been taken already."
 
 var _syncs: Array[Node] = []
+var _hooks: Array = []  # [session, Callable] of each guest wrapper on state_received
 var _sync_events: Array = []
 
 
@@ -27,12 +28,19 @@ func _sync(session: Node, tag: String) -> Node:
 	sync.stopped.connect(func(text: String) -> void: _sync_events.append("%s stopped: %s" % [tag, text]))
 	if tag == "guest":
 		sync.farm_ready.connect(func() -> void: _sync_events.append("guest ready"))
-		session.state_received.disconnect(sync._on_state_received)
-		session.state_received.connect(func(data: Dictionary) -> void:
-			var held: bool = FarmCommands.guest
-			FarmCommands.guest = true
-			sync._on_state_received(data)
-			FarmCommands.guest = held)
+		if not session.state_received.is_connected(sync._on_state_received):
+			_sync_events.append("guest hook: CoopSync.start no longer connects _on_state_received to state_received")
+		else:
+			session.state_received.disconnect(sync._on_state_received)
+			var hook: Callable = func(data: Dictionary) -> void:
+				if not is_instance_valid(sync):
+					return
+				var held: bool = FarmCommands.guest
+				FarmCommands.guest = true
+				sync._on_state_received(data)
+				FarmCommands.guest = held
+			session.state_received.connect(hook)
+			_hooks.append([session, hook])
 	_syncs.append(sync)
 	return sync
 
@@ -77,7 +85,12 @@ func _with_polar_coop(elapsed: float, body: Callable) -> String:
 					break
 	else:
 		problem = "Initial CoopSync loopback join failed: %s" % [_sync_events]
-	# Stop the syncs (free disconnects them from their sessions) before the sessions go.
+	# Unhook the guest wrapper first (it belongs to this script, not the sync), then free the syncs.
+	for entry: Array in _hooks:
+		var hooked: Node = entry[0]
+		if is_instance_valid(hooked) and hooked.state_received.is_connected(entry[1]):
+			hooked.state_received.disconnect(entry[1])
+	_hooks.clear()
 	for sync: Node in _syncs:
 		sync.free()
 	_syncs.clear()
