@@ -3,6 +3,19 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 (feat/camps-mine-polar) — Colony Mine and Polar Caps camps (slice 189)
+
+- Added camps for the Abandoned Colony Mine (`colony_mine`) and Polar Caps (`polar_caps`) in [scripts/world/camp.gd](../scripts/world/camp.gd), [scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd), [scripts/world/polar_hub.gd](../scripts/world/polar_hub.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [data/quests.json](../data/quests.json), and [data/dialogue_dispatches.json](../data/dialogue_dispatches.json).
+- **Cells (`[PLACEHOLDER]`):** `Camp.CELLS["colony_mine"] = Vector2i(15, 13)` (northeast corner of the Mine's winch yard, clear of the hatch `(8, 16)`, lift `(11, 16)`, prop crate `(12, 18)`, fan crate, sign `(8, 18)`, winch `(14, 15)`, and `#` blocks) and `Camp.CELLS["polar_caps"] = Vector2i(14, 16)` (east side of the Polar Caps landing, clear of the hatch `(8, 16)`, sign `(14, 11)`, core rack `(17, 5)`, snow drift, spires, and ice layers), each with at least a 1-cell margin. Both `ColonyMine._build_zone()` and `PolarHub._build_zone()` add `CampProps.new(...)` on the hub (depth 0), shown only while open.
+- **Cold rule decision (`[ASSUMPTION]`):** No cold rule for `polar_caps`. `PolarDepth` uses `cold_since` via `ZoneExposure` only to block finds at 100 % and explicitly has no heater (`HEATER_COST_CREDITS` / `heater_problem` / hub heater crate do not exist in `PolarDepth` or `PolarHub`), so `Camp.cold_problem()` and `GameState._warm_ice_campers()` remain Ice Caves (`ice_caves`) only.
+- **Counters:** `reached_colony_mine` and `reached_polar_caps` were already recorded by `GameState._move_rover()`, `fast_travel()`, and `_note_player_visit()` via `REACHED_PREFIX + zone`. Added `GameState.MINE_FIND_COUNT = "take_mine_find"` and `GameState.POLAR_FIND_COUNT = "take_polar_find"`, incremented in `GameState.take_find()` (excluding `MANAGER_ID`). Per-zone night counters use `Camp.night_key()` (`camp_night_colony_mine`, `camp_night_polar_caps`).
+- **Quests & dialogue (`[PLACEHOLDER]`):**
+  - `night_shift_in_the_mine` (`kind: "lab"`, `giver: "bram"`, `scope: "farm"`, `zone: "colony_mine"`, `camp: "colony_mine"`, `gates: { "lab_level": 10 }`, `offer`: `reached_colony_mine >= 1`, `any_order: true`, steps `camp_night_colony_mine` and `take_mine_find`, rewards `lab_xp: 150` and `npcs/bram/quests/night_shift_in_the_mine_done`).
+  - `a_night_at_the_pole` (`kind: "personal"`, `giver: "orin"`, `scope: "player"`, `zone: "polar_caps"`, `camp: "polar_caps"`, `gates: { "lab_level": 14 }`, `offer`: `reached_polar_caps >= 1`, step `camp_night_polar_caps`, rewards `xp_certificate: 30` and `npcs/orin/quests/a_night_at_the_pole_done`).
+- **Protocol:** `CoopSession.PROTOCOL` stays `98` (no new command or synced field).
+- **Tests:** added [tests/test_camps_mine_polar.gd](../tests/test_camps_mine_polar.gd); switched the "no camp" zone sentinel in [tests/test_campouts.gd](../tests/test_campouts.gd) and [tests/test_camps_aquifer_ice.gd](../tests/test_camps_aquifer_ice.gd) from `"colony_mine"` to `"valles_marineris"`. (Not run here: headless shell commands are disabled in this run.)
+
+
 ## 2026-12-06 (feat/mine-finds) — Colony Mine lost gear and robot parts (slice 186)
 
 - Added `"lost_gear"` and `"robot_parts"` finds to the Abandoned Colony Mine in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), matching `data/zones.json` (except `"gauge_blocks"`, which remains a later slice).

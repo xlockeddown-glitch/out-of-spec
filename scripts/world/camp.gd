@@ -4,7 +4,7 @@ extends RefCounted
 ## spot in a zone's hub, shut until a quest opens it for the farm, supplies bought
 ## at the hub from the shared wallet, and a night there counts as going to bed with no
 ## rescue fee. Pure rules and words; the farm's state (`camps_open`, `camp_supplies`)
-## lives in GameState. Every number is a [PLACEHOLDER].
+## lives in GameState. Only the Ice Caves have a cold rule (`cold_problem`). Every number is a [PLACEHOLDER].
 
 ## A zone's camp cell, in its hub's map (depth 0, which the 06:00 reseed does not touch).
 ## A later PR gives another zone a camp with one line here.
@@ -14,6 +14,10 @@ const CELLS: Dictionary[String, Vector2i] = {
 	"flooded_aquifer": Vector2i(9, 12),
 	# The east side of the Ice Caves' hall [PLACEHOLDER].
 	"ice_caves": Vector2i(16, 12),
+	# The northeast corner of the Colony Mine's winch yard [PLACEHOLDER].
+	"colony_mine": Vector2i(15, 13),
+	# The east side of the Polar Caps' landing [PLACEHOLDER].
+	"polar_caps": Vector2i(14, 16),
 }
 ## A moon's camp spot, on its hub's deck (x, y, z) [PLACEHOLDER]: Deimos' expedition camp
 ## (zones step 18). Clear of the console, board, cache, pod, hab, shuttle, craters and the

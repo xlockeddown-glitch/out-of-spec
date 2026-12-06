@@ -83,6 +83,7 @@ func _build_zone() -> void:
 		_draw_crate()
 		_draw_sign()
 		_build_hub_decor()
+		_rover.get_parent().add_child(CampProps.new(MineDepth.ZONE))
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))

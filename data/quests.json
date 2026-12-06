@@ -506,6 +506,31 @@
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_on_the_ice_done" }
     },
     {
+      "id": "night_shift_in_the_mine", "kind": "lab", "giver": "bram", "title": "Night Shift in the Mine", "scope": "farm", "zone": "colony_mine", "camp": "colony_mine",
+      "gates": { "lab_level": 10 },
+      "offer": { "when": "counter", "counter": "reached_colony_mine", "at_least": 1 },
+      "offer_line": "npcs/bram/quests/night_shift_in_the_mine_offer",
+      "any_order": true,
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Abandoned Colony Mine camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_colony_mine" },
+        { "id": "find", "text": "Take one find from the Abandoned Colony Mine's depths.",
+          "check": "counter", "counter": "take_mine_find" }
+      ],
+      "rewards": { "lab_xp": 150, "phone": "npcs/bram/quests/night_shift_in_the_mine_done" }
+    },
+    {
+      "id": "a_night_at_the_pole", "kind": "personal", "giver": "orin", "title": "A Night at the Pole", "scope": "player", "zone": "polar_caps", "camp": "polar_caps",
+      "gates": { "lab_level": 14 },
+      "offer": { "when": "counter", "counter": "reached_polar_caps", "at_least": 1 },
+      "offer_line": "npcs/orin/quests/a_night_at_the_pole_offer",
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Polar Caps camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_polar_caps" }
+      ],
+      "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/a_night_at_the_pole_done" }
+    },
+    {
       "id": "gossamer_link",
       "kind": "lab",
       "giver": "odalys",

@@ -6003,6 +6003,10 @@ const DEEP_ICE_CORE_SAMPLE_KIND: String = "deep_ice_core"
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
 const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
+## A player's finds taken in the Colony Mine, for Bram's Night Shift in the Mine (no XP).
+const MINE_FIND_COUNT: String = "take_mine_find"
+## A player's finds taken in the Polar Caps (no XP).
+const POLAR_FIND_COUNT: String = "take_polar_find"
 ## A player's layered cores taken in Valles Marineris, for Vance's daily core bounty (no XP).
 const VALLES_CORE_COUNT: String = "take_valles_core"
 const ICE_CORE_CERTIFIED_COUNT: String = "ice_core_certified"
@@ -9255,6 +9259,10 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	if aquifer and _player(player_id) != MANAGER_ID:
 		var sampled: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(AQUIFER_FIND_COUNT, { "count": 0, "xp": 0 })
 		sampled["count"] = int(sampled["count"]) + 1
+	if mine and _player(player_id) != MANAGER_ID:
+		_count_quest_action(_player(player_id), MINE_FIND_COUNT)
+	if polar and _player(player_id) != MANAGER_ID:
+		_count_quest_action(_player(player_id), POLAR_FIND_COUNT)
 	if mine and kind == MineDepth.CASE:
 		var who_case: String = _player(player_id)
 		var next_cell: Variant = MineDepth.next_block_cell(world_seed, found_blocks)

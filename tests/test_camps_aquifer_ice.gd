@@ -142,7 +142,7 @@ func test_both_quests_are_clean_data_and_carry_their_camp_and_zone() -> String:
 	if sump.is_empty():
 		return "\n".join(problems)
 	var odd: Dictionary = sump.duplicate(true)
-	odd["camp"] = "colony_mine"
+	odd["camp"] = "valles_marineris"
 	if QuestEngine.data_problem(odd) == "":
 		problems.append("A camp in a zone with none is a data problem")
 	if str(sump.get("giver", "")) != "vance" or str(sump.get("scope", "")) != "farm":

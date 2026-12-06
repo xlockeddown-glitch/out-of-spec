@@ -59,6 +59,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch()
 		_draw_sign()
 		_build_hub_decor()
+		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
 
 
