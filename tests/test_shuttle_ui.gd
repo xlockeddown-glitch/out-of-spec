@@ -32,6 +32,7 @@ func _globals() -> Dictionary:
 	GameState.lab_sitter = {}
 	GameState.shuttle_trips = {}
 	GameState.player_quest_state = {}
+	GameState.lab_gates_kept.clear()
 	GameClock.elapsed_days = 3.0 * HOUR
 	return held
 
@@ -150,12 +151,12 @@ func test_a_guest_copy_reads_the_same_lab_level_from_the_farm_sync() -> String:
 	var held: Dictionary = _globals()
 	var held_guest: bool = FarmCommands.guest
 	var problems: Array[String] = []
-	GameState.lab_xp = GameState.xp_for_level(20)
 	var host: GameStateScript = GameStateScript.new()
 	host.build_registry()
 	host.set_world_seed(616161)
 	host.local_player_id = HOST
 	host.lab_xp = host.xp_for_level(23)
+	host.shuttle_licensed = true
 	var guest: GameStateScript = GameStateScript.new()
 	guest.build_registry()
 	guest.set_world_seed(616161)
@@ -167,6 +168,8 @@ func test_a_guest_copy_reads_the_same_lab_level_from_the_farm_sync() -> String:
 		problems.append("The guest could not join: %s" % why)
 	elif guest.lab_level() != host.lab_level() or guest.lab_level() != 23:
 		problems.append("A guest's lab level should match the host's (23), got %d / %d" % [guest.lab_level(), host.lab_level()])
+	elif not guest.shuttle_licensed:
+		problems.append("A guest should see the host's shuttle licence (FarmSync shuttle_license_changed)")
 	guest.free()
 	host.free()
 	_put_back(held)
@@ -221,8 +224,8 @@ func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> Strin
 		problems.append("An unlicensed player must have an expedition problem")
 	var ui2: ShuttleUI = _open_panel()
 	var shown2: int = _texts(ui2._lines).count(warning) + _texts(ui2._exp_lines).count(warning)
-	if shown2 > 1 or not ui2._exp_book.disabled:
-		problems.append("Unlicensed: at most one warning and Book disabled, got %d" % shown2)
+	if shown2 != 0 or not ui2._exp_book.disabled:
+		problems.append("Unlicensed: no warning and Book disabled, got %d" % shown2)
 	_close_panel(ui2)
 	_put_back(held)
 	return "\n".join(problems)
