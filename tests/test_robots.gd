@@ -419,16 +419,16 @@ func _check_robot_calibration_score(gs: GameStateScript) -> String:
 	var data: Dictionary = gs.farm_to_dict()
 	if gs.farm_dict_problem(data) != "":
 		return "The farm must validate: %s" % gs.farm_dict_problem(data)
-	var loaded: String = gs.farm_from_dict(data)
+	var fresh: GameStateScript = GameStateScript.new()
+	fresh.build_registry()
+	var loaded: String = fresh.farm_from_dict(data)
+	var kept: Array = fresh.cal_log.filter(func(row: Dictionary) -> bool:
+		return row.get("performed_by", "") == "TR-1" and row.get("grade", "") == lowest["name"])
+	fresh.free()
 	if loaded != "":
 		return "The farm must load: %s" % loaded
-	var kept: Dictionary = gs.last_cal_records.get(gs.STEERING_ID, {})
-	var found: bool = false
-	for row: Dictionary in gs.cal_log:
-		if row.get("performed_by", "") == "TR-1" and row.get("grade", "") == lowest["name"]:
-			found = true
-	if not found:
-		return "A robot row's grade must survive farm_to_dict and load (last row %s)." % [kept]
+	if kept.is_empty():
+		return "A robot row's grade must survive farm_to_dict and a load into a fresh farm."
 	return ""
 
 
@@ -489,7 +489,10 @@ func _check_robot_no_effect(gs: GameStateScript) -> String:
 	var standard: Dictionary = gs.calibrate(STANDARD, "player_1", true, 0.0, "TR-1")
 	if standard.get("refused", false) or standard.has("grade"):
 		return "A robot calibrating a standard earns no grade: %s" % [standard]
+	MinigameScore.arm(gs, gs.STEERING_ID, 100)
 	var manager: Dictionary = gs.calibrate(gs.STEERING_ID, GameStateScript.MANAGER_ID)
+	if not is_equal_approx(gs.get_sensor(gs.STEERING_ID).next_residual_scale, 1.0):
+		return "A player's armed residual is taken back by the manager's calibration."
 	if manager.get("refused", false) or manager.has("grade"):
 		return "The player path is unchanged: the manager earns no grade."
 	MinigameScore.arm(gs, gs.STEERING_ID, 100)

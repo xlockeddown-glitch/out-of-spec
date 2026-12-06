@@ -2080,7 +2080,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# player armed is taken back for a robot too: the robot's is a local.
 	var played: int = sensor.next_score
 	sensor.next_score = MinigameScore.SKIPPED
-	if robot_id != "":
+	if not MinigameScore.counts_for(performed_by, robot_id):
 		sensor.next_residual_scale = 1.0
 	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
 		played = MinigameScore.SKIPPED
