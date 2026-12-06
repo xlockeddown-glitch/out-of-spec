@@ -31,6 +31,7 @@ var _built_shut: Array = []
 var _water: Node3D
 var _seals: Node3D
 var _decor: Node3D
+var _ambience: AquiferAmbience
 
 
 func _zone_id() -> String:
@@ -79,6 +80,19 @@ func _build_zone() -> void:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(AquiferDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
+	_build_ambience()
+
+
+## Cosmetic drips and water sound. Parented beside the rover (inside the zone's world
+## viewport, so it renders and is freed with the zone); a rebuild replaces the old one.
+## No target: AquiferAmbience follows this client's own camera focus.
+func _build_ambience() -> void:
+	if is_instance_valid(_ambience):
+		_ambience.free()
+	_ambience = AquiferAmbience.new()
+	_ambience.name = "AquiferAmbience"
+	_ambience.depth = _built_depth
+	_rover.get_parent().add_child(_ambience)
 
 
 ## The pump house stands over the basin, with drainage runs on the north and west
