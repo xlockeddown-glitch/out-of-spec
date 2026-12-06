@@ -166,7 +166,7 @@ func _build_zone() -> void:
 	_below = ZoneDepth.local_depth > 0 and not ZoneDepth.local_layout.is_empty()
 	_built_depth = ZoneDepth.local_depth if _below else 0
 	_built_day = GameClock.get_day_index()
-	_built_basalt_cleared = ZoneDepth.basalt_cleared_today(GameState.basalt_cleared, _built_day, _built_depth)
+	_built_basalt_cleared = _below and bool((ZoneDepth.local_layout.get("fall", {}) as Dictionary).get("cleared", false))  # what was built, so the poll in _resync_depth self-corrects
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)

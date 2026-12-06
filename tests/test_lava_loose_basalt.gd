@@ -445,6 +445,7 @@ func test_scene_rebuilds_in_place_on_a_clear_with_magma_pile_and_colliders() -> 
 		var tubes: Node = (load("res://scenes/basalt_tunnels.tscn") as PackedScene).instantiate()
 		(Engine.get_main_loop() as SceneTree).root.add_child(tubes)
 		var rock: TunnelRock = tubes.get_node("WorldView/WorldViewport/World/Rock") as TunnelRock
+		var others_before: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and not str(n.name).begins_with("Rock")).size()
 		var before: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and str(n.name).begins_with("Rock")).size()
 		var cell: Vector2i = (ZoneDepth.local_layout["fall"]["cells"] as Array)[0]
 		if TunnelRock.tile(cell) != "#":
@@ -456,8 +457,17 @@ func test_scene_rebuilds_in_place_on_a_clear_with_magma_pile_and_colliders() -> 
 		var after: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and str(n.name).begins_with("Rock")).size()
 		if after == before:
 			problems.append("The rock colliders did not change with the clear.")
-		if rock.get_node_or_null("Magma") == null or rock.get_node_or_null("Blocks") == null:
-			problems.append("rebuild_from_layout lost the Blocks or the Magma.")
+		var others_after: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and not str(n.name).begins_with("Rock")).size()
+		if others_after != others_before:
+			problems.append("rebuild_from_layout changed the non-Rock bodies from %d to %d." % [others_before, others_after])
+		for kept: String in ["Blocks", "Magma"]:
+			if rock.get_children().filter(func(n: Node) -> bool: return str(n.name).begins_with(kept)).size() != 1:
+				problems.append("Not exactly one %s child after the rebuild." % kept)
+		if not ZoneDepth.local_layout["fall"].get("cleared", false) or not tubes._built_basalt_cleared:
+			problems.append("The scene's built flag does not follow the built layout.")
+		# A later local_for call without the record must not undo the clear.
+		if not bool(ZoneDepth.local_for(SEED, day)["fall"].get("cleared", false)):
+			problems.append("local_for without a record un-cleared the layout.")
 		var props: Node = tubes._depth_props
 		if props.find_children("Rockfall", "", false, false).size() != 1 or props.get_node("Rockfall").find_children("*", "Label3D", true, false).size() != 0:
 			problems.append("The scene still shows the loose basalt pile after the clear.")
@@ -474,14 +484,37 @@ func test_scene_rebuilds_in_place_on_a_clear_with_magma_pile_and_colliders() -> 
 	return run if run != "" else "\n".join(problems)
 
 
-func test_shore_room_and_clear_loose_basalt_count_and_emit_alike() -> String:
-	var src: String = FileAccess.get_file_as_string("res://scripts/autoload/GameState.gd")
-	var shore: String = src.substr(src.find("func shore_room("), 1800)
-	var clear: String = src.substr(src.find("func clear_loose_basalt("), 2400)
-	for body: String in [shore, clear]:
-		if not "action_counts.get_or_add(" in body or body.count("_changed.emit()") != 1:
-			return "A counter-bumping action does not emit exactly its one zone signal after the count."
-	return ""
+func test_clear_and_knock_emit_lava_changed_and_a_refusal_does_not() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		var heard: Array[int] = [0]
+		gs.lava_changed.connect(func() -> void: heard[0] += 1)
+		var layout: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day)
+		_rover_at(gs, 4, TunnelRock.at_in(layout["grid"], layout["fall"]["beside"]) + Vector3(0.0, 0.05, 0.0))
+		if gs.clear_loose_basalt(day - 1, HOST) == "" or heard[0] != 0:
+			problems.append("A refused clear (yesterday's floor) succeeded or emitted lava_changed.")
+		gs.crystal_ore = 0
+		if gs.clear_loose_basalt(day, HOST) == "" or heard[0] != 0:
+			problems.append("A refused clear (no ore) succeeded or emitted lava_changed.")
+		gs.crystal_ore = 20
+		var reply: String = gs.clear_loose_basalt(day, HOST)
+		if reply != "" or heard[0] != 1:
+			problems.append("A clear gave '%s' and emitted lava_changed %d times, wanted success and 1." % [reply, heard[0]])
+		if gs.clear_loose_basalt(day, HOST) == "" or heard[0] != 1:
+			problems.append("A second clear succeeded or emitted again.")
+		gs.basalt_cleared = {}
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		heard[0] = 0
+		if gs.change_depth(4, HOST) != "" or heard[0] != 1:
+			problems.append("The knock emitted lava_changed %d times, wanted 1." % heard[0])
+		gs.free()
+		return "")
+	return run if run != "" else "
+".join(problems)
 
 
 func test_save_round_trip_pruning_and_wrong_zone_rejected() -> String:

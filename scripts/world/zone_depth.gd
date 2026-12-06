@@ -404,7 +404,7 @@ static func local_for(world_seed: int, day: int, cleared: Variant = null) -> Dic
 		return {}
 	var is_cleared: bool = _is_cleared(cleared, day, local_depth)
 	var fall: Dictionary = local_layout.get("fall", {})
-	var stale: bool = not fall.is_empty() and bool(fall.get("cleared", false)) != is_cleared
+	var stale: bool = cleared is Dictionary and not fall.is_empty() and bool(fall.get("cleared", false)) != is_cleared
 	if local_layout.is_empty() or int(local_layout.get("day", -1)) != day or int(local_layout.get("depth", -1)) != local_depth or stale:
 		local_layout = layout(world_seed, ZONE, local_depth, day, is_cleared)
 	return local_layout
