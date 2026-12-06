@@ -39,7 +39,7 @@ func test_drips_and_water_sound_scale_with_depth_within_budget() -> String:
 			or drips.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		ambience.free()
 		return "Drips exceeded particle budget, used local_coords, or cast shadows"
-	if drips.emitting or not is_zero_approx(drips.amount_ratio):
+	if drips.emitting or not is_zero_approx(ambience.drip_ratio):
 		ambience.free()
 		return "Drips should be off at hub (depth 0)"
 	if not is_equal_approx(audio.volume_db, AquiferAmbience.MUTE_VOLUME_DB):
@@ -55,7 +55,7 @@ func test_drips_and_water_sound_scale_with_depth_within_budget() -> String:
 			return "Unexpected physics or light node under AquiferAmbience: %s" % child.name
 
 	ambience.depth = 1
-	var ratio_1: float = drips.amount_ratio
+	var ratio_1: float = ambience.drip_ratio
 	var vol_1: float = audio.volume_db
 	var pitch_1: float = audio.pitch_scale
 	if not drips.emitting or ratio_1 <= 0.0:
@@ -63,13 +63,13 @@ func test_drips_and_water_sound_scale_with_depth_within_budget() -> String:
 		return "Drips should emit at depth 1"
 
 	ambience.depth = AquiferDepth.MAX_DEPTH
-	var ratio_deep: float = drips.amount_ratio
+	var ratio_deep: float = ambience.drip_ratio
 	var vol_deep: float = audio.volume_db
 	var pitch_deep: float = audio.pitch_scale
 	ambience.free()
 
 	if ratio_deep <= ratio_1:
-		return "Drip amount_ratio did not grow with depth (%.3f vs %.3f)" % [ratio_deep, ratio_1]
+		return "Drip ratio did not grow with depth (%.3f vs %.3f)" % [ratio_deep, ratio_1]
 	if vol_deep <= vol_1 or pitch_deep >= pitch_1:
 		return "WaterAmbience volume/pitch did not scale with depth"
 	return ""
@@ -89,9 +89,9 @@ func test_reduced_effects_turns_drips_off() -> String:
 	var drips := ambience.get_node("Drips") as CPUParticles3D
 	var on_before: bool = drips.emitting
 	ambience.reduced_effects = true
-	var off_when_reduced: bool = not drips.emitting and is_zero_approx(drips.amount_ratio)
+	var off_when_reduced: bool = not drips.emitting and is_zero_approx(ambience.drip_ratio)
 	ambience.reduced_effects = false
-	var on_after_restore: bool = drips.emitting and drips.amount_ratio > 0.0
+	var on_after_restore: bool = drips.emitting and ambience.drip_ratio > 0.0
 	ambience.free()
 
 	if not on_before or not off_when_reduced or not on_after_restore:

@@ -38,6 +38,9 @@ var reduced_effects: bool = false:
 ## Optional focus target (e.g. Rover); falls back to active camera's centre ray.
 var target: Node3D
 
+## Current drip strength 0..1 (CPUParticles3D has no amount_ratio; amount is scaled instead).
+var drip_ratio: float = 0.0
+
 var _drips: CPUParticles3D
 var _audio: AudioStreamPlayer
 var _until_check: float = 0.0
@@ -118,7 +121,11 @@ func refresh() -> void:
 	var strength: float = strength_at_depth(depth)
 	if _drips != null:
 		var emit_drips: bool = drips_enabled(depth, reduced_effects)
-		_drips.amount_ratio = strength if emit_drips else 0.0
+		drip_ratio = strength if emit_drips else 0.0
+		if emit_drips:
+			var want: int = clampi(roundi(MAX_DRIP_COUNT * drip_ratio), 1, MAX_DRIP_COUNT)
+			if _drips.amount != want:
+				_drips.amount = want
 		_drips.emitting = emit_drips
 	if _audio != null:
 		if strength <= 0.0:
