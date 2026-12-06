@@ -11,6 +11,7 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
+const NO_FALL_SEEDS: Array[int] = [424242, 1, 77777, 999999, -12345]
 const ZONE := "lava_tubes"
 
 
@@ -51,9 +52,9 @@ func _day_with_fall(depth: int, from_day: int = 1) -> int:
 	return -1
 
 
-func _day_without_fall(depth: int, from_day: int = 1) -> int:
+func _day_without_fall(depth: int, from_day: int = 1, seed_val: int = SEED) -> int:
 	for day: int in range(from_day, from_day + 200):
-		if (ZoneDepth.layout(SEED, ZONE, depth, day).get("fall", {}) as Dictionary).is_empty():
+		if (ZoneDepth.layout(seed_val, ZONE, depth, day).get("fall", {}) as Dictionary).is_empty():
 			return day
 	return -1
 
@@ -278,15 +279,28 @@ func test_no_knock_without_a_fall_above_the_deep_depths_or_after_a_reload_and_a_
 			problems.append("Depth %d now has a day with no fall: add its no-knock case." % deep)
 	var run_shallow: String = _at(0.25, func() -> String:
 		var gs: GameStateScript = _state()
-		for depth: int in [1, 2, 3]:
-			gs.steering.error = 0.0
-			_rover_at(gs, depth - 1, ZoneDepth.descent_position(depth - 1))
-			if gs.change_depth(depth, HOST) != "":
-				problems.append("Could not go down to depth %d." % depth)
-			if not is_equal_approx(gs.steering.error, 0.0):
-				problems.append("Going down to depth %d knocked the steering." % depth)
-			if not gs.basalt_knocked.is_empty():
-				problems.append("Going down to depth %d recorded a knock." % depth)
+		for seed_val: int in NO_FALL_SEEDS:
+			gs.set_world_seed(seed_val)
+			if gs.world_seed != seed_val:
+				problems.append("set_world_seed(%d) left world_seed at %d." % [seed_val, gs.world_seed])
+			gs.lifts_repaired = { ZONE: [3] }
+			gs.basalt_knocked = {}
+			GameClock.elapsed_days = 0.25
+			for depth: int in [1, 2, 3]:
+				var plain_shallow: Dictionary = ZoneDepth.layout(seed_val, ZONE, depth, 1, false)
+				var cleared_shallow: Dictionary = ZoneDepth.layout(seed_val, ZONE, depth, 1, true)
+				if not (plain_shallow.get("fall", {}) as Dictionary).is_empty():
+					problems.append("Seed %d depth %d unexpectedly has a fall." % [seed_val, depth])
+				if var_to_bytes(plain_shallow) != var_to_bytes(cleared_shallow):
+					problems.append("Seed %d depth %d cleared layout differs without a fall." % [seed_val, depth])
+				gs.steering.error = 0.0
+				_rover_at(gs, depth - 1, ZoneDepth.descent_position(depth - 1))
+				if gs.change_depth(depth, HOST) != "":
+					problems.append("Seed %d could not go down to depth %d." % [seed_val, depth])
+				if not is_equal_approx(gs.steering.error, 0.0):
+					problems.append("Seed %d going down to depth %d knocked the steering." % [seed_val, depth])
+				if not gs.basalt_knocked.is_empty():
+					problems.append("Seed %d going down to depth %d recorded a knock." % [seed_val, depth])
 		gs.free()
 		return "")
 	if run_shallow != "":
@@ -558,10 +572,12 @@ func test_save_round_trip_pruning_and_wrong_zone_rejected() -> String:
 
 
 func test_farmsync_join_update_and_commands_shapes() -> String:
+	var day: int = _day_with_fall(5, 2)
+	if day < 0:
+		return "No day with a depth-5 loose basalt fall."
 	var held_guest: bool = FarmCommands.guest
 	var problems: Array[String] = []
-	var run: String = _at(4.25, func() -> String:
-		var day: int = GameClock.get_day_index()
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
 		var host: GameStateScript = _state()
 		var guest: GameStateScript = _state()
 		guest.local_player_id = GUEST
@@ -576,16 +592,35 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 			problems.append("FarmSync.join did not copy basalt_knocked.")
 		var heard: Array[int] = [0]
 		guest.lava_changed.connect(func() -> void: heard[0] += 1)
+		var guest_messages: Array[String] = []
+		guest.phone_message.connect(func(line: String) -> void: guest_messages.append(line))
+		FarmCommands.guest = false
+		_rover_at(host, 4, ZoneDepth.descent_position(4))
+		host.player_places[GUEST] = [ZONE, 4]
+		# Host-side apply only: the host moves the guest's rover (the guest never issues the command here).
+		if host.change_depth(5, GUEST) != "":
+			problems.append("Host could not move guest to depth 5.")
+		if not ZoneDepth.basalt_knocked_today(host.basalt_knocked, day, 5, GUEST):
+			problems.append("Host change_depth did not record the guest's knock before the sync.")
+		if not is_equal_approx(absf(host.steering.error), _knock_size(host)):
+			problems.append("Host change_depth did not knock the steering before the sync.")
+		if not "Loose basalt: the steering takes a knock." in host.phone_log:
+			problems.append("Host change_depth did not post the knock line before the sync.")
 		host.basalt_cleared = ZoneDepth.with_taken(host.basalt_cleared, ZONE, day, ZoneDepth.basalt_storage_id(5))
-		host.basalt_knocked = ZoneDepth.with_taken(host.basalt_knocked, ZONE, day, ZoneDepth.basalt_knock_id(5, HOST))
+		FarmCommands.guest = true
 		if FarmSync.update(FarmSync.capture(host), guest) != "":
 			problems.append("FarmSync.update failed.")
 		if not ZoneDepth.basalt_cleared_today(guest.basalt_cleared, day, 5):
 			problems.append("FarmSync.update did not copy basalt_cleared.")
-		if not ZoneDepth.basalt_knocked_today(guest.basalt_knocked, day, 5, HOST):
+		if not ZoneDepth.basalt_knocked_today(guest.basalt_knocked, day, 5, GUEST):
 			problems.append("FarmSync.update did not copy basalt_knocked.")
 		if heard[0] != 1:
 			problems.append("FarmSync.update emitted lava_changed %d times, wanted 1." % heard[0])
+		var knock_line: String = "Loose basalt: the steering takes a knock."
+		if not knock_line in guest_messages:
+			problems.append("Guest did not hear the loose basalt knock phone line.")
+		if not knock_line in guest.phone_log:
+			problems.append("Guest phone_log does not hold the loose basalt knock line.")
 		FarmCommands.guest = false
 		host.free()
 		guest.free()

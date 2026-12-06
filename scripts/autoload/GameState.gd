@@ -5239,7 +5239,7 @@ func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
 	_deliver_odalys_mug_if_due()
-	_warm_ice_campers()
+	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
 	_cold_kept.clear()  # yesterday's cold never comes back, whatever the grace
 	var markers_before: int = olympus_markers.size()
@@ -6771,7 +6771,7 @@ func _prune_cold() -> void:
 
 ## Host: whoever slept at the Ice Caves or Polar Caps camp wakes warm, the camp's heater having run
 ## all night (the cold starts again from the morning) [PLACEHOLDER].
-func _warm_ice_campers() -> void:
+func _warm_cold_campers() -> void:
 	if FarmCommands.guest:
 		return
 	var warmed: bool = false

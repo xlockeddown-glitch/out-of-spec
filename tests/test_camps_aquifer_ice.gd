@@ -336,7 +336,7 @@ func test_an_ice_camper_wakes_warm() -> String:
 	gs.cold_since[HOST] = long_ago
 	gs.cold_since[GUEST] = long_ago
 	gs._campers[HOST] = true
-	gs._warm_ice_campers()
+	gs._warm_cold_campers()
 	var problems: Array[String] = []
 	if float(gs.cold_since[HOST]) <= long_ago:
 		problems.append("The camper wakes warm")
