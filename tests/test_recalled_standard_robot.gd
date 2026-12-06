@@ -50,11 +50,27 @@ func _lines_by_id(report: Dictionary) -> Dictionary:
 	return lines
 
 
-## A unit error whose record still passes by itself but flips once the standard's
-## error (at its clamp) is carried into it: half that carried error under the limit.
-func _near_limit(gs: GameStateScript, std: DriftingSensor, by_robot: bool) -> float:
-	var limit: float = float(gs.calibration_budget(TARGET, "", by_robot)["acceptance_limit"])
-	return limit - std.max_error * gs.get_sensor(TARGET).standard_sensitivity * 0.5
+## The last record, or {} for an empty log (so a card that did not fire fails cleanly).
+func _last(gs: GameStateScript) -> Dictionary:
+	return {} if gs.cal_log.is_empty() else gs.cal_log.back()
+
+
+## What the standard's error carries into a unit: its own error times the unit's sensitivity.
+func _carried_into(gs: GameStateScript, unit_id: String, standard_error: float) -> float:
+	return standard_error * gs.get_sensor(unit_id).standard_sensitivity
+
+
+## A unit error whose record still passes by itself but flips once `carried` is added:
+## half of it under the acceptance limit.
+func _near_limit(gs: GameStateScript, unit_id: String, carried: float, by_robot: bool, player: String = "") -> float:
+	var limit: float = float(gs.calibration_budget(unit_id, player, by_robot).get("acceptance_limit", 0.0))
+	return limit - carried * 0.5
+
+
+## True if the record passes as found and would fail that judgement once `carried` is added.
+func _flips_with(record: Dictionary, carried: float) -> bool:
+	return record.get("result", "") == CalUncertainty.PASS 			and CalUncertainty.classify(float(record.get("as_found", 0.0)) + carried, float(record.get("mpe", 0.0)),
+				float(record.get("acceptance_limit", 0.0))) != CalUncertainty.PASS
 
 
 ## Drifts the standard out of tolerance and has OIRM find it, as in play. The
@@ -67,36 +83,46 @@ func _oirm_finds_out_of_tolerance(gs: GameStateScript, std_id: String) -> String
 	if std.max_error <= std.mpe:
 		return "Setup: the clamped error must still be out of tolerance (max %s, MPE %s)." % [std.max_error, std.mpe]
 	var cert: Dictionary = gs.oirm_calibrate(std_id, GameClock.get_day_index())
-	if cert["as_found_in_tolerance"]:
+	if cert.get("as_found_in_tolerance", true):
 		return "Setup: OIRM must find the standard out of tolerance: %s" % [cert]
 	return ""
 
 
-## The one production route to a recalled standard: the pressure controller is found out of
-## tolerance at OIRM, which recalls the reference gauge's calibration made against it, so the
-## reference gauge itself is suspect; the tire gauge's records made with the reference gauge follow.
-## Fills `out` with before / middle / after (tire gauge, reference gauge, tire gauge).
+## A recalled standard with the real clamps: the pressure controller (the reference
+## gauge's own standard) is found out of tolerance at OIRM at its clamped error. The
+## gauge's bench calibration against it, and the tire gauge's calibrations made with
+## the gauge on that certificate, were each made just inside their limits, so the
+## carried error flips them; the tire gauge's earlier record (the gauge's previous
+## certificate) would flip too, so only the certificate filter keeps it clear.
+## Fills `out` with before / middle / after (tire gauge, gauge, tire gauge).
 func _recall_std(gs: GameStateScript, out: Dictionary) -> String:
 	var today: int = GameClock.get_day_index()
-	for id: String in [STD, PARENT, TARGET]:
-		gs.get_sensor(id).max_error = INF
 	if not gs.owned_standards.has(STD):
 		return "Setup: the fixture must own the reference gauge."
 	gs.owned_standards[PARENT] = today
 	gs.oirm_calibrate(PARENT, today)
 	var std: DriftingSensor = gs.get_sensor(STD)
+	var parent: DriftingSensor = gs.get_sensor(PARENT)
 	var unit: DriftingSensor = gs.get_sensor(TARGET)
-	unit.cal_due_day = 1000
+	var carried_std: float = _carried_into(gs, STD, parent.max_error)
+	var carried_unit: float = _carried_into(gs, TARGET, carried_std)
+	var unit_near: float = _near_limit(gs, TARGET, carried_unit, false)
+	std.error = _near_limit(gs, STD, carried_std, false)
+	unit.error = unit_near + std.error * unit.standard_sensitivity
 	var before: Dictionary = gs.calibrate(TARGET)
-	gs.get_sensor(PARENT).error = std.mpe * 40.0
-	std.error = std.mpe * 40.0
 	var middle: Dictionary = gs.calibrate(STD)
-	unit.error = std.error * unit.standard_sensitivity
+	unit.error = unit_near + std.error * unit.standard_sensitivity
 	var after: Dictionary = gs.calibrate(TARGET)
 	for record: Dictionary in [before, middle, after]:
 		if record.get("refused", false) or not record.get("traceable", false):
 			return "Setup: a calibration was refused or untraceable: %s" % [record]
-	gs.oirm_calibrate(PARENT, today)
+	if not _flips_with(middle, carried_std) or not _flips_with(before, carried_unit) or not _flips_with(after, carried_unit):
+		return "Setup: each record must pass now and flip with the carried error: %s %s %s" % [before, middle, after]
+	if before.get("standard_certificate", "") == middle.get("certificate", "x"):
+		return "Setup: the first record must be on the gauge's earlier certificate."
+	var found: String = _oirm_finds_out_of_tolerance(gs, PARENT)
+	if found != "":
+		return found
 	out["before"] = before
 	out["middle"] = middle
 	out["after"] = after
@@ -142,6 +168,9 @@ func _check_recalled_before(gs: GameStateScript) -> String:
 	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "clock", 12)
 	if added != "":
 		return "Setup: the robot CALIBRATE card was refused: %s" % added
+	var encoder: DriftingSensor = gs.get_sensor("robot_joint_encoder@" + ROBOT)
+	if encoder.usage_drift_rate <= 0.0:
+		return "Setup: the robot's encoder must wear with use, or the no-wear check proves nothing."
 	var log_before: int = gs.cal_log.size()
 	var posts_before: int = gs.phone_log.size()
 	var robotics_xp: int = gs.skill_xp("robotics")
@@ -152,8 +181,10 @@ func _check_recalled_before(gs: GameStateScript) -> String:
 	_tick(gs, 7.26)
 	if gs.cal_log.size() != log_before:
 		return "Robot must not calibrate with a recalled standard."
-	if gs.phone_log.size() != posts_before + 1 or not str(gs.phone_log.back()).contains("suspect"):
-		return "Robot refusal must post 'suspect' to phone: %s" % [gs.phone_log.slice(posts_before)]
+	var refusal: String = str(gs.phone_log.back()) if gs.phone_log.size() > posts_before else ""
+	if gs.phone_log.size() != posts_before + 1 or not refusal.contains("suspect") \
+			or not refusal.contains(gs.instrument_name(STD, true)):
+		return "Robot refusal must post that the %s is suspect: %s" % [STD, gs.phone_log.slice(posts_before)]
 	_tick(gs, 7.3)
 	if gs.phone_log.size() != posts_before + 1:
 		return "A refusal is posted once per card day, not on every tick."
@@ -162,10 +193,8 @@ func _check_recalled_before(gs: GameStateScript) -> String:
 	if _robot_errors(gs) != errors_before:
 		return "A refused robot calibration must not wear the robot's sensors."
 
-	# 3. The reference gauge is redone by hand (pressure controller is good again); the robot then calibrates
-	# the tire gauge, which mends its chain and clears the untraceable flag.
-	# (Its drift is gone and so is the error the bad standard put into the unit.)
-	gs.get_sensor(STD).error = 0.0
+	# 3. The gauge is redone by hand (the controller is good again); the robot then
+	# calibrates the tire gauge, which mends its chain and clears the untraceable flag.
 	gs.get_sensor(TARGET).error = 0.0
 	var redo: Dictionary = gs.calibrate(STD)
 	if not redo.get("traceable", false) or gs.standard_problem(STD) != "":
@@ -176,10 +205,12 @@ func _check_recalled_before(gs: GameStateScript) -> String:
 	_tick(gs, 8.26)
 	if gs.cal_log.size() != log_before + 1:
 		return "Robot must calibrate once the standard's recall is cleared: %s" % [gs.phone_log.slice(posts_before)]
-	var record: Dictionary = gs.cal_log.back()
+	var record: Dictionary = _last(gs)
 	if record.get("performed_by", "") != ROBOT or record.get("programmed_by", "") != gs.local_player_id \
 			or not record.get("traceable", false) or record.get("standard_id", "") != STD:
 		return "Cleared robot calibration must be traceable, the robot's and the player's card: %s" % [record]
+	if _robot_errors(gs) == errors_before:
+		return "A robot calibration wears its encoder (positive control for the refusal check)."
 	if gs._untraceable_since_cal.has(TARGET) or gs.suspect_units.has(TARGET) or not gs.traceability_chain(TARGET)["traceable"]:
 		return "The robot's traceable calibration must mend the chain: %s" % [gs.traceability_chain(TARGET)]
 	return ""
@@ -205,32 +236,35 @@ func _check_recalled_after(gs: GameStateScript) -> String:
 	if far_id == "":
 		return "Setup: another unit is calibrated by %s." % std_id
 	std.error = 0.0
-	target.error = _near_limit(gs, std, true)
+	var carried: float = _carried_into(gs, TARGET, std.max_error)
+	target.error = _near_limit(gs, TARGET, carried, true)
 	target.cal_due_day = 8
 
 	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "due")
 	if added != "":
 		return "Setup: the robot CALIBRATE card was refused: %s" % added
 	_tick(gs, 7.26)
-	var rec: Dictionary = gs.cal_log.back()
+	var rec: Dictionary = _last(gs)
 	if rec.get("performed_by", "") != ROBOT or not rec.get("traceable", false) or rec.get("standard_id", "") != std_id:
 		return "Robot calibration must be traceable with %s: %s" % [std_id, rec]
-	var carried: float = std.max_error * target.standard_sensitivity
-	if rec["result"] != CalUncertainty.PASS or absf(float(rec["as_found"])) + carried <= float(rec["acceptance_limit"]):
+	if not _flips_with(rec, carried):
 		return "Setup: the record must pass now and flip once %s is carried in: %s" % [carried, rec]
 	# Negative control: a unit far from its limit, calibrated by the same standard.
+	var carried_far: float = _carried_into(gs, far_id, std.max_error)
 	gs.get_sensor(far_id).error = 0.0
 	var far: Dictionary = gs.calibrate(far_id)
-	if far.get("refused", false) or not far.get("traceable", false) or far["result"] != CalUncertainty.PASS \
-			or absf(float(far["as_found"])) + carried > float(far["acceptance_limit"]):
+	if far.get("refused", false) or not far.get("traceable", false) or far.get("result", "") != CalUncertainty.PASS \
+			or _flips_with(far, carried_far):
 		return "Setup: the far record must pass whatever the standard carried: %s" % [far]
 
 	GameClock.elapsed_days = 8.5
 	var found: String = _oirm_finds_out_of_tolerance(gs, std_id)
 	if found != "":
 		return found
-	if not rec.get("suspect", false) or rec.get("recalled_by", "") != std_id or rec.get("suspect_result", "") == CalUncertainty.PASS:
-		return "Robot calibration record must be marked suspect by recall: %s" % [rec]
+	var expected: String = CalUncertainty.classify(float(rec["as_found"]) + carried, float(rec["mpe"]), float(rec["acceptance_limit"]))
+	if not rec.get("suspect", false) or rec.get("recalled_by", "") != std_id \
+			or not rec.has("suspect_result") or rec["suspect_result"] != expected:
+		return "Robot calibration record must be marked suspect (re-judged %s) by recall: %s" % [expected, rec]
 	if far.get("suspect", false) or gs.suspect_units.has(far_id):
 		return "A record whose result does not flip must stay unflagged: %s" % [far]
 	if gs.suspect_units.keys() != [TARGET]:
@@ -243,17 +277,23 @@ func _check_recalled_after(gs: GameStateScript) -> String:
 	GameClock.elapsed_days = 9.5
 	var credits_before: int = gs.credits
 	gs._run_audit(10)
-	var report: Dictionary = gs.audit_log.back()
-	var lines: Dictionary = _lines_by_id(report)
-	var suspect_fine: int = int(DataManager.get_number(DRIFT, "compliance_fine/suspect_cal_credits", 75.0))
+	var report: Dictionary = gs.audit_log.back() if not gs.audit_log.is_empty() else {}
+	var lines: Dictionary = _lines_by_id(report) if report.has("lines") else {}
+	var suspect_fine: float = DataManager.get_number(DRIFT, "compliance_fine/suspect_cal_credits", -1.0)
+	if suspect_fine <= 0.0:
+		return "Setup: the suspect fine must be configured in %s." % DRIFT
+	var target_line: Dictionary = lines.get(TARGET, {})
+	var far_line: Dictionary = lines.get(far_id, {})
+	if target_line.is_empty() or far_line.is_empty():
+		return "The audit must report both units: %s" % [report]
 	if report.get("passed", true) or int(report.get("suspect_units", 0)) != 1:
 		return "Audit must fail with one suspect unit after the recall: %s" % [report]
-	if not lines[TARGET]["suspect"] or int(lines[TARGET]["fine"]) < suspect_fine:
-		return "The fine must be the suspect finding on %s: %s" % [TARGET, lines[TARGET]]
-	if lines[far_id]["suspect"] or int(lines[far_id]["fine"]) != 0:
-		return "The far unit must not be fined: %s" % [lines[far_id]]
-	if credits_before - gs.credits != int(report["total_fine"]) or int(report["total_fine"]) < int(lines[TARGET]["fine"]):
-		return "The credits charged must be the report's fine: %d vs %s" % [credits_before - gs.credits, report["total_fine"]]
+	if not target_line.get("suspect", false) or int(target_line.get("fine", 0)) < int(suspect_fine):
+		return "The fine must be the suspect finding on %s: %s" % [TARGET, target_line]
+	if far_line.get("suspect", true) or int(far_line.get("fine", -1)) != 0:
+		return "The far unit must not be fined: %s" % [far_line]
+	if credits_before - gs.credits != int(report.get("total_fine", -1)) or int(report["total_fine"]) < int(target_line["fine"]):
+		return "The credits charged must be the report's fine: %d vs %s" % [credits_before - gs.credits, report.get("total_fine")]
 
 	# Redoing it with the valid standard mends the chain; the old record is the audit trail.
 	target.error = 0.0
@@ -264,6 +304,62 @@ func _check_recalled_after(gs: GameStateScript) -> String:
 		return "The chain must be traceable again: %s" % [gs.traceability_chain(TARGET)]
 	if not rec.get("suspect", false) or rec.get("recalled_by", "") != std_id:
 		return "The old record keeps suspect / recalled_by after the fix: %s" % [rec]
+	return ""
+
+
+## The callers pass the right window: through OIRM and through the bench, a standard
+## found out of tolerance recalls the work done on its latest certificate and leaves
+## what was done before that certificate alone.
+func test_recall_window_through_oirm() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _check_window(gs, false))
+
+
+func test_recall_window_through_bench() -> String:
+	return _run(func(gs: GameStateScript) -> String: return _check_window(gs, true))
+
+
+func _check_window(gs: GameStateScript, bench: bool) -> String:
+	var target: DriftingSensor = gs.get_sensor(TARGET)
+	var std_id: String = target.calibrated_by
+	var std: DriftingSensor = gs.get_sensor(std_id)
+	var parent_id: String = std.calibrated_by
+	if bench:
+		gs.owned_standards[parent_id] = 8
+		gs.oirm_calibrate(parent_id, 8)
+	std.error = 0.0
+	var carried: float = _carried_into(gs, TARGET, std.max_error)
+	var near: float = _near_limit(gs, TARGET, carried, false)
+	# Day 8, on the certificate the standard starts with.
+	target.error = near
+	var old: Dictionary = gs.calibrate(TARGET)
+	# Day 9: the standard gets a new certificate, in tolerance.
+	GameClock.elapsed_days = 8.0
+	var renewed: Dictionary = gs.calibrate(std_id) if bench else gs.oirm_calibrate(std_id, 9)
+	if renewed.get("refused", false) or not renewed.get("traceable", not bench) \
+			or not gs.certificates.get(std_id, {}).get("as_found_in_tolerance", true):
+		return "Setup: the standard's new certificate must be traceable and in tolerance: %s" % [renewed]
+	# Day 10: work on the new certificate.
+	GameClock.elapsed_days = 9.0
+	target.error = near + std.error * target.standard_sensitivity
+	var fresh: Dictionary = gs.calibrate(TARGET)
+	if old.get("refused", false) or fresh.get("refused", false) or not _flips_with(old, carried) or not _flips_with(fresh, carried) \
+			or old.get("standard_certificate", "") == fresh.get("standard_certificate", ""):
+		return "Setup: two flipping records on different certificates: %s / %s" % [old, fresh]
+	# Day 11: found out of tolerance.
+	GameClock.elapsed_days = 10.0
+	if bench:
+		std.error = std.mpe * 10.0
+		var found: Dictionary = gs.calibrate(std_id)
+		if found.get("refused", false) or found.get("as_found_in_tolerance", true):
+			return "Setup: the bench must find the standard out of tolerance: %s" % [found]
+	else:
+		var problem: String = _oirm_finds_out_of_tolerance(gs, std_id)
+		if problem != "":
+			return problem
+	if not fresh.get("suspect", false) or fresh.get("recalled_by", "") != std_id:
+		return "Work on the latest certificate must be recalled: %s" % [fresh]
+	if old.get("suspect", false):
+		return "Work from before the latest certificate must stand: %s" % [old]
 	return ""
 
 
@@ -278,58 +374,75 @@ func _check_recall_window(gs: GameStateScript) -> String:
 	var std_id: String = target.calibrated_by
 	var std: DriftingSensor = gs.get_sensor(std_id)
 	std.error = 0.0
-	target.error = _near_limit(gs, std, false)
+	var carried: float = _carried_into(gs, TARGET, std.max_error)
+	target.error = _near_limit(gs, TARGET, carried, false)
 	var rec: Dictionary = gs.calibrate(TARGET)
-	if rec.get("refused", false) or not rec.get("traceable", false) or rec["result"] != CalUncertainty.PASS:
-		return "Setup: a passing traceable record is needed: %s" % [rec]
+	if rec.get("refused", false) or not rec.get("traceable", false) or not _flips_with(rec, carried):
+		return "Setup: a passing, traceable record that flips is needed: %s" % [rec]
 	var day: int = int(rec["day"])
 	var error: float = std.max_error
-	if not gs.recall(std_id, error, day + 1).is_empty() or rec["suspect"]:
+	if not gs.recall(std_id, error, day + 1).is_empty() or rec.get("suspect", false):
 		return "A record from before the standard's certificate must not be recalled."
-	if not gs.recall(std_id, error, day, "SOME-OTHER-CERTIFICATE").is_empty() or rec["suspect"]:
+	if not gs.recall(std_id, error, day, "SOME-OTHER-CERTIFICATE").is_empty() or rec.get("suspect", false):
 		return "A record made on another certificate must not be recalled."
-	if gs.recall(std_id, error, day, str(rec["standard_certificate"])).size() != 1 or not rec["suspect"]:
+	if gs.recall(std_id, error, day, str(rec.get("standard_certificate", ""))).size() != 1 or not rec.get("suspect", false):
 		return "The record on that certificate, in the window, is recalled: %s" % [rec]
 	return ""
 
 
 ## A robot sensor found out of tolerance by a traceable calibration recalls the
 ## robot's own jobs since that sensor's last good one, whether or not their result
-## would change; hand work stays clear.
+## would change; older jobs and hand work stay clear.
 func test_robot_sensor_recall() -> String:
 	return _run(_check_robot_sensor_recall)
 
 
 func _check_robot_sensor_recall(gs: GameStateScript) -> String:
-	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "due")
+	var grip: DriftingSensor = gs.get_sensor(GRIP)
+	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "clock", 12)
 	if added != "":
 		return "Setup: the robot CALIBRATE card was refused: %s" % added
-	gs.get_sensor(TARGET).cal_due_day = 8
 	gs.get_sensor(TARGET).error = 0.0
 	_tick(gs, 7.26)
-	var robot_rec: Dictionary = gs.cal_log.back()
-	if robot_rec.get("performed_by", "") != ROBOT or not robot_rec.get("traceable", false) or robot_rec["result"] != CalUncertainty.PASS:
-		return "Setup: the robot must make a passing, traceable record: %s" % [robot_rec]
+	var old_job: Dictionary = _last(gs)
+	if old_job.get("performed_by", "") != ROBOT or not old_job.get("traceable", false):
+		return "Setup: the robot must make a traceable record: %s" % [old_job]
+	# The grip is found good; only jobs after this one can be recalled.
+	grip.error = 0.0
+	var good: Dictionary = gs.calibrate(GRIP)
+	if good.get("refused", false) or not good.get("traceable", false) or good.get("result", "") == CalUncertainty.FAIL:
+		return "Setup: the grip must pass: %s" % [good]
+	var logged: int = gs.cal_log.size()
+	_tick(gs, 8.26)
+	var new_job: Dictionary = _last(gs)
+	if gs.cal_log.size() != logged + 1 or new_job.get("performed_by", "") != ROBOT or new_job.get("result", "") != CalUncertainty.PASS:
+		return "Setup: the robot must make a second, passing record: %s" % [new_job]
 	var hand_rec: Dictionary = gs.calibrate(OTHER)
 	if hand_rec.get("refused", false) or not hand_rec.get("traceable", false):
 		return "Setup: the hand record must be traceable: %s" % [hand_rec]
-	gs.get_sensor(GRIP).error = 6.0
+	grip.error = minf(grip.mpe * 2.0, grip.max_error)
+	if grip.error <= grip.mpe:
+		return "Setup: the grip must be set out of tolerance (error %s, MPE %s)." % [grip.error, grip.mpe]
 	var bad: Dictionary = gs.calibrate(GRIP)
-	if bad.get("refused", false) or not bad.get("traceable", false) or bad["result"] != CalUncertainty.FAIL:
+	if bad.get("refused", false) or not bad.get("traceable", false) or bad.get("result", "") != CalUncertainty.FAIL:
 		return "Setup: the grip must be found out of tolerance by a traceable calibration: %s" % [bad]
-	if not robot_rec.get("suspect", false) or robot_rec.get("recalled_by", "") != GRIP:
-		return "The robot's job must be recalled by its failed sensor: %s" % [robot_rec]
+	if not new_job.get("suspect", false) or new_job.get("recalled_by", "") != GRIP:
+		return "The robot's job since the grip's last good one must be recalled: %s" % [new_job]
+	if old_job.get("suspect", false):
+		return "A job from before the grip's last good calibration must stand: %s" % [old_job]
 	if hand_rec.get("suspect", false):
 		return "Hand work is not the robot's, so it must not be recalled: %s" % [hand_rec]
-	if gs.suspect_units.keys() != [TARGET] or not str(gs.phone_log.back()).contains("RECALL: 1 "):
-		return "Only the robot's unit is suspect: %s / %s" % [gs.suspect_units, gs.phone_log.back()]
+	var post: String = str(gs.phone_log.back())
+	if gs.suspect_units.keys() != [TARGET] or not post.contains("RECALL") or not post.contains(gs.instrument_name(TARGET)):
+		return "Only the robot's unit is suspect and named in the recall: %s / %s" % [gs.suspect_units, post]
 	if gs.traceability_chain(TARGET)["traceable"]:
 		return "A recalled robot job must break the chain."
 	return ""
 
 
 ## A recall cascades through a standard calibrated against a recalled one, but only
-## for work done on the affected certificate (earlier work stands).
+## for work done on the affected certificate (earlier work stands, though it would
+## have flipped; _recall_std asserts that).
 func test_recall_cascades_through_a_standard() -> String:
 	return _run(_check_cascade)
 
@@ -342,35 +455,40 @@ func _check_cascade(gs: GameStateScript) -> String:
 	var before: Dictionary = out["before"]
 	var middle: Dictionary = out["middle"]
 	var after: Dictionary = out["after"]
-	if not middle["suspect"] or middle.get("recalled_by", "") != PARENT:
-		return "The pressure controller's recall must reach the reference gauge's calibration: %s" % [middle]
-	if not after["suspect"] or after.get("recalled_by", "") != STD:
-		return "The cascade must reach the tire gauge's calibration made with the reference gauge: %s" % [after]
-	if before["suspect"]:
-		return "Work done before that reference gauge certificate must not be recalled."
+	if not middle.get("suspect", false) or middle.get("recalled_by", "") != PARENT or not middle.has("suspect_result"):
+		return "The controller's recall must reach the gauge's calibration: %s" % [middle]
+	if not after.get("suspect", false) or after.get("recalled_by", "") != STD or not after.has("suspect_result"):
+		return "The cascade must reach the tire gauge's calibration made with the gauge: %s" % [after]
+	if before.get("suspect", false):
+		return "Work done before that gauge certificate must not be recalled (it would have flipped): %s" % [before]
 	if not gs.suspect_units.has(STD) or not gs.suspect_units.has(TARGET) or gs.suspect_units.has(PARENT):
-		return "The reference gauge and the tire gauge are suspect, the pressure controller is not: %s" % [gs.suspect_units]
+		return "The gauge and the tire gauge are suspect, the controller is not: %s" % [gs.suspect_units]
 	if gs.traceability_chain(STD)["traceable"] or gs.traceability_chain(TARGET)["traceable"]:
 		return "Both chains must be broken."
 	return ""
 
 
 ## In co-op a guest's CALIBRATE card runs on the farm's standards but is the guest's:
-## the record names the guest, the XP goes to the guest, and a later recall of the
-## standard flags it like any other.
+## the guest's skill (not the host's) gates it, the record names the guest, the XP
+## goes to the guest, and a later recall of the standard flags it like any other.
 func test_coop_guest_card_is_attributed_to_guest() -> String:
 	return _run(_check_coop_guest)
 
 
 func _check_coop_guest(gs: GameStateScript) -> String:
 	var guest_id: String = "player_2"
-	gs.player_skill_xp[guest_id] = gs.player_skill_xp[gs.local_player_id].duplicate()
+	gs.player_skill_xp[guest_id] = { "robotics": gs.xp_for_level(15), "calibration": gs.xp_for_level(10) }
+	gs.player_skill_xp[gs.local_player_id] = { "robotics": 0, "calibration": 0 }
+	if gs.robot_job_gate(gs.JOB_CALIBRATE, gs.local_player_id) == "":
+		return "Setup: the host must lack the skill the card needs."
 	var target: DriftingSensor = gs.get_sensor(TARGET)
 	var std_id: String = target.calibrated_by
 	var std: DriftingSensor = gs.get_sensor(std_id)
 	std.error = 0.0
-	target.error = _near_limit(gs, std, true)
+	var carried: float = _carried_into(gs, TARGET, std.max_error)
+	target.error = _near_limit(gs, TARGET, carried, true, guest_id)
 	target.cal_due_day = 8
+	# Long enough in service that the job earns XP (half the interval has run).
 	target.last_cal_day = 1
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
@@ -379,16 +497,16 @@ func _check_coop_guest(gs: GameStateScript) -> String:
 	if err != "":
 		return "Host refused guest CALIBRATE card: %s" % str(err)
 	var guest_xp: int = gs.skill_xp("robotics", guest_id)
-	var host_xp: int = gs.skill_xp("robotics")
+	var guest_cal: int = gs.skill_xp("calibration", guest_id)
 
 	_tick(gs, 7.26)
-	var rec: Dictionary = gs.cal_log.back()
+	var rec: Dictionary = _last(gs)
 	if rec.get("programmed_by", "") != guest_id or rec.get("performed_by", "") != ROBOT \
 			or not rec.get("traceable", false) or rec.get("standard_id", "") != std_id:
 		return "The record must be the robot's, the guest's card and traceable with %s: %s" % [std_id, rec]
-	if gs.skill_xp("robotics", guest_id) <= guest_xp:
+	if gs.skill_xp("robotics", guest_id) <= guest_xp or gs.skill_xp("calibration", guest_id) < guest_cal:
 		return "The guest's card must earn the guest Robotics XP."
-	if gs.skill_xp("robotics") != host_xp:
+	if gs.skill_xp("robotics") != 0 or gs.skill_xp("calibration") != 0:
 		return "The host must not earn XP for the guest's card."
 
 	GameClock.elapsed_days = 8.5
