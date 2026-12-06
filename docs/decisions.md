@@ -3,6 +3,38 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Phobos content check (slice 172)
+
+- **Outcome:** Phobos is already covered on all three axes (native species, daily finds, and quests) by earlier slices (`feat/phobos-strays` and `feat/phobos-deep` plus `larder`). No new content or save/protocol change is needed; `CoopSession.PROTOCOL` is untouched.
+- **Comparison across all 11 zones** (`data/zones.json`, `data/tarantula_species.json`, `data/quests.json`, and `scripts/world/*_depth.gd`):
+
+| Zone | Native species | Finds taken there | Quests sending the player there |
+|---|---|---|---|
+| `lava_tubes` | `cobalt_sentinel` (wild catch in `basalt_tunnels.gd`) | `ZoneDepth` (depths 1–6): `ore`, `mineral`, `sample` | `beacon_run`, `two_sunsets`, `masa_sticky_catch`, `the_gate_key` |
+| `flooded_aquifer` | None | `AquiferDepth` (depths 1–6): `water`, `brine`, `gear`, plus `case` (depths 4–6) | `the_sump_sample` |
+| `colony_mine` | None | `MineDepth` (depths 1–6): `ore`, `mineral`, `scrap`, plus `colonist_case` (1 day in 2) | `the_gate_key`, `old_props`, `colonists_set` |
+| `ice_caves` | `rime_carapace_spinner` (`open_test_pod`) | `IceDepth` (depths 1–4): `core` / `deep_core`, `mineral`, `probe`, plus test pod | `a_core_to_certify`, `test_pod`, `a_night_on_the_ice` |
+| **`phobos`** | **`banded_regolith_runner`** (`PhobosServiceTunnel` `catch_stray`) | **`PhobosDepth`** (depth 1, 3–5/day): `station_data`, `robot_parts`; plus 3 daily strays in `PhobosServiceTunnel` | **`strays`** (`reached_phobos` -> `catch_stray`), **`larder`** (fly to Phobos, dock crate, calibrate bed, release) |
+| `deimos` | `brass_glint_reticle`, `low_g_titan_carapace` (`open_cache`) | `DeimosDepth` (depth 1, 2–4 crates/day): `lost_standard`, `station_stock`; plus hub `open_cache` | `a_quiet_crate`, `deimos_survey` |
+| `valles_marineris` | None | `VallesDepth` (depths 1–2): `sediment`, `mineral` | `layer_by_layer`, `daily_vance_core` |
+| `olympus_caves` | None | `OlympusDepth` (depths 1–2): `mineral`, `ore` | `three_veins` |
+| `polar_caps` | None | `PolarDepth` (depths 1–3): `core`, `dust`, `bubble` | None |
+| `asteroid_belt` | `tin_can_drifter` (hub sealed can) | `BeltDepth` (claims 1–6): `metal_sample`, plus belt species | `belt_balance_job` |
+| `outer_moons` | `frostline_ember_knee` | `MoonDepth` (depths 1–6): `frost_salt`, `ice_core`, plus prestige species | `core_for_the_lab`, `count_the_dose` |
+
+- **Zones doc check (review fix).** Against `docs/design/zones.md` section 5 (zone table and "Phobos and Deimos as distinct places"), section 10.3 (example quests) and build step 17: met are the shuttle entrance, station-data and robot-parts finds (`PhobosDepth`, depth 1), escaped stock in warm tunnels (`banded_regolith_runner`, found_in phobos, 3 strays a day), Odalys as giver, low gravity, dust with a wipe stop, and the **Strays** personal quest (Husbandry XP, a new species). The band 21-40 is in `zones.json`. Honest answers: (1) depth 1 only matches the doc, which names no depth count for Phobos and calls the station "deep station" (section 10.2 band note); the Larder wing hangs off that deck. (2) `strays` and `larder` use `counter` steps (`reached_phobos`, `catch_stray`), not the section 10.2 checks `zone_visited`, `depth_reached`, `find_in_zone`; the doc requires no particular check, so this is not a gap, but they could be migrated. (3) The `zones.json` finds list is `station_data`, `robot_parts`, `tarantulas`, `gauge_blocks`, which covers the doc's "station data, robot parts, escaped station stock". **Open gaps (not built here):** section 10.3's Phobos **Story** quest *The Station's Last Log* (reach the old research desk, Odalys, quest point and XP certificate) and **Lab** quest *Window Dressing* (field-calibrated gauge before the window, Vance, Lab XP) have no quest record and no research-desk prop. Both are doc examples marked [PLACEHOLDER], so they are content for a later slice. No production bug found.
+- **Cleanup & test:** Updated the stale class docstring in [scripts/world/phobos_hub.gd](../scripts/world/phobos_hub.gd) that still said Phobos had no species, find, or quest yet (`NEXT_SLICES.md` was not present in the repo). Added [tests/test_phobos_content.gd](../tests/test_phobos_content.gd) to pin Phobos's playable hub, native species, daily depth finds, and `strays`/`larder` quest coverage.
+
+## 2026-12-05 — Bench score tests (slice 168)
+
+- Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:
+  - Difficulty tiers (`MinigameSettings.Mode` `RELAXED`, `STANDARD`, `SHARP`, `OFF`): `sweet_factor`/`speed_factor`/`MODE_NAMES` mapping, invariant grade thresholds across modes, and monotonic scoring/band narrowing across `SetTheZero`, `FixedPoints`, `PumpToPoints`, and `HoldTheReading` for the same off-center play.
+  - Threshold boundaries (`SKIPPED`, `0`, `59`/`60`, `79`/`80`, `94`/`95`, `100`): `grade_name`, `is_graded`, `residual_factor`, `operator_factor`, `xp_factor`, `quest_bonus`, `job_bonus`, `earns_line`, plus `SetTheZero.score` sweet-spot edge (`SWEET_SCORE`) and `MISS_AT` cut-off.
+  - Hand calibration score paths (`SKIPPED`, poor `59`, good `60`, perfect `100`): `record["grade"]`, `next_residual_scale` / `as_left` scaling, disarming after `calibrate()`, `calibration` and `lab_xp` scaling, and `HoldTheReading` (`hygrometer`) `next_operator_scale` arming.
+  - Robot-score paths not in `tests/test_robots.gd`: robot on each instrument role (external unit, `HoldTheReading` unit with `operator_scale` forced to `1.0`, robot's own sensor, and bench-calibratable standard `reference_gauge` where `role == "standard"` disables `robot_score` and certificate grading), personal `calibration` XP staying unchanged vs `robotics` XP, and `robot_score` being exactly `ROBOT_SCORE` (Good).
+- Review round: exact XP, robot score, residual and certificate-grade assertions now come from the real formulas; added offset sweeps, a MISS_AT just-inside check, the SKIPPED calibration path (`test_skipped_score_calibration_path`), refused and failed calibrations, a second player, a positive certificate grade and a Hold the Reading `calibrate()` test; scene setup frees its nodes and restores `MinigameSettings` path and mode even when a step stops early.
+- Gaps/bugs: `GameState.calibrate()` leaves `next_residual_scale` armed after a refusal for a normal player; only `FarmCommands.calibrate_at_bench` disarms it afterwards, so any other caller would carry a stale residual into the next calibration. Not fixed (production code); the refusal test disarms by hand as the host does, and the FarmCommands path is not driven because it needs a running co-op session. The Mode.OFF rule that keeps a game from opening lives in `cal_bench_ui.gd` and `main_farm.gd` (scenes), so only the SKIPPED path it leads to is tested (`test_skipped_score_calibration_path`).
+
 ## 2026-12-05 — Quest zone checks (slice 170)
 
 - Added the three `zones.md` §10.2 step checks (`zone_visited`, `depth_reached`, `find_in_zone`) to `QuestEngine` ([scripts/quests/quest_engine.gd](../scripts/quests/quest_engine.gd)): `CHECKS`, `data_problem()`, `check_value()`, and SP811-clean `progress_text()`.
