@@ -165,3 +165,28 @@ func test_xp_certificate_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() ->
 	_free(picker)
 	var back: String = SaveGame.restore(kept)
 	return problem if problem != "" else back
+
+
+func test_pause_ui_resyncs_toggle_on_open() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_pause_resync.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var pause := PauseUI.new()
+	_root().add_child(pause)
+	var toggle: CheckButton = pause.find_child("ReducedEffectsButton", true, false) as CheckButton
+	var problem: String = ""
+	if toggle == null:
+		problem = "PauseUI missing ReducedEffectsButton"
+	else:
+		GameSettings.set_reduced_effects(true)
+		pause.open()
+		if not toggle.button_pressed:
+			problem = "open() should resync the toggle to the stored setting"
+		pause.close()
+	_root().remove_child(pause)
+	pause.free()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem

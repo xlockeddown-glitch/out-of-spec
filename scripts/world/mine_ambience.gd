@@ -22,6 +22,8 @@ const DUST_BOX_EXTENTS := Vector3(3.5, 0.9, 4.5)
 const DUST_AHEAD_OFFSET := Vector3(0.0, 0.1, -4.5)
 const DUST_LIFETIME_S: float = 3.5
 
+const DIM_OWNER_META: StringName = &"mine_ambience_dim_owner"
+
 var _depth: int = 0
 var _in_bad_air: bool = false
 var _headlights: RoverLights
@@ -60,21 +62,30 @@ static func dust_count(depth: int, reduced_effects: bool = false) -> int:
 	return clampi(DUST_COUNT_BY_DEPTH[idx], 0, MAX_DUST_COUNT)
 
 
+func _enter_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if not bus.is_connected(&"reduced_effects_changed", set_reduced_effects):
+		bus.connect(&"reduced_effects_changed", set_reduced_effects)
+	# A toggle made while detached was missed (disconnected), so re-read it.
+	_reduced_effects = GameSettings.reduced_effects()
+	_apply_lamp_dim()
+	_sync_state()
+
+
 func _ready() -> void:
 	_ensure_dust()
 	_sync_state()
 
 
 ## Applies depth ambience to `headlights` and configures the local dust emitter.
-## Swapping headlights restores the multiplier on the previous ones.
-## `reduced_effects` has no global setting to read yet (documented in decisions.md),
-## so production callers leave it false until one exists.
-func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = false) -> void:
+## Swapping headlights restores the multiplier on the previous ones. Reduced
+## effects always comes from GameSettings (the only source; read on every tree entry).
+func apply(depth: int, headlights: RoverLights = null) -> void:
 	if headlights != _headlights:
 		_restore_headlights()
 	_depth = depth
 	_headlights = headlights
-	_reduced_effects = reduced_effects
+	_reduced_effects = GameSettings.reduced_effects()
 	_ensure_dust()
 	_apply_lamp_dim()
 	_sync_state()
@@ -84,11 +95,18 @@ func set_bad_air(in_pocket: bool) -> void:
 	if in_pocket == _in_bad_air:
 		return
 	_in_bad_air = in_pocket
-	_apply_lamp_dim()
+	# Only an attached ambience that owns (or nobody owns) the lights may write them;
+	# a detached or superseded zone must not re-dim or steal the lights.
+	if not is_inside_tree() or _headlights == null or not is_instance_valid(_headlights):
+		return
+	var owner_node: Variant = _headlights.get_meta(DIM_OWNER_META, null)
+	if owner_node == null or owner_node == self:
+		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
 
 
 func _apply_lamp_dim() -> void:
 	if _headlights != null and is_instance_valid(_headlights):
+		_headlights.set_meta(DIM_OWNER_META, self)
 		_headlights.depth_dim_multiplier = combined_lamp_multiplier(_depth, _in_bad_air)
 
 
@@ -98,13 +116,19 @@ func set_reduced_effects(enabled: bool) -> void:
 
 
 func _exit_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if bus.is_connected(&"reduced_effects_changed", set_reduced_effects):
+		bus.disconnect(&"reduced_effects_changed", set_reduced_effects)
 	_restore_headlights()
 	if _dust != null:
 		_dust.emitting = false
 
 
+## Only the ambience that last dimmed the lights may restore them, so an old zone
+## leaving the tree after a new zone's apply() does not wipe the new dim.
 func _restore_headlights() -> void:
-	if _headlights != null and is_instance_valid(_headlights):
+	if _headlights != null and is_instance_valid(_headlights) and _headlights.get_meta(DIM_OWNER_META, null) == self:
+		_headlights.remove_meta(DIM_OWNER_META)
 		_headlights.depth_dim_multiplier = 1.0
 
 

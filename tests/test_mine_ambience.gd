@@ -221,6 +221,18 @@ func test_multiplier_restored_on_exit_and_swap() -> String:
 
 
 func test_reduced_effects_turns_dust_off() -> String:
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_dust_off.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var result: String = _reduced_effects_turns_dust_off()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
+	return result
+
+
+func _reduced_effects_turns_dust_off() -> String:
 	for d: int in range(0, MineDepth.MAX_DEPTH + 1):
 		if MineAmbience.dust_count(d, true) != 0:
 			return "dust_count(%d, true) must be 0 when reduced_effects is enabled" % d
@@ -232,7 +244,7 @@ func test_reduced_effects_turns_dust_off() -> String:
 	lights.model_slot = slot
 	_root().add_child(slot)
 	_root().add_child(lights)
-	ambience.apply(MineDepth.MAX_DEPTH, lights, false)
+	ambience.apply(MineDepth.MAX_DEPTH, lights)
 	var dust := ambience.get_node_or_null("DustMotes") as CPUParticles3D
 	var problem: String = ""
 	if dust == null:
@@ -321,3 +333,249 @@ func test_nothing_in_saves_or_network_state() -> String:
 	if protocol_before != CoopSession.PROTOCOL:
 		return "CoopSession.PROTOCOL changed"
 	return ""
+
+
+func test_lamp_dim_reapplied_on_reentry() -> String:
+	var saved: Dictionary = _save_state()
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_ambience_reentry.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var expected_dim: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
+	var problem: String = ""
+
+	_root().remove_child(ambience)
+	if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Exiting tree should restore headlights to 1.0"
+	else:
+		_root().add_child(ambience)
+		if not is_equal_approx(lights.depth_dim_multiplier, expected_dim):
+			problem = "Re-entering tree did not re-apply lamp dim: got %f, expected %f" % [
+				lights.depth_dim_multiplier, expected_dim]
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+
+	if problem == "":
+		var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+		var day: int = GameClock.get_day_index()
+		GameState.world_seed = SEED
+		GameState.rover_zone = MineDepth.ZONE
+		GameState.rover_lent = true
+		GameState.rover_lights = true
+		GameState.rover_depth = MineDepth.MAX_DEPTH
+		ZoneDepth.local_zone = MineDepth.ZONE
+		ZoneDepth.local_depth = MineDepth.MAX_DEPTH
+		ZoneDepth.local_layout = MineDepth.layout(SEED, MineDepth.MAX_DEPTH, day)
+		for pass_idx: int in 2:
+			var scene: ColonyMine = packed.instantiate() as ColonyMine
+			_root().add_child(scene)
+			var hl: RoverLights = scene.get_node("WorldView/WorldViewport/World/Rover/Headlights") as RoverLights
+			if not is_equal_approx(hl.depth_dim_multiplier, expected_dim):
+				problem = "ColonyMine entry %d did not apply lamp dim: got %f, expected %f" % [
+					pass_idx + 1, hl.depth_dim_multiplier, expected_dim]
+			_free(scene)
+			if problem != "":
+				break
+
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
+	_restore_state(saved)
+	return problem
+
+
+func test_game_settings_reduced_effects_applies_to_colony_mine() -> String:
+	var saved: Dictionary = _save_state()
+	var prev_settings_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_ambience_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	GameSettings.set_reduced_effects(true)
+
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var day: int = GameClock.get_day_index()
+	GameState.world_seed = SEED
+	GameState.rover_zone = MineDepth.ZONE
+	GameState.rover_lent = true
+	GameState.rover_lights = true
+	GameState.rover_depth = MineDepth.MAX_DEPTH
+	ZoneDepth.local_zone = MineDepth.ZONE
+	ZoneDepth.local_depth = MineDepth.MAX_DEPTH
+	ZoneDepth.local_layout = MineDepth.layout(SEED, MineDepth.MAX_DEPTH, day)
+	var scene: ColonyMine = packed.instantiate() as ColonyMine
+	_root().add_child(scene)
+
+	var world: Node3D = scene.get_node("WorldView/WorldViewport/World") as Node3D
+	var dust: CPUParticles3D = world.get_node("MineAmbience/DustMotes") as CPUParticles3D
+	var problem: String = ""
+	if dust.emitting:
+		problem = "DustMotes should not emit on entry when GameSettings.reduced_effects is true"
+	else:
+		GameSettings.set_reduced_effects(false)
+		if not dust.emitting:
+			problem = "DustMotes did not start emitting when GameSettings.reduced_effects changed to false"
+		else:
+			GameSettings.set_reduced_effects(true)
+			if dust.emitting:
+				problem = "DustMotes did not stop emitting when GameSettings.reduced_effects changed to true"
+
+	_free(scene)
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_settings_path
+	GameSettings.reset()
+	_restore_state(saved)
+	return problem
+
+
+func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_detached.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var dust := ambience.get_node("DustMotes") as CPUParticles3D
+	var problem: String = ""
+	lights.visible = true
+	ambience._process(0.016)
+	if not dust.emitting:
+		problem = "Precondition: dust should emit before the detach"
+	_root().remove_child(ambience)
+	GameSettings.set_reduced_effects(true)
+	_root().add_child(ambience)
+	ambience._process(0.016)
+	if problem == "" and dust.emitting:
+		problem = "Dust should stay off after re-entry when reduced effects was enabled while detached"
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
+
+
+func test_bad_air_survives_exit_and_reentry() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	ambience.set_bad_air(true)
+	var expected: float = MineAmbience.combined_lamp_multiplier(MineDepth.MAX_DEPTH, true)
+	_root().remove_child(ambience)
+	var problem: String = ""
+	if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Exit should restore headlights to 1.0"
+	else:
+		_root().add_child(ambience)
+		if not is_equal_approx(lights.depth_dim_multiplier, expected):
+			problem = "Re-entry lost the bad-air dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_detached_ambience_ignores_settings_bus() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_bus.cfg"
+	GameSettings.set_reduced_effects(false)
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var bus: Object = GameSettings.bus()
+	var baseline: int = bus.reduced_effects_changed.get_connections().size()
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var ambience: MineAmbience = rig["ambience"]
+	var problem: String = ""
+	if bus.reduced_effects_changed.get_connections().size() != baseline + 1:
+		problem = "Ambience should connect to the settings bus once while in the tree"
+	_root().remove_child(ambience)
+	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
+		problem = "Ambience kept its settings-bus connection after leaving the tree"
+	if problem == "":
+		GameSettings.set_reduced_effects(true)
+		if ambience._reduced_effects:
+			problem = "Detached ambience reacted to the settings bus"
+	ambience.free()
+	_free(rig["lights"])
+	_free(rig["slot"])
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
+
+
+func test_old_zone_exit_after_new_zone_apply_keeps_new_dim() -> String:
+	var rig: Dictionary = _lit_rig(1)
+	var lights: RoverLights = rig["lights"]
+	var zone_a: MineAmbience = rig["ambience"]
+	var zone_b := MineAmbience.new()
+	_root().add_child(zone_b)
+	zone_b.apply(MineDepth.MAX_DEPTH, lights)
+	var expected: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
+	var problem: String = ""
+	if expected >= 1.0 or expected >= MineAmbience.lamp_dim_multiplier(1):
+		problem = "Precondition: B's depth must dim more than A's and below 1.0"
+	_root().remove_child(zone_a)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Old zone exit wiped the new zone's dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	elif problem == "":
+		_root().remove_child(zone_b)
+		if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+			problem = "Last owner exit should restore headlights to 1.0"
+	zone_a.free()
+	zone_b.free()
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_superseded_zone_bad_air_does_not_steal_lights() -> String:
+	var rig: Dictionary = _lit_rig(1)
+	var lights: RoverLights = rig["lights"]
+	var zone_a: MineAmbience = rig["ambience"]
+	var zone_b := MineAmbience.new()
+	_root().add_child(zone_b)
+	zone_b.apply(MineDepth.MAX_DEPTH, lights)
+	var expected: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
+	zone_a.set_bad_air(true)
+	var problem: String = ""
+	if not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Superseded zone's bad air rewrote the lights: got %f" % lights.depth_dim_multiplier
+	_root().remove_child(zone_a)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
+		problem = "Superseded zone exit wiped B's dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	zone_a.free()
+	_free(zone_b)
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_detached_ambience_bad_air_leaves_lights_untouched() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	_root().remove_child(ambience)
+	var problem: String = ""
+	if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Precondition: exit should restore 1.0"
+	ambience.set_bad_air(true)
+	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Detached set_bad_air re-dimmed the lights: got %f" % lights.depth_dim_multiplier
+	elif problem == "" and lights.has_meta(MineAmbience.DIM_OWNER_META):
+		problem = "Detached set_bad_air claimed lamp ownership"
+	if problem == "":
+		_root().add_child(ambience)
+		var expected: float = MineAmbience.combined_lamp_multiplier(MineDepth.MAX_DEPTH, true)
+		if not is_equal_approx(lights.depth_dim_multiplier, expected):
+			problem = "Re-entry should apply the stored bad-air dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	return problem

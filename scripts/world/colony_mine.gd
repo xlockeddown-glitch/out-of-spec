@@ -101,7 +101,6 @@ func _build_zone() -> void:
 		ambience = MineAmbience.new()
 		ambience.name = &"MineAmbience"
 		_rover.get_parent().add_child(ambience)
-	# reduced_effects: no global setting exists yet; see docs/decisions.md (slice 175).
 	_ambience = ambience
 	_ambience.apply(_built_depth, headlights)
 

@@ -28,7 +28,9 @@ var depth: int = 0:
 		if _drips != null or _audio != null:
 			refresh()
 
-## Local accessibility / reduced-effects toggle: turns ceiling drips off.
+## Local accessibility / reduced-effects toggle: turns ceiling drips off. GameSettings is
+## the source of truth: it is re-read on every tree entry, so a value set while detached
+## does not survive add_child.
 var reduced_effects: bool = false:
 	set(value):
 		reduced_effects = value
@@ -57,6 +59,24 @@ static func strength_at_depth(depth_level: int) -> float:
 ## Whether ceiling drips should emit at `depth_level` given `is_reduced_effects`.
 static func drips_enabled(depth_level: int, is_reduced_effects: bool) -> bool:
 	return not is_reduced_effects and strength_at_depth(depth_level) > 0.0
+
+
+func _enter_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if not bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
+		bus.connect(&"reduced_effects_changed", _on_reduced_effects_changed)
+	# A toggle made while detached was missed (disconnected), so re-read it.
+	reduced_effects = GameSettings.reduced_effects()
+
+
+func _exit_tree() -> void:
+	var bus: Object = GameSettings.bus()
+	if bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
+		bus.disconnect(&"reduced_effects_changed", _on_reduced_effects_changed)
+
+
+func _on_reduced_effects_changed(enabled: bool) -> void:
+	reduced_effects = enabled
 
 
 func _ready() -> void:
