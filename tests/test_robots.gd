@@ -477,18 +477,20 @@ func _check_robot_no_effect(gs: GameStateScript) -> String:
 	if problem != "":
 		return problem
 	var without: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", false, 0.0, "TR-1")
-	if without.has("grade"):
+	if without.get("refused", false) or without.has("grade"):
 		return "No standard, no grade: %s" % [without]
 	if not gs.get_sensor(gs.STEERING_ID).next_residual_scale == 1.0:
 		return "next_residual_scale must stay neutral."
 	var unknown: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-99")
-	if unknown.has("grade"):
-		return "An unknown robot earns no grade: %s" % [unknown]
+	# A refusal would pass the no-grade check without testing the guard, so a
+	# refused call is reported (and the case would need another route).
+	if unknown.get("refused", false) or unknown.has("grade"):
+		return "An unknown robot earns no grade and must not be refused: %s" % [unknown]
 	var standard: Dictionary = gs.calibrate(STANDARD, "player_1", true, 0.0, "TR-1")
-	if standard.has("grade"):
+	if standard.get("refused", false) or standard.has("grade"):
 		return "A robot calibrating a standard earns no grade: %s" % [standard]
 	var manager: Dictionary = gs.calibrate(gs.STEERING_ID, GameStateScript.MANAGER_ID)
-	if manager.has("grade"):
+	if manager.get("refused", false) or manager.has("grade"):
 		return "The player path is unchanged: the manager earns no grade."
 	MinigameScore.arm(gs, gs.STEERING_ID, 100)
 	var player: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1")
@@ -496,6 +498,34 @@ func _check_robot_no_effect(gs: GameStateScript) -> String:
 		return "A player's graded try keeps its grade: %s" % [player]
 	MinigameScore.arm(gs, gs.STEERING_ID, _good_from() - 1)
 	var poor: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1")
-	if poor.has("grade"):
+	if poor.get("refused", false) or poor.has("grade"):
 		return "A player's poor try is still a skip: %s" % [poor]
+	return ""
+
+
+func test_robot_calibration_pay_and_xp() -> String:
+	return _run(_check_robot_pay_xp)
+
+
+func _check_robot_pay_xp(gs: GameStateScript) -> String:
+	var problem: String = _ready_robot(gs)
+	if problem != "":
+		return problem
+	var lowest: Dictionary = MinigameScore.GRADES[MinigameScore.GRADES.size() - 1]
+	# Job pay follows the standard's certified grade, which a robot never sets:
+	# the same after a Good robot calibration as after a skip.
+	var grade_before: String = gs.job_standard_grade(STANDARD)
+	var bonus_before: float = MinigameScore.job_bonus_for_grade(grade_before)
+	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_1", true, 0.0, "TR-1")
+	if record.get("refused", false) or record.get("grade", "") != lowest["name"]:
+		return "The robot must record the lowest grade: %s" % [record]
+	if gs.job_standard_grade(STANDARD) != grade_before 			or not is_equal_approx(MinigameScore.job_bonus_for_grade(gs.job_standard_grade(STANDARD)), bonus_before):
+		return "A robot calibration must not change a standard's grade or a job's bonus."
+	if record.has("certificate"):
+		return "A robot's calibration of a unit issues no certificate: %s" % [record]
+	# XP: the programming player, and the grade's multiplier (above a hand skip's 1.0).
+	if record["programmed_by"] != "player_1":
+		return "The robot's XP goes to the player who programmed it."
+	if not is_equal_approx(MinigameScore.xp_factor(MinigameScore.ROBOT_SCORE), float(lowest["xp"])) 			or MinigameScore.xp_factor(MinigameScore.ROBOT_SCORE) <= MinigameScore.xp_factor(MinigameScore.SKIPPED):
+		return "A Good robot calibration's XP factor is the lowest grade's, above a skip's."
 	return ""

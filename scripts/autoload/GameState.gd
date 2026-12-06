@@ -2196,7 +2196,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		"suspect": false,
 	}
 	# Only a graded row has the key (Good or better), so any other row is as it was.
-	if played != MinigameScore.SKIPPED:
+	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)

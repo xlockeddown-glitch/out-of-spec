@@ -11,6 +11,9 @@ Short log of calls that shape code and data. Newest first.
 
 **Decisions for Ryan**
 
+- [DECISION for Ryan] The slice text said the certificate grade would follow the robot's score. As built, a robot never changes a certificate grade or a job bonus: a grade reaches a certificate only for a standard's own calibration, which a robot never grades, so only the residual (and the record row's grade) is delivered. Say if a robot should grade certificates.
+- [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
+
 - `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade) for a robot with all other sensors in tolerance.
 
 
@@ -19,6 +22,9 @@ Short log of calls that shape code and data. Newest first.
 Ryan chose two more depths for each far zone. The Polar Caps gain two wide layered-ice halls with longer sight lines, the same kinds of finds, and way-up beacons. The cold and white-out apply on both floors. Co-op protocol is 93.
 
 **Decisions for Ryan**
+
+- [DECISION for Ryan] The slice text said the certificate grade would follow the robot's score. As built, a robot never changes a certificate grade or a job bonus: a grade reaches a certificate only for a standard's own calibration, which a robot never grades, so only the residual (and the record row's grade) is delivered. Say if a robot should grade certificates.
+- [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
 
 - Lab level 66 [ASSUMPTION] uses the Ice Caves depth 2 mechanism, a lab gate on the hatch down from depth 1. The Ice Caves gate's level 35 is below the Polar Caps hub band and would already be open on reaching it. Level 66 sits inside the 60–72 band.
 - Depth 3 uses hatches for travel [ASSUMPTION].
