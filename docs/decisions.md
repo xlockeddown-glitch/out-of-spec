@@ -14,6 +14,11 @@ Short log of calls that shape code and data. Newest first.
 - [PLACEHOLDER] Progress text templates (`"Visit %s"` / `"Visited %s"`, `"%s: depth %s of %s"`, `"Find %s in %s"` / `"Found %s in %s"`) and `action_counts` key prefixes (`depth_`, `find:`) are placeholders until tuned or wired into `QuestLog` rows.
 - [ASSUMPTION] Existing `data/quests.json` quests that use `counter` (`reached_*`, `catch_stray`, `take_*`) were left untouched so no shipped quest behavior or save state changes.
 
+## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
+
+- `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps the moons (`phobos`, `deimos`) to their `ZoneData` id (`&""` otherwise, long-haul places included; hauls keep `Shuttle.haul_warning`).
+- `ShuttleUI` ([scripts/ui/shuttle_ui.gd](../scripts/ui/shuttle_ui.gd)) now shows `ZoneData.warning_text(zone, GameState.lab_level())` in the day-trip rows (`lines()`) when licensed, once only (the expedition section on the same panel does not repeat the Deimos warning). `haul_view()` hides the level warning whenever a hard problem already shows but keeps the sitter warning. Book buttons stay enabled, `trip_problem`/`expedition_problem`/`haul_problem` and host checks are unchanged, and `CoopSession.PROTOCOL` stays untouched.
+- Tests: [tests/test_shuttle_ui.gd](../tests/test_shuttle_ui.gd).
 
 ## 2026-12-05 — Personal-quest phone lines once per pass (slice 163)
 
