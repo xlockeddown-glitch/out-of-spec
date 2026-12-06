@@ -15,6 +15,18 @@ Short log of calls that shape code and data. Newest first.
 - [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
 
 - `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade) for a robot with all other sensors in tolerance.
+## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
+
+- `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps the moons (`phobos`, `deimos`) to their `ZoneData` id (`&""` otherwise, long-haul places included; hauls keep `Shuttle.haul_warning`).
+- `ShuttleUI` ([scripts/ui/shuttle_ui.gd](../scripts/ui/shuttle_ui.gd)) now shows `ZoneData.warning_text(zone, GameState.lab_level())` in the day-trip rows (`lines()`) when licensed, once only (the expedition section on the same panel does not repeat the Deimos warning). `haul_view()` hides the level warning whenever a hard problem already shows but keeps the sitter warning. Book buttons stay enabled, `trip_problem`/`expedition_problem`/`haul_problem` and host checks are unchanged, and `CoopSession.PROTOCOL` stays untouched.
+- Tests: [tests/test_shuttle_ui.gd](../tests/test_shuttle_ui.gd).
+
+## 2026-12-05 — Personal-quest phone lines once per pass (slice 163)
+
+- [ASSUMPTION] Within one `QuestEngine.update()` call (all its rounds), an identical phone line of a `"scope": "player"` quest is posted to `farm.post_phone` once: a line is skipped only when a different owner already posted it (a per-quest map of line to first owner). One owner's own repeated lines post as before. Daily asks are not deduplicated: each player is told their own ask and its end. The per-player job line stays raw. A later `update()` call (even the same day) posts its lines again. Farm-scope quests, per-player state and rewards are unchanged. `CoopSession.PROTOCOL` stays 93 with no new saved fields or commands.
+- For Ryan: reward lines ("Reward: 100 credits", "OIRM counts ... lab XP") show once while paid to each owner, so they under-report the total.
+- If per-player phone display lands (the open question below), the key must become (recipient, line), or a second owner's copy is dropped.
+- The existing 1925 open question for Ryan ("should personal lines be shown only to their player?") stays open.
 
 
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)

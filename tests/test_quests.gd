@@ -709,6 +709,138 @@ func _check_forgotten(gs: GameStateScript) -> String:
 	return ""
 
 
+## Personal-quest phone lines appear once per pass across owners, while later
+## passes still post and per-player rewards and farm-scope quests are unchanged.
+func test_personal_quest_phone_lines_once_per_pass() -> String:
+	var personal: Dictionary = _quest("personal",
+		[_step("till", "counter", { "counter": "till", "at_least": 1 }),
+		 _step("till_more", "counter", { "counter": "till", "at_least": 1 })],
+		{ "credits": 100, "xp_agronomy": 25, "quest_points": 1, "xp_certificate": 50, "phone": "Well done." },
+		{},
+		{ "scope": "player" })
+	var both_done: Dictionary = _quest("both_done",
+		[_step("till", "counter", { "counter": "till", "at_least": 1 })],
+		{ "credits": 50, "xp_agronomy": 15, "quest_points": 2, "xp_certificate": 30, "phone": "Both did it." },
+		{ "lab_level": 2 },
+		{ "scope": "player" })
+	var farm_q: Dictionary = _quest("farm_q", [_credits_step(50)], { "credits": 10, "phone": "Farm done." })
+	return _run(_check_personal_lines, [personal, both_done, farm_q])
+
+
+func _check_personal_lines(gs: GameStateScript) -> String:
+	var both: Array[String] = [HOST, GUEST]
+	gs.credits = 0
+	gs.update_quests(both)
+	if _lines(gs, "LIN: New quest, Test personal. Do till.") != 1:
+		return "New quest line for a player-scope quest must appear once in one pass: %s" % [gs.phone_log]
+	if _lines(gs, "LIN: New quest, Test farm_q.") != 1:
+		return "Farm-scope quest offer line must appear once: %s" % [gs.phone_log]
+	# Both players complete step 1 in the same pass.
+	gs.till(CELL, HOST)
+	gs.till(CELL + Vector3i(1, 0, 0), GUEST)
+	gs.update_quests(both)
+	if _lines(gs, "QUEST Test personal: step done. Next: Do till_more.") != 1:
+		return "Step done line for both owners in one pass must appear once: %s" % [gs.phone_log]
+	# Only host finishes personal in this pass; farm_q also finishes.
+	gs.till(CELL + Vector3i(2, 0, 0), HOST)
+	gs.credits = 50
+	# Tilling itself gives XP, so the reward is read as the change over the pass.
+	var host_xp: int = gs.skill_xp("agronomy", HOST)
+	gs.update_quests(both)
+	if _lines(gs, "QUEST DONE: Test personal.") != 1 or _lines(gs, "XP CERTIFICATE: 50 XP") != 1 or _lines(gs, "LIN: Well done.") != 1:
+		return "First finisher gets QUEST DONE, certificate, and giver lines once: %s" % [gs.phone_log]
+	if _lines(gs, "QUEST DONE: Test farm_q.") != 1 or _lines(gs, "LIN: Farm done.") != 1:
+		return "Farm-scope quest completion lines must be unchanged: %s" % [gs.phone_log]
+	if gs.skill_xp("agronomy", HOST) - host_xp != 25 or gs.quest_point_total(HOST) != 1 or gs.quest_point_total(GUEST) != 0 or gs.credits != 160:
+		return "Host rewards must be paid while guest waits: %d CR, %d XP" % [gs.credits, gs.skill_xp("agronomy", HOST) - host_xp]
+	# Second player finishes on a later pass and still gets its lines.
+	GameClock.elapsed_days = 1.0
+	gs.till(CELL + Vector3i(0, 0, -1), GUEST)
+	var guest_xp: int = gs.skill_xp("agronomy", GUEST)
+	gs.update_quests(both)
+	if _lines(gs, "QUEST DONE: Test personal.") != 2 or _lines(gs, "XP CERTIFICATE: 50 XP") != 2 or _lines(gs, "LIN: Well done.") != 2:
+		return "Second finisher on a later pass must still get its lines: %s" % [gs.phone_log]
+	if gs.skill_xp("agronomy", GUEST) - guest_xp != 25 or gs.quest_point_total(GUEST) != 1 or gs.credits != 260:
+		return "Guest rewards must be paid on later pass: %d CR, %d XP" % [gs.credits, gs.skill_xp("agronomy", GUEST) - guest_xp]
+	# Both players finish the same player-scope quest in one pass.
+	gs.give_lab_xp(gs.xp_for_level(2))
+	gs.update_quests(both)
+	if _lines(gs, "LIN: New quest, Test both_done. Do till.") != 1:
+		return "Second personal quest offer must appear once: %s" % [gs.phone_log]
+	gs.till(CELL + Vector3i(0, 0, 1), HOST)
+	gs.till(CELL + Vector3i(1, 0, 1), GUEST)
+	host_xp = gs.skill_xp("agronomy", HOST)
+	guest_xp = gs.skill_xp("agronomy", GUEST)
+	gs.update_quests(both)
+	if _lines(gs, "QUEST DONE: Test both_done.") != 1 or _lines(gs, "XP CERTIFICATE: 30 XP") != 1 or _lines(gs, "LIN: Both did it.") != 1:
+		return "QUEST DONE for both owners in one pass must appear once: %s" % [gs.phone_log]
+	if gs.skill_xp("agronomy", HOST) - host_xp != 15 or gs.skill_xp("agronomy", GUEST) - guest_xp != 15 \
+			or gs.quest_point_total(HOST) != 3 or gs.quest_point_total(GUEST) != 3 or gs.credits != 360:
+		return "Rewards must still be paid per player when lines are deduplicated: %d CR, %s" % [gs.credits, gs.quest_points]
+	# Each owner is still given their own certificate, though the line is told once.
+	for player: String in both:
+		if not gs.has_had_xp_certificate("both_done", player):
+			return "%s was not given the certificate of both_done." % player
+	return ""
+
+
+## Two owners whose lines differ in one pass both post; a same-day later pass posts again.
+func test_personal_quest_lines_differ_or_come_later() -> String:
+	var counted: Dictionary = _quest("counted",
+		[_step("till", "counter", { "counter": "till", "at_least": 3 })],
+		{ "credits": 10 }, {}, { "scope": "player" })
+	var body: Callable = func(gs: GameStateScript) -> String:
+		var both: Array[String] = [HOST, GUEST]
+		gs.update_quests(both)
+		gs.till(CELL, HOST)
+		gs.till(CELL + Vector3i(1, 0, 0), GUEST)
+		gs.till(CELL + Vector3i(2, 0, 0), GUEST)
+		gs.update_quests(both)
+		if _lines(gs, "QUEST Test counted: 1 of 3.") != 1 or _lines(gs, "QUEST Test counted: 2 of 3.") != 1:
+			return "Different progress lines of two owners in one pass must both post: %s" % [gs.phone_log]
+		# Same day, a later pass: the host finishes, then the guest.
+		gs.till(CELL + Vector3i(0, 0, 1), HOST)
+		gs.till(CELL + Vector3i(0, 0, 2), HOST)
+		gs.update_quests(both)
+		gs.till(CELL + Vector3i(0, 0, -1), GUEST)
+		gs.update_quests(both)
+		if _lines(gs, "QUEST DONE: Test counted.") != 2:
+			return "A later pass on the same day must post the second owner's line: %s" % [gs.phone_log]
+		return ""
+	return _run(body, [counted])
+
+
+## A daily ask is never deduplicated: each player gets their own ask and end lines.
+func test_daily_asks_post_for_each_player() -> String:
+	var ask: Dictionary = _quest("ask_q",
+		[_step("till", "counter", { "counter": "till", "at_least": 1 })],
+		{ "credits": 5 }, {}, { "scope": "player", "kind": "daily" })
+	var body: Callable = func(gs: GameStateScript) -> String:
+		var both: Array[String] = [HOST, GUEST]
+		gs.update_quests(both)
+		if _lines(gs, "Today's ask: Do till.") != 2:
+			return "Each player must be told their own daily ask: %s" % [gs.phone_log]
+		gs.till(CELL, HOST)
+		gs.till(CELL + Vector3i(1, 0, 0), GUEST)
+		gs.update_quests(both)
+		if _lines(gs, "QUEST DONE: Test ask_q.") != 2:
+			return "Each player must be told their own daily end: %s" % [gs.phone_log]
+		return ""
+	return _run(body, [ask])
+
+
+## The same owner's repeated line posts every time; only another owner's is skipped.
+func test_post_phone_skips_only_another_owners_line() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var posted: Dictionary = {}
+		QuestEngine._post_phone(gs, "LINE", posted, HOST)
+		QuestEngine._post_phone(gs, "LINE", posted, HOST)
+		QuestEngine._post_phone(gs, "LINE", posted, GUEST)
+		if _lines(gs, "LINE") != 2:
+			return "One owner's repeats must post and another owner's copy must not: %s" % [gs.phone_log]
+		return "")
+
+
 # --- The save -------------------------------------------------------------------
 
 func test_quests_are_saved_and_checked() -> String:
