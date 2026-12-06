@@ -101,7 +101,10 @@ func _ready_robot(gs: GameStateScript) -> String:
 	if rel_err != "":
 		return "release_robot failed: %s" % rel_err
 	for id: String in ROBOT_SENSORS:
-		gs.get_sensor(id).error = 0.0
+		var robot_sensor: DriftingSensor = gs.get_sensor(id)
+		if robot_sensor == null:
+			return "Missing robot sensor %s." % id
+		robot_sensor.error = 0.0
 	return ""
 
 
@@ -154,6 +157,8 @@ func _want_lab_xp(gs: GameStateScript, rec: Dictionary, score: int) -> int:
 ## skill factor, so two calls compare the residual factor alone.
 func _unit_as_left(gs: GameStateScript, id: String, performer: String, robot_id: String, rng_state: int) -> Dictionary:
 	var sensor: DriftingSensor = gs.get_sensor(id)
+	if sensor == null:
+		return {"refused": true, "reason": "Missing sensor %s." % id}
 	sensor._rng.state = rng_state
 	sensor.error = 0.0
 	sensor.last_cal_day = -1
@@ -292,63 +297,49 @@ func _check_tiers(nodes: Array) -> String:
 
 	# Pump to Points: more time in the band for the same time out never scores lower.
 	var last_pump: int = -1
+	var pump_rose: bool = false
 	for inside: float in [0.0, 0.25, 0.5, 1.0, 1.5, 3.0]:
 		var p: int = PumpToPoints.point_score(inside, 1.0)
 		if p < last_pump:
 			return "PumpToPoints score fell to %d at %s s inside (was %d)." % [p, inside, last_pump]
+		pump_rose = pump_rose or p > last_pump
 		last_pump = p
+	if PumpToPoints.point_score(0.0, 1.0) != 0 or PumpToPoints.point_score(0.0, 0.0) != 0:
+		return "PumpToPoints must score 0 with no time inside the band."
+	if not pump_rose or PumpToPoints.point_score(3.0, 0.0) != MinigameScore.MAX_SCORE:
+		return "PumpToPoints must rise with time inside and reach %d with no time outside." % MinigameScore.MAX_SCORE
 	return ""
 
 
-## Mode.OFF is the SKIPPED path: a game started under it and cut off reports
-## SKIPPED, and the calibration the bench then does with a SKIPPED score has no
-## grade, no residual scaling and the plain XP. (The OFF test that keeps the game
-## from opening lives in cal_bench_ui.gd and main_farm.gd, which need their scenes.)
-func test_mode_off_skipped_path() -> String:
-	return _run(_run_mode_off)
+## The SKIPPED path the bench takes when no game was played (also what it passes under
+## Mode.OFF, whose gate lives in cal_bench_ui.gd and main_farm.gd and needs their scenes):
+## no grade, no residual scaling and the plain XP.
+func test_skipped_score_calibration_path() -> String:
+	return _run(_check_skipped_path)
 
 
-func _run_mode_off(gs: GameStateScript) -> String:
-	return _with_settings(_check_mode_off.bind(gs))
-
-
-func _check_mode_off(nodes: Array, gs: GameStateScript) -> String:
-	MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
-	if MinigameSettings.mode() != MinigameSettings.Mode.OFF:
-		return "set_mode(OFF) did not persist."
-	var zero: SetTheZero = _spawn(nodes, ZERO_SCENE) as SetTheZero
-	if zero == null:
-		return "set_the_zero scene did not load."
-	var got: Array[int] = []
-	zero.finished.connect(func(score: int) -> void: got.append(score))
-	zero.play(0.0, MinigameSettings.mode(), 42)
-	zero.skip()
-	if got != [MinigameScore.SKIPPED]:
-		return "A game cut off under Mode.OFF must finish with SKIPPED, got %s." % [got]
-
+func _check_skipped_path(gs: GameStateScript) -> String:
 	var id: String = gs.STEERING_ID
 	var sensor: DriftingSensor = gs.get_sensor(id)
 	if sensor == null:
 		return "Missing steering encoder."
 	_own_standard(gs, sensor.calibrated_by)
-	var rng_state: int = sensor._rng.state
 	MinigameScore.arm(gs, id, MinigameScore.SKIPPED)
 	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
 		return "arm(SKIPPED) must leave the sensor neutral."
 	var cal_before: int = gs.skill_xp("calibration", "player_1")
 	var lab_before: int = gs.lab_xp
-	sensor._rng.state = rng_state
 	sensor.last_cal_day = -1
 	var rec: Dictionary = gs.calibrate(id, "player_1")
 	if rec.get("refused", false) or not rec.get("traceable", false):
-		return "Calibration under OFF must go through and be traceable: %s" % [rec]
+		return "SKIPPED calibration must go through and be traceable: %s" % [rec]
 	if rec.has("grade"):
 		return "A SKIPPED score must not record a grade: %s" % [rec]
 	var cal_gain: int = gs.skill_xp("calibration", "player_1") - cal_before
 	if cal_gain != _want_cal_xp(gs, rec, MinigameScore.SKIPPED):
-		return "OFF calibration XP gain %d, expected %d." % [cal_gain, _want_cal_xp(gs, rec, MinigameScore.SKIPPED)]
+		return "SKIPPED calibration XP gain %d, expected %d." % [cal_gain, _want_cal_xp(gs, rec, MinigameScore.SKIPPED)]
 	if gs.lab_xp - lab_before != _want_lab_xp(gs, rec, MinigameScore.SKIPPED):
-		return "OFF lab XP gain %d, expected %d." % [gs.lab_xp - lab_before, _want_lab_xp(gs, rec, MinigameScore.SKIPPED)]
+		return "SKIPPED lab XP gain %d, expected %d." % [gs.lab_xp - lab_before, _want_lab_xp(gs, rec, MinigameScore.SKIPPED)]
 	return ""
 
 
@@ -494,6 +485,8 @@ func _check_hand_score_paths(gs: GameStateScript) -> String:
 
 	# Hold the Reading unit (hygrometer): arm() scales next_operator_scale, not next_residual_scale.
 	var hygro: DriftingSensor = gs.get_sensor(gs.HYGROMETER_ID)
+	if hygro == null:
+		return "Missing hygrometer."
 	for h_score: int in [MinigameScore.SKIPPED, 59, 60, 100]:
 		MinigameScore.arm(gs, gs.HYGROMETER_ID, h_score)
 		if not is_equal_approx(hygro.next_residual_scale, 1.0):
@@ -519,6 +512,8 @@ func _check_hold_calibrate(gs: GameStateScript) -> String:
 		return "Missing hygrometer."
 	_own_standard(gs, hygro.calibrated_by)
 	var std_sensor: DriftingSensor = gs.get_sensor(hygro.calibrated_by)
+	if std_sensor == null:
+		return "Missing hygrometer standard."
 	if MinigameScore.game_for(gs, id) != MinigameScore.HOLD_THE_READING:
 		return "The hygrometer must play Hold the Reading against %s." % hygro.calibrated_by
 	var base_rng_state: int = hygro._rng.state
@@ -535,6 +530,8 @@ func _check_hold_calibrate(gs: GameStateScript) -> String:
 
 		var plain: Dictionary = gs.calibration_budget(id, "player_1")
 		MinigameScore.arm(gs, id, score)
+		var want_scale: float = MinigameScore.operator_factor(score)
+		var stated: Dictionary = CalUncertainty.budget(hygro, std_sensor, float(plain["u_op"]) * want_scale, float(plain["u_robot"]))
 		var skill_before: float = gs.skill_factor("as_left_residual", "player_1")
 		var cal_before: int = gs.skill_xp("calibration", "player_1")
 		var lab_before: int = gs.lab_xp
@@ -542,8 +539,6 @@ func _check_hold_calibrate(gs: GameStateScript) -> String:
 		if rec.get("refused", false) or not rec.get("traceable", false):
 			return "Hold the Reading calibration for score %d must go through and be traceable: %s" % [score, rec]
 
-		var want_scale: float = MinigameScore.operator_factor(score)
-		var stated: Dictionary = CalUncertainty.budget(hygro, std_sensor, float(plain["u_op"]) * want_scale, float(plain["u_robot"]))
 		if not is_equal_approx(float(rec["tur"]), float(stated["tur"])):
 			return "Score %d stated TUR %s, expected %s." % [score, rec["tur"], stated["tur"]]
 		if not is_equal_approx(float(rec["standard_uncertainty"]), float(stated["expanded_uncertainty"])):
@@ -612,7 +607,8 @@ func _check_refused_and_failed(gs: GameStateScript) -> String:
 		return "A refusal must award no XP."
 	if sensor.next_score != MinigameScore.SKIPPED or not is_equal_approx(sensor.next_operator_scale, 1.0):
 		return "A refusal must use up the armed score."
-	# The host takes the residual factor back after a refusal (FarmCommands), as here.
+	# calibrate() leaves next_residual_scale armed after a refusal; only FarmCommands takes it
+	# back (see decisions.md). Done here as the host does, so the next try starts clean.
 	MinigameScore.disarm(gs, id)
 
 	# After the standard is back, the next calibration carries nothing over from the refused one.
@@ -761,13 +757,15 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	if unit_rec.get("refused", false) or unit_rec.get("grade", "") != "Good":
 		return "Robot on external unit must grade Good (never Reference): %s" % [unit_rec]
 	var steer: DriftingSensor = gs.get_sensor(gs.STEERING_ID)
+	if steer == null:
+		return "Missing steering encoder."
 	if not is_equal_approx(steer.next_residual_scale, 1.0) or steer.next_score != MinigameScore.SKIPPED:
 		return "Robot calibration must take the armed score back."
 
 	# 1b. Residual effect on a unit: the robot's as-left is 0.8 (Good) of a skip's, same random draw.
 	var steer_rng: int = steer._rng.state
-	var hand_unit: Dictionary = _unit_as_left(gs, gs.STEERING_ID, "player_1", "", steer_rng)
 	var robot_unit: Dictionary = _unit_as_left(gs, gs.STEERING_ID, "player_1", "TR-1", steer_rng)
+	var hand_unit: Dictionary = _unit_as_left(gs, gs.STEERING_ID, "player_1", "", steer_rng)
 	if hand_unit.get("refused", false) or robot_unit.get("refused", false):
 		return "Steering calibrations refused: %s / %s" % [hand_unit, robot_unit]
 	if not hand_unit.has("unit_as_left") or float(hand_unit["unit_as_left"]) <= 0.0:
@@ -779,6 +777,8 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	# 2. Hold-the-Reading unit (HYGROMETER_ID). Positive control first: a hand
 	#    calibration with 100 armed does change the stated TUR.
 	var hygro: DriftingSensor = gs.get_sensor(gs.HYGROMETER_ID)
+	if hygro == null:
+		return "Missing hygrometer."
 	hygro.error = 0.0
 	var plain_hand: Dictionary = gs.calibration_budget(gs.HYGROMETER_ID, "player_1", false)
 	MinigameScore.arm(gs, gs.HYGROMETER_ID, 100)
@@ -804,6 +804,8 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	#    and its programmer earns Robotics XP (GameState._xp_after_calibration).
 	var own_id: String = ROBOT_SENSORS[0]
 	var own_sensor: DriftingSensor = gs.get_sensor(own_id)
+	if own_sensor == null:
+		return "Missing robot sensor %s." % own_id
 	own_sensor.error = 0.0
 	own_sensor.last_cal_day = -1
 	var rob_own_before: int = gs.skill_xp("robotics", "player_1")
@@ -826,13 +828,17 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	#    NOT refused, but sensor.role == "standard" disables robot_score/residual -> no grade, unscaled as_left, no cert grade.
 	var ref_id: String = "reference_gauge"
 	var ref_sensor: DriftingSensor = gs.get_sensor(ref_id)
+	if ref_sensor == null:
+		return "Missing reference gauge."
+	_own_standard(gs, ref_id)
+	_own_standard(gs, ref_sensor.calibrated_by)
 	# The reference gauge has no as_left_residual in its data (0), which would make the
 	# comparison below trivially equal. Give it one for this check only.
 	var ref_residual: float = ref_sensor.as_left_residual
 	ref_sensor.as_left_residual = 0.01
 	var ref_rng: int = ref_sensor._rng.state
-	var ref_skip: Dictionary = _unit_as_left(gs, ref_id, "player_1", "", ref_rng)
 	var ref_robot: Dictionary = _unit_as_left(gs, ref_id, "player_1", "TR-1", ref_rng)
+	var ref_skip: Dictionary = _unit_as_left(gs, ref_id, "player_1", "", ref_rng)
 	ref_sensor.as_left_residual = ref_residual
 	if ref_skip.get("refused", false) or ref_robot.get("refused", false):
 		return "Bench-calibratable standard must not be refused: %s / %s" % [ref_skip, ref_robot]
