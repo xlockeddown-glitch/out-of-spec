@@ -393,7 +393,7 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 	if not is_equal_approx(float(ref_robot["as_left"]), float(ref_skip["as_left"])):
 		return "Robot on a standard must not apply residual scale: %s vs %s" % [ref_robot["as_left"], ref_skip["as_left"]]
 
-	# 5. Robot calibration never awards personal Calibration XP (only Robotics + Lab XP).
+	# 5. Robot calibration never awards personal Calibration XP.
 	var cal_xp_before: int = gs.skill_xp("calibration", "player_1")
 	var rob_xp_before: int = gs.skill_xp("robotics", "player_1")
 	gs.get_sensor(gs.STEERING_ID).last_cal_day = -1
@@ -402,8 +402,10 @@ func _check_robot_roles(gs: GameStateScript) -> String:
 		return "Steering cal refused: %s" % [xp_rec]
 	if gs.skill_xp("calibration", "player_1") != cal_xp_before:
 		return "Robot calibration must not award personal Calibration XP."
-	if gs.skill_xp("robotics", "player_1") <= rob_xp_before:
-		return "Robot calibration must award Robotics XP."
+	# Robotics XP goes only for an instrument that is itself a robot's part
+	# (GameState._xp_after_calibration); the steering sensor is not.
+	if gs.robot_of(gs.STEERING_ID) == "" and gs.skill_xp("robotics", "player_1") != rob_xp_before:
+		return "Robot work on a non-robot instrument must not award Robotics XP."
 
 	# 6. MinigameScore.robot_score never exceeds ROBOT_SCORE (Good) for any input.
 	for oot: int in [-5, -1, 0, 1, 2, 100]:
