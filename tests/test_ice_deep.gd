@@ -860,3 +860,116 @@ func test_slick_ice_stays_on_depth_1_and_off_the_hatches_and_lift() -> String:
 			if cell in keep or IceSlick.touches([ZoneDepth.HATCH_CELL], cell):
 				return "Slick ice on or beside a hatch or lift cell on day %d." % day
 	return ""
+
+
+# --- Re-review: broken lift, guest sync, the scene ----------------------------------------
+
+func test_the_hub_lift_is_refused_while_the_ice_lift_is_broken() -> String:
+	var gs: GameStateScript = _state()
+	_at_level(gs, 35)
+	_rover_at(gs, 0, ZoneDepth.lift_position(0))
+	var reply: String = gs.use_lift(ZoneDepth.LIFT_EVERY, HOST)
+	var problem: String = ""
+	if reply == "" or gs.rover_depth != 0:
+		problem = "The hub lift moved the rover with the depth 3 lift broken: '%s'." % reply
+	gs.free()
+	return problem
+
+
+func test_a_guest_is_told_the_ice_lift_and_the_deepest_depth() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var speed: float = GameClock.seconds_per_day
+	var paused: bool = GameClock.paused
+	var open: bool = SaveGame.farm_open
+	var host: GameStateScript = _state()
+	var guest: GameStateScript = _state()
+	var problems: Array[String] = []
+	_at_level(host, 35)
+	host.credits = 500
+	host.crystal_ore = 10
+	_rover_at(host, 0, ZoneDepth.descent_position(0))
+	for depth: int in range(0, 3):
+		host.rover_transforms[host.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth))
+		host.change_depth(depth + 1)
+	FarmCommands.guest = true
+	guest.local_player_id = GUEST
+	var joined: String = FarmSync.join(FarmSync.capture(host), guest)
+	if joined != "":
+		problems.append("The join was refused: %s" % joined)
+	if int(guest.deepest_depth.get(ZONE, 0)) != 3 or guest.is_lift_repaired(ZONE, 3):
+		problems.append("A joining guest did not get Ice Caves depth 3 with the lift broken.")
+	host.rover_transforms[host.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(3))
+	if host.repair_lift() != "":
+		problems.append("The host could not repair the Ice Caves lift.")
+	host.rover_transforms[host.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(3))
+	if host.change_depth(4) != "":
+		problems.append("The host could not go on to depth 4.")
+	var updated: String = FarmSync.update(FarmSync.capture(host), guest)
+	if updated != "":
+		problems.append("The update was refused: %s" % updated)
+	if not guest.is_lift_repaired(ZONE, 3) or (guest.lifts_repaired.get(ZONE, []) as Array) != [3]:
+		problems.append("The guest was not told ice_caves lifts [3].")
+	if int(guest.deepest_depth.get(ZONE, 0)) != 4:
+		problems.append("The guest was not told the deepest depth 4.")
+	FarmCommands.guest = false
+	GameClock.elapsed_days = elapsed
+	GameClock.seconds_per_day = speed
+	GameClock.paused = paused
+	SaveGame.farm_open = open
+	host.free()
+	guest.free()
+	return "\n".join(problems)
+
+
+func _scene_free(node: Node) -> void:
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	node.free()
+
+
+func test_the_ice_caves_scene_builds_the_lift_and_hatch_by_depth() -> String:
+	var saved_zone: String = GameState.rover_zone
+	var saved_depth: int = GameState.rover_depth
+	var saved_lent: bool = GameState.rover_lent
+	var saved_seed: int = GameState.world_seed
+	var saved_local_zone: String = ZoneDepth.local_zone
+	var saved_local_depth: int = ZoneDepth.local_depth
+	var saved_layout: Dictionary = ZoneDepth.local_layout.duplicate(true)
+	var saved_arrive: bool = ZoneDepth.arrive_pending
+	var saved_cold: Dictionary = GameState.cold_since.duplicate(true)
+	var packed: PackedScene = load("res://scenes/ice_caves.tscn") as PackedScene
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var problem: String = ""
+	GameState.world_seed = SEED
+	GameState.rover_zone = ZONE
+	GameState.rover_lent = true
+	if GameState.ice_depth_problem(ZoneDepth.LIFT_EVERY) == "":
+		problem = "The lab gate was open for the scene test."
+	for depth: int in range(0, 5):
+		if problem != "":
+			break
+		GameState.rover_depth = depth
+		var scene: IceCaves = packed.instantiate() as IceCaves
+		root.add_child(scene)
+		var has_lift: bool = scene._depth_props.get_node_or_null("Lift") != null
+		var has_hatch: bool = scene._depth_props.get_node_or_null("Hatch") != null
+		var gate: String = scene._lift_gate()
+		if has_lift != (depth == 0 or depth == 3):
+			problem = "Depth %d lift prop built: %s." % [depth, has_lift]
+		elif has_hatch != (depth <= 3):
+			problem = "Depth %d hatch prop built: %s." % [depth, has_hatch]
+		elif depth == 3 and gate != "":
+			problem = "The depth 3 lift was gated going up: '%s'." % gate
+		elif depth == 0 and gate == "":
+			problem = "The hub lift was not gated with the lab gate shut."
+		_scene_free(scene)
+	GameState.rover_zone = saved_zone
+	GameState.rover_depth = saved_depth
+	GameState.rover_lent = saved_lent
+	GameState.world_seed = saved_seed
+	ZoneDepth.local_zone = saved_local_zone
+	ZoneDepth.local_depth = saved_local_depth
+	ZoneDepth.local_layout = saved_layout
+	ZoneDepth.arrive_pending = saved_arrive
+	GameState.cold_since = saved_cold
+	return problem
