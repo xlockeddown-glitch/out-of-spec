@@ -23,9 +23,6 @@ Ryan chose two more depths for each far zone. The Polar Caps gain two wide layer
 
 **Decisions for Ryan**
 
-- [DECISION for Ryan] The slice text said the certificate grade would follow the robot's score. As built, a robot never changes a certificate grade or a job bonus: a grade reaches a certificate only for a standard's own calibration, which a robot never grades, so only the residual (and the record row's grade) is delivered. Say if a robot should grade certificates.
-- [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
-
 - Lab level 66 [ASSUMPTION] uses the Ice Caves depth 2 mechanism, a lab gate on the hatch down from depth 1. The Ice Caves gate's level 35 is below the Polar Caps hub band and would already be open on reaching it. Level 66 sits inside the 60–72 band.
 - Depth 3 uses hatches for travel [ASSUMPTION].
 - Each depth below 1 adds 25% of the base credits and one crystal ore to finds that already pay ore [PLACEHOLDER]. Cores still go in the cold box when it has room.

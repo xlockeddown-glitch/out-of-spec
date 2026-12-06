@@ -2077,7 +2077,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# The grade's score, for this calibration only, as above. Never a robot's or
 	# the manager's: a skip and a poor try stay exactly as they were. A robot's
 	# own score is set below, once the standard is known. A residual factor a
-	# player armed is taken back for a robot too: the robot's is a local.
+	# player armed is taken back whenever the score does not count (a robot, a
+	# robot id of any kind, or the manager): a robot's is a local.
 	var played: int = sensor.next_score
 	sensor.next_score = MinigameScore.SKIPPED
 	if not MinigameScore.counts_for(performed_by, robot_id):
