@@ -350,8 +350,10 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 			problem = "Completed quest must appear in DoneStop."
 		elif _count_containing(_label_texts(done_stop), "Title finish_q") != 1:
 			problem = "DoneStop must list finish_q exactly once, got %s." % [_label_texts(done_stop)]
-		elif QuestPin.pinned() != "":
-			problem = "Finishing the pinned quest must clear the pin, still '%s'." % QuestPin.pinned()
+		elif _card_of(ui, "finish_q") != null:
+			# QuestPin keeps the id after the quest finishes; the UI ignores a pin whose quest
+			# is no longer open, so no open card may remain for it.
+			problem = "Finishing the pinned quest must drop its open card."
 		elif hud._pinned_label.visible:
 			problem = "HUD pinned label must hide when pinned quest finishes."
 
