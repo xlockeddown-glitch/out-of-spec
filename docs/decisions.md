@@ -3774,3 +3774,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 - **Steering.** The wheels swing toward the stick at 5 full locks per second instead of snapping, and keep 60% of their lock at top speed (full lock when slow), so fast turns carve instead of spinning.
 - **Body lean.** The visual rolls into turns and pitches on throttle and brake, from how the body actually moved, so another player's rover leans the same way. A look only; the collider and the synced pose are unchanged.
 - **Co-op.** The host's `CoopRovers.REACH_MPS` is 9.5 m/s (was 7.5) against the new loadout cap of 7.5 x 1.21 = 9.075 m/s, the same rule as before with a 0.425 m/s margin on the steepest grade. `Loadout.MAX_SPEED_FACTOR` stays 1.21. PROTOCOL 94, because an older host would refuse a newer guest's faster poses.
+
+## 2026-12-06: Structured find replies (slice 196)
+
+- The Aquifer screen no longer reads the wording of a take. `GameState.take_find_result` answers `{ok, block, wet, text}` (`AquiferDepth.find_result`; readers `result_ok`, `result_block`, `result_wet`, `result_text`) and `flooded_aquifer.gd` logs from the fields. A refusal is `ok` false with its words in `text`; a refusal FarmCommands makes itself has `ok` unset, so it reads as not taken.
+- `take_find` stays as a thin String wrapper (`result_text`) because every other zone's screen and the tests read its String; it keeps the same words. `AquiferDepth.is_success_reply` is removed.
+- Co-op PROTOCOL 100: a new command `take_find_result`, so a mixed 99/100 pair is refused instead of misreading a reply. Save data is unchanged.

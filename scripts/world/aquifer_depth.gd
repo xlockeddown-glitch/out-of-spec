@@ -586,12 +586,41 @@ static func is_wet_pack_reply(text: String) -> bool:
 	return text == WET_PACK_SPOILED_TEXT or text == WET_PACK_TEXT
 
 
-## True for every reply a successful Aquifer take can give: "", the wet-pack text, the
-## case's gauge block line, or that line then the wet-pack text.
-static func is_success_reply(text: String) -> bool:
-	if text == "" or is_wet_pack_reply(text) or text == CASE_BLOCK_REPLY:
-		return true
-	return text.begins_with(CASE_BLOCK_REPLY + " ") and is_wet_pack_reply(text.substr(CASE_BLOCK_REPLY.length() + 1))
+## The host's answer to a take_find: `ok` says whether the find was taken, `block` that the
+## case gave a missing gauge block, `wet` the wet-pack line ("" if the pack stayed dry),
+## `text` the words to show (why not, when `ok` is false). A screen reads the fields and
+## never the wording, so builds that word a line differently still agree.
+static func find_result(ok: bool, block: bool, wet: String, text: String = "") -> Dictionary:
+	var lines: Array[String] = []
+	if text != "":
+		lines.append(text)
+	if ok and block:
+		lines.append(CASE_BLOCK_REPLY)
+	if ok and wet != "":
+		lines.append(wet)
+	return { "ok": ok, "block": ok and block, "wet": wet if ok else "", "text": " ".join(lines) }
+
+
+## True if the answer says the find was taken. A refusal FarmCommands makes itself (no
+## host answer, a bad argument) has no `ok` set, so it reads as not taken.
+static func result_ok(result: Variant) -> bool:
+	return result is Dictionary and bool((result as Dictionary).get("ok", false))
+
+
+static func result_block(result: Variant) -> bool:
+	return result_ok(result) and bool((result as Dictionary).get("block", false))
+
+
+static func result_wet(result: Variant) -> String:
+	return str((result as Dictionary).get("wet", "")) if result_ok(result) else ""
+
+
+## The words of an answer: `text`, or the `reason` of a refusal FarmCommands shaped itself.
+static func result_text(result: Variant) -> String:
+	if not result is Dictionary:
+		return ""
+	var fields: Dictionary = result
+	return str(fields.get("text", fields.get("reason", "")))
 
 
 ## Keeps only today's wet-pack entries (player id -> day). A copy.

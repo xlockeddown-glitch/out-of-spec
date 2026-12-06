@@ -9196,9 +9196,15 @@ func place_beacon(spot_id: String, player_id: String = "") -> String:
 ## day that is not today is refused. It pays into the shared stock [PLACEHOLDER
 ## amounts].
 func take_find(find_id: String, layout_day: int, player_id: String = "") -> String:
+	return AquiferDepth.result_text(take_find_result(find_id, layout_day, player_id))
+
+
+## Host: take_find, answered as fields (AquiferDepth.find_result) so a screen reads
+## `ok`, `block` and `wet` and never the wording. The command the Aquifer screen sends.
+func take_find_result(find_id: String, layout_day: int, player_id: String = "") -> Dictionary:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return AquiferDepth.find_result(false, false, "", "That was yesterday's floor. Look again.")
 	var zone: String = rover_zone if rover_zone in [AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] else ZoneDepth.ZONE
 	var aquifer: bool = zone == AquiferDepth.ZONE
 	var mine: bool = zone == MineDepth.ZONE
@@ -9265,13 +9271,15 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 			check_olympus_heat()
 		reason = ZoneExposure.out_reply(zone)  # the suit's air or cooling is gone: the host takes no find
 	if reason != "":
-		return reason
+		return AquiferDepth.find_result(false, false, "", reason)
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
 	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind, rover_depth) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 	_count_quest_action(_player(player_id), FIND_PREFIX + zone + ":" + kind)
 	var reply: String = ""
+	var case_block: bool = false
+	var wet_line: String = ""
 	if ice and kind == "core":
 		reply = _take_ice_core(pay, _player(player_id))
 	elif ice and kind == "deep_core":
@@ -9319,7 +9327,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 			var who_aquifer_case: String = _player(player_id)
 			var cache: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
 			if cache is Vector2i and _find_block_at(cache, who_aquifer_case):
-				reply = AquiferDepth.CASE_BLOCK_REPLY
+				case_block = true
 		var find_cell: Vector2i = taken_find["cell"]
 		var rover_cell: Vector2i = AquiferDepth.cell_in(today["grid"], rover_at)
 		if AquiferDepth.wades_to(today, today.get("start", ZoneDepth.START_CELL), find_cell) \
@@ -9331,10 +9339,9 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 				if spoiled:
 					camp_supplies = maxi(camp_supplies - AquiferDepth.RATIONS_SPOILED, 0)
 					camps_changed.emit()
-				var wet_reply: String = AquiferDepth.wet_pack_reply(spoiled)
-				reply = wet_reply if reply == "" else "%s %s" % [reply, wet_reply]
+				wet_line = AquiferDepth.wet_pack_reply(spoiled)
 	finds_changed.emit()
-	return reply
+	return AquiferDepth.find_result(true, case_block, wet_line, reply)
 
 
 ## Host: Bram's key quest (or a test) opens the Colony Mine's gate for the farm. Only the

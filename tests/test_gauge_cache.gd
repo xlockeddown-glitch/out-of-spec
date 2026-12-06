@@ -1,7 +1,7 @@
 extends RefCounted
 ## Zone gauge-block caches (slice 192, [ASSUMPTION]): GaugeSet.cache_cell fills only
 ## missing sizes in the 81-piece set for both the Mine's colonist case and the
-## Aquifer's deep sealed case (depths 4-6), leaving CoopSession.PROTOCOL at 99.
+## Aquifer's deep sealed case (depths 4-6), leaving CoopSession.PROTOCOL at 100.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
@@ -296,19 +296,19 @@ func test_aquifer_deep_case_claims_missing_block_with_pay_and_combines_wet_pack(
 		_drain_aquifer(gs_p, int(plain["depth"]), p_day)
 		var p_data: Dictionary = AquiferDepth.layout(SEED, int(plain["depth"]), p_day, AquiferDepth.drained_today(gs_p.pools_drained, p_day))
 		_rover_at(gs_p, AQUIFER_ZONE, int(plain["depth"]), TunnelRock.at_in(p_data["grid"], p_find["cell"]))
-		var p_reply: String = gs_p.take_find(str(p_find["id"]), p_day, HOST)
-		if not AquiferDepth.is_success_reply(p_reply) or p_reply.contains(AquiferDepth.CASE_BLOCK_REPLY) or gs_p.found_blocks.size() != GaugeSet.size_count() - 1:
-			problems.append("A non-case deep find returned '%s' or claimed a block." % p_reply)
+		var p_reply: Dictionary = gs_p.take_find_result(str(p_find["id"]), p_day, HOST)
+		if not AquiferDepth.result_ok(p_reply) or AquiferDepth.result_block(p_reply) or gs_p.found_blocks.size() != GaugeSet.size_count() - 1:
+			problems.append("A non-case deep find returned %s or claimed a block." % [p_reply])
 		gs_p.free()
 
 	GameClock.elapsed_days = saved_elapsed
 	return "\n".join(problems)
 
 
-func test_guest_never_runs_take_find_locally_and_protocol_stays_99() -> String:
+func test_guest_never_runs_take_find_locally_and_protocol_stays_put() -> String:
 	var problems: Array[String] = []
-	if CoopSession.PROTOCOL != 99:
-		problems.append("Expected CoopSession.PROTOCOL 99, got %d." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 100:
+		problems.append("Expected CoopSession.PROTOCOL 100, got %d." % CoopSession.PROTOCOL)
 
 	var pick: Dictionary = _find_mine_case_day(START_DAY)
 	if pick.is_empty():
@@ -328,15 +328,15 @@ func test_guest_never_runs_take_find_locally_and_protocol_stays_99() -> String:
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
 	commands.guest = true
-	var combined: String = "%s %s" % [AquiferDepth.CASE_BLOCK_REPLY, AquiferDepth.wet_pack_reply(false)]
+	var combined: Dictionary = AquiferDepth.find_result(true, true, AquiferDepth.wet_pack_reply(false))
 	var calls: Array = []
 	commands.remote = func(action: StringName, args: Array) -> Variant:
 		calls.append([action, args])
 		return combined
-	var answer: Variant = await commands.request(&"take_find", [str(find["id"]), day])
-	if calls.size() != 1 or calls[0][0] != &"take_find":
+	var answer: Variant = await commands.request(&"take_find_result", [str(find["id"]), day])
+	if calls.size() != 1 or calls[0][0] != &"take_find_result":
 		problems.append("Guest take_find was not sent to the host exactly once: %s." % [calls])
-	if answer != combined or not AquiferDepth.is_success_reply(str(answer)):
+	if answer != combined or not AquiferDepth.result_ok(answer) or not AquiferDepth.result_block(answer):
 		problems.append("Guest did not pass the host's combined reply through as a success: %s." % [answer])
 	if not gs.found_blocks.is_empty():
 		problems.append("Guest request mutated local found_blocks.")

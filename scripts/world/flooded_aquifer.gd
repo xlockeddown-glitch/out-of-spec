@@ -413,18 +413,17 @@ func _taken_today() -> Array:
 
 
 func _use_find(find_id: String) -> void:
-	var reply: String = await FarmCommands.request(&"take_find", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
+	var result: Variant = await FarmCommands.request(&"take_find_result", [find_id, int(ZoneDepth.local_layout.get("day", 0))])
 	if not is_inside_tree():
 		return
-	if not AquiferDepth.is_success_reply(reply):
-		_hud.push_log("FIND: " + reply)
+	if not AquiferDepth.result_ok(result):
+		_hud.push_log("FIND: " + AquiferDepth.result_text(result))
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
 	_hud.push_log("FIND: " + AquiferDepth.reward_text(str(find.get("kind", "")), _built_depth))
-	var wet: String = reply
-	if reply.begins_with(AquiferDepth.CASE_BLOCK_REPLY):
+	if AquiferDepth.result_block(result):
 		_hud.push_log("FIND: " + AquiferDepth.CASE_BLOCK_REPLY)
-		wet = reply.substr(AquiferDepth.CASE_BLOCK_REPLY.length()).strip_edges()
+	var wet: String = AquiferDepth.result_wet(result)
 	if wet != "":
 		_hud.push_log("WET PACK: " + wet)
 		_tell_tip(&"water")
