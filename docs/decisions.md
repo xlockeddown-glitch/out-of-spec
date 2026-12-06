@@ -10,10 +10,10 @@ Short log of calls that shape code and data. Newest first.
   - Tracking/untracking via `ui_accept` while open, enforcing a single `PinTag` across multiple quests including a personal (`"scope": "player"`) quest, and syncing `FieldPhoneHUD._pinned_label`.
   - Signal-driven refresh (`GameState.quests_changed`) when a quest finishes via `GameState.update_quests()`, moving it out of active cards into `DoneStop` and hiding the HUD pinned label.
   - Phone log ordering: quest offer, progress, completion, and giver lines each appear exactly once, chronologically in `GameState.phone_log` and newest-first in `FieldPhoneHUD._log_label` (the test connects `phone_message` to `push_log` itself, as `main_farm.gd` does).
-  - Owner scoping of the log: a personal quest held only by the guest is not listed for the host, and is listed once for the guest.
+  - Owner scoping of the quest log: a personal quest held only by the guest is not listed for the host, and is listed once for the guest.
 - **Gaps found (not implemented in game code; no game code changed in this tests-only slice):**
   - Accepting an offered quest from the quest log UI is not built yet (`QuestEngine` auto-accepts offered quests, and `QuestsUI` cards only toggle `QuestPin`).
-  - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass).
+  - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass; read from the code, not tested in this slice).
 
 
 ## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)

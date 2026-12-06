@@ -299,7 +299,7 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 			await _frame()
 			await _send(_accept())
 			await _send(_accept(false))
-		if problem == "" and QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or hud._pinned_label.visible:
+		if problem == "" and (QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or hud._pinned_label.visible):
 			problem = "Untracking must clear PinTag and hide HUD pinned label."
 
 	_free(hud)
@@ -350,10 +350,10 @@ func test_quests_ui_refreshes_when_quest_finishes() -> String:
 			problem = "Completed quest must appear in DoneStop."
 		elif _count_containing(_label_texts(done_stop), "Title finish_q") != 1:
 			problem = "DoneStop must list finish_q exactly once, got %s." % [_label_texts(done_stop)]
-		elif _card_of(ui, "finish_q") != null:
-			# QuestPin keeps the id after the quest finishes; the UI ignores a pin whose quest
-			# is no longer open, so no open card may remain for it.
-			problem = "Finishing the pinned quest must drop its open card."
+		elif QuestPin.pinned() != "finish_q":
+			# By design QuestPin keeps the id after the quest finishes; the UI ignores a pin
+			# whose quest is no longer open (the HUD label check below). Notice if that changes.
+			problem = "QuestPin is expected to keep the finished pin, got '%s'." % QuestPin.pinned()
 		elif hud._pinned_label.visible:
 			problem = "HUD pinned label must hide when pinned quest finishes."
 
