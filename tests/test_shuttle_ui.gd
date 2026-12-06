@@ -24,7 +24,9 @@ func _globals() -> Dictionary:
 		"trips": GameState.shuttle_trips.duplicate(true),
 		"clock": GameClock.elapsed_days,
 		"quests": GameState.player_quest_state.duplicate(true),
+		"seed": GameState.world_seed,
 	}
+	GameState.set_world_seed(616161)
 	GameState.credits = 5000
 	GameState.shuttle_licensed = true
 	GameState.lab_xp = GameState.xp_for_level(20)
@@ -47,6 +49,7 @@ func _put_back(held: Dictionary) -> void:
 	GameState.shuttle_trips = held["trips"]
 	GameClock.elapsed_days = float(held["clock"])
 	GameState.player_quest_state = held["quests"]
+	GameState.set_world_seed(int(held["seed"]))
 
 
 func _open_haul_day(place: String) -> float:
@@ -192,6 +195,29 @@ func test_book_buttons_stay_enabled_with_warning_and_trip_problem_is_unchanged()
 	return "\n".join(problems)
 
 
+func test_non_playable_haul_row_is_hidden_with_no_lines() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	var ui: ShuttleUI = _open_panel()
+	var row := ShuttleUI.HaulRow.new()
+	row.title = Label.new()
+	row.lines = VBoxContainer.new()
+	row.lines.add_child(Label.new())
+	row.book = Button.new()
+	ui.add_child(row.title)
+	ui.add_child(row.lines)
+	ui.add_child(row.book)
+	ui._haul_rows["nowhere"] = row
+	ui._refresh()
+	if row.title.visible or row.lines.visible or row.book.visible:
+		problems.append("Non-playable haul row must hide its title, lines, and book button")
+	if not _texts(row.lines).is_empty():
+		problems.append("Non-playable haul row must clear its lines: %s" % [_texts(row.lines)])
+	_close_panel(ui)
+	_put_back(held)
+	return "\n".join(problems)
+
+
 func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> String:
 	var held: Dictionary = _globals()
 	var problems: Array[String] = []
@@ -290,6 +316,29 @@ func test_haul_book_is_enabled_when_only_a_warning_shows() -> String:
 			problems.append("The belt row should show the level warning: %s" % [_texts(row.lines)])
 		if row.book.disabled:
 			problems.append("The belt Book button must stay enabled with only a warning")
+	_close_panel(ui)
+	_put_back(held)
+	return "\n".join(problems)
+
+
+func test_non_playable_haul_row_is_hidden_with_no_lines() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	var ui: ShuttleUI = _open_panel()
+	var row := ShuttleUI.HaulRow.new()
+	row.title = Label.new()
+	row.lines = VBoxContainer.new()
+	row.lines.add_child(Label.new())
+	row.book = Button.new()
+	ui.add_child(row.title)
+	ui.add_child(row.lines)
+	ui.add_child(row.book)
+	ui._haul_rows["nowhere"] = row
+	ui._refresh()
+	if row.title.visible or row.lines.visible or row.book.visible:
+		problems.append("Non-playable haul row must hide its title, lines, and book button")
+	if not _texts(row.lines).is_empty():
+		problems.append("Non-playable haul row must clear its lines: %s" % [_texts(row.lines)])
 	_close_panel(ui)
 	_put_back(held)
 	return "\n".join(problems)
