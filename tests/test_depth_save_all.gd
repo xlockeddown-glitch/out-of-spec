@@ -96,6 +96,8 @@ func _enter_rover_zone_to_max(gs: GameStateScript, zone: String, max_depth: int,
 		var step_err: String = gs.change_depth(d, HOST)
 		if step_err != "":
 			return "%s: change_depth(%d) failed: %s" % [zone, d, step_err]
+		# change_depth moves the rover; the player's own place follows by report_place.
+		gs._set_place(HOST, zone, d)
 		if ZoneDepth.is_lift_depth(d, zone):
 			gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(d)))
 			var lift_err: String = gs.repair_lift(HOST)
@@ -108,7 +110,8 @@ func _enter_rover_zone_to_max(gs: GameStateScript, zone: String, max_depth: int,
 	var find: Dictionary = finds.back()
 	gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, TunnelRock.at_in(today["grid"], find["cell"])))
 	var take_err: String = gs.take_find(str(find["id"]), day, HOST)
-	if take_err != "":
+	# An ice core take succeeds with a reply, not "".
+	if take_err != "" and not take_err in [GameStateScript.ICE_CORE_TAKEN_REPLY, GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY]:
 		return "%s: take_find at depth %d failed: %s" % [zone, max_depth, take_err]
 	if zone == AquiferDepth.ZONE:
 		gs.pools_drained = ZoneDepth.with_taken(gs.pools_drained, zone, day, AquiferDepth.storage_id(max_depth, AquiferDepth.POOL_IDS[0]))
@@ -149,7 +152,11 @@ func _enter_shuttle_zone_to_max(gs: GameStateScript, zone: String, max_depth: in
 		var take_err: String = gs.take_belt_find(fid, day, HOST)
 		if take_err != "":
 			return "%s: take_belt_find at depth %d failed: %s" % [zone, max_depth, take_err]
-		gs._debris_judged[HOST] = { max_depth: 0 }
+		# A pass inside today's window; prune_judged drops older passes on save.
+		var today_passes: Array[int] = BeltHazards.passes_between(max_depth, float(GameClock.get_day_index() - 1), float(GameClock.get_day_index()))
+		if today_passes.is_empty():
+			return "%s: no debris pass today at depth %d" % [zone, max_depth]
+		gs._debris_judged[HOST] = { max_depth: today_passes[0] }
 	elif zone == MoonDepth.ZONE:
 		var take_err: String = gs.take_moon_find(fid, day, HOST)
 		if take_err != "":
