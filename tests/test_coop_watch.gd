@@ -359,7 +359,7 @@ func test_a_freed_game_clears_the_own_entry() -> String:
 
 
 func test_the_protocol_is_56() -> String:
-	return "" if CoopSession.PROTOCOL == 94 else "The protocol is %d, not 94." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 95 else "The protocol is %d, not 95." % CoopSession.PROTOCOL
 
 
 func test_the_label_words() -> String:

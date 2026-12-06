@@ -250,6 +250,8 @@ const STATION_LINE: String = "Station stock, caught in a Phobos service tunnel"
 ## prefix of a count of arriving on a moon ("reached_phobos"): both with no XP.
 const STRAY_COUNT: String = "catch_stray"
 const REACHED_PREFIX: String = "reached_"
+const DEPTH_PREFIX: String = "depth_"
+const FIND_PREFIX: String = "find:"
 ## The expedition's counters (action_counts) and quest id (zones step 18): a booking, and
 ## a trip that ran to its planned end (never one cut short at the console).
 const EXPEDITION_BOOKED: String = "expedition_booked"
@@ -6058,6 +6060,18 @@ func polar_depth_problem(depth: int) -> String:
 	return polar_deep_problem() if depth >= PolarDepth.DEEP_DEPTH else ""
 
 
+## The Valles Marineris lab gate covers depths 3 and 4 [ASSUMPTION].
+func valles_deep_problem() -> String:
+	var level: String = lab_gate_problem(VallesDepth.DEEP_GATE, "Depth %d" % VallesDepth.DEEP_DEPTH)
+	if level == "":
+		return ""
+	return "The way below depth %d is shut. %s" % [VallesDepth.DEEP_DEPTH - 1, level]
+
+
+func valles_depth_problem(depth: int) -> String:
+	return valles_deep_problem() if depth >= VallesDepth.DEEP_DEPTH else ""
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
@@ -6456,6 +6470,10 @@ func use_airlock(place: String, player_id: String = "") -> String:
 			var gate: String = polar_depth_problem(depth)
 			if gate != "":
 				return gate
+		if place == VallesDepth.ZONE:
+			var gate: String = valles_depth_problem(depth)
+			if gate != "":
+				return gate
 	_in_transit[who] = [place, depth]
 	return ""
 
@@ -6476,6 +6494,10 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 		return reason
 	if place == PolarDepth.ZONE and (place_of(player_id) != place or depth > depth_of(player_id)):
 		reason = polar_depth_problem(depth)
+		if reason != "":
+			return reason
+	if place == VallesDepth.ZONE and (place_of(player_id) != place or depth > depth_of(player_id)):
+		reason = valles_depth_problem(depth)
 		if reason != "":
 			return reason
 	# A moon or a long haul's camp is reached by booking the shuttle, never by a report.
@@ -6510,6 +6532,11 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
+	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and _report_is_credible(place, depth):
+		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth,
+		# but only for a place the farm has really opened and a depth the rover has really reached.
+		_note_player_visit(_player(player_id), place)
+		_note_player_depth(_player(player_id), place, depth)
 	if place == ZonePresence.FARM:
 		CoopWalkers.heard(player_id)  # a traveller back on foot has spoken: the silence clock starts
 		_trip_players.erase(player_id)  # back on the farm: not on the trip
@@ -6887,6 +6914,9 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	elif polar:
 		if going_down:
 			reason = polar_depth_problem(target_depth)
+	elif valles:
+		if going_down:
+			reason = valles_depth_problem(target_depth)
 	elif ZoneDepth.is_deep(target_depth):
 		reason = deep_problem(rover_zone)
 	if reason != "":
@@ -6901,20 +6931,22 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	if (aquifer or mine or ice or valles or olympus or polar) and not going_down and target_depth == 0:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
 	_move_rover_to(target_depth, pose)
+	_note_zone_depth(rover_zone, target_depth, player_id)
 	return ""
 
 
 ## A loaded farm whose rover is below depth 3 of the Lava Tubes, the Flooded Aquifer or the
 ## Colony Mine while the way there is shut (an old or edited save: the lab level is low, the
 ## pump is gone, or the lift at depth 3 is broken) has it back up at depth 3's start: it loads, but the deep
-## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves and Polar Caps
-## lab gates hold the rover at depth 1.
+## floors stay out of reach until the gate is met [PLACEHOLDER]. The Ice Caves, Valles Marineris and Polar Caps lab gates hold the rover above their deep floors.
 func _hold_deep_rover() -> void:
 	var lab_hold_depth: int = 0
 	if rover_zone == IceDepth.ZONE and rover_depth >= IceDepth.DEEP_DEPTH and ice_deep_problem() != "":
 		lab_hold_depth = IceDepth.DEEP_DEPTH - 1
 	elif rover_zone == PolarDepth.ZONE and polar_depth_problem(rover_depth) != "":
 		lab_hold_depth = PolarDepth.DEEP_DEPTH - 1
+	elif rover_zone == VallesDepth.ZONE and valles_depth_problem(rover_depth) != "":
+		lab_hold_depth = VallesDepth.DEEP_DEPTH - 1
 	if lab_hold_depth > 0:
 		rover_depth = lab_hold_depth
 		rover_transforms[TUNNEL_ROVER] = ZoneDepth.start_transform()
@@ -7031,6 +7063,41 @@ func _note_depth(zone: String, depth: int) -> void:
 	lifts_changed.emit()
 
 
+## True if the farm has really been to `place` (and to `depth` in it), so a report may be credited
+## to quests. A shuttle place was already judged by the trip checks in report_place. Anywhere else
+## the zone must be in `zones_unlocked` and `depth` no deeper than `deepest_depth` (set by the rover).
+func _report_is_credible(place: String, depth: int) -> bool:
+	if Shuttle.is_away_place(place):
+		return true
+	return zones_unlocked.has(place) and depth <= int(deepest_depth.get(place, 0))
+
+
+## Records a player's deepest depth in `zone` in `action_counts` (no XP, already saved/synced).
+func _note_player_depth(who: String, zone: String, depth: int) -> void:
+	if who == "" or who == MANAGER_ID or zone == "" or depth <= 0:
+		return
+	var counts: Dictionary = action_counts.get_or_add(who, {}) as Dictionary
+	var entry: Dictionary = counts.get_or_add(DEPTH_PREFIX + zone, { "count": 0, "xp": 0 })
+	if depth > int(entry["count"]):
+		entry["count"] = depth
+
+
+## Records `depth` for `acting_player` only. The rover's depth moves no one else: a passenger
+## is credited when their own report_place arrives at that depth.
+func _note_zone_depth(zone: String, depth: int, acting_player: String = "") -> void:
+	if zone == "" or depth <= 0:
+		return
+	_note_player_depth(_player(acting_player), zone, depth)
+
+
+## Records a first visit to `zone` (a ZoneData zone) for `who`, once; no XP.
+func _note_player_visit(who: String, zone: String) -> void:
+	if who == "" or who == MANAGER_ID or zone == "" or not ZoneData.has_zone(StringName(zone)):
+		return
+	if action_count(REACHED_PREFIX + zone, who) <= 0:
+		_count_quest_action(who, REACHED_PREFIX + zone)
+
+
 ## True if the lift at `depth` of `zone` has been repaired.
 func is_lift_repaired(zone: String, depth: int) -> bool:
 	var depths: Variant = lifts_repaired.get(zone, [])
@@ -7123,6 +7190,7 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 	if reason != "":
 		return reason
 	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true))
+	_note_zone_depth(rover_zone, target, player_id)
 	return ""
 
 
@@ -7390,9 +7458,8 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		if not zones_unlocked.has(zone):
 			_charge_first_drive(zone)
 			zones_unlocked.append(zone)  # the first real visit opens it to the console
-		if zone in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] and who != MANAGER_ID:
-			var visited: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(REACHED_PREFIX + zone, { "count": 0, "xp": 0 })
-			visited["count"] = int(visited["count"]) + 1
+		if zone != "" and who != MANAGER_ID:
+			_count_quest_action(who, REACHED_PREFIX + zone)
 	rover_zone = zone if into_tunnels else ""
 	if into_tunnels:
 		rover_lent_from = lender_rover
@@ -7454,9 +7521,10 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		rover_epoch += 1
 	_in_transit.erase(player_id)
 	_set_place(player_id, zone_id, rover_depth)
-	if zone_id in [IceDepth.ZONE, AquiferDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] and _player(player_id) != MANAGER_ID:
-		var visited_ft: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(REACHED_PREFIX + zone_id, { "count": 0, "xp": 0 })
-		visited_ft["count"] = int(visited_ft["count"]) + 1
+	if zone_id != "" and _player(player_id) != MANAGER_ID:
+		_count_quest_action(_player(player_id), REACHED_PREFIX + zone_id)
+	if rover_depth > 0:
+		_note_player_depth(_player(player_id), zone_id, rover_depth)
 	_trip_players[player_id] = true
 	_console_arrivals[player_id] = true
 	if plan != FastTravel.JOIN:
@@ -8600,6 +8668,7 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	if who != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(STRAY_COUNT, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
+		_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + String(RUNNER))
 	strays_changed.emit()
 	return ""
 
@@ -8686,6 +8755,7 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 	var pay: int = PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
 	if pay > 0:
 		add_credits(pay)
+	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	phobos_finds_changed.emit()
 	return ""
 
@@ -8779,6 +8849,7 @@ func open_cache(player_id: String = "") -> String:
 	var species_id: String = pick_deimos_cache_species(world_seed, enclosures)
 	if species_id != "" and catch_species(species_id):
 		enclosure_origins[species_id] = CACHE_ORIGIN
+		_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + species_id)
 		var display_name: String = str(DataManager.get_record(SPECIES_TABLE, StringName(species_id)).get("common_name", species_id))
 		var prefix: String = "Wrong label on the crate, warm inside. " if is_deimos_cache_mislabeled(day) else ""
 		post_phone(prefix + "A %s. %s. It is kept for the dome." % [display_name, CACHE_LINE])
@@ -8845,6 +8916,7 @@ func open_test_pod(player_id: String = "") -> String:
 	var reply: String = ""
 	if catch_species(String(TEST_POD_SPECIES)):
 		enclosure_origins[String(TEST_POD_SPECIES)] = TEST_POD_ORIGIN
+		_count_quest_action(who, FIND_PREFIX + IceDepth.ZONE + ":" + String(TEST_POD_SPECIES))
 		var display_name: String = str(DataManager.get_record(SPECIES_TABLE, TEST_POD_SPECIES).get("common_name", TEST_POD_SPECIES))
 		post_phone("A %s. %s. It is kept for the dome." % [display_name, TEST_POD_LINE])
 	elif not paid:
@@ -8957,6 +9029,7 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	)
 	if pay > 0:
 		add_credits(pay)
+	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
 	deimos_crates_changed.emit()
 	return ""
 
@@ -9083,6 +9156,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		reason = ice_depth_problem(rover_depth)
 	if reason == "" and polar:
 		reason = polar_depth_problem(rover_depth)
+	if reason == "" and valles:
+		reason = valles_depth_problem(rover_depth)
 	if reason == "":
 		reason = ZoneDepth.take_problem(find_id, today.get("finds", []), taken, place_of(player_id), depth_of(player_id), zone)
 	if reason == "" and mine:
@@ -9105,8 +9180,9 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		return reason
 	var taken_find: Dictionary = ZoneDepth.find_in(today, find_id)
 	var kind: String = str(taken_find["kind"])
-	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
+	var pay: Dictionary = AquiferDepth.reward(kind, rover_depth) if aquifer else (MineDepth.reward(kind, rover_depth) if mine else (IceDepth.reward(kind, rover_depth) if ice else (VallesDepth.reward(kind, rover_depth) if valles else (OlympusDepth.reward(kind) if olympus else (PolarDepth.reward(kind, rover_depth) if polar else ZoneDepth.reward(kind, rover_depth))))))
 	finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
+	_count_quest_action(_player(player_id), FIND_PREFIX + zone + ":" + kind)
 	var reply: String = ""
 	if ice and kind == "core":
 		reply = _take_ice_core(pay, _player(player_id))
@@ -9464,6 +9540,7 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 		sentinel_out = false
 		sentinel_sighted = false
 		catch_species(SENTINEL)
+		_count_quest_action(_player(player_id), FIND_PREFIX + TUNNELS_ZONE + ":" + String(SENTINEL))
 		sentinel_changed.emit()
 		post_phone("SENTINEL: caught. It goes to its tank in the dome.")
 	else:
@@ -11940,6 +12017,8 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 		if gate != "":
 			return gate
 	_set_place(who, BeltDepth.ZONE, depth)
+	_note_player_visit(who, BeltDepth.ZONE)
+	_note_player_depth(who, BeltDepth.ZONE, depth)
 	return ""
 
 
@@ -11972,6 +12051,7 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 		return Shuttle.text("moon_find_slid") % SP811.integer(MoonDepth.slide_cost_min())
 	moon_finds_taken = PhobosDepth.with_taken(moon_finds_taken, day, find_id)
 	add_credits(MoonDepth.reward_credits(depth))
+	_count_quest_action(who, FIND_PREFIX + MoonDepth.ZONE + ":" + str(find.get("kind", "")))
 	if MoonDepth.is_deep_core(find, depth):
 		_award_xp("take_moon_core", who)  # counts for "Core for the Lab"
 	moon_finds_changed.emit()
@@ -11990,7 +12070,8 @@ func take_belt_find(find_id: String, layout_day: int, player_id: String = "") ->
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
 		return Shuttle.text("belt_claim_stale")
-	if ZoneDepth.find_in(BeltDepth.layout(world_seed, depth, day), find_id).is_empty():
+	var belt_find: Dictionary = ZoneDepth.find_in(BeltDepth.layout(world_seed, depth, day), find_id)
+	if belt_find.is_empty():
 		return Shuttle.text("belt_claim_missing")
 	if find_id in belt_finds_taken_today():
 		return Shuttle.text("belt_claim_taken")
@@ -11998,6 +12079,7 @@ func take_belt_find(find_id: String, layout_day: int, player_id: String = "") ->
 		return BeltDepth.air_out_reply()
 	belt_finds_taken = PhobosDepth.with_taken(belt_finds_taken, day, find_id)
 	add_credits(BeltDepth.reward_credits(depth))
+	_count_quest_action(who, FIND_PREFIX + BeltDepth.ZONE + ":" + str(belt_find.get("kind", "")))
 	belt_finds_changed.emit()
 	return ""
 
@@ -12024,6 +12106,7 @@ func catch_belt_spider(player_id: String = "") -> String:
 		return Shuttle.text("belt_can_wrong")
 	belt_spider_day = GameClock.get_day_index()
 	enclosure_origins[String(BELT_MORPH)] = BELT_ORIGIN
+	_count_quest_action(who, FIND_PREFIX + BeltDepth.ZONE + ":" + String(BELT_MORPH))
 	# catch_species announced the tank before its origin was written: tell the dome again.
 	enclosures_changed.emit()
 	belt_spider_changed.emit()
@@ -12052,6 +12135,7 @@ func take_prestige_spider(player_id: String = "") -> String:
 	if not catch_species(String(PRESTIGE_MORPH)):
 		return Shuttle.text("prestige_wrong")
 	enclosure_origins[String(PRESTIGE_MORPH)] = PRESTIGE_ORIGIN
+	_count_quest_action(who, FIND_PREFIX + MoonDepth.ZONE + ":" + String(PRESTIGE_MORPH))
 	# catch_species announced the tank before its origin was written: tell the dome again.
 	enclosures_changed.emit()
 	return ""
@@ -12070,6 +12154,7 @@ func take_prestige_cell(player_id: String = "") -> String:
 	if ZoneExposure.is_out(MoonDepth.ZONE, cold_of(who)):
 		return MoonDepth.cold_out_reply()
 	prestige_cell_owned = true
+	_count_quest_action(who, FIND_PREFIX + MoonDepth.ZONE + ":prestige_cell")
 	prestige_changed.emit()
 	return ""
 

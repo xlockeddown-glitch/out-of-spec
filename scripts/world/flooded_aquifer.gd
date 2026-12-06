@@ -341,8 +341,10 @@ func _tell_hub() -> void:
 			_tell_camp()
 		POOL:
 			_hud.push_log("POOL: press " + Controls.prompt(&"interact") + " to pump it dry for today.")
+			_tell_tip(&"water")
 		SEAL:
 			_hud.push_log("OPEN SEAL: press " + Controls.prompt(&"interact") + " to shut the valve.")
+			_tell_tip(&"seal")
 
 
 func _hub_verb(target: Dictionary) -> String:
@@ -413,6 +415,7 @@ func _use_find(find_id: String) -> void:
 	_hud.push_log("FIND: " + AquiferDepth.reward_text(str(find.get("kind", "")), _built_depth))
 	if reply != "":
 		_hud.push_log("WET PACK: " + reply)
+		_tell_tip(&"water")
 
 
 ## The pump drained a pool (here or by a friend), so this depth is built again with the
