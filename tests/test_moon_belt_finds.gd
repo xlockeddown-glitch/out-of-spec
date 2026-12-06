@@ -476,7 +476,10 @@ func test_real_shuttle_trips_keep_depth_within_zone_max_depth() -> String:
 			return "No Deimos expedition launch window found."
 		GameClock.elapsed_days = exp_t
 		var gs_e: GameStateScript = _fresh_state()
-		gs_e.player_quest_state[HOST] = { gs_e.EXPEDITION_QUEST: {} }
+		gs_e.player_quest_state[HOST] = { gs_e.EXPEDITION_QUEST: {
+				"accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1,
+				"carried": {},
+			} }
 		var exp_total: int = int(gs_e.expedition_cost(1)["total"])
 		var e_err: String = gs_e.book_expedition(Shuttle.DEIMOS, [HOST], exp_total, HOST)
 		if e_err != "":
