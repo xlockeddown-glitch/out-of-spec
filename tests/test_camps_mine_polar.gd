@@ -177,12 +177,16 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var saved_open: Array[String] = GameState.camps_open.duplicate()
+	var saved_seed: int = GameState.world_seed
+	var saved_elapsed: float = GameClock.elapsed_days
 	var saved_zone: String = GameState.rover_zone
 	var saved_depth: int = GameState.rover_depth
 	var saved_local_zone: String = ZoneDepth.local_zone
 	var saved_local_depth: int = ZoneDepth.local_depth
 	var saved_local_layout: Dictionary = ZoneDepth.local_layout.duplicate(true)
 	var saved_arrive: bool = ZoneDepth.arrive_pending
+	GameState.world_seed = 424242
+	GameClock.elapsed_days = 0.25
 	var problems: Array[String] = []
 	var scenes: Dictionary = {
 		MINE: "res://scenes/colony_mine.tscn",
@@ -246,8 +250,29 @@ func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 				problems.append("%s: a shut camp is no interact target" % zone)
 		tree.root.remove_child(scene)
 		scene.free()
+		# After a depth change below the hub (depth 1), no CampProps is built; returning to depth 0 restores 1.
+		GameState.rover_depth = 1
+		ZoneDepth.follow(1, GameState.world_seed, GameClock.get_day_index(), zone)
+		var deep_scene: Node = packed.instantiate()
+		tree.root.add_child(deep_scene)
+		var deep_props: Array[Node] = deep_scene.find_children("*", "CampProps", true, false)
+		if deep_props.size() != 0:
+			problems.append("%s depth 1 scene has %d CampProps, wanted 0" % [zone, deep_props.size()])
+		tree.root.remove_child(deep_scene)
+		deep_scene.free()
+		GameState.rover_depth = 0
+		ZoneDepth.follow(0, GameState.world_seed, GameClock.get_day_index(), zone)
+		var back_scene: Node = packed.instantiate()
+		tree.root.add_child(back_scene)
+		var back_props: Array[Node] = back_scene.find_children("*", "CampProps", true, false)
+		if back_props.size() != 1:
+			problems.append("%s hub scene after returning from depth 1 has %d CampProps, wanted 1" % [zone, back_props.size()])
+		tree.root.remove_child(back_scene)
+		back_scene.free()
 	GameState.camps_open.assign(saved_open)
 	GameState.camps_changed.emit()
+	GameState.world_seed = saved_seed
+	GameClock.elapsed_days = saved_elapsed
 	GameState.rover_zone = saved_zone
 	GameState.rover_depth = saved_depth
 	ZoneDepth.local_zone = saved_local_zone
