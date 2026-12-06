@@ -740,6 +740,67 @@
           "check": "counter", "counter": "slot_spool" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_silk_in_the_uplink_done" }
+    },
+    {
+      "id": "masa_audit_eve", "kind": "story", "giver": "masa", "title": "Audit Eve", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 4 },
+      "offer_line": "npcs/masa/quests/masa_audit_eve_offer",
+      "steps": [
+        { "id": "calibrate", "text": "Calibrate two in-service instruments at the bench before the audit.",
+          "check": "count", "log": "cal_log", "where": { "traceable": true }, "at_least": 2 }
+      ],
+      "rewards": { "credits": 100, "lab_xp": 0, "phone": "npcs/masa/quests/masa_audit_eve_done" }
+    },
+    {
+      "id": "masa_torque_tires_tier1", "kind": "story", "giver": "masa", "title": "Torque, Tires and Tier 1", "scope": "farm",
+      "gates": { "quest_done": "masa_audit_eve" },
+      "offer": { "when": "flag", "flag": "tier1_unlocked" },
+      "offer_line": "npcs/masa/quests/masa_torque_tires_tier1_offer",
+      "steps": [
+        { "id": "standard", "text": "Buy the Tier 1 reference gauge from Bram.",
+          "check": "owns_standard", "standard_id": "reference_gauge" },
+        { "id": "calibrate", "text": "Calibrate the rover's tire pressure gauge against the reference gauge.",
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_tire_pressure", "traceable": true } }
+      ],
+      "rewards": { "credits": 120, "lab_xp": 10, "phone": "npcs/masa/quests/masa_torque_tires_tier1_done" }
+    },
+    {
+      "id": "masa_below_the_shelf", "kind": "story", "giver": "masa", "title": "Below the Shelf", "scope": "farm",
+      "gates": { "quest_done": "masa_torque_tires_tier1" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/masa/quests/masa_below_the_shelf_offer",
+      "steps": [
+        { "id": "mine", "text": "Mine a crystal-ore fissure out past the shelf.",
+          "check": "counter", "counter": "mine_fissure" },
+        { "id": "dig", "text": "Dig out past the shelf.",
+          "check": "counter", "counter": "dig" },
+        { "id": "block", "text": "Dig up a buried reference gauge block.",
+          "check": "found_blocks", "at_least": 1 }
+      ],
+      "rewards": { "credits": 120, "lab_xp": 10, "phone": "npcs/masa/quests/masa_below_the_shelf_done" }
+    },
+    {
+      "id": "masa_hens_goats_quiet_steps", "kind": "story", "giver": "masa", "title": "Hens, Goats and Quiet Steps", "scope": "farm",
+      "gates": { "quest_done": "masa_below_the_shelf" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/masa/quests/masa_hens_goats_quiet_steps_offer",
+      "steps": [
+        { "id": "weigh", "text": "Weigh an animal with the Hanging Field Scale.",
+          "check": "counter", "counter": "weigh_animal" }
+      ],
+      "rewards": { "credits": 120, "lab_xp": 10, "phone": "npcs/masa/quests/masa_hens_goats_quiet_steps_done" }
+    },
+    {
+      "id": "masa_gray_frequency", "kind": "story", "giver": "masa", "title": "The Gray Frequency", "scope": "farm",
+      "gates": { "quest_done": "masa_hens_goats_quiet_steps" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/masa/quests/masa_gray_frequency_offer",
+      "steps": [
+        { "id": "second_audit", "text": "Have a second audit on file.",
+          "check": "count", "log": "audit_log", "where": {}, "at_least": 2, "ever": true }
+      ],
+      "rewards": { "credits": 150, "lab_xp": 10, "phone": "npcs/masa/quests/masa_gray_frequency_done" }
     }
   ],
   "keepsakes": [
