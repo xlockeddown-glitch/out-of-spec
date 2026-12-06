@@ -22,6 +22,7 @@ var _told_reach: bool = false
 const HATCH: String = "hatch"
 const LIFT: String = "lift"
 const FIND: String = "find"
+const BASALT: String = "basalt"
 ## The camp at the hub, once a quest has opened it (Camp).
 const CAMP: String = "camp"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
@@ -57,6 +58,7 @@ var _below: bool = false
 ## changing means the scene is built again.
 var _built_depth: int = 0
 var _built_day: int = 0
+var _built_basalt_cleared: bool = false
 var _depth_props: ZoneDepthProps
 ## Today's vents below (ZoneHazards), the one the rover is in (told once while it is
 ## hot), and the one it was last told was near.
@@ -164,6 +166,7 @@ func _build_zone() -> void:
 	_below = ZoneDepth.local_depth > 0 and not ZoneDepth.local_layout.is_empty()
 	_built_depth = ZoneDepth.local_depth if _below else 0
 	_built_day = GameClock.get_day_index()
+	_built_basalt_cleared = _below and bool((ZoneDepth.local_layout.get("fall", {}) as Dictionary).get("cleared", false))  # what was built, so the poll in _resync_depth self-corrects
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
@@ -240,6 +243,8 @@ func _process(_delta: float) -> void:
 		_hub_near = LavaHub.nearest(_rover.global_position, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
 	if _hub_near.is_empty() and rover_free and not catching:
 		_hub_near = _station_near()
+	if _hub_near.is_empty() and rover_free and not catching and _below:
+		_hub_near = _basalt_near()
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
 		_hub_near = _camp_near()
 	_tell_hub()
@@ -340,6 +345,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
 		FIND:
 			return VERB_FIND
+		BASALT:
+			return "Drill it clear (%d ore)" % ZoneDepth.BASALT_CLEAR_ORE
 		"sign":
 			return VERB_SIGN
 		CAMP:
@@ -421,6 +428,8 @@ func _tell_hub() -> void:
 			_hud.push_log(_lift_prompt())
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		BASALT:
+			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
 		CAMP:
 			_tell_camp()
 
@@ -451,6 +460,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_lift()
 		FIND:
 			_use_find(str(target["id"]))
+		BASALT:
+			_use_basalt()
 		CAMP:
 			_use_camp()
 
@@ -527,6 +538,27 @@ func _use_find(find_id: String) -> void:
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
 	_hud.push_log("FIND: " + ZoneDepth.reward_text(str(find.get("kind", "")), _built_depth))
+
+
+## The uncleared loose-basalt pile within reach of the rover, or {}.
+func _basalt_near() -> Dictionary:
+	if _zone_id() != ZoneDepth.ZONE:
+		return {}
+	var fall: Dictionary = ZoneDepth.local_layout.get("fall", {})
+	if fall.is_empty() or bool(fall.get("cleared", false)):
+		return {}
+	var there: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], fall["beside"])
+	if Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length() <= ZoneDepth.REACH_M:
+		return { "kind": BASALT, "id": ZoneDepth.BASALT_FALL_ID }
+	return {}
+
+
+func _use_basalt() -> void:
+	var problem: String = await FarmCommands.request(&"clear_loose_basalt", [int(ZoneDepth.local_layout.get("day", 0))])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("LOOSE BASALT: " + (problem if problem != "" else "drilled clear for today."))
 
 
 ## The depth whose lift this screen shows: the hub's (0) goes to the deepest repaired
@@ -679,7 +711,7 @@ func _rover_pose_for_rebuild() -> Transform3D:
 	var known: Variant = CoopRovers.told_pose(GameState.TUNNEL_ROVER) if FarmCommands.guest else null
 	if known == null and GameState.rover_transforms.has(GameState.TUNNEL_ROVER):
 		known = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
-	return ZoneDepth.rebuild_pose(known, GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_id())
+	return ZoneDepth.rebuild_pose(known, GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_id(), GameState.basalt_cleared)
 
 
 ## Not left to a signal, which a busy swap can swallow and a later snapshot with the
@@ -690,6 +722,21 @@ func _resync_depth() -> void:
 		return
 	if ZoneDepth.needs_rebuild(_built_depth, _built_day, GameState.rover_depth, GameClock.get_day_index()):
 		_rebuild_for_depth()
+	elif _below and _zone_id() == ZoneDepth.ZONE and not _moving:
+		var now_cleared: bool = ZoneDepth.basalt_cleared_today(GameState.basalt_cleared, _built_day, _built_depth)
+		if now_cleared != _built_basalt_cleared:
+			_rebuild_basalt(now_cleared)
+
+
+## Redraws the loose basalt and updates TunnelRock's colliders in place when cleared.
+func _rebuild_basalt(cleared: bool) -> void:
+	_built_basalt_cleared = cleared
+	ZoneDepth.local_layout = ZoneDepth.layout(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day, cleared)
+	_depth_props.build_rockfall(ZoneDepth.local_layout)
+	var rock: TunnelRock = get_node_or_null("WorldView/WorldViewport/World/Rock") as TunnelRock
+	if rock != null:
+		rock.rebuild_from_layout()
+	_told_hub = ""
 
 
 ## 06:00: the floor below is another one. A screen below builds it again, so its

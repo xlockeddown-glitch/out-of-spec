@@ -237,7 +237,7 @@ static func drawn_ground_m(place: Vector2) -> float:
 func _enter_tree() -> void:
 	# Before any child's _ready: the map is the one the rover is at.
 	var zone: String = AquiferDepth.ZONE if GameState.rover_zone == AquiferDepth.ZONE else ZoneDepth.ZONE
-	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), zone)
+	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), zone, GameState.basalt_cleared)
 
 
 func _ready() -> void:
@@ -263,6 +263,16 @@ func _ready() -> void:
 					_build_crystals(cell)
 			if PIECES.has(tile(cell)):
 				_build_piece(cell, tile(cell))
+
+
+## Rebuilds colliders and blocks from ZoneDepth.local_layout when a passage opens in place.
+func rebuild_from_layout() -> void:
+	for child: Node in get_children():
+		if child is StaticBody3D or child.name in ["Blocks", "Magma"]:
+			remove_child(child)
+			child.free()
+	_build_colliders()
+	_build_blocks()
 
 
 func _process(delta: float) -> void:

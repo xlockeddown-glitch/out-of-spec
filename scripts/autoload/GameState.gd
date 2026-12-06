@@ -29,6 +29,7 @@ signal rover_lights_changed
 signal beacons_changed
 ## A find was taken below the Lava Tubes.
 signal finds_changed
+signal lava_changed  # the Lava Tubes' loose basalt was cleared or knocked steering
 signal pump_changed  # the farm's pump was bought, or a pool was pumped dry
 signal olympus_changed  # the Olympus Mons markers changed (someone left a marker)
 signal dose_changed  # the Outer Moons' dose states changed (a fold, a shelter reset)
@@ -261,6 +262,7 @@ const EXPEDITION_QUEST: String = "deimos_survey"
 ## in action_counts (Old Props and The Colonist's Set read them, with no XP).
 const SHORE_COUNT: String = MineDepth.SHORE_COUNT
 const CASE_COUNT: String = MineDepth.CASE_COUNT
+const BASALT_CLEAR_COUNT: String = ZoneDepth.BASALT_CLEAR_COUNT
 const SENTINEL: StringName = &"cobalt_sentinel"
 ## Where the wild one sits, off the sump's edge. How near it notices the rover, how
 ## fast is calm, how close is on top of it, and how far the cup reaches. [PLACEHOLDER]
@@ -374,6 +376,12 @@ var beacons_placed: Array[String] = []
 ## The finds taken below the Lava Tubes: zone id -> { "day", "ids" } (ZoneDepth).
 ## Only today's count; a record of a past day is dropped. Shared by the farm.
 var finds_taken: Dictionary = {}
+## The Lava Tubes' loose-basalt falls cleared today: zone id -> { "day": int, "ids": [fall ids] },
+## keyed by depth via ZoneDepth.basalt_storage_id. Pruned to today on save, load and clear.
+var basalt_cleared: Dictionary = {}
+## Players who have taken the loose-basalt steering knock today per depth: zone id -> { "day": int, "ids": ["d<depth>_<player_id>"] }.
+## Pruned to today on save, load and knock.
+var basalt_knocked: Dictionary = {}
 ## The farm owns the Flooded Aquifer's pump (bought at the hub crate, shared wallet), saved.
 var pump_owned: bool = false
 ## The zones whose camp the farm has opened (Camp, zones doc 6.2), saved. A quest opens one.
@@ -1051,7 +1059,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1082,6 +1090,8 @@ func farm_to_dict() -> Dictionary:
 	out["rooms_shored"] = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	out["air_cleared"] = ZoneDepth.prune(air_cleared, GameClock.get_day_index())
 	out["charges_safe"] = ZoneDepth.prune(charges_safe, GameClock.get_day_index())
+	out["basalt_cleared"] = ZoneDepth.prune(basalt_cleared, GameClock.get_day_index())
+	out["basalt_knocked"] = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	out["strays_caught"] = _strays_today()
 	out["belt_finds_taken"] = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	out["moon_finds_taken"] = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
@@ -1136,6 +1146,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return MineDepth.air_cleared_problem(data["air_cleared"])
 	if data.has("charges_safe") and MineDepth.charges_safe_problem(data["charges_safe"]) != "":
 		return MineDepth.charges_safe_problem(data["charges_safe"])
+	if data.has("basalt_cleared") and ZoneDepth.basalt_cleared_problem(data["basalt_cleared"]) != "":
+		return ZoneDepth.basalt_cleared_problem(data["basalt_cleared"])
+	if data.has("basalt_knocked") and ZoneDepth.basalt_knocked_problem(data["basalt_knocked"]) != "":
+		return ZoneDepth.basalt_knocked_problem(data["basalt_knocked"])
 	if data.has("olympus_markers") and OlympusDepth.markers_problem(data["olympus_markers"]) != "":
 		return OlympusDepth.markers_problem(data["olympus_markers"])
 	if data.has("mine_props") and MineDepth.props_problem(data["mine_props"]) != "":
@@ -1614,6 +1628,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	rooms_shored = ZoneDepth.prune(rooms_shored, GameClock.get_day_index())
 	air_cleared = ZoneDepth.prune(air_cleared, GameClock.get_day_index())
 	charges_safe = ZoneDepth.prune(charges_safe, GameClock.get_day_index())
+	basalt_cleared = ZoneDepth.prune(basalt_cleared, GameClock.get_day_index())
+	basalt_knocked = ZoneDepth.prune(basalt_knocked, GameClock.get_day_index())
 	bad_air_until.clear()
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	settle_rover_depth(false)
@@ -1696,6 +1712,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
+	lava_changed.emit()
 	lab_sitter_changed.emit()
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
@@ -6908,7 +6925,7 @@ func settle_rover_depth(refresh: bool = true) -> bool:
 		settle_due = true
 		return false
 	settle_due = false
-	var map: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index(), rover_zone)
+	var map: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index(), rover_zone, basalt_cleared)
 	if rover_transforms.has(TUNNEL_ROVER) and TunnelRock.holds_body_in(map, parked_rover_transform(TUNNEL_ROVER)):
 		return false
 	rover_transforms[TUNNEL_ROVER] = TUNNEL_START if loading_changed_hub else ZoneDepth.start_transform()
@@ -6962,7 +6979,32 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
 	_move_rover_to(target_depth, pose)
 	_note_zone_depth(rover_zone, target_depth, player_id)
+	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+		_apply_basalt_knock(target_depth, player_id)
 	return ""
+
+
+## Host: first time each day each player's rover goes DOWN into a deep Lava depth whose
+## loose basalt is not cleared today, steering takes a knock (BASALT_KNOCK_M [PLACEHOLDER]).
+func _apply_basalt_knock(depth: int, player_id: String) -> void:
+	if depth < ZoneDepth.FIRST_DEEP:
+		return
+	var day: int = GameClock.get_day_index()
+	basalt_cleared = ZoneDepth.prune(basalt_cleared, day)
+	basalt_knocked = ZoneDepth.prune(basalt_knocked, day)
+	if ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth):
+		return
+	var today: Dictionary = ZoneDepth.layout(world_seed, TUNNELS_ZONE, depth, day, false)  # uncleared on purpose: cleared returned above
+	if (today.get("fall", {}) as Dictionary).is_empty():
+		return
+	var who: String = _player(player_id)
+	if ZoneDepth.basalt_knocked_today(basalt_knocked, day, depth, who):
+		return
+	basalt_knocked = ZoneDepth.with_taken(basalt_knocked, ZoneDepth.ZONE, day, ZoneDepth.basalt_knock_id(depth, who))
+	if steering != null:
+		steering.add_usage(ZoneDepth.BASALT_KNOCK_M)
+	post_phone("Loose basalt: the steering takes a knock.")
+	lava_changed.emit()
 
 
 ## A loaded farm whose rover is below depth 3 of the Lava Tubes, the Flooded Aquifer or the
@@ -7219,8 +7261,11 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone)
 	if reason != "":
 		return reason
+	var going_down: bool = target > rover_depth
 	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true))
 	_note_zone_depth(rover_zone, target, player_id)
+	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+		_apply_basalt_knock(target, player_id)
 	return ""
 
 
@@ -9181,7 +9226,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	elif polar:
 		today = PolarDepth.layout(world_seed, rover_depth, day)
 	else:
-		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day)
+		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -9261,7 +9306,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		_count_quest_action(_player(player_id), MINE_FIND_COUNT)
 	if mine and kind == MineDepth.CASE:
 		var who_case: String = _player(player_id)
-		var next_cell: Variant = MineDepth.next_block_cell(world_seed, found_blocks)
+		var next_cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
 		if not (next_cell is Vector2i and _find_block_at(next_cell, who_case)):
 			add_credits(MineDepth.CASE_FALLBACK_CREDITS)
 			reply = MineDepth.case_fallback_reply()
@@ -9269,6 +9314,11 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 			var opened: Dictionary = (action_counts.get_or_add(who_case, {}) as Dictionary).get_or_add(CASE_COUNT, { "count": 0, "xp": 0 })
 			opened["count"] = int(opened["count"]) + 1
 	if aquifer:
+		if kind == AquiferDepth.CASE:
+			var who_aquifer_case: String = _player(player_id)
+			var cache: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
+			if cache is Vector2i and _find_block_at(cache, who_aquifer_case):
+				reply = AquiferDepth.CASE_BLOCK_REPLY
 		var find_cell: Vector2i = taken_find["cell"]
 		var rover_cell: Vector2i = AquiferDepth.cell_in(today["grid"], rover_at)
 		if AquiferDepth.wades_to(today, today.get("start", ZoneDepth.START_CELL), find_cell) \
@@ -9280,7 +9330,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 				if spoiled:
 					camp_supplies = maxi(camp_supplies - AquiferDepth.RATIONS_SPOILED, 0)
 					camps_changed.emit()
-				reply = AquiferDepth.wet_pack_reply(spoiled)
+				var wet_reply: String = AquiferDepth.wet_pack_reply(spoiled)
+				reply = wet_reply if reply == "" else "%s %s" % [reply, wet_reply]
 	finds_changed.emit()
 	return reply
 
@@ -9512,6 +9563,43 @@ func make_charge_safe(charge_id: String, layout_day: int, player_id: String = ""
 	return ""
 
 
+## Host: drills today's loose basalt clear at `rover_depth` in the Lava Tubes, spending
+## ZoneDepth.BASALT_CLEAR_ORE crystal ore from the shared stock [PLACEHOLDER].
+func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
+	var day: int = GameClock.get_day_index()
+	if layout_day != day:
+		return "That was yesterday's floor. Look again."
+	var who: String = _player(player_id)
+	if rover_zone != ZoneDepth.ZONE or rover_depth < ZoneDepth.DEPTH or place_of(who) != ZoneDepth.ZONE or depth_of(who) != rover_depth:
+		return "No loose basalt here."
+	if ZoneDepth.is_deep(rover_depth):
+		var shut_reason: String = lava_deep_problem()
+		if shut_reason != "":
+			return shut_reason
+	basalt_cleared = ZoneDepth.prune(basalt_cleared, day)
+	var cleared: bool = ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth)
+	var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, cleared)
+	var fall: Dictionary = today.get("fall", {})
+	if fall.is_empty():
+		return "No loose basalt here."
+	if cleared:
+		return "Already cleared today."
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	var there: Vector3 = TunnelRock.at_in(today["grid"], fall["beside"])
+	if at == null or Vector2(there.x - (at as Vector3).x, there.z - (at as Vector3).z).length() > ZoneDepth.REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+		return "Too far."
+	if crystal_ore < ZoneDepth.BASALT_CLEAR_ORE:
+		return "Not enough crystal ore."
+	crystal_ore -= ZoneDepth.BASALT_CLEAR_ORE
+	ore_changed.emit(crystal_ore)
+	basalt_cleared = ZoneDepth.with_taken(basalt_cleared, ZoneDepth.ZONE, day, ZoneDepth.basalt_storage_id(rover_depth))
+	if who != MANAGER_ID:
+		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(BASALT_CLEAR_COUNT, { "count": 0, "xp": 0 })
+		done["count"] = int(done["count"]) + 1
+	lava_changed.emit()
+	return ""
+
+
 ## Host: the farm buys the Flooded Aquifer's pump at the hub's crate, for the player
 ## there (`player_id` is filled in by FarmCommands). Returns "" or why not (AquiferDepth.
 ## buy_problem). One pump for the whole farm, paid once from the shared wallet.
@@ -9597,7 +9685,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 	var vents: Array = ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
 	var reason: String = ZoneHazards.entry_problem(vent_id, vents, GameClock.elapsed_days, place_of(player_id), depth_of(player_id), rover_depth)
 	if reason == "":
-		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
+		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth_of(player_id)))
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
 		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)

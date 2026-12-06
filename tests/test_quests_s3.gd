@@ -760,8 +760,8 @@ func test_a_guest_sees_the_envelope_and_hands_out_none() -> String:
 func _check_guest(gs: GameStateScript) -> String:
 	var job: Dictionary = _offer(gs)
 	_own_gauge(gs)
-	if SessionScript.PROTOCOL != 98:
-		return "Expected protocol 98, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 99:
+		return "Expected protocol 99, got %d." % SessionScript.PROTOCOL
 	var guest: GameStateScript = _farm()
 	var problem: String = guest.farm_from_dict(gs.farm_to_dict())
 	var out: String = ""
