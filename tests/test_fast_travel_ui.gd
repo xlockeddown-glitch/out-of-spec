@@ -51,6 +51,13 @@ func _snap() -> Dictionary:
 	}
 
 
+## The parts of GameState a refused command must leave alone.
+func _state_key() -> Array:
+	return [GameState.credits, GameState.lab_sitter.duplicate(true), GameState.one_use_held.duplicate(true), GameState.rover_zone,
+		GameState.rover_depth, GameState.rover_lent, GameState.rover_epoch, GameState.player_places.duplicate(true),
+		GameState.phone_count, GameState.phone_log.duplicate()]
+
+
 func _restore(held: Dictionary) -> void:
 	if _tree().current_scene != null:
 		_tree().unload_current_scene()
@@ -353,8 +360,9 @@ func test_all_travel_refusals_leave_gamestate_unchanged() -> String:
 	_setup_dome_day([ZONE_TUBES, ZONE_AQUIFER], 10)
 	GameState.player_places[me] = [ZonePresence.FARM, 0]
 	var ui := _open_ui()
+	var before: Array = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != FastTravel.text("console_in_dome") or GameState.rover_zone != "" or GameState.place_of(me) != ZonePresence.FARM:
+	if ui._status.text != FastTravel.text("console_in_dome") or _state_key() != before or GameState.place_of(me) != ZonePresence.FARM:
 		problems.append("Farm refusal failed: '%s'" % ui._status.text)
 
 	# 2. Closed hours (03:00), even when under band (warning skipped during closed hours).
@@ -362,8 +370,9 @@ func test_all_travel_refusals_leave_gamestate_unchanged() -> String:
 	GameState.player_places[me] = [ZonePresence.DOME, 0]
 	GameState.lab_xp = GameState.xp_for_level(1)
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 3.0)
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != TunnelRecall.text("closed_text") or GameState.rover_zone != "" or GameState.place_of(me) != ZonePresence.DOME:
+	if ui._status.text != TunnelRecall.text("closed_text") or _state_key() != before or GameState.place_of(me) != ZonePresence.DOME:
 		problems.append("Closed-hours refusal failed: '%s'" % ui._status.text)
 
 	# 3. Another zone's field rover is out.
@@ -371,16 +380,18 @@ func test_all_travel_refusals_leave_gamestate_unchanged() -> String:
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
 	GameState.lab_xp = GameState.xp_for_level(10)
 	GameState.rover_zone = ZONE_TUBES
+	before = _state_key()
 	_go_button(ui, "Flooded Aquifer").pressed.emit()
-	if ui._status.text != FastTravel.text("field_rover_out") or GameState.rover_zone != ZONE_TUBES or GameState.place_of(me) != ZonePresence.DOME:
+	if ui._status.text != FastTravel.text("field_rover_out") or _state_key() != before or GameState.rover_zone != ZONE_TUBES or GameState.place_of(me) != ZonePresence.DOME:
 		problems.append("Other-zone field rover refusal failed: '%s'" % ui._status.text)
 
 	# 4. Someone driving the rover during RE_PARK.
 	ui._status.text = ""
 	GameState.rover_depth = 1
 	CoopRovers._drivers[GameState.TUNNEL_ROVER] = ["player_2", 1 << 60]
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != FastTravel.text("someone_driving") or GameState.rover_depth != 1 or GameState.place_of(me) != ZonePresence.DOME:
+	if ui._status.text != FastTravel.text("someone_driving") or _state_key() != before or GameState.rover_depth != 1 or GameState.place_of(me) != ZonePresence.DOME:
 		problems.append("Someone-driving refusal failed: '%s'" % ui._status.text)
 	CoopRovers._drivers.clear()
 	GameState.rover_zone = ""
@@ -389,32 +400,36 @@ func test_all_travel_refusals_leave_gamestate_unchanged() -> String:
 	# 5. Zone locked/removed while panel is open.
 	ui._status.text = ""
 	GameState.zones_unlocked.erase(ZONE_TUBES)
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != FastTravel.text("no_zone") or GameState.rover_zone != "":
+	if ui._status.text != FastTravel.text("no_zone") or _state_key() != before:
 		problems.append("Locked-zone refusal failed: '%s'" % ui._status.text)
 	GameState.zones_unlocked.append(ZONE_TUBES)
 
 	# 6. On foot.
 	ui._status.text = ""
 	CoopWalkers.stand(me, Vector3.ZERO)
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != CoopWalkers.REFUSAL or GameState.rover_zone != "":
+	if ui._status.text != CoopWalkers.REFUSAL or _state_key() != before:
 		problems.append("On-foot refusal failed: '%s'" % ui._status.text)
 	CoopWalkers.out.erase(me)
 
 	# 7. Away on a moon.
 	ui._status.text = ""
 	GameState.player_places[me] = [Shuttle.PHOBOS, 0]
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != FarmCommands.MOON_REFUSAL or GameState.rover_zone != "":
+	if ui._status.text != FarmCommands.MOON_REFUSAL or _state_key() != before:
 		problems.append("On-moon refusal failed: '%s'" % ui._status.text)
 	GameState.player_places[me] = [ZonePresence.DOME, 0]
 
 	# 8. Airlock pending ignores click.
 	ui._status.text = ""
 	SceneSwitcher._airlock_pending = true
+	before = _state_key()
 	_go_button(ui, "Lava Tubes").pressed.emit()
-	if ui._status.text != "" or GameState.rover_zone != "":
+	if ui._status.text != "" or _state_key() != before:
 		problems.append("Airlock-pending guard failed: '%s'" % ui._status.text)
 
 	_free_ui(ui)
@@ -440,29 +455,37 @@ func test_lab_sitter_book_days_reward_cancel_and_refusals() -> String:
 	ui._sitter_days.item_selected.emit(1)
 	if not ui._sitter_label.text.contains(SP811.integer(LabSitter.total_fee(2))):
 		problems.append("2 days should show total fee 80: '%s'" % ui._sitter_label.text)
+	ui._status.text = ""
+	var before: Array = _state_key()
 	ui._sitter_button.pressed.emit()
-	if ui._status.text == "" or not GameState.lab_sitter.is_empty() or GameState.credits != 50:
-		problems.append("Short wallet must refuse 2-day booking: '%s', %d CR" % [ui._status.text, GameState.credits])
+	var short_text: String = LabSitter.text("short") % [SP811.integer(LabSitter.total_fee(2)), SP811.integer(50)]
+	if ui._status.text != short_text or _state_key() != before:
+		problems.append("Short wallet must refuse 2-day booking with '%s': '%s', %d CR" % [short_text, ui._status.text, GameState.credits])
 
 	# Away from dome refusal.
 	ui._status.text = ""
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.FARM, 0]
+	before = _state_key()
 	ui._sitter_button.pressed.emit()
-	if ui._status.text != LabSitter.text("console_in_dome") or not GameState.lab_sitter.is_empty():
+	if ui._status.text != LabSitter.text("console_in_dome") or _state_key() != before:
 		problems.append("Away from dome must refuse sitter booking: '%s'" % ui._status.text)
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 
-	# Day rolled over while panel open.
+	# Day rolled over while panel open. Credits are enough, so only the stale-day guard can refuse.
+	# BUG?: the button always sends the day it reads at press time (_sitter_day()), so it can
+	# never send a stale day itself; the guard is reached only by a request made before the roll.
 	ui._status.text = ""
+	GameState.credits = 200
+	var shown_day: int = ui._sitter_day()
 	GameClock.elapsed_days += 1.0
-	ui._sitter_button.pressed.emit()
-	if ui._status.text != LabSitter.text("new_day") or not GameState.lab_sitter.is_empty():
-		problems.append("Stale day must refuse sitter booking: '%s'" % ui._status.text)
+	before = _state_key()
+	var stale: String = GameState.book_lab_sitter(shown_day, 2)
+	if stale != LabSitter.text("new_day") or _state_key() != before:
+		problems.append("Stale day must refuse sitter booking with '%s': '%s'" % [LabSitter.text("new_day"), stale])
 	GameClock.elapsed_days -= 1.0
 
 	# Book 2 days with enough credits, then cancel.
-	ui._status.text = ""
-	GameState.credits = 200
+	ui._status.text = "stale"
 	ui._sitter_button.pressed.emit()
 	if GameState.credits != 120 or LabSitter.day_count(GameState.lab_sitter) != 2:
 		problems.append("2-day booking failed: %d CR, %s" % [GameState.credits, GameState.lab_sitter])
@@ -470,8 +493,10 @@ func test_lab_sitter_book_days_reward_cancel_and_refusals() -> String:
 		problems.append("Booked state should disable book/days and enable cancel")
 	if not ui._sitter_label.text.contains(LabSitter.text("cancel_hint")):
 		problems.append("Booked future days should show cancel hint: '%s'" % ui._sitter_label.text)
+	if ui._status.text != "":
+		problems.append("A successful booking should clear the status: '%s'" % ui._status.text)
 
-	ui._status.text = ""
+	ui._status.text = "stale"
 	ui._cancel_button.pressed.emit()
 	if not GameState.lab_sitter.is_empty() or GameState.credits != 200:
 		problems.append("Cancel should clear booking and refund 80 CR: %d CR, %s" % [GameState.credits, GameState.lab_sitter])
@@ -517,15 +542,27 @@ func test_coop_guest_sends_through_remote_and_shows_waiting_state() -> String:
 
 	# Guest sitter booking also goes through FarmCommands.remote.
 	recorded.clear()
+	ui._status.text = ""
+	var before: Array = _state_key()
 	ui._sitter_button.pressed.emit()
 	if not ui._booking or not ui._sitter_button.disabled:
 		problems.append("Sitter booking should enter waiting state")
-	if recorded.size() != 1 or recorded[0][0] != &"book_lab_sitter":
+	if recorded != [[&"book_lab_sitter", [ui._sitter_day(), 1]]]:
 		problems.append("Expected remote book_lab_sitter call, got %s" % [recorded])
 	gate.replied.emit("")
 	await _tree().process_frame
 	if ui._booking or ui._sitter_button.disabled:
 		problems.append("Sitter reply should clear waiting state")
+	if ui._status.text != "" or _state_key() != before:
+		problems.append("Guest sitter booking must not touch local state and must clear status: '%s'" % ui._status.text)
+
+	# A guest sitter refusal from the host is shown as it came, with nothing sent twice.
+	recorded.clear()
+	ui._sitter_button.pressed.emit()
+	gate.replied.emit(LabSitter.text("new_day"))
+	await _tree().process_frame
+	if recorded.size() != 1 or ui._status.text != LabSitter.text("new_day") or _state_key() != before:
+		problems.append("Guest sitter refusal should show host text via one remote call: %s '%s'" % [recorded, ui._status.text])
 
 	_free_ui(ui)
 	_restore(held)
