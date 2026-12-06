@@ -1,0 +1,150 @@
+extends RefCounted
+## The `lift_repaired {zone, depth}` quest check (slice 215).
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const HOST: String = "player_1"
+const GUEST: String = "player_2"
+const TUBES: String = "lava_tubes"
+
+
+func _quest(id: String, zone: String, depth: int, scope: String = "farm") -> Dictionary:
+	return {
+		"id": id, "kind": "personal" if scope == "player" else "story", "giver": "orin",
+		"title": "Test " + id, "scope": scope, "gates": {}, "offer": { "when": "always" },
+		"steps": [{ "id": "fix", "text": "Repair the lift.", "check": "lift_repaired", "zone": zone, "depth": depth }],
+		"rewards": {},
+	}
+
+
+func _farm() -> GameStateScript:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.lab_gates_kept = gs.all_lab_gate_ids()
+	gs.build_registry()
+	gs.set_world_seed(77)
+	gs.reset_credibility()
+	gs.local_player_id = HOST
+	return gs
+
+
+func _run(body: Callable, fixtures: Array) -> String:
+	var saved_day: float = GameClock.elapsed_days
+	var saved_players: Array[String] = CoopSession.players.duplicate()
+	var table: Dictionary = DataManager._records[&"quests"]
+	var shipped: Dictionary = table["quests"]
+	var mine: Dictionary = {}
+	for quest: Dictionary in fixtures:
+		mine[StringName(str(quest["id"]))] = quest
+	table["quests"] = mine
+	GameClock.elapsed_days = 0.0
+	CoopSession.players.assign([HOST, GUEST])
+	var gs: GameStateScript = _farm()
+	var out: Variant = body.call(gs)
+	gs.free()
+	table["quests"] = shipped
+	FarmCommands.guest = false
+	CoopSession.players.assign(saved_players)
+	GameClock.elapsed_days = saved_day
+	return out if out is String else "The test stopped early or did not return a String."
+
+
+func _done(gs: GameStateScript, id: String, owner: String = "") -> bool:
+	return QuestEngine.is_done(gs, id, owner)
+
+
+## The farm's rover and the guest at the broken lift at depth 3 of the Lava Tubes.
+func _at_lift(gs: GameStateScript) -> void:
+	gs.zones_unlocked.append(TUBES)
+	gs.rover_zone = TUBES
+	gs.rover_depth = 3
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(3))
+	gs.player_places[HOST] = [TUBES, 3]
+	gs.player_places[GUEST] = [TUBES, 3]
+
+
+func test_a_failed_repair_does_not_count_and_a_guests_repair_does() -> String:
+	var fixtures: Array = [
+		_quest("right", TUBES, 3), _quest("own", TUBES, 3, "player"),
+		_quest("zone", "flooded_aquifer", 3), _quest("depth", TUBES, 6),
+	]
+	return _run(func(gs: GameStateScript) -> String:
+		_at_lift(gs)
+		gs.update_quests()
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		gs.credits = 0
+		gs.crystal_ore = 0
+		var refused: String = commands.execute(GUEST, &"repair_lift", [])
+		if refused == "" or _done(gs, "right") or _done(gs, "own", GUEST):
+			commands.free()
+			return "A repair the farm cannot pay for counted."
+		gs.credits = 5000
+		gs.crystal_ore = 100
+		var problem: String = commands.execute(GUEST, &"repair_lift", [])
+		commands.free()
+		if problem != "":
+			return "The guest could not repair: %s" % problem
+		if not _done(gs, "right") or not _done(gs, "own", HOST) or not _done(gs, "own", GUEST):
+			return "The repair did not do the farm's step and each player's."
+		if _done(gs, "zone") or _done(gs, "depth"):
+			return "Another zone's or depth's step was done."
+		# The guest's copy is the host's: the same record and the same quests.
+		var guest: GameStateScript = _farm()
+		guest.local_player_id = GUEST
+		FarmCommands.guest = true
+		var wrong: String = FarmSync.join(FarmSync.capture(gs), guest)
+		var step: Dictionary = fixtures[0]["steps"][0]
+		if QuestEngine.check_value(guest, step, [], "") != 1 or not _done(guest, "right") or _done(guest, "depth"):
+			wrong += " The guest does not agree with the host."
+		FarmCommands.guest = false
+		guest.free()
+		return wrong, fixtures)
+
+
+func test_an_old_save_with_a_fixed_lift_counts_on_load() -> String:
+	var fixtures: Array = [_quest("right", TUBES, 3), _quest("depth", TUBES, 6)]
+	return _run(func(gs: GameStateScript) -> String:
+		# Saved with the lift fixed and no quest yet under way.
+		gs.lifts_repaired = {TUBES: [3]}
+		var data: Dictionary = gs.farm_to_dict()
+		var back: GameStateScript = _farm()
+		var problem: String = back.farm_dict_problem(data)
+		if problem == "":
+			back.put_farm(data)
+			back.update_quests()
+			if not _done(back, "right"):
+				problem = "A lift fixed before the quest did not count."
+			elif _done(back, "depth"):
+				problem = "The lift at 3 counted for depth 6."
+		back.free()
+		return problem, fixtures)
+
+
+func test_every_repairable_lift_is_read_and_others_are_refused() -> String:
+	var lifts: Array = [
+		[TUBES, 3], [TUBES, 6], ["flooded_aquifer", 3], ["colony_mine", 3], ["ice_caves", 3],
+		[MoonDepth.ZONE, MoonDepth.LIFT_DEPTH], [BeltDepth.ZONE, BeltHazards.STATION_DEPTH],
+	]
+	return _run(func(gs: GameStateScript) -> String:
+		for lift: Array in lifts:
+			var quest: Dictionary = _quest("q", str(lift[0]), int(lift[1]))
+			var step: Dictionary = quest["steps"][0]
+			if QuestEngine.data_problem(quest) != "":
+				return "%s was refused: %s" % [lift, QuestEngine.data_problem(quest)]
+			gs.lifts_repaired = {}
+			if QuestEngine.check_value(gs, step, []) != 0:
+				return "%s held with no repair." % [lift]
+			gs.lifts_repaired = {lift[0]: [lift[1]]}
+			if QuestEngine.check_value(gs, step, []) != 1:
+				return "%s did not hold once repaired." % [lift]
+			for text: String in [QuestEngine.progress_text(gs, step)]:
+				if not text.begins_with("Repaired the "):
+					return "Progress text of %s: %s" % [lift, text]
+		for bad: Array in [["atlantis", 3], [TUBES, 2], [TUBES, 0], ["olympus_caves", 3], ["polar_caps", 3], [MoonDepth.ZONE, 6]]:
+			if QuestEngine.data_problem(_quest("q", str(bad[0]), int(bad[1]))) == "":
+				return "%s was accepted." % [bad]
+		var fraction: Dictionary = _quest("q", TUBES, 3)
+		fraction["steps"][0]["depth"] = 3.5
+		if QuestEngine.data_problem(fraction) == "":
+			return "A fractional depth was accepted."
+		return "", [])
