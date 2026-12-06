@@ -302,4 +302,5 @@ func _on_missed(_cost_min: int) -> void:
 		await get_tree().create_timer(float(left_ms) / 1000.0).timeout
 	_busy = false
 	if is_inside_tree() and not _leaving:
-		_toast(problem if problem != "" else Shuttle.text("belt_claim_miss"))
+		var tip: String = "" if problem != "" else HazardHints.tell(&"drift", GameState.local_player_id)  # first miss, once
+		_toast(problem if problem != "" else Shuttle.text("belt_claim_miss") + ("\n" + tip if tip != "" else ""))

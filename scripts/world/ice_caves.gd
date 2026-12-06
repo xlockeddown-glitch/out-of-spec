@@ -122,7 +122,7 @@ func _build_ice_hazards() -> void:
 ## watched by the host from the poses it accepts (CoopRovers), so a guest sends nothing and does
 ## nothing here.
 func _watch_ice() -> void:
-	if not _below or _slick.is_empty() or FarmCommands.guest:
+	if not _below or _slick.is_empty():
 		return
 	var cell: Vector2i = ZoneHazards.cell_of(_rover.global_position)
 	if cell == _slick_last:
@@ -133,8 +133,14 @@ func _watch_ice() -> void:
 			and CoopRovers.driver(GameState.TUNNEL_ROVER) in ["", GameState.local_player_id]
 	if not free:
 		return
+	if FarmCommands.guest:
+		# The host decides the skid; a guest's own screen is told on meeting the slick ice.
+		if from != Vector2i(-1, -1) and IceSlick.is_slick(_slick, cell):  # driven onto it, not parked on it
+			_tell_tip(&"slick")
+		return
 	if GameState.ice_rolled(GameState.local_player_id, from, cell, _rover.global_basis):
 		_hud.push_log("ICE: " + IceSlick.WORDS["skid"])
+		_tell_tip(&"slick")
 		_slick_last = Vector2i(-1, -1)  # the rover was put on a new place: look again from there
 
 
@@ -150,6 +156,8 @@ func _watch_whiteout() -> void:
 			_environment.fog_light_color = IceLook.ICE_PALE
 			_environment.fog_density = IceSlick.FOG_DENSITY
 		_hud.push_log("WHITE-OUT: " + IceSlick.WORDS["in" if on else "out"])
+		if on:
+			_tell_tip(&"whiteout")
 		if not on and _below:
 			_depth_props.show_taken(_taken_today())
 	if on and _below:
@@ -233,6 +241,8 @@ func _tell_cold() -> void:
 	if first and cold <= 0.0:
 		return
 	_hud.push_log(IceDepth.cold_text(cold))
+	if cold > 0.0:
+		_tell_tip(&"cold")
 
 
 func _tell_hub() -> void:

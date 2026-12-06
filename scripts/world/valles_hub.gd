@@ -36,7 +36,7 @@ func _build_zone() -> void:
 	_rover.get_parent().add_child(_decor)
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
-		if _built_depth < VallesDepth.MAX_DEPTH:
+		if VallesDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
@@ -96,7 +96,7 @@ func _process(_delta: float) -> void:
 func _valles_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if _below:
-		if _built_depth < VallesDepth.MAX_DEPTH and ZoneDepth.near_descent(at, _built_depth):
+		if VallesDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
 		return _nearest_find()
 	if VallesDepth.near_hatch(at):
@@ -142,16 +142,25 @@ func _tell_wind() -> void:
 
 func _tell_hub() -> void:
 	var key: String = "%s:%s" % [_hub_near.get("kind", ""), _hub_near.get("id", "")] if not _hub_near.is_empty() else ""
+	if _hub_near.get("kind", "") == HATCH:
+		key += ":shut" if GameState.valles_depth_problem(_built_depth + 1) != "" else ":open"  # re-told when the lab opens the way
 	if key == _told_hub:
 		return
 	_told_hub = key
 	match _hub_near.get("kind", ""):
 		HATCH:
-			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down.")
+			var shut: String = GameState.valles_depth_problem(_built_depth + 1)
+			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+
+
+func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind", "") == HATCH and GameState.valles_depth_problem(_built_depth + 1) != "":
+		return ""
+	return super._hub_verb(target)
 
 
 func _use_hub(target: Dictionary) -> void:
@@ -176,7 +185,7 @@ func _use_find(find_id: String) -> void:
 		_hud.push_log("FIND: " + problem)
 		return
 	var find: Dictionary = ZoneDepth.find_in(ZoneDepth.local_layout, find_id)
-	_hud.push_log("FIND: " + VallesDepth.reward_text(str(find.get("kind", "")), int(find.get("band", -1))))
+	_hud.push_log("FIND: " + VallesDepth.reward_text(str(find.get("kind", "")), int(find.get("band", -1)), _built_depth))
 
 
 func _on_rover_entered_exit() -> void:
