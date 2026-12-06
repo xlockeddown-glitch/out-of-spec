@@ -1,11 +1,11 @@
 class_name AquiferDepth
 extends RefCounted
 ## The Flooded Aquifer (docs/design/zones.md section 13, build step 13): its hub and
-## its depth 1, laid out from the same integer hash as the Lava Tubes (ZoneDepth.stream),
+## its depths 1 to 6, laid out from the same integer hash as the Lava Tubes (ZoneDepth.stream),
 ## on the same 24 by 22 grid of 3 m cells so the tunnels scene, the rover's hold and
 ## the host's checks work unchanged. Pure rules and words; the props are the scene's,
-## the pump and the drained pools are GameState's (`pump_owned`, `pools_drained`, saved).
-## Every number and name here is a [PLACEHOLDER].
+## and the pump, drained pools, shut valves and wet packs are GameState's (`pump_owned`,
+## `pools_drained`, `valves_shut`, `packs_wet`, saved). Every number and name here is a [PLACEHOLDER].
 ##
 ## Water: each pool has a depth from the hash. Deep (PitWater's own stop depth) is a `w`
 ## cell, which the rover cannot enter and a find cannot be taken across; shallow is
@@ -13,10 +13,13 @@ extends RefCounted
 ## Pressure drop & wet pack: each day one side room has an open seal at its doorway
 ## (`valves_shut` shuts it for today), and taking a find that could only be reached by
 ## wading wets the taker's pack (`packs_wet`), spoiling one camp ration once per day.
-## Depths 2 to 6 (slice 12): the same hazards on each, a hatch down from every depth but
-## the last, a lift at depths 3 and 6 (the Lava Tubes' pattern), and the pools, seals and
-## valves stored by depth (storage_id), so draining a pool on depth 2 leaves depth 5 wet.
-## Not built here (later PRs): Vance's quests, a camp.
+## Depths 2 to 6 (feat/aquifer-deep; the permanent flooded room basins `_carve_chambers` are slice 89),
+## a hatch down from every depth but the last, lifts at depths 3 and 6 (`FloodedAquifer`),
+## depths 4 to 6 behind `aquifer_deep`, and pools/valves stored by depth (`storage_id`), so
+## draining a pool on depth 2 leaves depth 5 wet. The Aquifer camp (`Camp.CELLS`) and Vance's
+## `the_sump_sample` quest (`data/quests.json`) are built.
+## Not built here (later PRs): Vance's `dry_boots` quest, walkers in the Aquifer, and the
+## time cost of pressure drops or a find drifting to the floor.
 
 const ZONE: String = "flooded_aquifer"
 ## Six depths below the hub, as the Lava Tubes [PLACEHOLDER]: lifts at 3 and 6, and 4 to 6
