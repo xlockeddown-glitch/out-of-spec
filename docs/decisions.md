@@ -3,6 +3,18 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Quest zone checks (slice 170)
+
+- Added the three `zones.md` §10.2 step checks (`zone_visited`, `depth_reached`, `find_in_zone`) to `QuestEngine` ([scripts/quests/quest_engine.gd](../scripts/quests/quest_engine.gd)): `CHECKS`, `data_problem()`, `check_value()`, and SP811-clean `progress_text()`.
+- Recorded per-player visits (`reached_<zone>` for all zones including `lava_tubes` and `colony_mine`), per-player deepest depths (`depth_<zone>`), and per-player finds/species (`find:<zone>:<kind_or_species>`) in `GameState.action_counts` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)), which is already saved and synced. Farm-scope `zone_visited` and `depth_reached` also read the existing farm-wide `zones_unlocked` and `deepest_depth` (a deliberate bridge for old saves); farm-scope `find_in_zone` reads only the players' `find:` records (a species caught elsewhere, or in an old save, does not count). Player-scope steps read only the owner's `action_counts`. `depth_<zone>` and `reached_<zone>` are written for the acting player by the command (`move_rover`, `fast_travel`, `change_depth`, `use_lift`, `change_belt_depth`) and for every other player by their own `report_place`; one player's descent never credits another. A `report_place` credits only a zone in `zones_unlocked` (shuttle places are judged by the trip checks) and a depth no deeper than `deepest_depth`, so a bare client report writes no record. `reached_<zone>` is a trip count for a driver (`move_rover`, `fast_travel` count every trip) and a once-only flag for a passenger or walk-in (`_note_player_visit`): `zone_visited` reads it as 'at least once', and no shipped `counter` step uses `reached_*` with `at_least` above 1 for a passenger (intended; do not add one). Moon and belt find keys carry the layout's own `kind` (tested). `data_problem()` also refuses a step with both `find` and `species`, and a `depth` that is fractional or deeper than that zone's own maximum (`ZonePresence.place_problem`), or of a zone with no scene. `CoopSession.PROTOCOL` stays unchanged (no new saved or synced fields).
+- Added unit tests in [tests/test_quests_zone_checks.gd](../tests/test_quests_zone_checks.gd).
+
+**Decisions for Ryan**
+
+- [PLACEHOLDER] Progress text templates (`"Visit %s"` / `"Visited %s"`, `"%s: depth %s of %s"`, `"Find %s in %s"` / `"Found %s in %s"`) and `action_counts` key prefixes (`depth_`, `find:`) are placeholders until tuned or wired into `QuestLog` rows.
+- [ASSUMPTION] No backfill: players who visited, descended or found things before this slice have no `depth_*`, `find:*` or (for Lava Tubes, Colony Mine, Belt, Moon) `reached_*` records, so a player-scope step asks them to do it again. `reached_<zone>` is now also written for passengers and walk-ins (once, by `report_place`), so a quest offer that reads `reached_<zone>` opens for them too. `find` ids are not checked against a kind list in `data_problem()` (kinds come from several layouts).
+- [ASSUMPTION] Existing `data/quests.json` quests that use `counter` (`reached_*`, `catch_stray`, `take_*`) were left untouched so no shipped quest behavior or save state changes.
+
 ## 2026-12-05 — Quest log UI tests (slice 171)
 
 - Added [tests/test_quest_log_ui.gd](../tests/test_quest_log_ui.gd) covering missing `QuestsUI` ([scripts/ui/quests_ui.gd](../scripts/ui/quests_ui.gd)) and `FieldPhoneHUD` ([scripts/ui/field_phone_hud.gd](../scripts/ui/field_phone_hud.gd)) cases:
