@@ -58,9 +58,15 @@ func _day_without_fall(depth: int, from_day: int = 1) -> int:
 	return -1
 
 
-## The knock's size on the steering from zero: BASALT_KNOCK_M of usage.
+## The steering's change for BASALT_KNOCK_M of usage, taken from a fresh encoder of the same
+## kind through add_usage itself (no assumption that the wear is linear or has a fixed sign).
 func _knock_size(gs: GameStateScript) -> float:
-	return absf(gs.steering.usage_drift_rate * ZoneDepth.BASALT_KNOCK_M)
+	var other: GameStateScript = _state()
+	other.steering.error = 0.0
+	other.steering.add_usage(ZoneDepth.BASALT_KNOCK_M)
+	var size: float = absf(other.steering.error)
+	other.free()
+	return size
 
 
 func test_cleared_layout_opens_cells_only_for_that_day_and_depth_and_uncleared_unchanged() -> String:
@@ -265,31 +271,22 @@ func test_knock_is_host_only_and_a_guest_instance_records_nothing() -> String:
 
 func test_no_knock_without_a_fall_above_the_deep_depths_or_after_a_reload_and_a_lift_knocks() -> String:
 	var problems: Array[String] = []
-	# A deep depth with no fall today: the generator may always place one, then none exists to test.
+	# A deep depth with no fall today: the generator places a fall on every day searched at
+	# depths 4-6, so there is no such day to test; this fails if that stops being true silently.
 	for deep: int in [4, 5, 6]:
-		var quiet: int = _day_without_fall(deep)
-		if quiet < 0:
-			continue
-		var run: String = _at(float(quiet - 1) + 0.25, func() -> String:
-			var gs: GameStateScript = _state()
-			gs.lifts_repaired = { ZONE: [3, 6] }
-			gs.steering.error = 0.0
-			_rover_at(gs, deep - 1, ZoneDepth.descent_position(deep - 1))
-			if gs.change_depth(deep, HOST) != "" or not is_equal_approx(gs.steering.error, 0.0) or not gs.basalt_knocked.is_empty():
-				problems.append("Depth %d with no fall today knocked the steering or recorded a knock." % deep)
-			gs.free()
-			return "")
-		if run != "":
-			return run
+		if _day_without_fall(deep) >= 0:
+			problems.append("Depth %d now has a day with no fall: add its no-knock case." % deep)
 	var run_shallow: String = _at(0.25, func() -> String:
 		var gs: GameStateScript = _state()
 		for depth: int in [1, 2, 3]:
 			gs.steering.error = 0.0
-			_rover_at(gs, depth - 1, ZoneDepth.descent_position(depth - 1) if depth > 1 else ZoneDepth.descent_position(0))
+			_rover_at(gs, depth - 1, ZoneDepth.descent_position(depth - 1))
 			if gs.change_depth(depth, HOST) != "":
 				problems.append("Could not go down to depth %d." % depth)
 			if not is_equal_approx(gs.steering.error, 0.0):
 				problems.append("Going down to depth %d knocked the steering." % depth)
+			if not gs.basalt_knocked.is_empty():
+				problems.append("Going down to depth %d recorded a knock." % depth)
 		gs.free()
 		return "")
 	if run_shallow != "":
@@ -302,7 +299,7 @@ func test_no_knock_without_a_fall_above_the_deep_depths_or_after_a_reload_and_a_
 		gs.lifts_repaired = { ZONE: [3, 6] }
 		gs.steering.error = 0.0
 		_rover_at(gs, 0, ZoneDepth.lift_position(0))
-		var reply: String = gs.use_lift(6, HOST)
+		var reply: String = gs.use_lift(6)  # "" resolves to the local player, as change_depth does
 		if reply != "":
 			problems.append("use_lift to depth 6 was refused: %s" % reply)
 		elif not is_equal_approx(absf(gs.steering.error), _knock_size(gs)):
@@ -338,6 +335,8 @@ func test_rockfall_props_swap_pile_and_rubble_and_leave_one_node_and_the_cache_f
 	props.build_rockfall(plain)
 	if props.find_children("Rockfall", "", false, false).size() != 1:
 		problems.append("A rebuild left %d Rockfall nodes, wanted 1." % props.find_children("Rockfall", "", false, false).size())
+	if props.get_child_count() != 1:
+		problems.append("A rebuild left %d children, wanted exactly the one Rockfall." % props.get_child_count())
 	var pile: Node = props.get_node("Rockfall")
 	if pile.find_children("*", "Label3D", true, false).is_empty():
 		problems.append("The uncleared pile has no LOOSE BASALT label.")
@@ -363,6 +362,125 @@ func test_rockfall_props_swap_pile_and_rubble_and_leave_one_node_and_the_cache_f
 		problems.append("local_for kept a layout cached before the clear.")
 	ZoneDepth.set_local(held_depth, held_layout, held_zone)
 	return "\n".join(problems)
+
+
+func test_guest_use_lift_records_no_knock() -> String:
+	var day: int = _day_with_fall(6)
+	if day < 0:
+		return "No day with a depth-6 loose basalt fall."
+	var held_guest: bool = FarmCommands.guest
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.lifts_repaired = { ZONE: [3, 6] }
+		gs.steering.error = 0.0
+		_rover_at(gs, 0, ZoneDepth.lift_position(0))
+		FarmCommands.guest = true
+		var reply: String = gs.use_lift(6, HOST)
+		FarmCommands.guest = false
+		if reply != "":
+			problems.append("The guest-side use_lift was refused: %s" % reply)
+		if not is_equal_approx(gs.steering.error, 0.0) or not gs.basalt_knocked.is_empty():
+			problems.append("A guest instance's use_lift knocked the steering or recorded a knock.")
+		gs.free()
+		return "")
+	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
+func test_a_rover_parked_in_a_reopened_cell_survives_a_save_and_load_and_cleared_cells_drive() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var cleared_layout: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day, true)
+		var cell: Vector2i = (cleared_layout["fall"]["cells"] as Array)[0]
+		var spot: Vector3 = TunnelRock.at_in(cleared_layout["grid"], cell) + Vector3(0.0, 0.05, 0.0)
+		var gs: GameStateScript = _state()
+		gs.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+		_rover_at(gs, 4, spot)
+		var back: GameStateScript = _state()
+		back.lifts_repaired = gs.lifts_repaired
+		if back.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict()))) != "":
+			problems.append("Load refused the saved farm.")
+		if back.rover_depth != 4 or not back.rover_transforms.has(back.TUNNEL_ROVER) \
+				or back.parked_rover_transform(back.TUNNEL_ROVER).origin.distance_to(spot) > 0.01:
+			problems.append("A rover parked in a reopened cell was moved by settle_rover_depth on load.")
+		# The same pose is out of bounds when the basalt is not cleared.
+		if TunnelRock.holds_in(ZoneDepth.grid_for(4, SEED, day, ZONE, {}), spot):
+			problems.append("The reopened cell is already open when uncleared.")
+		if not TunnelRock.holds_in(ZoneDepth.grid_for(4, SEED, day, ZONE, gs.basalt_cleared), spot):
+			problems.append("The reopened cell is not held when cleared.")
+		# take_find on a cleared depth 4 still validates through the cleared layout.
+		var find: Dictionary = (cleared_layout["finds"] as Array)[0]
+		_rover_at(gs, 4, TunnelRock.at_in(cleared_layout["grid"], find["cell"]) + Vector3(0.0, 0.05, 0.0))
+		var got: String = gs.take_find(str(find["id"]), day, HOST) if gs.has_method("take_find") else "no take_find"
+		if got != "":
+			problems.append("take_find on a cleared depth 4 was refused: %s" % got)
+		back.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_scene_rebuilds_in_place_on_a_clear_with_magma_pile_and_colliders() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var held: Dictionary = {
+		"zone": GameState.rover_zone, "depth": GameState.rover_depth, "lent": GameState.rover_lent,
+		"tf": GameState.rover_transforms.duplicate(true), "seed": GameState.world_seed,
+		"cleared": GameState.basalt_cleared.duplicate(true), "l_zone": ZoneDepth.local_zone,
+		"l_depth": ZoneDepth.local_depth, "l_layout": ZoneDepth.local_layout.duplicate(true),
+	}
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		GameState.world_seed = SEED
+		GameState.rover_lent = true
+		GameState.rover_zone = ZONE
+		GameState.rover_depth = 4
+		GameState.rover_transforms.erase(GameState.TUNNEL_ROVER)
+		GameState.basalt_cleared = {}
+		var tubes: Node = (load("res://scenes/basalt_tunnels.tscn") as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(tubes)
+		var rock: TunnelRock = tubes.get_node("WorldView/WorldViewport/World/Rock") as TunnelRock
+		var before: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and str(n.name).begins_with("Rock")).size()
+		var cell: Vector2i = (ZoneDepth.local_layout["fall"]["cells"] as Array)[0]
+		if TunnelRock.tile(cell) != "#":
+			problems.append("The fall's cell is not rock before the clear.")
+		GameState.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+		tubes._resync_depth()  # what _process does each frame: no depth change needed
+		if TunnelRock.tile(cell) != ".":
+			problems.append("The scene did not reopen the fall's cell after the clear.")
+		var after: int = rock.get_children().filter(func(n: Node) -> bool: return n is StaticBody3D and str(n.name).begins_with("Rock")).size()
+		if after == before:
+			problems.append("The rock colliders did not change with the clear.")
+		if rock.get_node_or_null("Magma") == null or rock.get_node_or_null("Blocks") == null:
+			problems.append("rebuild_from_layout lost the Blocks or the Magma.")
+		var props: Node = tubes._depth_props
+		if props.find_children("Rockfall", "", false, false).size() != 1 or props.get_node("Rockfall").find_children("*", "Label3D", true, false).size() != 0:
+			problems.append("The scene still shows the loose basalt pile after the clear.")
+		tubes.queue_free()
+		return "")
+	GameState.rover_zone = held["zone"]
+	GameState.rover_depth = held["depth"]
+	GameState.rover_lent = held["lent"]
+	GameState.rover_transforms = held["tf"]
+	GameState.world_seed = held["seed"]
+	GameState.basalt_cleared = held["cleared"]
+	ZoneDepth.set_local(held["l_depth"], held["l_layout"], held["l_zone"])
+	return run if run != "" else "\n".join(problems)
+
+
+func test_shore_room_and_clear_loose_basalt_count_and_emit_alike() -> String:
+	var src: String = FileAccess.get_file_as_string("res://scripts/autoload/GameState.gd")
+	var shore: String = src.substr(src.find("func shore_room("), 1800)
+	var clear: String = src.substr(src.find("func clear_loose_basalt("), 2400)
+	for body: String in [shore, clear]:
+		if not "action_counts.get_or_add(" in body or body.count("_changed.emit()") != 1:
+			return "A counter-bumping action does not emit exactly its one zone signal after the count."
+	return ""
 
 
 func test_save_round_trip_pruning_and_wrong_zone_rejected() -> String:

@@ -6992,7 +6992,7 @@ func _apply_basalt_knock(depth: int, player_id: String) -> void:
 	basalt_knocked = ZoneDepth.prune(basalt_knocked, day)
 	if ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth):
 		return
-	var today: Dictionary = ZoneDepth.layout(world_seed, TUNNELS_ZONE, depth, day, false)
+	var today: Dictionary = ZoneDepth.layout(world_seed, TUNNELS_ZONE, depth, day, false)  # uncleared on purpose: cleared returned above
 	if (today.get("fall", {}) as Dictionary).is_empty():
 		return
 	var who: String = _player(player_id)
@@ -9224,7 +9224,7 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	elif polar:
 		today = PolarDepth.layout(world_seed, rover_depth, day)
 	else:
-		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day)
+		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -9675,7 +9675,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 	var vents: Array = ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
 	var reason: String = ZoneHazards.entry_problem(vent_id, vents, GameClock.elapsed_days, place_of(player_id), depth_of(player_id), rover_depth)
 	if reason == "":
-		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
+		var today: Dictionary = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, depth_of(player_id), day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, depth_of(player_id)))
 		var vent: Dictionary = ZoneHazards.vent_in(vents, vent_id)
 		var at: Variant = _rover_pose_now(TUNNEL_ROVER)  # honours the told pose and the drive lease
 		reason = ZoneHazards.reach_problem(TunnelRock.at_in(today["grid"], vent["cell"]), rover_zone, at != null, at if at != null else Vector3.ZERO)

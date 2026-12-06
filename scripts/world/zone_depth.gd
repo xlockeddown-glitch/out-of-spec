@@ -410,10 +410,12 @@ static func local_for(world_seed: int, day: int, cleared: Variant = null) -> Dic
 	return local_layout
 
 
-## Whether the Lava Tubes' loose basalt at `depth` is cleared on `day`: from `cleared` (a
-## basalt_cleared record) when the caller passes one, else the GameState autoload's.
+## Whether the Lava Tubes' loose basalt at `depth` is cleared on `day`, by the caller's
+## basalt_cleared record. No record (null) means uncleared: this static class never reads the
+## GameState autoload, so a Lava caller that forgets the record is wrong the same way in tests
+## and in the game.
 static func _is_cleared(cleared: Variant, day: int, depth: int) -> bool:
-	return basalt_cleared_today(cleared if cleared is Dictionary else GameState.basalt_cleared, day, depth)
+	return cleared is Dictionary and basalt_cleared_today(cleared, day, depth)
 
 
 ## Takes the rover's depth for this screen: today's layout of it, or the hub.
@@ -521,8 +523,8 @@ static func pose_for_depth(depth: int) -> Transform3D:
 
 ## Where a rebuilt scene starts its rover: `known` (the pose the host parked or told,
 ## or null) if it lies inside `depth`'s rock, else where the depth starts it.
-static func rebuild_pose(known: Variant, depth: int, world_seed: int, day: int, zone: String = ZONE) -> Transform3D:
-	if known is Transform3D and TunnelRock.holds_in(grid_for(depth, world_seed, day, zone), (known as Transform3D).origin):
+static func rebuild_pose(known: Variant, depth: int, world_seed: int, day: int, zone: String = ZONE, cleared: Variant = null) -> Transform3D:
+	if known is Transform3D and TunnelRock.holds_in(grid_for(depth, world_seed, day, zone, cleared), (known as Transform3D).origin):
 		return known
 	return pose_for_depth(depth)
 

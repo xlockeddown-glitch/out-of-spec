@@ -711,7 +711,7 @@ func _rover_pose_for_rebuild() -> Transform3D:
 	var known: Variant = CoopRovers.told_pose(GameState.TUNNEL_ROVER) if FarmCommands.guest else null
 	if known == null and GameState.rover_transforms.has(GameState.TUNNEL_ROVER):
 		known = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
-	return ZoneDepth.rebuild_pose(known, GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_id())
+	return ZoneDepth.rebuild_pose(known, GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_id(), GameState.basalt_cleared)
 
 
 ## Not left to a signal, which a busy swap can swallow and a later snapshot with the
