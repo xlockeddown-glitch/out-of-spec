@@ -169,6 +169,57 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	return problem
 
 
+func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> String:
+	var saved: Dictionary = _save_state()
+	var held_days: float = GameClock.elapsed_days
+	var depth: int = 3
+	var day: int = -1
+	for candidate: int in range(1, 80):
+		var kinds: Array[String] = []
+		for find: Dictionary in MineDepth.layout(SEED, depth, candidate).get("finds", []):
+			kinds.append(str(find["kind"]))
+		if "lost_gear" in kinds and "robot_parts" in kinds:
+			day = candidate
+			break
+	if day < 0:
+		return "No day with both lost gear and robot parts to build."
+	GameClock.elapsed_days = float(day - 1) + 0.25
+	GameState.world_seed = SEED
+	GameState.rover_zone = MineDepth.ZONE
+	GameState.rover_depth = depth
+	GameState.rover_lent = true
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var scene: ColonyMine = packed.instantiate() as ColonyMine
+	_root().add_child(scene)
+	var problem: String = ""
+	var seen: Dictionary = {}
+	for find: Dictionary in ZoneDepth.local_layout.get("finds", []):
+		var kind: String = str(find["kind"])
+		if kind != "lost_gear" and kind != "robot_parts":
+			continue
+		var node: Node3D = scene._depth_props.find_node(str(find["id"]))
+		if node == null:
+			problem = "No marker for %s." % kind
+			break
+		var label_text: String = ""
+		for child: Node in node.get_children():
+			if child is Label3D:
+				label_text = (child as Label3D).text
+		if label_text != str(MineDepth.NAMES[kind]):
+			problem = "%s marker is labelled '%s'." % [kind, label_text]
+			break
+		if node.get_child_count() < 4 or _has_collision(node):
+			problem = "%s marker is not a plain primitive pile." % kind
+			break
+		seen[kind] = true
+	if problem == "" and seen.size() < 2:
+		problem = "Built scene did not hold both kinds (%s)." % str(seen.keys())
+	_free(scene)
+	GameClock.elapsed_days = held_days
+	_restore_state(saved)
+	return problem
+
+
 func test_lava_tubes_does_not_get_mine_look() -> String:
 	var saved: Dictionary = _save_state()
 	var brass_before: Color = TunnelLook.flat_mat(TunnelLook.BRASS).albedo_color
