@@ -125,30 +125,61 @@ func test_zone_visited_check() -> String:
 func test_host_report_place_records_a_visit_and_depth() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_both(gs)
-		# The zone is open and the rover has been to depth 1 (what a real descent leaves).
-		gs.zones_unlocked.append(TUBES)
-		gs.deepest_depth[TUBES] = 1
-		var err: String = gs.report_place(TUBES, 1, HOST)  # the host's own report
+		# A real trip: the host drives in and down one level, then reports in as host and guest.
+		var err: String = _drive_in(gs, HOST)
 		if err != "":
-			return "report_place failed: %s" % err
+			return err
+		err = gs.report_place(TUBES, 0, GUEST)  # the guest walks in at the hub first
+		if err != "":
+			return "report_place(guest, 0) failed: %s" % err
+		err = gs.change_depth(1, HOST)
+		if err != "":
+			return "change_depth(1) failed: %s" % err
+		if not gs.zones_unlocked.has(TUBES) or int(gs.deepest_depth.get(TUBES, 0)) < 1:
+			return "A real descent must leave the zone unlocked and deepest_depth at 1."
+		err = gs.report_place(TUBES, 1, GUEST)
+		if err != "":
+			return "report_place(guest, 1) failed: %s" % err
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 1:
+			return "A guest who followed a real trip must be credited a visit and depth 1."
 		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 1:
-			return "The host's own report must be recorded for the host."
+			return "The host's drive must record the host's visit and depth."
 		return "")
 
 
 func test_report_place_without_a_trip_credits_nothing() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_both(gs)
-		# No rover moved and no zone opened: the report may move the place, but no quest record.
+		# No rover moved and no zone opened: a depth-0 report may move the place, but no quest record.
+		gs.report_place(TUBES, 0, GUEST)
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0:
+			return "A depth-0 report for a locked zone must write no visit."
 		gs.report_place(TUBES, 1, GUEST)
 		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0 or gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 0:
 			return "A report for a zone nobody drove to must write no visit and no depth."
+		# Depth reached but the zone not unlocked: still nothing.
+		gs.deepest_depth[TUBES] = 1
+		gs.report_place(TUBES, 0, GUEST)
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0:
+			return "A locked zone must write no visit even when a depth is recorded."
 		# The zone is open but only to depth 1: a report of depth 3 gets no depth record.
 		gs.zones_unlocked.append(TUBES)
-		gs.deepest_depth[TUBES] = 1
 		gs.report_place(TUBES, 3, GUEST)
 		if gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 0:
 			return "A report deeper than the rover has been must write no depth."
+		return "")
+
+
+func test_shuttle_place_report_without_a_trip_is_refused() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_both(gs)
+		# Nobody booked a shuttle: a bare report for a moon is refused and records nothing.
+		for place: String in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
+			var err: String = gs.report_place(place, 1, GUEST)
+			if err == "":
+				return "A report for %s without a shuttle trip must be refused." % place
+			if gs.action_count(gs.REACHED_PREFIX + place, GUEST) != 0 or gs.action_count(gs.DEPTH_PREFIX + place, GUEST) != 0:
+				return "A refused shuttle report for %s must write no record." % place
 		return "")
 
 
@@ -327,14 +358,17 @@ func test_record_zone_ids_are_zone_data_ids() -> String:
 
 func test_moon_and_belt_finds_have_a_kind_for_the_find_key() -> String:
 	# take_moon_find / take_belt_find write find:<zone>:<kind>; an empty kind would never match a step.
-	for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
-		for find: Dictionary in MoonDepth.layout(77, depth, 1).get("finds", []):
-			if str(find.get("kind", "")) == "":
-				return "A moon find at depth %d has no kind." % depth
-	for depth: int in range(1, BeltDepth.MAX_DEPTH + 1):
-		for find: Dictionary in BeltDepth.layout(77, depth, 1).get("finds", []):
-			if str(find.get("kind", "")) == "":
-				return "A belt find at depth %d has no kind." % depth
+	for entry: Array in [[MoonDepth.ZONE, MoonDepth.MAX_DEPTH], [BeltDepth.ZONE, BeltDepth.MAX_DEPTH]]:
+		var seen: int = 0
+		for depth: int in range(1, int(entry[1]) + 1):
+			for day: int in range(1, 6):
+				var layout: Dictionary = MoonDepth.layout(77, depth, day) if entry[0] == MoonDepth.ZONE else BeltDepth.layout(77, depth, day)
+				for find: Dictionary in layout.get("finds", []):
+					seen += 1
+					if str(find.get("kind", "")) == "":
+						return "A %s find at depth %d has no kind." % [entry[0], depth]
+		if seen == 0:
+			return "No finds were found in any %s layout, so the kind check did not run." % entry[0]
 	if not ZoneData.has_zone(StringName(MoonDepth.ZONE)) or not ZoneData.has_zone(StringName(BeltDepth.ZONE)):
 		return "The moon and belt find keys must name ZoneData zones."
 	return ""
