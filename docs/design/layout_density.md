@@ -1,6 +1,6 @@
 # Layout and density: how full each place is (design proposal)
 
-Status: **design approved 2026-12-04 (§7).** Slice 71 implements the density data in step 1. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
+Status: **design approved 2026-12-04 (§7); steps 1 to 8 of §8 built (slices 71 to 117, through #390; PROTOCOL now 92).** What each slice built is noted in §8. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Ryan, 2026-11-27: "Do we have map organization and filling out planned? Some parts should be cluttered, some more open, etc. Just depends on the biome/area."
 
@@ -109,17 +109,25 @@ Answered 2026-12-04: Ryan approved the recommended answer to all six (see docs/d
 
 ## 8. Build order (small PRs, one job each)
 
-1. **Density data.** The `density` blocks in `data/biomes.json` and `data/zones.json`, a pure reader, tests. No change on screen.
-2. **Surface scatter, small clutter only.** `SurfaceScatter` with no-collision clutter for the four outer biomes and the outer ring, chunked MultiMesh, keep-clear rules, lanes, budget test, same-on-every-PC test (two builds, same seed, same set), land-hash tests. **Built in slice 72.**
-3. **Surface big clutter.** Colliding boulders and blocks for grades 3 to 5, the `dig_problem` refusal, the old-save move, full-obstacle lane BFS with turning spaces, PROTOCOL bump. Marked grade 5 lanes refuse digging and stone like roads [ASSUMPTION], so a lane is never cut.
-4. **Landmarks and hand-placed rows.** The Frost Flats pillar or probe mast and its pocket, the Landing Field scrapyard corner and painted taxi lines, the Basalt clearing, the farm yard rows. PROTOCOL bump if any of them collide.
-5. **Colony Mine hub and shafts.** Its own head-frame yard hub and packed shaft-grid room pieces for depths 2 to 6 (after slice 13 lands). PROTOCOL bump. **Hub built in slice 78. Shafts built in slice 83.**
+1. **Density data.** The `density` blocks in `data/biomes.json` and `data/zones.json`, a pure reader, tests. No change on screen. **Built in slice 71 (LD1, `DensityData`).**
+2. **Surface scatter, small clutter only.** `SurfaceScatter` with no-collision clutter for the four outer biomes and the outer ring, chunked MultiMesh, keep-clear rules, lanes, budget test, same-on-every-PC test (two builds, same seed, same set), land-hash tests. **Built in slice 72.** Scatter measure in `tools/measure_land.gd` in slice 75; windowed draw-call and frame-time measure, scatter on and off, in slice 106 (scatter adds about 5 draw calls per view; a low-end PC run is still owed).
+3. **Surface big clutter.** Colliding boulders and blocks for grades 3 to 5, the `dig_problem` refusal, the old-save move, full-obstacle lane BFS with turning spaces, PROTOCOL bump. Marked grade 5 lanes refuse digging and stone like roads [ASSUMPTION], so a lane is never cut. **Built:** big colliding clutter and lane BFS in slice 74 (LD3a, PROTOCOL 80); dig and stone refusal under big props and on rover lanes in slice 76 (PROTOCOL 81); the old-save move in slice 80.
+4. **Landmarks and hand-placed rows.** The Frost Flats pillar or probe mast and its pocket, the Landing Field scrapyard corner and painted taxi lines, the Basalt clearing, the farm yard rows. PROTOCOL bump if any of them collide. **Built in slice 73 (LD4), visual only, no PROTOCOL bump.** Later: Basalt lane-post caps glow once the ridge opens (slice 101); Lab Quarter antennas and pads on the west road, kept clear of scatter (slice 103); hover names on the probe mast, scrapyard, cooled flow and lane posts (slice 109).
+5. **Colony Mine hub and shafts.** Its own head-frame yard hub and packed shaft-grid room pieces for depths 2 to 6 (after slice 13 lands). PROTOCOL bump. **Hub built in slice 78 (LD5a, PROTOCOL 82). Shafts built in slice 83 (LD5b, PROTOCOL 83).**
 6. **Ice Caves hub and caverns.** Ice-hall hub built in slice 81 (LD6a, PROTOCOL 84). Open cavern pieces for depth 2 built in slice 87 (LD6b, PROTOCOL 85), working with slick ice and white-out.
 7. **Aquifer chambers.** Pump-house hub built in slice 85 (LD7a, PROTOCOL 86). Flooded-chamber pieces for depths 2–6 built in slice 89 (LD7b, PROTOCOL 87).
-8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each. Depth 2 now has colliding breakdown blocks (slice 111).
+8. **Later areas** (Valles Marineris, Olympus Mons) are laid out to this doc when their slices come up (30, 31, both built). Olympus: one huge hall, four breakdown blocks in 66 m, a skylight shaft, and depths of two huge halls with two finds each. Depth 2 now has colliding breakdown blocks (slice 111, PROTOCOL 89).
 
-Open bands between biomes in the outer ring (grade 1 within 5 m of a boundary): built in slice 107.
+Open bands between biomes in the outer ring (grade 1 within 5 m of a boundary): built in slice 107 (PROTOCOL 90).
 
 Packed Basalt patches beyond the pad apron use the rover slope limit for big props: built in slice 108 (PROTOCOL 91).
+
+Zone clutter (`ZoneScatter`, no collision) in the hubs and depths 2 and down: slice 93 (Mine, Ice Caves, Aquifer, Lava Tubes), slice 96 (Phobos, Deimos, Valles, Olympus), slice 104 (Polar Caps, its density block an [ASSUMPTION] copied from the Ice Caves).
+
+Zone touches on §2 rule 7 and §5: one hash-picked skylight room per Lava Tubes depth 2 and down, emissive, no collision (slice 100); a brighter emissive beacon post on WAY UP pads at depths 2 and down (slice 117).
+
+Other layout work: the phone names the biome when the rover crosses into it (slice 102); Frost Flats wind drift over grade 1 ground, one CPU particle system (slice 110).
+
+Checks: `tools/layout_sweep.gd` runs 100 seeds for lane BFS, per-biome budgets, the depth 2 fallback rate and ZoneScatter counts (slice 105); host and guest get the same `BigScatter`, `LandmarkDressing` and `ZoneScatter` on the same seed in all nine scattered zones (slice 116).
 
 Every number in these PRs is a [PLACEHOLDER], recorded in `docs/decisions.md`.
