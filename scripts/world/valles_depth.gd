@@ -1,7 +1,7 @@
 class_name VallesDepth
 extends RefCounted
-## Valles Marineris, the first far site (docs/design/zones.md section 11, build slice 30): the
-## canyon hub, two depths further down the canyon, and the three hazards: wind, thin air and the
+## Valles Marineris, the first far site (docs/design/zones.md section 11, build slices 30 and 122): the
+## canyon hub, four depths further down the canyon, and the three hazards: wind, thin air and the
 ## long drive. Laid out from the same integer hash as the other zones (ZoneDepth.stream) on the
 ## same 24 by 22 grid of 3 m cells, so the tunnels scene, the rover's hold and the host's checks
 ## work unchanged. Pure rules and words; the props are the scene's, the air stamps are GameState's
@@ -16,8 +16,11 @@ extends RefCounted
 ## fast travel after the first visit costs none.
 
 const ZONE: String = "valles_marineris"
-## Two depths below the hub [PLACEHOLDER] (a lift is every third depth, so none is built).
-const MAX_DEPTH: int = 2
+## Four depths below the hub [PLACEHOLDER]; travel is by the descent (no lift at depth 3 [ASSUMPTION]).
+const MAX_DEPTH: int = 4
+## A lab gate on the hatch from depth 2 [ASSUMPTION].
+const DEEP_DEPTH: int = 3
+const DEEP_GATE: String = "valles_deep"
 ## The hub's way down is the Lava hub's (ZoneDepth.DESCENT_CELL), so the same rover checks work.
 const NAMES: Dictionary = { "sediment": "a layered core", "mineral": "a mineral" }
 
@@ -29,12 +32,18 @@ const REWARDS: Dictionary = {
 	"sediment": { "credits": 14 },
 	"mineral": { "crystal_ore": 1, "credits": 8 },
 }
+## Growth per level below depth 1 [PLACEHOLDER].
+const CREDIT_RATE: float = 0.25
+const ORE_PER_LEVEL: int = 1
 const KINDS: Array[String] = ["sediment", "sediment", "sediment", "mineral"]
 
 ## The rooms and passages of each depth (top left): three rooms and the trunk, as the Ice Caves have.
 const ROOMS: Dictionary = {
 	1: [Rect2i(2, 8, 7, 5), Rect2i(15, 8, 7, 5), Rect2i(8, 1, 7, 5)],
 	2: [Rect2i(1, 7, 8, 7), Rect2i(14, 9, 8, 5), Rect2i(9, 1, 6, 6)],
+	# Depths 3 and 4 [PLACEHOLDER]: wider/shifted rooms on the same trunk and passages.
+	3: [Rect2i(1, 6, 8, 7), Rect2i(14, 7, 9, 7), Rect2i(7, 1, 10, 5)],
+	4: [Rect2i(1, 7, 9, 7), Rect2i(15, 6, 8, 8), Rect2i(6, 1, 12, 5)],
 }
 const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i(11, 6, 2, 8)]
 const LANDING := Rect2i(8, 15, 7, 4)
@@ -168,13 +177,23 @@ static func find_count() -> int:
 
 
 ## What a find pays: { "crystal_ore": n, "credits": n }, only what it has.
-static func reward(kind: String) -> Dictionary:
-	return (REWARDS.get(kind, {}) as Dictionary).duplicate()
+static func reward(kind: String, depth: int = 1) -> Dictionary:
+	var pay: Dictionary = (REWARDS.get(kind, {}) as Dictionary).duplicate()
+	var levels: int = maxi(depth - 1, 0)
+	if pay.has("credits"):
+		pay["credits"] = roundi(int(pay["credits"]) * (1.0 + CREDIT_RATE * levels))
+	if pay.has("crystal_ore"):
+		pay["crystal_ore"] = int(pay["crystal_ore"]) + ORE_PER_LEVEL * levels
+	return pay
 
 
-static func reward_text(kind: String, band: int = -1) -> String:
+static func has_way_down(depth: int) -> bool:
+	return depth >= 0 and depth < MAX_DEPTH
+
+
+static func reward_text(kind: String, band: int = -1, depth: int = 1) -> String:
 	var parts: PackedStringArray = []
-	var pay: Dictionary = reward(kind)
+	var pay: Dictionary = reward(kind, depth)
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):

@@ -1,6 +1,6 @@
 extends "res://tests/coop_net.gd"
-## Valles Marineris (docs/design/zones.md section 11, slice 30): the canyon hub, depths from the
-## seed, wind, thin air, the long first drive, the layered-cores quest, the saved fields and
+## Valles Marineris (docs/design/zones.md section 11, slices 30 and 122): the canyon hub, four depths from the
+## seed, wind, thin air, the long first drive, the layered-cores quest, the deep gate, the saved fields and
 ## the co-op sync. Every number is a [PLACEHOLDER].
 
 const HOST := "player_1"
@@ -104,7 +104,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_valles" in FarmCommands.ACTIONS:
 		return "move_rover_valles is not a farm command."
-	return "" if SessionScript.PROTOCOL == 94 else "The protocol is %d, not 94." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 95 else "The protocol is %d, not 95." % SessionScript.PROTOCOL
 
 
 # --- The depths ----------------------------------------------------------------------
@@ -565,3 +565,231 @@ func test_the_fields_round_trip_sync_to_a_guest_and_a_late_joiner_and_an_old_sav
 		return "")
 	FarmCommands.guest = held_guest
 	return run if run != "" else "\n".join(problems)
+
+
+# --- Depths 3 and 4, deep gate and parity (slice 122) --------------------------------
+
+func test_depths_one_and_two_are_unchanged() -> String:
+	# Hashes of var_to_bytes(layout) taken from the code before slice 122 (main 982a76d).
+	var pins: Dictionary = {
+		Vector2i(1, 1): 3601425011, Vector2i(1, 5): 529395589, Vector2i(1, 33): 4138394275,
+		Vector2i(2, 1): 2104102734, Vector2i(2, 5): 2850221771, Vector2i(2, 33): 1128168110,
+	}
+	for key: Vector2i in pins:
+		var got: int = hash(var_to_bytes(VallesDepth.layout(SEED, key.x, key.y)))
+		if got != int(pins[key]):
+			return "Depth %d day %d layout changed: hash %d, pinned %d." % [key.x, key.y, got, int(pins[key])]
+	if VallesDepth.ROOMS[1] != [Rect2i(2, 8, 7, 5), Rect2i(15, 8, 7, 5), Rect2i(8, 1, 7, 5)]:
+		return "Depth 1's ROOMS changed."
+	if VallesDepth.ROOMS[2] != [Rect2i(1, 7, 8, 7), Rect2i(14, 9, 8, 5), Rect2i(9, 1, 6, 6)]:
+		return "Depth 2's ROOMS changed."
+	for kind: String in VallesDepth.REWARDS:
+		if VallesDepth.reward(kind, 1) != VallesDepth.REWARDS[kind]:
+			return "Depth 1 reward for %s changed." % kind
+	for depth: int in [1, 2]:
+		var a: Dictionary = VallesDepth.layout(SEED, depth, 5)
+		var b: Dictionary = VallesDepth.layout(SEED, depth, 5)
+		if a.is_empty() or var_to_bytes(a) != var_to_bytes(b):
+			return "Depth %d layout is empty or not deterministic." % depth
+		if (a["finds"] as Array).size() != VallesDepth.find_count():
+			return "Depth %d find count changed." % depth
+	return ""
+
+
+func test_depths_three_and_four_build_are_reachable_and_pay_more() -> String:
+	if VallesDepth.MAX_DEPTH != 4 or not VallesDepth.layout(SEED, 5, 1).is_empty():
+		return "Valles Marineris should have exactly four depths."
+	for day: int in range(1, 61):
+		for depth: int in range(1, VallesDepth.MAX_DEPTH + 1):
+			var today: Dictionary = VallesDepth.layout(SEED, depth, day)
+			if today.is_empty() or var_to_bytes(today) != var_to_bytes(VallesDepth.layout(SEED, depth, day)):
+				return "Depth %d day %d is missing or differs for the same seed." % [depth, day]
+			var reach: Array[Vector2i] = ZoneDepth.reachable(today["grid"], ZoneDepth.START_CELL)
+			var needed: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
+			if VallesDepth.has_way_down(depth):
+				needed.append(ZoneDepth.HATCH_CELL)
+				needed.append(ZoneDepth.HATCH_CELL + Vector2i.DOWN)
+			for cell: Vector2i in needed:
+				if not cell in reach:
+					return "Depth %d day %d cuts off %s." % [depth, day, cell]
+			var finds: Array = today["finds"]
+			if finds.size() != VallesDepth.find_count():
+				return "Depth %d day %d has the wrong number of finds." % [depth, day]
+			for find: Dictionary in finds:
+				if not find["cell"] in reach or not str(find["kind"]) in VallesDepth.KINDS:
+					return "Depth %d day %d has a cut-off or unknown find: %s." % [depth, day, find]
+				if str(find["kind"]) == "sediment" and int(find["band"]) not in range(VallesDepth.BAND_NAMES.size()):
+					return "Depth %d day %d sediment find has bad band: %s." % [depth, day, find]
+			var floor_cells: int = 0
+			for line: String in today["grid"]:
+				floor_cells += line.count(".")
+			if reach.size() != floor_cells:
+				return "Depth %d day %d has disconnected floor cells." % [depth, day]
+	for depth: int in [1, 2, 3, 4]:
+		if VallesDepth.has_way_down(depth) != (depth < 4):
+			return "Depth %d has the wrong hatch status." % depth
+	for kind: String in VallesDepth.KINDS:
+		for depth: int in [2, 3, 4]:
+			var pay: Dictionary = VallesDepth.reward(kind, depth)
+			var previous: Dictionary = VallesDepth.reward(kind, depth - 1)
+			for currency: String in previous:
+				if int(pay.get(currency, 0)) <= int(previous[currency]):
+					return "%s did not pay more %s at depth %d." % [kind, currency, depth]
+	# Wind, thin air and BAND_NAMES work at depths 3 and 4.
+	for depth: int in [3, 4]:
+		var data: Dictionary = VallesDepth.layout(SEED, depth, 5)
+		var factor: float = VallesDepth.wind_factor(SEED, depth, 0.5, data["grid"], ZoneDepth.START_CELL)
+		if factor != 1.0 and not is_equal_approx(factor, VallesDepth.GUST_FACTOR):
+			return "Bad wind_factor at depth %d: %f" % [depth, factor]
+		if VallesDepth.air_used(1.0, 1.0 + HOUR) <= 0.0:
+			return "Thin air did not drain."
+		if not VallesDepth.reward_text("sediment", 0, depth).contains(VallesDepth.BAND_NAMES[0]):
+			return "BAND_NAMES missing from reward_text at depth %d." % depth
+	return ""
+
+
+func test_the_rover_uses_hatches_and_the_lab_gate() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			return "The rover did not go in."
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, VallesDepth.hatch_position())
+		if gs.change_depth(1, HOST) != "" or gs.rover_depth != 1:
+			problems.append("The way down from the hub was refused.")
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
+		if gs.change_depth(2, HOST) != "" or gs.rover_depth != 2:
+			problems.append("The way down from depth 1 to 2 was refused.")
+		gs.lab_xp = gs.xp_for_level(55)
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(2))
+		var three: String = gs.change_depth(3, HOST)
+		if three != "The way below depth 2 is shut. Depth 3 needs lab level 56 (the lab is level 55)." or gs.rover_depth != 2:
+			problems.append("Depth 3 should be shut at level 55: '%s' (depth %d)." % [three, gs.rover_depth])
+		gs.lab_xp = gs.xp_for_level(56)
+		for depth: int in [3, 4]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth - 1))
+			var reply: String = gs.change_depth(depth, HOST)
+			if reply != "" or gs.rover_depth != depth:
+				problems.append("Depth %d should open at level 56: '%s'." % [depth, reply])
+		if gs.change_depth(5, HOST) == "" or gs.use_lift(0, HOST) == "":
+			problems.append("Depth 4 offered a way down or a lift.")
+		gs.lab_xp = gs.xp_for_level(55)
+		for depth: int in [3, 2, 1, 0]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.ascent_position())
+			var up: String = gs.change_depth(depth, HOST)
+			if up != "" or gs.rover_depth != depth:
+				problems.append("The way back up was refused: '%s' (depth %d)." % [up, gs.rover_depth])
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_the_gate_blocks_on_foot_for_finds_and_on_save_load() -> String:
+	var problems: Array[String] = []
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			return "The rover did not go in."
+		var day: int = GameClock.get_day_index()
+		gs.lab_xp = gs.xp_for_level(55)
+		var shut: String = gs.valles_deep_problem()
+		# On foot: report_place and use_airlock refuse depth 3 below level 56.
+		gs.player_places[HOST] = [ZONE, 2]
+		if gs.report_place(ZONE, 3, HOST) != shut:
+			problems.append("report_place allowed depth 3 below level 56.")
+		gs.rover_depth = 3
+		gs.player_places[HOST] = [ZonePresence.FARM, 0]
+		if gs.use_airlock(ZONE, HOST) != shut:
+			problems.append("use_airlock allowed depth 3 below level 56.")
+		# Finds: take_find refuses depth 3 below level 56, opens and pays at 56.
+		var data: Dictionary = VallesDepth.layout(SEED, 3, day)
+		var find: Dictionary = (data["finds"] as Array)[0]
+		gs.rover_depth = 3
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], find["cell"]))
+		gs.player_places[HOST] = [ZONE, 3]
+		if gs.take_find(str(find["id"]), day, HOST) != shut:
+			problems.append("take_find allowed depth 3 below level 56.")
+		gs.lab_xp = gs.xp_for_level(56)
+		if gs.report_place(ZONE, 3, HOST) != "":
+			problems.append("report_place refused depth 3 at level 56.")
+		var credits_before: int = gs.credits
+		var ore_before: int = gs.crystal_ore
+		var took: String = gs.take_find(str(find["id"]), day, HOST)
+		var pay: Dictionary = VallesDepth.reward(str(find["kind"]), 3)
+		if took != "" or gs.credits - credits_before != int(pay.get("credits", 0)) or gs.crystal_ore - ore_before != int(pay.get("crystal_ore", 0)):
+			problems.append("Depth 3 find failed or paid wrong at level 56: '%s'." % took)
+		gs.free()
+		# Save load: held at depth 2 below level 56, stays at 3 at level 56, depth 5 refused.
+		var held_gs: GameStateScript = _state()
+		var saved: Dictionary = held_gs.farm_to_dict()
+		saved["rover_zone"] = ZONE
+		saved["rover_in_tunnels"] = true
+		saved["rover_depth"] = 3
+		if held_gs.farm_from_dict(saved) != "" or held_gs.rover_depth != 2:
+			problems.append("Loaded Valles rover was not held at depth 2 (got %d)." % held_gs.rover_depth)
+		held_gs.lab_xp = held_gs.xp_for_level(56)
+		saved["lab_xp"] = held_gs.lab_xp
+		if held_gs.farm_from_dict(saved) != "" or held_gs.rover_depth != 3:
+			problems.append("Loaded Valles rover was moved at level 56 (got %d)." % held_gs.rover_depth)
+		saved["rover_depth"] = VallesDepth.MAX_DEPTH
+		if held_gs.farm_dict_problem(saved) != "":
+			problems.append("Save at Valles depth 4 was refused.")
+		saved["rover_depth"] = VallesDepth.MAX_DEPTH + 1
+		if held_gs.farm_dict_problem(saved) == "":
+			problems.append("Save at Valles depth 5 was accepted.")
+		held_gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
+
+
+func test_no_lift_at_valles_depth_three() -> String:
+	if ZoneDepth.is_lift_depth(3, ZONE):
+		return "ZoneDepth.is_lift_depth should be false for Valles depth 3."
+	if ZoneDepth.lifts_problem({ ZONE: [3] }) == "":
+		return "ZoneDepth.lifts_problem accepted a lift at Valles depth 3."
+	var run: String = _at(5.25, func() -> String:
+		var gs: GameStateScript = _state()
+		if _inside(gs) != "":
+			gs.free()
+			return "The rover did not go in."
+		gs.lab_xp = gs.xp_for_level(56)
+		gs.rover_depth = 3
+		gs.player_places[HOST] = [ZONE, 3]
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(3))
+		gs.credits = 100000
+		gs.crystal_ore = 1000
+		var reply: String = gs.repair_lift(HOST)
+		var repaired: bool = gs.lifts_repaired.has(ZONE)
+		gs.free()
+		return "" if reply != "" and not repaired else "Valles depth 3 let the lift be repaired."
+	)
+	return run
+
+
+func test_depth_three_layout_parity_for_host_and_guest() -> String:
+	var held_clock: float = GameClock.elapsed_days
+	var held_guest: bool = FarmCommands.guest
+	GameClock.elapsed_days = 5.25
+	var host: Node = _host()
+	var host_sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+	host_sync.start(host, host.commands.state)
+	host.commands.state.set_world_seed(SEED)
+	FarmCommands.guest = true
+	var guest: Node = _session()
+	var guest_sync: Node = preload("res://scripts/autoload/CoopSync.gd").new()
+	guest_sync.start(guest, guest.commands.state)
+	guest.join(LOCAL, host.port())
+	var problem: String = "The guest did not receive the host's farm."
+	if _until(guest_sync.has_farm):
+		var day: int = GameClock.get_day_index()
+		var host_layout: Dictionary = VallesDepth.layout(host.commands.state.world_seed, 3, day)
+		var guest_layout: Dictionary = VallesDepth.layout(guest.commands.state.world_seed, 3, day)
+		if host_layout.is_empty() or var_to_bytes(host_layout) != var_to_bytes(guest_layout):
+			problem = "Host and guest depth-3 layouts differ."
+		else:
+			problem = ""
+	host_sync.free()
+	guest_sync.free()
+	GameClock.elapsed_days = held_clock
+	FarmCommands.guest = held_guest
+	return _finish(problem)

@@ -33,7 +33,7 @@ func test_way_up_beacon_is_off_centre_on_deep_exit_pads_only() -> String:
 	for zone: String in ZONES:
 		var packed := load("res://scenes/%s.tscn" % ZONES[zone]) as PackedScene
 		GameState.rover_zone = zone
-		var last_depth: int = 3 if zone == PolarDepth.ZONE else 2
+		var last_depth: int = 4 if zone == VallesDepth.ZONE else (3 if zone == PolarDepth.ZONE else 2)
 		for depth: int in range(last_depth + 1):
 			GameState.rover_depth = depth
 			ZoneDepth.set_local(depth, {}, zone)

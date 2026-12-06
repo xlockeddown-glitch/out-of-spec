@@ -555,9 +555,9 @@ static func near_descent(at: Vector3, depth: int = 0) -> bool:
 
 # --- The lift -------------------------------------------------------------------
 
-## True if `depth` has a shared tunnel lift station. The Polar Caps use hatches.
+## True if `depth` has a shared tunnel lift station. The Polar Caps and Valles Marineris use hatches.
 static func is_lift_depth(depth: int, zone: String) -> bool:
-	return zone != PolarDepth.ZONE and depth >= DEPTH and depth <= max_depth_of(zone) and depth % LIFT_EVERY == 0
+	return zone != PolarDepth.ZONE and zone != VallesDepth.ZONE and depth >= DEPTH and depth <= max_depth_of(zone) and depth % LIFT_EVERY == 0
 
 
 ## What repairing the lift at `depth` costs: x credits, y crystal ore.
