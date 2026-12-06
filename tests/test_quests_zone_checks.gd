@@ -121,6 +121,8 @@ func test_find_in_zone_check_find_and_species() -> String:
 		if err != "":
 			return "change_depth(1) failed: %s" % err
 		gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, TunnelRock.at_in(today_layout["grid"], first_find["cell"])))
+		# The player rides down with the rover: finds lie where the rover is.
+		gs.player_places[HOST] = [ZoneDepth.ZONE, 1]
 		err = gs.take_find(str(first_find["id"]), GameClock.get_day_index(), HOST)
 		if err != "":
 			return "take_find failed: %s" % err
