@@ -346,7 +346,7 @@ func test_zone_records_survive_the_real_save_and_load() -> String:
 		gs._count_quest_action(GUEST, gs.REACHED_PREFIX + TUBES)
 		gs._note_player_depth(GUEST, TUBES, 2)
 		gs._count_quest_action(GUEST, gs.FIND_PREFIX + TUBES + ":ore")
-		var data: Dictionary = JSON.parse_string(JSON.stringify(gs.farm_to_dict())) as Dictionary
+		var data: Dictionary = gs.farm_to_dict()
 		var back: GameStateScript = GameStateScript.new()
 		back.build_registry()
 		var problem: String = back.farm_dict_problem(data)
