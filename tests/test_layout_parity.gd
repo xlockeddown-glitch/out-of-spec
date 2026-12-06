@@ -18,6 +18,7 @@ func test_big_scatter_seed_parity() -> String:
 		if host in seen:
 			return "BigScatter repeated its placements for a different seed (%d)" % world_seed
 		seen.append(host)
+	SurfaceScatter.reset()
 	return ""
 
 
@@ -32,6 +33,8 @@ func test_big_scatter_cell_index_parity() -> String:
 	var occupied: Array[Vector2i] = host._props_at.keys()
 	if occupied.is_empty() or host.get_child_count() != guest.get_child_count():
 		problem = "Built BigScatter peers are empty or have different counts"
+	elif var_to_bytes(host._props_at) != var_to_bytes(guest._props_at):
+		problem = "Built BigScatter peers have different cell indexes"
 	else:
 		var stride: int = maxi(1, occupied.size() >> 5)
 		for i: int in range(0, occupied.size(), stride):
@@ -40,10 +43,11 @@ func test_big_scatter_cell_index_parity() -> String:
 				problem = "BigScatter peers index different props at %s" % cell
 				break
 		var clear := Vector2i.ZERO
-		if not host.big_props_at(clear).is_empty() or not guest.big_props_at(clear).is_empty():
+		if problem.is_empty() and (not host.big_props_at(clear).is_empty() or not guest.big_props_at(clear).is_empty()):
 			problem = "Expected the farm origin to have no big props"
 	host.free()
 	guest.free()
+	SurfaceScatter.reset()
 	return problem
 
 
@@ -116,7 +120,7 @@ func _compare_guest_zones(expected: Dictionary, world_seed: int, day: int) -> St
 			var guest: Array = _zone_snapshot(zone, depth, world_seed, day)
 			if var_to_bytes(guest[0]) != var_to_bytes(host[0]):
 				return "ZoneScatter props differ at %s depth %d on day %d" % [zone, depth, day]
-			if guest[1] != host[1]:
+			if var_to_bytes(guest[1]) != var_to_bytes(host[1]):
 				return "ZoneScatter keep-clear differs at %s depth %d on day %d" % [zone, depth, day]
 	return ""
 
@@ -203,6 +207,7 @@ func test_big_scatter_edits_only_hide_placements() -> String:
 	scatter.build(SEEDS[0])
 	var problem: String = _check_big_scatter_edits(scatter)
 	scatter.free()
+	SurfaceScatter.reset()
 	GameState.dug = saved_dug
 	GameState.stone_pieces = saved_stone
 	return problem
@@ -212,27 +217,27 @@ func _check_big_scatter_edits(scatter: BigScatter) -> String:
 	var bodies: Array[Node] = scatter.get_children()
 	if bodies.is_empty() or scatter._props_at.is_empty():
 		return "Expected big props to exercise digging and stone"
-	var cells: Dictionary = scatter._props_at.duplicate()
-	var cell: Vector2i = cells.keys()[0]
+	var cells: PackedByteArray = var_to_bytes(scatter._props_at)
+	var cell: Vector2i = scatter._props_at.keys()[0]
 	var index: int = scatter.big_props_at(cell)[0]
 	var body := bodies[index] as StaticBody3D
 	var shape: CollisionShape3D = scatter._shapes[index]
-	var poses: Array[Transform3D] = _big_poses(scatter)
+	var poses: PackedByteArray = var_to_bytes(_big_poses(scatter))
 	GameState.dug = {cell: 1}
 	scatter.refresh()
 	var dug_hidden: bool = scatter.is_hidden(index) and not body.visible and shape.disabled
-	dug_hidden = dug_hidden and scatter.get_children() == bodies and scatter._props_at == cells and _big_poses(scatter) == poses
+	dug_hidden = dug_hidden and scatter.get_children() == bodies and var_to_bytes(scatter._props_at) == cells and var_to_bytes(_big_poses(scatter)) == poses
 	GameState.stone_pieces = {cell: 0}
 	GameState.dug = {}
 	scatter.refresh()
 	var stone_hidden: bool = scatter.is_hidden(index) and not body.visible and shape.disabled
-	var same_while_hidden: bool = scatter.get_children() == bodies and scatter._props_at == cells and _big_poses(scatter) == poses
+	var same_while_hidden: bool = scatter.get_children() == bodies and var_to_bytes(scatter._props_at) == cells and var_to_bytes(_big_poses(scatter)) == poses
 	GameState.stone_pieces = {}
 	scatter.refresh()
 	var restored: bool = not scatter.is_hidden(index) and body.visible and not shape.disabled
 	if not dug_hidden or not stone_hidden or not same_while_hidden or not restored:
 		return "Digging and stone must hide and restore the original big props in order"
-	if scatter.get_children() != bodies or scatter._props_at != cells or _big_poses(scatter) != poses:
+	if scatter.get_children() != bodies or var_to_bytes(scatter._props_at) != cells or var_to_bytes(_big_poses(scatter)) != poses:
 		return "Clearing edits changed the big prop placements or their cell index"
 	return ""
 
