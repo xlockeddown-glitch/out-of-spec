@@ -3,6 +3,16 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Bench score tests (slice 168)
+
+- Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:
+  - Difficulty tiers (`MinigameSettings.Mode` `RELAXED`, `STANDARD`, `SHARP`, `OFF`): `sweet_factor`/`speed_factor`/`MODE_NAMES` mapping, invariant grade thresholds across modes, and monotonic scoring/band narrowing across `SetTheZero`, `FixedPoints`, `PumpToPoints`, and `HoldTheReading` for the same off-center play.
+  - Threshold boundaries (`SKIPPED`, `0`, `59`/`60`, `79`/`80`, `94`/`95`, `100`): `grade_name`, `is_graded`, `residual_factor`, `operator_factor`, `xp_factor`, `quest_bonus`, `job_bonus`, `earns_line`, plus `SetTheZero.score` sweet-spot edge (`SWEET_SCORE`) and `MISS_AT` cut-off.
+  - Hand calibration score paths (`SKIPPED`, poor `59`, good `60`, perfect `100`): `record["grade"]`, `next_residual_scale` / `as_left` scaling, disarming after `calibrate()`, `calibration` and `lab_xp` scaling, and `HoldTheReading` (`hygrometer`) `next_operator_scale` arming.
+  - Robot-score paths not in `tests/test_robots.gd`: robot on each instrument role (external unit, `HoldTheReading` unit with `operator_scale` forced to `1.0`, robot's own sensor, and bench-calibratable standard `reference_gauge` where `role == "standard"` disables `robot_score` and certificate grading), personal `calibration` XP staying unchanged vs `robotics` XP, and `robot_score` being exactly `ROBOT_SCORE` (Good).
+- Review round: exact XP, robot score, residual and certificate-grade assertions now come from the real formulas; added offset sweeps, a MISS_AT just-inside check, the SKIPPED calibration path (`test_skipped_score_calibration_path`), refused and failed calibrations, a second player, a positive certificate grade and a Hold the Reading `calibrate()` test; scene setup frees its nodes and restores `MinigameSettings` path and mode even when a step stops early.
+- Gaps/bugs: `GameState.calibrate()` leaves `next_residual_scale` armed after a refusal for a normal player; only `FarmCommands.calibrate_at_bench` disarms it afterwards, so any other caller would carry a stale residual into the next calibration. Not fixed (production code); the refusal test disarms by hand as the host does, and the FarmCommands path is not driven because it needs a running co-op session. The Mode.OFF rule that keeps a game from opening lives in `cal_bench_ui.gd` and `main_farm.gd` (scenes), so only the SKIPPED path it leads to is tested (`test_skipped_score_calibration_path`).
+
 ## 2026-12-05 — Quest zone checks (slice 170)
 
 - Added the three `zones.md` §10.2 step checks (`zone_visited`, `depth_reached`, `find_in_zone`) to `QuestEngine` ([scripts/quests/quest_engine.gd](../scripts/quests/quest_engine.gd)): `CHECKS`, `data_problem()`, `check_value()`, and SP811-clean `progress_text()`.
