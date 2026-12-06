@@ -37,6 +37,7 @@ func _keep() -> Dictionary:
 		"seep": GameState.pit_seep.duplicate(),
 		"tunnels": GameState.rover_in_tunnels,
 		"rovers": GameState.rover_transforms.duplicate(),
+		"seed": GameState.world_seed,
 	}
 
 
@@ -48,6 +49,7 @@ func _restore(kept: Dictionary) -> void:
 	GameState.pit_seep.assign(kept["seep"])
 	GameState.rover_in_tunnels = kept["tunnels"]
 	GameState.rover_transforms = kept["rovers"]
+	GameState.world_seed = kept["seed"]
 	CoopWalkers.out.erase("test_walker")
 
 
@@ -60,6 +62,10 @@ func _hold(pieces: Dictionary[Vector2i, int]) -> void:
 ## Cells on open land where the ground leans: the highest minus the lowest of
 ## their points is over `at_least` m, steepest first, and a pad can be built.
 func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
+	var kept_seed: int = GameState.world_seed
+	var kept_levels: Dictionary[Vector2i, float] = Terrain.level_points
+	GameState.world_seed = SEED
+	Terrain.level_points = {}
 	var found: Array[Vector2i] = []
 	var ranges: Dictionary[Vector2i, float] = {}
 	for x: int in range(-38, 38):
@@ -75,6 +81,8 @@ func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
 	for cell: Vector2i in cells:
 		if found.size() < count:
 			found.append(cell)
+	GameState.world_seed = kept_seed
+	Terrain.level_points = kept_levels
 	return found
 
 
@@ -92,7 +100,10 @@ func _pair() -> Array[Vector2i]:
 ## `extra` cells after it first does: [] if the hill has none. With extra = 0 the
 ## strip without its last cell can be levelled and the whole strip can't.
 func _strip(extra: int) -> Array[Vector2i]:
-	for start: Vector2i in _sloped(30):
+	var starts: Array[Vector2i] = _sloped(30)
+	var kept_seed: int = GameState.world_seed
+	GameState.world_seed = SEED
+	for start: Vector2i in starts:
 		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
 			var line: Array[Vector2i] = []
 			var built: Dictionary[Vector2i, int] = {}
@@ -116,7 +127,12 @@ func _strip(extra: int) -> Array[Vector2i]:
 				elif over < 0:
 					break
 				if over >= 0 and i == over + extra:
-					return line
+					if Terrain.group_unlevelled(line, _no_dug) == "too steep" \
+							and (extra == 0 or Terrain.group_unlevelled(line.slice(1), _no_dug) == "too steep"):
+						GameState.world_seed = kept_seed
+						return line
+					break
+	GameState.world_seed = kept_seed
 	return []
 
 
@@ -157,7 +173,7 @@ func _pads(cells: Array[Vector2i]) -> Dictionary[Vector2i, int]:
 	return pieces
 
 
-func test_a_pad_levels_the_ground_under_it() -> String:
+func _body_a_pad_levels_the_ground_under_it() -> String:
 	var cells: Array[Vector2i] = _sloped(1)
 	if cells.is_empty():
 		return "No sloped cell to build on."
@@ -195,7 +211,7 @@ func test_a_pad_levels_the_ground_under_it() -> String:
 	return "\n".join(problems)
 
 
-func test_pads_that_touch_are_one_flat_top() -> String:
+func _body_pads_that_touch_are_one_flat_top() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -217,7 +233,7 @@ func test_pads_that_touch_are_one_flat_top() -> String:
 	return "\n".join(problems)
 
 
-func test_a_group_is_levelled_only_if_all_of_it_can_be() -> String:
+func _body_a_group_is_levelled_only_if_all_of_it_can_be() -> String:
 	var strip: Array[Vector2i] = _strip(0)
 	if strip.size() < 3:
 		return "No strip of cells up a hill that goes over the limit."
@@ -263,7 +279,7 @@ func test_a_group_is_levelled_only_if_all_of_it_can_be() -> String:
 	return "\n".join(problems)
 
 
-func test_building_and_taking_up_a_pad_moves_the_ground_and_says_so() -> String:
+func _body_building_and_taking_up_a_pad_moves_the_ground_and_says_so() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -298,7 +314,7 @@ func test_building_and_taking_up_a_pad_moves_the_ground_and_says_so() -> String:
 	return "\n".join(problems)
 
 
-func test_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String:
+func _body_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String:
 	var strip: Array[Vector2i] = _strip(0)
 	if strip.size() < 3:
 		return "No strip of cells up a hill that goes over the limit."
@@ -350,7 +366,7 @@ func test_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String:
 	return "\n".join(problems)
 
 
-func test_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() -> String:
+func _body_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -402,7 +418,7 @@ func test_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() ->
 	return "\n".join(problems)
 
 
-func test_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
+func _body_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -431,12 +447,13 @@ func test_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
 	return "\n".join(problems)
 
 
-func test_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it() -> String:
+func _body_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it() -> String:
+	var kept: Dictionary = _keep()
 	var strip: Array[Vector2i] = _strip(3)
 	if strip.size() < 6:
+		_restore(kept)
 		return "No strip of cells up a hill that goes well over the limit."
 	var problems: PackedStringArray = []
-	var kept: Dictionary = _keep()
 	_hold(_pads(strip))
 	if not Terrain.level_points.is_empty():
 		problems.append("A strip over the limit (an old save's) must not be levelled.")
@@ -478,7 +495,7 @@ func test_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_
 	return "\n".join(problems)
 
 
-func test_digging_beside_a_pad_is_refused_when_the_side_is_too_steep() -> String:
+func _body_digging_beside_a_pad_is_refused_when_the_side_is_too_steep() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -505,7 +522,7 @@ func test_digging_beside_a_pad_is_refused_when_the_side_is_too_steep() -> String
 	return "\n".join(problems)
 
 
-func test_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> String:
+func _body_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -531,7 +548,7 @@ func test_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> String
 	return "\n".join(problems)
 
 
-func test_a_wall_beside_a_pad_is_checked_against_the_levelled_ground() -> String:
+func _body_a_wall_beside_a_pad_is_checked_against_the_levelled_ground() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -566,7 +583,7 @@ func test_a_wall_beside_a_pad_is_checked_against_the_levelled_ground() -> String
 	return "\n".join(problems)
 
 
-func test_the_ground_shows_a_pad_coming_and_going() -> String:
+func _body_the_ground_shows_a_pad_coming_and_going() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -607,7 +624,7 @@ func test_the_ground_shows_a_pad_coming_and_going() -> String:
 	return "\n".join(problems)
 
 
-func test_a_host_a_guest_and_a_save_have_the_same_level_ground() -> String:
+func _body_a_host_a_guest_and_a_save_have_the_same_level_ground() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -650,7 +667,7 @@ func test_a_host_a_guest_and_a_save_have_the_same_level_ground() -> String:
 	return "\n".join(problems)
 
 
-func test_a_save_with_pads_that_cannot_be_levelled_loads_and_follows_the_ground() -> String:
+func _body_a_save_with_pads_that_cannot_be_levelled_loads_and_follows_the_ground() -> String:
 	var strip: Array[Vector2i] = _strip(0)
 	if strip.size() < 3:
 		return "No strip of cells up a hill that goes over the limit."
@@ -701,7 +718,7 @@ func test_a_save_with_pads_that_cannot_be_levelled_loads_and_follows_the_ground(
 	return "\n".join(problems)
 
 
-func test_a_guest_is_told_when_a_pad_changes_the_ground() -> String:
+func _body_a_guest_is_told_when_a_pad_changes_the_ground() -> String:
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
 		return "No two cells side by side on a slope."
@@ -741,7 +758,7 @@ func test_a_guest_is_told_when_a_pad_changes_the_ground() -> String:
 	return "\n".join(problems)
 
 
-func test_a_pad_change_leaves_the_tunnels_alone() -> String:
+func _body_a_pad_change_leaves_the_tunnels_alone() -> String:
 	var strip: Array[Vector2i] = _strip(3)
 	if strip.size() < 6:
 		return "No strip of cells up a hill that goes well over the limit."
@@ -783,7 +800,7 @@ func test_a_pad_change_leaves_the_tunnels_alone() -> String:
 ".join(problems)
 
 
-func test_a_pad_whose_edge_is_too_steep_is_refused_at_placement() -> String:
+func _body_a_pad_whose_edge_is_too_steep_is_refused_at_placement() -> String:
 	var problems: PackedStringArray = []
 	var found: bool = false
 	var kept: Dictionary = _keep()
@@ -819,7 +836,7 @@ func test_a_pad_whose_edge_is_too_steep_is_refused_at_placement() -> String:
 ".join(problems)
 
 
-func test_a_pad_change_settles_the_pit_water_again() -> String:
+func _body_a_pad_change_settles_the_pit_water_again() -> String:
 	var kept: Dictionary = _keep()
 	var problems: PackedStringArray = []
 	var pit: Vector2i = NOWHERE
@@ -858,3 +875,88 @@ func test_a_pad_change_settles_the_pit_water_again() -> String:
 	_restore(kept)
 	return "
 ".join(problems)
+
+
+# Runs a test body with the world seed pinned to SEED, so open land is the same whatever
+# earlier test files left behind, on a clean slate (no dug ground, pieces or levelled
+# points); restores it all after the body, even one that errored.
+func _pinned(body: Callable) -> String:
+	var kept: Dictionary = _keep()
+	GameState.world_seed = SEED
+	GameState.dug.clear()
+	_hold({})
+	var result: Variant = body.call()
+	_restore(kept)
+	return result if result is String else "test body errored"
+
+
+func test_a_pad_levels_the_ground_under_it() -> String:
+	return _pinned(_body_a_pad_levels_the_ground_under_it)
+
+
+func test_pads_that_touch_are_one_flat_top() -> String:
+	return _pinned(_body_pads_that_touch_are_one_flat_top)
+
+
+func test_a_group_is_levelled_only_if_all_of_it_can_be() -> String:
+	return _pinned(_body_a_group_is_levelled_only_if_all_of_it_can_be)
+
+
+func test_building_and_taking_up_a_pad_moves_the_ground_and_says_so() -> String:
+	return _pinned(_body_building_and_taking_up_a_pad_moves_the_ground_and_says_so)
+
+
+func test_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String:
+	return _pinned(_body_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water)
+
+
+func test_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() -> String:
+	return _pinned(_body_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far)
+
+
+func test_a_pad_joining_another_levels_both_and_the_game_tells() -> String:
+	return _pinned(_body_a_pad_joining_another_levels_both_and_the_game_tells)
+
+
+func test_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it() -> String:
+	return _pinned(_body_taking_up_a_pad_may_leave_a_group_unlevelled_and_lifts_what_stands_on_it)
+
+
+func test_digging_beside_a_pad_is_refused_when_the_side_is_too_steep() -> String:
+	return _pinned(_body_digging_beside_a_pad_is_refused_when_the_side_is_too_steep)
+
+
+func test_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> String:
+	return _pinned(_body_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground)
+
+
+func test_a_wall_beside_a_pad_is_checked_against_the_levelled_ground() -> String:
+	return _pinned(_body_a_wall_beside_a_pad_is_checked_against_the_levelled_ground)
+
+
+func test_the_ground_shows_a_pad_coming_and_going() -> String:
+	return _pinned(_body_the_ground_shows_a_pad_coming_and_going)
+
+
+func test_a_host_a_guest_and_a_save_have_the_same_level_ground() -> String:
+	return _pinned(_body_a_host_a_guest_and_a_save_have_the_same_level_ground)
+
+
+func test_a_save_with_pads_that_cannot_be_levelled_loads_and_follows_the_ground() -> String:
+	return _pinned(_body_a_save_with_pads_that_cannot_be_levelled_loads_and_follows_the_ground)
+
+
+func test_a_guest_is_told_when_a_pad_changes_the_ground() -> String:
+	return _pinned(_body_a_guest_is_told_when_a_pad_changes_the_ground)
+
+
+func test_a_pad_change_leaves_the_tunnels_alone() -> String:
+	return _pinned(_body_a_pad_change_leaves_the_tunnels_alone)
+
+
+func test_a_pad_whose_edge_is_too_steep_is_refused_at_placement() -> String:
+	return _pinned(_body_a_pad_whose_edge_is_too_steep_is_refused_at_placement)
+
+
+func test_a_pad_change_settles_the_pit_water_again() -> String:
+	return _pinned(_body_a_pad_change_settles_the_pit_water_again)
