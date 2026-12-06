@@ -59,12 +59,7 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 		GameState.expedition_quest_taken(GameState.local_player_id), held)
 	if problem != "":
 		out.append(problem)
-	else:
-		var zone: StringName = Shuttle.trip_zone(Shuttle.DEIMOS)
-		if zone != &"":
-			var warning: String = ZoneData.warning_text(zone, GameState.lab_level())
-			if warning != "":
-				out.append(warning)
+	# The Deimos level warning is not repeated here: lines() above it on the same panel shows it.
 	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
 
 
@@ -89,9 +84,9 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 		var warning: String = Shuttle.haul_warning(place, GameState.lab_level())
 		if warning != "":
 			out.append(warning)
-		var sitter: String = Shuttle.haul_sitter_warning(place, GameState.lab_sitter, elapsed_days)
-		if sitter != "":
-			out.append(sitter)
+	var sitter: String = Shuttle.haul_sitter_warning(place, GameState.lab_sitter, elapsed_days)
+	if sitter != "":
+		out.append(sitter)
 	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
 
 
