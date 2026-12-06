@@ -51,6 +51,18 @@ func _day_with_fall(depth: int, from_day: int = 1) -> int:
 	return -1
 
 
+func _day_without_fall(depth: int, from_day: int = 1) -> int:
+	for day: int in range(from_day, from_day + 200):
+		if (ZoneDepth.layout(SEED, ZONE, depth, day).get("fall", {}) as Dictionary).is_empty():
+			return day
+	return -1
+
+
+## The knock's size on the steering from zero: BASALT_KNOCK_M of usage.
+func _knock_size(gs: GameStateScript) -> float:
+	return absf(gs.steering.usage_drift_rate * ZoneDepth.BASALT_KNOCK_M)
+
+
 func test_cleared_layout_opens_cells_only_for_that_day_and_depth_and_uncleared_unchanged() -> String:
 	var day: int = _day_with_fall(4)
 	if day < 0:
@@ -71,6 +83,12 @@ func test_cleared_layout_opens_cells_only_for_that_day_and_depth_and_uncleared_u
 			return "Cleared cell %s did not reopen to floor." % str(cell)
 	if var_to_str(plain["finds"]) != var_to_str(cleared["finds"]):
 		return "Clearing loose basalt changed the layout's finds."
+	var fall_cells: Array = fall["cells"]
+	for y: int in (plain["grid"] as PackedStringArray).size():
+		for x: int in (plain["grid"] as PackedStringArray)[y].length():
+			var same: bool = plain["grid"][y][x] == cleared["grid"][y][x]
+			if same == (Vector2i(x, y) in fall_cells):
+				return "Cleared and uncleared grids differ at (%d, %d) %s the fall's cells." % [x, y, "outside" if same == false else "not only at"]
 	# Only for that day and depth: Farm/ZoneDepth storage is scoped by day and depth.
 	var cleared_map: Dictionary = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
 	if not ZoneDepth.basalt_cleared_today(cleared_map, day, 4):
@@ -169,6 +187,10 @@ func test_steering_knock_once_per_player_per_depth_per_day() -> String:
 			problems.append("Host could not go down to depth 4.")
 		if is_equal_approx(gs.steering.error, 0.0):
 			problems.append("Going down into uncleared depth 4 did not knock steering.")
+		if not is_equal_approx(absf(gs.steering.error), _knock_size(gs)):
+			problems.append("The knock was %f, wanted exactly BASALT_KNOCK_M of usage (%f)." % [absf(gs.steering.error), _knock_size(gs)])
+		if not ZoneDepth.basalt_knocked_today(gs.basalt_knocked, day, 4, HOST) or (gs.basalt_knocked[ZONE]["ids"] as Array).size() != 1:
+			problems.append("basalt_knocked does not hold exactly depth 4's id for the host.")
 		if not "Loose basalt: the steering takes a knock." in messages:
 			problems.append("Knock did not post phone message.")
 		# Going up to 3 and down to 4 again on the same day does not knock host again.
@@ -200,7 +222,9 @@ func test_steering_knock_once_per_player_per_depth_per_day() -> String:
 			problems.append("Going down into uncleared depth 5 did not knock steering.")
 		# If depth 6 is already cleared today, going down does NOT knock.
 		var day6_cleared: int = _day_with_fall(6, day)
-		if day6_cleared >= 0:
+		if day6_cleared < 0:
+			problems.append("No day with a depth-6 loose basalt fall to test the cleared case.")
+		else:
 			GameClock.elapsed_days = float(day6_cleared - 1) + 0.25
 			gs.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day6_cleared, ZoneDepth.basalt_storage_id(6))
 			gs.steering.error = 0.0
@@ -212,6 +236,133 @@ func test_steering_knock_once_per_player_per_depth_per_day() -> String:
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)
+
+
+func test_knock_is_host_only_and_a_guest_instance_records_nothing() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var held_guest: bool = FarmCommands.guest
+	var problems: Array[String] = []
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.steering.error = 0.0
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		FarmCommands.guest = true
+		var reply: String = gs.change_depth(4, HOST)
+		FarmCommands.guest = false
+		if reply != "":
+			problems.append("The guest-side change_depth was refused: %s" % reply)
+		if not is_equal_approx(gs.steering.error, 0.0):
+			problems.append("A guest instance knocked the steering.")
+		if not gs.basalt_knocked.is_empty():
+			problems.append("A guest instance recorded basalt_knocked.")
+		gs.free()
+		return "")
+	FarmCommands.guest = held_guest
+	return run if run != "" else "\n".join(problems)
+
+
+func test_no_knock_without_a_fall_above_the_deep_depths_or_after_a_reload_and_a_lift_knocks() -> String:
+	var problems: Array[String] = []
+	# A deep depth with no fall today: the generator may always place one, then none exists to test.
+	for deep: int in [4, 5, 6]:
+		var quiet: int = _day_without_fall(deep)
+		if quiet < 0:
+			continue
+		var run: String = _at(float(quiet - 1) + 0.25, func() -> String:
+			var gs: GameStateScript = _state()
+			gs.lifts_repaired = { ZONE: [3, 6] }
+			gs.steering.error = 0.0
+			_rover_at(gs, deep - 1, ZoneDepth.descent_position(deep - 1))
+			if gs.change_depth(deep, HOST) != "" or not is_equal_approx(gs.steering.error, 0.0) or not gs.basalt_knocked.is_empty():
+				problems.append("Depth %d with no fall today knocked the steering or recorded a knock." % deep)
+			gs.free()
+			return "")
+		if run != "":
+			return run
+	var run_shallow: String = _at(0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		for depth: int in [1, 2, 3]:
+			gs.steering.error = 0.0
+			_rover_at(gs, depth - 1, ZoneDepth.descent_position(depth - 1) if depth > 1 else ZoneDepth.descent_position(0))
+			if gs.change_depth(depth, HOST) != "":
+				problems.append("Could not go down to depth %d." % depth)
+			if not is_equal_approx(gs.steering.error, 0.0):
+				problems.append("Going down to depth %d knocked the steering." % depth)
+		gs.free()
+		return "")
+	if run_shallow != "":
+		return run_shallow
+	var day: int = _day_with_fall(6)
+	if day < 0:
+		return "No day with a depth-6 loose basalt fall."
+	var run_lift: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		gs.lifts_repaired = { ZONE: [3, 6] }
+		gs.steering.error = 0.0
+		_rover_at(gs, 0, ZoneDepth.lift_position(0))
+		var reply: String = gs.use_lift(6, HOST)
+		if reply != "":
+			problems.append("use_lift to depth 6 was refused: %s" % reply)
+		elif not is_equal_approx(absf(gs.steering.error), _knock_size(gs)):
+			problems.append("The lift down to uncleared depth 6 did not knock steering by BASALT_KNOCK_M.")
+		elif not ZoneDepth.basalt_knocked_today(gs.basalt_knocked, day, 6, HOST):
+			problems.append("The lift's knock was not recorded.")
+		# No second knock after a save and a load.
+		var back: GameStateScript = _state()
+		back.lifts_repaired = { ZONE: [3, 6] }
+		if back.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict()))) != "":
+			problems.append("Load refused the saved farm.")
+		back.steering.error = 0.0
+		_rover_at(back, 5, ZoneDepth.descent_position(5))
+		if back.change_depth(6, HOST) != "" or not is_equal_approx(back.steering.error, 0.0):
+			problems.append("The host was knocked again at depth 6 after a save and load.")
+		back.free()
+		gs.free()
+		return "")
+	return run_lift if run_lift != "" else "\n".join(problems)
+
+
+func test_rockfall_props_swap_pile_and_rubble_and_leave_one_node_and_the_cache_follows_the_record() -> String:
+	var day: int = _day_with_fall(4)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var props := ZoneDepthProps.new()
+	var plain: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day)
+	var cleared: Dictionary = ZoneDepth.layout(SEED, ZONE, 4, day, true)
+	var problems: Array[String] = []
+	props.build_rockfall(plain)
+	props.build_rockfall(plain)
+	props.build_rockfall(cleared)
+	props.build_rockfall(plain)
+	if props.find_children("Rockfall", "", false, false).size() != 1:
+		problems.append("A rebuild left %d Rockfall nodes, wanted 1." % props.find_children("Rockfall", "", false, false).size())
+	var pile: Node = props.get_node("Rockfall")
+	if pile.find_children("*", "Label3D", true, false).is_empty():
+		problems.append("The uncleared pile has no LOOSE BASALT label.")
+	props.build_rockfall(cleared)
+	if props.get_node("Rockfall").find_children("*", "Label3D", true, false).size() != 0 or props.get_node("Rockfall").get_child_count() != 3:
+		problems.append("The cleared rubble is not three small boxes with no label.")
+	if props.find_children("Rockfall", "", false, false).size() != 1:
+		problems.append("Clearing left more than one Rockfall node.")
+	props.free()
+	# The caller's record, not the autoload's, decides the layout and its cache.
+	var record: Dictionary = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+	if var_to_bytes(ZoneDepth.grid_for(4, SEED, day, ZONE, record)) != var_to_bytes(cleared["grid"]):
+		problems.append("grid_for ignored the cleared record it was given.")
+	if var_to_bytes(ZoneDepth.grid_for(4, SEED, day, ZONE, {})) != var_to_bytes(plain["grid"]):
+		problems.append("grid_for with an empty record is not the uncleared grid.")
+	var held_depth: int = ZoneDepth.local_depth
+	var held_layout: Dictionary = ZoneDepth.local_layout
+	var held_zone: String = ZoneDepth.local_zone
+	ZoneDepth.follow(4, SEED, day, ZONE, {})
+	if bool((ZoneDepth.local_for(SEED, day, {})["fall"] as Dictionary).get("cleared", false)):
+		problems.append("local_for built a cleared layout from an empty record.")
+	if not bool((ZoneDepth.local_for(SEED, day, record)["fall"] as Dictionary).get("cleared", false)):
+		problems.append("local_for kept a layout cached before the clear.")
+	ZoneDepth.set_local(held_depth, held_layout, held_zone)
+	return "\n".join(problems)
 
 
 func test_save_round_trip_pruning_and_wrong_zone_rejected() -> String:
@@ -263,18 +414,24 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 		var guest: GameStateScript = _state()
 		guest.local_player_id = GUEST
 		host.basalt_cleared = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_storage_id(4))
+		host.basalt_knocked = ZoneDepth.with_taken({}, ZONE, day, ZoneDepth.basalt_knock_id(4, HOST))
 		FarmCommands.guest = true
 		if FarmSync.join(FarmSync.capture(host), guest) != "":
 			problems.append("FarmSync.join failed.")
 		if not ZoneDepth.basalt_cleared_today(guest.basalt_cleared, day, 4):
 			problems.append("FarmSync.join did not copy basalt_cleared.")
+		if not ZoneDepth.basalt_knocked_today(guest.basalt_knocked, day, 4, HOST):
+			problems.append("FarmSync.join did not copy basalt_knocked.")
 		var heard: Array[int] = [0]
 		guest.lava_changed.connect(func() -> void: heard[0] += 1)
 		host.basalt_cleared = ZoneDepth.with_taken(host.basalt_cleared, ZONE, day, ZoneDepth.basalt_storage_id(5))
+		host.basalt_knocked = ZoneDepth.with_taken(host.basalt_knocked, ZONE, day, ZoneDepth.basalt_knock_id(5, HOST))
 		if FarmSync.update(FarmSync.capture(host), guest) != "":
 			problems.append("FarmSync.update failed.")
 		if not ZoneDepth.basalt_cleared_today(guest.basalt_cleared, day, 5):
 			problems.append("FarmSync.update did not copy basalt_cleared.")
+		if not ZoneDepth.basalt_knocked_today(guest.basalt_knocked, day, 5, HOST):
+			problems.append("FarmSync.update did not copy basalt_knocked.")
 		if heard[0] != 1:
 			problems.append("FarmSync.update emitted lava_changed %d times, wanted 1." % heard[0])
 		FarmCommands.guest = false

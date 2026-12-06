@@ -6923,7 +6923,7 @@ func settle_rover_depth(refresh: bool = true) -> bool:
 		settle_due = true
 		return false
 	settle_due = false
-	var map: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index(), rover_zone)
+	var map: PackedStringArray = ZoneDepth.grid_for(rover_depth, world_seed, GameClock.get_day_index(), rover_zone, basalt_cleared)
 	if rover_transforms.has(TUNNEL_ROVER) and TunnelRock.holds_body_in(map, parked_rover_transform(TUNNEL_ROVER)):
 		return false
 	rover_transforms[TUNNEL_ROVER] = TUNNEL_START if loading_changed_hub else ZoneDepth.start_transform()
@@ -7259,8 +7259,11 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 	reason = _rover_reach_problem(ZoneDepth.lift_position(rover_depth), rover_zone)
 	if reason != "":
 		return reason
+	var going_down: bool = target > rover_depth
 	_move_rover_to(target, ZoneDepth.arrival_pose(target, target > 0, true))
 	_note_zone_depth(rover_zone, target, player_id)
+	if going_down and rover_zone == TUNNELS_ZONE and not FarmCommands.guest:
+		_apply_basalt_knock(target, player_id)
 	return ""
 
 

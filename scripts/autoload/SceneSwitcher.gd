@@ -256,7 +256,7 @@ func swap_to(path: String) -> void:
 		ZoneDepth.set_local(0, {})
 	else:
 		# A zone shows the depth the one rover is at.
-		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path))
+		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path), GameState.basalt_cleared)
 	_note_outside(path)
 	note_arrival(path)
 	var tween: Tween = create_tween()

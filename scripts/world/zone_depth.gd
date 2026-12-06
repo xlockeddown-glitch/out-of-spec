@@ -397,21 +397,32 @@ static func find_in(layout_data: Dictionary, find_id_text: String) -> Dictionary
 
 
 ## The same layout for the day this screen is in, kept while its player is below.
-static func local_for(world_seed: int, day: int) -> Dictionary:
+## `cleared` is the caller's loose-basalt record (GameState.basalt_cleared); a layout cached
+## before a clear is made again.
+static func local_for(world_seed: int, day: int, cleared: Variant = null) -> Dictionary:
 	if local_depth < DEPTH or local_depth > MAX_DEPTH:
 		return {}
-	if local_layout.is_empty() or int(local_layout.get("day", -1)) != day or int(local_layout.get("depth", -1)) != local_depth:
-		local_layout = layout(world_seed, ZONE, local_depth, day, basalt_cleared_today(GameState.basalt_cleared, day, local_depth))
+	var is_cleared: bool = _is_cleared(cleared, day, local_depth)
+	var fall: Dictionary = local_layout.get("fall", {})
+	var stale: bool = not fall.is_empty() and bool(fall.get("cleared", false)) != is_cleared
+	if local_layout.is_empty() or int(local_layout.get("day", -1)) != day or int(local_layout.get("depth", -1)) != local_depth or stale:
+		local_layout = layout(world_seed, ZONE, local_depth, day, is_cleared)
 	return local_layout
 
 
+## Whether the Lava Tubes' loose basalt at `depth` is cleared on `day`: from `cleared` (a
+## basalt_cleared record) when the caller passes one, else the GameState autoload's.
+static func _is_cleared(cleared: Variant, day: int, depth: int) -> bool:
+	return basalt_cleared_today(cleared if cleared is Dictionary else GameState.basalt_cleared, day, depth)
+
+
 ## Takes the rover's depth for this screen: today's layout of it, or the hub.
-static func follow(depth: int, world_seed: int, day: int, zone: String = ZONE) -> void:
-	set_local(depth, _layout_of(zone, depth, world_seed, day) if depth > 0 else {}, zone)
+static func follow(depth: int, world_seed: int, day: int, zone: String = ZONE, cleared: Variant = null) -> void:
+	set_local(depth, _layout_of(zone, depth, world_seed, day, cleared) if depth > 0 else {}, zone)
 
 
 ## The layout of `depth` in a zone that has depths (the Aquifer's takes today's drained pools).
-static func _layout_of(zone: String, depth: int, world_seed: int, day: int) -> Dictionary:
+static func _layout_of(zone: String, depth: int, world_seed: int, day: int, cleared: Variant = null) -> Dictionary:
 	if zone == AquiferDepth.ZONE:
 		return AquiferDepth.layout_today(world_seed, depth, day)
 	if zone == MineDepth.ZONE:
@@ -424,7 +435,7 @@ static func _layout_of(zone: String, depth: int, world_seed: int, day: int) -> D
 		return OlympusDepth.layout(world_seed, depth, day)
 	if zone == PolarDepth.ZONE:
 		return PolarDepth.layout(world_seed, depth, day)
-	return layout(world_seed, ZONE, depth, day, basalt_cleared_today(GameState.basalt_cleared, day, depth))
+	return layout(world_seed, ZONE, depth, day, _is_cleared(cleared, day, depth))
 
 
 ## The most depth a zone has (0 for a zone with none).
@@ -449,9 +460,9 @@ static func max_depth_of(zone: String) -> int:
 
 
 ## The map the rover is held to at `depth` on `day`: the hub's, or the layout's.
-static func grid_for(depth: int, world_seed: int, day: int, zone: String = ZONE) -> PackedStringArray:
+static func grid_for(depth: int, world_seed: int, day: int, zone: String = ZONE, cleared: Variant = null) -> PackedStringArray:
 	if depth > 0:
-		var data: Dictionary = _layout_of(zone, depth, world_seed, day)
+		var data: Dictionary = _layout_of(zone, depth, world_seed, day, cleared)
 		if not data.is_empty():
 			return data["grid"]
 	if zone == VallesDepth.ZONE:

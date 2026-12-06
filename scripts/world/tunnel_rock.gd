@@ -237,7 +237,7 @@ static func drawn_ground_m(place: Vector2) -> float:
 func _enter_tree() -> void:
 	# Before any child's _ready: the map is the one the rover is at.
 	var zone: String = AquiferDepth.ZONE if GameState.rover_zone == AquiferDepth.ZONE else ZoneDepth.ZONE
-	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), zone)
+	ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), zone, GameState.basalt_cleared)
 
 
 func _ready() -> void:
