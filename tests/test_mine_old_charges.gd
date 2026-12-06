@@ -144,13 +144,22 @@ func test_charges_do_not_depend_on_shoring_or_cleared_air() -> String:
 					if a[i]["id"] != b[i]["id"] or a[i]["cell"] != b[i]["cell"] or a[i]["room"] != b[i]["room"]:
 						return "Depth %d day %d charge %s moved with shoring or air." % [depth, day, a[i]["id"]]
 			if not (plain["rockfalls"] as Array).is_empty():
+				if bool(plain["rockfalls"][0]["shored"]):
+					return "Depth %d day %d plain rockfall 0 started shored." % [depth, day]
 				var one: Array = [str(plain["rockfalls"][0]["id"])]
 				var partial: Dictionary = MineDepth.layout(SEED, depth, day, one)
 				if partial["rockfalls"].size() != plain["rockfalls"].size():
 					return "Depth %d day %d shoring one fall changed the rockfalls list." % [depth, day]
+				if not bool(partial["rockfalls"][0]["shored"]):
+					return "Depth %d day %d shoring one fall did not mark it shored." % [depth, day]
 				for i: int in (plain["rockfalls"] as Array).size():
+					if i > 0 and bool(partial["rockfalls"][i]["shored"]):
+						return "Depth %d day %d shoring fall 0 also shored fall %d." % [depth, day, i]
 					if partial["rockfalls"][i]["cell"] != plain["rockfalls"][i]["cell"]:
-						return "Depth %d day %d shoring moved a rockfall cell." % [depth, day]
+						return "Depth %d day %d shoring moved a rockfall cell." % [depth, day, i]
+				for fall: Dictionary in variants[0]["rockfalls"]:
+					if not bool(fall["shored"]):
+						return "Depth %d day %d all_shored left fall %s unshored." % [depth, day, fall["id"]]
 				var pc: Array = partial["charges"]
 				if pc.size() != (plain["charges"] as Array).size():
 					return "Depth %d day %d charge count changed when one fall was shored." % [depth, day]
@@ -529,6 +538,11 @@ func test_charge_and_fan_prompts_both_reachable_in_the_pocket_room() -> String:
 				kinds[MineDepth.hazard_kind(false, MineDepth.pocket_in_reach(data, at), MineDepth.charge_in_reach(data, at) != "")] = true
 			if not kinds.has("charge") or not kinds.has("bad_air"):
 				return "Depth %d day %d: the pocket room does not offer both prompts (%s)." % [depth, day, str(kinds.keys())]
+			var cleared_air: Dictionary = MineDepth.layout(SEED, depth, day, [], [MineDepth.BAD_AIR_ID])
+			for cell: Vector2i in ZoneDepth._floor_cells(cleared_air["grid"], rect):
+				var at: Vector3 = TunnelRock.at_in(cleared_air["grid"], cell)
+				if MineDepth.pocket_in_reach(cleared_air, at):
+					return "Depth %d day %d: pocket_in_reach stayed true after clearing bad air." % [depth, day]
 			days_checked += 1
 		if days_checked < 10:
 			return "Depth %d had only %d days with a pocket and a charge." % [depth, days_checked]
@@ -579,23 +593,38 @@ func test_real_make_safe_saves_prunes_and_counts_per_player() -> String:
 		if mgr.action_counts.has(GameStateScript.MANAGER_ID) and (mgr.action_counts[GameStateScript.MANAGER_ID] as Dictionary).has(MineDepth.CHARGE_COUNT):
 			problems.append("The manager's make_charge_safe was counted.")
 		mgr.free()
-		# take_find prunes a stale entry too.
+		# take_find prunes a stale entry too (robust bounded search over days and seeds).
 		var taker: GameStateScript = _state()
-		taker.charges_safe = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(2, "c0"))
+		var find_seed: int = SEED
+		var find_day: int = -1
+		var find_data: Dictionary = {}
 		var find: Dictionary = {}
-		for f: Dictionary in data["finds"]:
-			if MineDepth.find_problem(data, str(f["id"]), 0.0, 1.0) == "":
-				find = f
+		for candidate_seed: int in [SEED, SEED + 1, 7, 13]:
+			for candidate_day: int in range(day, day + 60):
+				var candidate_data: Dictionary = MineDepth.layout(candidate_seed, 1, candidate_day)
+				for f: Dictionary in candidate_data["finds"]:
+					if MineDepth.find_problem(candidate_data, str(f["id"]), 0.0, 1.0) == "":
+						find_seed = candidate_seed
+						find_day = candidate_day
+						find_data = candidate_data
+						find = f
+						break
+				if find_day >= 0:
+					break
+			if find_day >= 0:
 				break
 		if find.is_empty():
-			problems.append("No hazard-free find at depth 1 on day %d." % day)
+			problems.append("No hazard-free find at depth 1 across bounded days/seeds.")
 		else:
-			_rover_at(taker, 1, TunnelRock.at_in(data["grid"], find["cell"]))
-			var took: String = taker.take_find(str(find["id"]), day, HOST)
+			taker.set_world_seed(find_seed)
+			GameClock.elapsed_days = float(find_day - 1) + 0.25
+			taker.charges_safe = ZoneDepth.with_taken({}, ZONE, find_day - 1, MineDepth.storage_id(2, "c0"))
+			_rover_at(taker, 1, TunnelRock.at_in(find_data["grid"], find["cell"]))
+			var took: String = taker.take_find(str(find["id"]), find_day, HOST)
 			if took != "":
 				problems.append("take_find in the prune test was refused: '%s'." % took)
-		if not MineDepth.charges_safe_today(taker.charges_safe, day, 2).is_empty() or (taker.charges_safe.has(ZONE) and (taker.charges_safe[ZONE] as Dictionary).get("day", -1) != day):
-			problems.append("take_find did not prune yesterday's charges_safe.")
+			if not MineDepth.charges_safe_today(taker.charges_safe, find_day, 2).is_empty() or (taker.charges_safe.has(ZONE) and (taker.charges_safe[ZONE] as Dictionary).get("day", -1) != find_day):
+				problems.append("take_find did not prune yesterday's charges_safe.")
 		taker.free()
 		back.free()
 		commands.free()

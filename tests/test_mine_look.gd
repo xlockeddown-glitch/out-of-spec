@@ -46,6 +46,7 @@ func _save_state() -> Dictionary:
 		"rover_lent": GameState.rover_lent,
 		"world_seed": GameState.world_seed,
 		"rooms_shored": GameState.rooms_shored.duplicate(true),
+		"finds_taken": GameState.finds_taken.duplicate(true),
 		"local_zone": ZoneDepth.local_zone,
 		"local_depth": ZoneDepth.local_depth,
 		"local_layout": ZoneDepth.local_layout.duplicate(true),
@@ -59,6 +60,7 @@ func _restore_state(saved: Dictionary) -> void:
 	GameState.rover_lent = bool(saved["rover_lent"])
 	GameState.world_seed = int(saved["world_seed"])
 	GameState.rooms_shored = (saved["rooms_shored"] as Dictionary).duplicate(true)
+	GameState.finds_taken = (saved["finds_taken"] as Dictionary).duplicate(true)
 	ZoneDepth.local_zone = str(saved["local_zone"])
 	ZoneDepth.local_depth = int(saved["local_depth"])
 	ZoneDepth.local_layout = (saved["local_layout"] as Dictionary).duplicate(true)
@@ -214,6 +216,61 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 		seen[kind] = true
 	if problem == "" and seen.size() < 2:
 		problem = "Built scene did not hold both kinds (%s)." % str(seen.keys())
+	_free(scene)
+	GameClock.elapsed_days = held_days
+	_restore_state(saved)
+	return problem
+
+
+func test_colony_mine_hides_taken_gear_find() -> String:
+	var saved: Dictionary = _save_state()
+	var held_days: float = GameClock.elapsed_days
+	var depth: int = 3
+	var day: int = -1
+	var gear_id: String = ""
+	var parts_id: String = ""
+	for candidate: int in range(1, 80):
+		var g_id: String = ""
+		var p_id: String = ""
+		for find: Dictionary in MineDepth.layout(SEED, depth, candidate).get("finds", []):
+			var kind: String = str(find["kind"])
+			if kind == "lost_gear" and g_id == "":
+				g_id = str(find["id"])
+			elif kind == "robot_parts" and p_id == "":
+				p_id = str(find["id"])
+		if g_id != "" and p_id != "":
+			day = candidate
+			gear_id = g_id
+			parts_id = p_id
+			break
+	if day < 0:
+		return "No day with both lost gear and robot parts to build."
+	GameClock.elapsed_days = float(day - 1) + 0.25
+	GameState.world_seed = SEED
+	GameState.rover_zone = MineDepth.ZONE
+	GameState.rover_depth = depth
+	GameState.rover_lent = true
+	GameState.finds_taken = {}
+	ZoneDepth.local_zone = MineDepth.ZONE
+	ZoneDepth.local_depth = depth
+	ZoneDepth.local_layout = MineDepth.layout(SEED, depth, day)
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var scene: ColonyMine = packed.instantiate() as ColonyMine
+	_root().add_child(scene)
+	var problem: String = ""
+	var gear_node: Node3D = scene._depth_props.find_node(gear_id)
+	var parts_node: Node3D = scene._depth_props.find_node(parts_id)
+	if gear_node == null or parts_node == null:
+		problem = "Missing gear or robot_parts node in scene."
+	elif not gear_node.visible or not parts_node.visible:
+		problem = "Untaken gear or robot_parts node started hidden."
+	else:
+		GameState.finds_taken = ZoneDepth.with_taken({}, MineDepth.ZONE, day, gear_id)
+		GameState.finds_changed.emit()
+		if gear_node.visible:
+			problem = "Taken lost_gear node stayed visible after finds_changed."
+		elif not parts_node.visible:
+			problem = "Untaken robot_parts node was hidden when lost_gear was taken."
 	_free(scene)
 	GameClock.elapsed_days = held_days
 	_restore_state(saved)
