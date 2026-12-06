@@ -19,7 +19,8 @@ extends RefCounted
 ## day with a fan (bought at the hub crate for credits). Old charges (slice 185,
 ## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in side rooms not blocked by a rockfall (corridors when all three are);
 ## refuses finds within CHARGE_REACH_CELLS (Chebyshev, diagonals count) until made safe for the day (free, pays a spent
-## detonator).
+## detonator). Lost gear and robot parts (slice 186, [ASSUMPTION]): "scrap" finds are redrawn with GEAR_TAG
+## (lost_gear at any depth, robot_parts at depth 2+); gauge_blocks is a later slice.
 
 const ZONE: String = "colony_mine"
 ## Six depths below the hub, as the Lava Tubes and the Aquifer [PLACEHOLDER]: lifts at 3 and 6,
@@ -97,20 +98,36 @@ const CHARGE_FIND_KIND: String = "old_charges"
 const CHARGE_CREDITS_PER_DEPTH: int = 12
 ## What a colonist's case pays when the farm has found every reference block [PLACEHOLDER].
 const CASE_FALLBACK_CREDITS: int = 15
+## Lost gear and robot parts (slice 186, [ASSUMPTION]): each "scrap" find is redrawn with
+## GEAR_TAG + find index over GEAR_ROLL_MOD (4): 0 -> "lost_gear", 1 -> "robot_parts" at
+## depth >= GEAR_ROBOT_MIN_DEPTH (at depth 1 it stays "scrap"), 2-3 -> "scrap" [PLACEHOLDER].
+const GEAR_TAG: int = 430
+const GEAR_ROLL_MOD: int = 4
+const GEAR_ROBOT_MIN_DEPTH: int = 2
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
 const KINDS: Array[String] = ["ore", "ore", "ore", "mineral", "scrap", "scrap"]
 const REWARDS: Dictionary = {
 	"ore": { "crystal_ore": 1, "credits": 6 },
 	"mineral": { "credits": 14 },
 	"scrap": { "credits": 9 },
+	"lost_gear": { "credits": 16 },
+	"robot_parts": { "credits": 24 },
 }
 ## What a find pays more for each level below depth 1, by kind [PLACEHOLDER]; ore also adds one
 ## crystal ore for every second level.
-const CREDITS_PER_LEVEL: Dictionary = { "ore": 3, "mineral": 6, "scrap": 4 }
+const CREDITS_PER_LEVEL: Dictionary = {
+	"ore": 3,
+	"mineral": 6,
+	"scrap": 4,
+	"lost_gear": 5,
+	"robot_parts": 8,
+}
 const NAMES: Dictionary = {
 	"ore": "stained ore",
 	"mineral": "a mineral",
 	"scrap": "colony scrap",
+	"lost_gear": "lost gear",
+	"robot_parts": "robot parts",
 	"colonist_case": "a colonist's case",
 }
 
@@ -343,12 +360,27 @@ static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], use
 			var room: int = int(area[2])
 			if room >= 0:
 				room_slots.append(index)
-			finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": KINDS[ZoneDepth.draw(base, 200 + index, KINDS.size())],
+			var kind: String = KINDS[ZoneDepth.draw(base, 200 + index, KINDS.size())]
+			if kind == "scrap":
+				kind = gear_kind(base, index, depth)
+			finds.append({ "id": ZoneDepth.find_id(index, depth), "kind": kind,
 					"cell": cell, "room": room })
 	if not room_slots.is_empty() and has_case(base):
 		var chosen: int = room_slots[ZoneDepth.draw(base, CASE_SLOT_TAG, room_slots.size())]
 		(finds[chosen] as Dictionary)["kind"] = CASE
 	return finds
+
+
+## Redraws a "scrap" find at `index` and `depth` [ASSUMPTION]: 0 -> "lost_gear",
+## 1 -> "robot_parts" at depth >= GEAR_ROBOT_MIN_DEPTH (at depth 1 it stays "scrap"),
+## 2-3 -> "scrap" [PLACEHOLDER].
+static func gear_kind(base: int, index: int, depth: int) -> String:
+	var roll: int = ZoneDepth.draw(base, GEAR_TAG + index, GEAR_ROLL_MOD)
+	if roll == 0:
+		return "lost_gear"
+	if roll == 1 and depth >= GEAR_ROBOT_MIN_DEPTH:
+		return "robot_parts"
+	return "scrap"
 
 
 ## True on days whose stream places a colonist's case in one of the side rooms [PLACEHOLDER].

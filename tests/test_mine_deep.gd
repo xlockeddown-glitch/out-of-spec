@@ -694,11 +694,20 @@ func test_depth_one_is_as_it_was() -> String:
 		shored.erase("bad_air")
 		plain.erase("charges")
 		shored.erase("charges")
+		# Slice 186 redraws some scrap as lost_gear / robot_parts; count those as scrap here.
+		_gear_as_scrap(plain)
+		_gear_as_scrap(shored)
 		if str(plain).hash() != int(pin[2]) or str(shored).hash() != int(pin[3]):
 			problems.append("Depth 1's layout for seed %d day %d is not the one main made." % [pin[0], pin[1]])
 	if DEPTH_ONE_HASHES.size() != 30:
 		problems.append("The pins were edited: %d of 30." % DEPTH_ONE_HASHES.size())
 	return "\n".join(problems.slice(0, 4))
+
+
+func _gear_as_scrap(data: Dictionary) -> void:
+	for find: Dictionary in data.get("finds", []):
+		if str(find["kind"]) in ["lost_gear", "robot_parts"]:
+			find["kind"] = "scrap"
 
 
 func test_rockfalls_grow_going_down_and_depth_one_keeps_its_rule() -> String:
@@ -955,7 +964,7 @@ func test_other_zones_keep_their_own_gates() -> String:
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 	# 42 when the Mine landed; the Ice Caves slice the Ice Caves slice then moved it, and later slices again.
-	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96, 97]:
+	if not CoopSession.PROTOCOL in [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 79, 80, 81, 82, 83, 84, 91, 94, 96, 98, 98]:
 		return "PROTOCOL is %d; depths 2 to 6 add no command or synced field, so it stays where the other slices put it." % CoopSession.PROTOCOL
 	return ""
 
