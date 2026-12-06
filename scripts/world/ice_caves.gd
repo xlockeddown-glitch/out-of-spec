@@ -135,6 +135,7 @@ func _watch_ice() -> void:
 		return
 	if GameState.ice_rolled(GameState.local_player_id, from, cell, _rover.global_basis):
 		_hud.push_log("ICE: " + IceSlick.WORDS["skid"])
+		_tell_tip(&"slick")
 		_slick_last = Vector2i(-1, -1)  # the rover was put on a new place: look again from there
 
 
@@ -150,6 +151,8 @@ func _watch_whiteout() -> void:
 			_environment.fog_light_color = IceLook.ICE_PALE
 			_environment.fog_density = IceSlick.FOG_DENSITY
 		_hud.push_log("WHITE-OUT: " + IceSlick.WORDS["in" if on else "out"])
+		if on:
+			_tell_tip(&"whiteout")
 		if not on and _below:
 			_depth_props.show_taken(_taken_today())
 	if on and _below:
@@ -233,6 +236,8 @@ func _tell_cold() -> void:
 	if first and cold <= 0.0:
 		return
 	_hud.push_log(IceDepth.cold_text(cold))
+	if cold > 0.0:
+		_tell_tip(&"cold")
 
 
 func _tell_hub() -> void:

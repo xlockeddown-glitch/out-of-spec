@@ -51,7 +51,8 @@ func _ready() -> void:
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 	dusty = true
-	_toast(DeimosDepth.DUSTY_START_TEXT)
+	var tip: String = HazardHints.tell(&"dust", GameState.local_player_id)  # first contact, once
+	_toast(DeimosDepth.DUSTY_START_TEXT + ("\n" + tip if tip != "" else ""))
 	if _seen_trip:
 		_notify_enter_deep()
 

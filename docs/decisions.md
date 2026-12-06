@@ -3,6 +3,18 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Hazard first-contact hints (slice 173)
+
+- `HazardHints` (`scripts/world/hazard_hints.gd`) gives one `TIP:` line the first time this PC's player meets each hazard kind: heat (hot vent, tunnels), cold, slick ice and white-out (Ice Caves), water (pool or wet pack) and open seal (Aquifer), rockfall (Colony Mine), dust (Phobos and Deimos decks), drift (a missed catch in the Belt). Each line names what helps (zones.md section 5).
+- No hint store existed. It reuses the `QuestSeen` pattern: a local ConfigFile (`user://hazards_seen.cfg`) keyed by farm seed, player and kind. It is never in the farm save and never sent, so a guest is told on its own screen and the host is not told about the guest's contact. It survives quitting and reloading the same farm on the same PC. No new saved or co-op fields; `CoopSession.PROTOCOL` stays 93.
+- Shown where the hazard line already shows: the log in the Mars zones, the toast on Phobos, Deimos and the Belt. Slick ice is only told for the host's own drive, as the skid line is today. Zones.md hazards with no code yet (loose basalt, bad air, low gravity, the window, locked crates) get no hint. The exposure meters (Olympus heat, Moon and Belt air) are not hinted in this slice either.
+
+**Decisions for Ryan**
+
+- [PLACEHOLDER] All nine lines in `HazardHints.WORDS`, e.g. "TIP: the cold drains cells and drifts the pack. A heater cartridge from the hub crate resets it."
+- [PLACEHOLDER] Hints are per PC, not in the save: a player who moves to another PC is told again.
+
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
