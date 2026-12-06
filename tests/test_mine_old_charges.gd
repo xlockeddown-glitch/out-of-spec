@@ -156,7 +156,7 @@ func test_charges_do_not_depend_on_shoring_or_cleared_air() -> String:
 					if i > 0 and bool(partial["rockfalls"][i]["shored"]):
 						return "Depth %d day %d shoring fall 0 also shored fall %d." % [depth, day, i]
 					if partial["rockfalls"][i]["cell"] != plain["rockfalls"][i]["cell"]:
-						return "Depth %d day %d shoring moved a rockfall cell." % [depth, day, i]
+						return "Depth %d day %d shoring moved rockfall %d's cell." % [depth, day, i]
 				for fall: Dictionary in variants[0]["rockfalls"]:
 					if not bool(fall["shored"]):
 						return "Depth %d day %d all_shored left fall %s unshored." % [depth, day, fall["id"]]
@@ -595,28 +595,22 @@ func test_real_make_safe_saves_prunes_and_counts_per_player() -> String:
 		mgr.free()
 		# take_find prunes a stale entry too (robust bounded search over days and seeds).
 		var taker: GameStateScript = _state()
-		var find_seed: int = SEED
 		var find_day: int = -1
 		var find_data: Dictionary = {}
 		var find: Dictionary = {}
-		for candidate_seed: int in [SEED, SEED + 1, 7, 13]:
-			for candidate_day: int in range(day, day + 60):
-				var candidate_data: Dictionary = MineDepth.layout(candidate_seed, 1, candidate_day)
-				for f: Dictionary in candidate_data["finds"]:
-					if MineDepth.find_problem(candidate_data, str(f["id"]), 0.0, 1.0) == "":
-						find_seed = candidate_seed
-						find_day = candidate_day
-						find_data = candidate_data
-						find = f
-						break
-				if find_day >= 0:
+		for candidate_day: int in range(day, day + 60):
+			var candidate_data: Dictionary = MineDepth.layout(SEED, 1, candidate_day)
+			for f: Dictionary in candidate_data["finds"]:
+				if MineDepth.find_problem(candidate_data, str(f["id"]), 0.0, 1.0) == "":
+					find_day = candidate_day
+					find_data = candidate_data
+					find = f
 					break
 			if find_day >= 0:
 				break
 		if find.is_empty():
-			problems.append("No hazard-free find at depth 1 across bounded days/seeds.")
+			problems.append("No hazard-free find at depth 1 across the bounded days on the pinned seed.")
 		else:
-			taker.set_world_seed(find_seed)
 			GameClock.elapsed_days = float(find_day - 1) + 0.25
 			taker.charges_safe = ZoneDepth.with_taken({}, ZONE, find_day - 1, MineDepth.storage_id(2, "c0"))
 			_rover_at(taker, 1, TunnelRock.at_in(find_data["grid"], find["cell"]))

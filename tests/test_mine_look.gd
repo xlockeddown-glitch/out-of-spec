@@ -255,12 +255,19 @@ func test_colony_mine_hides_taken_gear_find() -> String:
 	ZoneDepth.local_depth = depth
 	ZoneDepth.local_layout = MineDepth.layout(SEED, depth, day)
 	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
-	var scene: ColonyMine = packed.instantiate() as ColonyMine
-	_root().add_child(scene)
+	var scene: ColonyMine = packed.instantiate() as ColonyMine if packed != null else null
 	var problem: String = ""
-	var gear_node: Node3D = scene._depth_props.find_node(gear_id)
-	var parts_node: Node3D = scene._depth_props.find_node(parts_id)
-	if gear_node == null or parts_node == null:
+	var gear_node: Node3D = null
+	var parts_node: Node3D = null
+	if scene == null:
+		problem = "Could not load or instantiate colony_mine.tscn."
+	else:
+		_root().add_child(scene)
+		gear_node = scene._depth_props.find_node(gear_id)
+		parts_node = scene._depth_props.find_node(parts_id)
+	if problem != "":
+		pass
+	elif gear_node == null or parts_node == null:
 		problem = "Missing gear or robot_parts node in scene."
 	elif not gear_node.visible or not parts_node.visible:
 		problem = "Untaken gear or robot_parts node started hidden."
@@ -271,7 +278,8 @@ func test_colony_mine_hides_taken_gear_find() -> String:
 			problem = "Taken lost_gear node stayed visible after finds_changed."
 		elif not parts_node.visible:
 			problem = "Untaken robot_parts node was hidden when lost_gear was taken."
-	_free(scene)
+	if scene != null:
+		_free(scene)
 	GameClock.elapsed_days = held_days
 	_restore_state(saved)
 	return problem

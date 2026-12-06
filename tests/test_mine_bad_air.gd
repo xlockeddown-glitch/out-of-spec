@@ -372,51 +372,70 @@ func test_scene_set_bad_air_changes_ambience() -> String:
 	ZoneDepth.local_layout = layout
 	ZoneDepth.arrive_pending = false
 
-	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
-	var scene: ColonyMine = packed.instantiate() as ColonyMine
-	var root: Window = (Engine.get_main_loop() as SceneTree).root
-	root.add_child(scene)
-
 	var problem: String = ""
-	var world: Node3D = scene.get_node("WorldView/WorldViewport/World") as Node3D
-	var ambience: MineAmbience = world.get_node_or_null("MineAmbience") as MineAmbience
-	var headlights: RoverLights = world.get_node_or_null("Rover/Headlights") as RoverLights
-	var rover: RoverController = world.get_node_or_null("Rover") as RoverController
-	if ambience == null or headlights == null or rover == null:
+	var packed: PackedScene = load("res://scenes/colony_mine.tscn") as PackedScene
+	var scene: ColonyMine = packed.instantiate() as ColonyMine if packed != null else null
+	var world: Node3D = null
+	if scene == null:
+		problem = "Could not load or instantiate colony_mine.tscn."
+	else:
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		root.add_child(scene)
+		world = scene.get_node_or_null("WorldView/WorldViewport/World") as Node3D
+	var ambience: MineAmbience = world.get_node_or_null("MineAmbience") as MineAmbience if world != null else null
+	var headlights: RoverLights = world.get_node_or_null("Rover/Headlights") as RoverLights if world != null else null
+	var rover: RoverController = world.get_node_or_null("Rover") as RoverController if world != null else null
+	if problem != "":
+		pass
+	elif ambience == null or headlights == null or rover == null:
 		problem = "ColonyMine missing MineAmbience, Rover, or Headlights."
 	else:
 		var clear_mult: float = MineAmbience.combined_lamp_multiplier(1, false)
 		var air_mult: float = MineAmbience.combined_lamp_multiplier(1, true)
+		if is_equal_approx(clear_mult, air_mult):
+			problem = "Precondition: bad-air and clear multipliers are equal at depth 1 (%f)." % clear_mult
 		var pocket_rect: Rect2i = MineDepth.pocket_rect(ZoneDepth.local_layout)
 		var pocket_cells: Array[Vector2i] = ZoneDepth._floor_cells(ZoneDepth.local_layout["grid"], pocket_rect)
-		if pocket_cells.is_empty():
+		if problem != "":
+			pass
+		elif pocket_cells.is_empty():
 			problem = "Pocket room has no floor cells."
 		else:
 			var clear_pos: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], ZoneDepth.START_CELL)
 			var pocket_pos: Vector3 = TunnelRock.at_in(ZoneDepth.local_layout["grid"], pocket_cells[0])
 			rover.global_position = clear_pos
 			scene._process(0.016)
-			if not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
+			if bool(ambience.get("_in_bad_air")):
+				problem = "MineAmbience reported bad air outside the pocket."
+			elif not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
 				problem = "Outside pocket multiplier was %f, expected %f." % [headlights.depth_dim_multiplier, clear_mult]
 			else:
 				rover.global_position = pocket_pos
 				scene._process(0.016)
-				if not is_equal_approx(headlights.depth_dim_multiplier, air_mult):
+				if not bool(ambience.get("_in_bad_air")):
+					problem = "MineAmbience did not report bad air inside the pocket."
+				elif not is_equal_approx(headlights.depth_dim_multiplier, air_mult):
 					problem = "Inside pocket multiplier was %f, expected %f." % [headlights.depth_dim_multiplier, air_mult]
 				else:
+					var lights: int = 0
 					for child: Node in headlights.get_children():
+						if child is SpotLight3D:
+							lights += 1
 						if child is SpotLight3D and not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY * air_mult):
 							problem = "SpotLight3D energy was %f, expected %f." % [(child as SpotLight3D).light_energy, RoverLights.ENERGY * air_mult]
 							break
+					if problem == "" and lights == 0:
+						problem = "Headlights has no direct SpotLight3D children to check."
 				if problem == "":
 					rover.global_position = clear_pos
 					scene._process(0.016)
-					if not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
+					if bool(ambience.get("_in_bad_air")) or not is_equal_approx(headlights.depth_dim_multiplier, clear_mult):
 						problem = "Leaving pocket did not restore multiplier to %f (got %f)." % [clear_mult, headlights.depth_dim_multiplier]
 
-	if scene.get_parent() != null:
-		scene.get_parent().remove_child(scene)
-	scene.free()
+	if scene != null:
+		if scene.get_parent() != null:
+			scene.get_parent().remove_child(scene)
+		scene.free()
 	GameClock.elapsed_days = held_days
 	GameState.set_world_seed(held_seed)
 	GameState.rover_zone = held_zone
@@ -453,6 +472,21 @@ func _pump_sessions(sessions: Array[Node], done: Callable) -> bool:
 	return false
 
 
+## Like _pump_sessions, but also ticks the host's state sync (monotonic clock) until `done`.
+func _pump_synced(sessions: Array[Node], host_sync: Node, done: Callable) -> bool:
+	var deadline: int = Time.get_ticks_msec() + 3000
+	var now: int = 2000000
+	while Time.get_ticks_msec() < deadline:
+		now += 1000000
+		host_sync.tick(now)
+		for session: Node in sessions:
+			session.poll()
+		if done.call():
+			return true
+		OS.delay_msec(1)
+	return false
+
+
 func test_wire_coop_loopback_bad_air_state() -> String:
 	var day: int = _day_with_pocket(1)
 	if day < 0:
@@ -475,7 +509,7 @@ func test_wire_coop_loopback_bad_air_state() -> String:
 	host.commands.state.set_world_seed(SEED)
 	host.commands.state.credits = 500
 	host.commands.state.lab_xp = host.commands.state.xp_for_level(24)
-	host.host(0, LOCAL)
+	var hosted: String = host.host(0, LOCAL)
 	var host_sync: Node = SyncScript.new()
 	host_sync.start(host, host.commands.state)
 
@@ -488,7 +522,9 @@ func test_wire_coop_loopback_bad_air_state() -> String:
 	guest.join(LOCAL, host.port())
 
 	var problem: String = ""
-	if not _pump_sessions(sessions, func() -> bool: return ready_flag[0]):
+	if hosted != "":
+		problem = "Host failed to bind loopback: %s." % hosted
+	elif not _pump_sessions(sessions, func() -> bool: return ready_flag[0]):
 		problem = "Guest failed to join host over loopback."
 	else:
 		var host_gs: GameStateScript = host.commands.state
@@ -501,7 +537,7 @@ func test_wire_coop_loopback_bad_air_state() -> String:
 		ask_buy.call()
 		if not _pump_sessions(sessions, func() -> bool: return not buy_reply.is_empty()) or buy_reply[0] != "":
 			problem = "Guest buy_mine_fan over wire failed: %s." % str(buy_reply)
-		elif guest_gs.mine_fans != 1:
+		elif not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.mine_fans == 1):
 			problem = "Guest did not receive mine_fans == 1 over wire (got %d)." % guest_gs.mine_fans
 
 		if problem == "":
@@ -513,8 +549,7 @@ func test_wire_coop_loopback_bad_air_state() -> String:
 			if not _pump_sessions(sessions, func() -> bool: return not take_reply.is_empty()) or take_reply[0] != MineDepth.AIR_REFUSAL_TEXT:
 				problem = "Guest take_find in bad air over wire returned %s." % str(take_reply)
 			else:
-				host_sync.tick(1000000)
-				if not _pump_sessions(sessions, func() -> bool: return guest_gs.bad_air_until.has(guest_id)):
+				if not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.bad_air_until.has(guest_id)):
 					problem = "Guest did not receive bad_air_until over wire."
 
 		if problem == "":
@@ -525,7 +560,7 @@ func test_wire_coop_loopback_bad_air_state() -> String:
 			ask_clear.call()
 			if not _pump_sessions(sessions, func() -> bool: return not clear_reply.is_empty()) or clear_reply[0] != "":
 				problem = "Guest clear_bad_air over wire failed: %s." % str(clear_reply)
-			elif guest_gs.mine_fans != 0 or MineDepth.air_cleared_today(guest_gs.air_cleared, day, 1) != [str(pocket["id"])]:
+			elif not _pump_synced(sessions, host_sync, func() -> bool: return guest_gs.mine_fans == 0 and MineDepth.air_cleared_today(guest_gs.air_cleared, day, 1) == [str(pocket["id"])]):
 				problem = "Guest did not receive cleared air state over wire (fans=%d, cleared=%s)." % [
 					guest_gs.mine_fans, str(MineDepth.air_cleared_today(guest_gs.air_cleared, day, 1))]
 
