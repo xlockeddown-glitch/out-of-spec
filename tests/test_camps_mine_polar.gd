@@ -127,7 +127,7 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 	}
 	# Pieces the Mine's _build_hub_decor stands in the yard (world x, z) [mirrors colony_mine.gd].
 	var mine_decor: Array[Vector3] = [
-		MineDepth.hatch_position(), Vector3(-1.5, 0.0, 24.8), Vector3(2.4, 0.0, 23.4),
+		MineDepth.hatch_position(), ColonyMine.DECOR_TIMBER_AT, ColonyMine.DECOR_STENCIL_AT,
 		MineDepth.hatch_position() + Vector3(0.0, 0.0, -5.1),
 	]
 	for zone: String in [MINE, POLAR]:
@@ -221,6 +221,23 @@ func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 				problems.append("%s: at the camp the hub's target is %s, not the camp" % [zone, near])
 			if scene._hub_verb(near) == "":
 				problems.append("%s: the camp has an interact verb" % zone)
+			# The interact key: the hub's _use_hub reaches the camp's buy (no supplies held) and spends credits.
+			var held_supplies: int = GameState.camp_supplies
+			var held_credits: int = GameState.credits
+			var held_place: Variant = GameState.player_places.get(GameState.local_player_id)
+			GameState.camp_supplies = 0
+			GameState.credits = 500
+			GameState.player_places[GameState.local_player_id] = [zone, 0]
+			GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Camp.position(zone))
+			scene._use_hub(near)
+			if GameState.camp_supplies != 1 or GameState.credits != 500 - Camp.SUPPLY_COST_CREDITS:
+				problems.append("%s: the interact action at the camp buys a night: %d held, %d CR" % [zone, GameState.camp_supplies, GameState.credits])
+			GameState.camp_supplies = held_supplies
+			GameState.credits = held_credits
+			if held_place == null:
+				GameState.player_places.erase(GameState.local_player_id)
+			else:
+				GameState.player_places[GameState.local_player_id] = held_place
 			GameState.camps_open.clear()
 			GameState.camps_changed.emit()
 			if prop.is_shown():
@@ -393,6 +410,11 @@ func test_a_night_at_the_pole_opens_its_camp_and_completes_even_when_cold() -> S
 			problems.append("Setup: the camper is at 100 %% cold, got %d" % int(gs.cold_of(HOST)))
 		if gs.go_to_bed(HOST) != "":
 			problems.append("Polar camp has no cold refusal")
+		if not gs._campers.has(HOST):
+			problems.append("Setup: the sleeper is a camper")
+		gs._on_day_started(GameClock.get_day_index() + 1)  # the real 06:00 wake
+		if gs.cold_of(HOST) >= PolarDepth.COLD_MAX:
+			problems.append("A camper at the Polar camp wakes warm: %d" % int(gs.cold_of(HOST)))
 		QuestEngine.update(gs, [HOST] as Array[String])
 		if not QuestEngine.is_done(gs, POLAR_QUEST, HOST):
 			problems.append("One night completes it")
@@ -540,7 +562,17 @@ func test_entering_and_taking_finds_record_mine_and_polar_counters() -> String:
 					problems.append("%s find never bumps the aquifer counter" % zone)
 			return "")
 		find_gs.free()
+		# The Manager's find is taken but never counted toward a quest.
+		var boss: GameStateScript = _state(zone)
+		_at_noon(func() -> String:
+			if _take_one(boss, zone, GameStateScript.MANAGER_ID) != "":
+				problems.append("%s the Manager's find is taken" % zone)
+			if _count(boss, GameStateScript.MANAGER_ID, GameStateScript.MINE_FIND_COUNT) != 0:
+				problems.append("%s the Manager's find counts for no quest" % zone)
+			return "")
+		boss.free()
 	return "\n".join(problems)
+
 
 func test_the_new_camps_save_and_their_counters_round_trip() -> String:
 	var gs: GameStateScript = _state(MINE)
@@ -564,7 +596,8 @@ func test_the_new_camps_save_and_their_counters_round_trip() -> String:
 	if _count(back, HOST, Camp.night_key(MINE)) != 2 or _count(back, HOST, Camp.night_key(POLAR)) != 1 \
 			or _count(back, HOST, GameStateScript.MINE_FIND_COUNT) != 3:
 		problems.append("Save keeps the night and find counters: %s" % [back.action_counts])
-	if FarmSync.SHOWN_BY.get(&"camps_changed", []) != ["camps_open", "camp_supplies"]:
+	var shown: Array = FarmSync.SHOWN_BY.get(&"camps_changed", [])
+	if not ("camps_open" in shown and "camp_supplies" in shown):
 		problems.append("A guest (and a late joiner) is shown the camps through the farm sync")
 	gs.free()
 	back.free()

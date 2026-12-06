@@ -5,6 +5,9 @@ extends "res://scripts/basalt_tunnels.gd"
 ## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). Built in code from primitives; the rules are MineDepth's and
 ## the host's. A look [PLACEHOLDER]: no art yet.
 
+## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
+const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
+const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
 const CRATE: String = "crate"
 const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
@@ -108,9 +111,9 @@ func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
-	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 24.8), 7.8, 3.0, 0.0, true)
+	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(2.4, 0.0, 23.4), "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
+	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
 
 
 ## Depth dressing (every depth below the hub): timber sets along the main north-south trunk, a short
