@@ -10,9 +10,13 @@ const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
 const ROCKFALL: String = "rockfall"
 const BAD_AIR: String = "bad_air"
+const CHARGE: String = "old_charge"
 ## Bad-air haze colour & height [PLACEHOLDER].
 const BAD_AIR_HAZE_COLOR := Color(0.68, 0.82, 0.22, 0.22)
 const BAD_AIR_HAZE_HEIGHT_M: float = 2.6
+## Old charge colours [PLACEHOLDER].
+const CHARGE_DULL_RED := Color(0.55, 0.16, 0.14)
+const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 
 ## Rockfall and prop look [PLACEHOLDER].
 const RUBBLE_SCALE: float = 2.2
@@ -22,11 +26,14 @@ const ARCH_HEIGHT_M: float = 2.2
 const DIM_PER_LEVEL: float = 0.08
 const DIM_FLOOR: float = 0.5
 
-## The rooms shored and bad-air pockets cleared when this scene was built; changing them rebuilds in place.
+## The rooms shored, bad-air pockets cleared, and old charges made safe when this scene was built;
+## changing them rebuilds in place.
 var _built_shored: Array = []
 var _built_air_cleared: Array = []
+var _built_charges_safe: Array = []
 var _rockfalls: Node3D
 var _bad_air: Node3D
+var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
 
@@ -41,6 +48,7 @@ func _build_zone() -> void:
 	_built_day = GameClock.get_day_index()
 	_built_shored = MineDepth.shored_today(GameState.rooms_shored, _built_day, _built_depth)
 	_built_air_cleared = MineDepth.air_cleared_today(GameState.air_cleared, _built_day, _built_depth)
+	_built_charges_safe = MineDepth.charges_safe_today(GameState.charges_safe, _built_day, _built_depth)
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
@@ -51,6 +59,9 @@ func _build_zone() -> void:
 	_bad_air = Node3D.new()
 	_bad_air.name = "BadAir"
 	_rover.get_parent().add_child(_bad_air)
+	_charges = Node3D.new()
+	_charges.name = "OldCharges"
+	_rover.get_parent().add_child(_charges)
 	_decor = Node3D.new()
 	_decor.name = "MineDecor"
 	_rover.get_parent().add_child(_decor)
@@ -60,6 +71,8 @@ func _build_zone() -> void:
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
 		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))
+		for charge: Dictionary in ZoneDepth.local_layout.get("charges", []):
+			_draw_charge(charge)
 		_build_depth_decor()
 		if ZoneDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
@@ -199,6 +212,27 @@ func _draw_bad_air(pocket: Variant) -> void:
 	_bad_air.add_child(TunnelLook.label("BAD AIR", edge + Vector3(0.0, 1.9, 0.0), TunnelLook.BRASS))
 
 
+## Draws one old charge: a small dull-red cylinder bundle with a wire stub when unsafe,
+## or a grey capped bundle once safe. Primitives only, zero colliders [PLACEHOLDER].
+func _draw_charge(charge: Dictionary) -> void:
+	var at: Vector3 = MineDepth.charge_position(charge)
+	var safe: bool = bool(charge.get("safe", false))
+	var node := Node3D.new()
+	node.name = "Charge_%s" % str(charge.get("id", "c0"))
+	node.position = at
+	var body_mat: StandardMaterial3D = MineLook.flat_mat(CHARGE_SAFE_GREY if safe else CHARGE_DULL_RED)
+	for offset: Vector3 in [Vector3(-0.07, 0.08, 0.0), Vector3(0.07, 0.08, 0.0), Vector3(0.0, 0.17, 0.0)]:
+		node.add_child(TunnelLook.part(TunnelLook.cylinder(0.055, 0.34), offset, body_mat, Vector3(90.0, 0.0, 0.0)))
+	if safe:
+		var cap_mat: StandardMaterial3D = MineLook.flat_mat(MineLook.IRON_DARK)
+		for z_off: float in [-0.18, 0.18]:
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.20, 0.05)), Vector3(0.0, 0.12, z_off), cap_mat))
+	else:
+		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.025, 0.025, 0.24)), Vector3(0.0, 0.17, 0.25), MineLook.flat_mat(MineLook.LAMP_BRASS)))
+	node.add_child(TunnelLook.label("SAFE CHARGE" if safe else "OLD CHARGE", Vector3(0.0, 1.3, 0.0), TunnelLook.CRYSTAL if safe else TunnelLook.BROKEN_RED))
+	_charges.add_child(node)
+
+
 ## Replaces the default find marker on any colonist's case with a small latched
 ## crate built from primitives (visual only, no collision) [PLACEHOLDER].
 func _build_cases(layout_data: Dictionary) -> void:
@@ -269,12 +303,27 @@ func _mine_near() -> Dictionary:
 	var found: Dictionary = _nearest_find()
 	var fall_near: Dictionary = _rockfall_near(at)
 	var air_near: Dictionary = _bad_air_near(at)
-	# A find in a buried or bad-air room cannot be taken yet: the rockfall or pocket in reach is the better prompt.
-	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()):
+	var charge_near: Dictionary = _charge_near(at)
+	# A find in a buried, bad-air, or charged room cannot be taken yet: the hazard in reach is the better prompt.
+	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()) and not MineDepth.prefer_charge(ZoneDepth.local_layout, str(found.get("id", "")), not charge_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 		return _station_near()
-	return fall_near if not fall_near.is_empty() else air_near
+	if not fall_near.is_empty():
+		return fall_near
+	if not air_near.is_empty():
+		return air_near
+	return charge_near
+
+
+## The nearest unsafe old charge within reach of `at`, or {}.
+func _charge_near(at: Vector3) -> Dictionary:
+	for charge: Variant in ZoneDepth.local_layout.get("charges", []):
+		if charge is Dictionary and not bool((charge as Dictionary).get("safe", false)):
+			var there: Vector3 = MineDepth.charge_position(charge as Dictionary)
+			if Vector2(there.x - at.x, there.z - at.z).length() <= MineDepth.SHORE_REACH_M:
+				return { "kind": CHARGE, "id": str((charge as Dictionary)["id"]) }
+	return {}
 
 
 ## The uncleared bad-air pocket within reach of `at`, or {}.
@@ -327,6 +376,8 @@ func _tell_hub() -> void:
 			_tell_tip(&"rockfall")
 		BAD_AIR:
 			_hud.push_log("BAD AIR: press %s to run a fan (%d held)." % [Controls.prompt(&"interact"), GameState.mine_fans])
+		CHARGE:
+			_hud.push_log("OLD CHARGE: press %s to make it safe." % Controls.prompt(&"interact"))
 
 
 func _hub_verb(target: Dictionary) -> String:
@@ -339,6 +390,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return "Shore it up"
 		BAD_AIR:
 			return "Run a fan (%d held)" % GameState.mine_fans
+		CHARGE:
+			return "Make the old charge safe"
 	return super._hub_verb(target)
 
 
@@ -356,6 +409,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_shore(str(target["id"]))
 		BAD_AIR:
 			_use_fan(str(target["id"]))
+		CHARGE:
+			_use_charge(str(target["id"]))
 		_:
 			super._use_hub(target)
 
@@ -392,6 +447,14 @@ func _use_fan(pocket_id: String) -> void:
 	_hud.push_log("BAD AIR: " + (problem if problem != "" else "the fan clears the pocket for today."))
 
 
+func _use_charge(charge_id: String) -> void:
+	var problem: String = await FarmCommands.request(&"make_charge_safe", [charge_id, int(ZoneDepth.local_layout.get("day", 0))])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("OLD CHARGE: " + (problem if problem != "" else "made it safe; recovered a spent detonator (+%d CR)." % MineDepth.charge_reward_credits(_built_depth)))
+
+
 func _taken_today() -> Array:
 	return ZoneDepth.taken_today(GameState.finds_taken, MineDepth.ZONE, GameClock.get_day_index())
 
@@ -418,6 +481,9 @@ func _resync_depth() -> void:
 		var now_air: Array = MineDepth.air_cleared_today(GameState.air_cleared, _built_day, _built_depth)
 		if now_air.size() != _built_air_cleared.size() or now_air.any(func(id: Variant) -> bool: return not id in _built_air_cleared):
 			_rebuild_bad_air(now_air)
+		var now_charges: Array = MineDepth.charges_safe_today(GameState.charges_safe, _built_day, _built_depth)
+		if now_charges.size() != _built_charges_safe.size() or now_charges.any(func(id: Variant) -> bool: return not id in _built_charges_safe):
+			_rebuild_charges(now_charges)
 
 
 ## Draws this depth's rockfalls again from `shored` (the ids shored today), and marks them
@@ -444,6 +510,19 @@ func _rebuild_bad_air(cleared: Array) -> void:
 	if pocket is Dictionary and not (pocket as Dictionary).is_empty():
 		(pocket as Dictionary)["cleared"] = str((pocket as Dictionary)["id"]) in cleared
 		_draw_bad_air(pocket)
+	_told_hub = ""
+
+
+## Draws this depth's old charges again from `safe`, and marks them in the local layout.
+func _rebuild_charges(safe: Array) -> void:
+	_built_charges_safe = safe
+	for child: Node in _charges.get_children():
+		_charges.remove_child(child)
+		child.free()
+	for charge: Variant in ZoneDepth.local_layout.get("charges", []):
+		if charge is Dictionary:
+			(charge as Dictionary)["safe"] = str((charge as Dictionary)["id"]) in safe
+			_draw_charge(charge as Dictionary)
 	_told_hub = ""
 
 

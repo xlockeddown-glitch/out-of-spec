@@ -14,9 +14,12 @@ extends RefCounted
 ## it until 06:00. Depths 2 to 6 (feat/mine-deep) carve two-wide shafts and room pillars,
 ## have lifts at depths 3 and 6 (ColonyMine), put depths 4 to 6 behind `mine_deep`, and
 ## store shoring by depth (storage_id): shoring depth 2 leaves depth 5 buried.
-## Not built here (later PRs): old charges, Old Props' lift step, a Mine camp. Bad air
-## (slice 184): up to one bad-air pocket per depth per day in an unblocked side room;
-## cleared for the day with a fan (bought at the hub crate for credits).
+## Not built here (later PRs): Old Props' lift step, a Mine camp. Bad air (slice 184):
+## up to one bad-air pocket per depth per day in an unblocked side room; cleared for the
+## day with a fan (bought at the hub crate for credits). Old charges (slice 185,
+## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in open non-pocket side rooms;
+## refuses finds within CHARGE_REACH_M until made safe for the day (free, pays a spent
+## detonator).
 
 const ZONE: String = "colony_mine"
 ## Six depths below the hub, as the Lava Tubes and the Aquifer [PLACEHOLDER]: lifts at 3 and 6,
@@ -80,6 +83,17 @@ const FAN_COST_CREDITS: int = 30
 const FANS_PER_BUY: int = 1
 const FANS_PER_POCKET: int = 1
 const MAX_FANS: int = 9999
+## Old charges (slice 185, [ASSUMPTION]): 0-1 at depths 1-2, 1-2 at depth 3+ in open non-pocket
+## side rooms, never on a find cell [PLACEHOLDER].
+const CHARGE_IDS: Array[String] = ["c0", "c1"]
+const CHARGE_DAY_TAG: int = 420
+const CHARGE_SLOT_TAG: int = 421
+const CHARGE_DEEP_FROM: int = 3
+const CHARGE_REACH_M: float = 3.0
+const CHARGE_REFUSAL_TEXT: String = "An old charge sits by it, wires bare. Make it safe first."
+const CHARGE_COUNT: String = "make_charge_safe"
+const CHARGE_FIND_KIND: String = "old_charges"
+const CHARGE_CREDITS_PER_DEPTH: int = 12
 ## What a colonist's case pays when the farm has found every reference block [PLACEHOLDER].
 const CASE_FALLBACK_CREDITS: int = 15
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
@@ -172,12 +186,13 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 
 # --- The depths --------------------------------------------------------------------
 
-## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids) and `air_cleared`
-## (pocket ids) cleared: { "depth", "day", "grid", "start", "rooms", "finds", "rockfalls",
-## "bad_air" }. "room" is -1 for the landing. `shored` holds plain rockfall ids ("r0"; see
-## shored_today), `air_cleared` holds plain pocket ids ("a0"; see air_cleared_today). Only
-## depths 1 to MAX_DEPTH exist: any other asks for {}.
-static func layout(world_seed: int, depth: int, day: int, shored: Array = [], air_cleared: Array = []) -> Dictionary:
+## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids), `air_cleared`
+## (pocket ids) and `charges_safe` (charge ids) cleared: { "depth", "day", "grid", "start",
+## "rooms", "finds", "rockfalls", "bad_air", "charges" }. "room" is -1 for the landing.
+## `shored` holds plain rockfall ids ("r0"; see shored_today), `air_cleared` holds plain
+## pocket ids ("a0"; see air_cleared_today), `charges_safe` holds plain charge ids ("c0";
+## see charges_safe_today). Only depths 1 to MAX_DEPTH exist: any other asks for {}.
+static func layout(world_seed: int, depth: int, day: int, shored: Array = [], air_cleared: Array = [], charges_safe: Array = []) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
@@ -215,8 +230,9 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 			finds = shaft_finds
 	if finds.is_empty():
 		finds = _finds(base, grid, rooms, used, depth)
+	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air }
+			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
 
 
 ## Straight two-wide shafts in the rock between the rooms: a cross-cut in the trunk and
@@ -274,9 +290,10 @@ static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mo
 	return true
 
 
-## Today's depth: the rooms the farm has shored and bad-air pockets cleared today are open.
+## Today's depth: the rooms the farm has shored, bad-air pockets cleared, and old charges
+## made safe today are open.
 static func layout_today(world_seed: int, depth: int, day: int) -> Dictionary:
-	return layout(world_seed, depth, day, shored_today(GameState.rooms_shored, day, depth), air_cleared_today(GameState.air_cleared, day, depth))
+	return layout(world_seed, depth, day, shored_today(GameState.rooms_shored, day, depth), air_cleared_today(GameState.air_cleared, day, depth), charges_safe_today(GameState.charges_safe, day, depth))
 
 
 ## Which rooms (numbers, in order) the rockfall blocks on the day this stream is for
@@ -604,14 +621,16 @@ static func lockout_problem(until_stamp: float, now_stamp: float) -> String:
 	return "Still catching your breath (%d min)." % left_min
 
 
-## Why a find in `layout_data` can't be taken, in take_find's order: lockout, rockfall, air.
-## Only the air refusal (AIR_REFUSAL_TEXT) starts a lockout.
+## Why a find in `layout_data` can't be taken, in take_find's order: lockout, rockfall, air,
+## old charge. Only the air refusal (AIR_REFUSAL_TEXT) starts a lockout.
 static func find_problem(layout_data: Dictionary, find_id_text: String, until_stamp: float, now_stamp: float) -> String:
 	var reason: String = lockout_problem(until_stamp, now_stamp)
 	if reason == "":
 		reason = blocked_problem(layout_data, find_id_text)
 	if reason == "":
 		reason = air_problem(layout_data, find_id_text)
+	if reason == "":
+		reason = charge_problem(layout_data, find_id_text)
 	return reason
 
 
@@ -677,6 +696,118 @@ static func fans_problem(fans: Variant) -> String:
 	if not fans is int or fans < 0 or fans > MAX_FANS:
 		return "'mine_fans' is not a number of fans."
 	return ""
+
+
+# --- Old charges (slice 185, [ASSUMPTION]) -------------------------------------
+
+## How many old charges `base` at `depth` rolls [PLACEHOLDER]: 0-1 at depths 1-2, 1-2 at depth 3+.
+static func charge_count(base: int, depth: int) -> int:
+	if depth < 1 or depth > MAX_DEPTH:
+		return 0
+	var roll: int = ZoneDepth.draw(base, CHARGE_DAY_TAG, 2)
+	return 1 + roll if depth >= CHARGE_DEEP_FROM else roll
+
+
+## Today's old charges at `depth`: [{ "id": "c0", "room": int, "cell": Vector2i, "safe": bool }, ...],
+## on floor cells inside open side rooms that are not blocked by a rockfall and not the bad-air
+## pocket room, and never on a find cell. Empty array when none.
+static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: Array[Rect2i],
+		blocked: Array[int], bad_air: Dictionary, finds: Array, safe: Array = []) -> Array:
+	var want: int = mini(charge_count(base, depth), CHARGE_IDS.size())
+	if want <= 0:
+		return []
+	var air_room: int = int(bad_air.get("room", -1))
+	var find_cells: Array[Vector2i] = []
+	for find: Variant in finds:
+		if find is Dictionary:
+			find_cells.append((find as Dictionary)["cell"])
+	var candidates: Array[Dictionary] = []
+	for i: int in rooms.size():
+		if i in blocked or i == air_room:
+			continue
+		for cell: Vector2i in ZoneDepth._floor_cells(grid, rooms[i]):
+			if not cell in find_cells:
+				candidates.append({ "room": i, "cell": cell })
+	var out: Array = []
+	for idx: int in want:
+		if candidates.is_empty():
+			break
+		var chosen: int = ZoneDepth.draw(base, CHARGE_SLOT_TAG + idx, candidates.size())
+		var pick: Dictionary = candidates[chosen]
+		candidates.remove_at(chosen)
+		var cid: String = CHARGE_IDS[idx]
+		out.append({
+			"id": cid,
+			"room": int(pick["room"]),
+			"cell": pick["cell"],
+			"safe": cid in safe,
+		})
+	return out
+
+
+## The old charge with `charge_id` in `layout_data`, or {}.
+static func charge_in(layout_data: Dictionary, charge_id: String) -> Dictionary:
+	for charge: Variant in layout_data.get("charges", []):
+		if charge is Dictionary and str((charge as Dictionary).get("id", "")) == charge_id:
+			return charge as Dictionary
+	return {}
+
+
+## An old charge's place in metres on the map the scene uses.
+static func charge_position(charge: Dictionary) -> Vector3:
+	return TunnelRock.at_in(ZoneDepth._blank(), charge["cell"])
+
+
+## Why a find can't be taken for an unsafe old charge within CHARGE_REACH_M, or "".
+static func charge_problem(layout_data: Dictionary, find_id_text: String) -> String:
+	var find: Dictionary = ZoneDepth.find_in(layout_data, find_id_text)
+	if find.is_empty():
+		return ""
+	var find_pos: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), find["cell"])
+	for charge: Variant in layout_data.get("charges", []):
+		if not charge is Dictionary or bool((charge as Dictionary).get("safe", false)):
+			continue
+		var there: Vector3 = charge_position(charge as Dictionary)
+		if Vector2(there.x - find_pos.x, there.z - find_pos.z).length() <= CHARGE_REACH_M:
+			return CHARGE_REFUSAL_TEXT
+	return ""
+
+
+## Why the rover can't make `charge_id` safe today, or "".
+static func make_safe_problem(layout_data: Dictionary, charge_id: String, safe: Array, at: Vector3) -> String:
+	var charge: Dictionary = charge_in(layout_data, charge_id)
+	if charge.is_empty():
+		return "There is no old charge '%s' here today." % charge_id
+	if charge_id in safe or bool(charge.get("safe", false)):
+		return "That old charge is safe already."
+	var there: Vector3 = charge_position(charge)
+	if Vector2(there.x - at.x, there.z - at.z).length() > SHORE_REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+		return "The rover is too far from that old charge."
+	return ""
+
+
+## What making an old charge safe pays in credits (a spent detonator) [PLACEHOLDER].
+static func charge_reward_credits(depth: int) -> int:
+	return CHARGE_CREDITS_PER_DEPTH * maxi(depth, 1)
+
+
+## The plain charge ids made safe at `depth` on `day`.
+static func charges_safe_today(safe: Dictionary, day: int, depth: int = 1) -> Array:
+	var out: Array = []
+	for plain: String in CHARGE_IDS:
+		if storage_id(depth, plain) in ZoneDepth.taken_today(safe, ZONE, day):
+			out.append(plain)
+	return out
+
+
+## Why a saved `charges_safe` can't be, or "". Shape only: a past day is dropped on load.
+static func charges_safe_problem(safe: Variant) -> String:
+	return _zone_ids_problem(safe, "charges_safe", storage_ids(CHARGE_IDS), "an old charge's")
+
+
+## True if the unsafe old charge in reach should be offered instead of `find_id`.
+static func prefer_charge(layout_data: Dictionary, find_id: String, charge_in_reach: bool) -> bool:
+	return charge_in_reach and charge_problem(layout_data, find_id) != ""
 
 
 # --- Cells ----------------------------------------------------------------------

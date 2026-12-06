@@ -378,7 +378,7 @@ func test_a_guest_gets_deep_ice_cores_held_on_join_and_on_update() -> String:
 
 
 func test_the_protocol_moved_with_the_new_synced_field() -> String:
-	return "" if CoopSession.PROTOCOL == 96 else "The protocol is %d, not 96." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 97 else "The protocol is %d, not 97." % CoopSession.PROTOCOL
 
 
 # --- Review additions -------------------------------------------------------------------
