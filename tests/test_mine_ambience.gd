@@ -418,3 +418,64 @@ func test_game_settings_reduced_effects_applies_to_colony_mine() -> String:
 	GameSettings.reset()
 	_restore_state(saved)
 	return problem
+
+
+func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_mine_detached.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	var dust := ambience.get_node("DustMotes") as CPUParticles3D
+	var problem: String = ""
+	lights.visible = true
+	_root().remove_child(ambience)
+	GameSettings.set_reduced_effects(true)
+	_root().add_child(ambience)
+	ambience._process(0.016)
+	if dust.emitting:
+		problem = "Dust should stay off after re-entry when reduced effects was enabled while detached"
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
+
+
+func test_bad_air_survives_exit_and_reentry() -> String:
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var lights: RoverLights = rig["lights"]
+	var ambience: MineAmbience = rig["ambience"]
+	ambience.set_bad_air(true)
+	var expected: float = MineAmbience.combined_lamp_multiplier(MineDepth.MAX_DEPTH, true)
+	_root().remove_child(ambience)
+	var problem: String = ""
+	if not is_equal_approx(lights.depth_dim_multiplier, 1.0):
+		problem = "Exit should restore headlights to 1.0"
+	else:
+		_root().add_child(ambience)
+		if not is_equal_approx(lights.depth_dim_multiplier, expected):
+			problem = "Re-entry lost the bad-air dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	_free(ambience)
+	_free(lights)
+	_free(rig["slot"])
+	return problem
+
+
+func test_freed_ambience_disconnects_from_settings_bus() -> String:
+	var bus: Object = GameSettings.bus()
+	var baseline: int = bus.reduced_effects_changed.get_connections().size()
+	var rig: Dictionary = _lit_rig(MineDepth.MAX_DEPTH)
+	var problem: String = ""
+	if bus.reduced_effects_changed.get_connections().size() != baseline + 1:
+		problem = "Ambience should connect to the settings bus once while in the tree"
+	_free(rig["ambience"])
+	_free(rig["lights"])
+	_free(rig["slot"])
+	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
+		problem = "Ambience left a settings-bus connection after being freed"
+	return problem

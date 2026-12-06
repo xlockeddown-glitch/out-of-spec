@@ -86,6 +86,8 @@ func _run_tests() -> void:
 	var failed: int = 0
 	# No suite may write the player's real hazard-hint file (slice 173); loaded at run time like Controls.
 	(load("res://scripts/world/hazard_hints.gd") as GDScript).set(&"path", "user://test_run_hazards_seen.cfg")
+	# Nor the player's real settings file (slice 195).
+	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	for file: String in DirAccess.get_files_at("res://tests"):
 		if not file.begins_with("test_") or not file.ends_with(".gd"):

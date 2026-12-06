@@ -63,6 +63,8 @@ func _enter_tree() -> void:
 	var bus: Object = GameSettings.bus()
 	if not bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
 		bus.connect(&"reduced_effects_changed", _on_reduced_effects_changed)
+	# A toggle made while detached was missed (disconnected), so re-read it.
+	reduced_effects = GameSettings.reduced_effects()
 
 
 func _exit_tree() -> void:

@@ -64,6 +64,8 @@ func _enter_tree() -> void:
 	var bus: Object = GameSettings.bus()
 	if not bus.is_connected(&"reduced_effects_changed", set_reduced_effects):
 		bus.connect(&"reduced_effects_changed", set_reduced_effects)
+	# A toggle made while detached was missed (disconnected), so re-read it.
+	_reduced_effects = GameSettings.reduced_effects()
 	_apply_lamp_dim()
 	_sync_state()
 
@@ -75,7 +77,7 @@ func _ready() -> void:
 
 ## Applies depth ambience to `headlights` and configures the local dust emitter.
 ## Swapping headlights restores the multiplier on the previous ones.
-func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = false) -> void:
+func apply(depth: int, headlights: RoverLights = null, reduced_effects: bool = GameSettings.reduced_effects()) -> void:
 	if headlights != _headlights:
 		_restore_headlights()
 	_depth = depth

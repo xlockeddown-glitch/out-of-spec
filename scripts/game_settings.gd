@@ -38,7 +38,9 @@ static func reduced_effects() -> bool:
 static func set_reduced_effects(enabled: bool) -> void:
 	var prev: bool = reduced_effects()
 	_config().set_value(SECTION, KEY_REDUCED_EFFECTS, enabled)
-	_config().save(path)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
 	if enabled != prev:
 		bus().reduced_effects_changed.emit(enabled)
 
@@ -46,6 +48,8 @@ static func set_reduced_effects(enabled: bool) -> void:
 static func _config() -> ConfigFile:
 	if _file == null or _loaded_from != path:
 		_file = ConfigFile.new()
-		_file.load(path)
+		var err: Error = _file.load(path)
+		if err != OK and err != ERR_FILE_NOT_FOUND:
+			push_warning("GameSettings: could not read %s (error %d); using defaults" % [path, err])
 		_loaded_from = path
 	return _file

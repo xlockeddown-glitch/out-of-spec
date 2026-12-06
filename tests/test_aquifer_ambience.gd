@@ -327,3 +327,67 @@ func test_game_settings_reduced_effects_applies_to_flooded_aquifer() -> String:
 	ZoneDepth.arrive_at = held["arrive_at"] as Transform3D
 	ZoneDepth.arrive_pending = bool(held["arrive_pending"])
 	return problem
+
+
+func test_toggle_while_detached_is_picked_up_on_reentry() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_aquifer_detached.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var ambience := AquiferAmbience.new()
+	ambience.depth = 2
+	_root().add_child(ambience)
+	_root().remove_child(ambience)
+	GameSettings.set_reduced_effects(true)
+	_root().add_child(ambience)
+	var problem: String = ""
+	if not ambience.reduced_effects:
+		problem = "reduced_effects should be re-read on re-entry"
+	elif (ambience.get_node("Drips") as CPUParticles3D).emitting:
+		problem = "Drips should be off after re-entry with reduced effects"
+	_root().remove_child(ambience)
+	ambience.free()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
+
+
+func test_freed_ambience_disconnects_from_settings_bus() -> String:
+	var bus: Object = GameSettings.bus()
+	var baseline: int = bus.reduced_effects_changed.get_connections().size()
+	var ambience := AquiferAmbience.new()
+	_root().add_child(ambience)
+	var problem: String = ""
+	if bus.reduced_effects_changed.get_connections().size() != baseline + 1:
+		problem = "Ambience should connect to the settings bus once"
+	_root().remove_child(ambience)
+	ambience.free()
+	if problem == "" and bus.reduced_effects_changed.get_connections().size() != baseline:
+		problem = "Ambience left a settings-bus connection after being freed"
+	return problem
+
+
+func test_pause_ui_resyncs_toggle_on_open() -> String:
+	var prev_path: String = GameSettings.path
+	GameSettings.path = "user://test_pause_resync.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var pause := PauseUI.new()
+	_root().add_child(pause)
+	var toggle: CheckButton = pause.find_child("ReducedEffectsButton", true, false) as CheckButton
+	var problem: String = ""
+	if toggle == null:
+		problem = "PauseUI missing ReducedEffectsButton"
+	else:
+		GameSettings.set_reduced_effects(true)
+		pause.open()
+		if not toggle.button_pressed:
+			problem = "open() should resync the toggle to the stored setting"
+		pause.close()
+	_root().remove_child(pause)
+	pause.free()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = prev_path
+	GameSettings.reset()
+	return problem
