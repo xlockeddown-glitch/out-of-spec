@@ -357,6 +357,21 @@
         "first_flare_night_offer": "[PLACEHOLDER] Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
         "first_flare_night_done": "[PLACEHOLDER] One standard, no paperwork, and the sky is back to its usual colour. I will be at the door next flare. Bring credits, not questions."
       }
+    },
+    "masa": {
+      "name": "MASA",
+      "quests": {
+        "masa_public_lease_offer": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA",
+        "masa_public_lease_done": "Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
+        "masa_as_found_offer": "Saw your soil-probe log. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Take it to the cal bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+        "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
+        "masa_sticky_catch_offer": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Bring the hygrometer to the bench with the humidity generator. - Desk 4, MASA",
+        "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",
+        "masa_pulling_to_starboard_offer": "Rover pulling? The Steering Encoder drifts with distance. You can run ZERO STEERING on your phone for a quick fix, but BNH doesn't count a field zero as a calibration. Bring it to the rotary table when you're back. - Desk 4, MASA",
+        "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
+        "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA",
+        "masa_silk_in_the_uplink_done": "Uplink is clean. Our telemetry thanks your Curlyhair. - Desk 4, MASA"
+      }
     }
   }
 }

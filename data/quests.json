@@ -677,6 +677,69 @@
           "check": "counter", "counter": "log_dose_badge", "at_least": 1 }
       ],
       "rewards": { "credits": 100, "lab_xp": 150, "phone": "npcs/oirm/quests/count_the_dose_done" }
+    },
+    {
+      "id": "masa_public_lease", "kind": "story", "giver": "masa", "title": "Public-Lease Orientation", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 1 },
+      "offer_line": "npcs/masa/quests/masa_public_lease_offer",
+      "steps": [
+        { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
+          "check": "counter", "counter": "till" },
+        { "id": "read", "text": "Click the soil probe in the plot and read what it says.",
+          "check": "counter", "counter": "read_probe" }
+      ],
+      "rewards": { "credits": 40, "lab_xp": 0, "phone": "npcs/masa/quests/masa_public_lease_done" }
+    },
+    {
+      "id": "masa_as_found", "kind": "story", "giver": "masa", "title": "As-Found, Not As-Wished", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 2 },
+      "offer_line": "npcs/masa/quests/masa_as_found_offer",
+      "steps": [
+        { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true } }
+      ],
+      "rewards": { "credits": 60, "lab_xp": 0, "phone": "npcs/masa/quests/masa_as_found_done" }
+    },
+    {
+      "id": "masa_sticky_catch", "kind": "story", "giver": "masa", "title": "The Sticky Catch", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 2 },
+      "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
+      "steps": [
+        { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true } },
+        { "id": "catch", "text": "The catch cup is in the tunnels. With lights off, move slowly so the Cobalt Sentinel doesn't bolt. Close the cup at the humidity the hygrometer reads.",
+          "check": "caught_species", "species": "cobalt_sentinel" }
+      ],
+      "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
+    },
+    {
+      "id": "masa_pulling_to_starboard", "kind": "story", "giver": "masa", "title": "Pulling to Starboard", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 3 },
+      "offer_line": "npcs/masa/quests/masa_pulling_to_starboard_offer",
+      "steps": [
+        { "id": "zero", "text": "Run ZERO STEERING on the phone to zero the rover's steering encoder in the field.",
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": false } },
+        { "id": "calibrate", "text": "Calibrate the steering encoder at the bench with the rotary table.",
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": true } }
+      ],
+      "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_pulling_to_starboard_done" }
+    },
+    {
+      "id": "masa_silk_in_the_uplink", "kind": "story", "giver": "masa", "title": "Silk in the Uplink", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "day_at_least", "day": 3 },
+      "offer_line": "npcs/masa/quests/masa_silk_in_the_uplink_offer",
+      "steps": [
+        { "id": "collect", "text": "Collect a silk spool from your Curlyhair.",
+          "check": "counter", "counter": "collect_spool" },
+        { "id": "seat", "text": "Seat a silk spool in the uplink relay.",
+          "check": "counter", "counter": "slot_spool" }
+      ],
+      "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_silk_in_the_uplink_done" }
     }
   ],
   "keepsakes": [
