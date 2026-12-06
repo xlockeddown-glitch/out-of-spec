@@ -228,6 +228,7 @@ func _tell_hub() -> void:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 		ROCKFALL:
 			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
+			_tell_tip(&"rockfall")
 
 
 func _hub_verb(target: Dictionary) -> String:

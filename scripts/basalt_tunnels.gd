@@ -283,6 +283,15 @@ func _enter_vent(vent_id: String) -> void:
 		return
 	if problem != "":
 		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
+		return
+	_tell_tip(&"heat")
+
+
+## A hazard's first-contact hint for this PC's player (HazardHints), once per player per farm.
+func _tell_tip(kind: StringName) -> void:
+	var tip: String = HazardHints.tell(kind, GameState.local_player_id)
+	if tip != "":
+		_hud.push_log(tip)
 
 
 func _exit_tree() -> void:
