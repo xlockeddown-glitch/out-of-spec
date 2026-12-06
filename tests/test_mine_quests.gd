@@ -152,8 +152,8 @@ func _count_type(node: Node, class_text: String) -> int:
 # --- Shipped data & repo checks -----------------------------------------------------
 
 func test_both_quests_keepsake_and_dialogue_load_and_validate() -> String:
-	if CoopSession.PROTOCOL != 99:
-		return "Expected protocol 99, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 100:
+		return "Expected protocol 100, got %d." % CoopSession.PROTOCOL
 	var old_q: Dictionary = _shipped(OLD_PROPS)
 	var set_q: Dictionary = _shipped(COLONISTS_SET)
 	if old_q.is_empty() or set_q.is_empty():

@@ -278,7 +278,7 @@ func test_cooled_flow_stays_clear_of_lane_posts_and_vents() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 99 else "Expected co-op protocol 99"
+	return "" if CoopSession.PROTOCOL == 100 else "Expected co-op protocol 100"
 
 
 func _cells(foot: Rect2) -> Array[Vector2i]:
