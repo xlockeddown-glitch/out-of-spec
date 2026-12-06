@@ -7,6 +7,11 @@ const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
 const ZONE: String = PolarDepth.ZONE
+# The exact refusals (pinned so a shared but wrong failure cannot pass).
+const SKIP_TEXT: String = "There is no way there from here."
+const REACH_TEXT: String = "The rover is too far from that."
+const NOT_WITH_ROVER_TEXT: String = "Only someone with the rover can take it up or down."
+const TAKEN_TEXT: String = "That has been taken already."
 
 
 func _with_polar_coop(elapsed: float, body: Callable) -> String:
@@ -52,6 +57,13 @@ func _ask_guest(guest: Node, action: StringName, arguments: Array = []) -> Varia
 	if not _until(func() -> bool: return not got.is_empty()):
 		return "__TIMEOUT__"
 	return got[0]
+
+
+## True when `who` is recorded in transit to [ZONE, depth] (compared element by element:
+## the zone may be stored as a StringName).
+func _transit_is(farm: GameStateScript, who: String, depth: int) -> bool:
+	var transit: Array = farm.in_transit_of(who)
+	return transit.size() == 2 and str(transit[0]) == ZONE and int(transit[1]) == depth
 
 
 func _enter_polar(farm: GameStateScript, depth: int) -> void:
@@ -103,29 +115,33 @@ func test_change_depth_two_and_three_parity_between_host_and_guest() -> String:
 		# Gate shut: host and guest get the exact same refusal and depth stays 1.
 		var host_shut: String = str(host.commands.execute(HOST, &"change_depth", [2]))
 		var guest_shut: String = str(_ask_guest(guest, &"change_depth", [2]))
-		if host_shut == "" or host_shut != guest_shut or farm.rover_depth != 1:
-			return "Gate refusal mismatch: host='%s' guest='%s' depth=%d." % [host_shut, guest_shut, farm.rover_depth]
+		var shut_text: String = farm.polar_depth_problem(2)
+		if shut_text == "" or host_shut != shut_text or guest_shut != shut_text or farm.rover_depth != 1:
+			return "Gate refusal mismatch: expected='%s' host='%s' guest='%s' depth=%d." % [shut_text, host_shut, guest_shut, farm.rover_depth]
 
 		# Gate open, but rover too far from hatch: both refused identically.
 		farm.lab_xp = farm.xp_for_level(66)
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1) + Vector3(60.0, 0.0, 0.0))
 		var host_far: String = str(host.commands.execute(HOST, &"change_depth", [2]))
 		var guest_far: String = str(_ask_guest(guest, &"change_depth", [2]))
-		if host_far == "" or host_far != guest_far or farm.rover_depth != 1:
-			return "Reach refusal mismatch: host='%s' guest='%s' depth=%d." % [host_far, guest_far, farm.rover_depth]
+		if host_far != REACH_TEXT or guest_far != REACH_TEXT or farm.rover_depth != 1:
+			return "Reach refusal mismatch: host='%s' guest='%s' depth=%d (want '%s')." % [host_far, guest_far, farm.rover_depth, REACH_TEXT]
 
 		# Guest not at the rover's depth cannot move it.
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
 		farm.player_places[GUEST] = [ZONE, 0]
 		var guest_away: String = str(_ask_guest(guest, &"change_depth", [2]))
-		if guest_away == "" or farm.rover_depth != 1:
-			return "Guest at depth 0 changed depth to %d ('%s')." % [farm.rover_depth, guest_away]
+		if guest_away != NOT_WITH_ROVER_TEXT or farm.rover_depth != 1:
+			return "Guest at depth 0 got '%s' (want '%s'), rover depth=%d." % [guest_away, NOT_WITH_ROVER_TEXT, farm.rover_depth]
 
 		# Guest descends 1 -> 2 -> 3 through FarmCommands and syncs to guest_farm.
 		farm.player_places[GUEST] = [ZONE, 1]
 		var g_d2: String = str(_ask_guest(guest, &"change_depth", [2]))
 		if g_d2 != "" or farm.rover_depth != 2 or int(farm.deepest_depth.get(ZONE, 0)) != 2:
 			return "Guest descent to depth 2 failed: '%s' depth=%d deepest=%s." % [g_d2, farm.rover_depth, farm.deepest_depth.get(ZONE, 0)]
+		# change_depth moves the rover only: each player's own place follows by their report_place.
+		if farm.depth_of(GUEST) != 1:
+			return "change_depth moved the guest's own place to %d." % farm.depth_of(GUEST)
 		var sync2: String = _sync_guest(farm, guest_farm, false)
 		if sync2 != "" or guest_farm.rover_depth != 2:
 			return "Guest copy did not sync depth 2: '%s' depth=%d." % [sync2, guest_farm.rover_depth]
@@ -181,7 +197,7 @@ func test_airlock_gates_depths_two_and_three_same_for_host_and_guest() -> String
 		farm.rover_depth = 1
 		var h_d1: String = str(host.commands.execute(HOST, &"use_airlock", [ZONE]))
 		var g_d1: String = str(_ask_guest(guest, &"use_airlock", [ZONE]))
-		if h_d1 != "" or g_d1 != "" or farm.in_transit_of(HOST) != [ZONE, 1] or farm.in_transit_of(GUEST) != [ZONE, 1]:
+		if h_d1 != "" or g_d1 != "" or not _transit_is(farm, HOST, 1) or not _transit_is(farm, GUEST, 1):
 			return "Depth 1 airlock failed: host='%s' guest='%s'." % [h_d1, g_d1]
 
 		# Depths 2 and 3 at level 65: both blocked with polar_depth_problem(depth).
@@ -205,23 +221,35 @@ func test_airlock_gates_depths_two_and_three_same_for_host_and_guest() -> String
 			var g_open: String = str(_ask_guest(guest, &"use_airlock", [ZONE]))
 			if h_open != "" or g_open != "":
 				return "Depth %d airlock open failed: host='%s' guest='%s'." % [depth, h_open, g_open]
-			if farm.in_transit_of(HOST) != [ZONE, depth] or farm.in_transit_of(GUEST) != [ZONE, depth]:
+			if not _transit_is(farm, HOST, depth) or not _transit_is(farm, GUEST, depth):
 				return "Open airlock at depth %d did not record in_transit: host=%s guest=%s." % [depth, farm.in_transit_of(HOST), farm.in_transit_of(GUEST)]
 		return ""
 	)
 
 
+func _pick_depth3_find_day() -> int:
+	for day: int in range(1, 45):
+		if not (PolarDepth.layout(SEED, 3, day)["finds"] as Array).is_empty():
+			return day
+	return 0
+
+
 func test_guest_cannot_skip_to_depth_three_without_host_unlock() -> String:
-	return _with_polar_coop(5.25, func(host: Node, guest: Node, farm: GameStateScript, _guest_farm: GameStateScript) -> String:
+	var find_day: int = _pick_depth3_find_day()
+	if find_day == 0:
+		return "No day in 1..44 had a find at depth 3."
+	return _with_polar_coop(float(find_day - 1) + 0.25, func(host: Node, guest: Node, farm: GameStateScript, _guest_farm: GameStateScript) -> String:
+		if GameClock.get_day_index() != find_day:
+			return "Clock is on day %d, expected %d." % [GameClock.get_day_index(), find_day]
 		_enter_polar(farm, 1)
 		farm.lab_xp = farm.xp_for_level(65)
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
 
-		# Cannot jump from 1 to 3 via change_depth, even if unlocked later.
+		# Cannot jump from 1 to 3 via change_depth (the step check comes before the lab gate).
 		var g_jump_shut: String = str(_ask_guest(guest, &"change_depth", [3]))
 		var h_jump_shut: String = str(host.commands.execute(HOST, &"change_depth", [3]))
-		if g_jump_shut == "" or g_jump_shut != h_jump_shut or farm.rover_depth != 1:
-			return "Depth 1->3 skip via change_depth was not refused: host='%s' guest='%s' depth=%d." % [h_jump_shut, g_jump_shut, farm.rover_depth]
+		if g_jump_shut != SKIP_TEXT or h_jump_shut != SKIP_TEXT or farm.rover_depth != 1:
+			return "Depth 1->3 skip via change_depth was not refused with '%s': host='%s' guest='%s' depth=%d." % [SKIP_TEXT, h_jump_shut, g_jump_shut, farm.rover_depth]
 
 		# Cannot skip to depth 2 or 3 via report_place while lab gate is shut.
 		for depth: int in [2, 3]:
@@ -234,7 +262,7 @@ func test_guest_cannot_skip_to_depth_three_without_host_unlock() -> String:
 				return "Refused report_place changed depth: host=%d guest=%d." % [farm.depth_of(HOST), farm.depth_of(GUEST)]
 
 		# Even if rover/place were at depth 3, take_find is still gated by lab level 66.
-		var day: int = GameClock.get_day_index()
+		var day: int = find_day
 		var d3: Dictionary = PolarDepth.layout(SEED, 3, day)
 		var f3: Dictionary = (d3["finds"] as Array)[0]
 		_enter_polar(farm, 3)
@@ -246,14 +274,25 @@ func test_guest_cannot_skip_to_depth_three_without_host_unlock() -> String:
 		if not ZoneDepth.taken_today(farm.finds_taken, ZONE, day).is_empty():
 			return "Locked depth 3 take_find recorded a find."
 
-		# Once unlocked (lab level 66), change_depth still forbids 1->3 skip, while report_place permits depth 3.
+		# Once unlocked (lab level 66), host and guest are still refused the 1->3 skip. The rover is
+		# put back at the depth 1 hatch, so the step rule (not the hatch reach or the lab gate) is what refuses.
 		farm.lab_xp = farm.xp_for_level(66)
 		_enter_polar(farm, 1)
-		if str(_ask_guest(guest, &"change_depth", [3])) == "" or farm.rover_depth != 1:
-			return "Unlocked guest skipped from depth 1 to 3 via change_depth."
+		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
+		var g_jump_open: String = str(_ask_guest(guest, &"change_depth", [3]))
+		var h_jump_open: String = str(host.commands.execute(HOST, &"change_depth", [3]))
+		if g_jump_open != SKIP_TEXT or h_jump_open != SKIP_TEXT or farm.rover_depth != 1:
+			return "Unlocked 1->3 skip was not refused with '%s': host='%s' guest='%s' depth=%d." % [SKIP_TEXT, h_jump_open, g_jump_open, farm.rover_depth]
+		# And the one-step descent is open to both from the same spot (the refusal above is the skip, not a shut gate).
+		var g_step: String = str(_ask_guest(guest, &"change_depth", [2]))
+		if g_step != "" or farm.rover_depth != 2:
+			return "Unlocked guest step 1->2 failed: '%s' depth=%d." % [g_step, farm.rover_depth]
+		# A place report is only a presence claim: it never moves the rover or the deepest depth.
+		var deepest_before: int = int(farm.deepest_depth.get(ZONE, 0))
+		_enter_polar(farm, 1)
 		var g_open_rep: String = str(_ask_guest(guest, &"report_place", [ZONE, 3]))
-		if g_open_rep != "" or farm.depth_of(GUEST) != 3:
-			return "Unlocked guest report_place to depth 3 failed: '%s' depth=%d." % [g_open_rep, farm.depth_of(GUEST)]
+		if farm.rover_depth != 1 or int(farm.deepest_depth.get(ZONE, 0)) != deepest_before:
+			return "report_place ('%s') moved the rover to %d or deepest to %s." % [g_open_rep, farm.rover_depth, farm.deepest_depth.get(ZONE, 0)]
 		return ""
 	)
 
@@ -264,6 +303,8 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		return "No day in 1..44 had non-core at depth 2 plus core and non-core at depth 3."
 	var day: int = int(picked["day"])
 	return _with_polar_coop(float(day - 1) + 0.25, func(host: Node, guest: Node, farm: GameStateScript, guest_farm: GameStateScript) -> String:
+		if GameClock.get_day_index() != day:
+			return "Clock is on day %d, expected %d." % [GameClock.get_day_index(), day]
 		var join_err: String = _sync_guest(farm, guest_farm, true)
 		if join_err != "":
 			return "Initial FarmSync.join failed: %s" % join_err
@@ -286,8 +327,8 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		if not id_d2 in ZoneDepth.taken_today(farm.finds_taken, ZONE, day):
 			return "Depth 2 find was not recorded."
 		var h_double2: String = str(host.commands.execute(HOST, &"take_find", [id_d2, day]))
-		if h_double2 == "" or farm.credits - cr0 != int(pay_d2.get("credits", 0)) or farm.crystal_ore - ore0 != int(pay_d2.get("crystal_ore", 0)):
-			return "Host double-took guest's depth 2 find: '%s'." % h_double2
+		if h_double2 != TAKEN_TEXT or farm.credits - cr0 != int(pay_d2.get("credits", 0)) or farm.crystal_ore - ore0 != int(pay_d2.get("crystal_ore", 0)):
+			return "Host double-take of guest's depth 2 find got '%s' (want '%s')." % [h_double2, TAKEN_TEXT]
 
 		# --- Depth 3: guest takes a core (credited to guest); host takes non-core; no double-take ---
 		var d3: Dictionary = picked["d3"]
@@ -308,8 +349,8 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 				farm.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, GUEST),
 				farm.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, HOST)]
 		var h_double_core: String = str(host.commands.execute(HOST, &"take_find", [core_id_d3, day]))
-		if h_double_core == "" or farm.ice_cores_held != 1:
-			return "Host double-took guest's depth 3 core: '%s'." % h_double_core
+		if h_double_core != TAKEN_TEXT or farm.ice_cores_held != 1 or farm.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, HOST) != 0:
+			return "Host double-take of guest's depth 3 core got '%s' (want '%s'), cores=%d." % [h_double_core, TAKEN_TEXT, farm.ice_cores_held]
 
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(d3["grid"], noncore_d3["cell"]))
 		var cr1: int = farm.credits
@@ -321,8 +362,8 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		if farm.credits - cr1 != int(pay_d3.get("credits", 0)) or farm.crystal_ore - ore1 != int(pay_d3.get("crystal_ore", 0)):
 			return "Depth 3 reward mismatch: got %d CR %d ore, expected %s." % [farm.credits - cr1, farm.crystal_ore - ore1, pay_d3]
 		var g_double3: String = str(_ask_guest(guest, &"take_find", [noncore_id_d3, day]))
-		if g_double3 == "" or farm.credits - cr1 != int(pay_d3.get("credits", 0)) or farm.crystal_ore - ore1 != int(pay_d3.get("crystal_ore", 0)):
-			return "Guest double-took host's depth 3 find: '%s'." % g_double3
+		if g_double3 != TAKEN_TEXT or farm.credits - cr1 != int(pay_d3.get("credits", 0)) or farm.crystal_ore - ore1 != int(pay_d3.get("crystal_ore", 0)):
+			return "Guest double-take of host's depth 3 find got '%s' (want '%s')." % [g_double3, TAKEN_TEXT]
 
 		# Sync check on guest_farm.
 		var sync_err: String = _sync_guest(farm, guest_farm, false)
@@ -360,8 +401,11 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		back.rover_transforms[back.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(d3["grid"], core_d3["cell"]))
 		var post_guest_core: String = back.take_find(core_id_d3, day, GUEST)
 		var post_host_core: String = back.take_find(core_id_d3, day, HOST)
+		var back_cores: int = back.ice_cores_held
+		var back_host_count: int = back.action_count(GameStateScript.ICE_CORE_TAKEN_COUNT, HOST)
+		var cores_loaded: int = farm.ice_cores_held
 		back.free()
-		if post_guest_core == "" or post_host_core == "":
-			return "Loaded farm allowed double-take of depth 3 core: guest='%s' host='%s'." % [post_guest_core, post_host_core]
+		if post_guest_core != TAKEN_TEXT or post_host_core != TAKEN_TEXT or cores_loaded != 1 or back_cores != 1 or back_host_count != 0:
+			return "Loaded farm double-take of depth 3 core: guest='%s' host='%s' (want '%s') cores=%d/%d host_count=%d." % [post_guest_core, post_host_core, TAKEN_TEXT, cores_loaded, back_cores, back_host_count]
 		return ""
 	)

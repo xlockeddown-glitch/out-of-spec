@@ -3,15 +3,6 @@
 Short log of calls that shape code and data. Newest first.
 
 
-## 2026-12-05 — Polar depth 2-3 co-op tests (slice 176)
-
-- Added [tests/test_polar_depth_coop.gd](../tests/test_polar_depth_coop.gd) (tests-only; no game code changes; `CoopSession.PROTOCOL` untouched):
-  - `change_depth` parity (depths 2 and 3, host vs guest through `FarmCommands.request` / `execute`, lab level 66 gate, hatch reach, guest-with-rover check, ascent without gate, and `FarmSync.update` depth sync).
-  - `use_airlock` parity at depths 2 and 3 (blocks both host and guest at lab level 65 with `polar_depth_problem`, permits both at lab level 66 and records `_in_transit`; depth 1 stays open).
-  - Depth-3 skip prevention (`change_depth(3)` from depth 1 refused even when unlocked; `report_place` to depth 2/3 and `take_find` at depth 3 refused for guest and host while lab level < 66).
-  - `take_find` at depths 2 and 3 (guest's find decided by host via `FarmCommands`, depth-scaled rewards and cold-box `ICE_CORE_TAKEN_COUNT` credited to guest, no double-take by host or guest, `FarmSync.update` sync, and binary `farm_to_dict -> farm_dict_problem -> put_farm` save/load round-trip).
-- Gaps: not executed in Godot (headless no-shell/no-Godot run); verified by static inspection against `GameState`, `FarmCommands`, `FarmSync`, `PolarDepth`, and `tests/coop_net.gd`.
-
 ## 2026-12-06 — zones.md status sync (slice 178)
 
 - Synced [docs/design/zones.md](design/zones.md) §13 (`docs/zones.md` does not exist in this repo) and updated stale header comments in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd) and [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd) (docs-only, no code changes).
@@ -42,6 +33,16 @@ Short log of calls that shape code and data. Newest first.
 - Added [§9 Low-end PC measurement checklist](design/layout_density.md#9-low-end-pc-measurement-checklist) to [docs/design/layout_density.md](design/layout_density.md) and updated §8 step 2 to point to it.
 - Covers hardware notes, measurement tools (`tools/measure_windowed.gd`, an external overlay, OS tools and a stopwatch; no in-game FPS overlay exists; `F8`/`F9` are debug-only biome map and morning skip), the heaviest scenes (dense `main_farm.tscn`, `dome_interior.tscn`, all zones at max depth, and co-op with guests), existing reference ceilings (`budget not set` for FPS/frame-time/load-time/memory), and a results table template. No code changes.
 - **Review fixes (slice 179):** the owed line is back (a low-end PC run is still owed; no run done). Max depths now match the code (`VallesDepth` 4, `OlympusDepth` 2, `MoonDepth` 6, behind lab level 94; `data/zones.json` still calls moon depths 5 and 6 not built, left alone). The table is fillable: run of record is a Windows debug export of the `Windows Desktop` preset; p95 only from `measure_windowed.gd` on six surface spots (`p95 n/a` elsewhere); load time by stopwatch; no debug route for a progressed save exists (only `F8`/`F9`), so copy `user://farm.save`; in co-op the host is the low-end PC; VSync is not set in `project.godot`, so check the driver or OS. Dropped the unverified Godot Monitor names. Phobos service tunnel has its own row.
+
+## 2026-12-05 — Polar depth 2-3 co-op tests (slice 176)
+
+- Added [tests/test_polar_depth_coop.gd](../tests/test_polar_depth_coop.gd) (tests-only; no game code changes; `CoopSession.PROTOCOL` untouched):
+  - `change_depth` parity (depths 2 and 3, host vs guest through `FarmCommands.request` / `execute`, lab level 66 gate, hatch reach, guest-with-rover check, ascent without gate, and a manual `FarmSync.capture`/`update` into a side `GameState` copy).
+  - `use_airlock` parity at depths 2 and 3 (blocks both host and guest at lab level 65 with `polar_depth_problem`, permits both at lab level 66 and records `_in_transit`; depth 1 stays open).
+  - Depth-3 skip prevention (`change_depth(3)` from depth 1 refused with the exact step text at the depth 1 hatch, locked and unlocked, for host and guest; an unlocked `report_place` never moves the rover; `report_place` to depth 2/3 and `take_find` at depth 3 refused for guest and host while lab level < 66).
+  - `take_find` at depths 2 and 3 (guest's find decided by host via `FarmCommands`, depth-scaled rewards and cold-box `ICE_CORE_TAKEN_COUNT` credited to guest, no double-take by host or guest, the side copy seeing the taken ids, and binary `farm_to_dict -> farm_dict_problem -> put_farm` save/load round-trip).
+- Refusals are pinned to exact texts (gate, reach, not-with-rover, step, already-taken), so a timeout or a different shared failure cannot pass; the after-load double-take check compares to the already-taken text. `change_depth` leaves players' own places alone (scenes report them), so the tests set places by hand.
+- Gaps: the guest-side sync is a manual capture/update on a side copy, not the live host-to-guest broadcast (that needs FarmSync nodes on both sessions); `report_place` is a presence claim and is not asserted to succeed or fail when unlocked.
 
 ## 2026-12-05 — Recalled standards and robot work (slice 169)
 
