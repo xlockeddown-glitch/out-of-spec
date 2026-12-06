@@ -59,6 +59,7 @@ static func expedition_view(elapsed_days: float, people: int) -> Dictionary:
 		GameState.expedition_quest_taken(GameState.local_player_id), held)
 	if problem != "":
 		out.append(problem)
+	# The Deimos level warning is not repeated here: lines() above it on the same panel shows it.
 	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
 
 
@@ -73,18 +74,19 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 	var cost: Dictionary = Shuttle.haul_cost(place, people, held)
 	out.append(Shuttle.text("terminal_haul_cost") % [SP811.integer(int(cost["fare"])), SP811.integer(Shuttle.haul_fare(place)), SP811.integer(people),
 		SP811.integer(int(cost["supplies"])), SP811.integer(int(cost["needed"])), SP811.integer(held), SP811.integer(int(cost["total"]))])
-	var warning: String = Shuttle.haul_warning(place, GameState.lab_level())
-	if warning != "":
-		out.append(warning)
-	var sitter: String = Shuttle.haul_sitter_warning(place, GameState.lab_sitter, elapsed_days)
-	if sitter != "":
-		out.append(sitter)
 	var permit: String = "expedition_permit"
 	var problem: String = Shuttle.haul_problem(place, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people,
 		elapsed_days, ZoneData.is_playable(StringName(place)), GameState.lab_gate_level(permit),
 		GameState.lab_gate_open(permit), held)
 	if problem != "":
 		out.append(problem)
+	else:
+		var warning: String = Shuttle.haul_warning(place, GameState.lab_level())
+		if warning != "":
+			out.append(warning)
+	var sitter: String = Shuttle.haul_sitter_warning(place, GameState.lab_sitter, elapsed_days)
+	if sitter != "":
+		out.append(sitter)
 	return { "lines": out, "problem": problem, "total": int(cost["total"]) }
 
 
@@ -92,6 +94,12 @@ static func lines(elapsed_days: float, licensed: bool, others: Array[String] = [
 	var out: Array[String] = []
 	for moon: String in Shuttle.MOONS:
 		out.append(Shuttle.window_line(moon, elapsed_days))
+		if licensed:
+			var zone: StringName = Shuttle.trip_zone(moon)
+			if zone != &"":
+				var warning: String = ZoneData.warning_text(zone, GameState.lab_level())
+				if warning != "":
+					out.append(warning)
 	out.append(Shuttle.text("terminal_fare") % SP811.integer(Shuttle.fare()))
 	if others.is_empty():
 		out.append(Shuttle.text("terminal_party_alone"))

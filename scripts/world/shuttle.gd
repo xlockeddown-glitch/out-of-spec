@@ -71,6 +71,15 @@ static func is_away_place(place: String) -> bool:
 	return is_moon(place) or is_long_haul(place)
 
 
+## The ZoneData id a day trip to `place` (a moon) goes to, or &"" when `place` is not
+## a moon with a zone. Long hauls take their warning from haul_warning, not from here.
+static func trip_zone(place: String) -> StringName:
+	if not is_moon(place):
+		return &""
+	var id: StringName = StringName(place)
+	return id if ZoneData.has_zone(id) else &""
+
+
 ## The moon's name for a line of text.
 static func moon_name(moon: String) -> String:
 	return moon.capitalize()
