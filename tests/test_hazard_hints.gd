@@ -133,9 +133,9 @@ func test_changing_the_path_reads_the_other_file_without_reset() -> String:
 	HazardHints.tell(&"heat", me)
 	HazardHints.path = other  # no reset(): the cache must follow the path
 	var fresh: bool = not HazardHints.is_seen(&"heat", me)
-	HazardHints.tell(&"heat", me)
+	HazardHints.tell(&"cold", me)
 	HazardHints.path = SEEN_PATH
-	var back: bool = HazardHints.is_seen(&"heat", me)
+	var back: bool = HazardHints.is_seen(&"heat", me) and not HazardHints.is_seen(&"cold", me)
 	DirAccess.remove_absolute(other)
 	_restore(snap)
 	if not fresh:
@@ -289,6 +289,7 @@ func _dust_hint_check(scene_path: String, moon: String) -> String:
 	GameState.shuttle_trips[me] = { "moon": moon, "ends_at": 1.0e9 }
 	var trip: Node = (load(scene_path) as PackedScene).instantiate()
 	_root().add_child(trip)
+	var first_text: String = (trip.get("_hint") as Label).text
 	var trip_seen: bool = HazardHints.is_seen(&"dust", me)
 	_drop(trip)
 	var again: Node = (load(scene_path) as PackedScene).instantiate()
@@ -298,9 +299,9 @@ func _dust_hint_check(scene_path: String, moon: String) -> String:
 	_restore(snap)
 	if "TIP: " in bare_text or bare_seen:
 		problem = "%s: a scene load with no trip is not a first contact with dust." % moon
-	elif not trip_seen:
+	elif not trip_seen or not str(HazardHints.WORDS[&"dust"]) in first_text:
 		problem = "%s: the first trip should show the dust hint and mark it." % moon
-	elif "TIP: " in again_text:
+	elif str(HazardHints.WORDS[&"dust"]) in again_text:
 		problem = "%s: the dust hint should show once." % moon
 	return problem
 
@@ -311,3 +312,21 @@ func test_phobos_tells_dust_only_on_a_real_trip_and_once() -> String:
 
 func test_deimos_tells_dust_only_on_a_real_trip_and_once() -> String:
 	return _dust_hint_check(DeimosDeep.SCENE_PATH, Shuttle.DEIMOS)
+
+
+func test_a_guest_parked_on_slick_ice_is_not_told_until_it_drives_onto_it() -> String:
+	var snap: Dictionary = _snapshot()
+	_clean()
+	GameState.local_player_id = GUEST
+	var scene: Node = _open_ice(true)
+	var slick: Array[Vector2i] = [Vector2i(3, 3)]
+	_drive_onto(scene, Vector2i(3, 3), slick)  # first look: the rover is just parked there
+	var parked: int = _tips_in(scene.get("_hud"))
+	_drive_onto(scene, Vector2i(5, 5), slick)
+	_drive_onto(scene, Vector2i(3, 3), slick)  # now driven onto it
+	var driven: int = _tips_in(scene.get("_hud"))
+	_drop(scene)
+	_restore(snap)
+	if parked != 0:
+		return "A rover parked on slick ice should not tell the guest."
+	return "" if driven == 1 else "Driving onto slick ice should tell the guest once, got %d." % driven

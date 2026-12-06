@@ -135,7 +135,7 @@ func _watch_ice() -> void:
 		return
 	if FarmCommands.guest:
 		# The host decides the skid; a guest's own screen is told on meeting the slick ice.
-		if IceSlick.is_slick(_slick, cell):
+		if from != Vector2i(-1, -1) and IceSlick.is_slick(_slick, cell):  # driven onto it, not parked on it
 			_tell_tip(&"slick")
 		return
 	if GameState.ice_rolled(GameState.local_player_id, from, cell, _rover.global_basis):
