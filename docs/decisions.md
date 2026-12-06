@@ -3,6 +3,13 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — Disarm next_residual_scale on calibrate() refusal (slice 194)
+
+- Fixed the slice 168 gap in `GameState.calibrate()` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)): `next_operator_scale` and `next_score` are already taken at function entry, and `next_residual_scale` is taken back there for a robot or the manager, but a refused calibration (the only return between entry and the zeroing, which consumes the factor itself) left a player's armed Set the Zero factor in place. The refusal branch now resets `sensor.next_residual_scale` to `1.0`, so direct `calibrate()` callers match `FarmCommands.execute()`. An unknown instrument returns before anything is armed.
+- Tests in [tests/test_bench_scores.gd](../tests/test_bench_scores.gd): `test_refused_and_failed_calibration_with_score_armed` now asserts `next_residual_scale == 1.0` after a refusal (the manual `MinigameScore.disarm()` workaround is gone); `test_guest_refusal_disarms_residual_scale` covers a second player's refusal on `calibrate()` (fails without the fix), a standard-less and a robot calibration after arming, and `FarmCommands.execute()` as a regression guard (it already disarmed). The guest client never arms locally: arming happens only in the host's `execute()`. The test pins its own `GameState` instance's world seed; the shared `_run()` is unchanged.
+- `CoopSession.PROTOCOL` and save format are unchanged.
+
+
 ## 2026-12-06 (feat/camps-mine-polar) — Colony Mine and Polar Caps camps (slice 189)
 
 - Added camps for the Abandoned Colony Mine (`colony_mine`) and Polar Caps (`polar_caps`) in [scripts/world/camp.gd](../scripts/world/camp.gd), [scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd), [scripts/world/polar_hub.gd](../scripts/world/polar_hub.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [data/quests.json](../data/quests.json), and [data/dialogue_dispatches.json](../data/dialogue_dispatches.json).

@@ -2128,6 +2128,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if use_standard:
 		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "")
 		if not refusal.is_empty():
+			sensor.next_residual_scale = 1.0
 			return refusal
 	var budget: Dictionary = calibration_budget(instrument_id, performed_by, robot_id != "") if use_standard else {}
 	var standard: DriftingSensor = get_sensor(budget["standard_id"]) if not budget.is_empty() else null
