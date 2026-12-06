@@ -604,6 +604,27 @@ static func lockout_problem(until_stamp: float, now_stamp: float) -> String:
 	return "Still catching your breath (%d min)." % left_min
 
 
+## Why a find in `layout_data` can't be taken, in take_find's order: lockout, rockfall, air.
+## Only the air refusal (AIR_REFUSAL_TEXT) starts a lockout.
+static func find_problem(layout_data: Dictionary, find_id_text: String, until_stamp: float, now_stamp: float) -> String:
+	var reason: String = lockout_problem(until_stamp, now_stamp)
+	if reason == "":
+		reason = blocked_problem(layout_data, find_id_text)
+	if reason == "":
+		reason = air_problem(layout_data, find_id_text)
+	return reason
+
+
+## Which hub crate `at` is at: "fan", "prop" or "". Where both reach circles hold, the nearer
+## wins and a tie goes to the prop crate.
+static func crate_kind_near(at: Vector3) -> String:
+	var fan: bool = near_fan_crate(at)
+	var prop: bool = near_crate(at)
+	if fan and (not prop or nearer_fan_crate(at)):
+		return "fan"
+	return "prop" if prop else ""
+
+
 ## Why the farm can't buy a fan at the hub crate, or "".
 static func buy_fan_problem(place: String, depth: int, credits_now: int, near_crate_now: bool, held: int = 0) -> String:
 	if place != ZONE or depth != 0:

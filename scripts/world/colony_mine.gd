@@ -256,9 +256,10 @@ func _mine_near() -> Dictionary:
 			return { "kind": HATCH, "id": "" }
 		if ZoneDepth.near_lift(at, 0):
 			return _station_near()
-		if MineDepth.near_fan_crate(at) and (not MineDepth.near_crate(at) or MineDepth.nearer_fan_crate(at)):
+		var crate_kind: String = MineDepth.crate_kind_near(at)
+		if crate_kind == "fan":
 			return { "kind": FAN_CRATE, "id": "" }
-		if MineDepth.near_crate(at):
+		if crate_kind == "prop":
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }

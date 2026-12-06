@@ -9190,12 +9190,9 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	if reason == "":
 		reason = ZoneDepth.take_problem(find_id, today.get("finds", []), taken, place_of(player_id), depth_of(player_id), zone)
 	if reason == "" and mine:
-		reason = MineDepth.lockout_problem(float(bad_air_until.get(_player(player_id), 0.0)), GameClock.elapsed_days)
-	if reason == "" and mine:
-		reason = MineDepth.blocked_problem(today, find_id)  # a rockfall buries its room until it is shored
-	if reason == "" and mine:
-		reason = MineDepth.air_problem(today, find_id)
-		if reason != "":
+		# Lockout, then rockfall (a rockfall buries its room until it is shored), then air.
+		reason = MineDepth.find_problem(today, find_id, float(bad_air_until.get(_player(player_id), 0.0)), GameClock.elapsed_days)
+		if reason == MineDepth.AIR_REFUSAL_TEXT:
 			bad_air_until[_player(player_id)] = GameClock.elapsed_days + float(MineDepth.BAD_AIR_LOCKOUT_MIN) / 1440.0
 			mine_changed.emit()
 	var rover_at: Variant = null

@@ -356,34 +356,50 @@ func test_mine_ambience_combined_lamp_multiplier() -> String:
 
 func test_fan_crate_anchor_is_shared_by_prompt_and_host() -> String:
 	var fan: Vector3 = MineDepth.fan_crate_position()
-	if not fan.is_equal_approx(MineDepth.crate_position() + MineDepth.FAN_CRATE_OFFSET):
+	var prop: Vector3 = MineDepth.crate_position()
+	if not fan.is_equal_approx(prop + MineDepth.FAN_CRATE_OFFSET):
 		return "fan_crate_position is not the prop crate plus the offset."
-	if not MineDepth.near_fan_crate(fan) or MineDepth.near_fan_crate(fan + Vector3(ZoneDepth.REACH_M + 1.0, 0.0, 0.0)):
-		return "near_fan_crate reach is wrong."
+	var reach: float = ZoneDepth.REACH_M
 	var problems: Array[String] = []
+	# The prompt's choice: each exclusive zone, the overlap on either side, the tie and out of reach.
+	var cases: Array = [
+		[fan + Vector3(-reach + 0.1, 0.0, 0.0), "fan"],  # only the fan crate reaches
+		[prop + Vector3(reach - 0.1, 0.0, 0.0), "prop"],  # only the prop crate reaches
+		[fan + Vector3(-0.5, 0.0, 0.0), "fan"],  # overlap, nearer the fan crate
+		[prop + Vector3(0.5, 0.0, 0.0), "prop"],  # overlap, nearer the prop crate
+		[(fan + prop) * 0.5, "prop"],  # exact tie goes to the prop crate
+		[fan + Vector3(-reach - 1.0, 0.0, 0.0), ""],
+	]
+	for item: Array in cases:
+		var got: String = MineDepth.crate_kind_near(item[0])
+		if got != item[1]:
+			problems.append("crate_kind_near at %s gave '%s', wanted '%s'." % [str(item[0]), got, item[1]])
 	var run: String = _at(10.5, func() -> String:
 		var gs: GameStateScript = _state()
-		# Anywhere the prompt offers the fan crate, the host sells.
-		for dx: float in [-ZoneDepth.REACH_M, -1.0, 0.0, 1.0, ZoneDepth.REACH_M]:
-			var at: Vector3 = fan + Vector3(dx, 0.0, 0.0)
-			if not MineDepth.near_fan_crate(at):
+		# Wherever the prompt offers the fan crate, the host sells.
+		for item: Array in cases:
+			if item[1] != "fan":
 				continue
 			gs.mine_fans = 0
 			gs.credits = 100
-			_rover_at(gs, 0, at)
+			_rover_at(gs, 0, item[0])
 			if gs.buy_mine_fan(HOST) != "" or gs.mine_fans != 1:
-				problems.append("Host refused a fan at dx %.1f though near_fan_crate holds." % dx)
-		# Too far from the fan crate (even if near the prop crate) is refused.
+				problems.append("Host refused a fan where the prompt offers the fan crate (%s)." % str(item[0]))
+		# Outside the fan crate's reach, even beside the prop crate, the host refuses.
+		var far_side: Vector3 = prop + Vector3(reach - 0.1, 0.0, 0.0)
+		if MineDepth.near_fan_crate(far_side):
+			problems.append("Test point is unexpectedly within the fan crate's reach.")
 		gs.credits = 100
-		_rover_at(gs, 0, fan + Vector3(-ZoneDepth.REACH_M - 1.0, 0.0, 0.0))
-		if gs.buy_mine_fan(HOST) == "":
+		gs.mine_fans = 0
+		_rover_at(gs, 0, far_side)
+		if gs.buy_mine_fan(HOST) == "" or gs.mine_fans != 0:
 			problems.append("Fan sold outside the fan crate's reach.")
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)
 
 
-func test_rockfall_room_find_gives_rockfall_text_and_sets_no_stamp() -> String:
+func test_take_find_order_lockout_then_rockfall_then_air() -> String:
 	var found: Dictionary = {}
 	for depth: int in [1, 2]:
 		for day: int in range(1, 40):
@@ -397,57 +413,85 @@ func test_rockfall_room_find_gives_rockfall_text_and_sets_no_stamp() -> String:
 	var problems: Array[String] = []
 	var depth: int = found["depth"]
 	var day: int = found["day"]
+	var fid: String = str(found["find"]["id"])
 	var run: String = _at(float(day - 1) + 0.25, func() -> String:
 		var gs: GameStateScript = _state()
 		_rover_at(gs, depth, TunnelRock.at_in(found["data"]["grid"], found["find"]["cell"]))
-		var reason: String = gs.take_find(str(found["find"]["id"]), day, HOST)
-		if reason != MineDepth.blocked_problem(found["data"], str(found["find"]["id"])):
-			problems.append("Rockfall-room find returned '%s'." % reason)
+		var buried: String = gs.take_find(fid, day, HOST)
+		if buried == "" or buried != MineDepth.blocked_problem(found["data"], fid):
+			problems.append("Rockfall-room find returned '%s'." % buried)
 		if gs.bad_air_until.has(HOST):
 			problems.append("A rockfall refusal set a lockout stamp.")
+		# Lockout beats rockfall.
+		gs.bad_air_until[HOST] = GameClock.elapsed_days + 0.01
+		var locked: String = gs.take_find(fid, day, HOST)
+		if not locked.begins_with("Still catching your breath ("):
+			problems.append("Lockout did not beat the rockfall text: '%s'." % locked)
 		gs.free()
 		return "")
-	# Order: with a hand-built layout where one room is both buried and polluted, the rockfall text wins
-	# in take_find's chain (blocked_problem runs before air_problem).
+	# Rockfall beats air, on a hand-built layout where one room is both buried and polluted.
 	var both: Dictionary = {
 		"finds": [{ "id": "f0", "room": 2, "cell": Vector2i(1, 1) }],
 		"rockfalls": [{ "room": 2, "shored": false }],
 		"bad_air": { "id": "a0", "room": 2, "cleared": false },
 	}
-	if MineDepth.blocked_problem(both, "f0") == "" or MineDepth.air_problem(both, "f0") == "":
-		problems.append("Hand-built overlap layout did not trip both checks.")
+	var blocked: String = MineDepth.blocked_problem(both, "f0")
+	if blocked == "" or MineDepth.air_problem(both, "f0") != MineDepth.AIR_REFUSAL_TEXT:
+		problems.append("Hand-built overlap did not trip both checks.")
+	if MineDepth.find_problem(both, "f0", 0.0, 1.0) != blocked:
+		problems.append("Rockfall did not beat air in find_problem.")
+	if not MineDepth.find_problem(both, "f0", 2.0, 1.0).begins_with("Still catching your breath ("):
+		problems.append("Lockout did not beat rockfall in find_problem.")
+	both["rockfalls"] = [{ "room": 2, "shored": true }]
+	if MineDepth.find_problem(both, "f0", 0.0, 1.0) != MineDepth.AIR_REFUSAL_TEXT:
+		problems.append("Shored room with bad air did not give the air refusal.")
 	return run if run != "" else "\n".join(problems)
 
 
 func test_air_wrong_depth_and_shored_depth_six() -> String:
-	var day: int = _day_with_pocket(1)
+	var day: int = -1
+	for d: int in range(1, 60):
+		var one: Dictionary = MineDepth.layout(SEED, 1, d)
+		var three: Dictionary = MineDepth.layout(SEED, 3, d)
+		if not _pocket_find(one).is_empty() and not _clear_find(one).is_empty() and not _pocket_find(three).is_empty():
+			day = d
+			break
 	if day < 0:
-		return "No bad-air day with both finds at depth 1."
+		return "No day with pocket finds at depths 1 and 3."
 	var data1: Dictionary = MineDepth.layout(SEED, 1, day)
+	var data3: Dictionary = MineDepth.layout(SEED, 3, day)
 	var pocket1: Dictionary = data1["bad_air"]
 	var p_find1: Dictionary = _pocket_find(data1)
+	var p_find3: Dictionary = _pocket_find(data3)
+	if not (MineDepth.layout(SEED, MineDepth.ALL_BLOCKED_AT, day)["bad_air"] as Dictionary).is_empty():
+		return "Depth 6 has a pocket although every room is blocked."
 	var problems: Array[String] = []
 	var run: String = _at(float(day - 1) + 0.25, func() -> String:
 		var gs: GameStateScript = _state()
 		gs.mine_fans = 2
+		# A guest at another depth from the rover is refused, on a pocket nobody has cleared.
+		_rover_at(gs, 1, MineDepth.pocket_position(pocket1))
+		gs.player_places[GUEST] = [ZONE, 2]
+		if gs.clear_bad_air(str(pocket1["id"]), day, GUEST) == "" or gs.mine_fans != 2:
+			problems.append("A guest at another depth cleared a pocket or spent a fan.")
+		if not MineDepth.air_cleared_today(gs.air_cleared, day, 1).is_empty():
+			problems.append("The refused guest clear was stored.")
+		_rover_at(gs, 1, TunnelRock.at_in(data1["grid"], p_find1["cell"]))
+		gs.player_places[GUEST] = [ZONE, 2]
+		if gs.take_find(str(p_find1["id"]), day, GUEST) != "Finds lie where the rover is.":
+			problems.append("A guest at another depth was not refused for depth.")
+		if gs.bad_air_until.has(GUEST):
+			problems.append("The depth refusal set a lockout stamp.")
+		# Clearing depth 1 leaves depth 3 polluted.
 		_rover_at(gs, 1, MineDepth.pocket_position(pocket1))
 		if gs.clear_bad_air(str(pocket1["id"]), day, HOST) != "":
 			problems.append("Setup: clear at depth 1 failed.")
-		# A depth-3 pocket find is still refused after depth 1 was cleared.
-		var data3: Dictionary = MineDepth.layout(SEED, 3, day)
-		var p_find3: Dictionary = _pocket_find(data3)
-		if not p_find3.is_empty():
-			_rover_at(gs, 3, TunnelRock.at_in(data3["grid"], p_find3["cell"]))
-			if gs.take_find(str(p_find3["id"]), day, HOST) != MineDepth.AIR_REFUSAL_TEXT:
-				problems.append("Depth-3 pocket find was not refused after clearing depth 1.")
-		# A guest at another depth from the rover is refused.
-		_rover_at(gs, 1, TunnelRock.at_in(data1["grid"], p_find1["cell"]))
-		gs.player_places[GUEST] = [ZONE, 2]
-		if gs.take_find(str(p_find1["id"]), day, GUEST) == "":
-			problems.append("A guest at another depth took a find.")
-		if gs.clear_bad_air("a0", day, GUEST) == "":
-			problems.append("A guest at another depth cleared a pocket.")
-		# Depth 6: every room is blocked, so there is no pocket and no fan is spent.
+		gs.bad_air_until.clear()
+		_rover_at(gs, 3, TunnelRock.at_in(data3["grid"], p_find3["cell"]))
+		if gs.take_find(str(p_find3["id"]), day, HOST) != MineDepth.AIR_REFUSAL_TEXT:
+			problems.append("Depth-3 pocket find was not refused after clearing depth 1.")
+		gs.bad_air_until.clear()
+		# Depth 6 has no pocket: clearing is refused and spends no fan.
 		var fans: int = gs.mine_fans
 		_rover_at(gs, MineDepth.ALL_BLOCKED_AT, MineDepth.crate_position())
 		if gs.clear_bad_air("a0", day, HOST) == "" or gs.mine_fans != fans:
@@ -462,21 +506,25 @@ func test_save_prunes_past_days_and_old_saves_and_bad_fields() -> String:
 	var problems: Array[String] = []
 	var run: String = _at(float(day - 1), func() -> String:
 		var gs: GameStateScript = _state()
-		gs.air_cleared = ZoneDepth.with_taken(gs.air_cleared, ZONE, day - 1, MineDepth.storage_id(1, "a0"))
-		gs.air_cleared = ZoneDepth.with_taken(gs.air_cleared, ZONE, day, MineDepth.storage_id(2, "a0"))
+		# Only a past-day entry: saving must drop it.
+		gs.air_cleared = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(1, "a0"))
 		var saved: Dictionary = gs.farm_to_dict()
-		if not ZoneDepth.taken_today(saved["air_cleared"], ZONE, day - 1).is_empty():
+		if not ZoneDepth.taken_today(saved["air_cleared"], ZONE, day - 1).is_empty() or (saved["air_cleared"] as Dictionary).has(ZONE):
 			problems.append("A past-day air_cleared entry was saved.")
+		# Loading a save that holds one drops it from the live table.
 		var back: GameStateScript = _state()
 		var stale: Dictionary = gs.farm_to_dict()
 		stale["air_cleared"] = ZoneDepth.with_taken({}, ZONE, day - 1, MineDepth.storage_id(1, "a0"))
-		if back.farm_from_dict(stale) != "" or not ZoneDepth.taken_today(back.air_cleared, ZONE, day - 1).is_empty():
+		if back.farm_from_dict(stale) != "" or (back.air_cleared as Dictionary).has(ZONE):
 			problems.append("A past-day air_cleared entry survived load.")
+		# An old save without the fields resets both on a farm that had them.
+		back.mine_fans = 5
+		back.air_cleared = ZoneDepth.with_taken({}, ZONE, day, MineDepth.storage_id(2, "a0"))
 		var old: Dictionary = gs.farm_to_dict()
 		old.erase("mine_fans")
 		old.erase("air_cleared")
-		if back.farm_from_dict(old) != "" or back.mine_fans != 0:
-			problems.append("An old save without the fields was refused or gave fans.")
+		if back.farm_from_dict(old) != "" or back.mine_fans != 0 or not MineDepth.air_cleared_today(back.air_cleared, day, 2).is_empty():
+			problems.append("An old save without the fields was refused or did not reset them.")
 		for bad: Variant in [MineDepth.MAX_FANS + 1, 1.5, "3"]:
 			var d: Dictionary = gs.farm_to_dict()
 			d["mine_fans"] = bad
@@ -484,12 +532,29 @@ func test_save_prunes_past_days_and_old_saves_and_bad_fields() -> String:
 				problems.append("mine_fans %s was accepted." % str(bad))
 		var wrong_zone: Dictionary = gs.farm_to_dict()
 		wrong_zone["air_cleared"] = { "ice_caves": { "day": day, "ids": [MineDepth.storage_id(1, "a0")] } }
-		if gs.farm_dict_problem(wrong_zone) == "" and not ZoneDepth.taken_today(back.air_cleared, "ice_caves", day).is_empty():
-			problems.append("A wrong-zone air_cleared key was kept.")
+		if gs.farm_dict_problem(wrong_zone) == "":
+			problems.append("A wrong-zone air_cleared key was accepted.")
 		back.free()
 		gs.free()
 		return "")
 	return run if run != "" else "\n".join(problems)
+
+
+func test_guest_command_argument_shapes() -> String:
+	var commands: Node = CommandsScript.new()
+	var problems: Array[String] = []
+	if commands.problem(&"buy_mine_fan", []) != "":
+		problems.append("buy_mine_fan with no arguments was refused.")
+	for bad: Array in [[1], ["a0"], [0, 0]]:
+		if commands.problem(&"buy_mine_fan", bad) == "":
+			problems.append("buy_mine_fan accepted %s." % str(bad))
+	if commands.problem(&"clear_bad_air", ["a0", 3]) != "":
+		problems.append("clear_bad_air with (id, day) was refused.")
+	for bad: Array in [[], ["a0"], [3, "a0"], [3, 3], ["a0", "3"], ["a0", 3, 4], ["a0", 3.5]]:
+		if commands.problem(&"clear_bad_air", bad) == "":
+			problems.append("clear_bad_air accepted %s." % str(bad))
+	commands.free()
+	return "\n".join(problems)
 
 
 func test_farmsync_update_keeps_stamps_and_clock_shapes() -> String:
