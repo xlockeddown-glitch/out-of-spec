@@ -6498,8 +6498,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
-	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME:
-		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth.
+	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and _report_is_credible(place, depth):
+		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth,
+		# but only for a place the farm has really opened and a depth the rover has really reached.
 		_note_player_visit(_player(player_id), place)
 		_note_player_depth(_player(player_id), place, depth)
 	if place == ZonePresence.FARM:
@@ -7022,6 +7023,15 @@ func _note_depth(zone: String, depth: int) -> void:
 		return
 	deepest_depth[zone] = depth
 	lifts_changed.emit()
+
+
+## True if the farm has really been to `place` (and to `depth` in it), so a report may be credited
+## to quests. A shuttle place was already judged by the trip checks in report_place. Anywhere else
+## the zone must be in `zones_unlocked` and `depth` no deeper than `deepest_depth` (set by the rover).
+func _report_is_credible(place: String, depth: int) -> bool:
+	if Shuttle.is_away_place(place):
+		return true
+	return zones_unlocked.has(place) and depth <= int(deepest_depth.get(place, 0))
 
 
 ## Records a player's deepest depth in `zone` in `action_counts` (no XP, already saved/synced).

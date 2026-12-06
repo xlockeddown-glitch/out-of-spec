@@ -125,11 +125,30 @@ func test_zone_visited_check() -> String:
 func test_host_report_place_records_a_visit_and_depth() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_both(gs)
+		# The zone is open and the rover has been to depth 1 (what a real descent leaves).
+		gs.zones_unlocked.append(TUBES)
+		gs.deepest_depth[TUBES] = 1
 		var err: String = gs.report_place(TUBES, 1, HOST)  # the host's own report
 		if err != "":
 			return "report_place failed: %s" % err
 		if gs.action_count(gs.REACHED_PREFIX + TUBES, HOST) < 1 or gs.action_count(gs.DEPTH_PREFIX + TUBES, HOST) != 1:
 			return "The host's own report must be recorded for the host."
+		return "")
+
+
+func test_report_place_without_a_trip_credits_nothing() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_both(gs)
+		# No rover moved and no zone opened: the report may move the place, but no quest record.
+		gs.report_place(TUBES, 1, GUEST)
+		if gs.action_count(gs.REACHED_PREFIX + TUBES, GUEST) != 0 or gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 0:
+			return "A report for a zone nobody drove to must write no visit and no depth."
+		# The zone is open but only to depth 1: a report of depth 3 gets no depth record.
+		gs.zones_unlocked.append(TUBES)
+		gs.deepest_depth[TUBES] = 1
+		gs.report_place(TUBES, 3, GUEST)
+		if gs.action_count(gs.DEPTH_PREFIX + TUBES, GUEST) != 0:
+			return "A report deeper than the rover has been must write no depth."
 		return "")
 
 
@@ -306,17 +325,41 @@ func test_record_zone_ids_are_zone_data_ids() -> String:
 	return ""
 
 
-func test_zone_records_survive_a_json_round_trip() -> String:
+func test_moon_and_belt_finds_have_a_kind_for_the_find_key() -> String:
+	# take_moon_find / take_belt_find write find:<zone>:<kind>; an empty kind would never match a step.
+	for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
+		for find: Dictionary in MoonDepth.layout(77, depth, 1).get("finds", []):
+			if str(find.get("kind", "")) == "":
+				return "A moon find at depth %d has no kind." % depth
+	for depth: int in range(1, BeltDepth.MAX_DEPTH + 1):
+		for find: Dictionary in BeltDepth.layout(77, depth, 1).get("finds", []):
+			if str(find.get("kind", "")) == "":
+				return "A belt find at depth %d has no kind." % depth
+	if not ZoneData.has_zone(StringName(MoonDepth.ZONE)) or not ZoneData.has_zone(StringName(BeltDepth.ZONE)):
+		return "The moon and belt find keys must name ZoneData zones."
+	return ""
+
+
+func test_zone_records_survive_the_real_save_and_load() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_both(gs)
 		gs._count_quest_action(GUEST, gs.REACHED_PREFIX + TUBES)
 		gs._note_player_depth(GUEST, TUBES, 2)
 		gs._count_quest_action(GUEST, gs.FIND_PREFIX + TUBES + ":ore")
-		var kept: Dictionary = JSON.parse_string(JSON.stringify(gs.action_counts)) as Dictionary
+		var data: Dictionary = JSON.parse_string(JSON.stringify(gs.farm_to_dict())) as Dictionary
+		var back: GameStateScript = GameStateScript.new()
+		back.build_registry()
+		var problem: String = back.farm_dict_problem(data)
+		if problem != "":
+			back.free()
+			return "The saved farm was refused: %s" % problem
+		back.put_farm(data)
+		var lost: String = ""
 		for key: String in [gs.REACHED_PREFIX + TUBES, gs.DEPTH_PREFIX + TUBES, gs.FIND_PREFIX + TUBES + ":ore"]:
-			if int((kept[GUEST] as Dictionary).get(key, {}).get("count", 0)) < 1:
-				return "'%s' did not survive a JSON round trip." % key
-		return "")
+			if back.action_count(key, GUEST) < 1:
+				lost = key
+		back.free()
+		return "" if lost == "" else "'%s' did not survive save and load." % lost)
 
 
 func test_data_problem_validates_zone_checks() -> String:
@@ -329,7 +372,14 @@ func test_data_problem_validates_zone_checks() -> String:
 		_step("b", "depth_reached", { "zone": "lava_tubes", "depth": 2 }),
 		_step("c", "find_in_zone", { "zone": "phobos", "species": "banded_regolith_runner" }),
 	])
-	for bad: Dictionary in [bad_zone, bad_depth, missing_find, bad_species]:
+	var both_find := _quest("bf", [_step("s", "find_in_zone", { "zone": "phobos", "find": "x", "species": "banded_regolith_runner" })])
+	var frac_depth := _quest("fd", [_step("s", "depth_reached", { "zone": "lava_tubes", "depth": 2.5 })])
+	var deep_depth := _quest("dd", [_step("s", "depth_reached", { "zone": "lava_tubes", "depth": ZoneDepth.max_depth_of("lava_tubes") + 1 })])
+	var shallow_zone := _quest("sz", [_step("s", "depth_reached", { "zone": "deimos", "depth": ZoneDepth.max_depth_of("deimos") + 1 })])
+	var whole_float := _quest("wf", [_step("s", "depth_reached", { "zone": "lava_tubes", "depth": 2.0 })])
+	if QuestEngine.data_problem(whole_float) != "":
+		return "A whole float depth (what JSON gives) must be accepted: %s" % QuestEngine.data_problem(whole_float)
+	for bad: Dictionary in [bad_zone, bad_depth, missing_find, bad_species, both_find, frac_depth, deep_depth, shallow_zone]:
 		if QuestEngine.data_problem(bad) == "":
 			return "Expected data_problem for %s" % bad["id"]
 	if QuestEngine.data_problem(good) != "":

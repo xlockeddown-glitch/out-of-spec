@@ -830,7 +830,7 @@ static func data_problem(quest: Dictionary) -> String:
 			if not step.get("zone") is String or step["zone"] == "" or not ZoneData.has_zone(StringName(step["zone"])):
 				return "step '%s' checks depth_reached with unknown zone '%s'." % [id, step.get("zone", "")]
 			var target_depth: Variant = step.get("depth")
-			if not (target_depth is int or (target_depth is float and float(target_depth) == floorf(float(target_depth)))) or int(target_depth) < 1 or int(target_depth) > ZoneDepth.MAX_DEPTH:
+			if not (target_depth is int or (target_depth is float and float(target_depth) == floorf(float(target_depth)))) or int(target_depth) < 1 or ZonePresence.place_problem(str(step["zone"]), int(target_depth)) != "":
 				return "step '%s' checks depth_reached with an invalid 'depth'." % id
 		if str(step.get("check", "")) == "find_in_zone":
 			if not step.get("zone") is String or step["zone"] == "" or not ZoneData.has_zone(StringName(step["zone"])):
