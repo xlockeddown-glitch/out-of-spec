@@ -3,6 +3,28 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Phobos content check (slice 172)
+
+- **Outcome:** Phobos is already covered on all three axes (native species, daily finds, and quests) by earlier slices (`feat/phobos-strays` and `feat/phobos-deep` plus `larder`). No new content or save/protocol change is needed; `CoopSession.PROTOCOL` is untouched.
+- **Comparison across all 11 zones** (`data/zones.json`, `data/tarantula_species.json`, `data/quests.json`, and `scripts/world/*_depth.gd`):
+
+| Zone | Native species | Finds taken there | Quests sending the player there |
+|---|---|---|---|
+| `lava_tubes` | `cobalt_sentinel` (wild catch in `basalt_tunnels.gd`) | `ZoneDepth` (depths 1–6): `ore`, `mineral`, `sample` | `beacon_run`, `two_sunsets`, `masa_sticky_catch`, `the_gate_key` |
+| `flooded_aquifer` | None | `AquiferDepth` (depths 1–6): `water`, `brine`, `gear`, plus `case` (depths 4–6) | `the_sump_sample` |
+| `colony_mine` | None | `MineDepth` (depths 1–6): `ore`, `mineral`, `scrap`, plus `colonist_case` (1 day in 2) | `the_gate_key`, `old_props`, `colonists_set` |
+| `ice_caves` | `rime_carapace_spinner` (`open_test_pod`) | `IceDepth` (depths 1–4): `core` / `deep_core`, `mineral`, `probe`, plus test pod | `a_core_to_certify`, `test_pod`, `a_night_on_the_ice` |
+| **`phobos`** | **`banded_regolith_runner`** (`PhobosServiceTunnel` `catch_stray`) | **`PhobosDepth`** (depth 1, 3–5/day): `station_data`, `robot_parts`; plus 3 daily strays in `PhobosServiceTunnel` | **`strays`** (`reached_phobos` -> `catch_stray`), **`larder`** (fly to Phobos, dock crate, calibrate bed, release) |
+| `deimos` | `brass_glint_reticle`, `low_g_titan_carapace` (`open_cache`) | `DeimosDepth` (depth 1, 2–4 crates/day): `lost_standard`, `station_stock`; plus hub `open_cache` | `a_quiet_crate`, `deimos_survey` |
+| `valles_marineris` | None | `VallesDepth` (depths 1–2): `sediment`, `mineral` | `layer_by_layer`, `daily_vance_core` |
+| `olympus_caves` | None | `OlympusDepth` (depths 1–2): `mineral`, `ore` | `three_veins` |
+| `polar_caps` | None | `PolarDepth` (depths 1–3): `core`, `dust`, `bubble` | None |
+| `asteroid_belt` | `tin_can_drifter` (hub sealed can) | `BeltDepth` (claims 1–6): `metal_sample`, plus belt species | `belt_balance_job` |
+| `outer_moons` | `frostline_ember_knee` | `MoonDepth` (depths 1–6): `frost_salt`, `ice_core`, plus prestige species | `core_for_the_lab`, `count_the_dose` |
+
+- **Cleanup & test:** Updated the stale class docstring in [scripts/world/phobos_hub.gd](../scripts/world/phobos_hub.gd) that still said Phobos had no species, find, or quest yet (`NEXT_SLICES.md` was not present in the repo). Added [tests/test_phobos_content.gd](../tests/test_phobos_content.gd) to pin Phobos's playable hub, native species, daily depth finds, and `strays`/`larder` quest coverage.
+
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
