@@ -162,13 +162,18 @@ func test_cache_cell_with_found_cells_not_a_prefix_of_the_candidates() -> String
 		problems.append("Non-prefix found set plus the pick did not reach %d sizes." % total)
 	if GaugeSet.cache_cell(SEED, found, cells) != pick:
 		problems.append("cache_cell is not deterministic for a non-prefix found set.")
+	# placed() must not depend on the order the found cells arrive in.
+	var keys: Array = found.keys() + [cells[0]]
+	var rev: Array = keys.duplicate()
+	rev.reverse()
+	if GaugeSet.placed(SEED, keys) != GaugeSet.placed(SEED, rev):
+		problems.append("placed() depends on the order of the found cells.")
 
 	# Once the pick is found the set is full, even though the earlier cells stay unfound.
-	found[pick] = true
+	found[cells[0]] = true
 	if GaugeSet.cache_cell(SEED, found, cells) != null:
 		problems.append("cache_cell returned a cell for a full non-prefix set.")
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 func test_mine_case_claims_missing_block_until_full_then_pays_fallback() -> String:
