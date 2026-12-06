@@ -3,6 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Bench score tests (slice 168)
+
+- Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:
+  - Difficulty tiers (`MinigameSettings.Mode` `RELAXED`, `STANDARD`, `SHARP`, `OFF`): `sweet_factor`/`speed_factor`/`MODE_NAMES` mapping, invariant grade thresholds across modes, and monotonic scoring/band narrowing across `SetTheZero`, `FixedPoints`, `PumpToPoints`, and `HoldTheReading` for the same off-center play.
+  - Threshold boundaries (`SKIPPED`, `0`, `59`/`60`, `79`/`80`, `94`/`95`, `100`): `grade_name`, `is_graded`, `residual_factor`, `operator_factor`, `xp_factor`, `quest_bonus`, `job_bonus`, `earns_line`, plus `SetTheZero.score` sweet-spot edge (`SWEET_SCORE`) and `MISS_AT` cut-off.
+  - Hand calibration score paths (`SKIPPED`, poor `59`, good `60`, perfect `100`): `record["grade"]`, `next_residual_scale` / `as_left` scaling, disarming after `calibrate()`, `calibration` and `lab_xp` scaling, and `HoldTheReading` (`hygrometer`) `next_operator_scale` arming.
+  - Robot-score paths not in `tests/test_robots.gd`: robot on each instrument role (external unit, `HoldTheReading` unit with `operator_scale` forced to `1.0`, robot's own sensor, and bench-calibratable standard `reference_gauge` where `role == "standard"` disables `robot_score` and certificate grading), personal `calibration` XP staying unchanged vs `robotics` XP, and `robot_score` never exceeding `Good`.
+- Gaps/bugs: none found in game code; no game files were modified. (Not executed locally per headless run rules; orchestrator runs the gate.)
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
