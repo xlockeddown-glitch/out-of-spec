@@ -7,9 +7,10 @@ extends Node3D
 ## shape, colour and line is a [PLACEHOLDER]; there are no art files, only boxes.
 ##
 ## The escapee hook (zones section 10): the board's station log says stock escaped
-## into the warm service tunnels (`PhobosServiceTunnel`), where Banded Regolith Runner
-## strays can be caught for Odalys's `strays` quest, and the hatch leads to `PhobosDeep`
-## (`PhobosDepth` finds and the Larder wing).
+## into the warm service tunnels, and a shed skin by a torn grille can be inspected.
+## The hatch leads down to `PhobosServiceTunnel`, where Banded Regolith Runner strays
+## can be caught for Odalys's `strays` quest; a second hatch at the tunnel's far end
+## leads to `PhobosDeep` (`PhobosDepth` finds and the Larder wing).
 ##
 ## The way home: the console asks the host for `shuttle_home`; the trip's end, from
 ## the host's clock, takes the traveller home as well. Both end the trip, and this
