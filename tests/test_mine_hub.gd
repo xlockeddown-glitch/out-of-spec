@@ -55,14 +55,15 @@ func test_mine_hub_connects_key_cells() -> String:
 
 
 func test_mine_depth_one_layout_hash() -> String:
-	var layout: Dictionary = MineDepth.layout(1, 1, 0)
+	var layout: Dictionary = MineDepth.layout(1, 1, 0).duplicate()
+	layout.erase("bad_air")  # slice 184 adds bad_air; the pin guards the rest.
 	if str(layout).hash() != 1479704548:
 		return "The new Mine hub changed the pinned depth-one layout."
 	return ""
 
 
 func test_mine_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 95 else "The Mine hub requires protocol 95."
+	return "" if CoopSession.PROTOCOL == 96 else "The Mine hub requires protocol 96."
 
 
 func test_mine_hub_rover_footprint() -> String:

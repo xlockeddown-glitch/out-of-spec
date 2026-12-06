@@ -60,7 +60,7 @@ const SHOWN_BY: Dictionary = {
 	&"beacons_changed": ["beacons_placed"],
 	&"finds_changed": ["finds_taken"],
 	&"pump_changed": ["pump_owned", "pools_drained", "valves_shut"],
-	&"mine_changed": ["mine_gate_open", "mine_props", "rooms_shored"],
+	&"mine_changed": ["mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared"],
 	&"ice_changed": ["cold_since"],
 	&"dose_changed": ["dose_state"],
 	&"olympus_changed": ["olympus_markers"],
@@ -103,6 +103,7 @@ static func clock(farm: Node = GameState) -> Dictionary:
 		"paused": GameClock.paused,
 		"in_bed": Array(CoopBeds.in_bed, TYPE_NIL, &"", null),
 		"places": farm.player_places.duplicate(true),
+		"bad_air_until": farm.bad_air_until.duplicate(true),
 	}
 
 
@@ -123,6 +124,7 @@ static func _follow(data: Dictionary, farm: Node = GameState) -> bool:
 	GameClock.follow(data["elapsed_days"], data["seconds_per_day"], data["paused"])
 	CoopBeds.in_bed.assign(data["in_bed"])
 	_follow_places(data, farm)
+	farm.bad_air_until = (data["bad_air_until"] as Dictionary).duplicate(true) if data.has("bad_air_until") else {}
 	return GameClock.get_day_index() != day
 
 
@@ -145,6 +147,9 @@ static func join(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	farm.farm_from_dict(got["data"]["farm"])
 	# Loading a farm forgets everyone's place; the host's word comes back.
 	_follow_places(got["data"]["clock"], farm)
+	# Loading a farm clears the lockout stamps too (they are not saved); the host's come back.
+	var clock_data: Dictionary = got["data"]["clock"]
+	farm.bad_air_until = (clock_data["bad_air_until"] as Dictionary).duplicate(true) if clock_data.has("bad_air_until") else {}
 	_renew_relay_certificates(farm)
 	return ""
 
@@ -159,6 +164,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var before: Dictionary = farm.farm_to_dict()
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
+	var bad_air_before: Dictionary = farm.bad_air_until.duplicate(true)
 	var levels: Dictionary = _levels(farm)
 	# What this player will plant next is their own.
 	for field: String in OWN:
@@ -168,6 +174,8 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	farm.put_farm(got["data"]["farm"])
 	_renew_relay_certificates(farm)
 	_show_changes(farm, before, new_day)
+	if farm.bad_air_until != bad_air_before and not _mine_saved_changed(farm, before):
+		farm.mine_changed.emit()
 	_show_news(farm, before, levels)
 	return ""
 
@@ -199,6 +207,14 @@ static func _clock_problem(data: Dictionary) -> String:
 		return "The host's clock has a bad 'in_bed'."
 	if data.has("places") and ZonePresence.table_problem(data["places"]) != "":
 		return "The host's clock has bad 'places'."
+	if data.has("bad_air_until"):
+		var air: Variant = data["bad_air_until"]
+		if not air is Dictionary:
+			return "The host's clock has bad 'bad_air_until'."
+		for who: Variant in air:
+			var stamp: Variant = air[who]
+			if not who is String or not (stamp is float or stamp is int) or not is_finite(float(stamp)) or float(stamp) < 0.0:
+				return "The host's clock has bad 'bad_air_until'."
 	return "" if data.get("paused") is bool else "The host's clock has a bad 'paused'."
 
 
@@ -259,6 +275,13 @@ static func _pad_levels(pieces: Dictionary, dug: Dictionary) -> Dictionary[Vecto
 	var typed_dug: Dictionary[Vector2i, int] = {}
 	typed_dug.assign(dug)
 	return Terrain.pad_levels(StonePieces.pad_cells(typed_pieces), typed_dug)
+
+
+static func _mine_saved_changed(farm: Node, before: Dictionary) -> bool:
+	for field: String in SHOWN_BY[&"mine_changed"]:
+		if farm.get(field) != before[field]:
+			return true
+	return false
 
 
 static func _emit(farm: Node, shown: StringName) -> void:

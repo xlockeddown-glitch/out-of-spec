@@ -6,8 +6,16 @@ extends "res://scripts/basalt_tunnels.gd"
 ## the host's. A look [PLACEHOLDER]: no art yet.
 
 const CRATE: String = "crate"
+const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
 const ROCKFALL: String = "rockfall"
+const BAD_AIR: String = "bad_air"
+## Fan crate sits beside the prop crate, within ZoneDepth.REACH_M of CRATE_CELL [PLACEHOLDER].
+const FAN_CRATE_OFFSET := Vector3(-2.0, 0.0, 0.0)
+const FAN_CRATE_REACH_M: float = 1.8
+## Bad-air haze colour & height [PLACEHOLDER].
+const BAD_AIR_HAZE_COLOR := Color(0.68, 0.82, 0.22, 0.22)
+const BAD_AIR_HAZE_HEIGHT_M: float = 2.6
 
 ## Rockfall and prop look [PLACEHOLDER].
 const RUBBLE_SCALE: float = 2.2
@@ -17,10 +25,13 @@ const ARCH_HEIGHT_M: float = 2.2
 const DIM_PER_LEVEL: float = 0.08
 const DIM_FLOOR: float = 0.5
 
-## The rooms shored when this scene was built; shoring one builds it again.
+## The rooms shored and bad-air pockets cleared when this scene was built; changing them rebuilds in place.
 var _built_shored: Array = []
+var _built_air_cleared: Array = []
 var _rockfalls: Node3D
+var _bad_air: Node3D
 var _decor: Node3D
+var _ambience: MineAmbience
 
 
 func _zone_id() -> String:
@@ -32,6 +43,7 @@ func _build_zone() -> void:
 	_built_depth = ZoneDepth.local_depth if _below else 0
 	_built_day = GameClock.get_day_index()
 	_built_shored = MineDepth.shored_today(GameState.rooms_shored, _built_day, _built_depth)
+	_built_air_cleared = MineDepth.air_cleared_today(GameState.air_cleared, _built_day, _built_depth)
 	GameClock.day_started.connect(_on_new_day)
 	_depth_props = ZoneDepthProps.new()
 	_rover.get_parent().add_child(_depth_props)
@@ -39,6 +51,9 @@ func _build_zone() -> void:
 	_rockfalls = Node3D.new()
 	_rockfalls.name = "Rockfalls"
 	_rover.get_parent().add_child(_rockfalls)
+	_bad_air = Node3D.new()
+	_bad_air.name = "BadAir"
+	_rover.get_parent().add_child(_bad_air)
 	_decor = Node3D.new()
 	_decor.name = "MineDecor"
 	_rover.get_parent().add_child(_decor)
@@ -47,6 +62,7 @@ func _build_zone() -> void:
 		_build_cases(ZoneDepth.local_layout)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):
 			_draw_rockfall(fall)
+		_draw_bad_air(ZoneDepth.local_layout.get("bad_air", {}))
 		_build_depth_decor()
 		if ZoneDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
@@ -71,7 +87,8 @@ func _build_zone() -> void:
 		ambience.name = &"MineAmbience"
 		_rover.get_parent().add_child(ambience)
 	# reduced_effects: no global setting exists yet; see docs/decisions.md (slice 175).
-	ambience.apply(_built_depth, headlights)
+	_ambience = ambience
+	_ambience.apply(_built_depth, headlights)
 
 
 ## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
@@ -131,10 +148,58 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.label("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
 
 
-## The crate that sells shoring props: a weathered timber pallet, rust-strapped
-## mine crate, spare shoring posts and wedges, and a label [PLACEHOLDER].
+## The crate that sells shoring props, with the fan crate beside it [PLACEHOLDER].
 func _draw_crate() -> void:
 	_depth_props.add_child(MineLook.build_prop_crate(MineDepth.crate_position()))
+	_draw_fan_crate(MineDepth.crate_position() + FAN_CRATE_OFFSET)
+
+
+func _draw_fan_crate(at: Vector3) -> void:
+	var crate := Node3D.new()
+	crate.name = "FanCrate"
+	crate.position = at
+	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.74, 0.44, 0.62)), Vector3(0.0, 0.22, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
+	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.78, 0.06, 0.66)), Vector3(0.0, 0.44, 0.0), MineLook.flat_mat(MineLook.RUST_IRON)))
+	var fan_ring := TunnelLook.cylinder(0.20, 0.14)
+	crate.add_child(TunnelLook.part(fan_ring, Vector3(0.0, 0.56, 0.0), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(90.0, 0.0, 0.0)))
+	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.35, 0.0), MineLook.CRATE_LABEL))
+	_depth_props.add_child(crate)
+
+
+## Draws the day's bad-air pocket haze (when uncleared) or a small fan prop (when cleared).
+## Primitives only, zero colliders [PLACEHOLDER].
+func _draw_bad_air(pocket: Variant) -> void:
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+		return
+	var p: Dictionary = pocket as Dictionary
+	var edge: Vector3 = MineDepth.pocket_position(p)
+	if bool(p.get("cleared", false)):
+		var fan := Node3D.new()
+		fan.name = "PocketFan"
+		fan.position = edge
+		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.10, 0.56)), Vector3(0.0, 0.05, 0.0), MineLook.flat_mat(MineLook.IRON_DARK)))
+		fan.add_child(TunnelLook.part(TunnelLook.cylinder(0.26, 0.18), Vector3(0.0, 0.36, 0.0), MineLook.flat_mat(MineLook.RAIL_STEEL), Vector3(90.0, 0.0, 0.0)))
+		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.42, 0.06, 0.08)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
+		fan.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.08, 0.42, 0.06)), Vector3(0.0, 0.36, 0.10), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(0.0, 0.0, 25.0)))
+		fan.add_child(TunnelLook.label("FAN RUNNING", Vector3(0.0, 1.4, 0.0), TunnelLook.CRYSTAL))
+		_bad_air.add_child(fan)
+		return
+	var rect: Rect2i = MineDepth.pocket_rect(ZoneDepth.local_layout)
+	if rect.size != Vector2i.ZERO:
+		var min_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), rect.position)
+		var max_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), rect.end - Vector2i.ONE)
+		var center: Vector3 = (min_at + max_at) * 0.5 + Vector3(0.0, BAD_AIR_HAZE_HEIGHT_M * 0.5, 0.0)
+		var size := Vector3(float(rect.size.x) * TunnelRock.CELL_M, BAD_AIR_HAZE_HEIGHT_M, float(rect.size.y) * TunnelRock.CELL_M)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = BAD_AIR_HAZE_COLOR
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var haze: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), center, mat)
+		haze.name = &"BadAirHaze"
+		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bad_air.add_child(haze)
+	_bad_air.add_child(TunnelLook.label("BAD AIR", edge + Vector3(0.0, 1.9, 0.0), TunnelLook.BRASS))
 
 
 ## Replaces the default find marker on any colonist's case with a small latched
@@ -181,6 +246,8 @@ func _process(_delta: float) -> void:
 	_in_reach = false  # no Sentinel here
 	_hub_near = _mine_near() if _rover.away_text() == "" else {}
 	_tell_hub()
+	if _ambience != null and is_instance_valid(_ambience):
+		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
 
 
 ## The way down, the crate or the sign at the hub; below, the nearest find, else the
@@ -192,6 +259,9 @@ func _mine_near() -> Dictionary:
 			return { "kind": HATCH, "id": "" }
 		if ZoneDepth.near_lift(at, 0):
 			return _station_near()
+		var fan_crate_at: Vector3 = MineDepth.crate_position() + FAN_CRATE_OFFSET
+		if Vector2(fan_crate_at.x - at.x, fan_crate_at.z - at.z).length() <= FAN_CRATE_REACH_M:
+			return { "kind": FAN_CRATE, "id": "" }
 		if MineDepth.near_crate(at):
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
@@ -201,12 +271,27 @@ func _mine_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
 	var fall_near: Dictionary = _rockfall_near(at)
-	# A find in a buried room cannot be taken yet: the rockfall in reach is the better prompt.
-	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()):
+	var air_near: Dictionary = _bad_air_near(at)
+	# A find in a buried or bad-air room cannot be taken yet: the rockfall or pocket in reach is the better prompt.
+	if not found.is_empty() and not MineDepth.prefer_rockfall(ZoneDepth.local_layout, str(found.get("id", "")), not fall_near.is_empty()) and not MineDepth.prefer_bad_air(ZoneDepth.local_layout, str(found.get("id", "")), not air_near.is_empty()):
 		return found  # a find beside the lift wins over the lift
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) and ZoneDepth.near_lift(at, _built_depth):
 		return _station_near()
-	return fall_near
+	return fall_near if not fall_near.is_empty() else air_near
+
+
+## The uncleared bad-air pocket within reach of `at`, or {}.
+func _bad_air_near(at: Vector3) -> Dictionary:
+	var pocket: Variant = ZoneDepth.local_layout.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+		return {}
+	var p: Dictionary = pocket as Dictionary
+	if bool(p.get("cleared", false)):
+		return {}
+	var there: Vector3 = MineDepth.pocket_position(p)
+	if Vector2(there.x - at.x, there.z - at.z).length() <= MineDepth.SHORE_REACH_M:
+		return { "kind": BAD_AIR, "id": str(p["id"]) }
+	return {}
 
 
 ## The nearest rockfall still standing within shoring reach of `at`, or {}.
@@ -235,19 +320,28 @@ func _tell_hub() -> void:
 		CRATE:
 			_hud.push_log("PROP CRATE: a shoring prop costs %d crystal ore (the farm has %d props). Press %s to buy one." % [
 				MineDepth.PROP_COST_ORE, GameState.mine_props, Controls.prompt(&"interact")])
+		FAN_CRATE:
+			_hud.push_log("FAN CRATE: a fan costs %d CR (the farm has %d fans). Press %s to buy one." % [
+				MineDepth.FAN_COST_CREDITS, GameState.mine_fans, Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 		ROCKFALL:
 			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
 			_tell_tip(&"rockfall")
+		BAD_AIR:
+			_hud.push_log("BAD AIR: press %s to run a fan (%d held)." % [Controls.prompt(&"interact"), GameState.mine_fans])
 
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
 		CRATE:
 			return "Buy a prop"
+		FAN_CRATE:
+			return "Buy a fan (%d CR)" % MineDepth.FAN_COST_CREDITS
 		ROCKFALL:
 			return "Shore it up"
+		BAD_AIR:
+			return "Run a fan (%d held)" % GameState.mine_fans
 	return super._hub_verb(target)
 
 
@@ -255,12 +349,16 @@ func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		CRATE:
 			_use_crate()
+		FAN_CRATE:
+			_use_fan_crate()
 		SIGN:
 			for line: String in MineDepth.board_lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {})):
 				_hud.push_log(line)
 		ROCKFALL:
 			_use_shore(str(target["id"]))
+		BAD_AIR:
+			_use_fan(str(target["id"]))
 		_:
 			super._use_hub(target)
 
@@ -273,12 +371,28 @@ func _use_crate() -> void:
 	_hud.push_log("PROP CRATE: " + (problem if problem != "" else "the farm bought a shoring prop for %d crystal ore." % MineDepth.PROP_COST_ORE))
 
 
+func _use_fan_crate() -> void:
+	var problem: String = await FarmCommands.request(&"buy_mine_fan", [])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("FAN CRATE: " + (problem if problem != "" else "the farm bought a fan for %d credits." % MineDepth.FAN_COST_CREDITS))
+
+
 func _use_shore(rockfall_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"shore_room", [rockfall_id, int(ZoneDepth.local_layout.get("day", 0))])
 	if not is_inside_tree():
 		return
 	_told_hub = ""
 	_hud.push_log("ROCKFALL: " + (problem if problem != "" else "%s shored for today." % rockfall_id.to_upper()))
+
+
+func _use_fan(pocket_id: String) -> void:
+	var problem: String = await FarmCommands.request(&"clear_bad_air", [pocket_id, int(ZoneDepth.local_layout.get("day", 0))])
+	if not is_inside_tree():
+		return
+	_told_hub = ""
+	_hud.push_log("BAD AIR: " + (problem if problem != "" else "the fan clears the pocket for today."))
 
 
 func _taken_today() -> Array:
@@ -304,6 +418,9 @@ func _resync_depth() -> void:
 		var now: Array = MineDepth.shored_today(GameState.rooms_shored, _built_day, _built_depth)
 		if now.size() != _built_shored.size() or now.any(func(id: Variant) -> bool: return not id in _built_shored):
 			_rebuild_rockfalls(now)
+		var now_air: Array = MineDepth.air_cleared_today(GameState.air_cleared, _built_day, _built_depth)
+		if now_air.size() != _built_air_cleared.size() or now_air.any(func(id: Variant) -> bool: return not id in _built_air_cleared):
+			_rebuild_bad_air(now_air)
 
 
 ## Draws this depth's rockfalls again from `shored` (the ids shored today), and marks them
@@ -317,6 +434,19 @@ func _rebuild_rockfalls(shored: Array) -> void:
 		if fall is Dictionary:
 			fall["shored"] = str(fall["id"]) in shored
 			_draw_rockfall(fall)
+	_told_hub = ""
+
+
+## Draws this depth's bad-air pocket again from `cleared`, and marks it in the local layout.
+func _rebuild_bad_air(cleared: Array) -> void:
+	_built_air_cleared = cleared
+	for child: Node in _bad_air.get_children():
+		_bad_air.remove_child(child)
+		child.free()
+	var pocket: Variant = ZoneDepth.local_layout.get("bad_air", {})
+	if pocket is Dictionary and not (pocket as Dictionary).is_empty():
+		(pocket as Dictionary)["cleared"] = str((pocket as Dictionary)["id"]) in cleared
+		_draw_bad_air(pocket)
 	_told_hub = ""
 
 

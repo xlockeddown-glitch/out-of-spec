@@ -14,7 +14,9 @@ extends RefCounted
 ## it until 06:00. Depths 2 to 6 (feat/mine-deep) carve two-wide shafts and room pillars,
 ## have lifts at depths 3 and 6 (ColonyMine), put depths 4 to 6 behind `mine_deep`, and
 ## store shoring by depth (storage_id): shoring depth 2 leaves depth 5 buried.
-## Not built here (later PRs): bad air, old charges, Old Props' lift step, a Mine camp.
+## Not built here (later PRs): old charges, Old Props' lift step, a Mine camp. Bad air
+## (slice 184): up to one bad-air pocket per depth per day in an unblocked side room;
+## cleared for the day with a fan (bought at the hub crate for credits).
 
 const ZONE: String = "colony_mine"
 ## Six depths below the hub, as the Lava Tubes and the Aquifer [PLACEHOLDER]: lifts at 3 and 6,
@@ -62,6 +64,22 @@ const CASE: String = "colonist_case"
 const CASE_ODDS: int = 2
 const CASE_DAY_TAG: int = 400
 const CASE_SLOT_TAG: int = 401
+## Bad air (slice 184): at most one pocket per depth per day in an unblocked side room [PLACEHOLDER].
+## Odds: 1 day in AIR_ODDS_SHALLOW at depths 1-2, every day from AIR_DEEP_FROM down [PLACEHOLDER].
+const BAD_AIR_ID: String = "a0"
+const BAD_AIR_IDS: Array[String] = ["a0"]
+const AIR_DAY_TAG: int = 410
+const AIR_SLOT_TAG: int = 411
+const AIR_ODDS_SHALLOW: int = 2
+const AIR_DEEP_FROM: int = 3
+## Refusal & lockout when stepping into an uncleared bad-air pocket [PLACEHOLDER].
+const BAD_AIR_LOCKOUT_MIN: int = 15
+const AIR_REFUSAL_TEXT: String = "Bad air: your lamp dims and you have to step back."
+## Fans sold at the hub crate for credits, used one per pocket [PLACEHOLDER].
+const FAN_COST_CREDITS: int = 30
+const FANS_PER_BUY: int = 1
+const FANS_PER_POCKET: int = 1
+const MAX_FANS: int = 9999
 ## What a colonist's case pays when the farm has found every reference block [PLACEHOLDER].
 const CASE_FALLBACK_CREDITS: int = 15
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
@@ -133,12 +151,12 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 
 # --- The depths --------------------------------------------------------------------
 
-## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids) cleared: { "depth",
-## "day", "grid", "start", "rooms", "finds" (Array of { "id", "kind", "cell", "room" }),
-## "rockfalls" (Array of { "id", "room", "cell", "shored" }) }. "room" is -1 for the
-## landing. `shored` holds plain rockfall ids ("r0"; see shored_today). Only depths 1 to
-## MAX_DEPTH exist: any other asks for {}.
-static func layout(world_seed: int, depth: int, day: int, shored: Array = []) -> Dictionary:
+## Depth `depth` on `day`, with the rooms in `shored` (rockfall ids) and `air_cleared`
+## (pocket ids) cleared: { "depth", "day", "grid", "start", "rooms", "finds", "rockfalls",
+## "bad_air" }. "room" is -1 for the landing. `shored` holds plain rockfall ids ("r0"; see
+## shored_today), `air_cleared` holds plain pocket ids ("a0"; see air_cleared_today). Only
+## depths 1 to MAX_DEPTH exist: any other asks for {}.
+static func layout(world_seed: int, depth: int, day: int, shored: Array = [], air_cleared: Array = []) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
@@ -156,9 +174,11 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = []) ->
 	var rooms: Array[Rect2i] = ROOMS.duplicate()
 	# Where each room's way in is: its edge next to the passage (north: the trunk's top).
 	var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
+	var blocked: Array[int] = blocked_rooms(base, depth)
 	var rockfalls: Array = []
-	for room: int in blocked_rooms(base, depth):
+	for room: int in blocked:
 		rockfalls.append({ "id": ROCKFALL_IDS[room], "room": room, "cell": mouths[room], "shored": ROCKFALL_IDS[room] in shored })
+	var bad_air: Dictionary = bad_air_pocket(base, depth, blocked, mouths, air_cleared)
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
 	if depth >= 2:  # below depth 1 (which is as it was) no find sits on the hatch or the lift or beside them
 		used.append_array(ZoneDepth._kept_clear(depth))
@@ -175,7 +195,7 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = []) ->
 	if finds.is_empty():
 		finds = _finds(base, grid, rooms, used, depth)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": finds, "rockfalls": rockfalls }
+			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air }
 
 
 ## Straight two-wide shafts in the rock between the rooms: a cross-cut in the trunk and
@@ -233,9 +253,9 @@ static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mo
 	return true
 
 
-## Today's depth: the rooms the farm has shored today (GameState.rooms_shored) are clear.
+## Today's depth: the rooms the farm has shored and bad-air pockets cleared today are open.
 static func layout_today(world_seed: int, depth: int, day: int) -> Dictionary:
-	return layout(world_seed, depth, day, shored_today(GameState.rooms_shored, day, depth))
+	return layout(world_seed, depth, day, shored_today(GameState.rooms_shored, day, depth), air_cleared_today(GameState.air_cleared, day, depth))
 
 
 ## Which rooms (numbers, in order) the rockfall blocks on the day this stream is for
@@ -441,22 +461,26 @@ static func shored_today(shored: Dictionary, day: int, depth: int = 1) -> Array:
 
 ## Why a saved `rooms_shored` can't be, or "". Shape only: a past day is dropped on load.
 static func shored_problem(shored: Variant) -> String:
-	if not shored is Dictionary:
-		return "'rooms_shored' is not a dictionary."
-	for zone: Variant in shored:
-		var entry: Variant = shored[zone]
+	return _zone_ids_problem(shored, "rooms_shored", storage_ids(ROCKFALL_IDS), "a rockfall's")
+
+
+static func _zone_ids_problem(raw: Variant, field: String, valid_ids: Array[String], label: String) -> String:
+	if not raw is Dictionary:
+		return "'%s' is not a dictionary." % field
+	for zone: Variant in raw:
+		var entry: Variant = raw[zone]
 		if not zone is String or zone != ZONE or not entry is Dictionary:
-			return "'rooms_shored' has an entry that is not the Mine's record."
+			return "'%s' has an entry that is not the Mine's record." % field
 		var day: Variant = entry.get("day")
 		if not day is int or day < 0:
-			return "'rooms_shored' has a day that is not a day."
+			return "'%s' has a day that is not a day." % field
 		var ids: Variant = entry.get("ids")
 		if not ids is Array:
-			return "'rooms_shored' has ids that are not a list."
+			return "'%s' has ids that are not a list." % field
 		var seen: Array[String] = []
 		for id: Variant in ids:
-			if not id is String or not id in storage_ids(ROCKFALL_IDS) or id in seen:
-				return "'rooms_shored' has an id that is not a rockfall's, or has it twice."
+			if not id is String or not id in valid_ids or id in seen:
+				return "'%s' has an id that is not %s, or has it twice." % [field, label]
 			seen.append(id)
 	return ""
 
@@ -471,6 +495,145 @@ static func prefer_rockfall(layout_data: Dictionary, find_id: String, fall_in_re
 static func props_problem(props: Variant) -> String:
 	if not props is int or props < 0 or props > MAX_PROPS:
 		return "'mine_props' is not a number of props."
+	return ""
+
+
+# --- Bad air --------------------------------------------------------------------
+
+## True when `base` at `depth` rolls a bad-air pocket [PLACEHOLDER]: 1 day in AIR_ODDS_SHALLOW
+## at depths 1-2, every day at AIR_DEEP_FROM and below.
+static func has_bad_air(base: int, depth: int) -> bool:
+	if depth < 1 or depth > MAX_DEPTH:
+		return false
+	if depth >= AIR_DEEP_FROM:
+		return true
+	return ZoneDepth.draw(base, AIR_DAY_TAG, AIR_ODDS_SHALLOW) == 0
+
+
+## Today's bad-air pocket at `depth`, in one side room NOT blocked by a rockfall:
+## { "id": "a0", "room": int, "cell": Vector2i, "cleared": bool }, or {} if none.
+static func bad_air_pocket(base: int, depth: int, blocked: Array[int], mouths: Array[Vector2i], cleared: Array = []) -> Dictionary:
+	if not has_bad_air(base, depth):
+		return {}
+	var open_rooms: Array[int] = []
+	for i: int in ROOMS.size():
+		if not i in blocked:
+			open_rooms.append(i)
+	if open_rooms.is_empty():
+		return {}
+	var room: int = open_rooms[ZoneDepth.draw(base, AIR_SLOT_TAG, open_rooms.size())]
+	return {
+		"id": BAD_AIR_ID,
+		"room": room,
+		"cell": mouths[room],
+		"cleared": BAD_AIR_ID in cleared,
+	}
+
+
+## The room rect of today's bad-air pocket in `layout_data`, or Rect2i() if none.
+static func pocket_rect(layout_data: Dictionary) -> Rect2i:
+	var pocket: Variant = layout_data.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+		return Rect2i()
+	var room: int = int((pocket as Dictionary).get("room", -1))
+	var rooms: Array = layout_data.get("rooms", ROOMS)
+	if room < 0 or room >= rooms.size():
+		return Rect2i()
+	return rooms[room] as Rect2i
+
+
+## True when `at` is inside an uncleared bad-air pocket room in `layout_data`.
+static func in_pocket(layout_data: Dictionary, at: Vector3) -> bool:
+	var pocket: Variant = layout_data.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+		return false
+	if bool((pocket as Dictionary).get("cleared", false)):
+		return false
+	var rect: Rect2i = pocket_rect(layout_data)
+	if rect.size == Vector2i.ZERO:
+		return false
+	return rect.has_point(ZoneHazards.cell_of(at))
+
+
+## A bad-air pocket's edge place in metres on the map the scene uses.
+static func pocket_position(pocket: Dictionary) -> Vector3:
+	return TunnelRock.at_in(ZoneDepth._blank(), pocket["cell"])
+
+
+## Why a find can't be taken for bad air, or "": its room has an uncleared bad-air pocket.
+static func air_problem(layout_data: Dictionary, find_id_text: String) -> String:
+	var pocket: Variant = layout_data.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty():
+		return ""
+	if bool((pocket as Dictionary).get("cleared", false)):
+		return ""
+	var find: Dictionary = ZoneDepth.find_in(layout_data, find_id_text)
+	if find.is_empty():
+		return ""
+	if int(find.get("room", -1)) == int((pocket as Dictionary).get("room", -2)):
+		return AIR_REFUSAL_TEXT
+	return ""
+
+
+## Why a player is locked out of taking finds in the Mine until `until_stamp` [PLACEHOLDER].
+static func lockout_problem(until_stamp: float, now_stamp: float) -> String:
+	if until_stamp <= now_stamp:
+		return ""
+	var left_min: int = mini(BAD_AIR_LOCKOUT_MIN, maxi(1, ceili((until_stamp - now_stamp) * 1440.0 - 1e-6)))
+	return "Still catching your breath (%d min)." % left_min
+
+
+## Why the farm can't buy a fan at the hub crate, or "".
+static func buy_fan_problem(place: String, depth: int, credits_now: int, near_crate_now: bool, held: int = 0) -> String:
+	if place != ZONE or depth != 0:
+		return "Fans are sold at the crate in the Colony Mine's hub."
+	if not near_crate_now:
+		return "The rover is too far from the crate."
+	if held + FANS_PER_BUY > MAX_FANS:
+		return "The farm holds as many fans as it can."
+	if credits_now < FAN_COST_CREDITS:
+		return "A fan costs %d credits." % FAN_COST_CREDITS
+	return ""
+
+
+## Why the rover can't clear `pocket_id` with a fan today, or "".
+static func clear_air_problem(layout_data: Dictionary, pocket_id: String, cleared: Array, fans: int, at: Vector3) -> String:
+	var pocket: Variant = layout_data.get("bad_air", {})
+	if not pocket is Dictionary or (pocket as Dictionary).is_empty() or str((pocket as Dictionary).get("id", "")) != pocket_id:
+		return "There is no bad-air pocket '%s' here today." % pocket_id
+	if pocket_id in cleared or bool((pocket as Dictionary).get("cleared", false)):
+		return "That bad-air pocket is cleared already."
+	if fans < FANS_PER_POCKET:
+		return "The farm has no fans. The crate in the hub sells them."
+	var there: Vector3 = pocket_position(pocket as Dictionary)
+	if Vector2(there.x - at.x, there.z - at.z).length() > SHORE_REACH_M + ZoneDepth.HOST_REACH_SLACK_M:
+		return "The rover is too far from that bad-air pocket."
+	return ""
+
+
+## The plain pocket ids cleared at `depth` on `day`.
+static func air_cleared_today(cleared: Dictionary, day: int, depth: int = 1) -> Array:
+	var out: Array = []
+	for plain: String in BAD_AIR_IDS:
+		if storage_id(depth, plain) in ZoneDepth.taken_today(cleared, ZONE, day):
+			out.append(plain)
+	return out
+
+
+## Why a saved `air_cleared` can't be, or "". Shape only: a past day is dropped on load.
+static func air_cleared_problem(cleared: Variant) -> String:
+	return _zone_ids_problem(cleared, "air_cleared", storage_ids(BAD_AIR_IDS), "a bad-air pocket's")
+
+
+## True if the bad-air pocket in reach should be offered instead of `find_id`.
+static func prefer_bad_air(layout_data: Dictionary, find_id: String, pocket_in_reach: bool) -> bool:
+	return pocket_in_reach and air_problem(layout_data, find_id) != ""
+
+
+## Why a saved `mine_fans` can't be, or "".
+static func fans_problem(fans: Variant) -> String:
+	if not fans is int or fans < 0 or fans > MAX_FANS:
+		return "'mine_fans' is not a number of fans."
 	return ""
 
 
