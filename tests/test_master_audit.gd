@@ -837,11 +837,19 @@ func _check_vance_audit_on_cadence_day(gs: GameStateScript) -> String:
 	var err: String = gs.ask_master_audit(HOST)
 	if err != "":
 		return "Booking on day 14 failed: %s" % err
+	# Every line posted that morning, not the 40-line phone_log: jumping straight
+	# to day 15 offers every day-gated quest at once, which can trim the log.
+	var posted: Array[String] = []
+	var collect: Callable = func(line: String) -> void: posted.append(line)
+	gs.phone_message.connect(collect)
 	_advance_morning(gs, 15)
+	gs.phone_message.disconnect(collect)
 	if gs.audit_log.size() != 1 or int(gs.audit_log[0].get("day", 0)) != 15 or not gs.drop_pod_present:
 		return "Vance's cadence audit must still run unchanged on day 15: log=%s pod=%s" % [gs.audit_log, gs.drop_pod_present]
-	if not _has_line(gs, "AUDIT DAY 15") or not _has_line(gs, "OIRM MASTER AUDIT"):
-		return "Both Vance's audit and OIRM master audit lines must appear on day 15: %s" % [gs.phone_log]
+	var vance_line: bool = posted.any(func(line: String) -> bool: return line.contains("AUDIT DAY 15"))
+	var master_line: bool = posted.any(func(line: String) -> bool: return line.contains("OIRM MASTER AUDIT"))
+	if not vance_line or not master_line:
+		return "Both Vance's audit and OIRM master audit lines must appear on day 15: %s" % [posted]
 	if str(gs.master_audit.get("status", "")) != "running" or int(gs.master_audit.get("days_done", 0)) != 1:
 		return "Master audit morning 1 must also complete on day 15: %s" % [gs.master_audit]
 	return ""

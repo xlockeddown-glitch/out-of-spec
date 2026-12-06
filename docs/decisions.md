@@ -2,13 +2,18 @@
 
 Short log of calls that shape code and data. Newest first.
 
-
 ## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
 
 - `Shuttle.trip_zone(place)` ([scripts/world/shuttle.gd](../scripts/world/shuttle.gd)) maps the moons (`phobos`, `deimos`) to their `ZoneData` id (`&""` otherwise, long-haul places included; hauls keep `Shuttle.haul_warning`).
 - `ShuttleUI` ([scripts/ui/shuttle_ui.gd](../scripts/ui/shuttle_ui.gd)) now shows `ZoneData.warning_text(zone, GameState.lab_level())` in the day-trip rows (`lines()`) when licensed, once only (the expedition section on the same panel does not repeat the Deimos warning). `haul_view()` hides the level warning whenever a hard problem already shows but keeps the sitter warning. Book buttons stay enabled, `trip_problem`/`expedition_problem`/`haul_problem` and host checks are unchanged, and `CoopSession.PROTOCOL` stays untouched.
 - Tests: [tests/test_shuttle_ui.gd](../tests/test_shuttle_ui.gd).
 
+## 2026-12-05 — Personal-quest phone lines once per pass (slice 163)
+
+- [ASSUMPTION] Within one `QuestEngine.update()` call (all its rounds), an identical phone line of a `"scope": "player"` quest is posted to `farm.post_phone` once: a line is skipped only when a different owner already posted it (a per-quest map of line to first owner). One owner's own repeated lines post as before. Daily asks are not deduplicated: each player is told their own ask and its end. The per-player job line stays raw. A later `update()` call (even the same day) posts its lines again. Farm-scope quests, per-player state and rewards are unchanged. `CoopSession.PROTOCOL` stays 93 with no new saved fields or commands.
+- For Ryan: reward lines ("Reward: 100 credits", "OIRM counts ... lab XP") show once while paid to each owner, so they under-report the total.
+- If per-player phone display lands (the open question below), the key must become (recipient, line), or a second owner's copy is dropped.
+- The existing 1925 open question for Ryan ("should personal lines be shown only to their player?") stays open.
 
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
 
@@ -1649,7 +1654,6 @@ Agent's notes (flagged for Ryan, not his words):
 - Not built: the Instrumentation tier gates (levels 1, 3 and 6). Level 3 needs 150 XP, and the few standards a farm can buy before Tier 2 give 15 each, so the gate could hold a farm back for a long time. Robotics waits for robots.
 - K opens the skills view, on the farm and in the dome [PLACEHOLDER key].
 
-
 ## 2026-11-23: Robots, first slice: build and commissioning
 
 ### Ryan chose
@@ -1960,7 +1964,6 @@ Ryan: "Hills then tunnels for growth if we can do digging and destruction in par
 - Molt: only one source gives an interval, 1 to 7 months, stored as `molt_interval_real_days_range` [30, 210] (real-world days), and it is not used by the game yet. No source gives days by life stage or a premolt length, so `molt_days` and `premolt_days` stay unset [PLACEHOLDER]. The tank still molts on the playtest pace (`GameState.PLAYTEST_MOLT_DAYS`).
 - Left for GameState.gd (another PR touches it): the comment on `PLAYTEST_MOLT_DAYS` says to use the species' molt_days; it stays correct until a sourced value exists.
 - Ore elsewhere (Ryan, 2026-11-25): a dug ore pocket stays empty for good, and the farm grows a new one somewhere else a few days later (`OrePocket.REGROW_DAYS` = 3 [PLACEHOLDER]), so the live count never passes the original 6. The host draws the cell on the morning it is due, from the seed, the dug pocket's cell and the count of pockets grown so far (`OrePocket.replacement`): at least 10 cells away, diggable, dry, no reference block or stone piece, and never a dug cell, a found pocket or a live one. Growth stops at `OrePocket.MAX_NEW` grown pockets so the save stays loadable. A save from before this change gives each dug pocket a due day three days after it loads. The result is saved (`new_pockets`, `pocket_pending`) and reaches guests with the rest of the farm, so a reload or a guest never re-draws. Survey counts the new pockets like the first.
-
 
 ## Gauge block set (Ryan: found blocks are kept and reusable; "like 81 pieces of different sizes to make a grade 00, 0, or 1 set")
 - Every buried reference block is also one piece of the standard 81-piece inch gauge block set, so the angle check (Q) and the collection use the same find. Composition: 9 of 0.1001-0.1009 in, 49 of 0.101-0.149 in, 19 of 0.050-0.950 in, 4 of 1, 2, 3 and 4 in = 81 distinct sizes. Sources: https://www.zoro.com/starrett-gage-block-set-01001-4000-in-81-pcs-rs81b/i/G2756442/ and https://littlemachineshop.com/products/gage-block-set-rectangular-81-pieces (also Fowler's 81-piece set). Code: `scripts/metrology/gauge_set.gd`.
@@ -2544,7 +2547,6 @@ Built from Ryan's decision of 2026-11-26: a QUESTS view opened by a key, the sam
 5. A quest the game closed without pay (its offer went stale) is hidden. Or should it show as closed?
 6. The DONE list will grow. Scroll it, or show only the last few?
 
-
 ## 2026-11-26: One-use rewards and keepsakes (build order step 10 of `docs/design/quests_levels_story.md`)
 
 Ryan's answers: a one-use reward is spent on its own on the next action it is for, with a phone line saying so; the two are Bram's 10 % discount on the next standard (P1) and a free refit of one lab area (L4); a keepsake shelf in the dome shows the keepsakes held, and the QUESTS page lists them.
@@ -2934,10 +2936,6 @@ Restyled `scripts/world/tunnel_rock.gd` using `TunnelLook` and `ScopeTheme` cons
 - **Arch ribs & fade:** Each arch keeps its exact `Pillar` and stepped `lintel` geometry/colliders and adds an overhead timber `ArchRib` with brass pillar brackets above `ARCH_LOW_M`; the timber rib fades smoothly alongside its lintel via `FADE_NEAR_M` / `FADE_ALPHA` with zero per-frame allocation and no new lights.
 - **[PLACEHOLDER]:** `WALL_BASALT`, `FLOOR_BASALT`, `REGOLITH_BLEND_MAX` (`0.24`), scree threshold/size (`0.76`, `0.05 m`), seam hash thresholds (`0.90` / `0.84` / `0.78`), band/rib/gusset heights, and `ARCH_FADE_SPEED` (`3.0`).
 
-
-
-
-
 ## Polar Ice Caves hub, depth 1 and the cold (2026-11-27, feat/ice-caves)
 
 Zones step 15. The Ice Caves are now playable: a ramp on the farm, a hub (`scenes/ice_caves.tscn`, `IceCaves`), one depth (`IceDepth`, `IceRock`) and one hazard, the cold. The Lava Tubes, the Aquifer and the Mine are unchanged; `tunnel_look.gd` is not edited (new colours are in `scripts/world/ice_look.gd`).
@@ -2948,7 +2946,6 @@ Zones step 15. The Ice Caves are now playable: a ramp on the farm, a hub (`scene
 - **[PLACEHOLDER]:** soft warning below lab level 18 (the band start in `data/zones.json`); ramp spot (-12, 0, -76) and its trigger box (`GameState.ICE_PAD`, `ICE_TRIGGER_OFFSET`, `ICE_TRIGGER_SIZE`); cold rate 10 % per hour (`COLD_PER_HOUR`); threshold 50 % (`COLD_THRESHOLD`); drift x1.5 (`DRIFT_MULTIPLIER`); heater 40 credits (`HEATER_COST_CREDITS`); finds (two ice cores, two minerals, a frozen probe) and rewards (core 10 credits; mineral 1 crystal ore and 6 credits; probe 24 credits); the hub grid (the Lava hub's) and hatch, crate and sign cells; the look (all colours, wall bands, crate and ramp meshes); the notice text "Vance: [later]"; every log line.
 - **Left out on purpose:** slick ice, white-out, the lift, depth 2 and below, the terraform test pod, A Core to Certify, an Ice camp, and the real look.
 
-
 ## Guest picker offer on first join (2026-11-27, feat/picker-guest-offer)
 
 Guests joining a host's farm are now offered `PickerUI` once on arrival when the host's synced `GameState.player_loadouts` has no entry for this guest's `local_player_id`.
@@ -2956,7 +2953,6 @@ Guests joining a host's farm are now offered `PickerUI` once on arrival when the
 - **Hook:** `title_menu.gd` already listens to `CoopSync.farm_ready`, which fires right after `FarmSync.join` applies the host's first farm snapshot to `GameState`. `_on_farm_ready()` sets `PickerUI.offer_next = PickerUI.should_offer_for_guest()`, and `PickerUI._ready()` consumes `offer_next` once when the farm scene opens, identical to the new-farm offer. Returning to the title menu clears `PickerUI.offer_next = false` so an aborted join cannot leak an offer into a later session.
 - **Rule:** `PickerUI.should_offer_for_guest()` returns `true` only when `FarmCommands.guest` is `true`, `GameState.local_player_id != ""`, and `not GameState.player_loadouts.has(GameState.local_player_id)`. Host and solo paths are unchanged; reconnecting to a host that already stores the guest's loadout does not offer the picker again. No commands, wire fields, saved fields or `CoopSession.PROTOCOL` changed.
 - **[PLACEHOLDER]:** Uses the same immediate-open behaviour as the new-farm offer (`PickerUI.offer_next`, closing without applying keeps defaults and leaves no saved entry so the guest is asked again on a future join until they apply).
-
 
 ## Flooded Aquifer pressure drop and wet pack [PLACEHOLDER] (2026-11-27, feat/aquifer-pressure)
 
@@ -2974,7 +2970,6 @@ Ryan said yes to both. Back in the caves within `IceDepth.COLD_GRACE_HOURS` (1 g
 
 The old stamp comes back as it was, so time spent outside still counts toward the cold (never worse than staying in). Freezing the cold while away is the alternative if Ryan prefers it. The 02:00 rescue and the new day both drop the kept stamp, so yesterday's cold never returns whatever the grace is tuned to.
 
-
 ## Colony Mine quests: Old Props and The Colonist's Set (2026-11-27, feat/mine-quests)
 
 Built the Abandoned Colony Mine's two quests from `docs/design/zones.md` §10.3 and the colonist's case find from §4 and §10.1:
@@ -2986,11 +2981,9 @@ Built the Abandoned Colony Mine's two quests from `docs/design/zones.md` §10.3 
 - **Protocol:** `CoopSession.PROTOCOL` stays at 40 (no new commands and no new saved or synced fields).
 - **[PLACEHOLDER]:** `old_props` gate lab level `12`, shoring count `2`, reward `300` lab XP and `lab_sitter`; `colonists_set` `any_gate` Earthworks level `5`, case count `3`, reward `150` Earthworks XP, and `colonists_case` keepsake name/text; case spawn odds `1` day in `2` (`CASE_ODDS = 2`, hash tags `400` and `401`), at most `1` per day, fallback `15` credits (`CASE_FALLBACK_CREDITS`) and reply wording; crate/latch primitive dimensions and colours; Bram's four offer/done lines.
 
-
 ## Ice Caves cold pauses outside (2026-11-27, feat/cold-pause)
 
 Ryan chose the alternative left open in the cold grace entry: the cold pauses while you are out of the caves. Back within the grace (1 game hour [PLACEHOLDER]), the cold picks up from the value it had when you left; `GameState._track_cold` moves the kept stamp on by the time away (`since = now - (left_at - since)`). Past the grace, after the 02:00 rescue, or on a new day it still starts from 0, as before. Host-run, nothing new is saved or sent (the synced `cold_since` stamp already carries it), so PROTOCOL is unchanged.
-
 
 ## Expeditions: a multi-day Deimos trip with a camp (zones step 18) (2026-11-27, feat/expeditions)
 
@@ -3045,7 +3038,6 @@ Turned on the `board_4_jobs` (lab level 28) and `board_5_jobs` (lab level 65) ro
 - **Old saves and co-op:** a save from before the rows does not keep them (`_keep_open_gates` only keeps what the old conditions had), so it waits for level 28 like any new farm, and its saved board of 3 loads as it was. Host-run as before; a guest sees the same board through `job_board` in the farm snapshot. No new field, command or message: `SaveGame.VERSION` 1, `CoopSession.PROTOCOL` stays 42.
 - **Tests:** `tests/test_board_jobs.gd`. `tests/test_jobs.gd`'s helper drops the two new rows from the kept set so its day-rotation tests keep a board of 3.
 - **Open [PLACEHOLDER]:** the levels, and whether five jobs should pay or crowd the lab's spaces differently (the lab's space limit still caps what can be accepted).
-
 
 ## Deimos smuggler cache and Kestrel's "A Quiet Crate" (2026-11-28, feat/deimos-cache)
 
@@ -3380,7 +3372,6 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - **No save, data or network change.** `SaveGame.VERSION` and `CoopSession.PROTOCOL` stay as they are.
 - **Tests:** `tests/test_quest_log.gd` (section order, empty sections omitted, daily under TODAY, personal under PERSONAL, pin interplay, guest builds the same); `tests/test_quest_log_pin.gd` (heading count with a pin).
 
-
 ## 2026-12-04: Story leftovers, Kestrel's first flare night and AUD-1T's gauge (slice 65)
 
 - **First flare night.** `GameState._note_flare_start` (host only, guests follow the clock) counts `flare_night` for the host on every flare start and posts "The link drops and the sky goes green." on the first one the farm experiences (no `flare_night` count yet, so a sleep or a save past `flares/first_day` still gets it; guests count nothing and read the synced counts), folded into the one flare notice line. Quest `first_flare_night` (Kestrel, farm, `band` Provisional) offers on `flare_night` >= 1 (the next morning), and a purchase from Kestrel counts under its own source id `flare_night:buy` (`buy_from_kestrel`); the step is `ever`, so a first-night purchase counts. Reward: 1 quest point, 50 lab XP [PLACEHOLDER]. The design's "buy anything or decline" is the buy only: no honest check exists for declining.
@@ -3507,7 +3498,6 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Polar Ice Caves caverns (slice 87, LD6b)
 
 - [PLACEHOLDER] Ice Caves depth 2 (`IceDepth.DEEP_DEPTH`) replaces the narrow room-and-passage carve with broad overlapping cavern carves from the integer hash and a handful of single-cell rock columns so sight lines stay long. Depth 1 and `IceDepth.hub_grid()` are unchanged, and the 3 `DEEP_ROOMS` ids, `START_CELL`, `UP_CELL`, `LANDING` and find placements stay valid and verified reachable by a BFS flood fill (falling back to the old depth-2 carve if disconnected). All layout and column numbers are [PLACEHOLDER]. Co-op protocol is 85.
-
 
 ## Flooded Aquifer pump house (slice 85, LD7a)
 
