@@ -121,7 +121,7 @@ func test_a_guest_is_held_to_the_gate_and_their_own_depth_among_the_depths() -> 
 	gs.lab_xp = gs.xp_for_level(14)
 	var pay: Dictionary = AquiferDepth.reward(str(find["kind"]), 4)
 	var taken: String = commands.execute("player_2", &"take_find", [str(find["id"]), day])
-	if (taken != "" and not AquiferDepth.is_wet_pack_reply(taken)) or gs.credits != credits + int(pay.get("credits", 0)):
+	if (not AquiferDepth.is_success_reply(taken)) or gs.credits != credits + int(pay.get("credits", 0)):
 		problems.append("A guest could not take a deep find with the gate open, or it paid wrongly")
 	if commands.execute("player_2", &"take_find", [str(find["id"]), day]) == "":
 		problems.append("A deep find was taken twice")

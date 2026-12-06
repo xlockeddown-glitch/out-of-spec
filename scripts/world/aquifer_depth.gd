@@ -72,6 +72,9 @@ const POOL_IDS: Array[String] = ["p0", "p1", "p2"]
 ## A room's seal id is "s" and its room number (0 west, 1 east, 2 north).
 const SEAL_IDS: Array[String] = ["s0", "s1", "s2"]
 const SEAL_REFUSAL: String = "Water is hissing from an open seal in that room. Shut the valve first."
+const CASE: String = "case"
+## Reply when an Aquifer sealed case claims a missing GaugeSet piece [PLACEHOLDER].
+const CASE_BLOCK_REPLY: String = "The case holds a gauge block your set was missing."
 const WET_PACK_SPOILED_TEXT: String = "Your pack got wet wading. One camp ration spoiled."
 const WET_PACK_TEXT: String = "Your pack got wet wading."
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
@@ -581,6 +584,14 @@ static func wet_pack_reply(spoiled: bool) -> String:
 
 static func is_wet_pack_reply(text: String) -> bool:
 	return text == WET_PACK_SPOILED_TEXT or text == WET_PACK_TEXT
+
+
+## True for every reply a successful Aquifer take can give: "", the wet-pack text, the
+## case's gauge block line, or that line then the wet-pack text.
+static func is_success_reply(text: String) -> bool:
+	if text == "" or is_wet_pack_reply(text) or text == CASE_BLOCK_REPLY:
+		return true
+	return text.begins_with(CASE_BLOCK_REPLY + " ") and is_wet_pack_reply(text.substr(CASE_BLOCK_REPLY.length() + 1))
 
 
 ## Keeps only today's wet-pack entries (player id -> day). A copy.
