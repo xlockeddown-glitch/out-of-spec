@@ -22,6 +22,8 @@ func _with_polar_coop(elapsed: float, body: Callable) -> String:
 	farm.set_world_seed(SEED)
 	farm.local_player_id = HOST
 	var guest: Node = _guest(host)
+	# ZonePresence checks the sender against CoopSession.players (report_place).
+	CoopSession.players.assign(host.players)
 	var guest_farm: GameStateScript = GameStateScript.new()
 	guest_farm.build_registry()
 	guest_farm.set_world_seed(SEED)
