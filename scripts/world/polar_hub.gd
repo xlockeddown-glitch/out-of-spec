@@ -59,6 +59,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch()
 		_draw_sign()
 		_build_hub_decor()
+		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
 
 
@@ -166,7 +167,7 @@ func _polar_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	if PolarDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
-	return {}
+	return _camp_near()
 
 
 ## The pack's warmth, told in the log when the player comes in, every COLD_STEP percent, and when
@@ -198,6 +199,8 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CAMP:
+			_tell_camp()
 
 
 func _hub_verb(target: Dictionary) -> String:

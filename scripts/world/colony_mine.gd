@@ -5,6 +5,9 @@ extends "res://scripts/basalt_tunnels.gd"
 ## to 6 (rooms, finds, rockfalls, lifts at 3 and 6). Built in code from primitives; the rules are MineDepth's and
 ## the host's. A look [PLACEHOLDER]: no art yet.
 
+## Where `_build_hub_decor` stands its timber set and stencil sign (world x, z); the camp test keeps clear of them.
+const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
+const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
 const CRATE: String = "crate"
 const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
@@ -83,6 +86,7 @@ func _build_zone() -> void:
 		_draw_crate()
 		_draw_sign()
 		_build_hub_decor()
+		_rover.get_parent().add_child(CampProps.new(MineDepth.ZONE))
 	# The lift station: at the hub, and at the depths that have one (3 and 6). Broken until repaired.
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()) or _built_depth == 0:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
@@ -107,9 +111,9 @@ func _build_hub_decor() -> void:
 	var shaft: Vector3 = MineDepth.hatch_position()
 	MineLook.add_head_frame(_decor, shaft)
 	MineLook.add_winch_house(_decor, TunnelRock.at_in(MineDepth.hub_grid(), MineDepth.WINCH_CELL), 180.0)  # shutter faces north, into the yard
-	MineLook.add_timber_set(_decor, Vector3(-1.5, 0.0, 24.8), 7.8, 3.0, 0.0, true)
+	MineLook.add_timber_set(_decor, DECOR_TIMBER_AT, 7.8, 3.0, 0.0, true)
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
-	MineLook.add_stencil_sign(_decor, Vector3(2.4, 0.0, 23.4), "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
+	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
 
 
 ## Depth dressing (every depth below the hub): timber sets along the main north-south trunk, a short
@@ -324,7 +328,7 @@ func _mine_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return {}
+		return _camp_near()
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
@@ -390,6 +394,8 @@ func _tell_hub() -> void:
 				MineDepth.FAN_COST_CREDITS, GameState.mine_fans, Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CAMP:
+			_tell_camp()
 		ROCKFALL:
 			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
 			_tell_tip(&"rockfall")

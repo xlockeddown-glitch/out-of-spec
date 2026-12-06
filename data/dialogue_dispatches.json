@@ -218,7 +218,9 @@
         "colonists_set_offer": "[PLACEHOLDER] The first machinists left latched block cases in the side rooms when they pulled out. Most are behind fallen rock. Open three of those cases yourself, Doc, and keep whatever blocks your set is still short.",
         "colonists_set_done": "[PLACEHOLDER] Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
         "three_veins_offer": "[PLACEHOLDER] Olympus is one long tube under a hole in the roof, and the veins in its walls are worth a look. Bring me samples from three different kinds of vein. Watch your suit: the tube is hot, and away from the skylight it all looks the same. Leave a marker so the phone can point you home.",
-        "three_veins_done": "[PLACEHOLDER] Three kinds of vein, three clean samples. Good rock. Here is the lab credit."
+        "three_veins_done": "[PLACEHOLDER] Three kinds of vein, three clean samples. Good rock. Here is the lab credit.",
+        "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
+        "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit."
       }
     },
     "lin": {
@@ -328,7 +330,9 @@
         "two_sunsets_offer": "The shaft looks different at dusk and at dawn, and I never stayed to see both. There is a camp by the hub now: a tent, a heater, a bedroll. Bring supplies, park the rover beside it and sleep the night there. Tell me what the rock does.",
         "two_sunsets_done": "One night, two sunsets, and you are still in one piece. The rock was kinder than I thought. Mind the supplies next time.",
         "a_night_on_the_ice_offer": "[PLACEHOLDER] The ice does not forgive a cold pack. There is a camp by the hub now, with a heater of its own. Buy a cartridge at the crate first, park the rover beside the tent and sleep the night. Then tell me how the ice sounds at night.",
-        "a_night_on_the_ice_done": "[PLACEHOLDER] You woke warm, which is more than I managed. The ice talks all night, they say. Good work."
+        "a_night_on_the_ice_done": "[PLACEHOLDER] You woke warm, which is more than I managed. The ice talks all night, they say. Good work.",
+        "a_night_at_the_pole_offer": "[PLACEHOLDER] The spiral troughs go quiet after dark. There is a camp by the landing now: bring supplies, park the rover beside the tent, and sleep the night there. Tell me how the polar ice sounds.",
+        "a_night_at_the_pole_done": "[PLACEHOLDER] One night on the cap, and you woke in one piece. The wind out there has its own voice."
       },
       "hub": {
         "rack_take": "One beacon, off the rack. Now set it down further in.",

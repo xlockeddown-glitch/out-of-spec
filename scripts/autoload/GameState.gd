@@ -6020,6 +6020,8 @@ const DEEP_ICE_CORE_SAMPLE_KIND: String = "deep_ice_core"
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
 const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
+## A player's finds taken in the Colony Mine, for Bram's Night Shift in the Mine (no XP).
+const MINE_FIND_COUNT: String = "take_mine_find"
 ## A player's layered cores taken in Valles Marineris, for Vance's daily core bounty (no XP).
 const VALLES_CORE_COUNT: String = "take_valles_core"
 const ICE_CORE_CERTIFIED_COUNT: String = "ice_core_certified"
@@ -6767,14 +6769,14 @@ func _prune_cold() -> void:
 		ice_changed.emit()
 
 
-## Host: whoever slept at the Ice Caves camp wakes warm, the camp's heater having run all night
-## (the cold starts again from the morning) [PLACEHOLDER].
+## Host: whoever slept at the Ice Caves or Polar Caps camp wakes warm, the camp's heater having run
+## all night (the cold starts again from the morning) [PLACEHOLDER].
 func _warm_ice_campers() -> void:
 	if FarmCommands.guest:
 		return
 	var warmed: bool = false
 	for who: Variant in _campers:
-		if cold_since.has(who) and place_of(str(who)) == IceDepth.ZONE:
+		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE]:
 			cold_since[who] = GameClock.elapsed_days
 			warmed = true
 	if warmed:
@@ -9300,6 +9302,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 	if aquifer and _player(player_id) != MANAGER_ID:
 		var sampled: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(AQUIFER_FIND_COUNT, { "count": 0, "xp": 0 })
 		sampled["count"] = int(sampled["count"]) + 1
+	if mine and _player(player_id) != MANAGER_ID:
+		_count_quest_action(_player(player_id), MINE_FIND_COUNT)
 	if mine and kind == MineDepth.CASE:
 		var who_case: String = _player(player_id)
 		var next_cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
