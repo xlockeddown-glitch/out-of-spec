@@ -370,7 +370,17 @@
         "masa_pulling_to_starboard_offer": "Rover pulling? The Steering Encoder drifts with distance. You can run ZERO STEERING on your phone for a quick fix, but BNH doesn't count a field zero as a calibration. Bring it to the rotary table when you're back. - Desk 4, MASA",
         "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA",
-        "masa_silk_in_the_uplink_done": "Uplink is clean. Our telemetry thanks your Curlyhair. - Desk 4, MASA"
+        "masa_silk_in_the_uplink_done": "Uplink is clean. Our telemetry thanks your Curlyhair. - Desk 4, MASA",
+        "masa_audit_eve_offer": "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Check your Hanging Field Scale, azimuth, balance and dose badge. If you slip once, the Manager usually covers it. - Desk 4, MASA",
+        "masa_audit_eve_done": "Audit Eve filed. The Manager's note has a mug ring on it, which BNH counts as a signature. - Desk 4, MASA",
+        "masa_torque_tires_tier1_offer": "Now that you've survived an audit, swing by Bram's bay. Your rover wheels need re-torquing every 1500 m, and Bram sells Tier 1 standards once your lab is cleared for them. Watch how a tighter standard improves your TUR. - Desk 4, MASA",
+        "masa_torque_tires_tier1_done": "Tier 1 standard on the books, tire gauge traced. Your TUR thanks you. - Desk 4, MASA",
+        "masa_below_the_shelf_offer": "Field Ops memo: there are crystal-ore fissures and buried reference gauge blocks out past the shelf. Dig with care. - Desk 4, MASA",
+        "masa_below_the_shelf_done": "Field Ops has your block stamp. Please do not dig up the relay dish. - Desk 4, MASA",
+        "masa_hens_goats_quiet_steps_offer": "Two quick items before we close your file: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA",
+        "masa_hens_goats_quiet_steps_done": "Animal weight logged. The hens did not file a complaint. - Desk 4, MASA",
+        "masa_gray_frequency_offer": "That wraps Desk 4's onboarding. Watch for solar flare nights, push your credibility to 30 for the Job Board, and aim for lab level 12 to open your OIRM account. Warmly, no, sorry. Regards. - Desk 4, MASA",
+        "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
     }
   }

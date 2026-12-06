@@ -12,6 +12,34 @@ Short log of calls that shape code and data. Newest first.
   - Robot-score paths not in `tests/test_robots.gd`: robot on each instrument role (external unit, `HoldTheReading` unit with `operator_scale` forced to `1.0`, robot's own sensor, and bench-calibratable standard `reference_gauge` where `role == "standard"` disables `robot_score` and certificate grading), personal `calibration` XP staying unchanged vs `robotics` XP, and `robot_score` never exceeding `Good`.
 - Gaps/bugs: none found in game code; no game files were modified. (Not executed locally per headless run rules; orchestrator runs the gate.)
 
+## 2026-12-05 — Quest zone checks (slice 170)
+
+- Added the three `zones.md` §10.2 step checks (`zone_visited`, `depth_reached`, `find_in_zone`) to `QuestEngine` ([scripts/quests/quest_engine.gd](../scripts/quests/quest_engine.gd)): `CHECKS`, `data_problem()`, `check_value()`, and SP811-clean `progress_text()`.
+- Recorded per-player visits (`reached_<zone>` for all zones including `lava_tubes` and `colony_mine`), per-player deepest depths (`depth_<zone>`), and per-player finds/species (`find:<zone>:<kind_or_species>`) in `GameState.action_counts` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)), which is already saved and synced. Farm-scope `zone_visited` and `depth_reached` also read the existing farm-wide `zones_unlocked` and `deepest_depth` (a deliberate bridge for old saves); farm-scope `find_in_zone` reads only the players' `find:` records (a species caught elsewhere, or in an old save, does not count). Player-scope steps read only the owner's `action_counts`. `depth_<zone>` and `reached_<zone>` are written for the acting player by the command (`move_rover`, `fast_travel`, `change_depth`, `use_lift`, `change_belt_depth`) and for every other player by their own `report_place`; one player's descent never credits another. A `report_place` credits only a zone in `zones_unlocked` (shuttle places are judged by the trip checks) and a depth no deeper than `deepest_depth`, so a bare client report writes no record. `reached_<zone>` is a trip count for a driver (`move_rover`, `fast_travel` count every trip) and a once-only flag for a passenger or walk-in (`_note_player_visit`): `zone_visited` reads it as 'at least once', and no shipped `counter` step uses `reached_*` with `at_least` above 1 for a passenger (intended; do not add one). Moon and belt find keys carry the layout's own `kind` (tested). `data_problem()` also refuses a step with both `find` and `species`, and a `depth` that is fractional or deeper than that zone's own maximum (`ZonePresence.place_problem`), or of a zone with no scene. `CoopSession.PROTOCOL` stays unchanged (no new saved or synced fields).
+- Added unit tests in [tests/test_quests_zone_checks.gd](../tests/test_quests_zone_checks.gd).
+
+**Decisions for Ryan**
+
+- [PLACEHOLDER] Progress text templates (`"Visit %s"` / `"Visited %s"`, `"%s: depth %s of %s"`, `"Find %s in %s"` / `"Found %s in %s"`) and `action_counts` key prefixes (`depth_`, `find:`) are placeholders until tuned or wired into `QuestLog` rows.
+- [ASSUMPTION] No backfill: players who visited, descended or found things before this slice have no `depth_*`, `find:*` or (for Lava Tubes, Colony Mine, Belt, Moon) `reached_*` records, so a player-scope step asks them to do it again. `reached_<zone>` is now also written for passengers and walk-ins (once, by `report_place`), so a quest offer that reads `reached_<zone>` opens for them too. `find` ids are not checked against a kind list in `data_problem()` (kinds come from several layouts).
+- [ASSUMPTION] Existing `data/quests.json` quests that use `counter` (`reached_*`, `catch_stray`, `take_*`) were left untouched so no shipped quest behavior or save state changes.
+
+## 2026-12-05 — Quest log UI tests (slice 171)
+
+- Added [tests/test_quest_log_ui.gd](../tests/test_quest_log_ui.gd) covering missing `QuestsUI` ([scripts/ui/quests_ui.gd](../scripts/ui/quests_ui.gd)) and `FieldPhoneHUD` ([scripts/ui/field_phone_hud.gd](../scripts/ui/field_phone_hud.gd)) cases:
+  - Building/opening `QuestsUI` with the quests table really emptied (`NONE_OPEN`, no cards, no section headings, no `DoneStop`); the `Heading_*` check has a positive control in the tracking test.
+  - Tracking/untracking via `ui_accept` while open, enforcing a single `PinTag` across multiple quests including a personal (`"scope": "player"`) quest, and syncing `FieldPhoneHUD._pinned_label`.
+  - Signal-driven refresh (`GameState.quests_changed`) when a quest finishes via `GameState.update_quests()`, moving it out of active cards into `DoneStop` and hiding the HUD pinned label.
+  - Phone log ordering: quest offer, progress, completion, and giver lines each appear exactly once, chronologically in `GameState.phone_log` and newest-first in `FieldPhoneHUD._log_label` (the test connects `phone_message` to `push_log` itself, as `main_farm.gd` does).
+  - Owner scoping of the quest log: a personal quest held only by the guest is not listed for the host, and is listed once for the guest.
+- **Gaps found (not implemented in game code; no game code changed in this tests-only slice):**
+  - Accepting an offered quest from the quest log UI is not built yet (`QuestEngine` auto-accepts offered quests, and `QuestsUI` cards only toggle `QuestPin`).
+  - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass; read from the code, not tested in this slice).
+
+## 2026-12-05 — Halve steering usage drift (slice 133)
+
+- `rover_steering_encoder` `usage_drift_rate` in `data/sensor_drift_config.json` halved from `0.03` to `0.015` degrees per metre driven (playtest #11), giving about 260 m of driving from as-left to the 4.0° tolerance. `daily_drift_rate` and Bram's wide-tread halving are unchanged.
+
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
 - `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
@@ -532,6 +560,7 @@ Restyled the Phobos and Deimos hubs (`scripts/world/phobos_hub.gd`, `scripts/wor
 - **Palette (`MoonLook`):** dark cratered Phobos tones (`PHOBOS_SKY`, `PHOBOS_DECK`, `PHOBOS_CRATER`, `PHOBOS_RIM`, `PHOBOS_BOULDER`, `PHOBOS_HULL`, `PHOBOS_STATION`) vs smoother, dustier Deimos tones (`DEIMOS_SKY`, `DEIMOS_DECK`, `DEIMOS_DUST`, `DEIMOS_DUST_LIGHT`, `DEIMOS_CRATER`, `DEIMOS_RIM`, `DEIMOS_HULL`, `DEIMOS_HAB_*`, `DEIMOS_CACHE`). Cached read-only materials via `TunnelLook.flat_mat`/`glow_mat` and `MoonLook.unshaded_mat`.
 - **World & props:** flat-shaded `Mars` with polar cap and equatorial band; deterministic `MoonLook.hash_int()` segmented crater rims and outer perimeter boulder/ridge rings (`OuterRocks`, at 36 to 37 m, just past the walker's 34 m edge, zero collision); lander pad with crosshair markings, corner bollards, and glowing approach tips; shuttle dorsal spine, twin thruster bells, visor strip, and landing skids; ribbed Phobos station facade with lit viewports, rooftop comms mast, and door sconce; ribbed Deimos drum hab with brass skirt band, glowing porthole, awning, dish mast, and porch sconce; glowing-screen console with antenna and soft light (2 `OmniLight3D`s per hub max); framed notice board, detailed escapee grille/shed skin, bolted hatch wheel, strapped cache crates, and ribbed test pod with heater glow.
 - **Tests:** `tests/test_moon_hubs_look.gd` verifies deterministic builds for both hubs, all preserved named nodes, exact unchanged collision/Area3D counts and `_spots()`, <= 2 new lights per hub, and distinct Phobos vs Deimos palette constants.
+
 ## 2026-11-27: Camp-outs (zones step 12)
 
 One camp, in the Lava Tubes hub: shut until Two Sunsets is taken, supplies from the shared wallet, and a night there is going to bed with no rescue fee. Every number below is a [PLACEHOLDER] for Ryan to tune:
@@ -3524,6 +3553,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Colony Mine head-frame yard
 
 - [PLACEHOLDER] The Mine hub has its own packed yard grid with interior rock blocks, a shaft-top head-frame, and a winch house. The gate approach, lift, hatch, Bram's crate and notice board keep their positions. Yard dressing is visual only. All layout and prop numbers are [PLACEHOLDER].
+
 ## Colony Mine shafts (slice 83, LD5b)
 
 - [PLACEHOLDER] Depths 2 to 6 use two-cell shafts on the 3 m grid: a cross-cut in the trunk and drifts off the landing, west and east, each with a branch shaft down, with a hash-chosen offset. Rock stays between the shafts and every room, so rooms are still reached only through their rockfall mouths. The rooms gain depth + 1 single-cell pillars in total (3 at depth 2), one more per level.
