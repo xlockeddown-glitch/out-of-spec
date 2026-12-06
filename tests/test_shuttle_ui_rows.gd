@@ -258,6 +258,8 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 	for moon: String in Shuttle.MOONS:
 		GameState.shuttle_licensed = true
 		GameState.shuttle_trips = {}
+		# The last booking left the player at that moon; start each one from the farm.
+		GameState.player_places.clear()
 		GameState.credits = 5000
 		GameClock.elapsed_days = 3.0 * HOUR
 		entered.clear()
@@ -265,7 +267,7 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 		var btn: Button = _book_button(moon_ui, moon)
 		await _press_and_wait(btn)
 		if not GameState.shuttle_trips.has(GameState.local_player_id) or str(GameState.shuttle_trips[GameState.local_player_id].get("moon", "")) != moon:
-			problems.append("Book_%s did not record trip: %s" % [moon, GameState.shuttle_trips])
+			problems.append("Book_%s did not record trip: %s status='%s'" % [moon, GameState.shuttle_trips, moon_ui._status.text])
 		if GameState.credits != 5000 - Shuttle.fare():
 			problems.append("Book_%s did not charge fare: %d" % [moon, GameState.credits])
 		if entered != [ZoneData.hub_scene(StringName(moon))] or moon_ui.visible or moon_ui._status.text != "":
@@ -283,6 +285,7 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 		return "No fitting Deimos day found"
 	GameState.shuttle_licensed = true
 	GameState.shuttle_trips = {}
+	GameState.player_places.clear()
 	GameState.credits = 5000
 	GameState.camp_supplies = 0
 	GameState.lab_gates_kept.append("expedition_permit")
@@ -312,6 +315,7 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 			continue
 		GameState.shuttle_licensed = true
 		GameState.shuttle_trips = {}
+		GameState.player_places.clear()
 		GameState.credits = 5000
 		GameState.camp_supplies = 0
 		GameClock.elapsed_days = open_day
@@ -338,6 +342,7 @@ func test_book_buttons_refuse_when_blocked_book_when_allowed_and_never_book_twic
 
 	# 5. _busy guard ignores a second click while a booking is in flight.
 	GameState.shuttle_trips = {}
+	GameState.player_places.clear()
 	GameState.credits = 5000
 	GameClock.elapsed_days = 3.0 * HOUR
 	entered.clear()
