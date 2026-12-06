@@ -3,6 +3,19 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 — zones.md status sync (slice 178)
+
+- Synced [docs/design/zones.md](design/zones.md) §13 (`docs/zones.md` does not exist in this repo) and updated stale header comments in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd) and [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd) (docs-only, no code changes).
+- **Status changes and false/stale claims found:**
+  - **Valles Marineris (§13 item 9):** claimed only depths 1–2 and "No `valles_deep` gate"; code has depths 1–4 (`VallesDepth.MAX_DEPTH = 4`, slice 122), `valles_deep` gate at lab level 56 (`built: true` in `data/skills.json`), and `daily_vance_core` (`data/quests.json`).
+  - **Polar Caps (§13 item 9 & item 19):** missing from §13; code has hub + depths 1–3 (`PolarDepth.MAX_DEPTH = 3`, slices 44 and 121) and `polar_caps_deep` gate at lab level 66 (`built: true` in `data/skills.json`).
+  - **Lava Tubes vents (§13 item 8):** claimed depth 1 only; `ZoneHazards.VENT_DEPTHS = [1, 2, 3]` (`scripts/world/zone_hazards.gd`) with HUD hints in `ZoneHazards.hint()` / `BasaltTunnels._watch_vents()` (`scripts/basalt_tunnels.gd`).
+  - **Flooded Aquifer (§13 item 13 & `aquifer_depth.gd`):** §13 item 13 claimed only depth 1 and no lift (while `feat/aquifer-deep` was misplaced under item 14), and `aquifer_depth.gd` header claimed "depth 1" and "Not built here: Vance's quests, a camp". Code has depths 1–6 (`AquiferDepth.MAX_DEPTH = 6`), permanent basins on 2–6 (slice 89), lifts at 3 and 6 (`FloodedAquifer`), `aquifer_deep` gate (`data/skills.json`), `Camp.CELLS["flooded_aquifer"]` (`scripts/world/camp.gd`), and `the_sump_sample` (`data/quests.json`). Still not built: `dry_boots` quest, walkers in the Aquifer, and pressure-drop time/drift cost.
+  - **Colony Mine (§13 item 14 & `mine_depth.gd`):** §13 item 14 still listed depth 2+, the lift, and `feat/mine-quests` inconsistently with "Later PRs: the lift, depth 2 and below", and `mine_depth.gd` header omitted the depth 4–6 rockfall scaling (`TWO_BLOCKED_FROM = 4`, `ALL_BLOCKED_AT = 6`) and lifts at 3 and 6. Still not built: `bad_air`, `old_charges`, Old Props' lift-repair step (`data/quests.json`), and a Mine camp (`scripts/world/camp.gd`).
+  - **Polar Ice Caves (§13 item 15):** step 15's "Left out on purpose: the lift, depth 2 and below" contradicted the later depth 2 and depths 3–4+lift bullets, and omitted `IceSlick` (`scripts/world/ice_slick.gd`).
+  - **Late game zones & quest zone checks (§13 item 19):** had no status; all 5 far sites (`VallesDepth`, `OlympusDepth`, `PolarDepth`, `BeltDepth`, `MoonDepth`) and §10.2 quest checks (`zone_visited`, `depth_reached`, `find_in_zone` in `QuestEngine.CHECKS` / `GameState.action_counts`, slice 170) are built.
+
+
 ## 2026-12-05 — Bench score tests (slice 168)
 
 - Added [tests/test_bench_scores.gd](../tests/test_bench_scores.gd) covering:

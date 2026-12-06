@@ -8,10 +8,12 @@ extends RefCounted
 ## Every number and name here is a [PLACEHOLDER].
 ##
 ## The collapse (zones doc section 5): each day the hash drops a rockfall across the way
-## into one or two of the three side rooms. A find in a blocked room cannot be taken that
-## day, whatever the rover does. Shoring the room (a prop, bought at the hub's crate for
-## crystal ore) clears it until 06:00. Depths 2 to 6 (feat/mine-deep) use the same rooms and
-## the same hazard, stored by depth (storage_id): shoring depth 2 leaves depth 5 buried.
+## into one or two of the three side rooms at depths 1 to 3 (always two from depth 4, and
+## all three at depth 6). A find in a blocked room cannot be taken that day, whatever the
+## rover does. Shoring the room (a prop, bought at the hub's crate for crystal ore) clears
+## it until 06:00. Depths 2 to 6 (feat/mine-deep) carve two-wide shafts and room pillars,
+## share lifts at depths 3 and 6 (ColonyMine), put depths 4 to 6 behind `mine_deep`, and
+## store shoring by depth (storage_id): shoring depth 2 leaves depth 5 buried.
 ## Not built here (later PRs): bad air, old charges, Old Props' lift step, a Mine camp.
 
 const ZONE: String = "colony_mine"
