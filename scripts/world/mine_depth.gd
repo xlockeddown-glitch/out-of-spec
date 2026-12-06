@@ -141,6 +141,27 @@ static func near_crate(at: Vector3) -> bool:
 	return _near(crate_position(), at)
 
 
+## The fan crate stands beside the prop crate [PLACEHOLDER]. The prompt (ColonyMine) and the
+## host's buy_mine_fan both anchor here, so the prompt never outruns the host's reach.
+const FAN_CRATE_OFFSET := Vector3(-2.0, 0.0, 0.0)
+
+
+static func fan_crate_position() -> Vector3:
+	return crate_position() + FAN_CRATE_OFFSET
+
+
+static func near_fan_crate(at: Vector3) -> bool:
+	return _near(fan_crate_position(), at)
+
+
+## True when `at` is closer to the fan crate than to the prop crate (the prompt picks one where the
+## reach circles overlap).
+static func nearer_fan_crate(at: Vector3) -> bool:
+	var fan: Vector3 = fan_crate_position()
+	var prop: Vector3 = crate_position()
+	return Vector2(fan.x - at.x, fan.z - at.z).length() < Vector2(prop.x - at.x, prop.z - at.z).length()
+
+
 static func near_sign(at: Vector3) -> bool:
 	return _near(sign_position(), at)
 

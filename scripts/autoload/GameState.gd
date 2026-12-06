@@ -9429,7 +9429,7 @@ func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") ->
 ## MineDepth.FAN_COST_CREDITS from the shared wallet [PLACEHOLDER]. Returns "" or why not.
 func buy_mine_fan(player_id: String = "") -> String:
 	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-	var near: bool = rover_zone == MineDepth.ZONE and rover_depth == 0 and at != null and MineDepth.near_crate(at)
+	var near: bool = rover_zone == MineDepth.ZONE and rover_depth == 0 and at != null and MineDepth.near_fan_crate(at)
 	var here: String = place_of(player_id) if rover_zone == MineDepth.ZONE else ""
 	var reason: String = MineDepth.buy_fan_problem(here, depth_of(player_id), credits, near, mine_fans)
 	if reason != "":

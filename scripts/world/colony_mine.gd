@@ -10,9 +10,6 @@ const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
 const ROCKFALL: String = "rockfall"
 const BAD_AIR: String = "bad_air"
-## Fan crate sits beside the prop crate, within ZoneDepth.REACH_M of CRATE_CELL [PLACEHOLDER].
-const FAN_CRATE_OFFSET := Vector3(-2.0, 0.0, 0.0)
-const FAN_CRATE_REACH_M: float = 1.8
 ## Bad-air haze colour & height [PLACEHOLDER].
 const BAD_AIR_HAZE_COLOR := Color(0.68, 0.82, 0.22, 0.22)
 const BAD_AIR_HAZE_HEIGHT_M: float = 2.6
@@ -151,7 +148,7 @@ func _draw_rockfall(fall: Dictionary) -> void:
 ## The crate that sells shoring props, with the fan crate beside it [PLACEHOLDER].
 func _draw_crate() -> void:
 	_depth_props.add_child(MineLook.build_prop_crate(MineDepth.crate_position()))
-	_draw_fan_crate(MineDepth.crate_position() + FAN_CRATE_OFFSET)
+	_draw_fan_crate(MineDepth.fan_crate_position())
 
 
 func _draw_fan_crate(at: Vector3) -> void:
@@ -259,8 +256,7 @@ func _mine_near() -> Dictionary:
 			return { "kind": HATCH, "id": "" }
 		if ZoneDepth.near_lift(at, 0):
 			return _station_near()
-		var fan_crate_at: Vector3 = MineDepth.crate_position() + FAN_CRATE_OFFSET
-		if Vector2(fan_crate_at.x - at.x, fan_crate_at.z - at.z).length() <= FAN_CRATE_REACH_M:
+		if MineDepth.near_fan_crate(at) and (not MineDepth.near_crate(at) or MineDepth.nearer_fan_crate(at)):
 			return { "kind": FAN_CRATE, "id": "" }
 		if MineDepth.near_crate(at):
 			return { "kind": CRATE, "id": "" }
