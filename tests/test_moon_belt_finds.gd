@@ -194,7 +194,7 @@ func test_take_moon_find_success_refusals_and_coop_guest() -> String:
 			forwarded.append([action, args])
 			return ""
 		var req_ans: Variant = await commands.request(&"take_moon_find", ["d2_f1", day])
-		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"take_moon_find":
+		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"take_moon_find" or forwarded[0][1] != ["d2_f1", day]:
 			problems.append("Guest request did not forward take_moon_find: %s" % [forwarded])
 		if "d2_f1" in gs.moon_finds_taken_today():
 			problems.append("Guest request mutated local moon_finds_taken.")
@@ -291,7 +291,7 @@ func test_take_belt_find_success_refusals_and_coop_guest() -> String:
 			forwarded.append([action, args])
 			return ""
 		var req_ans: Variant = await commands.request(&"take_belt_find", ["d2_f1", day])
-		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"take_belt_find":
+		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"take_belt_find" or forwarded[0][1] != ["d2_f1", day]:
 			problems.append("Guest request did not forward take_belt_find: %s" % [forwarded])
 		if "d2_f1" in gs.belt_finds_taken_today():
 			problems.append("Guest request mutated local belt_finds_taken.")
@@ -305,6 +305,7 @@ func test_use_lift_success_refusals_and_coop_guest() -> String:
 	return await _with_globals(func() -> String:
 		var problems: Array[String] = []
 		var gs: GameStateScript = _fresh_state()
+		GameClock.elapsed_days = 2.25
 
 		# Refusal: rover not in a zone.
 		if gs.use_lift(3, HOST) != "The rover is not in a zone.":
@@ -355,8 +356,11 @@ func test_use_lift_success_refusals_and_coop_guest() -> String:
 		if gs.use_lift(6, HOST) != "The rover has moved: look again.":
 			problems.append("Expected raced target_depth refusal.")
 
-		# Refusal: deep gate at depth 6 (Aquifer without pump).
+		# Refusal: deep gate: hub lift to repaired depth 6 (Aquifer without pump).
 		gs.rover_zone = AquiferDepth.ZONE
+		gs.rover_depth = 0
+		gs.player_places[HOST] = [AquiferDepth.ZONE, 0]
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(0))
 		gs.lifts_repaired[AquiferDepth.ZONE] = [3, 6]
 		gs.pump_owned = false
 		var aq_gate: String = gs.use_lift(6, HOST)
@@ -405,8 +409,9 @@ func test_use_lift_success_refusals_and_coop_guest() -> String:
 		commands.remote = func(action: StringName, args: Array) -> Variant:
 			forwarded.append([action, args])
 			return ""
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(3))
 		var req_ans: Variant = await commands.request(&"use_lift", [0])
-		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"use_lift":
+		if req_ans != "" or forwarded.size() != 1 or forwarded[0][0] != &"use_lift" or forwarded[0][1] != [0]:
 			problems.append("Guest request did not forward use_lift: %s" % [forwarded])
 		if gs.rover_depth != 3:
 			problems.append("Guest request mutated local rover_depth.")
@@ -506,6 +511,8 @@ func test_real_shuttle_trips_keep_depth_within_zone_max_depth() -> String:
 			var step_err: String = gs_b.change_belt_depth(depth, HOST)
 			if step_err != "":
 				problems.append("Belt change_belt_depth(%d) failed: '%s'." % [depth, step_err])
+			if gs_b.depth_of(HOST) != depth:
+				problems.append("Belt depth_of=%d after change_belt_depth(%d)." % [gs_b.depth_of(HOST), depth])
 			_check_depth_bound(gs_b, Shuttle.BELT, b_max, "at depth %d" % depth, problems)
 			if depth == BeltHazards.STATION_DEPTH:
 				var rep_err: String = gs_b.repair_lift(HOST)
@@ -534,6 +541,8 @@ func test_real_shuttle_trips_keep_depth_within_zone_max_depth() -> String:
 			var step_err: String = gs_m.report_place(Shuttle.OUTER_MOONS, depth, HOST)
 			if step_err != "":
 				problems.append("Outer Moons report_place(%d) failed: '%s'." % [depth, step_err])
+			if gs_m.depth_of(HOST) != depth:
+				problems.append("Outer Moons depth_of=%d after report_place(%d)." % [gs_m.depth_of(HOST), depth])
 			_check_depth_bound(gs_m, Shuttle.OUTER_MOONS, m_max, "at depth %d" % depth, problems)
 			if depth == MoonDepth.LIFT_DEPTH:
 				var rep_err: String = gs_m.repair_lift(HOST)
