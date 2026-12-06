@@ -160,7 +160,8 @@ func _enter_shuttle_zone_to_max(gs: GameStateScript, zone: String, max_depth: in
 		var kept: Dictionary = {}
 		for index: int in range(0, 400):
 			var candidate: Dictionary = { HOST: { max_depth: index } }
-			if not BeltHazards.prune_judged(candidate, day_index).is_empty():
+			var pruned: Dictionary = BeltHazards.prune_judged(candidate, day_index)
+			if (pruned.get(HOST, {}) as Dictionary).has(max_depth):
 				kept = candidate
 				break
 		if kept.is_empty():
@@ -214,8 +215,21 @@ func _has_lift_depth(zone: String, max_depth: int) -> bool:
 	return false
 
 
-## Fields that must be non-empty before the save, or the comparison proves nothing.
-func _empty_field(gs: GameStateScript, zone: String, max_depth: int) -> String:
+## A field name that GameState does not have (renamed or misspelt), or "".
+func _missing_field(gs: GameStateScript, fields: Array[String]) -> String:
+	for f: String in fields:
+		if not f in gs:
+			return f
+	return ""
+
+
+func _is_empty_value(v: Variant) -> bool:
+	return (v is Dictionary and (v as Dictionary).is_empty()) or (v is Array and (v as Array).is_empty())
+
+
+## Fields that must be non-empty AND different from a fresh state before the save, or the
+## comparison proves nothing. Returns a problem text, or "".
+func _setup_problem(gs: GameStateScript, zone: String, max_depth: int, expected: Dictionary) -> String:
 	var must: Array[String] = ["action_counts"]
 	if zone in ROVER_ZONES:
 		must.append_array(["finds_taken", "deepest_depth", "rover_transforms", "zones_unlocked"])
@@ -226,17 +240,29 @@ func _empty_field(gs: GameStateScript, zone: String, max_depth: int) -> String:
 	elif zone == MoonDepth.ZONE:
 		must.append_array(["moon_finds_taken", "shuttle_trips"])
 	elif zone == AquiferDepth.ZONE:
-		must.append_array(["pools_drained", "valves_shut", "packs_wet"])
+		must.append_array(["pools_drained", "valves_shut", "packs_wet", "pump_owned"])
 	elif zone == MineDepth.ZONE:
-		must.append("rooms_shored")
+		must.append_array(["rooms_shored", "mine_props", "mine_gate_open"])
 	elif zone == OlympusDepth.ZONE:
 		must.append("olympus_markers")
+	return _unset_field(gs, must, expected)
+
+
+func _unset_field(gs: GameStateScript, must: Array[String], expected: Dictionary) -> String:
+	var missing: String = _missing_field(gs, must)
+	if missing != "":
+		return "no such field '%s' on GameState" % missing
+	var fresh: GameStateScript = _fresh_state()
+	var out: String = ""
 	for f: String in must:
-		if (gs.get(f) as Variant) is Dictionary and (gs.get(f) as Dictionary).is_empty():
-			return f
-		if (gs.get(f) as Variant) is Array and (gs.get(f) as Array).is_empty():
-			return f
-	return ""
+		if _is_empty_value(gs.get(f)):
+			out = "'%s' is empty before saving, so its round trip proves nothing" % f
+		elif expected.has(f) and expected[f] == fresh.get(f):
+			out = "'%s' equals a fresh state's value before saving, so its round trip proves nothing" % f
+		if out != "":
+			break
+	fresh.free()
+	return out
 
 
 func _verify_zone_round_trip(zone: String) -> String:
@@ -263,16 +289,22 @@ func _check_round_trip(gs: GameStateScript, zone: String, max_depth: int, day: i
 		return "%s: before saving, player is at (%s, %d), expected (%s, %d)" % [zone, gs.place_of(HOST), gs.depth_of(HOST), zone, max_depth]
 	if zone in ROVER_ZONES and (gs.rover_zone != zone or gs.rover_depth != max_depth):
 		return "%s: before saving, rover is at (%s, %d)" % [zone, gs.rover_zone, gs.rover_depth]
-	var empty: String = _empty_field(gs, zone, max_depth)
-	if empty != "":
-		return "%s: '%s' is empty before saving, so its round trip proves nothing" % [zone, empty]
 	var fields: Array[String] = COMMON_FIELDS.duplicate()
 	fields.append_array(_extra_fields(zone))
+	var missing: String = _missing_field(gs, fields)
+	if missing != "":
+		return "%s: no such field '%s' on GameState" % [zone, missing]
 	var expected: Dictionary = _snapshot_fields(gs, fields)
+	var debris_index: int = -1
 	if zone == BeltDepth.ZONE:
 		expected["_debris_judged"] = BeltHazards.prune_judged(expected["_debris_judged"], day)
-		if (expected["_debris_judged"] as Dictionary).is_empty():
-			return "%s: the debris pass would be pruned on save" % zone
+		var inner: Dictionary = (expected["_debris_judged"] as Dictionary).get(HOST, {}) as Dictionary
+		if not inner.has(max_depth):
+			return "%s: the debris pass at depth %d would be pruned on save" % [zone, max_depth]
+		debris_index = int(inner[max_depth])
+	var setup_problem: String = _setup_problem(gs, zone, max_depth, expected)
+	if setup_problem != "":
+		return "%s: %s" % [zone, setup_problem]
 	# Save through the same serialization SaveGame uses (var_to_bytes, no JSON).
 	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var back: GameStateScript = _fresh_state()
@@ -289,6 +321,8 @@ func _check_round_trip(gs: GameStateScript, zone: String, max_depth: int, day: i
 		err = "%s: deepest_depth expected %d, got %s" % [zone, max_depth, str(back.deepest_depth.get(zone, 0))]
 	elif ZoneDepth.taken_today(back.finds_taken, zone, day).is_empty() and zone in ROVER_ZONES:
 		err = "%s: no find taken today after load" % zone
+	elif zone == BeltDepth.ZONE and int(((back._debris_judged.get(HOST, {}) as Dictionary).get(max_depth, -2))) != debris_index:
+		err = "%s: debris pass index %d at depth %d did not survive the load" % [zone, debris_index, max_depth]
 	else:
 		for f: String in fields:
 			if back.get(f) != expected[f]:
@@ -351,10 +385,29 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				if open_err != "":
 					gs.free()
 					return "%s: open_deimos_crate failed: %s" % [zone, open_err]
-			var want_place: String = gs.place_of(HOST)
-			var want_depth: int = gs.depth_of(HOST)
-			var fields: Array[String] = ["shuttle_trips", "action_counts", "zones_unlocked", "phobos_finds_taken", "deimos_crates_opened"]
-			var expected: Dictionary = _snapshot_fields(gs, fields)
+			# Pre-save checks come before the save, so a setup failure is reported as one.
+			var deck_flags: Dictionary = gs._on_phobos_deck if zone == PhobosDepth.ZONE else gs._on_deimos_deck
+			var fields: Array[String] = COMMON_FIELDS.duplicate()
+			fields.append_array(["shuttle_trips", "phobos_finds_taken", "deimos_crates_opened"])
+			var pre_err: String = ""
+			var missing: String = _missing_field(gs, fields)
+			var must: Array[String] = ["shuttle_trips", "action_counts", "phobos_finds_taken" if zone == PhobosDepth.ZONE else "deimos_crates_opened"]
+			var expected: Dictionary = {}
+			if missing != "":
+				pre_err = "%s: no such field '%s' on GameState" % [zone, missing]
+			else:
+				expected = _snapshot_fields(gs, fields)
+			if pre_err == "" and (gs.place_of(HOST) != zone or gs.depth_of(HOST) != 0):
+				pre_err = "%s: before saving, player is at (%s, %d)" % [zone, gs.place_of(HOST), gs.depth_of(HOST)]
+			if pre_err == "" and not bool(deck_flags.get(HOST, false)):
+				pre_err = "%s: before saving, the player is not on the deep deck (deck presence flag unset)" % zone
+			if pre_err == "":
+				var unset: String = _unset_field(gs, must, expected)
+				if unset != "":
+					pre_err = "%s: %s" % [zone, unset]
+			if pre_err != "":
+				gs.free()
+				return pre_err
 			var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 			var back: GameStateScript = _fresh_state()
 			var problem: String = back.farm_dict_problem(saved)
@@ -364,14 +417,8 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				return "%s: farm_dict_problem failed: %s" % [zone, problem]
 			back.put_farm(saved)
 			var err: String = ""
-			if want_place != zone or want_depth != 0:
-				err = "%s: before saving, player is at (%s, %d)" % [zone, want_place, want_depth]
-			elif back.place_of(HOST) != ZonePresence.DEFAULT_PLACE or back.depth_of(HOST) != 0:
+			if back.place_of(HOST) != ZonePresence.DEFAULT_PLACE or back.depth_of(HOST) != 0:
 				err = "%s: loaded player at (%s, %d), expected the farm hub" % [zone, back.place_of(HOST), back.depth_of(HOST)]
-			elif zone == PhobosDepth.ZONE and (expected["phobos_finds_taken"] as Dictionary).is_empty():
-				err = "%s: phobos_finds_taken empty before save" % zone
-			elif zone == DeimosDepth.ZONE and (expected["deimos_crates_opened"] as Dictionary).is_empty():
-				err = "%s: deimos_crates_opened empty before save" % zone
 			else:
 				for f: String in fields:
 					if back.get(f) != expected[f]:
