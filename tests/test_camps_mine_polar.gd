@@ -305,7 +305,7 @@ func test_polar_has_no_cold_refusal_night_keys_are_distinct_and_campers_wake_war
 		gs.cold_since[HOST] = long_ago
 		gs.cold_since[GUEST] = long_ago
 		gs._campers[HOST] = true
-		gs._warm_ice_campers()
+		gs._warm_cold_campers()
 		var warmed: bool = float(gs.cold_since[HOST]) > long_ago
 		if warmed != (zone != MINE):
 			problems.append("%s: a camper wakes warm is %s" % [zone, warmed])
