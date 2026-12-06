@@ -1,7 +1,7 @@
 class_name IceCaves
 extends "res://scripts/basalt_tunnels.gd"
 ## The Polar Ice Caves' scene (zones step 15): the Lava Tubes' scene with the caves' hub (the
-## way down, a notice board, the heater crate, pale ice walls) and its one depth (rooms and
+## way down, a notice board, the heater crate, pale ice walls) and its depths (rooms and
 ## finds, no rockfalls). Built in code from primitives (IceLook); the rules are IceDepth's and
 ## the host's. The cold is GameState's (`cold_since`); this scene only tells it on the HUD.
 ## A look [PLACEHOLDER]: no art yet.
@@ -36,7 +36,7 @@ func _build_zone() -> void:
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		if IceDepth.has_way_down(_built_depth):
-			_depth_props.build_hatch(_built_depth)  # the trunk's hatch down to depth 2 (lab-gated)
+			_depth_props.build_hatch(_built_depth)
 		_build_depth_decor()
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
@@ -46,6 +46,9 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(IceDepth.ZONE))
+	if _built_depth == 0 or ZoneDepth.is_lift_depth(_built_depth):
+		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(IceDepth.ZONE, _lift_depth()))
+		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
 
 
@@ -175,15 +178,22 @@ func _process(_delta: float) -> void:
 	_watch_whiteout()
 
 
-## The way down, the crate or the sign at the hub; below, the nearest find: or {}.
+## The nearby hatch, lift, find or hub fixture, or {}.
 func _ice_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if _below:
 		if IceDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
-		return _nearest_find()
+		var found: Dictionary = _nearest_find()
+		if not found.is_empty():
+			return found
+		if ZoneDepth.is_lift_depth(_built_depth) and ZoneDepth.near_lift(at, _built_depth):
+			return _lift_target()
+		return {}
 	if IceDepth.near_hatch(at):
 		return { "kind": HATCH, "id": "" }
+	if ZoneDepth.near_lift(at, 0):
+		return _lift_target()
 	if IceDepth.near_crate(at):
 		return { "kind": CRATE, "id": "" }
 	if IceDepth.near_sign(at):
@@ -191,6 +201,22 @@ func _ice_near() -> Dictionary:
 	if IceDepth.near_pod(at):
 		return { "kind": POD, "id": "" }
 	return _camp_near()
+
+
+func _lift_target() -> Dictionary:
+	return { "kind": LIFT, "id": "repaired" if GameState.is_lift_repaired(IceDepth.ZONE, _lift_depth()) else "broken" }
+
+
+## What shuts the lift: only the ride down from the hub is gated, the way up never is.
+func _lift_gate() -> String:
+	if _built_depth != 0:
+		return ""
+	return GameState.ice_depth_problem(ZoneDepth.LIFT_EVERY)
+
+
+func _lift_prompt() -> String:
+	var shut: String = _lift_gate()
+	return super._lift_prompt() if shut == "" else "LIFT: " + shut
 
 
 ## The HUD has no status line, so the cold is told in the log: when the player comes in, every
@@ -216,8 +242,10 @@ func _tell_hub() -> void:
 	_told_hub = key
 	match _hub_near.get("kind", ""):
 		HATCH:
-			var shut: String = GameState.ice_deep_problem() if _below else ""
+			var shut: String = GameState.ice_depth_problem(_built_depth + 1)
 			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
+		LIFT:
+			_hud.push_log(_lift_prompt())
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		CRATE:
@@ -233,6 +261,10 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		HATCH:
+			return VERB_DOWN if GameState.ice_depth_problem(_built_depth + 1) == "" else ""
+		LIFT:
+			return super._hub_verb(target) if _lift_gate() == "" else ""
 		CRATE:
 			return "Buy a heater"
 		POD:

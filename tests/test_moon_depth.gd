@@ -255,8 +255,8 @@ func test_cleats_stop_the_slide_on_slick_ice() -> String:
 
 
 func test_the_protocol_is_69_and_the_command_is_listed() -> String:
-	if SessionScript.PROTOCOL != 91:
-		return "Expected CoopSession.PROTOCOL == 91, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 92:
+		return "Expected CoopSession.PROTOCOL == 92, got %d." % SessionScript.PROTOCOL
 	if not &"take_moon_find" in FarmCommands.ACTIONS or not &"take_moon_find" in FarmCommands.ON_A_MOON:
 		return "take_moon_find must be a farm command allowed on a moon."
 	return ""

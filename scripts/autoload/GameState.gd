@@ -6022,6 +6022,16 @@ func ice_deep_problem() -> String:
 	return "The way below depth %d is shut. %s" % [IceDepth.DEEP_DEPTH - 1, level]
 
 
+## The lab gate covers the caverns, and the last floor also needs the lift [PLACEHOLDER].
+func ice_depth_problem(depth: int) -> String:
+	if depth < IceDepth.DEEP_DEPTH:
+		return ""
+	var reason: String = ice_deep_problem()
+	if reason == "" and ZoneDepth.is_deep(depth) and not is_lift_repaired(IceDepth.ZONE, ZoneDepth.LIFT_EVERY):
+		return "The lift at depth %d must be repaired to open the way down." % ZoneDepth.LIFT_EVERY
+	return reason
+
+
 ## Host: sends one held ice core on the OIRM drop pod (or by courier when no pod is
 ## on the pad). `player_id` comes from the connection (FarmCommands), never the
 ## payload. Follows send_to_oirm's account gate, pod/courier timing and refusal lines.
@@ -6837,14 +6847,13 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 	if target_depth < 0 or target_depth > ZoneDepth.max_depth_of(rover_zone) or absi(target_depth - rover_depth) != 1:
 		return "There is no way there from here."
 	var going_down: bool = target_depth > rover_depth
-	if ZoneDepth.is_deep(target_depth):  # down into the deep depths or between them, in either zone
+	if ice:
+		if going_down:  # the way up is never gated
+			reason = ice_depth_problem(target_depth)
+	elif ZoneDepth.is_deep(target_depth):
 		reason = deep_problem(rover_zone)
-		if reason != "":
-			return reason
-	if ice and going_down and target_depth >= IceDepth.DEEP_DEPTH:  # the hatch to depth 2 opens at the lab gate
-		reason = ice_deep_problem()
-		if reason != "":
-			return reason
+	if reason != "":
+		return reason
 	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0))))))
 	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
@@ -6861,7 +6870,8 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 ## A loaded farm whose rover is below depth 3 of the Lava Tubes, the Flooded Aquifer or the
 ## Colony Mine while the way there is shut (an old or edited save: the lab level is low, the
 ## pump is gone, or the lift at depth 3 is broken) has it back up at depth 3's start: it loads, but the deep
-## floors stay out of reach until the gate is met [PLACEHOLDER].
+## floors stay out of reach until the gate is met [PLACEHOLDER]. A shut Ice Caves lab gate
+## holds the rover at depth 1.
 func _hold_deep_rover() -> void:
 	if rover_zone == IceDepth.ZONE and rover_depth >= IceDepth.DEEP_DEPTH and ice_deep_problem() != "":
 		rover_depth = IceDepth.DEEP_DEPTH - 1  # the Ice Caves' depth 2 is behind its own gate
@@ -6884,6 +6894,8 @@ func deep_problem(zone: String) -> String:
 		return aquifer_deep_problem()
 	if zone == MineDepth.ZONE:
 		return mine_deep_problem()
+	if zone == IceDepth.ZONE:
+		return ice_depth_problem(ZoneDepth.FIRST_DEEP)
 	return ""
 
 
@@ -7003,16 +7015,18 @@ func repair_lift(player_id: String = "") -> String:
 	if player_id != "" and place_of(player_id) == MoonDepth.ZONE:
 		return _repair_moon_lift(player_id)  # the moons' lift is at depth 3
 	var depth: int = depth_of(player_id) if player_id != "" else rover_depth
-	var zone: String = rover_zone if rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE] else TUNNELS_ZONE
+	var zone: String = rover_zone if rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE] else TUNNELS_ZONE
 	if player_id != "" and place_of(player_id) != zone:
 		if zone == MineDepth.ZONE:
 			return "The lift is below the Colony Mine."
+		if zone == IceDepth.ZONE:
+			return "The lift is below the Ice Caves."
 		return "The lift is below the Lava Tubes." if zone == TUNNELS_ZONE else "The lift is below the Flooded Aquifer."
 	if not ZoneDepth.is_lift_depth(depth) or rover_zone != zone or rover_depth != depth:
 		return "There is no lift to repair here."
 	if is_lift_repaired(zone, depth):
 		return "The lift is repaired already."
-	var reason: String = deep_problem(zone) if ZoneDepth.is_deep(depth) else ""
+	var reason: String = ice_depth_problem(depth) if zone == IceDepth.ZONE else (deep_problem(zone) if ZoneDepth.is_deep(depth) else "")
 	if reason != "":
 		return reason
 	reason = _rover_reach_problem(ZoneDepth.lift_position(depth), zone)
@@ -7042,8 +7056,12 @@ func use_lift(target_depth: int, player_id: String = "") -> String:
 	var reason: String = _rover_trip_problem(player_id)
 	if reason != "":
 		return reason
-	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE]:
+	if not rover_zone in [TUNNELS_ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]:
 		return "There is no lift here."
+	if rover_zone == IceDepth.ZONE and rover_depth == 0:  # the way down is gated; the way up never is
+		reason = ice_depth_problem(ZoneDepth.LIFT_EVERY)
+		if reason != "":
+			return reason
 	var target: int = 0
 	if rover_depth == 0:
 		target = repaired_lift_depth(rover_zone)
@@ -9019,8 +9037,8 @@ func take_find(find_id: String, layout_day: int, player_id: String = "") -> Stri
 		reason = "Finds lie where the rover is."
 	if reason == "" and (zone == ZoneDepth.ZONE or aquifer or mine) and ZoneDepth.is_deep(rover_depth):
 		reason = deep_problem(zone)  # the deep floors pay only once the way there is open
-	if reason == "" and ice and rover_depth >= IceDepth.DEEP_DEPTH:
-		reason = ice_deep_problem()  # so does the Ice Caves' depth 2
+	if reason == "" and ice:
+		reason = ice_depth_problem(rover_depth)
 	if reason == "":
 		reason = ZoneDepth.take_problem(find_id, today.get("finds", []), taken, place_of(player_id), depth_of(player_id), zone)
 	if reason == "" and mine:

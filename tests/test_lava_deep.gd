@@ -99,8 +99,8 @@ func test_depth_three_has_a_hatch_now_and_six_is_the_last() -> String:
 		problems.append("The deepest is not 6.")
 	if not ZoneDepth.has_way_down(3) or ZoneDepth.has_way_down(6) or not ZoneDepth.is_lift_depth(6):
 		problems.append("The hatches or the lift are on the wrong depths.")
-	if ZonePresence.place_problem("ice_caves", 4) == "":
-		problems.append("Another zone got deeper.")
+	if ZonePresence.place_problem("ice_caves", 6) == "":
+		problems.append("The Ice Caves accepted the Lava Tubes' deepest floor.")
 	return "\n".join(problems)
 
 
@@ -351,8 +351,8 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 	var old: GameStateScript = _state(1, false)
 	if old.farm_from_dict(data) != "" or old.is_lift_repaired("lava_tubes", 6) or old.lava_deep_problem() == "":
 		problems.append("An old save was refused or let in below depth 3.")
-	if CoopSession.PROTOCOL != 91:
-		problems.append("The protocol is %d, not 91." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 92:
+		problems.append("The protocol is %d, not 92." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()
@@ -363,7 +363,7 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 
 func test_each_zone_has_its_own_most_depth_and_the_moons_have_none() -> String:
 	var problems: Array[String] = []
-	var limits: Dictionary = {"lava_tubes": 6, "flooded_aquifer": 6, "colony_mine": 6, "ice_caves": 2, "phobos": 0, "deimos": 0}
+	var limits: Dictionary = {"lava_tubes": 6, "flooded_aquifer": 6, "colony_mine": 6, "ice_caves": 4, "phobos": 0, "deimos": 0}
 	for zone: String in limits:
 		var most: int = limits[zone]
 		if ZoneDepth.max_depth_of(zone) != most:
@@ -374,16 +374,17 @@ func test_each_zone_has_its_own_most_depth_and_the_moons_have_none() -> String:
 			problems.append("%s: its own deepest is refused." % zone)
 		if ZoneDepth.deepest_problem({zone: most + 1}) == "":
 			problems.append("%s: a deepest past its most was let in." % zone)
-	# Finds: depth 4's and 6's ids belong to the Lava Tubes alone.
+	# Finds are accepted only up to each zone's own maximum depth.
 	if ZoneDepth.taken_problem({"lava_tubes": {"day": 1, "ids": ["d6_f0"]}}) != "":
 		problems.append("The Lava Tubes' depth 6 find was refused.")
 	if ZoneDepth.taken_problem({"flooded_aquifer": {"day": 1, "ids": ["d6_f0"]}}) != "":
 		problems.append("The Aquifer's depth 6 find was refused.")
 	if ZoneDepth.taken_problem({"flooded_aquifer": {"day": 1, "ids": ["d7_f0"]}}) == "":
 		problems.append("The Aquifer took a find id from depth 7.")
-	for zone: String in ["ice_caves"]:
-		if ZoneDepth.taken_problem({zone: {"day": 1, "ids": ["d4_f0"]}}) == "":
-			problems.append("%s took a find id from depth 4." % zone)
+	if ZoneDepth.taken_problem({"ice_caves": {"day": 1, "ids": ["d4_f0"]}}) != "":
+		problems.append("The Ice Caves' depth 4 find was refused.")
+	if ZoneDepth.taken_problem({"ice_caves": {"day": 1, "ids": ["d5_f0"]}}) == "":
+		problems.append("The Ice Caves took a find id from depth 5.")
 	# Lifts: 6 needs 3, in either order; no lift is deeper than the zone.
 	if ZoneDepth.lifts_problem({"lava_tubes": [6]}) == "":
 		problems.append("A lift at 6 with no lift at 3 was let in.")

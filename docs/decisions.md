@@ -2,6 +2,11 @@
 
 Short log of calls that shape code and data. Newest first.
 
+
+## 2026-12-05 · Ice Caves depths 3 and 4 and the lift (slice 120)
+
+Ryan chose four Ice Caves depths [PLACEHOLDER] and a lift. The existing lab level 35 gate [PLACEHOLDER] still governs depths 2 through 4. The shared lift repair at depth 3 costs 100 CR and 2 crystal ore once [PLACEHOLDER], gives free travel both ways, and opens depth 4 [ASSUMPTION]. Cavern credits scale by 25% of the depth-2 reward per level, and minerals add one crystal ore per level [PLACEHOLDER]. The lift and depth records use the existing save fields. Co-op protocol is 92.
+
 ## 2026-12-05 — Feel: depth way-up beacon (slice 117)
 
 - WAY UP pads from depth 2 down in the Lava Tubes, Colony Mine, Flooded Aquifer, Olympus Caves and Valles Marineris get a visual-only teal beacon post. The lamp uses emission only (2.8× [PLACEHOLDER]) with no light nodes. The post is offset from the pad centre by 1.15 m in X and 1.0 m in Z, with its base 0.04 m up on the slab [PLACEHOLDER].

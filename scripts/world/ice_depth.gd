@@ -1,7 +1,7 @@
 class_name IceDepth
 extends RefCounted
-## The Polar Ice Caves (docs/design/zones.md section 13, build step 15): the hub, depth 1 and
-## the cold. Laid out from the same integer hash as the other zones (ZoneDepth.stream) on the
+## The Polar Ice Caves (docs/design/zones.md section 13, build steps 15 and 16): the hub,
+## four depths, a lift and the cold. Laid out from the same hash (ZoneDepth.stream) on the
 ## same 24 by 22 grid of 3 m cells, so the tunnels scene, the rover's hold and the host's checks
 ## work unchanged. Pure rules and words; the props are the scene's, the cold stamps are
 ## GameState's (`cold_since`, saved and synced). Every number and name here is a [PLACEHOLDER].
@@ -12,12 +12,11 @@ extends RefCounted
 ## wear on a rover driven in the caves is multiplied by DRIFT_MULTIPLIER. Nothing else changes.
 ## A heater cartridge (the hub crate, credits) resets it; leaving the caves pauses it
 ## (back within the grace it resumes; later, after a rescue or on a new day it starts from 0).
-## Slick ice and white-out are IceSlick. Depth 2 is the deep-cores depth (build step 16). Not built here (later PRs): the lift, depth 3 and below.
+## Slick ice and white-out are IceSlick. The deep caverns start at depth 2 (build step 16).
 
 const ZONE: String = "ice_caves"
-## Two depths below the hub (build step 16): depth 1, and depth 2 behind the deep-cores gate.
-## No lift.
-const MAX_DEPTH: int = 2
+## Four depths below the hub [PLACEHOLDER]. The lift at depth 3 also opens depth 4.
+const MAX_DEPTH: int = 4
 ## The deep depth, and the lab gate (data/skills.json `lab_gates`, level 35) that shuts the hatch
 ## down to it.
 const DEEP_DEPTH: int = 2
@@ -60,7 +59,7 @@ const REWARDS: Dictionary = {
 }
 const NAMES: Dictionary = { "core": "an ice core", "mineral": "a mineral", "probe": "a frozen probe",
 		"deep_core": "a deep ice core" }
-## Depth 2: the rooms sit a column nearer the edge, and the finds are mostly deep cores [PLACEHOLDER].
+## Depth 2 onward: the rooms sit a column nearer the edge, and the finds are mostly deep cores [PLACEHOLDER].
 const DEEP_ROOMS: Array[Rect2i] = [Rect2i(1, 9, 7, 5), Rect2i(16, 9, 7, 5), Rect2i(9, 2, 6, 5)]
 const DEEP_KINDS: Array[String] = ["deep_core", "deep_core", "deep_core", "mineral", "probe"]
 ## What a deep core pays when the pack can't hold another (a deep core is worth keeping for the
@@ -70,6 +69,10 @@ const DEEP_REWARDS: Dictionary = {
 	"mineral": { "crystal_ore": 2, "credits": 12 },
 	"probe": { "credits": 48 },
 }
+
+## Reward growth per level below the first deep cavern [PLACEHOLDER].
+const DEEP_CREDIT_RATE: float = 0.25
+const DEEP_ORE_PER_LEVEL: int = 1
 
 
 # --- The hub --------------------------------------------------------------------
@@ -144,7 +147,7 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	# The passages join the west and east rooms to the trunk; the hash moves each a row.
 	var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
 	var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-	# Depth 2's fallback passages run from the room edges, so each is a longer walk.
+	# The deep fallback passages run from the room edges, so each is a longer walk.
 	if deep:
 		_carve(cells, Rect2i(7, west_y, 6, 2))
 		_carve(cells, Rect2i(11, east_y, 6, 2))
@@ -154,8 +157,10 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	var grid: PackedStringArray = _join(cells)
 	var rooms: Array[Rect2i] = room_set.duplicate()
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
-	# The trunk's hatch (the way down from depth 1) is kept clear of finds.
-	if has_way_down(depth):
+	# Keep the trunk hatch clear, with the original reservation on the first two floors.
+	if ZoneDepth.is_lift_depth(depth):
+		used.append_array(ZoneDepth._kept_clear(depth))
+	elif has_way_down(depth):
 		used.append(ZoneDepth.HATCH_CELL)
 	var finds: Array = []
 	if deep:
@@ -163,16 +168,25 @@ static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 		_carve_caverns(cavern_cells, base)
 		var caverns: PackedStringArray = _join(cavern_cells)
 		var cavern_finds: Array = _finds(base, caverns, rooms, used, depth)
-		if _caverns_connected(caverns, used, cavern_finds):
+		var required_floor: Array[Vector2i] = used.duplicate()
+		if depth == DEEP_DEPTH:
+			# Accept the original cavern and finds even if a column covers the new hatch.
+			required_floor.erase(ZoneDepth.HATCH_CELL)
+		if _caverns_connected(caverns, required_floor, cavern_finds):
 			grid = caverns
 			finds = cavern_finds
 	if finds.is_empty():
 		finds = _finds(base, grid, rooms, used, depth)
+	if depth == DEEP_DEPTH:
+		var hatch: Vector2i = ZoneDepth.HATCH_CELL
+		var row: String = grid[hatch.y]
+		if row[hatch.x] == "#":
+			grid[hatch.y] = row.substr(0, hatch.x) + "." + row.substr(hatch.x + 1)
 	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
 			"finds": finds }
 
 
-## Broad overlapping caverns for depth 2 with a handful of single-cell rock columns [PLACEHOLDER].
+## Broad overlapping caverns with a handful of single-cell rock columns [PLACEHOLDER].
 static func _carve_caverns(cells: Array, base: int) -> void:
 	for room: Rect2i in DEEP_ROOMS:
 		_carve(cells, room)
@@ -190,6 +204,7 @@ static func _carve_caverns(cells: Array, base: int) -> void:
 	_carve(cells, Rect2i(north_x, 2, north_w, 5))
 	var south_x: int = 5 + ZoneDepth.draw(base, 36, 3)
 	_carve(cells, Rect2i(south_x, 14, 12, 4))
+	# The landing contains the lift and its approach, and stays floor in both carves.
 	var keep_floor: Array[Vector2i] = []
 	for room: Rect2i in DEEP_ROOMS:
 		keep_floor.append(room.get_center())
@@ -292,12 +307,18 @@ static func find_count() -> int:
 ## What a find pays: { "crystal_ore": n, "credits": n }, only what it has.
 static func reward(kind: String, depth: int = 1) -> Dictionary:
 	var table: Dictionary = DEEP_REWARDS if depth >= DEEP_DEPTH else REWARDS
-	return (table.get(kind, REWARDS.get(kind, {})) as Dictionary).duplicate()
+	var pay: Dictionary = (table.get(kind, REWARDS.get(kind, {})) as Dictionary).duplicate()
+	var levels: int = maxi(depth - DEEP_DEPTH, 0)
+	if pay.has("credits"):
+		pay["credits"] = roundi(int(pay["credits"]) * (1.0 + DEEP_CREDIT_RATE * levels))
+	if pay.has("crystal_ore"):
+		pay["crystal_ore"] = int(pay["crystal_ore"]) + DEEP_ORE_PER_LEVEL * levels
+	return pay
 
 
-## Whether depth `depth` has a hatch down (only depth 1 does; the hub keeps its own).
+## Whether this floor has a hatch down.
 static func has_way_down(depth: int) -> bool:
-	return depth == 1 and depth < MAX_DEPTH
+	return depth < MAX_DEPTH
 
 
 static func reward_text(kind: String, depth: int = 1) -> String:
