@@ -138,8 +138,8 @@ func test_protocol_gates_and_guest_spoof_refused() -> String:
 
 
 func _check_gates(gs: GameStateScript) -> String:
-	if CoopSession.PROTOCOL != 94:
-		return "Expected CoopSession.PROTOCOL == 94, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 95:
+		return "Expected CoopSession.PROTOCOL == 95, got %d." % CoopSession.PROTOCOL
 	if not (&"ask_master_audit" in FarmCommands.ACTIONS):
 		return "ask_master_audit must be registered in FarmCommands.ACTIONS."
 	if gs.lab_gate_level("master_audit") != 52:
@@ -359,6 +359,9 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 		return "intrinsic_silk must be offered at lab 56 after master_audit_passed."
 	var credits_before: int = gs.credits
 	var xp_before: int = gs.lab_xp
+	# MASA's Audit Eve (2 traceable calibrations, 100 CR, 0 XP) may finish
+	# from the same calibrations below; its payout is not intrinsic_silk's.
+	var masa_eve_done_before: bool = QuestEngine.is_done(gs, "masa_audit_eve")
 	# Step (a): seat a whole Orbital Silk-Spinner spool in relay dish.
 	gs.relay_slotted = true
 	gs.slotted_spool_species = SILK_SPINNER
@@ -389,6 +392,8 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 	gs.update_quests(none, false)
 	if not QuestEngine.is_done(gs, "intrinsic_silk") or not gs.intrinsic_standard:
 		return "5th valid calibration must complete intrinsic_silk and set intrinsic_standard."
+	if not masa_eve_done_before and QuestEngine.is_done(gs, "masa_audit_eve"):
+		credits_before += 100
 	if gs.credits != credits_before + 800 or gs.lab_xp != xp_before + 2000:
 		return "Expected +800 CR and +2000 lab XP, got +%d CR / +%d XP." % [gs.credits - credits_before, gs.lab_xp - xp_before]
 	# Second update must not pay twice.

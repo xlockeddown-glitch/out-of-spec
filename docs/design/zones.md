@@ -356,7 +356,7 @@ Ryan chose all three: far Mars sites, the asteroid belt and the outer moons (dec
 
 | Area | Lab level band | One-line idea | Hazard flavor | Find flavor |
 |---|---|---|---|---|
-| **Valles Marineris** | 50 to 62 | A canyon system; layered rock on both walls | Wind, long drives, thin air | Old sediment samples, layered rock |
+| **Valles Marineris** | 50 to 62 | A canyon system; layered rock on both walls | Wind, long drives, thin air | Old sediment samples, layered rock. Built, slice 30 (hub and depths 1-2), depths 3-4, slice 122 |
 | **Olympus Mons caves** | 55 to 70 | Lava tubes at a larger scale, a cousin of the Lava Tubes | Heat, scale, getting lost | Mineral veins, big skylights |
 | **Polar caps** | 60 to 72 | The cap itself: spiral troughs, layered ice | Cold, white-out | Ice cores of old climate. Built, slice 44 (hub and depth 1), depths 2-3, slice 121 |
 | **Asteroid belt** | 70 to 85 | A mining outpost between rocks; a different calibration problem (almost no gravity) | Drift in the real sense, vacuum, debris | Metal samples, a spider farm in a tin can [ASSUMPTION] |
