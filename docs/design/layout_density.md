@@ -1,6 +1,6 @@
 # Layout and density: how full each place is (design proposal)
 
-Status: **design approved 2026-12-04 (§7); steps 1 to 8 of §8 built (slices 71 to 117, last merged #390, PROTOCOL 91).** What each slice built is noted in §8. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
+Status: **design approved 2026-12-04 (§7); steps 1 to 8 of §8 built (slices 71 to 117, through #390; PROTOCOL now 92).** What each slice built is noted in §8. Every number below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Ryan, 2026-11-27: "Do we have map organization and filling out planned? Some parts should be cluttered, some more open, etc. Just depends on the biome/area."
 
