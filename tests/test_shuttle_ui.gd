@@ -24,7 +24,10 @@ func _globals() -> Dictionary:
 		"trips": GameState.shuttle_trips.duplicate(true),
 		"clock": GameClock.elapsed_days,
 		"quests": GameState.player_quest_state.duplicate(true),
+		"seed": GameState.world_seed,
+		"rng_state": GameState.rng.state,
 	}
+	GameState.set_world_seed(616161)
 	GameState.credits = 5000
 	GameState.shuttle_licensed = true
 	GameState.lab_xp = GameState.xp_for_level(20)
@@ -47,6 +50,8 @@ func _put_back(held: Dictionary) -> void:
 	GameState.shuttle_trips = held["trips"]
 	GameClock.elapsed_days = float(held["clock"])
 	GameState.player_quest_state = held["quests"]
+	GameState.set_world_seed(int(held["seed"]))
+	GameState.rng.state = int(held["rng_state"])
 
 
 func _open_haul_day(place: String) -> float:

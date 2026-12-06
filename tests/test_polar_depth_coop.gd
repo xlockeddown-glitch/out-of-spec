@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## change_depth, airlock/presence gates, depth-3 skip prevention, and take_find
 ## with save/load round-trip.
 
+const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -13,42 +15,96 @@ const REACH_TEXT: String = "The rover is too far from that."
 const NOT_WITH_ROVER_TEXT: String = "Only someone with the rover can take it up or down."
 const TAKEN_TEXT: String = "That has been taken already."
 
+var _syncs: Array[Node] = []
+var _hooks: Array = []  # [session, Callable] of each guest wrapper on state_received
+var _sync_events: Array = []
+
+
+## A CoopSync on `session`. A guest's copy is applied with FarmCommands.guest true only for that
+## call (as in the game), so the host half of the test never runs under the guest flag.
+func _sync(session: Node, tag: String) -> Node:
+	var sync: Node = SyncScript.new()
+	sync.start(session, session.commands.state)
+	sync.stopped.connect(func(text: String) -> void: _sync_events.append("%s stopped: %s" % [tag, text]))
+	if tag == "guest":
+		sync.farm_ready.connect(func() -> void: _sync_events.append("guest ready"))
+		if not session.state_received.is_connected(sync._on_state_received):
+			_sync_events.append("guest hook: CoopSync.start no longer connects _on_state_received to state_received")
+		else:
+			session.state_received.disconnect(sync._on_state_received)
+			var hook: Callable = func(data: Dictionary) -> void:
+				if not is_instance_valid(sync):
+					return
+				var held: bool = FarmCommands.guest
+				FarmCommands.guest = true
+				sync._on_state_received(data)
+				FarmCommands.guest = held
+			session.state_received.connect(hook)
+			_hooks.append([session, hook])
+	_syncs.append(sync)
+	return sync
+
 
 func _with_polar_coop(elapsed: float, body: Callable) -> String:
 	var held_clock: float = GameClock.elapsed_days
+	var held_speed: float = GameClock.seconds_per_day
+	var held_paused: bool = GameClock.paused
 	var held_guest: bool = FarmCommands.guest
 	var held_farm_open: bool = SaveGame.farm_open
 	var held_players: Array[String] = CoopSession.players.duplicate()
 	var held_local: String = GameState.local_player_id
+	var held_seed: int = GameState.world_seed
+	var held_rng: int = GameState.rng.state
+	_sync_events.clear()
 	GameClock.elapsed_days = elapsed
+	GameState.set_world_seed(SEED)
 	var host: Node = _host()
+	_sync(host, "host")
 	var farm: GameStateScript = host.commands.state
 	farm.build_registry()
 	farm.set_world_seed(SEED)
 	farm.local_player_id = HOST
-	var guest: Node = _guest(host)
-	# ZonePresence checks the sender against CoopSession.players (report_place).
-	CoopSession.players.assign(host.players)
-	var guest_farm: GameStateScript = GameStateScript.new()
-	guest_farm.build_registry()
-	guest_farm.set_world_seed(SEED)
-	guest_farm.local_player_id = GUEST
-	var problem: String = str(body.call(host, guest, farm, guest_farm))
-	guest_farm.free()
+	var guest: Node = _session()
+	_sync(guest, "guest")
+	guest.join(LOCAL, host.port())
+	var problem: String = ""
+	if _until(func() -> bool: return _sync_events.has("guest ready")):
+		# ZonePresence checks the sender against CoopSession.players (report_place).
+		CoopSession.players.assign(host.players)
+		var guest_farm: GameStateScript = guest.commands.state
+		if guest_farm == farm or guest_farm == GameState:
+			problem = "The guest's farm must be its own object, not the host's or the autoload."
+		elif guest_farm.rover_depth != 0:
+			problem = "Guest farm should start at rover depth 0, not %d." % guest_farm.rover_depth
+		else:
+			problem = str(body.call(host, guest, farm, guest_farm))
+		if problem == "":
+			for event: Variant in _sync_events:
+				if str(event) != "guest ready":
+					problem = "CoopSync reported: %s" % [_sync_events]
+					break
+	else:
+		problem = "Initial CoopSync loopback join failed: %s" % [_sync_events]
+	# Unhook the guest wrapper first (it belongs to this script, not the sync), then free the syncs.
+	for entry: Array in _hooks:
+		var hooked: Node = entry[0]
+		if is_instance_valid(hooked) and hooked.state_received.is_connected(entry[1]):
+			hooked.state_received.disconnect(entry[1])
+	_hooks.clear()
+	for sync: Node in _syncs:
+		sync.free()
+	_syncs.clear()
+	_sync_events.clear()
+	problem = _finish(problem)
 	GameClock.elapsed_days = held_clock
+	GameClock.seconds_per_day = held_speed
+	GameClock.paused = held_paused
 	FarmCommands.guest = held_guest
 	SaveGame.farm_open = held_farm_open
 	CoopSession.players.assign(held_players)
 	GameState.local_player_id = held_local
-	return _finish(problem)
-
-
-func _sync_guest(farm: GameStateScript, guest_farm: GameStateScript, initial: bool) -> String:
-	var held_guest: bool = FarmCommands.guest
-	FarmCommands.guest = true
-	var bytes: PackedByteArray = FarmSync.capture(farm)
-	var problem: String = FarmSync.join(bytes, guest_farm) if initial else FarmSync.update(bytes, guest_farm)
-	FarmCommands.guest = held_guest
+	GameState.set_world_seed(held_seed)
+	GameState.rng.state = held_rng
 	return problem
 
 
@@ -105,9 +161,6 @@ func _pick_finds_day() -> Dictionary:
 
 func test_change_depth_two_and_three_parity_between_host_and_guest() -> String:
 	return _with_polar_coop(5.25, func(host: Node, guest: Node, farm: GameStateScript, guest_farm: GameStateScript) -> String:
-		var join_err: String = _sync_guest(farm, guest_farm, true)
-		if join_err != "":
-			return "Initial FarmSync.join failed: %s" % join_err
 		_enter_polar(farm, 1)
 		farm.lab_xp = farm.xp_for_level(65)
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(1))
@@ -142,18 +195,16 @@ func test_change_depth_two_and_three_parity_between_host_and_guest() -> String:
 		# change_depth moves the rover only: each player's own place follows by their report_place.
 		if farm.depth_of(GUEST) != 1:
 			return "change_depth moved the guest's own place to %d." % farm.depth_of(GUEST)
-		var sync2: String = _sync_guest(farm, guest_farm, false)
-		if sync2 != "" or guest_farm.rover_depth != 2:
-			return "Guest copy did not sync depth 2: '%s' depth=%d." % [sync2, guest_farm.rover_depth]
+		if not _until(func() -> bool: return guest_farm.rover_depth == 2):
+			return "Guest copy did not sync depth 2 over loopback: depth=%d." % guest_farm.rover_depth
 
 		farm.player_places[GUEST] = [ZONE, 2]
 		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(2))
 		var g_d3: String = str(_ask_guest(guest, &"change_depth", [3]))
 		if g_d3 != "" or farm.rover_depth != 3 or int(farm.deepest_depth.get(ZONE, 0)) != 3:
 			return "Guest descent to depth 3 failed: '%s' depth=%d deepest=%s." % [g_d3, farm.rover_depth, farm.deepest_depth.get(ZONE, 0)]
-		var sync3: String = _sync_guest(farm, guest_farm, false)
-		if sync3 != "" or guest_farm.rover_depth != 3:
-			return "Guest copy did not sync depth 3: '%s' depth=%d." % [sync3, guest_farm.rover_depth]
+		if not _until(func() -> bool: return guest_farm.rover_depth == 3):
+			return "Guest copy did not sync depth 3 over loopback: depth=%d." % guest_farm.rover_depth
 
 		# Way up 3 -> 2 -> 1 is never gated by lab level, for both guest and host.
 		farm.lab_xp = farm.xp_for_level(65)
@@ -307,9 +358,6 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 	return _with_polar_coop(float(day - 1) + 0.25, func(host: Node, guest: Node, farm: GameStateScript, guest_farm: GameStateScript) -> String:
 		if GameClock.get_day_index() != day:
 			return "Clock is on day %d, expected %d." % [GameClock.get_day_index(), day]
-		var join_err: String = _sync_guest(farm, guest_farm, true)
-		if join_err != "":
-			return "Initial FarmSync.join failed: %s" % join_err
 		farm.lab_xp = farm.xp_for_level(66)
 
 		# --- Depth 2: guest takes a non-core find; host cannot double-take ---
@@ -367,12 +415,9 @@ func test_take_find_at_depths_two_and_three_coop_credit_no_double_take_and_save_
 		if g_double3 != TAKEN_TEXT or farm.credits - cr1 != int(pay_d3.get("credits", 0)) or farm.crystal_ore - ore1 != int(pay_d3.get("crystal_ore", 0)):
 			return "Guest double-take of host's depth 3 find got '%s' (want '%s')." % [g_double3, TAKEN_TEXT]
 
-		# Sync check on guest_farm.
-		var sync_err: String = _sync_guest(farm, guest_farm, false)
-		if sync_err != "":
-			return "FarmSync.update failed: %s" % sync_err
+		# Loopback sync check on guest_farm, polled: the last command may have been a refusal.
 		for expected_id: String in [id_d2, core_id_d3, noncore_id_d3]:
-			if not expected_id in ZoneDepth.taken_today(guest_farm.finds_taken, ZONE, day):
+			if not _until(func() -> bool: return expected_id in ZoneDepth.taken_today(guest_farm.finds_taken, ZONE, day)):
 				return "Guest copy missing taken find %s." % expected_id
 
 		# --- Save / load: farm_to_dict -> farm_dict_problem -> put_farm (binary, no JSON) ---

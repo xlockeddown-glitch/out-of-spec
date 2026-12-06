@@ -348,11 +348,33 @@ func test_save_round_trip_at_every_zones_max_depth() -> String:
 	)
 
 
+func _find_usable_moon_day(seed_val: int, start_day: int, max_days: int = 30) -> int:
+	for offset: int in range(0, max_days):
+		var d: int = start_day + offset
+		var phobos_finds: Array = PhobosDepth.layout(seed_val, d).get("finds", [])
+		if phobos_finds.is_empty():
+			continue
+		var crates: Array = DeimosDepth.layout(seed_val, d).get("crates", [])
+		for crate: Dictionary in crates:
+			if not bool(crate.get("locked", false)):
+				return d
+	return -1
+
+
 func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 	return _with_clock(func() -> String:
-		var day: int = GameClock.get_day_index()
+		var day: int = _find_usable_moon_day(SEED, GameClock.get_day_index())
+		if day < 0:
+			return "Precondition: no day in 30-day window has both Phobos finds and an unlocked Deimos crate for seed %d." % SEED
+		GameClock.elapsed_days = float(day - 1) + 0.25
+		if GameClock.get_day_index() != day:
+			return "Setup: the clock must land on day %d, got %d." % [day, GameClock.get_day_index()]
 		for zone: String in [PhobosDepth.ZONE, DeimosDepth.ZONE]:
 			var gs: GameStateScript = _fresh_state()
+			var got_seed: int = gs.world_seed
+			if got_seed != SEED:
+				gs.free()
+				return "Setup: the state's world seed %d must be the day search's seed %d." % [got_seed, SEED]
 			gs.shuttle_trips[HOST] = { "moon": zone, "ends_at": GameClock.elapsed_days + 1.0 }
 			gs._set_place(HOST, zone, 0)
 			var counts: Dictionary = gs.action_counts.get_or_add(HOST, {}) as Dictionary
@@ -362,7 +384,11 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				if enter_err != "":
 					gs.free()
 					return "%s: enter_phobos_deep failed: %s" % [zone, enter_err]
-				var fid: String = str(PhobosDepth.layout(gs.world_seed, day)["finds"][0]["id"])
+				var phobos_finds: Array = PhobosDepth.layout(gs.world_seed, day).get("finds", [])
+				if phobos_finds.is_empty():
+					gs.free()
+					return "%s: no finds on day %d" % [zone, day]
+				var fid: String = str(phobos_finds[0]["id"])
 				var take_err: String = gs.take_phobos_find(fid, day, HOST)
 				if take_err != "":
 					gs.free()
@@ -380,7 +406,7 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 						break
 				if unlocked_id == "":
 					gs.free()
-					return "%s: no unlocked crate at depth %d" % [zone, DeimosDepth.MAX_DEPTH]
+					return "%s: no unlocked crate on day %d" % [zone, day]
 				var open_err: String = gs.open_deimos_crate(unlocked_id, day, HOST)
 				if open_err != "":
 					gs.free()
@@ -409,6 +435,9 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				gs.free()
 				return pre_err
 			var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+			if saved.has("_on_phobos_deck") or saved.has("_on_deimos_deck"):
+				gs.free()
+				return "%s: transient deck presence flag leaked into farm_to_dict()" % zone
 			var back: GameStateScript = _fresh_state()
 			var problem: String = back.farm_dict_problem(saved)
 			if problem != "":
@@ -419,6 +448,8 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 			var err: String = ""
 			if back.place_of(HOST) != ZonePresence.DEFAULT_PLACE or back.depth_of(HOST) != 0:
 				err = "%s: loaded player at (%s, %d), expected the farm hub" % [zone, back.place_of(HOST), back.depth_of(HOST)]
+			elif not back._on_phobos_deck.is_empty() or not back._on_deimos_deck.is_empty():
+				err = "%s: deck presence flag was not empty after load" % zone
 			else:
 				for f: String in fields:
 					if back.get(f) != expected[f]:
@@ -429,4 +460,57 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 			if err != "":
 				return err
 		return ""
+	)
+
+
+func test_depth_save_schema() -> String:
+	return _with_clock(func() -> String:
+		var gs: GameStateScript = _fresh_state()
+		var base: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		var err: String = ""
+		if gs.farm_dict_problem(base) != "":
+			err = "Setup: the unmodified base dict must pass farm_dict_problem (positive control): %s" % gs.farm_dict_problem(base)
+		for must_key: String in ["deepest_depth", "lifts_repaired", "finds_taken", "belt_finds_taken",
+				"moon_finds_taken", "phobos_finds_taken", "deimos_crates_opened", "_debris_judged",
+				"shuttle_trips", "rover_zone", "rover_depth"]:
+			if not base.has(must_key):
+				err = "farm_to_dict() is missing depth save key '%s'." % must_key
+				break
+		if err == "":
+			for transient_key: String in ["_on_phobos_deck", "_on_deimos_deck", "player_places", "rover_in_tunnels"]:
+				if not transient_key in gs:
+					err = "Setup: '%s' must be a real GameState field, or the absence check is vacuous." % transient_key
+					break
+				if base.has(transient_key):
+					err = "farm_to_dict() must not serialize transient key '%s'." % transient_key
+					break
+		if err == "":
+			var max_depth: int = ZoneDepth.max_depth_of(ZoneDepth.ZONE)
+			# [label, patch, expected problem]: each case must be refused for its own key.
+			var bad_cases: Array[Array] = [
+				["rover_depth above max", { "rover_zone": ZoneDepth.ZONE, "rover_depth": max_depth + 1 }, "'rover_depth' is out of range."],
+				["rover_depth on farm", { "rover_zone": "", "rover_depth": 1 }, "'rover_depth' is out of range."],
+				["deepest_depth above max", { "deepest_depth": { ZoneDepth.ZONE: max_depth + 1 } },
+						ZoneDepth.deepest_problem({ ZoneDepth.ZONE: max_depth + 1 })],
+				["lifts_repaired at depth 0", { "lifts_repaired": { ZoneDepth.ZONE: [0] } },
+						ZoneDepth.lifts_problem({ ZoneDepth.ZONE: [0] })],
+				["phobos_finds_taken bad id", { "phobos_finds_taken": { "day": 1, "ids": ["bad_id"] } },
+						PhobosDepth.taken_problem({ "day": 1, "ids": ["bad_id"] })],
+				["deimos_crates_opened bad id", { "deimos_crates_opened": { "day": 1, "ids": ["bad_id"] } },
+						DeimosDepth.opened_problem({ "day": 1, "ids": ["bad_id"] })],
+			]
+			for case: Array in bad_cases:
+				var corrupted: Dictionary = base.duplicate(true)
+				var patch: Dictionary = case[1]
+				for k: Variant in patch:
+					corrupted[k] = patch[k]
+				var got: String = gs.farm_dict_problem(corrupted)
+				if str(case[2]) == "":
+					err = "Setup: schema case '%s' has no expected problem text." % str(case[0])
+					break
+				if got != str(case[2]):
+					err = "Schema case '%s' must be refused for its own key: expected '%s', got '%s'." % [str(case[0]), str(case[2]), got]
+					break
+		gs.free()
+		return err
 	)
