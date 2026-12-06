@@ -97,7 +97,9 @@ func _enter_rover_zone_to_max(gs: GameStateScript, zone: String, max_depth: int,
 		if step_err != "":
 			return "%s: change_depth(%d) failed: %s" % [zone, d, step_err]
 		# change_depth moves the rover; the player's own place follows by report_place.
-		gs._set_place(HOST, zone, d)
+		var place_err: String = gs.report_place(zone, d, HOST)
+		if place_err != "":
+			return "%s: report_place(%d) failed: %s" % [zone, d, place_err]
 		if ZoneDepth.is_lift_depth(d, zone):
 			gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(d)))
 			var lift_err: String = gs.repair_lift(HOST)
@@ -111,7 +113,8 @@ func _enter_rover_zone_to_max(gs: GameStateScript, zone: String, max_depth: int,
 	gs.park_rover(gs.TUNNEL_ROVER, Transform3D(Basis.IDENTITY, TunnelRock.at_in(today["grid"], find["cell"])))
 	var take_err: String = gs.take_find(str(find["id"]), day, HOST)
 	# An ice core take succeeds with a reply, not "".
-	if take_err != "" and not take_err in [GameStateScript.ICE_CORE_TAKEN_REPLY, GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY]:
+	var ice_replies: Array[String] = [GameStateScript.ICE_CORE_TAKEN_REPLY, GameStateScript.DEEP_ICE_CORE_TAKEN_REPLY]
+	if take_err != "" and not (zone in [IceDepth.ZONE, PolarDepth.ZONE] and take_err in ice_replies):
 		return "%s: take_find at depth %d failed: %s" % [zone, max_depth, take_err]
 	if zone == AquiferDepth.ZONE:
 		gs.pools_drained = ZoneDepth.with_taken(gs.pools_drained, zone, day, AquiferDepth.storage_id(max_depth, AquiferDepth.POOL_IDS[0]))
@@ -152,15 +155,87 @@ func _enter_shuttle_zone_to_max(gs: GameStateScript, zone: String, max_depth: in
 		var take_err: String = gs.take_belt_find(fid, day, HOST)
 		if take_err != "":
 			return "%s: take_belt_find at depth %d failed: %s" % [zone, max_depth, take_err]
-		# A pass inside today's window; prune_judged drops older passes on save.
-		var today_passes: Array[int] = BeltHazards.passes_between(max_depth, float(GameClock.get_day_index() - 1), float(GameClock.get_day_index()))
-		if today_passes.is_empty():
-			return "%s: no debris pass today at depth %d" % [zone, max_depth]
-		gs._debris_judged[HOST] = { max_depth: today_passes[0] }
+		# A pass that survives prune_judged (the window prune uses, day-1 .. day); search for one.
+		var day_index: int = GameClock.get_day_index()
+		var kept: Dictionary = {}
+		for index: int in range(0, 400):
+			var candidate: Dictionary = { HOST: { max_depth: index } }
+			if not BeltHazards.prune_judged(candidate, day_index).is_empty():
+				kept = candidate
+				break
+		if kept.is_empty():
+			return "%s: no debris pass index survives prune_judged at depth %d" % [zone, max_depth]
+		gs._debris_judged = kept
 	elif zone == MoonDepth.ZONE:
 		var take_err: String = gs.take_moon_find(fid, day, HOST)
 		if take_err != "":
 			return "%s: take_moon_find at depth %d failed: %s" % [zone, max_depth, take_err]
+	return ""
+
+
+## Fields compared across the save, per zone kind. Expected values are snapshotted
+## (deep copies) from the live state BEFORE farm_to_dict, so neither side can alias the other.
+const COMMON_FIELDS: Array[String] = ["lifts_repaired", "zones_unlocked", "action_counts", "cold_since", "deepest_depth", "rover_transforms"]
+
+
+func _snapshot_fields(gs: GameStateScript, fields: Array[String]) -> Dictionary:
+	var out: Dictionary = {}
+	for f: String in fields:
+		var v: Variant = gs.get(f)
+		out[f] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+	return out
+
+
+func _extra_fields(zone: String) -> Array[String]:
+	var extra: Array[String] = []
+	if zone in ROVER_ZONES:
+		extra.append_array(["rover_zone", "rover_depth", "finds_taken"])
+	if zone == AquiferDepth.ZONE:
+		extra.append_array(["pools_drained", "valves_shut", "packs_wet", "pump_owned"])
+	elif zone == MineDepth.ZONE:
+		extra.append_array(["rooms_shored", "mine_props", "mine_gate_open"])
+	elif zone == OlympusDepth.ZONE:
+		extra.append("olympus_markers")
+	elif zone == BeltDepth.ZONE:
+		extra.append_array(["belt_finds_taken", "_debris_judged", "shuttle_trips"])
+	elif zone == MoonDepth.ZONE:
+		extra.append_array(["moon_finds_taken", "dose_state", "shuttle_trips"])
+	return extra
+
+
+func _has_lift_depth(zone: String, max_depth: int) -> bool:
+	for d: int in range(1, max_depth + 1):
+		if zone == BeltDepth.ZONE and d == BeltHazards.STATION_DEPTH:
+			return true
+		if zone == MoonDepth.ZONE and d == MoonDepth.LIFT_DEPTH:
+			return true
+		if zone in ROVER_ZONES and ZoneDepth.is_lift_depth(d, zone):
+			return true
+	return false
+
+
+## Fields that must be non-empty before the save, or the comparison proves nothing.
+func _empty_field(gs: GameStateScript, zone: String, max_depth: int) -> String:
+	var must: Array[String] = ["action_counts"]
+	if zone in ROVER_ZONES:
+		must.append_array(["finds_taken", "deepest_depth", "rover_transforms", "zones_unlocked"])
+	if _has_lift_depth(zone, max_depth):
+		must.append("lifts_repaired")
+	if zone == BeltDepth.ZONE:
+		must.append_array(["belt_finds_taken", "_debris_judged", "shuttle_trips"])
+	elif zone == MoonDepth.ZONE:
+		must.append_array(["moon_finds_taken", "shuttle_trips"])
+	elif zone == AquiferDepth.ZONE:
+		must.append_array(["pools_drained", "valves_shut", "packs_wet"])
+	elif zone == MineDepth.ZONE:
+		must.append("rooms_shored")
+	elif zone == OlympusDepth.ZONE:
+		must.append("olympus_markers")
+	for f: String in must:
+		if (gs.get(f) as Variant) is Dictionary and (gs.get(f) as Dictionary).is_empty():
+			return f
+		if (gs.get(f) as Variant) is Array and (gs.get(f) as Array).is_empty():
+			return f
 	return ""
 
 
@@ -177,57 +252,48 @@ func _verify_zone_round_trip(zone: String) -> String:
 	if setup_err != "":
 		gs.free()
 		return setup_err
+	var err: String = _check_round_trip(gs, zone, max_depth, day)
+	gs.free()
+	return err
 
-	var saved: Dictionary = gs.farm_to_dict()
+
+func _check_round_trip(gs: GameStateScript, zone: String, max_depth: int, day: int) -> String:
+	# Pre-save: the player is exactly where the test claims, and the compared state is not empty.
+	if gs.place_of(HOST) != zone or gs.depth_of(HOST) != max_depth:
+		return "%s: before saving, player is at (%s, %d), expected (%s, %d)" % [zone, gs.place_of(HOST), gs.depth_of(HOST), zone, max_depth]
+	if zone in ROVER_ZONES and (gs.rover_zone != zone or gs.rover_depth != max_depth):
+		return "%s: before saving, rover is at (%s, %d)" % [zone, gs.rover_zone, gs.rover_depth]
+	var empty: String = _empty_field(gs, zone, max_depth)
+	if empty != "":
+		return "%s: '%s' is empty before saving, so its round trip proves nothing" % [zone, empty]
+	var fields: Array[String] = COMMON_FIELDS.duplicate()
+	fields.append_array(_extra_fields(zone))
+	var expected: Dictionary = _snapshot_fields(gs, fields)
+	if zone == BeltDepth.ZONE:
+		expected["_debris_judged"] = BeltHazards.prune_judged(expected["_debris_judged"], day)
+		if (expected["_debris_judged"] as Dictionary).is_empty():
+			return "%s: the debris pass would be pruned on save" % zone
+	# Save through the same serialization SaveGame uses (var_to_bytes, no JSON).
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var back: GameStateScript = _fresh_state()
 	var problem: String = back.farm_dict_problem(saved)
 	if problem != "":
-		gs.free()
 		back.free()
 		return "%s: farm_dict_problem failed at depth %d: %s" % [zone, max_depth, problem]
 	back.put_farm(saved)
-
 	var err: String = ""
-	if is_rover_zone:
-		if back.rover_zone != zone or back.rover_depth != max_depth:
-			err = "%s: expected rover at (%s, %d), got (%s, %d)" % [zone, zone, max_depth, back.rover_zone, back.rover_depth]
-		elif back.rover_depth < 0 or back.rover_depth > max_depth:
-			err = "%s: loaded rover_depth %d is outside 0..%d" % [zone, back.rover_depth, max_depth]
-		elif int(back.deepest_depth.get(zone, 0)) != max_depth:
-			err = "%s: deepest_depth expected %d, got %s" % [zone, max_depth, str(back.deepest_depth.get(zone, 0))]
-		elif back.finds_taken != gs.finds_taken or ZoneDepth.taken_today(back.finds_taken, zone, day).is_empty():
-			err = "%s: finds_taken did not round-trip at depth %d" % [zone, max_depth]
-		elif back.lifts_repaired != gs.lifts_repaired:
-			err = "%s: lifts_repaired did not round-trip" % zone
-		elif back.zones_unlocked != gs.zones_unlocked:
-			err = "%s: zones_unlocked did not round-trip" % zone
-		elif back.action_counts != gs.action_counts:
-			err = "%s: action_counts (reached_ records) did not round-trip" % zone
-		elif zone == AquiferDepth.ZONE and (back.pools_drained != gs.pools_drained or back.valves_shut != gs.valves_shut or back.packs_wet != gs.packs_wet or back.pump_owned != gs.pump_owned):
-			err = "%s: aquifer depth state did not round-trip" % zone
-		elif zone == MineDepth.ZONE and (back.rooms_shored != gs.rooms_shored or back.mine_props != gs.mine_props or back.mine_gate_open != gs.mine_gate_open):
-			err = "%s: mine depth state did not round-trip" % zone
-		elif zone == OlympusDepth.ZONE and back.olympus_markers != gs.olympus_markers:
-			err = "%s: olympus_markers did not round-trip" % zone
-		elif ZoneExposure.is_place(zone) and back.cold_since != gs.cold_since:
-			err = "%s: cold_since did not round-trip" % zone
+	# The player's place is not saved by design: load puts everyone back at the farm, depth 0.
+	if back.place_of(HOST) != ZonePresence.DEFAULT_PLACE or back.depth_of(HOST) != 0:
+		err = "%s: loaded player at (%s, %d), expected the farm hub" % [zone, back.place_of(HOST), back.depth_of(HOST)]
+	elif zone in ROVER_ZONES and int(back.deepest_depth.get(zone, 0)) != max_depth:
+		err = "%s: deepest_depth expected %d, got %s" % [zone, max_depth, str(back.deepest_depth.get(zone, 0))]
+	elif ZoneDepth.taken_today(back.finds_taken, zone, day).is_empty() and zone in ROVER_ZONES:
+		err = "%s: no find taken today after load" % zone
 	else:
-		if back.depth_of(HOST) < 0 or back.depth_of(HOST) > max_depth:
-			err = "%s: loaded depth_of(HOST) %d is outside 0..%d" % [zone, back.depth_of(HOST), max_depth]
-		elif back.shuttle_trips != gs.shuttle_trips:
-			err = "%s: shuttle_trips did not round-trip" % zone
-		elif back.lifts_repaired != gs.lifts_repaired:
-			err = "%s: lifts_repaired did not round-trip" % zone
-		elif back.cold_since != gs.cold_since:
-			err = "%s: cold_since did not round-trip" % zone
-		elif back.action_counts != gs.action_counts:
-			err = "%s: action_counts (reached_ records) did not round-trip" % zone
-		elif zone == BeltDepth.ZONE and (back.belt_finds_taken != gs.belt_finds_taken or back._debris_judged != gs._debris_judged):
-			err = "%s: belt depth state did not round-trip" % zone
-		elif zone == MoonDepth.ZONE and (back.moon_finds_taken != gs.moon_finds_taken or back.dose_state != gs.dose_state):
-			err = "%s: moon depth state did not round-trip" % zone
-
-	gs.free()
+		for f: String in fields:
+			if back.get(f) != expected[f]:
+				err = "%s: '%s' did not round-trip" % [zone, f]
+				break
 	back.free()
 	return err
 
@@ -237,6 +303,9 @@ func test_save_round_trip_at_every_zones_max_depth() -> String:
 		var zones: Array[String] = _depth_zones()
 		if zones.is_empty():
 			return "Zone list from ZoneData + ZoneDepth.max_depth_of is empty."
+		for must: String in ROVER_ZONES + [BeltDepth.ZONE, MoonDepth.ZONE]:
+			if not must in zones:
+				return "Zone '%s' is missing from the discovered depth zones." % must
 		for zone: String in zones:
 			var err: String = _verify_zone_round_trip(zone)
 			if err != "":
@@ -282,7 +351,11 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				if open_err != "":
 					gs.free()
 					return "%s: open_deimos_crate failed: %s" % [zone, open_err]
-			var saved: Dictionary = gs.farm_to_dict()
+			var want_place: String = gs.place_of(HOST)
+			var want_depth: int = gs.depth_of(HOST)
+			var fields: Array[String] = ["shuttle_trips", "action_counts", "zones_unlocked", "phobos_finds_taken", "deimos_crates_opened"]
+			var expected: Dictionary = _snapshot_fields(gs, fields)
+			var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 			var back: GameStateScript = _fresh_state()
 			var problem: String = back.farm_dict_problem(saved)
 			if problem != "":
@@ -291,16 +364,19 @@ func test_save_round_trip_for_phobos_and_deimos_deep_decks() -> String:
 				return "%s: farm_dict_problem failed: %s" % [zone, problem]
 			back.put_farm(saved)
 			var err: String = ""
-			if back.depth_of(HOST) < 0 or back.depth_of(HOST) > 1:
-				err = "%s: loaded depth_of(HOST) %d is invalid" % [zone, back.depth_of(HOST)]
-			elif back.shuttle_trips != gs.shuttle_trips:
-				err = "%s: shuttle_trips did not round-trip" % zone
-			elif back.action_counts != gs.action_counts:
-				err = "%s: action_counts (reached_ records) did not round-trip" % zone
-			elif zone == PhobosDepth.ZONE and (back.phobos_finds_taken != gs.phobos_finds_taken or back.phobos_finds_taken_today().is_empty()):
-				err = "%s: phobos_finds_taken did not round-trip" % zone
-			elif zone == DeimosDepth.ZONE and (back.deimos_crates_opened != gs.deimos_crates_opened or back.deimos_crates_opened_today().is_empty()):
-				err = "%s: deimos_crates_opened did not round-trip" % zone
+			if want_place != zone or want_depth != 0:
+				err = "%s: before saving, player is at (%s, %d)" % [zone, want_place, want_depth]
+			elif back.place_of(HOST) != ZonePresence.DEFAULT_PLACE or back.depth_of(HOST) != 0:
+				err = "%s: loaded player at (%s, %d), expected the farm hub" % [zone, back.place_of(HOST), back.depth_of(HOST)]
+			elif zone == PhobosDepth.ZONE and (expected["phobos_finds_taken"] as Dictionary).is_empty():
+				err = "%s: phobos_finds_taken empty before save" % zone
+			elif zone == DeimosDepth.ZONE and (expected["deimos_crates_opened"] as Dictionary).is_empty():
+				err = "%s: deimos_crates_opened empty before save" % zone
+			else:
+				for f: String in fields:
+					if back.get(f) != expected[f]:
+						err = "%s: '%s' did not round-trip" % [zone, f]
+						break
 			gs.free()
 			back.free()
 			if err != "":

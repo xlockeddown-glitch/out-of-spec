@@ -3,13 +3,6 @@
 Short log of calls that shape code and data. Newest first.
 
 
-## 2026-12-05 — Save round-trip at every max depth (slice 177)
-
-- Added [tests/test_depth_save_all.gd](../tests/test_depth_save_all.gd) (tests-only slice; no game code changed, `CoopSession.PROTOCOL` stays 93).
-- `test_save_round_trip_at_every_zones_max_depth` discovers zones from `ZoneData.ids()` + `ZoneDepth.max_depth_of(zone) > 0`: `lava_tubes` (6), `flooded_aquifer` (6), `colony_mine` (6), `ice_caves` (4), `valles_marineris` (2), `olympus_caves` (2), `polar_caps` (3), `asteroid_belt` (6), and `outer_moons` (6). Each is entered via the real path to max depth with its per-depth saved state (`finds_taken`, `lifts_repaired`, `deepest_depth`, `zones_unlocked`, `action_counts`, `pools_drained`/`valves_shut`/`packs_wet`/`pump_owned`, `rooms_shored`/`mine_props`/`mine_gate_open`, `olympus_markers`, `cold_since`, `belt_finds_taken`/`_debris_judged`, `moon_finds_taken`/`dose_state`, `shuttle_trips`) and round-tripped via `farm_to_dict()` -> `farm_dict_problem() == ""` -> `put_farm()`.
-- `test_save_round_trip_for_phobos_and_deimos_deep_decks` covers `phobos` (`PhobosDepth.MAX_DEPTH = 1`, `phobos_finds_taken`) and `deimos` (`DeimosDepth.MAX_DEPTH = 1`, `deimos_crates_opened`), which are not in `ZoneDepth.max_depth_of()` (returns 0; deck presence `_on_phobos_deck`/`_on_deimos_deck` is transient).
-- Gap: not executed in this headless run (Godot not run).
-
 ## 2026-12-06 — zones.md status sync (slice 178)
 
 - Synced [docs/design/zones.md](design/zones.md) §13 (`docs/zones.md` does not exist in this repo) and updated stale header comments in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd) and [scripts/world/aquifer_depth.gd](../scripts/world/aquifer_depth.gd) (docs-only, no code changes).
@@ -22,6 +15,13 @@ Short log of calls that shape code and data. Newest first.
   - **Polar Ice Caves (§13 item 15):** step 15's "Left out on purpose: the lift, depth 2 and below" contradicted the later depth 2 and depths 3–4+lift bullets, and omitted `IceSlick` (`scripts/world/ice_slick.gd`).
   - **Late game zones & quest zone checks (§13 item 19):** had no status; all 5 far sites (`VallesDepth`, `OlympusDepth`, `PolarDepth`, `BeltDepth`, `MoonDepth`) and §10.2 quest checks (`zone_visited`, `depth_reached`, `find_in_zone` in `QuestEngine.CHECKS` / `GameState.action_counts`, slice 170) are built.
 - **Review fixes (slice 178):** removed the leftover contradictions in §13 (vents on depths 1–3 only, never 4–6; Mine lifts at 3 and 6 with only the `old_props` lift step unbuilt; Ice Caves depth 1 "had no lift" is now history, not current; Aquifer seals on every depth). The `feat/aquifer-deep` bullet was moved intact under step 13 (not dropped) with the save, gate, `PROTOCOL` 42 and [PLACEHOLDER] facts. The vent cell ranges are back (depth 1: x 11–12, y 7–12; depths 2–3: `DEEP_TRUNK`). Moon hub scene is `scenes/moon_hub.tscn`. Olympus breakdown blocks are slice 111. Re-review: two new [PLACEHOLDER] tags (200 CR / 4 ore, lab level 14; untagged on main) are added to the moved bullet; Ice Caves white-out is confirmed in `IceSlick` / `ice_caves.gd` (`whiteout_active`), so the text stays; the Mine's colonist's case is placed on every depth with side rooms (`MineDepth._finds`, `has_case`), so "Each depth" is correct. The `.gd` changes are comments only.
+
+## 2026-12-05 — Save round-trip at every max depth (slice 177)
+
+- Added [tests/test_depth_save_all.gd](../tests/test_depth_save_all.gd) (tests-only slice; no game code changed, `CoopSession.PROTOCOL` stays 93).
+- `test_save_round_trip_at_every_zones_max_depth` discovers zones from `ZoneData.ids()` + `ZoneDepth.max_depth_of(zone) > 0`: `lava_tubes` (6), `flooded_aquifer` (6), `colony_mine` (6), `ice_caves` (4), `valles_marineris` (2), `olympus_caves` (2), `polar_caps` (3), `asteroid_belt` (6), and `outer_moons` (6). Each is entered through `change_depth`/`report_place`/`change_belt_depth` to max depth (zone extras such as `pump_owned`, `pools_drained`, `rooms_shored`, `_debris_judged` and the shuttle trip are set directly) with its per-depth saved state (`finds_taken`, `lifts_repaired`, `deepest_depth`, `zones_unlocked`, `action_counts`, `pools_drained`/`valves_shut`/`packs_wet`/`pump_owned`, `rooms_shored`/`mine_props`/`mine_gate_open`, `olympus_markers`, `belt_finds_taken/`_debris_judged`, `moon_finds_taken`/`dose_state` (`cold_since`/`dose_state` are compared but empty in this scenario), `shuttle_trips`) and snapshotted (deep copy) before saving, then round-tripped via `farm_to_dict()` -> `var_to_bytes`/`bytes_to_var` (SaveGame's format) -> `farm_dict_problem() == ""` -> `put_farm()`. The player's place is not saved: load puts the player at the farm hub, depth 0 (asserted exactly).
+- `test_save_round_trip_for_phobos_and_deimos_deep_decks` covers `phobos` (`PhobosDepth.MAX_DEPTH = 1`, `phobos_finds_taken`) and `deimos` (`DeimosDepth.MAX_DEPTH = 1`, `deimos_crates_opened`), which are not in `ZoneDepth.max_depth_of()` (returns 0; deck presence `_on_phobos_deck`/`_on_deimos_deck` is transient).
+- Both test methods were run headless on 2026-12-06 and pass.
 
 ## 2026-12-05 — Mine lamp dim and dust (slice 175)
 
