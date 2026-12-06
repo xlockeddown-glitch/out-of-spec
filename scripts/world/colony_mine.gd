@@ -325,7 +325,7 @@ func _mine_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if MineDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return {}
+		return _camp_near()
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
@@ -391,6 +391,8 @@ func _tell_hub() -> void:
 				MineDepth.FAN_COST_CREDITS, GameState.mine_fans, Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CAMP:
+			_tell_camp()
 		ROCKFALL:
 			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
 			_tell_tip(&"rockfall")

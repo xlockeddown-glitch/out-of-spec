@@ -14,10 +14,10 @@ const CELLS: Dictionary[String, Vector2i] = {
 	"flooded_aquifer": Vector2i(9, 12),
 	# The east side of the Ice Caves' hall [PLACEHOLDER].
 	"ice_caves": Vector2i(16, 12),
-	# The northeast corner of the Colony Mine's winch yard [PLACEHOLDER].
-	"colony_mine": Vector2i(15, 13),
-	# The east side of the Polar Caps' landing [PLACEHOLDER].
-	"polar_caps": Vector2i(14, 16),
+	# The north edge of the Colony Mine's winch yard, a cell in from the east wall [PLACEHOLDER].
+	"colony_mine": Vector2i(14, 13),
+	# The east side of the Polar Caps' landing, a cell in from its edge [PLACEHOLDER].
+	"polar_caps": Vector2i(13, 16),
 }
 ## A moon's camp spot, on its hub's deck (x, y, z) [PLACEHOLDER]: Deimos' expedition camp
 ## (zones step 18). Clear of the console, board, cache, pod, hab, shuttle, craters and the

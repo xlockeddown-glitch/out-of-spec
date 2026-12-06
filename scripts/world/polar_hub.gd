@@ -167,7 +167,7 @@ func _polar_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	if PolarDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
-	return {}
+	return _camp_near()
 
 
 ## The pack's warmth, told in the log when the player comes in, every COLD_STEP percent, and when
@@ -199,6 +199,8 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CAMP:
+			_tell_camp()
 
 
 func _hub_verb(target: Dictionary) -> String:

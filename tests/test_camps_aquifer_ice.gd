@@ -142,7 +142,7 @@ func test_both_quests_are_clean_data_and_carry_their_camp_and_zone() -> String:
 	if sump.is_empty():
 		return "\n".join(problems)
 	var odd: Dictionary = sump.duplicate(true)
-	odd["camp"] = "valles_marineris"
+	odd["camp"] = _campless_zone()
 	if QuestEngine.data_problem(odd) == "":
 		problems.append("A camp in a zone with none is a data problem")
 	if str(sump.get("giver", "")) != "vance" or str(sump.get("scope", "")) != "farm":
@@ -500,3 +500,11 @@ func test_a_camper_who_paid_tonight_is_not_asked_for_the_heater_again() -> Strin
 			problems.append("No second supply and no second night: %d left, %d counted" % [gs.camp_supplies, _count(gs, HOST, Camp.night_key(ICE))])
 		return "
 ".join(problems))
+
+
+## A zone with no camp, derived so it never goes stale as camps are added.
+func _campless_zone() -> String:
+	for id: StringName in ZoneData.ids():
+		if not Camp.has_camp(String(id)):
+			return String(id)
+	return "no_such_zone"
