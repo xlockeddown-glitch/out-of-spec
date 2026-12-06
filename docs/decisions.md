@@ -3,6 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-06 (feat/mine-finds) — Colony Mine lost gear and robot parts (slice 186)
+
+- Added `"lost_gear"` and `"robot_parts"` finds to the Abandoned Colony Mine in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), matching `data/zones.json` (except `"gauge_blocks"`, which remains a later slice).
+- **Rules (`[ASSUMPTION]`):** In `MineDepth._finds()`, after drawing base `KINDS` and before the colonist-case override, each find whose base kind is `"scrap"` is redrawn via `MineDepth.gear_kind(base, index, depth)` using `GEAR_TAG = 430` (`430 + find index`, distinct from `100`/`200`/`400`/`401`/`410`/`411`/`420`/`421`) over `GEAR_ROLL_MOD = 4`: `0 -> "lost_gear"`, `1 -> "robot_parts"` at `depth >= 2` (`GEAR_ROBOT_MIN_DEPTH = 2`; at depth 1 it stays `"scrap"`), `2-3 -> "scrap"`. `KINDS` is unchanged so every find's id, cell, room, and `"ore"`/`"mineral"` draws are untouched, and the colonist case still overrides any slot including gear.
+- **Placeholders (`[PLACEHOLDER]`):** `REWARDS`: `"lost_gear": { "credits": 16 }`, `"robot_parts": { "credits": 24 }`; `CREDITS_PER_LEVEL`: `"lost_gear": 5`, `"robot_parts": 8`; `NAMES`: `"lost_gear": "lost gear"`, `"robot_parts": "robot parts"`. Payouts go through the existing `GameState.take_find()` path with no new commands.
+- **Protocol & pins:** bumped `CoopSession.PROTOCOL` `97 -> 98` in [scripts/autoload/CoopSession.gd](../scripts/autoload/CoopSession.gd) and updated the PROTOCOL pins in [tests/test_mine_hub.gd](../tests/test_mine_hub.gd) and [tests/test_mine_deep.gd](../tests/test_mine_deep.gd). Depth-1 `str(layout).hash()` pins in `tests/test_mine_hub.gd` and `tests/test_mine_deep.gd` were not recomputed (Godot was not run in this headless session) and will need updating with `# slice 186: scrap may become lost_gear` for any pinned day where a `"scrap"` find becomes `"lost_gear"`.
+- **Tests:** added [tests/test_mine_finds.gd](../tests/test_mine_finds.gd).
+
+
 ## 2026-12-06 (feat/mine-old-charges) — Colony Mine old charges hazard (slice 185)
 
 - Built the Abandoned Colony Mine old-charges hazard in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), [scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd), [scripts/autoload/FarmCommands.gd](../scripts/autoload/FarmCommands.gd), [scripts/autoload/FarmSync.gd](../scripts/autoload/FarmSync.gd), and [scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd).
