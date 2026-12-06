@@ -125,6 +125,8 @@ func test_cache_cell_returns_missing_set_piece_until_full_and_null_after() -> St
 
 	# A found cell and a cell with no block ahead of the real gap must both be skipped.
 	var empty_cell: Vector2i = Vector2i(999999, 999999)
+	if not ReferenceBlock.at(SEED, empty_cell).is_empty():
+		return "Precondition failed: %s must hold no block for the blockless-cell checks." % [empty_cell]
 	var crafted: Array = [cells[0], empty_cell, cells[GaugeSet.size_count() - 1], cells[GaugeSet.size_count()]]
 	var skip_pick: Variant = GaugeSet.cache_cell(SEED, partial, crafted)
 	if skip_pick != cells[GaugeSet.size_count() - 1]:
@@ -132,6 +134,41 @@ func test_cache_cell_returns_missing_set_piece_until_full_and_null_after() -> St
 	if GaugeSet.cache_cell(SEED, partial, [cells[0], empty_cell]) != null:
 		problems.append("cache_cell picked a cell from a list with no unfound block.")
 	return "\n".join(problems)
+
+
+func test_cache_cell_with_found_cells_not_a_prefix_of_the_candidates() -> String:
+	var problems: Array[String] = []
+	var cells: Array[Vector2i] = MineDepth.block_cells(SEED)
+	var total: int = GaugeSet.size_count()
+	if cells.size() < total + 2:
+		return "Expected at least %d buried blocks, got %d." % [total + 2, cells.size()]
+	var empty_cell: Vector2i = Vector2i(999999, 999999)
+	if not ReferenceBlock.at(SEED, empty_cell).is_empty():
+		return "Precondition failed: %s must hold no block." % [empty_cell]
+
+	# Found = 80 cells taken from the END of the list (plus a blockless cell), so the
+	# unfound candidates sit before them and placed() reorders when one is added.
+	var found: Dictionary = {}
+	for cell: Vector2i in cells.slice(cells.size() - (total - 1)):
+		found[cell] = true
+	found[empty_cell] = true
+	var before_count: int = _distinct_sizes(SEED, found.keys())
+	if before_count != total - 1:
+		problems.append("Expected %d distinct sizes before the gap, got %d." % [total - 1, before_count])
+	var pick: Variant = GaugeSet.cache_cell(SEED, found, cells)
+	if pick != cells[0]:
+		problems.append("cache_cell picked %s, expected the first unfound candidate %s." % [pick, cells[0]])
+	elif _distinct_sizes(SEED, found.keys() + [pick]) != total:
+		problems.append("Non-prefix found set plus the pick did not reach %d sizes." % total)
+	if GaugeSet.cache_cell(SEED, found, cells) != pick:
+		problems.append("cache_cell is not deterministic for a non-prefix found set.")
+
+	# Once the pick is found the set is full, even though the earlier cells stay unfound.
+	found[pick] = true
+	if GaugeSet.cache_cell(SEED, found, cells) != null:
+		problems.append("cache_cell returned a cell for a full non-prefix set.")
+	return "
+".join(problems)
 
 
 func test_mine_case_claims_missing_block_until_full_then_pays_fallback() -> String:
