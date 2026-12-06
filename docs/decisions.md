@@ -3,6 +3,15 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-05 — Polar depth 2-3 co-op tests (slice 176)
+
+- Added [tests/test_polar_depth_coop.gd](../tests/test_polar_depth_coop.gd) (tests-only; no game code changes; `CoopSession.PROTOCOL` untouched):
+  - `change_depth` parity (depths 2 and 3, host vs guest through `FarmCommands.request` / `execute`, lab level 66 gate, hatch reach, guest-with-rover check, ascent without gate, and `FarmSync.update` depth sync).
+  - `use_airlock` parity at depths 2 and 3 (blocks both host and guest at lab level 65 with `polar_depth_problem`, permits both at lab level 66 and records `_in_transit`; depth 1 stays open).
+  - Depth-3 skip prevention (`change_depth(3)` from depth 1 refused even when unlocked; `report_place` to depth 2/3 and `take_find` at depth 3 refused for guest and host while lab level < 66).
+  - `take_find` at depths 2 and 3 (guest's find decided by host via `FarmCommands`, depth-scaled rewards and cold-box `ICE_CORE_TAKEN_COUNT` credited to guest, no double-take by host or guest, `FarmSync.update` sync, and binary `farm_to_dict -> farm_dict_problem -> put_farm` save/load round-trip).
+- Gaps: not executed in Godot (headless no-shell/no-Godot run); verified by static inspection against `GameState`, `FarmCommands`, `FarmSync`, `PolarDepth`, and `tests/coop_net.gd`.
+
 ## 2026-12-05 — Halve steering usage drift (slice 133)
 
 - `rover_steering_encoder` `usage_drift_rate` in `data/sensor_drift_config.json` halved from `0.03` to `0.015` degrees per metre driven (playtest #11), giving about 260 m of driving from as-left to the 4.0° tolerance. `daily_drift_rate` and Bram's wide-tread halving are unchanged.
