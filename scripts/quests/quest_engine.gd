@@ -200,6 +200,9 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 	for quest: Dictionary in quests():
 		if data_problem(quest) == "":
 			all.append(quest)
+	# One map for the whole call: quest id -> (phone line -> first owner who posted it),
+	# so an owner finishing in a later round still does not repeat another owner's line.
+	var posted_by_quest: Dictionary = {}
 	# A quest finished here can open one listed before it, so go round again.
 	for _round: int in all.size() + 1:
 		var moved: bool = false
@@ -211,7 +214,9 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 				if _update_one(farm, quest, farm.quest_state, present, offers, "", played):
 					moved = true
 			elif scope == SCOPE_PLAYER:
-				var posted: Dictionary = {}
+				if not posted_by_quest.has(str(quest["id"])):
+					posted_by_quest[str(quest["id"])] = {}
+				var posted: Dictionary = posted_by_quest[str(quest["id"])]
 				for player: String in present:
 					# Kept only once it holds something.
 					var own: Dictionary = farm.player_quest_state.get(player, {})
@@ -362,7 +367,9 @@ static func daily_done(farm: Node, player_id: String) -> bool:
 
 ## One quest in `state`: the farm's quest_state, or one player's own entries
 ## (`owner` is then that player, and `present` that player alone).
-## `posted` tracks phone lines already posted in this pass for a player-scope quest.
+## `posted` maps each phone line already posted in this update() call for a player-scope
+## quest to the owner who posted it: another owner's identical line is skipped, the same
+## owner's is not. A daily ask passes none, so each player gets their own ask and end lines.
 static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String], offers: bool, owner: String, played: Dictionary = {}, posted: Dictionary = {}) -> bool:
 	var id: String = str(quest["id"])
 	# A repeatable quest (a farm quest with "repeatable": true) is given again on a morning after it was
@@ -455,6 +462,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		else:
 			_post_phone(farm, "%s: New quest, %s. %s%s" % [giver_name(quest), title, "" if said == "" else said + " ", next], posted, owner)
 		if not issued.is_empty():
+			# A job belongs to one player's farm view, so it stays raw (not deduplicated).
 			farm.post_phone(farm.quest_job_text(issued))
 	elif not finished.is_empty():
 		_post_phone(farm, "QUEST %s: step done. Next: %s" % [title, next], posted, owner)
@@ -608,12 +616,14 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 				_post_phone(farm, "%s: %s" % [giver_name(quest), said], posted, owner)
 
 
-## Posts `line` to the phone log, skipping duplicates within one owner-loop pass.
+## Posts `line` to the phone log, unless a different owner already posted it in this
+## scope (`posted`: line -> first owner). One owner's repeated lines all post.
 static func _post_phone(farm: Node, line: String, posted: Dictionary, owner: String) -> void:
 	if owner != "":
-		if posted.has(line):
+		if posted.has(line) and str(posted[line]) != owner:
 			return
-		posted[line] = true
+		if not posted.has(line):
+			posted[line] = owner
 	farm.post_phone(line)
 
 
