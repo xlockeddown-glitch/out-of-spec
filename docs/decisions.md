@@ -15,6 +15,22 @@ Short log of calls that shape code and data. Newest first.
   - Accepting an offered quest from the quest log UI is not built yet (`QuestEngine` auto-accepts offered quests, and `QuestsUI` cards only toggle `QuestPin`).
   - Per-owner filtering of personal-quest phone lines is not built yet (`GameState.post_phone` posts to the shared `phone_log` / `phone_message`; `QuestEngine` only deduplicates identical lines per `update()` pass; read from the code, not tested in this slice).
 
+## 2026-12-05 — Halve steering usage drift (slice 133)
+
+- `rover_steering_encoder` `usage_drift_rate` in `data/sensor_drift_config.json` halved from `0.03` to `0.015` degrees per metre driven (playtest #11), giving about 260 m of driving from as-left to the 4.0° tolerance. `daily_drift_rate` and Bram's wide-tread halving are unchanged.
+
+## 2026-12-05 — Robot work passes or is a skip (slice 167)
+
+- `MinigameScore.robot_score(oot_sensors: int) -> int` in `scripts/minigames/minigame_score.gd` is pass / fail: `ROBOT_SCORE = 60` (Good) when none of the robot's other sensors is out of tolerance, else `SKIPPED`. This is what a player's poor try becomes, so a robot is never worse than a skip and never better than Good. The earlier per-sensor penalty, floor and cap are gone: under 60 they all gave the same result as a skip.
+- `GameState.calibrate()` scores a robot's bench calibration only when its effect applies: a standard is used, the instrument is not itself a standard, and the robot exists. The instrument being calibrated is left out of the count. The factor is a local passed to `zero()`, never written to the sensor, and a factor a player armed is taken back, so nothing leaks into the next calibration. Otherwise the robot's row is a skip with no grade.
+- `record["grade"]` (Good) feeds the certificate grade only for a standard, which a robot never earns, so job bonuses are unchanged. The XP multiplier goes to the programming player's lab and Robotics XP. `counts_for()` is unchanged, so quest steps needing a player's hand still ignore robot rows. Only the host runs robot cards (`GameClock.advance` is host only). No new saved or co-op fields; `CoopSession.PROTOCOL` is untouched.
+
+**Decisions for Ryan**
+
+- [DECISION for Ryan] The slice text said the certificate grade would follow the robot's score. As built, a robot never changes a certificate grade or a job bonus: a grade reaches a certificate only for a standard's own calibration, which a robot never grades, so only the residual (and the record row's grade) is delivered. Say if a robot should grade certificates.
+- [DECISION for Ryan] A Good robot calibration multiplies the programming player's XP by `xp_factor(60)` (1.15 now), so an unattended robot earns more than a hand calibration that skips the game (1.0). Say if robot work should earn the plain 1.0.
+
+- `MinigameScore.ROBOT_SCORE = 60` [PLACEHOLDER] (Good grade) for a robot with all other sensors in tolerance.
 
 ## 2026-12-05 — Shuttle trip rows show the zone soft warning (slice 161)
 
@@ -523,6 +539,7 @@ Restyled the Phobos and Deimos hubs (`scripts/world/phobos_hub.gd`, `scripts/wor
 - **Palette (`MoonLook`):** dark cratered Phobos tones (`PHOBOS_SKY`, `PHOBOS_DECK`, `PHOBOS_CRATER`, `PHOBOS_RIM`, `PHOBOS_BOULDER`, `PHOBOS_HULL`, `PHOBOS_STATION`) vs smoother, dustier Deimos tones (`DEIMOS_SKY`, `DEIMOS_DECK`, `DEIMOS_DUST`, `DEIMOS_DUST_LIGHT`, `DEIMOS_CRATER`, `DEIMOS_RIM`, `DEIMOS_HULL`, `DEIMOS_HAB_*`, `DEIMOS_CACHE`). Cached read-only materials via `TunnelLook.flat_mat`/`glow_mat` and `MoonLook.unshaded_mat`.
 - **World & props:** flat-shaded `Mars` with polar cap and equatorial band; deterministic `MoonLook.hash_int()` segmented crater rims and outer perimeter boulder/ridge rings (`OuterRocks`, at 36 to 37 m, just past the walker's 34 m edge, zero collision); lander pad with crosshair markings, corner bollards, and glowing approach tips; shuttle dorsal spine, twin thruster bells, visor strip, and landing skids; ribbed Phobos station facade with lit viewports, rooftop comms mast, and door sconce; ribbed Deimos drum hab with brass skirt band, glowing porthole, awning, dish mast, and porch sconce; glowing-screen console with antenna and soft light (2 `OmniLight3D`s per hub max); framed notice board, detailed escapee grille/shed skin, bolted hatch wheel, strapped cache crates, and ribbed test pod with heater glow.
 - **Tests:** `tests/test_moon_hubs_look.gd` verifies deterministic builds for both hubs, all preserved named nodes, exact unchanged collision/Area3D counts and `_spots()`, <= 2 new lights per hub, and distinct Phobos vs Deimos palette constants.
+
 ## 2026-11-27: Camp-outs (zones step 12)
 
 One camp, in the Lava Tubes hub: shut until Two Sunsets is taken, supplies from the shared wallet, and a night there is going to bed with no rescue fee. Every number below is a [PLACEHOLDER] for Ryan to tune:
@@ -3515,6 +3532,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## Colony Mine head-frame yard
 
 - [PLACEHOLDER] The Mine hub has its own packed yard grid with interior rock blocks, a shaft-top head-frame, and a winch house. The gate approach, lift, hatch, Bram's crate and notice board keep their positions. Yard dressing is visual only. All layout and prop numbers are [PLACEHOLDER].
+
 ## Colony Mine shafts (slice 83, LD5b)
 
 - [PLACEHOLDER] Depths 2 to 6 use two-cell shafts on the 3 m grid: a cross-cut in the trunk and drifts off the landing, west and east, each with a branch shaft down, with a hash-chosen offset. Rock stays between the shafts and every room, so rooms are still reached only through their rockfall mouths. The rooms gain depth + 1 single-cell pillars in total (3 at depth 2), one more per level.

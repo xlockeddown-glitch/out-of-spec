@@ -8,6 +8,9 @@ extends RefCounted
 ## No game was played, or its score did not count.
 const SKIPPED: int = -1
 const MAX_SCORE: int = 100
+## The score a robot's bench calibration counts as when all of its other
+## sensors are in tolerance (section 7.4): Good [PLACEHOLDER].
+const ROBOT_SCORE: int = 60
 ## The field a scored command's answer gains: the score the host counted.
 const RECORD_KEY: String = "zero_score"
 ## The Calibration unlock (data/skills.json) that opens the CAREFUL switch.
@@ -228,6 +231,13 @@ static func grade_line(record: Dictionary) -> String:
 ## robot's (no one played) or the manager's.
 static func counts_for(performed_by: String, robot_id: String) -> bool:
 	return robot_id == "" and performed_by != MANAGER
+
+
+## What a robot's bench calibration counts as: ROBOT_SCORE (Good) with all of
+## its other sensors in tolerance, else SKIPPED, as a poor try is for a player.
+## A robot is never worse than a skip and never better than Good.
+static func robot_score(oot_sensors: int) -> int:
+	return ROBOT_SCORE if oot_sensors <= 0 else SKIPPED
 
 
 ## Whether the quest's giver has a line for this score (Reference).
