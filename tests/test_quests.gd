@@ -802,7 +802,7 @@ func test_personal_quest_lines_differ_or_come_later() -> String:
 		gs.till(CELL + Vector3i(0, 0, 1), HOST)
 		gs.till(CELL + Vector3i(0, 0, 2), HOST)
 		gs.update_quests(both)
-		gs.till(CELL + Vector3i(0, 0, 3), GUEST)
+		gs.till(CELL + Vector3i(0, 0, -1), GUEST)
 		gs.update_quests(both)
 		if _lines(gs, "QUEST DONE: Test counted.") != 2:
 			return "A later pass on the same day must post the second owner's line: %s" % [gs.phone_log]
