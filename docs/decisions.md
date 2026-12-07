@@ -3825,3 +3825,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `RoverBattery` (pure): 6S Li-ion, 21.0 V empty and 25.2 V full [PLACEHOLDER], amber under 25 % and red under 10 % [PLACEHOLDER]. The phone row is `BATTERY  24.6 V` (`--` when the rover is away), on the farm and in the tunnels.
 - An empty battery does NOT stop the rover. Follow-up ideas: a flat pack slows or stops it, and the FM-3 multimeter checks the voltage (see equipment_skills_robots.md section 1.4).
 - Co-op PROTOCOL 105: the farm bytes gain `rover_battery`. No new command; a guest cannot set it.
+
+## 2026-12-07: Road edge dressing (slice 212)
+
+- `RoadEdges` stands the terrace switchback, ramp and endcap pieces beside roads at bends (10 degrees or more) and where the natural ground's grade along a road is 0.08 or more [PLACEHOLDER], at 0.07 m voxels [ASSUMPTION], 3.7 to 4.7 m from the center line.
+- Visual only, no collision. Layout is from the world seed, so host and guest match with no sync and no PROTOCOL change. A piece on dug or stone ground is hidden.

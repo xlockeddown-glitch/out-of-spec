@@ -1,0 +1,293 @@
+class_name RoadEdges
+extends LandmarkDressing
+## Road edge dressing (slice 212): small posts and curbs beside the roads, at their bends and
+## on their slopes, made from Ryan's terrace pieces drawn at EDGE_VOXEL_M (the full 0.2 m
+## voxel pieces are 1.2 m to 2.4 m across, too big for a road side) [PLACEHOLDER].
+## A bend is a waypoint where a road turns BEND_DEG or more: a switchback block stands on the
+## outside of the turn with an endcap before and after it. A slope is a stretch where the
+## natural ground climbs or falls SLOPE or more along the road: ramp blocks line the lower
+## side, with endcaps at a run's two ends.
+## Only to look at: no collision, as the other dressings (layout_density.md section 2,
+## rule 4), so no lane or route changes. Pieces stay out of the 6 m lane strip, off road
+## cells, pads, ways in, lamps, signposts and every other prop; a spot that is taken is
+## left empty (the road and the ground never move).
+## From the road data, the natural ground and the world seed alone, so host and guest build
+## the same set and nothing is saved or sent. Digging or stone only hides a piece.
+
+enum Kind { SWITCHBACK, RAMP, ENDCAP }
+
+const MODELS: Dictionary[Kind, String] = {
+	Kind.SWITCHBACK: "terrace_switchback_block",
+	Kind.RAMP: "terrace_ramp_block",
+	Kind.ENDCAP: "retaining_wall_endcap",
+}
+## Each model's size in voxels, across and along.
+const VOXELS: Dictionary[Kind, Vector2i] = {
+	Kind.SWITCHBACK: Vector2i(12, 12),
+	Kind.RAMP: Vector2i(10, 10),
+	Kind.ENDCAP: Vector2i(6, 10),
+}
+const EDGE_VOXEL_M: float = 0.07
+## No part of a piece comes nearer a road line than this: half the 6 m lane, which is also
+## well past the road's 1.5 m half strip plus the 0.7 m dash buffer.
+const LANE_HALF_M: float = 3.0
+## How far from the road line a piece's middle is tried, nearest first.
+const SIDE_M: Array[float] = [3.7, 4.2, 4.7]
+## A waypoint turning this much is a bend.
+const BEND_DEG: float = 10.0
+## How far before and after a bend its endcaps stand.
+const BEND_FLANK_M: float = 3.5
+## Rise per metre along a road that counts as a slope, measured over SLOPE_SPAN_M.
+const SLOPE: float = 0.08
+const SLOPE_SPAN_M: float = 4.0
+const SLOPE_EVERY_M: float = 4.0
+## Room kept round lamps, signposts, other props and one another.
+const GAP_M: float = 0.3
+const PIECE_APART_M: float = 1.6
+const SINK_M: float = 0.05
+const HASH_SALT: int = 212
+
+var _built_seed: int = 0
+
+
+## Every piece for a seed as {kind, at (x, z), yaw, foot (Rect2), why ("bend" or "slope"),
+## road (index in BiomeData.road_lines())}.
+static func pieces(world_seed: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var taken: Array[Rect2] = _taken(world_seed)
+	var lines: Array[Array] = BiomeData.road_lines()
+	# Bends first, so a slope never takes a bend's place.
+	for i: int in lines.size():
+		_bends(out, i, lines[i], world_seed, taken)
+	for i: int in lines.size():
+		_slopes(out, i, lines[i], world_seed, taken)
+	return out
+
+
+## The waypoints of `line` that turn BEND_DEG or more.
+static func bends(line: Array) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i: int in range(1, line.size() - 1):
+		if absf(_turn(line, i)) >= deg_to_rad(BEND_DEG):
+			out.append(line[i])
+	return out
+
+
+## Rise per metre of the natural ground along `direction` at `at`.
+static func grade(at: Vector2, direction: Vector2) -> float:
+	var half: Vector2 = direction * SLOPE_SPAN_M * 0.5
+	return (_ground(at + half) - _ground(at - half)) / SLOPE_SPAN_M
+
+
+static func _ground(at: Vector2) -> float:
+	var none: Dictionary[Vector2i, int] = {}
+	return Terrain.height(at, none, true)
+
+
+static func _turn(line: Array, i: int) -> float:
+	return ((line[i] as Vector2) - (line[i - 1] as Vector2)).angle_to((line[i + 1] as Vector2) - (line[i] as Vector2))
+
+
+static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: int, taken: Array[Rect2]) -> void:
+	for i: int in range(1, line.size() - 1):
+		var turn: float = _turn(line, i)
+		if absf(turn) < deg_to_rad(BEND_DEG):
+			continue
+		var into: Vector2 = ((line[i] as Vector2) - (line[i - 1] as Vector2)).normalized()
+		var onward: Vector2 = ((line[i + 1] as Vector2) - (line[i] as Vector2)).normalized()
+		# The outside of the turn is away from the way the road swings.
+		var side: float = -signf(turn)
+		var middle: Vector2 = (into.orthogonal() * -1.0 + onward.orthogonal() * -1.0).normalized() * side
+		var along: Vector2 = (into + onward).normalized()
+		# The outer side first; the inner side where a landmark or another road has it.
+		if not _try(out, Kind.SWITCHBACK, "bend", road, line[i], middle, along, taken):
+			_try(out, Kind.SWITCHBACK, "bend", road, line[i], -middle, along, taken)
+		var flank: float = BEND_FLANK_M + _jitter(world_seed, line[i])
+		for leg: Array in [[-into * flank, into], [onward * flank, onward]]:
+			var on_line: Vector2 = (line[i] as Vector2) + (leg[0] as Vector2)
+			var out_way: Vector2 = (leg[1] as Vector2).orthogonal() * -side
+			if not _try(out, Kind.ENDCAP, "bend", road, on_line, out_way, leg[1], taken):
+				_try(out, Kind.ENDCAP, "bend", road, on_line, -out_way, leg[1], taken)
+
+
+static func _slopes(out: Array[Dictionary], road: int, line: Array, world_seed: int, taken: Array[Rect2]) -> void:
+	for i: int in range(line.size() - 1):
+		var from: Vector2 = line[i]
+		var run: Vector2 = (line[i + 1] as Vector2) - from
+		var length: float = run.length()
+		if length <= 0.0:
+			continue
+		var along: Vector2 = run / length
+		var across: Vector2 = Vector2(-along.y, along.x)
+		var stretch: Array[Vector2] = []
+		var walked: float = 1.0 + _jitter(world_seed, from)
+		while walked < length:
+			var on_line: Vector2 = from + along * walked
+			if absf(grade(on_line, along)) >= SLOPE:
+				stretch.append(on_line)
+			else:
+				_line_stretch(out, road, stretch, along, across, taken)
+				stretch.clear()
+			walked += SLOPE_EVERY_M
+		_line_stretch(out, road, stretch, along, across, taken)
+
+
+static func _line_stretch(out: Array[Dictionary], road: int, stretch: Array[Vector2], along: Vector2,
+		across: Vector2, taken: Array[Rect2]) -> void:
+	for i: int in stretch.size():
+		var at: Vector2 = stretch[i]
+		var lower: Vector2 = across if _ground(at + across * SIDE_M[0]) <= _ground(at - across * SIDE_M[0]) else -across
+		var end: bool = stretch.size() > 1 and (i == 0 or i == stretch.size() - 1)
+		var kind: Kind = Kind.ENDCAP if end else Kind.RAMP
+		if not _try(out, kind, "slope", road, at, lower, along, taken):
+			_try(out, kind, "slope", road, at, -lower, along, taken)
+
+
+## 0 up to 1 m in sixteenths, from the seed and the place alone.
+static func _jitter(world_seed: int, at: Vector2) -> float:
+	var whole := Vector2i(at.floor())
+	return float(SurfaceScatter.cell_hash(world_seed, whole.x, whole.y, HASH_SALT) & 15) / 16.0
+
+
+static func _try(out: Array[Dictionary], kind: Kind, why: String, road: int, on_line: Vector2,
+		away: Vector2, along: Vector2, taken: Array[Rect2]) -> bool:
+	var yaw: float = atan2(along.x, along.y)
+	for side: float in SIDE_M:
+		var at: Vector2 = on_line + away * side
+		var foot: Rect2 = footprint_of(kind, at, yaw)
+		if not _clear(foot, at, yaw, kind) or taken.any(func(other: Rect2) -> bool: return other.intersects(foot)):
+			continue
+		if out.any(func(other: Dictionary) -> bool: return (other["at"] as Vector2).distance_to(at) < PIECE_APART_M):
+			continue
+		out.append({"kind": kind, "at": at, "yaw": yaw, "foot": foot, "why": why, "road": road})
+		return true
+	return false
+
+
+## The turned piece's four corners (x, z).
+static func corners(kind: Kind, at: Vector2, yaw: float) -> Array[Vector2]:
+	var half: Vector2 = Vector2(VOXELS[kind]) * EDGE_VOXEL_M * 0.5
+	var along := Vector2(sin(yaw), cos(yaw))
+	var across := Vector2(along.y, -along.x)
+	var out: Array[Vector2] = []
+	for sign: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		out.append(at + across * half.x * sign.x + along * half.y * sign.y)
+	return out
+
+
+## The box along x and z round the turned piece.
+static func footprint_of(kind: Kind, at: Vector2, yaw: float) -> Rect2:
+	var round_it: Array[Vector2] = corners(kind, at, yaw)
+	var out := Rect2(round_it[0], Vector2.ZERO)
+	for corner: Vector2 in round_it:
+		out = out.expand(corner)
+	return out
+
+
+## Off the land's edge, the plot, the lanes and their ends' turning room, road cells,
+## pad and sign cells and the wash.
+static func _clear(foot: Rect2, at: Vector2, yaw: float, kind: Kind) -> bool:
+	var checked: Array[Vector2] = corners(kind, at, yaw)
+	checked.append(at)
+	for point: Vector2 in checked:
+		if maxf(absf(point.x), absf(point.y)) > Terrain.HALF_M - 1.0:
+			return false
+		if maxf(absf(point.x), absf(point.y)) < BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M:
+			return false
+		if Terrain.wash_out(point) < Terrain.WASH_REACH:
+			return false
+	for point: Vector2 in [foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y), at]:
+		if BiomeData.road_gap(point) < LANE_HALF_M:
+			return false
+		var cell: Vector2i = Terrain.cell_at(point)
+		if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+			return false
+	for line: Array in BiomeData.road_lines():
+		# A road's far end is its pad: keep the turning room there.
+		if at.distance_to(line.back()) < BigScatter.TURN_RADIUS_M + 1.0:
+			return false
+	return true
+
+
+## Everything already standing (or found in the ground) that a piece must not touch, as
+## x, z boxes grown by GAP_M.
+static func _taken(world_seed: int) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var boxes: Array[Vector4] = BiomeData.spots()
+	boxes.append_array(LandingDressing.parts().values())
+	for box: Vector4 in boxes:
+		out.append(footprint(Vector2(box.x, box.y), Vector2(box.z, box.w)))
+	for feet: Dictionary in [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
+			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
+			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints()]:
+		for foot: Rect2 in feet.values():
+			out.append(foot)
+	for rock: Vector4 in FrostDressing.spots():
+		out.append(footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z))
+	for vent: Vector2 in BasaltDressing.spots():
+		out.append(footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M))
+	for id: StringName in RoadLamps.lamp_ids():
+		for lamp: Vector2 in RoadLamps.spots(id):
+			out.append(footprint(lamp, Vector2.ONE * 0.5))
+	for entry: Dictionary in ExitSignposts.signs():
+		out.append(footprint(entry["at"], Vector2.ONE * 0.8))
+	for id: StringName in BiomeData.ids():
+		out.append(footprint(BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + BiomeData.PAD_CLEAR_M)))
+		for zone: StringName in BiomeData.zones(id):
+			var entrance: Variant = BiomeData.entrance_at(id, zone)
+			if entrance is Vector2:
+				out.append(footprint(entrance, Vector2.ONE * SurfaceScatter.ENTRANCE_CLEAR_M))
+	for entry: Vector3 in BigScatter.surface_ways_in():
+		out.append(footprint(Vector2(entry.x, entry.z), Vector2.ONE * SurfaceScatter.ENTRANCE_CLEAR_M))
+	for plant: HillDressing.Placed in HillDressing.plants():
+		out.append(footprint(Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()))
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = prop["size"]
+		out.append(footprint(prop["at"], Vector2(size.x, size.z) * 0.5))
+	for prop: Dictionary in SurfaceScatter.props(world_seed):
+		out.append(footprint(Vector2(prop["at"]), Vector2.ONE * 0.2))
+	# Ore pockets and reference blocks are there to be dug up.
+	for cell: Vector2i in SurfaceScatter._seed_delta(world_seed):
+		out.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
+	for i: int in out.size():
+		out[i] = out[i].grow(GAP_M)
+	return out
+
+
+func _ready() -> void:
+	name = "RoadEdges"
+	build(GameState.world_seed, GameState.dug)
+	cover(GameState.stone_pieces)
+	GameState.terrain_changed.connect(func() -> void: settle(GameState.dug))
+	GameState.stone_changed.connect(func() -> void: cover(GameState.stone_pieces))
+	# Loading puts the seed in before the farm fields, as SurfaceScatter.
+	GameState.world_seed_changed.connect(_rebuild_on_seed, CONNECT_DEFERRED)
+
+
+func _rebuild_on_seed() -> void:
+	if _built_seed != GameState.world_seed:
+		build(GameState.world_seed, GameState.dug)
+		cover(GameState.stone_pieces)
+
+
+func build(world_seed: int, dug: Dictionary[Vector2i, int]) -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.free()
+	_feet.clear()
+	_built_seed = world_seed
+	var index: int = 0
+	for entry: Dictionary in pieces(world_seed):
+		var kind: Kind = entry["kind"]
+		var yaw: float = entry["yaw"]
+		var piece: Node3D = place("Edge_%d" % index, entry["foot"])
+		var at: Vector2 = entry["at"]
+		# Sunk to the lowest ground under it, so no corner is in the air on a slope.
+		var low: float = _ground(at)
+		for corner: Vector2 in corners(kind, at, yaw):
+			low = minf(low, _ground(corner))
+		piece.position = Vector3(at.x, low - SINK_M, at.y)
+		piece.rotation.y = yaw
+		model(piece, MODELS[kind], EDGE_VOXEL_M)
+		index += 1
+	settle(dug)
