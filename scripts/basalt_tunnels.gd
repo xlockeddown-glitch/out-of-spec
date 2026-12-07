@@ -129,7 +129,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
-	_hud.get_parent().add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	_hud.get_parent().add_child(ActionsMenuUI.new(_menu_actions()))
 	var loom_robots := RobotsUI.new()
 	loom_robots.name = "LoomRobotsUI"
 	loom_robots.cards_only = true
@@ -311,6 +311,11 @@ func _update_phone_speed() -> void:
 		_hud.set_rover_away()
 	else:
 		_hud.set_speed(_rover.speed_mps())
+
+
+## What the pad's actions menu offers here. The zones add their own.
+func _menu_actions() -> Array[StringName]:
+	return ActionsMenuUI.PANEL_ACTIONS
 
 
 ## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },
