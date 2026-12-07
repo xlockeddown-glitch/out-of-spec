@@ -32,8 +32,8 @@ func _relay_in_scene() -> Array:
 func test_mast_and_arch_stand_where_the_world_puts_them() -> String:
 	var landmarks: RelayArchLandmarks = _built()
 	var result: String = ""
-	var mast := landmarks.get_node("Landmarks/RelayMast") as Node3D
-	var arch := landmarks.get_node("Landmarks/ArchHill") as Node3D
+	var mast := landmarks.get_node("RelayMast") as Node3D
+	var arch := landmarks.get_node("ArchHill") as Node3D
 	var cell: Vector2i = RelayArchLandmarks.arch_cell()
 	if mast == null or arch == null:
 		result = "The mast or the arch landmark is missing"
@@ -69,7 +69,7 @@ func test_each_landmark_has_one_hover_name_and_nothing_to_click() -> String:
 	var hints: Dictionary[String, String] = {"RelayMast": "Relay mast", "ArchHill": "Arch hill"}
 	var result: String = ""
 	for label: String in hints:
-		var piece := landmarks.get_node("Landmarks/" + label) as Node3D
+		var piece := landmarks.get_node(label) as Node3D
 		var clicks: Array[Node] = piece.find_children("*", "Area3D", true, false)
 		if clicks.size() != 1 or not clicks[0] is Clickable:
 			result = "%s should have exactly one Clickable" % label
@@ -96,14 +96,15 @@ func _box_of(click: Clickable, index: int) -> AABB:
 
 func test_mast_boxes_cover_the_tower_and_dish_but_not_empty_air() -> String:
 	var landmarks: RelayArchLandmarks = _built()
-	var click := landmarks.get_node("Landmarks/RelayMast/HoverHint") as Clickable
+	var click := landmarks.get_node("RelayMast/HoverHint") as Clickable
 	var result: String = ""
+	if click.get_child_count() != 2:
+		_cleanup()
+		return "The mast hover should be a tower box and a dish box"
 	var tower: AABB = _box_of(click, 0)
 	var dish: AABB = _box_of(click, 1)
 	var half: float = SatelliteRelay.TOWER_HALF_M
-	if click.get_child_count() != 2:
-		result = "The mast hover should be a tower box and a dish box"
-	elif not tower.is_equal_approx(AABB(Vector3(-half, 0.0, -half), Vector3(half * 2.0, SatelliteRelay.TOP_M, half * 2.0))):
+	if not tower.is_equal_approx(AABB(Vector3(-half, 0.0, -half), Vector3(half * 2.0, SatelliteRelay.TOP_M, half * 2.0))):
 		result = "The tower box is not the tower: %s" % tower
 	elif not dish.has_point(SatelliteRelay.DISH_AT) or not dish.encloses(AABB(SatelliteRelay.DISH_AT - Vector3.ONE * SatelliteRelay.DISH_HALF_M, Vector3.ONE * SatelliteRelay.DISH_HALF_M * 2.0)):
 		result = "The dish box does not hold the dish: %s" % dish
@@ -115,7 +116,7 @@ func test_mast_boxes_cover_the_tower_and_dish_but_not_empty_air() -> String:
 
 func test_arch_box_matches_the_hill_dressing_rock() -> String:
 	var landmarks: RelayArchLandmarks = _built()
-	var arch := landmarks.get_node("Landmarks/ArchHill") as Node3D
+	var arch := landmarks.get_node("ArchHill") as Node3D
 	var click := arch.get_node("HoverHint") as Clickable
 	var box: AABB = _box_of(click, 0)
 	var cell: Vector2i = RelayArchLandmarks.arch_cell()
@@ -139,8 +140,8 @@ func test_pieces_sit_on_the_natural_ground_and_add_no_blocking_collision() -> St
 	var landmarks: RelayArchLandmarks = _built()
 	var group := landmarks.get_node("Landmarks") as LandmarkDressing
 	var result: String = ""
-	if group.get_child_count() != 2 + RelayArchLandmarks.CLUTTER.size():
-		result = "Expected the mast, the arch and the clutter, found %d pieces" % group.get_child_count()
+	if group.get_child_count() != RelayArchLandmarks.CLUTTER.size():
+		result = "Expected only the clutter in the group, found %d pieces" % group.get_child_count()
 	for piece: Node3D in group.get_children():
 		var at := Vector2(piece.position.x, piece.position.z)
 		if not is_equal_approx(piece.position.y, Terrain.height(at, empty, true)):
@@ -165,26 +166,70 @@ func _ground_samples() -> Array[float]:
 	return out
 
 
-func test_dug_ground_hides_the_pieces_over_it() -> String:
+func test_dug_ground_hides_only_the_clutter_over_it() -> String:
 	var at: Vector2 = RelayArchLandmarks.clutter_at(3)
 	var dug: Dictionary[Vector2i, int] = {Terrain.cell_at(at): 1}
 	var landmarks: RelayArchLandmarks = _built(dug)
 	var slab := landmarks.get_node("Landmarks/" + RelayArchLandmarks.clutter_label(3)) as Node3D
-	var mast := landmarks.get_node("Landmarks/RelayMast") as Node3D
 	var result: String = ""
-	if slab.visible or not mast.visible:
-		result = "Dug ground should hide only the piece over it"
+	if slab.visible:
+		result = "Dug ground should hide the clutter piece over it"
+	elif not _hover_stands(landmarks):
+		result = "Dug clutter ground should not touch the mast or arch hover"
 	var empty: Dictionary[Vector2i, int] = {}
 	landmarks.settle(empty)
 	if not slab.visible:
 		result = "The piece did not come back when the dig was filled"
-	# Building again with a dig under the mast hides the mast and its hover.
-	var under_mast: Dictionary[Vector2i, int] = {Terrain.cell_at(Terrain.RELAY): 1}
-	landmarks.build(under_mast)
-	var again := landmarks.get_node("Landmarks/RelayMast") as Node3D
-	var click := again.get_node("HoverHint") as Clickable
-	if again.visible or click.enabled:
-		result = "A dig under the mast should hide it and its hover name"
+	# A dig under the mast or the arch leaves their hover names: the mast and rock stay.
+	var under: Dictionary[Vector2i, int] = {Terrain.cell_at(Terrain.RELAY): 1, Terrain.cell_at(RelayArchLandmarks.arch_at()): 1}
+	landmarks.build(under)
+	if not _hover_stands(landmarks):
+		result = "A dig under the mast or arch should leave their hover names"
+	_cleanup()
+	return result
+
+
+func _hover_stands(landmarks: RelayArchLandmarks) -> bool:
+	for label: String in ["RelayMast", "ArchHill"]:
+		var piece := landmarks.get_node(label) as Node3D
+		var click := piece.get_node("HoverHint") as Clickable
+		if not piece.visible or not click.enabled:
+			return false
+	return true
+
+
+func test_the_arch_hover_follows_the_rock_when_dug() -> String:
+	var landmarks: RelayArchLandmarks = _built()
+	var arch := landmarks.get_node("ArchHill") as Node3D
+	var shape := arch.get_node("HoverHint").get_child(0) as CollisionShape3D
+	var dug: Dictionary[Vector2i, int] = {}
+	for z: int in range(0, 7):
+		for x: int in range(60, 67):
+			dug[Vector2i(x, z)] = 3
+	landmarks.settle(dug)
+	var base: float = HillDressing.lowest_under(RelayArchLandmarks.arch_at(), RelayArchLandmarks.arch_half(), dug) - HillDressing.SINK_M
+	var stands: bool = is_equal_approx(arch.position.y + shape.position.y - RelayArchLandmarks.arch_height_m() * 0.5, base)
+	_cleanup()
+	return "" if stands else "The arch hover did not follow the rock's base after a dig"
+
+
+func test_stone_covers_only_the_clutter_and_a_rebuild_keeps_the_cover() -> String:
+	var landmarks: RelayArchLandmarks = _built()
+	var slab := landmarks.get_node("Landmarks/" + RelayArchLandmarks.clutter_label(3)) as Node3D
+	var stone: Dictionary[Vector2i, int] = {Terrain.cell_at(RelayArchLandmarks.clutter_at(3)): 1,
+		Terrain.cell_at(Terrain.RELAY): 1}
+	var result: String = ""
+	landmarks.cover(stone)
+	if slab.visible or not _hover_stands(landmarks):
+		result = "Stone should hide the clutter piece under it and leave the hover names"
+	landmarks.build({})
+	var again := landmarks.get_node("Landmarks/" + RelayArchLandmarks.clutter_label(3)) as Node3D
+	if again.visible:
+		result = "A rebuild dropped the stone cover"
+	var none: Dictionary[Vector2i, int] = {}
+	landmarks.cover(none)
+	if not again.visible:
+		result = "The piece did not come back when the stone was cleared"
 	_cleanup()
 	return result
 
@@ -239,7 +284,7 @@ func test_the_route_checks_still_pass_with_the_landmarks_standing() -> String:
 	var blocked: Dictionary[Vector2i, String] = fixed.duplicate()
 	var feet: Dictionary[String, Rect2] = RelayArchLandmarks.landmark_footprints()
 	var group := landmarks.get_node("Landmarks") as LandmarkDressing
-	if group.get_child_count() != feet.size():
+	if group.get_child_count() != RelayArchLandmarks.CLUTTER.size():
 		_cleanup()
 		return "The built pieces do not match the footprints"
 	for label: String in feet:
@@ -286,6 +331,6 @@ func test_two_instances_build_the_same_pieces() -> String:
 	for piece: Node3D in b.get_node("Landmarks").get_children():
 		right.append([piece.name, piece.transform])
 	_cleanup()
-	if left.size() != 2 + RelayArchLandmarks.CLUTTER.size() or var_to_bytes(left) != var_to_bytes(right):
+	if left.size() != RelayArchLandmarks.CLUTTER.size() or var_to_bytes(left) != var_to_bytes(right):
 		return "Two builds gave different landmark pieces"
 	return ""

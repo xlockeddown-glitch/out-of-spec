@@ -37,6 +37,9 @@ const CLUTTER: Array[Dictionary] = [
 ]
 
 var _landmarks: LandmarkDressing
+var _mast: Node3D
+var _arch: Node3D
+var _stone: Dictionary[Vector2i, int] = {}
 
 
 ## The arch rock's cell: the first ARCH in HillDressing.ROCKS.
@@ -62,7 +65,7 @@ static func arch_half() -> Vector2:
 
 
 static func arch_height_m() -> float:
-	return HillDressing.ROCK_SIZE_M[HillDressing.ROCKS[arch_cell()]].y
+	return HillDressing.ROCK_SIZE_M[HillDressing.Rock.ARCH].y
 
 
 static func clutter_label(index: int) -> String:
@@ -98,29 +101,48 @@ func _ready() -> void:
 	GameState.stone_changed.connect(func() -> void: cover(GameState.stone_pieces))
 
 
-## Builds the pieces, hidden where `dug` has dug under them. Builds again if called twice.
+## Builds the pieces, hidden where `dug` has dug under them, and covered by the
+## stone last given to cover(). Builds again if called twice. The mast and arch
+## hover pieces own no visuals (the relay and the rock are other nodes), so they stay
+## put under this node; only the clutter hides on dig or stone.
 func build(dug: Dictionary[Vector2i, int] = {}) -> void:
-	if _landmarks != null:
-		LandmarkDressing.release_hover(_landmarks)
-		remove_child(_landmarks)
-		_landmarks.queue_free()
+	for old: Node in [_landmarks, _mast, _arch]:
+		if old != null:
+			LandmarkDressing.release_hover(old)
+			remove_child(old)
+			old.queue_free()
 	_landmarks = LandmarkDressing.new()
 	_landmarks.name = "Landmarks"
 	add_child(_landmarks)
 	var feet: Dictionary[String, Rect2] = landmark_footprints()
-	_build_mast(_landmarks.place("RelayMast", feet["RelayMast"]))
-	_build_arch(_landmarks.place("ArchHill", feet["ArchHill"]))
+	_mast = _hover_piece("RelayMast", mast_at())
+	_build_mast(_mast)
+	_arch = _hover_piece("ArchHill", arch_at())
+	_build_arch(_arch)
 	for i: int in CLUTTER.size():
 		_build_clutter(_landmarks.place(clutter_label(i), feet[clutter_label(i)]), i)
+	_seat_arch(dug)
 	_landmarks.settle(dug)
+	_landmarks.cover(_stone)
 
 
 func settle(dug: Dictionary[Vector2i, int]) -> void:
+	_seat_arch(dug)
 	_landmarks.settle(dug)
 
 
 func cover(pieces: Dictionary[Vector2i, int]) -> void:
+	_stone = pieces
 	_landmarks.cover(pieces)
+
+
+func _hover_piece(label: String, at: Vector2) -> Node3D:
+	var empty: Dictionary[Vector2i, int] = {}
+	var piece := Node3D.new()
+	piece.name = label
+	piece.position = Vector3(at.x, Terrain.height(at, empty, true), at.y)
+	add_child(piece)
+	return piece
 
 
 ## A narrow box on the tower and a box round the dish, one hover name.
@@ -136,13 +158,18 @@ static func _build_mast(mast: Node3D) -> void:
 	mast.get_node("HoverHint").add_child(dish)
 
 
-## The box stands on the rock's real base (the lowest ground under it, less its sink).
 static func _build_arch(arch: Node3D) -> void:
 	var half: Vector2 = arch_half()
-	var empty: Dictionary[Vector2i, int] = {}
-	var base: float = HillDressing.lowest_under(arch_at(), half, empty) - HillDressing.SINK_M - arch.position.y
 	LandmarkDressing.add_hint(arch, ARCH_HINT, AABB(
-		Vector3(-half.x, base, -half.y), Vector3(half.x * 2.0, arch_height_m(), half.y * 2.0)))
+		Vector3(-half.x, 0.0, -half.y), Vector3(half.x * 2.0, arch_height_m(), half.y * 2.0)))
+
+
+## The box stands on the rock's real base: HillDressing sits the rock on the lowest
+## ground under it, less its sink, as `dug` leaves the ground.
+func _seat_arch(dug: Dictionary[Vector2i, int]) -> void:
+	var shape := _arch.get_node("HoverHint").get_child(0) as CollisionShape3D
+	var base: float = HillDressing.lowest_under(arch_at(), arch_half(), dug) - HillDressing.SINK_M - _arch.position.y
+	shape.position.y = base + arch_height_m() * 0.5
 
 
 static func _build_clutter(piece: Node3D, index: int) -> void:
