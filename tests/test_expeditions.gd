@@ -561,10 +561,12 @@ func test_day_trips_to_phobos_and_deimos_are_unchanged() -> String:
 func test_a_day_trip_still_ends_at_the_nights_recall() -> String:
 	var gs: GameStateScript = _state()
 	GameClock.elapsed_days = 3.0 * HOUR
-	gs.book_shuttle(Shuttle.DEIMOS, [HOST])
+	var booked: String = gs.book_shuttle(Shuttle.DEIMOS, [HOST])
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 3.0)
 	gs._end_due_trips()
 	var problem: String = "" if gs.shuttle_trips.is_empty() and gs.place_of(HOST) == ZonePresence.FARM else "The day trip is sent home when the night closes"
+	if booked != "":
+		problem = "The day trip is booked: '%s'" % booked
 	_done(gs)
 	return problem
 

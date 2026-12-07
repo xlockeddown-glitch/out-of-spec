@@ -495,9 +495,9 @@ func test_depth_save_schema() -> String:
 				["lifts_repaired at depth 0", { "lifts_repaired": { ZoneDepth.ZONE: [0] } },
 						ZoneDepth.lifts_problem({ ZoneDepth.ZONE: [0] })],
 				["phobos_finds_taken bad id", { "phobos_finds_taken": { "day": 1, "ids": ["bad_id"] } },
-						PhobosDepth.taken_problem({ "day": 1, "ids": ["bad_id"] })],
+						"'phobos_finds_taken' holds a find id that is not valid or is repeated."],
 				["deimos_crates_opened bad id", { "deimos_crates_opened": { "day": 1, "ids": ["bad_id"] } },
-						DeimosDepth.opened_problem({ "day": 1, "ids": ["bad_id"] })],
+						"'deimos_crates_opened' holds a crate id that is not valid or is repeated."],
 			]
 			for case: Array in bad_cases:
 				var corrupted: Dictionary = base.duplicate(true)
@@ -510,6 +510,19 @@ func test_depth_save_schema() -> String:
 					break
 				if got != str(case[2]):
 					err = "Schema case '%s' must be refused for its own key: expected '%s', got '%s'." % [str(case[0]), str(case[2]), got]
+					break
+		if err == "":
+			# Positive control: the same patches with a valid id are accepted.
+			var good_cases: Array[Array] = [
+				["phobos_finds_taken", PhobosDepth.find_id(0)],
+				["deimos_crates_opened", DeimosDepth.crate_id(0)],
+			]
+			for case: Array in good_cases:
+				var patched: Dictionary = base.duplicate(true)
+				patched[case[0]] = { "day": 1, "ids": [case[1]] }
+				var got: String = gs.farm_dict_problem(patched)
+				if got != "":
+					err = "Control: '%s' with valid id '%s' must be accepted, got '%s'." % [case[0], case[1], got]
 					break
 		gs.free()
 		return err

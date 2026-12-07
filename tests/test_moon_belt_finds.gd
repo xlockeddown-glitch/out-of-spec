@@ -198,6 +198,11 @@ func test_take_moon_find_success_refusals_and_coop_guest() -> String:
 			problems.append("Guest request did not forward take_moon_find: %s" % [forwarded])
 		if "d2_f1" in gs.moon_finds_taken_today():
 			problems.append("Guest request mutated local moon_finds_taken.")
+		# Positive control: in this same state a local take succeeds, so the check above can fail.
+		commands.guest = false
+		var local_moon: String = gs.take_moon_find("d2_f1", day, HOST)
+		if local_moon != "" or not "d2_f1" in gs.moon_finds_taken_today():
+			problems.append("Control: a local take of d2_f1 failed: '%s'." % local_moon)
 		commands.free()
 		gs.free()
 		return "\n".join(problems)
@@ -295,6 +300,11 @@ func test_take_belt_find_success_refusals_and_coop_guest() -> String:
 			problems.append("Guest request did not forward take_belt_find: %s" % [forwarded])
 		if "d2_f1" in gs.belt_finds_taken_today():
 			problems.append("Guest request mutated local belt_finds_taken.")
+		# Positive control: in this same state a local take succeeds, so the check above can fail.
+		commands.guest = false
+		var local_belt: String = gs.take_belt_find("d2_f1", day, HOST)
+		if local_belt != "" or not "d2_f1" in gs.belt_finds_taken_today():
+			problems.append("Control: a local take of d2_f1 failed: '%s'." % local_belt)
 		commands.free()
 		gs.free()
 		return "\n".join(problems)
@@ -415,6 +425,11 @@ func test_use_lift_success_refusals_and_coop_guest() -> String:
 			problems.append("Guest request did not forward use_lift: %s" % [forwarded])
 		if gs.rover_depth != 3:
 			problems.append("Guest request mutated local rover_depth.")
+		# Positive control: in this same state a local ride succeeds, so the check above can fail.
+		commands.guest = false
+		var local_ride: String = gs.use_lift(0, HOST)
+		if local_ride != "" or gs.rover_depth != 0:
+			problems.append("Control: a local use_lift(0) failed: '%s', depth=%d." % [local_ride, gs.rover_depth])
 		commands.free()
 		gs.free()
 		return "\n".join(problems)
