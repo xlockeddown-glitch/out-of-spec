@@ -1,6 +1,6 @@
 class_name WayUpBeacon
 extends RefCounted
-## Visual exit landmark for the deeper floors.
+## Visual exit landmark for the floors below the hub.
 
 const MODEL_PATH := "res://assets/voxels/way_up_beacon_post.glb"
 const EMISSION_ENERGY := 2.8  # [PLACEHOLDER]
@@ -8,7 +8,7 @@ const PAD_OFFSET := Vector3(1.15, 0.04, 1.0)  # [PLACEHOLDER] Off centre, on top
 
 
 static func wanted(depth: int) -> bool:
-	return depth >= 2
+	return depth >= 1
 
 
 static func add_to_pad(pad: Node3D, depth: int) -> void:

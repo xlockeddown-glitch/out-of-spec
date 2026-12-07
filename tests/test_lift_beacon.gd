@@ -1,0 +1,298 @@
+extends RefCounted
+## The amber lift beacon stands beside every lift, from the lift's seeded position only.
+
+## Zones whose lift is a ZoneDepthProps station.
+const STATION_ZONES: Array[String] = [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]
+
+
+## Every (zone, depth) pair with a repairable lift, read from the zone table.
+func _lifts() -> Array[Array]:
+	var out: Array[Array] = []
+	for id: StringName in ZoneData.ids():
+		var zone := String(id)
+		for depth: int in range(0, ZoneDepth.max_depth_of(zone) + 1):
+			if QuestEngine.has_repairable_lift(zone, depth):
+				out.append([zone, depth])
+	return out
+
+
+func test_every_lift_zone_is_handled() -> String:
+	var seen: Array[String] = []
+	for pair: Array in _lifts():
+		if not pair[0] in seen:
+			seen.append(pair[0])
+	if seen.is_empty():
+		return "No zone has a repairable lift."
+	for zone: String in seen:
+		if not zone in STATION_ZONES and zone != MoonDepth.ZONE and zone != BeltDepth.ZONE:
+			return "%s has a lift but no lift beacon." % zone
+	return ""
+
+
+## Half the lift deck (2.55 m) and half the beacon's widest part (the 0.34 m lamp).
+const DECK_HALF := 1.275
+const LAMP_HALF := 0.17
+
+
+## Every station depth that draws a lift: the hub (0) and each lift depth of the zone.
+func _station_depths(zone: String) -> Array[int]:
+	var out: Array[int] = [0]
+	for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
+		if ZoneDepth.is_lift_depth(depth, zone):
+			out.append(depth)
+	return out
+
+
+## The beacon's world position (lift position plus its own offset), or INF if there is none.
+func _beacon_world(props: ZoneDepthProps) -> Vector3:
+	var beacon := props.find_child("LiftBeacon", true, false) as Node3D
+	if beacon == null or beacon.get_parent() != props.get_node("Lift"):
+		return Vector3.INF
+	return beacon.position + beacon.get_parent().position
+
+
+func test_station_lifts_get_a_beacon_beside_the_deck() -> String:
+	var held_seed: int = GameState.world_seed
+	GameState.world_seed = 424242
+	var checked := 0
+	var problem := ""
+	for zone: String in STATION_ZONES:
+		for depth: int in _station_depths(zone):
+			# Repaired and broken lifts take the same build path; both get a beacon.
+			for repaired: bool in [false, true]:
+				var props := ZoneDepthProps.new()
+				props.build_lift(depth, repaired)
+				var at := _beacon_world(props)
+				var lift_at: Vector3 = ZoneDepth.lift_position(depth)
+				var gap: Vector3 = at - lift_at
+				var beacon := props.find_child("LiftBeacon", true, false) as Node3D
+				if at == Vector3.INF:
+					problem = "%s depth %d has no lift beacon." % [zone, depth]
+				elif absf(gap.x) < DECK_HALF + LAMP_HALF and absf(gap.z) < DECK_HALF + LAMP_HALF:
+					problem = "%s depth %d: the beacon lamp touches the lift deck." % [zone, depth]
+				elif not beacon.find_children("*", "CollisionObject3D", true, false).is_empty():
+					problem = "The lift beacon has collision."
+				props.free()
+				if problem != "":
+					break
+				checked += 1
+			if problem != "":
+				break
+		if problem != "":
+			break
+	GameState.world_seed = held_seed
+	if problem != "":
+		return problem
+	return "" if checked >= STATION_ZONES.size() * 2 * 2 else "Too few station lifts were checked (%d)." % checked
+
+
+func test_station_beacons_stand_on_the_walkable_floor() -> String:
+	var held_seed: int = GameState.world_seed
+	GameState.world_seed = 424242
+	var problem := ""
+	var checked := 0
+	for zone: String in STATION_ZONES:
+		for depth: int in _station_depths(zone):
+			var props := ZoneDepthProps.new()
+			props.build_lift(depth, false)
+			var at := _beacon_world(props)
+			props.free()
+			var grid: PackedStringArray = ZoneDepth.grid_for(depth, 424242, 1, zone)
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
+				var foot := Vector3(at.x + corner.x * LAMP_HALF, 0.0, at.z + corner.y * LAMP_HALF)
+				if not TunnelRock.holds_in(grid, foot):
+					problem = "%s depth %d: the lift beacon stands in a wall." % [zone, depth]
+					break
+			if problem != "":
+				break
+			checked += 1
+		if problem != "":
+			break
+	GameState.world_seed = held_seed
+	if problem != "":
+		return problem
+	return "" if checked > 0 else "No station beacon was checked."
+
+
+func test_lift_beacon_is_amber_not_teal_and_emissive() -> String:
+	var beacon := LiftBeacon.make()
+	var post := beacon.get_node("Post") as MeshInstance3D
+	var material := post.mesh.material as StandardMaterial3D
+	var problem := ""
+	if not material.emission_enabled or material.emission_energy_multiplier <= 1.0:
+		problem = "The lift beacon is not glowing."
+	elif material.albedo_color.is_equal_approx(Color("#38e1c6")) or material.albedo_color.r < material.albedo_color.b:
+		problem = "The lift beacon is not amber."
+	elif not beacon.find_children("*", "Light3D", true, false).is_empty():
+		problem = "The lift beacon has a light."
+	beacon.free()
+	return problem
+
+
+func test_lift_beacon_position_is_the_same_for_host_and_guest() -> String:
+	var held_seed: int = GameState.world_seed
+	var found: Array[Vector3] = []
+	for peer: int in 2:
+		GameState.world_seed = 424242  # host and guest share the seed
+		var props := ZoneDepthProps.new()
+		props.build_lift(ZoneDepth.LIFT_EVERY, false)
+		var beacon := props.find_child("LiftBeacon", true, false) as Node3D
+		found.append(beacon.position + beacon.get_parent().position if beacon != null else Vector3.INF)
+		props.free()
+	GameState.world_seed = held_seed
+	if found[0] == Vector3.INF or found[0] != found[1]:
+		return "Host and guest put the lift beacon in different places."
+	var lift_at: Vector3 = ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY)
+	if not (found[0] - lift_at).is_equal_approx(LiftBeacon.LIFT_OFFSET):
+		return "The beacon is not at the lift's offset."
+	return ""
+
+
+func _snapshot() -> Dictionary:
+	return {
+		"seed": GameState.world_seed,
+		"local": GameState.local_player_id,
+		"places": GameState.player_places.duplicate(true),
+		"trips": GameState.shuttle_trips.duplicate(true),
+		"belt_depth": BeltClaim.local_depth,
+		"moon_depth": MoonCave.local_depth,
+		"elapsed_days": GameClock.elapsed_days,
+	}
+
+
+func _restore(snap: Dictionary) -> void:
+	GameState.world_seed = int(snap["seed"])
+	GameState.local_player_id = str(snap["local"])
+	GameState.player_places = (snap["places"] as Dictionary).duplicate(true)
+	GameState.shuttle_trips = (snap["trips"] as Dictionary).duplicate(true)
+	BeltClaim.local_depth = int(snap["belt_depth"])
+	MoonCave.local_depth = int(snap["moon_depth"])
+	GameClock.elapsed_days = snap["elapsed_days"]
+
+
+func _free(node: Node) -> void:
+	if node != null and is_instance_valid(node):
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.free()
+
+
+## Builds the real scene for a moon or belt depth with `world_seed`; the caller frees it.
+func _scene(path: String, zone: String, depth: int, world_seed: int) -> Node:
+	var me: String = GameState.local_player_id if GameState.local_player_id != "" else GameState.HOST_PLAYER_ID
+	GameState.local_player_id = me
+	GameState.set_world_seed(world_seed)
+	GameState.player_places[me] = [zone, depth]
+	GameState.shuttle_trips[me] = { "moon": zone, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	return scene
+
+
+func _beacon_under(parent: Node) -> Node3D:
+	return parent.find_child("LiftBeacon", true, false) as Node3D
+
+
+## The moon cave's beacon at `depth` in the real scene: its world position, or INF if none.
+func _moon_beacon(depth: int, world_seed: int) -> Vector3:
+	MoonCave.local_depth = depth
+	var scene := _scene(MoonCave.SCENE_PATH, MoonDepth.ZONE, depth, world_seed) as MoonCave
+	var beacon := _beacon_under(scene._cave)
+	var at: Vector3 = beacon.position if beacon != null else Vector3.INF
+	if beacon != null:
+		var lift := scene.get_node_or_null("Lift") as Clickable  # the target; its part is a child
+		var size := Vector3(1.6, 1.0, 1.6)  # the Lift target's box (moon_cave.gd)
+		var centre: Vector3 = lift.position if lift != null else Vector3.INF
+		if lift == null or absf(at.x - centre.x) < size.x * 0.5 + LAMP_HALF and absf(at.z - centre.z) < size.z * 0.5 + LAMP_HALF:
+			at = Vector3.INF
+		elif absf(at.x) + LAMP_HALF > MoonCave.HALF_X - 0.5 or absf(at.z) + LAMP_HALF > MoonCave.HALF_Z - 0.5:
+			at = Vector3.INF
+	_free(scene)
+	return at
+
+
+func test_moon_lift_beacon_is_built_clear_of_the_lift_and_the_walls() -> String:
+	var snap := _snapshot()
+	var at := _moon_beacon(MoonDepth.LIFT_DEPTH, 424242)
+	_restore(snap)
+	if at == Vector3.INF:
+		return "The moon lift depth has no beacon clear of the lift target and the walls. "
+	if not at.is_equal_approx(MoonDepth.LIFT_AT + LiftBeacon.LIFT_OFFSET):
+		return "The moon beacon is not at the lift's offset."
+	return ""
+
+
+func test_moon_depths_without_a_lift_have_no_beacon() -> String:
+	var snap := _snapshot()
+	var found := false
+	for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
+		if depth == MoonDepth.LIFT_DEPTH:
+			continue
+		MoonCave.local_depth = depth
+		var scene := _scene(MoonCave.SCENE_PATH, MoonDepth.ZONE, depth, 424242) as MoonCave
+		found = found or _beacon_under(scene) != null
+		_free(scene)
+	_restore(snap)
+	return "A moon depth with no lift has a lift beacon." if found else ""
+
+
+func test_moon_beacon_position_is_the_same_for_host_and_guest() -> String:
+	var snap := _snapshot()
+	var first := _moon_beacon(MoonDepth.LIFT_DEPTH, 777)
+	var second := _moon_beacon(MoonDepth.LIFT_DEPTH, 777)
+	_restore(snap)
+	if first == Vector3.INF or first != second:
+		return "Host and guest put the moon lift beacon in different places."
+	return ""
+
+
+## The belt's beacon in the real claim at the tether station depth, relative to the last hold.
+func _belt_beacon(world_seed: int, depth: int) -> Dictionary:
+	BeltClaim.local_depth = depth
+	var scene := _scene(BeltClaim.SCENE_PATH, BeltDepth.ZONE, depth, world_seed) as BeltClaim
+	var beacon := _beacon_under(scene._claim)
+	var out := { "found": beacon != null }
+	if beacon != null:
+		var last: Vector3 = scene.drift.holds[scene.drift.holds.size() - 1]
+		out["at"] = beacon.position
+		out["offset"] = beacon.position - last
+		var station: Node3D = scene._station
+		var station_at: Vector3 = station.position if station != null else Vector3.INF
+		out["clear_of_station"] = station != null and (absf(beacon.position.x - station_at.x) >= 0.5 + LAMP_HALF \
+			or absf(beacon.position.z - station_at.z) >= 0.5 + LAMP_HALF)
+	_free(scene)
+	return out
+
+
+func test_belt_station_depth_has_a_beacon_on_the_rock_clear_of_the_station() -> String:
+	var snap := _snapshot()
+	var built := _belt_beacon(424242, BeltHazards.STATION_DEPTH)
+	_restore(snap)
+	if not built["found"]:
+		return "The belt tether station depth has no lift beacon."
+	if not (built["offset"] as Vector3).is_equal_approx(BeltClaim.BEACON_OFFSET):
+		return "The belt beacon is not at BeltClaim.BEACON_OFFSET from the last hold."
+	if not built["clear_of_station"]:
+		return "The belt beacon sits in the tether station."
+	return ""
+
+
+func test_belt_depths_without_the_station_have_no_beacon() -> String:
+	var snap := _snapshot()
+	var other: int = 1 if BeltHazards.STATION_DEPTH != 1 else 2
+	var built := _belt_beacon(424242, other)
+	_restore(snap)
+	return "A belt depth with no tether station has a lift beacon." if built["found"] else ""
+
+
+func test_belt_beacon_position_is_the_same_for_host_and_guest() -> String:
+	var snap := _snapshot()
+	var first := _belt_beacon(31337, BeltHazards.STATION_DEPTH)
+	var second := _belt_beacon(31337, BeltHazards.STATION_DEPTH)
+	var other := _belt_beacon(31338, BeltHazards.STATION_DEPTH)
+	_restore(snap)
+	if not first["found"] or first["at"] != second["at"]:
+		return "Host and guest put the belt beacon in different places."
+	if not other["found"]:
+		return "A second seed has no belt beacon."
+	return ""

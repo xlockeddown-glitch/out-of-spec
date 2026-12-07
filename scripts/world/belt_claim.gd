@@ -8,6 +8,11 @@ const GRIP_COLOUR := Color(0.21, 0.78, 0.76)
 const SAMPLE_COLOUR := Color(0.95, 0.66, 0.23)
 const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 
+## Lift beacon on the tether station's rock, relative to the last hold: off the station box
+## (x -1.8, 1 m wide) and the rock's top (y -0.3, a 1.4 m rock centred 1 m below the hold), so it
+## stands on the rock rather than in it. Seeded by the hold only, so host and guest match.
+const BEACON_OFFSET := Vector3(-1.2, -0.3, 1.0)  # [PLACEHOLDER]
+
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
 const MISS_MARGIN_MS: int = 300
@@ -139,6 +144,7 @@ func _build_claim(from_deeper: bool) -> void:
 			"belt_station_hint", _repair_station.bind(last))
 		var cost: Vector2i = BeltHazards.station_cost()
 		_station.hint = Shuttle.text("belt_station_hint") % [SP811.integer(cost.x), SP811.integer(cost.y)]
+		LiftBeacon.add_at(_claim, drift.holds[last] + BEACON_OFFSET)
 	drift.hold_on(last if from_deeper else 0)
 	_show_samples()
 	_show_hazards()
