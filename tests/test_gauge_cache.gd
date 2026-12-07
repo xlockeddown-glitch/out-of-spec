@@ -360,7 +360,6 @@ func test_guest_never_runs_take_find_locally_and_protocol_stays_put() -> String:
 	var data: Dictionary = pick["data"]
 	var find: Dictionary = pick["find"]
 	var saved_elapsed: float = GameClock.elapsed_days
-	var held_guest: bool = FarmCommands.guest
 	GameClock.elapsed_days = float(day - 1)
 
 	var gs: GameStateScript = _state()
@@ -383,7 +382,6 @@ func test_guest_never_runs_take_find_locally_and_protocol_stays_put() -> String:
 	if not gs.found_blocks.is_empty():
 		problems.append("Guest request mutated local found_blocks.")
 
-	commands.guest = held_guest
 	commands.free()
 	gs.free()
 	GameClock.elapsed_days = saved_elapsed

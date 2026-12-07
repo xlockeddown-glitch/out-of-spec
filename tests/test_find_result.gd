@@ -4,6 +4,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const SceneKit: GDScript = preload("res://tests/test_hazard_hint_scenes.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED: int = 424242
@@ -165,7 +166,6 @@ func test_a_reply_with_other_wording_is_still_read_by_its_fields() -> String:
 
 func test_a_guest_asks_the_host_and_reads_the_fields_not_the_words() -> String:
 	var problems: Array[String] = []
-	var held_guest: bool = FarmCommands.guest
 	var gs: GameStateScript = _state()
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
@@ -194,7 +194,6 @@ func test_a_guest_asks_the_host_and_reads_the_fields_not_the_words() -> String:
 	var bad: Variant = await commands.request(&"take_find_result", [5])
 	if AquiferDepth.result_ok(bad) or AquiferDepth.result_text(bad) == "":
 		problems.append("A bad request was not a refusal: %s." % [bad])
-	commands.guest = held_guest
 	commands.free()
 	gs.free()
 	problems = problems.filter(func(line: String) -> bool: return line != "")
@@ -229,3 +228,94 @@ func test_the_host_runs_a_guests_take_through_the_command_and_answers_in_fields(
 	GameClock.elapsed_days = saved
 	problems = problems.filter(func(line: String) -> bool: return line != "")
 	return "\n".join(problems)
+
+
+## BELOW_ONLY: a take from the farm or the dome is a late one. It is refused, and unlike a
+## take from below it does not get the player out of bed.
+func test_a_take_from_the_farm_or_dome_is_refused_and_wakes_nobody() -> String:
+	var saved: float = GameClock.elapsed_days
+	var held_bed: Array[String] = CoopBeds.in_bed.duplicate()
+	var pick: Dictionary = _pick(false, 0)
+	if pick.is_empty():
+		return "No plain deep find in 250 days."
+	var problems: Array[String] = []
+	var gs: GameStateScript = _at(pick, true, 0)
+	var commands: Node = CommandsScript.new()
+	commands.state = gs
+	var args: Array = [str(pick["find"]["id"]), int(pick["day"])]
+	var credits: int = gs.credits
+	for place: String in [ZonePresence.FARM, ZonePresence.DOME]:
+		CoopBeds.in_bed.assign([GUEST])
+		gs.player_places[GUEST] = [place, 0]
+		var late: Variant = commands.execute(GUEST, &"take_find_result", args)
+		if AquiferDepth.result_ok(late) or AquiferDepth.result_text(late) != "Finds lie where the rover is.":
+			problems.append("A take from the %s answered %s." % [place, late])
+		if not GUEST in CoopBeds.in_bed:
+			problems.append("A take from the %s got the player up." % place)
+	if gs.credits != credits or not gs.finds_taken.is_empty():
+		problems.append("A refused take paid or was recorded.")
+	# Control: from below even a refused take (a stale day) gets the player up.
+	gs.player_places[GUEST] = [ZONE, int(pick["depth"])]
+	CoopBeds.in_bed.assign([GUEST])
+	var stale_day: Variant = commands.execute(GUEST, &"take_find_result", [args[0], int(pick["day"]) - 1])
+	if AquiferDepth.result_ok(stale_day) or GUEST in CoopBeds.in_bed:
+		problems.append("A refused take from below: %s, in bed %s." % [stale_day, CoopBeds.in_bed])
+	# The same call from below succeeds, and that player is up.
+	CoopBeds.in_bed.assign([GUEST])
+	var taken: Variant = commands.execute(GUEST, &"take_find_result", args)
+	problems.append(_shape(taken, true, false, ""))
+	if GUEST in CoopBeds.in_bed:
+		problems.append("A take from below left the player in bed.")
+	CoopBeds.in_bed.assign(held_bed)
+	commands.free()
+	gs.free()
+	GameClock.elapsed_days = saved
+	problems = problems.filter(func(line: String) -> bool: return line != "")
+	return "\n".join(problems)
+
+
+## The real Aquifer scene's _use_find, with the host's answer canned.
+func test_the_scene_logs_a_take_by_its_fields() -> String:
+	var kit: RefCounted = SceneKit.new()
+	var snap: Dictionary = kit._snapshot()
+	kit._prepare(snap)
+	var held_remote: Callable = FarmCommands.remote
+	GameState.rover_zone = AquiferDepth.ZONE
+	GameState.rover_depth = 1
+	GameState.rover_lent = true
+	GameState.pools_drained = {}
+	GameState.valves_shut = {}
+	GameState.finds_taken = {}
+	var scene: FloodedAquifer = (load(SceneSwitcher.AQUIFER_SCENE) as PackedScene).instantiate() as FloodedAquifer
+	kit._root().add_child(scene)
+	var hud: Node = scene.get("_hud") as Node
+	var finds: Array = ZoneDepth.local_layout.get("finds", [])
+	if hud == null or finds.is_empty():
+		return kit._finish(snap, [scene], "No HUD or no find at depth 1.")
+	var id: String = str(finds[0]["id"])
+	var reward: String = "FIND: " + AquiferDepth.reward_text(str(finds[0]["kind"]), 1)
+	var tip: String = str(HazardHints.WORDS[&"water"])
+	var cases: Array = [
+		[AquiferDepth.find_result(false, true, "Damp.", "Not today."), ["FIND: Not today."]],
+		[AquiferDepth.find_result(true, false, "", "Words on a success."), [reward]],
+		[AquiferDepth.find_result(true, true, "Soggy.", "Other words."), [reward, "FIND: " + AquiferDepth.CASE_BLOCK_REPLY, "WET PACK: Soggy.", tip]],
+	]
+	var sent: Array = [null]
+	var calls: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		calls.append([action, args])
+		return sent[0]
+	var problems: Array[String] = []
+	for case: Array in cases:
+		sent[0] = case[0]
+		calls.clear()
+		kit._clear_log(hud)
+		await scene._use_find(id)
+		var lines: Array = Array(hud.get("_log_lines"))
+		if lines != case[1]:
+			problems.append("For %s the log was %s, expected %s." % [case[0], lines, case[1]])
+		if calls != [[&"take_find_result", [id, int(ZoneDepth.local_layout.get("day", 0))]]]:
+			problems.append("The scene sent %s." % [calls])
+	FarmCommands.remote = held_remote
+	return kit._finish(snap, [scene], "\n".join(problems))
