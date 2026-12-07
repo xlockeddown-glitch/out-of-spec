@@ -127,10 +127,18 @@ func test_a_fresh_scene_matches_the_state() -> String:
 	return _with_state(18, 1, func() -> String:
 		var lamps: RoadLamps = _built()
 		for id: StringName in RoadLamps.lamp_ids():
-			if lamps.is_lit(id) != RoadLamps.is_open(id, 18, 1):
+			# A branch zone opens at its own band start; a biome by its own rule.
+			var expected: bool = ZoneData.band_of(ZoneData.zone(id)).x <= 18 if BiomeData.branches().has(id) else BiomeData.is_open(id, 18, 1)
+			if lamps.is_lit(id) != expected:
 				return "%s is lit %s in a fresh scene" % [id, lamps.is_lit(id)]
 		if lamps.is_lit(&"landing_field"):
 			return "The Landing Field is lit at lab 18"
+		for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves"]:
+			if not lamps.is_lit(zone):
+				return "%s is dark at lab 18" % zone
+		for zone: StringName in [&"valles_marineris", &"olympus_caves", &"polar_caps"]:
+			if lamps.is_lit(zone):
+				return "%s is lit at lab 18" % zone
 		return "")
 
 
