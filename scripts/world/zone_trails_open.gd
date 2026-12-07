@@ -3,8 +3,9 @@ extends RefCounted
 ## Slice 211: the faint trail on the open hub decks (Phobos, Deimos, the Belt), from where the walker
 ## arrives to each site and the way down. The decks are built from constants, so what stands on them is
 ## read from the built scene: anything standing is walked round, anything flat is ground the dashes lie
-## on. Around each site a fixed block stands in for its meshes, which may change with synced state (an
-## opened crate, a pitched camp), so a host and a guest plan the same trail. The only seeded parts are
+## on. Around each site a fixed block stands in for its meshes: nothing inside it is read, standing or
+## flat, since those may change with synced state (an opened crate, a pitched camp), so a host and a
+## guest plan the same trail. The only seeded parts are
 ## ZoneScatter (kept off) and the dashes' jitter. The drawing is ZoneTrail's. Numbers [PLACEHOLDER].
 
 const MOONS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, BeltHub.BELT]
@@ -17,17 +18,13 @@ const BODY_M := 0.7
 ## A mesh whose top is no higher than this is ground; one that starts above HEAD_M is overhead.
 const FLAT_TOP_M := 0.13
 const HEAD_M := 1.8
-## Small meshes (no side over SITE_SMALL_M) this near a site are not read; SITE_BLOCK_M (a square)
-## stands in for them. Bigger ones there are fixed furniture (the shop counter) and are read.
-const SITE_SKIP_M := 1.6
-const SITE_SMALL_M := 2.4
+## Wider and taller than this together is a body in the sky.
+const SKY_WIDE_M := 40.0
+const SKY_TALL_M := 20.0
+## The square that stands in for a site. A mesh wholly within it (BODY_M round it) is not read;
+## one reaching past it is fixed furniture (the shop counter) and is read.
 const SITE_BLOCK_M := 2.0
 const CAMP_SIZE := Vector2(4.0, 3.0)
-## The crater pits the moon hubs draw: [x, z, radius]. Walked round, rim and all.
-const CRATERS: Dictionary = {
-	"phobos": [Vector3(-14.0, -16.0, 4.0), Vector3(18.0, 12.0, 4.0), Vector3(-22.0, 14.0, 4.0), Vector3(6.0, -24.0, 4.0)],
-	"deimos": [Vector3(18.0, 14.0, 3.4), Vector3(-24.0, -18.0, 3.8)],
-}
 ## How far from a site its route may end.
 const NEAR_SITE_M := 4.0
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
@@ -61,21 +58,22 @@ static func survey(root: Node3D, moon: String) -> Dictionary:
 	var blocks: Array[Rect2] = []
 	var circles: Array[Vector3] = []
 	var flats: Array[Dictionary] = []
-	var places: Array[Vector3] = []
+	var places: Array[Rect2] = []
 	for site: String in sites(moon):
 		var at: Vector3 = sites(moon)[site]
 		var size: Vector2 = CAMP_SIZE if site == "Camp" else Vector2(SITE_BLOCK_M, SITE_BLOCK_M)
-		places.append(at)
-		blocks.append(Rect2(Vector2(at.x, at.z) - size * 0.5, size))
-	for crater: Vector3 in CRATERS.get(moon, []):
-		circles.append(crater)
+		var stand := Rect2(Vector2(at.x, at.z) - size * 0.5, size)
+		blocks.append(stand)
+		places.append(stand.grow(BODY_M))
+	circles.append_array(craters(moon))
 	var stack: Array = []
 	for child: Node in root.get_children():
 		stack.append([child, Transform3D.IDENTITY])
 	while not stack.is_empty():
 		var entry: Array = stack.pop_back()
 		var node: Node = entry[0]
-		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker:
+		# (A CanvasLayer or Viewport holds the HUD's previews, which are not on the deck.)
+		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker or node is CanvasLayer or node is Viewport:
 			continue
 		var to_root: Transform3D = entry[1]
 		if node is Node3D:
@@ -86,23 +84,38 @@ static func survey(root: Node3D, moon: String) -> Dictionary:
 		if mesh_node == null or mesh_node.mesh == null:
 			continue
 		var box: AABB = to_root * mesh_node.mesh.get_aabb()
-		# The deck itself, and the sky's huge or far things.
-		if box.position.y > HEAD_M or box.end.y <= 0.001 or box.position.y < -1.0 or box.size.x > 40.0 and box.size.y > 2.0:
+		# The deck itself, what is overhead, and the sky's huge bodies (Mars and its glow).
+		if box.position.y > HEAD_M or box.end.y <= 0.001 or maxf(box.size.x, box.size.z) > SKY_WIDE_M and box.size.y > SKY_TALL_M:
 			continue
 		var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		if places.any(func(place: Rect2) -> bool: return place.encloses(rect)):
+			continue
 		if box.end.y <= FLAT_TOP_M:
-			var round_mesh := mesh_node.mesh as CylinderMesh
-			flats.append({ "rect": rect, "radius": round_mesh.top_radius if round_mesh != null else 0.0, "top": box.end.y })
-		elif maxf(rect.size.x, rect.size.y) > SITE_SMALL_M or not _at_a_site(rect.get_center(), places):
+			flats.append({ "rect": rect, "radius": _round_radius(mesh_node.mesh, to_root), "top": box.end.y })
+		else:
 			blocks.append(rect)
 	return { "blocks": blocks, "circles": circles, "flats": flats }
 
 
-static func _at_a_site(at: Vector2, places: Array[Vector3]) -> bool:
-	for place: Vector3 in places:
-		if at.distance_to(Vector2(place.x, place.z)) < SITE_SKIP_M:
-			return true
-	return false
+## The world radius of an upright, evenly scaled disc; 0 (a box footprint) for anything else.
+static func _round_radius(mesh: Mesh, to_root: Transform3D) -> float:
+	var disc := mesh as CylinderMesh
+	if disc == null or to_root.basis.y.normalized().dot(Vector3.UP) < 0.99:
+		return 0.0
+	var wide: float = to_root.basis.x.length()
+	if not is_equal_approx(wide, to_root.basis.z.length()):
+		return 0.0
+	return maxf(disc.top_radius, disc.bottom_radius) * wide
+
+
+## The crater pits the moon hubs draw: (x, z, radius). Walked round, rim and all.
+static func craters(moon: String) -> Array[Vector3]:
+	match moon:
+		Shuttle.PHOBOS:
+			return PhobosHub.CRATERS
+		Shuttle.DEIMOS:
+			return DeimosHub.DEIMOS_CRATERS
+	return []
 
 
 ## The ground's height at `at`: the highest flat thing there, else the deck (0).
@@ -165,15 +178,26 @@ static func _tree(blocked: Dictionary, from: Vector2i, limit: int) -> Dictionary
 	return parents
 
 
+## True if every cell the straight line passes through is free. Through a corner, both cells beside
+## it must be free too (as _tree never cuts one).
 static func _clear_line(blocked: Dictionary, from: Vector2i, to: Vector2i) -> bool:
-	var a := Vector2(from)
-	var b := Vector2(to)
-	var steps: int = maxi(1, ceili(a.distance_to(b) * 3.0))
-	for index: int in range(steps + 1):
-		var at: Vector2 = a.lerp(b, float(index) / float(steps))
-		if blocked.has(Vector2i(roundi(at.x), roundi(at.y))):
+	var span: Vector2i = (to - from).abs()
+	var step: Vector2i = (to - from).sign()
+	var cell: Vector2i = from
+	var done := Vector2i.ZERO
+	while not blocked.has(cell):
+		if done == span:
+			return true
+		var side: int = (1 + 2 * done.x) * span.y - (1 + 2 * done.y) * span.x
+		if side == 0 and (blocked.has(cell + Vector2i(step.x, 0)) or blocked.has(cell + Vector2i(0, step.y))):
 			return false
-	return true
+		if side <= 0:
+			cell.x += step.x
+			done.x += 1
+		if side >= 0:
+			cell.y += step.y
+			done.y += 1
+	return false
 
 
 ## The corners of a cell path: each straight run goes as far as it can be seen.
@@ -214,6 +238,8 @@ static func routes(found: Dictionary, moon: String) -> Dictionary:
 					best_cost = cost
 		if best_cost < INF:
 			out[site] = _pulled(blocked, ZoneTrails.cells_to(parents, best))
+		else:
+			push_warning("ZoneTrailsOpen: no way to %s on %s." % [site, moon])
 	return out
 
 

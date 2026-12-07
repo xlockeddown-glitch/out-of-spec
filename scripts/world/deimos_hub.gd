@@ -24,6 +24,9 @@ const DEIMOS_SPOTS: Dictionary[String, Vector3] = {
 	"Pod": Vector3(16.0, 0.0, -2.5),
 }
 
+## The crater pits: (x, z, radius). The trail walks round them.
+const DEIMOS_CRATERS: Array[Vector3] = [Vector3(18.0, 14.0, 3.4), Vector3(-24.0, -18.0, 3.8)]
+
 const VERB_OPEN: String = "Open" # [PLACEHOLDER]
 const CACHE_OPENED_TEXT: String = "The crate is open. Something warm inside."
 ## Hatch down to Deimos depth 1 ("Deep stores"), clear of the camp, cache, pod, and shuttle pad [PLACEHOLDER].
@@ -100,8 +103,8 @@ func _build_world() -> void:
 	for i: int in dust_spots.size():
 		var dust: Vector3 = dust_spots[i]
 		add_child(_drum("Dust", Vector3(dust.x, 0.03, dust.z), 5.0, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14))
-	MoonLook.add_crater(self, Vector3(18.0, 0.0, 14.0), 3.4, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201)
-	MoonLook.add_crater(self, Vector3(-24.0, 0.0, -18.0), 3.8, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 202)
+	for i: int in DEIMOS_CRATERS.size():
+		MoonLook.add_crater(self, Vector3(DEIMOS_CRATERS[i].x, 0.0, DEIMOS_CRATERS[i].y), DEIMOS_CRATERS[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i)
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
 	# A hex lander pad where the shuttle sits, with amber markings and approach beacons.
 	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true)
