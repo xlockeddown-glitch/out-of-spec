@@ -104,6 +104,39 @@ func _repair_mine_lift(commands: Node, who: String) -> Variant:
 	return commands.execute(who, &"repair_lift", [])
 
 
+## `who` shores the first rockfall of depth 1 on `day` through the host's command.
+func _shore(commands: Node, day: int, who: String = HOST) -> Variant:
+	var gs: GameStateScript = commands.state
+	GameClock.elapsed_days = float(day - 1)
+	var fall: Dictionary = MineDepth.layout(SEED, 1, day)["rockfalls"][0]
+	gs.mine_props = 3
+	_rover_at(gs, 1, MineDepth.rockfall_position(fall), who)
+	return commands.execute(who, &"shore_room", [str(fall["id"]), day])
+
+
+## A farm saved while Old Props had its shore step alone, after `shorings` shorings,
+## then loaded under the shipped quest. Returns null if the setup or the load failed.
+func _old_props_save(commands: Node, shorings: int) -> GameStateScript:
+	var quest: Dictionary = DataManager._records[&"quests"]["quests"][StringName(OLD_PROPS)]
+	var shipped_steps: Array = quest["steps"]
+	quest["steps"] = shipped_steps.slice(0, 1)
+	var gs: GameStateScript = _farm()
+	commands.state = gs
+	gs.lab_xp = gs.xp_for_level(12)
+	_mark_gate_key_done(gs, 1)
+	_morning(gs, 4)
+	var ok: bool = gs.quest_state.has(OLD_PROPS)
+	for i: int in shorings:
+		ok = ok and _shore(commands, 4 + i) == ""
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	quest["steps"] = shipped_steps
+	var loaded: GameStateScript = _farm()
+	commands.state = loaded
+	if not ok or loaded.farm_dict_problem(saved) != "" or loaded.farm_from_dict(saved) != "":
+		return null
+	return loaded
+
+
 func _case_in(layout_data: Dictionary) -> Dictionary:
 	for find: Dictionary in layout_data.get("finds", []):
 		if str(find.get("kind", "")) == MineDepth.CASE:
@@ -342,34 +375,75 @@ func test_a_lift_repaired_early_counts_for_old_props_once_shored_and_pays_once()
 		if QuestEngine.is_done(gs, OLD_PROPS) or not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty():
 			return "The lift must wait for the shore step: %s" % [gs.quest_state.get(OLD_PROPS)]
 		var lab_before: int = gs.lab_xp
-		gs.action_counts.get_or_add(HOST, {})[gs.SHORE_COUNT] = { "count": 2, "xp": 0 }
+		if _shore(commands, 4) != "" or _shore(commands, 5) != "":
+			return "Setup: shoring was refused."
 		gs.update_quests()
-		gs.update_quests()
-		if not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1:
-			return "An earlier repair must count and pay once: %s" % [gs.quest_state[OLD_PROPS]]
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		if not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1 or _lines(gs, done_words) != 1:
+			return "An earlier repair must count and pay once: %s, %s" % [gs.quest_state[OLD_PROPS], gs.phone_log]
 		return "", [GATE_KEY, OLD_PROPS])
 
 
-func test_old_saves_of_old_props_with_shore_done() -> String:
+func test_a_lift_repaired_after_the_offer_but_before_shoring_waits_for_the_shore_step() -> String:
 	return _run(func(commands: Node) -> String:
 		var gs: GameStateScript = commands.state
 		gs.lab_xp = gs.xp_for_level(12)
 		_mark_gate_key_done(gs, 1)
-		# Under way with `shore` in steps_done: it waits for the lift, then pays.
-		gs.quest_state[OLD_PROPS] = { "accepted": 1, "steps_done": ["shore"], "base": {}, "shown": { "shore": 2 }, "players": [HOST], "done": -1 }
-		var lab_before: int = gs.lab_xp
 		_morning(gs, 4)
-		if QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before:
-			return "A shored old save must wait for the lift: %s" % [gs.quest_state[OLD_PROPS]]
+		var lab_before: int = gs.lab_xp
+		# Down to depth 3 the way a player goes, at lab level 12.
+		_rover_at(gs, 0, ZoneDepth.descent_position(0))
+		for depth: int in [1, 2, 3]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth - 1))
+			var down: Variant = commands.execute(HOST, &"change_depth", [depth])
+			if down != "":
+				return "Depth %d must be reachable at lab 12: %s" % [depth, down]
+			gs.player_places[HOST] = [ZONE, depth]
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		if repair != "" or QuestEngine.is_done(gs, OLD_PROPS) or not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty() \
+				or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 0 or _lines(gs, done_words) != 0:
+			return "A repair before shoring must not advance or pay: '%s', %s" % [repair, gs.quest_state[OLD_PROPS]]
+		if _shore(commands, 4) != "" or _shore(commands, 5) != "":
+			return "Setup: shoring was refused."
+		if not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1 or _lines(gs, done_words) != 1:
+			return "The second shoring must finish and pay once: %s" % [gs.quest_state[OLD_PROPS]]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_an_old_save_with_one_shoring_keeps_it_and_finishes_on_the_lift() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = _old_props_save(commands, 1)
+		if gs == null:
+			return "Setup: the old save under way did not load."
+		if not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty() or gs.action_count(gs.SHORE_COUNT, HOST) != 1:
+			return "The old save must hold one shoring of two: %s" % [gs.quest_state[OLD_PROPS]]
+		var lab_before: int = gs.lab_xp
+		var shore: Variant = _shore(commands, 5)
+		if shore != "" or gs.quest_state[OLD_PROPS]["steps_done"] != ["shore"] or QuestEngine.is_done(gs, OLD_PROPS) \
+				or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 0:
+			return "The second shoring must do the step without paying: '%s', %s" % [shore, gs.quest_state[OLD_PROPS]]
 		var repair: Variant = _repair_mine_lift(commands, HOST)
 		if repair != "" or not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1:
 			return "The repair must finish and pay the old save: '%s', %s" % [repair, gs.quest_state[OLD_PROPS]]
-		# Paid under the one-step quest: stays done and is not paid again.
-		gs.quest_state[OLD_PROPS] = { "accepted": 1, "steps_done": ["shore"], "base": {}, "shown": {}, "players": [HOST], "done": 2 }
-		lab_before = gs.lab_xp
-		_morning(gs, 5)
-		if gs.quest_state[OLD_PROPS]["done"] != 2 or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 1:
-			return "A finished Old Props must not change or pay again: %s" % [gs.quest_state[OLD_PROPS]]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_a_finished_old_save_is_not_paid_again_by_a_later_lift_repair() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = _old_props_save(commands, 2)
+		if gs == null or not QuestEngine.is_done(gs, OLD_PROPS) or gs.is_lift_repaired(ZONE, 3):
+			return "Setup: the finished old save with a broken lift did not load."
+		var state_before: String = var_to_str(gs.quest_state[OLD_PROPS])
+		var lab_before: int = gs.lab_xp
+		var sitters: int = gs.one_use_count(SITTER)
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		var lines_before: int = _lines(gs, done_words)
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		_morning(gs, 6)
+		if repair != "" or var_to_str(gs.quest_state[OLD_PROPS]) != state_before or gs.lab_xp != lab_before \
+				or gs.one_use_count(SITTER) != sitters or sitters != 1 or lines_before != 1 or _lines(gs, done_words) != 1:
+			return "A finished Old Props must not change, pay or post again: '%s', %s, %s" % [repair, gs.quest_state[OLD_PROPS], gs.phone_log]
 		return "", [GATE_KEY, OLD_PROPS])
 
 
