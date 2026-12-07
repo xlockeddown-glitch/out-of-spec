@@ -337,3 +337,33 @@ func test_a_late_guest_is_told_the_deep_state() -> String:
 		if not MineDepth.shored_today(theirs.rooms_shored, today, 1).is_empty():
 			problems.append("The newcomer was told depth 1's room is shored")
 		return "\n".join(problems))
+
+
+## The whole round trip from the guest's side: its own request over the wire, the host
+## moves the rover, and the guest's copy of the farm follows, down and up again.
+func test_a_guest_s_change_of_depth_reaches_the_guest_s_own_farm() -> String:
+	var setup: Callable = func(gs: GameStateScript) -> void:
+		gs.rover_in_tunnels = true
+		_below(gs, 0, MineDepth.hatch_position())
+		gs.player_places["player_1"] = [ZonePresence.DOME, 0]
+	return _join_late(setup, func(host: Node, guest: Node) -> String:
+		var gs: GameStateScript = host.commands.state
+		var theirs: GameStateScript = guest.commands.state
+		var gid: String = _guest_id(host)
+		gs.player_places[gid] = [ZONE, 0]
+		for step: Array in [[1, MineDepth.hatch_position()], [0, ZoneDepth.ascent_position()]]:
+			var target: int = step[0]
+			gs.player_places[gid] = [ZONE, gs.rover_depth]
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, step[1])
+			var epoch: int = gs.rover_epoch
+			var reply: Array = _request(guest, &"change_depth", [target])
+			if not _until(func() -> bool: return not reply.is_empty()) or reply[0] != "":
+				return "The guest's move to depth %d was not accepted (%s)" % [target, reply]
+			if gs.rover_depth != target or gs.rover_epoch != epoch + 1:
+				return "The host's rover is at depth %d, epoch %d, after the move to %d" % [gs.rover_depth, gs.rover_epoch, target]
+			if not _until(func() -> bool: return theirs.rover_depth == target and theirs.rover_epoch == gs.rover_epoch):
+				return "The guest's farm stayed at depth %d, epoch %d (host %d, %d)" % [theirs.rover_depth, theirs.rover_epoch, gs.rover_depth, gs.rover_epoch]
+			var pose: Transform3D = gs.parked_rover_transform(gs.TUNNEL_ROVER)
+			if not theirs.parked_rover_transform(theirs.TUNNEL_ROVER).is_equal_approx(pose):
+				return "The guest's rover is not where the host put it at depth %d" % target
+		return "")

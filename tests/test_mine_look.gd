@@ -39,6 +39,17 @@ func _count_named_prefix(node: Node, prefix: String) -> int:
 	return n
 
 
+## The scene's depth props, or null if the property is missing, unset or holds nothing:
+## callers fail on null instead of crashing or checking an empty set.
+func _props_of(scene: Node) -> ZoneDepthProps:
+	if scene == null:
+		return null
+	var props: ZoneDepthProps = scene.get(&"_depth_props") as ZoneDepthProps
+	if props == null or props.get_child_count() == 0:
+		return null
+	return props
+
+
 func _save_state() -> Dictionary:
 	return {
 		"rover_zone": GameState.rover_zone,
@@ -117,11 +128,14 @@ func test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one() -> Stri
 	var hub_blocks: MultiMeshInstance3D = hub_rock.get_node("Blocks") as MultiMeshInstance3D
 	var hub_mat: StandardMaterial3D = (hub_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
 	var hub_decor: Node3D = hub_world.get_node_or_null("MineDecor") as Node3D
-	var hub_crate: Node3D = hub._depth_props.get_node_or_null("PropCrate") as Node3D
-	var hub_sign: Node3D = hub._depth_props.get_node_or_null("NoticeSign") as Node3D
-	var hub_hatch: Node3D = hub._depth_props.get_node_or_null("Hatch") as Node3D
+	var hub_props: ZoneDepthProps = _props_of(hub)
+	var hub_crate: Node3D = hub_props.get_node_or_null("PropCrate") as Node3D if hub_props != null else null
+	var hub_sign: Node3D = hub_props.get_node_or_null("NoticeSign") as Node3D if hub_props != null else null
+	var hub_hatch: Node3D = hub_props.get_node_or_null("Hatch") as Node3D if hub_props != null else null
 
-	if not hub_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
+	if hub_props == null:
+		problem = "Hub _depth_props is missing, null or empty."
+	elif not hub_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
 		problem = "Hub MineRock was not tinted with MineLook.ROCK_TINT: %s" % [hub_mat.albedo_color]
 	elif hub_decor == null or _count_named_prefix(hub_decor, "TimberSet") < 3 \
 			or _count_named_prefix(hub_decor, "RailTrack") < 1 \
@@ -195,11 +209,14 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 	_root().add_child(scene)
 	var problem: String = ""
 	var seen: Dictionary = {}
+	var props: ZoneDepthProps = _props_of(scene)
+	if props == null:
+		problem = "Depth _depth_props is missing, null or empty."
 	for find: Dictionary in ZoneDepth.local_layout.get("finds", []):
 		var kind: String = str(find["kind"])
-		if kind != "lost_gear" and kind != "robot_parts":
+		if props == null or (kind != "lost_gear" and kind != "robot_parts"):
 			continue
-		var node: Node3D = scene._depth_props.find_node(str(find["id"]))
+		var node: Node3D = props.find_node(str(find["id"]))
 		if node == null:
 			problem = "No marker for %s." % kind
 			break
@@ -263,8 +280,12 @@ func test_colony_mine_hides_taken_gear_find() -> String:
 		problem = "Could not load or instantiate colony_mine.tscn."
 	else:
 		_root().add_child(scene)
-		gear_node = scene._depth_props.find_node(gear_id)
-		parts_node = scene._depth_props.find_node(parts_id)
+		var props: ZoneDepthProps = _props_of(scene)
+		if props == null:
+			problem = "Depth _depth_props is missing, null or empty."
+		else:
+			gear_node = props.find_node(gear_id)
+			parts_node = props.find_node(parts_id)
 	if problem != "":
 		pass
 	elif gear_node == null or parts_node == null:

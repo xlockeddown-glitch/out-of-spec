@@ -174,6 +174,95 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 
 # --- The props in the scenes ------------------------------------------------------------
 
+## Waits for the zone scene that replaces `old` to be up and the swap to be over.
+func _scene_after(old_id: int) -> Node:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+		var now: Node = tree.current_scene
+		if now != null and now.get_instance_id() != old_id and not SceneSwitcher.is_busy():
+			return now
+	return null
+
+
+## A running mine hub, taken down and up again by the scene's own hatch actions: the
+## change_depth command moves the rover and the game swaps in the rebuilt scene.
+func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	while SceneSwitcher.is_busy():
+		await tree.process_frame
+	var saved: Dictionary = {}
+	for property: Dictionary in GameState.get_property_list():
+		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var value: Variant = GameState.get(property["name"])
+			if value is Array or value is Dictionary:
+				value = value.duplicate(true)
+			saved[property["name"]] = value
+	var held_local: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout.duplicate(true), ZoneDepth.arrive_pending, ZoneDepth.arrive_at]
+	var held_farm_open: bool = SaveGame.farm_open
+	var held_scene: Node = tree.current_scene
+	SaveGame.farm_open = false
+	GameState.world_seed = 424242
+	GameState.camps_open.assign([MINE])
+	GameState.rover_in_tunnels = true
+	GameState.rover_lent = true
+	GameState.rover_zone = MINE
+	GameState.rover_depth = 0
+	ZoneDepth.local_zone = MINE
+	ZoneDepth.local_depth = 0
+	ZoneDepth.local_layout = {}
+	ZoneDepth.arrive_pending = false
+	var scene: Node = (load("res://scenes/colony_mine.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	tree.current_scene = scene
+	var problem: String = _camp_problem(scene, 0)
+	for step: Array in [[1, MineDepth.hatch_position()], [0, ZoneDepth.ascent_position()]]:
+		if problem != "":
+			break
+		var target: int = step[0]
+		scene._rover.global_position = step[1]
+		GameState.rover_transforms[GameState.TUNNEL_ROVER] = scene._rover.global_transform
+		var old_id: int = scene.get_instance_id()
+		if target > 0:
+			scene._go_down()
+		else:
+			scene._go_up()
+		if GameState.rover_depth != target:
+			problem = "The hatch did not take the rover to depth %d (at %d)" % [target, GameState.rover_depth]
+			break
+		scene = await _scene_after(old_id)
+		problem = "No rebuilt scene for depth %d" % target if scene == null else _camp_problem(scene, target)
+	if tree.current_scene != null and tree.current_scene != held_scene:
+		var last: Node = tree.current_scene
+		tree.root.remove_child(last)
+		last.free()
+	tree.current_scene = held_scene
+	for key: String in saved:
+		var now: Variant = GameState.get(key)
+		if now is Array or now is Dictionary:
+			now.assign(saved[key])
+		else:
+			GameState.set(key, saved[key])
+	ZoneDepth.local_zone = held_local[0]
+	ZoneDepth.local_depth = held_local[1]
+	ZoneDepth.local_layout = held_local[2]
+	ZoneDepth.arrive_pending = held_local[3]
+	ZoneDepth.arrive_at = held_local[4]
+	SaveGame.farm_open = held_farm_open
+	return problem
+
+
+## "" if the running scene has the opened camp showing at the hub, and none below.
+func _camp_problem(scene: Node, depth: int) -> String:
+	var props: Array[Node] = scene.find_children("*", "CampProps", true, false)
+	if depth > 0:
+		return "" if props.is_empty() else "Depth %d still has %d CampProps" % [depth, props.size()]
+	if props.size() != 1:
+		return "The hub has %d CampProps, wanted 1" % props.size()
+	return "" if (props[0] as CampProps).is_shown() else "The hub's opened camp is not shown"
+
+
 func test_camp_props_show_only_while_open_in_both_hubs() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var saved_open: Array[String] = GameState.camps_open.duplicate()
