@@ -8151,8 +8151,9 @@ func drain_rover_battery(rover_id: String, metres: float) -> void:
 	if after == before:
 		return
 	rover_battery[rover_id] = after
-	if not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after)):
-		battery_changed.emit()
+	var step_moved: bool = not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after))
+	if step_moved or RoverBattery.band(before) != RoverBattery.band(after):
+		battery_changed.emit()  # a band change too, so every phone shows the same colour
 
 
 ## True when solar-flare interference holds farm autopilot routes.

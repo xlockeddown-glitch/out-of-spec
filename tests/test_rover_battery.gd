@@ -40,7 +40,43 @@ func test_the_reading_text_is_sp811_clean_and_banded() -> String:
 		return "The reading must be a number, a space and V, got '%s'." % RoverBattery.text(24.6)
 	if RoverBattery.band(1.0) != RoverBattery.OK or RoverBattery.band(0.2) != RoverBattery.WARN or RoverBattery.band(0.05) != RoverBattery.FAIL:
 		return "The bands must be OK, WARN and FAIL by charge."
+	if RoverBattery.band(0.25) != RoverBattery.OK or RoverBattery.band(0.10) != RoverBattery.WARN:
+		return "The band edges belong to the better band: 0.25 is OK, 0.10 is WARN."
+	if RoverBattery.band(0.2499) != RoverBattery.WARN or RoverBattery.band(0.0999) != RoverBattery.FAIL:
+		return "Just under an edge must be the worse band."
 	return ""
+
+
+func test_the_protocol_is_pinned_and_the_host_alone_owns_the_charge() -> String:
+	if CoopSession.PROTOCOL != 105:
+		return "Slice 219 pins the protocol at 105, got %d." % CoopSession.PROTOCOL
+	for action: StringName in FarmCommands.ACTIONS:
+		if "battery" in str(action):
+			return "No command may set the battery: '%s'." % action
+	return ""
+
+
+func test_a_band_change_is_announced_even_inside_one_display_step() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var heard: Array[int] = [0]
+	gs.battery_changed.connect(func() -> void: heard[0] += 1)
+	# 21.42 V (charge 0.10) sits inside the 21.4 V display step; 0.1071 shows 21.4 V too.
+	gs.rover_battery["rover_1"] = 0.1071
+	gs.drain_rover_battery("rover_1", 10.0)  # 0.1071 -> 0.1051: same 21.4 V, same band
+	var same: int = heard[0]
+	gs.rover_battery["rover_1"] = 0.1005
+	gs.drain_rover_battery("rover_1", 5.0)  # 0.1005 -> 0.0995: same 21.4 V, WARN -> FAIL
+	var crossed: int = heard[0]
+	var same_volts: bool = is_equal_approx(RoverBattery.shown_voltage(0.1005), RoverBattery.shown_voltage(0.0995))
+	FarmCommands.guest = held
+	gs.free()
+	if not same_volts:
+		return "Precondition: both charges must show the same voltage."
+	if same != 0:
+		return "A move inside one step and one band must stay quiet."
+	return "" if crossed == 1 else "Crossing into red must be announced, heard %d." % crossed
 
 
 func test_the_host_drains_driven_rovers_and_a_new_day_recharges() -> String:
@@ -57,9 +93,13 @@ func test_the_host_drains_driven_rovers_and_a_new_day_recharges() -> String:
 	gs.add_rover_usage(1000.0)
 	if problem == "" and gs.rover_battery.size() != 2:
 		problem = "Wear with no rover must not make an entry."
+	var heard: Array[int] = [0]
+	gs.battery_changed.connect(func() -> void: heard[0] += 1)
 	gs._on_day_started(1)
 	if problem == "" and (not gs.rover_battery.is_empty() or gs.rover_charge("rover_1") != 1.0):
 		problem = "A new day must recharge every rover."
+	if problem == "" and heard[0] != 1:
+		problem = "The host must announce the overnight recharge once, heard %d." % heard[0]
 	FarmCommands.guest = held
 	gs.free()
 	return problem
@@ -89,10 +129,33 @@ func test_a_guest_never_changes_the_charge() -> String:
 	FarmCommands.guest = true
 	gs.drain_rover_battery("rover_1", 1000.0)
 	gs.add_rover_usage(1000.0, "", "rover_1")
-	var changed: bool = not gs.rover_battery.is_empty()
+	gs.rover_battery["rover_2"] = 0.4
+	var heard: Array[int] = [0]
+	gs.battery_changed.connect(func() -> void: heard[0] += 1)
+	gs._on_day_started(1)
+	var kept: bool = gs.rover_battery.size() == 1 and is_equal_approx(gs.rover_charge("rover_2"), 0.4)
+	var changed: bool = not (gs.rover_battery.size() == 1 and gs.rover_battery.has("rover_2"))
 	FarmCommands.guest = held
 	gs.free()
-	return "A guest must only show the host's charge." if changed else ""
+	if changed or not kept:
+		return "A guest must only show the host's charge."
+	return "A guest's new day must not touch or announce the charge." if heard[0] != 0 else ""
+
+
+func test_the_autopilot_drains_the_routed_rover() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var rid: String = gs.rover_for(gs.HOST_PLAYER_ID)
+	gs.park_rover(rid, Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("crop_fields")))
+	var problem: String = gs.set_rover_route(rid, ["bram_bay", "crop_fields"], gs.HOST_PLAYER_ID)
+	if problem == "":
+		gs.step_autopilot(1.0)
+		if not gs.rover_charge(rid) < 1.0:
+			problem = "An autopilot step must drain the routed rover, got %f." % gs.rover_charge(rid)
+	FarmCommands.guest = held
+	gs.free()
+	return problem
 
 
 func test_the_charge_saves_and_a_guest_sees_the_hosts_value() -> String:
@@ -105,8 +168,21 @@ func test_the_charge_saves_and_a_guest_sees_the_hosts_value() -> String:
 	var problem: String = other.farm_from_dict(data)
 	if problem == "" and not is_equal_approx(other.rover_charge("rover_1"), host.rover_charge("rover_1")):
 		problem = "The charge must come back as saved, got %f." % other.rover_charge("rover_1")
-	if problem == "" and not FarmSync.SHOWN_BY.has(&"battery_changed"):
-		problem = "FarmSync must carry the battery."
+	if problem == "" and not "rover_battery" in (FarmSync.SHOWN_BY.get(&"battery_changed", []) as Array):
+		problem = "FarmSync must carry the battery on battery_changed."
+	if problem == "":
+		var bytes: PackedByteArray = FarmSync.capture(host)
+		var guest: GameStateScript = _state()
+		var elapsed: float = GameClock.elapsed_days
+		var open: bool = SaveGame.farm_open
+		FarmCommands.guest = true
+		problem = FarmSync.update(bytes, guest)
+		FarmCommands.guest = held
+		GameClock.elapsed_days = elapsed
+		SaveGame.farm_open = open
+		if problem == "" and not is_equal_approx(guest.rover_charge("rover_1"), host.rover_charge("rover_1")):
+			problem = "The guest must see the host's charge, got %f." % guest.rover_charge("rover_1")
+		guest.free()
 	FarmCommands.guest = held
 	host.free()
 	other.free()
@@ -121,7 +197,11 @@ func test_an_old_save_is_full_and_a_damaged_one_is_refused_or_clamped() -> Strin
 	var problem: String = old.farm_from_dict(data)
 	if problem != "" or old.rover_charge("rover_1") != 1.0:
 		problem = "A save with no battery must load full: %s" % problem
-	for bad: Variant in [{ "rover_1": "full" }, { "": 0.5 }, { "rover_1": NAN }, [0.5]]:
+	var long_key: String = "x".repeat(CoopSession.MAX_TEXT + 1)
+	var crowd: Dictionary = {}
+	for i: int in GameStateScript.MAX_KNOWN_GUESTS + 3:
+		crowd["rover_%d" % i] = 0.5
+	for bad: Variant in [{ "rover_1": "full" }, { "": 0.5 }, { "rover_1": NAN }, [0.5], { "rover_1": INF }, { "rover_1": -INF }, { "rover_1": true }, { 1: 0.5 }, { long_key: 0.5 }, crowd]:
 		var broken: Dictionary = host.farm_to_dict()
 		broken["rover_battery"] = bad
 		if problem == "" and host.farm_dict_problem(broken) == "":
@@ -130,7 +210,7 @@ func test_an_old_save_is_full_and_a_damaged_one_is_refused_or_clamped() -> Strin
 	wide["rover_battery"] = { "rover_1": 7.0, "rover_2": -3.0 }
 	if problem == "":
 		problem = old.farm_from_dict(wide)
-	if problem == "" and (old.rover_charge("rover_1") != 1.0 or old.rover_battery["rover_2"] != 0.0):
+	if problem == "" and (old.rover_battery["rover_1"] != 1.0 or old.rover_battery["rover_2"] != 0.0):
 		problem = "An out of range charge must clamp to 0..1."
 	host.free()
 	old.free()
@@ -145,12 +225,19 @@ func test_the_phone_row_reads_the_voltage_and_clears_when_away() -> String:
 	hud.set_battery(1.0)
 	if label.text != "BATTERY  25.2 V" or not label.visible:
 		problem = "A full pack must show 'BATTERY  25.2 V', got '%s'." % label.text
+	if problem == "" and label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_OK:
+		problem = "A full pack must read OK."
+	hud.set_battery(0.2)
+	if problem == "" and label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_WARN:
+		problem = "A low pack must read amber."
 	hud.set_battery(0.05)
 	if problem == "" and (label.text != "BATTERY  21.2 V" or label.get_theme_color("font_color") != FieldPhoneHUD.COLOR_FAIL):
 		problem = "A nearly flat pack must read red, got '%s'." % label.text
 	hud.set_rover_away()
 	if problem == "" and label.text != "BATTERY  --":
 		problem = "An away rover must show 'BATTERY  --', got '%s'." % label.text
+	if problem == "" and label.has_theme_color_override("font_color"):
+		problem = "An away rover must clear the colour."
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hud)
 	hud.free()
 	return problem
