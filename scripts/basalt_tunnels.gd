@@ -311,6 +311,7 @@ func _update_phone_speed() -> void:
 		_hud.set_rover_away()
 	else:
 		_hud.set_speed(_rover.speed_mps())
+		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 
 
 ## What the pad's actions menu offers here. The zones add their own.

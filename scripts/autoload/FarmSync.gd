@@ -55,6 +55,7 @@ const SHOWN_BY: Dictionary = {
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],
 	&"routes_changed": ["rover_routes"],
+	&"battery_changed": ["rover_battery"],
 	&"sentinel_changed": ["sentinel_out", "sentinel_days_unseen"],
 	&"rover_lights_changed": ["rover_lights"],
 	&"beacons_changed": ["beacons_placed"],

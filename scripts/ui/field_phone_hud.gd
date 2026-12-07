@@ -54,6 +54,7 @@ var _pinned_label: Label
 var _molt_label: Label
 ## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
 var _lights_label: Label
+var _battery_label: Label
 ## "GAUGE SET n/81" once a reference block is found; hidden until then.
 var _gauge_label: Label
 ## Accepted jobs and today's offers, under the credibility row.
@@ -187,6 +188,10 @@ func _ready() -> void:
 	_molt_label.name = "MoltLabel"
 	_molt_label.hide()
 	_credibility_label.add_sibling(_molt_label)
+	_battery_label = _speed_label.duplicate()
+	_battery_label.name = "BatteryLabel"
+	_battery_label.text = "BATTERY  --"
+	_speed_label.add_sibling(_battery_label)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()
@@ -427,6 +432,26 @@ func set_speed(mps: float) -> void:
 	_speed_label.show()
 
 
+## The rover's battery sensor: `charge` is 0..1 (GameState.rover_charge). The pack's
+## voltage is amber when low and red when nearly flat.
+func set_battery(charge: float) -> void:
+	_battery_label.text = "BATTERY  " + RoverBattery.text(RoverBattery.shown_voltage(charge))
+	var color: Color = COLOR_OK
+	match RoverBattery.band(charge):
+		RoverBattery.WARN:
+			color = COLOR_WARN
+		RoverBattery.FAIL:
+			color = COLOR_FAIL
+	_battery_label.add_theme_color_override("font_color", color)
+	_battery_label.show()
+
+
+## No rover here to read.
+func set_battery_away() -> void:
+	_battery_label.text = "BATTERY  --"
+	_battery_label.remove_theme_color_override("font_color")
+
+
 ## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
 	set_uplink(false, 0.0, 0.0)
@@ -434,6 +459,7 @@ func set_rover_away() -> void:
 	_link_label.add_theme_color_override("font_color", COLOR_WARN)
 	_lag_label.text = "UPLINK LAG  --"
 	_speed_label.text = "SPEED  --"
+	set_battery_away()
 
 
 ## band is a DriftingSensor.Band value.
