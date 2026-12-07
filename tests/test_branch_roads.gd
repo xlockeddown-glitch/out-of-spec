@@ -1,8 +1,11 @@
 extends RefCounted
-## Slice 205: branch roads to the Valles, Olympus and Polar pads. BFS along the roads
+## Slices 205 and 206: branch roads to the zone pads. BFS along the roads
 ## from the farm, a 6 m clear strip, and lamps that light at each zone's band start.
 
-const ZONES: Array[StringName] = [&"valles_marineris", &"olympus_caves", &"polar_caps"]
+const ZONES: Array[StringName] = [
+	&"valles_marineris", &"olympus_caves", &"polar_caps",
+	&"flooded_aquifer", &"colony_mine", &"ice_caves",
+]
 const SEEDS: Array[int] = [0, 7, 99, 424242]
 ## Joins the farm's level circle to a road that starts a little outside it.
 const FARM_REACH_M: float = Terrain.FARM_LEVEL_M + BiomeData.ROAD_START_SLACK_M
@@ -91,6 +94,82 @@ func test_a_route_runs_from_the_farm_along_roads_to_each_pad() -> String:
 	return ""
 
 
+func test_the_near_pad_lanes_start_where_a_rover_can_join_them() -> String:
+	var branches: Dictionary[StringName, Array] = BiomeData.branches()
+	for zone: StringName in [&"flooded_aquifer", &"colony_mine"]:
+		var start: Vector2 = branches[zone].front()
+		if absf(start.length() - Terrain.FARM_LEVEL_M) > BiomeData.ROAD_START_SLACK_M:
+			return "%s's lane does not start at the farm" % zone
+	var ice: Vector2 = branches[&"ice_caves"].front()
+	if _line_gap(ice, BiomeData.road(&"frost_flats")) > BiomeData.ROAD_END_SLACK_M:
+		return "The Ice road does not leave the Frost road"
+	return ""
+
+
+## The farm's level ground reaches the Aquifer's and Mine's pads by itself, so each
+## lane is also walked on its own road cells only, from its start to its end.
+func test_each_branch_can_be_driven_along_its_own_lane() -> String:
+	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
+	for world_seed: int in SEEDS:
+		var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
+		for prop: Dictionary in BigScatter.props(world_seed):
+			var size: Vector3 = prop["size"]
+			LayoutSweep._box(obstacles, prop["at"], Vector2(size.x, size.z) * 0.5, str(prop["kind"]))
+		for zone: StringName in ZONES:
+			var points: Array = BiomeData.branches()[zone]
+			var start: Vector2i = Terrain.cell_at(points.front())
+			var end: Vector2i = Terrain.cell_at(points.back())
+			var seen: Dictionary[Vector2i, bool] = {start: true}
+			var pending: Array[Vector2i] = [start]
+			while not pending.is_empty():
+				var cell: Vector2i = pending.pop_back()
+				for step: Vector2i in LayoutSweep.DIRECTIONS:
+					var next: Vector2i = cell + step
+					var middle: Vector2 = (Vector2(next) + Vector2.ONE * 0.5) * Terrain.CELL_M
+					if seen.has(next) or obstacles.has(next) or _line_gap(middle, points) > Terrain.CELL_M:
+						continue
+					if not BiomeData.is_road_cell(next) and next != end:
+						continue
+					seen[next] = true
+					pending.append(next)
+			if not seen.has(end):
+				return "Seed %d: %s cannot be driven along its lane" % [world_seed, zone]
+	return ""
+
+
+func test_the_near_pad_lamps_stand_outside_the_pads_use_reach() -> String:
+	for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves"]:
+		for at: Vector2 in RoadLamps.spots(zone):
+			if at.distance_to(BiomeData.zone_pad(zone)) <= GameState.TUNNEL_PAD_REACH_M:
+				return "%s: the lamp at %s is within the pad's use reach" % [zone, at]
+	return ""
+
+
+func _line_gap(at: Vector2, points: Array) -> float:
+	var best: float = INF
+	for i: int in range(points.size() - 1):
+		best = minf(best, Geometry2D.get_closest_point_to_segment(at, points[i], points[i + 1]).distance_to(at))
+	return best
+
+
+## The diggable cells whose middle is on this branch's own 3 m road.
+func _diggable_cells(zone: StringName) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var points: Array = BiomeData.branches()[zone]
+	for i: int in range(points.size() - 1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		for k: int in ceili(a.distance_to(b) * 4.0) + 1:
+			var on_line: Vector2 = a.move_toward(b, k * 0.25)
+			for x: int in range(-1, 2):
+				for y: int in range(-1, 2):
+					var cell: Vector2i = Terrain.cell_at(on_line) + Vector2i(x, y)
+					var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+					if not out.has(cell) and Terrain.can_dig(cell) and _line_gap(middle, points) <= BiomeData.ROAD_HALF_M:
+						out.append(cell)
+	return out
+
+
 func test_a_blocked_branch_road_is_noticed() -> String:
 	for zone: StringName in ZONES:
 		var points: Array = BiomeData.branches()[zone]
@@ -153,29 +232,37 @@ func test_each_branch_keeps_a_lane_six_metres_wide() -> String:
 func test_branch_roads_refuse_digging_and_stone() -> String:
 	var none: Dictionary[Vector2i, int] = {}
 	for zone: StringName in ZONES:
+		var cells: Array[Vector2i] = _diggable_cells(zone)
+		if cells.is_empty():
+			return "%s has no diggable road cell" % zone
+		# The lane's middle too: on the farm's level ground that refuses digging and stone first.
 		var points: Array = BiomeData.branches()[zone]
-		var cell: Vector2i = Terrain.cell_at((points[points.size() - 2] as Vector2).lerp(points.back(), 0.5))
-		if Terrain.dig_problem(cell, none) != BiomeData.ROAD_TEXT:
-			return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none)]
-		var no_pieces: Dictionary[Vector2i, int] = {}
-		var no_rovers: Array[Transform3D] = []
-		var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none)
-		if stone != BiomeData.ROAD_TEXT:
-			return "%s: a wall on its road says '%s'" % [zone, stone]
-		var commands: Node = load("res://scripts/autoload/FarmCommands.gd").new()
-		var refused: Variant = commands.execute("player_1", &"place_stone", [Vector3i(cell.x, 0, cell.y), StonePieces.WALL])
-		commands.free()
-		if refused != BiomeData.ROAD_TEXT:
-			return "%s: the host's answer to a wall was '%s'" % [zone, refused]
+		cells.append(Terrain.cell_at((points[points.size() - 2] as Vector2).lerp(points.back(), 0.5)))
+		for cell: Vector2i in cells:
+			var refusal: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "This ground can't be dug."
+			if Terrain.dig_problem(cell, none) != refusal:
+				return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none)]
+			var no_pieces: Dictionary[Vector2i, int] = {}
+			var no_rovers: Array[Transform3D] = []
+			var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none)
+			var no_stone: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "Nothing can be built on this ground."
+			if stone != no_stone:
+				return "%s: a wall on its road says '%s'" % [zone, stone]
+			var commands: Node = load("res://scripts/autoload/FarmCommands.gd").new()
+			var refused: Variant = commands.execute("player_1", &"place_stone", [Vector3i(cell.x, 0, cell.y), StonePieces.WALL])
+			commands.free()
+			if refused != no_stone:
+				return "%s: the host's answer to a wall was '%s'" % [zone, refused]
 	return ""
 
 
 func test_an_old_save_with_digging_and_stone_on_a_branch_loads_and_can_be_put_right() -> String:
 	for zone: StringName in ZONES:
-		var points: Array = BiomeData.branches()[zone]
-		var a: Vector2 = points[points.size() - 2]
-		var dug_at: Vector2i = Terrain.cell_at(a.lerp(points.back(), 0.25))
-		var wall_at: Vector2i = Terrain.cell_at(a.lerp(points.back(), 0.75))
+		var cells: Array[Vector2i] = _diggable_cells(zone)
+		if cells.size() < 2:
+			return "%s has %d diggable road cells, need 2" % [zone, cells.size()]
+		var dug_at: Vector2i = cells.front()
+		var wall_at: Vector2i = cells.back()
 		var gs: Node = load("res://scripts/autoload/GameState.gd").new()
 		gs.dug[dug_at] = 1
 		gs.stone_pieces[wall_at] = StonePieces.WALL

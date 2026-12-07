@@ -4,7 +4,7 @@ extends Node3D
 ## step 9), dark while the biome is closed and warm once it is open (BiomeData.is_open
 ## from the lab level and the audits done). A hint only: nothing is blocked and no
 ## road changes. The Basalt Ridge has no road, so its pad's corners and the way to its tunnel mouth
-## carry the lamps. The branch roads to the far zones' pads (slice 205) carry their own,
+## carry the lamps. The branch roads to the zone pads (slices 205 and 206) carry their own,
 ## keyed by zone id, lit once the lab level reaches the zone's band start (the level at
 ## which its soft-gate warning stops).
 ## Lamps sit just outside a road's strip, off pads, signs and built things, and ride
@@ -24,6 +24,9 @@ const BRANCH_SIDE_M: float = 4.6
 const SPOT_CLEAR_M: float = 0.5
 ## A padless biome's lamps stand this far off the pad's middle on each axis.
 const PAD_LAMP_M: float = 2.8
+## The Aquifer's and Mine's ways in (slice 206) keep lamps outside the pad's use reach
+## (GameState.TUNNEL_PAD_REACH_M), so their corner lamps stand this far off on each axis.
+const WAY_IN_LAMP_M: float = 4.5
 ## The Basalt Ridge's extra lamps (step 10), along the lit way from its pad to the
 ## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
 ## corner lamps and of the tunnel pad and mouth [PLACEHOLDER].
@@ -61,10 +64,11 @@ static func spots(id: StringName) -> Array[Vector2]:
 		var line: Array[Vector2] = BiomeData.road(id)
 		if BiomeData.branches().has(id):
 			found = _along(BiomeData.branches()[id], BRANCH_SIDE_M)
-			# A short branch (Valles) has little room beside it: light its pad's corners too.
+			# A short branch (Valles, Aquifer, Mine) has little room beside it: light its pad's corners too.
+			var off: float = WAY_IN_LAMP_M if id in [&"flooded_aquifer", &"colony_mine"] else PAD_LAMP_M
 			if found.size() < 2:
 				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-					var spot: Vector2 = BiomeData.zone_pad(id) + corner * PAD_LAMP_M
+					var spot: Vector2 = BiomeData.zone_pad(id) + corner * off
 					if _clear(spot) and _apart(spot, found):
 						found.append(spot)
 		elif line.size() >= 2:

@@ -12,7 +12,7 @@ extends Node3D
 ## (metres), all inside the Frost Flats, none on the road's line or in front of the pad.
 const ROCKS: Array[Vector4] = [
 	Vector4(-5.5, -81.0, 0.9, 0.55),
-	Vector4(-9.0, -75.0, 0.6, 0.35),
+	Vector4(-15.5, -79.5, 0.6, 0.35),
 	Vector4(-11.5, -83.5, 1.1, 0.6),
 	Vector4(6.5, -83.0, 0.8, 0.5),
 	Vector4(10.0, -77.0, 0.55, 0.3),

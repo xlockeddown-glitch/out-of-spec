@@ -258,7 +258,7 @@ static func road_in(row: Dictionary) -> Array[Vector2]:
 	return out
 
 
-## The branch roads to the far zones' pads (slice 205): zone id -> waypoints.
+## The branch roads to zone pads (slices 205 and 206): zone id -> waypoints.
 static func branches() -> Dictionary[StringName, Array]:
 	var out: Dictionary[StringName, Array] = {}
 	for row: Dictionary in rows():
@@ -286,6 +286,9 @@ static func branch_gap(at: Vector2) -> float:
 ## Where a branch road's zone has its pad (x, z), or INF for a zone with none.
 static func zone_pad(zone: StringName) -> Vector2:
 	var pads: Dictionary[StringName, Vector3] = {
+		&"flooded_aquifer": GameState.AQUIFER_PAD,
+		&"colony_mine": GameState.MINE_PAD,
+		&"ice_caves": GameState.ICE_PAD,
 		&"valles_marineris": GameState.VALLES_PAD,
 		&"olympus_caves": GameState.OLYMPUS_PAD,
 		&"polar_caps": GameState.POLAR_PAD,
@@ -390,7 +393,9 @@ static func road_problems(label: String, line: Array[Vector2], marker_at: Vector
 			for entrance: Variant in other["entrances"]:
 				if entrance is Dictionary and (entrance as Dictionary).get("at") is Array:
 					var e: Vector2 = _point((entrance as Dictionary)["at"])
-					boxes.append(Vector4(e.x, e.y, PAD_HALF_M, PAD_HALF_M))
+					# A lane may end at its own zone's way in; running over it is checked below.
+					if e != marker_at:
+						boxes.append(Vector4(e.x, e.y, PAD_HALF_M, PAD_HALF_M))
 	for i: int in range(line.size() - 1):
 		var a: Vector2 = line[i]
 		var b: Vector2 = line[i + 1]
