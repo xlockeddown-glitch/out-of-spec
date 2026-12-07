@@ -94,11 +94,20 @@ func test_a_zone_calibration_is_recorded_and_a_farm_one_is_not() -> String:
 			return "The record is wrong: %s" % [gs.field_calibrations]
 		if gs.field_calibrations.has(GUEST):
 			return "It counted for the other player."
+		# A new zone, so a wrongly recorded entry would show as a new key.
+		var lava: String = "lava_tubes"
+		_place(gs, HOST, lava, 0)
 		if not gs.calibrate(GameState.STEERING_ID, HOST, false).has("instrument_id"):
 			return "Setup: the remote zero did not run."
-		var before: Dictionary = gs.field_calibrations.duplicate(true)
-		gs.calibrate(GameState.STEERING_ID, HOST, false)
-		return "" if gs.field_calibrations == before and not gs.field_calibrations[HOST].has("farm") else "A calibration with no standard was recorded.")
+		if gs.field_calibrations[HOST].has(lava):
+			return "A calibration with no standard was recorded: %s" % [gs.field_calibrations]
+		if not gs.calibrate(GameState.STEERING_ID, GameState.MANAGER_ID, true).has("instrument_id"):
+			return "Setup: the Manager's calibration did not run."
+		if gs.field_calibrations.has(GameState.MANAGER_ID) or gs.field_calibrations[HOST].has(lava):
+			return "The Manager's calibration was recorded: %s" % [gs.field_calibrations]
+		if not gs.calibrate(GameState.STEERING_ID, HOST, true).has("instrument_id"):
+			return "Control: a calibration with a standard did not run."
+		return "" if gs.field_calibrations[HOST].has(lava) else "Control: a calibration with a standard in %s was not recorded." % lava)
 
 
 func test_the_larder_wing_on_phobos_counts() -> String:
@@ -146,7 +155,44 @@ func test_a_calibration_made_while_a_window_is_open_counts_for_that_cycle() -> S
 		var made: float = GameClock.elapsed_days
 		FieldCalibration.note(gs.field_calibrations, HOST, ICE, 0, made)
 		GameClock.elapsed_days = made + 0.2
-		return "" if _passes(gs, HOST) else "A calibration inside a window did not count after it shut.")
+		if Shuttle.is_open("phobos", made + 0.2):
+			return "Setup: the window is still open."
+		if not _passes(gs, HOST):
+			return "A calibration inside a window did not count after it shut."
+		var next: float = _window_start(made)
+		GameClock.elapsed_days = next - 0.001
+		if not _passes(gs, HOST):
+			return "A calibration inside a window went stale before the next one."
+		GameClock.elapsed_days = next
+		return "" if not _passes(gs, HOST) else "A calibration inside a window outlived the next one.")
+
+
+func test_the_window_start_boundaries_agree_with_the_shuttle() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var start: float = _window_start(0.0)
+		var next: float = _window_start(start)
+		if not Shuttle.is_open("phobos", start) or next <= start:
+			return "Setup: the shuttle's own maths disagrees."
+		# Made exactly as a window starts: that window's cycle, so it lasts until the next start.
+		FieldCalibration.note(gs.field_calibrations, HOST, ICE, 0, start)
+		for when: float in [start, start + 0.01, next - 0.001]:
+			GameClock.elapsed_days = when
+			if not _passes(gs, HOST):
+				return "A calibration made at a window start is stale at %s." % when
+		GameClock.elapsed_days = next
+		if _passes(gs, HOST) != not Shuttle.is_open("phobos", next):
+			return "At the next start the check and Shuttle.is_open disagree."
+		if _passes(gs, HOST):
+			return "A calibration made at a window start survived the next start."
+		# Made just before a start: the window after it has begun by the time it opens.
+		gs.field_calibrations.clear()
+		var before: float = next - 0.001
+		FieldCalibration.note(gs.field_calibrations, HOST, ICE, 0, before)
+		GameClock.elapsed_days = before
+		if not _passes(gs, HOST):
+			return "A calibration made just before a window is stale at once."
+		GameClock.elapsed_days = next
+		return "" if not _passes(gs, HOST) else "A calibration made just before a window survived its start.")
 
 
 func test_the_zone_filter_and_other_players() -> String:
@@ -176,9 +222,13 @@ func test_a_save_keeps_the_records_and_an_old_save_has_none() -> String:
 			back.build_registry()
 			back.set_world_seed(78)
 			back.local_player_id = HOST
+			# Stale state a load must clear.
+			FieldCalibration.note(back.field_calibrations, GUEST, ICE, 0, GameClock.elapsed_days)
 			problem = back.farm_dict_problem(pair[0])
 			if problem == "":
 				back.put_farm(pair[0])
+				if pair[1] == 0 and not back.field_calibrations.is_empty():
+					problem = "An old save kept stale records: %s" % [back.field_calibrations]
 				if QuestEngine.check_value(back, STEP, [], HOST) != pair[1]:
 					problem = "The loaded farm reads %d, not %d." % [QuestEngine.check_value(back, STEP, [], HOST), pair[1]]
 			back.free()
@@ -224,7 +274,7 @@ func test_malformed_entries_are_refused_and_skipped() -> String:
 		gs.field_calibrations = { HOST: { "lava_tubes": { "depth": 1, "at": NAN }, ICE: { "depth": 0, "at": GameClock.elapsed_days } } }
 		if not _passes(gs, HOST):
 			return "A bad entry hid a good one."
-		gs.field_calibrations = { HOST: { "lava_tubes": { "depth": 1, "at": NAN }, "farm": good } }
+		gs.field_calibrations = { HOST: { "lava_tubes": { "depth": 1, "at": NAN }, "farm": { "depth": 0, "at": GameClock.elapsed_days } } }
 		if _passes(gs, HOST):
 			return "A bad entry passed."
 		gs.field_calibrations = { HOST: "x" }
@@ -236,7 +286,7 @@ func test_the_validator_guards() -> String:
 		var shipped: Dictionary = DataManager._records[&"quests"]["quests"][StringName(QUEST)]
 		if QuestEngine.data_problem(shipped) != "":
 			return "The shipped quest: " + QuestEngine.data_problem(shipped)
-		for good: Dictionary in [{ "before_window": "phobos" }, { "before_window": "phobos", "zone": ICE },
+		for good: Dictionary in [{ "before_window": "phobos" }, { "before_window": "phobos", "at_least": 1 }, { "before_window": "phobos", "zone": ICE },
 				{ "before_window": "deimos", "zone": "phobos" }]:
 			var quest: Dictionary = shipped.duplicate(true)
 			quest["steps"] = [good.merged({ "id": "x", "text": "Calibrate.", "check": "field_calibrated" })]
@@ -245,7 +295,7 @@ func test_the_validator_guards() -> String:
 		for bad: Dictionary in [{ "before_window": "phobos", "zone": "farm" }, { "before_window": "phobos", "zone": "dome" },
 				{ "before_window": "phobos", "zone": "nowhere" }, { "before_window": "phobos", "zone": "deimos" },
 				{ "before_window": "phobos", "zone": 4 }, { "before_window": "phobos", "zone": BeltDepth.ZONE },
-				{ "zone": ICE }, { "before_window": "earth" }, { "before_window": 3 }, { "before_window": "farm" }]:
+				{ "zone": ICE }, { "before_window": "phobos", "at_least": 2 }, { "before_window": "phobos", "at_least": "1" }, { "before_window": "earth" }, { "before_window": 3 }, { "before_window": "farm" }]:
 			var quest: Dictionary = shipped.duplicate(true)
 			quest["steps"] = [bad.merged({ "id": "x", "text": "Calibrate.", "check": "field_calibrated" })]
 			if QuestEngine.data_problem(quest) == "":
@@ -280,6 +330,9 @@ func test_the_quest_is_done_by_real_actions_and_a_guest_agrees() -> String:
 		var id: String = _bench_id(gs, GUEST)
 		_place(gs, GUEST, "farm")
 		var at_farm: Variant = commands.execute(GUEST, &"calibrate_at_bench", [id])
+		if not at_farm is Dictionary or at_farm.is_empty() or at_farm.get("refused", false):
+			commands.free()
+			return "Setup: the farm calibration did not run: %s" % [at_farm]
 		if QuestEngine.is_done(gs, QUEST):
 			commands.free()
 			return "The farm calibration finished it: %s" % [at_farm]
@@ -291,8 +344,13 @@ func test_the_quest_is_done_by_real_actions_and_a_guest_agrees() -> String:
 			return "The zone calibration did not run: %s" % [answer]
 		if not QuestEngine.is_done(gs, QUEST):
 			return "Not done: %s, %s" % [gs.quest_state.get(QUEST), gs.field_calibrations]
-		if gs.lab_xp <= xp:
-			return "No lab XP was paid."
+		var reward: int = int(quest["rewards"]["lab_xp"])
+		if reward <= 0 or gs.lab_xp - xp < reward:
+			return "The quest paid %d lab XP, not %d." % [gs.lab_xp - xp, reward]
+		GameClock.elapsed_days += 3.0
+		gs.update_quests()
+		if not QuestEngine.is_done(gs, QUEST):
+			return "The quest un-completed when the next window started."
 		var guest: GameStateScript = GameStateScript.new()
 		guest.build_registry()
 		guest.set_world_seed(78)
@@ -319,4 +377,12 @@ func test_the_progress_text_names_the_window() -> String:
 			return "Progress text: " + text
 		FieldCalibration.note(gs.field_calibrations, HOST, ICE, 0, GameClock.elapsed_days)
 		text = QuestEngine.progress_text(gs, STEP, HOST)
-		return "" if text.begins_with("Field calibration made") else "Done text: " + text)
+		if not text.begins_with("Field calibration made") or text.contains("Ice Caves"):
+			return "Done text: " + text
+		var in_ice: Dictionary = STEP.merged({ "zone": ICE })
+		var ice_name: String = QuestEngine._zone_name(ICE)
+		if not QuestEngine.progress_text(gs, in_ice, HOST).contains(ice_name):
+			return "A zone step's done text does not name its zone: " + QuestEngine.progress_text(gs, in_ice, HOST)
+		var other: Dictionary = STEP.merged({ "zone": "lava_tubes" })
+		text = QuestEngine.progress_text(gs, other, HOST)
+		return "" if text.contains(QuestEngine._zone_name("lava_tubes")) and not text.contains(ice_name) and text.begins_with("Calibrate") else "Open zone text: " + text)

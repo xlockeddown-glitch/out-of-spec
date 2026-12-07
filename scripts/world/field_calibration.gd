@@ -62,7 +62,10 @@ static func is_current(table: Variant, who: String, zone: String, moon: String, 
 		if not entry_ok(entry):
 			continue
 		var at: float = float(entry[AT])
-		if at <= now and float(Shuttle.next_window(moon, at)["start"]) > now:
+		# Shuttle's own convention: a window is open from EPSILON_H before its start, so one
+		# made at a start belongs to that window's cycle, and the next start counts as begun
+		# when is_open() says so.
+		if at <= now and float(Shuttle.next_window(moon, at)["start"]) * 24.0 > now * 24.0 + Shuttle.EPSILON_H:
 			return true
 	return false
 

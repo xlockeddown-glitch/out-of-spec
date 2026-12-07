@@ -1319,10 +1319,15 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 
 
 ## Whether a step or offer's `zone` (none for any) is one a calibration can be made in
-## (FieldCalibration.can_record), and its `before_window` a moon with windows.
+## (FieldCalibration.can_record), and its `before_window` a moon with windows. The check
+## answers 0 or 1, so `at_least` may not ask for more.
 static func _names_field_calibration(entry: Dictionary) -> bool:
 	var zone: Variant = entry.get("zone", "")
-	return zone is String and (zone == "" or FieldCalibration.can_record(zone)) 			and entry.get("before_window") is String and Shuttle.is_moon(entry["before_window"])
+	var need: Variant = entry.get("at_least", 1)
+	if not (need is int or need is float) or float(need) > 1.0:
+		return false
+	return zone is String and (zone == "" or FieldCalibration.can_record(zone)) \
+			and entry.get("before_window") is String and Shuttle.is_moon(entry["before_window"])
 
 
 ## Whether a step or offer's `zone`, `depth` and `at_lift` are a read GameState.read_cave_probe()
@@ -1400,9 +1405,10 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			return "Found %s in %s" % [what, zone_label] if found else "Find %s in %s" % [what, zone_label]
 		"field_calibrated":
 			var moon_name: String = Shuttle.moon_name(str(step.get("before_window", "")))
+			var where_made: String = "out in a zone" if zone == "" else "in %s" % zone_label
 			if check_value(farm, step, [], owner) >= 1:
-				return "Field calibration made before the next %s window" % moon_name
-			return "Calibrate a gauge out in a zone before the next %s window. %s" % [moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
+				return "Field calibration made %s before the next %s window" % [where_made.trim_prefix("out "), moon_name]
+			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
 		"probe_read":
 			var read: bool = check_value(farm, step, [], owner) >= 1
 			var spot: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]
