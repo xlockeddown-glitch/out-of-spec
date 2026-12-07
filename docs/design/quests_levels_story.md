@@ -413,6 +413,7 @@ A step only reads what `GameState` already tracks. Checks count **from the momen
 | `level` | a skill level, the lab level, total level | Agronomy 10 |
 | `counter` | the per-player action counter below | 5 fissures mined by you |
 | `minigame` | the score of a mini-game played for this step (§7) | Set the Zero, any score |
+| `lift_repaired` | `lifts_repaired` at `zone` and `depth`; the farm's saved record, so an earlier repair counts | The Lava Tubes lift at depth 3 |
 
 **One NEW counter covers the gaps.** `_award_xp(source_id, player_id)` already runs for every XP-earning action. A small table `action_counts[player_id][source_id]`, bumped there, gives per-player counts for mining, tilling, spools and the rest. Crop sales and Kestrel purchases need a source id of their own (they earn no XP today), which also gives them XP.
 

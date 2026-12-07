@@ -3788,3 +3788,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 - **Lab Quarter road.** Its first waypoint moved from (-27, -19) to (-31, -13), so the road runs over 10 m from the sinkhole's pad and its lamps stay beyond the pad's 6 m reach. Ground height is unchanged.
 - **Co-op and saves.** PROTOCOL 101: the road, lamps and scatter are worked out on each machine, so a mixed 100/101 pair is refused. Save data is unchanged, but an existing farm will see small props and clutter move: they return round the old spots (80, 35) and (50, -24) and clear round the pads and the new road.
 - **Guard.** `tests/test_entrance_pads.gd` holds each placed entrance to its pad. Not changed: the Ice Caves entrance is still unplaced (`ICE_PAD` is built), and Valles, Olympus and the Polar Caps have pads but no biomes.json entry.
+
+## 2026-12-06: Quest check `lift_repaired` (slice 215)
+
+- `lift_repaired {zone, depth}` reads `GameState.lifts_repaired`, which `repair_lift` writes on success only. There is no new event or counter, so old saves and lifts repaired before the step opened count at the next quest look (load, morning or any command). It is farm-wide in a player's own quest too.
+- `data_problem()` accepts only lifts `repair_lift` can repair (`QuestEngine.has_repairable_lift`): Lava Tubes, Flooded Aquifer, Colony Mine, Ice Caves, the moons' depth 3 and the belt tether station.
+- Co-op PROTOCOL stays 101 (no bump): `lifts_repaired` and the quest state were already saved and synced.

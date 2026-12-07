@@ -114,7 +114,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone"]
+const CHECKS: Array[String] = ["stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -845,6 +845,9 @@ static func data_problem(quest: Dictionary) -> String:
 				return "step '%s' checks find_in_zone and names both a find and a species." % id
 			if has_species and DataManager.get_record(&"tarantula_species", StringName(species_val)).is_empty():
 				return "step '%s' checks find_in_zone for unknown species '%s'." % [id, species_val]
+		if str(step.get("check", "")) == "lift_repaired":
+			if not _names_repairable_lift(step):
+				return "step '%s' checks lift_repaired for a lift nobody can repair." % id
 		if step.has(MINIGAME_LINE) and not step.has("minigame"):
 			return "step '%s' has a mini-game line and no mini-game." % id
 		if step.has("minigame"):
@@ -893,6 +896,9 @@ static func data_problem(quest: Dictionary) -> String:
 	for key: String in ["gates", "offer", "closed_when", "rewards"]:
 		if quest.has(key) and not quest[key] is Dictionary:
 			return "'%s' is not a dictionary." % key
+	var offer: Dictionary = quest.get("offer", {})
+	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(offer):
+		return "its offer checks lift_repaired for a lift nobody can repair."
 	if (quest.get("rewards", {}) as Dictionary).has(SHUTTLE_LICENSE):
 		var license: Variant = (quest["rewards"] as Dictionary)[SHUTTLE_LICENSE]
 		if typeof(license) != TYPE_BOOL or not license:
@@ -1270,7 +1276,29 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 				if farm.action_count(key, player) > 0:
 					return 1
 			return 0
+		"lift_repaired":
+			# The farm's saved record, whoever repaired it and whenever: a lift is
+			# repaired once, so one fixed before the step opened must count.
+			return int(farm.is_lift_repaired(str(step.get("zone", "")), int(step.get("depth", 0))))
 	return 0
+
+
+## Whether a step or offer's `zone` and `depth` are a lift somebody can repair.
+static func _names_repairable_lift(entry: Dictionary) -> bool:
+	var depth: Variant = entry.get("depth")
+	if not (depth is int or (depth is float and float(depth) == floorf(float(depth)))):
+		return false
+	return has_repairable_lift(str(entry.get("zone", "")), int(depth))
+
+
+## Whether GameState.repair_lift() can repair a lift at `depth` of `zone` (the
+## belt's is its tether station). Not every depth ZoneDepth.is_lift_depth() allows.
+static func has_repairable_lift(zone: String, depth: int) -> bool:
+	if zone == MoonDepth.ZONE:
+		return depth == MoonDepth.LIFT_DEPTH
+	if zone == BeltDepth.ZONE:
+		return depth == BeltHazards.STATION_DEPTH
+	return zone in [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE] and ZoneDepth.is_lift_depth(depth, zone)
 
 
 ## Deepest depth `owner` (or the farm when `owner == ""`) has reached in `zone`.
@@ -1311,6 +1339,11 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var found: bool = check_value(farm, step, [], owner) >= 1
 			var what: String = _find_in_zone_label(step)
 			return "Found %s in %s" % [what, zone_label] if found else "Find %s in %s" % [what, zone_label]
+		"lift_repaired":
+			var repaired: bool = check_value(farm, step, [], owner) >= 1
+			var lift: String = "tether station" if zone == BeltDepth.ZONE else "lift"
+			var where: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]
+			return ("Repaired the %s at %s" if repaired else "Repair the %s at %s") % [lift, where]
 	return step_text(step)
 
 
