@@ -110,10 +110,11 @@ func test_lab_quarter_reserves_small_scatter() -> String:
 
 func test_big_scatter_matches_main() -> String:
 	# SHA-256 of the full, ordered BigScatter.props output at a873f34.
+	# Slice 205 retook seeds 0 and 99: big clutter now keeps off the branch roads.
 	var expected: Dictionary[int, String] = {
-		0: "672d7e3cc1c9ade03c410dec71f6508c871917602ffa2234c117b58f95983cce",
+		0: "bdc6ee605bab447f8181721455695c862061dfae8c753fe951ada022afe0a673",
 		7: "26acb2e2f158d27793b7a6f566dce6ac6c77a395cce17d6ff2a679be4553965b",
-		99: "69bed6a141621415c1448daf69a2ec95931e7c939878efba056dea2846d48e16",
+		99: "156202e28013451adc02f037df5adc4ba468a28c095f39d10ab491ddecf35a16",
 		424242: "e09521a963036e57905471f8e957831c940262b22ed4c4c5ac1174fec9be90a5",
 	}
 	for world_seed: int in expected:
@@ -141,4 +142,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 101 else "Expected co-op protocol 101"
+	return "" if CoopSession.PROTOCOL == 102 else "Expected co-op protocol 102"

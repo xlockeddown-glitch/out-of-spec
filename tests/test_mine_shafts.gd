@@ -125,7 +125,7 @@ func _fall_cells(layout: Dictionary) -> Array[Vector2i]:
 
 
 func test_mine_shafts_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 101 else "Mine shafts require protocol 101."
+	return "" if CoopSession.PROTOCOL == 102 else "Mine shafts require protocol 102."
 
 
 func _rock_count(grid: PackedStringArray) -> int:

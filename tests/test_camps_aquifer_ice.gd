@@ -371,7 +371,7 @@ func test_the_new_camps_save_and_an_old_save_loads() -> String:
 
 
 func test_the_protocol_is_48_after_deimos_deep() -> String:
-	return "" if CoopSession.PROTOCOL == 101 else "Expected protocol 101, got %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 102 else "Expected protocol 102, got %d" % CoopSession.PROTOCOL
 
 
 # --- The counters and a whole run -------------------------------------------------------

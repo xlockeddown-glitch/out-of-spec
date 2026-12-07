@@ -4,7 +4,8 @@ extends RefCounted
 const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
-const HASH: int = 1516813843
+## Retaken in slice 205: plants on the branch roads are dropped after the draw.
+const HASH: int = 4184639218
 
 var _none: Dictionary[Vector2i, int] = {}
 

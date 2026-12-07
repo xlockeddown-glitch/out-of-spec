@@ -231,7 +231,12 @@ static func plants() -> Array[Placed]:
 			if high and not crowded and _is_free(middle + out):
 				drift.append(middle + out)
 				found.append(poppy)
-	return found
+	# Filtered after the draw, so every other plant stays where it was.
+	var kept: Array[Placed] = []
+	for placed: Placed in found:
+		if BiomeData.branch_gap(Vector2(placed.at.x, placed.at.z)) > BiomeData.ROAD_HALF_M + placed.half_m():
+			kept.append(placed)
+	return kept
 
 
 ## Whether a plant stands with this digging. It is gone while any cell under it is
