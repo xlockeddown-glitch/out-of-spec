@@ -10,15 +10,15 @@ const ZONES := {
 }
 
 
-func test_way_up_beacon_starts_at_depth_two() -> String:
-	if WayUpBeacon.wanted(0) or WayUpBeacon.wanted(1):
-		return "A hub or depth 1 wants a beacon."
-	if not WayUpBeacon.wanted(2) or not WayUpBeacon.wanted(6):
-		return "Depth 2 or 6 does not want a beacon."
+func test_way_up_beacon_starts_at_depth_one() -> String:
+	if WayUpBeacon.wanted(0) or WayUpBeacon.wanted(-1):
+		return "A hub wants a beacon."
+	if not WayUpBeacon.wanted(1) or not WayUpBeacon.wanted(2) or not WayUpBeacon.wanted(6):
+		return "Depth 1, 2 or 6 does not want a beacon."
 	return ""
 
 
-func test_way_up_beacon_is_off_centre_on_deep_exit_pads_only() -> String:
+func test_way_up_beacon_is_off_centre_on_every_depth_exit_pad() -> String:
 	var held_zone := GameState.rover_zone
 	var held_depth := GameState.rover_depth
 	var held_lent := GameState.rover_lent
@@ -41,9 +41,9 @@ func test_way_up_beacon_is_off_centre_on_deep_exit_pads_only() -> String:
 			(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 			var pad := scene.get_node("%ExitPad") as Node3D
 			var beacon := scene.find_child("WayUpBeacon", true, false) as Node3D
-			if depth < 2 and beacon != null:
-				problem = "%s depth %d has a beacon." % [zone, depth]
-			elif depth >= 2 and (beacon == null or beacon.get_parent() != pad \
+			if depth < 1 and beacon != null:
+				problem = "%s hub has a beacon." % [zone, depth]
+			elif depth >= 1 and (beacon == null or beacon.get_parent() != pad \
 					or is_zero_approx(beacon.position.x) or absf(beacon.position.x) >= 2.0
 					or absf(beacon.position.z) >= 2.0):
 				problem = "%s depth %d is missing the beacon at the corner of the exit pad." % [zone, depth]

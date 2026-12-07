@@ -93,6 +93,7 @@ func _build_depth() -> void:
 	if local_depth == MoonDepth.LIFT_DEPTH:
 		_add_target("Lift", MoonDepth.LIFT_AT + Vector3(0.0, 0.5, 0.0), Vector3(1.6, 1.0, 1.6), HATCH_COLOUR,
 			Shuttle.text("moon_lift_hint") % [SP811.integer(MoonDepth.lift_cost().x), SP811.integer(MoonDepth.lift_cost().y)], _repair_lift)
+		LiftBeacon.add_at(_cave, MoonDepth.LIFT_AT + LiftBeacon.LIFT_OFFSET)
 	if local_depth == MoonDepth.WINDOW_DEPTH:
 		# The sealed window onto the ocean: a view and nothing to take [PLACEHOLDER boxes].
 		_add_target("Window", MoonDepth.WINDOW_AT + Vector3(0.0, 1.0, 0.0), Vector3(4.0, 2.0, 0.3), Color(0.05, 0.2, 0.35),

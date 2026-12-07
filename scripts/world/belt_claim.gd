@@ -139,6 +139,7 @@ func _build_claim(from_deeper: bool) -> void:
 			"belt_station_hint", _repair_station.bind(last))
 		var cost: Vector2i = BeltHazards.station_cost()
 		_station.hint = Shuttle.text("belt_station_hint") % [SP811.integer(cost.x), SP811.integer(cost.y)]
+		LiftBeacon.add_at(_claim, drift.holds[last] + Vector3(-1.2, -0.3, 1.0))
 	drift.hold_on(last if from_deeper else 0)
 	_show_samples()
 	_show_hazards()
