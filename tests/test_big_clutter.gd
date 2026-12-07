@@ -9,7 +9,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 103 removes one Lab Quarter prop at seed 7 and two at 424242.
 	# Slice 204 moved the Aquifer and Mine ways in, so the clearings round them moved too.
 	# Slice 205 keeps clutter off the branch roads, so all four moved.
-	var expected: Dictionary[int, int] = {0: 2660497758, 7: 4236360758, 99: 1786127961, 424242: 2637707281}
+	# Slice 206 added the near pad lanes: 0, 7 and 99 moved.
+	var expected: Dictionary[int, int] = {0: 3552816486, 7: 4016192455, 99: 3190526749, 424242: 2637707281}
 	for seed_value: int in SEEDS:
 		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != expected[seed_value]:
 			return "The small layout changed for seed %d" % seed_value

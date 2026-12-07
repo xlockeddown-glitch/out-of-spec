@@ -19,9 +19,9 @@ const OLD_DUG_HASH: int = 2385797109
 const OLD_POCKETS_HASH: int = 639962704
 const OLD_REPLACEMENTS_HASH: int = 1291208380
 ## The natural plants: how many and a hash of where each stands.
-## Slice 205 dropped the 14 plants on the branch roads; the others did not move.
-const OLD_PLANTS: int = 531
-const OLD_PLANTS_HASH: int = 848787508
+## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
+const OLD_PLANTS: int = 530
+const OLD_PLANTS_HASH: int = 4007547279
 
 
 func test_the_land_is_240_m_and_keeps_the_old_edge() -> String:

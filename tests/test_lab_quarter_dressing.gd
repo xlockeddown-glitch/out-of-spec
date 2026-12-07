@@ -111,11 +111,12 @@ func test_lab_quarter_reserves_small_scatter() -> String:
 func test_big_scatter_matches_main() -> String:
 	# SHA-256 of the full, ordered BigScatter.props output at a873f34.
 	# Slice 205 retook seeds 0 and 99: big clutter now keeps off the branch roads.
+	# Slice 206 retook all four for the near pad lanes.
 	var expected: Dictionary[int, String] = {
-		0: "bdc6ee605bab447f8181721455695c862061dfae8c753fe951ada022afe0a673",
-		7: "26acb2e2f158d27793b7a6f566dce6ac6c77a395cce17d6ff2a679be4553965b",
-		99: "156202e28013451adc02f037df5adc4ba468a28c095f39d10ab491ddecf35a16",
-		424242: "e09521a963036e57905471f8e957831c940262b22ed4c4c5ac1174fec9be90a5",
+		0: "a9ad499b849b299f4c63528575a14505a5c1b23a8e5422690ca2b8909c29157b",
+		7: "39062794f38472e56f3551d78ff4173569094abe0563109aafa9c68803db0b32",
+		99: "6f03825a05e39aa5f05b1cee5e5d8d069d2fbd10d226e961a8830f240c8abbfb",
+		424242: "adbbfc9ca55642b271132c75dacdddbf2be162d1ffbff1a394cd00adae1e0672",
 	}
 	for world_seed: int in expected:
 		if JSON.stringify(BigScatter.props(world_seed)).sha256_text() != expected[world_seed]:
@@ -142,4 +143,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 103 else "Expected co-op protocol 103"
+	return "" if CoopSession.PROTOCOL == 104 else "Expected co-op protocol 104"

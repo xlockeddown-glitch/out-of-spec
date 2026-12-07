@@ -165,4 +165,4 @@ func test_stone_refuses_on_a_lane_cell() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 103 else "PROTOCOL is %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 104 else "PROTOCOL is %d" % CoopSession.PROTOCOL

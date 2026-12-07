@@ -127,7 +127,7 @@ func test_a_fresh_scene_matches_the_state() -> String:
 	return _with_state(18, 1, func() -> String:
 		var lamps: RoadLamps = _built()
 		for id: StringName in RoadLamps.lamp_ids():
-			if lamps.is_lit(id) != BiomeData.is_open(id, 18, 1):
+			if lamps.is_lit(id) != RoadLamps.is_open(id, 18, 1):
 				return "%s is lit %s in a fresh scene" % [id, lamps.is_lit(id)]
 		if lamps.is_lit(&"landing_field"):
 			return "The Landing Field is lit at lab 18"
