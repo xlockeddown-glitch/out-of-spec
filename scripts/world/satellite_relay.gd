@@ -15,6 +15,14 @@ extends Node3D
 @export var beacon_energy_base: float = 1.0
 @export var beacon_energy_upgraded: float = 6.0
 
+## The mast model (relay_mast.glb, which has its own two-step concrete plinth) stands
+## 3 m square and 17.5 m tall with the beacon; the dish centre is where the scene puts
+## the Dish marker. Hover boxes read these.
+const TOWER_HALF_M: float = 1.5
+const TOP_M: float = 17.5
+const DISH_AT := Vector3(2.0, 15.5, 2.0)
+const DISH_HALF_M: float = 1.5
+
 
 func _ready() -> void:
 	GameState.relay_changed.connect(_apply_upgrade)

@@ -1,29 +1,50 @@
 class_name RelayArchLandmarks
 extends Node3D
 ## Layout rule 7 (docs/design/layout_density.md): the Lab Quarter's relay mast and
-## the Badlands' arch hill each get a hover name. The mast itself is the
-## SatelliteRelay in the farm scene and the arch is a HillDressing rock; this
-## node only adds a low plinth at the mast's foot and hover boxes over both.
+## the Badlands' arch hill each get a hover name, and the arch hill gets some
+## Badlands clutter (fallen slabs, boulders, scrub). The mast itself is the
+## SatelliteRelay in the farm scene (its model already has a concrete plinth, so
+## none is added) and the arch is a HillDressing rock; this node adds hover boxes
+## over both and the clutter round the hill.
 ## Hover only: nothing to click, no collision outside the hover layer, nothing
-## saved or sent. Every number is a stand-in [PLACEHOLDER].
+## saved or sent. Dig or stone under a piece hides it, as in the other dressings.
+## Every number is a stand-in [PLACEHOLDER].
 
 # [PLACEHOLDER] Hover names, plain short words.
 const MAST_HINT: String = "Relay mast"
 const ARCH_HINT: String = "Arch hill"
 
-## The relay's mast is 16 m high with the dish at (2, 15.5, 2) from its foot.
-const MAST_HEIGHT_M: float = 17.5
-const MAST_HALF_M: float = 2.6
-## A low concrete plinth under the mast. It sits inside the relay's level circle.
-const PLINTH_RADIUS_M: float = 1.6
-const PLINTH_HEIGHT_M: float = 0.3
-const PLINTH_COLOR := Color(0.62, 0.64, 0.66)
+## The arch is the HillDressing rock of this kind (found in HillDressing.ROCKS).
+const ARCH_FALLBACK_CELL := Vector2i(63, 3)
 
-## The arch is the HillDressing rock at this cell.
-const ARCH_CELL := Vector2i(63, 3)
-const ARCH_HEIGHT_M: float = 3.0
+const SLAB_COLOR := Color(0.55, 0.38, 0.28)
+const BOULDER_COLOR := Color(0.48, 0.34, 0.26)
+const SCRUB_COLOR := Color(0.42, 0.45, 0.24)
+
+## Clutter round the arch hill: kind, offset from the arch (x, z) in metres, size
+## (x, y, z) in metres and a turn in degrees. They stay off the wash south of the
+## hill (z 8) and the roads, and clear of the rock's own margin [PLACEHOLDER].
+const CLUTTER: Array[Dictionary] = [
+	{"kind": "rock", "at": Vector2(-7.0, -0.5), "size": Vector3(2.4, 1.6, 2.0), "turn": 15.0},
+	{"kind": "rock", "at": Vector2(7.0, -4.0), "size": Vector3(2.0, 1.3, 1.8), "turn": 70.0},
+	{"kind": "rock", "at": Vector2(-8.0, 0.5), "size": Vector3(1.8, 1.2, 1.6), "turn": 40.0},
+	{"kind": "slab", "at": Vector2(-2.0, -7.0), "size": Vector3(2.6, 0.5, 1.4), "turn": 20.0},
+	{"kind": "slab", "at": Vector2(8.0, 0.5), "size": Vector3(2.2, 0.5, 1.2), "turn": -30.0},
+	{"kind": "scrub", "at": Vector2(4.0, -6.5), "size": Vector3(1.1, 0.8, 1.1), "turn": 0.0},
+	{"kind": "scrub", "at": Vector2(-5.0, -6.0), "size": Vector3(1.0, 0.7, 1.0), "turn": 0.0},
+	{"kind": "scrub", "at": Vector2(6.0, -2.0), "size": Vector3(0.9, 0.7, 0.9), "turn": 0.0},
+	{"kind": "scrub", "at": Vector2(-4.5, -3.5), "size": Vector3(1.0, 0.8, 1.0), "turn": 0.0},
+]
 
 var _landmarks: LandmarkDressing
+
+
+## The arch rock's cell: the first ARCH in HillDressing.ROCKS.
+static func arch_cell() -> Vector2i:
+	for cell: Vector2i in HillDressing.ROCKS:
+		if HillDressing.ROCKS[cell] == HillDressing.Rock.ARCH:
+			return cell
+	return ARCH_FALLBACK_CELL
 
 
 ## The mast's middle and the arch's middle, in metres.
@@ -32,37 +53,111 @@ static func mast_at() -> Vector2:
 
 
 static func arch_at() -> Vector2:
-	return Vector2(ARCH_CELL)
+	return Vector2(arch_cell())
+
+
+## Half the arch's size along x and z, and its height, from HillDressing.
+static func arch_half() -> Vector2:
+	return HillDressing.rock_half_m(arch_cell())
+
+
+static func arch_height_m() -> float:
+	return HillDressing.ROCK_SIZE_M[HillDressing.ROCKS[arch_cell()]].y
+
+
+static func clutter_label(index: int) -> String:
+	return "ArchClutter_%d" % index
+
+
+## Half the clutter piece's footprint (a turned piece covers its widest reach).
+static func clutter_half(index: int) -> Vector2:
+	var size: Vector3 = CLUTTER[index]["size"]
+	var reach: float = Vector2(size.x, size.z).length() * 0.5
+	return Vector2.ONE * reach
+
+
+static func clutter_at(index: int) -> Vector2:
+	return arch_at() + (CLUTTER[index]["at"] as Vector2)
 
 
 static func landmark_footprints() -> Dictionary[String, Rect2]:
-	var arch_half: Vector2 = HillDressing.rock_half_m(ARCH_CELL)
-	return {
-		"RelayMast": LandmarkDressing.footprint(mast_at(), Vector2.ONE * MAST_HALF_M),
-		"ArchHill": LandmarkDressing.footprint(arch_at(), arch_half),
+	var out: Dictionary[String, Rect2] = {
+		"RelayMast": LandmarkDressing.footprint(mast_at(), Vector2.ONE * SatelliteRelay.TOWER_HALF_M),
+		"ArchHill": LandmarkDressing.footprint(arch_at(), arch_half()),
 	}
+	for i: int in CLUTTER.size():
+		out[clutter_label(i)] = LandmarkDressing.footprint(clutter_at(i), clutter_half(i))
+	return out
 
 
 func _ready() -> void:
 	name = "RelayArchLandmarks"
-	build()
+	build(GameState.dug)
+	cover(GameState.stone_pieces)
+	GameState.terrain_changed.connect(func() -> void: settle(GameState.dug))
+	GameState.stone_changed.connect(func() -> void: cover(GameState.stone_pieces))
 
 
-func build(_dug: Dictionary[Vector2i, int] = {}) -> void:
+## Builds the pieces, hidden where `dug` has dug under them. Builds again if called twice.
+func build(dug: Dictionary[Vector2i, int] = {}) -> void:
 	if _landmarks != null:
-		return
+		LandmarkDressing.release_hover(_landmarks)
+		remove_child(_landmarks)
+		_landmarks.queue_free()
 	_landmarks = LandmarkDressing.new()
 	_landmarks.name = "Landmarks"
 	add_child(_landmarks)
 	var feet: Dictionary[String, Rect2] = landmark_footprints()
-	var mast: Node3D = _landmarks.place("RelayMast", feet["RelayMast"])
-	LandmarkDressing.primitive(mast, "cylinder",
-		Vector3(PLINTH_RADIUS_M * 2.0, PLINTH_HEIGHT_M, PLINTH_RADIUS_M * 2.0),
-		Vector3.UP * (PLINTH_HEIGHT_M * 0.5), PLINTH_COLOR, 0.0)
+	_build_mast(_landmarks.place("RelayMast", feet["RelayMast"]))
+	_build_arch(_landmarks.place("ArchHill", feet["ArchHill"]))
+	for i: int in CLUTTER.size():
+		_build_clutter(_landmarks.place(clutter_label(i), feet[clutter_label(i)]), i)
+	_landmarks.settle(dug)
+
+
+func settle(dug: Dictionary[Vector2i, int]) -> void:
+	_landmarks.settle(dug)
+
+
+func cover(pieces: Dictionary[Vector2i, int]) -> void:
+	_landmarks.cover(pieces)
+
+
+## A narrow box on the tower and a box round the dish, one hover name.
+static func _build_mast(mast: Node3D) -> void:
+	var half: float = SatelliteRelay.TOWER_HALF_M
 	LandmarkDressing.add_hint(mast, MAST_HINT, AABB(
-		Vector3(-MAST_HALF_M, 0.0, -MAST_HALF_M),
-		Vector3(MAST_HALF_M * 2.0, MAST_HEIGHT_M, MAST_HALF_M * 2.0)))
-	var arch: Node3D = _landmarks.place("ArchHill", feet["ArchHill"])
-	var half: Vector2 = feet["ArchHill"].size * 0.5
+		Vector3(-half, 0.0, -half), Vector3(half * 2.0, SatelliteRelay.TOP_M, half * 2.0)))
+	var dish := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3.ONE * SatelliteRelay.DISH_HALF_M * 2.0
+	dish.shape = box
+	dish.position = SatelliteRelay.DISH_AT
+	mast.get_node("HoverHint").add_child(dish)
+
+
+## The box stands on the rock's real base (the lowest ground under it, less its sink).
+static func _build_arch(arch: Node3D) -> void:
+	var half: Vector2 = arch_half()
+	var empty: Dictionary[Vector2i, int] = {}
+	var base: float = HillDressing.lowest_under(arch_at(), half, empty) - HillDressing.SINK_M - arch.position.y
 	LandmarkDressing.add_hint(arch, ARCH_HINT, AABB(
-		Vector3(-half.x, 0.0, -half.y), Vector3(half.x * 2.0, ARCH_HEIGHT_M, half.y * 2.0)))
+		Vector3(-half.x, base, -half.y), Vector3(half.x * 2.0, arch_height_m(), half.y * 2.0)))
+
+
+static func _build_clutter(piece: Node3D, index: int) -> void:
+	var row: Dictionary = CLUTTER[index]
+	var size: Vector3 = row["size"]
+	var shape: String = "rock"
+	var tint: Color = BOULDER_COLOR
+	var lift: float = size.y * 0.3
+	match row["kind"]:
+		"slab":
+			shape = "box"
+			tint = SLAB_COLOR
+			lift = size.y * 0.35
+		"scrub":
+			tint = SCRUB_COLOR
+			lift = size.y * 0.3
+	var mesh: MeshInstance3D = LandmarkDressing.primitive(piece, shape, size, Vector3.UP * lift, tint)
+	mesh.rotation_degrees = Vector3(0.0, row["turn"], 8.0 if row["kind"] == "slab" else 0.0)
