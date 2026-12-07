@@ -41,6 +41,41 @@ func test_a_branch_that_starts_nowhere_is_refused() -> String:
 	return "A branch starting off every road passed: %s" % [BiomeData.problems(rows)]
 
 
+func test_bad_branches_are_named() -> String:
+	var polar: Array = [[-31, 12], [-52, 22], [-76, 25.5]]
+	var good: Dictionary = {"zone": "polar_caps", "road": polar}
+	var cases: Array = [
+		[[{"zone": "polar_caps", "road": []}], "polar_caps: road needs at least two"],
+		[[{"zone": "polar_caps", "road": [[-31, 12]]}], "polar_caps: road needs at least two"],
+		["polar_caps", "badlands: branches must be a list"],
+		[[{"zone": "polar_caps"}], "badlands: a branch needs a zone and a road"],
+		[[{"zone": "nowhere", "road": polar}], "badlands: branch zone nowhere has no pad"],
+		[[{"road": polar}], "badlands: branch zone  has no pad"],
+		[[{"zone": "polar_caps", "road": [[-31, 12], null]}], "polar_caps: road waypoint 1"],
+		[[good, good], "badlands: zone polar_caps already has a branch road"],
+	]
+	for case: Array in cases:
+		var rows: Array = BiomeData.raw_rows()
+		for row: Variant in rows:
+			if (row as Dictionary)["id"] == "badlands":
+				(row as Dictionary)["branches"] = case[0]
+		var found: Array[String] = BiomeData.problems(rows)
+		if not found.any(func(line: String) -> bool: return line.begins_with(case[1])):
+			return "%s was not named: %s" % [case[1], found]
+	return ""
+
+
+func test_a_malformed_road_elsewhere_is_reported_not_a_crash() -> String:
+	for bad: Variant in [null, [1], ["a", "b"]]:
+		var rows: Array = BiomeData.raw_rows()
+		for row: Variant in rows:
+			if (row as Dictionary)["id"] == "frost_flats":
+				(row as Dictionary)["road"] = [bad, [0, -60]]
+		if BiomeData.problems(rows).is_empty():
+			return "The bad waypoint %s passed" % [bad]
+	return ""
+
+
 func test_a_route_runs_from_the_farm_along_roads_to_each_pad() -> String:
 	var context: Dictionary = LayoutSweep.lane_context()
 	for world_seed: int in SEEDS:
@@ -51,8 +86,20 @@ func test_a_route_runs_from_the_farm_along_roads_to_each_pad() -> String:
 		var seen: Dictionary[Vector2i, bool] = _walk(obstacles)
 		for zone: StringName in ZONES:
 			var end: Vector2 = BiomeData.branches()[zone].back()
-			if not LayoutSweep._has_approach(seen, end):
+			if not seen.has(Terrain.cell_at(end)) or not LayoutSweep._has_approach(seen, end):
 				return "Seed %d: no road route from the farm to %s" % [world_seed, zone]
+	return ""
+
+
+func test_a_blocked_branch_road_is_noticed() -> String:
+	for zone: StringName in ZONES:
+		var points: Array = BiomeData.branches()[zone]
+		var end: Vector2 = points.back()
+		var middle: Vector2 = (points[points.size() - 2] as Vector2).lerp(end, 0.5)
+		var obstacles: Dictionary[Vector2i, String] = {}
+		LayoutSweep._box(obstacles, middle, Vector2.ONE * 4.0, "block")
+		if _walk(obstacles).has(Terrain.cell_at(end)):
+			return "%s: a blocked road still reaches its pad" % zone
 	return ""
 
 
@@ -94,8 +141,11 @@ func test_each_branch_keeps_a_lane_six_metres_wide() -> String:
 		for prop: Dictionary in SurfaceScatter.props(world_seed):
 			if BiomeData.branch_gap(prop["at"]) < BigScatter.BRANCH_HALF_M:
 				return "Seed %d: small clutter on a branch lane at %s" % [world_seed, prop["at"]]
+			for zone: StringName in ZONES:
+				if (BiomeData.branches()[zone].back() as Vector2).distance_to(prop["at"]) < BigScatter.TURN_RADIUS_M:
+					return "Seed %d: small clutter in %s's turning space at %s" % [world_seed, zone, prop["at"]]
 	for plant: HillDressing.Placed in HillDressing.plants():
-		if BiomeData.on_road(Vector2(plant.at.x, plant.at.z)) and BiomeData.branch_gap(Vector2(plant.at.x, plant.at.z)) <= BiomeData.ROAD_HALF_M:
+		if BiomeData.branch_gap(Vector2(plant.at.x, plant.at.z)) <= BiomeData.ROAD_HALF_M + plant.half_m():
 			return "A plant grows on a branch road at %s" % plant.at
 	return ""
 
@@ -107,20 +157,75 @@ func test_branch_roads_refuse_digging_and_stone() -> String:
 		var cell: Vector2i = Terrain.cell_at((points[points.size() - 2] as Vector2).lerp(points.back(), 0.5))
 		if Terrain.dig_problem(cell, none) != BiomeData.ROAD_TEXT:
 			return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none)]
+		var no_pieces: Dictionary[Vector2i, int] = {}
+		var no_rovers: Array[Transform3D] = []
+		var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none)
+		if stone != BiomeData.ROAD_TEXT:
+			return "%s: a wall on its road says '%s'" % [zone, stone]
+		var commands: Node = load("res://scripts/autoload/FarmCommands.gd").new()
+		var refused: Variant = commands.execute("player_1", &"place_stone", [Vector3i(cell.x, 0, cell.y), StonePieces.WALL])
+		commands.free()
+		if refused != BiomeData.ROAD_TEXT:
+			return "%s: the host's answer to a wall was '%s'" % [zone, refused]
+	return ""
+
+
+func test_an_old_save_with_digging_and_stone_on_a_branch_loads_and_can_be_put_right() -> String:
+	for zone: StringName in ZONES:
+		var points: Array = BiomeData.branches()[zone]
+		var a: Vector2 = points[points.size() - 2]
+		var dug_at: Vector2i = Terrain.cell_at(a.lerp(points.back(), 0.25))
+		var wall_at: Vector2i = Terrain.cell_at(a.lerp(points.back(), 0.75))
+		var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+		gs.dug[dug_at] = 1
+		gs.stone_pieces[wall_at] = StonePieces.WALL
+		gs.stone = 0
+		var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		var other: Node = load("res://scripts/autoload/GameState.gd").new()
+		var bad: String = other.farm_from_dict(data)
+		if bad == "" and (not other.dug.has(dug_at) or not other.stone_pieces.has(wall_at)):
+			bad = "the old digging or stone did not load"
+		if bad == "" and other.fill(Vector3i(dug_at.x, 0, dug_at.y)) != "":
+			bad = "the old digging could not be filled"
+		if bad == "" and other.place_stone(Vector3i(wall_at.x, 0, wall_at.y), StonePieces.TAKE_UP) != "":
+			bad = "the old wall could not be taken up"
+		gs.free()
+		other.free()
+		if bad != "":
+			return "%s: %s" % [zone, bad]
 	return ""
 
 
 func test_each_branch_lights_when_its_own_zone_opens() -> String:
 	var lamps := RoadLamps.new()
 	lamps.build({})
+	var before: int = GameState.lab_xp
 	var fail: String = ""
 	for zone: StringName in ZONES:
 		var start: int = ZoneData.band_of(ZoneData.zone(zone)).x
+		GameState.lab_xp = GameState.xp_for_level(start - 1)
+		lamps.refresh()
 		if lamps.lamp_count(zone) < 2:
 			fail = "%s has %d lamps" % [zone, lamps.lamp_count(zone)]
-		elif RoadLamps.is_open(zone, start - 1, 99) or not RoadLamps.is_open(zone, start, 0):
-			fail = "%s does not open exactly at lab level %d" % [zone, start]
-		elif RoadLamps.is_open(zone, BiomeData.opens(&"badlands")["lab_level"], 99):
+		elif lamps.is_lit(zone) or _lit_heads(lamps, zone) != 0:
+			fail = "%s is lit below lab level %d" % [zone, start]
+		GameState.lab_xp = GameState.xp_for_level(start)
+		lamps.refresh()
+		if fail == "" and (not lamps.is_lit(zone) or _lit_heads(lamps, zone) != lamps.lamp_count(zone)):
+			fail = "%s is dark at lab level %d" % [zone, start]
+		if fail == "" and RoadLamps.is_open(zone, BiomeData.opens(&"badlands")["lab_level"], 99):
 			fail = "%s lights with the Badlands" % zone
+		if fail != "":
+			break
+	GameState.lab_xp = before
 	lamps.free()
 	return fail
+
+
+func _lit_heads(lamps: RoadLamps, zone: StringName) -> int:
+	var count: int = 0
+	for i: int in lamps.lamp_count(zone):
+		var head: MeshInstance3D = lamps.get_node("Lamp_%s_%d/Head" % [zone, i])
+		if (head.material_override as StandardMaterial3D).emission_enabled:
+			count += 1
+	return count

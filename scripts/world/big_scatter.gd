@@ -147,6 +147,8 @@ static func surface_ways_in() -> Array[Vector3]:
 static func branch_cells(extra_m: float = 0.0) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = {}
 	for points: Array in BiomeData.branches().values():
+		if points.size() < 2:
+			continue
 		for i: int in range(points.size() - 1):
 			_mark_strip(out, points[i], points[i + 1], BRANCH_HALF_M + extra_m)
 		_mark_strip(out, points.back(), points.back(), TURN_RADIUS_M + extra_m)

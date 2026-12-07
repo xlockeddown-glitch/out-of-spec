@@ -274,6 +274,8 @@ static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
 static func _mark_branches(blocked: Dictionary[Vector2i, bool]) -> void:
 	for zone: StringName in BiomeData.branches():
 		var points: Array = BiomeData.branches()[zone]
+		if points.size() < 2:
+			continue
 		for i: int in range(points.size() - 1):
 			_mark_lane(blocked, points[i], points[i + 1], BigScatter.BRANCH_HALF_M + 1.0)
 		_mark_circle(blocked, points.back(), BigScatter.TURN_RADIUS_M + 1.0)

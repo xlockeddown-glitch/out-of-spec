@@ -777,6 +777,7 @@ static func _table_problems(table: Array[Dictionary]) -> Array[String]:
 	var out: Array[String] = []
 	var claimed: Dictionary = {}
 	var pads: Array[Dictionary] = []
+	var branched: Dictionary = {}
 	for row: Dictionary in table:
 		var id: String = str(row["id"])
 		out.append_array(_place_problems(id, row, table))
@@ -785,6 +786,15 @@ static func _table_problems(table: Array[Dictionary]) -> Array[String]:
 			if claimed.has(zone):
 				out.append("%s: zone %s is also an entrance of %s" % [id, zone, claimed[zone]])
 			claimed[zone] = id
+		var branch_list: Variant = row.get("branches", [])
+		if branch_list is Array:
+			for branch: Variant in branch_list as Array:
+				if not branch is Dictionary:
+					continue
+				var zone: String = str((branch as Dictionary).get("zone", ""))
+				if branched.has(zone):
+					out.append("%s: zone %s already has a branch road in %s" % [id, zone, branched[zone]])
+				branched[zone] = id
 		pads.append({"id": id, "at": _point(row["marker"])})
 	for row: Dictionary in table:
 		for entrance: Dictionary in row["entrances"]:
@@ -813,7 +823,10 @@ static func _branch_problems(label: String, row: Dictionary, table: Array) -> Ar
 	var junctions: Array = []
 	for other: Variant in table:
 		if other is Dictionary and (other as Dictionary).get("road") is Array:
-			junctions.append(road_in(other))
+			# A malformed road is its own row's problem; it is no junction.
+			var points: Array = (other as Dictionary)["road"]
+			if points.all(func(point: Variant) -> bool: return _point_problems("", "road", point).is_empty()):
+				junctions.append(road_in(other))
 	for branch: Variant in raw as Array:
 		if not branch is Dictionary or not (branch as Dictionary).get("road") is Array:
 			out.append("%s: a branch needs a zone and a road" % label)
@@ -822,6 +835,9 @@ static func _branch_problems(label: String, row: Dictionary, table: Array) -> Ar
 		var pad: Vector2 = zone_pad(zone)
 		if pad == Vector2.INF:
 			out.append("%s: branch zone %s has no pad" % [label, zone])
+			continue
+		if ((branch as Dictionary)["road"] as Array).size() < 2:
+			out.append("%s: road needs at least two waypoints" % zone)
 			continue
 		var bad: Array[String] = []
 		for i: int in ((branch as Dictionary)["road"] as Array).size():
