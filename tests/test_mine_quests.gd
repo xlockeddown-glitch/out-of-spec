@@ -94,6 +94,49 @@ func _lines(gs: GameStateScript, part: String) -> int:
 	return count
 
 
+## `who` repairs the depth 3 lift through the host's command, with just enough to pay.
+func _repair_mine_lift(commands: Node, who: String) -> Variant:
+	var gs: GameStateScript = commands.state
+	var cost: Vector2i = ZoneDepth.lift_cost(3)
+	gs.credits = cost.x
+	gs.crystal_ore = cost.y
+	_rover_at(gs, 3, ZoneDepth.lift_position(3), who)
+	return commands.execute(who, &"repair_lift", [])
+
+
+## `who` shores the first rockfall of depth 1 on `day` through the host's command.
+func _shore(commands: Node, day: int, who: String = HOST) -> Variant:
+	var gs: GameStateScript = commands.state
+	GameClock.elapsed_days = float(day - 1)
+	var fall: Dictionary = MineDepth.layout(SEED, 1, day)["rockfalls"][0]
+	gs.mine_props = 3
+	_rover_at(gs, 1, MineDepth.rockfall_position(fall), who)
+	return commands.execute(who, &"shore_room", [str(fall["id"]), day])
+
+
+## A farm saved while Old Props had its shore step alone, after `shorings` shorings,
+## then loaded under the shipped quest. Returns null if the setup or the load failed.
+func _old_props_save(commands: Node, shorings: int) -> GameStateScript:
+	var quest: Dictionary = DataManager._records[&"quests"]["quests"][StringName(OLD_PROPS)]
+	var shipped_steps: Array = quest["steps"]
+	quest["steps"] = shipped_steps.slice(0, 1)
+	var gs: GameStateScript = _farm()
+	commands.state = gs
+	gs.lab_xp = gs.xp_for_level(12)
+	_mark_gate_key_done(gs, 1)
+	_morning(gs, 4)
+	var ok: bool = gs.quest_state.has(OLD_PROPS)
+	for i: int in shorings:
+		ok = ok and _shore(commands, 4 + i) == ""
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	quest["steps"] = shipped_steps
+	var loaded: GameStateScript = _farm()
+	commands.state = loaded
+	if not ok or loaded.farm_dict_problem(saved) != "" or loaded.farm_from_dict(saved) != "":
+		return null
+	return loaded
+
+
 func _case_in(layout_data: Dictionary) -> Dictionary:
 	for find: Dictionary in layout_data.get("finds", []):
 		if str(find.get("kind", "")) == MineDepth.CASE:
@@ -176,9 +219,12 @@ func test_both_quests_keepsake_and_dialogue_load_and_validate() -> String:
 	if int(old_gates.get("lab_level", 0)) != 12 or str(old_gates.get("quest_done", "")) != GATE_KEY:
 		return "old_props must gate on lab level 12 and the_gate_key done: %s" % [old_gates]
 	var old_steps: Array = old_q["steps"]
-	if old_steps.size() != 1 or old_steps[0]["check"] != "counter" or old_steps[0]["counter"] != "shore_room" \
+	if old_steps.size() != 2 or old_steps[0]["id"] != "shore" or old_steps[0]["check"] != "counter" or old_steps[0]["counter"] != "shore_room" \
 			or old_steps[0].get("whose", "") != "farm" or int(old_steps[0].get("at_least", 0)) != 2:
-		return "old_props step must count two farm shorings (no lift step yet): %s" % [old_steps]
+		return "old_props first step must count two farm shorings: %s" % [old_steps]
+	var lift_step: Dictionary = old_steps[1]
+	if lift_step["id"] != "lift" or lift_step["check"] != "lift_repaired" or lift_step["zone"] != ZONE or int(lift_step["depth"]) != 3:
+		return "old_props second step must be the depth 3 Mine lift: %s" % [lift_step]
 	var old_rewards: Dictionary = old_q["rewards"]
 	if int(old_rewards.get("lab_xp", 0)) != 300 or str(old_rewards.get("one_use", "")) != SITTER:
 		return "old_props must pay 300 lab_xp and lab_sitter: %s" % [old_rewards]
@@ -294,7 +340,7 @@ func test_shoring_counts_for_old_props_refusals_do_not_and_finishing_pays_reward
 		if QuestEngine.is_done(gs, OLD_PROPS) or _lines(gs, "QUEST Old Props: 1 of 2.") != 1:
 			return "One shoring is 1 of 2: %s" % [gs.phone_log]
 
-		# Second shoring on the next day by the guest: farm-wide counter finishes Old Props.
+		# Second shoring on the next day by the guest: farm-wide counter does the first step.
 		var next_day: int = day + 1
 		GameClock.elapsed_days = float(next_day - 1)
 		var next_data: Dictionary = MineDepth.layout(SEED, 1, next_day)
@@ -302,13 +348,102 @@ func test_shoring_counts_for_old_props_refusals_do_not_and_finishing_pays_reward
 		_rover_at(gs, 1, MineDepth.rockfall_position(next_fall), guest_id)
 		var lab_before: int = gs.lab_xp
 		var second_shore: Variant = commands.execute(guest_id, &"shore_room", [str(next_fall["id"]), next_day])
-		if second_shore != "" or not QuestEngine.is_done(gs, OLD_PROPS):
-			return "Second shoring by a friend must finish Old Props: '%s', %s" % [second_shore, gs.quest_state[OLD_PROPS]]
+		if second_shore != "" or gs.quest_state[OLD_PROPS]["steps_done"] != ["shore"]:
+			return "Second shoring by a friend must do the shore step: '%s', %s" % [second_shore, gs.quest_state[OLD_PROPS]]
+		if QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 0:
+			return "Shoring alone must not pay Old Props: %s" % [gs.quest_state[OLD_PROPS]]
+		var repair: Variant = _repair_mine_lift(commands, guest_id)
+		if repair != "" or not QuestEngine.is_done(gs, OLD_PROPS):
+			return "Repairing the lift must finish Old Props: '%s', %s" % [repair, gs.quest_state[OLD_PROPS]]
 		if gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1:
 			return "Old Props must pay 300 lab XP and 1 lab_sitter day: +%d XP, %d sitter" % [gs.lab_xp - lab_before, gs.one_use_count(SITTER)]
 		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
 		if _lines(gs, "QUEST DONE: Old Props.") != 1 or _lines(gs, done_words) != 1 or _lines(gs, "Dana Pike will mind the lab") != 1:
 			return "Finishing must post QUEST DONE, sitter held line, and Bram's line: %s" % [gs.phone_log]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_a_lift_repaired_early_counts_for_old_props_once_shored_and_pays_once() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = commands.state
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		if repair != "":
+			return "Setup: the lift was not repaired: %s" % repair
+		gs.lab_xp = gs.xp_for_level(12)
+		_mark_gate_key_done(gs, 1)
+		_morning(gs, 4)
+		if QuestEngine.is_done(gs, OLD_PROPS) or not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty():
+			return "The lift must wait for the shore step: %s" % [gs.quest_state.get(OLD_PROPS)]
+		var lab_before: int = gs.lab_xp
+		if _shore(commands, 4) != "" or _shore(commands, 5) != "":
+			return "Setup: shoring was refused."
+		gs.update_quests()
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		if not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1 or _lines(gs, done_words) != 1:
+			return "An earlier repair must count and pay once: %s, %s" % [gs.quest_state[OLD_PROPS], gs.phone_log]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_a_lift_repaired_after_the_offer_but_before_shoring_waits_for_the_shore_step() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = commands.state
+		gs.lab_xp = gs.xp_for_level(12)
+		_mark_gate_key_done(gs, 1)
+		_morning(gs, 4)
+		var lab_before: int = gs.lab_xp
+		# Down to depth 3 the way a player goes, at lab level 12.
+		_rover_at(gs, 0, ZoneDepth.descent_position(0))
+		for depth: int in [1, 2, 3]:
+			gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.descent_position(depth - 1))
+			var down: Variant = commands.execute(HOST, &"change_depth", [depth])
+			if down != "":
+				return "Depth %d must be reachable at lab 12: %s" % [depth, down]
+			gs.player_places[HOST] = [ZONE, depth]
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		if repair != "" or QuestEngine.is_done(gs, OLD_PROPS) or not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty() \
+				or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 0 or _lines(gs, done_words) != 0:
+			return "A repair before shoring must not advance or pay: '%s', %s" % [repair, gs.quest_state[OLD_PROPS]]
+		if _shore(commands, 4) != "" or _shore(commands, 5) != "":
+			return "Setup: shoring was refused."
+		if not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1 or _lines(gs, done_words) != 1:
+			return "The second shoring must finish and pay once: %s" % [gs.quest_state[OLD_PROPS]]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_an_old_save_with_one_shoring_keeps_it_and_finishes_on_the_lift() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = _old_props_save(commands, 1)
+		if gs == null:
+			return "Setup: the old save under way did not load."
+		if not (gs.quest_state[OLD_PROPS]["steps_done"] as Array).is_empty() or gs.action_count(gs.SHORE_COUNT, HOST) != 1:
+			return "The old save must hold one shoring of two: %s" % [gs.quest_state[OLD_PROPS]]
+		var lab_before: int = gs.lab_xp
+		var shore: Variant = _shore(commands, 5)
+		if shore != "" or gs.quest_state[OLD_PROPS]["steps_done"] != ["shore"] or QuestEngine.is_done(gs, OLD_PROPS) \
+				or gs.lab_xp != lab_before or gs.one_use_count(SITTER) != 0:
+			return "The second shoring must do the step without paying: '%s', %s" % [shore, gs.quest_state[OLD_PROPS]]
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		if repair != "" or not QuestEngine.is_done(gs, OLD_PROPS) or gs.lab_xp != lab_before + 300 or gs.one_use_count(SITTER) != 1:
+			return "The repair must finish and pay the old save: '%s', %s" % [repair, gs.quest_state[OLD_PROPS]]
+		return "", [GATE_KEY, OLD_PROPS])
+
+
+func test_a_finished_old_save_is_not_paid_again_by_a_later_lift_repair() -> String:
+	return _run(func(commands: Node) -> String:
+		var gs: GameStateScript = _old_props_save(commands, 2)
+		if gs == null or not QuestEngine.is_done(gs, OLD_PROPS) or gs.is_lift_repaired(ZONE, 3):
+			return "Setup: the finished old save with a broken lift did not load."
+		var state_before: String = var_to_str(gs.quest_state[OLD_PROPS])
+		var lab_before: int = gs.lab_xp
+		var sitters: int = gs.one_use_count(SITTER)
+		var done_words: String = QuestEngine.phone_line(str(_shipped(OLD_PROPS)["rewards"]["phone"]))
+		var lines_before: int = _lines(gs, done_words)
+		var repair: Variant = _repair_mine_lift(commands, HOST)
+		_morning(gs, 6)
+		if repair != "" or var_to_str(gs.quest_state[OLD_PROPS]) != state_before or gs.lab_xp != lab_before \
+				or gs.one_use_count(SITTER) != sitters or sitters != 1 or lines_before != 1 or _lines(gs, done_words) != 1:
+			return "A finished Old Props must not change, pay or post again: '%s', %s, %s" % [repair, gs.quest_state[OLD_PROPS], gs.phone_log]
 		return "", [GATE_KEY, OLD_PROPS])
 
 
