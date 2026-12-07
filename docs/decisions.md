@@ -3807,3 +3807,13 @@ Ryan approved the six recommended answers on 2026-12-04.
 - The action is `survey` (V; SURVEY in the pad's actions menu), so E keeps the lift and finds.
 - `cold_calibration` (Odalys, personal, per player): offered after a visit to the Ice Caves, gated on `ice_caves_cores`; 150 Calibration XP [PLACEHOLDER].
 - Co-op PROTOCOL 103: `read_cave_probe` is a new command on the wire.
+
+## 2026-12-06: Field calibration, Window Dressing (slice 218)
+
+- Ryan's reading of zones.md section 10.3: **field-calibrated** is any calibration finished while the acting player is in a zone (not the farm or the dome). **Before the window** is the next Phobos shuttle window.
+- What can happen in a zone: `calibrate_at_bench` through the Loom in a zone's hub (any zone but a moon or a long haul, which refuse the bench), and `larder_calibrate` in the Larder wing on Phobos. The field pad and the dome bench are the farm's and the dome's, so they do not count. A robot's calibration, the Manager's and the remote steering zero (no standard) do not count either.
+- `GameState.field_calibrations`: player id -> zone id -> `{ depth, at }` (`at` is `GameClock.elapsed_days`), the latest in each zone only. Saved (SAVED_LATER). Rules and checks are in `FieldCalibration`.
+- Check `field_calibrated` (`zone` optional, `before_window` a moon): passes when the player has a calibration (in `zone` if given) and no window of that moon has started between then and now. A window opening makes it stale, so the player calibrates again. There is no failure state: a step already done stays done. A farm quest counts any player's.
+- Saves: an old save has none, and the times are unknown, so nothing is back-filled. A save with a bad entry (not a dictionary, a wrong type, NaN or infinite time, a zone nobody can calibrate in, too many players) is refused as the other records are, and the check skips a bad entry it meets.
+- Quest `window_dressing` (Vance, lab, farm scope, offered after reaching Phobos, lab level 12): 300 lab XP [PLACEHOLDER]. The quest text says "before the next Phobos shuttle window"; the quest log has no dynamic text, so `progress_text` carries the window line for tests and later use.
+- Co-op PROTOCOL stays 104: no command or message changed. The new saved table travels in the farm bytes as `action_counts` does, and an older build ignores or lacks it.

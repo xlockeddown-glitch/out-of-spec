@@ -414,6 +414,7 @@ A step only reads what `GameState` already tracks. Checks count **from the momen
 | `counter` | the per-player action counter below | 5 fissures mined by you |
 | `minigame` | the score of a mini-game played for this step (§7) | Set the Zero, any score |
 | `probe_read` | the player's saved soil probe reads below ground at `zone` and `depth` (`at_lift`: at its repaired lift) | A read at Ice Caves depth 2 |
+| `field_calibrated` | the player's latest calibration made in a zone (`zone` optional), and no window of the moon in `before_window` has started since | A gauge calibrated in a zone, before the next Phobos window |
 | `lift_repaired` | `lifts_repaired` at `zone` and `depth`; the farm's saved record, so an earlier repair counts | The Lava Tubes lift at depth 3 |
 
 **One NEW counter covers the gaps.** `_award_xp(source_id, player_id)` already runs for every XP-earning action. A small table `action_counts[player_id][source_id]`, bumped there, gives per-player counts for mining, tilling, spools and the rest. Crop sales and Kestrel purchases need a source id of their own (they earn no XP today), which also gives them XP.

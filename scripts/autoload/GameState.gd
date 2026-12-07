@@ -448,6 +448,10 @@ var _olympus_overloaded: Dictionary = {}
 ## The lift stations repaired, for good: zone id -> Array of the depths (ZoneDepth).
 ## Never reset, never expires. Shared by the farm.
 var lifts_repaired: Dictionary = {}
+## Each player's latest calibration made out in a zone, for the field_calibrated quest check
+## (FieldCalibration): player id -> zone id -> { "depth", "at" }. Saved. A save from before
+## slice 218 has none, and the times are not known, so none is made up.
+var field_calibrations: Dictionary = {}
 ## The lab sitter's booking (LabSitter): {} for none, else { "day", "watered",
 ## "spools" }: the day she works and what she has done so far. Shared by the farm.
 var lab_sitter: Dictionary = {}
@@ -1063,7 +1067,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1190,6 +1194,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return Camp.supplies_problem(data["camp_supplies"])
 	if data.has("lifts_repaired") and ZoneDepth.lifts_problem(data["lifts_repaired"]) != "":
 		return ZoneDepth.lifts_problem(data["lifts_repaired"])
+	if data.has("field_calibrations") and FieldCalibration.problem(data["field_calibrations"]) != "":
+		return FieldCalibration.problem(data["field_calibrations"])
 	if data.has("lab_sitter") and LabSitter.booking_problem(data["lab_sitter"]) != "":
 		return LabSitter.booking_problem(data["lab_sitter"])
 	if data.has("deepest_depth") and ZoneDepth.deepest_problem(data["deepest_depth"]) != "":
@@ -2248,6 +2254,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
 	cal_log.append(record)
 	last_cal_records[instrument_id] = record
+	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
+		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
 		_certify_on_bench(record)
 	_recall_after_robot_failure(record)
@@ -2256,6 +2264,12 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	_credibility_after_calibration(record)
 	_xp_after_calibration(record, MinigameScore.xp_factor(played))
 	return record
+
+
+## A calibration `who` finished while in a zone is kept for the field_calibrated check. The
+## farm and the dome are not the field. The host's table of places says where they are.
+func _note_field_calibration(who: String) -> void:
+	FieldCalibration.note(field_calibrations, who, place_of(who), depth_of(who), GameClock.elapsed_days)
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
@@ -2711,7 +2725,7 @@ func best_skill_factor(effect_id: String) -> float:
 ## a floor, a count or a guest's place here.
 func _known_players() -> Array[String]:
 	var out: Array[String] = [local_player_id]
-	for id: Variant in player_skill_xp.keys() + guest_ids.values() + action_counts.keys() + skill_effect_floor.keys():
+	for id: Variant in player_skill_xp.keys() + guest_ids.values() + action_counts.keys() + skill_effect_floor.keys() + field_calibrations.keys():
 		if id is String and id != "" and not id in out:
 			out.append(id)
 	return out
@@ -12838,6 +12852,7 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 		post_phone(missing)
 		return missing
 	calibrated.append(instrument)
+	_note_field_calibration(_player(player_id))
 	if larder_all_calibrated():
 		larder_state["stage"] = maxi(int(larder_state["stage"]), 4)
 	post_phone(LarderWing.CALIBRATED % instrument)
