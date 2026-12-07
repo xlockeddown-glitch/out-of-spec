@@ -41,7 +41,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Next seed", "action": &"cycle_seed" },
 		{ "verb": "Set point down", "action": &"setpoint_down" },
 		{ "verb": "Set point up", "action": &"setpoint_up" },
-		{ "verb": "Survey for ore", "action": &"survey" },
+		{ "verb": "Survey for ore (Ice Caves: read the probe)", "action": &"survey" },
 		{ "verb": "Check against a block", "action": &"check_block" },
 		{ "verb": "Build a block stack", "action": &"block_stack" },
 	] },

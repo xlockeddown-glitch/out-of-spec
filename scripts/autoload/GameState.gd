@@ -114,6 +114,10 @@ const BLOCK_CHECK_COUNT: String = "check_with_block:"
 ## What a read of the soil probe is counted under in action_counts (read_probe).
 ## Kept in saves.
 const READ_PROBE_COUNT: String = "read_probe"
+## A soil probe read below ground is counted under these (+ "<zone>:<depth>") in
+## action_counts: any read at that depth, and one at its repaired lift.
+const PROBE_DEPTH_PREFIX: String = "probe_depth:"
+const PROBE_LIFT_PREFIX: String = "probe_lift:"
 ## The phone line of a new farm's first morning, pointing at the farm notice board.
 const FARM_BOARD_LINE: String = "Notices are up on the farm board."
 ## What a built stack of gauge blocks is counted under in action_counts
@@ -11443,18 +11447,43 @@ func read_farm_board(player_id: String = "") -> String:
 	return "\n".join(NoticeBoard.farm_lines(QuestEngine.quests(), quest_state, own if own is Dictionary else {}))
 
 
-## A player's read of the soil probe (a click on it in the plot, on foot or in the
-## rover). Counted for who did it (action_counts, as READ_PROBE_COUNT, with no
-## XP): the Read the Probe starter job counts it, and nothing else reads it.
-## Returns "" or why not (the player must be on the farm).
+## A player's read of the soil probe on the farm (a click on it in the plot, on
+## foot or in the rover). Counted for who did it (action_counts, as
+## READ_PROBE_COUNT, with no XP): the Read the Probe starter job counts it, and
+## nothing else reads it. Returns "" or why not (the player must be on the farm).
 func read_probe(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM:
 		return "The soil probe is on the farm."
-	if who != MANAGER_ID:
-		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(READ_PROBE_COUNT, { "count": 0, "xp": 0 })
-		done["count"] = int(done["count"]) + 1
+	_count_quest_action(who, READ_PROBE_COUNT)
 	return ""
+
+
+## A player's read of the soil probe below ground in the Ice Caves. Never the
+## farm's read_probe, so a late one from a player already carried out is refused.
+## Counted for its zone and depth, and also for the lift when the rover is within
+## reach of the repaired lift there (the probe_read quest check reads both). The
+## host works out the place, the depth and the rover's position, and its answer
+## says what it recorded: { ok, reason, depth, at_lift, lift_broken }.
+func read_cave_probe(player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var zone: String = place_of(who)
+	var depth: int = depth_of(who)
+	var reason: String = ""
+	if zone != IceDepth.ZONE or depth < 1 or rover_zone != zone or rover_depth != depth:
+		reason = "Take the soil probe below ground in the Ice Caves, with the rover."
+	elif not is_in_service(SOIL_PROBE_ID):
+		reason = "The soil probe is out of service."
+	if reason != "":
+		return { "ok": false, "reason": reason }
+	var place: String = "%s:%d" % [zone, depth]
+	_count_quest_action(who, PROBE_DEPTH_PREFIX + place)
+	var near: bool = ZoneDepth.is_lift_depth(depth, zone) \
+			and _rover_reach_problem(ZoneDepth.lift_position(depth), zone) == ""
+	var at_lift: bool = near and is_lift_repaired(zone, depth)
+	if at_lift:
+		_count_quest_action(who, PROBE_LIFT_PREFIX + place)
+	return { "ok": true, "reason": "", "depth": depth, "at_lift": at_lift, "lift_broken": near and not at_lift }
 
 
 ## The length a player ("" = the local player) is asked to build from the gauge

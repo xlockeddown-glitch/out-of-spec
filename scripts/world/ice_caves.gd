@@ -15,6 +15,7 @@ const POD_OPENED_TEXT: String = "The pod unseals with a breath of warm air."
 const COLD_STEP: int = 10
 var _told_cold_step: int = -1
 var _told_drift: bool = false
+var _told_probe: bool = false
 var _decor: Node3D
 
 
@@ -180,10 +181,53 @@ func _process(_delta: float) -> void:
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_in_reach = false  # no Sentinel here
 	_hub_near = _ice_near() if _rover.away_text() == "" else {}
+	_tell_probe()
 	_tell_hub()
 	_tell_cold()
 	_watch_ice()
 	_watch_whiteout()
+
+
+## The soil probe has its own action (survey), so it never takes E from the lift or a find.
+func _menu_actions() -> Array[StringName]:
+	var actions: Array[StringName] = ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	actions.append(&"survey")
+	return actions
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"survey") and _rover.away_text() == "" and not SceneSwitcher.is_busy():
+		get_viewport().set_input_as_handled()
+		_read_probe()
+		return
+	super._unhandled_input(event)
+
+
+## Told once on coming below.
+func _tell_probe() -> void:
+	if _below and not _told_probe and _rover.away_text() == "":
+		_told_probe = true
+		_hud.push_log("PROBE: press %s to read the soil probe here." % Controls.prompt(&"survey"))
+
+
+## Reads the soil probe: the host decides and records where. The readout is this
+## screen's, and says only what the host's answer says it recorded.
+func _read_probe() -> void:
+	var answer: Dictionary = await FarmCommands.request(&"read_cave_probe", [])
+	if not is_inside_tree():
+		return
+	_hud.push_log(probe_readout(answer))
+
+
+static func probe_readout(answer: Dictionary) -> String:
+	if not bool(answer.get("ok", false)):
+		return "PROBE: " + str(answer.get("reason", ""))
+	var text: String = "PROBE: soil probe read at depth %s" % SP811.integer(int(answer.get("depth", 0)))
+	if bool(answer.get("at_lift", false)):
+		text += ", at the lift"
+	elif bool(answer.get("lift_broken", false)):
+		text += ". The lift is broken, so this is not a lift check"
+	return text + "."
 
 
 ## The nearby hatch, lift, find or hub fixture, or {}.
@@ -256,6 +300,8 @@ func _tell_hub() -> void:
 			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		LIFT:
 			_hud.push_log(_lift_prompt())
+			if _below and GameState.is_lift_repaired(_zone_id(), _built_depth):
+				_hud.push_log("PROBE: press %s to check the soil probe at the lift." % Controls.prompt(&"survey"))
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		CRATE:
