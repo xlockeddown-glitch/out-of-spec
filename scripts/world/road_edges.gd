@@ -45,13 +45,15 @@ const SLOPE_EVERY_M: float = 4.0
 const GAP_M: float = 0.3
 const PIECE_APART_M: float = 1.6
 const SINK_M: float = 0.05
+## More than the furthest a piece reaches from its middle.
+const PIECE_REACH_M: float = 1.0
 const HASH_SALT: int = 212
 
 var _built_seed: int = 0
 
 
 ## Every piece for a seed as {kind, at (x, z), yaw, foot (Rect2), why ("bend" or "slope"),
-## road (index in BiomeData.road_lines())}.
+## road (index in BiomeData.road_lines()), on (the road line point it was laid from), along}.
 static func pieces(world_seed: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var taken: Array[Rect2] = _taken(world_seed)
@@ -103,7 +105,10 @@ static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: i
 		if not _try(out, Kind.SWITCHBACK, "bend", road, line[i], middle, along, taken):
 			_try(out, Kind.SWITCHBACK, "bend", road, line[i], -middle, along, taken)
 		var flank: float = BEND_FLANK_M + _jitter(world_seed, line[i])
-		for leg: Array in [[-into * flank, into], [onward * flank, onward]]:
+		# A flank never passes the neighbouring waypoint of a short leg.
+		var before: float = minf(flank, (line[i] as Vector2).distance_to(line[i - 1]))
+		var after: float = minf(flank, (line[i] as Vector2).distance_to(line[i + 1]))
+		for leg: Array in [[-into * before, into], [onward * after, onward]]:
 			var on_line: Vector2 = (line[i] as Vector2) + (leg[0] as Vector2)
 			var out_way: Vector2 = (leg[1] as Vector2).orthogonal() * -side
 			if not _try(out, Kind.ENDCAP, "bend", road, on_line, out_way, leg[1], taken):
@@ -155,13 +160,34 @@ static func _try(out: Array[Dictionary], kind: Kind, why: String, road: int, on_
 	for side: float in SIDE_M:
 		var at: Vector2 = on_line + away * side
 		var foot: Rect2 = footprint_of(kind, at, yaw)
-		if not _clear(foot, at, yaw, kind) or taken.any(func(other: Rect2) -> bool: return other.intersects(foot)):
+		if not _clear(foot, at, yaw, kind) or _hits(taken, foot):
 			continue
 		if out.any(func(other: Dictionary) -> bool: return (other["at"] as Vector2).distance_to(at) < PIECE_APART_M):
 			continue
-		out.append({"kind": kind, "at": at, "yaw": yaw, "foot": foot, "why": why, "road": road})
+		out.append({"kind": kind, "at": at, "yaw": yaw, "foot": foot, "why": why, "road": road,
+				"on": on_line, "along": along})
 		return true
 	return false
+
+
+static func _hits(taken: Array[Rect2], foot: Rect2) -> bool:
+	for other: Rect2 in taken:
+		if other.intersects(foot):
+			return true
+	return false
+
+
+## How near the turned piece comes to any road line: its sides against every segment.
+static func lane_gap(kind: Kind, at: Vector2, yaw: float) -> float:
+	var round_it: Array[Vector2] = corners(kind, at, yaw)
+	var best: float = INF
+	for line: Array in BiomeData.road_lines():
+		for i: int in range(line.size() - 1):
+			for side: int in 4:
+				var near: PackedVector2Array = Geometry2D.get_closest_points_between_segments(
+						round_it[side], round_it[(side + 1) % 4], line[i], line[i + 1])
+				best = minf(best, near[0].distance_to(near[1]))
+	return best
 
 
 ## The turned piece's four corners (x, z).
@@ -196,12 +222,15 @@ static func _clear(foot: Rect2, at: Vector2, yaw: float, kind: Kind) -> bool:
 			return false
 		if Terrain.wash_out(point) < Terrain.WASH_REACH:
 			return false
-	for point: Vector2 in [foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y), at]:
-		if BiomeData.road_gap(point) < LANE_HALF_M:
-			return false
-		var cell: Vector2i = Terrain.cell_at(point)
-		if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
-			return false
+	if lane_gap(kind, at, yaw) < LANE_HALF_M:
+		return false
+	var first: Vector2i = Terrain.cell_at(foot.position)
+	var last: Vector2i = Terrain.cell_at(foot.end)
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			var cell := Vector2i(x, z)
+			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+				return false
 	for line: Array in BiomeData.road_lines():
 		# A road's far end is its pad: keep the turning room there.
 		if at.distance_to(line.back()) < BigScatter.TURN_RADIUS_M + 1.0:
@@ -219,7 +248,8 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 		out.append(footprint(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	for feet: Dictionary in [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
 			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
-			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints()]:
+			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
+			RelayArchLandmarks.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
 	for rock: Vector4 in FrostDressing.spots():
@@ -228,9 +258,9 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 		out.append(footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M))
 	for id: StringName in RoadLamps.lamp_ids():
 		for lamp: Vector2 in RoadLamps.spots(id):
-			out.append(footprint(lamp, Vector2.ONE * 0.5))
+			out.append(footprint(lamp, Vector2.ONE * RoadLamps.HEAD_SIZE_M * 0.5))
 	for entry: Dictionary in ExitSignposts.signs():
-		out.append(footprint(entry["at"], Vector2.ONE * 0.8))
+		out.append(footprint(entry["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M))
 	for id: StringName in BiomeData.ids():
 		out.append(footprint(BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + BiomeData.PAD_CLEAR_M)))
 		for zone: StringName in BiomeData.zones(id):
@@ -249,9 +279,13 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 	# Ore pockets and reference blocks are there to be dug up.
 	for cell: Vector2i in SurfaceScatter._seed_delta(world_seed):
 		out.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
-	for i: int in out.size():
-		out[i] = out[i].grow(GAP_M)
-	return out
+	# Only boxes a piece beside a road could reach: the farm-wide scatter is mostly far off.
+	var near: Array[Rect2] = []
+	for box: Rect2 in out:
+		var grown: Rect2 = box.grow(GAP_M)
+		if BiomeData.road_gap(grown.get_center()) <= SIDE_M[-1] + PIECE_REACH_M + grown.size.length() * 0.5:
+			near.append(grown)
+	return near
 
 
 func _ready() -> void:

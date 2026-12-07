@@ -64,12 +64,19 @@ func test_the_drawn_meshes_leave_the_lanes_clear() -> String:
 				result = "Piece %d is %s across." % [i, size]
 			if not (list[i]["foot"] as Rect2).grow(0.02).encloses(foot):
 				result = "Piece %d is drawn at %s, outside its footprint %s." % [i, foot, list[i]["foot"]]
+			# The turned piece's own sides, walked finely: the whole 3 m lane half, no slack.
+			var round_it: Array[Vector2] = RoadEdges.corners(list[i]["kind"], list[i]["at"], list[i]["yaw"])
+			for side: int in 4:
+				for step: int in 21:
+					var edge: Vector2 = round_it[side].lerp(round_it[(side + 1) % 4], step / 20.0)
+					if BiomeData.road_gap(edge) < RoadEdges.LANE_HALF_M - 0.0001:
+						result = "Seed %d piece %d reaches into the lane at %s." % [world_seed, i, edge]
 			# The box round the mesh, walked in small steps, so no edge or middle is missed.
 			for x: int in 5:
 				for z: int in 5:
 					var point: Vector2 = foot.position + size * Vector2(x, z) * 0.25
 					var gap: float = BiomeData.road_gap(point)
-					if gap <= BUFFER_M or gap < RoadEdges.LANE_HALF_M - 0.02:
+					if gap <= BUFFER_M:
 						result = "Seed %d piece %d is %.2f m from a road line." % [world_seed, i, gap]
 					if BiomeData.is_road_cell(Terrain.cell_at(point)):
 						result = "Seed %d piece %d is on a road cell." % [world_seed, i]
@@ -90,7 +97,28 @@ func test_pieces_keep_off_pads_lamps_signs_doors_and_props() -> String:
 		for entry: Dictionary in ExitSignposts.signs():
 			others["sign %s" % entry["id"]] = LandmarkDressing.footprint(entry["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M)
 		for id: StringName in BiomeData.ids():
-			others["pad %s" % id] = LandmarkDressing.footprint(BiomeData.marker(id), Vector2.ONE * BiomeData.PAD_HALF_M)
+			others["pad %s" % id] = LandmarkDressing.footprint(BiomeData.marker(id),
+					Vector2.ONE * (BiomeData.PAD_HALF_M + BiomeData.PAD_CLEAR_M))
+			for zone: StringName in BiomeData.zones(id):
+				var entrance: Variant = BiomeData.entrance_at(id, zone)
+				if entrance is Vector2:
+					others["entrance %s %s" % [id, zone]] = LandmarkDressing.footprint(entrance, Vector2.ONE * 2.0)
+		var landmarks: Array[Dictionary] = [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
+				LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
+				BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
+				RelayArchLandmarks.landmark_footprints()]
+		for i: int in landmarks.size():
+			for label: String in landmarks[i]:
+				others["landmark %d %s" % [i, label]] = landmarks[i][label]
+		for rock: Vector4 in FrostDressing.spots():
+			others["frost %s" % rock] = LandmarkDressing.footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z)
+		for vent: Vector2 in BasaltDressing.spots():
+			others["vent %s" % vent] = LandmarkDressing.footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M)
+		for plant: HillDressing.Placed in HillDressing.plants():
+			others["plant %s" % plant.at] = LandmarkDressing.footprint(Vector2(plant.at.x, plant.at.z),
+					Vector2.ONE * plant.half_m())
+		for prop: Dictionary in SurfaceScatter.props(world_seed):
+			others["scatter %s" % prop["at"]] = LandmarkDressing.footprint(Vector2(prop["at"]), Vector2.ONE * 0.2)
 		for way: Vector3 in BigScatter.surface_ways_in():
 			others["way in %s" % way] = LandmarkDressing.footprint(Vector2(way.x, way.z), Vector2.ONE * 2.0)
 		for spot: Vector4 in BiomeData.spots():
@@ -98,7 +126,12 @@ func test_pieces_keep_off_pads_lamps_signs_doors_and_props() -> String:
 		for prop: Dictionary in BigScatter.props(world_seed):
 			var size: Vector3 = prop["size"]
 			others["boulder %s" % prop["at"]] = LandmarkDressing.footprint(prop["at"], Vector2(size.x, size.z) * 0.5)
-		for entry: Dictionary in RoadEdges.pieces(world_seed):
+		var list: Array[Dictionary] = RoadEdges.pieces(world_seed)
+		for i: int in list.size():
+			for j: int in range(i + 1, list.size()):
+				if (list[i]["foot"] as Rect2).intersects(list[j]["foot"]):
+					return "Seed %d: the pieces at %s and %s overlap." % [world_seed, list[i]["at"], list[j]["at"]]
+		for entry: Dictionary in list:
 			for label: String in others:
 				if (entry["foot"] as Rect2).intersects(others[label]):
 					return "Seed %d: the piece at %s is on %s." % [world_seed, entry["at"], label]
@@ -139,13 +172,8 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 					return "The bend piece at %s is at no bend." % at
 				continue
 			on_slopes += 1
-			var best: float = INF
-			var steep: float = 0.0
-			for i: int in range(line.size() - 1):
-				var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1])
-				if at.distance_to(near) < best:
-					best = at.distance_to(near)
-					steep = absf(RoadEdges.grade(near, ((line[i + 1] as Vector2) - (line[i] as Vector2)).normalized()))
+			# Judged where it was laid from, not by whichever leg is nearest at a bend.
+			var steep: float = absf(RoadEdges.grade(entry["on"], entry["along"]))
 			if steep < RoadEdges.SLOPE - 0.005:
 				return "The slope piece at %s is beside ground of grade %.3f." % [at, steep]
 		if on_slopes < 10:
@@ -180,3 +208,54 @@ func test_digging_hides_a_piece_and_filling_brings_it_back() -> String:
 	var back: bool = (edges.get_child(0) as Node3D).visible
 	_cleanup()
 	return "" if hidden and back else "Hidden %s, back %s." % [hidden, back]
+
+
+func test_stone_hides_a_piece_alone_and_with_digging() -> String:
+	var edges: RoadEdges = _built(7)
+	var piece := edges.get_child(0) as Node3D
+	var cells: Dictionary[Vector2i, int] = {Terrain.cell_at(RoadEdges.pieces(7)[0]["at"]): 1}
+	var none: Dictionary[Vector2i, int] = {}
+	var seen: Array[bool] = []
+	edges.cover(cells)
+	seen.append(piece.visible)
+	edges.cover(none)
+	seen.append(piece.visible)
+	edges.settle(cells)
+	edges.cover(cells)
+	edges.settle(none)
+	seen.append(piece.visible)
+	edges.settle(cells)
+	edges.cover(none)
+	seen.append(piece.visible)
+	edges.settle(none)
+	seen.append(piece.visible)
+	_cleanup()
+	var wanted: Array[bool] = [false, true, false, false, true]
+	return "" if seen == wanted else "Visibility went %s." % [seen]
+
+
+func test_a_new_seed_rebuilds_without_leftovers() -> String:
+	var kept: int = GameState.world_seed
+	var edges: RoadEdges = _built(7)
+	var old: Array[Node] = edges.get_children()
+	GameState.world_seed = 99
+	edges._rebuild_on_seed()
+	var list: Array[Dictionary] = RoadEdges.pieces(99)
+	var result := ""
+	if old.any(func(node: Variant) -> bool: return is_instance_valid(node)):
+		result = "Old pieces were not freed."
+	elif edges.get_child_count() != list.size():
+		result = "%d pieces drawn for %d." % [edges.get_child_count(), list.size()]
+	else:
+		var cells: Dictionary[Vector2i, int] = {Terrain.cell_at(list[0]["at"]): 1}
+		var none: Dictionary[Vector2i, int] = {}
+		var piece := edges.get_child(0) as Node3D
+		edges.cover(cells)
+		var covered: bool = not piece.visible
+		edges.cover(none)
+		edges.settle(cells)
+		if not covered or piece.visible:
+			result = "A rebuilt piece does not hide."
+	GameState.world_seed = kept
+	_cleanup()
+	return result
