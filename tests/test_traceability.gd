@@ -528,16 +528,26 @@ func test_recall_skips_partial_cal_log_entries() -> String:
 	var first: Dictionary = good.duplicate()
 	gs.cal_log.append(first)
 	for key: String in ["instrument_id", "standard_id", "day", "as_found", "mpe", "acceptance_limit", "result",
-			"certificate", "standard_certificate"]:
+			"certificate", "standard_certificate", "traceable", "suspect"]:
 		var wrong: Dictionary = good.duplicate()
 		wrong[key] = []
 		gs.cal_log.append(wrong)
-		if not key.ends_with("certificate"):
+		if not key in ["certificate", "standard_certificate", "traceable", "suspect"]:
 			var missing: Dictionary = good.duplicate()
 			missing.erase(key)
 			gs.cal_log.append(missing)
 	var last: Dictionary = good.duplicate()
+	last["certificate"] = "IH-0001"
+	last["standard_certificate"] = "OIRM-0001"
 	gs.cal_log.append(last)
+	# Broken rows for the same unit, newer than its last whole one.
+	gs.cal_log.append({ "instrument_id": unit_id, "traceable": true })
+	for key: String in ["standard_id", "day", "result", "certificate", "traceable", "suspect"]:
+		var newer: Dictionary = good.duplicate()
+		newer[key] = []
+		newer["traceable"] = [true] if key == "traceable" else true
+		gs.cal_log.append(newer)
+	gs.cal_log.append({ "instrument_id": [], "traceable": true })
 	# Newest of all, so the latest-record search meets it first.
 	gs.cal_log.append({ "traceable": true })
 	var flagged: Array[Dictionary] = gs.recall(standard_id, 0.06, 0)
