@@ -256,7 +256,9 @@
         "layer_by_layer_offer": "[PLACEHOLDER] The Valles Marineris walls are a book of layers, and OIRM wants three pages of it. Take layered cores from three different bands of the wall and bring the count back. Mind the wind on the open floor and the thin air; the talus at the wall feet is out of the gusts.",
         "layer_by_layer_done": "[PLACEHOLDER] Three bands, three cores, and the layers line up. Here is the lab credit.",
         "daily_core_offer": "[PLACEHOLDER] One more core from the Valles walls, any band. OIRM keeps asking for more pages.",
-        "daily_core_done": "[PLACEHOLDER] Another core logged. The book gets thicker."
+        "daily_core_done": "[PLACEHOLDER] Another core logged. The book gets thicker.",
+        "window_dressing_offer": "[PLACEHOLDER] The Phobos window does not wait for paperwork. Calibrate a gauge out in a zone, not at the bench, and do it before the next window opens. A gauge from the field is worth ten from the shelf.",
+        "window_dressing_done": "[PLACEHOLDER] A gauge calibrated in the field, and in time for the window. Here is the lab credit."
       }
     },
     "oirm": {

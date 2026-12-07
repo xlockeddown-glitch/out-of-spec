@@ -114,7 +114,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -850,6 +850,8 @@ static func data_problem(quest: Dictionary) -> String:
 				return "step '%s' checks lift_repaired for a lift nobody can repair." % id
 		if str(step.get("check", "")) == "probe_read" and not _names_probe_read(step):
 			return "step '%s' checks probe_read for a read nobody can make." % id
+		if str(step.get("check", "")) == "field_calibrated" and not _names_field_calibration(step):
+			return "step '%s' checks field_calibrated for a calibration nobody can make." % id
 		if step.has(MINIGAME_LINE) and not step.has("minigame"):
 			return "step '%s' has a mini-game line and no mini-game." % id
 		if step.has("minigame"):
@@ -903,9 +905,13 @@ static func data_problem(quest: Dictionary) -> String:
 		return "its offer checks lift_repaired for a lift nobody can repair."
 	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(offer):
 		return "its offer checks probe_read for a read nobody can make."
+	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(offer):
+		return "its offer checks field_calibrated for a calibration nobody can make."
 	var closed: Dictionary = quest.get("closed_when", {})
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(closed):
 		return "its closed_when checks probe_read for a read nobody can make."
+	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(closed):
+		return "its closed_when checks field_calibrated for a calibration nobody can make."
 	if (quest.get("rewards", {}) as Dictionary).has(SHUTTLE_LICENSE):
 		var license: Variant = (quest["rewards"] as Dictionary)[SHUTTLE_LICENSE]
 		if typeof(license) != TYPE_BOOL or not license:
@@ -985,6 +991,8 @@ static func data_problem(quest: Dictionary) -> String:
 				return "ending '%s' has a check (when) this build does not have." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(ending):
 				return "ending '%s' checks probe_read for a read nobody can make." % ending_id
+			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(ending):
+				return "ending '%s' checks field_calibrated for a calibration nobody can make." % ending_id
 	return ""
 
 
@@ -1289,6 +1297,15 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			# The farm's saved record, whoever repaired it and whenever: a lift is
 			# repaired once, so one fixed before the step opened must count.
 			return int(farm.is_lift_repaired(str(step.get("zone", "")), int(step.get("depth", 0))))
+		"field_calibrated":
+			# The player's saved latest calibration in a zone (any player's for a farm
+			# quest): one made before the step opened counts, one from before the moon's
+			# last window began does not.
+			var moon: String = str(step.get("before_window", ""))
+			for player: String in ([owner] if owner != "" else farm._known_players()):
+				if FieldCalibration.is_current(farm.field_calibrations, player, str(step.get("zone", "")), moon, GameClock.elapsed_days):
+					return 1
+			return 0
 		"probe_read":
 			# The player's saved counts (any player's for a farm quest), so a read
 			# made before the step opened counts.
@@ -1299,6 +1316,13 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 					return 1
 			return 0
 	return 0
+
+
+## Whether a step or offer's `zone` (none for any) is one a calibration can be made in
+## (FieldCalibration.can_record), and its `before_window` a moon with windows.
+static func _names_field_calibration(entry: Dictionary) -> bool:
+	var zone: Variant = entry.get("zone", "")
+	return zone is String and (zone == "" or FieldCalibration.can_record(zone)) 			and entry.get("before_window") is String and Shuttle.is_moon(entry["before_window"])
 
 
 ## Whether a step or offer's `zone`, `depth` and `at_lift` are a read GameState.read_cave_probe()
@@ -1374,6 +1398,11 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var found: bool = check_value(farm, step, [], owner) >= 1
 			var what: String = _find_in_zone_label(step)
 			return "Found %s in %s" % [what, zone_label] if found else "Find %s in %s" % [what, zone_label]
+		"field_calibrated":
+			var moon_name: String = Shuttle.moon_name(str(step.get("before_window", "")))
+			if check_value(farm, step, [], owner) >= 1:
+				return "Field calibration made before the next %s window" % moon_name
+			return "Calibrate a gauge out in a zone before the next %s window. %s" % [moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
 		"probe_read":
 			var read: bool = check_value(farm, step, [], owner) >= 1
 			var spot: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]
