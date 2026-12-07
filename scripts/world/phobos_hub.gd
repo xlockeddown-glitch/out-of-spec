@@ -299,6 +299,8 @@ func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
+	# The faint wayfinding trail (slice 211), round the props built above.
+	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
 
 func _build_walker() -> void:

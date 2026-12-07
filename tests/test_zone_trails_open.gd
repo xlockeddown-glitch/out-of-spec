@@ -1,0 +1,182 @@
+extends RefCounted
+## Slice 211: zone trails in the open zones. The far sites' grid trails share test_zone_trails.gd's
+## checks (they are in ZoneTrails.ZONES); here are their decor and sites, and the moon hub decks.
+
+const SEEDS: Array[int] = [0, 7, 99, 424242]
+const FAR_SITES: Array[String] = ["valles_marineris", "olympus_caves", "polar_caps"]
+const SCENES: Dictionary = {
+	"phobos": "res://scenes/phobos_hub.tscn",
+	"deimos": "res://scenes/deimos_hub.tscn",
+	"asteroid_belt": "res://scenes/belt_hub.tscn",
+}
+
+
+func _hub(moon: String) -> Node3D:
+	var hub: Node3D = (load(SCENES[moon]) as PackedScene).instantiate() as Node3D
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	return hub
+
+
+func _flat(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
+
+
+func test_far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
+	for world_seed: int in SEEDS:
+		for zone: String in FAR_SITES:
+			for depth: int in range(0, ZoneDepth.max_depth_of(zone) + 1):
+				var data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
+				var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, data)
+				var open: PackedStringArray = ZoneTrails.open_grid(zone, depth, data, grid)
+				var tree: Dictionary = ZoneTrails.tree_from(open, ZoneTrails.entrance_cell(grid))
+				var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, open, data, tree)
+				var where := "%s depth %d seed %d" % [zone, depth, world_seed]
+				for site: Vector2i in ZoneTrails.site_cells(zone, depth):
+					if not site in targets:
+						return "%s: site %s has no trail." % [where, site]
+				if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth) in targets:
+					return "%s: no trail to the way down." % where
+				if depth > 0:
+					for room: Rect2i in data["rooms"]:
+						if not targets.any(func(cell: Vector2i) -> bool: return room.has_point(cell)):
+							return "%s: a chamber has no trail." % where
+				var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, depth, data, grid)
+				for mark: Dictionary in ZoneTrails.markers(zone, depth, world_seed, 1):
+					var at: Vector3 = mark["at"]
+					if not ZoneTrails.is_floor(grid, ZoneTrails.cell_at(grid, at)):
+						return "%s: a dash is off the floor." % where
+					for block: Rect2 in blocks:
+						if block.has_point(_flat(at)):
+							return "%s: a dash runs through decor at %s." % [where, at]
+	return ""
+
+
+func test_moon_trails_reach_every_site_and_miss_solid_things() -> String:
+	for moon: String in ZoneTrailsOpen.MOONS:
+		var hub: Node3D = _hub(moon)
+		var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
+		var routes: Dictionary = ZoneTrailsOpen.routes(found, moon)
+		var solids: Array[Rect2] = _solids(hub)
+		var drawn := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
+		var drawn_count: int = drawn.multimesh.instance_count if drawn != null else 0
+		hub.free()
+		if solids.size() < 4:
+			return "%s: the test found too few solid bodies." % moon
+		for site: String in ZoneTrailsOpen.sites(moon):
+			if not routes.has(site):
+				return "%s: no route to %s." % [moon, site]
+			var route: Array = routes[site]
+			if _flat(route[0]).distance_to(_flat(ZoneTrailsOpen.entrance(moon))) > 0.5:
+				return "%s: the route to %s does not start at the way in." % [moon, site]
+			if _flat(route.back()).distance_to(_flat(ZoneTrailsOpen.sites(moon)[site])) > ZoneTrailsOpen.NEAR_SITE_M:
+				return "%s: the route to %s stops short." % [moon, site]
+		for world_seed: int in SEEDS:
+			var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, moon, world_seed)
+			if marks.size() < 10:
+				return "%s: only %d dashes." % [moon, marks.size()]
+			for mark: Dictionary in marks:
+				var at: Vector2 = _flat(mark["at"])
+				for solid: Rect2 in solids:
+					if solid.grow(0.2).has_point(at):
+						return "%s: a dash is inside a solid body at %s." % [moon, at]
+				for crater: Vector3 in ZoneTrailsOpen.CRATERS.get(moon, []):
+					if at.distance_to(Vector2(crater.x, crater.y)) < crater.z:
+						return "%s: a dash is in a crater at %s." % [moon, at]
+				for prop: Dictionary in ZoneScatter.zone_props(moon, 0, world_seed, 0):
+					if at.distance_to(_flat(ZoneScatter.world_position(prop, ZoneScatter.MOON_GRID_SIZE))) < ZoneTrail.SMALL_CLEAR_M - 0.001:
+						return "%s: scatter sits on the trail at %s." % [moon, at]
+		if drawn_count < 10:
+			return "%s: the hub drew no trail." % moon
+	return ""
+
+
+## The flat footprints of every collision box and cylinder standing on the deck.
+func _solids(root: Node3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for node: Node in root.find_children("*", "CollisionShape3D", true, false):
+		if not node.get_parent() is StaticBody3D or node.get_parent().name == &"Deck":
+			continue
+		var to_root := Transform3D.IDENTITY
+		var step: Node = node
+		while step != root:
+			if step is Node3D:
+				to_root = (step as Node3D).transform * to_root
+			step = step.get_parent()
+		var shape: Shape3D = (node as CollisionShape3D).shape
+		var size := Vector3.ZERO
+		if shape is BoxShape3D:
+			size = (shape as BoxShape3D).size
+		elif shape is CylinderShape3D:
+			var radius: float = (shape as CylinderShape3D).radius
+			size = Vector3(radius * 2.0, (shape as CylinderShape3D).height, radius * 2.0)
+		var box: AABB = to_root * AABB(-size * 0.5, size)
+		if size != Vector3.ZERO and box.position.y < ZoneTrailsOpen.HEAD_M and box.end.y > ZoneTrailsOpen.FLAT_TOP_M:
+			out.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+	return out
+
+
+## Where the dashes are drawn (headless MultiMeshes do not give their transforms back).
+func _placed(found: Dictionary, marks: Array[Dictionary]) -> Array[Vector3]:
+	var flats: Array = found["flats"]
+	var out: Array[Vector3] = []
+	for placed: Transform3D in ZoneTrail.transforms(marks, func(at: Vector2) -> float: return ZoneTrailsOpen.height_at(flats, at)):
+		out.append(placed.origin)
+	return out
+
+
+func test_moon_trail_is_seeded_and_the_same_for_a_guest() -> String:
+	var held_farm: int = GameState.world_seed
+	var held_day: int = GameState.belt_weigh_day
+	var problem := ""
+	for moon: String in ZoneTrailsOpen.MOONS:
+		var seen: Array[PackedByteArray] = []
+		for world_seed: int in [7, 7, 99]:
+			GameState.world_seed = world_seed
+			# The second build stands in for a guest's screen, with other runtime state.
+			if seen.size() == 1:
+				GameState.belt_weigh_day = held_day + 3
+			var hub: Node3D = _hub(moon)
+			var count: int = (hub.get_node("ZoneTrail") as MultiMeshInstance3D).multimesh.instance_count
+			var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
+			var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, moon, world_seed)
+			seen.append(var_to_bytes([count, marks, _placed(found, marks)]))
+			hub.free()
+		if seen[0] != seen[1]:
+			problem = "%s: host and guest trails differ." % moon
+		elif seen[0] == seen[2]:
+			problem = "%s: the trail ignores the seed." % moon
+	GameState.world_seed = held_farm
+	GameState.belt_weigh_day = held_day
+	return problem
+
+
+func test_moon_dashes_lie_on_the_flat_things_under_them() -> String:
+	var flats: Array = [
+		{ "rect": Rect2(-5.0, -5.0, 10.0, 10.0), "radius": 5.0, "top": 0.05 },
+		{ "rect": Rect2(-1.0, -1.0, 2.0, 2.0), "radius": 0.0, "top": 0.1 },
+	]
+	var heights: Array = [ZoneTrailsOpen.height_at(flats, Vector2.ZERO), ZoneTrailsOpen.height_at(flats, Vector2(3.0, 0.0)),
+			ZoneTrailsOpen.height_at(flats, Vector2(4.5, 4.5))]
+	if heights != [0.1, 0.05, 0.0]:
+		return "Ground heights are wrong: %s." % [heights]
+	for moon: String in ZoneTrailsOpen.MOONS:
+		var hub: Node3D = _hub(moon)
+		var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
+		var problem := ""
+		for origin: Vector3 in _placed(found, ZoneTrailsOpen.markers(found, moon, GameState.world_seed)):
+			var want: float = ZoneTrailsOpen.height_at(found["flats"], _flat(origin)) + ZoneTrail.HEIGHT_M
+			if absf(origin.y - want) > 0.001:
+				problem = "%s: a dash is off the ground at %s." % [moon, origin]
+				break
+		hub.free()
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_no_clearance_is_safe() -> String:
+	var route: Array = [[Vector3.ZERO, Vector3(12.0, 0.0, 0.0)]]
+	var avoid: Array[Vector3] = [Vector3(6.0, 0.0, 0.0)]
+	if ZoneTrail.plan(route, 5, avoid, 0.0).size() != ZoneTrail.plan(route, 5).size():
+		return "A zero clearance dropped dashes."
+	return ""

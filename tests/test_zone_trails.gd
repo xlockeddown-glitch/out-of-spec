@@ -91,7 +91,7 @@ func test_routes_reach_the_entrance_lift_and_chambers() -> String:
 			var routes: Array = ZoneTrails.routes(zone, depth, world_seed, 1)
 			var tree: Dictionary = ZoneTrails.tree_from(grid, ZoneTrails.entrance_cell(grid))
 			var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, grid, layout_data, tree)
-			if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
+			if ZoneTrails.has_lift(zone, depth):
 				var lift_cell: Vector2i = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
 				if not lift_cell in targets:
 					return "%s depth %d seed %d: the trail does not reach the lift." % [zone, depth, world_seed]
@@ -202,13 +202,13 @@ func test_trail_is_visual_only_and_faint() -> String:
 	return ""
 
 
-func test_other_zones_have_no_rock_trail() -> String:
+func test_zones_without_a_grid_have_no_grid_trail() -> String:
 	var root := Node3D.new()
-	var node: MultiMeshInstance3D = ZoneTrails.add(root, "valles_marineris", 1, 7, 1)
+	var node: MultiMeshInstance3D = ZoneTrails.add(root, "phobos", 0, 7, 1)
 	var count: int = root.get_child_count()
 	root.free()
 	if node != null or count != 0:
-		return "A zone outside the four rock zones got a rock trail."
+		return "A zone without a grid trail got one."
 	return ""
 
 
