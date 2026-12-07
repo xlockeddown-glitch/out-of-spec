@@ -4,7 +4,9 @@ extends Node3D
 ## step 9), dark while the biome is closed and warm once it is open (BiomeData.is_open
 ## from the lab level and the audits done). A hint only: nothing is blocked and no
 ## road changes. The Basalt Ridge has no road, so its pad's corners and the way to its tunnel mouth
-## carry the lamps.
+## carry the lamps. The branch roads to the far zones' pads (slice 205) carry their own,
+## keyed by zone id, lit once the lab level reaches the zone's band start (the level at
+## which its soft-gate warning stops).
 ## Lamps sit just outside a road's strip, off pads, signs and built things, and ride
 ## the ground as dug leaves it. Meshes and numbers are stand-ins [PLACEHOLDER]; no
 ## OmniLight, only an emissive head. Nothing is saved or sent: it reads lab_xp and
@@ -15,6 +17,9 @@ const FIRST_M: float = 3.0
 const SPACING_M: float = 12.0
 ## How far beside the road line a lamp stands, so its cell is clear of the strip.
 const SIDE_M: float = 4.0
+## A branch road's lamps stand further out, and every lamp keeps this far from a branch
+## line, clear of its 6 m strip and the rover's side.
+const BRANCH_SIDE_M: float = 4.6
 ## A lamp keeps this far from any built thing or rock in BiomeData.spots().
 const SPOT_CLEAR_M: float = 0.5
 ## A padless biome's lamps stand this far off the pad's middle on each axis.
@@ -37,9 +42,11 @@ var _unlit_material: StandardMaterial3D
 var _lit_material: StandardMaterial3D
 
 
-## The biomes that carry lamps: the spokes.
+## What carries lamps: the spoke biomes, then the zones with a branch road.
 static func lamp_ids() -> Array[StringName]:
-	return BiomeMarkers.spoke_ids()
+	var out: Array[StringName] = BiomeMarkers.spoke_ids().duplicate()
+	out.append_array(BiomeData.branches().keys())
+	return out
 
 
 ## Where a biome's lamps stand (x, z): along its road every SPACING_M, alternating
@@ -52,8 +59,16 @@ static func spots(id: StringName) -> Array[Vector2]:
 	if not _spots.has(id):
 		var found: Array[Vector2] = []
 		var line: Array[Vector2] = BiomeData.road(id)
-		if line.size() >= 2:
-			found = _along(line)
+		if BiomeData.branches().has(id):
+			found = _along(BiomeData.branches()[id], BRANCH_SIDE_M)
+			# A short branch (Valles) has little room beside it: light its pad's corners too.
+			if found.size() < 2:
+				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+					var spot: Vector2 = BiomeData.zone_pad(id) + corner * PAD_LAMP_M
+					if _clear(spot) and _apart(spot, found):
+						found.append(spot)
+		elif line.size() >= 2:
+			found = _along(line, SIDE_M)
 		else:
 			var at: Vector2 = BiomeData.marker(id)
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
@@ -73,7 +88,7 @@ static func reset() -> void:
 	_spots.clear()
 
 
-static func _along(line: Array[Vector2]) -> Array[Vector2]:
+static func _along(line: Array, side_m: float) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var walked: float = 0.0
 	var next: float = FIRST_M
@@ -88,7 +103,7 @@ static func _along(line: Array[Vector2]) -> Array[Vector2]:
 			var on_line: Vector2 = line[i] + run * ((next - walked) / length)
 			var placed: bool = false
 			for trial: float in [side, -side]:
-				var spot: Vector2 = on_line + across * SIDE_M * trial
+				var spot: Vector2 = on_line + across * side_m * trial
 				if _clear(spot):
 					out.append(spot)
 					placed = true
@@ -117,6 +132,8 @@ static func _clear(at: Vector2) -> bool:
 		return false
 	var cell := Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))
 	if BiomeData.on_road(at) or BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+		return false
+	if BiomeData.branch_gap(at) < BRANCH_SIDE_M - 0.01:
 		return false
 	for box: Vector4 in BiomeData.spots():
 		if absf(at.x - box.x) < box.z + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + SPOT_CLEAR_M:
@@ -190,12 +207,19 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	refresh()
 
 
-## Lights the lamps of every open biome and darkens the rest.
+## Whether the biome, or the branch road's zone, is open at this progress.
+static func is_open(id: StringName, level: int, audits: int) -> bool:
+	if BiomeData.branches().has(id):
+		return level >= ZoneData.band_of(ZoneData.zone(id)).x
+	return BiomeData.is_open(id, level, audits)
+
+
+## Lights the lamps of every open biome and zone and darkens the rest.
 func refresh() -> void:
 	var level: int = GameState.lab_level()
 	var audits: int = GameState.audit_log.size()
 	for id: StringName in lamp_ids():
-		var open: bool = BiomeData.is_open(id, level, audits)
+		var open: bool = is_open(id, level, audits)
 		_lit[id] = open
 		for head: MeshInstance3D in _heads.get(id, []) as Array:
 			head.material_override = _lit_material if open else _unlit_material

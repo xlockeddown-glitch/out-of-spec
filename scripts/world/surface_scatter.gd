@@ -234,6 +234,7 @@ static func _build_fixed() -> void:
 	_mark_circle(blocked, BiomeData.centre(BiomeData.FARM), BiomeData.reach(BiomeData.FARM))
 	_mark_circle(blocked, Terrain.RELAY, RELAY_CLEAR_M)
 	_mark_biomes(blocked)
+	_mark_branches(blocked)
 	_mark_dressings(blocked)
 	_mark_hill_rocks(blocked)
 	var drive: Dictionary[Vector2i, bool] = blocked.duplicate()
@@ -266,6 +267,17 @@ static func _mark_biomes(blocked: Dictionary[Vector2i, bool]) -> void:
 			if entrance is Vector2:
 				_mark_circle(blocked, entrance, ENTRANCE_CLEAR_M)
 		for lamp: Vector2 in RoadLamps.spots(id):
+			_mark_circle(blocked, lamp, 1.5)
+
+
+## Small clutter keeps off the branch roads' strips and their lamps.
+static func _mark_branches(blocked: Dictionary[Vector2i, bool]) -> void:
+	for zone: StringName in BiomeData.branches():
+		var points: Array = BiomeData.branches()[zone]
+		for i: int in range(points.size() - 1):
+			_mark_lane(blocked, points[i], points[i + 1], BigScatter.BRANCH_HALF_M + 1.0)
+		_mark_circle(blocked, points.back(), BigScatter.TURN_RADIUS_M + 1.0)
+		for lamp: Vector2 in RoadLamps.spots(zone):
 			_mark_circle(blocked, lamp, 1.5)
 
 

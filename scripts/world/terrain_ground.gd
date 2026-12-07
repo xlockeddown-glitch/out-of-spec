@@ -94,8 +94,7 @@ func _ready() -> void:
 func _paint_roads() -> void:
 	var weights: Dictionary[int, float] = {}
 	var reach: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M
-	for id: StringName in BiomeData.ids():
-		var line: Array[Vector2] = BiomeData.road(id)
+	for line: Array in BiomeData.road_lines():
 		for i: int in range(line.size() - 1):
 			var low: Vector2 = line[i].min(line[i + 1]) - Vector2(reach, reach)
 			var high: Vector2 = line[i].max(line[i + 1]) + Vector2(reach, reach)

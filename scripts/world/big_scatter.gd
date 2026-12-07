@@ -16,6 +16,8 @@ const ROVER_HALF_M: float = 1.25
 const TURN_RADIUS_M: float = 4.0
 const LANE_MARGIN_M: float = 0.5
 const CELL_CORNER_M: float = 1.5 # Upper bound on centre-to-corner distance.
+## Half of a branch road's clutter-free strip (layout_density.md: lanes at least 6 m wide).
+const BRANCH_HALF_M: float = 3.0
 const TICKS_PER_M: int = 16
 
 # [PLACEHOLDER] Box dimensions in half-metres (width, height, depth) and primitive tint.
@@ -121,6 +123,7 @@ static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictio
 ## Extra clearance for big bodies and their rover approaches.
 static func mark_keep_clear(blocked: Dictionary[Vector2i, bool]) -> void:
 	blocked.merge(lane_cells(ROVER_HALF_M + LANE_MARGIN_M + CELL_CORNER_M))
+	blocked.merge(branch_cells(ROVER_HALF_M + LANE_MARGIN_M + CELL_CORNER_M))
 	SurfaceScatter._mark_footprints(blocked, BasaltDressing.landmark_footprints())
 	# The live surface also has gates and tracks beyond the biome table's waypoints.
 	for entry: Vector3 in surface_ways_in():
@@ -136,6 +139,18 @@ static func surface_ways_in() -> Array[Vector3]:
 		GameState.OLYMPUS_PAD + GameState.ICE_TRIGGER_OFFSET, GameState.POLAR_PAD,
 		GameState.POLAR_PAD + GameState.ICE_TRIGGER_OFFSET,
 	]
+
+
+## The branch roads' clear strips, with a turning circle at the pad end (the other end
+## joins a road or the farm). Clutter keeps off them; digging is refused on the road
+## cells alone (BiomeData.is_road_cell), so these are not part of lane_cells.
+static func branch_cells(extra_m: float = 0.0) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for points: Array in BiomeData.branches().values():
+		for i: int in range(points.size() - 1):
+			_mark_strip(out, points[i], points[i + 1], BRANCH_HALF_M + extra_m)
+		_mark_strip(out, points.back(), points.back(), TURN_RADIUS_M + extra_m)
+	return out
 
 
 ## Both ends get a turning circle. The extra clearance applies to the strip and circles.

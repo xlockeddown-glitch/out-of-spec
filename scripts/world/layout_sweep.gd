@@ -27,7 +27,9 @@ static func lane_context() -> Dictionary:
 	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world)
 	var targets: Dictionary[String, Vector2] = _targets(world)
 	farm.free()
-	return {"fixed": fixed, "targets": targets, "lane": BigScatter.lane_cells()}
+	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
+	lane.merge(BigScatter.branch_cells())
+	return {"fixed": fixed, "targets": targets, "lane": lane}
 
 
 static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
@@ -236,7 +238,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	for biome: StringName in BiomeMarkers.spoke_ids():
 		var sign: Vector2 = BiomeData.marker(biome) + Vector2.RIGHT * BiomeMarkers.SIGN_OFFSET_M
 		_box(result, sign, Vector2(BiomeMarkers.BOARD_SIZE.x, BiomeMarkers.SIGN_DEPTH_M) * 0.5, "sign")
-		for lamp: Vector2 in RoadLamps.spots(biome):
+	for id: StringName in RoadLamps.lamp_ids():
+		for lamp: Vector2 in RoadLamps.spots(id):
 			_box(result, lamp, Vector2.ONE * RoadLamps.HEAD_SIZE_M * 0.5, "road lamp")
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result

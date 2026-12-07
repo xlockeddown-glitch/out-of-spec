@@ -637,6 +637,6 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 		if commands.problem(&"clear_loose_basalt", bad) == "":
 			problems.append("clear_loose_basalt accepted %s." % str(bad))
 	commands.free()
-	if CoopSession.PROTOCOL != 101:
-		problems.append("CoopSession.PROTOCOL is %d, expected 101." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 102:
+		problems.append("CoopSession.PROTOCOL is %d, expected 102." % CoopSession.PROTOCOL)
 	return "\n".join(problems)
