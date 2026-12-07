@@ -182,6 +182,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(pit_water)
 	$WorldView/WorldViewport/World.add_child(BiomeMarkers.new())
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
+	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
 	$WorldView/WorldViewport/World.add_child(BasaltDressing.new())
 	$WorldView/WorldViewport/World.add_child(FrostDressing.new())
 	$WorldView/WorldViewport/World.add_child(FarmYard.new())

@@ -241,6 +241,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	for id: StringName in RoadLamps.lamp_ids():
 		for lamp: Vector2 in RoadLamps.spots(id):
 			_box(result, lamp, Vector2.ONE * RoadLamps.HEAD_SIZE_M * 0.5, "road lamp")
+	for entry: Dictionary in ExitSignposts.signs():
+		_box(result, entry["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M, "exit signpost")
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
