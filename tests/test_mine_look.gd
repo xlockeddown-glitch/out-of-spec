@@ -44,8 +44,11 @@ func _count_named_prefix(node: Node, prefix: String) -> int:
 func _props_of(scene: Node) -> ZoneDepthProps:
 	if scene == null:
 		return null
-	var props: ZoneDepthProps = scene.get(&"_depth_props") as ZoneDepthProps
-	if props == null or props.get_child_count() == 0:
+	var raw: Variant = scene.get(&"_depth_props")
+	if not is_instance_valid(raw):
+		return null
+	var props: ZoneDepthProps = raw as ZoneDepthProps
+	if props == null or not props.is_inside_tree() or props.get_child_count() == 0:
 		return null
 	return props
 

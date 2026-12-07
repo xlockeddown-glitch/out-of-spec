@@ -361,9 +361,11 @@ func test_a_guest_s_change_of_depth_reaches_the_guest_s_own_farm() -> String:
 				return "The guest's move to depth %d was not accepted (%s)" % [target, reply]
 			if gs.rover_depth != target or gs.rover_epoch != epoch + 1:
 				return "The host's rover is at depth %d, epoch %d, after the move to %d" % [gs.rover_depth, gs.rover_epoch, target]
+			var pose: Transform3D = gs.parked_rover_transform(gs.TUNNEL_ROVER)
+			if pose.origin.is_equal_approx(step[1]):
+				return "The host did not move the rover's pose on the way to depth %d" % target
 			if not _until(func() -> bool: return theirs.rover_depth == target and theirs.rover_epoch == gs.rover_epoch):
 				return "The guest's farm stayed at depth %d, epoch %d (host %d, %d)" % [theirs.rover_depth, theirs.rover_epoch, gs.rover_depth, gs.rover_epoch]
-			var pose: Transform3D = gs.parked_rover_transform(gs.TUNNEL_ROVER)
-			if not theirs.parked_rover_transform(theirs.TUNNEL_ROVER).is_equal_approx(pose):
+			if not _until(func() -> bool: return theirs.parked_rover_transform(theirs.TUNNEL_ROVER).is_equal_approx(pose)):
 				return "The guest's rover is not where the host put it at depth %d" % target
 		return "")

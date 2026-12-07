@@ -186,12 +186,21 @@ func _scene_after(old_id: int) -> Node:
 	return null
 
 
+## False if a swap is still in progress after 5 s.
+func _switcher_idle() -> bool:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while SceneSwitcher.is_busy() and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+	return not SceneSwitcher.is_busy()
+
+
 ## A running mine hub, taken down and up again by the scene's own hatch actions: the
 ## change_depth command moves the rover and the game swaps in the rebuilt scene.
 func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	while SceneSwitcher.is_busy():
-		await tree.process_frame
+	if not await _switcher_idle():
+		return "SceneSwitcher was still busy before the test began"
 	var saved: Dictionary = {}
 	for property: Dictionary in GameState.get_property_list():
 		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
@@ -221,8 +230,12 @@ func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 		if problem != "":
 			break
 		var target: int = step[0]
-		scene._rover.global_position = step[1]
-		GameState.rover_transforms[GameState.TUNNEL_ROVER] = scene._rover.global_transform
+		var rover: Node3D = scene.get(&"_rover") as Node3D
+		if rover == null or not scene.has_method(&"_go_down") or not scene.has_method(&"_go_up"):
+			problem = "The scene before depth %d has no rover or hatch actions" % target
+			break
+		rover.global_position = step[1]
+		GameState.rover_transforms[GameState.TUNNEL_ROVER] = rover.global_transform
 		var old_id: int = scene.get_instance_id()
 		if target > 0:
 			scene._go_down()
@@ -233,14 +246,18 @@ func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 			break
 		scene = await _scene_after(old_id)
 		problem = "No rebuilt scene for depth %d" % target if scene == null else _camp_problem(scene, target)
-	if tree.current_scene != null and tree.current_scene != held_scene:
-		var last: Node = tree.current_scene
-		tree.root.remove_child(last)
-		last.free()
-	tree.current_scene = held_scene
+	# A swap still in flight would free whatever is current: leave the runner out of its way.
+	if await _switcher_idle():
+		if tree.current_scene != null and tree.current_scene != held_scene:
+			var last: Node = tree.current_scene
+			tree.root.remove_child(last)
+			last.free()
+		tree.current_scene = held_scene
 	for key: String in saved:
 		var now: Variant = GameState.get(key)
-		if now is Array or now is Dictionary:
+		if typeof(now) == typeof(saved[key]) and now == saved[key]:
+			continue
+		if (now is Array and saved[key] is Array) or (now is Dictionary and saved[key] is Dictionary):
 			now.assign(saved[key])
 		else:
 			GameState.set(key, saved[key])
@@ -255,6 +272,8 @@ func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 
 ## "" if the running scene has the opened camp showing at the hub, and none below.
 func _camp_problem(scene: Node, depth: int) -> String:
+	if scene.scene_file_path != "res://scenes/colony_mine.tscn" or ZoneDepth.local_zone != MINE or ZoneDepth.local_depth != depth:
+		return "Wanted the mine at depth %d, got %s in %s at %d" % [depth, scene.scene_file_path, ZoneDepth.local_zone, ZoneDepth.local_depth]
 	var props: Array[Node] = scene.find_children("*", "CampProps", true, false)
 	if depth > 0:
 		return "" if props.is_empty() else "Depth %d still has %d CampProps" % [depth, props.size()]
