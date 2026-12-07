@@ -588,7 +588,40 @@ func _check_missing_keys(gs: GameStateScript) -> String:
 
 	# A standard with no certificate: the robot card is refused for exactly that reason
 	# (nothing is recalled yet, so the standard is not suspect).
+	var held_cert: Dictionary = gs.certificates.get(STD, {})
+	var cert_id: String = str(held_cert.get("id", ""))
+	if cert_id == "":
+		return "Setup: the standard must start with a certificate: %s" % [held_cert]
 	gs.certificates.erase(STD)
+	var refused: String = _check_no_certificate(gs)
+	gs.certificates[STD] = held_cert
+	if refused != "":
+		return refused
+
+	# Partial cal_log entries (the certificate filter or traceable flag is absent) are
+	# skipped, while a complete matching entry is flagged (positive control).
+	var unit: DriftingSensor = gs.get_sensor(TARGET)
+	var std: DriftingSensor = gs.get_sensor(STD)
+	var carried: float = _carried_into(gs, TARGET, std.max_error)
+	var full_entry: Dictionary = {
+		"instrument_id": TARGET, "standard_id": STD, "day": 7, "traceable": true,
+		"standard_certificate": cert_id, "result": CalUncertainty.PASS,
+		"as_found": _near_limit(gs, TARGET, carried, false), "mpe": unit.mpe,
+		"acceptance_limit": float(gs.calibration_budget(TARGET, "", false).get("acceptance_limit", 0.0)),
+	}
+	if not _flips_with(full_entry, carried):
+		return "Setup: the complete entry must flip with the standard's carried error."
+	gs.cal_log.append({})
+	gs.cal_log.append({ "standard_id": STD, "day": 7 })
+	gs.cal_log.append({ "standard_id": STD, "day": 7, "traceable": true })
+	gs.cal_log.append(full_entry)
+	var flagged: Array[Dictionary] = gs.recall(STD, std.max_error, 1, cert_id)
+	if flagged.size() != 1 or not is_same(flagged[0], full_entry) or not full_entry.get("suspect", false):
+		return "Only the complete matching entry may be recalled, not the partial ones: %s" % [flagged]
+	return ""
+
+
+func _check_no_certificate(gs: GameStateScript) -> String:
 	if gs.standard_problem(STD) != "without a certificate":
 		return "Missing certificate must report 'without a certificate', got '%s'." % gs.standard_problem(STD)
 	var added: String = gs.add_robot_calibrate_card(ROBOT, TARGET, "clock", 12)
@@ -600,28 +633,6 @@ func _check_missing_keys(gs: GameStateScript) -> String:
 	var post: String = str(gs.phone_log.back()) if gs.phone_log.size() > posts_before else ""
 	if gs.cal_log.size() != log_before or gs.phone_log.size() != posts_before + 1 			or not post.contains("without a certificate") or post.contains("suspect"):
 		return "Missing certificate must refuse the robot card once, naming the certificate: %s" % [gs.phone_log.slice(posts_before)]
-	gs.certificates[STD] = { "id": "CERT-1", "standard_id": STD }
-
-	# Partial cal_log entries (the certificate filter or traceable flag is absent) are
-	# skipped, while a complete matching entry is flagged (positive control).
-	var unit: DriftingSensor = gs.get_sensor(TARGET)
-	var std: DriftingSensor = gs.get_sensor(STD)
-	var carried: float = _carried_into(gs, TARGET, std.max_error)
-	var full_entry: Dictionary = {
-		"instrument_id": TARGET, "standard_id": STD, "day": 7, "traceable": true,
-		"standard_certificate": "CERT-1", "result": CalUncertainty.PASS,
-		"as_found": _near_limit(gs, TARGET, carried, false), "mpe": unit.mpe,
-		"acceptance_limit": float(gs.calibration_budget(TARGET, "", false).get("acceptance_limit", 0.0)),
-	}
-	if not _flips_with(full_entry, carried):
-		return "Setup: the complete entry must flip with the standard's carried error."
-	gs.cal_log.append({})
-	gs.cal_log.append({ "standard_id": STD, "day": 7 })
-	gs.cal_log.append({ "standard_id": STD, "day": 7, "traceable": true })
-	gs.cal_log.append(full_entry)
-	var flagged: Array[Dictionary] = gs.recall(STD, std.max_error, 1, "CERT-1")
-	if flagged.size() != 1 or not is_same(flagged[0], full_entry) or not full_entry.get("suspect", false):
-		return "Only the complete matching entry may be recalled, not the partial ones: %s" % [flagged]
 	return ""
 
 
