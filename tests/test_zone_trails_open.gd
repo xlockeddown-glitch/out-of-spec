@@ -208,7 +208,10 @@ func test_a_disc_is_measured_in_world_space() -> String:
 	root.free()
 	if ZoneTrailsOpen.height_at(found["flats"], Vector2(2.5, 0.0)) <= 0.0:
 		return "A scaled disc was measured unscaled."
-	if ZoneTrailsOpen.add(Node3D.new(), "olympus_caves", 7) != null:
+	var bare := Node3D.new()
+	var drawn: MultiMeshInstance3D = ZoneTrailsOpen.add(bare, "olympus_caves", 7)
+	bare.free()
+	if drawn != null:
 		return "A place with no deck got a trail."
 	return ""
 
@@ -263,4 +266,65 @@ func test_no_clearance_is_safe() -> String:
 	var avoid: Array[Vector3] = [Vector3(6.0, 0.0, 0.0)]
 	if ZoneTrail.plan(route, 5, avoid, 0.0).size() != ZoneTrail.plan(route, 5).size():
 		return "A zero clearance dropped dashes."
+	return ""
+
+
+## Every trail drawn anywhere in the tree, found by its colour (a duplicate would be renamed).
+func _drawn_trails() -> Array[Node]:
+	var out: Array[Node] = []
+	for node: Node in (Engine.get_main_loop() as SceneTree).root.find_children("*", "MultiMeshInstance3D", true, false):
+		var multi: MultiMesh = (node as MultiMeshInstance3D).multimesh
+		if multi == null or multi.mesh == null or multi.mesh.get_surface_count() == 0:
+			continue
+		var material := multi.mesh.surface_get_material(0) as StandardMaterial3D
+		if material != null and material.albedo_color.is_equal_approx(ZoneTrail.COLOUR):
+			out.append(node)
+	return out
+
+
+## Builds the scene as the game does, checks its one trail, and frees it.
+func _visit(path: String, where: String) -> String:
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var trails: Array[Node] = _drawn_trails()
+	var problem := ""
+	if trails.size() != 1:
+		problem = "%s: %d trails." % [where, trails.size()]
+	elif trails[0].name != &"ZoneTrail" or not trails[0].find_children("*", "CollisionObject3D", true, false).is_empty() \
+			or trails[0].find_children("*", "CollisionShape3D", true, false).size() > 0:
+		problem = "%s: the trail is misnamed or has collision." % where
+	scene.free()
+	if problem == "" and not _drawn_trails().is_empty():
+		problem = "%s: a trail outlived its scene." % where
+	return problem
+
+
+func test_far_site_scenes_draw_one_trail_through_rebuilds() -> String:
+	var held_zone: String = GameState.rover_zone
+	var held_depth: int = GameState.rover_depth
+	var held_local: Array = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	var problem := ""
+	for zone: String in FAR_SITES:
+		# Hub, down, back up, and the hub again: each is the fresh scene a depth change swaps in.
+		for depth: int in [0, 1, 1, 0, 0]:
+			GameState.rover_zone = zone
+			GameState.rover_depth = depth
+			ZoneDepth.set_local(depth, ZoneTrails.layout_of(zone, depth, GameState.world_seed, GameClock.get_day_index()), zone)
+			if problem == "":
+				problem = _visit(SceneSwitcher.scene_for_zone(zone), "%s depth %d" % [zone, depth])
+	GameState.rover_zone = held_zone
+	GameState.rover_depth = held_depth
+	ZoneDepth.local_depth = held_local[0]
+	ZoneDepth.local_layout = held_local[1]
+	ZoneDepth.local_zone = held_local[2]
+	return problem
+
+
+## The moon and belt decks never rebuild in place; coming back builds them anew.
+func test_moon_scenes_draw_one_trail_on_re_entry() -> String:
+	for moon: String in ZoneTrailsOpen.MOONS:
+		for visit: int in 2:
+			var problem: String = _visit(SCENES[moon], "%s visit %d" % [moon, visit])
+			if problem != "":
+				return problem
 	return ""
