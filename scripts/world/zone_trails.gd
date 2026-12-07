@@ -8,6 +8,7 @@ extends RefCounted
 
 const ZONES: Array[String] = [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]
 const FLOOR_TILES := ".AB"
+const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 
 ## The layout the trail is planned on: the zone's own generator with its defaults (nothing drained,
@@ -31,6 +32,12 @@ static func grid_of(zone: String, depth: int, layout_data: Dictionary) -> Packed
 	return ZoneDepth.grid_for(0, 0, 0, zone)
 
 
+## True if `depth` of `zone` has a way down: every depth but the zone's deepest. (ZoneDepth.has_way_down
+## reads the Lava Tubes' depth count, so it is wrong for the Ice Caves, which stop at depth 4.)
+static func has_way_down(zone: String, depth: int) -> bool:
+	return depth >= 0 and depth < ZoneDepth.max_depth_of(zone)
+
+
 static func is_floor(grid: PackedStringArray, cell: Vector2i) -> bool:
 	return cell.y >= 0 and cell.y < grid.size() and cell.x >= 0 and cell.x < grid[cell.y].length() \
 			and grid[cell.y][cell.x] in FLOOR_TILES
@@ -52,7 +59,7 @@ static func target_cells(zone: String, depth: int, grid: PackedStringArray, layo
 	var wanted: Array[Vector2i] = []
 	if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
 		wanted.append(ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL)
-	if ZoneDepth.has_way_down(depth):
+	if has_way_down(zone, depth):
 		wanted.append(ZoneDepth.hatch_cell(depth))
 	for room: Variant in layout_data.get("rooms", []):
 		if room is Rect2i:
@@ -91,7 +98,7 @@ static func tree_from(grid: PackedStringArray, from: Vector2i) -> Dictionary:
 	while head < queue.size():
 		var cell: Vector2i = queue[head]
 		head += 1
-		for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+		for side: Vector2i in SIDES:
 			var next: Vector2i = cell + side
 			if not parents.has(next) and is_floor(grid, next):
 				parents[next] = cell
@@ -99,41 +106,55 @@ static func tree_from(grid: PackedStringArray, from: Vector2i) -> Dictionary:
 	return parents
 
 
-## The cells from the tree's root to `to`, root first.
+## The cells from the tree's root to `to`, root first; [] if `to` is not in the tree.
 static func cells_to(parents: Dictionary, to: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	if not parents.has(to):
+		return out
 	var cell: Vector2i = to
 	while true:
-		out.push_front(cell)
+		out.append(cell)
 		var back: Vector2i = parents[cell]
 		if back == cell:
 			break
 		cell = back
+	out.reverse()
 	return out
 
 
 ## The routes as world points: one per target, each from the entrance.
 static func routes(zone: String, depth: int, world_seed: int, day: int) -> Array:
 	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
-	var grid: PackedStringArray = grid_of(zone, depth, layout_data)
+	return _routes(zone, depth, layout_data, grid_of(zone, depth, layout_data))
+
+
+static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Array:
 	var parents: Dictionary = tree_from(grid, entrance_cell(grid))
 	var out: Array = []
 	for target: Vector2i in target_cells(zone, depth, grid, layout_data, parents):
 		var route: Array[Vector3] = []
 		for cell: Vector2i in cells_to(parents, target):
 			route.append(TunnelRock.at_in(grid, cell))
-		out.append(route)
+		if not route.is_empty():
+			out.append(route)
 	return out
 
 
-## Points the dashes keep clear of: the way in, the lift, the way down, finds, vents, rockfalls and the
-## hub's crate, sign and winch. Cells, so from the same layout as the routes.
+## Points the dashes keep CLEAR_M off: the way in, the lift (and its beacon post), the way down, finds,
+## vents, rockfalls and the hub's crate, sign, winch and pod.
 static func avoid_points(zone: String, depth: int, world_seed: int, day: int) -> Array[Vector3]:
 	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
-	var grid: PackedStringArray = grid_of(zone, depth, layout_data)
-	var cells: Array[Vector2i] = [entrance_cell(grid), ZoneDepth.hatch_cell(depth)]
+	return _avoid_points(zone, depth, world_seed, day, layout_data, grid_of(zone, depth, layout_data))
+
+
+static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary, grid: PackedStringArray) -> Array[Vector3]:
+	var cells: Array[Vector2i] = [entrance_cell(grid)]
+	if has_way_down(zone, depth):
+		cells.append(ZoneDepth.hatch_cell(depth))
+	var lift_cell := Vector2i(-1, -1)
 	if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
-		cells.append(ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL)
+		lift_cell = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
+		cells.append(lift_cell)
 	for find: Dictionary in layout_data.get("finds", []):
 		cells.append(find["cell"])
 	for fall: Dictionary in layout_data.get("rockfalls", []):
@@ -151,9 +172,16 @@ static func avoid_points(zone: String, depth: int, world_seed: int, day: int) ->
 	var out: Array[Vector3] = []
 	for cell: Vector2i in cells:
 		out.append(TunnelRock.at_in(grid, cell))
-		if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
-			if cell == (ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL):
-				out.append(out.back() + LiftBeacon.LIFT_OFFSET)  # slice 209's amber post
+		if cell == lift_cell:
+			out.append(out.back() + LiftBeacon.LIFT_OFFSET)  # slice 209's amber post
+	return out
+
+
+## The small clutter the scene draws (ZoneScatter), from the same layout, so dashes keep off it.
+static func scatter_points(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for prop: Dictionary in ZoneScatter.zone_props(zone, depth, world_seed, day, layout_data):
+		out.append(ZoneScatter.world_position(prop))
 	return out
 
 
@@ -161,8 +189,11 @@ static func avoid_points(zone: String, depth: int, world_seed: int, day: int) ->
 static func markers(zone: String, depth: int, world_seed: int, day: int) -> Array[Dictionary]:
 	if not zone in ZONES:
 		return []
-	return ZoneTrail.plan(routes(zone, depth, world_seed, day), ZoneDepth.stream(world_seed, zone, depth, day),
-			avoid_points(zone, depth, world_seed, day))
+	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
+	var grid: PackedStringArray = grid_of(zone, depth, layout_data)
+	return ZoneTrail.plan(_routes(zone, depth, layout_data, grid), ZoneDepth.stream(world_seed, zone, depth, day),
+			_avoid_points(zone, depth, world_seed, day, layout_data, grid), ZoneTrail.CLEAR_M,
+			scatter_points(zone, depth, world_seed, day, layout_data))
 
 
 ## Draws the trail under `parent` (the scene's world); null where the zone has none.

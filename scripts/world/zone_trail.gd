@@ -27,14 +27,22 @@ const CLEAR_M := 2.0
 ## Low contrast on purpose: it must not outshine the lift beacon (emission 2.6).
 const COLOUR := Color(0.78, 0.86, 0.92, 0.30)
 const EMISSION_ENERGY := 0.30
-## Culled beyond this, so a long trail costs little.
+## The trail fades out by this distance (a per-pixel material fade; a whole-MultiMesh visibility range would
+## cull every dash at once by the distance to the mesh's middle).
 const VISIBLE_M := 70.0
+## Scatter props are small, so dashes keep less room round them.
+const SMALL_CLEAR_M := 0.7
+## Across-the-dash sample distance for its tilt on sloping ground.
+const SLOPE_SIDE_M := 0.5
 
 
-## The dashes for `routes`, in order. `avoid` are world points; no dash lies within `clear_m` of one.
-static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: float = CLEAR_M) -> Array[Dictionary]:
+## The dashes for `routes`, in order. `avoid` are world points no dash lies within `clear_m` of (the
+## jittered dash is what is checked); `small_avoid` are smaller things (scatter) kept SMALL_CLEAR_M off.
+static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: float = CLEAR_M, small_avoid: Array[Vector3] = []) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var placed: Array[Vector2] = []
+	var placed: Dictionary = {}
+	var avoid_index: Dictionary = _index(avoid, clear_m)
+	var small_index: Dictionary = _index(small_avoid, SMALL_CLEAR_M)
 	for route: Array in routes:
 		var travelled := 0.0
 		var next := STEP_M * 0.5
@@ -47,23 +55,44 @@ static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: 
 				continue
 			var heading: Vector2 = span / length
 			while next <= travelled + length:
-				var at := Vector2(from.x, from.z) + heading * (next - travelled)
-				if _is_free(at, placed, avoid, clear_m):
-					placed.append(at)
-					out.append(_dash(at, heading, seed))
+				var dash: Dictionary = _dash(Vector2(from.x, from.z) + heading * (next - travelled), heading, seed)
+				var at := Vector2((dash["at"] as Vector3).x, (dash["at"] as Vector3).z)
+				if not _near(avoid_index, clear_m, at, clear_m) and not _near(small_index, SMALL_CLEAR_M, at, SMALL_CLEAR_M) 						and not _near(placed, MIN_GAP_M, at, MIN_GAP_M):
+					_add(placed, MIN_GAP_M, at)
+					out.append(dash)
 				next += STEP_M
 			travelled += length
 	return out
 
 
-static func _is_free(at: Vector2, placed: Array[Vector2], avoid: Array[Vector3], clear_m: float) -> bool:
-	for point: Vector3 in avoid:
-		if at.distance_to(Vector2(point.x, point.z)) < clear_m:
-			return false
-	for other: Vector2 in placed:
-		if at.distance_to(other) < MIN_GAP_M:
-			return false
-	return true
+## Points bucketed by `size`, so a nearness test looks at nine buckets, not every point.
+static func _index(points: Array[Vector3], size: float) -> Dictionary:
+	var index: Dictionary = {}
+	for point: Vector3 in points:
+		_add(index, size, Vector2(point.x, point.z))
+	return index
+
+
+static func _add(index: Dictionary, size: float, at: Vector2) -> void:
+	var key := Vector2i(floori(at.x / size), floori(at.y / size))
+	if not index.has(key):
+		index[key] = [] as Array[Vector2]
+	(index[key] as Array[Vector2]).append(at)
+
+
+## True if any indexed point (bucketed by `size`) is closer than `radius` (at most `size`) to `at`.
+static func _near(index: Dictionary, size: float, at: Vector2, radius: float) -> bool:
+	if index.is_empty():
+		return false
+	var key := Vector2i(floori(at.x / size), floori(at.y / size))
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var bucket: Variant = index.get(key + Vector2i(dx, dy))
+			if bucket != null:
+				for other: Vector2 in (bucket as Array[Vector2]):
+					if at.distance_to(other) < radius:
+						return true
+	return false
 
 
 ## One dash, jittered from the hash of the seed and its own (rounded) place, so it does not depend on
@@ -82,31 +111,54 @@ static func _dash(at: Vector2, heading: Vector2, seed: int) -> Dictionary:
 	}
 
 
-## Draws `markers` (from plan) as one MultiMesh under `parent`, with no collision. `ground` is an
-## optional Callable(Vector2) -> float for ground that is not level (open zones); the rock zones' floors are.
+## The dashes' transforms. `ground` is an optional Callable(Vector2) -> float for ground that is not
+## level (open zones): each dash sits on it and tilts to its slope, from the ground ahead, behind and
+## to either side. The rock zones' floors are level, so they pass none.
+static func transforms(markers: Array, ground: Callable = Callable()) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for marker: Dictionary in markers:
+		var at: Vector3 = marker["at"]
+		var yaw: float = float(marker["yaw"])
+		var scale := Vector3(float(marker["length"]), 1.0, float(marker["width"]))
+		if not ground.is_valid():
+			out.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), at))
+			continue
+		var along := Vector3(cos(yaw), 0.0, -sin(yaw))
+		var across := Vector3(sin(yaw), 0.0, cos(yaw))
+		var half: float = float(marker["length"]) * 0.5
+		var side: float = SLOPE_SIDE_M
+		var front: Vector3 = _on_ground(ground, at + along * half)
+		var back: Vector3 = _on_ground(ground, at - along * half)
+		var left: Vector3 = _on_ground(ground, at + across * side)
+		var right: Vector3 = _on_ground(ground, at - across * side)
+		var x_axis: Vector3 = (front - back).normalized()
+		var normal: Vector3 = (left - right).normalized().cross(x_axis).normalized()
+		var basis := Basis(x_axis, normal, x_axis.cross(normal)) * Basis.from_scale(scale)
+		var centre: Vector3 = _on_ground(ground, at)
+		out.append(Transform3D(basis, Vector3(at.x, centre.y + at.y, at.z)))
+	return out
+
+
+static func _on_ground(ground: Callable, at: Vector3) -> Vector3:
+	return Vector3(at.x, float(ground.call(Vector2(at.x, at.z))), at.z)
+
+
+## Draws `markers` (from plan) as one MultiMesh under `parent`, with no collision.
 static func build(parent: Node3D, markers: Array, ground: Callable = Callable()) -> MultiMeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, THICKNESS_M, 1.0)
 	box.material = _material()
+	var placed: Array[Transform3D] = transforms(markers, ground)
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = box
-	multi.instance_count = markers.size()
-	var placed: Array[Transform3D] = []
-	for index: int in markers.size():
-		var marker: Dictionary = markers[index]
-		var at: Vector3 = marker["at"]
-		if ground.is_valid():
-			at.y += float(ground.call(Vector2(at.x, at.z)))
-		var basis := Basis(Vector3.UP, float(marker["yaw"])) * Basis.from_scale(Vector3(float(marker["length"]), 1.0, float(marker["width"])))
-		multi.set_instance_transform(index, Transform3D(basis, at))
-		placed.append(Transform3D(basis, at))
+	multi.instance_count = placed.size()
+	for index: int in placed.size():
+		multi.set_instance_transform(index, placed[index])
 	var node := MultiMeshInstance3D.new()
 	node.name = "ZoneTrail"
-	node.set_meta(&"dashes", placed)  # for tests: a headless renderer does not hand instance transforms back
 	node.multimesh = multi
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = VISIBLE_M
 	parent.add_child(node)
 	return node
 
@@ -119,4 +171,8 @@ static func _material() -> StandardMaterial3D:
 	material.emission_enabled = true
 	material.emission = Color(COLOUR.r, COLOUR.g, COLOUR.b)
 	material.emission_energy_multiplier = EMISSION_ENERGY
+	# Reversed range (max below min): opaque near, gone by VISIBLE_M.
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	material.distance_fade_min_distance = VISIBLE_M
+	material.distance_fade_max_distance = VISIBLE_M - 20.0
 	return material

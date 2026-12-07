@@ -35,6 +35,9 @@ func test_trail_is_deterministic_per_seed() -> String:
 			var two: PackedByteArray = var_to_bytes(ZoneTrails.markers(place[0], place[1], world_seed, 1))
 			if one != two:
 				return "%s depth %d trail changed between two builds for seed %d." % [place[0], place[1], world_seed]
+		for day: int in DAYS:
+			if var_to_bytes(ZoneTrails.markers(IceDepth.ZONE, 2, world_seed, day)) != var_to_bytes(ZoneTrails.markers(IceDepth.ZONE, 2, world_seed, day)):
+				return "Ice depth 2 trail changed between two builds on day %d." % day
 		seen.append(var_to_bytes(ZoneTrails.markers(MineDepth.ZONE, 0, world_seed, 1)))
 	for index: int in range(1, seen.size()):
 		if seen[index] == seen[0]:
@@ -45,9 +48,12 @@ func test_trail_is_deterministic_per_seed() -> String:
 func _built_transforms(zone: String, depth: int, world_seed: int, day: int) -> Array[Transform3D]:
 	var root := Node3D.new()
 	var node: MultiMeshInstance3D = ZoneTrails.add(root, zone, depth, world_seed, day)
-	var out: Array[Transform3D] = node.get_meta(&"dashes")
+	var count: int = node.multimesh.instance_count
 	root.free()
-	return out
+	var marks: Array[Dictionary] = ZoneTrails.markers(zone, depth, world_seed, day)
+	if count != marks.size():
+		return []
+	return ZoneTrail.transforms(marks)
 
 
 func test_host_and_guest_build_the_same_trail() -> String:
@@ -89,32 +95,29 @@ func test_routes_reach_the_entrance_lift_and_chambers() -> String:
 				var lift_cell: Vector2i = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
 				if not lift_cell in targets:
 					return "%s depth %d seed %d: the trail does not reach the lift." % [zone, depth, world_seed]
-			if ZoneDepth.has_way_down(depth) and not ZoneDepth.hatch_cell(depth) in targets:
+			if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth) in targets:
 				return "%s depth %d seed %d: the trail does not reach the way down." % [zone, depth, world_seed]
 			if depth > 0:
-				var chambers := 0
-				for target: Vector2i in targets:
-					for room: Rect2i in layout_data["rooms"]:
-						if room.has_point(target):
-							chambers += 1
-				if chambers < (layout_data["rooms"] as Array).size() - _unreachable_rooms(layout_data, tree):
-					return "%s depth %d seed %d: a reachable chamber has no trail." % [zone, depth, world_seed]
+				for room: Rect2i in layout_data["rooms"]:
+					if _unreachable_room(room, tree):
+						continue
+					var served := false
+					for target: Vector2i in targets:
+						served = served or room.has_point(target)
+					if not served:
+						return "%s depth %d seed %d: a reachable chamber has no trail." % [zone, depth, world_seed]
 			for route: Array in routes:
 				if (route[0] as Vector3) != entrance:
 					return "%s depth %d seed %d: a route does not start at the way in." % [zone, depth, world_seed]
 	return ""
 
 
-func _unreachable_rooms(layout_data: Dictionary, tree: Dictionary) -> int:
-	var lost := 0
-	for room: Rect2i in layout_data["rooms"]:
-		var any := false
-		for y: int in range(room.position.y, room.end.y):
-			for x: int in range(room.position.x, room.end.x):
-				any = any or tree.has(Vector2i(x, y))
-		if not any:
-			lost += 1
-	return lost
+func _unreachable_room(room: Rect2i, tree: Dictionary) -> bool:
+	for y: int in range(room.position.y, room.end.y):
+		for x: int in range(room.position.x, room.end.x):
+			if tree.has(Vector2i(x, y)):
+				return false
+	return true
 
 
 func test_dashes_run_along_the_routes_to_each_target() -> String:
@@ -147,6 +150,13 @@ func test_routes_are_floor_steps_and_the_zone_stays_reachable() -> String:
 					if index > 0 and absi(cells[index].x - cells[index - 1].x) + absi(cells[index].y - cells[index - 1].y) != 1:
 						return "%s depth %d seed %d: a route skips a cell." % [zone, depth, world_seed]
 			# The trail adds no obstacle, so the existing rule stands: every find is reachable from the start.
+			# Drawing the trail changes no grid and adds no collision, and its dashes sit on that same floor.
+			var root := Node3D.new()
+			ZoneTrails.add(root, zone, depth, world_seed, 1)
+			var solid: int = root.find_children("*", "CollisionObject3D", true, false).size()
+			root.free()
+			if solid > 0 or ZoneTrails.grid_of(zone, depth, ZoneTrails.layout_of(zone, depth, world_seed, 1)) != grid:
+				return "%s depth %d seed %d: the trail changed the grid or added collision." % [zone, depth, world_seed]
 			# (The Aquifer's finds may lie past water a pump clears, so it is judged by its own checks.)
 			var reach: Array[Vector2i] = ZoneDepth.reachable(grid, layout_data.get("start", ZoneDepth.START_CELL))
 			for find: Dictionary in layout_data.get("finds", []) if zone != AquiferDepth.ZONE else []:
@@ -219,20 +229,67 @@ func test_helper_plan_is_deterministic_and_seeded() -> String:
 
 func test_helper_keeps_off_avoided_points_and_drops_duplicates() -> String:
 	var plain: Array[Dictionary] = ZoneTrail.plan(_straight(), 5)
-	var avoid: Array[Vector3] = [Vector3(6.0, 0.0, 0.0)]
-	for mark: Dictionary in ZoneTrail.plan(_straight(), 5, avoid):
-		if _world(mark["at"]).distance_to(Vector2(6.0, 0.0)) < ZoneTrail.CLEAR_M - 0.001:
-			return "A dash lies on an avoided point."
+	# One point on the line and one off it (where the sideways jitter could push a dash inside the radius).
+	var avoid: Array[Vector3] = [Vector3(6.0, 0.0, 0.0), Vector3(2.0, 0.0, 2.05)]
+	var kept: Array[Dictionary] = ZoneTrail.plan(_straight(), 5, avoid)
+	if kept.size() >= plain.size():
+		return "Avoided points dropped no dash."
+	for mark: Dictionary in kept:
+		for point: Vector3 in avoid:
+			if _world(mark["at"]).distance_to(_world(point)) < ZoneTrail.CLEAR_M - 0.001:
+				return "A dash lies on an avoided point."
+	for first: int in kept.size():
+		for second: int in range(first + 1, kept.size()):
+			if _world(kept[first]["at"]).distance_to(_world(kept[second]["at"])) < ZoneTrail.MIN_GAP_M - 0.001:
+				return "Two dashes are closer than the minimum gap."
 	var twice: Array[Dictionary] = ZoneTrail.plan(_straight() + _straight(), 5)
 	if twice.size() != plain.size():
 		return "A repeated route doubled its dashes."
+	var small: Array[Vector3] = [Vector3(6.0, 0.0, 0.0)]
+	if ZoneTrail.plan(_straight(), 5, [], ZoneTrail.CLEAR_M, small).size() >= plain.size():
+		return "A small avoid point dropped no dash."
 	return ""
 
 
-func test_helper_ground_callable_lifts_dashes() -> String:
+func test_helper_cells_to_and_empty_inputs_are_safe() -> String:
+	if not ZoneTrails.cells_to({Vector2i.ZERO: Vector2i.ZERO}, Vector2i(5, 5)).is_empty():
+		return "cells_to returned a route to a cell outside the tree."
+	if not ZoneTrail.plan([], 1).is_empty():
+		return "An empty route list gave dashes."
 	var root := Node3D.new()
-	var marks: Array[Dictionary] = ZoneTrail.plan(_straight(), 5)
-	var node: MultiMeshInstance3D = ZoneTrail.build(root, marks, func(_at: Vector2) -> float: return 2.0)
-	var lifted: bool = (node.get_meta(&"dashes") as Array[Transform3D])[0].origin.y > 2.0
+	var node: MultiMeshInstance3D = ZoneTrail.build(root, [])
+	var empty: bool = node.multimesh.instance_count == 0
 	root.free()
-	return "" if lifted else "ZoneTrail.build ignored its ground callable."
+	return "" if empty else "An empty trail drew dashes."
+
+
+func test_helper_build_draws_one_instance_per_marker() -> String:
+	var marks: Array[Dictionary] = ZoneTrail.plan(_straight(), 5)
+	var root := Node3D.new()
+	var node: MultiMeshInstance3D = ZoneTrail.build(root, marks)
+	var same: bool = node.multimesh.instance_count == marks.size() and ZoneTrail.transforms(marks).size() == marks.size()
+	root.free()
+	return "" if same else "ZoneTrail.build did not draw one instance per marker."
+
+
+## Ground that rises 0.5 m per metre east, and a dash's transform on it.
+func test_helper_tilts_dashes_to_a_slope() -> String:
+	var ground := func(at: Vector2) -> float: return 100.0 + at.x * 0.5
+	var marks: Array[Dictionary] = [{"at": Vector3(10.0, ZoneTrail.HEIGHT_M, 4.0), "yaw": 0.0, "length": 1.0, "width": 0.2}]
+	var tilted: Transform3D = ZoneTrail.transforms(marks, ground)[0]
+	var level: Transform3D = ZoneTrail.transforms(marks)[0]
+	if absf(tilted.origin.y - (105.0 + ZoneTrail.HEIGHT_M)) > 0.001 or absf(tilted.origin.x - 10.0) > 0.001 or absf(tilted.origin.z - 4.0) > 0.001:
+		return "A dash on a slope is not at the ground's height under its own x and z."
+	var rise: float = tilted.basis.x.normalized().y
+	if absf(rise - sin(atan(0.5))) > 0.01:
+		return "A dash does not tilt along an east-rising slope (rise %.3f)." % rise
+	if absf(tilted.basis.z.normalized().y) > 0.01 or tilted.basis.y.normalized().y > 0.95 or tilted.basis.y.normalized().x > -0.1:
+		return "A dash's normal does not lean away from the rising side."
+	if not level.basis.is_equal_approx(Basis(Vector3.UP, 0.0) * Basis.from_scale(Vector3(1.0, 1.0, 0.2))):
+		return "Level dashes changed."
+	# Ground rising to the south (+z) tilts across the dash instead.
+	var across := func(at: Vector2) -> float: return at.y * 0.3
+	var side: Transform3D = ZoneTrail.transforms(marks, across)[0]
+	if absf(side.basis.x.normalized().y) > 0.01 or absf(side.basis.z.normalized().y) < 0.1:
+		return "A dash does not tilt across a north-south slope."
+	return ""
