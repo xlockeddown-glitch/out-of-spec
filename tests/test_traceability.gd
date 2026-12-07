@@ -517,3 +517,44 @@ func test_bench_lists_standards_with_send_button() -> String:
 	root.remove_child(bench)
 	bench.free()
 	return problem
+
+
+func test_recall_skips_partial_cal_log_entries() -> String:
+	var gs: GameStateScript = _make_state()
+	var standard_id: String = gs.standard_ids()[0]
+	var unit_id: String = gs.HYGROMETER_ID
+	var good: Dictionary = { "instrument_id": unit_id, "standard_id": standard_id, "day": 2, "traceable": true,
+		"as_found": 0.08, "mpe": 5, "acceptance_limit": 0.1, "result": CalUncertainty.PASS, "suspect": false }
+	var first: Dictionary = good.duplicate()
+	gs.cal_log.append(first)
+	for key: String in ["instrument_id", "standard_id", "day", "as_found", "mpe", "acceptance_limit", "result",
+			"certificate", "standard_certificate", "traceable", "suspect"]:
+		var wrong: Dictionary = good.duplicate()
+		wrong[key] = []
+		gs.cal_log.append(wrong)
+		if not key in ["certificate", "standard_certificate", "traceable", "suspect"]:
+			var missing: Dictionary = good.duplicate()
+			missing.erase(key)
+			gs.cal_log.append(missing)
+	var last: Dictionary = good.duplicate()
+	last["certificate"] = "IH-0001"
+	last["standard_certificate"] = "OIRM-0001"
+	gs.cal_log.append(last)
+	# Broken rows for the same unit, newer than its last whole one.
+	gs.cal_log.append({ "instrument_id": unit_id, "traceable": true })
+	for key: String in ["standard_id", "day", "result", "certificate", "traceable", "suspect"]:
+		var newer: Dictionary = good.duplicate()
+		newer[key] = []
+		newer["traceable"] = [true] if key == "traceable" else true
+		gs.cal_log.append(newer)
+	gs.cal_log.append({ "instrument_id": [], "traceable": true })
+	# Newest of all, so the latest-record search meets it first.
+	gs.cal_log.append({ "traceable": true })
+	var flagged: Array[Dictionary] = gs.recall(standard_id, 0.06, 0)
+	var problem: String = ""
+	if flagged.size() != 2 or not is_same(flagged[0], first) or not is_same(flagged[1], last):
+		problem = "Only the two complete records must be flagged, got %s." % [flagged]
+	elif not gs.suspect_units.has(unit_id):
+		problem = "The unit's latest complete record is suspect, so the unit is too."
+	gs.free()
+	return problem

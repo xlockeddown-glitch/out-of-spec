@@ -214,14 +214,14 @@ func to_dict() -> Dictionary:
 
 ## Restores what to_dict() wrote. Keys that are missing keep their current
 ## values. A dictionary for another instrument, or with any value of the wrong
-## type, is refused whole: nothing changes and it returns false.
+## type or a non-finite number, is refused whole: nothing changes and it returns false.
 func apply_dict(data: Dictionary) -> bool:
 	if str(data.get("instrument_id", instrument_id)) != instrument_id:
 		push_warning("DriftingSensor: state for '%s' can't load into '%s'." % [data.get("instrument_id"), instrument_id])
 		return false
 	for key: String in ["error", "reference_offset", "cal_interval_days", "cal_due_day", "last_cal_day",
 			"usage_drift_rate", "sign"]:
-		if data.has(key) and not typeof(data[key]) in [TYPE_FLOAT, TYPE_INT]:
+		if data.has(key) and not (typeof(data[key]) in [TYPE_FLOAT, TYPE_INT] and is_finite(data[key])):
 			push_warning("DriftingSensor: %s state has a bad '%s'; not loaded." % [instrument_id, key])
 			return false
 	for key: String in ["rng_seed", "rng_state"]:

@@ -542,8 +542,8 @@ func _check_clamp_bypass(gs: GameStateScript) -> String:
 		std.error = -INF
 		if not is_equal_approx(std.error, -std.max_error):
 			return "%s -INF error bypassed clamp: %s vs -%s." % [std_id, std.error, std.max_error]
-		if not std.apply_dict({ "instrument_id": std_id, "error": INF }) or not is_equal_approx(std.error, std.max_error):
-			return "%s apply_dict INF bypassed clamp: %s vs %s." % [std_id, std.error, std.max_error]
+		if std.apply_dict({ "instrument_id": std_id, "error": INF }) or not is_equal_approx(std.error, -std.max_error):
+			return "%s apply_dict must refuse INF and keep %s, got %s." % [std_id, -std.max_error, std.error]
 		std.error = std.mpe * 100.0
 		if not is_equal_approx(std.error, std.max_error):
 			return "%s positive error bypassed clamp: %s vs %s." % [std_id, std.error, std.max_error]
