@@ -209,6 +209,8 @@ func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_zone_id(), _built_depth, GameState.world_seed, _built_day, layout_data)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(_rover.get_parent(), list)
+	# The faint wayfinding trail (slice 210): from the seed and the zone's grid only, no collision.
+	ZoneTrails.add(_rover.get_parent(), _zone_id(), _built_depth, GameState.world_seed, _built_day)
 
 
 ## The zone this scene shows (ZoneDepth.ZONE): the Flooded Aquifer's scene says its own.
