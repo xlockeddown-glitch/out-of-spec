@@ -3803,7 +3803,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 ## 2026-12-06: Probe at depth, Cold Calibration (slice 217)
 
-- `read_probe` also works below ground in the Ice Caves. It counts `probe_depth:<zone>:<depth>`, and `probe_lift:<zone>:<depth>` with the rover in reach of the repaired lift, in `action_counts` (already saved and synced). A cave read never counts as the farm's `read_probe`.
+- A new command, `read_cave_probe`, reads the soil probe below ground in the Ice Caves (`read_probe` stays farm-only, so a read in flight at the 02:00 rescue is refused). Its answer says what the host recorded. It counts `probe_depth:<zone>:<depth>`, and `probe_lift:<zone>:<depth>` with the rover in reach of the repaired lift, in `action_counts` (already saved and synced). A cave read never counts as the farm's `read_probe`.
 - The action is `survey` (V; SURVEY in the pad's actions menu), so E keeps the lift and finds.
 - `cold_calibration` (Odalys, personal, per player): offered after a visit to the Ice Caves, gated on `ice_caves_cores`; 150 Calibration XP [PLACEHOLDER].
-- Co-op PROTOCOL stays 101: no command signature or sync payload changed.
+- Co-op PROTOCOL 103: `read_cave_probe` is a new command on the wire.

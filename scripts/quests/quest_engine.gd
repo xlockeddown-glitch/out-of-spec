@@ -903,6 +903,9 @@ static func data_problem(quest: Dictionary) -> String:
 		return "its offer checks lift_repaired for a lift nobody can repair."
 	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(offer):
 		return "its offer checks probe_read for a read nobody can make."
+	var closed: Dictionary = quest.get("closed_when", {})
+	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(closed):
+		return "its closed_when checks probe_read for a read nobody can make."
 	if (quest.get("rewards", {}) as Dictionary).has(SHUTTLE_LICENSE):
 		var license: Variant = (quest["rewards"] as Dictionary)[SHUTTLE_LICENSE]
 		if typeof(license) != TYPE_BOOL or not license:
@@ -980,6 +983,8 @@ static func data_problem(quest: Dictionary) -> String:
 				return "ending '%s' has no check (when) or no line (phone)." % ending_id
 			if not when_known(ending["when"]):
 				return "ending '%s' has a check (when) this build does not have." % ending_id
+			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(ending):
+				return "ending '%s' checks probe_read for a read nobody can make." % ending_id
 	return ""
 
 
@@ -1296,11 +1301,15 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 	return 0
 
 
-## Whether a step or offer's `zone`, `depth` and `at_lift` are a read GameState.read_probe()
+## Whether a step or offer's `zone`, `depth` and `at_lift` are a read GameState.read_cave_probe()
 ## can record: only below ground in the Ice Caves, and `at_lift` only at a lift.
+## The check answers 0 or 1, so `at_least` may not ask for more.
 static func _names_probe_read(entry: Dictionary) -> bool:
 	var depth: Variant = entry.get("depth")
 	if not (depth is int or (depth is float and float(depth) == floorf(float(depth)))):
+		return false
+	var need: Variant = entry.get("at_least", 1)
+	if not (need is int or need is float) or float(need) > 1.0:
 		return false
 	var at_lift: Variant = entry.get("at_lift", false)
 	if str(entry.get("zone", "")) != IceDepth.ZONE or not at_lift is bool \

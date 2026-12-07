@@ -210,20 +210,24 @@ func _tell_probe() -> void:
 		_hud.push_log("PROBE: press %s to read the soil probe here." % Controls.prompt(&"survey"))
 
 
-## Reads the soil probe: the host decides and records where. The readout is this screen's.
+## Reads the soil probe: the host decides and records where. The readout is this
+## screen's, and says only what the host's answer says it recorded.
 func _read_probe() -> void:
-	var depth: int = _built_depth
-	var at_lift: bool = ZoneDepth.is_lift_depth(depth, _zone_id()) and ZoneDepth.near_lift(_rover.global_position, depth)
-	var problem: String = await FarmCommands.request(&"read_probe", [])
+	var answer: Dictionary = await FarmCommands.request(&"read_cave_probe", [])
 	if not is_inside_tree():
 		return
-	if problem != "":
-		_hud.push_log("PROBE: " + problem)
-		return
-	var text: String = "PROBE: soil probe read at depth %s" % SP811.integer(depth)
-	if at_lift:
-		text += ", at the lift" if GameState.is_lift_repaired(_zone_id(), depth) else ". The lift is broken, so this is not a lift check"
-	_hud.push_log(text + ".")
+	_hud.push_log(probe_readout(answer))
+
+
+static func probe_readout(answer: Dictionary) -> String:
+	if not bool(answer.get("ok", false)):
+		return "PROBE: " + str(answer.get("reason", ""))
+	var text: String = "PROBE: soil probe read at depth %s" % SP811.integer(int(answer.get("depth", 0)))
+	if bool(answer.get("at_lift", false)):
+		text += ", at the lift"
+	elif bool(answer.get("lift_broken", false)):
+		text += ". The lift is broken, so this is not a lift check"
+	return text + "."
 
 
 ## The nearby hatch, lift, find or hub fixture, or {}.

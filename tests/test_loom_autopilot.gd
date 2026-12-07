@@ -7,8 +7,8 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 func test_protocol_and_command_registered() -> String:
 	if not &"set_rover_route" in FarmCommands.ACTIONS:
 		return "set_rover_route must be in FarmCommands.ACTIONS."
-	if CoopSession.PROTOCOL != 102:
-		return "CoopSession.PROTOCOL is %d, expected 102." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 103:
+		return "CoopSession.PROTOCOL is %d, expected 103." % CoopSession.PROTOCOL
 	return ""
 
 

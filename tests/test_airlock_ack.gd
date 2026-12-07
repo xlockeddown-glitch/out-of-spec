@@ -51,8 +51,8 @@ func _guest_id(host: Node) -> String:
 
 func test_protocol_command_and_not_saved() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 102:
-		problems.append("Expected CoopSession.PROTOCOL == 102, got %d." % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != 103:
+		problems.append("Expected CoopSession.PROTOCOL == 103, got %d." % SessionScript.PROTOCOL)
 	if not &"use_airlock" in FarmCommands.ACTIONS:
 		problems.append("use_airlock must be registered in FarmCommands.ACTIONS.")
 	if not "_in_transit" in GameStateScript.NOT_SAVED:
