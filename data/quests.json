@@ -338,7 +338,9 @@
       "offer_line": "npcs/bram/quests/old_props_offer",
       "steps": [
         { "id": "shore", "text": "Shore two rockfalls in the Colony Mine.",
-          "check": "counter", "counter": "shore_room", "whose": "farm", "at_least": 2 }
+          "check": "counter", "counter": "shore_room", "whose": "farm", "at_least": 2 },
+        { "id": "lift", "text": "Repair the lift at depth 3 of the Colony Mine.",
+          "check": "lift_repaired", "zone": "colony_mine", "depth": 3 }
       ],
       "rewards": { "lab_xp": 300, "one_use": "lab_sitter", "phone": "npcs/bram/quests/old_props_done" }
     },

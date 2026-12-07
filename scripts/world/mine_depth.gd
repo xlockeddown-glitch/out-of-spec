@@ -14,7 +14,7 @@ extends RefCounted
 ## it until 06:00. Depths 2 to 6 (feat/mine-deep) carve two-wide shafts and room pillars,
 ## have lifts at depths 3 and 6 (ColonyMine), put depths 4 to 6 behind `mine_deep`, and
 ## store shoring by depth (storage_id): shoring depth 2 leaves depth 5 buried.
-## Not built here (later PRs): Old Props' lift step, a Mine camp. Bad air (slice 184):
+## Not built here (later PRs): a Mine camp. Bad air (slice 184):
 ## up to one bad-air pocket per depth per day in an unblocked side room; cleared for the
 ## day with a fan (bought at the hub crate for credits). Old charges (slice 185,
 ## [ASSUMPTION]): 0-1 per day at depths 1-2, 1-2 at depth 3+ in side rooms not blocked by a rockfall (corridors when all three are);
