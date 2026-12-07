@@ -257,3 +257,14 @@ func test_a_lift_repaired_and_read_before_the_offer_does_not_stick_the_quest() -
 		for i: int in 4:
 			gs.update_quests()
 		return "" if QuestEngine.is_done(gs, QUEST, HOST) else "Stuck: %s" % [gs.player_quest_state.get(HOST)])
+
+
+func test_a_command_layer_refusal_is_still_a_dictionary_with_a_reason() -> String:
+	return _run(func(_gs: GameStateScript) -> String:
+		for answer: Variant in [FarmCommands.refusal(&"read_cave_probe", "Not connected to the host."),
+				FarmCommands.execute(HOST, &"read_cave_probe", [1, 2, 3])]:
+			if not answer is Dictionary or bool(answer.get("ok", true)) or str(answer.get("reason", "")) == "":
+				return "Not a refusal the readout can show: %s" % [answer]
+			if IceCaves.probe_readout(answer) != "PROBE: " + str(answer["reason"]):
+				return "Wrong readout: %s" % IceCaves.probe_readout(answer)
+		return "")
