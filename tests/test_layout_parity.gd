@@ -139,7 +139,7 @@ func _zone_snapshot(zone: String, depth: int, world_seed: int, day: int) -> Arra
 
 func test_landmark_dressing_parity() -> String:
 	# These dressings currently build from fixed landmarks and natural terrain.
-	for script: GDScript in [FarmYard, FrostDressing, BasaltDressing, LabQuarterDressing, LandingDressing]:
+	for script: GDScript in [FarmYard, FrostDressing, BasaltDressing, LabQuarterDressing, LandingDressing, RelayArchLandmarks]:
 		var host: Array = _build_dressing_snapshot(script)
 		var guest: Array = _build_dressing_snapshot(script)
 		if host[1].is_empty() or var_to_bytes(host) != var_to_bytes(guest):
