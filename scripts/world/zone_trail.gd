@@ -41,7 +41,8 @@ const SLOPE_SIDE_M := 0.5
 static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: float = CLEAR_M, small_avoid: Array[Vector3] = []) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var placed: Dictionary = {}
-	var avoid_index: Dictionary = _index(avoid, clear_m)
+	# No clearance asked means nothing to index (and a zero bucket size would divide by zero).
+	var avoid_index: Dictionary = _index(avoid, clear_m) if clear_m > 0.0 else {}
 	var small_index: Dictionary = _index(small_avoid, SMALL_CLEAR_M)
 	for route: Array in routes:
 		var travelled := 0.0

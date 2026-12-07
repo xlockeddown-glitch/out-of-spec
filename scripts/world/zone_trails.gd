@@ -6,8 +6,13 @@ extends RefCounted
 ## never synced state (pools drained, rockfalls shored, loose basalt cleared), so a host and a guest
 ## build the same trail. The drawing is ZoneTrail's; this picks the waypoints.
 
-const ZONES: Array[String] = [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]
+## The rock zones, then (slice 211) the open far sites, which share their grid. The moons' and the
+## Belt's flat hub decks are ZoneTrailsOpen's.
+const ZONES: Array[String] = [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE,
+		VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]
 const FLOOR_TILES := ".AB"
+## Half the width a step between cells keeps clear of decor.
+const STEP_HALF_M := 0.2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 
@@ -23,6 +28,12 @@ static func layout_of(zone: String, depth: int, world_seed: int, day: int) -> Di
 			return MineDepth.layout(world_seed, depth, day)
 		IceDepth.ZONE:
 			return IceDepth.layout(world_seed, depth, day)
+		VallesDepth.ZONE:
+			return VallesDepth.layout(world_seed, depth, day)
+		OlympusDepth.ZONE:
+			return OlympusDepth.layout(world_seed, depth, day)
+		PolarDepth.ZONE:
+			return PolarDepth.layout(world_seed, depth, day)
 	return ZoneDepth.layout(world_seed, zone, depth, day)
 
 
@@ -30,6 +41,98 @@ static func grid_of(zone: String, depth: int, layout_data: Dictionary) -> Packed
 	if depth > 0 and not layout_data.is_empty():
 		return layout_data["grid"]
 	return ZoneDepth.grid_for(0, 0, 0, zone)
+
+
+## True if `depth` of `zone` has a lift station. The far sites' scenes build none at their hubs.
+static func has_lift(zone: String, depth: int) -> bool:
+	if depth <= 0:
+		return ZoneDepth.is_lift_depth(ZoneDepth.LIFT_EVERY, zone)
+	return ZoneDepth.is_lift_depth(depth, zone)
+
+
+## The far sites' own places at their hubs (depth 0).
+static func site_cells(zone: String, depth: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if depth > 0:
+		return out
+	match zone:
+		VallesDepth.ZONE:
+			out.append(VallesDepth.SIGN_CELL)
+		OlympusDepth.ZONE:
+			out.append_array([OlympusDepth.SIGN_CELL, OlympusDepth.HUB_SKYLIGHT_CELL])
+		PolarDepth.ZONE:
+			out.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+	return out
+
+
+## World footprints (x, z) of the big decor the far sites' scenes draw on floor cells, mostly with no
+## collision: Valles' talus heaps, Olympus' hub breakdown blocks, Polar's spires, ice layers and camp.
+## (Olympus' depth blocks are already rock in the grid.)
+static func decor_footprints(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	match zone:
+		VallesDepth.ZONE:
+			if depth <= 0:
+				for x: float in VallesHub.TALUS_X:
+					out.append(_footprint(Vector3(x, 0.0, VallesHub.TALUS_NORTH_Z), Vector2(VallesHub.TALUS_NORTH_W + 0.8, 1.8)))
+					var south_x: float = x + VallesHub.TALUS_SOUTH_SHIFT
+					if south_x < VallesHub.STEM_X.x - 2.0 or south_x > VallesHub.STEM_X.y + 2.0:
+						out.append(_footprint(Vector3(south_x, 0.0, VallesHub.TALUS_SOUTH_Z), Vector2(VallesHub.TALUS_SOUTH_W + 0.8, 1.8)))
+		OlympusDepth.ZONE:
+			if depth <= 0:
+				for entry: Array in OlympusHub.BLOCKS:
+					var size: Vector3 = entry[1]
+					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), Vector2(size.x, size.z)))
+		PolarDepth.ZONE:
+			if depth <= 0:
+				for entry: Array in PolarHub.SPIRES:
+					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), Vector2(1.6, 1.6)))
+				for entry: Array in PolarHub.LAYERS:
+					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), entry[1]))
+				out.append(_footprint(TunnelRock.at_in(grid, Camp.CELLS[PolarDepth.ZONE]), Vector2(3.0, 3.0)))
+			else:
+				for room: Rect2i in layout_data.get("rooms", []):
+					out.append(_footprint(TunnelRock.at_in(grid, room.position), Vector2(1.6, 1.6)))
+	return out
+
+
+static func _footprint(at: Vector3, size: Vector2) -> Rect2:
+	return Rect2(Vector2(at.x, at.z) - size * 0.5, size)
+
+
+## `grid` with every floor cell a footprint reaches the middle of turned to rock, for routing only.
+static func open_grid(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> PackedStringArray:
+	var blocks: Array[Rect2] = decor_footprints(zone, depth, layout_data, grid)
+	if blocks.is_empty():
+		return grid
+	var out: PackedStringArray = grid.duplicate()
+	var way_in: Vector2i = entrance_cell(grid)
+	for y: int in out.size():
+		for x: int in out[y].length():
+			if Vector2i(x, y) == way_in:
+				continue
+			var centre: Vector3 = TunnelRock.at_in(grid, Vector2i(x, y))
+			var middle: Rect2 = _footprint(centre, Vector2(1.6, 1.6))
+			for block: Rect2 in blocks:
+				if block.intersects(middle):
+					out[y] = out[y].substr(0, x) + "#" + out[y].substr(x + 1)
+					break
+	return out
+
+
+## The routing tree from the way in: round the decor's cells, and never stepping through a footprint
+## that lies between two cells' middles.
+static func tree_of(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Dictionary:
+	return tree_from(open_grid(zone, depth, layout_data, grid), entrance_cell(grid),
+			decor_footprints(zone, depth, layout_data, grid))
+
+
+## True if the straight step between two cells' middles (a dash wide) runs into a footprint.
+static func step_hits(grid: PackedStringArray, from: Vector2i, to: Vector2i, blocks: Array[Rect2]) -> bool:
+	var a: Vector3 = TunnelRock.at_in(grid, from)
+	var b: Vector3 = TunnelRock.at_in(grid, to)
+	var swept: Rect2 = Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z)).grow(STEP_HALF_M)
+	return blocks.any(func(block: Rect2) -> bool: return block.intersects(swept))
 
 
 ## True if `depth` of `zone` has a way down: every depth but the zone's deepest. (ZoneDepth.has_way_down
@@ -57,13 +160,14 @@ static func entrance_cell(grid: PackedStringArray) -> Vector2i:
 ## each chamber. Targets that are not floor reachable from the entrance are left out.
 static func target_cells(zone: String, depth: int, grid: PackedStringArray, layout_data: Dictionary, reached: Dictionary) -> Array[Vector2i]:
 	var wanted: Array[Vector2i] = []
-	if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
+	if has_lift(zone, depth):
 		wanted.append(ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL)
 	if has_way_down(zone, depth):
 		wanted.append(ZoneDepth.hatch_cell(depth))
 	for room: Variant in layout_data.get("rooms", []):
 		if room is Rect2i:
 			wanted.append(_room_target(room, reached))
+	wanted.append_array(site_cells(zone, depth))
 	var out: Array[Vector2i] = []
 	for cell: Vector2i in wanted:
 		if reached.has(cell) and not cell in out:
@@ -88,7 +192,7 @@ static func _room_target(room: Rect2i, reached: Dictionary) -> Vector2i:
 
 ## Breadth-first from `from` over floor: { cell: the cell it was reached from }. Fixed side order, so
 ## the same grid always gives the same tree.
-static func tree_from(grid: PackedStringArray, from: Vector2i) -> Dictionary:
+static func tree_from(grid: PackedStringArray, from: Vector2i, blocks: Array[Rect2] = []) -> Dictionary:
 	var parents: Dictionary = {}
 	if not is_floor(grid, from):
 		return parents
@@ -100,7 +204,7 @@ static func tree_from(grid: PackedStringArray, from: Vector2i) -> Dictionary:
 		head += 1
 		for side: Vector2i in SIDES:
 			var next: Vector2i = cell + side
-			if not parents.has(next) and is_floor(grid, next):
+			if not parents.has(next) and is_floor(grid, next) and (blocks.is_empty() or not step_hits(grid, cell, next, blocks)):
 				parents[next] = cell
 				queue.append(next)
 	return parents
@@ -129,7 +233,7 @@ static func routes(zone: String, depth: int, world_seed: int, day: int) -> Array
 
 
 static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Array:
-	var parents: Dictionary = tree_from(grid, entrance_cell(grid))
+	var parents: Dictionary = tree_of(zone, depth, layout_data, grid)
 	var out: Array = []
 	for target: Vector2i in target_cells(zone, depth, grid, layout_data, parents):
 		var route: Array[Vector3] = []
@@ -152,7 +256,7 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 	if has_way_down(zone, depth):
 		cells.append(ZoneDepth.hatch_cell(depth))
 	var lift_cell := Vector2i(-1, -1)
-	if depth == 0 or ZoneDepth.is_lift_depth(depth, zone):
+	if has_lift(zone, depth):
 		lift_cell = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
 		cells.append(lift_cell)
 	for find: Dictionary in layout_data.get("finds", []):
@@ -169,11 +273,27 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 				cells.append_array([MineDepth.CRATE_CELL, MineDepth.SIGN_CELL, MineDepth.WINCH_CELL])
 			IceDepth.ZONE:
 				cells.append_array([IceDepth.CRATE_CELL, IceDepth.SIGN_CELL, IceDepth.POD_CELL])
+			VallesDepth.ZONE:
+				cells.append(VallesDepth.SIGN_CELL)
+			OlympusDepth.ZONE:
+				cells.append(OlympusDepth.SIGN_CELL)
+			PolarDepth.ZONE:
+				cells.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+	elif zone == PolarDepth.ZONE:
+		cells.append(PolarHub.DEPTH_DRIFT_CELL)
 	var out: Array[Vector3] = []
 	for cell: Vector2i in cells:
 		out.append(TunnelRock.at_in(grid, cell))
 		if cell == lift_cell:
 			out.append(out.back() + LiftBeacon.LIFT_OFFSET)  # slice 209's amber post
+	# The far sites' small posts beside the way down, Valles' cores and Polar's drift.
+	if depth == 0 and zone in [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
+		var hatch: Vector3 = ZoneDepth.descent_position(0)
+		if zone == PolarDepth.ZONE:
+			out.append(hatch + PolarHub.DRIFT_OFFSET)
+		else:
+			var post: Vector3 = VallesHub.POST_OFFSET if zone == VallesDepth.ZONE else OlympusHub.POST_OFFSET
+			out.append_array([hatch + post, hatch + post * Vector3(-1.0, 1.0, 1.0)])
 	return out
 
 

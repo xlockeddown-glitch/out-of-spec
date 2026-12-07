@@ -9,6 +9,15 @@ extends "res://scripts/basalt_tunnels.gd"
 const SIGN: String = "sign"
 ## The stem's x range (columns 10 to 12), kept clear of walls and talus.
 const STEM_X: Vector2 = Vector2(-7.0, 4.0)
+## Talus heaps: their x places, each wall foot's z and width, and the south row's x shift.
+const TALUS_X: Array[float] = [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]
+const TALUS_NORTH_Z: float = -17.0
+const TALUS_NORTH_W: float = 5.0
+const TALUS_SOUTH_Z: float = 2.3
+const TALUS_SOUTH_W: float = 4.0
+const TALUS_SOUTH_SHIFT: float = 2.5
+## The posts either side of the way down, from the hatch (x is mirrored).
+const POST_OFFSET := Vector3(2.2, 0.0, -1.6)
 
 ## The air reading last told, in steps of AIR_STEP percent, and whether it was past the warning.
 const AIR_STEP: int = 10
@@ -59,17 +68,18 @@ func _draw_walls() -> void:
 ## (visual only, zero collision, the open middle stays clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
 	var salt: int = 0
-	for x: float in [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]:
-		VallesLook.add_talus(_decor, Vector3(x, 0.0, -17.0), 5.0, salt)
-		if x + 2.5 < STEM_X.x - 2.0 or x + 2.5 > STEM_X.y + 2.0:  # none in the stem
-			VallesLook.add_talus(_decor, Vector3(x + 2.5, 0.0, 2.3), 4.0, salt + 50)
+	for x: float in TALUS_X:
+		VallesLook.add_talus(_decor, Vector3(x, 0.0, TALUS_NORTH_Z), TALUS_NORTH_W, salt)
+		var south_x: float = x + TALUS_SOUTH_SHIFT
+		if south_x < STEM_X.x - 2.0 or south_x > STEM_X.y + 2.0:  # none in the stem
+			VallesLook.add_talus(_decor, Vector3(south_x, 0.0, TALUS_SOUTH_Z), TALUS_SOUTH_W, salt + 50)
 		salt += 3
 	var sign_pos: Vector3 = VallesDepth.sign_position()
 	for i: int in 3:
 		VallesLook.add_core(_decor, Vector3(sign_pos.x + 2.6 + float(i) * 0.5, 0.0, sign_pos.z - 0.6))
 	var hatch: Vector3 = VallesDepth.hatch_position()
-	for side: float in [-2.2, 2.2]:
-		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z - 1.6), 1.6)
+	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
+		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 1.6)
 
 
 ## The notice board with a salt-white cap and the canyon's notices [PLACEHOLDER].

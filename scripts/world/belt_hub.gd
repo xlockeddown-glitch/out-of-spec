@@ -162,6 +162,8 @@ func _build_world() -> void:
 	camp_click.clicked.connect(_on_camp)
 	GameState.camps_changed.connect(_refresh_camp_hint)
 	_refresh_camp_hint()
+	# The faint wayfinding trail (slice 211), round the props built above.
+	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
 
 ## The belt's claim hatch (slice 51). The Outer Moons hub has no depths yet and leaves it out.

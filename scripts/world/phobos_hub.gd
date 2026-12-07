@@ -40,6 +40,8 @@ const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
 
+## The crater pits: (x, z, radius). The trail walks round them.
+const CRATERS: Array[Vector3] = [Vector3(-14.0, -16.0, 4.0), Vector3(18.0, 12.0, 4.0), Vector3(-22.0, 14.0, 4.0), Vector3(6.0, -24.0, 4.0)]
 ## Where the parts stand: name -> position.
 const SPOTS: Dictionary[String, Vector3] = {
 	"Console": Vector3(-6.0, 0.0, 3.0),
@@ -245,9 +247,8 @@ func _build_world() -> void:
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
 	add_child(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.PHOBOS_DECK))
-	var crater_spots: Array[Vector3] = [Vector3(-14.0, 0.0, -16.0), Vector3(18.0, 0.0, 12.0), Vector3(-22.0, 0.0, 14.0), Vector3(6.0, 0.0, -24.0)]
-	for i: int in crater_spots.size():
-		MoonLook.add_crater(self, crater_spots[i], 4.0, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
+	for i: int in CRATERS.size():
+		MoonLook.add_crater(self, Vector3(CRATERS[i].x, 0.0, CRATERS[i].y), CRATERS[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
 	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), false)
@@ -299,6 +300,8 @@ func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
+	# The faint wayfinding trail (slice 211), round the props built above.
+	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
 
 func _build_walker() -> void:
