@@ -84,6 +84,8 @@ signal rover_place_changed
 signal rovers_changed
 ## A farm rover's autopilot route changed or cleared (rover_routes).
 signal routes_changed
+## A rover's battery reading changed by a display step, or all were recharged (rover_battery).
+signal battery_changed
 ## The job board or the accepted jobs changed (paid calibration jobs).
 signal jobs_changed
 ## The lab grew, a build started or finished, or an area changed.
@@ -570,6 +572,9 @@ var rover_transforms: Dictionary = {}
 var rover_owners: Dictionary = {}
 ## Farm rover id -> { "stops": Array[String], "index": int } for autopilot routes (slice 69b).
 var rover_routes: Dictionary = {}
+## Rover id -> battery charge 0..1 (slice 219); a rover not in it is full. Host only
+## changes it (drain_rover_battery), and the day rollover recharges it.
+var rover_battery: Dictionary = {}
 const AUTOPILOT_FLARE_SPECIES: StringName = &"orbital_silk_spinner"
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
 ## only "lava_tubes", the tunnels, has a scene yet). It has an id in each place,
@@ -1067,7 +1072,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1217,6 +1222,13 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var route_problem: String = RoverAutopilot.routes_problem(data.get("rover_routes", {}))
 	if route_problem != "":
 		return route_problem
+	var battery: Variant = data.get("rover_battery", {})
+	if not battery is Dictionary or (battery as Dictionary).size() > MAX_KNOWN_GUESTS + 2:
+		return "'rover_battery' is not a short list of rovers."
+	for rid: Variant in battery:
+		var charge: Variant = battery[rid]
+		if not rid is String or rid == "" or (rid as String).length() > CoopSession.MAX_TEXT or not (charge is float or charge is int) or not is_finite(float(charge)):
+			return "'rover_battery' has a bad entry."
 	var seen_owners: Array[String] = []
 	for rid: Variant in owners:
 		var owner_id: Variant = owners[rid]
@@ -1719,6 +1731,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	rover_place_changed.emit()
 	rovers_changed.emit()
 	routes_changed.emit()
+	battery_changed.emit()
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
@@ -1774,6 +1787,8 @@ func put_farm(data: Dictionary) -> void:
 		else:
 			set(field, value)
 	fresh.free()
+	for rid: Variant in rover_battery.keys():
+		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	if not data.has("rover_owners"):
 		# An old save had one farm rover: it goes to the host, and guests get
 		# their own on their first join (Ryan, 2026-11-28).
@@ -5265,6 +5280,9 @@ func _on_day_started(day: int) -> void:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
 		olympus_changed.emit()
+	if not FarmCommands.guest and not rover_battery.is_empty():
+		rover_battery = {}  # the pack charges overnight
+		battery_changed.emit()
 	if not floaters_today.is_empty() and BeltHazards.prune(floaters_today, day).is_empty():
 		floaters_today = {}  # 06:00: what drifted off yesterday is gone
 		floaters_changed.emit()
@@ -6458,6 +6476,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
+	drain_rover_battery(rover_id, meters)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
@@ -8117,6 +8136,26 @@ func park_rover(rover_id: String, at: Transform3D) -> void:
 		rover_transforms[rover_id] = at
 
 
+## Charge 0..1 of `rover_id`'s battery; a rover with no entry is full.
+func rover_charge(rover_id: String) -> float:
+	return clampf(float(rover_battery.get(rover_id, 1.0)), 0.0, 1.0)
+
+
+## Host: `metres` driven take charge off `rover_id`. Tells everyone only when the
+## reading the phone shows (a 0.1 V step) changes, so driving does not spam the net.
+func drain_rover_battery(rover_id: String, metres: float) -> void:
+	if FarmCommands.guest or rover_id == "":
+		return
+	var before: float = rover_charge(rover_id)
+	var after: float = RoverBattery.drained(before, metres)
+	if after == before:
+		return
+	rover_battery[rover_id] = after
+	var step_moved: bool = not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after))
+	if step_moved or RoverBattery.band(before) != RoverBattery.band(after):
+		battery_changed.emit()  # a band change too, so every phone shows the same colour
+
+
 ## True when solar-flare interference holds farm autopilot routes.
 ## A whole Orbital Silk-Spinner spool seated in the relay lifts the hold.
 func autopilot_holding() -> bool:
@@ -8193,6 +8232,7 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, target_pos, delta_s)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
+		drain_rover_battery(rover_id, current.origin.distance_to((step_result["transform"] as Transform3D).origin))
 		if step_result["arrived"]:
 			route["index"] = (idx + 1) % stops.size()
 			routes_changed.emit()  # once per leg, so a guest's Loom follows

@@ -138,8 +138,8 @@ func test_protocol_gates_and_guest_spoof_refused() -> String:
 
 
 func _check_gates(gs: GameStateScript) -> String:
-	if CoopSession.PROTOCOL != 104:
-		return "Expected CoopSession.PROTOCOL == 104, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 105:
+		return "Expected CoopSession.PROTOCOL == 105, got %d." % CoopSession.PROTOCOL
 	if not (&"ask_master_audit" in FarmCommands.ACTIONS):
 		return "ask_master_audit must be registered in FarmCommands.ACTIONS."
 	if gs.lab_gate_level("master_audit") != 52:

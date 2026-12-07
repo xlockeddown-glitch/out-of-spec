@@ -3817,3 +3817,11 @@ Ryan approved the six recommended answers on 2026-12-04.
 - Saves: an old save has none, and the times are unknown, so nothing is back-filled. A save with a bad entry (not a dictionary, a wrong type, NaN or infinite time, a zone nobody can calibrate in, too many players) is refused as the other records are, and the check skips a bad entry it meets.
 - Quest `window_dressing` (Vance, lab, farm scope, offered after reaching Phobos, lab level 12): 300 lab XP [PLACEHOLDER]. The quest text says "before the next Phobos shuttle window"; the quest log has no dynamic text, so `progress_text` carries the window line for tests and later use.
 - Co-op PROTOCOL stays 104: no command or message changed. The new saved table travels in the farm bytes as `action_counts` does, and an older build ignores or lacks it.
+
+## 2026-12-06: Rover battery sensor (slice 219)
+
+- `GameState.rover_battery`: rover id -> charge 0..1; a rover with no entry is full. Saved (SAVED_LATER), synced (`battery_changed` in FarmSync). Old saves load empty (all full); a bad entry (not a dictionary, empty or non-text id, non-number or non-finite charge, too many rovers) refuses the save, and a charge outside 0..1 is clamped.
+- Drain is the host's only: `add_rover_usage` (local and guest-driven metres) and the autopilot step take `RoverBattery.DRAIN_PER_M` = 0.0002 per metre, so a full pack is 5 km [PLACEHOLDER]. The farm hears of it only when the 0.1 V display step changes, so driving does not spam the net. The 02:00 to 06:00 day rollover recharges every rover.
+- `RoverBattery` (pure): 6S Li-ion, 21.0 V empty and 25.2 V full [PLACEHOLDER], amber under 25 % and red under 10 % [PLACEHOLDER]. The phone row is `BATTERY  24.6 V` (`--` when the rover is away), on the farm and in the tunnels.
+- An empty battery does NOT stop the rover. Follow-up ideas: a flat pack slows or stops it, and the FM-3 multimeter checks the voltage (see equipment_skills_robots.md section 1.4).
+- Co-op PROTOCOL 105: the farm bytes gain `rover_battery`. No new command; a guest cannot set it.

@@ -98,7 +98,7 @@ Each entry ends with an **accuracy ratio**: the unit under test's MPE divided by
 #### 1. Handheld digital multimeter (Fluke 87V class)
 
 - **In-game name:** Arsia Fieldworks FM-3 Field Meter **[ASSUMPTION]**
-- **Role:** First tool. Checks the electrical side: the terrarium thermometer readout chain, and the robots' onboard soil probes (§3). A rover battery voltage check would fit too, but no such sensor exists today. It is not a primary reference for anything; it is the workhorse that later gets calibrated by the multi-product calibrator.
+- **Role:** First tool. Checks the electrical side: the terrarium thermometer readout chain, and the robots' onboard soil probes (§3). The rover now has a battery voltage sensor (slice 219: 6S pack, 21.0 to 25.2 V, shown on the field phone); the multimeter check against it is a follow-up. It is not a primary reference for anything; it is the workhorse that later gets calibrated by the multi-product calibrator.
 - **Tier / unlock:** Tier 1. Bram sells it for crystal ore and credits after the first clean audit (§1.7; price **[PLACEHOLDER]**).
 - **Spec [CITED]:** DC voltage ±(0.05 % of reading + 1 count), 18 °C to 28 °C, per the maker's product page and spec sheet. **[VERIFY]** That figure applies to the 6 V to 1000 V ranges; the reviewer recalls the 600 mV range as ±(0.1 % + 1), and the 10 µV resolution only in the high-resolution (4½-digit) mode.
 - **Accuracy ratio (upper bound on TUR):** At 0.05 % it can check any reading chain whose MPE is about 0.2 % or wider at 4:1. This ignores the 1-count term, which dominates near the bottom of a range. As the unit under test, it needs a standard about 4 times better (about 0.012 %), which the multi-product calibrator gives with a wide margin.

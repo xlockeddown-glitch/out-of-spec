@@ -434,6 +434,10 @@ func _process(delta: float) -> void:
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
 	_hud.set_clock(GameClock.format_now())
+	if GameState.rover_is_away(_rover.rover_id):
+		_hud.set_battery_away()
+	else:
+		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	# Bram's number tags follow the device in use.
 	if _bram_bay.rover_inside and Controls.shown_pad() != _bram_pad:

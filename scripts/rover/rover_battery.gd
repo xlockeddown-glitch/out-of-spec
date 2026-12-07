@@ -1,0 +1,49 @@
+class_name RoverBattery
+extends RefCounted
+## The rover's battery sensor (slice 219): a 6S Li-ion pack read as a voltage on the
+## field phone. Pure rules; the charge itself lives in GameState.rover_battery.
+## Driving drains it by distance, the day rollover recharges it, and an empty pack
+## does not stop the rover yet.
+
+## Pack voltage when empty and when full: 6 cells at 3.5 and 4.2 V [PLACEHOLDER].
+const EMPTY_V: float = 21.0
+const FULL_V: float = 25.2
+## Charge (0..1) used per metre driven: a full pack is 5 km [PLACEHOLDER].
+const DRAIN_PER_M: float = 0.0002
+## The phone shows the charge in this step; the farm only syncs when it changes.
+const DISPLAY_STEP_V: float = 0.1
+## Below this charge the reading is amber, and below FAIL_BELOW red [PLACEHOLDER].
+const WARN_BELOW: float = 0.25
+const FAIL_BELOW: float = 0.10
+const OK: int = 0
+const WARN: int = 1
+const FAIL: int = 2
+
+
+## Pack voltage at `charge` (0..1, clamped).
+static func voltage(charge: float) -> float:
+	return lerpf(EMPTY_V, FULL_V, clampf(charge, 0.0, 1.0))
+
+
+## The charge left after driving `metres` from `charge`; never below 0.
+static func drained(charge: float, metres: float) -> float:
+	if not is_finite(metres) or metres <= 0.0:
+		return clampf(charge, 0.0, 1.0)
+	return clampf(charge - metres * DRAIN_PER_M, 0.0, 1.0)
+
+
+## The phone's reading, e.g. "24.6 V".
+static func text(volts: float) -> String:
+	return SP811.number(volts, 1) + " V"
+
+
+## The reading as the phone shows it: voltage rounded to the display step.
+static func shown_voltage(charge: float) -> float:
+	return snappedf(voltage(charge), DISPLAY_STEP_V)
+
+
+## OK, WARN or FAIL for `charge`.
+static func band(charge: float) -> int:
+	if charge < FAIL_BELOW:
+		return FAIL
+	return WARN if charge < WARN_BELOW else OK
