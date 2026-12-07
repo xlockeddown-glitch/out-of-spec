@@ -243,9 +243,9 @@ func test_a_take_from_the_farm_or_dome_is_refused_and_wakes_nobody() -> String:
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
 	var args: Array = [str(pick["find"]["id"]), int(pick["day"])]
-	CoopBeds.in_bed.assign([GUEST])
 	var credits: int = gs.credits
 	for place: String in [ZonePresence.FARM, ZonePresence.DOME]:
+		CoopBeds.in_bed.assign([GUEST])
 		gs.player_places[GUEST] = [place, 0]
 		var late: Variant = commands.execute(GUEST, &"take_find_result", args)
 		if AquiferDepth.result_ok(late) or AquiferDepth.result_text(late) != "Finds lie where the rover is.":
@@ -254,8 +254,14 @@ func test_a_take_from_the_farm_or_dome_is_refused_and_wakes_nobody() -> String:
 			problems.append("A take from the %s got the player up." % place)
 	if gs.credits != credits or not gs.finds_taken.is_empty():
 		problems.append("A refused take paid or was recorded.")
-	# Control: the same call from below succeeds, and that player is up.
+	# Control: from below even a refused take (a stale day) gets the player up.
 	gs.player_places[GUEST] = [ZONE, int(pick["depth"])]
+	CoopBeds.in_bed.assign([GUEST])
+	var stale_day: Variant = commands.execute(GUEST, &"take_find_result", [args[0], int(pick["day"]) - 1])
+	if AquiferDepth.result_ok(stale_day) or GUEST in CoopBeds.in_bed:
+		problems.append("A refused take from below: %s, in bed %s." % [stale_day, CoopBeds.in_bed])
+	# The same call from below succeeds, and that player is up.
+	CoopBeds.in_bed.assign([GUEST])
 	var taken: Variant = commands.execute(GUEST, &"take_find_result", args)
 	problems.append(_shape(taken, true, false, ""))
 	if GUEST in CoopBeds.in_bed:
@@ -265,8 +271,7 @@ func test_a_take_from_the_farm_or_dome_is_refused_and_wakes_nobody() -> String:
 	gs.free()
 	GameClock.elapsed_days = saved
 	problems = problems.filter(func(line: String) -> bool: return line != "")
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 ## The real Aquifer scene's _use_find, with the host's answer canned.
@@ -292,8 +297,8 @@ func test_the_scene_logs_a_take_by_its_fields() -> String:
 	var tip: String = str(HazardHints.WORDS[&"water"])
 	var cases: Array = [
 		[AquiferDepth.find_result(false, true, "Damp.", "Not today."), ["FIND: Not today."]],
-		[AquiferDepth.find_result(true, false, ""), [reward]],
-		[AquiferDepth.find_result(true, true, "Soggy."), [reward, "FIND: " + AquiferDepth.CASE_BLOCK_REPLY, "WET PACK: Soggy.", tip]],
+		[AquiferDepth.find_result(true, false, "", "Words on a success."), [reward]],
+		[AquiferDepth.find_result(true, true, "Soggy.", "Other words."), [reward, "FIND: " + AquiferDepth.CASE_BLOCK_REPLY, "WET PACK: Soggy.", tip]],
 	]
 	var sent: Array = [null]
 	var calls: Array = []
@@ -313,5 +318,4 @@ func test_the_scene_logs_a_take_by_its_fields() -> String:
 		if calls != [[&"take_find_result", [id, int(ZoneDepth.local_layout.get("day", 0))]]]:
 			problems.append("The scene sent %s." % [calls])
 	FarmCommands.remote = held_remote
-	return kit._finish(snap, [scene], "
-".join(problems))
+	return kit._finish(snap, [scene], "\n".join(problems))
