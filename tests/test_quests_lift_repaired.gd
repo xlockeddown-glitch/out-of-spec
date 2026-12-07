@@ -69,6 +69,7 @@ func test_a_failed_repair_does_not_count_and_a_guests_repair_does() -> String:
 	]
 	return _run(func(gs: GameStateScript) -> String:
 		_at_lift(gs)
+		gs.player_places[HOST] = [TUBES, 0]  # away from the lift; their own step still counts
 		gs.update_quests()
 		var commands: Node = CommandsScript.new()
 		commands.state = gs
@@ -94,7 +95,8 @@ func test_a_failed_repair_does_not_count_and_a_guests_repair_does() -> String:
 		FarmCommands.guest = true
 		var wrong: String = FarmSync.join(FarmSync.capture(gs), guest)
 		var step: Dictionary = fixtures[0]["steps"][0]
-		if QuestEngine.check_value(guest, step, [], "") != 1 or not _done(guest, "right") or _done(guest, "depth"):
+		if QuestEngine.check_value(guest, step, [], "") != 1 or not _done(guest, "right") or _done(guest, "depth") or _done(guest, "zone") \
+				or not _done(guest, "own", HOST) or not _done(guest, "own", GUEST):
 			wrong += " The guest does not agree with the host."
 		FarmCommands.guest = false
 		guest.free()
@@ -102,11 +104,13 @@ func test_a_failed_repair_does_not_count_and_a_guests_repair_does() -> String:
 
 
 func test_an_old_save_with_a_fixed_lift_counts_on_load() -> String:
-	var fixtures: Array = [_quest("right", TUBES, 3), _quest("depth", TUBES, 6)]
+	var later: Dictionary = _quest("later", TUBES, 6)
+	later["steps"].append({ "id": "old", "text": "Repair the first lift.", "check": "lift_repaired", "zone": TUBES, "depth": 3 })
+	var fixtures: Array = [_quest("right", TUBES, 3), _quest("depth", TUBES, 6), _quest("own", TUBES, 3, "player"), later]
 	return _run(func(gs: GameStateScript) -> String:
 		# Saved with the lift fixed and no quest yet under way.
 		gs.lifts_repaired = {TUBES: [3]}
-		var data: Dictionary = gs.farm_to_dict()
+		var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 		var back: GameStateScript = _farm()
 		var problem: String = back.farm_dict_problem(data)
 		if problem == "":
@@ -114,8 +118,15 @@ func test_an_old_save_with_a_fixed_lift_counts_on_load() -> String:
 			back.update_quests()
 			if not _done(back, "right"):
 				problem = "A lift fixed before the quest did not count."
-			elif _done(back, "depth"):
+			elif not _done(back, "own", HOST) or not _done(back, "own", GUEST):
+				problem = "The old repair did not count for each player's own quest."
+			elif _done(back, "depth") or _done(back, "later"):
 				problem = "The lift at 3 counted for depth 6."
+			else:
+				back.lifts_repaired[TUBES].append(6)
+				back.update_quests()
+				if not _done(back, "later"):
+					problem = "A lift fixed before a later step opened did not count."
 		back.free()
 		return problem, fixtures)
 
@@ -134,17 +145,56 @@ func test_every_repairable_lift_is_read_and_others_are_refused() -> String:
 			gs.lifts_repaired = {}
 			if QuestEngine.check_value(gs, step, []) != 0:
 				return "%s held with no repair." % [lift]
-			gs.lifts_repaired = {lift[0]: [lift[1]]}
+			var what: String = "tether station" if lift[0] == BeltDepth.ZONE else "lift"
+			var where: String = "the %s at depth %s of %s" % [what, SP811.integer(int(lift[1])), ZoneData.zone(StringName(lift[0])).get("name")]
+			if QuestEngine.progress_text(gs, step) != "Repair " + where:
+				return "Unrepaired text of %s: %s" % [lift, QuestEngine.progress_text(gs, step)]
+			var problem: String = _repair(gs, str(lift[0]), int(lift[1]))
+			if problem != "":
+				return "%s could not be repaired: %s" % [lift, problem]
 			if QuestEngine.check_value(gs, step, []) != 1:
 				return "%s did not hold once repaired." % [lift]
-			for text: String in [QuestEngine.progress_text(gs, step)]:
-				if not text.begins_with("Repaired the "):
-					return "Progress text of %s: %s" % [lift, text]
-		for bad: Array in [["atlantis", 3], [TUBES, 2], [TUBES, 0], ["olympus_caves", 3], ["polar_caps", 3], [MoonDepth.ZONE, 6]]:
+			if QuestEngine.progress_text(gs, step) != "Repaired " + where:
+				return "Progress text of %s: %s" % [lift, QuestEngine.progress_text(gs, step)]
+		for bad: Array in [["atlantis", 3], [TUBES, 2], [TUBES, 0], ["olympus_caves", 3], ["polar_caps", 3], [MoonDepth.ZONE, 6], [BeltDepth.ZONE, 6], [TUBES, -3]]:
 			if QuestEngine.data_problem(_quest("q", str(bad[0]), int(bad[1]))) == "":
 				return "%s was accepted." % [bad]
-		var fraction: Dictionary = _quest("q", TUBES, 3)
-		fraction["steps"][0]["depth"] = 3.5
-		if QuestEngine.data_problem(fraction) == "":
-			return "A fractional depth was accepted."
+		for depth: Variant in [3.5, "3", null, true]:
+			var odd: Dictionary = _quest("q", TUBES, 3)
+			odd["steps"][0]["depth"] = depth
+			if QuestEngine.data_problem(odd) == "":
+				return "Depth %s was accepted." % [depth]
+		for key: String in ["zone", "depth"]:
+			var missing: Dictionary = _quest("q", TUBES, 3)
+			missing["steps"][0].erase(key)
+			if QuestEngine.data_problem(missing) == "":
+				return "A step with no %s was accepted." % key
 		return "", [])
+
+
+func test_an_offer_on_a_lift_nobody_can_repair_is_refused() -> String:
+	for when: String in ["lift_repaired", "not_lift_repaired"]:
+		var quest: Dictionary = _quest("q", TUBES, 3)
+		quest["offer"] = { "when": when, "zone": TUBES, "depth": 3 }
+		if QuestEngine.data_problem(quest) != "":
+			return "A good %s offer was refused: %s" % [when, QuestEngine.data_problem(quest)]
+		for bad: Dictionary in [{ "zone": "atlantis", "depth": 3 }, { "zone": TUBES, "depth": 99 }, { "zone": TUBES }, {}]:
+			quest["offer"] = bad.merged({ "when": when })
+			if QuestEngine.data_problem(quest) == "":
+				return "A %s offer with %s was accepted." % [when, bad]
+	return ""
+
+
+## Repairs the lift through GameState.repair_lift(), with the host standing at it.
+func _repair(gs: GameStateScript, zone: String, depth: int) -> String:
+	gs.lifts_repaired = {zone: [3]} if depth == 6 else {}
+	gs.credits = 100000
+	gs.crystal_ore = 1000
+	gs.player_places[HOST] = [zone, depth]
+	if zone in [MoonDepth.ZONE, BeltDepth.ZONE]:
+		gs.shuttle_trips[HOST] = { "moon": zone }
+	else:
+		gs.rover_zone = zone
+		gs.rover_depth = depth
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ZoneDepth.lift_position(depth))
+	return gs.repair_lift(HOST)

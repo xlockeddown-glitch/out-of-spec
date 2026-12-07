@@ -846,9 +846,7 @@ static func data_problem(quest: Dictionary) -> String:
 			if has_species and DataManager.get_record(&"tarantula_species", StringName(species_val)).is_empty():
 				return "step '%s' checks find_in_zone for unknown species '%s'." % [id, species_val]
 		if str(step.get("check", "")) == "lift_repaired":
-			var lift_zone: String = str(step.get("zone", ""))
-			var lift_depth: Variant = step.get("depth")
-			if not (lift_depth is int or (lift_depth is float and float(lift_depth) == floorf(float(lift_depth)))) or not has_repairable_lift(lift_zone, int(lift_depth)):
+			if not _names_repairable_lift(step):
 				return "step '%s' checks lift_repaired for a lift nobody can repair." % id
 		if step.has(MINIGAME_LINE) and not step.has("minigame"):
 			return "step '%s' has a mini-game line and no mini-game." % id
@@ -898,6 +896,9 @@ static func data_problem(quest: Dictionary) -> String:
 	for key: String in ["gates", "offer", "closed_when", "rewards"]:
 		if quest.has(key) and not quest[key] is Dictionary:
 			return "'%s' is not a dictionary." % key
+	var offer: Dictionary = quest.get("offer", {})
+	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(offer):
+		return "its offer checks lift_repaired for a lift nobody can repair."
 	if (quest.get("rewards", {}) as Dictionary).has(SHUTTLE_LICENSE):
 		var license: Variant = (quest["rewards"] as Dictionary)[SHUTTLE_LICENSE]
 		if typeof(license) != TYPE_BOOL or not license:
@@ -1280,6 +1281,14 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			# repaired once, so one fixed before the step opened must count.
 			return int(farm.is_lift_repaired(str(step.get("zone", "")), int(step.get("depth", 0))))
 	return 0
+
+
+## Whether a step or offer's `zone` and `depth` are a lift somebody can repair.
+static func _names_repairable_lift(entry: Dictionary) -> bool:
+	var depth: Variant = entry.get("depth")
+	if not (depth is int or (depth is float and float(depth) == floorf(float(depth)))):
+		return false
+	return has_repairable_lift(str(entry.get("zone", "")), int(depth))
 
 
 ## Whether GameState.repair_lift() can repair a lift at `depth` of `zone` (the
