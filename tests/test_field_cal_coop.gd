@@ -15,22 +15,36 @@ var _guest_end: Node
 var _host_sync: Node
 var _now: int = 0
 var _stopped: Array[String] = []
+## Empty, or [the host's day, the guest's day]: each end then keeps its own clock while polled.
+var _clocks: Array[float] = []
 
 
 ## Polls the host as a host and the guest as a guest until `done`.
 func _both(done: Callable) -> bool:
 	var deadline: int = Time.get_ticks_msec() + 3000
 	var held: bool = FarmCommands.guest
+	var day: float = GameClock.elapsed_days
 	var ok: bool = false
 	while not ok and Time.get_ticks_msec() < deadline:
 		FarmCommands.guest = false
-		_host_end.poll()
+		_poll_on_its_clock(_host_end, 0)
 		FarmCommands.guest = true
-		_guest_end.poll()
+		_poll_on_its_clock(_guest_end, 1)
 		ok = done.call()
 		OS.delay_msec(1)
 	FarmCommands.guest = held
+	if not _clocks.is_empty():
+		GameClock.elapsed_days = day
 	return ok
+
+
+## Polls one end with its own day in the one GameClock, and keeps what the poll left there.
+func _poll_on_its_clock(end: Node, which: int) -> void:
+	if not _clocks.is_empty():
+		GameClock.elapsed_days = _clocks[which]
+	end.poll()
+	if not _clocks.is_empty():
+		_clocks[which] = GameClock.elapsed_days
 
 
 ## The host sends its farm, and the guest takes it (`done` says it has).
@@ -67,6 +81,7 @@ func _play(setup: Callable, body: Callable) -> String:
 	# Just after a Phobos window, so the next start is hours off.
 	GameClock.elapsed_days = float(Shuttle.next_window("phobos", 0.0)["start"]) + 0.1
 	_stopped.clear()
+	_clocks.clear()
 	FarmCommands.guest = false
 	_host_end = _host()
 	_host_sync = SyncScript.new()
@@ -88,6 +103,8 @@ func _play(setup: Callable, body: Callable) -> String:
 		FarmCommands.guest = false
 		var out: Variant = body.call(gs, _guest_end.commands.state, _guest_end.commands.state.local_player_id)
 		problem = out if out is String else "The test stopped early."
+		# A body that returned early may have left the ends on separate clocks.
+		_clocks.clear()
 		if problem == "" and not _stopped.is_empty():
 			problem = "The guest dropped: %s" % [_stopped]
 	problem = _finish(problem)
@@ -135,18 +152,23 @@ func test_a_guest_s_zone_calibration_is_field_calibration_until_a_window() -> St
 			return "The guest's copy does not agree: %s" % [copy.field_calibrations]
 		var fresh_day: float = GameClock.elapsed_days
 		var window: float = float(Shuttle.next_window("phobos", fresh_day)["start"])
-		GameClock.elapsed_days = window
+		# The host's clock moves to the window; the guest's stays where it was.
+		_clocks.assign([window, fresh_day])
+		GameClock.elapsed_days = _clocks[0]
 		if _passes(gs, gid):
 			return "Still fresh on the host after a window started."
-		# Both ends read the one GameClock, so put it back to stand for the guest's own
-		# clock before the host's farm arrives: only the host's clock can make it stale.
-		_now += 1000000
-		_host_sync.tick(_now)
-		GameClock.elapsed_days = fresh_day
+		GameClock.elapsed_days = _clocks[1]
 		if not _passes(copy, gid):
-			return "Setup: on the old clock the guest's record must still be fresh."
-		if not _both(func() -> bool: return GameClock.elapsed_days >= window):
+			return "Setup: on its own clock the guest's record must still be fresh."
+		_now += 1000000
+		GameClock.elapsed_days = _clocks[0]
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return _clocks[1] >= window):
 			return "The host's clock did not reach the guest."
+		if _clocks[0] != window:
+			return "The host's clock moved: %s" % [_clocks]
+		GameClock.elapsed_days = _clocks[1]
+		_clocks.clear()
 		if _passes(copy, gid) or copy.field_calibrations != gs.field_calibrations:
 			return "The guest's record must be kept and be stale: %s" % [copy.field_calibrations]
 		return "" if QuestEngine.is_done(copy, WINDOW_QUEST) else "A done quest must stay done.")
@@ -257,9 +279,12 @@ func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
 		FarmCommands.guest = false
 		# The guest may take the wheel once the host has said who has it.
 		mine.tick(Time.get_ticks_msec())
-		_both(func() -> bool: return theirs._told_driver.has(rover))
+		if not _both(func() -> bool: return theirs._told_driver.has(rover)):
+			mine.free()
+			theirs.free()
+			return "Setup: the host never told the guest who has the wheel."
 		FarmCommands.guest = true
-		var to: Transform3D = gs.rover_transforms[rover].translated(Vector3(10.0, 0.0, 0.0))
+		var to: Transform3D = copy.rover_transforms[rover].translated(Vector3(10.0, 0.0, 0.0))
 		var may: bool = theirs.moves_here(rover, true)
 		theirs.moved(rover, to, 3.0, true)
 		FarmCommands.guest = false
