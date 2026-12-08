@@ -521,6 +521,7 @@ func _rebuild_rockfalls(shored: Array) -> void:
 		if fall is Dictionary:
 			fall["shored"] = str(fall["id"]) in shored
 			_draw_rockfall(fall)
+	_add_trail({"shored": shored})
 	_told_hub = ""
 
 

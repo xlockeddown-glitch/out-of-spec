@@ -328,3 +328,87 @@ func test_moon_scenes_draw_one_trail_on_re_entry() -> String:
 			if problem != "":
 				return problem
 	return ""
+
+
+func test_polar_footprints_come_from_the_builders() -> String:
+	var grid: PackedStringArray = ZoneTrails.grid_of(PolarDepth.ZONE, 0, {})
+	var blocks: Array[Rect2] = ZoneTrails.decor_footprints(PolarDepth.ZONE, 0, {}, grid)
+	if blocks[0].size != PolarLook.SPIRE_FOOTPRINT_M or blocks.back().size != CampProps.FOOTPRINT_M:
+		return "The trail's spire or camp footprint is not the builder's."
+	var root := Node3D.new()
+	var spire: Node3D = PolarLook.add_spire(root, Vector3.ZERO, 3.0)
+	var widest := 0.0
+	for node: Node in spire.find_children("*", "MeshInstance3D", true, false):
+		widest = maxf(widest, (node as MeshInstance3D).mesh.get_aabb().size.x)
+	root.free()
+	return "" if widest <= PolarLook.SPIRE_FOOTPRINT_M.x else "A spire is wider than its footprint."
+
+
+func test_no_moon_dash_reaches_a_sites_ring() -> String:
+	for moon: String in ZoneTrailsOpen.MOONS:
+		var hub: Node3D = _hub(moon)
+		var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
+		hub.free()
+		if (found["places"] as Array).size() != ZoneTrailsOpen.sites(moon).size():
+			return "%s: a site has no ring." % moon
+		for world_seed: int in SEEDS:
+			var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, moon, world_seed)
+			if marks.size() < 3:
+				return "%s seed %d: the rings left only %d dashes." % [moon, world_seed, marks.size()]
+			for mark: Dictionary in marks:
+				var quad: PackedVector2Array = _dash_corners(mark)
+				for place: Rect2 in found["places"]:
+					var ring := PackedVector2Array([place.position, Vector2(place.end.x, place.position.y),
+							place.end, Vector2(place.position.x, place.end.y)])
+					if not Geometry2D.intersect_polygons(quad, ring).is_empty():
+						return "%s seed %d: a dash reaches into a site's ring at %s." % [moon, world_seed, mark["at"]]
+	return ""
+
+
+## A circle by the way in keeps its own ground blocked; only the room kept round it is freed.
+func test_the_start_clearing_keeps_a_circle_blocked() -> String:
+	var way_in: Vector3 = ZoneTrailsOpen.entrance(Shuttle.PHOBOS)
+	var start := Vector2i(roundi(way_in.x / ZoneTrailsOpen.STEP_M), roundi(way_in.z / ZoneTrailsOpen.STEP_M))
+	var middle: Vector2 = Vector2(start + Vector2i(2, 0)) * ZoneTrailsOpen.STEP_M
+	var found := {"blocks": [] as Array[Rect2], "circles": [Vector3(middle.x, middle.y, 0.3)] as Array[Vector3], "flats": []}
+	var blocked: Dictionary = ZoneTrailsOpen.blocked_cells(found)
+	var beside: Vector2i = start + Vector2i(2, 2)
+	if not blocked.has(beside) or not blocked.has(start + Vector2i(2, 0)):
+		return "Precondition: the circle does not block its cells."
+	ZoneTrailsOpen._clear_start(blocked, found, start)
+	if not blocked.has(start + Vector2i(2, 0)) or not blocked.has(start + Vector2i(3, 0)):
+		return "The start clearing freed the circle itself."
+	if blocked.has(beside):
+		return "The start clearing kept the room round the circle."
+	return ""
+
+
+## The dash's four corners on the ground, from the transform it is drawn with (not dash_rect).
+func _dash_corners(mark: Dictionary) -> PackedVector2Array:
+	var list: Array[Dictionary] = [mark]
+	var drawn: Transform3D = ZoneTrail.transforms(list)[0]
+	var out := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		out.append(_flat(drawn * Vector3(corner.x, 0.0, corner.y)))
+	return out
+
+
+## Three walls and a narrow way out: the room kept round them would shut a one-cell start in.
+func test_the_start_clearing_is_more_than_one_cell() -> String:
+	var way_in: Vector3 = ZoneTrailsOpen.entrance(Shuttle.PHOBOS)
+	var at := Vector2(way_in.x, way_in.z)
+	var blocks: Array[Rect2] = []
+	for wall: Rect2 in [Rect2(-1.0, -1.0, 2.0, 0.2), Rect2(-1.0, -1.0, 0.2, 2.0), Rect2(0.8, -1.0, 0.2, 2.0),
+			Rect2(-1.0, 0.8, 0.4, 0.2), Rect2(0.6, 0.8, 0.4, 0.2)]:
+		blocks.append(Rect2(wall.position + at, wall.size))
+	var found := {"blocks": blocks, "circles": [] as Array[Vector3], "flats": []}
+	var routes: Dictionary = ZoneTrailsOpen.routes(found, Shuttle.PHOBOS)
+	if routes.size() != ZoneTrailsOpen.sites(Shuttle.PHOBOS).size():
+		return "The walker is shut in at the way in (%d routes)." % routes.size()
+	for route: Array in routes.values():
+		for index: int in route.size() - 1:
+			for step: int in 21:
+				var point: Vector3 = (route[index] as Vector3).lerp(route[index + 1], step / 20.0)
+				if blocks.any(func(block: Rect2) -> bool: return block.has_point(_flat(point))):
+					return "A route walks through a thing by the way in."
+	return ""

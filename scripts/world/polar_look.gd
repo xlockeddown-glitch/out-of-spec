@@ -48,6 +48,12 @@ static func add_ice_layers(parent: Node3D, at: Vector3, size: Vector2, height: f
 	return stack
 
 
+## A spire's snow base, and the floor footprint it takes (the base and a margin), which the trail
+## (ZoneTrails) routes round [PLACEHOLDER].
+const SPIRE_BASE_RADIUS_M := 0.7
+const SPIRE_FOOTPRINT_M := Vector2(SPIRE_BASE_RADIUS_M * 2.0 + 0.2, SPIRE_BASE_RADIUS_M * 2.0 + 0.2)
+
+
 ## A tall ice spire: a pale cone on a wider base, a little light-blue at the tip. Visual only.
 static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0) -> Node3D:
 	var spire := Node3D.new()
@@ -60,7 +66,7 @@ static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0)
 	cone.bottom_radius = 0.55 + float(h % 4) * 0.08
 	cone.height = height
 	spire.add_child(TunnelLook.part(cone, Vector3(0.0, height * 0.5, 0.0), ice_mat(ICE_WHITE, 0.9), Vector3(0.0, float(h % 90), 0.0)))
-	spire.add_child(TunnelLook.part(TunnelLook.cylinder(0.7, 0.12), Vector3(0.0, 0.06, 0.0), ice_mat(SNOW_WHITE, 0.95, 0.5)))
+	spire.add_child(TunnelLook.part(TunnelLook.cylinder(SPIRE_BASE_RADIUS_M, 0.12), Vector3(0.0, 0.06, 0.0), ice_mat(SNOW_WHITE, 0.95, 0.5)))
 	return spire
 
 

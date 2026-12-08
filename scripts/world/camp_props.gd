@@ -12,6 +12,8 @@ const EMBER := Color(0.95, 0.55, 0.2)
 ## The heater's glow [PLACEHOLDER].
 const LIGHT_RANGE_M: float = 5.0
 const LIGHT_ENERGY: float = 0.9
+## The floor footprint of the tent's ground, which the trail (ZoneTrails) routes round [PLACEHOLDER].
+const FOOTPRINT_M := Vector2(3.0, 3.0)
 
 var _zone: String = ""
 var _camp: Node3D

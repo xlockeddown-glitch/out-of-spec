@@ -27,6 +27,9 @@ const SITE_BLOCK_M := 2.0
 const CAMP_SIZE := Vector2(4.0, 3.0)
 ## How far from a site its route may end.
 const NEAR_SITE_M := 4.0
+## Round the way in, only a thing itself blocks the route (with half a routing step round it, so no
+## step crosses even a thin one), not the BODY_M kept round it elsewhere.
+const START_CLEAR_M := 2.0
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
 
@@ -53,7 +56,8 @@ static func sites(moon: String) -> Dictionary:
 
 
 ## What the built hub `root` stands on its deck: { "blocks": Array[Rect2], "circles": Array[Vector3]
-## (x, z, radius), "flats": Array[Dictionary] { "rect", "radius" (0 for a box), "top" } }.
+## (x, z, radius), "flats": Array[Dictionary] { "rect", "radius" (0 for a box), "top" }, "places":
+## Array[Rect2] (each site's block and the BODY_M ring round it, whose props are not read) }.
 static func survey(root: Node3D, moon: String) -> Dictionary:
 	var blocks: Array[Rect2] = []
 	var circles: Array[Vector3] = []
@@ -94,7 +98,7 @@ static func survey(root: Node3D, moon: String) -> Dictionary:
 			flats.append({ "rect": rect, "radius": _round_radius(mesh_node.mesh, to_root), "top": box.end.y })
 		else:
 			blocks.append(rect)
-	return { "blocks": blocks, "circles": circles, "flats": flats }
+	return { "blocks": blocks, "circles": circles, "flats": flats, "places": places }
 
 
 ## The world radius of an upright, evenly scaled disc; 0 (a box footprint) for anything else.
@@ -153,6 +157,24 @@ static func blocked_cells(found: Dictionary) -> Dictionary:
 				if (Vector2(x, y) * STEP_M).distance_to(middle) <= radius:
 					out[Vector2i(x, y)] = true
 	return out
+
+
+## Frees every cell within START_CLEAR_M of `start` that is only in the room kept round something,
+## not on the thing itself or half a step from it, so a thing standing near the way in cannot shut the walker in.
+static func _clear_start(blocked: Dictionary, found: Dictionary, start: Vector2i) -> void:
+	var reach: int = ceili(START_CLEAR_M / STEP_M)
+	for y: int in range(-reach, reach + 1):
+		for x: int in range(-reach, reach + 1):
+			var cell: Vector2i = start + Vector2i(x, y)
+			var at: Vector2 = Vector2(cell) * STEP_M
+			if Vector2(x, y).length() * STEP_M > START_CLEAR_M:
+				continue
+			if (found["blocks"] as Array).any(func(block: Rect2) -> bool: return block.grow(STEP_M * 0.5 + 0.01).has_point(at)):
+				continue
+			if (found["circles"] as Array).any(func(circle: Vector3) -> bool: return at.distance_to(Vector2(circle.x, circle.y)) <= circle.z + STEP_M * 0.5):
+				continue
+			blocked.erase(cell)
+	blocked.erase(start)
 
 
 static func _free(blocked: Dictionary, cell: Vector2i, limit: int) -> bool:
@@ -220,7 +242,7 @@ static func routes(found: Dictionary, moon: String) -> Dictionary:
 	var blocked: Dictionary = blocked_cells(found)
 	var way_in: Vector3 = entrance(moon)
 	var start: Vector2i = _cell(Vector2(way_in.x, way_in.z))
-	blocked.erase(start)
+	_clear_start(blocked, found, start)
 	var parents: Dictionary = _tree(blocked, start, floori(half_of(moon) / STEP_M))
 	var out: Dictionary = {}
 	for site: String in sites(moon):
@@ -249,8 +271,22 @@ static func markers(found: Dictionary, moon: String, world_seed: int) -> Array[D
 	for prop: Dictionary in ZoneScatter.zone_props(moon, 0, world_seed, 0):
 		scatter.append(ZoneScatter.world_position(prop, ZoneScatter.MOON_GRID_SIZE))
 	var none: Array[Vector3] = []
-	return ZoneTrail.plan(routes(found, moon).values(), ZoneDepth.stream(world_seed, moon, 0, 0), none,
-			ZoneTrail.CLEAR_M, scatter)
+	var dashes: Array[Dictionary] = ZoneTrail.plan(routes(found, moon).values(),
+			ZoneDepth.stream(world_seed, moon, 0, 0), none, ZoneTrail.CLEAR_M, scatter)
+	var places: Array = found.get("places", [])
+	return dashes.filter(func(dash: Dictionary) -> bool:
+		var box: Rect2 = dash_rect(dash)
+		return not places.any(func(place: Rect2) -> bool: return place.intersects(box)))
+
+
+## The ground a dash covers (the box round it, turned as it lies).
+static func dash_rect(dash: Dictionary) -> Rect2:
+	var at: Vector3 = dash["at"]
+	var yaw: float = dash["yaw"]
+	var length: float = dash["length"]
+	var width: float = dash["width"]
+	var size := Vector2(absf(cos(yaw)) * length + absf(sin(yaw)) * width, absf(sin(yaw)) * length + absf(cos(yaw)) * width)
+	return Rect2(Vector2(at.x, at.z) - size * 0.5, size)
 
 
 ## Draws the trail under the hub `root`, after its props are built; null for any other moon.
