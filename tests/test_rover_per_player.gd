@@ -308,8 +308,8 @@ func test_farm_scene_spawns_every_known_players_rover_and_gates_pads() -> String
 
 
 func test_protocol_and_save_registration() -> String:
-	if SessionScript.PROTOCOL != 107:
-		return "Expected CoopSession.PROTOCOL == 107, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 108:
+		return "Expected CoopSession.PROTOCOL == 108, got %d." % SessionScript.PROTOCOL
 	if SaveGame.VERSION != 1:
 		return "SaveGame.VERSION must stay 1 (rover_owners is in SAVED_LATER)."
 	if not "rover_owners" in GameStateScript.SAVED_LATER:

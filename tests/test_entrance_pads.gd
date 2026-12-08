@@ -44,14 +44,12 @@ func test_listed_zones_are_real() -> String:
 
 
 ## Small scatter and big clutter keep SurfaceScatter.ENTRANCE_CLEAR_M from every
-## zone pad. Every road lamp stands off each pad's 4 by 4 m footprint and keeps the
-## pad's own reach, GameState.TUNNEL_PAD_REACH_M, except that Valles' short branch
-## lights its own pad's corners (slice 205).
+## zone pad. Every road lamp stands off each pad's 4 by 4 m footprint and outside
+## the pad's own reach, GameState.TUNNEL_PAD_REACH_M.
 func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
 	var pads: Array[Vector2] = []
 	for pad_at: Vector3 in PADS.values():
 		pads.append(Vector2(pad_at.x, pad_at.z))
-	var valles := Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
 	var checked: int = 0
 	for id: StringName in RoadLamps.lamp_ids():
 		for lamp: Vector2 in RoadLamps.spots(id):
@@ -60,9 +58,7 @@ func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
 				var off: Vector2 = (lamp - pad).abs()
 				if maxf(off.x, off.y) <= BiomeData.PAD_HALF_M:
 					return "A %s lamp at %s stands on the pad at %s" % [id, lamp, pad]
-				if pad == valles and id == &"valles_marineris":
-					continue
-				if lamp.distance_to(pad) < GameState.TUNNEL_PAD_REACH_M:
+				if lamp.distance_to(pad) <= GameState.TUNNEL_PAD_REACH_M:
 					return "A %s lamp at %s is within reach of the pad at %s" % [id, lamp, pad]
 	if checked == 0:
 		return "No road lamps to check"

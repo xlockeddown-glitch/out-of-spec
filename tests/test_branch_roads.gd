@@ -138,7 +138,7 @@ func test_each_branch_can_be_driven_along_its_own_lane() -> String:
 
 
 func test_the_near_pad_lamps_stand_outside_the_pads_use_reach() -> String:
-	for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves"]:
+	for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves", &"valles_marineris"]:
 		for at: Vector2 in RoadLamps.spots(zone):
 			if at.distance_to(BiomeData.zone_pad(zone)) <= GameState.TUNNEL_PAD_REACH_M:
 				return "%s: the lamp at %s is within the pad's use reach" % [zone, at]

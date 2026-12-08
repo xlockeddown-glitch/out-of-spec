@@ -3846,3 +3846,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - `data/biomes.json` now places all six pad zones at their `GameState` pads: Ice Caves (-12, -76) in the Frost Flats; Valles (76, 16), Olympus (52, 76) and Polar Caps (-76, 28) in the Badlands row, where `BiomeData.biome_at` puts them.
 - Co-op PROTOCOL 107: each machine builds small scatter clear of placed ways in, so the layout differs from 106 on some seeds (of the pinned four, 0 and 424242 moved; 7 and 99 did not). Dressing also avoids ways in, but no listed dressing moved; big clutter already kept off these pads. Save data is unchanged.
+
+## 2026-12-07: Valles pad lamps (slice 233)
+
+- Valles' pad corner lamps stand outside the pad's use reach (`GameState.TUNNEL_PAD_REACH_M`), as the Aquifer's and Mine's do: (80.5, 11.5) and (80.5, 20.5). The north-west corner stays unlit, so the fork signpost keeps its one legal spot.
+- Co-op PROTOCOL 108: scatter keeps clear of lamps, so small and big props near the pad differ from 107 on some seeds.
