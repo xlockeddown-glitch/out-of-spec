@@ -23,6 +23,7 @@ var _clocks: Array[float] = []
 func _both(done: Callable) -> bool:
 	var deadline: int = Time.get_ticks_msec() + 3000
 	var held: bool = FarmCommands.guest
+	var day: float = GameClock.elapsed_days
 	var ok: bool = false
 	while not ok and Time.get_ticks_msec() < deadline:
 		FarmCommands.guest = false
@@ -32,6 +33,8 @@ func _both(done: Callable) -> bool:
 		ok = done.call()
 		OS.delay_msec(1)
 	FarmCommands.guest = held
+	if not _clocks.is_empty():
+		GameClock.elapsed_days = day
 	return ok
 
 

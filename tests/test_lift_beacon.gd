@@ -291,6 +291,7 @@ func test_moon_depths_without_a_lift_have_no_beacon() -> String:
 
 ## The moon lift depth's beacon, and the seeded slope of the same built cave.
 func _moon_build() -> Dictionary:
+	var held_depth: int = MoonCave.local_depth
 	MoonCave.local_depth = MoonDepth.LIFT_DEPTH
 	var scene := _scene(MoonCave.SCENE_PATH, MoonDepth.ZONE, MoonDepth.LIFT_DEPTH, GameState.world_seed) as MoonCave
 	var beacon := _beacon_under(scene._cave)
@@ -300,6 +301,7 @@ func _moon_build() -> Dictionary:
 		"slope": slope.position if slope != null else Vector3.INF,
 	}
 	_free(scene)
+	MoonCave.local_depth = held_depth
 	return out
 
 
