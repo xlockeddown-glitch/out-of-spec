@@ -293,3 +293,75 @@ func test_helper_tilts_dashes_to_a_slope() -> String:
 	if absf(side.basis.x.normalized().y) > 0.01 or absf(side.basis.z.normalized().y) < 0.1:
 		return "A dash does not tilt across a north-south slope."
 	return ""
+
+
+func test_helper_indexes_nothing_without_a_clearance() -> String:
+	var points: Array[Vector3] = [Vector3(6.0, 0.0, 0.0)]
+	for size: float in [0.0, -1.0]:
+		if not ZoneTrail._index(points, size).is_empty():
+			return "A clearance of %.1f indexed points." % size
+		if ZoneTrail._near({Vector2i.ZERO: points}, size, Vector2.ZERO, size):
+			return "A clearance of %.1f found a point near." % size
+		if ZoneTrail.plan(_straight(), 5, points, size) != ZoneTrail.plan(_straight(), 5):
+			return "A clearance of %.1f dropped dashes." % size
+	return ""
+
+
+func _in_room(routes: Array, grid: PackedStringArray, room: Rect2i) -> bool:
+	return routes.any(func(route: Array) -> bool:
+		return route.any(func(at: Vector3) -> bool: return room.has_point(ZoneTrails.cell_at(grid, at))))
+
+
+func test_no_trail_enters_a_rockfall_room_until_it_is_shored() -> String:
+	for world_seed: int in SEEDS:
+		for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
+			var data: Dictionary = ZoneTrails.layout_of(MineDepth.ZONE, depth, world_seed, 1)
+			var grid: PackedStringArray = data["grid"]
+			for fall: Dictionary in data["rockfalls"]:
+				var room: Rect2i = data["rooms"][fall["room"]]
+				var where := "mine depth %d seed %d room %d" % [depth, world_seed, fall["room"]]
+				if _in_room(ZoneTrails.routes(MineDepth.ZONE, depth, world_seed, 1), grid, room):
+					return "%s: a trail enters the sealed room." % where
+				for mark: Dictionary in ZoneTrails.markers(MineDepth.ZONE, depth, world_seed, 1):
+					if room.has_point(ZoneTrails.cell_at(grid, mark["at"])):
+						return "%s: a dash lies in the sealed room." % where
+				if not _in_room(ZoneTrails.routes(MineDepth.ZONE, depth, world_seed, 1, {"shored": [fall["id"]]}), grid, room):
+					return "%s: no trail into the shored room." % where
+	return ""
+
+
+func test_trail_follows_drained_pools() -> String:
+	var changed := 0
+	for world_seed: int in SEEDS:
+		for depth: int in range(1, AquiferDepth.MAX_DEPTH + 1):
+			var drained: Array = []
+			for plain: String in AquiferDepth.POOL_IDS:
+				drained.append(AquiferDepth.storage_id(depth, plain))
+			var state := {"drained": drained}
+			var wet: Dictionary = ZoneTrails.layout_of(AquiferDepth.ZONE, depth, world_seed, 1)
+			var dry: Dictionary = ZoneTrails.layout_of(AquiferDepth.ZONE, depth, world_seed, 1, state)
+			if dry["grid"] != AquiferDepth.layout(world_seed, depth, 1, drained)["grid"]:
+				return "Aquifer depth %d seed %d: the trail is not planned on the drained layout." % [depth, world_seed]
+			if wet["grid"] != dry["grid"] and ZoneTrails.routes(AquiferDepth.ZONE, depth, world_seed, 1) != ZoneTrails.routes(AquiferDepth.ZONE, depth, world_seed, 1, state):
+				changed += 1
+	return "" if changed > 0 else "Draining the pools never changed a route."
+
+
+## The scene builds from the synced record, and redraws (one trail) when it changes in place.
+func test_scene_state_comes_from_the_synced_records() -> String:
+	var held: Dictionary = GameState.rooms_shored.duplicate(true)
+	var data: Dictionary = ZoneTrails.layout_of(MineDepth.ZONE, 1, 7, 1)
+	var id: String = data["rockfalls"][0]["id"]
+	GameState.rooms_shored = {MineDepth.ZONE: {"day": 1, "ids": [MineDepth.storage_id(1, id)]}}
+	var state: Dictionary = ZoneTrails.state_today(MineDepth.ZONE, 1, 1)
+	var expected: Array = MineDepth.shored_today(GameState.rooms_shored, 1, 1)
+	GameState.rooms_shored = held
+	if expected != [id] or state != {"shored": [id]}:
+		return "The trail's state does not come from rooms_shored: %s." % [state]
+	var root := Node3D.new()
+	ZoneTrails.add(root, MineDepth.ZONE, 1, 7, 1)
+	var node: MultiMeshInstance3D = ZoneTrails.add(root, MineDepth.ZONE, 1, 7, 1, state)
+	var ok: bool = root.get_child_count() == 1 and node.name == &"ZoneTrail" \
+			and node.multimesh.instance_count == ZoneTrails.markers(MineDepth.ZONE, 1, 7, 1, state).size()
+	root.free()
+	return "" if ok else "A redraw did not replace the trail."

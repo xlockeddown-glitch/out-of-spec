@@ -209,8 +209,14 @@ func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_zone_id(), _built_depth, GameState.world_seed, _built_day, layout_data)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(_rover.get_parent(), list)
-	# The faint wayfinding trail (slice 210): from the seed and the zone's grid only, no collision.
-	ZoneTrails.add(_rover.get_parent(), _zone_id(), _built_depth, GameState.world_seed, _built_day)
+	_add_trail()
+
+
+## The faint wayfinding trail (slice 210): from the seed, the zone's grid and what is open today, no
+## collision. Drawn again when a rockfall is shored or loose basalt cleared in place.
+func _add_trail() -> void:
+	ZoneTrails.add(_rover.get_parent(), _zone_id(), _built_depth, GameState.world_seed, _built_day,
+			ZoneTrails.state_today(_zone_id(), _built_depth, _built_day))
 
 
 ## The zone this scene shows (ZoneDepth.ZONE): the Flooded Aquifer's scene says its own.
@@ -744,6 +750,7 @@ func _rebuild_basalt(cleared: bool) -> void:
 	var rock: TunnelRock = get_node_or_null("WorldView/WorldViewport/World/Rock") as TunnelRock
 	if rock != null:
 		rock.rebuild_from_layout()
+	_add_trail()
 	_told_hub = ""
 
 
