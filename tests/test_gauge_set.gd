@@ -214,6 +214,11 @@ func test_a_guest_is_told_the_set_and_cant_make_one() -> String:
 	var cells: Array[Vector2i] = _block_cells()
 	var problems: PackedStringArray = []
 	host.set_world_seed(SEED)
+	# An empty scan would abort on cells[0] and leave the autoload pinned.
+	if cells.is_empty():
+		commands.free()
+		host.free()
+		return "The scan found no block to dig."
 	var saved: Array = _pin(SEED)
 	# A guest digs a block's cell: the host's set grows.
 	commands.execute("player_2", &"dig", [Vector3i(cells[0].x, 0, cells[0].y)])
