@@ -8,12 +8,14 @@ const GRIP_COLOUR := Color(0.21, 0.78, 0.76)
 const SAMPLE_COLOUR := Color(0.95, 0.66, 0.23)
 const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 
+## A hold's rock. Its yaw follows the hold's x, so the beacon offsets below must fit every yaw.
+const ROCK_SIZE := Vector3(3.8, 1.4, 3.1)  # [PLACEHOLDER]
 ## Lift beacon on the tether station's rock, relative to the last hold: off the station box
 ## (x -1.8, 1 m wide) and the rock's top (y -0.3, a 1.4 m rock centred 1 m below the hold), so it
 ## stands on the rock rather than in it. Seeded by the hold only, so host and guest match.
-const BEACON_OFFSET := Vector3(-1.2, -0.3, 1.0)  # [PLACEHOLDER]
+const BEACON_OFFSET := Vector3(-0.8, -0.3, 0.95)  # [PLACEHOLDER]
 ## The way-up beacon, from the first hold: on the rock top, clear of the hatch (z within 0.7) and grip.
-const WAY_UP_OFFSET := Vector3(0.9, -0.3, 1.05)  # [PLACEHOLDER]
+const WAY_UP_OFFSET := Vector3(0.0, -0.3, 1.0)  # [PLACEHOLDER]
 
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
@@ -124,7 +126,7 @@ func _build_claim(from_deeper: bool) -> void:
 	var last: int = drift.holds.size() - 1
 	for index: int in drift.holds.size():
 		var at: Vector3 = drift.holds[index]
-		var rock: Node3D = _part("Rock", at + Vector3.DOWN, Vector3(3.8, 1.4, 3.1), BeltHub.DECK_ROCK)
+		var rock: Node3D = _part("Rock", at + Vector3.DOWN, ROCK_SIZE, BeltHub.DECK_ROCK)
 		rock.rotation.y = at.x * 0.3
 		_claim.add_child(rock)
 		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))

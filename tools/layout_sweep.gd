@@ -69,10 +69,12 @@ func _wayfinding(seeds: Array[int]) -> void:
 	var problems: Array[String] = []
 	problems.append_array(audit.call("pad_problems", pads, roads))
 	problems.append_array(audit.call("unbuilt_pads", pads, farm["built"]))
+	problems.append_array(audit.call("uncalled_builders", FileAccess.get_file_as_string("res://scripts/main_farm.gd")))
 	problems.append_array(audit.call("sign_problems", roads, posts))
 	posts.free()
 	var beacons: Dictionary = audit.call("beacon_audit")
 	problems.append_array(beacons["problems"])
+	problems.append_array(audit.call("walker_beacon_problems", seeds))
 	for world_seed: int in seeds:
 		problems.append_array(audit.call("seed_road_problems", world_seed, farm["fixed"], roads))
 		for day: int in DAYS:

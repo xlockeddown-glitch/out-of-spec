@@ -3,8 +3,10 @@ extends RefCounted
 ## Visual exit landmark for the floors below the hub.
 
 const MODEL_PATH := "res://assets/voxels/way_up_beacon_post.glb"
+const VOXEL_M := 0.1
 const EMISSION_ENERGY := 2.8  # [PLACEHOLDER]
 const PAD_OFFSET := Vector3(1.15, 0.04, 1.0)  # [PLACEHOLDER] Off centre, on top of the slab.
+const HATCH_OFFSET := Vector3(1.32, 0.0, 1.0)  # [PLACEHOLDER] On the deck, just off a 2 m hatch rim.
 
 
 static func wanted(depth: int) -> bool:
@@ -31,7 +33,8 @@ static func make() -> Node3D:
 	if ResourceLoader.exists(MODEL_PATH, "PackedScene"):
 		var packed := load(MODEL_PATH) as PackedScene
 		if packed != null and packed.can_instantiate():
-			var model := packed.instantiate()
+			var model := packed.instantiate() as Node3D
+			model.scale = Vector3.ONE * VOXEL_M  # the model is built in voxels
 			var lamp := model.find_child("emit_light", true, false) as MeshInstance3D
 			if lamp != null and lamp.mesh != null:
 				var material := lamp.get_active_material(0) as StandardMaterial3D

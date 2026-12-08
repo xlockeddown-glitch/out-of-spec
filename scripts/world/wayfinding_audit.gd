@@ -101,15 +101,26 @@ static func sign_problems(lines: Dictionary[StringName, Array], posts: Node) -> 
 static func farm_context() -> Dictionary:
 	var farm: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
-	var fixed: Dictionary[Vector2i, String] = LayoutSweep._fixed_obstacles(world)
 	for builder: StringName in PAD_BUILDERS:
 		farm.call(builder)
+	var fixed: Dictionary[Vector2i, String] = LayoutSweep._fixed_obstacles(world)
 	var built: Array[Vector2] = []
 	for node: Node in world.get_children():
 		if node is ParkingPad:
 			built.append(Vector2((node as Node3D).position.x, (node as Node3D).position.z))
 	farm.free()
 	return {"fixed": fixed, "built": built}
+
+
+## The audit calls PAD_BUILDERS itself, so check that main_farm._ready (whose source is
+## `source`) still calls each one, unconditionally.
+static func uncalled_builders(source: String) -> Array[String]:
+	var body: String = source.replace("\r", "").get_slice("\nfunc _ready(", 1).get_slice("\nfunc ", 0)
+	var out: Array[String] = []
+	for builder: StringName in PAD_BUILDERS:
+		if not body.contains("\n\t%s()\n" % builder):
+			out.append("main_farm._ready does not call %s" % builder)
+	return out
 
 
 ## Zone pads (not biome markers) that the farm builds no ParkingPad at.
@@ -126,7 +137,7 @@ static func unbuilt_pads(spots: Dictionary[String, Vector2], built: Array[Vector
 
 ## The seeded part of (1) and (2): from the farm along road cells and level ground, every
 ## road's end is still reached past this seed's big props, and no prop overlaps a sign's board.
-static func seed_road_problems(world_seed: int, fixed: Dictionary[Vector2i, String], lines: Dictionary[StringName, Array]) -> Array[String]:
+static func seed_road_problems(world_seed: int, fixed: Dictionary[Vector2i, String], lines: Dictionary[StringName, Array], signs: Array = ExitSignposts.signs()) -> Array[String]:
 	var obstacles: Dictionary[Vector2i, String] = fixed.duplicate()
 	var placed: Array[Dictionary] = BigScatter.props(world_seed)
 	for prop: Dictionary in placed:
@@ -150,7 +161,7 @@ static func seed_road_problems(world_seed: int, fixed: Dictionary[Vector2i, Stri
 	for id: StringName in lines:
 		if not LayoutSweep._has_approach(seen, lines[id].back()):
 			out.append("seed %d: no route along the roads to the end of %s" % [world_seed, id])
-	for entry: Dictionary in ExitSignposts.signs():
+	for entry: Dictionary in signs:
 		for prop: Dictionary in placed:
 			var half := Vector2((prop["size"] as Vector3).x, (prop["size"] as Vector3).z) * 0.5
 			var gap: float = (((entry["at"] as Vector2) - (prop["at"] as Vector2)).abs() - half).max(Vector2.ZERO).length()
@@ -183,11 +194,24 @@ static func walker_scene(zone: String) -> String:
 ## What a built depth (or hub) scene lacks.
 static func scene_problems(label: String, scene: Node, depth: int, lift: bool) -> Array[String]:
 	var out: Array[String] = []
-	if depth >= 1 and scene.find_child("WayUpBeacon", true, false) == null:
+	if depth >= 1 and not _shown(scene, "WayUpBeacon"):
 		out.append("%s has no way-up beacon" % label)
-	if (lift or scene.find_child("Lift", true, false) != null) and scene.find_child("LiftBeacon", true, false) == null:
+	if (lift or scene.find_child("Lift", true, false) != null) and not _shown(scene, "LiftBeacon"):
 		out.append("%s has a lift and no lift beacon" % label)
 	return out
+
+
+## True if `scene` has a node of this name that is not hidden. (A scene outside the tree,
+## as in the negative controls, is judged by the nodes' own `visible`.)
+static func _shown(scene: Node, node_name: String) -> bool:
+	var node: Node = scene.find_child(node_name, true, false)
+	if node == null:
+		return false
+	while node != null and node != scene:
+		if node is Node3D and not (node as Node3D).visible:
+			return false
+		node = node.get_parent()
+	return true
 
 
 ## (3): builds the real scene of every depth of every zone (and each rover zone's hub, for
@@ -220,6 +244,8 @@ static func beacon_audit() -> Dictionary:
 			if walker != "":
 				GameState.shuttle_trips[me] = {"moon": zone, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true}
 			var scene: Node = (load(path) as PackedScene).instantiate()
+			var pad: Node3D = scene.find_child("ExitPad", true, false) as Node3D
+			var authored: Vector3 = pad.position if pad != null else Vector3.INF
 			root.add_child(scene)
 			var lift: bool = QuestEngine.has_repairable_lift(zone, depth)
 			problems.append_array(scene_problems("%s depth %d" % [zone, depth], scene, depth, lift))
@@ -230,6 +256,11 @@ static func beacon_audit() -> Dictionary:
 					var beacon: Node3D = scene.find_child(beacon_name, true, false) as Node3D
 					if beacon != null:
 						spots.append([zone, depth, beacon_name, beacon.global_position])
+						# `spots` are reused for every seed, so they must not move with the layout.
+						var fixed_at: Vector3 = authored + WayUpBeacon.PAD_OFFSET if beacon_name == "WayUpBeacon" \
+								else ZoneDepth.lift_position(depth) + LiftBeacon.LIFT_OFFSET
+						if not beacon.global_position.is_equal_approx(fixed_at):
+							problems.append("%s depth %d: the %s moved to %s, so check it per seed" % [zone, depth, beacon_name, beacon.global_position])
 			root.remove_child(scene)
 			scene.free()
 	_release(held)
@@ -249,8 +280,107 @@ static func seed_beacon_problems(world_seed: int, day: int, spots: Array[Array])
 	return out
 
 
+## The seeded part of (3) for the walker depths: builds each one once, then lays it out
+## again for every seed and checks where its beacons really stand.
+static func walker_beacon_problems(seeds: Array[int]) -> Array[String]:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var held: Dictionary = _hold()
+	var out: Array[String] = []
+	var me: String = GameState.local_player_id if GameState.local_player_id != "" else GameState.HOST_PLAYER_ID
+	GameState.local_player_id = me
+	for id: StringName in ZoneData.ids():
+		var zone := String(id)
+		if walker_scene(zone) == "":
+			continue
+		for depth: int in range(1, depth_count(id) + 1):
+			var scene: Node = build_walker_depth(zone, depth)
+			root.add_child(scene)
+			for world_seed: int in seeds:
+				GameState.world_seed = world_seed
+				rebuild_walker_depth(scene)
+				for problem: String in placement_problems(scene):
+					out.append("seed %d: %s depth %d: %s" % [world_seed, zone, depth, problem])
+				if not out.is_empty():
+					break
+			root.remove_child(scene)
+			scene.free()
+	_release(held)
+	return out
+
+
+## A walker depth's scene, not yet in the tree, with the state it reads set.
+static func build_walker_depth(zone: String, depth: int) -> Node:
+	MoonCave.local_depth = depth
+	BeltClaim.local_depth = depth
+	GameState.player_places[GameState.local_player_id] = [zone, depth]
+	GameState.shuttle_trips[GameState.local_player_id] = {"moon": zone, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true}
+	return (load(walker_scene(zone)) as PackedScene).instantiate()
+
+
+## Lays a walker depth out again in place, as the game does on a new day or depth.
+static func rebuild_walker_depth(scene: Node) -> void:
+	if scene is MoonCave:
+		(scene as MoonCave)._build_depth()
+	elif scene is BeltClaim:
+		(scene as BeltClaim)._build_claim(false)
+	else:
+		scene.call(&"_build_deck", GameClock.get_day_index())
+
+
+## Each beacon of a built walker depth has floor under all four corners of its foot (deck
+## cell, cave floor inside the walls, or a rock's top) and runs into no other mesh.
+static func placement_problems(scene: Node) -> Array[String]:
+	var out: Array[String] = []
+	var meshes: Array[Node] = scene.find_children("*", "MeshInstance3D", true, false)
+	for beacon: Node in scene.find_children("*Beacon*", "Node3D", true, false):
+		if beacon is MeshInstance3D:
+			continue
+		var box := AABB()
+		var own: Array[Node] = beacon.find_children("*", "MeshInstance3D", true, false)
+		for part: MeshInstance3D in own:
+			var part_box: AABB = part.global_transform * part.get_aabb()
+			box = part_box if box.size == Vector3.ZERO else box.merge(part_box)
+		var base: Vector3 = (beacon as Node3D).global_position
+		# The post's foot: the lamp above may overhang.
+		var half: float = (LiftBeacon.POST_SIZE.x if str(beacon.name) == "LiftBeacon" else minf(box.size.x, box.size.z)) * 0.5
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+			if not _floor_under(scene, base + Vector3(corner.x, 0.0, corner.y) * half):
+				out.append("the %s at %s has no floor under it" % [beacon.name, base])
+				break
+		var inner: AABB = box.grow(-0.02)
+		for mesh: MeshInstance3D in meshes:
+			if own.has(mesh) or not mesh.is_visible_in_tree() or mesh.mesh == null:
+				continue
+			var other: AABB = mesh.global_transform * mesh.get_aabb()
+			# What it stands on is not in its way.
+			if other.end.y > base.y + 0.02 and inner.intersects(other):
+				out.append("the %s at %s runs into %s at %s" % [beacon.name, base, mesh.get_parent().name, mesh.global_position])
+	return out
+
+
+static func _floor_under(scene: Node, at: Vector3) -> bool:
+	if scene is MoonCave:
+		# The walls are 1 m thick, centred on the floor's edges.
+		return absf(at.x) < MoonCave.HALF_X - 0.5 and absf(at.z) < MoonCave.HALF_Z - 0.5 and absf(at.y) < 0.1
+	if scene is BeltClaim:
+		for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			var size: Vector3 = mesh.get_aabb().size
+			if not size.is_equal_approx(BeltClaim.ROCK_SIZE):
+				continue
+			var local: Vector3 = mesh.global_transform.affine_inverse() * at
+			if absf(local.x) <= size.x * 0.5 and absf(local.z) <= size.z * 0.5 and absf(local.y - size.y * 0.5) < 0.05:
+				return true
+		return false
+	var grid: PackedStringArray = scene.get(&"layout_data")["grid"]
+	var cell_m: float = PhobosDepth.CELL_M if scene is PhobosDeep else DeimosDepth.CELL_M
+	var cell := Vector2i(roundi(at.x / cell_m + (grid[0].length() - 1) * 0.5), roundi(at.z / cell_m + (grid.size() - 1) * 0.5))
+	return cell.y >= 0 and cell.y < grid.size() and cell.x >= 0 and cell.x < grid[cell.y].length() \
+			and grid[cell.y][cell.x] == "." and absf(at.y) < 0.1
+
+
 static func _hold() -> Dictionary:
 	return {
+		"seed": GameState.world_seed,
 		"zone": GameState.rover_zone, "depth": GameState.rover_depth, "lent": GameState.rover_lent,
 		"local": GameState.local_player_id, "places": GameState.player_places.duplicate(true),
 		"trips": GameState.shuttle_trips.duplicate(true), "belt": BeltClaim.local_depth,
@@ -260,6 +390,7 @@ static func _hold() -> Dictionary:
 
 
 static func _release(held: Dictionary) -> void:
+	GameState.world_seed = held["seed"]
 	GameState.rover_zone = held["zone"]
 	GameState.rover_depth = held["depth"]
 	GameState.rover_lent = held["lent"]

@@ -130,11 +130,12 @@ func _arrival() -> Vector3:
 
 
 func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint: String, action: Callable) -> Clickable:
-	var click: Clickable = _clickable(Clickable.new(), at, size, hint)
+	var click := Clickable.new()
 	click.name = part_name
+	_cave.add_child(click)  # first, or _clickable parents it to the scene and a rebuild keeps it
+	_clickable(click, at, size, hint)
 	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
 	click.clicked.connect(action)
-	_cave.add_child(click)
 	return click
 
 
