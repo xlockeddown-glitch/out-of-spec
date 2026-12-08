@@ -48,6 +48,16 @@ static func is_key(event: InputEvent, debug_build: bool = OS.is_debug_build()) -
 	return debug_build and key != null and key.pressed and not key.echo and key.physical_keycode == KEY
 
 
+## Handles `event` for the farm `state`: on F10 in a debug build, applies the
+## unlock to the open farm. Returns true if the unlock ran (the key is handled).
+## With no farm open (title screen, lobby) or as a guest, nothing happens and the
+## key is left alone.
+static func on_key(event: InputEvent, state: Node, debug_build: bool = OS.is_debug_build()) -> bool:
+	if not is_key(event, debug_build) or not SaveGame.farm_open or FarmCommands.guest:
+		return false
+	return apply(state) == ""
+
+
 ## Opens every gate on the host's `state` (a GameState). Returns "" or why not
 ## (a guest does nothing). Applying again changes nothing; the phone line is
 ## posted only when something changed.

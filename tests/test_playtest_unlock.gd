@@ -145,28 +145,55 @@ func test_it_keeps_what_the_farm_had() -> String:
 	var problem: String = ""
 	if gs.lab_xp != gs.MOST_SKILL_XP or gs.credits != 5000000:
 		problem = "Money and XP above the unlock must stay."
+	elif not gs.is_lift_repaired("lava_tubes", 3):
+		problem = "A lift the farm had repaired must stay repaired."
+	elif not gs.is_lift_repaired(BeltDepth.ZONE, BeltHazards.STATION_DEPTH):
+		problem = "The unlock must add the other lifts beside it."
 	gs.free()
 	return problem
 
 
 func test_unlocked_farm_validates_and_survives_save_and_reload() -> String:
-	var gs: GameStateScript = _unlocked()
-	var saved: Dictionary = gs.farm_to_dict()
-	var data: Dictionary = { "clock": { "elapsed_days": 0.0 }, "farm": saved }
+	return _with_live(_save_and_reload)
+
+
+func _save_and_reload() -> String:
+	GameState.credits = 50
+	var before: Dictionary = GameState.farm_to_dict().duplicate(true)
+	if PlaytestUnlock.apply(GameState) != "":
+		return "The unlock refused the host."
+	var data: Dictionary = SaveGame.snapshot()
 	var problem: String = SaveGame.data_problem(data)
 	if problem == "":
 		var result: Dictionary = SaveGame.from_bytes(SaveGame.to_bytes(data), "playtest")
 		problem = str(result.get("problem", "")) if not result.has("data") else ""
+		if problem == "":
+			data = result["data"]
+	var unlocked: Dictionary = GameState.farm_to_dict().duplicate(true)
 	if problem == "":
-		var other: GameStateScript = GameStateScript.new()
-		other.build_registry()
-		problem = other.farm_from_dict(saved)
-		if problem == "" and (other.lab_level() != gs.lab_level() or other.lifts_repaired != gs.lifts_repaired or not other.shuttle_licensed
-				or other.zones_unlocked != gs.zones_unlocked or other.credits != gs.credits or not other.mine_gate_open or not other.pump_owned):
-			problem = "The unlocked state did not come back from a save."
-		other.free()
-	gs.free()
+		GameState.farm_from_dict(before)
+		problem = SaveGame.restore(data)
+	if problem == "" and GameState.farm_to_dict() != unlocked:
+		problem = "The unlocked state did not come back from a save."
+	if problem == "" and (GameState.lab_level() != GameState.max_skill_level() or not GameState.shuttle_licensed or not GameState.mine_gate_open):
+		problem = "The restored farm is not unlocked."
 	return problem
+
+
+## Runs `body` on the live autoloads and puts them back.
+func _with_live(body: Callable) -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var open: bool = SaveGame.farm_open
+	var scene: String = SaveGame.open_scene
+	var args: PackedStringArray = SaveGame.user_args
+	# A body that stops on a script error returns null, which must not pass.
+	var out: Variant = body.call()
+	var problem: String = out if out is String else "The test stopped early or did not return a String."
+	SaveGame.user_args = args
+	SaveGame.farm_open = open
+	SaveGame.open_scene = scene
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
 
 
 func test_playtest_argument_selects_its_own_save() -> String:
@@ -184,13 +211,62 @@ func test_playtest_argument_selects_its_own_save() -> String:
 	return ""
 
 
-func test_unlock_never_touches_farm_save() -> String:
-	var path: String = SaveGame.DEFAULT_PATH
-	var before: PackedByteArray = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
-	var gs: GameStateScript = _unlocked()
-	gs.free()
-	var after: PackedByteArray = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
-	return "" if before == after else "The unlock changed farm.save."
+const FARM_FILES: Array[String] = ["", ".new", ".old", ".bak", ".tmp", ".unreadable"]
+
+
+func _bytes_of(base: String) -> Dictionary:
+	var held: Dictionary = {}
+	for tail: String in FARM_FILES:
+		held[tail] = FileAccess.get_file_as_bytes(base + tail) if FileAccess.file_exists(base + tail) else null
+	return held
+
+
+func _remove_playtest_files() -> void:
+	for tail: String in FARM_FILES + [".old.1", ".bak.1"]:
+		if FileAccess.file_exists(PlaytestUnlock.PLAYTEST_PATH + tail):
+			DirAccess.remove_absolute(PlaytestUnlock.PLAYTEST_PATH + tail)
+
+
+func test_playtest_launch_never_touches_farm_save() -> String:
+	return _with_live(_playtest_launch)
+
+
+func _playtest_launch() -> String:
+	var before: Dictionary = _bytes_of(SaveGame.DEFAULT_PATH)
+	_remove_playtest_files()
+	SaveGame.user_args = PackedStringArray(["--playtest"])
+	var problem: String = ""
+	if SaveGame.farm_path() != PlaytestUnlock.PLAYTEST_PATH or SaveGame.farm_path(SaveGame.DEFAULT_PATH) != PlaytestUnlock.PLAYTEST_PATH:
+		problem = "Both no path and DEFAULT_PATH must become the playtest save."
+	elif SaveGame.farm_path(SaveGame.DEFAULT_PATH + ".bak") != PlaytestUnlock.PLAYTEST_PATH + ".bak":
+		problem = "A sibling of farm.save must become a sibling of the playtest save."
+	elif SaveGame.farm_path("user://other.save") != "user://other.save":
+		problem = "Another explicit path must be kept."
+	if problem == "":
+		problem = SaveGame.start_new(SaveGame.DEFAULT_PATH)
+	if problem == "" and (not FileAccess.file_exists(PlaytestUnlock.PLAYTEST_PATH) or SaveGame.exists(SaveGame.DEFAULT_PATH) != true):
+		problem = "A playtest start must save to the playtest file."
+	if problem == "" and (GameState.lab_level() != GameState.max_skill_level() or not GameState.shuttle_licensed):
+		problem = "A playtest start must open the gates."
+	if problem == "":
+		GameState.credits = 7
+		problem = SaveGame.write(SaveGame.DEFAULT_PATH)
+	if problem == "":
+		problem = SaveGame.write()
+	if problem == "":
+		SaveGame._autosave_queued = true
+		SaveGame._autosave()
+		problem = SaveGame.continue_farm(SaveGame.DEFAULT_PATH)
+	if problem == "" and (GameState.credits != PlaytestUnlock.CREDITS or not SaveGame.farm_open):
+		problem = "Continue must load the playtest save, topped up."
+	if problem == "" and _bytes_of(SaveGame.DEFAULT_PATH) != before:
+		problem = "--playtest changed or moved farm.save or its files."
+	if problem == "":
+		SaveGame.user_args = PackedStringArray()
+		if SaveGame.farm_path() != SaveGame.DEFAULT_PATH:
+			problem = "A normal launch must use farm.save."
+	_remove_playtest_files()
+	return problem
 
 
 func test_a_guest_does_nothing() -> String:
@@ -220,3 +296,66 @@ func test_f10_only_in_a_debug_build() -> String:
 	key.echo = false
 	key.physical_keycode = KEY_F9
 	return "" if not PlaytestUnlock.is_key(key, true) else "Only F10 unlocks."
+
+
+func _f10() -> InputEventKey:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F10
+	key.pressed = true
+	return key
+
+
+## Runs `body` with the guest flag and the open-farm flag set, then puts them back.
+func _with_flags(guest: bool, open: bool, body: Callable) -> String:
+	var held_guest: bool = FarmCommands.guest
+	var held_open: bool = SaveGame.farm_open
+	FarmCommands.guest = guest
+	SaveGame.farm_open = open
+	var out: Variant = body.call()
+	FarmCommands.guest = held_guest
+	SaveGame.farm_open = held_open
+	return out if out is String else "The test stopped early or did not return a String."
+
+
+func test_f10_needs_an_open_farm_and_a_host() -> String:
+	var gs: GameStateScript = _farm()
+	var problem: String = _with_flags(false, false, func() -> String:
+		if PlaytestUnlock.on_key(_f10(), gs, true) or gs.shuttle_licensed or _count_lines(gs) != 0:
+			return "F10 with no farm open must do nothing and stay unhandled."
+		return "")
+	if problem == "":
+		problem = _with_flags(true, true, func() -> String:
+			if PlaytestUnlock.on_key(_f10(), gs, true) or gs.shuttle_licensed or gs.credits != 50:
+				return "F10 as a guest must do nothing and stay unhandled."
+			return "")
+	if problem == "":
+		problem = _with_flags(false, true, func() -> String:
+			if PlaytestUnlock.on_key(_f10(), gs, false) or gs.shuttle_licensed:
+				return "F10 in a release build must do nothing."
+			var up := _f10()
+			up.pressed = false
+			if PlaytestUnlock.on_key(up, gs, true) or gs.shuttle_licensed:
+				return "Releasing F10 must do nothing."
+			if not PlaytestUnlock.on_key(_f10(), gs, true):
+				return "F10 on the host's open farm must apply and be handled."
+			if not gs.shuttle_licensed or gs.credits < PlaytestUnlock.CREDITS or _count_lines(gs) != 1:
+				return "F10 on the host must unlock the farm."
+			return "")
+	gs.free()
+	return problem
+
+
+func test_the_hosts_unlock_reaches_a_guest_through_the_farm_sync() -> String:
+	var host: GameStateScript = _unlocked()
+	var guest: GameStateScript = _farm()
+	var bytes: PackedByteArray = FarmSync.capture(host)
+	var problem: String = "The farm was too big to share." if bytes.is_empty() else ""
+	if problem == "":
+		problem = _with_flags(true, false, func() -> String:
+			return FarmSync.update(bytes, guest))
+	if problem == "" and (guest.lab_level() != host.lab_level() or guest.lifts_repaired != host.lifts_repaired or not guest.shuttle_licensed
+			or guest.zones_unlocked != host.zones_unlocked or not guest.mine_gate_open or not guest.pump_owned or guest.credits != host.credits):
+		problem = "The guest did not receive the unlocked farm."
+	host.free()
+	guest.free()
+	return problem

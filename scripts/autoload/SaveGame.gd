@@ -30,11 +30,26 @@ var open_scene: String = SceneSwitcher.FARM_SCENE
 var _autosave_queued: bool = false
 
 
-## The file a save or load with no path uses: DEFAULT_PATH, or the playtest's own
-## file when the game was launched with `--playtest`, so the real farm is never
-## touched. Every save and load goes through here.
+## The user arguments of this launch. A test seam: tests set it to ask for
+## `--playtest` without launching the game that way.
+var user_args: PackedStringArray = OS.get_cmdline_user_args()
+
+
+## True when this launch asked for the playtest (`--playtest`).
+func playtest() -> bool:
+	return PlaytestUnlock.requested(user_args)
+
+
+## The file a save or load uses: `path`, or DEFAULT_PATH when none is given. When
+## the game was launched with `--playtest`, DEFAULT_PATH (and its ".new", ".old",
+## ".bak" and other siblings, even when a caller names them) is the playtest's
+## own file instead, so the real farm is never read, written or moved.
 func farm_path(path: String = "") -> String:
-	return path if path != "" else PlaytestUnlock.save_path(DEFAULT_PATH)
+	if path == "":
+		path = DEFAULT_PATH
+	if playtest() and path.begins_with(DEFAULT_PATH):
+		return PlaytestUnlock.save_path(DEFAULT_PATH, user_args) + path.substr(DEFAULT_PATH.length())
+	return path
 
 
 func _ready() -> void:
@@ -76,7 +91,7 @@ func start_new(path: String = "") -> String:
 	GameState.new_farm()
 	# The first quests are offered before the first save.
 	GameState.update_quests()
-	if PlaytestUnlock.requested():
+	if playtest():
 		PlaytestUnlock.apply(GameState)
 	open_scene = SceneSwitcher.FARM_SCENE
 	# Written whole before anything is moved, so a full disk costs nothing.
@@ -119,7 +134,7 @@ func continue_farm(path: String = "") -> String:
 	# A farm from before a quest existed is offered it now, not at a command.
 	if farm_open:
 		GameState.update_quests()
-		if PlaytestUnlock.requested():
+		if playtest():
 			PlaytestUnlock.apply(GameState)
 	# A farm that opens on the farm has its rover there, where it went in. A rover
 	# below belongs to its depth (saved with it) and stays there: depth is never reset
