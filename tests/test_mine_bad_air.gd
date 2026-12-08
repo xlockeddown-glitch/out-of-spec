@@ -472,13 +472,16 @@ func _pump_sessions(sessions: Array[Node], done: Callable) -> bool:
 	return false
 
 
+## The host sync's clock: kept across _pump_synced calls so it never runs backwards.
+var _sync_now: int = 2000000
+
+
 ## Like _pump_sessions, but also ticks the host's state sync (monotonic clock) until `done`.
 func _pump_synced(sessions: Array[Node], host_sync: Node, done: Callable) -> bool:
 	var deadline: int = Time.get_ticks_msec() + 3000
-	var now: int = 2000000
 	while Time.get_ticks_msec() < deadline:
-		now += 1000000
-		host_sync.tick(now)
+		_sync_now += 1000000
+		host_sync.tick(_sync_now)
 		for session: Node in sessions:
 			session.poll()
 		if done.call():

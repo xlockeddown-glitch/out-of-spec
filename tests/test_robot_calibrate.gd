@@ -283,3 +283,39 @@ func _check_recall(gs: GameStateScript) -> String:
 	gs.get_sensor(GRIP).error = 6.0
 	gs.calibrate(GRIP)
 	return "" if gs.suspect_units.is_empty() else "Work before the last good calibration stands."
+
+
+## Rows an old or damaged save could hold: no instrument, then no day.
+func _append_partial_rows(gs: GameStateScript, whole: Dictionary) -> void:
+	for key: String in ["day", "instrument_id"]:
+		var partial: Dictionary = whole.duplicate()
+		partial.erase(key)
+		partial["suspect"] = false
+		gs.cal_log.append(partial)
+
+
+func test_recall_skips_partial_rows() -> String:
+	return _run(_check_recall_partial)
+
+
+func _check_recall_partial(gs: GameStateScript) -> String:
+	var whole: Dictionary = gs.calibrate(TARGET, "", true, 0.0, ROBOT)
+	_append_partial_rows(gs, whole)
+	gs.get_sensor(GRIP).error = 6.0
+	gs.calibrate(GRIP)
+	if not whole["suspect"] or not gs.suspect_units.has(TARGET):
+		return "The whole record behind the partial ones must be recalled."
+	return "" if str(gs.phone_log.back()).contains("RECALL: 1 ") else "Only the whole record counts: %s" % gs.phone_log.back()
+
+
+func test_suspect_list_skips_partial_rows() -> String:
+	return _run(_check_suspect_list_partial)
+
+
+func _check_suspect_list_partial(gs: GameStateScript) -> String:
+	var whole: Dictionary = gs.calibrate(TARGET, "", true, 0.0, ROBOT)
+	_append_partial_rows(gs, whole)
+	var names: Variant = gs._robot_suspect_cals_since_good(ROBOT, GRIP)
+	if not names is PackedStringArray or names.size() != 1:
+		return "Only the whole record must be listed: %s" % [names]
+	return ""

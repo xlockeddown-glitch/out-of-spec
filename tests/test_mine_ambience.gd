@@ -547,13 +547,16 @@ func test_superseded_zone_bad_air_does_not_steal_lights() -> String:
 	zone_b.apply(MineDepth.MAX_DEPTH, lights)
 	var expected: float = MineAmbience.lamp_dim_multiplier(MineDepth.MAX_DEPTH)
 	var problem: String = ""
-	if expected >= 1.0 or expected >= MineAmbience.lamp_dim_multiplier(1):
-		problem = "Precondition: B's depth must dim more than A's and below 1.0"
+	# A stealing the lights would write combined(1, true), so B's dim must differ from it.
+	if expected >= 1.0 or is_equal_approx(expected, MineAmbience.combined_lamp_multiplier(1, true)):
+		problem = "Precondition: B's dim must be below 1.0 and differ from A's bad-air dim"
 	elif lights.get_meta(MineAmbience.DIM_OWNER_META, null) != zone_b or not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Precondition: B should own the lights with its dim applied"
 	zone_a.set_bad_air(true)
 	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Superseded zone's bad air rewrote the lights: got %f" % lights.depth_dim_multiplier
+	elif problem == "" and lights.get_meta(MineAmbience.DIM_OWNER_META, null) != zone_b:
+		problem = "Superseded zone's bad air took lamp ownership from B"
 	_root().remove_child(zone_a)
 	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Superseded zone exit wiped B's dim: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
@@ -579,6 +582,10 @@ func test_bad_air_on_unowned_lights_is_restored_on_exit() -> String:
 	var expected: float = MineAmbience.combined_lamp_multiplier(1, true)
 	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, expected):
 		problem = "Bad air did not dim the unowned lights: got %f, expected %f" % [lights.depth_dim_multiplier, expected]
+	elif problem == "" and expected >= 1.0:
+		problem = "Precondition: the bad-air dim must be below 1.0 for the restore to show"
+	elif problem == "" and lights.get_meta(MineAmbience.DIM_OWNER_META, null) != zone_a:
+		problem = "A should own the lights it dimmed before it exits"
 	_root().remove_child(zone_a)
 	if problem == "" and not is_equal_approx(lights.depth_dim_multiplier, 1.0):
 		problem = "Zone exit left the bad-air dim stuck: got %f" % lights.depth_dim_multiplier

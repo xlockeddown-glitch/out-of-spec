@@ -16,7 +16,7 @@ Short log of calls that shape code and data. Newest first.
 ## 2026-12-06 — Disarm next_residual_scale on calibrate() refusal (slice 194)
 
 - Fixed the slice 168 gap in `GameState.calibrate()` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)): `next_operator_scale` and `next_score` are already taken at function entry, and `next_residual_scale` is taken back there for a robot or the manager, but a refused calibration (the only return between entry and the zeroing, which consumes the factor itself) left a player's armed Set the Zero factor in place. The refusal branch now resets `sensor.next_residual_scale` to `1.0`, so direct `calibrate()` callers match `FarmCommands.execute()`. An unknown instrument returns before anything is armed.
-- Tests in [tests/test_bench_scores.gd](../tests/test_bench_scores.gd): `test_refused_and_failed_calibration_with_score_armed` now asserts `next_residual_scale == 1.0` after a refusal (the manual `MinigameScore.disarm()` workaround is gone); `test_guest_refusal_disarms_residual_scale` covers a second player's refusal on `calibrate()` (fails without the fix), a standard-less and a robot calibration after arming, and `FarmCommands.execute()` as a regression guard (it already disarmed). The guest client never arms locally: arming happens only in the host's `execute()`. The test pins its own `GameState` instance's world seed; the shared `_run()` is unchanged.
+- Tests in [tests/test_bench_scores.gd](../tests/test_bench_scores.gd): `test_refused_and_failed_calibration_with_score_armed` now asserts `next_residual_scale == 1.0` after a refusal (the manual `MinigameScore.disarm()` workaround is gone); `test_guest_refusal_disarms_residual_scale` covers a second player's refusal on `calibrate()` (fails without the fix), a standard-less and a robot calibration after arming (as written in slice 194 these two only showed the factor was gone afterwards, which `zero()` does by itself; slice 229 made the robot one compare as-left values), and `FarmCommands.execute()` as a regression guard (it already disarmed). The guest client never arms locally: arming happens only in the host's `execute()`. The test pins its own `GameState` instance's world seed; the shared `_run()` is unchanged.
 - `CoopSession.PROTOCOL` and save format are unchanged.
 
 
@@ -3835,3 +3835,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - Co-op PROTOCOL 106: scatter keeps clear of exit signposts, so prop layouts differ from 105.
 - Every depth now has a way-up beacon (Ice Caves, moons, outer moons and belt had none).
+## 2026-12-07: Cal-log readers (slice 229)
+
+- A partial `cal_log` entry is now skipped, as in slice 221's `recall()`, by the load rebuild of `last_cal_records` (which also needs `as_left` and `as_found_in_tolerance`, read by the bench and the CALIBRATE cards), `_recall_after_robot_failure` and `_robot_suspect_cals_since_good`. `traceability_chain` was already covered through `_last_traceable_record`; it only gained a test.
+- The load validation (`farm_from_dict`) already refuses entries with the required fields missing, so this is a second line of defence. A skipped newest row leaves the unit's older whole record as its latest.
+- Slice 194's robot check in `test_guest_refusal_disarms_residual_scale` could not fail; it now compares a robot's as-left with and without an armed score.
+- `CoopSession.PROTOCOL` and save format are unchanged.

@@ -1855,7 +1855,10 @@ func put_farm(data: Dictionary) -> void:
 	# These hold the logs' own entries (a recall marks a record suspect in both).
 	last_cal_records.clear()
 	for record: Dictionary in cal_log:
-		last_cal_records[record["instrument_id"]] = record
+		# The bench and the CALIBRATE cards read these two as well.
+		if _is_judgeable_cal_record(record) and _has_fields(record, [], ["as_left"]) \
+				and record.get("as_found_in_tolerance") is bool:
+			last_cal_records[record["instrument_id"]] = record
 	certificates.clear()
 	for cert: Dictionary in certificate_log:
 		certificates[cert["standard_id"]] = cert
@@ -5836,7 +5839,7 @@ func _robot_suspect_cals_since_good(robot_id: String, sensor_id: String) -> Pack
 	var names: PackedStringArray = []
 	for i: int in range(cal_log.size() - 1, -1, -1):
 		var done: Dictionary = cal_log[i]
-		if done.get("suspect", false) or not done.get("traceable", false):
+		if not _is_judgeable_cal_record(done) or done.get("suspect", false) or not done.get("traceable", false):
 			continue
 		if str(done.get("instrument_id", "")) == sensor_id and str(done.get("result", "")) != CalUncertainty.FAIL:
 			break
@@ -6246,7 +6249,7 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	# Newest first, from before this record back to the sensor's last good one.
 	for i: int in range(cal_log.size() - 2, -1, -1):
 		var done: Dictionary = cal_log[i]
-		if done.get("suspect", false) or not done.get("traceable", false):
+		if not _is_judgeable_cal_record(done) or done.get("suspect", false) or not done.get("traceable", false):
 			continue
 		if done["instrument_id"] == sensor_id:
 			break
