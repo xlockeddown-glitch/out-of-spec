@@ -579,6 +579,27 @@ func test_load_rebuild_skips_partial_cal_log_entries() -> String:
 	return problem
 
 
+func test_a_non_bool_as_found_in_tolerance_is_refused_and_skipped() -> String:
+	var gs: GameStateScript = _make_state()
+	var unit_id: String = gs.HYGROMETER_ID
+	var whole: Dictionary = gs.calibrate(unit_id)
+	var problem: String = ""
+	for value: Variant in ["false", 0, 1.0, null, []]:
+		var data: Dictionary = gs.farm_to_dict().duplicate(true)
+		var odd: Dictionary = whole.duplicate()
+		odd["as_found_in_tolerance"] = value
+		data["cal_log"].append(odd)
+		if problem == "" and gs.farm_dict_problem(data) == "":
+			problem = "A save with as_found_in_tolerance %s must be refused." % [value]
+		var other: GameStateScript = _make_state()
+		other.put_farm(data)
+		if problem == "" and not is_same(other.last_cal_records.get(unit_id), other.cal_log[0]):
+			problem = "A row with as_found_in_tolerance %s must not be the latest record." % [value]
+		other.free()
+	gs.free()
+	return problem
+
+
 func test_traceability_chain_skips_partial_cal_log_entries() -> String:
 	var gs: GameStateScript = _make_state()
 	var unit_id: String = gs.HYGROMETER_ID

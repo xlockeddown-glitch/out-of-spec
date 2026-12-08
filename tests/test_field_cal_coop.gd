@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 ## FarmCommands.guest saying what its own machine would say.
 
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const ICE: String = "ice_caves"
 const WINDOW_QUEST: String = "window_dressing"
 const LARDER_QUEST: String = "larder"
@@ -132,11 +133,20 @@ func test_a_guest_s_zone_calibration_is_field_calibration_until_a_window() -> St
 			return "The quest is not done on the host."
 		if not _both(func() -> bool: return QuestEngine.is_done(copy, WINDOW_QUEST) and _passes(copy, gid) and copy.field_calibrations == gs.field_calibrations):
 			return "The guest's copy does not agree: %s" % [copy.field_calibrations]
-		GameClock.elapsed_days = float(Shuttle.next_window("phobos", GameClock.elapsed_days)["start"])
+		var fresh_day: float = GameClock.elapsed_days
+		var window: float = float(Shuttle.next_window("phobos", fresh_day)["start"])
+		GameClock.elapsed_days = window
 		if _passes(gs, gid):
 			return "Still fresh on the host after a window started."
-		# Not a sync check: both ends read the one GameClock, so this only says the guest's
-		# copy of the record goes stale by the same rule.
+		# Both ends read the one GameClock, so put it back to stand for the guest's own
+		# clock before the host's farm arrives: only the host's clock can make it stale.
+		_now += 1000000
+		_host_sync.tick(_now)
+		GameClock.elapsed_days = fresh_day
+		if not _passes(copy, gid):
+			return "Setup: on the old clock the guest's record must still be fresh."
+		if not _both(func() -> bool: return GameClock.elapsed_days >= window):
+			return "The host's clock did not reach the guest."
 		if _passes(copy, gid) or copy.field_calibrations != gs.field_calibrations:
 			return "The guest's record must be kept and be stale: %s" % [copy.field_calibrations]
 		return "" if QuestEngine.is_done(copy, WINDOW_QUEST) else "A done quest must stay done.")
@@ -232,3 +242,36 @@ func test_a_guest_s_drained_battery_is_full_after_the_day_rollover() -> String:
 		if drained_heard != 1 or heard[0] != 2:
 			return "The guest's phone must hear the drain and the recharge once each, heard %d then %d." % [drained_heard, heard[0]]
 		return "")
+
+
+func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
+	return _play(func(_gs: GameStateScript) -> void: pass, func(gs: GameStateScript, copy: GameStateScript, gid: String) -> String:
+		var rover: String = gs.rover_for(gid)
+		if rover == "" or gs.rover_charge(rover) != 1.0 or not _synced(func() -> bool: return copy.rover_transforms.has(rover)):
+			return "Setup: the guest's rover '%s' must be full and on both ends." % rover
+		var mine: Node = RoversScript.new()
+		mine.start(_host_end, gs)
+		var theirs: Node = RoversScript.new()
+		FarmCommands.guest = true
+		theirs.start(_guest_end, copy)
+		FarmCommands.guest = false
+		# The guest may take the wheel once the host has said who has it.
+		mine.tick(Time.get_ticks_msec())
+		_both(func() -> bool: return theirs._told_driver.has(rover))
+		FarmCommands.guest = true
+		var to: Transform3D = gs.rover_transforms[rover].translated(Vector3(10.0, 0.0, 0.0))
+		var may: bool = theirs.moves_here(rover, true)
+		theirs.moved(rover, to, 3.0, true)
+		FarmCommands.guest = false
+		var arrived: bool = _both(func() -> bool: return mine.driver(rover) == gid)
+		var charge: float = gs.rover_charge(rover)
+		var problem: String = ""
+		if not may or not arrived:
+			problem = "Setup: the host did not take the guest's drive."
+		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0):
+			problem = "The guest's 10 m must drain the host's pack, got %f." % charge
+		elif not _synced(func() -> bool: return is_equal_approx(copy.rover_charge(rover), charge)):
+			problem = "The guest's pack is at %f, the host's at %f." % [copy.rover_charge(rover), charge]
+		mine.free()
+		theirs.free()
+		return problem)
