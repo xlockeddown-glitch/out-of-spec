@@ -104,7 +104,7 @@ func test_zones_and_entrances_are_lists() -> String:
 		return "Landing Field holds %s" % [BiomeData.zones(&"landing_field")]
 	if not BiomeData.zones(&"farm").is_empty() or not BiomeData.zones(&"no_such").is_empty():
 		return "The farm and an unknown id hold no zone"
-	if BiomeData.entrance_at(&"basalt_ridge", &"colony_mine") == null or BiomeData.entrance_at(&"frost_flats", &"ice_caves") != null:
+	if BiomeData.entrance_at(&"basalt_ridge", &"colony_mine") == null or BiomeData.entrance_at(&"landing_field", &"phobos") != null:
 		return "A placed entrance must answer a point, an unplaced one null"
 	if BiomeData.entrance_at(&"basalt_ridge", &"phobos") != null:
 		return "A zone that is not there must answer null"
@@ -112,14 +112,33 @@ func test_zones_and_entrances_are_lists() -> String:
 
 
 ## The bands are the zones doc's: every zone behind an entrance starts inside
-## its biome's band.
+## its biome's band. The one exception: the open Badlands takes the leftover land,
+## so a zone with a branch road in its `branches` may start outside (slice 225).
 func test_bands_match_the_zones_they_hold() -> String:
 	for id: StringName in IDS:
+		var branched: Array[StringName] = []
+		if BiomeData.biome(id).get("role") == "open":
+			for branch: Dictionary in BiomeData.biome(id).get("branches", []):
+				branched.append(StringName(str(branch["zone"])))
 		var b: Vector2i = BiomeData.band(id)
 		for zone: StringName in BiomeData.zones(id):
 			var start: int = ZoneData.band(zone).x
-			if start < b.x or start > b.y:
+			if (start < b.x or start > b.y) and not branched.has(zone):
 				return "%s (band %s) holds %s, which starts at level %d" % [id, b, zone, start]
+	return ""
+
+
+func test_placed_entrances_lie_in_their_biome() -> String:
+	for id: StringName in IDS:
+		for zone: StringName in BiomeData.zones(id):
+			var at: Variant = BiomeData.entrance_at(id, zone)
+			if at is Vector2 and BiomeData.biome_at(at) != id:
+				return "%s's entrance %s is listed in %s but lies in %s" % [zone, at, id, BiomeData.biome_at(at)]
+	var homes: Dictionary[StringName, StringName] = {&"ice_caves": &"frost_flats",
+		&"valles_marineris": &"badlands", &"olympus_caves": &"badlands", &"polar_caps": &"badlands"}
+	for zone: StringName in homes:
+		if not BiomeData.entrance_at(homes[zone], zone) is Vector2:
+			return "%s has no placed entrance in %s" % [zone, homes[zone]]
 	return ""
 
 

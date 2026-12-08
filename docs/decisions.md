@@ -3841,3 +3841,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 - The load validation (`farm_from_dict`) already refuses entries with the required fields missing, so this is a second line of defence. A skipped newest row leaves the unit's older whole record as its latest.
 - Slice 194's robot check in `test_guest_refusal_disarms_residual_scale` could not fail; it now compares a robot's as-left with and without an armed score.
 - `CoopSession.PROTOCOL` and save format are unchanged.
+
+## 2026-12-07: Zone entrance data (slice 225)
+
+- `data/biomes.json` now places all six pad zones at their `GameState` pads: Ice Caves (-12, -76) in the Frost Flats; Valles (76, 16), Olympus (52, 76) and Polar Caps (-76, 28) in the Badlands row, where `BiomeData.biome_at` puts them.
+- Co-op PROTOCOL 107: each machine builds small scatter clear of placed ways in, so the layout differs from 106 on some seeds (of the pinned four, 0 and 424242 moved; 7 and 99 did not). Dressing also avoids ways in, but no listed dressing moved; big clutter already kept off these pads. Save data is unchanged.
