@@ -312,7 +312,7 @@ func test_moon_beacon_position_is_the_same_for_host_and_guest() -> String:
 		if sides["problem"] != "":
 			return "Seed %d: %s" % [world_seed, sides["problem"]]
 		var host: Dictionary = sides["host"]
-		if host["beacon"] == Vector3.INF or host != sides["guest"]:
+		if host["beacon"] == Vector3.INF or host["slope"] == Vector3.INF or host != sides["guest"]:
 			return "Seed %d: host and guest built the moon lift depth differently: %s, %s." % [world_seed, host, sides["guest"]]
 		built.append(host)
 	if built[0]["slope"] == built[1]["slope"]:

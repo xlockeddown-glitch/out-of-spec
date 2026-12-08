@@ -100,6 +100,8 @@ func _play(setup: Callable, body: Callable) -> String:
 		FarmCommands.guest = false
 		var out: Variant = body.call(gs, _guest_end.commands.state, _guest_end.commands.state.local_player_id)
 		problem = out if out is String else "The test stopped early."
+		# A body that returned early may have left the ends on separate clocks.
+		_clocks.clear()
 		if problem == "" and not _stopped.is_empty():
 			problem = "The guest dropped: %s" % [_stopped]
 	problem = _finish(problem)
@@ -274,7 +276,10 @@ func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
 		FarmCommands.guest = false
 		# The guest may take the wheel once the host has said who has it.
 		mine.tick(Time.get_ticks_msec())
-		var told: bool = _both(func() -> bool: return theirs._told_driver.has(rover))
+		if not _both(func() -> bool: return theirs._told_driver.has(rover)):
+			mine.free()
+			theirs.free()
+			return "Setup: the host never told the guest who has the wheel."
 		FarmCommands.guest = true
 		var to: Transform3D = copy.rover_transforms[rover].translated(Vector3(10.0, 0.0, 0.0))
 		var may: bool = theirs.moves_here(rover, true)
@@ -283,9 +288,7 @@ func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
 		var arrived: bool = _both(func() -> bool: return mine.driver(rover) == gid)
 		var charge: float = gs.rover_charge(rover)
 		var problem: String = ""
-		if not told:
-			problem = "Setup: the host never told the guest who has the wheel."
-		elif not may or not arrived:
+		if not may or not arrived:
 			problem = "Setup: the host did not take the guest's drive."
 		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0):
 			problem = "The guest's 10 m must drain the host's pack, got %f." % charge

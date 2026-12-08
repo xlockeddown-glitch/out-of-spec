@@ -164,8 +164,9 @@ func test_a_larder_calibration_sent_as_a_command_records_the_deck_and_loads() ->
 		data["field_calibrations"] = deep
 		var other: GameStateScript = GameStateScript.new()
 		other.build_registry()
+		var before: Dictionary = other.farm_to_dict()
 		var why: String = other.farm_from_dict(data)
-		var took: bool = not other.field_calibrations.is_empty()
+		var took: bool = other.farm_to_dict() != before
 		other.free()
 		return "" if why == FieldCalibration.problem(deep) and not took else "A farm below the deck loaded: '%s'." % why)
 
