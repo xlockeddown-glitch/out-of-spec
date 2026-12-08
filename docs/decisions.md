@@ -3862,3 +3862,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - A Larder wing calibration records `PhobosDepth.DEPTH`, and a saved field calibration may hold that depth on Phobos. Old depth 0 entries still load.
 - Co-op PROTOCOL 109: a 108 build refuses a farm with Phobos depth 1.
+
+## 2026-12-08: Lava Tubes pad lamps (slice 240)
+
+- No road lamp stands within `GameState.TUNNEL_PAD_REACH_M` of the Lava Tubes pad. The Basalt Ridge's south way lamp moved from (23.5, -14.5) to (26.4, -13.6), and the ridge's south-west corner lamp (25.2, -14.2) is gone. The pad audit now covers every surface pad.
+- Co-op PROTOCOL 110: scatter keeps clear of lamps, so the layout near the ridge can differ from 109 on some seeds.

@@ -39,7 +39,7 @@ signal watchers_told(entries: Dictionary)
 signal recalled(step: String)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 109
+const PROTOCOL: int = 110
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
