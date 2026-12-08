@@ -1,10 +1,12 @@
 extends SceneTree
 ## Each test_*.gd extends RefCounted and provides test_*() -> String methods.
 ## An empty string passes. A non-empty string explains a failure.
+## `-- --only=<pattern>` runs a subset of the files (see helpers/test_filter.gd).
 
 
 const TIMEOUT_S: float = 60.0
 const MAX_MESSAGES: int = 5
+const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -90,11 +92,29 @@ func _run_tests() -> void:
 	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
 	DirAccess.remove_absolute("user://test_run_settings.cfg")
 	(load("res://scripts/game_settings.gd") as GDScript).call(&"reset")
-	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
+	var files: Array[String] = []
 	for file: String in DirAccess.get_files_at("res://tests"):
-		if not file.begins_with("test_") or not file.ends_with(".gd"):
-			continue
-
+		if file.begins_with("test_") and file.ends_with(".gd"):
+			files.append(file)
+	var parsed: Dictionary = TestFilter.parse(OS.get_cmdline_user_args(), OS.get_cmdline_args())
+	var patterns: Array[String] = parsed["patterns"]
+	var problem: String = parsed["error"]
+	var subset: String = ""
+	if problem.is_empty() and not patterns.is_empty():
+		var picked: Dictionary = TestFilter.select(PackedStringArray(files), patterns)
+		problem = picked["error"]
+		if problem.is_empty():
+			var total: int = files.size()
+			files = picked["files"]
+			subset = "SUBSET RUN: %d of %d test files (--only=%s). This is not the full gate." % [files.size(), total, ",".join(patterns)]
+			print(subset)
+	if not problem.is_empty():
+		print("FAIL %s" % problem)
+		print("Tests: 0 passed, 1 failed")
+		_finish(1)
+		return
+	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
+	for file: String in files:
 		var script: GDScript = load("res://tests/" + file) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
@@ -147,6 +167,8 @@ func _run_tests() -> void:
 		print("FAIL no test scripts found")
 		failed += 1
 	print("Tests: %d passed, %d failed" % [passed, failed])
+	if not subset.is_empty():
+		print(subset)
 	_finish(1 if failed > 0 else 0)
 
 

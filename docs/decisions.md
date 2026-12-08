@@ -3,6 +3,12 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-08: Test runner subsets (slice 238)
+
+- `tests/run_tests.gd` takes `-- --only=<pattern>[,...]` (substring of a test file name, or a glob on the whole name). With no argument it runs everything, as before.
+- It fails rather than guesses: an unknown or empty argument, `--only` before the `--`, or any pattern that matches no file exits 1 with no tests run.
+- Subset runs keep the guard probe, script-error checks and throwaway settings paths, and print `SUBSET RUN` before and after. Parsing is in `tests/helpers/test_filter.gd`.
+
 ## 2026-12-06 — Zone ambience fixes: mine lamp re-entry, reduced effects setting, aquifer parenting (slice 195)
 
 - **Mine lamp dim on re-entry:** `MineAmbience` ([scripts/world/mine_ambience.gd](../scripts/world/mine_ambience.gd)) now defines `_enter_tree()` to re-apply `_apply_lamp_dim()` and `_sync_state()` when re-entering the scene tree after `_exit_tree()` restored `Headlights.depth_dim_multiplier` to `1.0`. `ColonyMine._build_zone()` ([scripts/world/colony_mine.gd](../scripts/world/colony_mine.gd)) continues to call `apply(...)` on scene entry/rebuild.
