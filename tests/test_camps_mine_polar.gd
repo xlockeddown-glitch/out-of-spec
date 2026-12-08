@@ -140,8 +140,8 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 			var grid: PackedStringArray = _grid(zone, day)
 			if grid != first:
 				problems.append("%s: the hub changed on day %d (depth 0 is never reseeded)" % [zone, day])
-			# The tent, the bedroll (1.8 m east) and the heater (1.6 m west) spill into the
-			# neighbours east and west: all three cells must be open floor.
+			# The camp is wider than its own cell and spills into the neighbours east and
+			# west: all three cells must be open floor.
 			for dx: int in [-1, 0, 1]:
 				var at: Vector2i = Vector2i(cell.x + dx, cell.y)
 				if at.x < 0 or at.x >= grid[0].length() or grid[at.y][at.x] != ".":
@@ -173,6 +173,35 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 	return "\n".join(problems)
 
 # --- The props in the scenes ------------------------------------------------------------
+
+func test_every_camps_built_props_stay_inside_the_footprint() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var half: Vector2 = CampProps.FOOTPRINT_M * 0.5
+	var bounds: Rect2 = Rect2(-half, CampProps.FOOTPRINT_M).grow(0.001)
+	var problems: Array[String] = []
+	if Camp.zones().is_empty():
+		problems.append("there are no camp zones to check")
+	for zone: String in Camp.zones():
+		var prop: CampProps = CampProps.new(zone)
+		tree.root.add_child(prop)
+		var meshes: Array[Node] = prop.get_node("CampSpot").find_children("*", "MeshInstance3D", true, false)
+		if meshes.is_empty():
+			problems.append("%s: the camp built no props" % zone)
+		for node: Node in meshes:
+			var part: MeshInstance3D = node as MeshInstance3D
+			if part.mesh == null or part.mesh.get_aabb().size == Vector3.ZERO:
+				problems.append("%s: the prop at %s has no mesh to measure" % [zone, part.position])
+				continue
+			# In CampSpot's space (the footprint is centred on it), so a nested part is measured too.
+			var to_spot: Transform3D = (prop.get_node("CampSpot") as Node3D).global_transform.affine_inverse() * part.global_transform
+			var box: AABB = to_spot * part.mesh.get_aabb()
+			var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+			if not bounds.encloses(rect):
+				problems.append("%s: the prop at %s reaches %s, outside the footprint" % [zone, part.position, rect])
+		tree.root.remove_child(prop)
+		prop.free()
+	return "\n".join(problems)
+
 
 ## Waits for the zone scene that replaces `old` to be up and the swap to be over.
 func _scene_after(old_id: int) -> Node:
