@@ -300,8 +300,11 @@ func test_helper_indexes_nothing_without_a_clearance() -> String:
 	for size: float in [0.0, -1.0]:
 		if not ZoneTrail._index(points, size).is_empty():
 			return "A clearance of %.1f indexed points." % size
-		if ZoneTrail._near({Vector2i.ZERO: points}, size, Vector2.ZERO, size):
-			return "A clearance of %.1f found a point near." % size
+		var here: Array[Vector2] = [Vector2.ZERO]
+		if ZoneTrail._near({Vector2i.ZERO: here}, size, Vector2.ZERO, 1.0):
+			return "A bucket size of %.1f found a point near." % size
+		if ZoneTrail._near({Vector2i.ZERO: here}, 1.0, Vector2.ZERO, size):
+			return "A radius of %.1f found a point near." % size
 		if ZoneTrail.plan(_straight(), 5, points, size) != ZoneTrail.plan(_straight(), 5):
 			return "A clearance of %.1f dropped dashes." % size
 	return ""
@@ -347,8 +350,8 @@ func test_trail_follows_drained_pools() -> String:
 	return "" if changed > 0 else "Draining the pools never changed a route."
 
 
-## The scene builds from the synced record, and redraws (one trail) when it changes in place.
-func test_scene_state_comes_from_the_synced_records() -> String:
+## The state comes from the synced record, and adding again replaces the trail.
+func test_state_comes_from_the_synced_records() -> String:
 	var held: Dictionary = GameState.rooms_shored.duplicate(true)
 	var data: Dictionary = ZoneTrails.layout_of(MineDepth.ZONE, 1, 7, 1)
 	var id: String = data["rockfalls"][0]["id"]
@@ -365,3 +368,99 @@ func test_scene_state_comes_from_the_synced_records() -> String:
 			and node.multimesh.instance_count == ZoneTrails.markers(MineDepth.ZONE, 1, 7, 1, state).size()
 	root.free()
 	return "" if ok else "A redraw did not replace the trail."
+
+
+func test_basalt_and_aquifer_state_come_from_the_synced_records() -> String:
+	var held_basalt: Dictionary = GameState.basalt_cleared.duplicate(true)
+	var held_pools: Dictionary = GameState.pools_drained.duplicate(true)
+	GameState.basalt_cleared = {}
+	GameState.pools_drained = {}
+	var blocked: Dictionary = ZoneTrails.state_today(ZoneDepth.ZONE, 1, 1)
+	var wet: Dictionary = ZoneTrails.state_today(AquiferDepth.ZONE, 1, 1)
+	GameState.basalt_cleared = {ZoneDepth.ZONE: {"day": 1, "ids": [ZoneDepth.basalt_storage_id(1)]}}
+	var id: String = AquiferDepth.storage_id(1, AquiferDepth.POOL_IDS[0])
+	GameState.pools_drained = {AquiferDepth.ZONE: {"day": 1, "ids": [id]}}
+	var cleared: Dictionary = ZoneTrails.state_today(ZoneDepth.ZONE, 1, 1)
+	var drained: Dictionary = ZoneTrails.state_today(AquiferDepth.ZONE, 1, 1)
+	var expected: Array = AquiferDepth.drained_today(GameState.pools_drained, 1)
+	GameState.basalt_cleared = held_basalt
+	GameState.pools_drained = held_pools
+	if blocked != {"cleared": false} or cleared != {"cleared": true}:
+		return "The basalt state does not come from basalt_cleared: %s, %s." % [blocked, cleared]
+	if expected.is_empty() or wet != {"drained": []} or drained != {"drained": expected}:
+		return "The pools' state does not come from pools_drained: %s, %s." % [wet, drained]
+	return ""
+
+
+## The first [seed, depth] whose trail has another number of dashes once `state` is given, so a
+## redraw from the wrong state shows. [] if there is none.
+func _telling_place(zone: String, state_of: Callable) -> Array:
+	for world_seed: int in range(0, 200):
+		for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
+			var state: Dictionary = state_of.call(world_seed, depth)
+			if not state.is_empty() and ZoneTrails.markers(zone, depth, world_seed, 1, state).size() != ZoneTrails.markers(zone, depth, world_seed, 1).size():
+				return [world_seed, depth]
+	return []
+
+
+## Builds the real zone scene with nothing shored or cleared, then calls its own redraw with a state
+## the synced record does not hold yet: the one trail drawn must follow the argument.
+func _redraw_follows(path: String, zone: String, method: String, argument_of: Callable, state_of: Callable) -> String:
+	var place: Array = _telling_place(zone, state_of)
+	if place.is_empty():
+		return "%s: no place where the state changes the trail." % zone
+	var world_seed: int = place[0]
+	var depth: int = place[1]
+	var held: Array = [GameClock.elapsed_days, GameState.world_seed, GameState.rover_zone, GameState.rover_depth,
+			GameState.rover_lent, GameState.rooms_shored, GameState.basalt_cleared, ZoneDepth.local_zone,
+			ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.arrive_pending]
+	GameClock.elapsed_days = 0.25
+	var day: int = GameClock.get_day_index()
+	GameState.set_world_seed(world_seed)
+	GameState.rover_zone = zone
+	GameState.rover_depth = depth
+	GameState.rover_lent = true
+	GameState.rooms_shored = {}
+	GameState.basalt_cleared = {}
+	ZoneDepth.local_zone = zone
+	ZoneDepth.local_depth = depth
+	ZoneDepth.local_layout = ZoneTrails.layout_of(zone, depth, world_seed, day)
+	ZoneDepth.arrive_pending = false
+	var argument: Variant = argument_of.call(world_seed, depth)
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var world: Node = scene.get_node("WorldView/WorldViewport/World")
+	var before: int = (world.get_node("ZoneTrail") as MultiMeshInstance3D).multimesh.instance_count
+	scene.call(method, argument)
+	var after: int = (world.get_node("ZoneTrail") as MultiMeshInstance3D).multimesh.instance_count
+	var trails: int = world.find_children("ZoneTrail*", "MultiMeshInstance3D", false, false).size()
+	var shut: int = ZoneTrails.markers(zone, depth, world_seed, day).size()
+	var open: int = ZoneTrails.markers(zone, depth, world_seed, day, state_of.call(world_seed, depth)).size()
+	scene.free()
+	GameClock.elapsed_days = held[0]
+	GameState.set_world_seed(held[1])
+	GameState.rover_zone = held[2]
+	GameState.rover_depth = held[3]
+	GameState.rover_lent = held[4]
+	GameState.rooms_shored = held[5]
+	GameState.basalt_cleared = held[6]
+	ZoneDepth.local_zone = held[7]
+	ZoneDepth.local_depth = held[8]
+	ZoneDepth.local_layout = held[9]
+	ZoneDepth.arrive_pending = held[10]
+	if before != shut or after != open or shut == open or trails != 1:
+		return "%s: %d trails, %d then %d dashes (expected %d then %d)." % [zone, trails, before, after, shut, open]
+	return ""
+
+
+func test_mine_redraw_uses_the_shored_ids_it_is_given() -> String:
+	var shored := func(world_seed: int, depth: int) -> Array:
+		return ZoneTrails.layout_of(MineDepth.ZONE, depth, world_seed, 1)["rockfalls"].map(func(fall: Dictionary) -> String: return fall["id"])
+	return _redraw_follows("res://scenes/colony_mine.tscn", MineDepth.ZONE, "_rebuild_rockfalls", shored,
+			func(world_seed: int, depth: int) -> Dictionary: return {"shored": shored.call(world_seed, depth)})
+
+
+func test_basalt_redraw_uses_the_cleared_flag_it_is_given() -> String:
+	return _redraw_follows("res://scenes/basalt_tunnels.tscn", ZoneDepth.ZONE, "_rebuild_basalt",
+			func(_world_seed: int, _depth: int) -> bool: return true,
+			func(_world_seed: int, _depth: int) -> Dictionary: return {"cleared": true})

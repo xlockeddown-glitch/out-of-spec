@@ -352,11 +352,45 @@ func test_no_moon_dash_reaches_a_sites_ring() -> String:
 		if (found["places"] as Array).size() != ZoneTrailsOpen.sites(moon).size():
 			return "%s: a site has no ring." % moon
 		for world_seed: int in SEEDS:
-			for mark: Dictionary in ZoneTrailsOpen.markers(found, moon, world_seed):
+			var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, moon, world_seed)
+			if marks.size() < 3:
+				return "%s seed %d: the rings left only %d dashes." % [moon, world_seed, marks.size()]
+			for mark: Dictionary in marks:
+				var quad: PackedVector2Array = _dash_corners(mark)
 				for place: Rect2 in found["places"]:
-					if place.intersects(ZoneTrailsOpen.dash_rect(mark)):
+					var ring := PackedVector2Array([place.position, Vector2(place.end.x, place.position.y),
+							place.end, Vector2(place.position.x, place.end.y)])
+					if not Geometry2D.intersect_polygons(quad, ring).is_empty():
 						return "%s seed %d: a dash reaches into a site's ring at %s." % [moon, world_seed, mark["at"]]
 	return ""
+
+
+## A circle by the way in keeps its own ground blocked; only the room kept round it is freed.
+func test_the_start_clearing_keeps_a_circle_blocked() -> String:
+	var way_in: Vector3 = ZoneTrailsOpen.entrance(Shuttle.PHOBOS)
+	var start := Vector2i(roundi(way_in.x / ZoneTrailsOpen.STEP_M), roundi(way_in.z / ZoneTrailsOpen.STEP_M))
+	var middle: Vector2 = Vector2(start + Vector2i(2, 0)) * ZoneTrailsOpen.STEP_M
+	var found := {"blocks": [] as Array[Rect2], "circles": [Vector3(middle.x, middle.y, 0.3)] as Array[Vector3], "flats": []}
+	var blocked: Dictionary = ZoneTrailsOpen.blocked_cells(found)
+	var beside: Vector2i = start + Vector2i(2, 2)
+	if not blocked.has(beside) or not blocked.has(start + Vector2i(2, 0)):
+		return "Precondition: the circle does not block its cells."
+	ZoneTrailsOpen._clear_start(blocked, found, start)
+	if not blocked.has(start + Vector2i(2, 0)) or not blocked.has(start + Vector2i(3, 0)):
+		return "The start clearing freed the circle itself."
+	if blocked.has(beside):
+		return "The start clearing kept the room round the circle."
+	return ""
+
+
+## The dash's four corners on the ground, from the transform it is drawn with (not dash_rect).
+func _dash_corners(mark: Dictionary) -> PackedVector2Array:
+	var list: Array[Dictionary] = [mark]
+	var drawn: Transform3D = ZoneTrail.transforms(list)[0]
+	var out := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		out.append(_flat(drawn * Vector3(corner.x, 0.0, corner.y)))
+	return out
 
 
 ## Three walls and a narrow way out: the room kept round them would shut a one-cell start in.
