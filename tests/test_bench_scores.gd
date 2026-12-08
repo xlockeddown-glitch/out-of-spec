@@ -749,10 +749,24 @@ func _check_guest_refusal(gs: GameStateScript) -> String:
 	gs.calibrate(id, "player_2", false)
 	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
 		return "A calibration without a standard must use up the armed factor (residual=%s)." % sensor.next_residual_scale
-	MinigameScore.arm(gs, id, 100)
-	gs.calibrate(id, "player_2", true, 0.0, "no_such_robot")
-	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
-		return "A robot's calibration must take back the armed factor (residual=%s)." % sensor.next_residual_scale
+	# zero() uses the factor up whoever calibrates, so only the as-left shows
+	# whether a robot's calibration took it back first.
+	var robot_as_left: Array[float] = []
+	for armed: bool in [false, true]:
+		gs.player_skill_xp.clear()
+		sensor.error = 0.0
+		sensor.last_cal_day = -1
+		sensor._rng.seed = 811
+		if armed:
+			MinigameScore.arm(gs, id, 100)
+		var by_robot: Dictionary = gs.calibrate(id, "player_2", true, 0.0, "no_such_robot")
+		if by_robot.get("refused", false):
+			return "A robot's calibration was refused: %s" % [by_robot]
+		robot_as_left.append(float(by_robot["as_left"]))
+	if is_zero_approx(robot_as_left[0]) or not is_equal_approx(robot_as_left[0], robot_as_left[1]):
+		return "A robot's calibration must take back the armed factor (as_left %s)." % [robot_as_left]
+	if sensor.next_score != MinigameScore.SKIPPED:
+		return "A robot's calibration must use up the armed score."
 	sensor.last_cal_day = -1
 
 	# 2. Host FarmCommands.execute() path for a guest's calibrate_at_bench request.

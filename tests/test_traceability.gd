@@ -558,3 +558,41 @@ func test_recall_skips_partial_cal_log_entries() -> String:
 		problem = "The unit's latest complete record is suspect, so the unit is too."
 	gs.free()
 	return problem
+
+
+func test_load_rebuild_skips_partial_cal_log_entries() -> String:
+	var gs: GameStateScript = _make_state()
+	var unit_id: String = gs.HYGROMETER_ID
+	var whole: Dictionary = gs.calibrate(unit_id)
+	var data: Dictionary = gs.farm_to_dict()
+	for key: String in ["standard_id", "result", "day", "as_found", "as_left", "mpe",
+			"acceptance_limit", "as_found_in_tolerance", "instrument_id"]:
+		var partial: Dictionary = whole.duplicate()
+		partial.erase(key)
+		data["cal_log"].append(partial)
+	gs.put_farm(data)
+	var kept: Dictionary = gs.last_cal_records.get(unit_id, {})
+	var problem: String = ""
+	if not is_same(kept, gs.cal_log[0]):
+		problem = "The latest record must be the last whole one, got %s." % [kept]
+	gs.free()
+	return problem
+
+
+func test_traceability_chain_skips_partial_cal_log_entries() -> String:
+	var gs: GameStateScript = _make_state()
+	var unit_id: String = gs.HYGROMETER_ID
+	var whole: Dictionary = gs.calibrate(unit_id)
+	var expected: Dictionary = gs.traceability_chain(unit_id)
+	for key: String in ["standard_id", "day"]:
+		var partial: Dictionary = whole.duplicate()
+		partial.erase(key)
+		gs.cal_log.append(partial)
+	var chain: Variant = gs.traceability_chain(unit_id)
+	var problem: String = ""
+	if not expected.get("traceable", false):
+		problem = "The fixture needs a traceable unit: %s" % [expected]
+	elif not chain is Dictionary or chain != expected:
+		problem = "Partial records must not change the chain: %s" % [chain]
+	gs.free()
+	return problem
