@@ -29,8 +29,9 @@ const PAD_LAMP_M: float = 2.8
 const WAY_IN_LAMP_M: float = 4.5
 ## The Basalt Ridge's extra lamps (step 10), along the lit way from its pad to the
 ## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
-## corner lamps and of the tunnel pad and mouth [PLACEHOLDER].
-const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(23.5, -14.5)]
+## corner lamps and the mouth, and outside the tunnel pad's use reach
+## (GameState.TUNNEL_PAD_REACH_M) [PLACEHOLDER].
+const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.4, -13.6)]
 ## No two lamps of a biome stand closer than this.
 const MIN_GAP_M: float = 1.5
 const POST_HEIGHT_M: float = 1.1
@@ -80,6 +81,10 @@ static func spots(id: StringName) -> Array[Vector2]:
 		else:
 			var at: Vector2 = BiomeData.marker(id)
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+				# The Basalt Ridge leaves its south-west corner dark: it is within the
+				# tunnel pad's use reach, and the south way lamp stands beside it.
+				if id == &"basalt_ridge" and corner == Vector2(-1, 1):
+					continue
 				var spot: Vector2 = at + corner * PAD_LAMP_M
 				if _clear(spot):
 					found.append(spot)

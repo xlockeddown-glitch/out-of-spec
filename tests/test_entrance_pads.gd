@@ -15,6 +15,14 @@ const PADS: Dictionary = {
 const NO_PAD: Array[StringName] = [&"lava_tubes"]
 
 
+## Every surface pad: the zones' own and the Lava Tubes' parking spot.
+func _all_pads() -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2(GameState.TUNNEL_PAD.x, GameState.TUNNEL_PAD.z)]
+	for pad_at: Vector3 in PADS.values():
+		out.append(Vector2(pad_at.x, pad_at.z))
+	return out
+
+
 func test_placed_entrances_match_their_pads() -> String:
 	var placed: Array[StringName] = []
 	for id: StringName in BiomeData.ids():
@@ -44,12 +52,10 @@ func test_listed_zones_are_real() -> String:
 
 
 ## Small scatter and big clutter keep SurfaceScatter.ENTRANCE_CLEAR_M from every
-## zone pad. Every road lamp stands off each pad's 4 by 4 m footprint and outside
+## surface pad. Every road lamp stands off each pad's 4 by 4 m footprint and outside
 ## the pad's own reach, GameState.TUNNEL_PAD_REACH_M.
 func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
-	var pads: Array[Vector2] = []
-	for pad_at: Vector3 in PADS.values():
-		pads.append(Vector2(pad_at.x, pad_at.z))
+	var pads: Array[Vector2] = _all_pads()
 	var checked: int = 0
 	for id: StringName in RoadLamps.lamp_ids():
 		for lamp: Vector2 in RoadLamps.spots(id):
@@ -81,9 +87,65 @@ func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
 
 
 ## The fixed dressing of the biomes that have any near a way in keeps
-## SurfaceScatter.ENTRANCE_CLEAR_M from the four pads placed in slice 225
+## SurfaceScatter.ENTRANCE_CLEAR_M from every surface pad
 ## (small scatter is checked above).
-func test_dressing_stays_clear_of_the_new_pads() -> String:
+func test_dressing_stays_clear_of_the_pads() -> String:
+	var feet: Dictionary[String, Rect2] = _dressing_feet()
+	if feet.is_empty():
+		return "Footprints were lost in the merge"
+	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
+		return "A listed frost rock was refused"
+	for pad: Vector2 in _all_pads():
+		for label: String in feet:
+			var foot: Rect2 = feet[label]
+			if pad.distance_to(pad.clamp(foot.position, foot.end)) < SurfaceScatter.ENTRANCE_CLEAR_M:
+				return "The %s is on the pad at %s" % [label, pad]
+	return ""
+
+
+## The pads that are not a way in (biome markers, the field calibration pad, Bram's
+## bay, the farm notice board) have no use reach of their own to keep: nothing placed
+## by the layout stands on their footprint.
+func test_nothing_stands_on_the_other_pads() -> String:
+	var pads: Dictionary[String, Rect2] = {}
+	for id: StringName in BiomeMarkers.spoke_ids():
+		pads["%s marker" % id] = LandmarkDressing.footprint(BiomeData.marker(id), Vector2.ONE * BiomeData.PAD_HALF_M)
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	for pad_name: String in ["FieldCalPad", "BramBay"]:
+		var pad: Node3D = farm.get_node("WorldView/WorldViewport/World/" + pad_name)
+		var shape: CollisionShape3D = pad.find_children("*", "CollisionShape3D", false, false)[0]
+		var size: Vector3 = (shape.shape as BoxShape3D).size
+		var at := Vector2(pad.position.x + shape.position.x, pad.position.z + shape.position.z)
+		pads[pad_name] = LandmarkDressing.footprint(at, Vector2(size.x, size.z) * 0.5)
+	farm.free()
+	var board := Vector2(NoticeBoard.FARM_POSITION.x, NoticeBoard.FARM_POSITION.z)
+	pads["notice board"] = LandmarkDressing.footprint(board, Vector2(NoticeBoard.PAD_SIZE.x, NoticeBoard.PAD_SIZE.z) * 0.5)
+	var points: Dictionary[String, Vector2] = {}
+	for id: StringName in RoadLamps.lamp_ids():
+		for lamp: Vector2 in RoadLamps.spots(id):
+			points["%s lamp %s" % [id, lamp]] = lamp
+	for post: Dictionary in ExitSignposts.signs():
+		points["signpost %s" % post["at"]] = post["at"]
+	for seed_value: int in [0, 7, 99, 424242]:
+		for prop: Dictionary in SurfaceScatter.props(seed_value):
+			points["seed %d small prop %s" % [seed_value, prop["at"]]] = prop["at"]
+	var feet: Dictionary[String, Rect2] = _dressing_feet()
+	for seed_value: int in [0, 7, 99, 424242]:
+		for prop: Dictionary in BigScatter.props(seed_value):
+			for cell: Vector2i in prop["cells"]:
+				feet["seed %d big cell %s" % [seed_value, cell]] = Rect2(Vector2(cell * Terrain.CELL_M), Vector2.ONE * Terrain.CELL_M)
+	var found: Array[String] = []
+	for pad_label: String in pads:
+		for label: String in points:
+			if pads[pad_label].has_point(points[label]):
+				found.append("%s on %s" % [label, pad_label])
+		for label: String in feet:
+			if pads[pad_label].intersects(feet[label]):
+				found.append("%s on %s" % [label, pad_label])
+	return "; ".join(found)
+
+
+func _dressing_feet() -> Dictionary[String, Rect2]:
 	var feet: Dictionary[String, Rect2] = {}
 	for rock: Vector4 in FrostDressing.spots():
 		feet["frost rock %s" % rock] = LandmarkDressing.footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z)
@@ -106,13 +168,6 @@ func test_dressing_stays_clear_of_the_new_pads() -> String:
 		for label: String in set_of:
 			feet["%s landmark %s" % [biome, label]] = set_of[label]
 	if feet.size() != expected:
-		return "Footprints were lost in the merge: %d of %d kept" % [feet.size(), expected]
-	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
-		return "A listed frost rock was refused"
-	for pad_at: Vector3 in [GameState.ICE_PAD, GameState.VALLES_PAD, GameState.OLYMPUS_PAD, GameState.POLAR_PAD]:
-		var pad := Vector2(pad_at.x, pad_at.z)
-		for label: String in feet:
-			var foot: Rect2 = feet[label]
-			if pad.distance_to(pad.clamp(foot.position, foot.end)) < SurfaceScatter.ENTRANCE_CLEAR_M:
-				return "The %s is on the pad at %s" % [label, pad]
-	return ""
+		push_error("Footprints were lost in the merge")
+		return {}
+	return feet

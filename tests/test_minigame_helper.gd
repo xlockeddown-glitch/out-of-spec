@@ -9,7 +9,7 @@ extends RefCounted
 ## (c) host verification and floor(25 %) personal skill XP share with unchanged
 ##     player XP and lab XP, and ignored refused helpers,
 ## (d) alone -> no helper ever,
-## (e) CoopSession.PROTOCOL == 109.
+## (e) CoopSession.PROTOCOL == 110.
 
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -638,8 +638,8 @@ func test_alone_never_has_a_helper() -> String:
 # --- (e) Protocol bumped to 57 -----------------------------------------------
 
 func test_protocol_is_57_and_command_shapes() -> String:
-	if CoopSession.PROTOCOL != 109:
-		return "CoopSession.PROTOCOL must be 109, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 110:
+		return "CoopSession.PROTOCOL must be 110, got %d." % CoopSession.PROTOCOL
 	var env: Dictionary = _env([HOST, GUEST] as Array[String], true, false)
 	var commands: Node = env["commands"]
 	var id: String = env["gs"].STEERING_ID
