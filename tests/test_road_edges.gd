@@ -167,6 +167,10 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 		for entry: Dictionary in list:
 			var at: Vector2 = entry["at"]
 			var line: Array = lines[entry["road"]]
+			# Measured here from the raw polyline, not through RoadEdges or road_gap.
+			var astray: float = _off_line(entry["on"], line)
+			if astray > 0.001:
+				return "The piece at %s was laid from %s, %.3f m off its road line." % [at, entry["on"], astray]
 			if entry["why"] == "bend":
 				if not RoadEdges.bends(line).any(func(bend: Vector2) -> bool: return at.distance_to(bend) <= 7.0):
 					return "The bend piece at %s is at no bend." % at
@@ -185,6 +189,13 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 			if not list.any(func(e: Dictionary) -> bool: return e["kind"] == kind):
 				return "Seed %d never uses %s." % [world_seed, RoadEdges.MODELS[kind]]
 	return ""
+
+
+func _off_line(point: Vector2, line: Array) -> float:
+	var best: float = INF
+	for i: int in range(line.size() - 1):
+		best = minf(best, point.distance_to(Geometry2D.get_closest_point_to_segment(point, line[i], line[i + 1])))
+	return best
 
 
 func test_the_same_seed_gives_the_same_pieces() -> String:
