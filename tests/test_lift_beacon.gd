@@ -290,11 +290,12 @@ func test_moon_depths_without_a_lift_have_no_beacon() -> String:
 
 
 func test_moon_beacon_position_is_the_same_for_host_and_guest() -> String:
-	var sides := _both_sides(777, func() -> Vector3: return _moon_beacon(MoonDepth.LIFT_DEPTH, GameState.world_seed))
-	if sides["problem"] != "":
-		return sides["problem"]
-	if sides["host"] == Vector3.INF or sides["host"] != sides["guest"]:
-		return "Host and guest put the moon lift beacon in different places."
+	for world_seed: int in [777, 31338]:
+		var sides := _both_sides(world_seed, func() -> Vector3: return _moon_beacon(MoonDepth.LIFT_DEPTH, GameState.world_seed))
+		if sides["problem"] != "":
+			return "Seed %d: %s" % [world_seed, sides["problem"]]
+		if sides["host"] == Vector3.INF or sides["host"] != sides["guest"]:
+			return "Seed %d: host and guest put the moon lift beacon in different places." % world_seed
 	return ""
 
 

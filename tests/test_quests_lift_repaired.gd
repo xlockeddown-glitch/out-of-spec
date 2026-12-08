@@ -227,9 +227,15 @@ func test_a_float_depth_as_json_loads_it_is_accepted_and_holds_once_repaired() -
 			return "Depth 3.0 was refused: %s" % QuestEngine.data_problem(quest)
 		if QuestEngine.check_value(gs, step, []) != 0:
 			return "Held with no repair."
+		if QuestEngine.offer_holds(gs, quest["offer"], []) or QuestEngine._closed(gs, quest, []):
+			return "The offer or closed_when held with no repair."
 		var problem: String = _repair(gs, TUBES, 3)
 		if problem != "":
 			return "Could not repair: %s" % problem
+		if not QuestEngine.offer_holds(gs, quest["offer"], []):
+			return "The offer with depth 3.0 did not hold once repaired."
+		if not QuestEngine._closed(gs, quest, []):
+			return "closed_when with depth 3.0 did not hold once repaired."
 		return "" if QuestEngine.check_value(gs, step, []) == 1 else "Did not hold once repaired.", [])
 
 

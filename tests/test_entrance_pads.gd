@@ -93,9 +93,20 @@ func test_dressing_stays_clear_of_the_new_pads() -> String:
 	for part_name: String in parts:
 		var part: Vector4 = parts[part_name]
 		feet["landing " + part_name] = LandmarkDressing.footprint(Vector2(part.x, part.y), Vector2(part.z, part.w))
-	for set_of: Dictionary[String, Rect2] in [FrostDressing.landmark_footprints(),
-			BasaltDressing.landmark_footprints(), LandingDressing.landmark_footprints()]:
-		feet.merge(set_of)
+	# Keys are prefixed by biome: merged bare, same-named landmarks would overwrite each other.
+	var expected: int = feet.size()
+	var by_biome: Dictionary[String, Dictionary] = {
+		"frost": FrostDressing.landmark_footprints(),
+		"basalt": BasaltDressing.landmark_footprints(),
+		"landing": LandingDressing.landmark_footprints(),
+	}
+	for biome: String in by_biome:
+		var set_of: Dictionary = by_biome[biome]
+		expected += set_of.size()
+		for label: String in set_of:
+			feet["%s landmark %s" % [biome, label]] = set_of[label]
+	if feet.size() != expected:
+		return "Footprints were lost in the merge: %d of %d kept" % [feet.size(), expected]
 	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
 		return "A listed frost rock was refused"
 	for pad_at: Vector3 in [GameState.ICE_PAD, GameState.VALLES_PAD, GameState.OLYMPUS_PAD, GameState.POLAR_PAD]:
