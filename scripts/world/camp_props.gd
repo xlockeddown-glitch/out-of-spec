@@ -31,11 +31,11 @@ func _ready() -> void:
 	add_child(_camp)
 	_camp.add_child(_part(_tent_mesh(), Vector3(0.0, 0.7, 0.0), _flat(CANVAS)))
 	_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
-	_camp.add_child(_part(_box(Vector3(0.7, 0.1, 1.6)), Vector3(1.8, 0.07, 0.0), _flat(ROLL)))
-	_camp.add_child(_part(_cylinder(0.22, 0.5), Vector3(-1.6, 0.25, 0.9), _flat(STEEL)))
-	_camp.add_child(_part(_cylinder(0.14, 0.05), Vector3(-1.6, 0.52, 0.9), _glow(EMBER, 1.4)))
+	_camp.add_child(_part(_box(Vector3(0.5, 0.1, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
+	_camp.add_child(_part(_cylinder(0.22, 0.5), Vector3(-1.25, 0.25, 0.9), _flat(STEEL)))
+	_camp.add_child(_part(_cylinder(0.14, 0.05), Vector3(-1.25, 0.52, 0.9), _glow(EMBER, 1.4)))
 	var light := OmniLight3D.new()
-	light.position = Vector3(-1.6, 0.9, 0.9)
+	light.position = Vector3(-1.25, 0.9, 0.9)
 	light.light_color = EMBER
 	light.omni_range = LIGHT_RANGE_M
 	light.light_energy = LIGHT_ENERGY
