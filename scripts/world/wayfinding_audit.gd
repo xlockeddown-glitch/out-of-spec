@@ -118,7 +118,9 @@ static func uncalled_builders(source: String) -> Array[String]:
 	var body: String = source.replace("\r", "").get_slice("\nfunc _ready(", 1).get_slice("\nfunc ", 0)
 	var out: Array[String] = []
 	for builder: StringName in PAD_BUILDERS:
-		if not body.contains("\n\t%s()\n" % builder):
+		# One tab only (a gated call is indented further); a trailing comment is fine.
+		var call_line := RegEx.create_from_string("\\n\\t%s\\(\\)[ \\t]*(#[^\\n]*)?(\\n|$)" % builder)
+		if call_line.search(body) == null:
 			out.append("main_farm._ready does not call %s" % builder)
 	return out
 
@@ -295,13 +297,17 @@ static func walker_beacon_problems(seeds: Array[int]) -> Array[String]:
 		for depth: int in range(1, depth_count(id) + 1):
 			var scene: Node = build_walker_depth(zone, depth)
 			root.add_child(scene)
+			var before: int = out.size()
 			for world_seed: int in seeds:
 				GameState.world_seed = world_seed
+				# The decks change with the day too: a week of days across the seeds.
+				GameClock.elapsed_days = float(held["days"]) + float(world_seed % 7)
 				rebuild_walker_depth(scene)
 				for problem: String in placement_problems(scene):
 					out.append("seed %d: %s depth %d: %s" % [world_seed, zone, depth, problem])
-				if not out.is_empty():
+				if out.size() > before:
 					break
+			GameClock.elapsed_days = held["days"]
 			root.remove_child(scene)
 			scene.free()
 	_release(held)
@@ -360,6 +366,11 @@ static func placement_problems(scene: Node) -> Array[String]:
 
 static func _floor_under(scene: Node, at: Vector3) -> bool:
 	if scene is MoonCave:
+		# The slope is a raised slab: a foot on the flat floor stays off it.
+		var slope := scene.find_child("Slope", true, false) as MeshInstance3D
+		var area: AABB = slope.global_transform * slope.get_aabb()
+		if at.x >= area.position.x and at.x <= area.end.x and at.z >= area.position.z and at.z <= area.end.z:
+			return false
 		# The walls are 1 m thick, centred on the floor's edges.
 		return absf(at.x) < MoonCave.HALF_X - 0.5 and absf(at.z) < MoonCave.HALF_Z - 0.5 and absf(at.y) < 0.1
 	if scene is BeltClaim:
@@ -380,7 +391,7 @@ static func _floor_under(scene: Node, at: Vector3) -> bool:
 
 static func _hold() -> Dictionary:
 	return {
-		"seed": GameState.world_seed,
+		"seed": GameState.world_seed, "days": GameClock.elapsed_days,
 		"zone": GameState.rover_zone, "depth": GameState.rover_depth, "lent": GameState.rover_lent,
 		"local": GameState.local_player_id, "places": GameState.player_places.duplicate(true),
 		"trips": GameState.shuttle_trips.duplicate(true), "belt": BeltClaim.local_depth,
@@ -391,6 +402,7 @@ static func _hold() -> Dictionary:
 
 static func _release(held: Dictionary) -> void:
 	GameState.world_seed = held["seed"]
+	GameClock.elapsed_days = held["days"]
 	GameState.rover_zone = held["zone"]
 	GameState.rover_depth = held["depth"]
 	GameState.rover_lent = held["lent"]

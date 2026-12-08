@@ -127,6 +127,10 @@ func test_the_walker_placement_check_can_fail() -> String:
 		beacon.global_position = Vector3(500.0, at.y, 500.0)
 		if WayfindingAudit.placement_problems(scene).is_empty():
 			problem = "%s: a beacon off the floor passed" % zone
+		if scene is MoonCave:
+			var slope: Node3D = scene.find_child("Slope", true, false) as Node3D
+			if WayfindingAudit._floor_under(scene, Vector3(slope.global_position.x, 0.0, slope.global_position.z)):
+				problem = "%s: the slope counted as flat floor" % zone
 		var hatch: Node3D = scene.find_child("Hatch*", true, false) as Node3D
 		beacon.global_position = Vector3(hatch.global_position.x, at.y, hatch.global_position.z)
 		if not "; ".join(WayfindingAudit.placement_problems(scene)).contains("runs into"):
@@ -153,6 +157,11 @@ func test_the_pad_and_road_checks_can_fail() -> String:
 		return "A blocked road passed"
 	if WayfindingAudit.uncalled_builders("\nfunc _ready() -> void:\n\tif false:\n\t\t_build_sinkhole()\n").size() != WayfindingAudit.PAD_BUILDERS.size():
 		return "A farm that skips its pad builders passed"
+	var commented: String = "\nfunc _ready() -> void:\n"
+	for builder: StringName in WayfindingAudit.PAD_BUILDERS:
+		commented += "\t%s()  # pad \n" % builder
+	if not WayfindingAudit.uncalled_builders(commented).is_empty():
+		return "A builder call with a trailing comment was missed"
 	var buried: Array = [{"id": &"test", "at": BigScatter.props(0)[0]["at"]}]
 	var found: Array[String] = WayfindingAudit.seed_road_problems(0, _farm_context()["fixed"], roads, buried)
 	return "" if "; ".join(found).contains("stands in the test sign") else "A prop on a sign passed"
