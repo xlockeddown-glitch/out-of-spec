@@ -200,7 +200,10 @@ func test_dashes_keep_clear_of_the_small_scatter() -> String:
 			for prop: Dictionary in ZoneScatter.zone_props(zone, depth, world_seed, 1, layout_data):
 				points.append(_world(ZoneScatter.world_position(prop)))
 			scattered += points.size()
-			for mark: Dictionary in ZoneTrails.markers(zone, depth, world_seed, 1):
+			var marks: Array = ZoneTrails.markers(zone, depth, world_seed, 1)
+			if marks.is_empty():
+				return "%s depth %d seed %d: no trail markers to check." % [zone, depth, world_seed]
+			for mark: Dictionary in marks:
 				if _within(mark, points, ZoneTrail.SMALL_CLEAR_M - 0.001):
 					return "%s depth %d seed %d: scatter sits on the trail at %s." % [zone, depth, world_seed, mark["at"]]
 			# The same plan with the scatter not avoided, to show the check above has something to catch.
