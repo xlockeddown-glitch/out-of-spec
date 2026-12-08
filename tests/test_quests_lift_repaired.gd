@@ -185,6 +185,76 @@ func test_an_offer_on_a_lift_nobody_can_repair_is_refused() -> String:
 	return ""
 
 
+## No `when` has a negated form: an ending with one is refused as unknown before
+## its lift is read.
+func test_an_ending_or_closed_when_on_a_lift_nobody_can_repair_is_refused() -> String:
+	for when: String in ["lift_repaired", "not_lift_repaired"]:
+		for place: String in ["ending", "closed_when"]:
+			var quest: Dictionary = _quest("q", TUBES, 3)
+			var good: Dictionary = { "when": when, "zone": TUBES, "depth": 3 }
+			_put_check(quest, place, good)
+			if place == "ending" and when == "not_lift_repaired":
+				if not QuestEngine.data_problem(quest).contains("this build does not have"):
+					return "A negated ending was accepted."
+			elif QuestEngine.data_problem(quest) != "":
+				return "A good %s %s was refused: %s" % [when, place, QuestEngine.data_problem(quest)]
+			for bad: Dictionary in [{ "zone": "atlantis", "depth": 3 }, { "zone": TUBES, "depth": 99 },
+					{ "zone": TUBES, "depth": 3.5 }, { "zone": TUBES }, {}]:
+				_put_check(quest, place, bad.merged({ "when": when }))
+				var want: String = "this build does not have" if place == "ending" and when == "not_lift_repaired" else "lift nobody can repair"
+				if not QuestEngine.data_problem(quest).contains(want):
+					return "A %s %s with %s was not refused for its lift." % [when, place, bad]
+	return ""
+
+
+func _put_check(quest: Dictionary, place: String, check: Dictionary) -> void:
+	if place == "ending":
+		quest["endings"] = [check.merged({ "id": "end", "phone": "Done." })]
+	else:
+		quest["closed_when"] = check
+
+
+func test_a_float_depth_as_json_loads_it_is_accepted_and_holds_once_repaired() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var quest: Dictionary = JSON.parse_string(JSON.stringify(_quest("q", TUBES, 3)))
+		var step: Dictionary = quest["steps"][0]
+		step["depth"] = 3.0
+		var check: Dictionary = { "when": "lift_repaired", "zone": TUBES, "depth": 3.0 }
+		quest["offer"] = check.duplicate()
+		_put_check(quest, "ending", check)
+		_put_check(quest, "closed_when", check)
+		if typeof(step["depth"]) != TYPE_FLOAT or QuestEngine.data_problem(quest) != "":
+			return "Depth 3.0 was refused: %s" % QuestEngine.data_problem(quest)
+		if QuestEngine.check_value(gs, step, []) != 0:
+			return "Held with no repair."
+		var problem: String = _repair(gs, TUBES, 3)
+		if problem != "":
+			return "Could not repair: %s" % problem
+		return "" if QuestEngine.check_value(gs, step, []) == 1 else "Did not hold once repaired.", [])
+
+
+## DOCUMENTS current behaviour only; a design decision is pending, so do not read
+## this as the wanted rule. ZoneDepth.is_lift_depth() allows depths that
+## GameState.repair_lift() cannot repair: depth 6 of the outer moons and of the
+## asteroid belt. It allows no Olympus depth (the caves stop at depth 2).
+func test_documents_lift_depths_that_cannot_be_repaired() -> String:
+	var gaps: Array = []
+	for zone: StringName in ZoneData.ids():
+		for depth: int in range(1, ZoneDepth.max_depth_of(str(zone)) + 1):
+			if ZoneDepth.is_lift_depth(depth, str(zone)) and not QuestEngine.has_repairable_lift(str(zone), depth):
+				gaps.append("%s:%d" % [zone, depth])
+			if str(zone) == OlympusDepth.ZONE and ZoneDepth.is_lift_depth(depth, str(zone)):
+				return "Olympus depth %d is now a lift depth." % depth
+	gaps.sort()
+	if gaps != ["%s:6" % BeltDepth.ZONE, "%s:6" % MoonDepth.ZONE]:
+		return "The unrepairable lift depths changed: %s" % [gaps]
+	return _run(func(gs: GameStateScript) -> String:
+		for zone: String in [MoonDepth.ZONE, BeltDepth.ZONE]:
+			if _repair(gs, zone, 6) == "":
+				return "repair_lift() now repairs depth 6 of %s." % zone
+		return "", [])
+
+
 ## Repairs the lift through GameState.repair_lift(), with the host standing at it.
 func _repair(gs: GameStateScript, zone: String, depth: int) -> String:
 	gs.lifts_repaired = {zone: [3]} if depth == 6 else {}

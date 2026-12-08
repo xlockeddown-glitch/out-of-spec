@@ -908,6 +908,8 @@ static func data_problem(quest: Dictionary) -> String:
 	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(offer):
 		return "its offer checks field_calibrated for a calibration nobody can make."
 	var closed: Dictionary = quest.get("closed_when", {})
+	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(closed):
+		return "its closed_when checks lift_repaired for a lift nobody can repair."
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(closed):
 		return "its closed_when checks probe_read for a read nobody can make."
 	if str(closed.get("when", "")).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(closed):
@@ -989,6 +991,8 @@ static func data_problem(quest: Dictionary) -> String:
 				return "ending '%s' has no check (when) or no line (phone)." % ending_id
 			if not when_known(ending["when"]):
 				return "ending '%s' has a check (when) this build does not have." % ending_id
+			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(ending):
+				return "ending '%s' checks lift_repaired for a lift nobody can repair." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(ending):
 				return "ending '%s' checks probe_read for a read nobody can make." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "field_calibrated" and not _names_field_calibration(ending):
