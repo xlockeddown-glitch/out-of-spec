@@ -142,6 +142,9 @@ func test_the_near_pad_lamps_stand_outside_the_pads_use_reach() -> String:
 		for at: Vector2 in RoadLamps.spots(zone):
 			if at.distance_to(BiomeData.zone_pad(zone)) <= GameState.TUNNEL_PAD_REACH_M:
 				return "%s: the lamp at %s is within the pad's use reach" % [zone, at]
+	var lit: int = RoadLamps.spots(&"valles_marineris").size()
+	if lit != 2:
+		return "Valles should light its two east pad corners, got %d lamps" % lit
 	return ""
 
 

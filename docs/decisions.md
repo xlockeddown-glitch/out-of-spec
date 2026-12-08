@@ -3849,5 +3849,5 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 ## 2026-12-07: Valles pad lamps (slice 233)
 
-- Valles' pad corner lamps stand outside the pad's use reach (`GameState.TUNNEL_PAD_REACH_M`), as the Aquifer's and Mine's do: (80.5, 11.5) and (80.5, 20.5). The north-west corner stays unlit, so the fork signpost keeps its one legal spot.
+- Valles' pad corner lamps stand outside the pad's use reach (`GameState.TUNNEL_PAD_REACH_M`), as the Aquifer's and Mine's do: (80.5, 11.5) and (80.5, 20.5). The north-west corner stays unlit, so the fork signpost keeps its one legal spot; the south-west one is within BRANCH_SIDE_M of the branch road.
 - Co-op PROTOCOL 108: scatter keeps clear of lamps, so small and big props near the pad differ from 107 on some seeds.

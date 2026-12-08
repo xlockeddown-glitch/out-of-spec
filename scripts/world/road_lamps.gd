@@ -67,9 +67,10 @@ static func spots(id: StringName) -> Array[Vector2]:
 			# A short branch (Valles, Aquifer, Mine) has little room beside it: light its pad's corners too.
 			if found.size() < 2:
 				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-					# Valles lights only its far (east) corners: the one legal spot for its
-					# fork signpost (ExitSignposts) is by the north-west one.
-					if id == &"valles_marineris" and corner.x < 0.0:
+					# Valles leaves its north-west corner dark: the one legal spot for its
+					# fork signpost (ExitSignposts) is beside it. (_clear already drops the
+					# south-west one: it is nearer the branch road than BRANCH_SIDE_M.)
+					if id == &"valles_marineris" and corner == Vector2(-1, -1):
 						continue
 					var spot: Vector2 = BiomeData.zone_pad(id) + corner * WAY_IN_LAMP_M
 					if _clear(spot) and _apart(spot, found):
