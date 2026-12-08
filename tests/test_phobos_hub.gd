@@ -647,6 +647,9 @@ func test_a_restored_farm_opens_the_hub_for_the_hosts_own_running_trip_only() ->
 	var held: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot()))
 	var held_open: bool = SaveGame.farm_open
 	var problems: Array[String] = []
+	# Not the run's own clock: near time zero (this suite run alone) an end 0.01 days back is
+	# negative, which the save refuses as no trip at all. restore(held) puts the clock back.
+	GameClock.elapsed_days = 1.0
 	GameState.shuttle_trips = { me: { "moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 0.1 } }
 	GameState.player_places[me] = [Shuttle.PHOBOS, 0]
 	var data: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot()))

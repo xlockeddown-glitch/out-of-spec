@@ -187,6 +187,40 @@ func test_dashes_stay_on_floor_and_off_props() -> String:
 	return ""
 
 
+func test_dashes_keep_clear_of_the_small_scatter() -> String:
+	var scattered := 0
+	var would_hit := 0
+	for world_seed: int in SEEDS:
+		for place: Array in _places():
+			var zone: String = place[0]
+			var depth: int = place[1]
+			var layout_data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
+			# What the scene's _add_scatter draws, read from ZoneScatter and not through ZoneTrails.
+			var points: Array[Vector2] = []
+			for prop: Dictionary in ZoneScatter.zone_props(zone, depth, world_seed, 1, layout_data):
+				points.append(_world(ZoneScatter.world_position(prop)))
+			scattered += points.size()
+			for mark: Dictionary in ZoneTrails.markers(zone, depth, world_seed, 1):
+				if _within(mark, points, ZoneTrail.SMALL_CLEAR_M - 0.001):
+					return "%s depth %d seed %d: scatter sits on the trail at %s." % [zone, depth, world_seed, mark["at"]]
+			# The same plan with the scatter not avoided, to show the check above has something to catch.
+			var open: Array[Dictionary] = ZoneTrail.plan(ZoneTrails.routes(zone, depth, world_seed, 1),
+					ZoneDepth.stream(world_seed, zone, depth, 1), ZoneTrails.avoid_points(zone, depth, world_seed, 1))
+			for mark: Dictionary in open:
+				if _within(mark, points, ZoneTrail.SMALL_CLEAR_M - 0.001):
+					would_hit += 1
+	if scattered == 0:
+		return "No scatter was found, so nothing was checked."
+	if would_hit == 0:
+		return "No dash would come near the scatter anyway, so this check cannot fail."
+	return ""
+
+
+func _within(mark: Dictionary, points: Array[Vector2], radius: float) -> bool:
+	var at: Vector2 = _world(mark["at"])
+	return points.any(func(point: Vector2) -> bool: return at.distance_to(point) < radius)
+
+
 func test_trail_is_visual_only_and_faint() -> String:
 	var root := Node3D.new()
 	var node: MultiMeshInstance3D = ZoneTrails.add(root, MineDepth.ZONE, 0, 7, 1)
