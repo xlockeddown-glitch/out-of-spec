@@ -3845,4 +3845,4 @@ Ryan approved the six recommended answers on 2026-12-04.
 ## 2026-12-07: Zone entrance data (slice 225)
 
 - `data/biomes.json` now places all six pad zones at their `GameState` pads: Ice Caves (-12, -76) in the Frost Flats; Valles (76, 16), Olympus (52, 76) and Polar Caps (-76, 28) in the Badlands row, where `BiomeData.biome_at` puts them.
-- Co-op PROTOCOL 107: small scatter and dressing keep clear of placed ways in on each machine, so props round these pads differ from 106. Save data is unchanged.
+- Co-op PROTOCOL 107: each machine builds small scatter clear of placed ways in, so the layout differs from 106 on some seeds (of the pinned four, 0 and 424242 moved; 7 and 99 did not). Dressing also avoids ways in, but no listed dressing moved; big clutter already kept off these pads. Save data is unchanged.

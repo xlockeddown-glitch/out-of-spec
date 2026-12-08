@@ -44,22 +44,28 @@ func test_listed_zones_are_real() -> String:
 
 
 ## Small scatter and big clutter keep SurfaceScatter.ENTRANCE_CLEAR_M from every
-## zone pad; road lamps keep the pads' own reach, GameState.TUNNEL_PAD_REACH_M,
-## except at Valles, whose short branch lights its own pad's corners (slice 205).
+## zone pad. Every road lamp stands off each pad's 4 by 4 m footprint and keeps the
+## pad's own reach, GameState.TUNNEL_PAD_REACH_M, except that Valles' short branch
+## lights its own pad's corners (slice 205).
 func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
 	var pads: Array[Vector2] = []
 	for pad_at: Vector3 in PADS.values():
 		pads.append(Vector2(pad_at.x, pad_at.z))
-	var lamps: Array[Vector2] = []
+	var valles := Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
+	var checked: int = 0
 	for id: StringName in RoadLamps.lamp_ids():
-		lamps.append_array(RoadLamps.spots(id))
-	if lamps.is_empty():
+		for lamp: Vector2 in RoadLamps.spots(id):
+			checked += 1
+			for pad: Vector2 in pads:
+				var off: Vector2 = (lamp - pad).abs()
+				if maxf(off.x, off.y) <= BiomeData.PAD_HALF_M:
+					return "A %s lamp at %s stands on the pad at %s" % [id, lamp, pad]
+				if pad == valles and id == &"valles_marineris":
+					continue
+				if lamp.distance_to(pad) < GameState.TUNNEL_PAD_REACH_M:
+					return "A %s lamp at %s is within reach of the pad at %s" % [id, lamp, pad]
+	if checked == 0:
 		return "No road lamps to check"
-	for pad: Vector2 in pads:
-		var valles := Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
-		for lamp: Vector2 in (lamps if pad != valles else []):
-			if lamp.distance_to(pad) < GameState.TUNNEL_PAD_REACH_M:
-				return "A road lamp at %s is within reach of the pad at %s" % [lamp, pad]
 	var reach: float = SurfaceScatter.ENTRANCE_CLEAR_M
 	for seed_value: int in [0, 7, 99, 424242]:
 		var small: Array[Dictionary] = SurfaceScatter.props(seed_value)
@@ -75,4 +81,31 @@ func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
 					var corner := Vector2(cell * Terrain.CELL_M)
 					if pad.distance_to(pad.clamp(corner, corner + Vector2.ONE * Terrain.CELL_M)) < reach:
 						return "Seed %d: big prop cell %s is on the pad at %s" % [seed_value, cell, pad]
+	return ""
+
+
+## The fixed dressing of the biomes that have any near a way in keeps
+## SurfaceScatter.ENTRANCE_CLEAR_M from the four pads placed in slice 225
+## (small scatter is checked above).
+func test_dressing_stays_clear_of_the_new_pads() -> String:
+	var feet: Dictionary[String, Rect2] = {}
+	for rock: Vector4 in FrostDressing.spots():
+		feet["frost rock %s" % rock] = LandmarkDressing.footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z)
+	for at: Vector2 in BasaltDressing.spots():
+		feet["basalt vent %s" % at] = LandmarkDressing.footprint(at, Vector2.ONE * BasaltDressing.VENT_HALF_M)
+	var parts: Dictionary[String, Vector4] = LandingDressing.parts()
+	for part_name: String in parts:
+		var part: Vector4 = parts[part_name]
+		feet["landing " + part_name] = LandmarkDressing.footprint(Vector2(part.x, part.y), Vector2(part.z, part.w))
+	for set_of: Dictionary[String, Rect2] in [FrostDressing.landmark_footprints(),
+			BasaltDressing.landmark_footprints(), LandingDressing.landmark_footprints()]:
+		feet.merge(set_of)
+	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
+		return "A listed frost rock was refused"
+	for pad_at: Vector3 in [GameState.ICE_PAD, GameState.VALLES_PAD, GameState.OLYMPUS_PAD, GameState.POLAR_PAD]:
+		var pad := Vector2(pad_at.x, pad_at.z)
+		for label: String in feet:
+			var foot: Rect2 = feet[label]
+			if pad.distance_to(pad.clamp(foot.position, foot.end)) < SurfaceScatter.ENTRANCE_CLEAR_M:
+				return "The %s is on the pad at %s" % [label, pad]
 	return ""
