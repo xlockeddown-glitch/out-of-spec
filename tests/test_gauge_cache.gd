@@ -1,7 +1,7 @@
 extends RefCounted
 ## Zone gauge-block caches (slice 192, [ASSUMPTION]): GaugeSet.cache_cell fills only
 ## missing sizes in the 81-piece set for both the Mine's colonist case and the
-## Aquifer's deep sealed case (depths 4-6), leaving CoopSession.PROTOCOL at 106.
+## Aquifer's deep sealed case (depths 4-6), leaving CoopSession.PROTOCOL at 107.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
@@ -349,8 +349,8 @@ func test_aquifer_deep_case_claims_missing_block_with_pay_and_combines_wet_pack(
 
 func test_guest_never_runs_take_find_locally_and_protocol_stays_put() -> String:
 	var problems: Array[String] = []
-	if CoopSession.PROTOCOL != 106:
-		problems.append("Expected CoopSession.PROTOCOL 106, got %d." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 107:
+		problems.append("Expected CoopSession.PROTOCOL 107, got %d." % CoopSession.PROTOCOL)
 
 	var pick: Dictionary = _find_mine_case_day(START_DAY)
 	if pick.is_empty():

@@ -104,7 +104,7 @@ func test_zones_and_entrances_are_lists() -> String:
 		return "Landing Field holds %s" % [BiomeData.zones(&"landing_field")]
 	if not BiomeData.zones(&"farm").is_empty() or not BiomeData.zones(&"no_such").is_empty():
 		return "The farm and an unknown id hold no zone"
-	if BiomeData.entrance_at(&"basalt_ridge", &"colony_mine") == null or BiomeData.entrance_at(&"frost_flats", &"ice_caves") != null:
+	if BiomeData.entrance_at(&"basalt_ridge", &"colony_mine") == null or BiomeData.entrance_at(&"landing_field", &"phobos") != null:
 		return "A placed entrance must answer a point, an unplaced one null"
 	if BiomeData.entrance_at(&"basalt_ridge", &"phobos") != null:
 		return "A zone that is not there must answer null"
@@ -115,6 +115,9 @@ func test_zones_and_entrances_are_lists() -> String:
 ## its biome's band.
 func test_bands_match_the_zones_they_hold() -> String:
 	for id: StringName in IDS:
+		# The open Badlands takes the leftover land, far sites' pads included (slice 225).
+		if BiomeData.biome(id).get("role") == "open":
+			continue
 		var b: Vector2i = BiomeData.band(id)
 		for zone: StringName in BiomeData.zones(id):
 			var start: int = ZoneData.band(zone).x

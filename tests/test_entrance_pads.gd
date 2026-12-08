@@ -2,8 +2,7 @@ extends RefCounted
 ## Every way in that data/biomes.json places must be where GameState builds its pad.
 
 ## Zones whose entrance is the pad itself. The Lava Tubes are apart: their entrance
-## is the mouth and TUNNEL_PAD is the parking spot in front of it. The Ice Caves are
-## listed unplaced (null); once placed, they must match too.
+## is the mouth and TUNNEL_PAD is the parking spot in front of it.
 const PADS: Dictionary = {
 	&"flooded_aquifer": GameState.AQUIFER_PAD,
 	&"colony_mine": GameState.MINE_PAD,
@@ -14,7 +13,6 @@ const PADS: Dictionary = {
 }
 ## Placed ways in with no pad of their own to match (see above).
 const NO_PAD: Array[StringName] = [&"lava_tubes"]
-const MUST_BE_PLACED: Array[StringName] = [&"flooded_aquifer", &"colony_mine"]
 
 
 func test_placed_entrances_match_their_pads() -> String:
@@ -30,7 +28,7 @@ func test_placed_entrances_match_their_pads() -> String:
 			if at != Vector2(pad.x, pad.z):
 				return "%s's entrance in %s is %s, its pad is (%s, %s)" % [zone, id, at, pad.x, pad.z]
 			placed.append(zone)
-	for zone: StringName in MUST_BE_PLACED:
+	for zone: StringName in PADS:
 		if not placed.has(zone):
 			return "%s has no placed entrance" % zone
 	return ""
@@ -45,20 +43,21 @@ func test_listed_zones_are_real() -> String:
 	return ""
 
 
-## Small scatter and big clutter keep SurfaceScatter.ENTRANCE_CLEAR_M from the Aquifer and
-## Mine pads; road lamps keep the pads' own reach, GameState.TUNNEL_PAD_REACH_M.
+## Small scatter and big clutter keep SurfaceScatter.ENTRANCE_CLEAR_M from every
+## zone pad; road lamps keep the pads' own reach, GameState.TUNNEL_PAD_REACH_M,
+## except at Valles, whose short branch lights its own pad's corners (slice 205).
 func test_scatter_clutter_and_lamps_stay_clear_of_the_pads() -> String:
-	var pads: Array[Vector2] = [
-		Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z),
-		Vector2(GameState.MINE_PAD.x, GameState.MINE_PAD.z),
-	]
+	var pads: Array[Vector2] = []
+	for pad_at: Vector3 in PADS.values():
+		pads.append(Vector2(pad_at.x, pad_at.z))
 	var lamps: Array[Vector2] = []
 	for id: StringName in RoadLamps.lamp_ids():
 		lamps.append_array(RoadLamps.spots(id))
 	if lamps.is_empty():
 		return "No road lamps to check"
 	for pad: Vector2 in pads:
-		for lamp: Vector2 in lamps:
+		var valles := Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
+		for lamp: Vector2 in (lamps if pad != valles else []):
 			if lamp.distance_to(pad) < GameState.TUNNEL_PAD_REACH_M:
 				return "A road lamp at %s is within reach of the pad at %s" % [lamp, pad]
 	var reach: float = SurfaceScatter.ENTRANCE_CLEAR_M

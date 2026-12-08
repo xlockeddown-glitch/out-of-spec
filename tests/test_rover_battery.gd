@@ -48,8 +48,8 @@ func test_the_reading_text_is_sp811_clean_and_banded() -> String:
 
 
 func test_the_protocol_is_pinned_and_the_host_alone_owns_the_charge() -> String:
-	if CoopSession.PROTOCOL != 106:
-		return "Slice 219 pins the protocol at 106, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 107:
+		return "Slice 219 pins the protocol at 107, got %d." % CoopSession.PROTOCOL
 	for action: StringName in FarmCommands.ACTIONS:
 		if "battery" in str(action):
 			return "No command may set the battery: '%s'." % action
