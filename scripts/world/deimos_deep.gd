@@ -264,6 +264,7 @@ func _build_hatch_up(at: Vector3) -> Clickable:
 	root.name = "HatchUpProp"
 	root.position = at
 	_deck_root.add_child(root)
+	WayUpBeacon.add_to_pad(root, DeimosDepth.MAX_DEPTH)
 	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
 	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
 	var steel_mat: Material = TunnelLook.flat_mat(MoonLook.STEEL)

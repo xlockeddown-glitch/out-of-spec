@@ -87,6 +87,7 @@ func _build_depth() -> void:
 	_cave.add_child(_part("Slope", middle + Vector3(0.0, 0.03, 0.0), Vector3(2.4, 0.06, absf(foot.z - head.z)), SLOPE_COLOUR))
 	_add_target("HatchUp", MoonDepth.HATCH_UP_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1))
+	WayUpBeacon.add_at(_cave, MoonDepth.HATCH_UP_AT + WayUpBeacon.PAD_OFFSET)
 	if local_depth < MoonDepth.MAX_DEPTH:
 		_add_target("HatchDown", MoonDepth.HATCH_DOWN_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1))

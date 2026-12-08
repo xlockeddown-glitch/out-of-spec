@@ -6,7 +6,7 @@ const SEEDS: Array[int] = [7, 99, 424242]
 const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves"]
 const DEEPEST: int = 6
-const PROTOCOL: int = 105
+const PROTOCOL: int = 106
 const SCENES: Array[String] = [
 	"res://scripts/basalt_tunnels.gd", "res://scripts/world/flooded_aquifer.gd",
 	"res://scripts/world/colony_mine.gd", "res://scripts/world/ice_caves.gd",

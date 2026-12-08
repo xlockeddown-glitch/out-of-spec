@@ -3830,3 +3830,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - `RoadEdges` stands the terrace switchback, ramp and endcap pieces beside roads at bends (10 degrees or more) and where the natural ground's grade along a road is 0.08 or more [PLACEHOLDER], at 0.07 m voxels [ASSUMPTION], 3.7 to 4.7 m from the center line.
 - Visual only, no collision. Layout is from the world seed, so host and guest match with no sync and no PROTOCOL change. A piece on dug or stone ground is hidden.
+
+## Slice 213: wayfinding audit
+
+- Co-op PROTOCOL 106: scatter keeps clear of exit signposts, so prop layouts differ from 105.
+- Every depth now has a way-up beacon (Ice Caves, moons, outer moons and belt had none).

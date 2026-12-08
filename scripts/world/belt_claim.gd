@@ -12,6 +12,8 @@ const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 ## (x -1.8, 1 m wide) and the rock's top (y -0.3, a 1.4 m rock centred 1 m below the hold), so it
 ## stands on the rock rather than in it. Seeded by the hold only, so host and guest match.
 const BEACON_OFFSET := Vector3(-1.2, -0.3, 1.0)  # [PLACEHOLDER]
+## The way-up beacon, from the first hold: on the rock top, clear of the hatch (z within 0.7) and grip.
+const WAY_UP_OFFSET := Vector3(0.9, -0.3, 1.05)  # [PLACEHOLDER]
 
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
@@ -127,6 +129,7 @@ func _build_claim(from_deeper: bool) -> void:
 		_claim.add_child(rock)
 		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))
 	_add_hatch(0, local_depth - 1, "belt_claim_hub" if local_depth == 1 else "belt_claim_up")
+	WayUpBeacon.add_at(_claim, drift.holds[0] + WAY_UP_OFFSET)
 	if local_depth < BeltDepth.MAX_DEPTH:
 		_add_hatch(last, local_depth + 1, "belt_claim_down")
 	for sample: Dictionary in layout["finds"]:

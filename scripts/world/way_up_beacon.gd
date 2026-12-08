@@ -18,6 +18,13 @@ static func add_to_pad(pad: Node3D, depth: int) -> void:
 		pad.add_child(beacon)
 
 
+## For the walker depths with no exit pad: a beacon at `at` (the way up plus an offset) under `parent`.
+static func add_at(parent: Node3D, at: Vector3) -> void:
+	var beacon := make()
+	beacon.position = at
+	parent.add_child(beacon)
+
+
 static func make() -> Node3D:
 	var beacon := Node3D.new()
 	beacon.name = "WayUpBeacon"
