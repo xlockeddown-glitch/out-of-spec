@@ -42,9 +42,12 @@ func _synced(done: Callable) -> bool:
 
 ## A command the guest presses, which the host runs.
 func _guest_does(action: StringName, arguments: Array = []) -> Variant:
+	var held: bool = FarmCommands.guest
 	FarmCommands.guest = true
 	var got: Array = _request(_guest_end, action, arguments)
-	return got[0] if _both(func() -> bool: return not got.is_empty()) else "No answer to %s." % action
+	var answered: bool = _both(func() -> bool: return not got.is_empty())
+	FarmCommands.guest = held
+	return got[0] if answered else "No answer to %s." % action
 
 
 ## `setup` readies the host's farm before the guest joins; `body` gets the host's farm, the
@@ -117,6 +120,8 @@ func test_a_guest_s_zone_calibration_is_field_calibration_until_a_window() -> St
 			if gs.bench_problem(unit, gid) == "":
 				id = unit
 				break
+		if id == "":
+			return "Setup: no bench unit the guest can calibrate."
 		gs.player_places[gid] = [ICE, 1]
 		var answer: Variant = _guest_does(&"calibrate_at_bench", [id])
 		if not answer is Dictionary or answer.is_empty() or answer.get("refused", false):
@@ -125,13 +130,15 @@ func test_a_guest_s_zone_calibration_is_field_calibration_until_a_window() -> St
 			return "The host did not record it for the guest: %s" % [gs.field_calibrations]
 		if not QuestEngine.is_done(gs, WINDOW_QUEST):
 			return "The quest is not done on the host."
-		if not _both(func() -> bool: return QuestEngine.is_done(copy, WINDOW_QUEST) and _passes(copy, gid)):
+		if not _both(func() -> bool: return QuestEngine.is_done(copy, WINDOW_QUEST) and _passes(copy, gid) and copy.field_calibrations == gs.field_calibrations):
 			return "The guest's copy does not agree: %s" % [copy.field_calibrations]
 		GameClock.elapsed_days = float(Shuttle.next_window("phobos", GameClock.elapsed_days)["start"])
 		if _passes(gs, gid):
 			return "Still fresh on the host after a window started."
-		if not _synced(func() -> bool: return not _passes(copy, gid)):
-			return "Still fresh on the guest after a window started."
+		# Not a sync check: both ends read the one GameClock, so this only says the guest's
+		# copy of the record goes stale by the same rule.
+		if _passes(copy, gid) or copy.field_calibrations != gs.field_calibrations:
+			return "The guest's record must be kept and be stale: %s" % [copy.field_calibrations]
 		return "" if QuestEngine.is_done(copy, WINDOW_QUEST) else "A done quest must stay done.")
 
 
@@ -177,8 +184,8 @@ func test_a_guest_finishes_the_larder_wing_quest() -> String:
 			return "The host did not complete and pay it: %s" % [gs.quest_state.get(LARDER_QUEST)]
 		if not gs.field_calibrations.get(gid, {}).has(Shuttle.PHOBOS) or gs.field_calibrations.has(gs.local_player_id):
 			return "The wing calibrations must be the guest's field record: %s" % [gs.field_calibrations]
-		if not _both(func() -> bool: return QuestEngine.is_done(copy, LARDER_QUEST) and copy.credits == gs.credits and _passes(copy, gid)):
-			return "The guest's copy does not agree: %s" % [copy.quest_state.get(LARDER_QUEST)]
+		if not _both(func() -> bool: return QuestEngine.is_done(copy, LARDER_QUEST) and copy.credits == gs.credits and _passes(copy, gid) and copy.lab_xp == gs.lab_xp and copy.field_calibrations == gs.field_calibrations and copy.larder_state == gs.larder_state):
+			return "The guest's copy does not agree: %s %s %s" % [copy.quest_state.get(LARDER_QUEST), copy.field_calibrations, copy.larder_state]
 		return "")
 
 
@@ -206,6 +213,8 @@ func test_a_mid_session_farm_replaces_the_guest_s_field_calibrations() -> String
 func test_a_guest_s_drained_battery_is_full_after_the_day_rollover() -> String:
 	return _play(func(_gs: GameStateScript) -> void: pass, func(gs: GameStateScript, copy: GameStateScript, gid: String) -> String:
 		var rover: String = gs.rover_for(gid)
+		if rover == "" or gs.rover_charge(rover) != 1.0 or copy.rover_charge(rover) != 1.0:
+			return "Setup: the guest's rover '%s' must start full on both ends." % rover
 		var heard: Array[int] = [0]
 		copy.battery_changed.connect(func() -> void: heard[0] += 1)
 		gs.add_rover_usage(1.0e5, gid, rover)
@@ -216,6 +225,8 @@ func test_a_guest_s_drained_battery_is_full_after_the_day_rollover() -> String:
 		var drained_heard: int = heard[0]
 		GameClock.elapsed_days += 1.0
 		gs._on_day_started(GameClock.get_day_index())
+		if gs.rover_charge(rover) != 1.0:
+			return "The host's rollover left the pack at %s." % gs.rover_charge(rover)
 		if not _synced(func() -> bool: return copy.rover_charge(rover) == 1.0):
 			return "The guest's pack is still at %s after the rollover." % copy.rover_charge(rover)
 		if drained_heard != 1 or heard[0] != 2:
