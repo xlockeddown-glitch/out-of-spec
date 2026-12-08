@@ -946,6 +946,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if OS.is_debug_build() and key and key.pressed and not key.echo and key.physical_keycode == KEY_F9:
 		GameClock.skip_to_next_morning()
+	# Debug builds only: F10 opens every travel and zone gate on the open farm (PlaytestUnlock).
+	# It changes that farm's save. A guest, or no open farm, does nothing.
+	if PlaytestUnlock.on_key(event, self):
+		get_viewport().set_input_as_handled()
 
 
 # --- Instruments --------------------------------------------------------------

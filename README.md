@@ -123,6 +123,12 @@ tests/             headless tests (run_tests.gd finds test_*.gd)
 tools/             check_sp811.py, voxgen/ (voxel model generator)
 ```
 
+## Playtest unlock
+
+To visit every zone without grinding, launch with the user argument `--playtest`: `OutOfSpec.exe -- --playtest` (in the editor, add `--playtest` under Run > Main Run Args after a `--` separator). It raises the lab level to the top, grants the shuttle license, repairs every lift, buys the Aquifer pump, opens the Colony Mine gate and the zone consoles, and tops the wallet up to 1,000,000 credits. No quest or story beat is completed. The game then saves to `user://playtest.save` instead, so your real `user://farm.save` is never changed; the title screen's CONTINUE and NEW FARM use that file.
+
+In a debug build, F10 applies the same unlock to whichever farm is open. That changes that farm's save, so use it on a copy. In co-op only the host's F10 does anything. Code: `scripts/autoload/PlaytestUnlock.gd`.
+
 ## Local checks
 
 Before pushing: open the project in Godot 4.7 with no errors or warnings in Output, and run `python tools/check_sp811.py` (NIST SP 811 text rules, see `docs/sp811.md`).
