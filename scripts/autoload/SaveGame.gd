@@ -30,6 +30,13 @@ var open_scene: String = SceneSwitcher.FARM_SCENE
 var _autosave_queued: bool = false
 
 
+## The file a save or load with no path uses: DEFAULT_PATH, or the playtest's own
+## file when the game was launched with `--playtest`, so the real farm is never
+## touched. Every save and load goes through here.
+func farm_path(path: String = "") -> String:
+	return path if path != "" else PlaytestUnlock.save_path(DEFAULT_PATH)
+
+
 func _ready() -> void:
 	GameClock.day_started.connect(_on_day_started.unbind(1))
 
@@ -62,12 +69,15 @@ func _autosave() -> void:
 ## Starts a new farm and saves it. A saved farm already there is kept beside it
 ## as ".old". Returns "" or why not; on a problem no farm opens and the saved
 ## farm stays where it was.
-func start_new(path: String = DEFAULT_PATH) -> String:
+func start_new(path: String = "") -> String:
+	path = farm_path(path)
 	farm_open = false
 	GameClock.elapsed_days = 0.0
 	GameState.new_farm()
 	# The first quests are offered before the first save.
 	GameState.update_quests()
+	if PlaytestUnlock.requested():
+		PlaytestUnlock.apply(GameState)
 	open_scene = SceneSwitcher.FARM_SCENE
 	# Written whole before anything is moved, so a full disk costs nothing.
 	var fresh: String = path + ".new"
@@ -102,12 +112,15 @@ func start_new(path: String = DEFAULT_PATH) -> String:
 
 
 ## Opens the saved farm. Returns "" or why not.
-func continue_farm(path: String = DEFAULT_PATH) -> String:
+func continue_farm(path: String = "") -> String:
+	path = farm_path(path)
 	var problem: String = read(path)
 	farm_open = problem == ""
 	# A farm from before a quest existed is offered it now, not at a command.
 	if farm_open:
 		GameState.update_quests()
+		if PlaytestUnlock.requested():
+			PlaytestUnlock.apply(GameState)
 	# A farm that opens on the farm has its rover there, where it went in. A rover
 	# below belongs to its depth (saved with it) and stays there: depth is never reset
 	# as a side effect of continuing.
@@ -195,7 +208,8 @@ func data_problem(data: Dictionary) -> String:
 
 ## Saves the farm. The save before it is kept beside it as ".bak". Returns ""
 ## or why it failed.
-func write(path: String = DEFAULT_PATH) -> String:
+func write(path: String = "") -> String:
+	path = farm_path(path)
 	if FarmCommands.guest:
 		return "Only the host saves the farm."
 	var data: Dictionary = snapshot()
@@ -252,14 +266,16 @@ func _candidates(path: String) -> Array[String]:
 
 
 ## True if there is a save, or a file that stands in for one, to try.
-func exists(path: String = DEFAULT_PATH) -> bool:
+func exists(path: String = "") -> bool:
+	path = farm_path(path)
 	return not _candidates(path).is_empty()
 
 
 ## What Continue would load: { data }, with { problem } too when the newest save
 ## won't load and one before it is used instead; { problem } alone when none
 ## loads; {} when there is no save.
-func check(path: String = DEFAULT_PATH) -> Dictionary:
+func check(path: String = "") -> Dictionary:
+	path = farm_path(path)
 	var found: Dictionary = {}
 	for file_path: String in _candidates(path):
 		var result: Dictionary = read_file(file_path)
@@ -273,7 +289,8 @@ func check(path: String = DEFAULT_PATH) -> Dictionary:
 
 ## Loads what check() found. Returns "" or why it failed; on a problem nothing
 ## changes.
-func read(path: String = DEFAULT_PATH) -> String:
+func read(path: String = "") -> String:
+	path = farm_path(path)
 	var found: Dictionary = check(path)
 	if found.has("data"):
 		return restore(found["data"])
