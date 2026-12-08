@@ -24,8 +24,8 @@ const BRANCH_SIDE_M: float = 4.6
 const SPOT_CLEAR_M: float = 0.5
 ## A padless biome's lamps stand this far off the pad's middle on each axis.
 const PAD_LAMP_M: float = 2.8
-## The Aquifer's and Mine's ways in (slice 206) keep lamps outside the pad's use reach
-## (GameState.TUNNEL_PAD_REACH_M), so their corner lamps stand this far off on each axis.
+## A zone pad's corner lamps (Aquifer, Mine, Valles) keep outside the pad's use reach
+## (GameState.TUNNEL_PAD_REACH_M), so they stand this far off on each axis.
 const WAY_IN_LAMP_M: float = 4.5
 ## The Basalt Ridge's extra lamps (step 10), along the lit way from its pad to the
 ## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
@@ -65,10 +65,14 @@ static func spots(id: StringName) -> Array[Vector2]:
 		if BiomeData.branches().has(id):
 			found = _along(BiomeData.branches()[id], BRANCH_SIDE_M)
 			# A short branch (Valles, Aquifer, Mine) has little room beside it: light its pad's corners too.
-			var off: float = WAY_IN_LAMP_M if id in [&"flooded_aquifer", &"colony_mine"] else PAD_LAMP_M
 			if found.size() < 2:
 				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-					var spot: Vector2 = BiomeData.zone_pad(id) + corner * off
+					# Valles leaves its north-west corner dark: the one legal spot for its
+					# fork signpost (ExitSignposts) is beside it. (_clear already drops the
+					# south-west one: it is nearer the branch road than BRANCH_SIDE_M.)
+					if id == &"valles_marineris" and corner == Vector2(-1, -1):
+						continue
+					var spot: Vector2 = BiomeData.zone_pad(id) + corner * WAY_IN_LAMP_M
 					if _clear(spot) and _apart(spot, found):
 						found.append(spot)
 		elif line.size() >= 2:
