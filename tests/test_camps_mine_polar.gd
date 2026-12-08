@@ -179,6 +179,8 @@ func test_every_camps_built_props_stay_inside_the_footprint() -> String:
 	var half: Vector2 = CampProps.FOOTPRINT_M * 0.5
 	var bounds: Rect2 = Rect2(-half, CampProps.FOOTPRINT_M).grow(0.001)
 	var problems: Array[String] = []
+	if Camp.zones().is_empty():
+		problems.append("there are no camp zones to check")
 	for zone: String in Camp.zones():
 		var prop: CampProps = CampProps.new(zone)
 		tree.root.add_child(prop)
@@ -187,7 +189,12 @@ func test_every_camps_built_props_stay_inside_the_footprint() -> String:
 			problems.append("%s: the camp built no props" % zone)
 		for node: Node in meshes:
 			var part: MeshInstance3D = node as MeshInstance3D
-			var box: AABB = part.transform * part.mesh.get_aabb()
+			if part.mesh == null or part.mesh.get_aabb().size == Vector3.ZERO:
+				problems.append("%s: the prop at %s has no mesh to measure" % [zone, part.position])
+				continue
+			# In CampSpot's space (the footprint is centred on it), so a nested part is measured too.
+			var to_spot: Transform3D = (prop.get_node("CampSpot") as Node3D).global_transform.affine_inverse() * part.global_transform
+			var box: AABB = to_spot * part.mesh.get_aabb()
 			var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 			if not bounds.encloses(rect):
 				problems.append("%s: the prop at %s reaches %s, outside the footprint" % [zone, part.position, rect])
