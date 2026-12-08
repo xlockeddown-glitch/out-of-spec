@@ -247,7 +247,9 @@ func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 		scene = await _scene_after(old_id)
 		problem = "No rebuilt scene for depth %d" % target if scene == null else _camp_problem(scene, target)
 	# A swap still in flight would free whatever is current: leave the runner out of its way.
-	if await _switcher_idle():
+	if not await _switcher_idle():
+		problem = "SceneSwitcher stayed busy during cleanup (earlier: '%s')" % problem
+	else:
 		if tree.current_scene != null and tree.current_scene != held_scene:
 			var last: Node = tree.current_scene
 			tree.root.remove_child(last)
@@ -267,6 +269,26 @@ func test_camp_props_follow_a_live_change_of_depth_in_the_mine() -> String:
 	ZoneDepth.arrive_pending = held_local[3]
 	ZoneDepth.arrive_at = held_local[4]
 	SaveGame.farm_open = held_farm_open
+	return problem
+
+
+## Every depth move tells listeners once, scoped to the field rover, after the new depth
+## and pose are set.
+func test_moving_the_rover_emits_a_field_rover_change() -> String:
+	var gs: Node = (load("res://scripts/autoload/GameState.gd") as GDScript).new() as Node
+	gs.rover_zone = MINE
+	gs.rover_depth = 0
+	var pose := Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
+	var heard: Array = []
+	gs.rover_place_changed.connect(func() -> void:
+		heard.append([gs.rover_place_scope, gs.rover_depth, gs.rover_transforms.get(gs.TUNNEL_ROVER)]))
+	gs._move_rover_to(1, pose)
+	var problem: String = ""
+	if heard != [[gs.TUNNEL_ROVER, 1, pose]]:
+		problem = "Wanted one field rover change at depth 1, heard %s" % [heard]
+	elif gs.rover_place_scope != "":
+		problem = "The field rover scope was left set: '%s'" % gs.rover_place_scope
+	gs.free()
 	return problem
 
 

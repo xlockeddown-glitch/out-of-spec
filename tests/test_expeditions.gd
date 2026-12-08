@@ -563,8 +563,11 @@ func test_a_day_trip_still_ends_at_the_nights_recall() -> String:
 	GameClock.elapsed_days = 3.0 * HOUR
 	var booked: String = gs.book_shuttle(Shuttle.DEIMOS, [HOST])
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 3.0)
+	var was_out: bool = not gs.shuttle_trips.is_empty()
 	gs._end_due_trips()
 	var problem: String = "" if gs.shuttle_trips.is_empty() and gs.place_of(HOST) == ZonePresence.FARM else "The day trip is sent home when the night closes"
+	if not was_out:
+		problem = "The day trip must still be out before the night closes it"
 	if booked != "":
 		problem = "The day trip is booked: '%s'" % booked
 	_done(gs)

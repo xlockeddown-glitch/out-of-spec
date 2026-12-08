@@ -299,6 +299,8 @@ func test_the_scene_logs_a_take_by_its_fields() -> String:
 		[AquiferDepth.find_result(false, true, "Damp.", "Not today."), ["FIND: Not today."]],
 		[AquiferDepth.find_result(true, false, "", "Words on a success."), [reward]],
 		[AquiferDepth.find_result(true, true, "Soggy.", "Other words."), [reward, "FIND: " + AquiferDepth.CASE_BLOCK_REPLY, "WET PACK: Soggy.", tip]],
+		[AquiferDepth.find_result(true, true, "", "Other words."), [reward, "FIND: " + AquiferDepth.CASE_BLOCK_REPLY]],
+		[AquiferDepth.find_result(true, false, "Soggy.", "Other words."), [reward, "WET PACK: Soggy.", tip]],
 	]
 	var sent: Array = [null]
 	var calls: Array = []
@@ -310,6 +312,7 @@ func test_the_scene_logs_a_take_by_its_fields() -> String:
 	for case: Array in cases:
 		sent[0] = case[0]
 		calls.clear()
+		kit._forget_hints()  # the water tip is once per player: each wet case starts unseen
 		kit._clear_log(hud)
 		await scene._use_find(id)
 		var lines: Array = Array(hud.get("_log_lines"))
