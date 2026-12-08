@@ -1,5 +1,7 @@
-extends RefCounted
+extends "res://tests/coop_net.gd"
 ## The amber lift beacon stands beside every lift, from the lift's seeded position only.
+
+const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 
 ## Zones whose lift is a ZoneDepthProps station.
 const STATION_ZONES: Array[String] = [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]
@@ -53,7 +55,7 @@ func _beacon_world(props: ZoneDepthProps) -> Vector3:
 
 func test_station_lifts_get_a_beacon_beside_the_deck() -> String:
 	var held_seed: int = GameState.world_seed
-	GameState.world_seed = 424242
+	GameState.set_world_seed(424242)
 	var checked := 0
 	var problem := ""
 	for zone: String in STATION_ZONES:
@@ -80,7 +82,7 @@ func test_station_lifts_get_a_beacon_beside_the_deck() -> String:
 				break
 		if problem != "":
 			break
-	GameState.world_seed = held_seed
+	GameState.set_world_seed(held_seed)
 	if problem != "":
 		return problem
 	return "" if checked >= STATION_ZONES.size() * 2 * 2 else "Too few station lifts were checked (%d)." % checked
@@ -88,7 +90,7 @@ func test_station_lifts_get_a_beacon_beside_the_deck() -> String:
 
 func test_station_beacons_stand_on_the_walkable_floor() -> String:
 	var held_seed: int = GameState.world_seed
-	GameState.world_seed = 424242
+	GameState.set_world_seed(424242)
 	var problem := ""
 	var checked := 0
 	for zone: String in STATION_ZONES:
@@ -108,7 +110,7 @@ func test_station_beacons_stand_on_the_walkable_floor() -> String:
 			checked += 1
 		if problem != "":
 			break
-	GameState.world_seed = held_seed
+	GameState.set_world_seed(held_seed)
 	if problem != "":
 		return problem
 	return "" if checked > 0 else "No station beacon was checked."
@@ -129,21 +131,72 @@ func test_lift_beacon_is_amber_not_teal_and_emissive() -> String:
 	return problem
 
 
+## Runs `build` (a Callable returning where a beacon stands) once as the host and once as a real
+## guest: a second session joins over loopback and gets the farm from the host, and the guest's
+## screen is built from the seed and player id that arrived. { "problem", "host", "guest" }.
+func _both_sides(world_seed: int, build: Callable) -> Dictionary:
+	var snap := _snapshot()
+	var held_open: bool = SaveGame.farm_open
+	var held_guest: bool = FarmCommands.guest
+	var held_remote: Callable = FarmCommands.remote
+	var host: Node = _host()
+	var host_sync: Node = SyncScript.new()
+	host_sync.start(host, host.commands.state)
+	var host_state: GameStateScript = host.commands.state
+	host_state.set_world_seed(world_seed)
+	FarmCommands.guest = true  # the joining side takes the farm as a guest does
+	var guest: Node = _session()
+	var guest_sync: Node = SyncScript.new()
+	guest_sync.start(guest, guest.commands.state)
+	guest.join(LOCAL, host.port())
+	var out := { "problem": "The farm did not reach the guest." }
+	if _until(func() -> bool: return guest_sync.has_farm()):
+		var guest_state: GameStateScript = guest.commands.state
+		var host_id: String = host_state.local_player_id
+		var guest_id: String = guest_state.local_player_id
+		if not guest.is_guest() or guest_id == host_id or guest_state.world_seed != world_seed:
+			out["problem"] = "Not a real guest of seed %d: %s, seed %d." % [world_seed, guest_id, guest_state.world_seed]
+		else:
+			out["problem"] = ""
+			FarmCommands.guest = false
+			GameState.local_player_id = host_id
+			GameState.set_world_seed(host_state.world_seed)
+			out["host"] = build.call()
+			# The guest's screen starts from its own farm's seed, then takes the one it was sent.
+			GameState.set_world_seed(world_seed + 1)
+			FarmCommands.guest = true
+			FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return ""
+			GameState.local_player_id = guest_id
+			GameState.set_world_seed(guest_state.world_seed)
+			out["guest"] = build.call()
+	FarmCommands.guest = held_guest
+	FarmCommands.remote = held_remote
+	_finish("")
+	host_sync.free()
+	guest_sync.free()
+	_restore(snap)
+	SaveGame.farm_open = held_open
+	return out
+
+
+## The station beacon's world position at the first lift depth, from the current seed.
+func _station_beacon() -> Vector3:
+	var props := ZoneDepthProps.new()
+	props.build_lift(ZoneDepth.LIFT_EVERY, false)
+	var at := _beacon_world(props)
+	props.free()
+	return at
+
+
 func test_lift_beacon_position_is_the_same_for_host_and_guest() -> String:
-	var held_seed: int = GameState.world_seed
-	var found: Array[Vector3] = []
-	for peer: int in 2:
-		GameState.world_seed = 424242  # host and guest share the seed
-		var props := ZoneDepthProps.new()
-		props.build_lift(ZoneDepth.LIFT_EVERY, false)
-		var beacon := props.find_child("LiftBeacon", true, false) as Node3D
-		found.append(beacon.position + beacon.get_parent().position if beacon != null else Vector3.INF)
-		props.free()
-	GameState.world_seed = held_seed
-	if found[0] == Vector3.INF or found[0] != found[1]:
+	var sides := _both_sides(424242, _station_beacon)
+	if sides["problem"] != "":
+		return sides["problem"]
+	var host_at: Vector3 = sides["host"]
+	if host_at == Vector3.INF or host_at != sides["guest"]:
 		return "Host and guest put the lift beacon in different places."
 	var lift_at: Vector3 = ZoneDepth.lift_position(ZoneDepth.LIFT_EVERY)
-	if not (found[0] - lift_at).is_equal_approx(LiftBeacon.LIFT_OFFSET):
+	if not (host_at - lift_at).is_equal_approx(LiftBeacon.LIFT_OFFSET):
 		return "The beacon is not at the lift's offset."
 	return ""
 
@@ -161,7 +214,7 @@ func _snapshot() -> Dictionary:
 
 
 func _restore(snap: Dictionary) -> void:
-	GameState.world_seed = int(snap["seed"])
+	GameState.set_world_seed(int(snap["seed"]))
 	GameState.local_player_id = str(snap["local"])
 	GameState.player_places = (snap["places"] as Dictionary).duplicate(true)
 	GameState.shuttle_trips = (snap["trips"] as Dictionary).duplicate(true)
@@ -237,11 +290,10 @@ func test_moon_depths_without_a_lift_have_no_beacon() -> String:
 
 
 func test_moon_beacon_position_is_the_same_for_host_and_guest() -> String:
-	var snap := _snapshot()
-	var first := _moon_beacon(MoonDepth.LIFT_DEPTH, 777)
-	var second := _moon_beacon(MoonDepth.LIFT_DEPTH, 777)
-	_restore(snap)
-	if first == Vector3.INF or first != second:
+	var sides := _both_sides(777, func() -> Vector3: return _moon_beacon(MoonDepth.LIFT_DEPTH, GameState.world_seed))
+	if sides["problem"] != "":
+		return sides["problem"]
+	if sides["host"] == Vector3.INF or sides["host"] != sides["guest"]:
 		return "Host and guest put the moon lift beacon in different places."
 	return ""
 
@@ -286,13 +338,19 @@ func test_belt_depths_without_the_station_have_no_beacon() -> String:
 
 
 func test_belt_beacon_position_is_the_same_for_host_and_guest() -> String:
+	var build := func() -> Dictionary: return _belt_beacon(GameState.world_seed, BeltHazards.STATION_DEPTH)
+	var sides := _both_sides(31337, build)
+	if sides["problem"] != "":
+		return sides["problem"]
+	var first: Dictionary = sides["host"]
+	var second: Dictionary = sides["guest"]
+	if not first["found"] or not second["found"] or first["at"] != second["at"]:
+		return "Host and guest put the belt beacon in different places."
 	var snap := _snapshot()
-	var first := _belt_beacon(31337, BeltHazards.STATION_DEPTH)
-	var second := _belt_beacon(31337, BeltHazards.STATION_DEPTH)
 	var other := _belt_beacon(31338, BeltHazards.STATION_DEPTH)
 	_restore(snap)
-	if not first["found"] or first["at"] != second["at"]:
-		return "Host and guest put the belt beacon in different places."
 	if not other["found"]:
 		return "A second seed has no belt beacon."
+	if other["at"] == first["at"]:
+		return "The belt beacon ignores the seed, so this parity check proves nothing."
 	return ""
