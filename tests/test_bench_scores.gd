@@ -749,6 +749,26 @@ func _check_guest_refusal(gs: GameStateScript) -> String:
 	gs.calibrate(id, "player_2", false)
 	if not is_equal_approx(sensor.next_residual_scale, 1.0) or sensor.next_score != MinigameScore.SKIPPED:
 		return "A calibration without a standard must use up the armed factor (residual=%s)." % sensor.next_residual_scale
+	# With a standard the armed factor shrinks that calibration's residual, once.
+	var as_lefts: Array[float] = []
+	var graded: Array[bool] = []
+	MinigameScore.arm(gs, id, 100)
+	for i: int in 2:
+		gs.player_skill_xp.clear()
+		sensor.error = 0.0
+		sensor.last_cal_day = -1
+		sensor._rng.seed = 811
+		var with_standard: Dictionary = gs.calibrate(id, "player_2")
+		if with_standard.get("refused", false):
+			return "A calibration with the standard was refused: %s" % [with_standard]
+		as_lefts.append(float(with_standard["as_left"]))
+		graded.append(with_standard.has("grade"))
+	var carried: float = gs.get_sensor(std_id).error * sensor.standard_sensitivity
+	var expected: float = carried + (baseline_as_left - carried) * MinigameScore.residual_factor(100)
+	if not is_equal_approx(as_lefts[0], expected) or is_equal_approx(expected, baseline_as_left) or not graded[0]:
+		return "An armed calibration with a standard must use the factor (as_left %s, want %s)." % [as_lefts[0], expected]
+	if not is_equal_approx(as_lefts[1], baseline_as_left) or graded[1]:
+		return "The next calibration with the standard must be plain (%s vs %s, graded %s)." % [as_lefts[1], baseline_as_left, graded[1]]
 	# zero() uses the factor up whoever calibrates, so only the as-left shows
 	# whether a robot's calibration took it back first.
 	var robot_as_left: Array[float] = []

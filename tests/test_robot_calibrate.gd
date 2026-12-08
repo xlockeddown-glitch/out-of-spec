@@ -305,6 +305,9 @@ func _check_recall_partial(gs: GameStateScript) -> String:
 	gs.calibrate(GRIP)
 	if not whole["suspect"] or not gs.suspect_units.has(TARGET):
 		return "The whole record behind the partial ones must be recalled."
+	for row: Dictionary in gs.cal_log:
+		if not row.has("day") and row.get("suspect", false):
+			return "A row with no day must not be marked suspect: %s" % [row]
 	return "" if str(gs.phone_log.back()).contains("RECALL: 1 ") else "Only the whole record counts: %s" % gs.phone_log.back()
 
 
@@ -319,3 +322,23 @@ func _check_suspect_list_partial(gs: GameStateScript) -> String:
 	if not names is PackedStringArray or names.size() != 1:
 		return "Only the whole record must be listed: %s" % [names]
 	return ""
+
+
+## A partial row of the failed sensor itself is not its last good calibration.
+func test_partial_sensor_row_does_not_end_the_recall_scan() -> String:
+	return _run(_check_partial_sensor_row)
+
+
+func _check_partial_sensor_row(gs: GameStateScript) -> String:
+	var whole: Dictionary = gs.calibrate(TARGET, "", true, 0.0, ROBOT)
+	var partial: Dictionary = whole.duplicate()
+	partial["instrument_id"] = GRIP
+	partial["result"] = CalUncertainty.PASS
+	partial.erase("day")
+	gs.cal_log.append(partial)
+	var names: PackedStringArray = gs._robot_suspect_cals_since_good(ROBOT, GRIP)
+	if names.size() != 1:
+		return "The list must reach past the partial sensor row: %s" % [names]
+	gs.get_sensor(GRIP).error = 6.0
+	gs.calibrate(GRIP)
+	return "" if whole["suspect"] and gs.suspect_units.has(TARGET) else "The recall must reach past the partial sensor row."
