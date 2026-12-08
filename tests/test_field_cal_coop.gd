@@ -192,7 +192,7 @@ func test_a_guest_finishes_the_larder_wing_quest() -> String:
 				return "%s %s answered '%s'." % [step[0], step[1], answer]
 		if not QuestEngine.is_done(gs, LARDER_QUEST) or gs.credits != credits + 1500 or gs.lab_xp < xp + 13840:
 			return "The host did not complete and pay it: %s" % [gs.quest_state.get(LARDER_QUEST)]
-		if not gs.field_calibrations.get(gid, {}).has(Shuttle.PHOBOS) or gs.field_calibrations.has(gs.local_player_id):
+		if gs.field_calibrations.get(gid, {}).get(Shuttle.PHOBOS, {}).get("depth") != PhobosDepth.DEPTH or gs.field_calibrations.has(gs.local_player_id):
 			return "The wing calibrations must be the guest's field record: %s" % [gs.field_calibrations]
 		if not _both(func() -> bool: return QuestEngine.is_done(copy, LARDER_QUEST) and copy.credits == gs.credits and _passes(copy, gid) and copy.lab_xp == gs.lab_xp and copy.field_calibrations == gs.field_calibrations and copy.larder_state == gs.larder_state):
 			return "The guest's copy does not agree: %s %s %s" % [copy.quest_state.get(LARDER_QUEST), copy.field_calibrations, copy.larder_state]

@@ -85,6 +85,8 @@ static func problem(table: Variant) -> String:
 			var entry: Variant = table[who][zone]
 			if not entry_ok(entry) or (entry as Dictionary).size() != 2:
 				return "'field_calibrations' has a bad calibration."
-			if ZonePresence.place_problem(zone, int(entry[DEPTH])) != "":
+			# The Larder wing is on Phobos's deck, which the place table does not have.
+			var on_deck: bool = zone == PhobosDepth.ZONE and entry[DEPTH] == PhobosDepth.DEPTH
+			if not on_deck and ZonePresence.place_problem(zone, int(entry[DEPTH])) != "":
 				return "'field_calibrations' has a depth the zone does not have."
 	return ""

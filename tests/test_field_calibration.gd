@@ -66,7 +66,7 @@ func _passes(gs: GameStateScript, who: String, zone: String = "") -> bool:
 
 ## The Larder wing's setup: docked crate, in the wing, a reference ready.
 func _wing(gs: GameStateScript, who: String) -> void:
-	_place(gs, who, Shuttle.PHOBOS, PhobosDepth.DEPTH)
+	_place(gs, who, Shuttle.PHOBOS)
 	gs._on_phobos_deck[who] = PhobosDepth.DEPTH + 1
 	gs.larder_state["crate"] = "at_dock"
 	var reference: DriftingSensor = gs.get_sensor(GameState.LARDER_REFERENCE_KINDS["gauge"][0])
@@ -119,6 +119,35 @@ func test_the_larder_wing_on_phobos_counts() -> String:
 		if gs.field_calibrations.get(HOST, {}).get(Shuttle.PHOBOS, {}).get("depth") != PhobosDepth.DEPTH:
 			return "The Larder calibration was not recorded: %s" % [gs.field_calibrations]
 		return "" if _passes(gs, HOST, Shuttle.PHOBOS) and not _passes(gs, HOST, ICE) else "The zone filter is wrong.")
+
+
+func test_a_larder_calibration_sent_as_a_command_records_the_deck_and_loads() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var commands: Node = CommandsScript.new()
+		commands.state = gs
+		_wing(gs, HOST)
+		gs._on_phobos_deck.erase(HOST)
+		gs.quest_state[GameState.QUEST_LARDER] = { "accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+		gs.lab_xp = gs.xp_for_level(60)
+		(gs.action_counts.get_or_add(HOST, {}) as Dictionary)["reached_phobos"] = { "count": 1, "xp": 0 }
+		var problem: String = ""
+		for step: Array in [[&"enter_phobos_deep", []], [&"larder_wing_presence", [true]], [&"larder_calibrate", ["gauge"]]]:
+			problem = str(commands.execute(HOST, step[0], step[1]))
+			if problem != "":
+				break
+		commands.free()
+		if problem != "":
+			return "Setup: " + problem
+		if gs.field_calibrations.get(HOST, {}).get(Shuttle.PHOBOS, {}).get("depth") != PhobosDepth.DEPTH:
+			return "The command recorded: %s" % [gs.field_calibrations]
+		var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+		if FieldCalibration.problem(data["field_calibrations"]) != "":
+			return "The save is refused: " + FieldCalibration.problem(data["field_calibrations"])
+		for depth: int in [0, PhobosDepth.DEPTH]:
+			if FieldCalibration.problem({ HOST: { Shuttle.PHOBOS: { "depth": depth, "at": 1.0 } } }) != "":
+				return "Depth %d on Phobos must load." % depth
+		var deep: Dictionary = { HOST: { Shuttle.PHOBOS: { "depth": PhobosDepth.DEPTH + 1, "at": 1.0 } } }
+		return "" if FieldCalibration.problem(deep) != "" else "A depth below the deck was taken.")
 
 
 func test_the_check_holds_until_a_phobos_window_starts() -> String:

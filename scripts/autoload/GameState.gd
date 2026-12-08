@@ -2290,8 +2290,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 
 ## A calibration `who` finished while in a zone is kept for the field_calibrated check. The
 ## farm and the dome are not the field. The host's table of places says where they are.
-func _note_field_calibration(who: String) -> void:
-	FieldCalibration.note(field_calibrations, who, place_of(who), depth_of(who), GameClock.elapsed_days)
+func _note_field_calibration(who: String, depth: int = depth_of(who)) -> void:
+	FieldCalibration.note(field_calibrations, who, place_of(who), depth, GameClock.elapsed_days)
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
@@ -12899,7 +12899,8 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 		post_phone(missing)
 		return missing
 	calibrated.append(instrument)
-	_note_field_calibration(_player(player_id))
+	# The place table holds a moon at depth 0; the deck is tracked apart, so name it.
+	_note_field_calibration(_player(player_id), PhobosDepth.DEPTH)
 	if larder_all_calibrated():
 		larder_state["stage"] = maxi(int(larder_state["stage"]), 4)
 	post_phone(LarderWing.CALIBRATED % instrument)
