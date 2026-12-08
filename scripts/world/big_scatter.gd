@@ -21,6 +21,7 @@ const BRANCH_HALF_M: float = 3.0
 const TICKS_PER_M: int = 16
 
 # [PLACEHOLDER] Box dimensions in half-metres (width, height, depth) and primitive tint.
+const SIGN_CLEAR_M: float = 1.5  # [PLACEHOLDER]
 const RECIPES: Dictionary[StringName, Array] = {
 	&"boulder": [Vector3i(6, 5, 5), Color(0.50, 0.32, 0.24)],
 	&"fallen_slab": [Vector3i(7, 2, 4), Color(0.55, 0.39, 0.31)],
@@ -128,6 +129,9 @@ static func mark_keep_clear(blocked: Dictionary[Vector2i, bool]) -> void:
 	# The live surface also has gates and tracks beyond the biome table's waypoints.
 	for entry: Vector3 in surface_ways_in():
 		SurfaceScatter._mark_circle(blocked, Vector2(entry.x, entry.z), SurfaceScatter.ENTRANCE_CLEAR_M)
+	# No clutter in front of or inside an exit signpost (slice 213).
+	for entry: Dictionary in ExitSignposts.signs():
+		SurfaceScatter._mark_circle(blocked, entry["at"], SIGN_CLEAR_M)
 
 
 static func surface_ways_in() -> Array[Vector3]:

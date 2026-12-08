@@ -200,7 +200,7 @@ func _moon_beacon(depth: int, world_seed: int) -> Vector3:
 	var beacon := _beacon_under(scene._cave)
 	var at: Vector3 = beacon.position if beacon != null else Vector3.INF
 	if beacon != null:
-		var lift := scene.get_node_or_null("Lift") as Clickable  # the target; its part is a child
+		var lift := scene.get_node_or_null("Depth/Lift") as Clickable  # the target; its part is a child
 		var size := Vector3(1.6, 1.0, 1.6)  # the Lift target's box (moon_cave.gd)
 		var centre: Vector3 = lift.position if lift != null else Vector3.INF
 		if lift == null or absf(at.x - centre.x) < size.x * 0.5 + LAMP_HALF and absf(at.z - centre.z) < size.z * 0.5 + LAMP_HALF:

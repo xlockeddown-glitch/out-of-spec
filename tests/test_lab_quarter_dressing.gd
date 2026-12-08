@@ -112,8 +112,9 @@ func test_big_scatter_matches_main() -> String:
 	# SHA-256 of the full, ordered BigScatter.props output at a873f34.
 	# Slice 205 retook seeds 0 and 99: big clutter now keeps off the branch roads.
 	# Slice 206 retook all four for the near pad lanes.
+	# Slice 213 retook seed(s) 0: big clutter now keeps off the exit signposts.
 	var expected: Dictionary[int, String] = {
-		0: "a9ad499b849b299f4c63528575a14505a5c1b23a8e5422690ca2b8909c29157b",
+		0: "8a0845fa7ee80cf9f1ba5bbc854b0d681c131c2fdc8645adfa427b17b39f5849",
 		7: "39062794f38472e56f3551d78ff4173569094abe0563109aafa9c68803db0b32",
 		99: "6f03825a05e39aa5f05b1cee5e5d8d069d2fbd10d226e961a8830f240c8abbfb",
 		424242: "adbbfc9ca55642b271132c75dacdddbf2be162d1ffbff1a394cd00adae1e0672",
@@ -143,4 +144,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 105 else "Expected co-op protocol 105"
+	return "" if CoopSession.PROTOCOL == 106 else "Expected co-op protocol 106"

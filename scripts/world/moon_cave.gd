@@ -10,6 +10,8 @@ const FIND_COLOUR := Color(0.95, 0.66, 0.23)
 const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 const SLOPE_COLOUR := Color(0.78, 0.9, 0.97)
 const WALL_COLOUR := Color(0.28, 0.4, 0.5)
+## [PLACEHOLDER] On the cave floor, just off the up hatch and short of the slope.
+const WAY_UP_OFFSET := Vector3(1.1, 0.0, 1.1)
 const HALF_X: float = 12.0
 ## The prestige finds at the lowest depth (slice 60) [PLACEHOLDER shapes and spots].
 const PRESTIGE_SPIDER_AT := Vector3(8.0, 0.0, -4.0)
@@ -87,6 +89,7 @@ func _build_depth() -> void:
 	_cave.add_child(_part("Slope", middle + Vector3(0.0, 0.03, 0.0), Vector3(2.4, 0.06, absf(foot.z - head.z)), SLOPE_COLOUR))
 	_add_target("HatchUp", MoonDepth.HATCH_UP_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1))
+	WayUpBeacon.add_at(_cave, MoonDepth.HATCH_UP_AT + WAY_UP_OFFSET)
 	if local_depth < MoonDepth.MAX_DEPTH:
 		_add_target("HatchDown", MoonDepth.HATCH_DOWN_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1))
@@ -129,11 +132,12 @@ func _arrival() -> Vector3:
 
 
 func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint: String, action: Callable) -> Clickable:
-	var click: Clickable = _clickable(Clickable.new(), at, size, hint)
+	var click := Clickable.new()
 	click.name = part_name
+	_cave.add_child(click)  # first, or _clickable parents it to the scene and a rebuild keeps it
+	_clickable(click, at, size, hint)
 	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
 	click.clicked.connect(action)
-	_cave.add_child(click)
 	return click
 
 
