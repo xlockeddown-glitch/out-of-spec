@@ -390,12 +390,18 @@ func test_belt_claim_scene_toasts_drift_hint_once() -> String:
 	if _toast_of(scene) == null:
 		return _finish(snap, [scene], "BeltClaim: _hint label was not found (renamed?).")
 
-	var first_ok: bool = await _trigger_belt_miss(scene)
+	# Each miss is checked at once: a failed one returns before the next slow miss.
+	if not await _trigger_belt_miss(scene):
+		return _finish(snap, [scene], "BeltClaim: first missed catch did not complete.")
 	var first_toast: String = str(_toast_of(scene))
-	var seen_after_first: bool = HazardHints.is_seen(&"drift", me)
+	if not HazardHints.is_seen(&"drift", me) or not drift_word in first_toast:
+		return _finish(snap, [scene], "BeltClaim: first miss should toast the drift hint, got '%s'." % first_toast)
 
-	var second_ok: bool = await _trigger_belt_miss(scene)
+	if not await _trigger_belt_miss(scene):
+		return _finish(snap, [scene], "BeltClaim: second missed catch did not complete.")
 	var second_toast: String = str(_toast_of(scene))
+	if drift_word in second_toast or second_toast != wait_text:
+		return _finish(snap, [scene], "BeltClaim: second miss should toast without the drift hint, got '%s'." % second_toast)
 	_drop(scene)
 
 	# Reload: only the file on disk carries the seen state across (memory dropped).
@@ -406,28 +412,17 @@ func test_belt_claim_scene_toasts_drift_hint_once() -> String:
 	_root().add_child(reloaded)
 	if _toast_of(reloaded) == null:
 		return _finish(snap, [reloaded], "BeltClaim reload: _hint label was not found.")
-	var reload_ok: bool = await _trigger_belt_miss(reloaded)
+	if not await _trigger_belt_miss(reloaded):
+		return _finish(snap, [reloaded], "BeltClaim: missed catch in the reloaded scene did not complete.")
 	var reload_toast: String = str(_toast_of(reloaded))
+	if drift_word in reload_toast or reload_toast != wait_text:
+		return _finish(snap, [reloaded], "BeltClaim: a reloaded scene should toast a miss without the drift hint, got '%s'." % reload_toast)
 
 	# Positive control: with the seen state gone, a miss toasts the hint again.
 	_forget_hints()
-	var control_ok: bool = await _trigger_belt_miss(reloaded)
-	var control_toast: String = str(_toast_of(reloaded))
-
-	if not first_ok:
-		return _finish(snap, [reloaded], "BeltClaim: first missed catch did not complete.")
-	if not seen_after_first or not drift_word in first_toast:
-		return _finish(snap, [reloaded], "BeltClaim: first miss should toast the drift hint, got '%s'." % first_toast)
-	if not second_ok:
-		return _finish(snap, [reloaded], "BeltClaim: second missed catch did not complete.")
-	if drift_word in second_toast or second_toast != wait_text:
-		return _finish(snap, [reloaded], "BeltClaim: second miss should toast without the drift hint, got '%s'." % second_toast)
-	if not reload_ok:
-		return _finish(snap, [reloaded], "BeltClaim: missed catch in the reloaded scene did not complete.")
-	if drift_word in reload_toast or reload_toast != wait_text:
-		return _finish(snap, [reloaded], "BeltClaim: a reloaded scene should toast a miss without the drift hint, got '%s'." % reload_toast)
-	if not control_ok:
+	if not await _trigger_belt_miss(reloaded):
 		return _finish(snap, [reloaded], "BeltClaim: control missed catch did not complete.")
+	var control_toast: String = str(_toast_of(reloaded))
 	if not drift_word in control_toast:
 		return _finish(snap, [reloaded], "BeltClaim: a miss after clearing the seen hints should toast the drift hint, got '%s'." % control_toast)
 	return _finish(snap, [reloaded], "")
