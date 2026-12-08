@@ -2,9 +2,10 @@ class_name ZoneTrails
 extends RefCounted
 ## Slice 210: the faint trail in the four rock zones (Lava Tubes, Aquifer, Mine, Ice Caves), from the
 ## way in (the exit pad's cell) to the lift, the way down and each chamber, so the way reads from the
-## ground (the world signs say where; this says how). Only the grid, the rooms and the seed are read,
-## never synced state (pools drained, rockfalls shored, loose basalt cleared), so a host and a guest
-## build the same trail. The drawing is ZoneTrail's; this picks the waypoints.
+## ground (the world signs say where; this says how). The grid, the rooms, the seed and, for a depth,
+## the synced state that opens or seals ground (pools drained, rockfalls shored, loose basalt cleared:
+## the `state` argument, see state_today) are read, so a host and a guest build the same trail. No
+## route enters a room behind an unshored rockfall. The drawing is ZoneTrail's; this picks the waypoints.
 
 ## The rock zones, then (slice 211) the open far sites, which share their grid. The moons' and the
 ## Belt's flat hub decks are ZoneTrailsOpen's.
@@ -16,16 +17,31 @@ const STEP_HALF_M := 0.2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 
-## The layout the trail is planned on: the zone's own generator with its defaults (nothing drained,
-## shored or cleared). {} at the hub (depth 0), which has no layout.
-static func layout_of(zone: String, depth: int, world_seed: int, day: int) -> Dictionary:
+## Today's synced state that changes where the trail may go: { "drained" (pool storage ids) },
+## { "shored" (plain rockfall ids) } or { "cleared" (loose basalt) }; {} where there is none.
+static func state_today(zone: String, depth: int, day: int) -> Dictionary:
 	if depth < 1:
 		return {}
 	match zone:
 		AquiferDepth.ZONE:
-			return AquiferDepth.layout(world_seed, depth, day)
+			return {"drained": AquiferDepth.drained_today(GameState.pools_drained, day)}
 		MineDepth.ZONE:
-			return MineDepth.layout(world_seed, depth, day)
+			return {"shored": MineDepth.shored_today(GameState.rooms_shored, day, depth)}
+		ZoneDepth.ZONE:
+			return {"cleared": ZoneDepth.basalt_cleared_today(GameState.basalt_cleared, day, depth)}
+	return {}
+
+
+## The layout the trail is planned on: the zone's own generator with `state` (empty: nothing drained,
+## shored or cleared). {} at the hub (depth 0), which has no layout.
+static func layout_of(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Dictionary:
+	if depth < 1:
+		return {}
+	match zone:
+		AquiferDepth.ZONE:
+			return AquiferDepth.layout(world_seed, depth, day, state.get("drained", []))
+		MineDepth.ZONE:
+			return MineDepth.layout(world_seed, depth, day, state.get("shored", []))
 		IceDepth.ZONE:
 			return IceDepth.layout(world_seed, depth, day)
 		VallesDepth.ZONE:
@@ -34,7 +50,7 @@ static func layout_of(zone: String, depth: int, world_seed: int, day: int) -> Di
 			return OlympusDepth.layout(world_seed, depth, day)
 		PolarDepth.ZONE:
 			return PolarDepth.layout(world_seed, depth, day)
-	return ZoneDepth.layout(world_seed, zone, depth, day)
+	return ZoneDepth.layout(world_seed, zone, depth, day, bool(state.get("cleared", false)))
 
 
 static func grid_of(zone: String, depth: int, layout_data: Dictionary) -> PackedStringArray:
@@ -86,13 +102,13 @@ static func decor_footprints(zone: String, depth: int, layout_data: Dictionary, 
 		PolarDepth.ZONE:
 			if depth <= 0:
 				for entry: Array in PolarHub.SPIRES:
-					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), Vector2(1.6, 1.6)))
+					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), PolarLook.SPIRE_FOOTPRINT_M))
 				for entry: Array in PolarHub.LAYERS:
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), entry[1]))
-				out.append(_footprint(TunnelRock.at_in(grid, Camp.CELLS[PolarDepth.ZONE]), Vector2(3.0, 3.0)))
+				out.append(_footprint(TunnelRock.at_in(grid, Camp.CELLS[PolarDepth.ZONE]), CampProps.FOOTPRINT_M))
 			else:
 				for room: Rect2i in layout_data.get("rooms", []):
-					out.append(_footprint(TunnelRock.at_in(grid, room.position), Vector2(1.6, 1.6)))
+					out.append(_footprint(TunnelRock.at_in(grid, room.position), PolarLook.SPIRE_FOOTPRINT_M))
 	return out
 
 
@@ -100,13 +116,28 @@ static func _footprint(at: Vector3, size: Vector2) -> Rect2:
 	return Rect2(Vector2(at.x, at.z) - size * 0.5, size)
 
 
-## `grid` with every floor cell a footprint reaches the middle of turned to rock, for routing only.
+## The chambers of a layout that are behind a rockfall not yet shored.
+static func sealed_rooms(layout_data: Dictionary) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	for fall: Dictionary in layout_data.get("rockfalls", []):
+		if not bool(fall["shored"]):
+			out.append(layout_data["rooms"][int(fall["room"])])
+	return out
+
+
+## `grid` with every floor cell a footprint reaches the middle of, and every cell of a sealed
+## chamber, turned to rock, for routing only.
 static func open_grid(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> PackedStringArray:
 	var blocks: Array[Rect2] = decor_footprints(zone, depth, layout_data, grid)
-	if blocks.is_empty():
+	var sealed: Array[Rect2i] = sealed_rooms(layout_data)
+	if blocks.is_empty() and sealed.is_empty():
 		return grid
 	var out: PackedStringArray = grid.duplicate()
 	var way_in: Vector2i = entrance_cell(grid)
+	for room: Rect2i in sealed:
+		for y: int in range(room.position.y, room.end.y):
+			for x: int in range(room.position.x, room.end.x):
+				out[y] = out[y].substr(0, x) + "#" + out[y].substr(x + 1)
 	for y: int in out.size():
 		for x: int in out[y].length():
 			if Vector2i(x, y) == way_in:
@@ -227,8 +258,8 @@ static func cells_to(parents: Dictionary, to: Vector2i) -> Array[Vector2i]:
 
 
 ## The routes as world points: one per target, each from the entrance.
-static func routes(zone: String, depth: int, world_seed: int, day: int) -> Array:
-	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
+static func routes(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Array:
+	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
 	return _routes(zone, depth, layout_data, grid_of(zone, depth, layout_data))
 
 
@@ -246,8 +277,8 @@ static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: Pac
 
 ## Points the dashes keep CLEAR_M off: the way in, the lift (and its beacon post), the way down, finds,
 ## vents, rockfalls and the hub's crate, sign, winch and pod.
-static func avoid_points(zone: String, depth: int, world_seed: int, day: int) -> Array[Vector3]:
-	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
+static func avoid_points(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Array[Vector3]:
+	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
 	return _avoid_points(zone, depth, world_seed, day, layout_data, grid_of(zone, depth, layout_data))
 
 
@@ -306,18 +337,23 @@ static func scatter_points(zone: String, depth: int, world_seed: int, day: int, 
 
 
 ## The dashes for one place: what peers compare and the scene draws.
-static func markers(zone: String, depth: int, world_seed: int, day: int) -> Array[Dictionary]:
+static func markers(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Array[Dictionary]:
 	if not zone in ZONES:
 		return []
-	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day)
+	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
 	var grid: PackedStringArray = grid_of(zone, depth, layout_data)
 	return ZoneTrail.plan(_routes(zone, depth, layout_data, grid), ZoneDepth.stream(world_seed, zone, depth, day),
 			_avoid_points(zone, depth, world_seed, day, layout_data, grid), ZoneTrail.CLEAR_M,
 			scatter_points(zone, depth, world_seed, day, layout_data))
 
 
-## Draws the trail under `parent` (the scene's world); null where the zone has none.
-static func add(parent: Node3D, zone: String, depth: int, world_seed: int, day: int) -> MultiMeshInstance3D:
+## Draws the trail under `parent` (the scene's world), in place of one already there; null where the
+## zone has none.
+static func add(parent: Node3D, zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> MultiMeshInstance3D:
 	if not zone in ZONES:
 		return null
-	return ZoneTrail.build(parent, markers(zone, depth, world_seed, day))
+	var old: Node = parent.get_node_or_null("ZoneTrail")
+	if old != null:
+		parent.remove_child(old)
+		old.free()
+	return ZoneTrail.build(parent, markers(zone, depth, world_seed, day, state))

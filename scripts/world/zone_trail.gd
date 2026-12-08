@@ -41,8 +41,7 @@ const SLOPE_SIDE_M := 0.5
 static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: float = CLEAR_M, small_avoid: Array[Vector3] = []) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var placed: Dictionary = {}
-	# No clearance asked means nothing to index (and a zero bucket size would divide by zero).
-	var avoid_index: Dictionary = _index(avoid, clear_m) if clear_m > 0.0 else {}
+	var avoid_index: Dictionary = _index(avoid, clear_m)
 	var small_index: Dictionary = _index(small_avoid, SMALL_CLEAR_M)
 	for route: Array in routes:
 		var travelled := 0.0
@@ -66,9 +65,12 @@ static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: 
 	return out
 
 
-## Points bucketed by `size`, so a nearness test looks at nine buckets, not every point.
+## Points bucketed by `size`, so a nearness test looks at nine buckets, not every point. A `size` of
+## zero or less means no clearance is asked: nothing is indexed (and nothing divides by zero).
 static func _index(points: Array[Vector3], size: float) -> Dictionary:
 	var index: Dictionary = {}
+	if size <= 0.0:
+		return index
 	for point: Vector3 in points:
 		_add(index, size, Vector2(point.x, point.z))
 	return index
@@ -83,7 +85,7 @@ static func _add(index: Dictionary, size: float, at: Vector2) -> void:
 
 ## True if any indexed point (bucketed by `size`) is closer than `radius` (at most `size`) to `at`.
 static func _near(index: Dictionary, size: float, at: Vector2, radius: float) -> bool:
-	if index.is_empty():
+	if index.is_empty() or size <= 0.0 or radius <= 0.0:
 		return false
 	var key := Vector2i(floori(at.x / size), floori(at.y / size))
 	for dy: int in range(-1, 2):
