@@ -45,11 +45,18 @@ const SLOPE_EVERY_M: float = 4.0
 const GAP_M: float = 0.3
 const PIECE_APART_M: float = 1.6
 const SINK_M: float = 0.05
-## More than the furthest a piece reaches from its middle.
-const PIECE_REACH_M: float = 1.0
 const HASH_SALT: int = 212
 
 var _built_seed: int = 0
+
+
+## The furthest any piece's footprint reaches from its middle, at any turn: half the
+## width plus half the length of the largest model.
+static func piece_reach_m() -> float:
+	var most: int = 0
+	for size: Vector2i in VOXELS.values():
+		most = maxi(most, size.x + size.y)
+	return most * EDGE_VOXEL_M * 0.5
 
 
 ## Every piece for a seed as {kind, at (x, z), yaw, foot (Rect2), why ("bend" or "slope"),
@@ -281,9 +288,10 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 		out.append(Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M))
 	# Only boxes a piece beside a road could reach: the farm-wide scatter is mostly far off.
 	var near: Array[Rect2] = []
+	var reach: float = SIDE_M[-1] + piece_reach_m()
 	for box: Rect2 in out:
 		var grown: Rect2 = box.grow(GAP_M)
-		if BiomeData.road_gap(grown.get_center()) <= SIDE_M[-1] + PIECE_REACH_M + grown.size.length() * 0.5:
+		if BiomeData.road_gap(grown.get_center()) <= reach + grown.size.length() * 0.5:
 			near.append(grown)
 	return near
 

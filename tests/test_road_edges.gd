@@ -172,6 +172,9 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 					return "The bend piece at %s is at no bend." % at
 				continue
 			on_slopes += 1
+			var off: float = at.distance_to(entry["on"])
+			if off > RoadEdges.SIDE_M[-1] + 0.001:
+				return "The slope piece at %s is %.2f m from where it was laid." % [at, off]
 			# Judged where it was laid from, not by whichever leg is nearest at a bend.
 			var steep: float = absf(RoadEdges.grade(entry["on"], entry["along"]))
 			if steep < RoadEdges.SLOPE - 0.005:
