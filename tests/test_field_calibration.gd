@@ -140,6 +140,8 @@ func test_a_larder_calibration_sent_as_a_command_records_the_deck_and_loads() ->
 			return "Setup: " + problem
 		if gs.field_calibrations.get(HOST, {}).get(Shuttle.PHOBOS, {}).get("depth") != PhobosDepth.DEPTH:
 			return "The command recorded: %s" % [gs.field_calibrations]
+		# _wing docks the crate by hand; a whole farm load also wants its spiders counted.
+		gs.larder_state["crate_count"] = GameState.LARDER_COLONY_SIZE
 		var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 		if FieldCalibration.problem(data["field_calibrations"]) != "":
 			return "The save is refused: " + FieldCalibration.problem(data["field_calibrations"])
@@ -147,7 +149,25 @@ func test_a_larder_calibration_sent_as_a_command_records_the_deck_and_loads() ->
 			if FieldCalibration.problem({ HOST: { Shuttle.PHOBOS: { "depth": depth, "at": 1.0 } } }) != "":
 				return "Depth %d on Phobos must load." % depth
 		var deep: Dictionary = { HOST: { Shuttle.PHOBOS: { "depth": PhobosDepth.DEPTH + 1, "at": 1.0 } } }
-		return "" if FieldCalibration.problem(deep) != "" else "A depth below the deck was taken.")
+		if FieldCalibration.problem(deep) == "":
+			return "A depth below the deck was taken."
+		# The whole farm loads with the deck depth, and with the depth 0 of an old save.
+		for depth: int in [PhobosDepth.DEPTH, 0]:
+			data["field_calibrations"][HOST][Shuttle.PHOBOS]["depth"] = depth
+			var loaded: GameStateScript = GameStateScript.new()
+			loaded.build_registry()
+			var refused: String = loaded.farm_from_dict(data.duplicate(true))
+			var kept: Dictionary = loaded.field_calibrations.duplicate(true)
+			loaded.free()
+			if refused != "" or kept != data["field_calibrations"]:
+				return "Loading depth %d gave '%s' and %s." % [depth, refused, kept]
+		data["field_calibrations"] = deep
+		var other: GameStateScript = GameStateScript.new()
+		other.build_registry()
+		var why: String = other.farm_from_dict(data)
+		var took: bool = not other.field_calibrations.is_empty()
+		other.free()
+		return "" if why == FieldCalibration.problem(deep) and not took else "A farm below the deck loaded: '%s'." % why)
 
 
 func test_the_check_holds_until_a_phobos_window_starts() -> String:

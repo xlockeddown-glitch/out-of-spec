@@ -289,13 +289,36 @@ func test_moon_depths_without_a_lift_have_no_beacon() -> String:
 	return "A moon depth with no lift has a lift beacon." if found else ""
 
 
+## The moon lift depth's beacon, and the seeded slope of the same built cave.
+func _moon_build() -> Dictionary:
+	MoonCave.local_depth = MoonDepth.LIFT_DEPTH
+	var scene := _scene(MoonCave.SCENE_PATH, MoonDepth.ZONE, MoonDepth.LIFT_DEPTH, GameState.world_seed) as MoonCave
+	var beacon := _beacon_under(scene._cave)
+	var slope := scene._cave.get_node_or_null("Slope") as Node3D
+	var out := {
+		"beacon": beacon.position if beacon != null else Vector3.INF,
+		"slope": slope.position if slope != null else Vector3.INF,
+	}
+	_free(scene)
+	return out
+
+
+## The moon lift stands at a fixed MoonDepth.LIFT_AT, so its beacon does not move with the seed.
+## The slope does: it shows each side really built its cave from the seed that was set.
 func test_moon_beacon_position_is_the_same_for_host_and_guest() -> String:
+	var built: Array[Dictionary] = []
 	for world_seed: int in [777, 31338]:
-		var sides := _both_sides(world_seed, func() -> Vector3: return _moon_beacon(MoonDepth.LIFT_DEPTH, GameState.world_seed))
+		var sides := _both_sides(world_seed, _moon_build)
 		if sides["problem"] != "":
 			return "Seed %d: %s" % [world_seed, sides["problem"]]
-		if sides["host"] == Vector3.INF or sides["host"] != sides["guest"]:
-			return "Seed %d: host and guest put the moon lift beacon in different places." % world_seed
+		var host: Dictionary = sides["host"]
+		if host["beacon"] == Vector3.INF or host != sides["guest"]:
+			return "Seed %d: host and guest built the moon lift depth differently: %s, %s." % [world_seed, host, sides["guest"]]
+		built.append(host)
+	if built[0]["slope"] == built[1]["slope"]:
+		return "Both seeds built the same cave, so this parity check proves nothing about the seed."
+	if built[0]["beacon"] != built[1]["beacon"]:
+		return "The moon beacon moved with the seed, away from the fixed lift."
 	return ""
 
 
