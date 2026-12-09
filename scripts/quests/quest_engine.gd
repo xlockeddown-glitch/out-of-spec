@@ -1362,11 +1362,7 @@ static func _names_repairable_lift(entry: Dictionary) -> bool:
 ## Whether GameState.repair_lift() can repair a lift at `depth` of `zone` (the
 ## belt's is its tether station). Matches ZoneDepth.is_lift_depth() (slice 253).
 static func has_repairable_lift(zone: String, depth: int) -> bool:
-	if zone == MoonDepth.ZONE:
-		return depth == MoonDepth.LIFT_DEPTH
-	if zone == BeltDepth.ZONE:
-		return depth == BeltHazards.STATION_DEPTH
-	return zone in [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE] and ZoneDepth.is_lift_depth(depth, zone)
+	return zone in [ZoneDepth.ZONE, AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, MoonDepth.ZONE, BeltDepth.ZONE] 			and ZoneDepth.is_lift_depth(depth, zone)
 
 
 ## Deepest depth `owner` (or the farm when `owner == ""`) has reached in `zone`.

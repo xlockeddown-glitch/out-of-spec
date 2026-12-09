@@ -3,7 +3,7 @@ extends RefCounted
 
 const MOONS: String = MoonDepth.ZONE
 const BELT: String = BeltDepth.ZONE
-const TUBES: String = "lava_tubes"
+const TUBES: String = ZoneDepth.ZONE
 
 
 func test_moons_and_belt_lift_only_at_depth_3() -> String:
@@ -22,6 +22,8 @@ func test_other_lift_zones_are_unchanged() -> String:
 	for zone: String in [AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE]:
 		if not ZoneDepth.is_lift_depth(3, zone):
 			return "%s depth 3 lost its lift." % zone
+		if ZoneDepth.max_depth_of(zone) >= 6 and not ZoneDepth.is_lift_depth(6, zone):
+			return "%s depth 6 lost its lift." % zone
 	for zone: String in [PolarDepth.ZONE, VallesDepth.ZONE]:
 		if ZoneDepth.is_lift_depth(3, zone):
 			return "%s depth 3 became a lift." % zone
@@ -30,8 +32,13 @@ func test_other_lift_zones_are_unchanged() -> String:
 
 func test_saved_lifts_are_validated_against_it() -> String:
 	for zone: String in [MOONS, BELT]:
-		if ZoneDepth.lifts_problem({zone: [3, 6]}) == "":
+		# No writer saves depth 6 here (repair_lift and PlaytestUnlock write [3]), so a
+		# save holding it is bad data and is refused whole, with this reason.
+		var problem: String = ZoneDepth.lifts_problem({zone: [3, 6]})
+		if problem == "":
 			return "A saved lift at %s depth 6 was accepted." % zone
+		if not "no lift" in problem:
+			return "The refusal for %s depth 6 is unclear: %s" % [zone, problem]
 		if ZoneDepth.lifts_problem({zone: [3]}) != "":
 			return "A saved lift at %s depth 3 was refused: %s" % [zone, ZoneDepth.lifts_problem({zone: [3]})]
 	return ""
@@ -57,4 +64,7 @@ func test_quests_naming_depth_6_are_refused() -> String:
 			quest["offer"] = { "when": when, "zone": zone, "depth": 6 }
 			if QuestEngine.data_problem(quest) == "":
 				return "A %s offer at %s depth 6 was accepted." % [when, zone]
+			quest["offer"] = { "when": when, "zone": zone, "depth": 3 }
+			if QuestEngine.data_problem(quest) != "":
+				return "A %s offer at %s depth 3 was refused: %s" % [when, zone, QuestEngine.data_problem(quest)]
 	return ""

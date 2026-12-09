@@ -254,8 +254,13 @@ func test_every_lift_depth_can_be_repaired() -> String:
 		return "Lift depths that cannot be repaired: %s" % [gaps]
 	return _run(func(gs: GameStateScript) -> String:
 		for zone: String in [MoonDepth.ZONE, BeltDepth.ZONE]:
-			if _repair(gs, zone, 6) == "":
-				return "repair_lift() now repairs depth 6 of %s." % zone
+			for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
+				var problem: String = _repair(gs, zone, depth)
+				if ZoneDepth.is_lift_depth(depth, zone):
+					if problem != "":
+						return "Could not repair the lift at %s depth %d: %s" % [zone, depth, problem]
+				elif problem == "":
+					return "repair_lift() repaired %s depth %d, which is no lift depth." % [zone, depth]
 		return "", [])
 
 

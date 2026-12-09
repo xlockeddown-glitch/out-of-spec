@@ -178,7 +178,7 @@ func test_validators_accept_depths_4_to_6_and_reject_7() -> String:
 	if ZoneDepth.lifts_problem({ BELT: [3, 6] }) == "":
 		return "Claim 6 has no lift, only the tether station at claim 3."
 	if ZoneDepth.lifts_problem({ BELT: [6] }) == "":
-		return "Claim 6's lift needs claim 3's."
+		return "Claim 6 has no lift, so a lone claim 6 is refused."
 	if ZoneDepth.lifts_problem({ BELT: [3, 6, 9] }) == "":
 		return "There is no claim 9, so no lift there."
 	if ZoneDepth.lifts_problem({ BELT: [3, 7] }) == "":
