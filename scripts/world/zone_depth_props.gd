@@ -55,7 +55,7 @@ func build_lift(depth: int, repaired: bool) -> void:
 	lift.name = "Lift"
 	lift.position = ZoneDepth.lift_position(depth)
 	add_child(lift)
-	LiftBeacon.add_to_lift(lift)
+	LiftBeacon.add_to_lift(lift, repaired)
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.55, 0.10, 2.55)), Vector3(0.0, 0.05, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.35, 0.08, 2.35)), Vector3(0.0, 0.10, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
 	var post_mat: Material = TunnelLook.flat_mat(TunnelLook.STEEL if repaired else TunnelLook.BASALT_DARK)
