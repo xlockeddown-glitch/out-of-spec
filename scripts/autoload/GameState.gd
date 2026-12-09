@@ -11563,8 +11563,10 @@ func read_probe(player_id: String = "") -> String:
 ## Counted for who did it in action_counts (BATTERY_CHECK_COUNT, no XP).
 func check_rover_battery(player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
-	if not is_in_service(FM3_ID):
+	if not owned_standards.has(FM3_ID):
 		return { "refused": true, "reason": "No FM-3 field meter on the colony yet." }
+	if not is_in_service(FM3_ID):
+		return { "refused": true, "reason": "The FM-3 is not in service right now." }
 	if place_of(who) != ZonePresence.FARM:
 		return { "refused": true, "reason": "The rover battery check is done on the farm." }
 	var rover_id: String = rover_for(who)
