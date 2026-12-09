@@ -3867,3 +3867,8 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - No road lamp stands within `GameState.TUNNEL_PAD_REACH_M` of the Lava Tubes pad. The Basalt Ridge's south way lamp moved from (23.5, -14.5) to (26.4, -13.6), and the ridge's south-west corner lamp (25.2, -14.2) is gone. The pad audit now covers every surface pad.
 - Co-op PROTOCOL 110: scatter keeps clear of lamps, so the layout near the ridge can differ from 109 on some seeds.
+
+## 2026-12-08: Runner exit-code tests (slice 243)
+
+- `tests/test_runner_exit_code.gd` starts the running Godot binary headless on the runner and checks the process exit code for a pass, a failure, an unmatched pattern and a bad argument.
+- `RUNNER_FIXTURES=1` makes the runner take its suites from `tests/helpers/runner_fixtures/` instead of `tests/`. That folder holds a passing and a deliberately failing suite, so a normal run never sees them, a child run cannot start the exit-code test again, and the variable left set by mistake makes a full run fail.

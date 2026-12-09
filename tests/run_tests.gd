@@ -7,6 +7,8 @@ extends SceneTree
 const TIMEOUT_S: float = 60.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
+## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
+const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -93,7 +95,11 @@ func _run_tests() -> void:
 	DirAccess.remove_absolute("user://test_run_settings.cfg")
 	(load("res://scripts/game_settings.gd") as GDScript).call(&"reset")
 	var files: Array[String] = []
-	for file: String in DirAccess.get_files_at("res://tests"):
+	var dir: String = "res://tests"
+	if OS.get_environment("RUNNER_FIXTURES") == "1":
+		dir = FIXTURE_DIR
+		print("RUNNER FIXTURES RUN. This is not the full gate.")
+	for file: String in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd"):
 			files.append(file)
 	var parsed: Dictionary = TestFilter.parse(OS.get_cmdline_user_args(), OS.get_cmdline_args())
@@ -115,7 +121,7 @@ func _run_tests() -> void:
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	for file: String in files:
-		var script: GDScript = load("res://tests/" + file) as GDScript
+		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
 			failed += 1
