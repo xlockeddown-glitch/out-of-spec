@@ -3879,3 +3879,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `RoverBattery.drained(charge, metres, capacity := 1.0)` divides drain by `capacity` (non-finite or `<= 0` counts as 1.0). Charge stays a `0..1` fraction of the current pack, so `voltage()`, `band()`, saves and sync are unchanged.
 - `GameState.rover_capacity(rover_id, player_id := "")` matches `RoverController.loadout_owner()`: a guest's own farm rover uses its owner's pack; otherwise `player_id`, else `CoopRovers.driver(rover_id)`, else the host's own. Swapping drivers applies the new pack's capacity to the same `0..1` fraction (accepted).
 - Host-only drain (`add_rover_usage` passes `player_id`; autopilot passes none). No save format change; `CoopSession.PROTOCOL` stays 111.
+
+## 2026-12-09: FM-3 battery check (slice 258)
+
+- `RoverBattery.fm3_reading(charge, fm3_error)` returns `RoverBattery.voltage(charge)` plus `fm3_error` (non-finite treated as `0.0`), snapped to `0.01 V` (`FM3_STEP_V`); `RoverBattery.fm3_text(volts)` formats it with `SP811.number(volts, 2) + " V"`.
+- `GameState.check_rover_battery(player_id := "") -> Dictionary` is farm-only (`place_of(who) == ZonePresence.FARM`), refuses with `{ refused: true, reason }` when `"field_meter_dc"` is not in service, the player is off the farm, or `rover_for(who)` is away. Otherwise it reads the FM-3's true `error`, returns `{ refused: false, volts, phone_volts, text, band }` (`"FM-3 reads 24.63 V (phone 24.6 V)"`), and counts `BATTERY_CHECK_COUNT` (`"battery_check"`) in `action_counts` via `_count_quest_action` with no XP. Host-only state; no new saved or synced fields.
+- Registered `&"check_rover_battery"` in `FarmCommands.ACTIONS`, `CoopWalkers.ON_FOOT`, and `CoopWalkers.WHILE_RIDING` (following `read_probe`). No UI trigger in this slice (tracked in `test_farm_commands.gd` `NO_SCREEN_YET` as a follow-up); `test_rover_battery.gd` excludes `&"check_rover_battery"` from the battery-mutator guard.
+- `CoopSession.PROTOCOL` stays 111 (not bumped; no new saved or synced data, left for follow-up if wire compatibility requires a bump).

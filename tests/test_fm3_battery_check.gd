@@ -1,0 +1,159 @@
+extends RefCounted
+## Slice 258: FM-3 handheld multimeter check against the rover battery.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+
+
+func _state() -> GameStateScript:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(7)
+	return gs
+
+
+func _give_fm3(gs: GameStateScript, err: float = 0.0) -> DriftingSensor:
+	gs.owned_standards[gs.FM3_ID] = 1
+	var fm3: DriftingSensor = gs.get_sensor(gs.FM3_ID)
+	fm3.error = err
+	return fm3
+
+
+func test_fm3_reading_and_text_with_zero_nonzero_and_nonfinite_error() -> String:
+	if not is_equal_approx(RoverBattery.fm3_reading(0.0, 0.0), 21.0):
+		return "Empty pack with zero error must read 21.00 V."
+	if not is_equal_approx(RoverBattery.fm3_reading(0.5, 0.0), 23.1):
+		return "Half pack with zero error must read 23.10 V."
+	if not is_equal_approx(RoverBattery.fm3_reading(1.0, 0.0), 25.2):
+		return "Full pack with zero error must read 25.20 V."
+	if not is_equal_approx(RoverBattery.fm3_reading(0.5, 0.014), 23.11):
+		return "Positive error must add and snap to 0.01 V, got %f." % RoverBattery.fm3_reading(0.5, 0.014)
+	if not is_equal_approx(RoverBattery.fm3_reading(0.5, -0.016), 23.08):
+		return "Negative error must add and snap to 0.01 V, got %f." % RoverBattery.fm3_reading(0.5, -0.016)
+	for bad: float in [NAN, INF, -INF]:
+		if not is_equal_approx(RoverBattery.fm3_reading(0.5, bad), 23.1):
+			return "Non-finite error %s must count as 0." % str(bad)
+	if RoverBattery.fm3_text(24.63) != "24.63 V":
+		return "fm3_text(24.63) must be '24.63 V', got '%s'." % RoverBattery.fm3_text(24.63)
+	if RoverBattery.fm3_text(25.2) != "25.20 V":
+		return "fm3_text(25.2) must pad to two decimals, got '%s'." % RoverBattery.fm3_text(25.2)
+	return ""
+
+
+func test_refusals_without_fm3_not_on_farm_and_rover_away() -> String:
+	var gs: GameStateScript = _state()
+	var problem: String = ""
+	var no_fm3: Dictionary = gs.check_rover_battery()
+	if not bool(no_fm3.get("refused", false)) or str(no_fm3.get("reason", "")) == "":
+		problem = "Must refuse when FM-3 is not owned, got %s." % [no_fm3]
+	_give_fm3(gs, 0.0)
+	if problem == "":
+		gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
+		var off_farm: Dictionary = gs.check_rover_battery()
+		if not bool(off_farm.get("refused", false)) or str(off_farm.get("reason", "")) == "":
+			problem = "Must refuse when player is not on the farm, got %s." % [off_farm]
+	if problem == "":
+		gs._set_place(gs.local_player_id, ZonePresence.FARM, 0)
+		gs.rover_zone = gs.TUNNELS_ZONE
+		gs.rover_lent = true
+		gs.rover_lent_from = gs.ROVER
+		var away: Dictionary = gs.check_rover_battery()
+		if not bool(away.get("refused", false)) or str(away.get("reason", "")) == "":
+			problem = "Must refuse when the rover is away, got %s." % [away]
+	if problem == "" and not gs.action_counts.is_empty():
+		problem = "Refused checks must not increment action_counts, got %s." % [gs.action_counts]
+	gs.free()
+	return problem
+
+
+func test_good_check_at_full_and_half_charge_and_count_increments() -> String:
+	var gs: GameStateScript = _state()
+	_give_fm3(gs, 0.0)
+	var problem: String = ""
+	var full: Dictionary = gs.check_rover_battery()
+	if bool(full.get("refused", true)):
+		problem = "Full-charge check must succeed, got %s." % [full]
+	elif not is_equal_approx(float(full.get("volts", 0.0)), 25.2) or not is_equal_approx(float(full.get("phone_volts", 0.0)), 25.2):
+		problem = "Full charge must read 25.20 V / 25.2 V, got %s." % [full]
+	elif int(full.get("band", -1)) != RoverBattery.OK:
+		problem = "Full charge band must be OK, got %s." % [full]
+	elif str(full.get("text", "")) != "FM-3 reads 25.20 V (phone 25.2 V)":
+		problem = "Unexpected full-charge text: '%s'." % str(full.get("text", ""))
+	if problem == "":
+		gs.rover_battery[gs.ROVER] = 0.5
+		var half: Dictionary = gs.check_rover_battery()
+		if bool(half.get("refused", true)):
+			problem = "Half-charge check must succeed, got %s." % [half]
+		elif not is_equal_approx(float(half.get("volts", 0.0)), 23.1) or not is_equal_approx(float(half.get("phone_volts", 0.0)), 23.1):
+			problem = "Half charge must read 23.10 V / 23.1 V, got %s." % [half]
+		elif int(half.get("band", -1)) != RoverBattery.OK:
+			problem = "Half charge band must be OK, got %s." % [half]
+		elif str(half.get("text", "")) != "FM-3 reads 23.10 V (phone 23.1 V)":
+			problem = "Unexpected half-charge text: '%s'." % str(half.get("text", ""))
+	if problem == "":
+		var entry: Dictionary = (gs.action_counts.get(gs.local_player_id, {}) as Dictionary).get(gs.BATTERY_CHECK_COUNT, {}) as Dictionary
+		if int(entry.get("count", 0)) != 2 or int(entry.get("xp", -1)) != 0:
+			problem = "Two good checks must count 2 with 0 XP, got %s." % [entry]
+	gs.free()
+	return problem
+
+
+func test_reading_follows_fm3_error() -> String:
+	var gs: GameStateScript = _state()
+	var fm3: DriftingSensor = _give_fm3(gs, 0.03)
+	gs.rover_battery[gs.ROVER] = 0.5
+	var problem: String = ""
+	if not is_equal_approx(fm3.error, 0.03):
+		problem = "Precondition: FM-3 error must hold 0.03 V without clamping, got %f." % fm3.error
+	if problem == "":
+		var hi: Dictionary = gs.check_rover_battery()
+		if bool(hi.get("refused", true)):
+			problem = "Check with positive FM-3 error must succeed, got %s." % [hi]
+		elif not is_equal_approx(float(hi.get("volts", 0.0)), 23.13):
+			problem = "FM-3 reading must follow +0.03 V error (23.13 V), got %f." % float(hi.get("volts", 0.0))
+		elif not is_equal_approx(float(hi.get("phone_volts", 0.0)), 23.1):
+			problem = "Phone voltage must stay 23.1 V, got %f." % float(hi.get("phone_volts", 0.0))
+		elif str(hi.get("text", "")) != "FM-3 reads 23.13 V (phone 23.1 V)":
+			problem = "Unexpected +error text: '%s'." % str(hi.get("text", ""))
+	if problem == "":
+		fm3.error = -0.02
+		var lo: Dictionary = gs.check_rover_battery()
+		if not is_equal_approx(float(lo.get("volts", 0.0)), 23.08) or str(lo.get("text", "")) != "FM-3 reads 23.08 V (phone 23.1 V)":
+			problem = "FM-3 reading must follow -0.02 V error (23.08 V), got %s." % [lo]
+	gs.free()
+	return problem
+
+
+func test_guest_command_path_via_farm_commands_execute() -> String:
+	var commands: Node = CommandsScript.new()
+	var gs: GameStateScript = _state()
+	commands.state = gs
+	_give_fm3(gs, 0.02)
+	gs.rover_battery[gs.rover_for("player_2")] = 0.5
+	var problem: String = ""
+	if not &"check_rover_battery" in CommandsScript.ACTIONS:
+		problem = "check_rover_battery must be in FarmCommands.ACTIONS."
+	elif not &"check_rover_battery" in CoopWalkers.ON_FOOT or not &"check_rover_battery" in CoopWalkers.WHILE_RIDING:
+		problem = "check_rover_battery must be in CoopWalkers.ON_FOOT and WHILE_RIDING."
+	elif commands.problem(&"check_rover_battery", []) != "":
+		problem = "Zero arguments must validate: %s" % commands.problem(&"check_rover_battery", [])
+	elif commands.problem(&"check_rover_battery", ["extra"]) == "":
+		problem = "Extra arguments must be refused."
+	if problem == "":
+		var answer: Variant = commands.execute("player_2", &"check_rover_battery", [])
+		if not answer is Dictionary:
+			problem = "Guest command must return a Dictionary, got %s." % [answer]
+		else:
+			var dict: Dictionary = answer as Dictionary
+			if bool(dict.get("refused", true)) or not is_equal_approx(float(dict.get("volts", 0.0)), 23.12):
+				problem = "Guest check must read 23.12 V on host, got %s." % [dict]
+			elif str(dict.get("text", "")) != "FM-3 reads 23.12 V (phone 23.1 V)":
+				problem = "Unexpected guest text: '%s'." % str(dict.get("text", ""))
+			else:
+				var guest_count: int = int(((gs.action_counts.get("player_2", {}) as Dictionary).get(gs.BATTERY_CHECK_COUNT, {}) as Dictionary).get("count", 0))
+				var host_count: int = int(((gs.action_counts.get(gs.local_player_id, {}) as Dictionary).get(gs.BATTERY_CHECK_COUNT, {}) as Dictionary).get("count", 0))
+				if guest_count != 1 or host_count != 0:
+					problem = "Count must credit player_2 alone, got guest=%d host=%d." % [guest_count, host_count]
+	gs.free()
+	commands.free()
+	return problem

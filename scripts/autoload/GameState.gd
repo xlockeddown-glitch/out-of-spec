@@ -116,6 +116,10 @@ const BLOCK_CHECK_COUNT: String = "check_with_block:"
 ## What a read of the soil probe is counted under in action_counts (read_probe).
 ## Kept in saves.
 const READ_PROBE_COUNT: String = "read_probe"
+## What an FM-3 rover battery check is counted under in action_counts (battery_check).
+## Kept in saves.
+const BATTERY_CHECK_COUNT: String = "battery_check"
+const FM3_ID: String = "field_meter_dc"
 ## A soil probe read below ground is counted under these (+ "<zone>:<depth>") in
 ## action_counts: any read at that depth, and one at its repaired lift.
 const PROBE_DEPTH_PREFIX: String = "probe_depth:"
@@ -11551,6 +11555,34 @@ func read_probe(player_id: String = "") -> String:
 		return "The soil probe is on the farm."
 	_count_quest_action(who, READ_PROBE_COUNT)
 	return ""
+
+
+## Checks the player's farm rover battery with the FM-3 handheld meter (slice 258).
+## Farm-only; refuses without the FM-3 in service, off the farm, or while the rover
+## is away. Returns { refused, volts, phone_volts, text, band } or { refused, reason }.
+## Counted for who did it in action_counts (BATTERY_CHECK_COUNT, no XP).
+func check_rover_battery(player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	if not is_in_service(FM3_ID):
+		return { "refused": true, "reason": "No FM-3 field meter on the colony yet." }
+	if place_of(who) != ZonePresence.FARM:
+		return { "refused": true, "reason": "The rover battery check is done on the farm." }
+	var rover_id: String = rover_for(who)
+	if rover_is_away(rover_id):
+		return { "refused": true, "reason": "The rover is away. Bring it back to the farm first." }
+	var charge: float = rover_charge(rover_id)
+	var fm3: DriftingSensor = get_sensor(FM3_ID)
+	var volts: float = RoverBattery.fm3_reading(charge, fm3.error)
+	var phone_volts: float = RoverBattery.shown_voltage(charge)
+	var text: String = "FM-3 reads %s (phone %s)" % [RoverBattery.fm3_text(volts), RoverBattery.text(phone_volts)]
+	_count_quest_action(who, BATTERY_CHECK_COUNT)
+	return {
+		"refused": false,
+		"volts": volts,
+		"phone_volts": phone_volts,
+		"text": text,
+		"band": RoverBattery.band(charge),
+	}
 
 
 ## A player's read of the soil probe below ground in the Ice Caves. Never the
