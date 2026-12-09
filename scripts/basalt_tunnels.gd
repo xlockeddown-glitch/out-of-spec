@@ -118,7 +118,7 @@ func _ready() -> void:
 	_hud.configure(_rover.satellite_relay.relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_last_band = _rover.get_drift_band()
 	_gossamer_up = GameState.gossamer_link_up()
-	_hud.set_speed(_rover.speed_mps())
+	_update_phone_speed()
 	_rover.broadcast_state()
 	_rover.battery_refused.connect(_on_battery_refused)
 	_refresh_relay_hud()
@@ -318,6 +318,7 @@ func _exit_tree() -> void:
 		RenderingServer.frame_pre_draw.disconnect(_update_phone_speed)
 
 
+## Updates the phone's speed and battery rows (or clears them when the rover is away).
 func _update_phone_speed() -> void:
 	if _rover.away_text() != "":
 		_hud.set_rover_away()
