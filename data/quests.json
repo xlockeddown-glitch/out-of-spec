@@ -390,6 +390,18 @@
       "rewards": { "xp_husbandry": 100, "phone": "npcs/odalys/quests/strays_done" }
     },
     {
+      "_note": "[PLACEHOLDER] lab_xp 150 is about a third of a level in the 21-40 band on the 99-level curve (xp_for_level, GameState.gd). Slice 260 rebalances other placeholders. stations_last_log is Phobos story (zones.md 10.3): offered once a player has reached Phobos, done by the first read of the old log on the research desk in the Phobos hub (the counter read_station_log, GameState.read_station_log, no XP); its 1 quest point, 150 lab XP and Odalys' lines are [PLACEHOLDER].",
+      "id": "stations_last_log", "kind": "story", "giver": "odalys", "title": "The Station's Last Log", "scope": "farm", "zone": "phobos",
+      "gates": {},
+      "offer": { "when": "counter", "counter": "reached_phobos", "at_least": 1 },
+      "offer_line": "npcs/odalys/quests/stations_last_log_offer",
+      "steps": [
+        { "id": "read", "text": "Read the old log on the research desk in the Phobos hub.",
+          "check": "counter", "counter": "read_station_log", "ever": true }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 150, "phone": "npcs/odalys/quests/stations_last_log_done" }
+    },
+    {
       "id": "a_quiet_crate", "kind": "personal", "giver": "kestrel", "title": "A Quiet Crate", "scope": "player", "zone": "deimos",
       "gates": {},
       "offer": { "when": "counter", "counter": "reached_deimos", "at_least": 1 },

@@ -34,6 +34,9 @@ const MOON: String = Shuttle.PHOBOS
 # Hub prompt verbs [PLACEHOLDER].
 const VERB_FLY_HOME: String = "Fly home"
 const VERB_READ: String = "Read"
+## The old research desk (slice 261): what it shows on hover, and the last entry of its log.
+const DESK_HINT: String = "Old research desk"
+const DESK_LOG: String = "Station log, last entry: The tunnel grille is holding, but the count in the warm tunnel is higher than the sheet says, and tonight I am going to"
 const VERB_DOWN: String = "Go down"
 const VERB_LOOK: String = "Look"
 const VERB_CAMP: String = "Camp"
@@ -48,6 +51,7 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Board": Vector3(-3.0, 0.0, -8.6),
 	"HookSign": Vector3(9.5, 0.0, -8.6),
 	"Hatch": Vector3(14.0, 0.0, -2.0),
+	"Desk": Vector3(5.0, 0.0, -4.5),
 }
 
 var walker: PhobosWalker
@@ -56,6 +60,7 @@ var console_click: Clickable
 var board_click: Clickable
 var hatch_click: Clickable
 var hook_click: Inspectable
+var desk_click: Clickable
 
 var _hint: Label
 var _clock: Label
@@ -288,9 +293,11 @@ func _build_world() -> void:
 	board_click = _make_board()
 	hook_click = _make_hook_sign()
 	hatch_click = _make_hatch()
+	desk_click = _make_desk()
 	console_click.clicked.connect(_on_console)
 	board_click.clicked.connect(_on_board)
 	hatch_click.clicked.connect(_on_hatch)
+	desk_click.clicked.connect(_on_desk)
 	hook_click.inspected.connect(_toast)
 	_add_scatter()
 
@@ -465,6 +472,16 @@ func _make_hook_sign() -> Inspectable:
 	return click
 
 
+func _make_desk() -> Clickable:
+	var at: Vector3 = SPOTS["Desk"]
+	# The station's old research desk, still powered: a dark screen with a faint line of text.
+	add_child(_part("ResearchDesk", at + Vector3(0.0, 0.45, 0.0), Vector3(1.6, 0.9, 0.8), MoonLook.PHOBOS_STATION_TRIM, true))
+	add_child(_part("ResearchScreen", at + Vector3(0.0, 1.25, -0.2), Vector3(1.0, 0.6, 0.06), MoonLook.DARK_METAL))
+	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.8, 0.0), Vector3(1.8, 1.6, 1.0), DESK_HINT, VERB_READ, _in_reach.bind("Desk"))
+	click.name = "ResearchDeskClick"
+	return click
+
+
 func _make_hatch() -> Clickable:
 	var at: Vector3 = SPOTS["Hatch"]
 	add_child(_part("HatchPlate", at + Vector3(0.0, 0.06, 0.0), Vector3(2.4, 0.12, 2.4), MoonLook.HATCH_RIM))
@@ -512,6 +529,17 @@ func _on_console() -> void:
 func _on_board() -> void:
 	if _near("Board"):
 		_toast(_board_text())
+
+
+func _on_desk() -> void:
+	if _busy or not _near("Desk"):
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"read_station_log")
+	_busy = false
+	if not is_inside_tree():
+		return
+	_toast(DESK_LOG if problem == "" else problem)
 
 
 func _on_hatch() -> void:

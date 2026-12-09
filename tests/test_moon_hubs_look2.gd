@@ -123,12 +123,12 @@ func test_starfield_and_second_pass_props_are_deterministic() -> String:
 func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
-	if _count_type(phobos, "StaticBody3D") != 8:
-		problem = "PhobosHub StaticBody3D count changed: expected 8, got %d." % _count_type(phobos, "StaticBody3D")
-	elif _count_type(phobos, "Area3D") != 4:
-		problem = "PhobosHub Area3D count changed: expected 4, got %d." % _count_type(phobos, "Area3D")
-	elif _count_type(phobos, "CollisionShape3D") != 12:
-		problem = "PhobosHub CollisionShape3D count changed: expected 12, got %d." % _count_type(phobos, "CollisionShape3D")
+	if _count_type(phobos, "StaticBody3D") != 9:
+		problem = "PhobosHub StaticBody3D count changed: expected 9, got %d." % _count_type(phobos, "StaticBody3D")
+	elif _count_type(phobos, "Area3D") != 5:
+		problem = "PhobosHub Area3D count changed: expected 5, got %d." % _count_type(phobos, "Area3D")
+	elif _count_type(phobos, "CollisionShape3D") != 14:
+		problem = "PhobosHub CollisionShape3D count changed: expected 14, got %d." % _count_type(phobos, "CollisionShape3D")
 	elif PhobosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(PhobosHub.REACH_M, 9.0):
 		problem = "PhobosHub ARRIVE_AT or REACH_M changed."
 	elif phobos._spots() != {
@@ -136,6 +136,7 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 		"Board": Vector3(-3.0, 0.0, -8.6),
 		"HookSign": Vector3(9.5, 0.0, -8.6),
 		"Hatch": Vector3(14.0, 0.0, -2.0),
+		"Desk": Vector3(5.0, 0.0, -4.5),
 	}:
 		problem = "PhobosHub _spots() changed."
 	else:

@@ -260,6 +260,8 @@ const STATION_LINE: String = "Station stock, caught in a Phobos service tunnel"
 ## What a catch is counted under in action_counts (the Strays quest reads it), and the
 ## prefix of a count of arriving on a moon ("reached_phobos"): both with no XP.
 const STRAY_COUNT: String = "catch_stray"
+## What a read of the old log on the Phobos hub research desk is counted under (slice 261).
+const STATION_LOG_COUNT: String = "read_station_log"
 const REACHED_PREFIX: String = "reached_"
 const DEPTH_PREFIX: String = "depth_"
 const FIND_PREFIX: String = "find:"
@@ -11554,6 +11556,17 @@ func read_probe(player_id: String = "") -> String:
 	if place_of(who) != ZonePresence.FARM:
 		return "The soil probe is on the farm."
 	_count_quest_action(who, READ_PROBE_COUNT)
+	return ""
+
+
+## A player's read of the old station log on the research desk in the Phobos hub (slice 261).
+## Counted for who did it (STATION_LOG_COUNT, no XP): The Station's Last Log counts it.
+## Returns "" or why not (the player must be on Phobos).
+func read_station_log(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if place_of(who) != Shuttle.PHOBOS:
+		return "The old station log is on Phobos."
+	_count_quest_action(who, STATION_LOG_COUNT)
 	return ""
 
 
