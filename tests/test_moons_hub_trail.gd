@@ -29,18 +29,14 @@ func _shelter_walls(hub: Node3D) -> Array[Rect2]:
 	return out
 
 
-## The trail the built hub plans: its instance count, then each dash's transform as ZoneTrail.build
-## places it, from this hub's own survey. (Headless Godot keeps no multimesh instance transforms, so
-## the built MultiMesh can't be read back; this is the same call build() makes.)
+## The trail the built hub drew: its instance count, then each dash's transform as ZoneTrail.build
+## placed it (kept on the node as meta; headless Godot keeps no multimesh instance transforms).
 func _trail_transforms(hub: Node3D) -> Array:
 	var drawn := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
 	if drawn == null or drawn.multimesh == null or drawn.multimesh.instance_count == 0:
 		return []
-	var found: Dictionary = ZoneTrailsOpen.survey(hub, Shuttle.OUTER_MOONS)
-	var flats: Array = found["flats"]
-	var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, Shuttle.OUTER_MOONS, GameState.world_seed)
 	var out: Array = [drawn.multimesh.instance_count]
-	out.append_array(ZoneTrail.transforms(marks, func(at: Vector2) -> float: return ZoneTrailsOpen.height_at(flats, at)))
+	out.append_array(drawn.get_meta(ZoneTrail.PLACED_META, []))
 	return out
 
 
@@ -138,7 +134,7 @@ func test_no_dash_lies_inside_shelter_walls() -> String:
 	var blocks: Array = found["blocks"]
 	for wall_index: int in walls.size():
 		var wall: Rect2 = walls[wall_index]
-		if not blocks.any(func(block: Rect2) -> bool: return block.intersects(wall)):
+		if not blocks.any(func(block: Rect2) -> bool: return block.encloses(wall)):
 			return "Outer Moons survey did not register %s in blocks." % WALL_NAMES[wall_index]
 	for site: String in routes:
 		var route: Array = routes[site]
@@ -187,12 +183,13 @@ func test_trail_has_guest_parity_and_works_across_seeds() -> String:
 	var other_trail: Array = built[2]
 	if host_trail.is_empty() or guest_trail.is_empty():
 		return "Outer Moons trail was empty for seed 7."
-	if host_trail[0] != host_trail.size() - 1:
-		return "Outer Moons trail drew %d dashes but planned %d." % [host_trail[0], host_trail.size() - 1]
+	for trail: Array in built:
+		if not trail.is_empty() and trail[0] != trail.size() - 1:
+			return "Outer Moons trail drew %d dashes but placed %d." % [trail[0], trail.size() - 1]
 	if host_trail != guest_trail:
 		return "Outer Moons trail differs between host and guest for seed 7."
 	if other_trail.is_empty():
 		return "Outer Moons trail was not drawn for a different seed (99)."
 	if host_trail == other_trail:
-		return "Outer Moons trail ignored the world seed."
+		return "The built Outer Moons trail ignored the world seed."
 	return ""

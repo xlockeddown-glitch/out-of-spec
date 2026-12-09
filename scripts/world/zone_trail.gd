@@ -147,6 +147,10 @@ static func _on_ground(ground: Callable, at: Vector3) -> Vector3:
 
 
 ## Draws `markers` (from plan) as one MultiMesh under `parent`, with no collision.
+## The node meta that holds the Array[Transform3D] build() placed.
+const PLACED_META := &"placed"
+
+
 static func build(parent: Node3D, markers: Array, ground: Callable = Callable()) -> MultiMeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, THICKNESS_M, 1.0)
@@ -161,6 +165,9 @@ static func build(parent: Node3D, markers: Array, ground: Callable = Callable())
 	var node := MultiMeshInstance3D.new()
 	node.name = "ZoneTrail"
 	node.multimesh = multi
+	# What was placed, kept on the node so tests can read the drawn trail back (headless Godot keeps
+	# no multimesh instance transforms). Slice 249.
+	node.set_meta(PLACED_META, placed)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
