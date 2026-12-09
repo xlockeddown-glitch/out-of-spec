@@ -49,6 +49,19 @@ func _pair() -> Array:
 	return [host, guest, mine, theirs]
 
 
+func test_the_host_does_not_move_an_empty_rover_for_a_guest() -> String:
+	var all: Array = _pair()
+	var host: Node = all[0]
+	var mine: Node = all[2]
+	host.commands.state.rover_battery[GUEST_ID] = 0.0
+	var now: int = Time.get_ticks_msec()
+	mine._on_driven("player_2", GUEST_ID, _pose(4.0), now)
+	mine._on_driven("player_2", GUEST_ID, _pose(8.0), now + 500)
+	mine._on_driven("player_2", GUEST_ID, _pose(16.0), now + 2000)
+	var at: float = host.commands.state.rover_transforms[GUEST_ID].origin.x
+	return _end_with("" if at == 8.0 else "An empty rover may only coast to a stop, got x %f" % at)
+
+
 func test_alone_the_rover_moves_here_and_nothing_is_kept() -> String:
 	var rovers: Node = _rovers(_session())
 	var moves: bool = rovers.moves_here(ID, false) and rovers.moves_here(ID, true)

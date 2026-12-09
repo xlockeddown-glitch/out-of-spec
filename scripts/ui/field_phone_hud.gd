@@ -436,6 +436,8 @@ func set_speed(mps: float) -> void:
 ## voltage is amber when low and red when nearly flat.
 func set_battery(charge: float) -> void:
 	_battery_label.text = "BATTERY  " + RoverBattery.text(RoverBattery.shown_voltage(charge))
+	if RoverBattery.is_empty(charge):
+		_battery_label.text += "  EMPTY"
 	var color: Color = COLOR_OK
 	match RoverBattery.band(charge):
 		RoverBattery.WARN:

@@ -27,6 +27,7 @@ const BASALT: String = "basalt"
 const CAMP: String = "camp"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
 const VERB_FARM: String = "Go to the farm"
+const VERB_WALK_OUT: String = "Walk out"
 const VERB_UP: String = "Go up"
 const VERB_DOWN: String = "Go down"
 const VERB_HOME: String = "Go home"
@@ -119,6 +120,7 @@ func _ready() -> void:
 	_gossamer_up = GameState.gossamer_link_up()
 	_hud.set_speed(_rover.speed_mps())
 	_rover.broadcast_state()
+	_rover.battery_refused.connect(_on_battery_refused)
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
 	_hud.set_ore(GameState.crystal_ore)
@@ -342,7 +344,9 @@ func verb_target() -> Dictionary:
 	if _in_reach:
 		return { "at": at, "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
-	return { "at": at, "verb": verb } if verb != "" else {}
+	if verb != "":
+		return { "at": at, "verb": verb }
+	return { "at": at, "verb": VERB_WALK_OUT } if _hub_near.is_empty() and _rover.is_flat() else {}
 
 
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
@@ -409,6 +413,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
 		_use_hub(_hub_near)
+	elif event.is_action_pressed(&"interact") and _rover.is_flat():
+		get_viewport().set_input_as_handled()
+		_leave_tunnels()  # the host lets an empty rover's crew out from anywhere
 	elif event.is_action_pressed(&"rover_lights"):
 		get_viewport().set_input_as_handled()
 		_toggle_lights()
@@ -418,6 +425,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"rover_fill"):
 		get_viewport().set_input_as_handled()
 		_rover.queue_command(RoverController.Command.FILL)
+
+
+func _on_battery_refused(reason: String) -> void:
+	_hud.push_log(reason + " Press %s to walk out." % Controls.prompt(&"interact"))
 
 
 func _on_rover_entered_exit() -> void:

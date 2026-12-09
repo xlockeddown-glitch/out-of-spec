@@ -48,8 +48,8 @@ func test_the_reading_text_is_sp811_clean_and_banded() -> String:
 
 
 func test_the_protocol_is_pinned_and_the_host_alone_owns_the_charge() -> String:
-	if CoopSession.PROTOCOL != 110:
-		return "Slice 219 pins the protocol at 110, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 111:
+		return "Slice 219 pins the protocol at 111, got %d." % CoopSession.PROTOCOL
 	for action: StringName in FarmCommands.ACTIONS:
 		if "battery" in str(action):
 			return "No command may set the battery: '%s'." % action
@@ -238,6 +238,88 @@ func test_the_phone_row_reads_the_voltage_and_clears_when_away() -> String:
 		problem = "An away rover must show 'BATTERY  --', got '%s'." % label.text
 	if problem == "" and label.has_theme_color_override("font_color"):
 		problem = "An away rover must clear the colour."
+	hud.set_battery(0.0)
+	if problem == "" and label.text != "BATTERY  21.0 V  EMPTY":
+		problem = "An empty pack must say EMPTY, got '%s'." % label.text
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hud)
 	hud.free()
+	return problem
+
+
+func test_the_pack_runs_to_exactly_zero_and_says_so() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var heard: Array[int] = [0]
+	# Inside one display step and one band: only running empty is news.
+	gs.rover_battery["rover_1"] = 0.002
+	gs.battery_changed.connect(func() -> void: heard[0] += 1)
+	for i: int in 10:
+		gs.drain_rover_battery("rover_1", 1.0)
+	var left: float = gs.rover_charge("rover_1")
+	FarmCommands.guest = held
+	gs.free()
+	if left != 0.0:
+		return "The pack must end at exactly 0, got %s." % String.num_scientific(left)
+	return "" if heard[0] == 1 else "Running empty must be announced once, heard %d." % heard[0]
+
+
+func test_the_autopilot_leaves_an_empty_rover_and_keeps_its_route() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var rid: String = gs.rover_for(gs.HOST_PLAYER_ID)
+	var from := Transform3D(Basis.IDENTITY, RoverAutopilot.stop_position("crop_fields"))
+	gs.park_rover(rid, from)
+	var problem: String = gs.set_rover_route(rid, ["bram_bay", "crop_fields"], gs.HOST_PLAYER_ID)
+	gs.rover_battery[rid] = 0.0
+	gs.step_autopilot(1.0)
+	if problem == "" and (gs.parked_rover_transform(rid) != from or not gs.rover_routes.has(rid) or gs.is_autopilot_moving(rid)):
+		problem = "An empty rover must stay put and keep its route."
+	gs._on_day_started(1)
+	gs.step_autopilot(1.0)
+	gs.step_autopilot(1.0)
+	if problem == "" and gs.parked_rover_transform(rid) == from:
+		problem = "The route must resume after the overnight charge."
+	FarmCommands.guest = held
+	gs.free()
+	return problem
+
+
+func test_an_empty_rover_does_not_drive() -> String:
+	var rover := RoverController.new()
+	rover.rover_id = "rover_flat_test"
+	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
+	var held: Dictionary = GameState.rover_battery.duplicate()
+	GameState.rover_battery[rover.rover_id] = 0.0
+	rover._applied_throttle = 1.0
+	rover._drive(0.1)
+	var flat_speed: float = rover.speed_mps()
+	GameState.rover_battery.erase(rover.rover_id)
+	rover._drive(0.1)
+	var full_speed: float = rover.speed_mps()
+	GameState.rover_battery = held
+	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)
+	rover.free()
+	if flat_speed != 0.0:
+		return "An empty rover must not pick up speed, got %f." % flat_speed
+	return "" if full_speed > 0.0 else "A charged rover must still drive."
+
+
+func test_an_empty_zone_rover_can_be_walked_out_of() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	gs.rover_zone = gs.TUNNELS_ZONE
+	gs.rover_depth = 1
+	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 1)
+	var problem: String = ""
+	if gs.leave_zone(gs.local_player_id) == "":
+		problem = "A charged rover must still go home by the hub."
+	gs.rover_battery[gs.TUNNEL_ROVER] = 0.0
+	var left: String = gs.leave_zone(gs.local_player_id)
+	if problem == "" and left != "":
+		problem = "An empty rover must not trap the player: %s" % left
+	FarmCommands.guest = held
+	gs.free()
 	return problem

@@ -354,7 +354,16 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.get_parent().add_child(_verb_prompt)
 
 
-## What the interact key would do for the local player now, as {at, verb, action}
+## Why the rover this player is in (their own, or the one they ride) will not move, or "".
+func _flat_text() -> String:
+	var own: String = GameState.local_player_id
+	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
+	if GameState.rover_is_away(rover_id) or not RoverBattery.is_empty(GameState.rover_charge(rover_id)):
+		return ""
+	return RoverController.FLAT_TEXT
+
+
+## What E would do now now, as {at, verb, action}
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:
@@ -454,7 +463,7 @@ func _process(delta: float) -> void:
 		return
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	for line: String in [_rover.away_text(), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [_rover.away_text(), _flat_text(), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
