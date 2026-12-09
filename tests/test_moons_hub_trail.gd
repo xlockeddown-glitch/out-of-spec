@@ -20,19 +20,27 @@ func _flat(at: Vector3) -> Vector2:
 
 func _shelter_walls(hub: Node3D) -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	var hub_inv: Transform3D = hub.global_transform.affine_inverse()
 	for wall_name: String in WALL_NAMES:
-		var wall := hub.get_node_or_null(wall_name) as MeshInstance3D
+		var wall := hub.find_child(wall_name, true, false) as MeshInstance3D
 		if wall != null and wall.mesh != null:
-			var box: AABB = wall.transform * wall.mesh.get_aabb()
+			var box: AABB = (hub_inv * wall.global_transform) * wall.mesh.get_aabb()
 			out.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
 	return out
 
 
-func _placed(found: Dictionary, marks: Array[Dictionary]) -> Array[Vector3]:
+## The trail the built hub plans: its instance count, then each dash's transform as ZoneTrail.build
+## places it, from this hub's own survey. (Headless Godot keeps no multimesh instance transforms, so
+## the built MultiMesh can't be read back; this is the same call build() makes.)
+func _trail_transforms(hub: Node3D) -> Array:
+	var drawn := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
+	if drawn == null or drawn.multimesh == null or drawn.multimesh.instance_count == 0:
+		return []
+	var found: Dictionary = ZoneTrailsOpen.survey(hub, Shuttle.OUTER_MOONS)
 	var flats: Array = found["flats"]
-	var out: Array[Vector3] = []
-	for placed: Transform3D in ZoneTrail.transforms(marks, func(at: Vector2) -> float: return ZoneTrailsOpen.height_at(flats, at)):
-		out.append(placed.origin)
+	var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, Shuttle.OUTER_MOONS, GameState.world_seed)
+	var out: Array = [drawn.multimesh.instance_count]
+	out.append_array(ZoneTrail.transforms(marks, func(at: Vector2) -> float: return ZoneTrailsOpen.height_at(flats, at)))
 	return out
 
 
@@ -79,16 +87,70 @@ func test_routes_reach_every_site_including_shelter_and_camp() -> String:
 			return "Outer Moons: route to %s does not start at the entrance." % site
 		if _flat(route.back()).distance_to(_flat(sites[site])) > ZoneTrailsOpen.NEAR_SITE_M:
 			return "Outer Moons: route to %s stops short." % site
+	var shelter_route: Array = routes["Shelter"]
+	var shelter_end: Vector2 = _flat(shelter_route.back())
+	# survey() blocks a SITE_BLOCK_M square centered on sites["Shelter"], grown by BODY_M,
+	# so the closest free routing cell in front of the opening sits within half-block + BODY_M + STEP_M.
+	var max_shelter_dist: float = ZoneTrailsOpen.SITE_BLOCK_M * 0.5 + ZoneTrailsOpen.BODY_M + ZoneTrailsOpen.STEP_M
+	if shelter_end.distance_to(_flat(shelter_target)) > max_shelter_dist:
+		return "Outer Moons: route to Shelter ends too far from its open front (%s vs %s)." % [shelter_end, _flat(shelter_target)]
+	if absf(shelter_end.x - MoonHub.SHELTER_AT.x) > MoonHub.SHELTER_HALF.x:
+		return "Outer Moons: route to Shelter ends outside the side walls at %s." % shelter_end
+	if shelter_end.y < MoonHub.SHELTER_AT.z + MoonHub.SHELTER_HALF.y:
+		return "Outer Moons: route to Shelter does not end in front of the opening at %s." % shelter_end
 	return ""
+
+
+func test_moon_hub_builds_expected_site_parts() -> String:
+	var expected: Dictionary = {
+		"CanPlinth": "Can",
+		"CanBody": "Can",
+		"BalanceBench": "Balance",
+		"ShopCounter": "Shop",
+		"DepthHatch": "Hatch",
+	}
+	var hub: Node3D = _hub()
+	var hub_inv: Transform3D = hub.global_transform.affine_inverse()
+	var failure := ""
+	for part_name: String in expected:
+		var spot_name: String = expected[part_name]
+		var part := hub.find_child(part_name, true, false) as Node3D
+		if part == null:
+			failure = "MoonHub is missing %s for site %s." % [part_name, spot_name]
+			break
+		var at: Vector2 = _flat((hub_inv * part.global_transform).origin)
+		var spot: Vector2 = _flat(BeltHub.BELT_SPOTS[spot_name])
+		if at.distance_to(spot) > 0.5:
+			failure = "MoonHub part %s at %s is not near BeltHub.BELT_SPOTS[%s] (%s)." % [part_name, at, spot_name, spot]
+			break
+	hub.free()
+	return failure
 
 
 func test_no_dash_lies_inside_shelter_walls() -> String:
 	var hub: Node3D = _hub()
 	var walls: Array[Rect2] = _shelter_walls(hub)
 	var found: Dictionary = ZoneTrailsOpen.survey(hub, Shuttle.OUTER_MOONS)
+	var routes: Dictionary = ZoneTrailsOpen.routes(found, Shuttle.OUTER_MOONS)
 	hub.free()
 	if walls.size() != WALL_NAMES.size():
 		return "Expected %d shelter walls, found %d." % [WALL_NAMES.size(), walls.size()]
+	var blocks: Array = found["blocks"]
+	for wall_index: int in walls.size():
+		var wall: Rect2 = walls[wall_index]
+		if not blocks.any(func(block: Rect2) -> bool: return block.intersects(wall)):
+			return "Outer Moons survey did not register %s in blocks." % WALL_NAMES[wall_index]
+	for site: String in routes:
+		var route: Array = routes[site]
+		for i: int in range(route.size() - 1):
+			var a: Vector2 = _flat(route[i])
+			var b: Vector2 = _flat(route[i + 1])
+			var steps: int = maxi(1, ceili(a.distance_to(b) / 0.1))
+			for step: int in range(steps + 1):
+				var sample: Vector2 = a.lerp(b, float(step) / float(steps))
+				for wall_index: int in walls.size():
+					if walls[wall_index].has_point(sample):
+						return "Outer Moons: route to %s crosses %s at %s." % [site, WALL_NAMES[wall_index], sample]
 	for world_seed: int in SEEDS:
 		var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, Shuttle.OUTER_MOONS, world_seed)
 		if marks.is_empty():
@@ -106,32 +168,31 @@ func test_trail_has_guest_parity_and_works_across_seeds() -> String:
 	var held_seed: int = GameState.world_seed
 	var held_day: int = GameState.belt_weigh_day
 	var held_camps: Array[String] = GameState.camps_open.duplicate()
-	var seen: Array[PackedByteArray] = []
-	var counts: Array[int] = []
+	var built: Array = []
 	for world_seed: int in [7, 7, 99]:
 		GameState.world_seed = world_seed
-		var guest_state: bool = seen.size() == 1
+		var guest_state: bool = built.size() == 1
 		GameState.belt_weigh_day = GameClock.get_day_index() if guest_state else -1
 		GameState.camps_open.clear()
 		if guest_state:
 			GameState.camps_open.append(Shuttle.OUTER_MOONS)
 		var hub: Node3D = _hub()
-		var drawn := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
-		var count: int = drawn.multimesh.instance_count if drawn != null and drawn.multimesh != null else 0
-		var found: Dictionary = ZoneTrailsOpen.survey(hub, Shuttle.OUTER_MOONS)
-		var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, Shuttle.OUTER_MOONS, world_seed)
-		counts.append(count)
-		seen.append(var_to_bytes([count, marks, _placed(found, marks)]))
+		built.append(_trail_transforms(hub))
 		hub.free()
 	GameState.world_seed = held_seed
 	GameState.belt_weigh_day = held_day
 	GameState.camps_open.assign(held_camps)
-	if counts[0] <= 0 or counts[1] <= 0:
+	var host_trail: Array = built[0]
+	var guest_trail: Array = built[1]
+	var other_trail: Array = built[2]
+	if host_trail.is_empty() or guest_trail.is_empty():
 		return "Outer Moons trail was empty for seed 7."
-	if seen[0] != seen[1]:
-		return "Outer Moons trail differs between two builds with the same seed (host/guest parity)."
-	if counts[2] <= 0:
+	if host_trail[0] != host_trail.size() - 1:
+		return "Outer Moons trail drew %d dashes but planned %d." % [host_trail[0], host_trail.size() - 1]
+	if host_trail != guest_trail:
+		return "Outer Moons trail differs between host and guest for seed 7."
+	if other_trail.is_empty():
 		return "Outer Moons trail was not drawn for a different seed (99)."
-	if seen[0] == seen[2]:
+	if host_trail == other_trail:
 		return "Outer Moons trail ignored the world seed."
 	return ""
