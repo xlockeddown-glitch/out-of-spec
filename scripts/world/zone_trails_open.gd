@@ -1,14 +1,15 @@
 class_name ZoneTrailsOpen
 extends RefCounted
-## Slice 211: the faint trail on the open hub decks (Phobos, Deimos, the Belt), from where the walker
-## arrives to each site and the way down. The decks are built from constants, so what stands on them is
-## read from the built scene: anything standing is walked round, anything flat is ground the dashes lie
-## on. Around each site a fixed block stands in for its meshes: nothing inside it is read, standing or
-## flat, since those may change with synced state (an opened crate, a pitched camp), so a host and a
-## guest plan the same trail. The only seeded parts are
+## Slice 211 (Outer Moons added in slice 249): the faint trail on the open hub decks (Phobos, Deimos,
+## the Belt, the Outer Moons), from where the walker arrives to each site and the way down. The decks
+## are built from constants, so what stands on them is read from the built scene: anything standing is
+## walked round, anything flat is ground the dashes lie on. Around each site a fixed block stands in for
+## its meshes: nothing inside it is read, standing or flat, since those may change with synced state (an
+## opened crate, a pitched camp), so a host and a guest plan the same trail. The only seeded parts are
 ## ZoneScatter (kept off) and the dashes' jitter. The drawing is ZoneTrail's. Numbers [PLACEHOLDER].
 
-const MOONS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, BeltHub.BELT]
+## Open hub decks that get a trail (Phobos, Deimos, the Belt; Outer Moons added in slice 249).
+const MOONS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, BeltHub.BELT, Shuttle.OUTER_MOONS]
 ## Routing cell, and the half width routed over (inside PhobosWalker.EDGE_M and the Belt's rim).
 const STEP_M := 0.5
 const HALF_M := 34.0
@@ -25,6 +26,8 @@ const SKY_TALL_M := 20.0
 ## one reaching past it is fixed furniture (the shop counter) and is read.
 const SITE_BLOCK_M := 2.0
 const CAMP_SIZE := Vector2(4.0, 3.0)
+## How far past the Outer Moons shelter's open front its trail target sits [PLACEHOLDER].
+const SHELTER_FRONT_M := 0.5
 ## How far from a site its route may end.
 const NEAR_SITE_M := 4.0
 ## Round the way in, only a thing itself blocks the route (with half a routing step round it, so no
@@ -34,8 +37,12 @@ const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
 
 
+static func _is_belt_deck(moon: String) -> bool:
+	return moon == BeltHub.BELT or moon == Shuttle.OUTER_MOONS
+
+
 static func entrance(moon: String) -> Vector3:
-	return BeltHub.DOCK_ARRIVE_AT if moon == BeltHub.BELT else PhobosHub.ARRIVE_AT
+	return BeltHub.DOCK_ARRIVE_AT if _is_belt_deck(moon) else PhobosHub.ARRIVE_AT
 
 
 ## Where the trail goes: name -> position. The way down is where a walker steps out beside it.
@@ -52,6 +59,11 @@ static func sites(moon: String) -> Dictionary:
 			out.merge(BeltHub.BELT_SPOTS)
 			out.erase("Dock")  # the way in
 			out["Camp"] = Camp.position(moon)
+		Shuttle.OUTER_MOONS:
+			out.merge(BeltHub.BELT_SPOTS)
+			out.erase("Dock")  # the way in
+			out["Camp"] = Camp.position(moon)
+			out["Shelter"] = MoonHub.SHELTER_AT + Vector3(0.0, 0.0, MoonHub.SHELTER_HALF.y + SHELTER_FRONT_M)
 	return out
 
 
@@ -134,7 +146,7 @@ static func height_at(flats: Array, at: Vector2) -> float:
 
 
 static func half_of(moon: String) -> float:
-	return BELT_HALF_M if moon == BeltHub.BELT else HALF_M
+	return BELT_HALF_M if _is_belt_deck(moon) else HALF_M
 
 
 static func _cell(at: Vector2) -> Vector2i:

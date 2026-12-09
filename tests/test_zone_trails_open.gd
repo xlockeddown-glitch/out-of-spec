@@ -8,6 +8,7 @@ const SCENES: Dictionary = {
 	"phobos": "res://scenes/phobos_hub.tscn",
 	"deimos": "res://scenes/deimos_hub.tscn",
 	"asteroid_belt": "res://scenes/belt_hub.tscn",
+	"outer_moons": "res://scenes/moon_hub.tscn",
 }
 
 
@@ -238,7 +239,7 @@ func test_moon_dashes_lie_on_the_flat_things_under_them() -> String:
 		var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
 		var problem := ""
 		var placed: Array[Vector3] = _placed(found, ZoneTrailsOpen.markers(found, moon, GameState.world_seed))
-		if moon == BeltHub.BELT:
+		if moon == BeltHub.BELT or moon == Shuttle.OUTER_MOONS:
 			# Against the real mesh: dashes over the deck plate sit on its top, not the rock.
 			var plate := hub.get_node("DeckPlate") as MeshInstance3D
 			var plate_box: AABB = plate.transform * plate.mesh.get_aabb()
