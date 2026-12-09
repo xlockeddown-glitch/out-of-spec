@@ -45,6 +45,23 @@ func test_substring_glob_and_name_select_files() -> String:
 	return ""
 
 
+func test_question_mark_matches_exactly_one_character() -> String:
+	var cases: Dictionary = {
+		"test_rove?.gd": ["test_rover.gd"],
+		"test_?????.gd": ["test_gauge.gd", "test_rover.gd"],
+		"test_g?uge*": ["test_gauge.gd", "test_gauge_blocks.gd"],
+	}
+	for pattern: String in cases:
+		var picked: Dictionary = TestFilter.select(PackedStringArray(FILES), [pattern] as Array[String])
+		if picked["error"] != "" or picked["files"] != cases[pattern]:
+			return "'%s' gave %s" % [pattern, picked]
+	# Not zero or two characters, and a glob covers the whole name, unlike a substring.
+	for pattern: String in ["test_rover?.gd", "test_rov?.gd", "rove?"]:
+		if TestFilter.select(PackedStringArray(FILES), [pattern] as Array[String])["error"] == "":
+			return "'%s' matched a file" % pattern
+	return ""
+
+
 func test_any_unmatched_pattern_is_an_error() -> String:
 	for patterns: Array in [["nothing"], ["gauge", "nothing"], ["gauge*"]]:
 		var typed: Array[String] = []
