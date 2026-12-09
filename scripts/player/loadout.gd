@@ -28,6 +28,9 @@ const DRIVE_KEYS: Array[StringName] = [&"speed", &"accel", &"brake", &"turn", &"
 ## accepts a rover pose only up to CoopRovers.REACH_MPS, and the base is 7.5 m/s (RoverController.max_speed_mps). The best
 ## pair of parts gives 1.21; drive() clamps to this, so no table edit can pass it.
 const MAX_SPEED_FACTOR: float = 1.21
+## Bounds on the Power Unit's battery capacity factor (slice 256); separate from DRIVE_KEYS.
+const MIN_CAPACITY: float = 0.5
+const MAX_CAPACITY: float = 2.0
 ## The zone gear the belt outpost's shop sells (BeltHazards). A player's entry may list the ones
 ## they own under "gear"; no entry, or no key, is none of it.
 const GEAR_IDS: Array[String] = ["suit_clip", "anchor_line", "shielded_bag"]
@@ -98,13 +101,13 @@ static func _build() -> Dictionary[StringName, Array]:
 	]
 	# [PLACEHOLDER] numbers. Each part trades one thing for another; 1 is today.
 	out[POWER] = [
-		_part(&"thermal_diesel_block", "Thermal Diesel Block", "As it is today.", {}, []),
-		_part(&"twin_cell_battery_pack", "Twin-Cell Battery Pack", "+ acceleration, − top speed", {&"accel": 1.2, &"speed": 0.95}, [
-			_box(-0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL), _box(0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL)]),
-		_part(&"folding_solar_array", "Folding Solar Array", "+ top speed, − acceleration", {&"speed": 1.1, &"accel": 0.7}, [
-			_box(0.0, 2.0, 0.6, 1.6, 0.05, 1.2, ScopeTheme.GLASS_DEEP), _box(0.0, 1.8, 0.6, 0.06, 0.4, 0.06, ScopeTheme.AMBER)]),
-		_part(&"silk_coil_harmonic_cell", "Silk-Coil Harmonic Cell", "+ acceleration and braking, − top speed", {&"accel": 1.3, &"brake": 1.3, &"speed": 0.9}, [
-			_box(0.0, 1.05, 1.15, 0.5, 0.5, 0.5, ScopeTheme.ENAMEL_TOP), _box(0.0, 1.05, 1.15, 0.6, 0.1, 0.6, ScopeTheme.AMBER)]),
+		_part(&"thermal_diesel_block", "Thermal Diesel Block", "As it is today.", {}, [], 1.0),
+		_part(&"twin_cell_battery_pack", "Twin-Cell Battery Pack", "+ acceleration, + range, − top speed", {&"accel": 1.2, &"speed": 0.95}, [
+			_box(-0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL), _box(0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL)], 1.5),
+		_part(&"folding_solar_array", "Folding Solar Array", "+ top speed, + range, − acceleration", {&"speed": 1.1, &"accel": 0.7}, [
+			_box(0.0, 2.0, 0.6, 1.6, 0.05, 1.2, ScopeTheme.GLASS_DEEP), _box(0.0, 1.8, 0.6, 0.06, 0.4, 0.06, ScopeTheme.AMBER)], 1.2),
+		_part(&"silk_coil_harmonic_cell", "Silk-Coil Harmonic Cell", "+ acceleration and braking, − top speed, − range", {&"accel": 1.3, &"brake": 1.3, &"speed": 0.9}, [
+			_box(0.0, 1.05, 1.15, 0.5, 0.5, 0.5, ScopeTheme.ENAMEL_TOP), _box(0.0, 1.05, 1.15, 0.6, 0.1, 0.6, ScopeTheme.AMBER)], 0.8),
 	]
 	out[WHEELS] = [
 		_part(&"standard_ag_tires", "Standard Ag Tires", "As it is today.", {}, []),
@@ -120,8 +123,8 @@ static func _build() -> Dictionary[StringName, Array]:
 	return out
 
 
-static func _part(id: StringName, label: String, trade_off: String, drive: Dictionary, look: Array) -> Dictionary:
-	return { "id": id, "name": label, "trade_off": trade_off, "drive": drive, "look": look }
+static func _part(id: StringName, label: String, trade_off: String, drive: Dictionary, look: Array, pack_capacity: float = 1.0) -> Dictionary:
+	return { "id": id, "name": label, "trade_off": trade_off, "drive": drive, "look": look, "capacity": pack_capacity }
 
 
 static func _box(x: float, y: float, z: float, w: float, h: float, d: float, color: Color) -> Dictionary:
@@ -242,6 +245,17 @@ static func drive(parts: Variant) -> Dictionary:
 			out[key] = float(out[key]) * float(changes[key])
 	out[&"speed"] = minf(float(out[&"speed"]), MAX_SPEED_FACTOR)
 	return out
+
+
+## Battery capacity factor of the POWER unit in `parts` (slice 256), separate from
+## DRIVE_KEYS and outside the speed clamp. Unknown or missing parts give 1.0; clamped
+## to [MIN_CAPACITY, MAX_CAPACITY].
+static func capacity(parts: Variant) -> float:
+	var cleaned: Dictionary = clean(parts)
+	var raw: float = float(part(POWER, cleaned[POWER]).get("capacity", 1.0))
+	if not is_finite(raw) or raw <= 0.0:
+		return 1.0
+	return clampf(raw, MIN_CAPACITY, MAX_CAPACITY)
 
 
 ## Builds the rover's LoadoutLook Node3D for the tractor slots (chassis, power, wheels)

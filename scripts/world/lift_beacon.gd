@@ -1,7 +1,8 @@
 class_name LiftBeacon
 extends RefCounted
 ## Amber marker post beside every lift, so the lift reads from afar (the way-up beacon is teal).
-## Built from the lift's own seeded position only, with no collision, so host and guest match.
+## Built from the lift's own position only (seeded for the zone depths via ZoneDepth.lift_position, the fixed
+## MoonDepth.LIFT_AT for the Outer Moons' depth 3), with no collision, so host and guest match.
 
 const EMISSION_ENERGY := 2.6  # [PLACEHOLDER]
 const AMBER := Color("#ffb000")

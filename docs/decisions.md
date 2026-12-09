@@ -3872,3 +3872,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - `tests/test_runner_exit_code.gd` starts the running Godot binary headless on the runner and checks the process exit code for a pass, a failure, an unmatched pattern and a bad argument.
 - `RUNNER_FIXTURES=1` makes the runner take its suites from `tests/helpers/runner_fixtures/` instead of `tests/`. That folder holds a passing and a deliberately failing suite, so a normal run never sees them, a child run cannot start the exit-code test again, and the variable left set by mistake makes a full run fail.
+
+## 2026-12-09: Power Unit capacity (slice 256)
+
+- Each Power Unit part in `Loadout` (`scripts/player/loadout.gd`) carries a battery capacity factor separate from `DRIVE_KEYS` and outside the speed clamp: `thermal_diesel_block` 1.0, `twin_cell_battery_pack` 1.5, `folding_solar_array` 1.2, `silk_coil_harmonic_cell` 0.8 [PLACEHOLDER]. `Loadout.capacity(parts)` uses `clean(parts)`, defaults unknown/missing parts to 1.0, and clamps to `[0.5, 2.0]`. Power Unit `trade_off` lines now mention range.
+- `RoverBattery.drained(charge, metres, capacity := 1.0)` divides drain by `capacity` (non-finite or `<= 0` counts as 1.0). Charge stays a `0..1` fraction of the current pack, so `voltage()`, `band()`, saves and sync are unchanged.
+- `GameState.rover_capacity(rover_id, player_id := "")` matches `RoverController.loadout_owner()`: a guest's own farm rover uses its owner's pack; otherwise `player_id`, else `CoopRovers.driver(rover_id)`, else the host's own. Swapping drivers applies the new pack's capacity to the same `0..1` fraction (accepted).
+- Host-only drain (`add_rover_usage` passes `player_id`; autopilot passes none). No save format change; `CoopSession.PROTOCOL` stays 111.
