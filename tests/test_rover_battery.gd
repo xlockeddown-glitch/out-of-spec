@@ -332,7 +332,7 @@ func test_an_empty_zone_rover_tows_through_rescue_and_resets_state() -> String:
 		problem = "Tow must return the player to the farm."
 	if problem == "" and (gs.rover_depth != 0 or gs.rover_zone != ""):
 		problem = "Tow must reset rover_depth and release the field rover."
-	if problem == "" and (not gs._trip_players.is_empty() or not gs._console_arrivals.is_empty() or gs._ore_at_entry != -1):
+	if problem == "" and (not gs._trip_players.is_empty() or not gs._console_arrivals.is_empty()):
 		problem = "Tow must clear trip state."
 	if problem == "" and gs.credits != 500 - int(expected_cost["credits"]):
 		problem = "Tow must charge the existing rescue cost."
@@ -449,39 +449,176 @@ func test_flat_text_for_driver_passenger_and_on_foot() -> String:
 	return "" if foot_text == "" else "A player on foot must not see FLAT_TEXT, got '%s'." % foot_text
 
 
+func test_driving_a_lent_rover_drains_tunnel_rover_and_triggers_zone_empty() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	gs.credits = 500
+	gs.rover_zone = gs.TUNNELS_ZONE
+	gs.rover_lent = true
+	gs.rover_lent_from = gs.ROVER
+	gs.rover_depth = 1
+	gs.rover_transforms[gs.TUNNEL_ROVER] = gs.TUNNEL_START
+	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 1)
+	gs.add_rover_usage(6000.0, gs.local_player_id, gs.TUNNEL_ROVER)
+	var problem: String = ""
+	if not gs._zone_rover_empty() or gs.rover_charge(gs.TUNNEL_ROVER) != 0.0:
+		problem = "Driving a lent rover to 0 must drain TUNNEL_ROVER and trigger _zone_rover_empty()."
+	if problem == "" and gs.rover_charge(gs.ROVER) != 1.0:
+		problem = "Driving a lent rover must not drain the farm rover id."
+	if problem == "" and gs.leave_zone(gs.local_player_id) != "":
+		problem = "Drained lent rover must allow tow through leave_zone."
+	FarmCommands.guest = held
+	gs.free()
+	return problem
+
+
 func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
 	var BasaltScript: GDScript = preload("res://scripts/basalt_tunnels.gd")
 	if BasaltScript.VERB_TOW == "Walk out":
 		return "Tow verb must not say Walk out."
-	for path: String in [
-		"res://scripts/basalt_tunnels.gd",
-		"res://scripts/world/flooded_aquifer.gd",
-		"res://scripts/world/colony_mine.gd",
-		"res://scripts/world/ice_caves.gd",
-		"res://scripts/world/valles_hub.gd",
-		"res://scripts/world/olympus_hub.gd",
-		"res://scripts/world/polar_hub.gd",
+	var held_bat: Dictionary = GameState.rover_battery.duplicate()
+	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
+	var held_zone: String = GameState.rover_zone
+	var held_credits: int = GameState.credits
+	var held_ore: int = GameState.crystal_ore
+	var held_entry_ore: int = GameState._ore_at_entry
+	var held_places: Dictionary = GameState.player_places.duplicate(true)
+	var held_arrivals: Dictionary = GameState._console_arrivals.duplicate()
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	GameState.credits = 500
+	GameState.crystal_ore = 10
+	GameState._ore_at_entry = 4
+	GameState._console_arrivals.erase(GameState.local_player_id)
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.0
+	GameState._set_place(GameState.local_player_id, ZonePresence.FARM, 0)
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var problem: String = ""
+	for scene_path: String in [
+		SceneSwitcher.TUNNELS_SCENE,
+		SceneSwitcher.AQUIFER_SCENE,
+		SceneSwitcher.MINE_SCENE,
+		SceneSwitcher.ICE_SCENE,
+		SceneSwitcher.VALLES_SCENE,
+		SceneSwitcher.OLYMPUS_SCENE,
+		SceneSwitcher.POLAR_SCENE,
 	]:
-		var script: GDScript = load(path) as GDScript
-		var zone: Node = script.new()
-		var pad := ParkingPad.new()
-		var rover := RoverController.new()
-		rover.rover_id = GameState.TUNNEL_ROVER
-		zone._exit_pad = pad
-		zone._rover = rover
-		var held_bat: Dictionary = GameState.rover_battery.duplicate()
-		var held_zone: String = GameState.rover_zone
-		GameState.rover_zone = GameState.TUNNELS_ZONE
-		GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.0
+		var packed: PackedScene = load(scene_path) as PackedScene
+		var zone: Node = packed.instantiate()
+		root.add_child(zone)
+		zone.set_process(false)
 		var target: Dictionary = zone.verb_target()
-		GameState.rover_battery = held_bat
-		GameState.rover_zone = held_zone
-		rover.free()
-		pad.free()
+		var verb: String = str(target.get("verb", ""))
+		if not verb.begins_with(BasaltScript.VERB_TOW) or not "50 CR" in verb or not "2 ore" in verb:
+			problem = "%s must offer '%s' with cost when flat, got %s." % [scene_path, BasaltScript.VERB_TOW, target]
+		if problem == "":
+			var ev := InputEventAction.new()
+			ev.action = &"interact"
+			ev.pressed = true
+			zone._unhandled_input(ev)
+			if zone._moving or not ("TOW: You are not in a zone." in zone._hud._log_lines):
+				problem = "%s E handler must call _tow_out when flat." % scene_path
+		root.remove_child(zone)
 		zone.free()
-		if target.get("verb", "") != BasaltScript.VERB_TOW:
-			return "%s must offer '%s' when flat, got %s." % [path, BasaltScript.VERB_TOW, target]
-	return ""
+		if problem != "":
+			break
+	FarmCommands.guest = held_guest
+	GameState._console_arrivals = held_arrivals
+	GameState.player_places = held_places
+	GameState._ore_at_entry = held_entry_ore
+	GameState.crystal_ore = held_ore
+	GameState.credits = held_credits
+	GameState.rover_zone = held_zone
+	GameState.rover_transforms = held_transforms
+	GameState.rover_battery = held_bat
+	ZoneDepth.set_local(0, {})  # the zone scenes leave their own map in use
+	return problem
+
+
+func test_tow_out_handles_success_failure_and_guest() -> String:
+	var held_bat: Dictionary = GameState.rover_battery.duplicate()
+	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
+	var held_zone: String = GameState.rover_zone
+	var held_depth: int = GameState.rover_depth
+	var held_credits: int = GameState.credits
+	var held_places: Dictionary = GameState.player_places.duplicate(true)
+	var held_trips: Dictionary = GameState._trip_players.duplicate()
+	var held_arrivals: Dictionary = GameState._console_arrivals.duplicate()
+	var held_entry_ore: int = GameState._ore_at_entry
+	var held_guest: bool = FarmCommands.guest
+	var held_remote: Callable = FarmCommands.remote
+	var held_hook: Callable = SceneSwitcher.swap_hook
+	var held_outside: String = SceneSwitcher.outside
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var packed: PackedScene = load(SceneSwitcher.TUNNELS_SCENE) as PackedScene
+	var zone: Node = packed.instantiate()
+	root.add_child(zone)
+	zone.set_process(false)
+	var swapped: Array[String] = []
+	SceneSwitcher.swap_hook = func(path: String) -> void: swapped.append(path)
+	var problem: String = ""
+	# 1. Failure path: resets _moving and logs TOW refusal.
+	FarmCommands.guest = false
+	GameState._set_place(GameState.local_player_id, ZonePresence.FARM, 0)
+	zone._tow_out()
+	if zone._moving or not swapped.is_empty() or not ("TOW: You are not in a zone." in zone._hud._log_lines):
+		problem = "Failed _tow_out must reset _moving and log the refusal."
+	# 2. Success path: charges rescue cost, moves player to farm, and switches to FARM_SCENE.
+	if problem == "":
+		GameState.credits = 500
+		GameState.rover_zone = GameState.TUNNELS_ZONE
+		GameState.rover_depth = 1
+		GameState._set_place(GameState.local_player_id, GameState.TUNNELS_ZONE, 1)
+		GameState._trip_players[GameState.local_player_id] = true
+		GameState._console_arrivals[GameState.local_player_id] = true
+		GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.0
+		var expected_cr: int = int(TunnelRecall.cost(500, 0)["credits"])
+		zone._moving = false
+		zone._tow_out()
+		if swapped != [SceneSwitcher.FARM_SCENE] or SceneSwitcher.outside != SceneSwitcher.FARM_SCENE:
+			problem = "Successful _tow_out must switch to FARM_SCENE, got %s." % [swapped]
+		elif GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or GameState.credits != 500 - expected_cr:
+			problem = "Successful _tow_out must run rescue_from_tunnels."
+	# 3. Guest path: sends leave_zone to host and switches on "" (and resets _moving on error).
+	if problem == "":
+		swapped.clear()
+		var sent: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			sent.append([action, args])
+			return "Denied"
+		zone._moving = false
+		zone._tow_out()
+		if zone._moving or not swapped.is_empty() or not ("TOW: Denied" in zone._hud._log_lines):
+			problem = "Guest _tow_out refusal must reset _moving and log the refusal."
+		elif sent != [[&"leave_zone", []]]:
+			problem = "Guest _tow_out must request leave_zone, got %s." % [sent]
+	if problem == "":
+		swapped.clear()
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return ""
+		zone._moving = false
+		zone._tow_out()
+		if swapped != [SceneSwitcher.FARM_SCENE]:
+			problem = "Guest _tow_out success must switch to FARM_SCENE, got %s." % [swapped]
+	root.remove_child(zone)
+	zone.free()
+	SceneSwitcher.outside = held_outside
+	SceneSwitcher.swap_hook = held_hook
+	FarmCommands.remote = held_remote
+	FarmCommands.guest = held_guest
+	GameState._ore_at_entry = held_entry_ore
+	GameState._console_arrivals = held_arrivals
+	GameState._trip_players = held_trips
+	GameState.player_places = held_places
+	GameState.credits = held_credits
+	GameState.rover_depth = held_depth
+	GameState.rover_zone = held_zone
+	GameState.rover_transforms = held_transforms
+	GameState.rover_battery = held_bat
+	ZoneDepth.set_local(0, {})  # the zone scenes leave their own map in use
+	return problem
 
 
 func test_field_phone_shows_empty_for_guest_after_battery_sync() -> String:

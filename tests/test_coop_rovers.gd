@@ -77,7 +77,6 @@ func test_the_host_does_not_move_an_empty_rover_for_a_guest() -> String:
 	if not _until(func() -> bool: return theirs.place(GUEST_ID).origin.x == 12.0 and theirs.driver(GUEST_ID) == ""):
 		return _end_with("The guest must be re-told the stopped pose")
 	# A rover that went empty without a guest lease gets no coast budget (0 m).
-	state.rover_battery[ID] = 0.0
 	mine._forget()
 	mine._on_driven("player_2", GUEST_ID, _pose(13.0), now + 2200)
 	if state.rover_transforms[GUEST_ID].origin.x != 12.0:
@@ -93,33 +92,55 @@ func test_an_empty_rover_in_pit_water_may_only_move_to_the_clear_spot() -> Strin
 	var host: Node = all[0]
 	var mine: Node = all[2]
 	var state: Node = host.commands.state
-	var blocks: Array[Rect2] = Ford.blocks()
-	var in_water: Vector2 = blocks[0].get_center()
+	var dug: Dictionary[Vector2i, int] = { Vector2i(-1, 11): Terrain.MAX_DIG_STEPS }
+	var pieces: Dictionary[Vector2i, int] = {}
+	PitWater.use(PitWater.work_out(dug, pieces), dug)
+	var in_water := Vector2(-1.5, 22.5)  # inside pit water cell (-1, 11) and ZoneDepth.START_CELL (11, 18)
 	var clear: Vector2 = RoverController.clear_of_pit_water(in_water, Vector2.UP, Terrain.HALF_M)
 	if clear == in_water:
-		return _end_with("Precondition: wash block must require clearing")
+		PitWater.clear()
+		return _end_with("Precondition: pit water must require clearing")
 	var start := Transform3D(Basis.IDENTITY, Vector3(in_water.x, 0.0, in_water.y))
+	var now: int = Time.get_ticks_msec()
+	var wrong: Vector2 = in_water + (in_water - clear).normalized() * 3.0
+	# Charged control: moving to `wrong` is within bounds and reach.
+	state.rover_transforms[GUEST_ID] = start
+	mine._poses.erase(GUEST_ID)
+	mine._reach.erase(GUEST_ID)
+	mine._on_driven("player_2", GUEST_ID, [wrong.x, 0.0, wrong.y, 0.0, 0.0, true], now)
+	if Vector2(state.rover_transforms[GUEST_ID].origin.x, state.rover_transforms[GUEST_ID].origin.z) != wrong:
+		PitWater.clear()
+		return _end_with("Precondition: wrong-direction pose must be valid when charged")
+	# Moving in another direction (not to clear) is refused when empty, even from water.
 	state.rover_transforms[GUEST_ID] = start
 	state.rover_battery[GUEST_ID] = 0.0
 	mine._poses.erase(GUEST_ID)
 	mine._reach.erase(GUEST_ID)
-	var now: int = Time.get_ticks_msec()
-	# Moving in another direction (not to clear) is refused even from water.
-	var wrong: Vector2 = in_water + (in_water - clear).normalized() * 3.0
-	mine._on_driven("player_2", GUEST_ID, [wrong.x, 0.0, wrong.y, 0.0, 0.0, true], now)
+	mine._on_driven("player_2", GUEST_ID, [wrong.x, 0.0, wrong.y, 0.0, 0.0, true], now + 500)
 	if state.rover_transforms[GUEST_ID].origin != start.origin:
+		PitWater.clear()
 		return _end_with("An empty rover in water must not move away from the clear spot")
 	# Moving to the clear spot is accepted.
-	mine._on_driven("player_2", GUEST_ID, [clear.x, 0.0, clear.y, 0.0, 0.0, true], now + 500)
+	mine._on_driven("player_2", GUEST_ID, [clear.x, 0.0, clear.y, 0.0, 0.0, true], now + 1000)
 	if Vector2(state.rover_transforms[GUEST_ID].origin.x, state.rover_transforms[GUEST_ID].origin.z) != clear:
+		PitWater.clear()
 		return _end_with("An empty rover in farm water must be allowed onto the clear spot")
-	# TUNNEL_ROVER at the same x/z in a zone is never exempted by farm water.
+	# TUNNEL_ROVER at a valid zone-grid pose (charged control succeeds) is never exempted by farm water.
 	var shared: String = state.TUNNEL_ROVER
-	state.rover_zone = "aquifer"
+	state.rover_zone = state.TUNNELS_ZONE
+	state.rover_depth = 1
+	state.rover_transforms[shared] = start
+	state.player_places["player_2"] = [state.TUNNELS_ZONE, 1]
+	mine._on_driven("player_2", shared, [clear.x, 0.0, clear.y, 0.0, 0.0, true, state.rover_epoch], now + 1500)
+	if Vector2(state.rover_transforms[shared].origin.x, state.rover_transforms[shared].origin.z) != clear:
+		PitWater.clear()
+		return _end_with("Precondition: clear pose must be valid in the zone grid when charged")
 	state.rover_transforms[shared] = start
 	state.rover_battery[shared] = 0.0
-	state.player_places["player_2"] = ["aquifer", 0]
-	mine._on_driven("player_2", shared, [clear.x, 0.0, clear.y, 0.0, 0.0, true, state.rover_epoch], now + 1000)
+	mine._poses.erase(shared)
+	mine._reach.erase(shared)
+	mine._on_driven("player_2", shared, [clear.x, 0.0, clear.y, 0.0, 0.0, true, state.rover_epoch], now + 2000)
+	PitWater.clear()
 	return _end_with("" if state.rover_transforms[shared].origin == start.origin else "Farm pit water must not exempt TUNNEL_ROVER")
 
 

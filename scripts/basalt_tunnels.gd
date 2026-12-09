@@ -346,7 +346,22 @@ func verb_target() -> Dictionary:
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
 		return { "at": at, "verb": verb }
-	return { "at": at, "verb": VERB_TOW } if _hub_near.is_empty() and _rover.is_flat() else {}
+	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
+
+
+## "Call tow (<cost>)" from the existing rescue cost rules (TunnelRecall.cost).
+func _tow_verb() -> String:
+	var ore: int = 0 if GameState._console_arrivals.has(GameState.local_player_id) else GameState.ore_carried_in()
+	var bill: Dictionary = TunnelRecall.cost(GameState.credits, ore)
+	var cr: int = int(bill["credits"])
+	var ore_cost: int = int(bill["ore"])
+	if cr > 0 and ore_cost > 0:
+		return "%s (%s CR, %s ore)" % [VERB_TOW, SP811.integer(cr), SP811.integer(ore_cost)]
+	if cr > 0:
+		return "%s (%s CR)" % [VERB_TOW, SP811.integer(cr)]
+	if ore_cost > 0:
+		return "%s (%s ore)" % [VERB_TOW, SP811.integer(ore_cost)]
+	return "%s (free)" % VERB_TOW
 
 
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
