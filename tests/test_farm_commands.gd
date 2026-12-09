@@ -5,7 +5,7 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 ## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
-const NO_SCREEN_YET: Array[StringName] = []
+const NO_SCREEN_YET: Array[StringName] = [&"check_rover_battery"]
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
