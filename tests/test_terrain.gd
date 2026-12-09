@@ -112,18 +112,18 @@ func test_a_body_lies_level_on_level_ground_and_tips_into_a_hole() -> String:
 func test_digging_keeps_to_one_step_between_neighbors() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
 	var cell := Vector2i(20, 20)
-	if Terrain.dig_problem(cell, dug) != "":
+	if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) != "":
 		return "Open ground must be dug."
 	dug[cell] = 1
 	for neighbor: Vector2i in Terrain.neighbors(cell):
-		if Terrain.dig_problem(cell, dug) == "":
+		if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
 			return "Each of the eight neighbors must count."
 		dug[neighbor] = 1
-	if dug.size() != 9 or Terrain.dig_problem(cell, dug) != "":
+	if dug.size() != 9 or Terrain.dig_problem(cell, dug, GameState.world_seed, {}) != "":
 		return "With its neighbors dug it must go deeper."
 	for at: Vector2i in dug:
 		dug[at] = Terrain.MAX_DIG_STEPS
-	if Terrain.dig_problem(cell, dug) == "":
+	if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
 		return "There must be a deepest depth."
 	return ""
 
@@ -140,10 +140,10 @@ func test_digging_keeps_off_the_edge_and_level_ground() -> String:
 func _digging_edges() -> String:
 	for cell: Vector2i in [Vector2i(-60, 20), Vector2i(59, 20), Vector2i(20, -60), Vector2i(20, 59), Vector2i(20, 1000),
 			Vector2i(0, 0), Vector2i(14, 0), Vector2i(16, 0), Vector2i(-17, 0), Vector2i(0, 14), Vector2i(-35, -35), Vector2i(-31, -35)]:
-		if Terrain.dig_problem(cell, {}) == "" or Terrain.dug_problem({ cell: 1 }) == "":
+		if Terrain.dig_problem(cell, {}, GameState.world_seed, {}) == "" or Terrain.dug_problem({ cell: 1 }) == "":
 			return "%s must not be dug." % cell
 	for cell: Vector2i in [Vector2i(-59, 20), Vector2i(58, 38), Vector2i(17, 0), Vector2i(4, -18), Vector2i(-29, -35)]:
-		if Terrain.dig_problem(cell, {}) != "":
+		if Terrain.dig_problem(cell, {}, GameState.world_seed, {}) != "":
 			return "%s must be dug." % cell
 	return ""
 
@@ -183,7 +183,7 @@ func test_any_digging_the_rules_allow_loads() -> String:
 	for i: int in 4000:
 		var cell := Vector2i(rng.randi_range(18, 24), rng.randi_range(18, 24))
 		if rng.randf() < 0.7:
-			if Terrain.dig_problem(cell, dug) == "":
+			if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
 				dug[cell] = dug.get(cell, 0) + 1
 				deepest = maxi(deepest, dug[cell])
 		elif Terrain.fill_problem(cell, dug) == "":
@@ -236,7 +236,7 @@ func test_dug_hills_can_be_driven_everywhere() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
 	for i: int in 60000:
 		var cell := Vector2i(rng.randi_range(-59, 58), rng.randi_range(-59, 58))
-		if Terrain.dig_problem(cell, dug) == "":
+		if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
 			dug[cell] = dug.get(cell, 0) + 1
 	# Rovers climb 45 degrees, a rise of 1 in 1.
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):

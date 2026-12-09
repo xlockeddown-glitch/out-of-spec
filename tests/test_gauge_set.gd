@@ -18,32 +18,15 @@ func _make(seed_value: int = SEED) -> Node:
 	return gs
 
 
-## Terrain.dig_problem reads the boulders from the GameState autoload's seed and
-## stone pieces, and that seed is new each run. Gives it the farm under test, and
-## returns what to hand to _unpin.
-func _pin(seed_value: int) -> Array:
-	var saved: Array = [GameState.world_seed, GameState.stone_pieces.duplicate()]
-	GameState.world_seed = seed_value
-	GameState.stone_pieces.clear()
-	return saved
-
-
-func _unpin(saved: Array) -> void:
-	GameState.world_seed = saved[0]
-	GameState.stone_pieces.assign(saved[1])
-
-
 ## Cells holding a block, scanned wide enough to find repeats of a size.
 func _block_cells(seed_value: int = SEED) -> Array[Vector2i]:
 	var none: Dictionary[Vector2i, int] = {}
 	var out: Array[Vector2i] = []
-	var saved: Array = _pin(seed_value)
 	for x: int in range(-60, 60):
 		for z: int in range(-60, 60):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
+			if Terrain.dig_problem(cell, none, seed_value, {}) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
 				out.append(cell)
-	_unpin(saved)
 	return out
 
 
@@ -153,10 +136,8 @@ func test_a_duplicate_adds_nothing_unless_it_is_better() -> String:
 		problems.append("A better block must improve the grades of the set.")
 	# Digging them all: the duplicate is kept (found_blocks) and the set is the same.
 	var gs: Node = _make()
-	var saved: Array = _pin(SEED)
 	for cell: Vector2i in full + [same]:
 		gs.dig(Vector3i(cell.x, 0, cell.y))
-	_unpin(saved)
 	if gs.found_blocks.size() != 82 or gs.gauge_pieces() != with_same:
 		problems.append("The duplicate is kept, as one piece (%d blocks kept)." % gs.found_blocks.size())
 	gs.free()
@@ -176,10 +157,8 @@ func test_the_set_is_kept_and_saved() -> String:
 	var gs: Node = _make()
 	var cells: Array[Vector2i] = _block_cells()
 	var problems: PackedStringArray = []
-	var saved: Array = _pin(SEED)
 	for cell: Vector2i in cells.slice(0, 12):
 		gs.dig(Vector3i(cell.x, 0, cell.y))
-	_unpin(saved)
 	var held: Dictionary = gs.gauge_pieces()
 	if held.is_empty() or held != GaugeSet.pieces(SEED, cells.slice(0, 12)):
 		problems.append("The set must be the blocks dug.")
@@ -219,7 +198,6 @@ func test_a_guest_is_told_the_set_and_cant_make_one() -> String:
 		commands.free()
 		host.free()
 		return "The scan found no block to dig."
-	var saved: Array = _pin(SEED)
 	# A guest digs a block's cell: the host's set grows.
 	commands.execute("player_2", &"dig", [Vector3i(cells[0].x, 0, cells[0].y)])
 	if host.gauge_pieces() != GaugeSet.pieces(SEED, [cells[0]]) or host.gauge_pieces().size() != 1:
@@ -229,7 +207,6 @@ func test_a_guest_is_told_the_set_and_cant_make_one() -> String:
 	commands.execute("player_2", &"dig", [Vector3i(0, 5, 0)])
 	if host.found_blocks.size() != 1:
 		problems.append("A guest's dig of plain ground must give no block.")
-	_unpin(saved)
 	# The guest is told through the farm it is sent, and sees the same set.
 	var guest: Node = _make(SEED + 1)
 	if guest.farm_from_dict(str_to_var(var_to_str(host.farm_to_dict()))) != "":

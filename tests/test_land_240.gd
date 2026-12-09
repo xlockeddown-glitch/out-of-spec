@@ -102,23 +102,10 @@ func test_the_plants_stand_where_they_stood() -> String:
 
 
 func test_the_ring_can_be_dug_but_not_its_edge() -> String:
-	## dig_problem reads the live farm's seed and stones for boulders, which earlier tests
-	## (or a random new farm) leave behind: pin both.
-	var held_seed: int = GameState.world_seed
-	var held_pieces: Dictionary[Vector2i, int] = GameState.stone_pieces.duplicate()
-	GameState.world_seed = SEED
-	GameState.stone_pieces.clear()
-	var problem: String = _ring_dig_problem()
-	GameState.world_seed = held_seed
-	GameState.stone_pieces.assign(held_pieces)
-	return problem
-
-
-func _ring_dig_problem() -> String:
 	var none: Dictionary[Vector2i, int] = {}
 	for cell: Vector2i in [Vector2i(50, 50), Vector2i(-55, 20), Vector2i(20, -55), Vector2i(-55, -55)]:
-		if Terrain.in_old_land(cell) or Terrain.dig_problem(cell, none) != "":
-			return "The ring cell %s can't be dug: %s" % [cell, Terrain.dig_problem(cell, none)]
+		if Terrain.in_old_land(cell) or Terrain.dig_problem(cell, none, SEED, {}) != "":
+			return "The ring cell %s can't be dug: %s" % [cell, Terrain.dig_problem(cell, none, SEED, {})]
 	for cell: Vector2i in [Vector2i(59, 0), Vector2i(0, -60), Vector2i(-61, 5)]:
 		if Terrain.can_dig(cell):
 			return "The edge cell %s must not be diggable." % cell

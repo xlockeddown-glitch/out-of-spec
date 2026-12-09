@@ -906,7 +906,7 @@ func _dig_blocks(gs: Node, count: int, player: String = HOST) -> void:
 			var cell := Vector2i(x, z)
 			if left <= 0 or gs.found_blocks.has(cell):
 				continue
-			if Terrain.dig_problem(cell, gs.dug) != "" or Terrain.dig_problem(cell, none) != "" or ReferenceBlock.at(gs.world_seed, cell).is_empty():
+			if Terrain.dig_problem(cell, gs.dug, gs.world_seed, gs.stone_pieces) != "" or Terrain.dig_problem(cell, none, gs.world_seed, gs.stone_pieces) != "" or ReferenceBlock.at(gs.world_seed, cell).is_empty():
 				continue
 			var before: int = gs.found_blocks.size()
 			gs.dig(Vector3i(cell.x, 0, cell.y), player)

@@ -67,7 +67,7 @@ func test_the_pad_and_sign_cells_are_refused_and_every_cell_just_outside_is_not(
 		for cell: Vector2i in inside:
 			if not BiomeMarkers.is_blocked_cell(cell):
 				return "%s: cell %s under the pad or sign is not blocked" % [id, cell]
-			if Terrain.dig_problem(cell, none) == "":
+			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) == "":
 				return "%s: cell %s under the pad or sign can be dug" % [id, cell]
 		# Every cell touching the blocked ones, on all four sides and the corners.
 		for cell: Vector2i in inside:
@@ -76,7 +76,7 @@ func test_the_pad_and_sign_cells_are_refused_and_every_cell_just_outside_is_not(
 					continue
 				if BiomeMarkers.is_blocked_cell(near):
 					return "%s: the cell %s just outside is blocked" % [id, near]
-				if Terrain.dig_problem(near, none) == BiomeMarkers.BLOCKED_TEXT:
+				if Terrain.dig_problem(near, none, GameState.world_seed, {}) == BiomeMarkers.BLOCKED_TEXT:
 					return "%s: the cell %s just outside gets the pad's refusal" % [id, near]
 	return ""
 
@@ -109,7 +109,7 @@ func test_a_stone_piece_cannot_be_built_on_a_pad_but_an_old_save_with_one_loads(
 		var cell: Vector2i = _cell_at(BiomeData.marker(id))
 		if not Terrain.can_dig(cell):
 			continue
-		var why: String = StonePieces.problem(cell, StonePieces.WALL, pieces, no_rovers, none)
+		var why: String = StonePieces.problem(cell, StonePieces.WALL, pieces, no_rovers, none, GameState.world_seed)
 		if why != BiomeMarkers.BLOCKED_TEXT:
 			return "%s: a wall on the pad says '%s'" % [id, why]
 		var old: Dictionary = {cell: StonePieces.WALL}
