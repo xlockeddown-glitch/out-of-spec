@@ -407,3 +407,22 @@ func test_broken_lift_beacon_looks_broken_and_repaired_looks_amber() -> String:
 			break
 	GameState.set_world_seed(held_seed)
 	return problem
+
+
+func test_beacon_restyle_covers_post_and_lamp_and_is_null_safe() -> String:
+	var parent := Node3D.new()
+	LiftBeacon.add_at(parent, Vector3.ZERO, false)
+	var beacon := parent.get_node("LiftBeacon") as Node3D
+	var problem := ""
+	if not LiftBeacon.is_broken(beacon):
+		problem = "add_at(repaired=false) is not broken."
+	LiftBeacon.set_repaired(beacon, true)
+	for part: String in ["Post", "Lamp"]:
+		var mat := ((beacon.get_node(part) as MeshInstance3D).mesh as BoxMesh).material as StandardMaterial3D
+		if problem == "" and not mat.emission.is_equal_approx(LiftBeacon.AMBER):
+			problem = "%s did not turn amber on repair." % part
+	LiftBeacon.set_repaired(null, true)
+	if problem == "" and LiftBeacon.is_broken(null):
+		problem = "is_broken(null) should be false."
+	parent.free()
+	return problem

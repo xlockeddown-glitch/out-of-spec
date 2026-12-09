@@ -270,7 +270,8 @@ func _show_hazards() -> void:
 	if _station != null:
 		_station.visible = not GameState.is_lift_repaired(BeltDepth.ZONE, local_depth)
 		_station.enabled = _station.visible
-		LiftBeacon.set_repaired(_claim.get_node_or_null("LiftBeacon") as Node3D, not _station.visible)
+		if is_instance_valid(_claim):
+			LiftBeacon.set_repaired(_claim.get_node_or_null("LiftBeacon") as Node3D, not _station.visible)
 
 
 func _drop_ore(index: int) -> void:

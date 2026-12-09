@@ -63,19 +63,23 @@ static func _material(repaired: bool) -> StandardMaterial3D:
 
 ## Restyles a built beacon when the lift's repair changes (the moon and belt scenes do not rebuild).
 static func set_repaired(beacon: Node3D, repaired: bool) -> void:
-	if beacon == null:
+	if not is_instance_valid(beacon):
 		return
 	var mat := _material(repaired)
 	for part: String in ["Post", "Lamp"]:
 		var mesh := beacon.get_node_or_null(part) as MeshInstance3D
-		if mesh != null:
-			(mesh.mesh as BoxMesh).material = mat
+		var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
+		if box != null:
+			box.material = mat
 
 
 ## True when the beacon is drawn in its broken look.
 static func is_broken(beacon: Node3D) -> bool:
-	var mesh := beacon.get_node_or_null("Lamp") as MeshInstance3D
-	if mesh == null:
+	if not is_instance_valid(beacon):
 		return false
-	var mat := (mesh.mesh as BoxMesh).material as StandardMaterial3D
+	var mesh := beacon.get_node_or_null("Lamp") as MeshInstance3D
+	var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
+	if box == null:
+		return false
+	var mat := box.material as StandardMaterial3D
 	return mat != null and mat.emission_energy_multiplier < EMISSION_ENERGY * 0.5
