@@ -14,6 +14,12 @@ const SEAL: String = "seal"
 ## more mineral streak (wetter rock). No new lights.
 const LAMP_DIM_PER_LEVEL: float = 0.08
 const LAMP_FLOOR: float = 0.5
+## Where the cavern lamps hang [PLACEHOLDER]. The hub's landing lamp stays well off the exit pad
+## (GameState.TUNNEL_EXIT), outside its reach (tests/test_underground_pad_lamps.gd keeps it so).
+const LANDING_LAMP_AT := Vector3(5.5, 2.3, 16.5)
+const PUMP_HOUSE_LAMP_OFFSET := Vector3(0.0, 2.0, 1.1)
+const TRUNK_LAMP_AT := Vector3(0.0, 2.4, 3.0)
+const NORTH_CHAMBER_LAMP_AT := Vector3(-1.5, 2.4, -22.5)
 
 ## Pool water & silt material parameters (sourced from AquiferLook) [PLACEHOLDER].
 const SHALLOW_ALPHA: float = AquiferLook.WATER_SHALLOW_ALPHA
@@ -104,12 +110,12 @@ func _build_hub_decor() -> void:
 	AquiferLook.add_pipe_run(_decor, Vector3(-1.5, 0.0, -17.7), 6.4, 1.65, 0.0)
 	AquiferLook.add_mineral_streak(_decor, Vector3(-5.5, 0.0, -17.85), 1.6, 2.5, 0.0)
 	AquiferLook.add_mineral_streak(_decor, Vector3(-17.85, 0.0, -1.5), 1.5, 2.3, 90.0)
-	_add_cavern_light(Vector3(5.5, 2.3, 16.5), "LandingLamp")
+	_add_cavern_light(LANDING_LAMP_AT, "LandingLamp")
 
 	var house_at: Vector3 = TunnelRock.at_in(AquiferDepth.hub_grid(), AquiferDepth.PUMP_HOUSE_CELL)
 	var house: Node3D = AquiferLook.build_pump_house(house_at)
 	_decor.add_child(house)
-	_add_cavern_light(house_at + Vector3(0.0, 2.0, 1.1), "PumpHouseLamp")
+	_add_cavern_light(house_at + PUMP_HOUSE_LAMP_OFFSET, "PumpHouseLamp")
 
 
 ## Depth 1 dressing: dripping stalactites, rusted pipe-green drainage runs,
@@ -131,8 +137,8 @@ func _build_depth_decor() -> void:
 	AquiferLook.add_mineral_streak(_decor, Vector3(2.0, 0.0, -29.85), 1.6, 2.4, 0.0)
 	for extra: int in (_built_depth - 1) >> 1:  # wetter rock deeper down
 		AquiferLook.add_mineral_streak(_decor, Vector3(-8.0 + 5.0 * extra, 0.0, -29.85), 1.4, 2.3, 0.0)
-	_add_cavern_light(Vector3(0.0, 2.4, 3.0), "TrunkLamp")
-	_add_cavern_light(Vector3(-1.5, 2.4, -22.5), "NorthChamberLamp")
+	_add_cavern_light(TRUNK_LAMP_AT, "TrunkLamp")
+	_add_cavern_light(NORTH_CHAMBER_LAMP_AT, "NorthChamberLamp")
 
 
 ## How much of the full lamp energy a cavern lamp has at `depth`: all of it at the hub and
