@@ -11377,7 +11377,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	var pocket: bool = not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
-	var problem: String = Terrain.dig_problem(at, dug, pocket)
+	var problem: String = Terrain.dig_problem(at, dug, world_seed, stone_pieces, pocket)
 	if problem != "":
 		return problem
 	if not cached:
@@ -11418,7 +11418,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if not rover_lent:
 		for pose: Array in CoopWalkers.out.values():
 			walkers.append(Vector2(pose[0], pose[2]))
-	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, walkers)
+	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
 	if problem != "":
 		return problem
 	if stone < StonePieces.cost(kind):

@@ -44,7 +44,7 @@ func _cells(gs: GameStateScript, with_block: bool) -> Array[Vector2i]:
 	for x: int in range(-60, 60):
 		for z: int in range(-60, 60):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none) == "" and ReferenceBlock.at(gs.world_seed, cell).is_empty() != with_block \
+			if Terrain.dig_problem(cell, none, gs.world_seed, gs.stone_pieces) == "" and ReferenceBlock.at(gs.world_seed, cell).is_empty() != with_block \
 					and StonePieces.dig_beside_pad_problem(cell, none) == "":
 				out.append(cell)
 	return out
@@ -324,7 +324,7 @@ func _check_dig(gs: GameStateScript) -> String:
 	var none: Dictionary[Vector2i, int] = {}
 	var at: Vector2i = cells[0]
 	for candidate: Vector2i in cells:
-		if Terrain.neighbors(candidate).all(func(n: Vector2i) -> bool: return Terrain.dig_problem(n, none) == ""):
+		if Terrain.neighbors(candidate).all(func(n: Vector2i) -> bool: return Terrain.dig_problem(n, none, gs.world_seed, gs.stone_pieces) == ""):
 			at = candidate
 			break
 	var cell := Vector3i(at.x, 0, at.y)

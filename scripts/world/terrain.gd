@@ -307,9 +307,10 @@ static func can_dig(cell: Vector2i) -> bool:
 
 ## Why a cell can't be dug one step deeper, or "". It is at most one step deeper
 ## than any of its neighbors, so a rover can always drive out.
+## `world_seed`, `dug` and `stones` are the farm's being asked about, never the autoload's.
 ## `pad_ok` lets an ore pocket under a biome pad (BiomeMarkers) or on a road still be dug, so a
 ## seed's pocket there is not lost; the pocket is drawn from the seed and can't move.
-static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pad_ok: bool = false) -> String:
+static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_seed: int, stones: Dictionary[Vector2i, int], pad_ok: bool = false) -> String:
 	# Not in can_dig, so a save with older digging here still loads.
 	if not can_dig(cell) or HillDressing.is_at_rock(cell):
 		return "This ground can't be dug."
@@ -317,7 +318,7 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pad_ok: 
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):
 		return BiomeData.ROAD_TEXT
-	var scatter_problem: String = "" if pad_ok else SurfaceScatter.ground_edit_problem(cell, dug, GameState.stone_pieces)
+	var scatter_problem: String = "" if pad_ok else SurfaceScatter.ground_edit_problem(cell, dug, stones, world_seed)
 	if scatter_problem != "":
 		return scatter_problem
 	if is_near_water(cell):

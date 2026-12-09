@@ -554,7 +554,7 @@ func test_a_guest_has_the_hosts_gauge_pieces_in_the_hosts_order() -> String:
 				var cell := Vector2i(x, z)
 				if found >= 6 or host.found_blocks.has(cell) or ReferenceBlock.at(host.world_seed, cell).is_empty():
 					continue
-				if Terrain.dig_problem(cell, host.dug) != "" or Terrain.dig_problem(cell, none) != "":
+				if Terrain.dig_problem(cell, host.dug, host.world_seed, host.stone_pieces) != "" or Terrain.dig_problem(cell, none, host.world_seed, host.stone_pieces) != "":
 					continue
 				var before: int = host.found_blocks.size()
 				host.dig(Vector3i(cell.x, 0, cell.y))

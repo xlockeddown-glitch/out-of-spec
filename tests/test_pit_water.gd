@@ -383,7 +383,7 @@ func test_three_hundred_dug_cells_are_worked_out() -> String:
 		for x: int in range(-3, 4):
 			for z: int in range(-3, 4):
 				var cell: Vector2i = site + Vector2i(x, z)
-				if Terrain.dig_problem(cell, _none) == "":
+				if Terrain.dig_problem(cell, _none, GameState.world_seed, {}) == "":
 					dug[cell] = maxi(1, 4 - maxi(absi(x), absi(z)))
 	var pieces: Dictionary[Vector2i, int] = _channel([Vector2i(-17, 3), Vector2i(-16, 3), Vector2i(-15, 3)])
 	var start: int = Time.get_ticks_msec()
@@ -401,7 +401,7 @@ func test_a_four_step_cell_can_still_be_dug_on_flat_wet_ground() -> String:
 	var found: Dictionary = _wet(dug)
 	if found["levels"].size() != 9 or not PitWater.blocks().is_empty():
 		return "Nine cells of three steps are shallow water with no block: %d wet, %d blocks." % [found["levels"].size(), PitWater.blocks().size()]
-	var problem: String = Terrain.dig_problem(FLAT, dug)
+	var problem: String = Terrain.dig_problem(FLAT, dug, GameState.world_seed, {})
 	if problem != "":
 		return "The middle cell must be dug a fourth step, not %s" % problem
 	# The rover reaches it from every side, and no point it digs at is deep.

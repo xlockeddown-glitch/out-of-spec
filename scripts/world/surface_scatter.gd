@@ -492,9 +492,9 @@ static func signature(list: Array[Dictionary]) -> int:
 
 
 ## Why surface clutter or a marked lane keeps this cell clear of digging and stone. It reads
-## only the world seed and the given edits, so a host off the farm refuses the same as on it.
-static func ground_edit_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> String:
-	_ensure_big_table(GameState.world_seed)
+## only the given world seed and edits, so a host off the farm refuses the same as on it.
+static func ground_edit_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int], world_seed: int) -> String:
+	_ensure_big_table(world_seed)
 	if _lane_table.has(cell):
 		return "Keep the rover lane clear." # [PLACEHOLDER]
 	return "A boulder is in the way." if _has_visible_big_prop(cell, dug, pieces) else "" # [PLACEHOLDER]

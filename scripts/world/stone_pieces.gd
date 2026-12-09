@@ -50,7 +50,7 @@ static func next_kind(kind: int) -> int:
 ## the farm stand, `walkers` where the players on foot are (x, z), and `dug` is the
 ## farm's digging (cell -> steps). Not about the stock. Nobody the host does not know
 ## of is checked: robots have no place on the farm.
-static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], walkers: Array[Vector2] = []) -> String:
+static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int], rovers: Array[Transform3D], dug: Dictionary[Vector2i, int], world_seed: int, walkers: Array[Vector2] = []) -> String:
 	if not is_kind(kind):
 		return "There is no such piece."
 	# Level ground holds the plot, the pads, the gates, the props, the relay and
@@ -61,7 +61,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return BiomeMarkers.BLOCKED_TEXT
 	if BiomeData.is_road_cell(cell):
 		return BiomeData.ROAD_TEXT
-	var scatter_problem: String = SurfaceScatter.ground_edit_problem(cell, dug, pieces)
+	var scatter_problem: String = SurfaceScatter.ground_edit_problem(cell, dug, pieces, world_seed)
 	if scatter_problem != "":
 		return scatter_problem
 	if pieces.has(cell):

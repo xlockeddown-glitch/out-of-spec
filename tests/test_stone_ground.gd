@@ -71,7 +71,7 @@ func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
 	for x: int in range(-38, 38):
 		for z: int in range(-38, 38):
 			var cell := Vector2i(x, z)
-			if StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, _no_dug) != "":
+			if StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, _no_dug, GameState.world_seed) != "":
 				continue
 			var lean: float = StonePieces.cell_range_m(cell, _no_dug)
 			if lean >= at_least:
@@ -90,7 +90,7 @@ func _sloped(count: int, at_least: float = 0.3) -> Array[Vector2i]:
 func _pair() -> Array[Vector2i]:
 	for cell: Vector2i in _sloped(40):
 		for next: Vector2i in [cell + Vector2i.RIGHT, cell + Vector2i.DOWN]:
-			if StonePieces.problem(next, StonePieces.PAD, _no_pieces, _none, _no_dug) == "" \
+			if StonePieces.problem(next, StonePieces.PAD, _no_pieces, _none, _no_dug, GameState.world_seed) == "" \
 					and StonePieces.cell_range_m(next, _no_dug) > 0.2:
 				return [cell, next]
 	return []
@@ -116,12 +116,12 @@ func _strip(extra: int) -> Array[Vector2i]:
 				var why: String = Terrain.group_unlevelled(line, _no_dug)
 				if over < 0 and why == "":
 					# Every pad before the limit must be buildable one by one.
-					if StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug) != "":
+					if StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug, GameState.world_seed) != "":
 						break
 					built[next] = StonePieces.PAD
 				elif over < 0 and why == "too steep":
 					# Steepness must be its only problem (not a big prop, say).
-					if StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug) != "Too steep to level.":
+					if StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug, GameState.world_seed) != "Too steep to level.":
 						break
 					over = i
 				elif over < 0:
@@ -321,28 +321,28 @@ func _body_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String
 	var problems: PackedStringArray = []
 	var cell: Vector2i = strip[0]
 	var dug: Dictionary[Vector2i, int] = {cell: 1}
-	if StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, dug) != "Fill it in first.":
+	if StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, dug, GameState.world_seed) != "Fill it in first.":
 		problems.append("A pad on dug ground must be refused.")
-	if StonePieces.problem(cell, StonePieces.PAD, {cell: StonePieces.WALL}, _none, _no_dug) != "Something is built here.":
+	if StonePieces.problem(cell, StonePieces.PAD, {cell: StonePieces.WALL}, _none, _no_dug, GameState.world_seed) != "Something is built here.":
 		problems.append("A pad on a piece must be refused.")
 	# A strip of pads up the hill goes over the limit sooner or later: the pad that
 	# takes it over is refused, the ones before were built.
 	var fits: Array[Vector2i] = strip.slice(0, strip.size() - 1)
 	var line: Dictionary[Vector2i, int] = _pads(fits)
-	var refused: String = StonePieces.problem(strip.back(), StonePieces.PAD, line, _none, _no_dug)
+	var refused: String = StonePieces.problem(strip.back(), StonePieces.PAD, line, _none, _no_dug, GameState.world_seed)
 	if refused != "Too steep to level.":
 		problems.append("The pad that takes a strip over the limit must be refused for steepness: '%s'" % refused)
 	var end: Vector2i = fits.back()
 	var rest: Dictionary[Vector2i, int] = line.duplicate()
 	rest.erase(end)
-	if StonePieces.problem(end, StonePieces.PAD, rest, _none, _no_dug) != "":
-		problems.append("The last pad that fits must be built: %s" % StonePieces.problem(end, StonePieces.PAD, rest, _none, _no_dug))
+	if StonePieces.problem(end, StonePieces.PAD, rest, _none, _no_dug, GameState.world_seed) != "":
+		problems.append("The last pad that fits must be built: %s" % StonePieces.problem(end, StonePieces.PAD, rest, _none, _no_dug, GameState.world_seed))
 	# The steep group stops only that group: a pad elsewhere is built.
 	var other: Vector2i = _apart(strip)
 	if other == NOWHERE:
 		problems.append("No second slope to try.")
-	elif StonePieces.problem(other, StonePieces.PAD, line, _none, _no_dug) != "":
-		problems.append("A pad apart from the steep strip must be built: %s" % StonePieces.problem(other, StonePieces.PAD, line, _none, _no_dug))
+	elif StonePieces.problem(other, StonePieces.PAD, line, _none, _no_dug, GameState.world_seed) != "":
+		problems.append("A pad apart from the steep strip must be built: %s" % StonePieces.problem(other, StonePieces.PAD, line, _none, _no_dug, GameState.world_seed))
 	# A pad beside one that can't be levelled (a save from before the rules).
 	var pair: Array[Vector2i] = _pair()
 	if pair.is_empty():
@@ -350,18 +350,18 @@ func _body_a_pad_is_refused_on_dug_ground_over_the_limit_or_by_water() -> String
 	else:
 		var old: Dictionary[Vector2i, int] = {pair[0]: StonePieces.PAD}
 		var old_dug: Dictionary[Vector2i, int] = {pair[0]: 1}
-		if StonePieces.problem(pair[1], StonePieces.PAD, old, _none, old_dug) != "Next to a pad that can't be levelled.":
+		if StonePieces.problem(pair[1], StonePieces.PAD, old, _none, old_dug, GameState.world_seed) != "Next to a pad that can't be levelled.":
 			problems.append("A pad beside a pad on dug ground must be refused.")
-		if StonePieces.problem(pair[1], StonePieces.WALL, old, _none, old_dug) != "":
+		if StonePieces.problem(pair[1], StonePieces.WALL, old, _none, old_dug, GameState.world_seed) != "":
 			problems.append("A wall beside a pad on dug ground must still be built.")
 	var wet: Vector2i = _wet()
 	if wet == NOWHERE:
 		problems.append("No cell by the water to try.")
 	else:
 		for kind: int in [StonePieces.PAD, StonePieces.WALL]:
-			if StonePieces.problem(wet, kind, _no_pieces, _none, _no_dug) == "":
+			if StonePieces.problem(wet, kind, _no_pieces, _none, _no_dug, GameState.world_seed) == "":
 				problems.append("A %s by the water at %s was built." % [StonePieces.kind_name(kind), wet])
-	if StonePieces.problem(Vector2i.ZERO, StonePieces.PAD, _no_pieces, _none, _no_dug) == "":
+	if StonePieces.problem(Vector2i.ZERO, StonePieces.PAD, _no_pieces, _none, _no_dug, GameState.world_seed) == "":
 		problems.append("A pad on the level farm was built.")
 	return "\n".join(problems)
 
@@ -377,13 +377,13 @@ func _body_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() -
 		var pose := Transform3D(Basis.IDENTITY, Vector3(_middle(stands).x, 0.0, _middle(stands).y))
 		var rovers: Array[Transform3D] = [pose]
 		var walkers: Array[Vector2] = [_middle(stands)]
-		var rover_says: String = StonePieces.problem(pair[1], StonePieces.PAD, old, rovers, _no_dug)
+		var rover_says: String = StonePieces.problem(pair[1], StonePieces.PAD, old, rovers, _no_dug, GameState.world_seed)
 		if rover_says != "The rover is in the way. Back it up.":
 			problems.append("A rover on %s must stop a pad at %s: '%s'" % [stands, pair[1], rover_says])
-		var walker_says: String = StonePieces.problem(pair[1], StonePieces.PAD, old, _none, _no_dug, walkers)
+		var walker_says: String = StonePieces.problem(pair[1], StonePieces.PAD, old, _none, _no_dug, GameState.world_seed, walkers)
 		if walker_says != "Someone is standing there.":
 			problems.append("A player on %s must stop a pad at %s: '%s'" % [stands, pair[1], walker_says])
-	if StonePieces.problem(pair[1], StonePieces.PAD, old, _none, _no_dug, _no_walkers) != "":
+	if StonePieces.problem(pair[1], StonePieces.PAD, old, _none, _no_dug, GameState.world_seed, _no_walkers) != "":
 		problems.append("With nobody there the pad is built.")
 	# The game asks where the players on foot are.
 	var kept: Dictionary = _keep()
@@ -409,7 +409,7 @@ func _body_a_pad_is_refused_where_something_stands_or_would_be_moved_too_far() -
 			var alone: Dictionary[Vector2i, float] = Terrain.pad_levels([first], _no_dug)
 			var joined: Dictionary[Vector2i, float] = Terrain.pad_levels(group, _no_dug)
 			var shift: float = absf(joined[first * Terrain.CELL_M] - alone[first * Terrain.CELL_M])
-			var verdict: String = StonePieces.problem(first + step, StonePieces.PAD, {first: StonePieces.PAD}, _none, _no_dug)
+			var verdict: String = StonePieces.problem(first + step, StonePieces.PAD, {first: StonePieces.PAD}, _none, _no_dug, GameState.world_seed)
 			if shift > Terrain.PAD_SHIFT_M and verdict != "That would move the pad beside it too far.":
 				problems.append("A pad that moves the pad at %s by %s must be refused: '%s'" % [first, shift, verdict])
 			if shift <= Terrain.PAD_SHIFT_M and verdict == "That would move the pad beside it too far.":
@@ -529,7 +529,7 @@ func _body_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> Strin
 	var problems: PackedStringArray = []
 	var lows: Array[float] = []
 	for cell: Vector2i in pair:
-		var problem: String = StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug)
+		var problem: String = StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed)
 		if problem != "":
 			problems.append("A wall at %s on a slope was refused: %s" % [cell, problem])
 		var box: AABB = StonePieces.wall_box(cell, _no_dug)
@@ -543,7 +543,7 @@ func _body_a_wall_on_a_slope_is_built_and_its_base_follows_the_ground() -> Strin
 		lows.append(box.position.y)
 	if is_equal_approx(lows[0], lows[1]):
 		problems.append("Two walls on a slope must stand at their own heights, not at one.")
-	if StonePieces.problem(pair[0], StonePieces.WALL, _no_pieces, _none, {pair[0]: 4}) != "Too steep for a wall.":
+	if StonePieces.problem(pair[0], StonePieces.WALL, _no_pieces, _none, {pair[0]: 4}, GameState.world_seed) != "Too steep for a wall.":
 		problems.append("A wall on a sheer drop must be refused.")
 	return "\n".join(problems)
 
@@ -576,7 +576,7 @@ func _body_a_wall_beside_a_pad_is_checked_against_the_levelled_ground() -> Strin
 		problems.append("The pad beside the wall must change what the wall stands on.")
 	if box.position.y + 0.15 > level_m + 0.0001:
 		problems.append("The wall's base must reach down to the pad's level: %s vs %s" % [box.position.y + 0.15, level_m])
-	var verdict: String = StonePieces.problem(pair[1], StonePieces.WALL, {pair[0]: StonePieces.PAD}, _none, _no_dug)
+	var verdict: String = StonePieces.problem(pair[1], StonePieces.WALL, {pair[0]: StonePieces.PAD}, _none, _no_dug, GameState.world_seed)
 	if (verdict == "Too steep for a wall.") != (range_m > StonePieces.WALL_RANGE_M):
 		problems.append("A wall's refusal must follow the levelled ground: '%s' at a range of %s" % [verdict, range_m])
 	Terrain.level_points = kept
@@ -812,7 +812,7 @@ func _body_a_pad_whose_edge_is_too_steep_is_refused_at_placement() -> String:
 				var next: Vector2i = start + way * i
 				if not Terrain.can_dig(next):
 					break
-				var why: String = StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug)
+				var why: String = StonePieces.problem(next, StonePieces.PAD, built, _none, _no_dug, GameState.world_seed)
 				if why == "Too steep at its edge to climb." and not found:
 					found = true
 					line.append(next)
@@ -842,7 +842,7 @@ func _body_a_pad_change_settles_the_pit_water_again() -> String:
 	var pit: Vector2i = NOWHERE
 	var pad: Vector2i = NOWHERE
 	for cell: Vector2i in _sloped(60):
-		if pit != NOWHERE or StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, _no_dug) != "":
+		if pit != NOWHERE or StonePieces.problem(cell, StonePieces.PAD, _no_pieces, _none, _no_dug, GameState.world_seed) != "":
 			continue
 		for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
 			var next: Vector2i = cell + step * 3
