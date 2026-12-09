@@ -27,7 +27,7 @@ const BASALT: String = "basalt"
 const CAMP: String = "camp"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
 const VERB_FARM: String = "Go to the farm"
-const VERB_WALK_OUT: String = "Walk out"
+const VERB_TOW: String = "Call tow"
 const VERB_UP: String = "Go up"
 const VERB_DOWN: String = "Go down"
 const VERB_HOME: String = "Go home"
@@ -346,7 +346,7 @@ func verb_target() -> Dictionary:
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
 	if verb != "":
 		return { "at": at, "verb": verb }
-	return { "at": at, "verb": VERB_WALK_OUT } if _hub_near.is_empty() and _rover.is_flat() else {}
+	return { "at": at, "verb": VERB_TOW } if _hub_near.is_empty() and _rover.is_flat() else {}
 
 
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
@@ -415,7 +415,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_hub(_hub_near)
 	elif event.is_action_pressed(&"interact") and _rover.is_flat():
 		get_viewport().set_input_as_handled()
-		_leave_tunnels()  # the host lets an empty rover's crew out from anywhere
+		_tow_out()  # empty rover anywhere in a zone: call a tow through the rescue path
 	elif event.is_action_pressed(&"rover_lights"):
 		get_viewport().set_input_as_handled()
 		_toggle_lights()
@@ -428,7 +428,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_battery_refused(reason: String) -> void:
-	_hud.push_log(reason + " Press %s to walk out." % Controls.prompt(&"interact"))
+	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
 
 
 func _on_rover_entered_exit() -> void:
@@ -918,6 +918,22 @@ func _go_to_dome() -> void:
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
 		_hud.push_log(_rover.away_text())
+
+
+## Calls a tow for an empty rover anywhere in a zone (host runs the rescue path).
+func _tow_out() -> void:
+	if _moving:
+		return
+	_moving = true
+	var problem: String = await FarmCommands.request(&"leave_zone")
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_moving = false
+		_hud.push_log("TOW: " + problem)
+		return
+	SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
+	SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
 
 
 ## Takes the rover out and goes with it.

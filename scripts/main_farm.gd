@@ -356,6 +356,8 @@ func _setup_hint_and_prompt() -> void:
 
 ## Why the rover this player is in (their own, or the one they ride) will not move, or "".
 func _flat_text() -> String:
+	if CoopWalkers.on_foot():
+		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
 	if GameState.rover_is_away(rover_id) or not RoverBattery.is_empty(GameState.rover_charge(rover_id)):
@@ -363,7 +365,7 @@ func _flat_text() -> String:
 	return RoverController.FLAT_TEXT
 
 
-## What E would do now now, as {at, verb, action}
+## What the interact/action key would do now, as {at, verb, action}
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
 func verb_target() -> Dictionary:

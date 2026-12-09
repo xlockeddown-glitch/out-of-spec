@@ -7568,15 +7568,13 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		# A guest asks from where it is: in at the farm's mouth, out from the hub.
 		if into_tunnels and place_of(who) != ZonePresence.FARM:
 			return "The rover goes in from the farm."
-		if not into_tunnels and (place_of(who) != zone or (depth_of(who) != 0 and not _zone_rover_empty())):
+		if not into_tunnels and (place_of(who) != zone or depth_of(who) != 0):
 			return "The way out is from the hub."
 	var pad: Vector3 = _mouth_of(zone) if into_tunnels else TUNNEL_EXIT
 	var at: Variant = _rover_pose_now(active_rover)  # honours the told pose: no save of this screen's rover over it
-	# An empty rover cannot reach the pad: it is walked out of, from any depth.
-	var stranded: bool = not into_tunnels and _zone_rover_empty()
-	if not stranded and (at == null or (at as Vector3).distance_to(pad) > TUNNEL_PAD_REACH_M):
+	if at == null or (at as Vector3).distance_to(pad) > TUNNEL_PAD_REACH_M:
 		return "The rover is not on the pad."
-	if not into_tunnels and rover_depth > 0 and not stranded:
+	if not into_tunnels and rover_depth > 0:
 		return "The rover must come up first."
 	if into_tunnels:
 		_console_arrivals.clear()  # a mouth entry starts a trip: the baseline is the mouth's
@@ -7611,7 +7609,6 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		_console_arrivals.clear()  # the trip is over
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
-		rover_depth = 0  # a stranded rover may have been left deeper
 		_settle_orphaned_rover()
 	rover_place_changed.emit()
 	return ""
@@ -7675,14 +7672,21 @@ func leave_zone(player_id: String = "") -> String:
 		return "You are not in a zone."
 	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
+	var leaving: String = _player(player_id)
+	if rover_zone == zone and _zone_rover_empty():
+		var at_pad: Variant = _rover_pose_now(TUNNEL_ROVER)
+		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
+				and at_pad != null and (at_pad as Vector3).distance_to(TUNNEL_EXIT) <= TUNNEL_PAD_REACH_M
+		if not on_exit_pad:
+			rescue_from_tunnels(leaving)
+			return ""
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
-	if not _zone_rover_empty():  # an empty rover is walked out of, from anywhere
-		if depth_of(player_id) != 0 or rover_depth != 0:
-			return "The way home is from the hub."
-		var at: Variant = _rover_pose_now(TUNNEL_ROVER)
-		if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
-			return "The rover is not on the pad."
+	if depth_of(player_id) != 0 or rover_depth != 0:
+		return "The way home is from the hub."
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	if at == null or (at as Vector3).distance_to(TUNNEL_EXIT) > TUNNEL_PAD_REACH_M:
+		return "The rover is not on the pad."
 	_in_transit.erase(player_id)
 	_set_place(player_id, ZonePresence.DOME, 0)
 	_console_arrivals.erase(player_id)
@@ -8171,7 +8175,7 @@ func drain_rover_battery(rover_id: String, metres: float) -> void:
 
 ## True when the rover in the zones (TUNNEL_ROVER, the field or lent one) has no charge.
 func _zone_rover_empty() -> bool:
-	return RoverBattery.is_empty(rover_charge(TUNNEL_ROVER))
+	return rover_zone != "" and RoverBattery.is_empty(rover_charge(TUNNEL_ROVER))
 
 
 ## True when solar-flare interference holds farm autopilot routes.

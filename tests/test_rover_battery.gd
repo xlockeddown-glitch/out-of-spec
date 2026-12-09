@@ -251,8 +251,8 @@ func test_the_pack_runs_to_exactly_zero_and_says_so() -> String:
 	var held: bool = FarmCommands.guest
 	FarmCommands.guest = false
 	var heard: Array[int] = [0]
-	# Inside one display step and one band: only running empty is news.
-	gs.rover_battery["rover_1"] = 0.002
+	# Inside one display step and one band, landing under RESIDUE snaps to 0.
+	gs.rover_battery["rover_1"] = RoverBattery.DRAIN_PER_M * 10.0 + 1.0e-9
 	gs.battery_changed.connect(func() -> void: heard[0] += 1)
 	for i: int in 10:
 		gs.drain_rover_battery("rover_1", 1.0)
@@ -289,6 +289,7 @@ func test_the_autopilot_leaves_an_empty_rover_and_keeps_its_route() -> String:
 func test_an_empty_rover_does_not_drive() -> String:
 	var rover := RoverController.new()
 	rover.rover_id = "rover_flat_test"
+	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
 	var held: Dictionary = GameState.rover_battery.duplicate()
 	GameState.rover_battery[rover.rover_id] = 0.0
@@ -301,25 +302,211 @@ func test_an_empty_rover_does_not_drive() -> String:
 	GameState.rover_battery = held
 	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)
 	rover.free()
+	GameState.rover_transforms = held_transforms
 	if flat_speed != 0.0:
 		return "An empty rover must not pick up speed, got %f." % flat_speed
 	return "" if full_speed > 0.0 else "A charged rover must still drive."
 
 
-func test_an_empty_zone_rover_can_be_walked_out_of() -> String:
+func test_an_empty_zone_rover_tows_through_rescue_and_resets_state() -> String:
 	var gs: GameStateScript = _state()
 	var held: bool = FarmCommands.guest
 	FarmCommands.guest = false
+	gs.credits = 500
 	gs.rover_zone = gs.TUNNELS_ZONE
 	gs.rover_depth = 1
 	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 1)
+	gs._trip_players[gs.local_player_id] = true
+	gs._console_arrivals[gs.local_player_id] = true
 	var problem: String = ""
 	if gs.leave_zone(gs.local_player_id) == "":
 		problem = "A charged rover must still go home by the hub."
+	if problem == "" and gs.move_rover(false, gs.local_player_id) == "":
+		problem = "A charged rover must still require the pad and hub."
 	gs.rover_battery[gs.TUNNEL_ROVER] = 0.0
+	var expected_cost: Dictionary = TunnelRecall.cost(gs.credits, 0)
 	var left: String = gs.leave_zone(gs.local_player_id)
 	if problem == "" and left != "":
-		problem = "An empty rover must not trap the player: %s" % left
+		problem = "An empty rover must allow a tow: %s" % left
+	if problem == "" and (gs.place_of(gs.local_player_id) != ZonePresence.FARM or gs.depth_of(gs.local_player_id) != 0):
+		problem = "Tow must return the player to the farm."
+	if problem == "" and (gs.rover_depth != 0 or gs.rover_zone != ""):
+		problem = "Tow must reset rover_depth and release the field rover."
+	if problem == "" and (not gs._trip_players.is_empty() or not gs._console_arrivals.is_empty() or gs._ore_at_entry != -1):
+		problem = "Tow must clear trip state."
+	if problem == "" and gs.credits != 500 - int(expected_cost["credits"]):
+		problem = "Tow must charge the existing rescue cost."
+	# Next day recharges and fast_travel works with no soft-lock.
+	gs._on_day_started(1)
+	if problem == "" and gs.rover_charge(gs.TUNNEL_ROVER) != 1.0:
+		problem = "Next day must recharge the tunnel rover."
+	gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
+	if problem == "" and not gs.zones_unlocked.has(gs.TUNNELS_ZONE):
+		gs.zones_unlocked.append(gs.TUNNELS_ZONE)
+	var travel: String = gs.fast_travel(gs.TUNNELS_ZONE, gs.local_player_id)
+	if problem == "" and travel != "":
+		problem = "Next day fast travel must not soft-lock: %s" % travel
 	FarmCommands.guest = held
 	gs.free()
 	return problem
+
+
+func test_an_empty_lent_rover_tows_home_and_keeps_crew_consistent() -> String:
+	var gs: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	gs.credits = 500
+	gs.crystal_ore = 10
+	gs.rover_zone = gs.TUNNELS_ZONE
+	gs.rover_lent = true
+	gs.rover_lent_from = gs.ROVER
+	gs.rover_depth = 2
+	gs._ore_at_entry = 6
+	gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Vector3(99.0, 0.0, 99.0))
+	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 2)
+	gs._set_place("player_2", gs.TUNNELS_ZONE, 2)
+	gs._trip_players[gs.local_player_id] = true
+	gs._trip_players["player_2"] = true
+	gs.rover_battery[gs.TUNNEL_ROVER] = 0.0
+	var problem: String = ""
+	# _move_rover never bypasses pad/depth for free.
+	if gs.move_rover(false, gs.local_player_id) == "":
+		problem = "move_rover(false) must not bypass pad and depth for an empty rover."
+	# One guest towing out leaves the rover in the zone for the rest of the crew.
+	if problem == "" and gs.leave_zone("player_2") != "":
+		problem = "Guest tow must succeed."
+	if problem == "" and (gs.place_of("player_2") != ZonePresence.FARM or not gs.rover_lent or gs.rover_depth != 2):
+		problem = "Guest tow must leave the rover at depth for remaining crew."
+	# Last crew member towing out brings the lent rover back to the mouth pad and resets depth.
+	if problem == "" and gs.leave_zone(gs.local_player_id) != "":
+		problem = "Host tow must succeed."
+	var parked: Vector3 = gs.parked_rover_transform(gs.ROVER).origin
+	if problem == "" and (gs.rover_lent or gs.rover_zone != "" or gs.rover_depth != 0 or parked.distance_to(gs.TUNNEL_PAD) > gs.TUNNEL_PAD_REACH_M):
+		problem = "Last tow must park the lent rover at the mouth pad and reset depth."
+	if problem == "" and (not gs._trip_players.is_empty() or gs._ore_at_entry != -1 or gs.crystal_ore >= 10):
+		problem = "Last tow must clear trip state and charge rescue ore."
+	FarmCommands.guest = held
+	gs.free()
+	return problem
+
+
+func test_battery_refused_emits_on_empty_and_resets_on_foot() -> String:
+	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
+	var rover := RoverController.new()
+	rover.rover_id = GameState.ROVER
+	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
+	var held_bat: Dictionary = GameState.rover_battery.duplicate()
+	var held_out: Dictionary = CoopWalkers.out.duplicate()
+	var heard: Array[String] = []
+	rover.battery_refused.connect(func(reason: String) -> void: heard.append(reason))
+	GameState.rover_battery[rover.rover_id] = 0.0
+	CoopWalkers.out.erase(GameState.local_player_id)
+	rover._physics_process(0.016)
+	rover._physics_process(0.016)
+	var while_in: int = heard.size()
+	CoopWalkers.out[GameState.local_player_id] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	rover._physics_process(0.016)
+	var on_foot_count: int = heard.size()
+	CoopWalkers.out.erase(GameState.local_player_id)
+	rover._physics_process(0.016)
+	var reboarded_count: int = heard.size()
+	GameState.rover_battery = held_bat
+	CoopWalkers.out = held_out
+	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)
+	rover.free()
+	GameState.rover_transforms = held_transforms
+	if while_in != 1 or on_foot_count != 1:
+		return "battery_refused must emit once on becoming flat and stay quiet on foot, got %d/%d." % [while_in, on_foot_count]
+	return "" if reboarded_count == 2 and heard[0] == RoverController.FLAT_TEXT else "Re-boarding a flat rover must emit again, got %d." % reboarded_count
+
+
+func test_flat_text_for_driver_passenger_and_on_foot() -> String:
+	var MainFarmScript: GDScript = preload("res://scripts/main_farm.gd")
+	var farm: Node = MainFarmScript.new()
+	var rover := RoverController.new()
+	rover.rover_id = GameState.ROVER
+	farm._rover = rover
+	var held_bat: Dictionary = GameState.rover_battery.duplicate()
+	var held_out: Dictionary = CoopWalkers.out.duplicate()
+	var held_riding: Dictionary = CoopWalkers.riding.duplicate()
+	GameState.rover_battery[GameState.ROVER] = 0.0
+	GameState.rover_battery["rover_player_2"] = 0.0
+	CoopWalkers.out.erase(GameState.local_player_id)
+	CoopWalkers.riding.erase(GameState.local_player_id)
+	var driver_text: String = farm._flat_text()
+	CoopWalkers.out[GameState.local_player_id] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var foot_text: String = farm._flat_text()
+	CoopWalkers.out.erase(GameState.local_player_id)
+	CoopWalkers.riding[GameState.local_player_id] = "rover_player_2"
+	var passenger_text: String = farm._flat_text()
+	GameState.rover_battery = held_bat
+	CoopWalkers.out = held_out
+	CoopWalkers.riding = held_riding
+	rover.free()
+	farm.free()
+	if driver_text != RoverController.FLAT_TEXT or passenger_text != RoverController.FLAT_TEXT:
+		return "Driver and passenger on a flat rover must see FLAT_TEXT."
+	return "" if foot_text == "" else "A player on foot must not see FLAT_TEXT, got '%s'." % foot_text
+
+
+func test_zone_tow_verb_and_subclasses_inherit_empty_handler() -> String:
+	var BasaltScript: GDScript = preload("res://scripts/basalt_tunnels.gd")
+	if BasaltScript.VERB_TOW == "Walk out":
+		return "Tow verb must not say Walk out."
+	for path: String in [
+		"res://scripts/basalt_tunnels.gd",
+		"res://scripts/world/flooded_aquifer.gd",
+		"res://scripts/world/colony_mine.gd",
+		"res://scripts/world/ice_caves.gd",
+		"res://scripts/world/valles_hub.gd",
+		"res://scripts/world/olympus_hub.gd",
+		"res://scripts/world/polar_hub.gd",
+	]:
+		var script: GDScript = load(path) as GDScript
+		var zone: Node = script.new()
+		var pad := ParkingPad.new()
+		var rover := RoverController.new()
+		rover.rover_id = GameState.TUNNEL_ROVER
+		zone._exit_pad = pad
+		zone._rover = rover
+		var held_bat: Dictionary = GameState.rover_battery.duplicate()
+		var held_zone: String = GameState.rover_zone
+		GameState.rover_zone = GameState.TUNNELS_ZONE
+		GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.0
+		var target: Dictionary = zone.verb_target()
+		GameState.rover_battery = held_bat
+		GameState.rover_zone = held_zone
+		rover.free()
+		pad.free()
+		zone.free()
+		if target.get("verb", "") != BasaltScript.VERB_TOW:
+			return "%s must offer '%s' when flat, got %s." % [path, BasaltScript.VERB_TOW, target]
+	return ""
+
+
+func test_field_phone_shows_empty_for_guest_after_battery_sync() -> String:
+	var host: GameStateScript = _state()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	host.rover_battery["rover_player_2"] = RoverBattery.DRAIN_PER_M
+	host.drain_rover_battery("rover_player_2", 1.0)
+	var bytes: PackedByteArray = FarmSync.capture(host)
+	var guest: GameStateScript = _state()
+	var elapsed: float = GameClock.elapsed_days
+	var open: bool = SaveGame.farm_open
+	FarmCommands.guest = true
+	var problem: String = FarmSync.update(bytes, guest)
+	FarmCommands.guest = held
+	GameClock.elapsed_days = elapsed
+	SaveGame.farm_open = open
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	hud.set_battery(guest.rover_charge("rover_player_2"))
+	var text: String = (hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label).text
+	(Engine.get_main_loop() as SceneTree).root.remove_child(hud)
+	hud.free()
+	guest.free()
+	host.free()
+	if problem != "":
+		return problem
+	return "" if text == "BATTERY  21.0 V  EMPTY" else "Guest phone must show EMPTY after sync, got '%s'." % text

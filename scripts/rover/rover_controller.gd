@@ -379,9 +379,12 @@ func _physics_process(delta: float) -> void:
 		_applied_steer = 0.0
 	var throttle: float = 0.0 if on_foot else 0.0 if input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_reverse", &"rover_forward")
 	var flat: bool = is_flat()
-	if flat and not on_foot and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
-		battery_refused.emit(FLAT_TEXT)
-	_was_flat = flat
+	if on_foot:
+		_was_flat = false
+	else:
+		if flat and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
+			battery_refused.emit(FLAT_TEXT)
+		_was_flat = flat
 	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or (not _following and not is_stopped()))
 	if moves == _following:
 		_set_following(not moves)
