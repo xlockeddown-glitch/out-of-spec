@@ -161,7 +161,10 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 			for bend: Vector2 in RoadEdges.bends(line):
 				if list.any(func(e: Dictionary) -> bool: return e["why"] == "bend" and (e["at"] as Vector2).distance_to(bend) <= 6.0):
 					at_bends += 1
-		if at_bends < corner_count - 1:
+				# Slice 251: the switchback itself, not just any bend piece, stands within 6 m.
+				if not list.any(func(e: Dictionary) -> bool: return e["why"] == "bend" and e["kind"] == RoadEdges.Kind.SWITCHBACK and (e["at"] as Vector2).distance_to(bend) <= 6.0):
+					return "Seed %d: the bend at %s has no switchback within 6 m." % [world_seed, bend]
+		if at_bends < corner_count:
 			return "Seed %d: only %d of %d bends are dressed." % [world_seed, at_bends, corner_count]
 		var on_slopes: int = 0
 		for entry: Dictionary in list:

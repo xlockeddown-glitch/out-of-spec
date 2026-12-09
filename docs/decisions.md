@@ -3886,3 +3886,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `GameState.check_rover_battery(player_id := "") -> Dictionary` is farm-only (`place_of(who) == ZonePresence.FARM`), refuses with `{ refused: true, reason }` when `"field_meter_dc"` is not in service, the player is off the farm, or `rover_for(who)` is away. Otherwise it reads the FM-3's true `error`, returns `{ refused: false, volts, phone_volts, text, band }` (`"FM-3 reads 24.63 V (phone 24.6 V)"`), and counts `BATTERY_CHECK_COUNT` (`"battery_check"`) in `action_counts` via `_count_quest_action` with no XP. Not owning the FM-3 (`owned_standards` lacks `"field_meter_dc"`) and owning it but not in service refuse with different reasons. `action_counts` gains a `"battery_check"` key, saved with the other counts; nothing else is new. Any player on the farm can meter their own parked rover (no proximity check) [ASSUMPTION].
 - Registered `&"check_rover_battery"` in `FarmCommands.ACTIONS`, `CoopWalkers.ON_FOOT`, and `CoopWalkers.WHILE_RIDING` (following `read_probe`). No UI trigger in this slice (tracked in `test_farm_commands.gd` `NO_SCREEN_YET` as a follow-up); `test_rover_battery.gd` excludes `&"check_rover_battery"` from the battery-mutator guard.
 - `CoopSession.PROTOCOL` stays 111: commands travel by name (`ACTIONS` is alphabetical and earlier slices inserted commands mid-array without a bump). The UI slice that adds a caller must decide on a bump and remove the `NO_SCREEN_YET` entry.
+
+## Slice 251: bend switchback
+
+- A bend whose switchback is blocked on both sides (road 5, near (65.5, 16.5)) now slides the piece along the road legs (`RoadEdges.BEND_SLIDE_M`, 1.5 then 3.0 m, back then onward, outer then inner side). Every clearance rule is unchanged, and bends that already had a piece do not move.
+- `test_pieces_stand_at_bends_and_slopes_only` now requires a switchback within 6 m of every bend (strict, no one-bend allowance).
+- `CoopSession.PROTOCOL` stays 111: visual only.
