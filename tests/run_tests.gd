@@ -99,6 +99,8 @@ func _run_tests() -> void:
 	if OS.get_environment("RUNNER_FIXTURES") == "1":
 		dir = FIXTURE_DIR
 		print("RUNNER FIXTURES RUN. This is not the full gate.")
+		# test_runner_exit_code.gd checks that its child got its own user:// folder.
+		print("USER_DATA_DIR %s" % OS.get_user_data_dir())
 	for file: String in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd"):
 			files.append(file)
