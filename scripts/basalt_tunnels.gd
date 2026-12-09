@@ -27,6 +27,7 @@ const BASALT: String = "basalt"
 const CAMP: String = "camp"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
 const VERB_FARM: String = "Go to the farm"
+const VERB_TOW: String = "Call tow"
 const VERB_UP: String = "Go up"
 const VERB_DOWN: String = "Go down"
 const VERB_HOME: String = "Go home"
@@ -119,6 +120,7 @@ func _ready() -> void:
 	_gossamer_up = GameState.gossamer_link_up()
 	_hud.set_speed(_rover.speed_mps())
 	_rover.broadcast_state()
+	_rover.battery_refused.connect(_on_battery_refused)
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
 	_hud.set_ore(GameState.crystal_ore)
@@ -342,7 +344,24 @@ func verb_target() -> Dictionary:
 	if _in_reach:
 		return { "at": at, "verb": VERB_CATCH }
 	var verb: String = _hub_verb(_hub_near) if not _hub_near.is_empty() else ""
-	return { "at": at, "verb": verb } if verb != "" else {}
+	if verb != "":
+		return { "at": at, "verb": verb }
+	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
+
+
+## "Call tow (<cost>)" from the existing rescue cost rules (TunnelRecall.cost).
+func _tow_verb() -> String:
+	var ore: int = 0 if GameState._console_arrivals.has(GameState.local_player_id) else GameState.ore_carried_in()
+	var bill: Dictionary = TunnelRecall.cost(GameState.credits, ore)
+	var cr: int = int(bill["credits"])
+	var ore_cost: int = int(bill["ore"])
+	if cr > 0 and ore_cost > 0:
+		return "%s (%s CR, %s ore)" % [VERB_TOW, SP811.integer(cr), SP811.integer(ore_cost)]
+	if cr > 0:
+		return "%s (%s CR)" % [VERB_TOW, SP811.integer(cr)]
+	if ore_cost > 0:
+		return "%s (%s ore)" % [VERB_TOW, SP811.integer(ore_cost)]
+	return "%s (free)" % VERB_TOW
 
 
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
@@ -409,6 +428,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
 		_use_hub(_hub_near)
+	elif event.is_action_pressed(&"interact") and _rover.is_flat():
+		get_viewport().set_input_as_handled()
+		_tow_out()  # empty rover anywhere in a zone: call a tow through the rescue path
 	elif event.is_action_pressed(&"rover_lights"):
 		get_viewport().set_input_as_handled()
 		_toggle_lights()
@@ -418,6 +440,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"rover_fill"):
 		get_viewport().set_input_as_handled()
 		_rover.queue_command(RoverController.Command.FILL)
+
+
+func _on_battery_refused(reason: String) -> void:
+	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
 
 
 func _on_rover_entered_exit() -> void:
@@ -907,6 +933,22 @@ func _go_to_dome() -> void:
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
 		_hud.push_log(_rover.away_text())
+
+
+## Calls a tow for an empty rover anywhere in a zone (host runs the rescue path).
+func _tow_out() -> void:
+	if _moving:
+		return
+	_moving = true
+	var problem: String = await FarmCommands.request(&"leave_zone")
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_moving = false
+		_hud.push_log("TOW: " + problem)
+		return
+	SceneSwitcher.outside = SceneSwitcher.FARM_SCENE
+	SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
 
 
 ## Takes the rover out and goes with it.

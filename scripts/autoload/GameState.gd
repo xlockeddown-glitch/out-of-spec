@@ -7672,6 +7672,14 @@ func leave_zone(player_id: String = "") -> String:
 		return "You are not in a zone."
 	if Shuttle.is_away_place(zone):
 		return Shuttle.text("home_by_console_text")  # the way home is the hub's return shuttle
+	var leaving: String = _player(player_id)
+	if rover_zone == zone and _zone_rover_empty():
+		var at_pad: Variant = _rover_pose_now(TUNNEL_ROVER)
+		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
+				and at_pad != null and (at_pad as Vector3).distance_to(TUNNEL_EXIT) <= TUNNEL_PAD_REACH_M
+		if not on_exit_pad:
+			rescue_from_tunnels(leaving)
+			return ""
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
 	if depth_of(player_id) != 0 or rover_depth != 0:
@@ -8159,8 +8167,15 @@ func drain_rover_battery(rover_id: String, metres: float) -> void:
 		return
 	rover_battery[rover_id] = after
 	var step_moved: bool = not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after))
-	if step_moved or RoverBattery.band(before) != RoverBattery.band(after):
-		battery_changed.emit()  # a band change too, so every phone shows the same colour
+	# A band change too, so every phone shows the same colour; and running empty, which
+	# stops a guest's rover.
+	if step_moved or RoverBattery.band(before) != RoverBattery.band(after) or RoverBattery.is_empty(after):
+		battery_changed.emit()
+
+
+## True when the rover in the zones (TUNNEL_ROVER, the field or lent one) has no charge.
+func _zone_rover_empty() -> bool:
+	return rover_zone != "" and RoverBattery.is_empty(rover_charge(TUNNEL_ROVER))
 
 
 ## True when solar-flare interference holds farm autopilot routes.
@@ -8178,7 +8193,8 @@ func autopilot_flare_reason() -> String:
 
 ## True if `rover_id` has an active route and is not away or held by a flare.
 func is_autopilot_moving(rover_id: String) -> bool:
-	return rover_routes.has(rover_id) and not rover_is_away(rover_id) and not autopilot_holding() and CoopRovers.driver(rover_id) == ""
+	return rover_routes.has(rover_id) and not rover_is_away(rover_id) and not autopilot_holding() and CoopRovers.driver(rover_id) == "" \
+			and not RoverBattery.is_empty(rover_charge(rover_id))
 
 
 ## Host command: sets or clears an autopilot loop route for `rover_id`.
@@ -8230,7 +8246,8 @@ func step_autopilot(delta_s: float) -> void:
 		if not rover_id in known or rover_is_away(rover_id) or CoopRovers.driver(rover_id) != "":
 			clear_rover_route(rover_id)
 			continue
-		if holding:
+		# An empty rover waits where it is and keeps its route.
+		if holding or RoverBattery.is_empty(rover_charge(rover_id)):
 			continue
 		var route: Dictionary = rover_routes[rover_id]
 		var stops: Array = route["stops"]

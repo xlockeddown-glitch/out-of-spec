@@ -27,6 +27,9 @@ const REACH_MPS: float = 9.5
 ## limit (1.0); this leaves room above both. Rise beyond it is charged in full, so a
 ## pose cannot be teleported up.
 const CLIMB_PER_M: float = 1.2
+## How far a guest's rover may still roll once its pack is empty: braking, and the time
+## until the guest hears of it [PLACEHOLDER].
+const EMPTY_COAST_M: float = 10.0
 ## No rover is farther out than this [PLACEHOLDER].
 const FARTHEST_M: float = 500.0
 ## A rover on the farm may be this far past the land's edge [PLACEHOLDER].
@@ -51,6 +54,8 @@ var _sent_at: Dictionary = {}
 var _said_driver: Dictionary = {}
 ## Host: rover id -> [metres a guest may still move it, when that was].
 var _reach: Dictionary = {}
+## Host: rover id -> metres a guest may still roll an empty one.
+var _coast: Dictionary = {}
 ## Rover id -> when the farm scene here last had it.
 var _here_at: Dictionary = {}
 ## Rover id -> when the farm scene here last simulated it locally.
@@ -235,7 +240,7 @@ func tick(now: int) -> void:
 			farm.step_autopilot(dt)
 	if not together():
 		# Where it was with friends in isn't where it is when the next one joins.
-		for known: Dictionary in [_drivers, _poses, _sent_at, _said_driver, _reach]:
+		for known: Dictionary in [_drivers, _poses, _sent_at, _said_driver, _reach, _coast]:
 			known.clear()
 	if not session.is_hosting() or session.players.size() < 2:
 		return
@@ -301,6 +306,25 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	if not _in_bounds(rover_id, to.origin) or (rover_id == farm.TUNNEL_ROVER and not TunnelRock.holds_in(ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared), to.origin)):
 		_refuse(player_id, rover_id, "a rover out of bounds at %s" % [to.origin], now)
 		return
+	var was_empty: bool = farm.has_method("rover_charge") and RoverBattery.is_empty(farm.rover_charge(rover_id))
+	if was_empty:
+		var run: float = Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length()
+		var coast: float = _coast.get(rover_id, 0.0)
+		# One flooded on the farm where it stopped is still moved to the nearest dry spot.
+		var flood_rescue: bool = false
+		if rover_id != farm.TUNNEL_ROVER:
+			var at := Vector2(from.origin.x, from.origin.z)
+			var ahead := Vector2(-from.basis.z.x, -from.basis.z.z)
+			var clear: Vector2 = RoverController.clear_of_pit_water(at, ahead, Terrain.HALF_M)
+			if clear != at and Vector2(to.origin.x, to.origin.z).distance_to(clear) <= 1.0:
+				flood_rescue = true
+		if not flood_rescue:
+			if run > coast:
+				_refuse(player_id, rover_id, "an empty rover", now)
+				return
+			_coast[rover_id] = maxf(0.0, coast - run)
+	else:
+		_coast.erase(rover_id)
 	_reach[rover_id] = [left - distance, now]
 	_drivers[rover_id] = [player_id, now + HOLD_MS]
 	_poses[rover_id] = [pose, now]
@@ -308,6 +332,8 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 		farm.clear_rover_route(rover_id)
 		CoopSync.send_farm.call_deferred()
 	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id)
+	if not was_empty and farm.has_method("rover_charge") and RoverBattery.is_empty(farm.rover_charge(rover_id)):
+		_coast[rover_id] = EMPTY_COAST_M
 	farm.park_rover(rover_id, to)
 	_sample_biome(rover_id, to.origin, pose[4])
 	farm.watch_sentinel(rover_id, to.origin, pose[4])
@@ -377,7 +403,7 @@ func _forget() -> void:
 	# A change that is only one rover's (a field rover starting or going) leaves
 	# every other rover's lease, pose and reach alone.
 	var only: Variant = farm.get("rover_place_scope")
-	for known: Dictionary in [_drivers, _told_driver, _poses, _claimed_at, _sent_at, _said_driver, _reach, _here_at, _local_sim_at]:
+	for known: Dictionary in [_drivers, _told_driver, _poses, _claimed_at, _sent_at, _said_driver, _reach, _coast, _here_at, _local_sim_at]:
 		if only is String and only != "":
 			known.erase(only)
 		else:

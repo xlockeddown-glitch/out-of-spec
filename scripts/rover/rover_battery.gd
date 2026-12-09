@@ -2,8 +2,8 @@ class_name RoverBattery
 extends RefCounted
 ## The rover's battery sensor (slice 219): a 6S Li-ion pack read as a voltage on the
 ## field phone. Pure rules; the charge itself lives in GameState.rover_battery.
-## Driving drains it by distance, the day rollover recharges it, and an empty pack
-## does not stop the rover yet.
+## Driving drains it by distance, the day rollover recharges it, and a rover with an
+## empty pack cannot drive (slice 255): not by hand, not by a guest, not on autopilot.
 
 ## Pack voltage when empty and when full: 6 cells at 3.5 and 4.2 V [PLACEHOLDER].
 const EMPTY_V: float = 21.0
@@ -15,6 +15,8 @@ const DISPLAY_STEP_V: float = 0.1
 ## Below this charge the reading is amber, and below FAIL_BELOW red [PLACEHOLDER].
 const WARN_BELOW: float = 0.25
 const FAIL_BELOW: float = 0.10
+## A remainder this small is float residue, and the pack is empty.
+const RESIDUE: float = 1.0e-6
 const OK: int = 0
 const WARN: int = 1
 const FAIL: int = 2
@@ -29,7 +31,13 @@ static func voltage(charge: float) -> float:
 static func drained(charge: float, metres: float) -> float:
 	if not is_finite(metres) or metres <= 0.0:
 		return clampf(charge, 0.0, 1.0)
-	return clampf(charge - metres * DRAIN_PER_M, 0.0, 1.0)
+	var left: float = clampf(charge - metres * DRAIN_PER_M, 0.0, 1.0)
+	return 0.0 if left < RESIDUE else left
+
+
+## True when there is no charge left to drive on.
+static func is_empty(charge: float) -> bool:
+	return charge <= 0.0
 
 
 ## The phone's reading, e.g. "24.6 V".

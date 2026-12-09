@@ -24,6 +24,10 @@ signal ore_mined(fissure_id: StringName)
 signal boulder_hit(hits: int)
 signal dig_rejected(reason: String)
 signal fill_rejected(reason: String)
+## The local player's rover ran empty, or they tried to drive an empty one.
+signal battery_refused(reason: String)
+
+const FLAT_TEXT: String = "ROVER: Battery empty. It charges overnight."
 
 ## Set by the menu panel while the game runs on behind it (co-op): this screen
 ## then reads no driving keys, as with none held. Rover and walker both obey it.
@@ -178,6 +182,7 @@ var _till_presses: Array[Dictionary] = []
 var _start_transform: Transform3D
 ## Another player drives, or on a guest nobody does: it shows where it is told.
 var _following: bool = false
+var _was_flat: bool = false
 var _visual: Node3D
 ## The picker's parts this rover is drawn and driven with, and whose they are (Loadout).
 ## A new one is drawn when the driver or their parts change. The defaults are all 1.
@@ -373,7 +378,14 @@ func _physics_process(delta: float) -> void:
 		_applied_throttle = 0.0
 		_applied_steer = 0.0
 	var throttle: float = 0.0 if on_foot else 0.0 if input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_reverse", &"rover_forward")
-	var moves: bool = CoopRovers.moves_here(rover_id, throttle != 0.0 or (not _following and not is_stopped()))
+	var flat: bool = is_flat()
+	if on_foot:
+		_was_flat = false
+	else:
+		if flat and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
+			battery_refused.emit(FLAT_TEXT)
+		_was_flat = flat
+	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or (not _following and not is_stopped()))
 	if moves == _following:
 		_set_following(not moves)
 	if not on_foot:
@@ -445,6 +457,11 @@ func speed_mps() -> float:
 ## True once the rover has braked to a standstill (the field cal pad needs it).
 func is_stopped() -> bool:
 	return speed_mps() < 0.05
+
+
+## True when its battery has no charge, so it cannot drive.
+func is_flat() -> bool:
+	return RoverBattery.is_empty(GameState.rover_charge(rover_id))
 
 
 ## "" if the rover is in this scene, or where it is.
@@ -553,7 +570,7 @@ func _drive(delta: float) -> void:
 	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here) or AquiferDepth.wading_at(here):
 		top_speed *= minf(1.0, Terrain.WATER_SPEED * _factors[&"wade"])
 	top_speed *= VallesDepth.wind_factor_at(here)  # gusts on Valles open floor [PLACEHOLDER]
-	var target_speed: float = _applied_throttle * top_speed
+	var target_speed: float = 0.0 if is_flat() else _applied_throttle * top_speed  # an empty pack only brakes
 	var rate: float = acceleration_mps2 * _factors[&"accel"] if absf(target_speed) > absf(_speed_mps) else braking_mps2 * _factors[&"brake"]
 	_speed_mps = move_toward(_speed_mps, target_speed, rate * delta)
 	_steer_now = move_toward(_steer_now, _applied_steer, steer_rate_per_s * delta)

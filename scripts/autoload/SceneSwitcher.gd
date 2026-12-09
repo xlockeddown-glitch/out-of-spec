@@ -183,7 +183,7 @@ func go_to(path: String) -> void:
 	var current: Node = get_tree().current_scene
 	if current != null and current.scene_file_path == path:
 		return
-	swap_to(path)
+	_commit_swap(path)
 
 
 ## True while a swap is in progress (a second one is ignored).
