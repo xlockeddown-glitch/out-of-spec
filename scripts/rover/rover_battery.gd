@@ -28,10 +28,12 @@ static func voltage(charge: float) -> float:
 
 
 ## The charge left after driving `metres` from `charge`; never below 0.
-static func drained(charge: float, metres: float) -> float:
+## `capacity` scales the pack's range (slice 256); non-finite or <= 0 counts as 1.0.
+static func drained(charge: float, metres: float, capacity: float = 1.0) -> float:
 	if not is_finite(metres) or metres <= 0.0:
 		return clampf(charge, 0.0, 1.0)
-	var left: float = clampf(charge - metres * DRAIN_PER_M, 0.0, 1.0)
+	var scale: float = capacity if is_finite(capacity) and capacity > 0.0 else 1.0
+	var left: float = clampf(charge - metres * DRAIN_PER_M / scale, 0.0, 1.0)
 	return 0.0 if left < RESIDUE else left
 
 

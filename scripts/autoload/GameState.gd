@@ -6483,7 +6483,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
-	drain_rover_battery(rover_id, meters)
+	drain_rover_battery(rover_id, meters, player_id)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
@@ -8156,13 +8156,29 @@ func rover_charge(rover_id: String) -> float:
 	return clampf(float(rover_battery.get(rover_id, 1.0)), 0.0, 1.0)
 
 
+## Battery capacity factor for `rover_id` (slice 256), using the same pack-owner rule as
+## RoverController.loadout_owner(): a guest's own farm rover uses its owner's Power Unit;
+## otherwise `player_id` if given, else the active driver, else the host's own.
+## Swapping drivers changes which pack's capacity applies to the same 0..1 charge fraction
+## (accepted; charge stays in 0..1).
+func rover_capacity(rover_id: String, player_id: String = "") -> float:
+	var who: String = ""
+	if rover_id != TUNNEL_ROVER and rover_id != ROVER and rover_owners.has(rover_id):
+		who = str(rover_owners[rover_id])
+	elif player_id != "":
+		who = player_id
+	else:
+		who = CoopRovers.driver(rover_id)
+	return Loadout.capacity(loadout_of(who)["parts"])
+
+
 ## Host: `metres` driven take charge off `rover_id`. Tells everyone only when the
 ## reading the phone shows (a 0.1 V step) changes, so driving does not spam the net.
-func drain_rover_battery(rover_id: String, metres: float) -> void:
+func drain_rover_battery(rover_id: String, metres: float, player_id: String = "") -> void:
 	if FarmCommands.guest or rover_id == "":
 		return
 	var before: float = rover_charge(rover_id)
-	var after: float = RoverBattery.drained(before, metres)
+	var after: float = RoverBattery.drained(before, metres, rover_capacity(rover_id, player_id))
 	if after == before:
 		return
 	rover_battery[rover_id] = after
