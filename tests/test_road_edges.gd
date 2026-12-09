@@ -160,7 +160,8 @@ func test_bend_slide_only_adds() -> String:
 		for old: Dictionary in before:
 			if after.any(func(entry: Dictionary) -> bool: return _same_piece(old, entry)):
 				continue
-			# A piece may only be lost where the slid switchback took its room: within 6 m of one.
+			# A piece may only be lost where the slid switchback took its room: an endcap of the same bend
+			# stands about 3.5 m along the road and 3.7 to 4.7 m aside, so within 6 m of the slid piece.
 			if not added.any(func(entry: Dictionary) -> bool: return entry["kind"] == RoadEdges.Kind.SWITCHBACK and (entry["at"] as Vector2).distance_to(old["at"]) <= 6.0):
 				return "Seed %d: the piece at %s was lost when the slide was added." % [world_seed, old["at"]]
 		for i: int in added.size():
