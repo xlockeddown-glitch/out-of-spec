@@ -1,41 +1,146 @@
 extends RefCounted
-## The test runner's process exit code, from a real child process (slice 243).
+## The test runner's process exit code, from real child processes (slice 243).
 ## Each child runs the fixture suites only (RUNNER_FIXTURES=1), so it cannot start this file
-## again. It inherits the environment, so it keeps the gate's own user:// folder. Its output
-## is captured here and never reaches this run's log.
+## again. Its output goes to its own log file and never reaches this run's log.
+## The children run side by side (each spends several seconds loading the project), each
+## with its own user:// folder, and each is killed if it outlives its time limit (slice 247).
+
+
+const LIMIT_S: float = 90.0
+const POLL_MS: int = 50
+## The variables Godot builds user:// from: Windows, then Linux.
+const DATA_VARS: Array[String] = ["APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]
+## Case name -> [argument, wanted exit code, marker, time limit]. The marker shows the child
+## ended for the reason under test, not some other fault. "watchdog" is a child given far
+## less time than it takes to boot, so it stands in for a hung one.
+const CASES: Dictionary = {
+	"pass": ["--only=fixture_pass", 0, "Tests: 1 passed, 0 failed", LIMIT_S],
+	"fail": ["--only=fixture_fail", 1, "test_fails_on_purpose: deliberate failure", LIMIT_S],
+	"unmatched": ["--only=no_such_file", 1, "no test file matches 'no_such_file'", LIMIT_S],
+	"bad": ["--only=", 1, "empty value in '--only='", LIMIT_S],
+	"watchdog": ["--only=fixture_pass", 0, "", 0.5],
+}
+
+## Case name -> {"timed_out", "code", "text", "root", "removed"}; filled by the first test.
+var _results: Dictionary = {}
 
 
 func test_a_passing_run_exits_0() -> String:
-	return _expect("--only=fixture_pass", 0, "Tests: 1 passed, 0 failed")
+	return _expect("pass")
 
 
 func test_a_failing_test_exits_1() -> String:
-	return _expect("--only=fixture_fail", 1, "test_fails_on_purpose: deliberate failure")
+	return _expect("fail")
 
 
 func test_an_unmatched_pattern_exits_1() -> String:
-	return _expect("--only=no_such_file", 1, "no test file matches 'no_such_file'")
+	return _expect("unmatched")
 
 
 func test_a_bad_pattern_exits_1() -> String:
-	return _expect("--only=", 1, "empty value in '--only='")
+	return _expect("bad")
 
 
-## The marker shows the child ended for the reason under test, not some other fault.
-func _expect(argument: String, code: int, marker: String) -> String:
-	var output: Array = []
-	var before: String = OS.get_environment("RUNNER_FIXTURES")
-	OS.set_environment("RUNNER_FIXTURES", "1")
-	var got: int = OS.execute(OS.get_executable_path(), PackedStringArray([
+func test_a_child_over_its_time_limit_is_killed() -> String:
+	var result: Dictionary = _result("watchdog")
+	if not result["timed_out"]:
+		return "a child with a 0.5 s limit was not stopped (exit %d)" % result["code"]
+	return "" if result["removed"] else "its folder was left behind: %s" % result["root"]
+
+
+func _expect(name: String) -> String:
+	var argument: String = CASES[name][0]
+	var code: int = CASES[name][1]
+	var result: Dictionary = _result(name)
+	var text: String = result["text"]
+	if result["timed_out"]:
+		return "'%s' hung: killed after %d s, output ends: %s" % [argument, int(CASES[name][3]), _tail(text)]
+	if result["code"] != code or not text.contains(CASES[name][2]):
+		return "'%s' exited %d (wanted %d), output ends: %s" % [argument, result["code"], code, _tail(text)]
+	# The child prints its own user:// folder; it must be inside the one made for it.
+	if not text.replace("\\", "/").contains("USER_DATA_DIR %s/" % result["root"]):
+		return "'%s' did not use its own user:// under %s: %s" % [argument, result["root"], _tail(text)]
+	return "" if result["removed"] else "'%s' left its folder behind: %s" % [argument, result["root"]]
+
+
+## One line, so none of the child's own lines read as results of this run.
+func _tail(text: String) -> String:
+	return text.right(400).replace("\r", "").replace("\n", " | ")
+
+
+func _result(name: String) -> Dictionary:
+	if _results.is_empty():
+		_run_all()
+	return _results[name]
+
+
+func _run_all() -> void:
+	var running: Dictionary = {}
+	for name: String in CASES:
+		var root: String = OS.get_user_data_dir().replace("\\", "/").path_join("runner_child_%d_%s" % [OS.get_process_id(), name])
+		DirAccess.make_dir_recursive_absolute(root)
+		var pid: int = _spawn(CASES[name][0], root)
+		var deadline: int = Time.get_ticks_msec() + int(float(CASES[name][3]) * 1000.0)
+		running[name] = {"pid": pid, "root": root, "deadline": deadline}
+	while not running.is_empty():
+		for name: String in running.keys():
+			var pid: int = running[name]["pid"]
+			var alive: bool = pid > 0 and OS.is_process_running(pid)
+			if alive and Time.get_ticks_msec() < running[name]["deadline"]:
+				continue
+			if alive:
+				OS.kill(pid)
+			var root: String = running[name]["root"]
+			_results[name] = {
+				"timed_out": alive,
+				"code": OS.get_process_exit_code(pid) if pid > 0 and not alive else -1,
+				"text": FileAccess.get_file_as_string(root.path_join("run.log")),
+				"root": root,
+				"removed": _remove(root),
+			}
+			running.erase(name)
+		OS.delay_msec(POLL_MS)
+
+
+## Starts one child with its user:// under root, then puts this process's environment back.
+func _spawn(argument: String, root: String) -> int:
+	var before: Dictionary = {}
+	for variable: String in DATA_VARS + ["RUNNER_FIXTURES"]:
+		before[variable] = OS.get_environment(variable) if OS.has_environment(variable) else null
+		OS.set_environment(variable, "1" if variable == "RUNNER_FIXTURES" else root)
+	var pid: int = OS.create_process(OS.get_executable_path(), PackedStringArray([
 		"--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"--log-file", root.path_join("run.log"),
 		"--script", "res://tests/run_tests.gd", "--", argument,
-	]), output, true)
-	if before.is_empty():
-		OS.unset_environment("RUNNER_FIXTURES")
-	else:
-		OS.set_environment("RUNNER_FIXTURES", before)
-	var text: String = "".join(output)
-	if got == code and text.contains(marker):
-		return ""
-	# One line, so none of the child's own lines read as results of this run.
-	return "'%s' exited %d (wanted %d), output ends: %s" % [argument, got, code, text.right(400).replace("\r", "").replace("\n", " | ")]
+	]))
+	for variable: String in before:
+		if before[variable] == null:
+			OS.unset_environment(variable)
+		else:
+			OS.set_environment(variable, before[variable])
+	return pid
+
+
+## Deletes a child's folder. A killed process can hold its files a moment, so it retries.
+func _remove(path: String) -> bool:
+	for attempt: int in 20:
+		_remove_tree(path)
+		if not DirAccess.dir_exists_absolute(path):
+			return true
+		OS.delay_msec(POLL_MS)
+	return false
+
+
+func _remove_tree(path: String) -> void:
+	var dir: DirAccess = DirAccess.open(path)
+	if dir == null:
+		return
+	dir.include_hidden = true
+	for folder: String in dir.get_directories():
+		if dir.is_link(folder):
+			dir.remove(folder)
+		else:
+			_remove_tree(path.path_join(folder))
+	for file: String in dir.get_files():
+		dir.remove(file)
+	DirAccess.remove_absolute(path)
