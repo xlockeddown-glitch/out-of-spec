@@ -149,7 +149,7 @@ func _build_claim(from_deeper: bool) -> void:
 			"belt_station_hint", _repair_station.bind(last))
 		var cost: Vector2i = BeltHazards.station_cost()
 		_station.hint = Shuttle.text("belt_station_hint") % [SP811.integer(cost.x), SP811.integer(cost.y)]
-		LiftBeacon.add_at(_claim, drift.holds[last] + BEACON_OFFSET)
+		LiftBeacon.add_at(_claim, drift.holds[last] + BEACON_OFFSET, GameState.is_lift_repaired(BeltDepth.ZONE, local_depth))
 	drift.hold_on(last if from_deeper else 0)
 	_show_samples()
 	_show_hazards()
@@ -270,6 +270,7 @@ func _show_hazards() -> void:
 	if _station != null:
 		_station.visible = not GameState.is_lift_repaired(BeltDepth.ZONE, local_depth)
 		_station.enabled = _station.visible
+		LiftBeacon.set_repaired(_claim.get_node_or_null("LiftBeacon") as Node3D, not _station.visible)
 
 
 func _drop_ore(index: int) -> void:
