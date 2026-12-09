@@ -7062,7 +7062,7 @@ func _apply_basalt_knock(depth: int, player_id: String) -> void:
 	basalt_knocked = ZoneDepth.with_taken(basalt_knocked, ZoneDepth.ZONE, day, ZoneDepth.basalt_knock_id(depth, who))
 	if steering != null:
 		steering.add_usage(ZoneDepth.BASALT_KNOCK_M)
-	post_phone("Loose basalt: the steering takes a knock.")
+	post_phone(ZoneDepth.basalt_knock_line(who))
 	lava_changed.emit()
 
 

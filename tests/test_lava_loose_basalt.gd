@@ -198,7 +198,7 @@ func test_steering_knock_once_per_player_per_depth_per_day() -> String:
 			problems.append("The knock was %f, wanted exactly BASALT_KNOCK_M of usage (%f)." % [absf(gs.steering.error), _knock_size(gs)])
 		if not ZoneDepth.basalt_knocked_today(gs.basalt_knocked, day, 4, HOST) or (gs.basalt_knocked[ZONE]["ids"] as Array).size() != 1:
 			problems.append("basalt_knocked does not hold exactly depth 4's id for the host.")
-		if not "Loose basalt: the steering takes a knock." in messages:
+		if not ZoneDepth.basalt_knock_line(HOST) in messages:
 			problems.append("Knock did not post phone message.")
 		# Going up to 3 and down to 4 again on the same day does not knock host again.
 		gs.steering.error = 0.0
@@ -604,7 +604,7 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 			problems.append("Host change_depth did not record the guest's knock before the sync.")
 		if not is_equal_approx(absf(host.steering.error), _knock_size(host)):
 			problems.append("Host change_depth did not knock the steering before the sync.")
-		if not "Loose basalt: the steering takes a knock." in host.phone_log:
+		if not ZoneDepth.basalt_knock_line(GUEST) in host.phone_log:
 			problems.append("Host change_depth did not post the knock line before the sync.")
 		host.basalt_cleared = ZoneDepth.with_taken(host.basalt_cleared, ZONE, day, ZoneDepth.basalt_storage_id(5))
 		FarmCommands.guest = true
@@ -616,7 +616,7 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 			problems.append("FarmSync.update did not copy basalt_knocked.")
 		if heard[0] != 1:
 			problems.append("FarmSync.update emitted lava_changed %d times, wanted 1." % heard[0])
-		var knock_line: String = "Loose basalt: the steering takes a knock."
+		var knock_line: String = ZoneDepth.basalt_knock_line(GUEST)
 		if not knock_line in guest_messages:
 			problems.append("Guest did not hear the loose basalt knock phone line.")
 		if not knock_line in guest.phone_log:
@@ -640,3 +640,46 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 	if CoopSession.PROTOCOL != 111:
 		problems.append("CoopSession.PROTOCOL is %d, expected 111." % CoopSession.PROTOCOL)
 	return "\n".join(problems)
+
+
+func test_knock_line_per_player() -> String:
+	var day: int = _day_with_fall(4, 2)
+	if day < 0:
+		return "No day with a depth-4 loose basalt fall."
+	var host_line: String = ZoneDepth.basalt_knock_line(HOST)
+	var guest_line: String = ZoneDepth.basalt_knock_line(GUEST)
+	var problems: Array[String] = []
+	if host_line == guest_line:
+		problems.append("Host and guest basalt knock lines do not differ.")
+	if not host_line.contains(HOST) or host_line.contains(GUEST):
+		problems.append("Host basalt knock line '%s' does not name only HOST." % host_line)
+	if not guest_line.contains(GUEST) or guest_line.contains(HOST):
+		problems.append("Guest basalt knock line '%s' does not name only GUEST." % guest_line)
+	var run: String = _at(float(day - 1) + 0.25, func() -> String:
+		var gs: GameStateScript = _state()
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		if gs.change_depth(4, HOST) != "":
+			problems.append("Host could not go down to depth 4.")
+		if gs.phone_log.count(host_line) != 1 or guest_line in gs.phone_log:
+			problems.append("After host knock, phone_log did not hold only the host's knock line.")
+		var before_guest: int = gs.phone_log.size()
+		_rover_at(gs, 3, ZoneDepth.descent_position(3))
+		gs.player_places[GUEST] = [ZONE, 3]
+		if gs.change_depth(4, GUEST) != "":
+			problems.append("Guest could not go down to depth 4.")
+		var guest_posted: Array = gs.phone_log.slice(before_guest)
+		if guest_posted.count(guest_line) != 1 or host_line in guest_posted:
+			problems.append("After guest knock, newly posted lines did not hold only the guest's knock line.")
+		if gs.phone_log.count(host_line) != 1 or gs.phone_log.count(guest_line) != 1:
+			problems.append("Host phone_log does not hold exactly one knock line for each player.")
+		var gs_guest: GameStateScript = _state()
+		_rover_at(gs_guest, 3, ZoneDepth.descent_position(3))
+		gs_guest.player_places[GUEST] = [ZONE, 3]
+		if gs_guest.change_depth(4, GUEST) != "":
+			problems.append("Guest alone could not go down to depth 4.")
+		if gs_guest.phone_log.count(guest_line) != 1 or host_line in gs_guest.phone_log:
+			problems.append("After guest-only knock, phone_log did not hold only the guest's knock line.")
+		gs_guest.free()
+		gs.free()
+		return "")
+	return run if run != "" else "\n".join(problems)
