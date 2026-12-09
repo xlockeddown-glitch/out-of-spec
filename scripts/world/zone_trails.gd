@@ -294,6 +294,9 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 		cells.append(find["cell"])
 	for fall: Dictionary in layout_data.get("rockfalls", []):
 		cells.append(fall["cell"])
+	for seal: Variant in layout_data.get("seals", []):  # slice 248: the open seal's standpipe and valve
+		if seal is Dictionary:
+			cells.append(seal["cell"])
 	for vent: Dictionary in ZoneHazards.vents_for(world_seed, zone, depth, day):
 		cells.append(vent["cell"])
 	if depth == 0:
