@@ -583,7 +583,13 @@ static func near_descent(at: Vector3, depth: int = 0) -> bool:
 # --- The lift -------------------------------------------------------------------
 
 ## True if `depth` has a shared tunnel lift station. The Polar Caps and Valles Marineris use hatches.
+## The outer moons have one lift (MoonDepth.LIFT_DEPTH) and the belt one tether station
+## (BeltHazards.STATION_DEPTH), the only depths GameState.repair_lift() can repair there.
 static func is_lift_depth(depth: int, zone: String) -> bool:
+	if zone == MoonDepth.ZONE:
+		return depth == MoonDepth.LIFT_DEPTH
+	if zone == BeltDepth.ZONE:
+		return depth == BeltHazards.STATION_DEPTH
 	return zone != PolarDepth.ZONE and zone != VallesDepth.ZONE and depth >= DEPTH and depth <= max_depth_of(zone) and depth % LIFT_EVERY == 0
 
 

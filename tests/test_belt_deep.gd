@@ -175,10 +175,10 @@ func test_validators_accept_depths_4_to_6_and_reject_7() -> String:
 		return "Find ids from claims 4 to 6 must be accepted."
 	if BeltDepth.taken_problem({ "day": 3, "ids": [ZoneDepth.find_id(0, 7)] }) == "":
 		return "A find from claim 7 must be refused."
-	if ZoneDepth.lifts_problem({ BELT: [3, 6] }) != "":
-		return "A lift record naming claim 6 with claim 3 repaired is valid."
+	if ZoneDepth.lifts_problem({ BELT: [3, 6] }) == "":
+		return "Claim 6 has no lift, only the tether station at claim 3."
 	if ZoneDepth.lifts_problem({ BELT: [6] }) == "":
-		return "Claim 6's lift needs claim 3's."
+		return "Claim 6 has no lift, so a lone claim 6 is refused."
 	if ZoneDepth.lifts_problem({ BELT: [3, 6, 9] }) == "":
 		return "There is no claim 9, so no lift there."
 	if ZoneDepth.lifts_problem({ BELT: [3, 7] }) == "":
