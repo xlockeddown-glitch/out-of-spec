@@ -37,31 +37,50 @@ func test_relay_arch_footprints_are_in_keep_clear() -> String:
 	return ""
 
 
-func test_no_big_scatter_prop_lands_in_arch_clutter_footprint() -> String:
-	SurfaceScatter.reset()
+func test_footprints_include_mast_and_arch() -> String:
 	var feet: Dictionary[String, Rect2] = RelayArchLandmarks.landmark_footprints()
-	var clutter_feet: Dictionary[String, Rect2] = {}
-	var clutter_cells: Dictionary[Vector2i, String] = {}
+	for key: String in ["RelayMast", "ArchHill"]:
+		if not feet.has(key):
+			return "landmark_footprints() omits %s" % key
+	for i: int in RelayArchLandmarks.CLUTTER.size():
+		if not feet.has(RelayArchLandmarks.clutter_label(i)):
+			return "landmark_footprints() omits %s" % RelayArchLandmarks.clutter_label(i)
+	return ""
+
+
+func _landmark_cells() -> Dictionary[Vector2i, String]:
+	var out: Dictionary[Vector2i, String] = {}
+	var feet: Dictionary[String, Rect2] = RelayArchLandmarks.landmark_footprints()
 	for label: String in feet:
-		if not label.begins_with("ArchClutter_"):
-			continue
-		var foot: Rect2 = feet[label]
-		clutter_feet[label] = foot
+		var foot: Rect2 = feet[label].abs()
 		var first: Vector2i = Terrain.cell_at(foot.position)
 		var last: Vector2i = Terrain.cell_at(foot.end)
 		for z: int in range(first.y, last.y + 1):
 			for x: int in range(first.x, last.x + 1):
-				clutter_cells[Vector2i(x, z)] = label
-	if clutter_feet.is_empty():
-		return "No ArchClutter footprints found"
-	for prop: Dictionary in BigScatter.props(0):
-		var at: Vector2 = prop["at"]
-		var size: Vector3 = prop["size"]
-		var prop_rect := Rect2(at - Vector2(size.x, size.z) * 0.5, Vector2(size.x, size.z))
-		for label: String in clutter_feet:
-			if clutter_feet[label].has_point(at) or clutter_feet[label].intersects(prop_rect):
-				return "BigScatter prop %s at %s overlaps %s" % [prop["kind"], at, label]
-		for cell: Vector2i in prop["cells"]:
-			if clutter_cells.has(cell):
-				return "BigScatter prop %s cell %s overlaps %s" % [prop["kind"], cell, clutter_cells[cell]]
+				out[Vector2i(x, z)] = label
+	return out
+
+
+func test_drive_keep_clear_has_landmarks() -> String:
+	SurfaceScatter.reset()
+	var shared: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(0, true)
+	for cell: Vector2i in _landmark_cells():
+		if not shared.has(cell):
+			return "shared_keep_clear(0, true) omits %s" % cell
+	return ""
+
+
+func test_no_scatter_prop_lands_on_relay_arch_landmarks() -> String:
+	var cells: Dictionary[Vector2i, String] = _landmark_cells()
+	for world_seed: int in [0, 7, 99, 424242]:
+		SurfaceScatter.reset()
+		for prop: Dictionary in BigScatter.props(world_seed):
+			for cell: Vector2i in prop["cells"]:
+				if cells.has(cell):
+					return "BigScatter prop %s cell %s overlaps %s (seed %d)" % [prop["kind"], cell, cells[cell], world_seed]
+		SurfaceScatter.reset()
+		for prop: Dictionary in SurfaceScatter.props(world_seed):
+			for cell: Vector2i in prop["cells"]:
+				if cells.has(cell):
+					return "Small scatter cell %s overlaps %s (seed %d)" % [cell, cells[cell], world_seed]
 	return ""
