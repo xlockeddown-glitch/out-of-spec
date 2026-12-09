@@ -71,7 +71,7 @@ func _block_cells(count: int) -> Array[Vector2i]:
 	for x: int in range(-60, 60):
 		for z: int in range(-60, 60):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) == "" and not ReferenceBlock.at(SEED, cell).is_empty():
+			if Terrain.dig_problem(cell, none, SEED, {}) == "" and not ReferenceBlock.at(SEED, cell).is_empty():
 				out.append(cell)
 				if out.size() >= count:
 					return out

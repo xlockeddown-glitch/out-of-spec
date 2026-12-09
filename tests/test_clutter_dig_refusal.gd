@@ -192,5 +192,26 @@ func test_a_farms_own_stones_are_the_ones_checked() -> String:
 	return result
 
 
+## A farm that is not the autoload places stone against its own seed for boulders.
+func test_place_stone_uses_farms_own_seed_for_boulders() -> String:
+	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	gs.stone = 1
+	var saved_seed: int = GameState.world_seed
+	GameState.world_seed = SEED + 1
+	var none: Dictionary[Vector2i, int] = {}
+	var result: String = "No seed-specific boulder cell to test"
+	for cell: Vector2i in _clear_footprint():
+		if SurfaceScatter.ground_edit_problem(cell, none, none, SEED + 1) == BOULDER_TEXT:
+			continue
+		var got: String = gs.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.CHANNEL)
+		result = "" if got == BOULDER_TEXT else "Stone on a boulder cell for the farm's own seed returned '%s'" % got
+		break
+	GameState.world_seed = saved_seed
+	gs.free()
+	return result
+
+
 func test_protocol_pin() -> String:
 	return "" if CoopSession.PROTOCOL == 110 else "PROTOCOL is %d" % CoopSession.PROTOCOL
