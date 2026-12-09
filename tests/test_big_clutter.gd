@@ -93,10 +93,6 @@ func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
 		return "No big prop uses the newly eligible ground"
 	var scatter := BigScatter.new()
 	scatter.build(world_seed)
-	var saved_seed: int = GameState.world_seed
-	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
-	GameState.world_seed = world_seed
-	GameState.stone_pieces = {}
 	var edits: Dictionary[Vector2i, int] = {}
 	var result: String = ""
 	var checked_dig: bool = false
@@ -105,7 +101,7 @@ func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
 		var pose := Transform3D(Basis.IDENTITY, Vector3(centre.x, Terrain.height(centre, edits), centre.y))
 		if scatter.big_props_at(cell).is_empty():
 			result = "Big prop missing from the footprint index at %s" % cell
-		elif Terrain.can_dig(cell) and Terrain.dig_problem(cell, edits) != "A boulder is in the way.":
+		elif Terrain.can_dig(cell) and Terrain.dig_problem(cell, edits, world_seed, {}) != "A boulder is in the way.":
 			result = "Digging was not refused by the big prop at %s" % cell
 		elif SurfaceScatter.nudge_saved_pose(pose, world_seed, edits, edits) == pose:
 			result = "Saved pose stayed on the big prop at %s" % cell
@@ -114,8 +110,6 @@ func test_big_prop_on_plant_steep_ground_is_indexed() -> String:
 		checked_dig = checked_dig or Terrain.can_dig(cell)
 	if result.is_empty() and not checked_dig:
 		result = "No diggable cell under a big prop on the newly eligible ground"
-	GameState.world_seed = saved_seed
-	GameState.stone_pieces = saved_stone
 	scatter.free()
 	return result
 

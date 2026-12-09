@@ -243,11 +243,11 @@ func test_branch_roads_refuse_digging_and_stone() -> String:
 		cells.append(Terrain.cell_at((points[points.size() - 2] as Vector2).lerp(points.back(), 0.5)))
 		for cell: Vector2i in cells:
 			var refusal: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "This ground can't be dug."
-			if Terrain.dig_problem(cell, none) != refusal:
-				return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none)]
+			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) != refusal:
+				return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none, GameState.world_seed, {})]
 			var no_pieces: Dictionary[Vector2i, int] = {}
 			var no_rovers: Array[Transform3D] = []
-			var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none)
+			var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none, GameState.world_seed)
 			var no_stone: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "Nothing can be built on this ground."
 			if stone != no_stone:
 				return "%s: a wall on its road says '%s'" % [zone, stone]

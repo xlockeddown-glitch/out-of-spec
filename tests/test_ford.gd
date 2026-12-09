@@ -241,20 +241,20 @@ func test_a_rover_in_deep_water_is_put_out_of_it() -> String:
 
 
 func test_the_water_can_not_be_dug_in_or_beside() -> String:
-	var why: String = Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_AT), _none)
-	if why != "Too near the water to dig." or Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_DEEP_AT), _none) != why:
+	var why: String = Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_AT), _none, GameState.world_seed, {})
+	if why != "Too near the water to dig." or Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_DEEP_AT), _none, GameState.world_seed, {}) != why:
 		return "Digging the water says \"%s\"." % why
 	for at: Vector2 in _ellipse_points():
-		if Terrain.wash_out(at) < 1.0 and Terrain.dig_problem(Terrain.cell_at(at), _none) == "":
+		if Terrain.wash_out(at) < 1.0 and Terrain.dig_problem(Terrain.cell_at(at), _none, GameState.world_seed, {}) == "":
 			return "Digging at %s must be refused." % at
-		if Terrain.wash_out(at) < 0.9 and Terrain.dig_problem(Terrain.cell_at(at), _none) != why:
+		if Terrain.wash_out(at) < 0.9 and Terrain.dig_problem(Terrain.cell_at(at), _none, GameState.world_seed, {}) != why:
 			return "Digging the water at %s must say why." % at
 	var beside: Vector2i = Terrain.cell_at(Terrain.WASH_AT + Vector2(Terrain.WASH_RADII.x + 0.5, 0.0))
-	if Terrain.dig_problem(beside, _none) != why:
+	if Terrain.dig_problem(beside, _none, GameState.world_seed, {}) != why:
 		return "The cell beside the water must be refused."
 	var far: Vector2i = Terrain.cell_at(Terrain.WASH_AT - Vector2(0.0, Terrain.WASH_RADII.y + 5.0))
-	if Terrain.dig_problem(far, _none) != "":
-		return "Digging far from the water says \"%s\"." % Terrain.dig_problem(far, _none)
+	if Terrain.dig_problem(far, _none, GameState.world_seed, {}) != "":
+		return "Digging far from the water says \"%s\"." % Terrain.dig_problem(far, _none, GameState.world_seed, {})
 	return ""
 
 

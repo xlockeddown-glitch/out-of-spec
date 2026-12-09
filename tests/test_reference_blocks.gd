@@ -20,7 +20,7 @@ func _cells(seed_value: int) -> Dictionary:
 	for x: int in range(-40, 40):
 		for z: int in range(-40, 40):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none) == "":
+			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) == "":
 				out["block" if not ReferenceBlock.at(seed_value, cell).is_empty() else "plain"].append(cell)
 	return out
 

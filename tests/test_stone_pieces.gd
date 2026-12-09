@@ -23,7 +23,7 @@ func _cells(count: int) -> Array[Vector2i]:
 	for x: int in range(-20, 20, 4):
 		for z: int in range(-20, 20, 4):
 			var cell := Vector2i(x, z)
-			if found.size() < count and StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug) == "":
+			if found.size() < count and StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed) == "":
 				found.append(cell)
 	return found
 
@@ -112,7 +112,7 @@ func test_a_piece_is_refused_without_stone_or_where_it_cannot_stand() -> String:
 		problems.append("A refusal changed the stock or the pieces.")
 	# What must stay clear: the relay and the spawn.
 	for place: Vector2 in [Terrain.RELAY, Vector2.ZERO]:
-		if StonePieces.problem(Terrain.cell_at(place), StonePieces.PAD, _no_pieces, _none, _no_dug) == "":
+		if StonePieces.problem(Terrain.cell_at(place), StonePieces.PAD, _no_pieces, _none, _no_dug, GameState.world_seed) == "":
 			problems.append("A piece was allowed at %s" % [place])
 	gs.free()
 	return "\n".join(problems)
@@ -144,7 +144,7 @@ func test_a_wall_needs_room_and_never_traps_a_rover() -> String:
 	var rovers: Array[Transform3D] = [_pose(cell)]
 	var walls: Dictionary[Vector2i, int] = {}
 	for i: int in around.size():
-		var problem: String = StonePieces.problem(around[i], StonePieces.WALL, walls, rovers, _no_dug)
+		var problem: String = StonePieces.problem(around[i], StonePieces.WALL, walls, rovers, _no_dug, GameState.world_seed)
 		var last: bool = i == around.size() - 1
 		if last and not problem.begins_with("That would trap"):
 			problems.append("The wall that shut the rover in was allowed: '%s'" % problem)
@@ -293,6 +293,6 @@ func test_a_save_with_a_piece_where_a_rock_now_stands_loads() -> String:
 			return "The save with a wall at %s is refused." % cell
 		var none: Dictionary[Vector2i, int] = {}
 		var rovers: Array[Transform3D] = []
-		if StonePieces.problem(cell, StonePieces.WALL, none, rovers, _no_dug) == "":
+		if StonePieces.problem(cell, StonePieces.WALL, none, rovers, _no_dug, GameState.world_seed) == "":
 			return "A wall is built in the rock at %s." % cell
 	return ""

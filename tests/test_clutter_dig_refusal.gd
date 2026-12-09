@@ -17,7 +17,7 @@ func test_big_prop_refusal_follows_visibility() -> String:
 	var saved_seed: int = GameState.world_seed
 	GameState.dug = gs.dug
 	GameState.stone_pieces = gs.stone_pieces
-	var footprint: Array[Vector2i] = _clear_footprint(gs)
+	var footprint: Array[Vector2i] = _clear_footprint()
 	GameState.world_seed = SEED
 	var scatter := SurfaceScatter.new()
 	tree.root.add_child(scatter)
@@ -34,17 +34,32 @@ func test_big_prop_refusal_follows_visibility() -> String:
 	return result
 
 
-func _clear_footprint(gs: Node) -> Array[Vector2i]:
+## A big prop footprint where nothing but the prop itself would refuse a dig or stone.
+func _clear_footprint() -> Array[Vector2i]:
+	var lanes: Dictionary = BigScatter.lane_cells()
 	for prop: Dictionary in BigScatter.props(SEED):
 		var cells: Array[Vector2i] = prop["cells"]
 		var clear: bool = true
 		for cell: Vector2i in cells:
-			if gs.dig_problem(cell) != "" or StonePieces.problem(cell, StonePieces.CHANNEL, gs.stone_pieces, [], gs.dug) != "":
+			if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell) or BiomeMarkers.is_blocked_cell(cell) 					or BiomeData.is_road_cell(cell) or Terrain.is_near_water(cell) or cell in lanes:
 				clear = false
 				break
 		if clear:
 			return cells
 	return []
+
+
+func _own_stones_problem(gs: Node, footprint: Array[Vector2i]) -> String:
+	var pit: Vector2i = footprint[0]
+	var other: Vector2i = footprint[1]
+	GameState.stone_pieces[pit] = StonePieces.CHANNEL
+	if gs.dig_problem(other) != BOULDER_TEXT or gs.dig_problem(pit) != BOULDER_TEXT:
+		return "A stone only the autoload has changed another farm's answer"
+	GameState.stone_pieces.clear()
+	gs.stone_pieces[pit] = StonePieces.CHANNEL
+	if gs.dig_problem(pit) != gs.STONE_IN_THE_WAY or gs.dig_problem(other) != "":
+		return "The farm's own stone was not the one checked: %s" % gs.dig_problem(other)
+	return ""
 
 
 func _visibility_problem(gs: Node, scatter: SurfaceScatter, footprint: Array[Vector2i]) -> String:
@@ -120,8 +135,6 @@ func test_refusal_needs_no_scene_node() -> String:
 	tree.root.add_child(scatter)
 	scatter.free()
 	var none: Dictionary[Vector2i, int] = {}
-	var old: int = GameState.world_seed
-	GameState.world_seed = SEED
 	var result: String = ""
 	var footprint: Array[Vector2i] = []
 	for prop: Dictionary in BigScatter.props(SEED):
@@ -129,18 +142,17 @@ func test_refusal_needs_no_scene_node() -> String:
 		break
 	if footprint.size() < 2:
 		result = "No big prop footprint to test"
-	elif SurfaceScatter.ground_edit_problem(footprint[1], none, none) != BOULDER_TEXT:
+	elif SurfaceScatter.ground_edit_problem(footprint[1], none, none, SEED) != BOULDER_TEXT:
 		result = "A freed scatter stopped refusing under a visible prop"
 	else:
 		var dug: Dictionary[Vector2i, int] = {footprint[0]: 1}
 		var pieces: Dictionary[Vector2i, int] = {footprint[0]: StonePieces.CHANNEL}
-		if SurfaceScatter.ground_edit_problem(footprint[1], dug, none) != "" or SurfaceScatter.ground_edit_problem(footprint[1], none, pieces) != "":
+		if SurfaceScatter.ground_edit_problem(footprint[1], dug, none, SEED) != "" or SurfaceScatter.ground_edit_problem(footprint[1], none, pieces, SEED) != "":
 			result = "A hidden prop still refuses"
 	for cell: Vector2i in BigScatter.lane_cells():
-		if SurfaceScatter.ground_edit_problem(cell, none, none) != LANE_TEXT:
+		if SurfaceScatter.ground_edit_problem(cell, none, none, SEED) != LANE_TEXT:
 			result = "A lane cell stopped refusing without a scene"
 		break
-	GameState.world_seed = old
 	return result
 
 
@@ -149,8 +161,6 @@ func test_stone_refuses_on_a_lane_cell() -> String:
 	gs.build_registry()
 	gs.set_world_seed(SEED)
 	gs.stone = 1
-	var saved_seed: int = GameState.world_seed
-	GameState.world_seed = SEED
 	var result: String = "No clear marked lane cell to test"
 	for cell: Vector2i in BigScatter.lane_cells():
 		if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell) or BiomeMarkers.is_blocked_cell(cell) or BiomeData.is_road_cell(cell):
@@ -159,7 +169,25 @@ func test_stone_refuses_on_a_lane_cell() -> String:
 		if gs.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.CHANNEL) != LANE_TEXT:
 			result = "Stone on a lane cell was not refused"
 		break
+	gs.free()
+	return result
+
+
+## A farm that is not the autoload is checked against its own seed and stones.
+func test_a_farms_own_stones_are_the_ones_checked() -> String:
+	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	var saved_stone: Dictionary[Vector2i, int] = GameState.stone_pieces
+	var saved_seed: int = GameState.world_seed
+	GameState.world_seed = SEED + 1
+	GameState.stone_pieces = {}
+	var footprint: Array[Vector2i] = _clear_footprint()
+	var result: String = "No clear big prop footprint to test"
+	if footprint.size() >= 2:
+		result = _own_stones_problem(gs, footprint)
 	GameState.world_seed = saved_seed
+	GameState.stone_pieces = saved_stone
 	gs.free()
 	return result
 

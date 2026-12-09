@@ -148,13 +148,13 @@ func test_nothing_under_or_beside_a_rock_is_dug() -> String:
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		var dug: Dictionary[Vector2i, int] = {}
 		for corner: Vector2 in _footprint(Vector2(rock), half + Vector2.ONE * 0.4):
-			if Terrain.dig_problem(Terrain.cell_at(corner), _none) == "":
+			if Terrain.dig_problem(Terrain.cell_at(corner), _none, GameState.world_seed, {}) == "":
 				return "The ground at %s beside a rock can be dug." % corner
 		# All around dug as it may be, it still stands on undug ground.
 		for x: int in range(-4, 5):
 			for z: int in range(-4, 5):
 				var cell: Vector2i = Terrain.cell_at(Vector2(rock)) + Vector2i(x, z)
-				if Terrain.dig_problem(cell, _none) == "":
+				if Terrain.dig_problem(cell, _none, GameState.world_seed, {}) == "":
 					dug[cell] = 1
 		if dug.is_empty():
 			return "The ground around a rock can be dug."

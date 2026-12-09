@@ -130,7 +130,7 @@ func _block_cell(gs: Node) -> Vector2i:
 	for x: int in range(-40, 40):
 		for z: int in range(-40, 40):
 			var cell := Vector2i(x, z)
-			if Terrain.dig_problem(cell, none) == "" and not ReferenceBlock.at(gs.world_seed, cell).is_empty():
+			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) == "" and not ReferenceBlock.at(gs.world_seed, cell).is_empty():
 				return cell
 	return Vector2i.ZERO
 

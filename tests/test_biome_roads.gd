@@ -228,10 +228,10 @@ func test_a_road_cell_cannot_be_dug_or_built_on_but_old_digging_loads() -> Strin
 			tried += 1
 			if not BiomeData.is_road_cell(cell):
 				return "%s: the cell %s under the road is not a road cell" % [id, cell]
-			var why: String = Terrain.dig_problem(cell, none)
+			var why: String = Terrain.dig_problem(cell, none, GameState.world_seed, {})
 			if why != BiomeData.ROAD_TEXT:
 				return "%s: digging the road cell %s said '%s'" % [id, cell, why]
-			var stone: String = StonePieces.problem(cell, StonePieces.WALL, pieces, no_rovers, none)
+			var stone: String = StonePieces.problem(cell, StonePieces.WALL, pieces, no_rovers, none, GameState.world_seed)
 			if stone != BiomeData.ROAD_TEXT:
 				return "%s: a wall on the road cell %s said '%s'" % [id, cell, stone]
 			if Terrain.dug_problem({cell: 1}) != "":
@@ -239,8 +239,8 @@ func test_a_road_cell_cannot_be_dug_or_built_on_but_old_digging_loads() -> Strin
 			if StonePieces.pieces_problem({cell: StonePieces.WALL}) != "":
 				return "%s: an old piece on the road is refused on load" % id
 			# A pocket's cell can still be dug, as under a pad.
-			if Terrain.dig_problem(cell, none, true) != "":
-				return "%s: a pocket on the road can not be dug: %s" % [id, Terrain.dig_problem(cell, none, true)]
+			if Terrain.dig_problem(cell, none, GameState.world_seed, {}, true) != "":
+				return "%s: a pocket on the road can not be dug: %s" % [id, Terrain.dig_problem(cell, none, GameState.world_seed, {}, true)]
 	return "" if tried > 20 else "Only %d road cells could be tried" % tried
 
 
