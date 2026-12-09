@@ -441,7 +441,7 @@
         { "id": "at_lift", "text": "Read the soil probe at that lift.",
           "check": "probe_read", "zone": "ice_caves", "depth": 3, "at_lift": true }
       ],
-      "rewards": { "xp_calibration": 150, "phone": "npcs/odalys/quests/cold_calibration_done" }
+      "rewards": { "xp_calibration": 400, "phone": "npcs/odalys/quests/cold_calibration_done" }
     },
     {
       "id": "window_dressing", "kind": "lab", "giver": "vance", "title": "Window Dressing", "scope": "farm", "zone": "phobos",
@@ -453,7 +453,7 @@
         { "id": "calibrate", "text": "Calibrate a gauge out in a zone before the next Phobos shuttle window.",
           "check": "field_calibrated", "before_window": "phobos" }
       ],
-      "rewards": { "lab_xp": 300, "phone": "npcs/vance/quests/window_dressing_done" }
+      "rewards": { "lab_xp": 200, "phone": "npcs/vance/quests/window_dressing_done" }
     },
     {
       "id": "test_pod", "kind": "story", "giver": "kestrel", "title": "The Test Pod", "scope": "farm", "zone": "ice_caves",
