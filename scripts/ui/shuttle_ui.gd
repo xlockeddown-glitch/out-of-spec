@@ -286,18 +286,12 @@ func _refresh_expedition(people: int) -> void:
 	_exp_book.disabled = String(view["problem"]) != ""
 
 
-## Redraws the long-haul section: shown only while the destination is playable (ZoneData.is_playable).
+## Redraws the long-haul section (both hauls have hub scenes, so it is always shown).
 func _refresh_haul(place: String, people: int) -> void:
 	var row: HaulRow = _haul_rows[place]
 	for child: Node in row.lines.get_children():
 		row.lines.remove_child(child)
 		child.queue_free()
-	var shown_section: bool = ZoneData.is_playable(StringName(place))
-	row.title.visible = shown_section
-	row.lines.visible = shown_section
-	row.book.visible = shown_section
-	if not shown_section:
-		return
 	var view: Dictionary = haul_view(place, GameClock.elapsed_days, maxi(people, 1))
 	var shown: Array[String] = []
 	shown.assign(view["lines"])

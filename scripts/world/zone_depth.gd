@@ -879,6 +879,10 @@ static func basalt_knock_id(depth: int, player_id: String) -> String:
 	return "d%d_%s" % [depth, player_id]
 
 
+static func basalt_knock_line(player_id: String) -> String:
+	return "Loose basalt: %s's steering takes a knock." % player_id
+
+
 static func basalt_knocked_today(knocked: Dictionary, day: int, depth: int, player_id: String) -> bool:
 	return basalt_knock_id(depth, player_id) in taken_today(knocked, ZONE, day)
 

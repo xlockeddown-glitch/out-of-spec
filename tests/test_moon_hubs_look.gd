@@ -109,10 +109,10 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var p_static: int = _count_type(phobos, "StaticBody3D")
 	var p_area: int = _count_type(phobos, "Area3D")
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
-	if p_static != 8:
-		problem = "PhobosHub StaticBody3D count changed: expected 8, got %d." % p_static
-	elif p_area != 4:
-		problem = "PhobosHub Area3D count changed: expected 4, got %d." % p_area
+	if p_static != 9:
+		problem = "PhobosHub StaticBody3D count changed: expected 9, got %d." % p_static
+	elif p_area != 5:
+		problem = "PhobosHub Area3D count changed: expected 5, got %d." % p_area
 	elif p_lights > 2:
 		problem = "PhobosHub added too many lights: %d (max 2)." % p_lights
 	elif phobos._spots() != {
@@ -120,6 +120,7 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Board": Vector3(-3.0, 0.0, -8.6),
 		"HookSign": Vector3(9.5, 0.0, -8.6),
 		"Hatch": Vector3(14.0, 0.0, -2.0),
+		"Desk": Vector3(5.0, 0.0, -4.5),
 	}:
 		problem = "PhobosHub _spots() changed."
 	_drop(phobos)
