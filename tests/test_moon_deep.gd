@@ -224,12 +224,12 @@ func test_the_repair_flag_round_trips_and_the_validator_checks_it() -> String:
 				problem = "A save with no repair flag must load with the lift broken."
 		if problem == "":
 			var clock: Dictionary = { "elapsed_days": GameClock.elapsed_days }
-			for good: Array in [[3], [3, 6]]:
+			for good: Array in [[3]]:
 				saved["lifts_repaired"] = { MOON: good }
 				if SaveGame.data_problem({ "farm": saved, "clock": clock }) != "":
 					problem = "A save with the moon lift %s must be valid." % str(good)
 					break
-			for bad: Array in [[4], [6], [3, 3], [7], ["3"]]:
+			for bad: Array in [[4], [6], [3, 6], [3, 3], [7], ["3"]]:
 				saved["lifts_repaired"] = { MOON: bad }
 				if SaveGame.data_problem({ "farm": saved, "clock": clock }) == "":
 					problem = "The save validator must reject the moon lifts %s." % str(bad)

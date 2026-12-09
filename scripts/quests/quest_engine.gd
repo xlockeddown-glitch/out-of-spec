@@ -1360,7 +1360,7 @@ static func _names_repairable_lift(entry: Dictionary) -> bool:
 
 
 ## Whether GameState.repair_lift() can repair a lift at `depth` of `zone` (the
-## belt's is its tether station). Not every depth ZoneDepth.is_lift_depth() allows.
+## belt's is its tether station). Matches ZoneDepth.is_lift_depth() (slice 253).
 static func has_repairable_lift(zone: String, depth: int) -> bool:
 	if zone == MoonDepth.ZONE:
 		return depth == MoonDepth.LIFT_DEPTH

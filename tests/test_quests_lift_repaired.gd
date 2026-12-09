@@ -239,11 +239,10 @@ func test_a_float_depth_as_json_loads_it_is_accepted_and_holds_once_repaired() -
 		return "" if QuestEngine.check_value(gs, step, []) == 1 else "Did not hold once repaired.", [])
 
 
-## DOCUMENTS current behaviour only; a design decision is pending, so do not read
-## this as the wanted rule. ZoneDepth.is_lift_depth() allows depths that
-## GameState.repair_lift() cannot repair: depth 6 of the outer moons and of the
-## asteroid belt. It allows no Olympus depth (the caves stop at depth 2).
-func test_documents_lift_depths_that_cannot_be_repaired() -> String:
+## ZoneDepth.is_lift_depth() allows only lifts GameState.repair_lift() can repair
+## (slice 253: depth 6 of the outer moons and the belt is no lift). It allows no
+## Olympus depth (the caves stop at depth 2).
+func test_every_lift_depth_can_be_repaired() -> String:
 	var gaps: Array = []
 	for zone: StringName in ZoneData.ids():
 		for depth: int in range(1, ZoneDepth.max_depth_of(str(zone)) + 1):
@@ -251,9 +250,8 @@ func test_documents_lift_depths_that_cannot_be_repaired() -> String:
 				gaps.append("%s:%d" % [zone, depth])
 			if str(zone) == OlympusDepth.ZONE and ZoneDepth.is_lift_depth(depth, str(zone)):
 				return "Olympus depth %d is now a lift depth." % depth
-	gaps.sort()
-	if gaps != ["%s:6" % BeltDepth.ZONE, "%s:6" % MoonDepth.ZONE]:
-		return "The unrepairable lift depths changed: %s" % [gaps]
+	if not gaps.is_empty():
+		return "Lift depths that cannot be repaired: %s" % [gaps]
 	return _run(func(gs: GameStateScript) -> String:
 		for zone: String in [MoonDepth.ZONE, BeltDepth.ZONE]:
 			if _repair(gs, zone, 6) == "":
