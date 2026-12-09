@@ -147,6 +147,48 @@ func test_pieces_have_no_collision() -> String:
 	return "" if found + shapes == 0 else "The edges have %d bodies and %d shapes." % [found, shapes]
 
 
+## Slice 251: the slide adds switchbacks; a piece is lost only where a slid one took its room, and each added piece is clear.
+func test_bend_slide_only_adds() -> String:
+	var lines: Array[Array] = BiomeData.road_lines()
+	for world_seed: int in SEEDS:
+		var before: Array[Dictionary] = RoadEdges.pieces(world_seed, false)
+		var after: Array[Dictionary] = RoadEdges.pieces(world_seed)
+		var added: Array[Dictionary] = []
+		for entry: Dictionary in after:
+			if not before.any(func(old: Dictionary) -> bool: return _same_piece(old, entry)):
+				added.append(entry)
+		for old: Dictionary in before:
+			if after.any(func(entry: Dictionary) -> bool: return _same_piece(old, entry)):
+				continue
+			# A piece may only be lost where the slid switchback took its room: an endcap of the same bend
+			# stands about 3.5 m along the road and 3.7 to 4.7 m aside, so within 6 m of the slid piece.
+			if not added.any(func(entry: Dictionary) -> bool: return entry["kind"] == RoadEdges.Kind.SWITCHBACK and (entry["at"] as Vector2).distance_to(old["at"]) <= 6.0):
+				return "Seed %d: the piece at %s was lost when the slide was added." % [world_seed, old["at"]]
+		for i: int in added.size():
+			var slid: Dictionary = added[i]
+			var at: Vector2 = slid["at"]
+			if slid["kind"] != RoadEdges.Kind.SWITCHBACK or slid["why"] != "bend":
+				return "Seed %d: the slide added a piece that is not a bend switchback." % world_seed
+			var gap: float = RoadEdges.lane_gap(slid["kind"], at, slid["yaw"])
+			if gap < RoadEdges.LANE_HALF_M:
+				return "Seed %d: the slid piece at %s is %.2f m from a road." % [world_seed, at, gap]
+			for j: int in after.size():
+				if not _same_piece(after[j], slid) and (after[j]["at"] as Vector2).distance_to(at) < RoadEdges.PIECE_APART_M:
+					return "Seed %d: the slid piece at %s is too near the piece at %s." % [world_seed, at, after[j]["at"]]
+			var line: Array = lines[slid["road"]]
+			var near_bend: bool = false
+			for bend: Vector2 in RoadEdges.bends(line):
+				if (slid["on"] as Vector2).distance_to(bend) <= RoadEdges.BEND_SLIDE_M[-1] + 0.001:
+					near_bend = true
+			if not near_bend or _off_line(slid["on"], line) > 0.001:
+				return "Seed %d: the slid piece at %s was not laid from the road within %.1f m of a bend." % [world_seed, at, RoadEdges.BEND_SLIDE_M[-1]]
+	return ""
+
+
+func _same_piece(a: Dictionary, b: Dictionary) -> bool:
+	return a["kind"] == b["kind"] and a["at"] == b["at"] and a["road"] == b["road"] and a["yaw"] == b["yaw"]
+
+
 func test_pieces_stand_at_bends_and_slopes_only() -> String:
 	var lines: Array[Array] = BiomeData.road_lines()
 	var corner_count: int = 0
@@ -157,11 +199,14 @@ func test_pieces_stand_at_bends_and_slopes_only() -> String:
 	for world_seed: int in SEEDS:
 		var list: Array[Dictionary] = RoadEdges.pieces(world_seed)
 		var at_bends: int = 0
-		for line: Array in lines:
-			for bend: Vector2 in RoadEdges.bends(line):
+		for road: int in lines.size():
+			for bend: Vector2 in RoadEdges.bends(lines[road]):
 				if list.any(func(e: Dictionary) -> bool: return e["why"] == "bend" and (e["at"] as Vector2).distance_to(bend) <= 6.0):
 					at_bends += 1
-		if at_bends < corner_count - 1:
+				# Slice 251: the switchback itself, of this road, stands within 6 m.
+				if not list.any(func(e: Dictionary) -> bool: return e["road"] == road and e["why"] == "bend" and e["kind"] == RoadEdges.Kind.SWITCHBACK and (e["at"] as Vector2).distance_to(bend) <= 6.0):
+					return "Seed %d: the bend at %s has no switchback within 6 m." % [world_seed, bend]
+		if at_bends < corner_count:
 			return "Seed %d: only %d of %d bends are dressed." % [world_seed, at_bends, corner_count]
 		var on_slopes: int = 0
 		for entry: Dictionary in list:

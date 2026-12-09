@@ -3887,6 +3887,11 @@ Ryan approved the six recommended answers on 2026-12-04.
 - Registered `&"check_rover_battery"` in `FarmCommands.ACTIONS`, `CoopWalkers.ON_FOOT`, and `CoopWalkers.WHILE_RIDING` (following `read_probe`). No UI trigger in this slice (tracked in `test_farm_commands.gd` `NO_SCREEN_YET` as a follow-up); `test_rover_battery.gd` excludes `&"check_rover_battery"` from the battery-mutator guard.
 - `CoopSession.PROTOCOL` stays 111: commands travel by name (`ACTIONS` is alphabetical and earlier slices inserted commands mid-array without a bump). The UI slice that adds a caller must decide on a bump and remove the `NO_SCREEN_YET` entry.
 
+## Slice 251: bend switchback
+
+- A bend whose switchback is blocked on both sides (road 5, near (65.5, 16.5)) now slides the piece along the road legs (`RoadEdges.BEND_SLIDE_M`, 1.5 then 3.0 m, back then onward, outer then inner side), placed before that bend's own endcaps. A last-pass slide was tried and failed: the bend's own endcaps then leave no room. Only bends that were blocked change; a neighbouring endcap may be lost where the slid piece takes its room (tested). Same `_try` clearance rules.
+- `test_pieces_stand_at_bends_and_slopes_only` requires a switchback of the same road within 6 m of every bend (strict, every seed); `test_bend_slide_only_adds` checks pieces are lost only next to a slid switchback, and the slid piece's clearance and road line.
+- `CoopSession.PROTOCOL` stays 111: visual only.
 ## 2026-12-09 Slice 261: The Station's Last Log
 
 - Built the Phobos story quest `stations_last_log` (Odalys, kind story, scope farm, zone phobos) that the slice 172 audit ("Phobos content check") listed as never built. Offered once a player has reached Phobos (`reached_phobos`); one step `read`, counter `read_station_log` with `ever` true. Pays 1 quest point and 150 lab XP. Odalys's offer and done lines are in `data/dialogue_dispatches.json`.

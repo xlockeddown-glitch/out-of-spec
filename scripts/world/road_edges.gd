@@ -33,6 +33,8 @@ const EDGE_VOXEL_M: float = 0.07
 const LANE_HALF_M: float = 3.0
 ## How far from the road line a piece's middle is tried, nearest first.
 const SIDE_M: Array[float] = [3.7, 4.2, 4.7]
+## How far along the road a bend's switchback slides when both sides of the bend are blocked.
+const BEND_SLIDE_M: Array[float] = [1.5, 3.0]
 ## A waypoint turning this much is a bend.
 const BEND_DEG: float = 10.0
 ## How far before and after a bend its endcaps stand.
@@ -61,13 +63,15 @@ static func piece_reach_m() -> float:
 
 ## Every piece for a seed as {kind, at (x, z), yaw, foot (Rect2), why ("bend" or "slope"),
 ## road (index in BiomeData.road_lines()), on (the road line point it was laid from), along}.
-static func pieces(world_seed: int) -> Array[Dictionary]:
+## `slide` false skips the sliding of a blocked bend's switchback, for tests that compare
+## against the layout without it.
+static func pieces(world_seed: int, slide: bool = true) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var taken: Array[Rect2] = _taken(world_seed)
 	var lines: Array[Array] = BiomeData.road_lines()
 	# Bends first, so a slope never takes a bend's place.
 	for i: int in lines.size():
-		_bends(out, i, lines[i], world_seed, taken)
+		_bends(out, i, lines[i], world_seed, taken, slide)
 	for i: int in lines.size():
 		_slopes(out, i, lines[i], world_seed, taken)
 	return out
@@ -97,7 +101,8 @@ static func _turn(line: Array, i: int) -> float:
 	return ((line[i] as Vector2) - (line[i - 1] as Vector2)).angle_to((line[i + 1] as Vector2) - (line[i] as Vector2))
 
 
-static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: int, taken: Array[Rect2]) -> void:
+static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: int, taken: Array[Rect2],
+		slide: bool) -> void:
 	for i: int in range(1, line.size() - 1):
 		var turn: float = _turn(line, i)
 		if absf(turn) < deg_to_rad(BEND_DEG):
@@ -110,7 +115,9 @@ static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: i
 		var along: Vector2 = (into + onward).normalized()
 		# The outer side first; the inner side where a landmark or another road has it.
 		if not _try(out, Kind.SWITCHBACK, "bend", road, line[i], middle, along, taken):
-			_try(out, Kind.SWITCHBACK, "bend", road, line[i], -middle, along, taken)
+			if not _try(out, Kind.SWITCHBACK, "bend", road, line[i], -middle, along, taken):
+				if slide:
+					_slide_switchback(out, road, line, i, side, taken)
 		var flank: float = BEND_FLANK_M + _jitter(world_seed, line[i])
 		# A flank never passes the neighbouring waypoint of a short leg.
 		var before: float = minf(flank, (line[i] as Vector2).distance_to(line[i - 1]))
@@ -120,6 +127,27 @@ static func _bends(out: Array[Dictionary], road: int, line: Array, world_seed: i
 			var out_way: Vector2 = (leg[1] as Vector2).orthogonal() * -side
 			if not _try(out, Kind.ENDCAP, "bend", road, on_line, out_way, leg[1], taken):
 				_try(out, Kind.ENDCAP, "bend", road, on_line, -out_way, leg[1], taken)
+
+
+## A bend blocked on both sides (placed before the bend's own endcaps, so they take what it leaves): the switchback slides along the road, nearest first, back along
+## the incoming leg then onward along the outgoing one, outer side then inner. It stays on a leg
+## so the piece is still laid from a point on the road line, within the 6 m bend tolerance.
+static func _slide_switchback(out: Array[Dictionary], road: int, line: Array, i: int, side: float,
+		taken: Array[Rect2]) -> void:
+	var at: Vector2 = line[i]
+	var into: Vector2 = (at - (line[i - 1] as Vector2)).normalized()
+	var onward: Vector2 = ((line[i + 1] as Vector2) - at).normalized()
+	for slide: float in BEND_SLIDE_M:
+		for leg: Array in [[-into * slide, into, at.distance_to(line[i - 1])], [onward * slide, onward, at.distance_to(line[i + 1])]]:
+			# Strictly short of the leg's far waypoint, which may be a bend itself.
+			if slide >= (leg[2] as float):
+				continue
+			var on_line: Vector2 = at + (leg[0] as Vector2)
+			var out_way: Vector2 = (leg[1] as Vector2).orthogonal() * -side
+			if _try(out, Kind.SWITCHBACK, "bend", road, on_line, out_way, leg[1], taken):
+				return
+			if _try(out, Kind.SWITCHBACK, "bend", road, on_line, -out_way, leg[1], taken):
+				return
 
 
 static func _slopes(out: Array[Dictionary], road: int, line: Array, world_seed: int, taken: Array[Rect2]) -> void:
