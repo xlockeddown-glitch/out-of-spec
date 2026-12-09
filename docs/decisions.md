@@ -3889,6 +3889,6 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 ## Slice 251: bend switchback
 
-- A bend whose switchback is blocked on both sides (road 5, near (65.5, 16.5)) now slides the piece along the road legs (`RoadEdges.BEND_SLIDE_M`, 1.5 then 3.0 m, back then onward, outer then inner side). Every clearance rule is unchanged, and bends that already had a piece do not move.
-- `test_pieces_stand_at_bends_and_slopes_only` now requires a switchback within 6 m of every bend (strict, no one-bend allowance).
+- A bend whose switchback is blocked on both sides (road 5, near (65.5, 16.5)) now slides the piece along the road legs (`RoadEdges.BEND_SLIDE_M`, 1.5 then 3.0 m, back then onward, outer then inner side), placed before that bend's own endcaps. A last-pass slide was tried and failed: the bend's own endcaps then leave no room. Only bends that were blocked change; a neighbouring endcap may be lost where the slid piece takes its room (tested). Same `_try` clearance rules.
+- `test_pieces_stand_at_bends_and_slopes_only` requires a switchback of the same road within 6 m of every bend (strict, every seed); `test_bend_slide_only_adds` checks pieces are lost only next to a slid switchback, and the slid piece's clearance and road line.
 - `CoopSession.PROTOCOL` stays 111: visual only.
