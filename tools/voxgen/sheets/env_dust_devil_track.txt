@@ -1,0 +1,17 @@
+env_dust_devil_track (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: D2 = #DE9674, D1 = #C26B4A, P2 = #8E3522, K1 = #3E2723, S = #1D222B
+
+Z = 0 (ground surface layer — bright dust swath with dark sinuous vortex scour)
+Y=11  .. .. .. .. .. .. .. D1 D2 D2 D1 .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. D1 D2 D2 D2 D2 D2 D2 D1 .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. D1 D2 D2 P2 K1 K1 P2 D2 D2 D1 .. .. .. .. .. .. .. D1 D1 ..
+Y=08  .. .. .. D1 D2 P2 K1 S  S  S  S  K1 D2 D2 D1 .. .. .. .. D1 D2 D2 D2 ..
+Y=07  .. .. D1 D2 P2 K1 S  K1 K1 K1 K1 S  K1 P2 D2 D1 D2 D2 D1 D2 D2 P2 D2 D2
+Y=06  .. D1 D2 D2 K1 S  K1 D2 P2 P2 D2 K1 S  K1 D2 D2 D2 D2 D2 P2 P2 K1 S  S
+Y=05  D2 D2 K1 K1 S  K1 P2 D2 D2 D2 D2 P2 K1 S  K1 P2 P2 D2 D2 K1 S  S  K1 K1
+Y=04  K1 K1 S  S  K1 D2 D2 D1 D2 D2 D1 D2 P2 K1 S  K1 K1 K1 K1 S  K1 K1 P2 D2
+Y=03  S  S  K1 P2 D2 D2 D1 .. .. .. .. D1 D2 D2 K1 S  S  S  S  K1 P2 P2 D1 ..
+Y=02  D2 P2 P2 D2 D1 .. .. .. .. .. .. .. D1 D2 P2 P2 K1 K1 K1 D2 D2 D1 .. ..
+Y=01  .. D1 D2 D1 .. .. .. .. .. .. .. .. .. D1 D2 D2 D2 D2 D2 D1 .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. D1 D2 D2 D2 D1 .. .. .. .. ..

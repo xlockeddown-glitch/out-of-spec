@@ -1,0 +1,136 @@
+env_ice_cliff_chunk (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: I1 = #E6F0F4, I2 = #B6CEDB, T1 = #D4B48C, D1 = #A86443, R1 = #8E3522, R2 = #6E2617, S = #1D222B
+
+Z = 0 (ground layer — talus apron, connected front rubble piles, calved ice base, cliff toe)
+Y=09  .. .. .. .. R2 R2 R1 R1 R1 R1 R2 R2 .. .. .. ..   <- Rounded rear regolith skirt (+Y)
+Y=08  .. .. R2 R1 R1 R1 D1 D1 R1 R1 R1 R1 R2 R2 .. ..
+Y=07  .. R2 R1 D1 D1 T1 D1 D1 D1 T1 D1 R1 R1 R2 R2 ..
+Y=06  .. R1 D1 D1 T1 T1 D1 D1 D1 T1 T1 D1 R1 R2 R2 ..
+Y=05  R2 R1 D1 T1 T1 T1 D1 D1 D1 T1 T1 D1 D1 R1 R2 ..   <- Left flank scree lug at X=00
+Y=04  R2 R2 D1 T1 T1 D1 S  D1 D1 T1 T1 D1 D1 R1 R2 R2   <- Shadow crack base (S at X=06) + right scree lug (X=15)
+Y=03  .. R2 D1 D1 D1 S  S  D1 D1 D1 D1 D1 R1 R1 R2 R2   <- Scarp toe with recessed shadow pocket
+Y=02  .. R1 R1 R2 D1 D1 S  D1 D1 R2 R1 R1 R2 R2 .. ..   <- Continuous talus apron linking front rubble
+Y=01  .. .. R1 R1 R2 .. .. .. .. R2 I2 I2 R1 .. .. ..   <- Front-left rubble mound + front-right calved ice scree
+Y=00  .. .. R2 R1 .. .. .. .. .. .. R2 R1 .. .. .. ..   <- Leading 2-wide rubble toes (-Y)
+Z = 1 (upper base rubble, calved ice chunk, and dusty scarp foot)
+Y=09  .. .. .. .. .. R2 R1 R1 R1 R1 R2 .. .. .. .. ..
+Y=08  .. .. .. R2 R1 R1 D1 D1 D1 R1 R1 R1 R2 .. .. ..
+Y=07  .. .. R1 D1 T1 T1 D1 D1 T1 T1 T1 D1 R1 R2 .. ..
+Y=06  .. R2 D1 T1 T1 T1 D1 D1 T1 T1 T1 D1 D1 R1 R2 ..
+Y=05  .. R1 D1 T1 T1 T1 D1 D1 T1 T1 T1 T1 D1 R1 R2 ..
+Y=04  .. R2 D1 T1 T1 D1 S  D1 T1 T1 T1 T1 D1 R1 R2 ..
+Y=03  .. .. D1 T1 D1 S  S  D1 D1 T1 T1 D1 D1 R2 .. ..   <- Dusty lower cliff toe with shadow cleft
+Y=02  .. .. R1 R2 .. .. .. .. .. .. I2 R1 R2 .. .. ..   <- Rubble shoulders joined to scarp base
+Y=01  .. .. R1 R2 .. .. .. .. .. .. I2 I1 .. .. .. ..   <- 2-tall terracotta chunk (left) + calved ice block (right)
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (lower tan dirty ice band T1 + recessed cleavage crack and under-shelf shadow)
+Y=09  .. .. .. .. .. .. R2 R1 R1 R2 .. .. .. .. .. ..
+Y=08  .. .. .. .. R2 R1 D1 D1 D1 R1 R1 R2 .. .. .. ..
+Y=07  .. .. R2 D1 T1 T1 T1 D1 T1 T1 T1 T1 D1 R2 .. ..
+Y=06  .. R2 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 R1 .. ..
+Y=05  .. T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 R2 ..
+Y=04  .. T1 T1 T1 T1 T1 S  T1 T1 T1 T1 T1 T1 T1 R2 ..   <- Vertical frost cleavage crack (S at X=06)
+Y=03  .. .. T1 T1 T1 D1 .. I2 T1 S  S  T1 T1 .. .. ..   <- Exposed tan ice band + shadow under Z=3 shelf
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (lower clean white ice band #1 bottom half + protruding front ice shelf)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. R2 R1 D1 D1 D1 R1 R1 R2 .. .. .. ..
+Y=07  .. .. R2 D1 I2 I1 I1 I2 I1 I1 I1 I2 D1 R2 .. ..
+Y=06  .. I2 I1 I1 I1 I1 I2 I1 I1 I1 I1 I1 I2 D1 .. ..
+Y=05  .. I2 I1 I1 I1 I1 I2 I1 I1 I1 I1 I1 I1 I2 .. ..
+Y=04  .. I2 I1 I1 I1 I2 S  I2 I1 I1 I1 I1 I1 I2 .. ..   <- Clean ice wraps flanks; crack S at X=06
+Y=03  .. .. I2 I1 I1 I2 .. I2 I1 I1 I1 I1 I2 .. .. ..   <- Main bright white ice face split by crack
+Y=02  .. .. .. .. .. .. .. .. I2 I1 I1 I2 .. .. .. ..   <- 4-wide protruding clean ice shelf
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (lower clean white ice band #1 upper half, dipping slightly to tan on left edge)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. R2 R1 D1 D1 D1 R1 R1 R2 .. .. .. ..
+Y=07  .. .. R2 D1 T1 I2 I1 I1 I1 I1 I1 I2 D1 R2 .. ..
+Y=06  .. .. T1 T1 I1 I1 I2 I1 I1 I1 I1 I1 I2 D1 .. ..
+Y=05  .. .. T1 I1 I1 I1 I2 I1 I1 I1 I1 I1 I1 I2 .. ..
+Y=04  .. .. T1 I1 I1 I2 S  I2 I1 I1 I1 I1 I1 I2 .. ..
+Y=03  .. .. T1 I1 I1 I2 .. I2 I1 I1 I1 I1 I2 .. .. ..   <- Top edge of lower clean ice band
+Y=02  .. .. .. .. .. .. .. .. I1 I1 I1 I2 .. .. .. ..   <- Upper half of 2-tall protruding ice shelf
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (compacted dust stratum #1 — eroded 1 voxel inward; right buttress caps out)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. R2 R1 D1 D1 R1 R1 R2 .. .. .. ..
+Y=07  .. .. .. R2 D1 D1 D1 D1 D1 D1 D1 D1 R1 .. .. ..
+Y=06  .. .. D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 R2 .. ..
+Y=05  .. .. D1 D1 D1 D1 S  D1 D1 D1 D1 D1 D1 R1 .. ..   <- Cleavage crack steps inward to Y=05
+Y=04  .. .. D1 D1 D1 D1 .. D1 S  D1 D1 D1 D1 R2 .. ..   <- Eroded dust band + under-overhang shadow (S at X=08)
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 6 (upper tan dirty ice band #2 — 1-voxel overhang over recessed dust layer)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. R2 R1 D1 D1 R1 R1 R2 .. .. .. ..
+Y=07  .. .. .. R2 T1 T1 T1 D1 T1 T1 T1 T1 R2 .. .. ..
+Y=06  .. .. T1 T1 T1 T1 T1 T1 T1 T1 T1 T1 D1 .. .. ..
+Y=05  .. .. T1 T1 T1 T1 S  T1 T1 T1 T1 T1 T1 .. .. ..
+Y=04  .. .. T1 T1 T1 T1 .. T1 T1 T1 T1 T1 T1 .. .. ..
+Y=03  .. .. T1 T1 T1 .. .. I2 T1 T1 T1 T1 .. .. .. ..   <- Overhanging tan ice ledges on both lobes
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 7 (upper clean white ice band #2 bottom half; left terrace steps back)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. R2 R1 D1 R1 R2 .. .. .. .. ..
+Y=07  .. .. .. .. D1 I2 I1 I1 I1 I1 I1 D1 .. .. .. ..
+Y=06  .. .. I2 I1 I1 I1 I2 I1 I1 I1 I1 I2 D1 .. .. ..
+Y=05  .. .. I2 I1 I1 I1 S  I1 I1 I1 I1 I1 I2 .. .. ..
+Y=04  .. .. I2 I1 I1 I2 .. I2 I1 I1 I1 I1 I2 .. .. ..   <- Left terrace clean ice face
+Y=03  .. .. .. .. .. .. .. I2 I1 I1 I1 I2 .. .. .. ..   <- Main bluff upper white ice face
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 8 (upper white ice top half on main bluff + dusty terracotta cap on left terrace)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. R2 R1 R1 R1 R2 .. .. .. .. ..
+Y=07  .. .. .. .. .. D1 I2 I1 I1 I1 T1 D1 .. .. .. ..
+Y=06  .. .. .. R2 R1 D1 I2 I1 I1 I1 I1 T1 .. .. .. ..   <- Left terrace capped in regolith (X=03..05)
+Y=05  .. .. .. R1 R1 D1 S  I1 I1 I1 I1 T1 .. .. .. ..   <- Top of vertical shadow crack at X=06
+Y=04  .. .. .. D1 D1 D1 .. I2 I1 I1 I1 T1 .. .. .. ..   <- Left terrace dusty lip + main bluff ice
+Y=03  .. .. .. .. .. .. .. .. I1 I1 I2 .. .. .. .. ..   <- 3-wide upper white ice prow
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 9 (upper compacted dust stratum #2 with tan dirty ice seam, main bluff only)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. R2 R1 R1 R1 R2 .. .. .. .. ..
+Y=07  .. .. .. .. .. .. D1 D1 D1 D1 D1 R2 .. .. .. ..
+Y=06  .. .. .. .. .. .. D1 D1 T1 T1 D1 D1 .. .. .. ..
+Y=05  .. .. .. .. .. .. D1 D1 T1 T1 D1 D1 .. .. .. ..
+Y=04  .. .. .. .. .. .. .. D1 T1 T1 D1 .. .. .. .. ..   <- Upper dust stratum + dirty ice pocket
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 10 (Martian terracotta overburden cap on main bluff)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. R2 R1 R1 R2 .. .. .. .. ..
+Y=07  .. .. .. .. .. .. R2 R1 R1 R1 R1 R2 .. .. .. ..
+Y=06  .. .. .. .. .. .. R1 R1 R1 R1 R1 R2 .. .. .. ..
+Y=05  .. .. .. .. .. .. R2 R1 R1 R1 R1 R2 .. .. .. ..
+Y=04  .. .. .. .. .. .. .. R2 R1 R1 D1 .. .. .. .. ..   <- Weathered scarp lip crust
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 11 (stepped terracotta overburden crown)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. R2 R1 R1 R2 .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. R1 R1 R1 R2 .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. R2 R1 R2 .. .. .. .. .. ..   <- Top regolith crown (1.2 m)
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
