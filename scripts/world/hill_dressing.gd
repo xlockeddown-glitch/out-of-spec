@@ -199,7 +199,8 @@ func _refresh_variants() -> void:
 		if path != "":
 			var variant: String = EnvScatter.variant_path(path, season, drift)
 			# Always set, so spring goes back to the base model after winter.
-			multi.mesh = _mesh_of(variant)
+			var variant_mesh: Mesh = _mesh_of(variant)
+			multi.mesh = variant_mesh if variant_mesh != null else _mesh_of(path)
 
 
 ## Half a rock's size along x and z.
