@@ -13,7 +13,7 @@ const _TURN_STEPS: int = 64
 const _SCALES: Array[int] = [13, 15, 16, 18, 20] # [PLACEHOLDER] 0.8125..1.25.
 
 ## Deterministic salts (200+, disjoint from SurfaceScatter and BigScatter).
-const SALT_STORM: int = 201
+# 201 is reserved: Weather.SALT_STORM.
 const SALT_PERM_ROLL: int = 210
 const SALT_PERM_MODEL: int = 211
 const SALT_PERM_YAW: int = 212
@@ -30,8 +30,6 @@ const SALT_DRIFT_ROLL: int = 230
 const SALT_DRIFT_YAW: int = 231
 const SALT_DRIFT_SCALE: int = 232
 
-## Dust-storm stand-in: ~1 day in 6 [PLACEHOLDER].
-const STORM_MOD: int = 6
 ## Dust drift lingers on the storm day and the two days after [PLACEHOLDER].
 const DRIFT_WINDOW_DAYS: int = 3
 
@@ -196,11 +194,9 @@ static func season_for_day(day: int) -> StringName:
 	return SEASONS[index]
 
 
-## Deterministic dust-storm stand-in for `world_seed` on 1-based `day` (~1 day in 6).
+## Deterministic dust storm for `world_seed` on 1-based `day`; delegates to Weather.
 static func storm_on(world_seed: int, day: int) -> bool:
-	if day < 1:
-		return false
-	return (SurfaceScatter.cell_hash(world_seed, day, 0, SALT_STORM) % STORM_MOD) == 0
+	return Weather.storm_on(world_seed, day)
 
 
 ## True when a storm happened on `day`, `day - 1`, or `day - 2`.
