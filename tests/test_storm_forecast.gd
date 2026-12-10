@@ -90,11 +90,27 @@ func test_beacons_identical_across_storm_days() -> String:
 	return ""
 
 
+func test_announce_once_per_day_and_rearms() -> String:
+	var yes: int = _find_day(true)
+	if yes < 1:
+		return "No forecast day found."
+	var hour: float = StormForecast.FORECAST_HOUR + 1.0
+	if StormForecast.announce_line(SEED, yes, hour, -1).is_empty():
+		return "First evening check should announce."
+	if not StormForecast.announce_line(SEED, yes, hour, yes).is_empty():
+		return "Same day must not announce twice."
+	if StormForecast.announce_line(SEED, yes, hour, yes - 1).is_empty():
+		return "A new day must re-arm the announcement."
+	return ""
+
+
 func test_beacons_avoid_permanent_props() -> String:
+	var checked: int = 0
 	for world_seed: int in range(1, 9):
 		var days: Array[int] = _storm_days_for(world_seed, 1)
 		if days.is_empty():
 			continue
+		checked += 1
 		var perm_cells: Dictionary[Vector2i, bool] = {}
 		for perm: Dictionary in EnvScatter.permanent_props(world_seed):
 			perm_cells[Terrain.cell_at(perm["at"])] = true
@@ -102,18 +118,24 @@ func test_beacons_avoid_permanent_props() -> String:
 			var cell: Vector2i = Terrain.cell_at(prop["at"])
 			if perm_cells.has(cell):
 				return "Seed %d: beacon at %s shares a cell with a permanent prop." % [world_seed, str(cell)]
+	if checked < 4:
+		return "Only %d seeds had a storm day; the test would pass vacuously." % checked
 	return ""
 
 
 func test_seasonal_props_avoid_beacons() -> String:
+	var checked: int = 0
 	for world_seed: int in range(1, 9):
 		for day: int in _storm_days_for(world_seed, 1):
+			checked += 1
 			var beacon_cells: Dictionary[Vector2i, bool] = {}
 			for beacon: Dictionary in EnvScatter.storm_props(world_seed, day):
 				beacon_cells[Terrain.cell_at(beacon["at"])] = true
 			for prop: Dictionary in EnvScatter.seasonal_props(world_seed, day):
 				if beacon_cells.has(Terrain.cell_at(prop["at"])):
 					return "Seed %d day %d: a seasonal prop shares a beacon cell." % [world_seed, day]
+	if checked < 4:
+		return "Only %d storm days checked; the test would pass vacuously." % checked
 	return ""
 
 

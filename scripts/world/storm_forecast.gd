@@ -12,3 +12,10 @@ static func forecast_line(world_seed: int, day: int, hour: float) -> String:
 	if hour < FORECAST_HOUR or not Weather.forecast(world_seed, day):
 		return ""
 	return LINE
+
+
+## Line to push now, or "" when `day` was already announced (`last_day`) or there is no forecast.
+static func announce_line(world_seed: int, day: int, hour: float, last_day: int) -> String:
+	if day == last_day:
+		return ""
+	return forecast_line(world_seed, day, hour)

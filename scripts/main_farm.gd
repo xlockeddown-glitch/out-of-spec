@@ -454,9 +454,7 @@ func _update_verb_prompt() -> void:
 func _announce_forecast() -> void:
 	var day: int = GameClock.get_day_index()
 	var world_seed: int = GameState.world_seed
-	if day == _forecast_day:
-		return
-	var line: String = StormForecast.forecast_line(world_seed, day, GameClock.get_hour())
+	var line: String = StormForecast.announce_line(world_seed, day, GameClock.get_hour(), _forecast_day)
 	if line.is_empty():
 		return
 	_forecast_day = day
