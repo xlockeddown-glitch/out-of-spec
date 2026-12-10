@@ -3900,3 +3900,9 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `GameState.read_station_log(player_id := "") -> String` refuses (returns a reason) unless `place_of(who) == Shuttle.PHOBOS` (the check `catch_stray` uses), otherwise counts `read_station_log` for the reader (no XP) and returns "". Registered in `FarmCommands.ACTIONS` and `ON_A_MOON`, and in `CoopWalkers.ON_FOOT` (not `WHILE_RIDING`, as `catch_stray` is in neither walker list). `CoopSession.PROTOCOL` stays 111 (commands travel by name).
 - Window Dressing, the Phobos lab quest, was already built by slice 218; it is not part of this slice. No doc pins a quest count in README or docs, so none changed.
 - Tests: `tests/test_phobos_last_log.gd`. The hub pins in `test_moon_hubs_look.gd` and `test_moon_hubs_look2.gd` now count the desk (9 solid bodies, 5 areas, 14 collision shapes, one more spot).
+
+## Slice 271: battery check UI
+
+- The farm now asks for `check_rover_battery`: new input action `check_battery`, key M (menu-only on the pad: "CHECK ROVER BATTERY (FM-3)" in the actions menu, LB + RB), listed in the controls guide under SHOPPING. It works on foot and riding (handled before the on-foot refusal). `main_farm.gd` `_check_battery()` awaits `FarmCommands.request(&"check_rover_battery")` and pushes `BATTERY: <reading>` or `BATTERY: <refusal reason>` to the phone log.
+- `&"check_rover_battery"` is removed from `NO_SCREEN_YET` (now empty). No new co-op message: `CoopSession.PROTOCOL` stays 111.
+- Tests added in `test_fm3_battery_check.gd`: `battery_check` count survives a save round trip; a NAN or INF charge still reads finite volts.

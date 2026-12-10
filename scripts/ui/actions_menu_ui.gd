@@ -21,6 +21,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"check_block", "label": "CHECK WITH A BLOCK" },
 	{ "action": &"block_stack", "label": "BUILD A BLOCK STACK" },
 	{ "action": &"survey", "label": "SURVEY" },
+	{ "action": &"check_battery", "label": "CHECK ROVER BATTERY (FM-3)" },
 	{ "action": &"sell_lin", "label": "SELL TO LIN (at Bram's bay)" },
 	{ "action": &"wheel_service", "label": "WHEEL SERVICE (at Bram's bay)" },
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },

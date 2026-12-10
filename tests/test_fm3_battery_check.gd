@@ -219,3 +219,38 @@ func test_guest_command_path_via_farm_commands_execute() -> String:
 	gs.free()
 	commands.free()
 	return problem
+
+
+func test_battery_check_count_survives_save_round_trip() -> String:
+	var gs: GameStateScript = _state()
+	_give_fm3(gs, 0.0)
+	gs.rover_battery[gs.ROVER] = 0.6
+	if bool(gs.check_rover_battery().get("refused", true)) or bool(gs.check_rover_battery().get("refused", true)):
+		return "Precondition: both checks must be allowed."
+	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	var loaded: GameStateScript = _state()
+	var problem: String = loaded.farm_from_dict(data)
+	if problem != "":
+		return "Load refused: %s" % problem
+	var before: Variant = (gs.action_counts.get(gs.local_player_id, {}) as Dictionary).get(gs.BATTERY_CHECK_COUNT)
+	var after: Variant = (loaded.action_counts.get(loaded.local_player_id, {}) as Dictionary).get(loaded.BATTERY_CHECK_COUNT)
+	if before == null or after == null or var_to_str(before) != var_to_str(after):
+		return "battery_check count must survive save and load, had %s got %s." % [before, after]
+	return ""
+
+
+func test_non_finite_charge_still_reads_finite_volts() -> String:
+	for bad: float in [NAN, INF, -INF]:
+		var gs: GameStateScript = _state()
+		_give_fm3(gs, 0.0)
+		gs.rover_battery[gs.ROVER] = bad
+		var got: Dictionary = gs.check_rover_battery()
+		if bool(got.get("refused", true)):
+			return "A check with charge %s must not be refused, got %s." % [str(bad), got]
+		var volts: float = float(got.get("volts", NAN))
+		var phone: float = float(got.get("phone_volts", NAN))
+		if not is_finite(volts) or not is_finite(phone):
+			return "Charge %s gave non-finite volts %s / phone %s." % [str(bad), volts, phone]
+		if str(got.get("text", "")).contains("nan") or str(got.get("text", "")).contains("inf"):
+			return "Charge %s gave text '%s'." % [str(bad), got.get("text", "")]
+	return ""

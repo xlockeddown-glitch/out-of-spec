@@ -1114,6 +1114,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"survey") and not _weigh_animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_weigh_animal(_weigh_animal_in_reach())
+	elif event.is_action_pressed(&"check_battery"):
+		# On foot or riding: the host answers from the FM-3 (slice 271).
+		get_viewport().set_input_as_handled()
+		_check_battery()
 	elif CoopWalkers.away_from_own_rover():
 		if (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
 				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
@@ -1983,6 +1987,22 @@ func _read_probe(text: String) -> void:
 	var refused: Variant = await FarmCommands.request(&"read_probe")
 	if is_inside_tree() and refused is String and refused != "":
 		_hud.push_log(refused)
+
+
+## Checks the rover battery with the FM-3 (FarmCommands check_rover_battery) and
+## puts the reading, or why not, in the phone log. Works on foot and riding.
+func _check_battery() -> void:
+	var answer: Variant = await FarmCommands.request(&"check_rover_battery")
+	if not is_inside_tree():
+		return
+	if answer is Dictionary:
+		var result: Dictionary = answer
+		if bool(result.get("refused", false)):
+			_hud.push_log("BATTERY: " + str(result.get("reason", "Cannot check the battery.")))
+		else:
+			_hud.push_log("BATTERY: " + str(result.get("text", "")))
+	elif answer is String and answer != "":
+		_hud.push_log(answer)
 
 
 ## Interact at the farm notice board: the host takes any starter job offered (a

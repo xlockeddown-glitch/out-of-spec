@@ -72,6 +72,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | [ / ] | Lower / raise the irrigation set point of the planting under the rover; with nothing planted, the starting offset of new plantings |
 | G / H | Dig / fill the ground in front of the stopped rover, off the level farm (also in the tunnels) |
 | B / N | Build or take up a stone piece in front of the stopped rover / next piece kind |
+| M | Check the rover battery with the FM-3 field meter (needs the FM-3 in service; the pad uses the actions menu) |
 | V | Ore survey from the stopped rover: bearing to the nearest ore pocket |
 | Q | Check the stopped rover's steering encoder (or the dish, at the relay) against a block |
 | J | Wring a stack of gauge blocks to a named length from the stopped rover (Wring the Blocks; needs two blocks; Esc skips) |

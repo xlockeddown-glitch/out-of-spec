@@ -132,6 +132,10 @@ sell_lin={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":76)]
 }
+check_battery={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":77)]
+}
 wheel_service={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":89)]

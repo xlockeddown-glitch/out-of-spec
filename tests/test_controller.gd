@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
 const MENU_ONLY: Array[StringName] = [
-	&"place_stone", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service",
+	&"place_stone", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery",
 	&"open_robots", &"open_quests", &"open_skills", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 
@@ -35,7 +35,7 @@ func _kinds(action: StringName) -> Dictionary:
 
 func test_every_action_the_scripts_read_exists_with_a_key() -> String:
 	var reads := RegEx.create_from_string("(?:is_action_(?:just_)?(?:pressed|released)|get_axis)\\(&\"(\\w+)\"(?:, &\"(\\w+)\")?")
-	var named := RegEx.create_from_string("&\"(rover_(?:forward|reverse|steer_left|steer_right|till|zero_steering|dig|lights|fill)|buy_[1-9]|open_(?:pause|quests|skills|coop|robots)|setpoint_(?:down|up)|interact|swap_scene|get_out_in|place_stone|stone_kind|check_block|block_stack|survey|cycle_seed|sell_lin|wheel_service)\"")
+	var named := RegEx.create_from_string("&\"(rover_(?:forward|reverse|steer_left|steer_right|till|zero_steering|dig|lights|fill)|buy_[1-9]|open_(?:pause|quests|skills|coop|robots)|setpoint_(?:down|up)|interact|swap_scene|get_out_in|place_stone|stone_kind|check_block|block_stack|survey|cycle_seed|sell_lin|wheel_service|check_battery)\"")
 	var wanted: Dictionary = {}
 	for path: String in _scripts():
 		var text: String = FileAccess.get_file_as_string(path)
@@ -110,7 +110,7 @@ func test_the_pad_layout_is_what_the_table_says() -> String:
 
 func test_the_actions_keep_the_old_keys() -> String:
 	var keys: Dictionary = { &"get_out_in": KEY_F, &"place_stone": KEY_B, &"stone_kind": KEY_N, &"check_block": KEY_Q,
-		&"block_stack": KEY_J, &"survey": KEY_V, &"cycle_seed": KEY_C, &"sell_lin": KEY_L, &"wheel_service": KEY_Y,
+		&"block_stack": KEY_J, &"survey": KEY_V, &"cycle_seed": KEY_C, &"sell_lin": KEY_L, &"wheel_service": KEY_Y, &"check_battery": KEY_M,
 		&"open_robots": KEY_T, &"setpoint_down": KEY_BRACKETLEFT, &"setpoint_up": KEY_BRACKETRIGHT,
 		&"open_quests": KEY_O, &"open_skills": KEY_K, &"inventory": KEY_I, &"open_picker": KEY_P, &"open_coop": KEY_F7, &"open_pause": KEY_ESCAPE,
 		&"interact": KEY_E, &"swap_scene": KEY_TAB, &"rover_forward": KEY_W, &"rover_reverse": KEY_S,
