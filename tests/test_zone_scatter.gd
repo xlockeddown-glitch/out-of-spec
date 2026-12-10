@@ -294,7 +294,7 @@ func test_only_these_zones_and_generic_roll() -> String:
 	for prop: Dictionary in list:
 		if keep.has(prop["cell"]):
 			return "The generic roll ignored keep_clear"
-		if not StringName(prop["kind"]) in [&"service_crate", &"cable", &"regolith_pile", &"env_old_lander_debris", &"env_survey_stake_flag"]:
+		if not StringName(prop["kind"]) in [&"service_crate", &"cable", &"regolith_pile"] and not ZoneEnvDressing.extra("phobos").has(StringName(prop["kind"])):
 			return "The generic roll used %s for Phobos" % prop["kind"]
 	return ""
 

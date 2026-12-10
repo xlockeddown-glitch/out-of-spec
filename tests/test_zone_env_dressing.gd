@@ -24,15 +24,28 @@ func _env(list: Array[Dictionary]) -> Array[Dictionary]:
 
 
 func test_every_env_kind_has_a_model_and_recipe() -> String:
+	var used: Dictionary = {}
 	for zone: String in ZoneEnvDressing.WEIGHTS:
 		for kind: StringName in ZoneEnvDressing.extra(zone):
-			if not ZoneScatter.RECIPES.has(kind):
-				return "%s has no recipe" % kind
-			if not kind in EnvScatter.ALLOWED_MODELS:
-				return "%s is not an env model" % kind
-			var recipe: Array = ZoneScatter.RECIPES[kind]
-			if recipe.size() < 4 or not ResourceLoader.exists(recipe[3]):
-				return "%s has no model file" % kind
+			used[kind] = true
+			if not ZoneEnvDressing.KINDS.has(kind):
+				return "%s is weighted but not in KINDS" % kind
+	for kind: StringName in ZoneEnvDressing.KINDS:
+		if not used.has(kind):
+			return "%s is in KINDS but no zone uses it" % kind
+		if not ZoneScatter.RECIPES.has(kind):
+			return "%s has no recipe" % kind
+		if not kind in EnvScatter.ALLOWED_MODELS:
+			return "%s is not an env model" % kind
+		var recipe: Array = ZoneScatter.RECIPES[kind]
+		if recipe.size() < 4 or not ResourceLoader.exists(recipe[3]):
+			return "%s has no model file" % kind
+		ZoneScatter.reset()
+		if ZoneScatter._model_mesh(kind, recipe[3]) == null:
+			return "%s model did not load" % kind
+	ZoneScatter.reset()
+	if not ZoneScatter._model_meshes.is_empty():
+		return "reset left cached models"
 	return ""
 
 
@@ -43,7 +56,7 @@ func test_each_zone_only_gets_its_allowed_models() -> String:
 		for seed_value: int in SEEDS:
 			for depth: int in [0, 2, 3]:
 				for prop: Dictionary in _env(ZoneScatter.zone_props(zone, depth, seed_value, 0)):
-					if not allowed.has(prop["kind"]):
+					if not allowed.has(StringName(prop["kind"])):
 						return "%s got %s" % [zone, prop["kind"]]
 					seen[zone] = true
 	for zone: String in ZONES:
@@ -78,18 +91,27 @@ func test_zone_themes() -> String:
 
 func test_deterministic() -> String:
 	for zone: String in ZONES:
-		var a: Array[Dictionary] = ZoneScatter.zone_props(zone, 0, 99, 0)
-		var b: Array[Dictionary] = ZoneScatter.zone_props(zone, 0, 99, 0)
-		if ZoneScatter.signature(a) != ZoneScatter.signature(b):
-			return "%s hub differs between two rolls" % zone
+		for seed_value: int in SEEDS:
+			for depth: int in [0, 2]:
+				var a: Array[Dictionary] = ZoneScatter.zone_props(zone, depth, seed_value, 0)
+				ZoneScatter.reset() # A guest rebuilds the weight table from nothing.
+				var b: Array[Dictionary] = ZoneScatter.zone_props(zone, depth, seed_value, 0)
+				if ZoneScatter.signature(a) != ZoneScatter.signature(b):
+					return "%s depth %d seed %d differs between two rolls" % [zone, depth, seed_value]
 	return ""
 
 
 func test_off_keep_clear_cells() -> String:
 	for zone: String in ZONES:
 		for seed_value: int in SEEDS:
-			var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(zone, 0, {}, seed_value, 0)
-			for prop: Dictionary in _env(ZoneScatter.zone_props(zone, 0, seed_value, 0)):
-				if keep.has(prop["cell"]):
-					return "%s %s sits on keep-clear cell %s" % [zone, prop["kind"], prop["cell"]]
+			for depth: int in [0, 2, 3]:
+				var data: Dictionary = {}
+				if depth > 0:
+					data = ZoneScatter._plain_layout(zone, depth, seed_value, 0)
+					if data.is_empty():
+						continue
+				var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(zone, depth, data, seed_value, int(data.get("day", 0)))
+				for prop: Dictionary in _env(ZoneScatter.zone_props(zone, depth, seed_value, 0, data)):
+					if keep.has(prop["cell"]):
+						return "%s depth %d %s sits on keep-clear cell %s" % [zone, depth, prop["kind"], prop["cell"]]
 	return ""
