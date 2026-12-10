@@ -328,11 +328,11 @@ static func add_walkway(parent: Node3D, at: Vector3, rot_y_deg: float, index: in
 	var bounds := AABB()
 	var found := false
 	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if instance.mesh != null and instance.mesh.get_aabb().size.x > 0.0:
+		if instance.mesh != null and instance.mesh.get_aabb().size.x > 0.0 and instance.mesh.get_aabb().size.y > 0.0 and instance.mesh.get_aabb().size.z > 0.0:
 			bounds = instance.mesh.get_aabb()
 			found = true
 			break
-	if not found:
+	if not found or not (model is Node3D):
 		model.free()
 		return null
 	var fit: Vector3 = WALKWAY_SIZE_M / bounds.size
