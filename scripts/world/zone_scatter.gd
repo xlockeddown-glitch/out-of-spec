@@ -157,6 +157,17 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"env_greenhouse_moss_patch": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_greenhouse_moss_patch"], Color(0.30, 0.46, 0.28), "res://assets/voxels/env_greenhouse_moss_patch.glb"],
 	&"env_old_lander_debris": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_old_lander_debris"], Color(0.50, 0.50, 0.48), "res://assets/voxels/env_old_lander_debris.glb"],
 	&"env_survey_stake_flag": [Shape.CYLINDER, ZoneEnvDressing.KINDS[&"env_survey_stake_flag"], Color(0.80, 0.50, 0.20), "res://assets/voxels/env_survey_stake_flag.glb"],
+	# Slice 282: the slice 281 zone models.
+	&"zone_aquifer_mineral_crust": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_aquifer_mineral_crust"], Color(0.80, 0.82, 0.76), "res://assets/voxels/zone_aquifer_mineral_crust.glb"],
+	&"zone_basalt_pillar_stub": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_basalt_pillar_stub"], Color(0.22, 0.22, 0.25), "res://assets/voxels/zone_basalt_pillar_stub.glb"],
+	&"zone_cave_drip_pool": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_cave_drip_pool"], Color(0.55, 0.75, 0.88), "res://assets/voxels/zone_cave_drip_pool.glb"],
+	&"zone_lava_glass_shard": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_lava_glass_shard"], Color(0.16, 0.19, 0.24), "res://assets/voxels/zone_lava_glass_shard.glb"],
+	&"zone_moon_regolith_boulder": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_moon_regolith_boulder"], Color(0.50, 0.48, 0.46), "res://assets/voxels/zone_moon_regolith_boulder.glb"],
+	&"zone_olympus_lava_bomb": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_olympus_lava_bomb"], Color(0.30, 0.20, 0.17), "res://assets/voxels/zone_olympus_lava_bomb.glb"],
+	&"zone_phobos_grooved_rock": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_phobos_grooved_rock"], Color(0.45, 0.42, 0.40), "res://assets/voxels/zone_phobos_grooved_rock.glb"],
+	&"zone_polar_co2_slab": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_polar_co2_slab"], Color(0.90, 0.93, 0.96), "res://assets/voxels/zone_polar_co2_slab.glb"],
+	&"zone_salt_crust": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_salt_crust"], Color(0.90, 0.88, 0.82), "res://assets/voxels/zone_salt_crust.glb"],
+	&"zone_valles_layered_slab": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_valles_layered_slab"], Color(0.62, 0.44, 0.32), "res://assets/voxels/zone_valles_layered_slab.glb"],
 }
 
 ## Model kind -> imported mesh, or null if the primitive fallback is needed.
