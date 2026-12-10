@@ -29,6 +29,8 @@ const SALT_SEASON_JZ: int = 225
 const SALT_DRIFT_ROLL: int = 230
 const SALT_DRIFT_YAW: int = 231
 const SALT_DRIFT_SCALE: int = 232
+const SALT_BEACON_PHASE: int = 240
+const SALT_BEACON_YAW: int = 241
 
 ## Dust drift lingers on the storm day and the two days after [PLACEHOLDER].
 const DRIFT_WINDOW_DAYS: int = 3
@@ -51,6 +53,11 @@ const LANE_EXTRA_M: float = 2.0
 ## Flat-ground slope limit for dust devil tracks [PLACEHOLDER].
 const FLAT_SLOPE_MAX: float = 0.08
 
+## Storm marker beacons raised on a storm day [PLACEHOLDER].
+const BEACON_COUNT: int = 5 # [PLACEHOLDER]
+## Ring radius past the farm reach, metres [PLACEHOLDER].
+const BEACON_RING_OFFSET_M: float = 10.0 # [PLACEHOLDER]
+
 ## Every voxel model this scatter may emit.
 const ALLOWED_MODELS: Array[StringName] = [
 	&"env_ventifact_rock",
@@ -70,6 +77,7 @@ const ALLOWED_MODELS: Array[StringName] = [
 	&"env_greenhouse_moss_patch_dormant",
 	&"env_dust_devil_track",
 	&"env_dust_drift",
+	&"env_storm_marker_beacon",
 ]
 
 ## Permanent rock models that can collect lee-side dust drifts.
@@ -262,6 +270,35 @@ static func fixed_props(world_seed: int) -> Array[Dictionary]:
 	}]
 
 
+## Storm marker beacons: [] unless a dust storm blows on `day`. Same spots every storm
+## (seeded by `world_seed` only), spaced round the farm and cleared like fixed_props.
+static func storm_props(world_seed: int, day: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not Weather.storm_on(world_seed, day):
+		return out
+	_ensure_seed_cache(world_seed)
+	var centre: Vector2 = BiomeData.centre(BiomeData.FARM)
+	var radius: float = BiomeData.reach(BiomeData.FARM) + BEACON_RING_OFFSET_M
+	var phase: float = float(SurfaceScatter.cell_hash(world_seed, 0, 0, SALT_BEACON_PHASE) % _TURN_STEPS) * TAU / float(_TURN_STEPS) / float(BEACON_COUNT)
+	var taken: Dictionary[Vector2i, bool] = _blocked.duplicate()
+	for perm: Dictionary in permanent_props(world_seed):
+		taken[Terrain.cell_at(perm["at"])] = true
+	for i: int in BEACON_COUNT:
+		var angle: float = phase + TAU * float(i) / float(BEACON_COUNT)
+		var target: Vector2 = centre + Vector2(cos(angle), sin(angle)) * radius
+		var start: Vector2i = Terrain.cell_at(target)
+		var clear: Vector2i = start if not taken.has(start) else SurfaceScatter.nearest_clear_cell(start, taken)
+		taken[clear] = true
+		out.append({
+			"model": &"env_storm_marker_beacon",
+			"at": (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M,
+			"yaw": float(SurfaceScatter.cell_hash(world_seed, i, 0, SALT_BEACON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
+			"scale": 1.0,
+			"kind": &"beacon",
+		})
+	return out
+
+
 ## Permanent decorative props across the Mars surface, including fixed_props.
 static func permanent_props(world_seed: int) -> Array[Dictionary]:
 	if _permanent_ready and _permanent_seed == world_seed:
@@ -302,7 +339,18 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 static func seasonal_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var season: StringName = season_for_day(day)
 	var drift: bool = drift_active(world_seed, day)
-	return _seasonal_for(world_seed, season, drift)
+	var props: Array[Dictionary] = _seasonal_for(world_seed, season, drift)
+	if not Weather.storm_on(world_seed, day):
+		return props
+	# Beacon cells stay free of seasonal props on storm days.
+	var beacon_cells: Dictionary[Vector2i, bool] = {}
+	for beacon: Dictionary in storm_props(world_seed, day):
+		beacon_cells[Terrain.cell_at(beacon["at"])] = true
+	var kept: Array[Dictionary] = []
+	for prop: Dictionary in props:
+		if not beacon_cells.has(Terrain.cell_at(prop["at"])):
+			kept.append(prop)
+	return kept
 
 
 static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> Array[Dictionary]:

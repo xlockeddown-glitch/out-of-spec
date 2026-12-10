@@ -7,10 +7,12 @@ var _scene_cache: Dictionary[StringName, PackedScene] = {}
 var _missing_models: Dictionary[StringName, bool] = {}
 var _permanent: Node3D
 var _season: Node3D
+var _storm: Node3D
 var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
 var _seen_seed: int = -1
+var _storm_key: String = ""
 
 
 func _ready() -> void:
@@ -27,8 +29,11 @@ func _process(_delta: float) -> void:
 		return
 	_seen_day = day
 	_seen_seed = GameState.world_seed
-	if EnvScatter.state_key(_seen_seed, day) != _season_key:
+	if _season_key_for(_seen_seed, day) != _season_key:
 		_refresh_season(_seen_seed, day)
+	# Storm presence flips with the day on its own, whatever the season key says.
+	if _storm_key_for(_seen_seed, day) != _storm_key:
+		_refresh_storm(_seen_seed, day)
 
 
 func _rebuild_on_seed() -> void:
@@ -42,12 +47,40 @@ func build(world_seed: int, day: int = 1) -> void:
 		_permanent.free()
 	if is_instance_valid(_season):
 		_season.free()
+	if is_instance_valid(_storm):
+		_storm.free()
+		_storm = null
 	_built_seed = world_seed
 	_permanent = Node3D.new()
 	_permanent.name = "Permanent"
 	add_child(_permanent)
 	_populate(_permanent, EnvScatter.permanent_props(world_seed))
 	_refresh_season(world_seed, day)
+	_refresh_storm(world_seed, day)
+
+
+## Beacon spots depend on the seed alone, so the key is the seed on storm days and "" otherwise.
+func _storm_key_for(world_seed: int, day: int) -> String:
+	return str(world_seed) if Weather.storm_on(world_seed, day) else ""
+
+
+## Rebuilds the Storm group: beacons stand only on storm days.
+func _refresh_storm(world_seed: int, day: int) -> void:
+	if is_instance_valid(_storm):
+		_storm.free()
+	_storm = null
+	_storm_key = _storm_key_for(world_seed, day)
+	if Weather.storm_on(world_seed, day):
+		_storm = Node3D.new()
+		_storm.name = "Storm"
+		add_child(_storm)
+		_populate(_storm, EnvScatter.storm_props(world_seed, day))
+	_refresh_visibility()
+
+
+## Season key plus storm presence: seasonal props skip beacon cells on storm days.
+static func _season_key_for(world_seed: int, day: int) -> String:
+	return "%s|%s" % [EnvScatter.state_key(world_seed, day), "1" if Weather.storm_on(world_seed, day) else "0"]
 
 
 func _refresh_season(world_seed: int, day: int) -> void:
@@ -56,7 +89,7 @@ func _refresh_season(world_seed: int, day: int) -> void:
 	_season = Node3D.new()
 	_season.name = "Season"
 	add_child(_season)
-	_season_key = EnvScatter.state_key(world_seed, day)
+	_season_key = _season_key_for(world_seed, day)
 	_populate(_season, EnvScatter.seasonal_props(world_seed, day))
 	_refresh_visibility()
 
@@ -97,7 +130,7 @@ func _load_scene(model: StringName) -> PackedScene:
 
 
 func _refresh_visibility() -> void:
-	for group: Node3D in [_permanent, _season]:
+	for group: Node3D in [_permanent, _season, _storm]:
 		if not is_instance_valid(group):
 			continue
 		for child: Node in group.get_children():
