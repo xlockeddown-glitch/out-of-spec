@@ -157,8 +157,9 @@ func test_strays_quest_shape() -> String:
 	if str(offer.get("counter", "")) != "reached_phobos":
 		return "Quest 'strays' must be offered on reached_phobos."
 	var steps: Array = strays.get("steps", [])
-	if steps.size() != 1 or str((steps[0] as Dictionary).get("counter", "")) != "catch_stray":
-		return "Quest 'strays' must be one catch_stray step."
+	var catch_step: Dictionary = steps[0] if steps.size() == 1 else {}
+	if str(catch_step.get("check", "")) != "find_in_zone" or str(catch_step.get("zone", "")) != "phobos" or str(catch_step.get("species", "")) != "banded_regolith_runner":
+		return "Quest 'strays' must be one find_in_zone step for the runner on Phobos."
 	if int((strays.get("rewards", {}) as Dictionary).get("xp_husbandry", 0)) <= 0:
 		return "Quest 'strays' must pay Husbandry XP (zones.md section 10.3)."
 	return ""
@@ -178,8 +179,8 @@ func test_larder_quest_has_the_documented_steps_in_order() -> String:
 	var want: Array[String] = ["colony", "tolerance", "crate", "fly", "dock", "calibrate", "release"]
 	if ids != want:
 		return "Larder steps are %s, expected %s." % [ids, want]
-	if str(fly.get("counter", "")) != "reached_phobos":
-		return "Larder 'fly' must count reached_phobos."
+	if str(fly.get("check", "")) != "zone_visited" or str(fly.get("zone", "")) != "phobos":
+		return "Larder 'fly' must be a zone_visited of Phobos."
 	if checks["dock"] != "larder_crate" or checks["release"] != "larder_crate" or checks["calibrate"] != "larder_calibrated":
 		return "Larder dock/calibrate/release checks changed: %s" % [checks]
 	return ""

@@ -26,6 +26,10 @@ const HATCH_CELL := Vector2i(7, 10)
 const START_CELL := Vector2i(7, 9)
 const WIPE_CELL := Vector2i(5, 9)
 
+## Lift down to Station deck 2 (slice 270): a fixed floor cell in the middle of the trunk, never
+## a find, start, hatch, wipe, or Larder cell (finds lie in the three side rooms) [PLACEHOLDER].
+const LIFT_DOWN_CELL := Vector2i(7, 6)
+
 ## Central trunk and three 4 x 4 station rooms joined by hash-shifted passages [PLACEHOLDER].
 const TRUNK := Rect2i(6, 5, 3, 4)
 const ROOM_SIZE := Vector2i(4, 4)
@@ -67,7 +71,8 @@ const DUSTY_WIPED_TEXT: String = "Dusty optics wiped. Full find pay restored."
 const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const WIPE_HINT: String = "Wipe stop: clear Phobos dust from lens and encoder"
 const HATCH_UP_HINT: String = "Hatch up to Phobos service tunnel"
-const AMBIENT_HINT: String = "Station deck 1. Click a find to collect, the wipe stop to clear dust, or the hatch to climb up."
+const AMBIENT_HINT: String = "Station deck 1. Click a find to collect, the wipe stop to clear dust, the lift to go down, or the hatch to climb up."
+const LIFT_DOWN_HINT: String = "Lift down to Station deck 2"
 const TOO_FAR_TEXT: String = "Move closer."
 
 

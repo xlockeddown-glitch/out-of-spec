@@ -631,19 +631,37 @@ func test_field_phone_shows_empty_for_guest_after_battery_sync() -> String:
 	var guest: GameStateScript = _state()
 	var elapsed: float = GameClock.elapsed_days
 	var open: bool = SaveGame.farm_open
+	var host_charge: float = host.rover_charge("rover_player_2")
+	var before: float = guest.rover_charge("rover_player_2")
 	FarmCommands.guest = true
 	var problem: String = FarmSync.update(bytes, guest)
 	FarmCommands.guest = held
 	GameClock.elapsed_days = elapsed
 	SaveGame.farm_open = open
+	var after: float = guest.rover_charge("rover_player_2")
+	var other: float = guest.rover_charge("rover_player_3")
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
-	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
-	hud.set_battery(guest.rover_charge("rover_player_2"))
-	var text: String = (hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label).text
-	(Engine.get_main_loop() as SceneTree).root.remove_child(hud)
+	tree.root.add_child(hud)
+	hud.set_battery(after)
+	var label: Label = hud.get_node("%SpeedLabel").get_parent().get_node("BatteryLabel") as Label
+	var text: String = label.text
+	hud.set_battery(other)
+	var other_text: String = label.text
+	tree.root.remove_child(hud)
 	hud.free()
 	guest.free()
 	host.free()
 	if problem != "":
 		return problem
+	if before != 1.0:
+		return "Guest rover_player_2 must start full, got %s." % before
+	if host_charge != 0.0:
+		return "Host rover_player_2 must be empty, got %s." % host_charge
+	if after != 0.0:
+		return "Guest rover_player_2 must be empty after sync, got %s." % after
+	if other != 1.0:
+		return "Guest rover_player_3 must stay full, got %s." % other
+	if other_text.contains("EMPTY"):
+		return "Rover 3 label must not say EMPTY, got '%s'." % other_text
 	return "" if text == "BATTERY  21.0 V  EMPTY" else "Guest phone must show EMPTY after sync, got '%s'." % text

@@ -426,3 +426,61 @@ func test_beacon_restyle_covers_post_and_lamp_and_is_null_safe() -> String:
 		problem = "is_broken(null) should be false."
 	parent.free()
 	return problem
+
+
+func test_moon_beacon_restyles_on_lifts_changed() -> String:
+	var snap := _snapshot()
+	var held_lifts: Dictionary = GameState.lifts_repaired.duplicate(true)
+	GameState.lifts_repaired.erase(MoonDepth.ZONE)
+	MoonCave.local_depth = MoonDepth.LIFT_DEPTH
+	var scene := _scene(MoonCave.SCENE_PATH, MoonDepth.ZONE, MoonDepth.LIFT_DEPTH, 424242) as MoonCave
+	var beacon := _beacon_under(scene._cave)
+	var problem := ""
+	if beacon == null:
+		problem = "The moon lift depth has no lift beacon."
+	elif not LiftBeacon.is_broken(beacon):
+		problem = "The moon lift beacon is not broken before repair."
+	else:
+		GameState.lifts_repaired[MoonDepth.ZONE] = [MoonDepth.LIFT_DEPTH]
+		GameState.lifts_changed.emit()
+		if LiftBeacon.is_broken(beacon):
+			problem = "The moon lift beacon did not restyle on repair."
+		else:
+			GameState.lifts_repaired.erase(MoonDepth.ZONE)
+			GameState.lifts_changed.emit()
+			if not LiftBeacon.is_broken(beacon):
+				problem = "The moon lift beacon did not turn broken again when cleared."
+	GameState.lifts_repaired = held_lifts
+	_free(scene)
+	_restore(snap)
+	return problem
+
+
+func test_belt_beacon_restyles_on_lifts_changed() -> String:
+	var snap := _snapshot()
+	var held_lifts: Dictionary = GameState.lifts_repaired.duplicate(true)
+	GameState.lifts_repaired.erase(BeltDepth.ZONE)
+	BeltClaim.local_depth = BeltHazards.STATION_DEPTH
+	var scene := _scene(BeltClaim.SCENE_PATH, BeltDepth.ZONE, BeltHazards.STATION_DEPTH, 424242) as BeltClaim
+	var beacon := _beacon_under(scene._claim)
+	var problem := ""
+	if beacon == null:
+		problem = "The belt tether station depth has no lift beacon."
+	elif not is_instance_valid(scene._station):
+		problem = "The belt tether station depth has no station."
+	elif not LiftBeacon.is_broken(beacon) or not scene._station.visible:
+		problem = "The belt beacon or station state is wrong before repair."
+	else:
+		GameState.lifts_repaired[BeltDepth.ZONE] = [BeltClaim.local_depth]
+		GameState.lifts_changed.emit()
+		if LiftBeacon.is_broken(beacon) or scene._station.visible:
+			problem = "The belt beacon or station did not update on repair."
+		else:
+			GameState.lifts_repaired.erase(BeltDepth.ZONE)
+			GameState.lifts_changed.emit()
+			if not LiftBeacon.is_broken(beacon) or not scene._station.visible:
+				problem = "The belt beacon or station did not reset when cleared."
+	GameState.lifts_repaired = held_lifts
+	_free(scene)
+	_restore(snap)
+	return problem

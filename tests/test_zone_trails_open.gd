@@ -121,11 +121,15 @@ func _solids(root: Node3D) -> Array[Rect2]:
 	return out
 
 
-## Where the dashes are drawn (headless MultiMeshes do not give their transforms back).
-func _placed(found: Dictionary, marks: Array[Dictionary]) -> Array[Vector3]:
-	var flats: Array = found["flats"]
+## Where the built hub actually drew its dashes (headless MultiMeshes do not give their transforms back,
+## so the trail node keeps them in PLACED_META). The hub must still be alive.
+func _placed(hub: Node3D) -> Array[Vector3]:
+	var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
+	assert(trail.has_meta(ZoneTrail.PLACED_META), "the trail node must keep PLACED_META")
+	var list: Array = trail.get_meta(ZoneTrail.PLACED_META, [])
+	assert(list.size() == trail.multimesh.instance_count, "PLACED_META must match the instance count")
 	var out: Array[Vector3] = []
-	for placed: Transform3D in ZoneTrail.transforms(marks, func(at: Vector2) -> float: return ZoneTrailsOpen.height_at(flats, at)):
+	for placed: Transform3D in list:
 		out.append(placed.origin)
 	return out
 
@@ -153,7 +157,7 @@ func test_moon_trail_is_seeded_and_the_same_for_a_guest() -> String:
 			var count: int = (hub.get_node("ZoneTrail") as MultiMeshInstance3D).multimesh.instance_count
 			var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
 			var marks: Array[Dictionary] = ZoneTrailsOpen.markers(found, moon, world_seed)
-			seen.append(var_to_bytes([count, marks, _placed(found, marks)]))
+			seen.append(var_to_bytes([count, marks, _placed(hub)]))
 			hub.free()
 		if seen[0] != seen[1]:
 			problem = "%s: host and guest trails differ." % moon
@@ -238,7 +242,7 @@ func test_moon_dashes_lie_on_the_flat_things_under_them() -> String:
 		var hub: Node3D = _hub(moon)
 		var found: Dictionary = ZoneTrailsOpen.survey(hub, moon)
 		var problem := ""
-		var placed: Array[Vector3] = _placed(found, ZoneTrailsOpen.markers(found, moon, GameState.world_seed))
+		var placed: Array[Vector3] = _placed(hub)
 		if moon == BeltHub.BELT or moon == Shuttle.OUTER_MOONS:
 			# Against the real mesh: dashes over the deck plate sit on its top, not the rock.
 			var plate := hub.get_node("DeckPlate") as MeshInstance3D
