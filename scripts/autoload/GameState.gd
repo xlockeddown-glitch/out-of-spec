@@ -7684,7 +7684,11 @@ func leave_zone(player_id: String = "") -> String:
 		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
 				and at_pad != null and (at_pad as Vector3).distance_to(TUNNEL_EXIT) <= TUNNEL_PAD_REACH_M
 		if not on_exit_pad:
+			# The bill is paid and phoned inside rescue_from_tunnels, which does nothing on a
+			# guest copy: only say it worked if the player was really carried out.
 			rescue_from_tunnels(leaving)
+			if place_of(player_id) == zone:
+				return "The tow could not reach you. Try again."
 			return ""
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth
