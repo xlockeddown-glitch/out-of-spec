@@ -116,6 +116,14 @@ func _build_hub_decor() -> void:
 	var house: Node3D = AquiferLook.build_pump_house(house_at)
 	_decor.add_child(house)
 	_add_cavern_light(house_at + PUMP_HOUSE_LAMP_OFFSET, "PumpHouseLamp")
+	_build_walkway()
+
+
+## Four walkway tiles along the basin's dry east rim; hub only [PLACEHOLDER].
+func _build_walkway() -> void:
+	for i: int in AquiferLook.WALKWAY_SPOTS.size():
+		var spot: Vector3 = AquiferLook.WALKWAY_SPOTS[i]
+		AquiferLook.add_walkway(_decor, Vector3(spot.x, 0.0, spot.y), spot.z, i)
 
 
 ## Depth 1 dressing: dripping stalactites, rusted pipe-green drainage runs,
