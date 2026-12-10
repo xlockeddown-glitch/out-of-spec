@@ -26,11 +26,16 @@ func test_the_quest_is_data_that_passes() -> String:
 	if str(quest.get("kind", "")) != "lab" or str(quest.get("giver", "")) != "vance" or str(quest.get("zone", "")) != "polar_caps":
 		return "A Polar Caps lab quest from Vance."
 	var steps: Array = quest.get("steps", [])
-	if steps.size() != 1 or str((steps[0] as Dictionary).get("check", "")) != "find_in_zone":
-		return "One find_in_zone step."
+	if steps.size() != 1:
+		return "One step."
+	var step: Dictionary = steps[0]
+	if str(step.get("check", "")) != "find_in_zone" or str(step.get("zone", "")) != PolarDepth.ZONE or str(step.get("find", "")) != "core":
+		return "A find_in_zone step for a polar_caps core."
+	if int((quest.get("gates", {}) as Dictionary).get("lab_level", 0)) != 60 or str((quest.get("offer", {}) as Dictionary).get("when", "")) != "always":
+		return "Gated at lab level 60 and offered with no visit."
 	var rewards: Dictionary = quest.get("rewards", {})
-	if int(rewards.get("lab_xp", 0)) <= 0:
-		return "It pays lab XP."
+	if int(rewards.get("lab_xp", 0)) != 400:
+		return "It pays 400 lab XP."
 	for line: String in [str(quest.get("offer_line", "")), str(rewards.get("phone", ""))]:
 		if line == "" or QuestEngine.phone_line(line) == line:
 			return "The line '%s' is not in dialogue_dispatches.json." % line
@@ -65,15 +70,42 @@ func test_a_find_elsewhere_does_not_count() -> String:
 	var gs: GameStateScript = _state(true)
 	var present: Array[String] = [HOST]
 	QuestEngine.update(gs, present)
-	gs.action_counts[HOST] = { "find:ice_caves:core": { "count": 1, "xp": 0 } }
+	if not gs.quest_state.has(QUEST):
+		gs.free()
+		return "Offered at the gate."
+	gs.action_counts[HOST] = { "find:ice_caves:core": { "count": 1, "xp": 0 }, "find:polar_caps:ice_block": { "count": 1, "xp": 0 } }
 	QuestEngine.update(gs, present)
 	var done: bool = QuestEngine.is_done(gs, QUEST)
 	gs.free()
-	return "An Ice Caves core is not a Polar Caps core." if done else ""
+	return "Neither an Ice Caves core nor another Polar Caps find counts." if done else ""
+
+
+func test_the_find_key_is_what_the_game_records() -> String:
+	# take_find_result counts FIND_PREFIX + zone + ":" + the layout's own find kind.
+	var kinds: Dictionary = {}
+	for depth: int in range(1, PolarDepth.MAX_DEPTH + 1):
+		for day: int in range(0, 6):
+			for found: Dictionary in PolarDepth.layout(269269, depth, day).get("finds", []):
+				kinds[str(found["kind"])] = true
+	if not kinds.has("core") or not PolarDepth.is_core("core"):
+		return "The polar layouts place finds of kind 'core' (kinds seen: %s)." % str(kinds.keys())
+	return "" if GameStateScript.FIND_PREFIX + PolarDepth.ZONE + ":core" == "find:polar_caps:core" else "The recorded key is find:polar_caps:core."
+
+
+func test_a_second_players_core_counts_for_the_farm() -> String:
+	var gs: GameStateScript = _state(true)
+	var present: Array[String] = [HOST, "player_2"]
+	QuestEngine.update(gs, present)
+	gs.action_counts["player_2"] = { "find:polar_caps:core": { "count": 1, "xp": 0 } }
+	QuestEngine.update(gs, present)
+	var done: bool = QuestEngine.is_done(gs, QUEST)
+	gs.free()
+	return "" if done else "Any player's core finishes the farm quest."
 
 
 func test_not_offered_below_lab_level_60() -> String:
 	var gs: GameStateScript = _state(false)
+	gs.lab_xp = gs.xp_for_level(60) - 1
 	var present: Array[String] = [HOST]
 	QuestEngine.update(gs, present)
 	var offered: bool = gs.quest_state.has(QUEST)
