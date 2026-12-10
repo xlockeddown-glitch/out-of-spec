@@ -13,6 +13,7 @@ const _TURN_STEPS: int = 64
 const _SCALES: Array[int] = [13, 15, 16, 18, 20] # [PLACEHOLDER] 0.8125..1.25.
 
 ## Deterministic salts (200+, disjoint from SurfaceScatter and BigScatter).
+# 201 is reserved: Weather.SALT_STORM.
 const SALT_PERM_ROLL: int = 210
 const SALT_PERM_MODEL: int = 211
 const SALT_PERM_YAW: int = 212
