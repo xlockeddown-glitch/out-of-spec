@@ -267,7 +267,7 @@ func _show_hazards() -> void:
 			"belt_float_hint", _fetch.bind(str(entry["id"]), near))
 		click.hint = Shuttle.text("belt_float_hint") % str(entry["item"]).replace("_", " ")
 		_floats.append(click)
-	if _station != null:
+	if is_instance_valid(_station):
 		_station.visible = not GameState.is_lift_repaired(BeltDepth.ZONE, local_depth)
 		_station.enabled = _station.visible
 		if is_instance_valid(_claim):
