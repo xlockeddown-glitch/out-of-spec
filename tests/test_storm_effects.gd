@@ -53,8 +53,8 @@ func test_storm_day_drains_more_charge_for_same_metres() -> String:
 	GameClock.elapsed_days = held
 	var clear_left: float = clear_gs.rover_charge(clear_gs.ROVER)
 	var storm_left: float = storm_gs.rover_charge(storm_gs.ROVER)
-	if not (storm_left < clear_left):
-		return "Storm drive must leave less charge, clear=%f storm=%f." % [clear_left, storm_left]
+	if not is_equal_approx(1.0 - storm_left, (1.0 - clear_left) / 0.7):
+		return "Storm drain must be 1/0.7 of the clear drain, clear=%f storm=%f." % [clear_left, storm_left]
 	return ""
 
 
@@ -75,3 +75,23 @@ func test_host_and_guest_agree_on_storm_range_factor() -> String:
 	if not is_equal_approx(storm, 0.7) or not is_equal_approx(clear, 1.0):
 		return "Factor must be 0.7 on storm and 1.0 on clear, got %f / %f." % [storm, clear]
 	return ""
+
+
+func test_factor_follows_the_world_seed() -> String:
+	var held: float = GameClock.elapsed_days
+	var a: GameStateScript = _state()
+	var b: GameStateScript = _state()
+	b.set_world_seed(8)
+	var found: bool = false
+	var bad: String = ""
+	for day: int in range(1, 401):
+		if Weather.storm_on(7, day) != Weather.storm_on(8, day):
+			_set_day(day)
+			found = true
+			if is_equal_approx(a.storm_range_factor(), b.storm_range_factor()):
+				bad = "Seeds 7 and 8 differ on day %d but the factor does not." % day
+			break
+	GameClock.elapsed_days = held
+	if not found:
+		return "Seeds 7 and 8 need a day where only one storms."
+	return bad
