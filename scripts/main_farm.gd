@@ -193,6 +193,9 @@ func _ready() -> void:
 	var scatter := SurfaceScatter.new()
 	scatter.name = "SurfaceScatter"
 	$WorldView/WorldViewport/World.add_child(scatter)
+	var env := EnvDressing.new()
+	env.name = "EnvDressing"
+	$WorldView/WorldViewport/World.add_child(env)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
