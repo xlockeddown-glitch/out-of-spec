@@ -219,3 +219,60 @@ func test_guest_command_path_via_farm_commands_execute() -> String:
 	gs.free()
 	commands.free()
 	return problem
+
+
+func test_battery_check_count_survives_save_round_trip() -> String:
+	var gs: GameStateScript = _state()
+	_give_fm3(gs, 0.0)
+	gs.rover_battery[gs.ROVER] = 0.6
+	var first: bool = bool(gs.check_rover_battery().get("refused", true))
+	var second: bool = bool(gs.check_rover_battery().get("refused", true))
+	var problem: String = ""
+	var loaded: GameStateScript = null
+	if first or second:
+		problem = "Precondition: both checks must be allowed."
+	else:
+		var before: int = _count(gs)
+		if before != 2:
+			problem = "Two checks must count 2 before save, got %d." % before
+		else:
+			var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+			loaded = _state()
+			problem = loaded.farm_from_dict(data)
+			if problem != "":
+				problem = "Load refused: %s" % problem
+			elif _count(loaded) != 2:
+				problem = "battery_check count must be 2 after load, got %d." % _count(loaded)
+	gs.free()
+	if loaded != null:
+		loaded.free()
+	return problem
+
+
+func _count(gs: GameStateScript) -> int:
+	return int(((gs.action_counts.get(gs.local_player_id, {}) as Dictionary).get(gs.BATTERY_CHECK_COUNT, {}) as Dictionary).get("count", 0))
+
+
+func test_non_finite_charge_still_reads_finite_volts() -> String:
+	var problem: String = ""
+	for bad: float in [NAN, INF, -INF]:
+		var gs: GameStateScript = _state()
+		_give_fm3(gs, 0.0)
+		gs.rover_battery[gs.ROVER] = bad
+		var got: Dictionary = gs.check_rover_battery()
+		var volts: float = float(got.get("volts", NAN))
+		var phone: float = float(got.get("phone_volts", NAN))
+		var text: String = str(got.get("text", "")).to_lower()
+		var charge: float = gs.rover_charge(gs.ROVER)
+		if bool(got.get("refused", true)):
+			problem = "A check with charge %s must not be refused, got %s." % [str(bad), got]
+		elif not is_finite(volts) or not is_finite(phone):
+			problem = "Charge %s gave non-finite volts %s / phone %s." % [str(bad), volts, phone]
+		elif text.contains("nan") or text.contains("inf"):
+			problem = "Charge %s gave text '%s'." % [str(bad), got.get("text", "")]
+		elif not is_equal_approx(charge, 1.0):
+			problem = "Charge %s gave rover_charge %s, is not 1.0 (a non-finite charge reads as full)." % [str(bad), charge]
+		gs.free()
+		if problem != "":
+			return problem
+	return ""

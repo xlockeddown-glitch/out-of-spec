@@ -66,6 +66,7 @@ const GROUPS: Array[Dictionary] = [
 	] },
 	{ "title": "SHOPPING", "lines": [
 		{ "verb": "Sell the harvest to Lin (at Bram's bay)", "action": &"sell_lin" },
+		{ "verb": "Check the rover battery (FM-3 meter)", "action": &"check_battery" },
 		{ "verb": "Wheel service (at Bram's bay)", "action": &"wheel_service" },
 		{ "verb": "Buy Bram's standards 1 to 9 (press twice)", "actions": [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },

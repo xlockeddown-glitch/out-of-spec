@@ -8171,9 +8171,10 @@ func park_rover(rover_id: String, at: Transform3D) -> void:
 		rover_transforms[rover_id] = at
 
 
-## Charge 0..1 of `rover_id`'s battery; a rover with no entry is full.
+## Charge 0..1 of `rover_id`'s battery; a rover with no entry (or a non-finite one: NAN, INF, -INF) is full.
 func rover_charge(rover_id: String) -> float:
-	return clampf(float(rover_battery.get(rover_id, 1.0)), 0.0, 1.0)
+	var charge: float = float(rover_battery.get(rover_id, 1.0))
+	return clampf(charge, 0.0, 1.0) if is_finite(charge) else 1.0
 
 
 ## Battery capacity factor for `rover_id` (slice 256), using the same pack-owner rule as
