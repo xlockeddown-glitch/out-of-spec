@@ -331,10 +331,14 @@ func test_clusters_deterministic() -> String:
 				break
 		if clustered < 0:
 			return "Seed %d has no clustered prop" % seed_value
+		var orig_size: int = victim.size()
+		var orig_cluster: Vector2i = victim[clustered]["cluster"]
+		var orig_scale: float = victim[clustered]["scale"]
 		victim[clustered]["cluster"] = Vector2i(999, 999)
 		victim[clustered]["scale"] = 99.0
 		victim.clear()
-		if EnvScatter.permanent_props(seed_value) != baseline:
+		var after: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		if after.size() != orig_size or after[clustered]["cluster"] != orig_cluster or after[clustered]["scale"] != orig_scale or after != baseline:
 			return "Seed %d permanent_props result was affected by mutating an earlier copy" % seed_value
 	return ""
 
