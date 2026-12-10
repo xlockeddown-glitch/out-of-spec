@@ -80,16 +80,40 @@ func test_a_find_elsewhere_does_not_count() -> String:
 	return "Neither an Ice Caves core nor another Polar Caps find counts." if done else ""
 
 
-func test_the_find_key_is_what_the_game_records() -> String:
-	# take_find_result counts FIND_PREFIX + zone + ":" + the layout's own find kind.
-	var kinds: Dictionary = {}
-	for depth: int in range(1, PolarDepth.MAX_DEPTH + 1):
-		for day: int in range(0, 6):
-			for found: Dictionary in PolarDepth.layout(269269, depth, day).get("finds", []):
-				kinds[str(found["kind"])] = true
-	if not kinds.has("core") or not PolarDepth.is_core("core"):
-		return "The polar layouts place finds of kind 'core' (kinds seen: %s)." % str(kinds.keys())
-	return "" if GameStateScript.FIND_PREFIX + PolarDepth.ZONE + ":core" == "find:polar_caps:core" else "The recorded key is find:polar_caps:core."
+func test_taking_a_real_polar_core_records_the_key_and_finishes_the_quest() -> String:
+	var saved_days: float = GameClock.elapsed_days
+	var problem: String = "No polar core on depth 1 within 60 days."
+	for day_offset: int in range(1, 60):
+		GameClock.elapsed_days = float(day_offset)
+		var day: int = GameClock.get_day_index()
+		var data: Dictionary = PolarDepth.layout(269269, 1, day)
+		var core: Dictionary = {}
+		for found: Dictionary in data.get("finds", []):
+			if str(found["kind"]) == "core":
+				core = found
+				break
+		if core.is_empty():
+			continue
+		var gs: GameStateScript = _state(true)
+		gs.rover_zone = PolarDepth.ZONE
+		gs.rover_lent = true
+		gs.rover_depth = 1
+		gs.rover_transforms[gs.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, TunnelRock.at_in(data["grid"], core["cell"]))
+		gs.player_places[HOST] = [PolarDepth.ZONE, 1]
+		var present: Array[String] = [HOST]
+		QuestEngine.update(gs, present)
+		var result: Dictionary = gs.take_find_result(str(core["id"]), day, HOST)
+		QuestEngine.update(gs, present)
+		if gs.action_count("find:polar_caps:core", HOST) != 1:
+			problem = "The real take records find:polar_caps:core (reply: %s)." % str(result)
+		elif not QuestEngine.is_done(gs, QUEST):
+			problem = "The real take finishes the quest."
+		else:
+			problem = ""
+		gs.free()
+		break
+	GameClock.elapsed_days = saved_days
+	return problem
 
 
 func test_a_second_players_core_counts_for_the_farm() -> String:
