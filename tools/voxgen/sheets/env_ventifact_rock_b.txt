@@ -1,0 +1,95 @@
+env_ventifact_rock_b (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: P1 = #A8422B, P2 = #8E3522, P3 = #6E2617, P4 = #5E2214, D1 = #C26B4A, D2 = #D68863, S = #1D222B
+
+Z = 0 (ground layer — grounded twin-lobe rock footing, cleft shadows S, leeward +X sand drift apron)
+Y=11  .. .. P3 P3 P3 P3 .. .. .. .. .. .. .. .. .. ..   <- Primary lobe rear footing (+Y)
+Y=10  .. P3 P3 P2 P2 P3 P3 .. .. .. .. .. .. .. .. ..
+Y=09  P4 P3 P2 P2 P2 P2 P3 S  .. P3 P3 .. .. .. .. ..   <- Rear cleft shadow (S) and open notch at X=08
+Y=08  P4 P3 P2 P2 P2 P2 P3 P3 P3 P2 P3 P3 D1 D1 .. ..
+Y=07  P4 P3 P2 P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D1 ..
+Y=06  P4 P3 P2 P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D1 D1   <- Widest leeward sand drift toe (X=12..15)
+Y=05  P4 P3 P2 P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D1 D1
+Y=04  P4 P3 P2 P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D1 D1
+Y=03  .. P3 P3 P2 P2 P3 P3 S  P3 P2 P2 P3 D1 D1 D1 ..   <- Front cleft shadow (S) between lobes
+Y=02  .. .. P3 P3 P3 .. D1 D1 P3 P3 P3 P3 D1 D1 D1 ..   <- Blown dust tongue into front cleft mouth (X=06..07)
+Y=01  .. .. .. .. .. .. .. D1 P3 P3 P3 D1 D1 D1 .. ..   <- Secondary lobe front footing + dust collar
+Y=00  .. .. .. .. .. .. .. .. .. D1 D1 D1 D1 .. .. ..   <- Front-right sand apron (-Y)
+Z = 1 (wind-scoured undercut groove on -X face, dark P3 lower stratum, rising sand drift slope)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. P3 P3 P3 P3 .. .. .. .. .. .. .. .. .. ..
+Y=09  .. P3 P3 P2 P2 P2 P3 .. .. .. .. .. .. .. .. ..   <- Rear buttress framing windward undercut
+Y=08  .. .. S  P2 P2 P2 P3 S  .. P3 P3 P3 D1 .. .. ..   <- Recessed undercut shadow (X=02) + rear cleft (X=08)
+Y=07  .. .. S  P2 P2 P2 P2 P3 P3 P2 P2 P3 D1 D1 .. ..
+Y=06  .. .. S  P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D2 ..   <- Sunlit drift slope (D2 at X=14)
+Y=05  .. .. S  P2 P2 P2 P2 P2 P2 P2 P2 P3 D1 D1 D2 ..
+Y=04  .. P3 P3 P2 P2 P2 P2 P3 P3 P2 P2 P3 D1 D1 D2 ..   <- Front buttress framing windward undercut
+Y=03  .. .. P3 P3 P2 P3 P3 .. S  P2 P2 P3 D1 D1 .. ..   <- Front cleft notch (X=07) + shadow (X=08)
+Y=02  .. .. .. .. .. .. .. .. P3 P3 P3 P3 D1 D1 .. ..
+Y=01  .. .. .. .. .. .. .. .. .. D1 D1 D1 D1 .. .. ..   <- Low front dust bank wrapping secondary lobe
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (broad faceted belly, overhanging windward ironstone lip P4, scoured saddle floor, mid sand bank)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. P2 P2 .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. P3 P2 P2 P2 .. .. .. .. .. .. .. .. .. ..
+Y=08  .. P4 P2 P2 P1 P2 P3 .. .. .. P2 P2 .. .. .. ..   <- Overhanging windward lip (X=01) + rear saddle opening
+Y=07  .. P4 P2 P1 P1 P2 P2 S  P3 P2 P2 P2 D1 .. .. ..   <- Rear saddle cleft shadow (S at X=07)
+Y=06  .. P4 P2 P1 P1 P1 P2 P3 P3 P2 P1 P2 D1 D2 .. ..   <- Scoured saddle floor (P3 at X=07..08) + drift slope (X=13)
+Y=05  .. P4 P2 P1 P1 P1 P2 P3 P3 P1 P1 P2 D1 D2 .. ..
+Y=04  .. P4 P2 P2 P1 P1 P2 S  P2 P1 P1 P2 D1 D2 .. ..   <- Front saddle cleft shadow (S at X=07)
+Y=03  .. .. P3 P2 P2 P2 .. .. P3 P1 P1 P2 D2 D1 .. ..
+Y=02  .. .. .. .. .. .. .. .. .. P2 P1 P2 D1 .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (lobes split cleanly above the saddle; parallel P4 windward facets; sand drift crest banked at X=12)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. P2 P2 .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. P4 P1 P1 P2 .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. P4 P1 P1 P1 P2 .. .. P2 P2 P2 .. .. .. ..   <- Open saddle gap (X=07..08) separating lobes
+Y=06  .. .. P4 P1 P1 P1 P2 .. .. P4 P1 P2 D2 .. .. ..   <- Highest sand drift crest (D2 at X=12)
+Y=05  .. .. P4 P1 P1 P1 P2 .. .. P4 P1 P2 D2 .. .. ..
+Y=04  .. .. P4 P1 P1 P1 P2 .. .. P4 P1 P2 D2 .. .. ..
+Y=03  .. .. .. P2 P1 .. .. .. .. P2 P1 P2 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (secondary lobe wind-planed cap at 0.5 m; primary lobe steps back along 45° windward facet)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. P4 P2 P2 .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. P4 P1 P1 P2 .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. P4 P1 P1 P2 .. .. .. P4 P1 .. .. .. ..   <- Secondary lobe 2x3 wind-planed cap (X=10..11)
+Y=05  .. .. .. P4 P1 P1 P2 .. .. .. P4 P1 .. .. .. ..
+Y=04  .. .. .. P4 P1 P2 .. .. .. .. P4 P1 .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (primary lobe upper faceted slope tapering toward crest)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. P4 P2 .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. P4 P1 P2 .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. P4 P1 P2 .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. P4 P2 .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 6 (primary lobe wind-planed ironstone keel crest at 0.7 m)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. P4 P1 .. .. .. .. .. .. .. .. .. ..   <- 2x3 wind-carved keel ridge (P4 edge, P1 crown)
+Y=06  .. .. .. .. P4 P1 .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. P4 P1 .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..

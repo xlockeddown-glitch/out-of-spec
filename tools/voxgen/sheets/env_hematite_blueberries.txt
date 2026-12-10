@@ -1,0 +1,43 @@
+env_hematite_blueberries (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: A1 = #D8C1A0, A2 = #C2A37E, R1 = #A8422B, R2 = #8E3522, R3 = #6E2617, H1 = #3D4856, H2 = #606F80, S = #1D222B
+
+Z = 0 (ground decal layer — pale windblown sand apron, rock shelf base skirt, front shadow seam, half-buried blueberries)
+Y=11  .. .. R3 R2 R2 R3 .. .. .. .. .. ..   <- Rear base skirt of terracotta rock shelf
+Y=10  .. R3 R2 R2 R2 R2 R3 A2 A2 .. .. ..   <- Rock shelf foundation + northeast sand apron edge
+Y=09  .. R3 R2 R2 R2 R2 R2 A2 H1 A2 .. ..   <- Rock shelf base + half-buried blueberry (H1) in northeast sand
+Y=08  A2 R3 R2 R2 R2 R2 R2 A1 A1 A1 A2 ..   <- West sand cheek + rock base + bright eastern sand drift
+Y=07  A2 R3 R2 R2 R2 R2 R3 A1 A2 A1 A1 A2   <- Full-width ground apron with subtle A2 ripple trough
+Y=06  A2 A2 R3 R3 R3 R3 R3 A2 H1 A1 A1 A2   <- Front rock base edge + half-buried blueberry (H1) east of shelf
+Y=05  .. A2 S  S  S  S  S  A1 A1 A2 A1 A2   <- Crisp shadow seam (S) tucked along front foot of rock shelf
+Y=04  .. A2 A1 A1 H1 A1 A1 A1 A2 A1 A1 A2   <- Central pale sand apron + half-buried blueberry (H1)
+Y=03  .. A2 A1 A1 A1 A1 A1 A2 A1 A1 A2 ..   <- Pale sand apron supporting front-left & center-right blueberry clusters
+Y=02  .. A2 A1 A1 A1 A2 A1 A1 H1 A1 A2 ..   <- Ripple-crossed sand + southeast half-buried blueberry (H1)
+Y=01  .. .. A2 A1 A1 A1 A2 A1 A2 A2 .. ..   <- Tapering front sand apron
+Y=00  .. .. .. A2 A1 A1 A2 .. .. .. .. ..   <- Chunky rounded front sand lobe (-Y)
+Z = 1 (rock shelf lower terrace, east sand drift cheek, and raised hematite spherules on the sand)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. R2 R2 R2 R2 .. .. .. .. .. ..   <- Stepped rear rock body (supports Z=2 upper cap)
+Y=09  .. R2 R2 R2 R2 R2 R2 .. .. .. .. ..   <- Mid rock shelf body
+Y=08  .. H1 R2 R2 R2 R1 R1 A1 .. .. .. ..   <- Concretion (H1) weathering out of west face + flat R1 east shelf + sand drift (A1)
+Y=07  .. R2 R1 R1 R1 R1 R2 A2 .. H1 .. ..   <- Exposed flat R1 rock shelf terrace + sand drift slope (A2) + stray blueberry (H1)
+Y=06  .. .. R2 R1 R1 R1 R2 .. .. .. .. ..   <- Front lip of flat R1 rock shelf directly above Z=0 shadow seam
+Y=05  .. .. .. .. .. .. .. H1 .. H1 H2 ..   <- Shelf-corner tumbled blueberry (H1) + east-flank 2-voxel pair (H1/H2)
+Y=04  .. .. .. .. .. .. .. .. .. .. .. ..   <- Open sand band keeping rock shelf shadow seam unobstructed
+Y=03  .. .. H1 H2 .. .. H1 H2 .. .. .. ..   <- Front-left pair (H1/H2) + center-right ripple cluster head (H1/H2)
+Y=02  .. .. .. .. .. .. H1 .. .. .. .. ..   <- Center-right 3-voxel ripple cluster tail (H1)
+Y=01  .. .. .. .. H1 .. .. .. .. .. .. ..   <- Lone stray blueberry (H1) on front sand tongue
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (upper rock shelf caprock and hematite spherules perched on the lower rock shelf)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. R2 R1 R1 R2 .. .. .. .. .. ..   <- Rear edge of chunky upper terracotta caprock
+Y=09  .. .. R1 R1 H1 R2 .. .. .. .. .. ..   <- Upper caprock with embedded hematite concretion (H1)
+Y=08  .. .. R1 R1 R2 .. .. .. .. .. .. ..   <- Front-left step of upper caprock
+Y=07  .. .. .. .. .. H1 .. .. .. .. .. ..   <- Perched blueberry pair rear voxel (H1) on lower R1 shelf
+Y=06  .. .. H1 .. .. H2 .. .. .. .. .. ..   <- Lone perched blueberry (H1) on left lip + perched pair front glint (H2) on right lip
+Y=05  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..

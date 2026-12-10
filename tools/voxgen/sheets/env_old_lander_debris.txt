@@ -1,0 +1,108 @@
+env_old_lander_debris (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: S = #1D222B, P1 = #A8422B, P2 = #7E301F, D1 = #C26B4A, M3 = #2E3844, M2 = #6C7A89, F1 = #C9962E, F2 = #946720, C1 = #243B59, C2 = #41628A, K1 = #BFA98E, N1 = #D6DFE6
+
+Z = 0 (ground layer — terracotta/dust mound, buried chassis footprint, under-panel shadow S)
+Y=11  .. .. .. D1 P1 P1 D1 .. .. .. .. .. .. .. .. ..   <- Rear dust drift apron
+Y=10  .. .. D1 P1 P1 P1 P1 P1 D1 P1 P1 P1 P2 S  .. ..   <- Mound + under-panel shadow starts at X=13
+Y=09  .. D1 P1 M3 M3 M3 M3 P1 P1 P1 P1 P2 S  S  S  ..   <- Buried lander base (M3) + shaded overhang (S)
+Y=08  D1 P1 M3 M3 M3 M3 M3 M3 P1 P1 P1 P2 S  S  S  ..
+Y=07  D1 P1 M3 M3 M3 M3 M3 M3 P1 P1 P1 P2 S  S  S  ..
+Y=06  .. D1 P1 M3 M3 M3 M3 M3 P1 P1 P1 P2 S  S  S  ..
+Y=05  .. D1 P1 P1 P1 P1 P1 P2 P1 P1 P1 P2 S  S  .. ..
+Y=04  .. .. D1 P1 P2 S  S  P2 P1 P1 P1 P2 S  .. .. ..   <- Dark hollow (S/P2) inside cable loop center
+Y=03  .. .. D1 P1 P2 S  S  P2 P1 P1 P1 D1 .. .. .. ..
+Y=02  .. .. D1 P1 P1 P2 P2 P1 P1 P1 D1 .. .. .. .. ..   <- Front regolith supporting cable loop
+Y=01  .. .. .. D1 P1 P1 P1 P1 P1 D1 .. .. .. .. .. ..
+Y=00  .. .. .. .. D1 D1 P1 D1 .. .. .. .. .. .. .. ..   <- Front dust drift tongue
+Z = 1 (lower buried chassis, dust drifts, braided cable loop, buried solar panel base)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. D1 D1 P1 D1 .. .. D1 D1 M3 M3 .. .. ..   <- Rear dust bank + buried solar frame backing
+Y=09  .. D1 F2 M3 M3 M3 M3 M3 D1 D1 C1 M3 M3 .. .. ..   <- Foil hull corner + buried lower solar cells
+Y=08  .. D1 F1 M3 M3 M3 M3 M3 S  D1 C2 M3 M3 .. .. ..   <- Torn chassis interior (S) + busbar rib (C2)
+Y=07  .. D1 M2 M3 M3 M3 M3 S  S  D1 C1 M3 M3 .. .. ..
+Y=06  .. .. M2 M3 M3 M3 M3 M3 M3 D1 C1 M3 M3 .. .. ..
+Y=05  .. .. D1 M3 M3 M2 M2 M3 D1 M3 D1 M3 M3 .. .. ..   <- Bulkhead base + cable junction (X=9) + dusty crack mouth (X=10)
+Y=04  .. .. .. K1 K1 .. .. .. .. M3 K1 D1 M3 .. .. ..   <- Cable loop arms framing open center (X=5..8)
+Y=03  .. .. .. K1 K1 .. .. .. .. K1 K1 .. .. .. .. ..
+Y=02  .. .. .. K1 K1 K1 .. .. K1 K1 .. .. .. .. .. ..   <- Front-side curves of braided cable loop
+Y=01  .. .. .. .. K1 K1 M3 K1 K1 .. .. .. .. .. .. ..   <- Front cable bend with dark steel clamp (M3)
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (bulkhead with nameplate N1, strut clevis mount, cable arches, lower-mid solar panel)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. M2 M3 M3 .. ..   <- Intact rear aluminum panel frame (M2) + backing (M3)
+Y=09  .. .. D1 F2 M2 M2 M3 D1 .. .. .. C1 M3 M3 .. ..
+Y=08  .. .. M3 M3 M2 M2 M3 S  .. .. .. C2 M3 M3 .. ..   <- 2x2 strut clevis (X=2..3) + solar busbar (C2)
+Y=07  .. .. M3 M3 M2 M2 M3 S  .. .. .. C1 M3 M3 .. ..
+Y=06  .. .. M2 M2 M2 M2 M2 D1 .. .. .. S  M3 M3 .. ..   <- Lower jagged solar crack (S at X=11)
+Y=05  .. .. .. M3 M3 N1 N1 M3 .. .. .. S  M3 M3 .. ..   <- Bulkhead front: cable boot (X=3), nameplate (N1, X=5..6)
+Y=04  .. .. .. K1 .. .. .. .. .. M3 .. D1 M3 M3 .. ..   <- Raised cable arches (X=3, X=9) + dusty broken panel corner
+Y=03  .. .. .. M3 K1 .. .. .. .. K1 .. .. .. .. .. ..   <- Cable arch clamp (M3) on left + right arch crest
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (chassis top cap, rising foil-wrapped strut base, middle solar panel slope)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. M2 M3 M3 ..   <- Rear aluminum frame (M2) + dark backing (M3)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. C1 M3 M3 ..
+Y=08  .. .. F1 F2 F1 M2 M3 .. .. .. .. .. C2 M3 M3 ..   <- 2x2 gold-foil strut base (X=2..3) beside top cap
+Y=07  .. .. F2 F1 F2 M2 M3 .. .. .. .. .. C1 M3 M3 ..
+Y=06  .. .. .. .. M3 M2 D1 .. .. .. .. .. S  M3 M3 ..   <- Dusty chassis cap + solar crack (S at X=12)
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. C2 M3 M3 ..   <- Lower solar busbar stripe (C2)
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. C1 M3 M3 ..   <- Jagged broken front solar shard
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (angled rising foil strut, upper-mid solar panel slope with jogging crack)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. M2 M3 M3   <- Rear aluminum frame (M2) + backing (M3)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. C1 M3 M3
+Y=08  .. .. .. F1 F2 .. .. .. .. .. .. .. .. C2 M3 M3   <- 2x2 rising Kapton-wrapped strut (X=3..4)
+Y=07  .. .. .. F2 F1 .. .. .. .. .. .. .. .. S  M3 M3   <- Crack jogs up into Y=7 (S at X=13)
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. S  M3 M3
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. C2 M3 M3
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. C1 M3 ..   <- Front-right panel edge snapped short at X=15
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (buckled strut elbow with exposed steel core, top intact solar corner with chipped frame notch)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. M2 M2   <- Intact 90° rear-right aluminum corner
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. C1 M2
+Y=08  .. .. .. .. F2 F1 .. .. .. .. .. .. .. .. C2 M2   <- Buckled strut knee (X=4..5) + top busbar
+Y=07  .. .. .. .. M2 M3 .. .. .. .. .. .. .. .. S  ..   <- Exposed bent core (M2/M3) + chipped outer frame notch (X=15)
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. .. C1 M2
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. C2 M2   <- Snapped lower end of top frame
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 6 (bent upper foil-wrapped strut arm cantilevered sharply right over the wreckage)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. F2 F1 F1 F2 .. .. .. .. .. .. .. ..   <- Bent upper strut arm (X=4..7, Y=7..8)
+Y=07  .. .. .. .. F1 F2 F1 M3 .. .. .. .. .. .. .. ..   <- Crinkled foil with dark retention band (M3)
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 7 (bent strut tip and sheared aluminum mounting flange)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. F1 F2 M2 .. .. .. .. .. .. ..   <- Foil tip ending in sheared aluminum flange (M2)
+Y=07  .. .. .. .. .. .. F2 M3 M2 .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..

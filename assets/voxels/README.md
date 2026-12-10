@@ -94,6 +94,43 @@ Soil tiles: `soil_untilled.glb` and `soil_tilled.glb` (0.1 m voxels, centered on
 Rocks: each rock is a `StaticBody3D` on `collision_layer = 5` (world + signal_occluder) with a box `Shape`, so LOS keeps working whatever the `Model` slot shows. Keep that layer if you replace them.
 
 
+## Environment props and season variants (slice 263, none placed)
+
+Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.
+
+| File | What | Size | Notes |
+|---|---|---|---|
+| `zone_aquifer_walkway.glb` | Aquifer-zone walkway tile | 1.6 × 0.8 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_ventifact_rock.glb` | Wind-carved ventifact rock, fluted windward flank | 1.4 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_ventifact_rock_b.glb` | Low ventifact rock, second shape | 1.6 × 0.7 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_dust_drift.glb` | Wind-blown dust drift | 1.6 × 0.4 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_frost_patch.glb` | Winter-morning CO2 frost patch (seasonal) | 1.6 × 0.2 × 1.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_frost_rock.glb` | Frost-rimed rock (seasonal) | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_crater_rim_small.glb` | Small crater rim arc | 2.0 × 0.6 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_layered_outcrop.glb` | Layered sedimentary outcrop | 2.0 × 1.4 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_hematite_blueberries.glb` | Scatter of hematite spherules | 1.2 × 0.3 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_dust_devil_track.glb` | Dust-devil track scar, one voxel thick | 2.4 × 0.1 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_old_lander_debris.glb` | Old lander debris | 1.6 × 0.8 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_survey_stake_flag.glb` | Survey stake with a flag | 0.6 × 1.8 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Flag lamp `G1` is the `emit_flag_light` part. Not placed. |
+| `env_greenhouse_moss_patch.glb` | Greenhouse moss patch, growing | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_greenhouse_moss_patch_dormant.glb` | Greenhouse moss patch, dormant (swaps with the growing one) | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_lichen_crust_rock.glb` | Lichen-crusted rock | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_storm_marker_beacon.glb` | Storm marker beacon (for the storm event) | 0.6 × 1.6 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Lamp `G` is the `emit_beacon` part. Not placed. |
+| `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+
+Season variants (`_mossy`, `_overrun`, `_rain`, `_snow`) of the farm's rocks, shrub and basalt columns. Each swaps in for its base model on the same footprint (some are 1–2 voxels taller or deeper, see the sheet). They regenerate byte for byte from the sheets with `build_new_sheets.py`. Not placed.
+
+| Files | Base | Voxel size |
+|---|---|---|
+| `boulder_a_mossy.glb`, `boulder_a_overrun.glb`, `boulder_a_rain.glb`, `boulder_a_snow.glb` | `boulder_a.glb` | 0.2 m |
+| `boulder_b_mossy.glb`, `boulder_b_overrun.glb`, `boulder_b_rain.glb`, `boulder_b_snow.glb` | `boulder_b.glb` | 0.2 m |
+| `boulder_c_mossy.glb`, `boulder_c_overrun.glb`, `boulder_c_rain.glb`, `boulder_c_snow.glb` | `boulder_c.glb` | 0.2 m |
+| `boulder_d_mossy.glb`, `boulder_d_overrun.glb`, `boulder_d_rain.glb`, `boulder_d_snow.glb` | `boulder_d.glb` | 0.2 m |
+| `bitterberry_shrub_mossy.glb`, `bitterberry_shrub_overrun.glb`, `bitterberry_shrub_rain.glb`, `bitterberry_shrub_snow.glb` | `bitterberry_shrub.glb` | 0.1 m |
+| `basalt_column_cluster_mossy.glb`, `basalt_column_cluster_overrun.glb`, `basalt_column_cluster_rain.glb`, `basalt_column_cluster_snow.glb` | `basalt_column_cluster.glb` | 0.2 m |
+
 ## Upgrade visuals
 
 Wide treads widen the greybox `Wheel*` cylinders, or swap `tractor.glb` for
