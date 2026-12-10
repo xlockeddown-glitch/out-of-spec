@@ -339,7 +339,18 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 static func seasonal_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var season: StringName = season_for_day(day)
 	var drift: bool = drift_active(world_seed, day)
-	return _seasonal_for(world_seed, season, drift)
+	var props: Array[Dictionary] = _seasonal_for(world_seed, season, drift)
+	if not Weather.storm_on(world_seed, day):
+		return props
+	# Beacon cells stay free of seasonal props on storm days.
+	var beacon_cells: Dictionary[Vector2i, bool] = {}
+	for beacon: Dictionary in storm_props(world_seed, day):
+		beacon_cells[Terrain.cell_at(beacon["at"])] = true
+	var kept: Array[Dictionary] = []
+	for prop: Dictionary in props:
+		if not beacon_cells.has(Terrain.cell_at(prop["at"])):
+			kept.append(prop)
+	return kept
 
 
 static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> Array[Dictionary]:

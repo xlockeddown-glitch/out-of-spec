@@ -105,6 +105,18 @@ func test_beacons_avoid_permanent_props() -> String:
 	return ""
 
 
+func test_seasonal_props_avoid_beacons() -> String:
+	for world_seed: int in range(1, 9):
+		for day: int in _storm_days_for(world_seed, 1):
+			var beacon_cells: Dictionary[Vector2i, bool] = {}
+			for beacon: Dictionary in EnvScatter.storm_props(world_seed, day):
+				beacon_cells[Terrain.cell_at(beacon["at"])] = true
+			for prop: Dictionary in EnvScatter.seasonal_props(world_seed, day):
+				if beacon_cells.has(Terrain.cell_at(prop["at"])):
+					return "Seed %d day %d: a seasonal prop shares a beacon cell." % [world_seed, day]
+	return ""
+
+
 func test_env_dressing_storm_group() -> String:
 	var storm: int = _find_storm_day()
 	var calm: int = -1
