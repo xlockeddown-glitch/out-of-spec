@@ -51,6 +51,17 @@ const TOO_FAR_TEXT: String = "Move closer."
 ## Pure integer hash (ZoneDepth.stream / ZoneDepth.draw), never Godot RNG.
 static func layout(world_seed: int, day: int) -> Dictionary:
 	var base: int = ZoneDepth.stream(world_seed, ZONE, DEPTH, day)
+	var picks: Array[int] = []
+	var flips: Array[int] = []
+	for slot: int in ROOM_SLOTS.size():
+		picks.append(ZoneDepth.draw(base, 10 + slot, PIECES.size()))
+		flips.append(ZoneDepth.draw(base, 20 + slot, 2))
+	return layout_from(day, picks, flips, ZoneDepth.draw(base, 30, 2), ZoneDepth.draw(base, 31, 2))
+
+
+## The layout for explicit draws: one PIECES index and one flip (0/1) per room slot, then the
+## west and east drop shifts (0/1). `layout` hashes these; tests enumerate every combination.
+static func layout_from(day: int, picks: Array[int], flips: Array[int], west_shift: int, east_shift: int) -> Dictionary:
 	var cells: Array = []
 	for y: int in HEIGHT:
 		var row: Array = []
@@ -60,8 +71,8 @@ static func layout(world_seed: int, day: int) -> Dictionary:
 
 	var rooms: Array[Rect2i] = []
 	for slot: int in ROOM_SLOTS.size():
-		var piece: Array = PIECES[ZoneDepth.draw(base, 10 + slot, PIECES.size())]
-		var flipped: bool = ZoneDepth.draw(base, 20 + slot, 2) == 1
+		var piece: Array = PIECES[picks[slot]]
+		var flipped: bool = flips[slot] == 1
 		var room := Rect2i(ROOM_SLOTS[slot], ROOM_SIZE)
 		rooms.append(room)
 		for y: int in ROOM_SIZE.y:
@@ -76,8 +87,8 @@ static func layout(world_seed: int, day: int) -> Dictionary:
 	# Hash-shifted passages: the middle room hangs straight under the trunk; the side
 	# rooms join it by a corridor along the trunk's south rows and a drop into the room.
 	_carve(cells, Rect2i(7, 7, 2, 3))
-	var west_x: int = 2 + ZoneDepth.draw(base, 30, 2)
-	var east_x: int = 11 + ZoneDepth.draw(base, 31, 2)
+	var west_x: int = 2 + west_shift
+	var east_x: int = 11 + east_shift
 	_carve(cells, Rect2i(4, 6, 3, 2))
 	_carve(cells, Rect2i(8, 6, 3, 2))
 	_carve(cells, Rect2i(west_x, 6, 2, 4))

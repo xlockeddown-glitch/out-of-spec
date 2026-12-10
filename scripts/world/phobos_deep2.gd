@@ -36,6 +36,7 @@ func _ready() -> void:
 	_build_hud()
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.loadouts_changed.connect(_dress_walker)
+	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 
 
@@ -44,6 +45,8 @@ func _exit_tree() -> void:
 		GameState.shuttle_trips_changed.disconnect(_on_trips_changed)
 	if GameState.loadouts_changed.is_connected(_dress_walker):
 		GameState.loadouts_changed.disconnect(_dress_walker)
+	if GameState.phone_message.is_connected(_toast):
+		GameState.phone_message.disconnect(_toast)
 
 
 func _input(event: InputEvent) -> void:

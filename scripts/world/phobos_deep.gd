@@ -16,6 +16,8 @@ const LIFT_ARRIVE_OFFSET := Vector3(0.0, 0.0, 2.2)
 
 ## Set by Station deck 2 before it swaps back here; read once so the walker arrives at the lift.
 static var arrive_at_lift: bool = false
+## A guest's dust state, kept across the trip to deck 2 (the host's own state is read on return).
+static var carried_dusty: bool = true
 
 var walker: PhobosWalker
 var camera: IsoCamera
@@ -68,7 +70,7 @@ func _ready() -> void:
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
 	if _from_deck2:
-		dusty = true if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+		dusty = carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 		return
 	dusty = true
 	# The dust hint only on a real trip: a bare scene load is not a first contact.
@@ -622,11 +624,14 @@ func _on_hatch_up() -> void:
 func _on_lift_down() -> void:
 	if _leaving or not _near(PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL)):
 		return
-	var problem: String = GameState.phobos_deep_problem()
+	# A guest already passed the host's gate on the way into deck 1 (enter_phobos_deep), and its own
+	# lab state is not host-authoritative here, so only the host checks the gate locally.
+	var problem: String = "" if FarmCommands.guest else GameState.phobos_deep_problem()
 	if problem != "":
 		_toast("WAY DOWN: " + problem)
 		return
 	_leaving = true
+	carried_dusty = dusty
 	_swap_to(PhobosDeep2.SCENE_PATH)
 
 

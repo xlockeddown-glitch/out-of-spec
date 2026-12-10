@@ -20,7 +20,27 @@ func _drop(node: Node) -> void:
 	node.free()
 
 
-func test_layout_is_deterministic_and_fully_reachable() -> String:
+func _grid_problem(data: Dictionary, label: String) -> String:
+	var grid: PackedStringArray = data["grid"]
+	if grid.size() != PhobosDepth2.HEIGHT:
+		return "Grid must be %d rows." % PhobosDepth2.HEIGHT
+	var lift: Vector2i = data["lift"]
+	if grid[lift.y][lift.x] != ".":
+		return "Lift cell must be floor (%s)." % label
+	var reached: Array[Vector2i] = ZoneDepth.reachable(grid, PhobosDepth2.START_CELL)
+	if not lift in reached:
+		return "Lift unreachable (%s)." % label
+	var floors: int = 0
+	for line: String in grid:
+		if line.length() != PhobosDepth2.WIDTH:
+			return "Grid must be %d columns." % PhobosDepth2.WIDTH
+		floors += line.count(".")
+	if reached.size() != floors:
+		return "Unreachable floor (%s): %d of %d." % [label, reached.size(), floors]
+	return ""
+
+
+func test_layout_is_deterministic_and_reachable_on_sampled_seeds() -> String:
 	var a: Dictionary = PhobosDepth2.layout(424242, 5)
 	var b: Dictionary = PhobosDepth2.layout(424242, 5)
 	if a["grid"] != b["grid"] or a["start"] != b["start"] or a["lift"] != b["lift"]:
@@ -30,25 +50,62 @@ func test_layout_is_deterministic_and_fully_reachable() -> String:
 	for seed_index: int in 40:
 		var world_seed: int = 1000 + seed_index * 7919
 		for day: int in range(1, 31):
-			var data: Dictionary = PhobosDepth2.layout(world_seed, day)
-			var grid: PackedStringArray = data["grid"]
-			if grid.size() != PhobosDepth2.HEIGHT:
-				return "Grid must be %d rows." % PhobosDepth2.HEIGHT
-			var lift: Vector2i = data["lift"]
-			if grid[lift.y][lift.x] != ".":
-				return "Lift cell must be floor (seed %d day %d)." % [world_seed, day]
-			var reached: Array[Vector2i] = ZoneDepth.reachable(grid, PhobosDepth2.START_CELL)
-			if not lift in reached:
-				return "Lift unreachable on seed %d day %d." % [world_seed, day]
+			var problem: String = _grid_problem(PhobosDepth2.layout(world_seed, day), "seed %d day %d" % [world_seed, day])
+			if problem != "":
+				return problem
+	return ""
+
+
+## layout() only depends on 4^3 pieces x 2^3 flips x 2 x 2 draws; check every one of them.
+func test_every_draw_combination_is_fully_reachable() -> String:
+	var rooms: int = PhobosDepth2.ROOM_SLOTS.size()
+	var pieces: int = PhobosDepth2.PIECES.size()
+	var total: int = int(pow(float(pieces * 2), float(rooms))) * 4
+	var checked: int = 0
+	for code: int in total:
+		var rest: int = code
+		var picks: Array[int] = []
+		var flips: Array[int] = []
+		for _slot: int in rooms:
+			picks.append(rest % pieces)
+			rest /= pieces
+			flips.append(rest % 2)
+			rest /= 2
+		var data: Dictionary = PhobosDepth2.layout_from(1, picks, flips, rest % 2, (rest / 2) % 2)
+		var problem: String = _grid_problem(data, "draws %s %s %d" % [picks, flips, rest])
+		if problem != "":
+			return problem
+		checked += 1
+	if checked != 2048:
+		return "Expected 2048 combinations, checked %d." % checked
+	return ""
+
+
+func test_every_piece_connects_all_edges_in_both_flips() -> String:
+	for index: int in PhobosDepth2.PIECES.size():
+		var piece: Array = PhobosDepth2.PIECES[index]
+		for flipped: bool in [false, true]:
+			var grid := PackedStringArray()
+			for y: int in 4:
+				var line: String = piece[y]
+				grid.append(line.reverse() if flipped else line)
+			var start := Vector2i(-1, -1)
 			var floors: int = 0
-			for line: String in grid:
-				if line.length() != PhobosDepth2.WIDTH:
-					return "Grid must be %d columns." % PhobosDepth2.WIDTH
-				floors += line.count(".")
-			if reached.size() != floors:
-				return "Unreachable floor on seed %d day %d (%d of %d)." % [world_seed, day, reached.size(), floors]
-			if data.has("finds"):
-				return "Deck 2 has no finds."
+			for y: int in 4:
+				for x: int in 4:
+					if grid[y][x] == ".":
+						floors += 1
+						if start.x < 0:
+							start = Vector2i(x, y)
+			if ZoneDepth.reachable(grid, start).size() != floors:
+				return "Piece %d (flipped %s) has a cut-off floor cell." % [index, flipped]
+			for edge: Array in [[0, 0, 1, 0], [0, 3, 1, 0], [0, 0, 0, 1], [3, 0, 0, 1]]:
+				var open: bool = false
+				for i: int in 4:
+					if grid[int(edge[1]) + int(edge[3]) * i][int(edge[0]) + int(edge[2]) * i] == ".":
+						open = true
+				if not open:
+					return "Piece %d (flipped %s) has a walled edge." % [index, flipped]
 	return ""
 
 
@@ -75,17 +132,16 @@ func test_scene_is_lit_and_has_a_lift_up_that_returns_to_deck_1() -> String:
 	GameState.shuttle_trips[GameState.local_player_id] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0e9 }
 	var deck: PhobosDeep2 = _open(PhobosDeep2.SCENE_PATH) as PhobosDeep2
 	var problem: String = ""
-	if deck.lamps.size() < 3:
-		problem = "Deck 2 needs lamps over its rooms, got %d." % deck.lamps.size()
+	if deck.lamps.size() != 2 + PhobosDepth2.ROOM_SLOTS.size():
+		problem = "Deck 2 needs one lamp per room, got %d." % deck.lamps.size()
 	elif deck.lift_up_click == null:
 		problem = "Deck 2 needs a lift up clickable."
 	else:
-		for room: Rect2i in [PhobosDepth2.ARRIVAL_ROOM, PhobosDepth2.TRUNK]:
-			if not _lit(deck, PhobosDepth2.cell_to_world(room.position + room.size / 2)):
-				problem = "Room %s is not lit." % [room]
-		for slot: Vector2i in PhobosDepth2.ROOM_SLOTS:
-			if not _lit(deck, PhobosDepth2.cell_to_world(slot + PhobosDepth2.ROOM_SIZE / 2)):
-				problem = "Room at %s is not lit." % [slot]
+		var grid: PackedStringArray = deck.layout_data["grid"]
+		for y: int in PhobosDepth2.HEIGHT:
+			for x: int in PhobosDepth2.WIDTH:
+				if grid[y][x] == "." and not _lit(deck, PhobosDepth2.cell_to_world(Vector2i(x, y))):
+					problem = "Floor cell (%d, %d) is not lit." % [x, y]
 	if problem == "":
 		var seen: Array[String] = []
 		deck.change_scene = func(path: String) -> void: seen.append(path)
@@ -126,6 +182,7 @@ func test_deck_1_lift_down_reaches_deck_2_under_the_same_gate() -> String:
 		var seen: Array[String] = []
 		deep.change_scene = func(path: String) -> void: seen.append(path)
 		deep.walker.position = PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL)
+		var deck_before_swap: Dictionary = GameState._on_phobos_deck.duplicate(true)
 		# Closed gate: refused, stays put.
 		GameState.lab_gates_kept.clear()
 		GameState.lab_xp = 0
@@ -136,7 +193,12 @@ func test_deck_1_lift_down_reaches_deck_2_under_the_same_gate() -> String:
 		deep._on_lift_down()
 		if problem == "" and seen != [PhobosDeep2.SCENE_PATH]:
 			problem = "The lift down must reach deck 2, got %s." % [seen]
-	_drop(deep)
+		_drop(deep)
+		if problem == "" and GameState._on_phobos_deck != deck_before_swap:
+			problem = "Dropping deck 1 for deck 2 must not clear the deck flag."
+		deep = null
+	if deep != null:
+		_drop(deep)
 
 	# Deck 2 sets no trip or deck state, and coming back arrives at the lift.
 	if problem == "":
@@ -165,3 +227,137 @@ func test_deck_1_lift_down_reaches_deck_2_under_the_same_gate() -> String:
 	GameState.lab_xp = held_xp
 	GameClock.elapsed_days = held_clock
 	return problem
+
+
+## Runs a deck 1 -> deck 2 -> deck 1 round trip after a wipe; returns "" or the problem.
+func _round_trip(as_guest: bool) -> String:
+	var held_gates: Array[String] = GameState.lab_gates_kept
+	var held_xp: int = GameState.lab_xp
+	var held_trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var held_places: Dictionary = GameState.player_places.duplicate(true)
+	var held_deck: Dictionary = GameState._on_phobos_deck.duplicate(true)
+	var held_wiped: Dictionary = GameState._phobos_wiped.duplicate(true)
+	var held_clock: float = GameClock.elapsed_days
+	var held_guest: bool = FarmCommands.guest
+	GameClock.elapsed_days = 6.25
+	var me: String = GameState.local_player_id
+	GameState.shuttle_trips[me] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0e9 }
+	GameState.player_places[me] = [Shuttle.PHOBOS, 0]
+	GameState.lab_gates_kept = [PhobosDepth.DEEP_GATE]
+	GameState.enter_phobos_deep()
+	GameState.wipe_phobos_dust()
+	var problem: String = ""
+	if GameState.is_phobos_dusty(me):
+		problem = "Setup: the wipe should have cleaned the optics."
+	var deep: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
+	var seen: Array[String] = []
+	deep.change_scene = func(path: String) -> void: seen.append(path)
+	deep.dusty = false
+	deep.walker.position = PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL)
+	var deck_before: Dictionary = GameState._on_phobos_deck.duplicate(true)
+	var wiped_before: Dictionary = GameState._phobos_wiped.duplicate(true)
+	if as_guest:
+		FarmCommands.guest = true
+		# A guest's own lab state is not the host's: the lift must not refuse on it.
+		GameState.lab_gates_kept.clear()
+		GameState.lab_xp = 0
+	deep._on_lift_down()
+	if problem == "" and seen != [PhobosDeep2.SCENE_PATH]:
+		problem = "The lift down must go to deck 2, got %s (guest %s)." % [seen, as_guest]
+	_drop(deep)
+	if problem == "":
+		var deck: PhobosDeep2 = _open(PhobosDeep2.SCENE_PATH) as PhobosDeep2
+		deck.change_scene = func(_path: String) -> void: pass
+		deck.walker.position = PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL)
+		deck._on_lift_up()
+		_drop(deck)
+		var back: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
+		if back.dusty:
+			problem = "Coming back from deck 2 must not re-dust the optics (guest %s)." % as_guest
+		elif back._dust_tip != "":
+			problem = "Coming back from deck 2 must not show the dust tip."
+		elif GameState._on_phobos_deck != deck_before or GameState._phobos_wiped != wiped_before:
+			problem = "The round trip must not touch deck or wipe state (enter/leave_phobos_deep)."
+		elif GameState.is_phobos_dusty(me):
+			problem = "The host's wipe must survive the round trip."
+		_drop(back)
+	PhobosDeep.arrive_at_lift = false
+	PhobosDeep.carried_dusty = true
+	FarmCommands.guest = held_guest
+	GameState._on_phobos_deck = held_deck
+	GameState._phobos_wiped = held_wiped
+	GameState.player_places = held_places
+	GameState.shuttle_trips = held_trips
+	GameState.lab_gates_kept = held_gates
+	GameState.lab_xp = held_xp
+	GameClock.elapsed_days = held_clock
+	return problem
+
+
+func test_round_trip_keeps_the_wipe_and_presence() -> String:
+	return _round_trip(false)
+
+
+func test_guest_round_trip_keeps_its_wipe_and_ignores_local_lab_state() -> String:
+	return _round_trip(true)
+
+
+func test_recall_on_deck_2_goes_home_by_signal_and_by_grace() -> String:
+	var held_trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var me: String = GameState.local_player_id
+	var problem: String = ""
+	GameState.shuttle_trips[me] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0e9 }
+	var deck: PhobosDeep2 = _open(PhobosDeep2.SCENE_PATH) as PhobosDeep2
+	var seen: Array[String] = []
+	deck.change_scene = func(path: String) -> void: seen.append(path)
+	GameState.shuttle_trips.erase(me)
+	GameState.shuttle_trips_changed.emit()
+	if seen != [SceneSwitcher.FARM_SCENE]:
+		problem = "A recall while on deck 2 must go to the farm, got %s." % [seen]
+	_drop(deck)
+	if problem == "":
+		# No trip at all: after the grace period the host walks home.
+		var late: PhobosDeep2 = _open(PhobosDeep2.SCENE_PATH) as PhobosDeep2
+		var late_seen: Array[String] = []
+		late.change_scene = func(path: String) -> void: late_seen.append(path)
+		late._since_s = PhobosDeep2.GRACE_S + 1.0
+		late._process(0.1)
+		if late_seen != [SceneSwitcher.FARM_SCENE]:
+			problem = "No trip past the grace period must go to the farm, got %s." % [late_seen]
+		_drop(late)
+	GameState.shuttle_trips = held_trips
+	return problem
+
+
+## A guest whose trip sync is late reports exactly what deck 1 does: Phobos depth 0, and the
+## host takes that as no change (presence stays on the moon, the deck flag is untouched).
+func test_deck_2_grace_report_matches_deck_1_and_leaves_host_presence_alone() -> String:
+	for path: String in ["res://scripts/world/phobos_deep.gd", "res://scripts/world/phobos_deep2.gd"]:
+		if not FileAccess.get_file_as_string(path).contains("&\"report_place\", [Shuttle.PHOBOS, 0])"):
+			return "%s must report [Shuttle.PHOBOS, 0] on its grace path." % path
+	var held_trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var held_places: Dictionary = GameState.player_places.duplicate(true)
+	var held_deck: Dictionary = GameState._on_phobos_deck.duplicate(true)
+	var me: String = GameState.local_player_id
+	GameState.shuttle_trips[me] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0e9 }
+	GameState.player_places[me] = [Shuttle.PHOBOS, 0]
+	GameState._on_phobos_deck[me] = PhobosDepth.DEPTH
+	var reply: String = GameState.report_place(Shuttle.PHOBOS, 0, me)
+	var problem: String = ""
+	if reply != "":
+		problem = "The grace report must be accepted for a player on a trip: %s" % reply
+	elif GameState.place_of(me) != Shuttle.PHOBOS or GameState.depth_of(me) != 0 or not bool(GameState._on_phobos_deck.get(me, false)):
+		problem = "The grace report must not move presence or clear the deck flag."
+	GameState._on_phobos_deck = held_deck
+	GameState.player_places = held_places
+	GameState.shuttle_trips = held_trips
+	return problem
+
+
+func test_deck_2_does_not_broadcast_or_place_peers() -> String:
+	# Walking is keys only and PhobosWalker never sends its position, so deck 2 adds no ghosts.
+	var source: String = FileAccess.get_file_as_string("res://scripts/world/phobos_walker.gd")
+	for word: String in ["CoopSession", "CoopWalkers", "rpc"]:
+		if source.contains(word):
+			return "PhobosWalker must not broadcast its position (found %s)." % word
+	return ""
