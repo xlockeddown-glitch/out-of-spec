@@ -9,6 +9,8 @@ var _permanent: Node3D
 var _season: Node3D
 var _built_seed: int = -1
 var _season_key: String = ""
+var _seen_day: int = -1
+var _seen_seed: int = -1
 
 
 func _ready() -> void:
@@ -19,9 +21,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var key: String = EnvScatter.state_key(GameState.world_seed, GameClock.get_day_index())
-	if key != _season_key:
-		_refresh_season(GameState.world_seed, GameClock.get_day_index())
+	# Two ints per frame; the key string is only built when the day or seed moved.
+	var day: int = GameClock.get_day_index()
+	if day == _seen_day and GameState.world_seed == _seen_seed:
+		return
+	_seen_day = day
+	_seen_seed = GameState.world_seed
+	if EnvScatter.state_key(_seen_seed, day) != _season_key:
+		_refresh_season(_seen_seed, day)
 
 
 func _rebuild_on_seed() -> void:

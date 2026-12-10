@@ -121,6 +121,8 @@ var _drawn: Dictionary[MultiMesh, Array] = {}
 ## The base model path of each drawing, so a season can swap it.
 var _drawn_path: Dictionary[MultiMesh, String] = {}
 var _variant_key: String = ""
+var _seen_day: int = -1
+var _seen_seed: int = -1
 
 
 ## One plant: what, where its base is, how big and which way.
@@ -170,7 +172,12 @@ func _ready() -> void:
 ## Basalt columns and shrubs wear the season's look (snow, rain, moss, dust). The key comes from
 ## the seed and the synced day, so every PC agrees and no message is needed (slice 264).
 func _process(_delta: float) -> void:
-	if EnvScatter.state_key(GameState.world_seed, GameClock.get_day_index()) != _variant_key:
+	var day: int = GameClock.get_day_index()
+	if day == _seen_day and GameState.world_seed == _seen_seed:
+		return
+	_seen_day = day
+	_seen_seed = GameState.world_seed
+	if EnvScatter.state_key(_seen_seed, day) != _variant_key:
 		_refresh_variants()
 
 
@@ -179,17 +186,20 @@ func _refresh_variants() -> void:
 	_variant_key = EnvScatter.state_key(GameState.world_seed, day)
 	var season: StringName = EnvScatter.season_for_day(day)
 	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
+	var basalt_path: String = EnvScatter.variant_path(ROCK_MODELS[Rock.BASALT], season, drift)
 	for at: Vector2i in _rocks:
 		if ROCKS[at] != Rock.BASALT:
 			continue
 		for child: Node in _rocks[at].get_children():
 			var slot := child as ModelSlot
 			if slot != null:
-				slot.swap_model(EnvScatter.variant_path(ROCK_MODELS[Rock.BASALT], season, drift))
+				slot.swap_model(basalt_path)
 	for multi: MultiMesh in _drawn:
 		var path: String = _drawn_path.get(multi, "")
 		if path != "":
-			multi.mesh = _mesh_of(EnvScatter.variant_path(path, season, drift))
+			var variant: String = EnvScatter.variant_path(path, season, drift)
+			# Always set, so spring goes back to the base model after winter.
+			multi.mesh = _mesh_of(variant)
 
 
 ## Half a rock's size along x and z.

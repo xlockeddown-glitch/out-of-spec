@@ -273,3 +273,22 @@ func test_variants_swap_with_season() -> String:
 	if hill == null or not hill.source_code.contains("EnvScatter.variant_path"):
 		return "HillDressing does not swap variants"
 	return ""
+
+
+func test_seeds_differ_and_dressing_places_models() -> String:
+	EnvScatter.reset()
+	var a: Array[Dictionary] = EnvScatter.permanent_props(SEEDS[0])
+	var b: Array[Dictionary] = EnvScatter.permanent_props(SEEDS[1])
+	var a_again: Array[Dictionary] = EnvScatter.permanent_props(SEEDS[0])
+	if a.is_empty() or a == b:
+		return "different seeds should give different, non-empty scatter"
+	if a != a_again:
+		return "seed A, B, A should give the same A"
+	var dressing := EnvDressing.new()
+	dressing.build(SEEDS[0], 22)
+	var perm_children: int = dressing.get_node("Permanent").get_child_count()
+	var season_children: int = dressing.get_node("Season").get_child_count()
+	dressing.free()
+	if perm_children == 0 or season_children == 0:
+		return "EnvDressing placed no models (permanent %d, season %d)" % [perm_children, season_children]
+	return ""
