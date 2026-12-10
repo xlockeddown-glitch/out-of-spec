@@ -29,7 +29,7 @@ func _process(_delta: float) -> void:
 		return
 	_seen_day = day
 	_seen_seed = GameState.world_seed
-	if EnvScatter.state_key(_seen_seed, day) != _season_key:
+	if _season_key_for(_seen_seed, day) != _season_key:
 		_refresh_season(_seen_seed, day)
 	# Storm presence flips with the day on its own, whatever the season key says.
 	if _storm_key_for(_seen_seed, day) != _storm_key:
@@ -78,13 +78,18 @@ func _refresh_storm(world_seed: int, day: int) -> void:
 	_refresh_visibility()
 
 
+## Season key plus storm presence: seasonal props skip beacon cells on storm days.
+static func _season_key_for(world_seed: int, day: int) -> String:
+	return "%s|%s" % [EnvScatter.state_key(world_seed, day), "1" if Weather.storm_on(world_seed, day) else "0"]
+
+
 func _refresh_season(world_seed: int, day: int) -> void:
 	if is_instance_valid(_season):
 		_season.free()
 	_season = Node3D.new()
 	_season.name = "Season"
 	add_child(_season)
-	_season_key = EnvScatter.state_key(world_seed, day)
+	_season_key = _season_key_for(world_seed, day)
 	_populate(_season, EnvScatter.seasonal_props(world_seed, day))
 	_refresh_visibility()
 
