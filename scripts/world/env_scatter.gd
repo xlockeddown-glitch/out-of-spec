@@ -347,6 +347,7 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 		var biome: StringName = BiomeData.biome_at(at)
 		if biome == BiomeData.FARM or biome == &"":
 			continue
+		fixed_cells[terrain_cell] = true
 		var model: StringName = _pick_biome_model(world_seed, cell, biome)
 		var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
 		var scale_val: float = float(_SCALES[SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_SCALE) % _SCALES.size()]) / float(_PARTS)
@@ -372,7 +373,6 @@ static func _append_satellites(out: Array[Dictionary], world_seed: int, cell: Ve
 	if options.is_empty():
 		return
 	var table: Dictionary = BIOME_WEIGHTS.get(biome, _FALLBACK_WEIGHTS)
-	var used: Dictionary[Vector2i, bool] = {anchor_cell: true}
 	var count: int = 1 + SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_CLUSTER_COUNT) % CLUSTER_MAX_SATELLITES
 	for i: int in count:
 		var key_x: int = cell.x * 8 + i
@@ -380,14 +380,14 @@ static func _append_satellites(out: Array[Dictionary], world_seed: int, cell: Ve
 		var dist: float = float(CLUSTER_DIST_MIN_16 + SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_DIST) % CLUSTER_DIST_SPAN_16) / float(_PARTS)
 		var sat_at: Vector2 = anchor_at + Vector2(cos(angle), sin(angle)) * dist
 		var sat_cell: Vector2i = Terrain.cell_at(sat_at)
-		if used.has(sat_cell) or fixed_cells.has(sat_cell) or not _is_point_clear(sat_at, sat_cell):
+		if fixed_cells.has(sat_cell) or not _is_point_clear(sat_at, sat_cell):
 			continue
 		if BiomeData.biome_at(sat_at) != biome:
 			continue
 		var sat_model: StringName = options[SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_MODEL) % options.size()]
-		if not table.has(sat_model):
+		if int(table.get(sat_model, 0)) <= 0:
 			continue
-		used[sat_cell] = true
+		fixed_cells[sat_cell] = true
 		var factor: float = float(_SATELLITE_SCALES[SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_SCALE) % _SATELLITE_SCALES.size()]) / float(_PARTS)
 		out.append({
 			"model": sat_model,

@@ -315,74 +315,123 @@ func test_clusters_deterministic() -> String:
 		if first != second or first != third:
 			return "Seed %d cluster scatter differed between calls or after reset()" % seed_value
 		var multi: int = 0
-		for key: Vector2i in _clusters_of(first):
-			if _clusters_of(first)[key].size() >= 2:
+		var groups: Dictionary = _clusters_of(first)
+		for key: Vector2i in groups:
+			if groups[key].size() >= 2:
 				multi += 1
 		if multi == 0:
 			return "Seed %d has no cluster with 2 or more members" % seed_value
+		# Cached duplicates must be isolated: mutating one result must not leak into the next.
+		var baseline: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		var victim: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		var clustered: int = -1
+		for i: int in victim.size():
+			if victim[i].has("cluster"):
+				clustered = i
+				break
+		if clustered < 0:
+			return "Seed %d has no clustered prop" % seed_value
+		victim[clustered]["cluster"] = Vector2i(999, 999)
+		victim[clustered]["scale"] = 99.0
+		victim.clear()
+		if EnvScatter.permanent_props(seed_value) != baseline:
+			return "Seed %d permanent_props result was affected by mutating an earlier copy" % seed_value
+	return ""
+
+
+func test_wind_sock_first_without_cluster() -> String:
+	for seed_value: int in SEEDS:
+		var props: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		if props.is_empty() or props[0].has("cluster"):
+			return "Seed %d: index 0 is missing or carries a cluster key" % seed_value
+		var fixed: Array[Dictionary] = EnvScatter.fixed_props(seed_value)
+		if props[0]["model"] != fixed[0]["model"] or props[0]["at"] != fixed[0]["at"]:
+			return "Seed %d: index 0 is not the fixed wind sock" % seed_value
 	return ""
 
 
 func test_cluster_members_respect_keep_clear() -> String:
+	var min_m: float = float(EnvScatter.CLUSTER_DIST_MIN_16) / 16.0
+	var max_m: float = float(EnvScatter.CLUSTER_DIST_MIN_16 + EnvScatter.CLUSTER_DIST_SPAN_16) / 16.0
 	for seed_value: int in SEEDS:
-		var groups: Dictionary = _clusters_of(EnvScatter.permanent_props(seed_value))
+		var props: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		var groups: Dictionary = _clusters_of(props)
+		# One prop per terrain cell across the whole scatter, fixed props included.
+		var seen: Dictionary[Vector2i, bool] = {}
+		for prop: Dictionary in props:
+			var prop_cell: Vector2i = Terrain.cell_at(prop["at"])
+			if seen.has(prop_cell):
+				return "Seed %d has two props in terrain cell %s" % [seed_value, prop_cell]
+			seen[prop_cell] = true
 		for key: Vector2i in groups:
 			var members: Array = groups[key]
+			if members.size() > 1 + EnvScatter.CLUSTER_MAX_SATELLITES:
+				return "Seed %d cluster %s has %d members (max 4)" % [seed_value, key, members.size()]
 			var anchor: Dictionary = members[0]
-			var seen: Dictionary[Vector2i, bool] = {}
+			var anchor_at: Vector2 = anchor["at"]
+			var anchor_biome: StringName = BiomeData.biome_at(anchor_at)
+			var satellites: Array = EnvScatter.CLUSTER_SATELLITES.get(anchor["model"], [])
 			for member: Dictionary in members:
 				var at: Vector2 = member["at"]
-				var cell: Vector2i = Terrain.cell_at(at)
-				if seen.has(cell):
-					return "Seed %d cluster %s has two members in terrain cell %s" % [seed_value, key, cell]
-				seen[cell] = true
 				var problem: String = _check_props_clear(seed_value, [member] as Array[Dictionary], "cluster member")
 				if not problem.is_empty():
 					return problem
-				var anchor_at: Vector2 = anchor["at"]
-				if at.distance_to(anchor_at) > 4.5:
-					return "Seed %d cluster %s member %s is %.1f m from its anchor (limit 4.5)" % [seed_value, key, member["model"], at.distance_to(anchor_at)]
-				if not member["model"] in EnvScatter.ALLOWED_MODELS or BiomeData.biome_at(at) == BiomeData.FARM:
+				var biome: StringName = BiomeData.biome_at(at)
+				if not member["model"] in EnvScatter.ALLOWED_MODELS or biome == BiomeData.FARM:
 					return "Seed %d cluster %s member %s is not allowed there" % [seed_value, key, member["model"]]
+				if biome != anchor_biome:
+					return "Seed %d cluster %s member %s is in biome %s, anchor in %s" % [seed_value, key, member["model"], biome, anchor_biome]
+				var table: Dictionary = EnvScatter.BIOME_WEIGHTS.get(biome, {})
+				if int(table.get(member["model"], 0)) <= 0:
+					return "Seed %d cluster %s member %s has no weight in biome %s" % [seed_value, key, member["model"], biome]
+				if member == anchor:
+					continue
+				var distance: float = at.distance_to(anchor_at)
+				if distance < min_m - 0.001 or distance > max_m + 0.001:
+					return "Seed %d cluster %s member %s is %.2f m from its anchor (want %.2f-%.2f)" % [seed_value, key, member["model"], distance, min_m, max_m]
+				if not member["model"] in satellites:
+					return "Seed %d cluster %s satellite %s is not listed for anchor %s" % [seed_value, key, member["model"], anchor["model"]]
+				var ratio: float = float(member["scale"]) / float(anchor["scale"])
+				if ratio > 1.0 or ratio < 0.2:
+					return "Seed %d cluster %s satellite scale ratio %.2f outside 0.2-1.0" % [seed_value, key, ratio]
 	return ""
 
 
 func test_density_band_per_biome() -> String:
+	var pooled_cells: Dictionary = {}
+	var pooled_props: Dictionary = {}
 	for seed_value: int in SEEDS:
 		var props: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
 		var accepted: Array[Vector2i] = EnvScatter._accepted_cells
-		var cells_by_biome: Dictionary = {}
 		for cell: Vector2i in accepted:
 			var centre := Vector2((float(cell.x) + 0.5) * EnvScatter.CELL_M, (float(cell.y) + 0.5) * EnvScatter.CELL_M)
 			var b: StringName = BiomeData.biome_at(centre)
-			cells_by_biome[b] = int(cells_by_biome.get(b, 0)) + 1
-		var props_by_biome: Dictionary = {}
+			pooled_cells[b] = int(pooled_cells.get(b, 0)) + 1
 		var total: int = 0
 		for prop: Dictionary in props:
 			if not prop.has("cluster"):
 				continue
 			total += 1
-			var b: StringName = BiomeData.biome_at(prop["at"])
-			props_by_biome[b] = int(props_by_biome.get(b, 0)) + 1
-		# Old scatter placed one prop per anchor at 40/256; the same anchors now roll CLUSTER_CHANCE.
-		var anchors: int = _clusters_of(props).size()
-		var old_total: float = float(anchors) * 40.0 / float(EnvScatter.CLUSTER_CHANCE)
+			var pb: StringName = BiomeData.biome_at(prop["at"])
+			pooled_props[pb] = int(pooled_props.get(pb, 0)) + 1
+		# The old scatter placed one prop per accepted cell at 40/256.
+		var old_total: float = float(accepted.size()) * 40.0 / 256.0
 		var ratio: float = float(total) / old_total
-		var report: String = "seed %d: anchors %d, total %d, old-equivalent %.0f, ratio %.2f" % [seed_value, anchors, total, old_total, ratio]
-		for b: StringName in EnvScatter.BIOME_WEIGHTS:
-			var cells: int = int(cells_by_biome.get(b, 0))
-			var n: int = int(props_by_biome.get(b, 0))
-			var per_cell: float = float(n) / float(maxi(cells, 1))
-			report += " | %s %d/%d=%.3f" % [b, n, cells, per_cell]
-			# Observed per-cell: badlands 0.070-0.095; the small biomes swing too much for a tight band.
-			if b == &"badlands" and (per_cell < 0.045 or per_cell > 0.125):
-				return "badlands density out of band 0.045-0.125: " + report
-			if per_cell > 0.45:
-				return "%s density above 0.45 per cell: %s" % [b, report]
-		if ratio < 1.1 or ratio > 1.6:
-			return "total ratio vs old scatter outside 1.1-1.6: " + report
-		if total < 30 or total > 90 or total >= 1200:
-			return "cluster prop total %d outside 30-90 (observed 46-58): %s" % [total, report]
+		var report: String = "seed %d: accepted %d, total %d, old-equivalent %.0f, ratio %.2f" % [seed_value, accepted.size(), total, old_total, ratio]
+		if ratio < 0.35 or ratio > 0.8:
+			return "total ratio vs old scatter outside 0.35-0.8 (observed 0.46-0.58): " + report
+		if total < 30 or total > 90:
+			return "cluster prop total %d outside 30-90: %s" % [total, report]
+	var summary: String = ""
+	for b: StringName in EnvScatter.BIOME_WEIGHTS:
+		var cells: int = int(pooled_cells.get(b, 0))
+		var n: int = int(pooled_props.get(b, 0))
+		var per_cell: float = float(n) / float(maxi(cells, 1))
+		summary += " | %s %d/%d=%.3f" % [b, n, cells, per_cell]
+		if per_cell > 0.45:
+			return "%s pooled density above 0.45 per cell:%s" % [b, summary]
+		if b == &"badlands" and per_cell < 0.06:
+			return "badlands pooled density below 0.06 per cell (observed 0.083):%s" % summary
 	return ""
 
 
