@@ -127,6 +127,19 @@ func test_guest_cannot_drive_another_players_rover() -> String:
 	return _end("")
 
 
+func test_an_empty_player_id_cannot_drive_an_ownerless_rover() -> String:
+	var gs: Node = _fresh_farm()
+	if gs.owner_of_rover("cart") != "":
+		return _end("An unrecognised rover id must have no owner, got '%s'." % gs.owner_of_rover("cart"))
+	if gs.can_drive_rover("", "cart"):
+		return _end("An empty player id must not drive an ownerless rover.")
+	if not gs.can_drive_rover(gs.local_player_id, "cart"):
+		return _end("The local player must be able to drive an ownerless rover.")
+	if gs.can_drive_rover("someone_else", "cart"):
+		return _end("Another player must not drive an ownerless rover.")
+	return _end("")
+
+
 func test_old_save_maps_rover_1_to_host_and_guests_get_theirs_on_join() -> String:
 	var gs: Node = _fresh_farm()
 	var host_spot := Transform3D(Basis.IDENTITY, Vector3(-4.0, 0.05, 5.0))
