@@ -8190,7 +8190,19 @@ func rover_capacity(rover_id: String, player_id: String = "") -> float:
 		who = player_id
 	else:
 		who = CoopRovers.driver(rover_id)
-	return Loadout.capacity(loadout_of(who)["parts"])
+	return Loadout.capacity(loadout_of(who)["parts"]) * storm_range_factor()
+
+
+## Slice 275: dust-storm days cut rover range. Derived only from the synced day and
+## world seed, so host and guests agree with no message or save field.
+const STORM_RANGE_FACTOR: float = 0.7 # [PLACEHOLDER]
+
+
+## 0.7 on a storm day, else 1.0.
+func storm_range_factor() -> float:
+	if Weather.storm_on(world_seed, GameClock.get_day_index()):
+		return STORM_RANGE_FACTOR
+	return 1.0
 
 
 ## Host: `metres` driven take charge off `rover_id`. Tells everyone only when the
