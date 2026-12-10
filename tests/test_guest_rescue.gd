@@ -113,6 +113,32 @@ func test_a_guest_below_is_warned_once_on_their_own_phone() -> String:
 	return "\n".join(problems)
 
 
+func test_leave_zone_off_the_pad_carries_out_only_when_the_rescue_runs() -> String:
+	var gs: GameStateScript = _state()
+	gs.rover_zone = ZONE
+	gs.rover_battery[gs.TUNNEL_ROVER] = 0.0  # a dead field rover: the tow path
+	gs.player_places["player_2"] = [ZONE, 0]
+	gs._trip_players["player_2"] = true
+	gs.credits = 500
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = true  # a guest copy: the rescue does nothing, the host decides
+	var refused: String = gs.leave_zone("player_2")
+	var still_below: bool = gs.place_of("player_2") == ZONE
+	FarmCommands.guest = false
+	var done: String = gs.leave_zone("player_2")
+	FarmCommands.guest = held
+	var out: bool = gs.place_of("player_2") != ZONE
+	var spent: bool = gs.credits < 500
+	gs.free()
+	var problems: Array[String] = []
+	if refused == "" or not still_below:
+		problems.append("A rescue that did not run must be refused and leave them below: '%s'" % refused)
+	if done != "" or not out or not spent:
+		problems.append("A real rescue returns '' with the player out and the fee paid: '%s' out %s spent %s" % [done, out, spent])
+	return "
+".join(problems)
+
+
 func test_the_host_below_is_still_warned_in_the_shared_phone_log() -> String:
 	var gs: GameStateScript = _state()
 	var told: Array = _trip(gs, "player_1", [], 0)
