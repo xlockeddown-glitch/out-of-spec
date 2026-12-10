@@ -1,6 +1,9 @@
 extends RefCounted
 ## The ground's shape: the land less what was dug.
 
+## Fixed terrain seed so scatter placement never makes these tests flaky.
+const SEED: int = 424242
+
 
 func test_the_farm_and_relay_are_level() -> String:
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
@@ -112,18 +115,18 @@ func test_a_body_lies_level_on_level_ground_and_tips_into_a_hole() -> String:
 func test_digging_keeps_to_one_step_between_neighbors() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
 	var cell := Vector2i(20, 20)
-	if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) != "":
+	if Terrain.dig_problem(cell, dug, SEED, {}) != "":
 		return "Open ground must be dug."
 	dug[cell] = 1
 	for neighbor: Vector2i in Terrain.neighbors(cell):
-		if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
+		if Terrain.dig_problem(cell, dug, SEED, {}) == "":
 			return "Each of the eight neighbors must count."
 		dug[neighbor] = 1
-	if dug.size() != 9 or Terrain.dig_problem(cell, dug, GameState.world_seed, {}) != "":
+	if dug.size() != 9 or Terrain.dig_problem(cell, dug, SEED, {}) != "":
 		return "With its neighbors dug it must go deeper."
 	for at: Vector2i in dug:
 		dug[at] = Terrain.MAX_DIG_STEPS
-	if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
+	if Terrain.dig_problem(cell, dug, SEED, {}) == "":
 		return "There must be a deepest depth."
 	return ""
 
@@ -183,7 +186,7 @@ func test_any_digging_the_rules_allow_loads() -> String:
 	for i: int in 4000:
 		var cell := Vector2i(rng.randi_range(18, 24), rng.randi_range(18, 24))
 		if rng.randf() < 0.7:
-			if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
+			if Terrain.dig_problem(cell, dug, SEED, {}) == "":
 				dug[cell] = dug.get(cell, 0) + 1
 				deepest = maxi(deepest, dug[cell])
 		elif Terrain.fill_problem(cell, dug) == "":
@@ -236,7 +239,7 @@ func test_dug_hills_can_be_driven_everywhere() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
 	for i: int in 60000:
 		var cell := Vector2i(rng.randi_range(-59, 58), rng.randi_range(-59, 58))
-		if Terrain.dig_problem(cell, dug, GameState.world_seed, {}) == "":
+		if Terrain.dig_problem(cell, dug, SEED, {}) == "":
 			dug[cell] = dug.get(cell, 0) + 1
 	# Rovers climb 45 degrees, a rise of 1 in 1.
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):

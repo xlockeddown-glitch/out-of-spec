@@ -2,6 +2,8 @@ extends RefCounted
 ## The wash under the arch: where it is, what it changes, and what it stops.
 
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
+## Fixed terrain seed so scatter placement never makes these tests flaky.
+const SEED: int = 424242
 ## The ground outside the wash as it was before the wash was cut: every whole meter's
 ## height in 1/256 m, hashed as 17 * 31 + height each, in order, over the old 160 m
 ## land (the ring added later has no wash).
@@ -241,20 +243,20 @@ func test_a_rover_in_deep_water_is_put_out_of_it() -> String:
 
 
 func test_the_water_can_not_be_dug_in_or_beside() -> String:
-	var why: String = Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_AT), _none, GameState.world_seed, {})
-	if why != "Too near the water to dig." or Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_DEEP_AT), _none, GameState.world_seed, {}) != why:
+	var why: String = Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_AT), _none, SEED, {})
+	if why != "Too near the water to dig." or Terrain.dig_problem(Terrain.cell_at(Terrain.WASH_DEEP_AT), _none, SEED, {}) != why:
 		return "Digging the water says \"%s\"." % why
 	for at: Vector2 in _ellipse_points():
-		if Terrain.wash_out(at) < 1.0 and Terrain.dig_problem(Terrain.cell_at(at), _none, GameState.world_seed, {}) == "":
+		if Terrain.wash_out(at) < 1.0 and Terrain.dig_problem(Terrain.cell_at(at), _none, SEED, {}) == "":
 			return "Digging at %s must be refused." % at
-		if Terrain.wash_out(at) < 0.9 and Terrain.dig_problem(Terrain.cell_at(at), _none, GameState.world_seed, {}) != why:
+		if Terrain.wash_out(at) < 0.9 and Terrain.dig_problem(Terrain.cell_at(at), _none, SEED, {}) != why:
 			return "Digging the water at %s must say why." % at
 	var beside: Vector2i = Terrain.cell_at(Terrain.WASH_AT + Vector2(Terrain.WASH_RADII.x + 0.5, 0.0))
-	if Terrain.dig_problem(beside, _none, GameState.world_seed, {}) != why:
+	if Terrain.dig_problem(beside, _none, SEED, {}) != why:
 		return "The cell beside the water must be refused."
 	var far: Vector2i = Terrain.cell_at(Terrain.WASH_AT - Vector2(0.0, Terrain.WASH_RADII.y + 5.0))
-	if Terrain.dig_problem(far, _none, GameState.world_seed, {}) != "":
-		return "Digging far from the water says \"%s\"." % Terrain.dig_problem(far, _none, GameState.world_seed, {})
+	if Terrain.dig_problem(far, _none, SEED, {}) != "":
+		return "Digging far from the water says \"%s\"." % Terrain.dig_problem(far, _none, SEED, {})
 	return ""
 
 

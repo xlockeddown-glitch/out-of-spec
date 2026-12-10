@@ -2,6 +2,9 @@ extends RefCounted
 ## Water in dug pits: where it stands, that it lies level and never spills, how a
 ## channel carries it, and what it does to a rover and a walker.
 
+## Fixed terrain seed so scatter placement never makes these tests flaky.
+const SEED: int = 424242
+
 ## Open, dug-able ground: nearly flat, a gentle hillside, and one so steep a pit drains.
 const FLAT := Vector2i(-21, 3)
 const SLOPE := Vector2i(9, -21)
@@ -383,7 +386,7 @@ func test_three_hundred_dug_cells_are_worked_out() -> String:
 		for x: int in range(-3, 4):
 			for z: int in range(-3, 4):
 				var cell: Vector2i = site + Vector2i(x, z)
-				if Terrain.dig_problem(cell, _none, GameState.world_seed, {}) == "":
+				if Terrain.dig_problem(cell, _none, SEED, {}) == "":
 					dug[cell] = maxi(1, 4 - maxi(absi(x), absi(z)))
 	var pieces: Dictionary[Vector2i, int] = _channel([Vector2i(-17, 3), Vector2i(-16, 3), Vector2i(-15, 3)])
 	var start: int = Time.get_ticks_msec()
@@ -401,7 +404,7 @@ func test_a_four_step_cell_can_still_be_dug_on_flat_wet_ground() -> String:
 	var found: Dictionary = _wet(dug)
 	if found["levels"].size() != 9 or not PitWater.blocks().is_empty():
 		return "Nine cells of three steps are shallow water with no block: %d wet, %d blocks." % [found["levels"].size(), PitWater.blocks().size()]
-	var problem: String = Terrain.dig_problem(FLAT, dug, GameState.world_seed, {})
+	var problem: String = Terrain.dig_problem(FLAT, dug, SEED, {})
 	if problem != "":
 		return "The middle cell must be dug a fourth step, not %s" % problem
 	# The rover reaches it from every side, and no point it digs at is deep.

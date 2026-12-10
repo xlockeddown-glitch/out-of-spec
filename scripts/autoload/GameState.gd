@@ -1821,6 +1821,16 @@ func put_farm(data: Dictionary) -> void:
 		_orphaned_rover = rover_lent_from  # its owner left before this save: drop it when the trip ends
 	if not data.has("zones_unlocked") and _has_been_to_tunnels(data) and not zones_unlocked.has(TUNNELS_ZONE):
 		zones_unlocked.append(TUNNELS_ZONE)  # it has been in there
+	# A save from before slice 268: the Strays quest reads the zone find now, so a stray caught
+	# then (the old catch_stray count) is that find too.
+	for who: Variant in action_counts:
+		var kept: Variant = action_counts[who]
+		if not kept is Dictionary:
+			continue
+		var stray_key: String = FIND_PREFIX + Shuttle.PHOBOS + ":" + String(RUNNER)
+		var caught: Variant = (kept as Dictionary).get(STRAY_COUNT, {})
+		if caught is Dictionary and int((caught as Dictionary).get("count", 0)) > 0 and not (kept as Dictionary).has(stray_key):
+			(kept as Dictionary)[stray_key] = { "count": 1, "xp": 0 }  # presence is all find_in_zone reads
 	if not data.has("deepest_depth") and rover_zone != "" and rover_depth > 0:
 		# A save from before the record: where the rover is counts, but never past a shut gate.
 		var held: bool = ZoneDepth.is_deep(rover_depth) and deep_problem(rover_zone) != ""
@@ -7684,7 +7694,11 @@ func leave_zone(player_id: String = "") -> String:
 		var on_exit_pad: bool = not rover_lent and depth_of(player_id) == 0 and rover_depth == 0 \
 				and at_pad != null and (at_pad as Vector3).distance_to(TUNNEL_EXIT) <= TUNNEL_PAD_REACH_M
 		if not on_exit_pad:
+			# The bill is paid and phoned inside rescue_from_tunnels, which does nothing on a
+			# guest copy: only say it worked if the player was really carried out.
 			rescue_from_tunnels(leaving)
+			if place_of(player_id) == zone:
+				return "The tow could not reach you. Try again."
 			return ""
 	if rover_lent:
 		return FastTravel.text("use_the_mouth")  # the farm's rover is out: it comes home by the mouth

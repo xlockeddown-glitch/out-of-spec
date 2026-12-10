@@ -138,8 +138,8 @@ func test_it_is_a_command_for_a_player_on_a_moon_and_on_foot() -> String:
 func test_a_guests_read_goes_through_the_host() -> String:
 	var host: Node = _host()
 	var farm: GameStateScript = host.commands.state
-	farm.player_places[GUEST] = [Shuttle.PHOBOS, 0]
 	var guest: Node = _guest(host)
+	farm.player_places[GUEST] = [Shuttle.PHOBOS, 0]
 	var problem: String = ""
 	var got: Array = _request(guest, &"read_station_log")
 	_until(func() -> bool: return not got.is_empty())
