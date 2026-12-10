@@ -7,10 +7,12 @@ var _scene_cache: Dictionary[StringName, PackedScene] = {}
 var _missing_models: Dictionary[StringName, bool] = {}
 var _permanent: Node3D
 var _season: Node3D
+var _storm: Node3D
 var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
 var _seen_seed: int = -1
+var _storm_day: int = -1
 
 
 func _ready() -> void:
@@ -29,6 +31,9 @@ func _process(_delta: float) -> void:
 	_seen_seed = GameState.world_seed
 	if EnvScatter.state_key(_seen_seed, day) != _season_key:
 		_refresh_season(_seen_seed, day)
+	# Storm presence flips with the day on its own, whatever the season key says.
+	if Weather.storm_on(_seen_seed, day) != is_instance_valid(_storm) or _storm_day != day:
+		_refresh_storm(_seen_seed, day)
 
 
 func _rebuild_on_seed() -> void:
@@ -42,12 +47,30 @@ func build(world_seed: int, day: int = 1) -> void:
 		_permanent.free()
 	if is_instance_valid(_season):
 		_season.free()
+	if is_instance_valid(_storm):
+		_storm.free()
+		_storm = null
 	_built_seed = world_seed
 	_permanent = Node3D.new()
 	_permanent.name = "Permanent"
 	add_child(_permanent)
 	_populate(_permanent, EnvScatter.permanent_props(world_seed))
 	_refresh_season(world_seed, day)
+	_refresh_storm(world_seed, day)
+
+
+## Rebuilds the Storm group: beacons stand only on storm days.
+func _refresh_storm(world_seed: int, day: int) -> void:
+	if is_instance_valid(_storm):
+		_storm.free()
+	_storm = null
+	_storm_day = day
+	if Weather.storm_on(world_seed, day):
+		_storm = Node3D.new()
+		_storm.name = "Storm"
+		add_child(_storm)
+		_populate(_storm, EnvScatter.storm_props(world_seed, day))
+	_refresh_visibility()
 
 
 func _refresh_season(world_seed: int, day: int) -> void:
@@ -97,7 +120,7 @@ func _load_scene(model: StringName) -> PackedScene:
 
 
 func _refresh_visibility() -> void:
-	for group: Node3D in [_permanent, _season]:
+	for group: Node3D in [_permanent, _season, _storm]:
 		if not is_instance_valid(group):
 			continue
 		for child: Node in group.get_children():

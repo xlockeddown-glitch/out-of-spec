@@ -115,7 +115,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `env_greenhouse_moss_patch.glb` | Greenhouse moss patch, growing | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_greenhouse_moss_patch_dormant.glb` | Greenhouse moss patch, dormant (swaps with the growing one) | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_lichen_crust_rock.glb` | Lichen-crusted rock | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_storm_marker_beacon.glb` | Storm marker beacon (for the storm event) | 0.6 × 1.6 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Lamp `G` is the `emit_beacon` part. Not placed. |
+| `env_storm_marker_beacon.glb` | Storm marker beacon (for the storm event) | 0.6 × 1.6 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Lamp `G` is the `emit_beacon` part. Placed by `EnvScatter.storm_props` on storm days (5 round the farm). |
 | `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |

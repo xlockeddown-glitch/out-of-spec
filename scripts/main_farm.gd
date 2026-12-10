@@ -117,6 +117,8 @@ var _move_granted: bool = false
 ## shown); E again that day goes in. Getting out of the rover or leaving the pad
 ## clears it, and so does a new day.
 var _tunnel_warned_day: int = -1
+## Last day the evening storm forecast was announced (once per day).
+var _forecast_day: int = -1
 
 
 ## [PLACEHOLDER] What the interact key does at each spot, for the prompt over it.
@@ -448,11 +450,24 @@ func _update_verb_prompt() -> void:
 	_verb_prompt.point_at(view.position + camera.unproject_position(at), String(target["verb"]), target["action"] as StringName)
 
 
+## Evening phone line when a dust storm is due tomorrow; once per day, also for a late joiner.
+func _announce_forecast() -> void:
+	var day: int = GameClock.get_day_index()
+	if day == _forecast_day:
+		return
+	var line: String = StormForecast.forecast_line(GameState.world_seed, day, GameClock.get_hour())
+	if line.is_empty():
+		return
+	_forecast_day = day
+	_hud.push_log(line)
+
+
 func _process(delta: float) -> void:
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
 	_hud.set_clock(GameClock.format_now())
+	_announce_forecast()
 	if GameState.rover_is_away(_rover.rover_id):
 		_hud.set_battery_away()
 	else:
