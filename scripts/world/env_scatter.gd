@@ -29,6 +29,12 @@ const SALT_SEASON_JZ: int = 225
 const SALT_DRIFT_ROLL: int = 230
 const SALT_DRIFT_YAW: int = 231
 const SALT_DRIFT_SCALE: int = 232
+const SALT_CLUSTER_COUNT: int = 250
+const SALT_CLUSTER_MODEL: int = 251
+const SALT_CLUSTER_ANGLE: int = 252
+const SALT_CLUSTER_DIST: int = 253
+const SALT_CLUSTER_YAW: int = 254
+const SALT_CLUSTER_SCALE: int = 255
 const SALT_BEACON_PHASE: int = 240
 const SALT_BEACON_YAW: int = 241
 
@@ -36,7 +42,14 @@ const SALT_BEACON_YAW: int = 241
 const DRIFT_WINDOW_DAYS: int = 3
 
 ## Roll thresholds out of 256 [PLACEHOLDER].
-const PERM_CHANCE: int = 40 # ~1 prop per 6.4 cells.
+## [PLACEHOLDER] Cluster anchors: ~21/256 of cells, each with 1-3 satellites (~2), so about 1.3x the old prop count.
+const CLUSTER_CHANCE: int = 21
+const CLUSTER_MAX_SATELLITES: int = 3
+## Satellite distance from its anchor, in sixteenths of a metre [PLACEHOLDER] (1.5..3.5 m).
+const CLUSTER_DIST_MIN_16: int = 24
+const CLUSTER_DIST_SPAN_16: int = 32
+## Satellite scale as a fraction (sixteenths) of the anchor's [PLACEHOLDER] (0.5..0.8).
+const _SATELLITE_SCALES: Array[int] = [8, 10, 12, 13]
 const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
 const SEASON_MOSS_CHANCE: int = 128 # ~1 in 2 cells in the farm ring.
 const SEASON_TRACK_CHANCE: int = 28 # ~1 in 9 flat cells in spring/summer.
@@ -100,6 +113,21 @@ const VARIANT_BASES: Array[String] = [
 	"boulder_d.glb",
 	"basalt_column_cluster.glb",
 ]
+
+## Anchor model -> models that may sit round it as a cluster. Satellites must also be in the
+## biome's weight table, so ice and lichen never leak into biomes that lack them.
+const CLUSTER_SATELLITES: Dictionary = {
+	&"env_ventifact_rock": [&"env_basalt_rubble_variant", &"env_hematite_blueberries"],
+	&"env_ventifact_rock_b": [&"env_basalt_rubble_variant", &"env_hematite_blueberries"],
+	&"env_layered_outcrop": [&"env_basalt_rubble_variant", &"env_hematite_blueberries"],
+	&"env_crater_rim_small": [&"env_basalt_rubble_variant", &"env_hematite_blueberries"],
+	&"env_basalt_rubble_variant": [&"env_basalt_rubble_variant", &"env_hematite_blueberries"],
+	&"env_lichen_crust_rock": [&"env_lichen_crust_rock", &"env_basalt_rubble_variant"],
+	&"env_ice_cliff_chunk": [&"env_ice_cliff_chunk", &"env_basalt_rubble_variant"],
+	&"env_hematite_blueberries": [&"env_basalt_rubble_variant"],
+	&"env_old_lander_debris": [&"env_survey_stake_flag", &"env_basalt_rubble_variant"],
+	&"env_survey_stake_flag": [&"env_basalt_rubble_variant"],
+}
 
 ## Per-biome relative weights for permanent scatter [PLACEHOLDER].
 ## ice_cliff_chunk is rare and only in frost_flats; lichen_crust_rock only in damp/low biomes.
@@ -310,7 +338,7 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 		fixed_cells[Terrain.cell_at(entry["at"])] = true
 	for cell: Vector2i in _accepted_cells:
 		var roll: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_ROLL) & 255
-		if roll >= PERM_CHANCE:
+		if roll >= CLUSTER_CHANCE:
 			continue
 		var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_PERM_JX, SALT_PERM_JZ)
 		var terrain_cell: Vector2i = Terrain.cell_at(at)
@@ -319,6 +347,7 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 		var biome: StringName = BiomeData.biome_at(at)
 		if biome == BiomeData.FARM or biome == &"":
 			continue
+		fixed_cells[terrain_cell] = true
 		var model: StringName = _pick_biome_model(world_seed, cell, biome)
 		var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
 		var scale_val: float = float(_SCALES[SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_SCALE) % _SCALES.size()]) / float(_PARTS)
@@ -328,11 +357,46 @@ static func permanent_props(world_seed: int) -> Array[Dictionary]:
 			"yaw": yaw,
 			"scale": scale_val,
 			"kind": _kind_for_model(model),
+			"cluster": terrain_cell,
 		})
+		_append_satellites(out, world_seed, cell, terrain_cell, at, biome, model, scale_val, fixed_cells)
 	_permanent_cache = out
 	_permanent_seed = world_seed
 	_permanent_ready = true
 	return _duplicate_props(out)
+
+
+## Adds 1-3 smaller related props round an accepted anchor. A satellite that fails any
+## check (clear ground, same biome, allowed there, unshared cell) is skipped, never moved.
+static func _append_satellites(out: Array[Dictionary], world_seed: int, cell: Vector2i, anchor_cell: Vector2i, anchor_at: Vector2, biome: StringName, anchor_model: StringName, anchor_scale: float, fixed_cells: Dictionary[Vector2i, bool]) -> void:
+	var options: Array = CLUSTER_SATELLITES.get(anchor_model, [])
+	if options.is_empty():
+		return
+	var table: Dictionary = BIOME_WEIGHTS.get(biome, _FALLBACK_WEIGHTS)
+	var count: int = 1 + SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_CLUSTER_COUNT) % CLUSTER_MAX_SATELLITES
+	for i: int in count:
+		var key_x: int = cell.x * 8 + i
+		var angle: float = float(SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_ANGLE) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
+		var dist: float = float(CLUSTER_DIST_MIN_16 + SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_DIST) % CLUSTER_DIST_SPAN_16) / float(_PARTS)
+		var sat_at: Vector2 = anchor_at + Vector2(cos(angle), sin(angle)) * dist
+		var sat_cell: Vector2i = Terrain.cell_at(sat_at)
+		if fixed_cells.has(sat_cell) or not _is_point_clear(sat_at, sat_cell):
+			continue
+		if BiomeData.biome_at(sat_at) != biome:
+			continue
+		var sat_model: StringName = options[SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_MODEL) % options.size()]
+		if int(table.get(sat_model, 0)) <= 0:
+			continue
+		fixed_cells[sat_cell] = true
+		var factor: float = float(_SATELLITE_SCALES[SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_SCALE) % _SATELLITE_SCALES.size()]) / float(_PARTS)
+		out.append({
+			"model": sat_model,
+			"at": sat_at,
+			"yaw": float(SurfaceScatter.cell_hash(world_seed, key_x, cell.y, SALT_CLUSTER_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
+			"scale": anchor_scale * factor,
+			"kind": _kind_for_model(sat_model),
+			"cluster": anchor_cell,
+		})
 
 
 ## Seasonal props for `world_seed` and 1-based `day`. Depends only on (world_seed, season, drift).
