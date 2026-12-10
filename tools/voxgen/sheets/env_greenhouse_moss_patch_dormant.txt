@@ -1,0 +1,69 @@
+env_greenhouse_moss_patch_dormant (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: S = #1D222B, P1 = #3B2A1E, D1 = #5A4331, D2 = #7E6044, D3 = #9E8160, A1 = #5A626A, A2 = #848D94, F1 = #C6D4DE, F2 = #E8F1F7, M3 = #2E3844, M1 = #4A607A, B1 = #D9A13B
+
+Z = 0 (ground layer — frozen peat substrate bed P1, crevice floors S, drip-anchor base, frontier slate base)
+Y=11  .. .. .. P1 P1 P1 .. .. .. P1 P1 P1 .. ..   <- Rear substrate lobes under Cushions 1 & 2
+Y=10  .. .. P1 P1 P1 P1 P1 S  P1 P1 P1 P1 P1 ..   <- Central north-south crevice floor S at X=07
+Y=09  .. P1 P1 P1 P1 P1 P1 S  P1 P1 P1 P1 P1 ..
+Y=08  .. P1 P1 P1 P1 P1 P1 S  P1 P1 P1 P1 P1 ..
+Y=07  .. P1 P1 P1 P1 P1 P1 S  P1 P1 P1 P1 P1 ..
+Y=06  .. P1 P1 P1 P1 P1 P1 S  P1 P1 P1 P1 M3 M3   <- Frontier slate base begins on east edge
+Y=05  .. P1 P1 P1 P1 S  S  S  S  S  S  M3 M3 M3   <- Staggered east-west crevice floor S
+Y=04  .. P1 S  S  S  P1 P1 P1 S  P1 P1 M3 M3 M3   <- Front-left crevice S; slate extends to X=13
+Y=03  .. M3 M3 P1 P1 P1 P1 P1 S  P1 P1 M3 M3 M3   <- Drip-anchor clamp base M3 at X=01..02
+Y=02  M1 M3 M3 P1 P1 P1 P1 P1 S  P1 P1 M3 M3 ..   <- Blue-steel drip stub M1 at X=00
+Y=01  M1 M3 M3 P1 P1 P1 P1 S  S  P1 P1 P1 .. ..   <- 2-wide drip stub + front crevice floor S
+Y=00  .. .. .. .. P1 P1 P1 .. .. .. .. .. .. ..   <- Front-center lobe under Cushion 3 (-Y)
+Z = 1 (cushion skirts, open crevices exposing S below, drip-anchor body & brass nameplate, frontier slate body)
+Y=11  .. .. .. D1 D1 D1 .. .. .. A1 A1 A1 .. ..   <- Rear skirts: Brown Cushion 1 & Grey Cushion 2
+Y=10  .. .. D1 D2 D2 D2 D1 .. A1 A2 A2 A2 A1 ..   <- Open crevice at X=07 reveals S below
+Y=09  .. D1 D2 D2 D2 D2 D1 .. A1 A2 A2 A2 A1 ..
+Y=08  .. D1 D2 D2 D2 D2 D1 .. A1 A2 A2 A2 A1 ..
+Y=07  .. D1 D2 D2 D2 D2 D1 .. A1 A2 A2 A2 A1 ..
+Y=06  .. D1 D1 D2 D2 D2 D1 .. A1 A1 A2 A1 M3 ..   <- Slate M3 tucks beside Grey Cushion 2
+Y=05  .. D1 D1 D2 D1 .. .. .. .. .. .. M3 M3 M3   <- Brown Cushion 1 south-west bulge + slate ledge
+Y=04  .. .. .. .. .. A1 A2 A1 .. D1 D2 D1 M3 M3   <- Grey Cushion 3 & Brown Cushion 4 separated by X=08
+Y=03  .. F1 M3 A1 A2 A2 A2 A1 .. D1 D2 D1 M3 M3   <- Frost-touched clamp corner F1; moss hugs clamp
+Y=02  M1 M3 M3 A1 A2 A2 A2 A1 .. D1 D2 D1 M3 ..   <- Upper half of 2x2 drip stub M1 + steel body M3
+Y=01  M1 B1 B1 A1 A1 A2 A1 .. .. D1 D1 D1 .. ..   <- 2-voxel blank brass collar/nameplate B1 facing -Y
+Y=00  .. .. .. .. A1 A1 A1 .. .. .. .. .. .. ..   <- Front skirt of Grey Cushion 3
+Z = 2 (plump cushion mid-bodies, frost-dusted front-right brown crown, frost-rimmed frontier slate top)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. D2 F1 D2 .. .. .. A2 F1 A2 .. ..   <- Rime frost F1 on rear cushion shoulders
+Y=09  .. .. D2 D2 D3 D2 F1 .. A2 A2 A2 F1 .. ..
+Y=08  .. .. D2 D3 D3 D2 D2 .. A2 A2 A2 A2 .. ..   <- Broad pillow bodies of Cushions 1 & 2
+Y=07  .. .. D2 D3 D3 D2 D2 .. A2 A2 A2 A2 .. ..
+Y=06  .. .. D2 D2 D2 D2 .. .. .. A2 A2 A2 .. ..
+Y=05  .. .. D2 D3 .. .. .. .. .. .. .. .. F1 M3   <- Low brown shelf + frosted rear corner of slate cap
+Y=04  .. .. .. .. .. A2 A2 .. .. D2 F1 .. M3 M3   <- 2x2 flat frontier slate top at X=12..13
+Y=03  .. .. .. .. A2 A2 A2 F1 .. D2 F2 F1 .. ..   <- Cushion 4 peaks here with F1/F2 frost dusting
+Y=02  .. .. .. .. A2 A2 A2 A2 .. D2 D3 D2 .. ..   <- Front-center Grey Cushion 3 mid-body
+Y=01  .. .. .. .. A2 F1 A2 .. .. .. .. .. .. ..   <- Light rime F1 on front shoulder of Cushion 3
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (upper domes of rear cushions and frosted 2x2 crown of front-center grey cushion)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. D3 F1 F1 .. .. .. A2 F1 F1 .. ..   <- Windward frost dusting along rear upper domes
+Y=08  .. .. D3 D3 F1 D3 .. .. A2 A2 F1 A2 .. ..
+Y=07  .. .. D2 D3 D3 D3 .. .. .. A2 A2 A2 .. ..
+Y=06  .. .. .. D2 D3 D2 .. .. .. .. .. .. .. ..   <- Front slope of Cushion 1 dome
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. F1 F2 .. .. .. .. .. .. ..   <- Frosted 2x2 crown of Grey Cushion 3
+Y=02  .. .. .. .. .. A2 F1 .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (frosted crowns of the two tallest rear cushions)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. F1 F2 F2 .. .. .. F2 F1 .. .. ..   <- Crisp frost crests F2 across both rear peaks
+Y=07  .. .. .. D3 F1 D3 .. .. .. A2 F1 .. .. ..   <- Dormant brown D3 & grey A2 peeking through frost
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..

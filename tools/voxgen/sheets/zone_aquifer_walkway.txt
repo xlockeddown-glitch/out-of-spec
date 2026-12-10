@@ -1,0 +1,76 @@
+zone_aquifer_walkway (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: P1 = #8D9296, P2 = #A7ACB0, P3 = #5C6166, M1 = #4A607A, M2 = #6C7A89, M3 = #2E3844, B1 = #D9A13B, R1 = #B59563, S = #1D222B
+
+Z = 0 (waterline float bottoms — two chamfered wet grey plastic pontoons with dark steel cinch straps and open center water bay)
+Y=07  .. .. P3 M3 P3 .. .. .. .. .. .. P3 M3 P3 .. ..   <- Rear pontoon noses (3-wide chamfered)
+Y=06  .. P3 P3 M3 P3 P3 .. .. .. .. P3 P3 M3 P3 P3 ..   <- Left & right pontoon lower walls, center X=6..9 open
+Y=05  .. P3 S  M3 S  P3 .. .. .. .. P3 S  M3 S  P3 ..   <- Shadowed interior core (S) flanking center straps (M3)
+Y=04  .. P3 S  M3 S  P3 .. .. .. .. P3 S  M3 S  P3 ..
+Y=03  .. P3 S  M3 S  P3 .. .. .. .. P3 S  M3 S  P3 ..
+Y=02  .. P3 S  M3 S  P3 .. .. .. .. P3 S  M3 S  P3 ..
+Y=01  .. P3 P3 M3 P3 P3 .. .. .. .. P3 P3 M3 P3 P3 ..
+Y=00  .. .. P3 M3 P3 .. .. .. .. .. .. P3 M3 P3 .. ..   <- Front pontoon noses (-Y)
+Z = 1 (upper molded grey plastic floats, light nose shoulders P2, grating recess shadows S, and dark steel under-girders spanning X=6..9)
+Y=07  .. .. P2 M3 P2 .. .. .. .. .. .. P2 M3 P2 .. ..   <- Protruding rear float noses (P2 bevel + M3 strap)
+Y=06  .. P1 P1 M3 P1 P1 M3 M3 M3 M3 P1 P1 M3 P1 P1 ..   <- Rear float bodies + dark steel under-girder bridging center gap
+Y=05  .. P1 S  M3 S  P1 .. .. .. .. P1 S  M3 S  P1 ..   <- Shadow troughs (S) under grating slots; X=6..9 open to water
+Y=04  .. P1 S  M3 S  P1 .. .. .. .. P1 S  M3 S  P1 ..
+Y=03  .. P1 S  M3 S  P1 .. .. .. .. P1 S  M3 S  P1 ..
+Y=02  .. P1 S  M3 S  P1 .. .. .. .. P1 S  M3 S  P1 ..
+Y=01  .. P1 P1 M3 P1 P1 M3 M3 M3 M3 P1 P1 M3 P1 P1 ..   <- Front float bodies + dark steel under-girder bridging center gap
+Y=00  .. .. P2 M3 P2 .. .. .. .. .. .. P2 M3 P2 .. ..   <- Protruding front float noses (-Y)
+Z = 2 (grated steel deck, blue-steel frame, brass front nameplate, end coupler corners, and rear-left post mounting flange)
+Y=07  .. .. M3 M3 .. .. .. .. .. .. .. .. .. .. .. ..   <- Rear half of 2x2 post base flange over left float nose
+Y=06  M3 M1 M3 M3 M1 M1 M1 M1 M1 M1 M1 M1 M3 M3 M1 M3   <- Rear blue-steel beam + post pad (X=2..3) + cleat pad (X=12..13)
+Y=05  M1 M2 .. M2 .. M2 .. M2 M2 .. M2 .. M2 .. M2 M1   <- Galvanized grating bars (M2) with open slots (..)
+Y=04  M1 M2 .. M2 .. M2 .. M2 M2 .. M2 .. M2 .. M2 M1   <- Center double bar (X=7..8); slots X=6,9 open straight to water
+Y=03  M1 M2 .. M2 .. M2 .. M2 M2 .. M2 .. M2 .. M2 M1
+Y=02  M1 M2 .. M2 .. M2 .. M2 M2 .. M2 .. M2 .. M2 M1
+Y=01  M3 M1 M1 M3 M1 M1 M1 B1 B1 M1 M1 M1 M3 M1 M1 M3   <- Front beam with strap clamps (X=3,12) & brass maker plate (X=7..8)
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..   <- Clear above front float noses
+Z = 3 (post base pedestal, rope tie-off landing, and rear-right mooring cleat)
+Y=07  .. .. M3 M3 .. .. .. .. .. .. .. .. .. .. .. ..   <- Rear half of 2x2 dark steel post pedestal
+Y=06  .. .. M3 M3 .. .. .. .. .. .. R1 R1 B1 M3 .. ..   <- Post pedestal (X=2..3), rope end (X=10..11), brass/steel cleat (X=12..13)
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (blue-steel post shaft and lower braided rope swag)
+Y=07  .. .. M1 M1 .. .. .. .. .. .. .. .. .. .. .. ..   <- 2x2 blue-steel stanchion shaft
+Y=06  .. .. M1 M1 .. .. .. R1 R1 R1 R1 .. .. .. .. ..   <- Rope sagging across mid-span (face-connected at X=10 to Z=3)
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (upper blue-steel post shaft, knotted rope tail, and upper rope swag)
+Y=07  .. .. M1 M1 .. .. .. .. .. .. .. .. .. .. .. ..   <- 2x2 blue-steel stanchion shaft
+Y=06  .. R1 M1 M1 .. R1 R1 R1 .. .. .. .. .. .. .. ..   <- Hanging rope tail (X=1) + upper swag (X=5..7, connects to Z=4 at X=7)
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 6 (brass rope fairlead collar and rope exit)
+Y=07  .. .. M3 M3 .. .. .. .. .. .. .. .. .. .. .. ..   <- Dark steel collar backing
+Y=06  .. R1 B1 B1 R1 R1 .. .. .. .. .. .. .. .. .. ..   <- Rope knot (X=1), 2-wide brass fairlead (X=2..3), rope exit (X=4..5)
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 7 (dark steel post cap)
+Y=07  .. .. M3 M3 .. .. .. .. .. .. .. .. .. .. .. ..   <- 2x2 dark steel stanchion cap
+Y=06  .. .. M3 M3 .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..

@@ -1,0 +1,103 @@
+env_frost_rock (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: P1 = #A8422B, P2 = #8E3522, P3 = #6E2617, P4 = #5E2214, D1 = #C26B4A, F1 = #E6EEF2, F2 = #BDD0DC, F3 = #8A9BA8, S = #1D222B
+
+Z = 0 (ground layer — anchored stone base, sunny dust apron D1, shadow undercut S, cold rime edge F2/F3)
+Y=09  .. .. .. F3 F2 F2 F3 .. .. .. .. ..   <- Cold rear shadow foot with hoarfrost rim
+Y=08  .. .. S  P3 P3 P3 P3 F3 P4 .. .. ..   <- S undercut under Z=1 lip; bare P4 begins at sunny east corner
+Y=07  .. S  P3 P3 P3 P3 P3 P3 P3 P4 .. ..   <- S undercut along left shadow wall
+Y=06  .. S  P3 P3 P3 P3 P3 P3 P3 P3 D1 ..   <- D1 windblown dust drift along sunny east foot
+Y=05  .. S  P3 P3 P3 P3 P3 P3 P3 P3 D1 ..
+Y=04  .. F3 P3 P3 P3 P3 P3 P3 P3 P3 P3 D1   <- F3 cold left foot; D1 dust apron extends to X=11
+Y=03  .. .. F2 F3 P3 P3 P3 P3 P3 P3 P3 D1
+Y=02  .. .. .. F3 S  P3 P3 P3 P3 P3 D1 ..   <- S cleft mouth between cold left toe and sunny right base
+Y=01  .. .. .. .. .. P4 P3 P3 P3 D1 .. ..   <- Bare sunlit front bastion foot
+Y=00  .. .. .. .. .. .. D1 D1 D1 .. .. ..   <- Front windblown dust apron
+Z = 1 (lower rock strata — overhanging shadow rime lip at X=0, dark P3/P4 sunny base, cleft starts at X=4)
+Y=09  .. .. .. F3 F2 F2 F3 .. .. .. .. ..
+Y=08  .. F2 F2 P3 P3 P3 P3 F3 P4 .. .. ..   <- X=1 overhangs Z=0 undercut, face-connected to X=2
+Y=07  F2 F2 P3 P3 P3 P3 P3 P3 P3 P3 .. ..   <- X=0 shadow shoulder overhangs Z=0 undercut, face-connected to X=1
+Y=06  F2 F2 P3 P3 P3 P3 P3 P3 P3 P3 .. ..
+Y=05  F2 F2 P3 P3 P3 P3 P3 P3 P3 P3 .. ..
+Y=04  .. F2 F2 P3 P3 P3 P3 P3 P3 P3 P3 ..
+Y=03  .. .. F2 F3 S  P4 P3 P3 P3 P3 P3 ..   <- S cleft floor; P4 dark rock wall on sunny bastion
+Y=02  .. .. .. .. .. P4 P3 P3 P3 P3 .. ..   <- Open cleft mouth on left; bare weathered rust on right
+Y=01  .. .. .. .. .. P4 P3 P3 P3 .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (mid-lower band — F1 frost crust caps overhanging left/rear rim, sunlit front step P1/D1, cleft opens at Y=3)
+Y=09  .. .. .. F1 F1 F2 F3 .. .. .. .. ..   <- F1 frost crust on exposed rear shadow step
+Y=08  .. F1 F2 P3 P3 P3 P3 F3 P2 .. .. ..   <- F1 frost crust caps X=1 overhang; bare P2 at east corner
+Y=07  F1 F2 P3 P3 P3 P3 P3 P3 P2 P1 .. ..   <- F1 frost crust caps X=0 overhang; bare P1 shelf at X=9
+Y=06  F1 F2 P3 P3 P3 P3 P3 P3 P2 P2 .. ..
+Y=05  F1 F2 P3 P3 P3 P3 P3 P3 P2 P2 .. ..
+Y=04  .. F2 F2 P3 S  P3 P3 P3 P2 P2 P2 ..   <- S back wall of open cleft
+Y=03  .. .. F2 F2 .. P4 P2 P2 P2 P2 P1 ..   <- Open cleft notch at X=4 separating frosted spur and sunlit bastion
+Y=02  .. .. .. .. .. P4 P2 P2 P2 P1 .. ..
+Y=01  .. .. .. .. .. P3 P1 P1 D1 .. .. ..   <- Exposed sunlit front step with P1 terracotta and D1 dust
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (sun-baked terracotta band P1/P2 — bare sunlit bench with D1 dust on right, frost-capped cold spur on left)
+Y=09  .. .. .. .. F1 F1 F3 .. .. .. .. ..   <- Rear cold frost shelf tops out here
+Y=08  .. .. F1 F2 P3 P3 F2 F3 .. .. .. ..
+Y=07  .. F2 F2 P3 P3 P3 P3 P2 P1 .. .. ..
+Y=06  .. F2 F2 P3 P3 P3 P3 P2 P1 P1 .. ..   <- Bare P1 terracotta east ledge
+Y=05  .. F2 F2 P3 P3 P3 P3 P2 P1 P1 .. ..
+Y=04  .. F1 F2 P3 S  P3 P2 P2 P1 D1 D1 ..   <- F1 cold shelf at X=1; D1 sunlit dust bench at X=9..10
+Y=03  .. .. F1 F1 .. P4 P2 P1 P1 P1 .. ..   <- 2-wide F1 frost-capped left spur; cleft at X=4; sunlit bastion
+Y=02  .. .. .. .. .. P4 P1 P1 D1 .. .. ..   <- Exposed sunlit front bastion ledge
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (mid-upper body — broad F1 frost terrace along left shadow shoulder, cleft climbs to X=4, Y=4)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. F2 F2 F2 F3 .. .. .. .. ..
+Y=07  .. F1 F2 P3 P3 P3 P3 F3 P2 .. .. ..   <- Broad 3-deep F1 frost terrace along X=1 (Y=5..7)
+Y=06  .. F1 F2 P3 P3 P3 P3 P2 P2 .. .. ..
+Y=05  .. F1 F2 P3 S  P3 P3 P2 P2 .. .. ..   <- S cleft crease steps back to Y=5
+Y=04  .. .. F1 F1 .. P4 P2 P2 P1 .. .. ..   <- 2-wide F1 frost cap on left spur; cleft open at X=4
+Y=03  .. .. .. .. .. P3 P2 P1 P1 .. .. ..   <- Bare sunlit bastion steps upward
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (upper shoulder — stepped F1 rime shelf wrapping rear-left flank, sunlit P1/P2 bastion front-right)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. F1 F1 F1 F3 .. .. .. .. ..   <- Rear-left frost ledge
+Y=07  .. .. F1 F2 P3 P3 P3 F3 .. .. .. ..   <- F1 frost shelf along X=2 (Y=5..7); F3 rear-east terminator
+Y=06  .. .. F1 F2 P3 P3 P3 P2 P1 .. .. ..   <- Bare sunlit P1 terrace at X=8
+Y=05  .. .. F1 F2 S  P3 P2 P2 P1 .. .. ..   <- Uppermost S cleft shadow crease at X=4
+Y=04  .. .. .. .. .. P4 P2 P2 .. .. .. ..
+Y=03  .. .. .. .. .. P2 P1 .. .. .. .. ..   <- Bare sunlit upper front nose
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 6 (upper crest base — frosted lee flank F1/F2, warm sunlit front-right strata P1/P2)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. F1 F2 F2 F3 .. .. .. .. ..   <- F1 leeward shoulder; F3 terminator margin at X=6
+Y=06  .. .. .. F2 P3 P3 P2 P1 .. .. .. ..   <- Bare P1 sunlit east face at X=7
+Y=05  .. .. .. F1 F2 P2 P2 P1 .. .. .. ..
+Y=04  .. .. .. .. .. P2 P2 P1 .. .. .. ..   <- Bare sunlit front strata
+Y=03  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 7 (sub-peak ridge — diagonal terminator splitting frost-rimmed crown from bare rust)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. F1 F1 .. .. .. .. .. ..   <- Exposed rear-left frost ridge shelf
+Y=06  .. .. .. F1 F2 P2 P2 .. .. .. .. ..   <- F1 west shelf; bare P2 east flank at X=6
+Y=05  .. .. .. .. F2 P2 P1 P1 .. .. .. ..   <- F2 shadow face; bare P1 sunlit ridge
+Y=04  .. .. .. .. .. P1 P1 .. .. .. .. ..   <- Bare sunlit front crest shelf
+Y=03  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 8 (summit cap — chunky 5-voxel apex with CO2 frost on cold lee edge and bare terracotta on sunlit ridge)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. F1 F1 .. .. .. .. .. ..   <- Cold leeward CO2 frost crest
+Y=05  .. .. .. .. F1 P1 P1 .. .. .. .. ..   <- Frost lip at X=4 meeting bare sun-baked terracotta cap at X=5..6
+Y=04  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..

@@ -1,0 +1,82 @@
+env_basalt_rubble_variant (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: B1 = #424852, B2 = #5C6470, B3 = #2E333C, K1 = #0F1116, R1 = #7C3320, R2 = #A44D31, S = #1D222B
+
+Z = 0 (ground layer — interlocking angular basalt bases, rust talus rim, shadow crevices)
+Y=11  .. .. .. .. R2 R1 B3 .. .. B3 R1 R2 .. ..   <- Rear bases of main block (left) and rear-right block
+Y=10  .. .. .. R1 B3 B1 B1 B3 S  B3 B1 B3 R1 ..   <- Shadow seam S links main block and rear-right block
+Y=09  .. .. R2 B3 B1 B1 B1 B3 S  B3 B1 B1 B3 R2
+Y=08  .. .. R1 B3 B1 B1 B1 B3 S  B3 B1 B1 B3 R1
+Y=07  .. .. R1 B3 B1 B1 B1 B3 S  S  B3 B1 B3 R1   <- Shadow floor S widens into rear of diagonal split cleft
+Y=06  .. .. R1 B3 B1 B1 B3 S  S  S  S  R1 .. ..   <- Inter-block shadow seam between rear blocks and split slab
+Y=05  .. R1 B3 B3 B3 B3 S  S  S  B3 B3 R1 .. ..   <- Front-left buttress meets main block; cleft floor S; split slab rear
+Y=04  R2 R1 B3 B1 B3 S  S  S  B3 B1 B1 B3 R1 ..   <- Diagonal shadow cleft S separates main/buttress from split slab
+Y=03  R1 B3 B1 B1 B3 S  S  B3 B1 B1 B1 B3 R2 ..
+Y=02  R1 B3 B1 B1 B3 B3 B3 B3 B1 B1 B1 B3 R1 ..   <- Low basalt scree threshold bridges front valley cleanly
+Y=01  .. R2 R1 B3 B3 R1 B3 S  B3 B1 B3 R1 .. ..   <- Front talus apron with rust dust R1/R2
+Y=00  .. .. R2 R1 .. .. .. .. R2 R1 B3 .. .. ..   <- Notched front toes of front-left buttress and split slab
+Z = 1 (lower block bodies — open diagonal split cleft reveals fresh black K1 on both halves)
+Y=11  .. .. .. .. R2 R1 B3 .. .. .. R1 R2 .. ..   <- Rust-crusted rear flanks of main block and rear-right block
+Y=10  .. .. .. R1 B1 B1 B1 B3 .. B3 B1 B1 R1 ..   <- Open rear notch at X=08 separates main and rear-right blocks
+Y=09  .. .. R1 B1 B1 B1 B1 B3 .. B3 B1 B1 B1 R2
+Y=08  .. .. R1 B1 B1 B1 B1 K1 .. B3 B1 B1 B1 R1   <- Upper corner of main block's fresh black cleavage (X=07)
+Y=07  .. .. R1 B1 B1 B1 K1 K1 .. .. B3 B1 R1 ..   <- Main block diagonal fresh black face K1
+Y=06  .. .. .. R1 B1 K1 K1 .. .. .. .. .. .. ..   <- Main block cleavage face K1 framed by rust rind R1 on left
+Y=05  .. R1 B1 .. R1 K1 .. .. .. K1 K1 R1 .. ..   <- Buttress rear (left), main break tip, open cleft, split slab K1
+Y=04  R2 R1 B1 B1 .. .. .. .. K1 K1 B1 B1 R1 ..   <- Front-left buttress; open cleft; split slab fresh black K1
+Y=03  R1 B1 B1 B1 B3 .. .. K1 K1 B1 B1 B1 R2 ..   <- Matching diagonal black fracture K1 along split slab inner face
+Y=02  R1 B1 B1 B1 B3 .. .. K1 B1 B1 B1 R1 .. ..   <- Open front mouth of cleft between buttress and split slab
+Y=01  .. R2 B1 B1 B3 .. .. .. B3 B1 B1 R1 .. ..
+Y=00  .. .. R2 R1 .. .. .. .. R2 R1 B3 .. .. ..
+Z = 2 (mid-level — vertical black fracture wall on main block, stepped black shelf on split slab)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. R2 R1 B1 B1 .. .. .. B1 B1 R1 ..   <- Weathered rear shoulder of main block and rear-right block
+Y=09  .. .. R1 B1 B1 B1 B1 R1 .. B1 B1 B1 B1 R1   <- Rust rind R1 wraps main block outer rim right up to fracture
+Y=08  .. .. R1 B1 B1 B1 K1 K1 .. B1 B1 B1 B3 ..   <- Sheer vertical fresh black fracture face K1 on main block
+Y=07  .. .. R1 B1 B1 B1 K1 K1 .. .. B1 B1 B3 ..
+Y=06  .. .. .. R1 B1 K1 K1 .. .. .. .. .. .. ..
+Y=05  .. R1 B1 .. R1 K1 .. .. .. .. K1 R1 .. ..   <- Split slab steps back at X=09, exposing Z=1 K1 shelf below
+Y=04  .. R1 B1 B1 .. .. .. .. .. K1 K1 B1 R1 ..   <- Wide open fresh black K1 cleavage shelf on split slab
+Y=03  .. B1 B1 B1 B2 .. .. .. K1 B1 B1 R1 .. ..   <- Front-left buttress bevel B2; split slab K1 shelf & rust rim
+Y=02  .. R1 B1 B1 B2 .. .. .. K1 B1 B1 R2 .. ..
+Y=01  .. .. B1 B1 .. .. .. .. .. B1 R1 .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (upper split terrace on main block, weathered angular caps on buttress and split slab)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. R1 B1 B1 B2 .. .. .. B1 R1 .. ..
+Y=09  .. .. R2 B1 B1 B1 B1 R1 .. B1 B1 B1 R2 ..   <- Main block rust rind R2/R1; rear-right block upper body
+Y=08  .. .. R1 B1 B1 B1 K1 K1 .. B2 B1 B1 B1 ..   <- Main block fracture continues upward at K1
+Y=07  .. .. .. R1 B1 B1 K1 .. .. .. B2 B1 .. ..   <- Fracture steps back from (7,7), exposing horizontal K1 step
+Y=06  .. .. .. R1 B1 K1 .. .. .. .. .. .. .. ..   <- Exposes (6,6) and (5,5) fresh black K1 terrace on Z=2
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. R2 B2 B1 .. .. .. .. .. .. .. .. .. ..   <- Front-left buttress weathered top cap with rust edge R2
+Y=03  .. R1 B2 B2 .. .. .. .. .. B2 B1 R1 .. ..   <- Buttress top ridge B2; split slab outer weathered cap (3×2)
+Y=02  .. .. B2 B1 .. .. .. .. .. B2 B1 R2 .. ..   <- Split slab cap leaves entire Z=1..2 K1 inner slope exposed
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 4 (upper fracture lip on main block, angular weathered crest of rear-right block)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. R1 B2 B2 .. .. .. .. .. .. ..   <- Main block upper weathered bevel B2
+Y=09  .. .. .. R1 B1 B1 B2 .. .. .. B2 B1 R2 ..   <- Rear-right block top angular crest (3×2) with rust crust R2
+Y=08  .. .. .. R1 B1 K1 K1 .. .. .. B2 B2 R1 ..   <- Highest fresh black fracture lip K1 on main block; block C crest
+Y=07  .. .. .. .. B1 K1 .. .. .. .. .. .. .. ..   <- Exposes Z=3 K1 fracture terrace below
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 5 (peak weathered cap of main split block — 0.6 m high)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. R2 R1 .. .. .. .. .. .. .. ..   <- Windward rust weathering rind R2/R1 on rear peak rim
+Y=09  .. .. .. R1 B2 B2 .. .. .. .. .. .. .. ..   <- Chunky weathered dark grey basalt crown (all >= 2 voxels thick)
+Y=08  .. .. .. R1 B2 B2 .. .. .. .. .. .. .. ..   <- Sharp top lip overhanging the stepped fresh black fracture below
+Y=07  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..

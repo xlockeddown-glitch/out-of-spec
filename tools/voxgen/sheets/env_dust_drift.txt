@@ -1,0 +1,48 @@
+env_dust_drift (Gemini Neon grid, 2026-12-09)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: D1 = #D9A76A, D2 = #E8C490, D3 = #B8834B, R1 = #854026, R2 = #5E2A19, P1 = #544743, P2 = #7A6A63, S = #1D222B
+
+Z = 0 (ground layer — darker regolith apron, buried drift base, pebble base, leeward scour shadow)
+Y=09  .. .. .. .. R2 R2 R1 R1 R1 R1 R2 .. .. .. .. ..   <- Rear darker regolith apron (+Y)
+Y=08  .. .. R2 R1 R1 R1 D1 D1 D1 D1 R1 R1 R2 .. .. ..
+Y=07  .. R2 R1 R1 D1 D1 D1 D1 D1 D1 D1 D1 R1 R1 R2 ..
+Y=06  R2 R1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 R1 R2   <- Full 16-voxel wind-swept span (-X to +X)
+Y=05  R2 R1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 R1 R2
+Y=04  R2 R1 R1 D1 D1 D1 D1 D1 D1 D1 D1 D1 D1 R1 R2 ..
+Y=03  .. R2 R1 R1 D1 D1 D1 D1 D1 D3 P1 P1 P1 S  R2 ..   <- Buried pebble base (X=10..12) + leeward scour S (X=13)
+Y=02  .. .. R2 R1 R1 D1 D1 D1 D1 D3 P1 P1 P1 S  .. ..   <- Pebble base + leeward scour S (X=13)
+Y=01  .. .. .. .. R2 R1 R1 R1 R1 R1 P1 P1 R2 .. .. ..   <- Exposed pebble front toe (X=10..11) in regolith
+Y=00  .. .. .. .. .. .. R2 R1 R1 R1 R2 R2 .. .. .. ..   <- Front darker regolith apron (-Y)
+Z = 1 (lower butterscotch drift body, curved windward/leeward ripples, half-buried pebble mid-section)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. D1 D1 D2 D3 .. .. .. .. .. ..   <- Rear butterscotch skirt tapering onto regolith
+Y=07  .. .. .. .. D2 D3 D1 D1 D1 D1 D1 D3 .. .. .. ..   <- Curved windward ripple crest (X=4) & leeward edge
+Y=06  .. .. D2 D3 D1 D1 D3 D1 D1 D1 D1 D1 D3 D2 D1 ..   <- Ripple 1 (X=2), troughs (X=3,6,12), trailing tail (X=13..14)
+Y=05  .. .. D2 D3 D1 D1 D3 D1 D1 D1 D1 D1 D3 D2 D1 ..   <- Trailing wind-tail stays 2 voxels thick (Y=5..6)
+Y=04  .. .. .. D2 D3 D1 D1 D3 D1 D1 D1 D1 D3 D2 .. ..   <- Curved ripple skirt banking directly behind pebble
+Y=03  .. .. .. .. D2 D3 D1 D2 D1 D3 P1 P1 P1 .. .. ..   <- Sand banked against pebble's -X face; pebble mid (X=10..12)
+Y=02  .. .. .. .. .. .. D1 D2 D1 D3 P2 P1 P1 .. .. ..   <- Pebble sun-lit front-left facet (P2) & shaded body (P1)
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 2 (stepped windward ripple ridge, main dune body & leeward slip face, exposed pebble crown)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. D1 D1 D2 D3 .. .. .. .. ..   <- Rear shoulder of main dune crest
+Y=06  .. .. .. .. D1 D2 .. D1 D1 D1 D3 D1 .. .. .. ..   <- Stepped Ripple 2 (X=4..5), physical trough (X=6), main dune
+Y=05  .. .. .. .. D1 D2 .. D1 D1 D1 D3 D1 .. .. .. ..   <- Stepped Ripple 2 (X=4..5), physical trough (X=6), main dune
+Y=04  .. .. .. .. .. D1 D2 .. D1 D1 D1 D3 .. .. .. ..   <- Curved Ripple 2 (X=5..6), trough (X=7), dune behind pebble
+Y=03  .. .. .. .. .. .. .. .. .. .. P2 P1 .. .. .. ..   <- Chunky 2×2 pebble crown rear, abutting Z=2 drift at Y=4
+Y=02  .. .. .. .. .. .. .. .. .. .. P2 P1 .. .. .. ..   <- Chunky 2×2 pebble crown front (P2 sunlit -X, P1 shaded +X)
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Z = 3 (peak wind-blown butterscotch dune crest)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. D1 D2 .. .. .. .. .. ..   <- 2-voxel-thick main crest: windward rise (D1) to bright brink (D2)
+Y=05  .. .. .. .. .. .. .. .. D1 D2 .. .. .. .. .. ..   <- Main crest center (0.4 m peak)
+Y=04  .. .. .. .. .. .. .. .. .. D1 D2 .. .. .. .. ..   <- Curved crest sweeping right up behind the half-buried pebble
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
