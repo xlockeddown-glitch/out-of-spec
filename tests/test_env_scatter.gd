@@ -201,7 +201,7 @@ func test_drift_window_and_drift_props() -> String:
 	for seed_value: int in SEEDS:
 		var drift_day: int = -1
 		var clear_day: int = -1
-		for day: int in range(1, 61):
+		for day: int in range(1, 201):
 			var expected: bool = EnvScatter.storm_on(seed_value, day) \
 					or (day > 1 and EnvScatter.storm_on(seed_value, day - 1)) \
 					or (day > 2 and EnvScatter.storm_on(seed_value, day - 2))
@@ -213,7 +213,7 @@ func test_drift_window_and_drift_props() -> String:
 			if not got and clear_day < 0:
 				clear_day = day
 		if drift_day < 0 or clear_day < 0:
-			return "Seed %d days 1..60 did not have both drift and non-drift days" % seed_value
+			return "Seed %d days 1..200 did not have both drift and non-drift days" % seed_value
 		var with_drift: Dictionary[StringName, int] = _models_in(EnvScatter.seasonal_props(seed_value, drift_day))
 		var without_drift: Dictionary[StringName, int] = _models_in(EnvScatter.seasonal_props(seed_value, clear_day))
 		if with_drift.get(&"env_dust_drift", 0) == 0:
@@ -226,7 +226,7 @@ func test_drift_window_and_drift_props() -> String:
 func test_seasonal_keep_clear() -> String:
 	for seed_value: int in SEEDS:
 		var days_to_check: Array[int] = [1, 8, 15, 22]
-		for day: int in range(1, 61):
+		for day: int in range(1, 201):
 			if EnvScatter.drift_active(seed_value, day):
 				if not day in days_to_check:
 					days_to_check.append(day)
