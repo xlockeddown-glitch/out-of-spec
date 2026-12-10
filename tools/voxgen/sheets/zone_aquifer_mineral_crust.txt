@@ -1,0 +1,77 @@
+zone_aquifer_mineral_crust (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: R1 = #6E2617, R2 = #45231C, R3 = #8E3522, M1 = #EAE5D8, M2 = #C3CBC8, O1 = #C85A2A, O2 = #8F3819, W1 = #3D5560, S = #1D222B
+
+:
+zone_aquifer_mineral_crust — 14 × 12 × 5 (X: 0..13 left→right, Y: 11..0 rear +Y → front -Y, Z: 0..4 bottom→up)
+X:    00 01 02 03 04 05 06 07 08 09 10 11 12 13
+
+Z = 0 (ground footprint — rock lip base, shadowed seep fissure floor S, wet brine pool/runnel W1, pale salt & rust crust fan)
+Y=11  .. .. R1 R1 R1 R3 R3 R1 R1 R1 .. .. .. ..   <- Rear rock lip base (+Y)
+Y=10  .. R1 R1 R1 R1 R1 R1 R1 R1 R1 R1 R1 .. ..   <- Broad bedrock base
+Y=09  R1 R1 R2 R2 R2 R2 R2 R2 R2 R2 R1 R1 R1 ..   <- Damp rock base behind seep fissure
+Y=08  R1 R2 R2 R2 S  S  S  S  R2 R2 R2 R1 R1 ..   <- Deep seep fissure floor (S) flanked by wet rock
+Y=07  R2 R2 M2 O2 W1 W1 W1 W1 O2 O2 M2 M1 R1 ..   <- Wet brine basin (W1) emerging from fissure
+Y=06  R2 M2 M2 O2 W1 W1 W1 W1 O2 O1 M2 M1 M1 M1   <- Full 14-wide wet apron & right salt shelf
+Y=05  .. M1 M2 M2 W1 W1 W1 O2 O1 O1 M2 M1 M1 M1   <- Basin narrowing toward outflow channel
+Y=04  .. M1 M1 M2 O2 W1 W1 O2 O1 M2 M2 M1 M1 M1   <- 2-wide wet brine runnel (W1) between iron/salt banks
+Y=03  .. M1 M1 M2 O1 W1 W1 O2 O1 M2 M1 M1 M1 ..   <- Runnel continuing forward across apron
+Y=02  .. .. M1 M1 O2 W1 W1 O2 O1 M1 M1 M1 .. ..   <- Front end of wet brine channel
+Y=01  .. .. .. M1 O1 O1 O1 O1 M2 M1 M1 .. .. ..   <- Rust-orange iron outflow fan edged with pale salt
+Y=00  .. .. .. .. M1 O1 O1 O1 M1 .. .. .. .. ..   <- Front crust lip (-Y)
+
+Z = 1 (lower rock lip with open seep undercut cavity, raised pale salt & rust-iron crust banks framing open Z=0 wet pool/runnel)
+Y=11  .. .. R1 R1 R3 R3 R3 R1 R1 R1 .. .. .. ..   <- Rear rock lip step
+Y=10  .. R1 R1 R1 R1 R1 R1 R1 R1 R1 R1 .. .. ..   <- Solid rock body
+Y=09  .. R1 R2 R2 S  S  S  S  R2 R2 R1 R1 .. ..   <- Shadowed back wall (S) of recessed seep fissure
+Y=08  .. R2 R2 R2 .. .. .. .. R2 R2 R2 R1 .. ..   <- Open seep fissure mouth flanked by wet rock jambs
+Y=07  .. R2 M2 O2 .. .. .. .. O2 O2 M2 M1 .. ..   <- Open over W1 basin; salt & wet rust collars on flanks
+Y=06  .. M2 M1 O2 .. .. .. .. O2 O1 M1 M1 M2 ..   <- Left pale salt terrace & right iron-stained salt terrace
+Y=05  .. M1 M1 M2 .. .. .. O2 O1 O1 M1 M1 M1 ..   <- Raised crust flanks narrowing around seep basin
+Y=04  .. .. M1 M2 O2 .. .. O2 O1 M1 M1 M1 .. ..   <- Raised iron/salt banks framing open 2-wide W1 runnel
+Y=03  .. .. M1 M1 O1 .. .. O2 O1 M2 M1 .. .. ..   <- Tapered crust banks along runnel
+Y=02  .. .. .. M1 O1 .. .. O2 O1 M1 .. .. .. ..   <- Low bank ends stepping down to Z=0 front fan
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..   <- Flat low Z=0 apron exposed
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 2 (overhanging wet rock lip bridging above seep fissure, plus raised mineral salt & iron crust collars)
+Y=11  .. .. .. R1 R3 R3 R3 R1 R1 .. .. .. .. ..   <- Stepped rear rock lip
+Y=10  .. .. R1 R1 R1 R1 R1 R1 R1 R1 .. .. .. ..   <- Mid rock lip mass
+Y=09  .. R1 R1 R1 R2 R2 R2 R2 R1 R1 R1 .. .. ..   <- Core supporting front lip overhang
+Y=08  .. R1 R2 M2 O2 O2 R2 R2 O2 M2 R1 .. .. ..   <- 1-voxel overhanging wet rock lip with salt/iron crust
+Y=07  .. .. M2 M1 .. .. .. .. O2 O1 M1 .. .. ..   <- Raised crusty evaporite & rust-iron shoulders
+Y=06  .. .. M1 M1 .. .. .. .. O1 M1 M1 .. .. ..   <- Chunky salt/iron terrace collars flanking basin
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 3 (stepped upper rock lip shelf with dry terracotta rock & capillary mineral/rust rim)
+Y=11  .. .. .. .. R3 R3 R3 R1 .. .. .. .. .. ..   <- Upper rear rock slope
+Y=10  .. .. .. R3 R3 R3 R3 R3 R1 .. .. .. .. ..   <- Dry terracotta bedrock shelf
+Y=09  .. .. R1 R3 R3 R1 R1 R1 R1 R1 .. .. .. ..   <- Stepped bedrock body
+Y=08  .. .. M2 M2 O1 O1 R1 R1 R1 .. .. .. .. ..   <- Capillary damp salt & rust-iron crust on lip rim
+Y=07  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 4 (flat low dry rock lip crest)
+Y=11  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=10  .. .. .. .. R3 R3 R3 R1 .. .. .. .. .. ..   <- Low flat tabletop rock cap (0.5 m peak)
+Y=09  .. .. .. R1 R3 R3 R3 R1 .. .. .. .. .. ..   <- Dry Martian rock crest
+Y=08  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. ..

@@ -1,0 +1,166 @@
+zone_ice_stalactite (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: R1 = #4E535E, R2 = #353A44, S = #1D222B, I1 = #DCEEF7, I2 = #A8CBE0, I3 = #769AB5, D1 = #C4A582, D2 = #9E7D5B
+
+zone_ice_stalactite — 10 × 8 × 16 (X: 0..9 left→right, Y: 7..0 rear +Y → front -Y, Z: 0..15 bottom → ceiling top)
+X:    00 01 02 03 04 05 06 07 08 09
+
+Z = 0 (bottom tip of longest middle stalactite)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. I1 .. .. .. .. ..   <- Middle stalactite drip tip (longest)
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 1 (middle stalactite 2-wide lower taper)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. I1 I2 .. .. .. ..   <- Middle stalactite lower taper
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 2 (middle stalactite chunky lower tip shoulder)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. I2 .. .. .. .. ..
+Y=03  .. .. .. .. I1 I1 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 3 (lower Martian tan dust band on middle stalactite)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. D1 D2 .. .. .. ..   <- Lower tan dust band on middle shaft
+Y=03  .. .. .. .. D1 D1 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 4 (left stalactite tip + middle 2×2 ice shaft)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. I1 .. .. I2 I3 .. .. .. ..   <- Left stalactite drip tip (medium) + middle shaft
+Y=03  .. .. .. .. I1 I2 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 5 (left stalactite 2-deep taper + middle 2×2 ice shaft)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. I2 .. .. .. .. .. .. .. ..
+Y=04  .. I1 .. .. I1 I2 .. .. .. ..   <- Left taper + middle shaft
+Y=03  .. .. .. .. I1 I1 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 6 (right stalactite tip + left taper + middle shaft with subtle dust wisp)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. I2 .. .. .. .. .. .. .. ..
+Y=04  .. I1 .. .. I2 D1 .. .. .. ..   <- Subtle frosted dust wisp below Band 2
+Y=03  .. .. .. .. I1 I2 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. I1 ..   <- Right stalactite drip tip (shortest)
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 7 (shared mid Martian tan dust stratum across all three stalactites)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  D1 D2 .. .. .. .. .. .. .. ..   <- Shared mid tan dust band across B, A, and C
+Y=04  .. D1 .. D1 D2 D2 .. .. .. ..
+Y=03  .. .. .. .. D1 D1 .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. D1 D2
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 8 (pale blue-white mid-shafts, cleanly separated by X=2 and X=6..7 air gaps)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  I2 I3 .. .. I3 .. .. .. .. ..
+Y=04  I1 I2 .. I1 I2 I3 .. .. .. ..
+Y=03  .. .. .. .. I1 I2 .. .. I2 ..
+Y=02  .. .. .. .. .. .. .. .. I1 I2
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 9 (chunky pale blue-white fluted shafts)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  I2 I3 .. .. I2 .. .. .. .. ..
+Y=04  I1 I1 .. I1 I2 I3 .. .. .. ..
+Y=03  .. .. .. .. I1 I2 .. .. I2 I3
+Y=02  .. .. .. .. I1 .. .. .. I1 I1
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 10 (upper fluted ice shafts with subtle frosted dust transition below Band 1)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  I2 I3 .. .. I2 I3 .. .. .. ..
+Y=04  I1 I2 .. D1 I2 I3 .. .. .. ..   <- Frosted dust wisp below upper stratum
+Y=03  .. .. .. .. I1 I2 I3 .. I2 I3
+Y=02  .. .. .. .. I1 .. .. .. I1 I2
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 11 (shared upper Martian tan dust stratum across all three stalactites)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  D2 D2 .. .. D2 D2 .. .. .. ..   <- Shared upper tan dust band across B, A, and C
+Y=04  D1 D1 .. D1 D2 D2 .. .. .. ..
+Y=03  .. .. .. D1 D1 D2 D2 .. D2 D2
+Y=02  .. .. .. .. D1 D1 .. .. D1 D1
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 12 (wide pale blue-white upper bodies, separated cleanly below ceiling apron)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. I3 .. .. .. .. .. .. .. ..
+Y=05  I2 I3 .. .. I2 I3 .. .. .. ..
+Y=04  I1 I2 .. I2 I2 I3 I3 .. I3 ..
+Y=03  .. .. .. I1 I1 I2 I3 .. I2 I3
+Y=02  .. .. .. .. I1 I2 .. .. I1 I2
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 13 (flared frozen ice root collars emerging from rock anchor plate)
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. I3 .. .. .. .. .. .. .. ..
+Y=05  I3 I3 I3 I3 I3 I3 .. .. .. ..   <- Flared ceiling ice collars kissing at root
+Y=04  I1 I2 I3 I2 I3 I3 I3 .. I3 ..
+Y=03  .. .. .. I1 I2 I3 I3 I3 I2 I3
+Y=02  .. .. .. .. I1 I2 I3 I3 I1 I2
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 14 (lower layer of rock anchor plate — beveled dark underside + shadow crevices)
+Y=07  .. .. R2 R2 R2 R2 .. .. .. ..
+Y=06  .. R2 S  S  R2 R2 R2 .. .. ..   <- Recessed shadow pockets behind B–A gap
+Y=05  R2 R1 R1 R1 R1 R1 S  R2 .. ..
+Y=04  R2 R1 R1 R1 R1 R1 R1 S  R1 R2   <- Recessed shadow pocket between A and C
+Y=03  R2 R2 S  R1 R1 R1 R1 R1 R1 R2   <- Recessed shadow pocket between B and A
+Y=02  .. R2 R2 S  R1 R1 R1 R1 R1 R2
+Y=01  .. .. R2 R2 R2 R2 S  R2 R2 ..   <- Recessed shadow pocket in front of A–C gap
+Y=00  .. .. .. .. R2 R2 R2 R2 .. ..
+
+Z = 15 (top flat rock anchor plate — flush cave ceiling mount face)
+Y=07  .. R2 R1 R1 R1 R1 R2 .. .. ..
+Y=06  R2 R1 R1 R1 R1 R1 R1 R2 .. ..
+Y=05  R1 R1 R1 R1 R1 R1 R1 R1 R2 ..
+Y=04  R1 R1 R1 R1 R1 R1 R1 R1 R1 R2
+Y=03  R1 R1 R1 R1 R1 R1 R1 R1 R1 R1   <- Completely flat ceiling anchor plate
+Y=02  R2 R1 R1 R1 R1 R1 R1 R1 R1 R1
+Y=01  .. R2 R1 R1 R1 R1 R1 R1 R1 R2
+Y=00  .. .. .. R2 R1 R1 R1 R1 R2 ..

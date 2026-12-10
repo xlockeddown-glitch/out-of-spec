@@ -1,0 +1,55 @@
+zone_valles_layered_slab (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: R1 = #A8422B, R2 = #6E2617, T1 = #C9A682, O1 = #AD7B2C, P1 = #C8CCD0, S = #1D222B
+
+:
+zone_valles_layered_slab — 8 × 6 × 6 (X: 0..7 left→right, Y: 5..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07
+
+Z = 0 (ground layer — embedded lower foot on X=0..4, open undercut under X=5..7, recessed shadow S at X=4)
+Y=05  .. .. T1 T1 R2 .. .. ..   <- Rear low-left corner cleaved back; basal tan and dark rust edge
+Y=04  O1 O1 T1 T1 R2 .. .. ..   <- Full grounded foot; R2 frames rear edge of undercut pocket
+Y=03  O1 O1 T1 T1 S  .. .. ..   <- Recessed shadow base (S) tucked under cantilevered +X overhang
+Y=02  O1 O1 T1 T1 S  .. .. ..   <- Recessed shadow base (S) tucked under cantilevered +X overhang
+Y=01  O1 O1 T1 T1 S  .. .. ..   <- Recessed shadow base (S) tucked under cantilevered +X overhang
+Y=00  O1 O1 T1 T1 R2 .. .. ..   <- Front toe exposes O1 ochre ledge at Z=0 on X=0..1
+
+Z = 1 (lower strata — stepped front ochre/tan bench at Y=0, pale-grey bench on X=0..1, overhang begins at X=5..6)
+Y=05  .. .. O1 O1 T1 T1 R2 ..   <- Rear stepped edge; R2 dark rust forms underside of overhang
+Y=04  P1 P1 O1 O1 T1 T1 R2 ..   <- Tilted bands shift +2 in X per Z layer
+Y=03  P1 P1 O1 O1 T1 T1 R2 ..
+Y=02  P1 P1 O1 O1 T1 T1 R2 ..   <- Exposed P1 pale-grey lower bench on X=0..1 (Y=1..2)
+Y=01  P1 P1 O1 O1 T1 T1 R2 ..   <- Exposed P1 pale-grey lower bench on X=0..1 (Y=1..2)
+Y=00  .. .. O1 O1 T1 T1 .. ..   <- Front-stepped ledge exposing O1 ochre (X=2..3) and T1 tan (X=4..5)
+
+Z = 2 (mid strata — R1 caprock starts on rear-left, P1 pale-grey terrace at Y=1, overhang reaches X=7)
+Y=05  .. .. P1 P1 O1 O1 T1 T1   <- Rear cleaved edge; tan stratum reaches full +X overhang tip
+Y=04  R1 R1 P1 P1 O1 O1 T1 T1   <- 2x2 R1 rust-red lower cap step on X=0..1 (Y=3..4)
+Y=03  R1 R1 P1 P1 O1 O1 T1 T1   <- 2x2 R1 rust-red lower cap step on X=0..1 (Y=3..4)
+Y=02  .. .. P1 P1 O1 O1 T1 T1   <- Front-left cap spalled off to expose Z=1 P1 bench below
+Y=01  .. .. P1 P1 O1 O1 T1 T1   <- Exposed P1 pale-grey mid bench on X=2..3
+Y=00  .. .. .. .. .. .. .. ..   <- Clear above Y=0 front ochre/tan step
+
+Z = 3 (mid-upper strata — R1 steps up to X=2..3 on Y=2..5, P1 and O1 terraces exposed along Y=1)
+Y=05  .. .. R1 R1 P1 P1 O1 O1   <- Rear shoulder climbing through R1, P1, O1
+Y=04  .. .. R1 R1 P1 P1 O1 O1
+Y=03  .. .. R1 R1 P1 P1 O1 O1
+Y=02  .. .. R1 R1 P1 P1 O1 O1
+Y=01  .. .. .. .. P1 P1 O1 O1   <- Front-mid stepped terrace exposing P1 (X=4..5) and O1 (X=6..7)
+Y=00  .. .. .. .. .. .. .. ..
+
+Z = 4 (upper strata — R1 climbs to X=4..5 on Y=2..5, P1 pale-grey shelves exposed at Y=2 and Y=5)
+Y=05  .. .. .. .. R1 R1 P1 P1   <- Rear crest step exposing P1 pale-grey shoulder on X=6..7
+Y=04  .. .. .. .. R1 R1 P1 P1
+Y=03  .. .. .. .. R1 R1 P1 P1
+Y=02  .. .. .. .. R1 R1 P1 P1   <- Front-upper shoulder exposing P1 pale-grey step on X=6..7
+Y=01  .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. ..
+
+Z = 5 (top tilted crest — 2x2 rust-red caprock ridge at X=6..7, Y=3..4)
+Y=05  .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. R1 R1   <- Top tilted caprock ridge (2x2 voxels)
+Y=03  .. .. .. .. .. .. R1 R1   <- Top tilted caprock ridge (2x2 voxels)
+Y=02  .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. ..
