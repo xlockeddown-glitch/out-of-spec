@@ -18,7 +18,7 @@ func _notification(what: int) -> void:
 func _env(list: Array[Dictionary]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for prop: Dictionary in list:
-		if String(prop["kind"]).begins_with("env_"):
+		if ZoneEnvDressing.KINDS.has(StringName(prop["kind"])):
 			out.append(prop)
 	return out
 
@@ -35,7 +35,7 @@ func test_every_env_kind_has_a_model_and_recipe() -> String:
 			return "%s is in KINDS but no zone uses it" % kind
 		if not ZoneScatter.RECIPES.has(kind):
 			return "%s has no recipe" % kind
-		if not kind in EnvScatter.ALLOWED_MODELS:
+		if String(kind).begins_with("env_") and not kind in EnvScatter.ALLOWED_MODELS:
 			return "%s is not an env model" % kind
 		var recipe: Array = ZoneScatter.RECIPES[kind]
 		if recipe.size() < 4 or not ResourceLoader.exists(recipe[3]):
@@ -114,4 +114,30 @@ func test_off_keep_clear_cells() -> String:
 				for prop: Dictionary in _env(ZoneScatter.zone_props(zone, depth, seed_value, 0, data)):
 					if keep.has(prop["cell"]):
 						return "%s depth %d %s sits on keep-clear cell %s" % [zone, depth, prop["kind"], prop["cell"]]
+	return ""
+
+
+func test_zone_models_stay_in_their_own_zones() -> String:
+	var homes: Dictionary = {
+		&"zone_aquifer_mineral_crust": ["flooded_aquifer"],
+		&"zone_basalt_pillar_stub": ["lava_tubes", "olympus_caves"],
+		&"zone_cave_drip_pool": ["ice_caves"],
+		&"zone_lava_glass_shard": ["lava_tubes"],
+		&"zone_moon_regolith_boulder": ["phobos", "deimos"],
+		&"zone_olympus_lava_bomb": ["olympus_caves"],
+		&"zone_phobos_grooved_rock": ["phobos"],
+		&"zone_polar_co2_slab": ["polar_caps"],
+		&"zone_salt_crust": ["colony_mine", "valles_marineris", "olympus_caves"],
+		&"zone_valles_layered_slab": ["valles_marineris"],
+	}
+	for kind: StringName in homes:
+		if not ZoneEnvDressing.KINDS.has(kind):
+			return "%s missing from KINDS" % kind
+		for zone: String in ZONES:
+			if ZoneEnvDressing.extra(zone).has(kind) != (zone in homes[kind]):
+				return "%s weighted wrongly in %s" % [kind, zone]
+	for kind: StringName in [&"zone_ice_stalactite", &"zone_belt_ore_chunk"]:
+		for zone: String in ZoneEnvDressing.WEIGHTS:
+			if ZoneEnvDressing.extra(zone).has(kind):
+				return "%s should stay unplaced" % kind
 	return ""
