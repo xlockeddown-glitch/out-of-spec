@@ -1821,6 +1821,13 @@ func put_farm(data: Dictionary) -> void:
 		_orphaned_rover = rover_lent_from  # its owner left before this save: drop it when the trip ends
 	if not data.has("zones_unlocked") and _has_been_to_tunnels(data) and not zones_unlocked.has(TUNNELS_ZONE):
 		zones_unlocked.append(TUNNELS_ZONE)  # it has been in there
+	# A save from before slice 268: the Strays quest reads the zone find now, so a stray caught
+	# then (the old catch_stray count) is that find too.
+	for who: Variant in action_counts:
+		var kept: Dictionary = action_counts[who] as Dictionary
+		var stray_key: String = FIND_PREFIX + Shuttle.PHOBOS + ":" + String(RUNNER)
+		if int((kept.get(STRAY_COUNT, {}) as Dictionary).get("count", 0)) > 0 and not kept.has(stray_key):
+			kept[stray_key] = { "count": 1, "xp": 0 }
 	if not data.has("deepest_depth") and rover_zone != "" and rover_depth > 0:
 		# A save from before the record: where the rover is counts, but never past a shut gate.
 		var held: bool = ZoneDepth.is_deep(rover_depth) and deep_problem(rover_zone) != ""

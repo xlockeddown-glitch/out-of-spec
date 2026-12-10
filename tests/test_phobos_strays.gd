@@ -328,3 +328,34 @@ func test_a_guest_is_told_of_a_catch_by_the_sync() -> String:
 			problem = "FarmSync must re-emit strays_changed on a guest: '%s', told %d" % [updated, heard[0]]
 		guest.free()
 		return problem)
+
+
+func test_strays_and_larder_use_the_zone_checks() -> String:
+	var table: Dictionary = DataManager._records[&"quests"]["quests"]
+	var strays: Dictionary = table[&"strays"]
+	var catch_step: Dictionary = (strays["steps"] as Array)[0]
+	if str(catch_step.get("check", "")) != "find_in_zone" or str(catch_step.get("zone", "")) != "phobos" or str(catch_step.get("species", "")) != RUNNER:
+		return "Strays' catch step must be a find_in_zone of the runner on Phobos."
+	for step: Dictionary in (table[&"larder"]["steps"] as Array):
+		if str(step.get("id", "")) == "fly" and (str(step.get("check", "")) != "zone_visited" or str(step.get("zone", "")) != "phobos"):
+			return "The Larder's fly step must be a zone_visited of Phobos."
+	return ""
+
+
+func test_an_old_save_with_a_catch_has_the_find_and_the_quest_done() -> String:
+	return _on_phobos(func(gs: GameStateScript) -> String:
+		# An old save: the catch_stray count, no find record.
+		gs.action_counts[HOST] = { "catch_stray": { "count": 2, "xp": 0 }, "reached_phobos": { "count": 1, "xp": 0 } }
+		var data: Dictionary = gs.farm_to_dict()
+		var back: GameStateScript = GameStateScript.new()
+		back.build_registry()
+		back.put_farm(data)
+		var kept: int = back.action_count(back.FIND_PREFIX + Shuttle.PHOBOS + ":" + RUNNER, HOST)
+		var done: bool = QuestEngine.check_value(back, { "check": "find_in_zone", "zone": "phobos", "species": RUNNER }, [], HOST) >= 1
+		var visited: bool = QuestEngine.check_value(back, { "check": "zone_visited", "zone": "phobos" }, [], HOST) >= 1
+		back.free()
+		if kept < 1 or not done:
+			return "A save with an old catch must read as the runner find on Phobos."
+		if not visited:
+			return "A save with reached_phobos must read as a Phobos visit."
+		return "")
