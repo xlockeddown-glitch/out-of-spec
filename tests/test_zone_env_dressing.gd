@@ -156,3 +156,21 @@ func test_zone_boxes_match_readme_sizes() -> String:
 		if ZoneEnvDressing.KINDS.get(kind) != sizes[kind]:
 			return "%s box is %s, README says %s" % [kind, ZoneEnvDressing.KINDS.get(kind), sizes[kind]]
 	return ""
+
+
+func test_zone_boxes_match_mesh_proportions() -> String:
+	# The scatter scales each mesh to its box, so the box must have the mesh's proportions.
+	for kind: StringName in ZoneEnvDressing.KINDS:
+		if not String(kind).begins_with("zone_"):
+			continue
+		ZoneScatter.reset()
+		var mesh: Mesh = ZoneScatter._model_mesh(kind, ZoneScatter.RECIPES[kind][3])
+		if mesh == null:
+			return "%s model did not load" % kind
+		var size: Vector3 = mesh.get_aabb().size
+		var box: Vector3i = ZoneEnvDressing.KINDS[kind]
+		var scale_x: float = float(box.x) / size.x
+		if absf(float(box.y) / size.y / scale_x - 1.0) > 0.15 or absf(float(box.z) / size.z / scale_x - 1.0) > 0.15:
+			return "%s box %s does not match mesh %s" % [kind, box, size]
+	ZoneScatter.reset()
+	return ""
