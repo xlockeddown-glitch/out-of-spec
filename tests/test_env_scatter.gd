@@ -256,3 +256,20 @@ func test_env_dressing_and_main_farm_wiring() -> String:
 	if fallback != "res://assets/voxels/unknown_prop.glb":
 		return "variant_path altered an unsupported base path: %s" % fallback
 	return ""
+
+
+func test_variants_swap_with_season() -> String:
+	var base: String = "res://assets/voxels/basalt_column_cluster.glb"
+	var cases: Dictionary = {&"winter": "_snow", &"autumn": "_rain", &"summer": "_mossy"}
+	for season: StringName in cases:
+		var want: String = base.get_basename() + String(cases[season]) + ".glb"
+		if EnvScatter.variant_path(base, season, false) != want:
+			return "%s did not pick %s" % [season, want]
+	if EnvScatter.variant_path(base, &"spring", false) != base:
+		return "spring should keep the base model"
+	if EnvScatter.variant_path(base, &"winter", true) != base.get_basename() + "_overrun.glb":
+		return "a drift should pick the overrun look"
+	var hill: GDScript = load("res://scripts/world/hill_dressing.gd") as GDScript
+	if hill == null or not hill.source_code.contains("EnvScatter.variant_path"):
+		return "HillDressing does not swap variants"
+	return ""

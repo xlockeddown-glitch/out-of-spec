@@ -118,6 +118,9 @@ const CHUNK_M: int = 40
 var _rocks: Dictionary[Vector2i, StaticBody3D] = {}
 ## The plants of each drawing.
 var _drawn: Dictionary[MultiMesh, Array] = {}
+## The base model path of each drawing, so a season can swap it.
+var _drawn_path: Dictionary[MultiMesh, String] = {}
+var _variant_key: String = ""
 
 
 ## One plant: what, where its base is, how big and which way.
@@ -161,6 +164,32 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_refresh)
 	GameState.stone_changed.connect(_refresh)
 	_refresh()
+	_refresh_variants()
+
+
+## Basalt columns and shrubs wear the season's look (snow, rain, moss, dust). The key comes from
+## the seed and the synced day, so every PC agrees and no message is needed (slice 264).
+func _process(_delta: float) -> void:
+	if EnvScatter.state_key(GameState.world_seed, GameClock.get_day_index()) != _variant_key:
+		_refresh_variants()
+
+
+func _refresh_variants() -> void:
+	var day: int = GameClock.get_day_index()
+	_variant_key = EnvScatter.state_key(GameState.world_seed, day)
+	var season: StringName = EnvScatter.season_for_day(day)
+	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
+	for at: Vector2i in _rocks:
+		if ROCKS[at] != Rock.BASALT:
+			continue
+		for child: Node in _rocks[at].get_children():
+			var slot := child as ModelSlot
+			if slot != null:
+				slot.swap_model(EnvScatter.variant_path(ROCK_MODELS[Rock.BASALT], season, drift))
+	for multi: MultiMesh in _drawn:
+		var path: String = _drawn_path.get(multi, "")
+		if path != "":
+			multi.mesh = _mesh_of(EnvScatter.variant_path(path, season, drift))
 
 
 ## Half a rock's size along x and z.
@@ -333,7 +362,9 @@ func _add_plants() -> void:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
-		multi.mesh = _mesh_of(LOOSE_SHRUB_MODEL if group.y >= 2 else PLANT_MODELS[group.y])
+		var base_path: String = LOOSE_SHRUB_MODEL if group.y >= 2 else PLANT_MODELS[group.y]
+		multi.mesh = _mesh_of(base_path)
+		_drawn_path[multi] = base_path
 		multi.instance_count = groups[group].size()
 		var drawing := MultiMeshInstance3D.new()
 		drawing.multimesh = multi
