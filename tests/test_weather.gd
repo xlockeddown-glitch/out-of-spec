@@ -74,3 +74,14 @@ func test_drift_follows_storms() -> String:
 			if not storm_recent and drift:
 				return "Seed %d day %d drift active with no storm in d..d-2" % [seed_value, day]
 	return ""
+
+
+func test_storm_matches_pinned_hash_rule() -> String:
+	# Pins salt 201 and the permille threshold so a silent change breaks this test.
+	for seed_value: int in SEEDS:
+		for day: int in range(1, 200):
+			var roll: int = SurfaceScatter.cell_hash(seed_value, day, 0, 201) % 1000
+			var chance: int = 350 if EnvScatter.season_for_day(day) == &"summer" else 50
+			if Weather.storm_on(seed_value, day) != (roll < chance):
+				return "Seed %d day %d storm_on disagrees with the pinned hash rule" % [seed_value, day]
+	return ""
