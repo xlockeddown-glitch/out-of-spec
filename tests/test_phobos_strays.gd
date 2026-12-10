@@ -351,8 +351,19 @@ func test_an_old_save_with_a_catch_has_the_find_and_the_quest_done() -> String:
 		back.build_registry()
 		back.put_farm(data)
 		var kept: int = back.action_count(back.FIND_PREFIX + Shuttle.PHOBOS + ":" + RUNNER, HOST)
-		var done: bool = QuestEngine.check_value(back, { "check": "find_in_zone", "zone": "phobos", "species": RUNNER }, [], HOST) >= 1
-		var visited: bool = QuestEngine.check_value(back, { "check": "zone_visited", "zone": "phobos" }, [], HOST) >= 1
+		var table: Dictionary = DataManager._records[&"quests"]["quests"]
+		var catch_step: Dictionary = (table[&"strays"]["steps"] as Array)[0]
+		var fly: Dictionary = {}
+		for row: Dictionary in (table[&"larder"]["steps"] as Array):
+			if str(row.get("id", "")) == "fly":
+				fly = row
+		var done: bool = QuestEngine.check_value(back, catch_step, [], HOST) >= 1
+		var visited: bool = QuestEngine.check_value(back, fly, [], HOST) >= 1
+		var guest_visit: bool = QuestEngine.check_value(back, fly, [], GUEST) >= 1
+		var farm_visit: bool = QuestEngine.check_value(back, fly, []) >= 1
+		if guest_visit or not farm_visit:
+			back.free()
+			return "Only the host reached Phobos: the guest's own step stays open, the farm's is met."
 		back.free()
 		if kept < 1 or not done:
 			return "A save with an old catch must read as the runner find on Phobos."
