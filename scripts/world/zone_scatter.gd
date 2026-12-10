@@ -144,6 +144,19 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"breakdown_block": [Shape.BOX, Vector3i(22, 14, 18), Color(0.24, 0.20, 0.19)],
 	&"polar_ice_spire": [Shape.CYLINDER, Vector3i(11, 20, 11), Color(0.78, 0.90, 0.96), "res://assets/voxels/polar_ice_spire.glb"],
 	&"polar_frost_drift": [Shape.PRISM, Vector3i(18, 8, 11), Color(0.88, 0.94, 0.98), "res://assets/voxels/polar_frost_drift.glb"],
+	# Slice 278: env models (ZoneEnvDressing weights them per zone).
+	&"env_ventifact_rock": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_ventifact_rock"], Color(0.52, 0.36, 0.28), "res://assets/voxels/env_ventifact_rock.glb"],
+	&"env_ventifact_rock_b": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_ventifact_rock_b"], Color(0.52, 0.36, 0.28), "res://assets/voxels/env_ventifact_rock_b.glb"],
+	&"env_layered_outcrop": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_layered_outcrop"], Color(0.58, 0.40, 0.30), "res://assets/voxels/env_layered_outcrop.glb"],
+	&"env_basalt_rubble_variant": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_basalt_rubble_variant"], Color(0.24, 0.24, 0.27), "res://assets/voxels/env_basalt_rubble_variant.glb"],
+	&"env_hematite_blueberries": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_hematite_blueberries"], Color(0.35, 0.33, 0.40), "res://assets/voxels/env_hematite_blueberries.glb"],
+	&"env_frost_patch": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_frost_patch"], Color(0.88, 0.94, 0.98), "res://assets/voxels/env_frost_patch.glb"],
+	&"env_frost_rock": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_frost_rock"], Color(0.80, 0.88, 0.94), "res://assets/voxels/env_frost_rock.glb"],
+	&"env_ice_cliff_chunk": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_ice_cliff_chunk"], Color(0.78, 0.90, 0.96), "res://assets/voxels/env_ice_cliff_chunk.glb"],
+	&"env_lichen_crust_rock": [Shape.PRISM, ZoneEnvDressing.KINDS[&"env_lichen_crust_rock"], Color(0.40, 0.46, 0.34), "res://assets/voxels/env_lichen_crust_rock.glb"],
+	&"env_greenhouse_moss_patch": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_greenhouse_moss_patch"], Color(0.30, 0.46, 0.28), "res://assets/voxels/env_greenhouse_moss_patch.glb"],
+	&"env_old_lander_debris": [Shape.BOX, ZoneEnvDressing.KINDS[&"env_old_lander_debris"], Color(0.50, 0.50, 0.48), "res://assets/voxels/env_old_lander_debris.glb"],
+	&"env_survey_stake_flag": [Shape.CYLINDER, ZoneEnvDressing.KINDS[&"env_survey_stake_flag"], Color(0.80, 0.50, 0.20), "res://assets/voxels/env_survey_stake_flag.glb"],
 }
 
 ## Model kind -> imported mesh, or null if the primitive fallback is needed.
@@ -220,6 +233,12 @@ static func _weights(zone_id: String) -> Array:
 			var weight: int = roundi(float(entry["weight"]) * PARTS)
 			if RECIPES.has(kind) and weight > 0:
 				total += weight
+				ends.append([kind, total])
+		var extras: Dictionary = ZoneEnvDressing.extra(zone_id)
+		for kind: StringName in extras:
+			var extra_weight: int = roundi(float(extras[kind]) * PARTS)
+			if RECIPES.has(kind) and extra_weight > 0:
+				total += extra_weight
 				ends.append([kind, total])
 		_weights_by_zone[zone_id] = ends
 	return _weights_by_zone[zone_id]

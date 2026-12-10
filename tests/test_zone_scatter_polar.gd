@@ -191,4 +191,4 @@ func test_model_fallback_and_reset() -> String:
 
 func test_signature_pin() -> String:
 	var signature: int = ZoneScatter.signature(ZoneScatter.zone_props(ZONE, 0, 7, 0))
-	return "" if signature == 2125272304 else "Polar Caps hub seed 7 signature was %d" % signature
+	return "" if signature == 175237347 else "Polar Caps hub seed 7 signature was %d" % signature
