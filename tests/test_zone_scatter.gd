@@ -257,6 +257,8 @@ func test_kinds_and_grades_follow_the_data() -> String:
 			if not ZoneScatter.RECIPES.has(kind):
 				return "%s clutter kind %s has no recipe" % [zone, kind]
 			allowed.append(kind)
+		for extra_kind: StringName in ZoneEnvDressing.extra(zone):
+			allowed.append(extra_kind)
 		for depth: int in [0, 2]:
 			for prop: Dictionary in _list(zone, depth, 99, 0):
 				if not StringName(prop["kind"]) in allowed:
@@ -292,7 +294,7 @@ func test_only_these_zones_and_generic_roll() -> String:
 	for prop: Dictionary in list:
 		if keep.has(prop["cell"]):
 			return "The generic roll ignored keep_clear"
-		if not StringName(prop["kind"]) in [&"service_crate", &"cable", &"regolith_pile"]:
+		if not StringName(prop["kind"]) in [&"service_crate", &"cable", &"regolith_pile", &"env_old_lander_debris", &"env_survey_stake_flag"]:
 			return "The generic roll used %s for Phobos" % prop["kind"]
 	return ""
 

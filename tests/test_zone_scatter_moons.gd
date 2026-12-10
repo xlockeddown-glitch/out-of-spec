@@ -254,6 +254,8 @@ func test_kinds_and_grades_follow_the_data() -> String:
 			if not ZoneScatter.RECIPES.has(kind):
 				return "%s clutter kind %s has no recipe" % [zone, kind]
 			allowed.append(kind)
+		for extra_kind: StringName in ZoneEnvDressing.extra(zone):
+			allowed.append(extra_kind)
 		for depth: int in _depths(zone):
 			for prop: Dictionary in _list(zone, depth, 99, 0):
 				if not StringName(prop["kind"]) in allowed:
