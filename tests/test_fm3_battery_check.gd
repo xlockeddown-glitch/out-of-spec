@@ -270,8 +270,8 @@ func test_non_finite_charge_still_reads_finite_volts() -> String:
 			problem = "Charge %s gave non-finite volts %s / phone %s." % [str(bad), volts, phone]
 		elif text.contains("nan") or text.contains("inf"):
 			problem = "Charge %s gave text '%s'." % [str(bad), got.get("text", "")]
-		elif not is_finite(charge) or charge < 0.0 or charge > 1.0:
-			problem = "Charge %s gave rover_charge %s, not in 0..1." % [str(bad), charge]
+		elif not is_equal_approx(charge, 1.0):
+			problem = "Charge %s gave rover_charge %s, is not 1.0 (a non-finite charge reads as full)." % [str(bad), charge]
 		gs.free()
 		if problem != "":
 			return problem
