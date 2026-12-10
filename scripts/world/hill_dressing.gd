@@ -118,6 +118,11 @@ const CHUNK_M: int = 40
 var _rocks: Dictionary[Vector2i, StaticBody3D] = {}
 ## The plants of each drawing.
 var _drawn: Dictionary[MultiMesh, Array] = {}
+## The base model path of each drawing, so a season can swap it.
+var _drawn_path: Dictionary[MultiMesh, String] = {}
+var _variant_key: String = ""
+var _seen_day: int = -1
+var _seen_seed: int = -1
 
 
 ## One plant: what, where its base is, how big and which way.
@@ -161,6 +166,41 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_refresh)
 	GameState.stone_changed.connect(_refresh)
 	_refresh()
+	_refresh_variants()
+
+
+## Basalt columns and shrubs wear the season's look (snow, rain, moss, dust). The key comes from
+## the seed and the synced day, so every PC agrees and no message is needed (slice 264).
+func _process(_delta: float) -> void:
+	var day: int = GameClock.get_day_index()
+	if day == _seen_day and GameState.world_seed == _seen_seed:
+		return
+	_seen_day = day
+	_seen_seed = GameState.world_seed
+	if EnvScatter.state_key(_seen_seed, day) != _variant_key:
+		_refresh_variants()
+
+
+func _refresh_variants() -> void:
+	var day: int = GameClock.get_day_index()
+	_variant_key = EnvScatter.state_key(GameState.world_seed, day)
+	var season: StringName = EnvScatter.season_for_day(day)
+	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
+	var basalt_path: String = EnvScatter.variant_path(ROCK_MODELS[Rock.BASALT], season, drift)
+	for at: Vector2i in _rocks:
+		if ROCKS[at] != Rock.BASALT:
+			continue
+		for child: Node in _rocks[at].get_children():
+			var slot := child as ModelSlot
+			if slot != null:
+				slot.swap_model(basalt_path)
+	for multi: MultiMesh in _drawn:
+		var path: String = _drawn_path.get(multi, "")
+		if path != "":
+			var variant: String = EnvScatter.variant_path(path, season, drift)
+			# Always set, so spring goes back to the base model after winter.
+			var variant_mesh: Mesh = _mesh_of(variant)
+			multi.mesh = variant_mesh if variant_mesh != null else _mesh_of(path)
 
 
 ## Half a rock's size along x and z.
@@ -333,7 +373,9 @@ func _add_plants() -> void:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
-		multi.mesh = _mesh_of(LOOSE_SHRUB_MODEL if group.y >= 2 else PLANT_MODELS[group.y])
+		var base_path: String = LOOSE_SHRUB_MODEL if group.y >= 2 else PLANT_MODELS[group.y]
+		multi.mesh = _mesh_of(base_path)
+		_drawn_path[multi] = base_path
 		multi.instance_count = groups[group].size()
 		var drawing := MultiMeshInstance3D.new()
 		drawing.multimesh = multi

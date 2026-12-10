@@ -1,0 +1,492 @@
+class_name EnvScatter
+extends RefCounted
+## Pure, deterministic placement of decorative Mars surface props by biome and season.
+## Never reads live farm state or nodes; every roll comes from SurfaceScatter.cell_hash.
+
+const SEASON_DAYS: int = 7 # [PLACEHOLDER] Days per season.
+const SEASONS: Array[StringName] = [&"spring", &"summer", &"autumn", &"winter"]
+
+## Scatter grid spacing in metres over -Terrain.HALF_M..Terrain.HALF_M [PLACEHOLDER].
+const CELL_M: int = 8
+const _PARTS: int = 16
+const _TURN_STEPS: int = 64
+const _SCALES: Array[int] = [13, 15, 16, 18, 20] # [PLACEHOLDER] 0.8125..1.25.
+
+## Deterministic salts (200+, disjoint from SurfaceScatter and BigScatter).
+const SALT_STORM: int = 201
+const SALT_PERM_ROLL: int = 210
+const SALT_PERM_MODEL: int = 211
+const SALT_PERM_YAW: int = 212
+const SALT_PERM_SCALE: int = 213
+const SALT_PERM_JX: int = 214
+const SALT_PERM_JZ: int = 215
+const SALT_SEASON_ROLL: int = 220
+const SALT_SEASON_MODEL: int = 221
+const SALT_SEASON_YAW: int = 222
+const SALT_SEASON_SCALE: int = 223
+const SALT_SEASON_JX: int = 224
+const SALT_SEASON_JZ: int = 225
+const SALT_DRIFT_ROLL: int = 230
+const SALT_DRIFT_YAW: int = 231
+const SALT_DRIFT_SCALE: int = 232
+
+## Dust-storm stand-in: ~1 day in 6 [PLACEHOLDER].
+const STORM_MOD: int = 6
+## Dust drift lingers on the storm day and the two days after [PLACEHOLDER].
+const DRIFT_WINDOW_DAYS: int = 3
+
+## Roll thresholds out of 256 [PLACEHOLDER].
+const PERM_CHANCE: int = 40 # ~1 prop per 6.4 cells.
+const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
+const SEASON_MOSS_CHANCE: int = 128 # ~1 in 2 cells in the farm ring.
+const SEASON_TRACK_CHANCE: int = 28 # ~1 in 9 flat cells in spring/summer.
+const SEASON_DRIFT_CHANCE: int = 85 # ~1 in 3 permanent rocks when drift is active.
+
+## Ring width beyond the farm circle for greenhouse moss [PLACEHOLDER].
+const MOSS_RING_M: float = 14.0
+## Wind sock target distance beyond the farm circle along +x [PLACEHOLDER].
+const WIND_SOCK_OFFSET_M: float = 6.0
+## Lee-side offset from permanent rock props for dust drift, in metres [PLACEHOLDER].
+const DRIFT_LEE := Vector2(1.5, 0.0)
+## Extra clearance around lanes and branch roads, in metres.
+const LANE_EXTRA_M: float = 2.0
+## Flat-ground slope limit for dust devil tracks [PLACEHOLDER].
+const FLAT_SLOPE_MAX: float = 0.08
+
+## Every voxel model this scatter may emit.
+const ALLOWED_MODELS: Array[StringName] = [
+	&"env_ventifact_rock",
+	&"env_ventifact_rock_b",
+	&"env_layered_outcrop",
+	&"env_crater_rim_small",
+	&"env_hematite_blueberries",
+	&"env_basalt_rubble_variant",
+	&"env_ice_cliff_chunk",
+	&"env_lichen_crust_rock",
+	&"env_old_lander_debris",
+	&"env_survey_stake_flag",
+	&"env_wind_sock_mast",
+	&"env_frost_patch",
+	&"env_frost_rock",
+	&"env_greenhouse_moss_patch",
+	&"env_greenhouse_moss_patch_dormant",
+	&"env_dust_devil_track",
+	&"env_dust_drift",
+]
+
+## Permanent rock models that can collect lee-side dust drifts.
+const ROCK_MODELS: Array[StringName] = [
+	&"env_ventifact_rock",
+	&"env_ventifact_rock_b",
+	&"env_layered_outcrop",
+	&"env_crater_rim_small",
+	&"env_basalt_rubble_variant",
+	&"env_lichen_crust_rock",
+	&"env_ice_cliff_chunk",
+]
+
+## Model bases that support seasonal/drift variant files.
+const VARIANT_BASES: Array[String] = [
+	"bitterberry_shrub.glb",
+	"boulder_a.glb",
+	"boulder_b.glb",
+	"boulder_c.glb",
+	"boulder_d.glb",
+	"basalt_column_cluster.glb",
+]
+
+## Per-biome relative weights for permanent scatter [PLACEHOLDER].
+## ice_cliff_chunk is rare and only in frost_flats; lichen_crust_rock only in damp/low biomes.
+const BIOME_WEIGHTS: Dictionary[StringName, Dictionary] = {
+	&"badlands": {
+		&"env_ventifact_rock": 20,
+		&"env_ventifact_rock_b": 18,
+		&"env_layered_outcrop": 16,
+		&"env_crater_rim_small": 12,
+		&"env_hematite_blueberries": 14,
+		&"env_basalt_rubble_variant": 10,
+		&"env_lichen_crust_rock": 6,
+		&"env_old_lander_debris": 2,
+		&"env_survey_stake_flag": 2,
+	},
+	&"lab_quarter": {
+		&"env_ventifact_rock": 16,
+		&"env_ventifact_rock_b": 14,
+		&"env_layered_outcrop": 12,
+		&"env_crater_rim_small": 10,
+		&"env_hematite_blueberries": 12,
+		&"env_basalt_rubble_variant": 10,
+		&"env_lichen_crust_rock": 10,
+		&"env_survey_stake_flag": 5,
+		&"env_old_lander_debris": 2,
+	},
+	&"basalt_ridge": {
+		&"env_basalt_rubble_variant": 24,
+		&"env_layered_outcrop": 18,
+		&"env_ventifact_rock": 16,
+		&"env_ventifact_rock_b": 14,
+		&"env_crater_rim_small": 12,
+		&"env_hematite_blueberries": 10,
+		&"env_survey_stake_flag": 2,
+		&"env_old_lander_debris": 1,
+	},
+	&"frost_flats": {
+		&"env_ventifact_rock": 18,
+		&"env_ventifact_rock_b": 16,
+		&"env_layered_outcrop": 14,
+		&"env_crater_rim_small": 12,
+		&"env_hematite_blueberries": 12,
+		&"env_basalt_rubble_variant": 10,
+		&"env_ice_cliff_chunk": 4,
+		&"env_survey_stake_flag": 2,
+		&"env_old_lander_debris": 1,
+	},
+	&"landing_field": {
+		&"env_ventifact_rock": 16,
+		&"env_ventifact_rock_b": 14,
+		&"env_crater_rim_small": 14,
+		&"env_hematite_blueberries": 14,
+		&"env_basalt_rubble_variant": 12,
+		&"env_layered_outcrop": 10,
+		&"env_old_lander_debris": 5,
+		&"env_survey_stake_flag": 4,
+	},
+}
+
+const _FALLBACK_WEIGHTS: Dictionary[StringName, int] = {
+	&"env_ventifact_rock": 20,
+	&"env_ventifact_rock_b": 18,
+	&"env_layered_outcrop": 16,
+	&"env_crater_rim_small": 12,
+	&"env_hematite_blueberries": 14,
+	&"env_basalt_rubble_variant": 10,
+	&"env_old_lander_debris": 2,
+	&"env_survey_stake_flag": 2,
+}
+
+static var _extra_lanes_ready: bool = false
+static var _extra_lanes: Dictionary[Vector2i, bool] = {}
+static var _cache_ready: bool = false
+static var _cache_seed: int = 0
+static var _blocked: Dictionary[Vector2i, bool] = {}
+static var _accepted_cells: Array[Vector2i] = []
+static var _permanent_ready: bool = false
+static var _permanent_seed: int = 0
+static var _permanent_cache: Array[Dictionary] = []
+
+
+## Clears all static caches.
+static func reset() -> void:
+	_extra_lanes_ready = false
+	_extra_lanes.clear()
+	_cache_ready = false
+	_cache_seed = 0
+	_blocked.clear()
+	_accepted_cells.clear()
+	_permanent_ready = false
+	_permanent_seed = 0
+	_permanent_cache.clear()
+
+
+## Season name for a 1-based game day (GameClock.get_day_index()).
+static func season_for_day(day: int) -> StringName:
+	var clamped: int = maxi(day, 1)
+	@warning_ignore("integer_division")
+	var index: int = ((clamped - 1) / SEASON_DAYS) % SEASONS.size()
+	return SEASONS[index]
+
+
+## Deterministic dust-storm stand-in for `world_seed` on 1-based `day` (~1 day in 6).
+static func storm_on(world_seed: int, day: int) -> bool:
+	if day < 1:
+		return false
+	return (SurfaceScatter.cell_hash(world_seed, day, 0, SALT_STORM) % STORM_MOD) == 0
+
+
+## True when a storm happened on `day`, `day - 1`, or `day - 2`.
+static func drift_active(world_seed: int, day: int) -> bool:
+	for offset: int in DRIFT_WINDOW_DAYS:
+		var check_day: int = day - offset
+		if check_day >= 1 and storm_on(world_seed, check_day):
+			return true
+	return false
+
+
+## Compact key `"season|drift"` so callers detect when seasonal dressing must rebuild.
+static func state_key(world_seed: int, day: int) -> String:
+	return "%s|%d" % [String(season_for_day(day)), 1 if drift_active(world_seed, day) else 0]
+
+
+## Resource path for a voxel prop model.
+static func model_path(model: StringName) -> String:
+	return "res://assets/voxels/%s.glb" % String(model)
+
+
+## Seasonal/drift variant path for supported bases, falling back to `base_path` if missing.
+static func variant_path(base_path: String, season: StringName, drift: bool) -> String:
+	var file_name: String = base_path.get_file()
+	if not file_name in VARIANT_BASES:
+		return base_path
+	var stem: String = base_path.get_basename()
+	var ext: String = base_path.get_extension()
+	if drift:
+		var overrun: String = "%s_overrun.%s" % [stem, ext]
+		if ResourceLoader.exists(overrun):
+			return overrun
+	var suffix: String = ""
+	match season:
+		&"winter":
+			suffix = "_snow"
+		&"autumn":
+			suffix = "_rain"
+		&"summer":
+			suffix = "_mossy"
+		_:
+			suffix = ""
+	if suffix != "":
+		var seasonal: String = "%s%s.%s" % [stem, suffix, ext]
+		if ResourceLoader.exists(seasonal):
+			return seasonal
+	return base_path
+
+
+## Fixed permanent props (currently the wind sock mast near the farm circle).
+static func fixed_props(world_seed: int) -> Array[Dictionary]:
+	_ensure_seed_cache(world_seed)
+	var target: Vector2 = BiomeData.centre(BiomeData.FARM) + Vector2(BiomeData.reach(BiomeData.FARM) + WIND_SOCK_OFFSET_M, 0.0)
+	var start: Vector2i = Terrain.cell_at(target)
+	var clear: Vector2i = start if not _blocked.has(start) else SurfaceScatter.nearest_clear_cell(start, _blocked)
+	var at: Vector2 = (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+	return [{
+		"model": &"env_wind_sock_mast",
+		"at": at,
+		"yaw": 0.0,
+		"scale": 1.0,
+		"kind": &"fixed",
+	}]
+
+
+## Permanent decorative props across the Mars surface, including fixed_props.
+static func permanent_props(world_seed: int) -> Array[Dictionary]:
+	if _permanent_ready and _permanent_seed == world_seed:
+		return _duplicate_props(_permanent_cache)
+	_ensure_seed_cache(world_seed)
+	var out: Array[Dictionary] = fixed_props(world_seed)
+	var fixed_cells: Dictionary[Vector2i, bool] = {}
+	for entry: Dictionary in out:
+		fixed_cells[Terrain.cell_at(entry["at"])] = true
+	for cell: Vector2i in _accepted_cells:
+		var roll: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_ROLL) & 255
+		if roll >= PERM_CHANCE:
+			continue
+		var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_PERM_JX, SALT_PERM_JZ)
+		var terrain_cell: Vector2i = Terrain.cell_at(at)
+		if fixed_cells.has(terrain_cell) or not _is_point_clear(at, terrain_cell):
+			continue
+		var biome: StringName = BiomeData.biome_at(at)
+		if biome == BiomeData.FARM or biome == &"":
+			continue
+		var model: StringName = _pick_biome_model(world_seed, cell, biome)
+		var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
+		var scale_val: float = float(_SCALES[SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_SCALE) % _SCALES.size()]) / float(_PARTS)
+		out.append({
+			"model": model,
+			"at": at,
+			"yaw": yaw,
+			"scale": scale_val,
+			"kind": _kind_for_model(model),
+		})
+	_permanent_cache = out
+	_permanent_seed = world_seed
+	_permanent_ready = true
+	return _duplicate_props(out)
+
+
+## Seasonal props for `world_seed` and 1-based `day`. Depends only on (world_seed, season, drift).
+static func seasonal_props(world_seed: int, day: int) -> Array[Dictionary]:
+	var season: StringName = season_for_day(day)
+	var drift: bool = drift_active(world_seed, day)
+	return _seasonal_for(world_seed, season, drift)
+
+
+static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> Array[Dictionary]:
+	_ensure_seed_cache(world_seed)
+	var out: Array[Dictionary] = []
+	var farm_centre: Vector2 = BiomeData.centre(BiomeData.FARM)
+	var farm_reach: float = BiomeData.reach(BiomeData.FARM)
+	var moss_max_r: float = farm_reach + MOSS_RING_M
+
+	if season != &"autumn":
+		for cell: Vector2i in _accepted_cells:
+			var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_SEASON_JX, SALT_SEASON_JZ)
+			var terrain_cell: Vector2i = Terrain.cell_at(at)
+			if not _is_point_clear(at, terrain_cell):
+				continue
+			var dist_farm: float = at.distance_to(farm_centre)
+			var in_moss_ring: bool = dist_farm > farm_reach and dist_farm <= moss_max_r
+			var roll: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_ROLL) & 255
+			var model: StringName = &""
+			var kind: StringName = &"season"
+			if season == &"winter":
+				if in_moss_ring and roll < SEASON_MOSS_CHANCE:
+					model = &"env_greenhouse_moss_patch_dormant"
+					kind = &"moss"
+				elif roll < SEASON_FROST_CHANCE:
+					var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_MODEL) & 3
+					model = &"env_frost_rock" if pick == 0 else &"env_frost_patch"
+					kind = &"frost"
+			elif season == &"summer":
+				if in_moss_ring and roll < SEASON_MOSS_CHANCE:
+					model = &"env_greenhouse_moss_patch"
+					kind = &"moss"
+				elif roll < SEASON_TRACK_CHANCE and _is_flat(at):
+					model = &"env_dust_devil_track"
+					kind = &"track"
+			elif season == &"spring":
+				if roll < SEASON_TRACK_CHANCE and _is_flat(at):
+					model = &"env_dust_devil_track"
+					kind = &"track"
+			if model == &"":
+				continue
+			var yaw: float = float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
+			var scale_val: float = float(_SCALES[SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_SEASON_SCALE) % _SCALES.size()]) / float(_PARTS)
+			out.append({
+				"model": model,
+				"at": at,
+				"yaw": yaw,
+				"scale": scale_val,
+				"kind": kind,
+				"group": &"season",
+			})
+
+	if drift:
+		var perm: Array[Dictionary] = permanent_props(world_seed)
+		for prop: Dictionary in perm:
+			var base_model: StringName = prop["model"]
+			if not base_model in ROCK_MODELS:
+				continue
+			var base_at: Vector2 = prop["at"]
+			var base_cell: Vector2i = Terrain.cell_at(base_at)
+			var droll: int = SurfaceScatter.cell_hash(world_seed, base_cell.x, base_cell.y, SALT_DRIFT_ROLL) & 255
+			if droll >= SEASON_DRIFT_CHANCE:
+				continue
+			var drift_at: Vector2 = base_at + DRIFT_LEE
+			if absf(drift_at.x) >= float(Terrain.HALF_M) or absf(drift_at.y) >= float(Terrain.HALF_M):
+				continue
+			var drift_cell: Vector2i = Terrain.cell_at(drift_at)
+			if not _is_point_clear(drift_at, drift_cell):
+				continue
+			var yaw: float = float(SurfaceScatter.cell_hash(world_seed, base_cell.x, base_cell.y, SALT_DRIFT_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS)
+			var scale_val: float = float(_SCALES[SurfaceScatter.cell_hash(world_seed, base_cell.x, base_cell.y, SALT_DRIFT_SCALE) % _SCALES.size()]) / float(_PARTS)
+			out.append({
+				"model": &"env_dust_drift",
+				"at": drift_at,
+				"yaw": yaw,
+				"scale": scale_val,
+				"kind": &"drift",
+				"group": &"season",
+			})
+
+	return out
+
+
+static func _ensure_seed_cache(world_seed: int) -> void:
+	if _cache_ready and _cache_seed == world_seed:
+		return
+	if not _extra_lanes_ready:
+		_extra_lanes = BigScatter.lane_cells(LANE_EXTRA_M)
+		_extra_lanes.merge(BigScatter.branch_cells(LANE_EXTRA_M))
+		_extra_lanes_ready = true
+	var blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed)
+	blocked.merge(SurfaceScatter.keep_clear(world_seed))
+	blocked.merge(_extra_lanes)
+	for prop: Dictionary in SurfaceScatter.props(world_seed):
+		for c: Vector2i in prop["cells"]:
+			blocked[c] = true
+	for prop: Dictionary in BigScatter.props(world_seed):
+		for c: Vector2i in prop["cells"]:
+			blocked[c] = true
+	_blocked = blocked
+	var accepted: Array[Vector2i] = []
+	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, CELL_M)
+	var across: int = SurfaceScatter._floor_div(CELL_M, Terrain.CELL_M)
+	for cz: int in range(-edge, edge):
+		for cx: int in range(-edge, edge):
+			var first := Vector2i(
+				SurfaceScatter._floor_div(cx * CELL_M, Terrain.CELL_M),
+				SurfaceScatter._floor_div(cz * CELL_M, Terrain.CELL_M))
+			var has_clear: bool = false
+			for dz: int in across:
+				for dx: int in across:
+					var tc: Vector2i = first + Vector2i(dx, dz)
+					if not blocked.has(tc) and not BiomeData.is_road_cell(tc):
+						has_clear = true
+						break
+				if has_clear:
+					break
+			if has_clear:
+				accepted.append(Vector2i(cx, cz))
+	_accepted_cells = accepted
+	_cache_seed = world_seed
+	_cache_ready = true
+
+
+static func _is_point_clear(at: Vector2, terrain_cell: Vector2i) -> bool:
+	if absf(at.x) >= float(Terrain.HALF_M) or absf(at.y) >= float(Terrain.HALF_M):
+		return false
+	if _blocked.has(terrain_cell) or BiomeData.is_road_cell(terrain_cell):
+		return false
+	var biome: StringName = BiomeData.biome_at(at)
+	if biome == BiomeData.FARM or biome == &"":
+		return false
+	if SurfaceScatter.in_open_band(at, biome):
+		return false
+	return true
+
+
+static func _jitter_in_cell(world_seed: int, cell: Vector2i, salt_x: int, salt_z: int) -> Vector2:
+	var span: int = CELL_M * _PARTS
+	var ox: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, salt_x) % span
+	var oz: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, salt_z) % span
+	return Vector2(float(cell.x * span + ox) / float(_PARTS), float(cell.y * span + oz) / float(_PARTS))
+
+
+static func _pick_biome_model(world_seed: int, cell: Vector2i, biome: StringName) -> StringName:
+	var table: Dictionary = BIOME_WEIGHTS.get(biome, _FALLBACK_WEIGHTS)
+	var total: int = 0
+	for w: int in table.values():
+		total += w
+	var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_PERM_MODEL) % total
+	var acc: int = 0
+	var chosen: StringName = &"env_ventifact_rock"
+	for model: StringName in table:
+		acc += int(table[model])
+		if pick < acc:
+			chosen = model
+			break
+	return chosen
+
+
+static func _kind_for_model(model: StringName) -> StringName:
+	if model in ROCK_MODELS:
+		return &"rock"
+	if model == &"env_hematite_blueberries":
+		return &"mineral"
+	if model == &"env_old_lander_debris":
+		return &"debris"
+	if model == &"env_survey_stake_flag":
+		return &"marker"
+	return &"permanent"
+
+
+static func _is_flat(at: Vector2) -> bool:
+	var rise_x: float = Terrain.height(at + Vector2.RIGHT, {}, true) - Terrain.height(at + Vector2.LEFT, {}, true)
+	var rise_z: float = Terrain.height(at + Vector2.DOWN, {}, true) - Terrain.height(at + Vector2.UP, {}, true)
+	return Vector2(rise_x, rise_z).length() * 0.5 <= FLAT_SLOPE_MAX
+
+
+static func _duplicate_props(list: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for prop: Dictionary in list:
+		out.append(prop.duplicate())
+	return out
