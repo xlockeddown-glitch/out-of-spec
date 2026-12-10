@@ -124,8 +124,12 @@ func _solids(root: Node3D) -> Array[Rect2]:
 ## Where the built hub actually drew its dashes (headless MultiMeshes do not give their transforms back,
 ## so the trail node keeps them in PLACED_META). The hub must still be alive.
 func _placed(hub: Node3D) -> Array[Vector3]:
+	var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
+	assert(trail.has_meta(ZoneTrail.PLACED_META), "the trail node must keep PLACED_META")
+	var list: Array = trail.get_meta(ZoneTrail.PLACED_META, [])
+	assert(list.size() == trail.multimesh.instance_count, "PLACED_META must match the instance count")
 	var out: Array[Vector3] = []
-	for placed: Transform3D in (hub.get_node("ZoneTrail") as MultiMeshInstance3D).get_meta(ZoneTrail.PLACED_META, []):
+	for placed: Transform3D in list:
 		out.append(placed.origin)
 	return out
 
