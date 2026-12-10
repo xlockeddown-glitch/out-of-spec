@@ -357,6 +357,12 @@ func test_an_old_save_with_a_catch_has_the_find_and_the_quest_done() -> String:
 		for row: Dictionary in (table[&"larder"]["steps"] as Array):
 			if str(row.get("id", "")) == "fly":
 				fly = row
+		if fly.is_empty():
+			back.free()
+			return "The Larder has no fly step."
+		if back.zones_unlocked.has(Shuttle.PHOBOS):
+			back.free()
+			return "The save must not unlock Phobos on its own: only reached_phobos is under test."
 		var done: bool = QuestEngine.check_value(back, catch_step, [], HOST) >= 1
 		var visited: bool = QuestEngine.check_value(back, fly, [], HOST) >= 1
 		var guest_visit: bool = QuestEngine.check_value(back, fly, [], GUEST) >= 1
@@ -369,4 +375,22 @@ func test_an_old_save_with_a_catch_has_the_find_and_the_quest_done() -> String:
 			return "A save with an old catch must read as the runner find on Phobos."
 		if not visited:
 			return "A save with reached_phobos must read as a Phobos visit."
+		return "")
+
+
+func test_the_backfill_skips_no_catch_keeps_a_find_and_survives_odd_counts() -> String:
+	return _on_phobos(func(gs: GameStateScript) -> String:
+		var key: String = gs.FIND_PREFIX + Shuttle.PHOBOS + ":" + RUNNER
+		gs.action_counts[HOST] = { "catch_stray": { "count": 0, "xp": 0 } }
+		gs.action_counts[GUEST] = { "catch_stray": { "count": 3, "xp": 0 }, key: { "count": 5, "xp": 0 } }
+		var back: GameStateScript = GameStateScript.new()
+		back.build_registry()
+		back.put_farm(gs.farm_to_dict())
+		var host_find: int = back.action_count(key, HOST)
+		var guest_find: int = back.action_count(key, GUEST)
+		back.free()
+		if host_find != 0:
+			return "A catch count of 0 must not give the find."
+		if guest_find != 5:
+			return "A find already saved must be kept as it was."
 		return "")
