@@ -14,6 +14,10 @@ const VARIANT_BASES: Array[String] = [
 	"boulder_a", "boulder_b", "boulder_c", "boulder_d", "bitterberry_shrub",
 	"basalt_column_cluster",
 ]
+## Models whose glow part must exist as its own mesh node.
+const GLOW_PARTS: Dictionary = {
+	"env_survey_stake_flag": "emit_flag_light", "env_storm_marker_beacon": "emit_beacon",
+}
 const SEASONS: Array[String] = ["mossy", "overrun", "rain", "snow"]
 
 
@@ -55,4 +59,18 @@ func test_season_variants_load() -> String:
 			var problem: String = _check("%s_%s" % [base, season])
 			if not problem.is_empty():
 				return problem
+	return ""
+
+
+func test_glow_parts_are_split_out() -> String:
+	for model: String in GLOW_PARTS:
+		var scene: PackedScene = load("res://assets/voxels/%s.glb" % model) as PackedScene
+		if scene == null:
+			return "%s did not load." % model
+		var root: Node = scene.instantiate()
+		var part: Node = root.find_child("*%s*" % GLOW_PARTS[model], true, false)
+		var ok: bool = part is MeshInstance3D and (part as MeshInstance3D).mesh != null
+		root.free()
+		if not ok:
+			return "%s has no %s mesh." % [model, GLOW_PARTS[model]]
 	return ""

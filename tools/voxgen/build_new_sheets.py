@@ -5,7 +5,8 @@
 Each sheet is tools/voxgen/sheets/<name>.txt with a "Palette: T1 = #RRGGBB, ..." line.
 Tokens in "Emit: T1, T2" (optional line) go in the emit part emit_light; "T1=emit_beacon"
 names the part instead. The voxel size
-defaults to 0.1 m. Writes <out>/<name>.glb and <out>/source/<name>.vox (out defaults to
+defaults to 0.1 m and only labels the printed size (the glb is in voxel units; the game applies
+model_scale). Writes <out>/<name>.glb and <out>/source/<name>.vox (out defaults to
 assets/voxels). Untracked helper: models stay "not placed" until a slice registers them.
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ def palette(name: str) -> tuple[dict[str, str], dict[str, str]]:
     colors = dict(re.findall(r"([A-Za-z0-9]+)\s*=\s*(#[0-9A-Fa-f]{6})", pal.group(1)))
     emit = re.search(r"^Emit:(.*)$", text, re.M)
     parts = ({t: (n or "emit_light") for t, n in
-              re.findall(r"([A-Za-z0-9]+)(?:=(emit_[a-z0-9_]+))?", emit.group(1))} if emit else None)
+              re.findall(r"([A-Za-z0-9]+)(?:\s*=\s*(emit_[a-z0-9_]+))?", emit.group(1))} if emit else None)
     return colors, parts
 
 
@@ -37,6 +38,8 @@ def main() -> None:
     out = bm.OUT
     if "--out" in args:
         i = args.index("--out")
+        if i + 1 >= len(args):
+            sys.exit("--out needs a folder")
         out = Path(args[i + 1])
         del args[i:i + 2]
     (out / "source").mkdir(parents=True, exist_ok=True)
