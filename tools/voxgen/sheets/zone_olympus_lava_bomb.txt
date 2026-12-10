@@ -1,0 +1,115 @@
+zone_olympus_lava_bomb (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: B1 = #3B404A, B2 = #555C69, B3 = #262930, R1 = #8E3522, R2 = #6E2617, R3 = #A8422B, S = #1D222B
+
+:
+zone_olympus_lava_bomb — 12 × 10 × 9 (X: 0..11 left→right, Y: 9..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07 08 09 10 11
+
+Z = 0 (ground layer — embedded bomb base, shadowed crack foot, dust bridges, and 4 ejecta crumb bases)
+Y=09  .. .. .. .. .. .. .. .. B1 B2 .. ..   <- Rear-right ejecta crumb outer edge (+Y)
+Y=08  .. .. .. .. R2 B1 B1 R2 B1 B1 B2 ..   <- Rear base rim joined to rear-right crumb
+Y=07  B2 B1 R2 B1 B1 B1 B1 B1 B1 R2 B1 ..   <- Rear-left crumb + bomb base + rear-right bridge
+Y=06  B1 B1 B1 B1 B3 B3 B3 B3 B1 B1 .. ..   <- Rear-left crumb joined to solid basalt base
+Y=05  .. .. B1 B3 B3 B3 B3 B3 B3 B1 .. ..   <- Embedded lower bomb core
+Y=04  .. .. B1 B3 B3 B3 B3 B3 B3 B1 .. ..
+Y=03  .. .. B1 B1 B3 B3 B3 B3 B1 B1 .. ..
+Y=02  .. R2 B1 B1 B1 B1 S  B1 B1 R2 R3 ..   <- Dust bridges to front-left/front-right crumbs + crack foot S
+Y=01  B1 B1 R3 .. R2 B1 S  B1 .. B1 B1 B2   <- Front-left crumb, front base lip (crack start S), front-right crumb
+Y=00  B1 B2 .. .. .. .. .. .. .. B1 B2 ..   <- Front-left and front-right ejecta crumb fronts (-Y)
+
+Z = 1 (lower bomb undercut widening outward, upper half of front ejecta crumbs, start of front crack)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. B1 R2 R1 B1 .. .. .. ..   <- Rounded rear lower flank
+Y=07  .. .. B1 R2 B1 B1 R2 B1 B1 .. .. ..
+Y=06  .. B1 B1 B3 B3 B3 B3 B3 B1 B1 .. ..
+Y=05  .. B1 B3 B3 B3 B3 B3 B3 B3 B1 B2 ..   <- Swelling outward to full width
+Y=04  .. B2 B3 B3 B3 B3 B3 B3 B3 B1 B1 ..
+Y=03  .. B1 B1 B3 B3 B3 B3 B3 B1 B1 .. ..
+Y=02  .. .. B1 B1 B1 B3 S  B3 B1 B1 .. ..   <- Dark interior B3/S behind front crack start
+Y=01  B2 R1 .. B1 B1 B2 S  B2 B1 .. B1 R1   <- Front-left crumb top, gap, bomb front crack S, gap, front-right crumb top
+Y=00  B1 B2 .. .. .. .. .. .. .. .. .. ..   <- Front-left 2x2x2 ejecta chunk front face
+
+Z = 2 (lower belly — full ovoid girth, hero cooling crack opens at front X=6, Y=1)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. R2 R1 R1 R2 B1 B1 .. .. ..   <- Rear weathered rust skin starting
+Y=07  .. .. R2 R1 B1 B1 R2 R1 B1 B1 .. ..
+Y=06  .. B1 R2 B3 B3 B3 B3 B3 B1 B2 B1 ..
+Y=05  .. B1 B1 B3 B3 B3 B3 B3 B3 B1 B1 ..
+Y=04  .. B2 B1 B3 B3 B3 B3 B3 B3 B1 B2 ..
+Y=03  .. B1 B1 B3 B3 B3 B3 B3 B3 B1 B1 ..
+Y=02  .. .. B1 R2 B1 B3 S  B3 B1 B1 .. ..   <- Exposed dark interior B3 and shadow S inside open crack
+Y=01  .. .. .. B1 R2 B2 .. B2 B1 .. .. ..   <- 1-voxel recessed crack notch at X=6 framed by B2 lips
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 3 (widest mid-belly — chunky rust-red skin plates on flanks, hero crack climbing at X=6)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. R2 R1 R3 R1 R2 B1 .. .. ..   <- Sunlit terracotta rust patch on rear flank
+Y=07  .. .. R2 R1 B3 B3 R1 R1 R2 B1 .. ..
+Y=06  .. R2 R1 B3 B3 B3 B3 B3 B3 B1 B2 ..   <- Left shoulder rust skin wrapping down
+Y=05  .. R1 B3 B3 B3 B3 B3 B3 B3 B3 B1 ..
+Y=04  .. B1 B3 B3 B3 B3 B3 B3 B3 B1 B2 ..
+Y=03  .. B2 B1 B3 B3 B3 B3 B3 B3 R2 B1 ..
+Y=02  .. .. B1 R1 B1 B3 S  B3 R2 R1 .. ..   <- Hero crack interior B3/S
+Y=01  .. .. .. R2 R1 B2 .. B2 R2 .. .. ..   <- Open hero crack notch at X=6
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 4 (upper mid-belly — hero crack jogs left to X=5, secondary right-flank fissure begins at X=10, Y=5)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. R2 R1 R3 R1 R2 B1 .. .. ..
+Y=07  .. .. R1 R3 B3 B3 B3 R1 R2 B1 .. ..
+Y=06  .. R1 R3 B3 B3 B3 B3 B3 B3 B1 B2 ..
+Y=05  .. R1 B3 B3 B3 B3 B3 B3 B3 B3 S  ..   <- Secondary flank fissure shadow S backed by B3 on right side
+Y=04  .. B2 B3 B3 B3 B3 B3 B3 B3 B1 B2 ..
+Y=03  .. B1 B1 B3 B3 B3 B3 B3 B3 R1 B1 ..
+Y=02  .. .. R2 R1 B3 S  B3 B1 R1 R2 .. ..   <- Hero crack interior shifted left to X=5
+Y=01  .. .. .. R1 B2 .. B2 R1 R2 .. .. ..   <- Jagged crack notch at X=5 framed by B2 lips
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 5 (upper shoulder curving inward — hero crack notches Y=2, secondary fissure notches right side at X=9, Y=5)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. R2 R1 R1 R2 .. .. .. ..   <- Rear dome tapering inward
+Y=07  .. .. R2 R1 R3 R1 R1 R2 B1 B1 .. ..
+Y=06  .. .. R1 R3 B3 B3 B3 B3 R2 B2 .. ..
+Y=05  .. R2 R1 B3 B3 B3 B3 B3 S  .. .. ..   <- Right fissure open notch at X=9 exposing S inside and B3 below
+Y=04  .. B1 B1 B3 B3 B3 B3 B3 B3 B2 .. ..
+Y=03  .. .. B2 B1 B3 S  B3 B1 R1 R1 .. ..   <- Hero crack interior S/B3 continuing diagonally back
+Y=02  .. .. B1 R1 B2 .. B2 R1 R2 .. .. ..   <- Hero crack open notch at X=5, Y=2
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 6 (lower dome — rust-skinned crust split by front-top hero crack and right-shoulder fissure)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. R2 R1 R1 R2 B1 B1 .. .. ..
+Y=06  .. .. R2 R1 R3 B3 B3 R2 B2 .. .. ..
+Y=05  .. .. R1 R3 B3 B3 B3 B3 .. .. .. ..   <- Right fissure notch at X=8 exposing S below and B3 wall
+Y=04  .. .. B2 B1 B3 S  B3 B1 B2 .. .. ..   <- Deep shadow core S of hero crack
+Y=03  .. .. B1 B2 B3 .. B2 R1 R1 .. .. ..   <- Hero crack cuts back into dome at X=5, Y=3 with exposed B3 lip
+Y=02  .. .. .. R1 B2 .. B2 R1 .. .. .. ..   <- Front dome lobes flanking open crack at X=5
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 7 (upper dome — rounded weathered cap cleft across top-front by hero crack)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. R2 R1 R3 R2 .. .. .. ..   <- Rounded rear-top weathered crust
+Y=05  .. .. .. R1 R3 S  B3 R1 .. .. .. ..   <- Hero crack terminates in shadow pocket S and dark interior B3
+Y=04  .. .. .. B1 B2 .. B2 R1 .. .. .. ..   <- Open top cleft at X=5 framed by B2 basalt edges
+Y=03  .. .. .. .. .. .. B2 R2 .. .. .. ..   <- Slight organic front-right shoulder lobe (2 voxels wide)
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..
+
+Z = 8 (rounded apex cap — weathered rust-red crown overhanging the top end of the crack)
+Y=09  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. R1 R3 R1 .. .. .. .. ..   <- Rounded rust-skinned dome peak
+Y=05  .. .. .. .. B2 R1 R3 R1 .. .. .. ..   <- Exposed B2 basalt edge above crack termination
+Y=04  .. .. .. .. .. .. B2 R1 .. .. .. ..   <- Chunky 2-wide upper ridge tapering cleanly
+Y=03  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. ..

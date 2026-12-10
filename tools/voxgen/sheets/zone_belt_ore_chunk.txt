@@ -1,0 +1,102 @@
+zone_belt_ore_chunk (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: I1 = #363C46, I2 = #4E5663, I3 = #262B34, R1 = #8A4226, R2 = #632E1A, N1 = #CFD8E3, N2 = #8E9AA8, S = #1D222B
+
+zone_belt_ore_chunk — 10 × 10 × 8 (X: 0..9 left→right, Y: 9..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07 08 09
+
+Z = 0 (ground base — chamfered undercut footprint with shadow pockets S)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. I3 I3 I3 I3 S  .. ..   <- Rear base chamfer + shadow pocket
+Y=07  .. .. S  I1 I1 I1 I1 I3 S  ..
+Y=06  .. S  I1 I1 I1 I1 I1 I1 S  ..   <- Left and right recessed ground shadow
+Y=05  .. S  I1 I1 I1 I1 I1 I1 I3 ..
+Y=04  .. I3 I1 I1 I1 I1 I1 I1 I3 ..
+Y=03  .. I3 I1 I1 I1 I1 I1 I3 .. ..
+Y=02  .. .. S  I1 I1 I1 S  .. .. ..   <- Front-right fracture root (S)
+Y=01  .. .. .. S  I3 S  .. .. .. ..   <- Front prow ground contact
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 1 (lower belly — 1-voxel faceted overhang on flanks, base of prow glint and rust)
+Y=09  .. .. .. .. I3 I3 I3 I3 .. ..   <- Rear iron buttress
+Y=08  .. .. I3 I3 I1 I1 I1 I3 I3 ..
+Y=07  .. I3 I1 I1 I1 I1 I1 I1 I3 I3
+Y=06  I3 I1 I1 I1 I1 I1 I1 I1 I1 I3   <- Full 10-voxel width across mid-flanks
+Y=05  I3 I1 I1 I1 I1 I1 I1 I1 I1 I3
+Y=04  R2 I1 I1 I1 I1 I1 I1 I1 I3 ..   <- Patch A lower rust border on left
+Y=03  .. R2 I1 I1 I1 I1 I1 I1 N2 ..   <- Lower brushed edge of front-right cleavage
+Y=02  .. R2 I1 I1 I1 I1 I1 N2 .. ..
+Y=01  .. .. I3 I1 I1 I1 S  .. .. ..   <- Fracture seam (S) on front-right edge
+Y=00  .. .. .. N2 I3 I3 .. .. .. ..   <- Front prow lower metallic chip (N2)
+
+Z = 2 (equatorial facet belt — front-right 45° cleavage plane starts with bright N1 glints)
+Y=09  .. .. .. .. I1 I1 I1 I1 .. ..
+Y=08  .. .. I1 I1 I1 I1 I1 I1 R2 ..   <- Patch B lower rust border on rear-right
+Y=07  .. I1 I1 I1 I1 I1 I1 I1 I1 R2
+Y=06  I1 I1 I1 I1 I1 I1 I1 I1 I1 R2
+Y=05  R2 I1 I1 I1 I1 I1 I1 I1 I1 I1
+Y=04  R1 I1 I1 I1 I1 I1 I1 I1 N2 ..   <- Patch A (left) and cleaved bevel (right)
+Y=03  .. R1 I1 I1 I1 I1 I1 N1 .. ..   <- Bright nickel-silver cleavage ledge (N1)
+Y=02  .. R1 R2 I1 I1 I1 N1 .. .. ..   <- Bright nickel-silver cleavage ledge (N1)
+Y=01  .. .. N2 I1 I1 S  .. .. .. ..   <- Fracture seam (S) climbs front-right
+Y=00  .. .. .. N1 N2 I2 .. .. .. ..   <- Exposed front prow top bevel + nickel chip (N1)
+
+Z = 3 (mid-upper facets — prow and left shelf step in; rust patches A & B peak)
+Y=09  .. .. .. .. .. I2 I2 I2 .. ..   <- Upper rear iron bevel (I2)
+Y=08  .. .. .. I2 I1 I1 I1 R2 R1 ..   <- Patch B oxidized rear-right flank (R1)
+Y=07  .. .. I2 I1 I1 I1 I1 I1 R2 R1
+Y=06  .. I2 I1 I1 I1 I1 I1 I1 I1 R1
+Y=05  .. R1 I1 I1 I1 I1 I1 I1 N2 ..   <- Patch A (left) and diagonal cleavage (right)
+Y=04  .. R1 I1 I1 I1 I1 I1 N2 .. ..
+Y=03  .. .. R2 I1 I1 I1 N1 .. .. ..   <- Bright nickel-silver shear climbs (N1)
+Y=02  .. .. R2 I1 I1 S  .. .. .. ..   <- Dark fracture seam (S)
+Y=01  .. .. .. I1 I2 S  .. .. .. ..   <- Stepped front facet wall
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 4 (upper faceted mass — steep left wall, glinting cleaved face, small rear-left rust pocket)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. I2 I2 I2 R1 .. ..   <- Patch B top edge on rear-right
+Y=07  .. .. R2 R1 I1 I1 I1 R2 R1 ..   <- Patch C (rear-left) and Patch B (rear-right)
+Y=06  .. I2 I1 I1 I1 I1 I1 I1 R2 ..
+Y=05  .. R2 I1 I1 I1 I1 I1 N1 .. ..   <- Exposed bright nickel-silver facet (N1)
+Y=04  .. .. R1 I1 I1 I1 N1 .. .. ..   <- Exposed bright nickel-silver facet (N1)
+Y=03  .. .. R2 I1 I1 N2 .. .. .. ..
+Y=02  .. .. .. I1 I2 S  .. .. .. ..   <- Dark fracture seam (S)
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 5 (upper terrace & shoulder — fracture terminates at front lip; cleavage reaches crown)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. R1 I1 I2 I2 R2 .. ..   <- Patch C (left) and tip of Patch B (right)
+Y=06  .. .. R2 R2 I1 I1 I1 N2 .. ..
+Y=05  .. .. I1 I1 I1 I1 N2 .. .. ..
+Y=04  .. .. I2 I1 I1 N1 .. .. .. ..   <- Cleaved nickel-silver shoulder glint (N1)
+Y=03  .. .. .. I1 I2 S  .. .. .. ..   <- Upper termination of fracture seam (S)
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 6 (crown facet base — asymmetric 4×4 chamfered ridge)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. R2 I1 I2 .. .. ..   <- Slight rear-left rust trace + iron bevel
+Y=06  .. .. .. I2 I1 I1 N1 .. .. ..   <- Bright nickel-silver crown shoulder (N1)
+Y=05  .. .. .. I1 I1 I1 N2 .. .. ..
+Y=04  .. .. .. I2 I1 N2 .. .. .. ..   <- Front-right crown metallic bevel
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 7 (apex facet cap — chunky 3×2 beveled metallic crest)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. I2 N2 N1 .. .. .. ..   <- Bright nickel-silver apex crest glint (N1)
+Y=05  .. .. .. I2 I1 N1 .. .. .. ..   <- Chunky 2-voxel-deep metallic ridge cap
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..

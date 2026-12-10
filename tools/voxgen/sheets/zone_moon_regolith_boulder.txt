@@ -1,0 +1,67 @@
+zone_moon_regolith_boulder (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: R1 = #5A544E, R2 = #433E39, R3 = #746E66, D1 = #9A9389, S = #1D222B
+
+:
+zone_moon_regolith_boulder — 8 × 8 × 6 (X: 0..7 left→right, Y: 7..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07
+
+Z = 0 (ground base — dark compacted regolith R2, basal contact shadow S, solid core R1)
+Y=07  .. .. R2 R2 R2 .. .. ..
+Y=06  .. R2 R2 R1 R1 R2 .. ..
+Y=05  R2 R2 R1 R1 R1 R2 S  ..   <- Basal shadow pocket on rear-right contact edge
+Y=04  R2 R1 R1 R1 R1 R1 R2 R2
+Y=03  R2 R1 R1 R1 R1 R1 R2 R2
+Y=02  .. R2 R1 R1 R1 R1 R2 R2
+Y=01  .. S  R2 R1 R1 R2 R2 ..   <- Basal shadow pocket tucked under front-left belly
+Y=00  .. .. R2 R2 R2 S  .. ..   <- Grounded front edge (-Y) with front-right shadow pocket
+
+Z = 1 (lower belly — full 8×8 rounded girth with three recessed flank pits)
+Y=07  .. .. R2 R1 R1 R2 .. ..
+Y=06  .. R2 R1 R1 R1 R1 R2 ..
+Y=05  R2 R1 R1 R1 R1 R1 R1 ..
+Y=04  .. S  R1 R1 R1 R1 R1 R2   <- Left flank pit at X=0,Y=4 backed by S at X=1,Y=4
+Y=03  R2 R1 R1 R1 R1 R1 S  ..   <- Right flank pit at X=7,Y=3 backed by S at X=6,Y=3
+Y=02  R2 R1 R1 R1 R1 R1 R1 R2
+Y=01  .. R2 R1 R1 S  R1 R2 ..   <- Dark interior (S) of front pit at X=4,Y=1
+Y=00  .. .. R2 R2 .. R2 .. ..   <- Front flank pit opening at X=4,Y=0 framed by R2
+
+Z = 2 (mid belly — rounded contour, dust-caught R3 ledges, pit overhangs, shoulder pit floor S)
+Y=07  .. .. R1 R3 R3 R1 .. ..   <- Dust-caught rear ledge (R3)
+Y=06  .. R3 R1 R1 R1 R1 R3 ..
+Y=05  R3 R1 R1 R1 R1 R1 R1 ..
+Y=04  R1 R1 R1 R1 R1 R1 R1 R3   <- Overhang lip above left pit at X=0,Y=4
+Y=03  R1 R1 R1 R1 R1 R1 R1 R1   <- Overhang lip above right pit at X=7,Y=3
+Y=02  R3 R1 R1 R1 R1 S  R1 R3   <- Floor (S) of upper front-right shoulder pit at X=5,Y=2
+Y=01  .. R3 R1 R1 R1 R1 R3 ..
+Y=00  .. .. R2 R1 R1 R2 .. ..   <- Overhang lip above front pit at X=4,Y=0
+
+Z = 3 (upper slope — steeper left cheek at X=0, dusty R3 shoulder, two upper shoulder pits)
+Y=07  .. .. .. .. .. .. .. ..
+Y=06  .. .. R2 R3 R3 R3 .. ..   <- R2 rear rim for rear-left shoulder pit
+Y=05  .. R3 S  R1 R1 R1 R3 ..   <- Recessed rear-left shoulder pit floor (S) at X=2,Y=5
+Y=04  R3 R1 R1 R1 R1 R1 R3 ..   <- Steeper weathered left cheek rises to Z=3 (X=0,Y=3..4)
+Y=03  R3 R1 R1 R1 R1 R2 R3 ..
+Y=02  .. R3 R1 R1 R2 .. R2 ..   <- Front-right shoulder pit opening at X=5,Y=2 (reveals S at Z=2)
+Y=01  .. .. R3 R3 R2 R2 .. ..   <- Front-right pit rim (R2)
+Y=00  .. .. .. .. .. .. .. ..
+
+Z = 4 (upper dome — pale fine regolith dust D1 with R3 rim, open above both shoulder pits)
+Y=07  .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. ..
+Y=05  .. .. .. D1 D1 R3 .. ..   <- Open above rear-left shoulder pit at X=2,Y=5
+Y=04  .. D1 D1 D1 D1 D1 .. ..
+Y=03  .. R3 D1 D1 D1 R3 .. ..
+Y=02  .. .. D1 D1 R3 .. .. ..   <- Open above front-right shoulder pit at X=5,Y=2
+Y=01  .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. ..
+
+Z = 5 (dusty pale crown — gently domed D1 cap)
+Y=07  .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. ..
+Y=05  .. .. .. D1 D1 .. .. ..   <- Rounded pale dust crown framing rear-left pit step
+Y=04  .. .. D1 D1 D1 .. .. ..
+Y=03  .. .. D1 D1 D1 .. .. ..
+Y=02  .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. ..

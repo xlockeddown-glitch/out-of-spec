@@ -1,0 +1,60 @@
+zone_salt_crust (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: C1 = #F4EFE9, C2 = #E9D3CE, C3 = #CFA8A0, D1 = #C26B4A, D2 = #8E3522, S = #1D222B
+
+zone_salt_crust — 16 × 16 × 3 (X: 0..15 left→right, Y: 15..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15
+
+Z = 0 (continuous dry lake-bed silt base, dark shadow crack floors S, weathered outer apron)
+Y=15  .. .. .. .. D1 C3 C3 D2 C3 C3 D1 D1 .. .. .. ..   <- Rear apron + A/B crack mouth (D2 at X=07)
+Y=14  .. .. C3 D2 D2 D2 D2 S  D2 D2 D2 D2 C3 .. .. ..   <- Base under A & B; deep A/B crack (S)
+Y=13  .. D1 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 C3 .. ..
+Y=12  .. D2 D2 D2 D2 D2 S  S  D2 D2 D2 D2 D2 D2 C3 ..   <- Stepped A/B crack jog
+Y=11  C3 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 D2 D2 D1 ..
+Y=10  C3 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 D2 D2 D2 C3
+Y=09  D1 D2 S  S  S  S  S  D2 D2 D2 D2 S  S  S  D2 C3   <- A/C & B/D crack channels + outer mouths
+Y=08  C3 C3 D2 D2 D2 D2 S  S  S  S  S  S  D2 D2 D2 D1   <- Central triple-junction crack floor (S)
+Y=07  D2 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 D2 D2 D2 C3   <- Base under C & D; C/D crack (S)
+Y=06  D2 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 D2 D2 D2 C3
+Y=05  D1 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 D2 D2 D2 D2 D1
+Y=04  .. C3 D2 S  S  S  S  S  S  D2 D2 D2 D2 D2 C3 ..   <- C/E crack channel + left mouth (D2)
+Y=03  .. .. C3 D2 D2 D2 D2 D2 S  D2 D2 D2 D2 C3 .. ..   <- Base under E & D; D/E crack (S)
+Y=02  .. .. D2 D2 D2 D2 D2 D2 D2 C3 D1 C3 .. .. .. ..   <- Front-right apron + D/E crack mouth (D2)
+Y=01  .. .. D1 D2 D2 D2 D2 D2 D2 C3 .. .. .. .. .. ..
+Y=00  .. .. .. .. D2 D2 D2 D2 C3 .. .. .. .. .. .. ..   <- Front crust base under E + right skirt
+
+Z = 1 (five cracked white/pale-pink salt crust polygons with recessed saucers and dust specks)
+Y=15  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..   <- Recessed behind Z=0 rear apron
+Y=14  .. .. .. C3 C2 C1 C1 .. C1 C2 C2 C3 .. .. .. ..   <- Rear-left (A) & rear-right (B) plates
+Y=13  .. .. C3 C2 C2 C1 C1 .. C1 C2 C1 C2 C2 .. .. ..
+Y=12  .. C3 C2 D1 C2 C1 .. .. C1 C2 D1 C1 C2 C1 .. ..   <- Dust specks in A (X=03) & B (X=10)
+Y=11  .. C3 C2 C2 C1 C1 .. C1 C2 C2 D1 C2 C1 C3 .. ..   <- Dust wisp continues in B (X=10)
+Y=10  .. C3 C2 C1 C1 C1 .. C1 C1 C2 C2 C1 C1 C1 C2 ..
+Y=09  .. .. .. .. .. .. .. C1 C1 C1 C2 .. .. .. .. ..   <- A/C & B/D cracks open to Z=0 below
+Y=08  .. .. C2 C1 C1 C1 .. .. .. .. .. .. C1 C1 C2 ..   <- Mid-left (C) & mid-right (D) start
+Y=07  C3 C2 C2 C1 C2 C1 .. C1 C1 C1 C2 C2 C1 C2 C2 ..
+Y=06  C3 C2 D1 C2 C2 C1 .. C1 C2 C2 D1 C2 C2 C1 C3 ..   <- Dust specks in C (X=02) & D (X=10)
+Y=05  .. C3 C2 C1 C1 C2 .. C1 C2 C1 C2 D1 C2 C2 C1 ..   <- Dust speck in D (X=11)
+Y=04  .. .. .. .. .. .. .. .. .. C1 C2 C2 C2 C3 .. ..   <- C/E crack opens to Z=0 below
+Y=03  .. .. .. C2 C2 C1 C1 C1 .. C1 C1 C2 C3 .. .. ..   <- Front plate (E) & lower D plate
+Y=02  .. .. C3 C2 C2 C1 C2 C1 .. .. .. .. .. .. .. ..
+Y=01  .. .. .. C3 C2 D1 C2 C2 C1 .. .. .. .. .. .. ..   <- Dust speck in E (X=05)
+Y=00  .. .. .. .. C3 C2 C2 C3 .. .. .. .. .. .. .. ..   <- Flush front salt edge (low for iso view)
+
+Z = 2 (raised white/pale-pink curled salt crust rims along cracks and select outer lips)
+Y=15  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..
+Y=14  .. .. .. .. .. C1 C1 .. C1 C2 .. .. .. .. .. ..   <- Raised rims framing rear A/B crack
+Y=13  .. .. .. .. .. .. C1 .. C1 .. .. .. C2 .. .. ..
+Y=12  .. C2 .. .. .. .. .. .. C1 .. .. .. C2 C1 .. ..   <- Outer curled lips on A (left) & B (right)
+Y=11  .. C2 .. .. .. C1 .. C1 .. .. .. .. .. .. .. ..
+Y=10  .. .. C2 C1 C1 C1 .. C1 .. .. .. .. C1 C1 C2 ..   <- Lower A rim & B/D crack rims
+Y=09  .. .. .. .. .. .. .. C1 C1 C1 C2 .. .. .. .. ..   <- B rim overhanging central crack junction
+Y=08  .. .. C2 C1 C1 C1 .. .. .. .. .. .. C1 C1 C2 ..   <- Upper C & D crack-edge ridges
+Y=07  C2 .. .. .. .. C1 .. C1 C1 C1 .. .. .. .. C2 ..   <- Left C/D crack rims + C outer lip
+Y=06  C2 .. .. .. .. C1 .. C1 .. .. .. .. .. .. .. ..
+Y=05  .. .. C2 C1 C1 .. .. C1 C2 .. .. .. .. C2 C1 ..   <- Lower C rim & D inner/outer ridges
+Y=04  .. .. .. .. .. .. .. .. .. C1 .. .. .. C2 .. ..
+Y=03  .. .. .. .. C2 C1 C1 C1 .. C1 C1 C2 .. .. .. ..   <- Raised rims framing C/E & D/E cracks
+Y=02  .. .. C2 C2 .. .. .. C1 .. .. .. .. .. .. .. ..   <- Left E curled lip & right crack ridge
+Y=01  .. .. .. C2 .. .. .. C2 C1 .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..   <- Kept flat at front so E's saucer reads clearly

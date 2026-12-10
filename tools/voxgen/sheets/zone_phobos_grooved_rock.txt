@@ -1,0 +1,46 @@
+zone_phobos_grooved_rock (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: R1 = #737882, R2 = #545963, R3 = #393D45, D1 = #B8B2A6, D2 = #918B81, S = #1D222B
+
+zone_phobos_grooved_rock — 8 × 6 × 5 (X: 0..7 left→right, Y: 5..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07
+
+Z = 0 (ground layer — dark regolith skirt, dusty outwash fans at groove mouths)
+Y=05  .. R3 R3 R3 R3 D2 .. ..   <- Rear base skirt; Groove 2 rear settled dust fan (D2) at X=5
+Y=04  R3 R3 R2 R2 R2 R3 R3 ..   <- Grounded rear flank; right-rear corner beveled
+Y=03  R3 R2 R2 R2 R2 R2 R2 R3   <- Full-width mid boulder base
+Y=02  R3 R2 R2 R2 R2 R2 R2 R3   <- Full-width mid boulder base
+Y=01  R3 R2 R2 R2 R2 R2 R2 R3   <- Full-width front flank base
+Y=00  .. R3 D1 R3 R3 D1 R3 ..   <- Front apron; pale dust fans (D1) exiting Groove 1 (X=2) and Groove 2 (X=5)
+
+Z = 1 (lower boulder body — front/rear groove troughs and recessed shadow pits)
+Y=05  .. R3 D2 R3 R2 .. .. ..   <- Rear face; Groove 1 rear settled dust trough (D2) at X=2
+Y=04  R3 R2 R2 R2 R2 S  R3 ..   <- Groove 2 recessed rear pit pocket (S) at X=5
+Y=03  R2 R2 R2 R2 R2 R2 R2 R3   <- Solid mid-lower boulder mass
+Y=02  R2 R2 R2 R2 R2 R2 R2 R3   <- Solid mid-lower boulder mass
+Y=01  R2 R2 S  R2 R2 D2 R2 R2   <- Groove 1 front pit pocket (S) at X=2; Groove 2 settled dust (D2) at X=5
+Y=00  .. R2 .. R2 R2 .. R2 ..   <- Front ridge cheeks framing open groove mouths at X=2, X=5
+
+Z = 2 (mid-upper boulder — Groove 2 main dusty trough, Groove 1 mid-front trough)
+Y=05  .. R2 .. R2 .. .. .. ..   <- Rear ridge shoulders framing open Groove 1 exit at X=2
+Y=04  R2 R2 R2 R2 R3 .. R2 ..   <- Groove 2 open at X=5; shaded dark inner wall (R3) at X=4
+Y=03  R2 R2 R2 R2 R2 D1 R2 R2   <- Groove 2 main pale dust drift (D1) at X=5
+Y=02  R2 R2 D1 R2 R2 D1 R2 R2   <- Parallel pale dust drifts (D1) in Groove 1 (X=2) and Groove 2 (X=5)
+Y=01  .. R2 .. R2 R2 .. R2 ..   <- Front ramp ridges framing open grooves at X=2, X=5
+Y=00  .. .. .. .. .. .. .. ..   <- Clear above front apron
+
+Z = 3 (upper ridges — Groove 1 crest trough, center and right ridge crests)
+Y=05  .. .. .. .. .. .. .. ..   <- Clear above rear shoulders
+Y=04  R2 R2 D2 R2 R1 .. .. ..   <- Groove 1 rear-crest dust (D2) at X=2; center shoulder crest (R1) at X=4
+Y=03  R2 R2 D1 R2 R1 .. R1 ..   <- Groove 1 peak dust drift (D1) at X=2; open Groove 2 (X=5); right crest (R1) at X=6
+Y=02  .. R1 .. R1 R1 .. R1 ..   <- Weathered ridge crests (R1) framing open grooves at X=2, X=5
+Y=01  .. .. .. .. .. .. .. ..   <- Clear above front ramp
+Y=00  .. .. .. .. .. .. .. ..   <- Clear above front apron
+
+Z = 4 (twin weathered crown crests flanking Groove 1)
+Y=05  .. .. .. .. .. .. .. ..
+Y=04  .. R2 .. R1 .. .. .. ..   <- Rear-sloping left crest (R2) and center peak crest (R1)
+Y=03  .. R1 .. R1 .. .. .. ..   <- Sun-catching twin crown crests (R1) framing Groove 1 at X=2
+Y=02  .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. ..

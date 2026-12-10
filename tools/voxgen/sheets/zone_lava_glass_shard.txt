@@ -1,0 +1,151 @@
+zone_lava_glass_shard (Gemini Neon grid, 2026-12-10)
+X left to right, Y: first row = highest Y (rear +Y).
+Palette: S = #1D222B, B1 = #383536, B2 = #504B4C, O1 = #11151B, O2 = #1F2A31, O3 = #365157, O4 = #54747A
+
+:
+zone_lava_glass_shard — 10 × 10 × 12 (X: 0..9 left→right, Y: 9..0 rear +Y → front -Y)
+X:    00 01 02 03 04 05 06 07 08 09
+
+Z = 0 (ground layer — compact irregular basalt base with recessed shadow notches)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. B1 B1 B1 S  .. .. ..
+Y=07  .. .. B1 B1 B1 B1 B1 S  .. ..
+Y=06  .. B1 B1 B1 B1 B1 B1 B1 .. ..
+Y=05  .. S  B1 B1 B1 B1 B1 B1 B1 ..
+Y=04  .. B1 B1 B1 B1 B1 B1 B1 B1 ..
+Y=03  .. B1 B1 B1 S  B1 B1 B1 .. ..
+Y=02  .. .. S  B1 B1 B1 B1 B1 .. ..
+Y=01  .. .. .. B1 B1 S  .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 1 (stepped basalt mound with all four obsidian shard roots emerging through crevices)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. B2 B1 .. .. .. ..
+Y=07  .. .. O2 O1 S  B2 B1 .. .. ..   <- Rear-left spur root + basalt shoulder
+Y=06  .. B2 O3 O1 O1 O1 B2 B1 .. ..   <- Spur & primary spire roots fused in basalt
+Y=05  .. .. B2 S  O2 O1 O1 B2 .. ..   <- Primary spire core + shadow crack
+Y=04  .. .. B1 B2 O2 O1 O1 S  B1 ..
+Y=03  .. .. O3 O2 B2 S  O1 O2 .. ..   <- Front-left & front-right shard roots
+Y=02  .. .. O2 O1 B1 B2 O2 O1 .. ..
+Y=01  .. .. .. .. B2 .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 2 (fractured basalt collar hugging bases as the four obsidian blades begin to flare)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. .. .. ..
+Y=07  .. O3 O2 O1 S  B2 B1 .. .. ..   <- Rear-left spur flares -X; basalt collar behind primary
+Y=06  .. .. O3 O1 O2 O1 O1 B2 .. ..
+Y=05  .. .. B1 S  O3 O1 O1 B1 .. ..
+Y=04  .. .. B2 B1 B2 O2 O1 S  .. ..
+Y=03  .. .. O3 O2 B2 S  O2 O1 .. ..
+Y=02  .. O3 O2 O1 B1 B2 O2 O1 O2 ..   <- Front-left flares -X, front-right flares +X
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 3 (all four obsidian shards clear the basalt collar with distinct air gaps)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. O3 .. .. .. .. .. .. .. ..   <- Rear-left spur leans +Y (3-voxel wedge)
+Y=07  .. O3 O1 .. .. O2 O1 .. .. ..
+Y=06  .. .. .. .. O3 O1 O1 .. .. ..   <- Primary spire faceted shaft
+Y=05  .. .. .. .. .. O2 O1 .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..   <- Clean open gap separating front and rear shards
+Y=03  .. O3 O2 .. .. .. .. .. .. ..   <- Front-left secondary blade
+Y=02  .. O4 O2 O1 .. .. .. O2 O1 ..   <- Front-right tertiary blade leans +X/-Y
+Y=01  .. .. .. .. .. .. .. O3 O2 ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 4 (rear-left spur apex; primary, secondary, and tertiary shards climb and splay)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. O4 .. .. .. .. .. .. .. ..   <- Rear-left spur razor tip (0.5 m)
+Y=07  .. .. .. .. .. O3 O1 .. .. ..
+Y=06  .. .. .. .. .. O2 O1 O1 .. ..   <- Primary spire shifts +X
+Y=05  .. .. .. .. .. O3 O2 .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. O3 O1 .. .. .. .. .. O2 O1   <- Secondary 2x2 shaft; tertiary leans +X to X=9
+Y=01  .. O4 O2 .. .. .. .. .. O3 O2
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 5 (primary tapers toward rear-right; secondary reaches X=0; tertiary narrows to blade)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. O2 .. .. ..
+Y=07  .. .. .. .. .. O4 O1 O1 .. ..   <- Lit teal-grey bevel glint on primary flank
+Y=06  .. .. .. .. .. .. O2 O1 .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  O3 O1 .. .. .. .. .. .. .. ..   <- Secondary 2x2 shifts -X
+Y=01  O4 O2 .. .. .. .. .. .. O3 O2   <- Tertiary 2-voxel chisel ridge
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 6 (tertiary apex; secondary narrows to angled wedge; primary continues tapering)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. O3 O1 .. ..
+Y=07  .. .. .. .. .. .. O2 O1 .. ..
+Y=06  .. .. .. .. .. .. O3 .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  O3 O1 .. .. .. .. .. .. .. O4   <- Tertiary razor tip (0.7 m)
+Y=00  O3 .. .. .. .. .. .. .. .. ..   <- Secondary leading corner reaches Y=0
+
+Z = 7 (secondary narrows to 2-voxel blade; primary forms crisp 2x2 upper shaft)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. O3 O1 .. ..
+Y=07  .. .. .. .. .. .. O4 O2 .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  O2 .. .. .. .. .. .. .. .. ..   <- Secondary 2-voxel chisel edge
+Y=00  O3 .. .. .. .. .. .. .. .. ..
+
+Z = 8 (secondary apex; primary leans +X toward rear-right corner)
+Y=09  .. .. .. .. .. .. .. .. .. ..
+Y=08  .. .. .. .. .. .. .. O3 O1 ..
+Y=07  .. .. .. .. .. .. .. O4 O1 ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  O4 .. .. .. .. .. .. .. .. ..   <- Secondary razor tip (0.9 m)
+
+Z = 9 (primary tapers into 3-voxel angular prism leaning +Y)
+Y=09  .. .. .. .. .. .. .. .. O2 ..
+Y=08  .. .. .. .. .. .. .. O3 O1 ..
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 10 (primary sharpens to 2-voxel chisel edge)
+Y=09  .. .. .. .. .. .. .. .. O3 ..
+Y=08  .. .. .. .. .. .. .. .. O1 ..
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
+
+Z = 11 (primary spire razor apex at 1.2 m)
+Y=09  .. .. .. .. .. .. .. .. O4 ..   <- Primary razor tip (1.2 m)
+Y=08  .. .. .. .. .. .. .. .. .. ..
+Y=07  .. .. .. .. .. .. .. .. .. ..
+Y=06  .. .. .. .. .. .. .. .. .. ..
+Y=05  .. .. .. .. .. .. .. .. .. ..
+Y=04  .. .. .. .. .. .. .. .. .. ..
+Y=03  .. .. .. .. .. .. .. .. .. ..
+Y=02  .. .. .. .. .. .. .. .. .. ..
+Y=01  .. .. .. .. .. .. .. .. .. ..
+Y=00  .. .. .. .. .. .. .. .. .. ..
