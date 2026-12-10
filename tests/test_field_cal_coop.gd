@@ -293,7 +293,7 @@ func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
 		var problem: String = ""
 		if not may or not arrived:
 			problem = "Setup: the host did not take the guest's drive."
-		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0):
+		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0 / gs.storm_range_factor()):
 			problem = "The guest's 10 m must drain the host's pack, got %f." % charge
 		elif not _synced(func() -> bool: return is_equal_approx(copy.rover_charge(rover), charge)):
 			problem = "The guest's pack is at %f, the host's at %f." % [copy.rover_charge(rover), charge]
