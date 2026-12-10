@@ -5,10 +5,8 @@ extends RefCounted
 
 const SEEDS: Array[int] = [1, 7, 42, 424242]
 const DAY := 1
-const AVOID_CLEAR_M: float = 1.5
-const ROUTE_CLEAR_M: float = 0.8
-const HALF_LONG_M: float = 0.8
-const HALF_SHORT_M: float = 0.4
+const AVOID_EDGE_M: float = 0.7  ## Gap from the tile's rotated rect edge to a prop or avoid point.
+const ROUTE_EDGE_M: float = 0.4  ## Gap from the tile's rect edge to a hub route.
 
 
 func _make_shell() -> FloodedAquifer:
@@ -39,14 +37,50 @@ func _has_collision(node: Node) -> bool:
 	return false
 
 
-func _spot_rect(spot: Vector3) -> Rect2:
-	var along_z: bool = absf(fposmod(spot.z, 180.0) - 90.0) < 0.01
-	var half := Vector2(HALF_SHORT_M, HALF_LONG_M) if along_z else Vector2(HALF_LONG_M, HALF_SHORT_M)
-	return Rect2(Vector2(spot.x, spot.y) - half, half * 2.0)
-
-
 func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+
+
+## Distance from a point to the nearest edge or inside of an axis-aligned rect (0 inside).
+func _dist_to_rect(p: Vector2, rect: Rect2) -> float:
+	var nearest := Vector2(clampf(p.x, rect.position.x, rect.end.x), clampf(p.y, rect.position.y, rect.end.y))
+	return p.distance_to(nearest)
+
+
+## Smallest distance from a segment to a rect, sampled every 5 cm.
+func _segment_to_rect(a: Vector2, b: Vector2, rect: Rect2) -> float:
+	var steps: int = maxi(1, ceili(a.distance_to(b) / 0.05))
+	var best: float = INF
+	for i: int in range(steps + 1):
+		best = minf(best, _dist_to_rect(a.lerp(b, float(i) / float(steps)), rect))
+	return best
+
+
+## The box of a built tile in the decor's space, from its real meshes and transforms.
+func _tile_box(tile: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for mesh: MeshInstance3D in tile.find_children("*", "MeshInstance3D", true, false):
+		var inner: Transform3D = mesh.transform
+		var parent := mesh.get_parent() as Node3D
+		while parent != null and parent != tile:
+			inner = parent.transform * inner
+			parent = parent.get_parent() as Node3D
+		var fitted: AABB = tile.transform * (inner * mesh.get_aabb())
+		box = fitted if first else box.merge(fitted)
+		first = false
+	return box
+
+
+## Builds the hub and returns [shell, tiles by index]; null entries when a tile is missing.
+func _built_tiles() -> Array:
+	var aq: FloodedAquifer = _make_shell()
+	aq._built_depth = 0
+	aq._build_hub_decor()
+	var tiles: Array = []
+	for i: int in AquiferLook.WALKWAY_SPOTS.size():
+		tiles.append(aq._decor.get_node_or_null("AquiferWalkway%d" % i))
+	return [aq, tiles]
 
 
 func test_the_hub_builds_at_least_three_walkway_tiles() -> String:
@@ -65,30 +99,33 @@ func test_the_hub_builds_at_least_three_walkway_tiles() -> String:
 	return ""
 
 
-func test_tiles_sit_on_the_floor_at_their_size() -> String:
-	var host := Node3D.new()
-	var tile: Node3D = AquiferLook.add_walkway(host, Vector3(10.5, 0.0, -8.0), 90.0, 0)
-	if tile == null:
-		host.free()
-		return "add_walkway returned null with the model present."
-	var box := AABB()
-	var first := true
-	for mesh: MeshInstance3D in tile.find_children("*", "MeshInstance3D", true, false):
-		var local: AABB = mesh.get_aabb()
-		var inner: Transform3D = mesh.transform
-		var parent := mesh.get_parent() as Node3D
-		while parent != null and parent != tile:
-			inner = parent.transform * inner
-			parent = parent.get_parent() as Node3D
-		var fitted: AABB = inner * local
-		box = fitted if first else box.merge(fitted)
-		first = false
+func test_built_tiles_sit_at_their_spots_and_size_with_yaw() -> String:
+	var built: Array = _built_tiles()
+	var aq: FloodedAquifer = built[0]
 	var problem: String = ""
-	if absf(box.position.y) > 0.01:
-		problem = "The tile's base is at y %.3f, wanted 0." % box.position.y
-	elif not box.size.is_equal_approx(AquiferLook.WALKWAY_SIZE_M) and box.size.distance_to(AquiferLook.WALKWAY_SIZE_M) > 0.02:
-		problem = "The tile is %s m, wanted %s." % [str(box.size), str(AquiferLook.WALKWAY_SIZE_M)]
-	host.free()
+	for i: int in AquiferLook.WALKWAY_SPOTS.size():
+		var spot: Vector3 = AquiferLook.WALKWAY_SPOTS[i]
+		var tile := built[1][i] as Node3D
+		if tile == null:
+			problem = "Tile %d was not built." % i
+			break
+		if not is_equal_approx(tile.position.x, spot.x) or not is_equal_approx(tile.position.z, spot.y):
+			problem = "Tile %d is at x %.2f z %.2f, wanted %.2f %.2f." % [i, tile.position.x, tile.position.z, spot.x, spot.y]
+			break
+		if absf(fposmod(tile.rotation_degrees.y - spot.z, 360.0)) > 0.01 and absf(fposmod(tile.rotation_degrees.y - spot.z, 360.0) - 360.0) > 0.01:
+			problem = "Tile %d yaw is %.1f, wanted %.1f." % [i, tile.rotation_degrees.y, spot.z]
+			break
+		var box: AABB = _tile_box(tile)
+		var centre: Vector3 = box.get_center()
+		if absf(box.position.y) > 0.01:
+			problem = "Tile %d base is at y %.3f, wanted 0." % [i, box.position.y]
+		elif absf(centre.x - spot.x) > 0.02 or absf(centre.z - spot.y) > 0.02:
+			problem = "Tile %d centre is x %.2f z %.2f, wanted %.2f %.2f." % [i, centre.x, centre.z, spot.x, spot.y]
+		elif absf(box.size.x - AquiferLook.WALKWAY_SIZE_M.z) > 0.02 or absf(box.size.z - AquiferLook.WALKWAY_SIZE_M.x) > 0.02 or absf(box.size.y - AquiferLook.WALKWAY_SIZE_M.y) > 0.02:
+			problem = "Tile %d is %s m after yaw, wanted the long side along z (%.1f x %.1f x %.1f)." % [i, str(box.size), AquiferLook.WALKWAY_SIZE_M.z, AquiferLook.WALKWAY_SIZE_M.y, AquiferLook.WALKWAY_SIZE_M.x]
+		if problem != "":
+			break
+	_free(aq)
 	return problem
 
 
@@ -100,35 +137,70 @@ func test_tiles_keep_clear_of_the_pool_pump_house_props_and_trails() -> String:
 	var pool_rect := Rect2(Vector2(pool_lo.x, pool_lo.z), Vector2(pool_hi.x - pool_lo.x, pool_hi.z - pool_lo.z))
 	var blocked: Array[Vector2i] = [AquiferDepth.PUMP_HOUSE_CELL]
 	blocked.append_array(AquiferDepth.PUMP_ABUTMENTS)
-	for spot: Vector3 in AquiferLook.WALKWAY_SPOTS:
-		var rect: Rect2 = _spot_rect(spot)
-		var cell: Vector2i = Vector2i(roundi(spot.x / TunnelRock.CELL_M + (grid[0].length() - 1) * 0.5), roundi(spot.y / TunnelRock.CELL_M + (grid.size() - 1) * 0.5))
-		if grid[cell.y][cell.x] != ".":
-			return "Tile at %s is not on open floor (cell %s)." % [str(spot), str(cell)]
-		if rect.intersects(pool_rect):
-			return "Tile at %s overlaps the pool." % str(spot)
-		for block: Vector2i in blocked:
-			var centre: Vector3 = TunnelRock.at_in(grid, block)
-			var cell_rect := Rect2(Vector2(centre.x, centre.z) - Vector2.ONE * TunnelRock.CELL_M * 0.5, Vector2.ONE * TunnelRock.CELL_M)
-			if rect.intersects(cell_rect):
-				return "Tile at %s overlaps the pump house or its abutment %s." % [str(spot), str(block)]
-		for named: Vector2i in [Vector2i(8, 16), Vector2i(14, 16), Vector2i(8, 18), Vector2i(11, 16)]:
-			var at: Vector3 = TunnelRock.at_in(grid, named)
-			if Vector2(spot.x, spot.y).distance_to(Vector2(at.x, at.z)) < AVOID_CLEAR_M:
-				return "Tile at %s is within %.1f m of the prop at cell %s." % [str(spot), AVOID_CLEAR_M, str(named)]
-		if cell.x >= 10 and cell.x <= 12 and cell.y >= 13:
-			return "Tile at %s is on the trunk." % str(spot)
-		for world_seed: int in SEEDS:
-			for point: Vector3 in ZoneTrails.avoid_points(AquiferDepth.ZONE, 0, world_seed, DAY):
-				if Vector2(spot.x, spot.y).distance_to(Vector2(point.x, point.z)) < AVOID_CLEAR_M:
-					return "Tile at %s is within %.1f m of an avoid point %s." % [str(spot), AVOID_CLEAR_M, str(point)]
-			for route: Array in ZoneTrails.routes(AquiferDepth.ZONE, 0, world_seed, DAY):
-				for i: int in range(route.size()):
-					var a := Vector2((route[i] as Vector3).x, (route[i] as Vector3).z)
-					var b: Vector2 = a if i + 1 >= route.size() else Vector2((route[i + 1] as Vector3).x, (route[i + 1] as Vector3).z)
-					if _dist_to_segment(Vector2(spot.x, spot.y), a, b) < ROUTE_CLEAR_M:
-						return "Tile at %s is within %.1f m of a hub route." % [str(spot), ROUTE_CLEAR_M]
-	return ""
+	var avoid_sets: Array = []
+	var route_sets: Array = []
+	for world_seed: int in SEEDS:
+		avoid_sets.append(ZoneTrails.avoid_points(AquiferDepth.ZONE, 0, world_seed, DAY))
+		route_sets.append(ZoneTrails.routes(AquiferDepth.ZONE, 0, world_seed, DAY))
+	var built: Array = _built_tiles()
+	var aq: FloodedAquifer = built[0]
+	var problem: String = ""
+	for i: int in AquiferLook.WALKWAY_SPOTS.size():
+		var tile := built[1][i] as Node3D
+		if tile == null:
+			problem = "Tile %d was not built." % i
+			break
+		var box: AABB = _tile_box(tile)
+		var rect := Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z))
+		var label: String = "Tile %d at (%.2f, %.2f)" % [i, tile.position.x, tile.position.z]
+		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), rect.end]:
+			var cell := Vector2i(roundi(corner.x / TunnelRock.CELL_M + (grid[0].length() - 1) * 0.5), roundi(corner.y / TunnelRock.CELL_M + (grid.size() - 1) * 0.5))
+			if cell.y < 0 or cell.y >= grid.size() or cell.x < 0 or cell.x >= grid[cell.y].length() or grid[cell.y][cell.x] != ".":
+				problem = "%s has a corner %s off open floor (cell %s)." % [label, str(corner), str(cell)]
+			elif cell.x >= 10 and cell.x <= 12 and cell.y >= 13:
+				problem = "%s has a corner on the trunk (cell %s)." % [label, str(cell)]
+			if problem != "":
+				break
+		if problem == "" and rect.intersects(pool_rect):
+			problem = "%s overlaps the pool." % label
+		if problem == "":
+			for block: Vector2i in blocked:
+				var centre: Vector3 = TunnelRock.at_in(grid, block)
+				var cell_rect := Rect2(Vector2(centre.x, centre.z) - Vector2.ONE * TunnelRock.CELL_M * 0.5, Vector2.ONE * TunnelRock.CELL_M)
+				if rect.intersects(cell_rect):
+					problem = "%s overlaps the pump house or its abutment %s." % [label, str(block)]
+					break
+		if problem == "":
+			for named: Vector2i in [Vector2i(8, 16), Vector2i(14, 16), Vector2i(8, 18), Vector2i(11, 16)]:
+				var at: Vector3 = TunnelRock.at_in(grid, named)
+				if _dist_to_rect(Vector2(at.x, at.z), rect) < AVOID_EDGE_M:
+					problem = "%s is within %.1f m of the prop at cell %s." % [label, AVOID_EDGE_M, str(named)]
+					break
+		if problem == "":
+			for points: Array in avoid_sets:
+				for point: Vector3 in points:
+					if _dist_to_rect(Vector2(point.x, point.z), rect) < AVOID_EDGE_M:
+						problem = "%s is within %.1f m of an avoid point %s." % [label, AVOID_EDGE_M, str(point)]
+						break
+				if problem != "":
+					break
+		if problem == "":
+			for routes: Array in route_sets:
+				for route: Array in routes:
+					for k: int in range(route.size()):
+						var a := Vector2((route[k] as Vector3).x, (route[k] as Vector3).z)
+						var b: Vector2 = a if k + 1 >= route.size() else Vector2((route[k + 1] as Vector3).x, (route[k + 1] as Vector3).z)
+						if _segment_to_rect(a, b, rect) < ROUTE_EDGE_M:
+							problem = "%s is within %.1f m of a hub route." % [label, ROUTE_EDGE_M]
+							break
+					if problem != "":
+						break
+				if problem != "":
+					break
+		if problem != "":
+			break
+	_free(aq)
+	return problem
 
 
 func test_no_walkway_below_the_hub_or_outside_the_aquifer() -> String:
