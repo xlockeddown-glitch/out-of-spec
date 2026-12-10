@@ -3907,3 +3907,6 @@ Ryan approved the six recommended answers on 2026-12-04.
 - It is walkable and lit only: one omni lamp per room, no finds, dust, or rewards, and no new save state. Deck 2 never calls `enter_phobos_deep` or `leave_phobos_deep`; presence stays at depth 1, so a lost trip still sends the walker home.
 - Deck 1 gained a lift down at `PhobosDepth.LIFT_DOWN_CELL` (trunk centre, never a find, start, hatch, wipe, or Larder cell). It is gated by `GameState.phobos_deep_problem()`, the same lab gate as deck 1. `PhobosDeep.arrive_at_lift` puts the walker beside the lift on return (as `arrive_at_deep_hatch` does) and skips the enter call, so returning does not re-dust the optics.
 - `PhobosDepth.MAX_DEPTH` stays 1 and find ids stay `d1_*`. The layout sweep (zone scatter) is not extended. `CoopSession.PROTOCOL` stays 111.
+
+## 2026-12-09 - Polar caps quest (slice 269)
+- Added Vance's lab quest `under_the_cap` (zone `polar_caps`, lab level 60, the band's start; scope farm). It is offered at the gate with no visit needed, so it is what sends a player to the caps. One `find_in_zone` step (find `core`, the kind `PolarDepth.is_core` takes); pays 400 lab XP. XP, step text and Vance's two lines are [PLACEHOLDER]. `CoopSession.PROTOCOL` unchanged (111).

@@ -685,6 +685,18 @@
       "rewards": { "lab_xp": 400, "phone": "npcs/vance/quests/layer_by_layer_done" }
     },
     {
+      "_note": "[PLACEHOLDER] Slice 269 (zones.md 10.3, slice 172 audit: polar_caps had finds but no quest). A lab quest in the polar band (60-72, lab_level 60), offered at the gate with no visit needed so it sends the player there; done by the first old-climate ice core any player takes at the Polar Caps (find_in_zone, find 'core'). lab_xp 400, the step text and Vance's lines are [PLACEHOLDER].",
+      "id": "under_the_cap", "kind": "lab", "giver": "vance", "title": "Under the Cap", "scope": "farm", "zone": "polar_caps",
+      "gates": { "lab_level": 60 },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/vance/quests/under_the_cap_offer",
+      "steps": [
+        { "id": "core", "text": "Take an old-climate ice core from the Polar Caps.",
+          "check": "find_in_zone", "zone": "polar_caps", "find": "core" }
+      ],
+      "rewards": { "lab_xp": 400, "phone": "npcs/vance/quests/under_the_cap_done" }
+    },
+    {
       "id": "three_veins", "kind": "lab", "giver": "bram", "title": "Three Veins", "scope": "farm", "zone": "olympus_caves",
       "gates": { "lab_level": 55 },
       "offer": { "when": "counter", "counter": "reached_olympus_caves", "at_least": 1 },
