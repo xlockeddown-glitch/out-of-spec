@@ -3900,3 +3900,6 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `GameState.read_station_log(player_id := "") -> String` refuses (returns a reason) unless `place_of(who) == Shuttle.PHOBOS` (the check `catch_stray` uses), otherwise counts `read_station_log` for the reader (no XP) and returns "". Registered in `FarmCommands.ACTIONS` and `ON_A_MOON`, and in `CoopWalkers.ON_FOOT` (not `WHILE_RIDING`, as `catch_stray` is in neither walker list). `CoopSession.PROTOCOL` stays 111 (commands travel by name).
 - Window Dressing, the Phobos lab quest, was already built by slice 218; it is not part of this slice. No doc pins a quest count in README or docs, so none changed.
 - Tests: `tests/test_phobos_last_log.gd`. The hub pins in `test_moon_hubs_look.gd` and `test_moon_hubs_look2.gd` now count the desk (9 solid bodies, 5 areas, 14 collision shapes, one more spot).
+
+## 2026-12-09 - Polar caps quest (slice 269)
+- Added Vance's lab quest `under_the_cap` (zone `polar_caps`, lab level 60, the band's start; scope farm). It is offered at the gate with no visit needed, so it is what sends a player to the caps. One `find_in_zone` step (find `core`, the kind `PolarDepth.is_core` takes); pays 400 lab XP. XP, step text and Vance's two lines are [PLACEHOLDER]. `tests/test_quests.gd` known-checks list now includes the three zone checks. `CoopSession.PROTOCOL` unchanged (111).
