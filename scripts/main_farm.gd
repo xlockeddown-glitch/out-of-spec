@@ -154,6 +154,7 @@ func _ready() -> void:
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
+	GameState.world_seed_changed.connect(_rearm_forecast)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
 	_build_sinkhole()
 	_build_mine_gate()
@@ -451,6 +452,11 @@ func _update_verb_prompt() -> void:
 
 
 ## Evening phone line when a dust storm is due tomorrow; once per day, also for a late joiner.
+## A new seed (late-join sync, load) means a different storm calendar: allow a fresh announcement.
+func _rearm_forecast() -> void:
+	_forecast_day = -1
+
+
 func _announce_forecast() -> void:
 	var day: int = GameClock.get_day_index()
 	var world_seed: int = GameState.world_seed
