@@ -22,12 +22,12 @@ func test_storm_rates_by_season() -> String:
 		var dust_rate: float = float(dust_storms) / float(dust_days)
 		var other_rate: float = float(other_storms) / float(other_days)
 		var overall: float = float(dust_storms + other_storms) / float(DAYS)
-		if dust_rate < 0.28 or dust_rate > 0.42:
-			return "Seed %d dust-season rate %.3f outside 0.28..0.42" % [seed_value, dust_rate]
-		if other_rate < 0.02 or other_rate > 0.09:
-			return "Seed %d other-season rate %.3f outside 0.02..0.09" % [seed_value, other_rate]
-		if overall < 0.09 or overall > 0.16:
-			return "Seed %d overall rate %.3f outside 0.09..0.16" % [seed_value, overall]
+		if dust_rate < 0.31 or dust_rate > 0.39:
+			return "Seed %d dust-season rate %.3f outside 0.31..0.39" % [seed_value, dust_rate]
+		if other_rate < 0.035 or other_rate > 0.065:
+			return "Seed %d other-season rate %.3f outside 0.035..0.065" % [seed_value, other_rate]
+		if overall < 0.105 or overall > 0.145:
+			return "Seed %d overall rate %.3f outside 0.105..0.145" % [seed_value, overall]
 	return ""
 
 
@@ -84,4 +84,12 @@ func test_storm_matches_pinned_hash_rule() -> String:
 			var chance: int = 350 if EnvScatter.season_for_day(day) == &"summer" else 50
 			if Weather.storm_on(seed_value, day) != (roll < chance):
 				return "Seed %d day %d storm_on disagrees with the pinned hash rule" % [seed_value, day]
+	return ""
+
+
+func test_env_scatter_delegates_to_weather() -> String:
+	for seed_value: int in SEEDS:
+		for day: int in range(-3, 300):
+			if EnvScatter.storm_on(seed_value, day) != Weather.storm_on(seed_value, day):
+				return "Seed %d day %d EnvScatter.storm_on differs from Weather.storm_on" % [seed_value, day]
 	return ""
