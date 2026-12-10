@@ -21,17 +21,17 @@ const KINDS: Dictionary[StringName, Vector3i] = {
 	&"env_greenhouse_moss_patch": Vector3i(20, 5, 11),
 	&"env_old_lander_debris": Vector3i(16, 10, 13),
 	&"env_survey_stake_flag": Vector3i(5, 3, 5),
-	# Slice 282: the slice 281 zone models; boxes measured from each glb (extent in metres).
+	# Slice 282: the slice 281 zone models; boxes are the README size in tenths of a metre (the env_* convention).
 	&"zone_aquifer_mineral_crust": Vector3i(14, 5, 12),
-	&"zone_basalt_pillar_stub": Vector3i(8, 8, 8),
+	&"zone_basalt_pillar_stub": Vector3i(16, 16, 16),
 	&"zone_cave_drip_pool": Vector3i(12, 5, 12),
 	&"zone_lava_glass_shard": Vector3i(10, 12, 10),
-	&"zone_moon_regolith_boulder": Vector3i(8, 6, 8),
+	&"zone_moon_regolith_boulder": Vector3i(16, 12, 16),
 	&"zone_olympus_lava_bomb": Vector3i(12, 9, 10),
-	&"zone_phobos_grooved_rock": Vector3i(8, 5, 6),
+	&"zone_phobos_grooved_rock": Vector3i(16, 10, 12),
 	&"zone_polar_co2_slab": Vector3i(14, 6, 12),
 	&"zone_salt_crust": Vector3i(16, 3, 16),
-	&"zone_valles_layered_slab": Vector3i(8, 6, 6),
+	&"zone_valles_layered_slab": Vector3i(16, 12, 12),
 }
 
 ## Zone id -> { kind: weight }, added to the zone's density clutter list [PLACEHOLDER].

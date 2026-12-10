@@ -141,3 +141,18 @@ func test_zone_models_stay_in_their_own_zones() -> String:
 			if ZoneEnvDressing.extra(zone).has(kind):
 				return "%s should stay unplaced" % kind
 	return ""
+
+
+func test_zone_boxes_match_readme_sizes() -> String:
+	# README sizes (metres) x 10, the same convention as the env_* boxes.
+	var sizes: Dictionary = {
+		&"zone_aquifer_mineral_crust": Vector3i(14, 5, 12), &"zone_basalt_pillar_stub": Vector3i(16, 16, 16),
+		&"zone_cave_drip_pool": Vector3i(12, 5, 12), &"zone_lava_glass_shard": Vector3i(10, 12, 10),
+		&"zone_moon_regolith_boulder": Vector3i(16, 12, 16), &"zone_olympus_lava_bomb": Vector3i(12, 9, 10),
+		&"zone_phobos_grooved_rock": Vector3i(16, 10, 12), &"zone_polar_co2_slab": Vector3i(14, 6, 12),
+		&"zone_salt_crust": Vector3i(16, 3, 16), &"zone_valles_layered_slab": Vector3i(16, 12, 12),
+	}
+	for kind: StringName in sizes:
+		if ZoneEnvDressing.KINDS.get(kind) != sizes[kind]:
+			return "%s box is %s, README says %s" % [kind, ZoneEnvDressing.KINDS.get(kind), sizes[kind]]
+	return ""
