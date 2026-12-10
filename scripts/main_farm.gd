@@ -119,6 +119,7 @@ var _move_granted: bool = false
 var _tunnel_warned_day: int = -1
 ## Last day the evening storm forecast was announced (once per day).
 var _forecast_day: int = -1
+var _forecast_seed: int = -1
 
 
 ## [PLACEHOLDER] What the interact key does at each spot, for the prompt over it.
@@ -453,12 +454,14 @@ func _update_verb_prompt() -> void:
 ## Evening phone line when a dust storm is due tomorrow; once per day, also for a late joiner.
 func _announce_forecast() -> void:
 	var day: int = GameClock.get_day_index()
-	if day == _forecast_day:
+	var world_seed: int = GameState.world_seed
+	if day == _forecast_day and world_seed == _forecast_seed:
 		return
-	var line: String = StormForecast.forecast_line(GameState.world_seed, day, GameClock.get_hour())
+	var line: String = StormForecast.forecast_line(world_seed, day, GameClock.get_hour())
 	if line.is_empty():
 		return
 	_forecast_day = day
+	_forecast_seed = world_seed
 	_hud.push_log(line)
 
 

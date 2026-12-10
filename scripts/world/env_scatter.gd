@@ -281,6 +281,8 @@ static func storm_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var radius: float = BiomeData.reach(BiomeData.FARM) + BEACON_RING_OFFSET_M
 	var phase: float = float(SurfaceScatter.cell_hash(world_seed, 0, 0, SALT_BEACON_PHASE) % _TURN_STEPS) * TAU / float(_TURN_STEPS) / float(BEACON_COUNT)
 	var taken: Dictionary[Vector2i, bool] = _blocked.duplicate()
+	for perm: Dictionary in permanent_props(world_seed):
+		taken[Terrain.cell_at(perm["at"])] = true
 	for i: int in BEACON_COUNT:
 		var angle: float = phase + TAU * float(i) / float(BEACON_COUNT)
 		var target: Vector2 = centre + Vector2(cos(angle), sin(angle)) * radius

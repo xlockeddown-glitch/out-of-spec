@@ -12,7 +12,7 @@ var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
 var _seen_seed: int = -1
-var _storm_day: int = -1
+var _storm_key: String = ""
 
 
 func _ready() -> void:
@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 	if EnvScatter.state_key(_seen_seed, day) != _season_key:
 		_refresh_season(_seen_seed, day)
 	# Storm presence flips with the day on its own, whatever the season key says.
-	if Weather.storm_on(_seen_seed, day) != is_instance_valid(_storm) or _storm_day != day:
+	if _storm_key_for(_seen_seed, day) != _storm_key:
 		_refresh_storm(_seen_seed, day)
 
 
@@ -59,12 +59,17 @@ func build(world_seed: int, day: int = 1) -> void:
 	_refresh_storm(world_seed, day)
 
 
+## Beacon spots depend on the seed alone, so the key is the seed on storm days and "" otherwise.
+func _storm_key_for(world_seed: int, day: int) -> String:
+	return str(world_seed) if Weather.storm_on(world_seed, day) else ""
+
+
 ## Rebuilds the Storm group: beacons stand only on storm days.
 func _refresh_storm(world_seed: int, day: int) -> void:
 	if is_instance_valid(_storm):
 		_storm.free()
 	_storm = null
-	_storm_day = day
+	_storm_key = _storm_key_for(world_seed, day)
 	if Weather.storm_on(world_seed, day):
 		_storm = Node3D.new()
 		_storm.name = "Storm"

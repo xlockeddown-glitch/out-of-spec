@@ -71,7 +71,64 @@ func test_beacons_match_across_clients_and_stay_clear() -> String:
 	return ""
 
 
-func test_beacon_model_has_lamp() -> String:
+func _storm_days_for(world_seed: int, want: int) -> Array[int]:
+	var days: Array[int] = []
+	for day: int in range(1, 400):
+		if Weather.storm_on(world_seed, day):
+			days.append(day)
+			if days.size() >= want:
+				break
+	return days
+
+
+func test_beacons_identical_across_storm_days() -> String:
+	var days: Array[int] = _storm_days_for(SEED, 2)
+	if days.size() < 2:
+		return "Need two storm days for seed %d." % SEED
+	if EnvScatter.storm_props(SEED, days[0]) != EnvScatter.storm_props(SEED, days[1]):
+		return "Beacons moved between storm days %d and %d." % [days[0], days[1]]
+	return ""
+
+
+func test_beacons_avoid_permanent_props() -> String:
+	for world_seed: int in range(1, 9):
+		var days: Array[int] = _storm_days_for(world_seed, 1)
+		if days.is_empty():
+			continue
+		var perm_cells: Dictionary[Vector2i, bool] = {}
+		for perm: Dictionary in EnvScatter.permanent_props(world_seed):
+			perm_cells[Terrain.cell_at(perm["at"])] = true
+		for prop: Dictionary in EnvScatter.storm_props(world_seed, days[0]):
+			var cell: Vector2i = Terrain.cell_at(prop["at"])
+			if perm_cells.has(cell):
+				return "Seed %d: beacon at %s shares a cell with a permanent prop." % [world_seed, str(cell)]
+	return ""
+
+
+func test_env_dressing_storm_group() -> String:
+	var storm: int = _find_storm_day()
+	var calm: int = -1
+	for day: int in range(1, 400):
+		if not Weather.storm_on(SEED, day):
+			calm = day
+			break
+	if storm < 1 or calm < 1:
+		return "Need a storm and a calm day."
+	var dressing := EnvDressing.new()
+	dressing.build(SEED, storm)
+	var group: Node = dressing.get_node_or_null("Storm")
+	var count: int = group.get_child_count() if group != null else -1
+	dressing.build(SEED, calm)
+	var calm_group: Node = dressing.get_node_or_null("Storm")
+	dressing.free()
+	if count != EnvScatter.BEACON_COUNT:
+		return "Storm group has %d children on a storm day, want %d." % [count, EnvScatter.BEACON_COUNT]
+	if calm_group != null:
+		return "Storm group should be gone on a calm day."
+	return ""
+
+
+func test_beacon_model_has_lamp()-> String:
 	var scene: PackedScene = load(EnvScatter.model_path(&"env_storm_marker_beacon")) as PackedScene
 	if scene == null:
 		return "Beacon model did not load."
