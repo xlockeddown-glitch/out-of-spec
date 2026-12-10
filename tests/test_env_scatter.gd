@@ -292,3 +292,128 @@ func test_seeds_differ_and_dressing_places_models() -> String:
 	if perm_children == 0 or season_children == 0:
 		return "EnvDressing placed no models (permanent %d, season %d)" % [perm_children, season_children]
 	return ""
+
+
+func _clusters_of(props: Array[Dictionary]) -> Dictionary:
+	var groups: Dictionary = {}
+	for prop: Dictionary in props:
+		if not prop.has("cluster"):
+			continue
+		var key: Vector2i = prop["cluster"]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(prop)
+	return groups
+
+
+func test_clusters_deterministic() -> String:
+	for seed_value: int in SEEDS:
+		var first: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		var second: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		EnvScatter.reset()
+		var third: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		if first != second or first != third:
+			return "Seed %d cluster scatter differed between calls or after reset()" % seed_value
+		var multi: int = 0
+		for key: Vector2i in _clusters_of(first):
+			if _clusters_of(first)[key].size() >= 2:
+				multi += 1
+		if multi == 0:
+			return "Seed %d has no cluster with 2 or more members" % seed_value
+	return ""
+
+
+func test_cluster_members_respect_keep_clear() -> String:
+	for seed_value: int in SEEDS:
+		var groups: Dictionary = _clusters_of(EnvScatter.permanent_props(seed_value))
+		for key: Vector2i in groups:
+			var members: Array = groups[key]
+			var anchor: Dictionary = members[0]
+			var seen: Dictionary[Vector2i, bool] = {}
+			for member: Dictionary in members:
+				var at: Vector2 = member["at"]
+				var cell: Vector2i = Terrain.cell_at(at)
+				if seen.has(cell):
+					return "Seed %d cluster %s has two members in terrain cell %s" % [seed_value, key, cell]
+				seen[cell] = true
+				var problem: String = _check_props_clear(seed_value, [member] as Array[Dictionary], "cluster member")
+				if not problem.is_empty():
+					return problem
+				var anchor_at: Vector2 = anchor["at"]
+				if at.distance_to(anchor_at) > 4.5:
+					return "Seed %d cluster %s member %s is %.1f m from its anchor (limit 4.5)" % [seed_value, key, member["model"], at.distance_to(anchor_at)]
+				if not member["model"] in EnvScatter.ALLOWED_MODELS or BiomeData.biome_at(at) == BiomeData.FARM:
+					return "Seed %d cluster %s member %s is not allowed there" % [seed_value, key, member["model"]]
+	return ""
+
+
+func test_density_band_per_biome() -> String:
+	for seed_value: int in SEEDS:
+		var props: Array[Dictionary] = EnvScatter.permanent_props(seed_value)
+		var accepted: Array[Vector2i] = EnvScatter._accepted_cells
+		var cells_by_biome: Dictionary = {}
+		for cell: Vector2i in accepted:
+			var centre := Vector2((float(cell.x) + 0.5) * EnvScatter.CELL_M, (float(cell.y) + 0.5) * EnvScatter.CELL_M)
+			var b: StringName = BiomeData.biome_at(centre)
+			cells_by_biome[b] = int(cells_by_biome.get(b, 0)) + 1
+		var props_by_biome: Dictionary = {}
+		var total: int = 0
+		for prop: Dictionary in props:
+			if not prop.has("cluster"):
+				continue
+			total += 1
+			var b: StringName = BiomeData.biome_at(prop["at"])
+			props_by_biome[b] = int(props_by_biome.get(b, 0)) + 1
+		# Old scatter placed one prop per anchor at 40/256; the same anchors now roll CLUSTER_CHANCE.
+		var anchors: int = _clusters_of(props).size()
+		var old_total: float = float(anchors) * 40.0 / float(EnvScatter.CLUSTER_CHANCE)
+		var ratio: float = float(total) / old_total
+		var report: String = "seed %d: anchors %d, total %d, old-equivalent %.0f, ratio %.2f" % [seed_value, anchors, total, old_total, ratio]
+		for b: StringName in EnvScatter.BIOME_WEIGHTS:
+			var cells: int = int(cells_by_biome.get(b, 0))
+			var n: int = int(props_by_biome.get(b, 0))
+			var per_cell: float = float(n) / float(maxi(cells, 1))
+			report += " | %s %d/%d=%.3f" % [b, n, cells, per_cell]
+			# Observed per-cell: badlands 0.070-0.095; the small biomes swing too much for a tight band.
+			if b == &"badlands" and (per_cell < 0.045 or per_cell > 0.125):
+				return "badlands density out of band 0.045-0.125: " + report
+			if per_cell > 0.45:
+				return "%s density above 0.45 per cell: %s" % [b, report]
+		if ratio < 1.1 or ratio > 1.6:
+			return "total ratio vs old scatter outside 1.1-1.6: " + report
+		if total < 30 or total > 90 or total >= 1200:
+			return "cluster prop total %d outside 30-90 (observed 46-58): %s" % [total, report]
+	return ""
+
+
+func test_cluster_models_allowed_and_drift() -> String:
+	for seed_value: int in SEEDS:
+		for prop: Dictionary in EnvScatter.permanent_props(seed_value):
+			if not prop["model"] in EnvScatter.ALLOWED_MODELS:
+				return "Seed %d permanent prop %s is not allowed" % [seed_value, prop["model"]]
+		var perm_rocks: Array[Vector2] = []
+		for prop: Dictionary in EnvScatter.permanent_props(seed_value):
+			if prop["model"] in EnvScatter.ROCK_MODELS:
+				perm_rocks.append(prop["at"])
+		var drift_day: int = -1
+		for day: int in range(1, 201):
+			if EnvScatter.drift_active(seed_value, day):
+				drift_day = day
+				break
+		if drift_day < 0:
+			return "Seed %d has no drift day in 1..200" % seed_value
+		var drifts: int = 0
+		for prop: Dictionary in EnvScatter.seasonal_props(seed_value, drift_day):
+			if prop["model"] != &"env_dust_drift":
+				continue
+			drifts += 1
+			var near: bool = false
+			for rock: Vector2 in perm_rocks:
+				if (rock + EnvScatter.DRIFT_LEE).is_equal_approx(prop["at"]):
+					near = true
+					break
+			if not near:
+				return "Seed %d drift at %s is not beside a rock" % [seed_value, prop["at"]]
+		if drifts == 0:
+			return "Seed %d drift day %d placed no drifts" % [seed_value, drift_day]
+	return ""
