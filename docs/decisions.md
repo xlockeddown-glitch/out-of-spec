@@ -3905,4 +3905,4 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 - The farm now asks for `check_rover_battery`: new input action `check_battery`, key M (menu-only on the pad: "CHECK ROVER BATTERY (FM-3)" in the actions menu, LB + RB), listed in the controls guide under SHOPPING. It works on foot and riding (handled before the on-foot refusal). `main_farm.gd` `_check_battery()` awaits `FarmCommands.request(&"check_rover_battery")` and pushes `BATTERY: <reading>` or `BATTERY: <refusal reason>` to the phone log.
 - `&"check_rover_battery"` is removed from `NO_SCREEN_YET` (now empty). No new co-op message: `CoopSession.PROTOCOL` stays 111.
-- Tests added in `test_fm3_battery_check.gd`: `battery_check` count survives a save round trip; a NAN or INF charge still reads finite volts.
+- Tests added in `test_fm3_battery_check.gd`: `battery_check` count survives a save round trip; a NAN, INF or -INF charge still reads finite volts (`rover_charge` treats any non-finite charge as full, 1.0).
