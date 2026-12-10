@@ -186,6 +186,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(RoadEdges.new())
 	$WorldView/WorldViewport/World.add_child(BasaltDressing.new())
 	$WorldView/WorldViewport/World.add_child(FrostDressing.new())
+	var storm_look := StormLook.new()
+	storm_look.environment_node = $WorldView/WorldViewport/World/WorldEnvironment
+	$WorldView/WorldViewport/World.add_child(storm_look)
 	$WorldView/WorldViewport/World.add_child(RelayArchLandmarks.new())
 	$WorldView/WorldViewport/World.add_child(FarmYard.new())
 	var landing := LandingDressing.new()
