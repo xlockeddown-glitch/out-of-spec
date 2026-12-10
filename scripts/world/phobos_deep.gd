@@ -11,11 +11,17 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/phobos_deep.tscn"
 const GRACE_S: float = PhobosHub.GRACE_S
 const TOAST_SECONDS: float = PhobosHub.TOAST_SECONDS
+## Where the walker stands, relative to the lift, when climbing back up from deck 2.
+const LIFT_ARRIVE_OFFSET := Vector3(0.0, 0.0, 2.2)
+
+## Set by Station deck 2 before it swaps back here; read once so the walker arrives at the lift.
+static var arrive_at_lift: bool = false
 
 var walker: PhobosWalker
 var camera: IsoCamera
 var hatch_up_click: Clickable
 var wipe_click: Clickable
+var lift_down_click: Clickable
 var find_clicks: Array[Clickable] = []
 var find_nodes: Array[Node3D] = []
 var find_ids: Array[String] = []
@@ -36,6 +42,8 @@ var _clock: Label
 var _toast_left: float = 0.0
 var _built_day: int = -1
 var _seen_trip: bool = false
+## True when this load is the return from deck 2: presence never left deck 1, so nothing is re-asked.
+var _from_deck2: bool = false
 ## The dust hint told on entry, kept so a WAY DOWN toast does not hide it.
 var _dust_tip: String = ""
 var _since_s: float = 0.0
@@ -59,6 +67,9 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	if _from_deck2:
+		dusty = true if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+		return
 	dusty = true
 	# The dust hint only on a real trip: a bare scene load is not a first contact.
 	var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
@@ -265,6 +276,8 @@ func _build_deck(day: int) -> void:
 	hatch_up_click.clicked.connect(_on_hatch_up)
 	wipe_click = _build_wipe_stop(PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL))
 	wipe_click.clicked.connect(_on_wipe_stop)
+	lift_down_click = _build_lift_down(PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL))
+	lift_down_click.clicked.connect(_on_lift_down)
 	_build_finds(day)
 	_build_larder()
 
@@ -306,6 +319,32 @@ func _build_hatch_up(at: Vector3) -> Clickable:
 	shape.shape = box
 	click.add_child(shape)
 	click.position = at + Vector3(0.0, 1.2, 0.0)
+	_deck_root.add_child(click)
+	return click
+
+
+func _build_lift_down(at: Vector3) -> Clickable:
+	var root := Node3D.new()
+	root.name = "LiftDownProp"
+	root.position = at
+	_deck_root.add_child(root)
+	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
+	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
+	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.10, 2.0)), Vector3(0.0, 0.05, 0.0), rim_mat))
+	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.06, 1.5)), Vector3(0.0, 0.11, 0.0), dark_mat))
+	root.add_child(TunnelLook.label("DOWN TO DECK 2", Vector3(0.0, 1.4, 0.0), MoonLook.SCREEN_GLOW))
+
+	var click := Clickable.new()
+	click.name = "LiftDown"
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.hint = PhobosDepth.LIFT_DOWN_HINT
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.2, 1.6, 2.2)
+	shape.shape = box
+	click.add_child(shape)
+	click.position = at + Vector3(0.0, 0.8, 0.0)
 	_deck_root.add_child(click)
 	return click
 
@@ -524,6 +563,10 @@ func _build_walker() -> void:
 	walker.camera = camera
 	add_child(walker)
 	walker.position = PhobosDepth.cell_to_world(PhobosDepth.START_CELL)
+	if arrive_at_lift:
+		arrive_at_lift = false
+		_from_deck2 = true
+		walker.position = PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL) + LIFT_ARRIVE_OFFSET
 	_dress_walker()
 	camera.target = walker
 	camera.current = true
@@ -573,6 +616,18 @@ func _on_hatch_up() -> void:
 	FarmCommands.request(&"leave_phobos_deep")
 	PhobosServiceTunnel.arrive_at_deep_hatch = true
 	_swap_to(PhobosServiceTunnel.SCENE_PATH)
+
+
+## Down to deck 2 under the same lab gate as deck 1. Presence stays at depth 1.
+func _on_lift_down() -> void:
+	if _leaving or not _near(PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL)):
+		return
+	var problem: String = GameState.phobos_deep_problem()
+	if problem != "":
+		_toast("WAY DOWN: " + problem)
+		return
+	_leaving = true
+	_swap_to(PhobosDeep2.SCENE_PATH)
 
 
 func _on_wipe_stop() -> void:
