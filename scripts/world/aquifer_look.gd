@@ -302,6 +302,53 @@ static func add_mineral_streak(parent: Node3D, at: Vector3, width_m: float = 1.4
 	return streak
 
 
+## The hub's walkway: four 1.6 m tiles end to end on the dry east rim of the basin
+## (x 10.5, east of the pool's x 9 edge), long side along z. [x, z, rot_y_deg] each,
+## fixed, no seed [PLACEHOLDER].
+const WALKWAY_PATH: String = "res://assets/voxels/zone_aquifer_walkway.glb"
+const WALKWAY_SIZE_M := Vector3(1.6, 0.8, 0.8)
+const WALKWAY_SPOTS: Array[Vector3] = [
+	Vector3(10.5, -10.2, 90.0),
+	Vector3(10.5, -8.6, 90.0),
+	Vector3(10.5, -7.0, 90.0),
+	Vector3(10.5, -5.4, 90.0),
+]
+
+
+## One walkway tile on the floor at `at` (x, z used; y is 0), turned `rot_y_deg`. The model is
+## scaled to WALKWAY_SIZE_M and its base sits on y 0. Null (nothing added) if the model is
+## missing. Visual only, no collision [PLACEHOLDER].
+static func add_walkway(parent: Node3D, at: Vector3, rot_y_deg: float, index: int = 0) -> Node3D:
+	if not ResourceLoader.exists(WALKWAY_PATH, "PackedScene"):
+		return null
+	var scene := load(WALKWAY_PATH) as PackedScene
+	if scene == null:
+		return null
+	var model: Node = scene.instantiate()
+	var bounds := AABB()
+	var found := false
+	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if instance.mesh != null and instance.mesh.get_aabb().size.x > 0.0 and instance.mesh.get_aabb().size.y > 0.0 and instance.mesh.get_aabb().size.z > 0.0:
+			bounds = instance.mesh.get_aabb()
+			found = true
+			break
+	if not found or not (model is Node3D):
+		model.free()
+		return null
+	var fit: Vector3 = WALKWAY_SIZE_M / bounds.size
+	var holder := Node3D.new()
+	holder.name = "AquiferWalkway%d" % index
+	holder.position = Vector3(at.x, 0.0, at.z)
+	holder.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
+	var centre: Vector3 = bounds.get_center()
+	var inner := model as Node3D
+	inner.scale = fit
+	inner.position = Vector3(-centre.x * fit.x, -bounds.position.y * fit.y, -centre.z * fit.z)
+	holder.add_child(inner)
+	parent.add_child(holder, true)
+	return holder
+
+
 ## Stepped wet-stone and pale mineral curbing + bed detail + seepage plates
 ## around a pool (visual only, no collision) [PLACEHOLDER].
 static func add_pool_trim(parent: Node3D, box: Rect2, rect: Rect2i, drained: bool, shallow: bool) -> void:

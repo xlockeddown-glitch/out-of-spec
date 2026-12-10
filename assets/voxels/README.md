@@ -100,7 +100,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 
 | File | What | Size | Notes |
 |---|---|---|---|
-| `zone_aquifer_walkway.glb` | Aquifer-zone walkway tile | 1.6 × 0.8 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `zone_aquifer_walkway.glb` | Aquifer-zone walkway tile | 1.6 × 0.8 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py`. Placed in the Aquifer hub, slice 279. |
 | `env_ventifact_rock.glb` | Wind-carved ventifact rock, fluted windward flank | 1.4 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_ventifact_rock_b.glb` | Low ventifact rock, second shape | 1.6 × 0.7 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_dust_drift.glb` | Wind-blown dust drift | 1.6 × 0.4 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
