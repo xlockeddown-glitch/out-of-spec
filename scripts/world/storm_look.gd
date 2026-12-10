@@ -20,6 +20,7 @@ const FOG_DENSITY: float = 0.012
 const FOG_SKY_AFFECT: float = 0.8
 const SKY_TINT := Color(0.88, 0.66, 0.34)
 const SKY_TINT_STRENGTH: float = 0.6
+const FOG_NIGHT_MIN: float = 0.25
 
 @export var environment_node: WorldEnvironment
 
@@ -31,6 +32,7 @@ var _orig_fog_enabled: bool = false
 var _orig_fog_light_color: Color
 var _orig_fog_density: float = 0.0
 var _orig_fog_sky_affect: float = 0.0
+var _orig_fog_energy: float = 1.0
 var _orig_sky_top: Color
 var _orig_sky_horizon: Color
 var _orig_ground_horizon: Color
@@ -45,6 +47,16 @@ static func storm_today() -> bool:
 ## The look is on only during a storm and only above ground.
 static func look_on(storm: bool, underground: bool) -> bool:
 	return storm and not underground
+
+
+## True when the focus sits clearly below the natural (undug) ground height.
+static func underground_at(focus_y: float, natural_ground_y: float) -> bool:
+	return focus_y < natural_ground_y - UNDERGROUND_EPSILON_M
+
+
+## Storm fog brightness from the night dimming DayNight writes (0.25..1).
+static func fog_energy_for(daylight_level: float) -> float:
+	return clampf(daylight_level, FOG_NIGHT_MIN, 1.0)
 
 
 static func dust_amount(reduced: bool) -> int:
@@ -91,6 +103,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	apply(false)
 	var bus: Object = GameSettings.bus()
 	if bus.is_connected(&"reduced_effects_changed", _on_reduced_effects_changed):
 		bus.disconnect(&"reduced_effects_changed", _on_reduced_effects_changed)
@@ -106,12 +119,14 @@ func apply(storm_active: bool) -> void:
 	if env.sky != null:
 		sky_material = env.sky.sky_material as ProceduralSkyMaterial
 	if storm_active:
-		if not _saved:
-			_save(env, sky_material)
+		if _saved:
+			return
+		_save(env, sky_material)
 		env.fog_enabled = true
 		env.fog_light_color = FOG_COLOR
 		env.fog_density = FOG_DENSITY
 		env.fog_sky_affect = FOG_SKY_AFFECT
+		env.fog_light_energy = fog_energy_for(env.background_energy_multiplier)
 		if sky_material != null:
 			sky_material.sky_top_color = _orig_sky_top.lerp(SKY_TINT, SKY_TINT_STRENGTH)
 			sky_material.sky_horizon_color = _orig_sky_horizon.lerp(SKY_TINT, SKY_TINT_STRENGTH)
@@ -122,6 +137,7 @@ func apply(storm_active: bool) -> void:
 		env.fog_light_color = _orig_fog_light_color
 		env.fog_density = _orig_fog_density
 		env.fog_sky_affect = _orig_fog_sky_affect
+		env.fog_light_energy = _orig_fog_energy
 		if sky_material != null:
 			sky_material.sky_top_color = _orig_sky_top
 			sky_material.sky_horizon_color = _orig_sky_horizon
@@ -130,11 +146,20 @@ func apply(storm_active: bool) -> void:
 		_saved = false
 
 
+## Keeps the storm fog from glowing at night while it is on.
+func _update_fog_energy() -> void:
+	if not _saved or environment_node == null or environment_node.environment == null:
+		return
+	var env: Environment = environment_node.environment
+	env.fog_light_energy = fog_energy_for(env.background_energy_multiplier)
+
+
 func _save(env: Environment, sky_material: ProceduralSkyMaterial) -> void:
 	_orig_fog_enabled = env.fog_enabled
 	_orig_fog_light_color = env.fog_light_color
 	_orig_fog_density = env.fog_density
 	_orig_fog_sky_affect = env.fog_sky_affect
+	_orig_fog_energy = env.fog_light_energy
 	if sky_material != null:
 		_orig_sky_top = sky_material.sky_top_color
 		_orig_sky_horizon = sky_material.sky_horizon_color
@@ -154,16 +179,21 @@ func _process(delta: float) -> void:
 		return
 	_until_check = CHECK_INTERVAL_S
 	_storm = storm_today()
-	var focus: Variant = FrostWind.focus_of(get_viewport().get_camera_3d())
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var focus: Variant = FrostWind.focus_of(camera)
 	if focus == null:
 		_dust.emitting = false
 		apply(false)
 		return
 	var at := Vector2(focus.x, focus.z)
-	var ground_y: float = Terrain.height(at, GameState.dug)
-	var underground: bool = focus.y < ground_y - UNDERGROUND_EPSILON_M
+	# Underground only counts when the focus is a real walker/rover target. The
+	# non-IsoCamera fallback ray hits y=0, which is not a real ground position.
+	var has_target: bool = camera is IsoCamera and is_instance_valid(camera.target)
+	var natural_y: float = Terrain.height(at, GameState.dug, true)
+	var underground: bool = has_target and underground_at(focus.y, natural_y)
 	var active: bool = look_on(_storm, underground)
 	if active:
-		_dust.global_position = Vector3(at.x, ground_y + DUST_HEIGHT_M, at.y)
+		_dust.global_position = Vector3(at.x, Terrain.height(at, GameState.dug) + DUST_HEIGHT_M, at.y)
+		_update_fog_energy()
 	_dust.emitting = active
 	apply(active)
