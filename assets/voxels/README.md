@@ -119,7 +119,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `zone_ice_stalactite.glb` | Ice-cave stalactite cluster (hangs from a rock plate) | 1.0 × 1.6 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed: one on each belt claim hold's rock (`BeltClaim._add_ore_chunk`, slice 291). |
+| `zone_ice_stalactite.glb` | Ice-cave stalactite cluster (hangs from a rock plate) | 1.0 × 1.6 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Not placed: needs a ceiling height (stalactite) / belt wired into ZoneScatter (belt chunk). |
 | `zone_lava_glass_shard.glb` | Lava-tube volcanic glass shards | 1.0 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_basalt_pillar_stub.glb` | Broken basalt column stub | 1.6 × 1.6 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_aquifer_mineral_crust.glb` | Aquifer mineral crust on a rock lip | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |

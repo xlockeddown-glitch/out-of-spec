@@ -167,7 +167,12 @@ static func mesh_from(voxels: Dictionary[Vector3i, Color], voxel: Vector3) -> Ar
 				verts.append((Vector3(cell) + corner) * voxel - centre)
 				normals.append(Vector3(dir))
 				colours.append(c)
-			indices.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+			indices.push_back(base)
+			indices.push_back(base + 1)
+			indices.push_back(base + 2)
+			indices.push_back(base)
+			indices.push_back(base + 2)
+			indices.push_back(base + 3)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -217,7 +222,7 @@ static func prop(kind: String, size: Vector3, colour: Color) -> MeshInstance3D:
 			# A hatch frame: a raised rim round a dark recess with a lighter lid strip.
 			fill(voxels, Vector3i.ZERO, Vector3i(n.x, n.y, n.z), colour, 8, 0.4)
 			fill(voxels, Vector3i(2, n.y - 2, 2), Vector3i(n.x - 2, n.y, n.z - 2), dark, 9, 0.2)
-			fill(voxels, Vector3i(n.x / 2 - 1, n.y - 3, 2), Vector3i(n.x / 2 + 1, n.y - 2, n.z - 2), light, 10, 0.2)
+			fill(voxels, Vector3i(n.x / 2 - 1, maxi(0, n.y - 3), 2), Vector3i(n.x / 2 + 1, maxi(0, n.y - 2), n.z - 2), light, 10, 0.2)
 			fill(voxels, Vector3i(0, 0, 0), Vector3i(n.x, 2, n.z), dark, 11, 0.3)
 		"drop":
 			# The ore bin: a tray with a lip.

@@ -26,16 +26,16 @@ func test_a_voxel_rock_fills_its_size_and_is_not_a_box() -> String:
 		rock.free()
 		if not drawn:
 			return "A voxel rock is not an ArrayMesh."
-		if _off(box, size) > 0.6:
+		if _off(box, size) > 0.01 or not box.get_center().is_zero_approx():
 			return "A voxel rock's drawn size is %s, not the %s asked for." % [box.size, size]
 	return ""
 
 
 func test_a_voxel_rock_is_deterministic_in_its_seed() -> String:
 	var tones: Array[Color] = [Color(0.2, 0.2, 0.22), Color(0.3, 0.25, 0.2)]
-	var a: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99)
-	var b: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99)
-	var c: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 100)
+	var a: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99, VoxelRock.Style.ASTEROID)
+	var b: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99, VoxelRock.Style.ASTEROID)
+	var c: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 100, VoxelRock.Style.ASTEROID)
 	var va: Variant = a.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var same: bool = va == b.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var differs: bool = va != c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -62,7 +62,7 @@ func test_an_olympus_breakdown_block_is_voxel_with_the_same_collider() -> String
 	if result == "" and (body == null or ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size != size):
 		result = "The breakdown block's collision box changed."
 	var rock: MeshInstance3D = block.get_node_or_null("BlockRock") as MeshInstance3D
-	if result == "" and (rock == null or _off(rock.mesh.get_aabb(), size) > 0.6):
+	if result == "" and (rock == null or _off(rock.mesh.get_aabb(), size) > 0.01):
 		result = "The block's drawn size does not match its collision box."
 	if result == "" and block.get_node("BlockRock").rotation != block2.get_node("BlockRock").rotation:
 		result = "Block placement is not deterministic."
@@ -78,7 +78,7 @@ func test_the_claim_rock_and_targets_are_voxel_and_fill_their_click_boxes() -> S
 	var mesh: Mesh = (rock as MeshInstance3D).mesh
 	if mesh is BoxMesh:
 		result = "The claim rock is still a box."
-	elif _off(mesh.get_aabb(), BeltClaim.ROCK_SIZE) > 0.6:
+	elif _off(mesh.get_aabb(), BeltClaim.ROCK_SIZE) > 0.01:
 		result = "The claim rock does not fill ROCK_SIZE."
 	elif mesh.get_aabb() != (rock2 as MeshInstance3D).mesh.get_aabb():
 		result = "The claim rock is not deterministic."
@@ -86,8 +86,8 @@ func test_the_claim_rock_and_targets_are_voxel_and_fill_their_click_boxes() -> S
 	rock2.free()
 	if result != "":
 		return result
-	var size := Vector3(0.6, 0.4, 0.5)
 	for part: String in ["Grip", "Sample", "Hatch", "Drop", "Station", "Other"]:
+		var size := Vector3(0.65, 0.5, 0.65) if part == "Sample" else Vector3(0.85, 0.35, 0.85)
 		var model: MeshInstance3D = BeltClaim.target_model(part, size, BeltClaim.GRIP_COLOUR) as MeshInstance3D
 		var bare: bool = model.mesh is BoxMesh
 		var off: float = _off(model.mesh.get_aabb(), size)
@@ -111,6 +111,9 @@ func test_the_belt_hub_drifters_are_voxel_and_the_pad_box_is_gone() -> String:
 			result = "A belt drifter is still a box."
 	if result == "" and hub.find_child("DockPad", true, false) != null:
 		result = "The grey DockPad box is still there."
+	var dressing: Node = hub.find_child("DeckDressing", true, false)
+	if result == "" and dressing != null and not dressing.find_children("*", "StaticBody3D", true, false).is_empty():
+		result = "The ground dressing added collision."
 	if result == "" and hub.find_children("*", "StaticBody3D", true, false).is_empty():
 		result = "The belt hub lost its collision."
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hub)
