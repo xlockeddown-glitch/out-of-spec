@@ -79,12 +79,11 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	parent.add_child(block, true)
 	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 71 + salt)
 	var yaw: float = 0.0 if grid_aligned else float(h % 90)
-	block.add_child(TunnelLook.part(
-		TunnelLook.box(size),
-		Vector3(0.0, size.y * 0.5, 0.0),
-		rock_mat(BLOCK_TONES[h % BLOCK_TONES.size()]),
-		Vector3(0.0, yaw, 0.0)
-	))
+	var main: Node3D = VoxelRock.rock(size, _block_tones(h), h)
+	main.name = "BlockRock"
+	main.position = Vector3(0.0, size.y * 0.5, 0.0)
+	main.rotation_degrees = Vector3(0.0, yaw, 0.0)
+	block.add_child(main)
 	if not grid_aligned:
 		var body := StaticBody3D.new()
 		body.name = "BlockBody"
@@ -102,13 +101,20 @@ static func add_breakdown_block(parent: Node3D, at: Vector3, size: Vector3, salt
 	var lean_at := Vector3(size.x * 0.45, lean.y * 0.5, size.z * 0.3)
 	if grid_aligned:
 		lean_at = Vector3(size.x * 0.1, size.y - lean.y * 0.4, size.z * 0.1)
-	block.add_child(TunnelLook.part(
-		TunnelLook.box(lean),
-		lean_at,
-		rock_mat(BLOCK_TONES[(h / 3) % BLOCK_TONES.size()]),
-		Vector3(float((h / 7) % 14), float((h / 5) % 90), float((h / 11) % 12))
-	))
+	var slab: Node3D = VoxelRock.rock(lean, _block_tones(h / 3), h / 3 + 1)
+	slab.name = "LeanRock"
+	slab.position = lean_at
+	slab.rotation_degrees = Vector3(float((h / 7) % 14), float((h / 5) % 90), float((h / 11) % 12))
+	block.add_child(slab)
 	return block
+
+
+## The block's strata: its own tone first, then the other two, so layers and speckle stay in the cave's palette.
+static func _block_tones(h: int) -> Array[Color]:
+	var out: Array[Color] = []
+	for i: int in BLOCK_TONES.size():
+		out.append(BLOCK_TONES[(h + i) % BLOCK_TONES.size()])
+	return out
 
 
 ## A small beacon a player left on the floor at `at`: a dark post with an ember-lit cap and a pale

@@ -124,7 +124,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `zone_basalt_pillar_stub.glb` | Broken basalt column stub | 1.6 × 1.6 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_aquifer_mineral_crust.glb` | Aquifer mineral crust on a rock lip | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_moon_regolith_boulder.glb` | Phobos / Deimos regolith boulder | 1.6 × 1.2 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
-| `zone_belt_ore_chunk.glb` | Belt ore chunk | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Not placed: needs a ceiling height (stalactite) / belt wired into ZoneScatter (belt chunk). |
+| `zone_belt_ore_chunk.glb` | Belt ore chunk | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed: one on each belt claim hold's rock (`BeltClaim._add_ore_chunk`, slice 291). |
 | `zone_phobos_grooved_rock.glb` | Phobos grooved rock | 1.6 × 1.0 × 1.2 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_valles_layered_slab.glb` | Valles layered sedimentary slab | 1.6 × 1.2 × 1.2 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_olympus_lava_bomb.glb` | Olympus lava bomb | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
