@@ -184,7 +184,7 @@ func test_the_paint_fades_over_a_metre_and_digging_keeps_it() -> String:
 
 
 ## The shader multiplies a vertex colour by this base, so it is what the eye sees.
-const SHADER_BASE := Color(0.42, 0.5, 0.3)
+const SHADER_BASE := TerrainGround.GROUND_BASE
 const MIN_SEPARATION: float = 0.06
 
 

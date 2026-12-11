@@ -10,10 +10,13 @@ const HIGH_TINT := Color(1.0, 0.82, 0.6)
 const LOW_TINT := Color(0.7, 0.8, 0.8)
 const HIGH_M: float = 6.0
 const LOW_M: float = -1.0
-## How far the real ground leans toward its biome's ground_tint, 0 (none) to 1 (all)
-## [PLACEHOLDER]. It multiplies the height tint, so hills still read and a white
-## ground_tint (the farm) changes nothing.
-const BIOME_STRENGTH: float = 0.5
+## What the ground shader multiplies every vertex colour by (assets/shaders/ground.gdshader
+## `base`): a plain grey that keeps the lit ground from washing out, so each biome's
+## ground_tint is its colour as seen (sRGB) at this brightness [PLACEHOLDER].
+const GROUND_BASE := Color(0.6, 0.6, 0.6)
+## How far the real ground goes toward its biome's ground_tint, 0 (none) to 1 (all)
+## [PLACEHOLDER]. It multiplies the height tint, so hills still read.
+const BIOME_STRENGTH: float = 1.0
 ## The biome colour is looked up every BIOME_STEP_M metres and averaged over the
 ## neighbouring BIOME_BLUR cells each way, then smoothed between, so a biome edge
 ## fades over about 2 * (BIOME_BLUR + 1) * BIOME_STEP_M metres [PLACEHOLDER].
@@ -21,10 +24,10 @@ const BIOME_STEP_M: int = 4
 const BIOME_BLUR: int = 1
 ## A road's paint (BiomeData road lines): the tint leans this far toward ROAD_TINT
 ## inside the strip, 0 to 1, fading over BiomeData.ROAD_EDGE_M [PLACEHOLDER]. A
-## vertex colour is 8 bits, 0 to 1, and multiplies the ground's dark base, so the
-## road can not be brighter than white: it is a pale dusty sand, paler than the
-## Badlands' orange-brown and the other grounds [PLACEHOLDER].
-const ROAD_TINT := Color(1.0, 0.95, 0.86)
+## vertex colour is 8 bits, 0 to 1, so the road is a pale dusty sand (#dcc59a as
+## seen), paler than the Badlands' rust and the Basalt, Landing and Lab grounds
+## [PLACEHOLDER].
+const ROAD_TINT := Color(0.716, 0.559, 0.323)
 const ROAD_STRENGTH: float = 1.0
 
 @export var material: Material
@@ -269,7 +272,7 @@ func _biome_lean() -> PackedColorArray:
 		for i: int in n:
 			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
 			if not by_id.has(id):
-				by_id[id] = Color.WHITE.lerp(BiomeData.ground_tint(id), BIOME_STRENGTH)
+				by_id[id] = ground_colour(id)
 			coarse[j * n + i] = by_id[id]
 	var soft := PackedColorArray()
 	soft.resize(n * n)
@@ -296,6 +299,12 @@ func _biome_lean() -> PackedColorArray:
 			var bottom: Color = soft[(j0 + 1) * n + i0].lerp(soft[(j0 + 1) * n + i0 + 1], tx)
 			lean[_index(x, z)] = top.lerp(bottom, tz)
 	return lean
+
+
+## The colour the vertex carries on level ground in biome `id`: its ground_tint (an
+## sRGB colour as seen) in the shader's linear terms, led by BIOME_STRENGTH from white.
+static func ground_colour(id: StringName) -> Color:
+	return Color.WHITE.lerp(BiomeData.ground_tint(id).srgb_to_linear(), BIOME_STRENGTH)
 
 
 func _tint(natural_m: float) -> Color:
