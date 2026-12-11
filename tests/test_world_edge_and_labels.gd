@@ -35,11 +35,38 @@ func test_apron_covers_every_view_from_the_edge() -> String:
 		spots.append(Vector2(-edge, t * edge))
 	for aspect: float in [16.0 / 9.0, 21.0 / 9.0, 32.0 / 9.0]:
 		for spot: Vector2 in spots:
-			for y: float in [-1.0, 0.0, 6.0]:
-				for hit: Vector2 in _footprint(Vector3(spot.x, y, spot.y), y, aspect):
+			# The rover may stand on a hill (focus up to 6 m) while the ground it looks at
+			# past the edge is the apron, down to 3 m under the edge height.
+			for plane: float in [-3.0, 0.0]:
+				for hit: Vector2 in _footprint(Vector3(spot.x, 6.0, spot.y), plane, aspect):
 					if absf(hit.x) > reach or absf(hit.y) > reach:
 						return "View from %s at aspect %.2f reaches %s past the apron" % [spot, aspect, hit]
 	return ""
+
+
+func test_apron_mesh_is_built_faces_up_and_has_no_collision() -> String:
+	var ground := TerrainGround.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ground)
+	var problem: String = ""
+	var apron := ground.get_node_or_null("Apron") as MeshInstance3D
+	if apron == null:
+		problem = "The ground built no apron"
+	else:
+		var box: AABB = apron.mesh.get_aabb()
+		var reach: float = float(Terrain.HALF_M) + TerrainGround.apron_reach_m()
+		if box.position.x > -reach + 0.5 or box.end.x < reach - 0.5 or box.position.z > -reach + 0.5 or box.end.z < reach - 0.5:
+			problem = "Apron does not reach out to %s: %s" % [reach, box]
+		var arrays: Array = apron.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for t: int in range(0, verts.size(), 3):
+			if (verts[t + 1] - verts[t]).cross(verts[t + 2] - verts[t]).y > 0.0001:
+				problem = "An apron triangle faces down"
+				break
+		for child: Node in apron.get_children():
+			if child is CollisionObject3D:
+				problem = "The apron has collision"
+	ground.free()
+	return problem
 
 
 func test_apron_ring_is_closed_and_faces_outward() -> String:

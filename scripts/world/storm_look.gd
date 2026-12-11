@@ -110,10 +110,12 @@ func _ready() -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.vertex_color_use_as_albedo = true
-	var speck := QuadMesh.new()
-	speck.size = STREAK_SIZE
+	# A thin box, long axis up: align_y turns that axis along each speck's velocity (the
+	# wind). A billboard would throw that turn away, so none is used.
+	var speck := BoxMesh.new()
+	speck.size = Vector3(STREAK_SIZE.x, STREAK_SIZE.y, STREAK_SIZE.x)
 	speck.material = material
 	var fade := Gradient.new()
 	fade.set_color(0, Color(0.80, 0.60, 0.32, 0.0))

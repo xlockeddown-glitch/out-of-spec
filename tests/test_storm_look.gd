@@ -61,7 +61,10 @@ func test_haze_starts_at_focus_and_streaks_follow_wind() -> String:
 	var rig: Dictionary = _rig()
 	var dust := (rig.look as StormLook).get_node("Dust") as CPUParticles3D
 	var problem: String = ""
-	if not dust.particle_flag_align_y or dust.direction.normalized().dot(StormLook.WIND_DIRECTION.normalized()) < 0.99:
+	var speck_material := (dust.mesh as PrimitiveMesh).material as BaseMaterial3D
+	if speck_material.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
+		problem = "A billboard would turn the streaks upright, off the wind"
+	elif not dust.particle_flag_align_y or dust.direction.normalized().dot(StormLook.WIND_DIRECTION.normalized()) < 0.99:
 		problem = "Dust did not streak along the wind"
 	elif StormLook.STREAK_SIZE.y < StormLook.STREAK_SIZE.x * 8.0 or StormLook.DUST_COUNT < 60:
 		problem = "Dust was not long and plentiful enough to read as streaks"
@@ -150,7 +153,7 @@ func _check_restored(rig: Dictionary, top: Color, horizon: Color, ground: Color,
 	var sky: ProceduralSkyMaterial = rig.sky
 	if env.fog_enabled or not is_equal_approx(env.fog_density, 0.07) or not is_equal_approx(env.fog_sky_affect, 0.3) or env.fog_light_color != fog_color or not is_equal_approx(env.fog_light_energy, 0.6):
 		return "Fog values were not restored exactly (en %s dens %s sky %s col %s e %s)" % [env.fog_enabled, env.fog_density, env.fog_sky_affect, env.fog_light_color, env.fog_light_energy]
-	if env.fog_mode != Environment.FOG_MODE_EXPONENTIAL or not is_equal_approx(env.fog_depth_begin, 10.0) or not is_equal_approx(env.fog_depth_end, 100.0) or not is_equal_approx(env.fog_depth_curve, 1.0) or env.adjustment_enabled or not is_equal_approx(env.adjustment_saturation, 1.0):
+	if env.fog_mode != Environment.FOG_MODE_EXPONENTIAL or not is_equal_approx(env.fog_depth_begin, 12.0) or not is_equal_approx(env.fog_depth_end, 90.0) or not is_equal_approx(env.fog_depth_curve, 1.7) or not env.adjustment_enabled or not is_equal_approx(env.adjustment_saturation, 1.4):
 		return "Fog depth not restored (mode %s b %s e %s c %s adj %s sat %s)" % [env.fog_mode, env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, env.adjustment_enabled, env.adjustment_saturation]
 	if sky.sky_top_color != top or sky.sky_horizon_color != horizon or sky.ground_horizon_color != ground or sky.ground_bottom_color != bottom:
 		return "Sky colours were not restored exactly"
@@ -198,11 +201,11 @@ func _rig() -> Dictionary:
 	env.fog_light_color = Color(0.2, 0.4, 0.9)
 	env.fog_sky_affect = 0.3
 	env.fog_light_energy = 0.6
-	env.fog_depth_begin = 10.0
-	env.fog_depth_end = 100.0
-	env.fog_depth_curve = 1.0
-	env.adjustment_enabled = false
-	env.adjustment_saturation = 1.0
+	env.fog_depth_begin = 12.0
+	env.fog_depth_end = 90.0
+	env.fog_depth_curve = 1.7
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.4
 	sky.ground_bottom_color = Color(0.1, 0.7, 0.2)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env

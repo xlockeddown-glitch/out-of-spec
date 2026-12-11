@@ -97,8 +97,7 @@ func _clear_labels_under() -> void:
 			if label_camera.is_position_behind(at):
 				continue
 			var px: Vector2 = label_origin + label_camera.unproject_position(at)
-			var lines: PackedStringArray = label.text.split("
-")
+			var lines: PackedStringArray = label.text.split("\n")
 			var width: float = 0.0
 			for line: String in lines:
 				width = maxf(width, line.length() * label.font_size * 0.6)
@@ -149,6 +148,10 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact") -
 	position = at
 	_clear_labels_under()
 	return true
+
+
+func _exit_tree() -> void:
+	clear()
 
 
 func clear() -> void:
