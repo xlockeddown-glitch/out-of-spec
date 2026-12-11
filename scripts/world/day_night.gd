@@ -14,7 +14,7 @@ const COLOR_MOON := Color(0.55, 0.65, 1.0)
 @export var day_energy: float = 1.0
 ## [PLACEHOLDER] The darkest ambient (a clear night): raised from 0.25 so plot lines can
 ## just be seen by moonlight. A storm never goes below it (StormLook).
-const MOON_FLOOR: float = 0.33
+const MOON_FLOOR: float = 0.40
 @export var night_energy: float = 0.16
 @export var min_ambient: float = MOON_FLOOR
 

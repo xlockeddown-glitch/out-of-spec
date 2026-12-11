@@ -94,6 +94,17 @@ func test_live_lights_follow_clock_weather_and_sleep() -> String:
 					problem = "Surface beam casts shadows."
 		if spots != 2:
 			problem = "Expected two beams, got %d." % spots
+		var glows: int = 0
+		for child: Node in loaded.get_children():
+			if child is OmniLight3D:
+				glows += 1
+				if (child as OmniLight3D).shadow_enabled:
+					problem = "Surface glow casts shadows."
+				var om := child as OmniLight3D
+				if not is_equal_approx(om.light_energy, RoverLights.GLOW_ENERGY) or not is_equal_approx(om.omni_range, RoverLights.GLOW_RANGE_M):
+					problem = "Surface glow values changed."
+		if glows != 1:
+			problem = "Expected one glow, got %d." % glows
 		_free(loaded)
 		return problem)
 
@@ -158,6 +169,9 @@ func test_tunnel_scenes_keep_their_lights_as_before() -> String:
 					problem = "Tunnel beam setup changed."
 		if beams != 2:
 			problem = "Tunnel lights have %d beams." % beams
+		for child: Node in lights.get_children():
+			if child is OmniLight3D:
+				problem = "Tunnel lights grew a glow."
 		if lights.visible != switch_on:
 			problem = "Tunnel lights ignore the switch (switch %s, visible %s)." % [switch_on, lights.visible]
 		lights.depth_dim_multiplier = 0.5
