@@ -38,6 +38,8 @@ const HUB_LIFT_CELL := Vector2i(11, 16)
 const LIFT_CELL := Vector2i(9, 16)
 ## The cell of the way up (the exit pad of the tunnels scene).
 const UP_CELL := Vector2i(11, 20)
+## Cells round a lift, way down or landing pad that finds avoid when another cell is free [PLACEHOLDER].
+const FIND_RING: int = 2
 ## How near the rover must be to the way down or a find [PLACEHOLDER]. A cell is
 ## 3 m wide.
 const REACH_M: float = 4.0
@@ -658,6 +660,32 @@ static func _kept_clear(depth: int) -> Array[Vector2i]:
 		out.append(LIFT_CELL)
 		out.append(LIFT_CELL + Vector2i(0, 1))
 	return out
+
+
+## Slice 286: cells within `radius` of a depth's lift, way down, landing pad and way up.
+static func ring_cells(depth: int, radius: int) -> Dictionary[Vector2i, bool]:
+	var anchors: Array[Vector2i] = [START_CELL, UP_CELL]
+	anchors.append_array(_kept_clear(depth))
+	var out: Dictionary[Vector2i, bool] = {}
+	for anchor: Vector2i in anchors:
+		for dy: int in range(-radius, radius + 1):
+			for dx: int in range(-radius, radius + 1):
+				out[anchor + Vector2i(dx, dy)] = true
+	return out
+
+
+## `free` without the cells inside the ring, or `free` itself when that would leave none, so a
+## find keeps its place and the count never drops (slice 286).
+static func outer_ring(free: Array[Vector2i], depth: int) -> Array[Vector2i]:
+	# Depth 1's layout is pinned (its finds are what they always were).
+	if depth <= 1:
+		return free
+	var ring: Dictionary[Vector2i, bool] = ring_cells(depth, FIND_RING)
+	var outside: Array[Vector2i] = []
+	for cell: Vector2i in free:
+		if not ring.has(cell):
+			outside.append(cell)
+	return outside if not outside.is_empty() else free
 
 
 ## Why a player in `place` at `depth` can't take `find_id` from `finds` (today's),

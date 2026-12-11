@@ -356,6 +356,7 @@ static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], poo
 					free.append(option)
 			if free.is_empty():
 				break
+			free = ZoneDepth.outer_ring(free, depth)
 			var index: int = finds.size()
 			var cell: Vector2i = free[ZoneDepth.draw(base, 100 + index, free.size())]
 			used.append(cell)
