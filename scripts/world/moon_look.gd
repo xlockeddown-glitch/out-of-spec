@@ -17,6 +17,9 @@ const PHOBOS_HULL := Color(0.76, 0.78, 0.81)
 const PHOBOS_WING := Color(0.56, 0.59, 0.64)
 const PHOBOS_STATION := Color(0.48, 0.51, 0.56)
 const PHOBOS_STATION_TRIM := Color(0.32, 0.35, 0.40)
+## Phobos station deck bulkheads: blue-grey face and a warm top edge, as Deimos deep stores has [PLACEHOLDER].
+const PHOBOS_DECK_WALL := Color(0.27, 0.30, 0.36)
+const PHOBOS_DECK_EDGE := Color(0.95, 0.64, 0.34)
 const PHOBOS_MARS: Color = ScopeTheme.TERRA
 
 ## Deimos palette: smoother, paler, dustier, quieter [PLACEHOLDER].

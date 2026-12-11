@@ -206,7 +206,10 @@ func _draw_pool(pool: Dictionary, pool_id: String) -> void:
 		trim.add_child(glow)
 	else:
 		var text: String = "%s %s" % [pool_id.to_upper(), "DRAINED" if drained else ("WADE" if shallow else "DEEP")]
-		_water.add_child(TunnelLook.label(text, Vector3(centre.x, 1.3, centre.y), AquiferLook.LABEL_TEAL))
+		var pool_label: Label3D = TunnelLook.label(text, Vector3(centre.x, 1.3, centre.y), AquiferLook.POOL_LABEL)
+		pool_label.outline_size = 12
+		pool_label.outline_modulate = AquiferLook.POOL_LABEL_OUTLINE
+		_water.add_child(pool_label)
 
 
 ## Permanent basin water shares the deep pool tint and sits above the seal sheet.

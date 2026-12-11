@@ -110,6 +110,7 @@ func _process(delta: float) -> void:
 		dusty = true
 		if _seen_trip:
 			_notify_enter_deep()
+	_update_station_labels()
 	var in_wing: bool = LarderWing.contains_position(walker.position)
 	if in_wing and not _was_in_wing:
 		var warning: String = LarderWing.level_warning(GameState.lab_level(), GameState.lab_gate_level(GameState.QUEST_LARDER))
@@ -196,8 +197,8 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = MoonLook.TUNNEL_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = MoonLook.TUNNEL_AMBIENT
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = MoonLook.DEIMOS_AMBIENT
+	env.ambient_light_energy = AMBIENT_ENERGY
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
@@ -218,6 +219,7 @@ func _build_deck(day: int) -> void:
 	if _deck_root != null and is_instance_valid(_deck_root):
 		_deck_root.get_parent().remove_child(_deck_root)
 		_deck_root.free()
+	_station_labels.clear()
 	find_clicks.clear()
 	find_nodes.clear()
 	find_ids.clear()
@@ -244,8 +246,8 @@ func _build_deck(day: int) -> void:
 	_deck_root.add_child(floor_body)
 
 	var floor_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_GRATE)
-	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.TUNNEL_WALL)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION_TRIM)
+	var wall_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_DECK_WALL)
+	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_DECK_EDGE)
 	var cell_m: float = PhobosDepth.CELL_M
 	var wall_h: float = PhobosDepth.WALL_HEIGHT_M
 
@@ -362,7 +364,7 @@ func _build_wipe_stop(at: Vector3) -> Clickable:
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.2, 1.1, 0.8)), Vector3(0.0, 0.55, 0.0), base_mat))
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.26, 0.10, 0.86)), Vector3(0.0, 1.12, 0.0), trim_mat))
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.35, 0.08)), Vector3(0.0, 0.85, 0.42), glow_mat))
-	root.add_child(TunnelLook.label("WIPE STOP", Vector3(0.0, 1.65, 0.0), MoonLook.SCREEN_GLOW))
+	root.add_child(_register_station_label(TunnelLook.label("WIPE STOP", Vector3(0.0, 1.65, 0.0), MoonLook.SCREEN_GLOW)))
 
 	var click := Clickable.new()
 	click.name = "WipeStop"
@@ -425,6 +427,38 @@ func _build_finds(day: int) -> void:
 	_show_finds()
 
 
+## Station labels show only when the walker is within LABEL_SHOW_M [PLACEHOLDER]. The way up and
+## way down labels are never in this list, so they always show.
+const LABEL_SHOW_M: float = 6.0
+const AMBIENT_ENERGY: float = 0.80
+var _station_labels: Array[Label3D] = []
+
+
+static func label_near(label_at: Vector3, walker_at: Vector3) -> bool:
+	return Vector2(label_at.x - walker_at.x, label_at.z - walker_at.z).length() <= LABEL_SHOW_M
+
+
+func _station_label(text: String, at: Vector3) -> void:
+	_deck_root.add_child(_register_station_label(TunnelLook.label(text, at, MoonLook.SCREEN_GLOW)))
+
+
+func _register_station_label(label: Label3D) -> Label3D:
+	label.visible = false
+	_station_labels.append(label)
+	return label
+
+
+func _update_station_labels() -> void:
+	if walker == null:
+		return
+	for i: int in range(_station_labels.size() - 1, -1, -1):
+		var label: Label3D = _station_labels[i]
+		if not is_instance_valid(label):
+			_station_labels.remove_at(i)
+		else:
+			label.visible = label_near(label.global_position, walker.position)
+
+
 func _build_larder() -> void:
 	var trim: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION_TRIM)
 	var steel: Material = TunnelLook.flat_mat(MoonLook.STEEL)
@@ -440,7 +474,7 @@ func _build_larder() -> void:
 	var header_size := Vector3(0.65, 0.24, PhobosDepth.CELL_M)
 	var header_at: Vector3 = door_at + Vector3.UP * (door_size.y - header_size.y * 0.5)
 	_deck_root.add_child(TunnelLook.part(TunnelLook.box(header_size), header_at, trim))
-	_deck_root.add_child(TunnelLook.label(LarderWing.TITLE, door_at + Vector3(0.0, 3.8, 0.0), MoonLook.SCREEN_GLOW))
+	_station_label(LarderWing.TITLE, door_at + Vector3(0.0, 3.8, 0.0))
 	_larder_door_click = _larder_click("LarderBulkheadClick", door_center, door_size, _on_larder_bulkhead.bind(door_at))
 
 	var dock: Vector3 = PhobosDepth.cell_to_world(LarderWing.DOCK)
@@ -469,7 +503,7 @@ func _build_larder_control(id: String, cell: Vector2i, command: Callable, needs_
 	if id != "dock":
 		_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.25, 1.1, 1.0)), at + Vector3.UP * 0.55,
 			TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)))
-	_deck_root.add_child(TunnelLook.label(LarderWing.LABELS[id], at + Vector3.UP * 1.45, MoonLook.SCREEN_GLOW))
+	_station_label(LarderWing.LABELS[id], at + Vector3.UP * 1.45)
 	return _larder_click("Larder_" + id, at + Vector3.UP * 0.6, Vector3(1.8, 1.2, 1.6),
 		_on_larder_control.bind(at, command, needs_wing))
 
