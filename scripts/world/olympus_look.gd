@@ -18,7 +18,9 @@ const ROCK_ROUGHNESS: float = 0.95
 ## The shaft's height and radius, in metres: a hole in a roof high above the hall.
 const SHAFT_HEIGHT_M: float = 16.0
 const SHAFT_RADIUS_M: float = 2.6
-const SHAFT_ALPHA: float = 0.16
+const SHAFT_ALPHA: float = 0.06
+## The pool of light on the floor (kept faint so a find lying in it still reads).
+const POOL_ALPHA: float = 0.22
 const SHAFT_LIGHT_ENERGY: float = 3.0
 const SHAFT_LIGHT_RANGE_M: float = 22.0
 
@@ -50,15 +52,20 @@ static func add_skylight(parent: Node3D, at: Vector3) -> Node3D:
 	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Slice 297: the beam never writes depth, so it cannot hide a find or its label behind it.
+	beam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	beam_mat.render_priority = -1
 	shaft.add_child(TunnelLook.part(
 		TunnelLook.cylinder(SHAFT_RADIUS_M, SHAFT_HEIGHT_M),
 		Vector3(0.0, SHAFT_HEIGHT_M * 0.5, 0.0),
 		beam_mat
 	))
 	var pool_mat := StandardMaterial3D.new()
-	pool_mat.albedo_color = Color(SKY_LIGHT, 0.5)
+	pool_mat.albedo_color = Color(SKY_LIGHT, POOL_ALPHA)
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	pool_mat.render_priority = -1
 	shaft.add_child(TunnelLook.part(TunnelLook.cylinder(SHAFT_RADIUS_M * 0.9, 0.04), Vector3(0.0, 0.03, 0.0), pool_mat))
 	var light := OmniLight3D.new()
 	light.name = "SkylightLamp"

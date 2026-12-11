@@ -27,6 +27,16 @@ const DEIMOS_SPOTS: Dictionary[String, Vector3] = {
 ## The crater pits: (x, z, radius). The trail walks round them.
 const DEIMOS_CRATERS: Array[Vector3] = [Vector3(18.0, 14.0, 3.4), Vector3(-24.0, -18.0, 3.8)]
 
+## The tan dust drifts: (x, z, radius). Display only. Each sits on its own height (DUST_BASE_M plus
+## DUST_STEP_M a disc), so no two flat tops meet, and the craters sit above them all [PLACEHOLDER].
+## They stand out at the rim, clear of every site, the pad, the craters and the walked trail.
+const DEIMOS_DUST: Array[Vector3] = [Vector3(-14.0, -24.0, 5.0), Vector3(27.0, 2.0, 5.0), Vector3(-27.0, 18.0, 5.0), Vector3(2.0, -28.0, 5.0), Vector3(25.0, -20.0, 5.0)]
+const DUST_BASE_M: float = 0.05
+const DUST_STEP_M: float = 0.006
+## The craters' lift over the deck: above every dust top, and a step apart.
+const CRATER_LIFT_M: float = 0.05
+const CRATER_STEP_M: float = 0.004
+
 const VERB_OPEN: String = "Open" # [PLACEHOLDER]
 const CACHE_OPENED_TEXT: String = "The crate is open. Something warm inside."
 ## Hatch down to Deimos depth 1 ("Deep stores"), clear of the camp, cache, pod, and shuttle pad [PLACEHOLDER].
@@ -99,12 +109,12 @@ func _build_world() -> void:
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
 	add_child(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK))
-	var dust_spots: Array[Vector3] = [Vector3(-12.0, 0.0, -14.0), Vector3(14.0, 0.0, 10.0), Vector3(-20.0, 0.0, 16.0), Vector3(2.0, 0.0, -24.0), Vector3(22.0, 0.0, -18.0)]
-	for i: int in dust_spots.size():
-		var dust: Vector3 = dust_spots[i]
-		add_child(_drum("Dust", Vector3(dust.x, 0.03, dust.z), 5.0, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14))
+	for i: int in DEIMOS_DUST.size():
+		var dust: Vector3 = DEIMOS_DUST[i]
+		var top: float = DUST_BASE_M + DUST_STEP_M * float(i)
+		add_child(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14))
 	for i: int in DEIMOS_CRATERS.size():
-		MoonLook.add_crater(self, Vector3(DEIMOS_CRATERS[i].x, 0.0, DEIMOS_CRATERS[i].y), DEIMOS_CRATERS[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i)
+		MoonLook.add_crater(self, Vector3(DEIMOS_CRATERS[i].x, 0.0, DEIMOS_CRATERS[i].y), DEIMOS_CRATERS[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
 	# A hex lander pad where the shuttle sits, with amber markings and approach beacons.
 	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true)
