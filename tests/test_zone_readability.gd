@@ -5,13 +5,37 @@ extends RefCounted
 
 
 static func _lum(c: Color) -> float:
-	return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+	var lin: Color = c.srgb_to_linear()
+	return 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
 
 
 static func _ratio(a: Color, b: Color) -> float:
 	var hi: float = maxf(_lum(a), _lum(b)) + 0.05
 	var lo: float = minf(_lum(a), _lum(b)) + 0.05
 	return hi / lo
+
+
+func test_station_labels_follow_walker() -> String:
+	var deck := PhobosDeep.new()
+	deck.walker = PhobosWalker.new()
+	var near := Label3D.new()
+	near.position = Vector3(2.0, 1.0, 0.0)
+	var far := Label3D.new()
+	far.position = Vector3(40.0, 1.0, 0.0)
+	deck._register_station_label(near)
+	deck._register_station_label(far)
+	if near.visible or far.visible:
+		return "registered labels must start hidden"
+	deck._update_station_labels()
+	var ok: bool = near.visible and not far.visible
+	deck.walker.position = Vector3(40.0, 0.0, 0.0)
+	deck._update_station_labels()
+	ok = ok and far.visible and not near.visible
+	near.free()
+	far.free()
+	deck.walker.free()
+	deck.free()
+	return "" if ok else "labels did not follow the walker"
 
 
 func test_station_label_distance_rule() -> String:

@@ -456,7 +456,8 @@ func _update_station_labels() -> void:
 		if not is_instance_valid(label):
 			_station_labels.remove_at(i)
 		else:
-			label.visible = label_near(label.global_position, walker.position)
+			var at: Vector3 = label.global_position if label.is_inside_tree() else label.position
+			label.visible = label_near(at, walker.position)
 
 
 func _build_larder() -> void:
