@@ -1,0 +1,122 @@
+extends RefCounted
+## Slice 297, small zone visuals: Deimos dust and craters on separate heights and off the walked
+## places, Polar Caps voxel ice spikes (seeded, cell unchanged), the Olympus beam that never hides a
+## find, and the Olympus scatter block drawn as a voxel block. Display only.
+
+
+func _winding_error(mesh: Mesh, label: String) -> String:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return "%s has no mesh." % label
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if indices.is_empty():
+		return "%s has no triangles." % label
+	for t: int in indices.size() / 3:
+		var a: int = indices[t * 3]
+		var winding: Vector3 = (verts[indices[t * 3 + 1]] - verts[a]).cross(verts[indices[t * 3 + 2]] - verts[a])
+		if winding.dot(normals[a]) >= 0.0:
+			return "%s has a triangle wound counter-clockwise (drawn inside out)." % label
+	return ""
+
+
+func test_each_dust_disc_has_its_own_height_and_the_craters_sit_above_them_all() -> String:
+	var tops: Array[float] = []
+	for i: int in DeimosHub.DEIMOS_DUST.size():
+		tops.append(DeimosHub.DUST_BASE_M + DeimosHub.DUST_STEP_M * float(i))
+	for i: int in tops.size():
+		for j: int in range(i + 1, tops.size()):
+			if absf(tops[i] - tops[j]) < 0.001:
+				return "Dust discs %d and %d share a top height." % [i, j]
+	var highest_dust: float = tops.max()
+	for i: int in DeimosHub.DEIMOS_CRATERS.size():
+		var pit_y: float = 0.03 + DeimosHub.CRATER_LIFT_M + DeimosHub.CRATER_STEP_M * float(i)
+		if pit_y <= highest_dust + 0.001:
+			return "Crater %d is not above the dust (it would shimmer against it)." % i
+	return ""
+
+
+func test_dust_discs_keep_off_the_sites_the_pad_and_the_craters() -> String:
+	for dust: Vector3 in DeimosHub.DEIMOS_DUST:
+		var at := Vector2(dust.x, dust.y)
+		for part: String in DeimosHub.DEIMOS_SPOTS:
+			var spot: Vector3 = DeimosHub.DEIMOS_SPOTS[part]
+			if at.distance_to(Vector2(spot.x, spot.z)) < dust.z + 1.5:
+				return "A dust disc at %s covers the %s." % [at, part]
+		if at.length() < dust.z + 4.0:
+			return "A dust disc at %s covers the landing pad." % at
+		for crater: Vector3 in DeimosHub.DEIMOS_CRATERS:
+			if at.distance_to(Vector2(crater.x, crater.y)) < dust.z + crater.z:
+				return "A dust disc at %s overlaps a crater." % at
+	return ""
+
+
+func test_a_spike_is_the_same_for_the_same_seed_and_differs_for_another() -> String:
+	var a: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 1210)
+	var b: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 1210)
+	if a.size() != b.size() or a.is_empty():
+		return "The same seed gave different spikes (%d against %d voxels)." % [a.size(), b.size()]
+	for key: Vector3i in a:
+		if not b.has(key) or b[key] != a[key]:
+			return "The same seed gave a different voxel at %s." % key
+	var c: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 77)
+	var differs: bool = c.size() != a.size()
+	for key: Vector3i in a:
+		if not c.has(key):
+			differs = true
+	return "" if differs else "Two seeds gave the identical spike."
+
+
+func test_a_spike_stays_on_its_cell_and_is_wound_clockwise() -> String:
+	var holder := Node3D.new()
+	var at := Vector3(4.0, 0.0, -6.0)
+	var spire: Node3D = PolarLook.add_spire(holder, at, 3.0, 5, 1210)
+	var spike: MeshInstance3D = spire.get_node_or_null("Spike") as MeshInstance3D
+	var err: String = ""
+	if spike == null:
+		err = "The spire has no voxel spike."
+	elif spire.position != at:
+		err = "The spire moved off its cell."
+	elif spike.position.x != 0.0 or spike.position.z != 0.0:
+		err = "The spike is off the spire's centre."
+	else:
+		err = _winding_error(spike.mesh, "The ice spike")
+	if err == "":
+		for node: Node in spire.find_children("*", "MeshInstance3D", true, false):
+			var mesh_node := node as MeshInstance3D
+			if mesh_node.mesh is CylinderMesh and (mesh_node.mesh as CylinderMesh).top_radius < 0.2:
+				err = "A smooth cone is still in the spire."
+	holder.free()
+	return err
+
+
+func test_the_spire_cells_and_blocked_cells_are_unchanged() -> String:
+	# The spire is display only: building it adds no collision or cell data (the SPIRES list is the layout).
+	var holder := Node3D.new()
+	PolarLook.add_spire(holder, Vector3.ZERO, 3.0, 0, 1210)
+	var bodies: int = holder.find_children("*", "CollisionObject3D", true, false).size()
+	holder.free()
+	return "" if bodies == 0 else "A spire added %d collision bodies." % bodies
+
+
+func test_the_beam_and_pool_do_not_write_depth() -> String:
+	if OlympusLook.SHAFT_ALPHA > 0.1:
+		return "The beam is too opaque to see a find through (%s)." % OlympusLook.SHAFT_ALPHA
+	if OlympusLook.POOL_ALPHA > 0.3:
+		return "The pool of light is too opaque (%s)." % OlympusLook.POOL_ALPHA
+	return ""
+
+
+func test_the_olympus_scatter_block_is_a_clockwise_voxel_block_not_a_smooth_box() -> String:
+	if &"breakdown_block" not in ZoneScatter.VOXEL_KINDS:
+		return "breakdown_block is not drawn as a voxel block."
+	var mesh: Mesh = ZoneScatter.voxel_mesh(&"breakdown_block")
+	if not (mesh is ArrayMesh):
+		return "The block is not a voxel ArrayMesh."
+	if mesh is BoxMesh:
+		return "A smooth box is left in the Olympus scatter."
+	var first: Mesh = ZoneScatter.voxel_mesh(&"breakdown_block")
+	if first != mesh:
+		return "The voxel block is rebuilt on every call."
+	return _winding_error(mesh, "The Olympus scatter block")

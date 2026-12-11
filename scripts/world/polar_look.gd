@@ -54,18 +54,55 @@ const SPIRE_BASE_RADIUS_M := 0.7
 const SPIRE_FOOTPRINT_M := Vector2(SPIRE_BASE_RADIUS_M * 2.0 + 0.2, SPIRE_BASE_RADIUS_M * 2.0 + 0.2)
 
 
-## A tall ice spire: a pale cone on a wider base, a little light-blue at the tip. Visual only.
-static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0) -> Node3D:
+## Metres per voxel of a spike [PLACEHOLDER].
+const SPIKE_VOXEL_M: float = 0.15
+
+
+## The voxels of an ice spike `height` tall: a stack of rings that narrow toward the tip, a little
+## ragged at the rim, pale ice with the top few layers light blue. Only a function of the arguments
+## (`seed_value` comes from the world seed and the spire's place), never the global RNG.
+static func spike_voxels(height: float, base_radius: float, seed_value: int) -> Dictionary[Vector3i, Color]:
+	var voxels: Dictionary[Vector3i, Color] = {}
+	var layers: int = maxi(4, roundi(height / SPIKE_VOXEL_M))
+	var reach: int = ceili(base_radius / SPIKE_VOXEL_M) + 1
+	for y: int in layers:
+		var t: float = float(y) / float(layers)
+		var ring: float = base_radius * pow(1.0 - t, 1.25) + SPIKE_VOXEL_M * 0.4
+		for x: int in range(-reach, reach + 1):
+			for z: int in range(-reach, reach + 1):
+				var h: int = VoxelRock.hash_int(x, y, z, seed_value)
+				var d: float = Vector2(float(x), float(z)).length() * SPIKE_VOXEL_M
+				var wobble: float = (float(h % 5) - 2.0) * 0.03
+				if d > ring + wobble and not (x == 0 and z == 0):
+					continue
+				var tone: Color = ICE_WHITE.lerp(ICE_PALE_BLUE, 0.5 * t + float(h % 7) * 0.03)
+				if y >= layers - 3:
+					tone = ICE_PALE_BLUE.lerp(ICE_DEEP_BLUE, 0.25 + float(h % 4) * 0.1)
+				elif y < 2:
+					tone = SNOW_WHITE
+				voxels[Vector3i(x, y, z)] = tone
+	return voxels
+
+
+## A tall ice spire as a voxel spike: a stack of narrowing rings on a snow base, a little
+## light-blue at the tip. Its place (the cell) never moves; `world_seed` varies only its shape
+## (width, ragged rim, turn). Visual only.
+static func add_spire(parent: Node3D, at: Vector3, height: float, salt: int = 0, world_seed: int = 0) -> Node3D:
 	var spire := Node3D.new()
 	spire.name = "IceSpire"
 	spire.position = at
 	parent.add_child(spire)
-	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 67 + salt)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.05
-	cone.bottom_radius = 0.55 + float(h % 4) * 0.08
-	cone.height = height
-	spire.add_child(TunnelLook.part(cone, Vector3(0.0, height * 0.5, 0.0), ice_mat(ICE_WHITE, 0.9), Vector3(0.0, float(h % 90), 0.0)))
+	var h: int = hash_int(roundi(at.x * 2.0), roundi(at.z * 2.0), 67 + salt + world_seed * 31)
+	var base_radius: float = 0.45 + float(h % 5) * 0.05
+	var mesh: ArrayMesh = VoxelRock.mesh_from(spike_voxels(height, base_radius, h), Vector3.ONE * SPIKE_VOXEL_M)
+	mesh.surface_set_material(0, VoxelRock.material())
+	var spike := MeshInstance3D.new()
+	spike.name = "Spike"
+	spike.mesh = mesh
+	# mesh_from centres the box on the origin: lift it onto the floor (its x/z centre stays on the cell).
+	spike.position = Vector3(0.0, mesh.get_aabb().size.y * 0.5, 0.0)
+	spike.rotation_degrees = Vector3(0.0, float((h / 5) % 90), 0.0)
+	spire.add_child(spike)
 	spire.add_child(TunnelLook.part(TunnelLook.cylinder(SPIRE_BASE_RADIUS_M, 0.12), Vector3(0.0, 0.06, 0.0), ice_mat(SNOW_WHITE, 0.95, 0.5)))
 	return spire
 

@@ -193,12 +193,12 @@ static func add_mars(parent: Node3D, at: Vector3, radius: float, base_color: Col
 
 
 ## Shallow crater basin with a deterministic segmented voxel rim (visual only) [PLACEHOLDER].
-static func add_crater(parent: Node3D, at: Vector3, radius: float, floor_col: Color, rim_col: Color, salt: int) -> MeshInstance3D:
+static func add_crater(parent: Node3D, at: Vector3, radius: float, floor_col: Color, rim_col: Color, salt: int, lift: float = 0.0) -> MeshInstance3D:
 	var pit := MeshInstance3D.new()
 	pit.name = "Crater"
 	pit.mesh = drum_mesh(radius, 0.04, 14)
 	pit.material_override = TunnelLook.flat_mat(floor_col)
-	pit.position = Vector3(at.x, 0.03, at.z)
+	pit.position = Vector3(at.x, 0.03 + lift, at.z)
 	parent.add_child(pit)
 	var rim_mat: Material = TunnelLook.flat_mat(rim_col)
 	var segs: int = 8

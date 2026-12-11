@@ -70,7 +70,7 @@ func _build_hub_decor() -> void:
 	var grid: PackedStringArray = PolarDepth.hub_grid()
 	var salt: int = 0
 	for entry: Array in SPIRES:
-		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt)
+		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt, GameState.world_seed)
 		salt += 3
 	for entry: Array in LAYERS:
 		PolarLook.add_ice_layers(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], entry[2], salt)
@@ -85,7 +85,7 @@ func _build_depth_decor() -> void:
 	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
 	var salt: int = 40
 	for room: Rect2i in ZoneDepth.local_layout.get("rooms", []):
-		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, room.position), 2.6, salt)
+		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, room.position), 2.6, salt, GameState.world_seed)
 		salt += 3
 	PolarLook.add_snow_drift(_decor, TunnelRock.at_in(grid, DEPTH_DRIFT_CELL), 1.2)
 
