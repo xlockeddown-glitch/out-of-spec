@@ -174,7 +174,7 @@ func _ready() -> void:
 		row.book.pressed.connect(_on_book_haul.bind(place))
 		content.add_child(row.book)
 		_haul_rows[place] = row
-	_larder_export_button = PlanBoardUI._button("[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS))
+	_larder_export_button = PlanBoardUI._button(PlayerText.clean("[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS)))
 	_larder_export_button.name = "LarderExport"
 	_larder_export_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_larder_export_button.pressed.connect(_on_larder_export)

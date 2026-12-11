@@ -542,6 +542,10 @@ var credits: int = 0
 var phone_log: Array[String] = []
 ## Lines ever posted, so a guest knows which of the kept ones are new.
 var phone_count: int = 0
+## Last day the evening storm forecast / the storm-morning line was posted to the phone (-1 = never).
+## Saved, so neither repeats after a scene change or a load.
+var _storm_forecast_day: int = -1
+var _storm_dawn_day: int = -1
 ## One report per audit (see AuditEngine.evaluate).
 var audit_log: Array[Dictionary] = []
 ## instrument_id -> number of audits that fined it (repeat surcharge).
@@ -1058,7 +1062,7 @@ const SAVED_FIELDS: Array[String] = [
 	"optical_silk_spools", "relay_slotted", "slotted_spool_species", "_spool_species",
 	"cal_log", "_untraceable_since_cal", "certificate_log", "at_oirm", "oirm_trips",
 	"suspect_units", "clean_audit_streak", "tier1_unlocked", "_next_certificate_number",
-	"owned_standards", "credits", "phone_log", "audit_log", "offence_counts",
+	"owned_standards", "credits", "phone_log", "_storm_forecast_day", "_storm_dawn_day", "audit_log", "offence_counts",
 	"drop_pod_present", "_drop_pod_departure_at", "crystal_ore", "mined_fissures",
 	"has_wide_treads", "audit_grace_used", "_cal_index_at_last_audit", "_dispatch_deck",
 	"rover_transforms", "tilled_cells", "credibility", "_best_band", "contract_state",
@@ -2600,6 +2604,7 @@ func _set_seep(next: Dictionary[Vector2i, float], any_change: bool = false) -> v
 
 func _on_time_advanced(delta_days: float) -> void:
 	_hold_relay_lock()
+	_post_storm_forecast()
 	for id: Variant in sensors:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
@@ -4655,7 +4660,8 @@ func _note_holdover_lapses(day: int) -> void:
 
 # --- Phone, dispatches, audits ------------------------------------------------
 
-func post_phone(text: String) -> void:
+func post_phone(text_in: String) -> void:
+	var text: String = PlayerText.clean(text_in)
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -5292,6 +5298,7 @@ func _sitter_feed() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	_post_storm_dawn(day)
 	_in_transit.clear()
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
@@ -8199,8 +8206,29 @@ const STORM_RANGE_FACTOR: float = 0.7 # [PLACEHOLDER]
 
 
 ## 0.7 on a storm day, else 1.0.
-func storm_range_factor() -> float:
-	if Weather.storm_on(world_seed, GameClock.get_day_index()):
+## Evening phone line, once per day wherever the player is: a storm is due tomorrow. Every client
+## derives it from the synced seed and day, so no message is needed.
+func _post_storm_forecast() -> void:
+	var day: int = GameClock.get_day_index()
+	var line: String = StormForecast.announce_line(world_seed, day, GameClock.get_hour(), _storm_forecast_day)
+	if line.is_empty():
+		return
+	_storm_forecast_day = day
+	post_phone(line)
+
+
+## Storm-morning phone line with the real range drop, once per storm day. It also reaches a player
+## who slept before the evening forecast.
+func _post_storm_dawn(day: int) -> void:
+	if day == _storm_dawn_day or not Weather.storm_on(world_seed, day):
+		return
+	_storm_dawn_day = day
+	var drop: int = roundi((1.0 - storm_range_factor(day)) * 100.0)
+	post_phone("STORM TODAY: dust in the air. Rover range is down %s %%. Beacons are up." % SP811.integer(drop))
+
+
+func storm_range_factor(day: int = -1) -> float:
+	if Weather.storm_on(world_seed, GameClock.get_day_index() if day < 0 else day):
 		return STORM_RANGE_FACTOR
 	return 1.0
 
@@ -10644,6 +10672,16 @@ func job_bench_standard(job: Dictionary) -> String:
 	return ""
 
 
+## What the job asks for when no suitable standard is owned: its tier and discipline.
+func job_standard_needed_text(job: Dictionary) -> String:
+	var tier: int = int(job.get("min_tier", 0))
+	var discipline: String = str(job.get("discipline", "")).replace("_", " ")
+	var kind: String = ("%s standard" % discipline) if discipline != "" else "standard"
+	if tier > 0:
+		return "You need a tier %s %s for this job." % [SP811.integer(tier), kind]
+	return "You need a %s for this job." % kind
+
+
 ## Why `job` can't be done at the bench now, or "".
 func job_bench_problem(job: Dictionary, player_id: String = "") -> String:
 	if job_bench_standard(job) != "":
@@ -10653,7 +10691,7 @@ func job_bench_problem(job: Dictionary, player_id: String = "") -> String:
 		return ""
 	var owned: Array[String] = job_standards(job)
 	if owned.is_empty():
-		return "You no longer own a standard for this job."
+		return job_standard_needed_text(job)
 	return "The %s is at OIRM until day %s." % [instrument_name(owned[0], true), SP811.integer(int(at_oirm[owned[0]]))]
 
 

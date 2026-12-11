@@ -736,7 +736,7 @@ func _draw_log() -> void:
 
 
 func push_log(line: String) -> void:
-	_log_lines.append(line)
+	_log_lines.append(PlayerText.clean(line))
 	while _log_lines.size() > MAX_LOG_LINES:
 		_log_lines.remove_at(0)
 	_draw_log()

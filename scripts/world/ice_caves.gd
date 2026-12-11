@@ -36,7 +36,7 @@ func _build_zone() -> void:
 	_rover.get_parent().add_child(_decor)
 	_build_ice_hazards()
 	if _below:
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today(), IceDepth.NAMES)
 		if IceDepth.has_way_down(_built_depth):
 			_depth_props.build_hatch(_built_depth)
 		_build_depth_decor()

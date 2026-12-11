@@ -210,7 +210,7 @@ func _check_progress_and_payout(gs: GameStateScript) -> String:
 		return "Expected +%d CR, got +%d." % [REWARD_CR, gs.credits - cr_before]
 	if not gs.quest_points.is_empty():
 		return "Lab quest must pay no quest points."
-	if not _has_line(gs, "QUEST DONE: The Second Contract.") or not _has_line(gs, "OIRM: [PLACEHOLDER] Eight traceable"):
+	if not _has_line(gs, "QUEST DONE: The Second Contract.") or not _has_line(gs, "OIRM: Eight traceable"):
 		return "Completion must post QUEST DONE and OIRM done line: %s" % [gs.phone_log]
 	# Extra calibrations and another morning update must pay nothing more.
 	var xp_after: int = gs.lab_xp

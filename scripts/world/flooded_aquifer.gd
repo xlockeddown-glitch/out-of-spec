@@ -64,7 +64,7 @@ func _build_zone() -> void:
 	_decor.name = "AquiferDecor"
 	_rover.get_parent().add_child(_decor)
 	if _below:
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today(), AquiferDepth.NAMES)
 		for pool: Dictionary in ZoneDepth.local_layout.get("pools", []):
 			_draw_pool(pool, str(pool["id"]))
 		_draw_basins()
