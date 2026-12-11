@@ -120,9 +120,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	var slab_material := StandardMaterial3D.new()
-	slab_material.albedo_color = Color(0.82, 0.8, 0.74)
-	slab_material.roughness = 0.9
+	var slab_material: StandardMaterial3D = VoxelLook.pad_material(BiomeData.PAD_HALF_M)
 	var post_material := StandardMaterial3D.new()
 	post_material.albedo_color = Color(0.35, 0.27, 0.2)
 	var board_material := StandardMaterial3D.new()
