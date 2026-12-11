@@ -96,21 +96,19 @@ func test_lost_target_eases_out() -> String:
 
 
 func test_fade_does_not_depend_on_host_or_network() -> String:
-	# The fade only follows the camera's own target (a guest's rover), whatever an earlier target did.
-	var host_cam := IsoCamera.new()
+	# One camera per process: the fade follows that camera's own target (a guest's rover), whatever an earlier target did.
 	var camera := IsoCamera.new()
 	var host := Node3D.new()
 	var guest := Node3D.new()
 	var root := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
-	root.add_child(host_cam)
 	root.add_child(camera)
 	root.add_child(host)
 	root.add_child(guest)
 	host.position = Vector3(-9, 0, -9)
 	guest.position = Vector3(3, 0, 4)
-	host_cam.target = host
-	host_cam.update_fade(1.0)
+	camera.target = host
+	camera.update_fade(1.0)
 	camera.target = guest
 	camera.update_fade(1.0)
 	var fed: Vector3 = OccluderFade.last_target
@@ -160,4 +158,35 @@ func test_big_scatter_rocks_use_the_shared_material() -> String:
 			return "a rock mesh kept its plain material"
 	if materials.size() > 4:
 		return "materials should be shared, got %d" % materials.size()
+	return ""
+
+
+func test_conversion_leaves_special_materials_and_skips_emit_parts() -> String:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if OccluderFade.convert_material(glass) != glass:
+		return "transparent material should be left alone"
+	var culled := StandardMaterial3D.new()
+	culled.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if OccluderFade.convert_material(culled) != culled:
+		return "non-back-cull material should be left alone"
+	var plain := StandardMaterial3D.new()
+	var mesh := BoxMesh.new()
+	mesh.material = plain
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	body.mesh = mesh
+	var lamp := MeshInstance3D.new()
+	lamp.name = "emit_lamp"
+	lamp.mesh = mesh
+	root.add_child(body)
+	root.add_child(lamp)
+	OccluderFade.convert_tree(root)
+	var body_ok: bool = body.get_surface_override_material(0) is ShaderMaterial or body.mesh.surface_get_material(0) is ShaderMaterial
+	var lamp_untouched: bool = lamp.get_surface_override_material(0) == null and not (lamp.mesh.surface_get_material(0) is ShaderMaterial)
+	root.free()
+	if not body_ok:
+		return "plain part was not converted"
+	if not lamp_untouched:
+		return "emit_ part should be skipped"
 	return ""

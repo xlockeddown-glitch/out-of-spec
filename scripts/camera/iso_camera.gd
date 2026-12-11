@@ -29,7 +29,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if fade_occluders:
 		update_fade(delta)
-	if not is_instance_valid(target):
+	if not is_instance_valid(target) or not target.is_inside_tree():
 		return
 	var desired: Vector3 = _desired_position()
 	if follow_smoothing <= 0.0:
