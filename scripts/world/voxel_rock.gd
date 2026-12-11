@@ -27,6 +27,7 @@ static func material() -> StandardMaterial3D:
 	if _material == null:
 		_material = StandardMaterial3D.new()
 		_material.vertex_color_use_as_albedo = true
+		_material.vertex_color_is_srgb = true
 		_material.roughness = 0.95
 		_material.metallic = 0.0
 	return _material
@@ -167,12 +168,13 @@ static func mesh_from(voxels: Dictionary[Vector3i, Color], voxel: Vector3) -> Ar
 				verts.append((Vector3(cell) + corner) * voxel - centre)
 				normals.append(Vector3(dir))
 				colours.append(c)
+			# Godot's front faces are clockwise, so the quad (counter-clockwise from outside) is wound backwards.
 			indices.push_back(base)
+			indices.push_back(base + 2)
 			indices.push_back(base + 1)
-			indices.push_back(base + 2)
 			indices.push_back(base)
-			indices.push_back(base + 2)
 			indices.push_back(base + 3)
+			indices.push_back(base + 2)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
