@@ -132,6 +132,7 @@ static func label(text: String, at: Vector3, color: Color = CRYSTAL) -> Label3D:
 	node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	node.no_depth_test = true
 	node.modulate = color
+	node.add_to_group(&"place_label")
 	return node
 
 
