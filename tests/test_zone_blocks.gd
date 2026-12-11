@@ -129,3 +129,67 @@ func test_the_belt_hub_drifters_are_voxel_and_the_pad_box_is_gone() -> String:
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hub)
 	hub.free()
 	return result
+
+
+## Godot's front faces are clockwise: every triangle's winding normal must point against its stored normal.
+func _winding_error(mesh: Mesh, label: String) -> String:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return "%s has no mesh." % label
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if indices.is_empty():
+		return "%s has no triangles." % label
+	for t: int in indices.size() / 3:
+		var a: int = indices[t * 3]
+		var b: int = indices[t * 3 + 1]
+		var c: int = indices[t * 3 + 2]
+		var winding: Vector3 = (verts[b] - verts[a]).cross(verts[c] - verts[a])
+		if winding.dot(normals[a]) >= 0.0:
+			return "%s has a triangle wound counter-clockwise (drawn inside out)." % label
+	return ""
+
+
+func test_every_voxel_triangle_is_wound_clockwise_against_its_normal() -> String:
+	var tones: Array[Color] = [Color(0.2, 0.2, 0.22), Color(0.3, 0.25, 0.2)]
+	for style: VoxelRock.Style in [VoxelRock.Style.BLOCK, VoxelRock.Style.ASTEROID]:
+		var rock: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 3, style)
+		var err: String = _winding_error(rock.mesh, "A rock (style %d)" % style)
+		rock.free()
+		if err != "":
+			return err
+	for kind: String in ["grip", "find", "hatch", "drop", "station", "gate", "counter", "gear"]:
+		var prop: MeshInstance3D = VoxelRock.prop(kind, Vector3(1.0, 0.6, 0.8), Color(0.6, 0.5, 0.3))
+		var err: String = _winding_error(prop.mesh, "The %s prop" % kind)
+		prop.free()
+		if err != "":
+			return err
+	return ""
+
+
+func test_the_voxel_material_culls_back_faces_and_reads_colours_as_srgb() -> String:
+	var mat: StandardMaterial3D = VoxelRock.material()
+	if mat.cull_mode != BaseMaterial3D.CULL_BACK:
+		return "The voxel material must keep back-face culling (the winding is what makes it solid)."
+	if not mat.vertex_color_is_srgb:
+		return "Voxel vertex colours must be read as sRGB or every model draws washed out."
+	return ""
+
+
+func test_a_single_voxel_has_every_triangle_facing_outward() -> String:
+	var voxels: Dictionary[Vector3i, Color] = { Vector3i.ZERO: Color.WHITE }
+	var mesh: ArrayMesh = VoxelRock.mesh_from(voxels, Vector3.ONE)
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if indices.size() != 36:
+		return "A lone voxel should have 12 triangles, got %d." % (indices.size() / 3)
+	for t: int in indices.size() / 3:
+		var a: Vector3 = verts[indices[t * 3]]
+		var b: Vector3 = verts[indices[t * 3 + 1]]
+		var c: Vector3 = verts[indices[t * 3 + 2]]
+		# Clockwise from outside: the right-hand cross product points inward, at the box centre (origin).
+		if (b - a).cross(c - a).dot(-(a + b + c) / 3.0) <= 0.0:
+			return "A lone voxel's triangle %d faces inward." % t
+	return ""
