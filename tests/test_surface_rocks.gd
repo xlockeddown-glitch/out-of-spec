@@ -126,8 +126,8 @@ func test_season_sets_and_clears_overlay() -> String:
 	var mesh: MeshInstance3D = slot.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	for season: StringName in [&"summer", &"autumn", &"winter"]:
 		hill._apply_season(season, false)
-		var overlay := mesh.material_overlay as StandardMaterial3D
-		if overlay == null or overlay.albedo_color != HillDressing.SEASON_TINT[season]:
+		var overlay := mesh.material_overlay as ShaderMaterial
+		if overlay == null or overlay.get_shader_parameter(&"tint") != HillDressing.SEASON_TINT[season]:
 			hill.free()
 			return "%s has the wrong overlay" % season
 	hill._apply_season(&"spring", false)

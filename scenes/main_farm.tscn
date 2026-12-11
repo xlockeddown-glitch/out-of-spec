@@ -380,6 +380,7 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -5.8)
 script = ExtResource("38_lab")
 model_path = "res://assets/voxels/geodesic_lab.glb"
 model_scale = 0.2
+fade_when_hiding = true
 greybox = [NodePath("../Frame"), NodePath("../Door")]
 
 [node name="Body" type="StaticBody3D" parent="WorldView/WorldViewport/World/Airlock/Lab"]
