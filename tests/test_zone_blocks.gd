@@ -33,6 +33,14 @@ func test_a_voxel_rock_fills_its_size_and_is_not_a_box() -> String:
 
 func test_a_voxel_rock_is_deterministic_in_its_seed() -> String:
 	var tones: Array[Color] = [Color(0.2, 0.2, 0.22), Color(0.3, 0.25, 0.2)]
+	for style: VoxelRock.Style in [VoxelRock.Style.BLOCK, VoxelRock.Style.ASTEROID]:
+		var x: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 5, style)
+		var y: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 5, style)
+		var ok: bool = x.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] == y.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		x.free()
+		y.free()
+		if not ok:
+			return "The same seed gave different colours."
 	var a: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99, VoxelRock.Style.ASTEROID)
 	var b: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99, VoxelRock.Style.ASTEROID)
 	var c: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 100, VoxelRock.Style.ASTEROID)
@@ -112,7 +120,9 @@ func test_the_belt_hub_drifters_are_voxel_and_the_pad_box_is_gone() -> String:
 	if result == "" and hub.find_child("DockPad", true, false) != null:
 		result = "The grey DockPad box is still there."
 	var dressing: Node = hub.find_child("DeckDressing", true, false)
-	if result == "" and dressing != null and not dressing.find_children("*", "StaticBody3D", true, false).is_empty():
+	if result == "" and dressing == null:
+		result = "The belt hub has no ground dressing."
+	if result == "" and not dressing.find_children("*", "StaticBody3D", true, false).is_empty():
 		result = "The ground dressing added collision."
 	if result == "" and hub.find_children("*", "StaticBody3D", true, false).is_empty():
 		result = "The belt hub lost its collision."

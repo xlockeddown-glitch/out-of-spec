@@ -214,10 +214,11 @@ static func prop(kind: String, size: Vector3, colour: Color) -> MeshInstance3D:
 			# An amber ore find: a stepped crystal cluster, a tall point in the middle and short ones round it.
 			fill(voxels, Vector3i.ZERO, Vector3i(n.x, 1, n.z), dark, 6, 0.4)
 			for layer: int in range(1, n.y):
-				var inset: int = mini(n.x / 2 - 1, (layer * (n.x / 2)) / n.y)
-				fill(voxels, Vector3i(inset, layer, inset), Vector3i(n.x - inset, layer + 1, n.z - inset), colour if layer % 2 == 0 else light, layer + 7, 0.3)
-			fill(voxels, Vector3i(0, 1, 0), Vector3i(2, 2, 2), light, 20, 0.2)
-			fill(voxels, Vector3i(n.x - 2, 1, n.z - 2), Vector3i(n.x, 3, n.z), colour, 21, 0.2)
+				var inset_x: int = maxi(0, mini(n.x / 2 - 1, (layer * (n.x / 2)) / n.y))
+				var inset_z: int = maxi(0, mini(n.z / 2 - 1, (layer * (n.z / 2)) / n.y))
+				fill(voxels, Vector3i(inset_x, layer, inset_z), Vector3i(n.x - inset_x, layer + 1, n.z - inset_z), colour if layer % 2 == 0 else light, layer + 7, 0.3)
+			fill(voxels, Vector3i(0, 1, 0), Vector3i(mini(2, n.x), mini(2, n.y), mini(2, n.z)), light, 20, 0.2)
+			fill(voxels, Vector3i(maxi(0, n.x - 2), 1, maxi(0, n.z - 2)), Vector3i(n.x, mini(3, n.y), n.z), colour, 21, 0.2)
 		"hatch":
 			# A hatch frame: a raised rim round a dark recess with a lighter lid strip.
 			fill(voxels, Vector3i.ZERO, Vector3i(n.x, n.y, n.z), colour, 8, 0.4)
