@@ -14,7 +14,7 @@ const KINDS: Dictionary[StringName, Vector3i] = {
 	&"env_layered_outcrop": Vector3i(18, 14, 7),
 	&"env_basalt_rubble_variant": Vector3i(11, 7, 12),
 	&"env_hematite_blueberries": Vector3i(8, 2, 3),
-	&"env_frost_patch": Vector3i(11, 2, 16),
+	&"env_frost_patch": Vector3i(11, 1, 16),
 	&"env_frost_rock": Vector3i(7, 10, 11),
 	&"env_ice_cliff_chunk": Vector3i(10, 15, 5),
 	&"env_lichen_crust_rock": Vector3i(5, 7, 11),

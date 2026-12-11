@@ -54,32 +54,33 @@ func _build_zone() -> void:
 	_add_scatter()
 
 
-## Hub dressing: icicles along the hall walls, frost patches on the approach,
-## and a frozen probe and drill rack near the landing (visual only) [PLACEHOLDER].
+## Hub dressing: icicles hung from the hall walls, frost patches on open floor outside the
+## keep-clear ring, and a frozen probe and drill rack near the landing (visual only) [PLACEHOLDER].
 func _build_hub_decor() -> void:
-	IceLook.add_frost_patch(_decor, Vector3(-1.5, 0.0, 20.5), Vector2(3.2, 2.4), 6.0)
-	IceLook.add_frost_patch(_decor, Vector3(-7.5, 0.0, 19.5), Vector2(2.8, 2.2), -12.0)
-	IceLook.add_frost_patch(_decor, Vector3(-1.5, 0.0, 14.0), Vector2(2.4, 2.8), 4.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(-1.5, 2.45, -2.85), 4.2, 0.85, 0.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(-23.85, 2.45, 7.5), 3.6, 0.85, 90.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(20.85, 2.45, 7.5), 3.6, 0.85, -90.0)
+	_add_frost_and_icicles(ZoneDepth.grid_for(0, GameState.world_seed, 0, IceDepth.ZONE), {}, 2.45)
 	IceLook.add_frozen_probe(_decor, Vector3(4.6, 0.0, 19.2), -28.0)
 	IceLook.add_drill_rack(_decor, Vector3(-6.2, 0.0, 15.4), 0.0)
 
 
-## Depth 1 dressing: flush frost patches along the landing and trunk, hanging
-## icicles along passage walls, a frozen probe tucked against the west landing
-## wall, and an ice-core drill rack flat against the east landing wall (visual
-## only, zero collision, rover path clear) [PLACEHOLDER].
+## Depth dressing: flush frost patches on open floor and icicles hung from passage walls, none
+## inside the keep-clear ring, a frozen probe tucked against the west landing wall, and an
+## ice-core drill rack flat against the east landing wall (visual only, zero collision, rover
+## path clear) [PLACEHOLDER].
 func _build_depth_decor() -> void:
-	IceLook.add_frost_patch(_decor, Vector3(0.0, 0.0, 16.5), Vector2(3.0, 2.2), 8.0)
-	IceLook.add_frost_patch(_decor, Vector3(0.0, 0.0, 3.0), Vector2(2.6, 3.0), -6.0)
-	IceLook.add_frost_patch(_decor, Vector3(0.0, 0.0, -7.5), Vector2(2.6, 3.0), 10.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(-2.6, 2.8, 7.5), 3.2, 0.90, 90.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(2.6, 2.8, -1.5), 3.2, 0.90, -90.0)
-	IceLook.add_icicle_cluster(_decor, Vector3(0.0, 2.8, -13.5), 3.6, 0.85, 0.0)
+	_add_frost_and_icicles(ZoneDepth.local_layout["grid"], ZoneDepth.local_layout, 2.8)
 	IceLook.add_frozen_probe(_decor, Vector3(-11.4, 0.0, 15.0), 35.0)
 	IceLook.add_drill_rack(_decor, Vector3(8.4, 0.0, 16.5), -90.0)
+
+
+## Slice 286: the frost patches and icicle clusters IceDressing places (from the seed and the
+## grid), at `hang_m` for the icicles.
+func _add_frost_and_icicles(grid: PackedStringArray, layout_data: Dictionary, hang_m: float) -> void:
+	var day: int = _built_day if _below else 0
+	for entry: Dictionary in IceDressing.frost(GameState.world_seed, IceDepth.ZONE, _built_depth, day, grid, layout_data):
+		var at: Vector3 = TunnelRock.at_in(grid, entry["cell"])
+		IceLook.add_frost_patch(_decor, at, entry["size"], float(entry["yaw"]))
+	for entry: Dictionary in IceDressing.icicles(GameState.world_seed, IceDepth.ZONE, _built_depth, day, grid, layout_data):
+		IceLook.add_icicle_cluster(_decor, IceDressing.icicle_position(grid, entry, hang_m), float(entry["width"]), 0.85, float(entry["yaw"]))
 
 
 ## The notice board: the Lava hub's with frosted ice trim and the Ice Caves' notices [PLACEHOLDER].

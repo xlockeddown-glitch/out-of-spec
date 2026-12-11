@@ -56,6 +56,12 @@ const MOON_GRID_SIZE := Vector2i(22, 22)
 const BUDGET: int = 300
 ## Cells kept clear round a fixture, so the rover's way stays visibly clear.
 const MARGIN: int = 1
+## Slice 286: cells kept clear round the lift, hatch, comms tower and landing pad, in a hub and
+## in a depth (the rooms there are smaller) [PLACEHOLDER].
+const RING_HUB: int = 3
+const RING_DEPTH: int = 2
+## Hubs too small for the full ring keep the depth ring instead.
+const SMALL_HUBS: Array[String] = ["colony_mine"]
 ## Chance out of 256 that a 3 m cell has props, and the most props in it, by grade 0 to 5
 ## (SurfaceScatter's idea, tuned for 3 m cave cells) [PLACEHOLDER].
 const CHANCE: Array[int] = [0, 10, 24, 44, 64, 84]
@@ -600,7 +606,33 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 	var out: Dictionary[Vector2i, bool] = with_margin(fixtures, MARGIN)
 	for cell: Vector2i in plain:
 		out[cell] = true
+	out.merge(keep_ring(zone_id, depth, layout_data))
 	return out
+
+
+## Slice 286: the cells round the lift, hatch (WAY DOWN), comms tower (beacon) and landing pad that
+## no scatter or dressing goes on, RING_HUB cells out in a hub and RING_DEPTH in a depth. Empty for
+## the moon hubs, which have their own fixtures.
+static func keep_ring(zone_id: String, depth: int, layout_data: Dictionary = {}) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
+		return out
+	var anchors: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
+	if depth <= 0:
+		anchors.append(HUB_HATCH_CELL)
+		if ZoneDepth.is_lift_depth(ZoneDepth.LIFT_EVERY, zone_id):
+			anchors.append(ZoneDepth.HUB_LIFT_CELL)
+		if Camp.CELLS.has(zone_id):
+			anchors.append(Camp.CELLS[zone_id])
+	else:
+		var start: Variant = layout_data.get("start")
+		if start is Vector2i:
+			anchors.append(start)
+		if _has_way_down(zone_id, depth):
+			anchors.append(ZoneDepth.HATCH_CELL)
+		if ZoneDepth.is_lift_depth(depth, zone_id):
+			anchors.append(ZoneDepth.LIFT_CELL)
+	return with_margin(anchors, RING_HUB if depth <= 0 and not zone_id in SMALL_HUBS else RING_DEPTH)
 
 
 ## The "cell" of each entry of `entries` (finds, rockfalls, seals, vents).
