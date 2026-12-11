@@ -76,7 +76,9 @@ static func wall_foot_allows(world_seed: int) -> Callable:
 		if xz.x > STEM_X.x - 1.0 and xz.x < STEM_X.y + 1.0:
 			return false
 		var cell: Vector2i = AquiferDepth.cell_in(grid, Vector3(xz.x, 0.0, xz.y))
-		if cell.y >= 0 and cell.y < grid.size() and cell.x >= 0 and cell.x < grid[cell.y].length() and grid[cell.y][cell.x] == "#":
+		if cell.y < 0 or cell.y >= grid.size() or cell.x < 0 or cell.x >= grid[cell.y].length():
+			return false  # off the map
+		if grid[cell.y][cell.x] == "#":
 			return true  # over rock: already blocked, whatever the margin says
 		return not keep.has(cell)
 

@@ -940,23 +940,29 @@ func test_the_same_seed_builds_the_same_walls_and_another_seed_differs() -> Stri
 func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> String:
 	for w: Array in _WALLS:
 		var size: Vector2 = w[1]
-		var heights: Dictionary = {}
+		var tops: Dictionary = {}
 		for run: Dictionary in VallesLook.wall_plan(size, VallesLook.WALL_HEIGHT_M, 1210, w[2]):
 			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
 			for cell: Vector3i in voxels:
 				var z_hi: float = -size.y * 0.5 + float(cell.z + 1) * VallesLook.WALL_VOXEL_M.z
+				if cell.x < 0 or cell.y < 0 or cell.z < 0:
+					return "A wall voxel is below the footprint's lower bound at %s." % cell
 				var x_hi: float = float(cell.x + 1) * VallesLook.WALL_VOXEL_M.x
 				if z_hi > size.y * 0.5 + VallesLook.WALL_OFFSET_M + 0.001 or x_hi > size.x + 0.001:
 					return "A wall voxel leaves the old footprint at %s." % cell
 				if float(cell.y + 1) * VallesLook.WALL_VOXEL_M.y > VallesLook.WALL_HEIGHT_M + 0.001:
 					return "A wall voxel is taller than the old wall."
-				heights[cell.y] = true
+				var col := Vector2i(cell.x, cell.z)
+				tops[col] = maxi(int(tops.get(col, 0)), cell.y)
 				if voxels[cell].is_equal_approx(VallesLook.SALT_WHITE):
 					return "A wall voxel is flat salt white."
 			if voxels.is_empty():
 				return "A wall run is empty."
-		if heights.size() < 12:
-			return "A wall is a flat slab (%d cell heights)." % heights.size()
+		var distinct: Dictionary = {}
+		for col: Vector2i in tops:
+			distinct[tops[col]] = true
+		if distinct.size() < 5:
+			return "A wall is a flat slab (%d distinct column tops)." % distinct.size()
 	return ""
 
 
@@ -999,6 +1005,8 @@ func test_the_wall_and_fallen_block_meshes_are_wound_clockwise() -> String:
 	var wall: Node3D = VallesLook.add_band_wall(holder, Vector3.ZERO, Vector2(14.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, 1.0)
 	var err: String = ""
 	var meshes: int = 0
+	var runs: int = 0
+	var blocks: int = 0
 	var all: Array[Node] = wall.get_children()
 	for n: Node in wall.get_node("Fallen").get_children():
 		all.append(n)
@@ -1007,10 +1015,17 @@ func test_the_wall_and_fallen_block_meshes_are_wound_clockwise() -> String:
 		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue
 		meshes += 1
+		if String(mi.name).begins_with("Run"):
+			runs += 1
+		elif String(mi.name).begins_with("FallenBlock"):
+			blocks += 1
 		var arrays: Array = mi.mesh.surface_get_arrays(0)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if indices.is_empty():
+			err = "A wall mesh has no triangles."
+			break
 		for t: int in indices.size() / 3:
 			var a: int = indices[t * 3]
 			var winding: Vector3 = (verts[indices[t * 3 + 1]] - verts[a]).cross(verts[indices[t * 3 + 2]] - verts[a])
@@ -1018,6 +1033,40 @@ func test_the_wall_and_fallen_block_meshes_are_wound_clockwise() -> String:
 				err = "A wall mesh has a triangle wound counter-clockwise (inside out)."
 				break
 	holder.free()
-	if err == "" and meshes < 2:
-		return "The wall built %d meshes." % meshes
+	if err == "" and (runs < 2 or blocks < 1):
+		return "The wall built %d runs and %d fallen blocks." % [runs, blocks]
 	return err
+
+
+func test_the_walls_have_no_collision_and_the_hub_draws_them_without_the_global_rng() -> String:
+	var holder := Node3D.new()
+	var allow: Callable = VallesHub.wall_foot_allows(1210)
+	var wall: Node3D = VallesLook.add_band_wall(holder, Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, 1.0, allow)
+	var bodies: int = 0
+	var stack: Array[Node] = [wall]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CollisionObject3D or n is CollisionShape3D:
+			bodies += 1
+		stack.append_array(n.get_children())
+	# Drawing must not depend on (or move) the global random stream.
+	seed(4242)
+	var first: int = randi()
+	seed(4242)
+	var holder2 := Node3D.new()
+	VallesLook.add_band_wall(holder2, Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, 1.0, allow)
+	var second: int = randi()
+	holder.free()
+	holder2.free()
+	if bodies > 0:
+		return "A canyon wall has %d collision nodes." % bodies
+	if first != second:
+		return "Drawing a wall used the global random stream."
+	return ""
+
+
+func test_the_hub_draws_three_walls_from_the_world_seed() -> String:
+	var src: String = FileAccess.get_file_as_string("res://scripts/world/valles_hub.gd")
+	if src.count("VallesLook.add_band_wall(") != 3 or src.count("GameState.world_seed") < 3:
+		return "The hub no longer draws its three walls from the world seed."
+	return ""

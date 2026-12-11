@@ -61,8 +61,19 @@ static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: fl
 	wall.name = "BandWall"
 	wall.position = at
 	parent.add_child(wall)
+	var fallen_blocks: Array[Dictionary] = fallen_plan(at, size, world_seed, salt, floor_side, allow)
+	# Each fallen block sits in a notch cut into the wall's foot, so it shows (not buried in the rock).
+	var carves: Array[Dictionary] = []
+	for block: Dictionary in fallen_blocks:
+		var dims: Vector3 = Vector3(block["cells"]) * WALL_VOXEL_M
+		var centre: Vector3 = block["at"]
+		carves.append({
+			"xlo": centre.x + size.x * 0.5 - dims.x * 0.5 - 0.2, "xhi": centre.x + size.x * 0.5 + dims.x * 0.5 + 0.2,
+			"zlo": centre.z + size.y * 0.5 - dims.z * 0.5 - 0.15, "zhi": centre.z + size.y * 0.5 + dims.z * 0.5 + 0.15,
+			"h": dims.y + 0.2,
+		})
 	var run_index: int = 0
-	for run: Dictionary in wall_plan(size, height, world_seed, salt):
+	for run: Dictionary in wall_plan(size, height, world_seed, salt, carves):
 		var voxels: Dictionary[Vector3i, Color] = run["voxels"]
 		var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
 		var hi := Vector3i(-(1 << 20), -(1 << 20), -(1 << 20))
@@ -80,7 +91,7 @@ static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: fl
 	var fallen := Node3D.new()
 	fallen.name = "Fallen"
 	wall.add_child(fallen)
-	for block: Dictionary in fallen_plan(at, size, world_seed, salt, floor_side, allow):
+	for block: Dictionary in fallen_blocks:
 		var voxels: Dictionary[Vector3i, Color] = {}
 		var n: Vector3i = block["cells"]
 		VoxelRock.fill(voxels, Vector3i.ZERO, n, block["colour"], block["salt"], 0.5)
@@ -100,9 +111,10 @@ static func wall_band(y: int, jitter: int) -> int:
 
 ## The wall's runs as { "voxels": Dictionary[Vector3i, Color] } (cells counted from the wall's
 ## -x, -z, floor corner), a pure function of the arguments.
-static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int) -> Array[Dictionary]:
-	var nx: int = maxi(8, roundi(size.x / WALL_VOXEL_M.x))
-	var nz: int = maxi(2, roundi(size.y / WALL_VOXEL_M.z))
+static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int, carves: Array[Dictionary] = []) -> Array[Dictionary]:
+	# floori, so the cells never pass the footprint (roundi could add half a cell).
+	var nx: int = maxi(8, floori((size.x + 1e-4) / WALL_VOXEL_M.x))
+	var nz: int = maxi(2, floori((size.y + 1e-4) / WALL_VOXEL_M.z))
 	var ny: int = maxi(WALL_BAND_CELLS * 2, roundi(height / WALL_VOXEL_M.y))
 	var s: int = world_seed * 31 + salt
 	var runs: Array[Dictionary] = []
@@ -131,7 +143,15 @@ static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int) 
 						column -= 2 + VoxelRock.hash_int(s, x, zl + 12, 296) % 2
 				column = clampi(column, 2, ny)
 				var jitter: int = VoxelRock.hash_int(s, x / 3, zl / 2 + 15, 296) % 3 - 1
+				var cx: float = (float(x) + 0.5) * WALL_VOXEL_M.x
+				var cz: float = (float(zl + z_shift) + 0.5) * WALL_VOXEL_M.z
+				var floor_cut: float = 0.0
+				for c: Dictionary in carves:
+					if cx > c["xlo"] and cx < c["xhi"] and cz > c["zlo"] and cz < c["zhi"]:
+						floor_cut = maxf(floor_cut, c["h"])
 				for y: int in column:
+					if (float(y) + 0.5) * WALL_VOXEL_M.y < floor_cut:
+						continue
 					voxels[Vector3i(x, y, zl + z_shift)] = _wall_tone(y, jitter, y == column - 1, s, x, zl)
 		runs.append({ "voxels": voxels })
 		cut = next_cut
