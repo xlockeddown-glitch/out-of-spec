@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://bbl4ndy88s6ud" path="res://scripts/camera/iso_camera.gd" id="5_cam"]
 [ext_resource type="PackedScene" path="res://ui/field_phone_hud.tscn" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/world/clickable.gd" id="7_click"]
+[ext_resource type="Script" path="res://scripts/rover/rover_lights.gd" id="99_lights"]
 [ext_resource type="Script" path="res://scripts/world/day_night.gd" id="8_daynight"]
 [ext_resource type="Script" path="res://scripts/world/drop_pod.gd" id="9_pod"]
 [ext_resource type="Script" path="res://scripts/world/ore_fissure.gd" id="10_ore"]
@@ -843,6 +844,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.55, -0.2)
 cast_shadow = 0
 mesh = SubResource("CabReadoutMesh")
 script = ExtResource("15_readout")
+model_slot = NodePath("../VisualRoot")
+
+[node name="Headlights" type="Node3D" parent="WorldView/WorldViewport/World/Rover" node_paths=PackedStringArray("model_slot")]
+position = Vector3(0, 0.85, -1.3)
+script = ExtResource("99_lights")
+surface_mode = true
 model_slot = NodePath("../VisualRoot")
 
 [node name="Antenna" type="Marker3D" parent="WorldView/WorldViewport/World/Rover" unique_id=752251794]
