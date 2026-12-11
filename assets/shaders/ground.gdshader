@@ -2,7 +2,7 @@ shader_type spatial;
 // The ground: vertex color (the real colour, set per biome in TerrainGround) times the neutral grey base, and on steep faces (dug pit
 // sides) strata bands from Ryan's plateau colors so a wall reads as layers.
 
-uniform vec4 base : source_color = vec4(0.6, 0.6, 0.6, 1.0);
+uniform vec4 base = vec4(0.6, 0.6, 0.6, 1.0);
 uniform vec4 band_1 : source_color = vec4(0.659, 0.259, 0.169, 1.0);
 uniform vec4 band_2 : source_color = vec4(0.557, 0.208, 0.133, 1.0);
 uniform vec4 band_3 : source_color = vec4(0.431, 0.149, 0.09, 1.0);

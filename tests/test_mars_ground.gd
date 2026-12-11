@@ -56,6 +56,8 @@ func test_the_farm_green_fades_into_the_rust_without_a_step() -> String:
 		var here: Color = ground._tints[ground._index(x, 3)]
 		if _is_green(here):
 			green_at = x
+		if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:
+			fail = "The ground steps by more than 0.12 between %d m and %d m" % [x - 1, x]
 		last = here
 	if green_at < 15:
 		fail = "The green ends %d m from the farm middle" % green_at
@@ -63,3 +65,11 @@ func test_the_farm_green_fades_into_the_rust_without_a_step() -> String:
 		fail = "The ground 59 m out is still green"
 	ground.free()
 	return fail
+
+
+func test_the_shader_base_is_the_shared_ground_base() -> String:
+	var src: String = FileAccess.get_file_as_string("res://assets/shaders/ground.gdshader")
+	var want: String = "uniform vec4 base = vec4(%.1f, %.1f, %.1f, 1.0);" % [TerrainGround.GROUND_BASE.r, TerrainGround.GROUND_BASE.g, TerrainGround.GROUND_BASE.b]
+	if src.find(want) < 0:
+		return "ground.gdshader's base is not TerrainGround.GROUND_BASE (a plain linear uniform, no source_color)"
+	return ""
