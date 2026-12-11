@@ -37,6 +37,7 @@ func test_each_dust_disc_has_its_own_height_and_the_craters_sit_above_them_all()
 	return ""
 
 
+## The lander pad is at (-14, 1), as DeimosHub calls MoonLook.add_lander_pad.
 func test_dust_discs_keep_off_the_sites_the_pad_and_the_craters() -> String:
 	for dust: Vector3 in DeimosHub.DEIMOS_DUST:
 		var at := Vector2(dust.x, dust.y)
@@ -72,23 +73,6 @@ func test_a_spike_stays_on_its_cell_and_is_wound_clockwise() -> String:
 	var holder := Node3D.new()
 	var at := Vector3(4.0, 0.0, -6.0)
 	var spire: Node3D = PolarLook.add_spire(holder, at, 3.0, 5, 1210)
-	var other := Node3D.new()
-	var spire_b: Node3D = PolarLook.add_spire(other, at, 3.0, 5, 77)
-	var same_seed := Node3D.new()
-	var spire_c: Node3D = PolarLook.add_spire(same_seed, at, 3.0, 5, 1210)
-	var size_a: Vector3 = ((spire.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
-	var size_b: Vector3 = ((spire_b.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
-	var size_c: Vector3 = ((spire_c.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
-	var seed_err: String = ""
-	if size_a != size_c:
-		seed_err = "The same world seed built two different spikes."
-	elif size_a == size_b and (spire.get_node("Spike") as MeshInstance3D).rotation == (spire_b.get_node("Spike") as MeshInstance3D).rotation:
-		seed_err = "The world seed does not vary the spike."
-	other.free()
-	same_seed.free()
-	if seed_err != "":
-		holder.free()
-		return seed_err
 	var spike: MeshInstance3D = spire.get_node_or_null("Spike") as MeshInstance3D
 	var err: String = ""
 	if spike == null:
@@ -119,13 +103,13 @@ func test_the_spire_cells_and_blocked_cells_are_unchanged() -> String:
 
 func test_the_beam_and_pool_do_not_write_depth_and_stay_see_through() -> String:
 	var holder := Node3D.new()
-	var shaft: Node3D = OlympusLook.add_skylight(holder, Vector3.ZERO)
+	OlympusLook.add_skylight(holder, Vector3.ZERO)
 	var err: String = ""
 	var count: int = 0
-	for node: Node in shaft.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in holder.find_children("*", "MeshInstance3D", true, false):
 		var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
 		count += 1
-		if mat == null or mat.depth_draw_mode != BaseMaterial3D.DEPTH_DRAW_DISABLED:
+		if mat == null or mat.depth_draw_mode != BaseMaterial3D.DEPTH_DRAW_DISABLED or mat.render_priority >= 0:
 			err = "The beam or its pool writes depth and can hide a find."
 		elif mat.albedo_color.a > 0.3:
 			err = "The beam or pool is too opaque (%s)." % mat.albedo_color.a
@@ -158,3 +142,44 @@ func test_the_scatter_draws_the_block_with_the_voxel_mesh() -> String:
 	if mesh == null:
 		return "The scatter drew no mesh for the block."
 	return "A smooth box is still drawn for the Olympus block." if is_box else ""
+
+
+func _spike_signature(world_seed: int) -> PackedVector3Array:
+	var holder := Node3D.new()
+	var spire: Node3D = PolarLook.add_spire(holder, Vector3(4.0, 0.0, -6.0), 3.0, 5, world_seed)
+	var spike := spire.get_node_or_null("Spike") as MeshInstance3D
+	var out := PackedVector3Array()
+	if spike != null:
+		out = (spike.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		out.append(Vector3(spike.rotation_degrees.y, 0.0, 0.0))
+	holder.free()
+	return out
+
+
+func test_the_world_seed_changes_the_spike_and_the_same_seed_repeats_it() -> String:
+	var a: PackedVector3Array = _spike_signature(1210)
+	if a.is_empty():
+		return "The spire built no spike."
+	if _spike_signature(1210) != a:
+		return "The same world seed built two different spikes."
+	if _spike_signature(77) == a:
+		return "The world seed does not vary the spike."
+	return ""
+
+
+func test_a_lifted_crater_carries_its_rim_up_with_it() -> String:
+	var holder := Node3D.new()
+	var flat: MeshInstance3D = MoonLook.add_crater(holder, Vector3.ZERO, 3.0, Color.BLACK, Color.GRAY, 201)
+	var lifted: MeshInstance3D = MoonLook.add_crater(holder, Vector3.ZERO, 3.0, Color.BLACK, Color.GRAY, 201, 0.05)
+	var err: String = ""
+	if flat.get_child_count() == 0 or flat.get_child_count() != lifted.get_child_count():
+		err = "The craters have no matching rims."
+	elif absf(lifted.position.y - flat.position.y - 0.05) > 0.0001:
+		err = "The lift did not raise the crater pit."
+	else:
+		# The rim boxes are the pit's children, so the pit's lift carries every one of them.
+		for i: int in lifted.get_child_count():
+			if absf((lifted.get_child(i) as Node3D).position.y - (flat.get_child(i) as Node3D).position.y) > 0.0001:
+				err = "A rim box has its own height, so the lift would double up."
+	holder.free()
+	return err
