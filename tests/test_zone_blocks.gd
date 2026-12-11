@@ -1,0 +1,118 @@
+extends RefCounted
+## Slice 291: zone blocks. The Olympus caves breakdown blocks, the belt outpost's drifters and shop
+## and the belt claim's rocks and click targets are voxel models, not bare boxes. Collision boxes,
+## click boxes and hold positions are unchanged. Every look value is a [PLACEHOLDER].
+
+
+func _boxes(root: Node) -> Array[String]:
+	var found: Array[String] = []
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).mesh is BoxMesh:
+			found.append(String(node.name))
+	return found
+
+
+func _off(box: AABB, size: Vector3) -> float:
+	return maxf(absf(box.size.x - size.x), maxf(absf(box.size.y - size.y), absf(box.size.z - size.z)))
+
+
+func test_a_voxel_rock_fills_its_size_and_is_not_a_box() -> String:
+	var size := Vector3(5.0, 4.5, 3.0)
+	var tones: Array[Color] = [Color(0.2, 0.2, 0.22), Color(0.3, 0.25, 0.2)]
+	for style: VoxelRock.Style in [VoxelRock.Style.BLOCK, VoxelRock.Style.ASTEROID]:
+		var rock: MeshInstance3D = VoxelRock.rock(size, tones, 7, style)
+		var box: AABB = rock.mesh.get_aabb()
+		var drawn: bool = rock.mesh is ArrayMesh
+		rock.free()
+		if not drawn:
+			return "A voxel rock is not an ArrayMesh."
+		if _off(box, size) > 0.6:
+			return "A voxel rock's drawn size is %s, not the %s asked for." % [box.size, size]
+	return ""
+
+
+func test_a_voxel_rock_is_deterministic_in_its_seed() -> String:
+	var tones: Array[Color] = [Color(0.2, 0.2, 0.22), Color(0.3, 0.25, 0.2)]
+	var a: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99)
+	var b: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 99)
+	var c: MeshInstance3D = VoxelRock.rock(Vector3(4, 3, 4), tones, 100)
+	var va: Variant = a.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var same: bool = va == b.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var differs: bool = va != c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	a.free()
+	b.free()
+	c.free()
+	if not same:
+		return "The same seed gave two different rocks."
+	if not differs:
+		return "Two seeds gave the same rock."
+	return ""
+
+
+func test_an_olympus_breakdown_block_is_voxel_with_the_same_collider() -> String:
+	var parent := Node3D.new()
+	var again := Node3D.new()
+	var size := Vector3(6.0, 4.5, 5.0)
+	var block: Node3D = OlympusLook.add_breakdown_block(parent, Vector3(3, 0, 4), size, 2)
+	var block2: Node3D = OlympusLook.add_breakdown_block(again, Vector3(3, 0, 4), size, 2)
+	var result: String = ""
+	if not _boxes(block).is_empty():
+		result = "A breakdown block still draws a bare BoxMesh: %s." % [_boxes(block)]
+	var body: StaticBody3D = block.get_node_or_null("BlockBody") as StaticBody3D
+	if result == "" and (body == null or ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size != size):
+		result = "The breakdown block's collision box changed."
+	var rock: MeshInstance3D = block.get_node_or_null("BlockRock") as MeshInstance3D
+	if result == "" and (rock == null or _off(rock.mesh.get_aabb(), size) > 0.6):
+		result = "The block's drawn size does not match its collision box."
+	if result == "" and block.get_node("BlockRock").rotation != block2.get_node("BlockRock").rotation:
+		result = "Block placement is not deterministic."
+	parent.free()
+	again.free()
+	return result
+
+
+func test_the_claim_rock_and_targets_are_voxel_and_fill_their_click_boxes() -> String:
+	var rock: Node3D = BeltClaim.rock_for(Vector3(4, 0, 0), 1)
+	var rock2: Node3D = BeltClaim.rock_for(Vector3(4, 0, 0), 1)
+	var result: String = ""
+	var mesh: Mesh = (rock as MeshInstance3D).mesh
+	if mesh is BoxMesh:
+		result = "The claim rock is still a box."
+	elif _off(mesh.get_aabb(), BeltClaim.ROCK_SIZE) > 0.6:
+		result = "The claim rock does not fill ROCK_SIZE."
+	elif mesh.get_aabb() != (rock2 as MeshInstance3D).mesh.get_aabb():
+		result = "The claim rock is not deterministic."
+	rock.free()
+	rock2.free()
+	if result != "":
+		return result
+	var size := Vector3(0.6, 0.4, 0.5)
+	for part: String in ["Grip", "Sample", "Hatch", "Drop", "Station", "Other"]:
+		var model: MeshInstance3D = BeltClaim.target_model(part, size, BeltClaim.GRIP_COLOUR) as MeshInstance3D
+		var bare: bool = model.mesh is BoxMesh
+		var off: float = _off(model.mesh.get_aabb(), size)
+		model.free()
+		if bare:
+			return "The %s is a bare box." % part
+		if off > 0.1:
+			return "The %s draws off its click size by %.2f m." % [part, off]
+	return ""
+
+
+func test_the_belt_hub_drifters_are_voxel_and_the_pad_box_is_gone() -> String:
+	var hub: BeltHub = (load(SceneSwitcher.BELT_SCENE) as PackedScene).instantiate() as BeltHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var result: String = ""
+	var drifters: Array[Node] = hub.find_children("Drifter*", "MeshInstance3D", true, false)
+	if drifters.is_empty():
+		result = "The belt hub has no drifters."
+	for node: Node in drifters:
+		if (node as MeshInstance3D).mesh is BoxMesh:
+			result = "A belt drifter is still a box."
+	if result == "" and hub.find_child("DockPad", true, false) != null:
+		result = "The grey DockPad box is still there."
+	if result == "" and hub.find_children("*", "StaticBody3D", true, false).is_empty():
+		result = "The belt hub lost its collision."
+	(Engine.get_main_loop() as SceneTree).root.remove_child(hub)
+	hub.free()
+	return result

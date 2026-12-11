@@ -31,6 +31,19 @@ const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
+## Deck dressing (slice 291) [PLACEHOLDER]: craters as (x, z, radius), loose rocks, and committed env
+## props as [model, x, z, metres per voxel], all in the edge band and off the walking spots.
+const DRESS_CRATERS: Array[Vector3] = [Vector3(-18.0, -17.0, 2.6), Vector3(19.0, 18.0, 3.2), Vector3(20.0, -5.0, 2.0), Vector3(-5.0, 20.5, 2.4), Vector3(-21.0, 14.0, 1.8)]
+const DRESS_ROCKS: int = 26
+const DRESS_PROPS: Array = [
+	["env_old_lander_debris", 18.0, -17.0, 0.0625],
+	["env_survey_stake_flag", -16.0, -19.5, 0.0625],
+	["env_survey_stake_flag", 21.5, 8.0, 0.0625],
+	["env_survey_stake_flag", -9.0, 21.5, 0.0625],
+	["env_crater_rim_small", 13.0, 21.0, 0.0625],
+	["env_crater_rim_small", -22.0, -9.0, 0.0625],
+]
+
 const DECK_SKY := Color(0.02, 0.02, 0.04)
 const DECK_AMBIENT := Color(0.46, 0.46, 0.52)
 const DECK_ROCK := Color(0.30, 0.28, 0.27)
@@ -142,6 +155,7 @@ func _build_world() -> void:
 	add_child(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color()))
 	add_child(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color()))
 	_build_rim()
+	_build_ground_dressing()
 	_build_drifters()
 	_build_dock()
 	_build_hab()
@@ -170,7 +184,7 @@ func _build_world() -> void:
 func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
-	add_child(_part("ClaimHatch", hatch_at, hatch_size, HAB, true))
+	add_child(_voxel_part("ClaimHatch", "gate", hatch_at, hatch_size, HAB, true))
 	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"), VERB_DOWN, _can_prompt_hatch)
 	hatch_click.clicked.connect(_on_hatch)
 	# A hub freed mid-request never resumes its coroutine: the flag must not outlive it.
@@ -188,16 +202,89 @@ func _can_prompt_hatch() -> bool:
 ## The outpost shop (slice 52): a counter with the three pieces of zone gear on it.
 func _build_shop() -> void:
 	var at: Vector3 = BELT_SPOTS["Shop"]
-	add_child(_part("ShopCounter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
+	add_child(_voxel_part("ShopCounter", "counter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
 	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0), 40, MoonLook.SCREEN_GLOW))
 	for i: int in Loadout.GEAR_IDS.size():
 		var id: String = Loadout.GEAR_IDS[i]
 		var spot: Vector3 = at + Vector3(-1.8 + 1.8 * float(i), 1.3, 0.0)
-		add_child(_part("Shop_%s" % id, spot, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM))
+		add_child(_voxel_part("Shop_%s" % id, "gear", spot, Vector3(0.6, 0.5, 0.6), MoonLook.CREAM, false))
 		var click: Clickable = _clickable(Clickable.new(), spot, Vector3(1.2, 1.0, 1.2), _shop_hint(id), VERB_TRADE, _can_prompt_shop.bind(id))
 		click.clicked.connect(_on_shop.bind(id))
 		_shop_clicks[id] = click
 	GameState.loadouts_changed.connect(_refresh_shop)
+
+
+## A voxel part with the same box for collision as `_part` would give it (the look is the voxel prop).
+func _voxel_part(part_name: String, kind: String, at: Vector3, size: Vector3, colour: Color, solid: bool) -> Node3D:
+	var node: MeshInstance3D = VoxelRock.prop(kind, size, colour)
+	node.name = part_name
+	node.position = at
+	if solid:
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		var shape := CollisionShape3D.new()
+		var hull := BoxShape3D.new()
+		hull.size = size
+		shape.shape = hull
+		body.add_child(shape)
+		node.add_child(body)
+	return node
+
+
+## Craters, loose rocks and survey debris round the deck's edge, clear of the walking spots, the
+## pad and the camp (visual only, no collision). Deterministic: the same on every screen.
+func _build_ground_dressing() -> void:
+	var group := Node3D.new()
+	group.name = "DeckDressing"
+	add_child(group)
+	var keep: Array[Vector3] = [DOCK_ARRIVE_AT, Camp.position(_moon())]
+	for spot: Vector3 in BELT_SPOTS.values():
+		keep.append(spot)
+	for i: int in DRESS_CRATERS.size():
+		var crater: Vector3 = DRESS_CRATERS[i]
+		MoonLook.add_crater(group, Vector3(crater.x, 0.0, crater.y), crater.z, DECK_ROCK_DARK, DECK_ROCK.lightened(0.15), 31 + i)
+	var dock: Vector3 = BELT_SPOTS["Dock"]
+	var placed: int = 0
+	var step: int = 0
+	while placed < DRESS_ROCKS and step < 400:
+		var h: int = MoonLook.hash_int(step, 17, 91)
+		step += 1
+		# A ring of ground 4.5 to 8 m in from the rim (the deck's edge band), all the way round.
+		var angle: float = float(h % 360) * TAU / 360.0
+		var reach: float = HALF_M - 1.8 - float((h >> 9) % 40) * 0.1
+		var at := Vector3(cos(angle), 0.0, sin(angle)) * reach
+		at.x = clampf(at.x * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
+		at.z = clampf(at.z * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
+		if _dressing_blocked(at, keep, dock):
+			continue
+		var w: float = 0.7 + float((h >> 12) % 6) * 0.28
+		var rock: Node3D = VoxelRock.rock(Vector3(w, w * 0.6, w * 0.85), [DECK_ROCK.lightened(0.2), DECK_ROCK, DECK_ROCK_DARK], h, VoxelRock.Style.ASTEROID, 0.15)
+		rock.name = "DeckRock%d" % placed
+		rock.position = at + Vector3(0.0, w * 0.3, 0.0)
+		rock.rotation_degrees.y = float(h % 90)
+		group.add_child(rock)
+		placed += 1
+	for i: int in DRESS_PROPS.size():
+		var entry: Array = DRESS_PROPS[i]
+		var scene: PackedScene = load("res://assets/voxels/%s.glb" % String(entry[0])) as PackedScene
+		if scene == null:
+			continue
+		var prop: Node3D = scene.instantiate() as Node3D
+		prop.name = "Dress_%s" % String(entry[0])
+		prop.scale = Vector3.ONE * float(entry[3])
+		prop.position = Vector3(float(entry[1]), 0.0, float(entry[2]))
+		prop.rotation_degrees.y = float(i) * 47.0
+		group.add_child(prop)
+
+
+func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3) -> bool:
+	if Vector2(at.x - dock.x, at.z - dock.z).length() < 10.0:
+		return true
+	for spot: Vector3 in keep:
+		if Vector2(at.x - spot.x, at.z - spot.z).length() < 6.0:
+			return true
+	# The hab and the plate's walking floor.
+	return Vector2(at.x - 10.0, at.z + 12.0).length() < 8.0
 
 
 ## The sealed can (slice 54): a squat tin drum on a plinth with a warm window. One spider a day.
@@ -303,7 +390,10 @@ func _build_drifters() -> void:
 	]
 	for i: int in rocks.size():
 		var size: float = 2.5 + float(i % 3) * 1.6
-		var rock: Node3D = _part("Drifter%d" % i, rocks[i], Vector3(size, size * 0.8, size * 1.2), DECK_ROCK if i % 2 == 0 else DECK_ROCK_DARK)
+		var tone: Color = DECK_ROCK if i % 2 == 0 else DECK_ROCK_DARK
+		var rock: Node3D = VoxelRock.rock(Vector3(size, size * 0.8, size * 1.2), [tone.lightened(0.18), tone, tone.darkened(0.2)], 40 + i, VoxelRock.Style.ASTEROID, 0.3)
+		rock.name = "Drifter%d" % i
+		rock.position = rocks[i]
 		rock.rotation_degrees = Vector3(20.0 * float(i), 35.0 * float(i), 12.0 * float(i))
 		add_child(rock)
 
@@ -311,11 +401,14 @@ func _build_drifters() -> void:
 ## The dock: a landing square, the parked long-haul shuttle (solid boxes) and its gantry.
 func _build_dock() -> void:
 	var at: Vector3 = _spots()["Dock"]
-	add_child(_part("DockPad", at + Vector3(0.0, 0.05, 0.0), Vector3(13.0, 0.1, 7.0), DECK_ROCK_DARK))
+	# The same marked pad and shuttle detail as Phobos and Deimos (the boxes below are the hull's collision).
+	MoonLook.add_lander_pad(self, at, false)
+	MoonLook.add_pad_edge_lights(self, at, false)
 	add_child(_part("ShuttleBody", at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.2, 3.6), HULL, true))
 	add_child(_part("ShuttleCockpit", at + Vector3(-5.2, 1.9, 0.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
 	add_child(_part("ShuttleWingA", at + Vector3(1.0, 0.5, -3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
 	add_child(_part("ShuttleWingB", at + Vector3(1.0, 0.5, 3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
+	MoonLook.add_shuttle_detail(self, HULL, HULL_WING)
 	add_child(_part("DockGantry", at + Vector3(5.6, 2.0, 0.0), Vector3(0.6, 4.0, 5.0), HAB, true))
 	add_child(_label("DOCK", at + Vector3(0.0, 4.2, 0.0), 40, MoonLook.SCREEN_GLOW))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)

@@ -13,6 +13,9 @@ const ROCK_SIZE := Vector3(3.8, 1.4, 3.1)  # [PLACEHOLDER]
 ## The claim's rock is lighter than the hub's, and a cool rim light skims its top, so it reads
 ## against the black sky [PLACEHOLDER].
 const CLAIM_ROCK := Color(0.52, 0.49, 0.47)
+## The committed ore chunk (10 x 8 x 10 voxels) and its voxel size: about 0.8 m across.
+const ORE_CHUNK_PATH: String = "res://assets/voxels/zone_belt_ore_chunk.glb"
+const ORE_CHUNK_VOXEL_M: float = 0.08
 const RIM_LIGHT_COLOUR := Color(0.70, 0.80, 1.0)
 const RIM_LIGHT_ENERGY: float = 1.1
 ## Lift beacon on the tether station's rock, relative to the last hold: off the station box
@@ -137,9 +140,9 @@ func _build_claim(from_deeper: bool) -> void:
 	var last: int = drift.holds.size() - 1
 	for index: int in drift.holds.size():
 		var at: Vector3 = drift.holds[index]
-		var rock: Node3D = _part("Rock", at + Vector3.DOWN, ROCK_SIZE, CLAIM_ROCK)
-		rock.rotation.y = at.x * 0.3
+		var rock: Node3D = rock_for(at, index)
 		_claim.add_child(rock)
+		_add_ore_chunk(at, index)
 		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))
 	_add_hatch(0, local_depth - 1, "belt_claim_hub" if local_depth == 1 else "belt_claim_up")
 	WayUpBeacon.add_at(_claim, drift.holds[0] + WAY_UP_OFFSET)
@@ -175,9 +178,57 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 	var click := Clickable.new()
 	_claim.add_child(click)
 	_clickable(click, at, size, Shuttle.text(hint_key))
-	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
+	click.add_child(target_model(part_name, size, colour))
 	click.clicked.connect(action)
 	return click
+
+
+## A hold's asteroid: a voxel rock that fills ROCK_SIZE, yawed by the hold's x as the old prism was.
+## Seeded by the hold's place only, so host and guest see the same rock.
+static func rock_for(at: Vector3, index: int) -> Node3D:
+	var rock: Node3D = VoxelRock.rock(ROCK_SIZE, rock_tones(), roundi(at.x * 10.0) + index * 31, VoxelRock.Style.ASTEROID)
+	rock.name = "Rock"
+	rock.position = at + Vector3.DOWN
+	rock.rotation.y = at.x * 0.3
+	return rock
+
+
+## CLAIM_ROCK as three tones (darker grit, the base, a pale vein).
+static func rock_tones() -> Array[Color]:
+	return [CLAIM_ROCK, CLAIM_ROCK.darkened(0.22), CLAIM_ROCK.lightened(0.14)]
+
+
+## The click target's look: a voxel model that fills the click box and keeps the target's colour.
+static func target_model(part_name: String, size: Vector3, colour: Color) -> Node3D:
+	var kind: String = "gear"
+	match part_name:
+		"Grip":
+			kind = "grip"
+		"Sample":
+			kind = "find"
+		"Hatch":
+			kind = "hatch"
+		"Drop":
+			kind = "drop"
+		"Station":
+			kind = "station"
+	var node: MeshInstance3D = VoxelRock.prop(kind, size, colour)
+	node.name = part_name
+	return node
+
+
+## The committed ore chunk model, one on each hold's rock, off the grip, find, hatch, drop and beacon spots
+## (those sit on the hold's x axis at -1.8, 1.3 and 1.8, and the beacons on z 0.95 and 1.0).
+func _add_ore_chunk(at: Vector3, index: int) -> void:
+	var scene: PackedScene = load(ORE_CHUNK_PATH) as PackedScene
+	if scene == null:
+		return
+	var chunk: Node3D = scene.instantiate() as Node3D
+	chunk.name = "OreChunk"
+	chunk.scale = Vector3.ONE * ORE_CHUNK_VOXEL_M
+	chunk.position = at + Vector3(0.3 * float(index % 3), -0.3, -0.8)
+	chunk.rotation.y = float(index) * 1.3
+	_claim.add_child(chunk)
 
 
 func _process(delta: float) -> void:
