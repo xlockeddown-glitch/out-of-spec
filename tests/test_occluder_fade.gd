@@ -76,6 +76,7 @@ func test_lost_target_eases_out() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
 	root.add_child(camera)
 	root.add_child(rover)
+	rover.position = Vector3(7, 0, -2)
 	camera.target = rover
 	camera.update_fade(1.0)
 	camera.target = null
@@ -83,7 +84,10 @@ func test_lost_target_eases_out() -> String:
 	var half: float = camera.fade_strength
 	camera.update_fade(OccluderFade.FADE_S)
 	var gone: float = camera.fade_strength
+	var held: Vector3 = OccluderFade.last_target
 	root.free()
+	if not held.is_equal_approx(Vector3(7, OccluderFade.LIFT_M, -2)):
+		return "should hold the lost target's last position, got %s" % held
 	if half <= 0.0 or half >= 1.0:
 		return "should be part way out after half the time (%f)" % half
 	if gone != 0.0:
@@ -92,14 +96,21 @@ func test_lost_target_eases_out() -> String:
 
 
 func test_fade_does_not_depend_on_host_or_network() -> String:
-	# Two cameras with different targets each feed only their own target; nothing reads GameState or the session.
+	# The fade only follows the camera's own target (a guest's rover), whatever an earlier target did.
+	var host_cam := IsoCamera.new()
 	var camera := IsoCamera.new()
+	var host := Node3D.new()
 	var guest := Node3D.new()
 	var root := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	root.add_child(host_cam)
 	root.add_child(camera)
+	root.add_child(host)
 	root.add_child(guest)
+	host.position = Vector3(-9, 0, -9)
 	guest.position = Vector3(3, 0, 4)
+	host_cam.target = host
+	host_cam.update_fade(1.0)
 	camera.target = guest
 	camera.update_fade(1.0)
 	var fed: Vector3 = OccluderFade.last_target
