@@ -169,8 +169,8 @@ func test_the_world_seed_changes_the_spike_and_the_same_seed_repeats_it() -> Str
 
 func test_a_lifted_crater_carries_its_rim_up_with_it() -> String:
 	var holder := Node3D.new()
-	var flat: MeshInstance3D = MoonLook.add_crater(holder, Vector3.ZERO, 3.0, Color.BLACK, Color.GRAY, 201)
-	var lifted: MeshInstance3D = MoonLook.add_crater(holder, Vector3.ZERO, 3.0, Color.BLACK, Color.GRAY, 201, 0.05)
+	var flat: MeshInstance3D = MoonLook.add_crater(holder, Vector3(0.0, 2.0, 0.0), 3.0, Color.BLACK, Color.GRAY, 201)
+	var lifted: MeshInstance3D = MoonLook.add_crater(holder, Vector3(0.0, 2.0, 0.0), 3.0, Color.BLACK, Color.GRAY, 201, 0.05)
 	var err: String = ""
 	if flat.get_child_count() == 0 or flat.get_child_count() != lifted.get_child_count():
 		err = "The craters have no matching rims."
@@ -180,6 +180,14 @@ func test_a_lifted_crater_carries_its_rim_up_with_it() -> String:
 		# The rim boxes are the pit's children, so the pit's lift carries every one of them.
 		for i: int in lifted.get_child_count():
 			if absf((lifted.get_child(i) as Node3D).position.y - (flat.get_child(i) as Node3D).position.y) > 0.0001:
-				err = "A rim box has its own height, so the lift would double up."
+				err = "A rim box uses the world height, so the lift would double up."
 	holder.free()
 	return err
+
+
+func test_the_dust_discs_leave_the_scatter_keep_clear_mask_alone() -> String:
+	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear("deimos", 0, {}, 1210, 0)
+	for dust: Vector3 in DeimosHub.DEIMOS_DUST:
+		if keep.has(ZoneScatter.moon_cell_of(Vector3(dust.x, 0.0, dust.y))):
+			return "The dust disc at (%s, %s) is in the scatter keep-clear mask." % [dust.x, dust.y]
+	return ""
