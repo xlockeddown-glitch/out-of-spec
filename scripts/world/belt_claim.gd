@@ -10,6 +10,11 @@ const HATCH_COLOUR := Color(0.35, 0.52, 0.75)
 
 ## A hold's rock. Its yaw follows the hold's x, so the beacon offsets below must fit every yaw.
 const ROCK_SIZE := Vector3(3.8, 1.4, 3.1)  # [PLACEHOLDER]
+## The claim's rock is lighter than the hub's, and a cool rim light skims its top, so it reads
+## against the black sky [PLACEHOLDER].
+const CLAIM_ROCK := Color(0.52, 0.49, 0.47)
+const RIM_LIGHT_COLOUR := Color(0.70, 0.80, 1.0)
+const RIM_LIGHT_ENERGY: float = 1.1
 ## Lift beacon on the tether station's rock, relative to the last hold: off the station box
 ## (x -1.8, 1 m wide) and the rock's top (y -0.3, a 1.4 m rock centred 1 m below the hold), so it
 ## stands on the rock rather than in it. Seeded by the hold only, so host and guest match.
@@ -86,6 +91,12 @@ func _build_world() -> void:
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = BeltHub.DECK_AMBIENT
 	add_child(environment)
+	var rim := DirectionalLight3D.new()
+	rim.name = "RimLight"
+	rim.light_color = RIM_LIGHT_COLOUR
+	rim.light_energy = RIM_LIGHT_ENERGY
+	rim.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
+	add_child(rim)
 	MoonLook.add_starfield(self, 4303, 110)
 	_build_claim(false)
 
@@ -126,7 +137,7 @@ func _build_claim(from_deeper: bool) -> void:
 	var last: int = drift.holds.size() - 1
 	for index: int in drift.holds.size():
 		var at: Vector3 = drift.holds[index]
-		var rock: Node3D = _part("Rock", at + Vector3.DOWN, ROCK_SIZE, BeltHub.DECK_ROCK)
+		var rock: Node3D = _part("Rock", at + Vector3.DOWN, ROCK_SIZE, CLAIM_ROCK)
 		rock.rotation.y = at.x * 0.3
 		_claim.add_child(rock)
 		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))

@@ -425,6 +425,7 @@ func _label(text: String, at: Vector3, size: int, colour: Color) -> Label3D:
 	label.pixel_size = 0.01
 	label.font_size = size
 	label.modulate = colour
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
 	label.width = 400.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -20,8 +20,12 @@ const ARCH_TRIM_TEAL := Color(0.20, 0.34, 0.33)
 const ARCH_TRIM_ROUGHNESS: float = 0.56
 const BRACKET_ROUGHNESS: float = 0.62
 
-const FLOOR_SLICK := Color(0.12, 0.18, 0.20)
-const FLOOR_PUDDLE := Color(0.08, 0.15, 0.18)
+const FLOOR_SLICK := Color(0.26, 0.35, 0.36)
+const FLOOR_PUDDLE := Color(0.19, 0.28, 0.30)
+## Pale band around each pool, and pool label colour [PLACEHOLDER].
+const POOL_SHORE := Color(0.62, 0.76, 0.72)
+const POOL_LABEL := Color(0.86, 1.0, 0.96)
+const POOL_LABEL_OUTLINE := Color(0.02, 0.07, 0.08)
 const FLOOR_ROUGHNESS: float = 0.34
 
 const MINERAL_STREAK := Color(0.70, 0.78, 0.74)
@@ -364,6 +368,18 @@ static func _add_pool_rim(parent: Node3D, box: Rect2, rect: Rect2i) -> void:
 	var step_m: float = 1.15
 	var rim_w: float = 0.24
 	var idx: int = 0
+	# Light shore band: four slabs just outside the pool edge, lying on the floor (world y 0.015).
+	var shore_w: float = 0.55
+	var shore_y: float = 0.015 - parent.position.y
+	var sc: Vector2 = box.get_center()
+	var sx: float = box.size.x + shore_w * 2.0
+	var sz: float = box.size.y
+	var shore_mat: Material = flat_mat(POOL_SHORE, FLOOR_ROUGHNESS)
+	for side: float in [-1.0, 1.0]:
+		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(sx, 0.02, shore_w)),
+				Vector3(sc.x, shore_y, sc.y + side * (sz * 0.5 + shore_w * 0.5)), shore_mat))
+		parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(shore_w, 0.02, sz)),
+				Vector3(sc.x + side * (box.size.x * 0.5 + shore_w * 0.5), shore_y, sc.y), shore_mat))
 
 	var cols: int = maxi(int(round(box.size.x / step_m)), 2)
 	var seg_x: float = box.size.x / float(cols)
