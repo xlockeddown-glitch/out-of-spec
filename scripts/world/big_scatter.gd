@@ -207,8 +207,7 @@ func build(world_seed: int) -> void:
 	_shapes.clear()
 	_props_at.clear()
 	_hidden.clear()
-	var meshes: Dictionary[Vector3, Mesh] = {}
-	var materials: Dictionary[StringName, StandardMaterial3D] = {}
+	var meshes: Dictionary[String, Mesh] = {}
 	for prop: Dictionary in props(world_seed):
 		var kind: StringName = prop["kind"]
 		var at: Vector2 = prop["at"]
@@ -223,17 +222,13 @@ func build(world_seed: int) -> void:
 		shape.shape = box
 		body.add_child(shape)
 		var drawing := MeshInstance3D.new()
-		# Dimensions and tints are shared by instances of each recipe/orientation.
-		if not meshes.has(size):
-			var mesh := BoxMesh.new()
-			mesh.size = size
-			meshes[size] = mesh
-		if not materials.has(kind):
-			var material := StandardMaterial3D.new()
-			material.albedo_color = RECIPES[kind][1]
-			materials[kind] = material
-		drawing.mesh = meshes[size]
-		drawing.material_override = materials[kind]
+		# One voxel mesh per recipe and orientation, shared by instances; it fills the collision box exactly.
+		var mesh_key := Vector3(size.x, size.y, size.z)
+		var cache_key: String = "%s:%s" % [kind, mesh_key]
+		if not meshes.has(cache_key):
+			meshes[cache_key] = VoxelLook.block_mesh(size, RECIPES[kind][1], kind, kind == &"frost_boulder" or kind == &"frost_slab")
+		drawing.mesh = meshes[cache_key]
+		drawing.position.y = -size.y * 0.5
 		body.add_child(drawing)
 		var index: int = _bodies.size()
 		for cell: Vector2i in prop["cells"]:

@@ -19,6 +19,13 @@ const ROCK_MODELS: Dictionary[Rock, String] = {
 	Rock.ENDCAP: "res://assets/voxels/retaining_wall_endcap.glb",
 }
 const ROCK_VOXEL_M: float = 0.2
+## The season's tint over a rock [PLACEHOLDER]: spring none, summer moss, autumn rain-dark, winter snow.
+const SEASON_TINT: Dictionary[StringName, Color] = {
+	&"summer": Color(0.30, 0.55, 0.30, 0.22),
+	&"autumn": Color(0.20, 0.17, 0.22, 0.25),
+	&"winter": Color(0.92, 0.95, 1.0, 0.45),
+}
+const DRIFT_TINT := Color(0.75, 0.45, 0.25, 0.30) # [PLACEHOLDER] Dust-drift overrun.
 ## The arch is drawn larger than its pack size, and its box with it [PLACEHOLDER].
 const ROCK_SCALE: Dictionary[Rock, float] = {Rock.ARCH: 1.25}
 ## A whole box, so nobody drives into the arch, which is too small for a rover.
@@ -181,19 +188,30 @@ func _process(_delta: float) -> void:
 		_refresh_variants()
 
 
-func _refresh_variants() -> void:
-	var day: int = GameClock.get_day_index()
-	_variant_key = EnvScatter.state_key(GameState.world_seed, day)
-	var season: StringName = EnvScatter.season_for_day(day)
-	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
-	var basalt_path: String = EnvScatter.variant_path(ROCK_MODELS[Rock.BASALT], season, drift)
+func _apply_season(season: StringName, drift: bool) -> void:
+	# A rock keeps one shape all year: the base model, with the season as a tint over its top
+	# layer, so it never changes footprint or height and never goes missing (slice 289).
+	var tint: Color = SEASON_TINT.get(season, Color(0, 0, 0, 0))
+	if drift:
+		tint = DRIFT_TINT
 	for at: Vector2i in _rocks:
 		if ROCKS[at] != Rock.BASALT:
 			continue
 		for child: Node in _rocks[at].get_children():
 			var slot := child as ModelSlot
-			if slot != null:
-				slot.swap_model(basalt_path)
+			if slot == null:
+				continue
+			if slot.model_path != ROCK_MODELS[Rock.BASALT]:
+				slot.swap_model(ROCK_MODELS[Rock.BASALT])
+			_tint_rock(slot, tint)
+
+
+func _refresh_variants() -> void:
+	var day: int = GameClock.get_day_index()
+	_variant_key = EnvScatter.state_key(GameState.world_seed, day)
+	var season: StringName = EnvScatter.season_for_day(day)
+	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
+	_apply_season(season, drift)
 	for multi: MultiMesh in _drawn:
 		var path: String = _drawn_path.get(multi, "")
 		if path != "":
@@ -339,6 +357,20 @@ static func _rock_gap(at: Vector2, rock: Vector2i) -> float:
 static func _rover_gap(at: Vector2, rock: Vector2i) -> float:
 	var gap: Vector2 = (at - Vector2(rock)).abs() - rock_half_m(rock)
 	return gap.max(Vector2.ZERO).length()
+
+
+## Lays `tint` over a rock's drawn meshes; a zero alpha clears it.
+static func _tint_rock(slot: Node, tint: Color) -> void:
+	for node: Node in slot.find_children("*", "MeshInstance3D", true, false):
+		var drawn := node as MeshInstance3D
+		if tint.a <= 0.0:
+			drawn.material_overlay = null
+			continue
+		var overlay := StandardMaterial3D.new()
+		overlay.albedo_color = tint
+		overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		overlay.roughness = 1.0
+		drawn.material_overlay = overlay
 
 
 func _add_rock(at: Vector2i) -> void:

@@ -255,7 +255,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lit_material.emission_energy_multiplier = 2.5
 	var concrete := StandardMaterial3D.new()
-	concrete.albedo_color = Color(0.62, 0.62, 0.6)
+	concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
+	concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	concrete.roughness = 0.95
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color(0.36, 0.38, 0.42)
