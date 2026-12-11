@@ -225,6 +225,7 @@ Short log of calls that shape code and data. Newest first.
 ## 2026-12-05 — Halve steering usage drift (slice 133)
 
 - `rover_steering_encoder` `usage_drift_rate` in `data/sensor_drift_config.json` halved from `0.03` to `0.015` degrees per metre driven (playtest #11), giving about 260 m of driving from as-left to the 4.0° tolerance. `daily_drift_rate` and Bram's wide-tread halving are unchanged.
+- `rover_steering_encoder` `usage_drift_rate` halved again, from `0.015` to `0.0075` degrees per metre (Ryan, 2026-12-10, slice 292): a Dec 10 playtest left tolerance after about 250 m while a day of driving is about 2,500 m. About 520 m from as-left to the 4.0° limit; wide treads halve it again. `GameState.put_farm` now works the steering rate out from the data file (times the treads multiplier when the save has `has_wide_treads`) instead of trusting the saved number, so old saves and co-op guests get it; the saved steering error is not reset.
 
 ## 2026-12-05 — Robot work passes or is a skip (slice 167)
 
