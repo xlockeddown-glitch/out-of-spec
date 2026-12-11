@@ -74,12 +74,21 @@ func test_flare_notice_comes_once() -> String:
 
 
 func _check_notice(gs: GameStateScript) -> String:
-	var before: int = gs.phone_log.size()
+	var before: int = _kestrel_lines(gs)
 	gs._on_time_advanced(2.0 / 24.0)
-	if gs.phone_log.size() != before + 1 or not str(gs.phone_log[-1]).contains("Kestrel"):
+	if _kestrel_lines(gs) != before + 1:
 		return "The phone must say the flare started."
 	gs._on_time_advanced(0.5 / 24.0)
-	return "" if gs.phone_log.size() == before + 1 else "It must say so once."
+	return "" if _kestrel_lines(gs) == before + 1 else "It must say so once."
+
+
+## Phone lines about Kestrel (a storm forecast may land in the log too).
+func _kestrel_lines(gs: GameStateScript) -> int:
+	var count: int = 0
+	for line: String in gs.phone_log:
+		if line.contains("Kestrel"):
+			count += 1
+	return count
 
 
 func test_gates_and_sellers() -> String:

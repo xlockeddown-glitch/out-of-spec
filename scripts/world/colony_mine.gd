@@ -69,7 +69,7 @@ func _build_zone() -> void:
 	_decor.name = "MineDecor"
 	_rover.get_parent().add_child(_decor)
 	if _below:
-		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
+		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today(), MineDepth.NAMES)
 		_build_cases(ZoneDepth.local_layout)
 		_build_gear(ZoneDepth.local_layout)
 		for fall: Dictionary in ZoneDepth.local_layout.get("rockfalls", []):

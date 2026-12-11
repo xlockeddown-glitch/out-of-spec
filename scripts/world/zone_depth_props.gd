@@ -117,7 +117,9 @@ func build_rockfall(layout_data: Dictionary) -> void:
 
 
 ## Below: a marker for each of the layout's finds not in `taken`.
-func build_finds(layout_data: Dictionary, taken: Array) -> void:
+## `names`: the zone's find kind -> display name; a kind with none is shown without underscores.
+func build_finds(layout_data: Dictionary, taken: Array, names: Dictionary = ZoneDepth.NAMES) -> void:
+	_find_names = names
 	for find: Dictionary in layout_data.get("finds", []):
 		var node := Node3D.new()
 		node.name = "Find_" + str(find["id"])
@@ -168,6 +170,9 @@ func show_heat(elapsed_days: float) -> void:
 		material.emission_energy_multiplier = ZoneHazards.glow(entry["vent"], elapsed_days) * VENT_GLOW_SCALE
 
 
+var _find_names: Dictionary = ZoneDepth.NAMES
+
+
 func find_node(find_id: String) -> Node3D:
 	return _finds.get(find_id)
 
@@ -193,4 +198,4 @@ func _draw_find(node: Node3D, kind: String) -> void:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.30, 0.12, 0.24)), Vector3(-0.22, 0.16, 0.18), TunnelLook.flat_mat(TunnelLook.ICE)))
 			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.20, 0.42), Vector3(0.04, 0.34, -0.02), TunnelLook.flat_mat(TunnelLook.CREAM)))
 			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.22, 0.08), Vector3(0.04, 0.56, -0.02), TunnelLook.flat_mat(TunnelLook.BRASS)))
-	node.add_child(TunnelLook.label(ZoneDepth.NAMES.get(kind, kind), Vector3(0.0, 1.5, 0.0)))
+	node.add_child(TunnelLook.label(str(_find_names.get(kind, kind.replace("_", " "))), Vector3(0.0, 1.5, 0.0)))

@@ -189,7 +189,7 @@ func _load_table(table: StringName, path: String) -> bool:
 	var err: Error = json.parse(FileAccess.get_file_as_string(path))
 	if err != OK:
 		return _fail(table, "%s line %d: %s" % [path, json.get_error_line(), json.get_error_message()])
-	_raw[table] = json.data
+	_raw[table] = PlayerText.clean_data(json.data)
 
 	var all_ok: bool = true
 	var sections: Dictionary = RECORD_SECTIONS.get(table, {})
