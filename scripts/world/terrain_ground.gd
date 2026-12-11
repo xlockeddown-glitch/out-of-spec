@@ -4,6 +4,8 @@ extends StaticBody3D
 ## land, so a dig rebuilds only what it touched.
 
 const CHUNK_M: int = 16
+## [PLACEHOLDER] How far the ground apron runs on past the land's edge, metres.
+const APRON_M: float = 80.0
 ## What the ground's color is times on the highest land and in the lowest, so
 ## hills read from above. Level ground keeps its color [PLACEHOLDER].
 const HIGH_TINT := Color(1.0, 0.82, 0.6)
@@ -90,6 +92,78 @@ func _ready() -> void:
 			add_child(chunk)
 			_chunks[Vector2i(x, z)] = chunk
 			_build(Vector2i(x, z))
+	if half_m == Terrain.HALF_M:
+		_build_apron()
+
+
+## The land's edge points in a closed loop (west to east along the north side, then round).
+static func apron_ring(half: int) -> Array[Vector2i]:
+	var ring: Array[Vector2i] = []
+	for x: int in range(-half, half):
+		ring.append(Vector2i(x, -half))
+	for z: int in range(-half, half):
+		ring.append(Vector2i(half, z))
+	for x: int in range(half, -half, -1):
+		ring.append(Vector2i(x, half))
+	for z: int in range(half, -half, -1):
+		ring.append(Vector2i(-half, z))
+	return ring
+
+
+## Which way an edge point's apron runs out (a corner runs out both ways).
+static func apron_out(point: Vector2i, half: int) -> Vector2i:
+	return Vector2i(int(point.x == half) - int(point.x == -half), int(point.y == half) - int(point.y == -half))
+
+
+## How far past the land's edge the ground goes on, seen but never driven on.
+static func apron_reach_m() -> float:
+	return APRON_M
+
+
+## A flat skirt round the land, as high and as coloured as the edge it hangs from, so
+## the view from the edge shows ground and not the empty background. Sight only: no
+## collision, and the land and its heights are unchanged [PLACEHOLDER].
+func _build_apron() -> void:
+	var ring: Array[Vector2i] = apron_ring(half_m)
+	var points := PackedVector3Array()
+	var tints := PackedColorArray()
+	var flat: Array[Vector3] = []
+	for p: Vector2i in ring:
+		var y: float = _heights[_index(p.x, p.y)]
+		var out: Vector2i = apron_out(p, half_m)
+		flat.append(Vector3(p.x, y, p.y))
+		flat.append(Vector3(p.x + out.x * APRON_M, y, p.y + out.y * APRON_M))
+	var count: int = ring.size()
+	for i: int in count:
+		var j: int = (i + 1) % count
+		var tint_a: Color = _tints[_index(ring[i].x, ring[i].y)]
+		var tint_b: Color = _tints[_index(ring[j].x, ring[j].y)]
+		var corners: Array[Vector3] = [flat[i * 2], flat[i * 2 + 1], flat[j * 2], flat[j * 2 + 1]]
+		var colours: Array[Color] = [tint_a, tint_a, tint_b, tint_b]
+		for tri: Array in [[0, 1, 2], [2, 1, 3]]:
+			var a: Vector3 = corners[tri[0]]
+			var b: Vector3 = corners[tri[1]]
+			var c: Vector3 = corners[tri[2]]
+			var order: Array = tri if (b - a).cross(c - a).y <= 0.0 else [tri[0], tri[2], tri[1]]
+			for k: int in order:
+				points.append(corners[k])
+				tints.append(colours[k])
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(Vector3.UP)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = tints
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var apron := MeshInstance3D.new()
+	apron.name = "Apron"
+	apron.mesh = mesh
+	apron.material_override = material
+	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(apron)
 
 
 ## Mixes the road colour into the tint of every point within a road's strip and its

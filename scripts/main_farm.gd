@@ -357,6 +357,7 @@ func _setup_hint_and_prompt() -> void:
 	_notice_pad.verb = VERB_NOTICE
 	_verb_prompt = VerbPrompt.new()
 	_verb_prompt.floor_px = HINT_CLEAR_PX
+	_verb_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_verb_prompt)
 
 
@@ -445,6 +446,7 @@ func _update_verb_prompt() -> void:
 		_verb_prompt.clear()
 		return
 	_verb_prompt.limit = view.size
+	_verb_prompt.label_origin = view.position
 	_verb_prompt.point_at(view.position + camera.unproject_position(at), String(target["verb"]), target["action"] as StringName)
 
 

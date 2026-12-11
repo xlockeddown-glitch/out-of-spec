@@ -22,9 +22,61 @@ func test_underground_at_cases() -> String:
 
 
 func test_fog_energy_dims_at_night() -> String:
-	if not is_equal_approx(StormLook.fog_energy_for(0.0), 0.25) or not is_equal_approx(StormLook.fog_energy_for(1.0), 1.0):
-		return "Fog energy was not clamped to 0.25..1"
+	if not is_equal_approx(StormLook.fog_energy_for(0.0), DayNight.MOON_FLOOR) or not is_equal_approx(StormLook.fog_energy_for(1.0), 1.0):
+		return "Fog energy was not clamped to the moon floor..1"
 	return ""
+
+
+func test_storm_night_is_no_darker_than_clear_night() -> String:
+	var level: float = 0.0
+	while level <= 1.0:
+		var lit: float = StormLook.fog_energy_for(level)
+		if lit < DayNight.MOON_FLOOR - 0.0001:
+			return "Storm light %.3f fell under the clear-night floor at level %.2f" % [lit, level]
+		if StormLook.fog_density_for(level) > StormLook.FOG_DENSITY + 0.0001:
+			return "Storm haze thicker than the day haze at level %.2f" % level
+		level += 0.05
+	# The night haze is thinner than the day haze, and not darker than the floor in colour.
+	if StormLook.fog_density_for(0.0) >= StormLook.fog_density_for(1.0):
+		return "Night haze was not thinner than day haze"
+	var night: Color = StormLook.fog_color_for(0.0) * StormLook.fog_energy_for(0.0)
+	var moon_ambient: float = DayNight.MOON_FLOOR * 0.5
+	if night.get_luminance() < moon_ambient * 0.5:
+		return "Night haze was darker than the clear-night light"
+	return ""
+
+
+func test_moon_floor_raised() -> String:
+	if DayNight.MOON_FLOOR <= 0.25:
+		return "The clear-night floor was not raised above 0.25"
+	var sun := DayNight.new()
+	var floor_ok: bool = is_equal_approx(sun.min_ambient, DayNight.MOON_FLOOR)
+	sun.free()
+	return "" if floor_ok else "DayNight.min_ambient did not use the moon floor"
+
+
+func test_haze_starts_at_focus_and_streaks_follow_wind() -> String:
+	if not is_equal_approx(StormLook.fog_begin_for(40.0), 37.0) or StormLook.fog_begin_for(1.0) != 0.0:
+		return "Haze did not start just in front of the camera focus"
+	var rig: Dictionary = _rig()
+	var dust := (rig.look as StormLook).get_node("Dust") as CPUParticles3D
+	var problem: String = ""
+	if not dust.particle_flag_align_y or dust.direction.normalized().dot(StormLook.WIND_DIRECTION.normalized()) < 0.99:
+		problem = "Dust did not streak along the wind"
+	elif StormLook.STREAK_SIZE.y < StormLook.STREAK_SIZE.x * 8.0 or StormLook.DUST_COUNT < 60:
+		problem = "Dust was not long and plentiful enough to read as streaks"
+	(rig.holder as Node).free()
+	return problem
+
+
+func test_look_is_only_a_look() -> String:
+	var stone: int = GameState.stone
+	var credits: int = GameState.credits
+	var rig: Dictionary = _rig()
+	(rig.look as StormLook).apply(true)
+	(rig.look as StormLook).apply(false)
+	(rig.holder as Node).free()
+	return "" if stone == GameState.stone and credits == GameState.credits else "The storm look changed game state"
 
 
 func test_apply_tints_and_restores_exactly() -> String:
@@ -40,7 +92,7 @@ func test_apply_tints_and_restores_exactly() -> String:
 	var problem: String = ""
 	look.apply(true)
 	look.apply(true)
-	if not env.fog_enabled or not is_equal_approx(env.fog_density, StormLook.FOG_DENSITY):
+	if not env.fog_enabled or env.fog_mode != Environment.FOG_MODE_DEPTH or env.fog_density <= 0.0 or not env.adjustment_enabled:
 		problem = "apply(true) did not turn fog on"
 	elif sky.sky_top_color == top or sky.sky_horizon_color == horizon or sky.ground_horizon_color == ground:
 		problem = "apply(true) did not change the sky colours"
@@ -97,7 +149,9 @@ func _check_restored(rig: Dictionary, top: Color, horizon: Color, ground: Color,
 	var env: Environment = rig.env
 	var sky: ProceduralSkyMaterial = rig.sky
 	if env.fog_enabled or not is_equal_approx(env.fog_density, 0.07) or not is_equal_approx(env.fog_sky_affect, 0.3) or env.fog_light_color != fog_color or not is_equal_approx(env.fog_light_energy, 0.6):
-		return "Fog values were not restored exactly"
+		return "Fog values were not restored exactly (en %s dens %s sky %s col %s e %s)" % [env.fog_enabled, env.fog_density, env.fog_sky_affect, env.fog_light_color, env.fog_light_energy]
+	if env.fog_mode != Environment.FOG_MODE_EXPONENTIAL or not is_equal_approx(env.fog_depth_begin, 10.0) or not is_equal_approx(env.fog_depth_end, 100.0) or not is_equal_approx(env.fog_depth_curve, 1.0) or env.adjustment_enabled or not is_equal_approx(env.adjustment_saturation, 1.0):
+		return "Fog depth not restored (mode %s b %s e %s c %s adj %s sat %s)" % [env.fog_mode, env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, env.adjustment_enabled, env.adjustment_saturation]
 	if sky.sky_top_color != top or sky.sky_horizon_color != horizon or sky.ground_horizon_color != ground or sky.ground_bottom_color != bottom:
 		return "Sky colours were not restored exactly"
 	return ""
@@ -138,11 +192,17 @@ func _rig() -> Dictionary:
 	sky_res.sky_material = sky
 	var env := Environment.new()
 	env.sky = sky_res
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_enabled = false
 	env.fog_density = 0.07
 	env.fog_light_color = Color(0.2, 0.4, 0.9)
 	env.fog_sky_affect = 0.3
 	env.fog_light_energy = 0.6
+	env.fog_depth_begin = 10.0
+	env.fog_depth_end = 100.0
+	env.fog_depth_curve = 1.0
+	env.adjustment_enabled = false
+	env.adjustment_saturation = 1.0
 	sky.ground_bottom_color = Color(0.1, 0.7, 0.2)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env

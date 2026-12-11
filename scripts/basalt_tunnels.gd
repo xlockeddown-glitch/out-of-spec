@@ -403,6 +403,8 @@ func _update_verb_prompt() -> void:
 		_verb_prompt.clear()
 		return
 	_verb_prompt.limit = _world_view.size
+	_verb_prompt.label_camera = _world_camera
+	_verb_prompt.label_origin = _world_view.position
 	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]))
 
 
