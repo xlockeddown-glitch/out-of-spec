@@ -498,8 +498,6 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			_add_moon_circle(moon_plain, Vector2(camp_at.x, camp_at.z), 3.8)
 			for crater: Vector3 in [Vector3(18.0, 0.0, 14.0), Vector3(-24.0, 0.0, -18.0)]:
 				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.2)
-			for dust: Vector3 in DeimosHub.DEIMOS_DUST:
-				_add_moon_circle(moon_plain, Vector2(dust.x, dust.y), dust.z)
 		var moon_out: Dictionary[Vector2i, bool] = with_margin(moon_fixtures, MARGIN)
 		for cell: Vector2i in moon_plain:
 			moon_out[cell] = true

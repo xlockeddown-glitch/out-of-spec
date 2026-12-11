@@ -44,7 +44,7 @@ func test_dust_discs_keep_off_the_sites_the_pad_and_the_craters() -> String:
 			var spot: Vector3 = DeimosHub.DEIMOS_SPOTS[part]
 			if at.distance_to(Vector2(spot.x, spot.z)) < dust.z + 1.5:
 				return "A dust disc at %s covers the %s." % [at, part]
-		if at.length() < dust.z + 4.0:
+		if at.distance_to(Vector2(-14.0, 1.0)) < dust.z + 4.5:
 			return "A dust disc at %s covers the landing pad." % at
 		for crater: Vector3 in DeimosHub.DEIMOS_CRATERS:
 			if at.distance_to(Vector2(crater.x, crater.y)) < dust.z + crater.z:
@@ -63,7 +63,7 @@ func test_a_spike_is_the_same_for_the_same_seed_and_differs_for_another() -> Str
 	var c: Dictionary[Vector3i, Color] = PolarLook.spike_voxels(3.0, 0.5, 77)
 	var differs: bool = c.size() != a.size()
 	for key: Vector3i in a:
-		if not c.has(key):
+		if not c.has(key) or c[key] != a[key]:
 			differs = true
 	return "" if differs else "Two seeds gave the identical spike."
 
@@ -72,6 +72,23 @@ func test_a_spike_stays_on_its_cell_and_is_wound_clockwise() -> String:
 	var holder := Node3D.new()
 	var at := Vector3(4.0, 0.0, -6.0)
 	var spire: Node3D = PolarLook.add_spire(holder, at, 3.0, 5, 1210)
+	var other := Node3D.new()
+	var spire_b: Node3D = PolarLook.add_spire(other, at, 3.0, 5, 77)
+	var same_seed := Node3D.new()
+	var spire_c: Node3D = PolarLook.add_spire(same_seed, at, 3.0, 5, 1210)
+	var size_a: Vector3 = ((spire.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
+	var size_b: Vector3 = ((spire_b.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
+	var size_c: Vector3 = ((spire_c.get_node("Spike") as MeshInstance3D).mesh as ArrayMesh).get_aabb().size
+	var seed_err: String = ""
+	if size_a != size_c:
+		seed_err = "The same world seed built two different spikes."
+	elif size_a == size_b and (spire.get_node("Spike") as MeshInstance3D).rotation == (spire_b.get_node("Spike") as MeshInstance3D).rotation:
+		seed_err = "The world seed does not vary the spike."
+	other.free()
+	same_seed.free()
+	if seed_err != "":
+		holder.free()
+		return seed_err
 	var spike: MeshInstance3D = spire.get_node_or_null("Spike") as MeshInstance3D
 	var err: String = ""
 	if spike == null:
@@ -100,12 +117,22 @@ func test_the_spire_cells_and_blocked_cells_are_unchanged() -> String:
 	return "" if bodies == 0 else "A spire added %d collision bodies." % bodies
 
 
-func test_the_beam_and_pool_do_not_write_depth() -> String:
-	if OlympusLook.SHAFT_ALPHA > 0.1:
-		return "The beam is too opaque to see a find through (%s)." % OlympusLook.SHAFT_ALPHA
-	if OlympusLook.POOL_ALPHA > 0.3:
-		return "The pool of light is too opaque (%s)." % OlympusLook.POOL_ALPHA
-	return ""
+func test_the_beam_and_pool_do_not_write_depth_and_stay_see_through() -> String:
+	var holder := Node3D.new()
+	var shaft: Node3D = OlympusLook.add_skylight(holder, Vector3.ZERO)
+	var err: String = ""
+	var count: int = 0
+	for node: Node in shaft.find_children("*", "MeshInstance3D", true, false):
+		var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
+		count += 1
+		if mat == null or mat.depth_draw_mode != BaseMaterial3D.DEPTH_DRAW_DISABLED:
+			err = "The beam or its pool writes depth and can hide a find."
+		elif mat.albedo_color.a > 0.3:
+			err = "The beam or pool is too opaque (%s)." % mat.albedo_color.a
+	holder.free()
+	if count < 2:
+		return "The skylight has no beam and pool."
+	return err
 
 
 func test_the_olympus_scatter_block_is_a_clockwise_voxel_block_not_a_smooth_box() -> String:
@@ -120,3 +147,14 @@ func test_the_olympus_scatter_block_is_a_clockwise_voxel_block_not_a_smooth_box(
 	if first != mesh:
 		return "The voxel block is rebuilt on every call."
 	return _winding_error(mesh, "The Olympus scatter block")
+
+
+func test_the_scatter_draws_the_block_with_the_voxel_mesh() -> String:
+	var drawing: MultiMeshInstance3D = ZoneScatter._drawing(&"breakdown_block", [{"kind": &"breakdown_block", "at": Vector2(1.0, 1.0), "yaw": 0.0, "scale_parts": 16}], Vector2i(24, 22), 1.0, VoxelRock.material())
+	var mesh: Mesh = drawing.multimesh.mesh if drawing != null and drawing.multimesh != null else null
+	var is_box: bool = mesh is BoxMesh
+	if drawing != null:
+		drawing.free()
+	if mesh == null:
+		return "The scatter drew no mesh for the block."
+	return "A smooth box is still drawn for the Olympus block." if is_box else ""
