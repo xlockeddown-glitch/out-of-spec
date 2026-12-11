@@ -303,7 +303,10 @@ func is_night() -> bool:
 func _process(delta: float) -> void:
 	if is_night():
 		return
-	var player_pos: Vector3 = GameState.standing_at(GameState.local_player_id)
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return
+	var player_pos: Vector3 = standing
 	var player_xz := Vector2(player_pos.x, player_pos.z)
 	var approach_min: int = int(GameState.animal_trust_rule("approach_min", 1.0))
 
