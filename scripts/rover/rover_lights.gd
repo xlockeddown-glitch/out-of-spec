@@ -14,10 +14,10 @@ const COLOR := Color("#f5a623")
 @export var model_slot: ModelSlot
 
 ## Surface beam [PLACEHOLDER]: wider and tilted down for the high camera.
-const SURFACE_ENERGY: float = 2.2
-const SURFACE_RANGE_M: float = 15.0
-const SURFACE_ANGLE_DEG: float = 42.0
-const SURFACE_PITCH: float = -0.42
+const SURFACE_ENERGY: float = 4.5
+const SURFACE_RANGE_M: float = 22.0
+const SURFACE_ANGLE_DEG: float = 55.0
+const SURFACE_PITCH: float = -0.5
 const SURFACE_COLOR := Color("#ffe2a8")
 ## Lights come on this long before dusk and go off this long after dawn [PLACEHOLDER].
 const LEAD_HOURS: float = 0.5
