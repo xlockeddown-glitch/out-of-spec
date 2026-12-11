@@ -17,8 +17,8 @@ func _root() -> Window:
 ## A stormless day and a stormy day for seed 7, found by search.
 func _day(want_storm: bool) -> int:
 	for day: int in range(1, 400):
-		if Weather.storm_on(7, day) == want_storm:
-			return day
+		if Weather.storm_on(7, day) == want_storm and (want_storm or not Weather.storm_on(7, day + 1)):
+			return day  # a clear day is followed by another clear day
 	return -1
 
 
@@ -137,10 +137,34 @@ func test_tunnel_scenes_keep_their_lights_as_before() -> String:
 		var text: String = FileAccess.get_file_as_string(path)
 		if text.contains("surface_mode"):
 			return "%s turns on surface mode." % path
-	var lights := RoverLights.new()
-	if lights.surface_mode:
-		return "Surface mode is on by default."
-	if not is_equal_approx(RoverLights.ENERGY, 3.0) or not is_equal_approx(RoverLights.RANGE_M, 11.0):
-		return "Tunnel beam values changed."
-	lights.free()
-	return ""
+	var held: bool = GameState.rover_lights
+	var problem: String = ""
+	for switch_on: bool in [true, false]:
+		GameState.rover_lights = switch_on
+		var slot := ModelSlot.new()
+		var lights := RoverLights.new()
+		lights.model_slot = slot
+		_root().add_child(slot)
+		_root().add_child(lights)
+		lights._refresh()
+		var beams: int = 0
+		for child: Node in lights.get_children():
+			if child is SpotLight3D:
+				beams += 1
+				var beam := child as SpotLight3D
+				var same: bool = is_equal_approx(beam.light_energy, RoverLights.ENERGY) and is_equal_approx(beam.spot_range, RoverLights.RANGE_M)
+				same = same and is_equal_approx(beam.spot_angle, RoverLights.ANGLE_DEG) and beam.light_color == RoverLights.COLOR
+				if not same:
+					problem = "Tunnel beam setup changed."
+		if beams != 2:
+			problem = "Tunnel lights have %d beams." % beams
+		if lights.visible != switch_on:
+			problem = "Tunnel lights ignore the switch (switch %s, visible %s)." % [switch_on, lights.visible]
+		lights.depth_dim_multiplier = 0.5
+		for child: Node in lights.get_children():
+			if child is SpotLight3D and not is_equal_approx((child as SpotLight3D).light_energy, RoverLights.ENERGY * 0.5):
+				problem = "Tunnel depth dimming changed."
+		_free(lights)
+		_free(slot)
+	GameState.rover_lights = held
+	return problem

@@ -26,6 +26,8 @@ const CONFIG_TABLE: StringName = &"day_night"
 var _storm_day: int = -1
 var _storm: bool = false
 var _surface_on: bool = false
+var _dawn_hour: float = 4.5
+var _dusk_hour: float = 19.5
 
 ## Cosmetic depth-dimming multiplier (e.g. ColonyMine depth ambience), kept
 ## separate from any gameplay dimming (slice 184) so both can combine cleanly.
@@ -61,6 +63,8 @@ func _ready() -> void:
 			beam.spot_angle = ANGLE_DEG
 		add_child(beam)
 	if surface_mode:
+		_dawn_hour = DataManager.get_number(CONFIG_TABLE, "dawn_hour", _dawn_hour)
+		_dusk_hour = DataManager.get_number(CONFIG_TABLE, "dusk_hour", _dusk_hour)
 		GameState.upgrades_changed.connect(_refresh, CONNECT_DEFERRED)
 		_refresh()
 		_refresh.call_deferred()
@@ -83,8 +87,7 @@ func _update_surface() -> void:
 		_storm_day = day
 		_storm = StormLook.storm_today()
 	var on: bool = surface_wants_lights(GameClock.get_hour(), _storm,
-			DataManager.get_number(CONFIG_TABLE, "dawn_hour", 4.5),
-			DataManager.get_number(CONFIG_TABLE, "dusk_hour", 19.5))
+			_dawn_hour, _dusk_hour)
 	if on == _surface_on and visible == on:
 		return
 	_surface_on = on
