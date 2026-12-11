@@ -966,6 +966,21 @@ func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> Strin
 	return ""
 
 
+func test_fallen_blocks_stay_within_the_wall_ends_and_inside_the_nominal_face() -> String:
+	var allow: Callable = VallesHub.wall_foot_allows(1210)
+	for seed_v: int in [1210, 77]:
+		for w: Array in _WALLS:
+			var size: Vector2 = w[1]
+			for block: Dictionary in VallesLook.fallen_plan(w[0], size, seed_v, w[2], w[3], allow):
+				var dims: Vector3 = Vector3(block["cells"]) * VallesLook.WALL_VOXEL_M
+				var at: Vector3 = block["at"]
+				if absf(at.x) + dims.x * 0.5 > size.x * 0.5 + 0.001:
+					return "A fallen block overhangs the wall's end at x %.2f." % at.x
+				if absf(at.z) + dims.z * 0.5 > size.y * 0.5 + 0.001:
+					return "A fallen block leaves the wall's nominal face at z %.2f." % at.z
+	return ""
+
+
 func test_fallen_wall_blocks_keep_off_every_keep_clear_cell_and_the_stem() -> String:
 	var seed_v: int = 1210
 	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(VallesDepth.ZONE, 0, {}, seed_v, 0)

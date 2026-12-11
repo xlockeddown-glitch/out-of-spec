@@ -67,9 +67,11 @@ static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: fl
 	for block: Dictionary in fallen_blocks:
 		var dims: Vector3 = Vector3(block["cells"]) * WALL_VOXEL_M
 		var centre: Vector3 = block["at"]
+		# The notch runs from the block's inner edge out to the canyon face, so no curtain of rock stands in front.
+		var z_in: float = centre.z + size.y * 0.5 - floor_side * (dims.z * 0.5 + 0.15)
 		carves.append({
 			"xlo": centre.x + size.x * 0.5 - dims.x * 0.5 - 0.2, "xhi": centre.x + size.x * 0.5 + dims.x * 0.5 + 0.2,
-			"zlo": centre.z + size.y * 0.5 - dims.z * 0.5 - 0.15, "zhi": centre.z + size.y * 0.5 + dims.z * 0.5 + 0.15,
+			"zlo": z_in if floor_side > 0.0 else -1.0, "zhi": z_in if floor_side < 0.0 else size.y + WALL_OFFSET_M + 1.0,
 			"h": dims.y + 0.2,
 		})
 	var run_index: int = 0
@@ -115,7 +117,7 @@ static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int, 
 	# floori, so the cells never pass the footprint (roundi could add half a cell).
 	var nx: int = maxi(8, floori((size.x + 1e-4) / WALL_VOXEL_M.x))
 	var nz: int = maxi(2, floori((size.y + 1e-4) / WALL_VOXEL_M.z))
-	var ny: int = maxi(WALL_BAND_CELLS * 2, roundi(height / WALL_VOXEL_M.y))
+	var ny: int = maxi(WALL_BAND_CELLS * 2, floori((height + 1e-4) / WALL_VOXEL_M.y))
 	var s: int = world_seed * 31 + salt
 	var runs: Array[Dictionary] = []
 	var count: int = 2 + VoxelRock.hash_int(s, 1, 0, 296) % 2
@@ -183,6 +185,7 @@ static func fallen_plan(at: Vector3, size: Vector2, world_seed: int, salt: int, 
 		var cells := Vector3i(2 + h % 3, 1 + (h / 5) % 2, 2 + (h / 11) % 2)
 		var dims: Vector3 = Vector3(cells) * WALL_VOXEL_M
 		var lx: float = (float(i) + 0.15 + float((h / 3) % 70) / 100.0) * step - size.x * 0.5
+		lx = clampf(lx, -size.x * 0.5 + dims.x * 0.5, size.x * 0.5 - dims.x * 0.5)  # never past the wall's ends
 		# Hugging the wall's foot, inside the old footprint: the wall's nominal face is a map-cell edge, and the
 		# block stays on the wall's side of it (the faces step in, so it shows in front of the notches).
 		var outer: float = size.y * 0.5 - 0.1
