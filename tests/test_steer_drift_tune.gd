@@ -88,17 +88,35 @@ func test_loading_twice_does_not_halve_again() -> String:
 
 
 func test_coop_guest_matches_host_rate() -> String:
-	var host: GameStateScript = _fresh()
-	host.put_farm(_old_save(OLD_RATE, false))
-	var sent: Dictionary = bytes_to_var(var_to_bytes(host.farm_to_dict()))
-	var guest: GameStateScript = _fresh()
-	FarmCommands.guest = true
-	guest.put_farm(sent)
-	FarmCommands.guest = false
+	# The host's payload may carry a stale rate (a host that loaded an old save
+	# and sent it before correcting); the guest works it out from the data file.
 	var problem: String = ""
-	if not is_equal_approx(guest.steering.usage_drift_rate, host.steering.usage_drift_rate) \
-			or not is_equal_approx(guest.steering.usage_drift_rate, NEW_RATE):
-		problem = "Guest rate %s must equal host rate %s (%s)." % [guest.steering.usage_drift_rate, host.steering.usage_drift_rate, NEW_RATE]
-	host.free()
-	guest.free()
+	for treads: bool in [false, true]:
+		var stale: float = OLD_RATE * (0.5 if treads else 1.0)
+		var sent: Dictionary = _old_save(stale, treads)
+		var want: float = NEW_RATE * (0.5 if treads else 1.0)
+		var guest: GameStateScript = _fresh()
+		FarmCommands.guest = true
+		guest.put_farm(sent)
+		FarmCommands.guest = false
+		var host: GameStateScript = _fresh()
+		host.put_farm(sent)
+		if not is_equal_approx(guest.steering.usage_drift_rate, host.steering.usage_drift_rate) 				or not is_equal_approx(guest.steering.usage_drift_rate, want):
+			problem = "Guest rate %s must equal host rate %s (%s, treads %s)." % [guest.steering.usage_drift_rate, host.steering.usage_drift_rate, want, treads]
+		host.free()
+		guest.free()
+		if problem != "":
+			break
+	return problem
+
+
+func test_save_without_treads_key_loads_full_rate() -> String:
+	var saved: Dictionary = _old_save(OLD_RATE, false)
+	saved.erase("has_wide_treads")
+	var gs: GameStateScript = _fresh()
+	gs.put_farm(saved)
+	var problem: String = ""
+	if not is_equal_approx(gs.steering.usage_drift_rate, NEW_RATE):
+		problem = "A save with no treads key should load at %s, got %s." % [NEW_RATE, gs.steering.usage_drift_rate]
+	gs.free()
 	return problem
