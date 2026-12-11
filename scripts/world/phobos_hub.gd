@@ -453,10 +453,12 @@ func _make_board() -> Clickable:
 	var at: Vector3 = _spots()["Board"]
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
 	MoonLook.add_board_detail(self, at)
-	# The text is a billboard that turns to the camera, so the flat panel and posts cut through it from the
-	# isometric view; draw it over the board and keep it inside the panel's 3 m.
+	# Painted on the panel face, not a camera-turning billboard: a billboard's ends swing through the flat
+	# panel, and drawing it without depth showed it over a player standing in front. Fixed flat and just proud
+	# of the front face (z +0.06) and the note card (+0.095), it is depth-tested, so a player in front hides it. Keep it inside the 3 m.
 	var painted: Label3D = _label(_board_painted(), at + Vector3(0.0, 1.6, 0.1), 24, MoonLook.CREAM)
-	painted.no_depth_test = true
+	painted.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	painted.no_depth_test = false
 	painted.width = 270.0
 	add_child(painted)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))

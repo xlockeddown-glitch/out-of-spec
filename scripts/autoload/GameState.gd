@@ -841,6 +841,10 @@ var lab_areas_paid: Dictionary = {}
 ## it (the day accepted, the steps done, counts, who took part, the day done).
 ## Only update_quests() writes it, on the host.
 var quest_state: Dictionary = {}
+## The ids of every quest this build had when the farm was last saved. A load offers
+## only quests not in it (a farm from before a quest existed still gets it); the rest
+## wait for dawn. Empty = a save from before this field: it gets today's full look once.
+var quests_known: Array[String] = []
 ## Player id -> quest id -> a player's own quests (scope "player"), as
 ## quest_state keeps the farm's, with what they brought from other farms
 ## ("carried"). Only QuestEngine writes it, on the host.
@@ -1086,7 +1090,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1109,6 +1113,7 @@ func farm_to_dict() -> Dictionary:
 	for field: String in SAVED_FIELDS + SAVED_LATER:
 		var value: Variant = get(field)
 		out[field] = value.duplicate(true) if value is Array or value is Dictionary else value
+	out["quests_known"] = QuestEngine.all_ids()
 	# A find taken on a past day is gone: it is not kept.
 	out["finds_taken"] = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	out["pools_drained"] = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -3504,6 +3509,23 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 		return
 	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
 		quests_changed.emit()
+
+
+## The look when a saved farm opens: quests move on as ever, but a new offer comes only
+## for a quest the save never knew (QuestEngine.unknown_ids). Others wait for dawn, so
+## a save and reload never offers one early. A save with no record gets the full look.
+func update_quests_on_load() -> void:
+	if FarmCommands.guest:
+		return
+	if quests_known.is_empty():
+		update_quests()
+		return
+	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
+	# An empty `fresh` must not mean "offer all": no offers then.
+	if QuestEngine.update(self, players_present(), not fresh.is_empty(), {}, fresh):
+		quests_changed.emit()
+	# The farm now knows them all, so a second load changes nothing.
+	quests_known.assign(QuestEngine.all_ids())
 
 
 ## Who is on the farm now: the session's players, or the local one alone.

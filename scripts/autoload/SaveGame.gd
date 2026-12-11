@@ -131,9 +131,10 @@ func continue_farm(path: String = "") -> String:
 	path = farm_path(path)
 	var problem: String = read(path)
 	farm_open = problem == ""
-	# A farm from before a quest existed is offered it now, not at a command.
+	# A farm from before a quest existed is offered it now, not at a command; the rest
+	# of the offers wait for dawn (update_quests_on_load).
 	if farm_open:
-		GameState.update_quests()
+		GameState.update_quests_on_load()
 		if playtest():
 			PlaytestUnlock.apply(GameState)
 	# A farm that opens on the farm has its rover there, where it went in. A rover
