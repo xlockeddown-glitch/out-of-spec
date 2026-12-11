@@ -45,9 +45,11 @@ const DRIFT_WINDOW_DAYS: int = 3
 ## [PLACEHOLDER] Cluster anchors: ~21/256 of cells, each with 1-3 satellites (~2), so about 1.3x the old prop count.
 const CLUSTER_CHANCE: int = 21
 const CLUSTER_MAX_SATELLITES: int = 3
-## Satellite distance from its anchor, in sixteenths of a metre [PLACEHOLDER] (1.5..3.5 m).
+## Satellite distance from its anchor, in sixteenths of a metre [PLACEHOLDER] (1.5..2.5 m). Props are drawn at
+## VOXEL_M, so a rock is about 1 m across and the old 1.5..3.5 m gap no longer read as one cluster; one prop
+## per 2 m terrain cell keeps the minimum above 1.5 m.
 const CLUSTER_DIST_MIN_16: int = 24
-const CLUSTER_DIST_SPAN_16: int = 32
+const CLUSTER_DIST_SPAN_16: int = 16
 ## Satellite scale as a fraction (sixteenths) of the anchor's [PLACEHOLDER] (0.5..0.8).
 const _SATELLITE_SCALES: Array[int] = [8, 10, 12, 13]
 const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
@@ -70,6 +72,15 @@ const FLAT_SLOPE_MAX: float = 0.08
 const BEACON_COUNT: int = 5 # [PLACEHOLDER]
 ## Ring radius past the farm reach, metres [PLACEHOLDER].
 const BEACON_RING_OFFSET_M: float = 10.0 # [PLACEHOLDER]
+
+## The env_* models are built at one unit per voxel; every prop is drawn at a sixteenth of a metre
+## per voxel (the same convention as ZoneEnvDressing's boxes), times the prop's own "scale".
+const VOXEL_M: float = 1.0 / 16.0
+## Models drawn larger than VOXEL_M so they read beside the rover [PLACEHOLDER]. Metres per voxel.
+const LANDMARK_VOXEL_M: Dictionary[StringName, float] = {
+	&"env_wind_sock_mast": 3.0 / 16.0,
+	&"env_storm_marker_beacon": 4.0 / 16.0,
+}
 
 ## Every voxel model this scatter may emit.
 const ALLOWED_MODELS: Array[StringName] = [
@@ -247,6 +258,11 @@ static func drift_active(world_seed: int, day: int) -> bool:
 ## Compact key `"season|drift"` so callers detect when seasonal dressing must rebuild.
 static func state_key(world_seed: int, day: int) -> String:
 	return "%s|%d" % [String(season_for_day(day)), 1 if drift_active(world_seed, day) else 0]
+
+
+## Metres per voxel for `model` as drawn on the surface (multiply by the prop's "scale").
+static func voxel_m(model: StringName) -> float:
+	return LANDMARK_VOXEL_M.get(model, VOXEL_M)
 
 
 ## Resource path for a voxel prop model.

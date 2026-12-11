@@ -470,3 +470,44 @@ func test_cluster_models_allowed_and_drift() -> String:
 		if drifts == 0:
 			return "Seed %d drift day %d placed no drifts" % [seed_value, drift_day]
 	return ""
+
+
+func _model_bounds(node: Node, parent_xf: Transform3D, acc: Array) -> void:
+	var xf: Transform3D = parent_xf
+	if node is Node3D:
+		xf = parent_xf * (node as Node3D).transform
+	var mesh_node := node as MeshInstance3D
+	if mesh_node != null and mesh_node.mesh != null:
+		var box: AABB = xf * mesh_node.mesh.get_aabb()
+		acc[0] = box if acc[0] == null else (acc[0] as AABB).merge(box)
+	for child: Node in node.get_children():
+		_model_bounds(child, xf, acc)
+
+
+## The slice 283 bug: props were drawn at one unit per voxel, 16x too big. Measures every
+## allowed model's drawn size in metres (glb bounds x EnvDressing's scale) for the smallest
+## and largest scale the scatter emits.
+func test_drawn_prop_sizes_are_sane() -> String:
+	var lo: float = float(EnvScatter._SCALES.min()) / float(EnvScatter._PARTS)
+	var hi: float = float(EnvScatter._SCALES.max()) / float(EnvScatter._PARTS)
+	for model: StringName in EnvScatter.ALLOWED_MODELS:
+		var scene := load(EnvScatter.model_path(model)) as PackedScene
+		if scene == null:
+			return "%s did not load" % model
+		var root: Node = scene.instantiate()
+		var acc: Array = [null]
+		_model_bounds(root, Transform3D.IDENTITY, acc)
+		root.free()
+		if acc[0] == null:
+			return "%s has no mesh bounds" % model
+		var size: Vector3 = (acc[0] as AABB).size
+		var longest: float = maxf(size.x, maxf(size.y, size.z))
+		var height: float = size.y
+		var m: float = EnvScatter.voxel_m(model)
+		if longest * m * lo < 0.2:
+			return "%s is drawn only %.2f m long at its smallest scale" % [model, longest * m * lo]
+		if longest * m * hi > 5.0:
+			return "%s is drawn %.1f m long at its largest scale (max 5 m)" % [model, longest * m * hi]
+		if height * m * hi > 5.0:
+			return "%s is drawn %.1f m tall (max 5 m)" % [model, height * m * hi]
+	return ""
