@@ -911,6 +911,9 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	var readout: CabReadout = peer.get_node_or_null("CabReadout") as CabReadout
 	if readout != null and peer_visual is ModelSlot:
 		readout.model_slot = peer_visual as ModelSlot
+	var lamps: RoverLights = peer.get_node_or_null("Headlights") as RoverLights
+	if lamps != null and peer_visual is ModelSlot:
+		lamps.model_slot = peer_visual as ModelSlot
 	var beam: UplinkBeam = peer.get_node_or_null("Antenna/UplinkBeam") as UplinkBeam
 	if beam != null:
 		beam.rover = peer
