@@ -358,9 +358,6 @@ static func _rover_gap(at: Vector2, rock: Vector2i) -> float:
 	return gap.max(Vector2.ZERO).length()
 
 
-static var _overlays: Dictionary[Color, StandardMaterial3D] = {}
-
-
 ## Lays `tint` over the whole rock (a wash, not only its top); a zero alpha clears it.
 static func _tint_rock(slot: Node, tint: Color) -> void:
 	for node: Node in slot.find_children("*", "MeshInstance3D", true, false):
@@ -368,13 +365,7 @@ static func _tint_rock(slot: Node, tint: Color) -> void:
 		if tint.a <= 0.0:
 			drawn.material_overlay = null
 			continue
-		if not _overlays.has(tint):
-			var overlay := StandardMaterial3D.new()
-			overlay.albedo_color = tint
-			overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			overlay.roughness = 1.0
-			_overlays[tint] = overlay
-		drawn.material_overlay = _overlays[tint]
+		drawn.material_overlay = OccluderFade.overlay_material(tint)
 
 
 func _add_rock(at: Vector2i) -> void:
@@ -387,6 +378,7 @@ func _add_rock(at: Vector2i) -> void:
 	shape.position.y = box.size.y / 2.0
 	var model := ModelSlot.new()
 	model.model_path = ROCK_MODELS[kind]
+	model.fade_when_hiding = true
 	model.model_scale = ROCK_VOXEL_M * ROCK_SCALE.get(kind, 1.0)
 	model.rotation.y = PI / 2.0 * ROCK_TURNS.get(at, ROCK_QUARTER_TURNS.get(kind, _rocks.size()))
 	var body := StaticBody3D.new()

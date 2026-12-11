@@ -12,6 +12,10 @@ extends Camera3D
 @export var ortho_size_m: float = 22.0
 ## Higher = snappier follow. 0 = no smoothing.
 @export var follow_smoothing: float = 6.0
+## Rocks and the dome dither away where they hide the target (OccluderFade); display only, this camera only.
+@export var fade_occluders: bool = true
+
+var fade_strength: float = 0.0
 
 
 func _ready() -> void:
@@ -23,7 +27,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if target == null:
+	if fade_occluders:
+		update_fade(delta)
+	if not is_instance_valid(target) or not target.is_inside_tree():
 		return
 	var desired: Vector3 = _desired_position()
 	if follow_smoothing <= 0.0:
@@ -35,3 +41,11 @@ func _process(delta: float) -> void:
 func _desired_position() -> Vector3:
 	# Camera looks down its -Z, so back off along +Z.
 	return target.global_position + global_transform.basis.z * distance_m
+
+
+## Feeds the cut-out shaders this frame's target; a lost target eases the cut out rather than snapping.
+func update_fade(delta: float) -> void:
+	var live: bool = is_instance_valid(target) and target.is_inside_tree()
+	fade_strength = OccluderFade.step_strength(fade_strength, live, delta)
+	var at: Vector3 = target.global_position if live else OccluderFade.last_target - Vector3.UP * OccluderFade.LIFT_M
+	OccluderFade.update(at, global_transform.basis.z, fade_strength)

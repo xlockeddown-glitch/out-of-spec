@@ -24,6 +24,8 @@ const EMIT_ENERGY := 1.2
 ## amber clips toward yellow under the Filmic tonemap well before teal does, so
 ## amber lamps need a lower value to keep their hue.
 @export var emit_energy_overrides: Dictionary[String, float] = {}
+## Tall models that can stand between the camera and the player: dither away where they hide the player (OccluderFade).
+@export var fade_when_hiding: bool = false
 
 var _model: Node3D = null
 ## Per-surface private copies of the glow material, so recolouring one slot never
@@ -56,6 +58,8 @@ func swap_model(path: String) -> bool:
 	_hide_greybox()
 	instance.scale = Vector3.ONE * model_scale
 	apply_emission(instance, emit_energy_overrides)
+	if fade_when_hiding:
+		OccluderFade.convert_tree(instance)
 	add_child(instance)
 	_model = instance
 	model_path = path

@@ -227,6 +227,7 @@ func build(world_seed: int) -> void:
 		var cache_key: String = "%s:%s" % [kind, mesh_key]
 		if not meshes.has(cache_key):
 			meshes[cache_key] = VoxelLook.block_mesh(size, RECIPES[kind][1], kind, kind == &"frost_boulder" or kind == &"frost_slab")
+			OccluderFade.convert_mesh(meshes[cache_key])
 		drawing.mesh = meshes[cache_key]
 		drawing.position.y = -size.y * 0.5
 		body.add_child(drawing)
