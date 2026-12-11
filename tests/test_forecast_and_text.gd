@@ -35,7 +35,7 @@ func test_forecast_posts_once_wherever_the_player_is() -> String:
 		return "Forecast should post one storm line to the phone, got %d." % lines
 	if marker != yes:
 		return "Forecast marker is %d, want %d (it is saved, so a load does not repeat it)." % [marker, yes]
-	if not "_storm_forecast_day" in GameStateScript.SAVED_FIELDS:
+	if not "_storm_forecast_day" in GameStateScript.SAVED_FIELDS or not "_storm_dawn_day" in GameStateScript.SAVED_FIELDS:
 		return "The forecast marker is not saved."
 	return ""
 
@@ -96,6 +96,16 @@ func test_placeholder_tag_is_stripped_where_shown() -> String:
 	var line: String = gs.phone_log[0]
 	gs.free()
 	return "" if line == "hello" else "post_phone left '%s'." % line
+
+
+func test_clean_data_keeps_notes_and_cleans_the_rest() -> String:
+	var data: Dictionary = { "_note": "[PLACEHOLDER] keep", "line": "[PLACEHOLDER] shown", "list": ["[PLACEHOLDER] a", { "x": "b [PLACEHOLDER]" }] }
+	PlayerText.clean_data(data)
+	if data["_note"] != "[PLACEHOLDER] keep" or data["line"] != "shown":
+		return "clean_data got a note or a line wrong: %s." % str(data)
+	if data["list"][0] != "a" or data["list"][1]["x"] != "b":
+		return "clean_data missed a nested string: %s." % str(data["list"])
+	return ""
 
 
 func _tag_in(value: Variant, path: String) -> String:

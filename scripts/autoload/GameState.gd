@@ -8223,12 +8223,12 @@ func _post_storm_dawn(day: int) -> void:
 	if day == _storm_dawn_day or not Weather.storm_on(world_seed, day):
 		return
 	_storm_dawn_day = day
-	var drop: int = roundi((1.0 - storm_range_factor()) * 100.0)
+	var drop: int = roundi((1.0 - storm_range_factor(day)) * 100.0)
 	post_phone("STORM TODAY: dust in the air. Rover range is down %s %%. Beacons are up." % SP811.integer(drop))
 
 
-func storm_range_factor() -> float:
-	if Weather.storm_on(world_seed, GameClock.get_day_index()):
+func storm_range_factor(day: int = -1) -> float:
+	if Weather.storm_on(world_seed, GameClock.get_day_index() if day < 0 else day):
 		return STORM_RANGE_FACTOR
 	return 1.0
 
