@@ -14,9 +14,11 @@ const COLOR := Color("#f5a623")
 @export var model_slot: ModelSlot
 
 ## Surface beam [PLACEHOLDER]: wider and tilted down for the high camera.
-const SURFACE_ENERGY: float = 4.5
+const SURFACE_ENERGY: float = 5.5
 const SURFACE_RANGE_M: float = 22.0
 const SURFACE_ANGLE_DEG: float = 55.0
+const GLOW_ENERGY: float = 4.0
+const GLOW_RANGE_M: float = 8.0
 const SURFACE_PITCH: float = -0.5
 const SURFACE_COLOR := Color("#ffe2a8")
 ## Lights come on this long before dusk and go off this long after dawn [PLACEHOLDER].
@@ -63,6 +65,14 @@ func _ready() -> void:
 			beam.spot_angle = ANGLE_DEG
 		add_child(beam)
 	if surface_mode:
+		# A soft glow so the tiles around the rover can be worked too [PLACEHOLDER].
+		var glow := OmniLight3D.new()
+		glow.position = Vector3(0.0, 1.6, 0.8)
+		glow.light_color = SURFACE_COLOR
+		glow.light_energy = GLOW_ENERGY
+		glow.omni_range = GLOW_RANGE_M
+		glow.shadow_enabled = false
+		add_child(glow)
 		_dawn_hour = DataManager.get_number(CONFIG_TABLE, "dawn_hour", _dawn_hour)
 		_dusk_hour = DataManager.get_number(CONFIG_TABLE, "dusk_hour", _dusk_hour)
 		GameState.upgrades_changed.connect(_refresh, CONNECT_DEFERRED)

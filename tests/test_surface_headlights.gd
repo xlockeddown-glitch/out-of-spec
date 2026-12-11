@@ -94,6 +94,14 @@ func test_live_lights_follow_clock_weather_and_sleep() -> String:
 					problem = "Surface beam casts shadows."
 		if spots != 2:
 			problem = "Expected two beams, got %d." % spots
+		var glows: int = 0
+		for child: Node in loaded.get_children():
+			if child is OmniLight3D:
+				glows += 1
+				if (child as OmniLight3D).shadow_enabled:
+					problem = "Surface glow casts shadows."
+		if glows != 1:
+			problem = "Expected one glow, got %d." % glows
 		_free(loaded)
 		return problem)
 
