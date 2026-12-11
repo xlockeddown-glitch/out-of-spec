@@ -189,8 +189,7 @@ func _process(_delta: float) -> void:
 
 
 func _apply_season(season: StringName, drift: bool) -> void:
-	# A rock keeps one shape all year: the base model, with the season as a tint over its top
-	# layer, so it never changes footprint or height and never goes missing (slice 289).
+	# A rock keeps one shape all year: the base model, with the season as a tint wash, so it never changes footprint or height and never goes missing (slice 289).
 	var tint: Color = SEASON_TINT.get(season, Color(0, 0, 0, 0))
 	if drift:
 		tint = DRIFT_TINT
@@ -359,18 +358,23 @@ static func _rover_gap(at: Vector2, rock: Vector2i) -> float:
 	return gap.max(Vector2.ZERO).length()
 
 
-## Lays `tint` over a rock's drawn meshes; a zero alpha clears it.
+static var _overlays: Dictionary[Color, StandardMaterial3D] = {}
+
+
+## Lays `tint` over the whole rock (a wash, not only its top); a zero alpha clears it.
 static func _tint_rock(slot: Node, tint: Color) -> void:
 	for node: Node in slot.find_children("*", "MeshInstance3D", true, false):
 		var drawn := node as MeshInstance3D
 		if tint.a <= 0.0:
 			drawn.material_overlay = null
 			continue
-		var overlay := StandardMaterial3D.new()
-		overlay.albedo_color = tint
-		overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		overlay.roughness = 1.0
-		drawn.material_overlay = overlay
+		if not _overlays.has(tint):
+			var overlay := StandardMaterial3D.new()
+			overlay.albedo_color = tint
+			overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			overlay.roughness = 1.0
+			_overlays[tint] = overlay
+		drawn.material_overlay = _overlays[tint]
 
 
 func _add_rock(at: Vector2i) -> void:

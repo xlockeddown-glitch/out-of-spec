@@ -258,6 +258,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
 	concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	concrete.roughness = 0.95
+	VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color(0.36, 0.38, 0.42)
 	steel.roughness = 0.6

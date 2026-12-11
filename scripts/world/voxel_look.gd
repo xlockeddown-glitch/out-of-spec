@@ -104,7 +104,7 @@ static func _voxel_color(tint: Color, kind: StringName, capped: bool, x: int, y:
 static func pad_texture(half_m: float, base: Color = PAD_BASE, salt: int = 0) -> ImageTexture:
 	var n: int = maxi(8, roundi(half_m * 2.0 / PAD_TEXEL_M))
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	var panel: int = 8 # One panel = 1 m.
+	var panel: int = roundi(1.0 / PAD_TEXEL_M) # One panel = 1 m.
 	for y: int in n:
 		for x: int in n:
 			var jitter: float = 0.90 + 0.14 * float(_hash(x, y, 3, salt) % 100) / 100.0
@@ -124,4 +124,13 @@ static func pad_material(half_m: float, salt: int = 0) -> StandardMaterial3D:
 	material.albedo_texture = pad_texture(half_m, PAD_BASE, salt)
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.roughness = 0.95
+	pad_mapping(material, half_m)
 	return material
+
+
+## Maps the pad texture over a box centred on the origin by position (not BoxMesh's 3 by 2 face UVs),
+## so one texture spans the top whatever the box's height.
+static func pad_mapping(material: StandardMaterial3D, half_m: float) -> void:
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE / (half_m * 2.0)
+	material.uv1_offset = Vector3(0.5, 0.5, 0.5)

@@ -26,7 +26,9 @@ func test_drawn_bounds_match_collision_box() -> String:
 	for seed_value: int in SEEDS:
 		var scatter := BigScatter.new()
 		scatter.build(seed_value)
+		var checked: int = 0
 		for node: Node in scatter.find_children("*", "StaticBody3D", false, false):
+			checked += 1
 			var body := node as StaticBody3D
 			var box: BoxShape3D = (body.get_child(0) as CollisionShape3D).shape as BoxShape3D
 			var instance := body.get_child(1) as MeshInstance3D
@@ -40,6 +42,8 @@ func test_drawn_bounds_match_collision_box() -> String:
 				scatter.free()
 				return "Drawn bounds are off-centre by %s" % bounds.get_center()
 		scatter.free()
+		if checked == 0:
+			return "Seed %d had no bodies to check" % seed_value
 	return ""
 
 
@@ -109,3 +113,24 @@ func test_seasonal_rock_keeps_shape_in_all_seasons() -> String:
 				return "%s (drift %s) changed a rock's footprint or height" % [season, drift]
 	hill.free()
 	return ""
+
+
+func test_season_sets_and_clears_overlay() -> String:
+	var hill := HillDressing.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(hill)
+	var slot: ModelSlot = null
+	for at: Vector2i in hill._rocks:
+		if HillDressing.ROCKS[at] == HillDressing.Rock.BASALT:
+			slot = hill._rocks[at].get_child(1) as ModelSlot
+			break
+	var mesh: MeshInstance3D = slot.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	for season: StringName in [&"summer", &"autumn", &"winter"]:
+		hill._apply_season(season, false)
+		var overlay := mesh.material_overlay as StandardMaterial3D
+		if overlay == null or overlay.albedo_color != HillDressing.SEASON_TINT[season]:
+			hill.free()
+			return "%s has the wrong overlay" % season
+	hill._apply_season(&"spring", false)
+	var spring_clear: bool = mesh.material_overlay == null
+	hill.free()
+	return "" if spring_clear else "Spring should clear the overlay"
