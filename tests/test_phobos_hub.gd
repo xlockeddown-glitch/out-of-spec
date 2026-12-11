@@ -444,6 +444,31 @@ func test_the_hub_scene_loads_headless_with_its_console_board_sign_and_hatch() -
 	return "\n".join(problems)
 
 
+func test_the_board_text_is_depth_tested_and_in_front_of_its_panel() -> String:
+	var scene: PackedScene = load(SceneSwitcher.PHOBOS_SCENE) as PackedScene
+	var hub: PhobosHub = scene.instantiate() as PhobosHub
+	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	var problems: Array[String] = []
+	var panel: Node3D = hub.get_node_or_null("BoardPanel") as Node3D
+	var painted: Label3D = null
+	for child: Node in hub.get_children():
+		if child is Label3D and panel != null and absf((child as Label3D).position.x - panel.position.x) < 0.01 and absf((child as Label3D).position.y - panel.position.y) < 0.01:
+			painted = child as Label3D
+	if panel == null or painted == null:
+		problems.append("The board has a panel and painted text.")
+	else:
+		if painted.no_depth_test:
+			problems.append("The board text must be depth-tested, or it draws over a player in front.")
+		if painted.position.z <= panel.position.z + 0.06:
+			problems.append("The board text must sit in front of the panel's front face.")
+		if painted.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			problems.append("The board text is fixed on the panel, not a billboard that cuts through it.")
+	(Engine.get_main_loop() as SceneTree).root.remove_child(hub)
+	hub.free()
+	return "
+".join(problems)
+
+
 # --- The client side: a screen follows the host's word on its trip -----------------------------
 
 const TRIP_FAR: float = 1.0e9

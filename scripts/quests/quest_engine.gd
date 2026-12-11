@@ -194,7 +194,8 @@ static func quests() -> Array[Dictionary]:
 ## caller sees to that. A quest whose data is wrong (data_problem) is left alone.
 ## `played` is a mini-game the command before this look was played with
 ## (played_game), or nothing.
-static func update(farm: Node, present: Array[String], offers: bool = true, played: Dictionary = {}) -> bool:
+## `only_offer`: when not empty, a new quest is offered only if its id is in it.
+static func update(farm: Node, present: Array[String], offers: bool = true, played: Dictionary = {}, only_offer: Array[String] = []) -> bool:
 	var changed: bool = false
 	var all: Array[Dictionary] = []
 	for quest: Dictionary in quests():
@@ -210,8 +211,9 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 			var scope: String = str(quest.get("scope", SCOPE_FARM))
 			if is_daily(quest):
 				continue
+			var may_offer: bool = offers and (only_offer.is_empty() or str(quest["id"]) in only_offer)
 			if scope == SCOPE_FARM:
-				if _update_one(farm, quest, farm.quest_state, present, offers, "", played):
+				if _update_one(farm, quest, farm.quest_state, present, may_offer, "", played):
 					moved = true
 			elif scope == SCOPE_PLAYER:
 				if not posted_by_quest.has(str(quest["id"])):
@@ -221,7 +223,7 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 					# Kept only once it holds something.
 					var own: Dictionary = farm.player_quest_state.get(player, {})
 					var alone: Array[String] = [player]
-					if _update_one(farm, quest, own, alone, offers, player, played, posted):
+					if _update_one(farm, quest, own, alone, may_offer, player, played, posted):
 						farm.player_quest_state[player] = own
 						moved = true
 		if not moved:
@@ -231,6 +233,23 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 	if _update_dailies(farm, all, present, offers, played):
 		changed = true
 	return changed
+
+
+## Every quest id of this build.
+static func all_ids() -> Array[String]:
+	var out: Array[String] = []
+	for quest: Dictionary in quests():
+		out.append(str(quest.get("id", "")))
+	return out
+
+
+## The ids of this build's quests that `known` does not hold.
+static func unknown_ids(known: Array) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in all_ids():
+		if not known.has(id):
+			out.append(str(id))
+	return out
 
 
 ## True if a `day_at_most` offer can never come now: the farm is past its day, or
