@@ -13,12 +13,20 @@ func test_saving_with_the_rover_out_of_the_tree_keeps_its_parking() -> String:
 	rover.rover_id = GameState.ROVER
 	tree.root.add_child(rover)
 	rover.global_transform = Transform3D(Basis.IDENTITY, Vector3(30.0, 0.05, 30.0))
-	tree.root.remove_child(rover)  # its exit parks it where it stood, as it should
+	var live_in: Variant = rover.live_transform()
+	tree.root.remove_child(rover)
+	# Leaving the tree parks it where it stood (still in the tree during _exit_tree).
+	var on_exit: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
 	GameState.park_rover(GameState.ROVER, at)
 	var live: Variant = rover.live_transform()
+	rover._park()
 	SaveGame.saving.emit()
 	var kept: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
 	rover.free()
+	if live_in == null:
+		return "live_transform must answer while the rover is in the tree"
+	if not on_exit.is_equal_approx(Vector3(30.0, 0.05, 30.0)):
+		return "Leaving the tree must park the rover where it stood, got %s" % on_exit
 	if live != null:
 		return "live_transform must be null out of the tree, got %s" % [live]
 	if not kept.is_equal_approx(at.origin):
@@ -32,6 +40,10 @@ func test_callers_cope_with_no_position_while_the_rover_is_away() -> String:
 	var farm: Node = FarmScene.instantiate()
 	tree.root.add_child(farm)
 	var saved_zone: String = GameState.rover_zone
+	var saved_days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = floorf(saved_days) + 0.5
+	if animals_night(farm):
+		GameClock.elapsed_days = floorf(saved_days) + 0.4
 	GameState.rover_zone = GameState.TUNNELS_ZONE
 	GameState.rover_lent = true
 	var problem: String = ""
@@ -43,9 +55,16 @@ func test_callers_cope_with_no_position_while_the_rover_is_away() -> String:
 		problem = "No position must mean no animal to weigh."
 	else:
 		var animals: Node = farm.get(&"_animals") as Node
-		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 0.5
-		animals._process(0.016)
+		if animals.is_night():
+			problem = "Test set-up: it must be day for the animals' _process to reach standing_at."
+		else:
+			animals._process(0.016)
 	GameState.rover_lent = false
 	GameState.rover_zone = saved_zone
+	GameClock.elapsed_days = saved_days
 	farm.free()
 	return problem
+
+
+func animals_night(farm: Node) -> bool:
+	return (farm.get(&"_animals") as Node).is_night()
