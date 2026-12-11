@@ -70,12 +70,12 @@ static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: fl
 		# The notch runs from the block's inner edge out to the canyon face, so no curtain of rock stands in front.
 		var z_in: float = centre.z + size.y * 0.5 - floor_side * (dims.z * 0.5 + 0.15)
 		carves.append({
-			"xlo": centre.x + size.x * 0.5 - dims.x * 0.5 - 0.2, "xhi": centre.x + size.x * 0.5 + dims.x * 0.5 + 0.2,
+			"xlo": centre.x + size.x * 0.5 - dims.x * 0.5, "xhi": centre.x + size.x * 0.5 + dims.x * 0.5,
 			"zlo": z_in if floor_side > 0.0 else -1.0, "zhi": z_in if floor_side < 0.0 else size.y + WALL_OFFSET_M + 1.0,
-			"h": dims.y + 0.2,
+			"h": dims.y,
 		})
 	var run_index: int = 0
-	for run: Dictionary in wall_plan(size, height, world_seed, salt, carves):
+	for run: Dictionary in wall_plan(size, height, world_seed, salt, carves, floor_side):
 		var voxels: Dictionary[Vector3i, Color] = run["voxels"]
 		var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
 		var hi := Vector3i(-(1 << 20), -(1 << 20), -(1 << 20))
@@ -113,7 +113,7 @@ static func wall_band(y: int, jitter: int) -> int:
 
 ## The wall's runs as { "voxels": Dictionary[Vector3i, Color] } (cells counted from the wall's
 ## -x, -z, floor corner), a pure function of the arguments.
-static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int, carves: Array[Dictionary] = []) -> Array[Dictionary]:
+static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int, carves: Array[Dictionary] = [], floor_side: float = 1.0) -> Array[Dictionary]:
 	# floori, so the cells never pass the footprint (roundi could add half a cell).
 	var nx: int = maxi(8, floori((size.x + 1e-4) / WALL_VOXEL_M.x))
 	var nz: int = maxi(2, floori((size.y + 1e-4) / WALL_VOXEL_M.z))
@@ -148,7 +148,11 @@ static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int, 
 				var cx: float = (float(x) + 0.5) * WALL_VOXEL_M.x
 				var cz: float = (float(zl + z_shift) + 0.5) * WALL_VOXEL_M.z
 				var floor_cut: float = 0.0
+				# The run's rearmost layer (away from the open floor) is never carved: the wall never has a hole through it.
+				var rearmost: bool = (zl == 0) if floor_side > 0.0 else (zl == nz - 1)
 				for c: Dictionary in carves:
+					if rearmost:
+						break
 					if cx > c["xlo"] and cx < c["xhi"] and cz > c["zlo"] and cz < c["zhi"]:
 						floor_cut = maxf(floor_cut, c["h"])
 				for y: int in column:

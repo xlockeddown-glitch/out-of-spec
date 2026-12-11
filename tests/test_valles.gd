@@ -967,17 +967,39 @@ func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> Strin
 
 
 func test_fallen_blocks_stay_within_the_wall_ends_and_inside_the_nominal_face() -> String:
-	var allow: Callable = VallesHub.wall_foot_allows(1210)
+	var placed: int = 0
 	for seed_v: int in [1210, 77]:
+		var allow: Callable = VallesHub.wall_foot_allows(seed_v)
 		for w: Array in _WALLS:
 			var size: Vector2 = w[1]
 			for block: Dictionary in VallesLook.fallen_plan(w[0], size, seed_v, w[2], w[3], allow):
 				var dims: Vector3 = Vector3(block["cells"]) * VallesLook.WALL_VOXEL_M
 				var at: Vector3 = block["at"]
+				placed += 1
+				if at.z * w[3] <= 0.0:
+					return "A fallen block is not on the open-floor side of its wall."
 				if absf(at.x) + dims.x * 0.5 > size.x * 0.5 + 0.001:
 					return "A fallen block overhangs the wall's end at x %.2f." % at.x
 				if absf(at.z) + dims.z * 0.5 > size.y * 0.5 + 0.001:
 					return "A fallen block leaves the wall's nominal face at z %.2f." % at.z
+	if placed < 8:
+		return "Only %d fallen blocks were placed to check." % placed
+	return ""
+
+
+func test_a_notch_never_cuts_the_rearmost_layer_of_a_wall_run() -> String:
+	var everything: Array[Dictionary] = [{ "xlo": -1.0, "xhi": 100.0, "zlo": -1.0, "zhi": 100.0, "h": 5.0 }]
+	for side: float in [1.0, -1.0]:
+		for run: Dictionary in VallesLook.wall_plan(Vector2(14.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, everything, side):
+			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
+			var found: bool = false
+			for cell: Vector3i in voxels:
+				if cell.y == 0:
+					found = true
+					if (side > 0.0 and cell.z > 1) or (side < 0.0 and cell.z < 3):
+						return "A fully carved run kept a front-layer foot cell at %s." % cell
+			if not found:
+				return "A fully carved wall run lost its rearmost layer (floor side %.0f)." % side
 	return ""
 
 
