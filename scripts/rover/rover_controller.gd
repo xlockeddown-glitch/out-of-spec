@@ -339,14 +339,15 @@ func _keep_off_edge() -> void:
 ## Where this rover is now, for a check that must not park it; null while it only
 ## follows the cache (then the cache is the newer word).
 func live_transform() -> Variant:
-	if _following or GameState.rover_is_away(rover_id):
+	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id):
 		return null
 	return global_transform
 
 
 func _park() -> void:
 	# Whoever drives says where it is.
-	if _following or GameState.rover_is_away(rover_id):
+	# Out of the tree global_transform is the identity, which would park it at the origin.
+	if _following or not is_inside_tree() or GameState.rover_is_away(rover_id):
 		return
 	FarmCommands.rover_parked(rover_id, global_transform)
 

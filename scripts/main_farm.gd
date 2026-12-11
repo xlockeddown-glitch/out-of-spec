@@ -1045,13 +1045,19 @@ func _collect_larder_harvest() -> void:
 func _animal_in_reach() -> Dictionary:
 	if _animals == null:
 		return {}
-	return _animals.interact_target(GameState.standing_at(GameState.local_player_id))
+	var at: Variant = GameState.standing_at(GameState.local_player_id)
+	if not at is Vector3:
+		return {}
+	return _animals.interact_target(at)
 
 
 func _weigh_animal_in_reach() -> Dictionary:
 	if _animals == null:
 		return {}
-	return _animals.weigh_target(GameState.standing_at(GameState.local_player_id))
+	var at: Variant = GameState.standing_at(GameState.local_player_id)
+	if not at is Vector3:
+		return {}
+	return _animals.weigh_target(at)
 
 
 func _weigh_prompt() -> String:
