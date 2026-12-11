@@ -230,7 +230,7 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 			break
 		changed = true
 	# After the rest, so an ask is picked by the lab level this look ends with.
-	if _update_dailies(farm, all, present, offers, played):
+	if _update_dailies(farm, all, present, offers and only_offer.is_empty(), played):
 		changed = true
 	return changed
 

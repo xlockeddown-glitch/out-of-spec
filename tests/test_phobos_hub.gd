@@ -465,8 +465,7 @@ func test_the_board_text_is_depth_tested_and_in_front_of_its_panel() -> String:
 			problems.append("The board text is fixed on the panel, not a billboard that cuts through it.")
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hub)
 	hub.free()
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 # --- The client side: a screen follows the host's word on its trip -----------------------------
