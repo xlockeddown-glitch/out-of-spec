@@ -75,6 +75,22 @@ func test_storm_morning_line_states_the_real_drop() -> String:
 	return ""
 
 
+func test_dawn_drop_uses_the_dawn_day_not_the_clock() -> String:
+	var storm: int = -1
+	for day: int in range(2, 400):
+		if Weather.storm_on(SEED, day) and not Weather.storm_on(SEED, 1):
+			storm = day
+			break
+	var saved: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0  # the clock still says day 1 (calm)
+	var gs: Node = _state()
+	gs._post_storm_dawn(storm)
+	var text: String = gs.phone_log[0] if not gs.phone_log.is_empty() else ""
+	gs.free()
+	GameClock.elapsed_days = saved
+	return "" if text.contains("down 30 %") else "Dawn line should show the storm drop, got '%s'." % text
+
+
 func test_calm_morning_has_no_storm_line() -> String:
 	for day: int in range(1, 400):
 		if not Weather.storm_on(SEED, day):
