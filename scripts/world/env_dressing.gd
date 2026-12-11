@@ -108,9 +108,14 @@ func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
 		node.position = Vector3(at.x, Terrain.height(at, {}, true), at.y)
 		node.rotation.y = float(prop["yaw"])
 		# The glb is one unit per voxel; draw it at its metres-per-voxel (EnvScatter.voxel_m).
-		var s: float = float(prop["scale"]) * EnvScatter.voxel_m(prop["model"])
+		var s: float = draw_scale(prop)
 		node.scale = Vector3(s, s, s)
 		parent.add_child(node)
+
+
+## Uniform node scale for `prop`: its own factor times metres per voxel of its model.
+static func draw_scale(prop: Dictionary) -> float:
+	return float(prop["scale"]) * EnvScatter.voxel_m(prop["model"])
 
 
 func _load_scene(model: StringName) -> PackedScene:
