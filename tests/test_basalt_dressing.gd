@@ -37,7 +37,7 @@ func _lamps() -> RoadLamps:
 
 
 func _on_screen(id: StringName) -> Color:
-	return Color.WHITE.lerp(BiomeData.ground_tint(id), TerrainGround.BIOME_STRENGTH) * Color(0.42, 0.5, 0.3)
+	return TerrainGround.ground_colour(id) * TerrainGround.GROUND_BASE
 
 
 func test_every_listed_vent_passes_and_lies_in_the_ridge() -> String:
