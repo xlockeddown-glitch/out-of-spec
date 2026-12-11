@@ -20,8 +20,13 @@ const TALUS_DARK := Color(0.40, 0.26, 0.20)
 const TALUS_LIGHT := Color(0.58, 0.40, 0.30)
 const FLOOR_DUST := Color(0.66, 0.46, 0.34)
 const ROCK_ROUGHNESS: float = 0.92
-const BAND_STEP_M: float = 0.1
 const WALL_HEIGHT_M: float = 7.2
+## The wall's voxel (x, y, z in m), three cells a band, and how far the old wall stood out of line.
+const WALL_VOXEL_M := Vector3(0.4, 0.4, 0.3)
+const WALL_BAND_CELLS: int = 3
+const WALL_OFFSET_M: float = 0.3
+## The wall's top and highest cells: a weathered rock tone, not salt white [PLACEHOLDER].
+const WALL_CAP := Color(0.60, 0.44, 0.32)
 
 
 ## Deterministic integer hash from coordinates and salt (no global RNG) [PLACEHOLDER].
@@ -44,24 +49,142 @@ static func rock_mat(color: Color, roughness: float = ROCK_ROUGHNESS) -> Standar
 	return material
 
 
-## A canyon wall face: a stack of one box per band, each a little shifted so the layers step
-## in and out, `size` wide and deep and `height` tall in all, standing on the floor at `at`.
-## Keeps exactly BANDS.size() direct children on "BandWall" (visual only, no collision).
-static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: float = WALL_HEIGHT_M) -> Node3D:
+## A canyon wall of voxel rock (slice 296): two or three offset runs along `size.x`, each a
+## stepped face and top, the strata bands breaking where the steps do, a rock-toned top and a few
+## fallen strata blocks at the foot. Visual only (no collision); the shape stays inside the old
+## footprint (x by `size.x`, z from -size.y/2 to size.y/2 + WALL_OFFSET_M) and is built from the
+## world seed alone (no global RNG), so host and guest draw the same wall. `floor_side` is +1 when
+## the open floor is on the +z side and -1 on the other; `allow` (xz -> bool) may veto a fallen block.
+## Direct children: "Run" meshes, then one "Fallen" node.
+static func add_band_wall(parent: Node3D, at: Vector3, size: Vector2, height: float = WALL_HEIGHT_M, world_seed: int = 0, salt: int = 0, floor_side: float = 1.0, allow: Callable = Callable()) -> Node3D:
 	var wall := Node3D.new()
 	wall.name = "BandWall"
 	wall.position = at
 	parent.add_child(wall)
-	var band_h: float = height / float(BANDS.size())
-	for index: int in BANDS.size():
-		var step: float = BAND_STEP_M * float((index * 3) % 4)
-		var band: MeshInstance3D = TunnelLook.part(
-			TunnelLook.box(Vector3(size.x, band_h, size.y + step)),
-			Vector3(0.0, band_h * (float(index) + 0.5), step * 0.5),
-			rock_mat(BANDS[index])
-		)
-		wall.add_child(band)
+	var run_index: int = 0
+	for run: Dictionary in wall_plan(size, height, world_seed, salt):
+		var voxels: Dictionary[Vector3i, Color] = run["voxels"]
+		var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
+		var hi := Vector3i(-(1 << 20), -(1 << 20), -(1 << 20))
+		for cell: Vector3i in voxels:
+			lo = Vector3i(mini(lo.x, cell.x), mini(lo.y, cell.y), mini(lo.z, cell.z))
+			hi = Vector3i(maxi(hi.x, cell.x), maxi(hi.y, cell.y), maxi(hi.z, cell.z))
+		var node := MeshInstance3D.new()
+		node.name = "Run%d" % run_index
+		run_index += 1
+		node.mesh = VoxelRock.mesh_from(voxels, WALL_VOXEL_M)
+		node.material_override = VoxelRock.material()
+		# mesh_from centres the mesh on its own cells: put that centre back where the cells are.
+		node.position = Vector3(lo + hi + Vector3i.ONE) * 0.5 * WALL_VOXEL_M + Vector3(-size.x * 0.5, 0.0, -size.y * 0.5)
+		wall.add_child(node)
+	var fallen := Node3D.new()
+	fallen.name = "Fallen"
+	wall.add_child(fallen)
+	for block: Dictionary in fallen_plan(at, size, world_seed, salt, floor_side, allow):
+		var voxels: Dictionary[Vector3i, Color] = {}
+		var n: Vector3i = block["cells"]
+		VoxelRock.fill(voxels, Vector3i.ZERO, n, block["colour"], block["salt"], 0.5)
+		var rock := MeshInstance3D.new()
+		rock.name = "FallenBlock%d" % fallen.get_child_count()
+		rock.mesh = VoxelRock.mesh_from(voxels, WALL_VOXEL_M)
+		rock.material_override = VoxelRock.material()
+		rock.position = block["at"]
+		fallen.add_child(rock)
 	return wall
+
+
+## The band a wall voxel at height cell `y` takes, the boundary pushed up or down a cell by `jitter`.
+static func wall_band(y: int, jitter: int) -> int:
+	return clampi((y + jitter) / WALL_BAND_CELLS, 0, BANDS.size() - 1)
+
+
+## The wall's runs as { "voxels": Dictionary[Vector3i, Color] } (cells counted from the wall's
+## -x, -z, floor corner), a pure function of the arguments.
+static func wall_plan(size: Vector2, height: float, world_seed: int, salt: int) -> Array[Dictionary]:
+	var nx: int = maxi(8, roundi(size.x / WALL_VOXEL_M.x))
+	var nz: int = maxi(2, roundi(size.y / WALL_VOXEL_M.z))
+	var ny: int = maxi(WALL_BAND_CELLS * 2, roundi(height / WALL_VOXEL_M.y))
+	var s: int = world_seed * 31 + salt
+	var runs: Array[Dictionary] = []
+	var count: int = 2 + VoxelRock.hash_int(s, 1, 0, 296) % 2
+	var jitter_max: int = maxi(1, nx / (count * 5))
+	var cut: int = 0
+	for r: int in count:
+		var next_cut: int = nx
+		if r < count - 1:
+			next_cut = nx * (r + 1) / count + VoxelRock.hash_int(s, r, 2, 296) % (jitter_max * 2 + 1) - jitter_max
+		# One cell of z shift, so the runs stand out of line (the old wall stepped out by up to 0.3 m).
+		var z_shift: int = VoxelRock.hash_int(s, r, 3, 296) % 2
+		var voxels: Dictionary[Vector3i, Color] = {}
+		for x: int in range(cut, next_cut):
+			var chunk: int = x / 4
+			var top: int = ny - VoxelRock.hash_int(s, chunk, 4, 296) % 4
+			if VoxelRock.hash_int(s, x, 5, 296) % 4 == 0:
+				top -= 1
+			for zl: int in nz:
+				var column: int = maxi(WALL_BAND_CELLS, top)
+				var face: bool = zl == 0 or zl == nz - 1
+				if face:
+					# The faces step in by up to two cells, and notch deeper now and then.
+					column -= 1 + VoxelRock.hash_int(s, x / 2, zl + 6, 296) % 3
+					if VoxelRock.hash_int(s, x, zl + 9, 296) % 9 == 0:
+						column -= 2 + VoxelRock.hash_int(s, x, zl + 12, 296) % 2
+				column = clampi(column, 2, ny)
+				var jitter: int = VoxelRock.hash_int(s, x / 3, zl / 2 + 15, 296) % 3 - 1
+				for y: int in column:
+					voxels[Vector3i(x, y, zl + z_shift)] = _wall_tone(y, jitter, y == column - 1, s, x, zl)
+		runs.append({ "voxels": voxels })
+		cut = next_cut
+	return runs
+
+
+## One wall voxel's colour: its band, speckled; the top band and the top cell in a rock tone, not salt white.
+static func _wall_tone(y: int, jitter: int, is_top: bool, s: int, x: int, z: int) -> Color:
+	var band: int = wall_band(y, jitter)
+	var base: Color = BANDS[band]
+	if band == BANDS.size() - 1 or is_top:
+		base = WALL_CAP.lerp(BANDS[band], 0.25 if VoxelRock.hash_int(s, x, z, 17) % 10 == 0 else 0.0)
+	var f: float = 0.92 + float(VoxelRock.hash_int(s, x * 7 + y, z, 18) % 17) * 0.01
+	return Color(clampf(base.r * f, 0.0, 1.0), clampf(base.g * f, 0.0, 1.0), clampf(base.b * f, 0.0, 1.0), 1.0)
+
+
+## The fallen strata blocks at the wall's foot as { "cells": Vector3i, "colour", "salt", "at" }
+## (`at` in the wall's own space), left out where `allow` (given the world x, z of the block's
+## middle) says no. Spaced along the wall by the seed.
+static func fallen_plan(at: Vector3, size: Vector2, world_seed: int, salt: int, floor_side: float, allow: Callable) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var s: int = world_seed * 31 + salt
+	var step: float = 3.2
+	var count: int = maxi(1, int(size.x / step))
+	for i: int in count:
+		var h: int = VoxelRock.hash_int(s, i, 7, 296)
+		if h % 5 == 0:
+			continue  # a gap now and then
+		var cells := Vector3i(2 + h % 3, 1 + (h / 5) % 2, 2 + (h / 11) % 2)
+		var dims: Vector3 = Vector3(cells) * WALL_VOXEL_M
+		var lx: float = (float(i) + 0.15 + float((h / 3) % 70) / 100.0) * step - size.x * 0.5
+		# Hugging the wall's foot, inside the old footprint: the wall's nominal face is a map-cell edge, and the
+		# block stays on the wall's side of it (the faces step in, so it shows in front of the notches).
+		var outer: float = size.y * 0.5 - 0.1
+		var lz: float = floor_side * (outer - dims.z * 0.5)
+		var world := Vector2(at.x + lx, at.z + lz)
+		# The whole block's footprint must be allowed, not just its middle.
+		var ok: bool = true
+		if allow.is_valid():
+			for dx: float in [-0.55, 0.55]:
+				for dz: float in [-0.55, 0.55]:
+					if not bool(allow.call(world + Vector2(dx * dims.x, dz * dims.z))):
+						ok = false
+		if not ok:
+			continue
+		var band: int = VoxelRock.hash_int(s, i, 8, 296) % (BANDS.size() - 1)
+		out.append({
+			"cells": cells,
+			"colour": BANDS[band].lerp(TALUS_DARK, 0.25),
+			"salt": 40 + i,
+			"at": Vector3(lx, dims.y * 0.5, lz),
+		})
+	return out
 
 
 ## A talus heap at a wall's foot: a few stacked, tilted rocks of two browns, `width_m` across

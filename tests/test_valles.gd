@@ -64,11 +64,11 @@ func test_the_hub_scene_loads_and_the_zone_row_points_to_it() -> String:
 	var holder := Node3D.new()
 	var wall: Node3D = VallesLook.add_band_wall(holder, Vector3.ZERO, Vector2(6.0, 1.0))
 	VallesLook.add_talus(holder, Vector3.ZERO, 4.0)
-	var bands: int = wall.get_child_count()
+	var runs: int = wall.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Run")).size()
 	var talus: bool = holder.get_node_or_null("Talus") != null
 	holder.free()
-	if bands != VallesLook.BANDS.size() or not talus:
-		return "The layered wall or the talus did not build (%d bands, talus %s)." % [bands, talus]
+	if runs < 2 or runs > 3 or not talus:
+		return "The canyon wall or the talus did not build (%d runs, talus %s)." % [runs, talus]
 	var seen: Array[Color] = []
 	for color: Color in VallesLook.BANDS:
 		if color in seen:
@@ -903,3 +903,121 @@ func test_depth_four_works_at_level_fifty_six_and_a_guest_command_obeys_the_gate
 	GameClock.elapsed_days = held_clock
 	FarmCommands.guest = held_guest
 	return _finish("\n".join(problems))
+
+
+# --- The canyon walls (slice 296) ----------------------------------------------------
+
+const _WALLS: Array = [
+	[Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2), 1, 1.0],
+	[Vector3(-20.0, 0.0, 3.6), Vector2(26.0, 1.2), 2, -1.0],
+	[Vector3(18.5, 0.0, 3.6), Vector2(29.0, 1.2), 3, -1.0],
+]
+
+
+func _wall_signature(world_seed: int) -> String:
+	var allow: Callable = VallesHub.wall_foot_allows(world_seed)
+	var parts: PackedStringArray = []
+	for w: Array in _WALLS:
+		for run: Dictionary in VallesLook.wall_plan(w[1], VallesLook.WALL_HEIGHT_M, world_seed, w[2]):
+			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
+			var h: int = voxels.size()
+			for cell: Vector3i in voxels:
+				h = (h * 31 + cell.x * 7 + cell.y * 13 + cell.z * 17 + int(voxels[cell].r * 255.0)) & 0x7fffffff
+			parts.append(str(h))
+		for block: Dictionary in VallesLook.fallen_plan(w[0], w[1], world_seed, w[2], w[3], allow):
+			parts.append("%s%s" % [block["cells"], block["at"]])
+	return ",".join(parts)
+
+
+func test_the_same_seed_builds_the_same_walls_and_another_seed_differs() -> String:
+	if _wall_signature(1210) != _wall_signature(1210):
+		return "The same seed drew two different canyon walls."
+	if _wall_signature(1210) == _wall_signature(77):
+		return "Two seeds drew the same canyon walls."
+	return ""
+
+
+func test_a_wall_stays_inside_its_old_footprint_and_is_not_a_flat_box() -> String:
+	for w: Array in _WALLS:
+		var size: Vector2 = w[1]
+		var heights: Dictionary = {}
+		for run: Dictionary in VallesLook.wall_plan(size, VallesLook.WALL_HEIGHT_M, 1210, w[2]):
+			var voxels: Dictionary[Vector3i, Color] = run["voxels"]
+			for cell: Vector3i in voxels:
+				var z_hi: float = -size.y * 0.5 + float(cell.z + 1) * VallesLook.WALL_VOXEL_M.z
+				var x_hi: float = float(cell.x + 1) * VallesLook.WALL_VOXEL_M.x
+				if z_hi > size.y * 0.5 + VallesLook.WALL_OFFSET_M + 0.001 or x_hi > size.x + 0.001:
+					return "A wall voxel leaves the old footprint at %s." % cell
+				if float(cell.y + 1) * VallesLook.WALL_VOXEL_M.y > VallesLook.WALL_HEIGHT_M + 0.001:
+					return "A wall voxel is taller than the old wall."
+				heights[cell.y] = true
+				if voxels[cell].is_equal_approx(VallesLook.SALT_WHITE):
+					return "A wall voxel is flat salt white."
+			if voxels.is_empty():
+				return "A wall run is empty."
+		if heights.size() < 12:
+			return "A wall is a flat slab (%d cell heights)." % heights.size()
+	return ""
+
+
+func test_fallen_wall_blocks_keep_off_every_keep_clear_cell_and_the_stem() -> String:
+	var seed_v: int = 1210
+	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(VallesDepth.ZONE, 0, {}, seed_v, 0)
+	var grid: PackedStringArray = VallesDepth.hub_grid()
+	var allow: Callable = VallesHub.wall_foot_allows(seed_v)
+	var placed: int = 0
+	for w: Array in _WALLS:
+		for block: Dictionary in VallesLook.fallen_plan(w[0], w[1], seed_v, w[2], w[3], allow):
+			placed += 1
+			var dims: Vector3 = Vector3(block["cells"]) * VallesLook.WALL_VOXEL_M
+			var at: Vector3 = block["at"]
+			for dx: float in [-0.5, 0.5]:
+				for dz: float in [-0.5, 0.5]:
+					var xz := Vector2(w[0].x + at.x + dx * dims.x, w[0].z + at.z + dz * dims.z)
+					var cell: Vector2i = AquiferDepth.cell_in(grid, Vector3(xz.x, 0.0, xz.y))
+					var is_rock: bool = cell.y >= 0 and cell.y < grid.size() and cell.x >= 0 and cell.x < grid[cell.y].length() and grid[cell.y][cell.x] == "#"
+					if keep.has(cell) and not is_rock:
+						return "A fallen block lies on a keep-clear cell at %s." % xz
+					if xz.x > VallesHub.STEM_X.x and xz.x < VallesHub.STEM_X.y:
+						return "A fallen block lies in the stem at %s." % xz
+	if placed < 5:
+		return "Only %d fallen blocks were placed." % placed
+	return ""
+
+
+func test_the_hub_map_is_unchanged_by_the_walls() -> String:
+	var before: PackedStringArray = VallesDepth.hub_grid().duplicate()
+	var holder := Node3D.new()
+	VallesLook.add_band_wall(holder, Vector3.ZERO, Vector2(20.0, 1.2), VallesLook.WALL_HEIGHT_M, 5, 1)
+	holder.free()
+	return "" if before == VallesDepth.hub_grid() else "Drawing a wall changed the hub's blocked cells."
+
+
+## Godot's front faces are clockwise: each triangle's winding normal must point against its stored normal.
+func test_the_wall_and_fallen_block_meshes_are_wound_clockwise() -> String:
+	var holder := Node3D.new()
+	var wall: Node3D = VallesLook.add_band_wall(holder, Vector3.ZERO, Vector2(14.0, 1.2), VallesLook.WALL_HEIGHT_M, 1210, 1, 1.0)
+	var err: String = ""
+	var meshes: int = 0
+	var all: Array[Node] = wall.get_children()
+	for n: Node in wall.get_node("Fallen").get_children():
+		all.append(n)
+	for n: Node in all:
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		meshes += 1
+		var arrays: Array = mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t: int in indices.size() / 3:
+			var a: int = indices[t * 3]
+			var winding: Vector3 = (verts[indices[t * 3 + 1]] - verts[a]).cross(verts[indices[t * 3 + 2]] - verts[a])
+			if winding.dot(normals[a]) >= 0.0:
+				err = "A wall mesh has a triangle wound counter-clockwise (inside out)."
+				break
+	holder.free()
+	if err == "" and meshes < 2:
+		return "The wall built %d meshes." % meshes
+	return err

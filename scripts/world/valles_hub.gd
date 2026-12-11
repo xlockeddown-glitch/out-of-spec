@@ -56,12 +56,29 @@ func _build_zone() -> void:
 	_add_scatter()
 
 
-## The canyon's two walls: a banded face along the north and the south edge of the floor [PLACEHOLDER].
+## The canyon's walls: voxel strata along the north and the south edge of the floor [PLACEHOLDER].
+## Each wall is built from the world seed alone (the same for host and guest); its fallen blocks
+## keep off every keep-clear cell and the stem.
 func _draw_walls() -> void:
-	VallesLook.add_band_wall(_depth_props, Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2))
+	var allow: Callable = wall_foot_allows(GameState.world_seed)
+	VallesLook.add_band_wall(_depth_props, Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 1, 1.0, allow)
 	# The south wall stops short of the stem (x -7 to 4) that the rover drives through.
-	VallesLook.add_band_wall(_depth_props, Vector3(-20.0, 0.0, 3.6), Vector2(26.0, 1.2))
-	VallesLook.add_band_wall(_depth_props, Vector3(18.5, 0.0, 3.6), Vector2(29.0, 1.2))
+	VallesLook.add_band_wall(_depth_props, Vector3(-20.0, 0.0, 3.6), Vector2(26.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 2, -1.0, allow)
+	VallesLook.add_band_wall(_depth_props, Vector3(18.5, 0.0, 3.6), Vector2(29.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 3, -1.0, allow)
+
+
+## Whether a fallen wall block may lie at a world x, z: not on a keep-clear cell (start, hatch, pad,
+## sign, finds, doors), not in the stem, and and only over rock or free floor [PLACEHOLDER].
+static func wall_foot_allows(world_seed: int) -> Callable:
+	var grid: PackedStringArray = VallesDepth.hub_grid()
+	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(VallesDepth.ZONE, 0, {}, world_seed, 0)
+	return func(xz: Vector2) -> bool:
+		if xz.x > STEM_X.x - 1.0 and xz.x < STEM_X.y + 1.0:
+			return false
+		var cell: Vector2i = AquiferDepth.cell_in(grid, Vector3(xz.x, 0.0, xz.y))
+		if cell.y >= 0 and cell.y < grid.size() and cell.x >= 0 and cell.x < grid[cell.y].length() and grid[cell.y][cell.x] == "#":
+			return true  # over rock: already blocked, whatever the margin says
+		return not keep.has(cell)
 
 
 ## Talus heaps along each wall foot, a core rack and a banded post pair at the way down
