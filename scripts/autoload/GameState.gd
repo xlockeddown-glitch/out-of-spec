@@ -1789,6 +1789,13 @@ func put_farm(data: Dictionary) -> void:
 				states[id]["usage_drift_rate"] = rate
 		else:
 			push_warning("GameState: saved sensor '%s' is not in %s; skipped." % [id, DRIFT_TABLE])
+	# The steering wear rate comes from the data file, not the save (slice 292):
+	# an old save holds the old rate, and Bram's treads scale the data rate.
+	if states.has(STEERING_ID):
+		var steer_rate: float = (fresh.sensors[STEERING_ID] as DriftingSensor).usage_drift_rate
+		if data.get("has_wide_treads", false):
+			steer_rate *= DataManager.get_number(ITEMS_TABLE, "wide_treads/usage_drift_multiplier", 0.5)
+		states[STEERING_ID]["usage_drift_rate"] = steer_rate
 	sensors_from_dict(states)
 	for field: String in SAVED_FIELDS + SAVED_LATER:
 		var value: Variant = data.get(field, fresh.get(field))
