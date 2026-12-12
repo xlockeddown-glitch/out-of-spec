@@ -12,6 +12,8 @@ extends RefCounted
 ##  Belt:   0 the original five small pits, 1 and 2 the same five moved round the deck.
 
 const PLANS: int = 3
+## How far past its radius a pit's rim spokes stand (MoonLook.add_crater), for the overlap checks (slice 309).
+const RIM_REACH_M: float = 1.2 # [PLACEHOLDER]
 ## The hash tag of the question (700 is the far hubs'; the zone's own stream keeps them apart).
 const TAG_MOON_PLAN: int = 710
 
@@ -32,8 +34,8 @@ const DEIMOS_DUST: Array = [
 ]
 const BELT_CRATERS: Array = [
 	[Vector3(-18.0, -17.0, 2.6), Vector3(19.0, 18.0, 3.2), Vector3(20.0, -5.0, 2.0), Vector3(-5.0, 20.5, 2.4), Vector3(-21.0, 14.0, 1.8)],
-	[Vector3(-20.0, -14.0, 2.6), Vector3(-19.0, 18.0, 3.2), Vector3(20.0, -14.0, 2.0), Vector3(8.0, 19.5, 2.4), Vector3(20.0, 11.0, 1.8)],
-	[Vector3(5.0, -19.0, 2.6), Vector3(-18.0, 17.0, 2.4), Vector3(19.0, 16.0, 2.0), Vector3(-12.0, 19.5, 2.4), Vector3(20.0, -8.0, 1.8)],
+	[Vector3(-20.0, -14.0, 2.6), Vector3(-19.0, 18.0, 3.2), Vector3(19.0, -11.0, 2.0), Vector3(8.0, 19.5, 2.4), Vector3(20.0, 11.0, 1.8)],
+	[Vector3(0.0, -18.6, 2.6), Vector3(-18.0, 17.0, 2.4), Vector3(19.0, 16.0, 2.0), Vector3(-5.0, 19.0, 2.4), Vector3(20.0, -8.0, 1.8)],
 ]
 
 

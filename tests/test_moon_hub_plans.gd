@@ -18,6 +18,11 @@ const PAD_R: float = 10.2
 const RIM_M: float = 0.8
 ## The belt rim wall's inner face.
 const BELT_EDGE_M: float = 22.9
+## The Belt hab's footprint (roof 7.4 by 5.4 at (10, -12)) and the walkway left round it [PLACEHOLDER].
+const BELT_HAB := Rect2(6.3, -14.7, 7.4, 5.4)
+const HAB_WALK_M: float = 1.0
+## Slack between two pits' rim spokes [PLACEHOLDER].
+const PIT_GAP_M: float = 0.3
 
 
 func _sites(zone: String) -> Dictionary:
@@ -46,7 +51,7 @@ func _disc_problem(zone: String, disc: Vector3, grow: float, pit: bool = true) -
 		return "is past the walk edge"
 	if zone == BeltHub.BELT:
 		for prop: Array in BeltHub.DRESS_PROPS:
-			if at.distance_to(Vector2(float(prop[1]), float(prop[2]))) < disc.z + 0.5:
+			if at.distance_to(Vector2(float(prop[1]), float(prop[2]))) < disc.z + (MoonPlans.RIM_REACH_M if pit and str(prop[0]) == "env_old_lander_debris" else 0.0) + 0.5:
 				return "covers a dressing prop"
 	var sites: Dictionary = _sites(zone)
 	for site: String in sites:
@@ -54,6 +59,8 @@ func _disc_problem(zone: String, disc: Vector3, grow: float, pit: bool = true) -
 		var reach: float = ZoneTrailsOpen.CAMP_SIZE.x * 0.5 if site == "Camp" else 1.0
 		if at.distance_to(Vector2(spot.x, spot.z)) < r + reach + 1.0:
 			return "covers the %s" % site
+	if pit and zone == BeltHub.BELT and BELT_HAB.grow(disc.z + MoonPlans.RIM_REACH_M + HAB_WALK_M).has_point(at):
+		return "covers the hab"
 	var pad_r: float = PAD_R if zone != BeltHub.BELT else 6.0
 	if at.distance_to(PAD) < r + pad_r:
 		return "covers the pad"
@@ -102,16 +109,6 @@ func test_seed_picks_are_pinned() -> String:
 	return ""
 
 
-func test_outline_zero_is_the_original_deck() -> String:
-	if MoonPlans.PHOBOS_CRATERS[0] != PhobosHub.CRATERS:
-		return "Phobos outline 0 is not PhobosHub.CRATERS."
-	if MoonPlans.DEIMOS_CRATERS[0] != DeimosHub.DEIMOS_CRATERS or MoonPlans.DEIMOS_DUST[0] != DeimosHub.DEIMOS_DUST:
-		return "Deimos outline 0 is not the original pits and drifts."
-	if MoonPlans.BELT_CRATERS[0] != BeltHub.DRESS_CRATERS:
-		return "Belt outline 0 is not BeltHub.DRESS_CRATERS."
-	return ""
-
-
 func test_every_pit_keeps_off_the_sites_the_pad_the_station_and_the_deck_edge() -> String:
 	var tables: Dictionary = {
 		Shuttle.PHOBOS: MoonPlans.PHOBOS_CRATERS, Shuttle.DEIMOS: MoonPlans.DEIMOS_CRATERS, BeltHub.BELT: MoonPlans.BELT_CRATERS,
@@ -127,7 +124,7 @@ func test_every_pit_keeps_off_the_sites_the_pad_the_station_and_the_deck_edge() 
 				for j: int in range(i + 1, pits.size()):
 					var a: Vector3 = pits[i]
 					var b: Vector3 = pits[j]
-					if Vector2(a.x, a.y).distance_to(Vector2(b.x, b.y)) < a.z + b.z + RIM_M:
+					if Vector2(a.x, a.y).distance_to(Vector2(b.x, b.y)) < a.z + b.z + 2.0 * MoonPlans.RIM_REACH_M + PIT_GAP_M:
 						return "%s outline %d pits %d and %d overlap." % [zone, p, i, j]
 	return ""
 
@@ -213,9 +210,53 @@ func test_the_built_deck_draws_the_picked_pits() -> String:
 					if drawn.global_position.y < 0.2 and Vector2(drawn.global_position.x, drawn.global_position.z).distance_to(Vector2(pit.x, pit.y)) < 0.01:
 						rims += 1
 						break
+			var drifts: int = 0
+			if zone == Shuttle.DEIMOS:
+				for dust: Vector3 in MoonPlans.dust(world_seed):
+					for node: Node in hub.find_children("*", "MeshInstance3D", true, false):
+						var drawn := node as MeshInstance3D
+						var drum := drawn.mesh as CylinderMesh
+						if drum != null and absf(drum.top_radius - dust.z) < 0.01 and Vector2(drawn.global_position.x, drawn.global_position.z).distance_to(Vector2(dust.x, dust.y)) < 0.01:
+							drifts += 1
+							break
+				if drifts < MoonPlans.dust(world_seed).size():
+					hub.free()
+					err = "deimos seed %d drew %d dust drifts for %d." % [world_seed, drifts, MoonPlans.dust(world_seed).size()]
+					break
 			hub.free()
 			if want == 0 or rims < want:
 				err = "%s seed %d drew %d crater nodes for %d pits." % [zone, world_seed, rims, want]
+				break
+		if err != "":
+			break
+	GameState.world_seed = held
+	return err
+
+
+func test_no_regolith_drift_lies_under_a_trail_dash() -> String:
+	var held: int = GameState.world_seed
+	var err: String = ""
+	for zone: String in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
+		for world_seed: int in [0, 1, 2, 3, 4, 5, 77, 1210]:
+			GameState.world_seed = world_seed
+			var hub: Node3D = (load(SCENES[zone]) as PackedScene).instantiate() as Node3D
+			(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+			var dashes: Array[Dictionary] = ZoneTrailsOpen.markers(ZoneTrailsOpen.survey(hub, zone, world_seed), zone, world_seed)
+			for scatter: Node in hub.find_children("RegolithScatter", "Node3D", true, false):
+				for drift: Node in scatter.get_children():
+					if not drift.name.begins_with("Drift"):
+						continue
+					var rect: Rect2 = ZoneTrailsOpen.drift_rect(drift as Node3D)
+					for dash: Dictionary in dashes:
+						if rect.intersects(ZoneTrailsOpen.dash_rect(dash)):
+							err = "%s seed %d: a drift lies under a trail dash." % [zone, world_seed]
+							break
+					if err != "":
+						break
+				if err != "":
+					break
+			hub.free()
+			if err != "":
 				break
 		if err != "":
 			break

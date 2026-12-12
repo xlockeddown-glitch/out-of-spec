@@ -23,14 +23,14 @@ func _winding_error(mesh: Mesh, label: String) -> String:
 
 func test_each_dust_disc_has_its_own_height_and_the_craters_sit_above_them_all() -> String:
 	var tops: Array[float] = []
-	for i: int in DeimosHub.DEIMOS_DUST.size():
+	for i: int in MoonPlans.dust(1210).size():
 		tops.append(DeimosHub.DUST_BASE_M + DeimosHub.DUST_STEP_M * float(i))
 	for i: int in tops.size():
 		for j: int in range(i + 1, tops.size()):
 			if absf(tops[i] - tops[j]) < 0.001:
 				return "Dust discs %d and %d share a top height." % [i, j]
 	var highest_dust: float = tops.max()
-	for i: int in DeimosHub.DEIMOS_CRATERS.size():
+	for i: int in MoonPlans.craters("deimos", 1210).size():
 		var pit_y: float = 0.03 + DeimosHub.CRATER_LIFT_M + DeimosHub.CRATER_STEP_M * float(i)
 		if pit_y <= highest_dust + 0.001:
 			return "Crater %d is not above the dust (it would shimmer against it)." % i
@@ -39,17 +39,18 @@ func test_each_dust_disc_has_its_own_height_and_the_craters_sit_above_them_all()
 
 ## The lander pad is at (-14, 1), as DeimosHub calls MoonLook.add_lander_pad.
 func test_dust_discs_keep_off_the_sites_the_pad_and_the_craters() -> String:
-	for dust: Vector3 in DeimosHub.DEIMOS_DUST:
-		var at := Vector2(dust.x, dust.y)
-		for part: String in DeimosHub.DEIMOS_SPOTS:
-			var spot: Vector3 = DeimosHub.DEIMOS_SPOTS[part]
-			if at.distance_to(Vector2(spot.x, spot.z)) < dust.z + 1.5:
-				return "A dust disc at %s covers the %s." % [at, part]
-		if at.distance_to(Vector2(-14.0, 1.0)) < dust.z + 4.5:
-			return "A dust disc at %s covers the landing pad." % at
-		for crater: Vector3 in DeimosHub.DEIMOS_CRATERS:
-			if at.distance_to(Vector2(crater.x, crater.y)) < dust.z + crater.z:
-				return "A dust disc at %s overlaps a crater." % at
+	for world_seed: int in range(0, 12):
+		for dust: Vector3 in MoonPlans.dust(world_seed):
+			var at := Vector2(dust.x, dust.y)
+			for part: String in DeimosHub.DEIMOS_SPOTS:
+				var spot: Vector3 = DeimosHub.DEIMOS_SPOTS[part]
+				if at.distance_to(Vector2(spot.x, spot.z)) < dust.z + 1.5:
+					return "Seed %d: a dust disc at %s covers the %s." % [world_seed, at, part]
+			if at.distance_to(Vector2(-14.0, 1.0)) < dust.z + 4.5:
+				return "Seed %d: a dust disc at %s covers the landing pad." % [world_seed, at]
+			for crater: Vector3 in MoonPlans.craters("deimos", world_seed):
+				if at.distance_to(Vector2(crater.x, crater.y)) < dust.z + crater.z:
+					return "Seed %d: a dust disc at %s overlaps a crater." % [world_seed, at]
 	return ""
 
 
@@ -186,8 +187,9 @@ func test_a_lifted_crater_carries_its_rim_up_with_it() -> String:
 
 
 func test_the_dust_discs_leave_the_scatter_keep_clear_mask_alone() -> String:
-	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear("deimos", 0, {}, 1210, 0)
-	for dust: Vector3 in DeimosHub.DEIMOS_DUST:
-		if keep.has(ZoneScatter.moon_cell_of(Vector3(dust.x, 0.0, dust.y))):
-			return "The dust disc at (%s, %s) is in the scatter keep-clear mask." % [dust.x, dust.y]
+	for world_seed: int in range(0, 12):
+		var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear("deimos", 0, {}, world_seed, 0)
+		for dust: Vector3 in MoonPlans.dust(world_seed):
+			if keep.has(ZoneScatter.moon_cell_of(Vector3(dust.x, 0.0, dust.y))):
+				return "Seed %d: the dust disc at (%s, %s) is in the scatter keep-clear mask." % [world_seed, dust.x, dust.y]
 	return ""
