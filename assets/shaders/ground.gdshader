@@ -14,6 +14,8 @@ uniform float wall_from = 0.955;
 uniform float wall_to = 0.925;
 uniform float band_m = 0.25;
 uniform float strata_mix = 0.8;
+// The season's tint over level ground: rgb, and alpha for how far the ground leans to it (slice 299).
+uniform vec4 season_tint = vec4(1.0, 1.0, 1.0, 0.0);
 
 varying vec3 world_at;
 
@@ -43,6 +45,7 @@ void fragment() {
 	rock = mix(rock, band_4.rgb, step(3.0, pick));
 	// A dark seam where one layer meets the next.
 	rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
+	ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
 	ALBEDO = mix(ground, rock, wall * strata_mix);
 	ROUGHNESS = 1.0;
 }

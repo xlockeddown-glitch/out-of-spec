@@ -27,6 +27,18 @@ const SALT_SEASON_SCALE: int = 223
 const SALT_SEASON_JX: int = 224
 const SALT_SEASON_JZ: int = 225
 const SALT_DRIFT_ROLL: int = 230
+const SALT_DECAL_ROLL: int = 226
+const SALT_DECAL_YAW: int = 227
+const SALT_DECAL_SIZE: int = 228
+## Largest height difference across a decal's footprint. [PLACEHOLDER]
+## Spacing of the footprint sample lattice. [PLACEHOLDER]
+const FOOTPRINT_GRID_M: float = 0.5
+const FOOTPRINT_STEP_M: float = 0.08
+const SALT_DECAL_JX: int = 236
+const SALT_DECAL_JZ: int = 237
+const SALT_SAND_ROLL: int = 233
+const SALT_SAND_YAW: int = 234
+const SALT_SAND_SIZE: int = 235
 const SALT_DRIFT_YAW: int = 231
 const SALT_DRIFT_SCALE: int = 232
 const SALT_CLUSTER_COUNT: int = 250
@@ -56,6 +68,22 @@ const SEASON_FROST_CHANCE: int = 32 # ~1 in 8 cells in winter.
 const SEASON_MOSS_CHANCE: int = 128 # ~1 in 2 cells in the farm ring.
 const SEASON_TRACK_CHANCE: int = 28 # ~1 in 9 flat cells in spring/summer.
 const SEASON_DRIFT_CHANCE: int = 85 # ~1 in 3 permanent rocks when drift is active.
+
+## Ground decals (slice 299), all [PLACEHOLDER]: puddles in autumn, snow patches in winter, sand drifts against rocks on drift days.
+## Roll thresholds out of 256 over the flat accepted cells; radii in metres.
+const PUDDLE_CHANCE: int = 40
+const SNOW_PATCH_CHANCE: int = 56
+const SAND_DRIFT_CHANCE: int = 120 # of the permanent rocks, on a drift day.
+const PUDDLE_RADIUS_M := Vector2(0.7, 1.5)
+const SNOW_RADIUS_M := Vector2(1.0, 2.2)
+const SAND_RADIUS_M := Vector2(0.9, 1.6)
+## The season's tint over the ground, as an sRGB colour whose alpha says how far the ground leans to it [PLACEHOLDER].
+const SEASON_GROUND: Dictionary[StringName, Color] = {
+	&"spring": Color(0.50, 0.62, 0.36, 0.22),
+	&"summer": Color(0.88, 0.66, 0.38, 0.20),
+	&"autumn": Color(0.26, 0.26, 0.32, 0.30),
+	&"winter": Color(0.86, 0.91, 1.0, 0.38),
+}
 
 ## Ring width beyond the farm circle for greenhouse moss [PLACEHOLDER].
 const MOSS_RING_M: float = 14.0
@@ -431,6 +459,75 @@ static func seasonal_props(world_seed: int, day: int) -> Array[Dictionary]:
 		if not beacon_cells.has(Terrain.cell_at(prop["at"])):
 			kept.append(prop)
 	return kept
+
+
+## The ground's season colour for the shader: rgb in linear terms, alpha the strength.
+static func ground_season(season: StringName) -> Color:
+	var tint: Color = SEASON_GROUND.get(season, Color(1, 1, 1, 0))
+	var linear: Color = tint.srgb_to_linear()
+	return Color(linear.r, linear.g, linear.b, tint.a)
+
+
+## Flat ground decals for `world_seed` and `day` (as GameClock.get_day_index gives it): {kind, at, yaw, rx, rz}.
+## Display only. Depends on the seed and the day alone, so host and guest draw the same.
+static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
+	_ensure_seed_cache(world_seed)
+	var season: StringName = season_for_day(day)
+	var out: Array[Dictionary] = []
+	if season == &"autumn" or season == &"winter":
+		var kind: StringName = &"puddle" if season == &"autumn" else &"snow"
+		var chance: int = PUDDLE_CHANCE if season == &"autumn" else SNOW_PATCH_CHANCE
+		var radius: Vector2 = PUDDLE_RADIUS_M if season == &"autumn" else SNOW_RADIUS_M
+		for cell: Vector2i in _accepted_cells:
+			if SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_DECAL_ROLL) & 255 >= chance:
+				continue
+			var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_DECAL_JX, SALT_DECAL_JZ)
+			var decal: Dictionary = _decal(world_seed, cell, kind, at, radius, SALT_DECAL_YAW, SALT_DECAL_SIZE)
+			if _footprint_ok(at, decal["rx"]):
+				out.append(decal)
+	if drift_active(world_seed, day):
+		for prop: Dictionary in permanent_props(world_seed):
+			if not prop["model"] in ROCK_MODELS:
+				continue
+			var base_cell: Vector2i = Terrain.cell_at(prop["at"])
+			if SurfaceScatter.cell_hash(world_seed, base_cell.x, base_cell.y, SALT_SAND_ROLL) & 255 >= SAND_DRIFT_CHANCE:
+				continue
+			var lee: Vector2 = prop["at"] + DRIFT_LEE * 0.7
+			var sand: Dictionary = _decal(world_seed, base_cell, &"sand", lee, SAND_RADIUS_M, SALT_SAND_YAW, SALT_SAND_SIZE)
+			if _footprint_ok(lee, sand["rx"]):
+				out.append(sand)
+	return out
+
+
+## True when every point within `reach` metres of `at` (1 m grid) is clear and flat and no higher or lower
+## than the centre by more than a hand's width, so a decal never hangs over a road, a keep-clear cell or a step.
+static func _footprint_ok(at: Vector2, reach: float) -> bool:
+	var centre_h: float = Terrain.height(at, {}, true)
+	var steps: int = int(ceilf(reach / FOOTPRINT_GRID_M))
+	for dz: int in range(-steps, steps + 1):
+		for dx: int in range(-steps, steps + 1):
+			var off := Vector2(dx, dz) * FOOTPRINT_GRID_M
+			if off.length() > reach:
+				off = off.normalized() * reach # pull outer lattice points onto the rim
+			var p: Vector2 = at + off
+			if not _is_point_clear(p, Terrain.cell_at(p)) or not _is_flat(p):
+				return false
+			if absf(Terrain.height(p, {}, true) - centre_h) > FOOTPRINT_STEP_M:
+				return false
+	return true
+
+
+static func _decal(world_seed: int, cell: Vector2i, kind: StringName, at: Vector2, radius: Vector2, salt_yaw: int, salt_size: int) -> Dictionary:
+	var size: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, salt_size)
+	var rx: float = lerpf(radius.x, radius.y, float(size & 255) / 255.0)
+	var squash: float = lerpf(0.55, 1.0, float((size >> 8) & 255) / 255.0)
+	return {
+		"kind": kind,
+		"at": at,
+		"yaw": float(SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, salt_yaw) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
+		"rx": rx,
+		"rz": rx * squash,
+	}
 
 
 static func _seasonal_for(world_seed: int, season: StringName, drift: bool) -> Array[Dictionary]:

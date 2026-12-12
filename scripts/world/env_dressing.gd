@@ -8,6 +8,16 @@ var _missing_models: Dictionary[StringName, bool] = {}
 var _permanent: Node3D
 var _season: Node3D
 var _storm: Node3D
+var _decals: Node3D
+var _decal_spots: Dictionary[StringName, Array] = {}
+var _decal_multis: Dictionary[StringName, MultiMesh] = {}
+## Flat ground decals [PLACEHOLDER]: colour, roughness, alpha.
+const DECAL_LOOK: Dictionary[StringName, Array] = {
+	&"puddle": [Color(0.10, 0.14, 0.20, 0.8), 0.05],
+	&"snow": [Color(0.93, 0.95, 1.0, 1.0), 1.0],
+	&"sand": [Color(0.80, 0.60, 0.36, 1.0), 1.0],
+}
+const DECAL_THICK_M: float = 0.04
 var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
@@ -91,7 +101,45 @@ func _refresh_season(world_seed: int, day: int) -> void:
 	add_child(_season)
 	_season_key = _season_key_for(world_seed, day)
 	_populate(_season, EnvScatter.seasonal_props(world_seed, day))
+	_build_decals(EnvScatter.season_decals(world_seed, day))
 	_refresh_visibility()
+
+
+## One MultiMesh per decal kind: flat discs lying on the ground.
+func _build_decals(list: Array[Dictionary]) -> void:
+	if is_instance_valid(_decals):
+		_decals.free()
+	_decals = Node3D.new()
+	_decals.name = "Decals"
+	add_child(_decals)
+	_decal_spots.clear()
+	_decal_multis.clear()
+	for decal: Dictionary in list:
+		_decal_spots.get_or_add(decal["kind"], []).append(decal)
+	for kind: StringName in _decal_spots:
+		var look: Array = DECAL_LOOK[kind]
+		var disc := CylinderMesh.new()
+		disc.top_radius = 1.0
+		disc.bottom_radius = 1.0
+		disc.height = DECAL_THICK_M
+		disc.radial_segments = 14
+		disc.rings = 1
+		var material := StandardMaterial3D.new()
+		material.albedo_color = look[0]
+		material.roughness = look[1]
+		if (look[0] as Color).a < 1.0:
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.metallic = 0.3
+		disc.material = material
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = disc
+		multi.instance_count = _decal_spots[kind].size()
+		var drawing := MultiMeshInstance3D.new()
+		drawing.multimesh = multi
+		drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_decals.add_child(drawing)
+		_decal_multis[kind] = multi
 
 
 func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
@@ -135,7 +183,36 @@ func _load_scene(model: StringName) -> PackedScene:
 	return scene
 
 
+## True when a dug or stone cell lies under any 1 m point of the decal's footprint.
+func _footprint_disturbed(at: Vector2, reach: float) -> bool:
+	var steps: int = int(ceilf(reach / EnvScatter.FOOTPRINT_GRID_M))
+	for dz: int in range(-steps, steps + 1):
+		for dx: int in range(-steps, steps + 1):
+			var off := Vector2(dx, dz) * EnvScatter.FOOTPRINT_GRID_M
+			if off.length() > reach:
+				off = off.normalized() * reach # pull outer lattice points onto the rim
+			var cell: Vector2i = Terrain.cell_at(at + off)
+			if GameState.dug.get(cell, 0) > 0 or GameState.stone_pieces.has(cell):
+				return true
+	return false
+
+
+func _refresh_decals() -> void:
+	for kind: StringName in _decal_spots:
+		var multi: MultiMesh = _decal_multis[kind]
+		var shown: int = 0
+		for decal: Dictionary in _decal_spots[kind]:
+			var at: Vector2 = decal["at"]
+			if _footprint_disturbed(at, float(decal["rx"])):
+				continue
+			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
+			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * 0.25, at.y)))
+			shown += 1
+		multi.visible_instance_count = shown
+
+
 func _refresh_visibility() -> void:
+	_refresh_decals()
 	for group: Node3D in [_permanent, _season, _storm]:
 		if not is_instance_valid(group):
 			continue

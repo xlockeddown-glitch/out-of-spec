@@ -58,6 +58,23 @@ var _biome_tints := PackedColorArray()
 var _biome_note: CanvasLayer
 
 
+var _season_key: String = ""
+
+
+## The season tints the ground (slice 299): from the seed and the synced day only, so every PC agrees.
+func _process(_delta: float) -> void:
+	if half_m != Terrain.HALF_M:
+		return
+	var shader := material as ShaderMaterial
+	if shader == null:
+		return
+	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
+	if String(season) == _season_key:
+		return
+	_season_key = String(season)
+	shader.set_shader_parameter("season_tint", EnvScatter.ground_season(season))
+
+
 func _ready() -> void:
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
