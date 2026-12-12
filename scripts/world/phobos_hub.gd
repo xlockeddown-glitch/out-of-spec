@@ -443,7 +443,10 @@ func _make_console() -> Clickable:
 	screen.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
 	root.add_child(screen)
 	MoonLook.add_console_detail(root)
-	root.add_child(_label(_console_label(), Vector3(0.0, 1.3, -0.02), 40, MoonLook.SCREEN_GLOW))
+	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
+	var name_tag: Label3D = _label(_console_label(), Vector3(0.0, 2.1, 0.0), 40, MoonLook.SCREEN_GLOW)
+	name_tag.no_depth_test = true
+	root.add_child(name_tag)
 	add_child(root)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"

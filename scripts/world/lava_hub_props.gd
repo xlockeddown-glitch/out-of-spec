@@ -137,7 +137,8 @@ static func board_node(title: String) -> Node3D:
 	board.add_child(_part(_box(Vector3(0.06, 0.06, 0.03)), Vector3(-0.4, 1.39, 0.085), _flat(TunnelLook.BRASS)))
 	board.add_child(_part(_box(Vector3(0.52, 0.36, 0.02)), Vector3(0.35, 0.95, 0.075), _flat(TunnelLook.CREAM)))
 	board.add_child(_part(_box(Vector3(0.06, 0.06, 0.03)), Vector3(0.35, 1.09, 0.085), _flat(TunnelLook.BRASS)))
-	board.add_child(_label(title, Vector3(0.0, 2.0, 0.0)))
+	# Above the cap by a clear label height, so the camera's tilt never lays the board across it [PLACEHOLDER].
+	board.add_child(_label(title, Vector3(0.0, 2.5, 0.0)))
 	return board
 
 
