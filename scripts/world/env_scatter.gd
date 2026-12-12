@@ -79,10 +79,26 @@ const SNOW_RADIUS_M := Vector2(1.0, 2.2)
 const SAND_RADIUS_M := Vector2(0.9, 1.6)
 ## The season's tint over the ground, as an sRGB colour whose alpha says how far the ground leans to it [PLACEHOLDER].
 const SEASON_GROUND: Dictionary[StringName, Color] = {
-	&"spring": Color(0.50, 0.62, 0.36, 0.22),
-	&"summer": Color(0.88, 0.66, 0.38, 0.20),
-	&"autumn": Color(0.26, 0.26, 0.32, 0.30),
+	&"spring": Color(0.36, 0.70, 0.28, 0.45), # [PLACEHOLDER] Slice 315: green.
+	&"summer": Color(0.95, 0.68, 0.26, 0.42), # [PLACEHOLDER] Slice 315: gold.
+	&"autumn": Color(0.64, 0.26, 0.10, 0.55), # [PLACEHOLDER] Slice 315: russet umber.
 	&"winter": Color(0.86, 0.91, 1.0, 0.38),
+}
+## Slice 315: the season's sky (ProceduralSkyMaterial top and horizon) [PLACEHOLDER].
+## Winter has no entry: it keeps the scene's own sky.
+const SEASON_SKY: Dictionary[StringName, Dictionary] = {
+	&"spring": { # [PLACEHOLDER] Cool teal top, mint horizon.
+		&"sky_top": Color(0.30, 0.52, 0.62),
+		&"sky_horizon": Color(0.68, 0.82, 0.72),
+	},
+	&"summer": { # [PLACEHOLDER] Dusty top, amber horizon.
+		&"sky_top": Color(0.55, 0.46, 0.38),
+		&"sky_horizon": Color(0.96, 0.78, 0.50),
+	},
+	&"autumn": { # [PLACEHOLDER] Slate-violet top, rose-grey horizon.
+		&"sky_top": Color(0.30, 0.30, 0.44),
+		&"sky_horizon": Color(0.74, 0.58, 0.54),
+	},
 }
 
 ## Ring width beyond the farm circle for greenhouse moss [PLACEHOLDER].
@@ -504,6 +520,12 @@ static func ground_season(season: StringName) -> Color:
 	var tint: Color = SEASON_GROUND.get(season, Color(1, 1, 1, 0))
 	var linear: Color = tint.srgb_to_linear()
 	return Color(linear.r, linear.g, linear.b, tint.a)
+
+
+## The season's sky colours {sky_top, sky_horizon}, or {} for winter and unknown seasons (scene default).
+static func sky_season(season: StringName) -> Dictionary:
+	var sky: Dictionary = SEASON_SKY.get(season, {})
+	return sky.duplicate()
 
 
 ## Flat ground decals for `world_seed` and `day` (as GameClock.get_day_index gives it): {kind, at, yaw, rx, rz}.
