@@ -67,3 +67,22 @@ func test_orthographic_camera_scales_by_view_size() -> String:
 			break
 	camera.free()
 	return result
+
+
+func test_authored_scale_is_kept_and_multiplied() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	tree.root.add_child(viewport)
+	var label := ZoomLabel.new()
+	label.scale = Vector3.ONE * 2.0
+	viewport.add_child(label)
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	camera.make_current()
+	camera.position = label.position + Vector3.BACK * 20.0
+	label._process(0.0)
+	var want: Vector3 = Vector3.ONE * 2.0 * LabelZoom.factor(20.0)
+	var ok: bool = label.scale.is_equal_approx(want)
+	viewport.free()
+	return "" if ok else "Authored scale was lost"

@@ -97,3 +97,28 @@ func test_scatter_reserves_seeded_centres() -> String:
 			if not blocked.has(Terrain.cell_at(at)):
 				return "Scatter can cover %s for seed %d" % [at, world_seed]
 	return ""
+
+
+func test_most_rocks_leave_their_legacy_spot() -> String:
+	for world_seed: int in range(1, 13):
+		var moved: int = 0
+		for id: StringName in LEGACY:
+			if FarmBoulders.position_of(id, world_seed) != LEGACY[id]:
+				moved += 1
+		if moved < 3:
+			return "Seed %d left %d rocks at legacy spots" % [world_seed, 4 - moved]
+	return ""
+
+
+func test_saved_pose_is_pushed_out_of_a_seeded_rock() -> String:
+	for world_seed: int in [1, 7, 99]:
+		var laid: Dictionary[StringName, Vector2] = FarmBoulders.layout(world_seed)
+		for id: StringName in laid:
+			var out: Vector2 = FarmBoulders.clear_of_rocks(laid[id], world_seed)
+			var half: Vector2 = FarmBoulders.half_size(id)
+			var d: Vector2 = out - laid[id]
+			if absf(d.x) < half.x and absf(d.y) < half.y:
+				return "Pose still inside %s for seed %d" % [id, world_seed]
+	if FarmBoulders.clear_of_rocks(LEGACY[&"RockA"], 0) != LEGACY[&"RockA"]:
+		return "Seed zero pose was moved"
+	return ""

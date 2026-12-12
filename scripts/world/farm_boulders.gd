@@ -108,3 +108,18 @@ static func _clear(at: Vector2, id: StringName, result: Dictionary[StringName, V
 			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
 				return false
 	return BiomeData.pad_spread_m(at) <= BiomeData.PAD_SPREAD_MAX_M
+
+## Slice 318: push an old saved pose out of a seeded boulder (seed 0 keeps the authored rocks).
+static func clear_of_rocks(at: Vector2, world_seed: int) -> Vector2:
+	if world_seed == 0:
+		return at
+	var laid: Dictionary[StringName, Vector2] = layout(world_seed)
+	for id: StringName in laid:
+		var half: Vector2 = half_size(id) + Vector2.ONE
+		var d: Vector2 = at - laid[id]
+		if absf(d.x) >= half.x or absf(d.y) >= half.y:
+			continue
+		if half.x - absf(d.x) < half.y - absf(d.y):
+			return Vector2(laid[id].x + signf(d.x if d.x != 0.0 else 1.0) * (half.x + 0.5), at.y)
+		return Vector2(at.x, laid[id].y + signf(d.y if d.y != 0.0 else 1.0) * (half.y + 0.5))
+	return at
