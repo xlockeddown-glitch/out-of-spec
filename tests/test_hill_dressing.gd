@@ -319,23 +319,42 @@ func test_the_arch_is_drawn_larger_and_its_box_matches() -> String:
 	return ""
 
 
-## Slice 300: the ring changes with the world seed, and every seed keeps the rock rules.
-func test_no_rock_stands_on_the_basalt_ridge_road_in_any_seed() -> String:
-	# Slice 302: no seed's ring may put a rock on the new Basalt Ridge road.
-	var line: Array = BiomeData.road(&"basalt_ridge")
-	if line != Array(HillDressing.BASALT_ROAD):
-		return "HillDressing.BASALT_ROAD no longer matches the Basalt Ridge road in biomes.json"
-	var before: int = GameState.world_seed
+## Slice 303 (after 300 and 302): no seed's ring may touch any surface road. A rock's footprint is
+## its box, turned as it is drawn; touching means inside the road's strip (BiomeData.ROAD_HALF_M).
+func test_no_ring_rock_touches_any_road_in_400_seeds() -> String:
+	var lines: Array = []
+	for line: Array in BiomeData.road_lines():
+		lines.append(line)
+	if lines.size() != HillDressing._road_lines().size():
+		return "HillDressing reads %d road lines, BiomeData has %d" % [HillDressing._road_lines().size(), lines.size()]
+	var samples: Array[Vector2] = []
+	for line: Array in lines:
+		for i: int in range(line.size() - 1):
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var steps: int = int(ceilf(a.distance_to(b) / 0.25))
+			for k: int in range(steps + 1):
+				samples.append(a.lerp(b, float(k) / maxf(steps, 1)))
 	var problem: String = ""
-	for world_seed: int in [11, 222, 3333, 7, 99, 12345, 424242, 1, 2, 3]:
-		GameState.world_seed = world_seed
-		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks()
+	var empty_seeds: int = 0
+	for world_seed: int in range(400):
+		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(world_seed)
+		if rocks.is_empty():
+			empty_seeds += 1
 		for base: Vector2i in rocks:
-			var gap: float = BiomeData._gap_to(Vector2(base), [line])
-			if gap < 12.0: # [PLACEHOLDER] keep-clear, past any rock's half-size
-				problem = "Seed %d: rock at %s is %.1f m from the road" % [world_seed, base, gap]
-	GameState.world_seed = before
-	return problem
+			var size: Vector3 = HillDressing.ROCK_SIZE_M[rocks[base]]
+			var turns: int = HillDressing.ROCK_TURNS.get(base, HillDressing.spin(base, world_seed))
+			var half := Vector2(size.z, size.x) / 2.0 if turns % 2 == 1 else Vector2(size.x, size.z) / 2.0
+			for spot: Vector2 in samples:
+				var off: Vector2 = (spot - Vector2(base)).abs() - half
+				if maxf(off.x, 0.0) ** 2 + maxf(off.y, 0.0) ** 2 < BiomeData.ROAD_HALF_M * BiomeData.ROAD_HALF_M:
+					problem = "Seed %d: rock %d at %s touches a road at %s" % [world_seed, rocks[base], base, spot]
+					break
+			if problem != "":
+				return problem
+	if empty_seeds > 0:
+		return "%d seeds have no ring rocks" % empty_seeds
+	return ""
 
 
 func test_the_ring_changes_with_the_seed_and_keeps_the_rules_on_every_seed() -> String:

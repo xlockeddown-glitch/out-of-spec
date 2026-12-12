@@ -256,25 +256,35 @@ static func _layout(world_seed: int) -> Dictionary:
 	return result
 
 
-## The Basalt Ridge road's waypoints, copied from data/biomes.json (BiomeData reads the
-## rocks, so asking it from here would recurse; a test pins the two together).
-const BASALT_ROAD: Array[Vector2] = [Vector2(33, -5), Vector2(30.5, -10), Vector2(28, -15)]
+static var _road_cache: Array = []
+
+
+## Every surface road line (the biome roads, then the branches), read from the raw rows of
+## data/biomes.json. BiomeData.rows() checks the file against the rocks, so asking it from here
+## would recurse; raw_rows() does not.
+static func _road_lines() -> Array:
+	if _road_cache.is_empty():
+		for row: Variant in BiomeData.raw_rows():
+			var main: Array[Vector2] = BiomeData.road_in(row as Dictionary)
+			if main.size() > 1:
+				_road_cache.append(main)
+			for branch: Variant in (row as Dictionary).get("branches", []):
+				var line: Array[Vector2] = BiomeData.road_in(branch as Dictionary)
+				if line.size() > 1:
+					_road_cache.append(line)
+	return _road_cache
 
 
 static func _gap_to_road(at: Vector2) -> float:
-	var best: float = INF
-	for i: int in range(BASALT_ROAD.size() - 1):
-		var a: Vector2 = BASALT_ROAD[i]
-		var b: Vector2 = BASALT_ROAD[i + 1]
-		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)))
-	return best
+	return BiomeData._gap_to(at, _road_lines())
 
 
-## Slice 302: whether a rock of this kind at `at` stands clear of the Basalt Ridge road with a rover's
-## width to spare, whatever the seed. No SHIFTS entry reaches the road today (the nearest base is over 30 m off), so this only guards edits.
+## Slices 302 and 303: whether a rock of this kind at `at` stands clear of every surface road, a
+## rover's width to spare, whatever the seed and however it turns (the footprint is taken as the
+## circle round its longest side, so a turned terrace piece is covered).
 static func _off_roads(at: Vector2i, kind: Rock) -> bool:
 	var size: Vector3 = ROCK_SIZE_M[kind]
-	var reach: float = maxf(size.x, size.z) * 0.5 * 1.5 + BiomeData.ROAD_HALF_M + ROCK_GAP_M
+	var reach: float = maxf(size.x, size.z) * 0.5 * sqrt(2.0) + BiomeData.ROAD_HALF_M + ROCK_GAP_M
 	return _gap_to_road(Vector2(at)) > reach
 
 
