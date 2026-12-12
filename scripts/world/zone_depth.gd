@@ -379,6 +379,10 @@ static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], dep
 					free.append(option)
 			if free.is_empty():
 				break
+			# Slice 311: from depth 3 (the first lift) on, not within FIND_RING of the rover's way up
+			# or the lift. Depths 1 and 2 stay as they were (test_lava_deep pins them).
+			if depth >= 3:
+				free = outer_ring(free, depth)
 			var index: int = finds.size()
 			var cell: Vector2i = free[draw(base, 100 + index, free.size())]
 			used.append(cell)

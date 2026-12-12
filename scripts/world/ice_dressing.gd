@@ -43,6 +43,17 @@ static func frost(world_seed: int, zone_id: String, depth: int, day: int, grid: 
 	return out
 
 
+## True where TunnelRock draws the wall at `cell` low (0.5 to 0.85 m), because a cell up to two
+## steps north or west of it is not rock (TunnelRock._hides_floor). Icicles hung at head height
+## from such a wall float in the air, so none go on one.
+static func low_wall(grid: PackedStringArray, cell: Vector2i) -> bool:
+	for y: int in range(-2, 1):
+		for x: int in range(-2, 1):
+			if ZoneScatter._tile(grid, cell + Vector2i(x, y)) != "#":
+				return true
+	return false
+
+
 ## Icicle clusters: [{ "cell": Vector2i, "dir": Vector2i, "yaw": float, "width": float }]; `dir`
 ## is the rock neighbour the cluster hangs from. Left out where no such floor cell is free.
 static func icicles(world_seed: int, zone_id: String, depth: int, day: int, grid: PackedStringArray, layout_data: Dictionary = {}) -> Array[Dictionary]:
@@ -54,7 +65,8 @@ static func icicles(world_seed: int, zone_id: String, depth: int, day: int, grid
 		if ring.has(cell):
 			continue
 		for wall: Array in WALLS:
-			if ZoneScatter._tile(grid, cell + (wall[0] as Vector2i)) == "#":
+			var rock: Vector2i = cell + (wall[0] as Vector2i)
+			if ZoneScatter._tile(grid, rock) == "#" and not low_wall(grid, rock):
 				options.append([cell, wall])
 	for i: int in ICICLE_COUNT:
 		if options.is_empty():

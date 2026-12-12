@@ -355,4 +355,4 @@ func test_an_old_save_with_digging_and_stone_on_a_road_loads_and_can_be_put_righ
 
 
 func test_the_protocol_is_38() -> String:
-	return "" if CoopSession.PROTOCOL == 114 else "The protocol is %d, not 114." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 115 else "The protocol is %d, not 115." % CoopSession.PROTOCOL

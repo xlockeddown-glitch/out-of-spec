@@ -51,6 +51,7 @@ func _floor_count(grid: PackedStringArray) -> int:
 # --- Depths 1 to 3 are as they were ----------------------------------------------
 
 ## Captured from the code before depths 4 to 6 were added: the grid's hash and the finds.
+## Slice 311 moved depth 3's last find out of the lift ring (the grid is unchanged).
 ## (Depth 1 is pinned in test_zone_depths.)
 const PINNED: Dictionary = {
 	2: {
@@ -61,11 +62,11 @@ const PINNED: Dictionary = {
 		365: [2642215553, "d2_f0@1,14:ore,d2_f1@1,16:mineral,d2_f2@17,17:sample,d2_f3@21,16:sample,d2_f4@14,3:ore,d2_f5@18,5:ore,d2_f6@12,17:ore"],
 	},
 	3: {
-		0: [1523055626, "d3_f0@1,7:ore,d3_f1@5,5:mineral,d3_f2@20,7:mineral,d3_f3@18,5:ore,d3_f4@21,15:sample,d3_f5@18,18:ore,d3_f6@12,18:ore"],
-		1: [35559265, "d3_f0@3,8:mineral,d3_f1@6,6:ore,d3_f2@18,7:mineral,d3_f3@17,9:ore,d3_f4@17,18:ore,d3_f5@22,16:ore,d3_f6@14,15:mineral"],
-		7: [3477168845, "d3_f0@1,6:ore,d3_f1@2,5:ore,d3_f2@18,9:ore,d3_f3@19,8:mineral,d3_f4@20,15:ore,d3_f5@22,17:ore,d3_f6@12,18:mineral"],
-		100: [3278136703, "d3_f0@6,8:ore,d3_f1@3,6:mineral,d3_f2@20,5:ore,d3_f3@18,6:mineral,d3_f4@18,16:mineral,d3_f5@19,14:ore,d3_f6@8,17:sample"],
-		365: [1708117879, "d3_f0@4,5:ore,d3_f1@7,6:sample,d3_f2@20,5:ore,d3_f3@19,9:ore,d3_f4@22,15:mineral,d3_f5@19,16:mineral,d3_f6@14,17:ore"],
+		0: [1523055626, "d3_f0@1,7:ore,d3_f1@5,5:mineral,d3_f2@20,7:mineral,d3_f3@18,5:ore,d3_f4@21,15:sample,d3_f5@18,18:ore,d3_f6@14,16:ore"],
+		1: [35559265, "d3_f0@3,8:mineral,d3_f1@6,6:ore,d3_f2@18,7:mineral,d3_f3@17,9:ore,d3_f4@17,18:ore,d3_f5@22,16:ore,d3_f6@14,16:mineral"],
+		7: [3477168845, "d3_f0@1,6:ore,d3_f1@2,5:ore,d3_f2@18,9:ore,d3_f3@19,8:mineral,d3_f4@20,15:ore,d3_f5@22,17:ore,d3_f6@14,17:mineral"],
+		100: [3278136703, "d3_f0@6,8:ore,d3_f1@3,6:mineral,d3_f2@20,5:ore,d3_f3@18,6:mineral,d3_f4@18,16:mineral,d3_f5@19,14:ore,d3_f6@14,15:sample"],
+		365: [1708117879, "d3_f0@4,5:ore,d3_f1@7,6:sample,d3_f2@20,5:ore,d3_f3@19,9:ore,d3_f4@22,15:mineral,d3_f5@19,16:mineral,d3_f6@14,18:ore"],
 	},
 }
 
@@ -351,8 +352,8 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 	var old: GameStateScript = _state(1, false)
 	if old.farm_from_dict(data) != "" or old.is_lift_repaired("lava_tubes", 6) or old.lava_deep_problem() == "":
 		problems.append("An old save was refused or let in below depth 3.")
-	if CoopSession.PROTOCOL != 114:
-		problems.append("The protocol is %d, not 114." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 115:
+		problems.append("The protocol is %d, not 115." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()
