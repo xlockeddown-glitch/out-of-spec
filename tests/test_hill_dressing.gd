@@ -375,18 +375,24 @@ func test_seed_zero_keeps_off_the_roads_and_keeps_its_spins() -> String:
 		return "Seed 0 lost or gained rocks."
 	var index: int = 0
 	var moved: int = 0
+	var claimed: Dictionary[Vector2i, bool] = {}
 	for base: Vector2i in HillDressing.ROCKS:
 		var kind: HillDressing.Rock = HillDressing.ROCKS[base]
 		var at: Vector2i = base
 		if not rocks.has(base):
 			moved += 1
+			# The nearest rock of its kind that is not a fixed one and no other moved rock already took.
 			var found: bool = false
+			var best: float = 6.0
 			for other: Vector2i in rocks:
-				if not HillDressing.ROCKS.has(other) and Vector2(other).distance_to(Vector2(base)) <= 6.0 and rocks[other] == kind:
+				var gap: float = Vector2(other).distance_to(Vector2(base))
+				if not HillDressing.ROCKS.has(other) and not claimed.has(other) and gap <= best and rocks[other] == kind:
 					at = other
+					best = gap
 					found = true
 			if not found:
 				return "The rock at %s is gone from seed 0." % base
+			claimed[at] = true
 		if HillDressing.SHIFTS.has(base) and not HillDressing._off_roads(at, kind):
 			return "Seed 0: the rock at %s is too near a road." % at
 		if not HillDressing.ROCK_TURNS.has(base) and not HillDressing.ROCK_QUARTER_TURNS.has(kind):
