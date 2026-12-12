@@ -269,3 +269,24 @@ func test_the_scene_door_and_cache_follow_the_state() -> String:
 	GameState.credits = held_credits
 	FarmCommands.guest = held_guest
 	return problem
+
+
+func test_pets_stay_home_in_suit_areas() -> String:
+	var area := WalkArea.new()
+	if not area.allows_pets():
+		return "Pets are allowed by default."
+	area.hazards["dark"] = true
+	if not area.allows_pets():
+		return "A dark area needs no suit, so pets stay allowed."
+	area.hazards["air"] = true
+	if area.allows_pets() or not area.needs_suit():
+		return "An air-hazard area needs a suit, so pets must stay home."
+	area.hazards["air"] = false
+	area.hazards["cold"] = true
+	if area.allows_pets():
+		return "A cold-hazard area needs a suit, so pets must stay home."
+	area.hazards["cold"] = false
+	area.pets_allowed = false
+	if area.allows_pets():
+		return "The flag false must block pets."
+	return ""

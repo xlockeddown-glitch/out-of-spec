@@ -26,3 +26,5 @@ area in `GameState.walk_areas` and is decided by the host through `FarmCommands`
 - Stamina XP: `WalkAreaScene._stamina_xp` is guarded until slice 319 adds the skill.
 - Hazard clocks are per visit, not tied to `GameState.cold_since`.
 - A guest's "I am in area X" is not announced to the host; no message was added.
+
+`pets_allowed` (default true) is data only for now; `allows_pets()` is false whenever the area needs a suit (air or cold hazard). Slice 327 reads it.

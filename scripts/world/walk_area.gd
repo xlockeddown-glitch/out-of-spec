@@ -22,6 +22,8 @@ var spawn_cell: Vector2i = Vector2i.ZERO
 var hatch_cell: Vector2i = Vector2i.ZERO
 ## Which of the hazards this area has; each is off unless set [PLACEHOLDER].
 var hazards: Dictionary = { "air": false, "cold": false, "dark": false, "falls": false }
+## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
+var pets_allowed: bool = true
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
 var caches: Array[Dictionary] = []
 ## [{ "id": String, "cell": Vector2i, "door": String }]
@@ -74,6 +76,16 @@ func width() -> int:
 
 func height() -> int:
 	return rows.size()
+
+
+## An area needs a suit when its air or cold hazard is on.
+func needs_suit() -> bool:
+	return has_hazard("air") or has_hazard("cold")
+
+
+## True when pets may come along: the flag, and never in a suit area.
+func allows_pets() -> bool:
+	return pets_allowed and not needs_suit()
 
 
 func has_hazard(hazard: String) -> bool:
