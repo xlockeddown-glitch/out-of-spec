@@ -64,11 +64,15 @@ static func feature_footprints(world_seed: int = GameState.world_seed) -> Dictio
 
 static func reset() -> void:
 	_layouts.clear()
+	# Scatter's frost reservation is built from these layouts.
+	SurfaceScatter._frost_clear.clear()
 
 
 static func _layout(world_seed: int) -> Layout:
 	if _layouts.has(world_seed):
 		return _layouts[world_seed]
+	# A slot is kind * 16 + i, so more than 16 of a kind would collide with the next kind.
+	assert(ROCKS.size() <= 16 and FEATURE_COUNT <= 16, "FrostDressing slots hold 16 per kind")
 	var layout := Layout.new()
 	var blockers: Dictionary = _blockers(world_seed)
 	if world_seed == 0:
