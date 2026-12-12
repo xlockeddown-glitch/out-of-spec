@@ -33,11 +33,11 @@ func test_no_big_prop_touches_the_sock_or_a_beacon() -> String:
 		if spots.size() < 2:
 			return "Seed %d has no storm day in 40 days to read beacons from." % world_seed
 		for big: Dictionary in BigScatter.props(world_seed):
-			var half: Vector3 = big["size"]
+			var half: Vector3 = (big["size"] as Vector3) * 0.5 # "size" is the full box.
 			var at: Vector2 = big["at"]
 			for spot: Vector2 in spots:
 				var gap := Vector2(maxf(absf(spot.x - at.x) - half.x, 0.0), maxf(absf(spot.y - at.y) - half.z, 0.0))
-				if gap.length() < MARGIN_M - 0.5:
+				if gap.length() < MARGIN_M - 0.05:
 					return "Seed %d: %s at %s stands %.1f m from the prop at %s." % [world_seed, big["kind"], at, gap.length(), spot]
 	return ""
 

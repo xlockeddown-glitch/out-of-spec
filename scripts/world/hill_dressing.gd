@@ -292,7 +292,8 @@ static func reset() -> void:
 	_road_cache = []
 	_road_ready = false
 	SurfaceScatter._anchor_ready = false # The anchor and the sock and beacon spots follow the biomes too.
-	EnvScatter._spots_ready = false
+	EnvScatter.reset() # The spots, permanents and blocked cells follow the biomes too.
+	SurfaceScatter._big_table_ready = false
 	BiomeData.ring_mark = RING_MARK
 
 
