@@ -137,6 +137,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		model(pad, "lab_quarter_pad", 0.1).scale *= Vector3(2.0, 1.0, 2.0)
 		var antenna: Node3D = place(antenna_name, feet[antenna_name])
 		antenna.position.y = pad.position.y + PAD_DECK_M
-		model(antenna, "lab_quarter_antenna", 0.15)
+		LabTowerKinds.build(antenna, LabTowerKinds.kind_for(i))
 		watch_footprint(antenna, feet[pad_name])
 	settle(dug)
