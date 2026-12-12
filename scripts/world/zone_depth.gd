@@ -571,6 +571,13 @@ static func hatch_cell(depth: int, zone: String = "") -> Vector2i:
 	return hub_hatch_cell(zone)
 
 
+## The same for the world `world_seed` (so a host and a guest, or a caller with its own seed, agree).
+static func hatch_cell_for(depth: int, zone: String, world_seed: int) -> Vector2i:
+	if depth > 0:
+		return HATCH_CELL
+	return hub_hatch_cell_for(zone, world_seed)
+
+
 # --- The far sites' hub plans (slice 301) ---------------------------------------
 
 ## How many outlines each of the Valles, Olympus and Polar hubs has [PLACEHOLDER].

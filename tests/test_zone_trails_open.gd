@@ -23,33 +23,29 @@ func _flat(at: Vector3) -> Vector2:
 
 
 func test_far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
-	var held_seed: int = GameState.world_seed
-	var problem: String = _far_sites_trail_reaches_sites_and_keeps_off_decor()
-	GameState.world_seed = held_seed
-	return problem
+	return _far_sites_trail_reaches_sites_and_keeps_off_decor()
 
 
 func _far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
 	for world_seed: int in SEEDS:
-		GameState.world_seed = world_seed
 		for zone: String in FAR_SITES:
 			for depth: int in range(0, ZoneDepth.max_depth_of(zone) + 1):
 				var data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
-				var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, data)
-				var open: PackedStringArray = ZoneTrails.open_grid(zone, depth, data, grid)
-				var tree: Dictionary = ZoneTrails.tree_of(zone, depth, data, grid)
-				var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, open, data, tree)
+				var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, data, world_seed)
+				var open: PackedStringArray = ZoneTrails.open_grid(zone, depth, data, grid, world_seed)
+				var tree: Dictionary = ZoneTrails.tree_of(zone, depth, data, grid, world_seed)
+				var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, open, data, tree, world_seed)
 				var where := "%s depth %d seed %d" % [zone, depth, world_seed]
-				for site: Vector2i in ZoneTrails.site_cells(zone, depth):
+				for site: Vector2i in ZoneTrails.site_cells(zone, depth, world_seed):
 					if not site in targets:
 						return "%s: site %s has no trail." % [where, site]
-				if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth, zone) in targets:
+				if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell_for(depth, zone, world_seed) in targets:
 					return "%s: no trail to the way down." % where
 				if depth > 0:
 					for room: Rect2i in data["rooms"]:
 						if not targets.any(func(cell: Vector2i) -> bool: return room.has_point(cell)):
 							return "%s: a chamber has no trail." % where
-				var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, depth, data, grid)
+				var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, depth, data, grid, world_seed)
 				for mark: Dictionary in ZoneTrails.markers(zone, depth, world_seed, 1):
 					var at: Vector3 = mark["at"]
 					if not ZoneTrails.is_floor(grid, ZoneTrails.cell_at(grid, at)):
@@ -344,8 +340,8 @@ func test_moon_scenes_draw_one_trail_on_re_entry() -> String:
 
 
 func test_polar_footprints_come_from_the_builders() -> String:
-	var grid: PackedStringArray = ZoneTrails.grid_of(PolarDepth.ZONE, 0, {})
-	var blocks: Array[Rect2] = ZoneTrails.decor_footprints(PolarDepth.ZONE, 0, {}, grid)
+	var grid: PackedStringArray = ZoneTrails.grid_of(PolarDepth.ZONE, 0, {}, 0)
+	var blocks: Array[Rect2] = ZoneTrails.decor_footprints(PolarDepth.ZONE, 0, {}, grid, 0)
 	if blocks[0].size != PolarLook.SPIRE_FOOTPRINT_M or blocks.back().size != CampProps.FOOTPRINT_M:
 		return "The trail's spire or camp footprint is not the builder's."
 	var root := Node3D.new()

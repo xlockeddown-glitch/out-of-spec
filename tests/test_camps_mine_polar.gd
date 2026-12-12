@@ -68,8 +68,8 @@ func _count(gs: GameStateScript, who: String, key: String) -> int:
 	return int(((gs.action_counts.get(who, {}) as Dictionary).get(key, {}) as Dictionary).get("count", 0))
 
 
-func _grid(zone: String, day: int) -> PackedStringArray:
-	return ZoneDepth.grid_for(0, 424242, day, zone)
+func _grid(zone: String, day: int, world_seed: int = 424242) -> PackedStringArray:
+	return ZoneDepth.grid_for(0, world_seed, day, zone)
 
 
 func _at_noon(body: Callable) -> String:
@@ -108,14 +108,29 @@ func _take_one(gs: GameStateScript, zone: String, who: String = HOST) -> String:
 # --- The cells --------------------------------------------------------------------------
 
 func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled() -> String:
+	var seen: Dictionary = {}
 	var problems: Array[String] = []
+	for world_seed: int in range(60):
+		var variant: int = ZoneDepth.hub_variant(POLAR, world_seed)
+		if seen.has(variant):
+			continue
+		seen[variant] = true
+		problems.append_array(_cell_problems(world_seed))
+	if seen.size() != ZoneDepth.HUB_PLANS:
+		problems.append("sixty seeds did not give every Polar outline")
+	return "\n".join(problems)
+
+
+func _cell_problems(world_seed: int) -> Array[String]:
+	var problems: Array[String] = []
+	var spec: Dictionary = PolarDepth.plan_for(world_seed)
 	var polar_spots: Array[Vector2i] = [
-		ZoneDepth.hub_hatch_cell(PolarDepth.ZONE), PolarDepth.sign_cell(), PolarDepth.centre_cell(),
+		spec["hatch"], spec["sign"], spec["centre"],
 		ZoneDepth.UP_CELL, ZoneDepth.START_CELL, ZoneDepth.LIFT_CELL,
 	]
-	for entry: Array in PolarDepth.plan()["spires"]:
+	for entry: Array in spec["spires"]:
 		polar_spots.append(entry[0] as Vector2i)
-	for entry: Array in PolarDepth.plan()["layers"]:
+	for entry: Array in spec["layers"]:
 		polar_spots.append(entry[0] as Vector2i)
 	var spots: Dictionary = {
 		MINE: [
@@ -135,9 +150,9 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 			problems.append("%s has no camp" % zone)
 			continue
 		var cell: Vector2i = Camp.cell(zone)
-		var first: PackedStringArray = _grid(zone, DAYS[0])
+		var first: PackedStringArray = _grid(zone, DAYS[0], world_seed)
 		for day: int in DAYS:
-			var grid: PackedStringArray = _grid(zone, day)
+			var grid: PackedStringArray = _grid(zone, day, world_seed)
 			if grid != first:
 				problems.append("%s: the hub changed on day %d (depth 0 is never reseeded)" % [zone, day])
 			# The camp is wider than its own cell and spills into the neighbours east and
@@ -170,7 +185,7 @@ func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled(
 				queue.append(next)
 		if not open.has(cell):
 			problems.append("%s: the camp's cell %s cannot be walked to from the arrival cell" % [zone, cell])
-	return "\n".join(problems)
+	return problems
 
 # --- The props in the scenes ------------------------------------------------------------
 

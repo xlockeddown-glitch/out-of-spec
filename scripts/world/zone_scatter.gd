@@ -80,8 +80,6 @@ const FLOOR: String = "."
 const WATER: String = "w"
 ## The tunnels scene's beacon mast (it has a body) stands here at every depth and hub.
 const BEACON_CELL := Vector2i(10, 19)
-## Every hub's way down (ZoneDepth.DESCENT_CELL and each zone's HATCH_CELL).
-const HUB_HATCH_CELL := ZoneDepth.DESCENT_CELL
 ## The Lava hub's pool hollow (TunnelRock.POOL), where the Sentinel lives.
 const LAVA_POOL_CELLS: Array[Vector2i] = [
 	Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),

@@ -81,29 +81,25 @@ func test_host_and_guest_build_the_same_trail() -> String:
 
 
 func test_routes_reach_the_entrance_lift_and_chambers() -> String:
-	var held_seed: int = GameState.world_seed
-	var problem: String = _routes_reach_the_entrance_lift_and_chambers()
-	GameState.world_seed = held_seed
-	return problem
+	return _routes_reach_the_entrance_lift_and_chambers()
 
 
 func _routes_reach_the_entrance_lift_and_chambers() -> String:
 	for world_seed: int in SEEDS:
-		GameState.world_seed = world_seed  # the hub outlines and trails follow the farm seed
 		for place: Array in _places():
 			var zone: String = place[0]
 			var depth: int = place[1]
 			var layout_data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
-			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data)
+			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data, world_seed)
 			var entrance: Vector3 = TunnelRock.at_in(grid, ZoneTrails.entrance_cell(grid))
 			var routes: Array = ZoneTrails.routes(zone, depth, world_seed, 1)
-			var tree: Dictionary = ZoneTrails.tree_of(zone, depth, layout_data, grid)
-			var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, grid, layout_data, tree)
+			var tree: Dictionary = ZoneTrails.tree_of(zone, depth, layout_data, grid, world_seed)
+			var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, depth, grid, layout_data, tree, world_seed)
 			if ZoneTrails.has_lift(zone, depth):
 				var lift_cell: Vector2i = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
 				if not lift_cell in targets:
 					return "%s depth %d seed %d: the trail does not reach the lift." % [zone, depth, world_seed]
-			if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth, zone) in targets:
+			if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell_for(depth, zone, world_seed) in targets:
 				return "%s depth %d seed %d: the trail does not reach the way down." % [zone, depth, world_seed]
 			if depth > 0:
 				for room: Rect2i in layout_data["rooms"]:
@@ -148,9 +144,9 @@ func test_routes_are_floor_steps_and_the_zone_stays_reachable() -> String:
 			var zone: String = place[0]
 			var depth: int = place[1]
 			var layout_data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
-			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data)
-			var tree: Dictionary = ZoneTrails.tree_of(zone, depth, layout_data, grid)
-			for target: Vector2i in ZoneTrails.target_cells(zone, depth, grid, layout_data, tree):
+			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data, world_seed)
+			var tree: Dictionary = ZoneTrails.tree_of(zone, depth, layout_data, grid, world_seed)
+			for target: Vector2i in ZoneTrails.target_cells(zone, depth, grid, layout_data, tree, world_seed):
 				var cells: Array[Vector2i] = ZoneTrails.cells_to(tree, target)
 				for index: int in cells.size():
 					if not ZoneTrails.is_floor(grid, cells[index]):
@@ -163,7 +159,7 @@ func test_routes_are_floor_steps_and_the_zone_stays_reachable() -> String:
 			ZoneTrails.add(root, zone, depth, world_seed, 1)
 			var solid: int = root.find_children("*", "CollisionObject3D", true, false).size()
 			root.free()
-			if solid > 0 or ZoneTrails.grid_of(zone, depth, ZoneTrails.layout_of(zone, depth, world_seed, 1)) != grid:
+			if solid > 0 or ZoneTrails.grid_of(zone, depth, ZoneTrails.layout_of(zone, depth, world_seed, 1), world_seed) != grid:
 				return "%s depth %d seed %d: the trail changed the grid or added collision." % [zone, depth, world_seed]
 			# (The Aquifer's finds may lie past water a pump clears, so it is judged by its own checks.)
 			var reach: Array[Vector2i] = ZoneDepth.reachable(grid, layout_data.get("start", ZoneDepth.START_CELL))
@@ -179,7 +175,7 @@ func test_dashes_stay_on_floor_and_off_props() -> String:
 			var zone: String = place[0]
 			var depth: int = place[1]
 			var layout_data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
-			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data)
+			var grid: PackedStringArray = ZoneTrails.grid_of(zone, depth, layout_data, world_seed)
 			var avoid: Array[Vector3] = ZoneTrails.avoid_points(zone, depth, world_seed, 1)
 			for mark: Dictionary in ZoneTrails.markers(zone, depth, world_seed, 1):
 				var at: Vector3 = mark["at"]

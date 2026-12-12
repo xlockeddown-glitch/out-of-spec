@@ -37,12 +37,20 @@ func test_every_seed_gets_one_of_three_plans_and_all_three_turn_up() -> String:
 
 
 func test_the_plan_depends_on_the_seed_alone() -> String:
+	var held: int = GameState.world_seed
 	for zone: String in ZONES:
 		for world_seed: int in range(40):
-			if ZoneDepth.hub_variant(zone, world_seed) != ZoneDepth.hub_variant(zone, world_seed):
-				return "%s seed %d is not stable." % [zone, world_seed]
-			if var_to_bytes(_grid(zone, world_seed)) != var_to_bytes(_grid(zone, world_seed)):
-				return "%s seed %d grid is not stable." % [zone, world_seed]
+			var variant: int = ZoneDepth.hub_variant(zone, world_seed)
+			var bytes: PackedByteArray = var_to_bytes([_grid(zone, world_seed), ZoneDepth.hub_hatch_cell_for(zone, world_seed)])
+			for other_seed: int in [0, 5, 77]:
+				for day: int in [0, 3, 9]:
+					GameState.world_seed = other_seed
+					var again: PackedByteArray = var_to_bytes([ZoneDepth.grid_for(0, world_seed, day, zone), ZoneDepth.hub_hatch_cell_for(zone, world_seed)])
+					var same_variant: bool = ZoneDepth.hub_variant(zone, world_seed) == variant
+					GameState.world_seed = held
+					if not same_variant or again != bytes:
+						return "%s seed %d changes with the day %d or the ambient seed %d." % [zone, world_seed, day, other_seed]
+	GameState.world_seed = held
 	return ""
 
 
@@ -71,11 +79,11 @@ func test_each_plan_is_whole_from_the_start_cell() -> String:
 	for zone: String in ZONES:
 		for world_seed: int in range(SEEDS):
 			var grid: PackedStringArray = _grid(zone, world_seed)
-			var floor: Array[Vector2i] = ZoneScatter.floor_cells(grid)
+			var floor_cells: Array[Vector2i] = ZoneScatter.floor_cells(grid)
 			var reached: Array[Vector2i] = ZoneDepth.reachable(grid, ZoneDepth.START_CELL)
 			if not reached.has(ZoneDepth.START_CELL):
 				return "%s seed %d: the start cell is not floor." % [zone, world_seed]
-			for cell: Vector2i in floor:
+			for cell: Vector2i in floor_cells:
 				if not reached.has(cell):
 					return "%s seed %d: floor %s is cut off from the start." % [zone, world_seed, cell]
 	return ""
@@ -101,29 +109,56 @@ func test_hatch_sign_and_the_cell_south_of_the_hatch_are_floor_and_the_hatch_is_
 	return ""
 
 
-func test_the_zone_descent_follows_the_plan() -> String:
+func test_the_zone_descent_and_the_exit_pose_follow_the_plan() -> String:
+	var held: int = GameState.world_seed
+	var problem: String = ""
 	for zone: String in ZONES:
 		for world_seed: int in range(SEEDS):
 			var grid: PackedStringArray = _grid(zone, world_seed)
 			var hatch: Vector2i = ZoneDepth.hub_hatch_cell_for(zone, world_seed)
-			if ZoneDepth.hatch_cell(0, zone) != ZoneDepth.hub_hatch_cell_for(zone, GameState.world_seed):
-				return "%s: hatch_cell(0) does not follow the current seed." % zone
-			if AquiferDepth.cell_in(grid, TunnelRock.at_in(grid, hatch)) != hatch:
-				return "%s seed %d: the hatch cell does not round-trip." % [zone, world_seed]
+			GameState.world_seed = world_seed
+			if ZoneDepth.hatch_cell(0, zone) != hatch or ZoneDepth.hatch_cell_for(0, zone, world_seed) != hatch:
+				problem = "%s seed %d: hatch_cell(0) does not follow the seed." % [zone, world_seed]
+			elif ZoneDepth.hatch_cell(1, zone) != ZoneDepth.HATCH_CELL:
+				problem = "%s: a depth's hatch moved." % zone
+			elif AquiferDepth.cell_in(grid, TunnelRock.at_in(grid, hatch)) != hatch:
+				problem = "%s seed %d: the hatch cell does not round-trip." % [zone, world_seed]
+			var beside: Vector2i = hatch + Vector2i(0, 1)
+			for pose: Transform3D in [
+				ZoneDepth.hatch_exit_transform(0, zone), ZoneDepth.pose_for_depth(0, zone),
+				ZoneDepth.arrival_pose(0, false, false, zone),
+			]:
+				if problem.is_empty() and AquiferDepth.cell_in(grid, pose.origin) != beside:
+					problem = "%s seed %d: the exit pose is not beside the hatch." % [zone, world_seed]
+			if problem.is_empty() and not ZoneDepth.near_descent(ZoneDepth.hatch_exit_transform(0, zone).origin, 0, zone):
+				problem = "%s seed %d: the exit pose is out of reach of the hatch." % [zone, world_seed]
+			var down: Vector3 = ZoneDepth.descent_position(0, zone)
+			if problem.is_empty() and AquiferDepth.cell_in(grid, down) != hatch:
+				problem = "%s seed %d: descent_position is not the plan's hatch." % [zone, world_seed]
+			if not problem.is_empty():
+				GameState.world_seed = held
+				return problem
+	GameState.world_seed = held
+	return ""
+
+
+func test_hub_plan_counts_agree() -> String:
+	if VallesDepth.HUB_PLANS.size() != ZoneDepth.HUB_PLANS or OlympusDepth.HUB_PLANS.size() != ZoneDepth.HUB_PLANS or PolarDepth.HUB_PLANS.size() != ZoneDepth.HUB_PLANS:
+		return "ZoneDepth.HUB_PLANS does not match a zone's plan list."
 	return ""
 
 
 func test_polar_centre_and_decor_sit_on_floor_for_every_plan() -> String:
 	for world_seed: int in range(SEEDS):
 		var grid: PackedStringArray = PolarDepth.hub_grid_for(world_seed)
-		var floor: Array[Vector2i] = ZoneScatter.floor_cells(grid)
+		var floor_cells: Array[Vector2i] = ZoneScatter.floor_cells(grid)
 		var spec: Dictionary = PolarDepth.plan_for(world_seed)
 		var centre: Vector2i = spec["centre"]
-		if not floor.has(centre):
+		if not floor_cells.has(centre):
 			return "Polar seed %d: centre %s is not floor." % [world_seed, centre]
 		for spire: Variant in spec["spires"]:
 			var cell: Vector2i = spire[0]
-			if not floor.has(cell):
+			if not floor_cells.has(cell):
 				return "Polar seed %d: spire %s is not on floor." % [world_seed, cell]
 	return ""
 
@@ -131,10 +166,10 @@ func test_polar_centre_and_decor_sit_on_floor_for_every_plan() -> String:
 func test_olympus_skylight_and_blocks_sit_on_the_hall_for_every_plan() -> String:
 	for world_seed: int in range(SEEDS):
 		var grid: PackedStringArray = OlympusDepth.hub_grid_for(world_seed)
-		var floor: Array[Vector2i] = ZoneScatter.floor_cells(grid)
+		var floor_cells: Array[Vector2i] = ZoneScatter.floor_cells(grid)
 		var spec: Dictionary = OlympusDepth.plan_for(world_seed)
 		var light: Vector2i = spec["skylight"]
-		if not floor.has(light):
+		if not floor_cells.has(light):
 			return "Olympus seed %d: skylight %s is not floor." % [world_seed, light]
 		var hall: Rect2i = spec["hall"]
 		if not hall.has_point(light):
@@ -142,19 +177,135 @@ func test_olympus_skylight_and_blocks_sit_on_the_hall_for_every_plan() -> String
 	return ""
 
 
-func test_the_south_landing_and_start_cell_stay_fixed() -> String:
+func test_the_south_landing_start_and_up_cells_stay_fixed() -> String:
+	var landing: Rect2i = VallesDepth.LANDING
 	for zone: String in ZONES:
 		var base: PackedStringArray = _grid(zone, 0)
 		for world_seed: int in range(SEEDS):
 			var grid: PackedStringArray = _grid(zone, world_seed)
+			for y: int in range(landing.position.y, landing.end.y):
+				if grid[y] != base[y]:
+					return "%s seed %d: landing row %d moved." % [zone, world_seed, y]
 			for y: int in range(19, grid.size()):
 				if grid[y] != base[y]:
 					return "%s seed %d: south landing row %d moved." % [zone, world_seed, y]
+			for cell: Vector2i in [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL]:
+				if grid[cell.y][cell.x] != ".":
+					return "%s seed %d: fixed cell %s is not floor." % [zone, world_seed, cell]
+			for x: int in range(landing.position.x, landing.end.x):
+				for y: int in range(landing.position.y, landing.end.y):
+					if grid[y][x] != ".":
+						return "%s seed %d: landing cell (%d, %d) is not floor." % [zone, world_seed, x, y]
 	return ""
 
 
-func test_trails_reach_the_sites_and_the_hatch_in_every_plan() -> String:
-	var held_seed: int = GameState.world_seed
+func test_the_stem_is_floor_and_rock_stays_above_the_landing_in_every_plan() -> String:
+	for zone: String in ZONES:
+		for world_seed: int in range(SEEDS):
+			var grid: PackedStringArray = _grid(zone, world_seed)
+			for y: int in range(12, 15):
+				for x: int in range(10, 13):
+					if y >= int(_plan_bottom(zone, world_seed)) and grid[y][x] != ".":
+						return "%s seed %d: the stem has a gap at (%d, %d)." % [zone, world_seed, x, y]
+			# Row 14, the one above the landing, is rock outside the stem (the south wall's foot is clear of the pad).
+			for x: int in [8, 9, 13, 14]:
+				if grid[14][x] != "#":
+					return "%s seed %d: (%d, 14) above the landing is not rock." % [zone, world_seed, x]
+	return ""
+
+
+func _plan_bottom(zone: String, world_seed: int) -> int:
+	var spec: Dictionary = _plan(zone, world_seed)
+	if zone == VallesDepth.ZONE:
+		return spec["bottom"]
+	if zone == OlympusDepth.ZONE:
+		return (spec["hall"] as Rect2i).end.y - 1
+	return 12
+
+
+func test_fixed_fixtures_are_reachable_floor_in_every_plan() -> String:
+	for zone: String in ZONES:
+		for world_seed: int in range(SEEDS):
+			var grid: PackedStringArray = _grid(zone, world_seed)
+			var reached: Array[Vector2i] = ZoneDepth.reachable(grid, ZoneDepth.START_CELL)
+			var fixed: Array[Vector2i] = [ZoneScatter.BEACON_CELL, ZoneDepth.UP_CELL]
+			if Camp.CELLS.has(zone):
+				fixed.append(Camp.CELLS[zone])
+			for cell: Vector2i in fixed:
+				if not reached.has(cell):
+					return "%s seed %d: fixture %s is off the reachable floor." % [zone, world_seed, cell]
+	return ""
+
+
+func test_polar_camp_and_decor_do_not_overlap_in_any_plan() -> String:
+	for world_seed: int in range(SEEDS):
+		var spec: Dictionary = PolarDepth.plan_for(world_seed)
+		var hatch: Vector2i = spec["hatch"]
+		var taken: Array[Vector2i] = [hatch, hatch + Vector2i(0, 1), spec["sign"], spec["centre"], Camp.CELLS[PolarDepth.ZONE]]
+		var seen: Dictionary = {}
+		for cell: Vector2i in taken:
+			if seen.has(cell):
+				return "Polar seed %d: fixture %s doubled." % [world_seed, cell]
+			seen[cell] = true
+		for list: Array in [spec["spires"], spec["layers"]]:
+			for entry: Array in list:
+				var cell: Vector2i = entry[0]
+				if seen.has(cell):
+					return "Polar seed %d: decor %s is on a fixture or other decor." % [world_seed, cell]
+				seen[cell] = true
+				if cell.x >= 10 and cell.x <= 12 and cell.y >= 12:
+					return "Polar seed %d: decor %s is on the stem." % [world_seed, cell]
+	return ""
+
+
+func test_olympus_blocks_sit_on_the_floor_and_off_the_fixtures_in_every_plan() -> String:
+	for world_seed: int in range(SEEDS):
+		var grid: PackedStringArray = OlympusDepth.hub_grid_for(world_seed)
+		var spec: Dictionary = OlympusDepth.plan_for(world_seed)
+		var hatch: Vector2i = spec["hatch"]
+		var taken: Array[Vector2i] = [hatch, hatch + Vector2i(0, 1), spec["sign"], spec["skylight"]]
+		var seen: Dictionary = {}
+		for cell: Vector2i in taken:
+			if seen.has(cell):
+				return "Olympus seed %d: fixture %s doubled." % [world_seed, cell]
+			seen[cell] = true
+		for entry: Array in spec["blocks"]:
+			var cell: Vector2i = entry[0]
+			if grid[cell.y][cell.x] != ".":
+				return "Olympus seed %d: block %s is not on floor." % [world_seed, cell]
+			if seen.has(cell):
+				return "Olympus seed %d: block %s is on a fixture or another block." % [world_seed, cell]
+			seen[cell] = true
+			if cell.x >= 10 and cell.x <= 12:
+				return "Olympus seed %d: block %s is on the stem columns." % [world_seed, cell]
+	return ""
+
+
+func test_polar_layers_and_valles_talus_sit_on_floor_in_every_plan() -> String:
+	for world_seed: int in range(SEEDS):
+		var polar_grid: PackedStringArray = PolarDepth.hub_grid_for(world_seed)
+		for entry: Array in PolarDepth.plan_for(world_seed)["layers"]:
+			var cell: Vector2i = entry[0]
+			if polar_grid[cell.y][cell.x] != ".":
+				return "Polar seed %d: ice layer %s is not on floor." % [world_seed, cell]
+		var grid: PackedStringArray = VallesDepth.hub_grid_for(world_seed)
+		var spec: Dictionary = VallesDepth.plan_for(world_seed)
+		var hatch_at: Vector3 = TunnelRock.at_in(grid, spec["hatch"])
+		var sign_at: Vector3 = TunnelRock.at_in(grid, spec["sign"])
+		for spot: Array in VallesHub.talus_spots(spec):
+			var at: Vector3 = spot[0]
+			var cell: Vector2i = AquiferDepth.cell_in(grid, at)
+			if cell.y < 0 or cell.y >= grid.size() or grid[cell.y][cell.x] != ".":
+				return "Valles seed %d: talus at %s is off the floor." % [world_seed, at]
+			var half: float = float(spot[1]) * 0.5 + 0.4
+			for fixture: Vector3 in [hatch_at, sign_at]:
+				if absf(fixture.x - at.x) < half + 1.0 and absf(fixture.z - at.z) < 2.4:
+					return "Valles seed %d: talus at %s crowds a fixture." % [world_seed, at]
+	return ""
+
+
+func test_host_and_guest_build_the_same_hub_trails_and_scatter_whatever_the_ambient_seed() -> String:
+	var held: int = GameState.world_seed
 	var problem: String = ""
 	var done: Dictionary = {}
 	for world_seed: int in range(SEEDS):
@@ -163,16 +314,38 @@ func test_trails_reach_the_sites_and_the_hatch_in_every_plan() -> String:
 			if done.has([zone, variant]):
 				continue
 			done[[zone, variant]] = true
+			var other: int = world_seed + 1
+			while ZoneDepth.hub_variant(zone, other) == variant:
+				other += 1
 			GameState.world_seed = world_seed
+			var host: PackedByteArray = var_to_bytes([ZoneTrails.markers(zone, 0, world_seed, 1), ZoneTrails.avoid_points(zone, 0, world_seed, 1),
+					ZoneScatter.zone_props(zone, 0, world_seed, 1), ZoneScatter.keep_ring(zone, 0, {}, world_seed)])
+			GameState.world_seed = other
+			var guest: PackedByteArray = var_to_bytes([ZoneTrails.markers(zone, 0, world_seed, 1), ZoneTrails.avoid_points(zone, 0, world_seed, 1),
+					ZoneScatter.zone_props(zone, 0, world_seed, 1), ZoneScatter.keep_ring(zone, 0, {}, world_seed)])
+			if host != guest and problem.is_empty():
+				problem = "%s plan %d: the build changes with the ambient seed." % [zone, variant]
+	GameState.world_seed = held
+	return problem
+
+
+func test_trails_reach_the_sites_and_the_hatch_in_every_plan() -> String:
+	var problem: String = ""
+	var done: Dictionary = {}
+	for world_seed: int in range(SEEDS):
+		for zone: String in ZONES:
+			var variant: int = ZoneDepth.hub_variant(zone, world_seed)
+			if done.has([zone, variant]):
+				continue
+			done[[zone, variant]] = true
 			var data: Dictionary = ZoneTrails.layout_of(zone, 0, world_seed, 1)
-			var grid: PackedStringArray = ZoneTrails.grid_of(zone, 0, data)
-			var open: PackedStringArray = ZoneTrails.open_grid(zone, 0, data, grid)
-			var tree: Dictionary = ZoneTrails.tree_of(zone, 0, data, grid)
-			var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, 0, open, data, tree)
-			if not ZoneDepth.hatch_cell(0, zone) in targets:
+			var grid: PackedStringArray = ZoneTrails.grid_of(zone, 0, data, world_seed)
+			var open: PackedStringArray = ZoneTrails.open_grid(zone, 0, data, grid, world_seed)
+			var tree: Dictionary = ZoneTrails.tree_of(zone, 0, data, grid, world_seed)
+			var targets: Array[Vector2i] = ZoneTrails.target_cells(zone, 0, open, data, tree, world_seed)
+			if not ZoneDepth.hatch_cell_for(0, zone, world_seed) in targets:
 				problem = "%s plan %d: no trail to the hatch." % [zone, variant]
-			for site: Vector2i in ZoneTrails.site_cells(zone, 0):
+			for site: Vector2i in ZoneTrails.site_cells(zone, 0, world_seed):
 				if problem.is_empty() and not site in targets:
 					problem = "%s plan %d: site %s has no trail." % [zone, variant, site]
-	GameState.world_seed = held_seed
 	return problem

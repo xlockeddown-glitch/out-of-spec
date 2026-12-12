@@ -47,13 +47,13 @@ const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
 
 ## The hub's spiral troughs, two cells wide, from the stem out to the end and in to the centre.
-const TROUGHS: Array[Rect2i] = [
+const PLAN0_TROUGHS: Array[Rect2i] = [
 	Rect2i(1, 11, 20, 2), Rect2i(1, 1, 2, 12), Rect2i(1, 1, 22, 2), Rect2i(21, 1, 2, 8),
 	Rect2i(5, 7, 18, 2), Rect2i(5, 4, 2, 5), Rect2i(5, 4, 13, 2), Rect2i(16, 4, 2, 2),
 ]
 ## The notice board by the stem, and the core rack at the spiral's centre [PLACEHOLDER].
-const SIGN_CELL := Vector2i(14, 11)
-const CENTRE_CELL := Vector2i(17, 5)
+const PLAN0_SIGN_CELL := Vector2i(14, 11)
+const PLAN0_CENTRE_CELL := Vector2i(17, 5)
 
 ## Slice 301: the hub has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
 ## for host and guest. Each has its own troughs, way down, notice board, core rack (centre), ice
@@ -65,7 +65,7 @@ const CENTRE_CELL := Vector2i(17, 5)
 ##  2: an S of long troughs, the way down in the south-east bend.
 const HUB_PLANS: Array[Dictionary] = [
 	{
-		"troughs": TROUGHS, "hatch": Vector2i(8, 16), "sign": SIGN_CELL, "centre": CENTRE_CELL,
+		"troughs": PLAN0_TROUGHS, "hatch": Vector2i(8, 16), "sign": PLAN0_SIGN_CELL, "centre": PLAN0_CENTRE_CELL,
 		"spires": [
 			[Vector2i(2, 2), 3.4], [Vector2i(20, 2), 3.0], [Vector2i(6, 5), 2.6], [Vector2i(21, 8), 3.2],
 			[Vector2i(6, 8), 2.8], [Vector2i(2, 11), 3.6], [Vector2i(19, 11), 2.4],

@@ -50,13 +50,9 @@ const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
 
-## The hub: a canyon floor between two walls. Rows CANYON_TOP to CANYON_BOTTOM are floor; the
+## The hub: a canyon floor between two walls (a plan's "top" to "bottom" rows are floor); the
 ## rock above and below is the walls, and the floor's first and last rows (and its end columns)
 ## are the talus at the walls' feet.
-const CANYON_TOP: int = 5
-const CANYON_BOTTOM: int = 11
-const CANYON_LEFT: int = 1
-const CANYON_RIGHT: int = 22
 
 ## Slice 301: the hub has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
 ## for host and guest. Each is a canyon floor of its own rows and columns; the stem runs from the

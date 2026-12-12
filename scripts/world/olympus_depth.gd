@@ -45,8 +45,7 @@ const BLOCK_SIZE: Vector2i = Vector2i(2, 2)
 const BLOCK_MARGIN: int = 1
 const BLOCK_TRIES: int = 8
 
-## The hub: one huge hall, the stem and the landing.
-const HALL := Rect2i(1, 2, 22, 11)
+## The hub: one huge hall (a plan's "hall"), the stem and the landing.
 
 ## Slice 301: the hall has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
 ## for host and guest. Each has its own hall, way down, notice board, skylight and breakdown blocks
