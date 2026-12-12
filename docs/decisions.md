@@ -3924,3 +3924,4 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `HillDressing._layout` rejects any shift that would put a rock within a rover's width of a road (`_off_roads`); today no base is within 30 m of the new road so the ring is unchanged, and a seed-sweep test pins it.
 - Basalt small scatter is sparser (road and lamp cells blocked); the scatter test now needs a prop on at least 4 of its 5 seeds instead of every one.
 - `CoopSession.PROTOCOL` stays 113: no message or save field changed, and the layout comes from shared data.
+- Review follow-ups (not in this slice): a probe found many seeds where `BiomeData.problems` reports "road touches the thing" for the Landing Field and Olympus roads (hill rocks, from slice 300), and `HillDressing._off_roads` guards only the Basalt road. Basalt small scatter is empty on about 11 % of seeds.

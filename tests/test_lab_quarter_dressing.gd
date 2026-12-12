@@ -113,8 +113,8 @@ func test_big_scatter_matches_main() -> String:
 	# Slice 205 retook seeds 0 and 99: big clutter now keeps off the branch roads.
 	# Slice 206 retook all four for the near pad lanes.
 	# Slice 213 retook seed(s) 0: big clutter now keeps off the exit signposts.
-	# Slice 302 retook seed 424242: big clutter keeps off the Basalt Ridge road.
 	# Slice 250 retook seed 0: big clutter now keeps off the relay mast, arch hill and arch clutter.
+	# Slice 302 retook seed 424242: big clutter keeps off the Basalt Ridge road.
 	var expected: Dictionary[int, String] = {
 		0: "09a95092e3bcc96f23343f1f27e6d5c04b5c48ff5c904158cbb16df41b6c01c2",
 		7: "39062794f38472e56f3551d78ff4173569094abe0563109aafa9c68803db0b32",
