@@ -30,6 +30,8 @@ const SALT_DRIFT_ROLL: int = 230
 const SALT_DECAL_ROLL: int = 226
 const SALT_DECAL_YAW: int = 227
 const SALT_DECAL_SIZE: int = 228
+## Largest height difference across a decal's footprint. [PLACEHOLDER]
+const FOOTPRINT_STEP_M: float = 0.15
 const SALT_DECAL_JX: int = 236
 const SALT_DECAL_JZ: int = 237
 const SALT_SAND_ROLL: int = 233
@@ -464,7 +466,7 @@ static func ground_season(season: StringName) -> Color:
 	return Color(linear.r, linear.g, linear.b, tint.a)
 
 
-## Flat ground decals for `world_seed` and 1-based `day`: {kind, at, yaw, rx, rz}.
+## Flat ground decals for `world_seed` and `day` (as GameClock.get_day_index gives it): {kind, at, yaw, rx, rz}.
 ## Display only. Depends on the seed and the day alone, so host and guest draw the same.
 static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 	_ensure_seed_cache(world_seed)
@@ -495,12 +497,21 @@ static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 	return out
 
 
-## True when the centre and four points `reach` metres out are clear and flat, so a decal never hangs over a road, a keep-clear cell or a slope.
+## True when every point within `reach` metres of `at` (1 m grid) is clear and flat and no higher or lower
+## than the centre by more than a hand's width, so a decal never hangs over a road, a keep-clear cell or a step.
 static func _footprint_ok(at: Vector2, reach: float) -> bool:
-	for off: Vector2 in [Vector2.ZERO, Vector2(reach, 0), Vector2(-reach, 0), Vector2(0, reach), Vector2(0, -reach)]:
-		var p: Vector2 = at + off
-		if not _is_point_clear(p, Terrain.cell_at(p)) or not _is_flat(p):
-			return false
+	var centre_h: float = Terrain.height(at, {}, true)
+	var steps: int = int(ceilf(reach))
+	for dz: int in range(-steps, steps + 1):
+		for dx: int in range(-steps, steps + 1):
+			var off := Vector2(dx, dz)
+			if off.length() > reach:
+				continue
+			var p: Vector2 = at + off
+			if not _is_point_clear(p, Terrain.cell_at(p)) or not _is_flat(p):
+				return false
+			if absf(Terrain.height(p, {}, true) - centre_h) > FOOTPRINT_STEP_M:
+				return false
 	return true
 
 

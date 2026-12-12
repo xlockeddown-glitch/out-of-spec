@@ -183,14 +183,26 @@ func _load_scene(model: StringName) -> PackedScene:
 	return scene
 
 
+## True when a dug or stone cell lies under any 1 m point of the decal's footprint.
+func _footprint_disturbed(at: Vector2, reach: float) -> bool:
+	var steps: int = int(ceilf(reach))
+	for dz: int in range(-steps, steps + 1):
+		for dx: int in range(-steps, steps + 1):
+			if Vector2(dx, dz).length() > reach:
+				continue
+			var cell: Vector2i = Terrain.cell_at(at + Vector2(dx, dz))
+			if GameState.dug.get(cell, 0) > 0 or GameState.stone_pieces.has(cell):
+				return true
+	return false
+
+
 func _refresh_decals() -> void:
 	for kind: StringName in _decal_spots:
 		var multi: MultiMesh = _decal_multis[kind]
 		var shown: int = 0
 		for decal: Dictionary in _decal_spots[kind]:
 			var at: Vector2 = decal["at"]
-			var cell: Vector2i = Terrain.cell_at(at)
-			if GameState.dug.get(cell, 0) > 0 or GameState.stone_pieces.has(cell):
+			if _footprint_disturbed(at, float(decal["rx"])):
 				continue
 			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
 			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * 0.25, at.y)))
