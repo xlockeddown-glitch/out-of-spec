@@ -460,6 +460,7 @@ func _process(delta: float) -> void:
 	else:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+	_hud.set_storm_badge(StormForecast.badge_now())
 	# Bram's number tags follow the device in use.
 	if _bram_bay.rover_inside and Controls.shown_pad() != _bram_pad:
 		_refresh_bram()
