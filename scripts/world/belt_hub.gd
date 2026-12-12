@@ -240,8 +240,9 @@ func _build_ground_dressing() -> void:
 	var keep: Array[Vector3] = [DOCK_ARRIVE_AT, Camp.position(_moon())]
 	for spot: Vector3 in BELT_SPOTS.values():
 		keep.append(spot)
-	for i: int in DRESS_CRATERS.size():
-		var crater: Vector3 = DRESS_CRATERS[i]
+	var pits: Array[Vector3] = MoonPlans.craters(_moon(), GameState.world_seed) if MoonPlans.has_plans(_moon()) else DRESS_CRATERS
+	for i: int in pits.size():
+		var crater: Vector3 = pits[i]
 		MoonLook.add_crater(group, Vector3(crater.x, 0.0, crater.y), crater.z, DECK_ROCK_DARK, DECK_ROCK.lightened(0.15), 31 + i)
 	var dock: Vector3 = BELT_SPOTS["Dock"]
 	var placed: int = 0
