@@ -12,6 +12,9 @@ const ICICLE_COUNT: int = 3
 ## middle sits.
 const ICICLE_WIDTH_M: float = 2.6
 const WALL_INSET_M: float = 0.16
+## Height of a cluster's cornice: a little under the lowest a tall wall is drawn (2.2 m, TunnelRock),
+## so it always hangs from rock [PLACEHOLDER].
+const HANG_M: float = 2.0
 ## Directions to a wall neighbour and the yaw (degrees) that turns a cluster's back to it:
 ## rotation 0 has the cornice on the -z side, matching the old hub clusters.
 const WALLS: Array[Array] = [
