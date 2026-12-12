@@ -190,6 +190,8 @@ func _run_one(suite: RefCounted, method_name: String) -> String:
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
 	if state != null:
 		state.set(&"world_seed", 0)
+		# Props cached for a seed hold the plants of the seed that was live then, so forget them too.
+		(load("res://scripts/world/surface_scatter.gd") as GDScript).call(&"reset")
 	var result: Variant = await suite.call(method_name)
 	var new_errors: int = _errors.count() - errors_before
 	_accounted += new_errors
