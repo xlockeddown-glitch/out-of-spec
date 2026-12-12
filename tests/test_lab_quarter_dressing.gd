@@ -115,11 +115,12 @@ func test_big_scatter_matches_main() -> String:
 	# Slice 213 retook seed(s) 0: big clutter now keeps off the exit signposts.
 	# Slice 250 retook seed 0: big clutter now keeps off the relay mast, arch hill and arch clutter.
 	# Slice 302 retook seed 424242: big clutter keeps off the Basalt Ridge road.
+	# Slice 310 retook seed 0 (and 7 and 424242): no block stands against the wind sock or a beacon.
 	var expected: Dictionary[int, String] = {
-		0: "09a95092e3bcc96f23343f1f27e6d5c04b5c48ff5c904158cbb16df41b6c01c2",
-		7: "39062794f38472e56f3551d78ff4173569094abe0563109aafa9c68803db0b32",
+		0: "fffdf65882bf14234ad46250b54f7a77feafdfb2459cbef270cb260e0fd1c4c6",
+		7: "b65cc31e20cb4a5d62c8115968b4058d707a2ea5ff6f13148f56076efcc25dcc",
 		99: "6f03825a05e39aa5f05b1cee5e5d8d069d2fbd10d226e961a8830f240c8abbfb",
-		424242: "21e972b0acea1f51ff80eb1eeae91fa52fcc921421f680505c0bdb918f374fa8",
+		424242: "e65a7bb3fac58b3632d5ba9c55c7e306a8c00aaf51602f9bc1810ba57ad3524e",
 	}
 	for world_seed: int in expected:
 		if JSON.stringify(BigScatter.props(world_seed)).sha256_text() != expected[world_seed]:

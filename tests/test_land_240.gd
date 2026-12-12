@@ -15,7 +15,7 @@ const OLD_DUG_CELLS: Array[Vector2i] = [Vector2i(30, 30), Vector2i(31, 30), Vect
 const OLD_DUG_COUNT: int = 5
 const OLD_DUG_HASH: int = 2385797109
 ## Pocket cells of 240 farms (seeds 7919 * 1..240) and four chained replacements for
-## each, hashed. Taken on the 160 m code: this is what an old save's seed must give.
+## each, hashed.
 const OLD_POCKETS_HASH: int = 4071943878
 const OLD_REPLACEMENTS_HASH: int = 1133285566
 ## The natural plants: how many and a hash of where each stands.

@@ -246,6 +246,13 @@ static var _accepted_cells: Array[Vector2i] = []
 static var _permanent_ready: bool = false
 static var _permanent_seed: int = 0
 static var _permanent_cache: Array[Dictionary] = []
+## Slice 310: where the wind sock mast (first) and the storm beacons (the rest) stand, and the
+## cells kept clear round them. Worked out from the clearance without big props, which keep off these.
+const PROP_CLEAR_M: float = 3.0 # [PLACEHOLDER] No block or stone nearer than this to the mast or a beacon.
+static var _spots_ready: bool = false
+static var _spots_seed: int = 0
+static var _spots: Array[Vector2] = []
+static var _reserved: Dictionary[Vector2i, bool] = {}
 
 
 ## Clears all static caches.
@@ -259,6 +266,10 @@ static func reset() -> void:
 	_permanent_ready = false
 	_permanent_seed = 0
 	_permanent_cache.clear()
+	_spots_ready = false
+	_spots_seed = 0
+	_spots.clear()
+	_reserved.clear()
 
 
 ## Season name for a 1-based game day (GameClock.get_day_index()).
@@ -326,16 +337,51 @@ static func variant_path(base_path: String, season: StringName, drift: bool) -> 
 	return base_path
 
 
+## The cells no big prop or permanent prop may take: the mast's and every beacon's, with a margin.
+static func reserved_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
+	_ensure_spots(world_seed)
+	return _reserved
+
+
+static func _ensure_spots(world_seed: int) -> void:
+	if _spots_ready and _spots_seed == world_seed:
+		return
+	if not _extra_lanes_ready:
+		_extra_lanes = BigScatter.lane_cells(LANE_EXTRA_M)
+		_extra_lanes.merge(BigScatter.branch_cells(LANE_EXTRA_M))
+		_extra_lanes_ready = true
+	var taken: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed, false, false)
+	taken.merge(SurfaceScatter.keep_clear(world_seed))
+	taken.merge(_extra_lanes)
+	var targets: Array[Vector2] = [
+		BiomeData.centre(BiomeData.FARM) + Vector2(BiomeData.reach(BiomeData.FARM) + WIND_SOCK_OFFSET_M, 0.0)]
+	var centre: Vector2 = BiomeData.centre(BiomeData.FARM)
+	var radius: float = BiomeData.reach(BiomeData.FARM) + BEACON_RING_OFFSET_M
+	var phase: float = float(SurfaceScatter.cell_hash(world_seed, 0, 0, SALT_BEACON_PHASE) % _TURN_STEPS) * TAU / float(_TURN_STEPS) / float(BEACON_COUNT)
+	for i: int in BEACON_COUNT:
+		var angle: float = phase + TAU * float(i) / float(BEACON_COUNT)
+		targets.append(centre + Vector2(cos(angle), sin(angle)) * radius)
+	var spots: Array[Vector2] = []
+	var reserved: Dictionary[Vector2i, bool] = {}
+	for target: Vector2 in targets:
+		var start: Vector2i = Terrain.cell_at(target)
+		var clear: Vector2i = start if not taken.has(start) else SurfaceScatter.nearest_clear_cell(start, taken)
+		taken[clear] = true
+		var at: Vector2 = (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+		spots.append(at)
+		SurfaceScatter._mark_circle(reserved, at, PROP_CLEAR_M)
+	_spots = spots
+	_reserved = reserved
+	_spots_seed = world_seed
+	_spots_ready = true
+
+
 ## Fixed permanent props (currently the wind sock mast near the farm circle).
 static func fixed_props(world_seed: int) -> Array[Dictionary]:
-	_ensure_seed_cache(world_seed)
-	var target: Vector2 = BiomeData.centre(BiomeData.FARM) + Vector2(BiomeData.reach(BiomeData.FARM) + WIND_SOCK_OFFSET_M, 0.0)
-	var start: Vector2i = Terrain.cell_at(target)
-	var clear: Vector2i = start if not _blocked.has(start) else SurfaceScatter.nearest_clear_cell(start, _blocked)
-	var at: Vector2 = (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+	_ensure_spots(world_seed)
 	return [{
 		"model": &"env_wind_sock_mast",
-		"at": at,
+		"at": _spots[0],
 		"yaw": 0.0,
 		"scale": 1.0,
 		"kind": &"fixed",
@@ -348,22 +394,11 @@ static func storm_props(world_seed: int, day: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not Weather.storm_on(world_seed, day):
 		return out
-	_ensure_seed_cache(world_seed)
-	var centre: Vector2 = BiomeData.centre(BiomeData.FARM)
-	var radius: float = BiomeData.reach(BiomeData.FARM) + BEACON_RING_OFFSET_M
-	var phase: float = float(SurfaceScatter.cell_hash(world_seed, 0, 0, SALT_BEACON_PHASE) % _TURN_STEPS) * TAU / float(_TURN_STEPS) / float(BEACON_COUNT)
-	var taken: Dictionary[Vector2i, bool] = _blocked.duplicate()
-	for perm: Dictionary in permanent_props(world_seed):
-		taken[Terrain.cell_at(perm["at"])] = true
+	_ensure_spots(world_seed)
 	for i: int in BEACON_COUNT:
-		var angle: float = phase + TAU * float(i) / float(BEACON_COUNT)
-		var target: Vector2 = centre + Vector2(cos(angle), sin(angle)) * radius
-		var start: Vector2i = Terrain.cell_at(target)
-		var clear: Vector2i = start if not taken.has(start) else SurfaceScatter.nearest_clear_cell(start, taken)
-		taken[clear] = true
 		out.append({
 			"model": &"env_storm_marker_beacon",
-			"at": (Vector2(clear) + Vector2(0.5, 0.5)) * Terrain.CELL_M,
+			"at": _spots[i + 1],
 			"yaw": float(SurfaceScatter.cell_hash(world_seed, i, 0, SALT_BEACON_YAW) % _TURN_STEPS) * TAU / float(_TURN_STEPS),
 			"scale": 1.0,
 			"kind": &"beacon",
@@ -619,6 +654,7 @@ static func _ensure_seed_cache(world_seed: int) -> void:
 		_extra_lanes.merge(BigScatter.branch_cells(LANE_EXTRA_M))
 		_extra_lanes_ready = true
 	var blocked: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed)
+	blocked.merge(reserved_cells(world_seed))
 	blocked.merge(SurfaceScatter.keep_clear(world_seed))
 	blocked.merge(_extra_lanes)
 	for prop: Dictionary in SurfaceScatter.props(world_seed):

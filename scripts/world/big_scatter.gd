@@ -38,9 +38,11 @@ var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
 var _hidden: Dictionary[int, bool] = {}
 
 
-static func props(world_seed: int) -> Array[Dictionary]:
-	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed)
-	var packed_blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, true)
+## `raw` leaves out the two checks that read small scatter or the env props (the small-prop veto and
+## the mast/beacon reservation): the basalt anchor asks which cells a big prop could take, and must not loop back.
+static func props(world_seed: int, raw: bool = false) -> Array[Dictionary]:
+	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, false, not raw)
+	var packed_blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, true, not raw)
 	var weights: Dictionary[StringName, Dictionary] = {}
 	for biome: StringName in BiomeData.ids():
 		var ends: Dictionary[StringName, int] = {}
@@ -62,7 +64,7 @@ static func props(world_seed: int) -> Array[Dictionary]:
 			var packed: bool = _packed_patch(world_seed, x, z)
 			if roll >= CHANCE[5] and not packed:
 				continue
-			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, packed, weights, blocked, packed_blocked)
+			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, packed, weights, blocked, packed_blocked, raw)
 			if not prop.is_empty():
 				out.append(prop)
 	return out
@@ -75,7 +77,7 @@ static func _packed_patch(world_seed: int, cx: int, cz: int) -> bool:
 
 
 static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool, weights: Dictionary,
-		blocked: Dictionary[Vector2i, bool], packed_blocked: Dictionary[Vector2i, bool]) -> Dictionary:
+		blocked: Dictionary[Vector2i, bool], packed_blocked: Dictionary[Vector2i, bool], raw: bool = false) -> Dictionary:
 	var corner: Vector2i = cell * SurfaceScatter.CELL_M
 	var at: Vector2i = corner + Vector2i.ONE * (SurfaceScatter.CELL_M >> 1)
 	var grade: int = SurfaceScatter.grade_for(Vector2(at))
@@ -100,7 +102,7 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 				return {}
 			cells.append(terrain_cell)
 	# Keep the original small-scatter veto so visual pads cannot open new big placements.
-	if not SurfaceScatter.cell_props(world_seed, cell.x, cell.y, false).is_empty():
+	if not raw and not SurfaceScatter.cell_props(world_seed, cell.x, cell.y, false).is_empty():
 		return {}
 	var ends: Dictionary = weights[biome]
 	var pick: int = SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, ROLL_SALT + 1) % int(ends.values().back())
@@ -115,9 +117,13 @@ static func _cell_prop(world_seed: int, cell: Vector2i, roll: int, packed: bool,
 
 
 ## Placement clearance, also used with the default slope for save nudge destinations.
-static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictionary[Vector2i, bool]:
+static func keep_clear(world_seed: int, use_drive_limit: bool = false, reserve_env: bool = false) -> Dictionary[Vector2i, bool]:
 	var blocked: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(world_seed, use_drive_limit)
 	mark_keep_clear(blocked)
+	# Slice 310: no block stands against the wind sock mast or a storm beacon. EnvScatter works
+	# its spots out from the clearance without this, so the two never wait on each other.
+	if reserve_env:
+		blocked.merge(EnvScatter.reserved_cells(world_seed))
 	return blocked
 
 

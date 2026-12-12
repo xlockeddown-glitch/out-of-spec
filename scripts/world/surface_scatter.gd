@@ -405,6 +405,10 @@ static func _basalt_anchor(world_seed: int) -> Vector2i:
 	var best: Vector2i = NO_ANCHOR
 	var best_rank: int = 0x7fffffff
 	var natural: bool = false
+	# Slice 310: a cell a big prop could take is not an anchor (the forced shards would veto the block).
+	var big_cells: Dictionary[Vector2i, bool] = {}
+	for big_prop: Dictionary in BigScatter.props(world_seed, true):
+		big_cells[Vector2i(_floor_div(floori(big_prop["at"].x), CELL_M), _floor_div(floori(big_prop["at"].y), CELL_M))] = true
 	for z: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			if BiomeData.biome_at(Vector2(x, z) * CELL_M + Vector2.ONE * (CELL_M * 0.5)) != ANCHOR_BIOME:
@@ -413,7 +417,7 @@ static func _basalt_anchor(world_seed: int) -> Vector2i:
 				natural = true
 			elif not natural:
 				var rank: int = cell_hash(world_seed, x, z, ANCHOR_SALT) & 0x7fffffff
-				if rank < best_rank and not _cell_props(world_seed, x, z, true, true).is_empty():
+				if rank < best_rank and not big_cells.has(Vector2i(x, z)) and not _cell_props(world_seed, x, z, true, true).is_empty():
 					best = Vector2i(x, z)
 					best_rank = rank
 			if natural:

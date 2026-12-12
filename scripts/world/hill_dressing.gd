@@ -282,6 +282,7 @@ static func _layout(world_seed: int) -> Dictionary:
 
 
 static var _road_cache: Array = []
+static var _road_ready: bool = false
 
 
 ## Forget the worked-out layouts and road lines, so the next reader works them out again
@@ -289,6 +290,8 @@ static var _road_cache: Array = []
 static func reset() -> void:
 	_layouts.clear()
 	_road_cache = []
+	_road_ready = false
+	SurfaceScatter._anchor_ready = false # The anchor follows the biomes too.
 	BiomeData.ring_mark = RING_MARK
 
 
@@ -306,7 +309,7 @@ static func _sync_with_biomes() -> void:
 ## would recurse; raw_rows() does not.
 static func _road_lines() -> Array:
 	_sync_with_biomes()
-	if _road_cache.is_empty():
+	if not _road_ready:
 		for row: Variant in BiomeData.raw_rows():
 			var main: Array[Vector2] = BiomeData.road_in(row as Dictionary)
 			if main.size() > 1:
@@ -318,6 +321,7 @@ static func _road_lines() -> Array:
 		for line: Array in _road_cache:
 			line.make_read_only()
 		_road_cache.make_read_only()
+		_road_ready = true
 	return _road_cache
 
 
