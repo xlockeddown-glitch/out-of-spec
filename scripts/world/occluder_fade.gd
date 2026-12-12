@@ -42,8 +42,8 @@ static func ensure_globals() -> void:
 
 
 static func _add_global(parameter: StringName, kind: int, value: Variant) -> void:
-	if RenderingServer.global_shader_parameter_get(parameter) == null:
-		RenderingServer.global_shader_parameter_add(parameter, kind, value)
+	# No get-then-add: global_shader_parameter_get logs editor-only errors at runtime; _globals_ready guards repeats.
+	RenderingServer.global_shader_parameter_add(parameter, kind, value)
 
 
 ## Feeds this frame's target (the camera's follow target) and the camera's backward axis to every converted material.
