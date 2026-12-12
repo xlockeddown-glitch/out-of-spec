@@ -10,14 +10,6 @@ extends "res://scripts/basalt_tunnels.gd"
 ## The pillars either side of the way down, from the hatch (x is mirrored).
 const POST_OFFSET := Vector3(2.2, 0.0, -1.6)
 const SIGN: String = "sign"
-## Cells of the hall (OlympusDepth.HALL) the huge breakdown blocks stand in, with their sizes in
-## metres [PLACEHOLDER]. None is on the stem (columns 10 to 12), the sign or the skylight.
-const BLOCKS: Array = [
-	[Vector2i(3, 10), Vector3(6.0, 4.5, 4.5)],
-	[Vector2i(17, 4), Vector3(7.0, 5.5, 5.0)],
-	[Vector2i(20, 10), Vector3(5.0, 4.0, 6.0)],
-	[Vector2i(15, 11), Vector3(4.0, 3.0, 3.5)],
-]
 
 const BREAKDOWN_HEIGHT_M: float = 4.5  # [PLACEHOLDER]
 
@@ -47,7 +39,7 @@ func _build_zone() -> void:
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		if _built_depth < OlympusDepth.MAX_DEPTH:
-			_depth_props.build_hatch(_built_depth)
+			_depth_props.build_hatch(_built_depth, OlympusDepth.ZONE)
 		GameState.finds_changed.connect(_on_finds_changed)
 		_beacons = Node3D.new()
 		_beacons.name = "MarkerBeacons"
@@ -61,7 +53,7 @@ func _build_zone() -> void:
 			var size := Vector3(block.size.x * TunnelRock.CELL_M, BREAKDOWN_HEIGHT_M, block.size.y * TunnelRock.CELL_M)
 			OlympusLook.add_breakdown_block(_decor, centre, size, 0, true)
 	else:
-		_depth_props.build_hatch()
+		_depth_props.build_hatch(0, OlympusDepth.ZONE)
 		_draw_sign()
 		_build_hub_decor()
 	_add_scatter()
@@ -80,7 +72,7 @@ func _build_hub_decor() -> void:
 	OlympusLook.add_skylight(_decor, OlympusDepth.hub_skylight_position())
 	var grid: PackedStringArray = OlympusDepth.hub_grid()
 	var salt: int = 0
-	for entry: Array in BLOCKS:
+	for entry: Array in OlympusDepth.plan()["blocks"]:
 		OlympusLook.add_breakdown_block(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt)
 		salt += 5
 	var hatch: Vector3 = OlympusDepth.hatch_position()

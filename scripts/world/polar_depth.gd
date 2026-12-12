@@ -55,6 +55,48 @@ const TROUGHS: Array[Rect2i] = [
 const SIGN_CELL := Vector2i(14, 11)
 const CENTRE_CELL := Vector2i(17, 5)
 
+## Slice 301: the hub has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
+## for host and guest. Each has its own troughs, way down, notice board, core rack (centre), ice
+## spires ([cell, height in metres]) and ice layers ([cell, footprint, height]), all on the floor
+## and off the stem (columns 10 to 12) and each other. The stem and the landing below never move.
+## Every number is a [PLACEHOLDER].
+##  0: the original spiral, the way down in the landing's west end.
+##  1: the spiral turned the other way round, the way down in its west-to-east arm's far end.
+##  2: an S of long troughs, the way down in the south-east bend.
+const HUB_PLANS: Array[Dictionary] = [
+	{
+		"troughs": TROUGHS, "hatch": Vector2i(8, 16), "sign": SIGN_CELL, "centre": CENTRE_CELL,
+		"spires": [
+			[Vector2i(2, 2), 3.4], [Vector2i(20, 2), 3.0], [Vector2i(6, 5), 2.6], [Vector2i(21, 8), 3.2],
+			[Vector2i(6, 8), 2.8], [Vector2i(2, 11), 3.6], [Vector2i(19, 11), 2.4],
+		],
+		"layers": [[Vector2i(14, 4), Vector2(2.0, 2.0), 2.2], [Vector2i(12, 8), Vector2(2.6, 2.0), 1.8]],
+	},
+	{
+		"troughs": [
+			Rect2i(3, 11, 20, 2), Rect2i(21, 1, 2, 12), Rect2i(1, 1, 22, 2), Rect2i(1, 1, 2, 8),
+			Rect2i(1, 7, 18, 2), Rect2i(17, 4, 2, 5), Rect2i(6, 4, 13, 2), Rect2i(6, 4, 2, 2),
+		],
+		"hatch": Vector2i(21, 6), "sign": Vector2i(9, 11), "centre": Vector2i(6, 5),
+		"spires": [
+			[Vector2i(21, 2), 3.4], [Vector2i(3, 2), 3.0], [Vector2i(17, 5), 2.6], [Vector2i(2, 8), 3.2],
+			[Vector2i(17, 8), 2.8], [Vector2i(21, 11), 3.6], [Vector2i(4, 11), 2.4],
+		],
+		"layers": [[Vector2i(9, 4), Vector2(2.0, 2.0), 2.2], [Vector2i(11, 8), Vector2(2.6, 2.0), 1.8]],
+	},
+	{
+		"troughs": [
+			Rect2i(1, 11, 22, 2), Rect2i(21, 5, 2, 8), Rect2i(3, 5, 20, 2), Rect2i(3, 1, 2, 6), Rect2i(3, 1, 16, 2),
+		],
+		"hatch": Vector2i(21, 8), "sign": Vector2i(14, 11), "centre": Vector2i(17, 2),
+		"spires": [
+			[Vector2i(2, 11), 3.6], [Vector2i(19, 12), 2.4], [Vector2i(22, 5), 3.2], [Vector2i(8, 6), 2.8],
+			[Vector2i(15, 5), 2.6], [Vector2i(7, 2), 3.0], [Vector2i(12, 1), 3.4],
+		],
+		"layers": [[Vector2i(5, 12), Vector2(2.0, 2.0), 2.2], [Vector2i(7, 11), Vector2(2.6, 2.0), 1.8]],
+	},
+]
+
 ## Cold [PLACEHOLDER]: percent of the pack's warmth used per game hour.
 const COLD_PER_HOUR: float = 12.0
 const COLD_WARN: float = 70.0
@@ -86,32 +128,56 @@ const WORDS: Dictionary = {
 	"out": "The white-out has lifted.",
 }
 
-static var _hub: PackedStringArray = PackedStringArray()
+## The hub maps already built, by outline (the world seed may change between tests).
+static var _hubs: Dictionary = {}
 
 
 # --- The hub --------------------------------------------------------------------
 
+## The outline `world_seed` gets: one of HUB_PLANS.
+static func plan_for(world_seed: int) -> Dictionary:
+	return HUB_PLANS[ZoneDepth.hub_variant(ZONE, world_seed)]
+
+
+## The outline of the running world.
+static func plan() -> Dictionary:
+	return plan_for(GameState.world_seed)
+
+
 static func hub_grid() -> PackedStringArray:
-	if _hub.is_empty():
+	return hub_grid_for(GameState.world_seed)
+
+
+static func hub_grid_for(world_seed: int) -> PackedStringArray:
+	var variant: int = ZoneDepth.hub_variant(ZONE, world_seed)
+	if not _hubs.has(variant):
 		var cells: Array = _blank_cells()
-		for trough: Rect2i in TROUGHS:
+		for trough: Rect2i in HUB_PLANS[variant]["troughs"]:
 			_carve(cells, trough)
 		_carve(cells, Rect2i(10, 12, 3, 9))
 		_carve(cells, LANDING)
-		_hub = _join(cells)
-	return _hub
+		_hubs[variant] = _join(cells)
+	return _hubs[variant]
 
 
 static func hatch_position() -> Vector3:
-	return ZoneDepth.descent_position(0)
+	return ZoneDepth.descent_position(0, ZONE)
 
 
 static func near_hatch(at: Vector3) -> bool:
-	return ZoneDepth.near_descent(at, 0)
+	return ZoneDepth.near_descent(at, 0, ZONE)
+
+
+static func sign_cell() -> Vector2i:
+	return plan()["sign"]
+
+
+static func centre_cell() -> Vector2i:
+	return plan()["centre"]
 
 
 static func sign_position() -> Vector3:
-	return TunnelRock.at_in(hub_grid(), SIGN_CELL)
+	return TunnelRock.at_in(hub_grid(), sign_cell())
 
 
 static func near_sign(at: Vector3) -> bool:
@@ -120,7 +186,7 @@ static func near_sign(at: Vector3) -> bool:
 
 
 static func centre_position() -> Vector3:
-	return TunnelRock.at_in(hub_grid(), CENTRE_CELL)
+	return TunnelRock.at_in(hub_grid(), centre_cell())
 
 
 # --- The depth ------------------------------------------------------------------

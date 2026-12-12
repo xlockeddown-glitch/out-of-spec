@@ -110,12 +110,12 @@ func _take_one(gs: GameStateScript, zone: String, who: String = HOST) -> String:
 func test_both_cells_are_open_floor_clear_of_the_hub_spots_on_every_day_sampled() -> String:
 	var problems: Array[String] = []
 	var polar_spots: Array[Vector2i] = [
-		ZoneDepth.DESCENT_CELL, PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL,
+		ZoneDepth.hub_hatch_cell(PolarDepth.ZONE), PolarDepth.sign_cell(), PolarDepth.centre_cell(),
 		ZoneDepth.UP_CELL, ZoneDepth.START_CELL, ZoneDepth.LIFT_CELL,
 	]
-	for entry: Array in PolarHub.SPIRES:
+	for entry: Array in PolarDepth.plan()["spires"]:
 		polar_spots.append(entry[0] as Vector2i)
-	for entry: Array in PolarHub.LAYERS:
+	for entry: Array in PolarDepth.plan()["layers"]:
 		polar_spots.append(entry[0] as Vector2i)
 	var spots: Dictionary = {
 		MINE: [

@@ -104,7 +104,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_valles" in FarmCommands.ACTIONS:
 		return "move_rover_valles is not a farm command."
-	return "" if SessionScript.PROTOCOL == 111 else "The protocol is %d, not 111." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 112 else "The protocol is %d, not 112." % SessionScript.PROTOCOL
 
 
 # --- The depths ----------------------------------------------------------------------
@@ -201,8 +201,8 @@ func test_a_guest_cannot_take_a_find_as_another_player() -> String:
 
 func test_wind_slows_only_the_open_floor_while_gusting() -> String:
 	var grid: PackedStringArray = VallesDepth.hub_grid()
-	var open := Vector2i(11, 8)  # mid-canyon, no wall within a cell
-	var foot := Vector2i(11, VallesDepth.CANYON_TOP)  # at the north wall's foot
+	var open := Vector2i(11, (int(VallesDepth.plan()["top"]) + int(VallesDepth.plan()["bottom"])) / 2)  # mid-canyon, no wall within a cell
+	var foot := Vector2i(11, int(VallesDepth.plan()["top"]))  # at the north wall's foot
 	if VallesDepth.sheltered(grid, open) or not VallesDepth.sheltered(grid, foot):
 		return "The open floor is sheltered, or the wall foot is not."
 	var gust_at: float = -1.0

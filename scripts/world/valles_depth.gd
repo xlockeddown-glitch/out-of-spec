@@ -58,6 +58,21 @@ const CANYON_BOTTOM: int = 11
 const CANYON_LEFT: int = 1
 const CANYON_RIGHT: int = 22
 
+## Slice 301: the hub has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
+## for host and guest. Each is a canyon floor of its own rows and columns; the stem runs from the
+## floor's bottom row to the landing, which never moves (the rover's exit pad is below it). The
+## hatch and the notice board stand on the floor, off the stem and off the first and last rows
+## (the posts either side of the hatch and the talus need rows to spare). The walls and the talus
+## follow the floor's rows and columns (VallesHub). Every number here is a [PLACEHOLDER].
+##  0: the original wide canyon, the way down in the landing's west end.
+##  1: a narrow canyon in the north, running east to the rim, the way down at its east end.
+##  2: a canyon in the south that stops short of the east, the way down at its west end.
+const HUB_PLANS: Array[Dictionary] = [
+	{ "top": 5, "bottom": 11, "left": 1, "right": 22, "hatch": Vector2i(8, 16), "sign": Vector2i(3, 8) },
+	{ "top": 2, "bottom": 8, "left": 5, "right": 22, "hatch": Vector2i(18, 5), "sign": Vector2i(7, 4) },
+	{ "top": 8, "bottom": 13, "left": 1, "right": 17, "hatch": Vector2i(3, 10), "sign": Vector2i(15, 10) },
+]
+
 ## Wind [PLACEHOLDER]: this share of hours gusts; on open floor a gust slows the rover to this fraction of its speed (30 % slower).
 const GUST_PERCENT: int = 35
 const GUST_FACTOR: float = 0.7
@@ -80,37 +95,57 @@ const QUEST_ID: String = "layer_by_layer"
 const BAND_MASK: String = "valles_bands"
 const NEW_BAND: String = "valles_new_band"
 
-static var _hub: PackedStringArray = PackedStringArray()
+## The hub maps already built, by outline (the world seed may change between tests).
+static var _hubs: Dictionary = {}
 
 
 # --- The hub --------------------------------------------------------------------
 
-## The hub's map: the canyon floor, and the Lava hub's landing and stem below it so the way up,
-## the start and the way down are the same cells.
+## The outline `world_seed` gets: one of HUB_PLANS.
+static func plan_for(world_seed: int) -> Dictionary:
+	return HUB_PLANS[ZoneDepth.hub_variant(ZONE, world_seed)]
+
+
+## The outline of the running world.
+static func plan() -> Dictionary:
+	return plan_for(GameState.world_seed)
+
+
+## The hub's map: the canyon floor, and the Lava hub's landing and stem below it so the way up
+## and the start are the same cells.
 static func hub_grid() -> PackedStringArray:
-	if _hub.is_empty():
+	return hub_grid_for(GameState.world_seed)
+
+
+static func hub_grid_for(world_seed: int) -> PackedStringArray:
+	var variant: int = ZoneDepth.hub_variant(ZONE, world_seed)
+	if not _hubs.has(variant):
+		var spec: Dictionary = HUB_PLANS[variant]
 		var cells: Array = _blank_cells()
-		_carve(cells, Rect2i(CANYON_LEFT, CANYON_TOP, CANYON_RIGHT - CANYON_LEFT + 1, CANYON_BOTTOM - CANYON_TOP + 1))
-		_carve(cells, Rect2i(10, CANYON_BOTTOM, 3, 10))
+		var left: int = spec["left"]
+		var top: int = spec["top"]
+		_carve(cells, Rect2i(left, top, int(spec["right"]) - left + 1, int(spec["bottom"]) - top + 1))
+		_carve(cells, Rect2i(10, int(spec["bottom"]), 3, 21 - int(spec["bottom"])))
 		_carve(cells, LANDING)
-		_hub = _join(cells)
-	return _hub
+		_hubs[variant] = _join(cells)
+	return _hubs[variant]
 
 
 static func hatch_position() -> Vector3:
-	return ZoneDepth.descent_position(0)
+	return ZoneDepth.descent_position(0, ZONE)
 
 
 static func near_hatch(at: Vector3) -> bool:
-	return ZoneDepth.near_descent(at, 0)
+	return ZoneDepth.near_descent(at, 0, ZONE)
 
 
-## The notice board at the canyon's west end, on the floor.
-const SIGN_CELL := Vector2i(3, 8)
+## The notice board's cell on the floor (the outline's own).
+static func sign_cell() -> Vector2i:
+	return plan()["sign"]
 
 
 static func sign_position() -> Vector3:
-	return TunnelRock.at_in(hub_grid(), SIGN_CELL)
+	return TunnelRock.at_in(hub_grid(), sign_cell())
 
 
 static func near_sign(at: Vector3) -> bool:

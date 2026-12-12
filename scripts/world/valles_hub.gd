@@ -11,9 +11,10 @@ const SIGN: String = "sign"
 const STEM_X: Vector2 = Vector2(-7.0, 4.0)
 ## Talus heaps: their x places, each wall foot's z and width, and the south row's x shift.
 const TALUS_X: Array[float] = [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]
-const TALUS_NORTH_Z: float = -17.0
+## The talus sits this far inside the north and the south wall foot (was z -17 and 2.3 on the first outline).
+const TALUS_NORTH_OFFSET: float = 1.0
 const TALUS_NORTH_W: float = 5.0
-const TALUS_SOUTH_Z: float = 2.3
+const TALUS_SOUTH_OFFSET: float = 0.7
 const TALUS_SOUTH_W: float = 4.0
 const TALUS_SOUTH_SHIFT: float = 2.5
 ## The posts either side of the way down, from the hatch (x is mirrored).
@@ -46,14 +47,42 @@ func _build_zone() -> void:
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		if VallesDepth.has_way_down(_built_depth):
-			_depth_props.build_hatch(_built_depth)
+			_depth_props.build_hatch(_built_depth, VallesDepth.ZONE)
 		GameState.finds_changed.connect(_on_finds_changed)
 	else:
-		_depth_props.build_hatch()
+		_depth_props.build_hatch(0, VallesDepth.ZONE)
 		_draw_walls()
 		_draw_sign()
 		_build_hub_decor()
 	_add_scatter()
+
+
+## The canyon floor's edges in metres for an outline (VallesDepth.HUB_PLANS): { "west", "east",
+## "north", "south" }, the walls' feet.
+static func floor_edges(spec: Dictionary) -> Dictionary:
+	var half: float = TunnelRock.CELL_M * 0.5
+	return {
+		"west": (float(spec["left"]) - 11.5) * TunnelRock.CELL_M - half,
+		"east": (float(spec["right"]) - 11.5) * TunnelRock.CELL_M + half,
+		"north": (float(spec["top"]) - 10.5) * TunnelRock.CELL_M - half,
+		"south": (float(spec["bottom"]) - 10.5) * TunnelRock.CELL_M + half,
+	}
+
+
+## The talus heaps for an outline: Array of [Vector3 place, float width, int salt offset], along both
+## wall feet inside the floor's ends and none in the stem.
+static func talus_spots(spec: Dictionary) -> Array:
+	var edges: Dictionary = floor_edges(spec)
+	var out: Array = []
+	var salt: int = 0
+	for x: float in TALUS_X:
+		if x > edges["west"] + 3.0 and x < edges["east"] - 3.0:
+			out.append([Vector3(x, 0.0, float(edges["north"]) + TALUS_NORTH_OFFSET), TALUS_NORTH_W, salt])
+		var south_x: float = x + TALUS_SOUTH_SHIFT
+		if south_x > edges["west"] + 3.0 and south_x < edges["east"] - 3.0 and (south_x < STEM_X.x - 2.0 or south_x > STEM_X.y + 2.0):
+			out.append([Vector3(south_x, 0.0, float(edges["south"]) - TALUS_SOUTH_OFFSET), TALUS_SOUTH_W, salt + 50])
+		salt += 3
+	return out
 
 
 ## The canyon's walls: voxel strata along the north and the south edge of the floor [PLACEHOLDER].
@@ -61,16 +90,21 @@ func _build_zone() -> void:
 ## keep off every keep-clear cell and the stem.
 func _draw_walls() -> void:
 	var allow: Callable = wall_foot_allows(GameState.world_seed)
-	VallesLook.add_band_wall(_depth_props, Vector3(0.0, 0.0, -18.6), Vector2(66.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 1, 1.0, allow)
+	var edges: Dictionary = floor_edges(VallesDepth.plan())
+	var west: float = edges["west"]
+	var east: float = edges["east"]
+	var north_z: float = float(edges["north"]) - 0.6
+	var south_z: float = float(edges["south"]) + 0.6
+	VallesLook.add_band_wall(_depth_props, Vector3((west + east) * 0.5, 0.0, north_z), Vector2(east - west, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 1, 1.0, allow)
 	# The south wall stops short of the stem (x -7 to 4) that the rover drives through.
-	VallesLook.add_band_wall(_depth_props, Vector3(-20.0, 0.0, 3.6), Vector2(26.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 2, -1.0, allow)
-	VallesLook.add_band_wall(_depth_props, Vector3(18.5, 0.0, 3.6), Vector2(29.0, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 3, -1.0, allow)
+	VallesLook.add_band_wall(_depth_props, Vector3((west + STEM_X.x) * 0.5, 0.0, south_z), Vector2(STEM_X.x - west, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 2, -1.0, allow)
+	VallesLook.add_band_wall(_depth_props, Vector3((STEM_X.y + east) * 0.5, 0.0, south_z), Vector2(east - STEM_X.y, 1.2), VallesLook.WALL_HEIGHT_M, GameState.world_seed, 3, -1.0, allow)
 
 
 ## Whether a fallen wall block may lie at a world x, z: not on a keep-clear cell (start, hatch, pad,
 ## sign, finds, doors), not in the stem, and and only over rock or free floor [PLACEHOLDER].
 static func wall_foot_allows(world_seed: int) -> Callable:
-	var grid: PackedStringArray = VallesDepth.hub_grid()
+	var grid: PackedStringArray = VallesDepth.hub_grid_for(world_seed)
 	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(VallesDepth.ZONE, 0, {}, world_seed, 0)
 	return func(xz: Vector2) -> bool:
 		if xz.x > STEM_X.x - 1.0 and xz.x < STEM_X.y + 1.0:
@@ -86,13 +120,8 @@ static func wall_foot_allows(world_seed: int) -> Callable:
 ## Talus heaps along each wall foot, a core rack and a banded post pair at the way down
 ## (visual only, zero collision, the open middle stays clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
-	var salt: int = 0
-	for x: float in TALUS_X:
-		VallesLook.add_talus(_decor, Vector3(x, 0.0, TALUS_NORTH_Z), TALUS_NORTH_W, salt)
-		var south_x: float = x + TALUS_SOUTH_SHIFT
-		if south_x < STEM_X.x - 2.0 or south_x > STEM_X.y + 2.0:  # none in the stem
-			VallesLook.add_talus(_decor, Vector3(south_x, 0.0, TALUS_SOUTH_Z), TALUS_SOUTH_W, salt + 50)
-		salt += 3
+	for spot: Array in talus_spots(VallesDepth.plan()):
+		VallesLook.add_talus(_decor, spot[0], spot[1], spot[2])
 	var sign_pos: Vector3 = VallesDepth.sign_position()
 	for i: int in 3:
 		VallesLook.add_core(_decor, Vector3(sign_pos.x + 2.6 + float(i) * 0.5, 0.0, sign_pos.z - 0.6))

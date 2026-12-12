@@ -99,7 +99,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_polar" in FarmCommands.ACTIONS:
 		return "move_rover_polar is not a farm command."
-	return "" if SessionScript.PROTOCOL == 111 else "The protocol is %d, not 111." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 112 else "The protocol is %d, not 112." % SessionScript.PROTOCOL
 
 
 func test_the_hub_spiral_is_one_connected_floor_with_the_stem_the_sign_and_the_rack() -> String:
@@ -110,7 +110,7 @@ func test_the_hub_spiral_is_one_connected_floor_with_the_stem_the_sign_and_the_r
 		floor_cells += line.count(".")
 	if reach.size() != floor_cells:
 		return "Only %d of %d hub floor cells reach the start." % [reach.size(), floor_cells]
-	for cell: Vector2i in [ZoneDepth.HATCH_CELL, ZoneDepth.UP_CELL, PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL]:
+	for cell: Vector2i in [ZoneDepth.HATCH_CELL, ZoneDepth.UP_CELL, PolarDepth.sign_cell(), PolarDepth.centre_cell(), ZoneDepth.hub_hatch_cell(PolarDepth.ZONE)]:
 		if not cell in reach:
 			return "The hub cell %s is not on the walkable floor." % [cell]
 	if not PolarDepth.near_hatch(PolarDepth.hatch_position()) or not PolarDepth.near_sign(PolarDepth.sign_position()):

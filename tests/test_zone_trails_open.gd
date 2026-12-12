@@ -23,7 +23,15 @@ func _flat(at: Vector3) -> Vector2:
 
 
 func test_far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
+	var held_seed: int = GameState.world_seed
+	var problem: String = _far_sites_trail_reaches_sites_and_keeps_off_decor()
+	GameState.world_seed = held_seed
+	return problem
+
+
+func _far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
 	for world_seed: int in SEEDS:
+		GameState.world_seed = world_seed
 		for zone: String in FAR_SITES:
 			for depth: int in range(0, ZoneDepth.max_depth_of(zone) + 1):
 				var data: Dictionary = ZoneTrails.layout_of(zone, depth, world_seed, 1)
@@ -35,7 +43,7 @@ func test_far_sites_trail_reaches_sites_and_keeps_off_decor() -> String:
 				for site: Vector2i in ZoneTrails.site_cells(zone, depth):
 					if not site in targets:
 						return "%s: site %s has no trail." % [where, site]
-				if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth) in targets:
+				if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth, zone) in targets:
 					return "%s: no trail to the way down." % where
 				if depth > 0:
 					for room: Rect2i in data["rooms"]:

@@ -470,11 +470,11 @@ static func grid_for(depth: int, world_seed: int, day: int, zone: String = ZONE,
 		if not data.is_empty():
 			return data["grid"]
 	if zone == VallesDepth.ZONE:
-		return VallesDepth.hub_grid()
+		return VallesDepth.hub_grid_for(world_seed)
 	if zone == OlympusDepth.ZONE:
-		return OlympusDepth.hub_grid()
+		return OlympusDepth.hub_grid_for(world_seed)
 	if zone == PolarDepth.ZONE:
-		return PolarDepth.hub_grid()
+		return PolarDepth.hub_grid_for(world_seed)
 	if zone == MineDepth.ZONE:
 		return MineDepth.hub_grid()
 	if zone == IceDepth.ZONE:
@@ -500,8 +500,8 @@ static func start_transform() -> Transform3D:
 
 ## Where the rover comes out by the way down of `depth` (0 is the hub): one cell south
 ## of the hatch, so it is not on it.
-static func hatch_exit_transform(depth: int = 0) -> Transform3D:
-	return Transform3D(Basis.IDENTITY, descent_position(depth) + Vector3(0.0, 0.05, TunnelRock.CELL_M))
+static func hatch_exit_transform(depth: int = 0, zone: String = "") -> Transform3D:
+	return Transform3D(Basis.IDENTITY, descent_position(depth, zone) + Vector3(0.0, 0.05, TunnelRock.CELL_M))
 
 
 ## A grid of the depth's size, for places that only need its measures.
@@ -519,8 +519,8 @@ static func ascent_position() -> Vector3:
 
 ## Where the rover is put when it comes to `depth`: the start below, beside the hatch
 ## in the hub.
-static func pose_for_depth(depth: int) -> Transform3D:
-	return start_transform() if depth > 0 else hatch_exit_transform()
+static func pose_for_depth(depth: int, zone: String = "") -> Transform3D:
+	return start_transform() if depth > 0 else hatch_exit_transform(0, zone)
 
 
 ## Where a rebuilt scene starts its rover: `known` (the pose the host parked or told,
@@ -528,7 +528,7 @@ static func pose_for_depth(depth: int) -> Transform3D:
 static func rebuild_pose(known: Variant, depth: int, world_seed: int, day: int, zone: String = ZONE, cleared: Variant = null) -> Transform3D:
 	if known is Transform3D and TunnelRock.holds_in(grid_for(depth, world_seed, day, zone, cleared), (known as Transform3D).origin):
 		return known
-	return pose_for_depth(depth)
+	return pose_for_depth(depth, zone)
 
 
 ## True if a rover at `at` is within reach of the way up.
@@ -563,8 +563,51 @@ static func reachable(grid: PackedStringArray, from: Vector2i) -> Array[Vector2i
 # --- The way down and the finds -------------------------------------------------
 
 ## The cell of the way down at `depth` (0 is the hub's).
-static func hatch_cell(depth: int) -> Vector2i:
-	return DESCENT_CELL if depth <= 0 else HATCH_CELL
+## `zone` only matters at depth 0 and only for the three far sites, whose hub plan (slice 301)
+## puts the way down in a cell the world seed picks; "" or any other zone is the Lava hub's cell.
+static func hatch_cell(depth: int, zone: String = "") -> Vector2i:
+	if depth > 0:
+		return HATCH_CELL
+	return hub_hatch_cell(zone)
+
+
+# --- The far sites' hub plans (slice 301) ---------------------------------------
+
+## How many outlines each of the Valles, Olympus and Polar hubs has [PLACEHOLDER].
+const HUB_PLANS: int = 3
+## The hash tag of the plan question (depth 0, day 0 of the zone's stream).
+const TAG_HUB_PLAN: int = 700
+
+
+## True for the zones whose hub has several outlines.
+static func has_hub_plans(zone: String) -> bool:
+	return zone == VallesDepth.ZONE or zone == OlympusDepth.ZONE or zone == PolarDepth.ZONE
+
+
+## Which of the zone's HUB_PLANS outlines the world `world_seed` gets: 0 to HUB_PLANS - 1, a pure
+## integer function of the seed and the zone, so a host and a guest agree. 0 for the other zones.
+static func hub_variant(zone: String, world_seed: int) -> int:
+	if not has_hub_plans(zone):
+		return 0
+	return draw(stream(world_seed, zone, 0, 0), TAG_HUB_PLAN, HUB_PLANS)
+
+
+## The way down's cell in `zone`'s hub for `world_seed` (the Lava hub's DESCENT_CELL for the others).
+static func hub_hatch_cell_for(zone: String, world_seed: int) -> Vector2i:
+	if zone == VallesDepth.ZONE:
+		return VallesDepth.plan_for(world_seed)["hatch"]
+	if zone == OlympusDepth.ZONE:
+		return OlympusDepth.plan_for(world_seed)["hatch"]
+	if zone == PolarDepth.ZONE:
+		return PolarDepth.plan_for(world_seed)["hatch"]
+	return DESCENT_CELL
+
+
+## The same for the running world (GameState.world_seed).
+static func hub_hatch_cell(zone: String = "") -> Vector2i:
+	if not has_hub_plans(zone):
+		return DESCENT_CELL
+	return hub_hatch_cell_for(zone, GameState.world_seed)
 
 
 ## True if `depth` (0 is the hub) has a way down: every depth but the deepest.
@@ -572,13 +615,13 @@ static func has_way_down(depth: int) -> bool:
 	return depth >= 0 and depth < MAX_DEPTH
 
 
-static func descent_position(depth: int = 0) -> Vector3:
-	return TunnelRock.at_in(TunnelRock.MAP if depth <= 0 else _blank(), hatch_cell(depth))
+static func descent_position(depth: int = 0, zone: String = "") -> Vector3:
+	return TunnelRock.at_in(TunnelRock.MAP if depth <= 0 else _blank(), hatch_cell(depth, zone))
 
 
 ## True if a rover at `at` is within reach of the way down at `depth` (0 is the hub).
-static func near_descent(at: Vector3, depth: int = 0) -> bool:
-	var there: Vector3 = descent_position(depth)
+static func near_descent(at: Vector3, depth: int = 0, zone: String = "") -> bool:
+	var there: Vector3 = descent_position(depth, zone)
 	return Vector2(there.x - at.x, there.z - at.z).length() <= REACH_M
 
 
@@ -642,12 +685,12 @@ static func lift_exit_transform(depth: int) -> Transform3D:
 
 ## Where the rover is put on a move to `to_depth`: the start (entrance) going down by
 ## hatch or lift, and beside the hatch or the lift it comes up by.
-static func arrival_pose(to_depth: int, going_down: bool, by_lift: bool) -> Transform3D:
+static func arrival_pose(to_depth: int, going_down: bool, by_lift: bool, zone: String = "") -> Transform3D:
 	if going_down:
 		return start_transform()
 	if by_lift:
 		return lift_exit_transform(to_depth)
-	return hatch_exit_transform(to_depth)
+	return hatch_exit_transform(to_depth, zone)
 
 
 ## Cells no find is put on at `depth`: the way down or the lift and the cell beside it.

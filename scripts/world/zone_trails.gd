@@ -56,7 +56,7 @@ static func layout_of(zone: String, depth: int, world_seed: int, day: int, state
 static func grid_of(zone: String, depth: int, layout_data: Dictionary) -> PackedStringArray:
 	if depth > 0 and not layout_data.is_empty():
 		return layout_data["grid"]
-	return ZoneDepth.grid_for(0, 0, 0, zone)
+	return ZoneDepth.grid_for(0, GameState.world_seed, 0, zone)
 
 
 ## True if `depth` of `zone` has a lift station. The far sites' scenes build none at their hubs.
@@ -73,11 +73,11 @@ static func site_cells(zone: String, depth: int) -> Array[Vector2i]:
 		return out
 	match zone:
 		VallesDepth.ZONE:
-			out.append(VallesDepth.SIGN_CELL)
+			out.append(VallesDepth.sign_cell())
 		OlympusDepth.ZONE:
-			out.append_array([OlympusDepth.SIGN_CELL, OlympusDepth.HUB_SKYLIGHT_CELL])
+			out.append_array([OlympusDepth.sign_cell(), OlympusDepth.skylight_cell()])
 		PolarDepth.ZONE:
-			out.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+			out.append_array([PolarDepth.sign_cell(), PolarDepth.centre_cell()])
 	return out
 
 
@@ -89,21 +89,19 @@ static func decor_footprints(zone: String, depth: int, layout_data: Dictionary, 
 	match zone:
 		VallesDepth.ZONE:
 			if depth <= 0:
-				for x: float in VallesHub.TALUS_X:
-					out.append(_footprint(Vector3(x, 0.0, VallesHub.TALUS_NORTH_Z), Vector2(VallesHub.TALUS_NORTH_W + 0.8, 1.8)))
-					var south_x: float = x + VallesHub.TALUS_SOUTH_SHIFT
-					if south_x < VallesHub.STEM_X.x - 2.0 or south_x > VallesHub.STEM_X.y + 2.0:
-						out.append(_footprint(Vector3(south_x, 0.0, VallesHub.TALUS_SOUTH_Z), Vector2(VallesHub.TALUS_SOUTH_W + 0.8, 1.8)))
+				for spot: Array in VallesHub.talus_spots(VallesDepth.plan()):
+					var width: float = spot[1]
+					out.append(_footprint(spot[0], Vector2(width + 0.8, 1.8)))
 		OlympusDepth.ZONE:
 			if depth <= 0:
-				for entry: Array in OlympusHub.BLOCKS:
+				for entry: Array in OlympusDepth.plan()["blocks"]:
 					var size: Vector3 = entry[1]
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), Vector2(size.x, size.z)))
 		PolarDepth.ZONE:
 			if depth <= 0:
-				for entry: Array in PolarHub.SPIRES:
+				for entry: Array in PolarDepth.plan()["spires"]:
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), PolarLook.SPIRE_FOOTPRINT_M))
-				for entry: Array in PolarHub.LAYERS:
+				for entry: Array in PolarDepth.plan()["layers"]:
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), entry[1]))
 				out.append(_footprint(TunnelRock.at_in(grid, Camp.CELLS[PolarDepth.ZONE]), CampProps.FOOTPRINT_M))
 			else:
@@ -194,7 +192,7 @@ static func target_cells(zone: String, depth: int, grid: PackedStringArray, layo
 	if has_lift(zone, depth):
 		wanted.append(ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL)
 	if has_way_down(zone, depth):
-		wanted.append(ZoneDepth.hatch_cell(depth))
+		wanted.append(ZoneDepth.hatch_cell(depth, zone))
 	for room: Variant in layout_data.get("rooms", []):
 		if room is Rect2i:
 			wanted.append(_room_target(room, reached))
@@ -285,7 +283,7 @@ static func avoid_points(zone: String, depth: int, world_seed: int, day: int, st
 static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary, grid: PackedStringArray) -> Array[Vector3]:
 	var cells: Array[Vector2i] = [entrance_cell(grid)]
 	if has_way_down(zone, depth):
-		cells.append(ZoneDepth.hatch_cell(depth))
+		cells.append(ZoneDepth.hatch_cell(depth, zone))
 	var lift_cell := Vector2i(-1, -1)
 	if has_lift(zone, depth):
 		lift_cell = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
@@ -308,11 +306,11 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 			IceDepth.ZONE:
 				cells.append_array([IceDepth.CRATE_CELL, IceDepth.SIGN_CELL, IceDepth.POD_CELL])
 			VallesDepth.ZONE:
-				cells.append(VallesDepth.SIGN_CELL)
+				cells.append(VallesDepth.sign_cell())
 			OlympusDepth.ZONE:
-				cells.append(OlympusDepth.SIGN_CELL)
+				cells.append(OlympusDepth.sign_cell())
 			PolarDepth.ZONE:
-				cells.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+				cells.append_array([PolarDepth.sign_cell(), PolarDepth.centre_cell()])
 	elif zone == PolarDepth.ZONE:
 		cells.append(PolarHub.DEPTH_DRIFT_CELL)
 	var out: Array[Vector3] = []
@@ -322,7 +320,7 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 			out.append(out.back() + LiftBeacon.LIFT_OFFSET)  # slice 209's amber post
 	# The far sites' small posts beside the way down, Valles' cores and Polar's drift.
 	if depth == 0 and zone in [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
-		var hatch: Vector3 = ZoneDepth.descent_position(0)
+		var hatch: Vector3 = ZoneDepth.descent_position(0, zone)
 		if zone == PolarDepth.ZONE:
 			out.append(hatch + PolarHub.DRIFT_OFFSET)
 		else:

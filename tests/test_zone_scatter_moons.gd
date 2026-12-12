@@ -7,7 +7,7 @@ const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["phobos", "deimos", "valles_marineris", "olympus_caves"]
 const FAR_ZONES: Array[String] = ["valles_marineris", "olympus_caves"]
 const MOON_ZONES: Array[String] = ["phobos", "deimos"]
-const PROTOCOL: int = 111
+const PROTOCOL: int = 112
 const SCENES: Array[String] = [
 	"res://scripts/world/phobos_hub.gd",
 	"res://scripts/world/deimos_hub.gd",
@@ -126,13 +126,13 @@ func test_present_at_hubs_and_deep_depths() -> String:
 func _held_far(zone: String, depth: int, seed_value: int, day: int) -> Array[Vector2i]:
 	var held: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL]
 	if depth == 0:
-		held.append(ZoneScatter.HUB_HATCH_CELL)
+		held.append(ZoneDepth.hub_hatch_cell_for(zone, seed_value))
 		if zone == VallesDepth.ZONE:
-			held.append(VallesDepth.SIGN_CELL)
+			held.append(VallesDepth.plan_for(seed_value)["sign"])
 		elif zone == OlympusDepth.ZONE:
-			held.append(OlympusDepth.SIGN_CELL)
-			held.append(OlympusDepth.HUB_SKYLIGHT_CELL)
-			for entry: Array in OlympusHub.BLOCKS:
+			held.append(OlympusDepth.plan_for(seed_value)["sign"])
+			held.append(OlympusDepth.plan_for(seed_value)["skylight"])
+			for entry: Array in OlympusDepth.plan_for(seed_value)["blocks"]:
 				held.append(entry[0])
 		return held
 	var data: Dictionary = _layout(zone, depth, seed_value, day)

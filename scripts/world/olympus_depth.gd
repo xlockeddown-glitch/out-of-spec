@@ -47,9 +47,37 @@ const BLOCK_TRIES: int = 8
 
 ## The hub: one huge hall, the stem and the landing.
 const HALL := Rect2i(1, 2, 22, 11)
-## The notice board in the hall's west end, and where the skylight's shaft of light falls [PLACEHOLDER].
-const SIGN_CELL := Vector2i(3, 6)
-const HUB_SKYLIGHT_CELL := Vector2i(6, 4)
+
+## Slice 301: the hall has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
+## for host and guest. Each has its own hall, way down, notice board, skylight and breakdown blocks
+## (cells of the hall, none on the stem's columns 10 to 12, the hatch, the board or the skylight).
+## The stem and the landing below the hall never move. Every number is a [PLACEHOLDER].
+##  0: the original wide hall, the way down in the landing's west end.
+##  1: a hall in the west, the way down in its north-west corner.
+##  2: a hall in the east, the way down at its east end.
+const HUB_PLANS: Array[Dictionary] = [
+	{
+		"hall": Rect2i(1, 2, 22, 11), "hatch": Vector2i(8, 16), "sign": Vector2i(3, 6), "skylight": Vector2i(6, 4),
+		"blocks": [
+			[Vector2i(3, 10), Vector3(6.0, 4.5, 4.5)], [Vector2i(17, 4), Vector3(7.0, 5.5, 5.0)],
+			[Vector2i(20, 10), Vector3(5.0, 4.0, 6.0)], [Vector2i(15, 11), Vector3(4.0, 3.0, 3.5)],
+		],
+	},
+	{
+		"hall": Rect2i(1, 3, 14, 10), "hatch": Vector2i(4, 5), "sign": Vector2i(7, 4), "skylight": Vector2i(13, 7),
+		"blocks": [
+			[Vector2i(3, 10), Vector3(6.0, 4.5, 4.5)], [Vector2i(13, 4), Vector3(5.0, 4.0, 4.5)],
+			[Vector2i(7, 8), Vector3(4.0, 3.0, 3.5)],
+		],
+	},
+	{
+		"hall": Rect2i(9, 2, 14, 11), "hatch": Vector2i(20, 8), "sign": Vector2i(11, 5), "skylight": Vector2i(17, 4),
+		"blocks": [
+			[Vector2i(20, 11), Vector3(5.0, 4.0, 4.5)], [Vector2i(14, 9), Vector3(6.0, 4.5, 4.5)],
+			[Vector2i(21, 4), Vector3(4.0, 3.0, 3.5)],
+		],
+	},
+]
 
 ## Heat [PLACEHOLDER]: percent of the suit's cooling used per game hour.
 const HEAT_PER_HOUR: float = 10.0
@@ -67,31 +95,56 @@ const QUEST_ID: String = "three_veins"
 const VEIN_MASK: String = "olympus_veins"
 const NEW_VEIN: String = "olympus_new_vein"
 
-static var _hub: PackedStringArray = PackedStringArray()
+## The hub maps already built, by outline (the world seed may change between tests).
+static var _hubs: Dictionary = {}
 
 
 # --- The hub --------------------------------------------------------------------
 
+## The outline `world_seed` gets: one of HUB_PLANS.
+static func plan_for(world_seed: int) -> Dictionary:
+	return HUB_PLANS[ZoneDepth.hub_variant(ZONE, world_seed)]
+
+
+## The outline of the running world.
+static func plan() -> Dictionary:
+	return plan_for(GameState.world_seed)
+
+
 static func hub_grid() -> PackedStringArray:
-	if _hub.is_empty():
+	return hub_grid_for(GameState.world_seed)
+
+
+static func hub_grid_for(world_seed: int) -> PackedStringArray:
+	var variant: int = ZoneDepth.hub_variant(ZONE, world_seed)
+	if not _hubs.has(variant):
+		var hall: Rect2i = HUB_PLANS[variant]["hall"]
 		var cells: Array = _blank_cells()
-		_carve(cells, HALL)
-		_carve(cells, Rect2i(10, HALL.end.y - 1, 3, 9))
+		_carve(cells, hall)
+		_carve(cells, Rect2i(10, hall.end.y - 1, 3, 22 - hall.end.y))
 		_carve(cells, LANDING)
-		_hub = _join(cells)
-	return _hub
+		_hubs[variant] = _join(cells)
+	return _hubs[variant]
 
 
 static func hatch_position() -> Vector3:
-	return ZoneDepth.descent_position(0)
+	return ZoneDepth.descent_position(0, ZONE)
 
 
 static func near_hatch(at: Vector3) -> bool:
-	return ZoneDepth.near_descent(at, 0)
+	return ZoneDepth.near_descent(at, 0, ZONE)
+
+
+static func sign_cell() -> Vector2i:
+	return plan()["sign"]
+
+
+static func skylight_cell() -> Vector2i:
+	return plan()["skylight"]
 
 
 static func sign_position() -> Vector3:
-	return TunnelRock.at_in(hub_grid(), SIGN_CELL)
+	return TunnelRock.at_in(hub_grid(), sign_cell())
 
 
 static func near_sign(at: Vector3) -> bool:
@@ -100,7 +153,7 @@ static func near_sign(at: Vector3) -> bool:
 
 
 static func hub_skylight_position() -> Vector3:
-	return TunnelRock.at_in(hub_grid(), HUB_SKYLIGHT_CELL)
+	return TunnelRock.at_in(hub_grid(), skylight_cell())
 
 
 # --- The depths -----------------------------------------------------------------

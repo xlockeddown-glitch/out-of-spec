@@ -20,7 +20,7 @@ func test_no_scatter_inside_the_ring() -> String:
 				var data: Dictionary = {} if depth == 0 else ZoneScatter._plain_layout(zone, depth, seed_value, 3)
 				if depth > 0 and data.is_empty():
 					continue
-				var ring: Dictionary[Vector2i, bool] = ZoneScatter.keep_ring(zone, depth, data)
+				var ring: Dictionary[Vector2i, bool] = ZoneScatter.keep_ring(zone, depth, data, seed_value)
 				if ring.is_empty():
 					return "%s depth %d has no ring" % [zone, depth]
 				for prop: Dictionary in ZoneScatter.zone_props(zone, depth, seed_value, 3, data):

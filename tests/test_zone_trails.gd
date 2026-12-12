@@ -81,7 +81,15 @@ func test_host_and_guest_build_the_same_trail() -> String:
 
 
 func test_routes_reach_the_entrance_lift_and_chambers() -> String:
+	var held_seed: int = GameState.world_seed
+	var problem: String = _routes_reach_the_entrance_lift_and_chambers()
+	GameState.world_seed = held_seed
+	return problem
+
+
+func _routes_reach_the_entrance_lift_and_chambers() -> String:
 	for world_seed: int in SEEDS:
+		GameState.world_seed = world_seed  # the hub outlines and trails follow the farm seed
 		for place: Array in _places():
 			var zone: String = place[0]
 			var depth: int = place[1]
@@ -95,7 +103,7 @@ func test_routes_reach_the_entrance_lift_and_chambers() -> String:
 				var lift_cell: Vector2i = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
 				if not lift_cell in targets:
 					return "%s depth %d seed %d: the trail does not reach the lift." % [zone, depth, world_seed]
-			if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth) in targets:
+			if ZoneTrails.has_way_down(zone, depth) and not ZoneDepth.hatch_cell(depth, zone) in targets:
 				return "%s depth %d seed %d: the trail does not reach the way down." % [zone, depth, world_seed]
 			if depth > 0:
 				for room: Rect2i in layout_data["rooms"]:
