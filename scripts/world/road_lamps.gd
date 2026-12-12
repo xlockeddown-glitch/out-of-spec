@@ -38,6 +38,9 @@ const HEAD_SIZE_M: float = 0.28
 static var _spots: Dictionary = {}
 
 var _lit: Dictionary[StringName, bool] = {}
+var _glowing: bool = false
+var _poll_s: float = 0.0
+const POLL_S: float = 0.5 # [PLACEHOLDER]
 var _heads: Dictionary[StringName, Array] = {}
 var _posts: Array[Node3D] = []
 var _unlit_material: StandardMaterial3D
@@ -153,6 +156,23 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_on_terrain_changed)
 
 
+## An open road's lamps glow only when a surface rover's headlights would be on (night or storm).
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0:
+		return
+	_poll_s = POLL_S
+	var now: bool = _glow_now()
+	if now != _glowing:
+		refresh()
+
+
+func _glow_now() -> bool:
+	return RoverLights.surface_wants_lights(GameClock.get_hour(), StormLook.storm_today(),
+			DataManager.get_number(RoverLights.CONFIG_TABLE, "dawn_hour", 4.5),
+			DataManager.get_number(RoverLights.CONFIG_TABLE, "dusk_hour", 19.5))
+
+
 func _on_audit_completed(_report: Dictionary) -> void:
 	refresh()
 
@@ -221,14 +241,15 @@ static func is_open(id: StringName, level: int, audits: int) -> bool:
 func refresh() -> void:
 	var level: int = GameState.lab_level()
 	var audits: int = GameState.audit_log.size()
+	_glowing = _glow_now()
 	for id: StringName in lamp_ids():
 		var open: bool = is_open(id, level, audits)
 		_lit[id] = open
 		for head: MeshInstance3D in _heads.get(id, []) as Array:
-			head.material_override = _lit_material if open else _unlit_material
+			head.material_override = _lit_material if open and _glowing else _unlit_material
 
 
-## Whether a biome's lamps are lit right now.
+## Whether a biome's lamps are switched on (its road is open); they only glow at night or in a storm.
 func is_lit(id: StringName) -> bool:
 	return _lit.get(id, false)
 

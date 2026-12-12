@@ -19,3 +19,10 @@ static func announce_line(world_seed: int, day: int, hour: float, last_day: int)
 	if day == last_day:
 		return ""
 	return forecast_line(world_seed, day, hour)
+
+
+## Line to push as the night passes (bedtime), whatever the hour: "" when `day` was announced already.
+static func bedtime_line(world_seed: int, day: int, last_day: int) -> String:
+	if day == last_day or not Weather.forecast(world_seed, day):
+		return ""
+	return LINE

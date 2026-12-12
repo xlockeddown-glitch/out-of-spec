@@ -9,6 +9,8 @@ extends Node
 signal time_advanced(delta_days: float)
 ## Fires at each morning after day 1 (day 1 is "already started" at boot).
 signal day_started(day_index: int)
+## Just before time crosses 06:00 (a sleep, or the clock running up to it), once per morning crossed, with the day that ends. Host only (guests never advance the clock).
+signal night_passing(day_index: int)
 ## Emitted after time_advanced when the clock ran on its own for a frame, and
 ## not for time jumps (a bench job, the F9 skip). The molt follows this.
 signal clock_ran(delta_days: float)
@@ -65,6 +67,7 @@ func advance(delta_days: float) -> void:
 	if morning_waits:
 		end = minf(end, floorf(elapsed_days) + 1.0 - BEFORE_MORNING_DAYS)
 	while floorf(end) > floorf(elapsed_days):
+		night_passing.emit(get_day_index())
 		var morning: float = floorf(elapsed_days) + 1.0
 		var step: float = morning - elapsed_days
 		elapsed_days = morning

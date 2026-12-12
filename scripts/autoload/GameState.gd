@@ -920,6 +920,7 @@ func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced)
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.day_started.connect(_on_day_started)
+	GameClock.night_passing.connect(_post_bedtime_forecast)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
 
 
@@ -8234,12 +8235,20 @@ func rover_capacity(rover_id: String, player_id: String = "") -> float:
 const STORM_RANGE_FACTOR: float = 0.7 # [PLACEHOLDER]
 
 
-## 0.7 on a storm day, else 1.0.
 ## Evening phone line, once per day wherever the player is: a storm is due tomorrow. Every client
 ## derives it from the synced seed and day, so no message is needed.
 func _post_storm_forecast() -> void:
 	var day: int = GameClock.get_day_index()
 	var line: String = StormForecast.announce_line(world_seed, day, GameClock.get_hour(), _storm_forecast_day)
+	if line.is_empty():
+		return
+	_storm_forecast_day = day
+	post_phone(line)
+
+
+## Bedtime: a player who slept before 18:00 still hears tomorrow's storm forecast.
+func _post_bedtime_forecast(day: int) -> void:
+	var line: String = StormForecast.bedtime_line(world_seed, day, _storm_forecast_day)
 	if line.is_empty():
 		return
 	_storm_forecast_day = day
@@ -8256,6 +8265,7 @@ func _post_storm_dawn(day: int) -> void:
 	post_phone("STORM TODAY: dust in the air. Rover range is down %s %%. Beacons are up." % SP811.integer(drop))
 
 
+## 0.7 on a storm day, else 1.0.
 func storm_range_factor(day: int = -1) -> float:
 	if Weather.storm_on(world_seed, GameClock.get_day_index() if day < 0 else day):
 		return STORM_RANGE_FACTOR
