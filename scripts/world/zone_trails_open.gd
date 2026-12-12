@@ -33,6 +33,8 @@ const NEAR_SITE_M := 4.0
 ## Round the way in, only a thing itself blocks the route (with half a routing step round it, so no
 ## step crosses even a thin one), not the BODY_M kept round it elsewhere.
 const START_CLEAR_M := 2.0
+## A drift is lifted off when it lies this close to a dash [PLACEHOLDER].
+const DRIFT_PATH_GAP_M := 0.3
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
 
@@ -309,6 +311,44 @@ static func add(root: Node3D, moon: String, world_seed: int) -> MultiMeshInstanc
 	if not moon in MOONS:
 		return null
 	var found: Dictionary = survey(root, moon, world_seed)
+	var dashes: Array[Dictionary] = markers(found, moon, world_seed)
+	# The dashes ignore flat ground, so a regolith drift lying across them is lifted off before the
+	# deck is read again (slice 309: the playtest saw tan plates under the path).
+	if clear_drifts(root, dashes) > 0:
+		found = survey(root, moon, world_seed)
 	var flats: Array = found["flats"]
-	return ZoneTrail.build(root, markers(found, moon, world_seed),
+	return ZoneTrail.build(root, dashes,
 			func(at: Vector2) -> float: return height_at(flats, at))
+
+
+## Takes every regolith drift (the "Drift" nodes of MoonLook.add_regolith_scatter) that a dash crosses,
+## or lies within DRIFT_PATH_GAP_M of, off `root`'s deck. Returns how many went. Display only.
+static func clear_drifts(root: Node3D, dashes: Array[Dictionary]) -> int:
+	var scatter: Node = root.get_node_or_null("RegolithScatter")
+	if scatter == null:
+		return 0
+	var gone: int = 0
+	for drift: Node in scatter.get_children():
+		if not String(drift.name).begins_with("Drift"):
+			continue
+		var rect: Rect2 = drift_rect(drift as Node3D).grow(DRIFT_PATH_GAP_M)
+		if dashes.any(func(dash: Dictionary) -> bool: return dash_rect(dash).intersects(rect)):
+			scatter.remove_child(drift)
+			drift.free()
+			gone += 1
+	return gone
+
+
+## The ground a drift covers: the box round its pieces, as the survey reads them.
+static func drift_rect(drift: Node3D) -> Rect2:
+	var out := Rect2()
+	var first: bool = true
+	for piece: Node in drift.get_children():
+		var mesh_node := piece as MeshInstance3D
+		if mesh_node == null or mesh_node.mesh == null:
+			continue
+		var box: AABB = mesh_node.transform * mesh_node.mesh.get_aabb()
+		var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		out = rect if first else out.merge(rect)
+		first = false
+	return out

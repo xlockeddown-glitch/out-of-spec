@@ -697,8 +697,12 @@ static func add_regolith_scatter(
 		var yaw: float = rng.randf_range(-180.0, 180.0)
 		var mat_a: Material = drift_mat if placed_drifts % 2 == 0 else drift_light_mat
 		var mat_b: Material = drift_light_mat if placed_drifts % 2 == 0 else drift_mat
-		group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat_a, Vector3(0.0, yaw, 0.0)))
-		group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w * 0.54, h * 0.75, d * 0.56)),
+		# One node a drift (slice 309), so the trail can lift a whole drift off the walked way.
+		var drift := Node3D.new()
+		drift.name = "Drift"
+		group.add_child(drift, true) # readable names: Drift, Drift2, ... so the trail finds every one
+		drift.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat_a, Vector3(0.0, yaw, 0.0)))
+		drift.add_child(TunnelLook.part(TunnelLook.box(Vector3(w * 0.54, h * 0.75, d * 0.56)),
 				Vector3(pos.x + 0.14, h * 0.95, pos.z - 0.10), mat_b, Vector3(0.0, yaw + 16.0, 0.0)))
 		placed_drifts += 1
 

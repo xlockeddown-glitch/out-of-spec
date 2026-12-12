@@ -24,13 +24,9 @@ const DEIMOS_SPOTS: Dictionary[String, Vector3] = {
 	"Pod": Vector3(16.0, 0.0, -2.5),
 }
 
-## The crater pits: (x, z, radius). The trail walks round them.
-const DEIMOS_CRATERS: Array[Vector3] = [Vector3(18.0, 14.0, 3.4), Vector3(-24.0, -18.0, 3.8)]
-
-## The tan dust drifts: (x, z, radius). Display only. Each sits on its own height (DUST_BASE_M plus
+## The pits and the tan dust drifts are MoonPlans' (slice 306). Each drift sits on its own height (DUST_BASE_M plus
 ## DUST_STEP_M a disc), so no two flat tops meet, and the craters sit above them all [PLACEHOLDER].
 ## They stand out at the rim, clear of every site, the pad, the craters and the walked trail.
-const DEIMOS_DUST: Array[Vector3] = [Vector3(-14.0, -24.0, 5.0), Vector3(27.0, 2.0, 5.0), Vector3(-27.0, 18.0, 5.0), Vector3(2.0, -28.0, 5.0), Vector3(25.0, -20.0, 5.0)]
 const DUST_BASE_M: float = 0.05
 const DUST_STEP_M: float = 0.006
 ## The craters' lift over the deck: above every dust top, and a step apart.

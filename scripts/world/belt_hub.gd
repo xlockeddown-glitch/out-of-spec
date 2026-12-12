@@ -31,9 +31,8 @@ const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
-## Deck dressing (slice 291) [PLACEHOLDER]: craters as (x, z, radius), loose rocks, and committed env
-## props as [model, x, z, metres per voxel], all in the edge band and off the walking spots.
-const DRESS_CRATERS: Array[Vector3] = [Vector3(-18.0, -17.0, 2.6), Vector3(19.0, 18.0, 3.2), Vector3(20.0, -5.0, 2.0), Vector3(-5.0, 20.5, 2.4), Vector3(-21.0, 14.0, 1.8)]
+## Deck dressing (slice 291) [PLACEHOLDER]: loose rocks, and committed env
+## props (the craters are MoonPlans') as [model, x, z, metres per voxel], all in the edge band and off the walking spots.
 const DRESS_ROCKS: int = 26
 const DRESS_PROPS: Array = [
 	["env_old_lander_debris", 18.0, -17.0, 0.0625],
@@ -240,7 +239,7 @@ func _build_ground_dressing() -> void:
 	var keep: Array[Vector3] = [DOCK_ARRIVE_AT, Camp.position(_moon())]
 	for spot: Vector3 in BELT_SPOTS.values():
 		keep.append(spot)
-	var pits: Array[Vector3] = MoonPlans.craters(_moon(), GameState.world_seed) if MoonPlans.has_plans(_moon()) else DRESS_CRATERS
+	var pits: Array[Vector3] = MoonPlans.craters(_moon(), GameState.world_seed)
 	for i: int in pits.size():
 		var crater: Vector3 = pits[i]
 		MoonLook.add_crater(group, Vector3(crater.x, 0.0, crater.y), crater.z, DECK_ROCK_DARK, DECK_ROCK.lightened(0.15), 31 + i)
@@ -256,7 +255,7 @@ func _build_ground_dressing() -> void:
 		var at := Vector3(cos(angle), 0.0, sin(angle)) * reach
 		at.x = clampf(at.x * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
 		at.z = clampf(at.z * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
-		if _dressing_blocked(at, keep, dock):
+		if _dressing_blocked(at, keep, dock, pits):
 			continue
 		var w: float = 0.7 + float((h >> 12) % 6) * 0.28
 		var rock: Node3D = VoxelRock.rock(Vector3(w, w * 0.6, w * 0.85), [DECK_ROCK.lightened(0.2), DECK_ROCK, DECK_ROCK_DARK], h, VoxelRock.Style.ASTEROID, 0.15)
@@ -278,7 +277,11 @@ func _build_ground_dressing() -> void:
 		group.add_child(prop)
 
 
-func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3) -> bool:
+func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3, pits: Array[Vector3]) -> bool:
+	# A loose rock never sits in a pit or on its rim (slice 309).
+	for pit: Vector3 in pits:
+		if Vector2(at.x - pit.x, at.z - pit.y).length() < pit.z + MoonPlans.RIM_REACH_M + 1.0:
+			return true
 	if Vector2(at.x - dock.x, at.z - dock.z).length() < 10.0:
 		return true
 	for spot: Vector3 in keep:

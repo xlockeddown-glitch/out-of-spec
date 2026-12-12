@@ -43,8 +43,6 @@ const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
 
-## The crater pits: (x, z, radius). The trail walks round them.
-const CRATERS: Array[Vector3] = [Vector3(-14.0, -16.0, 4.0), Vector3(18.0, 12.0, 4.0), Vector3(-22.0, 14.0, 4.0), Vector3(6.0, -24.0, 4.0)]
 ## Where the parts stand: name -> position.
 const SPOTS: Dictionary[String, Vector3] = {
 	"Console": Vector3(-6.0, 0.0, 3.0),
