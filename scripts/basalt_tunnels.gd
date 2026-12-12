@@ -232,6 +232,7 @@ func _process(_delta: float) -> void:
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+	_hud.set_storm_badge(StormForecast.badge_now())
 	var reach: bool = _can_catch()
 	var rover_free: bool = _rover.away_text() == ""
 	# A held beacon and an empty spot in reach: the spot wins over the Sentinel's

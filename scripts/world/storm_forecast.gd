@@ -5,6 +5,24 @@ extends RefCounted
 ## Hour of day (24 h) from which the forecast is announced [PLACEHOLDER].
 const FORECAST_HOUR: float = 18.0 # [PLACEHOLDER]
 const LINE: String = "FORECAST: dust storm tomorrow. Beacons go up at dawn." # [PLACEHOLDER]
+## Phone badge texts (slice 314) [PLACEHOLDER].
+const BADGE_TOMORROW: String = "STORM TOMORROW" # [PLACEHOLDER]
+const BADGE_TODAY: String = "STORM TODAY" # [PLACEHOLDER]
+
+
+## The phone's storm badge: "STORM TOMORROW" from the forecast hour before a storm day,
+## "STORM TODAY" during one, else "". Display only.
+static func badge_text(world_seed: int, day: int, hour: float) -> String:
+	if hour >= FORECAST_HOUR and Weather.forecast(world_seed, day):
+		return BADGE_TOMORROW
+	if Weather.storm_on(world_seed, day):
+		return BADGE_TODAY
+	return ""
+
+
+## The badge for the live world and clock (reads only).
+static func badge_now() -> String:
+	return badge_text(GameState.world_seed, GameClock.get_day_index(), GameClock.get_hour())
 
 
 ## The forecast line, or "" unless it is evening and a storm is due on `day + 1`.
