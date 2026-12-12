@@ -9084,6 +9084,9 @@ func loot_walk_cache(area_id: String, cache_id: String) -> String:
 	var state: WalkAreaState = walk_area_state(area_id)
 	if state == null:
 		return "There is no such area."
+	var cache := state.area.cache_in(cache_id)
+	if cache.is_empty() or not state.reachable(state.area.spawn_cell).has(cache.cell):
+		return "The cache is inaccessible."
 	var reward: Dictionary = state.loot(cache_id)
 	if reward.is_empty():
 		return "There is nothing left in it."

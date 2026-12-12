@@ -17,7 +17,7 @@ func _test_area(hazards: Dictionary) -> WalkArea:
 	var area := WalkArea.new()
 	area.id = TEST_ID
 	area.title = "TEST"
-	area.rows = PackedStringArray(["#######", "#..#..#", "#..#.v#", "#######"])
+	area.rows = PackedStringArray(["#######", "#.....#", "#..#.v#", "#######"])
 	area.spawn_cell = Vector2i(1, 1)
 	area.hatch_cell = Vector2i(2, 2)
 	area.hazards = hazards
@@ -68,12 +68,13 @@ func test_a_cache_is_looted_once_and_it_survives_a_save() -> String:
 	FarmCommands.guest = false
 	var problem: String = ""
 	var before: int = farm.credits
+	if problem == "" and farm.pull_walk_lever(MineCrawl.ID, "l0") != "":
+		problem = "The lever must pull."
 	if farm.loot_walk_cache(MineCrawl.ID, "c0") != "" or farm.credits != before + 40:
 		problem = "The first loot must pay 40 credits."
 	if problem == "" and (farm.loot_walk_cache(MineCrawl.ID, "c0") == "" or farm.credits != before + 40):
 		problem = "A second loot must give nothing."
-	if problem == "" and farm.pull_walk_lever(MineCrawl.ID, "l0") != "":
-		problem = "The lever must pull."
+
 	if problem == "":
 		var saved: Dictionary = farm.farm_to_dict()
 		var other: Node = _farm()
@@ -95,11 +96,17 @@ func test_a_cache_is_looted_once_and_it_survives_a_save() -> String:
 	if problem == "":
 		var bad: Dictionary = farm.farm_to_dict()
 		bad["walk_areas"] = "junk"
-		if _farm().farm_from_dict(bad) == "":
+		var malformed := _farm()
+		if malformed.farm_from_dict(bad) == "":
 			problem = "A bad walk_areas must be refused."
+		malformed.free()
+	farm.walk_areas = {}
 	FarmCommands.guest = true
-	if problem == "" and (farm.loot_walk_cache(MineCrawl.ID, "c0") == "" or farm.pull_walk_lever(MineCrawl.ID, "l0") == ""):
-		problem = "A guest must not decide lever or loot."
+	if problem == "" and farm.pull_walk_lever(MineCrawl.ID, "l0") == "":
+		problem = "A guest must not pull a fresh lever."
+	farm.walk_areas[MineCrawl.ID] = { "levers": ["l0"], "looted": [] }
+	if problem == "" and farm.loot_walk_cache(MineCrawl.ID, "c0") == "":
+		problem = "A guest must not loot a fresh reachable cache."
 	FarmCommands.guest = held_guest
 	farm.free()
 	return problem
@@ -128,6 +135,8 @@ func test_each_hazard_flag_only_acts_when_on() -> String:
 			without.tick_cold(1.0)
 		if with_flag.air_out() != (name == "air") or with_flag.cold_out() != (name == "cold"):
 			return "Only the %s hazard may run out when it is on." % name
+		if without.air_used_s != 0.0 or without.cold_used_s != 0.0:
+			return "Disabled clocks accumulated exposure."
 		if without.air_out() or without.cold_out() or without.air_left_s() != -1.0 or without.cold_left_s() != -1.0:
 			return "With no flags no clock may run."
 		var ledge := Vector2i(5, 2)
@@ -163,20 +172,15 @@ func test_stamina_drains_refills_and_exhausts() -> String:
 	if climber.value >= Stamina.MAX:
 		return "Climbing must drain."
 	var tired := Stamina.new()
-	for step: int in 100:
-		if not tired.exhausted:
-			tired.tick(0.1, true)
-	if not tired.exhausted or tired.tick(0.1, true):
-		return "Running on empty must exhaust and block running."
-	tired.tick(0.5, true)
-	if tired.tick(0.1, true):
-		return "An exhausted walker may not run even when asked."
-	for step: int in 200:
-		tired.tick(0.1, false)
-	if tired.exhausted or not tired.tick(0.1, true):
-		return "Enough rest must end the exhaustion."
-	if is_equal_approx(tired.fraction(), 1.0) and tired.value < Stamina.MAX:
-		return "fraction must follow value."
+	tired.tick(Stamina.MAX / Stamina.RUN_DRAIN, true)
+	if not tired.exhausted or tired.value != 0.0:
+		return "Draining the last point must exhaust the walker."
+	if tired.tick(1.0, true) or tired.tick(0.5, true) or not tired.exhausted or tired.value != 22.5:
+		return "Holding run must recover without running below the threshold."
+	if tired.tick(0.5, true) or tired.exhausted or tired.value != Stamina.RECOVER_AT:
+		return "The tick reaching the recovery threshold still walks."
+	if not tired.tick(0.5, true) or tired.value != Stamina.RECOVER_AT - 10.0:
+		return "Held run must resume draining on the next tick."
 	return ""
 
 
@@ -191,14 +195,22 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var held_zone: String = GameState.rover_zone
 	var held_moves: Dictionary = GameState.rover_transforms.duplicate()
 	var held_areas: Dictionary = GameState.walk_areas
-	var parked := Transform3D(Basis.IDENTITY, Vector3(7.0, 0.0, 3.0))
+	var parked := Transform3D(Basis(Vector3.UP, 0.75), Vector3(7.0, 0.0, 3.0))
 	GameState.rover_zone = "rover_zone_kept"
-	GameState.rover_transforms["rover_1_tunnels"] = parked
-	var scene: WalkAreaScene = _scene()
+	GameState.rover_transforms[GameState.TUNNEL_ROVER] = parked
+	var expected := GameState.rover_transforms.duplicate()
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var mine := (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
+	root.add_child(mine)
+	mine._rover.global_transform = Transform3D(Basis(Vector3.UP, -1.2), Vector3(-8, 0, 1))
+	mine._prepare_crawl()
+	mine.free()
+	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	root.add_child(scene)
 	var problem: String = ""
 	var exits: Array[String] = []
 	scene.change_scene = func(path: String) -> void: exits.append(path)
-	if not ZoneDepth.arrive_pending or not ZoneDepth.arrive_at.origin.is_equal_approx(parked.origin):
+	if not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != parked:
 		problem = "begin must leave the parked pose for the scene it returns to."
 	if problem == "" and scene.area.id != MineCrawl.ID:
 		problem = "The scene must build the mine crawl."
@@ -211,9 +223,14 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 		scene.use_nearest()
 		if exits != [SceneSwitcher.MINE_SCENE]:
 			problem = "The hatch must exit to the Colony Mine scene: %s" % [exits]
-		elif GameState.rover_zone != "rover_zone_kept" or not GameState.rover_transforms["rover_1_tunnels"].origin.is_equal_approx(parked.origin):
+		elif GameState.rover_zone != "rover_zone_kept" or GameState.rover_transforms != expected:
 			problem = "The rover's zone and pose must be untouched."
 	scene.free()
+	mine = (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
+	root.add_child(mine)
+	if mine._rover.global_transform != parked or GameState.rover_transforms != expected:
+		problem = "The rebuilt mine must use the full parked transform."
+	mine.free()
 	GameState.rover_zone = held_zone
 	GameState.rover_transforms = held_moves
 	GameState.walk_areas = held_areas

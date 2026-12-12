@@ -227,8 +227,12 @@ func _ready() -> void:
 		push_warning("%s: no FarmGrid linked; tilling disabled." % name)
 
 
+var keep_parked_on_exit: bool = false
+
+
 func _exit_tree() -> void:
-	_park()
+	if not keep_parked_on_exit:
+		_park()
 
 
 func _unpark() -> void:

@@ -117,6 +117,16 @@ func cancel_wait() -> void:
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
+	if reason == "" and action in [&"loot_walk_cache", &"pull_walk_lever"]:
+		var area: WalkArea = WalkArea.get_area(arguments[0])
+		if area == null or not _walkers().is_in_area(player_id, area.id):
+			return "You are outside that area."
+		var target := area.cache_in(arguments[1]) if action == &"loot_walk_cache" else area.lever_in(arguments[1])
+		if target.is_empty():
+			return "There is no such object here."
+		var pose: Array = _walkers().in_area[player_id].pose
+		if _walkers().spot(pose).distance_to(area.cell_to_world(target.cell)) > WalkAreaScene.REACH_M:
+			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = CoopWalkers.REFUSAL
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:

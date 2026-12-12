@@ -472,8 +472,13 @@ func _go_crawl() -> void:
 	if _crawl_problem() != "":
 		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
 		return
-	WalkAreaScene.begin(MineCrawl.ID, _rover.global_transform)
+	_prepare_crawl()
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+func _prepare_crawl() -> void:
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(MineCrawl.ID, GameState.parked_rover_transform(GameState.TUNNEL_ROVER, _rover.global_transform))
 
 
 func _use_crate() -> void:

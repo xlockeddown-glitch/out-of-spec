@@ -237,7 +237,7 @@ func leave() -> void:
 	if change_scene.is_valid():
 		change_scene.call(path)
 	else:
-		SceneSwitcher.swap_to(path)
+		SceneSwitcher.go_to(path)
 
 
 # --- Stamina XP ---------------------------------------------------------------------
