@@ -25,7 +25,7 @@ const BODY_TINT: Color = TerrainGround.ROAD_TINT
 const LINE_TINT := Color(0.56, 0.42, 0.24)
 const KERB_TINT := Color(0.84, 0.72, 0.5)
 ## The sharpest corner mitre stretch at a waypoint.
-const MITRE_MAX: float = 2.0
+const MITRE_MAX: float = 1.4
 
 ## The ground's material; left empty, the sibling Ground's is used.
 var material: Material

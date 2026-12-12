@@ -42,10 +42,10 @@ const BEARING_SLACK_DEG: float = 20.0
 
 ## A road runs from the edge of the farm's level circle to its pad (step 8). Its
 ## strip is this wide each side of the line, so 3 m across [PLACEHOLDER]; the
-## paint fades out over the next ROAD_EDGE_M (slice 317: short, as the crisp RoadSurface
-## ribbon now draws the edge; it reaches RoadSurface.reach_m(), inside HALF + EDGE).
+## paint fades out over the next ROAD_EDGE_M. The ground paint
+## itself uses its own short fade (TerrainGround.ROAD_PAINT_FADE_M, slice 317).
 const ROAD_HALF_M: float = 1.5
-const ROAD_EDGE_M: float = 0.3
+const ROAD_EDGE_M: float = 1.0
 ## The first waypoint lies this near the farm's level circle (Terrain.FARM_LEVEL_M).
 const ROAD_START_SLACK_M: float = 2.0
 ## The last waypoint lies on or this near the pad's edge, as the Chebyshev

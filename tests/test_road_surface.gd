@@ -53,7 +53,7 @@ func test_ribbon_follows_the_ground_and_every_road() -> String:
 				if pad.grow(-0.01).has_point(Vector2(p.x, p.z)):
 					return "The ribbon covers a marker pad at %s" % p
 			var gap: float = BiomeData._gap_to(Vector2(p.x, p.z), [line])
-			if gap > RoadSurface.reach_m() * RoadSurface.MITRE_MAX + 0.01:
+			if gap > BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M + 0.01:
 				return "A ribbon point at %s is %.2f m off its road" % [p, gap]
 	return ""
 

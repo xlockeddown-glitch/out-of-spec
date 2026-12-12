@@ -36,6 +36,7 @@ const ROAD_STRENGTH: float = 1.0
 ## the line, gone by ROAD_EDGE_M past that. With 1 m points between, the blend then ends
 ## under the ribbon instead of as a fuzzy halo beside it [PLACEHOLDER].
 const ROAD_PAINT_INSET_M: float = 1.0
+const ROAD_PAINT_FADE_M: float = 0.3
 
 @export var material: Material
 ## How far the land reaches from its middle. Only LandMeasure sets it, before the
@@ -190,14 +191,19 @@ func _build_apron() -> void:
 
 ## How far a ground point `gap` metres from a road line leans to the road colour.
 static func paint_weight(gap: float) -> float:
-	return BiomeData.road_weight(gap + ROAD_PAINT_INSET_M)
+	var full: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M
+	if gap <= full:
+		return 1.0
+	if gap >= full + ROAD_PAINT_FADE_M:
+		return 0.0
+	return smoothstep(1.0, 0.0, (gap - full) / ROAD_PAINT_FADE_M)
 
 
 ## Mixes the road colour into the tint of every point well inside a road's strip, with a
 ## short fade. Only the points near each road line are visited. Paint only: no height.
 func _paint_roads() -> void:
 	var weights: Dictionary[int, float] = {}
-	var reach: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M - ROAD_PAINT_INSET_M
+	var reach: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M + ROAD_PAINT_FADE_M
 	for line: Array in BiomeData.road_lines():
 		for i: int in range(line.size() - 1):
 			var low: Vector2 = line[i].min(line[i + 1]) - Vector2(reach, reach)

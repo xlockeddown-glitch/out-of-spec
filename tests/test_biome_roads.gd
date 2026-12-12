@@ -165,11 +165,11 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	var mid: float = BiomeData.road_weight(BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M * 0.5)
 	if mid <= 0.0 or mid >= 1.0:
 		return "The weight in the soft edge is %f" % mid
-	if BiomeData.ROAD_EDGE_M > 0.5:
-		return "The road's soft edge is %.2f m, a blur again" % BiomeData.ROAD_EDGE_M
+	if TerrainGround.ROAD_PAINT_FADE_M > 0.5:
+		return "The road paint's fade is %.2f m, a blur again" % TerrainGround.ROAD_PAINT_FADE_M
 	# Paint fades out before the last point under the ribbon, so the 1 m blend between
 	# points ends under the ribbon's edge, not beside it.
-	var last: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M - TerrainGround.ROAD_PAINT_INSET_M
+	var last: float = BiomeData.ROAD_HALF_M - TerrainGround.ROAD_PAINT_INSET_M + TerrainGround.ROAD_PAINT_FADE_M
 	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m() + 0.1:
 		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m()]
 	var ground := _ground()
