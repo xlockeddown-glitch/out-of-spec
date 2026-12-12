@@ -192,7 +192,7 @@ func _refresh_decals() -> void:
 			var cell: Vector2i = Terrain.cell_at(at)
 			if GameState.dug.get(cell, 0) > 0 or GameState.stone_pieces.has(cell):
 				continue
-			var basis := Basis(Vector3.UP, float(decal["yaw"])).scaled(Vector3(decal["rx"], 1.0, decal["rz"]))
+			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
 			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * 0.25, at.y)))
 			shown += 1
 		multi.visible_instance_count = shown

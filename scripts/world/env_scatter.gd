@@ -30,6 +30,8 @@ const SALT_DRIFT_ROLL: int = 230
 const SALT_DECAL_ROLL: int = 226
 const SALT_DECAL_YAW: int = 227
 const SALT_DECAL_SIZE: int = 228
+const SALT_DECAL_JX: int = 236
+const SALT_DECAL_JZ: int = 237
 const SALT_SAND_ROLL: int = 233
 const SALT_SAND_YAW: int = 234
 const SALT_SAND_SIZE: int = 235
@@ -475,10 +477,10 @@ static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 		for cell: Vector2i in _accepted_cells:
 			if SurfaceScatter.cell_hash(world_seed, cell.x, cell.y, SALT_DECAL_ROLL) & 255 >= chance:
 				continue
-			var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_SEASON_JX, SALT_SEASON_JZ) + Vector2(0.4, 0.7)
-			if not _is_point_clear(at, Terrain.cell_at(at)) or not _is_flat(at):
-				continue
-			out.append(_decal(world_seed, cell, kind, at, radius, SALT_DECAL_YAW, SALT_DECAL_SIZE))
+			var at: Vector2 = _jitter_in_cell(world_seed, cell, SALT_DECAL_JX, SALT_DECAL_JZ)
+			var decal: Dictionary = _decal(world_seed, cell, kind, at, radius, SALT_DECAL_YAW, SALT_DECAL_SIZE)
+			if _footprint_ok(at, decal["rx"]):
+				out.append(decal)
 	if drift_active(world_seed, day):
 		for prop: Dictionary in permanent_props(world_seed):
 			if not prop["model"] in ROCK_MODELS:
@@ -487,9 +489,19 @@ static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 			if SurfaceScatter.cell_hash(world_seed, base_cell.x, base_cell.y, SALT_SAND_ROLL) & 255 >= SAND_DRIFT_CHANCE:
 				continue
 			var lee: Vector2 = prop["at"] + DRIFT_LEE * 0.7
-			if _is_point_clear(lee, Terrain.cell_at(lee)):
-				out.append(_decal(world_seed, base_cell, &"sand", lee, SAND_RADIUS_M, SALT_SAND_YAW, SALT_SAND_SIZE))
+			var sand: Dictionary = _decal(world_seed, base_cell, &"sand", lee, SAND_RADIUS_M, SALT_SAND_YAW, SALT_SAND_SIZE)
+			if _footprint_ok(lee, sand["rx"]):
+				out.append(sand)
 	return out
+
+
+## True when the centre and four points `reach` metres out are clear and flat, so a decal never hangs over a road, a keep-clear cell or a slope.
+static func _footprint_ok(at: Vector2, reach: float) -> bool:
+	for off: Vector2 in [Vector2.ZERO, Vector2(reach, 0), Vector2(-reach, 0), Vector2(0, reach), Vector2(0, -reach)]:
+		var p: Vector2 = at + off
+		if not _is_point_clear(p, Terrain.cell_at(p)) or not _is_flat(p):
+			return false
+	return true
 
 
 static func _decal(world_seed: int, cell: Vector2i, kind: StringName, at: Vector2, radius: Vector2, salt_yaw: int, salt_size: int) -> Dictionary:

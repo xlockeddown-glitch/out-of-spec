@@ -39,6 +39,10 @@ func test_decals_follow_the_season() -> String:
 		for decal: Dictionary in EnvScatter.season_decals(world_seed, 17):
 			if decal["kind"] == &"snow":
 				return "seed %d: snow in autumn" % world_seed
+		for day: int in [10, 24]:
+			for decal: Dictionary in EnvScatter.season_decals(world_seed, day):
+				if decal["kind"] == &"puddle":
+					return "seed %d: puddle on day %d" % [world_seed, day]
 	return ""
 
 
