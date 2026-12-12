@@ -291,7 +291,8 @@ static func reset() -> void:
 	_layouts.clear()
 	_road_cache = []
 	_road_ready = false
-	SurfaceScatter._anchor_ready = false # The anchor follows the biomes too.
+	SurfaceScatter._anchor_ready = false # The anchor and the sock and beacon spots follow the biomes too.
+	EnvScatter._spots_ready = false
 	BiomeData.ring_mark = RING_MARK
 
 

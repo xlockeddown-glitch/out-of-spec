@@ -353,6 +353,9 @@ static func _ensure_spots(world_seed: int) -> void:
 	var taken: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed, false, false)
 	taken.merge(SurfaceScatter.keep_clear(world_seed))
 	taken.merge(_extra_lanes)
+	for small: Dictionary in SurfaceScatter.props(world_seed):
+		for c: Vector2i in small["cells"]:
+			taken[c] = true
 	var targets: Array[Vector2] = [
 		BiomeData.centre(BiomeData.FARM) + Vector2(BiomeData.reach(BiomeData.FARM) + WIND_SOCK_OFFSET_M, 0.0)]
 	var centre: Vector2 = BiomeData.centre(BiomeData.FARM)
