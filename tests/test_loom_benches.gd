@@ -140,8 +140,8 @@ func _second_contract_count() -> int:
 
 
 func test_protocol_unchanged() -> String:
-	if CoopSession.PROTOCOL != 112:
-		return "CoopSession.PROTOCOL is %d, expected 112." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 113:
+		return "CoopSession.PROTOCOL is %d, expected 113." % CoopSession.PROTOCOL
 	return ""
 
 

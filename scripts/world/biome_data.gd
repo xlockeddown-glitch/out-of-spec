@@ -545,8 +545,8 @@ static func at_in(table: Array, at: Vector2) -> StringName:
 ## longest side makes (a rock may stand any way).
 static func spots() -> Array[Vector4]:
 	var out: Array[Vector4] = SCENE_SPOTS.duplicate()
-	for at: Vector2i in HillDressing.ROCKS:
-		var size: Vector3 = HillDressing.ROCK_SIZE_M[HillDressing.ROCKS[at]]
+	for at: Vector2i in HillDressing.rocks():
+		var size: Vector3 = HillDressing.ROCK_SIZE_M[HillDressing.rocks()[at]]
 		var half: float = maxf(size.x, size.z) * 0.5
 		out.append(Vector4(at.x, at.y, half, half))
 	return out

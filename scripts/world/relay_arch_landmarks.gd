@@ -14,7 +14,7 @@ extends Node3D
 const MAST_HINT: String = "Relay mast"
 const ARCH_HINT: String = "Arch hill"
 
-## The arch is the HillDressing rock of this kind (found in HillDressing.ROCKS).
+## The arch is the HillDressing rock of this kind (found in HillDressing.rocks()).
 const ARCH_FALLBACK_CELL := Vector2i(63, 3)
 
 const SLAB_COLOR := Color(0.55, 0.38, 0.28)
@@ -42,10 +42,10 @@ var _arch: Node3D
 var _stone: Dictionary[Vector2i, int] = {}
 
 
-## The arch rock's cell: the first ARCH in HillDressing.ROCKS.
+## The arch rock's cell: the first ARCH in HillDressing.rocks().
 static func arch_cell() -> Vector2i:
-	for cell: Vector2i in HillDressing.ROCKS:
-		if HillDressing.ROCKS[cell] == HillDressing.Rock.ARCH:
+	for cell: Vector2i in HillDressing.rocks():
+		if HillDressing.rocks()[cell] == HillDressing.Rock.ARCH:
 			return cell
 	return ARCH_FALLBACK_CELL
 

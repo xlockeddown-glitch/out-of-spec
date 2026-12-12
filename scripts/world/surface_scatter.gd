@@ -315,7 +315,7 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 ## Only cells near an authored rock can pass HillDressing's rock-cell test.
 static func _mark_hill_rocks(blocked: Dictionary[Vector2i, bool]) -> void:
 	var margin: float = HillDressing.ROCK_MARGIN_M + Terrain.CELL_M * 0.5
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock) + Vector2.ONE * margin
 		var first: Vector2i = Terrain.cell_at(Vector2(rock) - half)
 		var last: Vector2i = Terrain.cell_at(Vector2(rock) + half)

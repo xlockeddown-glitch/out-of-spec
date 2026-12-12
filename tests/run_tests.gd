@@ -186,6 +186,12 @@ func _run_tests() -> void:
 ## "", which the old runner counted as a pass; the logger is what catches it.
 func _run_one(suite: RefCounted, method_name: String) -> String:
 	var errors_before: int = _errors.count()
+	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
+	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
+	if state != null:
+		state.set(&"world_seed", 0)
+		# Props cached for a seed hold the plants of the seed that was live then, so forget them too.
+		(load("res://scripts/world/surface_scatter.gd") as GDScript).call(&"reset")
 	var result: Variant = await suite.call(method_name)
 	var new_errors: int = _errors.count() - errors_before
 	_accounted += new_errors
