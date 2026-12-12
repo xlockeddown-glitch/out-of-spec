@@ -49,6 +49,8 @@ var _dust: CPUParticles3D
 var _until_check: float = 0.0
 var _storm: bool = false
 var _saved: bool = false
+## True while a storm look holds the sky colours (DayNight leaves the sky alone then, slice 315).
+static var sky_held: bool = false
 var _orig_fog_enabled: bool = false
 var _orig_fog_light_color: Color
 var _orig_fog_density: float = 0.0
@@ -167,6 +169,7 @@ func apply(storm_active: bool) -> void:
 		if _saved:
 			return
 		_save(env, sky_material)
+		sky_held = true
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_sky_affect = FOG_SKY_AFFECT
@@ -198,6 +201,7 @@ func apply(storm_active: bool) -> void:
 			sky_material.ground_horizon_color = _orig_ground_horizon
 			sky_material.ground_bottom_color = _orig_ground_bottom
 		_saved = false
+		sky_held = false
 
 
 ## Keeps the storm haze matched to the hour (colour, thickness, light) and to the camera's

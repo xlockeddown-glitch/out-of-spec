@@ -103,9 +103,19 @@ func _process(_delta: float) -> void:
 ## so a reload never captures a past season as the winter default.
 func _exit_tree() -> void:
 	var sky_material: ProceduralSkyMaterial = _sky_material()
-	if _has_default_sky and sky_material != null and not StormLook.storm_today():
-		sky_material.sky_top_color = _default_sky_top
-		sky_material.sky_horizon_color = _default_sky_horizon
+	if not _has_default_sky or sky_material == null:
+		return
+	# StormLook may restore its saved (season) colours as it leaves too: put ours back after it.
+	var top: Color = _default_sky_top
+	var horizon: Color = _default_sky_horizon
+	var restore := func() -> void:
+		sky_material.sky_top_color = top
+		sky_material.sky_horizon_color = horizon
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.process_frame.connect(restore, CONNECT_ONE_SHOT)
+	else:
+		restore.call()
 
 
 func _sky_material() -> ProceduralSkyMaterial:
@@ -123,7 +133,9 @@ func _update_season_sky() -> void:
 	var sky_material: ProceduralSkyMaterial = _sky_material()
 	if sky_material == null:
 		return
-	if StormLook.storm_today():
+	# While a storm look holds the sky it owns it; before it does (a storm day entered
+	# fresh) the season sky goes on first, so the storm tint always starts from it.
+	if StormLook.sky_held:
 		_sky_season = &""
 		return
 	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())

@@ -81,3 +81,42 @@ func test_sky_table_has_no_winter_and_hands_out_copies() -> String:
 	if EnvScatter.sky_season(&"spring")[&"sky_top"] == Color.BLACK:
 		return "sky_season returned the shared table"
 	return ""
+
+
+## Drives DayNight's sky update on a bare node (no tree): season colours go on, winter restores the
+## scene's own, and a held storm look is left alone.
+func test_day_night_writes_the_season_sky() -> String:
+	var env_node := WorldEnvironment.new()
+	env_node.environment = Environment.new()
+	env_node.environment.sky = Sky.new()
+	var mat := ProceduralSkyMaterial.new()
+	env_node.environment.sky.sky_material = mat
+	var winter_top: Color = mat.sky_top_color
+	var dn := DayNight.new()
+	dn.environment_node = env_node
+	dn._default_sky_top = mat.sky_top_color
+	dn._default_sky_horizon = mat.sky_horizon_color
+	dn._has_default_sky = true
+	var held_days: float = GameClock.elapsed_days
+	var result: String = ""
+	GameClock.elapsed_days = 2.5 # day 3: spring
+	dn._update_season_sky()
+	if mat.sky_top_color != EnvScatter.sky_season(&"spring")[&"sky_top"]:
+		result = "spring sky not written"
+	GameClock.elapsed_days = 9.5 # day 10: summer
+	StormLook.sky_held = true
+	dn._update_season_sky()
+	StormLook.sky_held = false
+	if result == "" and mat.sky_top_color != EnvScatter.sky_season(&"spring")[&"sky_top"]:
+		result = "sky written while a storm look held it"
+	dn._update_season_sky()
+	if result == "" and mat.sky_top_color != EnvScatter.sky_season(&"summer")[&"sky_top"]:
+		result = "summer sky not written after the hold ended"
+	GameClock.elapsed_days = 23.5 # day 24: winter
+	dn._update_season_sky()
+	if result == "" and mat.sky_top_color != winter_top:
+		result = "winter did not restore the scene sky"
+	GameClock.elapsed_days = held_days
+	dn.free()
+	env_node.free()
+	return result
