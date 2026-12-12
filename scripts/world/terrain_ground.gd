@@ -25,12 +25,17 @@ const BIOME_STRENGTH: float = 1.0
 const BIOME_STEP_M: int = 4
 const BIOME_BLUR: int = 1
 ## A road's paint (BiomeData road lines): the tint leans this far toward ROAD_TINT
-## inside the strip, 0 to 1, fading over BiomeData.ROAD_EDGE_M [PLACEHOLDER]. A
+## inside the strip, 0 to 1, fading over BiomeData.ROAD_EDGE_M (paint_weight) [PLACEHOLDER]. A
 ## vertex colour is 8 bits, 0 to 1, so the road is a pale dusty sand (#dcc59a as
 ## seen), paler than the Badlands' rust and the Basalt, Landing and Lab grounds
 ## [PLACEHOLDER].
 const ROAD_TINT := Color(0.716, 0.559, 0.323)
 const ROAD_STRENGTH: float = 1.0
+## The crisp road ribbon (RoadSurface, slice 317) draws the road's edges, so the paint
+## stays this far inside the strip: full only within ROAD_HALF_M - ROAD_PAINT_INSET_M of
+## the line, gone by ROAD_EDGE_M past that. With 1 m points between, the blend then ends
+## under the ribbon instead of as a fuzzy halo beside it [PLACEHOLDER].
+const ROAD_PAINT_INSET_M: float = 1.0
 
 @export var material: Material
 ## How far the land reaches from its middle. Only LandMeasure sets it, before the
@@ -183,18 +188,23 @@ func _build_apron() -> void:
 	add_child(apron)
 
 
-## Mixes the road colour into the tint of every point within a road's strip and its
-## soft edge. Only the points near each road line are visited. Paint only: no height.
+## How far a ground point `gap` metres from a road line leans to the road colour.
+static func paint_weight(gap: float) -> float:
+	return BiomeData.road_weight(gap + ROAD_PAINT_INSET_M)
+
+
+## Mixes the road colour into the tint of every point well inside a road's strip, with a
+## short fade. Only the points near each road line are visited. Paint only: no height.
 func _paint_roads() -> void:
 	var weights: Dictionary[int, float] = {}
-	var reach: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M
+	var reach: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M - ROAD_PAINT_INSET_M
 	for line: Array in BiomeData.road_lines():
 		for i: int in range(line.size() - 1):
 			var low: Vector2 = line[i].min(line[i + 1]) - Vector2(reach, reach)
 			var high: Vector2 = line[i].max(line[i + 1]) + Vector2(reach, reach)
 			for z: int in range(maxi(floori(low.y), -half_m), mini(ceili(high.y), half_m) + 1):
 				for x: int in range(maxi(floori(low.x), -half_m), mini(ceili(high.x), half_m) + 1):
-					var weight: float = BiomeData.road_weight(BiomeData.segment_gap(Vector2(x, z), line[i], line[i + 1]))
+					var weight: float = paint_weight(BiomeData.segment_gap(Vector2(x, z), line[i], line[i + 1]))
 					var index: int = _index(x, z)
 					if weight > weights.get(index, 0.0):
 						weights[index] = weight

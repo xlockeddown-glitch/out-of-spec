@@ -159,22 +159,34 @@ func _colours_at(ground: TerrainGround, at: Vector2i) -> Color:
 
 
 
-func test_the_paint_fades_over_a_metre_and_digging_keeps_it() -> String:
+func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	if BiomeData.road_weight(BiomeData.ROAD_HALF_M) != 1.0 or BiomeData.road_weight(BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M) != 0.0:
 		return "The weight is not 1 in the strip and 0 past the soft edge"
 	var mid: float = BiomeData.road_weight(BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M * 0.5)
 	if mid <= 0.0 or mid >= 1.0:
 		return "The weight in the soft edge is %f" % mid
+	if BiomeData.ROAD_EDGE_M > 0.5:
+		return "The road's soft edge is %.2f m, a blur again" % BiomeData.ROAD_EDGE_M
+	# Paint fades out before the last point under the ribbon, so the 1 m blend between
+	# points ends under the ribbon's edge, not beside it.
+	var last: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M - TerrainGround.ROAD_PAINT_INSET_M
+	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m() + 0.1:
+		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m()]
 	var ground := _ground()
 	var lean: PackedColorArray = ground._biome_lean()
 	var fail: String = ""
-	# A point 2 m off the frost road (x = 0) is in the soft edge: part paint.
-	var soft := Vector2i(2, -50)
-	var plain: Color = ground._tint(Terrain.natural(soft)) * lean[ground._index(soft.x, soft.y)]
-	var want: Color = plain.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH * BiomeData.road_weight(2.0))
-	var got: Color = ground._tints[ground._index(soft.x, soft.y)]
-	if _distance(got, want) > 0.005 or _distance(got, plain) < 0.01:
-		fail = "The soft edge at %s is %s, wanted about %s (plain %s)" % [soft, got, want, plain]
+	# Points 1 m and 2 m off the frost road (x = 0) are plain; the point on it is fully painted.
+	for off: int in [1, 2]:
+		var side := Vector2i(off, -50)
+		var plain: Color = ground._tint(Terrain.natural(side)) * lean[ground._index(side.x, side.y)]
+		var got: Color = ground._tints[ground._index(side.x, side.y)]
+		if fail == "" and _distance(got, plain) > 0.001:
+			fail = "The ground %d m off the road at %s is painted %s (plain %s)" % [off, side, got, plain]
+	var centre := Vector2i(0, -50)
+	var plain_centre: Color = ground._tint(Terrain.natural(centre)) * lean[ground._index(centre.x, centre.y)]
+	var want: Color = plain_centre.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH)
+	if fail == "" and _distance(ground._tints[ground._index(centre.x, centre.y)], want) > 0.005:
+		fail = "The road's middle at %s is not fully painted" % centre
 	# The redrawn chunk keeps the paint, in the mesh's own colours.
 	var on: Vector2i = _on_and_off(&"frost_flats")[0]
 	var before: Color = ground._tints[ground._index(on.x, on.y)]
