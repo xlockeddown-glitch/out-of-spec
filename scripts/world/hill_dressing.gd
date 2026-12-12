@@ -128,6 +128,8 @@ var _drawn: Dictionary[MultiMesh, Array] = {}
 ## The base model path of each drawing, so a season can swap it.
 var _drawn_path: Dictionary[MultiMesh, String] = {}
 var _variant_key: String = ""
+## No flowers in winter (slice 299): the poppies are not drawn.
+var _winter: bool = false
 var _seen_day: int = -1
 var _seen_seed: int = -1
 
@@ -211,6 +213,8 @@ func _refresh_variants() -> void:
 	var season: StringName = EnvScatter.season_for_day(day)
 	var drift: bool = EnvScatter.drift_active(GameState.world_seed, day)
 	_apply_season(season, drift)
+	_winter = season == &"winter"
+	_refresh()
 	for multi: MultiMesh in _drawn:
 		var path: String = _drawn_path.get(multi, "")
 		if path != "":
@@ -436,7 +440,7 @@ func _refresh() -> void:
 	for multi: MultiMesh in _drawn:
 		var shown: int = 0
 		for placed: Placed in _drawn[multi]:
-			if stands(placed, gone):
+			if stands(placed, gone) and not (_winter and placed.plant == Plant.POPPY):
 				multi.set_instance_transform(shown, placed.place())
 				multi.set_instance_color(shown, placed.tint())
 				shown += 1
