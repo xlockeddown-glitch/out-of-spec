@@ -23,6 +23,13 @@ var model := WalkerModel.new()
 ## Which moon the walker stands on (the hubs set it); any other place has the farm's pull.
 var moon: String = Shuttle.PHOBOS
 var _walked_s: float = 0.0
+## The deck's edge for this walker, m: on-foot areas (MoonGravity.MARS) set it large and
+## stand walls instead.
+var edge_m: float = EDGE_M
+## Pace multiplier (running), set by the screen each tick.
+var speed_mult: float = 1.0
+## When set (on-foot areas), Shift runs on it and the walker ticks it each physics frame.
+var stamina: Stamina = null
 
 
 func _init() -> void:
@@ -59,6 +66,10 @@ func _physics_process(delta: float) -> void:
 	if camera != null and not blocked:
 		keys = Vector2(Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 			Input.get_axis(&"rover_forward", &"rover_reverse"))
+	if stamina != null:
+		var running: bool = not blocked and keys != Vector2.ZERO and Input.is_action_pressed(&"walk_run")
+		var may_run: bool = stamina.tick(delta, running)
+		speed_mult = Stamina.RUN_MULT if running and may_run else 1.0
 	var jump: bool = camera != null and not blocked and Input.is_action_just_pressed(&"rover_till")
 	walk(Walker.heading(keys, camera.global_basis) if camera != null else Vector3.ZERO, delta, jump)
 
@@ -66,7 +77,7 @@ func _physics_process(delta: float) -> void:
 ## One tick. `to` is the heading (up to 1 long); `jump` asks for a jump, which a walker
 ## on the deck, off the tether, on a moon takes.
 func walk(to: Vector3, delta: float, jump: bool = false) -> void:
-	var speed: float = MoonGravity.speed_mps(moon)
+	var speed: float = MoonGravity.speed_mps(moon) * speed_mult
 	var fall: float = MoonGravity.fall_mps2(moon)
 	var sideways := Vector3.ZERO
 	var rise: float = 0.0
@@ -83,7 +94,7 @@ func walk(to: Vector3, delta: float, jump: bool = false) -> void:
 		rotation.y = atan2(-to.x, -to.z)
 	move_and_slide()
 	var raw := Vector2(global_position.x, global_position.z)
-	var flat: Vector2 = raw.limit_length(EDGE_M)
+	var flat: Vector2 = raw.limit_length(edge_m)
 	if flat != raw:
 		# At the deck's edge only the outward part of the momentum stops, so a graze slides.
 		var out := Vector3(flat.x - raw.x, 0.0, flat.y - raw.y).normalized() * -1.0

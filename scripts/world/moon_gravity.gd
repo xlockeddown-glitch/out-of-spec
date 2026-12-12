@@ -8,6 +8,10 @@ extends RefCounted
 
 ## Fall, m/s^2. The farm's is Walker.FALL_MPS2 (9.8) [PLACEHOLDER].
 const PHOBOS_FALL_MPS2: float = 1.6
+## Mars, for on-foot areas on the planet (WalkAreaScene): a place, not a moon, so no hop
+## and no jump [PLACEHOLDER].
+const MARS: String = "mars"
+const MARS_FALL_MPS2: float = 3.71
 const DEIMOS_FALL_MPS2: float = 2.0
 ## On-foot speed, m/s: Phobos as the farm's, Deimos "as Phobos, slower" [PLACEHOLDER].
 const PHOBOS_SPEED_MPS: float = Walker.SPEED_MPS
@@ -34,6 +38,8 @@ static func is_moon(moon: String) -> bool:
 static func fall_mps2(moon: String) -> float:
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_FALL_MPS2
+	if moon == MARS:
+		return MARS_FALL_MPS2
 	return DEIMOS_FALL_MPS2 if moon == Shuttle.DEIMOS else Walker.FALL_MPS2
 
 

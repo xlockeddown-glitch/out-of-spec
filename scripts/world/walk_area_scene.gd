@@ -1,0 +1,463 @@
+class_name WalkAreaScene
+extends Node3D
+## Builds any WalkArea (slice 320): floor, walls, doors, lever and cache clickables, the
+## exit hatch, a HUD with the stamina bar and the area's hazard readouts, and the player's
+## walker at Mars gravity (PhobosWalker with MoonGravity.MARS). The logic is WalkAreaState's,
+## the farm's lever and loot are GameState's (via FarmCommands). A look is [PLACEHOLDER].
+##
+## The rover is not touched while this scene is up: whoever opened the area stored its pose
+## in ZoneDepth.arrive_at (see `begin`), and the exit swaps back to the area's `exit_scene`.
+
+const SCENE_PATH: String = "res://scenes/walk_area.tscn"
+const REACH_M: float = 2.6
+const TOAST_SECONDS: float = 3.0
+## Seconds of running that earn one point of Stamina XP [PLACEHOLDER].
+const STAMINA_XP_EVERY_S: float = 10.0
+const FLOOR_COLOR := Color(0.30, 0.26, 0.22)
+const WALL_COLOR := Color(0.20, 0.17, 0.15)
+const DOOR_COLOR := Color(0.55, 0.40, 0.16)
+const LEVER_COLOR := Color(0.80, 0.30, 0.20)
+const CACHE_COLOR := Color(0.25, 0.60, 0.70)
+const HATCH_COLOR := Color(0.70, 0.62, 0.20)
+
+## Which area to build; set by `begin` before the swap here.
+static var area_id: String = ""
+
+var area: WalkArea
+var state: WalkAreaState
+var walker: PhobosWalker
+var camera: IsoCamera
+var stamina := Stamina.new()
+var lever_clicks: Dictionary = {}
+var cache_clicks: Dictionary = {}
+var cache_nodes: Dictionary = {}
+var door_bodies: Dictionary = {}
+var hatch_click: Clickable
+## Player id -> the model a friend in this area is shown with.
+var friends: Dictionary = {}
+## Where scene swaps go; only tests set it.
+var change_scene: Callable = Callable()
+
+var _root: Node3D
+var _hint: Label
+var _readout: Label
+var _bar: StaminaBar
+var _toast_left: float = 0.0
+var _busy: bool = false
+var _leaving: bool = false
+var _run_s: float = 0.0
+var _refresh_s: float = 0.0
+var _torch: OmniLight3D
+var _keep_pose: Transform3D
+
+
+## Called by the place that opens an area: remembers which, and the rover's parked pose, which
+## the scene it returns to puts the rover back at. Nothing of the rover's own state is touched.
+static func begin(for_area: String, rover_pose: Transform3D) -> void:
+	area_id = for_area
+	ZoneDepth.arrive_at = rover_pose
+	ZoneDepth.arrive_pending = true
+
+
+func _ready() -> void:
+	get_viewport().physics_object_picking = true
+	area = WalkArea.get_area(area_id)
+	if area == null:
+		area = WalkArea.get_area(MineCrawl.ID)
+	state = GameState.walk_area_state(area.id)
+	_build_environment()
+	_build_floor_and_walls()
+	_build_props()
+	_build_walker()
+	_build_hud()
+	_readout.text = readout_text()
+	_toast(area.title)
+
+
+func _exit_tree() -> void:
+	CoopWalkers.leave_area(GameState.local_player_id)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"swap_scene"):
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"interact") and not RoverController.input_blocked and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		use_nearest()
+
+
+func _process(delta: float) -> void:
+	_refresh_s += delta
+	if _refresh_s >= 0.5:
+		_refresh_s = 0.0
+		refresh()
+	tick_hazards(delta)
+	_tick_stamina_xp(delta)
+	_bar.set_stamina(stamina)
+	_readout.text = readout_text()
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
+	_show_friends(delta)
+	if _toast_left > 0.0:
+		_toast_left -= delta
+	else:
+		var hovered: Clickable = Clickable.hovered
+		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else "[%s] use   [%s] run" % [Controls.prompt(&"interact"), Controls.prompt(&"walk_run")]
+
+
+## The hazard clocks one tick: each does something only where the area has it.
+func tick_hazards(delta: float) -> void:
+	state.tick_air(delta)
+	state.tick_cold(delta)
+	if state.air_out():
+		_toast("Out of air. You climb back up.")
+		leave()
+	elif state.cold_out():
+		_toast("Too cold. You climb back up.")
+		leave()
+	elif state.is_fall(area.world_to_cell(walker.global_position)):
+		walker.global_position = area.cell_to_world(area.spawn_cell)
+		walker.velocity = Vector3.ZERO
+		_toast("You fell and landed back at the start.")
+
+
+func readout_text() -> String:
+	var parts: Array[String] = []
+	if area.has_hazard("air"):
+		parts.append("AIR %d s" % ceili(state.air_left_s()))
+	if area.has_hazard("cold"):
+		parts.append("COLD %d s" % ceili(state.cold_left_s()))
+	if area.has_hazard("dark"):
+		parts.append("DARK")
+	if area.has_hazard("falls"):
+		parts.append("LEDGES")
+	return "   ".join(parts)
+
+
+## Re-reads the saved lever and cache state (it can change through the host) and shows it.
+func refresh() -> void:
+	state = _merged(GameState.walk_area_state(area.id))
+	for door_id: String in door_bodies:
+		var open: bool = state.door_open(door_id)
+		var body: Node3D = door_bodies[door_id]
+		body.visible = not open
+		for child: Node in body.get_children():
+			if child is CollisionShape3D:
+				(child as CollisionShape3D).disabled = open
+	for cache_id: String in cache_nodes:
+		var gone: bool = state.is_looted(cache_id)
+		(cache_nodes[cache_id] as Node3D).visible = not gone
+		var click: Clickable = cache_clicks[cache_id]
+		click.enabled = not gone
+		click.collision_layer = 0 if gone else 8
+
+
+## The hazard clocks are this visit's; the lever and loot are the farm's.
+func _merged(fresh: WalkAreaState) -> WalkAreaState:
+	fresh.air_used_s = state.air_used_s
+	fresh.cold_used_s = state.cold_used_s
+	return fresh
+
+
+## E: the nearest thing in reach.
+func use_nearest() -> void:
+	var best: Callable = Callable()
+	var best_d: float = REACH_M
+	for lever: Dictionary in area.levers:
+		var d: float = _dist(area.cell_to_world(lever["cell"]))
+		if d <= best_d:
+			best_d = d
+			best = _on_lever.bind(str(lever["id"]))
+	for cache: Dictionary in area.caches:
+		if not state.is_looted(str(cache["id"])):
+			var d: float = _dist(area.cell_to_world(cache["cell"]))
+			if d <= best_d:
+				best_d = d
+				best = _on_cache.bind(str(cache["id"]))
+	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
+	if hatch_d <= best_d:
+		best = _on_hatch
+	if best.is_valid():
+		best.call()
+
+
+func _dist(at: Vector3) -> float:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length()
+
+
+func _near(at: Vector3) -> bool:
+	if _dist(at) <= REACH_M:
+		return true
+	_toast("Too far.")
+	return false
+
+
+func _on_lever(lever_id: String) -> void:
+	var lever: Dictionary = area.lever_in(lever_id)
+	if _busy or lever.is_empty() or not _near(area.cell_to_world(lever["cell"])):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"pull_walk_lever", [area.id, lever_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	_toast(str(problem) if str(problem) != "" else "A door grinds open somewhere.")
+
+
+func _on_cache(cache_id: String) -> void:
+	var cache: Dictionary = area.cache_in(cache_id)
+	if _busy or cache.is_empty() or not _near(area.cell_to_world(cache["cell"])):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"loot_walk_cache", [area.id, cache_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))
+	else:
+		_toast("You take %d CR." % int((cache["reward"] as Dictionary).get("credits", 0)))
+
+
+func _on_hatch() -> void:
+	if _near(area.cell_to_world(area.hatch_cell)):
+		leave()
+
+
+## Up the hatch: back to the scene that opened this one, where the rover waits as it was left.
+func leave() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var path: String = area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE
+	if change_scene.is_valid():
+		change_scene.call(path)
+	else:
+		SceneSwitcher.swap_to(path)
+
+
+# --- Stamina XP ---------------------------------------------------------------------
+
+func _tick_stamina_xp(delta: float) -> void:
+	if walker.speed_mult > 1.0 and walker.model.speed_mps > 0.1:
+		_run_s += delta
+		if _run_s >= STAMINA_XP_EVERY_S:
+			_stamina_xp(_run_s)
+			_run_s = 0.0
+
+
+## TODO(319): Stamina XP hook. Slice 319 adds the "stamina" skill; until it exists in
+## data/skills.json this does nothing. One XP point per STAMINA_XP_EVERY_S of running [PLACEHOLDER].
+func _stamina_xp(seconds: float) -> void:
+	if not GameState.skill_ids().has("stamina"):
+		return
+	GameState.give_skill_xp("stamina", maxi(1, roundi(seconds / STAMINA_XP_EVERY_S)), GameState.local_player_id)
+
+
+# --- Co-op ------------------------------------------------------------------------
+
+func _show_friends(delta: float) -> void:
+	var poses: Dictionary = CoopWalkers.area_poses(area.id)
+	for player_id: Variant in friends.keys():
+		if not poses.has(player_id) or player_id == GameState.local_player_id:
+			(friends[player_id] as Node).queue_free()
+			friends.erase(player_id)
+	for player_id: Variant in poses:
+		if player_id != GameState.local_player_id:
+			_show_friend(str(player_id), poses[player_id], delta)
+
+
+func _show_friend(player_id: String, pose: Array, delta: float) -> void:
+	var at: Vector3 = CoopWalkers.spot(pose)
+	var share: float = 1.0 - exp(-FarmWalkers.SMOOTH_PER_S * delta)
+	if not friends.has(player_id):
+		var made := WalkerModel.new()
+		add_child(made)
+		friends[player_id] = made
+		share = 1.0
+		made.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+		made.set_name_tag(player_id)
+	var model: WalkerModel = friends[player_id]
+	if model.position.distance_to(at) > FarmWalkers.JUMP_M:
+		share = 1.0
+	model.position = model.position.lerp(at, share)
+	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
+	model.speed_mps = pose[4]
+
+
+# --- Build ------------------------------------------------------------------------
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.03, 0.03, 0.04)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.50, 0.46)
+	# The dark hazard takes the ambient light away [PLACEHOLDER].
+	env.ambient_light_energy = 0.12 if area.has_hazard("dark") else 0.8
+	var world_env := WorldEnvironment.new()
+	world_env.name = "Sky"
+	world_env.environment = env
+	add_child(world_env)
+
+
+func _build_floor_and_walls() -> void:
+	_root = Node3D.new()
+	_root.name = "Area_" + area.id
+	add_child(_root)
+	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
+	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
+	var floor_mat: Material = TunnelLook.flat_mat(FLOOR_COLOR)
+	var wall_mat: Material = TunnelLook.flat_mat(WALL_COLOR)
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			var at: Vector3 = area.cell_to_world(cell)
+			if area.char_at(cell) == WalkArea.WALL:
+				if _touches_floor(cell):
+					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
+					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
+			else:
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
+
+
+func _touches_floor(cell: Vector2i) -> bool:
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+		if area.char_at(cell + side) != WalkArea.WALL:
+			return true
+	return false
+
+
+func _box_body(node_name: String, size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.position = at
+	body.add_child(shape)
+	return body
+
+
+func _build_props() -> void:
+	for door: Dictionary in area.doors:
+		var at: Vector3 = area.cell_to_world(door["cell"])
+		var body: StaticBody3D = _box_body("Door_" + str(door["id"]), Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0))
+		body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(DOOR_COLOR)))
+		_root.add_child(body)
+		door_bodies[str(door["id"])] = body
+	for lever: Dictionary in area.levers:
+		var at: Vector3 = area.cell_to_world(lever["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(LEVER_COLOR)))
+		_root.add_child(TunnelLook.label("LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
+		lever_clicks[str(lever["id"])] = _click(at, "Lever: press %s to pull it." % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
+	for cache: Dictionary in area.caches:
+		var at: Vector3 = area.cell_to_world(cache["cell"])
+		var prop := Node3D.new()
+		prop.position = at
+		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.9, 0.6, 0.6)), Vector3(0.0, 0.3, 0.0), TunnelLook.flat_mat(CACHE_COLOR)))
+		prop.add_child(TunnelLook.label("CACHE", Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
+		_root.add_child(prop)
+		cache_nodes[str(cache["id"])] = prop
+		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))
+	var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
+	_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
+	_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
+	hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch)
+	refresh()
+
+
+func _click(at: Vector3, hint: String, on_click: Callable) -> Clickable:
+	var click := Clickable.new()
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.hint = hint
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.6, 2.0, 1.6)
+	shape.shape = box
+	click.add_child(shape)
+	click.position = at + Vector3(0.0, 1.0, 0.0)
+	click.clicked.connect(on_click)
+	_root.add_child(click)
+	return click
+
+
+func _build_walker() -> void:
+	camera = IsoCamera.new()
+	camera.name = "IsoCamera"
+	camera.ortho_size_m = 14.0
+	add_child(camera)
+	walker = PhobosWalker.new()
+	walker.name = "Walker"
+	walker.moon = MoonGravity.MARS
+	walker.edge_m = 1000.0
+	walker.stamina = stamina
+	walker.camera = camera
+	add_child(walker)
+	walker.position = area.cell_to_world(area.spawn_cell)
+	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	_torch = OmniLight3D.new()
+	_torch.name = "Torch"
+	_torch.position = Vector3(0.0, 1.8, 0.0)
+	_torch.omni_range = state.light_reach_m()
+	_torch.light_energy = 1.6
+	walker.add_child(_torch)
+	camera.target = walker
+	camera.current = true
+
+
+func _build_hud() -> void:
+	var ui := CanvasLayer.new()
+	ui.name = "UI"
+	add_child(ui)
+	_readout = Label.new()
+	_readout.name = "HazardLabel"
+	_readout.position = Vector2(16.0, 12.0)
+	_readout.add_theme_font_size_override(&"font_size", 22)
+	ui.add_child(_readout)
+	_bar = StaminaBar.new()
+	_bar.name = "StaminaBar"
+	_bar.position = Vector2(16.0, 48.0)
+	_bar.custom_minimum_size = Vector2(220.0, 18.0)
+	_bar.size = Vector2(220.0, 18.0)
+	ui.add_child(_bar)
+	_hint = Label.new()
+	_hint.name = "HintLabel"
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_top = -96.0
+	_hint.offset_left = 16.0
+	_hint.add_theme_font_size_override(&"font_size", 20)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(_hint)
+
+
+func _toast(text: String) -> void:
+	if _hint == null:
+		return
+	_hint.text = text
+	_toast_left = TOAST_SECONDS
+
+
+## The stamina bar: a drawn Control, filled by the fraction left, red while exhausted.
+class StaminaBar extends Control:
+	var fraction: float = 1.0
+	var exhausted: bool = false
+
+	func set_stamina(stamina: Stamina) -> void:
+		if fraction != stamina.fraction() or exhausted != stamina.exhausted:
+			fraction = stamina.fraction()
+			exhausted = stamina.exhausted
+			queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, 0.6))
+		var fill: Color = Color(0.85, 0.25, 0.20) if exhausted else Color(0.35, 0.80, 0.40)
+		draw_rect(Rect2(Vector2(2.0, 2.0), Vector2((size.x - 4.0) * fraction, size.y - 4.0)), fill)

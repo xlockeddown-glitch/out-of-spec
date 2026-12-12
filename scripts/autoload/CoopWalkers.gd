@@ -52,6 +52,11 @@ const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 var out: Dictionary = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
+## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
+## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
+## Session-only. [PLACEHOLDER: nothing yet tells a guest's area to the host or the host's to a
+## guest over the wire; see area_walked.]
+var in_area: Dictionary = {}
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
 ## Only tests set others.
@@ -439,6 +444,7 @@ func _on_rover_place() -> void:
 
 
 func forget() -> void:
+	in_area.clear()
 	out.clear()
 	riding.clear()
 	_heard_at.clear()
@@ -451,8 +457,52 @@ func forget() -> void:
 	_crew_sent_hash = 0
 
 
+## Puts a player on foot in the walk area `area_id` at `pose`.
+func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	in_area[player_id] = { "area": area_id, "pose": pose }
+
+
+func leave_area(player_id: String) -> void:
+	in_area.erase(player_id)
+
+
+func is_in_area(player_id: String, area_id: String = "") -> bool:
+	return in_area.has(player_id) and (area_id == "" or str((in_area[player_id] as Dictionary)["area"]) == area_id)
+
+
+## Player -> pose of everyone in `area_id`.
+func area_poses(area_id: String) -> Dictionary:
+	var found: Dictionary = {}
+	for player_id: Variant in in_area:
+		var entry: Dictionary = in_area[player_id]
+		if str(entry["area"]) == area_id:
+			found[player_id] = entry["pose"]
+	return found
+
+
+## This screen's walker in an area: its pose is kept for the others, and sent as any walk pose.
+func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float) -> void:
+	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	in_area[farm.local_player_id] = { "area": area_id, "pose": pose }
+	if _is_guest():
+		session.walk(pose)
+
+
+## Host: a pose a guest in an area walked. Only the shape and the speed are judged: an area
+## has no farm ground to check it against. True when taken.
+func area_walked(player_id: String, pose: Array) -> bool:
+	if not in_area.has(player_id) or not is_sane(pose):
+		return false
+	(in_area[player_id] as Dictionary)["pose"] = pose
+	return true
+
+
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	if in_area.has(player_id) and not _is_guest():
+		_heard_at[player_id] = now
+		area_walked(player_id, pose)
+		return
 	if not is_out(player_id) or _is_guest():
 		return
 	_heard_at[player_id] = now
@@ -519,6 +569,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	in_area.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()

@@ -68,6 +68,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 |---|---|
 | WASD / arrows | Drive rover (through the uplink lag) |
 | Space | Drill a crystal ore fissure under the rover or a boulder close in front, or till the soil tile; again on tilled soil harvests or plants |
+| Shift | Run on foot in on-foot areas (costs stamina) |
 | C | Next seed (cost, growth days, soil moisture target in the log) |
 | [ / ] | Lower / raise the irrigation set point of the planting under the rover; with nothing planted, the starting offset of new plantings |
 | G / H | Dig / fill the ground in front of the stopped rover, off the level farm (also in the tunnels) |
