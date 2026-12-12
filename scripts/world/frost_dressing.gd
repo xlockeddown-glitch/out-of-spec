@@ -1,12 +1,7 @@
 class_name FrostDressing
 extends Node3D
-## A small set of pale frosted rocks around the Frost Flats pad (docs/design/biomes.md
-## section 6, step 11). Scene dressing only: low rocks with no collision (a rover
-## drives over them), nothing to click, nothing saved or sent, no light. Every
-## machine builds the same rocks from the same list. A rock keeps off roads, the
-## pad's approach, the plot, pads and signs, built things, rocks, plants and the
-## biome's lamps, and sits on the ground as dug leaves it. The ground is not
-## levelled. Every number is a stand-in [PLACEHOLDER].
+## Seeded surface dressing for Frost Flats. Placement and visuals are [PLACEHOLDER].
+## Everything here is visual. The seed is enough to reconstruct the layout.
 
 ## Where the rocks are and how big: x, z, radius across, height above the ground
 ## (metres), all inside the Frost Flats, none on the road's line or in front of the pad.
@@ -32,51 +27,130 @@ const APPROACH_HALF_M: float = 3.5
 const APPROACH_LENGTH_M: float = 12.0
 const ROCK_COLOR := Color(0.82, 0.9, 0.96)
 
-static var _spots: Array[Vector4] = []
-static var _spots_ready: bool = false
-static var _plants: Array[HillDressing.Placed] = []
-static var _plants_ready: bool = false
+enum Kind { ROCK, HEAVE, RIDGE, POOL, VENT, BOULDERS }
+
+const LAYOUT_SALT: int = 316
+const FEATURE_COUNT: int = 5
+const TRIES_PER_FEATURE: int = 96
+const KIND_NAMES: Array[String] = ["Rock", "FrostHeave", "IceRidge", "FrozenPool", "CO2Vent", "BoulderField"]
+const RADII: Array[Vector2] = [
+	Vector2(0.55, 1.15), Vector2(1.4, 2.9), Vector2(1.9, 3.3),
+	Vector2(1.5, 2.8), Vector2(0.7, 1.2), Vector2(1.6, 2.6),
+]
+const BOULDER_MODELS: Array[String] = ["boulder_a", "boulder_b", "boulder_c", "boulder_d"]
+
+class Layout:
+	var rocks: Array[Vector4] = []
+	var features: Array[Dictionary] = []
+	var feet: Dictionary[String, Rect2] = {}
+
+static var _layouts: Dictionary[int, Layout] = {}
 
 var _landmarks: LandmarkDressing
-
 var _rocks: Array[MeshInstance3D] = []
+var _feature_nodes: Array[Node3D] = []
+var _built: Layout
+var _built_seed: int
 
 
-## The rocks that pass the rules, in list order. Worked out once.
-static func spots() -> Array[Vector4]:
-	if not _spots_ready:
-		_spots.clear()
-		for rock: Vector4 in ROCKS:
-			if clear(rock):
-				_spots.append(rock)
-		_spots_ready = true
-	return _spots
+static func spots(world_seed: int = GameState.world_seed) -> Array[Vector4]:
+	return _layout(world_seed).rocks
 
 
-## Forget the worked-out spots (for tests that reload the table).
+## The footprint of every seeded or base feature, in surface x/z metres.
+static func feature_footprints(world_seed: int = GameState.world_seed) -> Dictionary[String, Rect2]:
+	return _layout(world_seed).feet
+
+
 static func reset() -> void:
-	_spots_ready = false
-	_plants_ready = false
+	_layouts.clear()
 
 
-## The natural hill plants, cached.
-static func plants() -> Array[HillDressing.Placed]:
-	if not _plants_ready:
-		_plants = HillDressing.plants()
-		_plants_ready = true
-	return _plants
+static func _layout(world_seed: int) -> Layout:
+	if _layouts.has(world_seed):
+		return _layouts[world_seed]
+	var layout := Layout.new()
+	var blockers: Dictionary = _blockers(world_seed)
+	if world_seed == 0:
+		layout.rocks.assign(ROCKS)
+		for i: int in ROCKS.size():
+			layout.feet["Rock_%d" % i] = _footprint(ROCKS[i])
+	var centre: Vector2 = BiomeData.centre(&"frost_flats")
+	var reach: float = BiomeData.reach(&"frost_flats")
+	var ticks: int = maxi(1, floori(reach * 4.0))
+	# Place the largest shapes first. Try independent positions for each slot.
+	for kind: int in [Kind.RIDGE, Kind.HEAVE, Kind.POOL, Kind.BOULDERS, Kind.VENT, Kind.ROCK]:
+		if kind == Kind.ROCK and world_seed == 0:
+			continue
+		var count: int = ROCKS.size() if kind == Kind.ROCK else FEATURE_COUNT
+		for i: int in count:
+			var slot: int = kind * 16 + i
+			for attempt: int in TRIES_PER_FEATURE:
+				var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
+				var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
+				var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
+				var at := centre + Vector2(hash_x % (ticks * 2 + 1) - ticks, hash_z % (ticks * 2 + 1) - ticks) * 0.25
+				var radius: float = lerpf(RADII[kind].x, RADII[kind].y, float(roll & 255) / 255.0)
+				var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
+				if not _clear(shape, blockers, layout.feet):
+					continue
+				var label: String = "%s_%d" % [KIND_NAMES[kind], i]
+				layout.feet[label] = _footprint(shape)
+				if kind == Kind.ROCK:
+					layout.rocks.append(shape)
+				else:
+					var feature: Dictionary = {"label": label, "kind": kind, "shape": shape, "roll": roll}
+					feature.make_read_only()
+					layout.features.append(feature)
+				break
+	layout.rocks.make_read_only()
+	layout.features.make_read_only()
+	layout.feet.make_read_only()
+	_layouts[world_seed] = layout
+	return layout
+
+
+static func _footprint(shape: Vector4) -> Rect2:
+	return LandmarkDressing.footprint(Vector2(shape.x, shape.y), Vector2.ONE * shape.z)
+
+
+static func _blockers(world_seed: int) -> Dictionary:
+	var feet: Array[Rect2] = []
+	for box: Vector4 in BiomeData.spots(world_seed):
+		feet.append(LandmarkDressing.footprint(Vector2(box.x, box.y), Vector2(box.z, box.w)).grow(SPOT_CLEAR_M))
+	for plant: HillDressing.Placed in HillDressing.plants(world_seed):
+		feet.append(LandmarkDressing.footprint(Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()))
+	feet.append_array(landmark_footprints().values())
+	for signpost: Dictionary in ExitSignposts.signs():
+		var half: float = maxf(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.BOARD_SIZE.x * 0.5)
+		feet.append(LandmarkDressing.footprint(signpost["at"], Vector2.ONE * half))
+	var entrances: Array[Vector2] = []
+	for id: StringName in BiomeData.ids():
+		for zone: StringName in BiomeData.zones(id):
+			var way: Variant = BiomeData.entrance_at(id, zone)
+			if way is Vector2:
+				entrances.append(way)
+	for way: Vector3 in BigScatter.surface_ways_in():
+		entrances.append(Vector2(way.x, way.z))
+	return {"feet": feet, "entrances": entrances, "lamps": RoadLamps.spots(&"frost_flats")}
 
 
 ## Whether a rock (x, z, radius, height) may stand: inside the Frost Flats, on the
 ## land, off the plot, roads, the pad's approach, pads and signs, built things,
 ## rocks, plants and lamps.
-static func clear(rock: Vector4) -> bool:
+static func clear(rock: Vector4, world_seed: int = GameState.world_seed) -> bool:
+	return _clear(rock, _blockers(world_seed), {})
+
+
+static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> bool:
 	var at := Vector2(rock.x, rock.y)
 	var half: float = rock.z
-	if absf(at.x) > Terrain.HALF_M - 2.0 or absf(at.y) > Terrain.HALF_M - 2.0:
+	if maxf(absf(at.x), absf(at.y)) + half > Terrain.HALF_M - 2.0:
 		return false
-	if BiomeData.biome_at(at) != &"frost_flats":
-		return false
+	var foot: Rect2 = _footprint(rock)
+	for point: Vector2 in [at, foot.position, foot.end, Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y)]:
+		if BiomeData.biome_at(point) != &"frost_flats":
+			return false
 	if absf(at.x) < BiomeData.PLOT_HALF_M + half and absf(at.y) < BiomeData.PLOT_HALF_M + half:
 		return false
 	if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + half:
@@ -90,19 +164,17 @@ static func clear(rock: Vector4) -> bool:
 	var pad: Vector2 = BiomeData.marker(&"frost_flats")
 	if absf(at.x - pad.x) < APPROACH_HALF_M + half and at.y + half > pad.y - BiomeData.PAD_HALF_M and at.y - half < pad.y + APPROACH_LENGTH_M:
 		return false
-	for box: Vector4 in BiomeData.spots():
-		if absf(at.x - box.x) < box.z + half + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + half + SPOT_CLEAR_M:
+	for other: Rect2 in blockers["feet"]:
+		if foot.intersects(other):
 			return false
-	for id: StringName in BiomeData.ids():
-		for zone: StringName in BiomeData.zones(id):
-			var way: Variant = BiomeData.entrance_at(id, zone)
-			if way is Vector2 and at.distance_to(way as Vector2) < 4.0 + half:
-				return false
-	for plant: HillDressing.Placed in plants():
-		if absf(at.x - plant.at.x) < plant.half_m() + half and absf(at.y - plant.at.z) < plant.half_m() + half:
+	for other: Rect2 in placed.values():
+		if foot.grow(SPOT_CLEAR_M).intersects(other):
 			return false
-	for lamp: Vector2 in RoadLamps.spots(&"frost_flats"):
-		if at.distance_to(lamp) < half + LAMP_CLEAR_M:
+	for way: Vector2 in blockers["entrances"]:
+		if way.distance_to(way.clamp(foot.position, foot.end)) < SurfaceScatter.ENTRANCE_CLEAR_M:
+			return false
+	for lamp: Vector2 in blockers["lamps"]:
+		if lamp.distance_to(lamp.clamp(foot.position, foot.end)) < LAMP_CLEAR_M:
 			return false
 	return true
 
@@ -116,6 +188,7 @@ func _ready() -> void:
 	add_child(wind)
 	GameState.terrain_changed.connect(_on_terrain_changed)
 	GameState.stone_changed.connect(_on_stone_changed)
+	GameState.world_seed_changed.connect(_rebuild_on_seed, CONNECT_DEFERRED)
 
 
 func _on_terrain_changed() -> void:
@@ -126,15 +199,25 @@ func _on_stone_changed() -> void:
 	cover(GameState.stone_pieces)
 
 
-## Puts the rocks in on the ground as `dug` leaves it.
+func _rebuild_on_seed() -> void:
+	if _built_seed != GameState.world_seed:
+		build(GameState.dug)
+		cover(GameState.stone_pieces)
+
+
+## Puts the features on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
-	for child: Node in get_children():
-		if child is FrostWind:
-			continue
-		LandmarkDressing.release_hover(child)
-		remove_child(child)
+	var mine: Array[Node3D] = []
+	mine.append_array(_rocks)
+	mine.append_array(_feature_nodes)
+	for child: Node3D in mine:
 		child.queue_free()
+		if child.get_parent() == self:
+			remove_child(child)
 	_rocks.clear()
+	_feature_nodes.clear()
+	_built_seed = GameState.world_seed
+	_built = _layout(_built_seed)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = ROCK_COLOR
 	material.roughness = 0.85
@@ -145,7 +228,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	mesh.rings = 3
 	mesh.material = material
 	var index: int = 0
-	for rock: Vector4 in spots():
+	for rock: Vector4 in _built.rocks:
 		var node := MeshInstance3D.new()
 		node.name = "Rock_%d" % index
 		node.mesh = mesh
@@ -156,8 +239,129 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_rocks.append(node)
 		_seat(node, rock, dug)
 		index += 1
-	_build_landmarks()
+	for feature: Dictionary in _built.features:
+		_add_feature(feature, dug)
+	if _landmarks == null:
+		_build_landmarks()
+	else:
+		LandmarkDressing.release_hover(_landmarks)
 	_landmarks.settle(dug)
+
+
+func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
+	var shape: Vector4 = feature["shape"]
+	var roll: int = feature["roll"]
+	var node := Node3D.new()
+	node.name = feature["label"]
+	node.position = Vector3(shape.x, 0.0, shape.y)
+	add_child(node)
+	_feature_nodes.append(node)
+	var angle: float = float((roll >> 16) & 255) * TAU / 256.0
+	match int(feature["kind"]):
+		Kind.HEAVE, Kind.POOL:
+			var patch := MeshInstance3D.new()
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var material := StandardMaterial3D.new()
+			var pool: bool = feature["kind"] == Kind.POOL
+			material.albedo_color = Color(0.33, 0.58, 0.69) if pool else Color(0.87, 0.94, 0.97)
+			material.roughness = 0.16 if pool else 0.92
+			patch.material_override = material
+			node.add_child(patch)
+		Kind.RIDGE:
+			for i: int in range(-1, 2):
+				var offset := Vector2(float(i) * shape.z * 0.52, float(i * i) * shape.z * 0.08)
+				var chunk: Node3D = LandmarkDressing.model(node, "env_ice_cliff_chunk", 1.0)
+				chunk.position = _offset(offset.rotated(angle))
+				chunk.rotation.y = -angle + float(i) * 0.16
+				chunk.scale = Vector3(shape.z * 0.042, shape.w * (0.075 - absf(i) * 0.016), shape.z * 0.031)
+		Kind.VENT:
+			var mound: Node3D = LandmarkDressing.model(node, "zone_polar_co2_slab", shape.z * 0.09)
+			var puffs := CPUParticles3D.new()
+			puffs.amount = 5
+			puffs.lifetime = 2.8
+			puffs.direction = Vector3.UP
+			puffs.spread = 12.0
+			puffs.gravity = Vector3.ZERO
+			puffs.initial_velocity_min = 0.18
+			puffs.initial_velocity_max = 0.34
+			puffs.scale_amount_min = 0.7
+			puffs.scale_amount_max = 1.5
+			var fade := Gradient.new()
+			fade.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+			fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.65), Color(1, 1, 1, 0)])
+			puffs.color_ramp = fade
+			var mesh := SphereMesh.new()
+			mesh.radius = 0.12
+			mesh.height = 0.22
+			mesh.radial_segments = 8
+			mesh.rings = 4
+			var material := StandardMaterial3D.new()
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.vertex_color_use_as_albedo = true
+			mesh.material = material
+			puffs.mesh = mesh
+			puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(puffs)
+			puffs.position.y = mound.scale.y * 5.0
+		Kind.BOULDERS:
+			var count: int = 4 + roll % 5
+			for i: int in count:
+				var variation: int = SurfaceScatter.cell_hash(roll, i, 0, LAYOUT_SALT)
+				var distance: float = shape.z * lerpf(0.44, 0.73, float(variation & 255) / 255.0)
+				var offset := Vector2.from_angle(angle + TAU * float(i) / float(count)) * distance
+				var file: String = BOULDER_MODELS[(variation >> 8) % BOULDER_MODELS.size()]
+				var boulder: Node3D = LandmarkDressing.model(node, file, shape.z * lerpf(0.009, 0.014, float((variation >> 16) & 255) / 255.0))
+				boulder.position = _offset(offset)
+				boulder.rotation.y = float(variation % 32) * TAU / 32.0
+	_seat_feature(node, feature, dug)
+
+
+static func _offset(at: Vector2) -> Vector3:
+	return Vector3(at.x, 0, at.y)
+
+
+func _seat_feature(node: Node3D, feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
+	var shape: Vector4 = feature["shape"]
+	var at := Vector2(shape.x, shape.y)
+	var kind: int = feature["kind"]
+	if kind == Kind.HEAVE or kind == Kind.POOL:
+		var patch := node.get_child(0) as MeshInstance3D
+		patch.mesh = _ground_patch(shape, feature["roll"], kind == Kind.POOL, dug)
+		return
+	if kind == Kind.VENT:
+		node.position.y = Terrain.height(at, dug) - 0.11
+		return
+	for prop: Node3D in node.get_children():
+		var point := at + Vector2(prop.position.x, prop.position.z)
+		prop.position.y = Terrain.height(point, dug) - 0.11
+
+
+## A shallow polygon sampled against the terrain, including any digging.
+static func _ground_patch(shape: Vector4, roll: int, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
+	const SIDES: int = 12
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := Vector2(shape.x, shape.y)
+	var rim: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	var middle := Vector3(0, Terrain.height(at, dug) + (0.06 if pool else 0.13), 0)
+	for i: int in SIDES:
+		var noise: int = SurfaceScatter.cell_hash(roll, i, 0, LAYOUT_SALT)
+		var radius: float = shape.z * lerpf(0.64, 0.98, float(noise & 255) / 255.0)
+		var offset: Vector2 = Vector2.from_angle(TAU * float(i) / SIDES) * radius
+		var edge: Vector3 = _offset(offset)
+		edge.y = Terrain.height(at + offset, dug) + 0.026
+		rim.append(edge)
+		var point: Vector3 = _offset(offset * 0.5)
+		point.y = Terrain.height(at + offset * 0.5, dug) + (0.045 if pool else 0.09)
+		inner.append(point)
+	for i: int in SIDES:
+		var next: int = (i + 1) % SIDES
+		for vertex: Vector3 in [middle, inner[i], inner[next], inner[i], rim[i], rim[next], inner[i], rim[next], inner[next]]:
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
 
 
 ## The lowest ground under a rock's footprint at `at`.
@@ -185,14 +389,18 @@ func rock_count() -> int:
 func settle(dug: Dictionary[Vector2i, int]) -> void:
 	_landmarks.settle(dug)
 	for i: int in _rocks.size():
-		_seat(_rocks[i], spots()[i], dug)
+		_seat(_rocks[i], _built.rocks[i], dug)
+	for i: int in _feature_nodes.size():
+		_seat_feature(_feature_nodes[i], _built.features[i], dug)
 
 
 ## Hides a rock while a stone piece covers its footprint.
 func cover(pieces: Dictionary[Vector2i, int]) -> void:
 	_landmarks.cover(pieces)
 	for i: int in _rocks.size():
-		_rocks[i].visible = not covered_by(spots()[i], pieces)
+		_rocks[i].visible = not covered_by(_built.rocks[i], pieces)
+	for i: int in _feature_nodes.size():
+		_feature_nodes[i].visible = not covered_by(_built.features[i]["shape"], pieces)
 
 
 ## Whether a rock is showing (not under stone).

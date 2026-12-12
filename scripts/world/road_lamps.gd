@@ -141,7 +141,8 @@ static func _clear(at: Vector2) -> bool:
 		return false
 	if BiomeData.branch_gap(at) < BRANCH_SIDE_M - 0.01:
 		return false
-	for box: Vector4 in BiomeData.spots():
+	# Lamp and sign positions are fixed, including when the world seed is loaded later.
+	for box: Vector4 in BiomeData.spots(0):
 		if absf(at.x - box.x) < box.z + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + SPOT_CLEAR_M:
 			return false
 	return true

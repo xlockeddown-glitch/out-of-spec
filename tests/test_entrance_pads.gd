@@ -93,7 +93,7 @@ func test_dressing_stays_clear_of_the_pads() -> String:
 	var feet: Dictionary[String, Rect2] = _dressing_feet()
 	if feet.is_empty():
 		return "Footprints were lost in the merge"
-	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
+	if FrostDressing.spots(0) != FrostDressing.ROCKS:
 		return "A listed frost rock was refused"
 	for pad: Vector2 in _all_pads():
 		for label: String in feet:
@@ -127,7 +127,7 @@ func test_nothing_stands_on_the_other_pads() -> String:
 	var feet: Dictionary[String, Rect2] = _dressing_feet()
 	if feet.is_empty():
 		return "Footprints were lost in the merge"
-	if FrostDressing.spots().size() != FrostDressing.ROCKS.size():
+	if FrostDressing.spots(0) != FrostDressing.ROCKS:
 		return "A listed frost rock was refused"
 	for id: StringName in RoadLamps.lamp_ids():
 		for lamp: Vector2 in RoadLamps.spots(id):
@@ -155,8 +155,8 @@ func test_nothing_stands_on_the_other_pads() -> String:
 
 func _dressing_feet() -> Dictionary[String, Rect2]:
 	var feet: Dictionary[String, Rect2] = {}
-	for rock: Vector4 in FrostDressing.spots():
-		feet["frost rock %s" % rock] = LandmarkDressing.footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z)
+	for label: String in FrostDressing.feature_footprints(0):
+		feet["frost " + label] = FrostDressing.feature_footprints(0)[label]
 	for at: Vector2 in BasaltDressing.spots():
 		feet["basalt vent %s" % at] = LandmarkDressing.footprint(at, Vector2.ONE * BasaltDressing.VENT_HALF_M)
 	var parts: Dictionary[String, Vector4] = LandingDressing.parts()

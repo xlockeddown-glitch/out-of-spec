@@ -110,8 +110,9 @@ func test_pieces_keep_off_pads_lamps_signs_doors_and_props() -> String:
 		for i: int in landmarks.size():
 			for label: String in landmarks[i]:
 				others["landmark %d %s" % [i, label]] = landmarks[i][label]
-		for rock: Vector4 in FrostDressing.spots():
-			others["frost %s" % rock] = LandmarkDressing.footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z)
+		var frost: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
+		for label: String in frost:
+			others["frost " + label] = frost[label]
 		for vent: Vector2 in BasaltDressing.spots():
 			others["vent %s" % vent] = LandmarkDressing.footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M)
 		for plant: HillDressing.Placed in HillDressing.plants():
