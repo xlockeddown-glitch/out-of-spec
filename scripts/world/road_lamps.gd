@@ -3,8 +3,8 @@ extends Node3D
 ## Low lamp posts along each spoke biome's road (docs/design/biomes.md section 6,
 ## step 9), dark while the biome is closed and warm once it is open (BiomeData.is_open
 ## from the lab level and the audits done). A hint only: nothing is blocked and no
-## road changes. The Basalt Ridge has no road, so its pad's corners and the way to its tunnel mouth
-## carry the lamps. The branch roads to the zone pads (slices 205 and 206) carry their own,
+## road changes. The Basalt Ridge's lamps stand along its short road from the farm (slice 302) and,
+## separately, along the way to its tunnel mouth. The branch roads to the zone pads (slices 205 and 206) carry their own,
 ## keyed by zone id, lit once the lab level reaches the zone's band start (the level at
 ## which its soft-gate warning stops).
 ## Lamps sit just outside a road's strip, off pads, signs and built things, and ride
@@ -22,8 +22,6 @@ const SIDE_M: float = 4.0
 const BRANCH_SIDE_M: float = 4.6
 ## A lamp keeps this far from any built thing or rock in BiomeData.spots().
 const SPOT_CLEAR_M: float = 0.5
-## A padless biome's lamps stand this far off the pad's middle on each axis.
-const PAD_LAMP_M: float = 2.8
 ## A zone pad's corner lamps (Aquifer, Mine, Valles) keep outside the pad's use reach
 ## (GameState.TUNNEL_PAD_REACH_M), so they stand this far off on each axis.
 const WAY_IN_LAMP_M: float = 4.5
@@ -31,7 +29,7 @@ const WAY_IN_LAMP_M: float = 4.5
 ## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
 ## corner lamps and the mouth, and outside the tunnel pad's use reach
 ## (GameState.TUNNEL_PAD_REACH_M) [PLACEHOLDER].
-const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.4, -13.6)]
+const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.6, -10.4)]
 ## No two lamps of a biome stand closer than this.
 const MIN_GAP_M: float = 1.5
 const POST_HEIGHT_M: float = 1.1
@@ -54,8 +52,7 @@ static func lamp_ids() -> Array[StringName]:
 
 
 ## Where a biome's lamps stand (x, z): along its road every SPACING_M, alternating
-## sides, or at its pad's corners when it has no road (the Basalt Ridge adds three
-## along its way to the tunnel mouth). Spots that would sit on a road
+## sides (the Basalt Ridge adds three along its way to the tunnel mouth). Spots that would sit on a road
 ## cell, a pad or sign cell, or a built thing are dropped. Worked out once.
 static func spots(id: StringName) -> Array[Vector2]:
 	if not lamp_ids().has(id):
@@ -78,20 +75,13 @@ static func spots(id: StringName) -> Array[Vector2]:
 						found.append(spot)
 		elif line.size() >= 2:
 			found = _along(line, SIDE_M)
-		else:
-			var at: Vector2 = BiomeData.marker(id)
-			for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-				# The Basalt Ridge leaves its south-west corner dark: it is within the
-				# tunnel pad's use reach, and the south way lamp stands beside it.
-				if id == &"basalt_ridge" and corner == Vector2(-1, 1):
-					continue
-				var spot: Vector2 = at + corner * PAD_LAMP_M
-				if _clear(spot):
+		# The Basalt Ridge's road lamps stand along the road from the farm (slice 302); its way
+		# lamps to the tunnel mouth are a separate trio west of the pad, so the road and the
+		# tunnel way never share a lamp.
+		if id == &"basalt_ridge":
+			for spot: Vector2 in BASALT_WAY_SPOTS:
+				if _clear(spot) and _apart(spot, found):
 					found.append(spot)
-			if id == &"basalt_ridge":
-				for spot: Vector2 in BASALT_WAY_SPOTS:
-					if _clear(spot) and _apart(spot, found):
-						found.append(spot)
 		_spots[id] = found
 	return _spots[id]
 

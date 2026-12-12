@@ -304,3 +304,6 @@ What follows from the answers:
 - **Roads and old saves.** Inside the old 160 m, roads are painted, not levelled, so Question 11 holds (§6 step 8). New ground outside it has no saved cells, so roads there can be levelled.
 - **The farm quest board (Question 9) is the first-day tips work** Ryan asked for: three starter jobs that teach water, check the probe, and first calibration. It needs no biome work, so it is built first: right after the controller and controls guide PRs, before §6 step 1, on today's map. It is no longer a §6 step.
 - Everything else in §2 to §6 stands as proposed.
+
+### Slice 302 note (2026-12-11)
+The Basalt Ridge has a short road (about 12 m, from the farm circle to its pad's north edge) with its exit sign and road lamps; the tunnel-way lamps stay a separate trio west of the pad.

@@ -240,8 +240,9 @@ func test_a_vent_is_dressing_only() -> String:
 
 func test_the_tunnel_mouth_lamps_stand_on_the_way_and_are_clear() -> String:
 	var spots: Array[Vector2] = RoadLamps.spots(&"basalt_ridge")
-	if spots.size() != 3 + RoadLamps.BASALT_WAY_SPOTS.size():
-		return "The ridge has %d lamps, want three corners and %d on the way" % [spots.size(), RoadLamps.BASALT_WAY_SPOTS.size()]
+	# Slice 302: the road from the farm has its own lamp(s), then the way trio.
+	if spots.size() <= RoadLamps.BASALT_WAY_SPOTS.size():
+		return "The ridge has %d lamps, want road lamps and %d on the way" % [spots.size(), RoadLamps.BASALT_WAY_SPOTS.size()]
 	for i: int in spots.size():
 		for j: int in range(i + 1, spots.size()):
 			if spots[i].distance_to(spots[j]) < RoadLamps.MIN_GAP_M:
@@ -253,7 +254,7 @@ func test_the_tunnel_mouth_lamps_stand_on_the_way_and_are_clear() -> String:
 	for at: Vector2 in RoadLamps.BASALT_WAY_SPOTS:
 		if not spots.has(at):
 			return "The way lamp at %s was dropped" % at
-		if at.x < mouth.x or at.x > pad.x or absf(at.y - mouth.y) > 6.0:
+		if at.x < mouth.x or at.x > pad.x or absf(at.y - mouth.y) > 9.0: # slice 302: the south lamp moved off the new road [PLACEHOLDER]
 			return "The lamp at %s is not between the pad and the tunnel mouth" % at
 		if absf(at.x - pad.x) < BiomeData.PAD_HALF_M and absf(at.y - pad.y) < BiomeData.PAD_HALF_M:
 			return "The lamp at %s is on the pad" % at

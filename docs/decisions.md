@@ -3917,3 +3917,11 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 ## 2026-12-09 - Polar caps quest (slice 269)
 - Added Vance's lab quest `under_the_cap` (zone `polar_caps`, lab level 60, the band's start; scope farm). It is offered at the gate with no visit needed, so it is what sends a player to the caps. One `find_in_zone` step (find `core`, the kind `PolarDepth.is_core` takes); pays 400 lab XP. XP, step text and Vance's two lines are [PLACEHOLDER]. `CoopSession.PROTOCOL` unchanged (111).
+
+## 2026-12-11 - Basalt Ridge road and sign (slice 302)
+- `data/biomes.json`: the Basalt Ridge row gains a road `[[33,-5],[30.5,-10],[28,-15]]` (about 12 m, [PLACEHOLDER]) from the farm circle to the north edge of its pad. It comes in from the north so it never crosses the sign (east edge) or the tunnel way lamps (west of the pad).
+- It is a normal road: `ExitSignposts` now builds the Basalt Ridge exit sign, `RoadLamps` lights it with the standard `_along` placement (the old padless pad-corner lamps are gone; the three tunnel-way lamps stay a separate trio), and `WayfindingAudit.AT_THE_FARM` no longer exempts the Basalt marker (only the Lava Tubes pad).
+- `HillDressing._layout` rejects any shift that would put a rock within a rover's width of a road (`_off_roads`); today no base is within 30 m of the new road so the ring is unchanged, and a seed-sweep test pins it.
+- Basalt small scatter is sparser (road and lamp cells blocked); the scatter test now needs a prop on at least 4 of its 5 seeds instead of every one.
+- `CoopSession.PROTOCOL` stays 113: no message or save field changed, and the layout comes from shared data.
+- Review follow-ups (not in this slice): a probe found many seeds where `BiomeData.problems` reports "road touches the thing" for the Landing Field and Olympus roads (hill rocks, from slice 300), and `HillDressing._off_roads` guards only the Basalt road. Basalt small scatter is empty on about 11 % of seeds.

@@ -243,7 +243,7 @@ static func marker(id: StringName) -> Vector2:
 
 
 ## The road of `id` as waypoints (x, z), from the farm to its pad. Empty for the farm
-## and for a biome with no road (the Basalt Ridge's marker is at the farm's edge).
+## (the Basalt Ridge's road is short: its marker is at the farm's edge).
 static func road(id: StringName) -> Array[Vector2]:
 	return road_in(biome(id))
 

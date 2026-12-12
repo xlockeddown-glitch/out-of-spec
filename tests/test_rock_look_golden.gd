@@ -7,7 +7,7 @@ extends RefCounted
 ## hash(kind) is VoxelLook's salt for the kind.
 const SALTS: Dictionary = { "boulder": 2264506322, "fallen_slab": 3437880760, "broken_ledge": 413269638, "basalt_block": 62987846, "flow_ridge": 354759207, "frost_boulder": 1966453535, "frost_slab": 3419473364 }
 ## Digest of BigScatter.props(seed).
-const PLACEMENT: Dictionary = { 1: "fe891a3d69fa40cc", 11: "064dbb282f1affdb", 2024: "626a350f9d8bf1dd" }
+const PLACEMENT: Dictionary = { 1: "34a669a98bf740d4", 11: "064dbb282f1affdb", 2024: "77c83251fd619361" }
 ## Digest of the block mesh of each recipe at its own size.
 const MESHES: Dictionary = { "boulder": "1:31456789363bb66ebd4101", "fallen_slab": "1:cf2a105ce5e1809d1da6ea", "broken_ledge": "1:8f827a7471cdbe64d0faf3", "basalt_block": "1:9f0199d49f43669464209d", "flow_ridge": "1:1b89f674b2eabbe940613d", "frost_boulder": "1:ee69938102fabb2fa6b219", "frost_slab": "1:3083b42967d2ace2c6c92e" }
 const SEEDS: Array[int] = [1, 11, 2024]
