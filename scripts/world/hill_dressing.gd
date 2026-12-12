@@ -69,9 +69,6 @@ const ROCK_TURNS: Dictionary[Vector2i, int] = {
 	Vector2i(-31, 47): 3, Vector2i(-31, 49): 3, Vector2i(-31, 51): 2,
 	Vector2i(77, 45): 0, Vector2i(77, 47): 1, Vector2i(77, 49): 1,
 }
-## The least ground height a rock may stand on [PLACEHOLDER]. It was 2 m, which kept
-## rows off the plateau's rim (1.5 m, up to 1.9 m near the east hill). The hills are
-## no steeper for this change.
 
 ## Slice 300: per world seed, each free-standing rock (butte, basalt column, outcrop) may
 ## stand up to 4 m from its base cell, a butte or column may swap kind and take any turn.
@@ -96,6 +93,9 @@ const LAYOUT_SALT: int = 300
 ## Rocks stand at least this far apart, as the tests demand (two rovers).
 const LAYOUT_GAP_M: float = 3.2
 
+## The least ground height a rock may stand on [PLACEHOLDER]. It was 2 m, which kept
+## rows off the plateau's rim (1.5 m, up to 1.9 m near the east hill). The hills are
+## no steeper for this change.
 const ROCK_MIN_HEIGHT_M: float = 1.5
 ## Cells this near a rock can't be dug [PLACEHOLDER].
 const ROCK_MARGIN_M: float = 0.5
@@ -214,6 +214,12 @@ static func _layout(world_seed: int) -> Dictionary:
 	var spins: Dictionary[Vector2i, int] = {}
 	if world_seed == 0:
 		placed = ROCKS.duplicate()
+		# Seed 0 turns as the old build did: by build index.
+		var index: int = 0
+		for base: Vector2i in ROCKS:
+			if not ROCK_TURNS.has(base) and not ROCK_QUARTER_TURNS.has(ROCKS[base]):
+				spins[base] = index
+			index += 1
 	else:
 		var free: Array[Vector2i] = []
 		for base: Vector2i in ROCKS:
@@ -227,19 +233,21 @@ static func _layout(world_seed: int) -> Dictionary:
 		for base: Vector2i in free:
 			waiting.erase(base)
 			var kind: Rock = ROCKS[base]
-			var roll: int = SurfaceScatter.cell_hash(world_seed, base.x, base.y, LAYOUT_SALT)
+			var roll: int = SurfaceScatter.cell_hash(world_seed, base.x, base.y, LAYOUT_SALT) & 0x7fffffff
 			if kind != Rock.OUTCROP:
 				kind = Rock.BUTTE if (roll >> 3) % 2 == 0 else Rock.BASALT
 			var offsets: Array = SHIFTS[base]
 			var count: int = offsets.size() / 2
 			var at: Vector2i = base
+			var found: bool = false
 			for i: int in count:
 				var pick: int = ((roll >> 8) + i) % count
 				var tried := Vector2i(base.x + offsets[pick * 2], base.y + offsets[pick * 2 + 1])
 				if _fits(tried, kind, placed) and _fits(tried, kind, waiting):
 					at = tried
+					found = true
 					break
-			if at == base:
+			if not found:
 				kind = ROCKS[base]
 			placed[at] = kind
 			spins[at] = ROCK_QUARTER_TURNS[kind] if ROCK_QUARTER_TURNS.has(kind) else (roll >> 5) % 4
@@ -303,7 +311,7 @@ func _apply_season(season: StringName, drift: bool) -> void:
 	if drift:
 		tint = DRIFT_TINT
 	for at: Vector2i in _rocks:
-		if rocks()[at] != Rock.BASALT:
+		if rocks().get(at, Rock.ARCH) != Rock.BASALT:
 			continue
 		for child: Node in _rocks[at].get_children():
 			var slot := child as ModelSlot
@@ -333,7 +341,7 @@ func _refresh_variants() -> void:
 
 ## Half a rock's size along x and z.
 static func rock_half_m(rock: Vector2i) -> Vector2:
-	var size: Vector3 = ROCK_SIZE_M[rocks()[rock]]
+	var size: Vector3 = ROCK_SIZE_M[rocks().get(rock, Rock.BUTTE)]
 	# A quarter turn swaps the sides.
 	return Vector2(size.z, size.x) / 2.0 if ROCK_TURNS.get(rock, 0) % 2 == 1 else Vector2(size.x, size.z) / 2.0
 

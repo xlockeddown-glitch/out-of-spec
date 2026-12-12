@@ -369,8 +369,20 @@ func test_the_ring_changes_with_the_seed_and_keeps_the_rules_on_every_seed() -> 
 							problem = "Seed %d: a rock hides the relay from (%d, %d)." % [world_seed, x, z]
 		if problem != "":
 			break
-		if HillDressing.rocks(world_seed) != HillDressing.rocks(world_seed) or HillDressing.plants().is_empty():
+		var again: Dictionary[Vector2i, HillDressing.Rock] = rocks.duplicate()
+		HillDressing._layouts.clear()
+		if HillDressing.rocks(world_seed) != again:
+			problem = "Seed %d: the ring is not the same when made again." % world_seed
+			break
+		for base: Vector2i in HillDressing.ROCKS:
+			if not HillDressing.SHIFTS.has(base) and rocks.get(base, -1) != HillDressing.ROCKS[base]:
+				problem = "Seed %d moved the fixed rock at %s." % [world_seed, base]
+		for kind: HillDressing.Rock in [HillDressing.Rock.BUTTE, HillDressing.Rock.BASALT, HillDressing.Rock.OUTCROP]:
+			if not is_equal_approx(HillDressing.ROCK_SIZE_M[kind].x, HillDressing.ROCK_SIZE_M[kind].z):
+				problem = "A free rock kind is not square, so a turn would change its box."
+		if HillDressing.plants().is_empty():
 			problem = "Seed %d has no plants." % world_seed
+		if problem != "":
 			break
 	GameState.world_seed = before
 	if problem == "":
@@ -395,6 +407,9 @@ func test_plants_differ_by_seed_but_repeat_for_one_seed() -> String:
 	for i: int in first.size():
 		if first[i].at != again[i].at:
 			return "One seed must give the same plants each time."
-	if other.size() == first.size() and other[0].at == first[0].at:
+	var same: bool = other.size() == first.size()
+	for i: int in mini(first.size(), other.size()):
+		same = same and other[i].at == first[i].at
+	if same:
 		return "Two seeds gave the same plants."
 	return ""
