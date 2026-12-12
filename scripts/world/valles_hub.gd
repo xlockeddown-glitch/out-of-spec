@@ -18,7 +18,7 @@ const TALUS_SOUTH_OFFSET: float = 1.0
 const TALUS_SOUTH_W: float = 4.0
 const TALUS_SOUTH_SHIFT: float = 2.5
 ## The posts either side of the way down, from the hatch (x is mirrored).
-const POST_OFFSET := Vector3(1.15, 0.0, -1.6)
+const POST_OFFSET := Vector3(1.1, 0.0, -1.6)
 
 ## The air reading last told, in steps of AIR_STEP percent, and whether it was past the warning.
 const AIR_STEP: int = 10

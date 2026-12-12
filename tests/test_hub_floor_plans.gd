@@ -384,7 +384,7 @@ func _fixtures(zone: String, grid: PackedStringArray, world_seed: int) -> Array[
 	var offset: Vector3 = VallesHub.POST_OFFSET if zone == VallesDepth.ZONE else OlympusHub.POST_OFFSET
 	for side: float in [-1.0, 1.0]:
 		var post: Vector3 = hatch_at + Vector3(offset.x * side, 0.0, offset.z)
-		out.append(Rect2(post.x - 0.3, post.z - 0.3, 0.6, 0.6))
+		out.append(Rect2(post.x - 0.4, post.z - 0.4, 0.8, 0.8))  # Olympus pillar band is 0.76 m wide
 	return out
 
 

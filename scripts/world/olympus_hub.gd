@@ -8,7 +8,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## once the player has left a marker (leave_marker: B, or D-pad right). A look [PLACEHOLDER]: no art yet.
 
 ## The pillars either side of the way down, from the hatch (x is mirrored).
-const POST_OFFSET := Vector3(1.15, 0.0, -1.6)
+const POST_OFFSET := Vector3(1.1, 0.0, -1.6)
 const SIGN: String = "sign"
 
 const BREAKDOWN_HEIGHT_M: float = 4.5  # [PLACEHOLDER]
