@@ -52,6 +52,7 @@ func _ready() -> void:
 	header_row.add_child(title)
 	_total_label = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
 	_total_label.name = &"TotalLevelLabel"
+	_total_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_total_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_row.add_child(_total_label)
 	column.add_child(header)
