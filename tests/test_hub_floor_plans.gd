@@ -120,7 +120,7 @@ func test_the_zone_descent_and_the_exit_pose_follow_the_plan() -> String:
 			if ZoneDepth.hatch_cell(0, zone) != hatch or ZoneDepth.hatch_cell_for(0, zone, world_seed) != hatch:
 				problem = "%s seed %d: hatch_cell(0) does not follow the seed." % [zone, world_seed]
 			elif ZoneDepth.hatch_cell(1, zone) != ZoneDepth.HATCH_CELL:
-				problem = "%s: a depth's hatch moved." % zone
+				problem += "%s: a depth's hatch moved." % zone
 			elif AquiferDepth.cell_in(grid, TunnelRock.at_in(grid, hatch)) != hatch:
 				problem = "%s seed %d: the hatch cell does not round-trip." % [zone, world_seed]
 			var beside: Vector2i = hatch + Vector2i(0, 1)
@@ -372,18 +372,19 @@ func _cells_under(grid: PackedStringArray, block: Rect2) -> Array[Vector2i]:
 	return out
 
 
-## Fixtures a block or heap must keep clear of: the hatch and its south post, the notice board, the
+## Fixtures a block or heap must keep clear of: the hatch and its posts, the notice board, the
 ## start pad, the way up and the beacon pad (about 1.4 m either side of each cell's middle).
 func _fixtures(zone: String, grid: PackedStringArray, world_seed: int) -> Array[Rect2]:
 	var hatch: Vector2i = ZoneDepth.hub_hatch_cell_for(zone, world_seed)
 	var out: Array[Rect2] = []
 	for cell: Vector2i in [hatch, hatch + Vector2i(0, 1), _sign(zone, world_seed), ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL]:
 		out.append(_around(grid, cell, 1.4))
-	# The posts either side of the way down (VallesHub.POST_OFFSET, x mirrored).
+	# The posts either side of the way down (x mirrored, a little north of the hatch).
 	var hatch_at: Vector3 = TunnelRock.at_in(grid, hatch)
+	var offset: Vector3 = VallesHub.POST_OFFSET if zone == VallesDepth.ZONE else OlympusHub.POST_OFFSET
 	for side: float in [-1.0, 1.0]:
-		var post: Vector3 = hatch_at + Vector3(VallesHub.POST_OFFSET.x * side, 0.0, VallesHub.POST_OFFSET.z)
-		out.append(Rect2(post.x - 0.3, post.z - 0.3, 0.6, 0.6))
+		var post: Vector3 = hatch_at + Vector3(offset.x * side, 0.0, offset.z)
+		out.append(Rect2(post.x - 0.4, post.z - 0.4, 0.8, 0.8))  # Olympus pillar band is 0.76 m wide
 	return out
 
 
@@ -396,7 +397,7 @@ func test_olympus_blocks_and_valles_talus_stay_on_floor_and_off_fixtures_and_ste
 				return "%s seed %d: no footprints." % [zone, world_seed]
 			var fixtures: Array[Rect2] = _fixtures(zone, grid, world_seed)
 			# The stem's columns 10 to 12, from the plan's bottom row down to the landing (edges shared are fine).
-			var stem: Rect2 = _around(grid, Vector2i(10, _plan_bottom(zone, world_seed)), 1.5).merge(_around(grid, Vector2i(12, 14), 1.5)).grow(-0.01)
+			var stem: Rect2 = _around(grid, Vector2i(10, _plan_bottom(zone, world_seed)), 1.5).merge(_around(grid, Vector2i(12, ZoneDepth.UP_CELL.y), 1.5)).grow(-0.01)
 			var bounds := Rect2(TunnelRock.at_in(grid, Vector2i(0, 0)).x - 1.5, TunnelRock.at_in(grid, Vector2i(0, 0)).z - 1.5, grid[0].length() * 3.0, grid.size() * 3.0)
 			for block: Rect2 in blocks:
 				if not bounds.encloses(block):
@@ -417,7 +418,8 @@ func test_trails_around_the_footprints_reach_the_hatch_the_sign_and_the_bottom_r
 		for zone: String in ZONES:
 			var grid: PackedStringArray = _grid(zone, world_seed)
 			var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, 0, {}, grid, world_seed)
-			var tree: Dictionary = ZoneTrails.tree_from(grid, ZoneDepth.START_CELL, blocks)
+			var data: Dictionary = ZoneTrails.layout_of(zone, 0, world_seed, 1)
+			var tree: Dictionary = ZoneTrails.tree_of(zone, 0, data, grid, world_seed)
 			var bottom: int = _plan_bottom(zone, world_seed)
 			var wanted: Array[Vector2i] = [ZoneDepth.hub_hatch_cell_for(zone, world_seed), _sign(zone, world_seed), Vector2i(11, bottom), Vector2i(11, bottom + 1)]
 			for cell: Vector2i in wanted:
@@ -426,8 +428,58 @@ func test_trails_around_the_footprints_reach_the_hatch_the_sign_and_the_bottom_r
 			# Every floor cell of the bottom row can walk to the stem, so no pocket is cut off from the way out.
 			for x: int in grid[bottom].length():
 				var cell := Vector2i(x, bottom)
-				if grid[bottom][x] != "." or blocks.any(func(block: Rect2) -> bool: return block.intersects(_around(grid, cell, 1.4))):
+				if grid[bottom][x] != "." or blocks.any(func(block: Rect2) -> bool: return block.intersects(_around(grid, cell, 0.8))):
 					continue
 				if not tree.has(cell):
 					return "%s seed %d: bottom-row cell (%d, %d) is cut off from the stem." % [zone, world_seed, x, bottom]
 	return ""
+
+
+# --- Slice 308: the rover's spawn at the way down ----------------------------------------------
+
+## Where the rover comes out of the hub (ZoneDepth.hatch_exit_transform): one cell south of the hatch.
+const SPAWN_CLEAR_M: float = 1.2  # [PLACEHOLDER] a rover's half-width
+
+
+func test_the_rover_spawn_is_clear_of_props_posts_and_walls_in_every_plan() -> String:
+	var problem: String = ""
+	var done: Dictionary = {}
+	for world_seed: int in range(SEEDS):
+		for zone: String in ZONES:
+			var variant: int = ZoneDepth.hub_variant(zone, world_seed)
+			if done.has([zone, variant]):
+				continue
+			done[[zone, variant]] = true
+			var grid: PackedStringArray = _grid(zone, world_seed)
+			var hatch: Vector2i = ZoneDepth.hub_hatch_cell_for(zone, world_seed)
+			var spawn: Vector3 = TunnelRock.at_in(grid, hatch + Vector2i(0, 1))
+			var zone_name: String = "%s plan %d" % [zone, variant]
+			var around := Rect2(spawn.x - SPAWN_CLEAR_M, spawn.z - SPAWN_CLEAR_M, SPAWN_CLEAR_M * 2.0, SPAWN_CLEAR_M * 2.0)
+			for cell: Vector2i in _cells_under(grid, around):
+				if grid[cell.y][cell.x] != ".":
+					problem += "%s: the spawn %s is against rock at %s. " % [zone_name, spawn, cell]
+					break
+			if zone != PolarDepth.ZONE:
+				# The hatch's two posts stand on floor, not in the wall beside the way down.
+				for fixture: Rect2 in _fixtures(zone, grid, world_seed).slice(-2):
+					for cell: Vector2i in _cells_under(grid, fixture):
+						if grid[cell.y][cell.x] != "." and not problem.contains(zone_name + ": a post"):
+							problem += "%s: a post %s stands in rock at %s. " % [zone_name, fixture, cell]
+			for fixture: Rect2 in _fixtures(zone, grid, world_seed).slice(2):
+				# The first two are the hatch and the spawn's own cell; the rest must be clear.
+				if fixture.intersects(around) and not problem.contains(zone_name + ": a"):
+					problem += "%s: a fixture %s is on the spawn %s." % [zone_name, fixture, spawn]
+			for block: Rect2 in ZoneTrails.decor_footprints(zone, 0, {}, grid, world_seed):
+				if block.intersects(around) and not problem.contains(zone_name + ": a"):
+					problem += "%s: a block %s is on the spawn %s." % [zone_name, block, spawn]
+			for prop: Dictionary in ZoneScatter.zone_props(zone, 0, world_seed, 1):
+				var at: Vector3 = ZoneScatter.world_position(prop)
+				if absf(at.x - spawn.x) < SPAWN_CLEAR_M and absf(at.z - spawn.z) < SPAWN_CLEAR_M and not problem.contains(zone_name + ": a"):
+					problem += "%s: scatter prop %s is on the spawn %s." % [zone_name, prop.get("kind", "?"), spawn]
+			if zone == VallesDepth.ZONE:
+				for spot: Array in VallesHub.talus_spots(VallesDepth.plan_for(world_seed)):
+					var t: Vector3 = spot[0]
+					var half: float = float(spot[1]) * 0.5
+					if absf(t.x - spawn.x) < half + SPAWN_CLEAR_M and absf(t.z - spawn.z) < 2.4 + SPAWN_CLEAR_M and problem.is_empty():
+						problem += "%s: talus at %s is on the spawn %s." % [zone_name, t, spawn]
+	return problem

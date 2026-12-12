@@ -37,6 +37,12 @@ const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0),
 		Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)]
 
 
+## Two routes that run side by side (they share a trunk but were pulled straight by different
+## goals) keep one line of dashes: nearer than this, a later dash is dropped. A route's own dashes
+## are only held MIN_GAP_M apart, so a bent route keeps its dashes [PLACEHOLDER].
+const SHARED_GAP_M: float = 2.2
+
+
 static func _is_belt_deck(moon: String) -> bool:
 	return moon == BeltHub.BELT or moon == Shuttle.OUTER_MOONS
 
@@ -281,7 +287,7 @@ static func markers(found: Dictionary, moon: String, world_seed: int) -> Array[D
 		scatter.append(ZoneScatter.world_position(prop, ZoneScatter.MOON_GRID_SIZE))
 	var none: Array[Vector3] = []
 	var dashes: Array[Dictionary] = ZoneTrail.plan(routes(found, moon).values(),
-			ZoneDepth.stream(world_seed, moon, 0, 0), none, ZoneTrail.CLEAR_M, scatter)
+			ZoneDepth.stream(world_seed, moon, 0, 0), none, ZoneTrail.CLEAR_M, scatter, SHARED_GAP_M)
 	var places: Array = found.get("places", [])
 	return dashes.filter(func(dash: Dictionary) -> bool:
 		var box: Rect2 = dash_rect(dash)
