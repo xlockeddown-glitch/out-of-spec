@@ -9,7 +9,7 @@ extends RefCounted
 
 ## One cell's side, m [PLACEHOLDER].
 const CELL_M: float = 2.0
-const WALL_H_M: float = 2.6
+const WALL_H_M: float = 1.5
 const WALL: String = "#"
 const FLOOR: String = "."
 const LEDGE: String = "v"

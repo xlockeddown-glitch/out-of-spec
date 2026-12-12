@@ -13,8 +13,8 @@ const REACH_M: float = 2.6
 const TOAST_SECONDS: float = 3.0
 ## Seconds of running that earn one point of Stamina XP [PLACEHOLDER].
 const STAMINA_XP_EVERY_S: float = 10.0
-const FLOOR_COLOR := Color(0.30, 0.26, 0.22)
-const WALL_COLOR := Color(0.20, 0.17, 0.15)
+const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
+const WALL_COLOR := Color(0.36, 0.28, 0.24)
 const DOOR_COLOR := Color(0.55, 0.40, 0.16)
 const LEVER_COLOR := Color(0.80, 0.30, 0.20)
 const CACHE_COLOR := Color(0.25, 0.60, 0.70)
@@ -298,7 +298,7 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.50, 0.46)
 	# The dark hazard takes the ambient light away [PLACEHOLDER].
-	env.ambient_light_energy = 0.12 if area.has_hazard("dark") else 0.8
+	env.ambient_light_energy = 0.35 if area.has_hazard("dark") else 0.8
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
@@ -407,7 +407,7 @@ func _build_walker() -> void:
 	_torch.name = "Torch"
 	_torch.position = Vector3(0.0, 1.8, 0.0)
 	_torch.omni_range = state.light_reach_m()
-	_torch.light_energy = 1.6
+	_torch.light_energy = 3.0
 	walker.add_child(_torch)
 	camera.target = walker
 	camera.current = true
