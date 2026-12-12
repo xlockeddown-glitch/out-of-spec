@@ -70,7 +70,7 @@ static func sites(moon: String) -> Dictionary:
 ## What the built hub `root` stands on its deck: { "blocks": Array[Rect2], "circles": Array[Vector3]
 ## (x, z, radius), "flats": Array[Dictionary] { "rect", "radius" (0 for a box), "top" }, "places":
 ## Array[Rect2] (each site's block and the BODY_M ring round it, whose props are not read) }.
-static func survey(root: Node3D, moon: String) -> Dictionary:
+static func survey(root: Node3D, moon: String, world_seed: int = GameState.world_seed) -> Dictionary:
 	var blocks: Array[Rect2] = []
 	var circles: Array[Vector3] = []
 	var flats: Array[Dictionary] = []
@@ -81,7 +81,7 @@ static func survey(root: Node3D, moon: String) -> Dictionary:
 		var stand := Rect2(Vector2(at.x, at.z) - size * 0.5, size)
 		blocks.append(stand)
 		places.append(stand.grow(BODY_M))
-	circles.append_array(craters(moon))
+	circles.append_array(craters(moon, world_seed))
 	var stack: Array = []
 	for child: Node in root.get_children():
 		stack.append([child, Transform3D.IDENTITY])
@@ -125,12 +125,9 @@ static func _round_radius(mesh: Mesh, to_root: Transform3D) -> float:
 
 
 ## The crater pits the moon hubs draw: (x, z, radius). Walked round, rim and all.
-static func craters(moon: String) -> Array[Vector3]:
-	match moon:
-		Shuttle.PHOBOS:
-			return PhobosHub.CRATERS
-		Shuttle.DEIMOS:
-			return DeimosHub.DEIMOS_CRATERS
+static func craters(moon: String, world_seed: int = GameState.world_seed) -> Array[Vector3]:
+	if moon == Shuttle.PHOBOS or moon == Shuttle.DEIMOS:
+		return MoonPlans.craters(moon, world_seed)
 	return []
 
 
@@ -305,7 +302,7 @@ static func dash_rect(dash: Dictionary) -> Rect2:
 static func add(root: Node3D, moon: String, world_seed: int) -> MultiMeshInstance3D:
 	if not moon in MOONS:
 		return null
-	var found: Dictionary = survey(root, moon)
+	var found: Dictionary = survey(root, moon, world_seed)
 	var flats: Array = found["flats"]
 	return ZoneTrail.build(root, markers(found, moon, world_seed),
 			func(at: Vector2) -> float: return height_at(flats, at))

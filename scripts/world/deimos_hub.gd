@@ -109,12 +109,14 @@ func _build_world() -> void:
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
 	add_child(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK))
-	for i: int in DEIMOS_DUST.size():
-		var dust: Vector3 = DEIMOS_DUST[i]
+	var drifts: Array[Vector3] = MoonPlans.dust(GameState.world_seed)
+	for i: int in drifts.size():
+		var dust: Vector3 = drifts[i]
 		var top: float = DUST_BASE_M + DUST_STEP_M * float(i)
 		add_child(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14))
-	for i: int in DEIMOS_CRATERS.size():
-		MoonLook.add_crater(self, Vector3(DEIMOS_CRATERS[i].x, 0.0, DEIMOS_CRATERS[i].y), DEIMOS_CRATERS[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
+	var pits: Array[Vector3] = MoonPlans.craters(DEIMOS, GameState.world_seed)
+	for i: int in pits.size():
+		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
 	# A hex lander pad where the shuttle sits, with amber markings and approach beacons.
 	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true)

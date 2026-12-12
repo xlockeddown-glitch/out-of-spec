@@ -252,8 +252,9 @@ func _build_world() -> void:
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
 	add_child(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.PHOBOS_DECK))
-	for i: int in CRATERS.size():
-		MoonLook.add_crater(self, Vector3(CRATERS[i].x, 0.0, CRATERS[i].y), CRATERS[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
+	var pits: Array[Vector3] = MoonPlans.craters(MOON, GameState.world_seed)
+	for i: int in pits.size():
+		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
 	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), false)

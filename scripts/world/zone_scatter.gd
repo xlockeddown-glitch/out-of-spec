@@ -483,6 +483,10 @@ static func _add_moon_rect(into: Array[Vector2i], min_xz: Vector2, max_xz: Vecto
 ## the cells a rover comes out at beside them), the finds, rockfalls, vents, pools, seals,
 ## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
 ## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
+## The scatter keeps this far from a moon deck's crater centre (slice 306: the pits are MoonPlans').
+const MOON_CRATER_CLEAR_M: Dictionary[String, float] = { "phobos": 4.5, "deimos": 4.2 }  # [PLACEHOLDER]
+
+
 static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary, world_seed: int, day: int) -> Dictionary[Vector2i, bool]:
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
 		var moon_fixtures: Array[Vector2i] = [moon_cell_of(PhobosHub.ARRIVE_AT)]
@@ -495,8 +499,8 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			moon_fixtures.append(moon_cell_of(PhobosHub.SPOTS["Hatch"] + PhobosHub.HATCH_ARRIVE_OFFSET))
 			moon_fixtures.append(moon_cell_of(PhobosHub.SPOTS["Hatch"] + Vector3(1.85, 0.0, -1.5)))
 			_add_moon_rect(moon_plain, Vector2(-12.0, -19.2), Vector2(15.6, -9.0))
-			for crater: Vector3 in [Vector3(-14.0, 0.0, -16.0), Vector3(18.0, 0.0, 12.0), Vector3(-22.0, 0.0, 14.0), Vector3(6.0, 0.0, -24.0)]:
-				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.5)
+			for crater: Vector3 in MoonPlans.craters(zone_id, world_seed):
+				_add_moon_circle(moon_plain, Vector2(crater.x, crater.y), MOON_CRATER_CLEAR_M[zone_id])
 		else:
 			for spot: Vector3 in DeimosHub.DEIMOS_SPOTS.values():
 				moon_fixtures.append(moon_cell_of(spot))
@@ -506,8 +510,8 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			var camp_at: Vector3 = Camp.position(Shuttle.DEIMOS)
 			moon_fixtures.append(moon_cell_of(camp_at))
 			_add_moon_circle(moon_plain, Vector2(camp_at.x, camp_at.z), 3.8)
-			for crater: Vector3 in [Vector3(18.0, 0.0, 14.0), Vector3(-24.0, 0.0, -18.0)]:
-				_add_moon_circle(moon_plain, Vector2(crater.x, crater.z), 4.2)
+			for crater: Vector3 in MoonPlans.craters(zone_id, world_seed):
+				_add_moon_circle(moon_plain, Vector2(crater.x, crater.y), MOON_CRATER_CLEAR_M[zone_id])
 		var moon_out: Dictionary[Vector2i, bool] = with_margin(moon_fixtures, MARGIN)
 		for cell: Vector2i in moon_plain:
 			moon_out[cell] = true
