@@ -88,7 +88,7 @@ func test_seasonal_rock_keeps_shape_in_all_seasons() -> String:
 			hill._apply_season(season, drift)
 			var seen: Dictionary = {}
 			for at: Vector2i in hill._rocks:
-				if HillDressing.ROCKS[at] != HillDressing.Rock.BASALT:
+				if HillDressing.rocks()[at] != HillDressing.Rock.BASALT:
 					continue
 				var body: StaticBody3D = hill._rocks[at]
 				var slot: ModelSlot = null
@@ -120,7 +120,7 @@ func test_season_sets_and_clears_overlay() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(hill)
 	var slot: ModelSlot = null
 	for at: Vector2i in hill._rocks:
-		if HillDressing.ROCKS[at] == HillDressing.Rock.BASALT:
+		if HillDressing.rocks()[at] == HillDressing.Rock.BASALT:
 			slot = hill._rocks[at].get_child(1) as ModelSlot
 			break
 	var mesh: MeshInstance3D = slot.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D

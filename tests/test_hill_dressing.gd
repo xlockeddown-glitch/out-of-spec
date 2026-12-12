@@ -5,7 +5,7 @@ const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
 ## Retaken in slices 205 and 206: plants on the branch roads are dropped after the draw.
-const HASH: int = 389440746
+const HASH: int = 846095798
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -28,7 +28,7 @@ func test_plants_stand_on_the_hills_only() -> String:
 				return "The plant at %s is over the land's edge." % at
 			if Terrain.height(corner, _none) < placed.at.y:
 				return "The plant at %s floats." % at
-			for rock: Vector2i in HillDressing.ROCKS:
+			for rock: Vector2i in HillDressing.rocks():
 				var gap: Vector2 = (corner - Vector2(rock)).abs() - HillDressing.rock_half_m(rock)
 				if maxf(gap.x, gap.y) < 0.0:
 					return "The plant at %s is in a rock." % at
@@ -54,7 +54,7 @@ func test_the_same_plants_on_every_pc() -> String:
 
 
 func test_rocks_stand_clear_on_high_ground() -> String:
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var at := Vector2(rock)
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		if Terrain.height(at, _none) < HillDressing.ROCK_MIN_HEIGHT_M:
@@ -64,7 +64,7 @@ func test_rocks_stand_clear_on_high_ground() -> String:
 			if Terrain.is_level(corner):
 				return "The rock at %s is too near level ground." % rock
 		var touches: bool = false
-		for other: Vector2i in HillDressing.ROCKS:
+		for other: Vector2i in HillDressing.rocks():
 			var gap: Vector2 = Vector2(rock - other).abs() - half - HillDressing.rock_half_m(other)
 			if other != rock and maxf(gap.x, gap.y) < -0.001:
 				return "The rocks at %s and %s overlap." % [rock, other]
@@ -84,7 +84,7 @@ func test_rocks_stand_clear_on_high_ground() -> String:
 ## The 2 m rule is relaxed: a terrace row stands out at the plateau's edge.
 func test_a_terrace_row_reaches_the_plateau_edge_and_every_rock_is_on_the_map() -> String:
 	var at_edge: Array[Vector2i] = []
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		# The rocks stand on the old land, as the plateau edge is the old edge.
 		var spare := Vector2(Terrain.OLD_HALF_M - absf(rock.x) - half.x, Terrain.OLD_HALF_M - absf(rock.y) - half.y)
@@ -118,8 +118,8 @@ func test_rocks_hide_the_relay_from_no_level_ground() -> String:
 	var dish: Vector3 = relay.position + relay.uplink_point.position
 	scene.free()
 	var boxes: Array[AABB] = []
-	for rock: Vector2i in HillDressing.ROCKS:
-		var size: Vector3 = HillDressing.ROCK_SIZE_M[HillDressing.ROCKS[rock]]
+	for rock: Vector2i in HillDressing.rocks():
+		var size: Vector3 = HillDressing.ROCK_SIZE_M[HillDressing.rocks()[rock]]
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		boxes.append(AABB(Vector3(rock.x - half.x, Terrain.height(Vector2(rock), _none) - 1.0, rock.y - half.y), Vector3(half.x * 2.0, size.y + 1.0, half.y * 2.0)))
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
@@ -133,10 +133,10 @@ func test_rocks_hide_the_relay_from_no_level_ground() -> String:
 
 ## The camera looks along (-1, -1, -1), so a rock hides what is behind it.
 func test_rocks_hide_no_level_ground_from_the_camera() -> String:
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		var top_m: float = HillDressing.lowest_under(Vector2(rock), half, _none)
-		top_m += HillDressing.ROCK_SIZE_M[HillDressing.ROCKS[rock]].y
+		top_m += HillDressing.ROCK_SIZE_M[HillDressing.rocks()[rock]].y
 		for corner: Vector2 in _footprint(Vector2(rock), half):
 			if Terrain.is_level(corner - Vector2.ONE * top_m):
 				return "The rock at %s hides level ground." % rock
@@ -144,7 +144,7 @@ func test_rocks_hide_no_level_ground_from_the_camera() -> String:
 
 
 func test_nothing_under_or_beside_a_rock_is_dug() -> String:
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		var dug: Dictionary[Vector2i, int] = {}
 		for corner: Vector2 in _footprint(Vector2(rock), half + Vector2.ONE * 0.4):
@@ -161,7 +161,7 @@ func test_nothing_under_or_beside_a_rock_is_dug() -> String:
 		if HillDressing.lowest_under(Vector2(rock), half, dug) != HillDressing.lowest_under(Vector2(rock), half, _none):
 			return "Digging moves the rock at %s." % rock
 	# A save from before the rocks may have dug there.
-	var under: Vector2i = Terrain.cell_at(Vector2(HillDressing.ROCKS.keys()[0] as Vector2i))
+	var under: Vector2i = Terrain.cell_at(Vector2(HillDressing.rocks().keys()[0] as Vector2i))
 	var older: Dictionary[Vector2i, int] = {under: 1}
 	return Terrain.dug_problem(older)
 
@@ -218,7 +218,7 @@ func test_rocks_block_rovers_and_the_uplink_as_boulders_do() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
 	var problem: String = ""
 	var bodies: Array[Node] = dressing.find_children("*", "CollisionObject3D", true, false)
-	if bodies.size() != HillDressing.ROCKS.size():
+	if bodies.size() != HillDressing.rocks().size():
 		problem = "Each rock, and no plant, must have collision."
 	for body: StaticBody3D in bodies:
 		# The world's and the uplink's.
@@ -239,7 +239,7 @@ func test_rocks_block_rovers_and_the_uplink_as_boulders_do() -> String:
 
 
 func test_a_rover_saved_where_a_rock_stands_comes_back_beside_it() -> String:
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock)
 		var starts: Array[Vector2] = []
 		starts.assign(_footprint(Vector2(rock), half))
@@ -251,7 +251,7 @@ func test_a_rover_saved_where_a_rock_stands_comes_back_beside_it() -> String:
 			var gap: Vector2 = (away - Vector2(rock)).abs() - half
 			if maxf(gap.x, gap.y) < ROVER_M / 2.0:
 				return "At %s a rover comes back inside the rock at %s." % [at, rock]
-			for other: Vector2i in HillDressing.ROCKS:
+			for other: Vector2i in HillDressing.rocks():
 				gap = (away - Vector2(other)).abs() - HillDressing.rock_half_m(other)
 				if away != at and gap.max(Vector2.ZERO).length() < HillDressing.ROVER_CLEAR_M - 0.02:
 					return "At %s a rover comes back against the rock at %s." % [at, other]
@@ -268,7 +268,7 @@ func test_a_rover_saved_where_a_rock_stands_comes_back_beside_it() -> String:
 	var rover := RoverController.new()
 	rover.ground = ground
 	tree.root.add_child(rover)
-	var first: Vector2i = HillDressing.ROCKS.keys()[0]
+	var first: Vector2i = HillDressing.rocks().keys()[0]
 	rover.global_position = Vector3(first.x, Terrain.height(Vector2(first), _none), first.y)
 	rover._put_back_on_land()
 	var landed := Vector2(rover.global_position.x, rover.global_position.z)
@@ -319,24 +319,31 @@ func test_the_arch_is_drawn_larger_and_its_box_matches() -> String:
 	return ""
 
 
-## Slice 303 (after 300 and 302): no seed's ring may touch any surface road. A rock's footprint is
-## its box, turned as it is drawn; touching means inside the road's strip (BiomeData.ROAD_HALF_M).
+## Slice 303 (after 300 and 302), made faster and exact in slice 304: no seed's ring may touch any
+## surface road. A rock's footprint is its box, turned as it is drawn; touching means inside the
+## road's strip (BiomeData.ROAD_HALF_M). Road samples are filed by 8 m square, so a rock looks
+## only at the squares near it.
 func test_no_ring_rock_touches_any_road_in_400_seeds() -> String:
 	var lines: Array = []
 	for line: Array in BiomeData.road_lines():
 		lines.append(line)
-	if lines.size() != HillDressing._road_lines().size():
-		return "HillDressing reads %d road lines, BiomeData has %d" % [HillDressing._road_lines().size(), lines.size()]
-	var samples: Array[Vector2] = []
-	for line: Array in lines:
-		for i: int in range(line.size() - 1):
-			var a: Vector2 = line[i]
-			var b: Vector2 = line[i + 1]
+	var mine: Array = HillDressing._road_lines()
+	if lines.size() != mine.size():
+		return "HillDressing reads %d road lines, BiomeData has %d" % [mine.size(), lines.size()]
+	var square: float = 8.0
+	var buckets: Dictionary[Vector2i, Array] = {}
+	for n: int in lines.size():
+		var theirs: Array = lines[n]
+		for i: int in range(theirs.size() - 1):
+			var a: Vector2 = theirs[i]
+			var b: Vector2 = theirs[i + 1]
 			var steps: int = int(ceilf(a.distance_to(b) / 0.25))
 			for k: int in range(steps + 1):
-				samples.append(a.lerp(b, float(k) / maxf(steps, 1)))
+				var spot: Vector2 = a.lerp(b, float(k) / maxf(steps, 1))
+				buckets.get_or_add(Vector2i((spot / square).floor()), []).append(spot)
 	var problem: String = ""
 	var empty_seeds: int = 0
+	var reach: float = 4.0 + BiomeData.ROAD_HALF_M
 	for world_seed: int in range(400):
 		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(world_seed)
 		if rocks.is_empty():
@@ -345,15 +352,127 @@ func test_no_ring_rock_touches_any_road_in_400_seeds() -> String:
 			var size: Vector3 = HillDressing.ROCK_SIZE_M[rocks[base]]
 			var turns: int = HillDressing.ROCK_TURNS.get(base, HillDressing.spin(base, world_seed))
 			var half := Vector2(size.z, size.x) / 2.0 if turns % 2 == 1 else Vector2(size.x, size.z) / 2.0
-			for spot: Vector2 in samples:
-				var off: Vector2 = (spot - Vector2(base)).abs() - half
-				if maxf(off.x, 0.0) ** 2 + maxf(off.y, 0.0) ** 2 < BiomeData.ROAD_HALF_M * BiomeData.ROAD_HALF_M:
-					problem = "Seed %d: rock %d at %s touches a road at %s" % [world_seed, rocks[base], base, spot]
-					break
+			var first := Vector2i(((Vector2(base) - Vector2.ONE * reach) / square).floor())
+			var last := Vector2i(((Vector2(base) + Vector2.ONE * reach) / square).floor())
+			for bx: int in range(first.x, last.x + 1):
+				for bz: int in range(first.y, last.y + 1):
+					for spot: Vector2 in buckets.get(Vector2i(bx, bz), []):
+						var off: Vector2 = (spot - Vector2(base)).abs() - half
+						if maxf(off.x, 0.0) ** 2 + maxf(off.y, 0.0) ** 2 < BiomeData.ROAD_HALF_M * BiomeData.ROAD_HALF_M:
+							problem = "Seed %d: rock %d at %s touches a road at %s" % [world_seed, rocks[base], base, spot]
 			if problem != "":
 				return problem
 	if empty_seeds > 0:
 		return "%d seeds have no ring rocks" % empty_seeds
+	return ""
+
+
+## Slice 304: the fallback layout (seed 0) keeps off the roads as every other seed does, with the
+## spin it always had (the build index), moved with its rock.
+func test_seed_zero_keeps_off_the_roads_and_keeps_its_spins() -> String:
+	var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(0)
+	if rocks.size() != HillDressing.ROCKS.size():
+		return "Seed 0 lost or gained rocks."
+	var index: int = 0
+	var moved: int = 0
+	for base: Vector2i in HillDressing.ROCKS:
+		var kind: HillDressing.Rock = HillDressing.ROCKS[base]
+		var at: Vector2i = base
+		if not rocks.has(base):
+			moved += 1
+			var found: bool = false
+			for other: Vector2i in rocks:
+				if not HillDressing.ROCKS.has(other) and Vector2(other).distance_to(Vector2(base)) <= 6.0 and rocks[other] == kind:
+					at = other
+					found = true
+			if not found:
+				return "The rock at %s is gone from seed 0." % base
+		if HillDressing.SHIFTS.has(base) and not HillDressing._off_roads(at, kind):
+			return "Seed 0: the rock at %s is too near a road." % at
+		if not HillDressing.ROCK_TURNS.has(base) and not HillDressing.ROCK_QUARTER_TURNS.has(kind):
+			if HillDressing.spin(at, 0) != index:
+				return "Seed 0: the rock from %s turns %d, not %d." % [base, HillDressing.spin(at, 0), index]
+		index += 1
+	return "" if moved >= 1 else "Seed 0 moved no rock off the road at (3, 65)."
+
+
+func test_the_ring_caches_are_read_only_and_reload_clears_them() -> String:
+	if not HillDressing.rocks(7).is_read_only():
+		return "rocks() hands out a cache anyone may edit."
+	if not HillDressing._road_lines().is_read_only():
+		return "The road lines are a cache anyone may edit."
+	for line: Array in HillDressing._road_lines():
+		if not line.is_read_only():
+			return "A road line is a cache anyone may edit."
+	if HillDressing._layouts.size() < 2:
+		return "Several layouts were not cached."
+	BiomeData.reload()
+	HillDressing.rocks(7)
+	if HillDressing._layouts.size() != 1:
+		return "BiomeData.reload() left %d layouts behind." % (HillDressing._layouts.size() - 1)
+	return ""
+
+
+func test_a_rebuild_frees_only_the_rocks_and_plants_it_made() -> String:
+	var kept: int = GameState.world_seed
+	GameState.world_seed = 11
+	var tree: SceneTree = Engine.get_main_loop()
+	var dressing := HillDressing.new()
+	tree.root.add_child(dressing)
+	var other := Node3D.new()
+	dressing.add_child(other)
+	var old: Array[Node] = []
+	for body: StaticBody3D in dressing._rocks.values():
+		old.append(body)
+	GameState.world_seed = 222
+	dressing._rebuild_on_seed()
+	var problem: String = ""
+	if not is_instance_valid(other) or other.get_parent() != dressing:
+		problem = "A rebuild freed a child it did not make."
+	elif old.any(func(node: Node) -> bool: return is_instance_valid(node) and not node.is_queued_for_deletion()):
+		problem = "A rebuild left old rocks standing."
+	elif dressing._rocks.keys().size() != HillDressing.rocks(222).size() or dressing._rocks.keys().any(func(at: Vector2i) -> bool: return not HillDressing.rocks(222).has(at)):
+		problem = "The rebuilt rocks are not seed 222's."
+	elif dressing.get_child_count() != 1 + dressing._rocks.size() + dressing._plant_nodes.size():
+		problem = "Children are %d, not the one extra, the rocks and the drawings." % dressing.get_child_count()
+	dressing.free()
+	GameState.world_seed = kept
+	return problem
+
+
+func test_landing_dressing_plants_follow_the_seed() -> String:
+	var kept: int = GameState.world_seed
+	GameState.world_seed = 11
+	var first: Array[HillDressing.Placed] = LandingDressing.plants()
+	GameState.world_seed = 222
+	var second: Array[HillDressing.Placed] = LandingDressing.plants()
+	var fresh: Array[HillDressing.Placed] = HillDressing.plants()
+	GameState.world_seed = kept
+	LandingDressing.reset()
+	if first == second:
+		return "Landing's plants did not change with the seed."
+	if second.size() != fresh.size():
+		return "Landing's plants are %d, the seed's are %d." % [second.size(), fresh.size()]
+	for i: int in fresh.size():
+		if second[i].at != fresh[i].at:
+			return "Landing's plant %d is a stale one." % i
+	return ""
+
+
+## Slice 304: an old save with a world seed that now moves the ring may park the rover inside a rock.
+func test_a_saved_rover_inside_a_moved_rock_is_nudged_clear() -> String:
+	for world_seed: int in [11, 222, 3333]:
+		for rock: Vector2i in HillDressing.rocks(world_seed):
+			var pose := Transform3D(Basis.IDENTITY, Vector3(rock.x, Terrain.height(Vector2(rock), _none), rock.y))
+			var moved: Transform3D = SurfaceScatter.nudge_saved_pose(pose, world_seed, _none, _none)
+			var at := Vector2(moved.origin.x, moved.origin.z)
+			if HillDressing.clear_of_rocks(at, world_seed) != at:
+				return "Seed %d: a rover saved in the rock at %s is still in a rock." % [world_seed, rock]
+			if absf(moved.origin.y - Terrain.height(at, _none)) > 0.01:
+				return "Seed %d: the nudged rover at %s is not on the ground." % [world_seed, at]
+	var free := Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 8))
+	if SurfaceScatter.nudge_saved_pose(free, 11, _none, _none) != free:
+		return "A rover parked clear of the rocks must stay."
 	return ""
 
 
@@ -424,8 +543,12 @@ func test_the_ring_changes_with_the_seed_and_keeps_the_rules_on_every_seed() -> 
 	GameState.world_seed = before
 	if problem == "":
 		var base: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(0)
-		if base != HillDressing.ROCKS:
-			problem = "Seed 0 must keep the base ring."
+		var got: Array = base.values()
+		var want: Array = HillDressing.ROCKS.values()
+		got.sort()
+		want.sort()
+		if got != want:
+			problem = "Seed 0 must keep the base ring's rocks."
 		elif layouts.size() < 8:
 			problem = "The ring barely changes with the seed (%d layouts of 10)." % layouts.size()
 	return problem

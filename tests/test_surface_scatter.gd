@@ -92,7 +92,7 @@ func test_budget_and_farm() -> String:
 			if counts.get(biome, 0) == 0:
 				return "Seed %d left %s empty" % [seed_value, biome]
 		# Slice 302: the Basalt Ridge road and its lamps take a share of the ridge's few small
-		# props, so a sparse roll may leave it empty on a seed [PLACEHOLDER].
+		# props; slice 304 keeps one cell's prop on a seed that rolled none [PLACEHOLDER].
 		basalt_total += int(counts.get(&"basalt_ridge", 0))
 		if counts.get(&"basalt_ridge", 0) > 0:
 			basalt_seeds += 1
@@ -101,9 +101,35 @@ func test_budget_and_farm() -> String:
 		landing_total += int(counts.get(&"landing_field", 0))
 	if frost_total == 0:
 		return "No seeds put a prop on the Frost Flats"
-	if basalt_seeds < SEEDS.size() - 1 or basalt_total == 0:
+	if basalt_seeds < SEEDS.size() or basalt_total == 0:
 		return "Only %d of %d seeds put a prop on the Basalt Ridge" % [basalt_seeds, SEEDS.size()]
 	return "" if landing_total > 0 else "No seeds put a prop in the Landing Field"
+
+
+## Slice 304: the seeds that rolled no Basalt Ridge prop (about 11 %) now get one, on a free cell.
+func test_basalt_ridge_is_never_bare() -> String:
+	var anchored: int = 0
+	for world_seed: int in [3, 7, 15, 53, 55, 64, 67, 74, 84, 85, 87, 90, 0, 1, 2]:
+		var found: int = 0
+		for prop: Dictionary in _props(world_seed):
+			if prop["biome"] == &"basalt_ridge":
+				found += 1
+		if found == 0:
+			return "Seed %d left the Basalt Ridge bare." % world_seed
+		if SurfaceScatter._basalt_anchor(world_seed) != SurfaceScatter.NO_ANCHOR:
+			anchored += 1
+	return "" if anchored >= 3 else "Only %d of the seeds known to roll none were anchored." % anchored
+
+
+## Slice 304: big obstacles stay out of the grades below 3, the ground nearest the farm; intended.
+func test_big_scatter_keeps_off_the_ground_near_the_farm() -> String:
+	if BigScatter.CHANCE[0] != 0 or BigScatter.CHANCE[1] != 0 or BigScatter.CHANCE[2] != 0:
+		return "Big scatter must not roll on grades 0 to 2."
+	for world_seed: int in [11, 222]:
+		for prop: Dictionary in BigScatter.props(world_seed):
+			if SurfaceScatter.grade_for(prop["at"]) < 3:
+				return "Seed %d: a big prop stands on grade %d ground at %s." % [world_seed, SurfaceScatter.grade_for(prop["at"]), prop["at"]]
+	return ""
 
 
 func test_keep_clear() -> String:

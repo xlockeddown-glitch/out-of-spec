@@ -165,6 +165,7 @@ static func reset() -> void:
 	_delta.clear()
 	_delta_ready = false
 	_weights_by_biome.clear()
+	_anchor_ready = false
 
 
 ## Small scatter clearance, including the Lab Quarter's visual dressing.
@@ -380,9 +381,56 @@ static func _rough_ground(cell: Vector2i, max_slope: float = HillDressing.SLOPE)
 
 static func cell_props(world_seed: int, cx: int, cz: int,
 		include_lab_quarter_clearance: bool = true) -> Array[Dictionary]:
+	return _cell_props(world_seed, cx, cz, include_lab_quarter_clearance, Vector2i(cx, cz) == _basalt_anchor(world_seed))
+
+
+## Slice 304: the Basalt Ridge has few free cells and one prop kind (glass shards), so about 11 %
+## of seeds rolled none. On such a seed one cell, picked from the seed, keeps its roll-free prop
+## so the ridge is never bare. Seeds whose ridge already has a prop are untouched.
+const ANCHOR_SALT: int = 91
+const ANCHOR_BIOME: StringName = &"basalt_ridge"
+const NO_ANCHOR := Vector2i(1 << 30, 1 << 30)
+static var _anchor_seed: int = 0
+static var _anchor: Vector2i = NO_ANCHOR
+static var _anchor_ready: bool = false
+
+
+static func _basalt_anchor(world_seed: int) -> Vector2i:
+	if _anchor_ready and _anchor_seed == world_seed:
+		return _anchor
+	var centre: Vector2 = BiomeData.centre(ANCHOR_BIOME)
+	var reach: float = BiomeData.reach(ANCHOR_BIOME)
+	var first := Vector2i(_floor_div(floori(centre.x - reach), CELL_M), _floor_div(floori(centre.y - reach), CELL_M))
+	var last := Vector2i(_floor_div(ceili(centre.x + reach), CELL_M), _floor_div(ceili(centre.y + reach), CELL_M))
+	var best: Vector2i = NO_ANCHOR
+	var best_rank: int = 0x7fffffff
+	var natural: bool = false
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			if BiomeData.biome_at(Vector2(x, z) * CELL_M + Vector2.ONE * (CELL_M * 0.5)) != ANCHOR_BIOME:
+				continue
+			if not _cell_props(world_seed, x, z, true, false).is_empty():
+				natural = true
+			elif not natural:
+				var rank: int = cell_hash(world_seed, x, z, ANCHOR_SALT) & 0x7fffffff
+				if rank < best_rank and not _cell_props(world_seed, x, z, true, true).is_empty():
+					best = Vector2i(x, z)
+					best_rank = rank
+			if natural:
+				break
+		if natural:
+			break
+	_anchor = NO_ANCHOR if natural else best
+	_anchor_seed = world_seed
+	_anchor_ready = true
+	return _anchor
+
+
+static func _cell_props(world_seed: int, cx: int, cz: int,
+		include_lab_quarter_clearance: bool, forced: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var roll: int = cell_hash(world_seed, cx, cz, 0) & 255
-	if roll >= CHANCE[5]:
+	if roll >= CHANCE[5] and not forced:
 		return out
 	var corner := Vector2i(cx * CELL_M, cz * CELL_M)
 	if corner.x < -Terrain.HALF_M or corner.x >= Terrain.HALF_M or corner.y < -Terrain.HALF_M or corner.y >= Terrain.HALF_M:
@@ -397,7 +445,9 @@ static func cell_props(world_seed: int, cx: int, cz: int,
 	var middle: Vector2 = Vector2(corner) + Vector2.ONE * (CELL_M * 0.5)
 	var biome: StringName = BiomeData.biome_at(middle)
 	var grade: int = _grade_for(middle, biome)
-	if roll >= CHANCE[grade]:
+	if forced and grade == 0:
+		return out
+	if roll >= CHANCE[grade] and not forced:
 		return out
 	var weights: Dictionary = _small_weights(biome)
 	if weights.is_empty():
@@ -511,6 +561,13 @@ static func _has_visible_big_prop(cell: Vector2i, dug: Dictionary[Vector2i, int]
 ## Keep an old pose unless a visible big prop now occupies its cell.
 static func nudge_saved_pose(pose: Transform3D, world_seed: int, dug: Dictionary[Vector2i, int], pieces: Dictionary[Vector2i, int]) -> Transform3D:
 	var at := Vector2(pose.origin.x, pose.origin.z)
+	# Slice 304: an old save may have parked the rover where a ring rock now stands.
+	var out_of_rock: Vector2 = HillDressing.clear_of_rocks(at, world_seed)
+	if out_of_rock != at:
+		pose.origin.y += Terrain.height(out_of_rock, dug) - Terrain.height(at, dug)
+		pose.origin.x = out_of_rock.x
+		pose.origin.z = out_of_rock.y
+		at = out_of_rock
 	var cell: Vector2i = Terrain.cell_at(at)
 	_ensure_big_table(world_seed)
 	if not _has_visible_big_prop(cell, dug, pieces):
