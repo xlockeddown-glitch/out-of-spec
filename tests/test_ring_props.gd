@@ -82,6 +82,8 @@ func test_small_props_stay_off_the_spots_and_permanents_off_the_margin() -> Stri
 				if spot_cells.has(c):
 					return "Seed %d: small prop %s stands on the sock or a beacon at %s." % [world_seed, small["kind"], c]
 		for perm: Dictionary in EnvScatter.permanent_props(world_seed):
+			if perm["model"] == &"env_wind_sock_mast":
+				continue # The mast is what the margin is round.
 			if reserved.has(Terrain.cell_at(perm["at"])):
 				return "Seed %d: permanent prop %s stands in the sock or beacon margin." % [world_seed, perm["model"]]
 	return ""
