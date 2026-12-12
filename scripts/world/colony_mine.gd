@@ -478,7 +478,7 @@ func _go_crawl() -> void:
 
 func _prepare_crawl() -> void:
 	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(MineCrawl.ID, GameState.parked_rover_transform(GameState.TUNNEL_ROVER, _rover.global_transform))
+	WalkAreaScene.begin(MineCrawl.ID, _rover.global_transform)
 
 
 func _use_crate() -> void:

@@ -74,11 +74,29 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 		if commands.execute(GUEST_ID, action, [area.id, target]) == "":
 			return _end_with("A guest outside the area used " + target)
 	var now := Time.get_ticks_msec()
+	var spawn := area.cell_to_world(area.spawn_cell)
 	theirs.area_moved("unregistered", cache, 0.0, 0.0, now)
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("The host accepted an unknown area.")
-	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 50)
+	# Not at the mine, or entering away from the start: refused.
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("The host let a guest not at the mine hatch into the area.")
+	mine.farm.player_places[GUEST_ID] = ["colony_mine", 0]
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("The host let a guest with the rover far from the hatch in.")
+	var hatch := MineCrawl.hub_position()
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 25)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("The host let a guest enter the area at the cache.")
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now + 50)
 	host.poll()
 	if not mine.is_in_area(GUEST_ID, area.id):
 		return _end_with("The host missed a running guest entering the area.")
@@ -86,11 +104,18 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 		return _end_with("The guest looted a fresh cache through the closed door.")
 	if commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "l0"]) == "":
 		return _end_with("The guest pulled a distant lever.")
-	theirs.area_moved(area.id, lever, 0.0, 6.4, now + 100)
+	# The host counts real time between packets: a jump to the cache at once is refused.
+	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 100)
+	host.poll()
+	if mine.spot(mine.in_area[GUEST_ID].pose) != spawn:
+		return _end_with("The host took an area jump faster than the limit.")
+	mine._area_at[GUEST_ID] -= 10000
+	theirs.area_moved(area.id, lever, 0.0, 6.4, now + 150)
 	host.poll()
 	if commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "l0"]) != "":
 		return _end_with("The guest could not pull the nearby lever.")
-	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 150)
+	mine._area_at[GUEST_ID] -= 10000
+	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 200)
 	host.poll()
 	if commands.execute(GUEST_ID, &"loot_walk_cache", [area.id, "c0"]) != "":
 		return _end_with("The guest could not loot the accessible cache.")
@@ -102,7 +127,7 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 		return _end_with("The observer put the guest in the wrong place.")
 	var before: int = guest._peer.sent_modes.size()
 	for frame: int in 600:
-		theirs.area_moved(area.id, cache + Vector3.RIGHT * sin(frame * 0.01), 0.0, 1.0, now + 150 + frame * 5)
+		theirs.area_moved(area.id, cache + Vector3.RIGHT * sin(frame * 0.01), 0.0, 1.0, now + 200 + frame * 5)
 	var count: int = guest._peer.sent_modes.size() - before
 	if count != 59:
 		return _end_with("Expected 59 movement packets in three seconds, got %d." % count)
@@ -112,7 +137,7 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	mine.tick(now + 3200)
 	if not _until(func() -> bool: return not observer.is_in_area(GUEST_ID) and not mine.is_in_area(GUEST_ID)):
 		return _end_with("The exit did not propagate.")
-	theirs.area_moved(area.id, cache, 0.0, 0.0, now + 3300)
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 3300)
 	host.poll()
 	if not mine.is_in_area(GUEST_ID):
 		return _end_with("The guest could not re-enter.")
@@ -150,6 +175,11 @@ func test_farm_ground_and_distance_checks_still_hold() -> String:
 	mine._on_walked(GUEST_ID, [1.0, 0.0, 1.0, 0.0, CoopWalkers.AREA_MAX_MPS + 1.0, MineCrawl.ID], now + 400)
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("An area pose faster than the area limit must be refused.")
+	var spawn: Vector3 = WalkArea.get_area(MineCrawl.ID).cell_to_world(WalkArea.get_area(MineCrawl.ID).spawn_cell)
+	var before: Array = mine.out[GUEST_ID]
+	mine._on_walked(GUEST_ID, [spawn.x, spawn.y, spawn.z, 0.0, 1.0, MineCrawl.ID], now + 450)
+	if mine.is_in_area(GUEST_ID) or not mine.is_out(GUEST_ID) or mine.out[GUEST_ID] != before:
+		return _end_with("A farm walker's area pose far from the hatch must not clear its on-foot state.")
 	mine.out.erase(GUEST_ID)
 	mine._on_walked(GUEST_ID, [near.x, Terrain.height(near, dug), near.y, 0.0, 1.0], now + 500)
 	if mine.is_out(GUEST_ID):

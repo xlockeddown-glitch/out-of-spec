@@ -25,6 +25,9 @@ const STILL_MS: int = 1000
 ## floods the spot sends a walker (the rover's PIT_SEARCH_M).
 const BURST_M: float = 18.0
 const AREA_MAX_MPS: float = 7.0
+## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
+const AREA_SLACK_M: float = 1.0
+const AREA_ENTRY_M: float = 3.0
 const BURST_MPS: float = 5.0
 ## A guest farther than this from where the host has it goes there. Below
 ## BURST_M, so the host can always take what is left [PLACEHOLDER].
@@ -77,6 +80,8 @@ var _was_guest: bool = false
 var _heard_at: Dictionary = {}
 ## Host: player -> [meters they may still go, when that was].
 var _reach: Dictionary = {}
+## Host: player -> when their area pose was last accepted.
+var _area_at: Dictionary = {}
 
 
 func _ready() -> void:
@@ -455,6 +460,7 @@ func _on_rover_place() -> void:
 
 func forget() -> void:
 	in_area.clear()
+	_area_at.clear()
 	out.clear()
 	riding.clear()
 	_heard_at.clear()
@@ -510,9 +516,36 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	var area_id: String = pose[5]
 	if area_id == "":
 		leave_area(player_id)
-	elif WalkArea.get_area(area_id) != null and not is_riding(player_id):
-		enter_area(player_id, area_id, pose.slice(0, 5))
-		_heard_at[player_id] = now
+		return
+	var area: WalkArea = WalkArea.get_area(area_id)
+	if area == null or is_riding(player_id):
+		return
+	var at: Vector3 = spot(pose)
+	if is_in_area(player_id, area_id):
+		# Already in: no faster than the area allows from the last accepted spot.
+		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
+		var last: Vector3 = spot(in_area[player_id].pose)
+		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
+			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
+			return
+	elif not _may_enter_area(player_id, area, at):
+		_refuse(player_id, "an area entry at %s" % [at], now)
+		return
+	enter_area(player_id, area_id, pose.slice(0, 5))
+	_area_at[player_id] = now
+	_heard_at[player_id] = now
+
+
+## Host: a guest may start in an area only from the hub hatch it leads from (the host
+## has it in the zone, its rover parked at the hatch), and at the area's own start.
+func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	if area.id != MineCrawl.ID or is_out(player_id):
+		return false
+	if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
+		return false
+	if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
+		return false
+	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 
 
 ## Host: a guest says where it walks.

@@ -202,7 +202,8 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var mine := (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
 	root.add_child(mine)
-	mine._rover.global_transform = Transform3D(Basis(Vector3.UP, -1.2), Vector3(-8, 0, 1))
+	var live := Transform3D(Basis(Vector3.UP, -1.2), Vector3(-8, 0, 1))
+	mine._rover.global_transform = live
 	mine._prepare_crawl()
 	mine.free()
 	var scene := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
@@ -210,8 +211,8 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var problem: String = ""
 	var exits: Array[String] = []
 	scene.change_scene = func(path: String) -> void: exits.append(path)
-	if not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != parked:
-		problem = "begin must leave the parked pose for the scene it returns to."
+	if not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != live:
+		problem = "begin must leave the live rover pose for the scene it returns to."
 	if problem == "" and scene.area.id != MineCrawl.ID:
 		problem = "The scene must build the mine crawl."
 	if problem == "" and scene.walker.moon != MoonGravity.MARS:
@@ -228,8 +229,8 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	scene.free()
 	mine = (load(SceneSwitcher.MINE_SCENE) as PackedScene).instantiate() as ColonyMine
 	root.add_child(mine)
-	if mine._rover.global_transform != parked or GameState.rover_transforms != expected:
-		problem = "The rebuilt mine must use the full parked transform."
+	if mine._rover.global_transform != live or GameState.rover_transforms != expected:
+		problem = "The rebuilt mine must use the full live entry transform."
 	mine.free()
 	GameState.rover_zone = held_zone
 	GameState.rover_transforms = held_moves

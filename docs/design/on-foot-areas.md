@@ -25,6 +25,6 @@ area in `GameState.walk_areas` and is decided by the host through `FarmCommands`
 
 - Stamina XP: `WalkAreaScene._stamina_xp` is guarded until slice 319 adds the skill.
 - Hazard clocks are per visit, not tied to `GameState.cold_since`.
-- A guest's "I am in area X" is not announced to the host; no message was added.
+- A guest announces its area to the host in the WALK pose (protocol 117: a sixth value, the area id). The host only accepts entry from a guest it has in the mine hub with the rover at the hatch, starting at the area's start, and refuses moves faster than `CoopWalkers.AREA_MAX_MPS`.
 
 `pets_allowed` (default true) is data only for now; `allows_pets()` is false whenever the area needs a suit (air or cold hazard). Slice 327 reads it.
