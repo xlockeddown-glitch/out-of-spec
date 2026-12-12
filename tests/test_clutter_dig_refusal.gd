@@ -214,4 +214,4 @@ func test_place_stone_uses_farms_own_seed_for_boulders() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 111 else "PROTOCOL is %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 112 else "PROTOCOL is %d" % CoopSession.PROTOCOL

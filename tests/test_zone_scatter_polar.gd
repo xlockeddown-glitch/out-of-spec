@@ -21,24 +21,26 @@ func test_density() -> String:
 
 
 func test_hub_scatter_and_depth_one() -> String:
-	var grid: PackedStringArray = PolarDepth.hub_grid()
-	var cells: Array[Vector2i] = ZoneScatter.floor_cells(grid)
-	var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(ZONE, 0, {}, 0, 0)
-	var hatch: Vector2i = ZoneDepth.DESCENT_CELL
-	var drift: Vector2i = AquiferDepth.cell_in(grid, PolarDepth.hatch_position() + PolarHub.DRIFT_OFFSET)
-	var fixtures: Array[Vector2i] = [
-		hatch, hatch + Vector2i.DOWN, PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL,
-		ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL, drift,
-	]
-	if Camp.CELLS.has(ZONE):
-		fixtures.append(Camp.CELLS.get(ZONE))
-	for cell: Vector2i in ZoneScatter.with_margin(fixtures):
-		if not keep.has(cell):
-			return "Polar Caps fixture margin missing cell %s" % cell
-	for entry: Array in PolarHub.SPIRES + PolarHub.LAYERS:
-		if not keep.has(entry[0]):
-			return "Polar Caps decor missing keep-clear cell %s" % entry[0]
 	for world_seed: int in range(40):
+		var grid: PackedStringArray = PolarDepth.hub_grid_for(world_seed)
+		var cells: Array[Vector2i] = ZoneScatter.floor_cells(grid)
+		var keep: Dictionary[Vector2i, bool] = ZoneScatter.zone_keep_clear(ZONE, 0, {}, world_seed, 0)
+		var spec: Dictionary = PolarDepth.plan_for(world_seed)
+		var hatch: Vector2i = spec["hatch"]
+		var hatch_at: Vector3 = TunnelRock.at_in(grid, hatch)
+		var drift: Vector2i = AquiferDepth.cell_in(grid, hatch_at + PolarHub.DRIFT_OFFSET)
+		var fixtures: Array[Vector2i] = [
+			hatch, hatch + Vector2i.DOWN, spec["sign"], spec["centre"],
+			ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL, drift,
+		]
+		if Camp.CELLS.has(ZONE):
+			fixtures.append(Camp.CELLS.get(ZONE))
+		for cell: Vector2i in ZoneScatter.with_margin(fixtures):
+			if not keep.has(cell):
+				return "Polar Caps seed %d fixture margin missing cell %s" % [world_seed, cell]
+		for entry: Array in spec["spires"] + spec["layers"]:
+			if not keep.has(entry[0]):
+				return "Polar Caps seed %d decor missing keep-clear cell %s" % [world_seed, entry[0]]
 		var props: Array[Dictionary] = ZoneScatter.zone_props(ZONE, 0, world_seed, 0)
 		if props.is_empty() or props.size() > ZoneScatter.BUDGET:
 			return "Polar Caps hub seed %d has %d props" % [world_seed, props.size()]
@@ -88,11 +90,14 @@ func test_deep_scatter_keeps_hatches_finds_and_way_up_clear() -> String:
 	return ""
 
 
-func test_hub_decor_const_matches_polar_hub() -> String:
-	var expected: Array[Vector2i] = []
-	for entry: Array in PolarHub.SPIRES + PolarHub.LAYERS:
-		expected.append(entry[0])
-	return "" if ZoneScatter.POLAR_HUB_DECOR == expected else "POLAR_HUB_DECOR differs from PolarHub"
+func test_hub_decor_helper_matches_every_polar_plan() -> String:
+	for world_seed: int in range(40):
+		var expected: Array[Vector2i] = []
+		for entry: Array in PolarDepth.plan_for(world_seed)["spires"] + PolarDepth.plan_for(world_seed)["layers"]:
+			expected.append(entry[0])
+		if ZoneScatter.polar_hub_decor(world_seed) != expected:
+			return "polar_hub_decor differs from the plan for seed %d" % world_seed
+	return ""
 
 
 func test_both_model_kinds_scatter() -> String:
@@ -189,6 +194,6 @@ func test_model_fallback_and_reset() -> String:
 	return "" if primitive is PrimitiveMesh else "The primitive fallback is not a PrimitiveMesh"
 
 
-func test_signature_pin() -> String:
+func test_signature_pin() -> String:  # seed 7 gets the third outline (S-shape), so its hub scatter differs from the old pin
 	var signature: int = ZoneScatter.signature(ZoneScatter.zone_props(ZONE, 0, 7, 0))
-	return "" if signature == 2270011177 else "Polar Caps hub seed 7 signature was %d" % signature
+	return "" if signature == 2714143009 else "Polar Caps hub seed 7 signature was %d" % signature

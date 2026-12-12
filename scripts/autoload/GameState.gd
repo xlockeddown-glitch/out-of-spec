@@ -7075,13 +7075,13 @@ func change_depth(target_depth: int, player_id: String = "") -> String:
 		reason = deep_problem(rover_zone)
 	if reason != "":
 		return reason
-	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0))))))
-	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth)
+	var hub_hatch: Vector3 = AquiferDepth.hatch_position() if aquifer else (MineDepth.hatch_position() if mine else (IceDepth.hatch_position() if ice else (VallesDepth.hatch_position() if valles else (OlympusDepth.hatch_position() if olympus else (PolarDepth.hatch_position() if polar else ZoneDepth.descent_position(0, rover_zone))))))
+	var down_at: Vector3 = hub_hatch if rover_depth == 0 else ZoneDepth.descent_position(rover_depth, rover_zone)
 	var there: Vector3 = down_at if going_down else ZoneDepth.ascent_position()
 	reason = _rover_reach_problem(there, rover_zone)
 	if reason != "":
 		return reason
-	var pose: Transform3D = ZoneDepth.arrival_pose(target_depth, going_down, false)
+	var pose: Transform3D = ZoneDepth.arrival_pose(target_depth, going_down, false, rover_zone)
 	if (aquifer or mine or ice or valles or olympus or polar) and not going_down and target_depth == 0:
 		pose = Transform3D(Basis.IDENTITY, hub_hatch + Vector3(0.0, 0.05, TunnelRock.CELL_M))  # beside the Aquifer's or Mine's hatch
 	_move_rover_to(target_depth, pose)

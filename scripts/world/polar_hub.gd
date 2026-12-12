@@ -8,17 +8,6 @@ extends "res://scripts/basalt_tunnels.gd"
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
 
 const SIGN: String = "sign"
-## Cells of the hub's troughs the ice spires stand in, with their heights in metres
-## [PLACEHOLDER]. None is on the stem (columns 10 to 12), the sign or the core rack.
-const SPIRES: Array = [
-	[Vector2i(2, 2), 3.4], [Vector2i(20, 2), 3.0], [Vector2i(6, 5), 2.6], [Vector2i(21, 8), 3.2],
-	[Vector2i(6, 8), 2.8], [Vector2i(2, 11), 3.6], [Vector2i(19, 11), 2.4],
-]
-## Ice layers standing in the spiral, off the walk: [cell, footprint, height] [PLACEHOLDER].
-const LAYERS: Array = [
-	[Vector2i(14, 4), Vector2(2.0, 2.0), 2.2],
-	[Vector2i(12, 8), Vector2(2.6, 2.0), 1.8],
-]
 
 ## The snow drift's offset from the hatch (ZoneScatter keeps its cell clear).
 const DRIFT_OFFSET := Vector3(2.4, 0.0, 1.0)
@@ -52,11 +41,11 @@ func _build_zone() -> void:
 	if _below:
 		_depth_props.build_finds(ZoneDepth.local_layout, _taken_today())
 		if PolarDepth.has_way_down(_built_depth):
-			_depth_props.build_hatch(_built_depth)
+			_depth_props.build_hatch(_built_depth, PolarDepth.ZONE)
 		GameState.finds_changed.connect(_on_finds_changed)
 		_build_depth_decor()
 	else:
-		_depth_props.build_hatch()
+		_depth_props.build_hatch(0, PolarDepth.ZONE)
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
@@ -69,10 +58,10 @@ func _build_zone() -> void:
 func _build_hub_decor() -> void:
 	var grid: PackedStringArray = PolarDepth.hub_grid()
 	var salt: int = 0
-	for entry: Array in SPIRES:
+	for entry: Array in PolarDepth.plan()["spires"]:
 		PolarLook.add_spire(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], salt, GameState.world_seed)
 		salt += 3
-	for entry: Array in LAYERS:
+	for entry: Array in PolarDepth.plan()["layers"]:
 		PolarLook.add_ice_layers(_decor, TunnelRock.at_in(grid, entry[0]), entry[1], entry[2], salt)
 		salt += 3
 	PolarLook.add_core_rack(_decor, PolarDepth.centre_position())

@@ -99,24 +99,44 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_polar" in FarmCommands.ACTIONS:
 		return "move_rover_polar is not a farm command."
-	return "" if SessionScript.PROTOCOL == 111 else "The protocol is %d, not 111." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == 112 else "The protocol is %d, not 112." % SessionScript.PROTOCOL
 
 
 func test_the_hub_spiral_is_one_connected_floor_with_the_stem_the_sign_and_the_rack() -> String:
-	var grid: PackedStringArray = PolarDepth.hub_grid()
+	var held: int = GameState.world_seed
+	var seen: Dictionary = {}
+	var problem: String = ""
+	for world_seed: int in range(60):
+		var variant: int = ZoneDepth.hub_variant(PolarDepth.ZONE, world_seed)
+		if seen.has(variant):
+			continue
+		seen[variant] = true
+		GameState.world_seed = world_seed
+		problem = _spiral_problem(world_seed)
+		if problem != "":
+			break
+	GameState.world_seed = held
+	if problem == "" and seen.size() != ZoneDepth.HUB_PLANS:
+		return "Sixty seeds did not give all %d outlines." % ZoneDepth.HUB_PLANS
+	return problem
+
+
+func _spiral_problem(world_seed: int) -> String:
+	var grid: PackedStringArray = PolarDepth.hub_grid_for(world_seed)
+	var spec: Dictionary = PolarDepth.plan_for(world_seed)
 	var reach: Array[Vector2i] = ZoneDepth.reachable(grid, ZoneDepth.START_CELL)
 	var floor_cells: int = 0
 	for line: String in grid:
 		floor_cells += line.count(".")
 	if reach.size() != floor_cells:
-		return "Only %d of %d hub floor cells reach the start." % [reach.size(), floor_cells]
-	for cell: Vector2i in [ZoneDepth.HATCH_CELL, ZoneDepth.UP_CELL, PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL]:
+		return "Seed %d: only %d of %d hub floor cells reach the start." % [world_seed, reach.size(), floor_cells]
+	for cell: Vector2i in [ZoneDepth.UP_CELL, spec["sign"], spec["centre"], spec["hatch"], ZoneDepth.hub_hatch_cell_for(PolarDepth.ZONE, world_seed)]:
 		if not cell in reach:
-			return "The hub cell %s is not on the walkable floor." % [cell]
+			return "Seed %d: the hub cell %s is not on the walkable floor." % [world_seed, cell]
 	if not PolarDepth.near_hatch(PolarDepth.hatch_position()) or not PolarDepth.near_sign(PolarDepth.sign_position()):
-		return "The hatch or the sign is not near itself."
+		return "Seed %d: the hatch or the sign is not near itself." % world_seed
 	if PolarDepth.near_sign(PolarDepth.hatch_position()) and PolarDepth.near_hatch(PolarDepth.sign_position()):
-		return "The sign and the hatch are on top of each other."
+		return "Seed %d: the sign and the hatch are on top of each other." % world_seed
 	return ""
 
 

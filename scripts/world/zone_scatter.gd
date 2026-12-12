@@ -80,8 +80,6 @@ const FLOOR: String = "."
 const WATER: String = "w"
 ## The tunnels scene's beacon mast (it has a body) stands here at every depth and hub.
 const BEACON_CELL := Vector2i(10, 19)
-## Every hub's way down (ZoneDepth.DESCENT_CELL and each zone's HATCH_CELL).
-const HUB_HATCH_CELL := ZoneDepth.DESCENT_CELL
 ## The Lava hub's pool hollow (TunnelRock.POOL), where the Sentinel lives.
 const LAVA_POOL_CELLS: Array[Vector2i] = [
 	Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
@@ -110,11 +108,6 @@ const MINE_DEPTH_DECOR: Array[Vector2i] = [
 ]
 const ICE_HUB_DECOR: Array[Vector2i] = [
 	Vector2i(13, 17), Vector2i(9, 15), Vector2i(9, 16), Vector2i(10, 15), Vector2i(10, 16),
-]
-## PolarHub.SPIRES and PolarHub.LAYERS cells (a test keeps them equal).
-const POLAR_HUB_DECOR: Array[Vector2i] = [
-	Vector2i(2, 2), Vector2i(20, 2), Vector2i(6, 5), Vector2i(21, 8), Vector2i(6, 8), Vector2i(2, 11),
-	Vector2i(19, 11), Vector2i(14, 4), Vector2i(12, 8),
 ]
 const ICE_DEPTH_DECOR: Array[Vector2i] = [
 	Vector2i(8, 15), Vector2i(8, 16), Vector2i(14, 15), Vector2i(14, 16), Vector2i(14, 17),
@@ -450,6 +443,23 @@ static func _add_moon_circle(into: Array[Vector2i], center: Vector2, radius_m: f
 				into.append(Vector2i(x, y))
 
 
+## The world place (x, z) of the middle of a depth-grid cell.
+static func _cell_centre(cell: Vector2i) -> Vector3:
+	return Vector3((float(cell.x) - (GRID_SIZE.x - 1) * 0.5) * CELL_M, 0.0, (float(cell.y) - (GRID_SIZE.y - 1) * 0.5) * CELL_M)
+
+
+## Slice 301: the cells of the Polar hub's spires and ice layers for the outline `world_seed` gets
+## (PolarDepth.HUB_PLANS), each in its own 3 m cell.
+static func polar_hub_decor(world_seed: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var spec: Dictionary = PolarDepth.plan_for(world_seed)
+	for entry: Array in spec["spires"]:
+		out.append(entry[0])
+	for entry: Array in spec["layers"]:
+		out.append(entry[0])
+	return out
+
+
 ## The cells of the depth grid (GRID_SIZE) whose footprint a circle of `radius_m` reaches.
 static func _add_grid_circle(into: Array[Vector2i], center: Vector3, radius_m: float) -> void:
 	for y: int in GRID_SIZE.y:
@@ -505,8 +515,9 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 	var fixtures: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
 	var plain: Array[Vector2i] = []
 	if depth <= 0:
-		fixtures.append(HUB_HATCH_CELL)
-		fixtures.append(HUB_HATCH_CELL + Vector2i.DOWN)
+		var hub_hatch: Vector2i = ZoneDepth.hub_hatch_cell_for(zone_id, world_seed)
+		fixtures.append(hub_hatch)
+		fixtures.append(hub_hatch + Vector2i.DOWN)
 		if ZoneDepth.is_lift_depth(ZoneDepth.LIFT_EVERY, zone_id):
 			fixtures.append(ZoneDepth.HUB_LIFT_CELL)
 			fixtures.append(ZoneDepth.HUB_LIFT_CELL + Vector2i.DOWN)
@@ -536,28 +547,29 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == PolarDepth.ZONE:
 			# The common start cell covers the scene and farm arrival at (-1.5, 0.05, 22.5).
 			# The common hatch and its walk-up cell cover arrival from below.
-			fixtures.append(PolarDepth.SIGN_CELL)
-			fixtures.append(PolarDepth.CENTRE_CELL)
+			fixtures.append(PolarDepth.plan_for(world_seed)["sign"])
+			fixtures.append(PolarDepth.plan_for(world_seed)["centre"])
 			# Every spire (radius <= 0.8 m) and layer (<= 2.6 m wide) fits its own 3 m cell.
-			plain.append_array(POLAR_HUB_DECOR)
+			plain.append_array(polar_hub_decor(world_seed))
 			# The drift (radius 1.1 m) can reach a neighbour, so it gets a margin.
-			var drift_at: Vector3 = PolarDepth.hatch_position() + PolarHub.DRIFT_OFFSET
-			fixtures.append(AquiferDepth.cell_in(PolarDepth.hub_grid(), drift_at))
+			var drift_at: Vector3 = _cell_centre(PolarDepth.plan_for(world_seed)["hatch"]) + PolarHub.DRIFT_OFFSET
+			fixtures.append(AquiferDepth.cell_in(PolarDepth.hub_grid_for(world_seed), drift_at))
 		elif zone_id == VallesDepth.ZONE:
-			fixtures.append(VallesDepth.SIGN_CELL)
+			fixtures.append(VallesDepth.plan_for(world_seed)["sign"])
 			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
 			# rack by the sign and the post pair at the hatch.
-			for talus_x: float in [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]:
-				_add_grid_circle(plain, Vector3(talus_x, 0.0, -17.0), 2.5)
-				_add_grid_circle(plain, Vector3(talus_x + 2.5, 0.0, 2.3), 2.0)
-			var valles_sign: Vector3 = VallesDepth.sign_position()
+			var valles_plan: Dictionary = VallesDepth.plan_for(world_seed)
+			for spot: Array in VallesHub.talus_spots(valles_plan):
+				var spot_at: Vector3 = spot[0]
+				_add_grid_circle(plain, spot_at, float(spot[1]) * 0.5)
+			var valles_sign: Vector3 = _cell_centre(valles_plan["sign"])
 			_add_grid_circle(plain, Vector3(valles_sign.x + 3.0, 0.0, valles_sign.z), 1.5)
-			var valles_hatch: Vector3 = VallesDepth.hatch_position()
+			var valles_hatch: Vector3 = _cell_centre(valles_plan["hatch"])
 			_add_grid_circle(plain, Vector3(valles_hatch.x, 0.0, valles_hatch.z - 1.6), 2.5)
 		elif zone_id == OlympusDepth.ZONE:
-			fixtures.append(OlympusDepth.SIGN_CELL)
-			fixtures.append(OlympusDepth.HUB_SKYLIGHT_CELL)
-			for entry: Array in OlympusHub.BLOCKS:
+			fixtures.append(OlympusDepth.plan_for(world_seed)["sign"])
+			fixtures.append(OlympusDepth.plan_for(world_seed)["skylight"])
+			for entry: Array in OlympusDepth.plan_for(world_seed)["blocks"]:
 				var block_cell: Vector2i = entry[0]
 				var block_size: Vector3 = entry[1]
 				fixtures.append(block_cell)
@@ -612,20 +624,20 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 	var out: Dictionary[Vector2i, bool] = with_margin(fixtures, MARGIN)
 	for cell: Vector2i in plain:
 		out[cell] = true
-	out.merge(keep_ring(zone_id, depth, layout_data))
+	out.merge(keep_ring(zone_id, depth, layout_data, world_seed))
 	return out
 
 
 ## Slice 286: the cells round the lift, hatch (WAY DOWN), comms tower (beacon) and landing pad that
 ## no scatter or dressing goes on, RING_HUB cells out in a hub and RING_DEPTH in a depth. Empty for
 ## the moon hubs, which have their own fixtures.
-static func keep_ring(zone_id: String, depth: int, layout_data: Dictionary = {}) -> Dictionary[Vector2i, bool]:
+static func keep_ring(zone_id: String, depth: int, layout_data: Dictionary = {}, world_seed: Variant = null) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = {}
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
 		return out
 	var anchors: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
 	if depth <= 0:
-		anchors.append(HUB_HATCH_CELL)
+		anchors.append(ZoneDepth.hub_hatch_cell_for(zone_id, GameState.world_seed if world_seed == null else int(world_seed)))
 		if ZoneDepth.is_lift_depth(ZoneDepth.LIFT_EVERY, zone_id):
 			anchors.append(ZoneDepth.HUB_LIFT_CELL)
 		if Camp.CELLS.has(zone_id):

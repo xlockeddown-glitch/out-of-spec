@@ -28,7 +28,7 @@ var _vents: Dictionary = {}
 func build_hatch(depth: int = 0, zone: String = ZoneDepth.ZONE) -> void:
 	var hatch := Node3D.new()
 	hatch.name = "Hatch"
-	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth)
+	hatch.position = MineDepth.hatch_position() if depth == 0 and zone == MineDepth.ZONE else ZoneDepth.descent_position(depth, zone)
 	add_child(hatch)
 	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.42, 0.08), Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
 	hatch.add_child(TunnelLook.part(TunnelLook.cylinder(1.28, 0.06), Vector3(0.0, 0.07, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))

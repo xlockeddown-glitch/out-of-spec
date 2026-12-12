@@ -53,10 +53,10 @@ static func layout_of(zone: String, depth: int, world_seed: int, day: int, state
 	return ZoneDepth.layout(world_seed, zone, depth, day, bool(state.get("cleared", false)))
 
 
-static func grid_of(zone: String, depth: int, layout_data: Dictionary) -> PackedStringArray:
+static func grid_of(zone: String, depth: int, layout_data: Dictionary, world_seed: int) -> PackedStringArray:
 	if depth > 0 and not layout_data.is_empty():
 		return layout_data["grid"]
-	return ZoneDepth.grid_for(0, 0, 0, zone)
+	return ZoneDepth.grid_for(0, world_seed, 0, zone)
 
 
 ## True if `depth` of `zone` has a lift station. The far sites' scenes build none at their hubs.
@@ -67,43 +67,43 @@ static func has_lift(zone: String, depth: int) -> bool:
 
 
 ## The far sites' own places at their hubs (depth 0).
-static func site_cells(zone: String, depth: int) -> Array[Vector2i]:
+static func site_cells(zone: String, depth: int, world_seed: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if depth > 0:
 		return out
 	match zone:
 		VallesDepth.ZONE:
-			out.append(VallesDepth.SIGN_CELL)
+			out.append(VallesDepth.plan_for(world_seed)["sign"])
 		OlympusDepth.ZONE:
-			out.append_array([OlympusDepth.SIGN_CELL, OlympusDepth.HUB_SKYLIGHT_CELL])
+			var olympus: Dictionary = OlympusDepth.plan_for(world_seed)
+			out.append_array([olympus["sign"], olympus["skylight"]])
 		PolarDepth.ZONE:
-			out.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+			var polar: Dictionary = PolarDepth.plan_for(world_seed)
+			out.append_array([polar["sign"], polar["centre"]])
 	return out
 
 
 ## World footprints (x, z) of the big decor the far sites' scenes draw on floor cells, mostly with no
 ## collision: Valles' talus heaps, Olympus' hub breakdown blocks, Polar's spires, ice layers and camp.
 ## (Olympus' depth blocks are already rock in the grid.)
-static func decor_footprints(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Array[Rect2]:
+static func decor_footprints(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray, world_seed: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	match zone:
 		VallesDepth.ZONE:
 			if depth <= 0:
-				for x: float in VallesHub.TALUS_X:
-					out.append(_footprint(Vector3(x, 0.0, VallesHub.TALUS_NORTH_Z), Vector2(VallesHub.TALUS_NORTH_W + 0.8, 1.8)))
-					var south_x: float = x + VallesHub.TALUS_SOUTH_SHIFT
-					if south_x < VallesHub.STEM_X.x - 2.0 or south_x > VallesHub.STEM_X.y + 2.0:
-						out.append(_footprint(Vector3(south_x, 0.0, VallesHub.TALUS_SOUTH_Z), Vector2(VallesHub.TALUS_SOUTH_W + 0.8, 1.8)))
+				for spot: Array in VallesHub.talus_spots(VallesDepth.plan_for(world_seed)):
+					var width: float = spot[1]
+					out.append(_footprint(spot[0], Vector2(width + 0.8, 1.8)))
 		OlympusDepth.ZONE:
 			if depth <= 0:
-				for entry: Array in OlympusHub.BLOCKS:
+				for entry: Array in OlympusDepth.plan_for(world_seed)["blocks"]:
 					var size: Vector3 = entry[1]
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), Vector2(size.x, size.z)))
 		PolarDepth.ZONE:
 			if depth <= 0:
-				for entry: Array in PolarHub.SPIRES:
+				for entry: Array in PolarDepth.plan_for(world_seed)["spires"]:
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), PolarLook.SPIRE_FOOTPRINT_M))
-				for entry: Array in PolarHub.LAYERS:
+				for entry: Array in PolarDepth.plan_for(world_seed)["layers"]:
 					out.append(_footprint(TunnelRock.at_in(grid, entry[0]), entry[1]))
 				out.append(_footprint(TunnelRock.at_in(grid, Camp.CELLS[PolarDepth.ZONE]), CampProps.FOOTPRINT_M))
 			else:
@@ -127,8 +127,8 @@ static func sealed_rooms(layout_data: Dictionary) -> Array[Rect2i]:
 
 ## `grid` with every floor cell a footprint reaches the middle of, and every cell of a sealed
 ## chamber, turned to rock, for routing only.
-static func open_grid(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> PackedStringArray:
-	var blocks: Array[Rect2] = decor_footprints(zone, depth, layout_data, grid)
+static func open_grid(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray, world_seed: int) -> PackedStringArray:
+	var blocks: Array[Rect2] = decor_footprints(zone, depth, layout_data, grid, world_seed)
 	var sealed: Array[Rect2i] = sealed_rooms(layout_data)
 	if blocks.is_empty() and sealed.is_empty():
 		return grid
@@ -153,9 +153,9 @@ static func open_grid(zone: String, depth: int, layout_data: Dictionary, grid: P
 
 ## The routing tree from the way in: round the decor's cells, and never stepping through a footprint
 ## that lies between two cells' middles.
-static func tree_of(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Dictionary:
-	return tree_from(open_grid(zone, depth, layout_data, grid), entrance_cell(grid),
-			decor_footprints(zone, depth, layout_data, grid))
+static func tree_of(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray, world_seed: int) -> Dictionary:
+	return tree_from(open_grid(zone, depth, layout_data, grid, world_seed), entrance_cell(grid),
+			decor_footprints(zone, depth, layout_data, grid, world_seed))
 
 
 ## True if the straight step between two cells' middles (a dash wide) runs into a footprint.
@@ -189,16 +189,16 @@ static func entrance_cell(grid: PackedStringArray) -> Vector2i:
 
 ## Where the trail goes, in order: the lift (hub and lift depths), the way down, then the middle of
 ## each chamber. Targets that are not floor reachable from the entrance are left out.
-static func target_cells(zone: String, depth: int, grid: PackedStringArray, layout_data: Dictionary, reached: Dictionary) -> Array[Vector2i]:
+static func target_cells(zone: String, depth: int, grid: PackedStringArray, layout_data: Dictionary, reached: Dictionary, world_seed: int) -> Array[Vector2i]:
 	var wanted: Array[Vector2i] = []
 	if has_lift(zone, depth):
 		wanted.append(ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL)
 	if has_way_down(zone, depth):
-		wanted.append(ZoneDepth.hatch_cell(depth))
+		wanted.append(ZoneDepth.hatch_cell_for(depth, zone, world_seed))
 	for room: Variant in layout_data.get("rooms", []):
 		if room is Rect2i:
 			wanted.append(_room_target(room, reached))
-	wanted.append_array(site_cells(zone, depth))
+	wanted.append_array(site_cells(zone, depth, world_seed))
 	var out: Array[Vector2i] = []
 	for cell: Vector2i in wanted:
 		if reached.has(cell) and not cell in out:
@@ -260,13 +260,13 @@ static func cells_to(parents: Dictionary, to: Vector2i) -> Array[Vector2i]:
 ## The routes as world points: one per target, each from the entrance.
 static func routes(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Array:
 	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
-	return _routes(zone, depth, layout_data, grid_of(zone, depth, layout_data))
+	return _routes(zone, depth, layout_data, grid_of(zone, depth, layout_data, world_seed), world_seed)
 
 
-static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray) -> Array:
-	var parents: Dictionary = tree_of(zone, depth, layout_data, grid)
+static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: PackedStringArray, world_seed: int) -> Array:
+	var parents: Dictionary = tree_of(zone, depth, layout_data, grid, world_seed)
 	var out: Array = []
-	for target: Vector2i in target_cells(zone, depth, grid, layout_data, parents):
+	for target: Vector2i in target_cells(zone, depth, grid, layout_data, parents, world_seed):
 		var route: Array[Vector3] = []
 		for cell: Vector2i in cells_to(parents, target):
 			route.append(TunnelRock.at_in(grid, cell))
@@ -279,13 +279,13 @@ static func _routes(zone: String, depth: int, layout_data: Dictionary, grid: Pac
 ## vents, rockfalls and the hub's crate, sign, winch and pod.
 static func avoid_points(zone: String, depth: int, world_seed: int, day: int, state: Dictionary = {}) -> Array[Vector3]:
 	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
-	return _avoid_points(zone, depth, world_seed, day, layout_data, grid_of(zone, depth, layout_data))
+	return _avoid_points(zone, depth, world_seed, day, layout_data, grid_of(zone, depth, layout_data, world_seed))
 
 
 static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary, grid: PackedStringArray) -> Array[Vector3]:
 	var cells: Array[Vector2i] = [entrance_cell(grid)]
 	if has_way_down(zone, depth):
-		cells.append(ZoneDepth.hatch_cell(depth))
+		cells.append(ZoneDepth.hatch_cell_for(depth, zone, world_seed))
 	var lift_cell := Vector2i(-1, -1)
 	if has_lift(zone, depth):
 		lift_cell = ZoneDepth.HUB_LIFT_CELL if depth <= 0 else ZoneDepth.LIFT_CELL
@@ -308,11 +308,12 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 			IceDepth.ZONE:
 				cells.append_array([IceDepth.CRATE_CELL, IceDepth.SIGN_CELL, IceDepth.POD_CELL])
 			VallesDepth.ZONE:
-				cells.append(VallesDepth.SIGN_CELL)
+				cells.append(VallesDepth.plan_for(world_seed)["sign"])
 			OlympusDepth.ZONE:
-				cells.append(OlympusDepth.SIGN_CELL)
+				cells.append(OlympusDepth.plan_for(world_seed)["sign"])
 			PolarDepth.ZONE:
-				cells.append_array([PolarDepth.SIGN_CELL, PolarDepth.CENTRE_CELL])
+				var polar_plan: Dictionary = PolarDepth.plan_for(world_seed)
+				cells.append_array([polar_plan["sign"], polar_plan["centre"]])
 	elif zone == PolarDepth.ZONE:
 		cells.append(PolarHub.DEPTH_DRIFT_CELL)
 	var out: Array[Vector3] = []
@@ -322,7 +323,7 @@ static func _avoid_points(zone: String, depth: int, world_seed: int, day: int, l
 			out.append(out.back() + LiftBeacon.LIFT_OFFSET)  # slice 209's amber post
 	# The far sites' small posts beside the way down, Valles' cores and Polar's drift.
 	if depth == 0 and zone in [VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE]:
-		var hatch: Vector3 = ZoneDepth.descent_position(0)
+		var hatch: Vector3 = TunnelRock.at_in(grid, ZoneDepth.hub_hatch_cell_for(zone, world_seed))
 		if zone == PolarDepth.ZONE:
 			out.append(hatch + PolarHub.DRIFT_OFFSET)
 		else:
@@ -344,8 +345,8 @@ static func markers(zone: String, depth: int, world_seed: int, day: int, state: 
 	if not zone in ZONES:
 		return []
 	var layout_data: Dictionary = layout_of(zone, depth, world_seed, day, state)
-	var grid: PackedStringArray = grid_of(zone, depth, layout_data)
-	return ZoneTrail.plan(_routes(zone, depth, layout_data, grid), ZoneDepth.stream(world_seed, zone, depth, day),
+	var grid: PackedStringArray = grid_of(zone, depth, layout_data, world_seed)
+	return ZoneTrail.plan(_routes(zone, depth, layout_data, grid, world_seed), ZoneDepth.stream(world_seed, zone, depth, day),
 			_avoid_points(zone, depth, world_seed, day, layout_data, grid), ZoneTrail.CLEAR_M,
 			scatter_points(zone, depth, world_seed, day, layout_data))
 
