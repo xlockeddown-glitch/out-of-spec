@@ -185,12 +185,13 @@ func _load_scene(model: StringName) -> PackedScene:
 
 ## True when a dug or stone cell lies under any 1 m point of the decal's footprint.
 func _footprint_disturbed(at: Vector2, reach: float) -> bool:
-	var steps: int = int(ceilf(reach))
+	var steps: int = int(ceilf(reach / EnvScatter.FOOTPRINT_GRID_M))
 	for dz: int in range(-steps, steps + 1):
 		for dx: int in range(-steps, steps + 1):
-			if Vector2(dx, dz).length() > reach:
-				continue
-			var cell: Vector2i = Terrain.cell_at(at + Vector2(dx, dz))
+			var off := Vector2(dx, dz) * EnvScatter.FOOTPRINT_GRID_M
+			if off.length() > reach:
+				off = off.normalized() * reach # pull outer lattice points onto the rim
+			var cell: Vector2i = Terrain.cell_at(at + off)
 			if GameState.dug.get(cell, 0) > 0 or GameState.stone_pieces.has(cell):
 				return true
 	return false

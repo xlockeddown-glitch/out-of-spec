@@ -46,18 +46,21 @@ func test_decals_follow_the_season() -> String:
 		for decal: Dictionary in EnvScatter.season_decals(world_seed, 10):
 			if decal["kind"] == &"snow":
 				return "seed %d: snow in summer" % world_seed
-		for day: int in [17, 24]:
+		var seen: int = 0
+		for day: int in range(1, 29):
 			for decal: Dictionary in EnvScatter.season_decals(world_seed, day):
+				seen += 1
 				var at: Vector2 = decal["at"]
 				var reach: float = decal["rx"]
-				for dz: int in range(-2, 3):
-					for dx: int in range(-2, 3):
-						var off := Vector2(dx, dz)
-						if off.length() > reach:
-							continue
-						var cell: Vector2i = Terrain.cell_at(at + off)
-						if BiomeData.is_road_cell(cell):
-							return "seed %d day %d: a %s decal reaches a road" % [world_seed, day, decal["kind"]]
+				for i: int in 16:
+					var p: Vector2 = at + Vector2.from_angle(float(i) * TAU / 16.0) * reach
+					var cell: Vector2i = Terrain.cell_at(p)
+					if BiomeData.is_road_cell(cell):
+						return "seed %d day %d: a %s decal's rim reaches a road" % [world_seed, day, decal["kind"]]
+					if EnvScatter._blocked.has(cell):
+						return "seed %d day %d: a %s decal's rim reaches a keep-clear cell" % [world_seed, day, decal["kind"]]
+		if seen == 0:
+			return "seed %d: no decals to check" % world_seed
 	return ""
 
 

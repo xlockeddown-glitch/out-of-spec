@@ -31,7 +31,9 @@ const SALT_DECAL_ROLL: int = 226
 const SALT_DECAL_YAW: int = 227
 const SALT_DECAL_SIZE: int = 228
 ## Largest height difference across a decal's footprint. [PLACEHOLDER]
-const FOOTPRINT_STEP_M: float = 0.15
+## Spacing of the footprint sample lattice. [PLACEHOLDER]
+const FOOTPRINT_GRID_M: float = 0.5
+const FOOTPRINT_STEP_M: float = 0.08
 const SALT_DECAL_JX: int = 236
 const SALT_DECAL_JZ: int = 237
 const SALT_SAND_ROLL: int = 233
@@ -501,12 +503,12 @@ static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 ## than the centre by more than a hand's width, so a decal never hangs over a road, a keep-clear cell or a step.
 static func _footprint_ok(at: Vector2, reach: float) -> bool:
 	var centre_h: float = Terrain.height(at, {}, true)
-	var steps: int = int(ceilf(reach))
+	var steps: int = int(ceilf(reach / FOOTPRINT_GRID_M))
 	for dz: int in range(-steps, steps + 1):
 		for dx: int in range(-steps, steps + 1):
-			var off := Vector2(dx, dz)
+			var off := Vector2(dx, dz) * FOOTPRINT_GRID_M
 			if off.length() > reach:
-				continue
+				off = off.normalized() * reach # pull outer lattice points onto the rim
 			var p: Vector2 = at + off
 			if not _is_point_clear(p, Terrain.cell_at(p)) or not _is_flat(p):
 				return false
