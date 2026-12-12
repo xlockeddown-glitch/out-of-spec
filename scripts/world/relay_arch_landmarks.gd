@@ -14,7 +14,7 @@ extends Node3D
 const MAST_HINT: String = "Relay mast"
 const ARCH_HINT: String = "Arch hill"
 
-## The arch is the HillDressing rock of this kind (found in HillDressing.ROCKS).
+## The arch is the HillDressing rock of this kind (found in HillDressing.rocks()).
 const ARCH_FALLBACK_CELL := Vector2i(63, 3)
 
 const SLAB_COLOR := Color(0.55, 0.38, 0.28)
