@@ -280,7 +280,7 @@ func _build_ground_dressing() -> void:
 func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3, pits: Array[Vector3]) -> bool:
 	# A loose rock never sits in a pit or on its rim (slice 309).
 	for pit: Vector3 in pits:
-		if Vector2(at.x - pit.x, at.z - pit.y).length() < pit.z + MoonPlans.RIM_REACH_M + 0.4:
+		if Vector2(at.x - pit.x, at.z - pit.y).length() < pit.z + MoonPlans.RIM_REACH_M + 1.0:
 			return true
 	if Vector2(at.x - dock.x, at.z - dock.z).length() < 10.0:
 		return true

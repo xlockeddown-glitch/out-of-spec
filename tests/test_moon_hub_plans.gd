@@ -242,10 +242,12 @@ func test_no_regolith_drift_lies_under_a_trail_dash() -> String:
 			var hub: Node3D = (load(SCENES[zone]) as PackedScene).instantiate() as Node3D
 			(Engine.get_main_loop() as SceneTree).root.add_child(hub)
 			var dashes: Array[Dictionary] = ZoneTrailsOpen.markers(ZoneTrailsOpen.survey(hub, zone, world_seed), zone, world_seed)
+			var seen: int = 0
 			for scatter: Node in hub.find_children("RegolithScatter", "Node3D", true, false):
 				for drift: Node in scatter.get_children():
 					if not drift.name.begins_with("Drift"):
 						continue
+					seen += 1
 					var rect: Rect2 = ZoneTrailsOpen.drift_rect(drift as Node3D)
 					for dash: Dictionary in dashes:
 						if rect.intersects(ZoneTrailsOpen.dash_rect(dash)):
@@ -256,6 +258,8 @@ func test_no_regolith_drift_lies_under_a_trail_dash() -> String:
 				if err != "":
 					break
 			hub.free()
+			if err == "" and seen < 4:
+				err = "%s seed %d: only %d drifts were found to check (names collide?)." % [zone, world_seed, seen]
 			if err != "":
 				break
 		if err != "":
