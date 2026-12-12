@@ -46,7 +46,6 @@ const BLOCK_MARGIN: int = 1
 const BLOCK_TRIES: int = 8
 
 ## The hub: one huge hall (a plan's "hall"), the stem and the landing.
-
 ## Slice 301: the hall has three outlines, picked by the world seed (ZoneDepth.hub_variant), the same
 ## for host and guest. Each has its own hall, way down, notice board, skylight and breakdown blocks
 ## (cells of the hall, none on the stem's columns 10 to 12, the hatch, the board or the skylight).

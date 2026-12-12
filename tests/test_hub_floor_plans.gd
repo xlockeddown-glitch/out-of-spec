@@ -349,3 +349,85 @@ func test_trails_reach_the_sites_and_the_hatch_in_every_plan() -> String:
 				if problem.is_empty() and not site in targets:
 					problem = "%s plan %d: site %s has no trail." % [zone, variant, site]
 	return problem
+
+
+# --- Slice 305: footprints and the stem, against every plan -------------------------------------
+
+## A square of `half` metres either side of a cell's middle.
+func _around(grid: PackedStringArray, cell: Vector2i, half: float) -> Rect2:
+	var at: Vector3 = TunnelRock.at_in(grid, cell)
+	return Rect2(at.x - half, at.z - half, half * 2.0, half * 2.0)
+
+
+## The cells a footprint touches, by the grid's own cell rule (a cell is 3 m square about its middle).
+func _cells_under(grid: PackedStringArray, block: Rect2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var eps: float = 0.001
+	for y: int in grid.size():
+		for x: int in grid[y].length():
+			var at: Vector3 = TunnelRock.at_in(grid, Vector2i(x, y))
+			var cell := Rect2(at.x - TunnelRock.CELL_M * 0.5, at.z - TunnelRock.CELL_M * 0.5, TunnelRock.CELL_M, TunnelRock.CELL_M).grow(-eps)
+			if cell.intersects(block):
+				out.append(Vector2i(x, y))
+	return out
+
+
+## Fixtures a block or heap must keep clear of: the hatch and its south post, the notice board, the
+## start pad, the way up and the beacon pad (about 1.4 m either side of each cell's middle).
+func _fixtures(zone: String, grid: PackedStringArray, world_seed: int) -> Array[Rect2]:
+	var hatch: Vector2i = ZoneDepth.hub_hatch_cell_for(zone, world_seed)
+	var out: Array[Rect2] = []
+	for cell: Vector2i in [hatch, hatch + Vector2i(0, 1), _sign(zone, world_seed), ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneScatter.BEACON_CELL]:
+		out.append(_around(grid, cell, 1.4))
+	# The posts either side of the way down (VallesHub.POST_OFFSET, x mirrored).
+	var hatch_at: Vector3 = TunnelRock.at_in(grid, hatch)
+	for side: float in [-1.0, 1.0]:
+		var post: Vector3 = hatch_at + Vector3(VallesHub.POST_OFFSET.x * side, 0.0, VallesHub.POST_OFFSET.z)
+		out.append(Rect2(post.x - 0.3, post.z - 0.3, 0.6, 0.6))
+	return out
+
+
+func test_olympus_blocks_and_valles_talus_stay_on_floor_and_off_fixtures_and_stem_in_every_plan() -> String:
+	for world_seed: int in range(SEEDS):
+		for zone: String in [OlympusDepth.ZONE, VallesDepth.ZONE]:
+			var grid: PackedStringArray = _grid(zone, world_seed)
+			var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, 0, {}, grid, world_seed)
+			if blocks.is_empty():
+				return "%s seed %d: no footprints." % [zone, world_seed]
+			var fixtures: Array[Rect2] = _fixtures(zone, grid, world_seed)
+			# The stem's columns 10 to 12, from the plan's bottom row down to the landing (edges shared are fine).
+			var stem: Rect2 = _around(grid, Vector2i(10, _plan_bottom(zone, world_seed)), 1.5).merge(_around(grid, Vector2i(12, 14), 1.5)).grow(-0.01)
+			var bounds := Rect2(TunnelRock.at_in(grid, Vector2i(0, 0)).x - 1.5, TunnelRock.at_in(grid, Vector2i(0, 0)).z - 1.5, grid[0].length() * 3.0, grid.size() * 3.0)
+			for block: Rect2 in blocks:
+				if not bounds.encloses(block):
+					return "%s seed %d: footprint %s sticks out past the grid." % [zone, world_seed, block]
+				for cell: Vector2i in _cells_under(grid, block):
+					if grid[cell.y][cell.x] != ".":
+						return "%s seed %d: footprint %s overlaps the wall at %s." % [zone, world_seed, block, cell]
+				for fixture: Rect2 in fixtures:
+					if block.intersects(fixture):
+						return "%s seed %d: footprint %s overlaps the fixture %s." % [zone, world_seed, block, fixture]
+				if block.intersects(stem):
+					return "%s seed %d: footprint %s sits on the stem." % [zone, world_seed, block]
+	return ""
+
+
+func test_trails_around_the_footprints_reach_the_hatch_the_sign_and_the_bottom_row_in_every_plan() -> String:
+	for world_seed: int in range(SEEDS):
+		for zone: String in ZONES:
+			var grid: PackedStringArray = _grid(zone, world_seed)
+			var blocks: Array[Rect2] = ZoneTrails.decor_footprints(zone, 0, {}, grid, world_seed)
+			var tree: Dictionary = ZoneTrails.tree_from(grid, ZoneDepth.START_CELL, blocks)
+			var bottom: int = _plan_bottom(zone, world_seed)
+			var wanted: Array[Vector2i] = [ZoneDepth.hub_hatch_cell_for(zone, world_seed), _sign(zone, world_seed), Vector2i(11, bottom), Vector2i(11, bottom + 1)]
+			for cell: Vector2i in wanted:
+				if not tree.has(cell):
+					return "%s seed %d: no trail from the start to %s round the footprints." % [zone, world_seed, cell]
+			# Every floor cell of the bottom row can walk to the stem, so no pocket is cut off from the way out.
+			for x: int in grid[bottom].length():
+				var cell := Vector2i(x, bottom)
+				if grid[bottom][x] != "." or blocks.any(func(block: Rect2) -> bool: return block.intersects(_around(grid, cell, 1.4))):
+					continue
+				if not tree.has(cell):
+					return "%s seed %d: bottom-row cell (%d, %d) is cut off from the stem." % [zone, world_seed, x, bottom]
+	return ""

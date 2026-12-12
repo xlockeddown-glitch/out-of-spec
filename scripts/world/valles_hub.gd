@@ -11,10 +11,10 @@ const SIGN: String = "sign"
 const STEM_X: Vector2 = Vector2(-7.0, 4.0)
 ## Talus heaps: their x places, each wall foot's z and width, and the south row's x shift.
 const TALUS_X: Array[float] = [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]
-## The talus sits this far inside the north and the south wall foot (was z -17 and 2.3 on the first outline).
+## The talus sits this far inside the north and the south wall foot (the south was 0.7 until slice 305: its padded footprint poked into the wall). decor_footprints reads these same constants through talus_spots.
 const TALUS_NORTH_OFFSET: float = 1.0
 const TALUS_NORTH_W: float = 5.0
-const TALUS_SOUTH_OFFSET: float = 0.7
+const TALUS_SOUTH_OFFSET: float = 1.0
 const TALUS_SOUTH_W: float = 4.0
 const TALUS_SOUTH_SHIFT: float = 2.5
 ## The posts either side of the way down, from the hatch (x is mirrored).
