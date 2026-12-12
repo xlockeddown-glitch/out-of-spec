@@ -45,8 +45,8 @@ func _check_data(gs: GameStateScript) -> String:
 			"husbandry", "agronomy", "hydroponics", "taming", "cooking", "fishing",
 			"field_ops", "earthworks", "driving", "piloting", "prospecting", "hand_mining", "building",
 			"spelunking", "climbing", "navigation", "suit_ops", "bypass", "electrics", "scavenging", "archaeology", "stamina",
-			"mechanics", "fabrication", "trading", "relationships"] as Array[String]):
-		return "The thirty skills, in their groups' order: %s" % [gs.skill_ids()]
+			"mechanics", "fabrication", "trading", "relationships", "decorating"] as Array[String]):
+		return "The 31 skills, in their groups' order: %s" % [gs.skill_ids()]
 	for skill: Dictionary in DataManager.get_records(&"skills", "skills"):
 		if skill["scope"] != "player" or gs.is_farm_skill(skill["id"]):
 			return "Skill %s is not a player's own." % skill["id"]

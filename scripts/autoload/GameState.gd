@@ -2835,7 +2835,43 @@ func effect_floor(skill_id: String, player_id: String = "") -> float:
 
 func has_skill_unlock(unlock_id: String, player_id: String = "") -> bool:
 	var unlock: Dictionary = DataManager.get_record(SKILLS_TABLE, unlock_id, "unlocks")
-	return not unlock.is_empty() and skill_level(str(unlock["skill"]), player_id) >= int(unlock["level"])
+	if unlock.is_empty():
+		return false
+	# An unlock may name several skills (requires: { "building": 50, "decorating": 30 }): all must hold.
+	if unlock.has("requires"):
+		return skills_meet(unlock["requires"], player_id)
+	return skill_level(str(unlock["skill"]), player_id) >= int(unlock["level"])
+
+
+## True when the player has every skill of `requires` ({ skill id: level }) at
+## its level. An unknown skill never holds. Empty holds.
+func skills_meet(requires: Dictionary, player_id: String = "") -> bool:
+	for skill: Variant in requires:
+		if not str(skill) in skill_ids() or skill_level(str(skill), player_id) < int(requires[skill]):
+			return false
+	return true
+
+
+## The ten-level bands (1-10, 11-20, ... 91-99) of a skill's training table
+## (data/skills.json) that fewer than two different sources cover: Ryan's rule
+## is a new activity every 2 to 5 levels and never ten levels of the same thing.
+## A band counts the sources whose tier has begun (min_level) by its last level.
+func training_gaps(skill_id: String) -> Array[String]:
+	return training_gaps_in(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("training", []))
+
+
+## training_gaps() for any table of { min_level, xp, source } rows.
+func training_gaps_in(table: Array) -> Array[String]:
+	var gaps: Array[String] = []
+	for first: int in range(1, max_skill_level(), 10):
+		var last: int = mini(first + 9, max_skill_level())
+		var seen: Dictionary = {}
+		for tier: Dictionary in table:
+			if int(tier.get("min_level", 1)) <= last:
+				seen[str(tier.get("source", ""))] = true
+		if seen.size() < 2:
+			gaps.append("%d-%d" % [first, last])
+	return gaps
 
 
 ## Line for the skills view: "Calibration  level 2  (60 XP, 150 for level 3)".

@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 319: thirty skills in six groups, each with a description and four
+## Slice 319: 31 skills in six groups, each with a description and four
 ## milestones; Driving owns steering drift with Field Ops as its legacy skill;
 ## add_skill_xp; the shuttle, NPC, drive and building hooks; the skills view's
 ## scroll; a hello with every skill; the protocol pin. Every GameState is freed
@@ -33,7 +33,7 @@ func test_thirty_skills_each_have_a_group_a_description_and_four_milestones() ->
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
 	var ids: Array[String] = gs.skill_ids()
-	var expected := "calibration uncertainty robotics metrology_theory husbandry agronomy hydroponics taming cooking fishing field_ops earthworks driving piloting prospecting hand_mining building spelunking climbing navigation suit_ops bypass electrics scavenging archaeology stamina mechanics fabrication trading relationships".split(" ")
+	var expected := "calibration uncertainty robotics metrology_theory husbandry agronomy hydroponics taming cooking fishing field_ops earthworks driving piloting prospecting hand_mining building spelunking climbing navigation suit_ops bypass electrics scavenging archaeology stamina mechanics fabrication trading relationships decorating".split(" ")
 	if PackedStringArray(ids) != expected:
 		problems.append("Unexpected skill list: %s" % [ids])
 	if gs.skill_groups() != GROUPS:
@@ -255,8 +255,8 @@ func test_skills_view_has_thirty_cards_in_a_scroll() -> String:
 			cards.append(child as PanelContainer)
 		elif child is Label and str(child.name).begins_with("Group_"):
 			headers += 1
-	if cards.size() != 31:
-		problem = "The lab card and 30 skill cards: %d" % cards.size()
+	if cards.size() != 32:
+		problem = "The lab card and 31 skill cards (32): %d" % cards.size()
 	elif headers != 6:
 		problem = "A header per group: %d" % headers
 	elif not view._scroll is ScrollContainer or not view._scroll.is_ancestor_of(view._rows):
@@ -289,4 +289,62 @@ func test_a_hello_with_every_skill_passes() -> String:
 
 
 func test_protocol_is_bumped_for_the_new_skills() -> String:
-	return "" if CoopSession.PROTOCOL == 115 else "PROTOCOL must be 115: %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 117 else "PROTOCOL must be 117: %d" % CoopSession.PROTOCOL
+
+
+func test_every_skill_has_a_training_table_of_known_sources() -> String:
+	var problems: Array[String] = []
+	var warned: int = 0
+	for id: String in GameState.skill_ids():
+		var table: Variant = DataManager.get_record(&"skills", id, "skills").get("training")
+		if not table is Array:
+			problems.append("%s has no training table." % id)
+			continue
+		var last: int = 0
+		for tier: Variant in table:
+			var row: Dictionary = tier
+			var source: Dictionary = DataManager.get_record(&"skills", str(row.get("source", "")), "xp_sources")
+			if source.is_empty() or source.get("skill", "") != id:
+				problems.append("%s training names source '%s' that is not its own." % [id, row.get("source", "")])
+			if int(row.get("min_level", 0)) < last or int(row.get("min_level", 0)) < 1 or float(row.get("xp", 0)) <= 0.0:
+				problems.append("%s training row is out of order or has no XP." % id)
+			last = int(row.get("min_level", 0))
+		if not GameState.training_gaps(id).is_empty():
+			warned += 1
+	# Ryan's rule (a new activity every 2 to 5 levels, never ten of the same)
+	# is a warning while the skills are still coming soon.
+	if warned > 0:
+		print("  [warn] %d of %d skills have a ten-level band with fewer than two training sources." % [warned, GameState.skill_ids().size()])
+	return "\n".join(problems)
+
+
+func test_training_gaps_flag_a_band_with_one_source() -> String:
+	var two: Array = [{ "min_level": 1, "xp": 5, "source": "a" }, { "min_level": 1, "xp": 5, "source": "b" }]
+	var late: Array = [{ "min_level": 1, "xp": 5, "source": "a" }, { "min_level": 25, "xp": 9, "source": "b" }]
+	var one: Array = [{ "min_level": 1, "xp": 5, "source": "a" }]
+	if not GameState.training_gaps_in(two).is_empty():
+		return "Two sources from level 1 leave no gap."
+	if GameState.training_gaps_in(late) != (["1-10", "11-20"] as Array[String]):
+		return "A second source from level 25 leaves bands 1-10 and 11-20: %s" % [GameState.training_gaps_in(late)]
+	if GameState.training_gaps_in(one).size() != 10 or GameState.training_gaps_in([]).size() != 10:
+		return "One source or none leaves all ten bands."
+	return ""
+
+
+func test_an_unlock_can_need_two_skills() -> String:
+	var gs: GameStateScript = _state()
+	var unlocks: Dictionary = DataManager._records[&"skills"]["unlocks"]
+	unlocks["test_loft"] = { "id": "test_loft", "display_name": "Loft", "skill": "building", "level": 50, "requires": { "building": 50, "decorating": 30 } }
+	var problem: String = ""
+	gs.player_skill_xp = { ME: {} }
+	gs.give_skill_xp("building", gs.xp_for_level(50), ME)
+	if gs.has_skill_unlock("test_loft", ME):
+		problem = "Building 50 alone opened the loft."
+	gs.give_skill_xp("decorating", gs.xp_for_level(30), ME)
+	if problem == "" and not gs.has_skill_unlock("test_loft", ME):
+		problem = "Building 50 and Decorating 30 did not open it."
+	if problem == "" and gs.skills_meet({ "no_such_skill": 1 }, ME):
+		problem = "An unknown skill held."
+	unlocks.erase("test_loft")
+	_done(gs)
+	return problem
