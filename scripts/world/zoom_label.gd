@@ -9,4 +9,4 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		scale = Vector3.ONE
 	else:
-		scale = Vector3.ONE * LabelZoom.factor(global_position.distance_to(camera.global_position))
+		scale = Vector3.ONE * LabelZoom.factor_for(camera, global_position)

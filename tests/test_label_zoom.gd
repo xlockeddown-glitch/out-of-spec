@@ -54,3 +54,16 @@ func test_hub_label_factories() -> String:
 	deck.free()
 	hub.free()
 	return "" if valid else "Expected zooming tunnel and deck labels and the place_label group"
+
+
+func test_orthographic_camera_scales_by_view_size() -> String:
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var result := ""
+	for pair: Array in [[16.0, 1.0], [LabelZoom.REF_ORTHO_M, 1.0], [30.0, 1.5], [1000.0, LabelZoom.MAX_SCALE]]:
+		camera.size = pair[0]
+		if not is_equal_approx(LabelZoom.factor_for(camera, Vector3.ZERO), pair[1]):
+			result = "Wrong ortho scale at size %s" % pair[0]
+			break
+	camera.free()
+	return result
