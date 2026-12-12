@@ -24,6 +24,10 @@ const STILL_MS: int = 1000
 ## 4 m/s, for a late message [PLACEHOLDER]. At once is past the 16 m a dig that
 ## floods the spot sends a walker (the rover's PIT_SEARCH_M).
 const BURST_M: float = 18.0
+const AREA_MAX_MPS: float = 7.0
+## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
+const AREA_SLACK_M: float = 1.0
+const AREA_ENTRY_M: float = 3.0
 const BURST_MPS: float = 5.0
 ## A guest farther than this from where the host has it goes there. Below
 ## BURST_M, so the host can always take what is left [PLACEHOLDER].
@@ -52,6 +56,10 @@ const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 var out: Dictionary = {}
 ## Passenger player id -> farm rover id. Session-only: never saved.
 var riding: Dictionary = {}
+## Players on foot in an on-foot area (WalkArea, slice 320): player -> { "area": String, "pose": Array }.
+## Its own pose space: no farm ground checks, and a rover leaving the farm does not clear it.
+## WALK and WALKERS carry the area id after the five movement values.
+var in_area: Dictionary = {}
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
 ## Only tests set others.
@@ -72,6 +80,8 @@ var _was_guest: bool = false
 var _heard_at: Dictionary = {}
 ## Host: player -> [meters they may still go, when that was].
 var _reach: Dictionary = {}
+## Host: player -> when their area pose was last accepted.
+var _area_at: Dictionary = {}
 
 
 func _ready() -> void:
@@ -102,9 +112,11 @@ func _process(_delta: float) -> void:
 
 ## Five numbers: what the sender must get right, or be dropped.
 func is_shape(pose: Variant) -> bool:
-	if not pose is Array or pose.size() != 5:
+	if not pose is Array or pose.size() not in [5, 6]:
 		return false
-	for part: Variant in pose:
+	if pose.size() == 6 and (not pose[5] is String or pose[5].length() > CoopSession.MAX_TEXT):
+		return false
+	for part: Variant in pose.slice(0, 5):
 		if typeof(part) != TYPE_FLOAT:
 			return false
 	return true
@@ -114,7 +126,7 @@ func is_shape(pose: Variant) -> bool:
 func is_pose(pose: Variant) -> bool:
 	if not is_shape(pose):
 		return false
-	for part: float in pose:
+	for part: float in pose.slice(0, 5):
 		if not is_finite(part) or absf(part) > FARTHEST_M:
 			return false
 	return true
@@ -123,7 +135,7 @@ func is_pose(pose: Variant) -> bool:
 ## Host: a guest's pose that it may say, which is a pose that does not claim to
 ## go faster than it can. A pose that is not is refused, not the guest.
 func is_sane(pose: Array) -> bool:
-	return is_pose(pose) and absf(pose[4]) <= BURST_MPS
+	return pose.size() == 5 and is_pose(pose) and absf(pose[4]) <= BURST_MPS
 
 
 ## A valid farm rover id in a CREW message (non-empty short string, never the tunnel rover).
@@ -377,6 +389,9 @@ func tick(now: int) -> void:
 			continue
 		if not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS:
 			_go_in(player_id)
+	for player_id: String in in_area.keys():
+		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
+			leave_area(player_id)
 	var crew_changed: bool = false
 	for player_id: String in riding.keys():
 		if player_id != farm.local_player_id and not player_id in session.players:
@@ -390,8 +405,12 @@ func tick(now: int) -> void:
 	if crew_changed:
 		_broadcast_crew()
 	if session.is_hosting() and session.players.size() > 1:
-		if _is_due(out, now):
-			session.tell_walkers(out)
+		var poses := out.duplicate()
+		for player_id: String in in_area:
+			var entry: Dictionary = in_area[player_id]
+			poses[player_id] = entry.pose + [entry.area]
+		if _is_due(poses, now):
+			session.tell_walkers(poses)
 		if _is_crew_due(riding, now):
 			_send_crew(false)
 
@@ -409,8 +428,9 @@ func _on_rover_place() -> void:
 			var rid: String = str(riding[pid])
 			if farm.rover_is_away(rid):
 				away_riders[str(pid)] = rid
+	for player_id: String in out:
+		_heard_at.erase(player_id)
 	out.clear()
-	_heard_at.clear()
 	_reach.clear()
 	asking = false
 	_own_changed_at = -GRACE_MS
@@ -439,6 +459,8 @@ func _on_rover_place() -> void:
 
 
 func forget() -> void:
+	in_area.clear()
+	_area_at.clear()
 	out.clear()
 	riding.clear()
 	_heard_at.clear()
@@ -451,8 +473,86 @@ func forget() -> void:
 	_crew_sent_hash = 0
 
 
+## Puts a player on foot in the walk area `area_id` at `pose`.
+func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	out.erase(player_id)
+	in_area[player_id] = { "area": area_id, "pose": pose }
+
+
+func leave_area(player_id: String) -> void:
+	if in_area.erase(player_id):
+		_heard_at.erase(player_id)
+		if player_id == farm.local_player_id and _is_guest():
+			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
+
+
+func is_in_area(player_id: String, area_id: String = "") -> bool:
+	return in_area.has(player_id) and (area_id == "" or str((in_area[player_id] as Dictionary)["area"]) == area_id)
+
+
+## Player -> pose of everyone in `area_id`.
+func area_poses(area_id: String) -> Dictionary:
+	var found: Dictionary = {}
+	for player_id: Variant in in_area:
+		var entry: Dictionary = in_area[player_id]
+		if str(entry["area"]) == area_id:
+			found[player_id] = entry["pose"]
+	return found
+
+
+## This screen's walker in an area: its pose is kept for the others, and sent as any walk pose.
+func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
+	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	enter_area(farm.local_player_id, area_id, pose)
+	if _is_guest():
+		var wire_pose := pose + [area_id]
+		if _is_due(wire_pose, now):
+			session.walk(wire_pose)
+
+
+func area_walked(player_id: String, pose: Array, now: int) -> void:
+	if not is_pose(pose) or absf(pose[4]) > AREA_MAX_MPS:
+		return
+	var area_id: String = pose[5]
+	if area_id == "":
+		leave_area(player_id)
+		return
+	var area: WalkArea = WalkArea.get_area(area_id)
+	if area == null or is_riding(player_id):
+		return
+	var at: Vector3 = spot(pose)
+	if is_in_area(player_id, area_id):
+		# Already in: no faster than the area allows from the last accepted spot.
+		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
+		var last: Vector3 = spot(in_area[player_id].pose)
+		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
+			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
+			return
+	elif not _may_enter_area(player_id, area, at):
+		_refuse(player_id, "an area entry at %s" % [at], now)
+		return
+	enter_area(player_id, area_id, pose.slice(0, 5))
+	_area_at[player_id] = now
+	_heard_at[player_id] = now
+
+
+## Host: a guest may start in an area only from the hub hatch it leads from (the host
+## has it in the zone, its rover parked at the hatch), and at the area's own start.
+func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	if area.id != MineCrawl.ID or is_out(player_id):
+		return false
+	if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
+		return false
+	if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
+		return false
+	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+
+
 ## Host: a guest says where it walks.
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
+	if pose.size() == 6 and not _is_guest():
+		area_walked(player_id, pose, now)
+		return
 	if not is_out(player_id) or _is_guest():
 		return
 	_heard_at[player_id] = now
@@ -487,8 +587,18 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		return
 	var own: String = farm.local_player_id
 	var mine: Array = out.get(own, [])
-	out = poses.duplicate()
-	var told: bool = poses.has(own)
+	out = {}
+	for player_id: String in in_area.keys():
+		if player_id != own:
+			in_area.erase(player_id)
+	for player_id: String in poses:
+		var pose: Array = poses[player_id]
+		if pose.size() == 6:
+			if player_id != own and WalkArea.get_area(pose[5]) != null:
+				enter_area(player_id, pose[5], pose.slice(0, 5))
+		elif player_id != own or not is_in_area(own):
+			out[player_id] = pose
+	var told: bool = out.has(own)
 	if told != mine.is_empty():
 		# Both say the same. The host may not have taken where this walker went.
 		if told and spot(mine).distance_to(spot(poses[own])) <= SNAP_M:
@@ -519,6 +629,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	in_area.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()

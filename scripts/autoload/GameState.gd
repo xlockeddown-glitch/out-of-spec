@@ -326,6 +326,9 @@ var strays_caught: Dictionary = {}
 ## Phobos depth-1 finds taken today: { "day": int, "ids": Array of find ids } (PhobosDepth).
 ## Pruned to today on save and load; host-run, synced via phobos_finds_changed.
 var phobos_finds_taken: Dictionary = {}
+## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
+## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
+var walk_areas: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1091,7 +1094,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1379,6 +1382,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var judged_problem: String = BeltHazards.judged_problem(data.get("_debris_judged", {}), MAX_KNOWN_GUESTS + 1)
 	if judged_problem != "":
 		return judged_problem
+	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
+		return WalkAreaState.saved_problem(data["walk_areas"])
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -9047,6 +9052,46 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	phobos_finds_changed.emit()
+	return ""
+
+
+# --- On-foot areas (slice 320) -----------------------------------------------------
+
+func walk_area_state(area_id: String) -> WalkAreaState:
+	var area: WalkArea = WalkArea.get_area(area_id)
+	if area == null:
+		return null
+	return WalkAreaState.new(area, walk_areas.get(area_id, {}))
+
+
+## Host: pulls a lever of an on-foot area for good. "" or why not.
+func pull_walk_lever(area_id: String, lever_id: String) -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a lever."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var problem: String = state.pull_lever(lever_id)
+	if problem == "":
+		walk_areas[area_id] = state.to_dict()
+	return problem
+
+
+## Host: takes a cache of an on-foot area, once, paying its credits into the shared wallet. "" or why not.
+func loot_walk_cache(area_id: String, cache_id: String) -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a cache."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var cache := state.area.cache_in(cache_id)
+	if cache.is_empty() or not state.reachable(state.area.spawn_cell).has(cache.cell):
+		return "The cache is inaccessible."
+	var reward: Dictionary = state.loot(cache_id)
+	if reward.is_empty():
+		return "There is nothing left in it."
+	walk_areas[area_id] = state.to_dict()
+	add_credits(int(reward.get("credits", 0)))
 	return ""
 
 
