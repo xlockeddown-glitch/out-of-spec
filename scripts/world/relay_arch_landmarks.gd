@@ -42,7 +42,7 @@ var _arch: Node3D
 var _stone: Dictionary[Vector2i, int] = {}
 
 
-## The arch rock's cell: the first ARCH in HillDressing.ROCKS.
+## The arch rock's cell: the first ARCH in HillDressing.rocks().
 static func arch_cell() -> Vector2i:
 	for cell: Vector2i in HillDressing.rocks():
 		if HillDressing.rocks()[cell] == HillDressing.Rock.ARCH:

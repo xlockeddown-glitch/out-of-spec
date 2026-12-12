@@ -260,7 +260,9 @@ static func _layout(world_seed: int) -> Dictionary:
 static func _fits(at: Vector2i, kind: Rock, others: Dictionary[Vector2i, Rock]) -> bool:
 	var half: Vector2 = Vector2(ROCK_SIZE_M[kind].x, ROCK_SIZE_M[kind].z) / 2.0
 	for other: Vector2i in others:
-		var other_half: Vector2 = Vector2(ROCK_SIZE_M[others[other]].x, ROCK_SIZE_M[others[other]].z) / 2.0
+		var other_size: Vector3 = ROCK_SIZE_M[others[other]]
+		# A terrace piece turned a quarter swaps its sides.
+		var other_half: Vector2 = Vector2(other_size.z, other_size.x) / 2.0 if ROCK_TURNS.get(other, 0) % 2 == 1 else Vector2(other_size.x, other_size.z) / 2.0
 		var gap: Vector2 = (Vector2(at) - Vector2(other)).abs() - half - other_half
 		if maxf(gap.x, gap.y) < LAYOUT_GAP_M:
 			return false
