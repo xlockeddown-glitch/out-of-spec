@@ -124,7 +124,7 @@ static func part(mesh: Mesh, at: Vector3, material: Material, rot_deg: Vector3 =
 
 
 static func label(text: String, at: Vector3, color: Color = CRYSTAL) -> Label3D:
-	var node := Label3D.new()
+	var node := ZoomLabel.new()
 	node.text = text
 	node.position = at
 	node.pixel_size = LABEL_PIXEL_SIZE

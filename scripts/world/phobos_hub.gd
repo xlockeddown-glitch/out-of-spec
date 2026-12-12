@@ -419,7 +419,7 @@ func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String,
 
 
 func _label(text: String, at: Vector3, size: int, colour: Color) -> Label3D:
-	var label := Label3D.new()
+	var label := ZoomLabel.new()
 	label.text = text
 	label.pixel_size = 0.01
 	label.font_size = size

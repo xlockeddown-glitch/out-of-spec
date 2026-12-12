@@ -237,6 +237,11 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 				var cell := Vector2i(x, z)
 				if not fixed.has(cell) and not delta.has(cell) and not ReferenceBlock.at(world_seed, cell).is_empty():
 					delta[cell] = true
+		if world_seed != 0:
+			var rocks: Dictionary[StringName, Vector2] = FarmBoulders.layout(world_seed)
+			for id: StringName in rocks:
+				# [PLACEHOLDER] Leave a metre around the drillable footprint.
+				_mark_box(delta, rocks[id], FarmBoulders.half_size(id) + Vector2.ONE)
 		_delta = delta
 		_delta_seed = world_seed
 		_delta_ready = true

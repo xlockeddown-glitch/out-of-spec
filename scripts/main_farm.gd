@@ -148,7 +148,15 @@ func _exit_tree() -> void:
 	CoopWalkers.asking = false
 
 
+func _place_boulders() -> void:
+	for rock: Node3D in $WorldView/WorldViewport/World/Rocks.get_children():
+		var at: Vector2 = FarmBoulders.position_of(rock.name)
+		rock.position = Vector3(at.x, rock.position.y, at.y)
+
+
 func _ready() -> void:
+	GameState.world_seed_changed.connect(_place_boulders)
+	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
