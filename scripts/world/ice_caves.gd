@@ -57,7 +57,7 @@ func _build_zone() -> void:
 ## Hub dressing: icicles hung from the hall walls, frost patches on open floor outside the
 ## keep-clear ring, and a frozen probe and drill rack near the landing (visual only) [PLACEHOLDER].
 func _build_hub_decor() -> void:
-	_add_frost_and_icicles(ZoneDepth.grid_for(0, GameState.world_seed, 0, IceDepth.ZONE), {}, 2.45)
+	_add_frost_and_icicles(ZoneDepth.grid_for(0, GameState.world_seed, 0, IceDepth.ZONE), {}, IceDressing.HANG_M)
 	IceLook.add_frozen_probe(_decor, Vector3(4.6, 0.0, 19.2), -28.0)
 	IceLook.add_drill_rack(_decor, Vector3(-6.2, 0.0, 15.4), 0.0)
 
@@ -67,7 +67,7 @@ func _build_hub_decor() -> void:
 ## ice-core drill rack flat against the east landing wall (visual only, zero collision, rover
 ## path clear) [PLACEHOLDER].
 func _build_depth_decor() -> void:
-	_add_frost_and_icicles(ZoneDepth.local_layout["grid"], ZoneDepth.local_layout, 2.8)
+	_add_frost_and_icicles(ZoneDepth.local_layout["grid"], ZoneDepth.local_layout, IceDressing.HANG_M)
 	IceLook.add_frozen_probe(_decor, Vector3(-11.4, 0.0, 15.0), 35.0)
 	IceLook.add_drill_rack(_decor, Vector3(8.4, 0.0, 16.5), -90.0)
 

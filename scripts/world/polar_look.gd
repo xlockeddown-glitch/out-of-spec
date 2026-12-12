@@ -124,13 +124,19 @@ static func add_core_rack(parent: Node3D, at: Vector3) -> Node3D:
 	return rack
 
 
-## A flat drift of snow on the floor at `at`: a low, wide, pale disc. Visual only.
+## A drift of snow on the floor at `at`: three low, overlapping, uneven pale mounds (not one flat
+## disc) [PLACEHOLDER]. Visual only.
 static func add_snow_drift(parent: Node3D, at: Vector3, radius: float) -> Node3D:
 	var drift := Node3D.new()
 	drift.name = "SnowDrift"
 	drift.position = at
 	parent.add_child(drift)
-	drift.add_child(TunnelLook.part(TunnelLook.cylinder(radius, 0.12), Vector3(0.0, 0.06, 0.0), ice_mat(SNOW_WHITE, 1.0, 0.7)))
+	var mat: Material = ice_mat(SNOW_WHITE, 1.0, 0.7)
+	for part: Array in [[Vector3(0.0, 0.0, 0.0), Vector3(1.5, 0.22, 1.0), 12.0], [Vector3(0.55, 0.0, -0.4), Vector3(0.9, 0.16, 0.7), -25.0], [Vector3(-0.5, 0.0, 0.45), Vector3(0.7, 0.12, 0.55), 40.0]]:
+		var size: Vector3 = (part[1] as Vector3) * radius
+		var mound: Node3D = TunnelLook.part(TunnelLook.box(size), Vector3((part[0] as Vector3) * radius) + Vector3(0.0, size.y * 0.5, 0.0), mat)
+		mound.rotation_degrees.y = float(part[2])
+		drift.add_child(mound)
 	return drift
 
 
