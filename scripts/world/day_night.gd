@@ -99,6 +99,15 @@ func _process(_delta: float) -> void:
 	_update_season_sky()
 
 
+## The sky material is shared with the packed scene: put the scene's own colours back on exit
+## so a reload never captures a past season as the winter default.
+func _exit_tree() -> void:
+	var sky_material: ProceduralSkyMaterial = _sky_material()
+	if _has_default_sky and sky_material != null and not StormLook.storm_today():
+		sky_material.sky_top_color = _default_sky_top
+		sky_material.sky_horizon_color = _default_sky_horizon
+
+
 func _sky_material() -> ProceduralSkyMaterial:
 	if environment_node == null or environment_node.environment == null or environment_node.environment.sky == null:
 		return null

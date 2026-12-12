@@ -524,7 +524,8 @@ static func ground_season(season: StringName) -> Color:
 
 ## The season's sky colours {sky_top, sky_horizon}, or {} for winter and unknown seasons (scene default).
 static func sky_season(season: StringName) -> Dictionary:
-	return SEASON_SKY.get(season, {}).duplicate()
+	var sky: Dictionary = SEASON_SKY.get(season, {})
+	return sky.duplicate()
 
 
 ## Flat ground decals for `world_seed` and `day` (as GameClock.get_day_index gives it): {kind, at, yaw, rx, rz}.

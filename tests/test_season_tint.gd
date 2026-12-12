@@ -50,3 +50,34 @@ func test_winter_is_unchanged() -> String:
 	if not EnvScatter.sky_season(&"nonsense").is_empty():
 		return "an unknown season should keep the scene's own sky"
 	return ""
+
+
+const MIN_SKY_GAP: float = 0.08
+
+
+func _sky_gap(a: Dictionary, b: Dictionary) -> float:
+	var gap: float = 0.0
+	for key: StringName in [&"sky_top", &"sky_horizon"]:
+		var ca: Color = a[key]
+		var cb: Color = b[key]
+		gap = maxf(gap, maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b))))
+	return gap
+
+
+func test_skies_differ_by_a_visible_margin() -> String:
+	for i: int in TINTED.size():
+		for j: int in range(i + 1, TINTED.size()):
+			var gap: float = _sky_gap(EnvScatter.sky_season(TINTED[i]), EnvScatter.sky_season(TINTED[j]))
+			if gap < MIN_SKY_GAP:
+				return "%s and %s skies differ by only %.3f" % [TINTED[i], TINTED[j], gap]
+	return ""
+
+
+func test_sky_table_has_no_winter_and_hands_out_copies() -> String:
+	if EnvScatter.SEASON_SKY.has(&"winter"):
+		return "winter must keep the scene's own sky"
+	var sky: Dictionary = EnvScatter.sky_season(&"spring")
+	sky[&"sky_top"] = Color.BLACK
+	if EnvScatter.sky_season(&"spring")[&"sky_top"] == Color.BLACK:
+		return "sky_season returned the shared table"
+	return ""
