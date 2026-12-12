@@ -149,9 +149,17 @@ func _exit_tree() -> void:
 
 
 func _place_boulders() -> void:
-	for rock: Node3D in $WorldView/WorldViewport/World/Rocks.get_children():
+	var none: Dictionary[Vector2i, int] = {}
+	for child: Node in $WorldView/WorldViewport/World/Rocks.get_children():
+		var rock := child as Node3D
+		if rock == null or not FarmBoulders.ROCKS.has(rock.name):
+			continue
+		if not rock.has_meta(&"base_off"):
+			var box: Vector4 = FarmBoulders.ROCKS[rock.name]
+			rock.set_meta(&"base_off", rock.position.y - Terrain.height(Vector2(box.x, box.y), none, true))
 		var at: Vector2 = FarmBoulders.position_of(rock.name)
-		rock.position = Vector3(at.x, rock.position.y, at.y)
+		var off: float = rock.get_meta(&"base_off")
+		rock.position = Vector3(at.x, Terrain.height(at, none, true) + off, at.y)
 
 
 func _ready() -> void:

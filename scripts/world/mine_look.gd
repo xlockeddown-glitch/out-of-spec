@@ -266,7 +266,7 @@ static func add_stencil_sign(parent: Node3D, at: Vector3, title: String = "COLON
 			sign_node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.06, 0.06, 0.04)),
 					Vector3(rx, panel_y + ry, 0.075), rust_mat))
 
-	var title_lbl := ZoomLabel.new()
+	var title_lbl := Label3D.new()
 	title_lbl.name = &"StencilTitle"
 	title_lbl.text = title
 	title_lbl.position = Vector3(0.0, panel_y + 0.05, 0.09)
@@ -275,7 +275,7 @@ static func add_stencil_sign(parent: Node3D, at: Vector3, title: String = "COLON
 	title_lbl.modulate = STENCIL_CREAM
 	sign_node.add_child(title_lbl)
 
-	var sub_lbl := ZoomLabel.new()
+	var sub_lbl := Label3D.new()
 	sub_lbl.name = &"StencilSub"
 	sub_lbl.text = subtitle
 	sub_lbl.position = Vector3(0.0, panel_y - 0.16, 0.09)
