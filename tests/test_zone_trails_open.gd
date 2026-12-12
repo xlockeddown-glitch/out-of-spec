@@ -340,7 +340,7 @@ func test_moon_scenes_draw_one_trail_on_re_entry() -> String:
 
 
 func test_polar_footprints_come_from_the_builders() -> String:
-	for world_seed: int in range(60):
+	for world_seed: int in range(120):
 		var grid: PackedStringArray = ZoneTrails.grid_of(PolarDepth.ZONE, 0, {}, world_seed)
 		var blocks: Array[Rect2] = ZoneTrails.decor_footprints(PolarDepth.ZONE, 0, {}, grid, world_seed)
 		if blocks.size() < 2 or blocks[0].size != PolarLook.SPIRE_FOOTPRINT_M or blocks.back().size != CampProps.FOOTPRINT_M:
