@@ -735,8 +735,18 @@ func _draw_log() -> void:
 	_log_label.text = "\n".join(newest_first.slice(0, _log_shown))
 
 
+const DUPLICATE_LOG_MSEC: int = 1500 # [PLACEHOLDER]
+var _last_log_msec: int = -100000
+
+
 func push_log(line: String) -> void:
-	_log_lines.append(PlayerText.clean(line))
+	var clean: String = PlayerText.clean(line)
+	# The same line twice in a row within a moment (a signal firing twice) shows once.
+	var now_msec: int = Time.get_ticks_msec()
+	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:
+		return
+	_last_log_msec = now_msec
+	_log_lines.append(clean)
 	while _log_lines.size() > MAX_LOG_LINES:
 		_log_lines.remove_at(0)
 	_draw_log()
