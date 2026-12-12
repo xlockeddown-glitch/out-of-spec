@@ -477,9 +477,9 @@ static func lowest_under(at: Vector2, half_m: Vector2, dug: Dictionary[Vector2i,
 
 ## Every plant of the natural land. Drawn over the old land only (OLD_HALF_M), so
 ## every plant stays where it was; the ring outside has none for now.
-static func plants() -> Array[Placed]:
+static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = PLANT_SEED if GameState.world_seed == 0 else SurfaceScatter.cell_hash(GameState.world_seed, PLANT_SEED, 0, LAYOUT_SALT)
+	rng.seed = PLANT_SEED if world_seed == 0 else SurfaceScatter.cell_hash(world_seed, PLANT_SEED, 0, LAYOUT_SALT)
 	var found: Array[Placed] = []
 	for x: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
 		for z: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
@@ -487,7 +487,7 @@ static func plants() -> Array[Placed]:
 			var chance: float = SHRUB_CHANCE_SLOPE if _slope(at) >= SLOPE else SHRUB_CHANCE_FLAT
 			var wanted: bool = rng.randf() < chance
 			var shrub: Placed = _placed(rng, Plant.SHRUB, at, SHRUB_SCALE)
-			if wanted and _is_free(at):
+			if wanted and _is_free(at, world_seed):
 				found.append(shrub)
 	for i: int in DRIFT_TRIES:
 		var middle := Vector2(rng.randf_range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M), rng.randf_range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M))
@@ -497,7 +497,7 @@ static func plants() -> Array[Placed]:
 			var out := Vector2(rng.randf_range(-DRIFT_M, DRIFT_M), rng.randf_range(-DRIFT_M, DRIFT_M))
 			var poppy: Placed = _placed(rng, Plant.POPPY, middle + out, POPPY_SCALE)
 			var crowded: bool = drift.any(func(other: Vector2) -> bool: return other.distance_to(middle + out) < POPPY_GAP_M)
-			if high and not crowded and _is_free(middle + out):
+			if high and not crowded and _is_free(middle + out, world_seed):
 				drift.append(middle + out)
 				found.append(poppy)
 	# Filtered after the draw, so every other plant stays where it was.
@@ -532,7 +532,7 @@ static func _placed(rng: RandomNumberGenerator, plant: Plant, at: Vector2, sizes
 
 
 ## Off level ground, the land's edge and the rocks, with their margins.
-static func _is_free(at: Vector2) -> bool:
+static func _is_free(at: Vector2, world_seed: int) -> bool:
 	if maxf(absf(at.x), absf(at.y)) > Terrain.OLD_HALF_M - EDGE_MARGIN_M:
 		return false
 	# Nothing grows in the wash or its banks [ASSUMPTION].
@@ -542,7 +542,7 @@ static func _is_free(at: Vector2) -> bool:
 		for z: int in range(-1, 2):
 			if Terrain.is_level(at + Vector2(x, z) * LEVEL_MARGIN_M):
 				return false
-	return not _is_near_rock(at, ROCK_GAP_M)
+	return not _is_near_rock(at, ROCK_GAP_M, world_seed)
 
 
 static func _slope(at: Vector2) -> float:
@@ -551,16 +551,16 @@ static func _slope(at: Vector2) -> float:
 	return Vector2(rise_x, rise_z).length() / 2.0
 
 
-static func _is_near_rock(at: Vector2, within_m: float) -> bool:
-	for rock: Vector2i in rocks():
-		if _rock_gap(at, rock) < within_m:
+static func _is_near_rock(at: Vector2, within_m: float, world_seed: int = GameState.world_seed) -> bool:
+	for rock: Vector2i in rocks(world_seed):
+		if _rock_gap(at, rock, world_seed) < within_m:
 			return true
 	return false
 
 
 ## How far a point is from a rock's side along x or z, whichever is more.
-static func _rock_gap(at: Vector2, rock: Vector2i) -> float:
-	var gap: Vector2 = (at - Vector2(rock)).abs() - rock_half_m(rock)
+static func _rock_gap(at: Vector2, rock: Vector2i, world_seed: int) -> float:
+	var gap: Vector2 = (at - Vector2(rock)).abs() - rock_half_m(rock, world_seed)
 	return maxf(gap.x, gap.y)
 
 

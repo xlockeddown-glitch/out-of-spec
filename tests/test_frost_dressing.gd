@@ -1,7 +1,5 @@
 extends RefCounted
-## Frost Flats dressing (docs/design/biomes.md section 6, step 11): a few pale rocks
-## round the pad. Scene dressing only: no height changes (so the land hashes stay as
-## they are), no collision, and the ground tint is as it was.
+## Frost Flats dressing layout, clearance, scene ownership and terrain response.
 
 ## A road must show against the Frost ground by at least this, after the shader.
 const MIN_ROAD_CONTRAST: float = 0.08
@@ -42,8 +40,11 @@ func test_every_listed_rock_passes_and_lies_in_the_flats() -> String:
 			if not FrostDressing.clear(rock):
 				refused.append(rock)
 		return "%d of %d rocks passed the rules; refused: %s" % [FrostDressing.spots().size(), FrostDressing.ROCKS.size(), refused]
-	if FrostDressing.spots().size() < 5 or FrostDressing.spots().size() > 8:
-		return "The set has %d rocks, want 5 to 8" % FrostDressing.spots().size()
+	for rock: Vector4 in FrostDressing.ROCKS:
+		if not FrostDressing.clear(rock, 0):
+			return "The authored rock %s does not pass clear()" % rock
+	if FrostDressing.ROCKS.size() > 16 or FrostDressing.FEATURE_COUNT > 16:
+		return "A kind holds more than the 16 layout slots"
 	for rock: Vector4 in FrostDressing.spots():
 		var at := Vector2(rock.x, rock.y)
 		if BiomeData.biome_at(at) != &"frost_flats" or at.distance_to(BiomeData.centre(&"frost_flats")) > BiomeData.reach(&"frost_flats"):
@@ -277,3 +278,222 @@ func test_the_road_still_shows_against_the_frost_ground() -> String:
 	if worst < MIN_ROAD_CONTRAST:
 		return "The Frost road differs from its ground by only %.3f after the shader" % worst
 	return ""
+
+
+func test_seeded_layout_is_repeatable_and_preserves_the_base_rocks() -> String:
+	if FrostDressing.spots(0) != FrostDressing.ROCKS:
+		return "Seed zero changed the authored rocks"
+	var seen: Array[Dictionary] = []
+	var rocks: Array[Array] = []
+	for world_seed: int in [11, 222, 3333, 4444]:
+		var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
+		var spots: Array[Vector4] = FrostDressing.spots(world_seed)
+		if feet in seen or spots in rocks:
+			return "Seed %d repeated another layout" % world_seed
+		seen.append(feet)
+		rocks.append(spots)
+		FrostDressing.reset()
+		if feet != FrostDressing.feature_footprints(world_seed) or spots != FrostDressing.spots(world_seed):
+			return "Seed %d changed after clearing the cache" % world_seed
+	return ""
+
+
+func test_seed_sweep_keeps_all_kinds_clear() -> String:
+	var appearances: Dictionary[String, int] = {}
+	var pad: Vector2 = BiomeData.marker(&"frost_flats")
+	var approach := Rect2(Vector2(pad.x - FrostDressing.APPROACH_HALF_M, pad.y - BiomeData.PAD_HALF_M),
+		Vector2(FrostDressing.APPROACH_HALF_M * 2.0, FrostDressing.APPROACH_LENGTH_M + BiomeData.PAD_HALF_M))
+	var entrances: Array[Vector2] = []
+	for id: StringName in BiomeData.ids():
+		for zone: StringName in BiomeData.zones(id):
+			var at: Variant = BiomeData.entrance_at(id, zone)
+			if at is Vector2:
+				entrances.append(at)
+	for way: Vector3 in BigScatter.surface_ways_in():
+		entrances.append(Vector2(way.x, way.z))
+	var fixed_feet: Array[Rect2] = []
+	fixed_feet.append_array(FrostDressing.landmark_footprints().values())
+	for box: Vector4 in BiomeData.SCENE_SPOTS:
+		fixed_feet.append(LandmarkDressing.footprint(Vector2(box.x, box.y), Vector2(box.z, box.w)))
+	for signpost: Dictionary in ExitSignposts.signs():
+		fixed_feet.append(LandmarkDressing.footprint(signpost["at"], Vector2.ONE * ExitSignposts.BOARD_SIZE.x * 0.5))
+	for world_seed: int in 60:
+		var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
+		if feet.size() < 25 or feet.size() > 40:
+			return "Seed %d placed %d features, expected 25–40" % [world_seed, feet.size()]
+		var placed: Array[Rect2] = fixed_feet.duplicate()
+		var kinds: Dictionary[String, bool] = {}
+		var blockers: Dictionary = FrostDressing._blockers(world_seed)
+		for label: String in feet:
+			var foot: Rect2 = feet[label]
+			var at: Vector2 = foot.get_center()
+			var radius: float = foot.size.x * 0.5
+			kinds[label.get_slice("_", 0)] = true
+			if not FrostDressing._clear(Vector4(at.x, at.y, radius, 0.0), blockers, {}):
+				return "Seed %d did not clear %s" % [world_seed, label]
+			if approach.intersects(foot) or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + radius:
+				return "Seed %d placed %s on a road or approach" % [world_seed, label]
+			var first: Vector2i = Terrain.cell_at(foot.position)
+			var last: Vector2i = Terrain.cell_at(foot.end)
+			for x: int in range(first.x, last.x + 1):
+				for z: int in range(first.y, last.y + 1):
+					var cell := Vector2i(x, z)
+					if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+						return "Seed %d placed %s on a road, pad or sign cell" % [world_seed, label]
+			for way: Vector2 in entrances:
+				if way.distance_to(way.clamp(foot.position, foot.end)) < SurfaceScatter.ENTRANCE_CLEAR_M:
+					return "Seed %d placed %s at a hatch or entrance" % [world_seed, label]
+			for other: Rect2 in placed:
+				if foot.intersects(other):
+					return "Seed %d overlapped %s with another feature, sign or built spot" % [world_seed, label]
+			placed.append(foot)
+		for kind: String in kinds:
+			appearances[kind] = appearances.get(kind, 0) + 1
+	for kind: String in FrostDressing.KIND_NAMES:
+		if appearances.get(kind, 0) < 54:
+			return "%s appeared on fewer than 54 of 60 seeds" % kind
+	return ""
+
+
+func test_scatter_reserves_the_requested_seeds_footprints() -> String:
+	for world_seed: int in [0, 11, 222, 0, 11]:
+		if world_seed == 0:
+			FrostDressing.reset()
+		var small: Dictionary[Vector2i, bool] = SurfaceScatter.keep_clear(world_seed)
+		var big: Dictionary[Vector2i, bool] = BigScatter.keep_clear(world_seed, true)
+		for foot: Rect2 in FrostDressing.feature_footprints(world_seed).values():
+			var first: Vector2i = Terrain.cell_at(foot.position)
+			var last: Vector2i = Terrain.cell_at(foot.end)
+			for x: int in range(first.x, last.x + 1):
+				for z: int in range(first.y, last.y + 1):
+					var cell := Vector2i(x, z)
+					if not small.has(cell) or not big.has(cell) or not SurfaceScatter._is_blocked(world_seed, cell):
+						return "Seed %d omitted frost cell %s from scatter clearance" % [world_seed, cell]
+	return ""
+
+
+func test_live_seed_change_preserves_other_children_and_covers_new_features() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var dressing := FrostDressing.new()
+	tree.root.add_child(dressing)
+	var wind: Node = dressing.get_node_or_null("Wind")
+	var landmarks: Node = dressing.get_node_or_null("Landmarks")
+	var extra := Node3D.new()
+	dressing.add_child(extra)
+	var old_nodes: Array[Node] = []
+	old_nodes.append_array(dressing._rocks)
+	old_nodes.append_array(dressing._feature_nodes)
+	var saved_seed: int = GameState.world_seed
+	var saved_rng: int = GameState.rng.state
+	var saved_sensors: Dictionary = GameState.sensors_to_dict()
+	var saved_pieces: Dictionary[Vector2i, int] = GameState.stone_pieces
+	var new_rock: Vector4 = FrostDressing.spots(222)[0]
+	var ridge: Rect2 = FrostDressing.feature_footprints(222)["IceRidge_0"]
+	GameState.set_world_seed(222)
+	GameState.stone_pieces = {
+		Terrain.cell_at(Vector2(new_rock.x, new_rock.y)): 0,
+		Terrain.cell_at(ridge.get_center()): 0,
+	}
+	GameState.stone_changed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	var first := dressing.get_node_or_null("Rock_0") as MeshInstance3D
+	var new_ridge := dressing.get_node_or_null("IceRidge_0") as Node3D
+	var matches: bool = first != null and new_ridge != null and first.position.x == new_rock.x \
+		and first.position.z == new_rock.y and not first.visible and not new_ridge.visible
+	var preserved: bool = wind != null and landmarks != null and dressing.get_node_or_null("Wind") == wind \
+		and dressing.get_node_or_null("Landmarks") == landmarks and extra.get_parent() == dressing
+	var old_gone: bool = true
+	for node: Node in old_nodes:
+		if is_instance_valid(node) and node.get_parent() == dressing:
+			old_gone = false
+	var layout: FrostDressing.Layout = FrostDressing._layout(222)
+	var expected_children: int = layout.rocks.size() + layout.features.size() + 3
+	var children: int = dressing.get_child_count()
+	dressing.free()
+	GameState.stone_pieces = saved_pieces
+	GameState.set_world_seed(saved_seed)
+	GameState.rng.state = saved_rng
+	GameState.sensors_from_dict(saved_sensors)
+	if not matches or not preserved:
+		return "The seed rebuild lost children or missed the new rock or its stone cover"
+	if not old_gone or children != expected_children:
+		return "The seed rebuild left old nodes (children %d, expected %d)" % [children, expected_children]
+	return ""
+
+
+func test_host_and_guest_compute_the_same_footprints() -> String:
+	var saved_seed: int = GameState.world_seed
+	var saved_rng: int = GameState.rng.state
+	var saved_sensors: Dictionary = GameState.sensors_to_dict()
+	var problem: String = ""
+	for world_seed: int in [5, 222]:
+		_drop_input_caches()
+		GameState.set_world_seed(0)
+		var from_zero: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed).duplicate()
+		_drop_input_caches()
+		GameState.set_world_seed(world_seed)
+		var from_own: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed).duplicate()
+		if from_zero != from_own:
+			problem = "Seed %d footprints depend on the global seed at first call" % world_seed
+			break
+	GameState.set_world_seed(saved_seed)
+	GameState.rng.state = saved_rng
+	GameState.sensors_from_dict(saved_sensors)
+	_drop_input_caches()
+	return problem
+
+
+func _drop_input_caches() -> void:
+	FrostDressing.reset()
+	RoadLamps._spots.clear()
+	ExitSignposts.reset()
+
+
+func test_lamps_keep_off_the_seeded_hill_rocks() -> String:
+	for world_seed: int in [0, 7, 11, 222]:
+		for id: StringName in RoadLamps.lamp_ids():
+			for lamp: Vector2 in RoadLamps.spots(id):
+				for box: Vector4 in BiomeData.spots(world_seed):
+					if absf(lamp.x - box.x) < box.z and absf(lamp.y - box.y) < box.w:
+						return "A %s lamp at %s stands inside a seed %d rock or built spot" % [id, lamp, world_seed]
+	return ""
+
+
+func test_new_features_follow_the_digging() -> String:
+	var dressing := _dressed()
+	var checked: Dictionary[int, bool] = {}
+	for i: int in dressing._feature_nodes.size():
+		var feature: Dictionary = dressing._built.features[i]
+		var kind: int = feature["kind"]
+		if checked.has(kind):
+			continue
+		var shape: Vector4 = feature["shape"]
+		var node: Node3D = dressing._feature_nodes[i]
+		var before: float = _feature_height(node, kind)
+		var dug: Dictionary[Vector2i, int] = {}
+		var first: Vector2i = Terrain.cell_at(Vector2(shape.x, shape.y) - Vector2.ONE * (shape.z + 1.0))
+		var last: Vector2i = Terrain.cell_at(Vector2(shape.x, shape.y) + Vector2.ONE * (shape.z + 1.0))
+		for x: int in range(first.x, last.x + 1):
+			for z: int in range(first.y, last.y + 1):
+				dug[Vector2i(x, z)] = 1
+		dressing.settle(dug)
+		var after: float = _feature_height(node, kind)
+		if not after < before:
+			return "%s did not follow the digging (%s, %s)" % [feature["label"], before, after]
+		checked[kind] = true
+	for kind: int in [FrostDressing.Kind.HEAVE, FrostDressing.Kind.RIDGE, FrostDressing.Kind.POOL, FrostDressing.Kind.VENT, FrostDressing.Kind.BOULDERS]:
+		if not checked.has(kind):
+			return "Seed 0 has no %s to settle" % FrostDressing.KIND_NAMES[kind]
+	return ""
+
+
+func _feature_height(node: Node3D, kind: int) -> float:
+	if kind == FrostDressing.Kind.HEAVE or kind == FrostDressing.Kind.POOL:
+		return ((node.get_child(0) as MeshInstance3D).mesh as ArrayMesh).get_aabb().position.y
+	if kind == FrostDressing.Kind.VENT:
+		return node.position.y
+	var total: float = 0.0
+	for prop: Node3D in node.get_children():
+		total += prop.position.y
+	return total

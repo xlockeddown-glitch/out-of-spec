@@ -287,8 +287,7 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 			RelayArchLandmarks.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
-	for rock: Vector4 in FrostDressing.spots():
-		out.append(footprint(Vector2(rock.x, rock.y), Vector2.ONE * rock.z))
+	out.append_array(FrostDressing.feature_footprints(world_seed).values())
 	for vent: Vector2 in BasaltDressing.spots():
 		out.append(footprint(vent, Vector2.ONE * BasaltDressing.FOOT_RADIUS_M))
 	for id: StringName in RoadLamps.lamp_ids():

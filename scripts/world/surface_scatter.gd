@@ -50,6 +50,8 @@ static var _big_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 static var _big_footprints: Array[Array] = []
 static var _lane_table: Dictionary[Vector2i, bool] = {}
 static var _lab_quarter_clear: Dictionary[Vector2i, bool] = {}
+static var _frost_clear: Dictionary[Vector2i, bool] = {}
+static var _frost_seed: int
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _drive_clear: Dictionary[Vector2i, bool] = {}
 static var _delta: Dictionary[Vector2i, bool] = {}
@@ -160,6 +162,7 @@ static func _floor_div(value: int, divisor: int) -> int:
 
 static func reset() -> void:
 	_lab_quarter_clear.clear()
+	_frost_clear.clear()
 	_static_clear.clear()
 	_drive_clear.clear()
 	_delta.clear()
@@ -180,11 +183,22 @@ static func shared_keep_clear(world_seed: int, use_drive_limit: bool) -> Diction
 	var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving() if use_drive_limit else _fixed()
 	var blocked: Dictionary[Vector2i, bool] = fixed.duplicate()
 	blocked.merge(_seed_delta(world_seed))
+	blocked.merge(_frost_cells(world_seed))
 	return blocked
 
 
 static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
-	return _fixed().has(cell) or _seed_delta(world_seed).has(cell)
+	return _fixed().has(cell) or _seed_delta(world_seed).has(cell) or _frost_cells(world_seed).has(cell)
+
+
+## Seeded frost dressing reserves scatter space without affecting reference-block clearance.
+static func _frost_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
+	if _frost_seed != world_seed or _frost_clear.is_empty():
+		_frost_clear.clear()
+		for foot: Rect2 in FrostDressing.feature_footprints(world_seed).values():
+			_mark_box(_frost_clear, foot.get_center(), foot.size * 0.5 + Vector2.ONE)
+		_frost_seed = world_seed
+	return _frost_clear
 
 
 ## Cells the Lab Quarter's pads and antennas reserve from small scatter only (BigScatter ignores them).
@@ -210,7 +224,10 @@ static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
 static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _delta_seed != world_seed or not _delta_ready:
 		# Include blocks on ground that only packed big clutter can use.
-		var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving()
+		var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving().duplicate()
+		# Preserve reference-block clearance from the original frost rock layout.
+		for rock: Vector4 in FrostDressing.ROCKS:
+			_mark_box(fixed, Vector2(rock.x, rock.y), Vector2.ONE * (rock.z + 1.0))
 		var delta: Dictionary[Vector2i, bool] = {}
 		for cell: Vector2i in OrePocket.cells(world_seed):
 			delta[cell] = true
@@ -300,8 +317,6 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 		_mark_footprints(blocked, feet)
 	var boxes: Array[Vector4] = BiomeData.spots()
 	boxes.append_array(LandingDressing.parts().values())
-	for rock: Vector4 in FrostDressing.spots():
-		boxes.append(Vector4(rock.x, rock.y, rock.z, rock.z))
 	for box: Vector4 in boxes:
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
 	# LandingDressing.plants() is the cached HillDressing.plants() list.

@@ -549,10 +549,11 @@ static func at_in(table: Array, at: Vector2) -> StringName:
 ## Every built thing and solid rock a pad must keep off, as x, z, half-width x,
 ## half-width z. The rocks come from HillDressing.ROCKS, each as the square its
 ## longest side makes (a rock may stand any way).
-static func spots() -> Array[Vector4]:
+static func spots(world_seed: int = GameState.world_seed) -> Array[Vector4]:
 	var out: Array[Vector4] = SCENE_SPOTS.duplicate()
-	for at: Vector2i in HillDressing.rocks():
-		var size: Vector3 = HillDressing.ROCK_SIZE_M[HillDressing.rocks()[at]]
+	var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(world_seed)
+	for at: Vector2i in rocks:
+		var size: Vector3 = HillDressing.ROCK_SIZE_M[rocks[at]]
 		var half: float = maxf(size.x, size.z) * 0.5
 		out.append(Vector4(at.x, at.y, half, half))
 	return out
