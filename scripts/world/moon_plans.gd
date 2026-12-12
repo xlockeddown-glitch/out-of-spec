@@ -17,12 +17,12 @@ const TAG_MOON_PLAN: int = 710
 
 const PHOBOS_CRATERS: Array = [
 	[Vector3(-14.0, -16.0, 4.0), Vector3(18.0, 12.0, 4.0), Vector3(-22.0, 14.0, 4.0), Vector3(6.0, -24.0, 4.0)],
-	[Vector3(-26.0, -14.0, 4.0), Vector3(22.0, 16.0, 4.0), Vector3(-12.0, 22.0, 4.0), Vector3(24.0, -22.0, 4.0)],
-	[Vector3(-24.0, -22.0, 4.0), Vector3(26.0, 8.0, 4.0), Vector3(-4.0, 26.0, 4.0), Vector3(14.0, 25.0, 3.0)],
+	[Vector3(-26.0, -14.0, 4.0), Vector3(22.0, 16.0, 4.0), Vector3(-12.0, 22.0, 4.0), Vector3(20.0, -20.0, 4.0)],
+	[Vector3(-20.0, -20.0, 4.0), Vector3(26.0, 8.0, 4.0), Vector3(-4.0, 26.0, 4.0), Vector3(14.0, 25.0, 3.0)],
 ]
 const DEIMOS_CRATERS: Array = [
 	[Vector3(18.0, 14.0, 3.4), Vector3(-24.0, -18.0, 3.8)],
-	[Vector3(-22.0, 16.0, 3.6), Vector3(24.0, -20.0, 3.4)],
+	[Vector3(-22.0, 16.0, 3.6), Vector3(22.0, -18.0, 3.4)],
 	[Vector3(8.0, 24.0, 3.8), Vector3(-26.0, -14.0, 3.4)],
 ]
 const DEIMOS_DUST: Array = [
@@ -32,7 +32,7 @@ const DEIMOS_DUST: Array = [
 ]
 const BELT_CRATERS: Array = [
 	[Vector3(-18.0, -17.0, 2.6), Vector3(19.0, 18.0, 3.2), Vector3(20.0, -5.0, 2.0), Vector3(-5.0, 20.5, 2.4), Vector3(-21.0, 14.0, 1.8)],
-	[Vector3(-20.0, -14.0, 2.6), Vector3(-19.0, 18.0, 3.2), Vector3(20.0, -14.0, 2.0), Vector3(8.0, 19.5, 2.4), Vector3(20.0, 8.0, 1.8)],
+	[Vector3(-20.0, -14.0, 2.6), Vector3(-19.0, 18.0, 3.2), Vector3(20.0, -14.0, 2.0), Vector3(8.0, 19.5, 2.4), Vector3(20.0, 11.0, 1.8)],
 	[Vector3(5.0, -19.0, 2.6), Vector3(-18.0, 17.0, 2.4), Vector3(19.0, 16.0, 2.0), Vector3(-12.0, 19.5, 2.4), Vector3(20.0, -8.0, 1.8)],
 ]
 

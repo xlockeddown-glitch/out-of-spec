@@ -36,12 +36,18 @@ func _sites(zone: String) -> Dictionary:
 
 
 ## The first thing a disc (x, z, r) lands on, or "".
-func _disc_problem(zone: String, disc: Vector3, grow: float) -> String:
+func _disc_problem(zone: String, disc: Vector3, grow: float, pit: bool = true) -> String:
 	var at := Vector2(disc.x, disc.y)
 	var r: float = disc.z + grow
 	var half: float = BELT_EDGE_M if zone == BeltHub.BELT else ZoneTrailsOpen.HALF_M
 	if absf(at.x) + disc.z > half + 0.01 or absf(at.y) + disc.z > half + 0.01:
 		return "is off the deck"
+	if pit and zone != BeltHub.BELT and at.length() + disc.z > ZoneTrailsOpen.HALF_M:
+		return "is past the walk edge"
+	if zone == BeltHub.BELT:
+		for prop: Array in BeltHub.DRESS_PROPS:
+			if at.distance_to(Vector2(float(prop[1]), float(prop[2]))) < disc.z + 0.5:
+				return "covers a dressing prop"
 	var sites: Dictionary = _sites(zone)
 	for site: String in sites:
 		var spot: Vector3 = sites[site]
@@ -85,6 +91,17 @@ func test_the_outline_is_the_same_for_the_same_seed_and_other_zones_have_none() 
 	return ""
 
 
+func test_seed_picks_are_pinned() -> String:
+	# Pinned so a change to the hash or the tag is noticed (a call compared with itself never fails).
+	if MoonPlans.variant(Shuttle.PHOBOS, 0) != 0 or MoonPlans.variant(Shuttle.PHOBOS, 2) != 2 or MoonPlans.variant(Shuttle.PHOBOS, 14) != 1:
+		return "Phobos seed picks moved."
+	if MoonPlans.variant(Shuttle.DEIMOS, 0) != 1 or MoonPlans.variant(Shuttle.DEIMOS, 1) != 2 or MoonPlans.variant(Shuttle.DEIMOS, 3) != 0:
+		return "Deimos seed picks moved."
+	if MoonPlans.variant(BeltHub.BELT, 0) != 1 or MoonPlans.variant(BeltHub.BELT, 2) != 2 or MoonPlans.variant(BeltHub.BELT, 4) != 0:
+		return "Belt seed picks moved."
+	return ""
+
+
 func test_outline_zero_is_the_original_deck() -> String:
 	if MoonPlans.PHOBOS_CRATERS[0] != PhobosHub.CRATERS:
 		return "Phobos outline 0 is not PhobosHub.CRATERS."
@@ -120,7 +137,7 @@ func test_every_dust_drift_keeps_off_the_sites_the_pad_the_pits_and_the_deck_edg
 		var drifts: Array = MoonPlans.DEIMOS_DUST[p]
 		var pits: Array = MoonPlans.DEIMOS_CRATERS[p]
 		for i: int in drifts.size():
-			var bad: String = _disc_problem(Shuttle.DEIMOS, drifts[i], 0.0)
+			var bad: String = _disc_problem(Shuttle.DEIMOS, drifts[i], 0.0, false)
 			if bad != "":
 				return "Deimos outline %d drift %d %s." % [p, i, bad]
 			var d: Vector3 = drifts[i]

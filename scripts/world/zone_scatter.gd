@@ -479,14 +479,14 @@ static func _add_moon_rect(into: Array[Vector2i], min_xz: Vector2, max_xz: Vecto
 				into.append(Vector2i(x, y))
 
 
-## The cells no prop may sit on: the start, the way up, the beacon, the hatch and lift (and
-## the cells a rover comes out at beside them), the finds, rockfalls, vents, pools, seals,
-## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
-## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
 ## The scatter keeps this far from a moon deck's crater centre (slice 306: the pits are MoonPlans').
 const MOON_CRATER_CLEAR_M: Dictionary[String, float] = { "phobos": 4.5, "deimos": 4.2 }  # [PLACEHOLDER]
 
 
+## The cells no prop may sit on: the start, the way up, the beacon, the hatch and lift (and
+## the cells a rover comes out at beside them), the finds, rockfalls, vents, pools, seals,
+## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
+## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
 static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary, world_seed: int, day: int) -> Dictionary[Vector2i, bool]:
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
 		var moon_fixtures: Array[Vector2i] = [moon_cell_of(PhobosHub.ARRIVE_AT)]
