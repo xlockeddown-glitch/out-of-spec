@@ -10,13 +10,13 @@ const BADGE_TOMORROW: String = "STORM TOMORROW" # [PLACEHOLDER]
 const BADGE_TODAY: String = "STORM TODAY" # [PLACEHOLDER]
 
 
-## The phone's storm badge: "STORM TOMORROW" from the forecast hour before a storm day,
-## "STORM TODAY" during one, else "". Display only.
+## The phone's storm badge: "STORM TODAY" all through a storm day (it wins), else
+## "STORM TOMORROW" from the forecast hour before a storm day, else "". Display only.
 static func badge_text(world_seed: int, day: int, hour: float) -> String:
-	if hour >= FORECAST_HOUR and Weather.forecast(world_seed, day):
-		return BADGE_TOMORROW
 	if Weather.storm_on(world_seed, day):
 		return BADGE_TODAY
+	if hour >= FORECAST_HOUR and Weather.forecast(world_seed, day):
+		return BADGE_TOMORROW
 	return ""
 
 

@@ -92,6 +92,9 @@ var _sheets_root: Node3D
 var _sheets: Array[MeshInstance3D] = []
 var _sheet_ground_y: PackedFloat32Array = []
 var _devil: CPUParticles3D
+## The devil puff's shared material: its albedo alpha fades the whole devil at once
+## (particle colours are baked at emission, so fading those would lag by a lifetime).
+var _devil_material: StandardMaterial3D
 ## True while the dust is showing (storm, above ground).
 var _dust_on: bool = false
 var _rng := RandomNumberGenerator.new()
@@ -315,7 +318,9 @@ func _ready() -> void:
 
 	var swirl := QuadMesh.new()
 	swirl.size = Vector2(DEVIL_PUFF_M, DEVIL_PUFF_M)
-	swirl.material = _dust_material(puff_tex, BaseMaterial3D.BILLBOARD_PARTICLES)
+	_devil_material = _dust_material(puff_tex, BaseMaterial3D.BILLBOARD_PARTICLES)
+	_devil_material.albedo_color.a = 0.0
+	swirl.material = _devil_material
 	_devil = CPUParticles3D.new()
 	_devil.name = "DustDevil"
 	_devil.emitting = false
@@ -461,11 +466,15 @@ func _show_dust(on: bool, reduced: bool) -> void:
 		_gust_start = -INF
 		_next_gust = gust_gap(_rng.randf())
 		_next_devil = lerpf(DEVIL_GAP_MIN_S, DEVIL_GAP_MAX_S, _rng.randf())
+	var switching_on: bool = on and not _dust_on
 	_dust_on = on
 	_dust.emitting = on
 	var shown: int = sheet_count(reduced) if on else 0
 	for i: int in _sheets.size():
 		_sheets[i].visible = i < shown
+	if switching_on:
+		# Place the sheets (and any devil) at the focus now, so nothing draws a frame at the origin.
+		_animate(0.0)
 	if not on:
 		_end_devil()
 
@@ -475,7 +484,22 @@ func _end_devil() -> void:
 		return
 	_devil.emitting = false
 	_devil.visible = false
+	_devil_material.albedo_color.a = 0.0
 	_devil_start = -INF
+
+
+## Starts a dust devil now (it then fades and crosses as usual). Does nothing while the
+## look is off or with reduced effects, or while a devil is already out.
+func start_devil() -> void:
+	if not _dust_on or not devils_on(GameSettings.reduced_effects()) or _devil_start != -INF:
+		return
+	_devil_start = _time
+	_devil_life = lerpf(DEVIL_LIFE_MIN_S, DEVIL_LIFE_MAX_S, _rng.randf())
+	_devil_heading = _rng.randf() * TAU
+	_devil.restart()
+	_devil.emitting = true
+	_devil.visible = true
+	_place_devil()
 
 
 ## Dust colours follow the hour (tan by day, grey-lilac at night) and thicken in a gust.
@@ -530,20 +554,21 @@ func _animate_devil() -> void:
 	if _devil_start == -INF:
 		if _time < _next_devil:
 			return
-		_devil_start = _time
-		_devil_life = lerpf(DEVIL_LIFE_MIN_S, DEVIL_LIFE_MAX_S, _rng.randf())
-		_devil_heading = _rng.randf() * TAU
-		_devil.restart()
-		_devil.emitting = true
-		_devil.visible = true
-	var elapsed: float = _time - _devil_start
-	if elapsed >= _devil_life:
+		start_devil()
+		return
+	if _time - _devil_start >= _devil_life:
 		_end_devil()
 		_next_devil = _time + lerpf(DEVIL_GAP_MIN_S, DEVIL_GAP_MAX_S, _rng.randf())
 		return
+	_place_devil()
+
+
+## Moves the devil along its path and fades the whole column (material alpha, instant).
+func _place_devil() -> void:
+	var elapsed: float = _time - _devil_start
 	var at: Vector2 = devil_offset(elapsed, _devil_life, _devil_heading)
 	_devil.global_position = Vector3(_focus_ground.x + at.x, _devil_ground_y, _focus_ground.z + at.y)
-	_devil.color.a = DEVIL_ALPHA * devil_fade(elapsed, _devil_life)
+	_devil_material.albedo_color.a = devil_fade(elapsed, _devil_life)
 
 
 func _process(delta: float) -> void:

@@ -199,10 +199,69 @@ func test_dust_on_only_while_look_on() -> String:
 	look.apply(false)
 	if problem.is_empty() and (dust.emitting or devil.emitting or sheets.any(func(s: Node) -> bool: return (s as Node3D).visible)):
 		problem = "Dust stayed on after the storm"
-	look.apply(StormLook.look_on(true, StormLook.underground_at(0.0, 5.0)))
-	if problem.is_empty() and (dust.emitting or sheets.any(func(s: Node) -> bool: return (s as Node3D).visible)):
-		problem = "Dust showed underground"
+	# Storm on above ground, then the focus drops below ground: the dust must go off.
+	look.apply(true)
+	if problem.is_empty() and not dust.emitting:
+		problem = "Dust did not come back on for the second storm check"
+	if problem.is_empty() and not StormLook.underground_at(0.0, 5.0):
+		problem = "A focus 5 m under the ground did not count as underground"
+	look.apply(StormLook.look_on(true, true))
+	if problem.is_empty() and (dust.emitting or devil.emitting or sheets.any(func(s: Node) -> bool: return (s as Node3D).visible)):
+		problem = "Dust stayed on underground"
 	(rig.holder as Node).free()
+	return problem
+
+
+func test_sheets_placed_at_focus_on_switch_on() -> String:
+	if StormLook.sheet_count(GameSettings.reduced_effects()) == 0:
+		return ""
+	var rig: Dictionary = _rig()
+	var look: StormLook = rig.look
+	look._focus_ground = Vector3(200.0, 3.0, -150.0)
+	look.apply(true)
+	var problem: String = ""
+	for s: Node in look.get_node("DustSheets").get_children():
+		var p: Vector3 = (s as Node3D).global_position
+		if Vector2(p.x - 200.0, p.z + 150.0).length() > StormLook.DUST_BOX_HALF_M + StormLook.SHEET_LANE_HALF_M + 2.0:
+			problem = "Sheet %s sat at %s, not near the focus, on the first frame" % [s.name, p]
+			break
+	look.apply(false)
+	(rig.holder as Node).free()
+	return problem
+
+
+func test_devil_emits_when_started_and_stops_after_storm() -> String:
+	var old_path: String = GameSettings.path
+	var old_reduced: bool = GameSettings.reduced_effects()
+	GameSettings.path = TEMP_SETTINGS
+	GameSettings.reset()
+	DirAccess.remove_absolute(TEMP_SETTINGS)
+	var rig: Dictionary = _rig()
+	var look: StormLook = rig.look
+	var devil := look.get_node("DustDevil") as CPUParticles3D
+	var mat := (devil.mesh as QuadMesh).material as StandardMaterial3D
+	var problem: String = ""
+	look.start_devil()
+	if devil.emitting:
+		problem = "Devil started while the look was off"
+	look.apply(true)
+	look.start_devil()
+	if problem.is_empty() and (not devil.emitting or not devil.visible):
+		problem = "Devil did not emit when started under normal effects"
+	if problem.is_empty() and mat.albedo_color.a > 0.001:
+		problem = "Devil was not faded out at the start of its visit"
+	look._animate(StormLook.DEVIL_FADE_IN_S + 0.1)
+	if problem.is_empty() and mat.albedo_color.a < 0.99:
+		problem = "Devil did not fade in at node level (alpha %.2f)" % mat.albedo_color.a
+	look.apply(false)
+	if problem.is_empty() and (devil.emitting or devil.visible or mat.albedo_color.a > 0.0):
+		problem = "Devil stayed on after the storm"
+	(rig.holder as Node).free()
+	DirAccess.remove_absolute(TEMP_SETTINGS)
+	GameSettings.path = old_path
+	GameSettings.reset()
+	if old_reduced != GameSettings.reduced_effects():
+		GameSettings.set_reduced_effects(old_reduced)
 	return problem
 
 

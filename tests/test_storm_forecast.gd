@@ -203,24 +203,29 @@ func test_env_dressing_storm_group() -> String:
 func test_badge_text_only_when_storm_forecast_or_on() -> String:
 	var seen_tomorrow: int = 0
 	var seen_today: int = 0
+	var seen_quiet_eve: int = 0
 	for world_seed: int in [1, 7, 42, 99, 1234]:
 		for day: int in range(1, 120):
-			for hour: float in [0.0, 6.0, 12.0, 17.9, 18.0, 21.0, 23.9]:
+			var today: bool = Weather.storm_on(world_seed, day)
+			var next_day: bool = Weather.storm_on(world_seed, day + 1)
+			for h: int in 24:
+				var hour: float = float(h)
 				var text: String = StormForecast.badge_text(world_seed, day, hour)
-				var tomorrow: bool = hour >= StormForecast.FORECAST_HOUR and Weather.forecast(world_seed, day)
-				var today: bool = Weather.storm_on(world_seed, day)
-				if (text != "") != (tomorrow or today):
-					return "Seed %d day %d %.1f h: badge '%s' but forecast %s, storm %s" % [world_seed, day, hour, text, tomorrow, today]
-				if tomorrow and text != StormForecast.BADGE_TOMORROW:
-					return "Seed %d day %d: evening before a storm should say STORM TOMORROW" % [world_seed, day]
-				if not tomorrow and today and text != StormForecast.BADGE_TODAY:
-					return "Seed %d day %d: storm day should say STORM TODAY" % [world_seed, day]
+				var want: String = ""
+				if today:
+					want = StormForecast.BADGE_TODAY
+				elif hour >= 18.0 and next_day:
+					want = StormForecast.BADGE_TOMORROW
+				if text != want:
+					return "Seed %d day %d %d h: badge '%s', want '%s' (storm today %s, tomorrow %s)" % [world_seed, day, h, text, want, today, next_day]
 				if text == StormForecast.BADGE_TOMORROW:
 					seen_tomorrow += 1
 				elif text == StormForecast.BADGE_TODAY:
 					seen_today += 1
-	if seen_tomorrow == 0 or seen_today == 0:
-		return "Sweep never saw both badges; the test would pass vacuously"
+				if not today and next_day and h < 18:
+					seen_quiet_eve += 1
+	if seen_tomorrow == 0 or seen_today == 0 or seen_quiet_eve == 0:
+		return "Sweep never saw both badges and a pre-18:00 day before a storm; the test would pass vacuously"
 	return ""
 
 
