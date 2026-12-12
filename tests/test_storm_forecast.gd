@@ -93,6 +93,8 @@ func test_beacons_identical_across_storm_days() -> String:
 func test_bedtime_line_any_hour_once_per_day() -> String:
 	var yes: int = _find_day(true)
 	var no: int = _find_day(false)
+	if yes < 1 or no < 1:
+		return "No forecast/no-forecast day found for seed %d." % SEED
 	if StormForecast.bedtime_line(SEED, yes, -1).is_empty():
 		return "A bedtime before 18:00 must still announce a storm tomorrow."
 	if not StormForecast.bedtime_line(SEED, yes, yes).is_empty():
@@ -111,6 +113,18 @@ func test_night_passing_signal_fires_when_a_sleep_crosses_morning() -> String:
 	clock.free()
 	if seen != [day]:
 		return "night_passing should fire once with the ending day, got %s" % str(seen)
+	return ""
+
+
+func test_night_passing_fires_once_per_morning_crossed() -> String:
+	var clock: Node = load("res://scripts/autoload/GameClock.gd").new()
+	var seen: Array[int] = []
+	clock.night_passing.connect(func(d: int) -> void: seen.append(d))
+	var day: int = clock.get_day_index()
+	clock.advance(2.5)
+	clock.free()
+	if seen != [day, day + 1]:
+		return "advance(2.5) should fire for each morning crossed, got %s" % str(seen)
 	return ""
 
 

@@ -39,6 +39,8 @@ static var _spots: Dictionary = {}
 
 var _lit: Dictionary[StringName, bool] = {}
 var _glowing: bool = false
+var _poll_s: float = 0.0
+const POLL_S: float = 0.5 # [PLACEHOLDER]
 var _heads: Dictionary[StringName, Array] = {}
 var _posts: Array[Node3D] = []
 var _unlit_material: StandardMaterial3D
@@ -155,7 +157,11 @@ func _ready() -> void:
 
 
 ## An open road's lamps glow only when a surface rover's headlights would be on (night or storm).
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0:
+		return
+	_poll_s = POLL_S
 	var now: bool = _glow_now()
 	if now != _glowing:
 		refresh()
