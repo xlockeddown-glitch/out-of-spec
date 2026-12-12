@@ -359,6 +359,9 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 	if not is_out(farm.local_player_id):
 		return
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	if not _is_guest() and speed_mps > 0.0:
+		var before: Vector3 = spot(out[farm.local_player_id])
+		farm.add_walk_distance(Vector2(at.x - before.x, at.z - before.z).length(), farm.local_player_id)
 	out[farm.local_player_id] = pose
 	if _is_guest() and _is_due(pose, now):
 		session.walk(pose)
@@ -469,6 +472,8 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if not _on_land(to) or absf(to.y - Terrain.height(Vector2(to.x, to.z), farm.dug)) > HEIGHT_M:
 		_refuse(player_id, "a walker off the ground at %s" % [to], now)
 		return
+	var before: Vector3 = spot(out[player_id])
+	farm.add_walk_distance(Vector2(to.x - before.x, to.z - before.z).length(), player_id)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
 

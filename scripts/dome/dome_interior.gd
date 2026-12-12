@@ -89,6 +89,12 @@ const VERB_KESTREL: String = "Talk to Kestrel"
 const VERB_LOOK: String = "Look"
 
 
+## Talking to Kestrel (the click that opens her shop) counts for Relationships,
+## once a day (GameState.talk_to_npc). The shop opens at once, on its own connection.
+func _talk_to_kestrel() -> void:
+	await FarmCommands.request(&"talk_to_npc", ["kestrel"])
+
+
 func _ready() -> void:
 	get_viewport().physics_object_picking = true
 	# Others at the bench show their game over it.
@@ -115,6 +121,7 @@ func _ready() -> void:
 	_bench.clicked.connect(_bench_ui.open)
 	_plan_board.clicked.connect(_plan_board_ui.open)
 	_kestrel_click.clicked.connect(_kestrel_ui.open)
+	_kestrel_click.clicked.connect(_talk_to_kestrel)
 	$UI.add_child(SkillsUI.new())
 	$UI.add_child(ToolRollUI.new())
 	$UI.add_child(PickerUI.new())

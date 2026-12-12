@@ -272,7 +272,8 @@ func test_a_quest_is_offered_only_when_its_gates_hold() -> String:
 		_quest("lab", wait, {}, { "lab_level": 2 }),
 		_quest("band", wait, {}, { "band": "Trusted" }),
 		_quest("skill", wait, {}, { "skill": { "id": "calibration", "level": 2 } }),
-		_quest("total", wait, {}, { "total_level": 9 }),
+		# Two over every skill at level 1: Calibration 2 and Agronomy 3 open it below.
+		_quest("total", wait, {}, { "total_level": DataManager.get_records(&"skills", "skills").size() + 2 }),
 		_quest("points", wait, {}, { "quest_points": 1 }),
 		_quest("both", wait, {}, { "lab_level": 2, "quest_done": ["first", "never"] }),
 		_quest("unknown", wait, {}, { "moon_phase": 3 }),

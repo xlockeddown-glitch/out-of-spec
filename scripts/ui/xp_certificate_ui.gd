@@ -11,7 +11,11 @@ const TEAL: Color = ScopeTheme.TEAL
 const TEXT: Color = ScopeTheme.INK
 const DIM: Color = ScopeTheme.INK_MUTED
 
+## The scroll's height, as a share of the screen's [PLACEHOLDER].
+const SCROLL_SHARE: float = 0.55
+
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
 var _note: Label
 var _close_button: Button
 var _glyph: Label
@@ -100,9 +104,17 @@ func _ready() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 8)
 	glass.add_child(inner)
+	# Every skill of the player's own is a row: they scroll, up/down and the wheel,
+	# so the picker never runs off the screen.
+	_scroll = ScrollContainer.new()
+	_scroll.name = &"ChoicesScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	inner.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 6)
-	inner.add_child(_rows)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_rows)
 	_note = ScopeTheme.label("", DIM, 16)
 	inner.add_child(_note)
 	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.key_label(&"ui_cancel"), 20)
@@ -126,8 +138,11 @@ func open() -> void:
 	_picked = ""
 	_asked = ""
 	_note.text = ""
+	if is_inside_tree():
+		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
 	_refresh()
 	show()
+	_scroll.scroll_vertical = 0
 	_close_button.grab_focus()
 
 

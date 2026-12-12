@@ -1,14 +1,24 @@
 class_name SkillsUI
 extends Control
-## The skills view: the lab's level, then each skill's level, XP and what it does. K opens and closes
-## it on the farm and in the dome. While the player holds an XP certificate it shows a button that
-## opens the picker (XpCertificateUI) over it.
+## The skills view: the lab's level, then each skill under its group's header, with its level, XP,
+## what it does, how to train it and its next milestone. K opens and closes it on the farm and in the
+## dome. The cards scroll (mouse wheel, up/down between cards, the right stick, the shoulders); CLOSE
+## and, while the player holds an XP certificate, the button that opens the picker (XpCertificateUI)
+## over it sit below the scroll.
 
 const TEAL: Color = ScopeTheme.TEAL
 const TEXT: Color = ScopeTheme.INK
 const DIM: Color = ScopeTheme.INK_MUTED
+## The scroll's height, as a share of the screen's [PLACEHOLDER].
+const SCROLL_SHARE: float = 0.7
+## Pixels a second the right stick scrolls at full tilt [PLACEHOLDER].
+const STICK_SPEED: float = 1200.0
+const STICK_DEADZONE: float = 0.25
 
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
+## Holds the spend button, beside CLOSE and outside the scroll.
+var _spend_row: HBoxContainer
 var _total_label: Label
 var _close_button: Button
 var _picker: XpCertificateUI
@@ -48,15 +58,28 @@ func _ready() -> void:
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
 	column.add_child(glass)
+	_scroll = ScrollContainer.new()
+	_scroll.name = &"SkillsScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.follow_focus = true
+	glass.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
-	glass.add_child(_rows)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_rows)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override(&"separation", 12)
+	column.add_child(bottom)
+	_spend_row = HBoxContainer.new()
+	_spend_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(_spend_row)
 	_close_button = ScopeTheme.button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")], 22)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
-	column.add_child(_close_button)
+	bottom.add_child(_close_button)
 	GameState.skill_xp_changed.connect(_on_xp_changed)
 	GameState.lab_xp_changed.connect(_on_xp_changed.bind("", ""))
 	GameState.xp_certificates_changed.connect(_on_xp_changed.bind("", ""))
@@ -66,9 +89,15 @@ func _ready() -> void:
 	hide()
 
 
-func _process(_delta: float) -> void:
-	if visible:
-		ScopeTheme.refresh_badge(_glyph)
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	ScopeTheme.refresh_badge(_glyph)
+	if _picker.visible:
+		return
+	var tilt: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(tilt) > STICK_DEADZONE:
+		_scroll.scroll_vertical += roundi(tilt * STICK_SPEED * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -86,6 +115,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_picker.step_back()
 		else:
 			hide()
+	elif not _picker.visible:
+		var pad := event as InputEventJoypadButton
+		if pad != null and pad.pressed and pad.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+			# The shoulders page through the cards.
+			var page: int = roundi(_scroll.size.y * 0.8)
+			_scroll.scroll_vertical += page if pad.button_index == JOY_BUTTON_RIGHT_SHOULDER else -page
 	# No key press reaches the farm or the scene swap behind the view. Driving
 	# polls Input, so the rover still answers.
 	if key != null or event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -96,6 +131,7 @@ func open() -> void:
 	_picker.hide()
 	_refresh()
 	show()
+	_scroll.scroll_vertical = 0
 	_close_button.grab_focus()
 
 
@@ -104,8 +140,8 @@ func _on_xp_changed(_player_id: String, _skill_id: String) -> void:
 		_refresh()
 
 
-## While the picker is open the buttons under it take no focus, so no key or
-## pad reaches them. When it closes, by Esc or its BACK, focus comes back here.
+## While the picker is open the buttons and cards under it take no focus, so no
+## key or pad reaches them. When it closes, by Esc or its BACK, focus comes back here.
 func _on_picker_shown_or_hidden() -> void:
 	_refresh()
 	if visible and not _picker.visible:
@@ -113,23 +149,59 @@ func _on_picker_shown_or_hidden() -> void:
 
 
 func _refresh() -> void:
+	# A card that had focus keeps it, by its place, across the rebuild.
+	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var focus_at: int = -1
+	var cards: Array[PanelContainer] = []
 	for child: Node in _rows.get_children():
-		_rows.remove_child(child)
+		if child is PanelContainer:
+			if child == focused:
+				focus_at = cards.size()
+			cards.append(child as PanelContainer)
+	for child: Node in _rows.get_children() + _spend_row.get_children():
+		child.get_parent().remove_child(child)
 		child.queue_free()
+	cards.clear()
 	if _total_label != null:
 		_total_label.text = total_level_text()
-	_rows.add_child(_skill_card(GameState.lab_text(), GameState.lab_effects_text(), ScopeTheme.TEAL))
-	for id: String in GameState.skill_ids():
-		_rows.add_child(_skill_card(GameState.skill_text(id), GameState.skill_effects_text(id)))
+	if is_inside_tree():
+		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
 	var under: Control.FocusMode = Control.FOCUS_NONE if _picker.visible else Control.FOCUS_ALL
+	cards.append(_skill_card([GameState.lab_text(), "    " + GameState.lab_effects_text()], under, ScopeTheme.TEAL))
+	_rows.add_child(cards[-1])
+	var group: String = ""
+	for id: String in GameState.skill_ids():
+		if GameState.skill_group(id) != group:
+			group = GameState.skill_group(id)
+			var heading: Label = ScopeTheme.label(group.to_upper(), ScopeTheme.ENAMEL_TOP, 18)
+			heading.name = "Group_%s" % group.replace(" ", "_")
+			_rows.add_child(heading)
+		cards.append(_skill_card([GameState.skill_text(id), "    " + GameState.skill_effects_text(id),
+			"    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id),
+			"    " + GameState.skill_milestone_text(id)], under))
+		_rows.add_child(cards[-1])
 	_close_button.focus_mode = under
 	var held: int = _picker.spendable().size()
+	var spend: Button = null
 	if held > 0:
-		var spend: Button = ScopeTheme.button("SPEND AN XP CERTIFICATE  (%s held)" % SP811.integer(held), 20)
+		spend = ScopeTheme.button("SPEND AN XP CERTIFICATE  (%s held)" % SP811.integer(held), 20)
 		spend.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		spend.focus_mode = under
 		spend.pressed.connect(_picker.open)
-		_rows.add_child(spend)
+		_spend_row.add_child(spend)
+	# Up and down walk the cards in order; down from the last goes to the buttons.
+	for i: int in cards.size():
+		if i > 0:
+			cards[i].focus_neighbor_top = cards[i].get_path_to(cards[i - 1])
+		if i < cards.size() - 1:
+			cards[i].focus_neighbor_bottom = cards[i].get_path_to(cards[i + 1])
+	if is_inside_tree():
+		cards[-1].focus_neighbor_bottom = cards[-1].get_path_to(spend if spend != null else _close_button)
+		_close_button.focus_neighbor_top = _close_button.get_path_to(cards[-1])
+		if spend != null:
+			spend.focus_neighbor_top = spend.get_path_to(cards[-1])
+		if focus_at >= 0 and focus_at < cards.size() and under == Control.FOCUS_ALL:
+			cards[focus_at].grab_focus()
 
 
 ## Formatted total-level heading for the SKILLS view, including milestone title when reached.
@@ -139,14 +211,30 @@ static func total_level_text(farm: Node = GameState, player_id: String = "") -> 
 	return "Total level %s  ·  %s" % [SP811.integer(total), title] if title != "" else "Total level %s" % SP811.integer(total)
 
 
-func _skill_card(heading: String, detail: String, edge: Color = ScopeTheme.GLASS_LINE) -> PanelContainer:
+## A card of `lines`: the first is the heading, the rest smaller under it. It
+## takes focus (`focus`) with a ScopeTheme ring, and lets the wheel reach the scroll.
+func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = ScopeTheme.GLASS_LINE) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.theme_type_variation = ScopeTheme.CARD
+	card.focus_mode = focus
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	if edge != ScopeTheme.GLASS_LINE:
 		card.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(edge))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.add_child(box)
-	box.add_child(ScopeTheme.label(heading, TEXT, 20))
-	box.add_child(ScopeTheme.label("    " + detail, DIM, 16))
+	for i: int in lines.size():
+		if i > 1 and lines[i].strip_edges() == "":
+			continue
+		box.add_child(ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16))
+	var ring := Panel.new()
+	ring.name = &"FocusRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_theme_stylebox_override(&"panel", ScopeTheme.focus_box())
+	ring.hide()
+	card.add_child(ring)
+	card.focus_entered.connect(ring.show)
+	card.focus_entered.connect(_scroll.ensure_control_visible.bind(card))
+	card.focus_exited.connect(ring.hide)
 	return card

@@ -147,4 +147,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 116 else "Expected co-op protocol 116"
+	return "" if CoopSession.PROTOCOL == 117 else "Expected co-op protocol 117"
