@@ -73,6 +73,8 @@ func test_cells_are_independent_of_order_and_digging() -> String:
 func test_budget_and_farm() -> String:
 	var frost_total: int = 0
 	var landing_total: int = 0
+	var basalt_total: int = 0
+	var basalt_seeds: int = 0
 	for seed_value: int in SEEDS:
 		var counts: Dictionary[StringName, int] = {}
 		for prop: Dictionary in _props(seed_value):
@@ -86,14 +88,21 @@ func test_budget_and_farm() -> String:
 		for biome: StringName in counts:
 			if counts[biome] > 600:
 				return "Seed %d has %d props in %s" % [seed_value, counts[biome], biome]
-		for biome: StringName in [&"lab_quarter", &"badlands", &"basalt_ridge"]:
+		for biome: StringName in [&"lab_quarter", &"badlands"]:
 			if counts.get(biome, 0) == 0:
 				return "Seed %d left %s empty" % [seed_value, biome]
+		# Slice 302: the Basalt Ridge road and its lamps take a share of the ridge's few small
+		# props, so a sparse roll may leave it empty on a seed [PLACEHOLDER].
+		basalt_total += int(counts.get(&"basalt_ridge", 0))
+		if counts.get(&"basalt_ridge", 0) > 0:
+			basalt_seeds += 1
 		frost_total += int(counts.get(&"frost_flats", 0))
 		# Hand-placed rows, taxi paint and the scrapyard can consume a sparse roll.
 		landing_total += int(counts.get(&"landing_field", 0))
 	if frost_total == 0:
 		return "No seeds put a prop on the Frost Flats"
+	if basalt_seeds < SEEDS.size() - 1 or basalt_total == 0:
+		return "Only %d of %d seeds put a prop on the Basalt Ridge" % [basalt_seeds, SEEDS.size()]
 	return "" if landing_total > 0 else "No seeds put a prop in the Landing Field"
 
 

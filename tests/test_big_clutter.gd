@@ -12,7 +12,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 206 added the near pad lanes: 0, 7 and 99 moved.
 	# Slice 225 placed four more ways in: 0 and 424242 moved.
 	# Slice 233 moved Valles' pad lamps: 99 moved.
-	var expected: Dictionary[int, int] = {0: 1477481380, 7: 4016192455, 99: 171378889, 424242: 84902965}
+	# Slice 302 put a road and lamps on the Basalt Ridge: all four moved.
+	var expected: Dictionary[int, int] = {0: 746932647, 7: 3158463684, 99: 1231974600, 424242: 3598492243}
 	for seed_value: int in SEEDS:
 		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != expected[seed_value]:
 			return "The small layout changed for seed %d" % seed_value

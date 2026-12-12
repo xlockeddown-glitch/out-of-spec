@@ -243,7 +243,7 @@ static func _layout(world_seed: int) -> Dictionary:
 			for i: int in count:
 				var pick: int = ((roll >> 8) + i) % count
 				var tried := Vector2i(base.x + offsets[pick * 2], base.y + offsets[pick * 2 + 1])
-				if _fits(tried, kind, placed) and _fits(tried, kind, waiting):
+				if _off_roads(tried, kind) and _fits(tried, kind, placed) and _fits(tried, kind, waiting):
 					at = tried
 					found = true
 					break
@@ -254,6 +254,28 @@ static func _layout(world_seed: int) -> Dictionary:
 	var result: Dictionary = {"rocks": placed, "spin": spins}
 	_layouts[world_seed] = result
 	return result
+
+
+## The Basalt Ridge road's waypoints, copied from data/biomes.json (BiomeData reads the
+## rocks, so asking it from here would recurse; a test pins the two together).
+const BASALT_ROAD: Array[Vector2] = [Vector2(33, -5), Vector2(30.5, -10), Vector2(28, -15)]
+
+
+static func _gap_to_road(at: Vector2) -> float:
+	var best: float = INF
+	for i: int in range(BASALT_ROAD.size() - 1):
+		var a: Vector2 = BASALT_ROAD[i]
+		var b: Vector2 = BASALT_ROAD[i + 1]
+		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)))
+	return best
+
+
+## Slice 302: whether a rock of this kind at `at` stands clear of the Basalt Ridge road with a rover's
+## width to spare, whatever the seed. No SHIFTS entry reaches the road today (the nearest base is over 30 m off), so this only guards edits.
+static func _off_roads(at: Vector2i, kind: Rock) -> bool:
+	var size: Vector3 = ROCK_SIZE_M[kind]
+	var reach: float = maxf(size.x, size.z) * 0.5 * 1.5 + BiomeData.ROAD_HALF_M + ROCK_GAP_M
+	return _gap_to_road(Vector2(at)) > reach
 
 
 ## Whether a rock of this kind at `at` keeps the test's gap from all of `others`.

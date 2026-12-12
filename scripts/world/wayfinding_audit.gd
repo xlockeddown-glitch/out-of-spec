@@ -13,9 +13,9 @@ extends RefCounted
 ## whose own pad is audited like every biome pad.
 const OFF_WORLD_ZONES: Array[StringName] = [&"phobos", &"deimos", &"asteroid_belt", &"outer_moons"]
 ## Pads allowed without a road because they already stand at the farm (the audit checks
-## that they still do): the tunnel mouth's pad is inside the farm's level ground, and the
-## Basalt Ridge marker is at that ground's edge (BiomeData.road, slice 207).
-const AT_THE_FARM: Array[String] = ["lava_tubes pad", "basalt_ridge marker"]
+## that they still do): the tunnel mouth's pad is inside the farm's level ground. The Basalt
+## Ridge marker has its own road since slice 302 and is no longer exempt.
+const AT_THE_FARM: Array[String] = ["lava_tubes pad"]
 const AT_THE_FARM_M: float = Terrain.FARM_LEVEL_M + BiomeData.PAD_HALF_M * 1.5 + 2.0
 ## A road's sign stands within this of the road's farm-side start.
 const FARM_END_M: float = 16.0

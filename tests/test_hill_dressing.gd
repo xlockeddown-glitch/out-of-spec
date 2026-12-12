@@ -320,6 +320,24 @@ func test_the_arch_is_drawn_larger_and_its_box_matches() -> String:
 
 
 ## Slice 300: the ring changes with the world seed, and every seed keeps the rock rules.
+func test_no_rock_stands_on_the_basalt_ridge_road_in_any_seed() -> String:
+	# Slice 302: no seed's ring may put a rock on the new Basalt Ridge road.
+	var line: Array = BiomeData.road(&"basalt_ridge")
+	if line != Array(HillDressing.BASALT_ROAD):
+		return "HillDressing.BASALT_ROAD no longer matches the Basalt Ridge road in biomes.json"
+	var before: int = GameState.world_seed
+	var problem: String = ""
+	for world_seed: int in [11, 222, 3333, 7, 99, 12345, 424242, 1, 2, 3]:
+		GameState.world_seed = world_seed
+		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks()
+		for base: Vector2i in rocks:
+			var gap: float = BiomeData._gap_to(Vector2(base), [line])
+			if gap < 12.0: # [PLACEHOLDER] keep-clear, past any rock's half-size
+				problem = "Seed %d: rock at %s is %.1f m from the road" % [world_seed, base, gap]
+	GameState.world_seed = before
+	return problem
+
+
 func test_the_ring_changes_with_the_seed_and_keeps_the_rules_on_every_seed() -> String:
 	var scene: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	var relay: SatelliteRelay = scene.find_child("SatelliteRelay")

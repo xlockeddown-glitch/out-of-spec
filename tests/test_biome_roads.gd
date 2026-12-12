@@ -4,7 +4,7 @@ extends RefCounted
 ## and the land hashes (test_hills, test_land_240) stay as they are. No digging or
 ## stone on a road, but an old save with a dug road cell still loads.
 
-const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"frost_flats", &"landing_field"]
+const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"basalt_ridge", &"frost_flats", &"landing_field"]
 
 
 func _cell_at(at: Vector2) -> Vector2i:
@@ -40,7 +40,7 @@ func _on_and_off(id: StringName) -> Array[Vector2i]:
 	return [Vector2i(mid.round()), Vector2i(off.round())]
 
 
-func test_every_spoke_but_the_basalt_ridge_has_a_road_that_runs_farm_to_pad() -> String:
+func test_every_spoke_has_a_road_that_runs_farm_to_pad() -> String:
 	for id: StringName in WITH_ROAD:
 		var line: Array[Vector2] = BiomeData.road(id)
 		if line.size() < 2:
@@ -52,10 +52,17 @@ func test_every_spoke_but_the_basalt_ridge_has_a_road_that_runs_farm_to_pad() ->
 		var end: Vector2 = line[line.size() - 1]
 		if maxf(absf(end.x - at.x), absf(end.y - at.y)) > BiomeData.PAD_HALF_M + 0.5:
 			return "%s: the road ends at %s, not at its pad %s" % [id, end, at]
-	if not BiomeData.road(&"basalt_ridge").is_empty() or not BiomeData.road(&"farm").is_empty():
-		return "The farm and the Basalt Ridge (its marker is at the farm's edge) have no road"
-	var edge: float = absf(BiomeData.marker(&"basalt_ridge").length() - Terrain.FARM_LEVEL_M)
-	return "" if edge <= 2.0 + BiomeData.PAD_HALF_M * 1.5 else "The Basalt Ridge marker is %.1f m from the farm's edge" % edge
+	if not BiomeData.road(&"farm").is_empty():
+		return "The farm hub has a road"
+	# Slice 302: the Basalt Ridge's marker is only just past the farm's level circle, so its
+	# road is short [PLACEHOLDER]: about 12 m, ending at the pad's north edge (the sign is on +x).
+	var basalt: Array[Vector2] = BiomeData.road(&"basalt_ridge")
+	var length: float = 0.0
+	for i: int in range(basalt.size() - 1):
+		length += basalt[i].distance_to(basalt[i + 1])
+	if length < 8.0 or length > 20.0:
+		return "The Basalt Ridge road is %.1f m long" % length
+	return ""
 
 
 func test_roads_keep_off_the_plot_the_props_the_rocks_and_the_fissures() -> String:
