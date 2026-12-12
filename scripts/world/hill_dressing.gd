@@ -147,6 +147,8 @@ const SINK_M: float = 0.05
 const CHUNK_M: int = 40
 
 var _rocks: Dictionary[Vector2i, StaticBody3D] = {}
+## The plant drawings this node added, so a rebuild frees these and no other child.
+var _plant_nodes: Array[Node] = []
 ## The plants of each drawing.
 var _drawn: Dictionary[MultiMesh, Array] = {}
 ## The base model path of each drawing, so a season can swap it.
@@ -208,6 +210,7 @@ static var _layouts: Dictionary[int, Dictionary] = {}
 
 
 static func _layout(world_seed: int) -> Dictionary:
+	_sync_with_biomes()
 	if _layouts.has(world_seed):
 		return _layouts[world_seed]
 	var placed: Dictionary[Vector2i, Rock] = {}
@@ -220,6 +223,24 @@ static func _layout(world_seed: int) -> Dictionary:
 			if not ROCK_TURNS.has(base) and not ROCK_QUARTER_TURNS.has(ROCKS[base]):
 				spins[base] = index
 			index += 1
+		# Slice 304: the fallback layout keeps off the roads too; a rock that sits on one takes
+		# the first of its shifts that clears the roads and the other rocks.
+		for base: Vector2i in SHIFTS:
+			var kind0: Rock = ROCKS[base]
+			if _off_roads(base, kind0):
+				continue
+			var others: Dictionary[Vector2i, Rock] = placed.duplicate()
+			others.erase(base)
+			var offsets0: Array = SHIFTS[base]
+			for i: int in offsets0.size() / 2:
+				var tried0 := Vector2i(base.x + offsets0[i * 2], base.y + offsets0[i * 2 + 1])
+				if _off_roads(tried0, kind0) and _fits(tried0, kind0, others):
+					placed.erase(base)
+					placed[tried0] = kind0
+					if spins.has(base):
+						spins[tried0] = spins[base]
+						spins.erase(base)
+					break
 	else:
 		var free: Array[Vector2i] = []
 		for base: Vector2i in ROCKS:
@@ -251,7 +272,11 @@ static func _layout(world_seed: int) -> Dictionary:
 				kind = ROCKS[base]
 			placed[at] = kind
 			spins[at] = ROCK_QUARTER_TURNS[kind] if ROCK_QUARTER_TURNS.has(kind) else (roll >> 5) % 4
+	# The caches are shared by every caller, so nobody may edit them (slice 304).
+	placed.make_read_only()
+	spins.make_read_only()
 	var result: Dictionary = {"rocks": placed, "spin": spins}
+	result.make_read_only()
 	_layouts[world_seed] = result
 	return result
 
@@ -259,10 +284,28 @@ static func _layout(world_seed: int) -> Dictionary:
 static var _road_cache: Array = []
 
 
+## Forget the worked-out layouts and road lines, so the next reader works them out again
+## (every reader first checks that BiomeData has not been reloaded, as the layouts follow the roads).
+static func reset() -> void:
+	_layouts.clear()
+	_road_cache = []
+	BiomeData.ring_mark = RING_MARK
+
+
+const RING_MARK: int = 1
+
+
+## Drops the caches when BiomeData has been reloaded since they were built (it forgets its mark).
+static func _sync_with_biomes() -> void:
+	if BiomeData.ring_mark != RING_MARK:
+		reset()
+
+
 ## Every surface road line (the biome roads, then the branches), read from the raw rows of
 ## data/biomes.json. BiomeData.rows() checks the file against the rocks, so asking it from here
 ## would recurse; raw_rows() does not.
 static func _road_lines() -> Array:
+	_sync_with_biomes()
 	if _road_cache.is_empty():
 		for row: Variant in BiomeData.raw_rows():
 			var main: Array[Vector2] = BiomeData.road_in(row as Dictionary)
@@ -272,6 +315,9 @@ static func _road_lines() -> Array:
 				var line: Array[Vector2] = BiomeData.road_in(branch as Dictionary)
 				if line.size() > 1:
 					_road_cache.append(line)
+		for line: Array in _road_cache:
+			line.make_read_only()
+		_road_cache.make_read_only()
 	return _road_cache
 
 
@@ -314,9 +360,16 @@ func _ready() -> void:
 
 ## A new world seed means a new ring: the rocks and plants are made again (slice 300).
 func _rebuild_on_seed() -> void:
-	for child: Node in get_children():
-		child.queue_free()
-		remove_child(child)
+	# Only what this node made: another script may have added children of its own (slice 304).
+	var mine: Array[Node] = _plant_nodes.duplicate()
+	for body: StaticBody3D in _rocks.values():
+		mine.append(body)
+	for child: Node in mine:
+		if is_instance_valid(child):
+			child.queue_free()
+			if child.get_parent() == self:
+				remove_child(child)
+	_plant_nodes.clear()
 	_rocks.clear()
 	_drawn.clear()
 	_drawn_path.clear()
@@ -374,8 +427,8 @@ func _refresh_variants() -> void:
 
 
 ## Half a rock's size along x and z.
-static func rock_half_m(rock: Vector2i) -> Vector2:
-	var size: Vector3 = ROCK_SIZE_M[rocks().get(rock, Rock.BUTTE)]
+static func rock_half_m(rock: Vector2i, world_seed: int = GameState.world_seed) -> Vector2:
+	var size: Vector3 = ROCK_SIZE_M[rocks(world_seed).get(rock, Rock.BUTTE)]
 	# A quarter turn swaps the sides.
 	return Vector2(size.z, size.x) / 2.0 if ROCK_TURNS.get(rock, 0) % 2 == 1 else Vector2(size.x, size.z) / 2.0
 
@@ -387,23 +440,23 @@ static func is_at_rock(cell: Vector2i) -> bool:
 
 
 ## `at`, or just clear of a rock if a rover there would be inside it.
-static func clear_of_rocks(at: Vector2) -> Vector2:
+static func clear_of_rocks(at: Vector2, world_seed: int = GameState.world_seed) -> Vector2:
 	# Out of one rock may be into the next of its row, and one that is moved must
 	# end clear of them all.
-	for i: int in rocks().size():
-		var clear: Vector2 = _out_of_rock(at, ROVER_INSIDE_M if i == 0 else ROVER_CLEAR_M - 0.01)
+	for i: int in rocks(world_seed).size():
+		var clear: Vector2 = _out_of_rock(at, ROVER_INSIDE_M if i == 0 else ROVER_CLEAR_M - 0.01, world_seed)
 		if clear == at:
 			break
 		at = clear
 	return at
 
 
-static func _out_of_rock(at: Vector2, within_m: float) -> Vector2:
-	for rock: Vector2i in rocks():
-		if _rover_gap(at, rock) < within_m:
+static func _out_of_rock(at: Vector2, within_m: float, world_seed: int = GameState.world_seed) -> Vector2:
+	for rock: Vector2i in rocks(world_seed):
+		if _rover_gap(at, rock, world_seed) < within_m:
 			var away: Vector2 = at - Vector2(rock)
 			var way: Vector2 = Vector2.RIGHT if away.is_zero_approx() else away.normalized()
-			return Vector2(rock) + way * (rock_half_m(rock).length() + ROVER_CLEAR_M)
+			return Vector2(rock) + way * (rock_half_m(rock, world_seed).length() + ROVER_CLEAR_M)
 	return at
 
 
@@ -506,8 +559,8 @@ static func _rock_gap(at: Vector2, rock: Vector2i) -> float:
 
 
 ## As the crow flies, so a rover resting diagonally at a corner is outside.
-static func _rover_gap(at: Vector2, rock: Vector2i) -> float:
-	var gap: Vector2 = (at - Vector2(rock)).abs() - rock_half_m(rock)
+static func _rover_gap(at: Vector2, rock: Vector2i, world_seed: int = GameState.world_seed) -> float:
+	var gap: Vector2 = (at - Vector2(rock)).abs() - rock_half_m(rock, world_seed)
 	return gap.max(Vector2.ZERO).length()
 
 
@@ -561,6 +614,7 @@ func _add_plants() -> void:
 		var drawing := MultiMeshInstance3D.new()
 		drawing.multimesh = multi
 		add_child(drawing)
+		_plant_nodes.append(drawing)
 		_drawn[multi] = groups[group]
 
 

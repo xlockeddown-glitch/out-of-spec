@@ -144,6 +144,12 @@ static func rows() -> Array[Dictionary]:
 	return _cache
 
 
+## HillDressing sets this to RING_MARK when it fills its caches. BiomeData.reload() is the engine's
+## own Script.reload() (a script's static functions don't shadow it), which recompiles this script
+## and so puts every static back to its start, 0 here; HillDressing sees that and starts again.
+static var ring_mark: int = 0
+
+
 ## Forget what was read, so the next reader reads the file again (for tests).
 static func reload() -> void:
 	_cache = []
