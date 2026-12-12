@@ -317,3 +317,84 @@ func test_the_arch_is_drawn_larger_and_its_box_matches() -> String:
 	if not HillDressing.ROCK_SIZE_M[kind].is_equal_approx(want):
 		return "The arch's box %s does not match its drawn size %s." % [HillDressing.ROCK_SIZE_M[kind], want]
 	return ""
+
+
+## Slice 300: the ring changes with the world seed, and every seed keeps the rock rules.
+func test_the_ring_changes_with_the_seed_and_keeps_the_rules_on_every_seed() -> String:
+	var scene: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var relay: SatelliteRelay = scene.find_child("SatelliteRelay")
+	var dish: Vector3 = relay.position + relay.uplink_point.position
+	scene.free()
+	var before: int = GameState.world_seed
+	var layouts: Dictionary = {}
+	var problem: String = ""
+	for world_seed: int in [11, 222, 3333, 7, 99, 12345, 424242, 1, 2, 3]:
+		GameState.world_seed = world_seed
+		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks()
+		layouts[str(rocks)] = true
+		if rocks.size() != HillDressing.ROCKS.size():
+			problem = "Seed %d lost or gained rocks." % world_seed
+			break
+		for rock: Vector2i in rocks:
+			var kind: HillDressing.Rock = rocks[rock]
+			var half: Vector2 = HillDressing.rock_half_m(rock)
+			if Terrain.height(Vector2(rock), _none) < HillDressing.ROCK_MIN_HEIGHT_M:
+				problem = "Seed %d: the rock at %s is not on high ground." % [world_seed, rock]
+			for corner: Vector2 in _footprint(Vector2(rock), half + Vector2.ONE * ROVER_M * 2.0):
+				if Terrain.is_level(corner):
+					problem = "Seed %d: the rock at %s is too near level ground." % [world_seed, rock]
+			if Terrain.height(Vector2(rock), _none) - HillDressing.lowest_under(Vector2(rock), half, _none) > 0.6:
+				problem = "Seed %d: the rock at %s is buried." % [world_seed, rock]
+			if kind == HillDressing.Rock.ARCH and HillDressing.ROCKS.get(rock, -1) != kind:
+				problem = "The arch moved."
+			for other: Vector2i in rocks:
+				var gap: Vector2 = Vector2(rock - other).abs() - half - HillDressing.rock_half_m(other)
+				var in_row: bool = HillDressing.ROCK_TURNS.has(rock) and HillDressing.ROCK_TURNS.has(other) and Vector2(rock).distance_to(Vector2(other)) <= 4.0
+				if other != rock and not in_row and maxf(gap.x, gap.y) < ROVER_M * 2.0:
+					problem = "Seed %d: a rover can't pass between %s and %s." % [world_seed, rock, other]
+			if problem != "":
+				break
+		if problem != "":
+			break
+		var boxes: Array[AABB] = []
+		for rock: Vector2i in rocks:
+			var size: Vector3 = HillDressing.ROCK_SIZE_M[rocks[rock]]
+			var half: Vector2 = HillDressing.rock_half_m(rock)
+			boxes.append(AABB(Vector3(rock.x - half.x, Terrain.height(Vector2(rock), _none) - 1.0, rock.y - half.y), Vector3(half.x * 2.0, size.y + 1.0, half.y * 2.0)))
+		for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1, 2):
+			for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1, 2):
+				if Terrain.is_level(Vector2(x, z)):
+					for box: AABB in boxes:
+						if box.intersects_segment(Vector3(x, ANTENNA_M, z), dish):
+							problem = "Seed %d: a rock hides the relay from (%d, %d)." % [world_seed, x, z]
+		if problem != "":
+			break
+		if HillDressing.rocks(world_seed) != HillDressing.rocks(world_seed) or HillDressing.plants().is_empty():
+			problem = "Seed %d has no plants." % world_seed
+			break
+	GameState.world_seed = before
+	if problem == "":
+		var base: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(0)
+		if base != HillDressing.ROCKS:
+			problem = "Seed 0 must keep the base ring."
+		elif layouts.size() < 8:
+			problem = "The ring barely changes with the seed (%d layouts of 10)." % layouts.size()
+	return problem
+
+
+func test_plants_differ_by_seed_but_repeat_for_one_seed() -> String:
+	var before: int = GameState.world_seed
+	GameState.world_seed = 222
+	var first: Array[HillDressing.Placed] = HillDressing.plants()
+	var again: Array[HillDressing.Placed] = HillDressing.plants()
+	GameState.world_seed = 11
+	var other: Array[HillDressing.Placed] = HillDressing.plants()
+	GameState.world_seed = before
+	if first.size() != again.size() or first.is_empty():
+		return "One seed must give the same plants each time."
+	for i: int in first.size():
+		if first[i].at != again[i].at:
+			return "One seed must give the same plants each time."
+	if other.size() == first.size() and other[0].at == first[0].at:
+		return "Two seeds gave the same plants."
+	return ""

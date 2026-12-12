@@ -44,6 +44,7 @@ const CRATE_MODEL_SCALE: float = 0.1
 
 static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
+static var _plants_seed: int = 0
 
 var terminal_click: Clickable
 var _landmarks: LandmarkDressing
@@ -71,8 +72,9 @@ static func reset() -> void:
 
 ## The natural hill plants, cached.
 static func plants() -> Array[HillDressing.Placed]:
-	if not _plants_ready:
+	if not _plants_ready or _plants_seed != GameState.world_seed:
 		_plants = HillDressing.plants()
+		_plants_seed = GameState.world_seed
 		_plants_ready = true
 	return _plants
 

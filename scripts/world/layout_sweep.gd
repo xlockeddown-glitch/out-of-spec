@@ -224,7 +224,7 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 			var cell := Vector2i(x, z)
 			if SurfaceScatter._rough_ground(cell, Terrain.PAD_STEP_M):
 				_box(result, _centre(cell), Vector2.ONE * half_cell, "steep/deep ground")
-	for rock: Vector2i in HillDressing.ROCKS:
+	for rock: Vector2i in HillDressing.rocks():
 		_box(result, Vector2(rock), HillDressing.rock_half_m(rock), "hill rock")
 	_scene_colliders(result, world, Transform3D.IDENTITY)
 	# Runtime-built surface colliders (the scene is never in the tree here, so _ready does

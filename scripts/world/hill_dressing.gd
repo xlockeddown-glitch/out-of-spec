@@ -72,6 +72,30 @@ const ROCK_TURNS: Dictionary[Vector2i, int] = {
 ## The least ground height a rock may stand on [PLACEHOLDER]. It was 2 m, which kept
 ## rows off the plateau's rim (1.5 m, up to 1.9 m near the east hill). The hills are
 ## no steeper for this change.
+
+## Slice 300: per world seed, each free-standing rock (butte, basalt column, outcrop) may
+## stand up to 4 m from its base cell, a butte or column may swap kind and take any turn.
+## The shifts are the ones that keep every rock rule (height, level ground, edge, wash,
+## relay line, buried depth) true for both kinds; flat dx,dz pairs [PLACEHOLDER].
+const SHIFTS: Dictionary[Vector2i, Array] = {
+	Vector2i(49, 45): [-4,-4,-4,-2,-4,0,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,2,4,4],
+	Vector2i(45, -47): [-4,2,-4,4,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2,4,0],
+	Vector2i(-47, 49): [-4,-4,-4,-2,-4,0,-2,-4,-2,-2,-2,0,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,0,4,2,4,4],
+	Vector2i(41, 51): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,0,4,2,4,4],
+	Vector2i(53, 55): [-4,-4,-4,-2,-4,0,-2,-4,-2,-2,-2,0,0,-4,0,-2,0,0,2,-4,2,-2,2,0,4,-4,4,-2,4,0,4,2,4,4],
+	Vector2i(53, -41): [-4,0,-4,2,-2,-4,-2,-2,-2,0,-2,2,0,-4,0,-2,0,0,0,2,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2,4,0,4,2,4,4],
+	Vector2i(-39, 43): [-4,-4,-4,-2,-4,0,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2],
+	Vector2i(3, 65): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2,4,0,4,2,4,4],
+	Vector2i(-65, 15): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2,4,0,4,2,4,4],
+	Vector2i(15, -65): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,2,2,2,4,4,-4,4,-2,4,0,4,2,4,4],
+	Vector2i(57, 41): [-4,-4,-4,-2,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,2,0,4,-4,4,-2,4,0],
+	Vector2i(39, -51): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,-4,2,-2,4,-4,4,-2],
+	Vector2i(-53, 55): [-4,-4,-4,-2,-4,0,-4,2,-4,4,-2,-4,-2,-2,-2,0,-2,2,-2,4,0,-4,0,-2,0,0,0,2,0,4,2,0,2,2,2,4,4,0,4,2,4,4],
+}
+const LAYOUT_SALT: int = 300
+## Rocks stand at least this far apart, as the tests demand (two rovers).
+const LAYOUT_GAP_M: float = 3.2
+
 const ROCK_MIN_HEIGHT_M: float = 1.5
 ## Cells this near a rock can't be dug [PLACEHOLDER].
 const ROCK_MARGIN_M: float = 0.5
@@ -168,12 +192,95 @@ class Placed:
 		return Transform3D(turned.scaled(stretch() * size * PLANT_VOXEL_M), at)
 
 
+## The rocks of a world seed: the base list for seed 0, else each free-standing rock
+## shifted, re-kinded and turned from the seed alone, so every PC agrees (slice 300).
+## Terrace rows and the arch stay put (they are tied to hills and the wash).
+static func rocks(world_seed: int = GameState.world_seed) -> Dictionary[Vector2i, Rock]:
+	return _layout(world_seed).rocks
+
+
+## A free-standing rock's quarter turns for its seed (a terrace piece uses ROCK_TURNS).
+static func spin(at: Vector2i, world_seed: int = GameState.world_seed) -> int:
+	return _layout(world_seed).spin.get(at, ROCK_QUARTER_TURNS.get(rocks(world_seed).get(at, Rock.BUTTE), 0))
+
+
+static var _layouts: Dictionary[int, Dictionary] = {}
+
+
+static func _layout(world_seed: int) -> Dictionary:
+	if _layouts.has(world_seed):
+		return _layouts[world_seed]
+	var placed: Dictionary[Vector2i, Rock] = {}
+	var spins: Dictionary[Vector2i, int] = {}
+	if world_seed == 0:
+		placed = ROCKS.duplicate()
+	else:
+		var free: Array[Vector2i] = []
+		for base: Vector2i in ROCKS:
+			if SHIFTS.has(base):
+				free.append(base)
+			else:
+				placed[base] = ROCKS[base]
+		var waiting: Dictionary[Vector2i, Rock] = {}
+		for base: Vector2i in free:
+			waiting[base] = ROCKS[base]
+		for base: Vector2i in free:
+			waiting.erase(base)
+			var kind: Rock = ROCKS[base]
+			var roll: int = SurfaceScatter.cell_hash(world_seed, base.x, base.y, LAYOUT_SALT)
+			if kind != Rock.OUTCROP:
+				kind = Rock.BUTTE if (roll >> 3) % 2 == 0 else Rock.BASALT
+			var offsets: Array = SHIFTS[base]
+			var count: int = offsets.size() / 2
+			var at: Vector2i = base
+			for i: int in count:
+				var pick: int = ((roll >> 8) + i) % count
+				var tried := Vector2i(base.x + offsets[pick * 2], base.y + offsets[pick * 2 + 1])
+				if _fits(tried, kind, placed) and _fits(tried, kind, waiting):
+					at = tried
+					break
+			if at == base:
+				kind = ROCKS[base]
+			placed[at] = kind
+			spins[at] = ROCK_QUARTER_TURNS[kind] if ROCK_QUARTER_TURNS.has(kind) else (roll >> 5) % 4
+	var result: Dictionary = {"rocks": placed, "spin": spins}
+	_layouts[world_seed] = result
+	return result
+
+
+## Whether a rock of this kind at `at` keeps the test's gap from all of `others`.
+static func _fits(at: Vector2i, kind: Rock, others: Dictionary[Vector2i, Rock]) -> bool:
+	var half: Vector2 = Vector2(ROCK_SIZE_M[kind].x, ROCK_SIZE_M[kind].z) / 2.0
+	for other: Vector2i in others:
+		var other_half: Vector2 = Vector2(ROCK_SIZE_M[others[other]].x, ROCK_SIZE_M[others[other]].z) / 2.0
+		var gap: Vector2 = (Vector2(at) - Vector2(other)).abs() - half - other_half
+		if maxf(gap.x, gap.y) < LAYOUT_GAP_M:
+			return false
+	return true
+
+
 func _ready() -> void:
-	for at: Vector2i in ROCKS:
+	for at: Vector2i in rocks():
 		_add_rock(at)
 	_add_plants()
 	GameState.terrain_changed.connect(_refresh)
 	GameState.stone_changed.connect(_refresh)
+	GameState.world_seed_changed.connect(_rebuild_on_seed, CONNECT_DEFERRED)
+	_refresh()
+	_refresh_variants()
+
+
+## A new world seed means a new ring: the rocks and plants are made again (slice 300).
+func _rebuild_on_seed() -> void:
+	for child: Node in get_children():
+		child.queue_free()
+		remove_child(child)
+	_rocks.clear()
+	_drawn.clear()
+	_drawn_path.clear()
+	for at: Vector2i in rocks():
+		_add_rock(at)
+	_add_plants()
 	_refresh()
 	_refresh_variants()
 
@@ -196,7 +303,7 @@ func _apply_season(season: StringName, drift: bool) -> void:
 	if drift:
 		tint = DRIFT_TINT
 	for at: Vector2i in _rocks:
-		if ROCKS[at] != Rock.BASALT:
+		if rocks()[at] != Rock.BASALT:
 			continue
 		for child: Node in _rocks[at].get_children():
 			var slot := child as ModelSlot
@@ -226,7 +333,7 @@ func _refresh_variants() -> void:
 
 ## Half a rock's size along x and z.
 static func rock_half_m(rock: Vector2i) -> Vector2:
-	var size: Vector3 = ROCK_SIZE_M[ROCKS[rock]]
+	var size: Vector3 = ROCK_SIZE_M[rocks()[rock]]
 	# A quarter turn swaps the sides.
 	return Vector2(size.z, size.x) / 2.0 if ROCK_TURNS.get(rock, 0) % 2 == 1 else Vector2(size.x, size.z) / 2.0
 
@@ -241,7 +348,7 @@ static func is_at_rock(cell: Vector2i) -> bool:
 static func clear_of_rocks(at: Vector2) -> Vector2:
 	# Out of one rock may be into the next of its row, and one that is moved must
 	# end clear of them all.
-	for i: int in ROCKS.size():
+	for i: int in rocks().size():
 		var clear: Vector2 = _out_of_rock(at, ROVER_INSIDE_M if i == 0 else ROVER_CLEAR_M - 0.01)
 		if clear == at:
 			break
@@ -250,7 +357,7 @@ static func clear_of_rocks(at: Vector2) -> Vector2:
 
 
 static func _out_of_rock(at: Vector2, within_m: float) -> Vector2:
-	for rock: Vector2i in ROCKS:
+	for rock: Vector2i in rocks():
 		if _rover_gap(at, rock) < within_m:
 			var away: Vector2 = at - Vector2(rock)
 			var way: Vector2 = Vector2.RIGHT if away.is_zero_approx() else away.normalized()
@@ -271,7 +378,7 @@ static func lowest_under(at: Vector2, half_m: Vector2, dug: Dictionary[Vector2i,
 ## every plant stays where it was; the ring outside has none for now.
 static func plants() -> Array[Placed]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = PLANT_SEED
+	rng.seed = PLANT_SEED if GameState.world_seed == 0 else SurfaceScatter.cell_hash(GameState.world_seed, PLANT_SEED, 0, LAYOUT_SALT)
 	var found: Array[Placed] = []
 	for x: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
 		for z: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
@@ -344,7 +451,7 @@ static func _slope(at: Vector2) -> float:
 
 
 static func _is_near_rock(at: Vector2, within_m: float) -> bool:
-	for rock: Vector2i in ROCKS:
+	for rock: Vector2i in rocks():
 		if _rock_gap(at, rock) < within_m:
 			return true
 	return false
@@ -373,7 +480,7 @@ static func _tint_rock(slot: Node, tint: Color) -> void:
 
 
 func _add_rock(at: Vector2i) -> void:
-	var kind: Rock = ROCKS[at]
+	var kind: Rock = rocks()[at]
 	var box := BoxShape3D.new()
 	var half: Vector2 = rock_half_m(at)
 	box.size = Vector3(half.x * 2.0, ROCK_SIZE_M[kind].y, half.y * 2.0)
@@ -384,7 +491,7 @@ func _add_rock(at: Vector2i) -> void:
 	model.model_path = ROCK_MODELS[kind]
 	model.fade_when_hiding = true
 	model.model_scale = ROCK_VOXEL_M * ROCK_SCALE.get(kind, 1.0)
-	model.rotation.y = PI / 2.0 * ROCK_TURNS.get(at, ROCK_QUARTER_TURNS.get(kind, _rocks.size()))
+	model.rotation.y = PI / 2.0 * ROCK_TURNS.get(at, spin(at))
 	var body := StaticBody3D.new()
 	body.collision_layer = ROCK_LAYERS
 	body.collision_mask = 0

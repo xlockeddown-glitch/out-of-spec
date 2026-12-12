@@ -44,8 +44,8 @@ var _stone: Dictionary[Vector2i, int] = {}
 
 ## The arch rock's cell: the first ARCH in HillDressing.ROCKS.
 static func arch_cell() -> Vector2i:
-	for cell: Vector2i in HillDressing.ROCKS:
-		if HillDressing.ROCKS[cell] == HillDressing.Rock.ARCH:
+	for cell: Vector2i in HillDressing.rocks():
+		if HillDressing.rocks()[cell] == HillDressing.Rock.ARCH:
 			return cell
 	return ARCH_FALLBACK_CELL
 
