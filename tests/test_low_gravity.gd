@@ -212,6 +212,66 @@ func test_the_walker_never_passes_the_deck_edge_or_a_wall() -> String:
 	return "\n".join(problems)
 
 
+## Slice 320 generalised PhobosWalker (edge_m, speed_mult, stamina, Mars pull): a moon
+## walker that sets none of them must keep the moon numbers, jump, tether and deck edge.
+func test_the_generalised_walker_keeps_moon_defaults() -> String:
+	PhobosWalker.tethered = false
+	var problems: Array[String] = []
+	var plain := PhobosWalker.new()
+	if plain.edge_m != PhobosWalker.EDGE_M or plain.speed_mult != 1.0 or plain.stamina != null:
+		problems.append("A new walker must default to the deck edge, walking pace and no stamina.")
+	plain.free()
+	if MoonGravity.fall_mps2(Shuttle.PHOBOS) != 1.6 or MoonGravity.fall_mps2(Shuttle.DEIMOS) != 2.0:
+		problems.append("The moon pulls changed.")
+	if MoonGravity.fall_mps2(MoonGravity.MARS) != MoonGravity.MARS_FALL_MPS2 or MoonGravity.fall_mps2("farm") != Walker.FALL_MPS2:
+		problems.append("Mars and the farm must keep their own pulls.")
+	if MoonGravity.is_moon(MoonGravity.MARS):
+		problems.append("Mars is no moon: no hop and no jump.")
+	# Walking pace: one second on the flat goes the moon's speed, not a run's.
+	var holder: Node3D = _stage(0.0)
+	var walker: PhobosWalker = _walker(holder, Shuttle.PHOBOS, false)
+	await _tree().physics_frame
+	await _settle(walker)
+	var start: Vector3 = walker.global_position
+	for i: int in 60:
+		walker.walk(Vector3.RIGHT, 1.0 / 60.0)
+		await _tree().physics_frame
+	var went: float = walker.global_position.x - start.x
+	if absf(went - MoonGravity.speed_mps(Shuttle.PHOBOS)) > 0.3:
+		problems.append("A moon walker went %f m in a second, expected %f." % [went, MoonGravity.speed_mps(Shuttle.PHOBOS)])
+	holder.free()
+	# A jump still leaves the deck on a moon, and a tether still pins it.
+	for tether: bool in [false, true]:
+		holder = _stage(0.0)
+		walker = _walker(holder, Shuttle.PHOBOS, tether)
+		await _tree().physics_frame
+		await _settle(walker)
+		var highest: float = 0.0
+		for i: int in 30:
+			walker.walk(Vector3.ZERO, 1.0 / 60.0, i == 0)
+			await _tree().physics_frame
+			highest = maxf(highest, walker.global_position.y)
+		if tether != (highest < 0.05):
+			problems.append("Jump with tether %s rose %f m." % [tether, highest])
+		holder.free()
+	PhobosWalker.tethered = false
+	# A smaller edge_m clamps there, the default one at EDGE_M (covered above).
+	holder = _stage(0.0)
+	walker = _walker(holder, Shuttle.PHOBOS, false, Vector3(2.0, 0.0, 0.0))
+	walker.edge_m = 4.0
+	await _tree().physics_frame
+	await _settle(walker)
+	var worst: float = 0.0
+	for i: int in 120:
+		walker.walk(Vector3.RIGHT, 1.0 / 60.0)
+		await _tree().physics_frame
+		worst = maxf(worst, Vector2(walker.global_position.x, walker.global_position.z).length())
+	if worst > 4.001:
+		problems.append("edge_m 4 let the walker reach %f m." % worst)
+	holder.free()
+	return "\n".join(problems)
+
+
 func test_the_moon_scenes_still_build_and_their_walkers_know_their_moon() -> String:
 	PhobosWalker.tethered = false
 	var problems: Array[String] = []
