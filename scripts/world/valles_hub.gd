@@ -14,7 +14,7 @@ const TALUS_X: Array[float] = [-27.0, -17.0, -6.0, 5.0, 16.0, 27.0]
 ## The talus sits this far inside the north and the south wall foot (was z -17 and 2.3 on the first outline).
 const TALUS_NORTH_OFFSET: float = 1.0
 const TALUS_NORTH_W: float = 5.0
-const TALUS_SOUTH_OFFSET: float = 0.7
+const TALUS_SOUTH_OFFSET: float = 1.0
 const TALUS_SOUTH_W: float = 4.0
 const TALUS_SOUTH_SHIFT: float = 2.5
 ## The posts either side of the way down, from the hatch (x is mirrored).
