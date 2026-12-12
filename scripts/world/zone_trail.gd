@@ -41,9 +41,11 @@ const SLOPE_SIDE_M := 0.5
 static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: float = CLEAR_M, small_avoid: Array[Vector3] = [], gap_m: float = MIN_GAP_M) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var placed: Dictionary = {}
+	var earlier: Dictionary = {}  # dashes of routes already done: kept gap_m apart from the later ones
 	var avoid_index: Dictionary = _index(avoid, clear_m)
 	var small_index: Dictionary = _index(small_avoid, SMALL_CLEAR_M)
 	for route: Array in routes:
+		var mine: Array[Vector2] = []
 		var travelled := 0.0
 		var next := STEP_M * 0.5
 		for index: int in range(route.size() - 1):
@@ -57,11 +59,14 @@ static func plan(routes: Array, seed: int, avoid: Array[Vector3] = [], clear_m: 
 			while next <= travelled + length:
 				var dash: Dictionary = _dash(Vector2(from.x, from.z) + heading * (next - travelled), heading, seed)
 				var at := Vector2((dash["at"] as Vector3).x, (dash["at"] as Vector3).z)
-				if not _near(avoid_index, clear_m, at, clear_m) and not _near(small_index, SMALL_CLEAR_M, at, SMALL_CLEAR_M) 						and not _near(placed, gap_m, at, gap_m):
-					_add(placed, gap_m, at)
+				if not _near(avoid_index, clear_m, at, clear_m) and not _near(small_index, SMALL_CLEAR_M, at, SMALL_CLEAR_M) 						and not _near(placed, MIN_GAP_M, at, MIN_GAP_M) and not _near(earlier, gap_m, at, gap_m):
+					_add(placed, MIN_GAP_M, at)
+					mine.append(at)
 					out.append(dash)
 				next += STEP_M
 			travelled += length
+		for at: Vector2 in mine:
+			_add(earlier, gap_m, at)
 	return out
 
 

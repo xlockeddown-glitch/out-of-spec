@@ -39,7 +39,7 @@ const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0),
 
 ## Two routes that run side by side (they share a trunk but were pulled straight by different
 ## goals) keep one line of dashes: nearer than this, a later dash is dropped. A route's own dashes
-## are ZoneTrail.STEP_M apart, so this leaves them alone [PLACEHOLDER].
+## are only held MIN_GAP_M apart, so a bent route keeps its dashes [PLACEHOLDER].
 const SHARED_GAP_M: float = 2.2
 
 
