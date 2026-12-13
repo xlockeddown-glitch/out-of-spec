@@ -3219,6 +3219,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			xp_certificates_spent.erase(player_id)
 			one_use_held.erase(player_id)
 			player_loadouts.erase(player_id)
+			# Pets stay on the farm: a guest's pets do not carry over to another farm.
 			player_pets.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
@@ -13891,12 +13892,15 @@ func pet_home_allowed(player_id: String = "") -> bool:
 func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 	if FarmCommands.guest or Pets.species(species).is_empty() or source.is_empty():
 		return false
+	# A quest or rare grant must have its XP source; do not grant half a reward.
+	if source in ["quest", "rare"] and not Pets.source_exists(source, species):
+		return false
 	var id := _player(player_id)
 	var owned: Dictionary = _pet_record(id)["owned"]
 	if owned.has(species):
 		return false
 	owned[species] = source
-	if source in ["quest", "rare"]:
+	if source in ["quest", "rare"] and Pets.source_exists(source, species):
 		_award_xp(Pets.source(source, species), id)
 	pets_changed.emit()
 	return true

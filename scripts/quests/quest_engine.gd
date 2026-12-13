@@ -968,6 +968,8 @@ static func data_problem(quest: Dictionary) -> String:
 		if key.begins_with(PET_REWARD_PREFIX):
 			if Pets.species(key.trim_prefix(PET_REWARD_PREFIX)).is_empty() or pet_rewards[key] != true:
 				return "its pet reward must name a known species and be true."
+			if not Pets.source_exists("quest", key.trim_prefix(PET_REWARD_PREFIX)):
+				return "its pet reward has no pet_quest_<species> xp source."
 			if str(quest.get("scope", SCOPE_FARM)) != SCOPE_PLAYER or is_daily(quest) or quest.has("closed_when"):
 				return "a pet reward is for a player's own quest that is not a daily ask and has no closed_when."
 	var keepsake: Variant = (quest.get("rewards", {}) as Dictionary).get(KEEPSAKE)

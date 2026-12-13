@@ -22,6 +22,10 @@ static func source(activity: String, id: String) -> String:
 	return "pet_%s_%s" % [activity, id]
 
 
+static func source_exists(activity: String, id: String) -> bool:
+	return not DataManager.get_record(&"skills", source(activity, id), "xp_sources").is_empty()
+
+
 static func training_level(source_id: String) -> int:
 	var row: Dictionary = DataManager.get_record(&"skills", "taming", "skills")
 	for tier: Dictionary in row.get("training", []):

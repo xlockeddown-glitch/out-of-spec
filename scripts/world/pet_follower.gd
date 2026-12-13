@@ -45,13 +45,15 @@ func _ready() -> void:
 	var animal: StringName = row["source_animals"][0]
 	var wild := DataManager.get_record(&"animals", animal, "groups")
 	var model_path: String = row.get("model_path", wild.get("model_path", ""))
-	if model_path.is_empty():
+	var model: PackedScene = null
+	if not model_path.is_empty() and ResourceLoader.exists(model_path):
+		model = load(model_path) as PackedScene
+	_visual = model.instantiate() as Node3D if model != null else null
+	if _visual == null:
 		_visual = TarantulaRig.new()
 		_visual.scale = Vector3.ONE * 1.4
 	else:
-		var model := load(model_path) as PackedScene
-		_visual = model.instantiate() as Node3D
-		_visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale")))
+		_visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale", 0.1)))
 	if row.has("accent"):
 		var crystal := MeshInstance3D.new()
 		var gem := BoxMesh.new()
