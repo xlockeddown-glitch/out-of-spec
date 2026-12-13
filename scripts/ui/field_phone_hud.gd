@@ -54,6 +54,8 @@ var _pinned_label: Label
 var _molt_label: Label
 ## "STORM TOMORROW" / "STORM TODAY" (StormForecast.badge_text); hidden when no storm is near.
 var _storm_badge_label: Label
+## "BUILD MODE: ..." while structures are being placed. Hidden when build mode is off.
+var _build_label: Label
 ## Amber, like the other warnings on the phone [PLACEHOLDER].
 const STORM_BADGE_COLOR := Color(0.85, 0.52, 0.10) # [PLACEHOLDER]
 ## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
@@ -197,6 +199,10 @@ func _ready() -> void:
 	_storm_badge_label.add_theme_color_override("font_color", STORM_BADGE_COLOR)
 	_storm_badge_label.hide()
 	_credibility_label.add_sibling(_storm_badge_label)
+	_build_label = _credibility_label.duplicate()
+	_build_label.name = "BuildLabel"
+	_build_label.hide()
+	_credibility_label.add_sibling(_build_label)
 	_battery_label = _speed_label.duplicate()
 	_battery_label.name = "BatteryLabel"
 	_battery_label.text = "BATTERY  --"
@@ -531,6 +537,17 @@ func set_gauge_set(text: String) -> void:
 func set_molt(text: String) -> void:
 	_molt_label.visible = text != ""
 	_molt_label.text = text
+	_queue_fit_to_viewport()
+
+
+## Build mode's line (kind, cost, level, or the refusal). "" hides it.
+func set_build(text: String) -> void:
+	if _build_label == null:
+		return
+	if _build_label.text == text and _build_label.visible == (text != ""):
+		return
+	_build_label.visible = text != ""
+	_build_label.text = text
 	_queue_fit_to_viewport()
 
 
