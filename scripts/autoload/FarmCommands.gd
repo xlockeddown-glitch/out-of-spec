@@ -6,6 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help",
 	&"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",

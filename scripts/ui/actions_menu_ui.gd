@@ -27,6 +27,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },
 	{ "action": &"open_quests", "label": "QUESTS" },
 	{ "action": &"open_skills", "label": "SKILLS" },
+	{ "action": &"open_pets", "label": "PETS" },
 	{ "action": &"inventory", "label": "TOOL ROLL" },
 	{ "action": &"open_picker", "label": "CHARACTER AND TRACTOR" },
 	{ "action": &"open_coop", "label": "CO-OP" },

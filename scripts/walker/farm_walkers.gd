@@ -148,6 +148,17 @@ func _process(delta: float) -> void:
 			_sync_rider(player_id, ride_node)
 
 
+func pet_target(player_id: String) -> Node3D:
+	if player_id == GameState.local_player_id and is_instance_valid(_own):
+		return _own
+	if _friends.has(player_id):
+		return _friends[player_id]
+	if CoopWalkers.is_riding(player_id):
+		return _riders.get(player_id)
+	var rid := GameState.rover_for(player_id)
+	return null if GameState.rover_is_away(rid) else _rover_node(rid)
+
+
 func _rover_node(rover_id: String) -> RoverController:
 	if rover_id == "":
 		return null

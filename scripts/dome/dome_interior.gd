@@ -130,7 +130,10 @@ func _ready() -> void:
 	$UI.add_child(ControlsGuideUI.new())
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())
-	$UI.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	var actions := ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	actions.append(&"open_pets")
+	$UI.add_child(ActionsMenuUI.new(actions))
+	$UI.add_child(PetsUI.new(_enclosure_pet))
 	var travel_ui := FastTravelUI.new()
 	$UI.add_child(travel_ui)
 	var console := FastTravelConsole.new()
@@ -448,6 +451,11 @@ func _on_sentinel_clicked() -> void:
 	_toast("%s: ideal relative humidity (%s ± %s) %%, now %s. %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
 		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %", GameState.enclosure_text(id)])
+
+
+func _enclosure_pet() -> String:
+	var species: String = _sentinel_tank.species_id
+	return Pets.for_animal(species) if GameState.enclosures.has(species) else ""
 
 
 func _on_sentinel_spool_clicked() -> void:

@@ -1,0 +1,110 @@
+class_name PetFollower
+extends Node3D
+## A scene-local cosmetic companion. The host syncs only the active species.
+
+# [PLACEHOLDER] Follow distance, snap distance, motion and bubble appearance.
+const FOLLOW_OFFSET := Vector3(0.55, 0.0, 0.95)
+const SNAP_DISTANCE := 7.0
+const FOLLOW_RATE := 7.0
+const SPEECH_INTERVAL := Vector2(15.0, 27.0)
+const SPEECH_DURATION := 2.8
+
+var species_id: String
+var _visual: Node3D
+var _bubble: Label3D
+var _phase: float
+var _speech_in: float
+var _speech_left: float
+var _line: int
+var _placed: bool
+
+
+static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, area: WalkArea, delta: float) -> void:
+	for player: String in followers.keys():
+		var existing: PetFollower = followers[player]
+		if not targets.has(player) or not GameState.pet_out_allowed(area, player) \
+				or existing.species_id != GameState.active_pet(player):
+			existing.hide()
+			existing.queue_free()
+			followers.erase(player)
+	for player: String in targets:
+		var id := GameState.active_pet(player)
+		if id == "" or not GameState.pet_out_allowed(area, player):
+			continue
+		var follower: PetFollower = followers.get(player)
+		if follower == null:
+			follower = PetFollower.new()
+			follower.species_id = id
+			parent.add_child(follower)
+			followers[player] = follower
+		follower.follow(targets[player], area, delta)
+
+
+func _ready() -> void:
+	var row := Pets.species(species_id)
+	var animal: StringName = row["source_animals"][0]
+	var wild := DataManager.get_record(&"animals", animal, "groups")
+	var model_path: String = row.get("model_path", wild.get("model_path", ""))
+	if model_path.is_empty():
+		_visual = TarantulaRig.new()
+		_visual.scale = Vector3.ONE * 1.4
+	else:
+		var model := load(model_path) as PackedScene
+		_visual = model.instantiate() as Node3D
+		_visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale")))
+	if row.has("accent"):
+		var crystal := MeshInstance3D.new()
+		var gem := BoxMesh.new()
+		gem.size = Vector3(0.055, 0.045, 0.055)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color.html(row["accent"])
+		gem.material = material
+		crystal.mesh = gem
+		crystal.position = Vector3(0.0, 0.055, 0.025)
+		crystal.rotation.y = PI / 4.0
+		_visual.add_child(crystal)
+	add_child(_visual)
+	_bubble = Label3D.new()
+	_bubble.position.y = 0.7
+	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bubble.font_size = 32
+	_bubble.pixel_size = 0.006
+	_bubble.hide()
+	add_child(_bubble)
+	_speech_in = randf_range(SPEECH_INTERVAL.x, SPEECH_INTERVAL.y)
+
+
+func follow(target: Node3D, area: WalkArea, delta: float) -> void:
+	var offset := FOLLOW_OFFSET.rotated(Vector3.UP, target.global_rotation.y)
+	var at := target.global_position + offset
+	if area != null:
+		var target_cell := area.world_to_cell(target.global_position)
+		if area.world_to_cell(at) != target_cell:
+			at = target.global_position + offset * 0.4
+		at.y = target.global_position.y
+	var previous := global_position
+	if not _placed or previous.distance_to(at) > SNAP_DISTANCE:
+		global_position = at
+		_placed = true
+	else:
+		global_position = previous.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
+	if area == null:
+		global_position.y = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+	var travel := Vector2(global_position.x - previous.x, global_position.z - previous.z)
+	var moving := travel.length_squared() > 0.0001
+	if moving:
+		rotation.y = atan2(-travel.x, -travel.y)
+	_phase = fmod(_phase + delta * (12.0 if moving else 3.0), TAU)
+	_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015)
+	if _visual is TarantulaRig:
+		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
+	_speech_left = maxf(_speech_left - delta, 0.0)
+	_bubble.visible = _speech_left > 0.0
+	_speech_in -= delta
+	if _speech_in <= 0.0:
+		var lines: Array = Pets.species(species_id)["speech"]
+		_bubble.text = lines[_line % lines.size()]
+		_line += 1
+		_speech_left = SPEECH_DURATION
+		_bubble.show()
+		_speech_in = randf_range(SPEECH_INTERVAL.x, SPEECH_INTERVAL.y)

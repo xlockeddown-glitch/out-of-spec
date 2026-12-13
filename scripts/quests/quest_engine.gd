@@ -157,6 +157,7 @@ const MINE_GATE: String = "mine_gate"
 const INTRINSIC_STANDARD: String = "intrinsic_standard"
 ## A reward of a keepsake: its id in the data's KEEPSAKES. Cosmetic only.
 const KEEPSAKE: String = "keepsake"
+const PET_REWARD_PREFIX: String = "pet_"
 const KEEPSAKES: String = "keepsakes"
 ## A reward of a one-use reward: its id in the data's ONE_USE_REWARDS.
 const ONE_USE: String = "one_use"
@@ -563,6 +564,12 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			continue
 		for player: String in players:
 			farm.give_skill_xp(skill, int(rewards[key]), player)
+	for player: String in players:
+		if player in present and farm.has_method("pet_quest_complete"):
+			farm.pet_quest_complete(player)
+		for key: String in rewards:
+			if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
+				farm.grant_pet(key.trim_prefix(PET_REWARD_PREFIX), "quest", player)
 	# By quest id, so no player can hold one quest's points twice: not here, and
 	# not with the points they brought from another farm (GameState.let_in_guest).
 	if int(rewards.get("quest_points", 0)) > 0:
@@ -670,6 +677,11 @@ static func reward_text(quest: Dictionary) -> String:
 		parts.append("the key to the Mine's gate")
 	if rewards.get(INTRINSIC_STANDARD, false) is bool and rewards.get(INTRINSIC_STANDARD, false):
 		parts.append("the intrinsic silk standard")
+	for key: String in rewards:
+		if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
+			var species := Pets.species(key.trim_prefix(PET_REWARD_PREFIX))
+			if not species.is_empty():
+				parts.append(str(species["name"]))
 	if keepsake_name(str(rewards.get(KEEPSAKE, ""))) != "":
 		parts.append("a keepsake (%s)" % keepsake_name(str(rewards[KEEPSAKE])))
 	if one_use_name(str(rewards.get(ONE_USE, ""))) != "":
@@ -951,6 +963,13 @@ static func data_problem(quest: Dictionary) -> String:
 			return "its intrinsic_standard reward is not true."
 		if str(quest.get("scope", SCOPE_FARM)) != SCOPE_FARM or is_daily(quest):
 			return "the intrinsic silk standard is the farm's: a farm quest that is not a daily ask."
+	var pet_rewards: Dictionary = quest.get("rewards", {})
+	for key: String in pet_rewards:
+		if key.begins_with(PET_REWARD_PREFIX):
+			if Pets.species(key.trim_prefix(PET_REWARD_PREFIX)).is_empty() or pet_rewards[key] != true:
+				return "its pet reward must name a known species and be true."
+			if str(quest.get("scope", SCOPE_FARM)) != SCOPE_PLAYER or is_daily(quest) or quest.has("closed_when"):
+				return "a pet reward is for a player's own quest that is not a daily ask and has no closed_when."
 	var keepsake: Variant = (quest.get("rewards", {}) as Dictionary).get(KEEPSAKE)
 	if keepsake != null:
 		if not keepsake is String or not DataManager.has_record(TABLE, keepsake, KEEPSAKES):

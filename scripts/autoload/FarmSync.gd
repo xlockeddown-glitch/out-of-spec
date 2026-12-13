@@ -70,6 +70,7 @@ const SHOWN_BY: Dictionary = {
 	&"camps_changed": ["camps_open", "camp_supplies"],
 	&"lifts_changed": ["lifts_repaired", "deepest_depth"],
 	&"lab_sitter_changed": ["lab_sitter"],
+	&"pets_changed": ["player_pets"],
 	&"shuttle_license_changed": ["shuttle_licensed"],
 	&"shuttle_trips_changed": ["shuttle_trips"],
 	&"wheels_changed": ["wheel_meters"],

@@ -20,6 +20,7 @@ signal table_failed(table: StringName, reason: String)
 
 ## Table name -> res:// path.
 const DATA_FILES: Dictionary = {
+	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
 	&"sensor_drift_config": "res://data/sensor_drift_config.json",
@@ -39,6 +40,7 @@ const DATA_FILES: Dictionary = {
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
+	&"pets": { "species": ["name", "min_level", "trust", "cost", "source_animals", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so
 	# numeric fields are checked where they are used, not here.
 	&"tarantula_species": {
