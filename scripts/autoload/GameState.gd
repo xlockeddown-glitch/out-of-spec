@@ -9365,7 +9365,7 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
-	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false), find_id)
+	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false, false, skill_level("prospecting", who)), find_id)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -10325,7 +10325,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 					camp_supplies = maxi(camp_supplies - AquiferDepth.RATIONS_SPOILED, 0)
 					camps_changed.emit()
 				wet_line = AquiferDepth.wet_pack_reply(spoiled)
-	_prospect_xp(player_id, ProspectRules.find_activity(zone, kind, ZoneDepth.is_deep(rover_depth)), "%s:%s" % [zone, find_id])
+	_prospect_xp(player_id, ProspectRules.find_activity(zone, kind, ZoneDepth.is_deep(rover_depth), (ice and kind in ["core", "deep_core"]) or (polar and PolarDepth.is_core(kind)), skill_level("prospecting", _player(player_id))), "%s:%s" % [zone, find_id])
 	finds_changed.emit()
 	return AquiferDepth.find_result(true, case_block, wet_line, reply)
 
@@ -13520,7 +13520,7 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 	_count_quest_action(who, FIND_PREFIX + MoonDepth.ZONE + ":" + str(find.get("kind", "")))
 	if MoonDepth.is_deep_core(find, depth):
 		_award_xp("take_moon_core", who)  # counts for "Core for the Lab"
-	_prospect_xp(who, ProspectRules.find_activity(MoonDepth.ZONE, str(find.get("kind", "")), false), find_id)
+	_prospect_xp(who, ProspectRules.find_activity(MoonDepth.ZONE, str(find.get("kind", "")), false, MoonDepth.is_deep_core(find, depth), skill_level("prospecting", who)), find_id)
 	moon_finds_changed.emit()
 	return ""
 
@@ -13547,7 +13547,7 @@ func take_belt_find(find_id: String, layout_day: int, player_id: String = "") ->
 	belt_finds_taken = PhobosDepth.with_taken(belt_finds_taken, day, find_id)
 	add_credits(BeltDepth.reward_credits(depth))
 	_count_quest_action(who, FIND_PREFIX + BeltDepth.ZONE + ":" + str(belt_find.get("kind", "")))
-	_prospect_xp(who, ProspectRules.find_activity(BeltDepth.ZONE, str(belt_find.get("kind", "")), false), find_id)
+	_prospect_xp(who, ProspectRules.find_activity(BeltDepth.ZONE, str(belt_find.get("kind", "")), false, false, skill_level("prospecting", who)), find_id)
 	belt_finds_changed.emit()
 	return ""
 

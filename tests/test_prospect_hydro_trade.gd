@@ -142,7 +142,7 @@ func test_trader_data_cannot_loop_credits() -> String:
 	for line: Dictionary in lines:
 		if line.kind == "barter" and bought.has(line.good):
 			problems.append("%s is given in barter but also sold by the trader." % line.good)
-		if TradeRules.value_of(line.good) <= 0 or (line.kind == "barter" and TradeRules.value_of(line.get) <= 0):
+		if TradeRules.value_of(line.good) <= 0 or (line.kind == "barter" and TradeRules.value_of(str(line["get"])) <= 0):
 			problems.append("%s names a good with no value." % line.id)
 	if TradeRules.barter_rate(99) >= 1.0 or TradeRules.sell_factor(99) >= 1.0:
 		problems.append("A swap or a sale should never beat the good's value.")
@@ -255,6 +255,16 @@ func test_rare_roll_is_stable_and_adds_one_bonus_ore() -> String:
 		return "No rare roll came up in 4000 days."
 	if not ProspectRules.rare_roll(328, block, day, 1) or ProspectRules.rare_roll(328, block, day, 1) != ProspectRules.rare_roll(328, block, day, 1):
 		problems.append("The same block and day should roll the same.")
+	var rare_days: int = 0
+	var differ: int = 0
+	for candidate: int in 4000:
+		var here: bool = ProspectRules.rare_roll(328, block, candidate, 1)
+		rare_days += 1 if here else 0
+		differ += 1 if here != ProspectRules.rare_roll(329, block, candidate, 1) else 0
+	if rare_days < 100 or rare_days > 230:
+		problems.append("Level 1 should roll about 4 in 100 days, got %d of 4000." % rare_days)
+	if differ == 0:
+		problems.append("Two world seeds rolled identically for 4000 days.")
 	farm.crystal_ore = 0
 	var result: Dictionary = ProspectRules.on_survey(farm, ME, { "refused": false, "found": true }, Vector2(5.0, 5.0), day)
 	if not result.get("rare", false) or farm.crystal_ore != ProspectRules.RARE_ORE:
@@ -262,6 +272,9 @@ func test_rare_roll_is_stable_and_adds_one_bonus_ore() -> String:
 	ProspectRules.on_survey(farm, ME, { "refused": false, "found": true }, Vector2(5.0, 5.0), day)
 	if farm.crystal_ore != ProspectRules.RARE_ORE:
 		problems.append("The rare bonus was paid twice for one block and day.")
+	ProspectRules.on_survey(farm, "player_2", { "refused": false, "found": true }, Vector2(5.0, 5.0), day)
+	if farm.crystal_ore != ProspectRules.RARE_ORE:
+		problems.append("A second player earned the same pocket's rare bonus on the same day.")
 	if ProspectRules.survey_range(1) != OrePocket.RANGE_M or ProspectRules.survey_range(99) <= ProspectRules.survey_range(1) \
 			or not is_equal_approx(ProspectRules.survey_range(900), ProspectRules.survey_range(99)):
 		problems.append("The survey range should grow with level and cap.")
@@ -496,8 +509,13 @@ func test_each_training_band_has_distinct_sources_for_all_three_skills() -> Stri
 
 func test_xp_sources_exist_with_the_right_skill_and_xp() -> String:
 	var problems: Array[String] = []
+	if DataManager.get_records(&"hydro_crops", "crops").size() < 5:
+		problems.append("There should be at least five hydroponic crops.")
 	for skill: String in SKILLS:
-		for row: Dictionary in DataManager.get_record(&"skills", skill, "skills").training:
+		var rows: Array = DataManager.get_record(&"skills", skill, "skills").training
+		if rows.size() < 20:
+			problems.append("%s should list at least 20 training rows, got %d." % [skill, rows.size()])
+		for row: Dictionary in rows:
 			var source: Dictionary = DataManager.get_record(&"skills", row.source, "xp_sources")
 			if source.is_empty():
 				problems.append("%s has no xp_sources entry." % row.source)
@@ -532,4 +550,283 @@ func test_bad_data_records_are_refused_by_the_loader_checks() -> String:
 		mixed.merge(broken, true)
 		if TradeRules.line_problem(mixed) == "":
 			problems.append("A bad trade line was accepted: %s." % broken)
+	return "\n".join(problems)
+
+
+# --- review fixes -------------------------------------------------------------
+
+func _level_for(farm: FarmScript, who: String, skill: String, level: int) -> void:
+	farm.add_skill_xp(who, skill, farm.xp_for_level(level) - farm.skill_xp(skill, who))
+
+
+func test_guest_hears_item_changes_from_trays_and_the_trader() -> String:
+	var host := _farm()
+	var guest := _farm()
+	var problems: Array[String] = []
+	var elapsed: float = GameClock.elapsed_days
+	var was_guest: bool = FarmCommands.guest
+	host.credits = 20
+	var joined: String = FarmSync.join(FarmSync.capture(host), guest)
+	if joined != "":
+		problems.append(joined)
+	for flow: String in ["harvest", "trade"]:
+		var heard: Array[String] = []
+		guest.hydro_changed.connect(func() -> void: heard.append("hydro"))
+		guest.trade_changed.connect(func() -> void: heard.append("trade"))
+		if flow == "harvest":
+			HydroRules.plant(host, 0, "hydro_greens", ME, 5)
+			HydroRules.harvest(host, 0, ME, 7)
+		else:
+			TradeRules.execute(host, "sell_greens", "sell", 2, ME, 7)
+		FarmCommands.guest = true
+		var updated: String = FarmSync.update(FarmSync.capture(host), guest)
+		FarmCommands.guest = was_guest
+		if updated != "":
+			problems.append(updated)
+		if guest.walk_collectibles != host.walk_collectibles:
+			problems.append("The guest's items differ from the host's after a %s." % flow)
+		if heard.is_empty():
+			problems.append("The guest was told nothing after a %s." % flow)
+		for connection: Dictionary in guest.hydro_changed.get_connections():
+			guest.hydro_changed.disconnect(connection.callable)
+		for connection: Dictionary in guest.trade_changed.get_connections():
+			guest.trade_changed.disconnect(connection.callable)
+	# Items alone changing must still show on both signals.
+	var both: Array[String] = []
+	guest.hydro_changed.connect(func() -> void: both.append("hydro"))
+	guest.trade_changed.connect(func() -> void: both.append("trade"))
+	host.walk_collectibles["hydro_herb"] = 7
+	FarmCommands.guest = true
+	FarmSync.update(FarmSync.capture(host), guest)
+	FarmCommands.guest = was_guest
+	GameClock.elapsed_days = elapsed
+	if not ("hydro" in both and "trade" in both) or int(guest.walk_collectibles.get("hydro_herb", 0)) != 7:
+		problems.append("A change to items alone should reach a guest on the tray and trader signals.")
+	guest.free()
+	host.free()
+	return "\n".join(problems)
+
+
+func test_trader_respects_storage_caps() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	_level(farm, "trading", 61)
+	farm.credits = 1000
+	farm.stone = StonePieces.MAX_STONE - 1
+	if TradeRules.execute(farm, "buy_stone", "buy", 1, ME, 3) != "" or farm.stone != StonePieces.MAX_STONE:
+		problems.append("The last stone before the cap should be buyable.")
+	var credits: int = farm.credits
+	var refusal: String = TradeRules.execute(farm, "buy_stone", "buy", 1, ME, 3)
+	if refusal == "" or farm.stone != StonePieces.MAX_STONE or farm.credits != credits:
+		problems.append("A buy at the stone cap was allowed or charged.")
+	farm.walk_collectibles["hydro_greens"] = 50
+	if TradeRules.execute(farm, "barter_greens_stone", "barter", 50, ME, 3) == "" or farm.stone != StonePieces.MAX_STONE \
+			or int(farm.walk_collectibles["hydro_greens"]) != 50:
+		problems.append("A barter into a full stone store was allowed or took the goods.")
+	farm.walk_collectibles["hydro_beans"] = 10
+	farm.crystal_ore = WalkAreaState.COUNT_MAX
+	if TradeRules.execute(farm, "barter_beans_ore", "barter", 10, ME, 3) == "" or int(farm.walk_collectibles["hydro_beans"]) != 10:
+		problems.append("A barter into capped crystal ore was allowed.")
+	farm.crystal_ore = 0
+	farm.walk_collectibles["nutrient_pack"] = WalkAreaState.COUNT_MAX
+	_level(farm, "trading", 26)
+	if TradeRules.execute(farm, "buy_nutrient", "buy", 1, ME, 3) == "":
+		problems.append("A buy past the item cap was allowed.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_bad_curve_data_is_clamped() -> String:
+	var problems: Array[String] = []
+	if not is_equal_approx(TradeRules.clean_curve("buy_end", -3.0), TradeRules.FACTOR_MIN):
+		problems.append("A negative buy factor was not raised to the floor.")
+	if not is_equal_approx(TradeRules.clean_curve("sell_end", 5.0), 1.0) or not is_equal_approx(TradeRules.clean_curve("barter_end", 5.0), 1.0):
+		problems.append("A sell or barter factor above 1 was not clamped.")
+	if not is_equal_approx(TradeRules.clean_curve("sell_start", -1.0), TradeRules.FACTOR_MIN) or not is_equal_approx(TradeRules.clean_curve("barter_start", 0.0), TradeRules.FACTOR_MIN):
+		problems.append("A sell or barter factor at or below 0 was not raised.")
+	if not is_equal_approx(TradeRules.clean_curve("buy_start", "bad"), 1.0) or not is_equal_approx(TradeRules.clean_curve("buy_end", NAN), 0.8):
+		problems.append("A non-number or NaN should fall back to the default.")
+	if not is_equal_approx(TradeRules.clean_curve("buy_start", 7.0), 7.0):
+		problems.append("A big buy factor is only a dearer price and should stay.")
+	return "\n".join(problems)
+
+
+func test_barter_then_sell_never_beats_a_direct_sale() -> String:
+	var problems: Array[String] = []
+	var sold: Dictionary = {}
+	for line: Dictionary in DataManager.get_records(&"trade_rates", "lines"):
+		if line.kind == "sell":
+			sold[line.good] = true
+	for line: Dictionary in DataManager.get_records(&"trade_rates", "lines"):
+		if line.kind != "barter":
+			continue
+		var give: int = TradeRules.value_of(line.good)
+		var take: int = TradeRules.value_of(str(line["get"]))
+		for level: int in range(1, 100):
+			for units: int in [1, 2, 3, 5, 10, 25, 99]:
+				var got: int = TradeRules.barter_get(give, take, units, level)
+				if got * take > units * give:
+					problems.append("%s level %d x%d gave more value than it took." % [line.id, level, units])
+					break
+				if sold.has(line["get"]) and TradeRules.sell_pay(take, got, level) > TradeRules.sell_pay(give, units, level):
+					problems.append("%s level %d x%d: barter then sell beat a direct sale." % [line.id, level, units])
+					break
+	return "\n".join(problems.slice(0, 5))
+
+
+func test_find_activity_uses_real_kinds_and_falls_back_to_the_zone() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	if ProspectRules.find_activity(IceDepth.ZONE, "core", false, false, 50) != "find_ice" or ProspectRules.find_activity(IceDepth.ZONE, "deep_core", false, false, 96) != "find_core":
+		problems.append("An ice core should pay its zone below level 96 and find_core from it.")
+	if ProspectRules.find_activity(PolarDepth.ZONE, "core", false, PolarDepth.is_core("core"), 99) != "find_core" or ProspectRules.find_activity(PolarDepth.ZONE, "core", false, true, 60) != "find_polar":
+		problems.append("A polar core mapped wrongly.")
+	if ProspectRules.find_activity(MoonDepth.ZONE, "ice_core", false, true, 99) != "find_core" or ProspectRules.find_activity(MoonDepth.ZONE, "ice_core", false, true, 10) != "find_moon":
+		problems.append("A moon deep core mapped wrongly.")
+	if ProspectRules.find_activity(MineDepth.ZONE, MineDepth.CASE, false, false, 41) != "find_mine" or ProspectRules.find_activity(MineDepth.ZONE, MineDepth.CASE, false, false, 91) != "find_case":
+		problems.append("A case should pay its zone until level 91.")
+	if ProspectRules.find_activity(ZoneDepth.ZONE, "x", true, false, 40) != "find_tunnels" or ProspectRules.find_activity(ZoneDepth.ZONE, "x", true, false, 71) != "find_deep":
+		problems.append("A deep floor should pay its zone until level 71.")
+	_level(farm, "prospecting", 41)
+	var held: int = farm.skill_xp("prospecting", ME)
+	farm._prospect_xp(ME, ProspectRules.find_activity(MineDepth.ZONE, MineDepth.CASE, true, false, 41), "case1")
+	if farm.skill_xp("prospecting", ME) - held != _xp("prospect_find_mine"):
+		problems.append("A level 41 case find paid nothing instead of the mine find.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_pocket_survey_xp_cannot_be_farmed_by_block_hopping() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	var cell: Vector2i = OrePocket.cells(328)[0]
+	var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	var near_a: Vector2 = middle
+	var near_b: Vector2 = Vector2((floorf(middle.x / ProspectRules.BLOCK_M) + 1.0) * ProspectRules.BLOCK_M + 0.1, middle.y)
+	if ProspectRules.block_of(near_a) == ProspectRules.block_of(near_b) or near_a.distance_to(near_b) >= OrePocket.RANGE_M or near_b.distance_to(middle) >= OrePocket.RANGE_M:
+		farm.free()
+		return "The test spots should be in two blocks and both in range."
+	var found: Dictionary = { "refused": false, "found": true }
+	ProspectRules.on_survey(farm, ME, found.duplicate(), near_a, 4)
+	var held: int = farm.skill_xp("prospecting", ME)
+	ProspectRules.on_survey(farm, ME, found.duplicate(), near_b, 4)
+	if farm.skill_xp("prospecting", ME) != held or held != _xp("prospect_survey_pocket"):
+		problems.append("The same pocket paid again from the next block.")
+	# survey_far pays once per pocket, ever.
+	_level(farm, "prospecting", 99)
+	var far_a: Vector2 = middle + Vector2(OrePocket.RANGE_M * 1.2, 0.0)
+	var far_b: Vector2 = middle + Vector2(0.0, OrePocket.RANGE_M * 1.2)
+	if OrePocket.nearest(328, farm.found_pockets, far_a, farm.new_pockets) != Vector2.INF:
+		farm.free()
+		return "Another pocket is within reach of the far spot; pick another."
+	ProspectRules.on_survey(farm, ME, found.duplicate(), far_a, 10)
+	var far_log: Dictionary = (farm.prospect_log[ME] as Dictionary).duplicate()
+	ProspectRules.on_survey(farm, ME, found.duplicate(), far_b, 11)
+	var far_keys: int = 0
+	for key: Variant in farm.prospect_log[ME]:
+		far_keys += 1 if (key as String).contains("survey_far") else 0
+	if far_keys != 1 or far_log.is_empty():
+		problems.append("A far pocket should be logged once, got %d keys." % far_keys)
+	# Clear ground trains a limited number of blocks a day.
+	for index: int in 30:
+		ProspectRules.on_survey(farm, ME, { "refused": false, "found": false }, Vector2(3000.0 + 40.0 * index, 3000.0), 20)
+	if ProspectRules.clear_paid_today(farm, ME, 20) != ProspectRules.CLEAR_DAILY_CAP:
+		problems.append("Clear surveys should pay %d times a day, got %d." % [ProspectRules.CLEAR_DAILY_CAP, ProspectRules.clear_paid_today(farm, ME, 20)])
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_once_cap_and_old_day_keys_are_pruned() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	for index: int in ProspectRules.ONCE_CAP:
+		if not ProspectRules.mark(farm, ME, "k%d" % index, 1, true):
+			problems.append("Once key %d was refused under the cap." % index)
+			break
+	if ProspectRules.mark(farm, ME, "over", 1, true):
+		problems.append("A once key past ONCE_CAP was accepted.")
+	if ProspectRules.mark(farm, ME, "k0", 1, true):
+		problems.append("A once key paid twice.")
+	ProspectRules.mark(farm, ME, "old", 1, false)
+	ProspectRules.mark(farm, ME, "new", 2, false)
+	var mine: Dictionary = farm.prospect_log[ME]
+	if mine.has("old") or not mine.has("new") or not mine.has(ProspectRules.ONCE + "k0"):
+		problems.append("A new day should drop old day keys and keep once keys.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_tending_pays_only_when_it_shortens_the_cycle_and_bad_trays_are_refused() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	farm.credits = 100
+	_level(farm, "hydroponics", 36)
+	HydroRules.plant(farm, 0, "hydro_beans", ME, 10)
+	HydroRules.tend(farm, 0, "top_up_solution", ME, 10)
+	HydroRules.tend(farm, 0, "check_ph", ME, 10)
+	var held: int = farm.skill_xp("hydroponics", ME)
+	if HydroRules.tend(farm, 0, "flush_salts", ME, 10) != "" or farm.skill_xp("hydroponics", ME) != held:
+		problems.append("A tend after the cut was used up paid xp.")
+	farm.hydro_trays["0"]["ready_day"] = int(farm.hydro_trays["0"]["planted_day"]) + 1
+	farm.hydro_trays["0"]["tends"] = ""
+	held = farm.skill_xp("hydroponics", ME)
+	HydroRules.tend(farm, 0, "trim_leaves", ME, 10)
+	if farm.skill_xp("hydroponics", ME) != held:
+		problems.append("A tend on a tray that could not get any shorter paid xp.")
+	var bad_trays: Array[Dictionary] = [
+		{ "hydro_trays": { "0": { "crop": "hydro_greens", "ready_day": 6 } } },
+		{ "hydro_trays": { "0": { "crop": "hydro_greens", "planted_day": 4 } } },
+		{ "hydro_trays": { "0": {} } },
+		{ "hydro_trays": { 0: { "planted_day": 1, "ready_day": 2 } } },
+		{ "hydro_trays": { "0": { 5: "x", "planted_day": 1, "ready_day": 2 } } },
+	]
+	for data: Dictionary in bad_trays:
+		if HydroRules.saved_problem(data) == "":
+			problems.append("A malformed tray was accepted: %s." % data)
+	if HydroRules.saved_problem({ "hydro_trays": { "0": { "crop": "hydro_greens", "planted_day": 4, "ready_day": 6, "player": ME, "tends": "" } } }) != "":
+		problems.append("A good tray was refused.")
+	farm.hydro_trays["1"] = { "ready_day": 99 }
+	HydroRules.tend(farm, 1, "check_ph", ME, 10)
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_dome_gate_covers_tend_harvest_sell_and_barter() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	var previous: Node = FarmCommands.state
+	FarmCommands.state = farm
+	farm.player_places.erase(ME)
+	for call: Array in [[&"hydro_tend", [0, "check_ph"]], [&"hydro_harvest", [0]]]:
+		if str(FarmCommands.execute(ME, call[0], call[1])) != "Use the hydroponic trays in the dome.":
+			problems.append("%s should need the dome." % call[0])
+	for call: Array in [[&"trade_sell", ["sell_greens", 1]], [&"trade_barter", ["barter_ore_ice", 1]]]:
+		if str(FarmCommands.execute(ME, call[0], call[1])) != "Use the trader in the dome.":
+			problems.append("%s should need the dome." % call[0])
+	FarmCommands.state = previous
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	var previous: Node = FarmCommands.state
+	var other: String = "player_2"
+	FarmCommands.state = farm
+	farm.player_places[other] = [ZonePresence.DOME, 0]
+	farm.walk_collectibles["hydro_greens"] = 20
+	var reply: Variant = FarmCommands.execute(other, &"trade_sell", ["sell_greens", 2])
+	if str(reply) != "":
+		problems.append("The guest's sale was refused: %s." % str(reply))
+	if farm.skill_xp("trading", other) != _xp("trade_sell_greens") or farm.skill_xp("trading", ME) != 0:
+		problems.append("The trade xp should land on the guest, not the host.")
+	if int((farm.trade_log.get(other, {}) as Dictionary).get("sell_greens", 0)) != 1 or farm.trade_log.has(ME):
+		problems.append("The daily cap should be counted on the guest.")
+	farm.credits = 20
+	reply = FarmCommands.execute(other, &"hydro_plant", [0, "hydro_greens"])
+	if str(reply) != "" or str(HydroRules.tray(farm, 0).get("player", "")) != other:
+		problems.append("The guest's planting should be the guest's own.")
+	FarmCommands.state = previous
+	farm.free()
 	return "\n".join(problems)

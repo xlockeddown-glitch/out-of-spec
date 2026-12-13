@@ -118,20 +118,22 @@ func _refresh() -> void:
 	var slot: int = _slots.selected
 	var record: Dictionary = HydroRules.tray(GameState, slot)
 	var day: int = GameClock.get_day_index()
-	var ready: bool = HydroRules.is_ready(record, day)
+	var is_ready: bool = HydroRules.is_ready(record, day)
+	var crop_id: String = str(record.get("crop", ""))
+	var crop_name: String = str(DataManager.get_record(&"hydro_crops", crop_id, "crops").get("display_name", crop_id.capitalize()))
 	if slot >= HydroRules.slot_count(level):
 		_status.text = "Opens at Hydroponics %d." % HydroRules.SLOT_LEVELS[slot]
 	elif record.is_empty():
 		_status.text = "Empty. Growth speed is %.2f times at your level." % HydroRules.growth_factor(level)
-	elif ready:
-		_status.text = "%s is ready." % str(record.get("crop", "")).capitalize()
+	elif is_ready:
+		_status.text = "%s is ready." % crop_name
 	else:
 		_status.text = "%s ready in %d days. Treatments done: %d." % [
-			str(record.get("crop", "")).capitalize(), int(record.ready_day) - day, HydroRules.tended(record).size()]
-	var open: bool = slot < HydroRules.slot_count(level)
-	_plant.disabled = _busy or not open or not record.is_empty() or _crops.selected < 0
-	_tend.disabled = _busy or record.is_empty() or ready or _treatments.selected < 0
-	_harvest.disabled = _busy or not ready
+			crop_name, int(record.get("ready_day", day)) - day, HydroRules.tended(record).size()]
+	var is_open: bool = slot < HydroRules.slot_count(level)
+	_plant.disabled = _busy or not is_open or not record.is_empty() or _crops.selected < 0
+	_tend.disabled = _busy or record.is_empty() or is_ready or _treatments.selected < 0
+	_harvest.disabled = _busy or not is_ready
 
 
 func _do_plant() -> void:
@@ -152,6 +154,8 @@ func _request(action: Callable, success: String) -> void:
 	_busy = true
 	_refresh()
 	var reply: Variant = await action.call()
+	if not is_inside_tree():
+		return
 	_busy = false
 	_result.text = success if reply == "" else str(reply)
 	_refresh()

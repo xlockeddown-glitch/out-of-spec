@@ -119,9 +119,13 @@ static func tend(farm: Node, slot: int, treatment_id: String, player_id: String,
 	var cut: int = 1 if done.size() < TEND_CUT_MAX else 0
 	done.append(treatment_id)
 	record["tends"] = ",".join(done)
-	record["ready_day"] = maxi(int(record.planted_day) + 1, int(record.ready_day) - cut)
+	var old_ready: int = int(record.get("ready_day", 0))
+	var new_ready: int = maxi(int(record.get("planted_day", 0)) + 1, old_ready - cut)
+	record["ready_day"] = new_ready
 	farm.hydro_trays[str(slot)] = record
-	farm._award_xp(treatment.source, player_id)
+	# Only a tend that really shortened the cycle trains, so tending cannot be farmed.
+	if new_ready < old_ready:
+		farm._award_xp(treatment.source, player_id)
 	farm.hydro_changed.emit()
 	return ""
 
@@ -181,4 +185,6 @@ static func saved_problem(data: Dictionary) -> String:
 				"planted_day", "ready_day":
 					if typeof(cell) == TYPE_BOOL or not WalkAreaState.is_count(cell):
 						return "Invalid hydroponic trays."
+		if not row.has("planted_day") or not row.has("ready_day"):
+			return "Invalid hydroponic trays."
 	return ""

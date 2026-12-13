@@ -28,6 +28,10 @@ const BLOCK_M: float = 20.0
 ## Most once-ever keys kept for one player.
 const ONCE_CAP: int = 1500
 const ONCE: String = "once:"
+## Most clear-ground surveys that train one player in a day [PLACEHOLDER].
+const CLEAR_DAILY_CAP: int = 12
+## The log row for things that happen once for the whole world (the rare bonus ore).
+const WORLD_LOG: String = "_world"
 
 
 static func source_of(activity: String) -> String:
@@ -57,13 +61,20 @@ static func rare_roll(world_seed: int, block: Vector2i, day: int, level: int) ->
 
 ## The activity a find in `zone` pays under, or "". A case, a core and a deep floor
 ## outrank the zone itself.
-static func find_activity(zone: String, kind: String, deep: bool) -> String:
-	if kind in [AquiferDepth.CASE, MineDepth.CASE]:
+## `core` is true for a core the caller recognised (Ice "core"/"deep_core", a polar core,
+## a Moon deep ice_core). `level` is the player's prospecting level: a special find the
+## level has not reached pays under the zone's own activity instead of nothing.
+static func find_activity(zone: String, kind: String, deep: bool, core: bool = false, level: int = MAX_LEVEL) -> String:
+	if kind in [AquiferDepth.CASE, MineDepth.CASE] and level >= int(ACTIVITIES["find_case"]):
 		return "find_case"
-	if kind in ["core", "deep_core"]:
+	if (core or kind in ["core", "deep_core"]) and level >= int(ACTIVITIES["find_core"]):
 		return "find_core"
-	if deep:
+	if deep and level >= int(ACTIVITIES["find_deep"]):
 		return "find_deep"
+	return _zone_activity(zone)
+
+
+static func _zone_activity(zone: String) -> String:
 	match zone:
 		ZoneDepth.ZONE:
 			return "find_tunnels"
@@ -119,6 +130,16 @@ static func _once_count(mine: Dictionary) -> int:
 	return count
 
 
+## Clear-ground surveys that paid today for this player.
+static func clear_paid_today(farm: Node, player_id: String, day: int) -> int:
+	var count: int = 0
+	var mine: Dictionary = farm.prospect_log.get(player_id, {})
+	for key: Variant in mine:
+		if (key as String).begins_with("survey_clear:") and int(mine[key]) == day:
+			count += 1
+	return count
+
+
 ## Pays the activity's xp if the player's level has reached it and the key is new. True if paid.
 static func award(farm: Node, player_id: String, activity: String, key: String, day: int, once: bool = false) -> bool:
 	if FarmCommands.guest or not ACTIVITIES.has(activity):
@@ -143,16 +164,23 @@ static func on_survey(farm: Node, player_id: String, result: Dictionary, at: Vec
 	var found: bool = bool(result.get("found", false))
 	var rare: bool = false
 	if found:
-		award(farm, player_id, "survey_pocket", key, day)
+		# Keyed on the pocket found, not on where the player stands, so hopping between
+		# blocks cannot repay the same pocket.
+		var pocket: Vector2 = OrePocket.nearest(farm.world_seed, farm.found_pockets, at, farm.new_pockets, survey_range(level))
+		var pocket_key: String = "%d,%d" % [roundi(pocket.x), roundi(pocket.y)] if pocket != Vector2.INF else key
+		award(farm, player_id, "survey_pocket", pocket_key, day)
 		if OrePocket.nearest(farm.world_seed, farm.found_pockets, at, farm.new_pockets) == Vector2.INF:
-			award(farm, player_id, "survey_far", key, day)
-		if rare_roll(farm.world_seed, block, day, level) and mark(farm, player_id, "rare_bonus:" + key, day, false):
+			award(farm, player_id, "survey_far", pocket_key, day, true)
+		var pocket_block: Vector2i = block_of(pocket) if pocket != Vector2.INF else block
+		# One roll per pocket and day for the whole world, not per player.
+		if rare_roll(farm.world_seed, pocket_block, day, level) and mark(farm, WORLD_LOG, "rare_bonus:" + pocket_key, day, false):
 			rare = true
 			farm.crystal_ore += RARE_ORE
 			farm.ore_changed.emit(farm.crystal_ore)
-			award(farm, player_id, "survey_rare", key, day)
+			farm.prospecting_changed.emit()  # the mark is written; sync it even if no xp follows
+			award(farm, player_id, "survey_rare", pocket_key, day)
 			farm._rare_find_hook("survey_rare", player_id)
-	else:
+	elif clear_paid_today(farm, player_id, day) < CLEAR_DAILY_CAP:
 		award(farm, player_id, "survey_clear", key, day)
 	award(farm, player_id, "survey_new_ground", key, day, true)
 	result["rare"] = rare

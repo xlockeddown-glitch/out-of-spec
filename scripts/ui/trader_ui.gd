@@ -141,6 +141,8 @@ func _request(action: Callable) -> void:
 	_busy = true
 	_refresh()
 	var reply: Variant = await action.call()
+	if not is_inside_tree():
+		return
 	_busy = false
 	_result.text = "Done." if reply == "" else str(reply)
 	_refresh()

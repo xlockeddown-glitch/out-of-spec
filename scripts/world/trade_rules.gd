@@ -17,9 +17,24 @@ const DEFAULT_CURVE: Dictionary = {
 }
 
 
+## Lowest share of value any factor may take, so bad data cannot pay credits or give goods free.
+const FACTOR_MIN: float = 0.05
+
+
 static func _curve(key: String) -> float:
-	var value: Variant = DataManager.get_value(&"trade_rates", "curve/" + key, DEFAULT_CURVE[key])
-	return float(value) if (value is float or value is int) else float(DEFAULT_CURVE[key])
+	return clean_curve(key, DataManager.get_value(&"trade_rates", "curve/" + key, DEFAULT_CURVE[key]))
+
+
+## A curve number made safe: factors are held to FACTOR_MIN..1.0 (buy only has the floor).
+static func clean_curve(key: String, value: Variant) -> float:
+	var number: float = float(value) if (value is float or value is int) else float(DEFAULT_CURVE[key])
+	if not is_finite(number):
+		number = float(DEFAULT_CURVE[key])
+	if key.begins_with("sell_") or key.begins_with("barter_"):
+		return clampf(number, FACTOR_MIN, 1.0)
+	if key.begins_with("buy_"):
+		return maxf(number, FACTOR_MIN)
+	return number
 
 
 static func _lerp_level(start: float, finish: float, level: int) -> float:
@@ -110,6 +125,23 @@ static func stock(farm: Node, good: String) -> int:
 	return int(farm.get(good))
 
 
+## "" or why `count` more of `good` cannot be held (the saved-farm limits).
+static func room_problem(farm: Node, good: String, count: int) -> String:
+	if good == "stone":
+		if int(farm.stone) + count > StonePieces.MAX_STONE:
+			return "The stone store is full."
+	elif good == "crystal_ore":
+		if int(farm.crystal_ore) + count > WalkAreaState.COUNT_MAX:
+			return "You cannot hold more crystal ore."
+	elif good.begins_with(FabRules.COLLECTIBLE_INPUT):
+		var item: String = good.substr(FabRules.COLLECTIBLE_INPUT.length())
+		if int(farm.walk_collectibles.get(item, 0)) + count > WalkAreaState.COUNT_MAX:
+			return "You cannot carry more %s." % good_name(good)
+		if not farm.walk_collectibles.has(item) and farm.walk_collectibles.size() >= WalkAreaState.COLLECTIBLES_MAX:
+			return "Your pack has no room for another kind of item."
+	return ""
+
+
 static func _add(farm: Node, good: String, count: int) -> void:
 	if good.begins_with(FabRules.COLLECTIBLE_INPUT):
 		var item: String = good.substr(FabRules.COLLECTIBLE_INPUT.length())
@@ -152,6 +184,9 @@ static func problem(farm: Node, line: Dictionary, kind: String, units: int, play
 			var cost: int = buy_cost(value, units, level)
 			if int(farm.credits) < cost:
 				return "Costs %d credits." % cost
+			var full: String = room_problem(farm, good, units)
+			if full != "":
+				return full
 		"sell":
 			if stock(farm, good) < units:
 				return "You do not have %d %s." % [units, good_name(good)]
@@ -163,8 +198,12 @@ static func problem(farm: Node, line: Dictionary, kind: String, units: int, play
 			var get_value: int = value_of(str(line.get("get", "")))
 			if get_value <= 0:
 				return "The trader does not deal in that."
-			if barter_get(value, get_value, units, level) < 1:
+			var swap: int = barter_get(value, get_value, units, level)
+			if swap < 1:
 				return "Too little for a swap."
+			var swap_full: String = room_problem(farm, str(line.get("get", "")), swap)
+			if swap_full != "":
+				return swap_full
 	return ""
 
 
