@@ -148,7 +148,23 @@ func _exit_tree() -> void:
 	CoopWalkers.asking = false
 
 
+func _place_boulders() -> void:
+	var none: Dictionary[Vector2i, int] = {}
+	for child: Node in $WorldView/WorldViewport/World/Rocks.get_children():
+		var rock := child as Node3D
+		if rock == null or not FarmBoulders.ROCKS.has(rock.name):
+			continue
+		if not rock.has_meta(&"base_off"):
+			var box: Vector4 = FarmBoulders.ROCKS[rock.name]
+			rock.set_meta(&"base_off", rock.position.y - Terrain.height(Vector2(box.x, box.y), none, true))
+		var at: Vector2 = FarmBoulders.position_of(rock.name)
+		var off: float = rock.get_meta(&"base_off")
+		rock.position = Vector3(at.x, Terrain.height(at, none, true) + off, at.y)
+
+
 func _ready() -> void:
+	GameState.world_seed_changed.connect(_place_boulders)
+	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
