@@ -185,12 +185,19 @@ func problem() -> String:
 	for cell: Vector2i in [spawn_cell, hatch_cell]:
 		if char_at(cell) == WALL:
 			return "'%s' has a spawn or hatch in a wall." % id
+	var seen_ids: Dictionary = {}
 	for lever: Dictionary in levers:
+		if seen_ids.has(str(lever["id"])):
+			return "'%s' uses the id '%s' twice." % [id, lever["id"]]
+		seen_ids[str(lever["id"])] = true
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
 	for piece: Dictionary in pieces:
 		if not piece.has("id") or not piece.has("kind") or not piece.has("cell"):
 			return "A piece of '%s' needs an id, a kind and a cell." % id
+		if seen_ids.has(str(piece["id"])):
+			return "'%s' uses the id '%s' twice." % [id, piece["id"]]
+		seen_ids[str(piece["id"])] = true
 		if char_at(piece["cell"]) == WALL:
 			return "Piece '%s' of '%s' is in a wall." % [piece["id"], id]
 		if piece.has("door") and not str(piece["door"]) in door_ids():
@@ -198,6 +205,10 @@ func problem() -> String:
 		for covered: Vector2i in piece.get("covers", []):
 			if char_at(covered) != LEDGE:
 				return "Piece '%s' of '%s' covers a cell that is not a ledge." % [piece["id"], id]
+	for door_id: String in door_ids():
+		if seen_ids.has(door_id):
+			return "'%s' uses the id '%s' twice." % [id, door_id]
+		seen_ids[door_id] = true
 	for cache: Dictionary in caches:
 		if char_at(cache["cell"]) == WALL:
 			return "A cache of '%s' is in a wall." % id

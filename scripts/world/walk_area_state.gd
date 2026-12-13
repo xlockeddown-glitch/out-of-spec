@@ -59,7 +59,8 @@ func to_dict() -> Dictionary:
 
 
 ## "" or why not. The one host command (`pull_walk_lever`) also thaws a frozen door and works a
-## puzzle piece (slice 322), so no new message is needed.
+## puzzle piece (slice 322), so no new message is needed. A thaw needs `carrying`, which the host
+## sets from its own record of who picked the heater up (GameState.walk_heaters), never the client's.
 func pull_lever(lever_id: String) -> String:
 	if area.lever_in(lever_id).is_empty():
 		if area.door_kind(lever_id) == "frozen":
@@ -113,6 +114,9 @@ func use_piece(piece_id: String) -> String:
 	if piece.is_empty():
 		return "There is nothing like that here."
 	match str(piece["kind"]):
+		"heater":
+			carrying = true
+			return ""
 		"mirror":
 			counters[piece_id] = (mirror_turn(piece_id) + 1) % DIRS.size()
 			update_beam()
@@ -139,7 +143,7 @@ func winch_turns_left(piece_id: String) -> int:
 
 ## A mirror's way now (an index into DIRS): the saved turn, else the piece's own "start".
 func mirror_turn(piece_id: String) -> int:
-	return int(counters.get(piece_id, int(area.piece_in(piece_id).get("start", 0))))
+	return posmod(int(counters.get(piece_id, int(area.piece_in(piece_id).get("start", 0)))), DIRS.size())
 
 
 ## Heats the frozen door `door_id` for `delta` s with a carried heater. True once it has been warmed
@@ -160,6 +164,8 @@ func thaw(door_id: String) -> String:
 		return "That door is not frozen."
 	if door_id in solved:
 		return "It is already thawed."
+	if not carrying:
+		return "You need a heater to melt this."
 	solved.append(door_id)
 	return ""
 
@@ -290,7 +296,7 @@ func copy_visit_to(other: WalkAreaState) -> void:
 	other.air_used_s = air_used_s
 	other.cold_used_s = cold_used_s
 	other.carrying = carrying
-	other.thaw_s = thaw_s
+	other.thaw_s = thaw_s.duplicate()
 
 
 ## Why `raw` is not a saved walk_areas dictionary, or "".

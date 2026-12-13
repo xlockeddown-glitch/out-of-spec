@@ -70,6 +70,8 @@ func test_the_frozen_door_needs_the_heater_and_stays_open() -> String:
 		return "The frozen door must block."
 	if state.heat_door("d_frost", 100.0) or state.thaw_s.has("d_frost") and float(state.thaw_s["d_frost"]) > 0.0:
 		return "Without the heater nothing warms."
+	if state.thaw("d_frost") == "" or state.door_open("d_frost"):
+		return "A thaw without the heater must be refused."
 	state.carrying = true
 	if state.heat_door("d_frost", WalkAreaState.THAW_S - 0.5):
 		return "Too little heat must not thaw it."
@@ -87,6 +89,7 @@ func test_the_frozen_door_needs_the_heater_and_stays_open() -> String:
 
 func test_the_mirrors_bring_the_beam_to_the_receiver() -> String:
 	var state := WalkAreaState.new(_ice())
+	state.carrying = true
 	state.thaw("d_frost")
 	if not (state.trace_beam()["hits"] as Array).is_empty() or state.door_open("d_beam"):
 		return "The beam starts off the receiver."
@@ -117,6 +120,7 @@ func test_the_ice_caches_open_in_order() -> String:
 	for cache: Dictionary in area.caches:
 		if reach.has(cache["cell"]):
 			return "No cache is reachable at the start."
+	state.carrying = true
 	state.thaw("d_frost")
 	reach = state.reachable(area.spawn_cell)
 	if not reach.has(area.cache_in("c0")["cell"]) or reach.has(area.cache_in("c1")["cell"]) or reach.has(area.cache_in("c2")["cell"]):
@@ -211,7 +215,13 @@ func test_the_host_works_pieces_and_caches_pay_once() -> String:
 		problem = "The host turns a mirror by id."
 	if problem == "" and farm.loot_walk_cache(IceCrawl.ID, "c0") == "":
 		problem = "A cache behind the frozen door must refuse."
-	if problem == "" and (farm.pull_walk_lever(IceCrawl.ID, "d_frost") != "" or farm.pull_walk_lever(IceCrawl.ID, "d_frost") == ""):
+	if problem == "" and farm.pull_walk_lever(IceCrawl.ID, "d_frost", "p1") == "":
+		problem = "The host refuses a thaw before the heater is picked up."
+	if problem == "" and farm.pull_walk_lever(IceCrawl.ID, "heater", "p1") != "":
+		problem = "The host lets a player pick up the heater."
+	if problem == "" and farm.pull_walk_lever(IceCrawl.ID, "d_frost", "p2") == "":
+		problem = "Another player's thaw is refused: the heater is p1's."
+	if problem == "" and (farm.pull_walk_lever(IceCrawl.ID, "d_frost", "p1") != "" or farm.pull_walk_lever(IceCrawl.ID, "d_frost", "p1") == ""):
 		problem = "The host thaws a frozen door once."
 	var before: int = farm.credits
 	if problem == "" and (farm.loot_walk_cache(IceCrawl.ID, "c0") != "" or farm.credits != before + 30):
@@ -235,8 +245,10 @@ func test_every_cache_of_both_pays_once() -> String:
 	var problem: String = ""
 	var area: WalkArea = _valles()
 	for turn: int in 5:
-		farm.pull_walk_lever(VallesCrawl.ID, "winch")
-	farm.pull_walk_lever(VallesCrawl.ID, "ladder")
+		if farm.pull_walk_lever(VallesCrawl.ID, "winch") != "" and problem == "":
+			problem = "Setup: the winch must turn."
+	if farm.pull_walk_lever(VallesCrawl.ID, "ladder") != "" and problem == "":
+		problem = "Setup: the ladder must come down once the bridge is out."
 	var before: int = farm.credits
 	var total: int = 0
 	for cache: Dictionary in area.caches:
@@ -248,8 +260,9 @@ func test_every_cache_of_both_pays_once() -> String:
 	if problem == "" and farm.loot_walk_cache(VallesCrawl.ID, "c2") == "":
 		problem = "A second loot pays nothing."
 	farm.walk_areas = {}
-	for id: String in ["d_frost", "m1", "m1", "m2", "m2"]:
-		farm.pull_walk_lever(IceCrawl.ID, id)
+	for id: String in ["heater", "d_frost", "m1", "m1", "m2", "m2"]:
+		if farm.pull_walk_lever(IceCrawl.ID, id, "p1") != "" and problem == "":
+			problem = "Setup: the host must take '%s'." % id
 	before = farm.credits
 	total = 0
 	for cache: Dictionary in _ice().caches:
@@ -334,27 +347,129 @@ func test_the_heater_is_carried_and_thaws_the_door_in_the_scene() -> String:
 	var held_guest: bool = FarmCommands.guest
 	GameState.walk_areas = {}
 	FarmCommands.guest = false
+	var held_heaters: Dictionary = GameState.walk_heaters
+	GameState.walk_heaters = {}
+	var me: String = GameState.local_player_id
 	var scene: WalkAreaScene = _scene(IceCrawl.ID)
 	var problem: String = ""
+	var door_at: Vector3 = scene.area.cell_to_world(scene.area.doors[0]["cell"]) + Vector3(-WalkArea.CELL_M, 0.0, 0.0)
+	var far_at: Vector3 = scene.area.cell_to_world(scene.area.spawn_cell)
 	scene.walker.position = scene.area.cell_to_world(scene.area.piece_in("heater")["cell"])
+	CoopWalkers.enter_area(me, IceCrawl.ID, [scene.walker.position.x, 0.0, scene.walker.position.z, 0.0, 0.0])
 	scene.use_nearest()
 	if not scene.state.carrying or scene.readout_text().find("HEATER") < 0:
 		problem = "E picks up the heater and the readout shows it."
+	if problem == "" and GameState.walk_heaters.get(me, "") != IceCrawl.ID:
+		problem = "The host records who carries the heater."
 	scene.refresh()
 	if problem == "" and not scene.state.carrying:
 		problem = "The carried heater survives a refresh."
 	if problem == "":
-		scene.walker.position = scene.area.cell_to_world(scene.area.doors[0]["cell"]) + Vector3(-WalkArea.CELL_M, 0.0, 0.0)
+		# Heat, then walk away: the warmth is lost.
+		scene.walker.position = door_at
+		scene.pieces.tick(1.0)
+		if float(scene.state.thaw_s.get("d_frost", 0.0)) <= 0.0:
+			problem = "Standing by the door warms it."
+		scene.walker.position = far_at
+		scene.pieces.tick(0.1)
+		if problem == "" and scene.state.thaw_s.has("d_frost"):
+			problem = "Walking away resets the thaw clock."
+	if problem == "":
+		# A client that says it carries the heater when the host has no record of it is refused, once.
+		GameState.walk_heaters = {}
+		scene.walker.position = door_at
+		CoopWalkers.in_area[me]["pose"] = [door_at.x, 0.0, door_at.z, 0.0, 0.0]
 		scene.pieces.tick(WalkAreaState.THAW_S + 0.1)
-		scene.pieces._thaw_busy = false
-		GameState.pull_walk_lever(IceCrawl.ID, "d_frost")
-		scene.refresh()
+		if scene.state.door_open("d_frost") or GameState.walk_area_state(IceCrawl.ID).solved.has("d_frost"):
+			problem = "The host thawed a door for a walker it never saw take the heater."
+		elif scene.state.thaw_s.has("d_frost") or not scene.pieces._thaw_refused.has("d_frost"):
+			problem = "A refused thaw clears the clock and is not retried."
+		scene.pieces.tick(1.0)
+		if problem == "" and scene.state.thaw_s.has("d_frost"):
+			problem = "A refused thaw does not start again while the walker stands there."
+		scene.walker.position = far_at
+		scene.pieces.tick(0.1)
+		GameState.walk_heaters = { me: IceCrawl.ID }
+	if problem == "":
+		scene.walker.position = door_at
+		CoopWalkers.in_area[me]["pose"] = [door_at.x, 0.0, door_at.z, 0.0, 0.0]
+		scene.pieces.tick(WalkAreaState.THAW_S + 0.1)
 		if not scene.state.door_open("d_frost") or (scene.door_bodies["d_frost"] as Node3D).visible:
-			problem = "The thawed door opens in the scene."
+			problem = "The thawed door opens in the scene right after the tick."
+		elif scene.state.carrying or scene.readout_text().find("HEATER") >= 0:
+			problem = "The heater is spent once the door thaws."
+		elif GameState.walk_heaters.has(me):
+			problem = "The host forgets a spent heater."
+	CoopWalkers.leave_area(me)
 	scene.free()
 	GameState.walk_areas = held_areas
+	GameState.walk_heaters = held_heaters
 	FarmCommands.guest = held_guest
 	return problem
+
+
+func test_the_hub_hatch_cells_are_floor_and_clear_of_the_other_targets() -> String:
+	for map: PackedStringArray in [IceDepth.hub_grid(), VallesDepth.hub_grid()]:
+		var cell: Vector2i = IceCrawl.HUB_HATCH_CELL if map == IceDepth.hub_grid() else VallesCrawl.HUB_HATCH_CELL
+		if not map[cell.y][cell.x] in ".AB":
+			return "The crawl hatch cell %s must be a floor cell." % [cell]
+	for world_seed: int in 8:
+		var cell: Vector2i = VallesCrawl.HUB_HATCH_CELL
+		if not VallesDepth.hub_grid_for(world_seed)[cell.y][cell.x] in ".AB":
+			return "The Valles crawl hatch cell must be floor in every hub plan (seed %d)." % world_seed
+	var ice: Vector3 = IceCrawl.hub_position()
+	if not IceCrawl.near_hub_hatch(ice):
+		return "The ice crawl hatch is reachable at its own spot."
+	if IceDepth.near_hatch(ice) or ZoneDepth.near_lift(ice, 0) or IceDepth.near_crate(ice) or IceDepth.near_sign(ice) or IceDepth.near_pod(ice):
+		return "An ice hub target sits on the crawl hatch, so the CRAWL use could never be chosen."
+	var valles: Vector3 = VallesCrawl.hub_position()
+	if not VallesCrawl.near_hub_hatch(valles):
+		return "The Valles crawl hatch is reachable at its own spot."
+	if VallesDepth.near_hatch(valles) or VallesDepth.near_sign(valles):
+		return "A Valles hub target sits on the crawl hatch, so the CRAWL use could never be chosen."
+	return ""
+
+
+func test_an_old_save_with_only_levers_and_looted_loads() -> String:
+	var raw: Dictionary = { IceCrawl.ID: { "levers": ["x"], "looted": ["c0"] } }
+	if WalkAreaState.saved_problem(raw) != "":
+		return "An old save must still be valid."
+	var state := WalkAreaState.new(_ice(), raw[IceCrawl.ID])
+	if not state.solved.is_empty() or not state.counters.is_empty() or not state.decor.is_empty() or not state.is_looted("c0"):
+		return "An old save keeps its loot and starts the new parts empty."
+	if state.mirror_turn("m2") != 3 or state.door_open("d_frost"):
+		return "An old save starts the pieces at their own start."
+	return ""
+
+
+func test_an_out_of_range_mirror_counter_wraps() -> String:
+	var area: WalkArea = _ice()
+	var big := WalkAreaState.new(area, { "counters": { "m1": 7 } })
+	var negative := WalkAreaState.new(area, { "counters": { "m1": -1 } })
+	if big.mirror_turn("m1") != 3 or negative.mirror_turn("m1") != 3:
+		return "A mirror counter wraps into 0..3 (7 and -1 are both 3)."
+	big.use_piece("m1")
+	negative.use_piece("m1")
+	if big.mirror_turn("m1") != 0 or negative.mirror_turn("m1") != 0:
+		return "Turning a wrapped mirror still works."
+	big.trace_beam()
+	return ""
+
+
+func test_piece_ids_are_unique_across_levers_pieces_and_doors() -> String:
+	var area: WalkArea = WalkArea.new()
+	area.id = "dup"
+	area.rows = PackedStringArray(["#####", "#...#", "#####"])
+	area.spawn_cell = Vector2i(1, 1)
+	area.hatch_cell = Vector2i(1, 1)
+	area.doors = [{ "id": "a", "cell": Vector2i(3, 1) }]
+	area.pieces = [{ "id": "a", "kind": "heater", "cell": Vector2i(2, 1) }]
+	if area.problem() == "":
+		return "A piece sharing a door's id must be refused."
+	area.pieces = [{ "id": "p", "kind": "heater", "cell": Vector2i(2, 1) }]
+	if area.problem() != "":
+		return "Distinct ids are fine: %s" % area.problem()
+	return ""
 
 
 func test_ice_is_slick_and_a_ladder_climbs() -> String:

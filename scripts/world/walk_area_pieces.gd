@@ -22,6 +22,7 @@ var _planks: Dictionary = {}
 var _noses: Dictionary = {}
 var _beam_key: String = ""
 var _thaw_busy: bool = false
+var _thaw_refused: Dictionary = {}
 
 
 func _init(for_scene: WalkAreaScene) -> void:
@@ -180,34 +181,38 @@ func use(piece_id: String) -> void:
 	var piece: Dictionary = _area().piece_in(piece_id)
 	if scene._busy or piece.is_empty() or not scene._near(_area().cell_to_world(piece["cell"])):
 		return
-	if str(piece["kind"]) == "heater":
-		_state().carrying = true
-		refresh()
-		scene._toast("You pick up the heater. Carry it to the frozen door.")
-		_xp("suit_ops", 1) # TODO(319): suit_ops
-		return
+	var before: Array[String] = _state().solved.duplicate()
 	scene._busy = true
 	var problem: Variant = await FarmCommands.request(&"pull_walk_lever", [_area().id, piece_id])
-	scene._busy = false
-	if not scene.is_inside_tree():
+	if not is_instance_valid(scene) or not scene.is_inside_tree():
 		return
+	scene._busy = false
+	if str(problem) == "" and str(piece["kind"]) == "heater":
+		_state().carrying = true # the host has recorded it; this is only the look
 	scene.refresh()
 	if str(problem) != "":
 		scene._toast(str(problem))
 		return
-	scene._toast(_progress(piece))
+	scene._toast(_progress(piece, before))
 
 
-func _progress(piece: Dictionary) -> String:
+func _progress(piece: Dictionary, before: Array[String]) -> String:
 	var state: WalkAreaState = _state()
 	var id: String = str(piece["id"])
 	match str(piece["kind"]):
+		"heater":
+			_xp("suit_ops", 1) # TODO(319): suit_ops
+			return "You pick up the heater. Carry it to the frozen door."
 		"mirror":
+			var fresh: Array[String] = []
+			for hit: String in state.trace_beam()["hits"]:
+				if not hit in before and hit in state.solved:
+					fresh.append(hit)
+			if fresh.is_empty():
+				return "The mirror turns."
 			_xp("electrics", 1) # TODO(319): electrics
-			for hit: Variant in state.trace_beam()["hits"]:
-				_xp("navigation", 2) # TODO(319): navigation
-				return "The beam strikes the %s. A door opens." % str(hit)
-			return "The mirror turns."
+			_xp("navigation", 2) # TODO(319): navigation
+			return "The beam strikes the %s. A door opens." % fresh[0]
 		"ladder":
 			_xp("climbing", 2) # TODO(319): climbing
 			return "The ladder rattles down."
@@ -232,7 +237,10 @@ func tick(delta: float) -> void:
 		var at: Vector3 = area.cell_to_world(door["cell"])
 		if scene._dist(at) > WalkAreaState.THAW_REACH_M:
 			state.thaw_s.erase(str(door["id"]))
+			_thaw_refused.erase(str(door["id"]))
 			continue
+		if _thaw_refused.has(str(door["id"])):
+			continue # the host said no: not again until the walker steps away
 		if state.heat_door(str(door["id"]), delta):
 			_thaw(str(door["id"]))
 		return
@@ -249,12 +257,18 @@ func _thaw(door_id: String) -> void:
 	_thaw_busy = true
 	var problem: Variant = await FarmCommands.request(&"pull_walk_lever", [_area().id, door_id])
 	_thaw_busy = false
-	if not scene.is_inside_tree():
+	if not is_instance_valid(scene) or not scene.is_inside_tree():
 		return
-	scene.refresh()
-	scene._toast(str(problem) if str(problem) != "" else "The ice melts. The door swings free.")
 	if str(problem) == "":
-		_xp("bypass", 2) # TODO(319): bypass
+		_state().carrying = false # the host spent it
+	scene.refresh()
+	_state().thaw_s.erase(door_id)
+	if str(problem) != "":
+		_thaw_refused[door_id] = true
+		scene._toast(str(problem))
+		return
+	scene._toast("The ice melts. The door swings free.")
+	_xp("bypass", 2) # TODO(319): bypass
 
 
 ## TODO(319): the skills (spelunking, climbing, suit_ops, navigation, bypass, electrics, scavenging)

@@ -329,6 +329,8 @@ var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 var walk_areas: Dictionary = {}
+## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
+var walk_heaters: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -9274,15 +9276,21 @@ func walk_area_state(area_id: String) -> WalkAreaState:
 
 
 ## Host: pulls a lever of an on-foot area for good. "" or why not.
-func pull_walk_lever(area_id: String, lever_id: String) -> String:
+func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a lever."
 	var state: WalkAreaState = walk_area_state(area_id)
 	if state == null:
 		return "There is no such area."
+	# The heater is the host's to track (slice 322): who picked it up in which area, this visit only.
+	state.carrying = walk_heaters.get(player_id, "") == area_id
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
 		walk_areas[area_id] = state.to_dict()
+		if state.carrying:
+			walk_heaters[player_id] = area_id
+		if state.solved.has(lever_id) and state.area.door_kind(lever_id) == "frozen":
+			walk_heaters.erase(player_id)
 	return problem
 
 
