@@ -9,7 +9,7 @@
       "steps": [
         { "id": "feed", "text": "Leave feed for the wild hens.", "check": "counter", "counter": "pet_feed_hen" }
       ],
-      "rewards": { "pet_curlyhair": true, "phone": "Lin: Your curlyhair is ready to come home." }
+      "rewards": { "pet_curlyhair": true, "decor": "decor_quest_case", "phone": "Lin: Your curlyhair is ready to come home." }
     },
     {
       "id": "every_sticker_counts",
@@ -704,7 +704,7 @@
         { "id": "core", "text": "Take an old-climate ice core from the Polar Caps.",
           "check": "find_in_zone", "zone": "polar_caps", "find": "core" }
       ],
-      "rewards": { "lab_xp": 400, "phone": "npcs/vance/quests/under_the_cap_done" }
+      "rewards": { "lab_xp": 400, "decor": "decor_quest_clock", "phone": "npcs/vance/quests/under_the_cap_done" }
     },
     {
       "id": "three_veins", "kind": "lab", "giver": "bram", "title": "Three Veins", "scope": "farm", "zone": "olympus_caves",
@@ -715,7 +715,7 @@
         { "id": "veins", "text": "Bring back mineral vein samples from three different kinds of vein in the Olympus Mons tube.",
           "check": "counter", "counter": "olympus_new_vein", "at_least": 3 }
       ],
-      "rewards": { "lab_xp": 450, "phone": "npcs/bram/quests/three_veins_done" }
+      "rewards": { "lab_xp": 450, "decor": "decor_quest_banner", "phone": "npcs/bram/quests/three_veins_done" }
     },
     {
       "id": "colony_wildlife_survey", "kind": "lab", "giver": "oirm", "title": "Colony Wildlife Survey", "scope": "farm",
