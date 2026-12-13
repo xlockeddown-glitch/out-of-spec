@@ -7,7 +7,7 @@ const PATH: String = "user://test_farm_sync.save"
 const NO_SIGNAL: Array[String] = [
 	# walk_areas and walk_collectibles stay here: not every writer emits,
 	# so putting them on workshop_changed would claim a sync that does not happen.
-	"quests_known", "walk_areas", "walk_collectibles", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
+	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
 	"seed_crop_id", "planting_offset_steps", "rover_uplinks", "next_player_number", "guest_ids", "cistern_liters",

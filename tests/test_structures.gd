@@ -3,6 +3,7 @@ extends RefCounted
 ## XP once, save, the training table, BuildingGate and the view.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const MainFarmScript: GDScript = preload("res://scripts/main_farm.gd")
 const SEED: int = 424242
 const OTHER: int = 7
 const ME: String = "player_1"
@@ -12,6 +13,11 @@ var _ok: Dictionary = {}
 var _room: Array[Vector2i] = []
 var _pocket: Vector2i = Structures.NO_ORIGIN
 var _seen: Dictionary = {}
+
+
+class BuildHUD extends FieldPhoneHUD:
+	func push_log(_line: String) -> void:
+		pass
 
 
 func _make(world_seed: int = SEED) -> Node:
@@ -137,6 +143,40 @@ func test_clearance_rules() -> String:
 	if not _seen.has("Keep the rover lane clear.") and not _seen.has("A boulder is in the way."):
 		problems.append("Surface clutter must be able to refuse a cell.")
 	return "\n".join(problems)
+
+
+func test_colony_ruin_refuses_preview_and_placement() -> String:
+	var gs: Node = _make()
+	gs.stone = 20
+	var problems: PackedStringArray = []
+	for point: Vector2 in [ColonyRuin.ENTRANCE_AT, ColonyRuin.PARK_AT]:
+		var cell := Vector2i(point)
+		if not ColonyRuin.on_footprint(cell):
+			problems.append("Expected %s to be on the Colony Ruin footprint." % cell)
+		var preview: String = gs.preview_structure(_at(cell), "fence", 0)
+		var built: String = gs.place_structure(_at(cell), "fence", 0)
+		if preview != ColonyRuin.DIG_REFUSAL or built != ColonyRuin.DIG_REFUSAL:
+			problems.append("Colony Ruin at %s must refuse preview and placement, got %s / %s." % [cell, preview, built])
+	if gs.stone != 20 or not gs.structures.is_empty() or gs.skill_xp("building", ME) != 0:
+		problems.append("Refused placements must leave stone, structures and XP alone.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_placement_starts_at_the_near_edge_in_each_facing() -> String:
+	var target := Vector2i(-8, 10)
+	var facings: Array[Vector2] = [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
+	# A 3 x 2 tool barn tests both axes, and both dimensions swap on rotation.
+	var expected: Array[Vector2i] = [target, target + Vector2i(-2, 0), target, target + Vector2i(0, -1),
+		target, target + Vector2i(-1, 0), target, target + Vector2i(0, -2)]
+	for rot: int in [0, 1]:
+		for i: int in facings.size():
+			var actual: Vector2i = Structures.placement_origin(target, "tool_barn", rot, facings[i])
+			if actual != expected[rot * facings.size() + i]:
+				return "Wrong origin %s for facing %s at rotation %d." % [actual, facings[i], rot]
+			if Structures.placement_origin(target, "fence", rot, facings[i]) != target:
+				return "A one-cell fence must stay on the target cell when facing %s." % facings[i]
+	return ""
 
 
 func test_a_footprint_must_not_trap_the_rover() -> String:
@@ -436,6 +476,121 @@ func test_building_gate_and_training() -> String:
 		if not lined:
 			problems.append("%s level %d is not on its family's tier." % [kind, gate])
 	return "\n".join(problems)
+
+
+func test_each_building_training_tier_awards_its_xp_at_its_level() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var table: Array = DataManager.get_record(&"skills", "building", "skills").get("training", [])
+	var problems: PackedStringArray = []
+	for tier: Dictionary in table:
+		var gs: Node = _make()
+		var level: int = int(tier["min_level"])
+		var source: String = str(tier["source"])
+		_level(gs, level)
+		gs.stone = 100
+		gs.credits = 500
+		var at: Vector3i = _at(_room_cell())
+		var setup: String = ""
+		if source == "repair_structure":
+			setup = gs.place_structure(at, "fence", 0)
+			gs._age_structures()
+		elif source == "upgrade_structure":
+			setup = gs.place_structure(at, "shed", 0)
+		var xp_before: int = gs.skill_xp("building", ME)
+		var result: String = setup if setup != "" else _do_building_training(gs, at, source, level)
+		var gained: int = gs.skill_xp("building", ME) - xp_before
+		if result != "" or gained != int(tier["xp"]):
+			problems.append("Building %d %s earned %d of %d XP. %s" % [level, source, gained, int(tier["xp"]), result])
+		gs.free()
+	return "\n".join(problems)
+
+
+func _do_building_training(gs: Node, at: Vector3i, source: String, level: int) -> String:
+	match source:
+		"place_structure":
+			return gs.place_stone(at, StonePieces.WALL)
+		"repair_structure":
+			return gs.repair_structure(at)
+		"upgrade_structure":
+			return gs.upgrade_structure(at)
+	for kind: String in Structures.kinds():
+		if Structures.source_of(kind) == source and Structures.level_of(kind) <= level:
+			return gs.place_structure(at, kind, 0)
+	return "No structure for this source is available at this level."
+
+
+func test_terrain_changed_reseats_placed_structure() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var cell: Vector2i = _room_cell()
+	var saved_structures: Dictionary[Vector2i, Dictionary] = GameState.structures.duplicate(true)
+	var saved_dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	var saved_levels: Dictionary[Vector2i, float] = Terrain.level_points.duplicate()
+	GameState.structures.clear()
+	GameState.structures[cell] = { "kind": "fence", "rot": 0, "wear": 0 }
+	GameState.dug.clear()
+	Terrain.level_points.clear()
+	var view := StructuresView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var node_name := "%d_%d" % [cell.x, cell.y]
+	var before: float = (view.get_node(node_name) as Node3D).position.y
+	GameState.dug[cell] = 1
+	GameState.terrain_changed.emit()
+	var built_y: float = (view.get_node(node_name) as Node3D).position.y
+	view.free()
+	GameState.structures = saved_structures
+	GameState.dug = saved_dug
+	Terrain.level_points = saved_levels
+	return "" if is_equal_approx(built_y, before - Terrain.DIG_STEP_M) else "A placed structure must follow the changed ground height."
+
+
+func test_build_mode_can_close_when_the_rover_is_away() -> String:
+	var farm: Node = MainFarmScript.new()
+	var rover := RoverController.new()
+	var hud := BuildHUD.new()
+	rover.rover_id = GameState.ROVER
+	farm._rover = rover
+	farm._hud = hud
+	var zone: String = GameState.rover_zone
+	var depth: int = GameState.rover_depth
+	var heat_trip: bool = GameState.zone_heat_trip
+	var lent: bool = GameState.rover_lent
+	var lent_from: String = GameState.rover_lent_from
+	var loading: bool = GameState._putting_farm
+	var walkers: Dictionary = CoopWalkers.out.duplicate()
+	var asking: bool = CoopWalkers.asking
+	GameState._putting_farm = true
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	GameState.rover_lent = true
+	GameState.rover_lent_from = rover.rover_id
+	CoopWalkers.out.erase(GameState.local_player_id)
+	CoopWalkers.asking = false
+	var toggle := InputEventAction.new()
+	toggle.action = &"build_mode"
+	toggle.pressed = true
+	farm._build_on = true
+	farm._build_carrying = true
+	farm._handle_build(toggle)
+	var closed: bool = not farm._build_on and not farm._build_carrying
+	farm._handle_build(toggle)
+	var still_closed: bool = not farm._build_on
+	GameState.rover_zone = zone
+	GameState.rover_depth = depth
+	GameState.zone_heat_trip = heat_trip
+	GameState.rover_lent = lent
+	GameState.rover_lent_from = lent_from
+	GameState._putting_farm = loading
+	CoopWalkers.out = walkers
+	CoopWalkers.asking = asking
+	farm.free()
+	rover.free()
+	hud.free()
+	if not closed:
+		return "An away rover must not prevent closing Build Mode and dropping the carry."
+	return "" if still_closed else "Build Mode must stay closed when the rover is away."
 
 
 func test_the_view_builds_every_kind_and_frees() -> String:

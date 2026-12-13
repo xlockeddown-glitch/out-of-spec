@@ -157,6 +157,7 @@ const MINE_GATE: String = "mine_gate"
 const INTRINSIC_STANDARD: String = "intrinsic_standard"
 ## A reward of a keepsake: its id in the data's KEEPSAKES. Cosmetic only.
 const KEEPSAKE: String = "keepsake"
+const RECIPE_REWARD_PREFIX: String = "recipe_"
 const PET_REWARD_PREFIX: String = "pet_"
 ## Slice 331: a reward of one decor piece (data/decor.json id) into the house stock.
 const DECOR_REWARD: String = "decor"
@@ -572,6 +573,8 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 		for key: String in rewards:
 			if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
 				farm.grant_pet(key.trim_prefix(PET_REWARD_PREFIX), "quest", player)
+			elif key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
+				farm.learn_recipe(player, key.trim_prefix(RECIPE_REWARD_PREFIX))
 	# Slice 331: one decor piece for the house stock, once for the farm.
 	var decor_reward: String = str(rewards.get(DECOR_REWARD, ""))
 	if decor_reward != "" and not House.piece(decor_reward).is_empty():
@@ -689,6 +692,10 @@ static func reward_text(quest: Dictionary) -> String:
 			var species := Pets.species(key.trim_prefix(PET_REWARD_PREFIX))
 			if not species.is_empty():
 				parts.append(str(species["name"]))
+		elif key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
+			var recipe := Cooking.recipe(key.trim_prefix(RECIPE_REWARD_PREFIX))
+			if not recipe.is_empty():
+				parts.append("the %s recipe" % recipe["name"])
 	if keepsake_name(str(rewards.get(KEEPSAKE, ""))) != "":
 		parts.append("a keepsake (%s)" % keepsake_name(str(rewards[KEEPSAKE])))
 	if str(rewards.get(DECOR_REWARD, "")) != "" and not House.piece(str(rewards[DECOR_REWARD])).is_empty():

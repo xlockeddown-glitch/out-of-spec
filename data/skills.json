@@ -272,7 +272,7 @@
         { "min_level": 15, "xp": 8, "source": "build_windbreak" },
         { "min_level": 18, "xp": 14, "source": "build_shed" },
         { "min_level": 22, "xp": 8, "source": "build_light" },
-        { "min_level": 26, "xp": 10, "source": "build_structure" },
+        { "min_level": 26, "xp": 10, "source": "place_structure" },
         { "min_level": 30, "xp": 16, "source": "build_greenhouse" },
         { "min_level": 34, "xp": 8, "source": "build_light" },
         { "min_level": 38, "xp": 10, "source": "build_structure" },

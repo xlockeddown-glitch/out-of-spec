@@ -286,11 +286,21 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 			return true
 		var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
 		stand = Vector2(rover.x, rover.z)
-	if not _near_cell(arguments[0], stand):
+	if action == &"place_structure" or action == &"move_structure":
+		var target: Vector3i = arguments[0]
+		var kind: String
+		if action == &"move_structure":
+			var origin := Structures.find_origin(Vector2i(target.x, target.z), farm.structures)
+			kind = str(farm.structures.get(origin, {}).get("kind", ""))
+			target = arguments[1]
+		else:
+			kind = arguments[1]
+		# The footprint's near edge is the aimed cell. Its origin can be farther away.
+		for cell: Vector2i in Structures.footprint(Vector2i(target.x, target.z), kind, arguments[2]):
+			if _near_cell(Vector3i(cell.x, 0, cell.y), stand):
+				return true
 		return false
-	if action == &"move_structure" and arguments.size() > 1 and arguments[1] is Vector3i and not _near_cell(arguments[1], stand):
-		return false
-	return true
+	return _near_cell(arguments[0], stand)
 
 
 func _near_cell(cell: Vector3i, stand: Vector2) -> bool:

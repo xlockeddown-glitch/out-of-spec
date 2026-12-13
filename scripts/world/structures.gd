@@ -189,6 +189,17 @@ static func footprint_size(kind: String, rot: int) -> Vector2i:
 	return Vector2i(deep, wide) if rot == 1 else Vector2i(wide, deep)
 
 
+## The target is the near edge of the footprint along the facing axis.
+static func placement_origin(target: Vector2i, kind: String, rot: int, forward: Vector2) -> Vector2i:
+	var size := footprint_size(kind, rot)
+	if absf(forward.x) > absf(forward.y):
+		if forward.x < 0.0:
+			target.x -= size.x - 1
+	elif forward.y < 0.0:
+		target.y -= size.y - 1
+	return target
+
+
 static func footprint(origin: Vector2i, kind: String, rot: int) -> Array[Vector2i]:
 	var size: Vector2i = footprint_size(kind, rot)
 	var cells: Array[Vector2i] = []
@@ -274,6 +285,8 @@ static func _typed(source: Dictionary) -> Dictionary[Vector2i, int]:
 
 
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	if ColonyRuin.on_footprint(cell):
+		return ColonyRuin.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):

@@ -80,18 +80,60 @@ func test_area_gate_and_outing_xp() -> String:
 	var farm := _farm()
 	farm.grant_pet("hen", "taming")
 	farm.set_active_pet("hen")
+	var required := farm.xp_for_level(Pets.training_level("pet_outing_hen"))
+	farm.give_skill_xp("taming", required, farm.local_player_id)
 	var allowed := WalkArea.get_area(MineCrawl.ID)
 	var passed: bool = farm.pet_out_allowed(allowed)
 	for area_id: String in [IceCrawl.ID, OlympusCrawl.ID, VallesCrawl.ID, VentMaze.ID]:
 		var blocked := WalkArea.get_area(area_id)
 		passed = passed and not blocked.allows_pets() and not farm.pet_out_allowed(blocked)
 		farm.visit_walk_area(area_id, farm.local_player_id)
-	passed = passed and farm.skill_xp("taming") == 0
+	passed = passed and farm.skill_xp("taming") == required
 	farm.visit_walk_area(allowed.id, farm.local_player_id)
 	farm.visit_walk_area(allowed.id, farm.local_player_id)
-	passed = passed and farm.skill_xp("taming") == _xp("pet_outing_hen")
+	passed = passed and farm.skill_xp("taming") == required + _xp("pet_outing_hen")
 	_free(farm)
 	return "" if passed else "Only pet-friendly areas allow companions and pay outing XP once per day."
+
+
+func test_curlyhair_petting_and_outing_at_level_two_are_cosmetic() -> String:
+	var farm := _farm()
+	var player := farm.local_player_id
+	var initial := farm.xp_for_level(2)
+	farm.give_skill_xp("taming", initial, player)
+	farm._pet_record(player)["owned"]["curlyhair"] = "quest"
+	var selected := farm.set_active_pet("curlyhair")
+	var petted := farm.pet_companion()
+	var after_petting := farm.skill_xp("taming")
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var allowed := farm.pet_out_allowed(area)
+	farm.visit_walk_area(area.id, player)
+	var after_outing := farm.skill_xp("taming")
+	_free(farm)
+	if selected != "" or petted != "" or not allowed:
+		return "At level 2 the Curlyhair should be selectable, pettable and allowed on a mine outing."
+	if after_petting != initial or after_outing != initial:
+		return "Taming XP after petting and outing: %d, %d (expected %d for both)." % [after_petting, after_outing, initial]
+	return ""
+
+
+func test_feeding_a_rabbit_only_awards_xp_at_its_training_level() -> String:
+	var farm := _farm()
+	var source := "pet_feed_rabbit"
+	var required := farm.xp_for_level(Pets.training_level(source))
+	farm.give_skill_xp("taming", required - 1, farm.local_player_id)
+	farm.feed_bin["corn"] = 2
+	var first := farm.feed_animals("dome_rabbit")
+	var fed: bool = farm.animal_fed_today("dome_rabbit") and farm.feed_bin.get("corn") == 1
+	var early_xp := farm.skill_xp("taming")
+	farm._step_animals_dawn(GameClock.get_day_index() + 1)
+	farm.give_skill_xp("taming", 1, farm.local_player_id)
+	var second := farm.feed_animals("dome_rabbit")
+	var paid := farm.skill_xp("taming") == required + _xp(source)
+	_free(farm)
+	if first != "" or not fed or early_xp != required - 1:
+		return "A player below the training tier can feed the rabbit without gaining Taming XP."
+	return "" if second == "" and paid else "Feeding the rabbit should award XP upon reaching its training tier."
 
 
 func test_shuttle_puts_pet_away_and_restores_it_on_return() -> String:
@@ -411,19 +453,80 @@ func test_pet_save_roundtrips_through_json_and_rejects_malformed_records() -> St
 		problems.append("A JSON-parsed pet record should load: '%s'." % problem)
 	var cases := {
 		"bad days key": func(r: Dictionary) -> void: r["days"]["tame_hen"] = 1,
-		"unknown species in days": func(r: Dictionary) -> void: r["days"]["tame/nope"] = 1,
-		"unknown owned species": func(r: Dictionary) -> void: r["owned"]["nope"] = "taming",
+		"invalid retired pet source": func(r: Dictionary) -> void: r["owned"]["retired_pet"] = 1,
+		"invalid retired pet activity day": func(r: Dictionary) -> void: r["days"]["tame/retired_pet"] = -1,
 		"non-bool help": func(r: Dictionary) -> void: r["help"] = "yes",
 		"fractional day": func(r: Dictionary) -> void: r["days"]["pet/hen"] = 1.5,
 	}
 	for label: String in cases:
 		var copy: Variant = JSON.parse_string(JSON.stringify(host.player_pets))
 		cases[label].call(copy[GUEST])
-		if Pets.saved_problem(copy) == "":
+		snapshot["player_pets"] = copy
+		if loaded.farm_from_dict(snapshot) == "":
 			problems.append("Accepted %s." % label)
 	_free(host)
 	_free(loaded)
 	return "\n".join(problems)
+
+
+func test_loading_removes_retired_pets_and_preserves_known_pet_data() -> String:
+	var loaded := _farm()
+	var snapshot := loaded.farm_to_dict()
+	snapshot["player_pets"] = {
+		GUEST: {
+			"owned": { "hen": "taming", "retired_pet": "quest" },
+			"active": "retired_pet",
+			"help": true,
+			"days": { "pet/hen": 2, "pet/retired_pet": 2, "outing/other_retired_pet": 3 },
+		},
+	}
+	var problem := loaded.farm_from_dict(snapshot)
+	var record: Dictionary = loaded.player_pets.get(GUEST, {})
+	var expected := { "owned": { "hen": "taming" }, "active": "", "help": true, "days": { "pet/hen": 2 } }
+	_free(loaded)
+	if problem != "" or record != expected:
+		return "Expected the known pet, help setting and activity to survive loading: %s %s." % [problem, record]
+	return ""
+
+
+func test_pets_shortcut_only_handles_input_when_toggling_the_panel() -> String:
+	var player := GameState.local_player_id
+	var previous_trips := GameState.shuttle_trips
+	var previous_places := GameState.player_places
+	var previous_areas: Dictionary = GameState._walkers().in_area
+	var previous_blocked := RoverController.input_blocked
+	GameState.shuttle_trips = {}
+	GameState.player_places = { player: [MineDepth.ZONE, 0] }
+	GameState._walkers().in_area = {}
+	RoverController.input_blocked = false
+	var viewport := SubViewport.new()
+	GameState.get_tree().root.add_child(viewport)
+	var panel := PetsUI.new()
+	viewport.add_child(panel)
+	var shortcut := InputEventKey.new()
+	shortcut.physical_keycode = KEY_U
+	shortcut.pressed = true
+	viewport.push_input(shortcut)
+	var ignored_away := not panel.visible and not viewport.is_input_handled()
+	GameState.player_places[player] = [ZonePresence.DOME, 0]
+	var other := Control.new()
+	other.add_to_group(QuestsUI.MODAL_GROUP)
+	viewport.add_child(other)
+	viewport.push_input(shortcut)
+	var ignored_modal := not panel.visible and not viewport.is_input_handled()
+	other.free()
+	viewport.push_input(shortcut)
+	var opened := panel.visible and viewport.is_input_handled() and RoverController.input_blocked
+	viewport.push_input(shortcut)
+	var closed := not panel.visible and viewport.is_input_handled() and not RoverController.input_blocked
+	viewport.free()
+	GameState.shuttle_trips = previous_trips
+	GameState.player_places = previous_places
+	GameState._walkers().in_area = previous_areas
+	RoverController.input_blocked = previous_blocked
+	if not (ignored_away and ignored_modal and opened and closed):
+		return "U should only consume input when opening or closing Pets (away %s, modal %s, opened %s, closed %s)." % [ignored_away, ignored_modal, opened, closed]
+	return ""
 
 
 func test_pet_home_allowed_with_a_pet_bed_area() -> String:

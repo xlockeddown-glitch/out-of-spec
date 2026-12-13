@@ -78,7 +78,7 @@ static func saved_problem(saved: Variant) -> String:
 		if not owned is Dictionary or not active is String or not help is bool or not days is Dictionary:
 			return "Invalid pet record fields."
 		for id: Variant in owned:
-			if not id is String or species(id).is_empty() or not owned[id] is String or owned[id].is_empty():
+			if not id is String or id.is_empty() or not owned[id] is String or owned[id].is_empty():
 				return "Invalid owned pet."
 		if active != "" and not owned.has(active):
 			return "Active pet must be owned."
@@ -86,9 +86,26 @@ static func saved_problem(saved: Variant) -> String:
 			if not key is String:
 				return "Invalid pet activity."
 			var parts: PackedStringArray = key.split("/")
-			if parts.size() != 2 or not parts[0] in DAILY_ACTIONS or species(parts[1]).is_empty():
+			if parts.size() != 2 or not parts[0] in DAILY_ACTIONS or parts[1].is_empty():
 				return "Unknown pet activity."
 			var day: Variant = days[key]
 			if not (day is int or day is float) or not is_finite(float(day)) or day < 0 or day != floor(day):
 				return "Invalid pet activity day."
 	return ""
+
+
+## Called after validation. A retired species can appear in an older farm.
+static func clean(saved: Dictionary) -> Dictionary:
+	var pets := saved.duplicate(true)
+	for entry: Dictionary in pets.values():
+		var owned: Dictionary = entry["owned"]
+		for id: String in owned.keys():
+			if species(id).is_empty():
+				owned.erase(id)
+		if not owned.has(entry["active"]):
+			entry["active"] = ""
+		var days: Dictionary = entry["days"]
+		for key: String in days.keys():
+			if species(key.get_slice("/", 1)).is_empty():
+				days.erase(key)
+	return pets
