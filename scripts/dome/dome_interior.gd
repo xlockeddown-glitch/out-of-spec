@@ -157,6 +157,14 @@ func _ready() -> void:
 			loom_ui.open()
 		else:
 			_toast("Loom " + note))
+	var cooking_ui := CookingUI.new()
+	cooking_ui.name = "CookingUI"
+	$UI.add_child(cooking_ui)
+	var kitchen := CookingStation.new()
+	kitchen.name = "CookingStation"
+	kitchen.position = Vector3(-2.3, 0, -2.4)
+	add_child(kitchen)
+	kitchen.clicked.connect(cooking_ui.open)
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))

@@ -71,7 +71,7 @@ func _ready() -> void:
 	fabrication.add_child(_craft)
 	_craft.text = "Craft"
 	_craft.pressed.connect(_make)
-	for recipe: Dictionary in DataManager.get_records(&"recipes", "recipes"):
+	for recipe: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
 		_recipes.add_item("%s · Level %d" % [recipe.display_name, int(recipe.min_level)])
 		_recipes.set_item_metadata(_recipes.item_count - 1, recipe)
 

@@ -106,7 +106,7 @@ func test_deposits_deplete_respawn_and_gate_higher_tiers() -> String:
 func test_each_training_band_has_distinct_playable_sources() -> String:
 	var problems: Array[String] = []
 	var activities := {
-		"fabrication": DataManager.get_records(&"recipes", "recipes"),
+		"fabrication": DataManager.get_records(&"fab_recipes", "recipes"),
 		"mechanics": DataManager.get_records(&"upgrades", "repairs") + DataManager.get_records(&"upgrades", "upgrades"),
 		"hand_mining": [],
 	}
@@ -404,10 +404,10 @@ func test_mining_command_checks_area_and_reach() -> String:
 func test_silk_and_ice_are_recipe_inputs_and_unknown_ids_are_refused() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
-	var listed: int = (DataManager.get_raw(&"recipes")["recipes"] as Array).size()
-	if DataManager.get_records(&"recipes", "recipes").size() != listed:
+	var listed: int = (DataManager.get_raw(&"fab_recipes")["recipes"] as Array).size()
+	if DataManager.get_records(&"fab_recipes", "recipes").size() != listed:
 		problems.append("A recipe was dropped while loading.")
-	for recipe: Dictionary in DataManager.get_records(&"recipes", "recipes"):
+	for recipe: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
 		for id: String in recipe.inputs:
 			if not FabRules.input_ok(id):
 				problems.append("%s has an input the loader should have refused: %s." % [recipe.id, id])
@@ -610,7 +610,7 @@ func test_loader_skips_a_recipe_with_a_bad_input_quantity_or_store() -> String:
 	var bad_count := good.duplicate(true)
 	bad_count["id"] = "fixture_bad_count"
 	bad_count["count"] = -2
-	var index: Dictionary = DataManager._index_records("recipes/recipes", [good, bad_input, bad_shape, bad_qty, bad_store, bad_count], required)
+	var index: Dictionary = DataManager._index_records("fab_recipes/recipes", [good, bad_input, bad_shape, bad_qty, bad_store, bad_count], required)
 	var problems: Array[String] = []
 	if not index.has(StringName("fixture_good")):
 		problems.append("A recipe with whole JSON quantities should load.")

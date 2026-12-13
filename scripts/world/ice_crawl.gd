@@ -58,9 +58,9 @@ static func build() -> WalkArea:
 		{ "id": "recv", "kind": "receiver", "cell": Vector2i(13, 3), "door": "d_beam" },
 	]
 	area.caches = [
-		{ "id": "c0", "cell": Vector2i(16, 1), "reward": { "credits": 30, "decor": ["decor_gauge_block_set"] } },
-		{ "id": "c1", "cell": Vector2i(15, 9), "reward": { "credits": 45, "decor": ["decor_old_standard"] } },
-		{ "id": "c2", "cell": Vector2i(1, 7), "reward": { "credits": 35, "decor": ["decor_silk_spool"] } },
+		{ "id": "c0", "cell": Vector2i(16, 1), "reward": { "credits": 30, "decor": ["decor_gauge_block_set"], "items": { "ice_salt": 1 }, "recipes": ["turnip_bake"] } },
+		{ "id": "c1", "cell": Vector2i(15, 9), "reward": { "credits": 45, "decor": ["decor_old_standard"], "items": { "crisp_crumb": 1 }, "recipes": ["fish_chowder"] } },
+		{ "id": "c2", "cell": Vector2i(1, 7), "reward": { "credits": 35, "decor": ["decor_silk_spool"], "items": { "ice_salt": 1 }, "recipes": ["green_pods"] } },
 	]
 	area.look = {
 		"floor": Color(0.62, 0.78, 0.88), "wall": Color(0.40, 0.56, 0.70), "bg": Color(0.02, 0.04, 0.08),

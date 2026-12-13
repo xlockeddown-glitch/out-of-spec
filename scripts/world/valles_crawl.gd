@@ -49,9 +49,9 @@ static func build() -> WalkArea:
 				"covers": [Vector2i(16, 6), Vector2i(16, 3)] },
 	]
 	area.caches = [
-		{ "id": "c0", "cell": Vector2i(18, 8), "reward": { "credits": 40, "decor": ["decor_gauge_block_set"] } },
-		{ "id": "c1", "cell": Vector2i(3, 5), "reward": { "credits": 50, "decor": ["decor_old_standard"] } },
-		{ "id": "c2", "cell": Vector2i(2, 1), "reward": { "credits": 60, "decor": ["decor_silk_spool"] } },
+		{ "id": "c0", "cell": Vector2i(18, 8), "reward": { "credits": 40, "decor": ["decor_gauge_block_set"], "items": { "canyon_saffron": 1 }, "recipes": ["pickled_turnip"] } },
+		{ "id": "c1", "cell": Vector2i(3, 5), "reward": { "credits": 50, "decor": ["decor_old_standard"], "items": { "crisp_crumb": 1 }, "recipes": ["berry_crumble"] } },
+		{ "id": "c2", "cell": Vector2i(2, 1), "reward": { "credits": 60, "decor": ["decor_silk_spool"], "items": { "mine_cumin": 1 }, "recipes": ["long_walk_stew"] } },
 	]
 	# The alcove is drawn raised; the collision stays one flat floor (a visual height only).
 	area.high_cells = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1),

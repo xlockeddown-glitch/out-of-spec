@@ -83,7 +83,7 @@ static func problem(farm: Node, recipe: Dictionary, player_id: String) -> String
 
 
 static func craft(farm: Node, recipe_id: String, player_id: String) -> String:
-	var recipe: Dictionary = DataManager.get_record(&"recipes", recipe_id, "recipes")
+	var recipe: Dictionary = DataManager.get_record(&"fab_recipes", recipe_id, "recipes")
 	var refusal := problem(farm, recipe, player_id)
 	if refusal != "":
 		return refusal

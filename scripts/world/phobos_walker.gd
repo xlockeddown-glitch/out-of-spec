@@ -73,6 +73,7 @@ func _physics_process(delta: float) -> void:
 			Input.get_axis(&"rover_forward", &"rover_reverse"))
 	if stamina != null:
 		var running: bool = not blocked and keys != Vector2.ZERO and Input.is_action_pressed(&"walk_run")
+		stamina.drain_mult = MealBuffs.factor(MealBuffs.STAMINA, GameState.local_player_id)
 		var may_run: bool = stamina.tick(delta, running, climbing)
 		speed_mult = Stamina.RUN_MULT if running and may_run else 1.0
 	var jump: bool = camera != null and not blocked and Input.is_action_just_pressed(&"rover_till")
@@ -82,7 +83,7 @@ func _physics_process(delta: float) -> void:
 ## One tick. `to` is the heading (up to 1 long); `jump` asks for a jump, which a walker
 ## on the deck, off the tether, on a moon takes.
 func walk(to: Vector3, delta: float, jump: bool = false) -> void:
-	var speed: float = MoonGravity.speed_mps(moon) * speed_mult
+	var speed: float = MoonGravity.speed_mps(moon) * speed_mult * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
 	var fall: float = MoonGravity.fall_mps2(moon)
 	var sideways := Vector3.ZERO
 	var rise: float = 0.0

@@ -229,6 +229,7 @@ func tick_hazards(delta: float) -> void:
 		return
 	var cell: Vector2i = area.world_to_cell(walker.global_position)
 	state.tick_clock(delta)
+	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
 	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % EXPLORE_CELLS == 0:
 		_skill_xp("navigation", EXPLORE_XP)

@@ -46,6 +46,6 @@ static func build() -> WalkArea:
 	area.pieces = [{ "id": "socket", "kind": "socket", "label": "BREAKER BOX", "cell": Vector2i(9, 2), "requires": "breaker", "door": "power" },
 		{ "id": "sled", "kind": "block", "label": "PUSH SLED", "cell": Vector2i(13, 5), "pad": Vector2i(15, 5), "door": "track" }]
 	area.caches = [{ "id": "breaker", "cell": Vector2i(1, 7), "label": "BREAKER CACHE", "reward": { "pickup": "breaker" } },
-		{ "id": "stores", "cell": Vector2i(17, 7), "reward": { "items": { "gauge_blocks": 1, "old_standard": 1, "optical_silk_spool": 1, "decor_crate_lamp": 1 } } }]
+		{ "id": "stores", "cell": Vector2i(17, 7), "reward": { "items": { "gauge_blocks": 1, "old_standard": 1, "optical_silk_spool": 1, "decor_crate_lamp": 1, "vent_pepper": 1 }, "recipes": ["saffron_fish"] } }]
 	area.levers = [{ "id": "release", "cell": Vector2i(17, 3), "door": "grate" }]
 	return area
