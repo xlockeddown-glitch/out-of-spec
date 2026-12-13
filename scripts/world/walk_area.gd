@@ -44,6 +44,17 @@ var pieces: Array[Dictionary] = []
 ## Where the exit hatch leads (a scene path) and what to call it.
 var exit_scene: String = ""
 var exit_text: String = "Back up the hatch"
+## Slice 322: the floor is slippery (the walker slides) [PLACEHOLDER].
+var slippery: bool = false
+## Visual only: cells drawn raised, as a high ledge or alcove [PLACEHOLDER].
+var high_cells: Array[Vector2i] = []
+## Looks, all optional [PLACEHOLDER]: "floor", "wall", "ambient", "bg" (Colors), "ambient_energy" (float),
+## "icicles" (bool), "sky" (bool: a sun from above), "lights" ([{ "cell", "color" }]).
+var look: Dictionary = {}
+## Where the hatch that leads here is: the zone's place id and a check that a position is at it (the
+## rover parked there). Co-op reads these to let a guest in; "" and an invalid Callable mean no hatch.
+var hub_place: String = ""
+var near_hub: Callable = Callable()
 
 # --- Slice 323: optional extras; each is empty (and so off) unless an area sets it. ---
 ## Seconds of air a visit holds; 0 means WalkAreaState.AIR_LIMIT_S [PLACEHOLDER].
@@ -102,6 +113,8 @@ static func _ensure() -> void:
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[VentMaze.ID] = VentMaze.for_seed(0)
+	_registry[IceCrawl.ID] = IceCrawl.build()
+	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
 
 
@@ -153,6 +166,34 @@ func lever_in(lever_id: String) -> Dictionary:
 		if lever["id"] == lever_id:
 			return lever
 	return {}
+
+
+## The puzzle piece `piece_id` (slice 322): { "id", "kind", "cell", ...kind's own keys }, or {}.
+func piece_in(piece_id: String) -> Dictionary:
+	for piece: Dictionary in pieces:
+		if piece["id"] == piece_id:
+			return piece
+	return {}
+
+
+## "frozen" for a door that only a heater opens, else "".
+func door_kind(door_id: String) -> String:
+	for door: Dictionary in doors:
+		if door["id"] == door_id:
+			return str(door.get("kind", ""))
+	return ""
+
+
+## Whatever `target_id` names that a host command may act on, with its cell: a lever, a piece or a door.
+func target_in(target_id: String) -> Dictionary:
+	var found: Dictionary = lever_in(target_id)
+	if found.is_empty():
+		found = piece_in(target_id)
+	if found.is_empty():
+		for door: Dictionary in doors:
+			if door["id"] == target_id:
+				return door
+	return found
 
 
 func cache_in(cache_id: String) -> Dictionary:
@@ -247,12 +288,33 @@ func problem() -> String:
 	for cell: Vector2i in [spawn_cell, hatch_cell]:
 		if char_at(cell) == WALL:
 			return "'%s' has a spawn or hatch in a wall." % id
+	var seen_ids: Dictionary = {}
 	for lever: Dictionary in levers:
+		if seen_ids.has(str(lever["id"])):
+			return "'%s' uses the id '%s' twice." % [id, lever["id"]]
+		seen_ids[str(lever["id"])] = true
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
-	for prop: Dictionary in levers + doors + caches:
-		if char_at(prop.cell) == WALL:
-			return "A prop of '%s' is in a wall." % id
+	for piece: Dictionary in pieces:
+		if not piece.has("id") or not piece.has("kind") or not piece.has("cell"):
+			return "A piece of '%s' needs an id, a kind and a cell." % id
+		if seen_ids.has(str(piece["id"])):
+			return "'%s' uses the id '%s' twice." % [id, piece["id"]]
+		seen_ids[str(piece["id"])] = true
+		if char_at(piece["cell"]) == WALL:
+			return "Piece '%s' of '%s' is in a wall." % [piece["id"], id]
+		if piece.has("door") and not str(piece["door"]) in door_ids():
+			return "Piece '%s' of '%s' opens a door that is not there." % [piece["id"], id]
+		for covered: Vector2i in piece.get("covers", []):
+			if char_at(covered) != LEDGE:
+				return "Piece '%s' of '%s' covers a cell that is not a ledge." % [piece["id"], id]
+	for door_id: String in door_ids():
+		if seen_ids.has(door_id):
+			return "'%s' uses the id '%s' twice." % [id, door_id]
+		seen_ids[door_id] = true
+	for cache: Dictionary in caches:
+		if char_at(cache["cell"]) == WALL:
+			return "A cache of '%s' is in a wall." % id
 	for cell: Vector2i in thin_air.keys() + air_refills + blast.get("cells", []):
 		if char_at(cell) != FLOOR:
 			return "A hazard or refill of '%s' needs floor." % id

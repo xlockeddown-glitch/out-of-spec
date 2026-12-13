@@ -205,7 +205,7 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 	area.air_refills = tanks
 	for fraction: float in PATCH_AT:
 		var center: Vector2i = path[roundi(length * fraction)]
-		area.pieces.append({ "kind": "thin_air", "cell": center })
+		area.pieces.append({ "id": "thin%d" % area.pieces.size(), "kind": "thin_air", "cell": center })
 		for cell: Vector2i in _distances(cells, center, Vector2i.ZERO, RADIUS):
 			area.thin_air[cell] = true
 	for i: int in sides.size():
@@ -221,7 +221,7 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 					ends.erase(cell)
 					break
 		area.levers.append({ "id": "l%d" % i, "door": area.doors[i].id, "cell": switch_cell })
-	area.pieces.append({ "kind": "map", "cell": _take_end(ends, distances, length * MAP_AT) })
+	area.pieces.append({ "id": "vent_map", "kind": "map", "cell": _take_end(ends, distances, length * MAP_AT) })
 	for i: int in CREDITS.size():
 		var cell: Vector2i = far if i == CACHE_AT.size() else _take_end(ends, distances, length * CACHE_AT[i])
 		area.caches.append({ "id": "c%d" % i, "cell": cell, "reward": { "credits": CREDITS[i] } })

@@ -568,6 +568,8 @@ func _area_entries() -> Dictionary:
 		MineCrawl.ID: [MineDepth.ZONE, MineCrawl.near_hub_hatch],
 		OlympusCrawl.ID: [OlympusDepth.ZONE, OlympusCrawl.near_hub_hatch],
 		VentMaze.ID: [MineDepth.ZONE, VentMaze.near_hub_hatch],
+		IceCrawl.ID: [IceDepth.ZONE, IceCrawl.near_hub_hatch],
+		VallesCrawl.ID: [VallesDepth.ZONE, VallesCrawl.near_hub_hatch],
 	}
 
 

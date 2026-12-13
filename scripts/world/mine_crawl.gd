@@ -40,4 +40,6 @@ static func build() -> WalkArea:
 	area.caches = [{ "id": "c0", "cell": Vector2i(10, 3), "reward": { "credits": 40 } }]
 	area.exit_scene = SceneSwitcher.MINE_SCENE
 	area.exit_text = "Back up to the mine hub"
+	area.hub_place = MineDepth.ZONE
+	area.near_hub = near_hub_hatch
 	return area
