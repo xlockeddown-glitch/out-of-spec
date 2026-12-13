@@ -17,6 +17,8 @@ const RADIUS: int = 3
 ## Shortest solution the air tanks can sit on [PLACEHOLDER]. The first tank's index is
 ## round(length * 0.15) - RADIUS - 1, which stays past the spawn only from this length up.
 const MIN_PATH: int = 30
+## Layout retries before giving up loudly instead of hanging [PLACEHOLDER].
+const MAX_TRIES: int = 200
 const AIR_S: float = 40.0
 const MAP_AT: float = 0.35
 const CACHE_AT: Array[float] = [0.2, 0.45, 0.65, 0.85]
@@ -66,9 +68,13 @@ static func build(seed_value: int) -> WalkArea:
 	area.pets_allowed = false
 	area.air_limit_s = AIR_S
 	var ready := false
-	while not ready:
+	var tries: int = 0
+	while not ready and tries < MAX_TRIES:
+		tries += 1
 		_clear_layout(area)
 		ready = _layout(area, rng) and area.problem() == "" and _safe_entrance(area) and _tanks_before_patches(area)
+	if not ready:
+		push_error("VentMaze seed %d: no valid layout in %d tries" % [seed_value, MAX_TRIES])
 	return area
 
 
@@ -166,7 +172,6 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 	var tanks: Array[Vector2i] = []
 	for fraction: float in PATCH_AT:
 		var index: int = roundi(length * fraction) - RADIUS - 1
-		assert(index >= 1)
 		if index < 1:
 			return false
 		tanks.append(path[index])
