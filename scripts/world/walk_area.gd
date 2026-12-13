@@ -13,6 +13,11 @@ const WALL_H_M: float = 1.5
 const WALL: String = "#"
 const FLOOR: String = "."
 const LEDGE: String = "v"
+## How near a walker must be to use a thing (lever, cache, ladder), m [PLACEHOLDER].
+const REACH_M: float = 2.6
+## Slack on top of REACH_M for a ladder jump the host checks: the walker may have moved a
+## little between its last sent place and pressing the ladder, m [PLACEHOLDER].
+const LADDER_SLACK_M: float = 1.0
 
 var id: String = ""
 var title: String = ""
@@ -35,6 +40,28 @@ var pieces: Array[Dictionary] = []
 ## Where the exit hatch leads (a scene path) and what to call it.
 var exit_scene: String = ""
 var exit_text: String = "Back up the hatch"
+
+# --- Slice 323: optional extras; each is empty (and so off) unless an area sets it. ---
+## Seconds of air a visit holds; 0 means WalkAreaState.AIR_LIMIT_S [PLACEHOLDER].
+var air_limit_s: float = 0.0
+## Stacked bands of one grid: [{ "name": String, "rows_from": int, "rows_to": int, "tint": Color }].
+var levels: Array[Dictionary] = []
+## One end of a ladder (add the reverse pair too): [{ "id": String, "cell": Vector2i, "to_cell": Vector2i, "text": String }].
+var ladders: Array[Dictionary] = []
+## Air refill stations: [{ "id": String, "cell": Vector2i }].
+var refills: Array[Dictionary] = []
+## Steam valves (turning cycles 0..states-1): [{ "id": String, "cell": Vector2i, "states": int }].
+var valves: Array[Dictionary] = []
+## A door that is open while the valves match: [{ "door": String, "want": { valve_id: state } }].
+var valve_doors: Array[Dictionary] = []
+## Pressure plates: [{ "id": String, "cell": Vector2i }].
+var plates: Array[Dictionary] = []
+## A door the plates open when stepped on in order: [{ "door": String, "sequence": [plate ids] }].
+var plate_doors: Array[Dictionary] = []
+## Two switches per door, both held at once: [{ "id": String, "cell": Vector2i, "door": String }].
+var pair_switches: Array[Dictionary] = []
+## Where the dark hazard is: only inside these rects the torch is short. Empty means the whole area when "dark" is on.
+var dark_cells: Array[Rect2i] = []
 
 static var _registry: Dictionary = {}
 
@@ -68,6 +95,7 @@ static func _ensure() -> void:
 ## factory in its own file.
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
+	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
 
 
 func width() -> int:
@@ -134,6 +162,74 @@ func door_ids() -> Array[String]:
 	return out
 
 
+func _find(list: Array[Dictionary], key: String, value: String) -> Dictionary:
+	for item: Dictionary in list:
+		if str(item.get(key, "")) == value:
+			return item
+	return {}
+
+
+func valve_in(valve_id: String) -> Dictionary:
+	return _find(valves, "id", valve_id)
+
+
+func plate_in(plate_id: String) -> Dictionary:
+	return _find(plates, "id", plate_id)
+
+
+func switch_in(switch_id: String) -> Dictionary:
+	return _find(pair_switches, "id", switch_id)
+
+
+func refill_in(refill_id: String) -> Dictionary:
+	return _find(refills, "id", refill_id)
+
+
+## True when `a` to `b` is a climb: `a` near one end of a ladder and `b` near its other end
+## (the host allows this jump in the walker's speed check).
+func is_ladder_jump(a: Vector3, b: Vector3, tolerance_m: float = REACH_M + LADDER_SLACK_M) -> bool:
+	for ladder: Dictionary in ladders:
+		var from_at: Vector3 = cell_to_world(ladder["cell"])
+		var to_at: Vector3 = cell_to_world(ladder["to_cell"])
+		if Vector2(a.x - from_at.x, a.z - from_at.z).length() <= tolerance_m and Vector2(b.x - to_at.x, b.z - to_at.z).length() <= tolerance_m:
+			return true
+	return false
+
+
+func ladder_in(ladder_id: String) -> Dictionary:
+	return _find(ladders, "id", ladder_id)
+
+
+## The level's index a cell is in, or -1.
+func level_of(cell: Vector2i) -> int:
+	for index: int in levels.size():
+		if cell.y >= int(levels[index]["rows_from"]) and cell.y <= int(levels[index]["rows_to"]):
+			return index
+	return -1
+
+
+## True when `cell` is in the dark section (any cell, when the area is dark with no rects).
+func is_dark_cell(cell: Vector2i) -> bool:
+	if dark_cells.is_empty():
+		return has_hazard("dark")
+	for rect: Rect2i in dark_cells:
+		if rect.has_point(cell):
+			return true
+	return false
+
+
+## The doors that need no lever: every one a valve, plate or switch pair works.
+func puzzle_door_ids() -> Array[String]:
+	var out: Array[String] = []
+	for list: Array[Dictionary] in [valve_doors, plate_doors]:
+		for item: Dictionary in list:
+			out.append(str(item["door"]))
+	for item: Dictionary in pair_switches:
+		if not str(item["door"]) in out:
+			out.append(str(item["door"]))
+	return out
+
+
 ## Why this definition cannot be built, or "".
 func problem() -> String:
 	if id == "" or rows.is_empty():
@@ -147,4 +243,18 @@ func problem() -> String:
 	for lever: Dictionary in levers:
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
+	for door: String in puzzle_door_ids():
+		if not door in door_ids():
+			return "A puzzle of '%s' opens door '%s' that is not there." % [id, door]
+	for item: Dictionary in valve_doors:
+		for valve_id: Variant in (item["want"] as Dictionary):
+			if valve_in(str(valve_id)).is_empty():
+				return "A valve door of '%s' wants a valve that is not there." % id
+	for item: Dictionary in plate_doors:
+		for plate_id: Variant in (item["sequence"] as Array):
+			if plate_in(str(plate_id)).is_empty():
+				return "A plate door of '%s' wants a plate that is not there." % id
+	for ladder: Dictionary in ladders:
+		if char_at(ladder["cell"]) == WALL or char_at(ladder["to_cell"]) == WALL:
+			return "A ladder of '%s' starts or ends in a wall." % id
 	return ""
