@@ -38,18 +38,6 @@ static func apply_dish(pid: String, dish_id: String, now: float = -1.0) -> bool:
 	return apply(pid, str(buff.get("kind", "")), float(buff.get("magnitude", 0.0)), float(buff.get("duration_s", 0.0)), now)
 
 
-## Drops what has run out.
-static func tick(now: float = -1.0) -> void:
-	var at: float = now if now >= 0.0 else now_s()
-	for pid: Variant in _active.keys():
-		var mine: Dictionary = _active[pid]
-		for kind: Variant in mine.keys():
-			if float(mine[kind]["expires"]) <= at:
-				mine.erase(kind)
-		if mine.is_empty():
-			_active.erase(pid)
-
-
 static func remaining(pid: String, kind: String, now: float = -1.0) -> float:
 	var at: float = now if now >= 0.0 else now_s()
 	var buff: Dictionary = (_active.get(pid, {}) as Dictionary).get(kind, {})

@@ -187,6 +187,91 @@ func test_experiment_refuses_what_you_do_not_hold_and_known_recipes_cost_nothing
 	return problem
 
 
+func test_experiment_refuses_non_ingredients_and_the_fish_tag_and_takes_nothing() -> String:
+	var gs: GameStateScript = _state()
+	_crops(gs, "biscuit_reed", 2)
+	var problem := ""
+	for bad: Array in [["no_such_thing"], ["fish_any"], ["biscuit_reed", "fish_any"], ["biscuit_reed", "weird id"]]:
+		var out: Dictionary = gs.experiment_dish(bad, ME)
+		if str(out.get("result", "")) != "refused" or bool(out.get("ok", true)):
+			problem = "%s should be refused, got %s." % [bad, out]
+			break
+		if _crop_count(gs, "biscuit_reed") != 2:
+			problem = "%s took ingredients." % [bad]
+			break
+	gs.free()
+	return problem
+
+
+func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() -> String:
+	var gs: GameStateScript = _state()
+	gs.player_skill_xp = {}
+	_crops(gs, "lensberry", 2)
+	_crops(gs, "bubble_pods", 3)
+	_crops(gs, "dust_turnip", 1)
+	_crops(gs, "biscuit_reed", 1)
+	var problem := ""
+	var before: int = gs.harvest_bin.size()
+	var under: Dictionary = gs.experiment_dish(["lensberry", "lensberry", "bubble_pods"], ME)
+	var card: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+	if str(under.get("result", "")) != "refused" or not str(under["text"]).contains("level"):
+		problem = "An under-level experiment recipe should refuse with a level hint: %s." % [under]
+	elif str(card.get("result", "")) != "refused":
+		problem = "An unlearned card recipe should refuse: %s." % [card]
+	elif gs.harvest_bin.size() != before or gs.dishes_held.has(ME):
+		problem = "A refused experiment took ingredients or gave a dish."
+	else:
+		gs.player_skill_xp = { ME: { "cooking": HIGH_XP } }
+		var card_high: Dictionary = gs.experiment_dish(["bubble_pods", "bubble_pods", "bubble_pods", "dust_turnip", "biscuit_reed"], ME)
+		if str(card_high.get("result", "")) != "refused" or not str(card_high["text"]).contains("card") or gs.harvest_bin.size() != before:
+			problem = "A card recipe at level should still need the card: %s." % [card_high]
+	gs.free()
+	return problem
+
+
+## A stand-in for the Fishing slice: ids as it lists them, take_fish that can be told to fail.
+func _fake_fishing(items: Array, fail: bool) -> GDScript:
+	var script := GDScript.new()
+	script.source_code = "extends RefCounted\nstatic var held: Array = %s\nstatic var fail: bool = %s\nstatic func fish_items(_p: String) -> Array:\n\treturn held.duplicate()\nstatic func take_fish(_p: String, id: String) -> bool:\n\tif fail or not held.has(id):\n\t\treturn false\n\theld.erase(id)\n\treturn true\n" % [var_to_str(items), str(fail)]
+	script.reload()
+	return script
+
+
+func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dish() -> String:
+	var problem := ""
+	var gs: GameStateScript = _state()
+	_crops(gs, "biscuit_reed", 1)
+	Cooking.fishing_override = _fake_fishing(["fish_carp"], false)
+	var ok: Dictionary = gs.cook_dish("fish_fry", ME)
+	if not bool(ok.get("ok", false)) or not (Cooking.fishing_override.get("held") as Array).is_empty():
+		problem = "A fish listed as fish_carp should be taken as fish_carp: %s." % [ok]
+	gs.free()
+	if problem == "":
+		gs = _state()
+		_crops(gs, "biscuit_reed", 1)
+		Cooking.fishing_override = _fake_fishing(["carp"], true)
+		var out: Dictionary = gs.cook_dish("fish_fry", ME)
+		if bool(out.get("ok", true)) or gs.dishes_held.has(ME) or _crop_count(gs, "biscuit_reed") != 1:
+			problem = "A failed fish take must refuse with nothing used: %s." % [out]
+		gs.free()
+	Cooking.fishing_override = null
+	return problem
+
+
+func test_cooking_commands_refuse_bad_input_through_farm_commands() -> String:
+	for case: Array in [
+		[&"cook_dish", [5]], [&"cook_dish", []], [&"eat_dish", [[]]], [&"experiment_dish", ["not_an_array"]], [&"experiment_dish", []],
+	]:
+		if FarmCommands.problem(case[0], case[1]) == "":
+			return "%s with %s should be a problem." % [case[0], case[1]]
+		if typeof(FarmCommands.refusal(case[0], "no")) == TYPE_NIL:
+			return "%s refusal has no shape." % case[0]
+	for good: Array in [[&"cook_dish", ["reed_porridge"]], [&"eat_dish", ["reed_porridge"]], [&"experiment_dish", [["a"]]]]:
+		if FarmCommands.problem(good[0], good[1]) != "":
+			return "%s should be a valid request: %s." % [good[0], FarmCommands.problem(good[0], good[1])]
+	return ""
+
+
 func test_a_recipe_card_teaches_once_and_unlocks_cooking() -> String:
 	var gs: GameStateScript = _state()
 	var problem := ""

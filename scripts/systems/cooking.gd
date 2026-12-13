@@ -26,6 +26,8 @@ static var _tiers: Dictionary = {}
 static var _recipes: Dictionary = {}
 static var _order: Array[String] = []
 static var _ingredients: Dictionary = {}
+## Tests only: a stand-in for the Fishing script.
+static var fishing_override: Script = null
 
 
 static func _load() -> void:
@@ -174,14 +176,16 @@ static func cooked_count(farm: Node, pid: String, id: String) -> int:
 ## static fish_items(player) (an Array of fish ids, or a Dictionary id -> count) and
 ## take_fish(player, id) are called. Nothing here depends on it being there.
 static func fishing_script() -> Script:
+	if fishing_override != null:
+		return fishing_override
 	for entry: Dictionary in ProjectSettings.get_global_class_list():
 		if str(entry.get("class", "")) == "Fishing" and ResourceLoader.exists(str(entry.get("path", ""))):
 			return load(str(entry["path"])) as Script
 	return null
 
 
-## Every fish the player holds, one id per fish (empty without the fishing slice).
-static func fish_ingredients(pid: String) -> Array[String]:
+## The fish ids exactly as Fishing.fish_items gave them, one per fish.
+static func _raw_fish(pid: String) -> Array[String]:
 	var out: Array[String] = []
 	var script: Script = fishing_script()
 	if script == null or not script.has_method(&"fish_items"):
@@ -190,19 +194,35 @@ static func fish_ingredients(pid: String) -> Array[String]:
 	if held is Dictionary:
 		for id: Variant in held:
 			for n: int in int(held[id]):
-				out.append(str(id) if is_fish(str(id)) else "fish_" + str(id))
+				out.append(str(id))
 	elif held is Array:
 		for id: Variant in held:
-			out.append(str(id) if is_fish(str(id)) else "fish_" + str(id))
+			out.append(str(id))
+	return out
+
+
+static func _fish_ingredient_id(raw: String) -> String:
+	return raw if is_fish(raw) else "fish_" + raw
+
+
+## Every fish the player holds, one id per fish (empty without the fishing slice).
+static func fish_ingredients(pid: String) -> Array[String]:
+	var out: Array[String] = []
+	for raw: String in _raw_fish(pid):
+		out.append(_fish_ingredient_id(raw))
 	return out
 
 
 ## Takes one fish out of the player's catch; false when there is no fishing slice or no such fish.
+## The id Fishing gets is the one it listed (fish_ingredients adds a "fish_" prefix only when missing).
 static func take_fish(pid: String, id: String) -> bool:
 	var script: Script = fishing_script()
-	if script == null or not script.has_method(&"take_fish"):
+	if script == null or not script.has_method(&"take_fish") or id == FISH_TAG:
 		return false
-	return bool(script.call(&"take_fish", pid, id.trim_prefix("fish_") if id != FISH_TAG else id))
+	for raw: String in _raw_fish(pid):
+		if _fish_ingredient_id(raw) == id:
+			return bool(script.call(&"take_fish", pid, raw))
+	return false
 
 
 ## How many of ingredient `id` the player can use now.
@@ -255,13 +275,32 @@ static func shortage(farm: Node, pid: String, r: Dictionary) -> String:
 
 
 ## Takes the picks out of the farm: crops from the harvest bin (out-of-spec ones first, they sell worst), the rest from the walk finds, fish from the catch.
-static func consume(farm: Node, pid: String, picks: Dictionary) -> void:
+## Fish go first, and if one cannot be taken the fish already taken are given back (when Fishing can
+## take them back) and nothing else is touched. False then: the caller must refuse, with no dish.
+static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
+	var taken: Array[String] = []
+	for id: Variant in picks:
+		if not is_fish(str(id)):
+			continue
+		for n: int in int(picks[id]):
+			var raw: String = ""
+			for candidate: String in _raw_fish(pid):
+				if _fish_ingredient_id(candidate) == str(id):
+					raw = candidate
+					break
+			if raw != "" and take_fish(pid, str(id)):
+				taken.append(raw)
+				continue
+			var script: Script = fishing_script()
+			if script != null and script.has_method(&"give_fish"):
+				for back: String in taken:
+					script.call(&"give_fish", pid, back)
+			return false
 	for id: Variant in picks:
 		var count: int = int(picks[id])
 		var src: String = str(ingredient(str(id)).get("source", ""))
 		if is_fish(str(id)):
-			for n: int in count:
-				take_fish(pid, str(id))
+			continue
 		elif src == "crop":
 			for n: int in count:
 				var best: int = -1
@@ -279,6 +318,7 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> void:
 				farm.walk_collectibles[str(id)] = left
 			else:
 				farm.walk_collectibles.erase(str(id))
+	return true
 
 
 static func _uses_rare(picks: Dictionary) -> bool:
@@ -306,7 +346,8 @@ static func cook(farm: Node, pid: String, recipe_id: String) -> Dictionary:
 	var picks: Dictionary = plan(farm, pid, r)
 	if picks.is_empty():
 		return { "ok": false, "text": shortage(farm, pid, r) if shortage(farm, pid, r) != "" else "You have no fish." }
-	consume(farm, pid, picks)
+	if not consume(farm, pid, picks):
+		return { "ok": false, "text": "Could not take the fish out of your catch." }
 	_add_dish(farm, pid, recipe_id)
 	var xp: int = int(r["xp"])
 	farm.add_skill_xp(pid, SKILL, xp, str(r["source"]))
@@ -333,14 +374,23 @@ static func experiment(farm: Node, pid: String, ids: Array) -> Dictionary:
 		return { "ok": false, "result": "refused", "text": "Pick between 1 and %d ingredients." % MAX_PICKS }
 	var picks: Dictionary = {}
 	for id: Variant in ids:
-		picks[str(id)] = int(picks.get(str(id), 0)) + 1
+		var pick: String = str(id)
+		if pick == FISH_TAG or (ingredient(pick).is_empty() and not is_fish(pick)):
+			return { "ok": false, "result": "refused", "text": "That is not something you can cook with." }
+		picks[pick] = int(picks.get(pick, 0)) + 1
 	for id: Variant in picks:
 		if have(farm, pid, str(id)) < int(picks[id]):
 			return { "ok": false, "result": "refused", "text": "You do not have %d %s." % [int(picks[id]), ingredient_name(str(id))] }
 	var found: Dictionary = resolve(ids)
 	if not found.is_empty() and is_known(farm, pid, str(found["id"])):
 		return { "ok": false, "result": "known", "text": "That is %s: you already know it. Cook it from the COOK tab." % str(found["name"]) }
-	consume(farm, pid, picks)
+	if not found.is_empty():
+		if level(farm, pid) < int(found["min_level"]):
+			return { "ok": false, "result": "refused", "text": "That is a real recipe, but it needs Cooking level %d." % int(found["min_level"]) }
+		if str(found["how_learned"]) not in ["experiment", "start"]:
+			return { "ok": false, "result": "refused", "text": "That is a real recipe: you need the recipe card first." }
+	if not consume(farm, pid, picks):
+		return { "ok": false, "result": "refused", "text": "Could not take the fish out of your catch." }
 	if not found.is_empty() and str(found["how_learned"]) == "experiment" and level(farm, pid) >= int(found["min_level"]):
 		var book: Dictionary = farm.recipes_known.get_or_add(pid, {})
 		book[str(found["id"])] = 1
