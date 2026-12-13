@@ -107,6 +107,11 @@ static func reward_text(reward: Dictionary) -> String:
 		bits.append("the " + str(standard_id).replace("_", " "))
 	for decor_id: Variant in reward.get("decor", []):
 		bits.append(decor_name(str(decor_id)))
+	for recipe_id: Variant in reward.get("recipes", []):
+		bits.append("the recipe for " + Cooking.dish_name(str(recipe_id)))
+	for item: Variant in reward.get("items", {}):
+		if not Cooking.ingredient(str(item)).is_empty():
+			bits.append("%d %s" % [int(reward["items"][item]), Cooking.ingredient_name(str(item))])
 	return "You take " + ", ".join(bits) + "."
 
 

@@ -118,7 +118,7 @@ static func _is_free(at: Vector2) -> bool:
 
 func walk(to: Vector3, delta: float) -> void:
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
-	var speed_mps: float = SPEED_MPS
+	var speed_mps: float = SPEED_MPS * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
 	# Wading, as the rover does.
 	var here := Vector2(global_position.x, global_position.z)
 	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here):

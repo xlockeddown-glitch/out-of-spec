@@ -21,6 +21,9 @@ signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged 
 signal floaters_changed
 signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
+signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
+## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
+signal dish_displayed(dish_id: String)
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
 signal test_pod_changed  # the Ice Caves test pod was opened today (feat/test-pod)
 signal deimos_crates_changed  # a Deimos depth-1 crate was opened today
@@ -134,6 +137,7 @@ const TIRE_ID: String = "rover_tire_pressure"
 const THERMOMETER_ID: String = "terrarium_thermometer"
 const SPECIES_TABLE: StringName = &"tarantula_species"
 const ITEMS_TABLE: StringName = &"items"
+const RECIPE_CARD_PREFIX: String = "recipe_card_"
 const ECONOMY_TABLE: StringName = &"economy"
 const DRIFT_TABLE: StringName = &"sensor_drift_config"
 const DISPATCH_TABLE: StringName = &"dialogue_dispatches"
@@ -337,6 +341,11 @@ var walk_heaters: Dictionary = {}
 
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
+## Cooking (slice 330), per player: { player: { recipe id: times cooked } } for each recipe learned (a card,
+## an experiment, a quest; 0 = learned, never cooked), and { player: { dish id: count } } for dishes in hand.
+## Host-run, saved (SAVED_LATER: an old save loads {}).
+var recipes_known: Dictionary = {}
+var dishes_held: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1149,7 +1158,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "fish_log", "fish_bags", "fish_paid", "fish_next_id"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1450,6 +1459,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return WalkAreaState.items_problem(data["walk_collectibles"])
 	if data.has("decor_found") and WalkPuzzles.decor_problem(data["decor_found"]) != "":
 		return WalkPuzzles.decor_problem(data["decor_found"])
+	if data.has("recipes_known") and Cooking.known_problem(data["recipes_known"]) != "":
+		return Cooking.known_problem(data["recipes_known"])
+	if data.has("dishes_held") and Cooking.dishes_problem(data["dishes_held"]) != "":
+		return Cooking.dishes_problem(data["dishes_held"])
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -1902,6 +1915,8 @@ func put_farm(data: Dictionary) -> void:
 			walk_collectibles.clear()
 			for item: Variant in value:
 				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
+		elif field in ["recipes_known", "dishes_held"] and value is Dictionary:
+			set(field, Cooking.clean_counts(value))  # JSON gives whole floats
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -9580,12 +9595,19 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 	walk_areas[area_id] = state.to_dict()
 	_pay_walk_reward(reward, player_id)
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
-	_grant_walk_reward(reward)
+	_grant_walk_reward(reward, _player(player_id))
 	return ""
 
 
 ## Slice 323: the rest of a cache's reward: rare standards, decor and the rare-find hook.
-func _grant_walk_reward(reward: Dictionary) -> void:
+## Slice 330: and recipe cards ("recipes": [recipe ids]) for the one who opened it.
+func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
+	for recipe_id: Variant in reward.get("recipes", []):
+		learn_recipe(player_id, str(recipe_id))
+	# Slice 324's colony ruin hands the card over as an item ("recipe_card_<recipe id>").
+	for item_id: Variant in reward.get("items", {}):
+		if str(item_id).begins_with(RECIPE_CARD_PREFIX):
+			learn_recipe(player_id, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
 	for decor_id: Variant in reward.get("decor", []):
@@ -9593,6 +9615,58 @@ func _grant_walk_reward(reward: Dictionary) -> void:
 		post_phone("FOUND: %s, for the colony." % WalkPuzzles.decor_name(str(decor_id)))
 	if str(reward.get("find", "")) != "":
 		_rare_find_hook(str(reward["find"]))
+
+
+## Slice 330: teaches `player_id` a recipe (a card in a cache; slice 324's colony ruins call this too,
+## and a quest reward key recipe_<id> would). False when it is unknown or already learned.
+func learn_recipe(player_id: String, recipe_id: String) -> bool:
+	if FarmCommands.guest or Cooking.recipe(recipe_id).is_empty():
+		return false
+	var player: String = _player(player_id)
+	var book: Dictionary = recipes_known.get_or_add(player, {})
+	if book.has(recipe_id):
+		return false
+	book[recipe_id] = 0
+	post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
+	cooking_changed.emit()
+	return true
+
+
+## Host: cooks a recipe at the station for the player. { "ok", "text", ... } (Cooking.cook).
+func cook_dish(recipe_id: String, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "text": "Only the host cooks." }
+	return Cooking.cook(self, _player(player_id), recipe_id)
+
+
+## Host: tries ingredients at the experiment bench (Cooking.experiment).
+func experiment_dish(ingredients: Array, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "result": "refused", "text": "Only the host cooks." }
+	return Cooking.experiment(self, _player(player_id), ingredients)
+
+
+## Host: takes one dish from the player's hands. "" when eaten, else why not; the caller then
+## gives the buff (MealBuffs.apply_dish) on the machine of the one who ate.
+func eat_dish(dish_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host decides what is eaten."
+	var held: Dictionary = dishes_held.get(_player(player_id), {})
+	if int(held.get(dish_id, 0)) <= 0:
+		return "You have no %s." % Cooking.dish_name(dish_id)
+	held[dish_id] = int(held[dish_id]) - 1
+	if int(held[dish_id]) <= 0:
+		held.erase(dish_id)
+	cooking_changed.emit()
+	return ""
+
+
+## Slice 331 hook: a dish picked to show at home. Emits dish_displayed; nothing is placed yet.
+func display_dish(dish_id: String, player_id: String = "") -> bool:
+	if int((dishes_held.get(_player(player_id), {}) as Dictionary).get(dish_id, 0)) <= 0:
+		return false
+	dish_displayed.emit(dish_id)
+	return true
 
 
 ## TODO(327): rare-find hook. A rare pet (taming, slice 327) is granted here for a find like "pet_rare". Does nothing yet.
