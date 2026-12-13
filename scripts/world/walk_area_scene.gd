@@ -109,6 +109,11 @@ var _bar: StaminaBar
 var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
+## Slice 333 safety net: how long `_leaving` has been set with no scene swap running, and
+## the deck and arrival cell to put back if the way out never started (no softlock).
+const LEAVE_STUCK_S: float = 1.5
+var _leave_stuck_s: float = 0.0
+var _leave_undo: Array = []
 var _refresh_s: float = 0.0
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
@@ -203,6 +208,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_watch_leave(delta)
 	_refresh_s += delta
 	if _refresh_s >= 0.5:
 		_refresh_s = 0.0
@@ -702,6 +708,7 @@ func use_stairs(stair_id: String) -> void:
 	var previous_area: String = area_id
 	var previous_cell: Vector2i = arrive_cell
 	_leaving = true
+	_leave_undo = [previous_area, previous_cell]
 	# TODO(319): award navigation XP (optional)
 	area_id = str(stair["to_area"])
 	arrive_cell = stair["to_cell"]
@@ -715,6 +722,19 @@ func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
 	area_id = previous_area
 	arrive_cell = previous_cell
 	_leaving = false
+	_leave_stuck_s = 0.0
+
+
+## Safety net: a way out (stairs or hatch) that set `_leaving` but never got a scene swap
+## going (refused, ignored, failed) is undone after LEAVE_STUCK_S, so the stairs and the
+## hatch answer again instead of the player being stuck in the area.
+func _watch_leave(delta: float) -> void:
+	if not _leaving or change_scene.is_valid() or SceneSwitcher.is_busy():
+		_leave_stuck_s = 0.0
+		return
+	_leave_stuck_s += delta
+	if _leave_stuck_s >= LEAVE_STUCK_S and _leave_undo.size() == 2:
+		_cancel_stairs(str(_leave_undo[0]), _leave_undo[1])
 
 
 func _on_hatch() -> void:
@@ -727,6 +747,7 @@ func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	_leave_undo = [area_id, arrive_cell]
 	arrive_cell = Vector2i(-1, -1)
 	var path: String = area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE
 	if change_scene.is_valid():

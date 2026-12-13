@@ -265,6 +265,51 @@ func test_stairs_keep_current_deck_when_swap_is_busy() -> String:
 		return "")
 
 
+func test_airlock_exit_returns_to_overworld() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		var scene: WalkAreaScene = _scene()
+		var paths: Array[String] = []
+		SceneSwitcher.swap_hook = func(path: String) -> void: paths.append(path)
+		scene.walker.position = scene.area.cell_to_world(scene.area.hatch_cell)
+		scene.use_nearest()
+		scene.free()
+		if paths != [SceneSwitcher.FARM_SCENE]:
+			return "The airlock must swap back to the overworld, got %s." % [paths]
+		return "")
+
+
+func test_airlock_works_after_a_stairs_press_that_never_swapped() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+		var scene: WalkAreaScene = _scene()
+		var paths: Array[String] = []
+		# A hook that records but never swaps: the stairs press is lost, as in the bug.
+		SceneSwitcher.swap_hook = func(path: String) -> void: paths.append(path)
+		scene.walker.position = scene.area.cell_to_world(scene.area.stairs[0]["cell"])
+		scene.use_nearest()
+		if not scene._leaving:
+			scene.free()
+			return "The stairs press must start leaving."
+		SceneSwitcher._busy = true
+		scene._watch_leave(WalkAreaScene.LEAVE_STUCK_S * 3.0)
+		var held_while_busy: bool = scene._leaving
+		SceneSwitcher._busy = false
+		scene._watch_leave(WalkAreaScene.LEAVE_STUCK_S + 0.1)
+		var undone: bool = not scene._leaving and WalkAreaScene.area_id == LOWER and WalkAreaScene.arrive_cell == Vector2i(-1, -1)
+		scene.walker.position = scene.area.cell_to_world(scene.area.hatch_cell)
+		scene.use_nearest()
+		scene.free()
+		if not held_while_busy:
+			return "The safety net must wait while a swap is running."
+		if not undone:
+			return "A way out that never swapped must be undone (deck and arrival cell back)."
+		if paths.is_empty() or paths[-1] != SceneSwitcher.FARM_SCENE:
+			return "After the safety net the airlock must still leave, got %s." % [paths]
+		return "")
+
+
 func test_stairs_hint_stays_steady_through_hover_and_toast() -> String:
 	return _with_walk_state(func() -> String:
 		WalkAreaScene.area_id = LOWER
