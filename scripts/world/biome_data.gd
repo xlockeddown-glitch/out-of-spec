@@ -53,6 +53,7 @@ const ROAD_START_SLACK_M: float = 2.0
 const ROAD_END_SLACK_M: float = 0.5
 ## A road's end may sit this far inside its pad's edge, no more.
 const ROAD_END_LOW_M: float = 0.1
+const PLAZA_TEXT: String = "That's a plaza. Keep it clear."
 const ROAD_TEXT: String = "Keep the road clear."
 
 ## What a biome's "opens" may name (step 9): the lab level to reach and the audits
@@ -353,6 +354,12 @@ static func is_road_cell(cell: Vector2i) -> bool:
 							_road_cells[Vector2i(x, z)] = true
 		_road_cells_ready = true
 	return _road_cells.has(cell)
+
+
+## Whether a cell lies on a station plaza's ground (slice 334), so it can not be dug or built on.
+## Apart from is_road_cell on purpose: road lamps and the land's dressing do not see plazas.
+static func is_plaza_cell(cell: Vector2i) -> bool:
+	return StationPlazas.is_plaza_cell(cell)
 
 
 ## The distance from `at` to the segment a-b.

@@ -183,7 +183,7 @@ func test_existing_places_stay_in_their_biomes() -> String:
 	for p: Vector2 in want:
 		if BiomeData.biome_at(p) != want[p]:
 			return "%s should be %s, it is %s" % [p, want[p], BiomeData.biome_at(p)]
-	if BiomeData.entrance_at(&"lab_quarter", &"flooded_aquifer") != Vector2(-24, -22):
+	if BiomeData.entrance_at(&"lab_quarter", &"flooded_aquifer") != Vector2(-30, -46):
 		return "The Aquifer sinkhole must be the Lab Quarter's entrance, at its pad"
 	if BiomeData.entrance_at(&"basalt_ridge", &"lava_tubes") != Vector2(20.5, -19):
 		return "The tunnel mouth must be the Basalt Ridge's lava_tubes entrance"

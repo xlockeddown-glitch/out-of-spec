@@ -223,6 +223,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(pit_water)
 	$WorldView/WorldViewport/World.add_child(BiomeMarkers.new())
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
+	$WorldView/WorldViewport/World.add_child(StationPlazas.new())
 	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
 	var road_surface := RoadSurface.new()
 	road_surface.name = "RoadSurface"
