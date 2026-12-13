@@ -789,7 +789,7 @@ Hub, depth 1, pump and water hazard, all from primitives. No pressure drop, wet-
 - Pump: `PUMP_COST_CREDITS` 150 [PLACEHOLDER], `PUMP_REACH_M` 4.0 [PLACEHOLDER]. One pump per farm, bought at the hub crate.
 - Water depth: `SHALLOW_M` [0.3, 0.5] [PLACEHOLDER] (slows the rover), `DEEP_M` [0.9, 1.1] [PLACEHOLDER] (blocks it until pumped).
 - Depth 1 layout: `ROOMS`, `CARVES` and `LANDING` rects, `PER_ROOM` 2, `ON_LANDING` 1, `KINDS` and `REWARDS` [PLACEHOLDER].
-- Places: `AQUIFER_PAD` (-24, 0, -22) [PLACEHOLDER]; hub cells `HATCH_CELL`, `CRATE_CELL`, `SIGN_CELL` and `HUB_POOL` [PLACEHOLDER].
+- Places: `AQUIFER_PAD` (-24, 0, -22) [PLACEHOLDER] (moved to (-30, 0, -46) by slice 334, see docs/design/station_layout.md); hub cells `HATCH_CELL`, `CRATE_CELL`, `SIGN_CELL` and `HUB_POOL` [PLACEHOLDER].
 - Looks: the wet tint, the sinkhole, the hub props and the sign text [PLACEHOLDER].
 - PROTOCOL 34 to 35, once, because of the new commands (`buy_pump`, `use_pump`, `move_rover_aquifer`) and the synced pump fields.
 
@@ -3790,7 +3790,7 @@ Ryan approved the six recommended answers on 2026-12-04.
 
 ## 2026-12-06: Pad data truth (slice 204)
 
-- **The pads win.** `GameState.AQUIFER_PAD` (-24, -22) and `MINE_PAD` (12, -34) are where the ways in are built; `data/biomes.json` listed (80, 35) and (50, -24). The data now matches the pads.
+- **The pads win.** `GameState.AQUIFER_PAD` (-24, -22; (-30, -46) since slice 334) and `MINE_PAD` (12, -34) are where the ways in are built; `data/biomes.json` listed (80, 35) and (50, -24). The data now matches the pads.
 - **Biomes.** By `BiomeData.biome_at` the Aquifer pad is in the Lab Quarter, so its entry moved there from the Badlands (this overrides the place in biomes.md Question 12). The Mine pad stays in the Basalt Ridge.
 - **Lab Quarter road.** Its first waypoint moved from (-27, -19) to (-31, -13), so the road runs over 10 m from the sinkhole's pad and its lamps stay beyond the pad's 6 m reach. Ground height is unchanged.
 - **Co-op and saves.** PROTOCOL 101: the road, lamps and scatter are worked out on each machine, so a mixed 100/101 pair is refused. Save data is unchanged, but an existing farm will see small props and clutter move: they return round the old spots (80, 35) and (50, -24) and clear round the pads and the new road.

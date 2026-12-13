@@ -2,7 +2,7 @@ class_name StationPlazas
 extends Node3D
 ## The station's plazas in the world (slice 334): for each plaza in data/station_layout.json, four
 ## lamp posts around it and a sign with the plaza's name. The ground under a plaza is painted by
-## TerrainGround and kept free of digging and building by BiomeData.is_road_cell, like a road.
+## TerrainGround and kept free of digging and building by BiomeData.is_plaza_cell (dig, stone, structures and scatter all check it).
 ## Display only: nothing is saved or sent, and the placement comes from the data alone, so every
 ## seed and every guest gets the same plazas. Meshes and numbers are stand-ins [PLACEHOLDER].
 
