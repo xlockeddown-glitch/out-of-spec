@@ -46,6 +46,8 @@ const BEARING_SLACK_DEG: float = 20.0
 ## itself uses its own short fade (TerrainGround.ROAD_PAINT_FADE_M, slice 317).
 const ROAD_HALF_M: float = 1.5
 const ROAD_EDGE_M: float = 1.0
+## How far back from its end a path's strip may brush the building that holds that end.
+const DOOR_REACH_M: float = 2.0 * ROAD_HALF_M
 ## The first waypoint lies this near the farm's level circle (Terrain.FARM_LEVEL_M).
 const ROAD_START_SLACK_M: float = 2.0
 ## The last waypoint lies on or this near the pad's edge, as the Chebyshev
@@ -149,11 +151,13 @@ static func rows() -> Array[Dictionary]:
 ## own Script.reload() (a script's static functions don't shadow it), which recompiles this script
 ## and so puts every static back to its start, 0 here; HillDressing sees that and starts again.
 static var ring_mark: int = 0
+## Script.reload() clears this marker, prompting PathNetwork to invalidate on its next read.
+static var path_mark: bool = false
 
 
 ## Forget what was read, so the next reader reads the file again (for tests).
 static func reload() -> void:
-	invalidate_road_data()
+	PathNetwork.reset()
 
 
 ## Drop the checked biome table and the road cells derived from the network.
@@ -275,7 +279,7 @@ static func road_lines() -> Array[Array]:
 
 ## How far `at` is from the nearest branch road line, in metres (INF if there is none).
 static func branch_gap(at: Vector2) -> float:
-	return _gap_to(at, branches().values())
+	return PathNetwork.branch_gap(at)
 
 
 ## The marker (x, z) of biome `id` read raw from the file, or INF for an unknown id or the hub.
@@ -399,12 +403,18 @@ static func road_problems(label: String, line: Array[Vector2], ends: Array[Vecto
 		if not gaps.any(func(gap: float) -> bool: return gap <= PAD_HALF_M + ROAD_END_SLACK_M and gap >= PAD_HALF_M - ROAD_END_LOW_M):
 			out.append("%s: road does not end at the edge of its pad at (%s, %s)" % [label, pad.x, pad.y])
 	var plot := Rect2(Vector2(-PLOT_HALF_M, -PLOT_HALF_M), Vector2(PLOT_HALF_M, PLOT_HALF_M) * 2.0)
-	var boxes: Array[Vector4] = []
-	for box: Vector4 in spots():
-		# A built thing that holds an end is where the path stops (its door is clear of it).
-		if ends.any(func(end: Vector2) -> bool: return absf(end.x - box.x) <= box.z and absf(end.y - box.y) <= box.w):
-			continue
-		boxes.append(box)
+	var boxes: Array[Vector4] = spots()
+	# Match an endpoint to its own scene footprint. Rocks and other obstacles
+	# never get this exemption.
+	var doors: Dictionary[int, Array] = {}
+	for n: int in SCENE_SPOTS.size():
+		var box: Vector4 = boxes[n]
+		for end_index: int in mini(ends.size(), 2):
+			var end: Vector2 = ends[end_index]
+			if absf(end.x - box.x) <= box.z and absf(end.y - box.y) <= box.w:
+				if not doors.has(n):
+					doors[n] = []
+				doors[n].append(end_index)
 	for row: Variant in raw_rows():
 		if not row is Dictionary or str((row as Dictionary).get("role", "")) == "hub":
 			continue
@@ -446,6 +456,14 @@ static func road_problems(label: String, line: Array[Vector2], ends: Array[Vecto
 				var dx: float = maxf(absf(at.x - box.x) - box.z, 0.0)
 				var dz: float = maxf(absf(at.y - box.y) - box.w, 0.0)
 				if not hit.has(n) and dx * dx + dz * dz <= ROAD_HALF_M * ROAD_HALF_M:
+					# Allow the strip to brush its own door at the approach (a slanted approach
+					# brushes it up to ROAD_HALF_M / sin(angle) back, so allow twice the half width).
+					# The centreline still has to stay outside the building.
+					var outside: bool = absf(at.x - box.x) >= box.z - 0.001 or absf(at.y - box.y) >= box.w - 0.001
+					if outside and doors.has(n):
+						if (doors[n].has(0) and i == 0 and at.distance_to(line.front()) <= DOOR_REACH_M) \
+								or (doors[n].has(1) and i == line.size() - 2 and at.distance_to(line.back()) <= DOOR_REACH_M):
+							continue
 					hit[n] = true
 					out.append("%s: road touches the thing at (%s, %s)" % [label, box.x, box.y])
 	return out

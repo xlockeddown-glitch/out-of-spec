@@ -129,14 +129,22 @@ func test_clearance_rules() -> String:
 	elif Structures.problem(plaza_cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99) != BiomeData.PLAZA_TEXT:
 		problems.append("A plaza cell must be refused with the plaza text.")
 	var pad_at := Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z)
-	var pad_refused: bool = false
+	var pad_cells: int = 0
 	for dx: int in range(-3, 4):
 		for dz: int in range(-3, 4):
-			var pad_cell := Vector2i(floori(pad_at.x / Terrain.CELL_M), floori(pad_at.y / Terrain.CELL_M)) + Vector2i(dx, dz)
-			if BiomeMarkers.is_pad_cell(pad_cell) and Structures.problem(pad_cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99) == BiomeMarkers.BLOCKED_TEXT:
-				pad_refused = true
-	if not pad_refused:
-		problems.append("A pad cell must be refused with the pad text.")
+			var pad_cell: Vector2i = Terrain.cell_at(pad_at) + Vector2i(dx, dz)
+			if not BiomeMarkers.is_pad_cell(pad_cell):
+				continue
+			# A network approach can share an edge cell with the pad. Road clearance is
+			# checked first there. Every remaining pad cell must give the pad's own text.
+			var expected: String = BiomeData.ROAD_TEXT if BiomeData.is_road_cell(pad_cell) else BiomeMarkers.BLOCKED_TEXT
+			if expected == BiomeMarkers.BLOCKED_TEXT:
+				pad_cells += 1
+			var actual: String = Structures.problem(pad_cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99)
+			if actual != expected:
+				problems.append("Pad cell %s must give '%s', got '%s'." % [pad_cell, expected, actual])
+	if pad_cells == 0:
+		problems.append("The Aquifer pad needs cells beyond the road.")
 	if not _seen.has("Too near the water to build."):
 		problems.append("Water must be refused.")
 	if not _seen.has("A building is in the way."):

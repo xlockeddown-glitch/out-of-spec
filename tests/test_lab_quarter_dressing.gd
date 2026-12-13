@@ -120,9 +120,9 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 334 retook seeds 0, 7 and 99: scatter keeps off plazas (the props that went stood at the Works Yard and East Post).
 	# Slice 335 keeps big clutter clear of the network.
 	var expected: Dictionary[int, String] = {
-		0: "e35a04a98ecdda2deb02f91b637b09bec2ed3b359441c04f935f1fc08053a63d",
+		0: "4eef027cfd30d8ac3b8b48e092c29412518af6b58f13ef8796a8f3fbcd2bfbcc",
 		7: "8dd84660e5b68b88403964c1f889851a15dc4a0883e91452913f034ed90de98d",
-		99: "59d96c26c0926a5c2e09b1a1dd4c79e44fe7201290794435d30f4215551d61c1",
+		99: "a31792f7a4f9c6308dfcb551ce50fbc55b20fbdb6a6a8dd8b813fe7efdc2680d",
 		424242: "b26ee3bd624f19455c9101a7aaee18c9e045d1c4278e1517fab3e24714830fa6",
 	}
 	var changed: Array[String] = []
@@ -154,4 +154,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 126 else "Expected co-op protocol 126"
+	return "" if CoopSession.PROTOCOL == 127 else "Expected co-op protocol 127"

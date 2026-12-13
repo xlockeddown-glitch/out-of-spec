@@ -68,6 +68,69 @@ func test_joining_and_leaving() -> String:
 	return _finish("" if _got(_guest(host), "joined", "player_5") else "Nor after the farm is loaded and hosted again")
 
 
+func test_a_guest_joins_an_old_save_with_protected_surface_cells() -> String:
+	var road_fence := Vector2i(-9, -1)  # The network crosses the farm's level ground here.
+	var road_dig := Vector2i(9, 27)
+	var plaza_fence := Vector2i(2, 18)
+	var plaza_dig := Vector2i(3, 18)
+	var pad_fence := Vector2i(-16, -24)
+	var pad_dig := Vector2i(-15, -24)
+	if not BiomeData.is_road_cell(road_fence) or not BiomeData.is_road_cell(road_dig) \
+			or not BiomeData.is_plaza_cell(plaza_fence) or not BiomeData.is_plaza_cell(plaza_dig) \
+			or not BiomeMarkers.is_pad_cell(pad_fence) or not BiomeMarkers.is_pad_cell(pad_dig):
+		return "The legacy road, plaza and pad fixtures must be inside their protected cells"
+	var host: Node = _host()
+	var state: Node = host.commands.state
+	state.set_world_seed(424242)
+	# An older save can contain edits predating these surface clearances. Send it
+	# through the usual save loader before the host accepts a protocol-127 guest.
+	var payload: Dictionary = {
+		"world_seed": state.world_seed,
+		"rng_state": state.rng.state,
+		"sensors": state.sensors_to_dict(),
+	}
+	for field: String in GameStateScript.SAVED_FIELDS:
+		payload[field] = state.get(field)
+	# Set the old edits after the copy of the current fields, which holds both.
+	payload["structures"] = {}
+	payload["dug"] = {road_dig: 1, plaza_dig: 1, pad_dig: 1}
+	var fences: Array[Vector2i] = [road_fence, plaza_fence, pad_fence]
+	for cell: Vector2i in fences:
+		payload["structures"][cell] = {"kind": "fence", "rot": 0}
+	var problem: String = state.farm_from_dict(bytes_to_var(var_to_bytes(payload)))
+	if problem != "":
+		return _finish(problem)
+	var guest: Node = _guest(host)
+	if not _got(guest, "joined", "player_2"):
+		return _finish("The old farm did not accept a guest: %s" % [_log])
+	# The host hands the joined guest its farm as CoopSync does, and the guest joins it
+	# with FarmSync's own checks.
+	var bytes: PackedByteArray = FarmSync.capture(state)
+	var packed: PackedByteArray = bytes.compress(FileAccess.COMPRESSION_ZSTD)
+	if bytes.is_empty() or not host.send_state({"farm": packed, "size": bytes.size()}, "player_2") \
+			or not _until(func() -> bool: return _got(guest, "state_received")):
+		return _finish("The guest was not sent the old farm")
+	var sent: Dictionary = {}
+	for entry: Array in _log:
+		if entry[0] == guest.get_instance_id() and entry[1] == "state_received":
+			sent = entry[2]
+	var got: PackedByteArray = (sent["farm"] as PackedByteArray).decompress(int(sent["size"]), FileAccess.COMPRESSION_ZSTD)
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = true  # FarmSync takes a host's farm only on a guest
+	var guest_problem: String = FarmSync.join(got, guest.commands.state)
+	FarmCommands.guest = held_guest
+	if guest_problem != "":
+		return _finish("The guest refused the old farm: %s" % guest_problem)
+	for farm: Node in [state, guest.commands.state]:
+		for cell: Vector2i in fences:
+			if farm.structures.get(cell, {}).get("kind") != "fence":
+				return _finish("The old fence at %s was lost when loading or joining" % [cell])
+		for cell: Vector2i in payload["dug"]:
+			if farm.dug.get(cell) != payload["dug"][cell]:
+				return _finish("The old dig at %s was lost when loading or joining" % [cell])
+	return _finish("")
+
+
 func test_two_leaving_at_once() -> String:
 	var host: Node = _host()
 	var guests: Array[Node] = [_guest(host), _guest(host), _guest(host)]

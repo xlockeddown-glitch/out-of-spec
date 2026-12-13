@@ -22,10 +22,11 @@ const APRON_CLEAR_M: float = BiomeData.ROAD_HALF_M + Terrain.CELL_M + 0.1
 ## A way in counts as on the network when a node on it stands this close (the lava tubes'
 ## mouth is 3.5 m from the tunnel pad).
 const ENTRANCE_REACH_M: float = 4.0
-## Two paths keep this far apart outside the approach to a shared node.
-const APART_M: float = 3.0
-## How far from its ends a path may run close to another (they meet at a shared node).
-const END_SPAN_M: float = 6.0
+## Keep the full painted widths apart, including the fade at each edge.
+const APART_M: float = 2.0 * (BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M)
+## Limit the approach to a shared node even when the roads leave it at an acute angle.
+## The Badlands and Valles paint edges take just over 10 m to separate at Wash Fork.
+const END_SPAN_M: float = 10.25
 ## Sites whose path ends at a rover pad's edge (the biome markers are pads too).
 const PAD_SITES: Array[String] = ["aquifer_pad", "mine_pad", "tunnel_pad", "ice_pad", "valles_pad", "olympus_pad", "polar_pad"]
 ## The zone each branch road leads to, and the pad it ends at.
@@ -47,16 +48,21 @@ static var _routes: Dictionary[String, Array] = {}
 static var _branches: Dictionary[StringName, Array] = {}
 static var _lit: Dictionary[StringName, Array] = {}
 static var _parts_ready: bool = false
+static var _aliases: Dictionary = {}
+static var _aliases_ready: bool = false
 
 
 ## Forget what was worked out (for tests that change the data).
 static func reset() -> void:
+	BiomeData.path_mark = true
 	_lines = []
 	_ready = false
 	_routes.clear()
 	_branches.clear()
 	_lit.clear()
 	_parts_ready = false
+	_aliases = {}
+	_aliases_ready = false
 	StationLayout._lists.clear()
 	BiomeData.invalidate_road_data()
 	BiomeMarkers.reset()
@@ -71,20 +77,35 @@ static func reset() -> void:
 	LandingDressing.reset()
 
 
+static func _sync_with_biomes() -> void:
+	if not BiomeData.path_mark:
+		reset()
+
+
 ## The path rows, as the file holds them. Read-only.
 static func paths() -> Array[Dictionary]:
+	_sync_with_biomes()
 	return StationLayout._list("paths")
 
 
 ## Site ids that another node stands for, as the file lists them: {site: node}. The house
 ## shares the cal lab's airlock; the rover's start is inside the farm plot.
 static func served_by() -> Dictionary:
-	var raw: Variant = StationLayout._table().get("served_by", {})
-	return raw.duplicate(true) if raw is Dictionary else {}
+	return _served_by().duplicate()
+
+
+static func _served_by() -> Dictionary:
+	_sync_with_biomes()
+	if not _aliases_ready:
+		var raw: Variant = StationLayout._table().get("served_by", {})
+		_aliases = raw.duplicate() if raw is Dictionary else {}
+		_aliases_ready = true
+	return _aliases
 
 
 ## Every path's line (x, z waypoints), in file order, each path once. Read-only.
 static func lines() -> Array[Array]:
+	_sync_with_biomes()
 	if not _ready:
 		_lines = []
 		for row: Dictionary in paths():
@@ -113,12 +134,14 @@ static func line_of(row: Dictionary) -> Array[Vector2]:
 	var raw: Variant = row.get("via", [])
 	var out: Array[Vector2] = []
 	if not _valid_via(raw):
+		push_error("Path %s-%s has malformed bends" % [from, to])
 		return out
 	for point: Variant in raw:
 		via.append(StationLayout.point(point))
 	var a: Vector2 = node_at(from)
 	var b: Vector2 = node_at(to)
 	if a == Vector2.INF or b == Vector2.INF:
+		push_error("Path %s-%s has unknown node %s" % [from, to, from if a == Vector2.INF else to])
 		return out
 	out.append(end_at(from, via.front() if not via.is_empty() else b))
 	out.append_array(via)
@@ -207,14 +230,15 @@ static func degree(id: String) -> int:
 
 
 ## Whether a route may pass through node `id`: a junction, or a site its paths all meet at one
-## point (no pad, no door).
+## point (no pad, no door). Farm approaches terminate at separate plot edges,
+## so a route through the farm would need a separate connection between them.
 static func _passable(id: String) -> bool:
 	return is_junction(id) or (not is_pad(id) and not footprint(id).has_area())
 
 
 ## The nodes on the shortest way along the paths from `from` to `to` (both included), or empty.
 static func route_nodes(from: String, to: String) -> Array[String]:
-	var aliases: Dictionary = served_by()
+	var aliases: Dictionary = _served_by()
 	from = String(aliases.get(from, from))
 	to = String(aliases.get(to, to))
 	var key: String = "%s>%s" % [from, to]
@@ -315,6 +339,7 @@ static func _past(to: String, shared: Dictionary, min_m: float = 0.0) -> Array[V
 
 
 static func _work_out_parts() -> void:
+	_sync_with_biomes()
 	if _parts_ready:
 		return
 	_branches.clear()
@@ -340,8 +365,14 @@ static func branches() -> Dictionary[StringName, Array]:
 	return _branches.duplicate(true)
 
 
+## Query cached branch lines without copying their waypoints.
+static func branch_gap(at: Vector2) -> float:
+	_work_out_parts()
+	return BiomeData._gap_to(at, _branches.values())
+
+
 ## The stretch of road spoke biome `id`'s lamps stand along: its route from the farm, from
-## where it leaves an earlier spoke's route (so no stretch carries two biomes' lamps).
+## where it leaves an earlier spoke's route, extended for short sign approaches.
 static func lit_road(id: StringName) -> Array[Vector2]:
 	_work_out_parts()
 	var out: Array[Vector2] = []
@@ -426,7 +457,7 @@ static func _plaza_problems(label: String, row: Dictionary, line: Array) -> Arra
 		for i: int in range(line.size() - 1):
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
-			var steps: int = ceili(a.distance_to(b) / 0.25)
+			var steps: int = maxi(1, ceili(a.distance_to(b) / 0.25))
 			for k: int in range(steps + 1):
 				var at: Vector2 = a.lerp(b, float(k) / steps)
 				if at.distance_to(centre) >= reach:
@@ -440,19 +471,31 @@ static func _plaza_problems(label: String, row: Dictionary, line: Array) -> Arra
 	return out
 
 
-## Distance along a line from a shared endpoint, or INF if the lines never meet at a node.
-static func _shared_end_distance(row: Dictionary, along: float, length: float,
-		other: Dictionary) -> float:
-	var nearest: float = INF
+## When checking clearance near a shared node, the gap must open as the first path
+## heads away from the node. Parallel strips and paths that swing back fail this check.
+static func _diverges_at_shared_end(row: Dictionary, other: Dictionary, along: Vector2,
+		lengths: Vector2, run: Vector2, offset: Vector2) -> bool:
 	for end: String in ["from", "to"]:
 		var id: String = row[end]
-		if id == other["from"] or id == other["to"]:
-			nearest = minf(nearest, along if end == "from" else length - along)
-	return nearest
+		var first: float = along.x if end == "from" else lengths.x - along.x
+		if first > END_SPAN_M:
+			continue
+		for other_end: String in ["from", "to"]:
+			if other[other_end] != id:
+				continue
+			var second: float = along.y if other_end == "from" else lengths.y - along.y
+			if second > END_SPAN_M:
+				continue
+			if first <= 0.001 and second <= 0.001:
+				return true
+			var away: Vector2 = run if end == "from" else -run
+			if not offset.is_zero_approx() and away.normalized().dot(offset) > 0.0001:
+				return true
+	return false
 
 
-## Check both lines up to their endpoints. Only approaches to a common node may
-## come closer than APART_M, and even there the lines must meet at the node itself.
+## Check both lines up to their endpoints. Paint can meet where paths diverge from
+## a shared node, including two nearby doors at the farm, but centre lines cannot cross.
 static func apart_problems() -> Array[String]:
 	var rows: Array[Dictionary] = paths()
 	var all: Array[Array] = lines()
@@ -466,30 +509,48 @@ static func apart_problems() -> Array[String]:
 			var a: Vector2 = line[s]
 			var b: Vector2 = line[s + 1]
 			var run: float = a.distance_to(b)
-			var steps: int = maxi(1, ceili(run / 0.5))
+			if run <= 0.0:
+				continue
+			var steps: int = ceili(run / 0.25)
 			for j: int in all.size():
 				if i == j:
 					continue
-				var other_walked: float = 0.0
+				var distances := Vector2(lengths[i], lengths[j])
+				var probes: Array[Vector2] = []
+				for k: int in range(steps + 1):
+					probes.append(a.lerp(b, float(k) / steps))
 				for t: int in range(all[j].size() - 1):
 					var c: Vector2 = all[j][t]
 					var d: Vector2 = all[j][t + 1]
+					if c == d:
+						continue
 					var crossing: Variant = Geometry2D.segment_intersects_segment(a, b, c, d)
-					for k: int in range(steps + 2):
-						if k > steps and crossing == null:
-							break
-						var at: Vector2 = crossing if k > steps else a.lerp(b, float(k) / steps)
-						var closest: Vector2 = Geometry2D.get_closest_point_to_segment(at, c, d)
-						var gap: float = at.distance_to(closest)
-						if gap >= APART_M:
+					if crossing != null:
+						probes.append(crossing)
+					# A collinear segment can miss the intersection test. Include its
+					# projected ends so even an overlap shorter than a probe step is seen.
+					probes.append(Geometry2D.get_closest_point_to_segment(c, a, b))
+					probes.append(Geometry2D.get_closest_point_to_segment(d, a, b))
+				for at: Vector2 in probes:
+					var gap_sq: float = INF
+					var offset := Vector2.ZERO
+					var closest_along: float = 0.0
+					var along_other: float = 0.0
+					for t: int in range(all[j].size() - 1):
+						var c: Vector2 = all[j][t]
+						var d: Vector2 = all[j][t + 1]
+						if c == d:
 							continue
-						var first: float = _shared_end_distance(rows[i], walked + a.distance_to(at), lengths[i], rows[j])
-						var second: float = _shared_end_distance(rows[j], other_walked + c.distance_to(closest), lengths[j], rows[i])
-						if first <= END_SPAN_M and second <= END_SPAN_M:
-							if gap > 0.001 or (first <= 0.001 and second <= 0.001):
-								continue
+						var closest: Vector2 = Geometry2D.get_closest_point_to_segment(at, c, d)
+						var candidate_sq: float = at.distance_squared_to(closest)
+						if candidate_sq < gap_sq:
+							gap_sq = candidate_sq
+							offset = at - closest
+							closest_along = along_other + c.distance_to(closest)
+						along_other += c.distance_to(d)
+					var along := Vector2(walked + a.distance_to(at), closest_along)
+					if gap_sq < APART_M * APART_M and not _diverges_at_shared_end(rows[i], rows[j], along, distances, b - a, offset):
 						return ["%s-%s runs within %.1f m of %s-%s at %s" % [
 							rows[i]["from"], rows[i]["to"], APART_M, rows[j]["from"], rows[j]["to"], at]]
-					other_walked += c.distance_to(d)
 			walked += run
 	return []

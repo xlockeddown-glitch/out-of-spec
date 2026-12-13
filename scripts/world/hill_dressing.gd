@@ -499,10 +499,21 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 			if high and not crowded and _is_free(middle + out, world_seed):
 				drift.append(middle + out)
 				found.append(poppy)
-	# Filtered after the draw, so every other plant stays where it was.
+	# Filter after the draw to preserve the random sequence and the spacing within each drift.
 	var kept: Array[Placed] = []
 	for placed: Placed in found:
-		if BiomeData.branch_gap(Vector2(placed.at.x, placed.at.z)) > BiomeData.ROAD_HALF_M + placed.half_m():
+		var at := Vector2(placed.at.x, placed.at.z)
+		var half: Vector2 = Vector2.ONE * placed.half_m()
+		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
+			continue
+		var first: Vector2i = Terrain.cell_at(at - half)
+		var last: Vector2i = Terrain.cell_at(at + half)
+		var on_road: bool = false
+		for x: int in range(first.x, last.x + 1):
+			for z: int in range(first.y, last.y + 1):
+				if BiomeData.is_road_cell(Vector2i(x, z)):
+					on_road = true
+		if not on_road:
 			kept.append(placed)
 	return kept
 

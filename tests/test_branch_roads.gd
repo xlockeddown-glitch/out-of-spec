@@ -34,14 +34,22 @@ func test_each_far_pad_has_a_sound_branch_road() -> String:
 
 
 func test_a_branch_that_starts_nowhere_is_refused() -> String:
-	# Slice 335: a branch is the stretch of the network where a zone's route leaves the biomes'
-	# roads, so it always starts on another road (or at a farm door).
-	var all: Array[Array] = BiomeData.road_lines()
-	for zone: StringName in BiomeData.branches():
-		var start: Vector2 = BiomeData.branches()[zone].front()
-		var others: Array = all.filter(func(line: Array) -> bool: return not (line.front() as Vector2).is_equal_approx(start) or not (line.back() as Vector2).is_equal_approx(BiomeData.branches()[zone].back()))
-		if not ExitSignposts.leaves_farm(BiomeData.branches()[zone]) and BiomeData._gap_to(start, others) > BiomeData.ROAD_END_SLACK_M:
-			return "%s's branch starts off every road at %s" % [zone, start]
+	# Branch starts are named nodes now. Disconnect Valles at a valid but
+	# unjoined junction to exercise the same failure without a malformed point.
+	var original: Dictionary = StationLayout._table()
+	var table: Dictionary = original.duplicate(true)
+	table["junctions"].append({"id": "stranded_fork", "at": [60, 17]})
+	for row: Dictionary in table["paths"]:
+		if row["to"] == "valles_pad":
+			row["from"] = "stranded_fork"
+	StationLayout._data = table
+	PathNetwork.reset()
+	var branch: Array = BiomeData.branches()[&"valles_marineris"]
+	var found: Array[String] = PathNetwork.problems()
+	StationLayout._data = original
+	PathNetwork.reset()
+	if not branch.is_empty() or not found.has("valles_pad is not joined to the farm"):
+		return "The stranded Valles branch must be unreachable and diagnosed: %s" % [found]
 	return ""
 
 
@@ -84,13 +92,22 @@ func test_a_route_runs_from_the_farm_along_roads_to_each_pad() -> String:
 
 
 func test_the_near_pad_lanes_start_where_a_rover_can_join_them() -> String:
+	# Aquifer and Mine now leave their approach at the northwest and north gates.
+	# Their old starts on the farm's 33 m circle are inside the new network routes.
+	var forks: Dictionary[StringName, Array] = {
+		&"flooded_aquifer": ["gate_northwest", &"lab_quarter"],
+		&"colony_mine": ["gate_north", &"frost_flats"],
+		&"ice_caves": ["frost_gate", &"frost_flats"],
+	}
 	var branches: Dictionary[StringName, Array] = BiomeData.branches()
-	# Slice 335: the lanes start at a road junction (a node two paths share), never off the roads.
-	for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves"]:
-		var start: Vector2 = branches[zone].front()
-		var joined: bool = BiomeData.road_lines().any(func(line: Array) -> bool: return not (line.back() as Vector2).is_equal_approx(branches[zone].back()) and (BiomeData._gap_to(start, [line]) <= BiomeData.ROAD_END_SLACK_M))
-		if not joined:
-			return "%s's lane does not leave a road at %s" % [zone, start]
+	for zone: StringName in forks:
+		var fork: String = forks[zone][0]
+		var biome: StringName = forks[zone][1]
+		var start: Vector2 = PathNetwork.node_at(fork)
+		if branches[zone].is_empty() or branches[zone].front() != start:
+			return "%s's lane must start at %s" % [zone, fork]
+		if BiomeData._gap_to(start, [BiomeData.road(biome)]) > BiomeData.ROAD_END_SLACK_M:
+			return "%s's lane must join the %s road at %s" % [zone, biome, fork]
 	return ""
 
 

@@ -38,14 +38,16 @@ static func sign_at(plaza: Dictionary) -> Vector2:
 ## until it stands off every road: a path comes into a plaza to its middle (slice 335), so a fixed spot
 ## can lie under it.
 static func _off_the_roads(middle: Vector2, ring_m: float, degrees: float) -> Vector2:
+	var angle_default: float = deg_to_rad(degrees)
+	var fallback: Vector2 = middle + Vector2(cos(angle_default), -sin(angle_default)) * ring_m
 	for step: int in 18:
+		@warning_ignore("integer_division")
 		var turn: float = float((step + 1) / 2) * 10.0 * (1.0 if step % 2 == 0 else -1.0)
 		var angle: float = deg_to_rad(degrees + turn)
 		var spot: Vector2 = middle + Vector2(cos(angle), -sin(angle)) * ring_m
 		if not BiomeData.is_road_cell(Terrain.cell_at(spot)) and not BiomeData.on_road(spot):
 			return spot
-	var angle_default: float = deg_to_rad(degrees)
-	return middle + Vector2(cos(angle_default), -sin(angle_default)) * ring_m
+	return fallback
 
 
 ## The turn (about y) that points a sign's front (+z) at its plaza's middle.

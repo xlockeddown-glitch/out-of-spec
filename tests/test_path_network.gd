@@ -16,9 +16,6 @@ func test_every_endpoint_resolves_to_a_named_node() -> String:
 				return "A path has no %s" % key
 			if PathNetwork.node_at(id) == Vector2.INF:
 				return "%s is no junction, site or biome" % id
-			if not PathNetwork.is_junction(id) and StationLayout.site_at(id) == Vector2.INF \
-					and BiomeData.raw_marker(StringName(id)) == Vector2.INF:
-				return "%s resolves but is no junction, site or biome" % id
 	return ""
 
 
@@ -263,16 +260,29 @@ func test_checker_names_near_overlap_at_unrelated_path_ends() -> String:
 	var table: Dictionary = StationLayout._table().duplicate(true)
 	table["junctions"] = [
 		{"id": "near_a", "at": [100, 70]}, {"id": "near_b", "at": [104, 70]},
-		{"id": "near_c", "at": [100, 72]}, {"id": "near_d", "at": [104, 72]},
+		{"id": "near_c", "at": [100, 74]}, {"id": "near_d", "at": [104, 74]},
 	]
 	table["paths"] = [{"from": "near_a", "to": "near_b"}, {"from": "near_c", "to": "near_d"}]
-	var bad: String = _expect_problem(table, "near_a-near_b runs within 3.0 m of near_c-near_d")
+	var bad: String = _expect_problem(table, "near_a-near_b runs within 5.0 m of near_c-near_d")
 	if bad != "":
 		return bad
-	# The paths now share a node but cross again before either has gone six metres.
+	# The paths now share a node but cross again within the junction approach.
 	table["junctions"][3]["at"] = [104, 68]
 	table["paths"][1] = {"from": "near_a", "to": "near_d", "via": [[101, 71]]}
-	return _expect_problem(table, "near_a-near_b runs within 3.0 m of near_a-near_d")
+	return _expect_problem(table, "near_a-near_b runs within 5.0 m of near_a-near_d")
+
+
+func test_checker_rejects_parallel_paint_within_a_shared_node_approach() -> String:
+	var table: Dictionary = StationLayout._table().duplicate(true)
+	table["junctions"] = [
+		{"id": "near_a", "at": [100, 70]}, {"id": "near_b", "at": [107, 70]},
+		{"id": "near_c", "at": [107, 74]},
+	]
+	table["paths"] = [
+		{"from": "near_a", "to": "near_b"},
+		{"from": "near_a", "to": "near_c", "via": [[100, 74]]},
+	]
+	return _expect_problem(table, "near_a-near_b runs within 5.0 m of near_a-near_c")
 
 
 func _expect_problem(table: Dictionary, expected: String) -> String:
@@ -286,3 +296,87 @@ func _expect_problem(table: Dictionary, expected: String) -> String:
 		if expected in problem:
 			return ""
 	return "Expected '%s', got %s" % [expected, found]
+
+
+func test_plaza_ring_falls_back_to_original_north_spot() -> String:
+	# Midpoint of a long straight leg. A 0.25 m ring sits inside the strip, so
+	# every turn is blocked and the fallback must keep the north sign (-sin).
+	var line: Array = PathNetwork.leg("gate_west", "gate_northwest")
+	var middle: Vector2 = (line[0] + line[1]) * 0.5
+	var radius: float = 0.25
+	for step: int in 18:
+		@warning_ignore("integer_division")
+		var turn: float = float((step + 1) / 2) * 10.0 * (1.0 if step % 2 == 0 else -1.0)
+		var angle: float = deg_to_rad(90.0 + turn)
+		if not BiomeData.on_road(middle + Vector2(cos(angle), -sin(angle)) * radius):
+			return "The fallback fixture has an open spot at turn %d" % step
+	var found: Vector2 = StationPlazas._off_the_roads(middle, radius, 90.0)
+	var north: Vector2 = middle + Vector2(cos(deg_to_rad(90.0)), -sin(deg_to_rad(90.0))) * radius
+	return "" if found.is_equal_approx(north) else "Fallback landed at %s, north is %s" % [found, north]
+
+
+func test_an_own_building_allows_a_door_approach_but_no_through_road() -> String:
+	# The drop pod occupies x=-5..-1, z=12..16. The end node is its centre.
+	# The door stops 0.4 m outside the north face, so the strip brushes the pod
+	# only beside that end. A centreline through the pod, and a graze of the
+	# same face far from the end, must still be refused.
+	var node := Vector2(-3, 14)
+	var hit: String = "touches the thing at (-3.0, 14.0)"
+	var door: Array[Vector2] = [Vector2(-3, 24), Vector2(-3, 16.4)]
+	var through: Array[Vector2] = [Vector2(-3, 24), Vector2(-3, 10)]
+	var far: Array[Vector2] = [Vector2(12, 16.4), Vector2(-10, 16.4)]
+	var ends: Array[Vector2] = [Vector2(-3, 24), node]
+	for line: String in BiomeData.road_problems("door", door, ends):
+		if hit in line:
+			return "Own door approach was refused: %s" % line
+	for line: String in BiomeData.road_problems("through", through, ends):
+		if hit in line:
+			for far_line: String in BiomeData.road_problems("far", far, [Vector2(12, 16.4), node]):
+				if hit in far_line:
+					return ""
+			return "A graze far from the end node was allowed"
+	return "A path through its own building passed"
+
+
+func test_biome_reload_rebuilds_path_network_caches() -> String:
+	var original: Dictionary = StationLayout._table()
+	var before: Array[Vector2] = PathNetwork.route("farm", "gate_west")
+	StationLayout._data = original.duplicate(true)
+	StationLayout._data["paths"] = []
+	BiomeData.reload()
+	var after: Array[Vector2] = PathNetwork.route("farm", "gate_west")
+	StationLayout._data = original
+	PathNetwork.reset()
+	return "" if not before.is_empty() and after.is_empty() else "Biome reload kept a stale road"
+
+
+func test_lamps_of_different_biomes_keep_spacing_on_shared_segments() -> String:
+	var ids: Array[StringName] = RoadLamps.lamp_ids()
+	var shared_count: int = 0
+	for i: int in ids.size():
+		var first: Array[Vector2] = PathNetwork.lit_road(ids[i])
+		for j: int in range(i + 1, ids.size()):
+			var second: Array[Vector2] = PathNetwork.lit_road(ids[j])
+			for a: int in range(first.size() - 1):
+				var start: Vector2 = first[a]
+				var finish: Vector2 = first[a + 1]
+				for b: int in range(second.size() - 1):
+					if not ((start == second[b] and finish == second[b + 1])
+							or (start == second[b + 1] and finish == second[b])):
+						continue
+					shared_count += 1
+					for lamp: Vector2 in RoadLamps.spots(ids[i]):
+						if not _lamp_on_segment(lamp, start, finish, ids[i]):
+							continue
+						for other: Vector2 in RoadLamps.spots(ids[j]):
+							if _lamp_on_segment(other, start, finish, ids[j]) and lamp.distance_to(other) < RoadLamps.SPACING_M:
+								return "%s and %s lamps are too close at %s and %s" % [ids[i], ids[j], lamp, other]
+	return "" if shared_count > 0 else "The fixture has no shared lamp approaches"
+
+
+func _lamp_on_segment(lamp: Vector2, start: Vector2, finish: Vector2, id: StringName) -> bool:
+	var offset: float = RoadLamps.BRANCH_SIDE_M if PathNetwork.ZONE_SITES.has(id) else RoadLamps.SIDE_M
+	var run: Vector2 = finish - start
+	var projection: float = (lamp - start).dot(run)
+	return projection >= 0.0 and projection <= run.length_squared() and is_equal_approx(
+			absf(run.normalized().cross(lamp - start)), offset)

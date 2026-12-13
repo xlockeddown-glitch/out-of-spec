@@ -111,21 +111,25 @@ func test_zones_and_entrances_are_lists() -> String:
 	return ""
 
 
-## The bands are the zones doc's: every zone behind an entrance starts inside
-## its biome's band. The one exception: the open Badlands takes the leftover land,
-## so a zone with a branch road in its `branches` may start outside (slice 225).
+## The bands are the zones doc's: each zone starts inside its biome's band.
+## The Badlands holds three late-game entrances because its open land takes those
+## sites. Each has its own branch and starts after the Badlands' general band.
 func test_bands_match_the_zones_they_hold() -> String:
+	var badlands_starts: Dictionary[StringName, int] = {
+		&"valles_marineris": 50,
+		&"olympus_caves": 55,
+		&"polar_caps": 60,
+	}
+	var branches: Dictionary[StringName, Array] = BiomeData.branches()
 	for id: StringName in IDS:
-		# Slice 335: a zone counts as branched when the path network has a branch to its pad.
-		var branched: Array[StringName] = []
-		if BiomeData.biome(id).get("role") == "open":
-			for zone: StringName in BiomeData.branches():
-				branched.append(zone)
-		var b: Vector2i = BiomeData.band(id)
+		var band: Vector2i = BiomeData.band(id)
 		for zone: StringName in BiomeData.zones(id):
 			var start: int = ZoneData.band(zone).x
-			if (start < b.x or start > b.y) and not branched.has(zone):
-				return "%s (band %s) holds %s, which starts at level %d" % [id, b, zone, start]
+			if id == &"badlands" and badlands_starts.has(zone):
+				if start != badlands_starts[zone] or (branches.get(zone, []) as Array).is_empty():
+					return "Badlands exception %s must have its own path and start at level %d" % [zone, badlands_starts[zone]]
+			elif start < band.x or start > band.y:
+				return "%s (band %s) holds %s, which starts at level %d" % [id, band, zone, start]
 	return ""
 
 
