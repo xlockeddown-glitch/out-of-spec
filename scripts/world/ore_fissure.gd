@@ -1,16 +1,20 @@
 class_name OreFissure
 extends Node3D
-## Shallow cyan quartz fissure on the Terracotta Plateau. The rover mines it
+## Crystal-ore outcrop on the Terracotta Plateau. The rover mines it
 ## with the drill/till action (Space) while parked on top. Regrows on a later
-## morning (GameState). Greybox crystals are built in code; a MagicaVoxel model
-## at res://assets/voxels/ore_fissure.glb replaces them automatically.
+## morning (GameState). The rock and the crystals are a MagicaVoxel model;
+## voxel crystals are built in code if that model is missing.
 
-const MODEL_PATH: String = "res://assets/voxels/ore_fissure.glb"
+const MODEL_PATH: String = "res://assets/voxels/crystal_ore_fissure.glb"
 const MINE_RADIUS_M: float = 2.0
-## One voxel = 0.2 m (docs/art/voxel_models.md): 8 voxels across = 1.6 m.
-const MODEL_SCALE: float = 0.2
+## crystal_ore_fissure is 2 m across at 0.2. 0.16 keeps the 1.6 m footprint.
+const MODEL_SCALE: float = 0.16 # [PLACEHOLDER]
 ## Half of that 1.6 m.
 const FOOTPRINT_HALF_M: float = 0.8
+## [PLACEHOLDER] Crystal glow is an accent. The stone stays lit by the sun.
+const CRYSTAL_EMIT: float = 0.28
+const FALLBACK_SIZE := Vector3(1.6, 0.9, 1.25) # [PLACEHOLDER]
+const FALLBACK_TINT := Color(0.19, 0.55, 0.53) # [PLACEHOLDER]
 
 @export var fissure_id: StringName = &""
 
@@ -66,34 +70,29 @@ func _build_visual() -> Node3D:
 				loaded.free()
 		if model != null:
 			model.scale = Vector3.ONE * MODEL_SCALE
-			ModelSlot.apply_emission(model)
+			_accent_crystals(model)
 			return model
-		push_warning("OreFissure: %s is not a scene; using greybox." % MODEL_PATH)
+		push_warning("OreFissure: %s is not a scene; using voxel fallback." % MODEL_PATH)
+	var crystals := VoxelRock.prop("find", FALLBACK_SIZE, FALLBACK_TINT)
 	var root := Node3D.new()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#38E1C6")
-	mat.emission_enabled = true
-	mat.emission = Color("#38E1C6")
-	mat.emission_energy_multiplier = 1.6
-	# Three chunky crystals at fixed angles (deterministic per fissure).
-	var specs: Array = [
-		[Vector3(0, 0.45, 0), Vector3(0.35, 0.9, 0.35), Vector3(0, 0, 12)],
-		[Vector3(0.35, 0.3, 0.15), Vector3(0.25, 0.6, 0.25), Vector3(10, 0, -25)],
-		[Vector3(-0.3, 0.25, -0.2), Vector3(0.22, 0.5, 0.22), Vector3(-15, 0, 20)],
-	]
-	for spec: Array in specs:
-		var box := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = spec[1]
-		mesh.material = mat
-		box.mesh = mesh
-		box.position = spec[0]
-		box.rotation_degrees = spec[2]
-		root.add_child(box)
-	var glow := OmniLight3D.new()
-	glow.light_color = Color("#38E1C6")
-	glow.light_energy = 0.8
-	glow.omni_range = 3.0
-	glow.position = Vector3(0, 0.8, 0)
-	root.add_child(glow)
+	crystals.position.y = FALLBACK_SIZE.y * 0.5
+	root.add_child(crystals)
 	return root
+
+
+static func _accent_crystals(root: Node) -> void:
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		if not String(node.name).to_lower().begins_with(ModelSlot.EMIT_PREFIX):
+			continue
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for i: int in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(i) as StandardMaterial3D
+			if source == null:
+				continue
+			var glow := source.duplicate() as StandardMaterial3D
+			glow.emission_enabled = true
+			glow.emission = glow.albedo_color
+			glow.emission_energy_multiplier = CRYSTAL_EMIT
+			mesh_instance.set_surface_override_material(i, glow)

@@ -31,6 +31,26 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"frost_boulder": [Vector3i(5, 5, 6), Color(0.65, 0.78, 0.87)],
 	&"frost_slab": [Vector3i(7, 2, 4), Color(0.66, 0.82, 0.93)],
 }
+## Irregular stone for each recipe. A block picks one file and a quarter-turn from its cell.
+## [PLACEHOLDER] The collision box stays the recipe size; the mesh is fitted into it.
+const STONE_MODELS: Dictionary[StringName, Array] = {
+	&"boulder": ["boulder_a", "boulder_b", "boulder_c", "boulder_d"],
+	&"fallen_slab": ["env_layered_outcrop", "zone_valles_layered_slab", "env_ventifact_rock_b"],
+	&"broken_ledge": ["env_ventifact_rock", "env_ventifact_rock_b", "env_layered_outcrop"],
+	&"basalt_block": ["basalt_column_cluster", "env_basalt_rubble_variant", "zone_basalt_pillar_stub"],
+	&"flow_ridge": ["env_basalt_rubble_variant", "env_layered_outcrop", "basalt_column_cluster"],
+	&"frost_boulder": ["boulder_a_snow", "boulder_b_snow", "boulder_c_snow", "env_frost_rock", "env_ice_cliff_chunk"],
+	&"frost_slab": ["polar_frost_drift", "env_frost_rock", "boulder_d_snow"],
+}
+const STONE_YAW_STEPS: int = 4 # [PLACEHOLDER] Quarter-turns baked into the mesh.
+const STONE_SALT: int = 91 # [PLACEHOLDER] Separate from the placement salts.
+const STONE_ROUGHNESS: float = 0.85 # [PLACEHOLDER]
+const STONE_DEFAULT_COLOR := Color(0.45, 0.32, 0.24) # [PLACEHOLDER]
+const FALLBACK_HIGHLIGHT: float = 0.15 # [PLACEHOLDER]
+const FALLBACK_SHADOW: float = 0.20 # [PLACEHOLDER]
+
+static var _stone_scenes: Dictionary[String, PackedScene] = {}
+static var _stone_meshes: Dictionary[String, ArrayMesh] = {}
 
 var _bodies: Array[StaticBody3D] = []
 var _shapes: Array[CollisionShape3D] = []
@@ -213,7 +233,6 @@ func build(world_seed: int) -> void:
 	_shapes.clear()
 	_props_at.clear()
 	_hidden.clear()
-	var meshes: Dictionary[String, Mesh] = {}
 	for prop: Dictionary in props(world_seed):
 		var kind: StringName = prop["kind"]
 		var at: Vector2 = prop["at"]
@@ -228,13 +247,9 @@ func build(world_seed: int) -> void:
 		shape.shape = box
 		body.add_child(shape)
 		var drawing := MeshInstance3D.new()
-		# One voxel mesh per recipe and orientation, shared by instances; it fills the collision box exactly.
-		var mesh_key := Vector3(size.x, size.y, size.z)
-		var cache_key: String = "%s:%s" % [kind, mesh_key]
-		if not meshes.has(cache_key):
-			meshes[cache_key] = VoxelLook.block_mesh(size, RECIPES[kind][1], kind, kind == &"frost_boulder" or kind == &"frost_slab")
-			OccluderFade.convert_mesh(meshes[cache_key])
-		drawing.mesh = meshes[cache_key]
+		# One fitted stone per file, box and quarter-turn, shared by every block that picks it.
+		var salt: int = SurfaceScatter.cell_hash(world_seed, int(round(at.x)), int(round(at.y)), STONE_SALT)
+		drawing.mesh = stone_mesh(kind, size, salt)
 		drawing.position.y = -size.y * 0.5
 		body.add_child(drawing)
 		var index: int = _bodies.size()
@@ -277,3 +292,160 @@ func _set_hidden(index: int, hidden: bool) -> void:
 		_shapes[index].set_deferred(&"disabled", hidden)
 	else:
 		_shapes[index].disabled = hidden
+
+
+## Irregular stone fitted to `size` (base at y = 0, centred on x/z). Same salt, same mesh.
+static func stone_mesh(kind: StringName, size: Vector3, salt: int) -> ArrayMesh:
+	var files: Array = STONE_MODELS[kind]
+	var pick: int = absi(salt)
+	var file: String = files[pick % files.size()]
+	var yaw: int = (pick >> 4) & (STONE_YAW_STEPS - 1)
+	var key := "%s|%s|%d" % [file, size, yaw]
+	if _stone_meshes.has(key):
+		return _stone_meshes[key]
+	var baked: ArrayMesh = _bake_stone(file, size, yaw)
+	if baked == null or baked.get_surface_count() == 0:
+		baked = _fallback_stone(kind, size, hash(key))
+	OccluderFade.convert_mesh(baked)
+	_stone_meshes[key] = baked
+	return baked
+
+
+static func _stone_scene(file: String) -> PackedScene:
+	if _stone_scenes.has(file):
+		return _stone_scenes[file]
+	var path := "res://assets/voxels/%s.glb" % file
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	if scene != null:
+		_stone_scenes[file] = scene
+	return scene
+
+
+## Copies the glb into a box of `size`. Yaw is baked so the mesh stays axis-aligned with the collision box.
+static func _bake_stone(file: String, size: Vector3, yaw_steps: int) -> ArrayMesh:
+	var scene: PackedScene = _stone_scene(file)
+	if scene == null:
+		return null
+	var inst: Node = scene.instantiate()
+	var parts: Array[Dictionary] = []
+	_gather_stone(inst, Transform3D.IDENTITY, parts)
+	inst.free()
+	if parts.is_empty():
+		return null
+	var vmin := Vector3(INF, INF, INF)
+	var vmax := Vector3(-INF, -INF, -INF)
+	for part: Dictionary in parts:
+		for v: Vector3 in (part["verts"] as PackedVector3Array):
+			vmin = vmin.min(v)
+			vmax = vmax.max(v)
+	var centre := (vmin + vmax) * 0.5
+	var yaw := Basis(Vector3.UP, float(yaw_steps) * TAU / float(STONE_YAW_STEPS))
+	vmin = Vector3(INF, INF, INF)
+	vmax = Vector3(-INF, -INF, -INF)
+	for part: Dictionary in parts:
+		var verts: PackedVector3Array = part["verts"]
+		var norms: PackedVector3Array = part["norms"]
+		for i: int in verts.size():
+			var spun: Vector3 = yaw * (verts[i] - centre) + centre
+			verts[i] = spun
+			norms[i] = (yaw * norms[i]).normalized()
+			vmin = vmin.min(spun)
+			vmax = vmax.max(spun)
+		part["verts"] = verts
+		part["norms"] = norms
+	var span := vmax - vmin
+	span.x = maxf(span.x, 0.001)
+	span.y = maxf(span.y, 0.001)
+	span.z = maxf(span.z, 0.001)
+	var mesh := ArrayMesh.new()
+	for part: Dictionary in parts:
+		var src: PackedVector3Array = part["verts"]
+		var src_n: PackedVector3Array = part["norms"]
+		var fitted := PackedVector3Array()
+		var fitted_n := PackedVector3Array()
+		fitted.resize(src.size())
+		fitted_n.resize(src.size())
+		for i: int in src.size():
+			var v: Vector3 = src[i]
+			fitted[i] = Vector3(
+				(v.x - vmin.x) / span.x * size.x - size.x * 0.5,
+				(v.y - vmin.y) / span.y * size.y,
+				(v.z - vmin.z) / span.z * size.z - size.z * 0.5)
+			var n: Vector3 = src_n[i]
+			fitted_n[i] = Vector3(n.x * span.x / size.x, n.y * span.y / size.y, n.z * span.z / size.z).normalized()
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = fitted
+		arrays[Mesh.ARRAY_NORMAL] = fitted_n
+		var indices: PackedInt32Array = part["indices"]
+		if not indices.is_empty():
+			arrays[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = part["color"]
+		material.roughness = STONE_ROUGHNESS
+		material.metallic = 0.0
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	return mesh
+
+
+static func _gather_stone(node: Node, parent: Transform3D, parts: Array[Dictionary]) -> void:
+	var here := parent
+	var spatial := node as Node3D
+	if spatial != null:
+		here = parent * spatial.transform
+	var drawn := node as MeshInstance3D
+	if drawn != null and drawn.mesh != null:
+		var rot := here.basis.inverse().transposed()
+		for surface: int in drawn.mesh.get_surface_count():
+			var src: Array = drawn.mesh.surface_get_arrays(surface)
+			var local: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+			if local.is_empty():
+				continue
+			var verts := PackedVector3Array()
+			var norms := PackedVector3Array()
+			verts.resize(local.size())
+			norms.resize(local.size())
+			var src_norms := PackedVector3Array()
+			var raw_norms: Variant = src[Mesh.ARRAY_NORMAL]
+			if raw_norms is PackedVector3Array:
+				src_norms = raw_norms
+			for i: int in local.size():
+				verts[i] = here * local[i]
+				var n := Vector3.UP
+				if i < src_norms.size():
+					n = src_norms[i]
+				norms[i] = (rot * n).normalized()
+			var indices := PackedInt32Array()
+			var raw_index: Variant = src[Mesh.ARRAY_INDEX]
+			if raw_index is PackedInt32Array:
+				indices = (raw_index as PackedInt32Array).duplicate()
+			var color := STONE_DEFAULT_COLOR
+			var mat := drawn.mesh.surface_get_material(surface) as StandardMaterial3D
+			if mat != null:
+				color = mat.albedo_color
+			parts.append({
+				"verts": verts,
+				"norms": norms,
+				"indices": indices,
+				"color": color,
+			})
+	for child: Node in node.get_children():
+		_gather_stone(child, here, parts)
+
+
+static func _fallback_stone(kind: StringName, size: Vector3, salt: int) -> ArrayMesh:
+	var tint: Color = RECIPES[kind][1]
+	var src: ArrayMesh = VoxelRock.rock_mesh(size, [tint, tint.lightened(FALLBACK_HIGHLIGHT), tint.darkened(FALLBACK_SHADOW)], salt, VoxelRock.Style.ASTEROID)
+	var mesh := ArrayMesh.new()
+	for surface: int in src.get_surface_count():
+		var arrays: Array = src.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i: int in verts.size():
+			verts[i] = verts[i] + Vector3(0.0, size.y * 0.5, 0.0)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(surface, VoxelRock.material())
+	return mesh

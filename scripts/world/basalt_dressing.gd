@@ -48,6 +48,10 @@ var _vents: Array[Node3D] = []
 var _lane_caps: Array[MeshInstance3D] = []
 var _lane_unlit_material: StandardMaterial3D
 var _lane_lit_material: StandardMaterial3D
+var _flow: MeshInstance3D
+var _flow_extras: Array[Node3D] = []
+var _flow_day: int = -1
+static var _flow_texture: ImageTexture
 var _lane_lit: bool = false
 
 
@@ -147,6 +151,14 @@ func _on_terrain_changed() -> void:
 
 func _on_stone_changed() -> void:
 	cover(GameState.stone_pieces)
+
+
+func _process(_delta: float) -> void:
+	var day: int = GameClock.get_day_index()
+	if day == _flow_day:
+		return
+	_flow_day = day
+	_apply_flow_season()
 
 
 ## Puts the vents in on the ground as `dug` leaves it.
@@ -372,10 +384,32 @@ func _build_landmarks() -> void:
 	refresh()
 
 
+# [PLACEHOLDER] Cooled crust with a lighter rim and dark cracks.
+const FLOW_CRUST := Color(0.20, 0.21, 0.24)
+const FLOW_RIM := Color(0.40, 0.42, 0.46)
+const FLOW_ROUGHNESS: float = 0.86
+const FLOW_TEXELS: int = 128
+const FLOW_GRAIN_SALT: int = 313
+const FLOW_GRAIN_DARKNESS: float = 0.30
+const FLOW_CRACK_WIDTH: float = 0.065
+const FLOW_CRACK_SWEEP := Vector2(0.09, 0.12)
+const FLOW_CRACK_WARP: float = 0.16
+const FLOW_CRACK_WARP_AMPLITUDE: float = 0.55
+const FLOW_CRACK_DARKNESS: float = 0.52
+const FLOW_HINT_HEIGHT_M: float = 1.6
+## Rubble and a column sitting on the crust. Offsets are metres from the clearing centre.
+const FLOW_BITS: Array[Dictionary] = [
+	{"file": "env_basalt_rubble_variant", "at": Vector2(1.8, -1.1), "voxel_m": 0.14, "yaw": 18.0},
+	{"file": "basalt_column_cluster", "at": Vector2(-2.4, 1.2), "voxel_m": 0.11, "yaw": -24.0},
+	{"file": "env_basalt_rubble_variant", "at": Vector2(-0.6, 2.6), "voxel_m": 0.12, "yaw": 40.0},
+	{"file": "zone_basalt_pillar_stub", "at": Vector2(2.2, 1.6), "voxel_m": 0.16, "yaw": 7.0},
+]
 
-## Match the ground's metre grid and triangle edges so the smooth plates never
-## form a visual step across the rover lane on the sloped ridge.
-static func _flow_surface(piece: Node3D) -> void:
+
+## Match the ground's metre grid and triangle edges so the plates never form a
+## visual step across the rover lane on the sloped ridge.
+func _flow_surface(piece: Node3D) -> void:
+	_flow_extras.clear()
 	var at := Vector2(piece.position.x, piece.position.z)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -388,18 +422,60 @@ static func _flow_surface(piece: Node3D) -> void:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
 				var offset: Vector2 = tile + corner
 				var height: float = Terrain.height(at + offset, {}, true) - piece.position.y
+				surface.set_color(FLOW_CRUST.lerp(FLOW_RIM, clampf(offset.length() / FLOW_RADIUS_M, 0.0, 1.0)))
+				surface.set_uv(Vector2.ONE * 0.5 + offset / (ceilf(FLOW_RADIUS_M) * 2.0))
 				surface.add_vertex(Vector3(offset.x, height + LandmarkDressing.PAINT_LIFT_M, offset.y))
 	surface.index()
 	surface.generate_normals()
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.mesh = surface.commit()
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.095, 0.101, 0.12)
-	material.roughness = 0.43
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = FLOW_ROUGHNESS
+	material.albedo_texture = _crust_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	floor_mesh.material_override = material
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	floor_mesh.visibility_range_end = LandmarkDressing.RANGE_M
 	piece.add_child(floor_mesh)
+	_flow = floor_mesh
+	for bit: Dictionary in FLOW_BITS:
+		var spot: Vector2 = bit["at"]
+		var model: Node3D = LandmarkDressing.model(piece, bit["file"], bit["voxel_m"])
+		var ground: float = Terrain.height(at + spot, {}, true) - piece.position.y
+		model.position = Vector3(spot.x, ground, spot.y)
+		model.rotation_degrees.y = bit["yaw"]
+		_flow_extras.append(model)
+	_apply_flow_season()
 	var bounds: AABB = floor_mesh.transform * floor_mesh.get_aabb()
-	bounds.size.y += 0.1
+	bounds.size.y += FLOW_HINT_HEIGHT_M
 	LandmarkDressing.add_hint(piece, COOLED_FLOW_HINT, bounds)
+
+
+static func _crust_texture() -> ImageTexture:
+	if _flow_texture == null:
+		var image := Image.create(FLOW_TEXELS, FLOW_TEXELS, false, Image.FORMAT_RGB8)
+		for z: int in FLOW_TEXELS:
+			for x: int in FLOW_TEXELS:
+				var grain: float = float(VoxelRock.hash_int(x, 0, z, FLOW_GRAIN_SALT) % 256) / 255.0
+				var tone: Color = Color.WHITE.darkened(grain * FLOW_GRAIN_DARKNESS)
+				var fissure: float = sin(x * FLOW_CRACK_SWEEP.x + z * FLOW_CRACK_SWEEP.y) + sin(z * FLOW_CRACK_WARP) * FLOW_CRACK_WARP_AMPLITUDE
+				if absf(fissure) < FLOW_CRACK_WIDTH:
+					tone = tone.darkened(FLOW_CRACK_DARKNESS)
+				image.set_pixel(x, z, tone)
+		image.generate_mipmaps()
+		_flow_texture = ImageTexture.create_from_image(image)
+	return _flow_texture
+
+
+func _apply_flow_season() -> void:
+	if _flow == null:
+		return
+	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
+	var tint: Color = HillDressing.SEASON_TINT.get(season, Color(0.0, 0.0, 0.0, 0.0))
+	var overlay: Material = OccluderFade.overlay_material(tint) if tint.a > 0.001 else null
+	_flow.material_overlay = overlay
+	for extra: Node3D in _flow_extras:
+		for node: Node in extra.find_children("*", "MeshInstance3D", true, false):
+			(node as GeometryInstance3D).material_overlay = overlay

@@ -17,9 +17,12 @@ const ARCH_HINT: String = "Arch hill"
 ## The arch is the HillDressing rock of this kind (found in HillDressing.rocks()).
 const ARCH_FALLBACK_CELL := Vector2i(63, 3)
 
-const SLAB_COLOR := Color(0.55, 0.38, 0.28)
-const BOULDER_COLOR := Color(0.48, 0.34, 0.26)
-const SCRUB_COLOR := Color(0.42, 0.45, 0.24)
+## Voxel stand-ins for the old box slabs, faceted rocks and scrub balls. Same order as CLUTTER.
+const CLUTTER_FILE: PackedStringArray = [
+	"boulder_b", "boulder_c", "env_ventifact_rock",
+	"env_layered_outcrop", "zone_valles_layered_slab",
+	"mesa_scrub_bush", "mesa_scrub_bush", "mesa_scrub_bush", "mesa_scrub_bush",
+]
 
 ## Clutter round the arch hill: kind, offset from the arch (x, z) in metres, size
 ## (x, y, z) in metres and a turn in degrees. They stay off the wash south of the
@@ -175,16 +178,30 @@ func _seat_arch(dug: Dictionary[Vector2i, int]) -> void:
 static func _build_clutter(piece: Node3D, index: int) -> void:
 	var row: Dictionary = CLUTTER[index]
 	var size: Vector3 = row["size"]
-	var shape: String = "rock"
-	var tint: Color = BOULDER_COLOR
-	var lift: float = size.y * 0.3
-	match row["kind"]:
-		"slab":
-			shape = "box"
-			tint = SLAB_COLOR
-			lift = size.y * 0.35
-		"scrub":
-			tint = SCRUB_COLOR
-			lift = size.y * 0.3
-	var mesh: MeshInstance3D = LandmarkDressing.primitive(piece, shape, size, Vector3.UP * lift, tint)
-	mesh.rotation_degrees = Vector3(0.0, row["turn"], 8.0 if row["kind"] == "slab" else 0.0)
+	var model: Node3D = LandmarkDressing.model(piece, CLUTTER_FILE[index], 1.0)
+	var bounds: AABB = _model_bounds(model)
+	var fit: float = minf(size.x / maxf(bounds.size.x, 0.001), size.z / maxf(bounds.size.z, 0.001))
+	model.scale = Vector3.ONE * fit
+	model.rotation_degrees.y = float(row["turn"])
+
+
+## Local bounds of a freshly instanced model (scale still 1).
+static func _model_bounds(root: Node3D) -> AABB:
+	var merged := AABB()
+	var first := true
+	var pending: Array[Dictionary] = [{"node": root, "xf": Transform3D.IDENTITY}]
+	while not pending.is_empty():
+		var item: Dictionary = pending.pop_back()
+		var node: Node = item["node"]
+		var xf: Transform3D = item["xf"]
+		var spatial := node as Node3D
+		if spatial != null:
+			xf = xf * spatial.transform
+		var drawn := node as MeshInstance3D
+		if drawn != null and drawn.mesh != null:
+			var box: AABB = xf * drawn.mesh.get_aabb()
+			merged = box if first else merged.merge(box)
+			first = false
+		for child: Node in node.get_children():
+			pending.append({"node": child, "xf": xf})
+	return merged
