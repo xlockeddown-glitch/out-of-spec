@@ -201,7 +201,7 @@ func _progress(piece: Dictionary, before: Array[String]) -> String:
 	var id: String = str(piece["id"])
 	match str(piece["kind"]):
 		"heater":
-			_xp("suit_ops", 1) # TODO(319): suit_ops
+			_xp("suit_ops", 1)
 			return "You pick up the heater. Carry it to the frozen door."
 		"mirror":
 			var fresh: Array[String] = []
@@ -210,14 +210,14 @@ func _progress(piece: Dictionary, before: Array[String]) -> String:
 					fresh.append(hit)
 			if fresh.is_empty():
 				return "The mirror turns."
-			_xp("electrics", 1) # TODO(319): electrics
-			_xp("navigation", 2) # TODO(319): navigation
+			_xp("electrics", 1)
+			_xp("navigation", 2)
 			return "The beam strikes the %s. A door opens." % fresh[0]
 		"ladder":
-			_xp("climbing", 2) # TODO(319): climbing
+			_xp("climbing", 2)
 			return "The ladder rattles down."
 		"winch":
-			_xp("spelunking", 1) # TODO(319): spelunking
+			_xp("spelunking", 1)
 			if id in state.solved:
 				return "The bridge runs out across the gap."
 			return "You crank the winch. %d more turns." % state.winch_turns_left(id)
@@ -268,16 +268,14 @@ func _thaw(door_id: String) -> void:
 		scene._toast(str(problem))
 		return
 	scene._toast("The ice melts. The door swings free.")
-	_xp("bypass", 2) # TODO(319): bypass
+	_xp("bypass", 2)
 
 
-## TODO(319): the skills (spelunking, climbing, suit_ops, navigation, bypass, electrics, scavenging)
-## are not in data/skills.json yet; until they are this does nothing. Guarded like the stamina hook.
+## Slice 319's skill hook: the host gives the XP (a guest's call does nothing there). [PLACEHOLDER] amounts.
 func _xp(skill: String, points: int) -> void:
-	if GameState.skill_ids().has(skill):
-		GameState.give_skill_xp(skill, points, GameState.local_player_id)
+	GameState.add_skill_xp(GameState.local_player_id, skill, points, "crawl_" + skill)
 
 
-## TODO(319): scavenging XP for a cache, called by the scene when one pays.
+## Scavenging XP for a cache, called by the scene when one pays.
 func cache_xp() -> void:
-	_xp("scavenging", 2) # TODO(319): scavenging
+	_xp("scavenging", 2)

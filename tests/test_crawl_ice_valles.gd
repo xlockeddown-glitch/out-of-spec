@@ -494,3 +494,13 @@ func test_ice_is_slick_and_a_ladder_climbs() -> String:
 	valles.free()
 	GameState.walk_areas = held_areas
 	return problem
+
+
+## 319's hook: a crawl puzzle gives host XP in its skill.
+func test_a_crawl_xp_hook_gives_skill_xp() -> String:
+	var farm: Node = _farm()
+	var before: int = farm.skill_xp("climbing")
+	farm.add_skill_xp("", "climbing", 2, "crawl_climbing")
+	var got: int = farm.skill_xp("climbing")
+	farm.free()
+	return "" if got == before + 2 else "Climbing XP went %d -> %d." % [before, got]

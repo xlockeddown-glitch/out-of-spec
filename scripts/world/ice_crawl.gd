@@ -5,7 +5,7 @@ extends RefCounted
 ## carry the HEATER to the frozen door and let it thaw, then turn two MIRRORS so the lamp's beam
 ## reaches the receiver, which opens the second door. Three caches: gauge blocks, an old standard
 ## and silk; the first is behind the frozen door, the other two behind the beam's door. Every number,
-## name and look is a [PLACEHOLDER]; the TODO(319) skills are awarded by WalkAreaPieces.
+## name and look is a [PLACEHOLDER]; the skills (319) are awarded by WalkAreaPieces.
 
 const ID: String = "ice_crawl"
 ## The hub cell of the hatch down into it: a free floor cell of IceDepth.hub_grid().
