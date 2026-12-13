@@ -267,7 +267,8 @@ static func _build_fixed() -> void:
 			var cell := Vector2i(x, z)
 			if blocked.has(cell):
 				continue
-			if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
+			# Slice 334: a station plaza is kept clear of props like a road.
+			if BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
 				blocked[cell] = true
 				drive[cell] = true
 			elif _rough_ground(cell):

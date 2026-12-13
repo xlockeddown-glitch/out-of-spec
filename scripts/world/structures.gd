@@ -295,7 +295,7 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return BiomeData.ROAD_TEXT
 	if BiomeData.is_plaza_cell(cell):
 		return BiomeData.PLAZA_TEXT
-	if BiomeMarkers.is_blocked_cell(cell):
+	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):
 		return BiomeMarkers.BLOCKED_TEXT
 	if Terrain.is_near_water(cell):
 		return "Too near the water to build."

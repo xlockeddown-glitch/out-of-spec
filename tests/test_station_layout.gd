@@ -9,6 +9,14 @@ const SITE_APART_M: float = 8.0
 const PLAZA_CLEAR_M: float = 1.0
 ## A plaza's ground varies by less than this over its painted reach (metres).
 const PLAZA_SPREAD_MAX_M: float = 1.0
+## The farm seed the tests use.
+const FARM_SEED: int = 78
+## How high above the ground the old-save rover is parked.
+const ABOVE_GROUND_M: float = 0.05
+## Roads are sampled this often along each segment (metres).
+const ROAD_SAMPLE_M: float = 0.5
+## Scatter seeds checked for props on plazas.
+const SCATTER_SEEDS: Array[int] = [0, 7, 99, 424242]
 
 
 func _gap_to_box(at: Vector2, box: Vector4) -> float:
@@ -137,8 +145,8 @@ func test_plaza_ground_is_flat_and_kept_clear() -> String:
 				if (Vector2(cell) + Vector2(0.5, 0.5)).distance_to(at / Terrain.CELL_M) * Terrain.CELL_M >= radius:
 					continue
 				checked += 1
-				var dig: String = Terrain.dig_problem(cell, none, 78, none)
-				var stone: String = StonePieces.problem(cell, 0, none, [] as Array[Transform3D], none, 78)
+				var dig: String = Terrain.dig_problem(cell, none, FARM_SEED, none)
+				var stone: String = StonePieces.problem(cell, StonePieces.WALL, none, [] as Array[Transform3D], none, FARM_SEED)
 				if dig == "" or stone == "":
 					return "Plaza %s cell %s can be dug or built on." % [plaza["id"], cell]
 				if Terrain.can_dig(cell) and not HillDressing.is_at_rock(cell) and not BiomeMarkers.is_blocked_cell(cell) and not BiomeData.is_road_cell(cell):
@@ -157,6 +165,34 @@ func test_plazas_are_not_roads() -> String:
 		# Not under a road line, so the road helpers (lamps, dressing) never see a plaza.
 		if BiomeData.is_road_cell(Vector2i((at / Terrain.CELL_M).floor())):
 			return "Plaza %s middle is a road cell." % plaza["id"]
+	return ""
+
+
+## Slice 334: scatter keeps off plazas, so no small or big prop stands on a plaza's paving, and a lamp
+## or the sign never stands on one.
+func test_no_scatter_prop_lies_on_a_plaza() -> String:
+	for seed_value: int in SCATTER_SEEDS:
+		SurfaceScatter.reset()
+		var props: Array[Dictionary] = SurfaceScatter.props(seed_value)
+		props.append_array(BigScatter.props(seed_value))
+		for prop: Dictionary in props:
+			var at: Vector2 = prop["at"]
+			for plaza: Dictionary in StationLayout.plazas():
+				var middle: Vector2 = StationLayout.point(plaza["at"])
+				if at.distance_to(middle) < StationLayout.plaza_radius(plaza):
+					return "Seed %d: a %s prop stands on %s at %s." % [seed_value, prop["kind"], plaza["id"], at]
+			for cell: Vector2i in prop["cells"]:
+				if BiomeData.is_plaza_cell(cell):
+					return "Seed %d: a %s prop at %s covers plaza cell %s." % [seed_value, prop["kind"], at, cell]
+		# The lamps and the sign are in plaza cells, so none shares a cell with a prop.
+		for plaza: Dictionary in StationLayout.plazas():
+			var spots: Array[Vector2] = StationPlazas.lamp_spots(plaza)
+			spots.append(StationPlazas.sign_at(plaza))
+			for spot: Vector2 in spots:
+				var cell: Vector2i = Terrain.cell_at(spot)
+				for prop: Dictionary in props:
+					if (prop["cells"] as Array).has(cell):
+						return "Seed %d: a lamp or sign of %s at %s shares a cell with a %s prop." % [seed_value, plaza["id"], spot, prop["kind"]]
 	return ""
 
 
@@ -192,10 +228,28 @@ func test_a_plaza_row_with_no_point_is_skipped_and_radius_has_one_default() -> S
 		return "A plaza with no radius does not get the default."
 	if StationLayout.point(["bad"]) != Vector2.INF:
 		return "A malformed point is not INF."
-	for plaza: Dictionary in StationLayout.plazas():
-		if StationLayout.point(plaza.get("at")) == Vector2.INF:
-			return "A plaza with no valid point was listed."
-	return ""
+	# Inject bad rows through the table the layout reads, then put the real one back.
+	var real_data: Dictionary = StationLayout._data
+	var real_loaded: bool = StationLayout._loaded
+	var real_count: int = StationLayout.plazas().size()
+	StationLayout._data = {"plazas": [
+		{"id": "no_at", "radius_m": 5},
+		{"id": "text_at", "at": ["x", "y"]},
+		{"id": "short_at", "at": [3]},
+		{"id": "good", "at": [10, 20], "radius_m": 4},
+	]}
+	StationLayout._loaded = true
+	StationLayout._lists = {}
+	var listed: Array[Dictionary] = StationLayout.plazas()
+	var problem: String = ""
+	if listed.size() != 1 or listed[0].get("id") != "good":
+		problem = "Bad plaza rows were listed: %d rows, not just the good one." % listed.size()
+	StationLayout._data = real_data
+	StationLayout._loaded = real_loaded
+	StationLayout._lists = {}
+	if problem == "" and StationLayout.plazas().size() != real_count:
+		problem = "The real plazas did not come back."
+	return problem
 
 
 func test_plazas_build_follow_the_ground_and_free() -> String:
@@ -248,7 +302,7 @@ func test_the_aquifer_pad_passes_the_pad_rules() -> String:
 func _fresh_farm() -> Node:
 	var gs: Node = GameStateScript.new()
 	gs.build_registry()
-	gs.set_world_seed(78)
+	gs.set_world_seed(FARM_SEED)
 	return gs
 
 
@@ -257,20 +311,22 @@ func test_an_old_save_remaps_a_rover_at_the_old_pad() -> String:
 	var old: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var far := Transform3D(Basis.IDENTITY, Vector3(40.0, 0.05, 40.0))
 	old.erase("layout_version")
+	var parked := Vector3(GameState.AQUIFER_PAD_OLD.x + 1.0, 0.0, GameState.AQUIFER_PAD_OLD.z - 2.0)
+	parked.y = Terrain.height(Vector2(parked.x, parked.z), gs.dug) + ABOVE_GROUND_M
 	old["rover_transforms"] = {
-		GameState.ROVER: Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD_OLD + Vector3(1.0, 0.05, -2.0)),
+		GameState.ROVER: Transform3D(Basis.IDENTITY, parked),
 		"rover_far": far,
 	}
 	var problem: String = gs.farm_dict_problem(old)
 	if problem == "":
 		gs.put_farm(old)
 		var moved: Vector3 = (gs.rover_transforms[GameState.ROVER] as Transform3D).origin
-		var want: Vector3 = GameState.AQUIFER_PAD + Vector3(1.0, 0.0, -2.0)
-		var ground: float = Terrain.height(Vector2(want.x, want.z), gs.dug)
-		var old_ground: float = Terrain.height(Vector2(GameState.AQUIFER_PAD_OLD.x + 1.0, GameState.AQUIFER_PAD_OLD.z - 2.0), gs.dug)
-		want.y = ground + (0.05 - old_ground)
-		if moved.distance_to(want) > 0.001:
-			problem = "The rover at the old pad is at %s, not %s." % [moved, want]
+		var want := Vector2(GameState.AQUIFER_PAD.x + 1.0, GameState.AQUIFER_PAD.z - 2.0)
+		var above: float = moved.y - Terrain.height(Vector2(moved.x, moved.z), gs.dug)
+		if Vector2(moved.x, moved.z).distance_to(want) > 0.001:
+			problem = "The rover at the old pad is at %s, not over %s." % [moved, want]
+		elif absf(above - ABOVE_GROUND_M) > 0.01:
+			problem = "The remapped rover is %.3f m above the new ground, not %.2f m." % [above, ABOVE_GROUND_M]
 		elif (gs.rover_transforms["rover_far"] as Transform3D).origin != far.origin:
 			problem = "A rover far from the old pad moved."
 		elif gs.layout_version != 1:
@@ -320,12 +376,18 @@ func test_a_fresh_farm_round_trips_on_layout_one() -> String:
 
 
 func test_the_remap_reach_is_six_metres() -> String:
+	var reach: float = StationLayout.MIGRATE_REACH_M
+	if reach != 6.0:
+		return "The remap reach is %s m, not 6." % reach
 	var inside := Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD_OLD + Vector3(5.9, 0.0, 0.0))
+	var exact := Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD_OLD + Vector3(reach, 0.0, 0.0))
 	var outside := Transform3D(Basis.IDENTITY, GameState.AQUIFER_PAD_OLD + Vector3(6.1, 0.0, 0.0))
-	var poses: Dictionary = {"in": inside, "out": outside}
+	var poses: Dictionary = {"in": inside, "exact": exact, "out": outside}
 	StationLayout.migrate_poses(poses, {}, 0)
 	if (poses["in"] as Transform3D).origin.x == inside.origin.x:
 		return "A rover 5.9 m from the old pad did not move."
+	if (poses["exact"] as Transform3D).origin.x == exact.origin.x:
+		return "A rover exactly 6.0 m from the old pad did not move (the check is <=)."
 	if (poses["out"] as Transform3D).origin != outside.origin:
 		return "A rover 6.1 m from the old pad moved."
 	return ""
@@ -373,13 +435,19 @@ func test_the_aquifer_pad_ground_is_kept_clear() -> String:
 	for dx: int in range(-2, 2):
 		for dz: int in range(-2, 2):
 			var cell: Vector2i = Terrain.cell_at(at + Vector2(dx + 0.5, dz + 0.5))
-			if Terrain.dig_problem(cell, none, 78, none) == "":
+			if Terrain.dig_problem(cell, none, FARM_SEED, none) == "":
 				return "The aquifer pad cell %s can be dug." % cell
+	# Each branch road, sampled every 0.5 m, keeps its half-width clear of every scene box.
 	for spot: Vector4 in BiomeData.SCENE_SPOTS:
 		for line: Array in BiomeData.branches().values():
 			for i: int in range(line.size() - 1):
-				if _gap_to_box((line[i] + line[i + 1]) * 0.5, spot) < 0.01:
-					return "A branch road passes through the thing at (%s, %s)." % [spot.x, spot.y]
+				var from: Vector2 = line[i]
+				var to: Vector2 = line[i + 1]
+				var steps: int = maxi(1, int(ceilf(from.distance_to(to) / ROAD_SAMPLE_M)))
+				for step: int in steps + 1:
+					var on_road: Vector2 = from.lerp(to, float(step) / float(steps))
+					if _gap_to_box(on_road, spot) < BiomeData.ROAD_HALF_M:
+						return "A branch road at %s comes within its half-width of the thing at (%s, %s)." % [on_road, spot.x, spot.y]
 	return ""
 
 

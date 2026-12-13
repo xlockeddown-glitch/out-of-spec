@@ -44,12 +44,22 @@ static func is_blocked_cell(cell: Vector2i) -> bool:
 			var sign_at := Vector2(at.x + SIGN_OFFSET_M, at.y)
 			var sign_half := Vector2(BOARD_SIZE.x, SIGN_DEPTH_M) * 0.5
 			_block(sign_at - sign_half, sign_at + sign_half)
-		# Slice 334 moved the flooded aquifer's pad out of the level ground, where nothing can be dug:
-		# its branch road only covers the pad's north edge, so the pad's own cells are kept clear here.
-		var pad := Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z)
-		_block(pad - Vector2(BiomeData.PAD_HALF_M, BiomeData.PAD_HALF_M), pad + Vector2(BiomeData.PAD_HALF_M, BiomeData.PAD_HALF_M))
 		_blocked_ready = true
 	return _blocked.has(cell)
+
+
+## Whether a cell lies under the flooded aquifer's pad (slice 334 moved it onto ground that was not level):
+## its branch road only covers the pad's north edge, so the pad's own cells are kept clear of digging and
+## building by dig_problem, StonePieces.problem and Structures._cell_problem. Not in is_blocked_cell, which
+## road lamps and the land's dressing read.
+static func is_pad_cell(cell: Vector2i) -> bool:
+	var pad := Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z)
+	var half := Vector2(BiomeData.PAD_HALF_M, BiomeData.PAD_HALF_M)
+	var low: Vector2 = pad - half
+	var high: Vector2 = pad + half
+	var first := Vector2i(floori(low.x / Terrain.CELL_M), floori(low.y / Terrain.CELL_M))
+	var last := Vector2i(floori((high.x - 0.001) / Terrain.CELL_M), floori((high.y - 0.001) / Terrain.CELL_M))
+	return cell.x >= first.x and cell.x <= last.x and cell.y >= first.y and cell.y <= last.y
 
 
 ## Marks every cell the box [low, high) overlaps.

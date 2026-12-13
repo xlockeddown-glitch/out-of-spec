@@ -323,7 +323,7 @@ func test_no_find_ever_makes_the_set_worse() -> String:
 	var problems: PackedStringArray = []
 	for seed_value: int in [SEED, SEED + 1, SEED + 2]:
 		var cells: Array[Vector2i] = _block_cells(seed_value)
-		# Slice 334 protects the moved aquifer pad, so one seed scans 119 blocks.
+		# Slice 334: the moved aquifer pad and the plazas remove diggable cells from the scan, so one seed holds 119 blocks, not 120.
 		if cells.size() < 100:
 			problems.append("Seed %d: the scan must hold 100 blocks, found %d." % [seed_value, cells.size()])
 			continue

@@ -77,7 +77,7 @@ static func links() -> Array[Array]:
 
 ## The point [x, z] of a data row, as a Vector2.
 static func point(raw: Variant) -> Vector2:
-	if raw is Array and (raw as Array).size() >= 2:
+	if raw is Array and (raw as Array).size() >= 2 and (raw[0] is float or raw[0] is int) and (raw[1] is float or raw[1] is int):
 		return Vector2(float(raw[0]), float(raw[1]))
 	return Vector2.INF
 

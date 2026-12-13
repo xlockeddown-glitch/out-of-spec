@@ -244,7 +244,7 @@ func test_branch_roads_refuse_digging_and_stone() -> String:
 		for cell: Vector2i in cells:
 			var refusal: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "This ground can't be dug."
 			# Slice 334: the Aquifer pad is kept clear whole, and its box covers the road's end.
-			if BiomeMarkers.is_blocked_cell(cell) and Terrain.can_dig(cell):
+			if (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)) and Terrain.can_dig(cell):
 				refusal = BiomeMarkers.BLOCKED_TEXT
 			if Terrain.dig_problem(cell, none, GameState.world_seed, {}) != refusal:
 				return "%s: digging its road says '%s'" % [zone, Terrain.dig_problem(cell, none, GameState.world_seed, {})]
@@ -252,7 +252,7 @@ func test_branch_roads_refuse_digging_and_stone() -> String:
 			var no_rovers: Array[Transform3D] = []
 			var stone: String = StonePieces.problem(cell, StonePieces.WALL, no_pieces, no_rovers, none, GameState.world_seed)
 			var no_stone: String = BiomeData.ROAD_TEXT if Terrain.can_dig(cell) else "Nothing can be built on this ground."
-			if BiomeMarkers.is_blocked_cell(cell) and Terrain.can_dig(cell):
+			if (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)) and Terrain.can_dig(cell):
 				no_stone = BiomeMarkers.BLOCKED_TEXT
 			if stone != no_stone:
 				return "%s: a wall on its road says '%s'" % [zone, stone]

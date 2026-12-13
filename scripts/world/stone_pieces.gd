@@ -57,7 +57,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 	# the spawn; the land's edge and what is near a rock go too.
 	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell):
 		return "Nothing can be built on this ground."
-	if BiomeMarkers.is_blocked_cell(cell):
+	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):
 		return BiomeMarkers.BLOCKED_TEXT
 	if BiomeData.is_road_cell(cell):
 		return BiomeData.ROAD_TEXT

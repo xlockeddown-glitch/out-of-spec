@@ -40,7 +40,7 @@ func _run() -> void:
 	var extra := {"COLONY_RUIN": ["res://scripts/world/colony_ruin.gd", "ENTRANCE_AT"],
 		"LANDING_SLAB": ["res://scripts/world/landing_dressing.gd", "SLAB_AT"],
 		"SHUTTLE_TERMINAL": ["res://scripts/world/shuttle.gd", "TERMINAL_AT"],
-		"NOTICE_BOARD": ["res://scripts/world/notice_board.gd", "AT"]}
+		"NOTICE_BOARD": ["res://scripts/world/notice_board.gd", "FARM_POSITION"]}
 	for name in extra:
 		var m: Dictionary = (load(extra[name][0]) as GDScript).get_script_constant_map()
 		for key in m.keys():

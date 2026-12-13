@@ -53,7 +53,7 @@ const ROAD_START_SLACK_M: float = 2.0
 const ROAD_END_SLACK_M: float = 0.5
 ## A road's end may sit this far inside its pad's edge, no more.
 const ROAD_END_LOW_M: float = 0.1
-const PLAZA_TEXT: String = "Keep the plaza clear." # [PLACEHOLDER]
+const PLAZA_TEXT: String = "That's a plaza. Keep it clear."
 const ROAD_TEXT: String = "Keep the road clear."
 
 ## What a biome's "opens" may name (step 9): the lab level to reach and the audits
