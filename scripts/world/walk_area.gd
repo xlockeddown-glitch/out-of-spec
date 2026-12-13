@@ -22,6 +22,11 @@ var spawn_cell: Vector2i = Vector2i.ZERO
 var hatch_cell: Vector2i = Vector2i.ZERO
 ## Which of the hazards this area has; each is off unless set [PLACEHOLDER].
 var hazards: Dictionary = { "air": false, "cold": false, "dark": false, "falls": false }
+## Visit hazards [PLACEHOLDER]. Empty thin_air means area-wide air use.
+var air_limit_s: float = WalkAreaState.AIR_LIMIT_S
+var thin_air: Dictionary = {}
+var refills: Array[Vector2i] = []
+var blast: Dictionary = {}
 ## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
 var pets_allowed: bool = true
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
@@ -42,6 +47,8 @@ static var _registry: Dictionary = {}
 ## The area registered as `area_id`, or null. (Not `get`: that is Object's.)
 static func get_area(area_id: String) -> WalkArea:
 	_ensure()
+	if area_id == VentMaze.ID:
+		return VentMaze.for_seed(GameState.world_seed)
 	return _registry.get(area_id)
 
 
@@ -68,6 +75,7 @@ static func _ensure() -> void:
 ## factory in its own file.
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
+	_registry[VentMaze.ID] = VentMaze.for_seed(0)
 
 
 func width() -> int:
@@ -147,4 +155,10 @@ func problem() -> String:
 	for lever: Dictionary in levers:
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
+	for prop: Dictionary in levers + doors + caches:
+		if char_at(prop.cell) == WALL:
+			return "A prop of '%s' is in a wall." % id
+	for cell: Vector2i in thin_air.keys() + refills + blast.get("cells", []):
+		if char_at(cell) != FLOOR:
+			return "A hazard or refill of '%s' needs floor." % id
 	return ""

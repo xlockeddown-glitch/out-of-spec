@@ -10,6 +10,7 @@ const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
 const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
 const CRATE: String = "crate"
 ## The hatch down into the on-foot crawlspace (slice 320).
+const VENT: String = "vent_hatch"
 const CRAWL: String = "crawl_hatch"
 const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
@@ -116,14 +117,14 @@ func _build_hub_decor() -> void:
 	MineLook.add_rail_track(_decor, shaft + Vector3(0.0, 0.0, -5.1), 4.0, 0.0, true)
 	MineLook.add_stencil_sign(_decor, DECOR_STENCIL_AT, "COLONY MINE 01", "ORE DRIFT // KEEP CLEAR", -90.0)
 	_build_crawl_hatch()
+	_build_crawl_hatch(VentMaze.hub_position(), "VENT HATCH")
 
 
 ## A plate of dark boards with a brass rim and a label over the crawlspace hatch [PLACEHOLDER].
-func _build_crawl_hatch() -> void:
-	var at: Vector3 = MineCrawl.hub_position()
+func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String = "CRAWLSPACE") -> void:
 	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.45, 0.36, 0.14))))
 	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.10, 0.09, 0.08))))
-	_decor.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3(0.0, 1.0, 0.0), MineLook.CRATE_LABEL))
+	_decor.add_child(TunnelLook.label(caption, at + Vector3(0.0, 1.0, 0.0), MineLook.CRATE_LABEL))
 
 
 ## Depth dressing (every depth below the hub): timber sets along the main north-south trunk, a short
@@ -332,6 +333,8 @@ func _mine_near() -> Dictionary:
 			return { "kind": HATCH, "id": "" }
 		if ZoneDepth.near_lift(at, 0):
 			return _station_near()
+		if VentMaze.near_hub_hatch(at):
+			return { "kind": VENT, "id": "" }
 		if MineCrawl.near_hub_hatch(at):
 			return { "kind": CRAWL, "id": "" }
 		var crate_kind: String = MineDepth.crate_kind_near(at)
@@ -399,6 +402,8 @@ func _tell_hub() -> void:
 			_hud.push_log(_lift_prompt())
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		VENT:
+			_hud.push_log("VENT HATCH: press %s to climb in on foot." % Controls.prompt(&"interact") if _crawl_problem() == "" else "VENT HATCH: " + _crawl_problem())
 		CRAWL:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("CRAWLSPACE: press %s to climb in on foot." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
@@ -423,6 +428,8 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		VENT:
+			return "Climb into the vent maze" if _crawl_problem() == "" else ""
 		CRAWL:
 			return "Climb into the crawlspace" if _crawl_problem() == "" else ""
 		CRATE:
@@ -440,6 +447,8 @@ func _hub_verb(target: Dictionary) -> String:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		VENT:
+			_go_crawl(VentMaze.ID)
 		CRAWL:
 			_go_crawl()
 		CRATE:
@@ -469,17 +478,17 @@ func _crawl_problem() -> String:
 
 ## Climbs down on foot. The rover stays where it is (GameState's tunnel rover is not touched);
 ## the area's exit puts the scene back with the rover at this pose (ZoneDepth.arrive_at).
-func _go_crawl() -> void:
+func _go_crawl(id: String = MineCrawl.ID) -> void:
 	if _crawl_problem() != "":
-		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
+		_hud.push_log(("VENT HATCH: " if id == VentMaze.ID else "CRAWLSPACE: ") + _crawl_problem())
 		return
-	_prepare_crawl()
+	_prepare_crawl(id)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
-func _prepare_crawl() -> void:
+func _prepare_crawl(id: String = MineCrawl.ID) -> void:
 	_rover.keep_parked_on_exit = true
-	WalkAreaScene.begin(MineCrawl.ID, _rover.global_transform)
+	WalkAreaScene.begin(id, _rover.global_transform)
 
 
 func _use_crate() -> void:

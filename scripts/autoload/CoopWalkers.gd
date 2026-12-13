@@ -539,11 +539,12 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 ## Host: a guest may start in an area only from the hub hatch it leads from (the host
 ## has it in the zone, its rover parked at the hatch), and at the area's own start.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
-	if area.id != MineCrawl.ID or is_out(player_id):
+	if area.id not in [MineCrawl.ID, VentMaze.ID] or is_out(player_id):
 		return false
 	if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
 		return false
-	if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
+	var parked: Vector3 = rovers.place(GameState.TUNNEL_ROVER).origin
+	if not (VentMaze.near_hub_hatch(parked) if area.id == VentMaze.ID else MineCrawl.near_hub_hatch(parked)):
 		return false
 	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 

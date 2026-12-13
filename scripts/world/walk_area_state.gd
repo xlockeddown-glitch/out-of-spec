@@ -16,6 +16,7 @@ var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
 ## This visit's clocks.
+var clock_s: float = 0.0
 var air_used_s: float = 0.0
 var cold_used_s: float = 0.0
 
@@ -86,6 +87,33 @@ func reachable(from: Vector2i) -> Dictionary:
 
 # --- Hazards: each does nothing unless the area has it. -------------------------
 
+func tick_clock(delta: float) -> void:
+	clock_s += delta
+
+
+func blast_phase() -> String:
+	if area.blast.is_empty():
+		return "off"
+	var blast: Dictionary = area.blast
+	var left: float = blast.period_s - fmod(clock_s, blast.period_s)
+	if left <= blast.on_s:
+		return "on"
+	return "warn" if left <= blast.on_s + blast.warn_s else "off"
+
+
+func blast_hits(cell: Vector2i) -> bool:
+	return blast_phase() == "on" and cell in area.blast.cells
+
+
+func tick_air_at(delta: float, cell: Vector2i) -> void:
+	if area.thin_air.is_empty() or area.thin_air.has(cell):
+		tick_air(delta)
+
+
+func refill_air() -> void:
+	air_used_s = 0.0
+
+
 func tick_air(delta: float) -> void:
 	if area.has_hazard("air"):
 		air_used_s += delta
@@ -97,7 +125,7 @@ func tick_cold(delta: float) -> void:
 
 
 func air_out() -> bool:
-	return area.has_hazard("air") and air_used_s >= AIR_LIMIT_S
+	return area.has_hazard("air") and air_used_s >= area.air_limit_s
 
 
 func cold_out() -> bool:
@@ -106,7 +134,7 @@ func cold_out() -> bool:
 
 ## Seconds left, or -1 when the hazard is off.
 func air_left_s() -> float:
-	return maxf(0.0, AIR_LIMIT_S - air_used_s) if area.has_hazard("air") else -1.0
+	return maxf(0.0, area.air_limit_s - air_used_s) if area.has_hazard("air") else -1.0
 
 
 func cold_left_s() -> float:
