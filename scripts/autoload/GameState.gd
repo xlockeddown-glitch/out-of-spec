@@ -1091,7 +1091,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
-	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas"]
@@ -1491,6 +1491,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for player: Variant in talks:
 		if not player is String or not QuestEngine._text_to_counts(talks[player]):
 			return "Invalid NPC talk history."
+	var built: Dictionary = data.get("_built_paid", {})
+	for player: Variant in built:
+		if not player is String or not QuestEngine._text_to_counts(built[player]):
+			return "Invalid Building XP history."
 	for field: String in ["_drive_m_left", "_walk_m_left"]:
 		var distances: Dictionary = data.get(field, {})
 		for player: Variant in distances:
@@ -2844,7 +2848,9 @@ func has_skill_unlock(unlock_id: String, player_id: String = "") -> bool:
 		return false
 	# An unlock may name several skills (requires: { "building": 50, "decorating": 30 }): all must hold.
 	if unlock.has("requires"):
-		return skills_meet(unlock["requires"], player_id)
+		return unlock["requires"] is Dictionary and skills_meet(unlock["requires"], player_id)
+	if not unlock.has("skill"):
+		return false
 	return skill_level(str(unlock["skill"]), player_id) >= int(unlock["level"])
 
 
@@ -2898,9 +2904,14 @@ func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 			parts.append("%s %s %% of base" % [effect["display_name"],
 				SP811.number(skill_factor(str(effect["id"]), player_id) * 100.0, 1)])
 	for unlock: Dictionary in DataManager.get_records(SKILLS_TABLE, "unlocks"):
-		if unlock["skill"] == skill_id:
-			parts.append(str(unlock["display_name"]) if has_skill_unlock(str(unlock["id"]), player_id)
-				else "Level %s: %s" % [SP811.integer(int(unlock["level"])), unlock["display_name"]])
+		# An unlock with requires shows under each skill it names, at that skill's level.
+		var needs: Dictionary = unlock.get("requires", {}) if unlock.get("requires") is Dictionary else {}
+		if needs.is_empty() and unlock.has("skill"):
+			needs = { str(unlock["skill"]): int(unlock.get("level", 1)) }
+		if not needs.has(skill_id):
+			continue
+		parts.append(str(unlock.get("display_name", unlock.get("id", ""))) if has_skill_unlock(str(unlock.get("id", "")), player_id)
+			else "Level %s: %s" % [SP811.integer(int(needs[skill_id])), unlock.get("display_name", unlock.get("id", ""))])
 	return "; ".join(parts) if not parts.is_empty() else "No effect yet"
 
 
@@ -2959,6 +2970,8 @@ func skill_milestone_text(skill_id: String, player_id: String = "") -> String:
 ## For hooks with no fixed xp_sources amount, e.g. slice 320's
 ## add_skill_xp(player, "stamina", n, "walk_on_foot").
 func add_skill_xp(player_id: String, skill_id: String, amount: int, source: String = "") -> void:
+	if FarmCommands.guest:
+		return  # the host gives XP; a guest's copy of the farm follows it
 	var player: String = _player(player_id)
 	if player == MANAGER_ID or amount <= 0 or DataManager.get_record(SKILLS_TABLE, skill_id, "skills").is_empty():
 		return
@@ -2973,6 +2986,12 @@ func add_skill_xp(player_id: String, skill_id: String, amount: int, source: Stri
 var _talked_on: Dictionary = {}
 
 
+## True once the player has talked to `npc_id` today (from the synced _talked_on,
+## so a guest's screen can skip sending a talk that would give nothing).
+func talked_today(npc_id: String, player_id: String = "") -> bool:
+	return int((_talked_on.get(_player(player_id), {}) as Dictionary).get(npc_id, -1)) == GameClock.get_day_index()
+
+
 ## Host: the player talks to an NPC ("kestrel", ...): Relationships XP (talk_npc),
 ## at most once per NPC per day per player. Returns "" or why not.
 func talk_to_npc(npc_id: String, player_id: String = "") -> String:
@@ -2981,13 +3000,34 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
+	# Lin and Bram are at the bay on the farm, as for Bram's own services.
+	if npc_id != "kestrel" and rover_is_away(rover_for(who)):
+		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
+	if talked_today(npc_id, who):
+		return ""
 	var day: int = GameClock.get_day_index()
 	var own: Dictionary = _talked_on.get_or_add(who, {})
-	if int(own.get(npc_id, -1)) == day:
-		return ""
 	own[npc_id] = day
 	_award_xp("talk_npc", who)
 	return ""
+
+
+## What each player has been paid Building XP for, saved: {player: {key: 1}},
+## e.g. "stone:12,40" or "marker:3:5,7". A cell pays once, so taking a piece up
+## and building it again gives nothing.
+var _built_paid: Dictionary = {}
+
+
+## Host: Building XP (place_structure) for `key`, once per key per player.
+func _pay_building(key: String, player_id: String = "") -> void:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		return
+	var paid: Dictionary = _built_paid.get_or_add(who, {})
+	if paid.has(key):
+		return
+	paid[key] = 1
+	_award_xp("place_structure", who)
 
 
 ## Host: the player this guest is, new or back again, or "" if already in. Each
@@ -3122,6 +3162,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
+			_built_paid.erase(player_id)
 			_drive_m_left.erase(player_id)
 			_walk_m_left.erase(player_id)
 			quest_points.erase(player_id)
@@ -6675,7 +6716,9 @@ func _award_distance_xp(source: String, meters: float, player_id: String, remain
 	var who: String = _player(player_id)
 	if who == MANAGER_ID or not is_finite(meters) or meters <= 0.0:
 		return
-	var per_m: float = float(DataManager.get_record(SKILLS_TABLE, source, "xp_sources")["per_m"])
+	var per_m: float = float(DataManager.get_record(SKILLS_TABLE, source, "xp_sources").get("per_m", 0.0))
+	if not is_finite(per_m) or per_m <= 0.0:
+		return
 	var total: float = float(remaining.get(who, 0.0)) + meters
 	var whole: int = floori(total / per_m)
 	remaining[who] = total - whole * per_m
@@ -6686,8 +6729,10 @@ func _award_distance_xp(source: String, meters: float, player_id: String, remain
 ## Distance a rover drove this tick: wears the steering encoder and the tire
 ## gauge. There is one of each, whichever rover drove. The driver's Driving
 ## skill spares the encoder (or Field Ops, which had it before, if higher).
-## Every per_m metres give the driver Driving XP.
-func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "") -> void:
+## Every per_m metres the driver actually drives give Driving XP. `count_driving`
+## is false for metres that are not driving: a flood shoving the rover, an ice
+## skid's wear. Fast travel and the autopilot never call this.
+func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "", count_driving: bool = true) -> void:
 	if FarmCommands.guest:
 		return  # the host's rover wears the sensors
 	if not is_finite(meters) or meters < 0.0:
@@ -6703,7 +6748,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
 	drain_rover_battery(rover_id, meters, player_id)
-	_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
+	if count_driving:
+		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
@@ -7739,7 +7785,7 @@ func place_marker(player_id: String = "") -> String:
 	var today: Dictionary = OlympusDepth.layout(world_seed, rover_depth, day)
 	var cell: Vector2i = AquiferDepth.cell_in(today["grid"], at)
 	olympus_markers = OlympusDepth.with_marker(olympus_markers, who, rover_depth, day, cell)
-	_award_xp("place_structure", who)
+	_pay_building("marker:%d:%d,%d" % [rover_depth, cell.x, cell.y], who)
 	olympus_changed.emit()
 	return ""
 
@@ -9851,7 +9897,7 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 		finds.append(find["cell"])
 	var grid: PackedStringArray = today["grid"]
 	var target: Vector2i = IceSlick.skid_target(grid, finds, to, dir)
-	add_rover_usage(IceSlick.SKID_WEAR_M, who, TUNNEL_ROVER)
+	add_rover_usage(IceSlick.SKID_WEAR_M, who, TUNNEL_ROVER, false)
 	# Parked square to the skid line (a driver's yaw could poke a corner into rock), and only where the body fits.
 	var parked := Transform3D(Basis.looking_at(Vector3(dir.x, 0.0, dir.y)), TunnelRock.at_in(grid, target))
 	if target != to and TunnelRock.holds_body_in(grid, parked):
@@ -11429,7 +11475,7 @@ func fit_lab_area(discipline: String, player_id: String = "") -> String:
 		# Only a space this area never had: clearing and fitting again gives none.
 		lab_areas_paid[discipline] = spaces
 		_award_lab_xp("lab_area", player_id)
-	_award_xp("place_structure", player_id)
+		_award_xp("place_structure", player_id)
 	lab_changed.emit()
 	return ""
 
@@ -11763,7 +11809,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	stone -= StonePieces.cost(kind)
 	stone_pieces[at] = kind
 	_level_pads(kind == StonePieces.PAD)
-	_award_xp("place_structure", player_id)
+	_pay_building("stone:%d,%d" % [at.x, at.y], player_id)
 	stone_changed.emit()
 	return ""
 

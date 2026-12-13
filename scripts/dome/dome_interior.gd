@@ -90,9 +90,11 @@ const VERB_LOOK: String = "Look"
 
 
 ## Talking to Kestrel (the click that opens her shop) counts for Relationships,
-## once a day (GameState.talk_to_npc). The shop opens at once, on its own connection.
+## once a day (GameState.talk_to_npc). The shop opens at once; the talk has its own
+## wait flag (FarmCommands.SIDE_ACTIONS), so it never holds up a purchase.
 func _talk_to_kestrel() -> void:
-	await FarmCommands.request(&"talk_to_npc", ["kestrel"])
+	if not GameState.talked_today("kestrel", GameState.local_player_id):
+		await FarmCommands.request(&"talk_to_npc", ["kestrel"])
 
 
 func _ready() -> void:

@@ -307,11 +307,12 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 		_refuse(player_id, rover_id, "a rover out of bounds at %s" % [to.origin], now)
 		return
 	var was_empty: bool = farm.has_method("rover_charge") and RoverBattery.is_empty(farm.rover_charge(rover_id))
+	var flood_rescue: bool = false
 	if was_empty:
 		var run: float = Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length()
 		var coast: float = _coast.get(rover_id, 0.0)
 		# One flooded on the farm where it stopped is still moved to the nearest dry spot.
-		var flood_rescue: bool = false
+		flood_rescue = false
 		if rover_id != farm.TUNNEL_ROVER:
 			var at := Vector2(from.origin.x, from.origin.z)
 			var ahead := Vector2(-from.basis.z.x, -from.basis.z.z)
@@ -331,7 +332,8 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	if farm.has_method("clear_rover_route") and farm.get("rover_routes") is Dictionary and (farm.rover_routes as Dictionary).has(rover_id):
 		farm.clear_rover_route(rover_id)
 		CoopSync.send_farm.call_deferred()
-	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id)
+	# A flood rescue is a shove to dry ground, not driving, so it wears nothing into Driving XP.
+	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id, not flood_rescue)
 	if not was_empty and farm.has_method("rover_charge") and RoverBattery.is_empty(farm.rover_charge(rover_id)):
 		_coast[rover_id] = EMPTY_COAST_M
 	farm.park_rover(rover_id, to)

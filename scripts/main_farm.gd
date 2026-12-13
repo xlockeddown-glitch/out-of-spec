@@ -1439,8 +1439,11 @@ func _on_rover_entered_bay() -> void:
 	if GameState.wheels_due():
 		_hud.push_log("BRAM: wheel nuts are due a re-torque. Press " + Controls.prompt(&"wheel_service") + ".")
 	_refresh_bram()
-	await FarmCommands.request(&"talk_to_npc", ["bram"])
-	if lin_greeted:
+	# Once a day each (GameState.talked_today, synced): no message when it would give nothing.
+	# talk_to_npc has its own wait flag, so a trade pressed meanwhile is not held up.
+	if not GameState.talked_today("bram", GameState.local_player_id):
+		await FarmCommands.request(&"talk_to_npc", ["bram"])
+	if lin_greeted and not GameState.talked_today("lin", GameState.local_player_id):
 		await FarmCommands.request(&"talk_to_npc", ["lin"])
 
 

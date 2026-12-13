@@ -63,9 +63,12 @@ var _waiting: bool = false
 ## Bumped whenever a wait starts or is cancelled on timeout, so a late reply from
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
-## The automatic place report has a wait flag of its own, so it never blocks a
-## gameplay command and a gameplay command never blocks it.
-var _waiting_place: bool = false
+## Commands sent on their own, not by a press: the automatic place report, and
+## the once-a-day talk to an NPC that goes with opening a shop or a bay. Each has
+## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
+## (a trade) and a gameplay command never blocks it.
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc"]
+var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
 var _round_helpers: Dictionary = {}
@@ -86,19 +89,19 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if not remote.is_valid():
 		return refusal(action, "Not connected to the host.")
 	# A second press before the answer must not act twice.
-	var presence: bool = action == &"report_place"
-	if _waiting_place if presence else _waiting:
+	var presence: bool = action in SIDE_ACTIONS
+	if _waiting_side.has(action) if presence else _waiting:
 		return refusal(action, "Still waiting for the host.")
 	var my_id: int = 0
 	if presence:
-		_waiting_place = true
+		_waiting_side[action] = true
 	else:
 		_waiting = true
 		_waiting_id += 1
 		my_id = _waiting_id
 	var answer: Variant = await remote.call(action, arguments)
 	if presence:
-		_waiting_place = false
+		_waiting_side.erase(action)
 	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:

@@ -96,7 +96,12 @@ func _process(delta: float) -> void:
 	ScopeTheme.refresh_badge(_glyph)
 	if _picker.visible:
 		return
-	var tilt: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	# Any pad plugged in, not only the first: the one tilted most.
+	var tilt: float = 0.0
+	for device: int in Input.get_connected_joypads():
+		var axis: float = Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y)
+		if absf(axis) > absf(tilt):
+			tilt = axis
 	if absf(tilt) > STICK_DEADZONE:
 		_scroll.scroll_vertical += roundi(tilt * STICK_SPEED * delta)
 
@@ -133,7 +138,23 @@ func open() -> void:
 	_refresh()
 	show()
 	_scroll.scroll_vertical = 0
-	_close_button.grab_focus()
+	_focus_soon(_close_button)
+
+
+## Focus to `target` a frame later, once a card added in this refresh has been laid
+## out (the scroll's follow_focus then brings it into view). `grab_now` also focuses
+## immediately, for a control that was already in the tree. Skipped if something
+## else took focus, or the view was closed.
+func _focus_soon(target: Control, grab_now: bool = true) -> void:
+	if grab_now:
+		target.grab_focus()
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if is_instance_valid(target) and target.is_inside_tree() and visible and target.focus_mode != Control.FOCUS_NONE:
+		var owner_now: Control = get_viewport().gui_get_focus_owner()
+		if owner_now == null or not is_instance_valid(owner_now) or owner_now == target:
+			target.grab_focus()
 
 
 func _on_xp_changed(_player_id: String, _skill_id: String) -> void:
@@ -146,13 +167,15 @@ func _on_xp_changed(_player_id: String, _skill_id: String) -> void:
 func _on_picker_shown_or_hidden() -> void:
 	_refresh()
 	if visible and not _picker.visible:
-		_close_button.grab_focus()
+		_focus_soon(_close_button)
 
 
 func _refresh() -> void:
 	# A card that had focus keeps it, by its place, across the rebuild.
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var focus_at: int = -1
+	# The spend button is built again too: focus on it goes to the new one, or to CLOSE.
+	var spend_had_focus: bool = focused != null and focused.get_parent() == _spend_row
 	var cards: Array[PanelContainer] = []
 	for child: Node in _rows.get_children():
 		if child is PanelContainer:
@@ -202,13 +225,15 @@ func _refresh() -> void:
 		if spend != null:
 			spend.focus_neighbor_top = spend.get_path_to(cards[-1])
 		if focus_at >= 0 and focus_at < cards.size() and under == Control.FOCUS_ALL:
-			cards[focus_at].grab_focus()
+			_focus_soon(cards[focus_at], false)
+		elif spend_had_focus and under == Control.FOCUS_ALL:
+			_focus_soon(spend if spend != null else _close_button, false)
 
 
 ## Formatted total-level heading for the SKILLS view, including milestone title when reached.
 static func total_level_text(farm: Node = GameState, player_id: String = "") -> String:
 	var total: int = Cosmetics.total_level(farm, player_id)
-	var title: String = Cosmetics.total_level_title(total)
+	var title: String = Cosmetics.total_level_title(total, farm.skill_ids().size())
 	return "Total level %s  ·  %s" % [SP811.integer(total), title] if title != "" else "Total level %s" % SP811.integer(total)
 
 
@@ -226,7 +251,7 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.add_child(box)
 	for i: int in lines.size():
-		if i > 1 and lines[i].strip_edges() == "":
+		if i > 0 and lines[i].strip_edges() == "":
 			continue
 		box.add_child(ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16))
 	var ring := Panel.new()
@@ -236,6 +261,5 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	ring.hide()
 	card.add_child(ring)
 	card.focus_entered.connect(ring.show)
-	card.focus_entered.connect(_scroll.ensure_control_visible.bind(card))
 	card.focus_exited.connect(ring.hide)
 	return card

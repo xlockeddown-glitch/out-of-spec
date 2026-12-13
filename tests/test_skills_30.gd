@@ -29,7 +29,7 @@ func _xp(source: String) -> int:
 	return int(DataManager.get_record(&"skills", source, "xp_sources").get("xp", 0))
 
 
-func test_thirty_skills_each_have_a_group_a_description_and_four_milestones() -> String:
+func test_thirty_one_skills_each_have_a_group_a_description_and_four_milestones() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
 	var ids: Array[String] = gs.skill_ids()
@@ -66,6 +66,11 @@ func test_an_old_save_loads_with_the_new_skills_at_zero_and_the_old_xp_kept() ->
 	var gs: GameStateScript = _state()
 	gs.player_skill_xp = { ME: { "calibration": 500, "field_ops": 300, "agronomy": 40 } }
 	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	# A save from before slice 319 has none of its keys.
+	for key: String in ["_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left"]:
+		if not data.erase(key):
+			_done(gs)
+			return "The fixture must start with %s to take it out." % key
 	var other: GameStateScript = _state()
 	var problem: String = other.farm_from_dict(data)
 	if problem == "":
@@ -74,6 +79,10 @@ func test_an_old_save_loads_with_the_new_skills_at_zero_and_the_old_xp_kept() ->
 		for id: String in ["driving", "piloting", "building", "relationships", "stamina", "cooking"]:
 			if other.skill_xp(id, ME) != 0 or other.skill_level(id, ME) != 1:
 				problem = "New skill %s must start at 0 XP." % id
+		if not other._talked_on.is_empty() or not other._built_paid.is_empty() or not other._walk_m_left.is_empty():
+			problem = "An old save starts the new records empty."
+	else:
+		problem = "An old save must load: %s" % problem
 	_done(other)
 	_done(gs)
 	return problem
@@ -110,6 +119,26 @@ func test_driving_and_field_ops_xp_split() -> String:
 	gs.add_rover_usage(500.0, gs.MANAGER_ID)
 	if gs.skill_xp("driving", gs.MANAGER_ID) != 0:
 		problems.append("The manager earns no Driving XP.")
+	gs.add_rover_usage(per_m, "player_2")
+	if gs.skill_xp("driving", "player_2") != _xp("drive_distance") or gs.skill_xp("driving", ME) != 3 * _xp("drive_distance"):
+		problems.append("A guest's driven metres are theirs: %d" % gs.skill_xp("driving", "player_2"))
+	var wheels: float = gs.wheel_meters
+	var left: float = float(gs._drive_m_left.get(ME, 0.0))
+	gs.add_rover_usage(40.0, ME, "", false)
+	if gs.skill_xp("driving", ME) != 3 * _xp("drive_distance") or not is_equal_approx(float(gs._drive_m_left.get(ME, 0.0)), left) \
+			or not is_equal_approx(gs.wheel_meters, wheels + 40.0):
+		problems.append("A shove that is not driving wears the rover and gives no Driving XP.")
+	var before: Dictionary = gs._drive_m_left.duplicate()
+	gs._award_distance_xp("not_a_source", 500.0, ME, gs._drive_m_left)
+	if gs._drive_m_left != before:
+		problems.append("A source with no per_m must not count metres.")
+	var stops: Array[String] = RoverAutopilot.stop_ids()
+	if stops.size() >= 2:
+		gs.rover_routes[gs.ROVER] = { "stops": [stops[0], stops[1]], "index": 0 }
+		gs.rover_transforms[gs.ROVER] = Transform3D.IDENTITY
+		gs.step_autopilot(3.0)
+		if gs.skill_xp("driving", ME) != 3 * _xp("drive_distance") or not is_equal_approx(float(gs._drive_m_left.get(ME, 0.0)), left):
+			problems.append("Autopilot metres are not Driving XP.")
 	_done(gs)
 	return "\n".join(problems)
 
@@ -127,6 +156,185 @@ func test_walking_distance_is_personal_and_survives_a_save() -> String:
 		problem = "Each player earns one Stamina XP per 100 m walked."
 	_done(gs)
 	return problem
+
+
+func test_the_skill_records_survive_the_real_save_file() -> String:
+	var gs: GameStateScript = _state()
+	gs.add_walk_distance(90.0, ME)
+	gs.add_rover_usage(30.0, ME)
+	gs.talk_to_npc("bram", ME)
+	gs._pay_building("stone:3,4", ME)
+	var kept: Array = [gs._walk_m_left.duplicate(true), gs._drive_m_left.duplicate(true), gs._talked_on.duplicate(true), gs._built_paid.duplicate(true)]
+	var read: Dictionary = SaveGame.from_bytes(SaveGame.to_bytes({ "clock": { "elapsed_days": 0.25 }, "farm": gs.farm_to_dict() }), "test")
+	_done(gs)
+	if not read.has("data"):
+		return "The save file must read back: %s" % read.get("problem", "")
+	gs = _state()
+	var problem: String = gs.farm_from_dict(read["data"]["farm"])
+	if problem == "" and [gs._walk_m_left, gs._drive_m_left, gs._talked_on, gs._built_paid] != kept:
+		problem = "The records changed in the file: %s vs %s" % [[gs._walk_m_left, gs._drive_m_left, gs._talked_on, gs._built_paid], kept]
+	if problem == "":
+		var building: int = gs.skill_xp("building", ME)
+		var relationships: int = gs.skill_xp("relationships", ME)
+		gs._pay_building("stone:3,4", ME)
+		gs.talk_to_npc("bram", ME)
+		if building == 0 or gs.skill_xp("building", ME) != building or gs.skill_xp("relationships", ME) != relationships:
+			problem = "What was paid before the save is not paid again after it."
+	_done(gs)
+	return problem
+
+
+func test_bad_skill_records_are_refused() -> String:
+	var gs: GameStateScript = _state()
+	var good: Dictionary = gs.farm_to_dict()
+	var problems: Array[String] = []
+	for bad: Array in [["_built_paid", { ME: { "stone:1,1": -1 } }], ["_built_paid", { ME: [1] }], ["_talked_on", { ME: { "lin": 1.5 } }],
+			["_walk_m_left", { ME: -1.0 }], ["_drive_m_left", { ME: INF }]]:
+		var data: Dictionary = good.duplicate(true)
+		data[bad[0]] = bad[1]
+		if gs.farm_dict_problem(data) == "":
+			problems.append("%s = %s must be refused." % bad)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_building_pays_once_per_cell_and_lab_space() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	gs.stone = 1000
+	var built: Vector3i = Vector3i(0, -1, 0)
+	for x: int in range(40, 120, 4):
+		for z: int in [40, 60, 80]:
+			if built.y == -1 and gs.place_stone(Vector3i(x, 0, z), StonePieces.CHANNEL, ME) == "":
+				built = Vector3i(x, 0, z)
+	var one: int = _xp("place_structure")
+	if built.y == -1:
+		problems.append("No free cell to build on.")
+	else:
+		for round: int in 3:
+			gs.place_stone(built, StonePieces.TAKE_UP, ME)
+			gs.place_stone(built, StonePieces.CHANNEL, ME)
+		if gs.skill_xp("building", ME) != one:
+			problems.append("Taking up and building again on one cell pays once: %d" % gs.skill_xp("building", ME))
+		gs.place_stone(built, StonePieces.TAKE_UP, ME)
+		if gs.place_stone(built, StonePieces.CHANNEL, "player_2") == "" and gs.skill_xp("building", "player_2") != one:
+			problems.append("Another player's first piece there pays them.")
+	# Olympus markers use the same once-per-cell record.
+	gs._pay_building("marker:2:4,5", ME)
+	gs._pay_building("marker:2:4,5", ME)
+	if gs.skill_xp("building", ME) != 2 * one:
+		problems.append("A marker cell pays once: %d" % gs.skill_xp("building", ME))
+	# A lab area space pays once: clearing it and fitting again gives none.
+	var next: Dictionary = gs.lab_next_size()
+	gs.credits = int(next.get("credits", 0))
+	gs.crystal_ore = int(next.get("ore", 0))
+	gs.give_lab_xp(gs.xp_for_level(20))
+	var grown: String = gs.start_lab_grow()
+	if grown == "":
+		gs._finish_lab_build(int(gs.lab_build["done_day"]))
+	else:
+		problems.append("Lab grow: %s" % grown)
+	var discipline: String = ""
+	for d: String in gs.job_disciplines():
+		if discipline == "" and gs.lab_fit_problem(d) == "":
+			discipline = d
+	if discipline == "":
+		problems.append("No lab area to fit.")
+	else:
+		var before: int = gs.skill_xp("building", ME)
+		gs.fit_lab_area(discipline, ME)
+		if gs.skill_xp("building", ME) != before + one:
+			problems.append("A new lab space pays: %d" % (gs.skill_xp("building", ME) - before))
+		gs.lab_areas[discipline] = int(gs.lab_areas[discipline]) - 1
+		gs._sync_lab_layout()
+		if gs.fit_lab_area(discipline, ME) == "" and gs.skill_xp("building", ME) != before + one:
+			problems.append("Fitting a space it had before pays nothing.")
+	gs._pay_building("stone:9,9", "player_2")
+	gs.guest_ids["guestkey"] = "player_2"
+	gs._forget_a_guest([ME])
+	if gs._built_paid.has("player_2"):
+		problems.append("A guest who leaves takes their Building record with them.")
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_a_guest_gives_no_xp_and_talks_only_once_a_day() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	FarmCommands.guest = true
+	gs.add_skill_xp(ME, "stamina", 5, "walk_on_foot")
+	gs.add_walk_distance(500.0, ME)
+	FarmCommands.guest = false
+	if gs.skill_xp("stamina", ME) != 0:
+		problems.append("A guest's copy of the farm gives no XP: %d" % gs.skill_xp("stamina", ME))
+	if gs.talked_today("lin", ME):
+		problems.append("Not talked yet.")
+	gs.talk_to_npc("lin", ME)
+	if not gs.talked_today("lin", ME) or gs.talked_today("bram", ME):
+		problems.append("talked_today follows talk_to_npc, per NPC.")
+	GameClock.elapsed_days += 1.0
+	if gs.talked_today("lin", ME):
+		problems.append("A new day, a new talk.")
+	if FarmCommands.SIDE_ACTIONS.find(&"talk_to_npc") < 0:
+		problems.append("talk_to_npc must have its own wait flag so it never blocks a trade.")
+	gs.add_walk_distance(40.0, "player_2")
+	gs.add_rover_usage(40.0, "player_2")
+	gs.talk_to_npc("bram", "player_2")
+	gs._pay_building("stone:1,1", "player_2")
+	gs.guest_ids["guestkey"] = "player_2"
+	gs._forget_a_guest([ME])
+	if gs._walk_m_left.has("player_2") or gs._drive_m_left.has("player_2") or gs._talked_on.has("player_2") or gs._built_paid.has("player_2"):
+		problems.append("A guest who leaves takes their skill records with them.")
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_the_host_counts_walking_and_not_jumps() -> String:
+	var gs: GameStateScript = _state()
+	var walkers: Node = (load("res://scripts/autoload/CoopWalkers.gd") as GDScript).new()
+	walkers.farm = gs
+	walkers.session = CoopSession
+	var problems: Array[String] = []
+	# 3 m in one second at 4 m/s is walking. A flood (16 m at once, or a speed-0 snap) is not.
+	walkers.out[ME] = [2.0, 0.0, 0.0, 0.0, 0.0]
+	walkers._heard_at[ME] = 1000
+	walkers._on_walked(ME, [5.0, 0.0, 0.0, 0.0, 4.0], 2000)
+	if not is_equal_approx(float(gs._walk_m_left.get(ME, 0.0)), 3.0) or walkers.out[ME][0] != 5.0:
+		problems.append("A 3 m step counts: %s at %s" % [gs._walk_m_left, walkers.out.get(ME, [])])
+	walkers._on_walked(ME, [21.0, 0.0, 0.0, 0.0, 4.0], 2100)
+	if not is_equal_approx(float(gs._walk_m_left.get(ME, 0.0)), 3.0) or walkers.out[ME][0] > 25.0:
+		problems.append("A 16 m flood is not walked: %s at %s" % [gs._walk_m_left, walkers.out.get(ME, [])])
+	walkers._on_walked(ME, [25.0, 0.0, 0.0, 0.0, 0.0], 4000)
+	if not is_equal_approx(float(gs._walk_m_left.get(ME, 0.0)), 3.0) or walkers.out[ME][0] > 25.0:
+		problems.append("A speed-0 snap is not walked: %s at %s" % [gs._walk_m_left, walkers.out.get(ME, [])])
+	# The host's own walker in an on-foot area counts too.
+	walkers.enter_area(ME, "test_area", [0.0, 0.0, 0.0, 0.0, 0.0])
+	walkers.area_moved("test_area", Vector3(2.0, 0.0, 0.0), 0.0, 3.0)
+	if not is_equal_approx(float(gs._walk_m_left.get(ME, 0.0)), 5.0):
+		problems.append("An area step counts on the host: %s" % [gs._walk_m_left])
+	# A guest's step is counted for that guest when the host accepts the pose.
+	walkers.out["player_2"] = [2.0, 0.0, 0.0, 0.0, 0.0]
+	walkers._heard_at["player_2"] = 1000
+	walkers._on_walked("player_2", [4.0, 0.0, 0.0, 0.0, 4.0], 2000)
+	if not is_equal_approx(float(gs._walk_m_left.get("player_2", 0.0)), 2.0):
+		problems.append("A guest's walk is counted for them: %s" % [gs._walk_m_left])
+	walkers.free()
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_unlock_with_only_requires_shows_under_each_skill() -> String:
+	var gs: GameStateScript = _state()
+	var unlocks: Dictionary = DataManager._records[&"skills"]["unlocks"]
+	unlocks["test_attic"] = { "id": "test_attic", "display_name": "Attic", "requires": { "building": 20, "decorating": 10 } }
+	var problems: Array[String] = []
+	if not gs.skill_effects_text("building", ME).contains("Level 20: Attic") or not gs.skill_effects_text("decorating", ME).contains("Level 10: Attic"):
+		problems.append("Listed under each skill it needs: %s / %s" % [gs.skill_effects_text("building", ME), gs.skill_effects_text("decorating", ME)])
+	if gs.skill_effects_text("cooking", ME).contains("Attic") or gs.has_skill_unlock("test_attic", ME):
+		problems.append("Not under other skills, and not held at level 1.")
+	unlocks.erase("test_attic")
+	_done(gs)
+	return "\n".join(problems)
 
 
 func test_steering_improves_with_driving_and_with_legacy_field_ops() -> String:
@@ -189,11 +397,34 @@ func test_shuttle_npc_and_building_hooks_give_xp() -> String:
 	if booked != "" or gs.skill_xp("piloting", ME) != _xp("shuttle_trip"):
 		problems.append("A booked trip gives Piloting XP: '%s', %d" % [booked, gs.skill_xp("piloting", ME)])
 	_done(gs)
-	# Talking: once per NPC per day.
+	# Talking: once per NPC per day. Lin and Bram are at the bay, as Bram's own services are.
 	gs = _state()
+	gs.rover_zone = gs.TUNNELS_ZONE
+	gs.rover_lent = true
+	var away: String = gs.talk_to_npc("bram", ME)
+	if away == "" or gs.skill_xp("relationships", ME) != 0:
+		problems.append("No Relationships XP while the rover is away from the bay: '%s'" % away)
+	gs.rover_lent = false
+	var commands: Node = (load("res://scripts/autoload/FarmCommands.gd") as GDScript).new()
+	commands.state = gs
+	var walkers: Node = (load("res://scripts/autoload/CoopWalkers.gd") as GDScript).new()
+	walkers.farm = gs
+	walkers.session = CoopSession
+	commands.walkers = walkers
+	walkers.out[ME] = [2.0, 0.0, 0.0, 0.0, 0.0]
+	var on_foot: String = commands.execute(ME, &"talk_to_npc", ["bram"])
+	if on_foot != "" or gs.skill_xp("relationships", ME) != _xp("talk_npc"):
+		problems.append("Talking on foot is allowed: '%s', %d" % [on_foot, gs.skill_xp("relationships", ME)])
+	walkers.out.erase(ME)
+	walkers.riding[ME] = gs.ROVER
+	var riding: String = commands.execute(ME, &"talk_to_npc", ["lin"])
+	if riding != "" or gs.skill_xp("relationships", ME) != 2 * _xp("talk_npc"):
+		problems.append("Talking while riding is allowed: '%s'" % riding)
+	walkers.free()
+	commands.free()
 	gs.talk_to_npc("lin", ME)
 	gs.talk_to_npc("lin", ME)
-	if gs.skill_xp("relationships", ME) != _xp("talk_npc"):
+	if gs.skill_xp("relationships", ME) != 2 * _xp("talk_npc"):
 		problems.append("Talking twice in a day counts once: %d" % gs.skill_xp("relationships", ME))
 	var saved: Dictionary = gs.farm_to_dict()
 	_done(gs)
@@ -236,12 +467,18 @@ func test_ways_to_train_come_from_the_data() -> String:
 		problems.append("Driving: %s" % GameState.skill_ways_text("driving"))
 	if not GameState.skill_ways_text("relationships").contains("give gifts"):
 		problems.append("Relationships: %s" % GameState.skill_ways_text("relationships"))
+	# Every skill with an XP source shows a real line, from the source's own how text.
+	for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
+		if str(source.get("how", "")) == "":
+			problems.append("Source %s has no how text." % source.get("id", "?"))
+		elif not GameState.skill_ways_text(str(source["skill"])).contains(str(source["how"])):
+			problems.append("%s's ways miss %s." % [source["skill"], source["how"]])
 	if not GameState.skill_milestone_text("cooking", "nobody_here").begins_with("Level 10: "):
 		problems.append("The next milestone at level 1 is level 10's: %s" % GameState.skill_milestone_text("cooking", "nobody_here"))
 	return "\n".join(problems)
 
 
-func test_skills_view_has_thirty_cards_in_a_scroll() -> String:
+func test_skills_view_has_thirty_one_cards_in_a_scroll() -> String:
 	var kept: Dictionary = SaveGame.snapshot()
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	var view := SkillsUI.new()
@@ -285,11 +522,25 @@ func test_a_hello_with_every_skill_passes() -> String:
 		return "A hello with all %d skills must pass CoopProfile.are_skills." % skills.size()
 	if CoopProfile.MOST_SKILLS < 40:
 		return "MOST_SKILLS must leave room: %d" % CoopProfile.MOST_SKILLS
+	# A real hello with the most skills the profile allows, ids as long as a text can be.
+	var forty: Dictionary = {}
+	for i: int in CoopProfile.MOST_SKILLS:
+		forty[("%d_" % i).rpad(CoopSession.MAX_TEXT, "s")] = CoopProfile.MOST_XP
+	if not CoopProfile.are_skills(forty):
+		return "A profile of %d long-named skills must be valid." % forty.size()
+	var message: Array = CoopSession.hello({ "key": "k".repeat(CoopProfile.KEY_BYTES), "skills": forty }, CoopProfile.no_record())
+	var bytes: int = var_to_bytes(message).size()
+	if bytes > CoopSession.MAX_HELLO_BYTES:
+		return "A 40-skill hello with the largest record is %d bytes, over %d." % [bytes, CoopSession.MAX_HELLO_BYTES]
+	if not message[4] is Dictionary or not CoopProfile.is_record(message[4]):
+		return "The hello carries a record: %s" % [message[4]]
+	if message[3] != forty:
+		return "The hello carries the 40 skills."
 	return ""
 
 
 func test_protocol_is_bumped_for_the_new_skills() -> String:
-	return "" if CoopSession.PROTOCOL == 118 else "PROTOCOL must be 118: %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL >= 118 else "PROTOCOL must be at least 118: %d" % CoopSession.PROTOCOL
 
 
 func test_every_skill_has_a_training_table_of_known_sources() -> String:
@@ -306,6 +557,8 @@ func test_every_skill_has_a_training_table_of_known_sources() -> String:
 			var source: Dictionary = DataManager.get_record(&"skills", str(row.get("source", "")), "xp_sources")
 			if source.is_empty() or source.get("skill", "") != id:
 				problems.append("%s training names source '%s' that is not its own." % [id, row.get("source", "")])
+			elif not is_equal_approx(float(row.get("xp", 0)), float(source.get("xp", -1))):
+				problems.append("%s training xp for %s is %s, the source is %s." % [id, row.get("source", ""), row.get("xp", ""), source.get("xp", "")])
 			if int(row.get("min_level", 0)) < last or int(row.get("min_level", 0)) < 1 or float(row.get("xp", 0)) <= 0.0:
 				problems.append("%s training row is out of order or has no XP." % id)
 			last = int(row.get("min_level", 0))
