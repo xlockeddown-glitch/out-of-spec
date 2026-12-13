@@ -525,6 +525,60 @@ static func complete_now(farm: Node, quest_id: String, present: Array[String]) -
 	return false
 
 
+## Restores recipes added to quests after a farm already completed them.
+static func backfill_recipe_rewards(farm: Node) -> void:
+	var known: Array[String] = farm._known_players()
+	for quest: Dictionary in quests():
+		var id: String = str(quest["id"])
+		var rewards: Dictionary = quest.get("rewards", {})
+		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM:
+			var entry: Dictionary = farm.quest_state.get(id, {})
+			_backfill_entry_recipes(farm, quest, rewards, entry, known, "")
+		else:
+			for owner: Variant in farm.player_quest_state:
+				var own: Variant = farm.player_quest_state[owner]
+				if own is Dictionary:
+					_backfill_entry_recipes(farm, quest, rewards, own as Dictionary, known, str(owner))
+
+
+static func _backfill_entry_recipes(farm: Node, quest: Dictionary, rewards: Dictionary, entry: Dictionary, known: Array[String], owner: String) -> void:
+	if int(entry.get("done", -1)) < 0:
+		return
+	# A closed offer also records a done day, but has no completed steps.
+	var steps: Variant = entry.get("steps_done", [])
+	if quest.has("closed_when") and steps is Array and (steps as Array).is_empty():
+		return
+	_teach_reward_recipes(farm, rewards, known, _reward_participants(entry, known, []), owner)
+
+
+## Those who took part and are still known here or present for the payout.
+static func _reward_participants(entry: Dictionary, known: Array[String], present: Array[String]) -> Array[String]:
+	var players: Array[String] = []
+	for player: Variant in entry["players"]:
+		var who := str(player)
+		if who != "" and (who in known or who in present):
+			players.append(who)
+	return players
+
+
+static func _teach_reward_recipes(farm: Node, rewards: Dictionary, known: Array[String], participants: Array[String], owner: String) -> void:
+	# A farm quest teaches everyone the farm still knows. A player's own quest
+	# teaches that player, plus anyone who took part and is still known or here.
+	var players: Array[String] = []
+	if owner == "":
+		players.assign(known)
+	else:
+		players.append(owner)
+	for player: String in participants:
+		if not players.has(player):
+			players.append(player)
+	for key: String in rewards:
+		if key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
+			var recipe_id := key.trim_prefix(RECIPE_REWARD_PREFIX)
+			for player: String in players:
+				farm.learn_recipe(player, recipe_id)
+
+
 ## Marks it done and pays it, once: update() never comes back to a done quest.
 ## A player's own quest (`owner`) pays that player.
 static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "", posted: Dictionary = {}) -> void:
@@ -538,18 +592,11 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	var reward: String = reward_text(quest)
 	_post_phone(farm, "QUEST DONE: %s.%s" % [str(quest["title"]), "" if reward == "" else " Reward: %s." % reward], posted, owner)
 	var rewards: Dictionary = quest.get("rewards", {})
-	# Those who took part and are still known here: a guest the farm has
-	# forgotten is not given a place again.
 	var known: Array[String] = farm._known_players()
-	var players: Array[String] = []
-	for player: Variant in entry["players"]:
-		if player in known or player in present:
-			players.append(str(player))
-	var recipe_players: Array[String] = players.duplicate()
+	var participants: Array[String] = _reward_participants(entry, known, present)
+	var players: Array[String] = participants
 	if owner != "":
 		players = [owner]
-		if not recipe_players.has(owner):
-			recipe_players.append(owner)
 	if int(rewards.get("credits", 0)) > 0:
 		farm.add_credits(int(rewards["credits"]))
 	# The amount written on the quest, in any lab (section 3.2.1).
@@ -576,10 +623,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 		for key: String in rewards:
 			if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
 				farm.grant_pet(key.trim_prefix(PET_REWARD_PREFIX), "quest", player)
-	for key: String in rewards:
-		if key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
-			for player: String in recipe_players:
-				farm.learn_recipe(player, key.trim_prefix(RECIPE_REWARD_PREFIX))
+	_teach_reward_recipes(farm, rewards, known, participants, owner)
 	# Slice 331: one decor piece for the house stock, once for the farm.
 	var decor_reward: String = str(rewards.get(DECOR_REWARD, ""))
 	if decor_reward != "" and not House.piece(decor_reward).is_empty():

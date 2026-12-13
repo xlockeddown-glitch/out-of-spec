@@ -350,6 +350,47 @@ func test_three_veins_completion_teaches_its_quest_recipe_to_participants() -> S
 	return problem
 
 
+func test_farm_quest_completion_teaches_known_players_without_an_owner() -> String:
+	var gs: GameStateScript = _state()
+	gs.player_skill_xp[GUEST] = { "cooking": HIGH_XP }
+	var present: Array[String] = [ME]
+	var problem := ""
+	if not QuestEngine.complete_now(gs, "three_veins", present):
+		problem = "Three Veins did not complete through the farm quest engine."
+	elif not Cooking.is_known(gs, ME, QUEST_RECIPE) or not Cooking.is_known(gs, GUEST, QUEST_RECIPE):
+		problem = "Finishing Three Veins must teach the local player and known guests."
+	gs.free()
+	return problem
+
+
+func test_loading_three_veins_backfills_its_recipe_once() -> String:
+	var gs: GameStateScript = _state()
+	gs.player_skill_xp[GUEST] = { "cooking": HIGH_XP }
+	var quest: Dictionary = DataManager.get_record(&"quests", "three_veins", "quests")
+	var present: Array[String] = [ME]
+	var entry: Dictionary = QuestEngine._accepted(gs, quest, present)
+	gs.quest_state["three_veins"] = entry
+	var problem: String = gs.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and not gs.recipes_known.is_empty():
+		problem = "An unfinished Three Veins must not teach a recipe on load."
+	if problem == "":
+		entry["steps_done"] = ["veins"]
+		entry["done"] = entry["accepted"]
+		gs.quest_state["three_veins"] = entry
+		var data: Dictionary = gs.farm_to_dict()
+		data.erase("recipes_known")
+		problem = gs.farm_from_dict(data)
+		if problem == "" and (not Cooking.is_known(gs, ME, QUEST_RECIPE) or not Cooking.is_known(gs, GUEST, QUEST_RECIPE)):
+			problem = "Loading a completed Three Veins must teach Thin Air Broth to known players."
+	if problem == "":
+		var migrated: Dictionary = gs.farm_to_dict()
+		problem = gs.farm_from_dict(migrated)
+		if problem == "" and (gs.recipes_known != migrated["recipes_known"] or gs.phone_log != migrated["phone_log"]):
+			problem = "Reloading must preserve the recipes and phone log without duplicate rewards."
+	gs.free()
+	return problem
+
+
 func test_experiment_refusal_points_to_the_quest() -> String:
 	var gs: GameStateScript = _state()
 	gs.walk_collectibles = { "aquifer_moss": 1 }

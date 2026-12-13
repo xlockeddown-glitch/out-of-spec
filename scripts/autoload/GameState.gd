@@ -1854,6 +1854,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
+	if not FarmCommands.guest:
+		QuestEngine.backfill_recipe_rewards(self)
 	farm_loaded.emit()
 	lab_xp_changed.emit()
 	quests_changed.emit()
