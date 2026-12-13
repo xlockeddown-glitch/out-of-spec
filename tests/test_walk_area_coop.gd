@@ -145,6 +145,97 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	return _end_with("" if not mine.is_in_area(GUEST_ID) else "A silent guest stayed in the area.")
 
 
+## Slice 323: the Olympus hatch lets a guest in only from the Olympus caves with the rover at the vent
+## hatch; then two players, one at each switch, open the two-switch door through the host command path.
+func test_the_olympus_hatch_gates_entry_and_two_players_hold_the_switches() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var guest: Node = _guest(host)
+	var theirs: Node = _walkers(guest)
+	var area := WalkArea.get_area(OlympusCrawl.ID)
+	var held: Dictionary = mine.farm.walk_areas.duplicate(true)
+	var problem: String = _olympus_case(host, mine, theirs, area)
+	mine.farm.walk_areas = held
+	WalkPuzzles.forget(area.id)
+	return _end_with(problem)
+
+
+func _olympus_case(host: Node, mine: Node, theirs: Node, area: WalkArea) -> String:
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var hatch := OlympusCrawl.hub_position()
+	var now := Time.get_ticks_msec()
+	mine.farm.player_places[GUEST_ID] = [MineDepth.ZONE, 0]
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return "A guest in the mine must not enter the Olympus crawl."
+	mine.farm.player_places[GUEST_ID] = [OlympusDepth.ZONE, 0]
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]
+	# An unchanged pose is sent only every STILL_MS, so leave real gaps between the tries.
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now + 20000)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return "A guest with the rover far from the vent hatch must not enter."
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+	theirs.area_moved(area.id, spawn, 0.0, 6.4, now + 40000)
+	host.poll()
+	if not mine.is_in_area(GUEST_ID, area.id):
+		return "A guest in the Olympus caves with the rover at the vent hatch must enter."
+	# Every other door is open, so both switches can be reached.
+	var open := WalkAreaState.new(area)
+	open.pull_lever("l0")
+	open.solved.append_array(["d_steam", "d_plate"])
+	mine.farm.walk_areas[area.id] = open.to_dict()
+	var s1 := area.cell_to_world(area.switch_in("s1")["cell"])
+	var s2 := area.cell_to_world(area.switch_in("s2")["cell"])
+	mine._area_at[GUEST_ID] -= 60000
+	theirs.area_moved(area.id, s1, 0.0, 6.4, now + 60000)
+	host.poll()
+	mine.area_moved(area.id, s2, 0.0, 0.0)
+	mine.tick(Time.get_ticks_msec())
+	var commands: Node = host.commands
+	var host_id: String = mine.farm.local_player_id
+	WalkPuzzles.forget(area.id)
+	if commands.execute(GUEST_ID, &"pull_walk_switch", [area.id, "s2"]) == "":
+		return "A guest far from a switch pulled it."
+	var pulled: String = commands.execute(GUEST_ID, &"pull_walk_switch", [area.id, "s1"])
+	if pulled != "":
+		return "The guest could not pull the switch beside them: " + pulled
+	if mine.farm.walk_area_state(area.id).door_open("d_pair"):
+		return "One switch must not open the door."
+	if commands.execute(host_id, &"pull_walk_switch", [area.id, "s2"]) != "":
+		return "The host could not pull the other switch."
+	if not mine.farm.walk_area_state(area.id).door_open("d_pair"):
+		return "Two players at the two switches must open the door."
+	return ""
+
+
+## Slice 323 review: a guest may press E on a ladder from anywhere in WalkArea.REACH_M, so the
+## host takes that climb (from ~2.4 m off the ladder) but still refuses a far teleport.
+func test_the_host_takes_a_ladder_climb_from_reach_but_not_a_teleport() -> String:
+	var mine: Node = _walkers(_host())
+	var area := WalkArea.get_area(OlympusCrawl.ID)
+	var ladder: Dictionary = area.ladders[0]
+	var foot := area.cell_to_world(ladder["cell"])
+	var top := area.cell_to_world(ladder["to_cell"])
+	var now := Time.get_ticks_msec()
+	var near := foot + Vector3(2.4, 0.0, 0.0)
+	mine.enter_area(GUEST_ID, area.id, [near.x, near.y, near.z, 0.0, 0.0])
+	mine._area_at[GUEST_ID] = now
+	mine.area_walked(GUEST_ID, [top.x, top.y, top.z, 0.0, 0.0, area.id], now + 50)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != top:
+		return _end_with("The host refused a ladder climb pressed from 2.4 m off the ladder.")
+	var far := top + Vector3(30.0, 0.0, 0.0)
+	if area.is_ladder_jump(top, far):
+		return _end_with("The far spot must not be a ladder end.")
+	mine._area_at[GUEST_ID] = now + 50
+	mine.area_walked(GUEST_ID, [far.x, far.y, far.z, 0.0, 0.0, area.id], now + 100)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != top:
+		return _end_with("The host took a 30 m teleport in 50 ms.")
+	return _end_with("")
+
+
 ## The area pose (six values) must not open a way around the farm's own checks.
 func test_farm_ground_and_distance_checks_still_hold() -> String:
 	var host: Node = _host()

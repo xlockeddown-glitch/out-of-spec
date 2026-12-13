@@ -329,8 +329,10 @@ var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 var walk_areas: Dictionary = {}
-## Decor items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
+## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
+## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
+var decor_found: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1096,7 +1098,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1392,6 +1394,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "Invalid walk collectible."
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	if data.has("decor_found") and WalkPuzzles.decor_problem(data["decor_found"]) != "":
+		return WalkPuzzles.decor_problem(data["decor_found"])
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
 	if phobos_finds_problem != "":
 		return phobos_finds_problem
@@ -1721,6 +1725,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
+	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
 	_recall_warned_day = 0
 	_recall_rescued_day = 0
 	_guest_warned_day.clear()
@@ -9365,7 +9370,96 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 			_:
 				walk_collectibles[item] = walk_collectibles.get(item, 0) + count
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
+	_grant_walk_reward(reward)
 	return ""
+
+
+## Slice 323: the rest of a cache's reward: rare standards, decor and the rare-find hook.
+func _grant_walk_reward(reward: Dictionary) -> void:
+	for standard_id: Variant in reward.get("standards", []):
+		_grant_found_standard(str(standard_id))
+	for decor_id: Variant in reward.get("decor", []):
+		decor_found[str(decor_id)] = int(decor_found.get(str(decor_id), 0)) + 1
+		post_phone("FOUND: %s, for the colony." % WalkPuzzles.decor_name(str(decor_id)))
+	if str(reward.get("find", "")) != "":
+		_rare_find_hook(str(reward["find"]))
+
+
+## TODO(327): rare-find hook. A rare pet (taming, slice 327) is granted here for a find like "pet_rare". Does nothing yet.
+func _rare_find_hook(_find: String) -> void:
+	pass
+
+
+## A standard found on the ground, free: what buy_standard does, with no price. One already
+## owned pays its price back in credits instead. "" or why not.
+func _grant_found_standard(standard_id: String, player_id: String = "") -> String:
+	var sensor: DriftingSensor = get_sensor(standard_id)
+	if sensor == null or sensor.role != "standard":
+		return "There is no such standard."
+	if owned_standards.has(standard_id):
+		var refund: int = standard_price_credits(standard_id, player_id)
+		add_credits(refund)
+		post_phone("FOUND: a spare %s. You already have one: %d CR back." % [sensor.short_name, refund])
+		return ""
+	var today: int = GameClock.get_day_index()
+	owned_standards[standard_id] = today
+	sensor.cal_interval_days = sensor.initial_interval_days if sensor.initial_interval_days > 0 \
+		else int(_interval_cfg("initial_days", 5.0))
+	var zeroed: Dictionary = sensor.zero(0.0)
+	sensor.last_cal_day = today
+	sensor.cal_due_day = today + sensor.cal_interval_days
+	var prefix: String = sensor.certificate_prefix if sensor.certificate_prefix != "" else "MKR"
+	var issuer: String = sensor.maker if sensor.maker != "" else "the maker"
+	var cert: Dictionary = _issue_certificate(standard_id, today, null, zeroed["as_left"], false, issuer, prefix)
+	var service: Array = _put_units_in_service(standard_id)
+	var text: String = "FOUND: a %s, still sealed. Certificate %s from %s, good to day %d." % [sensor.short_name, cert["id"], issuer, cert["due_day"]]
+	if service[0] != "":
+		text += " Calibrate the %s against it." % service[0]
+	post_phone(text + service[1])
+	# The contract's standard found closes the contract as buying it does (buy_standard, buy_from_kestrel).
+	if standard_id == contract_standard_id() and contract_state in ["active", "complete"]:
+		if contract_state == "active":
+			post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
+		contract_state = "fulfilled"
+		credibility_changed.emit(credibility)
+	upgrades_changed.emit()
+	oirm_changed.emit()
+	return ""
+
+
+## Host: runs one puzzle step of an on-foot area and saves what it did. Not a guest's; the
+## object must be one the walker could reach from the start. "" or why not.
+func _walk_puzzle(area_id: String, object_id: String, action: StringName, step: Callable) -> String:
+	if FarmCommands.guest:
+		return "Only the host decides that."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var thing: Dictionary = WalkPuzzles.target(state.area, action, object_id)
+	if thing.is_empty():
+		return "There is no such object here."
+	if not state.reachable(state.area.spawn_cell).has(thing["cell"]):
+		return "It is out of reach."
+	var answer: String = step.call(state)
+	walk_areas[area_id] = state.to_dict()
+	return answer
+
+
+## Host: turns a steam valve one step; a door whose valves now match is open for good.
+func turn_walk_valve(area_id: String, valve_id: String) -> String:
+	return _walk_puzzle(area_id, valve_id, &"turn_walk_valve", func(state: WalkAreaState) -> String: return WalkPuzzles.turn_valve(state, valve_id))
+
+
+## Host: a walker stepped on a plate. The right order opens its door for good; a wrong plate answers "The plates click back."
+func step_walk_plate(area_id: String, plate_id: String, player_id: String = "") -> String:
+	player_id = _player(player_id)
+	return _walk_puzzle(area_id, plate_id, &"step_walk_plate", func(state: WalkAreaState) -> String: return WalkPuzzles.step_plate(state, plate_id, player_id))
+
+
+## Host: pulls one switch of a pair, held for WalkPuzzles.HOLD_S of the host's time. Both held at once open the door for good.
+func pull_walk_switch(area_id: String, switch_id: String) -> String:
+	var now_s: float = float(Time.get_ticks_msec()) / 1000.0
+	return _walk_puzzle(area_id, switch_id, &"pull_walk_switch", func(state: WalkAreaState) -> String: return WalkPuzzles.pull_switch(state, switch_id, now_s))
 
 
 # --- Deimos smuggler cache (zones.md §2, §5, §10.3) -----------------------------
