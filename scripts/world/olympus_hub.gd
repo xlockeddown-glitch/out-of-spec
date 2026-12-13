@@ -121,6 +121,7 @@ func _process(_delta: float) -> void:
 	var usual: String = GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else ""
 	var marked: bool = _below and OlympusDepth.has_marker(GameState.olympus_markers, GameState.local_player_id, _built_depth, GameClock.get_day_index())
 	_hud.set_molt(phone_line(_below, marked, _rover.global_position, skylight_position() if _below else Vector3.ZERO, usual))
+	_hud.set_storm_badge(StormForecast.badge_now())
 	_in_reach = false  # no Sentinel here
 	_hub_near = _olympus_near() if _rover.away_text() == "" else {}
 	_tell_hub()

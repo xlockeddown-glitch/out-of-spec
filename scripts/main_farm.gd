@@ -148,7 +148,23 @@ func _exit_tree() -> void:
 	CoopWalkers.asking = false
 
 
+func _place_boulders() -> void:
+	var none: Dictionary[Vector2i, int] = {}
+	for child: Node in $WorldView/WorldViewport/World/Rocks.get_children():
+		var rock := child as Node3D
+		if rock == null or not FarmBoulders.ROCKS.has(rock.name):
+			continue
+		if not rock.has_meta(&"base_off"):
+			var box: Vector4 = FarmBoulders.ROCKS[rock.name]
+			rock.set_meta(&"base_off", rock.position.y - Terrain.height(Vector2(box.x, box.y), none, true))
+		var at: Vector2 = FarmBoulders.position_of(rock.name)
+		var off: float = rock.get_meta(&"base_off")
+		rock.position = Vector3(at.x, Terrain.height(at, none, true) + off, at.y)
+
+
 func _ready() -> void:
+	GameState.world_seed_changed.connect(_place_boulders)
+	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
@@ -183,6 +199,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(BiomeMarkers.new())
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
 	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
+	var road_surface := RoadSurface.new()
+	road_surface.name = "RoadSurface"
+	$WorldView/WorldViewport/World.add_child(road_surface)
 	$WorldView/WorldViewport/World.add_child(RoadEdges.new())
 	$WorldView/WorldViewport/World.add_child(BasaltDressing.new())
 	$WorldView/WorldViewport/World.add_child(FrostDressing.new())
@@ -460,6 +479,7 @@ func _process(delta: float) -> void:
 	else:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+	_hud.set_storm_badge(StormForecast.badge_now())
 	# Bram's number tags follow the device in use.
 	if _bram_bay.rover_inside and Controls.shown_pad() != _bram_pad:
 		_refresh_bram()

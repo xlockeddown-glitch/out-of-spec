@@ -261,9 +261,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	concrete.roughness = 0.95
 	VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.36, 0.38, 0.42)
-	steel.roughness = 0.6
 	var screen_material := StandardMaterial3D.new()
 	screen_material.albedo_color = Color(0.1, 0.4, 0.38)
 	screen_material.emission_enabled = true
@@ -295,21 +292,13 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_gantry = Node3D.new()
 	_gantry.name = "Gantry"
 	for key: String in ["gantry_west", "gantry_east"]:
-		var post := MeshInstance3D.new()
+		var post := VoxelRock.prop("counter", Vector3(GANTRY_POST_M, GANTRY_HEIGHT_M, GANTRY_POST_M), PROP_STEEL)
 		post.name = "Post_" + key.trim_prefix("gantry_")
-		var post_mesh := BoxMesh.new()
-		post_mesh.size = Vector3(GANTRY_POST_M, GANTRY_HEIGHT_M, GANTRY_POST_M)
-		post_mesh.material = steel
-		post.mesh = post_mesh
 		post.position = Vector3(found[key].x, 0.0, found[key].y)
 		_gantry.add_child(post)
 		_posts.append(post)
-	var beam := MeshInstance3D.new()
+	var beam := VoxelRock.prop("counter", Vector3(GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_BEAM_M, GANTRY_POST_M), PROP_STEEL)
 	beam.name = "Beam"
-	var beam_mesh := BoxMesh.new()
-	beam_mesh.size = Vector3(GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_BEAM_M, GANTRY_POST_M)
-	beam_mesh.material = steel
-	beam.mesh = beam_mesh
 	beam.position = Vector3(0.0, 0.0, GANTRY_Z_M)
 	_gantry.add_child(beam)
 	_beam = beam
@@ -317,13 +306,9 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	# The terminal: a post, a screen on its north face and a clickable box.
 	_terminal = Node3D.new()
 	_terminal.name = "Terminal"
-	var post := MeshInstance3D.new()
-	var post_mesh := BoxMesh.new()
-	post_mesh.size = Vector3(TERMINAL_HALF.x * 2.0, TERMINAL_HEIGHT_M, TERMINAL_HALF.y * 2.0)
-	post_mesh.material = steel
-	post.mesh = post_mesh
-	_terminal_post = post
-	_terminal.add_child(post)
+	_terminal_post = VoxelRock.prop("station", Vector3(TERMINAL_HALF.x * 2.0, TERMINAL_HEIGHT_M, TERMINAL_HALF.y * 2.0), PROP_STEEL)
+	_terminal_post.name = "Kiosk"
+	_terminal.add_child(_terminal_post)
 	var screen := MeshInstance3D.new()
 	screen.name = "Screen"
 	var screen_mesh := BoxMesh.new()
@@ -378,13 +363,12 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 		gantry_top = maxf(gantry_top, highest_under(found[key], dug) + GANTRY_HEIGHT_M)
 	for i: int in _posts.size():
 		var foot: float = lowest_under(found["gantry_west" if i == 0 else "gantry_east"], dug)
-		_seat(_posts[i], foot, gantry_top, GANTRY_POST_M, GANTRY_POST_M)
-	(_beam.mesh as BoxMesh).size.y = GANTRY_BEAM_M
+		_seat(_posts[i], foot, gantry_top, GANTRY_HEIGHT_M)
 	_beam.position.y = gantry_top - GANTRY_BEAM_M * 0.5
 	var terminal: Vector4 = found["terminal"]
 	var terminal_foot: float = lowest_under(terminal, dug)
 	var terminal_top: float = highest_under(terminal, dug) + TERMINAL_HEIGHT_M
-	_seat(_terminal_post, terminal_foot, terminal_top, TERMINAL_HALF.x * 2.0, TERMINAL_HALF.y * 2.0)
+	_seat(_terminal_post, terminal_foot, terminal_top, TERMINAL_HEIGHT_M)
 	_screen.position.y = terminal_top - 0.4
 	(_click_shape.shape as BoxShape3D).size.y = terminal_top - terminal_foot
 	_click_shape.position.y = (terminal_top + terminal_foot) * 0.5
@@ -392,10 +376,10 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 		_larder_crate.position = Vector3(CRATE_AT.x, Terrain.height(CRATE_AT, dug), CRATE_AT.y)
 
 
-## Stretches a box post to reach from `foot` to `top`.
-func _seat(post: MeshInstance3D, foot: float, top: float, width: float, depth: float) -> void:
-	(post.mesh as BoxMesh).size = Vector3(width, top - foot, depth)
+## Stretches the voxel post between the ground and its fixed top.
+func _seat(post: MeshInstance3D, foot: float, top: float, height: float) -> void:
 	post.position.y = (top + foot) * 0.5
+	post.scale.y = (top - foot) / height
 
 
 ## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.
@@ -447,9 +431,19 @@ const CARGO_Z_M: Array[float] = [99.0, 103.0, 107.0]
 const TANK_SPOTS: Array[Vector2] = [Vector2(12, 95), Vector2(12, 98)]
 const POST_SPOTS: Array[Vector2] = [Vector2(-5.5, 93), Vector2(5.5, 93), Vector2(-5.5, 108), Vector2(5.5, 108)]
 const TAXI_YELLOW := Color(0.86, 0.64, 0.25)
-const CARGO_BLUE := Color(0.26, 0.41, 0.47)
-const STEEL := Color(0.32, 0.34, 0.36)
-const RUST := Color(0.46, 0.25, 0.16)
+const PROP_STEEL := Color(0.32, 0.34, 0.36) # [PLACEHOLDER]
+## [PLACEHOLDER] Voxel props standing in for the old flat crates, drums and lamp posts.
+const CARGO_FILES: PackedStringArray = ["harvest_crate", "ore_sorting_skip", "shipping_pallet"]
+const CARGO_VOXEL_M: Array[float] = [0.18, 0.13, 0.13]
+const TANK_VOXEL_M: float = 0.08
+const DRYER_VOXEL_M: float = 0.12
+const SCRAP_VOXEL_M: float = 0.14
+const MAST_SCALE := Vector3(0.07, 0.15, 0.08)
+const SCRAP_CARGO_VOXEL_M: float = 0.13
+const SCRAP_HEAP_VOXEL_M: float = 0.12
+const SCRAP_HEAP_HINT_M: float = 1.0
+const SCRAP_CARGO_HINT_M: float = 1.3
+const SCRAP_TANK_TILT_DEG: float = 25.0
 
 
 static func landmark_footprints() -> Dictionary[String, Rect2]:
@@ -493,13 +487,13 @@ func _build_landmarks() -> void:
 		elif label.begins_with("Cargo_") or label == "ScrapCargo":
 			var scrap: bool = label == "ScrapCargo"
 			piece.rotation_degrees.y = 23.0 if scrap else 0.0
-			_cargo(piece, RUST if scrap else CARGO_BLUE)
+			_cargo(piece, scrap)
 		elif label.begins_with("Tank_") or label == "ScrapTank":
 			_tank(piece, label == "ScrapTank")
 		elif label.begins_with("LightPost_"):
-			LandmarkDressing.primitive(piece, "box", Vector3(0.19, 2.8, 0.19), Vector3.UP * 1.3, STEEL)
-			var head: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(0.62, 0.21, 0.37), Vector3.UP * 2.76, TAXI_YELLOW)
-			head.material_override = _post_glow()
+			var mast := LandmarkDressing.model(piece, "plateau_weather_mast", MAST_SCALE.y)
+			if mast != null:
+				mast.scale = MAST_SCALE
 		else:
 			match label:
 				"Generator":
@@ -507,16 +501,13 @@ func _build_landmarks() -> void:
 				"PumpingEngine":
 					LandmarkDressing.model(piece, "city_farm_pumping_engine", 0.2)
 				"ScrapHeap":
-					for i: int in 3:
-						var scrap: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(1.35, 0.18, 0.7),
-							Vector3(float(i - 1) * 0.37, 0.09 + float(i) * 0.15, 0.0), RUST if i == 1 else STEEL)
-						scrap.rotation_degrees = Vector3(float(i) * 9.0, float(i) * 39.0, float(i) * 7.0)
+					LandmarkDressing.model(piece, "env_old_lander_debris", SCRAP_HEAP_VOXEL_M)
 
 		if label.begins_with("Scrap"):
-			var height: float = 0.65
+			var height: float = SCRAP_HEAP_HINT_M
 			match label:
 				"ScrapCargo":
-					height = 1.1
+					height = SCRAP_CARGO_HINT_M
 				"ScrapTank":
 					height = 1.6
 			var size := Vector3(foot.size.x, height, foot.size.y)
@@ -524,51 +515,22 @@ func _build_landmarks() -> void:
 				AABB(Vector3(-size.x * 0.5, -0.1, -size.z * 0.5), size + Vector3.UP * 0.1))
 
 
-static func _cargo(piece: Node3D, tint: Color) -> void:
-	LandmarkDressing.primitive(piece, "box", Vector3(1.65, 1.10, 2.45), Vector3.UP * 0.48, tint)
-	var ribs := MultiMeshInstance3D.new()
-	ribs.multimesh = _cargo_ribs()
-	ribs.visibility_range_end = LandmarkDressing.RANGE_M
-	piece.add_child(ribs)
-	LandmarkDressing.primitive(piece, "box", Vector3(0.62, 0.12, 0.02), Vector3(0, 0.76, -1.23), TAXI_YELLOW)
-
-
-static var _ribs: MultiMesh
-
-
-static func _cargo_ribs() -> MultiMesh:
-	if _ribs == null:
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.78, 1.17, 0.17)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = STEEL
-		mesh.material = material
-		_ribs = MultiMesh.new()
-		_ribs.transform_format = MultiMesh.TRANSFORM_3D
-		_ribs.mesh = mesh
-		_ribs.instance_count = 2
-		_ribs.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0, 0.49, -0.87)))
-		_ribs.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(0, 0.49, 0.87)))
-	return _ribs
+static func _cargo(piece: Node3D, scrap: bool) -> void:
+	var file := "ore_sorting_skip"
+	var voxel := SCRAP_CARGO_VOXEL_M
+	if not scrap:
+		var slot: int = piece.name.get_slice("_", 1).to_int() + piece.name.get_slice("_", 2).to_int() * CARGO_X_M.size()
+		file = CARGO_FILES[slot % CARGO_FILES.size()]
+		voxel = CARGO_VOXEL_M[slot % CARGO_VOXEL_M.size()]
+	LandmarkDressing.model(piece, file, voxel)
 
 
 static func _tank(piece: Node3D, scrap: bool) -> void:
-	var tank: MeshInstance3D = LandmarkDressing.primitive(piece, "cylinder", Vector3(1.26, 1.55, 1.26),
-		Vector3.UP * (0.52 if scrap else 0.72), RUST if scrap else STEEL)
-	if scrap:
-		tank.rotation_degrees.z = 25.0
-	else:
-		LandmarkDressing.primitive(piece, "cylinder", Vector3(1.29, 0.14, 1.29), Vector3.UP, TAXI_YELLOW)
-
-
-static var _post_material: StandardMaterial3D
-
-
-static func _post_glow() -> StandardMaterial3D:
-	if _post_material == null:
-		_post_material = StandardMaterial3D.new()
-		_post_material.albedo_color = TAXI_YELLOW
-		_post_material.emission_enabled = true
-		_post_material.emission = TAXI_YELLOW
-		_post_material.emission_energy_multiplier = 0.65
-	return _post_material
+	var file := "sub_sump_cistern" if scrap else "water_cistern"
+	var voxel := SCRAP_CARGO_VOXEL_M if scrap else TANK_VOXEL_M
+	if not scrap and piece.name == "Tank_1":
+		file = "twin_column_air_dryer"
+		voxel = DRYER_VOXEL_M
+	var model := LandmarkDressing.model(piece, file, voxel)
+	if scrap and model != null:
+		model.rotation_degrees.z = SCRAP_TANK_TILT_DEG

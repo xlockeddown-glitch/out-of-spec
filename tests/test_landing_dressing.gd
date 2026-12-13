@@ -133,11 +133,11 @@ func _cells_under(part: Vector4, depth: int) -> Dictionary[Vector2i, int]:
 
 
 func _top_of(post: MeshInstance3D) -> float:
-	return post.position.y + (post.mesh as BoxMesh).size.y * 0.5
+	return (post.transform * post.get_aabb()).end.y
 
 
 func _bottom_of(post: MeshInstance3D) -> float:
-	return post.position.y - (post.mesh as BoxMesh).size.y * 0.5
+	return (post.transform * post.get_aabb()).position.y
 
 
 func test_the_slab_follows_digging() -> String:
@@ -171,7 +171,7 @@ func test_posts_keep_their_tops_and_reach_the_dug_ground() -> String:
 	var dressing: LandingDressing = _dressed()
 	var west: MeshInstance3D = dressing.get_node("Gantry/Post_west") as MeshInstance3D
 	var east: MeshInstance3D = dressing.get_node("Gantry/Post_east") as MeshInstance3D
-	var terminal: MeshInstance3D = dressing.get_node("Terminal").get_child(0) as MeshInstance3D
+	var terminal: MeshInstance3D = dressing.get_node("Terminal/Kiosk") as MeshInstance3D
 	var top_before: float = _top_of(west)
 	var terminal_top: float = _top_of(terminal)
 	var dug: Dictionary[Vector2i, int] = _cells_under(found["gantry_west"], 3)

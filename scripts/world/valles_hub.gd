@@ -143,6 +143,7 @@ func _process(_delta: float) -> void:
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
+	_hud.set_storm_badge(StormForecast.badge_now())
 	_in_reach = false  # no Sentinel here
 	_hub_near = _valles_near() if _rover.away_text() == "" else {}
 	_tell_hub()
