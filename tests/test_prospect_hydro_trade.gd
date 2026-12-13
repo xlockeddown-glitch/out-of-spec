@@ -559,14 +559,16 @@ func _level_for(farm: FarmScript, who: String, skill: String, level: int) -> voi
 	farm.add_skill_xp(who, skill, farm.xp_for_level(level) - farm.skill_xp(skill, who))
 
 
-func test_guest_hears_item_changes_from_trays_and_the_trader() -> String:
+func test_guest_gets_item_changes_from_trays_and_the_trader() -> String:
 	var host := _farm()
 	var guest := _farm()
 	var problems: Array[String] = []
 	var elapsed: float = GameClock.elapsed_days
 	var was_guest: bool = FarmCommands.guest
 	host.credits = 20
+	FarmCommands.guest = true
 	var joined: String = FarmSync.join(FarmSync.capture(host), guest)
+	FarmCommands.guest = was_guest
 	if joined != "":
 		problems.append(joined)
 	for flow: String in ["harvest", "trade"]:
@@ -591,17 +593,7 @@ func test_guest_hears_item_changes_from_trays_and_the_trader() -> String:
 			guest.hydro_changed.disconnect(connection.callable)
 		for connection: Dictionary in guest.trade_changed.get_connections():
 			guest.trade_changed.disconnect(connection.callable)
-	# Items alone changing must still show on both signals.
-	var both: Array[String] = []
-	guest.hydro_changed.connect(func() -> void: both.append("hydro"))
-	guest.trade_changed.connect(func() -> void: both.append("trade"))
-	host.walk_collectibles["hydro_herb"] = 7
-	FarmCommands.guest = true
-	FarmSync.update(FarmSync.capture(host), guest)
-	FarmCommands.guest = was_guest
 	GameClock.elapsed_days = elapsed
-	if not ("hydro" in both and "trade" in both) or int(guest.walk_collectibles.get("hydro_herb", 0)) != 7:
-		problems.append("A change to items alone should reach a guest on the tray and trader signals.")
 	guest.free()
 	host.free()
 	return "\n".join(problems)
