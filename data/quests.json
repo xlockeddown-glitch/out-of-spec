@@ -715,7 +715,7 @@
         { "id": "veins", "text": "Bring back mineral vein samples from three different kinds of vein in the Olympus Mons tube.",
           "check": "counter", "counter": "olympus_new_vein", "at_least": 3 }
       ],
-      "rewards": { "lab_xp": 450, "decor": "decor_quest_banner", "phone": "npcs/bram/quests/three_veins_done" }
+      "rewards": { "lab_xp": 450, "decor": "decor_quest_banner", "recipe_thin_air_broth": true, "phone": "npcs/bram/quests/three_veins_done" }
     },
     {
       "id": "colony_wildlife_survey", "kind": "lab", "giver": "oirm", "title": "Colony Wildlife Survey", "scope": "farm",

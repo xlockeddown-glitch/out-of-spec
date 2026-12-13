@@ -271,9 +271,30 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 ## player in it reaches. Where the rover is not known or is in the tunnels, there is
 ## no reach to hold to: a player on foot acts where they stand (CoopWalkers), so it is allowed.
 func is_within_reach(action: StringName, arguments: Array, player_id: String = "") -> bool:
+	var moving := action == &"move_structure"
+	var placing := action == &"place_structure"
+	if (moving or placing) and (arguments.size() != 3 or not arguments[0] is Vector3i
+			or not arguments[2] is int or (moving and not arguments[1] is Vector3i)
+			or (placing and (not arguments[1] is String or arguments[1] == ""))):
+		return false
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true
 	var farm: Node = _farm()
+	var origin := Structures.NO_ORIGIN
+	var kind: String = ""
+	var source_rot: int = 0
+	if moving:
+		var source: Vector3i = arguments[0]
+		origin = Structures.find_origin(Vector2i(source.x, source.z), farm.structures)
+		if origin == Structures.NO_ORIGIN:
+			return false
+		var record: Dictionary = farm.structures[origin]
+		if not record.get("kind") is String or record["kind"] == "":
+			return false
+		kind = record["kind"]
+		source_rot = int(record.get("rot", 0))
+	elif placing:
+		kind = arguments[1]
 	var stand := Vector2(INF, INF)
 	if action in CoopWalkers.ON_FOOT and _walkers().is_out(player_id):
 		var pose: Variant = _walkers().out.get(player_id, [])
@@ -286,11 +307,20 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 			return true
 		var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
 		stand = Vector2(rover.x, rover.z)
-	if not _near_cell(arguments[0], stand):
+	if moving and not _near_footprint(origin, kind, source_rot, stand):
 		return false
-	if action == &"move_structure" and arguments.size() > 1 and arguments[1] is Vector3i and not _near_cell(arguments[1], stand):
-		return false
-	return true
+	if moving or placing:
+		var target: Vector3i = arguments[1] if moving else arguments[0]
+		return _near_footprint(Vector2i(target.x, target.z), kind, arguments[2], stand)
+	return _near_cell(arguments[0], stand)
+
+
+## The footprint's near edge can be in reach while its origin is farther away.
+func _near_footprint(origin: Vector2i, kind: String, rot: int, stand: Vector2) -> bool:
+	for cell: Vector2i in Structures.footprint(origin, kind, rot):
+		if _near_cell(Vector3i(cell.x, 0, cell.y), stand):
+			return true
+	return false
 
 
 func _near_cell(cell: Vector3i, stand: Vector2) -> bool:

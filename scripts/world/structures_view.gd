@@ -35,7 +35,7 @@ var _ghost_key: String = ""
 
 func _ready() -> void:
 	GameState.structures_changed.connect(refresh)
-	GameState.terrain_changed.connect(refresh)
+	GameState.terrain_changed.connect(refresh.bind(true))
 	refresh()
 
 
@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 
 
 ## Draws what changed. Gone structures are freed at once.
-func refresh() -> void:
+func refresh(terrain_changed: bool = false) -> void:
 	var gone: Array[Vector2i] = []
 	for origin: Vector2i in _nodes:
 		if not GameState.structures.has(origin):
@@ -53,11 +53,17 @@ func refresh() -> void:
 		_drop(origin)
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
-		var sig: String = _signature(rec)
+		var kind := str(rec.get("kind", ""))
+		var rot := int(rec.get("rot", 0))
+		var wear := int(rec.get("wear", 0))
+		var sig := "%s|%d|%d" % [kind, rot, wear]
 		if _shown.get(origin, "") == sig and _nodes.has(origin):
+			if terrain_changed:
+				var node: Node3D = _nodes[origin]
+				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + Structures.height_of(kind) * 0.5
 			continue
 		_drop(origin)
-		var built: Node3D = _build(origin, str(rec.get("kind", "")), int(rec.get("rot", 0)), int(rec.get("wear", 0)), false, true)
+		var built: Node3D = _build(origin, kind, rot, wear, false, true)
 		if built == null:
 			continue
 		built.name = "%d_%d" % [origin.x, origin.y]
@@ -92,8 +98,8 @@ func _drop(origin: Vector2i) -> void:
 	_shown.erase(origin)
 
 
-func _signature(rec: Dictionary) -> String:
-	return "%s|%d|%d" % [str(rec.get("kind", "")), int(rec.get("rot", 0)), int(rec.get("wear", 0))]
+func _center(origin: Vector2i, size: Vector2i) -> Vector2:
+	return (Vector2(origin) + Vector2(size) * 0.5) * Terrain.CELL_M
 
 
 func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok: bool) -> Node3D:
@@ -103,7 +109,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var wide: float = float(size.x) * Terrain.CELL_M
 	var deep: float = float(size.y) * Terrain.CELL_M
 	var height: float = Structures.height_of(kind)
-	var center := Vector2(origin) * Terrain.CELL_M + Vector2(wide, deep) * 0.5
+	var center := _center(origin, size)
 	var ground: float = Terrain.height(center, GameState.dug)
 	var node := Node3D.new()
 	node.position = Vector3(center.x, ground + height * 0.5, center.y)

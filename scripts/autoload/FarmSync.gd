@@ -30,7 +30,7 @@ const SHOWN_BY: Dictionary = {
 	&"floaters_changed": ["floaters_today"],
 	&"debris_judged_changed": ["_debris_judged"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],
-	&"cooking_changed": ["recipes_known", "dishes_held"],
+	&"cooking_changed": ["recipes_known", "dishes_held", "walk_collectibles"],
 	&"hydro_changed": ["hydro_trays"],
 	&"trade_changed": ["trade_day", "trade_log"],
 	&"prospecting_changed": ["prospect_log"],

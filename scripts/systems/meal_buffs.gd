@@ -3,7 +3,7 @@ extends RefCounted
 ## Slice 330: the mild, short effects of a meal. Per player, at most one buff of each
 ## kind (stamina, suit_air, move_speed): a newer one replaces the older. Kept in memory
 ## on the machine of the player who ate, on real time, and not saved: a few minutes
-## of effect is not worth a save field, and a quit or a new day clears it [PLACEHOLDER].
+## of effect is not worth a save field. Loading a save or starting a new farm clears it.
 ## Every number is a [PLACEHOLDER].
 
 const STAMINA: String = "stamina"

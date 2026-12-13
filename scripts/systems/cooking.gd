@@ -278,6 +278,10 @@ static func shortage(farm: Node, pid: String, r: Dictionary) -> String:
 ## Fish go first, and if one cannot be taken the fish already taken are given back (when Fishing can
 ## take them back) and nothing else is touched. False then: the caller must refuse, with no dish.
 static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
+	var fish := fish_ingredients(pid)
+	for id: Variant in picks:
+		if is_fish(str(id)) and fish.count(str(id)) < int(picks[id]):
+			return false
 	var taken: Array[String] = []
 	for id: Variant in picks:
 		if not is_fish(str(id)):
@@ -387,6 +391,8 @@ static func experiment(farm: Node, pid: String, ids: Array) -> Dictionary:
 	if not found.is_empty():
 		if level(farm, pid) < int(found["min_level"]):
 			return { "ok": false, "result": "refused", "text": "That is a real recipe, but it needs Cooking level %d." % int(found["min_level"]) }
+		if str(found["how_learned"]) == "quest":
+			return { "ok": false, "result": "refused", "text": "That is a real recipe: you learn it from a quest." }
 		if str(found["how_learned"]) not in ["experiment", "start"]:
 			return { "ok": false, "result": "refused", "text": "That is a real recipe: you need the recipe card first." }
 	if not consume(farm, pid, picks):

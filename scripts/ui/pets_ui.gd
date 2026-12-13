@@ -45,13 +45,14 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"open_pets"):
 		if visible:
 			_close()
+			get_viewport().set_input_as_handled()
 		elif GameState.pet_home_allowed(GameState.local_player_id) and not QuestsUI.other_panel_open(get_tree(), self):
 			_blocked_before = RoverController.input_blocked
 			RoverController.input_blocked = true
 			_status.text = ""
 			show()
 			_refresh()
-		get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
 	elif visible and event.is_action_pressed(&"ui_cancel"):
 		_close()
 		get_viewport().set_input_as_handled()

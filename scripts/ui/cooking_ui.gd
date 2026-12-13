@@ -169,6 +169,8 @@ func _build_cook() -> void:
 
 
 func _cook(recipe_id: String) -> void:
+	if _busy:
+		return
 	_busy = true
 	var answer: Variant = await FarmCommands.request(&"cook_dish", [recipe_id])
 	_busy = false
@@ -177,6 +179,8 @@ func _cook(recipe_id: String) -> void:
 
 
 func _eat(dish_id: String) -> void:
+	if _busy:
+		return
 	_busy = true
 	var answer: Variant = await FarmCommands.request(&"eat_dish", [dish_id])
 	_busy = false

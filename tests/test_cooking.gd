@@ -5,6 +5,8 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = "player_1"
+const GUEST: String = "player_2"
+const QUEST_RECIPE: String = "thin_air_broth"
 const HIGH_XP: int = 50000000
 
 
@@ -45,7 +47,7 @@ func test_cooking_recipes_and_ingredients_load_with_enough_variety() -> String:
 			return "%s buffs more than %.0f%%." % [id, MealBuffs.MAX_MAGNITUDE * 100.0]
 		if str((r["buff"] as Dictionary)["kind"]) not in MealBuffs.KINDS:
 			return "%s has an unknown buff kind." % id
-	for kind: String in ["start", "card", "experiment"]:
+	for kind: String in ["start", "card", "experiment", "quest"]:
 		if not how.has(kind):
 			return "No recipe is learned by %s." % kind
 	return ""
@@ -258,6 +260,29 @@ func test_fish_are_taken_by_the_id_fishing_listed_and_a_failed_take_gives_no_dis
 	return problem
 
 
+func test_a_missing_second_fish_preserves_the_first_and_other_ingredients() -> String:
+	var gs: GameStateScript = _state()
+	_crops(gs, "biscuit_reed", 1)
+	gs.walk_collectibles = { "ice_salt": 1 }
+	var saved_hook: Script = Cooking.fishing_override
+	Cooking.fishing_override = _fake_fishing(["carp"], false)
+	var ingredients := { "fish_carp": 2, "biscuit_reed": 1, "ice_salt": 1 }
+	var consumed: bool = Cooking.consume(gs, ME, ingredients)
+	var held: Array = Cooking.fishing_override.get("held")
+	var problem := ""
+	if consumed or held != ["carp"] or _crop_count(gs, "biscuit_reed") != 1 or gs.walk_collectibles != { "ice_salt": 1 }:
+		problem = "A short catch must refuse without taking its fish, crops or crawl ingredients."
+	else:
+		Cooking.fishing_override = _fake_fishing(["carp", "carp"], false)
+		consumed = Cooking.consume(gs, ME, ingredients)
+		held = Cooking.fishing_override.get("held")
+		if not consumed or not held.is_empty() or _crop_count(gs, "biscuit_reed") != 0 or int(gs.walk_collectibles.get("ice_salt", 0)) != 0:
+			problem = "With two fish held, cooking must consume both fish and the other ingredients."
+	Cooking.fishing_override = saved_hook
+	gs.free()
+	return problem
+
+
 func test_cooking_commands_refuse_bad_input_through_farm_commands() -> String:
 	for case: Array in [
 		[&"cook_dish", [5]], [&"cook_dish", []], [&"eat_dish", [[]]], [&"experiment_dish", ["not_an_array"]], [&"experiment_dish", []],
@@ -304,6 +329,80 @@ func test_cards_are_per_player() -> String:
 	var problem := ""
 	if Cooking.status(gs, "player_2", "turnip_bake") == "known":
 		problem = "Player 2 learned player 1's card."
+	gs.free()
+	return problem
+
+
+func test_three_veins_completion_teaches_its_quest_recipe_to_participants() -> String:
+	var gs: GameStateScript = _state()
+	var quest: Dictionary = DataManager.get_record(&"quests", "three_veins", "quests")
+	var present: Array[String] = [ME, GUEST]
+	var entry: Dictionary = QuestEngine._accepted(gs, quest, present, ME)
+	entry["players"] = present.duplicate()
+	entry["steps_done"] = ["veins"]
+	QuestEngine._finish(gs, quest, entry, present, ME)
+	var problem := ""
+	if Cooking.status(gs, ME, QUEST_RECIPE) != "known":
+		problem = "Finishing Three Veins must teach Thin Air Broth to the quest's owner."
+	elif not Cooking.is_known(gs, GUEST, QUEST_RECIPE):
+		problem = "Finishing Three Veins must teach Thin Air Broth to the other participant too."
+	gs.free()
+	return problem
+
+
+func test_farm_quest_completion_teaches_known_players_without_an_owner() -> String:
+	var gs: GameStateScript = _state()
+	gs.player_skill_xp[GUEST] = { "cooking": HIGH_XP }
+	var present: Array[String] = [ME]
+	var problem := ""
+	if not QuestEngine.complete_now(gs, "three_veins", present):
+		problem = "Three Veins did not complete through the farm quest engine."
+	elif not Cooking.is_known(gs, ME, QUEST_RECIPE) or not Cooking.is_known(gs, GUEST, QUEST_RECIPE):
+		problem = "Finishing Three Veins must teach the local player and known guests."
+	gs.free()
+	return problem
+
+
+func test_loading_three_veins_backfills_its_recipe_once() -> String:
+	var gs: GameStateScript = _state()
+	gs.player_skill_xp[GUEST] = { "cooking": HIGH_XP }
+	var quest: Dictionary = DataManager.get_record(&"quests", "three_veins", "quests")
+	var present: Array[String] = [ME]
+	var entry: Dictionary = QuestEngine._accepted(gs, quest, present)
+	gs.quest_state["three_veins"] = entry
+	var problem: String = gs.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and not gs.recipes_known.is_empty():
+		problem = "An unfinished Three Veins must not teach a recipe on load."
+	if problem == "":
+		entry["steps_done"] = ["veins"]
+		entry["done"] = entry["accepted"]
+		gs.quest_state["three_veins"] = entry
+		var data: Dictionary = gs.farm_to_dict()
+		data.erase("recipes_known")
+		problem = gs.farm_from_dict(data)
+		if problem == "" and (not Cooking.is_known(gs, ME, QUEST_RECIPE) or not Cooking.is_known(gs, GUEST, QUEST_RECIPE)):
+			problem = "Loading a completed Three Veins must teach Thin Air Broth to known players."
+	if problem == "":
+		var migrated: Dictionary = gs.farm_to_dict()
+		problem = gs.farm_from_dict(migrated)
+		if problem == "" and (gs.recipes_known != migrated["recipes_known"] or gs.phone_log != migrated["phone_log"]):
+			problem = "Reloading must preserve the recipes and phone log without duplicate rewards."
+	gs.free()
+	return problem
+
+
+func test_experiment_refusal_points_to_the_quest() -> String:
+	var gs: GameStateScript = _state()
+	gs.walk_collectibles = { "aquifer_moss": 1 }
+	_crops(gs, "bubble_pods", 2)
+	_crops(gs, "dust_turnip", 1)
+	var out: Dictionary = gs.experiment_dish(["aquifer_moss", "bubble_pods", "bubble_pods", "dust_turnip"], ME)
+	var reason: String = str(out.get("text", "")).to_lower()
+	var problem := ""
+	if str(out.get("result", "")) != "refused" or not reason.contains("quest") or reason.contains("card"):
+		problem = "An experiment on an unlearned quest recipe should point to its quest, got %s." % [out]
+	elif gs.harvest_bin.size() != 3 or gs.walk_collectibles != { "aquifer_moss": 1 } or gs.dishes_held.has(ME):
+		problem = "Refusing the experiment must preserve the ingredients and give no dish."
 	gs.free()
 	return problem
 
@@ -402,6 +501,67 @@ func test_cooking_state_survives_a_save_roundtrip() -> String:
 	return problem
 
 
+func test_loading_or_starting_a_farm_clears_meal_buffs() -> String:
+	var gs: GameStateScript = _state()
+	var saved_day: float = GameClock.elapsed_days
+	var saved_arrive_from: String = ZoneDepth.arrive_from
+	MealBuffs.clear()
+	MealBuffs.apply_dish(ME, "reed_porridge", 0.0)
+	var why: String = gs.farm_from_dict(gs.farm_to_dict())
+	var problem := ""
+	if why != "":
+		problem = "Loading the farm failed: %s" % why
+	elif not MealBuffs.active(ME, 1.0).is_empty():
+		problem = "Loading a farm should clear the previous farm's meal buffs."
+	else:
+		MealBuffs.apply_dish(ME, "reed_porridge", 0.0)
+		GameClock.elapsed_days = 0.0
+		gs.new_farm()
+		if not MealBuffs.active(ME, 1.0).is_empty():
+			problem = "Starting a farm should clear the previous farm's meal buffs."
+	MealBuffs.clear()
+	GameClock.elapsed_days = saved_day
+	ZoneDepth.arrive_from = saved_arrive_from
+	gs.free()
+	return problem
+
+
+func test_farm_sync_notifies_cooking_when_crawl_ingredients_change() -> String:
+	var gs: GameStateScript = _state()
+	var before: Dictionary = gs.farm_to_dict()
+	var observed: Array[Dictionary] = []
+	gs.cooking_changed.connect(func() -> void: observed.append(gs.walk_collectibles.duplicate()))
+	gs.walk_collectibles = { "ice_salt": 1 }
+	FarmSync._show_changes(gs, before, false)
+	var problem := ""
+	if observed != [{ "ice_salt": 1 }]:
+		problem = "A guest should receive cooking_changed with the new crawl ingredients, got %s." % [observed]
+	gs.free()
+	return problem
+
+
+func test_busy_cooking_ui_keeps_the_pending_command() -> String:
+	var ui := CookingUI.new()
+	ui._note = Label.new()
+	ui.add_child(ui._note)
+	ui._note.text = "Waiting"
+	var was_guest: bool = FarmCommands.guest
+	var old_remote: Callable = FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = Callable()
+	var problem := ""
+	for command: Callable in [ui._cook.bind("reed_porridge"), ui._eat.bind("reed_porridge")]:
+		ui._busy = true
+		await command.call()
+		if not ui._busy or ui._note.text != "Waiting":
+			problem = "%s interrupted the pending kitchen command." % command.get_method()
+			break
+	FarmCommands.remote = old_remote
+	FarmCommands.guest = was_guest
+	ui.free()
+	return problem
+
+
 func test_an_old_save_without_the_cooking_keys_loads_empty() -> String:
 	var gs: GameStateScript = _state()
 	var data: Dictionary = gs.farm_to_dict()
@@ -487,12 +647,19 @@ func test_fish_hook_returns_nothing_when_fishing_is_absent() -> String:
 	return problem
 
 
-## Slice 324's colony ruin hands over "recipe_card_colony_stew" as a cache item.
-func test_the_colony_recipe_card_item_teaches() -> String:
+func test_crawl_cache_recipe_rewards_teach_every_present_player() -> String:
 	var gs: GameStateScript = _state()
-	if Cooking.recipe("colony_stew").is_empty():
-		return "colony_stew is not in the recipe data."
-	gs._grant_walk_reward({ "items": { GameStateScript.RECIPE_CARD_PREFIX + "colony_stew": 1 } }, ME)
-	if Cooking.status(gs, ME, "colony_stew") != "known":
-		return "The colony card did not teach the recipe."
-	return ""
+	gs.player_skill_xp["player_3"] = { "cooking": HIGH_XP }
+	var saved_players: Array[String] = CoopSession.players
+	CoopSession.players = [GUEST]
+	gs._grant_walk_reward({ "recipes": ["turnip_bake"], "items": { ColonyRuin.RECIPE_CARD: 1 } }, GUEST)
+	CoopSession.players = saved_players
+	var problem := ""
+	for pid: String in [ME, GUEST]:
+		if not Cooking.is_known(gs, pid, "turnip_bake") or not Cooking.is_known(gs, pid, "colony_stew"):
+			problem = "Both cache reward forms should teach %s." % pid
+			break
+	if problem == "" and gs.recipes_known.has("player_3"):
+		problem = "The cache taught a player who was absent."
+	gs.free()
+	return problem

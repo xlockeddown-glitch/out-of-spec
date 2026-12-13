@@ -1802,6 +1802,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		return problem
 	var judged_before: Dictionary = _debris_judged
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
+	MealBuffs.clear()
 	put_farm(data)
 	_hold_deep_rover()
 	_nudge_surface_rovers()
@@ -1853,6 +1854,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
+	if not FarmCommands.guest:
+		QuestEngine.backfill_recipe_rewards(self)
 	farm_loaded.emit()
 	lab_xp_changed.emit()
 	quests_changed.emit()
@@ -1962,6 +1965,8 @@ func put_farm(data: Dictionary) -> void:
 				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
 		elif field in ["recipes_known", "dishes_held"] and value is Dictionary:
 			set(field, Cooking.clean_counts(value))  # JSON gives whole floats
+		elif field == "player_pets" and value is Dictionary:
+			player_pets = Pets.clean(value)
 		elif field == "hydro_trays":
 			hydro_trays = HydroRules.clean(value)
 		elif field == "house_state":
@@ -3331,7 +3336,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			xp_certificates_spent.erase(player_id)
 			one_use_held.erase(player_id)
 			player_loadouts.erase(player_id)
-			# A leaving guest's pets are dropped from this copy; the owner's own farm keeps them.
+			# Pets belong to this farm. Drop the leaving guest's pet record.
 			player_pets.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
@@ -9767,14 +9772,15 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 
 
 ## Slice 323: the rest of a cache's reward: rare standards, decor and the rare-find hook.
-## Slice 330: and recipe cards ("recipes": [recipe ids]) for the one who opened it.
+## Recipe cards from one-time caches are shared with every present player.
 func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
-	for recipe_id: Variant in reward.get("recipes", []):
-		learn_recipe(player_id, str(recipe_id))
-	# Slice 324's colony ruin hands the card over as an item ("recipe_card_<recipe id>").
-	for item_id: Variant in reward.get("items", {}):
-		if str(item_id).begins_with(RECIPE_CARD_PREFIX):
-			learn_recipe(player_id, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
+	for player: String in players_present():
+		for recipe_id: Variant in reward.get("recipes", []):
+			learn_recipe(player, str(recipe_id))
+		# The colony ruin hands the card over as an item ("recipe_card_<recipe id>").
+		for item_id: Variant in reward.get("items", {}):
+			if str(item_id).begins_with(RECIPE_CARD_PREFIX):
+				learn_recipe(player, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
 	var decor: Array = reward.get("decor", [])
@@ -9787,8 +9793,7 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 		_rare_find_hook(str(reward["find"]), player_id)
 
 
-## Slice 330: teaches `player_id` a recipe (a card in a cache; slice 324's colony ruins call this too,
-## and a quest reward key recipe_<id> would). False when it is unknown or already learned.
+## Teaches `player_id` a recipe from a cache or quest. False when unknown or already learned.
 func learn_recipe(player_id: String, recipe_id: String) -> bool:
 	if FarmCommands.guest or Cooking.recipe(recipe_id).is_empty():
 		return false
@@ -13584,7 +13589,7 @@ func feed_animals(group_id: String, player_id: String = "") -> String:
 	st["fed_today"] = true
 	var companion := Pets.for_animal(group_id)
 	if companion != "":
-		_award_xp(Pets.source("feed", companion), player_id)
+		_award_pet_training_xp("feed", companion, player_id)
 	animals_changed.emit()
 	return ""
 
@@ -14682,10 +14687,20 @@ func _award_pet_daily(activity: String, species: String, player_id: String) -> b
 	var day := GameClock.get_day_index()
 	if int(days.get(key, -1)) == day:
 		return false
+	# Below the training tier the activity is cosmetic and leaves the day open.
+	var source := Pets.source(activity, species)
+	if skill_level("taming", player_id) < Pets.training_level(source):
+		return true
 	days[key] = day
-	_award_xp(Pets.source(activity, species), player_id)
+	_award_xp(source, player_id)
 	pets_changed.emit()
 	return true
+
+
+func _award_pet_training_xp(activity: String, species: String, player_id: String) -> void:
+	var source := Pets.source(activity, species)
+	if skill_level("taming", player_id) >= Pets.training_level(source):
+		_award_xp(source, player_id)
 
 
 func pet_quest_complete(player_id: String) -> void:
