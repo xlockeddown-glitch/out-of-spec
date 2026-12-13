@@ -13,7 +13,7 @@ const ACTIONS: Array[StringName] = [
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
-	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
+	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export",
 ]
@@ -32,7 +32,7 @@ const BELOW_ONLY: Array[StringName] = [
 ## under it. The cell's middle is within this far of the rover [PLACEHOLDER]: the
 ## 2 m it digs ahead, half a cell's corner and what the host's word of the
 ## rover lags.
-const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"plant_crop", &"till"]
+const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
@@ -270,13 +270,28 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true
 	var farm: Node = _farm()
-	var rover_id: String = farm.rover_for(player_id)
-	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
-		return true
-	var cell: Vector3i = arguments[0]
+	var stand := Vector2(INF, INF)
+	if action in CoopWalkers.ON_FOOT and _walkers().is_out(player_id):
+		var pose: Variant = _walkers().out.get(player_id, [])
+		if not pose is Array or (pose as Array).size() < 3:
+			return true
+		stand = Vector2((pose as Array)[0], (pose as Array)[2])
+	else:
+		var rover_id: String = farm.rover_for(player_id)
+		if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
+			return true
+		var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
+		stand = Vector2(rover.x, rover.z)
+	if not _near_cell(arguments[0], stand):
+		return false
+	if action == &"move_structure" and arguments.size() > 1 and arguments[1] is Vector3i and not _near_cell(arguments[1], stand):
+		return false
+	return true
+
+
+func _near_cell(cell: Vector3i, stand: Vector2) -> bool:
 	var middle := Vector2((cell.x + 0.5) * Terrain.CELL_M, (cell.z + 0.5) * Terrain.CELL_M)
-	var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
-	return middle.distance_to(Vector2(rover.x, rover.z)) <= CELL_REACH_M
+	return middle.distance_to(stand) <= CELL_REACH_M
 
 
 ## Why these can't be asked for, or "". The values are GameState's to judge.

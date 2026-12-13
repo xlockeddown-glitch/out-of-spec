@@ -1,0 +1,484 @@
+extends RefCounted
+## Farm structures: clearance, cost, levels, refund, move, repair, upgrade,
+## XP once, save, the training table, BuildingGate and the view.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const SEED: int = 424242
+const OTHER: int = 7
+const ME: String = "player_1"
+
+var _scanned: bool = false
+var _ok: Dictionary = {}
+var _room: Array[Vector2i] = []
+var _pocket: Vector2i = Structures.NO_ORIGIN
+var _seen: Dictionary = {}
+
+
+func _make(world_seed: int = SEED) -> Node:
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(world_seed)
+	gs.local_player_id = ME
+	return gs
+
+
+func _at(cell: Vector2i) -> Vector3i:
+	return Vector3i(cell.x, 0, cell.y)
+
+
+func _level(gs: Node, level: int, who: String = ME) -> void:
+	gs.player_skill_xp = {}
+	if level > 1:
+		gs.give_skill_xp("building", gs.xp_for_level(level), who)
+
+
+func _pose(cell: Vector2i) -> Transform3D:
+	var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	return Transform3D(Basis.IDENTITY, Vector3(middle.x, 0.0, middle.y))
+
+
+func _scan() -> String:
+	if _scanned:
+		return "" if not _room.is_empty() else "No open 3 by 3 for a structure."
+	var none: Dictionary = {}
+	var rovers: Array = []
+	var walkers: Array = []
+	for x: int in range(-36, 36):
+		for z: int in range(-36, 36):
+			var cell := Vector2i(x, z)
+			var why: String = Structures.problem(cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99)
+			if why == "":
+				_ok[cell] = true
+			elif not _seen.has(why):
+				_seen[why] = cell
+	for cell: Vector2i in _ok:
+		var fits: bool = true
+		for x: int in 3:
+			for z: int in 3:
+				if not _ok.has(cell + Vector2i(x, z)):
+					fits = false
+		if fits:
+			_room.append(cell)
+			if _room.size() >= 4:
+				break
+	for cell: Vector2i in _ok:
+		if _ok.has(cell + Vector2i.LEFT) and _ok.has(cell + Vector2i.RIGHT) and _ok.has(cell + Vector2i.UP) and _ok.has(cell + Vector2i.DOWN):
+			_pocket = cell
+			break
+	_scanned = true
+	return "" if not _room.is_empty() else "No open 3 by 3 for a structure."
+
+
+func _room_cell() -> Vector2i:
+	return _room[0]
+
+
+func test_clearance_rules() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var problems: PackedStringArray = []
+	var none: Dictionary = {}
+	var rovers: Array = []
+	var walkers: Array = []
+	if Structures.problem(Vector2i(-1, -1), "fence", 0, none, none, rovers, none, SEED, walkers, 99) != "The plot stays clear.":
+		problems.append("The plot must stay clear.")
+	if Structures.problem(Vector2i(80, 0), "fence", 0, none, none, rovers, none, SEED, walkers, 99) != "Nothing can be built on this ground.":
+		problems.append("The land's edge must refuse a structure.")
+	if not _seen.has(BiomeData.ROAD_TEXT):
+		problems.append("A road cell must be refused.")
+	elif Structures.problem(_seen[BiomeData.ROAD_TEXT], "fence", 0, none, none, rovers, none, SEED, walkers, 99) != BiomeData.ROAD_TEXT:
+		problems.append("The road refusal must stay the road's own text.")
+	if not _seen.has(BiomeMarkers.BLOCKED_TEXT):
+		problems.append("A pad must be refused.")
+	if not _seen.has("Too near the water to build."):
+		problems.append("Water must be refused.")
+	if not _seen.has("A building is in the way."):
+		problems.append("A building must be refused.")
+	if not _seen.has("A boulder is in the way."):
+		problems.append("A boulder in this window must be refused.")
+	# Some seed-0 rocks sit beside the relay road, so their middle cell reads as
+	# road first. At least one authored rock must read as a boulder.
+	var rock0_hit: bool = false
+	var laid0: Dictionary = FarmBoulders.layout(0)
+	for id: Variant in laid0:
+		var rock0: Vector2i = Terrain.cell_at(laid0[id])
+		if Structures.problem(rock0, "fence", 0, none, none, rovers, none, 0, walkers, 99) == "A boulder is in the way.":
+			rock0_hit = true
+	if not rock0_hit:
+		problems.append("Seed 0's authored boulders must be in the way.")
+	var moved: Vector2 = FarmBoulders.layout(OTHER)[&"RockA"]
+	var rock1: Vector2i = Terrain.cell_at(moved)
+	if Structures.problem(rock1, "fence", 0, none, none, rovers, none, OTHER, walkers, 99) != "A boulder is in the way.":
+		problems.append("A seeded boulder must be in the way: %s at %s" % [rock1, moved])
+	var open: Vector2i = _room_cell()
+	var pieces: Dictionary = { open: StonePieces.WALL }
+	if Structures.problem(open, "fence", 0, none, pieces, rovers, none, SEED, walkers, 99) != "Stone is built here. Take it up first.":
+		problems.append("Stone on the cell must be taken up first.")
+	var stood: Dictionary = { open: { "kind": "fence", "rot": 0 } }
+	if Structures.problem(open, "path", 0, stood, none, rovers, none, SEED, walkers, 99) != "Something is built here.":
+		problems.append("A second structure must not overlap the first.")
+	var dug_fill: Dictionary = { open: 1 }
+	if Structures.problem(open, "fence", 0, none, none, rovers, dug_fill, SEED, walkers, 99) != "Fill it in first.":
+		problems.append("A dug cell must be filled first.")
+	var dug_steep: Dictionary = { open: Terrain.MAX_DIG_STEPS }
+	if Structures.problem(open, "fence", 0, none, none, rovers, dug_steep, SEED, walkers, 99) != "Too steep to build.":
+		problems.append("A deep hole must be too steep.")
+	var blocking: Array = [_pose(open)]
+	if Structures.problem(open, "fence", 0, none, none, blocking, none, SEED, walkers, 99) != "The rover is in the way. Back it up.":
+		problems.append("A rover on the cell must be asked to back up.")
+	var feet: Array = [(Vector2(open) + Vector2.ONE * 0.5) * Terrain.CELL_M]
+	if Structures.problem(open, "fence", 0, none, none, rovers, none, SEED, feet, 99) != "Someone is standing there.":
+		problems.append("A walker on the cell must be refused.")
+	if Structures.problem(open, "nope", 0, none, none, rovers, none, SEED, walkers, 99) != "There is no such structure.":
+		problems.append("An unknown kind must be refused.")
+	if Structures.problem(open, "fence", 2, none, none, rovers, none, SEED, walkers, 99) != "That way around does not fit.":
+		problems.append("A bad rotation must be refused.")
+	if not _seen.has("Keep the rover lane clear.") and not _seen.has("A boulder is in the way."):
+		problems.append("Surface clutter must be able to refuse a cell.")
+	return "\n".join(problems)
+
+
+func test_a_footprint_must_not_trap_the_rover() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	if _pocket == Structures.NO_ORIGIN:
+		return "No open cell with four open sides."
+	var none: Dictionary = {}
+	var walls: Dictionary = {}
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+		walls[_pocket + side] = StonePieces.WALL
+	var rovers: Array = [_pose(_pocket)]
+	var why: String = Structures.problem(_pocket + Vector2i.RIGHT, "fence", 0, none, walls, rovers, none, SEED, [], 99)
+	if why != "That would trap the rover.":
+		return "Closing the last side must trap the rover: %s" % why
+	var path: String = Structures.problem(_pocket + Vector2i.RIGHT, "path", 0, none, walls, rovers, none, SEED, [], 99)
+	if path == "That would trap the rover.":
+		return "A path must not count as boxing the rover in."
+	return ""
+
+
+func test_cost_and_level_gates() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	var problems: PackedStringArray = []
+	var open: Vector2i = _room_cell()
+	_level(gs, 1)
+	gs.stone = 0
+	gs.credits = 0
+	if gs.place_structure(_at(open), "fence", 0) == "" or not gs.structures.is_empty():
+		problems.append("No stone must refuse a fence.")
+	gs.stone = 100
+	gs.credits = 500
+	for kind: String in Structures.kinds():
+		var gate: int = Structures.level_of(kind)
+		if gate > 1:
+			_level(gs, gate - 1)
+			var below: String = gs.place_structure(_at(open), kind, 0)
+			if below != "Needs Building %d." % gate or not gs.structures.is_empty():
+				problems.append("%s below its level: %s" % [kind, below])
+		_level(gs, gate)
+		var built: String = gs.place_structure(_at(open), kind, 0)
+		if built != "":
+			problems.append("%s at its level: %s" % [kind, built])
+		elif str(gs.structures[open].get("kind", "")) != kind:
+			problems.append("%s did not store." % kind)
+		gs.remove_structure(_at(open))
+		if not gs.structures.is_empty():
+			problems.append("%s was not taken down." % kind)
+	if not Structures.can_afford("fence", 2, 0) or Structures.can_afford("fence", 1, 0):
+		problems.append("can_afford must follow the stone cost.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_remove_refunds_half_and_a_refused_move_stays() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 90)
+	gs.stone = 40
+	gs.credits = 80
+	var open: Vector2i = _room_cell()
+	var other: Vector2i = _room[1]
+	var problems: PackedStringArray = []
+	gs.place_structure(_at(open), "shed", 0)
+	var stone_after: int = gs.stone
+	var credits_after: int = gs.credits
+	if gs.remove_structure(_at(open)) != "" or gs.stone != stone_after + 3 or gs.credits != credits_after + 5:
+		problems.append("A shed must refund half: stone %d credits %d" % [gs.stone, gs.credits])
+	gs.place_structure(_at(open), "fence", 0)
+	var before_stone: int = gs.stone
+	var before_xp: int = gs.skill_xp("building", ME)
+	if gs.move_structure(_at(open), _at(Vector2i(-1, -1)), 0) == "" or not gs.structures.has(open) or gs.structures.has(Vector2i(-1, -1)):
+		problems.append("A move onto the plot must leave the fence.")
+	if gs.stone != before_stone or gs.skill_xp("building", ME) != before_xp:
+		problems.append("A refused move must spend nothing and pay no XP.")
+	if gs.move_structure(_at(open), _at(other), 1) != "" or gs.structures.has(open) or str(gs.structures[other].get("kind", "")) != "fence":
+		problems.append("A free move must land on the new cell.")
+	if gs.stone != before_stone:
+		problems.append("Moving must not cost stone.")
+	if gs.move_structure(_at(other), _at(other), 1) != "It is already there.":
+		problems.append("The same spot and turn must say it is already there.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_cap_stone_overlap_and_free_move() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 90)
+	gs.stone = 80
+	gs.credits = 200
+	var open: Vector2i = _room_cell()
+	var other: Vector2i = _room[1]
+	var problems: PackedStringArray = []
+	if gs.place_structure(_at(open), "fence", 0) != "":
+		gs.free()
+		return "The fence did not place."
+	if gs.place_stone(_at(open), StonePieces.PAD) != Structures.TAKEN_DOWN or gs.stone_pieces.has(open):
+		problems.append("A stone must not go on a structure.")
+	var before: int = gs.skill_xp("building", ME)
+	if gs.move_structure(_at(open), _at(other), 0) != "" or gs.skill_xp("building", ME) != before:
+		problems.append("A move must land and pay no XP.")
+	var far: int = 5000
+	var rec: Dictionary = (gs.structures[other] as Dictionary).duplicate()
+	while gs.structures.size() < Structures.MAX_STRUCTURES:
+		far += 1
+		gs.structures[Vector2i(far, far)] = rec.duplicate()
+	if gs.place_structure(_at(open), "fence", 0) != "The farm can hold no more." or gs.structures.has(open):
+		problems.append("A full farm must refuse one more.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_repair_upgrade_and_xp_once() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 90)
+	gs.stone = 80
+	gs.credits = 200
+	var open: Vector2i = _room_cell()
+	var problems: PackedStringArray = []
+	var before: int = gs.skill_xp("building", ME)
+	if gs.place_structure(_at(open), "fence", 0) != "":
+		gs.free()
+		return "The fence did not place."
+	var gained: int = gs.skill_xp("building", ME) - before
+	if gained != int(DataManager.get_record(&"skills", "build_fence", "xp_sources").get("xp", -1)):
+		problems.append("A fence must pay build_fence once: %d" % gained)
+	gs.remove_structure(_at(open))
+	gs.place_structure(_at(open), "fence", 0)
+	if gs.skill_xp("building", ME) != before + gained:
+		problems.append("Placing the same fence again must not pay again.")
+	gs.structures[open]["wear"] = 12
+	var credits: int = gs.credits
+	if gs.repair_structure(_at(open)) != "" or int(gs.structures[open]["wear"]) != 0:
+		problems.append("Repair must clear wear.")
+	if gs.credits != credits - Structures.repair_cost("fence"):
+		problems.append("Repair must spend its credits.")
+	var repaired: int = gs.skill_xp("building", ME)
+	gs.structures[open]["wear"] = 12
+	if gs.repair_structure(_at(open)) != "Already repaired today." or gs.skill_xp("building", ME) != repaired:
+		problems.append("A second repair the same day must pay nothing.")
+	gs.remove_structure(_at(open))
+	gs.place_structure(_at(open), "shed", 0)
+	var stone: int = gs.stone
+	var xp: int = gs.skill_xp("building", ME)
+	if gs.upgrade_structure(_at(open)) != "" or str(gs.structures[open]["kind"]) != "tool_barn":
+		problems.append("A shed must become a tool barn.")
+	if gs.stone != stone - 6 or gs.skill_xp("building", ME) != xp + 12:
+		problems.append("The upgrade must spend the difference and pay once: stone %d xp %d" % [gs.stone, gs.skill_xp("building", ME)])
+	xp = gs.skill_xp("building", ME)
+	if gs.upgrade_structure(_at(open)) == "" or gs.skill_xp("building", ME) != xp:
+		problems.append("A tool barn must not upgrade again.")
+	if not Structures.windbreak_near(open, { open: { "kind": "windbreak", "rot": 0 } }):
+		problems.append("windbreak_near must see a windbreak on the cell.")
+	if Structures.windbreak_near(open + Vector2i(9, 9), { open: { "kind": "windbreak", "rot": 0 } }):
+		problems.append("windbreak_near must fall off.")
+	if not Structures.stores("storage_crate") or Structures.stores("fence"):
+		problems.append("Only the storage crate carries the storage flag.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_save_round_trip_and_bad_entries() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 90)
+	gs.stone = 50
+	gs.credits = 40
+	var open: Vector2i = _room_cell()
+	gs.place_structure(_at(open), "light_post", 1)
+	gs.structures[open]["wear"] = 3
+	var problems: PackedStringArray = []
+	var data: Dictionary = gs.farm_to_dict()
+	var back: Node = _make()
+	if back.farm_from_dict(data) != "" or back.structures.get(open, {}).get("kind", "") != "light_post":
+		problems.append("The structure must come back.")
+	elif int(back.structures[open]["rot"]) != 1 or int(back.structures[open]["wear"]) != 3:
+		problems.append("Rotation and wear must come back.")
+	var told: Array[int] = [0]
+	back.structures_changed.connect(func() -> void: told[0] += 1)
+	back.farm_from_dict(data)
+	if told[0] != 1:
+		problems.append("Loading must tell that structures changed.")
+	var worn: Dictionary = gs.farm_to_dict()
+	worn["structures"][open]["wear"] = 500
+	if back.farm_from_dict(worn) != "" or int(back.structures[open]["wear"]) != Structures.MAX_WEAR:
+		problems.append("Wear above the top must clamp.")
+	for bad: Dictionary in [
+		{ "structures": [] },
+		{ "structures": { "x": { "kind": "fence", "rot": 0 } } },
+		{ "structures": { open: { "kind": "nope", "rot": 0 } } },
+		{ "structures": { open: { "kind": "fence", "rot": 4 } } },
+		{ "structures": { open: "fence" } },
+		{ "structures": { open: { "kind": "shed", "rot": 0 }, open + Vector2i(1, 1): { "kind": "fence", "rot": 0 } } },
+	]:
+		var copy: Dictionary = gs.farm_to_dict()
+		copy.merge(bad, true)
+		if gs.farm_dict_problem(copy) == "":
+			problems.append("Loaded %s" % [bad])
+	var old: Dictionary = gs.farm_to_dict()
+	old.erase("structures")
+	if gs.farm_from_dict(old) != "" or not gs.structures.is_empty():
+		problems.append("A save from before structures must load with none.")
+	gs.free()
+	back.free()
+	return "\n".join(problems)
+
+
+func test_structures_age_on_wooden_kinds() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 30)
+	gs.stone = 20
+	gs.place_structure(_at(_room_cell()), "fence", 0)
+	gs.place_structure(_at(_room[1]), "path", 0)
+	var told: Array[int] = [0]
+	gs.structures_changed.connect(func() -> void: told[0] += 1)
+	gs._age_structures()
+	var wear: int = int(gs.structures[_room_cell()]["wear"])
+	var problems: PackedStringArray = []
+	if wear != Structures.WEAR_DAY and wear != Structures.WEAR_STORM:
+		problems.append("A fence must weather: %d" % wear)
+	if int(gs.structures[_room[1]]["wear"]) != 0:
+		problems.append("A path must not weather.")
+	if told[0] != 1:
+		problems.append("Aging must tell listeners once.")
+	gs.structures.clear()
+	gs._age_structures()
+	if told[0] != 1:
+		problems.append("An empty farm must not tell listeners.")
+	gs.free()
+	return "\n".join(problems)
+
+
+func test_building_gate_and_training() -> String:
+	var problems: PackedStringArray = []
+	var saved: Dictionary = GameState.player_skill_xp.duplicate(true)
+	GameState.player_skill_xp = { ME: {} }
+	GameState.give_skill_xp("building", GameState.xp_for_level(50), ME)
+	if BuildingGate.meets(BuildingGate.HOUSE_LOFT, ME):
+		problems.append("Building 50 alone must not open the loft.")
+	if BuildingGate.meets("house_bigger_footprint", ME):
+		problems.append("Building 50 must not open a footprint that also needs Decorating 20.")
+	GameState.give_skill_xp("decorating", GameState.xp_for_level(30), ME)
+	if not BuildingGate.meets(BuildingGate.HOUSE_LOFT, ME):
+		problems.append("Building 50 and Decorating 30 must open the loft.")
+	if BuildingGate.meets(BuildingGate.HOUSE_STOREY, ME):
+		problems.append("The second storey still needs Building 70 and Decorating 40.")
+	if BuildingGate.level_text({ "building": 50, "decorating": 30 }) != "Building 50 + Decorating 30":
+		problems.append("Level text was %s" % BuildingGate.level_text({ "building": 50, "decorating": 30 }))
+	if not BuildingGate.can_build("fence", ME) or BuildingGate.can_build("lookout_tower", ME):
+		problems.append("can_build must follow the kind's Building level.")
+	GameState.player_skill_xp = saved
+	if not GameState.training_gaps("building").is_empty():
+		problems.append("Building training gaps: %s" % [GameState.training_gaps("building")])
+	var table: Array = DataManager.get_record(&"skills", "building", "skills").get("training", [])
+	var last: int = 0
+	for tier: Dictionary in table:
+		var source: String = str(tier.get("source", ""))
+		var record: Dictionary = DataManager.get_record(&"skills", source, "xp_sources")
+		if record.is_empty():
+			problems.append("Missing source %s" % source)
+		var gap: int = int(tier["min_level"]) - last
+		if last > 0 and (gap < 2 or gap > 5):
+			problems.append("Tier gap %d at level %s" % [gap, tier["min_level"]])
+		last = int(tier["min_level"])
+	for first: int in range(1, 100, 10):
+		var end: int = mini(first + 9, 99)
+		var sources: Dictionary = {}
+		for tier: Dictionary in table:
+			var at: int = int(tier["min_level"])
+			if at >= first and at <= end:
+				sources[str(tier["source"])] = true
+		if sources.size() < 2:
+			problems.append("Band %d-%d has %d sources." % [first, end, sources.size()])
+	for kind: String in Structures.kinds():
+		var gate: int = Structures.level_of(kind)
+		var lined: bool = false
+		for tier: Dictionary in table:
+			if int(tier["min_level"]) == gate and str(tier["source"]) == Structures.source_of(kind):
+				lined = true
+		if not lined:
+			problems.append("%s level %d is not on its family's tier." % [kind, gate])
+	return "\n".join(problems)
+
+
+func test_the_view_builds_every_kind_and_frees() -> String:
+	var saved: Dictionary = GameState.structures.duplicate(true)
+	GameState.structures.clear()
+	var i: int = 0
+	for kind: String in Structures.kinds():
+		GameState.structures[Vector2i(i * 4, 80)] = {
+			"kind": kind, "rot": 0, "day_built": 0, "wear": 0, "upgraded": false, "repaired_day": -1,
+		}
+		i += 1
+	var view := StructuresView.new()
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.add_child(view)
+	var problems: PackedStringArray = []
+	if view.get_child_count() != Structures.kinds().size():
+		problems.append("The view must have one child per kind, got %d." % view.get_child_count())
+	var lamp: bool = false
+	var fence_body: bool = false
+	var path_body: bool = false
+	for child: Node in view.get_children():
+		if child.get_node_or_null("Lamp") != null:
+			lamp = true
+		if child.name == "0_80":
+			fence_body = child.get_node_or_null("Body") is StaticBody3D
+		if child.name == "4_80":
+			path_body = child.get_node_or_null("Body") != null
+	if not lamp:
+		problems.append("A light post must carry a Lamp.")
+	if not fence_body:
+		problems.append("A fence must have a body.")
+	if path_body:
+		problems.append("A path must not have a body.")
+	view.set_ghost(Vector2i(70, 80), "fence", 0, true, true)
+	if view.get_node_or_null("Ghost") == null:
+		problems.append("The ghost must show.")
+	view.set_ghost(Vector2i.ZERO, "", 0, false, false)
+	if view.get_node_or_null("Ghost") != null:
+		problems.append("The ghost must go away.")
+	view.free()
+	if is_instance_valid(view):
+		problems.append("The view must free.")
+	GameState.structures.clear()
+	for origin: Variant in saved:
+		GameState.structures[origin] = saved[origin]
+	return "\n".join(problems)

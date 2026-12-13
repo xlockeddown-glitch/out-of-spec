@@ -82,6 +82,8 @@ signal blocks_changed
 signal pockets_changed
 ## The stone stock or a piece built from it changed.
 signal stone_changed
+## A farm structure was placed, moved, repaired, upgraded or taken down.
+signal structures_changed
 ## A boulder was hit or broken.
 signal boulders_changed
 ## The rover went into the tunnels or came out.
@@ -771,6 +773,8 @@ var pocket_pending: Dictionary[Vector2i, int] = {}
 var stone: int = 0
 ## The pieces built, cell of Terrain -> StonePieces kind.
 var stone_pieces: Dictionary[Vector2i, int] = {}
+## Farm structures, origin cell of Terrain -> {kind, rot, day_built, wear, upgraded, repaired_day}.
+var structures: Dictionary[Vector2i, Dictionary] = {}
 
 ## Lab credibility (Ryan, 2026-11-22): audits and overdue instruments move it;
 ## the phone shows its band. See data/economy.json "credibility".
@@ -1123,7 +1127,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
-	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces",
+	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
@@ -1327,6 +1331,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var pieces_problem: String = StonePieces.pieces_problem(data.get("stone_pieces", {}))
 	if pieces_problem != "":
 		return "'stone_pieces' %s" % pieces_problem
+	if data.has("structures"):
+		var struct_problem: String = Structures.saved_problem(data["structures"])
+		if struct_problem != "":
+			return "'structures' %s" % struct_problem
 	var hits: Dictionary = data.get("boulder_hits", {})
 	for boulder: Variant in hits:
 		if not (boulder is String or boulder is StringName) or not StringName(boulder) in BOULDERS \
@@ -1820,6 +1828,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	blocks_changed.emit()
 	pockets_changed.emit()
 	stone_changed.emit()
+	structures_changed.emit()
 	rover_place_changed.emit()
 	rovers_changed.emit()
 	routes_changed.emit()
@@ -1900,6 +1909,7 @@ func put_farm(data: Dictionary) -> void:
 		else:
 			set(field, value)
 	fresh.free()
+	Structures.clamp_records(structures)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	if not data.has("rover_owners"):
@@ -3086,8 +3096,9 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 var _built_paid: Dictionary = {}
 
 
-## Host: Building XP (place_structure) for `key`, once per key per player.
-func _pay_building(key: String, player_id: String = "") -> void:
+## Host: Building XP for `key`, once per key per player. `source_id` defaults to
+## place_structure so stone, beacons and markers keep paying that source.
+func _pay_building(key: String, player_id: String = "", source_id: String = "place_structure") -> void:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return
@@ -3095,7 +3106,7 @@ func _pay_building(key: String, player_id: String = "") -> void:
 	if paid.has(key):
 		return
 	paid[key] = 1
-	_award_xp("place_structure", who)
+	_award_xp(source_id, who)
 
 
 ## Host: the player this guest is, new or back again, or "" if already in. Each
@@ -5575,8 +5586,30 @@ func _sitter_feed() -> void:
 		post_phone(LabSitter.text("unfed_text") % [LabSitter.sitter_name(), ", ".join(unfed)])
 
 
+## Host: wooden structures weather. An empty farm, and a guest, emit nothing.
+func _age_structures() -> void:
+	if FarmCommands.guest or structures.is_empty():
+		return
+	var storm: bool = StormLook.storm_today()
+	var changed: bool = false
+	for origin: Vector2i in structures:
+		var rec: Dictionary = structures[origin]
+		var kind: String = str(rec.get("kind", ""))
+		if not Structures.weathers(kind):
+			continue
+		var add: int = Structures.WEAR_STORM if storm else Structures.WEAR_DAY
+		var wear: int = mini(int(rec.get("wear", 0)) + add, Structures.MAX_WEAR)
+		if wear == int(rec.get("wear", 0)):
+			continue
+		rec["wear"] = wear
+		changed = true
+	if changed:
+		structures_changed.emit()
+
+
 func _on_day_started(day: int) -> void:
 	_post_storm_dawn(day)
+	_age_structures()
 	_in_transit.clear()
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
@@ -12253,6 +12286,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
+	if Structures.covers_cell(at, structures):
+		return Structures.TAKEN_DOWN
 	var pocket: bool = not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
 	var problem: String = Terrain.dig_problem(at, dug, world_seed, stone_pieces, pocket)
 	if problem != "":
@@ -12297,6 +12332,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 			walkers.append(Vector2(pose[0], pose[2]))
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
+	if Structures.covers_cell(at, structures):
+		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
 	if problem != "":
 		return problem
@@ -12308,6 +12345,175 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	_pay_building("stone:%d,%d" % [at.x, at.y], player_id)
 	stone_changed.emit()
 	return ""
+
+
+## Why a structure of `kind` cannot go at `cell` (y = 0), or "". Does not spend
+## and does not ask the rovers to report (the preview runs every frame).
+func preview_structure(cell: Vector3i, kind: String, rot: int, player_id: String = "", skip: Vector2i = Structures.NO_ORIGIN) -> String:
+	if cell.y != 0:
+		return "Nothing can be built here."
+	return _structure_problem(Vector2i(cell.x, cell.z), kind, rot, player_id, skip)
+
+
+## Builds `kind` at a cell of Terrain (y = 0). Returns "" or why not. Building XP
+## is paid once per kind and cell, from that kind's family source.
+func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String = "") -> String:
+	if cell.y != 0:
+		return "Nothing can be built here."
+	var origin := Vector2i(cell.x, cell.z)
+	SaveGame.saving.emit()
+	if structures.size() >= Structures.MAX_STRUCTURES:
+		return "The farm can hold no more."
+	var why: String = _structure_problem(origin, kind, rot, player_id)
+	if why != "":
+		return why
+	var cost: Dictionary = Structures.cost_of(kind)
+	var poor: String = Structures.afford_problem(cost, stone, credits)
+	if poor != "":
+		return poor
+	var record := {
+		"kind": kind,
+		"rot": rot,
+		"day_built": GameClock.get_day_index(),
+		"wear": 0,
+		"upgraded": false,
+		"repaired_day": -1,
+	}
+	structures[origin] = record
+	_spend_structure(cost)
+	_pay_building("struct:%s:%d,%d" % [kind, origin.x, origin.y], player_id, Structures.source_of(kind))
+	structures_changed.emit()
+	return ""
+
+
+## Takes down the structure covering `cell` and refunds half its cost.
+@warning_ignore("unused_parameter")
+func remove_structure(cell: Vector3i, player_id: String = "") -> String:
+	if cell.y != 0:
+		return "Nothing is built here."
+	var origin: Vector2i = Structures.find_origin(Vector2i(cell.x, cell.z), structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	var kind: String = str(structures[origin].get("kind", ""))
+	structures.erase(origin)
+	_refund_structure(Structures.refund_of(kind))
+	structures_changed.emit()
+	return ""
+
+
+## Moves the structure covering `from_cell` onto `to_cell`. Refused as a whole:
+## a bad spot puts it back, spends nothing and pays no XP. A move that lands is free and pays no XP.
+func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: String = "") -> String:
+	if from_cell.y != 0 or to_cell.y != 0:
+		return "Nothing can be built here."
+	var origin: Vector2i = Structures.find_origin(Vector2i(from_cell.x, from_cell.z), structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	var dest := Vector2i(to_cell.x, to_cell.z)
+	var kept: Dictionary = (structures[origin] as Dictionary).duplicate()
+	if dest == origin and rot == int(kept.get("rot", 0)):
+		return "It is already there."
+	var kind: String = str(kept.get("kind", ""))
+	structures.erase(origin)
+	SaveGame.saving.emit()
+	var why: String = _structure_problem(dest, kind, rot, player_id)
+	if why != "":
+		structures[origin] = kept
+		return why
+	kept["rot"] = rot
+	structures[dest] = kept
+	structures_changed.emit()
+	return ""
+
+
+## Spends the repair cost, clears wear and pays repair XP once per structure per day.
+func repair_structure(cell: Vector3i, player_id: String = "") -> String:
+	if cell.y != 0:
+		return "Nothing is built here."
+	var origin: Vector2i = Structures.find_origin(Vector2i(cell.x, cell.z), structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	var rec: Dictionary = structures[origin]
+	var today: int = GameClock.get_day_index()
+	if int(rec.get("repaired_day", -1)) == today:
+		return "Already repaired today."
+	if int(rec.get("wear", 0)) <= 0:
+		return "It does not need repair."
+	var kind: String = str(rec.get("kind", ""))
+	var price: int = Structures.repair_cost(kind)
+	if credits < price:
+		return "Needs %d credits; carrying %d." % [price, credits]
+	add_credits(-price)
+	rec["wear"] = 0
+	rec["repaired_day"] = today
+	_award_xp("repair_structure", _player(player_id))
+	structures_changed.emit()
+	return ""
+
+
+## Upgrades in place (fence to a long fence, shed to a tool barn, small greenhouse
+## to a big one). The target's level gates it. The cost is the difference. A spot
+## the larger footprint cannot take is refused with nothing spent and no XP.
+func upgrade_structure(cell: Vector3i, player_id: String = "") -> String:
+	if cell.y != 0:
+		return "Nothing is built here."
+	var origin: Vector2i = Structures.find_origin(Vector2i(cell.x, cell.z), structures)
+	if origin == Structures.NO_ORIGIN:
+		return "Nothing is built here."
+	var rec: Dictionary = structures[origin]
+	var kind: String = str(rec.get("kind", ""))
+	var target: String = Structures.upgrade_to(kind)
+	if target == "":
+		return "That cannot be upgraded."
+	var rot: int = int(rec.get("rot", 0))
+	SaveGame.saving.emit()
+	var why: String = _structure_problem(origin, target, rot, player_id, origin)
+	if why != "":
+		return why
+	var cost: Dictionary = Structures.upgrade_cost(kind)
+	var poor: String = Structures.afford_problem(cost, stone, credits)
+	if poor != "":
+		return poor
+	_spend_structure(cost)
+	rec["kind"] = target
+	rec["wear"] = 0
+	rec["upgraded"] = true
+	_pay_building("upgrade:%s:%d,%d" % [target, origin.x, origin.y], player_id, "upgrade_structure")
+	structures_changed.emit()
+	return ""
+
+
+func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: String, skip: Vector2i = Structures.NO_ORIGIN) -> String:
+	var rovers: Array[Transform3D] = []
+	for id: String in rover_transforms:
+		if id != TUNNEL_ROVER and not rover_is_away(id):
+			rovers.append(rover_transforms[id])
+	var walkers: Array[Vector2] = []
+	if not rover_lent:
+		for pose: Array in CoopWalkers.out.values():
+			if pose.size() >= 3:
+				walkers.append(Vector2(pose[0], pose[2]))
+	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
+
+
+func _spend_structure(cost: Dictionary) -> void:
+	var need_stone: int = int(cost.get("stone", 0))
+	if need_stone > 0:
+		stone -= need_stone
+		stone_changed.emit()
+	var need_credits: int = int(cost.get("credits", 0))
+	if need_credits > 0:
+		add_credits(-need_credits)
+
+
+func _refund_structure(back: Dictionary) -> void:
+	var gained_stone: int = int(back.get("stone", 0))
+	if gained_stone > 0:
+		stone = mini(stone + gained_stone, StonePieces.MAX_STONE)
+		stone_changed.emit()
+	var gained_credits: int = int(back.get("credits", 0))
+	if gained_credits > 0:
+		add_credits(gained_credits)
 
 
 ## Levels the ground under the pads (Terrain.use_pads), in the autoload only: the
