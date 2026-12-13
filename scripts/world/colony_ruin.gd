@@ -128,7 +128,7 @@ static func build() -> WalkArea:
 	]
 	area.caches = [
 		{ "id": "c_lab", "cell": Vector2i(16, 1), "reward": { "credits": 30, "items": { OLD_STANDARDS[0]: 1, OLD_STANDARDS[1]: 1 } } },
-		{ "id": "c_store", "cell": Vector2i(19, 9), "reward": { "items": { DECOR_ITEMS[0]: 1, DECOR_ITEMS[1]: 1, RECIPE_CARD: 1 } } },
+		{ "id": "c_store", "cell": Vector2i(19, 9), "reward": { "items": { RECIPE_CARD: 1 }, "decor": [DECOR_ITEMS[0], DECOR_ITEMS[1]] } },
 	]
 	area.stairs = [{ "id": "up", "cell": Vector2i(23, 1), "to_area": UPPER_ID, "to_cell": Vector2i(2, 2) }]
 	area.log_set = ID
@@ -184,8 +184,8 @@ static func build_upper() -> WalkArea:
 		{ "id": "command_last", "cell": Vector2i(15, 1) },
 	]
 	area.caches = [
-		{ "id": "c_command", "cell": Vector2i(18, 2), "reward": { "credits": 50, "items": { OLD_STANDARDS[2]: 1, DECOR_ITEMS[3]: 1 } } },
-		{ "id": "c_greenhouse", "cell": Vector2i(8, 1), "reward": { "items": { DECOR_ITEMS[2]: 1 } } },
+		{ "id": "c_command", "cell": Vector2i(18, 2), "reward": { "credits": 50, "items": { OLD_STANDARDS[2]: 1 }, "decor": [DECOR_ITEMS[3]] } },
+		{ "id": "c_greenhouse", "cell": Vector2i(8, 1), "reward": { "decor": [DECOR_ITEMS[2]] } },
 	]
 	area.stairs = [{ "id": "down", "cell": Vector2i(2, 1), "to_area": ID, "to_cell": Vector2i(23, 2) }]
 	area.log_set = ID

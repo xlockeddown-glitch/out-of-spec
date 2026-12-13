@@ -110,6 +110,8 @@ static func craft(farm: Node, recipe_id: String, player_id: String) -> String:
 		farm.stone_changed.emit()
 	if recipe.inputs.has("optical_silk_spools"):
 		farm.silk_changed.emit(farm.optical_silk_spools)
+	if recipe.output_store == "decor_found":
+		farm.house_changed.emit()
 	farm.workshop_changed.emit()
 	return ""
 

@@ -700,8 +700,8 @@
       "surface": "wall",
       "slots": 2,
       "min_decorating_level": 10,
-      "source": "fish",
-      "price": 0,
+      "source": "shop",
+      "price": 80,
       "theme": "crystal",
       "tier": 0
     },
@@ -716,10 +716,10 @@
       "surface": "wall",
       "slots": 1,
       "min_decorating_level": 20,
-      "source": "fish",
+      "source": "craft",
       "price": 0,
       "theme": "stone",
-      "tier": 0
+      "tier": 1
     },
     {
       "id": "decor_dish_stand",
@@ -732,8 +732,8 @@
       "surface": "floor",
       "slots": 1,
       "min_decorating_level": 10,
-      "source": "dish",
-      "price": 0,
+      "source": "shop",
+      "price": 65,
       "theme": "home",
       "tier": 0
     },
@@ -748,10 +748,10 @@
       "surface": "floor",
       "slots": 2,
       "min_decorating_level": 30,
-      "source": "dish",
+      "source": "craft",
       "price": 0,
       "theme": "home",
-      "tier": 0
+      "tier": 2
     },
     {
       "id": "decor_pet_bed",
@@ -764,7 +764,7 @@
       "surface": "floor",
       "slots": 2,
       "min_decorating_level": 5,
-      "source": "pet",
+      "source": "shop",
       "price": 60,
       "theme": "home",
       "tier": 0
@@ -780,10 +780,10 @@
       "surface": "floor",
       "slots": 3,
       "min_decorating_level": 35,
-      "source": "pet",
-      "price": 160,
+      "source": "craft",
+      "price": 0,
       "theme": "silk",
-      "tier": 0
+      "tier": 2
     },
     {
       "id": "decor_plant_cactus",

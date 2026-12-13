@@ -333,7 +333,7 @@ func test_caches_are_looted_once_with_their_items() -> String:
 			return "A cache is looted once."
 		if farm.loot_walk_cache(LOWER, "c_store") != "" or farm.colony_item_count(ColonyRuin.RECIPE_CARD) != 1:
 			return "The storeroom holds the recipe card."
-		if farm.loot_walk_cache(UPPER, "c_command") != "" or farm.colony_item_count(ColonyRuin.DECOR_ITEMS[3]) != 1:
+		if farm.loot_walk_cache(UPPER, "c_command") != "" or farm.decor_stock(ColonyRuin.DECOR_ITEMS[3]) != 1 or farm.colony_item_count(ColonyRuin.DECOR_ITEMS[3]) != 0:
 			return "The command cache holds the plaque."
 		for item_id: String in ColonyRuin.DECOR_ITEMS + ColonyRuin.OLD_STANDARDS + [ColonyRuin.RECIPE_CARD]:
 			if DataManager.get_value(&"items", "%s/display_name" % item_id, "") == "":

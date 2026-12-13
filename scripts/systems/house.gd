@@ -59,7 +59,7 @@ static func rooms(tier: int) -> Dictionary:
 
 ## How many decor slots a Decorating level allows in the whole house.
 static func slot_cap(decorating_level: int) -> int:
-	return BASE_SLOTS + maxi(0, decorating_level - 1) / LEVELS_PER_SLOT
+	return BASE_SLOTS + maxi(0, decorating_level) / LEVELS_PER_SLOT
 
 
 ## Slots the placed pieces of `state` already use.
@@ -81,8 +81,8 @@ static func footprint(piece_id: String, rot: int) -> Vector2i:
 
 ## Why a piece cannot go at `cell` (turned `rot`) on `floor_idx` of `state`, or "".
 ## `state` may carry the checker's view: "stock" ({ piece id: count }), "level"
-## (the placing player's Decorating level), "bypass" (piece ids with no stock
-## check: a fish or a dish supplies them) and "ignore" (a placed index to skip,
+## (the placing player's Decorating level), "bypass" (pieces already owned
+## when moving) and "ignore" (a placed index to skip,
 ## for a move). Without "stock"/"level" those two checks are skipped.
 static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionary, floor_idx: int = 0) -> String:
 	var row: Dictionary = piece(piece_id)
@@ -124,8 +124,10 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 		for i: int in placed.size():
 			if i != ignore and placed[i] is Dictionary:
 				used += int(piece(str((placed[i] as Dictionary).get("piece", ""))).get("slots", 0))
-		if used + int(row.get("slots", 1)) > slot_cap(level):
-			return "The house is full: %d of %d decor slots used." % [used, slot_cap(level)]
+		var needed: int = int(row.get("slots", 1))
+		var available: int = maxi(0, slot_cap(level) - used)
+		if needed > available:
+			return "Needs %d decor slots. %d available." % [needed, available]
 	if state.has("stock") and not piece_id in (state.get("bypass", []) as Array):
 		if int((state.get("stock", {}) as Dictionary).get(piece_id, 0)) <= 0:
 			return "You have no %s in stock." % str(row.get("name", piece_id))
@@ -137,9 +139,10 @@ static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'house_state' is not a dictionary."
 	var state: Dictionary = raw
-	var tier: int = int(state.get("tier", -1)) if (state.get("tier") is int or state.get("tier") is float) else -1
-	if tier < 0 or tier >= TIER_PRICES.size():
+	var raw_tier: Variant = state.get("tier")
+	if not WalkAreaState.is_count(raw_tier) or raw_tier >= TIER_PRICES.size():
 		return "'house_state' has a bad tier."
+	var tier: int = int(raw_tier)
 	if not state.get("pieces") is Array or (state.get("pieces") as Array).size() > MAX_PIECES:
 		return "'house_state' has a bad pieces list."
 	var check: Dictionary = { "tier": tier, "pieces": [], "level": 99, "bypass": piece_ids() }
@@ -147,20 +150,68 @@ static func saved_problem(raw: Variant) -> String:
 		if not entry is Dictionary:
 			return "'house_state' has a bad piece."
 		var e: Dictionary = entry
-		if piece(str(e.get("piece", ""))).is_empty() or not e.get("cell") is Vector2i \
+		if not e.get("piece") is String or piece(e["piece"]).is_empty() or not e.get("cell") is Vector2i \
 				or not e.get("rot") is int or not e.get("floor") is int or not e.get("by") is String \
 				or not e.get("extra") is Dictionary:
 			return "'house_state' has a bad piece."
+		if not _display_payload_valid(str(piece(e["piece"])["kind"]), e["extra"]):
+			return "'house_state' has bad display metadata."
 		var why: String = problem(str(e["piece"]), e["cell"], int(e["rot"]), check, int(e["floor"]))
 		if why != "":
 			return "'house_state' %s" % why
 		(check["pieces"] as Array).append(e)
-	if not state.get("xp", {}) is Dictionary:
+	if not _ledger_valid(state.get("xp", {})):
 		return "'house_state' has a bad xp ledger."
 	return ""
 
 
-## A saved house state in live shape (whole floats back to ints, cells kept).
+static func training() -> Array:
+	return DataManager.get_record(&"skills", &"decorating", "skills").get("training", [])
+
+
+static func _ledger_valid(raw: Variant) -> bool:
+	if not raw is Dictionary:
+		return false
+	var sources: Dictionary = {}
+	for row: Dictionary in training():
+		sources[row["source"]] = true
+	for player: Variant in raw:
+		var ledger: Variant = raw[player]
+		if not player is String or player.is_empty() or not ledger is Dictionary:
+			return false
+		if not ledger.get("day") is int or ledger["day"] < 1 or not ledger.get("paid") is Array:
+			return false
+		var seen: Dictionary = {}
+		for source: Variant in ledger["paid"]:
+			if not source is String or not sources.has(source) or seen.has(source):
+				return false
+			seen[source] = true
+	return true
+
+
+static func _display_payload_valid(kind: String, extra: Dictionary) -> bool:
+	match kind:
+		"trophy":
+			return extra.size() == 5 and extra.get("fish_id") is String and _fish_id_valid(extra["fish_id"]) \
+				and extra.get("species") is String and not Fishing.species(extra["species"]).is_empty() \
+				and _positive_measurement(extra.get("length_cm")) and _positive_measurement(extra.get("weight_kg")) \
+				and extra.get("stars") is int and extra["stars"] >= 1 and extra["stars"] <= Fishing.MAX_STARS
+		"dish":
+			return extra.size() == 1 and extra.get("dish") is String and not Cooking.recipe(extra["dish"]).is_empty()
+		_:
+			return extra.is_empty()
+
+
+static func _fish_id_valid(id: String) -> bool:
+	var number: String = id.substr(1)
+	return id.begins_with("f") and number.is_valid_int() and int(number) > 0 and id == "f%d" % int(number)
+
+
+static func _positive_measurement(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value > 0
+
+
+## A checked saved house state in live shape, with its own copies of the records.
 static func clean(raw: Variant) -> Dictionary:
 	var out: Dictionary = default_state()
 	if not raw is Dictionary:

@@ -576,6 +576,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	var decor_reward: String = str(rewards.get(DECOR_REWARD, ""))
 	if decor_reward != "" and not House.piece(decor_reward).is_empty():
 		farm.decor_found[decor_reward] = int(farm.decor_found.get(decor_reward, 0)) + 1
+		farm.house_changed.emit()
 	# By quest id, so no player can hold one quest's points twice: not here, and
 	# not with the points they brought from another farm (GameState.let_in_guest).
 	if int(rewards.get("quest_points", 0)) > 0:

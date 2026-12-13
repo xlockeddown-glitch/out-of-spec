@@ -85,7 +85,7 @@ signal pockets_changed
 signal stone_changed
 ## A farm structure was placed, moved, repaired, upgraded or taken down.
 signal structures_changed
-## Slice 331: the house tier or a placed decor piece changed.
+## Slice 331: the house tier, placed decor or shared decor stock changed.
 signal house_changed
 ## A boulder was hit or broken.
 signal boulders_changed
@@ -1978,6 +1978,12 @@ func put_farm(data: Dictionary) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	# Older ruins and crawlspaces awarded these pieces as walk collectibles.
+	for piece_id: String in ColonyRuin.DECOR_ITEMS + ["decor_crate_lamp", "decor_old_plaque", "decor_silk_throw"]:
+		var count: int = int(walk_collectibles.get(piece_id, 0))
+		if count > 0:
+			decor_found[piece_id] = decor_stock(piece_id) + count
+		walk_collectibles.erase(piece_id)
 	fresh.free()
 	Structures.clamp_records(structures)
 	for rid: Variant in rover_battery.keys():
@@ -9771,9 +9777,12 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 			learn_recipe(player_id, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
-	for decor_id: Variant in reward.get("decor", []):
-		decor_found[str(decor_id)] = int(decor_found.get(str(decor_id), 0)) + 1
-		post_phone("FOUND: %s, for the colony." % WalkPuzzles.decor_name(str(decor_id)))
+	var decor: Array = reward.get("decor", [])
+	for decor_id: String in decor:
+		decor_found[decor_id] = decor_stock(decor_id) + 1
+		post_phone("FOUND: %s, for the colony." % WalkPuzzles.decor_name(decor_id))
+	if not decor.is_empty():
+		house_changed.emit()
 	if str(reward.get("find", "")) != "":
 		_rare_find_hook(str(reward["find"]), player_id)
 
@@ -12513,8 +12522,8 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 
 ## The house state with the checker's view House.problem() needs for `player_id`.
 func _house_check(player_id: String, bypass: Array = [], ignore: int = -1) -> Dictionary:
-	var check: Dictionary = house_state.duplicate(true)
-	check["stock"] = decor_found.duplicate()
+	var check: Dictionary = house_state.duplicate()
+	check["stock"] = decor_found
 	check["level"] = skill_level("decorating", player_id)
 	check["bypass"] = bypass
 	check["ignore"] = ignore
@@ -12551,15 +12560,14 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 		return "Mount a fish or display a dish for that piece."
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
-	var why: String = House.problem(piece_id, grid, rot, _house_check(player_id), floor_idx)
+	var check: Dictionary = _house_check(player_id)
+	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
 	if why != "":
 		return why
-	decor_found[piece_id] = decor_stock(piece_id) - 1
-	if decor_found[piece_id] <= 0:
-		decor_found.erase(piece_id)
+	_take_decor_stock(piece_id)
 	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, player_id)
+	_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
 	return ""
 
@@ -12584,7 +12592,8 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 	return ""
 
 
-## Host: takes the piece at `cell` (x, y, floor) back into stock (a trophy's fish and a dish stay shown in its extra, so only the mount returns). "" or why not.
+## Host: takes the piece at `cell` (x, y, floor) back into stock.
+## A mount returns empty. Displayed dishes were never taken out of inventory.
 func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host removes decor."
@@ -12594,9 +12603,7 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
 	(house_state["pieces"] as Array).remove_at(index)
 	var piece_id: String = str(entry["piece"])
-	# A trophy mount and a dish stand were never stocked, so they do not come back.
-	if str(House.piece(piece_id).get("source", "")) != "fish" and str(House.piece(piece_id).get("source", "")) != "dish":
-		decor_found[piece_id] = decor_stock(piece_id) + 1
+	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
 	return ""
 
@@ -12616,10 +12623,12 @@ func _house_index_at(cell: Vector2i, floor_idx: int) -> int:
 
 
 ## Host: mounts a fish the player holds as a trophy at `cell` (x, y, floor). The fish leaves the bag (Fishing.take_fish); its species, length, weight and stars stay on the trophy. "" or why not.
-func mount_trophy(fish_id: String, cell: Vector3i, rot: int, player_id: String = "") -> String:
+func mount_trophy(fish_id: String, piece_id: String, cell: Vector3i, rot: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host mounts trophies."
 	var who: String = _player(player_id)
+	if House.piece(piece_id).get("kind") != "trophy":
+		return "Choose a fish mount."
 	var held: Dictionary = {}
 	for row: Dictionary in Fishing.fish_items(self, who):
 		if str(row.get("id", "")) == fish_id:
@@ -12628,40 +12637,56 @@ func mount_trophy(fish_id: String, cell: Vector3i, rot: int, player_id: String =
 		return "You hold no such fish."
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
-	var why: String = House.problem("decor_trophy_mount", grid, rot, _house_check(who, ["decor_trophy_mount"]), floor_idx)
+	var check: Dictionary = _house_check(who)
+	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
 	if why != "":
 		return why
 	var taken: Dictionary = Fishing.take_fish(self, who, fish_id)
 	if taken.is_empty():
 		return "You hold no such fish."
-	var entry: Dictionary = { "piece": "decor_trophy_mount", "cell": grid, "rot": rot, "floor": floor_idx, "by": who,
+	_take_decor_stock(piece_id)
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": who,
 		"extra": { "fish_id": fish_id, "species": str(taken["species"]), "length_cm": float(taken["length_cm"]), "weight_kg": float(taken["weight_kg"]), "stars": int(taken["stars"]) } }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, who)
+	_award_house_xp(entry, who, int(check["level"]))
 	house_changed.emit()
 	return ""
 
 
 ## Host: displays a dish the player holds (the display_dish hook) on a dish stand at `cell` (x, y, floor). "" or why not.
-func display_dish_at(dish_id: String, cell: Vector3i, rot: int, player_id: String = "") -> String:
+func display_dish_at(dish_id: String, piece_id: String, cell: Vector3i, rot: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host displays dishes."
 	var who: String = _player(player_id)
-	if not display_dish(dish_id, who):
+	if House.piece(piece_id).get("kind") != "dish":
+		return "Choose a dish stand."
+	if int((dishes_held.get(who, {}) as Dictionary).get(dish_id, 0)) <= 0:
 		return "You hold no %s." % Cooking.dish_name(dish_id)
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
-	var why: String = House.problem("decor_dish_stand", grid, rot, _house_check(who, ["decor_dish_stand"]), floor_idx)
+	var check: Dictionary = _house_check(who)
+	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
 	if why != "":
 		return why
-	var entry: Dictionary = { "piece": "decor_dish_stand", "cell": grid, "rot": rot, "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
+	_take_decor_stock(piece_id)
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
 	(house_state["pieces"] as Array).append(entry)
-	_award_house_xp(entry, who)
+	_award_house_xp(entry, who, int(check["level"]))
+	display_dish(dish_id, who)
 	house_changed.emit()
 	return ""
 
 
-## True once the house has its (one) pet bed: pets swap at home (set_active_pet) and sleep there.
+## Takes a piece from stock after successful placement validation.
+func _take_decor_stock(piece_id: String) -> void:
+	var left: int = decor_stock(piece_id) - 1
+	if left > 0:
+		decor_found[piece_id] = left
+	else:
+		decor_found.erase(piece_id)
+
+
+## True when the HOUSE panel can offer its pet swap action.
 func pet_bed_placed() -> bool:
 	for entry: Variant in house_state.get("pieces", []):
 		if entry is Dictionary and str(House.piece(str((entry as Dictionary).get("piece", ""))).get("kind", "")) == "pet_bed":
@@ -12669,7 +12694,7 @@ func pet_bed_placed() -> bool:
 	return false
 
 
-## Host: buys the next house tier. Needs the earlier tier, BuildingGate.meets for its
+## Host: buys the next house tier. Needs the earlier tier, both skills for its
 ## unlock (the refusal names BuildingGate.level_text) and its credit price. "" or why not.
 func upgrade_house(tier: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -12679,7 +12704,7 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 	if tier > int(house_state.get("tier", 0)) + 1 or tier >= House.TIER_PRICES.size():
 		return "Build the earlier tier first."
 	var unlock: String = House.TIER_UNLOCKS[tier]
-	if not BuildingGate.meets(unlock, _player(player_id)):
+	if not has_skill_unlock(unlock, _player(player_id)):
 		var requires: Dictionary = DataManager.get_record(SKILLS_TABLE, StringName(unlock), "unlocks").get("requires", {})
 		return "Needs %s." % BuildingGate.level_text(requires)
 	var price: int = House.TIER_PRICES[tier]
@@ -12693,7 +12718,7 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 
 ## Decorating XP for a placement: each eligible source pays once per player per day
 ## (house_state["xp"]), so moving, removing and re-placing the same day pay nothing.
-func _award_house_xp(entry: Dictionary, player_id: String) -> void:
+func _award_house_xp(entry: Dictionary, player_id: String, level: int) -> void:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return
@@ -12740,7 +12765,7 @@ func _award_house_xp(entry: Dictionary, player_id: String) -> void:
 		"craft":
 			var craft_tier: int = clampi(int(row.get("tier", 0)), 1, 3)
 			sources.append("decor_place_crafted_%d" % craft_tier)
-	if House.footprint(str(entry["piece"]), int(entry.get("rot", 0))).x * House.footprint(str(entry["piece"]), int(entry.get("rot", 0))).y >= 4 or int(row.get("slots", 0)) >= 3:
+	if int(row.get("slots", 0)) >= 3:
 		sources.append("decor_place_large")
 	if int(row.get("min_decorating_level", 1)) >= 80:
 		sources.append("decor_masterpiece")
@@ -12768,7 +12793,7 @@ func _award_house_xp(entry: Dictionary, player_id: String) -> void:
 		sources.append("decor_three_themes")
 	if floors_seen.size() >= House.rooms(int(house_state.get("tier", 0))).size():
 		sources.append("decor_all_floors")
-	if House.slots_used(house_state) >= House.slot_cap(skill_level("decorating", who)):
+	if House.slots_used(house_state) >= House.slot_cap(level):
 		sources.append("decor_fill_room")
 	var ledger: Dictionary = (house_state.get("xp", {}) as Dictionary).get_or_add(who, {})
 	if int(ledger.get("day", -1)) != GameClock.get_day_index():
@@ -12776,11 +12801,15 @@ func _award_house_xp(entry: Dictionary, player_id: String) -> void:
 		ledger["day"] = GameClock.get_day_index()
 		ledger["paid"] = []
 	var paid: Array = ledger.get("paid", [])
-	for source: String in sources:
-		if not source in paid:
-			paid.append(source)
-			_award_xp(source, who)
+	var awards: Array[String] = []
+	for training: Dictionary in House.training():
+		var source: String = training["source"]
+		if int(training["min_level"]) <= level and source in sources and not source in paid:
+			awards.append(source)
+	paid.append_array(awards)
 	ledger["paid"] = paid
+	for source: String in awards:
+		_award_xp(source, who)
 
 
 ## Spends the repair cost, clears wear and pays repair XP once per structure per day.
