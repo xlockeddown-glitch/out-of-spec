@@ -113,7 +113,7 @@ func test_skills_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() -> String:
 	for child: Node in view._rows.get_children():
 		if child is PanelContainer and (child as PanelContainer).theme_type_variation == ScopeTheme.CARD:
 			cards += 1
-	var row_buttons: Array[String] = _button_texts(view._rows)
+	var row_buttons: Array[String] = _button_texts(view._spend_row)
 	if view.theme != ScopeTheme.theme():
 		problem = "SkillsUI must carry ScopeTheme."
 	elif shell == null or header == null or glass == null:

@@ -272,7 +272,8 @@ func test_a_quest_is_offered_only_when_its_gates_hold() -> String:
 		_quest("lab", wait, {}, { "lab_level": 2 }),
 		_quest("band", wait, {}, { "band": "Trusted" }),
 		_quest("skill", wait, {}, { "skill": { "id": "calibration", "level": 2 } }),
-		_quest("total", wait, {}, { "total_level": 9 }),
+		# The gate scales with the skill count (set for 7 skills): 8 is skills*8/7, rounded up, over; Calibration 2 and Agronomy 5 open it below.
+		_quest("total", wait, {}, { "total_level": 8 }),
 		_quest("points", wait, {}, { "quest_points": 1 }),
 		_quest("both", wait, {}, { "lab_level": 2, "quest_done": ["first", "never"] }),
 		_quest("unknown", wait, {}, { "moon_phase": 3 }),
@@ -318,7 +319,9 @@ func _check_gates(gs: GameStateScript) -> String:
 		return "The skill gate reads the best player present: %s" % [_offered(gs)]
 	if QuestEngine.total_level(gs, GUEST) != gs.skill_ids().size() + 1:
 		return "Total level is the levels added up."
-	gs.give_skill_xp("agronomy", gs.xp_for_level(3), GUEST)
+	if gs.quest_state.has("total"):
+		return "31 skills at level 1 must not open a total level gate early."
+	gs.give_skill_xp("agronomy", gs.xp_for_level(5), GUEST)
 	gs.update_quests(both)
 	if not gs.quest_state.has("total") or gs.quest_state.has("points"):
 		return "The total level gate: %s" % [_offered(gs)]

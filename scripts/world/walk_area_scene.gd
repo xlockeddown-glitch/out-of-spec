@@ -11,8 +11,6 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = 2.6
 const TOAST_SECONDS: float = 3.0
-## Seconds of running that earn one point of Stamina XP [PLACEHOLDER].
-const STAMINA_XP_EVERY_S: float = 10.0
 ## Vent visit rewards and map unlock [PLACEHOLDER].
 const EXPLORE_CELLS: int = 20
 const EXPLORE_XP: int = 1
@@ -57,7 +55,6 @@ var _bar: StaminaBar
 var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
-var _run_s: float = 0.0
 var _refresh_s: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
@@ -107,7 +104,6 @@ func _process(delta: float) -> void:
 		_refresh_s = 0.0
 		refresh()
 	tick_hazards(delta)
-	_tick_stamina_xp(delta)
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
@@ -237,10 +233,10 @@ func _reveal_map(pickup: bool = true) -> void:
 		_toast("Vent map revealed.")
 
 
-## TODO(319) These skills may not be registered yet.
+## Slice 319's skill XP; the host gives it, so a guest's call is ignored there.
 func _skill_xp(skill_id: String, amount: int) -> void:
-	if area.id == VentMaze.ID and GameState.skill_ids().has(skill_id):
-		GameState.give_skill_xp(skill_id, amount, GameState.local_player_id)
+	if area.id == VentMaze.ID:
+		GameState.add_skill_xp(GameState.local_player_id, skill_id, amount, "vent maze")
 
 
 func _dist(at: Vector3) -> float:
@@ -305,22 +301,9 @@ func leave() -> void:
 		SceneSwitcher.go_to(path)
 
 
-# --- Stamina XP ---------------------------------------------------------------------
-
-func _tick_stamina_xp(delta: float) -> void:
-	if walker.speed_mult > 1.0 and walker.model.speed_mps > 0.1:
-		_run_s += delta
-		if _run_s >= STAMINA_XP_EVERY_S:
-			_stamina_xp(_run_s)
-			_run_s = 0.0
-
-
-## TODO(319): Stamina XP hook. Slice 319 adds the "stamina" skill; until it exists in
-## data/skills.json this does nothing. One XP point per STAMINA_XP_EVERY_S of running [PLACEHOLDER].
-func _stamina_xp(seconds: float) -> void:
-	if not GameState.skill_ids().has("stamina"):
-		return
-	GameState.give_skill_xp("stamina", maxi(1, roundi(seconds / STAMINA_XP_EVERY_S)), GameState.local_player_id)
+# Stamina XP: the host counts every walker's steps here as on the farm
+# (CoopWalkers.area_moved / area_walked -> GameState.add_walk_distance), so a
+# guest never gives itself XP.
 
 
 # --- Co-op ------------------------------------------------------------------------
@@ -518,8 +501,8 @@ func _build_hud() -> void:
 	if area.id == VentMaze.ID:
 		vent_map = VentMap.new(area)
 		ui.add_child(vent_map)
-		## TODO(319) Navigation reveals the map on arrival.
-		if GameState.skill_ids().has("navigation") and GameState.skill_level("navigation") >= MAP_LEVEL:
+		## Navigation level MAP_LEVEL reveals the map on arrival.
+		if GameState.skill_level("navigation") >= MAP_LEVEL:
 			_reveal_map(false)
 
 

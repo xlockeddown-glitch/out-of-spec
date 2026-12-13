@@ -1450,7 +1450,8 @@ func _on_rover_entered_bay() -> void:
 		_bram_line = "That's %d crystal ore. Treads coming right up, hit trade." % cost
 	else:
 		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
-	if not GameState.harvest_bin.is_empty():
+	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
+	if lin_greeted:
 		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. Press %s to sell." % [
 			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), Controls.prompt(&"sell_lin")])
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
@@ -1458,6 +1459,12 @@ func _on_rover_entered_bay() -> void:
 	if GameState.wheels_due():
 		_hud.push_log("BRAM: wheel nuts are due a re-torque. Press " + Controls.prompt(&"wheel_service") + ".")
 	_refresh_bram()
+	# Once a day each (GameState.talked_today, synced): no message when it would give nothing.
+	# talk_to_npc has its own wait flag, so a trade pressed meanwhile is not held up.
+	if not GameState.talked_today("bram", GameState.local_player_id):
+		await FarmCommands.request(&"talk_to_npc", ["bram"])
+	if lin_greeted and not GameState.talked_today("lin", GameState.local_player_id):
+		await FarmCommands.request(&"talk_to_npc", ["lin"])
 
 
 ## The number key's tag on one of Bram's buttons: "  [3]" on the keyboard, nothing

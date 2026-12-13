@@ -1091,7 +1091,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
-	"skill_effect_floor", "skill_curve", "action_counts", "lab_xp", "lab_areas_paid", "dug_paid",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas"]
@@ -1487,6 +1487,19 @@ func farm_dict_problem(data: Dictionary) -> String:
 			var share: Variant = floors[owner_id][skill]
 			if not skill is String or not share is float or share < 0.0 or share > 1.0:
 				return "'skill_effect_floor' has a share that is not from 0 to 1."
+	var talks: Dictionary = data.get("_talked_on", {})
+	for player: Variant in talks:
+		if not player is String or not QuestEngine._text_to_counts(talks[player]):
+			return "Invalid NPC talk history."
+	var built: Dictionary = data.get("_built_paid", {})
+	for player: Variant in built:
+		if not player is String or not QuestEngine._text_to_counts(built[player]):
+			return "Invalid Building XP history."
+	for field: String in ["_drive_m_left", "_walk_m_left"]:
+		var distances: Dictionary = data.get(field, {})
+		for player: Variant in distances:
+			if not player is String or not distances[player] is float or not is_finite(distances[player]) or distances[player] < 0.0:
+				return "Invalid distance in %s." % field
 	var counts: Dictionary = data.get("action_counts", {})
 	for player: Variant in counts:
 		if not player is String or typeof(counts[player]) != TYPE_DICTIONARY:
@@ -2764,13 +2777,25 @@ func skill_level(skill_id: String, player_id: String = "") -> int:
 ## What is left of a base amount at the player's level: 1.0 at level 1, less
 ## the level's share of the effect's `full` cut, never under `floor`
 ## (data/skills.json). A converted save's floor share counts if it is larger.
+## An effect with a `legacy_skill` (the skill that had it before) uses the
+## larger share of the two skills, each with its floor.
 func skill_factor(effect_id: String, player_id: String = "") -> float:
 	var effect: Dictionary = DataManager.get_record(SKILLS_TABLE, effect_id, "effects")
 	if effect.is_empty():
 		return 1.0
-	var skill: String = str(effect["skill"])
-	var share: float = maxf(effect_share(skill_level(skill, player_id)), effect_floor(skill, player_id))
+	var share: float = 0.0
+	for skill: String in _effect_skills(effect):
+		share = maxf(share, maxf(effect_share(skill_level(skill, player_id)), effect_floor(skill, player_id)))
 	return maxf(float(effect.get("floor", 0.0)), 1.0 - float(effect["full"]) * share)
+
+
+## The skill that owns an effect, then its legacy_skill if it has one.
+func _effect_skills(effect: Dictionary) -> Array[String]:
+	var out: Array[String] = [str(effect["skill"])]
+	var legacy: String = str(effect.get("legacy_skill", ""))
+	if legacy != "" and not legacy in out:
+		out.append(legacy)
+	return out
 
 
 ## The smallest skill_factor() of any player the farm knows, for what belongs to
@@ -2819,7 +2844,45 @@ func effect_floor(skill_id: String, player_id: String = "") -> float:
 
 func has_skill_unlock(unlock_id: String, player_id: String = "") -> bool:
 	var unlock: Dictionary = DataManager.get_record(SKILLS_TABLE, unlock_id, "unlocks")
-	return not unlock.is_empty() and skill_level(str(unlock["skill"]), player_id) >= int(unlock["level"])
+	if unlock.is_empty():
+		return false
+	# An unlock may name several skills (requires: { "building": 50, "decorating": 30 }): all must hold.
+	if unlock.has("requires"):
+		return unlock["requires"] is Dictionary and skills_meet(unlock["requires"], player_id)
+	if not unlock.has("skill"):
+		return false
+	return skill_level(str(unlock["skill"]), player_id) >= int(unlock["level"])
+
+
+## True when the player has every skill of `requires` ({ skill id: level }) at
+## its level. An unknown skill never holds. Empty holds.
+func skills_meet(requires: Dictionary, player_id: String = "") -> bool:
+	for skill: Variant in requires:
+		if not str(skill) in skill_ids() or skill_level(str(skill), player_id) < int(requires[skill]):
+			return false
+	return true
+
+
+## The ten-level bands (1-10, 11-20, ... 91-99) of a skill's training table
+## (data/skills.json) that fewer than two different sources cover: Ryan's rule
+## is a new activity every 2 to 5 levels and never ten levels of the same thing.
+## A band counts the sources whose tier has begun (min_level) by its last level.
+func training_gaps(skill_id: String) -> Array[String]:
+	return training_gaps_in(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("training", []))
+
+
+## training_gaps() for any table of { min_level, xp, source } rows.
+func training_gaps_in(table: Array) -> Array[String]:
+	var gaps: Array[String] = []
+	for first: int in range(1, max_skill_level(), 10):
+		var last: int = mini(first + 9, max_skill_level())
+		var seen: Dictionary = {}
+		for tier: Dictionary in table:
+			if int(tier.get("min_level", 1)) <= last:
+				seen[str(tier.get("source", ""))] = true
+		if seen.size() < 2:
+			gaps.append("%d-%d" % [first, last])
+	return gaps
 
 
 ## Line for the skills view: "Calibration  level 2  (60 XP, 150 for level 3)".
@@ -2837,18 +2900,134 @@ func skill_text(skill_id: String, player_id: String = "") -> String:
 func skill_effects_text(skill_id: String, player_id: String = "") -> String:
 	var parts: PackedStringArray = []
 	for effect: Dictionary in DataManager.get_records(SKILLS_TABLE, "effects"):
-		if effect["skill"] == skill_id:
+		if skill_id in _effect_skills(effect):
 			parts.append("%s %s %% of base" % [effect["display_name"],
 				SP811.number(skill_factor(str(effect["id"]), player_id) * 100.0, 1)])
 	for unlock: Dictionary in DataManager.get_records(SKILLS_TABLE, "unlocks"):
-		if unlock["skill"] == skill_id:
-			parts.append(str(unlock["display_name"]) if has_skill_unlock(str(unlock["id"]), player_id)
-				else "Level %s: %s" % [SP811.integer(int(unlock["level"])), unlock["display_name"]])
+		# An unlock with requires shows under each skill it names, at that skill's level.
+		var needs: Dictionary = unlock.get("requires", {}) if unlock.get("requires") is Dictionary else {}
+		if needs.is_empty() and unlock.has("skill"):
+			needs = { str(unlock["skill"]): int(unlock.get("level", 1)) }
+		if not needs.has(skill_id):
+			continue
+		parts.append(str(unlock.get("display_name", unlock.get("id", ""))) if has_skill_unlock(str(unlock.get("id", "")), player_id)
+			else "Level %s: %s" % [SP811.integer(int(needs[skill_id])), unlock.get("display_name", unlock.get("id", ""))])
 	return "; ".join(parts) if not parts.is_empty() else "No effect yet"
 
 
 func max_skill_level() -> int:
 	return int(DataManager.get_number(SKILLS_TABLE, "level_curve/max_level", 99.0))
+
+
+## The skills view's groups, in order (data/skills.json skill_groups).
+func skill_groups() -> Array[String]:
+	var out: Array[String] = []
+	var rows: Variant = DataManager.get_value(SKILLS_TABLE, "skill_groups", [])
+	if rows is Array:
+		for group: Variant in rows:
+			out.append(str(group))
+	return out
+
+
+## The skill's group ("Lab", "Farm", ...), or "" if it has none.
+func skill_group(skill_id: String) -> String:
+	return str(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("group", ""))
+
+
+## The skill's one-line description for the skills view.
+func skill_description(skill_id: String) -> String:
+	return str(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("description", ""))
+
+
+## "Ways to train: ..." from every xp source that names the skill, or
+## "Ways to train: coming soon" when none does yet.
+func skill_ways_text(skill_id: String) -> String:
+	var ways: PackedStringArray = []
+	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
+		var how: String = str(source.get("how", ""))
+		if source.get("skill", "") == skill_id and how != "" and not how in ways:
+			ways.append(how)
+	return "Ways to train: %s" % ("coming soon" if ways.is_empty() else ", ".join(ways))
+
+
+## The next milestone over the player's level, "Level 10: ...", or the last
+## one with "(reached)" once every milestone is behind them.
+func skill_milestone_text(skill_id: String, player_id: String = "") -> String:
+	var rows: Variant = DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("milestones", [])
+	if not rows is Array or (rows as Array).is_empty():
+		return ""
+	var level: int = skill_level(skill_id, player_id)
+	for row: Variant in rows:
+		if row is Dictionary and int(row.get("level", 0)) > level:
+			return "Level %s: %s" % [SP811.integer(int(row["level"])), row.get("text", "")]
+	var last: Dictionary = (rows as Array)[-1]
+	return "Level %s: %s (reached)" % [SP811.integer(int(last.get("level", 0))), last.get("text", "")]
+
+
+## Host: gives `amount` XP in any skill to `player_id` ("" is the local player)
+## and, when `source` is a non-empty id, counts it in action_counts like an
+## xp source. Does nothing for the manager, an unknown skill or amount <= 0.
+## For hooks with no fixed xp_sources amount, e.g. slice 320's
+## add_skill_xp(player, "stamina", n, "walk_on_foot").
+func add_skill_xp(player_id: String, skill_id: String, amount: int, source: String = "") -> void:
+	if FarmCommands.guest:
+		return  # the host gives XP; a guest's copy of the farm follows it
+	var player: String = _player(player_id)
+	if player == MANAGER_ID or amount <= 0 or DataManager.get_record(SKILLS_TABLE, skill_id, "skills").is_empty():
+		return
+	if source != "":
+		var done: Dictionary = (action_counts.get_or_add(player, {}) as Dictionary).get_or_add(source, { "count": 0, "xp": 0 })
+		done["count"] = int(done["count"]) + 1
+		done["xp"] = int(done["xp"]) + amount
+	give_skill_xp(skill_id, amount, player)
+
+
+## The saved day each player last talked to each NPC: {player: {npc: day}}.
+var _talked_on: Dictionary = {}
+
+
+## True once the player has talked to `npc_id` today (from the synced _talked_on,
+## so a guest's screen can skip sending a talk that would give nothing).
+func talked_today(npc_id: String, player_id: String = "") -> bool:
+	return int((_talked_on.get(_player(player_id), {}) as Dictionary).get(npc_id, -1)) == GameClock.get_day_index()
+
+
+## Host: the player talks to an NPC ("kestrel", ...): Relationships XP (talk_npc),
+## at most once per NPC per day per player. Returns "" or why not.
+func talk_to_npc(npc_id: String, player_id: String = "") -> String:
+	if npc_id not in ["lin", "bram", "kestrel"] or (npc_id == "kestrel" and not kestrel_present()):
+		return "Nobody to talk to."
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		return ""
+	# Lin and Bram are at the bay on the farm, as for Bram's own services.
+	if npc_id != "kestrel" and rover_is_away(rover_for(who)):
+		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
+	if talked_today(npc_id, who):
+		return ""
+	var day: int = GameClock.get_day_index()
+	var own: Dictionary = _talked_on.get_or_add(who, {})
+	own[npc_id] = day
+	_award_xp("talk_npc", who)
+	return ""
+
+
+## What each player has been paid Building XP for, saved: {player: {key: 1}},
+## e.g. "stone:12,40" or "marker:3:5,7". A cell pays once, so taking a piece up
+## and building it again gives nothing.
+var _built_paid: Dictionary = {}
+
+
+## Host: Building XP (place_structure) for `key`, once per key per player.
+func _pay_building(key: String, player_id: String = "") -> void:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		return
+	var paid: Dictionary = _built_paid.get_or_add(who, {})
+	if paid.has(key):
+		return
+	paid[key] = 1
+	_award_xp("place_structure", who)
 
 
 ## Host: the player this guest is, new or back again, or "" if already in. Each
@@ -2982,6 +3161,10 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
+			_talked_on.erase(player_id)
+			_built_paid.erase(player_id)
+			_drive_m_left.erase(player_id)
+			_walk_m_left.erase(player_id)
 			quest_points.erase(player_id)
 			player_quest_state.erase(player_id)
 			xp_certificates.erase(player_id)
@@ -3068,7 +3251,7 @@ func _old_level(xp: int) -> int:
 func _old_effect_share(skill_id: String, old_level: int) -> float:
 	var best: float = 0.0
 	for effect: Dictionary in DataManager.get_records(SKILLS_TABLE, "effects"):
-		if effect["skill"] != skill_id:
+		if not skill_id in _effect_skills(effect):
 			continue
 		var room: float = 1.0 - float(effect.get("floor", 0.0))
 		var full: float = minf(room, float(effect["full"]))
@@ -3456,7 +3639,7 @@ func _gate_reached(skill_id: String, level: int) -> int:
 
 func _has_effect(skill_id: String) -> bool:
 	for effect: Dictionary in DataManager.get_records(SKILLS_TABLE, "effects"):
-		if effect["skill"] == skill_id:
+		if skill_id in _effect_skills(effect):
 			return true
 	return false
 
@@ -3465,19 +3648,8 @@ func _has_effect(skill_id: String) -> bool:
 ## player, or to the farm for a farm skill, and counts it for that player
 ## (action_counts). The manager earns none.
 func _award_xp(source_id: String, player_id: String = "", scale: float = 1.0) -> void:
-	if player_id == MANAGER_ID:
-		return
-	if player_id == "":
-		player_id = local_player_id
 	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, source_id, "xp_sources")
-	var skill: String = str(source.get("skill", ""))
-	var gained: int = roundi(float(source.get("xp", 0)) * scale)
-	if gained <= 0 or DataManager.get_record(SKILLS_TABLE, skill, "skills").is_empty():
-		return
-	var done: Dictionary = (action_counts.get_or_add(player_id, {}) as Dictionary).get_or_add(source_id, { "count": 0, "xp": 0 })
-	done["count"] = int(done["count"]) + 1
-	done["xp"] = int(done["xp"]) + gained
-	give_skill_xp(skill, gained, player_id)
+	add_skill_xp(player_id, str(source.get("skill", "")), roundi(float(source.get("xp", 0)) * scale), source_id)
 
 
 ## XP in one skill for one player, counted for no source: a quest's lump, and
@@ -4873,6 +5045,8 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 	add_credits(-total)
 	var ends_at: float = Shuttle.trip_end(GameClock.elapsed_days)
 	_fly_party(party, moon, ends_at, false)
+	for flyer: String in party:
+		_award_xp("shuttle_trip", flyer)
 	post_phone(Shuttle.text("booked_text") % [Shuttle.moon_name(moon), Shuttle.clock_text(GameClock.elapsed_days),
 		SP811.integer(party.size()), SP811.integer(total), Shuttle.clock_text(ends_at)])
 	return ""
@@ -6523,10 +6697,42 @@ func add_tire_usage(meters: float) -> void:
 		get_sensor(TIRE_ID).add_usage(meters)
 
 
+## Metres each driver has driven toward their next Driving XP (drive_distance's
+## per_m), saved with the farm.
+var _drive_m_left: Dictionary = {}
+
+
+## Metres each walker has covered toward their next Stamina XP.
+var _walk_m_left: Dictionary = {}
+
+
+## Records the horizontal distance a player walked on the host.
+func add_walk_distance(meters: float, player_id: String) -> void:
+	_award_distance_xp("walk_on_foot", meters, player_id, _walk_m_left)
+
+
+## Awards whole distance increments and carries the rest to the player's next move.
+func _award_distance_xp(source: String, meters: float, player_id: String, remaining: Dictionary) -> void:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or not is_finite(meters) or meters <= 0.0:
+		return
+	var per_m: float = float(DataManager.get_record(SKILLS_TABLE, source, "xp_sources").get("per_m", 0.0))
+	if not is_finite(per_m) or per_m <= 0.0:
+		return
+	var total: float = float(remaining.get(who, 0.0)) + meters
+	var whole: int = floori(total / per_m)
+	remaining[who] = total - whole * per_m
+	if whole > 0:
+		_award_xp(source, who, float(whole))
+
+
 ## Distance a rover drove this tick: wears the steering encoder and the tire
-## gauge. There is one of each, whichever rover drove. The driver's Field Ops
-## skill spares the encoder.
-func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "") -> void:
+## gauge. There is one of each, whichever rover drove. The driver's Driving
+## skill spares the encoder (or Field Ops, which had it before, if higher).
+## Every per_m metres the driver actually drives give Driving XP. `count_driving`
+## is false for metres that are not driving: a flood shoving the rover, an ice
+## skid's wear. Fast travel and the autopilot never call this.
+func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "", count_driving: bool = true) -> void:
 	if FarmCommands.guest:
 		return  # the host's rover wears the sensors
 	if not is_finite(meters) or meters < 0.0:
@@ -6542,6 +6748,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
 	drain_rover_battery(rover_id, meters, player_id)
+	if count_driving:
+		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
@@ -7577,6 +7785,7 @@ func place_marker(player_id: String = "") -> String:
 	var today: Dictionary = OlympusDepth.layout(world_seed, rover_depth, day)
 	var cell: Vector2i = AquiferDepth.cell_in(today["grid"], at)
 	olympus_markers = OlympusDepth.with_marker(olympus_markers, who, rover_depth, day, cell)
+	_pay_building("marker:%d:%d,%d" % [rover_depth, cell.x, cell.y], who)
 	olympus_changed.emit()
 	return ""
 
@@ -9436,6 +9645,7 @@ func place_beacon(spot_id: String, player_id: String = "") -> String:
 	if reason != "":
 		return reason
 	beacons_placed.append(spot_id)
+	_award_xp("place_structure", player_id)
 	beacons_changed.emit()
 	return ""
 
@@ -9687,7 +9897,7 @@ func ice_rolled(player_id: String, from: Vector2i, to: Vector2i, heading: Basis 
 		finds.append(find["cell"])
 	var grid: PackedStringArray = today["grid"]
 	var target: Vector2i = IceSlick.skid_target(grid, finds, to, dir)
-	add_rover_usage(IceSlick.SKID_WEAR_M, who, TUNNEL_ROVER)
+	add_rover_usage(IceSlick.SKID_WEAR_M, who, TUNNEL_ROVER, false)
 	# Parked square to the skid line (a driver's yaw could poke a corner into rock), and only where the body fits.
 	var parked := Transform3D(Basis.looking_at(Vector3(dir.x, 0.0, dir.y)), TunnelRock.at_in(grid, target))
 	if target != to and TunnelRock.holds_body_in(grid, parked):
@@ -9741,6 +9951,7 @@ func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") ->
 	if who != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(SHORE_COUNT, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
+	_award_xp("place_structure", who)
 	mine_changed.emit()
 	return ""
 
@@ -11264,6 +11475,7 @@ func fit_lab_area(discipline: String, player_id: String = "") -> String:
 		# Only a space this area never had: clearing and fitting again gives none.
 		lab_areas_paid[discipline] = spaces
 		_award_lab_xp("lab_area", player_id)
+		_award_xp("place_structure", player_id)
 	lab_changed.emit()
 	return ""
 
@@ -11567,7 +11779,7 @@ func _forget_pad_problems() -> void:
 
 ## Builds a piece of `kind` (StonePieces) on a cell of Terrain (y = 0), or with
 ## TAKE_UP takes up the one there for all its stone back. Returns "" or why not. The host works out where the rovers stand.
-@warning_ignore("unused_parameter")
+## A piece built gives the builder Building XP (place_structure).
 func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	var at := Vector2i(cell.x, cell.z)
 	if cell.y != 0:
@@ -11597,6 +11809,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	stone -= StonePieces.cost(kind)
 	stone_pieces[at] = kind
 	_level_pads(kind == StonePieces.PAD)
+	_pay_building("stone:%d,%d" % [at.x, at.y], player_id)
 	stone_changed.emit()
 	return ""
 

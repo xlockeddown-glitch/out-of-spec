@@ -179,7 +179,7 @@ static func skill_99_title(farm: Node, player_id: String = "") -> String:
 	return ""
 
 
-## Sum of a player's personal skill levels (7 to 693).
+## Sum of a player's personal skill levels (one per skill at the least, 99 per skill at most).
 static func total_level(farm: Node, player_id: String = "") -> int:
 	var total: int = 0
 	for skill: String in farm.skill_ids():
@@ -187,18 +187,30 @@ static func total_level(farm: Node, player_id: String = "") -> int:
 	return total
 
 
-## Highest total-level milestone title reached, or "" below 50.
-static func total_level_title(total: int) -> String:
+## TOTAL_LEVEL_TITLES' levels are for this many skills (the seven before slice
+## 319). With more skills each is scaled up by skill_count / TITLE_SKILLS, so the
+## same share of the climb earns the same title and In Spec is still every skill at 99.
+const TITLE_SKILLS: int = 7
+
+
+## Highest total-level milestone title reached, or "" below the first. `skill_count`
+## is how many skills the total is over (TITLE_SKILLS gives the table's own levels).
+static func total_level_title(total: int, skill_count: int = TITLE_SKILLS) -> String:
 	var best: String = ""
 	for row: Dictionary in TOTAL_LEVEL_TITLES:
-		if total >= int(row["level"]):
+		if total >= title_level(int(row["level"]), skill_count):
 			best = str(row["title"])
 	return best
 
 
-## Highest milestone title for `player_id` on `farm`, or "" below 50.
+## A title's total level for `skill_count` skills, rounded up so it never comes early.
+static func title_level(level: int, skill_count: int) -> int:
+	return ceili(float(level) * float(maxi(skill_count, 1)) / float(TITLE_SKILLS))
+
+
+## Highest milestone title for `player_id` on `farm`, or "" below the first.
 static func player_title(farm: Node, player_id: String = "") -> String:
-	return total_level_title(total_level(farm, player_id))
+	return total_level_title(total_level(farm, player_id), farm.skill_ids().size())
 
 
 ## Formatted name tag text for co-op (character name or player id, plus title if reached).

@@ -11,7 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
-	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate",
+	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
@@ -63,9 +63,12 @@ var _waiting: bool = false
 ## Bumped whenever a wait starts or is cancelled on timeout, so a late reply from
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
-## The automatic place report has a wait flag of its own, so it never blocks a
-## gameplay command and a gameplay command never blocks it.
-var _waiting_place: bool = false
+## Commands sent on their own, not by a press: the automatic place report, and
+## the once-a-day talk to an NPC that goes with opening a shop or a bay. Each has
+## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
+## (a trade) and a gameplay command never blocks it.
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc"]
+var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
 var _round_helpers: Dictionary = {}
@@ -86,19 +89,19 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if not remote.is_valid():
 		return refusal(action, "Not connected to the host.")
 	# A second press before the answer must not act twice.
-	var presence: bool = action == &"report_place"
-	if _waiting_place if presence else _waiting:
+	var presence: bool = action in SIDE_ACTIONS
+	if _waiting_side.has(action) if presence else _waiting:
 		return refusal(action, "Still waiting for the host.")
 	var my_id: int = 0
 	if presence:
-		_waiting_place = true
+		_waiting_side[action] = true
 	else:
 		_waiting = true
 		_waiting_id += 1
 		my_id = _waiting_id
 	var answer: Variant = await remote.call(action, arguments)
 	if presence:
-		_waiting_place = false
+		_waiting_side.erase(action)
 	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:
