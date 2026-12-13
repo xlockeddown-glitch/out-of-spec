@@ -1,0 +1,435 @@
+class_name Cooking
+extends RefCounted
+## Slice 330: the Cooking skill's recipes. Pure and static: data/recipes.json and
+## data/ingredients.json in, the farm (GameState or a test's copy of it) as an argument.
+## A dish is cooked from exactly the recipe's ingredients (no extras: what you put in is
+## what the recipe wants, so an experiment either is a recipe or it is not).
+## Every number and text is a [PLACEHOLDER].
+
+const RECIPES_PATH: String = "res://data/recipes.json"
+const INGREDIENTS_PATH: String = "res://data/ingredients.json"
+const SKILL: String = "cooking"
+## An experiment holds at most this many ingredients (a recipe may use fewer).
+const MAX_PICKS: int = 8
+const FAIL_SOURCE: String = "cook_fail"
+const EXPERIMENT_SOURCE: String = "cook_experiment"
+const CARD_SOURCE: String = "cook_card"
+const TOPPING_SOURCE: String = "cook_topping"
+const FISH_TAG: String = "fish_any"
+## What a failed experiment is called [PLACEHOLDER].
+const FAIL_DISHES: Array[String] = [
+	"Suspicious Slurry", "Regret Casserole", "Beige Surprise", "Dust Pudding", "Gravity Gruel",
+	"Mystery Mush", "Questionable Crumble", "Out-of-Tolerance Stew", "Unspecified Paste", "Burnt Optimism"]
+
+static var _loaded: bool = false
+static var _tiers: Dictionary = {}
+static var _recipes: Dictionary = {}
+static var _order: Array[String] = []
+static var _ingredients: Dictionary = {}
+
+
+static func _load() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))
+	if raw is Dictionary:
+		_tiers = (raw as Dictionary).get("tiers", {})
+		for item: Variant in (raw as Dictionary).get("recipes", []):
+			var entry: Dictionary = (item as Dictionary).duplicate(true)
+			var tier: Dictionary = _tiers.get(str(entry.get("tier", "")), {})
+			entry["source"] = str(tier.get("source", "cook_basic"))
+			entry["xp"] = int(tier.get("xp", 0))
+			var buff: Dictionary = entry.get("buff", {})
+			buff["magnitude"] = float(tier.get("magnitude", 0.04))
+			buff["duration_s"] = float(tier.get("duration_s", 120))
+			entry["buff"] = buff
+			_recipes[str(entry["id"])] = entry
+			_order.append(str(entry["id"]))
+	var ing: Variant = JSON.parse_string(FileAccess.get_file_as_string(INGREDIENTS_PATH))
+	if ing is Dictionary:
+		for item: Variant in (ing as Dictionary).get("ingredients", []):
+			_ingredients[str((item as Dictionary)["id"])] = item
+
+
+static func recipe_ids() -> Array[String]:
+	_load()
+	return _order
+
+
+## The recipe with its tier's xp, source and buff numbers filled in, or {}.
+static func recipe(id: String) -> Dictionary:
+	_load()
+	return _recipes.get(id, {})
+
+
+static func ingredient(id: String) -> Dictionary:
+	_load()
+	return _ingredients.get(id, {})
+
+
+## Every ingredient the player holds at least one of, for the experiment bench: the data's
+## ingredients (the fish tag aside) and each kind of fish in the catch.
+static func held_ingredients(farm: Node, pid: String) -> Array[String]:
+	_load()
+	var out: Array[String] = []
+	for id: String in _ingredients:
+		if id != FISH_TAG and have(farm, pid, id) > 0:
+			out.append(id)
+	for fish_id: String in fish_ingredients(pid):
+		if not out.has(fish_id):
+			out.append(fish_id)
+	return out
+
+
+static func ingredient_name(id: String) -> String:
+	var found: Dictionary = ingredient(id)
+	if not found.is_empty():
+		return str(found["name"])
+	return id.trim_prefix("fish_").replace("_", " ").capitalize() if id.begins_with("fish_") else id.replace("_", " ").capitalize()
+
+
+static func is_fish(id: String) -> bool:
+	return id.begins_with("fish_")
+
+
+## True when ingredient `id` can fill the recipe slot `slot`.
+static func fits(slot: String, id: String) -> bool:
+	return slot == id or (slot == FISH_TAG and is_fish(id))
+
+
+## A recipe's slots, one entry per unit: { a: 2, b: 1 } -> [a, a, b].
+static func slots(r: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var wanted: Dictionary = r.get("ingredients", {})
+	for id: Variant in wanted:
+		for n: int in int(wanted[id]):
+			out.append(str(id))
+	return out
+
+
+static func _assign(open_slots: Array[String], ids: Array) -> bool:
+	if open_slots.is_empty():
+		return ids.is_empty()
+	if open_slots.size() != ids.size():
+		return false
+	var slot: String = open_slots[0]
+	var rest: Array[String] = open_slots.slice(1)
+	for index: int in ids.size():
+		if fits(slot, str(ids[index])):
+			var left: Array = ids.duplicate()
+			left.remove_at(index)
+			if _assign(rest, left):
+				return true
+	return false
+
+
+## The recipe an ingredient multiset (a list of ids, any order) makes, or {}.
+static func resolve(ids: Array) -> Dictionary:
+	_load()
+	if ids.is_empty() or ids.size() > MAX_PICKS:
+		return {}
+	for id: String in _order:
+		var r: Dictionary = _recipes[id]
+		var open_slots: Array[String] = slots(r)
+		# Plain slots first: a fish tag must not take what a named slot needs.
+		open_slots.sort_custom(func(a: String, b: String) -> bool: return a != FISH_TAG and b == FISH_TAG)
+		if _assign(open_slots, ids):
+			return r
+	return {}
+
+
+# --- What a player knows and holds ------------------------------------------------
+
+static func level(farm: Node, pid: String) -> int:
+	return farm.skill_level(SKILL, pid)
+
+
+## True when `pid` can cook `id`: a start recipe once the level allows it, or one learned (a card, an experiment, a quest).
+static func is_known(farm: Node, pid: String, id: String) -> bool:
+	var r: Dictionary = recipe(id)
+	if r.is_empty():
+		return false
+	if (farm.recipes_known.get(pid, {}) as Dictionary).has(id):
+		return true
+	return str(r["how_learned"]) == "start" and level(farm, pid) >= int(r["min_level"])
+
+
+## "known", "locked" (known or start-recipe, but the level is short) or "unknown".
+static func status(farm: Node, pid: String, id: String) -> String:
+	var r: Dictionary = recipe(id)
+	if r.is_empty():
+		return "unknown"
+	var learned: bool = (farm.recipes_known.get(pid, {}) as Dictionary).has(id) or str(r["how_learned"]) == "start"
+	if not learned:
+		return "unknown"
+	return "known" if level(farm, pid) >= int(r["min_level"]) else "locked"
+
+
+static func cooked_count(farm: Node, pid: String, id: String) -> int:
+	return int((farm.recipes_known.get(pid, {}) as Dictionary).get(id, 0))
+
+
+## The fishing hook. Slice 326's Fishing class does not exist until it merges: then its
+## static fish_items(player) (an Array of fish ids, or a Dictionary id -> count) and
+## take_fish(player, id) are called. Nothing here depends on it being there.
+static func fishing_script() -> Script:
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("class", "")) == "Fishing" and ResourceLoader.exists(str(entry.get("path", ""))):
+			return load(str(entry["path"])) as Script
+	return null
+
+
+## Every fish the player holds, one id per fish (empty without the fishing slice).
+static func fish_ingredients(pid: String) -> Array[String]:
+	var out: Array[String] = []
+	var script: Script = fishing_script()
+	if script == null or not script.has_method(&"fish_items"):
+		return out
+	var held: Variant = script.call(&"fish_items", pid)
+	if held is Dictionary:
+		for id: Variant in held:
+			for n: int in int(held[id]):
+				out.append(str(id) if is_fish(str(id)) else "fish_" + str(id))
+	elif held is Array:
+		for id: Variant in held:
+			out.append(str(id) if is_fish(str(id)) else "fish_" + str(id))
+	return out
+
+
+## Takes one fish out of the player's catch; false when there is no fishing slice or no such fish.
+static func take_fish(pid: String, id: String) -> bool:
+	var script: Script = fishing_script()
+	if script == null or not script.has_method(&"take_fish"):
+		return false
+	return bool(script.call(&"take_fish", pid, id.trim_prefix("fish_") if id != FISH_TAG else id))
+
+
+## How many of ingredient `id` the player can use now.
+static func have(farm: Node, pid: String, id: String) -> int:
+	var src: String = str(ingredient(id).get("source", ""))
+	if id == FISH_TAG:
+		return fish_ingredients(pid).size()
+	if is_fish(id):
+		return fish_ingredients(pid).count(id)
+	if src == "crop":
+		var n: int = 0
+		for entry: Dictionary in farm.harvest_bin:
+			if str(entry.get("crop_id", "")) == id:
+				n += 1
+		return n
+	return int(farm.walk_collectibles.get(id, 0))
+
+
+## What the player would put in the pot for `r`: { concrete id: count }, or {} when something is short.
+static func plan(farm: Node, pid: String, r: Dictionary) -> Dictionary:
+	var picks: Dictionary = {}
+	var fish: Array[String] = fish_ingredients(pid)
+	var wanted: Dictionary = r.get("ingredients", {})
+	for id: Variant in wanted:
+		var need: int = int(wanted[id])
+		if str(id) == FISH_TAG:
+			var taken: int = 0
+			for fish_id: String in fish:
+				if taken < need:
+					picks[fish_id] = int(picks.get(fish_id, 0)) + 1
+					taken += 1
+			if taken < need:
+				return {}
+		elif have(farm, pid, str(id)) < need:
+			return {}
+		else:
+			picks[str(id)] = need
+	return picks
+
+
+## "Needs 2 Dust Turnip, 1 Ice Salt" for what is short, "" when all is there.
+static func shortage(farm: Node, pid: String, r: Dictionary) -> String:
+	var bits: Array[String] = []
+	var wanted: Dictionary = r.get("ingredients", {})
+	for id: Variant in wanted:
+		var short: int = int(wanted[id]) - have(farm, pid, str(id))
+		if short > 0:
+			bits.append("%d %s" % [short, ingredient_name(str(id))])
+	return "" if bits.is_empty() else "Short of " + ", ".join(bits) + "."
+
+
+## Takes the picks out of the farm: crops from the harvest bin (out-of-spec ones first, they sell worst), the rest from the walk finds, fish from the catch.
+static func consume(farm: Node, pid: String, picks: Dictionary) -> void:
+	for id: Variant in picks:
+		var count: int = int(picks[id])
+		var src: String = str(ingredient(str(id)).get("source", ""))
+		if is_fish(str(id)):
+			for n: int in count:
+				take_fish(pid, str(id))
+		elif src == "crop":
+			for n: int in count:
+				var best: int = -1
+				for index: int in farm.harvest_bin.size():
+					var entry: Dictionary = farm.harvest_bin[index]
+					if str(entry.get("crop_id", "")) == str(id) and (best < 0 or not bool(entry.get("in_spec", true))):
+						best = index
+						if not bool(entry.get("in_spec", true)):
+							break
+				if best >= 0:
+					farm.harvest_bin.remove_at(best)
+		else:
+			var left: int = int(farm.walk_collectibles.get(str(id), 0)) - count
+			if left > 0:
+				farm.walk_collectibles[str(id)] = left
+			else:
+				farm.walk_collectibles.erase(str(id))
+
+
+static func _uses_rare(picks: Dictionary) -> bool:
+	for id: Variant in picks:
+		if (ingredient(str(id)).get("tags", []) as Array).has("rare"):
+			return true
+	return false
+
+
+static func _add_dish(farm: Node, pid: String, id: String) -> void:
+	var held: Dictionary = farm.dishes_held.get_or_add(pid, {})
+	held[id] = int(held.get(id, 0)) + 1
+
+
+## Cooks `recipe_id` for `pid`: takes the ingredients, adds a dish and pays XP. Returns { "ok": bool, "text": String, ... }.
+static func cook(farm: Node, pid: String, recipe_id: String) -> Dictionary:
+	var r: Dictionary = recipe(recipe_id)
+	if r.is_empty():
+		return { "ok": false, "text": "There is no such recipe." }
+	match status(farm, pid, recipe_id):
+		"unknown":
+			return { "ok": false, "text": "You do not know that recipe yet." }
+		"locked":
+			return { "ok": false, "text": "Needs Cooking level %d." % int(r["min_level"]) }
+	var picks: Dictionary = plan(farm, pid, r)
+	if picks.is_empty():
+		return { "ok": false, "text": shortage(farm, pid, r) if shortage(farm, pid, r) != "" else "You have no fish." }
+	consume(farm, pid, picks)
+	_add_dish(farm, pid, recipe_id)
+	var xp: int = int(r["xp"])
+	farm.add_skill_xp(pid, SKILL, xp, str(r["source"]))
+	var first: bool = cooked_count(farm, pid, recipe_id) == 0
+	if first and str(r["how_learned"]) == "card":
+		farm.add_skill_xp(pid, SKILL, source_xp(CARD_SOURCE), CARD_SOURCE)
+		xp += source_xp(CARD_SOURCE)
+	if _uses_rare(picks):
+		farm.add_skill_xp(pid, SKILL, source_xp(TOPPING_SOURCE), TOPPING_SOURCE)
+		xp += source_xp(TOPPING_SOURCE)
+	var book: Dictionary = farm.recipes_known.get_or_add(pid, {})
+	book[recipe_id] = int(book.get(recipe_id, 0)) + 1
+	farm.cooking_changed.emit()
+	farm.crops_changed.emit()
+	return { "ok": true, "text": "You cook %s." % str(r["name"]), "dish": recipe_id, "xp": xp }
+
+
+## Tries `ids` (a list of ingredient ids, repeats for counts) at the experiment bench. A match
+## with an undiscovered experiment recipe the level allows is discovered and cooked; anything
+## else is a failure with a silly name, which uses the ingredients up and pays a little XP.
+## Asking for a recipe you already know takes nothing.
+static func experiment(farm: Node, pid: String, ids: Array) -> Dictionary:
+	if ids.is_empty() or ids.size() > MAX_PICKS:
+		return { "ok": false, "result": "refused", "text": "Pick between 1 and %d ingredients." % MAX_PICKS }
+	var picks: Dictionary = {}
+	for id: Variant in ids:
+		picks[str(id)] = int(picks.get(str(id), 0)) + 1
+	for id: Variant in picks:
+		if have(farm, pid, str(id)) < int(picks[id]):
+			return { "ok": false, "result": "refused", "text": "You do not have %d %s." % [int(picks[id]), ingredient_name(str(id))] }
+	var found: Dictionary = resolve(ids)
+	if not found.is_empty() and is_known(farm, pid, str(found["id"])):
+		return { "ok": false, "result": "known", "text": "That is %s: you already know it. Cook it from the COOK tab." % str(found["name"]) }
+	consume(farm, pid, picks)
+	if not found.is_empty() and str(found["how_learned"]) == "experiment" and level(farm, pid) >= int(found["min_level"]):
+		var book: Dictionary = farm.recipes_known.get_or_add(pid, {})
+		book[str(found["id"])] = 1
+		_add_dish(farm, pid, str(found["id"]))
+		var xp: int = int(found["xp"]) + source_xp(EXPERIMENT_SOURCE)
+		farm.add_skill_xp(pid, SKILL, int(found["xp"]), str(found["source"]))
+		farm.add_skill_xp(pid, SKILL, source_xp(EXPERIMENT_SOURCE), EXPERIMENT_SOURCE)
+		if _uses_rare(picks):
+			farm.add_skill_xp(pid, SKILL, source_xp(TOPPING_SOURCE), TOPPING_SOURCE)
+		farm.cooking_changed.emit()
+		farm.crops_changed.emit()
+		return { "ok": true, "result": "discovered", "dish": str(found["id"]), "xp": xp,
+			"text": "It works! You have discovered %s." % str(found["name"]) }
+	var failed: String = fail_name(ids)
+	farm.add_skill_xp(pid, SKILL, source_xp(FAIL_SOURCE), FAIL_SOURCE)
+	farm.cooking_changed.emit()
+	farm.crops_changed.emit()
+	return { "ok": true, "result": "failed", "name": failed, "xp": source_xp(FAIL_SOURCE),
+		"text": "You made %s. Nobody will eat it." % failed }
+
+
+## The XP an xp_sources entry pays (data/skills.json).
+static func source_xp(source: String) -> int:
+	return int(DataManager.get_record(&"skills", StringName(source), "xp_sources").get("xp", 0))
+
+
+## The silly name a set of ingredients makes: the same set always makes the same dish.
+static func fail_name(ids: Array) -> String:
+	var sorted: Array[String] = []
+	for id: Variant in ids:
+		sorted.append(str(id))
+	sorted.sort()
+	return FAIL_DISHES[absi(",".join(sorted).hash()) % FAIL_DISHES.size()]
+
+
+# --- Dishes ------------------------------------------------------------------------
+
+static func dish_name(id: String) -> String:
+	return str(recipe(id).get("name", id))
+
+
+## What `pid` holds to eat or show off: [{ "id", "name", "count" }], by name. Slice 331's home
+## decor reads this (GameState.dish_displayed carries a dish chosen for display).
+static func displayable_dishes(farm: Node, pid: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var held: Dictionary = farm.dishes_held.get(pid, {})
+	for id: Variant in held:
+		if int(held[id]) > 0 and not recipe(str(id)).is_empty():
+			out.append({ "id": str(id), "name": dish_name(str(id)), "count": int(held[id]) })
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["name"]) < str(b["name"]))
+	return out
+
+
+## The buff a dish gives: { kind, magnitude, duration_s }.
+static func dish_buff(id: String) -> Dictionary:
+	return (recipe(id).get("buff", {}) as Dictionary).duplicate()
+
+
+# --- Saved data --------------------------------------------------------------------
+
+## "" or what is wrong with a saved recipes_known ({ player: { recipe id: times cooked } }).
+static func known_problem(raw: Variant) -> String:
+	return _nested_problem(raw, "recipes_known")
+
+
+## "" or what is wrong with a saved dishes_held ({ player: { recipe id: count } }).
+static func dishes_problem(raw: Variant) -> String:
+	return _nested_problem(raw, "dishes_held")
+
+
+static func _nested_problem(raw: Variant, label: String) -> String:
+	if not raw is Dictionary or (raw as Dictionary).size() > 16:
+		return "'%s' is not a small dictionary." % label
+	for pid: Variant in raw:
+		if not pid is String or not raw[pid] is Dictionary or (raw[pid] as Dictionary).size() > 200:
+			return "'%s' holds a bad player entry." % label
+		for id: Variant in raw[pid]:
+			var count: Variant = raw[pid][id]
+			if not id is String or not (count is int or (count is float and count == floorf(count))) or count < 0 or count > 100000:
+				return "'%s' holds a bad entry." % label
+	return ""
+
+
+## JSON gives whole floats: the same nested dictionary with whole numbers.
+static func clean_counts(raw: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for pid: Variant in raw:
+		var inner: Dictionary = {}
+		for id: Variant in raw[pid]:
+			inner[str(id)] = int(raw[pid][id])
+		out[str(pid)] = inner
+	return out

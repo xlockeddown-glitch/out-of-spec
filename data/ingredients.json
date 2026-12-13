@@ -1,0 +1,20 @@
+{
+  "_note": "Slice 330 ingredients. source: crop (the harvest bin), aquaponics (no produce exists yet: held in GameState.walk_collectibles until the aquaponics slice feeds it, and found in the aquifer crawl), walk (GameState.walk_collectibles, from on-foot caches), fish (the fishing hook: Cooking.fish_ingredients; ids here are tags). Every text is a [PLACEHOLDER].",
+  "ingredients": [
+    { "id": "biscuit_reed", "name": "Biscuit Reed", "source": "crop", "tags": ["grain"] },
+    { "id": "dust_turnip", "name": "Dust Turnip", "source": "crop", "tags": ["root"] },
+    { "id": "bubble_pods", "name": "Bubble Pods", "source": "crop", "tags": ["pod"] },
+    { "id": "suncatch_squash", "name": "Suncatch Squash", "source": "crop", "tags": ["squash", "sweet"] },
+    { "id": "lensberry", "name": "Lensberry", "source": "crop", "tags": ["berry", "sweet"] },
+    { "id": "pond_cress", "name": "Pond Cress", "source": "aquaponics", "tags": ["green"] },
+    { "id": "aqua_greens", "name": "Aqua Greens", "source": "aquaponics", "tags": ["green"] },
+    { "id": "fish_any", "name": "Any fish", "source": "fish", "tags": ["fish"] },
+    { "id": "ice_salt", "name": "Ice Salt", "source": "walk", "tags": ["rare", "seasoning"] },
+    { "id": "vent_pepper", "name": "Vent Pepper", "source": "walk", "tags": ["rare", "spice"] },
+    { "id": "canyon_saffron", "name": "Canyon Saffron", "source": "walk", "tags": ["rare", "spice"] },
+    { "id": "olympus_truffle", "name": "Olympus Truffle", "source": "walk", "tags": ["rare"] },
+    { "id": "aquifer_moss", "name": "Aquifer Moss", "source": "walk", "tags": ["rare", "green"] },
+    { "id": "mine_cumin", "name": "Mine Cumin", "source": "walk", "tags": ["rare", "spice"] },
+    { "id": "crisp_crumb", "name": "Crisp Crumb", "source": "walk", "tags": ["topping"] }
+  ]
+}

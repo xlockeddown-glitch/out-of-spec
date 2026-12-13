@@ -29,6 +29,7 @@ const SHOWN_BY: Dictionary = {
 	&"floaters_changed": ["floaters_today"],
 	&"debris_judged_changed": ["_debris_judged"],
 	&"phobos_finds_changed": ["phobos_finds_taken"],
+	&"cooking_changed": ["recipes_known", "dishes_held"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],
 	&"deimos_crates_changed": ["deimos_crates_opened"],
