@@ -3228,7 +3228,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			xp_certificates_spent.erase(player_id)
 			one_use_held.erase(player_id)
 			player_loadouts.erase(player_id)
-			# Pets stay on the farm: a guest's pets do not carry over to another farm.
+			# A leaving guest's pets are dropped from this copy; the owner's own farm keeps them.
 			player_pets.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
