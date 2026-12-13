@@ -66,6 +66,7 @@ static var arrive_cell: Vector2i = Vector2i(-1, -1)
 var area: WalkArea
 var state: WalkAreaState
 var walker: PhobosWalker
+var _pet_followers: Dictionary = {}
 var camera: IsoCamera
 var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
@@ -218,6 +219,9 @@ func _process(delta: float) -> void:
 		_log_left -= delta
 		if _log_left <= 0.0:
 			log_panel.visible = false
+	var targets := friends.duplicate()
+	targets[GameState.local_player_id] = walker
+	PetFollower.sync(self, _pet_followers, targets, area, delta)
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:

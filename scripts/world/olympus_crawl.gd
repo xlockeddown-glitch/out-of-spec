@@ -135,7 +135,6 @@ static func build() -> WalkArea:
 		{ "id": "c0", "cell": Vector2i(20, 8), "reward": { "credits": 60, "decor": ["decor_vent_lamp"], "items": { "vent_pepper": 1 }, "recipes": ["vent_curry"] } },
 		{ "id": "c1", "cell": Vector2i(1, 18), "reward": { "credits": 90, "standards": ["pressure_controller"], "decor": ["decor_basalt_vase"], "items": { "olympus_truffle": 1 }, "recipes": ["truffle_stew"] } },
 		{ "id": "c2", "cell": Vector2i(12, 23), "reward": { "credits": 140, "decor": ["decor_steam_gauge_art"], "items": { "canyon_saffron": 1, "mine_cumin": 1 }, "recipes": ["crew_roast"] } },
-		# TODO(327): rare-find hook, a rare pet (taming slice 327) is granted here.
 		{ "id": "c3", "cell": Vector2i(15, 28), "reward": { "credits": 250, "standards": ["rubidium_reference"], "decor": ["decor_vent_lamp"], "find": "pet_rare", "items": { "olympus_truffle": 2 }, "recipes": ["grand_pie", "masterwork_hotpot", "crew_table"] } },
 	]
 	return area

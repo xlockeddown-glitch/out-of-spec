@@ -111,6 +111,7 @@ var _dug_depth: int = 0
 var _dig_pressed_msec: int = -OWN_DIG_MS
 var _walkers: FarmWalkers
 var _animals: WildAnimals
+var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
 var _inspect_left: float = 0.0
@@ -355,6 +356,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(QuestsUI.new())
 	_hud.get_parent().add_child(CoopUI.new())
 	_hud.get_parent().add_child(ActionsMenuUI.new(ActionsMenuUI.farm_actions()))
+	_hud.get_parent().add_child(PetsUI.new(_nearby_tame_species))
 	_say_if_away()
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)
@@ -518,6 +520,16 @@ func _update_verb_prompt() -> void:
 
 
 func _process(delta: float) -> void:
+	var targets: Dictionary = {}
+	for player: String in GameState.player_pets:
+		if GameState.place_of(player) != ZonePresence.FARM or CoopWalkers.is_in_area(player):
+			continue
+		if player != GameState.local_player_id and not CoopSession.players.has(player):
+			continue
+		var target := _walkers.pet_target(player)
+		if is_instance_valid(target):
+			targets[player] = target
+	PetFollower.sync(_walkers, _pet_followers, targets, null, delta)
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
@@ -1247,6 +1259,14 @@ func _collect_larder_harvest() -> void:
 	_hud.push_log("LARDER: " + problem)
 
 
+func _nearby_tame_species() -> String:
+	var at: Variant = GameState.standing_at(GameState.local_player_id)
+	for group: String in GameState.animal_group_ids():
+		if Pets.near_wild_group(group, at, GameState):
+			return Pets.for_animal(group)
+	return ""
+
+
 func _animal_in_reach() -> Dictionary:
 	if _animals == null:
 		return {}
@@ -1337,6 +1357,13 @@ func _interact_animal(target: Dictionary) -> void:
 				var gift_key: String = "gift_name" if count == 1 else "gift_plural"
 				var gift_name: String = str(spec.get(gift_key, spec.get("gift_name", "gift"))).to_lower()
 				_hud.push_log("ANIMALS: Collected %s %s." % [SP811.integer(count), gift_name])
+		"tame":
+			var pet_id: String = target["species"]
+			var problem: String = str(await FarmCommands.request(&"tame", [pet_id]))
+			if not is_inside_tree():
+				return
+			# [PLACEHOLDER] Taming feedback.
+			_hud.push_log("PETS: " + ("%s came home with you." % Pets.species(pet_id)["name"] if problem == "" else problem))
 		"feed":
 			var problem: String = str(await FarmCommands.request(&"feed_animals", [group_id]))
 			if problem == "":

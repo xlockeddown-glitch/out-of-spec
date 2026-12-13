@@ -1,0 +1,467 @@
+extends RefCounted
+
+const Farm := preload("res://scripts/autoload/GameState.gd")
+const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
+const GUEST := "player_2"
+
+
+func _farm() -> Farm:
+	var farm := Farm.new()
+	farm.build_registry()
+	farm.set_world_seed(327)
+	farm.credits = 500
+	farm.walkers_node = Walkers.new()
+	return farm
+
+
+func _free(farm: Farm) -> void:
+	farm.walkers_node.free()
+	farm.free()
+
+
+func _park(farm: Farm, at: Vector3) -> void:
+	farm.rover_transforms[farm.ROVER] = Transform3D(Basis.IDENTITY, at)
+
+
+func _xp(source: String) -> int:
+	return int(DataManager.get_record(&"skills", source, "xp_sources")["xp"])
+
+
+func test_taming_success_failure_and_xp() -> String:
+	var farm := _farm()
+	var clock := GameClock.elapsed_days
+	_park(farm, WildAnimals.HOME_SPOTS.scrub)
+	var cost := int(Pets.species("hen")["cost"])
+	var initial := farm.credits
+	var shy := farm.tame("hen")
+	var passed: bool = shy.contains("shy") and farm.owned_pets().is_empty() and farm.credits == initial - cost
+	passed = passed and farm.skill_xp("taming") == _xp("pet_tame_hen")
+	passed = passed and farm.tame("hen").contains("tomorrow") and farm.credits == initial - cost
+	farm._ensure_animal_state("dome_hen")["trust"] = int(Pets.species("hen")["trust"])
+	GameClock.elapsed_days += 1.0
+	var tamed := farm.tame("hen")
+	passed = passed and tamed == "" and farm.owned_pets().get("hen") == "taming"
+	passed = passed and farm.skill_xp("taming") == 2 * _xp("pet_tame_hen") and farm.credits == initial - 2 * cost
+	GameClock.elapsed_days = clock
+	_free(farm)
+	return "" if passed else "Expected a paid shy attempt, daily limit, then successful taming, with XP for both."
+
+
+func test_species_unlock_by_taming_level() -> String:
+	var farm := _farm()
+	_park(farm, WildAnimals.HOME_SPOTS.gulch)
+	farm._ensure_animal_state("dome_rabbit")["trust"] = int(Pets.species("rabbit")["trust"])
+	var level := int(Pets.species("rabbit")["min_level"])
+	var restricted := farm.tame("rabbit").contains("Taming level")
+	farm.give_skill_xp("taming", farm.xp_for_level(level), farm.local_player_id)
+	var passed: bool = restricted and farm.tame("rabbit") == "" and farm.owned_pets().has("rabbit")
+	_free(farm)
+	return "" if passed else "Reaching the required level should unlock rabbit taming."
+
+
+func test_own_several_and_swap_one_at_home() -> String:
+	var farm := _farm()
+	farm.grant_pet("hen", "taming")
+	farm.grant_pet("rabbit", "taming")
+	farm.grant_pet("hen", "taming")
+	farm.grant_pet("goat", "taming", GUEST)
+	var passed: bool = farm.set_active_pet("hen") == "" and farm.set_active_pet("rabbit") == ""
+	passed = passed and farm.owned_pets().size() == 2 and farm.active_pet() == "rabbit"
+	passed = passed and farm.active_pet(GUEST) == "" and farm.set_active_pet("goat") != ""
+	farm.player_places[farm.local_player_id] = [MineDepth.ZONE, 0]
+	passed = passed and farm.set_active_pet("") != "" and farm.active_pet() == "rabbit"
+	farm.player_places[farm.local_player_id] = [ZonePresence.DOME, 0]
+	passed = passed and farm.set_active_pet("") == "" and farm.active_pet() == ""
+	_free(farm)
+	return "" if passed else "An owner can select one owned pet or put it away, only at home."
+
+
+func test_area_gate_and_outing_xp() -> String:
+	var farm := _farm()
+	farm.grant_pet("hen", "taming")
+	farm.set_active_pet("hen")
+	var allowed := WalkArea.get_area(MineCrawl.ID)
+	var passed: bool = farm.pet_out_allowed(allowed)
+	for area_id: String in [IceCrawl.ID, OlympusCrawl.ID, VallesCrawl.ID, VentMaze.ID]:
+		var blocked := WalkArea.get_area(area_id)
+		passed = passed and not blocked.allows_pets() and not farm.pet_out_allowed(blocked)
+		farm.visit_walk_area(area_id, farm.local_player_id)
+	passed = passed and farm.skill_xp("taming") == 0
+	farm.visit_walk_area(allowed.id, farm.local_player_id)
+	farm.visit_walk_area(allowed.id, farm.local_player_id)
+	passed = passed and farm.skill_xp("taming") == _xp("pet_outing_hen")
+	_free(farm)
+	return "" if passed else "Only pet-friendly areas allow companions and pay outing XP once per day."
+
+
+func test_shuttle_puts_pet_away_and_restores_it_on_return() -> String:
+	var farm := _farm()
+	var clock := GameClock.elapsed_days
+	GameClock.elapsed_days = 3.0 / 24.0
+	farm.shuttle_licensed = true
+	_park(farm, Vector3(Shuttle.TERMINAL_AT.x, 0.5, Shuttle.TERMINAL_AT.y))
+	farm.grant_pet("hen", "taming")
+	farm.set_active_pet("hen")
+	var booked := farm.book_shuttle(Shuttle.DEIMOS, [farm.local_player_id])
+	var passed: bool = booked == "" and not farm.pet_out_allowed() and farm.set_active_pet("") != ""
+	var returned := farm.shuttle_home()
+	passed = passed and returned == "" and farm.pet_out_allowed() and farm.active_pet() == "hen"
+	GameClock.elapsed_days = clock
+	_free(farm)
+	return "" if passed else "Shuttle gate failed (booking '%s', return '%s')." % [booked, returned]
+
+
+func test_pet_fields_ship_and_apply_in_coop() -> String:
+	var host := _farm()
+	var guest := _farm()
+	guest.local_player_id = GUEST
+	host.grant_pet("hen", "taming")
+	host.grant_pet("rabbit", "taming", GUEST)
+	host.set_active_pet("hen")
+	host.set_active_pet("rabbit", GUEST)
+	var signals := [0]
+	guest.pets_changed.connect(func() -> void: signals[0] += 1)
+	var bytes := FarmSync.capture(host)
+	var was_guest := FarmCommands.guest
+	FarmCommands.guest = true
+	var problem := FarmSync.update(bytes, guest)
+	FarmCommands.guest = was_guest
+	var passed: bool = problem == "" and guest.active_pet(host.local_player_id) == "hen"
+	passed = passed and guest.active_pet(GUEST) == "rabbit" and signals[0] == 1
+	host.set_active_pet("", GUEST)
+	FarmCommands.guest = true
+	passed = passed and FarmSync.update(FarmSync.capture(host), guest) == ""
+	FarmCommands.guest = was_guest
+	passed = passed and guest.active_pet(GUEST) == "" and signals[0] == 2
+	_free(host)
+	_free(guest)
+	return "" if passed else "The snapshot must show each player's selection and emit on updates. %s" % problem
+
+
+func test_pet_save_roundtrip_and_old_save_default() -> String:
+	var host := _farm()
+	var loaded := _farm()
+	host.grant_pet("hen", "taming", GUEST)
+	host.set_active_pet("hen", GUEST)
+	host.set_pet_help(true, GUEST)
+	host.pet_companion(GUEST)
+	var snapshot := host.farm_to_dict()
+	var problem := loaded.farm_from_dict(snapshot)
+	var passed: bool = problem == "" and loaded.player_pets == host.player_pets
+	snapshot["player_pets"][GUEST]["active"] = "rabbit"
+	passed = passed and loaded.farm_dict_problem(snapshot) != ""
+	snapshot.erase("player_pets")
+	passed = passed and loaded.farm_from_dict(snapshot) == "" and loaded.player_pets.is_empty()
+	_free(host)
+	_free(loaded)
+	return "" if passed else "Pet saves must roundtrip, validate, and default to empty for older farms. %s" % problem
+
+
+func test_taming_training_table_has_varied_valid_sources() -> String:
+	if not GameState.training_gaps("taming").is_empty():
+		return "Taming has a training gap."
+	var row := DataManager.get_record(&"skills", "taming", "skills")
+	var seen: Dictionary = {}
+	var prior := 1
+	for tier: Dictionary in row["training"]:
+		var id: String = tier["source"]
+		var source := DataManager.get_record(&"skills", id, "xp_sources")
+		if source.get("skill") != "taming" or tier["xp"] != source["xp"] or seen.has(id):
+			return "Invalid training tier for %s." % id
+		var level := int(tier["min_level"])
+		# Level 1 may open with two activities (feed and tame the hen); then every 2-5 levels.
+		var steps: Array = range(2, 6) if level > 1 else [0]
+		if (seen.is_empty() and level != 1) or (not seen.is_empty() and level - prior not in steps):
+			return "Unexpected gap before Taming level %d." % level
+		seen[id] = true
+		prior = level
+	return "" if prior == GameState.max_skill_level() else "Training tiers must reach the final level."
+
+
+func test_rare_find_grants_the_looting_player_a_tarantula_once() -> String:
+	var farm := _farm()
+	farm._grant_walk_reward({ "find": "pet_rare" }, GUEST)
+	farm._rare_find_hook("pet_rare", GUEST)
+	var passed: bool = farm.owned_pets().is_empty() and farm.owned_pets(GUEST) == {"crystal_weaver": "rare"}
+	passed = passed and farm.skill_xp("taming", GUEST) == _xp("pet_rare_crystal_weaver")
+	_free(farm)
+	return "" if passed else "The rare find should grant the looter one Crystal Weaver and XP."
+
+
+func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
+	var farm := _farm()
+	farm.grant_pet("hen", "taming")
+	farm.set_active_pet("hen")
+	var quest := DataManager.get_record(&"quests", "a_small_companion", "quests")
+	var level := int(quest["gates"]["skill"]["level"])
+	var initial := farm.xp_for_level(level)
+	farm.give_skill_xp("taming", initial, farm.local_player_id)
+	var present: Array[String] = [farm.local_player_id]
+	farm.update_quests(present)
+	farm.feed_bin["corn"] = 1
+	var feed := farm.feed_animals("dome_hen")
+	farm.update_quests(present, false)
+	var passed: bool = feed == "" and farm.owned_pets().get("curlyhair") == "quest"
+	passed = passed and "Bok!" in "\n".join(farm.phone_log)
+	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen") + _xp("pet_quest_curlyhair")
+	var details := "feed=%s, pets=%s, quest=%s, phone=%s" % [feed, farm.owned_pets(),
+		farm.player_quest_state.get(farm.local_player_id, {}).get("a_small_companion", {}), farm.phone_log]
+	_free(farm)
+	return "" if passed else "Lin's quest should award the Curlyhair and the hen should react. " + details
+
+
+func test_optional_help_unlocks_and_awards_xp_once() -> String:
+	var farm := _farm()
+	farm.grant_pet("hen", "taming")
+	farm.set_active_pet("hen")
+	var passed: bool = farm.ask_pet_help() != "" and farm.skill_xp("taming") == 0
+	farm.set_pet_help(true)
+	passed = passed and farm.ask_pet_help().contains("Taming level")
+	var required := farm.xp_for_level(Pets.training_level("pet_help_hen"))
+	farm.give_skill_xp("taming", required, farm.local_player_id)
+	passed = passed and farm.ask_pet_help() == "" and farm.ask_pet_help() != ""
+	passed = passed and farm.skill_xp("taming") == required + _xp("pet_help_hen")
+	_free(farm)
+	return "" if passed else "Optional hints must be enabled, unlocked and award XP once a day."
+
+
+func test_local_and_remote_followers_are_cosmetic_and_obey_area_gate() -> String:
+	var previous := GameState.player_pets
+	GameState.player_pets = {}
+	var own := GameState.local_player_id
+	var remote := "pet_test_remote"
+	GameState.grant_pet("hen", "taming", own)
+	GameState.grant_pet("crystal_weaver", "taming", remote)
+	GameState.player_pets[own]["active"] = "hen"
+	GameState.player_pets[remote]["active"] = "crystal_weaver"
+	var stage := Node3D.new()
+	GameState.get_tree().root.add_child(stage)
+	var local_avatar := Node3D.new()
+	var remote_avatar := Node3D.new()
+	stage.add_child(local_avatar)
+	stage.add_child(remote_avatar)
+	remote_avatar.position.x = 10.0
+	var targets := { own: local_avatar, remote: remote_avatar }
+	var followers: Dictionary = {}
+	PetFollower.sync(stage, followers, targets, WalkArea.get_area(MineCrawl.ID), 0.1)
+	var passed: bool = followers.size() == 2 and followers[own].species_id == "hen" \
+		and followers[remote].species_id == "crystal_weaver"
+	passed = passed and followers[remote].position.distance_to(remote_avatar.position) < 2.0
+	PetFollower.sync(stage, followers, targets, WalkArea.get_area(IceCrawl.ID), 0.1)
+	passed = passed and followers.is_empty()
+	stage.free()
+	GameState.player_pets = previous
+	return "" if passed else "A friendly area should show one follower beside each avatar, and ice should hide both."
+
+
+func test_species_levels_agree_with_the_training_table() -> String:
+	var problems: Array[String] = []
+	for row: Dictionary in DataManager.get_records(&"pets", "species"):
+		var id: String = row["id"]
+		var found := false
+		for activity: String in ["tame", "quest", "rare"]:
+			var source := Pets.source(activity, id)
+			if Pets.source_exists(activity, id):
+				found = true
+				if Pets.training_level(source) != int(row["min_level"]):
+					problems.append("%s: pets.json level %d, table %s is %d." % [id, row["min_level"], source, Pets.training_level(source)])
+		if not found:
+			problems.append("%s has no tame/quest/rare training row." % id)
+	return "\n".join(problems)
+
+
+func test_every_species_has_the_xp_sources_it_can_use() -> String:
+	var problems: Array[String] = []
+	for row: Dictionary in DataManager.get_records(&"pets", "species"):
+		var id: String = row["id"]
+		var needs: Array[String] = ["pet", "outing"]
+		if not row.get("reward_only", false):
+			needs.append("tame")
+		if row.has("help_id"):
+			needs.append("help")
+		if Pets.for_animal(row["source_animals"][0]) == id and not DataManager.get_record(&"animals", row["source_animals"][0], "groups").is_empty():
+			needs.append("feed")
+		if row.get("reward_only", false) and not (Pets.source_exists("quest", id) or Pets.source_exists("rare", id)):
+			problems.append("%s is reward-only but has no quest or rare source." % id)
+		for activity: String in needs:
+			if not Pets.source_exists(activity, id):
+				problems.append("%s lacks xp source %s." % [id, Pets.source(activity, id)])
+		var model: String = row.get("model_path", "")
+		if model != "" and not ResourceLoader.exists(model):
+			problems.append("%s model %s is missing." % [id, model])
+	return "\n".join(problems)
+
+
+func test_grant_pet_refuses_a_quest_grant_without_an_xp_source() -> String:
+	var farm := _farm()
+	var refused := not farm.grant_pet("hen", "quest") and farm.owned_pets().is_empty()
+	var allowed := farm.grant_pet("curlyhair", "quest")
+	_free(farm)
+	return "" if refused and allowed else "A quest grant needs its pet_quest_<species> source."
+
+
+func test_a_departing_guest_loses_their_pets_with_the_farm_record() -> String:
+	var farm := _farm()
+	farm.grant_pet("hen", "taming", GUEST)
+	farm.guest_ids["hash"] = GUEST
+	var kept := farm.player_pets.has(GUEST)
+	farm._forget_a_guest([farm.local_player_id] as Array[String])
+	var gone := not farm.player_pets.has(GUEST)
+	_free(farm)
+	return "" if kept and gone else "A forgotten guest's pets are erased, not carried over."
+
+
+func test_tame_prompt_never_overrides_and_goes_away_once_owned() -> String:
+	var saved_groups: Dictionary = GameState.animal_groups.duplicate(true)
+	var saved_pets: Dictionary = GameState.player_pets.duplicate(true)
+	GameState.player_pets = {}
+	var wa := WildAnimals.new()
+	wa._build_groups()
+	var spot: Vector3 = wa._groups["dome_hen"]["spot_pos"]
+	var find_at: Vector3 = wa._groups["dome_hen"]["find_pos"]
+	var problem := ""
+	GameState.animal_groups["dome_hen"] = { "trust": 0, "fed_today": true, "unfed_streak": 0, "gifts": 0, "find_pending": false }
+	if wa.interact_target(spot).get("kind", "") != "tame":
+		problem = "A fed, untamed hen group should offer Tame."
+	GameState.animal_groups["dome_hen"]["gifts"] = 2
+	if problem == "" and wa.interact_target(spot).get("kind", "") != "collect":
+		problem = "Collecting a gift must beat Tame."
+	GameState.animal_groups["dome_hen"]["gifts"] = 0
+	GameState.animal_groups["dome_hen"]["find_pending"] = true
+	if problem == "" and wa.interact_target(find_at).get("kind", "") != "find":
+		problem = "A pending find must beat Tame."
+	GameState.animal_groups["dome_hen"]["find_pending"] = false
+	GameState.grant_pet("hen", "taming")
+	if problem == "" and not wa.interact_target(spot).is_empty():
+		problem = "No prompt once the hen is owned: %s" % [wa.interact_target(spot)]
+	wa.free()
+	GameState.animal_groups = saved_groups
+	GameState.player_pets = saved_pets
+	return problem
+
+
+func test_farm_commands_know_the_pet_actions_and_their_arguments() -> String:
+	var problems: Array[String] = []
+	var shapes := {
+		&"tame": [["hen"], [1]],
+		&"set_active_pet": [["hen"], []],
+		&"set_pet_help": [[true], ["yes"]],
+		&"pet_companion": [[], ["extra"]],
+		&"ask_pet_help": [[], ["extra"]],
+	}
+	for action: StringName in shapes:
+		if not action in FarmCommands.ACTIONS:
+			problems.append("%s missing from ACTIONS." % action)
+			continue
+		if FarmCommands.problem(action, shapes[action][0]) != "":
+			problems.append("%s rejects good arguments: %s" % [action, FarmCommands.problem(action, shapes[action][0])])
+		if FarmCommands.problem(action, shapes[action][1]) == "":
+			problems.append("%s accepts bad arguments." % action)
+	var was_guest := FarmCommands.guest
+	var was_remote := FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = Callable()
+	var bad: Variant = await FarmCommands.request(&"tame", [7])
+	var offline: Variant = await FarmCommands.request(&"tame", ["hen"])
+	FarmCommands.guest = was_guest
+	FarmCommands.remote = was_remote
+	if not bad is String or bad == "" or not offline is String or offline == "":
+		problems.append("A guest request must be refused with a reason, got %s / %s." % [bad, offline])
+	return "\n".join(problems)
+
+
+func test_tame_refusals() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	_park(farm, Vector3(900.0, 0.5, 900.0))
+	if not farm.tame("hen").contains("Approach"):
+		problems.append("Far from the feeding spot should be refused.")
+	_park(farm, WildAnimals.HOME_SPOTS.scrub)
+	farm.credits = 0
+	if not farm.tame("hen").contains("CR") or farm.owned_pets().has("hen"):
+		problems.append("Too little credit should be refused before any attempt.")
+	if farm.skill_xp("taming") != 0:
+		problems.append("A refused attempt must not pay XP.")
+	if not farm.tame("curlyhair").contains("reward"):
+		problems.append("A reward-only species cannot be tamed.")
+	farm.credits = 500
+	farm.give_skill_xp("taming", farm.xp_for_level(int(Pets.species("cobalt_sentinel")["min_level"])), farm.local_player_id)
+	if not farm.tame("cobalt_sentinel").contains("enclosure"):
+		problems.append("An enclosure species must be tamed in the lab enclosure.")
+	if farm.credits != 500:
+		problems.append("Refusals must not charge credits.")
+	_free(farm)
+	return "\n".join(problems)
+
+
+func test_pet_save_roundtrips_through_json_and_rejects_malformed_records() -> String:
+	var host := _farm()
+	var loaded := _farm()
+	host.grant_pet("hen", "taming", GUEST)
+	host.grant_pet("curlyhair", "quest", GUEST)
+	host.set_active_pet("hen", GUEST)
+	host.set_pet_help(true, GUEST)
+	host.pet_companion(GUEST)
+	var parsed: Variant = JSON.parse_string(JSON.stringify(host.player_pets))
+	var snapshot := host.farm_to_dict()
+	snapshot["player_pets"] = parsed
+	var problems: Array[String] = []
+	var problem := loaded.farm_from_dict(snapshot)
+	if problem != "" or loaded.active_pet(GUEST) != "hen" or not loaded.pet_help_enabled(GUEST):
+		problems.append("A JSON-parsed pet record should load: '%s'." % problem)
+	var cases := {
+		"bad days key": func(r: Dictionary) -> void: r["days"]["tame_hen"] = 1,
+		"unknown species in days": func(r: Dictionary) -> void: r["days"]["tame/nope"] = 1,
+		"unknown owned species": func(r: Dictionary) -> void: r["owned"]["nope"] = "taming",
+		"non-bool help": func(r: Dictionary) -> void: r["help"] = "yes",
+		"fractional day": func(r: Dictionary) -> void: r["days"]["pet/hen"] = 1.5,
+	}
+	for label: String in cases:
+		var copy: Variant = JSON.parse_string(JSON.stringify(host.player_pets))
+		cases[label].call(copy[GUEST])
+		if Pets.saved_problem(copy) == "":
+			problems.append("Accepted %s." % label)
+	_free(host)
+	_free(loaded)
+	return "\n".join(problems)
+
+
+func test_pet_home_allowed_with_a_pet_bed_area() -> String:
+	var farm := _farm()
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var was := area.pet_bed
+	var id := farm.local_player_id
+	farm.walkers_node.in_area[id] = { "area": MineCrawl.ID }
+	var without := farm.pet_home_allowed()
+	area.pet_bed = true
+	var with_bed := farm.pet_home_allowed()
+	farm.shuttle_trips[id] = {}
+	var on_trip := farm.pet_home_allowed()
+	area.pet_bed = was
+	_free(farm)
+	return "" if (not without and with_bed and not on_trip) else "A pet bed in a pet-friendly area allows swapping (without %s, bed %s, trip %s)." % [without, with_bed, on_trip]
+
+
+func test_follower_is_hidden_for_a_player_on_a_shuttle_trip() -> String:
+	var previous := GameState.player_pets
+	var previous_trips := GameState.shuttle_trips
+	GameState.player_pets = {}
+	GameState.shuttle_trips = {}
+	var own := GameState.local_player_id
+	GameState.grant_pet("hen", "taming", own)
+	GameState.player_pets[own]["active"] = "hen"
+	var stage := Node3D.new()
+	GameState.get_tree().root.add_child(stage)
+	var avatar := Node3D.new()
+	stage.add_child(avatar)
+	var followers: Dictionary = {}
+	var area := WalkArea.get_area(MineCrawl.ID)
+	PetFollower.sync(stage, followers, { own: avatar }, area, 0.1)
+	var shown := followers.size() == 1
+	GameState.shuttle_trips[own] = {}
+	PetFollower.sync(stage, followers, { own: avatar }, area, 0.1)
+	var hidden := followers.is_empty()
+	stage.free()
+	GameState.player_pets = previous
+	GameState.shuttle_trips = previous_trips
+	return "" if shown and hidden else "A shuttle trip should hide the companion (shown %s, hidden %s)." % [shown, hidden]

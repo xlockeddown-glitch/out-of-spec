@@ -1,0 +1,104 @@
+{
+  "_note": "[PLACEHOLDER] All levels, credit costs, trust thresholds, speech and help text. Wild pets require trust at their feeding spot. The Cobalt Sentinel comes from a settled enclosure. Quest and find rewards bypass taming checks. Companion model scales and accents are [PLACEHOLDER].",
+  "species": [
+    {
+      "id": "hen",
+      "name": "Dome Hen",
+      "min_level": 1,
+      "trust": 1,
+      "cost": 2,
+      "source_animals": [
+        "dome_hen"
+      ],
+      "speech": [
+        "Bok!",
+        "I found a good dust bath."
+      ],
+      "help_id": "feed_spot",
+      "help_text": "The hen pecks toward the feeding spot near the scrub."
+    },
+    {
+      "id": "rabbit",
+      "name": "Dome Rabbit",
+      "min_level": 9,
+      "trust": 2,
+      "cost": 3,
+      "source_animals": [
+        "dome_rabbit"
+      ],
+      "speech": [
+        "Sniff sniff.",
+        "My ears heard that."
+      ],
+      "help_id": "feed_spot",
+      "help_text": "The rabbit noses toward the feeding spot near the gulch."
+    },
+    {
+      "id": "goat",
+      "name": "Dome Goat",
+      "min_level": 21,
+      "trust": 3,
+      "cost": 4,
+      "source_animals": [
+        "dome_goat"
+      ],
+      "speech": [
+        "Maa!",
+        "That rock looks climbable."
+      ],
+      "help_id": "feed_spot",
+      "help_text": "The goat looks toward the feeding spot by the plateau rim."
+    },
+    {
+      "id": "curlyhair",
+      "name": "Curlyhair Tarantula",
+      "min_level": 33,
+      "trust": 0,
+      "cost": 0,
+      "source_animals": [
+        "curlyhair"
+      ],
+      "reward_only": true,
+      "speech": [
+        "Eight feet, one friend.",
+        "A little silk for luck."
+      ],
+      "help_id": "wild_find",
+      "help_text": "The curlyhair taps the ground for the colony's wild finds.",
+      "model_path": "res://assets/voxels/curlyhair.glb",
+      "model_scale": 0.1
+    },
+    {
+      "id": "cobalt_sentinel",
+      "name": "Cobalt Sentinel",
+      "min_level": 49,
+      "trust": 0,
+      "cost": 5,
+      "source_animals": [
+        "cobalt_sentinel"
+      ],
+      "speech": [
+        "Tap tap.",
+        "I counted all the footsteps."
+      ],
+      "help_id": "wild_find",
+      "help_text": "The sentinel pauses to listen for the colony's wild finds."
+    },
+    {
+      "id": "crystal_weaver",
+      "name": "Crystal Weaver",
+      "min_level": 69,
+      "trust": 0,
+      "cost": 0,
+      "source_animals": [
+        "crystal_weaver"
+      ],
+      "reward_only": true,
+      "speech": [
+        "Something sparkled!",
+        "Can I keep the shiny bit?"
+      ],
+      "accent": "#6dd7a7"
+    }
+  ]
+}

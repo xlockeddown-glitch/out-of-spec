@@ -38,6 +38,8 @@ var air_refills: Array[Vector2i] = []
 var blast: Dictionary = {}
 ## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
 var pets_allowed: bool = true
+## Slice 331 can mark an area with a bed where companions can be swapped.
+var pet_bed: bool = false
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
 var caches: Array[Dictionary] = []
 ## Optional hand-mining deposits.

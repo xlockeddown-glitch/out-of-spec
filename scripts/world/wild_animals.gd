@@ -292,6 +292,14 @@ func interact_target(player_pos: Vector3) -> Dictionary:
 					"at": spot,
 					"verb": VERB_FEED,
 				}
+			elif (best.is_empty() or best.get("kind", "") == "tame") and sdist < best_dist:
+				# Never overrides a find, collect or feed claimed earlier in the loop.
+				var pet_id := Pets.for_animal(group_id)
+				if pet_id != "" and not GameState.owned_pets(GameState.local_player_id).has(pet_id):
+					best_dist = sdist
+					# [PLACEHOLDER] Taming prompt at the feeding spot.
+					best = { "kind": "tame", "group_id": group_id, "species": pet_id,
+						"at": spot, "verb": "Tame %s" % Pets.species(pet_id)["name"] }
 	return best
 
 

@@ -87,6 +87,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | T (in Bram's bay) | Robots panel |
 | Y (in Bram's bay) | Bram re-torques the rover's wheel nuts, once they are due. While his quest "To the Click" is open, Torque to Spec plays first: hold Space, let go at the click line, Esc skips |
 | K | Skills panel |
+| U | Pets panel at the farm or in the lab |
 | I | Tool Roll (what you hold: tools, crops, blocks, supplies) |
 | P | Character and tractor: name your character and pick its six parts (offered once on a new farm) |
 | O | Quests panel |
