@@ -30,8 +30,9 @@ static func wear(farm: Node, target: String, amount: float) -> void:
 		return
 	farm.gear_condition[target] = after
 	# A guest's bench listens for this. Driving wears every tick, so only a whole
-	# percent, or a crossing of the service warning, is worth sending.
-	if floori(before) != floori(after) or (before >= WARN_AT) != (after >= WARN_AT):
+	# percent is worth sending. The service warning sits on a whole percent, so
+	# crossing it is the same check.
+	if floori(before) != floori(after):
 		farm.workshop_changed.emit()
 
 

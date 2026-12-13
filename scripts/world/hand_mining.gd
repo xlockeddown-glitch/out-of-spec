@@ -70,8 +70,9 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 			farm.ore_changed.emit(farm.crystal_ore)
 		_:
 			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
-	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE)
 	farm._award_xp(node.source, player_id)
+	# Wear emits workshop_changed once the seam, the stock and the XP are already written.
+	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE)
 	farm.workshop_changed.emit()
 	return ""
 

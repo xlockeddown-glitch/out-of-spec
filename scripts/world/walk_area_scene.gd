@@ -106,7 +106,8 @@ var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
 var _refresh_s: float = 0.0
-## Last day guest_time_shown already refreshed deposits for. Guests never get day_started.
+## Day index deposits were last refreshed for. Set before the first refresh so the
+## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
@@ -141,6 +142,7 @@ func _ready() -> void:
 	_readout.text = readout_text()
 	_toast(area.title)
 	_bind_deposits()
+	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
 
 
@@ -167,7 +169,8 @@ func _unbind_deposits() -> void:
 		GameClock.guest_time_shown.disconnect(_on_guest_time_for_deposits)
 
 
-func _on_deposit_day(_day: int) -> void:
+func _on_deposit_day(day: int) -> void:
+	_deposit_day = day
 	_refresh_deposits()
 
 

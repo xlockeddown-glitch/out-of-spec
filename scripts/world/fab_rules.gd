@@ -5,6 +5,8 @@ extends RefCounted
 ## Inputs a recipe may name. Anything else is refused, not written into the farm.
 const PLAIN_INPUTS: Array[String] = ["stone", "crystal_ore", "optical_silk_spools"]
 const COLLECTIBLE_INPUT: String = "walk_collectibles/"
+## Stores a recipe may fill. Anything else is skipped at load, not written into the farm.
+const OUTPUT_STORES: Array[String] = ["parts", "tools", "decor_found"]
 
 
 static func material_name(id: String) -> String:
@@ -28,7 +30,34 @@ static func inputs_problem(inputs: Variant) -> String:
 	for id: Variant in inputs:
 		if not id is String or not input_ok(id):
 			return "has unknown input '%s'." % str(id)
+		if not positive_count(inputs[id]):
+			return "has a bad quantity for '%s'." % str(id)
 	return ""
+
+
+## Why a recipe row cannot be loaded, or "". Quantities are positive whole numbers
+## (JSON gives those as floats). The output store is parts, tools or decor_found.
+static func recipe_problem(record: Dictionary) -> String:
+	var inputs: String = inputs_problem(record.get("inputs"))
+	if inputs != "":
+		return inputs
+	var store: String = str(record.get("output_store", ""))
+	if not OUTPUT_STORES.has(store):
+		return "has output store '%s'." % store
+	if not positive_count(record.get("count")):
+		return "has a bad output count."
+	return ""
+
+
+## A recipe quantity: a positive whole number. A bool is not one, even though it is an int.
+static func positive_count(value: Variant) -> bool:
+	if typeof(value) == TYPE_BOOL:
+		return false
+	if value is int:
+		return value > 0
+	if value is float:
+		return is_finite(value) and value >= 1.0 and value == floorf(value)
+	return false
 
 
 static func stock(farm: Node, id: String) -> int:
@@ -85,6 +114,7 @@ static func craft(farm: Node, recipe_id: String, player_id: String) -> String:
 	return ""
 
 
+## Shape only. An id that is not a current recipe output still loads: the recipe list changes.
 static func saved_problem(data: Dictionary) -> String:
 	for field: String in ["parts", "tools"]:
 		var held: Variant = data.get(field, {})
@@ -92,14 +122,6 @@ static func saved_problem(data: Dictionary) -> String:
 			return "Invalid workshop stock in %s." % field
 		for key: Variant in held:
 			var count: Variant = held[key]
-			if typeof(count) == TYPE_BOOL or not key is String or not _known_output(field, key) or not WalkAreaState.is_count(count):
+			if typeof(count) == TYPE_BOOL or not key is String or not WalkAreaState.is_count(count):
 				return "Invalid workshop stock in %s." % field
 	return ""
-
-
-## True when a recipe puts `id` into the parts or tools store.
-static func _known_output(store: String, id: String) -> bool:
-	for recipe: Dictionary in DataManager.get_records(&"recipes", "recipes"):
-		if str(recipe.get("output_store", "")) == store and str(recipe.get("output_id", "")) == id:
-			return true
-	return false

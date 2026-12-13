@@ -4714,11 +4714,11 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
-	MechRules.wear(self, "robot", MechRules.ROBOT_WEAR_PER_JOB)
 	for model: String in JOB_WEARS[job]:
 		var sensor: DriftingSensor = get_sensor("%s@%s" % [model, robot_id])
 		if sensor != null:
 			sensor.add_usage(1.0)
+	MechRules.wear(self, "robot", MechRules.ROBOT_WEAR_PER_JOB)
 
 
 ## How far off a robot's work is, as a share of the unit's MPE, when its worst
@@ -6673,12 +6673,12 @@ func open_fissures() -> int:
 func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 	if not fissure_id in FISSURES or not is_fissure_available(fissure_id):
 		return false
-	MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	mined_fissures[fissure_id] = GameClock.get_day_index()
 	crystal_ore += 1
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
 	fissures_changed.emit()
+	MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	return true
 
 
@@ -6785,19 +6785,20 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
 	drain_rover_battery(rover_id, meters, player_id)
 	if count_driving:
-		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M)
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
 	# counted unless it is the farm rover lent to the zone.
-	if rover_id == TUNNEL_ROVER and not rover_lent:
-		return
-	var were_due: bool = wheels_due()
-	wheel_meters += meters
-	if wheels_due() and not were_due:
-		post_phone("BRAM: Your wheel nuts are due a re-torque. Bring the rover by my bay when you pass.")
-		wheels_changed.emit()
+	if not (rover_id == TUNNEL_ROVER and not rover_lent):
+		var were_due: bool = wheels_due()
+		wheel_meters += meters
+		if wheels_due() and not were_due:
+			post_phone("BRAM: Your wheel nuts are due a re-torque. Bring the rover by my bay when you pass.")
+			wheels_changed.emit()
+	# Condition is the last workshop write, so the bench hears it after the rest of this tick.
+	if count_driving:
+		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M)
 
 
 ## Meters between two wheel services [PLACEHOLDER].
@@ -12070,7 +12071,6 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 	var at := Vector2i(cell.x, cell.z)
 	var problem: String = dig_problem(at) if cell.y == 0 else "This ground can't be dug."
 	if problem == "":
-		MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 		dug[at] = dug.get(at, 0) + 1
 		if dug[at] > dug_paid.get(at, 0):
 			dug_paid[at] = dug[at]
@@ -12086,6 +12086,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			crystal_ore += OrePocket.ORE
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
+		MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	return problem
 
 

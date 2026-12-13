@@ -61,6 +61,9 @@ const MAX_BEAM_STEPS: int = 80
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
 	for node_id: String in saved.get("node_taken_days", {}):
+		# A retired deposit id is not a seam. Keep the count out of play; the save itself was valid.
+		if area != null and area.node_in(node_id).is_empty():
+			continue
 		node_taken_days[node_id] = int(saved.node_taken_days[node_id])
 	for step: Variant in saved.get("progress", {}):
 		progress[step] = int(saved.progress[step])  # a JSON round trip gives whole floats
@@ -606,10 +609,10 @@ static func saved_problem(raw: Variant) -> String:
 		var taken: Variant = entry.get("node_taken_days", {})
 		if not taken is Dictionary:
 			return "Mining deposit days must be a dictionary."
-		var mined_area: WalkArea = WalkArea.get_area(str(key)) if key is String else null
+		# Shape only. A node id the area no longer has still loads; an unknown id is ignored in play.
 		for node_id: Variant in taken:
 			var day: Variant = taken[node_id]
-			if typeof(day) == TYPE_BOOL or not node_id is String or mined_area == null or mined_area.node_in(node_id).is_empty() or not is_count(day):
+			if typeof(day) == TYPE_BOOL or not node_id is String or not is_count(day):
 				return "Invalid mining deposit day."
 		var steps: Variant = entry.get("progress", {})
 		if not steps is Dictionary:

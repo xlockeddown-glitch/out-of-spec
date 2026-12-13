@@ -250,9 +250,9 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 			continue
 
 		if label == "recipes/recipes":
-			var input_problem: String = FabRules.inputs_problem(record.get("inputs"))
-			if input_problem != "":
-				push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, input_problem])
+			var recipe_problem: String = FabRules.recipe_problem(record)
+			if recipe_problem != "":
+				push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, recipe_problem])
 				continue
 
 		if label == "zones/zones":

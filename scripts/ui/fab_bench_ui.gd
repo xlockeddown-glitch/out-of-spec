@@ -161,7 +161,8 @@ func _refresh() -> void:
 		if reason != "":
 			_cost.text += "\n" + reason
 	_service.text = "Repair" if repair else "Install upgrade"
-	_service.disabled = _busy or reason != ""
+	# Repair stops at good shape, the same line MechRules.problem uses, not at FULL.
+	_service.disabled = _busy or reason != "" or (repair and condition >= MechRules.GOOD_AT)
 
 
 func _make() -> void:

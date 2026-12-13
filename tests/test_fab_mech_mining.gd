@@ -249,6 +249,11 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	farm.add_rover_usage(1000.0)
 	if not is_equal_approx(float(farm.gear_condition["rover"]), 49.4) or signals[0] != before_signal + 1:
 		problems.append("A percent of driving should wear and emit: %s signals %d." % [farm.gear_condition["rover"], signals[0] - before_signal])
+	farm.gear_condition["rover"] = 30.4
+	before_signal = signals[0]
+	MechRules.wear(farm, "rover", 0.8)
+	if not is_equal_approx(float(farm.gear_condition["rover"]), 29.6) or signals[0] != before_signal + 1:
+		problems.append("Wear from 30.4 to 29.6 should emit workshop_changed: %s signals %d." % [farm.gear_condition["rover"], signals[0] - before_signal])
 	farm.gear_condition["robot"] = MechRules.FULL
 	before_signal = signals[0]
 	farm._wear_robot("no-robot", "calibrate")
@@ -488,12 +493,11 @@ func test_saved_workshop_rejects_bad_numbers_and_ids() -> String:
 		{"parts": {"service_bracket": -1}},
 		{"parts": {"service_bracket": 1.5}},
 		{"parts": {"service_bracket": true}},
-		{"parts": {"not_a_part": 1}},
 		{"tools": {"stone_pickaxe": false}},
 		{"walk_areas": {MineCrawl.ID: {"node_taken_days": {"stone_seam": -1}}}},
 		{"walk_areas": {MineCrawl.ID: {"node_taken_days": {"stone_seam": 1.5}}}},
 		{"walk_areas": {MineCrawl.ID: {"node_taken_days": {"stone_seam": true}}}},
-		{"walk_areas": {MineCrawl.ID: {"node_taken_days": {"no_such_node": 1}}}},
+		{"walk_areas": {MineCrawl.ID: {"node_taken_days": {"stone_seam": false}}}},
 	]
 	for bad: Dictionary in cases:
 		var data := farm.farm_to_dict()
@@ -502,15 +506,22 @@ func test_saved_workshop_rejects_bad_numbers_and_ids() -> String:
 		if farm.farm_dict_problem(data) == "":
 			problems.append("Accepted bad workshop save %s." % bad)
 	var whole := farm.farm_to_dict()
-	whole["parts"] = {"service_bracket": 2.0}
-	whole["walk_areas"] = {MineCrawl.ID: {"node_taken_days": {"stone_seam": 12.0}}}
+	whole["parts"] = {"service_bracket": 2.0, "not_a_part": 1}
+	whole["tools"] = {"retired_pick": 2.0}
+	whole["walk_areas"] = {MineCrawl.ID: {"node_taken_days": {"stone_seam": 12.0, "no_such_node": 1}}}
 	if farm.farm_dict_problem(whole) != "":
-		problems.append("A whole JSON count and a known deposit day should load: %s" % farm.farm_dict_problem(whole))
+		problems.append("A whole JSON count and a retired part or deposit id should load: %s" % farm.farm_dict_problem(whole))
+	if farm.farm_from_dict(whole) != "" or int(farm.parts.get("not_a_part", 0)) != 1:
+		problems.append("A retired part id should load with its count.")
+	if int(farm.walk_area_state(MineCrawl.ID).node_taken_days.get("no_such_node", -1)) != -1:
+		problems.append("An unknown deposit id should be ignored on load.")
+	if int(farm.walk_area_state(MineCrawl.ID).node_taken_days.get("stone_seam", -1)) != 12:
+		problems.append("A known deposit day should still load beside an unknown id.")
 	farm.free()
 	return "\n".join(problems)
 
 
-func test_workshop_changed_delivers_the_bench_and_node_days_to_a_guest() -> String:
+func test_workshop_changed_delivers_the_bench_while_node_days_ride_the_farm_blob() -> String:
 	var host := _farm()
 	var guest := _farm()
 	guest.local_player_id = "guest_workshop"
@@ -551,6 +562,62 @@ func test_workshop_changed_delivers_the_bench_and_node_days_to_a_guest() -> Stri
 	host.free()
 	guest.free()
 	return problem
+
+
+func test_a_host_craft_or_mine_emits_workshop_changed() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	var signals: Array[int] = [0]
+	farm.workshop_changed.connect(func() -> void: signals[0] += 1)
+	farm.stone = 2
+	var before := signals[0]
+	if farm.fab_craft("service_bracket", ME) != "" or signals[0] != before + 1:
+		problems.append("A host craft should emit workshop_changed once, got %d." % (signals[0] - before))
+	var previous_day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 3.0
+	before = signals[0]
+	if farm.walk_mine_node(MineCrawl.ID, "stone_seam", ME) != "" or signals[0] <= before:
+		problems.append("A host mining action should emit workshop_changed, got %d." % (signals[0] - before))
+	GameClock.elapsed_days = previous_day
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_loader_skips_a_recipe_with_a_bad_input_quantity_or_store() -> String:
+	var required: Array = ["display_name", "inputs", "output_store", "output_id", "count", "min_level", "source"]
+	var good := {
+		"id": "fixture_good",
+		"display_name": "Fixture",
+		"inputs": {"stone": 2.0},
+		"output_store": "parts",
+		"output_id": "fixture_good",
+		"count": 1.0,
+		"min_level": 1,
+		"source": "craft_service_bracket",
+	}
+	var bad_input := good.duplicate(true)
+	bad_input["id"] = "fixture_bad_input"
+	bad_input["inputs"] = {"sand": 1}
+	var bad_shape := good.duplicate(true)
+	bad_shape["id"] = "fixture_bad_shape"
+	bad_shape["inputs"] = ["stone"]
+	var bad_qty := good.duplicate(true)
+	bad_qty["id"] = "fixture_bad_qty"
+	bad_qty["inputs"] = {"stone": -1}
+	var bad_store := good.duplicate(true)
+	bad_store["id"] = "fixture_bad_store"
+	bad_store["output_store"] = "credits"
+	var bad_count := good.duplicate(true)
+	bad_count["id"] = "fixture_bad_count"
+	bad_count["count"] = -2
+	var index: Dictionary = DataManager._index_records("recipes/recipes", [good, bad_input, bad_shape, bad_qty, bad_store, bad_count], required)
+	var problems: Array[String] = []
+	if not index.has(StringName("fixture_good")):
+		problems.append("A recipe with whole JSON quantities should load.")
+	for id: String in ["fixture_bad_input", "fixture_bad_shape", "fixture_bad_qty", "fixture_bad_store", "fixture_bad_count"]:
+		if index.has(StringName(id)):
+			problems.append("%s should be skipped." % id)
+	return "\n".join(problems)
 
 
 func test_bench_shows_a_condition_delivered_by_workshop_changed() -> String:
