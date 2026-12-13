@@ -9,7 +9,7 @@ extends Node3D
 ## in ZoneDepth.arrive_at (see `begin`), and the exit swaps back to the area's `exit_scene`.
 
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
-const REACH_M: float = 2.6
+const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
 ## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
 const SLICK_ACCEL: float = 3.0
@@ -19,6 +19,10 @@ const DOOR_COLOR := Color(0.55, 0.40, 0.16)
 const LEVER_COLOR := Color(0.80, 0.30, 0.20)
 const CACHE_COLOR := Color(0.25, 0.60, 0.70)
 const HATCH_COLOR := Color(0.70, 0.62, 0.20)
+const PUZZLE_COLOR := Color(0.85, 0.65, 0.25)
+const AIR_COLOR := Color(0.40, 0.75, 0.95)
+const PLATE_COLOR := Color(0.60, 0.55, 0.50)
+const SWITCH_COLOR := Color(0.55, 0.85, 0.45)
 
 ## Which area to build; set by `begin` before the swap here.
 static var area_id: String = ""
@@ -32,6 +36,7 @@ var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
 var cache_nodes: Dictionary = {}
 var door_bodies: Dictionary = {}
+var valve_labels: Dictionary = {}
 var hatch_click: Clickable
 ## Slice 322: the puzzle pieces' scene side.
 var pieces: WalkAreaPieces
@@ -50,6 +55,9 @@ var _leaving: bool = false
 var _refresh_s: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
+var _env: Environment
+var _cell: Vector2i = Vector2i(-1, -1)
+var _levels_seen: Array[int] = []
 
 
 ## Called by the place that opens an area: remembers which, and the rover's parked pose, which
@@ -97,6 +105,7 @@ func _process(delta: float) -> void:
 		refresh()
 	tick_hazards(delta)
 	pieces.tick(delta)
+	track_cell()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
@@ -110,6 +119,8 @@ func _process(delta: float) -> void:
 
 ## The hazard clocks one tick: each does something only where the area has it.
 func tick_hazards(delta: float) -> void:
+	if _leaving:  # one "Out of air" toast, not one a frame until the scene swaps
+		return
 	state.tick_air(delta)
 	state.tick_cold(delta)
 	if state.air_out():
@@ -130,12 +141,17 @@ func readout_text() -> String:
 		parts.append("AIR %d s" % ceili(state.air_left_s()))
 	if area.has_hazard("cold"):
 		parts.append("COLD %d s" % ceili(state.cold_left_s()))
-	if area.has_hazard("dark"):
+	if area.has_hazard("air") and not area.refills.is_empty():
+		parts.append("REFILLS %d" % state.refills_left())
+	if area.has_hazard("dark") or not area.dark_cells.is_empty() and area.is_dark_cell(area.world_to_cell(walker.global_position)):
 		parts.append("DARK")
 	if area.has_hazard("falls"):
 		parts.append("LEDGES")
 	if state.carrying:
 		parts.append("CARRYING HEATER")
+	var level: int = area.level_of(area.world_to_cell(walker.global_position))
+	if level >= 0:
+		parts.append(str(area.levels[level]["name"]))
 	return "   ".join(parts)
 
 
@@ -157,11 +173,13 @@ func refresh() -> void:
 		click.collision_layer = 0 if gone else 8
 	if pieces != null:
 		pieces.refresh()
+	_refresh_valves()
 
 
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
 func _merged(fresh: WalkAreaState) -> WalkAreaState:
 	state.copy_visit_to(fresh)
+	fresh.refills_used = state.refills_used
 	return fresh
 
 
@@ -185,6 +203,11 @@ func use_nearest() -> void:
 		if d <= best_d:
 			best_d = d
 			best = pieces.use.bind(str(piece["id"]))
+	for piece: Array in _puzzle_pieces():
+		var d2: float = _dist(piece[0])
+		if d2 <= best_d:
+			best_d = d2
+			best = piece[1]
 	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 	if hatch_d <= best_d:
 		best = _on_hatch
@@ -229,12 +252,10 @@ func _on_cache(cache_id: String) -> void:
 	if str(problem) != "":
 		_toast(str(problem))
 	else:
-		var reward: Dictionary = cache["reward"]
-		var text: String = "You take %d CR" % int(reward.get("credits", 0))
-		if not (reward.get("decor", []) as Array).is_empty():
-			text += " and " + ", ".join((reward["decor"] as Array).map(func(id: Variant) -> String: return str(id).replace("_", " ")))
-		_toast(text + ".")
-		pieces.cache_xp()
+		_toast(WalkPuzzles.reward_text(cache["reward"]))
+		_skill_xp("scavenging", 1)  # slice 319 skill: per cache.
+		if not (cache["reward"] as Dictionary).get("standards", []).is_empty() or not (cache["reward"] as Dictionary).get("decor", []).is_empty():
+			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
 
 
 func _on_hatch() -> void:
@@ -257,6 +278,170 @@ func leave() -> void:
 # Stamina XP: the host counts every walker's steps here as on the farm
 # (CoopWalkers.area_moved / area_walked -> GameState.add_walk_distance), so a
 # guest never gives itself XP.
+
+# --- Puzzles, levels and air (slice 323) --------------------------------------------
+
+## Everything E works on besides levers, caches and the hatch: [world spot, Callable] pairs.
+func _puzzle_pieces() -> Array[Array]:
+	var found: Array[Array] = []
+	for ladder: Dictionary in area.ladders:
+		found.append([area.cell_to_world(ladder["cell"]), _on_ladder.bind(str(ladder["id"]))])
+	for refill: Dictionary in area.refills:
+		found.append([area.cell_to_world(refill["cell"]), _on_refill.bind(str(refill["id"]))])
+	for valve: Dictionary in area.valves:
+		found.append([area.cell_to_world(valve["cell"]), _on_valve.bind(str(valve["id"]))])
+	for pulled: Dictionary in area.pair_switches:
+		found.append([area.cell_to_world(pulled["cell"]), _on_switch.bind(str(pulled["id"]))])
+	return found
+
+
+## Climbing: the walker is set at the ladder's other end (a ladder is two cells, 4 m, apart).
+func _on_ladder(ladder_id: String) -> void:
+	var ladder: Dictionary = area.ladder_in(ladder_id)
+	if ladder.is_empty() or not _near(area.cell_to_world(ladder["cell"])):
+		return
+	walker.global_position = area.cell_to_world(ladder["to_cell"])
+	walker.velocity = Vector3.ZERO
+	track_cell()
+
+
+## Air station: refills the air, a few times a visit (the count is this visit's, not saved).
+func _on_refill(refill_id: String) -> void:
+	var refill: Dictionary = area.refill_in(refill_id)
+	if refill.is_empty() or not _near(area.cell_to_world(refill["cell"])):
+		return
+	var problem: String = state.use_refill()
+	if problem != "":
+		_toast(problem)
+		return
+	_toast("Air refilled. %d refills left here." % state.refills_left())
+	_skill_xp("suit_ops", 1)  # slice 319 skill: a refill used.
+
+
+func _on_valve(valve_id: String) -> void:
+	var valve: Dictionary = area.valve_in(valve_id)
+	if _busy or valve.is_empty() or not _near(area.cell_to_world(valve["cell"])):
+		return
+	_busy = true
+	var was_open: Array[String] = state.solved.duplicate()
+	var problem: Variant = await FarmCommands.request(&"turn_walk_valve", [area.id, valve_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))
+		return
+	_toast("Steam door open." if state.solved.size() > was_open.size() else "Valve at %d." % int(state.valve_pos.get(valve_id, 0)))
+	if state.solved.size() > was_open.size():
+		_skill_xp("electrics", 1)  # slice 319 skill: a valve door solved.
+
+
+func _on_switch(switch_id: String) -> void:
+	var pulled: Dictionary = area.switch_in(switch_id)
+	if _busy or pulled.is_empty() or not _near(area.cell_to_world(pulled["cell"])):
+		return
+	_busy = true
+	var was_open: Array[String] = state.solved.duplicate()
+	var problem: Variant = await FarmCommands.request(&"pull_walk_switch", [area.id, switch_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))
+		return
+	var solved: bool = state.solved.size() > was_open.size()
+	_toast("Both switches held. The door opens for good." if solved else "Switch held for %d s. Pull the other one." % int(WalkPuzzles.HOLD_S))
+	if solved:
+		_skill_xp("bypass", 1)  # slice 319 skill: a switch door solved.
+
+
+## A step onto a plate cell (called as the walker moves): the host checks the order.
+func _on_plate(plate_id: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var was_open: Array[String] = state.solved.duplicate()
+	var problem: Variant = await FarmCommands.request(&"step_walk_plate", [area.id, plate_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))
+	elif state.solved.size() > was_open.size():
+		_toast("The plates lock. A door opens.")
+		_skill_xp("bypass", 1)  # slice 319 skill: a plate door solved.
+	else:
+		_toast("Click.")
+
+
+## Per tick: when the walker moves to a new cell, light, level and plates follow.
+func track_cell() -> void:
+	var cell: Vector2i = area.world_to_cell(walker.global_position)
+	if cell == _cell:
+		return
+	_cell = cell
+	var reach: float = state.light_reach_at(cell)
+	_torch.omni_range = reach
+	_env.ambient_light_energy = 0.35 if area.is_dark_cell(cell) or area.has_hazard("dark") else 0.8
+	var level: int = area.level_of(cell)
+	if level >= 0 and not level in _levels_seen:
+		_levels_seen.append(level)
+		_toast(str(area.levels[level]["name"]))
+		_skill_xp("spelunking", 1)  # slice 319 skill: each level entered.
+		if _levels_seen.size() > 1:
+			_skill_xp("navigation", 1)  # slice 319 skill: a new level by ladder.
+	for plate: Dictionary in area.plates:
+		if plate["cell"] == cell:
+			_on_plate(str(plate["id"]))
+
+
+func _build_puzzle_props() -> void:
+	for level: Dictionary in area.levels:
+		_root.add_child(TunnelLook.label(str(level["name"]), area.cell_to_world(Vector2i(area.width() / 2, int(level["rows_from"]) + 1)) + Vector3(0.0, 2.0, 0.0), level["tint"]))
+	for ladder: Dictionary in area.ladders:
+		var at: Vector3 = area.cell_to_world(ladder["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 2.2, 0.15)), at + Vector3(0.0, 1.1, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
+		_root.add_child(TunnelLook.label("LADDER", at + Vector3(0.0, 2.6, 0.0), PUZZLE_COLOR))
+		_click(at, "Ladder: press %s. %s" % [Controls.prompt(&"interact"), str(ladder["text"])], _on_ladder.bind(str(ladder["id"])))
+	for refill: Dictionary in area.refills:
+		var at: Vector3 = area.cell_to_world(refill["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 1.2, 0.6)), at + Vector3(0.0, 0.6, 0.0), TunnelLook.flat_mat(AIR_COLOR)))
+		_root.add_child(TunnelLook.label("AIR", at + Vector3(0.0, 1.7, 0.0), AIR_COLOR))
+		_click(at, "Air station: press %s to refill your air (a few times a visit)." % Controls.prompt(&"interact"), _on_refill.bind(str(refill["id"])))
+	for valve: Dictionary in area.valves:
+		var at: Vector3 = area.cell_to_world(valve["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.8, 0.5)), at + Vector3(0.0, 0.4, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
+		var tag: Label3D = TunnelLook.label("VALVE", at + Vector3(0.0, 1.4, 0.0), PUZZLE_COLOR)
+		_root.add_child(tag)
+		valve_labels[str(valve["id"])] = tag
+		_click(at, "Steam valve: press %s to turn it one step." % Controls.prompt(&"interact"), _on_valve.bind(str(valve["id"])))
+	for plate: Dictionary in area.plates:
+		var at: Vector3 = area.cell_to_world(plate["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.06, 1.4)), at + Vector3(0.0, 0.03, 0.0), TunnelLook.flat_mat(PLATE_COLOR)))
+		_root.add_child(TunnelLook.label("PLATE", at + Vector3(0.0, 0.8, 0.0), PLATE_COLOR))
+	for pulled: Dictionary in area.pair_switches:
+		var at: Vector3 = area.cell_to_world(pulled["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(SWITCH_COLOR)))
+		_root.add_child(TunnelLook.label("SWITCH", at + Vector3(0.0, 1.6, 0.0), SWITCH_COLOR))
+		_click(at, "Switch: press %s. Hold both at once (%d s)." % [Controls.prompt(&"interact"), int(WalkPuzzles.HOLD_S)], _on_switch.bind(str(pulled["id"])))
+
+
+## Valve readings follow the saved positions.
+func _refresh_valves() -> void:
+	for valve_id: String in valve_labels:
+		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [int(state.valve_pos.get(valve_id, 0)), int(area.valve_in(valve_id)["states"]) - 1]
+
+
+## One small XP call through slice 319's hook; skips a skill id that is missing, so a rename never crashes.
+func _skill_xp(skill_id: String, points: int) -> void:
+	if not GameState.skill_ids().has(skill_id):
+		return
+	if CoopSession.is_guest():  # the host owns skills; a guest's XP for its own solves is a follow-up
+		return
+	GameState.give_skill_xp(skill_id, points, GameState.local_player_id)
 
 
 # --- Co-op ------------------------------------------------------------------------
@@ -303,6 +488,7 @@ func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
+	_env = env
 	add_child(world_env)
 
 
@@ -313,6 +499,9 @@ func _build_floor_and_walls() -> void:
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
 	var floor_mat: Material = TunnelLook.flat_mat(area.look.get("floor", FLOOR_COLOR))
+	var level_mats: Array[Material] = []
+	for level: Dictionary in area.levels:
+		level_mats.append(TunnelLook.flat_mat(level["tint"]))
 	var wall_mat: Material = TunnelLook.flat_mat(area.look.get("wall", WALL_COLOR))
 	var chasm_mat: Material = TunnelLook.flat_mat(Color(0.05, 0.03, 0.03))
 	for y: int in area.height():
@@ -324,7 +513,7 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 			else:
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), chasm_mat if area.char_at(cell) == WalkArea.LEDGE else floor_mat))
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), chasm_mat if area.char_at(cell) == WalkArea.LEDGE else (level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat)))
 
 
 func _touches_floor(cell: Vector2i) -> bool:
@@ -372,6 +561,7 @@ func _build_props() -> void:
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
+	_build_puzzle_props()
 	var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 	_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
 	_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))

@@ -190,7 +190,7 @@ func test_puzzle_state_saves_loads_and_survives_json() -> String:
 	if not "d_frost" in back.solved or not "recv" in back.solved or back.mirror_turn("m1") != 2 or back.mirror_turn("m2") != 1:
 		# m2 starts at 3 and is turned twice (3 to 0 to 1)
 		return "Solved doors and mirror turns must survive a save."
-	if not back.door_open("d_beam") or not back.is_looted("c0") or not "gauge_block_set" in back.decor:
+	if not back.door_open("d_beam") or not back.is_looted("c0") or not "decor_gauge_block_set" in (back.area.cache_in("c0")["reward"]["decor"] as Array):
 		return "Doors, loot and decor must survive a save."
 	if back.carrying or not back.thaw_s.is_empty():
 		return "A carried heater is this visit only."
@@ -200,7 +200,7 @@ func test_puzzle_state_saves_loads_and_survives_json() -> String:
 	var again := WalkAreaState.new(_valles(), JSON.parse_string(JSON.stringify(valles.to_dict())))
 	if not "winch" in again.solved or not again.passable(Vector2i(9, 7)):
 		return "A run-out bridge must stay out after a reload."
-	for bad: Variant in [{ "a": { "solved": "x" } }, { "a": { "decor": [1] } }, { "a": { "counters": [] } }, { "a": { "counters": { "m": "x" } } }]:
+	for bad: Variant in [{ "a": { "solved": "x" } }, { "a": { "counters": [] } }, { "a": { "counters": { "m": "x" } } }]:
 		if WalkAreaState.saved_problem(bad) == "":
 			return "A bad saved entry must be refused: %s" % [bad]
 	return ""
@@ -228,7 +228,7 @@ func test_the_host_works_pieces_and_caches_pay_once() -> String:
 		problem = "The gauge blocks pay 30 CR."
 	if problem == "" and (farm.loot_walk_cache(IceCrawl.ID, "c0") == "" or farm.credits != before + 30):
 		problem = "A cache pays once."
-	if problem == "" and not "gauge_block_set" in farm.walk_area_state(IceCrawl.ID).decor:
+	if problem == "" and int(farm.decor_found.get("decor_gauge_block_set", 0)) != 1:
 		problem = "The cache's decor id is kept."
 	FarmCommands.guest = true
 	if problem == "" and farm.pull_walk_lever(IceCrawl.ID, "m2") == "":
@@ -435,7 +435,7 @@ func test_an_old_save_with_only_levers_and_looted_loads() -> String:
 	if WalkAreaState.saved_problem(raw) != "":
 		return "An old save must still be valid."
 	var state := WalkAreaState.new(_ice(), raw[IceCrawl.ID])
-	if not state.solved.is_empty() or not state.counters.is_empty() or not state.decor.is_empty() or not state.is_looted("c0"):
+	if not state.solved.is_empty() or not state.counters.is_empty() or not state.is_looted("c0"):
 		return "An old save keeps its loot and starts the new parts empty."
 	if state.mirror_turn("m2") != 3 or state.door_open("d_frost"):
 		return "An old save starts the pieces at their own start."

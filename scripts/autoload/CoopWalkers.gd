@@ -485,6 +485,7 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 
 
 func leave_area(player_id: String) -> void:
+	WalkPuzzles.forget_player(player_id)
 	if in_area.erase(player_id):
 		_heard_at.erase(player_id)
 		if player_id == farm.local_player_id and _is_guest():
@@ -533,7 +534,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
-		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
+		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M and not area.is_ladder_jump(last, at):
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
 		if absf(float(pose[4])) > STOPPED_MPS:
@@ -560,14 +561,26 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	farm.add_walk_distance(step, player_id)
 
 
+## Where each on-foot area is entered from: area id -> [the zone it hangs off, a Callable taking the
+## rover's spot and saying whether it is parked at that hub's hatch]. One more line for a new area.
+func _area_entries() -> Dictionary:
+	return {
+		MineCrawl.ID: [MineDepth.ZONE, MineCrawl.near_hub_hatch],
+		OlympusCrawl.ID: [OlympusDepth.ZONE, OlympusCrawl.near_hub_hatch],
+		IceCrawl.ID: [IceDepth.ZONE, IceCrawl.near_hub_hatch],
+		VallesCrawl.ID: [VallesDepth.ZONE, VallesCrawl.near_hub_hatch],
+	}
+
+
 ## Host: a guest may start in an area only from the hub hatch it leads from (the host
 ## has it in the zone, its rover parked at the hatch), and at the area's own start.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
-	if not area.near_hub.is_valid() or is_out(player_id):
+	var entry: Array = _area_entries().get(area.id, [])
+	if entry.is_empty() or is_out(player_id):
 		return false
-	if farm.place_of(player_id) != area.hub_place or farm.depth_of(player_id) != 0:
+	if farm.place_of(player_id) != entry[0] or farm.depth_of(player_id) != 0:
 		return false
-	if not area.near_hub.call(rovers.place(GameState.TUNNEL_ROVER).origin):
+	if not (entry[1] as Callable).call(rovers.place(GameState.TUNNEL_ROVER).origin):
 		return false
 	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 
