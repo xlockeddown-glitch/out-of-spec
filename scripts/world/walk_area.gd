@@ -42,6 +42,8 @@ var caches: Array[Dictionary] = []
 var levers: Array[Dictionary] = []
 ## [{ "id": String, "cell": Vector2i }]; a closed door is a wall.
 var doors: Array[Dictionary] = []
+## Slice 326: pools to fish at, [{ "id": spot id (data/fish.json), "cell": Vector2i }].
+var fishing_spots: Array[Dictionary] = []
 ## Free-form extra props for a later slice's scene: [{ "kind": String, "cell": Vector2i }].
 var pieces: Array[Dictionary] = []
 ## Where the exit hatch leads (a scene path) and what to call it.
@@ -121,6 +123,10 @@ static func _build() -> void:
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
+	for area_id: String in Fishing.AREA_SPOT_CELLS:
+		var found: Array = Fishing.AREA_SPOT_CELLS[area_id]
+		if _registry.has(area_id):
+			(_registry[area_id] as WalkArea).fishing_spots.append({ "id": found[0], "cell": found[1] })
 
 
 func width() -> int:
