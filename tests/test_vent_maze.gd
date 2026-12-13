@@ -13,7 +13,7 @@ func test_seeded_ducts() -> String:
 			return "Seed %d: %s" % [seed_value, problem]
 		if seed_value <= 60 or seed_value > 200:
 			var again: WalkArea = VentMaze.build(seed_value)
-			for key: String in ["rows", "caches", "doors", "levers", "pieces", "blast", "thin_air", "refills"]:
+			for key: String in ["rows", "caches", "doors", "levers", "pieces", "blast", "thin_air", "air_refills"]:
 				if area.get(key) != again.get(key):
 					return "Seed %d changed %s." % [seed_value, key]
 			if area.rows == VentMaze.build(seed_value - 1).rows:
@@ -26,7 +26,7 @@ func _check(area: WalkArea) -> String:
 		return area.problem()
 	if area.allows_pets() or not area.needs_suit() or not area.has_hazard("dark"):
 		return "The ducts are dark and require a suit."
-	if area.doors.size() != 2 or area.caches.size() != 5 or area.refills.size() != 4:
+	if area.doors.size() != 2 or area.caches.size() != 5 or area.air_refills.size() != 4:
 		return "Wrong prop count."
 	var far: Vector2i = area.cache_in("c4").cell
 	for gate: Dictionary in area.doors:
@@ -89,7 +89,7 @@ func _check(area: WalkArea) -> String:
 		if area.thin_air.has(path[j]):
 			if exposure == 0.0:
 				patches += 1
-				if path[j - 1] not in area.refills:
+				if path[j - 1] not in area.air_refills:
 					return "No refill before patch."
 			exposure += step_s
 			if exposure >= area.air_limit_s:
@@ -305,7 +305,7 @@ func _prop_cells(area: WalkArea) -> Array[Vector2i]:
 		cells.append(cache.cell)
 	for piece: Dictionary in area.pieces:
 		cells.append(piece.cell)
-	for cell: Vector2i in area.refills:
+	for cell: Vector2i in area.air_refills:
 		cells.append(cell)
 	for cell: Vector2i in area.blast.get("cells", []):
 		cells.append(cell)

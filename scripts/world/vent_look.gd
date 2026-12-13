@@ -47,7 +47,7 @@ static func equipment(root: Node3D, area: WalkArea) -> void:
 		var cells: Array = area.blast.cells
 		var middle: Vector3 = area.cell_to_world(cells.front()).lerp(area.cell_to_world(cells.back()), 0.5)
 		root.add_child(TunnelLook.label("VENT BLAST", middle + LABEL_UP, WARN))
-	for cell: Vector2i in area.refills:
+	for cell: Vector2i in area.air_refills:
 		var at: Vector3 = area.cell_to_world(cell)
 		root.add_child(TunnelLook.part(TunnelLook.box(TANK_SIZE), at + Vector3.UP * TANK_SIZE.y / 2.0, TunnelLook.flat_mat(TANK)))
 		root.add_child(TunnelLook.label("AIR REFILL", at + LABEL_UP, TANK))

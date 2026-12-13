@@ -85,7 +85,7 @@ static func _clear_layout(area: WalkArea) -> void:
 	area.pieces.clear()
 	area.rows.clear()
 	area.thin_air.clear()
-	area.refills.clear()
+	area.air_refills.clear()
 	area.blast = {}
 
 
@@ -202,7 +202,7 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 		return false
 	area.blast = { "cells": corridor, "reset": path[path.find(corridor[0]) - 1],
 		"period_s": PERIOD_S, "on_s": ON_S, "warn_s": WARN_S }
-	area.refills = tanks
+	area.air_refills = tanks
 	for fraction: float in PATCH_AT:
 		var center: Vector2i = path[roundi(length * fraction)]
 		area.pieces.append({ "kind": "thin_air", "cell": center })
@@ -287,7 +287,7 @@ static func _tanks_before_patches(area: WalkArea) -> bool:
 	var in_patch := false
 	for j: int in path.size():
 		if area.thin_air.has(path[j]):
-			if not in_patch and (j == 0 or path[j - 1] not in area.refills):
+			if not in_patch and (j == 0 or path[j - 1] not in area.air_refills):
 				return false
 			in_patch = true
 		else:

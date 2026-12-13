@@ -29,7 +29,7 @@ var hatch_cell: Vector2i = Vector2i.ZERO
 var hazards: Dictionary = { "air": false, "cold": false, "dark": false, "falls": false }
 ## Vent maze hazards (slice 325) [PLACEHOLDER]. Empty thin_air means area-wide air use.
 var thin_air: Dictionary = {}
-var refills: Array[Vector2i] = []
+var air_refills: Array[Vector2i] = []
 var blast: Dictionary = {}
 ## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
 var pets_allowed: bool = true
@@ -253,7 +253,7 @@ func problem() -> String:
 	for prop: Dictionary in levers + doors + caches:
 		if char_at(prop.cell) == WALL:
 			return "A prop of '%s' is in a wall." % id
-	for cell: Vector2i in thin_air.keys() + refills + blast.get("cells", []):
+	for cell: Vector2i in thin_air.keys() + air_refills + blast.get("cells", []):
 		if char_at(cell) != FLOOR:
 			return "A hazard or refill of '%s' needs floor." % id
 	for door: String in puzzle_door_ids():

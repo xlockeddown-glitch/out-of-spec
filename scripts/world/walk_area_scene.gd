@@ -215,7 +215,7 @@ func use_nearest() -> void:
 			if d <= best_d:
 				best_d = d
 				best = _on_cache.bind(str(cache["id"]))
-	for cell: Vector2i in area.refills:
+	for cell: Vector2i in area.air_refills:
 		var d: float = _dist(area.cell_to_world(cell))
 		if d <= best_d:
 			best_d = d

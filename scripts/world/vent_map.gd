@@ -68,7 +68,7 @@ func _draw() -> void:
 			draw_circle(_center(door.cell), PX * 0.4, FAN)
 		for cache: Dictionary in area.caches:
 			draw_circle(_center(cache.cell), PX * 0.35, WalkAreaScene.CACHE_COLOR)
-		for cell: Vector2i in area.refills:
+		for cell: Vector2i in area.air_refills:
 			draw_circle(_center(cell), PX * 0.35, REFILL)
 		draw_circle(_center(area.hatch_cell), PX * 0.45, WalkAreaScene.HATCH_COLOR)
 	draw_circle(_center(player), PX * 0.45, PLAYER)
