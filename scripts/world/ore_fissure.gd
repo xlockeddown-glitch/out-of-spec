@@ -74,15 +74,17 @@ func _build_visual() -> Node3D:
 			return model
 		push_warning("OreFissure: %s is not a scene; using voxel fallback." % MODEL_PATH)
 	var crystals := VoxelRock.prop("find", FALLBACK_SIZE, FALLBACK_TINT)
+	_accent_crystals(crystals, true)
 	var root := Node3D.new()
 	crystals.position.y = FALLBACK_SIZE.y * 0.5
 	root.add_child(crystals)
 	return root
 
 
-static func _accent_crystals(root: Node) -> void:
+static func _accent_crystals(root: Node, every_mesh: bool = false) -> void:
+	var prefix: String = String(ModelSlot.EMIT_PREFIX).to_lower()
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		if not String(node.name).to_lower().begins_with(ModelSlot.EMIT_PREFIX):
+		if not every_mesh and not String(node.name).to_lower().begins_with(prefix):
 			continue
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -94,5 +96,6 @@ static func _accent_crystals(root: Node) -> void:
 			var glow := source.duplicate() as StandardMaterial3D
 			glow.emission_enabled = true
 			glow.emission = glow.albedo_color
+			glow.emission_texture = glow.albedo_texture
 			glow.emission_energy_multiplier = CRYSTAL_EMIT
 			mesh_instance.set_surface_override_material(i, glow)

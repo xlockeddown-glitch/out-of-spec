@@ -300,7 +300,7 @@ static func stone_mesh(kind: StringName, size: Vector3, salt: int) -> ArrayMesh:
 	var pick: int = absi(salt)
 	var file: String = files[pick % files.size()]
 	var yaw: int = (pick >> 4) & (STONE_YAW_STEPS - 1)
-	var key := "%s|%s|%d" % [file, size, yaw]
+	var key := "%s|%s|%s|%d" % [kind, file, size, yaw]
 	if _stone_meshes.has(key):
 		return _stone_meshes[key]
 	var baked: ArrayMesh = _bake_stone(file, size, yaw)
@@ -309,6 +309,12 @@ static func stone_mesh(kind: StringName, size: Vector3, salt: int) -> ArrayMesh:
 	OccluderFade.convert_mesh(baked)
 	_stone_meshes[key] = baked
 	return baked
+
+
+## Drops the baked stone meshes so a reset starts clean.
+static func clear_stone_cache() -> void:
+	_stone_meshes.clear()
+	_stone_scenes.clear()
 
 
 static func _stone_scene(file: String) -> PackedScene:

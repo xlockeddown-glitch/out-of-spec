@@ -17,12 +17,13 @@ const ARCH_HINT: String = "Arch hill"
 ## The arch is the HillDressing rock of this kind (found in HillDressing.rocks()).
 const ARCH_FALLBACK_CELL := Vector2i(63, 3)
 
-## Voxel stand-ins for the old box slabs, faceted rocks and scrub balls. Same order as CLUTTER.
-const CLUTTER_FILE: PackedStringArray = [
-	"boulder_b", "boulder_c", "env_ventifact_rock",
-	"env_layered_outcrop", "zone_valles_layered_slab",
-	"mesa_scrub_bush", "mesa_scrub_bush", "mesa_scrub_bush", "mesa_scrub_bush",
-]
+## Voxel stand-ins for the old box slabs, faceted rocks and scrub balls, by CLUTTER row kind.
+## The nth row of a kind takes the nth file of that kind (wrapping).
+const CLUTTER_FILE: Dictionary[String, Array] = {
+	"rock": ["boulder_b", "boulder_c", "env_ventifact_rock"],
+	"slab": ["env_layered_outcrop", "zone_valles_layered_slab"],
+	"scrub": ["mesa_scrub_bush"],
+}
 
 ## Clutter round the arch hill: kind, offset from the arch (x, z) in metres, size
 ## (x, y, z) in metres and a turn in degrees. They stay off the wash south of the
@@ -178,9 +179,21 @@ func _seat_arch(dug: Dictionary[Vector2i, int]) -> void:
 static func _build_clutter(piece: Node3D, index: int) -> void:
 	var row: Dictionary = CLUTTER[index]
 	var size: Vector3 = row["size"]
-	var model: Node3D = LandmarkDressing.model(piece, CLUTTER_FILE[index], 1.0)
+	var kind: String = row["kind"]
+	if not CLUTTER_FILE.has(kind):
+		return
+	var nth: int = 0
+	for i: int in index:
+		if CLUTTER[i]["kind"] == kind:
+			nth += 1
+	var files: Array = CLUTTER_FILE[kind]
+	var model: Node3D = LandmarkDressing.model(piece, files[nth % files.size()], 1.0)
+	if model == null:
+		return
 	var bounds: AABB = _model_bounds(model)
-	var fit: float = minf(size.x / maxf(bounds.size.x, 0.001), size.z / maxf(bounds.size.z, 0.001))
+	var fit: float = 1.0
+	if bounds.size.x > 0.001 and bounds.size.z > 0.001:
+		fit = minf(size.x / bounds.size.x, size.z / bounds.size.z)
 	model.scale = Vector3.ONE * fit
 	model.rotation_degrees.y = float(row["turn"])
 

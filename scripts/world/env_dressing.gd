@@ -256,7 +256,13 @@ static func _decal_color(kind: StringName, base: Color, i: int, variant: int, ce
 
 
 ## Unit patch (radius about 1) so the instance scale rx, 1, rz still sizes it.
+static var _decal_meshes: Dictionary[String, ArrayMesh] = {}
+
+
 static func _decal_mesh(kind: StringName, variant: int) -> ArrayMesh:
+	var cache_key := "%s|%d" % [kind, variant]
+	if _decal_meshes.has(cache_key):
+		return _decal_meshes[cache_key]
 	var look: Array = DECAL_LOOK[kind]
 	var base: Color = look[0]
 	var salt: int = _decal_salt(kind)
@@ -294,6 +300,7 @@ static func _decal_mesh(kind: StringName, variant: int) -> ArrayMesh:
 		material.metallic = PUDDLE_METALLIC
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.surface_set_material(0, material)
+	_decal_meshes[cache_key] = mesh
 	return mesh
 
 

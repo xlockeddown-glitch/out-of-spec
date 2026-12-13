@@ -8,6 +8,16 @@ func test_stone_meshes_match_the_seed() -> String:
 	var b: ArrayMesh = BigScatter.stone_mesh(&"boulder", size, 11)
 	if a != b:
 		return "the same salt did not reuse one stone mesh"
+	# Rebuild with a cold cache, as on a second peer.
+	BigScatter.clear_stone_cache()
+	var rebuilt := BigScatter.stone_mesh(&"boulder", size, 11)
+	if rebuilt.get_surface_count() != a.get_surface_count():
+		return "a cold cache changed the stone surface count"
+	for surface: int in a.get_surface_count():
+		var original := a.surface_get_arrays(surface)
+		var fresh := rebuilt.surface_get_arrays(surface)
+		if original[Mesh.ARRAY_VERTEX] != fresh[Mesh.ARRAY_VERTEX] or original[Mesh.ARRAY_INDEX] != fresh[Mesh.ARRAY_INDEX]:
+			return "a cold cache changed the stone geometry"
 	var c: ArrayMesh = BigScatter.stone_mesh(&"boulder", size, 12)
 	if a == c:
 		return "a different salt reused the same stone mesh"
@@ -149,6 +159,85 @@ func test_fissure_crystals_keep_their_stone() -> String:
 		return "the crystals are still a flat lamp"
 	if lights > 0:
 		return "the fissure added a light"
+	return ""
+
+
+func test_every_model_file_exists() -> String:
+	var files: Array[String] = []
+	for kind: StringName in BigScatter.STONE_MODELS:
+		for file: String in BigScatter.STONE_MODELS[kind]:
+			files.append(file)
+	files.append_array(Array(LandingDressing.CARGO_FILES))
+	for file: String in RelayArchLandmarks.CLUTTER_FILE.values().reduce(
+			func(all: Array, row: PackedStringArray) -> Array: return all + Array(row), []):
+		files.append(file)
+	for bit: Dictionary in BasaltDressing.FLOW_BITS:
+		files.append(bit["file"])
+	files.append_array(["plateau_weather_mast", "env_old_lander_debris", "sub_sump_cistern",
+		"water_cistern", "twin_column_air_dryer", "woodlands_generator", "city_farm_pumping_engine"])
+	for file: String in files:
+		if not ResourceLoader.exists("res://assets/voxels/%s.glb" % file):
+			return "missing model %s.glb" % file
+	if not ResourceLoader.exists(OreFissure.MODEL_PATH):
+		return "missing the fissure model"
+	return ""
+
+
+func test_stone_fits_inside_its_collision_size() -> String:
+	for kind: StringName in BigScatter.STONE_MODELS:
+		var size := Vector3(BigScatter.RECIPES[kind][0]) * 0.5
+		for salt: int in [0, 1, 2, 3, 17]:
+			var box: AABB = BigScatter.stone_mesh(kind, size, salt).get_aabb()
+			var allowed := AABB(Vector3(-size.x * 0.5, 0.0, -size.z * 0.5), size).grow(0.01)
+			if not allowed.encloses(box):
+				return "%s stone (salt %d) sticks out of its collision size" % [kind, salt]
+	return ""
+
+
+func test_cooled_flow_bits_and_season_overlay() -> String:
+	var dressing := BasaltDressing.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(dressing)
+	var problem := ""
+	if dressing._flow_extras.size() != BasaltDressing.FLOW_BITS.size():
+		problem = "cooled flow has %d bits, wanted %d" % [dressing._flow_extras.size(), BasaltDressing.FLOW_BITS.size()]
+	else:
+		var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
+		var tinted: bool = HillDressing.SEASON_TINT.get(season, Color(0.0, 0.0, 0.0, 0.0)).a > 0.001
+		dressing._apply_flow_season()
+		if (dressing._flow.material_overlay != null) != tinted:
+			problem = "the flow season overlay does not follow the season tint"
+		# Rebuild frees the old pieces; a later day change must not touch them.
+		dressing.build({})
+		dressing._flow_day = -1
+		dressing._process(0.0)
+	dressing.free()
+	return problem
+
+
+func test_flow_bits_stay_off_the_rover_lane() -> String:
+	var density: Dictionary = BiomeData.density(&"basalt_ridge")
+	var clearing: Dictionary = DensityData.clearings(density)[0]
+	var lane: Dictionary = DensityData.lanes(density)[0]
+	var points: Array = lane["points"]
+	var half: float = lane["half_m"]
+	const BIT_RADIUS_M := 1.0
+	for bit: Dictionary in BasaltDressing.FLOW_BITS:
+		var at: Vector2 = clearing["at"] + (bit["at"] as Vector2)
+		for i: int in range(points.size() - 1):
+			if BiomeData.segment_gap(at, points[i], points[i + 1]) < half + BIT_RADIUS_M:
+				return "flow bit %s sits in the rover lane" % bit["file"]
+	return ""
+
+
+func test_decal_radius_stays_inside_the_unit_patch() -> String:
+	for kind: StringName in EnvDressing.DECAL_LOOK:
+		for variant: int in 4:
+			var mesh: ArrayMesh = EnvDressing._decal_mesh(kind, variant)
+			if mesh != EnvDressing._decal_mesh(kind, variant):
+				return "decal mesh for %s was not cached" % kind
+			for v: Vector3 in (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				if Vector2(v.x, v.z).length() > 1.0 + 0.0001:
+					return "%s decal radius is over 1" % kind
 	return ""
 
 

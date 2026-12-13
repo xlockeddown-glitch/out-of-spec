@@ -168,6 +168,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		remove_child(child)
 		child.queue_free()
 	_vents.clear()
+	_flow = null
+	_flow_extras.clear()
 	var ring_material := StandardMaterial3D.new()
 	ring_material.albedo_color = Color(0.1, 0.1, 0.12)
 	ring_material.roughness = 1.0
@@ -402,7 +404,7 @@ const FLOW_BITS: Array[Dictionary] = [
 	{"file": "env_basalt_rubble_variant", "at": Vector2(1.8, -1.1), "voxel_m": 0.14, "yaw": 18.0},
 	{"file": "basalt_column_cluster", "at": Vector2(-2.4, 1.2), "voxel_m": 0.11, "yaw": -24.0},
 	{"file": "env_basalt_rubble_variant", "at": Vector2(-0.6, 2.6), "voxel_m": 0.12, "yaw": 40.0},
-	{"file": "zone_basalt_pillar_stub", "at": Vector2(2.2, 1.6), "voxel_m": 0.16, "yaw": 7.0},
+	{"file": "zone_basalt_pillar_stub", "at": Vector2(0.9, 1.0), "voxel_m": 0.16, "yaw": 7.0},
 ]
 
 
@@ -443,6 +445,8 @@ func _flow_surface(piece: Node3D) -> void:
 	for bit: Dictionary in FLOW_BITS:
 		var spot: Vector2 = bit["at"]
 		var model: Node3D = LandmarkDressing.model(piece, bit["file"], bit["voxel_m"])
+		if model == null:
+			continue
 		var ground: float = Terrain.height(at + spot, {}, true) - piece.position.y
 		model.position = Vector3(spot.x, ground, spot.y)
 		model.rotation_degrees.y = bit["yaw"]
@@ -464,18 +468,19 @@ static func _crust_texture() -> ImageTexture:
 				if absf(fissure) < FLOW_CRACK_WIDTH:
 					tone = tone.darkened(FLOW_CRACK_DARKNESS)
 				image.set_pixel(x, z, tone)
-		image.generate_mipmaps()
 		_flow_texture = ImageTexture.create_from_image(image)
 	return _flow_texture
 
 
 func _apply_flow_season() -> void:
-	if _flow == null:
+	if not is_instance_valid(_flow):
 		return
 	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
 	var tint: Color = HillDressing.SEASON_TINT.get(season, Color(0.0, 0.0, 0.0, 0.0))
 	var overlay: Material = OccluderFade.overlay_material(tint) if tint.a > 0.001 else null
 	_flow.material_overlay = overlay
 	for extra: Node3D in _flow_extras:
+		if not is_instance_valid(extra):
+			continue
 		for node: Node in extra.find_children("*", "MeshInstance3D", true, false):
 			(node as GeometryInstance3D).material_overlay = overlay

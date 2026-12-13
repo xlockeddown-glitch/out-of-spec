@@ -492,7 +492,8 @@ func _build_landmarks() -> void:
 			_tank(piece, label == "ScrapTank")
 		elif label.begins_with("LightPost_"):
 			var mast := LandmarkDressing.model(piece, "plateau_weather_mast", MAST_SCALE.y)
-			mast.scale = MAST_SCALE
+			if mast != null:
+				mast.scale = MAST_SCALE
 		else:
 			match label:
 				"Generator":
@@ -531,5 +532,5 @@ static func _tank(piece: Node3D, scrap: bool) -> void:
 		file = "twin_column_air_dryer"
 		voxel = DRYER_VOXEL_M
 	var model := LandmarkDressing.model(piece, file, voxel)
-	if scrap:
+	if scrap and model != null:
 		model.rotation_degrees.z = SCRAP_TANK_TILT_DEG
