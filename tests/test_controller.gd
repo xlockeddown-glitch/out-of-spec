@@ -277,7 +277,7 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	elif menu._rows.get_child_count() != ActionsMenuUI.ENTRIES.size() or not (menu._rows.get_child(0) as Button).has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		(menu._rows.get_child(3) as Button).pressed.emit()
+		(menu._rows.get_child(7) as Button).pressed.emit()
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()
