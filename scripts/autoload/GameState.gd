@@ -330,6 +330,7 @@ var strays_caught: Dictionary = {}
 var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
+## Slice 324 adds optional keys per area (WalkAreaState): "breakers", "keypads", "pry", "logs", "logs_rewarded".
 var walk_areas: Dictionary = {}
 ## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
@@ -1406,6 +1407,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "Invalid walk collectible."
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	if data.has("walk_collectibles") and WalkAreaState.items_problem(data["walk_collectibles"]) != "":
+		return WalkAreaState.items_problem(data["walk_collectibles"])
 	if data.has("decor_found") and WalkPuzzles.decor_problem(data["decor_found"]) != "":
 		return WalkPuzzles.decor_problem(data["decor_found"])
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
@@ -1701,6 +1704,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	if problem != "":
 		return problem
 	var judged_before: Dictionary = _debris_judged
+	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	put_farm(data)
 	_hold_deep_rover()
 	_nudge_surface_rovers()
@@ -9320,11 +9324,164 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 
 # --- On-foot areas (slice 320) -----------------------------------------------------
 
+## Slice 324: XP for on-foot puzzle work, once the slice 319 skills exist [PLACEHOLDER].
+const WALK_XP_BREAKER: int = 15
+const WALK_XP_KEYPAD: int = 20
+const WALK_XP_BULKHEAD: int = 15
+const WALK_XP_LOG: int = 10
+
 func walk_area_state(area_id: String) -> WalkAreaState:
 	var area: WalkArea = WalkArea.get_area(area_id)
 	if area == null:
 		return null
-	return WalkAreaState.new(area, walk_areas.get(area_id, {}))
+	var state := WalkAreaState.new(area, walk_areas.get(area_id, {}))
+	# Breakers on other floors, for the cross-floor needs (slice 324).
+	for other_id: Variant in walk_areas:
+		if str(other_id) == area_id or not walk_areas[other_id] is Dictionary:
+			continue
+		for breaker_id: Variant in (walk_areas[other_id] as Dictionary).get("breakers", []):
+			state.linked["%s:%s" % [other_id, breaker_id]] = true
+	return state
+
+
+## The count of a found item in the farm's store (slice 324).
+func colony_item_count(item_id: String) -> int:
+	return int(walk_collectibles.get(item_id, 0))
+
+
+## True when `cell` of `state`'s area can be walked to from its start now.
+func _walk_reachable(state: WalkAreaState, cell: Vector2i) -> bool:
+	return state.reachable(state.area.spawn_cell).has(cell)
+
+
+## Host: throws a breaker of an on-foot area for good, once the breakers it needs are on. "" or why not.
+func throw_walk_breaker(area_id: String, breaker_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a breaker."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var breaker: Dictionary = state.area.breaker_in(breaker_id)
+	if breaker.is_empty() or not _walk_reachable(state, breaker["cell"]):
+		return "The breaker is inaccessible."
+	var problem: String = state.throw_breaker(breaker_id)
+	if problem == "":
+		walk_areas[area_id] = state.to_dict()
+		_walk_xp("electrics", WALK_XP_BREAKER, player_id)
+	return problem
+
+
+## Host: tries a code on a keypad. A wrong code is refused with no lockout. "" or why not.
+## The code itself is never sent to guests: they learn it from the logs.
+func enter_walk_keypad(area_id: String, keypad_id: String, code: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a keypad."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var keypad: Dictionary = state.area.keypad_in(keypad_id)
+	if keypad.is_empty() or not _walk_reachable(state, keypad["cell"]):
+		return "The keypad is inaccessible."
+	var problem: String = state.enter_code(keypad_id, code)
+	if problem == "":
+		walk_areas[area_id] = state.to_dict()
+		_walk_xp("bypass", WALK_XP_KEYPAD, player_id)
+	return problem
+
+
+## Host: one heave on a jammed bulkhead; it opens for good after its presses. "" or why not.
+func pry_walk_bulkhead(area_id: String, bulkhead_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a bulkhead."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var bulkhead: Dictionary = state.area.bulkhead_in(bulkhead_id)
+	if bulkhead.is_empty() or not _walk_reachable(state, bulkhead["cell"]):
+		return "The bulkhead is inaccessible."
+	var problem: String = state.press_bulkhead(bulkhead_id)
+	if problem == "":
+		walk_areas[area_id] = state.to_dict()
+		if state.bulkhead_open(bulkhead_id):
+			_walk_xp("bypass", WALK_XP_BULKHEAD, player_id)
+	return problem
+
+
+## Host: collects a crew log once. Reading every log of the area's log set pays its reward
+## once, saved under the set's own area. "" or why not.
+func read_walk_log(area_id: String, log_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host decides a log."
+	var state: WalkAreaState = walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var entry: Dictionary = state.area.log_in(log_id)
+	if entry.is_empty() or not _walk_reachable(state, entry["cell"]):
+		return "The log is inaccessible."
+	var problem: String = state.read_log(log_id)
+	if problem != "":
+		return problem
+	walk_areas[area_id] = state.to_dict()
+	_walk_xp("archaeology", WALK_XP_LOG, player_id)
+	_reward_all_logs(state.area.log_set)
+	return ""
+
+
+## Skill XP for on-foot puzzle work (slice 319's skills). A skill not in data/skills.json gives nothing.
+func _walk_xp(skill: String, amount: int, player_id: String) -> void:
+	if not skill_ids().has(skill):
+		return
+	give_skill_xp(skill, amount, player_id if player_id != "" else local_player_id)
+
+
+## Logs read and logs there are across every area of `log_set`: [read, total].
+func walk_logs_count(log_set: String) -> Array[int]:
+	var read: int = 0
+	var total: int = 0
+	for other_id: String in WalkArea.ids():
+		var other: WalkArea = WalkArea.get_area(other_id)
+		if log_set == "" or other.log_set != log_set:
+			continue
+		total += other.logs.size()
+		var saved: Variant = walk_areas.get(other_id, {})
+		read += (saved as Dictionary).get("logs", []).size() if saved is Dictionary else 0
+	return [read, total]
+
+
+func _reward_all_logs(log_set: String) -> void:
+	var counts: Array[int] = walk_logs_count(log_set)
+	if log_set == "" or counts[0] < counts[1]:
+		return
+	var home: WalkAreaState = walk_area_state(log_set)
+	if home == null or home.logs_rewarded:
+		return
+	home.logs_rewarded = true
+	walk_areas[log_set] = home.to_dict()
+	_pay_walk_reward(home.area.log_reward)
+
+
+## Pays a cache or log reward: credits into the shared wallet, items into the farm's store.
+func _pay_walk_reward(reward: Dictionary, player_id: String = "") -> void:
+	add_credits(int(reward.get("credits", 0)))
+	var items: Variant = reward.get("items", {})
+	if not items is Dictionary:
+		return
+	for item: String in items:
+		var count: int = int(items[item])
+		match item:
+			"gauge_blocks":
+				for index: int in count:
+					var cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
+					if cell is Vector2i:
+						_find_block_at(cell, _player(player_id))
+					else:
+						add_credits(MineDepth.CASE_FALLBACK_CREDITS)
+			"optical_silk_spool":
+				for index: int in count:
+					_add_spool(&"curlyhair")
+				silk_changed.emit(optical_silk_spools)
+			_:
+				walk_collectibles[item] = walk_collectibles.get(item, 0) + count
 
 
 ## Host: pulls a lever of an on-foot area for good. "" or why not.
@@ -9397,23 +9554,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 	if reward.is_empty():
 		return "There is nothing left in it."
 	walk_areas[area_id] = state.to_dict()
-	add_credits(int(reward.get("credits", 0)))
-	for item: String in reward.get("items", {}):
-		var count: int = reward.items[item]
-		match item:
-			"gauge_blocks":
-				for index: int in count:
-					var cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
-					if cell is Vector2i:
-						_find_block_at(cell, _player(player_id))
-					else:
-						add_credits(MineDepth.CASE_FALLBACK_CREDITS)
-			"optical_silk_spool":
-				for index: int in count:
-					_add_spool(&"curlyhair")
-				silk_changed.emit(optical_silk_spools)
-			_:
-				walk_collectibles[item] = walk_collectibles.get(item, 0) + count
+	_pay_walk_reward(reward, player_id)
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
 	_grant_walk_reward(reward)
 	return ""
@@ -11960,6 +12101,8 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
+		return ColonyRuin.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -12006,6 +12149,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if not rover_lent:
 		for pose: Array in CoopWalkers.out.values():
 			walkers.append(Vector2(pose[0], pose[2]))
+	if ColonyRuin.on_footprint(at):
+		return ColonyRuin.DIG_REFUSAL
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
 	if problem != "":
 		return problem
