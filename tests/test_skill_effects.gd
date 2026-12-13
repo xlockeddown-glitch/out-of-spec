@@ -48,12 +48,19 @@ func _check_factors(gs: GameStateScript) -> String:
 			return "%s at the top level: %s" % [id, gs.skill_factor(id)]
 		_level(gs, effect["skill"], 1)
 	for unlock: Dictionary in DataManager.get_records(&"skills", "unlocks"):
+		# A two-skill unlock also needs its other skills at their levels.
+		var needs: Dictionary = unlock.get("requires", {})
+		for other: String in needs:
+			if other != unlock["skill"]:
+				_level(gs, other, int(needs[other]))
 		_level(gs, unlock["skill"], int(unlock["level"]) - 1)
 		if gs.has_skill_unlock(unlock["id"]):
 			return "%s opens too soon." % unlock["id"]
 		_level(gs, unlock["skill"], int(unlock["level"]))
 		if not gs.has_skill_unlock(unlock["id"]):
 			return "%s must open at its level." % unlock["id"]
+		for other: String in needs:
+			_level(gs, other, 1)
 	return "" if gs.skill_factor("none") == 1.0 and not gs.has_skill_unlock("none") else "An unknown effect changes nothing."
 
 
