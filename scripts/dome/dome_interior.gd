@@ -122,6 +122,8 @@ func _ready() -> void:
 	add_child(_pad_pointer)
 	_bench.clicked.connect(_bench_ui.open)
 	FabBenchUI.place_bench($CalStation, $UI)
+	HydroTrayUI.place_trays($CalStation, $UI)
+	TraderUI.place_stall($CalStation, $UI)
 	_plan_board.clicked.connect(_plan_board_ui.open)
 	_kestrel_click.clicked.connect(_kestrel_ui.open)
 	_kestrel_click.clicked.connect(_talk_to_kestrel)

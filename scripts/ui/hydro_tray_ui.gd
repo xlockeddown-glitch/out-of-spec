@@ -1,0 +1,157 @@
+class_name HydroTrayUI
+extends Control
+## The dome's hydroponic trays. Placement, wording and styling are [PLACEHOLDER].
+## Every action is a host command (FarmCommands: hydro_plant, hydro_tend, hydro_harvest).
+
+var _slots := OptionButton.new()
+var _crops := OptionButton.new()
+var _treatments := OptionButton.new()
+var _status := Label.new()
+var _plant := Button.new()
+var _tend := Button.new()
+var _harvest := Button.new()
+var _result := Label.new()
+var _busy: bool = false
+
+
+static func place_trays(station: Node3D, ui_layer: CanvasLayer) -> void:
+	var ui := HydroTrayUI.new()
+	ui_layer.add_child(ui)
+	var click := Clickable.new()
+	click.name = "HydroponicTrays"
+	click.position = Vector3(0.55, 0.14, 0.50)
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.verb = "Tend trays"
+	click.hint = "Hydroponic trays"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.52, 0.2, 0.42)
+	shape.shape = box
+	click.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var body := BoxMesh.new()
+	body.size = box.size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.25, 0.55, 0.32)
+	mesh.mesh = body
+	mesh.material_override = material
+	click.add_child(mesh)
+	click.add_child(TunnelLook.label("TRAYS", Vector3(0, 0.22, 0), Color(0.78, 0.95, 0.8)))
+	station.add_child(click)
+	click.clicked.connect(ui.open)
+
+
+func _ready() -> void:
+	add_to_group(QuestsUI.MODAL_GROUP)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.custom_minimum_size.x = 530
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	panel.add_child(column)
+	column.add_child(PlanBoardUI._label("Hydroponic trays", Color(0.88, 0.93, 0.86), 26))
+	column.add_child(_slots)
+	column.add_child(_status)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_crops)
+	column.add_child(_plant)
+	_plant.text = "Plant"
+	_plant.pressed.connect(_do_plant)
+	column.add_child(_treatments)
+	column.add_child(_tend)
+	_tend.text = "Tend"
+	_tend.pressed.connect(_do_tend)
+	column.add_child(_harvest)
+	_harvest.text = "Harvest"
+	_harvest.pressed.connect(_do_harvest)
+	column.add_child(_result)
+	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(hide)
+	column.add_child(close)
+	for index: int in HydroRules.SLOT_LEVELS.size():
+		_slots.add_item("Tray %d" % (index + 1))
+	for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
+		_crops.add_item("%s · Level %d · %d CR" % [crop.display_name, int(crop.min_level), int(crop.solution_cost)])
+		_crops.set_item_metadata(_crops.item_count - 1, crop)
+	for treatment: Dictionary in DataManager.get_records(&"hydro_crops", "treatments"):
+		_treatments.add_item("%s · Level %d" % [treatment.display_name, int(treatment.min_level)])
+		_treatments.set_item_metadata(_treatments.item_count - 1, treatment)
+	_slots.item_selected.connect(_refresh.unbind(1))
+	_crops.item_selected.connect(_refresh.unbind(1))
+	_treatments.item_selected.connect(_refresh.unbind(1))
+	GameState.hydro_changed.connect(_refresh)
+	GameState.credits_changed.connect(_refresh.unbind(1))
+	hide()
+
+
+func open() -> void:
+	if QuestsUI.other_panel_open(get_tree(), self):
+		return
+	_result.text = ""
+	_refresh()
+	show()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		hide()
+
+
+func _refresh() -> void:
+	if _slots.selected < 0:
+		return
+	var player: String = GameState.local_player_id
+	var level: int = GameState.skill_level("hydroponics", player)
+	var slot: int = _slots.selected
+	var record: Dictionary = HydroRules.tray(GameState, slot)
+	var day: int = GameClock.get_day_index()
+	var ready: bool = HydroRules.is_ready(record, day)
+	if slot >= HydroRules.slot_count(level):
+		_status.text = "Opens at Hydroponics %d." % HydroRules.SLOT_LEVELS[slot]
+	elif record.is_empty():
+		_status.text = "Empty. Growth speed is %.2f times at your level." % HydroRules.growth_factor(level)
+	elif ready:
+		_status.text = "%s is ready." % str(record.get("crop", "")).capitalize()
+	else:
+		_status.text = "%s ready in %d days. Treatments done: %d." % [
+			str(record.get("crop", "")).capitalize(), int(record.ready_day) - day, HydroRules.tended(record).size()]
+	var open: bool = slot < HydroRules.slot_count(level)
+	_plant.disabled = _busy or not open or not record.is_empty() or _crops.selected < 0
+	_tend.disabled = _busy or record.is_empty() or ready or _treatments.selected < 0
+	_harvest.disabled = _busy or not ready
+
+
+func _do_plant() -> void:
+	var crop: Dictionary = _crops.get_selected_metadata()
+	await _request(FarmCommands.request.bind(&"hydro_plant", [_slots.selected, crop.id]), "Planted %s." % crop.display_name)
+
+
+func _do_tend() -> void:
+	var treatment: Dictionary = _treatments.get_selected_metadata()
+	await _request(FarmCommands.request.bind(&"hydro_tend", [_slots.selected, treatment.id]), "%s done." % treatment.display_name)
+
+
+func _do_harvest() -> void:
+	await _request(FarmCommands.request.bind(&"hydro_harvest", [_slots.selected]), "Harvested.")
+
+
+func _request(action: Callable, success: String) -> void:
+	_busy = true
+	_refresh()
+	var reply: Variant = await action.call()
+	_busy = false
+	_result.text = success if reply == "" else str(reply)
+	_refresh()

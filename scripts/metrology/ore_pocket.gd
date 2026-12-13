@@ -99,9 +99,9 @@ static func regrow_problem(new_cells: Variant, pending: Variant, found: Dictiona
 
 ## Where a survey at `at` points truly: the middle of the nearest pocket in range
 ## that is not in `found`, or Vector2.INF. `extra` is the farm's new pockets.
-static func nearest(world_seed: int, found: Dictionary[Vector2i, bool], at: Vector2, extra: Array[Vector2i] = []) -> Vector2:
+static func nearest(world_seed: int, found: Dictionary[Vector2i, bool], at: Vector2, extra: Array[Vector2i] = [], range_m: float = RANGE_M) -> Vector2:
 	var best: Vector2 = Vector2.INF
-	var best_m: float = RANGE_M
+	var best_m: float = range_m
 	for cell: Vector2i in cells(world_seed) + extra:
 		var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 		if not found.has(cell) and at.distance_to(middle) <= best_m:
@@ -132,11 +132,11 @@ static func problem(sensor: DriftingSensor) -> String:
 ## What a survey at `at` says: { refused, found } and, if found, { bearing, mpe,
 ## from [x, z] }, all plain enough for a guest. The bearing is the true one plus the sensor's true error, to its digit.
 ## Reads the sensor and never writes it. { refused, reason } if it can't be done.
-static func survey(sensor: DriftingSensor, world_seed: int, found: Dictionary[Vector2i, bool], at: Vector2, extra: Array[Vector2i] = []) -> Dictionary:
+static func survey(sensor: DriftingSensor, world_seed: int, found: Dictionary[Vector2i, bool], at: Vector2, extra: Array[Vector2i] = [], range_m: float = RANGE_M) -> Dictionary:
 	var why: String = problem(sensor)
 	if why != "":
 		return { "refused": true, "reason": why }
-	var to: Vector2 = nearest(world_seed, found, at, extra)
+	var to: Vector2 = nearest(world_seed, found, at, extra, range_m)
 	if to == Vector2.INF:
 		return { "refused": false, "found": false }
 	var bearing: float = bearing_deg(at, to) + sensor.error

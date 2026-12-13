@@ -27,6 +27,8 @@ const DATA_FILES: Dictionary = {
 	&"dialogue_dispatches": "res://data/dialogue_dispatches.json",
 	&"items": "res://data/items.json",
 	&"fab_recipes": "res://data/fab_recipes.json",
+	&"hydro_crops": "res://data/hydro_crops.json",
+	&"trade_rates": "res://data/trade_rates.json",
 	&"upgrades": "res://data/upgrades.json",
 	&"economy": "res://data/economy.json",
 	&"props": "res://data/props.json",
@@ -57,6 +59,14 @@ const RECORD_SECTIONS: Dictionary = {
 	&"day_night": {},
 	&"items": {},
 	&"fab_recipes": {"recipes": ["display_name", "inputs", "output_store", "output_id", "count", "min_level", "source"]},
+	&"hydro_crops": {
+		"crops": ["display_name", "item", "growth_days", "yield", "min_level", "solution_cost", "source"],
+		"treatments": ["display_name", "min_level", "source"],
+	},
+	&"trade_rates": {
+		"goods": ["display_name", "value"],
+		"lines": ["kind", "good", "min_level", "source"],
+	},
 	&"upgrades": {
 		"repairs": ["display_name", "target", "parts", "credits", "min_level", "source"],
 		"upgrades": ["display_name", "target", "parts", "credits", "min_level", "source", "wear_factor"],
@@ -254,6 +264,20 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 			if recipe_problem != "":
 				push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, recipe_problem])
 				continue
+
+		var data_problem: String = ""
+		match label:
+			"hydro_crops/crops":
+				data_problem = HydroRules.crop_problem(record)
+			"hydro_crops/treatments":
+				data_problem = HydroRules.treatment_problem(record)
+			"trade_rates/goods":
+				data_problem = TradeRules.good_problem(record)
+			"trade_rates/lines":
+				data_problem = TradeRules.line_problem(record)
+		if data_problem != "":
+			push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, data_problem])
+			continue
 
 		if label == "zones/zones":
 			freeze(record.get("density"))

@@ -1,0 +1,146 @@
+class_name TraderUI
+extends Control
+## The dome trader: buy, sell and barter. Placement, wording and styling are [PLACEHOLDER].
+## Every trade is a host command (FarmCommands: trade_buy, trade_sell, trade_barter).
+## The Kestrel and Lin counters are separate and unchanged.
+
+var _lines := OptionButton.new()
+var _units := SpinBox.new()
+var _quote := Label.new()
+var _trade := Button.new()
+var _result := Label.new()
+var _busy: bool = false
+
+
+static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
+	var ui := TraderUI.new()
+	ui_layer.add_child(ui)
+	var click := Clickable.new()
+	click.name = "TraderStall"
+	click.position = Vector3(0.55, 0.14, -0.50)
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.verb = "Trade"
+	click.hint = "Trader"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.52, 0.26, 0.42)
+	shape.shape = box
+	click.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var body := BoxMesh.new()
+	body.size = box.size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.55, 0.42, 0.25)
+	mesh.mesh = body
+	mesh.material_override = material
+	click.add_child(mesh)
+	click.add_child(TunnelLook.label("TRADE", Vector3(0, 0.24, 0), Color(0.96, 0.84, 0.6)))
+	station.add_child(click)
+	click.clicked.connect(ui.open)
+
+
+func _ready() -> void:
+	add_to_group(QuestsUI.MODAL_GROUP)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.custom_minimum_size.x = 530
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	panel.add_child(column)
+	column.add_child(PlanBoardUI._label("Trader", Color(0.88, 0.93, 0.86), 26))
+	column.add_child(_lines)
+	_units.min_value = 1
+	_units.max_value = TradeRules.max_units()
+	_units.value = 1
+	column.add_child(_units)
+	column.add_child(_quote)
+	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_trade)
+	_trade.pressed.connect(_do_trade)
+	column.add_child(_result)
+	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(hide)
+	column.add_child(close)
+	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
+	lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.min_level) < int(b.min_level))
+	for line: Dictionary in lines:
+		_lines.add_item("%s · %s · Level %d" % [str(line.kind).capitalize(), TradeRules.good_name(line.good), int(line.min_level)])
+		_lines.set_item_metadata(_lines.item_count - 1, line)
+	_lines.item_selected.connect(_refresh.unbind(1))
+	_units.value_changed.connect(_refresh.unbind(1))
+	GameState.trade_changed.connect(_refresh)
+	GameState.credits_changed.connect(_refresh.unbind(1))
+	hide()
+
+
+func open() -> void:
+	if QuestsUI.other_panel_open(get_tree(), self):
+		return
+	_result.text = ""
+	_refresh()
+	show()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		hide()
+
+
+func _refresh() -> void:
+	if _lines.selected < 0:
+		return
+	var player: String = GameState.local_player_id
+	var level: int = GameState.skill_level("trading", player)
+	var line: Dictionary = _lines.get_selected_metadata()
+	var units: int = int(_units.value)
+	var value: int = TradeRules.value_of(line.good)
+	var kind: String = line.kind
+	match kind:
+		"buy":
+			_quote.text = "Costs %d CR for %d. You hold %d CR." % [TradeRules.buy_cost(value, units, level), units, GameState.credits]
+			_trade.text = "Buy"
+		"sell":
+			_quote.text = "Pays %d CR for %d. You hold %d." % [TradeRules.sell_pay(value, units, level), units, TradeRules.stock(GameState, line.good)]
+			_trade.text = "Sell"
+		_:
+			var target: String = line.get("get", "")
+			_quote.text = "%d %s for %d %s. You hold %d." % [units, TradeRules.good_name(line.good), TradeRules.barter_get(value, TradeRules.value_of(target), units, level), TradeRules.good_name(target), TradeRules.stock(GameState, line.good)]
+			_trade.text = "Barter"
+	var refusal: String = TradeRules.problem(GameState, line, kind, units, player, GameClock.get_day_index())
+	if refusal != "":
+		_quote.text += "\n" + refusal
+	_trade.disabled = _busy or refusal != ""
+
+
+func _do_trade() -> void:
+	var line: Dictionary = _lines.get_selected_metadata()
+	var args: Array = [line.id, int(_units.value)]
+	match str(line.kind):
+		"buy":
+			await _request(FarmCommands.request.bind(&"trade_buy", args))
+		"sell":
+			await _request(FarmCommands.request.bind(&"trade_sell", args))
+		_:
+			await _request(FarmCommands.request.bind(&"trade_barter", args))
+
+
+func _request(action: Callable) -> void:
+	_busy = true
+	_refresh()
+	var reply: Variant = await action.call()
+	_busy = false
+	_result.text = "Done." if reply == "" else str(reply)
+	_refresh()

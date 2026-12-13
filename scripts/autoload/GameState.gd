@@ -22,6 +22,9 @@ signal floaters_changed
 signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
+signal hydro_changed  # hydro_trays changed (slice 328B)
+signal trade_changed  # trade_day or trade_log changed (slice 328B)
+signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
 signal dish_displayed(dish_id: String)
 signal deimos_cache_changed  # the Deimos smuggler cache was opened today
@@ -352,6 +355,14 @@ var upgrades_done: Dictionary = {}
 ## Host-run, saved (SAVED_LATER: an old save loads {}).
 var recipes_known: Dictionary = {}
 var dishes_held: Dictionary = {}
+## Slice 328B. Dome hydroponic trays: { "0".."5": { crop, planted_day, ready_day, player, tends } } (HydroRules).
+## The dome trader's day and, per player, how many times each line was traded that day (TradeRules).
+## Prospecting's xp ledger, per player: { key: day, or 0 for a once-ever key } (ProspectRules).
+## Host-run, saved (SAVED_LATER: an old save loads empty).
+var hydro_trays: Dictionary = {}
+var trade_day: int = 0
+var trade_log: Dictionary = {}
+var prospect_log: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1117,7 +1128,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "hydro_trays", "trade_day", "trade_log", "prospect_log"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1414,7 +1425,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "Invalid walk collectible."
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
-	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data)]:
+	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
 		if problem != "":
 			return problem
 	if data.has("walk_collectibles") and WalkAreaState.items_problem(data["walk_collectibles"]) != "":
@@ -1874,6 +1885,14 @@ func put_farm(data: Dictionary) -> void:
 				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
 		elif field in ["recipes_known", "dishes_held"] and value is Dictionary:
 			set(field, Cooking.clean_counts(value))  # JSON gives whole floats
+		elif field == "hydro_trays":
+			hydro_trays = HydroRules.clean(value)
+		elif field == "trade_log":
+			trade_log = TradeRules.clean_log(value)
+		elif field == "prospect_log":
+			prospect_log = TradeRules.clean_log(value)
+		elif field == "trade_day":
+			trade_day = int(value) if (value is int or value is float) else 0
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -9313,6 +9332,7 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
+	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false), find_id)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -9541,6 +9561,48 @@ func fab_craft(recipe_id: String, player_id: String = "") -> String:
 	return FabRules.craft(self, recipe_id, _player(player_id))
 
 
+func hydro_plant(slot: int, crop_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host plants the trays."
+	return HydroRules.plant(self, slot, crop_id, _player(player_id))
+
+
+func hydro_tend(slot: int, treatment_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host tends the trays."
+	return HydroRules.tend(self, slot, treatment_id, _player(player_id))
+
+
+func hydro_harvest(slot: int, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host harvests the trays."
+	return HydroRules.harvest(self, slot, _player(player_id))
+
+
+func trade_buy(line_id: String, units: int, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host trades."
+	return TradeRules.execute(self, line_id, "buy", units, _player(player_id))
+
+
+func trade_sell(line_id: String, units: int, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host trades."
+	return TradeRules.execute(self, line_id, "sell", units, _player(player_id))
+
+
+func trade_barter(line_id: String, units: int, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host trades."
+	return TradeRules.execute(self, line_id, "barter", units, _player(player_id))
+
+
+## Slice 328B: pays a prospecting activity's xp (ProspectRules). Host only; a repeat today pays nothing.
+func _prospect_xp(player_id: String, activity: String, key: String, once: bool = false) -> void:
+	if activity != "":
+		ProspectRules.award(self, _player(player_id), activity, key, GameClock.get_day_index(), once)
+
+
 func mech_repair(target: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can repair equipment."
@@ -9598,7 +9660,7 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 		decor_found[str(decor_id)] = int(decor_found.get(str(decor_id), 0)) + 1
 		post_phone("FOUND: %s, for the colony." % WalkPuzzles.decor_name(str(decor_id)))
 	if str(reward.get("find", "")) != "":
-		_rare_find_hook(str(reward["find"]))
+		_rare_find_hook(str(reward["find"]), player_id)
 
 
 ## Slice 330: teaches `player_id` a recipe (a card in a cache; slice 324's colony ruins call this too,
@@ -9654,8 +9716,9 @@ func display_dish(dish_id: String, player_id: String = "") -> bool:
 
 
 ## TODO(327): rare-find hook. A rare pet (taming, slice 327) is granted here for a find like "pet_rare". Does nothing yet.
-func _rare_find_hook(_find: String) -> void:
-	pass
+## Slice 328B: it pays prospecting xp for the find (key = the find, daily).
+func _rare_find_hook(find: String, player_id: String = "") -> void:
+	_prospect_xp(player_id, "rare_find", find)
 
 
 ## A standard found on the ground, free: what buy_standard does, with no price. One already
@@ -10229,6 +10292,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 					camp_supplies = maxi(camp_supplies - AquiferDepth.RATIONS_SPOILED, 0)
 					camps_changed.emit()
 				wet_line = AquiferDepth.wet_pack_reply(spoiled)
+	_prospect_xp(player_id, ProspectRules.find_activity(zone, kind, ZoneDepth.is_deep(rover_depth)), "%s:%s" % [zone, find_id])
 	finds_changed.emit()
 	return AquiferDepth.find_result(true, case_block, wet_line, reply)
 
@@ -12160,6 +12224,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			crystal_ore += OrePocket.ORE
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
+			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
 		MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	return problem
 
@@ -12475,7 +12540,10 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	if not rover_transforms.has(rover_id):
 		return { "refused": true, "reason": "The rover's place is not known." }
 	var at: Vector3 = parked_rover_transform(rover_id).origin
-	return OrePocket.survey(get_sensor(STEERING_ID), world_seed, found_pockets, Vector2(at.x, at.z), new_pockets)
+	var who: String = _player(player_id)
+	var level: int = skill_level("prospecting", who)
+	var result: Dictionary = OrePocket.survey(get_sensor(STEERING_ID), world_seed, found_pockets, Vector2(at.x, at.z), new_pockets, ProspectRules.survey_range(level))
+	return ProspectRules.on_survey(self, who, result, Vector2(at.x, at.z), GameClock.get_day_index())
 
 
 ## Fills a dug cell one step. Returns "" or why not.
@@ -13246,6 +13314,7 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 	_count_quest_action(who, FIND_PREFIX + MoonDepth.ZONE + ":" + str(find.get("kind", "")))
 	if MoonDepth.is_deep_core(find, depth):
 		_award_xp("take_moon_core", who)  # counts for "Core for the Lab"
+	_prospect_xp(who, ProspectRules.find_activity(MoonDepth.ZONE, str(find.get("kind", "")), false), find_id)
 	moon_finds_changed.emit()
 	return ""
 
@@ -13272,6 +13341,7 @@ func take_belt_find(find_id: String, layout_day: int, player_id: String = "") ->
 	belt_finds_taken = PhobosDepth.with_taken(belt_finds_taken, day, find_id)
 	add_credits(BeltDepth.reward_credits(depth))
 	_count_quest_action(who, FIND_PREFIX + BeltDepth.ZONE + ":" + str(belt_find.get("kind", "")))
+	_prospect_xp(who, ProspectRules.find_activity(BeltDepth.ZONE, str(belt_find.get("kind", "")), false), find_id)
 	belt_finds_changed.emit()
 	return ""
 
