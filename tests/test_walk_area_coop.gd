@@ -252,26 +252,31 @@ func test_guest_entry_is_refused_unless_every_condition_holds() -> String:
 	var now := Time.get_ticks_msec()
 	_hatch_ready(mine, area, now)
 	mine.farm.player_places[GUEST_ID] = ["colony_mine", 0]  # wrong zone
+	theirs._sent_at = -100000
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now)
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("A guest in the wrong zone got in.")
 	mine.farm.player_places[GUEST_ID] = [area.hub_zone, 1]  # below the hub
+	theirs._sent_at = -100000
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 200)
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("A guest below the hub got in.")
 	_hatch_ready(mine, area, now)
 	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]  # rover away
+	theirs._sent_at = -100000
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 400)
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("A guest with the rover away from the hatch got in.")
 	_hatch_ready(mine, area, now)
+	theirs._sent_at = -100000
 	theirs.area_moved(area.id, area.cell_to_world(Vector2i(10, 3)), 0.0, 0.0, now + 600)  # not at the spawn
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("A guest entering away from the spawn got in.")
+	theirs._sent_at = -100000
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 800)
 	host.poll()
 	return _end_with("" if mine.is_in_area(GUEST_ID, area.id) else "A guest meeting every condition was refused.")

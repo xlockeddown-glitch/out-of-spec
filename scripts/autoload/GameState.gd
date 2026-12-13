@@ -1385,7 +1385,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	if judged_problem != "":
 		return judged_problem
 	var collectibles: Variant = data.get("walk_collectibles", {})
-	if not collectibles is Dictionary or (collectibles as Dictionary).size() > WalkAreaState.PROGRESS_MAX:
+	if not collectibles is Dictionary or (collectibles as Dictionary).size() > WalkAreaState.COLLECTIBLES_MAX:
 		return "'walk_collectibles' is not a small dictionary."
 	for item: Variant in collectibles:
 		if not item is String or not WalkAreaState.is_count(collectibles[item]):

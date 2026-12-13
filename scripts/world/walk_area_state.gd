@@ -181,10 +181,10 @@ func rest() -> void:
 	cold_used_s = 0.0
 
 
-## Why `raw` is not a saved walk_areas dictionary, or "".
 const COUNT_MAX: int = 1000000
 const AREAS_MAX: int = 200
 const PROGRESS_MAX: int = 64
+const COLLECTIBLES_MAX: int = 1000
 
 
 ## A saved count: a whole number from 0 to COUNT_MAX (JSON gives whole floats).
@@ -196,6 +196,7 @@ static func is_count(value: Variant) -> bool:
 	return false
 
 
+## Why `raw` is not a saved walk_areas dictionary, or "".
 static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'walk_areas' is not a dictionary."
