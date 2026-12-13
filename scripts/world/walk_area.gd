@@ -29,6 +29,10 @@ var spawn_cell: Vector2i = Vector2i.ZERO
 var hatch_cell: Vector2i = Vector2i.ZERO
 ## Which of the hazards this area has; each is off unless set [PLACEHOLDER].
 var hazards: Dictionary = { "air": false, "cold": false, "dark": false, "falls": false }
+## Vent maze hazards (slice 325) [PLACEHOLDER]. Empty thin_air means area-wide air use.
+var thin_air: Dictionary = {}
+var air_refills: Array[Vector2i] = []
+var blast: Dictionary = {}
 ## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
 var pets_allowed: bool = true
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
@@ -107,6 +111,8 @@ static var _registry: Dictionary = {}
 ## The area registered as `area_id`, or null. (Not `get`: that is Object's.)
 static func get_area(area_id: String) -> WalkArea:
 	_ensure()
+	if area_id == VentMaze.ID:
+		return VentMaze.for_seed(GameState.world_seed)
 	return _registry.get(area_id)
 
 
@@ -135,6 +141,7 @@ static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
+	_registry[VentMaze.ID] = VentMaze.for_seed(0)
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
@@ -436,6 +443,12 @@ func problem() -> String:
 			return "Stairs '%s' lead to an unknown area." % str(stair["id"])
 		if other.is_solid(stair["to_cell"]):
 			return "Stairs '%s' land in a wall." % str(stair["id"])
+	for cache: Dictionary in caches:
+		if char_at(cache["cell"]) == WALL:
+			return "A cache of '%s' is in a wall." % id
+	for cell: Vector2i in thin_air.keys() + air_refills + blast.get("cells", []):
+		if char_at(cell) != FLOOR:
+			return "A hazard or refill of '%s' needs floor." % id
 	for door: String in puzzle_door_ids():
 		if not door in door_ids():
 			return "A puzzle of '%s' opens door '%s' that is not there." % [id, door]
