@@ -102,6 +102,7 @@ var friends: Dictionary = {}
 var change_scene: Callable = Callable()
 
 var _root: Node3D
+var _interactions: Dictionary = {}
 var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
@@ -222,11 +223,22 @@ func _process(delta: float) -> void:
 	var targets := friends.duplicate()
 	targets[GameState.local_player_id] = walker
 	PetFollower.sync(self, _pet_followers, targets, area, delta)
+	_update_hint(delta)
+
+
+func _update_hint(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
+		if _toast_left > 0.0:
+			return
+	var target: Dictionary = nearest_target()
+	var hovered: Clickable = Clickable.hovered
+	if not target.is_empty():
+		_hint.text = target["hint"]
+	elif is_instance_valid(hovered) and hovered.is_inside_tree() and hovered.hint != "" and _dist(hovered.global_position) <= REACH_M:
+		_hint.text = hovered.hint
 	else:
-		var hovered: Clickable = Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else "[%s] use   [%s] run" % [Controls.prompt(&"interact"), Controls.prompt(&"walk_run")]
+		_hint.text = "[%s] use   [%s] run" % [Controls.prompt(&"interact"), Controls.prompt(&"walk_run")]
 
 
 ## The hazard clocks one tick: each does something only where the area has it.
@@ -345,7 +357,13 @@ func use_nearest() -> void:
 		log_panel.visible = false
 		_log_left = 0.0
 		return
-	var best: Callable = Callable()
+	var target: Dictionary = nearest_target()
+	if not target.is_empty():
+		target["call"].call()
+
+
+func nearest_target() -> Dictionary:
+	var best: String = ""
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
 		if target[0] == "cache" and state.is_looted(target[1]):
@@ -353,36 +371,36 @@ func use_nearest() -> void:
 		var d: float = _dist(area.cell_to_world(target[2]))
 		if d <= best_d:
 			best_d = d
-			best = _handler(target[0], target[1])
+			best = target[0] + ":" + target[1]
 	for piece: Dictionary in area.pieces:
 		if not piece_nodes.has(piece.get("id", "")):
 			continue
 		var d := _dist(area.cell_to_world(state.piece_cell(piece)))
 		if d <= best_d:
 			best_d = d
-			best = _on_piece.bind(piece)
+			best = "piece:" + str(piece.id)
 	for cell: Vector2i in area.air_refills:
 		var d: float = _dist(area.cell_to_world(cell))
 		if d <= best_d:
 			best_d = d
-			best = _refill
+			best = "air:%s" % cell
 	for pool: Dictionary in area.fishing_spots:
 		var d: float = _dist(area.cell_to_world(pool["cell"]))
 		if d <= best_d:
 			best_d = d
-			best = _fish_at.bind(str(pool["id"]))
+			best = "fish:" + str(pool["id"])
 	if vent_map != null and not mapped:
 		for piece: Dictionary in area.pieces:
 			if piece.kind == "map":
 				var d: float = _dist(area.cell_to_world(piece.cell))
 				if d <= best_d:
 					best_d = d
-					best = _reveal_map
+					best = "map:" + str(piece.id)
 	for piece: Dictionary in pieces.usable():
 		var d: float = _dist(area.cell_to_world(piece["cell"]))
 		if d <= best_d:
 			best_d = d
-			best = pieces.use.bind(str(piece["id"]))
+			best = "mechanism:" + str(piece["id"])
 	for piece: Array in _puzzle_pieces():
 		var d2: float = _dist(piece[0])
 		if d2 <= best_d:
@@ -393,13 +411,15 @@ func use_nearest() -> void:
 			var distance := _dist(area.cell_to_world(node.cell))
 			if distance <= best_d:
 				best_d = distance
-				best = _on_deposit.bind(node)
+				best = "deposit:" + str(node.id)
 	if area.has_exit():
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
-			best = _on_hatch
-	if best.is_valid():
-		best.call()
+			best = "hatch"
+	if best == "":
+		return {}
+	var interaction: Array = _interactions[best]
+	return {"call": interaction[0], "hint": (interaction[1] as Clickable).hint}
 
 
 ## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
@@ -411,25 +431,6 @@ func _fish_at(spot_id: String) -> void:
 	var ui_layer: Node = get_node_or_null("UI")
 	FishingUI.open_fishing(ui_layer if ui_layer != null else self, spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
-func _handler(kind: String, target_id: String) -> Callable:
-	match kind:
-		"lever":
-			return _on_lever.bind(target_id)
-		"cache":
-			return _on_cache.bind(target_id)
-		"breaker":
-			return _on_breaker.bind(target_id)
-		"keypad":
-			return _on_keypad.bind(target_id)
-		"bulkhead":
-			return _on_bulkhead.bind(target_id)
-		"log":
-			return _on_log.bind(target_id)
-		"stairs":
-			return _on_stairs.bind(target_id)
-	return Callable()
-
-
 func _refill() -> void:
 	if state.air_used_s > 0.0:
 		_skill_xp("suit_ops", REFILL_XP)
@@ -438,6 +439,8 @@ func _refill() -> void:
 
 
 func _reveal_map(pickup: bool = true) -> void:
+	if vent_map == null or mapped:
+		return
 	mapped = true
 	vent_map.mapped = true
 	vent_map.queue_redraw()
@@ -694,8 +697,10 @@ func _on_stairs(stair_id: String) -> void:
 ## pose (ZoneDepth.arrive_at) is left as `begin` set it, for the real exit later.
 func use_stairs(stair_id: String) -> void:
 	var stair: Dictionary = area.stair_in(stair_id)
-	if stair.is_empty() or _leaving:
+	if stair.is_empty() or _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
 		return
+	var previous_area: String = area_id
+	var previous_cell: Vector2i = arrive_cell
 	_leaving = true
 	# TODO(319): award navigation XP (optional)
 	area_id = str(stair["to_area"])
@@ -703,7 +708,13 @@ func use_stairs(stair_id: String) -> void:
 	if change_scene.is_valid():
 		change_scene.call(SCENE_PATH)
 	else:
-		SceneSwitcher.go_to(SCENE_PATH)
+		SceneSwitcher.reload_to(SCENE_PATH, _cancel_stairs.bind(previous_area, previous_cell))
+
+
+func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
+	area_id = previous_area
+	arrive_cell = previous_cell
+	_leaving = false
 
 
 func _on_hatch() -> void:
@@ -730,17 +741,17 @@ func leave() -> void:
 
 # --- Puzzles, levels and air (slice 323) --------------------------------------------
 
-## Everything E works on besides levers, caches and the hatch: [world spot, Callable] pairs.
+## Everything E works on besides levers, caches and the hatch: [world spot, interaction key] pairs.
 func _puzzle_pieces() -> Array[Array]:
 	var found: Array[Array] = []
 	for ladder: Dictionary in area.ladders:
-		found.append([area.cell_to_world(ladder["cell"]), _on_ladder.bind(str(ladder["id"]))])
+		found.append([area.cell_to_world(ladder["cell"]), "ladder:" + str(ladder["id"])])
 	for refill: Dictionary in area.refills:
-		found.append([area.cell_to_world(refill["cell"]), _on_refill.bind(str(refill["id"]))])
+		found.append([area.cell_to_world(refill["cell"]), "refill:" + str(refill["id"])])
 	for valve: Dictionary in area.valves:
-		found.append([area.cell_to_world(valve["cell"]), _on_valve.bind(str(valve["id"]))])
+		found.append([area.cell_to_world(valve["cell"]), "valve:" + str(valve["id"])])
 	for pulled: Dictionary in area.pair_switches:
-		found.append([area.cell_to_world(pulled["cell"]), _on_switch.bind(str(pulled["id"]))])
+		found.append([area.cell_to_world(pulled["cell"]), "switch:" + str(pulled["id"])])
 	return found
 
 
@@ -854,19 +865,19 @@ func _build_puzzle_props() -> void:
 		var at: Vector3 = area.cell_to_world(ladder["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 2.2, 0.15)), at + Vector3(0.0, 1.1, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
 		_root.add_child(TunnelLook.label("LADDER", at + Vector3(0.0, 2.6, 0.0), PUZZLE_COLOR))
-		_click(at, "Ladder: press %s. %s" % [Controls.prompt(&"interact"), str(ladder["text"])], _on_ladder.bind(str(ladder["id"])))
+		_click(at, "Ladder: press %s. %s" % [Controls.prompt(&"interact"), str(ladder["text"])], _on_ladder.bind(str(ladder["id"])), "ladder:" + str(ladder["id"]))
 	for refill: Dictionary in area.refills:
 		var at: Vector3 = area.cell_to_world(refill["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 1.2, 0.6)), at + Vector3(0.0, 0.6, 0.0), TunnelLook.flat_mat(AIR_COLOR)))
 		_root.add_child(TunnelLook.label("AIR", at + Vector3(0.0, 1.7, 0.0), AIR_COLOR))
-		_click(at, "Air station: press %s to refill your air (a few times a visit)." % Controls.prompt(&"interact"), _on_refill.bind(str(refill["id"])))
+		_click(at, "Air station: press %s to refill your air (a few times a visit)." % Controls.prompt(&"interact"), _on_refill.bind(str(refill["id"])), "refill:" + str(refill["id"]))
 	for valve: Dictionary in area.valves:
 		var at: Vector3 = area.cell_to_world(valve["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.8, 0.5)), at + Vector3(0.0, 0.4, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
 		var tag: Label3D = TunnelLook.label("VALVE", at + Vector3(0.0, 1.4, 0.0), PUZZLE_COLOR)
 		_root.add_child(tag)
 		valve_labels[str(valve["id"])] = tag
-		_click(at, "Steam valve: press %s to turn it one step." % Controls.prompt(&"interact"), _on_valve.bind(str(valve["id"])))
+		_click(at, "Steam valve: press %s to turn it one step." % Controls.prompt(&"interact"), _on_valve.bind(str(valve["id"])), "valve:" + str(valve["id"]))
 	for plate: Dictionary in area.plates:
 		var at: Vector3 = area.cell_to_world(plate["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.06, 1.4)), at + Vector3(0.0, 0.03, 0.0), TunnelLook.flat_mat(PLATE_COLOR)))
@@ -875,7 +886,7 @@ func _build_puzzle_props() -> void:
 		var at: Vector3 = area.cell_to_world(pulled["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(SWITCH_COLOR)))
 		_root.add_child(TunnelLook.label("SWITCH", at + Vector3(0.0, 1.6, 0.0), SWITCH_COLOR))
-		_click(at, "Switch: press %s. Hold both at once (%d s)." % [Controls.prompt(&"interact"), int(WalkPuzzles.HOLD_S)], _on_switch.bind(str(pulled["id"])))
+		_click(at, "Switch: press %s. Hold both at once (%d s)." % [Controls.prompt(&"interact"), int(WalkPuzzles.HOLD_S)], _on_switch.bind(str(pulled["id"])), "switch:" + str(pulled["id"]))
 
 
 ## Valve readings follow the saved positions.
@@ -1047,12 +1058,19 @@ func _build_props() -> void:
 		prop.add_child(TunnelLook.label(piece.label, Vector3.UP * 1.4, accent))
 		_root.add_child(prop)
 		piece_nodes[piece.id] = prop
-		piece_clicks[piece.id] = _click(at, piece.label, _on_piece.bind(piece))
+		piece_clicks[piece.id] = _click(at, piece.label, _on_piece.bind(piece), "piece:" + str(piece.id))
 		if piece.kind == "block":
 			var pad := area.cell_to_world(piece.pad)
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.09, 1.6)), pad, TunnelLook.flat_mat(accent)))
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(absf(pad.x - at.x) + 1, 0.06, 0.22)), (at + pad) / 2, TunnelLook.flat_mat(accent)))
 	VentLook.equipment(_root, area)
+	for cell: Vector2i in area.air_refills:
+		var at: Vector3 = area.cell_to_world(cell)
+		_click(at, "Air tank: press %s to refill your air." % Controls.prompt(&"interact"), _refill, "air:%s" % cell, true)
+	for piece: Dictionary in area.pieces:
+		if piece.kind == "map":
+			var at: Vector3 = area.cell_to_world(piece.cell)
+			_click(at, "Vent map: press %s to reveal it." % Controls.prompt(&"interact"), _reveal_map, "map:" + str(piece.id), true)
 	for door: Dictionary in area.doors:
 		var at: Vector3 = area.cell_to_world(door["cell"])
 		var body: StaticBody3D = _box_body("Door_" + str(door["id"]), Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0))
@@ -1070,10 +1088,10 @@ func _build_props() -> void:
 		var fan: bool = _is_fan(lever.door)
 		var hint: String = "Fan switch: press %s to shut the fan off" if fan else "Lever: press %s to pull it."
 		_root.add_child(TunnelLook.label("FAN SWITCH" if fan else "LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
-		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
+		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])), "lever:" + str(lever["id"]))
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
-		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node))
+		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
 		var mesh := MeshInstance3D.new()
 		var crystal := PrismMesh.new()
 		crystal.size = Vector3(0.55, 0.65, 0.55)
@@ -1093,12 +1111,12 @@ func _build_props() -> void:
 		prop.add_child(TunnelLook.label(cache.get("label", "CACHE"), Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
-		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))
+		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.05, 1.4)), at + Vector3(0.0, 0.025, 0.0), TunnelLook.flat_mat(POOL_COLOR)))
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
-		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])))
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]))
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()
@@ -1107,7 +1125,7 @@ func _build_props() -> void:
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
 		_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
-		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch)
+		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch, "hatch")
 	refresh()
 
 
@@ -1120,26 +1138,26 @@ func _build_ruin_props() -> void:
 		_root.add_child(box)
 		breaker_nodes[str(breaker["id"])] = box
 		_root.add_child(TunnelLook.label("BREAKER: " + str(breaker["id"]).to_upper(), at + Vector3(0.0, 1.8, 0.0), BREAKER_ON_COLOR))
-		_click(at, "Breaker: press %s to throw it." % press, _on_breaker.bind(str(breaker["id"])))
+		_click(at, "Breaker: press %s to throw it." % press, _on_breaker.bind(str(breaker["id"])), "breaker:" + str(breaker["id"]))
 	for keypad: Dictionary in area.keypads:
 		var at: Vector3 = area.cell_to_world(keypad["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 0.5, 0.2)), at + Vector3(0.0, 1.1, 0.0), _mat(KEYPAD_COLOR)))
 		_root.add_child(TunnelLook.label("KEYPAD", at + Vector3(0.0, 1.7, 0.0), KEYPAD_COLOR))
-		_click(at, "Keypad: press %s to enter a code." % press, _on_keypad.bind(str(keypad["id"])))
+		_click(at, "Keypad: press %s to enter a code." % press, _on_keypad.bind(str(keypad["id"])), "keypad:" + str(keypad["id"]))
 	for bulkhead: Dictionary in area.bulkheads:
 		var at: Vector3 = area.cell_to_world(bulkhead["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), _mat(BULKHEAD_COLOR)))
 		var label: Label3D = TunnelLook.label("JAMMED", at + Vector3(0.0, 1.6, 0.0), BULKHEAD_COLOR.lightened(0.3))
 		_root.add_child(label)
 		bulkhead_labels[str(bulkhead["id"])] = label
-		_click(at, "Jammed bulkhead: press %s to heave on it." % press, _on_bulkhead.bind(str(bulkhead["id"])))
+		_click(at, "Jammed bulkhead: press %s to heave on it." % press, _on_bulkhead.bind(str(bulkhead["id"])), "bulkhead:" + str(bulkhead["id"]))
 	for entry: Dictionary in area.logs:
 		var at: Vector3 = area.cell_to_world(entry["cell"])
 		var slate: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.08, 0.4)), at + Vector3(0.0, 0.8, 0.0), _mat(LOG_COLOR))
 		_root.add_child(slate)
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
 		log_nodes[str(entry["id"])] = slate
-		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])))
+		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
 	for stair: Dictionary in area.stairs:
 		var at: Vector3 = area.cell_to_world(stair["cell"])
 		for step: int in 4:
@@ -1147,7 +1165,7 @@ func _build_ruin_props() -> void:
 		var other: WalkArea = WalkArea.get_area(str(stair["to_area"]))
 		var going: String = "UP" if other != null and other.id.ends_with("upper") else "DOWN"
 		_root.add_child(TunnelLook.label("STAIRS " + going, at + Vector3(0.0, 1.8, 0.0), STAIRS_COLOR))
-		_click(at, "Stairs: press %s to take them." % press, _on_stairs.bind(str(stair["id"])))
+		_click(at, "Stairs: press %s to take them." % press, _on_stairs.bind(str(stair["id"])), "stairs:" + str(stair["id"]))
 	for piece: Dictionary in area.scenery:
 		var kind: String = str(piece.get("kind", ""))
 		if not PROP_SIZES.has(kind):
@@ -1156,7 +1174,7 @@ func _build_ruin_props() -> void:
 		_root.add_child(TunnelLook.part(TunnelLook.box(size), area.cell_to_world(piece["cell"]) + Vector3(0.0, size.y / 2.0, 0.0), _mat(PROP_COLORS[kind])))
 
 
-func _click(at: Vector3, hint: String, on_click: Callable) -> Clickable:
+func _click(at: Vector3, hint: String, on_click: Callable, target_key: String, check_reach: bool = false) -> Clickable:
 	var click := Clickable.new()
 	click.collision_layer = 8
 	click.collision_mask = 0
@@ -1167,7 +1185,13 @@ func _click(at: Vector3, hint: String, on_click: Callable) -> Clickable:
 	shape.shape = box
 	click.add_child(shape)
 	click.position = at + Vector3(0.0, 1.0, 0.0)
-	click.clicked.connect(on_click)
+	if check_reach:
+		click.clicked.connect(func() -> void:
+			if _near(at):
+				on_click.call())
+	else:
+		click.clicked.connect(on_click)
+	_interactions[target_key] = [on_click, click]
 	_root.add_child(click)
 	return click
 

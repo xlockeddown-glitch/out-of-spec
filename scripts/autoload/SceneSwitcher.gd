@@ -186,6 +186,13 @@ func go_to(path: String) -> void:
 	_commit_swap(path)
 
 
+## Intentionally rebuilds a scene even when its path is already current.
+func reload_to(path: String, on_failure: Callable = Callable()) -> void:
+	while _busy:
+		await scene_swapped
+	_commit_swap(path, on_failure)
+
+
 ## True while a swap is in progress (a second one is ignored).
 func is_busy() -> bool:
 	return _busy
@@ -233,19 +240,19 @@ func airlock_to(path: String) -> void:
 	_commit_swap(path)
 
 
-func _commit_swap(path: String) -> void:
+func _commit_swap(path: String, on_failure: Callable = Callable()) -> void:
 	if swap_hook.is_valid():
 		swap_hook.call(path)
 	else:
-		swap_to(path)
+		swap_to(path, on_failure)
 
 
-func swap_to(path: String) -> void:
-	if _busy:
-		return
+func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	var current: Node = get_tree().current_scene
-	if swap_blocked(path, current.scene_file_path if current != null else ""):
-		return  # a console trip the host may have agreed to has not got its answer: the dome stays
+	if _busy or swap_blocked(path, current.scene_file_path if current != null else ""):
+		if on_failure.is_valid():
+			on_failure.call()
+		return
 	_busy = true
 	if path == TITLE_SCENE:
 		FastTravel.pending = false  # leaving the farm: no answer is waited for
@@ -272,6 +279,8 @@ func swap_to(path: String) -> void:
 	tween.tween_property(_fade, "color:a", 0.0, FADE_SECONDS)
 	await tween.finished
 	_busy = false
+	if err != OK and on_failure.is_valid():
+		on_failure.call()
 	scene_swapped.emit(path)
 
 

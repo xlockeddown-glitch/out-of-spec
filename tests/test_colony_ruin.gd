@@ -134,18 +134,51 @@ func test_the_entrance_is_kept_clear_and_parking_is_checked() -> String:
 
 func _scene() -> WalkAreaScene:
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
-	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var tree: SceneTree = Engine.get_main_loop()
+	tree.root.add_child(scene)
+	tree.current_scene = scene
 	return scene
 
 
-func test_entry_stairs_and_exit() -> String:
+func _with_walk_state(body: Callable) -> String:
+	var tree: SceneTree = Engine.get_main_loop()
+	var held_scene: Node = tree.current_scene
 	var held_areas: Dictionary = GameState.walk_areas
+	var held_area: String = WalkAreaScene.area_id
+	var held_cell: Vector2i = WalkAreaScene.arrive_cell
+	var held_hook: Callable = SceneSwitcher.swap_hook
+	var held_busy: bool = SceneSwitcher._busy
+	var held_hover: Clickable = Clickable.hovered
+	var held_pose: Transform3D = ZoneDepth.arrive_at
+	var held_pending: bool = ZoneDepth.arrive_pending
+	var held_from: String = ZoneDepth.arrive_from
+	GameState.walk_areas = {}
+	Clickable.hovered = null
+	var problem: String = body.call()
+	tree.current_scene = held_scene
+	GameState.walk_areas = held_areas
+	WalkAreaScene.area_id = held_area
+	WalkAreaScene.arrive_cell = held_cell
+	SceneSwitcher.swap_hook = held_hook
+	SceneSwitcher._busy = held_busy
+	Clickable.hovered = held_hover
+	ZoneDepth.arrive_at = held_pose
+	ZoneDepth.arrive_pending = held_pending
+	ZoneDepth.arrive_from = held_from
+	return problem
+
+
+func test_entry_stairs_and_exit() -> String:
+	return _with_walk_state(_entry_stairs_and_exit)
+
+
+func _entry_stairs_and_exit() -> String:
 	var pose := Transform3D(Basis(Vector3.UP, 0.4), Vector3(ColonyRuin.PARK_AT.x, 3.0, ColonyRuin.PARK_AT.y))
 	WalkAreaScene.begin(LOWER, pose)
 	var exits: Array[String] = []
 	var problem: String = ""
+	SceneSwitcher.swap_hook = func(path: String) -> void: exits.append(path)
 	var scene: WalkAreaScene = _scene()
-	scene.change_scene = func(path: String) -> void: exits.append(path)
 	var lower: WalkArea = scene.area
 	if lower.id != LOWER or scene.walker.position.distance_to(lower.cell_to_world(lower.spawn_cell)) > 0.1:
 		problem = "The ruin must open on the lower floor at its start."
@@ -160,7 +193,6 @@ func test_entry_stairs_and_exit() -> String:
 	if problem == "":
 		exits.clear()
 		scene = _scene()
-		scene.change_scene = func(path: String) -> void: exits.append(path)
 		var upper: WalkArea = scene.area
 		var landing: Vector2i = lower.stairs[0]["to_cell"]
 		if upper.id != UPPER or scene.walker.position.distance_to(upper.cell_to_world(landing)) > 0.1:
@@ -178,7 +210,6 @@ func test_entry_stairs_and_exit() -> String:
 	if problem == "":
 		exits.clear()
 		scene = _scene()
-		scene.change_scene = func(path: String) -> void: exits.append(path)
 		var back: Vector2i = WalkArea.get_area(UPPER).stairs[0]["to_cell"]
 		if scene.walker.position.distance_to(lower.cell_to_world(back)) > 0.1:
 			problem = "Coming down must land at the foot of the stairs."
@@ -194,11 +225,103 @@ func test_entry_stairs_and_exit() -> String:
 		# The farm then takes the arrival once, and only a ruin's.
 		if not ColonyRuin.take_arrival() or ZoneDepth.arrive_pending or ColonyRuin.take_arrival():
 			problem = "The farm takes a ruin visit's parked pose once."
-	ZoneDepth.arrive_pending = false
-	ZoneDepth.arrive_from = ""
-	WalkAreaScene.area_id = ""
-	GameState.walk_areas = held_areas
 	return problem
+
+
+func test_scene_switcher_reloads_current_path_only_on_request() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		var scene: WalkAreaScene = _scene()
+		var paths: Array[String] = []
+		SceneSwitcher.swap_hook = func(path: String) -> void: paths.append(path)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+		var ignored: bool = paths.is_empty()
+		SceneSwitcher.reload_to(WalkAreaScene.SCENE_PATH)
+		scene.free()
+		if not ignored or paths != [WalkAreaScene.SCENE_PATH]:
+			return "Only reload_to should swap to the current scene's path: %s" % [paths]
+		return "")
+
+
+func test_stairs_keep_current_deck_when_swap_is_busy() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+		var scene: WalkAreaScene = _scene()
+		var held_cell: Vector2i = WalkAreaScene.arrive_cell
+		var paths: Array[String] = []
+		SceneSwitcher.swap_hook = func(path: String) -> void: paths.append(path)
+		scene.walker.position = scene.area.cell_to_world(scene.area.stairs[0]["cell"])
+		SceneSwitcher._busy = true
+		scene.use_nearest()
+		var refused: bool = not scene._leaving and paths.is_empty() and WalkAreaScene.area_id == LOWER and WalkAreaScene.arrive_cell == held_cell
+		SceneSwitcher._busy = false
+		scene.use_nearest()
+		scene.free()
+		if not refused:
+			return "A busy swap must leave the current deck and arrival cell intact."
+		if paths != [WalkAreaScene.SCENE_PATH] or WalkAreaScene.area_id != UPPER:
+			return "The stairs must work on the next press after a busy swap."
+		return "")
+
+
+func test_stairs_hint_stays_steady_through_hover_and_toast() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		var scene: WalkAreaScene = _scene()
+		scene.walker.position = scene.area.cell_to_world(scene.area.stairs[0]["cell"])
+		var expected: String = "Stairs: press %s to take them." % Controls.prompt(&"interact")
+		scene._toast_left = 0.0
+		var problem: String = ""
+		for frame: int in 30:
+			Clickable.hovered = scene.hatch_click if frame % 2 == 0 else null
+			scene._update_hint(1.0 / 60.0)
+			if scene._hint.text != expected:
+				problem = "The stairs hint changed on frame %d: %s" % [frame, scene._hint.text]
+				break
+		if problem == "":
+			scene._toast("Toast")
+			scene._update_hint(1.0 / 60.0)
+			if scene._hint.text != "Toast":
+				problem = "An active toast must take priority."
+			else:
+				scene._update_hint(WalkAreaScene.TOAST_SECONDS)
+				if scene._hint.text != expected:
+					problem = "The stairs hint must return when the toast expires."
+		scene.free()
+		return problem)
+
+
+func test_nearest_hint_and_action_match_clickables() -> String:
+	return _with_walk_state(func() -> String:
+		for id: String in [LOWER, OlympusCrawl.ID]:
+			WalkAreaScene.area_id = id
+			WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+			var scene: WalkAreaScene = _scene()
+			var problem: String = _check_target_clickables(scene)
+			scene.free()
+			if problem != "":
+				return problem
+		return "")
+
+
+func _check_target_clickables(scene: WalkAreaScene) -> String:
+	for key: String in scene._interactions:
+		var click: Clickable = scene._interactions[key][1]
+		var cell: Vector2i = scene.area.world_to_cell(click.global_position)
+		scene.walker.position = scene.area.cell_to_world(cell)
+		var nearest: Dictionary = scene.nearest_target()
+		var mouse_action: Callable = click.clicked.get_connections()[0]["callable"]
+		var action: Callable = nearest.get("call", Callable())
+		if nearest.get("hint", "") != click.hint or action != mouse_action or action.get_bound_arguments() != mouse_action.get_bound_arguments():
+			return "%s %s must show its clickable's hint and run its handler." % [scene.area.id, key]
+	var ladder: Dictionary = scene.area.ladder_in("down_a")
+	if not ladder.is_empty():
+		scene.walker.position = scene.area.cell_to_world(ladder["cell"])
+		scene.use_nearest()
+		if scene.walker.position != scene.area.cell_to_world(ladder["to_cell"]):
+			return "The ladder must move the walker to its other end."
+	return ""
 
 
 func test_breakers_go_on_in_order_and_survive_a_save() -> String:
