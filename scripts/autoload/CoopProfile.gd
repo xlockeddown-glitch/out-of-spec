@@ -14,8 +14,10 @@ const PATH: String = "user://coop_player.json"
 const KEY_BYTES: int = 16
 ## More XP than any skill can need. JSON keeps whole numbers this big exactly.
 const MOST_XP: int = 1000000000
-## So that they fit in a guest's message.
-const MOST_SKILLS: int = 16
+## So that they fit in a guest's message: room for the 31 skills of
+## data/skills.json and more. 40 ids of CoopSession.MAX_TEXT each are under
+## 4000 bytes, so a hello with the biggest record still fits MAX_HELLO_BYTES.
+const MOST_SKILLS: int = 40
 ## Room for any record of MAX_RECORD_BYTES as JSON writes it, with the key and
 ## the skills [PLACEHOLDER].
 const MAX_FILE_BYTES: int = 131072

@@ -144,7 +144,7 @@ func _check_open_close(view: SkillsUI) -> String:
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
 	view._unhandled_input(_action(&"open_skills"))
-	_buttons(view._rows)[0].pressed.emit()
+	_buttons(view._spend_row)[0].pressed.emit()
 	var picker: XpCertificateUI = view._picker
 	_buttons(picker._rows)[0].pressed.emit()
 	if not _buttons(picker._rows)[0].text.begins_with("Spend on"):
@@ -176,7 +176,7 @@ func _check_skill_cards(view: SkillsUI) -> String:
 	view.open()
 	if view._total_label.text != SkillsUI.total_level_text():
 		return "Total level label must match total_level_text(): %s" % view._total_label.text
-	if not _buttons(view._rows).is_empty():
+	if not _buttons(view._spend_row).is_empty():
 		return "With no certificates held, no spend button should appear."
 	var cards: Array[Array] = _cards(view)
 	var skills: Array[String] = GameState.skill_ids()
@@ -221,7 +221,7 @@ func _check_multi_certs(view: SkillsUI) -> String:
 	GameState.xp_certificates = { me: { "thirsty_probe#1": 200, "lump#2": 50 } }
 	GameState.xp_certificates_given = 2
 	view.open()
-	var open_btns: Array[Button] = _buttons(view._rows)
+	var open_btns: Array[Button] = _buttons(view._spend_row)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (2 held)":
 		return "Spend button must show 2 held: %s" % [open_btns]
 	open_btns[0].pressed.emit()
@@ -265,7 +265,7 @@ func _check_multi_certs(view: SkillsUI) -> String:
 		return "Picker must show Spent. after spending."
 	# Close picker via BACK: SkillsUI must now show (1 held).
 	picker._close_button.pressed.emit()
-	open_btns = _buttons(view._rows)
+	open_btns = _buttons(view._spend_row)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (1 held)":
 		return "SkillsUI must update to 1 held after spending one: %s" % [open_btns]
 	# Arm on remaining certificate, then cancel with Esc: nothing spent.
@@ -317,7 +317,7 @@ func _check_refusals(view: SkillsUI) -> String:
 	GameState.xp_certificates_given = 1
 	var cal_top: int = GameState.skill_xp("calibration", me)
 	view.open()
-	_buttons(view._rows)[0].pressed.emit()
+	_buttons(view._spend_row)[0].pressed.emit()
 	var top_btn: Button = _row(picker, "skill calibration")
 	var agr_btn: Button = _row(picker, "skill agronomy")
 	if top_btn == null or not top_btn.disabled or top_btn.text != "Calibration: level %d, top level" % GameState.max_skill_level():
@@ -358,7 +358,7 @@ func _check_host_refusals(view: SkillsUI, commands: Node) -> String:
 	GameState.xp_certificates_given = 2
 	_host_path(commands, GUEST)
 	view.open()
-	_buttons(view._rows)[0].pressed.emit()
+	_buttons(view._spend_row)[0].pressed.emit()
 	if picker._note.text != "":
 		return "Opening the picker must clear the note: %s" % picker._note.text
 	var guest_agr: int = GameState.skill_xp("agronomy", GUEST)
@@ -438,7 +438,7 @@ func _check_coop_players(view: SkillsUI, commands: Node, host_cal: int, guest_ca
 		_remote_calls.append([action, args.duplicate()])
 		return null
 	view.open()
-	var open_btns: Array[Button] = _buttons(view._rows)
+	var open_btns: Array[Button] = _buttons(view._spend_row)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (1 held)":
 		return "Host must see only 1 held certificate."
 	open_btns[0].pressed.emit()
@@ -469,7 +469,7 @@ func _check_coop_players(view: SkillsUI, commands: Node, host_cal: int, guest_ca
 	var agr_idx: int = GameState.skill_ids().find("agronomy") + 1
 	if cards[agr_idx][0] != GameState.skill_text("agronomy", GUEST):
 		return "Guest SkillsUI must show guest's own skill text."
-	open_btns = _buttons(view._rows)
+	open_btns = _buttons(view._spend_row)
 	if open_btns.size() != 1 or open_btns[0].text != "SPEND AN XP CERTIFICATE  (1 held)":
 		return "Guest must see only 1 held certificate."
 	open_btns[0].pressed.emit()
@@ -504,7 +504,7 @@ func _check_text_hygiene(view: SkillsUI) -> String:
 	GameState.xp_certificates = { me: { "thirsty_probe#1": 200, "lump#2": 50 } }
 	GameState.xp_certificates_given = 2
 	view.open()
-	_buttons(view._rows)[0].pressed.emit()
+	_buttons(view._spend_row)[0].pressed.emit()
 	var picker: XpCertificateUI = view._picker
 	_row(picker, "skill calibration").pressed.emit()
 	var spot := RegEx.create_from_string("[Pp]ress [A-Z0-9]\\b|\\[(?:E|Y|R|Tab|Space)\\]|\\((?:Esc|K|O|T|F7)\\)|\\bSpace\\b")

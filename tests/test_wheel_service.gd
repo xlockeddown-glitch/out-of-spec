@@ -173,7 +173,8 @@ func test_a_service_gives_robotics_xp_and_lab_xp() -> String:
 		if gs.skill_xp(SKILL, HOST) != 25 or gs.lab_xp != lab or lab <= 0:
 			return "A service gives 25 Robotics XP and the lab's XP: %d, %d of %d." % [gs.skill_xp(SKILL, HOST), gs.lab_xp, lab]
 		for skill: String in gs.player_skill_xp.get(HOST, {}):
-			if skill != SKILL and gs.skill_xp(skill, HOST) != 0:
+			# Driving is the metres driven above to make the nuts due, not the service.
+			if skill != SKILL and skill != "driving" and gs.skill_xp(skill, HOST) != 0:
 				return "Only Robotics is taught: %s." % skill
 		if gs.credits != credits or gs.crystal_ore != ore:
 			return "The service is free."

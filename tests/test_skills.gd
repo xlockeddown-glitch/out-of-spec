@@ -41,8 +41,12 @@ func test_data_is_whole() -> String:
 
 
 func _check_data(gs: GameStateScript) -> String:
-	if gs.skill_ids() != (["calibration", "uncertainty", "robotics", "husbandry", "field_ops", "agronomy", "earthworks"] as Array[String]):
-		return "The seven skills: %s" % [gs.skill_ids()]
+	if gs.skill_ids() != (["calibration", "uncertainty", "robotics", "metrology_theory",
+			"husbandry", "agronomy", "hydroponics", "taming", "cooking", "fishing",
+			"field_ops", "earthworks", "driving", "piloting", "prospecting", "hand_mining", "building",
+			"spelunking", "climbing", "navigation", "suit_ops", "bypass", "electrics", "scavenging", "archaeology", "stamina",
+			"mechanics", "fabrication", "trading", "relationships", "decorating"] as Array[String]):
+		return "The 31 skills, in their groups' order: %s" % [gs.skill_ids()]
 	for skill: Dictionary in DataManager.get_records(&"skills", "skills"):
 		if skill["scope"] != "player" or gs.is_farm_skill(skill["id"]):
 			return "Skill %s is not a player's own." % skill["id"]

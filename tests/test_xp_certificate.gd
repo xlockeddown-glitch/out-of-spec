@@ -527,7 +527,7 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	var level: int = GameState.skill_level("calibration", me)
 	var said: int = GameState.level_with_xp("calibration", 200, me)
 	var picker: XpCertificateUI = view._picker
-	var open: Array[Button] = _buttons(view._rows)
+	var open: Array[Button] = _buttons(view._spend_row)
 	if open.size() != 1 or open[0].text != "SPEND AN XP CERTIFICATE  (1 held)" or open[0].focus_mode != Control.FOCUS_ALL:
 		return "The skills view has a button while a certificate is held."
 	open[0].pressed.emit()
@@ -535,7 +535,7 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	if not picker.visible or rows.is_empty() or rows[0].text != "Calibration: level %d, to level %d" % [level, said]:
 		return "The picker lists the skills with the level each would reach."
 	# Under the open picker, nothing of the skills view takes focus.
-	open = _buttons(view._rows)
+	open = _buttons(view._spend_row)
 	if open.size() != 1 or open[0].focus_mode != Control.FOCUS_NONE or view._close_button.focus_mode != Control.FOCUS_NONE \
 			or _focus(view) != picker._close_button:
 		return "While the picker is open the buttons under it take no focus."
@@ -607,12 +607,12 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	picker._close_button.pressed.emit()
 	if picker.visible or view._close_button.focus_mode != Control.FOCUS_ALL or _focus(view) != view._close_button:
 		return "BACK closes the picker and focus goes back to the skills view."
-	if not _buttons(view._rows).is_empty():
+	if not _buttons(view._spend_row).is_empty():
 		return "With none left to spend, the skills view has no button."
 	# Another certificate: Esc steps back from the question, then out, then closes.
 	GameState.xp_certificates = { me: { "lump#2": 50 } }
 	GameState.xp_certificates_changed.emit()
-	open = _buttons(view._rows)
+	open = _buttons(view._spend_row)
 	if open.size() != 1:
 		return "A new certificate brings the button back."
 	open[0].pressed.emit()
