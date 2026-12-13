@@ -1014,7 +1014,7 @@ func _build_props() -> void:
 		var crystal := PrismMesh.new()
 		crystal.size = Vector3(0.55, 0.65, 0.55)
 		var material := StandardMaterial3D.new()
-		var colors := {"ore": Color("c9956d"), "crystal": Color("a689df"), "ice": Color("8fdbeb")}
+		var colors := {"ore": Color(0.79, 0.58, 0.43), "crystal": Color(0.65, 0.54, 0.87), "ice": Color(0.56, 0.86, 0.92)}
 		material.albedo_color = colors[node.kind]
 		mesh.mesh = crystal
 		mesh.material_override = material

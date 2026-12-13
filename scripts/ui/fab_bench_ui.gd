@@ -146,7 +146,7 @@ func _refresh() -> void:
 	if _jobs.selected < 0:
 		return
 	var condition: float = MechRules.condition(GameState, _target())
-	_condition.text = "Condition · %.1f%%" % condition
+	_condition.text = "Condition · %.1f %%" % condition
 	if condition < MechRules.WARN_AT:
 		_condition.text += " · Service recommended"
 	var repair: bool = _jobs.selected == 0
@@ -166,21 +166,21 @@ func _refresh() -> void:
 
 func _make() -> void:
 	var recipe: Dictionary = _recipes.get_selected_metadata()
-	await _request(&"fab_craft", [recipe.id], "Made %s." % recipe.display_name)
+	await _request(FarmCommands.request.bind(&"fab_craft", [recipe.id]), "Made %s." % recipe.display_name)
 
 
 func _work() -> void:
 	if _jobs.selected == 0:
-		await _request(&"mech_repair", [_target()], "Condition restored.")
+		await _request(FarmCommands.request.bind(&"mech_repair", [_target()]), "Condition restored.")
 	else:
 		var upgrade: Dictionary = _jobs.get_selected_metadata()
-		await _request(&"mech_upgrade", [_target(), upgrade.id], "Installed %s." % upgrade.display_name)
+		await _request(FarmCommands.request.bind(&"mech_upgrade", [_target(), upgrade.id]), "Installed %s." % upgrade.display_name)
 
 
-func _request(action: StringName, args: Array, success: String) -> void:
+func _request(action: Callable, success: String) -> void:
 	_busy = true
 	_refresh()
-	var reply: Variant = await FarmCommands.request(action, args)
+	var reply: Variant = await action.call()
 	_busy = false
 	_result.text = success if reply == "" else str(reply)
 	_refresh()
