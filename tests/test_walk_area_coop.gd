@@ -308,12 +308,12 @@ func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> Stri
 	for factory in [LavaCrawl, AquiferCrawl]:
 		var area: WalkArea = factory.build()
 		var hatch: Vector3 = factory.hub_position()
-		mine.farm.player_places[GUEST_ID] = [area.hub_zone, 0]
+		mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
 		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
 		theirs.area_moved(area.id, area.cell_to_world(area.spawn_cell), 0.0, 0.0, now)
 		host.poll()
 		if not mine.is_in_area(GUEST_ID, area.id):
-			return _end_with("Host refused the guest at " + area.hub_zone)
+			return _end_with("Host refused the guest at " + area.hub_place)
 		if host.commands.execute(GUEST_ID, &"use_walk_piece", [area.id, area.pieces[0].id, ""]) != "Too far.":
 			return _end_with("Guest operated a distant mechanism.")
 		if area.id == AquiferCrawl.ID:
@@ -330,7 +330,7 @@ func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> Stri
 
 func _hatch_ready(mine: Node, area: WalkArea, now: int) -> void:
 	var hatch: Vector3 = AquiferCrawl.hub_position() if area.id == AquiferCrawl.ID else LavaCrawl.hub_position()
-	mine.farm.player_places[GUEST_ID] = [area.hub_zone, 0]
+	mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
 	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
 
 
@@ -348,7 +348,7 @@ func test_guest_entry_is_refused_unless_every_condition_holds() -> String:
 	host.poll()
 	if mine.is_in_area(GUEST_ID):
 		return _end_with("A guest in the wrong zone got in.")
-	mine.farm.player_places[GUEST_ID] = [area.hub_zone, 1]  # below the hub
+	mine.farm.player_places[GUEST_ID] = [area.hub_place, 1]  # below the hub
 	theirs._sent_at = -100000
 	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 200)
 	host.poll()
@@ -400,4 +400,40 @@ func test_the_falls_exemption_holds_only_near_the_spawn() -> String:
 	host.poll()
 	if mine.spot(mine.in_area[GUEST_ID].pose).distance_to(ledge) > 0.01:
 		return _end_with("A jump from the ledge to somewhere else was taken.")
+	return _end_with("")
+
+
+func test_a_guest_enters_each_crawl_only_from_its_own_hatch() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var now := Time.get_ticks_msec()
+	for entry: Array in [[MineCrawl.ID, MineCrawl.hub_position()], [IceCrawl.ID, IceCrawl.hub_position()], [VallesCrawl.ID, VallesCrawl.hub_position()]]:
+		var area := WalkArea.get_area(entry[0])
+		var spawn := area.cell_to_world(area.spawn_cell)
+		var hatch: Vector3 = entry[1]
+		mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
+		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+		if not mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: the right zone with the rover at the hatch may enter." % area.id)
+		if mine._may_enter_area(GUEST_ID, area, spawn + Vector3(40.0, 0.0, 0.0)):
+			return _end_with("%s: only the area's own start may be entered." % area.id)
+		mine.farm.player_places[GUEST_ID] = [IceDepth.ZONE if area.hub_place != IceDepth.ZONE else VallesDepth.ZONE, 0]
+		if mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: the wrong zone may not enter." % area.id)
+		mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
+		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x + 80.0, hatch.y, hatch.z, 0.0, 0.0, true], now]
+		if mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: a rover away from the hatch may not enter." % area.id)
+	return _end_with("")
+
+
+func test_the_host_refuses_a_ladder_before_the_bridge_is_crossed() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var area := WalkArea.get_area(VallesCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, 0.0, start.z, 0.0, 0.0])
+	var answer: Variant = host.commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "ladder"])
+	if str(answer) == "" or host.commands.state.walk_area_state(area.id).solved.has("ladder"):
+		return _end_with("A walker at the start cannot let the far ladder down: %s" % [answer])
 	return _end_with("")

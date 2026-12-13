@@ -341,7 +341,7 @@ func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
 
 func _enter_walk_hatch(id: String) -> void:
 	var area := WalkArea.get_area(id)
-	if _below or _rover.away_text() != "" or not area.hatch_check.call(_rover.global_position) or not _rover.is_stopped():
+	if _below or _rover.away_text() != "" or not area.near_hub.call(_rover.global_position) or not _rover.is_stopped():
 		_hud.push_log("Park at the crawlspace hatch first.")
 		return
 	_rover.keep_parked_on_exit = true

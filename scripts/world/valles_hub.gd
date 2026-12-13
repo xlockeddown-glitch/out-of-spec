@@ -7,6 +7,8 @@ extends "res://scripts/basalt_tunnels.gd"
 ## GameState's (`cold_since`, read through `cold_of`). A look [PLACEHOLDER]: no art yet.
 
 const SIGN: String = "sign"
+## The hatch down into the on-foot crawlspace (slice 322).
+const CRAWL: String = "crawl_hatch"
 ## The stem's x range (columns 10 to 12), kept clear of walls and talus.
 const STEM_X: Vector2 = Vector2(-7.0, 4.0)
 ## Talus heaps: their x places, each wall foot's z and width, and the south row's x shift.
@@ -128,6 +130,15 @@ func _build_hub_decor() -> void:
 	var hatch: Vector3 = VallesDepth.hatch_position()
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 1.6)
+	_build_crawl_hatch()
+
+
+## A rust plate with a label over the crawlspace hatch in the canyon wall (slice 322) [PLACEHOLDER].
+func _build_crawl_hatch() -> void:
+	var at: Vector3 = VallesCrawl.hub_position()
+	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.62, 0.34, 0.2))))
+	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.12, 0.07, 0.05))))
+	_decor.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.75, 0.5)))
 
 
 ## The notice board with a salt-white cap and the canyon's notices [PLACEHOLDER].
@@ -162,6 +173,8 @@ func _valles_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	if VallesDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
+	if VallesCrawl.near_hub_hatch(at):
+		return { "kind": CRAWL, "id": "" }
 	return {}
 
 
@@ -212,11 +225,16 @@ func _tell_hub() -> void:
 			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		CRAWL:
+			var shut_crawl: String = _crawl_problem()
+			_hud.push_log("CRAWLSPACE: press %s to climb in on foot (ledges, a ladder and a winch)." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 
 
 func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind", "") == CRAWL:
+		return "Climb into the crawlspace" if _crawl_problem() == "" else ""
 	if target.get("kind", "") == HATCH and GameState.valles_depth_problem(_built_depth + 1) != "":
 		return ""
 	return super._hub_verb(target)
@@ -224,12 +242,29 @@ func _hub_verb(target: Dictionary) -> String:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		CRAWL:
+			_go_crawl()
 		SIGN:
 			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", VallesDepth.ZONE):
 				_hud.push_log(line)
 		_:
 			super._use_hub(target)
+
+
+## "" or why the crawlspace hatch is shut: the rover must be parked at the hatch (stopped).
+func _crawl_problem() -> String:
+	return "" if _rover.is_stopped() else "Park the rover first."
+
+
+## Climbs down on foot; the rover stays parked and the area's exit puts this scene back.
+func _go_crawl() -> void:
+	if _crawl_problem() != "":
+		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
+		return
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(VallesCrawl.ID, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
 func _taken_today() -> Array:

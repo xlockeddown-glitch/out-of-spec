@@ -30,8 +30,6 @@ static func near_hub_hatch(at: Vector3) -> bool:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
-	area.hub_zone = "colony_mine"
-	area.hatch_check = near_hub_hatch
 	area.title = "COLONY MINE CRAWLSPACE"
 	area.rows = PackedStringArray(ROWS)
 	area.spawn_cell = Vector2i(2, 1)
@@ -42,4 +40,6 @@ static func build() -> WalkArea:
 	area.caches = [{ "id": "c0", "cell": Vector2i(10, 3), "reward": { "credits": 40 } }]
 	area.exit_scene = SceneSwitcher.MINE_SCENE
 	area.exit_text = "Back up to the mine hub"
+	area.hub_place = MineDepth.ZONE
+	area.near_hub = near_hub_hatch
 	return area

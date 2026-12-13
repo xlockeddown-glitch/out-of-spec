@@ -30,6 +30,11 @@ var edge_m: float = EDGE_M
 var speed_mult: float = 1.0
 ## When set (on-foot areas), Shift runs on it and the walker ticks it each physics frame.
 var stamina: Stamina = null
+## Slice 322: above 0 the floor is slippery (ice): the walker's speed eases toward its heading at
+## this rate, m/s^2, so it slides on [PLACEHOLDER]. 0 is the usual grip.
+var slick_accel: float = 0.0
+## True on a ladder (the stamina climbs, so it drains).
+var climbing: bool = false
 
 
 func _init() -> void:
@@ -68,7 +73,7 @@ func _physics_process(delta: float) -> void:
 			Input.get_axis(&"rover_forward", &"rover_reverse"))
 	if stamina != null:
 		var running: bool = not blocked and keys != Vector2.ZERO and Input.is_action_pressed(&"walk_run")
-		var may_run: bool = stamina.tick(delta, running)
+		var may_run: bool = stamina.tick(delta, running, climbing)
 		speed_mult = Stamina.RUN_MULT if running and may_run else 1.0
 	var jump: bool = camera != null and not blocked and Input.is_action_just_pressed(&"rover_till")
 	walk(Walker.heading(keys, camera.global_basis) if camera != null else Vector3.ZERO, delta, jump)
@@ -82,7 +87,7 @@ func walk(to: Vector3, delta: float, jump: bool = false) -> void:
 	var sideways := Vector3.ZERO
 	var rise: float = 0.0
 	if is_on_floor():
-		sideways = to * speed
+		sideways = to * speed if slick_accel <= 0.0 else slick_velocity(Vector3(velocity.x, 0.0, velocity.z), to * speed, slick_accel, delta)
 		if jump and not tethered and MoonGravity.is_moon(moon):
 			rise = MoonGravity.jump_mps(moon)
 	else:
@@ -104,6 +109,11 @@ func walk(to: Vector3, delta: float, jump: bool = false) -> void:
 	var real: Vector3 = get_real_velocity()
 	model.speed_mps = Vector2(real.x, real.z).length()
 	_hop(delta, model.speed_mps > 0.1 and is_on_floor())
+
+
+## Pure: the flat velocity after `delta` s on ice, easing from `current` toward `target`.
+static func slick_velocity(current: Vector3, target: Vector3, accel: float, delta: float) -> Vector3:
+	return current.move_toward(target, accel * delta)
 
 
 ## The body's small lift with each step: only the model rises, never the collider.

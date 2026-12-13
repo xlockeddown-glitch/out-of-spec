@@ -31,8 +31,8 @@ static func near_hub_hatch(at: Vector3) -> bool:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
-	area.hub_zone = AquiferDepth.ZONE
-	area.hatch_check = near_hub_hatch
+	area.hub_place = AquiferDepth.ZONE
+	area.near_hub = near_hub_hatch
 	area.title = "Pump-house flood galleries"
 	area.theme = THEME
 	area.flood_gate = "drain"

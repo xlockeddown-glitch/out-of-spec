@@ -331,6 +331,9 @@ var phobos_finds_taken: Dictionary = {}
 var walk_areas: Dictionary = {}
 ## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
+## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
+var walk_heaters: Dictionary = {}
+
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
@@ -1102,6 +1105,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"walk_heaters",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -9298,13 +9302,21 @@ func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") 
 	if state == null:
 		return "There is no such area."
 	var lever := state.area.lever_in(lever_id)
-	if lever.is_empty() or not state.reachable(state.area.spawn_cell).has(lever.cell):
+	# A real lever must be reachable; a piece or door (slice 322) is checked by FarmCommands and its own XP is the scene's.
+	if not lever.is_empty() and not state.reachable(state.area.spawn_cell).has(lever.cell):
 		return "The lever is inaccessible."
+	# The heater is the host's to track (slice 322): who picked it up in which area, this visit only.
+	state.carrying = walk_heaters.get(player_id, "") == area_id
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
 		walk_areas[area_id] = state.to_dict()
-		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
-		WalkAreaXp.award("bypass", 1, _player(player_id), self) # [PLACEHOLDER]
+		if not lever.is_empty():
+			WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
+			WalkAreaXp.award("bypass", 1, _player(player_id), self) # [PLACEHOLDER]
+		if state.carrying:
+			walk_heaters[player_id] = area_id
+		if state.solved.has(lever_id) and state.area.door_kind(lever_id) == "frozen":
+			walk_heaters.erase(player_id)
 	return problem
 
 
