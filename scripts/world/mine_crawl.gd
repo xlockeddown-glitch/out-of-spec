@@ -37,7 +37,7 @@ static func build() -> WalkArea:
 	area.hazards = { "air": false, "cold": false, "dark": true, "falls": false }
 	area.levers = [{ "id": "l0", "cell": Vector2i(3, 3), "door": "d0" }]
 	area.doors = [{ "id": "d0", "cell": Vector2i(5, 5) }]
-	area.caches = [{ "id": "c0", "cell": Vector2i(10, 3), "reward": { "credits": 40 } }]
+	area.caches = [{ "id": "c0", "cell": Vector2i(10, 3), "reward": { "credits": 40, "items": { "mine_cumin": 1, "crisp_crumb": 1 }, "recipes": ["pod_hotpot"] } }]
 	area.exit_scene = SceneSwitcher.MINE_SCENE
 	area.exit_text = "Back up to the mine hub"
 	area.hub_place = MineDepth.ZONE

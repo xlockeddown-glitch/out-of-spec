@@ -55,7 +55,7 @@ const ALL_LOGS_REWARD: Dictionary = { "credits": 60 }
 const DECOR_ITEMS: Array[String] = ["decor_bunk_lamp", "decor_crew_photo", "decor_seed_tray", "decor_mission_plaque"]
 ## Worn calibration standards ('old standards').
 const OLD_STANDARDS: Array[String] = ["old_standard_mass", "old_standard_gauge_block", "old_standard_thermometer"]
-## TODO(330): the recipe card unlocks a recipe once the cooking slice lands.
+## Slice 330: GameState._grant_walk_reward teaches this card (recipe "colony_stew") when the cache opens.
 const RECIPE_CARD: String = "recipe_card_colony_stew"
 
 # --- Room floors and props. ---
