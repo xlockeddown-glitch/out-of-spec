@@ -26,6 +26,7 @@ var valve_pos: Dictionary = {}
 var solved: Array[String] = []
 var counters: Dictionary = {}
 ## This visit's clocks.
+var clock_s: float = 0.0
 var air_used_s: float = 0.0
 var cold_used_s: float = 0.0
 ## This visit's refills taken (not saved).
@@ -266,6 +267,33 @@ func reachable(from: Vector2i) -> Dictionary:
 
 # --- Hazards: each does nothing unless the area has it. -------------------------
 
+func tick_clock(delta: float) -> void:
+	clock_s += delta
+
+
+func blast_phase() -> String:
+	if area.blast.is_empty():
+		return "off"
+	var blast: Dictionary = area.blast
+	var left: float = blast.period_s - fmod(clock_s, blast.period_s)
+	if left <= blast.on_s:
+		return "on"
+	return "warn" if left <= blast.on_s + blast.warn_s else "off"
+
+
+func blast_hits(cell: Vector2i) -> bool:
+	return blast_phase() == "on" and cell in area.blast.cells
+
+
+func tick_air_at(delta: float, cell: Vector2i) -> void:
+	if area.thin_air.is_empty() or area.thin_air.has(cell):
+		tick_air(delta)
+
+
+func refill_air() -> void:
+	air_used_s = 0.0
+
+
 func tick_air(delta: float) -> void:
 	if area.has_hazard("air"):
 		air_used_s += delta
@@ -334,6 +362,7 @@ func rest() -> void:
 
 ## The visit-only parts, handed to a fresh read of the saved state.
 func copy_visit_to(other: WalkAreaState) -> void:
+	other.clock_s = clock_s
 	other.air_used_s = air_used_s
 	other.cold_used_s = cold_used_s
 	other.refills_used = refills_used
