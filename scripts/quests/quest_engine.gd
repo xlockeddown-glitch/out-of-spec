@@ -545,10 +545,10 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	for player: Variant in entry["players"]:
 		if player in known or player in present:
 			players.append(str(player))
-	var recipe_players: Array = (entry["players"] as Array).duplicate()
+	var recipe_players: Array[String] = players.duplicate()
 	if owner != "":
 		players = [owner]
-		if not owner in recipe_players:
+		if not recipe_players.has(owner):
 			recipe_players.append(owner)
 	if int(rewards.get("credits", 0)) > 0:
 		farm.add_credits(int(rewards["credits"]))

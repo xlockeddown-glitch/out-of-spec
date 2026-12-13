@@ -230,12 +230,10 @@ func test_taming_training_table_has_varied_valid_sources() -> String:
 
 func test_rare_find_grants_the_looting_player_a_tarantula_once() -> String:
 	var farm := _farm()
-	var required := farm.xp_for_level(Pets.training_level("pet_rare_crystal_weaver"))
-	farm.give_skill_xp("taming", required, GUEST)
 	farm._grant_walk_reward({ "find": "pet_rare" }, GUEST)
 	farm._rare_find_hook("pet_rare", GUEST)
 	var passed: bool = farm.owned_pets().is_empty() and farm.owned_pets(GUEST) == {"crystal_weaver": "rare"}
-	passed = passed and farm.skill_xp("taming", GUEST) == required + _xp("pet_rare_crystal_weaver")
+	passed = passed and farm.skill_xp("taming", GUEST) == _xp("pet_rare_crystal_weaver")
 	_free(farm)
 	return "" if passed else "The rare find should grant the looter one Crystal Weaver and XP."
 
@@ -255,7 +253,7 @@ func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
 	farm.update_quests(present, false)
 	var passed: bool = feed == "" and farm.owned_pets().get("curlyhair") == "quest"
 	passed = passed and "Bok!" in "\n".join(farm.phone_log)
-	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen")
+	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen") + _xp("pet_quest_curlyhair")
 	var details := "feed=%s, pets=%s, quest=%s, phone=%s" % [feed, farm.owned_pets(),
 		farm.player_quest_state.get(farm.local_player_id, {}).get("a_small_companion", {}), farm.phone_log]
 	_free(farm)

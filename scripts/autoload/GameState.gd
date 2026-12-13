@@ -14593,7 +14593,7 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 		return false
 	owned[species] = source
 	if source in ["quest", "rare"] and Pets.source_exists(source, species):
-		_award_pet_training_xp(source, species, id)
+		_award_xp(Pets.source(source, species), id)
 	pets_changed.emit()
 	return true
 
