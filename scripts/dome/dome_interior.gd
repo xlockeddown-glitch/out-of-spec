@@ -171,6 +171,14 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	var house_ui := HouseUI.new()
+	house_ui.name = "HouseUI"
+	$UI.add_child(house_ui)
+	var house_wing := HouseWing.new()
+	house_wing.name = "HouseWing"
+	add_child(house_wing)
+	house_ui.wing = house_wing
+	house_wing.opened.connect(house_ui.open)
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))

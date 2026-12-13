@@ -48,5 +48,5 @@ static func build() -> WalkArea:
 		{ "id": "outlet", "kind": "valve", "label": "2 · OUTLET", "cell": Vector2i(12, 1), "order": 1, "last": true, "door": "drain" },
 		{ "id": "log", "kind": "note", "label": "PUMP LOG", "cell": Vector2i(13, 5), "text": "Service log: inlet before outlet. Locker code 417." },
 		{ "id": "panel", "kind": "keypad", "label": "LOCKER KEYPAD", "cell": Vector2i(17, 4), "code": "417", "door": "locker" }]
-	area.caches = [{ "id": "stores", "cell": Vector2i(14, 7), "reward": { "items": { "gauge_blocks": 1, "old_standard": 1, "optical_silk_spool": 1, "decor_old_plaque": 1, "decor_silk_throw": 1, "aquifer_moss": 1, "pond_cress": 4, "aqua_greens": 4 }, "recipes": ["moss_fish_pie", "deep_soup_ration"] } }]
+	area.caches = [{ "id": "stores", "cell": Vector2i(14, 7), "reward": { "items": { "gauge_blocks": 1, "old_standard": 1, "optical_silk_spool": 1, "aquifer_moss": 1, "pond_cress": 4, "aqua_greens": 4 }, "decor": ["decor_old_plaque", "decor_silk_throw"], "recipes": ["moss_fish_pie", "deep_soup_ration"] } }]
 	return area

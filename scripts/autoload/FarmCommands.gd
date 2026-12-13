@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help",
+	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
 	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
@@ -128,6 +129,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the hydroponic trays in the dome."
+	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
+		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the trader in the dome."
 	if reason == "" and action in WalkPuzzles.AREA_ACTIONS:

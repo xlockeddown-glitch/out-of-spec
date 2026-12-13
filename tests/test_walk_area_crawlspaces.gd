@@ -183,7 +183,9 @@ func test_cache_inventory_round_trip() -> String:
 		problem = "Cache must award exactly one spool and one gauge block."
 	var copy := Farm.new()
 	copy.build_registry()
-	if copy.farm_from_dict(farm.farm_to_dict()) != "" or copy.walk_collectibles != { "old_standard": 1, "decor_old_plaque": 1, "decor_silk_throw": 1, "aquifer_moss": 1, "pond_cress": 4, "aqua_greens": 4 }:
+	if copy.farm_from_dict(farm.farm_to_dict()) != "" \
+			or copy.walk_collectibles != { "old_standard": 1, "aquifer_moss": 1, "pond_cress": 4, "aqua_greens": 4 } \
+			or copy.decor_found != { "decor_old_plaque": 1, "decor_silk_throw": 1 }:
 		problem = "Recovered standard and decor must survive a save."
 	copy.free()
 	farm.free()

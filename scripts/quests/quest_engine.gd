@@ -158,6 +158,8 @@ const INTRINSIC_STANDARD: String = "intrinsic_standard"
 ## A reward of a keepsake: its id in the data's KEEPSAKES. Cosmetic only.
 const KEEPSAKE: String = "keepsake"
 const PET_REWARD_PREFIX: String = "pet_"
+## Slice 331: a reward of one decor piece (data/decor.json id) into the house stock.
+const DECOR_REWARD: String = "decor"
 const KEEPSAKES: String = "keepsakes"
 ## A reward of a one-use reward: its id in the data's ONE_USE_REWARDS.
 const ONE_USE: String = "one_use"
@@ -570,6 +572,11 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 		for key: String in rewards:
 			if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
 				farm.grant_pet(key.trim_prefix(PET_REWARD_PREFIX), "quest", player)
+	# Slice 331: one decor piece for the house stock, once for the farm.
+	var decor_reward: String = str(rewards.get(DECOR_REWARD, ""))
+	if decor_reward != "" and not House.piece(decor_reward).is_empty():
+		farm.decor_found[decor_reward] = int(farm.decor_found.get(decor_reward, 0)) + 1
+		farm.house_changed.emit()
 	# By quest id, so no player can hold one quest's points twice: not here, and
 	# not with the points they brought from another farm (GameState.let_in_guest).
 	if int(rewards.get("quest_points", 0)) > 0:
@@ -684,6 +691,8 @@ static func reward_text(quest: Dictionary) -> String:
 				parts.append(str(species["name"]))
 	if keepsake_name(str(rewards.get(KEEPSAKE, ""))) != "":
 		parts.append("a keepsake (%s)" % keepsake_name(str(rewards[KEEPSAKE])))
+	if str(rewards.get(DECOR_REWARD, "")) != "" and not House.piece(str(rewards[DECOR_REWARD])).is_empty():
+		parts.append(str(House.piece(str(rewards[DECOR_REWARD])).get("name", rewards[DECOR_REWARD])))
 	if one_use_name(str(rewards.get(ONE_USE, ""))) != "":
 		parts.append(one_use_name(str(rewards[ONE_USE])))
 	return ", ".join(parts)
@@ -963,6 +972,9 @@ static func data_problem(quest: Dictionary) -> String:
 			return "its intrinsic_standard reward is not true."
 		if str(quest.get("scope", SCOPE_FARM)) != SCOPE_FARM or is_daily(quest):
 			return "the intrinsic silk standard is the farm's: a farm quest that is not a daily ask."
+	var decor_rw: Variant = (quest.get("rewards", {}) as Dictionary).get(DECOR_REWARD)
+	if decor_rw != null and (not decor_rw is String or House.piece(str(decor_rw)).is_empty()):
+		return "its decor reward is not a decor piece."
 	var pet_rewards: Dictionary = quest.get("rewards", {})
 	for key: String in pet_rewards:
 		if key.begins_with(PET_REWARD_PREFIX):

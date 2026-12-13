@@ -39,6 +39,18 @@
       "source": "craft_decor_basalt_bookend"
     },
     {
+      "id": "decor_trophy_plaque",
+      "display_name": "Trophy Plaque",
+      "inputs": {
+        "stone": 3
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_trophy_plaque",
+      "count": 1,
+      "min_level": 11,
+      "source": "craft_decor_trophy_plaque"
+    },
+    {
       "id": "drive_coupling",
       "display_name": "Drive Coupling",
       "inputs": {
@@ -63,6 +75,19 @@
       "count": 1,
       "min_level": 21,
       "source": "craft_crystal_pickaxe"
+    },
+    {
+      "id": "decor_plant_cactus",
+      "display_name": "Potted Cactus",
+      "inputs": {
+        "stone": 2,
+        "crystal_ore": 1
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_plant_cactus",
+      "count": 1,
+      "min_level": 21,
+      "source": "craft_decor_plant_cactus"
     },
     {
       "id": "decor_crystal_lantern",
@@ -91,6 +116,19 @@
       "source": "craft_pressure_fitting"
     },
     {
+      "id": "decor_dish_cabinet",
+      "display_name": "Dish Cabinet",
+      "inputs": {
+        "stone": 4,
+        "crystal_ore": 1
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_dish_cabinet",
+      "count": 1,
+      "min_level": 31,
+      "source": "craft_decor_dish_cabinet"
+    },
+    {
       "id": "ice_pickaxe",
       "display_name": "Ice Pickaxe",
       "inputs": {
@@ -104,6 +142,19 @@
       "source": "craft_ice_pickaxe"
     },
     {
+      "id": "decor_plant_vine",
+      "display_name": "Wall Vine",
+      "inputs": {
+        "stone": 2,
+        "optical_silk_spools": 1
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_plant_vine",
+      "count": 1,
+      "min_level": 36,
+      "source": "craft_decor_plant_vine"
+    },
+    {
       "id": "decor_silk_wall_hanging",
       "display_name": "Silk Wall Hanging",
       "inputs": {
@@ -115,6 +166,19 @@
       "count": 1,
       "min_level": 41,
       "source": "craft_decor_silk_wall_hanging"
+    },
+    {
+      "id": "decor_pet_bed_deluxe",
+      "display_name": "Deluxe Pet Bed",
+      "inputs": {
+        "stone": 2,
+        "optical_silk_spools": 2
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_pet_bed_deluxe",
+      "count": 1,
+      "min_level": 41,
+      "source": "craft_decor_pet_bed_deluxe"
     },
     {
       "id": "bearing_set",
@@ -141,6 +205,19 @@
       "count": 1,
       "min_level": 51,
       "source": "craft_decor_frosted_vase"
+    },
+    {
+      "id": "decor_stone_hearth",
+      "display_name": "Stone Hearth",
+      "inputs": {
+        "stone": 6,
+        "crystal_ore": 2
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_stone_hearth",
+      "count": 1,
+      "min_level": 51,
+      "source": "craft_decor_stone_hearth"
     },
     {
       "id": "servo_housing",
@@ -181,6 +258,19 @@
       "source": "craft_thermal_manifold"
     },
     {
+      "id": "decor_crystal_arch",
+      "display_name": "Crystal Arch",
+      "inputs": {
+        "stone": 4,
+        "crystal_ore": 6
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_crystal_arch",
+      "count": 1,
+      "min_level": 66,
+      "source": "craft_decor_crystal_arch"
+    },
+    {
       "id": "decor_prism_sculpture",
       "display_name": "Prism Sculpture",
       "inputs": {
@@ -217,6 +307,19 @@
       "count": 1,
       "min_level": 81,
       "source": "craft_decor_ice_mosaic"
+    },
+    {
+      "id": "decor_silk_canopy",
+      "display_name": "Silk Canopy",
+      "inputs": {
+        "stone": 4,
+        "optical_silk_spools": 4
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_silk_canopy",
+      "count": 1,
+      "min_level": 81,
+      "source": "craft_decor_silk_canopy"
     },
     {
       "id": "sensor_mount",
@@ -256,6 +359,20 @@
       "count": 1,
       "min_level": 96,
       "source": "craft_decor_crystal_chandelier"
+    },
+    {
+      "id": "decor_master_mosaic",
+      "display_name": "Master Mosaic",
+      "inputs": {
+        "stone": 6,
+        "crystal_ore": 8,
+        "optical_silk_spools": 3
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_master_mosaic",
+      "count": 1,
+      "min_level": 96,
+      "source": "craft_decor_master_mosaic"
     }
   ]
 }

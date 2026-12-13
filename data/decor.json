@@ -1,0 +1,885 @@
+{
+  "_note": "Slice 331 house decor. Every number, name and look is a [PLACEHOLDER].",
+  "pieces": [
+    {
+      "id": "decor_shop_bunk",
+      "name": "Bunk",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 120,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_table",
+      "name": "Table",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 80,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_chair",
+      "name": "Chair",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 35,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_shelf",
+      "name": "Shelf",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 70,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_lamp",
+      "name": "Lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 45,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_rug",
+      "name": "Rug",
+      "kind": "floor",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 40,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_desk",
+      "name": "Desk",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 3,
+      "source": "shop",
+      "price": 110,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_stool",
+      "name": "Stool",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 3,
+      "source": "shop",
+      "price": 30,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_crate",
+      "name": "Storage crate",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 5,
+      "source": "shop",
+      "price": 25,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_plant",
+      "name": "Potted plant",
+      "kind": "plant",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 5,
+      "source": "shop",
+      "price": 55,
+      "theme": "green",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_print",
+      "name": "Wall print",
+      "kind": "wall",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 5,
+      "source": "shop",
+      "price": 50,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_curtain",
+      "name": "Curtain",
+      "kind": "wall",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 8,
+      "source": "shop",
+      "price": 65,
+      "theme": "silk",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_floor_lamp",
+      "name": "Floor lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 8,
+      "source": "shop",
+      "price": 75,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_bookshelf",
+      "name": "Bookshelf",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 12,
+      "source": "shop",
+      "price": 140,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_armchair",
+      "name": "Armchair",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 12,
+      "source": "shop",
+      "price": 130,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_wardrobe",
+      "name": "Wardrobe",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 18,
+      "source": "shop",
+      "price": 220,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_fern",
+      "name": "Tall fern",
+      "kind": "plant",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 18,
+      "source": "shop",
+      "price": 90,
+      "theme": "green",
+      "tier": 0
+    },
+    {
+      "id": "decor_shop_wall_lamp",
+      "name": "Wall lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 22,
+      "source": "shop",
+      "price": 85,
+      "theme": "crystal",
+      "tier": 0
+    },
+    {
+      "id": "decor_basalt_bookend",
+      "name": "Basalt Bookend",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "craft",
+      "price": 0,
+      "theme": "stone",
+      "tier": 1
+    },
+    {
+      "id": "decor_crystal_lantern",
+      "name": "Crystal Lantern",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 10,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 1
+    },
+    {
+      "id": "decor_silk_wall_hanging",
+      "name": "Silk Wall Hanging",
+      "kind": "wall",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 2,
+      "min_decorating_level": 15,
+      "source": "craft",
+      "price": 0,
+      "theme": "silk",
+      "tier": 2
+    },
+    {
+      "id": "decor_frosted_vase",
+      "name": "Frosted Vase",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 10,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 1
+    },
+    {
+      "id": "decor_braided_floor_mat",
+      "name": "Braided Floor Mat",
+      "kind": "floor",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 5,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 1
+    },
+    {
+      "id": "decor_prism_sculpture",
+      "name": "Prism Sculpture",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 30,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 2
+    },
+    {
+      "id": "decor_ice_mosaic",
+      "name": "Ice Mosaic",
+      "kind": "wall",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 2,
+      "min_decorating_level": 35,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 2
+    },
+    {
+      "id": "decor_silk_room_divider",
+      "name": "Silk Room Divider",
+      "kind": "furniture",
+      "size": [
+        3,
+        1
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 40,
+      "source": "craft",
+      "price": 0,
+      "theme": "silk",
+      "tier": 3
+    },
+    {
+      "id": "decor_crystal_chandelier",
+      "name": "Crystal Chandelier",
+      "kind": "light",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 50,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 3
+    },
+    {
+      "id": "decor_bunk_lamp",
+      "name": "Bunk Lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "ruin",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_crew_photo",
+      "name": "Crew Photo",
+      "kind": "wall",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "ruin",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_seed_tray",
+      "name": "Empty Seed Tray",
+      "kind": "plant",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 3,
+      "source": "ruin",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_mission_plaque",
+      "name": "Mission Plaque",
+      "kind": "wall",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 3,
+      "source": "ruin",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_basalt_vase",
+      "name": "Basalt Vase",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 6,
+      "source": "loot",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_crate_lamp",
+      "name": "Crate Lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 6,
+      "source": "loot",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_gauge_block_set",
+      "name": "Gauge Block Set",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 8,
+      "source": "loot",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_old_plaque",
+      "name": "Old Pump Plaque",
+      "kind": "wall",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 8,
+      "source": "loot",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_old_standard",
+      "name": "Old Standard Display",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 20,
+      "source": "loot",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_silk_spool",
+      "name": "Silk Spool Display",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 14,
+      "source": "loot",
+      "price": 0,
+      "theme": "silk",
+      "tier": 0
+    },
+    {
+      "id": "decor_silk_throw",
+      "name": "Silk Throw",
+      "kind": "floor",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 14,
+      "source": "loot",
+      "price": 0,
+      "theme": "silk",
+      "tier": 0
+    },
+    {
+      "id": "decor_steam_gauge_art",
+      "name": "Steam Gauge Art",
+      "kind": "wall",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 2,
+      "min_decorating_level": 16,
+      "source": "loot",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_vent_lamp",
+      "name": "Vent Lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 4,
+      "source": "loot",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_quest_banner",
+      "name": "Colony Banner",
+      "kind": "wall",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 2,
+      "min_decorating_level": 20,
+      "source": "quest",
+      "price": 0,
+      "theme": "colony",
+      "tier": 0
+    },
+    {
+      "id": "decor_quest_case",
+      "name": "Keepsake Case",
+      "kind": "keepsake",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 25,
+      "source": "quest",
+      "price": 0,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_quest_clock",
+      "name": "Brass Clock",
+      "kind": "wall",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 28,
+      "source": "quest",
+      "price": 0,
+      "theme": "stone",
+      "tier": 0
+    },
+    {
+      "id": "decor_trophy_mount",
+      "name": "Fish Trophy Mount",
+      "kind": "trophy",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 2,
+      "min_decorating_level": 10,
+      "source": "shop",
+      "price": 80,
+      "theme": "crystal",
+      "tier": 0
+    },
+    {
+      "id": "decor_trophy_plaque",
+      "name": "Trophy Plaque",
+      "kind": "trophy",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 20,
+      "source": "craft",
+      "price": 0,
+      "theme": "stone",
+      "tier": 1
+    },
+    {
+      "id": "decor_dish_stand",
+      "name": "Dish Stand",
+      "kind": "dish",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 10,
+      "source": "shop",
+      "price": 65,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_dish_cabinet",
+      "name": "Dish Cabinet",
+      "kind": "dish",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 30,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 2
+    },
+    {
+      "id": "decor_pet_bed",
+      "name": "Pet Bed",
+      "kind": "pet_bed",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 5,
+      "source": "shop",
+      "price": 60,
+      "theme": "home",
+      "tier": 0
+    },
+    {
+      "id": "decor_pet_bed_deluxe",
+      "name": "Deluxe Pet Bed",
+      "kind": "pet_bed",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 35,
+      "source": "craft",
+      "price": 0,
+      "theme": "silk",
+      "tier": 2
+    },
+    {
+      "id": "decor_plant_cactus",
+      "name": "Potted Cactus",
+      "kind": "plant",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 25,
+      "source": "craft",
+      "price": 0,
+      "theme": "green",
+      "tier": 2
+    },
+    {
+      "id": "decor_plant_vine",
+      "name": "Wall Vine",
+      "kind": "plant",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "wall",
+      "slots": 1,
+      "min_decorating_level": 32,
+      "source": "craft",
+      "price": 0,
+      "theme": "green",
+      "tier": 2
+    },
+    {
+      "id": "decor_stone_hearth",
+      "name": "Stone Hearth",
+      "kind": "furniture",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 45,
+      "source": "craft",
+      "price": 0,
+      "theme": "stone",
+      "tier": 3
+    },
+    {
+      "id": "decor_crystal_arch",
+      "name": "Crystal Arch",
+      "kind": "furniture",
+      "size": [
+        3,
+        1
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 60,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 3
+    },
+    {
+      "id": "decor_silk_canopy",
+      "name": "Silk Canopy",
+      "kind": "furniture",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 70,
+      "source": "craft",
+      "price": 0,
+      "theme": "silk",
+      "tier": 3
+    },
+    {
+      "id": "decor_master_mosaic",
+      "name": "Master Mosaic",
+      "kind": "wall",
+      "size": [
+        3,
+        1
+      ],
+      "surface": "wall",
+      "slots": 3,
+      "min_decorating_level": 80,
+      "source": "craft",
+      "price": 0,
+      "theme": "crystal",
+      "tier": 3
+    }
+  ]
+}
