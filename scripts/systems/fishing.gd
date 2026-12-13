@@ -413,6 +413,25 @@ static func take_fish(gs: Node, player: String, id: String) -> Dictionary:
 	return {}
 
 
+## Cooking hook (slice 330): one species id per fish the player holds.
+static func hook_ids(player: String) -> Array:
+	var out: Array = []
+	for row: Dictionary in fish_items(GameState, player):
+		out.append(str(row["species"]))
+	return out
+
+
+## Cooking hook: takes the lowest-value fish of `species` (the best ones stay for trophies); false if none.
+static func hook_take(player: String, species: String) -> bool:
+	var pick: String = ""
+	var best: int = 1 << 30
+	for row: Dictionary in fish_items(GameState, player):
+		if str(row["species"]) == species and int(row["value"]) < best:
+			best = int(row["value"])
+			pick = str(row["id"])
+	return pick != "" and not take_fish(GameState, player, pick).is_empty()
+
+
 ## Sell value of a kept fish from its length and stars.
 static func fish_value(species_id: String, length_cm: float, stars: int) -> int:
 	return value_of(species_id, size_pos_of(species_id, length_cm), stars)
