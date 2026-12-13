@@ -9,15 +9,32 @@ var _permanent: Node3D
 var _season: Node3D
 var _storm: Node3D
 var _decals: Node3D
-var _decal_spots: Dictionary[StringName, Array] = {}
-var _decal_multis: Dictionary[StringName, MultiMesh] = {}
-## Flat ground decals [PLACEHOLDER]: colour, roughness, alpha.
+## One entry per variant mesh: {multi, spots}.
+var _decal_groups: Array[Dictionary] = []
+## Base colour and roughness [PLACEHOLDER]. Mottling is per vertex.
 const DECAL_LOOK: Dictionary[StringName, Array] = {
-	&"puddle": [Color(0.10, 0.14, 0.20, 0.8), 0.05],
-	&"snow": [Color(0.93, 0.95, 1.0, 1.0), 1.0],
-	&"sand": [Color(0.80, 0.60, 0.36, 1.0), 1.0],
+	&"puddle": [Color(0.08, 0.12, 0.16, 0.78), 0.08],
+	&"snow": [Color(0.90, 0.93, 0.96, 1.0), 1.0],
+	&"sand": [Color(0.72, 0.52, 0.32, 1.0), 1.0],
 }
 const DECAL_THICK_M: float = 0.04
+const DECAL_VARIANTS: int = 4 # [PLACEHOLDER] Seeded outlines per kind.
+const DECAL_SEGMENTS: int = 18 # [PLACEHOLDER]
+const PUDDLE_METALLIC: float = 0.42 # [PLACEHOLDER]
+const SNOW_LUMP_M: float = 0.16 # [PLACEHOLDER]
+const PUDDLE_RIM := Color(0.43, 0.54, 0.59, 0.36) # [PLACEHOLDER]
+const SNOW_SPECK := Color(0.70, 0.74, 0.80, 1.0) # [PLACEHOLDER]
+const SAND_SPECK := Color(0.50, 0.36, 0.22, 1.0) # [PLACEHOLDER]
+## [PLACEHOLDER] Edge jitter, relief and colour variation.
+const DECAL_MIN_RADIUS: float = 0.55
+const DECAL_CENTRE_LIFT: float = 0.25
+const PUDDLE_RIM_LIFT: float = 0.85
+const PUDDLE_RIM_BLEND: float = 0.25
+const SNOW_CENTRE_LIFT: float = 0.35
+const SNOW_CENTRE_MOTTLE: float = 0.15
+const SNOW_EDGE_MOTTLE: float = 0.55
+const SAND_EDGE_LIFT: float = 0.50
+const SAND_MOTTLE: float = 0.45
 var _built_seed: int = -1
 var _season_key: String = ""
 var _seen_day: int = -1
@@ -105,41 +122,37 @@ func _refresh_season(world_seed: int, day: int) -> void:
 	_refresh_visibility()
 
 
-## One MultiMesh per decal kind: flat discs lying on the ground.
+## One MultiMesh per kind and outline. The shape is an irregular patch, not a disc.
 func _build_decals(list: Array[Dictionary]) -> void:
 	if is_instance_valid(_decals):
 		_decals.free()
 	_decals = Node3D.new()
 	_decals.name = "Decals"
 	add_child(_decals)
-	_decal_spots.clear()
-	_decal_multis.clear()
+	_decal_groups.clear()
+	var buckets: Dictionary[String, Array] = {}
+	var order: PackedStringArray = []
 	for decal: Dictionary in list:
-		_decal_spots.get_or_add(decal["kind"], []).append(decal)
-	for kind: StringName in _decal_spots:
-		var look: Array = DECAL_LOOK[kind]
-		var disc := CylinderMesh.new()
-		disc.top_radius = 1.0
-		disc.bottom_radius = 1.0
-		disc.height = DECAL_THICK_M
-		disc.radial_segments = 14
-		disc.rings = 1
-		var material := StandardMaterial3D.new()
-		material.albedo_color = look[0]
-		material.roughness = look[1]
-		if (look[0] as Color).a < 1.0:
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			material.metallic = 0.3
-		disc.material = material
+		var kind := StringName(decal["kind"])
+		var variant: int = _decal_variant(decal["at"])
+		var key := "%s:%d" % [kind, variant]
+		if not buckets.has(key):
+			order.append(key)
+			buckets[key] = []
+		(buckets[key] as Array).append(decal)
+	for key: String in order:
+		var kind := StringName(key.get_slice(":", 0))
+		var variant: int = key.get_slice(":", 1).to_int()
+		var spots: Array = buckets[key]
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = disc
-		multi.instance_count = _decal_spots[kind].size()
+		multi.mesh = _decal_mesh(kind, variant)
+		multi.instance_count = spots.size()
 		var drawing := MultiMeshInstance3D.new()
 		drawing.multimesh = multi
 		drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_decals.add_child(drawing)
-		_decal_multis[kind] = multi
+		_decal_groups.append({"multi": multi, "spots": spots})
 
 
 func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
@@ -198,17 +211,97 @@ func _footprint_disturbed(at: Vector2, reach: float) -> bool:
 
 
 func _refresh_decals() -> void:
-	for kind: StringName in _decal_spots:
-		var multi: MultiMesh = _decal_multis[kind]
+	for group: Dictionary in _decal_groups:
+		var multi: MultiMesh = group["multi"]
 		var shown: int = 0
-		for decal: Dictionary in _decal_spots[kind]:
+		for decal: Dictionary in group["spots"]:
 			var at: Vector2 = decal["at"]
 			if _footprint_disturbed(at, float(decal["rx"])):
 				continue
 			var basis := Basis(Vector3.UP, float(decal["yaw"])) * Basis.from_scale(Vector3(decal["rx"], 1.0, decal["rz"]))
-			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * 0.25, at.y)))
+			multi.set_instance_transform(shown, Transform3D(basis, Vector3(at.x, Terrain.height(at, {}, true) + DECAL_THICK_M * DECAL_CENTRE_LIFT, at.y)))
 			shown += 1
 		multi.visible_instance_count = shown
+
+
+static func _decal_variant(at: Vector2) -> int:
+	var x: int = int(round(at.x * 16.0))
+	var z: int = int(round(at.y * 16.0))
+	return absi((x * 73856093) ^ (z * 19349663)) % DECAL_VARIANTS
+
+
+static func _decal_hash(a: int, b: int, salt: int) -> int:
+	var h: int = (a * 73856093) ^ (b * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 13)) & 0x7fffffff
+	return h
+
+
+static func _decal_salt(kind: StringName) -> int:
+	match kind:
+		&"puddle":
+			return 3
+		&"snow":
+			return 5
+		_:
+			return 7
+
+
+static func _decal_color(kind: StringName, base: Color, i: int, variant: int, centre: bool) -> Color:
+	var speck: float = float(_decal_hash(i, variant, _decal_salt(kind)) % 100) / 99.0
+	if kind == &"puddle":
+		return base if centre else PUDDLE_RIM.lerp(base, speck * PUDDLE_RIM_BLEND)
+	if kind == &"snow":
+		return base.lerp(SNOW_SPECK, speck * (SNOW_CENTRE_MOTTLE if centre else SNOW_EDGE_MOTTLE))
+	return base.lerp(SAND_SPECK, speck * SAND_MOTTLE)
+
+
+## Unit patch (radius about 1) so the instance scale rx, 1, rz still sizes it.
+static var _decal_meshes: Dictionary[String, ArrayMesh] = {}
+
+
+static func _decal_mesh(kind: StringName, variant: int) -> ArrayMesh:
+	var cache_key := "%s|%d" % [kind, variant]
+	if _decal_meshes.has(cache_key):
+		return _decal_meshes[cache_key]
+	var look: Array = DECAL_LOOK[kind]
+	var base: Color = look[0]
+	var salt: int = _decal_salt(kind)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centre_y := DECAL_THICK_M * DECAL_CENTRE_LIFT
+	if kind == &"snow":
+		centre_y = SNOW_LUMP_M * SNOW_CENTRE_LIFT
+	tool.set_color(_decal_color(kind, base, 0, variant, true))
+	tool.add_vertex(Vector3(0.0, centre_y, 0.0))
+	for i: int in DECAL_SEGMENTS:
+		var radius: float = lerpf(DECAL_MIN_RADIUS, 1.0, float(_decal_hash(i, variant, salt) % 100) / 99.0)
+		var angle: float = TAU * float(i) / float(DECAL_SEGMENTS)
+		var y: float
+		if kind == &"puddle":
+			y = DECAL_THICK_M * PUDDLE_RIM_LIFT
+		elif kind == &"snow":
+			y = SNOW_LUMP_M * float(_decal_hash(i, variant + 3, salt) % 100) / 99.0
+		else:
+			y = DECAL_THICK_M * (SAND_EDGE_LIFT + float(_decal_hash(i, variant + 1, salt) % 100) / 99.0)
+		tool.set_color(_decal_color(kind, base, i + 1, variant, false))
+		tool.add_vertex(Vector3(cos(angle) * radius, y, sin(angle) * radius))
+	for i: int in DECAL_SEGMENTS:
+		var nxt: int = (i + 1) % DECAL_SEGMENTS
+		tool.add_index(0)
+		tool.add_index(1 + i)
+		tool.add_index(1 + nxt)
+	tool.generate_normals()
+	var mesh: ArrayMesh = tool.commit()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = float(look[1])
+	if kind == &"puddle":
+		material.metallic = PUDDLE_METALLIC
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.surface_set_material(0, material)
+	_decal_meshes[cache_key] = mesh
+	return mesh
 
 
 func _refresh_visibility() -> void:

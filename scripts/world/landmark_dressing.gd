@@ -127,7 +127,11 @@ static func primitive(piece: Node3D, shape: String, size: Vector3, offset: Vecto
 
 static func model(piece: Node3D, file: String, voxel_m: float) -> Node3D:
 	var scene := load("res://assets/voxels/" + file + ".glb") as PackedScene
+	if scene == null:
+		return null
 	var instance := scene.instantiate() as Node3D
+	if instance == null:
+		return null
 	instance.scale = Vector3.ONE * voxel_m
 	for node: Node in instance.find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).visibility_range_end = RANGE_M

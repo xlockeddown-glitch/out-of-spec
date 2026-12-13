@@ -156,8 +156,10 @@ func test_big_scatter_rocks_use_the_shared_material() -> String:
 	for material: Variant in materials:
 		if not material is ShaderMaterial:
 			return "a rock mesh kept its plain material"
-	if materials.size() > 4:
-		return "materials should be shared, got %d" % materials.size()
+	# Irregular stones share a converted palette (one material per distinct glb colour).
+	var palette_cap: int = 16
+	if materials.size() > palette_cap:
+		return "materials should be shared, got %d (cap %d)" % [materials.size(), palette_cap]
 	return ""
 
 
