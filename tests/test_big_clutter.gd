@@ -17,7 +17,7 @@ func test_small_layout_signatures() -> String:
 	# Slice 316: seed 7 scatter keeps off the seeded Frost Flats features.
 	# Slice 318: seeded farm boulders reserve their ground (all non-zero seeds).
 	# Slice 324: the colony ruin's footprint (re-sized after review) keeps scatter clear: 0, 99 and 424242 moved.
-	var expected: Dictionary[int, int] = {0: 2124787968, 7: 3715766159, 99: 123041522, 424242: 3609861923}
+	var expected: Dictionary[int, int] = {0: 82025066, 7: 4154054106, 99: 912424192, 424242: 2914192288}  # slice 334: the Aquifer pad moved
 	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
 		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))

@@ -1,0 +1,202 @@
+class_name StationLayout
+extends RefCounted
+## The station's layout (slice 334): districts, plazas, junction nodes and trunk links, read from
+## data/station_layout.json. The sites are not in the file: their positions are read from the
+## constants that place them, so nothing is kept twice. docs/design/station_layout.md has the plan.
+
+const PATH: String = "res://data/station_layout.json"
+## The layout a farm's saved poses are on. A save from before slice 334 has none (0).
+const VERSION: int = 1
+## A rover parked this close to the old aquifer pad moves with it (metres).
+const MIGRATE_REACH_M: float = 6.0
+## Not a constant anywhere else: main_farm.tscn's FieldCalPad node, and Bram's bay in data/farm_stops.json.
+const FIELD_CAL_PAD := Vector2(13.5, 15.0)
+const BRAM_BAY_STOP: String = "bram_bay"
+
+static var _data: Dictionary = {}
+static var _loaded: bool = false
+static var _lists: Dictionary = {}
+
+
+static func _table() -> Dictionary:
+	if not _loaded:
+		_loaded = true
+		var text: String = FileAccess.get_file_as_string(PATH)
+		var parsed: Variant = JSON.parse_string(text)
+		if parsed is Dictionary:
+			_data = parsed
+		else:
+			push_error("StationLayout: %s is not a JSON object." % PATH)
+	return _data
+
+
+## The rows under `key`, built once. Read-only: callers must not change them.
+static func _list(key: String) -> Array[Dictionary]:
+	if _lists.has(key):
+		return _lists[key]
+	var out: Array[Dictionary] = []
+	var raw: Variant = _table().get(key, [])
+	if raw is Array:
+		for row: Variant in raw as Array:
+			if row is Dictionary:
+				out.append(row)
+	_lists[key] = out
+	return out
+
+
+static func districts() -> Array[Dictionary]:
+	return _list("districts")
+
+
+static func plazas() -> Array[Dictionary]:
+	return _list("plazas")
+
+
+static func junctions() -> Array[Dictionary]:
+	return _list("junctions")
+
+
+## Each link as [from_id, to_id] (junction or site ids).
+static func links() -> Array[Array]:
+	var out: Array[Array] = []
+	var raw: Variant = _table().get("links", [])
+	if raw is Array:
+		for row: Variant in raw as Array:
+			if row is Array and (row as Array).size() == 2:
+				out.append([String(row[0]), String(row[1])])
+	return out
+
+
+## The point [x, z] of a data row, as a Vector2.
+static func point(raw: Variant) -> Vector2:
+	if raw is Array and (raw as Array).size() >= 2:
+		return Vector2(float(raw[0]), float(raw[1]))
+	return Vector2.INF
+
+
+## The ids of every site, in the order the districts list them.
+static func site_ids() -> Array[String]:
+	var out: Array[String] = []
+	for row: Dictionary in districts():
+		for id: Variant in row.get("sites", []):
+			out.append(String(id))
+	return out
+
+
+## Where site `id` is (x, z), read from the constants that place it; Vector2.INF if unknown.
+static func site_at(id: String) -> Vector2:
+	match id:
+		"farm":
+			return BiomeData.centre(&"farm")
+		"cal_lab", "house":
+			return LandMeasure.AIRLOCK
+		"field_cal_pad":
+			return FIELD_CAL_PAD
+		"notice_board":
+			return Vector2(NoticeBoard.FARM_POSITION.x, NoticeBoard.FARM_POSITION.z)
+		"bram_bay":
+			var bay: Vector3 = RoverAutopilot.stop_position(BRAM_BAY_STOP)
+			return Vector2(bay.x, bay.z)
+		"rover_start":
+			return Vector2(GameState.ROVER_START_ORIGIN.x, GameState.ROVER_START_ORIGIN.z)
+		"tunnel_exit":
+			return Vector2(GameState.TUNNEL_EXIT.x, GameState.TUNNEL_EXIT.z)
+		"lab_quarter":
+			return BiomeData.marker(&"lab_quarter")
+		"satellite_relay":
+			return Terrain.RELAY
+		"aquifer_pad":
+			return Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z)
+		"mine_pad":
+			return Vector2(GameState.MINE_PAD.x, GameState.MINE_PAD.z)
+		"tunnel_pad":
+			return Vector2(GameState.TUNNEL_PAD.x, GameState.TUNNEL_PAD.z)
+		"basalt_ridge":
+			return BiomeData.marker(&"basalt_ridge")
+		"landing_field":
+			return BiomeData.marker(&"landing_field")
+		"landing_slab":
+			return LandingDressing.SLAB_AT
+		"shuttle_terminal":
+			return Shuttle.TERMINAL_AT
+		"ice_pad":
+			return Vector2(GameState.ICE_PAD.x, GameState.ICE_PAD.z)
+		"frost_flats":
+			return BiomeData.marker(&"frost_flats")
+		"valles_pad":
+			return Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
+		"colony_ruin":
+			return ColonyRuin.ENTRANCE_AT
+		"olympus_pad":
+			return Vector2(GameState.OLYMPUS_PAD.x, GameState.OLYMPUS_PAD.z)
+		"polar_pad":
+			return Vector2(GameState.POLAR_PAD.x, GameState.POLAR_PAD.z)
+	return Vector2.INF
+
+
+## The district that lists site `id`, or "" if none does.
+static func district_of(site_id: String) -> String:
+	for row: Dictionary in districts():
+		if (row.get("sites", []) as Array).has(site_id):
+			return String(row.get("id", ""))
+	return ""
+
+
+static func district(id: String) -> Dictionary:
+	for row: Dictionary in districts():
+		if String(row.get("id", "")) == id:
+			return row
+	return {}
+
+
+## Where junction or site `id` is (x, z); Vector2.INF if it is neither.
+static func node_at(id: String) -> Vector2:
+	for row: Dictionary in junctions():
+		if String(row.get("id", "")) == id:
+			return point(row.get("at"))
+	return site_at(id)
+
+
+## Whether `at` is inside district `id`'s reach (the frontier covers the whole map).
+static func in_reach(id: String, at: Vector2) -> bool:
+	var row: Dictionary = district(id)
+	if row.is_empty():
+		return false
+	if String(row.get("role", "")) == "outlying":
+		return absf(at.x) <= Terrain.HALF_M and absf(at.y) <= Terrain.HALF_M
+	return at.distance_to(point(row.get("centre"))) <= float(row.get("radius_m", 0.0))
+
+
+## Everything as plain data, for tools/layout_dump.gd.
+static func to_dict() -> Dictionary:
+	var sites: Array = []
+	for id: String in site_ids():
+		var at: Vector2 = site_at(id)
+		sites.append({"id": id, "at": [at.x, at.y], "district": district_of(id)})
+	return {"districts": districts(), "plazas": plazas(), "junctions": junctions(), "links": links(), "sites": sites}
+
+
+## Slice 334 moved the flooded aquifer's pad. A farm saved before (from_version 0) has its
+## rovers moved by the same offset when they were parked within MIGRATE_REACH_M of the old pad.
+## `routes` holds stops by id (no points) today; any "points" list a route has moves the same way.
+## The tunnel rover's pose is underground and is left alone. Dug and tilled cells are not touched.
+static func migrate_poses(transforms: Dictionary, routes: Dictionary, from_version: int) -> void:
+	if from_version >= VERSION:
+		return
+	var old_pad := Vector2(GameState.AQUIFER_PAD_OLD.x, GameState.AQUIFER_PAD_OLD.z)
+	var shift: Vector3 = GameState.AQUIFER_PAD - GameState.AQUIFER_PAD_OLD
+	for id: Variant in transforms.keys():
+		if id == GameState.TUNNEL_ROVER or not transforms[id] is Transform3D:
+			continue
+		var pose: Transform3D = transforms[id]
+		if Vector2(pose.origin.x, pose.origin.z).distance_to(old_pad) <= MIGRATE_REACH_M:
+			pose.origin += Vector3(shift.x, 0.0, shift.z)
+			transforms[id] = pose
+	for id: Variant in routes.keys():
+		var route: Variant = routes[id]
+		if not route is Dictionary or not (route as Dictionary).get("points") is Array:
+			continue
+		var points: Array = (route as Dictionary)["points"]
+		for i: int in points.size():
+			if points[i] is Vector3 and Vector2(points[i].x, points[i].z).distance_to(old_pad) <= MIGRATE_REACH_M:
+				points[i] += Vector3(shift.x, 0.0, shift.z)

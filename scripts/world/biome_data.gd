@@ -352,7 +352,8 @@ static func is_road_cell(cell: Vector2i) -> bool:
 						if segment_gap(middle, line[i], line[i + 1]) < reach:
 							_road_cells[Vector2i(x, z)] = true
 		_road_cells_ready = true
-	return _road_cells.has(cell)
+	# A plaza's ground (slice 334) is kept clear like a road's.
+	return _road_cells.has(cell) or StationPlazas.is_plaza_cell(cell)
 
 
 ## The distance from `at` to the segment a-b.

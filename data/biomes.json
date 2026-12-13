@@ -79,14 +79,14 @@
         ]
       ],
       "branches": [
-        {"zone": "flooded_aquifer", "road": [[-31, -13], [-26, -22]]}
+        {"zone": "flooded_aquifer", "road": [[-31, -13], [-31, -26], [-30, -38], [-30, -44]]}
       ],
       "entrances": [
         {
           "zone": "flooded_aquifer",
           "at": [
-            -24,
-            -22
+            -30,
+            -46
           ]
         }
       ]

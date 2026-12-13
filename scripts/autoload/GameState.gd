@@ -707,7 +707,9 @@ var rover_in_tunnels: bool:
 const TUNNELS_ZONE: String = "lava_tubes"
 ## Where the farm's rover goes into the Flooded Aquifer: a sinkhole south of the plateau
 ## [PLACEHOLDER]. Within TUNNEL_PAD_REACH_M of it the rover is on the pad.
-const AQUIFER_PAD: Vector3 = Vector3(-24.0, 0.0, -22.0)
+const AQUIFER_PAD: Vector3 = Vector3(-30.0, 0.0, -46.0)
+## Where the pad stood before Slice 334 moved it into the Science Quarter (old saves are remapped from it).
+const AQUIFER_PAD_OLD: Vector3 = Vector3(-24.0, 0.0, -22.0)
 ## Where the farm's rover goes into the Colony Mine: a sealed gate on the plateau road
 ## [PLACEHOLDER]. Within TUNNEL_PAD_REACH_M of it the rover is on the pad.
 const MINE_PAD: Vector3 = Vector3(12.0, 0.0, -34.0)
@@ -783,6 +785,9 @@ var structures: Dictionary[Vector2i, Dictionary] = {}
 ## Slice 331 house on the cal lab (House): { "tier", "pieces": [{piece, cell, rot, floor, by, extra}], "xp" }.
 ## Host-run, saved (SAVED_LATER: an old save loads House.default_state()).
 var house_state: Dictionary = House.default_state()
+## Which station layout the farm's poses are on (slice 334; StationLayout.VERSION). Host-run, saved
+## (SAVED_LATER: an old save has none, is read as 0, and is remapped on load by StationLayout.migrate_poses).
+var layout_version: int = StationLayout.VERSION
 
 ## Lab credibility (Ryan, 2026-11-22): audits and overdue instruments move it;
 ## the phone shows its band. See data/economy.json "credibility".
@@ -1187,7 +1192,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1927,6 +1932,7 @@ func _nudge_surface_rovers() -> void:
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
+	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
 	var fresh: Node = (get_script() as GDScript).new()
@@ -1990,6 +1996,9 @@ func put_farm(data: Dictionary) -> void:
 			decor_found[piece_id] = decor_stock(piece_id) + count
 		walk_collectibles.erase(piece_id)
 	fresh.free()
+	# Slice 334 moved the flooded aquifer's pad: a rover parked at the old one goes to the new one.
+	StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout)
+	layout_version = StationLayout.VERSION
 	Structures.clamp_records(structures)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)

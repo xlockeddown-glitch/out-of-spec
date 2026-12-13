@@ -31,6 +31,9 @@ const BIOME_BLUR: int = 1
 ## [PLACEHOLDER].
 const ROAD_TINT := Color(0.716, 0.559, 0.323)
 const ROAD_STRENGTH: float = 1.0
+## A station plaza's paving (slice 334): paler than the road [PLACEHOLDER].
+const PLAZA_TINT := Color(0.8, 0.66, 0.42)
+const PLAZA_STRENGTH: float = 0.9
 ## The crisp road ribbon (RoadSurface, slice 317) draws the road's edges, so the paint
 ## stays this far inside the strip: full only within ROAD_HALF_M - ROAD_PAINT_INSET_M of
 ## the line, gone by ROAD_EDGE_M past that. With 1 m points between, the blend then ends
@@ -216,6 +219,16 @@ func _paint_roads() -> void:
 						weights[index] = weight
 	for index: int in weights:
 		_tints[index] = _tints[index].lerp(ROAD_TINT, ROAD_STRENGTH * weights[index])
+	# Slice 334: each station plaza is paved a little paler than the road, with a short soft edge.
+	for plaza: Dictionary in StationLayout.plazas():
+		var middle: Vector2 = StationLayout.point(plaza.get("at"))
+		var radius: float = float(plaza.get("radius_m", 0.0))
+		for z: int in range(maxi(floori(middle.y - radius - 1.0), -half_m), mini(ceili(middle.y + radius + 1.0), half_m) + 1):
+			for x: int in range(maxi(floori(middle.x - radius - 1.0), -half_m), mini(ceili(middle.x + radius + 1.0), half_m) + 1):
+				var gap: float = Vector2(x, z).distance_to(middle) - radius
+				if gap < 1.0:
+					var index: int = _index(x, z)
+					_tints[index] = _tints[index].lerp(PLAZA_TINT, PLAZA_STRENGTH * clampf(1.0 - gap, 0.0, 1.0))
 
 
 ## Paints the ground by biome (true) or restores its own tints (false), a debug view.

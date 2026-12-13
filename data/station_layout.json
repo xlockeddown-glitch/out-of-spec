@@ -1,0 +1,44 @@
+{
+  "_note": "Slice 334 station layout: districts, plazas and junction nodes on the surface, in metres (x, z; north is -z). The terrain is fixed (old saves depend on it), so the layout uses the flat ground there is: a core on the farm's level ground, four districts on the flat lobes around it, and frontier outposts on the flat belt near the edge. Sites are not listed with positions here: scripts/world/station_layout.gd reads them from their own constants, so nothing is kept twice. Junctions are the named nodes Slice 335's path network connects; links are its suggested trunk lines, not built yet. [PLACEHOLDER] names and sizes.",
+  "layout_version": 1,
+  "districts": [
+    {"id": "core", "name": "Station Core", "role": "core", "centre": [0, 0], "radius_m": 40,
+     "sites": ["farm", "cal_lab", "house", "field_cal_pad", "notice_board", "bram_bay", "rover_start", "tunnel_exit"]},
+    {"id": "science", "name": "Science Quarter", "role": "science", "centre": [-48, -48], "radius_m": 34,
+     "sites": ["lab_quarter", "satellite_relay", "aquifer_pad"]},
+    {"id": "works", "name": "Works District", "role": "industry", "centre": [14, -30], "radius_m": 20,
+     "sites": ["mine_pad", "tunnel_pad", "basalt_ridge"]},
+    {"id": "port", "name": "Port and Market", "role": "trade", "centre": [0, 94], "radius_m": 26,
+     "sites": ["landing_field", "landing_slab", "shuttle_terminal"]},
+    {"id": "frontier", "name": "Frontier", "role": "outlying", "centre": [0, 0], "radius_m": 120,
+     "sites": ["ice_pad", "frost_flats", "valles_pad", "colony_ruin", "olympus_pad", "polar_pad"]}
+  ],
+  "plazas": [
+    {"id": "station_square", "name": "Station Square", "district": "core", "at": [2, 37], "radius_m": 6},
+    {"id": "science_plaza", "name": "Science Plaza", "district": "science", "at": [-38, -40], "radius_m": 7},
+    {"id": "works_yard", "name": "Works Yard", "district": "works", "at": [6, -42], "radius_m": 6},
+    {"id": "market_square", "name": "Market Square", "district": "port", "at": [-14, 88], "radius_m": 7},
+    {"id": "east_post", "name": "East Post", "district": "frontier", "at": [90, 28], "radius_m": 6}
+  ],
+  "junctions": [
+    {"id": "gate_south", "kind": "plaza", "plaza": "station_square", "at": [2, 37]},
+    {"id": "gate_north", "kind": "plaza", "plaza": "works_yard", "at": [6, -42]},
+    {"id": "gate_east", "kind": "gate", "at": [36, 6]},
+    {"id": "gate_west", "kind": "gate", "at": [-38, 2]},
+    {"id": "gate_northwest", "kind": "gate", "at": [-30, -30]},
+    {"id": "science_hub", "kind": "plaza", "plaza": "science_plaza", "at": [-38, -40]},
+    {"id": "market_hub", "kind": "plaza", "plaza": "market_square", "at": [-14, 88]},
+    {"id": "east_hub", "kind": "plaza", "plaza": "east_post", "at": [90, 28]},
+    {"id": "frost_gate", "kind": "outpost", "at": [-4, -70]},
+    {"id": "olympus_gate", "kind": "outpost", "at": [52, 70]},
+    {"id": "polar_gate", "kind": "outpost", "at": [-70, 28]}
+  ],
+  "links": [
+    ["farm", "gate_south"], ["farm", "gate_north"], ["farm", "gate_east"], ["farm", "gate_west"], ["farm", "gate_northwest"],
+    ["gate_northwest", "science_hub"], ["science_hub", "aquifer_pad"], ["science_hub", "lab_quarter"], ["science_hub", "satellite_relay"],
+    ["gate_north", "mine_pad"], ["gate_north", "tunnel_pad"], ["gate_north", "frost_gate"], ["frost_gate", "ice_pad"], ["frost_gate", "frost_flats"],
+    ["gate_east", "basalt_ridge"], ["gate_east", "east_hub"], ["east_hub", "valles_pad"], ["east_hub", "colony_ruin"], ["gate_east", "olympus_gate"], ["olympus_gate", "olympus_pad"],
+    ["gate_south", "market_hub"], ["market_hub", "landing_field"], ["market_hub", "shuttle_terminal"],
+    ["gate_west", "polar_gate"], ["polar_gate", "polar_pad"]
+  ]
+}
