@@ -551,8 +551,12 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 ## another snap. The caller still keeps the pose.
 func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0) -> void:
 	var step: float = Vector2(to.x - from.x, to.z - from.z).length()
-	if step <= 0.0 or (max_m >= 0.0 and step > max_m):
+	if step <= 0.0:
 		return
+	# A step longer than walking allows (a flood, a rescue, or a pose that came in early)
+	# counts only what walking could cover, so jitter loses a little, never the whole step.
+	if max_m >= 0.0:
+		step = minf(step, max_m)
 	farm.add_walk_distance(step, player_id)
 
 

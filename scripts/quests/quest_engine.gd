@@ -1066,7 +1066,7 @@ static func gates_hold(farm: Node, gates: Dictionary, present: Array[String], ow
 					return false
 			"total_level":
 				# The gate's level was set for the seven skills of before slice 319: scaled to the skill count, so 31 skills at level 1 open nothing early.
-				if _best_level(farm, "total", present) < ceili(float(gate) * float(maxi(farm.skill_ids().size(), 1)) / 7.0):
+				if _best_level(farm, "total", present) < Cosmetics.title_level(int(gate), farm.skill_ids().size()):
 					return false
 			"quest_points":
 				if best_quest_points(farm, present) < int(gate):
