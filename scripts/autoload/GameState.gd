@@ -9298,8 +9298,8 @@ func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") 
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
 		walk_areas[area_id] = state.to_dict()
-		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
-		WalkAreaXp.award("bypass", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
+		WalkAreaXp.award("bypass", 1, _player(player_id), self) # [PLACEHOLDER]
 	return problem
 
 
@@ -9309,8 +9309,8 @@ func visit_walk_area(area_id: String, player_id: String) -> void:
 		return
 	state.visitors.append(player_id)
 	walk_areas[area_id] = state.to_dict()
-	WalkAreaXp.award("spelunking", 1, player_id, self) # TODO(319) [PLACEHOLDER]
-	WalkAreaXp.award("navigation", 1, player_id, self) # TODO(319) [PLACEHOLDER]
+	WalkAreaXp.award("spelunking", 1, player_id, self) # [PLACEHOLDER]
+	WalkAreaXp.award("navigation", 1, player_id, self) # [PLACEHOLDER]
 
 
 func use_walk_piece(area_id: String, piece_id: String, value: String, player_id: String = "") -> String:
@@ -9325,11 +9325,11 @@ func use_walk_piece(area_id: String, piece_id: String, value: String, player_id:
 	walk_areas[area_id] = state.to_dict()
 	if state.solved.size() > before:
 		var kind: String = state.area.piece_in(piece_id).kind
-		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
 		if kind in ["socket", "keypad"]:
-			WalkAreaXp.award("bypass", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+			WalkAreaXp.award("bypass", 1, _player(player_id), self) # [PLACEHOLDER]
 		if kind == "socket":
-			WalkAreaXp.award("electrics", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+			WalkAreaXp.award("electrics", 1, _player(player_id), self) # [PLACEHOLDER]
 	return result
 
 
@@ -9364,7 +9364,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 				silk_changed.emit(optical_silk_spools)
 			_:
 				walk_collectibles[item] = walk_collectibles.get(item, 0) + count
-	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
 	return ""
 
 
