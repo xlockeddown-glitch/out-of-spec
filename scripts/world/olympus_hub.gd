@@ -10,6 +10,8 @@ extends "res://scripts/basalt_tunnels.gd"
 ## The pillars either side of the way down, from the hatch (x is mirrored).
 const POST_OFFSET := Vector3(1.1, 0.0, -1.6)
 const SIGN: String = "sign"
+## The hatch down into the on-foot vent crawl (slice 323).
+const CRAWL: String = "crawl_hatch"
 
 const BREAKDOWN_HEIGHT_M: float = 4.5  # [PLACEHOLDER]
 
@@ -56,6 +58,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch(0, OlympusDepth.ZONE)
 		_draw_sign()
 		_build_hub_decor()
+		OlympusCrawl.build_hub_hatch(_decor)
 	_add_scatter()
 
 
@@ -139,6 +142,8 @@ func _olympus_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	if OlympusDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
+	if OlympusCrawl.near_hub_hatch(at):
+		return { "kind": CRAWL, "id": "" }
 	return {}
 
 
@@ -170,6 +175,9 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CRAWL:
+			var shut_crawl: String = _crawl_problem()
+			_hud.push_log("VENT CRAWL: press %s to climb in on foot (it takes your suit's air)." % Controls.prompt(&"interact") if shut_crawl == "" else "VENT CRAWL: " + shut_crawl)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -188,8 +196,37 @@ func _place_marker() -> void:
 	_hud.push_log("MARKER: " + (OlympusDepth.marker_reply(_built_depth) if problem == "" else problem))
 
 
+func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind", "") == CRAWL:
+		return "Climb into the vent crawl" if _crawl_problem() == "" else ""
+	return super._hub_verb(target)
+
+
+## "" or why the crawl hatch is shut: the rover must be parked at the hatch (stopped).
+func _crawl_problem() -> String:
+	if not _rover.is_stopped():
+		return "Park the rover first."
+	return ""
+
+
+## Climbs down on foot; the rover stays parked where it is and the area's exit brings the scene back to it.
+func _go_crawl() -> void:
+	if _crawl_problem() != "":
+		_hud.push_log("VENT CRAWL: " + _crawl_problem())
+		return
+	_prepare_crawl()
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+func _prepare_crawl() -> void:
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(OlympusCrawl.ID, _rover.global_transform)
+
+
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		CRAWL:
+			_go_crawl()
 		SIGN:
 			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", OlympusDepth.ZONE):
