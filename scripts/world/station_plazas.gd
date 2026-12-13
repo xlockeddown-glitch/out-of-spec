@@ -23,15 +23,29 @@ static func lamp_spots(plaza: Dictionary) -> Array[Vector2]:
 	var middle: Vector2 = StationLayout.point(plaza.get("at"))
 	var ring: float = StationLayout.plaza_radius(plaza) * LAMP_RING
 	for i: int in LAMPS_PER_PLAZA:
-		var angle: float = deg_to_rad(45.0 + 360.0 * i / LAMPS_PER_PLAZA)
-		out.append(middle + Vector2(cos(angle), -sin(angle)) * ring)
+		out.append(_off_the_roads(middle, ring, 45.0 + 360.0 * i / LAMPS_PER_PLAZA))
 	return out
 
 
 ## Where a plaza's sign post stands (x, z): at its north edge, SIGN_INSET_M inside the radius, so the
-## plaza's middle stays free for the junction. Its board faces the middle (see sign_yaw).
+## plaza's middle stays free for the junction. Its board faces the middle (see sign_yaw). A road that
+## comes in from the north moves the post along the rim to the next clear spot.
 static func sign_at(plaza: Dictionary) -> Vector2:
-	return StationLayout.point(plaza.get("at")) + Vector2(0.0, -(StationLayout.plaza_radius(plaza) - SIGN_INSET_M))
+	return _off_the_roads(StationLayout.point(plaza.get("at")), StationLayout.plaza_radius(plaza) - SIGN_INSET_M, 90.0)
+
+
+## The spot `ring_m` from `middle` at `degrees` (0 = east, 90 = north), turned along the ring in steps
+## until it stands off every road: a path comes into a plaza to its middle (slice 335), so a fixed spot
+## can lie under it.
+static func _off_the_roads(middle: Vector2, ring_m: float, degrees: float) -> Vector2:
+	for step: int in 18:
+		var turn: float = float((step + 1) / 2) * 10.0 * (1.0 if step % 2 == 0 else -1.0)
+		var angle: float = deg_to_rad(degrees + turn)
+		var spot: Vector2 = middle + Vector2(cos(angle), -sin(angle)) * ring_m
+		if not BiomeData.is_road_cell(Terrain.cell_at(spot)) and not BiomeData.on_road(spot):
+			return spot
+	var angle_default: float = deg_to_rad(degrees)
+	return middle + Vector2(cos(angle_default), -sin(angle_default)) * ring_m
 
 
 ## The turn (about y) that points a sign's front (+z) at its plaza's middle.
@@ -45,6 +59,17 @@ static func is_plaza_cell(cell: Vector2i) -> bool:
 	var middle: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
 	for plaza: Dictionary in StationLayout.plazas():
 		if middle.distance_to(StationLayout.point(plaza.get("at"))) < StationLayout.plaza_radius(plaza) + Terrain.CELL_M * 0.5:
+			return true
+	return false
+
+
+## Whether a thing at `at` is within `margin_m` of a plaza (its radius plus the margin), or on a
+## plaza cell. Scatter, dressing and lamps keep off the plazas with this (slice 335).
+static func near(at: Vector2, margin_m: float = 1.0) -> bool:
+	if is_plaza_cell(Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))):
+		return true
+	for plaza: Dictionary in StationLayout.plazas():
+		if at.distance_to(StationLayout.point(plaza.get("at"))) < StationLayout.plaza_radius(plaza) + margin_m:
 			return true
 	return false
 

@@ -232,17 +232,27 @@ func test_live_lamps_follow_the_signals_with_no_manual_refresh() -> String:
 		GameState.farm_loaded.emit()
 		if lamps.is_lit(&"basalt_ridge") or lamps.is_lit(&"lab_quarter"):
 			return "farm_loaded did not relight from the loaded state"
-		var post: Node3D = lamps.get_node("Lamp_badlands_0") as Node3D
-		var at := Vector2(post.position.x, post.position.z)
+		# Slice 335: the first lamps stand by the farm's level ground, where nothing digs: take the
+		# first badlands lamp with ground to dig under it.
+		var post: Node3D = null
+		var dug: Dictionary[Vector2i, int] = {}
+		for index: int in RoadLamps.spots(&"badlands").size():
+			var candidate: Node3D = lamps.get_node("Lamp_badlands_%d" % index) as Node3D
+			var spot := Vector2(candidate.position.x, candidate.position.z)
+			var around := Vector2i(floori(spot.x / Terrain.CELL_M), floori(spot.y / Terrain.CELL_M))
+			dug.clear()
+			for dx: int in range(-1, 2):
+				for dz: int in range(-1, 2):
+					var cell: Vector2i = around + Vector2i(dx, dz)
+					if Terrain.can_dig(cell) and not Terrain.is_near_water(cell):
+						dug[cell] = 1
+			if not dug.is_empty():
+				post = candidate
+				break
+		if post == null:
+			return "No badlands lamp stands on ground that digs"
 		var before: float = post.position.y
 		var saved: Dictionary[Vector2i, int] = GameState.dug.duplicate()
-		var dug: Dictionary[Vector2i, int] = {}
-		var middle := Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))
-		for dx: int in range(-1, 2):
-			for dz: int in range(-1, 2):
-				var cell: Vector2i = middle + Vector2i(dx, dz)
-				if Terrain.can_dig(cell) and not Terrain.is_near_water(cell):
-					dug[cell] = 1
 		GameState.dug = dug
 		GameState.terrain_changed.emit()
 		var dropped: float = post.position.y

@@ -79,9 +79,11 @@ func test_one_sign_per_exit_and_per_fork() -> String:
 		else:
 			forks += 1
 			fork_ids.append(entry["id"])
-	# Valles and Ice leave a road further out; every other road leaves the farm.
-	if fork_ids.size() != 2 or not fork_ids.has(&"ice_caves") or not fork_ids.has(&"valles_marineris") or exits != signs.size() - 2:
-		return "Expected the forks ice_caves and valles_marineris, got %s and %d exits" % [fork_ids, exits]
+	# Slice 335: a sign is a fork when its stretch of the network leaves another biome's road
+	# rather than a farm door: the zone pads and the Basalt Ridge (past the Works Gate).
+	var want_forks: Array[StringName] = [&"basalt_ridge", &"flooded_aquifer", &"valles_marineris", &"olympus_caves", &"polar_caps", &"ice_caves"]
+	if fork_ids.size() != want_forks.size() or not want_forks.all(func(id: StringName) -> bool: return fork_ids.has(id)) or exits != signs.size() - want_forks.size():
+		return "Expected the forks %s, got %s and %d exits" % [want_forks, fork_ids, exits]
 	var posts: ExitSignposts = _built()
 	var count: int = posts.sign_count()
 	_cleanup()

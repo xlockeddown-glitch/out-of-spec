@@ -108,7 +108,7 @@ func test_lab_quarter_reserves_small_scatter() -> String:
 	return ""
 
 
-func test_big_scatter_matches_main() -> String:
+func test_big_scatter_matches_network_layout() -> String:
 	# SHA-256 of the full, ordered BigScatter.props output at a873f34.
 	# Slice 205 retook seeds 0 and 99: big clutter now keeps off the branch roads.
 	# Slice 206 retook all four for the near pad lanes.
@@ -118,10 +118,11 @@ func test_big_scatter_matches_main() -> String:
 	# Slice 310 retook seeds 7 and 424242: no block stands against the wind sock or a beacon.
 	# Slice 324 retook seeds 7, 99 and 424242: big clutter keeps off the colony ruin's entrance.
 	# Slice 334 retook seeds 0, 7 and 99: scatter keeps off plazas (the props that went stood at the Works Yard and East Post).
+	# Slice 335 keeps big clutter clear of the network.
 	var expected: Dictionary[int, String] = {
-		0: "fffdf65882bf14234ad46250b54f7a77feafdfb2459cbef270cb260e0fd1c4c6",
-		7: "c6f9c4831360aad67ccaea8483a6d7e3feb505a90638e558ff4d414c808f7cea",
-		99: "ad307e04fa770ff434ac0d98b693a878e0ca33108de8e7860e25aad54566975d",
+		0: "e35a04a98ecdda2deb02f91b637b09bec2ed3b359441c04f935f1fc08053a63d",
+		7: "8dd84660e5b68b88403964c1f889851a15dc4a0883e91452913f034ed90de98d",
+		99: "59d96c26c0926a5c2e09b1a1dd4c79e44fe7201290794435d30f4215551d61c1",
 		424242: "b26ee3bd624f19455c9101a7aaee18c9e045d1c4278e1517fab3e24714830fa6",
 	}
 	var changed: Array[String] = []

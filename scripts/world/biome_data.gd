@@ -73,7 +73,6 @@ const FIELDS: Dictionary = {
 	"ground_tint": TYPE_STRING,
 	"sign": TYPE_STRING,
 	"marker": TYPE_ARRAY,
-	"road": TYPE_ARRAY,
 	"opens": TYPE_DICTIONARY,
 	"entrances": TYPE_ARRAY,
 }
@@ -250,45 +249,47 @@ static func marker(id: StringName) -> Vector2:
 	return _point(biome(id).get("marker"))
 
 
-## The road of `id` as waypoints (x, z), from the farm to its pad. Empty for the farm
-## (the Basalt Ridge's road is short: its marker is at the farm's edge).
+## The road of `id` as waypoints (x, z): the shortest way along the path network (slice 335)
+## from the farm's door to its pad's edge. Empty for the farm and for an unknown id.
 static func road(id: StringName) -> Array[Vector2]:
-	return road_in(biome(id))
+	if id == FARM or raw_marker(id) == Vector2.INF:
+		return []
+	return PathNetwork.route(PathNetwork.FARM, String(id))
 
 
-## The road of one row.
-static func road_in(row: Dictionary) -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	var raw: Variant = row.get("road")
-	if raw is Array:
-		for part: Variant in raw as Array:
-			out.append(_point(part))
-	return out
-
-
-## The branch roads to zone pads (slices 205 and 206): zone id -> waypoints.
+## The branch roads to zone pads (slices 205 and 206): zone id -> waypoints, from the fork
+## where the zone's route leaves the biomes' roads to its pad (PathNetwork.branches).
 static func branches() -> Dictionary[StringName, Array]:
-	var out: Dictionary[StringName, Array] = {}
-	for row: Dictionary in rows():
-		for branch: Variant in row.get("branches", []):
-			out[StringName(str((branch as Dictionary)["zone"]))] = road_in(branch)
-	return out
+	return PathNetwork.branches()
 
 
-## Every road line: the biomes' roads, then the branches.
+## Every road line: each path of the network once (slice 335).
 static func road_lines() -> Array[Array]:
-	var out: Array[Array] = []
-	for id: StringName in ids():
-		var line: Array[Vector2] = road(id)
-		if not line.is_empty():
-			out.append(line)
-	out.append_array(branches().values())
-	return out
+	return PathNetwork.lines()
 
 
 ## How far `at` is from the nearest branch road line, in metres (INF if there is none).
 static func branch_gap(at: Vector2) -> float:
 	return _gap_to(at, branches().values())
+
+
+## The marker (x, z) of biome `id` read raw from the file, or INF for an unknown id or the hub.
+## For the path network: rows() checks the table against the rocks, which keep off the roads.
+static func raw_marker(id: StringName) -> Vector2:
+	for row: Variant in raw_rows():
+		if row is Dictionary and str((row as Dictionary).get("id", "")) == String(id):
+			if str((row as Dictionary).get("role", "")) == "hub" or not (row as Dictionary).get("marker") is Array:
+				return Vector2.INF
+			return _point((row as Dictionary)["marker"])
+	return Vector2.INF
+
+
+## The centre (x, z) of biome `id` read raw from the file (see raw_marker), or INF.
+static func raw_centre(id: StringName) -> Vector2:
+	for row: Variant in raw_rows():
+		if row is Dictionary and str((row as Dictionary).get("id", "")) == String(id) and (row as Dictionary).get("centre") is Array:
+			return _point((row as Dictionary)["centre"])
+	return Vector2.INF
 
 
 ## Where a branch road's zone has its pad (x, z), or INF for a zone with none.
@@ -370,45 +371,50 @@ static func segment_gap(at: Vector2, a: Vector2, b: Vector2) -> float:
 	return at.distance_to(a + run * t)
 
 
-## What is wrong with a road: its waypoints, where it starts and ends, and what its
-## strip touches (the plot, built things, rocks, fissures, and its own pad's sign).
 ## The box (x, z, half x, half z) of a pad's sign, from BiomeMarkers' own sizes.
 static func _sign_box(marker_at: Vector2) -> Vector4:
 	return Vector4(marker_at.x + BiomeMarkers.SIGN_OFFSET_M, marker_at.y, BiomeMarkers.BOARD_SIZE.x * 0.5, BiomeMarkers.SIGN_DEPTH_M * 0.5)
 
 
-## `junctions` are other road lines this one may start on instead of at the farm.
-static func road_problems(label: String, line: Array[Vector2], marker_at: Vector2, table: Array = [], junctions: Array = []) -> Array[String]:
+## What is wrong with one path's line (slice 335; PathNetwork.problems runs it on every path):
+## its waypoints, a pad end that is not at its pad's edge, and what its strip touches (the
+## land's edge, the plot, built things, rocks, fissures, other pads, every pad's sign and the
+## ways in). `ends` are the points of the two nodes it joins: a built thing holding one of them
+## is that end's own (the path stops at its door). `pads` are the ends that are rover pads: the
+## line must end at the pad's edge and not run over it. Reads the biomes raw (see raw_marker).
+static func road_problems(label: String, line: Array[Vector2], ends: Array[Vector2] = [], pads: Array[Vector2] = []) -> Array[String]:
 	var out: Array[String] = []
-	if line.is_empty():
-		return out
 	if line.size() < 2:
 		out.append("%s: road needs at least two waypoints" % label)
 		return out
-	var start_gap: float = absf(line[0].length() - Terrain.FARM_LEVEL_M)
-	if start_gap > ROAD_START_SLACK_M and _gap_to(line[0], junctions) > ROAD_END_SLACK_M:
-		out.append("%s: road starts %.1f m from the farm's level circle, over the %.1f m limit" % [label, start_gap, ROAD_START_SLACK_M])
-	var end: Vector2 = line[line.size() - 1]
-	var end_gap: float = maxf(absf(end.x - marker_at.x), absf(end.y - marker_at.y))
-	if end_gap > PAD_HALF_M + ROAD_END_SLACK_M or end_gap < PAD_HALF_M - ROAD_END_LOW_M:
-		out.append("%s: road ends at (%s, %s), not at its pad's edge" % [label, end.x, end.y])
+	for pad: Vector2 in pads:
+		var gaps: Array[float] = []
+		for end: Vector2 in [line[0], line[line.size() - 1]]:
+			gaps.append(maxf(absf(end.x - pad.x), absf(end.y - pad.y)))
+		if not gaps.any(func(gap: float) -> bool: return gap <= PAD_HALF_M + ROAD_END_SLACK_M and gap >= PAD_HALF_M - ROAD_END_LOW_M):
+			out.append("%s: road does not end at the edge of its pad at (%s, %s)" % [label, pad.x, pad.y])
 	var plot := Rect2(Vector2(-PLOT_HALF_M, -PLOT_HALF_M), Vector2(PLOT_HALF_M, PLOT_HALF_M) * 2.0)
-	var boxes: Array[Vector4] = spots()
-	boxes.append(_sign_box(marker_at))  # its pad's sign
-	for row: Variant in table:
+	var boxes: Array[Vector4] = []
+	for box: Vector4 in spots():
+		# A built thing that holds an end is where the path stops (its door is clear of it).
+		if ends.any(func(end: Vector2) -> bool: return absf(end.x - box.x) <= box.z and absf(end.y - box.y) <= box.w):
+			continue
+		boxes.append(box)
+	for row: Variant in raw_rows():
 		if not row is Dictionary or str((row as Dictionary).get("role", "")) == "hub":
 			continue
 		var other: Dictionary = row
-		if other.get("marker") is Array and str(other.get("id")) != label:
+		if other.get("marker") is Array:
 			var m: Vector2 = _point(other["marker"])
-			boxes.append(Vector4(m.x, m.y, PAD_HALF_M, PAD_HALF_M))
+			if not pads.has(m):
+				boxes.append(Vector4(m.x, m.y, PAD_HALF_M, PAD_HALF_M))
 			boxes.append(_sign_box(m))
 		if other.get("entrances") is Array:
 			for entrance: Variant in other["entrances"]:
 				if entrance is Dictionary and (entrance as Dictionary).get("at") is Array:
 					var e: Vector2 = _point((entrance as Dictionary)["at"])
-					# A lane may end at its own zone's way in; running over it is checked below.
-					if e != marker_at:
+					# A lane may end at its own zone's way in (the pad is on it); running over it is checked below.
+					if not pads.has(e):
 						boxes.append(Vector4(e.x, e.y, PAD_HALF_M, PAD_HALF_M))
 	for i: int in range(line.size() - 1):
 		var a: Vector2 = line[i]
@@ -424,7 +430,7 @@ static func road_problems(label: String, line: Array[Vector2], marker_at: Vector
 			if absf(at.x) > Terrain.HALF_M - ROAD_HALF_M or absf(at.y) > Terrain.HALF_M - ROAD_HALF_M:
 				out.append("%s: road leaves the land at (%s, %s)" % [label, at.x, at.y])
 				break
-			if absf(at.x - marker_at.x) < PAD_HALF_M - ROAD_END_LOW_M and absf(at.y - marker_at.y) < PAD_HALF_M - ROAD_END_LOW_M:
+			if pads.any(func(pad: Vector2) -> bool: return absf(at.x - pad.x) < PAD_HALF_M - ROAD_END_LOW_M and absf(at.y - pad.y) < PAD_HALF_M - ROAD_END_LOW_M):
 				out.append("%s: road runs over its own pad at (%s, %s)" % [label, at.x, at.y])
 				break
 			if not hit_plot and plot.grow(ROAD_HALF_M).has_point(at):
@@ -671,11 +677,11 @@ static func _row_problems(label: String, row: Dictionary) -> Array[String]:
 	out.append_array(_band_problems(label, row["band"]))
 	for field: String in ["centre", "marker"]:
 		out.append_array(_point_problems(label, field, row[field]))
-	for i: int in (row["road"] as Array).size():
-		out.append_array(_point_problems(label, "road waypoint %d" % i, (row["road"] as Array)[i]))
 	out.append_array(_opens_problems(label, row))
-	if str(row["role"]) == "hub" and not (row["road"] as Array).is_empty():
-		out.append("%s: the hub has no road" % label)
+	# Slice 335: the roads are the path network's (data/station_layout.json), not the rows'.
+	for field: String in ["road", "branches"]:
+		if row.has(field):
+			out.append("%s: %s belongs to the path network now (data/station_layout.json)" % [label, field])
 	var bearing: Variant = row.get("bearing_deg")
 	if str(row["role"]) == "hub":
 		if bearing != null:
@@ -797,7 +803,6 @@ static func _table_problems(table: Array[Dictionary]) -> Array[String]:
 	var out: Array[String] = []
 	var claimed: Dictionary = {}
 	var pads: Array[Dictionary] = []
-	var branched: Dictionary = {}
 	for row: Dictionary in table:
 		var id: String = str(row["id"])
 		out.append_array(_place_problems(id, row, table))
@@ -806,15 +811,6 @@ static func _table_problems(table: Array[Dictionary]) -> Array[String]:
 			if claimed.has(zone):
 				out.append("%s: zone %s is also an entrance of %s" % [id, zone, claimed[zone]])
 			claimed[zone] = id
-		var branch_list: Variant = row.get("branches", [])
-		if branch_list is Array:
-			for branch: Variant in branch_list as Array:
-				if not branch is Dictionary:
-					continue
-				var zone: String = str((branch as Dictionary).get("zone", ""))
-				if branched.has(zone):
-					out.append("%s: zone %s already has a branch road in %s" % [id, zone, branched[zone]])
-				branched[zone] = id
 		pads.append({"id": id, "at": _point(row["marker"])})
 	for row: Dictionary in table:
 		for entrance: Dictionary in row["entrances"]:
@@ -834,47 +830,11 @@ static func _table_problems(table: Array[Dictionary]) -> Array[String]:
 	return out
 
 
-## What is wrong with a row's branch roads: the same rules as a road, to the zone's pad.
-static func _branch_problems(label: String, row: Dictionary, table: Array) -> Array[String]:
-	var out: Array[String] = []
-	var raw: Variant = row.get("branches", [])
-	if not raw is Array:
-		return ["%s: branches must be a list" % label]
-	var junctions: Array = []
-	for other: Variant in table:
-		if other is Dictionary and (other as Dictionary).get("road") is Array:
-			# A malformed road is its own row's problem; it is no junction.
-			var points: Array = (other as Dictionary)["road"]
-			if points.all(func(point: Variant) -> bool: return _point_problems("", "road", point).is_empty()):
-				junctions.append(road_in(other))
-	for branch: Variant in raw as Array:
-		if not branch is Dictionary or not (branch as Dictionary).get("road") is Array:
-			out.append("%s: a branch needs a zone and a road" % label)
-			continue
-		var zone := StringName(str((branch as Dictionary).get("zone", "")))
-		var pad: Vector2 = zone_pad(zone)
-		if pad == Vector2.INF:
-			out.append("%s: branch zone %s has no pad" % [label, zone])
-			continue
-		if ((branch as Dictionary)["road"] as Array).size() < 2:
-			out.append("%s: road needs at least two waypoints" % zone)
-			continue
-		var bad: Array[String] = []
-		for i: int in ((branch as Dictionary)["road"] as Array).size():
-			bad.append_array(_point_problems(String(zone), "road waypoint %d" % i, ((branch as Dictionary)["road"] as Array)[i]))
-		if bad.is_empty():
-			bad = road_problems(String(zone), road_in(branch), pad, table, junctions)
-		out.append_array(bad)
-	return out
-
-
 static func _place_problems(label: String, row: Dictionary, table: Array) -> Array[String]:
 	var out: Array[String] = []
 	var id := StringName(label)
 	var marker_at: Vector2 = _point(row["marker"])
 	out.append_array(pad_problems(label, "marker", marker_at))
-	out.append_array(road_problems(label, road_in(row), marker_at, table))
-	out.append_array(_branch_problems(label, row, table))
 	var centre_at: Vector2 = _point(row["centre"])
 	for spot: Vector4 in spots():
 		if absf(centre_at.x - spot.x) < spot.z and absf(centre_at.y - spot.y) < spot.w:

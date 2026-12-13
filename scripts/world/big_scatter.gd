@@ -158,6 +158,9 @@ static func mark_keep_clear(blocked: Dictionary[Vector2i, bool]) -> void:
 	# No clutter in front of or inside an exit signpost (slice 213).
 	for entry: Dictionary in ExitSignposts.signs():
 		SurfaceScatter._mark_circle(blocked, entry["at"], SIGN_CLEAR_M)
+	# Off the plazas (slice 335).
+	for plaza: Dictionary in StationLayout.plazas():
+		SurfaceScatter._mark_circle(blocked, StationLayout.point(plaza.get("at")), StationLayout.plaza_radius(plaza))
 
 
 static func surface_ways_in() -> Array[Vector3]:

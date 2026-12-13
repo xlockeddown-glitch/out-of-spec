@@ -51,9 +51,11 @@ func test_the_farm_green_fades_into_the_rust_without_a_step() -> String:
 	ground._ready()
 	var fail: String = ""
 	var green_at: int = 0
-	var last: Color = ground._tints[ground._index(0, 0)]
+	# Check the biome fade before the east gate road paints across this transect.
+	var lean: PackedColorArray = ground._biome_lean()
+	var last: Color = ground._tint(Terrain.natural(Vector2i(0, 3))) * lean[ground._index(0, 3)]
 	for x: int in range(1, 60):
-		var here: Color = ground._tints[ground._index(x, 3)]
+		var here: Color = ground._tint(Terrain.natural(Vector2i(x, 3))) * lean[ground._index(x, 3)]
 		if _is_green(here):
 			green_at = x
 		if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:

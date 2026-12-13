@@ -20,8 +20,9 @@ const OLD_POCKETS_HASH: int = 4071943878
 const OLD_REPLACEMENTS_HASH: int = 1133285566
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
-const OLD_PLANTS: int = 525
-const OLD_PLANTS_HASH: int = 3519304982
+## Slice 335 filters plants against the network and plazas after the draw.
+const OLD_PLANTS: int = 524
+const OLD_PLANTS_HASH: int = 3150414869
 
 
 func test_the_land_is_240_m_and_keeps_the_old_edge() -> String:

@@ -29,7 +29,9 @@ const WAY_IN_LAMP_M: float = 4.5
 ## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
 ## corner lamps and the mouth, and outside the tunnel pad's use reach
 ## (GameState.TUNNEL_PAD_REACH_M) [PLACEHOLDER].
-const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.6, -10.4)]
+const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(27.0, -12.5)]
+## No road lamp stands within a plaza's radius plus this (slice 335): the plaza has its own ring.
+const PLAZA_CLEAR_M: float = 1.0
 ## No two lamps of a biome stand closer than this.
 const MIN_GAP_M: float = 1.5
 const POST_HEIGHT_M: float = 1.1
@@ -62,9 +64,9 @@ static func spots(id: StringName) -> Array[Vector2]:
 		return []
 	if not _spots.has(id):
 		var found: Array[Vector2] = []
-		var line: Array[Vector2] = BiomeData.road(id)
+		var line: Array[Vector2] = PathNetwork.lit_road(id)  # slice 335: the stretch no earlier biome lights
 		if BiomeData.branches().has(id):
-			found = _along(BiomeData.branches()[id], BRANCH_SIDE_M)
+			found = _along(line, BRANCH_SIDE_M)
 			# A short branch (Valles, Aquifer, Mine) has little room beside it: light its pad's corners too.
 			if found.size() < 2:
 				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
@@ -121,6 +123,14 @@ static func _along(line: Array, side_m: float) -> Array[Vector2]:
 	return out
 
 
+## Every pad a rover is used from: the zone pads, the biome markers and the placed ways in.
+static func _pads() -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2(GameState.TUNNEL_PAD.x, GameState.TUNNEL_PAD.z)]
+	for zone: StringName in BiomeData.branches():
+		out.append(BiomeData.zone_pad(zone))
+	return out
+
+
 ## Whether `at` keeps MIN_GAP_M from every lamp already in `found`.
 static func _apart(at: Vector2, found: Array[Vector2]) -> bool:
 	for other: Vector2 in found:
@@ -141,6 +151,13 @@ static func _clear(at: Vector2) -> bool:
 		return false
 	if BiomeData.branch_gap(at) < BRANCH_SIDE_M - 0.01:
 		return false
+	# A plaza has its own ring of lamps (StationPlazas): no road lamp on its paint or the metre round it.
+	if StationPlazas.near(at, PLAZA_CLEAR_M):
+		return false
+	# No lamp stands where a zone pad is used from (a route to another biome may pass one).
+	for pad: Vector2 in _pads():
+		if at.distance_to(pad) <= GameState.TUNNEL_PAD_REACH_M:
+			return false
 	# Lamp and sign positions are fixed, including when the world seed is loaded later.
 	for box: Vector4 in BiomeData.spots(0):
 		if absf(at.x - box.x) < box.z + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + SPOT_CLEAR_M:

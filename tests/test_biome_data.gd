@@ -116,10 +116,11 @@ func test_zones_and_entrances_are_lists() -> String:
 ## so a zone with a branch road in its `branches` may start outside (slice 225).
 func test_bands_match_the_zones_they_hold() -> String:
 	for id: StringName in IDS:
+		# Slice 335: a zone counts as branched when the path network has a branch to its pad.
 		var branched: Array[StringName] = []
 		if BiomeData.biome(id).get("role") == "open":
-			for branch: Dictionary in BiomeData.biome(id).get("branches", []):
-				branched.append(StringName(str(branch["zone"])))
+			for zone: StringName in BiomeData.branches():
+				branched.append(zone)
 		var b: Vector2i = BiomeData.band(id)
 		for zone: StringName in BiomeData.zones(id):
 			var start: int = ZoneData.band(zone).x
@@ -521,9 +522,13 @@ func test_the_sign_texts_name_no_key() -> String:
 
 
 ## Every row carries a road (step 8); the full road checks are in test_biome_roads.
-func test_every_row_has_a_road_list_and_a_bad_road_is_refused() -> String:
+func test_no_row_has_a_road_list_and_a_bad_road_is_refused() -> String:
+	# Slice 335: the roads are the path network's, so no biome row holds one any more,
+	# and a row that still does is refused (test_biome_roads checks the message).
 	for id: StringName in BiomeData.ids():
-		if not (BiomeData.raw_rows().filter(func(r: Variant) -> bool: return (r as Dictionary)["id"] == String(id))[0] as Dictionary).has("road"):
-			return "%s has no road field" % id
+		if (BiomeData.raw_rows().filter(func(r: Variant) -> bool: return (r as Dictionary)["id"] == String(id))[0] as Dictionary).has("road"):
+			return "%s still has a road field" % id
+		if (BiomeData.raw_rows().filter(func(r: Variant) -> bool: return (r as Dictionary)["id"] == String(id))[0] as Dictionary).has("branches"):
+			return "%s still has a branches field" % id
 	var rows: Array = _with("frost_flats", "road", [[0, -33], [0, -50]])
-	return _has_line(rows, "road")
+	return _has_line(rows, "belongs to the path network")

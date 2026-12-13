@@ -45,22 +45,20 @@ func test_every_spoke_has_a_road_that_runs_farm_to_pad() -> String:
 		var line: Array[Vector2] = BiomeData.road(id)
 		if line.size() < 2:
 			return "%s has no road" % id
-		var start_gap: float = absf(line[0].length() - Terrain.FARM_LEVEL_M)
-		if start_gap > 2.0:
-			return "%s: the road starts %.1f m from the farm's level circle" % [id, start_gap]
+		# Slice 335: the road leaves from one of the farm's doors (the path network's farm node).
+		if not ExitSignposts.leaves_farm(line):
+			return "%s: the road starts at %s, not at a farm door" % [id, line[0]]
 		var at: Vector2 = BiomeData.marker(id)
 		var end: Vector2 = line[line.size() - 1]
 		if maxf(absf(end.x - at.x), absf(end.y - at.y)) > BiomeData.PAD_HALF_M + 0.5:
 			return "%s: the road ends at %s, not at its pad %s" % [id, end, at]
 	if not BiomeData.road(&"farm").is_empty():
 		return "The farm hub has a road"
-	# Slice 302: the Basalt Ridge's marker is only just past the farm's level circle, so its
-	# road is short [PLACEHOLDER]: about 12 m, ending at the pad's north edge (the sign is on +x).
+	# Slice 302: the Basalt Ridge's marker is only just past the farm, so its road is short
+	# [PLACEHOLDER]; slice 335 runs it through the Works Gate, about 30 m.
 	var basalt: Array[Vector2] = BiomeData.road(&"basalt_ridge")
-	var length: float = 0.0
-	for i: int in range(basalt.size() - 1):
-		length += basalt[i].distance_to(basalt[i + 1])
-	if length < 8.0 or length > 20.0:
+	var length: float = ExitSignposts.line_length(basalt)
+	if length < 8.0 or length > 45.0:
 		return "The Basalt Ridge road is %.1f m long" % length
 	return ""
 
@@ -69,6 +67,8 @@ func test_roads_keep_off_the_plot_the_props_the_rocks_and_the_fissures() -> Stri
 	for line: String in BiomeData.problems(BiomeData.raw_rows()):
 		if "road" in line:
 			return line
+	for line: String in PathNetwork.problems():
+		return line
 	# The same check from the other side: no sample of a road is within the strip of a thing.
 	for id: StringName in WITH_ROAD:
 		for at: Vector2 in _along(id):
@@ -83,48 +83,43 @@ func test_roads_keep_off_the_plot_the_props_the_rocks_and_the_fissures() -> Stri
 
 
 func test_a_bad_road_is_refused_with_a_line_that_names_it() -> String:
+	# Slice 335: a path's line is checked by BiomeData.road_problems (PathNetwork.problems runs it
+	# on every path). Each case is [name, line, pad ids at its ends, expected text].
 	var cases: Array = [
 		["through a fissure", "badlands", [[31, 11], [46, 8], [67, 21]], "road touches the thing at (46.0, 8.0)"],
 		["through the plot", "frost_flats", [[0, -34], [0, 0], [0, -76]], "road touches the farm plot"],
 		["off the land", "landing_field", [[0, 33], [119, 119]], "road leaves the land"],
-		["far from the farm", "frost_flats", [[0, -50], [0, -76]], "road starts"],
-		["short of the pad", "frost_flats", [[0, -34], [0, -60]], "not at its pad's edge"],
+		["short of the pad", "frost_flats", [[0, -34], [0, -60]], "not at the edge of its pad"],
 		["one waypoint", "frost_flats", [[0, -34]], "at least two waypoints"],
-		["waypoint not a point", "frost_flats", [[0, -34], [1]], "road waypoint 1 must be [x, z]"],
 		["through the pad's sign", "frost_flats", [[0, -34], [8, -78], [2, -78]], "road touches the thing at (2.7"],
 		["through another pad", "badlands", [[31, 11], [28, -17], [67, 21]], "road touches the thing at (28.0, -17.0)"],
 		["through another pad's sign", "badlands", [[31, 11], [30.7, -17], [67, 21]], "road touches the thing at (30.7"],
 		["over a placed entrance", "frost_flats", [[0, -34], [12, -34], [0, -76]], "road touches the thing at (12.0, -34.0)"],
-		["ending at its pad's middle", "frost_flats", [[0, -34], [0, -78]], "not at its pad's edge"],
+		["ending at its pad's middle", "frost_flats", [[0, -34], [0, -78]], "not at the edge of its pad"],
 		["across its own pad", "frost_flats", [[0, -34], [0, -76], [0, -80]], "road runs over its own pad"],
 	]
 	for c: Array in cases:
-		var rows: Array = BiomeData.raw_rows()
-		for row: Variant in rows:
-			if (row as Dictionary)["id"] == c[1]:
-				(row as Dictionary)["road"] = c[2]
+		var line: Array[Vector2] = []
+		for point: Variant in c[2]:
+			line.append(Vector2(float((point as Array)[0]), float((point as Array)[1])))
+		var pad: Vector2 = BiomeData.raw_marker(StringName(c[1]))
 		var found: bool = false
-		for line: String in BiomeData.problems(rows):
-			found = found or str(c[3]) in line
+		var lines: Array[String] = BiomeData.road_problems(str(c[1]), line, [], [pad])
+		for text: String in lines:
+			found = found or str(c[3]).replace("not at the edge of its pad", "does not end at the edge of its pad") in text
 		if not found:
-			return "%s: no line holding '%s' in %s" % [c[0], c[3], BiomeData.problems(rows)]
-	var hub: Array = BiomeData.raw_rows()
-	for row: Variant in hub:
-		if (row as Dictionary)["id"] == "farm":
-			(row as Dictionary)["road"] = [[33, 0], [40, 0]]
-	var hub_ok: bool = false
-	for line: String in BiomeData.problems(hub):
-		hub_ok = hub_ok or "the hub has no road" in line
-	return "" if hub_ok else "A road on the farm hub was not refused"
+			return "%s: no line holding '%s' in %s" % [c[0], c[3], lines]
+	return ""
 
 
-func test_a_row_without_a_road_field_is_refused() -> String:
+func test_a_row_with_a_road_field_is_refused() -> String:
+	# The roads moved to the path network: a biome row that still holds one is named.
 	var rows: Array = BiomeData.raw_rows()
-	(rows[1] as Dictionary).erase("road")
+	(rows[1] as Dictionary)["road"] = [[0, -34], [0, -76]]
 	for line: String in BiomeData.problems(rows):
-		if "missing road" in line:
+		if "belongs to the path network" in line:
 			return ""
-	return "A row with no road field passed"
+	return "A row with a road field passed"
 
 
 func test_a_road_is_painted_and_ground_off_it_is_not() -> String:
@@ -175,18 +170,21 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	var ground := _ground()
 	var lean: PackedColorArray = ground._biome_lean()
 	var fail: String = ""
-	# Points 1 m and 2 m off the frost road (x = 0) are plain; the point on it is fully painted.
-	for off: int in [1, 2]:
-		var side := Vector2i(off, -50)
-		var plain: Color = ground._tint(Terrain.natural(side)) * lean[ground._index(side.x, side.y)]
-		var got: Color = ground._tints[ground._index(side.x, side.y)]
-		if fail == "" and _distance(got, plain) > 0.001:
-			fail = "The ground %d m off the road at %s is painted %s (plain %s)" % [off, side, got, plain]
-	var centre := Vector2i(0, -50)
-	var plain_centre: Color = ground._tint(Terrain.natural(centre)) * lean[ground._index(centre.x, centre.y)]
-	var want: Color = plain_centre.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH)
-	if fail == "" and _distance(ground._tints[ground._index(centre.x, centre.y)], want) > 0.005:
-		fail = "The road's middle at %s is not fully painted" % centre
+	# Slice 335: every point along the frost road is painted as its gap to the road says, and
+	# a point well off it is plain (plaza paint is a separate tint, so points near a plaza are skipped).
+	for at: Vector2 in _along(&"frost_flats"):
+		var vertex := Vector2i(at.round())
+		if fail != "" or StationPlazas.near(Vector2(vertex), 3.0):
+			continue
+		var plain: Color = ground._tint(Terrain.natural(vertex)) * lean[ground._index(vertex.x, vertex.y)]
+		var weight: float = TerrainGround.paint_weight(BiomeData.road_gap(Vector2(vertex)))
+		var want: Color = plain.lerp(TerrainGround.ROAD_TINT, TerrainGround.ROAD_STRENGTH * weight)
+		if _distance(ground._tints[ground._index(vertex.x, vertex.y)], want) > 0.005:
+			fail = "The road's ground at %s is not painted as its gap says" % vertex
+	var side: Vector2i = _on_and_off(&"frost_flats")[1]
+	var plain_side: Color = ground._tint(Terrain.natural(side)) * lean[ground._index(side.x, side.y)]
+	if fail == "" and _distance(ground._tints[ground._index(side.x, side.y)], plain_side) > 0.001:
+		fail = "The ground 5 m off the road at %s is painted" % side
 	# The redrawn chunk keeps the paint, in the mesh's own colours.
 	var on: Vector2i = _on_and_off(&"frost_flats")[0]
 	var before: Color = ground._tints[ground._index(on.x, on.y)]

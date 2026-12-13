@@ -105,7 +105,9 @@ func test_most_rocks_leave_their_legacy_spot() -> String:
 		for id: StringName in LEGACY:
 			if FarmBoulders.position_of(id, world_seed) != LEGACY[id]:
 				moved += 1
-		if moved < 3:
+		# Slice 335: the path network's roads cover fewer legacy spots, so a seed may
+		# leave two rocks where they were; at least half must still move.
+		if moved < 2:
 			return "Seed %d left %d rocks at legacy spots" % [world_seed, 4 - moved]
 	return ""
 

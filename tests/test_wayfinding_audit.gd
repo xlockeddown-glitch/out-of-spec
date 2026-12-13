@@ -43,8 +43,14 @@ func test_every_pad_is_on_a_road_and_built() -> String:
 
 func test_every_road_is_signed_at_the_farm_end() -> String:
 	var roads: Dictionary[StringName, Array] = WayfindingAudit.roads()
-	if roads.size() < 10 or roads.size() != BiomeData.road_lines().size():
-		return "Found %d roads of %d" % [roads.size(), BiomeData.road_lines().size()]
+	# Slice 335: only the signed roads are counted here (each zone's branch and each
+	# spoke biome's lit stretch); the network itself has many more paths.
+	var signed: int = BiomeData.branches().size()
+	for id: StringName in BiomeData.ids():
+		if not BiomeData.road(id).is_empty() and not BiomeData.branches().has(id):
+			signed += 1
+	if roads.size() < 10 or roads.size() != signed:
+		return "Found %d signed roads of %d" % [roads.size(), signed]
 	var posts: ExitSignposts = _signposts()
 	var problems: Array[String] = WayfindingAudit.sign_problems(roads, posts)
 	posts.free()

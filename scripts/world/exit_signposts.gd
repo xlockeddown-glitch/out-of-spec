@@ -6,7 +6,7 @@ extends Node3D
 ## metres (SP 811 units). A sign lights once its destination is open, by the same rule
 ## as the road lamps (RoadLamps.is_open: the biome's gate, or the zone's band start for a
 ## branch road), and is dark before. A hint only: nothing is blocked.
-## Placement comes from the road data alone (data/biomes.json), never from the world seed
+## Placement comes from the road data alone (the path network, slice 335), never from the world seed
 ## or the clock, so every seed and every guest gets the same signs. Nothing is saved or
 ## sent. Meshes and numbers are stand-ins [PLACEHOLDER]: a post, a board and a flat arrow
 ## built from boxes (no art exists for signs).
@@ -17,7 +17,7 @@ extends Node3D
 ## 6 m lane strip even with the rover's half width (docs/design/layout_density.md section 2).
 const SIDE_M: float = 5.0
 ## Metres along the road from its start to try the sign at, nearest first.
-const ALONG_M: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0, 14.0]
+const ALONG_M: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0]
 ## The post's footprint half width, for the layout sweep.
 const FOOTPRINT_HALF_M: float = 0.3
 ## A sign keeps this far from another sign or a lamp.
@@ -46,9 +46,10 @@ static func signs() -> Array[Dictionary]:
 		var taken: Array[Vector2] = []
 		for id: StringName in RoadLamps.lamp_ids():
 			if BiomeData.branches().has(id):
-				_try(id, BiomeData.branches()[id], ZoneData.zone(id).get("name", ""), taken)
+				_try(id, PathNetwork.lit_road(id), ZoneData.zone(id).get("name", ""), taken)
 			elif not BiomeData.road(id).is_empty():
-				_try(id, BiomeData.road(id), BiomeData.display_name(id), taken)
+				# Slice 335: where its route leaves the earlier biomes' roads (the farm's door for the first).
+				_try(id, PathNetwork.lit_road(id), BiomeData.display_name(id), taken)
 		_ready_signs = true
 	return _signs
 
@@ -68,9 +69,9 @@ static func expected_count() -> int:
 	return count
 
 
-## Whether the road starts at the farm's level circle (an exit) rather than on another road.
+## Whether the road starts at one of the farm's doors (an exit) rather than on another road.
 static func leaves_farm(line: Array) -> bool:
-	return (line[0] as Vector2).length() <= Terrain.FARM_LEVEL_M + BiomeData.ROAD_START_SLACK_M
+	return PathNetwork.footprint(PathNetwork.FARM).grow(BiomeData.ROAD_START_SLACK_M).has_point(line[0])
 
 
 ## The length of a waypoint line in metres.

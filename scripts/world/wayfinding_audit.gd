@@ -49,12 +49,12 @@ static func pads() -> Dictionary[String, Vector2]:
 	return out
 
 
-## id -> waypoints: every road there is (a biome's road or a branch to a zone).
+## Signs and lamps share the approach to each destination, including the lead-in
+## from the preceding junction when the final branch is short.
 static func roads() -> Dictionary[StringName, Array]:
-	var out: Dictionary[StringName, Array] = BiomeData.branches()
-	for id: StringName in BiomeData.ids():
-		if not BiomeData.road(id).is_empty():
-			out[id] = BiomeData.road(id)
+	var out: Dictionary[StringName, Array] = {}
+	for id: StringName in RoadLamps.lamp_ids():
+		out[id] = PathNetwork.lit_road(id)
 	return out
 
 

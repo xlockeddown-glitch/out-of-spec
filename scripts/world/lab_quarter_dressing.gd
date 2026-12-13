@@ -6,8 +6,8 @@ extends LandmarkDressing
 # The square pads need 6 m of offset to keep their inside corners off the road.
 const ROAD_SPOTS: Array[Vector2] = [
 	Vector2(42.0, -6.0),
-	Vector2(55.0, 6.0),
-	Vector2(68.0, -6.0),
+	Vector2(59.0, 6.0),
+	Vector2(63.0, -6.0),
 	Vector2(81.0, 6.0),
 ]
 const PAD_HALF_M: float = 2.4
@@ -56,6 +56,9 @@ static func clear(at: Vector2) -> bool:
 	var margin: Rect2 = foot.grow(CLEAR_M)
 	var road_half: float = absf(Terrain.RELAY_WAY.x) * PAD_HALF_M + absf(Terrain.RELAY_WAY.y) * PAD_HALF_M
 	if absf(at.dot(Terrain.RELAY_WAY.orthogonal())) - road_half < ROAD_CLEAR_M:
+		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, PAD_HALF_M + CLEAR_M):
 		return false
 	if _point_gap(margin, Vector2.ZERO) <= Terrain.FARM_LEVEL_M or _point_gap(margin, Terrain.RELAY) <= Terrain.RELAY_LEVEL_M:
 		return false

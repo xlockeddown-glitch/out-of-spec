@@ -162,10 +162,19 @@ func test_plaza_ground_is_flat_and_kept_clear() -> String:
 func test_plazas_are_not_roads() -> String:
 	for plaza: Dictionary in StationLayout.plazas():
 		var at: Vector2 = StationLayout.point(plaza["at"])
-		# Not under a road line, so the road helpers (lamps, dressing) never see a plaza.
-		if BiomeData.is_road_cell(Vector2i((at / Terrain.CELL_M).floor())):
-			return "Plaza %s middle is a road cell." % plaza["id"]
+		# Slice 335: a path comes into a plaza only to its middle junction (PathNetwork.problems checks
+		# that nothing else enters), so the middle is a road cell only where a path of the network ends.
+		var middle_cell: Vector2i = Vector2i((at / Terrain.CELL_M).floor())
+		if BiomeData.is_road_cell(middle_cell) and not _is_a_path_end(at):
+			return "Plaza %s middle is a road cell with no path ending there." % plaza["id"]
 	return ""
+
+
+func _is_a_path_end(at: Vector2) -> bool:
+	for line: Array in PathNetwork.lines():
+		if (line.front() as Vector2).is_equal_approx(at) or (line.back() as Vector2).is_equal_approx(at):
+			return true
+	return false
 
 
 ## Slice 334: scatter keeps off plazas, so no small or big prop stands on a plaza's paving, and a lamp

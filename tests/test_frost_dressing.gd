@@ -122,9 +122,17 @@ func test_a_rock_is_refused_on_a_lamp() -> String:
 	for lamp: Vector2 in RoadLamps.spots(&"frost_flats"):
 		# Only the lamps that every earlier rule lets through reach the lamp rule:
 		# put the rock a little off the lamp and then on it, and the lamp decides.
-		var off := Vector4(lamp.x + signf(lamp.x) * (FrostDressing.LAMP_CLEAR_M + 0.6 + 0.01), lamp.y, 0.6, 0.4)
+		# (Slice 335: a lamp may have the road on one side, so each side is tried.)
+		var gap: float = FrostDressing.LAMP_CLEAR_M + 0.6 + 0.01
+		var off := Vector4(lamp.x, lamp.y, 0.6, 0.4)
+		var found: bool = false
+		for step: Vector2 in [Vector2(gap, 0.0), Vector2(-gap, 0.0), Vector2(0.0, gap), Vector2(0.0, -gap)]:
+			off = Vector4(lamp.x + step.x, lamp.y + step.y, 0.6, 0.4)
+			if FrostDressing.clear(off):
+				found = true
+				break
 		var on := Vector4(lamp.x, lamp.y, 0.6, 0.4)
-		if not FrostDressing.clear(off):
+		if not found:
 			continue
 		tried += 1
 		if FrostDressing.clear(on):

@@ -34,37 +34,26 @@ func test_each_far_pad_has_a_sound_branch_road() -> String:
 
 
 func test_a_branch_that_starts_nowhere_is_refused() -> String:
+	# Slice 335: a branch is the stretch of the network where a zone's route leaves the biomes'
+	# roads, so it always starts on another road (or at a farm door).
+	var all: Array[Array] = BiomeData.road_lines()
+	for zone: StringName in BiomeData.branches():
+		var start: Vector2 = BiomeData.branches()[zone].front()
+		var others: Array = all.filter(func(line: Array) -> bool: return not (line.front() as Vector2).is_equal_approx(start) or not (line.back() as Vector2).is_equal_approx(BiomeData.branches()[zone].back()))
+		if not ExitSignposts.leaves_farm(BiomeData.branches()[zone]) and BiomeData._gap_to(start, others) > BiomeData.ROAD_END_SLACK_M:
+			return "%s's branch starts off every road at %s" % [zone, start]
+	return ""
+
+
+func test_a_branch_row_in_the_biome_table_is_named() -> String:
+	var polar: Array = [[-31, 12], [-52, 22], [-76, 25.5]]
 	var rows: Array = BiomeData.raw_rows()
 	for row: Variant in rows:
 		if (row as Dictionary)["id"] == "badlands":
-			(row as Dictionary)["branches"] = [{"zone": "polar_caps", "road": [[-60, 25], [-76, 25.5]]}]
-	for line: String in BiomeData.problems(rows):
-		if line.begins_with("polar_caps: road starts"):
-			return ""
-	return "A branch starting off every road passed: %s" % [BiomeData.problems(rows)]
-
-
-func test_bad_branches_are_named() -> String:
-	var polar: Array = [[-31, 12], [-52, 22], [-76, 25.5]]
-	var good: Dictionary = {"zone": "polar_caps", "road": polar}
-	var cases: Array = [
-		[[{"zone": "polar_caps", "road": []}], "polar_caps: road needs at least two"],
-		[[{"zone": "polar_caps", "road": [[-31, 12]]}], "polar_caps: road needs at least two"],
-		["polar_caps", "badlands: branches must be a list"],
-		[[{"zone": "polar_caps"}], "badlands: a branch needs a zone and a road"],
-		[[{"zone": "nowhere", "road": polar}], "badlands: branch zone nowhere has no pad"],
-		[[{"road": polar}], "badlands: branch zone  has no pad"],
-		[[{"zone": "polar_caps", "road": [[-31, 12], null]}], "polar_caps: road waypoint 1"],
-		[[good, good], "badlands: zone polar_caps already has a branch road"],
-	]
-	for case: Array in cases:
-		var rows: Array = BiomeData.raw_rows()
-		for row: Variant in rows:
-			if (row as Dictionary)["id"] == "badlands":
-				(row as Dictionary)["branches"] = case[0]
-		var found: Array[String] = BiomeData.problems(rows)
-		if not found.any(func(line: String) -> bool: return line.begins_with(case[1])):
-			return "%s was not named: %s" % [case[1], found]
+			(row as Dictionary)["branches"] = [{"zone": "polar_caps", "road": polar}]
+	var found: Array[String] = BiomeData.problems(rows)
+	if not found.any(func(line: String) -> bool: return line.begins_with("badlands: branches belongs to the path network")):
+		return "A branches list in a biome row was not named: %s" % [found]
 	return ""
 
 
@@ -96,13 +85,12 @@ func test_a_route_runs_from_the_farm_along_roads_to_each_pad() -> String:
 
 func test_the_near_pad_lanes_start_where_a_rover_can_join_them() -> String:
 	var branches: Dictionary[StringName, Array] = BiomeData.branches()
-	for zone: StringName in [&"flooded_aquifer", &"colony_mine"]:
+	# Slice 335: the lanes start at a road junction (a node two paths share), never off the roads.
+	for zone: StringName in [&"flooded_aquifer", &"colony_mine", &"ice_caves"]:
 		var start: Vector2 = branches[zone].front()
-		if absf(start.length() - Terrain.FARM_LEVEL_M) > BiomeData.ROAD_START_SLACK_M:
-			return "%s's lane does not start at the farm" % zone
-	var ice: Vector2 = branches[&"ice_caves"].front()
-	if _line_gap(ice, BiomeData.road(&"frost_flats")) > BiomeData.ROAD_END_SLACK_M:
-		return "The Ice road does not leave the Frost road"
+		var joined: bool = BiomeData.road_lines().any(func(line: Array) -> bool: return not (line.back() as Vector2).is_equal_approx(branches[zone].back()) and (BiomeData._gap_to(start, [line]) <= BiomeData.ROAD_END_SLACK_M))
+		if not joined:
+			return "%s's lane does not leave a road at %s" % [zone, start]
 	return ""
 
 
@@ -142,9 +130,11 @@ func test_the_near_pad_lamps_stand_outside_the_pads_use_reach() -> String:
 		for at: Vector2 in RoadLamps.spots(zone):
 			if at.distance_to(BiomeData.zone_pad(zone)) <= GameState.TUNNEL_PAD_REACH_M:
 				return "%s: the lamp at %s is within the pad's use reach" % [zone, at]
+	# Slice 335: the Valles branch runs in from the Wash Fork, long enough to light along
+	# the way instead of only at its pad's corners.
 	var lit: int = RoadLamps.spots(&"valles_marineris").size()
-	if lit != 2:
-		return "Valles should light its two east pad corners, got %d lamps" % lit
+	if lit != 3:
+		return "Valles should light three lamps along its branch, got %d lamps" % lit
 	return ""
 
 

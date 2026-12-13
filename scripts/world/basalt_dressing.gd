@@ -91,6 +91,9 @@ static func clear(at: Vector2) -> bool:
 		return false
 	if BiomeData.on_road(at):
 		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, VENT_HALF_M):
+		return false
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1), Vector2.ZERO]:
 		var point: Vector2 = at + corner * VENT_HALF_M
 		var cell := Vector2i(floori(point.x / Terrain.CELL_M), floori(point.y / Terrain.CELL_M))
