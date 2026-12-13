@@ -211,6 +211,31 @@ func _olympus_case(host: Node, mine: Node, theirs: Node, area: WalkArea) -> Stri
 	return ""
 
 
+## Slice 323 review: a guest may press E on a ladder from anywhere in WalkArea.REACH_M, so the
+## host takes that climb (from ~2.4 m off the ladder) but still refuses a far teleport.
+func test_the_host_takes_a_ladder_climb_from_reach_but_not_a_teleport() -> String:
+	var mine: Node = _walkers(_host())
+	var area := WalkArea.get_area(OlympusCrawl.ID)
+	var ladder: Dictionary = area.ladders[0]
+	var foot := area.cell_to_world(ladder["cell"])
+	var top := area.cell_to_world(ladder["to_cell"])
+	var now := Time.get_ticks_msec()
+	var near := foot + Vector3(2.4, 0.0, 0.0)
+	mine.enter_area(GUEST_ID, area.id, [near.x, near.y, near.z, 0.0, 0.0])
+	mine._area_at[GUEST_ID] = now
+	mine.area_walked(GUEST_ID, [top.x, top.y, top.z, 0.0, 0.0, area.id], now + 50)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != top:
+		return _end_with("The host refused a ladder climb pressed from 2.4 m off the ladder.")
+	var far := top + Vector3(30.0, 0.0, 0.0)
+	if area.is_ladder_jump(top, far):
+		return _end_with("The far spot must not be a ladder end.")
+	mine._area_at[GUEST_ID] = now + 50
+	mine.area_walked(GUEST_ID, [far.x, far.y, far.z, 0.0, 0.0, area.id], now + 100)
+	if mine.spot(mine.in_area[GUEST_ID].pose) != top:
+		return _end_with("The host took a 30 m teleport in 50 ms.")
+	return _end_with("")
+
+
 ## The area pose (six values) must not open a way around the farm's own checks.
 func test_farm_ground_and_distance_checks_still_hold() -> String:
 	var host: Node = _host()

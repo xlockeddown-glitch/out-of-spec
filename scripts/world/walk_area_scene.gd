@@ -9,7 +9,7 @@ extends Node3D
 ## in ZoneDepth.arrive_at (see `begin`), and the exit swaps back to the area's `exit_scene`.
 
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
-const REACH_M: float = 2.6
+const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
 const WALL_COLOR := Color(0.36, 0.28, 0.24)
@@ -114,6 +114,8 @@ func _process(delta: float) -> void:
 
 ## The hazard clocks one tick: each does something only where the area has it.
 func tick_hazards(delta: float) -> void:
+	if _leaving:  # one "Out of air" toast, not one a frame until the scene swaps
+		return
 	state.tick_air(delta)
 	state.tick_cold(delta)
 	if state.air_out():

@@ -10,7 +10,8 @@ extends RefCounted
 const HOLD_S: float = 10.0
 const CLICK_BACK: String = "The plates click back."
 
-## area id -> { "plates": { door id: how many in order }, "switches": { switch id: host time s } }.
+## area id -> { "plates": { player id: { door id: how many in order } }, "switches": { switch id: host time s } }.
+## Plate progress is each player's own; switches are shared (two players can hold a pair).
 static var _visit: Dictionary = {}
 
 
@@ -21,12 +22,26 @@ static func memory(area_id: String) -> Dictionary:
 	return _visit[area_id]
 
 
+## One player's plate progress in an area: door id -> how many in order.
+static func plate_progress(area_id: String, player_id: String) -> Dictionary:
+	var plates: Dictionary = memory(area_id)["plates"]
+	if not plates.has(player_id):
+		plates[player_id] = {}
+	return plates[player_id]
+
+
 ## Forgets a visit's half-done puzzles (all areas when no id is given).
 static func forget(area_id: String = "") -> void:
 	if area_id == "":
 		_visit.clear()
 	else:
 		_visit.erase(area_id)
+
+
+## Forgets one player's half-done plate sequences in every area (they left an area or the game).
+static func forget_player(player_id: String) -> void:
+	for area_id: Variant in _visit:
+		(_visit[area_id]["plates"] as Dictionary).erase(player_id)
 
 
 ## The thing an action works on in `area`, or {} (used by the host to check where a player stands).
@@ -110,12 +125,13 @@ static func settle_valves(state: WalkAreaState) -> void:
 
 # --- Plates ----------------------------------------------------------------------
 
-## Steps on a plate. The right next plate of a sequence counts; any other plate of it
-## resets that door's progress and answers CLICK_BACK. The whole sequence solves the door.
-static func step_plate(state: WalkAreaState, plate_id: String) -> String:
+## Steps on a plate (as `player_id`; each player has their own progress). The right next
+## plate of a sequence counts; the first plate again starts it over at one; any other plate
+## of it resets that door's progress and answers CLICK_BACK. The whole sequence solves the door.
+static func step_plate(state: WalkAreaState, plate_id: String, player_id: String = "") -> String:
 	if state.area.plate_in(plate_id).is_empty():
 		return "There is no plate '%s' here." % plate_id
-	var progress: Dictionary = memory(state.area.id)["plates"]
+	var progress: Dictionary = plate_progress(state.area.id, player_id)
 	var answer: String = ""
 	for item: Dictionary in state.area.plate_doors:
 		var door_id: String = str(item["door"])
@@ -128,6 +144,8 @@ static func step_plate(state: WalkAreaState, plate_id: String) -> String:
 			if done >= sequence.size():
 				state.solved.append(door_id)
 				done = 0
+		elif str(sequence[0]) == plate_id:
+			done = 1
 		else:
 			done = 0
 			answer = CLICK_BACK

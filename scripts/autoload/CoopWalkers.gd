@@ -485,6 +485,7 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 
 
 func leave_area(player_id: String) -> void:
+	WalkPuzzles.forget_player(player_id)
 	if in_area.erase(player_id):
 		_heard_at.erase(player_id)
 		if player_id == farm.local_player_id and _is_guest():

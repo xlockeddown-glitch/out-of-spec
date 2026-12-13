@@ -13,6 +13,11 @@ const WALL_H_M: float = 1.5
 const WALL: String = "#"
 const FLOOR: String = "."
 const LEDGE: String = "v"
+## How near a walker must be to use a thing (lever, cache, ladder), m [PLACEHOLDER].
+const REACH_M: float = 2.6
+## Slack on top of REACH_M for a ladder jump the host checks: the walker may have moved a
+## little between its last sent place and pressing the ladder, m [PLACEHOLDER].
+const LADDER_SLACK_M: float = 1.0
 
 var id: String = ""
 var title: String = ""
@@ -182,7 +187,7 @@ func refill_in(refill_id: String) -> Dictionary:
 
 ## True when `a` to `b` is a climb: `a` near one end of a ladder and `b` near its other end
 ## (the host allows this jump in the walker's speed check).
-func is_ladder_jump(a: Vector3, b: Vector3, tolerance_m: float = 1.5) -> bool:
+func is_ladder_jump(a: Vector3, b: Vector3, tolerance_m: float = REACH_M + LADDER_SLACK_M) -> bool:
 	for ladder: Dictionary in ladders:
 		var from_at: Vector3 = cell_to_world(ladder["cell"])
 		var to_at: Vector3 = cell_to_world(ladder["to_cell"])

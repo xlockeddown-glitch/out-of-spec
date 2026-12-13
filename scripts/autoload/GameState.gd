@@ -1717,6 +1717,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_deimos_wiped.clear()
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
+	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
 	_recall_warned_day = 0
 	_recall_rescued_day = 0
 	_guest_warned_day.clear()
@@ -9351,6 +9352,12 @@ func _grant_found_standard(standard_id: String, player_id: String = "") -> Strin
 	if service[0] != "":
 		text += " Calibrate the %s against it." % service[0]
 	post_phone(text + service[1])
+	# The contract's standard found closes the contract as buying it does (buy_standard, buy_from_kestrel).
+	if standard_id == contract_standard_id() and contract_state in ["active", "complete"]:
+		if contract_state == "active":
+			post_phone("OIRM CONTRACT closed: the %s is already on the colony." % instrument_name(standard_id))
+		contract_state = "fulfilled"
+		credibility_changed.emit(credibility)
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
@@ -9380,8 +9387,9 @@ func turn_walk_valve(area_id: String, valve_id: String) -> String:
 
 
 ## Host: a walker stepped on a plate. The right order opens its door for good; a wrong plate answers "The plates click back."
-func step_walk_plate(area_id: String, plate_id: String) -> String:
-	return _walk_puzzle(area_id, plate_id, &"step_walk_plate", func(state: WalkAreaState) -> String: return WalkPuzzles.step_plate(state, plate_id))
+func step_walk_plate(area_id: String, plate_id: String, player_id: String = "") -> String:
+	player_id = _player(player_id)
+	return _walk_puzzle(area_id, plate_id, &"step_walk_plate", func(state: WalkAreaState) -> String: return WalkPuzzles.step_plate(state, plate_id, player_id))
 
 
 ## Host: pulls one switch of a pair, held for WalkPuzzles.HOLD_S of the host's time. Both held at once open the door for good.

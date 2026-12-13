@@ -201,6 +201,35 @@ func test_the_plates_reset_on_a_wrong_step_and_open_on_the_right_order() -> Stri
 	return problem
 
 
+## Review fixes: the first plate again mid-way starts over at one (no click back), and each
+## player has their own progress, forgotten when they leave an area.
+func test_the_first_plate_restarts_and_progress_is_each_player_s() -> String:
+	var area: WalkArea = _area()
+	WalkPuzzles.forget(area.id)
+	var state := WalkAreaState.new(area)
+	var order: Array = area.plate_doors[0]["sequence"]
+	var problem: String = ""
+	WalkPuzzles.step_plate(state, str(order[0]), "a")
+	WalkPuzzles.step_plate(state, str(order[1]), "a")
+	if WalkPuzzles.step_plate(state, str(order[0]), "a") != "":
+		problem = "The first plate again mid-way must not click back."
+	elif WalkPuzzles.step_plate(state, str(order[1]), "a") != "" or WalkPuzzles.step_plate(state, str(order[2]), "a") != "":
+		problem = "After the first plate again the sequence must go on from two."
+	elif WalkPuzzles.step_plate(state, str(order[1]), "b") != WalkPuzzles.CLICK_BACK:
+		problem = "Another player's plates must not carry this one's progress."
+	if problem == "":
+		WalkPuzzles.forget_player("a")
+		if WalkPuzzles.step_plate(state, str(order[3]), "a") != WalkPuzzles.CLICK_BACK or state.door_open("d_plate"):
+			problem = "A player who left must start the plates over."
+	if problem == "":
+		for plate_id: Variant in order:
+			WalkPuzzles.step_plate(state, str(plate_id), "a")
+		if not state.door_open("d_plate"):
+			problem = "One player's whole sequence must open the door."
+	WalkPuzzles.forget(area.id)
+	return problem
+
+
 func test_two_switches_solo_must_fit_the_hold() -> String:
 	var area: WalkArea = _area()
 	WalkPuzzles.forget(area.id)
@@ -359,6 +388,32 @@ func test_the_dark_chamber_shortens_the_torch_and_the_ambient() -> String:
 		scene._skill_xp("spelunking", 1)
 	scene.free()
 	GameState.walk_areas = held_areas
+	return problem
+
+
+## Review fix: the pressure controller is the OIRM contract's standard; finding it closes a
+## complete contract as buying it does, with no money taken.
+func test_finding_the_contract_standard_fulfils_the_contract() -> String:
+	var area: WalkArea = _area()
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var farm: Node = _farm()
+	farm.walk_areas[area.id] = _all_open(area).to_dict()
+	farm.contract_state = "complete"
+	var before: int = farm.credits
+	var problem: String = ""
+	if farm.contract_standard_id() != "pressure_controller":
+		problem = "The contract standard must be the pressure controller."
+	elif farm.loot_walk_cache(area.id, "c1") != "":
+		problem = "The mid cache must loot."
+	elif not farm.owned_standards.has("pressure_controller"):
+		problem = "The mid cache must grant the pressure controller."
+	elif farm.contract_state != "fulfilled":
+		problem = "Finding the contract standard must fulfil the contract, got '%s'." % farm.contract_state
+	elif farm.credits != before + 90:
+		problem = "Finding it must cost nothing (only the 90 credits paid)."
+	farm.free()
+	FarmCommands.guest = held_guest
 	return problem
 
 
