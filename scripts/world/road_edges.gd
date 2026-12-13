@@ -284,7 +284,7 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 	for feet: Dictionary in [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
 			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
-			RelayArchLandmarks.landmark_footprints()]:
+			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
 	out.append_array(FrostDressing.feature_footprints(world_seed).values())

@@ -16,10 +16,15 @@ func test_small_layout_signatures() -> String:
 	# Slice 304 gave the bare Basalt Ridge of seed 7 one prop.
 	# Slice 316: seed 7 scatter keeps off the seeded Frost Flats features.
 	# Slice 318: seeded farm boulders reserve their ground (all non-zero seeds).
-	var expected: Dictionary[int, int] = {0: 746932647, 7: 3749577148, 99: 3106161868, 424242: 1918938391}
+	# Slice 324: the colony ruin's footprint (re-sized after review) keeps scatter clear: 0, 99 and 424242 moved.
+	var expected: Dictionary[int, int] = {0: 2124787968, 7: 3715766159, 99: 123041522, 424242: 3609861923}
+	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
-		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != expected[seed_value]:
-			return "The small layout changed for seed %d: %d" % [seed_value, SurfaceScatter.signature(SurfaceScatter.props(seed_value))]
+		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))
+		if got != expected[seed_value]:
+			changed.append("seed %d: %d" % [seed_value, got])
+	if not changed.is_empty():
+		return "The small layout changed for " + ", ".join(changed)
 	return ""
 
 

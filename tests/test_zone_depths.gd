@@ -328,8 +328,8 @@ func test_a_repaired_lift_and_the_deepest_depth_are_saved_and_checked() -> Strin
 		junk["deepest_depth"] = bad
 		if gs.farm_dict_problem(junk) == "":
 			problems.append("A bad deepest_depth was accepted: %s" % [bad])
-	if CoopSession.PROTOCOL != 118:
-		problems.append("The protocol is %d, not 118." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != 120:
+		problems.append("The protocol is %d, not 120." % CoopSession.PROTOCOL)
 	gs.free()
 	back.free()
 	old.free()
