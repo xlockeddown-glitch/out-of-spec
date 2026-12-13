@@ -326,7 +326,7 @@
     { "id": "fish_species_clear_icefish", "skill": "fishing", "xp": 30, "how": "land a Clear icefish" },
     { "id": "fish_frost_hole", "skill": "fishing", "xp": 40, "how": "fish the Frost Flats ice holes" },
     { "id": "fish_rare_ice_hole", "skill": "fishing", "xp": 80, "how": "land a rare fish from an ice hole" },
-    { "id": "fish_legendary", "skill": "fishing", "xp": 150, "how": "land a legendary fish" },
+    { "id": "fish_legendary", "skill": "fishing", "xp": 150, "how": "land a legendary fish for the first time of each species" },
     { "id": "fish_legend_gilded_koi", "skill": "fishing", "xp": 200, "how": "land the Gilded koi" },
     { "id": "fish_log_half", "skill": "fishing", "xp": 150, "how": "log 20 species" },
     { "id": "fish_lava_pool", "skill": "fishing", "xp": 60, "how": "fish the hot basalt pools" },

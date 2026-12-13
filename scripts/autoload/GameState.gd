@@ -836,7 +836,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	if not Fishing.at_spot(self, player, spot_id):
 		return { "ok": false, "reason": "You are not at that water." }
 	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
-		return { "ok": false, "reason": "The line is still settling." }
+		return { "ok": false, "retry": true, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
 	if bool(bite.get("ok", false)):
 		bite["t"] = now

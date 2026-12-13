@@ -102,8 +102,9 @@ func _cast() -> void:
 		return
 	if not bite is Dictionary or not bool((bite as Dictionary).get("ok", false)):
 		_info.text = str((bite as Dictionary).get("reason", "No bite.")) if bite is Dictionary else "No bite."
-		# A bite that was waiting got away (the panel was closed mid-play): cast again.
-		_again.visible = bite is Dictionary and bool((bite as Dictionary).get("escaped", false))
+		# A bite that was waiting got away, or the line is still settling: cast again.
+		# Only a real dead end (no water here, level gate, empty water) hides the button.
+		_again.visible = bite is Dictionary and (bool((bite as Dictionary).get("escaped", false)) or bool((bite as Dictionary).get("retry", false)))
 		return
 	var level: int = int((bite as Dictionary).get("level", 1))
 	_bar = FishingBar.new(level, float((bite as Dictionary).get("difficulty", 0.5)))

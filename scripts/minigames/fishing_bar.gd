@@ -61,12 +61,14 @@ func step(delta: float, press: bool) -> Event:
 	if finished:
 		return Event.NONE
 	marker += direction * speed * delta
-	if marker >= 1.0:
-		marker = 1.0 - (marker - 1.0)
-		direction = -1.0
-	elif marker <= 0.0:
-		marker = -marker
-		direction = 1.0
+	# Bounce as often as needed, so a large delta cannot overshoot past the far edge.
+	while marker > 1.0 or marker < 0.0:
+		if marker > 1.0:
+			marker = 2.0 - marker
+			direction = -1.0
+		else:
+			marker = -marker
+			direction = 1.0
 	marker = clampf(marker, 0.0, 1.0)
 	time_in_round += delta
 	var scored: bool = false

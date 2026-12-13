@@ -463,10 +463,19 @@ func verb_target() -> Dictionary:
 
 ## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
 func _frost_pool_target() -> Dictionary:
+	if CoopWalkers.is_riding(GameState.local_player_id):
+		return {}
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
 	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
+
+
+## True when the key would fish the frost pool: it is the verb verb_target settles on
+## (so riders, and the rover and pad verbs, win over it).
+func _frost_pool_chosen() -> bool:
+	var frost_pool: Dictionary = _frost_pool_in_reach()
+	return not frost_pool.is_empty() and verb_target().get("verb", null) == frost_pool["verb"]
 
 
 ## True when the tunnel mouth would take the rover: open, and no one else drives.
@@ -1187,7 +1196,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_interact_animal(_animal_in_reach())
-	elif event.is_action_pressed(&"interact") and not _frost_pool_in_reach().is_empty() and not QuestsUI.other_panel_open(get_tree()):
+	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
 	elif event.is_action_pressed(&"survey") and not _weigh_animal_in_reach().is_empty():

@@ -324,6 +324,97 @@ func test_a_player_can_only_fish_where_they_are() -> String:
 	return "" if problems.is_empty() else "\n".join(problems)
 
 
+func test_every_crawl_spot_works_inside_its_area_and_farm_spots_on_the_farm() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var saved: Dictionary = CoopWalkers.in_area.duplicate(true)
+	for spot_id: String in ["aquifer_pool", "cave_pool", "ice_hole", "lava_pool"]:
+		var areas: Array = Fishing.spot(spot_id).get("areas", [])
+		if areas.is_empty():
+			problems.append("%s has no areas key in fish.json." % spot_id)
+			continue
+		for area_id: Variant in areas:
+			CoopWalkers.in_area[ME] = { "area": str(area_id), "pose": [0.0, 0.0, 0.0, 0.0, 0.0] }
+			if not Fishing.at_spot(gs, ME, spot_id):
+				problems.append("%s should work for a player inside %s." % [spot_id, area_id])
+			if Fishing.at_spot(gs, ME, "farm_tank") or Fishing.at_spot(gs, ME, "frost_hole"):
+				problems.append("The farm spots should not work inside %s." % area_id)
+	CoopWalkers.in_area.erase(ME)
+	gs.player_places[ME] = [ZonePresence.FARM, 0]
+	if not Fishing.at_spot(gs, ME, "frost_hole"):
+		problems.append("The frost hole should work on the farm.")
+	if Fishing.at_spot(gs, ME, "farm_tank"):
+		problems.append("The tank should not work on the farm.")
+	_in_dome(gs, ME)
+	if not Fishing.at_spot(gs, ME, "farm_tank"):
+		problems.append("The tank should work in the dome.")
+	CoopWalkers.in_area = saved
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_a_refused_bite_that_only_needs_a_wait_can_retry() -> String:
+	var gs: GameStateScript = _state()
+	_in_dome(gs, ME)
+	gs.fish_bite("farm_tank", ME)
+	gs._fish_bites.erase(ME)
+	var again: Dictionary = gs.fish_bite("farm_tank", ME)
+	var problem: String = "" if bool(again.get("retry", false)) and not bool(again.get("ok", false)) else "A cooldown refusal should say retry: %s" % [again]
+	_done(gs)
+	return problem
+
+
+func test_fish_bite_and_reel_are_farm_commands() -> String:
+	for action: StringName in [&"fish_bite", &"fish_reel"]:
+		if not action in FarmCommands.ACTIONS:
+			return "%s must be registered in FarmCommands.ACTIONS." % action
+	return ""
+
+
+func test_float_ids_from_json_load_into_an_int_fish_next_id() -> String:
+	var gs: GameStateScript = _state()
+	Fishing.record_catch(gs, ME, _sized("koi_carp", 6, 44.5))
+	var data: Dictionary = gs.farm_to_dict()
+	for key: String in ["fish_log", "fish_bags", "fish_paid"]:
+		data[key] = JSON.parse_string(JSON.stringify(data[key]))
+	var other: GameStateScript = _state()
+	var problem: String = str(other.farm_from_dict(data))
+	if problem == "" and (other.fish_next_id != gs.fish_next_id or Fishing.fish_items(other, ME).size() != 1):
+		problem = "The loaded farm lost the fish or the id counter (%d vs %d)." % [other.fish_next_id, gs.fish_next_id]
+	_done(gs)
+	_done(other)
+	return problem
+
+
+func test_one_hit_and_two_misses_score_a_third_and_a_big_delta_bounces() -> String:
+	var problems: Array[String] = []
+	var bar := FishingBar.new(10, 0.5, _rng(7))
+	bar.marker = bar.center
+	var first: FishingBar.Event = bar.step(0.0, true)
+	bar.marker = 0.0 if bar.center > 0.5 else 1.0
+	var second: FishingBar.Event = bar.step(0.0, true)
+	bar.marker = 0.0 if bar.center > 0.5 else 1.0
+	var third: FishingBar.Event = bar.step(0.0, true)
+	var out: Dictionary = bar.result()
+	if first != FishingBar.Event.HIT or second != FishingBar.Event.MISS or third != FishingBar.Event.FINISHED:
+		problems.append("Expected HIT, MISS, FINISHED, got %s, %s, %s." % [first, second, third])
+	if not bool(out["caught"]) or absf(float(out["quality"]) - 1.0 / 3.0) > 0.01:
+		problems.append("One perfect hit in three rounds should be caught at a third: %s" % [out])
+	var sweep := FishingBar.new(1, 0.5, _rng(8))
+	sweep.marker = 0.9
+	sweep.direction = 1.0
+	sweep.speed = 1.0
+	sweep.step(0.5, false)
+	if absf(sweep.marker - 0.6) > 0.001 or sweep.direction != -1.0:
+		problems.append("A bounce off the top should come back to 0.6 going down: %s, %s." % [sweep.marker, sweep.direction])
+	sweep.marker = 0.5
+	sweep.direction = 1.0
+	sweep.step(1.7, false)  # 0.5 + 1.7 = 2.2: off the top (to -0.2), off the bottom (to 0.2)
+	if absf(sweep.marker - 0.2) > 0.001 or sweep.direction != 1.0:
+		problems.append("A large delta should bounce twice and end at 0.2 going up: %s, %s." % [sweep.marker, sweep.direction])
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
 func test_legendary_and_milestone_xp_pay_once() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()

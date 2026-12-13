@@ -292,11 +292,12 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 			wanted.append("fish_grand_slam")
 	var out: Array[String] = []
 	for source: String in wanted:
+		if source == "" or DataManager.get_record(&"skills", StringName(source), "xp_sources").is_empty():
+			continue
 		var once: bool = source in MILESTONES or source in ["fish_log_complete", "fish_grand_slam"]
 		if once and not _claim(gs, player, source):
 			continue
-		if source != "" and not DataManager.get_record(&"skills", StringName(source), "xp_sources").is_empty():
-			out.append(source)
+		out.append(source)
 	return out
 
 
