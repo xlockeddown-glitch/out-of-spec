@@ -311,7 +311,7 @@ static func _claim(gs: Node, player: String, source: String) -> bool:
 
 
 # --- Bag, log, selling ------------------------------------------------------------
-# HOOKS: cooking (slice 330) reads fish_items/take_fish to turn a fish into a dish;
+# HOOKS: cooking (slice 330) reads hook_ids/hook_take to turn a fish into a dish;
 # trophies (slice 331) reads the log's bests and take_fish to mount a fish.
 
 static func legendary_ids() -> Array[String]:
