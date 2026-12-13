@@ -57,7 +57,7 @@ func build(root: Node3D) -> void:
 			"heater":
 				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.5, 0.6)), Vector3(0.0, 0.25, 0.0), TunnelLook.flat_mat(HEATER_COLOR)))
 				prop.add_child(TunnelLook.label("HEATER", Vector3(0.0, 1.1, 0.0), HEATER_COLOR))
-				clicks[id] = scene._click(at, "Heater: press %s to pick it up." % Controls.prompt(&"interact"), use.bind(id))
+				clicks[id] = scene._click(at, "Heater: press %s to pick it up." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 			"lamp":
 				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.8, 0.5)), Vector3(0.0, 0.4, 0.0), TunnelLook.flat_mat(LAMP_COLOR)))
 				prop.add_child(TunnelLook.label("LAMP", Vector3(0.0, 1.3, 0.0), LAMP_COLOR))
@@ -72,19 +72,19 @@ func build(root: Node3D) -> void:
 				var nose: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.3, 0.3, 0.3)), Vector3(0.0, 1.0, 0.0), TunnelLook.flat_mat(LAMP_COLOR))
 				prop.add_child(nose)
 				_noses[id] = nose
-				clicks[id] = scene._click(at, "Mirror: press %s to turn it." % Controls.prompt(&"interact"), use.bind(id))
+				clicks[id] = scene._click(at, "Mirror: press %s to turn it." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 			"receiver":
 				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.7, 0.7)), Vector3(0.0, 0.35, 0.0), TunnelLook.flat_mat(RECEIVER_COLOR)))
 				prop.add_child(TunnelLook.label("RECEIVER", Vector3(0.0, 1.2, 0.0), RECEIVER_COLOR))
 			"ladder":
 				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.9, 0.12, 0.9)), Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(LADDER_COLOR)))
 				prop.add_child(TunnelLook.label("LADDER (raised)", Vector3(0.0, 1.4, 0.0), LADDER_COLOR))
-				clicks[id] = scene._click(at, "Ladder: press %s to let it down." % Controls.prompt(&"interact"), use.bind(id))
+				clicks[id] = scene._click(at, "Ladder: press %s to let it down." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 				_build_planks(root, id, piece, LADDER_COLOR, 0.2)
 			"winch":
 				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.9, 0.7)), Vector3(0.0, 0.45, 0.0), TunnelLook.flat_mat(WINCH_COLOR)))
 				prop.add_child(TunnelLook.label("WINCH", Vector3(0.0, 1.5, 0.0), WINCH_COLOR))
-				clicks[id] = scene._click(at, "Winch: press %s to crank it." % Controls.prompt(&"interact"), use.bind(id))
+				clicks[id] = scene._click(at, "Winch: press %s to crank it." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 				_build_planks(root, id, piece, WINCH_COLOR, 0.08)
 	refresh()
 
