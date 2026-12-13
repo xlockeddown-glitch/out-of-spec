@@ -383,9 +383,15 @@ func test_the_dark_chamber_shortens_the_torch_and_the_ambient() -> String:
 		scene.track_cell()
 		if problem == "" and (scene._torch.omni_range != WalkAreaState.LIT_TORCH_M or scene._env.ambient_light_energy <= dim):
 			problem = "Out of the chamber the torch and the ambient must come back."
-	# The XP hook does nothing while the skill is not in the data (slice 319).
-	if problem == "" and not GameState.skill_ids().has("spelunking"):
+	# The XP hook pays through slice 319's skills: every id the crawl uses must exist.
+	for skill_id: String in ["spelunking", "navigation", "suit_ops", "bypass", "electrics", "scavenging", "archaeology"]:
+		if problem == "" and not GameState.skill_ids().has(skill_id):
+			problem = "Skill %s is missing from data/skills.json." % skill_id
+	if problem == "":
+		var xp_before: int = GameState.skill_xp("spelunking", GameState.local_player_id)
 		scene._skill_xp("spelunking", 1)
+		if GameState.skill_xp("spelunking", GameState.local_player_id) != xp_before + 1:
+			problem = "A level entered must give Spelunking one XP."
 	scene.free()
 	GameState.walk_areas = held_areas
 	return problem

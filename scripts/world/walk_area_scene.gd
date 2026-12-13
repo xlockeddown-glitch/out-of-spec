@@ -240,9 +240,9 @@ func _on_cache(cache_id: String) -> void:
 		_toast(str(problem))
 	else:
 		_toast(WalkPuzzles.reward_text(cache["reward"]))
-		_skill_xp("scavenging", 1)  # TODO(319): per cache.
+		_skill_xp("scavenging", 1)  # slice 319 skill: per cache.
 		if not (cache["reward"] as Dictionary).get("standards", []).is_empty() or not (cache["reward"] as Dictionary).get("decor", []).is_empty():
-			_skill_xp("archaeology", 1)  # TODO(319): a rare standard or decor found.
+			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
 
 
 func _on_hatch() -> void:
@@ -302,7 +302,7 @@ func _on_refill(refill_id: String) -> void:
 		_toast(problem)
 		return
 	_toast("Air refilled. %d refills left here." % state.refills_left())
-	_skill_xp("suit_ops", 1)  # TODO(319): a refill used.
+	_skill_xp("suit_ops", 1)  # slice 319 skill: a refill used.
 
 
 func _on_valve(valve_id: String) -> void:
@@ -321,7 +321,7 @@ func _on_valve(valve_id: String) -> void:
 		return
 	_toast("Steam door open." if state.solved.size() > was_open.size() else "Valve at %d." % int(state.valve_pos.get(valve_id, 0)))
 	if state.solved.size() > was_open.size():
-		_skill_xp("electrics", 1)  # TODO(319): a valve door solved.
+		_skill_xp("electrics", 1)  # slice 319 skill: a valve door solved.
 
 
 func _on_switch(switch_id: String) -> void:
@@ -341,7 +341,7 @@ func _on_switch(switch_id: String) -> void:
 	var solved: bool = state.solved.size() > was_open.size()
 	_toast("Both switches held. The door opens for good." if solved else "Switch held for %d s. Pull the other one." % int(WalkPuzzles.HOLD_S))
 	if solved:
-		_skill_xp("bypass", 1)  # TODO(319): a switch door solved.
+		_skill_xp("bypass", 1)  # slice 319 skill: a switch door solved.
 
 
 ## A step onto a plate cell (called as the walker moves): the host checks the order.
@@ -359,7 +359,7 @@ func _on_plate(plate_id: String) -> void:
 		_toast(str(problem))
 	elif state.solved.size() > was_open.size():
 		_toast("The plates lock. A door opens.")
-		_skill_xp("bypass", 1)  # TODO(319): a plate door solved.
+		_skill_xp("bypass", 1)  # slice 319 skill: a plate door solved.
 	else:
 		_toast("Click.")
 
@@ -377,9 +377,9 @@ func track_cell() -> void:
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
 		_toast(str(area.levels[level]["name"]))
-		_skill_xp("spelunking", 1)  # TODO(319): each level entered.
+		_skill_xp("spelunking", 1)  # slice 319 skill: each level entered.
 		if _levels_seen.size() > 1:
-			_skill_xp("navigation", 1)  # TODO(319): a new level by ladder.
+			_skill_xp("navigation", 1)  # slice 319 skill: a new level by ladder.
 	for plate: Dictionary in area.plates:
 		if plate["cell"] == cell:
 			_on_plate(str(plate["id"]))
@@ -422,9 +422,11 @@ func _refresh_valves() -> void:
 		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [int(state.valve_pos.get(valve_id, 0)), int(area.valve_in(valve_id)["states"]) - 1]
 
 
-## One small guarded XP call: does nothing until the skill exists (slice 319).
+## One small XP call through slice 319's hook; skips a skill id that is missing, so a rename never crashes.
 func _skill_xp(skill_id: String, points: int) -> void:
 	if not GameState.skill_ids().has(skill_id):
+		return
+	if CoopSession.is_guest():  # the host owns skills; a guest's XP for its own solves is a follow-up
 		return
 	GameState.give_skill_xp(skill_id, points, GameState.local_player_id)
 
