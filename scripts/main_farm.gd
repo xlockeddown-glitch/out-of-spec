@@ -840,7 +840,9 @@ func _update_build_preview() -> void:
 	var kind: String = _build_kind
 	var rot: int = _build_rot
 	var skip: Vector2i = Structures.NO_ORIGIN
-	if _build_carrying and GameState.structures.has(_build_carry):
+	if _build_carrying and not GameState.structures.has(_build_carry):
+		_build_carrying = false  # taken down (or moved) by someone else
+	if _build_carrying:
 		kind = str(GameState.structures[_build_carry].get("kind", kind))
 		skip = _build_carry
 	# The full rule check is not cheap: rerun it when the target changes, else

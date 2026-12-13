@@ -12151,6 +12151,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 			walkers.append(Vector2(pose[0], pose[2]))
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
+	if Structures.covers_cell(at, structures):
+		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
 	if problem != "":
 		return problem
@@ -12179,6 +12181,8 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 		return "Nothing can be built here."
 	var origin := Vector2i(cell.x, cell.z)
 	SaveGame.saving.emit()
+	if structures.size() >= Structures.MAX_STRUCTURES:
+		return "The farm can hold no more."
 	var why: String = _structure_problem(origin, kind, rot, player_id)
 	if why != "":
 		return why
@@ -12217,7 +12221,7 @@ func remove_structure(cell: Vector3i, player_id: String = "") -> String:
 
 
 ## Moves the structure covering `from_cell` onto `to_cell`. Refused as a whole:
-## a bad spot puts it back, spends nothing and pays no XP. A move that lands is free.
+## a bad spot puts it back, spends nothing and pays no XP. A move that lands is free and pays no XP.
 func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: String = "") -> String:
 	if from_cell.y != 0 or to_cell.y != 0:
 		return "Nothing can be built here."
@@ -12237,7 +12241,6 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 		return why
 	kept["rot"] = rot
 	structures[dest] = kept
-	_pay_building("move:%d,%d" % [dest.x, dest.y], player_id, "move_structure")
 	structures_changed.emit()
 	return ""
 

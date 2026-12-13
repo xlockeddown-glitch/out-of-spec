@@ -228,6 +228,36 @@ func test_remove_refunds_half_and_a_refused_move_stays() -> String:
 	return "\n".join(problems)
 
 
+func test_cap_stone_overlap_and_free_move() -> String:
+	var scan: String = _scan()
+	if scan != "":
+		return scan
+	var gs: Node = _make()
+	_level(gs, 90)
+	gs.stone = 80
+	gs.credits = 200
+	var open: Vector2i = _room_cell()
+	var other: Vector2i = _room[1]
+	var problems: PackedStringArray = []
+	if gs.place_structure(_at(open), "fence", 0) != "":
+		gs.free()
+		return "The fence did not place."
+	if gs.place_stone(_at(open), StonePieces.PAD) != Structures.TAKEN_DOWN or gs.stone_pieces.has(open):
+		problems.append("A stone must not go on a structure.")
+	var before: int = gs.skill_xp("building", ME)
+	if gs.move_structure(_at(open), _at(other), 0) != "" or gs.skill_xp("building", ME) != before:
+		problems.append("A move must land and pay no XP.")
+	var far: int = 5000
+	var rec: Dictionary = (gs.structures[other] as Dictionary).duplicate()
+	while gs.structures.size() < Structures.MAX_STRUCTURES:
+		far += 1
+		gs.structures[Vector2i(far, far)] = rec.duplicate()
+	if gs.place_structure(_at(open), "fence", 0) != "The farm can hold no more." or gs.structures.has(open):
+		problems.append("A full farm must refuse one more.")
+	gs.free()
+	return "\n".join(problems)
+
+
 func test_repair_upgrade_and_xp_once() -> String:
 	var scan: String = _scan()
 	if scan != "":
