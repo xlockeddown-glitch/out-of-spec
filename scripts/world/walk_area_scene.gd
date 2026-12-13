@@ -106,6 +106,8 @@ var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
 var _refresh_s: float = 0.0
+## Last day guest_time_shown already refreshed deposits for. Guests never get day_started.
+var _deposit_day: int = -1
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
 var _log_left: float = 0.0
@@ -138,10 +140,48 @@ func _ready() -> void:
 	_build_hud()
 	_readout.text = readout_text()
 	_toast(area.title)
+	_bind_deposits()
+	_refresh_deposits()
 
 
 func _exit_tree() -> void:
+	_unbind_deposits()
 	CoopWalkers.leave_area(GameState.local_player_id)
+
+
+func _bind_deposits() -> void:
+	if not GameState.workshop_changed.is_connected(_refresh_deposits):
+		GameState.workshop_changed.connect(_refresh_deposits)
+	if not GameClock.day_started.is_connected(_on_deposit_day):
+		GameClock.day_started.connect(_on_deposit_day)
+	if not GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
+		GameClock.guest_time_shown.connect(_on_guest_time_for_deposits)
+
+
+func _unbind_deposits() -> void:
+	if GameState.workshop_changed.is_connected(_refresh_deposits):
+		GameState.workshop_changed.disconnect(_refresh_deposits)
+	if GameClock.day_started.is_connected(_on_deposit_day):
+		GameClock.day_started.disconnect(_on_deposit_day)
+	if GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
+		GameClock.guest_time_shown.disconnect(_on_guest_time_for_deposits)
+
+
+func _on_deposit_day(_day: int) -> void:
+	_refresh_deposits()
+
+
+func _on_guest_time_for_deposits() -> void:
+	var day := GameClock.get_day_index()
+	if day == _deposit_day:
+		return
+	_deposit_day = day
+	_refresh_deposits()
+
+
+func _refresh_deposits() -> void:
+	if is_inside_tree():
+		refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -237,7 +277,7 @@ func readout_text() -> String:
 ## Re-reads the saved lever and cache state (it can change through the host) and shows it.
 # TODO(slice 324 review, 5) [PLACEHOLDER]: a guest gets GameState.walk_areas and walk_collectibles only on join,
 # so a guest upstairs does not see the host throw the lab breaker (no signal carries them; showing them
-# needs a network message and a PROTOCOL bump to 120, with the pins in tests/test_farm_sync.gd).
+# needs a network message and a PROTOCOL bump to 121, with the pins in tests/test_farm_sync.gd).
 func refresh() -> void:
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:

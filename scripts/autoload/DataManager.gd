@@ -249,6 +249,12 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 			push_warning("DataManager[%s] '%s' missing %s; skipped." % [label, id, missing])
 			continue
 
+		if label == "recipes/recipes":
+			var input_problem: String = FabRules.inputs_problem(record.get("inputs"))
+			if input_problem != "":
+				push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, input_problem])
+				continue
+
 		if label == "zones/zones":
 			freeze(record.get("density"))
 		record.make_read_only()

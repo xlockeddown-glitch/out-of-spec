@@ -573,6 +573,9 @@ const COLLECTIBLES_MAX: int = 1000
 
 ## A saved count: a whole number from 0 to COUNT_MAX (JSON gives whole floats).
 static func is_count(value: Variant) -> bool:
+	# A bool is an int in GDScript, and it is not a count.
+	if typeof(value) == TYPE_BOOL:
+		return false
 	if value is int:
 		return value >= 0 and value <= COUNT_MAX
 	if value is float:
@@ -603,8 +606,10 @@ static func saved_problem(raw: Variant) -> String:
 		var taken: Variant = entry.get("node_taken_days", {})
 		if not taken is Dictionary:
 			return "Mining deposit days must be a dictionary."
+		var mined_area: WalkArea = WalkArea.get_area(str(key)) if key is String else null
 		for node_id: Variant in taken:
-			if not node_id is String or not is_count(taken[node_id]):
+			var day: Variant = taken[node_id]
+			if typeof(day) == TYPE_BOOL or not node_id is String or mined_area == null or mined_area.node_in(node_id).is_empty() or not is_count(day):
 				return "Invalid mining deposit day."
 		var steps: Variant = entry.get("progress", {})
 		if not steps is Dictionary:

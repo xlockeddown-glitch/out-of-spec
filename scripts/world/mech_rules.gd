@@ -3,6 +3,8 @@ extends RefCounted
 ## Shared equipment condition and wear rates are [PLACEHOLDER].
 const FULL: float = 100.0
 const WARN_AT: float = 30.0
+## Repair is refused at this condition and above. Below it, the bench will still take the job.
+const GOOD_AT: float = 95.0
 const ROVER_WEAR_PER_M: float = 0.001
 const DIG_WEAR: float = 0.2
 const SUIT_WEAR_PER_NODE: float = 1.0
@@ -22,7 +24,15 @@ static func wear(farm: Node, target: String, amount: float) -> void:
 		var upgrade: Dictionary = DataManager.get_record(&"upgrades", id, "upgrades")
 		if upgrade.get("target") == target:
 			factor *= float(upgrade.wear_factor)
-	farm.gear_condition[target] = maxf(0.0, condition(farm, target) - amount * factor)
+	var before: float = condition(farm, target)
+	var after: float = maxf(0.0, before - amount * factor)
+	if is_equal_approx(after, before):
+		return
+	farm.gear_condition[target] = after
+	# A guest's bench listens for this. Driving wears every tick, so only a whole
+	# percent, or a crossing of the service warning, is worth sending.
+	if floori(before) != floori(after) or (before >= WARN_AT) != (after >= WARN_AT):
+		farm.workshop_changed.emit()
 
 
 ## Pick the most advanced service for this category the player has unlocked.
@@ -45,8 +55,8 @@ static func problem(farm: Node, job: Dictionary, player_id: String, repair: bool
 		return "No service available at your Mechanics level." if repair else "Unknown upgrade."
 	if farm.skill_level("mechanics", player_id) < int(job.min_level):
 		return "Requires Mechanics %d." % int(job.min_level)
-	if repair and condition(farm, job.target) >= FULL:
-		return "Already at full condition."
+	if repair and condition(farm, job.target) >= GOOD_AT:
+		return "Already in good shape."
 	if not repair and farm.upgrades_done.has(job.id):
 		return "Already installed."
 	if farm.credits < credit_cost(farm, job, player_id, repair):
@@ -74,13 +84,26 @@ static func apply(farm: Node, job: Dictionary, player_id: String, repair: bool) 
 
 
 static func saved_problem(data: Dictionary) -> String:
-	var conditions: Dictionary = data.get("gear_condition", {})
+	var conditions: Variant = data.get("gear_condition", {})
+	if not conditions is Dictionary:
+		return "Invalid equipment condition."
 	for target: Variant in conditions:
 		var value: Variant = conditions[target]
-		if not DEFAULT_CONDITION.has(target) or not (value is int or value is float) or value < 0 or value > FULL:
+		if not target is String or not DEFAULT_CONDITION.has(target) or not _condition_number(value):
 			return "Invalid equipment condition."
-	var installed: Dictionary = data.get("upgrades_done", {})
+	var installed: Variant = data.get("upgrades_done", {})
+	if not installed is Dictionary:
+		return "Invalid workshop upgrade."
 	for id: Variant in installed:
-		if not id is String or not DataManager.has_record(&"upgrades", id, "upgrades") or not installed[id] is bool or not installed[id]:
+		var flag: Variant = installed[id]
+		if not id is String or not DataManager.has_record(&"upgrades", id, "upgrades") or typeof(flag) != TYPE_BOOL or not flag:
 			return "Invalid workshop upgrade."
 	return ""
+
+
+## A saved condition: a real number from 0 to 100. A bool is not a number here.
+static func _condition_number(value: Variant) -> bool:
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return false
+	var number: float = float(value)
+	return is_finite(number) and number >= 0.0 and number <= FULL
