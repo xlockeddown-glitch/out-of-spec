@@ -57,11 +57,13 @@ static func target(area: WalkArea, action: StringName, object_id: String) -> Dic
 			return area.plate_in(object_id)
 		&"pull_walk_switch":
 			return area.switch_in(object_id)
+		&"use_walk_piece":
+			return area.piece_in(object_id)
 	return {}
 
 
 ## Which actions work on an object in an area, for the host's "in the area and close" check.
-const AREA_ACTIONS: Array[StringName] = [&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch"]
+const AREA_ACTIONS: Array[StringName] = [&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece"]
 
 
 # --- Decor ------------------------------------------------------------------------

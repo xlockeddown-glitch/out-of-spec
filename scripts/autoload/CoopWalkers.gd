@@ -480,6 +480,8 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	if not _is_guest() and not is_in_area(player_id, area_id):
+		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_area[player_id] = { "area": area_id, "pose": pose }
 
@@ -534,7 +536,14 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
-		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M and not area.is_ladder_jump(last, at):
+		var falling := false
+		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
+			var cell := area.world_to_cell(last)
+			for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if area.char_at(cell + offset) == WalkArea.LEDGE:
+					falling = true
+					break
+		if not falling and not area.is_ladder_jump(last, at) and last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
 		if absf(float(pose[4])) > STOPPED_MPS:
@@ -567,6 +576,8 @@ func _area_entries() -> Dictionary:
 	return {
 		MineCrawl.ID: [MineDepth.ZONE, MineCrawl.near_hub_hatch],
 		OlympusCrawl.ID: [OlympusDepth.ZONE, OlympusCrawl.near_hub_hatch],
+		LavaCrawl.ID: [LavaHub.ZONE, LavaCrawl.near_hub_hatch],
+		AquiferCrawl.ID: [AquiferDepth.ZONE, AquiferCrawl.near_hub_hatch],
 		VentMaze.ID: [MineDepth.ZONE, VentMaze.near_hub_hatch],
 		IceCrawl.ID: [IceDepth.ZONE, IceCrawl.near_hub_hatch],
 		VallesCrawl.ID: [VallesDepth.ZONE, VallesCrawl.near_hub_hatch],

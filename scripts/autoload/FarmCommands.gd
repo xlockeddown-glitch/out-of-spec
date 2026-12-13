@@ -6,7 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
-	&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch",
+	&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
@@ -125,10 +125,16 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
 		var target := WalkPuzzles.target(area, action, arguments[1])
+		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():
 			return "There is no such object here."
 		var pose: Array = _walkers().in_area[player_id].pose
-		if _walkers().spot(pose).distance_to(area.cell_to_world(target.cell)) > WalkAreaScene.REACH_M:
+		var cell: Vector2i = walk.piece_cell(target) if action == &"use_walk_piece" else target.cell
+		if not walk.reachable(area.spawn_cell).has(area.world_to_cell(_walkers().spot(pose))):
+			return "The path is blocked."
+		if action == &"loot_walk_cache" and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
+			return "The path is blocked."
+		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M:
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = CoopWalkers.REFUSAL

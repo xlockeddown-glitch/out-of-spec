@@ -18,11 +18,14 @@ const REFILL_USES: int = 3
 var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
+## Slice 321: a puzzle step count per piece or door, and who has been here.
+var progress: Dictionary = {}
+var visitors: Array[String] = []
 ## Slice 323, saved under optional keys: valve positions and the doors a puzzle opened for good.
 var valve_pos: Dictionary = {}
-## Slice 322, saved too: the puzzle pieces done for good (a lowered ladder, a thawed door's id, a
-## beam that hit its receiver), and a counter for the ones turned in steps (a mirror's turn, a
-## winch's cranks) [PLACEHOLDER].
+## Slices 321 and 322, saved too: the puzzle pieces and doors done for good (a lowered ladder, a thawed
+## door's id, a beam that hit its receiver, a door a breaker or keypad opened), and a counter for the
+## ones turned in steps (a mirror's turn, a winch's cranks) [PLACEHOLDER].
 var solved: Array[String] = []
 var counters: Dictionary = {}
 ## This visit's clocks.
@@ -47,6 +50,9 @@ const MAX_BEAM_STEPS: int = 80
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
+	for step: Variant in saved.get("progress", {}):
+		progress[step] = int(saved.progress[step])  # a JSON round trip gives whole floats
+	visitors.assign(saved.get("visitors", []))
 	for lever_id: Variant in saved.get("levers", []):
 		levers.append(str(lever_id))
 	for cache_id: Variant in saved.get("looted", []):
@@ -61,11 +67,10 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 		counters[str(key)] = int(saved_counters[key])
 
 
-## The new keys are written only when used, so an old area saves as it always did.
+## Saved for good: levers, looted, solved, progress and visitors; "valves" only when used, so an old area saves as it always did.
 func to_dict() -> Dictionary:
-	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate() }
-	if not solved.is_empty():
-		out["solved"] = solved.duplicate()
+	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate(),
+		"solved": solved.duplicate(), "progress": progress.duplicate(), "visitors": visitors.duplicate() }
 	if not valve_pos.is_empty():
 		out["valves"] = valve_pos.duplicate()
 	if not counters.is_empty():
@@ -90,6 +95,8 @@ func pull_lever(lever_id: String) -> String:
 
 
 func door_open(door_id: String) -> bool:
+	if door_id in solved:
+		return true
 	for lever_id: String in levers:
 		if str(area.lever_in(lever_id).get("door", "")) == door_id:
 			return true
@@ -104,12 +111,56 @@ func door_open(door_id: String) -> bool:
 ## The cell a walker may stand in: not a wall, not a closed door, and where falls are on, not a
 ## ledge nothing has been lowered or run across (reachability never goes over a drop).
 func passable(cell: Vector2i) -> bool:
-	if area.char_at(cell) == WalkArea.WALL:
+	if area.char_at(cell) == "F" and not door_open(area.flood_gate):
+		return false
+	if area.char_at(cell) == WalkArea.WALL or is_fall(cell):
 		return false
 	if is_fall(cell):
 		return false
 	var door_id: String = area.door_at(cell)
 	return door_id == "" or door_open(door_id)
+
+
+## The block advances one cell per push on its straight captive track.
+func piece_cell(piece: Dictionary) -> Vector2i:
+	var cell: Vector2i = piece.cell
+	if piece.kind == "block":
+		var offset: Vector2i = piece.pad - cell
+		return cell + offset.sign() * clampi(int(progress.get(piece.id, 0)), 0, maxi(absi(offset.x), absi(offset.y)))
+	return cell
+
+
+## Slice 321's mechanisms (breaker socket, sliding block, valve order, keypad; a pickup or note has no
+## controls). `use_piece` hands every piece kind slice 322 does not know to this. "" or why not.
+func _use_mechanism(piece: Dictionary, value: String) -> String:
+	var piece_id: String = piece.id
+	if not reachable(area.spawn_cell).has(piece_cell(piece)):
+		return "You cannot reach that mechanism."
+	var door: String = piece.get("door", "")
+	if door_open(door):
+		return "Already open."
+	match piece.kind:
+		"socket":
+			if not is_looted(piece.requires):
+				return "Find the spare breaker first."
+		"block":
+			progress[piece_id] = int(progress.get(piece_id, 0)) + 1
+			if piece_cell(piece) != piece.pad:
+				return ""
+		"valve":
+			if int(progress.get(door, 0)) != piece.order:
+				progress.erase(door)
+				return "Pressure lost. Start again at the inlet."
+			progress[door] = int(piece.order) + 1
+			if not piece.get("last", false):
+				return ""
+		"keypad":
+			if value != piece.code:
+				return "Incorrect code."
+		_:
+			return "That mechanism has no controls."
+	solved.append(door)
+	return ""
 
 
 ## True when a solved piece (a lowered ladder, a run-out bridge) covers the ledge `cell`.
@@ -123,11 +174,13 @@ func covered(cell: Vector2i) -> bool:
 # --- Puzzle pieces (slice 322): pure logic, the host applies it. -----------------
 
 ## Works the piece `piece_id` once (a mirror turns a quarter, a ladder comes down, a winch is cranked
-## a turn). "" or why not.
-func use_piece(piece_id: String) -> String:
+## a turn). `value` is a keypad's typed code (slice 321). "" or why not.
+func use_piece(piece_id: String, value: String = "") -> String:
 	var piece: Dictionary = area.piece_in(piece_id)
 	if piece.is_empty():
 		return "There is nothing like that here."
+	if not str(piece["kind"]) in ["heater", "mirror", "ladder", "winch"]:
+		return _use_mechanism(piece, value)
 	match str(piece["kind"]):
 		"heater":
 			carrying = true
@@ -360,6 +413,21 @@ func rest() -> void:
 	cold_used_s = 0.0
 
 
+const COUNT_MAX: int = 1000000
+const AREAS_MAX: int = 200
+const PROGRESS_MAX: int = 64
+const COLLECTIBLES_MAX: int = 1000
+
+
+## A saved count: a whole number from 0 to COUNT_MAX (JSON gives whole floats).
+static func is_count(value: Variant) -> bool:
+	if value is int:
+		return value >= 0 and value <= COUNT_MAX
+	if value is float:
+		return is_finite(value) and value >= 0.0 and value <= COUNT_MAX and value == floorf(value)
+	return false
+
+
 ## The visit-only parts, handed to a fresh read of the saved state.
 func copy_visit_to(other: WalkAreaState) -> void:
 	other.clock_s = clock_s
@@ -374,24 +442,28 @@ func copy_visit_to(other: WalkAreaState) -> void:
 static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'walk_areas' is not a dictionary."
+	if (raw as Dictionary).size() > AREAS_MAX:
+		return "'walk_areas' holds too many areas."
 	for key: Variant in (raw as Dictionary):
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
 			return "'walk_areas' holds a bad entry."
-		for list_key: String in ["levers", "looted"]:
+		var steps: Variant = entry.get("progress", {})
+		if not steps is Dictionary:
+			return "Walk puzzle progress must be a dictionary."
+		if (steps as Dictionary).size() > PROGRESS_MAX:
+			return "Walk puzzle progress is too long."
+		for step: Variant in steps:
+			if not step is String or not is_count(steps[step]):
+				return "Invalid walk puzzle progress."
+		for list_key: String in ["levers", "looted", "solved", "visitors"]:
 			var list: Variant = (entry as Dictionary).get(list_key, [])
 			if not list is Array:
 				return "'walk_areas' %s is not a list." % list_key
 			for item: Variant in list:
 				if not item is String:
 					return "'walk_areas' %s holds a non-text id." % list_key
-		# Slice 323's optional keys: a list of solved door ids, and valve id -> position.
-		var solved_list: Variant = (entry as Dictionary).get("solved", [])
-		if not solved_list is Array:
-			return "'walk_areas' solved is not a list."
-		for item: Variant in solved_list:
-			if not item is String:
-				return "'walk_areas' solved holds a non-text id."
+		# Slice 323's optional key: valve id -> position ("solved" is checked in the list loop above).
 		var valve_map: Variant = (entry as Dictionary).get("valves", {})
 		if not valve_map is Dictionary:
 			return "'walk_areas' valves is not a dictionary."
