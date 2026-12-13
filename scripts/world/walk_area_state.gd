@@ -12,9 +12,15 @@ const COLD_LIMIT_S: float = 300.0
 const DARK_TORCH_M: float = 5.0
 const LIT_TORCH_M: float = 12.0
 
+## Air refills a visit allows at the stations [PLACEHOLDER] (slice 323).
+const REFILL_USES: int = 3
+
 var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
+## Slice 323, saved under optional keys: valve positions and the doors a puzzle opened for good.
+var valve_pos: Dictionary = {}
+var solved: Array[String] = []
 ## Slice 324 (each optional in a save; missing means none): breakers thrown, keypads
 ## opened, presses on each jammed bulkhead, logs read, and the read-them-all reward given.
 var breakers: Array[String] = []
@@ -27,6 +33,8 @@ var linked: Dictionary = {}
 ## This visit's clocks.
 var air_used_s: float = 0.0
 var cold_used_s: float = 0.0
+## This visit's refills taken (not saved).
+var refills_used: int = 0
 
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
@@ -46,12 +54,20 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 		for bulkhead_id: Variant in raw_pry:
 			pry[str(bulkhead_id)] = int(raw_pry[bulkhead_id])
 	logs_rewarded = bool(saved.get("logs_rewarded", false))
+	for door_id: Variant in saved.get("solved", []):
+		solved.append(str(door_id))
+	var saved_valves: Dictionary = saved.get("valves", {})
+	for valve_id: Variant in saved_valves:
+		valve_pos[str(valve_id)] = int(saved_valves[valve_id])
 
 
-## The saved form. The slice 324 keys are written only when they hold something, so an
-## area without puzzles saves exactly as before.
+## The saved form. The new keys are written only when used, so an old area saves as it always did.
 func to_dict() -> Dictionary:
 	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate() }
+	if not solved.is_empty():
+		out["solved"] = solved.duplicate()
+	if not valve_pos.is_empty():
+		out["valves"] = valve_pos.duplicate()
 	if not breakers.is_empty():
 		out["breakers"] = breakers.duplicate()
 	if not keypads.is_empty():
@@ -79,6 +95,8 @@ func door_open(door_id: String) -> bool:
 	for lever_id: String in levers:
 		if str(area.lever_in(lever_id).get("door", "")) == door_id:
 			return true
+	if door_id in solved or WalkPuzzles.valves_match(self, door_id):
+		return true
 	for keypad_id: String in keypads:
 		if str(area.keypad_in(keypad_id).get("door", "")) == door_id:
 			return true
@@ -228,6 +246,12 @@ func reachable(from: Vector2i) -> Dictionary:
 			if not seen.has(next) and passable(next):
 				seen[next] = true
 				todo.append(next)
+		# A ladder is a link between its two cells (slice 323).
+		for ladder: Dictionary in area.ladders:
+			var to_cell: Vector2i = ladder["to_cell"]
+			if ladder["cell"] == at and not seen.has(to_cell) and passable(to_cell):
+				seen[to_cell] = true
+				todo.append(to_cell)
 	return seen
 
 
@@ -243,8 +267,13 @@ func tick_cold(delta: float) -> void:
 		cold_used_s += delta
 
 
+## Seconds of air this area's visit holds: its own limit, or the default.
+func air_limit_s() -> float:
+	return area.air_limit_s if area.air_limit_s > 0.0 else AIR_LIMIT_S
+
+
 func air_out() -> bool:
-	return area.has_hazard("air") and air_used_s >= AIR_LIMIT_S
+	return area.has_hazard("air") and air_used_s >= air_limit_s()
 
 
 func cold_out() -> bool:
@@ -253,7 +282,7 @@ func cold_out() -> bool:
 
 ## Seconds left, or -1 when the hazard is off.
 func air_left_s() -> float:
-	return maxf(0.0, AIR_LIMIT_S - air_used_s) if area.has_hazard("air") else -1.0
+	return maxf(0.0, air_limit_s() - air_used_s) if area.has_hazard("air") else -1.0
 
 
 func cold_left_s() -> float:
@@ -266,6 +295,24 @@ func light_reach_m(cell: Variant = null) -> float:
 	if cell is Vector2i:
 		return LIT_TORCH_M if lit_at(cell) else DARK_TORCH_M
 	return DARK_TORCH_M if area.has_hazard("dark") else LIT_TORCH_M
+
+
+## The torch's reach standing in `cell`: short only inside the area's dark section.
+func light_reach_at(cell: Vector2i) -> float:
+	return DARK_TORCH_M if area.is_dark_cell(cell) else LIT_TORCH_M
+
+
+## A refill station's air, at most REFILL_USES a visit. "" or why not.
+func use_refill() -> String:
+	if refills_used >= REFILL_USES:
+		return "Empty"
+	refills_used += 1
+	air_used_s = 0.0
+	return ""
+
+
+func refills_left() -> int:
+	return maxi(0, REFILL_USES - refills_used)
 
 
 ## True when stepping to `cell` is a fall (a ledge, in an area with falls).
@@ -302,6 +349,20 @@ static func saved_problem(raw: Variant) -> String:
 				return "'walk_areas' pry holds a bad count."
 		if not (entry as Dictionary).get("logs_rewarded", false) is bool:
 			return "'walk_areas' logs_rewarded is not true or false."
+		# Slice 323's optional keys: a list of solved door ids, and valve id -> position.
+		var solved_list: Variant = (entry as Dictionary).get("solved", [])
+		if not solved_list is Array:
+			return "'walk_areas' solved is not a list."
+		for item: Variant in solved_list:
+			if not item is String:
+				return "'walk_areas' solved holds a non-text id."
+		var valve_map: Variant = (entry as Dictionary).get("valves", {})
+		if not valve_map is Dictionary:
+			return "'walk_areas' valves is not a dictionary."
+		for valve_id: Variant in (valve_map as Dictionary):
+			var position: Variant = (valve_map as Dictionary)[valve_id]
+			if not valve_id is String or not (position is int or (position is float and position == floorf(position))):
+				return "'walk_areas' valves holds a bad position."
 	return ""
 
 
