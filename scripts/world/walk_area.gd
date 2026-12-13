@@ -38,6 +38,8 @@ var air_refills: Array[Vector2i] = []
 var blast: Dictionary = {}
 ## Data only for now (slice 327 reads it): pets may follow here. Areas that need a suit never allow them.
 var pets_allowed: bool = true
+## Slice 331 can mark an area with a bed where companions can be swapped.
+var pet_bed: bool = false
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
 var caches: Array[Dictionary] = []
 ## Optional hand-mining deposits.
@@ -46,6 +48,8 @@ var nodes: Array[Dictionary] = []
 var levers: Array[Dictionary] = []
 ## [{ "id": String, "cell": Vector2i }]; a closed door is a wall.
 var doors: Array[Dictionary] = []
+## Slice 326: pools to fish at, [{ "id": spot id (data/fish.json), "cell": Vector2i }].
+var fishing_spots: Array[Dictionary] = []
 ## Free-form extra props for a later slice's scene: [{ "kind": String, "cell": Vector2i }].
 var pieces: Array[Dictionary] = []
 ## Slice 324: scenery props with no behaviour, [{ "kind": String, "cell": Vector2i }].
@@ -152,6 +156,10 @@ static func _build() -> void:
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
+	for area_id: String in Fishing.AREA_SPOT_CELLS:
+		var found: Array = Fishing.AREA_SPOT_CELLS[area_id]
+		if _registry.has(area_id):
+			(_registry[area_id] as WalkArea).fishing_spots.append({ "id": found[0], "cell": found[1] })
 	# A typo in a definition (a cross-floor breaker ref, a stair) is loud, not a silent dead end.
 	for area_id: String in _registry:
 		var why: String = (_registry[area_id] as WalkArea).problem()

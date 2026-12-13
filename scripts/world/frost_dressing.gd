@@ -62,6 +62,17 @@ static func feature_footprints(world_seed: int = GameState.world_seed) -> Dictio
 	return _layout(world_seed).feet
 
 
+## Slice 326: the frozen pool (a feature of Kind.POOL) within `reach` m of the edge, or {}.
+static func pool_near(at: Vector2, reach: float, world_seed: int = GameState.world_seed) -> Dictionary:
+	for feature: Dictionary in _layout(world_seed).features:
+		if feature["kind"] != Kind.POOL:
+			continue
+		var shape: Vector4 = feature["shape"]
+		if Vector2(shape.x, shape.y).distance_to(at) <= shape.z + reach:
+			return feature
+	return {}
+
+
 static func reset() -> void:
 	_layouts.clear()
 	# Scatter's frost reservation is built from these layouts.

@@ -45,6 +45,7 @@ signal camps_changed  # a camp was opened for the farm, or its supplies were bou
 ## A lift was repaired, or the deepest depth reached in a zone grew.
 signal lifts_changed
 signal lab_sitter_changed
+signal pets_changed
 ## The farm was given the shuttle license.
 signal shuttle_license_changed
 signal shuttle_trips_changed
@@ -339,6 +340,8 @@ var phobos_finds_taken: Dictionary = {}
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
 ## Slice 324 adds optional keys per area (WalkAreaState): "breakers", "keypads", "pry", "logs", "logs_rewarded".
 var walk_areas: Dictionary = {}
+## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
+var player_pets: Dictionary = {}
 ## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
@@ -838,6 +841,53 @@ var seed_crop_id: String = ""
 var planting_offset_steps: int = 0
 ## Player id -> { skill id: XP }, for the skills each player has of their own.
 var player_skill_xp: Dictionary = {}
+## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
+## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
+## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
+var fish_log: Dictionary = {}
+var fish_bags: Dictionary = {}
+## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
+## the once-only XP sources each player was paid { player: { source: true } }. Saved.
+var fish_next_id: int = 0
+var fish_paid: Dictionary = {}
+## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
+## (t = when, in msec), and when each player last had one.
+var _fish_bites: Dictionary = {}
+var _fish_last_bite: Dictionary = {}
+
+
+## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
+## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
+## answer, then plays the minigame and calls fish_reel with how well it went.
+func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
+	var player: String = _player(player_id)
+	var now: int = Time.get_ticks_msec()
+	if _fish_bites.has(player):
+		# A bite is already waiting: the old one gets away, and nothing is rolled.
+		_fish_bites.erase(player)
+		return { "ok": false, "escaped": true, "reason": "The last fish got away." }
+	if not Fishing.at_spot(self, player, spot_id):
+		return { "ok": false, "reason": "You are not at that water." }
+	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
+		return { "ok": false, "retry": true, "reason": "The line is still settling." }
+	var bite: Dictionary = Fishing.bite(self, player, spot_id)
+	if bool(bite.get("ok", false)):
+		bite["t"] = now
+		_fish_bites[player] = bite
+		_fish_last_bite[player] = now
+	return Fishing.public_bite(bite)
+
+
+## Host: ends the bite from fish_bite. `quality_pm` (0 to 1000) is the minigame
+## result in thousandths, 0 when the fish got away. Returns the catch (with the player's
+## log entry and the bag of that species, for a guest to keep) or { ok: false }.
+func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
+	var player: String = _player(player_id)
+	var bite: Dictionary = _fish_bites.get(player, {})
+	_fish_bites.erase(player)
+	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		return { "ok": false, "reason": "It got away." }
+	return Fishing.reel(self, player, bite, quality_pm)
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -1132,11 +1182,11 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "hydro_trays", "trade_day", "trade_log", "prospect_log"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"walk_heaters",
+	"walk_heaters", "_fish_bites", "_fish_last_bite",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -1431,6 +1481,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for item: Variant in collectibles:
 		if not item is String or not WalkAreaState.is_count(collectibles[item]):
 			return "Invalid walk collectible."
+	if data.has("player_pets"):
+		var pet_problem := Pets.saved_problem(data["player_pets"])
+		if pet_problem != "":
+			return pet_problem
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
@@ -1547,6 +1601,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 			var share: Variant = floors[owner_id][skill]
 			if not skill is String or not share is float or share < 0.0 or share > 1.0:
 				return "'skill_effect_floor' has a share that is not from 0 to 1."
+	var fishing_problem: String = Fishing.saved_problem(data)
+	if fishing_problem != "":
+		return fishing_problem
 	var talks: Dictionary = data.get("_talked_on", {})
 	for player: Variant in talks:
 		if not player is String or not QuestEngine._text_to_counts(talks[player]):
@@ -1756,6 +1813,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	player_places.clear()
+	_fish_bites.clear()
+	_fish_last_bite.clear()
 	_in_transit.clear()
 	_prune_cold()
 	_cold_kept.clear()
@@ -1838,6 +1897,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	lifts_changed.emit()
 	lava_changed.emit()
 	lab_sitter_changed.emit()
+	pets_changed.emit()
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
 	return ""
@@ -2889,7 +2949,7 @@ func best_skill_factor(effect_id: String) -> float:
 ## a floor, a count or a guest's place here.
 func _known_players() -> Array[String]:
 	var out: Array[String] = [local_player_id]
-	for id: Variant in player_skill_xp.keys() + guest_ids.values() + action_counts.keys() + skill_effect_floor.keys() + field_calibrations.keys():
+	for id: Variant in player_skill_xp.keys() + guest_ids.values() + action_counts.keys() + skill_effect_floor.keys() + field_calibrations.keys() + player_pets.keys():
 		if id is String and id != "" and not id in out:
 			out.append(id)
 	return out
@@ -3238,6 +3298,11 @@ func _forget_a_guest(players: Array[String]) -> void:
 		if not player_id in players:
 			guest_ids.erase(hashed)
 			player_skill_xp.erase(player_id)
+			fish_log.erase(player_id)
+			fish_bags.erase(player_id)
+			fish_paid.erase(player_id)
+			_fish_bites.erase(player_id)
+			_fish_last_bite.erase(player_id)
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
@@ -3250,6 +3315,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			xp_certificates_spent.erase(player_id)
 			one_use_held.erase(player_id)
 			player_loadouts.erase(player_id)
+			# A leaving guest's pets are dropped from this copy; the owner's own farm keeps them.
+			player_pets.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			for rid: String in rover_owners.keys():
@@ -5167,6 +5234,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		var trip: Dictionary = { "moon": moon, "ends_at": ends_at }
 		if expedition:
 			trip["expedition"] = true
+		# This trip also puts the companion away until the passenger comes home.
 		shuttle_trips[flyer] = trip
 		if flyer != MANAGER_ID:
 			var counts: Dictionary = action_counts.get_or_add(flyer, {}) as Dictionary
@@ -9559,6 +9627,10 @@ func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") 
 
 
 func visit_walk_area(area_id: String, player_id: String) -> void:
+	var area := WalkArea.get_area(area_id)
+	var companion := active_pet(player_id)
+	if not FarmCommands.guest and area != null and companion != "" and pet_out_allowed(area, player_id):
+		_award_pet_daily("outing", companion, player_id)
 	var state := walk_area_state(area_id)
 	if FarmCommands.guest or state == null or state.area.pieces.is_empty() or player_id in state.visitors:
 		return
@@ -9748,10 +9820,11 @@ func display_dish(dish_id: String, player_id: String = "") -> bool:
 	return true
 
 
-## TODO(327): rare-find hook. A rare pet (taming, slice 327) is granted here for a find like "pet_rare". Does nothing yet.
-## Slice 328B: it pays prospecting xp for the find (key = the find, daily).
 func _rare_find_hook(find: String, player_id: String = "") -> void:
+	## Slice 328B: it pays prospecting xp for the find (key = the find, daily).
 	_prospect_xp(player_id, "rare_find", find)
+	if find == "pet_rare" and grant_pet("crystal_weaver", "rare", player_id):
+		post_phone("FOUND: A Crystal Weaver came home with you.") # [PLACEHOLDER]
 
 
 ## A standard found on the ground, free: what buy_standard does, with no price. One already
@@ -13176,7 +13249,6 @@ static func animal_find_roll(seed_value: int, group_id: String, day: int, denom:
 ## Takes 1 leftover from the shared feed bin and marks `group_id` fed today.
 ## Returns "" on success, or a short refusal reason.
 func feed_animals(group_id: String, player_id: String = "") -> String:
-	var _actor: String = _player(player_id)
 	if not animal_group_exists(group_id):
 		return "Unknown animal group."
 	var st: Dictionary = _ensure_animal_state(group_id)
@@ -13197,6 +13269,9 @@ func feed_animals(group_id: String, player_id: String = "") -> String:
 	else:
 		feed_bin[chosen] = remaining
 	st["fed_today"] = true
+	var companion := Pets.for_animal(group_id)
+	if companion != "":
+		_award_xp(Pets.source("feed", companion), player_id)
 	animals_changed.emit()
 	return ""
 
@@ -14155,3 +14230,159 @@ func larder_export(player_id: String = "") -> String:
 	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
 		quests_changed.emit()
 	return ""
+
+
+# --- Pets --------------------------------------------------------------------
+
+func _pet_record(player_id: String) -> Dictionary:
+	return player_pets.get_or_add(player_id, { "owned": {}, "active": "", "help": false, "days": {} })
+
+
+func owned_pets(player_id: String = "") -> Dictionary:
+	return player_pets.get(_player(player_id), {}).get("owned", {}).duplicate()
+
+
+func active_pet(player_id: String = "") -> String:
+	return player_pets.get(_player(player_id), {}).get("active", "")
+
+
+func pet_help_enabled(player_id: String = "") -> bool:
+	return player_pets.get(_player(player_id), {}).get("help", false)
+
+
+func pet_out_allowed(area: WalkArea = null, player_id: String = "") -> bool:
+	return Pets.allows_out(area, shuttle_trips.has(_player(player_id)))
+
+
+func pet_home_allowed(player_id: String = "") -> bool:
+	var id := _player(player_id)
+	if not pet_out_allowed(null, id):
+		return false
+	var where: Dictionary = _walkers().in_area.get(id, {})
+	if not where.is_empty():
+		var area := WalkArea.get_area(where["area"])
+		return area != null and area.pet_bed and area.allows_pets()
+	return place_of(id) in [ZonePresence.FARM, ZonePresence.DOME]
+
+
+func grant_pet(species: String, source: String, player_id: String = "") -> bool:
+	if FarmCommands.guest or Pets.species(species).is_empty() or source.is_empty():
+		return false
+	# A quest or rare grant must have its XP source; do not grant half a reward.
+	if source in ["quest", "rare"] and not Pets.source_exists(source, species):
+		return false
+	var id := _player(player_id)
+	var owned: Dictionary = _pet_record(id)["owned"]
+	if owned.has(species):
+		return false
+	owned[species] = source
+	if source in ["quest", "rare"] and Pets.source_exists(source, species):
+		_award_xp(Pets.source(source, species), id)
+	pets_changed.emit()
+	return true
+
+
+func set_active_pet(id: String, player_id: String = "") -> String:
+	var who := _player(player_id)
+	if not pet_home_allowed(who):
+		return "Swap pets at home."
+	if id != "" and not owned_pets(who).has(id):
+		return "You do not own that pet."
+	_pet_record(who)["active"] = id
+	pets_changed.emit()
+	return ""
+
+
+func tame(species: String, player_id: String = "") -> String:
+	var id := _player(player_id)
+	var problem := Pets.level_problem(species, skill_level("taming", id))
+	if problem != "":
+		return problem
+	if owned_pets(id).has(species):
+		return "You already have this pet."
+	if not pet_home_allowed(id):
+		return "Tame animals at home."
+	var row := Pets.species(species)
+	var animal: String = row["source_animals"][0]
+	var wild := animal_group_exists(animal)
+	if wild:
+		if place_of(id) != ZonePresence.FARM or not Pets.near_wild_group(animal, standing_at(id), self):
+			return "Approach this animal's feeding spot."
+	elif place_of(id) != ZonePresence.DOME or not enclosures.has(animal):
+		return "Visit the animal's enclosure in the lab."
+	var cost := int(row["cost"])
+	if credits < cost:
+		return "This attempt needs %d CR." % cost
+	if not _award_pet_daily("tame", species, id):
+		return "Try again tomorrow."
+	add_credits(-cost)
+	if wild and animal_trust(animal) < int(row["trust"]):
+		return "The animal is still shy. Keep leaving feed."
+	grant_pet(species, "taming", id)
+	return ""
+
+
+func set_pet_help(enabled: bool, player_id: String = "") -> String:
+	if not pet_home_allowed(player_id):
+		return "Change pet help at home."
+	_pet_record(_player(player_id))["help"] = enabled
+	pets_changed.emit()
+	return ""
+
+
+func pet_companion(player_id: String = "") -> String:
+	var id := _player(player_id)
+	var companion := active_pet(id)
+	if companion.is_empty() or not pet_home_allowed(id):
+		return "Bring out a pet at home first."
+	if not _award_pet_daily("pet", companion, id):
+		return "You already petted this companion today."
+	return ""
+
+
+func ask_pet_help(player_id: String = "") -> String:
+	var id := _player(player_id)
+	var companion := active_pet(id)
+	var row := Pets.species(companion)
+	if not pet_home_allowed(id) or not pet_help_enabled(id) or not row.has("help_id"):
+		return "Bring out a pet with help enabled at home."
+	var level := Pets.training_level(Pets.source("help", companion))
+	if skill_level("taming", id) < level:
+		return "This hint requires Taming level %d." % level
+	if not _award_pet_daily("help", companion, id):
+		return "You already asked this companion for help today."
+	var line: String = row["help_text"]
+	if row["help_id"] == "wild_find":
+		var groups := PackedStringArray()
+		for group: String in animal_group_ids():
+			if animal_find_pending(group):
+				groups.append(animal_group(group)["name"])
+		# [PLACEHOLDER] A hint only. The normal pickup rules still apply.
+		line += " No finds are waiting." if groups.is_empty() else " Check near %s." % ", ".join(groups)
+	post_phone(line)
+	return ""
+
+
+func _award_pet_daily(activity: String, species: String, player_id: String) -> bool:
+	var key := Pets.daily_key(activity, species)
+	var days: Dictionary = _pet_record(player_id)["days"]
+	var day := GameClock.get_day_index()
+	if int(days.get(key, -1)) == day:
+		return false
+	days[key] = day
+	_award_xp(Pets.source(activity, species), player_id)
+	pets_changed.emit()
+	return true
+
+
+func pet_quest_complete(player_id: String) -> void:
+	var companion := active_pet(player_id)
+	if companion == "":
+		return
+	var where: Dictionary = _walkers().in_area.get(player_id, {})
+	var area := WalkArea.get_area(where["area"]) if not where.is_empty() else null
+	if not pet_out_allowed(area, player_id) or (area == null and not pet_home_allowed(player_id)):
+		return
+	var row := Pets.species(companion)
+	# [PLACEHOLDER] The companion celebrates in the quest's phone log.
+	post_phone("%s: %s" % [row["name"], row["speech"][0]])

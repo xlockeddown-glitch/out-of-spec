@@ -442,8 +442,9 @@ func test_wild_animal_prompts_and_verbs() -> String:
 	if problem == "":
 		GameState.animal_groups["dome_hen"]["fed_today"] = true
 		var t_none: Dictionary = wa.interact_target(hen_spot)
-		if not t_none.is_empty():
-			problem = "Expected no prompt when already fed today and nothing waiting, got %s." % [t_none]
+		# Slice 327: an untamed pet species offers a Tame prompt; nothing else.
+		if t_none.get("kind", "") != "tame":
+			problem = "Expected only a tame prompt when already fed today and nothing waiting, got %s." % [t_none]
 
 	# Gifts waiting -> Collect eggs (even if already fed today).
 	if problem == "":

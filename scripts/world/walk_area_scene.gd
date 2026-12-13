@@ -26,6 +26,8 @@ const WALL_COLOR := Color(0.36, 0.28, 0.24)
 const DOOR_COLOR := Color(0.55, 0.40, 0.16)
 const LEVER_COLOR := Color(0.80, 0.30, 0.20)
 const CACHE_COLOR := Color(0.25, 0.60, 0.70)
+## Slice 326: the fishing pool's marker colour [PLACEHOLDER].
+const POOL_COLOR := Color(0.30, 0.65, 0.95)
 ## Crawlspace dressing and lighting [PLACEHOLDER].
 const WATER := Color(0.12, 0.54, 0.66, 0.58)
 const WATER_TILE := Vector3(2, 0.04, 2)
@@ -64,6 +66,7 @@ static var arrive_cell: Vector2i = Vector2i(-1, -1)
 var area: WalkArea
 var state: WalkAreaState
 var walker: PhobosWalker
+var _pet_followers: Dictionary = {}
 var camera: IsoCamera
 var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
@@ -216,6 +219,9 @@ func _process(delta: float) -> void:
 		_log_left -= delta
 		if _log_left <= 0.0:
 			log_panel.visible = false
+	var targets := friends.duplicate()
+	targets[GameState.local_player_id] = walker
+	PetFollower.sync(self, _pet_followers, targets, area, delta)
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
@@ -360,6 +366,11 @@ func use_nearest() -> void:
 		if d <= best_d:
 			best_d = d
 			best = _refill
+	for pool: Dictionary in area.fishing_spots:
+		var d: float = _dist(area.cell_to_world(pool["cell"]))
+		if d <= best_d:
+			best_d = d
+			best = _fish_at.bind(str(pool["id"]))
 	if vent_map != null and not mapped:
 		for piece: Dictionary in area.pieces:
 			if piece.kind == "map":
@@ -390,6 +401,15 @@ func use_nearest() -> void:
 	if best.is_valid():
 		best.call()
 
+
+## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
+func _fish_at(spot_id: String) -> void:
+	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
+	if why != "":
+		_toast(why)
+		return
+	var ui_layer: Node = get_node_or_null("UI")
+	FishingUI.open_fishing(ui_layer if ui_layer != null else self, spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
 func _handler(kind: String, target_id: String) -> Callable:
 	match kind:
@@ -1074,6 +1094,11 @@ func _build_props() -> void:
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))
+	for pool: Dictionary in area.fishing_spots:
+		var at: Vector3 = area.cell_to_world(pool["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.05, 1.4)), at + Vector3(0.0, 0.025, 0.0), TunnelLook.flat_mat(POOL_COLOR)))
+		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
+		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])))
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()

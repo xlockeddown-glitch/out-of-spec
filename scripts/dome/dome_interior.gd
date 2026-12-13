@@ -115,6 +115,7 @@ func _ready() -> void:
 	_terracotta_click.verb = VERB_INSPECT
 	_kestrel_click.verb = VERB_KESTREL
 	_mug_ring_click.verb = VERB_LOOK
+	_build_fish_tank()
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -133,7 +134,10 @@ func _ready() -> void:
 	$UI.add_child(ControlsGuideUI.new())
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())
-	$UI.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	var actions := ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	actions.append(&"open_pets")
+	$UI.add_child(ActionsMenuUI.new(actions))
+	$UI.add_child(PetsUI.new(_enclosure_pet))
 	var travel_ui := FastTravelUI.new()
 	$UI.add_child(travel_ui)
 	var console := FastTravelConsole.new()
@@ -264,6 +268,51 @@ func _build_odalys_mug() -> void:
 	_odalys_mug_click.clicked.connect(func() -> void: _toast(Cosmetics.ODALYS_MUG_INSPECT))
 	_odalys_mug.add_child(_odalys_mug_click)
 	add_child(_odalys_mug)
+
+
+## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look].
+func _build_fish_tank() -> void:
+	var tank := Node3D.new()
+	tank.name = "FishTank"
+	tank.position = Vector3(-2.2, 0.0, -2.4)
+	var body := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.0, 0.6, 0.6)
+	body.mesh = box
+	body.position = Vector3(0.0, 0.3, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.30, 0.65, 0.95, 0.6)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	body.material_override = mat
+	tank.add_child(body)
+	# Solid, so nobody walks through it (the nearest props, the loom at x -3.95 and the
+	# bench at z 0, are more than half a metre clear of its 1.0 x 0.6 m footprint).
+	var solid := StaticBody3D.new()
+	solid.name = "FishTankSolid"
+	solid.collision_layer = 1
+	solid.collision_mask = 0
+	var solid_shape := CollisionShape3D.new()
+	var solid_box := BoxShape3D.new()
+	solid_box.size = Vector3(1.0, 0.6, 0.6)
+	solid_shape.shape = solid_box
+	solid_shape.position = Vector3(0.0, 0.3, 0.0)
+	solid.add_child(solid_shape)
+	tank.add_child(solid)
+	var click := Clickable.new()
+	click.name = "FishTankClick"
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.hint = "Aquaponics tank: fish in it."
+	click.verb = "Fish"
+	var shape := CollisionShape3D.new()
+	var hit := BoxShape3D.new()
+	hit.size = Vector3(1.0, 0.6, 0.6)
+	shape.shape = hit
+	shape.position = Vector3(0.0, 0.3, 0.0)
+	click.add_child(shape)
+	click.clicked.connect(func() -> void: FishingUI.open_fishing($UI, "farm_tank"))
+	tank.add_child(click)
+	add_child(tank)
 
 
 ## The mug ring is on the bench, and can be inspected, once the audit's one-time
@@ -451,6 +500,11 @@ func _on_sentinel_clicked() -> void:
 	_toast("%s: ideal relative humidity (%s ± %s) %%, now %s. %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
 		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %", GameState.enclosure_text(id)])
+
+
+func _enclosure_pet() -> String:
+	var species: String = _sentinel_tank.species_id
+	return Pets.for_animal(species) if GameState.enclosures.has(species) else ""
 
 
 func _on_sentinel_spool_clicked() -> void:
