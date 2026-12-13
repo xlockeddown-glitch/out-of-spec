@@ -116,15 +116,20 @@ func test_big_scatter_matches_main() -> String:
 	# Slice 250 retook seed 0: big clutter now keeps off the relay mast, arch hill and arch clutter.
 	# Slice 302 retook seed 424242: big clutter keeps off the Basalt Ridge road.
 	# Slice 310 retook seeds 7 and 424242: no block stands against the wind sock or a beacon.
+	# Slice 324 retook seeds 7, 99 and 424242: big clutter keeps off the colony ruin's entrance.
 	var expected: Dictionary[int, String] = {
 		0: "09a95092e3bcc96f23343f1f27e6d5c04b5c48ff5c904158cbb16df41b6c01c2",
-		7: "b65cc31e20cb4a5d62c8115968b4058d707a2ea5ff6f13148f56076efcc25dcc",
-		99: "6f03825a05e39aa5f05b1cee5e5d8d069d2fbd10d226e961a8830f240c8abbfb",
-		424242: "e65a7bb3fac58b3632d5ba9c55c7e306a8c00aaf51602f9bc1810ba57ad3524e",
+		7: "df72532754eae413b954516c4361de19a0c4bf73c8d9fed90b8012293a81af55",
+		99: "d0777cd7f46b827a74f2e19d6c46f6ab91e3334dbababb4cea7ccd8bd44e3688",
+		424242: "b26ee3bd624f19455c9101a7aaee18c9e045d1c4278e1517fab3e24714830fa6",
 	}
+	var changed: Array[String] = []
 	for world_seed: int in expected:
-		if JSON.stringify(BigScatter.props(world_seed)).sha256_text() != expected[world_seed]:
-			return "Big scatter changed for seed %d" % world_seed
+		var got: String = JSON.stringify(BigScatter.props(world_seed)).sha256_text()
+		if got != expected[world_seed]:
+			changed.append("seed %d: %s" % [world_seed, got])
+	if not changed.is_empty():
+		return "Big scatter changed for " + ", ".join(changed)
 	return ""
 
 
@@ -147,4 +152,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 117 else "Expected co-op protocol 117"
+	return "" if CoopSession.PROTOCOL == 118 else "Expected co-op protocol 118"

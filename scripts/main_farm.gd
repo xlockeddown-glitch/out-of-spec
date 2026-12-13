@@ -74,6 +74,7 @@ var _ice_pad: ParkingPad
 var _valles_pad: ParkingPad
 var _olympus_pad: ParkingPad
 var _polar_pad: ParkingPad
+var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
 
@@ -125,6 +126,7 @@ const VERB_CAL_PAD: String = "Calibrate"
 const VERB_TUNNEL: String = "Enter tunnels"
 const VERB_SINKHOLE: String = "Enter sinkhole"
 const VERB_MINE_GATE: String = "Enter mine"
+const VERB_COLONY_RUIN: String = "Walk into ruin"  # [PLACEHOLDER] slice 324
 const VERB_ICE_RAMP: String = "Enter ice caves"
 const VERB_VALLES_ROAD: String = "Take the canyon road"
 const VERB_OLYMPUS_CLIMB: String = "Take the climb track"
@@ -166,11 +168,17 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	# Back from the colony ruin on foot (slice 324): the rover where it was parked.
+	if ZoneDepth.arrive_pending:
+		ZoneDepth.arrive_pending = false
+		if not GameState.rover_is_away(_rover.rover_id):
+			_rover.global_transform = ZoneDepth.arrive_at
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
 	_build_sinkhole()
 	_build_mine_gate()
+	_build_colony_ruin()
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -267,6 +275,7 @@ func _ready() -> void:
 	_aquifer_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_mine_pad.rover_entered.connect(func() -> void: _hud.push_log("MINE GATE: " + ("press " + Controls.prompt(&"interact") + " to go in." if GameState.mine_gate_open else "sealed. Press " + Controls.prompt(&"interact") + " to try it.")))
 	_mine_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
+	_ruin_pad.rover_entered.connect(func() -> void: _hud.push_log("%s: stop, then press %s to walk in." % [ColonyRuin.ENTRANCE_LABEL, Controls.prompt(&"interact")]))
 	GameState.mine_changed.connect(_refresh_mine_gate)
 	_ice_pad.rover_entered.connect(func() -> void: _hud.push_log("ICE RAMP: press " + Controls.prompt(&"interact") + " to go in."))
 	_ice_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
@@ -368,6 +377,7 @@ func _setup_hint_and_prompt() -> void:
 	_tunnel_pad.verb = VERB_TUNNEL
 	_aquifer_pad.verb = VERB_SINKHOLE
 	_mine_pad.verb = VERB_MINE_GATE
+	_ruin_pad.verb = VERB_COLONY_RUIN
 	_ice_pad.verb = VERB_ICE_RAMP
 	_valles_pad.verb = VERB_VALLES_ROAD
 	_olympus_pad.verb = VERB_OLYMPUS_CLIMB
@@ -432,6 +442,8 @@ func verb_target() -> Dictionary:
 		pad = _aquifer_pad if _tunnel_open() else null
 	elif _mine_pad != null and _mine_pad.rover_inside:
 		pad = _mine_pad if _tunnel_open() and GameState.mine_gate_open else null
+	elif _ruin_pad != null and _ruin_pad.rover_inside:
+		pad = _ruin_pad if _rover.is_stopped() else null
 	elif _ice_pad != null and _ice_pad.rover_inside:
 		pad = _ice_pad if _tunnel_open() else null
 	elif _valles_pad != null and _valles_pad.rover_inside:
@@ -1184,6 +1196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _mine_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(MINE_ZONE)
+	elif event.is_action_pressed(&"interact") and _ruin_pad.rover_inside:
+		get_viewport().set_input_as_handled()
+		_enter_ruin()
 	elif event.is_action_pressed(&"interact") and _ice_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(ICE_ZONE)
@@ -1743,6 +1758,27 @@ func _say_if_away() -> void:
 
 ## Takes the rover in and goes with it: into the tunnels at the mouth, or down the
 ## Aquifer's sinkhole.
+## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
+## farm; the walk area's exit brings the farm back with the rover at this pose.
+func _enter_ruin() -> void:
+	if _moving:
+		return
+	if not ColonyRuin.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
+		_hud.push_log("%s: stop the rover on the pad first." % ColonyRuin.ENTRANCE_LABEL)
+		return
+	_moving = true
+	WalkAreaScene.begin(ColonyRuin.ID, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+## The ruin's outcrop and airlock, and its parking pad (slice 324).
+func _build_colony_ruin() -> void:
+	var world: Node3D = $WorldView/WorldViewport/World
+	world.add_child(ColonyRuin.build_entrance())
+	_ruin_pad = ColonyRuin.build_pad()
+	world.add_child(_ruin_pad)
+
+
 func _enter_zone(zone: StringName) -> void:
 	if _moving:
 		return

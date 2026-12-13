@@ -536,16 +536,43 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	_heard_at[player_id] = now
 
 
-## Host: a guest may start in an area only from the hub hatch it leads from (the host
-## has it in the zone, its rover parked at the hatch), and at the area's own start.
+## Host: a guest may start in an area only from the place it leads from, and at one of the
+## area's own ways in. The mine crawl: the host has the guest in the mine zone with the trip
+## rover parked at the hub hatch, and the entry is at the start. The colony ruin (slice 324):
+## the guest is on the farm with their own rover parked, stopped, at the ruin's entrance; the
+## entry is at the airlock start or where a stair from the other floor lands.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
-	if area.id != MineCrawl.ID or is_out(player_id):
+	if is_out(player_id):
 		return false
-	if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
-		return false
-	if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
-		return false
-	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if area.id == MineCrawl.ID:
+		if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
+			return false
+		if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
+			return false
+		return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if ColonyRuin.is_ruin(area.id):
+		if farm.place_of(player_id) != ZonePresence.FARM:
+			return false
+		var rover_id: String = farm.rover_for(player_id)
+		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, rovers.speed(rover_id)):
+			return false
+		for cell: Vector2i in _entry_cells(area):
+			if at.distance_to(area.cell_to_world(cell)) <= AREA_ENTRY_M:
+				return true
+	return false
+
+
+## Where a walker may first appear in `area`: its start, when it has a hatch of its own, and
+## every cell a stair from another area lands on.
+static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if area.has_exit():
+		out.append(area.spawn_cell)
+	for other_id: String in WalkArea.ids():
+		for stair: Dictionary in WalkArea.get_area(other_id).stairs:
+			if str(stair["to_area"]) == area.id:
+				out.append(stair["to_cell"])
+	return out
 
 
 ## Host: a guest says where it walks.

@@ -106,7 +106,7 @@ func test_pieces_keep_off_pads_lamps_signs_doors_and_props() -> String:
 		var landmarks: Array[Dictionary] = [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
 				LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
 				BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
-				RelayArchLandmarks.landmark_footprints()]
+				RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints()]
 		for i: int in landmarks.size():
 			for label: String in landmarks[i]:
 				others["landmark %d %s" % [i, label]] = landmarks[i][label]

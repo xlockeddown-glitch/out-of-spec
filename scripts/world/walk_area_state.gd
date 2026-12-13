@@ -15,6 +15,15 @@ const LIT_TORCH_M: float = 12.0
 var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
+## Slice 324 (each optional in a save; missing means none): breakers thrown, keypads
+## opened, presses on each jammed bulkhead, logs read, and the read-them-all reward given.
+var breakers: Array[String] = []
+var keypads: Array[String] = []
+var pry: Dictionary = {}
+var logs: Array[String] = []
+var logs_rewarded: bool = false
+## Breakers thrown on other floors, as "area_id:breaker_id" (filled by GameState, not saved here).
+var linked: Dictionary = {}
 ## This visit's clocks.
 var air_used_s: float = 0.0
 var cold_used_s: float = 0.0
@@ -26,10 +35,34 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 		levers.append(str(lever_id))
 	for cache_id: Variant in saved.get("looted", []):
 		looted.append(str(cache_id))
+	for breaker_id: Variant in saved.get("breakers", []):
+		breakers.append(str(breaker_id))
+	for keypad_id: Variant in saved.get("keypads", []):
+		keypads.append(str(keypad_id))
+	for log_id: Variant in saved.get("logs", []):
+		logs.append(str(log_id))
+	var raw_pry: Variant = saved.get("pry", {})
+	if raw_pry is Dictionary:
+		for bulkhead_id: Variant in raw_pry:
+			pry[str(bulkhead_id)] = int(raw_pry[bulkhead_id])
+	logs_rewarded = bool(saved.get("logs_rewarded", false))
 
 
+## The saved form. The slice 324 keys are written only when they hold something, so an
+## area without puzzles saves exactly as before.
 func to_dict() -> Dictionary:
-	return { "levers": levers.duplicate(), "looted": looted.duplicate() }
+	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate() }
+	if not breakers.is_empty():
+		out["breakers"] = breakers.duplicate()
+	if not keypads.is_empty():
+		out["keypads"] = keypads.duplicate()
+	if not pry.is_empty():
+		out["pry"] = pry.duplicate()
+	if not logs.is_empty():
+		out["logs"] = logs.duplicate()
+	if logs_rewarded:
+		out["logs_rewarded"] = true
+	return out
 
 
 ## "" or why not.
@@ -46,12 +79,126 @@ func door_open(door_id: String) -> bool:
 	for lever_id: String in levers:
 		if str(area.lever_in(lever_id).get("door", "")) == door_id:
 			return true
-	return false
+	for keypad_id: String in keypads:
+		if str(area.keypad_in(keypad_id).get("door", "")) == door_id:
+			return true
+	var opened_by_other: bool = false
+	for bulkhead: Dictionary in area.bulkheads:
+		if str(bulkhead["door"]) == door_id:
+			if bulkhead_open(str(bulkhead["id"])):
+				return true
+			opened_by_other = true
+	for list: Array[Dictionary] in [area.levers, area.keypads]:
+		for entry: Dictionary in list:
+			if str(entry["door"]) == door_id:
+				opened_by_other = true
+	# A powered door with nothing else on it opens with its room's breaker.
+	var breaker_id: String = str(area.door_in(door_id).get("breaker", ""))
+	return breaker_id != "" and not opened_by_other and is_thrown(breaker_id)
 
 
-## The cell a walker may stand in: not a wall and not a closed door.
+# --- Slice 324: power, keypads, bulkheads, logs. ---------------------------------
+
+## True when `ref` (an id here, or "area_id:breaker_id") is thrown.
+func is_thrown(ref: String) -> bool:
+	if ":" in ref:
+		var parts: PackedStringArray = ref.split(":", true, 1)
+		if parts[0] == area.id:
+			return parts[1] in breakers
+		return linked.has(ref)
+	return ref in breakers
+
+
+## True when `breaker_id` is "" (nothing to wait on) or thrown.
+func powered(breaker_id: String) -> bool:
+	return breaker_id == "" or is_thrown(breaker_id)
+
+
+## The needs of `breaker_id` not yet thrown.
+func missing_power(breaker_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for need: Variant in area.breaker_in(breaker_id).get("needs", []):
+		if not is_thrown(str(need)):
+			out.append(str(need))
+	return out
+
+
+## "" or why not. A breaker holds only once every breaker it needs is thrown.
+func throw_breaker(breaker_id: String) -> String:
+	if area.breaker_in(breaker_id).is_empty():
+		return "There is no breaker '%s' here." % breaker_id
+	if breaker_id in breakers:
+		return "The breaker is already on."
+	if not missing_power(breaker_id).is_empty():
+		return "The breaker trips straight back: the supply behind it is still dead."
+	breakers.append(breaker_id)
+	return ""
+
+
+## "" or why not. A wrong code is refused with no lockout.
+func enter_code(keypad_id: String, code: String) -> String:
+	var keypad: Dictionary = area.keypad_in(keypad_id)
+	if keypad.is_empty():
+		return "There is no keypad '%s' here." % keypad_id
+	if keypad_id in keypads:
+		return "The door is already open."
+	if not powered(str(keypad.get("breaker", ""))):
+		return "The keypad is dead. No power."
+	if code != str(keypad["code"]):
+		return "Wrong code."
+	keypads.append(keypad_id)
+	return ""
+
+
+func presses_on(bulkhead_id: String) -> int:
+	return int(pry.get(bulkhead_id, 0))
+
+
+func bulkhead_open(bulkhead_id: String) -> bool:
+	var bulkhead: Dictionary = area.bulkhead_in(bulkhead_id)
+	return not bulkhead.is_empty() and presses_on(bulkhead_id) >= int(bulkhead["presses"])
+
+
+## One heave on a jammed bulkhead. "" or why not; once open it stays open.
+func press_bulkhead(bulkhead_id: String) -> String:
+	if area.bulkhead_in(bulkhead_id).is_empty():
+		return "There is no bulkhead '%s' here." % bulkhead_id
+	if bulkhead_open(bulkhead_id):
+		return "The bulkhead is already open."
+	pry[bulkhead_id] = presses_on(bulkhead_id) + 1
+	return ""
+
+
+## True when the log can be read now (its terminal, if any, has power).
+func log_readable(log_id: String) -> bool:
+	var entry: Dictionary = area.log_in(log_id)
+	return not entry.is_empty() and powered(str(entry.get("breaker", "")))
+
+
+## Collects a log once. "" or why not.
+func read_log(log_id: String) -> String:
+	if area.log_in(log_id).is_empty():
+		return "There is no log '%s' here." % log_id
+	if not log_readable(log_id):
+		return "The terminal is dark. No power."
+	if log_id in logs:
+		return "You already have this log."
+	logs.append(log_id)
+	return ""
+
+
+## True when the room `cell` is in is lit: its breaker thrown, or never dark to begin with.
+func lit_at(cell: Vector2i) -> bool:
+	var room: Dictionary = area.room_at(cell)
+	var breaker_id: String = str(room.get("breaker", ""))
+	if breaker_id != "" and is_thrown(breaker_id):
+		return true
+	return not bool(room.get("dark", area.has_hazard("dark")))
+
+
+## The cell a walker may stand in: not a wall, rubble or a closed door.
 func passable(cell: Vector2i) -> bool:
-	if area.char_at(cell) == WalkArea.WALL:
+	if area.is_solid(cell):
 		return false
 	var door_id: String = area.door_at(cell)
 	return door_id == "" or door_open(door_id)
@@ -113,8 +260,11 @@ func cold_left_s() -> float:
 	return maxf(0.0, COLD_LIMIT_S - cold_used_s) if area.has_hazard("cold") else -1.0
 
 
-## How far the torch lights, m: short in the dark.
-func light_reach_m() -> float:
+## How far the torch lights, m: short in the dark. With a cell, the room there decides
+## (a powered room is lit).
+func light_reach_m(cell: Variant = null) -> float:
+	if cell is Vector2i:
+		return LIT_TORCH_M if lit_at(cell) else DARK_TORCH_M
 	return DARK_TORCH_M if area.has_hazard("dark") else LIT_TORCH_M
 
 
@@ -137,11 +287,33 @@ static func saved_problem(raw: Variant) -> String:
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
 			return "'walk_areas' holds a bad entry."
-		for list_key: String in ["levers", "looted"]:
+		for list_key: String in ["levers", "looted", "breakers", "keypads", "logs"]:
 			var list: Variant = (entry as Dictionary).get(list_key, [])
 			if not list is Array:
 				return "'walk_areas' %s is not a list." % list_key
 			for item: Variant in list:
 				if not item is String:
 					return "'walk_areas' %s holds a non-text id." % list_key
+		var raw_pry: Variant = (entry as Dictionary).get("pry", {})
+		if not raw_pry is Dictionary:
+			return "'walk_areas' pry is not a dictionary."
+		for bulkhead_id: Variant in raw_pry:
+			if not bulkhead_id is String or not _is_count(raw_pry[bulkhead_id]):
+				return "'walk_areas' pry holds a bad count."
+		if not (entry as Dictionary).get("logs_rewarded", false) is bool:
+			return "'walk_areas' logs_rewarded is not true or false."
 	return ""
+
+
+## Why `raw` is not a saved colony_items dictionary (item id -> count), or "".
+static func items_problem(raw: Variant) -> String:
+	if not raw is Dictionary:
+		return "'colony_items' is not a dictionary."
+	for key: Variant in (raw as Dictionary):
+		if not key is String or not _is_count((raw as Dictionary)[key]):
+			return "'colony_items' holds a bad entry."
+	return ""
+
+
+static func _is_count(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0 and float(value) < 1e9

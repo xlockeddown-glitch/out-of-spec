@@ -1,0 +1,463 @@
+extends "res://tests/coop_net.gd"
+## Slice 324: the collapsed colony habitat. Two floors joined by stairs, breakers in order,
+## a keypad whose code is in the logs, a jammed bulkhead, logs and caches once each, the save,
+## and the co-op entry rule. Every node made is freed.
+
+const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
+const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const PeerSession = preload("res://tests/test_coop_any_peer.gd").FakeSession
+const GUEST_ID: String = "player_2"
+const LOWER: String = ColonyRuin.ID
+const UPPER: String = ColonyRuin.UPPER_ID
+
+var _made: Array[Node] = []
+
+
+func _new_session() -> Node:
+	return PeerSession.new()
+
+
+func _farm() -> Node:
+	var farm: Node = GameStateScript.new()
+	farm.build_registry()
+	return farm
+
+
+## Runs `body(farm)` as the host on a fresh farm; frees it and puts the guest flag back.
+func _as_host(body: Callable) -> String:
+	var farm: Node = _farm()
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var problem: String = body.call(farm)
+	FarmCommands.guest = held_guest
+	farm.free()
+	return problem
+
+
+## The save with the ruin's keys through JSON, as on disk (numbers come back as floats).
+func _json_save(farm: Node) -> Dictionary:
+	var saved: Dictionary = farm.farm_to_dict()
+	for key: String in ["walk_areas", "colony_items"]:
+		if saved.has(key):
+			saved[key] = JSON.parse_string(JSON.stringify(saved[key]))
+	return saved
+
+
+## Every puzzle on both floors, in order. "" or the first refusal.
+func _solve(farm: Node) -> String:
+	for step: Array in [[LOWER, "hab"], [LOWER, "lab"], [UPPER, "greenhouse"], [UPPER, "command"]]:
+		var problem: String = farm.throw_walk_breaker(step[0], step[1])
+		if problem != "":
+			return "breaker %s: %s" % [step[1], problem]
+	var keypad: String = farm.enter_walk_keypad(UPPER, "kp_command", ColonyRuin.KEYPAD_CODE)
+	if keypad != "":
+		return "keypad: " + keypad
+	for press: int in ColonyRuin.BULKHEAD_PRESSES:
+		var heave: String = farm.pry_walk_bulkhead(LOWER, "bh_store")
+		if heave != "":
+			return "bulkhead: " + heave
+	return ""
+
+
+func test_both_floors_are_registered_and_sound() -> String:
+	for id: String in ColonyRuin.area_ids():
+		var area: WalkArea = WalkArea.get_area(id)
+		if area == null or not WalkArea.ids().has(id):
+			return "%s must be registered." % id
+		if area.problem() != "":
+			return "%s is bad: %s" % [id, area.problem()]
+		if not area.pets_allowed:
+			return "Pets are allowed in the ruin (%s)." % id
+	var lower: WalkArea = WalkArea.get_area(LOWER)
+	var upper: WalkArea = WalkArea.get_area(UPPER)
+	if not lower.has_hazard("dark") or upper.has_hazard("dark"):
+		return "The lower floor is dark; the upper is lit."
+	if not lower.has_exit() or upper.has_exit():
+		return "Only the lower floor has the airlock out; the upper has only its stairs."
+	if lower.rooms.size() < 4 or upper.rooms.size() < 4:
+		return "Each floor has its rooms."
+	var ids: Array[String] = []
+	for area: WalkArea in [lower, upper]:
+		for room: Dictionary in area.rooms:
+			ids.append(str(room["id"]))
+	for needed: String in ["hab", "lab", "greenhouse", "command"]:
+		if not ids.has(needed):
+			return "The ruin needs a %s room." % needed
+	var logs: int = lower.logs.size() + upper.logs.size()
+	if logs < 8 or logs > 10:
+		return "The ruin has 8-10 logs, not %d." % logs
+	for area: WalkArea in [lower, upper]:
+		for entry: Dictionary in area.logs:
+			if ColonyRuin.log_entry(str(entry["id"])).is_empty():
+				return "Log %s has no text in the data file." % entry["id"]
+	return ""
+
+
+func test_the_entrance_is_kept_clear_and_parking_is_checked() -> String:
+	var foot: Rect2 = ColonyRuin.landmark_footprints().get("ColonyRuin", Rect2())
+	if not foot.has_point(ColonyRuin.ENTRANCE_AT):
+		return "The footprint must cover the airlock."
+	var park := Vector3(ColonyRuin.PARK_AT.x, 0.0, ColonyRuin.PARK_AT.y)
+	if not ColonyRuin.parked_at_entrance(park, 0.0):
+		return "A stopped rover on the pad is parked."
+	if ColonyRuin.parked_at_entrance(park, ColonyRuin.PARK_STOPPED_MPS + 1.0):
+		return "A moving rover is not parked."
+	if ColonyRuin.parked_at_entrance(park + Vector3(ColonyRuin.PARK_REACH_M + 1.0, 0.0, 0.0), 0.0):
+		return "A rover off the pad is not parked."
+	var entrance: Node3D = ColonyRuin.build_entrance()
+	var pad: ParkingPad = ColonyRuin.build_pad()
+	var problem: String = ""
+	var labels: int = 0
+	for child: Node in entrance.get_children():
+		if child is Label3D and (child as Label3D).text == ColonyRuin.ENTRANCE_LABEL:
+			labels += 1
+	if labels != 1:
+		problem = "The entrance needs its label."
+	elif pad.collision_mask != 2:
+		problem = "The pad senses the rover's layer."
+	entrance.free()
+	pad.free()
+	return problem
+
+
+func _scene() -> WalkAreaScene:
+	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	return scene
+
+
+func test_entry_stairs_and_exit() -> String:
+	var held_areas: Dictionary = GameState.walk_areas
+	var pose := Transform3D(Basis(Vector3.UP, 0.4), Vector3(ColonyRuin.PARK_AT.x, 3.0, ColonyRuin.PARK_AT.y))
+	WalkAreaScene.begin(LOWER, pose)
+	var exits: Array[String] = []
+	var problem: String = ""
+	var scene: WalkAreaScene = _scene()
+	scene.change_scene = func(path: String) -> void: exits.append(path)
+	var lower: WalkArea = scene.area
+	if lower.id != LOWER or scene.walker.position.distance_to(lower.cell_to_world(lower.spawn_cell)) > 0.1:
+		problem = "The ruin must open on the lower floor at its start."
+	elif scene.hatch_click == null:
+		problem = "The lower floor has its airlock hatch."
+	if problem == "":
+		scene.walker.position = lower.cell_to_world(lower.stairs[0]["cell"])
+		scene.use_nearest()
+		if exits != [WalkAreaScene.SCENE_PATH] or WalkAreaScene.area_id != UPPER:
+			problem = "The stairs up must reload the scene on the upper floor: %s" % [exits]
+	scene.free()
+	if problem == "":
+		exits.clear()
+		scene = _scene()
+		scene.change_scene = func(path: String) -> void: exits.append(path)
+		var upper: WalkArea = scene.area
+		var landing: Vector2i = lower.stairs[0]["to_cell"]
+		if upper.id != UPPER or scene.walker.position.distance_to(upper.cell_to_world(landing)) > 0.1:
+			problem = "The stairs must land on their cell upstairs."
+		elif scene.hatch_click != null:
+			problem = "The upper floor has no hatch of its own."
+		elif not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != pose:
+			problem = "The stairs must keep the rover's parked pose for the exit."
+		if problem == "":
+			scene.walker.position = upper.cell_to_world(upper.stairs[0]["cell"])
+			scene.use_nearest()
+			if exits != [WalkAreaScene.SCENE_PATH] or WalkAreaScene.area_id != LOWER:
+				problem = "The stairs down must reload the lower floor."
+		scene.free()
+	if problem == "":
+		exits.clear()
+		scene = _scene()
+		scene.change_scene = func(path: String) -> void: exits.append(path)
+		var back: Vector2i = WalkArea.get_area(UPPER).stairs[0]["to_cell"]
+		if scene.walker.position.distance_to(lower.cell_to_world(back)) > 0.1:
+			problem = "Coming down must land at the foot of the stairs."
+		else:
+			scene.walker.position = lower.cell_to_world(lower.hatch_cell)
+			scene.use_nearest()
+			if exits != [SceneSwitcher.FARM_SCENE]:
+				problem = "The airlock must lead back to the farm: %s" % [exits]
+			elif ZoneDepth.arrive_at != pose:
+				problem = "The exit must keep the rover's pose."
+		scene.free()
+	ZoneDepth.arrive_pending = false
+	WalkAreaScene.area_id = ""
+	GameState.walk_areas = held_areas
+	return problem
+
+
+func test_breakers_go_on_in_order_and_survive_a_save() -> String:
+	return _as_host(func(farm: Node) -> String:
+		if farm.throw_walk_breaker(LOWER, "lab") == "":
+			return "The lab breaker needs the hab's first."
+		if farm.throw_walk_breaker(UPPER, "greenhouse") == "":
+			return "The greenhouse breaker needs the lab's downstairs."
+		if farm.walk_area_state(LOWER).door_open("d_lab"):
+			return "The lab door is shut without power."
+		if farm.throw_walk_breaker(LOWER, "hab") != "" or farm.throw_walk_breaker(LOWER, "lab") != "":
+			return "Hab then lab must throw."
+		if not farm.walk_area_state(LOWER).door_open("d_lab"):
+			return "The powered lab door must open."
+		if farm.throw_walk_breaker(UPPER, "command") == "":
+			return "Command needs the greenhouse too."
+		if farm.throw_walk_breaker(UPPER, "greenhouse") != "" or farm.throw_walk_breaker(UPPER, "command") != "":
+			return "Greenhouse then command must throw."
+		if farm.throw_walk_breaker(LOWER, "hab") == "":
+			return "A thrown breaker is not thrown twice."
+		var other: Node = _farm()
+		var problem: String = other.farm_from_dict(farm.farm_to_dict())
+		if problem == "" and (not other.walk_area_state(UPPER).is_thrown("command") or not other.walk_area_state(LOWER).door_open("d_lab")):
+			problem = "The breakers must survive a save."
+		other.free()
+		return problem)
+
+
+func test_the_keypad_code_is_in_the_logs() -> String:
+	var found: Array[String] = []
+	var digits := RegEx.create_from_string("\\b\\d{4}\\b")
+	for log_id: Variant in ColonyRuin.logs_data().get("logs", {}):
+		for hit: RegExMatch in digits.search_all(str(ColonyRuin.log_entry(str(log_id)).get("text", ""))):
+			found.append(hit.get_string())
+	if not found.has(ColonyRuin.KEYPAD_CODE):
+		return "The keypad code must be readable in a log: %s" % [found]
+	return _as_host(func(farm: Node) -> String:
+		if farm.enter_walk_keypad(UPPER, "kp_command", ColonyRuin.KEYPAD_CODE) == "":
+			return "A dead keypad must refuse even the right code."
+		for step: Array in [[LOWER, "hab"], [LOWER, "lab"], [UPPER, "greenhouse"], [UPPER, "command"]]:
+			farm.throw_walk_breaker(step[0], step[1])
+		for attempt: int in 3:
+			if farm.enter_walk_keypad(UPPER, "kp_command", "0000") == "":
+				return "A wrong code must be refused."
+		if farm.walk_area_state(UPPER).door_open("d_command"):
+			return "A wrong code must not open the door."
+		for code: String in found:
+			if farm.enter_walk_keypad(UPPER, "kp_command", code) == "":
+				break
+		if not farm.walk_area_state(UPPER).door_open("d_command"):
+			return "The code from the logs must open the door, with no lockout after wrong tries."
+		if JSON.stringify(farm.walk_areas).contains(ColonyRuin.KEYPAD_CODE):
+			return "The code must never be in the synced save."
+		return "")
+
+
+func test_the_bulkhead_needs_its_presses_then_stays_open() -> String:
+	return _as_host(func(farm: Node) -> String:
+		var area: WalkArea = WalkArea.get_area(LOWER)
+		var store: Vector2i = area.cache_in("c_store")["cell"]
+		for press: int in ColonyRuin.BULKHEAD_PRESSES - 1:
+			if farm.pry_walk_bulkhead(LOWER, "bh_store") != "":
+				return "Each heave must count."
+		var state: WalkAreaState = farm.walk_area_state(LOWER)
+		if state.bulkhead_open("bh_store") or state.reachable(area.spawn_cell).has(store):
+			return "The bulkhead holds until its last heave."
+		if state.presses_on("bh_store") != ColonyRuin.BULKHEAD_PRESSES - 1:
+			return "The heaves so far must be kept."
+		var parsed: Dictionary = _json_save(farm)
+		var other: Node = _farm()
+		var loaded: String = other.farm_from_dict(parsed)
+		var kept: int = other.walk_area_state(LOWER).presses_on("bh_store") if loaded == "" else -1
+		other.free()
+		if loaded != "" or kept != ColonyRuin.BULKHEAD_PRESSES - 1:
+			return "The heaves must survive a JSON save: %s %d" % [loaded, kept]
+		farm.pry_walk_bulkhead(LOWER, "bh_store")
+		state = farm.walk_area_state(LOWER)
+		if not state.bulkhead_open("bh_store") or not state.reachable(area.spawn_cell).has(store):
+			return "The last heave opens the storeroom."
+		farm.pry_walk_bulkhead(LOWER, "bh_store")
+		if not farm.walk_area_state(LOWER).bulkhead_open("bh_store"):
+			return "The bulkhead stays open."
+		return "")
+
+
+func test_logs_are_collected_once_and_pay_once() -> String:
+	return _as_host(func(farm: Node) -> String:
+		if farm.read_walk_log(LOWER, "airlock_board") != "":
+			return "A log must be collected."
+		if farm.read_walk_log(LOWER, "airlock_board") == "":
+			return "A log is collected once."
+		if farm.read_walk_log(LOWER, "lab_terminal") == "":
+			return "A terminal log needs power (and the lab door)."
+		var solved: String = _solve(farm)
+		if solved != "":
+			return solved
+		var before: int = farm.credits
+		var total: int = farm.walk_logs_count(LOWER)[1]
+		for area_id: String in ColonyRuin.area_ids():
+			for entry: Dictionary in WalkArea.get_area(area_id).logs:
+				if entry["id"] != "airlock_board" and farm.read_walk_log(area_id, entry["id"]) != "":
+					return "Log %s must be readable once the puzzles are done." % entry["id"]
+		if farm.walk_logs_count(LOWER) != [total, total]:
+			return "Every log must count: %s" % [farm.walk_logs_count(LOWER)]
+		var paid: int = int(ColonyRuin.ALL_LOGS_REWARD.get("credits", 0))
+		if farm.credits != before + paid:
+			return "All the logs pay their reward once: %d -> %d" % [before, farm.credits]
+		var other: Node = _farm()
+		var problem: String = other.farm_from_dict(farm.farm_to_dict())
+		if problem == "":
+			other.read_walk_log(LOWER, "airlock_board")
+			other._reward_all_logs(LOWER)
+			if other.credits != farm.credits:
+				problem = "The reward must not pay again after a load."
+		other.free()
+		return problem)
+
+
+func test_caches_are_looted_once_with_their_items() -> String:
+	return _as_host(func(farm: Node) -> String:
+		if farm.loot_walk_cache(LOWER, "c_lab") == "":
+			return "The lab cache is behind the powered door."
+		var solved: String = _solve(farm)
+		if solved != "":
+			return solved
+		var before: int = farm.credits
+		if farm.loot_walk_cache(LOWER, "c_lab") != "" or farm.credits != before + 30:
+			return "The lab cache pays once."
+		if farm.colony_item_count(ColonyRuin.OLD_STANDARDS[0]) != 1:
+			return "The lab cache holds an old standard."
+		if farm.loot_walk_cache(LOWER, "c_lab") == "" or farm.colony_item_count(ColonyRuin.OLD_STANDARDS[0]) != 1:
+			return "A cache is looted once."
+		if farm.loot_walk_cache(LOWER, "c_store") != "" or farm.colony_item_count(ColonyRuin.RECIPE_CARD) != 1:
+			return "The storeroom holds the recipe card."
+		if farm.loot_walk_cache(UPPER, "c_command") != "" or farm.colony_item_count(ColonyRuin.DECOR_ITEMS[3]) != 1:
+			return "The command cache holds the plaque."
+		for item_id: String in ColonyRuin.DECOR_ITEMS + ColonyRuin.OLD_STANDARDS + [ColonyRuin.RECIPE_CARD]:
+			if DataManager.get_value(&"items", "%s/display_name" % item_id, "") == "":
+				return "%s needs an entry in items.json." % item_id
+		var other: Node = _farm()
+		var problem: String = other.farm_from_dict(_json_save(farm))
+		if problem == "" and (other.colony_item_count(ColonyRuin.RECIPE_CARD) != 1 or other.loot_walk_cache(LOWER, "c_lab") == ""):
+			problem = "Found items and looted caches must survive a save."
+		other.free()
+		return problem)
+
+
+func test_every_target_is_reachable_once_the_puzzles_are_done() -> String:
+	return _as_host(func(farm: Node) -> String:
+		var lower: WalkArea = WalkArea.get_area(LOWER)
+		var upper: WalkArea = WalkArea.get_area(UPPER)
+		var reach: Dictionary = farm.walk_area_state(LOWER).reachable(lower.spawn_cell)
+		for cell: Vector2i in [lower.hatch_cell, lower.stairs[0]["cell"], lower.breaker_in("hab")["cell"], lower.breaker_in("lab")["cell"], lower.bulkhead_in("bh_store")["cell"]]:
+			if not reach.has(cell):
+				return "Downstairs %s must be reachable from the start." % cell
+		for cell: Vector2i in [lower.cache_in("c_lab")["cell"], lower.cache_in("c_store")["cell"], lower.log_in("store_ledger")["cell"]]:
+			if reach.has(cell):
+				return "Downstairs %s must be locked away at first." % cell
+		var up: Dictionary = farm.walk_area_state(UPPER).reachable(upper.spawn_cell)
+		for cell: Vector2i in [upper.stairs[0]["cell"], upper.breaker_in("greenhouse")["cell"], upper.breaker_in("command")["cell"], upper.keypad_in("kp_command")["cell"]]:
+			if not up.has(cell):
+				return "Upstairs %s must be reachable from the landing." % cell
+		if up.has(upper.cache_in("c_command")["cell"]):
+			return "The command room is locked at first."
+		var solved: String = _solve(farm)
+		if solved != "":
+			return solved
+		for area: WalkArea in [lower, upper]:
+			var after: Dictionary = farm.walk_area_state(area.id).reachable(area.spawn_cell)
+			for target: Array in area.targets():
+				if not after.has(target[2]):
+					return "%s %s on %s must be reachable after the puzzles." % [target[0], target[1], area.id]
+		return "")
+
+
+func test_an_old_save_without_the_new_keys_loads() -> String:
+	return _as_host(func(farm: Node) -> String:
+		var saved: Dictionary = farm.farm_to_dict()
+		saved.erase("colony_items")
+		saved["walk_areas"] = { MineCrawl.ID: { "levers": ["l0"], "looted": [] } }
+		var old: Node = _farm()
+		var problem: String = old.farm_from_dict(saved)
+		if problem == "" and (old.walk_area_state(LOWER).is_thrown("hab") or old.colony_item_count(ColonyRuin.RECIPE_CARD) != 0):
+			problem = "An old save loads with the ruin untouched."
+		if problem == "" and not old.walk_area_state(MineCrawl.ID).door_open("d0"):
+			problem = "An old save keeps its mine lever."
+		old.free()
+		if problem != "":
+			return problem
+		for bad: Array in [["colony_items", "junk"], ["colony_items", { "x": -1 }], ["walk_areas", { LOWER: { "breakers": "hab" } }], ["walk_areas", { LOWER: { "pry": { "bh_store": "two" } } }]]:
+			var broken: Dictionary = farm.farm_to_dict()
+			broken[bad[0]] = bad[1]
+			var malformed: Node = _farm()
+			var refused: bool = malformed.farm_from_dict(broken) != ""
+			malformed.free()
+			if not refused:
+				return "A bad %s must be refused: %s" % [bad[0], bad[1]]
+		if not GameStateScript.SAVED_LATER.has("colony_items"):
+			return "colony_items must be in SAVED_LATER."
+		for action: StringName in [&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log"]:
+			if not FarmCommands.ACTIONS.has(action):
+				return "%s must be a host command." % action
+		return "")
+
+
+# --- co-op -----------------------------------------------------------------------
+
+func _walkers(session: Node) -> Node:
+	var state: Node = session.commands.state
+	var rovers: Node = RoversScript.new()
+	rovers.start(session, state)
+	var walkers: Node = WalkersScript.new()
+	walkers.start(session, state, rovers)
+	session.commands.walkers = walkers
+	_made.append_array([walkers, rovers])
+	return walkers
+
+
+func _guest(host: Node) -> Node:
+	var session := _session()
+	session.to = host
+	session.id = 100 + _sessions.size()
+	session.join("colony ruin")
+	_until(func() -> bool: return _got(session, "joined"))
+	return session
+
+
+func _end_with(problem: String) -> String:
+	for node: Node in _made:
+		node.free()
+	_made.clear()
+	CoopWalkers.forget()
+	return _finish(problem)
+
+
+func test_a_guest_walks_in_only_beside_the_parked_rover() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_guest(host)
+	var lower: WalkArea = WalkArea.get_area(LOWER)
+	var upper: WalkArea = WalkArea.get_area(UPPER)
+	var spawn: Vector3 = lower.cell_to_world(lower.spawn_cell)
+	var landing: Vector3 = upper.cell_to_world(lower.stairs[0]["to_cell"])
+	var rover_id: String = mine.farm.rover_for(GUEST_ID)
+	var now: int = Time.get_ticks_msec()
+	var park := ColonyRuin.PARK_AT
+	if host.commands.execute(GUEST_ID, &"throw_walk_breaker", [LOWER, "hab"]) == "":
+		return _end_with("A guest outside the ruin threw a breaker.")
+	mine.farm.player_places[GUEST_ID] = ["colony_mine", 0]
+	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, 0.0, true], now]
+	if mine._may_enter_area(GUEST_ID, lower, spawn):
+		return _end_with("A guest not on the farm walked in.")
+	mine.farm.player_places[GUEST_ID] = [ZonePresence.FARM, 0]
+	mine.rovers._poses[rover_id] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]
+	if mine._may_enter_area(GUEST_ID, lower, spawn):
+		return _end_with("A guest with the rover far from the ruin walked in.")
+	# Someone else still driving it through the pad: not parked.
+	mine.rovers._drivers[rover_id] = ["player_9", now]
+	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, ColonyRuin.PARK_STOPPED_MPS + 2.0, true], now]
+	if mine._may_enter_area(GUEST_ID, lower, spawn):
+		mine.rovers._drivers.erase(rover_id)
+		return _end_with("A guest walked in from a moving rover.")
+	mine.rovers._drivers.erase(rover_id)
+	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, 0.0, true], now]
+	if mine._may_enter_area(GUEST_ID, lower, lower.cell_to_world(lower.cache_in("c_store")["cell"])):
+		return _end_with("A guest appeared deep inside the ruin.")
+	if not mine._may_enter_area(GUEST_ID, lower, spawn):
+		return _end_with("A guest beside the parked rover must walk in at the airlock.")
+	if not mine._may_enter_area(GUEST_ID, upper, landing):
+		return _end_with("A guest taking the stairs must arrive on the landing.")
+	if mine._may_enter_area(GUEST_ID, upper, upper.cell_to_world(upper.cache_in("c_command")["cell"])):
+		return _end_with("A guest appeared in the command room.")
+	mine.out[GUEST_ID] = [spawn.x, spawn.y, spawn.z, 0.0, 0.0]
+	if mine._may_enter_area(GUEST_ID, lower, spawn):
+		return _end_with("A guest walking on the farm is not in the ruin.")
+	mine.out.erase(GUEST_ID)
+	if mine._may_enter_area(GUEST_ID, WalkArea.get_area(MineCrawl.ID), WalkArea.get_area(MineCrawl.ID).cell_to_world(WalkArea.get_area(MineCrawl.ID).spawn_cell)):
+		return _end_with("The mine rule must still refuse a guest on the farm.")
+	return _end_with("")

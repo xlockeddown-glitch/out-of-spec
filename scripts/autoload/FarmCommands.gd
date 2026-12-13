@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"loot_walk_cache", &"pull_walk_lever",
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
@@ -38,6 +39,12 @@ const FAR_REFUSAL: String = "Too far from the rover."
 const ON_A_MOON: Array[StringName] = [&"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
+## On-foot area actions (slices 320, 324) and the WalkArea list their target id is in. The host
+## takes one only from a player in that area and within WalkAreaScene.REACH_M of the target.
+const WALK_TARGETS: Dictionary = {
+	&"loot_walk_cache": "caches", &"pull_walk_lever": "levers", &"throw_walk_breaker": "breakers",
+	&"enter_walk_keypad": "keypads", &"pry_walk_bulkhead": "bulkheads", &"read_walk_log": "logs",
+}
 ## Actions that may carry a mini-game's score (and optional helper id) after
 ## their own arguments: a whole number, then an optional String helper id (""
 ## when none). The host cuts the score to what it allows (MinigameScore.allowed,
@@ -117,11 +124,11 @@ func cancel_wait() -> void:
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
-	if reason == "" and action in [&"loot_walk_cache", &"pull_walk_lever"]:
+	if reason == "" and WALK_TARGETS.has(action):
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
-		var target := area.cache_in(arguments[1]) if action == &"loot_walk_cache" else area.lever_in(arguments[1])
+		var target: Dictionary = WalkArea.entry_in(area.get(WALK_TARGETS[action]), arguments[1])
 		if target.is_empty():
 			return "There is no such object here."
 		var pose: Array = _walkers().in_area[player_id].pose

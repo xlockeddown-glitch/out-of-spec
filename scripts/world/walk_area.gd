@@ -13,6 +13,8 @@ const WALL_H_M: float = 1.5
 const WALL: String = "#"
 const FLOOR: String = "."
 const LEDGE: String = "v"
+## Slice 324: a collapsed cell (rubble), as solid as a wall but drawn as a heap.
+const RUBBLE: String = "x"
 
 var id: String = ""
 var title: String = ""
@@ -32,9 +34,33 @@ var levers: Array[Dictionary] = []
 var doors: Array[Dictionary] = []
 ## Free-form extra props for a later slice's scene: [{ "kind": String, "cell": Vector2i }].
 var pieces: Array[Dictionary] = []
-## Where the exit hatch leads (a scene path) and what to call it.
+## Where the exit hatch leads (a scene path) and what to call it. With `stairs` and no
+## exit scene, the area has no hatch of its own: its way out is the stairs.
 var exit_scene: String = ""
 var exit_text: String = "Back up the hatch"
+
+# --- Slice 324: generic puzzle parts. All optional; an area without them is as before. ---
+
+## Stairs to another registered area: [{ "id", "cell", "to_area", "to_cell" }].
+var stairs: Array[Dictionary] = []
+## Named rooms, for the look and the light: [{ "id", "rect": Rect2i, "floor": Color,
+## "breaker": String (may be ""), "dark": bool (optional; the area's dark when missing) }].
+var rooms: Array[Dictionary] = []
+## Breakers: [{ "id", "cell", "needs": [breaker refs] }]. A ref is a breaker id here, or
+## "area_id:breaker_id" for one on another floor.
+var breakers: Array[Dictionary] = []
+## Doors may also carry "breaker": a powered door that opens once that breaker is thrown
+## (unless a lever, keypad or bulkhead opens it instead).
+## Keypads: [{ "id", "cell", "door", "code": String, "breaker": String }].
+var keypads: Array[Dictionary] = []
+## Jammed bulkheads: [{ "id", "cell", "door", "presses": int }].
+var bulkheads: Array[Dictionary] = []
+## Logs to read: [{ "id", "cell", "breaker": String (optional) }]; their text lives in a data file.
+var logs: Array[Dictionary] = []
+## Areas with the same non-empty log_set share one "read them all" reward, saved under the
+## log_set's own area id.
+var log_set: String = ""
+var log_reward: Dictionary = {}
 
 static var _registry: Dictionary = {}
 
@@ -68,6 +94,8 @@ static func _ensure() -> void:
 ## factory in its own file.
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
+	_registry[ColonyRuin.ID] = ColonyRuin.build()
+	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 
 
 func width() -> int:
@@ -134,6 +162,66 @@ func door_ids() -> Array[String]:
 	return out
 
 
+## True for a cell nobody stands in: a wall or rubble.
+func is_solid(cell: Vector2i) -> bool:
+	var c: String = char_at(cell)
+	return c == WALL or c == RUBBLE
+
+
+## True when the area has its own hatch out (the stairs-only floors do not).
+func has_exit() -> bool:
+	return exit_scene != "" or stairs.is_empty()
+
+
+## The entry of `list` whose "id" is `entry_id`, or {}.
+static func entry_in(list: Array[Dictionary], entry_id: String) -> Dictionary:
+	for entry: Dictionary in list:
+		if str(entry["id"]) == entry_id:
+			return entry
+	return {}
+
+
+func door_in(door_id: String) -> Dictionary:
+	return entry_in(doors, door_id)
+
+
+func breaker_in(breaker_id: String) -> Dictionary:
+	return entry_in(breakers, breaker_id)
+
+
+func keypad_in(keypad_id: String) -> Dictionary:
+	return entry_in(keypads, keypad_id)
+
+
+func bulkhead_in(bulkhead_id: String) -> Dictionary:
+	return entry_in(bulkheads, bulkhead_id)
+
+
+func log_in(log_id: String) -> Dictionary:
+	return entry_in(logs, log_id)
+
+
+func stair_in(stair_id: String) -> Dictionary:
+	return entry_in(stairs, stair_id)
+
+
+## The room `cell` is in, or {}.
+func room_at(cell: Vector2i) -> Dictionary:
+	for room: Dictionary in rooms:
+		if (room["rect"] as Rect2i).has_point(cell):
+			return room
+	return {}
+
+
+## Every cell a walker is meant to use, with what it is: [[kind, id, cell]].
+func targets() -> Array:
+	var out: Array = []
+	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
+		for entry: Dictionary in pair[1]:
+			out.append([pair[0], str(entry["id"]), entry["cell"]])
+	return out
+
+
 ## Why this definition cannot be built, or "".
 func problem() -> String:
 	if id == "" or rows.is_empty():
@@ -142,9 +230,47 @@ func problem() -> String:
 		if row.length() != width():
 			return "Rows of '%s' differ in length." % id
 	for cell: Vector2i in [spawn_cell, hatch_cell]:
-		if char_at(cell) == WALL:
+		if is_solid(cell):
 			return "'%s' has a spawn or hatch in a wall." % id
 	for lever: Dictionary in levers:
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
+	var seen: Dictionary = {}
+	for target: Array in targets():
+		if is_solid(target[2]):
+			return "'%s' has a %s '%s' in a wall." % [id, target[0], target[1]]
+		var key: String = "%s:%s" % [target[0], target[1]]
+		if seen.has(key):
+			return "'%s' repeats the %s id '%s'." % [id, target[0], target[1]]
+		seen[key] = true
+	for door: Dictionary in doors:
+		if is_solid(door["cell"]):
+			return "'%s' has a door in a wall." % id
+		if str(door.get("breaker", "")) != "" and breaker_in(str(door["breaker"])).is_empty():
+			return "A door of '%s' waits on a breaker that is not there." % id
+	for list: Array[Dictionary] in [keypads, bulkheads]:
+		for entry: Dictionary in list:
+			if not str(entry["door"]) in door_ids():
+				return "'%s' opens a door that is not there." % str(entry["id"])
+	for keypad: Dictionary in keypads:
+		if str(keypad["code"]).length() != 4 or not str(keypad["code"]).is_valid_int():
+			return "Keypad '%s' needs a four-digit code." % str(keypad["id"])
+	for bulkhead: Dictionary in bulkheads:
+		if int(bulkhead["presses"]) < 1:
+			return "Bulkhead '%s' needs at least one press." % str(bulkhead["id"])
+	for list: Array[Dictionary] in [keypads, logs, rooms]:
+		for entry: Dictionary in list:
+			var breaker_id: String = str(entry.get("breaker", ""))
+			if breaker_id != "" and breaker_in(breaker_id).is_empty():
+				return "'%s' waits on a breaker '%s' that is not there." % [str(entry["id"]), breaker_id]
+	for breaker: Dictionary in breakers:
+		for need: Variant in breaker.get("needs", []):
+			if not ":" in str(need) and breaker_in(str(need)).is_empty():
+				return "Breaker '%s' needs '%s', which is not there." % [str(breaker["id"]), str(need)]
+	for stair: Dictionary in stairs:
+		var other: WalkArea = _registry.get(str(stair["to_area"]))
+		if other == null:
+			return "Stairs '%s' lead to an unknown area." % str(stair["id"])
+		if other.is_solid(stair["to_cell"]):
+			return "Stairs '%s' land in a wall." % str(stair["id"])
 	return ""

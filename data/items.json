@@ -23,5 +23,45 @@
     "seller": "bram",
     "due_m": 1500,
     "_note": "Bram re-torques the rover's five wheel nuts, in star order, once it has driven due_m meters since the last time [PLACEHOLDER]. Free. Nothing gets worse when it is overdue. The XP is in skills.json (service_wheels, lab_wheels) [PLACEHOLDER]. Torque to Spec (scripts/minigames/torque_to_spec.gd) is played here while a quest step carries it: a score of 60 or more multiplies this service's XP and nothing else."
+  },
+  "decor_bunk_lamp": {
+    "display_name": "Bunk Lamp",
+    "kind": "decor",
+    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+  },
+  "decor_crew_photo": {
+    "display_name": "Crew Photo",
+    "kind": "decor",
+    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+  },
+  "decor_seed_tray": {
+    "display_name": "Empty Seed Tray",
+    "kind": "decor",
+    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+  },
+  "decor_mission_plaque": {
+    "display_name": "Mission Plaque",
+    "kind": "decor",
+    "_note": "Slice 324: loot from the collapsed colony habitat (commemorative, unwanted). TODO(331): a house decor piece [PLACEHOLDER]."
+  },
+  "old_standard_mass": {
+    "display_name": "Old Standard: 1 kg Mass",
+    "kind": "old_standard",
+    "_note": "Slice 324: a worn calibration standard from the colony lab (reads light) [PLACEHOLDER]. Not yet usable as a reference."
+  },
+  "old_standard_gauge_block": {
+    "display_name": "Old Standard: Gauge Block",
+    "kind": "old_standard",
+    "_note": "Slice 324: a worn calibration standard from the colony lab [PLACEHOLDER]. Not yet usable as a reference."
+  },
+  "old_standard_thermometer": {
+    "display_name": "Old Standard: Thermometer",
+    "kind": "old_standard",
+    "_note": "Slice 324: a worn calibration standard from the colony command room [PLACEHOLDER]. Not yet usable as a reference."
+  },
+  "recipe_card_colony_stew": {
+    "display_name": "Recipe Card: Colony Stew",
+    "kind": "recipe_card",
+    "_note": "Slice 324: a recipe card from the colony storeroom. TODO(330): unlocks a recipe once cooking lands [PLACEHOLDER]."
   }
 }
