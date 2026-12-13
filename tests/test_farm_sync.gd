@@ -5,7 +5,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const PATH: String = "user://test_farm_sync.save"
 ## Saved variables no signal shows: bookkeeping, or shown only when asked.
 const NO_SIGNAL: Array[String] = [
-	# walk_areas and walk_collectibles stay here: not every writer emits,
+	# walk_areas stays here: not every writer emits,
 	# so putting them on workshop_changed would claim a sync that does not happen.
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",

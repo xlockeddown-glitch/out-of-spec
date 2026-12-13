@@ -78,13 +78,50 @@ func test_a_guest_move_requires_the_destination_in_reach() -> String:
 				result = "Moving out of the guest's reach must refuse the destination and leave the fence. %s" % moved
 			elif commands.execute("player_1", &"move_structure", [from, to, 0]) != "":
 				result = "The distant destination must be otherwise usable."
-			else:
-				var back: String = commands.execute(guest, &"move_structure", [to, from, 0])
-				if back != "" or gs.structures != original:
-					result = "A guest must be able to move a carried fence to a near destination from far away. %s" % back
+
 	gs.free()
 	commands.free()
 	return result
+
+
+func test_a_guest_move_refuses_a_far_source_even_with_a_near_destination() -> String:
+	var commands: Node = CommandsScript.new()
+	commands.state = _make()
+	var gs: Node = commands.state
+	var guest := "player_2"
+	var source := _open(gs)
+	var dest := _open(gs, source)
+	var result := "No open cells for the near and far move endpoints."
+	if source != Structures.NO_ORIGIN and dest != Structures.NO_ORIGIN:
+		var from := Vector3i(source.x, 0, source.y)
+		var to := Vector3i(dest.x, 0, dest.y)
+		gs.structures[source] = { "kind": "fence", "rot": 0, "wear": 0 }
+		_park(gs, guest, dest)
+		var moved: String = commands.execute(guest, &"move_structure", [from, to, 0])
+		result = ""
+		if moved != CommandsScript.FAR_REFUSAL or not gs.structures.has(source) or gs.structures.has(dest):
+			result = "A near destination must not let the guest move a distant fence. %s" % moved
+	gs.free()
+	commands.free()
+	return result
+
+
+func test_structure_reach_refuses_malformed_arguments_and_missing_sources() -> String:
+	for case: Array in [
+		[&"move_structure", [Vector3i.ZERO, Vector3i.ZERO]],
+		[&"move_structure", [Vector3i.ZERO, Vector2i.ZERO, 0]],
+		[&"place_structure", [Vector3i.ZERO, 1, 0]],
+		[&"place_structure", [Vector3i.ZERO, "fence", "0"]],
+		[&"place_structure", [Vector3i.ZERO, "", 0]],
+	]:
+		if FarmCommands.is_within_reach(case[0], case[1]):
+			return "Malformed structure reach arguments must refuse: %s" % [case]
+	var commands: Node = CommandsScript.new()
+	commands.state = _make()
+	var allowed: bool = commands.is_within_reach(&"move_structure", [Vector3i.ZERO, Vector3i.ONE, 0])
+	commands.state.free()
+	commands.free()
+	return "Moving a missing structure must refuse." if allowed else ""
 
 
 func test_a_guest_can_place_a_structure_with_its_near_edge_in_reach() -> String:
@@ -103,6 +140,11 @@ func test_a_guest_can_place_a_structure_with_its_near_edge_in_reach() -> String:
 		gs.give_skill_xp("building", gs.xp_for_level(Structures.level_of(kind)), guest)
 		var placed: String = commands.execute(guest, &"place_structure", [Vector3i(origin.x, 0, origin.y), kind, 0])
 		result = "" if placed == "" and gs.structures.has(origin) else "A guest must be able to build when the near edge is in reach. %s" % placed
+		if result == "":
+			var source := Vector3i(origin.x, 0, origin.y)
+			var dest := source + Vector3i(3, 0, 0)
+			if not commands.is_within_reach(&"move_structure", [source, dest, 1], guest):
+				result = "Moving must accept a source whose near edge is in reach, even if its origin is farther away."
 	gs.free()
 	commands.free()
 	return result

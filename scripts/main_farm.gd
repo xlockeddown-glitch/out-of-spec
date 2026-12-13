@@ -885,7 +885,7 @@ func _update_build_preview() -> void:
 	if _build_carrying and not GameState.structures.has(_build_carry):
 		_build_carrying = false  # taken down (or moved) by someone else
 	if _build_carrying:
-		kind = str(GameState.structures[_build_carry].get("kind", kind))
+		kind = _carried_build_kind()
 		skip = _build_carry
 	at = _build_origin(at, kind, rot)
 	# The full rule check is not cheap: rerun it when the target changes, else
@@ -967,13 +967,17 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 	_update_build_preview()
 
 
+func _carried_build_kind() -> String:
+	return str(GameState.structures.get(_build_carry, {}).get("kind", _build_kind))
+
+
 func _build_place() -> void:
 	if not _build_stopped():
 		_hud.push_log("BUILD: stop the rover first.")
 		return
 	var at: Vector2i = _build_cell()
 	if _build_carrying:
-		at = _build_origin(at, _build_kind, _build_rot)
+		at = _build_origin(at, _carried_build_kind(), _build_rot)
 		var moved: String = await FarmCommands.request(&"move_structure", [Vector3i(_build_carry.x, 0, _build_carry.y), Vector3i(at.x, 0, at.y), _build_rot])
 		if not is_inside_tree():
 			return

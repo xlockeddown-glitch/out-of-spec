@@ -109,11 +109,19 @@ func test_curlyhair_petting_and_outing_at_level_two_are_cosmetic() -> String:
 	var allowed := farm.pet_out_allowed(area)
 	farm.visit_walk_area(area.id, player)
 	var after_outing := farm.skill_xp("taming")
+	var days_open: bool = farm._pet_record(player)["days"].is_empty()
+	var required := farm.xp_for_level(Pets.training_level("pet_outing_curlyhair"))
+	farm.give_skill_xp("taming", required - initial, player)
+	farm.pet_companion()
+	farm.visit_walk_area(area.id, player)
+	var after_training := farm.skill_xp("taming")
 	_free(farm)
 	if selected != "" or petted != "" or not allowed:
 		return "At level 2 the Curlyhair should be selectable, pettable and allowed on a mine outing."
 	if after_petting != initial or after_outing != initial:
 		return "Taming XP after petting and outing: %d, %d (expected %d for both)." % [after_petting, after_outing, initial]
+	if not days_open or after_training != required + _xp("pet_pet_curlyhair") + _xp("pet_outing_curlyhair"):
+		return "Cosmetic activities must leave the same day's training available."
 	return ""
 
 
@@ -222,10 +230,12 @@ func test_taming_training_table_has_varied_valid_sources() -> String:
 
 func test_rare_find_grants_the_looting_player_a_tarantula_once() -> String:
 	var farm := _farm()
+	var required := farm.xp_for_level(Pets.training_level("pet_rare_crystal_weaver"))
+	farm.give_skill_xp("taming", required, GUEST)
 	farm._grant_walk_reward({ "find": "pet_rare" }, GUEST)
 	farm._rare_find_hook("pet_rare", GUEST)
 	var passed: bool = farm.owned_pets().is_empty() and farm.owned_pets(GUEST) == {"crystal_weaver": "rare"}
-	passed = passed and farm.skill_xp("taming", GUEST) == _xp("pet_rare_crystal_weaver")
+	passed = passed and farm.skill_xp("taming", GUEST) == required + _xp("pet_rare_crystal_weaver")
 	_free(farm)
 	return "" if passed else "The rare find should grant the looter one Crystal Weaver and XP."
 
@@ -245,7 +255,7 @@ func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
 	farm.update_quests(present, false)
 	var passed: bool = feed == "" and farm.owned_pets().get("curlyhair") == "quest"
 	passed = passed and "Bok!" in "\n".join(farm.phone_log)
-	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen") + _xp("pet_quest_curlyhair")
+	passed = passed and farm.skill_xp("taming") == initial + _xp("pet_feed_hen")
 	var details := "feed=%s, pets=%s, quest=%s, phone=%s" % [feed, farm.owned_pets(),
 		farm.player_quest_state.get(farm.local_player_id, {}).get("a_small_companion", {}), farm.phone_log]
 	_free(farm)
@@ -454,7 +464,7 @@ func test_pet_save_roundtrips_through_json_and_rejects_malformed_records() -> St
 	var cases := {
 		"bad days key": func(r: Dictionary) -> void: r["days"]["tame_hen"] = 1,
 		"invalid retired pet source": func(r: Dictionary) -> void: r["owned"]["retired_pet"] = 1,
-		"invalid retired pet activity day": func(r: Dictionary) -> void: r["days"]["tame/retired_pet"] = -1,
+		"invalid retired pet activity day": func(r: Dictionary) -> void: r["days"]["pet/retired_pet"] = -1,
 		"non-bool help": func(r: Dictionary) -> void: r["help"] = "yes",
 		"fractional day": func(r: Dictionary) -> void: r["days"]["pet/hen"] = 1.5,
 	}
@@ -474,7 +484,7 @@ func test_loading_removes_retired_pets_and_preserves_known_pet_data() -> String:
 	var snapshot := loaded.farm_to_dict()
 	snapshot["player_pets"] = {
 		GUEST: {
-			"owned": { "hen": "taming", "retired_pet": "quest" },
+			"owned": { "hen": "taming", "rabbit": "taming", "retired_pet": "quest" },
 			"active": "retired_pet",
 			"help": true,
 			"days": { "pet/hen": 2, "pet/retired_pet": 2, "outing/other_retired_pet": 3 },
@@ -482,7 +492,7 @@ func test_loading_removes_retired_pets_and_preserves_known_pet_data() -> String:
 	}
 	var problem := loaded.farm_from_dict(snapshot)
 	var record: Dictionary = loaded.player_pets.get(GUEST, {})
-	var expected := { "owned": { "hen": "taming" }, "active": "", "help": true, "days": { "pet/hen": 2 } }
+	var expected := { "owned": { "hen": "taming", "rabbit": "taming" }, "active": "", "help": true, "days": { "pet/hen": 2 } }
 	_free(loaded)
 	if problem != "" or record != expected:
 		return "Expected the known pet, help setting and activity to survive loading: %s %s." % [problem, record]

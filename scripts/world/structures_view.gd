@@ -35,7 +35,7 @@ var _ghost_key: String = ""
 
 func _ready() -> void:
 	GameState.structures_changed.connect(refresh)
-	GameState.terrain_changed.connect(refresh)
+	GameState.terrain_changed.connect(refresh.bind(true))
 	refresh()
 
 
@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 
 
 ## Draws what changed. Gone structures are freed at once.
-func refresh() -> void:
+func refresh(terrain_changed: bool = false) -> void:
 	var gone: Array[Vector2i] = []
 	for origin: Vector2i in _nodes:
 		if not GameState.structures.has(origin):
@@ -53,11 +53,17 @@ func refresh() -> void:
 		_drop(origin)
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
-		var sig: String = _signature(origin, rec)
+		var kind := str(rec.get("kind", ""))
+		var rot := int(rec.get("rot", 0))
+		var wear := int(rec.get("wear", 0))
+		var sig := "%s|%d|%d" % [kind, rot, wear]
 		if _shown.get(origin, "") == sig and _nodes.has(origin):
+			if terrain_changed:
+				var node: Node3D = _nodes[origin]
+				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + Structures.height_of(kind) * 0.5
 			continue
 		_drop(origin)
-		var built: Node3D = _build(origin, str(rec.get("kind", "")), int(rec.get("rot", 0)), int(rec.get("wear", 0)), false, true)
+		var built: Node3D = _build(origin, kind, rot, wear, false, true)
 		if built == null:
 			continue
 		built.name = "%d_%d" % [origin.x, origin.y]
@@ -90,13 +96,6 @@ func _drop(origin: Vector2i) -> void:
 		_nodes[origin].free()
 		_nodes.erase(origin)
 	_shown.erase(origin)
-
-
-func _signature(origin: Vector2i, rec: Dictionary) -> String:
-	var kind := str(rec.get("kind", ""))
-	var rot := int(rec.get("rot", 0))
-	var ground := Terrain.height(_center(origin, Structures.footprint_size(kind, rot)), GameState.dug)
-	return "%s|%d|%d|%.3f" % [kind, rot, int(rec.get("wear", 0)), ground]
 
 
 func _center(origin: Vector2i, size: Vector2i) -> Vector2:

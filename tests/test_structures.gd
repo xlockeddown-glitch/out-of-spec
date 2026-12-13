@@ -20,6 +20,17 @@ class BuildHUD extends FieldPhoneHUD:
 		pass
 
 
+class BuildMoveFarm extends "res://scripts/main_farm.gd":
+	func _build_stopped() -> bool:
+		return true
+
+	func _build_cell() -> Vector2i:
+		return Vector2i(10, 10)
+
+	func _build_origin(target: Vector2i, kind: String, rot: int) -> Vector2i:
+		return Structures.placement_origin(target, kind, rot, Vector2.LEFT)
+
+
 func _make(world_seed: int = SEED) -> Node:
 	var gs: Node = GameStateScript.new()
 	gs.build_registry()
@@ -591,6 +602,31 @@ func test_build_mode_can_close_when_the_rover_is_away() -> String:
 	if not closed:
 		return "An away rover must not prevent closing Build Mode and dropping the carry."
 	return "" if still_closed else "Build Mode must stay closed when the rover is away."
+
+
+func test_carrying_sends_the_carried_kind_footprint_and_selected_rotation() -> String:
+	var farm := BuildMoveFarm.new()
+	var source := Vector2i(-10, -10)
+	var saved := GameState.structures.duplicate(true)
+	var was_guest := FarmCommands.guest
+	var old_remote := FarmCommands.remote
+	var sent: Array = []
+	GameState.structures[source] = { "kind": "tool_barn", "rot": 0, "wear": 0 }
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> String:
+		sent.append_array([action, arguments])
+		return ""
+	farm._build_carrying = true
+	farm._build_carry = source
+	farm._build_kind = "fence"
+	farm._build_rot = 1
+	await farm._build_place()
+	FarmCommands.remote = old_remote
+	FarmCommands.guest = was_guest
+	GameState.structures = saved
+	farm.free()
+	var expected := [&"move_structure", [Vector3i(-10, 0, -10), Vector3i(9, 0, 10), 1]]
+	return "" if sent == expected else "Expected the move command to use the rotated barn's footprint: %s" % [sent]
 
 
 func test_the_view_builds_every_kind_and_frees() -> String:

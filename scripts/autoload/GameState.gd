@@ -1963,7 +1963,7 @@ func put_farm(data: Dictionary) -> void:
 				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
 		elif field in ["recipes_known", "dishes_held"] and value is Dictionary:
 			set(field, Cooking.clean_counts(value))  # JSON gives whole floats
-		elif field == "player_pets":
+		elif field == "player_pets" and value is Dictionary:
 			player_pets = Pets.clean(value)
 		elif field == "hydro_trays":
 			hydro_trays = HydroRules.clean(value)
@@ -14593,7 +14593,7 @@ func grant_pet(species: String, source: String, player_id: String = "") -> bool:
 		return false
 	owned[species] = source
 	if source in ["quest", "rare"] and Pets.source_exists(source, species):
-		_award_xp(Pets.source(source, species), id)
+		_award_pet_training_xp(source, species, id)
 	pets_changed.emit()
 	return true
 
@@ -14685,8 +14685,12 @@ func _award_pet_daily(activity: String, species: String, player_id: String) -> b
 	var day := GameClock.get_day_index()
 	if int(days.get(key, -1)) == day:
 		return false
+	# Below the training tier the activity is cosmetic and leaves the day open.
+	var source := Pets.source(activity, species)
+	if skill_level("taming", player_id) < Pets.training_level(source):
+		return true
 	days[key] = day
-	_award_pet_training_xp(activity, species, player_id)
+	_award_xp(source, player_id)
 	pets_changed.emit()
 	return true
 

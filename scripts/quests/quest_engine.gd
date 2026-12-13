@@ -545,8 +545,11 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	for player: Variant in entry["players"]:
 		if player in known or player in present:
 			players.append(str(player))
+	var recipe_players: Array = (entry["players"] as Array).duplicate()
 	if owner != "":
 		players = [owner]
+		if not owner in recipe_players:
+			recipe_players.append(owner)
 	if int(rewards.get("credits", 0)) > 0:
 		farm.add_credits(int(rewards["credits"]))
 	# The amount written on the quest, in any lab (section 3.2.1).
@@ -573,7 +576,9 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 		for key: String in rewards:
 			if key.begins_with(PET_REWARD_PREFIX) and rewards[key] == true:
 				farm.grant_pet(key.trim_prefix(PET_REWARD_PREFIX), "quest", player)
-			elif key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
+	for key: String in rewards:
+		if key.begins_with(RECIPE_REWARD_PREFIX) and rewards[key] == true:
+			for player: String in recipe_players:
 				farm.learn_recipe(player, key.trim_prefix(RECIPE_REWARD_PREFIX))
 	# Slice 331: one decor piece for the house stock, once for the farm.
 	var decor_reward: String = str(rewards.get(DECOR_REWARD, ""))

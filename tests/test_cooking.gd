@@ -266,12 +266,19 @@ func test_a_missing_second_fish_preserves_the_first_and_other_ingredients() -> S
 	gs.walk_collectibles = { "ice_salt": 1 }
 	var saved_hook: Script = Cooking.fishing_override
 	Cooking.fishing_override = _fake_fishing(["carp"], false)
-	var consumed: bool = Cooking.consume(gs, ME, { "fish_carp": 2, "biscuit_reed": 1, "ice_salt": 1 })
+	var ingredients := { "fish_carp": 2, "biscuit_reed": 1, "ice_salt": 1 }
+	var consumed: bool = Cooking.consume(gs, ME, ingredients)
 	var held: Array = Cooking.fishing_override.get("held")
-	Cooking.fishing_override = saved_hook
 	var problem := ""
 	if consumed or held != ["carp"] or _crop_count(gs, "biscuit_reed") != 1 or gs.walk_collectibles != { "ice_salt": 1 }:
 		problem = "A short catch must refuse without taking its fish, crops or crawl ingredients."
+	else:
+		Cooking.fishing_override = _fake_fishing(["carp", "carp"], false)
+		consumed = Cooking.consume(gs, ME, ingredients)
+		held = Cooking.fishing_override.get("held")
+		if not consumed or not held.is_empty() or _crop_count(gs, "biscuit_reed") != 0 or int(gs.walk_collectibles.get("ice_salt", 0)) != 0:
+			problem = "With two fish held, cooking must consume both fish and the other ingredients."
+	Cooking.fishing_override = saved_hook
 	gs.free()
 	return problem
 
@@ -326,7 +333,7 @@ func test_cards_are_per_player() -> String:
 	return problem
 
 
-func test_three_veins_completion_teaches_its_quest_recipe_to_the_owner() -> String:
+func test_three_veins_completion_teaches_its_quest_recipe_to_participants() -> String:
 	var gs: GameStateScript = _state()
 	var quest: Dictionary = DataManager.get_record(&"quests", "three_veins", "quests")
 	var present: Array[String] = [ME, GUEST]
@@ -337,8 +344,8 @@ func test_three_veins_completion_teaches_its_quest_recipe_to_the_owner() -> Stri
 	var problem := ""
 	if Cooking.status(gs, ME, QUEST_RECIPE) != "known":
 		problem = "Finishing Three Veins must teach Thin Air Broth to the quest's owner."
-	elif Cooking.is_known(gs, GUEST, QUEST_RECIPE):
-		problem = "An owner's quest must leave the other participant's recipe book alone."
+	elif not Cooking.is_known(gs, GUEST, QUEST_RECIPE):
+		problem = "Finishing Three Veins must teach Thin Air Broth to the other participant too."
 	gs.free()
 	return problem
 
