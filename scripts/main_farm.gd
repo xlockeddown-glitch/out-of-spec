@@ -417,9 +417,6 @@ func verb_target() -> Dictionary:
 	var weigh: Dictionary = _weigh_animal_in_reach()
 	if not weigh.is_empty() and GameState.wildlife_survey_active():
 		return {"at": weigh["at"], "verb": weigh["verb"], "action": &"survey"}
-	var frost_pool: Dictionary = _frost_pool_in_reach()
-	if not frost_pool.is_empty() and not CoopWalkers.is_riding(GameState.local_player_id):
-		return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
@@ -432,9 +429,9 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0:
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return {}
+		return _frost_pool_target()
 	if GameState.rover_is_away(_rover.rover_id):
-		return {}
+		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
 	var pad: ParkingPad = null
 	if _notice_pad.rover_inside:
@@ -460,8 +457,16 @@ func verb_target() -> Dictionary:
 	elif _bram_bay.rover_inside:
 		pad = _bram_bay if not GameState.has_wide_treads else null
 	if pad == null:
-		return {}
+		return _frost_pool_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
+
+
+## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
+func _frost_pool_target() -> Dictionary:
+	var frost_pool: Dictionary = _frost_pool_in_reach()
+	if frost_pool.is_empty():
+		return {}
+	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
 
 
 ## True when the tunnel mouth would take the rover: open, and no one else drives.

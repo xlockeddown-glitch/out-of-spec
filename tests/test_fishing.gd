@@ -247,3 +247,184 @@ func test_a_reel_records_for_that_player_only_and_a_lost_fish_gives_nothing() ->
 		problems.append("The lava pool should be gated by level.")
 	_done(gs)
 	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func _in_dome(gs: GameStateScript, player: String) -> void:
+	gs.player_places[player] = [ZonePresence.DOME, 0]
+
+
+func _sized(species_id: String, stars: int, length: float) -> Dictionary:
+	var got: Dictionary = _catch(species_id, stars, length)
+	got["size_pos"] = 0.5
+	return got
+
+
+func test_value_rises_with_every_star_for_every_species() -> String:
+	var problems: Array[String] = []
+	for id: StringName in Fishing.species_ids():
+		for size_pos: float in [0.0, 0.5, 1.0]:
+			for stars: int in range(2, Fishing.MAX_STARS + 1):
+				if Fishing.value_of(String(id), size_pos, stars) <= Fishing.value_of(String(id), size_pos, stars - 1):
+					problems.append("%s at size %s does not rise at %d stars." % [id, size_pos, stars])
+	return "" if problems.is_empty() else "\n".join(problems.slice(0, 5))
+
+
+func test_the_host_bite_and_reel_through_game_state() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	_in_dome(gs, ME)
+	if bool(gs.fish_reel(800, ME).get("ok", false)):
+		problems.append("A reel with no bite should give nothing.")
+	var bite: Dictionary = gs.fish_bite("farm_tank", ME)
+	if not bool(bite.get("ok", false)):
+		problems.append("A bite at the tank was refused: %s" % [bite])
+	elif bite.has("species") or bite.has("name") or not bite.has("level") or not bite.has("difficulty"):
+		problems.append("The client should get level and difficulty only: %s" % [bite])
+	var again: Dictionary = gs.fish_bite("farm_tank", ME)
+	if bool(again.get("ok", false)) or gs._fish_bites.has(ME):
+		problems.append("A bite while one waits should be refused and drop the old one.")
+	if bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
+		problems.append("A second bite right after should wait out the cooldown.")
+	gs._fish_last_bite[ME] = int(gs._fish_last_bite[ME]) - 10000
+	bite = gs.fish_bite("farm_tank", ME)
+	if not bool(bite.get("ok", false)):
+		problems.append("A bite after the cooldown was refused: %s" % [bite])
+	var fast: Dictionary = gs.fish_reel(900, ME)
+	if bool(fast.get("ok", false)) or gs._fish_bites.has(ME) or not Fishing.fish_items(gs, ME).is_empty():
+		problems.append("A reel faster than the minigame can finish should be refused.")
+	gs._fish_last_bite[ME] = int(gs._fish_last_bite[ME]) - 10000
+	gs.fish_bite("farm_tank", ME)
+	(gs._fish_bites[ME] as Dictionary)["t"] = int((gs._fish_bites[ME] as Dictionary)["t"]) - 10000
+	var xp_before: int = gs.skill_xp("fishing", ME)
+	var got: Dictionary = gs.fish_reel(900, ME)
+	if not bool(got.get("ok", false)) or Fishing.fish_items(gs, ME).size() != 1:
+		problems.append("A reel after the minigame time should land the fish: %s" % [got])
+	elif gs.skill_xp("fishing", ME) <= xp_before or int(got.get("xp", 0)) <= 0:
+		problems.append("The catch should pay XP.")
+	elif not got.get("log") is Dictionary or not got.get("bag") is Array or (got["bag"] as Array).size() != 1:
+		problems.append("The reply should carry the log entry and the bag: %s" % [got])
+	if bool(gs.fish_reel(900, ME).get("ok", false)):
+		problems.append("A second reel for one bite should give nothing.")
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_a_player_can_only_fish_where_they_are() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	if bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
+		problems.append("The tank should be refused to someone on the farm.")
+	_in_dome(gs, ME)
+	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool"]:
+		if bool(gs.fish_bite(spot_id, ME).get("ok", false)):
+			problems.append("%s should be refused in the dome." % spot_id)
+	if not bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
+		problems.append("The tank should work in the dome.")
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_legendary_and_milestone_xp_pay_once() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var legend: String = Fishing.legendary_ids()[0]
+	var first_catch: Dictionary = _sized(legend, 9, 60.0)
+	var first: Array[String] = Fishing.xp_sources_for(gs, ME, first_catch, "farm_tank", Fishing.record_catch(gs, ME, first_catch))
+	var second_catch: Dictionary = _sized(legend, 9, 60.0)
+	var second: Array[String] = Fishing.xp_sources_for(gs, ME, second_catch, "farm_tank", Fishing.record_catch(gs, ME, second_catch))
+	if not "fish_legendary" in first or "fish_legendary" in second:
+		problems.append("The legendary source should pay on the first catch only: %s then %s" % [first, second])
+	var half: int = 0
+	for id: StringName in Fishing.species_ids().slice(0, 25):
+		var fish: Dictionary = _sized(String(id), 3, 20.0)
+		if "fish_log_half" in Fishing.xp_sources_for(gs, ME, fish, "farm_tank", Fishing.record_catch(gs, ME, fish)):
+			half += 1
+	if half != 1:
+		problems.append("The 20-species milestone should pay once, paid %d times." % half)
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_fish_ids_stay_with_their_fish_after_another_is_taken() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	Fishing.record_catch(gs, ME, _sized("tilapia", 3, 20.0))
+	Fishing.record_catch(gs, ME, _sized("tilapia", 5, 25.0))
+	Fishing.record_catch(gs, ME, _sized("tilapia", 7, 30.0))
+	var items: Array[Dictionary] = Fishing.fish_items(gs, ME)
+	var keep: String = str(items[2]["id"])
+	var keep_stars: int = int(items[2]["stars"])
+	Fishing.take_fish(gs, ME, str(items[0]["id"]))
+	var taken: Dictionary = Fishing.take_fish(gs, ME, keep)
+	if int(taken.get("stars", 0)) != keep_stars:
+		problems.append("A fish id should still name the same fish: %s" % [taken])
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_the_protocol_is_120() -> String:
+	return "" if CoopSession.PROTOCOL == 120 else "PROTOCOL is %d, expected 120." % CoopSession.PROTOCOL
+
+
+func test_a_guest_keeps_the_reply_and_json_round_trips_the_log() -> String:
+	var problems: Array[String] = []
+	var host: GameStateScript = _state()
+	var guest: GameStateScript = _state()
+	Fishing.record_catch(host, "player_2", _sized("koi_carp", 6, 44.5))
+	var reply: Dictionary = {
+		"ok": true, "species": "koi_carp",
+		"log": Fishing.log_entry(host, "player_2", "koi_carp").duplicate(),
+		"bag": ((host.fish_bags["player_2"] as Dictionary)["koi_carp"] as Array).duplicate(true),
+	}
+	Fishing.apply_reply(guest, "player_2", reply)
+	if int(Fishing.log_entry(guest, "player_2", "koi_carp").get("count", 0)) != 1 or Fishing.fish_items(guest, "player_2").size() != 1:
+		problems.append("The guest should hold the host's log entry and bag.")
+	var data: Dictionary = JSON.parse_string(JSON.stringify({
+		"fish_log": host.fish_log, "fish_bags": host.fish_bags, "fish_next_id": host.fish_next_id, "fish_paid": host.fish_paid }))
+	if Fishing.saved_problem(data) != "":
+		problems.append("A JSON round trip of the log was refused: %s" % Fishing.saved_problem(data))
+	_done(host)
+	_done(guest)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_bad_saved_fish_data_is_refused() -> String:
+	var problems: Array[String] = []
+	var good_fish: Array = [20.0, 0.4, 3, 1]
+	var cases: Dictionary = {
+		"unknown species in log": { "fish_log": { ME: { "nope": { "count": 1, "best_cm": 1.0, "best_kg": 1.0, "best_stars": 1 } } } },
+		"eleven stars in log": { "fish_log": { ME: { "tilapia": { "count": 1, "best_cm": 1.0, "best_kg": 1.0, "best_stars": 11 } } } },
+		"huge count": { "fish_log": { ME: { "tilapia": { "count": 2.0e9, "best_cm": 1.0, "best_kg": 1.0, "best_stars": 1 } } } },
+		"unknown fish species": { "fish_next_id": 1, "fish_bags": { ME: { "nope": [good_fish] } } },
+		"non-array fish": { "fish_next_id": 1, "fish_bags": { ME: { "tilapia": [5] } } },
+		"negative number": { "fish_next_id": 1, "fish_bags": { ME: { "tilapia": [[-1.0, 0.4, 3, 1]] } } },
+		"eleven stars in bag": { "fish_next_id": 1, "fish_bags": { ME: { "tilapia": [[20.0, 0.4, 11, 1]] } } },
+		"repeated id": { "fish_next_id": 1, "fish_bags": { ME: { "tilapia": [good_fish, good_fish] } } },
+		"id past the counter": { "fish_next_id": 0, "fish_bags": { ME: { "tilapia": [good_fish] } } },
+	}
+	var over: Array = []
+	for i: int in Fishing.BAG_CAP + 1:
+		over.append([20.0, 0.4, 3, i + 1])
+	cases["over the bag cap"] = { "fish_next_id": 100, "fish_bags": { ME: { "tilapia": over } } }
+	for label: String in cases:
+		if Fishing.saved_problem(cases[label]) == "":
+			problems.append("Should be refused: %s." % label)
+	if Fishing.saved_problem({ "fish_next_id": 1, "fish_bags": { ME: { "tilapia": [good_fish] } } }) != "":
+		problems.append("A good bag was refused.")
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_forgetting_a_guest_erases_their_fish_data() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	gs.guest_ids["h"] = "player_2"
+	Fishing.record_catch(gs, "player_2", _sized("tilapia", 3, 20.0))
+	gs.fish_paid["player_2"] = { "fish_log_half": true }
+	gs._fish_bites["player_2"] = { "ok": true }
+	gs._fish_last_bite["player_2"] = 1
+	var present: Array[String] = [ME]
+	gs._forget_a_guest(present)
+	if gs.fish_log.has("player_2") or gs.fish_bags.has("player_2") or gs.fish_paid.has("player_2") or gs._fish_bites.has("player_2") or gs._fish_last_bite.has("player_2"):
+		problems.append("A forgotten guest's fish data should be gone.")
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)

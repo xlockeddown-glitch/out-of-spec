@@ -810,30 +810,50 @@ var planting_offset_steps: int = 0
 var player_skill_xp: Dictionary = {}
 ## Slice 326 fishing (scripts/systems/fishing.gd owns the shapes): each player's own catch log
 ## { player: { species: { count, best_cm, best_kg, best_stars } } } and fish bag
-## { player: { species: [[length_cm, weight_kg, stars], ...] } }. Nothing here is shared.
+## { player: { species: [[length_cm, weight_kg, stars, fish id number], ...] } }. Nothing here is shared.
 var fish_log: Dictionary = {}
 var fish_bags: Dictionary = {}
-## Host only, not saved: the bite each player is playing now { player: { spot, species, level } }.
+## The last fish id number given out (each fish keeps its own, see Fishing.fish_items), and
+## the once-only XP sources each player was paid { player: { source: true } }. Saved.
+var fish_next_id: int = 0
+var fish_paid: Dictionary = {}
+## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
+## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
+var _fish_last_bite: Dictionary = {}
 
 
-## Host: a fish takes the line at `spot_id`. Returns { ok, species, name, difficulty,
-## level } or { ok: false, reason }. The rod waits on this answer, then plays the
-## minigame and calls fish_reel with how well it went.
+## Host: a fish takes the line at `spot_id`. Returns { ok, difficulty, level } (the species
+## stays with the host until the reel) or { ok: false, reason }. The rod waits on this
+## answer, then plays the minigame and calls fish_reel with how well it went.
 func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var player: String = _player(player_id)
+	var now: int = Time.get_ticks_msec()
+	if _fish_bites.has(player):
+		# A bite is already waiting: the old one gets away, and nothing is rolled.
+		_fish_bites.erase(player)
+		return { "ok": false, "escaped": true, "reason": "The last fish got away." }
+	if not Fishing.at_spot(self, player, spot_id):
+		return { "ok": false, "reason": "You are not at that water." }
+	if now - int(_fish_last_bite.get(player, now - Fishing.BITE_COOLDOWN_MSEC)) < Fishing.BITE_COOLDOWN_MSEC:
+		return { "ok": false, "reason": "The line is still settling." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
 	if bool(bite.get("ok", false)):
+		bite["t"] = now
 		_fish_bites[player] = bite
-	return bite
+		_fish_last_bite[player] = now
+	return Fishing.public_bite(bite)
 
 
 ## Host: ends the bite from fish_bite. `quality_pm` (0 to 1000) is the minigame
-## result in thousandths, 0 when the fish got away. Returns the catch or { ok: false }.
+## result in thousandths, 0 when the fish got away. Returns the catch (with the player's
+## log entry and the bag of that species, for a guest to keep) or { ok: false }.
 func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var player: String = _player(player_id)
 	var bite: Dictionary = _fish_bites.get(player, {})
 	_fish_bites.erase(player)
+	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
+		return { "ok": false, "reason": "It got away." }
 	return Fishing.reel(self, player, bite, quality_pm)
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
@@ -1129,11 +1149,11 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "fish_log", "fish_bags"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "fish_log", "fish_bags", "fish_paid", "fish_next_id"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"walk_heaters", "_fish_bites",
+	"walk_heaters", "_fish_bites", "_fish_last_bite",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -1745,6 +1765,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	player_places.clear()
+	_fish_bites.clear()
+	_fish_last_bite.clear()
 	_in_transit.clear()
 	_prune_cold()
 	_cold_kept.clear()
@@ -3216,6 +3238,9 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			fish_paid.erase(player_id)
+			_fish_bites.erase(player_id)
+			_fish_last_bite.erase(player_id)
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)

@@ -15,6 +15,14 @@ const BAG_CAP: int = 40
 ## Quality counts this much of the grade; size position counts the rest.
 const QUALITY_WEIGHT: float = 0.4
 const STAR_STEP: float = 0.06
+## The soonest a reel may follow its bite: three presses of half a second [PLACEHOLDER].
+const MIN_REEL_MSEC: int = 1500
+## The wait between one player's bites [PLACEHOLDER].
+const BITE_COOLDOWN_MSEC: int = 2000
+## Most a saved log count may be.
+const MOST_COUNT: float = 1.0e9
+## Log sizes that pay a once-only XP source.
+const MILESTONES: Dictionary = { "fish_log_half": 20, "fish_log_most": 30 }
 
 ## Where each crawl's pool is: area id -> [spot id, floor cell]. WalkArea reads this.
 const AREA_SPOT_CELLS: Dictionary = {
@@ -125,9 +133,13 @@ static func grade_stars(size_pos: float, quality: float) -> int:
 
 
 ## Credits for a fish: base value x size factor x star multiplier.
+## It rises by at least 1 credit with every star, even for a cheap fish.
 static func value_of(species_id: String, size_pos: float, stars: int) -> int:
-	var base: float = float(species(species_id).get("value", 1))
-	return maxi(1, roundi(base * size_factor(size_pos) * star_multiplier(stars)))
+	var base: float = float(species(species_id).get("value", 1)) * size_factor(size_pos)
+	var value: int = maxi(1, roundi(base * star_multiplier(1)))
+	for star: int in range(2, clampi(stars, 1, MAX_STARS) + 1):
+		value = maxi(roundi(base * star_multiplier(star)), value + 1)
+	return value
 
 
 ## Where a length falls in the species' range, 0..1.
@@ -155,6 +167,27 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 
 
 # --- Host: bite and reel ---------------------------------------------------------
+
+## Whether `player` is at the water of `spot_id`: in the crawl that has it, in the dome
+## for the tank, or on the farm for the Frost Flats pool (as WalkPuzzles.AREA_ACTIONS
+## checks the area).
+static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
+	var areas: Array = spot(spot_id).get("areas", [])
+	if not areas.is_empty():
+		for area_id: Variant in areas:
+			if gs._walkers().is_in_area(player, str(area_id)):
+				return true
+		return false
+	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
+	return gs.place_of(player) == place and not gs._walkers().is_in_area(player)
+
+
+## What a client may know of a bite before the reel: not the species.
+static func public_bite(the_bite: Dictionary) -> Dictionary:
+	if not bool(the_bite.get("ok", false)):
+		return the_bite
+	return { "ok": true, "difficulty": the_bite["difficulty"], "level": the_bite["level"] }
+
 
 ## Host: a bite for `player` at `spot_id`.
 static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
@@ -188,6 +221,7 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 		return { "ok": false, "reason": "Nothing on the line." }
 	var spot_id: String = str(the_bite.get("spot", ""))
 	var is_new: bool = record_catch(gs, player, got)
+	var species_id: String = str(got["species"])
 	var sources: Array[String] = xp_sources_for(gs, player, got, spot_id, is_new)
 	var xp: int = 0
 	for source: String in sources:
@@ -198,8 +232,20 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	got["new"] = is_new
 	got["xp"] = xp
 	got["spot"] = spot_id
-	got["name"] = str(species(str(got["species"])).get("name", got["species"]))
+	got["name"] = str(species(species_id).get("name", species_id))
+	# The guest keeps its own copy of the log entry and the bag of this species.
+	got["log"] = log_entry(gs, player, species_id).duplicate()
+	got["bag"] = ((gs.fish_bags.get(player, {}) as Dictionary).get(species_id, []) as Array).duplicate(true)
 	return got
+
+
+## Guest: stores the log entry and bag a reel's answer carried, for `player`.
+static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
+	var id: String = str(got.get("species", ""))
+	if not bool(got.get("ok", false)) or species(id).is_empty() or not got.get("log") is Dictionary or not got.get("bag") is Array:
+		return
+	_log_of(gs, player)[id] = got["log"]
+	(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
@@ -207,13 +253,20 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 	var wanted: Array[String] = [str(spot(spot_id).get("xp_source", ""))]
 	var id: String = str(got["species"])
 	var rarity: String = str(species(id).get("rarity", "common"))
-	if rarity != "common":
+	if rarity != "common" and rarity != "legendary":
 		wanted.append("fish_" + rarity)
+	if rarity == "uncommon":
+		wanted.append("fish_uncommon_" + spot_id)
 	if rarity == "rare":
 		wanted.append("fish_rare_" + spot_id)
+	# Per-species training (only species with a fish_species_<id> source, e.g. clear_icefish).
+	wanted.append("fish_species_" + id)
+	# Legendary and new-species sources pay once per species: on the first catch of it.
 	if rarity == "legendary":
-		wanted.append("fish_legend_" + id)
-		if int(got["stars"]) >= 9:
+		if is_new:
+			wanted.append("fish_legendary")
+			wanted.append("fish_legend_" + id)
+		if int(got["stars"]) >= 9 and int(got.get("prev_best_stars", 0)) < 9:
 			wanted.append("fish_legend_grade")
 	if is_new:
 		wanted.append("fish_new_species")
@@ -230,19 +283,30 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 	if is_new:
 		var found: int = species_found(gs, player)
 		var total: int = species_ids().size()
-		if found == 20:
-			wanted.append("fish_log_half")
-		if found == 30:
-			wanted.append("fish_log_most")
-		if found == total:
+		for source: String in MILESTONES:
+			if found >= int(MILESTONES[source]):
+				wanted.append(source)
+		if found >= total:
 			wanted.append("fish_log_complete")
-		if legendaries_found(gs, player) == legendary_ids().size() and rarity == "legendary":
+		if legendaries_found(gs, player) >= legendary_ids().size():
 			wanted.append("fish_grand_slam")
 	var out: Array[String] = []
 	for source: String in wanted:
+		var once: bool = source in MILESTONES or source in ["fish_log_complete", "fish_grand_slam"]
+		if once and not _claim(gs, player, source):
+			continue
 		if source != "" and not DataManager.get_record(&"skills", StringName(source), "xp_sources").is_empty():
 			out.append(source)
 	return out
+
+
+## Marks a once-only source paid for `player`; false if it was already paid.
+static func _claim(gs: Node, player: String, source: String) -> bool:
+	var paid: Dictionary = gs.fish_paid.get_or_add(player, {})
+	if paid.has(source):
+		return false
+	paid[source] = true
+	return true
 
 
 # --- Bag, log, selling ------------------------------------------------------------
@@ -266,7 +330,11 @@ static func log_entry(gs: Node, player: String, species_id: String) -> Dictionar
 
 
 static func species_found(gs: Node, player: String) -> int:
-	return (gs.fish_log.get(player, {}) as Dictionary).size()
+	var n: int = 0
+	for id: StringName in species_ids():
+		if not log_entry(gs, player, String(id)).is_empty():
+			n += 1
+	return n
 
 
 static func legendaries_found(gs: Node, player: String) -> int:
@@ -283,12 +351,14 @@ static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 	var log_of: Dictionary = _log_of(gs, player)
 	var is_new: bool = not log_of.has(id)
 	var entry: Dictionary = log_of.get_or_add(id, { "count": 0, "best_cm": 0.0, "best_kg": 0.0, "best_stars": 0 })
+	got["prev_best_stars"] = int(entry["best_stars"])
 	entry["count"] = int(entry["count"]) + 1
 	entry["best_cm"] = maxf(float(entry["best_cm"]), float(got["length_cm"]))
 	entry["best_kg"] = maxf(float(entry["best_kg"]), float(got["weight_kg"]))
 	entry["best_stars"] = maxi(int(entry["best_stars"]), int(got["stars"]))
 	var bag: Array = ((gs.fish_bags.get_or_add(player, {}) as Dictionary).get_or_add(id, []) as Array)
-	bag.append([float(got["length_cm"]), float(got["weight_kg"]), int(got["stars"])])
+	gs.fish_next_id += 1
+	bag.append([float(got["length_cm"]), float(got["weight_kg"]), int(got["stars"]), gs.fish_next_id])
 	if bag.size() > BAG_CAP:
 		var worst: int = 0
 		for i: int in bag.size():
@@ -303,7 +373,8 @@ static func _fish_rank(fish: Array) -> float:
 
 
 ## The player's fish, one row per fish, best first: { id, species, name, length_cm, weight_kg, stars, value }.
-## A fish's id is "species:index" and is what take_fish takes.
+## A fish's id is "f<number>", kept with the fish for good (not its place in the bag, which
+## shifts when another is taken): what take_fish takes and what cooking (330) and trophies (331) hold on to.
 static func fish_items(gs: Node, player: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var bags: Dictionary = gs.fish_bags.get(player, {})
@@ -312,7 +383,7 @@ static func fish_items(gs: Node, player: String) -> Array[Dictionary]:
 		for i: int in bag.size():
 			var fish: Array = bag[i]
 			out.append({
-				"id": "%s:%d" % [species_id, i], "species": species_id,
+				"id": "f%d" % int(fish[3]), "species": species_id,
 				"name": str(species(species_id).get("name", species_id)),
 				"length_cm": float(fish[0]), "weight_kg": float(fish[1]), "stars": int(fish[2]),
 				"value": fish_value(species_id, float(fish[0]), int(fish[2])),
@@ -323,19 +394,22 @@ static func fish_items(gs: Node, player: String) -> Array[Dictionary]:
 
 ## Removes the fish `id` (from fish_items) from the bag and returns it ({} if absent).
 static func take_fish(gs: Node, player: String, id: String) -> Dictionary:
-	var parts: PackedStringArray = id.split(":")
-	if parts.size() != 2 or not parts[1].is_valid_int():
+	if not id.begins_with("f") or not id.substr(1).is_valid_int():
 		return {}
-	var bag: Array = (gs.fish_bags.get(player, {}) as Dictionary).get(parts[0], [])
-	var index: int = int(parts[1])
-	if index < 0 or index >= bag.size():
-		return {}
-	var fish: Array = bag[index]
-	bag.remove_at(index)
-	return {
-		"species": parts[0], "length_cm": float(fish[0]), "weight_kg": float(fish[1]), "stars": int(fish[2]),
-		"value": fish_value(parts[0], float(fish[0]), int(fish[2])),
-	}
+	var uid: int = int(id.substr(1))
+	var bags: Dictionary = gs.fish_bags.get(player, {})
+	for species_id: String in bags:
+		var bag: Array = bags[species_id]
+		for i: int in bag.size():
+			var fish: Array = bag[i]
+			if int(fish[3]) != uid:
+				continue
+			bag.remove_at(i)
+			return {
+				"id": id, "species": species_id, "length_cm": float(fish[0]), "weight_kg": float(fish[1]), "stars": int(fish[2]),
+				"value": fish_value(species_id, float(fish[0]), int(fish[2])),
+			}
+	return {}
 
 
 ## Sell value of a kept fish from its length and stars.
@@ -379,26 +453,43 @@ static func saved_problem(data: Dictionary) -> String:
 			return "fish_log has a bad player entry"
 		for id: Variant in (log_of[player] as Dictionary):
 			var entry: Variant = (log_of[player] as Dictionary)[id]
-			if not id is String or not entry is Dictionary:
+			if not id is String or not entry is Dictionary or species(id).is_empty():
 				return "fish_log has a bad species entry"
 			for key: String in ["count", "best_cm", "best_kg", "best_stars"]:
 				var value: Variant = (entry as Dictionary).get(key)
-				if not (value is int or value is float) or not is_finite(float(value)) or float(value) < 0.0:
+				if not (value is int or value is float) or not is_finite(float(value)) or float(value) < 0.0 or float(value) > MOST_COUNT:
 					return "fish_log has a bad %s" % key
+			if float((entry as Dictionary)["best_stars"]) > float(MAX_STARS):
+				return "fish_log has a bad best_stars"
 	var bags: Variant = data.get("fish_bags", {})
 	if not bags is Dictionary:
 		return "fish_bags must be a dictionary"
+	var next_id: Variant = data.get("fish_next_id", 0)
+	if not (next_id is int or next_id is float) or float(next_id) < 0.0 or float(next_id) > MOST_COUNT:
+		return "fish_next_id is not a count"
+	var seen: Dictionary = {}
 	for player: Variant in (bags as Dictionary):
 		if not player is String or not (bags[player] is Dictionary):
 			return "fish_bags has a bad player entry"
 		for id: Variant in (bags[player] as Dictionary):
 			var list: Variant = (bags[player] as Dictionary)[id]
-			if not id is String or not list is Array or (list as Array).size() > BAG_CAP:
+			if not id is String or species(id).is_empty() or not list is Array or (list as Array).size() > BAG_CAP:
 				return "fish_bags has a bad species entry"
 			for fish: Variant in list as Array:
-				if not fish is Array or (fish as Array).size() != 3:
+				if not fish is Array or (fish as Array).size() != 4:
 					return "fish_bags has a bad fish"
 				for n: Variant in fish as Array:
-					if not (n is int or n is float) or not is_finite(float(n)) or float(n) < 0.0:
+					if not (n is int or n is float) or not is_finite(float(n)) or float(n) < 0.0 or float(n) > MOST_COUNT:
 						return "fish_bags has a bad number"
+				if float(fish[2]) > float(MAX_STARS) or float(fish[3]) < 1.0 or float(fish[3]) > float(next_id):
+					return "fish_bags has a bad star count or fish id"
+				if seen.has(int(fish[3])):
+					return "fish_bags has a repeated fish id"
+				seen[int(fish[3])] = true
+	var paid: Variant = data.get("fish_paid", {})
+	if not paid is Dictionary:
+		return "fish_paid must be a dictionary"
+	for player: Variant in (paid as Dictionary):
+		if not player is String or not (paid[player] is Dictionary):
+			return "fish_paid has a bad player entry"
 	return ""

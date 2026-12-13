@@ -347,7 +347,7 @@ func _fish_at(spot_id: String) -> void:
 	if why != "":
 		_toast(why)
 		return
-	FishingUI.open_fishing(self, spot_id)
+	FishingUI.open_fishing(get_node("UI"), spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
 func _handler(kind: String, target_id: String) -> Callable:
 	match kind:

@@ -271,6 +271,19 @@ func _build_fish_tank() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	body.material_override = mat
 	tank.add_child(body)
+	# Solid, so nobody walks through it (the nearest props, the loom at x -3.95 and the
+	# bench at z 0, are more than half a metre clear of its 1.0 x 0.6 m footprint).
+	var solid := StaticBody3D.new()
+	solid.name = "FishTankSolid"
+	solid.collision_layer = 1
+	solid.collision_mask = 0
+	var solid_shape := CollisionShape3D.new()
+	var solid_box := BoxShape3D.new()
+	solid_box.size = Vector3(1.0, 0.6, 0.6)
+	solid_shape.shape = solid_box
+	solid_shape.position = Vector3(0.0, 0.3, 0.0)
+	solid.add_child(solid_shape)
+	tank.add_child(solid)
 	var click := Clickable.new()
 	click.name = "FishTankClick"
 	click.collision_layer = 8

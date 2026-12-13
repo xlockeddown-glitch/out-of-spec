@@ -3,7 +3,7 @@ extends Control
 ## Slice 326: the fishing panel. open_fishing(parent, spot_id) casts a line (asks the
 ## host for a bite), plays the timing bar (FishingBar) and asks the host to reel it in;
 ## open_log(parent) lists every species (unknown ones as ???). Each player fishes alone.
-## Press interact / accept / click to stop the marker inside the zone; cancel closes.
+## Press interact / accept to stop the marker inside the zone; cancel closes.
 
 const BAR_SIZE: Vector2 = Vector2(640, 44)
 
@@ -16,6 +16,7 @@ var _track: Control
 var _again: Button
 var _close: Button
 var _playing: bool = false
+var _skip_input: bool = false
 
 
 static func open_fishing(parent: Node, spot_id: String) -> FishingUI:
@@ -101,18 +102,22 @@ func _cast() -> void:
 		return
 	if not bite is Dictionary or not bool((bite as Dictionary).get("ok", false)):
 		_info.text = str((bite as Dictionary).get("reason", "No bite.")) if bite is Dictionary else "No bite."
-		_again.visible = false
+		# A bite that was waiting got away (the panel was closed mid-play): cast again.
+		_again.visible = bite is Dictionary and bool((bite as Dictionary).get("escaped", false))
 		return
 	var level: int = int((bite as Dictionary).get("level", 1))
 	_bar = FishingBar.new(level, float((bite as Dictionary).get("difficulty", 0.5)))
 	_info.text = "A bite! Press %s with the marker in the zone." % Controls.key_label(&"interact")
 	_playing = true
+	_skip_input = true
 
 
 func _process(delta: float) -> void:
 	if not _playing or _bar == null:
 		return
-	var pressed: bool = Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept")
+	# The press that cast the line (or answered the last catch) must not stop the marker.
+	var pressed: bool = not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	_skip_input = false
 	_step(delta, pressed)
 
 
@@ -120,8 +125,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
-	elif _playing and event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
-		_step(0.0, true)
 
 
 func _step(delta: float, press: bool) -> void:
@@ -140,6 +143,9 @@ func _reel() -> void:
 		return
 	if got is Dictionary and bool((got as Dictionary).get("ok", false)):
 		var catch: Dictionary = got
+		# A guest keeps its own copy of the log entry and bag the host sent.
+		if FarmCommands.guest:
+			Fishing.apply_reply(GameState, GameState.local_player_id, catch)
 		_info.text = "%s%s: %s cm, %s kg, %s stars, worth %s credits." % [
 			catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
 			SP811.number(float(catch["length_cm"]), 1), SP811.number(float(catch["weight_kg"]), 2),
