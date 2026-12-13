@@ -173,8 +173,8 @@ static func cooked_count(farm: Node, pid: String, id: String) -> int:
 
 
 ## The fishing hook. Slice 326's Fishing class does not exist until it merges: then its
-## static fish_items(player) (an Array of fish ids, or a Dictionary id -> count) and
-## take_fish(player, id) are called. Nothing here depends on it being there.
+## static hook_ids(player) (an Array of species ids, or a Dictionary id -> count) and
+## hook_take(player, id) are called. Nothing here depends on it being there.
 static func fishing_script() -> Script:
 	if fishing_override != null:
 		return fishing_override
@@ -188,9 +188,9 @@ static func fishing_script() -> Script:
 static func _raw_fish(pid: String) -> Array[String]:
 	var out: Array[String] = []
 	var script: Script = fishing_script()
-	if script == null or not script.has_method(&"fish_items"):
+	if script == null or not script.has_method(&"hook_ids"):
 		return out
-	var held: Variant = script.call(&"fish_items", pid)
+	var held: Variant = script.call(&"hook_ids", pid)
 	if held is Dictionary:
 		for id: Variant in held:
 			for n: int in int(held[id]):
@@ -217,11 +217,11 @@ static func fish_ingredients(pid: String) -> Array[String]:
 ## The id Fishing gets is the one it listed (fish_ingredients adds a "fish_" prefix only when missing).
 static func take_fish(pid: String, id: String) -> bool:
 	var script: Script = fishing_script()
-	if script == null or not script.has_method(&"take_fish") or id == FISH_TAG:
+	if script == null or not script.has_method(&"hook_take") or id == FISH_TAG:
 		return false
 	for raw: String in _raw_fish(pid):
 		if _fish_ingredient_id(raw) == id:
-			return bool(script.call(&"take_fish", pid, raw))
+			return bool(script.call(&"hook_take", pid, raw))
 	return false
 
 

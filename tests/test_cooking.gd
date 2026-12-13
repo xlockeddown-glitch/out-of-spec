@@ -232,7 +232,7 @@ func test_experiment_on_a_recipe_you_may_not_make_refuses_and_takes_nothing() ->
 ## A stand-in for the Fishing slice: ids as it lists them, take_fish that can be told to fail.
 func _fake_fishing(items: Array, fail: bool) -> GDScript:
 	var script := GDScript.new()
-	script.source_code = "extends RefCounted\nstatic var held: Array = %s\nstatic var fail: bool = %s\nstatic func fish_items(_p: String) -> Array:\n\treturn held.duplicate()\nstatic func take_fish(_p: String, id: String) -> bool:\n\tif fail or not held.has(id):\n\t\treturn false\n\theld.erase(id)\n\treturn true\n" % [var_to_str(items), str(fail)]
+	script.source_code = "extends RefCounted\nstatic var held: Array = %s\nstatic var fail: bool = %s\nstatic func hook_ids(_p: String) -> Array:\n\treturn held.duplicate()\nstatic func hook_take(_p: String, id: String) -> bool:\n\tif fail or not held.has(id):\n\t\treturn false\n\theld.erase(id)\n\treturn true\n" % [var_to_str(items), str(fail)]
 	script.reload()
 	return script
 
