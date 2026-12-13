@@ -133,7 +133,7 @@ static func build() -> WalkArea:
 	area.stairs = [{ "id": "up", "cell": Vector2i(23, 1), "to_area": UPPER_ID, "to_cell": Vector2i(2, 2) }]
 	area.log_set = ID
 	area.log_reward = ALL_LOGS_REWARD
-	area.pieces = [
+	area.scenery = [
 		{ "kind": "bunk", "cell": Vector2i(6, 1) }, { "kind": "bunk", "cell": Vector2i(11, 1) },
 		{ "kind": "bunk", "cell": Vector2i(12, 1) }, { "kind": "bench", "cell": Vector2i(15, 3) },
 		{ "kind": "bench", "cell": Vector2i(20, 3) }, { "kind": "bench", "cell": Vector2i(20, 1) },
@@ -190,7 +190,7 @@ static func build_upper() -> WalkArea:
 	area.stairs = [{ "id": "down", "cell": Vector2i(2, 1), "to_area": ID, "to_cell": Vector2i(23, 2) }]
 	area.log_set = ID
 	area.log_reward = ALL_LOGS_REWARD
-	area.pieces = [
+	area.scenery = [
 		{ "kind": "planter", "cell": Vector2i(7, 2) }, { "kind": "planter", "cell": Vector2i(9, 2) },
 		{ "kind": "planter", "cell": Vector2i(11, 3) }, { "kind": "planter", "cell": Vector2i(7, 4) },
 		{ "kind": "console", "cell": Vector2i(14, 1) }, { "kind": "console", "cell": Vector2i(17, 4) },

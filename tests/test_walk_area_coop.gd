@@ -297,3 +297,39 @@ func test_the_scene_shows_a_friend_in_the_area() -> String:
 	scene.free()
 	CoopWalkers.forget()
 	return problem
+
+
+func test_a_guest_enters_each_crawl_only_from_its_own_hatch() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var now := Time.get_ticks_msec()
+	for entry: Array in [[MineCrawl.ID, MineCrawl.hub_position()], [IceCrawl.ID, IceCrawl.hub_position()], [VallesCrawl.ID, VallesCrawl.hub_position()]]:
+		var area := WalkArea.get_area(entry[0])
+		var spawn := area.cell_to_world(area.spawn_cell)
+		var hatch: Vector3 = entry[1]
+		mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
+		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+		if not mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: the right zone with the rover at the hatch may enter." % area.id)
+		if mine._may_enter_area(GUEST_ID, area, spawn + Vector3(40.0, 0.0, 0.0)):
+			return _end_with("%s: only the area's own start may be entered." % area.id)
+		mine.farm.player_places[GUEST_ID] = [IceDepth.ZONE if area.hub_place != IceDepth.ZONE else VallesDepth.ZONE, 0]
+		if mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: the wrong zone may not enter." % area.id)
+		mine.farm.player_places[GUEST_ID] = [area.hub_place, 0]
+		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x + 80.0, hatch.y, hatch.z, 0.0, 0.0, true], now]
+		if mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("%s: a rover away from the hatch may not enter." % area.id)
+	return _end_with("")
+
+
+func test_the_host_refuses_a_ladder_before_the_bridge_is_crossed() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var area := WalkArea.get_area(VallesCrawl.ID)
+	var start := area.cell_to_world(area.spawn_cell)
+	mine.enter_area(GUEST_ID, area.id, [start.x, 0.0, start.z, 0.0, 0.0])
+	var answer: Variant = host.commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "ladder"])
+	if str(answer) == "" or host.commands.state.walk_area_state(area.id).solved.has("ladder"):
+		return _end_with("A walker at the start cannot let the far ladder down: %s" % [answer])
+	return _end_with("")

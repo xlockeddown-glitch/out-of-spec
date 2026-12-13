@@ -50,7 +50,7 @@ static func target(area: WalkArea, action: StringName, object_id: String) -> Dic
 		&"loot_walk_cache":
 			return area.cache_in(object_id)
 		&"pull_walk_lever":
-			return area.lever_in(object_id)
+			return area.target_in(object_id)
 		&"turn_walk_valve":
 			return area.valve_in(object_id)
 		&"step_walk_plate":

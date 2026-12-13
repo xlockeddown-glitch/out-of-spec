@@ -333,6 +333,9 @@ var walk_areas: Dictionary = {}
 ## Slice 324: the farm's shared store of found items, item id (data/items.json) -> count. Filled by
 ## on-foot caches (colony ruin decor, old standards, a recipe card). Host-run, saved (SAVED_LATER).
 var colony_items: Dictionary = {}
+## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
+var walk_heaters: Dictionary = {}
+
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
@@ -1104,6 +1107,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"walk_heaters",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -9424,15 +9428,21 @@ func _pay_walk_reward(reward: Dictionary) -> void:
 
 
 ## Host: pulls a lever of an on-foot area for good. "" or why not.
-func pull_walk_lever(area_id: String, lever_id: String) -> String:
+func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a lever."
 	var state: WalkAreaState = walk_area_state(area_id)
 	if state == null:
 		return "There is no such area."
+	# The heater is the host's to track (slice 322): who picked it up in which area, this visit only.
+	state.carrying = walk_heaters.get(player_id, "") == area_id
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
 		walk_areas[area_id] = state.to_dict()
+		if state.carrying:
+			walk_heaters[player_id] = area_id
+		if state.solved.has(lever_id) and state.area.door_kind(lever_id) == "frozen":
+			walk_heaters.erase(player_id)
 	return problem
 
 
