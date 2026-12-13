@@ -31,6 +31,11 @@ static var _cells: Array[Vector2i] = []
 static var _cells_seed: int = 0
 
 
+## Forget the draw when the road-dependent rock layout changes.
+static func reset() -> void:
+	_cells = []
+
+
 ## The cells that hold a pocket on the farm with `world_seed`: the first few drawn
 ## that can be dug, are not by water and hold no reference block. They are drawn over
 ## the old land (OLD_HALF_M) so an old farm's pockets stay where they were; the new ring

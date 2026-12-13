@@ -153,6 +153,11 @@ static var ring_mark: int = 0
 
 ## Forget what was read, so the next reader reads the file again (for tests).
 static func reload() -> void:
+	invalidate_road_data()
+
+
+## Drop the checked biome table and the road cells derived from the network.
+static func invalidate_road_data() -> void:
 	_cache = []
 	_loaded = false
 	_road_cells.clear()

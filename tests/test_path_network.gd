@@ -140,21 +140,38 @@ func test_road_lamps_stay_outside_plaza_paint() -> String:
 	return ""
 
 
+func test_road_lamps_clear_biome_marker_use_reach() -> String:
+	for id: StringName in RoadLamps.lamp_ids():
+		for at: Vector2 in RoadLamps.spots(id):
+			for biome: StringName in BiomeMarkers.spoke_ids():
+				if at.distance_to(BiomeData.marker(biome)) <= GameState.TUNNEL_PAD_REACH_M:
+					return "%s lamp at %s is within the %s marker pad use reach" % [id, at, biome]
+	return ""
+
+
 func test_an_old_save_with_a_structure_on_a_new_road_cell_still_loads() -> String:
 	# The old Olympus road ran east of here. The new approach crosses both cells.
 	var cell := Vector2i(9, 26)
 	var pit := Vector2i(9, 27)
 	if not BiomeData.is_road_cell(cell) or not BiomeData.is_road_cell(pit):
 		return "The old save fixture no longer lies on the Olympus road"
-	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
-	gs.build_registry()
-	gs.set_world_seed(424242)
-	gs.structures[cell] = {"kind": "fence", "rot": 0}
-	gs.dug[pit] = 1
-	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var other: Node = load("res://scripts/autoload/GameState.gd").new()
 	other.build_registry()
 	other.set_world_seed(424242)
+	var saved_route: Dictionary = {"stops": ["crop_fields", "dome_door"], "index": 1}
+	# Build the pre-layout payload directly, including only the required baseline
+	# fields and the optional fields this fixture exercises.
+	var data: Dictionary = {
+		"world_seed": 424242,
+		"rng_state": other.rng.state,
+		"sensors": other.sensors_to_dict(),
+		"structures": {cell: {"kind": "fence", "rot": 0}},
+		"dug": {pit: 1},
+		"rover_routes": {GameState.ROVER: saved_route.duplicate(true)},
+	}
+	for field: String in GameState.SAVED_FIELDS:
+		data[field] = other.get(field)
+	data = bytes_to_var(var_to_bytes(data))
 	var bad: String = other.farm_from_dict(data)
 	if bad == "" and not other.structures.has(cell):
 		bad = "The structure on the road cell did not load"
@@ -162,6 +179,110 @@ func test_an_old_save_with_a_structure_on_a_new_road_cell_still_loads() -> Strin
 		bad = "The structure on the road cell changed kind"
 	if bad == "" and other.dug.get(pit, 0) != 1:
 		bad = "The dug cell on the new road did not load"
+	if bad == "" and other.rover_routes.get(GameState.ROVER) != saved_route:
+		bad = "The saved autopilot stops or index changed"
 	other.free()
-	gs.free()
 	return bad
+
+
+func test_routes_resolve_served_sites_at_both_ends() -> String:
+	var expected: Array[Vector2] = PathNetwork.route("farm", "cal_lab")
+	var house: Array[Vector2] = PathNetwork.route("farm", "house")
+	if house.is_empty() or house.back() != PathNetwork.leg("lab_yard", "cal_lab").back():
+		return "The farm-to-house route does not end at the cal lab door"
+	if PathNetwork.route("rover_start", "house") != expected:
+		return "The rover start did not resolve to the farm"
+	expected.reverse()
+	if PathNetwork.route("house", "rover_start") != expected:
+		return "The aliases did not resolve in reverse"
+	return ""
+
+
+func test_branch_and_alias_copies_protect_the_network() -> String:
+	var branches: Dictionary = PathNetwork.branches()
+	branches[&"flooded_aquifer"].clear()
+	branches.erase(&"colony_mine")
+	if PathNetwork.branches()[&"flooded_aquifer"].is_empty() or not PathNetwork.branches().has(&"colony_mine"):
+		return "Editing a branch result changed the cached branches"
+	var aliases: Dictionary = PathNetwork.served_by()
+	aliases.erase("house")
+	if PathNetwork.served_by().get("house") != "cal_lab":
+		return "Editing served_by changed the layout"
+	return ""
+
+
+func test_reset_rebuilds_road_cells_from_changed_paths() -> String:
+	var cell := Vector2i(9, 26)
+	if not BiomeData.is_road_cell(cell):
+		return "The Olympus approach fixture is no longer a road cell"
+	var original: Dictionary = StationLayout._table()
+	StationLayout._data = original.duplicate(true)
+	StationLayout._data["paths"] = []
+	PathNetwork.reset()
+	var stale: bool = BiomeData.is_road_cell(cell)
+	StationLayout._data = original
+	PathNetwork.reset()
+	if stale or not BiomeData.is_road_cell(cell):
+		return "Road cells did not follow the changed and restored paths"
+	return ""
+
+
+func test_checker_names_malformed_via() -> String:
+	for via: Variant in ["not an array", [[1, "z"]], [[1, 2, 3]]]:
+		var table: Dictionary = StationLayout._table().duplicate(true)
+		table["paths"][0]["via"] = via
+		var bad: String = _expect_problem(table, "farm-gate_west): via must be an array of [x, z] pairs")
+		if bad != "":
+			return bad
+	return ""
+
+
+func test_checker_names_disconnected_nodes_and_dead_ends() -> String:
+	var table: Dictionary = StationLayout._table().duplicate(true)
+	table["junctions"].append({"id": "isolated_a", "at": [100, 70]})
+	table["junctions"].append({"id": "isolated_b", "at": [100, 90]})
+	table["paths"].append({"from": "isolated_a", "to": "isolated_b"})
+	var bad: String = _expect_problem(table, "isolated_a is not joined to the farm")
+	if bad != "":
+		return bad
+	table["junctions"].append({"id": "single_spur", "at": [-50, 2]})
+	table["paths"].append({"from": "gate_west", "to": "single_spur"})
+	return _expect_problem(table, "junction single_spur is a dead end (1 paths)")
+
+
+func test_checker_names_an_off_centre_plaza_crossing() -> String:
+	var table: Dictionary = StationLayout._table().duplicate(true)
+	# The farm-to-works road now crosses Station Square three metres east of its centre.
+	for row: Dictionary in table["paths"]:
+		if row["from"] == "farm" and row["to"] == "works_gate":
+			row["via"] = [[9, 22], [9, 42]]
+	return _expect_problem(table, "farm-works_gate crosses the station_square plaza")
+
+
+func test_checker_names_near_overlap_at_unrelated_path_ends() -> String:
+	var table: Dictionary = StationLayout._table().duplicate(true)
+	table["junctions"] = [
+		{"id": "near_a", "at": [100, 70]}, {"id": "near_b", "at": [104, 70]},
+		{"id": "near_c", "at": [100, 72]}, {"id": "near_d", "at": [104, 72]},
+	]
+	table["paths"] = [{"from": "near_a", "to": "near_b"}, {"from": "near_c", "to": "near_d"}]
+	var bad: String = _expect_problem(table, "near_a-near_b runs within 3.0 m of near_c-near_d")
+	if bad != "":
+		return bad
+	# The paths now share a node but cross again before either has gone six metres.
+	table["junctions"][3]["at"] = [104, 68]
+	table["paths"][1] = {"from": "near_a", "to": "near_d", "via": [[101, 71]]}
+	return _expect_problem(table, "near_a-near_b runs within 3.0 m of near_a-near_d")
+
+
+func _expect_problem(table: Dictionary, expected: String) -> String:
+	var original: Dictionary = StationLayout._table()
+	StationLayout._data = table
+	PathNetwork.reset()
+	var found: Array[String] = PathNetwork.problems()
+	StationLayout._data = original
+	PathNetwork.reset()
+	for problem: String in found:
+		if expected in problem:
+			return ""
+	return "Expected '%s', got %s" % [expected, found]

@@ -22,7 +22,7 @@ const APRON_CLEAR_M: float = BiomeData.ROAD_HALF_M + Terrain.CELL_M + 0.1
 ## A way in counts as on the network when a node on it stands this close (the lava tubes'
 ## mouth is 3.5 m from the tunnel pad).
 const ENTRANCE_REACH_M: float = 4.0
-## Two paths keep this far apart, away from their ends (metres between the lines).
+## Two paths keep this far apart outside the approach to a shared node.
 const APART_M: float = 3.0
 ## How far from its ends a path may run close to another (they meet at a shared node).
 const END_SPAN_M: float = 6.0
@@ -57,6 +57,18 @@ static func reset() -> void:
 	_branches.clear()
 	_lit.clear()
 	_parts_ready = false
+	StationLayout._lists.clear()
+	BiomeData.invalidate_road_data()
+	BiomeMarkers.reset()
+	RoadLamps.reset()
+	ExitSignposts.reset()
+	HillDressing.reset()  # Also resets EnvScatter and the big scatter table.
+	OrePocket.reset()
+	SurfaceScatter.reset()
+	FarmBoulders.reset()
+	BasaltDressing.reset()
+	FrostDressing.reset()
+	LandingDressing.reset()
 
 
 ## The path rows, as the file holds them. Read-only.
@@ -68,7 +80,7 @@ static func paths() -> Array[Dictionary]:
 ## shares the cal lab's airlock; the rover's start is inside the farm plot.
 static func served_by() -> Dictionary:
 	var raw: Variant = StationLayout._table().get("served_by", {})
-	return raw if raw is Dictionary else {}
+	return raw.duplicate(true) if raw is Dictionary else {}
 
 
 ## Every path's line (x, z waypoints), in file order, each path once. Read-only.
@@ -84,19 +96,29 @@ static func lines() -> Array[Array]:
 	return _lines
 
 
+static func _valid_via(raw: Variant) -> bool:
+	if not raw is Array:
+		return false
+	for point: Variant in raw:
+		if not point is Array or point.size() != 2 or not StationLayout.point(point).is_finite():
+			return false
+	return true
+
+
 ## A row's line: its start, its bends, its end.
 static func line_of(row: Dictionary) -> Array[Vector2]:
 	var from: String = String(row.get("from", ""))
 	var to: String = String(row.get("to", ""))
 	var via: Array[Vector2] = []
 	var raw: Variant = row.get("via", [])
-	if raw is Array:
-		for point: Variant in raw as Array:
-			via.append(StationLayout.point(point))
 	var out: Array[Vector2] = []
+	if not _valid_via(raw):
+		return out
+	for point: Variant in raw:
+		via.append(StationLayout.point(point))
 	var a: Vector2 = node_at(from)
 	var b: Vector2 = node_at(to)
-	if a == Vector2.INF or b == Vector2.INF or via.has(Vector2.INF):
+	if a == Vector2.INF or b == Vector2.INF:
 		return out
 	out.append(end_at(from, via.front() if not via.is_empty() else b))
 	out.append_array(via)
@@ -192,6 +214,9 @@ static func _passable(id: String) -> bool:
 
 ## The nodes on the shortest way along the paths from `from` to `to` (both included), or empty.
 static func route_nodes(from: String, to: String) -> Array[String]:
+	var aliases: Dictionary = served_by()
+	from = String(aliases.get(from, from))
+	to = String(aliases.get(to, to))
 	var key: String = "%s>%s" % [from, to]
 	if _routes.has(key):
 		return _routes[key]
@@ -312,7 +337,7 @@ static func _work_out_parts() -> void:
 ## biomes' roads (its fork) to the pad. zone id -> line.
 static func branches() -> Dictionary[StringName, Array]:
 	_work_out_parts()
-	return _branches
+	return _branches.duplicate(true)
 
 
 ## The stretch of road spoke biome `id`'s lamps stand along: its route from the farm, from
@@ -331,7 +356,6 @@ static func lit_road(id: StringName) -> Array[Vector2]:
 static func problems() -> Array[String]:
 	var out: Array[String] = []
 	var rows: Array[Dictionary] = paths()
-	var all: Array[Array] = lines()
 	if rows.is_empty():
 		return ["no paths"]
 	for i: int in rows.size():
@@ -340,10 +364,13 @@ static func problems() -> Array[String]:
 		for id: String in [from, to]:
 			if node_at(id) == Vector2.INF:
 				out.append("path %d: %s is no junction, site or biome" % [i, id])
+		if not _valid_via(rows[i].get("via", [])):
+			out.append("path %d (%s-%s): via must be an array of [x, z] pairs" % [i, from, to])
 		if from == to:
 			out.append("path %d: starts and ends at %s" % [i, from])
 	if not out.is_empty():
 		return out
+	var all: Array[Array] = lines()
 	var named: Array[String] = nodes()
 	for id: String in named:
 		if route_nodes(FARM, id).is_empty():
@@ -413,28 +440,56 @@ static func _plaza_problems(label: String, row: Dictionary, line: Array) -> Arra
 	return out
 
 
-## Two paths keep APART_M between their lines, away from END_SPAN_M of each one's ends.
+## Distance along a line from a shared endpoint, or INF if the lines never meet at a node.
+static func _shared_end_distance(row: Dictionary, along: float, length: float,
+		other: Dictionary) -> float:
+	var nearest: float = INF
+	for end: String in ["from", "to"]:
+		var id: String = row[end]
+		if id == other["from"] or id == other["to"]:
+			nearest = minf(nearest, along if end == "from" else length - along)
+	return nearest
+
+
+## Check both lines up to their endpoints. Only approaches to a common node may
+## come closer than APART_M, and even there the lines must meet at the node itself.
 static func apart_problems() -> Array[String]:
-	var out: Array[String] = []
 	var rows: Array[Dictionary] = paths()
 	var all: Array[Array] = lines()
+	var lengths: Array[float] = []
+	for line: Array in all:
+		lengths.append(ExitSignposts.line_length(line))
 	for i: int in all.size():
 		var line: Array = all[i]
-		var length: float = ExitSignposts.line_length(line)
 		var walked: float = 0.0
 		for s: int in range(line.size() - 1):
 			var a: Vector2 = line[s]
 			var b: Vector2 = line[s + 1]
 			var run: float = a.distance_to(b)
-			var steps: int = ceili(run / 0.5)
-			for k: int in range(steps + 1):
-				var along: float = walked + run * float(k) / steps
-				if along < END_SPAN_M or along > length - END_SPAN_M:
+			var steps: int = maxi(1, ceili(run / 0.5))
+			for j: int in all.size():
+				if i == j:
 					continue
-				var at: Vector2 = a.lerp(b, float(k) / steps)
-				for j: int in all.size():
-					if j != i and BiomeData._gap_to(at, [all[j]]) < APART_M:
-						out.append("%s-%s runs within %.1f m of %s-%s at %s" % [rows[i]["from"], rows[i]["to"], APART_M, rows[j]["from"], rows[j]["to"], at])
-						return out
+				var other_walked: float = 0.0
+				for t: int in range(all[j].size() - 1):
+					var c: Vector2 = all[j][t]
+					var d: Vector2 = all[j][t + 1]
+					var crossing: Variant = Geometry2D.segment_intersects_segment(a, b, c, d)
+					for k: int in range(steps + 2):
+						if k > steps and crossing == null:
+							break
+						var at: Vector2 = crossing if k > steps else a.lerp(b, float(k) / steps)
+						var closest: Vector2 = Geometry2D.get_closest_point_to_segment(at, c, d)
+						var gap: float = at.distance_to(closest)
+						if gap >= APART_M:
+							continue
+						var first: float = _shared_end_distance(rows[i], walked + a.distance_to(at), lengths[i], rows[j])
+						var second: float = _shared_end_distance(rows[j], other_walked + c.distance_to(closest), lengths[j], rows[i])
+						if first <= END_SPAN_M and second <= END_SPAN_M:
+							if gap > 0.001 or (first <= 0.001 and second <= 0.001):
+								continue
+						return ["%s-%s runs within %.1f m of %s-%s at %s" % [
+							rows[i]["from"], rows[i]["to"], APART_M, rows[j]["from"], rows[j]["to"], at]]
+					other_walked += c.distance_to(d)
 			walked += run
-	return out
+	return []
