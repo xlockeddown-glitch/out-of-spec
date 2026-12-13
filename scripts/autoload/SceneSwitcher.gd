@@ -198,6 +198,12 @@ func is_busy() -> bool:
 	return _busy
 
 
+## True while a swap is running or on its way (busy, an airlock answer or a trip awaited),
+## so a caller's safety net does not undo a way out that is only slow.
+func swap_pending() -> bool:
+	return _busy or _airlock_pending or FastTravel.pending
+
+
 ## Host-acknowledged airlock swap to `path`. On solo/host this acknowledges
 ## synchronously and starts the fade immediately; on a guest it asks the host
 ## first, so the host records the guest in transit before the fade begins. A

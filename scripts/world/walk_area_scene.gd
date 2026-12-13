@@ -115,6 +115,12 @@ const LEAVE_STUCK_S: float = 1.5
 var _leave_stuck_s: float = 0.0
 var _leave_undo: Array = []
 var _refresh_s: float = 0.0
+const HINT_MOVE_M: float = 0.05
+const HINT_EVERY_S: float = 0.1
+var _hint_cache: Dictionary = {}
+var _hint_at: Vector3 = Vector3.INF
+var _hint_age: float = 0.0
+var _hint_dirty: bool = true
 ## Day index deposits were last refreshed for. Set before the first refresh so the
 ## first guest_time_shown (guests never get day_started) does not refresh twice.
 var _deposit_day: int = -1
@@ -212,6 +218,7 @@ func _process(delta: float) -> void:
 	_refresh_s += delta
 	if _refresh_s >= 0.5:
 		_refresh_s = 0.0
+		_hint_dirty = true
 		refresh()
 	tick_hazards(delta)
 	_close_keypad_if_away()
@@ -237,7 +244,7 @@ func _update_hint(delta: float) -> void:
 		_toast_left -= delta
 		if _toast_left > 0.0:
 			return
-	var target: Dictionary = nearest_target()
+	var target: Dictionary = _hint_target(delta)
 	var hovered: Clickable = Clickable.hovered
 	if not target.is_empty():
 		_hint.text = target["hint"]
@@ -245,6 +252,19 @@ func _update_hint(delta: float) -> void:
 		_hint.text = hovered.hint
 	else:
 		_hint.text = "[%s] use   [%s] run" % [Controls.prompt(&"interact"), Controls.prompt(&"walk_run")]
+
+
+## nearest_target for the bottom hint, recomputed only when the walker moved more than
+## HINT_MOVE_M, every HINT_EVERY_S, or after an interaction or refresh (`_hint_dirty`).
+func _hint_target(delta: float) -> Dictionary:
+	_hint_age += delta
+	var at: Vector3 = walker.global_position
+	if _hint_dirty or _hint_age >= HINT_EVERY_S or at.distance_to(_hint_at) > HINT_MOVE_M:
+		_hint_dirty = false
+		_hint_age = 0.0
+		_hint_at = at
+		_hint_cache = nearest_target()
+	return _hint_cache
 
 
 ## The hazard clocks one tick: each does something only where the area has it.
@@ -364,6 +384,7 @@ func use_nearest() -> void:
 		_log_left = 0.0
 		return
 	var target: Dictionary = nearest_target()
+	_hint_dirty = true
 	if not target.is_empty():
 		target["call"].call()
 
@@ -424,8 +445,14 @@ func nearest_target() -> Dictionary:
 			best = "hatch"
 	if best == "":
 		return {}
-	var interaction: Array = _interactions[best]
-	return {"call": interaction[0], "hint": (interaction[1] as Clickable).hint}
+	var interaction: Variant = _interactions.get(best)
+	if not interaction is Array:
+		return {}
+	var click: Variant = interaction[1]
+	var hint: String = (click as Clickable).hint if is_instance_valid(click) else ""
+	if hint == "":
+		hint = "[%s] use" % Controls.prompt(&"interact")
+	return {"call": interaction[0], "hint": hint}
 
 
 ## Slice 326: E at a pool opens the fishing panel (the level gate answers in it).
@@ -437,6 +464,7 @@ func _fish_at(spot_id: String) -> void:
 	var ui_layer: Node = get_node_or_null("UI")
 	FishingUI.open_fishing(ui_layer if ui_layer != null else self, spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
+
 func _refill() -> void:
 	if state.air_used_s > 0.0:
 		_skill_xp("suit_ops", REFILL_XP)
@@ -445,7 +473,7 @@ func _refill() -> void:
 
 
 func _reveal_map(pickup: bool = true) -> void:
-	if vent_map == null or mapped:
+	if vent_map == null or (mapped and pickup):  # a second pick-up pays nothing; a redraw still runs
 		return
 	mapped = true
 	vent_map.mapped = true
@@ -723,13 +751,15 @@ func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
 	arrive_cell = previous_cell
 	_leaving = false
 	_leave_stuck_s = 0.0
+	_hint_dirty = true
+	_toast("The way out didn't open. Try again.")
 
 
 ## Safety net: a way out (stairs or hatch) that set `_leaving` but never got a scene swap
 ## going (refused, ignored, failed) is undone after LEAVE_STUCK_S, so the stairs and the
 ## hatch answer again instead of the player being stuck in the area.
 func _watch_leave(delta: float) -> void:
-	if not _leaving or change_scene.is_valid() or SceneSwitcher.is_busy():
+	if not _leaving or change_scene.is_valid() or SceneSwitcher.swap_pending():
 		_leave_stuck_s = 0.0
 		return
 	_leave_stuck_s += delta
@@ -1195,7 +1225,7 @@ func _build_ruin_props() -> void:
 		_root.add_child(TunnelLook.part(TunnelLook.box(size), area.cell_to_world(piece["cell"]) + Vector3(0.0, size.y / 2.0, 0.0), _mat(PROP_COLORS[kind])))
 
 
-func _click(at: Vector3, hint: String, on_click: Callable, target_key: String, check_reach: bool = false) -> Clickable:
+func _click(at: Vector3, hint: String, on_click: Callable, target_key: String = "", check_reach: bool = false) -> Clickable:
 	var click := Clickable.new()
 	click.collision_layer = 8
 	click.collision_mask = 0
@@ -1212,7 +1242,8 @@ func _click(at: Vector3, hint: String, on_click: Callable, target_key: String, c
 				on_click.call())
 	else:
 		click.clicked.connect(on_click)
-	_interactions[target_key] = [on_click, click]
+	if target_key != "":
+		_interactions[target_key] = [on_click, click]
 	_root.add_child(click)
 	return click
 

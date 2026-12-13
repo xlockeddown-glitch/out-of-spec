@@ -11,6 +11,7 @@ const LOWER: String = ColonyRuin.ID
 const UPPER: String = ColonyRuin.UPPER_ID
 
 var _made: Array[Node] = []
+var _scenes: Array[Node] = []
 
 
 func _new_session() -> Node:
@@ -137,6 +138,7 @@ func _scene() -> WalkAreaScene:
 	var tree: SceneTree = Engine.get_main_loop()
 	tree.root.add_child(scene)
 	tree.current_scene = scene
+	_scenes.append(scene)
 	return scene
 
 
@@ -154,7 +156,15 @@ func _with_walk_state(body: Callable) -> String:
 	var held_from: String = ZoneDepth.arrive_from
 	GameState.walk_areas = {}
 	Clickable.hovered = null
+	var held_airlock: bool = SceneSwitcher._airlock_pending
+	var held_travel: bool = FastTravel.pending
 	var problem: String = body.call()
+	for made: Node in _scenes:
+		if is_instance_valid(made):
+			made.free()
+	_scenes.clear()
+	SceneSwitcher._airlock_pending = held_airlock
+	FastTravel.pending = held_travel
 	tree.current_scene = held_scene
 	GameState.walk_areas = held_areas
 	WalkAreaScene.area_id = held_area
@@ -310,6 +320,73 @@ func test_airlock_works_after_a_stairs_press_that_never_swapped() -> String:
 		return "")
 
 
+func test_swap_to_busy_calls_on_failure_without_a_hook() -> String:
+	return _with_walk_state(func() -> String:
+		SceneSwitcher.swap_hook = Callable()
+		var failed: Array[bool] = []
+		SceneSwitcher._busy = true
+		SceneSwitcher.swap_to(WalkAreaScene.SCENE_PATH, func() -> void: failed.append(true))
+		var still_busy: bool = SceneSwitcher._busy
+		SceneSwitcher._busy = false
+		if failed != [true] or not still_busy:
+			return "A busy swap_to must call on_failure and leave the running swap alone."
+		return "")
+
+
+func test_safety_net_waits_while_a_swap_is_pending() -> String:
+	return _with_walk_state(func() -> String:
+		WalkAreaScene.area_id = LOWER
+		WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+		var scene: WalkAreaScene = _scene()
+		SceneSwitcher.swap_hook = func(_path: String) -> void: pass
+		scene.walker.position = scene.area.cell_to_world(scene.area.stairs[0]["cell"])
+		scene.use_nearest()
+		var held: Array[bool] = []
+		SceneSwitcher._airlock_pending = true
+		held.append(SceneSwitcher.swap_pending())
+		scene._watch_leave(WalkAreaScene.LEAVE_STUCK_S * 3.0)
+		held.append(scene._leaving)
+		SceneSwitcher._airlock_pending = false
+		FastTravel.pending = true
+		held.append(SceneSwitcher.swap_pending())
+		scene._watch_leave(WalkAreaScene.LEAVE_STUCK_S * 3.0)
+		held.append(scene._leaving)
+		FastTravel.pending = false
+		held.append(SceneSwitcher.swap_pending())
+		scene._watch_leave(WalkAreaScene.LEAVE_STUCK_S + 0.1)
+		held.append(scene._leaving)
+		if held != [true, true, true, true, false, false]:
+			return "The safety net must wait on a pending swap, then undo: %s" % [held]
+		if scene._hint.text != "The way out didn't open. Try again.":
+			return "An undone way out must say so."
+		return "")
+
+
+func test_looted_cache_is_skipped_and_hatch_wins_a_tie() -> String:
+	return _with_walk_state(func() -> String:
+		for id: String in [LOWER, UPPER]:
+			WalkAreaScene.area_id = id
+			WalkAreaScene.arrive_cell = Vector2i(-1, -1)
+			var scene: WalkAreaScene = _scene()
+			var area: WalkArea = scene.area
+			if area.caches.is_empty():
+				continue
+			var cache: Dictionary = area.caches[0]
+			scene.walker.position = area.cell_to_world(cache["cell"])
+			var before: Dictionary = scene.nearest_target()
+			scene.state.looted.append(str(cache["id"]))
+			var after: Dictionary = scene.nearest_target()
+			if before.is_empty() or after.get("hint", "") == before["hint"]:
+				return "A looted cache must stop being the nearest target."
+			if area.has_exit():
+				# Standing on the hatch cell: the hatch is chosen over anything as near.
+				scene.walker.position = area.cell_to_world(area.hatch_cell)
+				if scene.nearest_target().get("hint", "") != scene.hatch_click.hint:
+					return "Standing on the hatch must offer the hatch."
+			return ""
+		return "No floor with a cache to test.")
+
+
 func test_stairs_hint_stays_steady_through_hover_and_toast() -> String:
 	return _with_walk_state(func() -> String:
 		WalkAreaScene.area_id = LOWER
@@ -350,15 +427,54 @@ func test_nearest_hint_and_action_match_clickables() -> String:
 		return "")
 
 
+func _target_sources(scene: WalkAreaScene) -> Array:
+	var area: WalkArea = scene.area
+	var found: Array = []
+	for target: Array in area.targets():
+		if target[0] == "cache" and scene.state.is_looted(target[1]):
+			continue
+		found.append([target[0] + ":" + target[1], area.cell_to_world(target[2])])
+	for piece: Dictionary in area.pieces:
+		if scene.piece_nodes.has(piece.get("id", "")):
+			found.append(["piece:" + str(piece.id), area.cell_to_world(scene.state.piece_cell(piece))])
+	for cell: Vector2i in area.air_refills:
+		found.append(["air:%s" % cell, area.cell_to_world(cell)])
+	for pool: Dictionary in area.fishing_spots:
+		found.append(["fish:" + str(pool["id"]), area.cell_to_world(pool["cell"])])
+	if scene.vent_map != null and not scene.mapped:
+		for piece: Dictionary in area.pieces:
+			if piece.kind == "map":
+				found.append(["map:" + str(piece.id), area.cell_to_world(piece.cell)])
+	for piece: Dictionary in scene.pieces.usable():
+		found.append(["mechanism:" + str(piece["id"]), area.cell_to_world(piece["cell"])])
+	for piece: Array in scene._puzzle_pieces():
+		found.append([piece[1], piece[0]])
+	for node: Dictionary in area.nodes:
+		if HandMining.available(scene.state, node, floori(GameClock.elapsed_days)):
+			found.append(["deposit:" + str(node.id), area.cell_to_world(node.cell)])
+	if area.has_exit():
+		found.append(["hatch", area.cell_to_world(area.hatch_cell)])
+	return found
+
+
 func _check_target_clickables(scene: WalkAreaScene) -> String:
-	for key: String in scene._interactions:
+	for source: Array in _target_sources(scene):
+		var key: String = source[0]
+		if not scene._interactions.has(key):
+			return "%s %s is a target with no registered interaction." % [scene.area.id, key]
 		var click: Clickable = scene._interactions[key][1]
-		var cell: Vector2i = scene.area.world_to_cell(click.global_position)
-		scene.walker.position = scene.area.cell_to_world(cell)
+		scene.walker.position = source[1]
 		var nearest: Dictionary = scene.nearest_target()
-		var mouse_action: Callable = click.clicked.get_connections()[0]["callable"]
-		var action: Callable = nearest.get("call", Callable())
-		if nearest.get("hint", "") != click.hint or action != mouse_action or action.get_bound_arguments() != mouse_action.get_bound_arguments():
+		if nearest.is_empty() or nearest.get("hint", "") == "":
+			return "%s %s must show a hint when stood on." % [scene.area.id, key]
+		# Whatever wins at a shared cell must be a registered interaction there.
+		var matched: bool = false
+		for other: String in scene._interactions:
+			var entry: Array = scene._interactions[other]
+			var other_click: Clickable = entry[1]
+			if Vector2(other_click.global_position.x - source[1].x, other_click.global_position.z - source[1].z).length() < 0.5 and entry[0] == nearest["call"] and other_click.hint == nearest["hint"]:
+				matched = true
+		if not matched or (nearest["hint"] != click.hint and not _shares_cell(scene, source)):
 			return "%s %s must show its clickable's hint and run its handler." % [scene.area.id, key]
 	var ladder: Dictionary = scene.area.ladder_in("down_a")
 	if not ladder.is_empty():
@@ -367,6 +483,14 @@ func _check_target_clickables(scene: WalkAreaScene) -> String:
 		if scene.walker.position != scene.area.cell_to_world(ladder["to_cell"]):
 			return "The ladder must move the walker to its other end."
 	return ""
+
+
+func _shares_cell(scene: WalkAreaScene, source: Array) -> bool:
+	var count: int = 0
+	for other: Array in _target_sources(scene):
+		if (other[1] as Vector3).distance_to(source[1]) < 0.5:
+			count += 1
+	return count > 1
 
 
 func test_breakers_go_on_in_order_and_survive_a_save() -> String:
