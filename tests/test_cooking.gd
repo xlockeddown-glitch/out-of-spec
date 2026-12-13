@@ -485,3 +485,14 @@ func test_fish_hook_returns_nothing_when_fishing_is_absent() -> String:
 		problem = "A fish recipe cooked with no fish."
 	gs.free()
 	return problem
+
+
+## Slice 324's colony ruin hands over "recipe_card_colony_stew" as a cache item.
+func test_the_colony_recipe_card_item_teaches() -> String:
+	var gs: GameStateScript = _state()
+	if Cooking.recipe("colony_stew").is_empty():
+		return "colony_stew is not in the recipe data."
+	gs._grant_walk_reward({ "items": { GameStateScript.RECIPE_CARD_PREFIX + "colony_stew": 1 } }, ME)
+	if Cooking.status(gs, ME, "colony_stew") != "known":
+		return "The colony card did not teach the recipe."
+	return ""

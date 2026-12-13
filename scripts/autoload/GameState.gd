@@ -137,6 +137,7 @@ const TIRE_ID: String = "rover_tire_pressure"
 const THERMOMETER_ID: String = "terrarium_thermometer"
 const SPECIES_TABLE: StringName = &"tarantula_species"
 const ITEMS_TABLE: StringName = &"items"
+const RECIPE_CARD_PREFIX: String = "recipe_card_"
 const ECONOMY_TABLE: StringName = &"economy"
 const DRIFT_TABLE: StringName = &"sensor_drift_config"
 const DISPATCH_TABLE: StringName = &"dialogue_dispatches"
@@ -9546,6 +9547,10 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 	for recipe_id: Variant in reward.get("recipes", []):
 		learn_recipe(player_id, str(recipe_id))
+	# Slice 324's colony ruin hands the card over as an item ("recipe_card_<recipe id>").
+	for item_id: Variant in reward.get("items", {}):
+		if str(item_id).begins_with(RECIPE_CARD_PREFIX):
+			learn_recipe(player_id, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
 	for decor_id: Variant in reward.get("decor", []):
