@@ -11,8 +11,6 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = 2.6
 const TOAST_SECONDS: float = 3.0
-## Seconds of running that earn one point of Stamina XP [PLACEHOLDER].
-const STAMINA_XP_EVERY_S: float = 10.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
 const WALL_COLOR := Color(0.36, 0.28, 0.24)
 const DOOR_COLOR := Color(0.55, 0.40, 0.16)
@@ -45,7 +43,6 @@ var _bar: StaminaBar
 var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
-var _run_s: float = 0.0
 var _refresh_s: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
@@ -95,7 +92,6 @@ func _process(delta: float) -> void:
 		_refresh_s = 0.0
 		refresh()
 	tick_hazards(delta)
-	_tick_stamina_xp(delta)
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
@@ -240,22 +236,9 @@ func leave() -> void:
 		SceneSwitcher.go_to(path)
 
 
-# --- Stamina XP ---------------------------------------------------------------------
-
-func _tick_stamina_xp(delta: float) -> void:
-	if walker.speed_mult > 1.0 and walker.model.speed_mps > 0.1:
-		_run_s += delta
-		if _run_s >= STAMINA_XP_EVERY_S:
-			_stamina_xp(_run_s)
-			_run_s = 0.0
-
-
-## TODO(319): Stamina XP hook. Slice 319 adds the "stamina" skill; until it exists in
-## data/skills.json this does nothing. One XP point per STAMINA_XP_EVERY_S of running [PLACEHOLDER].
-func _stamina_xp(seconds: float) -> void:
-	if not GameState.skill_ids().has("stamina"):
-		return
-	GameState.give_skill_xp("stamina", maxi(1, roundi(seconds / STAMINA_XP_EVERY_S)), GameState.local_player_id)
+# Stamina XP: the host counts every walker's steps here as on the farm
+# (CoopWalkers.area_moved / area_walked -> GameState.add_walk_distance), so a
+# guest never gives itself XP.
 
 
 # --- Co-op ------------------------------------------------------------------------

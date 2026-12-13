@@ -25,6 +25,9 @@ const STILL_MS: int = 1000
 ## floods the spot sends a walker (the rover's PIT_SEARCH_M).
 const BURST_M: float = 18.0
 const AREA_MAX_MPS: float = 7.0
+## A walk pose may claim this far past speed × the time since the last one.
+## Anything longer is a snap (a flood, a rescue), not walked distance [PLACEHOLDER].
+const WALK_SLACK_M: float = 0.05
 ## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
 const AREA_SLACK_M: float = 1.0
 const AREA_ENTRY_M: float = 3.0
@@ -46,9 +49,9 @@ const GRACE_MS: int = 1500
 const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
-const ON_FOOT: Array[StringName] = [&"get_into_rover", &"ride_rover", &"get_up", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"weigh_animal"]
+const ON_FOOT: Array[StringName] = [&"get_into_rover", &"ride_rover", &"get_up", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal"]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight"]
+const WHILE_RIDING: Array[StringName] = [&"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 
@@ -371,6 +374,8 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 	if not is_out(farm.local_player_id):
 		return
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	if not _is_guest() and speed_mps > 0.0:
+		_count_walk(farm.local_player_id, spot(out[farm.local_player_id]), at)
 	out[farm.local_player_id] = pose
 	if _is_guest() and _is_due(pose, now):
 		session.walk(pose)
@@ -503,6 +508,9 @@ func area_poses(area_id: String) -> Dictionary:
 ## This screen's walker in an area: its pose is kept for the others, and sent as any walk pose.
 func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
+	# The host's own walker earns Stamina here; a guest's is counted by the host (area_walked).
+	if not _is_guest() and speed_mps > 0.0 and is_in_area(farm.local_player_id, area_id):
+		_count_walk(farm.local_player_id, spot(in_area[farm.local_player_id].pose), at)
 	enter_area(farm.local_player_id, area_id, pose)
 	if _is_guest():
 		var wire_pose := pose + [area_id]
@@ -528,12 +536,28 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
+		if absf(float(pose[4])) > STOPPED_MPS:
+			_count_walk(player_id, last, at)
 	elif not _may_enter_area(player_id, area, at):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		return
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
+
+
+## Host: counts a walker's step toward Stamina XP (GameState.add_walk_distance).
+## `max_m` < 0 counts any step. A positive max drops a longer one: a flood or
+## another snap. The caller still keeps the pose.
+func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -1.0) -> void:
+	var step: float = Vector2(to.x - from.x, to.z - from.z).length()
+	if step <= 0.0:
+		return
+	# A step longer than walking allows (a flood, a rescue, or a pose that came in early)
+	# counts only what walking could cover, so jitter loses a little, never the whole step.
+	if max_m >= 0.0:
+		step = minf(step, max_m)
+	farm.add_walk_distance(step, player_id)
 
 
 ## Host: a guest may start in an area only from the hub hatch it leads from (the host
@@ -555,6 +579,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		return
 	if not is_out(player_id) or _is_guest():
 		return
+	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
 	if not is_sane(pose):
 		_refuse(player_id, "a walker at %s" % [pose], now)
@@ -569,6 +594,12 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if not _on_land(to) or absf(to.y - Terrain.height(Vector2(to.x, to.z), farm.dug)) > HEIGHT_M:
 		_refuse(player_id, "a walker off the ground at %s" % [to], now)
 		return
+	# A still pose is a snap (leave_deep_water sends speed 0). A step longer than
+	# walking at the reported speed since the last pose is a flood or a rescue.
+	var speed: float = absf(float(pose[4]))
+	var elapsed_s: float = maxf(0.0, (now - heard) / 1000.0)
+	if speed > STOPPED_MPS:
+		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
 

@@ -56,8 +56,8 @@ func _own_standard(gs: GameStateScript, id: String) -> void:
 
 func test_gates_read_built_and_protocol_is_51() -> String:
 	var problem: String = ""
-	if CoopSession.PROTOCOL != 117:
-		return "Expected CoopSession.PROTOCOL == 117, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 118:
+		return "Expected CoopSession.PROTOCOL == 118, got %d." % CoopSession.PROTOCOL
 	for pair: Array in [[&"robot_paint", 85], [&"halfway_plaque", 92], [&"gold_border", 99]]:
 		var row: Dictionary = DataManager.get_record(&"skills", pair[0], "lab_gates")
 		if row.is_empty() or not bool(row.get("built", false)) or int(row.get("level", 0)) != int(pair[1]):
@@ -394,7 +394,15 @@ func test_total_level_milestone_titles() -> String:
 	var problem: String = ""
 	if "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
 		problem = "No title should show at total level 7."
-	_set_skill_level(gs, "calibration", 44, "player_1")  # 44 + 6*1 = 50 -> Apprentice
+	# The table's levels are for 7 skills and scale with the skill count, so 31 skills at level 1 open nothing.
+	var need: int = Cosmetics.title_level(50, gs.skill_ids().size()) - gs.skill_ids().size()
+	if Cosmetics.title_level(50, gs.skill_ids().size()) <= gs.skill_ids().size() or Cosmetics.title_level(50, 7) != 50:
+		return "Apprentice must scale with the skill count."
+	for skill: String in gs.skill_ids():
+		var step: int = mini(need, 98)
+		if step > 0:
+			_set_skill_level(gs, skill, 1 + step, "player_1")
+			need -= step
 	if problem == "" and not "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
 		problem = "SKILLS view must show Apprentice at total 50."
 	if problem == "" and Cosmetics.name_tag_text(gs, "player_1") != "Quill · Apprentice":
@@ -403,8 +411,9 @@ func test_total_level_milestone_titles() -> String:
 	if problem == "" and not "APPRENTICE" in coop_text:
 		problem = "CoopUI.players_text must show APPRENTICE, got '%s'." % coop_text
 	# Guest total-level title computed from guest's skills in CoopUI.players_text.
-	_set_skill_level(gs, "agronomy", 99, "player_2")
-	_set_skill_level(gs, "uncertainty", 50, "player_2")  # 99 + 50 + 5*1 = 154 -> Technician
+	# Technician is 150 for 7 skills, scaled to the skill count: every skill at 22 is over it, and under Metrologist.
+	for skill: String in gs.skill_ids():
+		_set_skill_level(gs, skill, 22, "player_2")
 	var coop_guest: String = CoopUI.players_text(["player_1", "player_2"], "player_1", {}, false, gs)
 	if problem == "" and not "TECHNICIAN" in coop_guest:
 		problem = "CoopUI.players_text must show guest's TECHNICIAN title, got '%s'." % coop_guest
