@@ -328,8 +328,9 @@ var strays_caught: Dictionary = {}
 var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
-var walk_collectibles: Dictionary[String, int] = {}
 var walk_areas: Dictionary = {}
+## Decor items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
+var walk_collectibles: Dictionary[String, int] = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1383,9 +1384,11 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var judged_problem: String = BeltHazards.judged_problem(data.get("_debris_judged", {}), MAX_KNOWN_GUESTS + 1)
 	if judged_problem != "":
 		return judged_problem
-	for item: Variant in data.get("walk_collectibles", {}):
-		var count: Variant = data.walk_collectibles[item]
-		if not item is String or not count is int or count < 0:
+	var collectibles: Variant = data.get("walk_collectibles", {})
+	if not collectibles is Dictionary or (collectibles as Dictionary).size() > WalkAreaState.PROGRESS_MAX:
+		return "'walk_collectibles' is not a small dictionary."
+	for item: Variant in collectibles:
+		if not item is String or not WalkAreaState.is_count(collectibles[item]):
 			return "Invalid walk collectible."
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
@@ -1830,6 +1833,10 @@ func put_farm(data: Dictionary) -> void:
 		var value: Variant = data.get(field, fresh.get(field))
 		if value is Array:
 			(get(field) as Array).assign((value as Array).duplicate(true))
+		elif field == "walk_collectibles" and value is Dictionary:
+			walk_collectibles.clear()
+			for item: Variant in value:
+				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -9308,7 +9315,9 @@ func visit_walk_area(area_id: String, player_id: String) -> void:
 
 func use_walk_piece(area_id: String, piece_id: String, value: String, player_id: String = "") -> String:
 	var state := walk_area_state(area_id)
-	if FarmCommands.guest or state == null:
+	if state == null:
+		return "There is no such area."
+	if FarmCommands.guest:
 		return "Only the host operates the mechanism."
 	var before := state.solved.size()
 	var result := state.use_piece(piece_id, value)

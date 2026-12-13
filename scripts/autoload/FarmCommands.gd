@@ -134,6 +134,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var cell: Vector2i = walk.piece_cell(target) if action == &"use_walk_piece" else target.cell
 		if not walk.reachable(area.spawn_cell).has(area.world_to_cell(_walkers().spot(pose))):
 			return "The path is blocked."
+		if action == &"loot_walk_cache" and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
+			return "The path is blocked."
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M:
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:

@@ -161,4 +161,23 @@ func problem() -> String:
 	for lever: Dictionary in levers:
 		if not str(lever["door"]) in door_ids():
 			return "A lever of '%s' opens a door that is not there." % id
+	var orders: Dictionary = {}
+	for piece: Dictionary in pieces:
+		if char_at(piece.get("cell", Vector2i(-1, -1))) == WALL:
+			return "A piece of '%s' is in a wall or off the map." % id
+		var door: String = str(piece.get("door", ""))
+		if door != "" and not door in door_ids() and door != flood_gate:
+			return "A piece of '%s' opens a door that is not there." % id
+		if piece.get("kind") == "socket" and cache_in(str(piece.get("requires", ""))).is_empty():
+			return "A socket of '%s' needs a cache that is not there." % id
+		if piece.get("kind") == "valve":
+			if not orders.has(door):
+				orders[door] = []
+			(orders[door] as Array).append(int(piece.get("order", -1)))
+	for door: String in orders:
+		var seq: Array = orders[door]
+		seq.sort()
+		for index: int in seq.size():
+			if seq[index] != index:
+				return "The valves of '%s' do not run in order." % id
 	return ""

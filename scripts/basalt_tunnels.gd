@@ -260,10 +260,9 @@ func _process(_delta: float) -> void:
 	if _hub_near.is_empty() and rover_free and not catching and _below:
 		_hub_near = _basalt_near()
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
-		if LavaCrawl.near_hub_hatch(_rover.global_position):
-			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }
-		else:
-			_hub_near = _camp_near()
+		_hub_near = _camp_near()
+		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(_rover.global_position):
+			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
 	_tell_hub()
 	if _below:
 		_watch_vents(rover_free)

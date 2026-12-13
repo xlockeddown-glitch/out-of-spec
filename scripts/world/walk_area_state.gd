@@ -26,7 +26,8 @@ var cold_used_s: float = 0.0
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
 	solved.assign(saved.get("solved", []))
-	progress = saved.get("progress", {}).duplicate()
+	for step: Variant in saved.get("progress", {}):
+		progress[step] = int(saved.progress[step])  # a JSON round trip gives whole floats
 	visitors.assign(saved.get("visitors", []))
 	for lever_id: Variant in saved.get("levers", []):
 		levers.append(str(lever_id))
@@ -181,9 +182,25 @@ func rest() -> void:
 
 
 ## Why `raw` is not a saved walk_areas dictionary, or "".
+const COUNT_MAX: int = 1000000
+const AREAS_MAX: int = 200
+const PROGRESS_MAX: int = 64
+
+
+## A saved count: a whole number from 0 to COUNT_MAX (JSON gives whole floats).
+static func is_count(value: Variant) -> bool:
+	if value is int:
+		return value >= 0 and value <= COUNT_MAX
+	if value is float:
+		return is_finite(value) and value >= 0.0 and value <= COUNT_MAX and value == floorf(value)
+	return false
+
+
 static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'walk_areas' is not a dictionary."
+	if (raw as Dictionary).size() > AREAS_MAX:
+		return "'walk_areas' holds too many areas."
 	for key: Variant in (raw as Dictionary):
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
@@ -191,8 +208,10 @@ static func saved_problem(raw: Variant) -> String:
 		var steps: Variant = entry.get("progress", {})
 		if not steps is Dictionary:
 			return "Walk puzzle progress must be a dictionary."
+		if (steps as Dictionary).size() > PROGRESS_MAX:
+			return "Walk puzzle progress is too long."
 		for step: Variant in steps:
-			if not step is String or not steps[step] is int or steps[step] < 0:
+			if not step is String or not is_count(steps[step]):
 				return "Invalid walk puzzle progress."
 		for list_key: String in ["levers", "looted", "solved", "visitors"]:
 			var list: Variant = (entry as Dictionary).get(list_key, [])

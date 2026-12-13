@@ -39,6 +39,7 @@ var piece_nodes: Dictionary = {}
 var piece_clicks: Dictionary = {}
 var flood_bodies: Array[StaticBody3D] = []
 var keypad: HBoxContainer
+var _keypad_piece: Dictionary = {}
 var hatch_click: Clickable
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
@@ -101,6 +102,7 @@ func _process(delta: float) -> void:
 		_refresh_s = 0.0
 		refresh()
 	tick_hazards(delta)
+	_close_keypad_if_away()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
@@ -277,7 +279,20 @@ func _open_keypad(piece: Dictionary) -> void:
 	enter.pressed.connect(func() -> void:
 		keypad.queue_free()
 		_submit_piece(piece, digits[0].text + digits[1].text + digits[2].text))
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	keypad.add_child(cancel)
+	cancel.pressed.connect(keypad.queue_free)
+	_keypad_piece = piece
 	digits[0].grab_focus()
+
+
+## Esc closes the keypad (so does walking out of its reach).
+func _close_keypad_if_away() -> void:
+	if not is_instance_valid(keypad) or keypad.is_queued_for_deletion():
+		return
+	if Input.is_action_just_pressed(&"ui_cancel") or _dist(area.cell_to_world(state.piece_cell(_keypad_piece))) > REACH_M:
+		keypad.queue_free()
 
 
 func _submit_piece(piece: Dictionary, value: String) -> void:

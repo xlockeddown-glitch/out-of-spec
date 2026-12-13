@@ -310,8 +310,6 @@ func _process(_delta: float) -> void:
 func _aquifer_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if not _below:
-		if AquiferCrawl.near_hub_hatch(at):
-			return { "kind": "walk_hatch", "id": AquiferCrawl.ID }
 		if AquiferDepth.near_hatch(at):
 			return { "kind": HATCH, "id": "" }
 		if ZoneDepth.near_lift(at, 0):
@@ -320,7 +318,10 @@ func _aquifer_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if AquiferDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return _camp_near()
+		var camp: Dictionary = _camp_near()
+		if camp.is_empty() and AquiferCrawl.near_hub_hatch(at):
+			return { "kind": "walk_hatch", "id": AquiferCrawl.ID }  # last, so it never hides another hub spot
+		return camp
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()

@@ -86,6 +86,86 @@ func test_aquifer_pressure_and_lock() -> String:
 	return ""
 
 
+func test_area_problem_rejects_bad_definitions() -> String:
+	var area := AquiferCrawl.build()
+	area.pieces[0]["cell"] = Vector2i(0, 0)  # a wall
+	if area.problem() == "":
+		return "A piece in a wall must be refused."
+	area = AquiferCrawl.build()
+	area.pieces[3]["door"] = "nowhere"
+	if area.problem() == "":
+		return "A piece opening a missing door must be refused."
+	area = AquiferCrawl.build()
+	area.pieces[1]["order"] = 3
+	if area.problem() == "":
+		return "Valves out of order must be refused."
+	area = LavaCrawl.build()
+	area.pieces[0]["requires"] = "no_such_cache"
+	if area.problem() == "":
+		return "A socket needing a missing cache must be refused."
+	return ""
+
+
+func test_saved_counts_are_checked_and_whole_floats_load() -> String:
+	var farm := Farm.new()
+	farm.build_registry()
+	var base: Dictionary = farm.farm_to_dict()
+	var problem := ""
+	for bad: Variant in [{ "x": -1 }, { "x": 1.5 }, { "x": "1" }, { 3: 1 }]:
+		var data: Dictionary = base.duplicate(true)
+		data["walk_collectibles"] = bad
+		if farm.farm_dict_problem(data) == "":
+			problem = "Bad walk_collectibles %s accepted." % [bad]
+	var not_dict: Dictionary = base.duplicate(true)
+	not_dict["walk_collectibles"] = [1]
+	if farm.farm_dict_problem(not_dict) == "":
+		problem = "A non-dictionary walk_collectibles was accepted."
+	for bad: Variant in [{ "a": -1 }, { "a": 0.5 }, { "a": "x" }]:
+		var data: Dictionary = base.duplicate(true)
+		data["walk_areas"] = { "aquifer_crawl": { "progress": bad } }
+		if farm.farm_dict_problem(data) == "":
+			problem = "Bad progress %s accepted." % [bad]
+	var legacy: Dictionary = base.duplicate(true)
+	legacy.erase("walk_collectibles")
+	if farm.farm_dict_problem(legacy) != "" or farm.farm_from_dict(legacy) != "" or not farm.walk_collectibles.is_empty():
+		problem = "A save without walk_collectibles must load empty."
+	var floats: Dictionary = base.duplicate(true)
+	floats["walk_collectibles"] = { "old_standard": 2.0 }
+	floats["walk_areas"] = { "aquifer_crawl": { "progress": { "drain": 1.0 } } }
+	if farm.farm_dict_problem(floats) != "" or farm.farm_from_dict(floats) != "" or farm.walk_collectibles.get("old_standard") != 2:
+		problem = "Whole-number floats must load as counts."
+	farm.free()
+	return problem
+
+
+func test_visits_count_once_and_a_second_loot_pays_nothing() -> String:
+	var farm := Farm.new()
+	farm.build_registry()
+	var area := AquiferCrawl.build()
+	farm.visit_walk_area(area.id, "player_2")
+	farm.visit_walk_area(area.id, "player_2")
+	if (farm.walk_areas[area.id]["visitors"] as Array).size() != 1:
+		farm.free()
+		return "A repeat visit must not be counted twice."
+	var state := WalkAreaState.new(area)
+	state.pull_lever("sluice_lever")
+	state.use_piece("inlet")
+	state.use_piece("outlet")
+	state.use_piece("panel", "417")
+	farm.walk_areas[area.id] = state.to_dict()
+	var problem := ""
+	if farm.loot_walk_cache(area.id, "stores") != "":
+		problem = "The first loot must work."
+	var credits := farm.credits
+	var spools := farm.optical_silk_spools
+	var blocks := farm.found_blocks.size()
+	if farm.loot_walk_cache(area.id, "stores") == "" or farm.credits != credits or farm.optical_silk_spools != spools \
+			or farm.found_blocks.size() != blocks or farm.walk_collectibles.get("old_standard") != 1:
+		problem = "A second loot must pay nothing, and old_standard must be 1."
+	farm.free()
+	return problem
+
+
 func test_cache_inventory_round_trip() -> String:
 	var farm := Farm.new()
 	farm.build_registry()

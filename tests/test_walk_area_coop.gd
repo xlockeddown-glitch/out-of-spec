@@ -71,7 +71,7 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	var commands: Node = host.commands
 	for action: StringName in [&"pull_walk_lever", &"loot_walk_cache"]:
 		var target := "l0" if action == &"pull_walk_lever" else "c0"
-		if commands.execute(GUEST_ID, action, [area.id, target]) == "":
+		if commands.execute(GUEST_ID, action, [area.id, target]) != "You are outside that area.":
 			return _end_with("A guest outside the area used " + target)
 	var now := Time.get_ticks_msec()
 	var spawn := area.cell_to_world(area.spawn_cell)
@@ -100,9 +100,9 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	host.poll()
 	if not mine.is_in_area(GUEST_ID, area.id):
 		return _end_with("The host missed a running guest entering the area.")
-	if commands.execute(GUEST_ID, &"loot_walk_cache", [area.id, "c0"]) == "":
+	if commands.execute(GUEST_ID, &"loot_walk_cache", [area.id, "c0"]) != "The path is blocked.":
 		return _end_with("The guest looted a fresh cache through the closed door.")
-	if commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "l0"]) == "":
+	if commands.execute(GUEST_ID, &"pull_walk_lever", [area.id, "l0"]) != "Too far.":
 		return _end_with("The guest pulled a distant lever.")
 	# The host counts real time between packets: a jump to the cache at once is refused.
 	theirs.area_moved(area.id, cache, 0.0, 6.4, now + 100)
@@ -223,7 +223,7 @@ func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> Stri
 		host.poll()
 		if not mine.is_in_area(GUEST_ID, area.id):
 			return _end_with("Host refused the guest at " + area.hub_zone)
-		if host.commands.execute(GUEST_ID, &"use_walk_piece", [area.id, area.pieces[0].id, ""]) == "":
+		if host.commands.execute(GUEST_ID, &"use_walk_piece", [area.id, area.pieces[0].id, ""]) != "Too far.":
 			return _end_with("Guest operated a distant mechanism.")
 		if area.id == AquiferCrawl.ID:
 			mine._area_at[GUEST_ID] -= 10000
@@ -234,4 +234,74 @@ func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> Stri
 		theirs.leave_area(theirs.farm.local_player_id)
 		host.poll()
 		now += 1000
+	return _end_with("")
+
+
+func _hatch_ready(mine: Node, area: WalkArea, now: int) -> void:
+	var hatch: Vector3 = AquiferCrawl.hub_position() if area.id == AquiferCrawl.ID else LavaCrawl.hub_position()
+	mine.farm.player_places[GUEST_ID] = [area.hub_zone, 0]
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+
+
+func test_guest_entry_is_refused_unless_every_condition_holds() -> String:
+	var host: Node = _host()
+	var mine := _walkers(host)
+	var theirs := _walkers(_guest(host))
+	var area: WalkArea = AquiferCrawl.build()
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var now := Time.get_ticks_msec()
+	_hatch_ready(mine, area, now)
+	mine.farm.player_places[GUEST_ID] = ["colony_mine", 0]  # wrong zone
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("A guest in the wrong zone got in.")
+	mine.farm.player_places[GUEST_ID] = [area.hub_zone, 1]  # below the hub
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 200)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("A guest below the hub got in.")
+	_hatch_ready(mine, area, now)
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]  # rover away
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 400)
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("A guest with the rover away from the hatch got in.")
+	_hatch_ready(mine, area, now)
+	theirs.area_moved(area.id, area.cell_to_world(Vector2i(10, 3)), 0.0, 0.0, now + 600)  # not at the spawn
+	host.poll()
+	if mine.is_in_area(GUEST_ID):
+		return _end_with("A guest entering away from the spawn got in.")
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 800)
+	host.poll()
+	return _end_with("" if mine.is_in_area(GUEST_ID, area.id) else "A guest meeting every condition was refused.")
+
+
+func test_the_falls_exemption_holds_only_near_the_spawn() -> String:
+	var host: Node = _host()
+	var mine := _walkers(host)
+	var theirs := _walkers(_guest(host))
+	var area: WalkArea = AquiferCrawl.build()
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var ledge := area.cell_to_world(Vector2i(6, 2))
+	var now := Time.get_ticks_msec()
+	_hatch_ready(mine, area, now)
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now)
+	host.poll()
+	if not mine.is_in_area(GUEST_ID, area.id):
+		return _end_with("The guest could not enter.")
+	mine.in_area[GUEST_ID].pose = [ledge.x, ledge.y, ledge.z, 0.0, 0.0]
+	mine._area_at[GUEST_ID] = now + 200
+	theirs._sent_at = -100000
+	theirs.area_moved(area.id, spawn, 0.0, 0.0, now + 250)
+	host.poll()
+	if mine.spot(mine.in_area[GUEST_ID].pose).distance_to(spawn) > 0.01:
+		return _end_with("A fall from the ledge back to the spawn was refused.")
+	mine.in_area[GUEST_ID].pose = [ledge.x, ledge.y, ledge.z, 0.0, 0.0]
+	mine._area_at[GUEST_ID] = now + 400
+	theirs._sent_at = -100000
+	theirs.area_moved(area.id, area.cell_to_world(Vector2i(10, 3)), 0.0, 0.0, now + 450)
+	host.poll()
+	if mine.spot(mine.in_area[GUEST_ID].pose).distance_to(ledge) > 0.01:
+		return _end_with("A jump from the ledge to somewhere else was taken.")
 	return _end_with("")
