@@ -206,3 +206,32 @@ func test_the_scene_shows_a_friend_in_the_area() -> String:
 	scene.free()
 	CoopWalkers.forget()
 	return problem
+
+
+func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> String:
+	var host: Node = _host()
+	var mine := _walkers(host)
+	var guest := _guest(host)
+	var theirs := _walkers(guest)
+	var now := Time.get_ticks_msec()
+	for factory in [LavaCrawl, AquiferCrawl]:
+		var area: WalkArea = factory.build()
+		var hatch: Vector3 = factory.hub_position()
+		mine.farm.player_places[GUEST_ID] = [area.hub_zone, 0]
+		mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+		theirs.area_moved(area.id, area.cell_to_world(area.spawn_cell), 0.0, 0.0, now)
+		host.poll()
+		if not mine.is_in_area(GUEST_ID, area.id):
+			return _end_with("Host refused the guest at " + area.hub_zone)
+		if host.commands.execute(GUEST_ID, &"use_walk_piece", [area.id, area.pieces[0].id, ""]) == "":
+			return _end_with("Guest operated a distant mechanism.")
+		if area.id == AquiferCrawl.ID:
+			mine._area_at[GUEST_ID] -= 10000
+			theirs.area_moved(area.id, area.cell_to_world(area.pieces[0].cell), 0, 0, now + 100)
+			host.poll()
+			if host.commands.execute(GUEST_ID, &"use_walk_piece", [area.id, "inlet", ""]) != "":
+				return _end_with("Guest could not turn the nearby inlet.")
+		theirs.leave_area(theirs.farm.local_player_id)
+		host.poll()
+		now += 1000
+	return _end_with("")

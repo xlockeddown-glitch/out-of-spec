@@ -14,6 +14,9 @@ const LIT_TORCH_M: float = 12.0
 
 var area: WalkArea
 var levers: Array[String] = []
+var solved: Array[String] = []
+var progress: Dictionary = {}
+var visitors: Array[String] = []
 var looted: Array[String] = []
 ## This visit's clocks.
 var air_used_s: float = 0.0
@@ -22,6 +25,9 @@ var cold_used_s: float = 0.0
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
+	solved.assign(saved.get("solved", []))
+	progress = saved.get("progress", {}).duplicate()
+	visitors.assign(saved.get("visitors", []))
 	for lever_id: Variant in saved.get("levers", []):
 		levers.append(str(lever_id))
 	for cache_id: Variant in saved.get("looted", []):
@@ -29,7 +35,8 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 
 
 func to_dict() -> Dictionary:
-	return { "levers": levers.duplicate(), "looted": looted.duplicate() }
+	return { "levers": levers.duplicate(), "looted": looted.duplicate(),
+		"solved": solved.duplicate(), "progress": progress.duplicate(), "visitors": visitors.duplicate() }
 
 
 ## "" or why not.
@@ -43,6 +50,8 @@ func pull_lever(lever_id: String) -> String:
 
 
 func door_open(door_id: String) -> bool:
+	if door_id in solved:
+		return true
 	for lever_id: String in levers:
 		if str(area.lever_in(lever_id).get("door", "")) == door_id:
 			return true
@@ -51,10 +60,52 @@ func door_open(door_id: String) -> bool:
 
 ## The cell a walker may stand in: not a wall and not a closed door.
 func passable(cell: Vector2i) -> bool:
-	if area.char_at(cell) == WalkArea.WALL:
+	if area.char_at(cell) == "F" and not door_open(area.flood_gate):
+		return false
+	if area.char_at(cell) == WalkArea.WALL or is_fall(cell):
 		return false
 	var door_id: String = area.door_at(cell)
 	return door_id == "" or door_open(door_id)
+
+
+## The block advances one cell per push on its straight captive track.
+func piece_cell(piece: Dictionary) -> Vector2i:
+	var cell: Vector2i = piece.cell
+	if piece.kind == "block":
+		var offset: Vector2i = piece.pad - cell
+		return cell + offset.sign() * clampi(int(progress.get(piece.id, 0)), 0, maxi(absi(offset.x), absi(offset.y)))
+	return cell
+
+
+func use_piece(piece_id: String, value: String = "") -> String:
+	var piece := area.piece_in(piece_id)
+	if piece.is_empty() or not reachable(area.spawn_cell).has(piece_cell(piece)):
+		return "You cannot reach that mechanism."
+	var door: String = piece.get("door", "")
+	if door_open(door):
+		return "Already open."
+	match piece.kind:
+		"socket":
+			if not is_looted(piece.requires):
+				return "Find the spare breaker first."
+		"block":
+			progress[piece_id] = int(progress.get(piece_id, 0)) + 1
+			if piece_cell(piece) != piece.pad:
+				return ""
+		"valve":
+			if int(progress.get(door, 0)) != piece.order:
+				progress.erase(door)
+				return "Pressure lost. Start again at the inlet."
+			progress[door] = int(piece.order) + 1
+			if not piece.get("last", false):
+				return ""
+		"keypad":
+			if value != piece.code:
+				return "Incorrect code."
+		_:
+			return "That mechanism has no controls."
+	solved.append(door)
+	return ""
 
 
 ## The reward of a cache, once: {} for one already looted or unknown.
@@ -137,7 +188,13 @@ static func saved_problem(raw: Variant) -> String:
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
 			return "'walk_areas' holds a bad entry."
-		for list_key: String in ["levers", "looted"]:
+		var steps: Variant = entry.get("progress", {})
+		if not steps is Dictionary:
+			return "Walk puzzle progress must be a dictionary."
+		for step: Variant in steps:
+			if not step is String or not steps[step] is int or steps[step] < 0:
+				return "Invalid walk puzzle progress."
+		for list_key: String in ["levers", "looted", "solved", "visitors"]:
 			var list: Variant = (entry as Dictionary).get(list_key, [])
 			if not list is Array:
 				return "'walk_areas' %s is not a list." % list_key

@@ -328,6 +328,7 @@ var strays_caught: Dictionary = {}
 var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
 ## (SAVED_LATER: an old save loads {}). Lever and loot are for good [PLACEHOLDER].
+var walk_collectibles: Dictionary[String, int] = {}
 var walk_areas: Dictionary = {}
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
@@ -1094,7 +1095,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1382,6 +1383,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var judged_problem: String = BeltHazards.judged_problem(data.get("_debris_judged", {}), MAX_KNOWN_GUESTS + 1)
 	if judged_problem != "":
 		return judged_problem
+	for item: Variant in data.get("walk_collectibles", {}):
+		var count: Variant = data.walk_collectibles[item]
+		if not item is String or not count is int or count < 0:
+			return "Invalid walk collectible."
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
 	var phobos_finds_problem: String = PhobosDepth.taken_problem(data.get("phobos_finds_taken", {}))
@@ -9274,20 +9279,53 @@ func walk_area_state(area_id: String) -> WalkAreaState:
 
 
 ## Host: pulls a lever of an on-foot area for good. "" or why not.
-func pull_walk_lever(area_id: String, lever_id: String) -> String:
+func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a lever."
 	var state: WalkAreaState = walk_area_state(area_id)
 	if state == null:
 		return "There is no such area."
+	var lever := state.area.lever_in(lever_id)
+	if lever.is_empty() or not state.reachable(state.area.spawn_cell).has(lever.cell):
+		return "The lever is inaccessible."
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
 		walk_areas[area_id] = state.to_dict()
+		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+		WalkAreaXp.award("bypass", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
 	return problem
 
 
+func visit_walk_area(area_id: String, player_id: String) -> void:
+	var state := walk_area_state(area_id)
+	if FarmCommands.guest or state == null or state.area.pieces.is_empty() or player_id in state.visitors:
+		return
+	state.visitors.append(player_id)
+	walk_areas[area_id] = state.to_dict()
+	WalkAreaXp.award("spelunking", 1, player_id, self) # TODO(319) [PLACEHOLDER]
+	WalkAreaXp.award("navigation", 1, player_id, self) # TODO(319) [PLACEHOLDER]
+
+
+func use_walk_piece(area_id: String, piece_id: String, value: String, player_id: String = "") -> String:
+	var state := walk_area_state(area_id)
+	if FarmCommands.guest or state == null:
+		return "Only the host operates the mechanism."
+	var before := state.solved.size()
+	var result := state.use_piece(piece_id, value)
+	# A wrong turn of a valve also changes the saved pressure.
+	walk_areas[area_id] = state.to_dict()
+	if state.solved.size() > before:
+		var kind: String = state.area.piece_in(piece_id).kind
+		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+		if kind in ["socket", "keypad"]:
+			WalkAreaXp.award("bypass", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+		if kind == "socket":
+			WalkAreaXp.award("electrics", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
+	return result
+
+
 ## Host: takes a cache of an on-foot area, once, paying its credits into the shared wallet. "" or why not.
-func loot_walk_cache(area_id: String, cache_id: String) -> String:
+func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a cache."
 	var state: WalkAreaState = walk_area_state(area_id)
@@ -9301,6 +9339,23 @@ func loot_walk_cache(area_id: String, cache_id: String) -> String:
 		return "There is nothing left in it."
 	walk_areas[area_id] = state.to_dict()
 	add_credits(int(reward.get("credits", 0)))
+	for item: String in reward.get("items", {}):
+		var count: int = reward.items[item]
+		match item:
+			"gauge_blocks":
+				for index: int in count:
+					var cell: Variant = GaugeSet.cache_cell(world_seed, found_blocks, MineDepth.block_cells(world_seed))
+					if cell is Vector2i:
+						_find_block_at(cell, _player(player_id))
+					else:
+						add_credits(MineDepth.CASE_FALLBACK_CREDITS)
+			"optical_silk_spool":
+				for index: int in count:
+					_add_spool(&"curlyhair")
+				silk_changed.emit(optical_silk_spools)
+			_:
+				walk_collectibles[item] = walk_collectibles.get(item, 0) + count
+	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # TODO(319) [PLACEHOLDER]
 	return ""
 
 

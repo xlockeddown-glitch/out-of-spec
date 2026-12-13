@@ -30,6 +30,8 @@ static func near_hub_hatch(at: Vector3) -> bool:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.hub_zone = "colony_mine"
+	area.hatch_check = near_hub_hatch
 	area.title = "COLONY MINE CRAWLSPACE"
 	area.rows = PackedStringArray(ROWS)
 	area.spawn_cell = Vector2i(2, 1)

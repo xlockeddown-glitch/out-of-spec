@@ -16,6 +16,11 @@ const WALL_COLOR := Color(0.36, 0.28, 0.24)
 const DOOR_COLOR := Color(0.55, 0.40, 0.16)
 const LEVER_COLOR := Color(0.80, 0.30, 0.20)
 const CACHE_COLOR := Color(0.25, 0.60, 0.70)
+## Crawlspace dressing and lighting [PLACEHOLDER].
+const WATER := Color(0.12, 0.54, 0.66, 0.58)
+const WATER_TILE := Vector3(2, 0.04, 2)
+const LEDGE_LIP := Vector3(2, 0.08, 0.18)
+const CRACK_STRIP := Vector3(1.5, 0.025, 0.07)
 const HATCH_COLOR := Color(0.70, 0.62, 0.20)
 
 ## Which area to build; set by `begin` before the swap here.
@@ -30,6 +35,10 @@ var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
 var cache_nodes: Dictionary = {}
 var door_bodies: Dictionary = {}
+var piece_nodes: Dictionary = {}
+var piece_clicks: Dictionary = {}
+var flood_bodies: Array[StaticBody3D] = []
+var keypad: HBoxContainer
 var hatch_click: Clickable
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
@@ -142,6 +151,14 @@ func refresh() -> void:
 		for child: Node in body.get_children():
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = open
+	for body: StaticBody3D in flood_bodies:
+		body.visible = not state.door_open(area.flood_gate)
+		body.collision_layer = 1 if body.visible else 0
+	for piece_id: String in piece_nodes:
+		var piece := area.piece_in(piece_id)
+		var at := area.cell_to_world(state.piece_cell(piece))
+		piece_nodes[piece_id].position = at
+		piece_clicks[piece_id].position = at + Vector3.UP
 	for cache_id: String in cache_nodes:
 		var gone: bool = state.is_looted(cache_id)
 		(cache_nodes[cache_id] as Node3D).visible = not gone
@@ -172,6 +189,13 @@ func use_nearest() -> void:
 			if d <= best_d:
 				best_d = d
 				best = _on_cache.bind(str(cache["id"]))
+	for piece: Dictionary in area.pieces:
+		if not piece_nodes.has(piece.get("id", "")):
+			continue
+		var d := _dist(area.cell_to_world(state.piece_cell(piece)))
+		if d <= best_d:
+			best_d = d
+			best = _on_piece.bind(piece)
 	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 	if hatch_d <= best_d:
 		best = _on_hatch
@@ -215,8 +239,62 @@ func _on_cache(cache_id: String) -> void:
 	refresh()
 	if str(problem) != "":
 		_toast(str(problem))
+	elif cache.reward.has("pickup"):
+		_toast("Spare breaker collected.")
+	elif cache.reward.has("items"):
+		_toast("Collected " + ", ".join(cache.reward.items.keys()).replace("_", " ") + ".")
 	else:
 		_toast("You take %d CR." % int((cache["reward"] as Dictionary).get("credits", 0)))
+
+
+func _on_piece(piece: Dictionary) -> void:
+	if _busy or not _near(area.cell_to_world(state.piece_cell(piece))):
+		return
+	if piece.kind == "note":
+		_toast(piece.text)
+	elif piece.kind == "keypad" and not state.door_open(piece.door):
+		_open_keypad(piece)
+	else:
+		_submit_piece(piece, "")
+
+
+func _open_keypad(piece: Dictionary) -> void:
+	if is_instance_valid(keypad):
+		return
+	keypad = HBoxContainer.new()
+	$UI.add_child(keypad)
+	keypad.position = Vector2(16, 96)
+	var digits: Array[Button] = []
+	for index: int in 3:
+		var digit := Button.new()
+		digit.text = "0"
+		keypad.add_child(digit)
+		digits.append(digit)
+		digit.pressed.connect(func() -> void: digit.text = str((int(digit.text) + 1) % 10))
+	var enter := Button.new()
+	enter.text = "Enter"
+	keypad.add_child(enter)
+	enter.pressed.connect(func() -> void:
+		keypad.queue_free()
+		_submit_piece(piece, digits[0].text + digits[1].text + digits[2].text))
+	digits[0].grab_focus()
+
+
+func _submit_piece(piece: Dictionary, value: String) -> void:
+	if _busy or not _near(area.cell_to_world(state.piece_cell(piece))):
+		return
+	_busy = true
+	var reply: Variant = await FarmCommands.request(&"use_walk_piece", [area.id, piece.id, value])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(reply) != "":
+		_toast(str(reply))
+	elif state.door_open(piece.door):
+		_toast("Hall drained." if piece.kind == "valve" else "Door open.")
+	else:
+		_toast("Pressure rising." if piece.kind == "valve" else "The sled moves along its track.")
 
 
 func _on_hatch() -> void:
@@ -277,9 +355,13 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.03, 0.04)
+	env.background_color = area.theme.get("fog", Color(0.03, 0.03, 0.04))
+	if area.theme.has("fog"):
+		env.fog_enabled = true
+		env.fog_light_color = area.theme.fog
+		env.fog_density = area.theme.fog_density
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.50, 0.46)
+	env.ambient_light_color = area.theme.get("ambient", Color(0.55, 0.50, 0.46))
 	# The dark hazard takes the ambient light away [PLACEHOLDER].
 	env.ambient_light_energy = 0.35 if area.has_hazard("dark") else 0.8
 	var world_env := WorldEnvironment.new()
@@ -294,8 +376,8 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
-	var floor_mat: Material = TunnelLook.flat_mat(FLOOR_COLOR)
-	var wall_mat: Material = TunnelLook.flat_mat(WALL_COLOR)
+	var floor_mat: Material = TunnelLook.flat_mat(area.theme.get("floor", FLOOR_COLOR))
+	var wall_mat: Material = TunnelLook.flat_mat(area.theme.get("wall", WALL_COLOR))
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -306,6 +388,28 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 			else:
 				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
+
+				_dress_cell(cell, at)
+
+
+func _dress_cell(cell: Vector2i, at: Vector3) -> void:
+	var tile := area.char_at(cell)
+	if tile in ["~", "F", "v"]:
+		var water := TunnelLook.flat_mat_unique(WATER)
+		water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var surface := TunnelLook.part(TunnelLook.box(WATER_TILE), at + Vector3.UP * 0.08, water)
+		if tile == "F":
+			var barrier := _box_body("Flood", Vector3(2, 1.5, 2), at + Vector3.UP * 0.75)
+			surface.position -= barrier.position
+			barrier.add_child(surface)
+			_root.add_child(barrier)
+			flood_bodies.append(barrier)
+		else:
+			_root.add_child(surface)
+		if tile == "v":
+			_root.add_child(TunnelLook.part(TunnelLook.box(LEDGE_LIP), at + Vector3(0, 0.11, 0.9), TunnelLook.flat_mat(area.theme.get("accent", CACHE_COLOR))))
+	elif area.theme.has("cracks") and (cell.x + cell.y) % 3 == 0:
+		_root.add_child(TunnelLook.part(TunnelLook.box(CRACK_STRIP), at, TunnelLook.glow_mat(area.theme.accent, 1.5), Vector3(0, 32, 0)))
 
 
 func _touches_floor(cell: Vector2i) -> bool:
@@ -329,6 +433,23 @@ func _box_body(node_name: String, size: Vector3, at: Vector3) -> StaticBody3D:
 
 
 func _build_props() -> void:
+	for piece: Dictionary in area.pieces:
+		if not piece.has("label"):
+			continue
+		var at := area.cell_to_world(state.piece_cell(piece))
+		var accent: Color = area.theme.get("accent", CACHE_COLOR)
+		var prop := Node3D.new()
+		prop.position = at
+		var size := Vector3(0.9, 0.8, 0.8) if piece.kind == "block" else Vector3(0.5, 0.8, 0.35)
+		prop.add_child(TunnelLook.part(TunnelLook.box(size), Vector3.UP * 0.4, TunnelLook.flat_mat(accent)))
+		prop.add_child(TunnelLook.label(piece.label, Vector3.UP * 1.4, accent))
+		_root.add_child(prop)
+		piece_nodes[piece.id] = prop
+		piece_clicks[piece.id] = _click(at, piece.label, _on_piece.bind(piece))
+		if piece.kind == "block":
+			var pad := area.cell_to_world(piece.pad)
+			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.09, 1.6)), pad, TunnelLook.flat_mat(accent)))
+			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(absf(pad.x - at.x) + 1, 0.06, 0.22)), (at + pad) / 2, TunnelLook.flat_mat(accent)))
 	for door: Dictionary in area.doors:
 		var at: Vector3 = area.cell_to_world(door["cell"])
 		var body: StaticBody3D = _box_body("Door_" + str(door["id"]), Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0))
@@ -345,7 +466,7 @@ func _build_props() -> void:
 		var prop := Node3D.new()
 		prop.position = at
 		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.9, 0.6, 0.6)), Vector3(0.0, 0.3, 0.0), TunnelLook.flat_mat(CACHE_COLOR)))
-		prop.add_child(TunnelLook.label("CACHE", Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
+		prop.add_child(TunnelLook.label(cache.get("label", "CACHE"), Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))

@@ -480,6 +480,8 @@ func forget() -> void:
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
+	if not _is_guest() and not is_in_area(player_id, area_id):
+		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_area[player_id] = { "area": area_id, "pose": pose }
 
@@ -533,7 +535,14 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
-		if last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
+		var falling := false
+		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
+			var cell := area.world_to_cell(last)
+			for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if area.char_at(cell + offset) == WalkArea.LEDGE:
+					falling = true
+					break
+		if not falling and last.distance_to(at) > AREA_MAX_MPS * elapsed_s + AREA_SLACK_M:
 			_refuse(player_id, "an area walker %.1f m away in %.2f s" % [last.distance_to(at), elapsed_s], now)
 			return
 		if absf(float(pose[4])) > STOPPED_MPS:
@@ -563,11 +572,11 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 ## Host: a guest may start in an area only from the hub hatch it leads from (the host
 ## has it in the zone, its rover parked at the hatch), and at the area's own start.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
-	if area.id != MineCrawl.ID or is_out(player_id):
+	if not area.hatch_check.is_valid() or is_out(player_id):
 		return false
-	if farm.place_of(player_id) != "colony_mine" or farm.depth_of(player_id) != 0:
+	if farm.place_of(player_id) != area.hub_zone or farm.depth_of(player_id) != 0:
 		return false
-	if not MineCrawl.near_hub_hatch(rovers.place(GameState.TUNNEL_ROVER).origin):
+	if not area.hatch_check.call(rovers.place(GameState.TUNNEL_ROVER).origin):
 		return false
 	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 

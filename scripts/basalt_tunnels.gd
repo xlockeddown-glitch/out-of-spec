@@ -191,6 +191,7 @@ func _build_zone() -> void:
 			wild.queue_free()
 	else:
 		_depth_props.build_hatch()
+		_build_walk_hatch(_rover.get_parent(), LavaCrawl.ID, LavaCrawl.hub_position())
 		_props = LavaHubProps.new()
 		_rover.get_parent().add_child(_props)
 		if Camp.has_camp(_zone_id()):
@@ -259,7 +260,10 @@ func _process(_delta: float) -> void:
 	if _hub_near.is_empty() and rover_free and not catching and _below:
 		_hub_near = _basalt_near()
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
-		_hub_near = _camp_near()
+		if LavaCrawl.near_hub_hatch(_rover.global_position):
+			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }
+		else:
+			_hub_near = _camp_near()
 	_tell_hub()
 	if _below:
 		_watch_vents(rover_free)
@@ -328,6 +332,24 @@ func _update_phone_speed() -> void:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
 
 
+## A plate and label over a crawlspace hatch; the interact key enters [PLACEHOLDER].
+func _build_walk_hatch(parent: Node, id: String, at: Vector3) -> void:
+	var area := WalkArea.get_area(id)
+	var accent: Color = area.theme.accent
+	parent.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.12, 1.8)), at + Vector3.UP * 0.06, TunnelLook.flat_mat(accent)))
+	parent.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3.UP, accent))
+
+
+func _enter_walk_hatch(id: String) -> void:
+	var area := WalkArea.get_area(id)
+	if _below or _rover.away_text() != "" or not area.hatch_check.call(_rover.global_position) or not _rover.is_stopped():
+		_hud.push_log("Park at the crawlspace hatch first.")
+		return
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(id, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
 ## What the pad's actions menu offers here. The zones add their own.
 func _menu_actions() -> Array[StringName]:
 	return ActionsMenuUI.PANEL_ACTIONS
@@ -369,6 +391,8 @@ func _tow_verb() -> String:
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		"walk_hatch":
+			return "Climb into the crawlspace"
 		LavaHub.RACK:
 			return VERB_RACK
 		LavaHub.BOARD:
@@ -461,6 +485,8 @@ func _tell_hub() -> void:
 		return
 	_told_hub = key
 	match _hub_near.get("kind", ""):
+		"walk_hatch":
+			_hud.push_log("CRAWLSPACE: park and press %s to enter." % Controls.prompt(&"interact"))
 		LavaHub.RACK:
 			_hud.push_log("BEACON RACK: press " + Controls.prompt(&"interact") + " to take a beacon.")
 		LavaHub.BOARD:
@@ -492,6 +518,8 @@ func _tell_camp() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		"walk_hatch":
+			_enter_walk_hatch(target.id)
 		LavaHub.RACK:
 			_use_rack()
 		LavaHub.BOARD:

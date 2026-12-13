@@ -15,6 +15,11 @@ const FLOOR: String = "."
 const LEDGE: String = "v"
 
 var id: String = ""
+var hub_zone: String = ""
+var hatch_check: Callable
+## F cells form a flooded hall until this puzzle opens it.
+var flood_gate: String = ""
+var theme: Dictionary = {}
 var title: String = ""
 var rows: PackedStringArray = PackedStringArray()
 var spawn_cell: Vector2i = Vector2i.ZERO
@@ -68,6 +73,8 @@ static func _ensure() -> void:
 ## factory in its own file.
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
+	_registry[LavaCrawl.ID] = LavaCrawl.build()
+	_registry[AquiferCrawl.ID] = AquiferCrawl.build()
 
 
 func width() -> int:
@@ -124,6 +131,13 @@ func cache_in(cache_id: String) -> Dictionary:
 	for cache: Dictionary in caches:
 		if cache["id"] == cache_id:
 			return cache
+	return {}
+
+
+func piece_in(piece_id: String) -> Dictionary:
+	for piece: Dictionary in pieces:
+		if piece.get("id") == piece_id:
+			return piece
 	return {}
 
 
