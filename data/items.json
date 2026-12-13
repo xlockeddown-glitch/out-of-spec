@@ -77,5 +77,14 @@
     "display_name": "Recipe Card: Colony Stew",
     "kind": "recipe_card",
     "_note": "Slice 324: a recipe card from the colony storeroom. TODO(330): unlocks a recipe once cooking lands [PLACEHOLDER]."
-  }
+  },
+  "hydro_greens": { "display_name": "Tray Greens", "kind": "hydro_produce", "_note": "Slice 328B: grown in the dome trays [PLACEHOLDER]." },
+  "hydro_herb": { "display_name": "Tray Herb", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "hydro_beans": { "display_name": "Tray Beans", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "hydro_tomato": { "display_name": "Tray Tomato", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "hydro_berries": { "display_name": "Tray Berries", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "hydro_peppers": { "display_name": "Tray Peppers", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "hydro_melon": { "display_name": "Tray Melon", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
+  "nutrient_pack": { "display_name": "Nutrient Pack", "kind": "trade_good", "_note": "Slice 328B: the trader's stock [PLACEHOLDER]." },
+  "seed_stock": { "display_name": "Seed Stock", "kind": "trade_good", "_note": "Slice 328B: the trader's stock [PLACEHOLDER]." }
 }

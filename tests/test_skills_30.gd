@@ -540,7 +540,7 @@ func test_a_hello_with_every_skill_passes() -> String:
 
 
 func test_protocol_is_bumped_for_the_new_skills() -> String:
-	return "" if CoopSession.PROTOCOL >= 123 else "PROTOCOL must be at least 123: %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL >= 124 else "PROTOCOL must be at least 124: %d" % CoopSession.PROTOCOL
 
 
 func test_every_skill_has_a_training_table_of_known_sources() -> String:
