@@ -321,6 +321,9 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	var scatter_problem: String = "" if pad_ok else SurfaceScatter.ground_edit_problem(cell, dug, stones, world_seed)
 	if scatter_problem != "":
 		return scatter_problem
+	# A plaza (slice 334) is checked after the clutter, so a boulder standing on one is still named.
+	if not pad_ok and BiomeData.is_plaza_cell(cell):
+		return BiomeData.PLAZA_TEXT
 	if is_near_water(cell):
 		return "Too near the water to dig."
 	var steps: int = dug.get(cell, 0)

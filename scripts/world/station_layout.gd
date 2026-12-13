@@ -12,6 +12,8 @@ const MIGRATE_REACH_M: float = 6.0
 ## Not a constant anywhere else: main_farm.tscn's FieldCalPad node, and Bram's bay in data/farm_stops.json.
 const FIELD_CAL_PAD := Vector2(13.5, 15.0)
 const BRAM_BAY_STOP: String = "bram_bay"
+## A plaza row with no radius_m gets this one (metres); every reader goes through plaza_radius().
+const DEFAULT_PLAZA_RADIUS_M: float = 6.0
 
 static var _data: Dictionary = {}
 static var _loaded: bool = false
@@ -38,7 +40,8 @@ static func _list(key: String) -> Array[Dictionary]:
 	var raw: Variant = _table().get(key, [])
 	if raw is Array:
 		for row: Variant in raw as Array:
-			if row is Dictionary:
+			# A plaza with no valid point is skipped here, so no reader ever sees it.
+			if row is Dictionary and (key != "plazas" or point((row as Dictionary).get("at")) != Vector2.INF):
 				out.append(row)
 	_lists[key] = out
 	return out
@@ -50,6 +53,11 @@ static func districts() -> Array[Dictionary]:
 
 static func plazas() -> Array[Dictionary]:
 	return _list("plazas")
+
+
+## A plaza's radius in metres (DEFAULT_PLAZA_RADIUS_M if the row has none).
+static func plaza_radius(plaza: Dictionary) -> float:
+	return float(plaza.get("radius_m", DEFAULT_PLAZA_RADIUS_M))
 
 
 static func junctions() -> Array[Dictionary]:
@@ -180,7 +188,9 @@ static func to_dict() -> Dictionary:
 ## rovers moved by the same offset when they were parked within MIGRATE_REACH_M of the old pad.
 ## `routes` holds stops by id (no points) today; any "points" list a route has moves the same way.
 ## The tunnel rover's pose is underground and is left alone. Dug and tilled cells are not touched.
-static func migrate_poses(transforms: Dictionary, routes: Dictionary, from_version: int) -> void:
+## A moved pose is set back on the ground at the new spot (`dug` is the farm's digging), keeping its
+## height above the ground it stood on.
+static func migrate_poses(transforms: Dictionary, routes: Dictionary, from_version: int, dug: Dictionary[Vector2i, int] = {}) -> void:
 	if from_version >= VERSION:
 		return
 	var old_pad := Vector2(GameState.AQUIFER_PAD_OLD.x, GameState.AQUIFER_PAD_OLD.z)
@@ -190,7 +200,10 @@ static func migrate_poses(transforms: Dictionary, routes: Dictionary, from_versi
 			continue
 		var pose: Transform3D = transforms[id]
 		if Vector2(pose.origin.x, pose.origin.z).distance_to(old_pad) <= MIGRATE_REACH_M:
+			var old_at := Vector2(pose.origin.x, pose.origin.z)
+			var above: float = pose.origin.y - Terrain.height(old_at, dug)
 			pose.origin += Vector3(shift.x, 0.0, shift.z)
+			pose.origin.y = Terrain.height(Vector2(pose.origin.x, pose.origin.z), dug) + above
 			transforms[id] = pose
 	for id: Variant in routes.keys():
 		var route: Variant = routes[id]
@@ -199,4 +212,6 @@ static func migrate_poses(transforms: Dictionary, routes: Dictionary, from_versi
 		var points: Array = (route as Dictionary)["points"]
 		for i: int in points.size():
 			if points[i] is Vector3 and Vector2(points[i].x, points[i].z).distance_to(old_pad) <= MIGRATE_REACH_M:
+				var above: float = points[i].y - Terrain.height(Vector2(points[i].x, points[i].z), dug)
 				points[i] += Vector3(shift.x, 0.0, shift.z)
+				points[i].y = Terrain.height(Vector2(points[i].x, points[i].z), dug) + above

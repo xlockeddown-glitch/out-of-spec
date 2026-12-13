@@ -1997,7 +1997,9 @@ func put_farm(data: Dictionary) -> void:
 		walk_collectibles.erase(piece_id)
 	fresh.free()
 	# Slice 334 moved the flooded aquifer's pad: a rover parked at the old one goes to the new one.
-	StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout)
+	# Host only: a guest is sent the host's farm, which is already on the current layout.
+	if not FarmCommands.guest:
+		StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout, dug)
 	layout_version = StationLayout.VERSION
 	Structures.clamp_records(structures)
 	for rid: Variant in rover_battery.keys():

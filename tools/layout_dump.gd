@@ -44,7 +44,7 @@ func _run() -> void:
 	for name in extra:
 		var m: Dictionary = (load(extra[name][0]) as GDScript).get_script_constant_map()
 		for key in m.keys():
-			if String(key) == extra[name][1] or (extra[name][1] == "AT" and String(key).ends_with("_AT")):
+			if String(key) == extra[name][1]:
 				var p: Variant = m[key]
 				if p is Vector2: sites[name] = [p.x, p.y]
 				elif p is Vector3: sites[name] = [p.x, p.z]
@@ -56,6 +56,10 @@ func _run() -> void:
 	for h in T.get("HILLS"):
 		hills.append([h.x, h.y, h.z, h.w])
 	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f == null:
+		push_error("layout_dump: cannot write %s (error %d)" % [out, FileAccess.get_open_error()])
+		quit(1)
+		return
 	f.store_string(JSON.stringify({"half": half, "step": 2, "heights": heights, "biomes": biomes, "roads": roads,
 		"sites": sites, "spots": spots, "hills": hills}))
 	f.close()

@@ -222,7 +222,7 @@ func _paint_roads() -> void:
 	# Slice 334: each station plaza is paved a little paler than the road, with a short soft edge.
 	for plaza: Dictionary in StationLayout.plazas():
 		var middle: Vector2 = StationLayout.point(plaza.get("at"))
-		var radius: float = float(plaza.get("radius_m", 0.0))
+		var radius: float = StationLayout.plaza_radius(plaza)
 		for z: int in range(maxi(floori(middle.y - radius - 1.0), -half_m), mini(ceili(middle.y + radius + 1.0), half_m) + 1):
 			for x: int in range(maxi(floori(middle.x - radius - 1.0), -half_m), mini(ceili(middle.x + radius + 1.0), half_m) + 1):
 				var gap: float = Vector2(x, z).distance_to(middle) - radius

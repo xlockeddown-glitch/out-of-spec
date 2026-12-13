@@ -13,29 +13,38 @@ const POST_HEIGHT_M: float = 1.1
 const HEAD_SIZE_M: float = 0.28
 const SIGN_POST_M: float = 1.8
 const BOARD_SIZE := Vector3(2.2, 0.6, 0.06)
+## The sign stands this far inside the plaza's radius, at its north edge.
+const SIGN_INSET_M: float = 1.0
 
 
 ## The lamp spots (x, z) of one plaza: LAMPS_PER_PLAZA around it, the first at the north-east.
 static func lamp_spots(plaza: Dictionary) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var middle: Vector2 = StationLayout.point(plaza.get("at"))
-	var ring: float = float(plaza.get("radius_m", 6.0)) * LAMP_RING
+	var ring: float = StationLayout.plaza_radius(plaza) * LAMP_RING
 	for i: int in LAMPS_PER_PLAZA:
 		var angle: float = deg_to_rad(45.0 + 360.0 * i / LAMPS_PER_PLAZA)
 		out.append(middle + Vector2(cos(angle), -sin(angle)) * ring)
 	return out
 
 
-## Where a plaza's sign post stands (x, z): its middle.
+## Where a plaza's sign post stands (x, z): at its north edge, SIGN_INSET_M inside the radius, so the
+## plaza's middle stays free for the junction. Its board faces the middle (see sign_yaw).
 static func sign_at(plaza: Dictionary) -> Vector2:
-	return StationLayout.point(plaza.get("at"))
+	return StationLayout.point(plaza.get("at")) + Vector2(0.0, -(StationLayout.plaza_radius(plaza) - SIGN_INSET_M))
+
+
+## The turn (about y) that points a sign's front (+z) at its plaza's middle.
+static func sign_yaw(plaza: Dictionary) -> float:
+	var toward: Vector2 = StationLayout.point(plaza.get("at")) - sign_at(plaza)
+	return atan2(toward.x, toward.y)
 
 
 ## Whether the cell's middle is on a plaza's ground (its radius, and half a cell for the cell's own reach).
 static func is_plaza_cell(cell: Vector2i) -> bool:
 	var middle: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
 	for plaza: Dictionary in StationLayout.plazas():
-		if middle.distance_to(StationLayout.point(plaza.get("at"))) < float(plaza.get("radius_m", 0.0)) + Terrain.CELL_M * 0.5:
+		if middle.distance_to(StationLayout.point(plaza.get("at"))) < StationLayout.plaza_radius(plaza) + Terrain.CELL_M * 0.5:
 			return true
 	return false
 
@@ -46,8 +55,12 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_on_terrain_changed)
 
 
+## Digging only changes the ground's height: the posts and signs are set back on it, not rebuilt.
 func _on_terrain_changed() -> void:
-	build(GameState.dug)
+	for child: Node in get_children():
+		var spot: Vector2 = child.get_meta("spot", Vector2.INF)
+		if spot != Vector2.INF:
+			(child as Node3D).position.y = Terrain.height(spot, GameState.dug)
 
 
 ## Puts the posts and signs in on the ground as `dug` leaves it.
@@ -71,6 +84,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)
+			post.set_meta("spot", at)
 			var pole := MeshInstance3D.new()
 			var pole_mesh := CylinderMesh.new()
 			pole_mesh.top_radius = 0.04
@@ -94,6 +108,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		var board_post := Node3D.new()
 		board_post.name = "Sign_%s" % id
 		board_post.position = Vector3(sign_spot.x, Terrain.height(sign_spot, dug), sign_spot.y)
+		board_post.rotation.y = sign_yaw(plaza)
+		board_post.set_meta("spot", sign_spot)
 		var sign_pole := MeshInstance3D.new()
 		var sign_pole_mesh := BoxMesh.new()
 		sign_pole_mesh.size = Vector3(0.12, SIGN_POST_M, 0.12)

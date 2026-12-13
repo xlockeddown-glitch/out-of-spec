@@ -17,16 +17,22 @@ with a plaza, and the one site that sat in the wrong place moves.
 | Port and Market | (0,94) r26 | trade | landing field, landing slab, shuttle terminal |
 | Frontier | whole map | outlying | ice pad, Frost Flats, Valles, colony ruin, Olympus, polar pad |
 
-Plazas (painted ground, lamps, a district sign): Station Square (2,37),
-Science Plaza (-38,-40), Works Yard (6,-42), Market Square (-14,88),
-East Post (90,28). The builder may shift a plaza a few metres to keep it flat.
+Plazas (painted ground, lamps, a district sign): Station Square (6,32),
+Science Plaza (-40,-60), Works Yard (6,-43), Market Square (-14,88),
+East Post (90,28). Each plaza is flat to under 1 m over its whole painted reach (radius plus 1 m), keeps 1 m
+clear of every pad box and built thing, and has its lamps and its sign off the road cells. The sign
+stands at the plaza's north edge (1 m inside the radius) and faces the middle, so the middle (the
+junction Slice 335 routes through) stays free. Science Plaza sits off the relay road's level strip.
+
+Plazas are kept clear of digging and building by `BiomeData.is_plaza_cell`, which is separate from
+`is_road_cell`, so road lamps and the land's dressing do not treat a plaza as a road.
 
 ## The one move
 
 The flooded aquifer pad moves from (-24,-22), where it crowded the farm edge,
 into the Science Quarter at about (-30,-46). Old saves get `layout_version`
-0 and are remapped on load: rovers and rover-route points within 6 m of the
-old pad move by the same offset. Dug and tilled cells are left alone.
+0 and are remapped on load (host only): rovers and rover-route points within 6 m of the
+old pad move by the same offset and are set back on the ground there. Dug and tilled cells are left alone.
 
 ## Junctions for Slice 335
 

@@ -14,19 +14,19 @@
      "sites": ["ice_pad", "frost_flats", "valles_pad", "colony_ruin", "olympus_pad", "polar_pad"]}
   ],
   "plazas": [
-    {"id": "station_square", "name": "Station Square", "district": "core", "at": [2, 37], "radius_m": 6},
-    {"id": "science_plaza", "name": "Science Plaza", "district": "science", "at": [-38, -40], "radius_m": 7},
-    {"id": "works_yard", "name": "Works Yard", "district": "works", "at": [6, -42], "radius_m": 6},
+    {"id": "station_square", "name": "Station Square", "district": "core", "at": [6, 32], "radius_m": 6},
+    {"id": "science_plaza", "name": "Science Plaza", "district": "science", "at": [-40, -60], "radius_m": 7},
+    {"id": "works_yard", "name": "Works Yard", "district": "works", "at": [6, -43], "radius_m": 6},
     {"id": "market_square", "name": "Market Square", "district": "port", "at": [-14, 88], "radius_m": 7},
     {"id": "east_post", "name": "East Post", "district": "frontier", "at": [90, 28], "radius_m": 6}
   ],
   "junctions": [
-    {"id": "gate_south", "kind": "plaza", "plaza": "station_square", "at": [2, 37]},
-    {"id": "gate_north", "kind": "plaza", "plaza": "works_yard", "at": [6, -42]},
+    {"id": "gate_south", "kind": "plaza", "plaza": "station_square", "at": [6, 32]},
+    {"id": "gate_north", "kind": "plaza", "plaza": "works_yard", "at": [6, -43]},
     {"id": "gate_east", "kind": "gate", "at": [36, 6]},
     {"id": "gate_west", "kind": "gate", "at": [-38, 2]},
     {"id": "gate_northwest", "kind": "gate", "at": [-30, -30]},
-    {"id": "science_hub", "kind": "plaza", "plaza": "science_plaza", "at": [-38, -40]},
+    {"id": "science_hub", "kind": "plaza", "plaza": "science_plaza", "at": [-40, -60]},
     {"id": "market_hub", "kind": "plaza", "plaza": "market_square", "at": [-14, 88]},
     {"id": "east_hub", "kind": "plaza", "plaza": "east_post", "at": [90, 28]},
     {"id": "frost_gate", "kind": "outpost", "at": [-4, -70]},
