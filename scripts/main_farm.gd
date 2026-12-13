@@ -45,6 +45,20 @@ var _pockets_told: Array[Vector2i] = []
 var _stone_told: int = 0
 var _pieces_told: int = 0
 var _stone_kind: int = StonePieces.WALL
+## Build mode for farm structures. Rotate is Z: R already zeroes the steering.
+var _build_on: bool = false
+var _build_kind: String = "fence"
+var _build_rot: int = 0
+var _build_carrying: bool = false
+var _build_carry: Vector2i = Structures.NO_ORIGIN
+## On foot, the build cell is this far in front of the walker [PLACEHOLDER].
+const BUILD_AHEAD_M: float = 2.0
+## The ghost's rule check reruns at least this often [PLACEHOLDER].
+const BUILD_RECHECK_MS: int = 250
+var _build_key: String = ""
+var _build_checked_ms: int = 0
+var _build_why: String = ""
+var _structures_view: StructuresView
 var _last_band: int = DriftingSensor.Band.IN_BAND
 
 @onready var _rover: RoverController = %Rover
@@ -221,6 +235,9 @@ func _ready() -> void:
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
+	_structures_view = StructuresView.new()
+	_structures_view.name = "Structures"
+	$WorldView/WorldViewport/World.add_child(_structures_view)
 	_stone_told = GameState.stone
 	_pieces_told = GameState.stone_pieces.size()
 	GameState.stone_changed.connect(_on_stone_changed)
@@ -474,6 +491,7 @@ func _process(delta: float) -> void:
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
 	_hud.set_clock(GameClock.format_now())
+	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
 		_hud.set_battery_away()
 	else:
@@ -781,6 +799,158 @@ func _on_stone_changed() -> void:
 func _cycle_stone_kind() -> void:
 	_stone_kind = StonePieces.next_kind(_stone_kind)
 	_hud.push_log("STONE PIECE: %s (%d stone)" % [StonePieces.kind_name(_stone_kind), StonePieces.cost(_stone_kind)])
+
+
+func _build_pressed(event: InputEvent) -> bool:
+	return event.is_action_pressed(&"build_next") or event.is_action_pressed(&"build_rotate") or event.is_action_pressed(&"build_remove") or event.is_action_pressed(&"place_stone")
+
+
+## The cell in front of the rover, or one step in front of the walker when this
+## player is on foot (the walker's own cell is refused: someone stands there).
+func _build_cell() -> Vector2i:
+	if CoopWalkers.on_foot():
+		var pose: Variant = CoopWalkers.out.get(GameState.local_player_id, [])
+		if pose is Array and (pose as Array).size() >= 4:
+			var yaw: float = float((pose as Array)[3])
+			var ahead := Vector2(-sin(yaw), -cos(yaw)) * BUILD_AHEAD_M
+			return Terrain.cell_at(Vector2((pose as Array)[0], (pose as Array)[2]) + ahead)
+	return _rover.dig_cell()
+
+
+func _update_build_preview() -> void:
+	if _structures_view == null:
+		return
+	if not _build_on:
+		_structures_view.set_ghost(Vector2i.ZERO, "", 0, false, false)
+		_hud.set_build("")
+		return
+	var at: Vector2i = _build_cell()
+	var kind: String = _build_kind
+	var rot: int = _build_rot
+	var skip: Vector2i = Structures.NO_ORIGIN
+	if _build_carrying and GameState.structures.has(_build_carry):
+		kind = str(GameState.structures[_build_carry].get("kind", kind))
+		skip = _build_carry
+	# The full rule check is not cheap: rerun it when the target changes, else
+	# only every BUILD_RECHECK_MS (rovers and walkers move on their own).
+	var key: String = "%d,%d|%s|%d|%d,%d|%d" % [at.x, at.y, kind, rot, skip.x, skip.y, GameState.structures.size()]
+	var now: int = Time.get_ticks_msec()
+	if key != _build_key or now - _build_checked_ms >= BUILD_RECHECK_MS:
+		_build_key = key
+		_build_checked_ms = now
+		_build_why = GameState.preview_structure(Vector3i(at.x, 0, at.y), kind, rot, "", skip)
+	var why: String = _build_why
+	_structures_view.set_ghost(at, kind, rot, why == "", true)
+	_hud.set_build(_build_hud(kind, why))
+
+
+func _build_hud(kind: String, why: String) -> String:
+	var spec: Dictionary = Structures.spec_of(kind)
+	var name: String = str(spec.get("name", kind))
+	var line: String = "BUILD MODE: %s  ·  %s  ·  Building %s" % [name, Structures.cost_text(Structures.cost_of(kind)), SP811.integer(Structures.level_of(kind))]
+	if _build_carrying:
+		line = "BUILD MODE: moving %s" % name
+	if why != "":
+		line += "  ·  " + why
+	else:
+		line += "  ·  Shift+Backspace repairs"
+	return line
+
+
+func _handle_build(event: InputEvent) -> void:
+	if _rover.away_text() != "" and not CoopWalkers.on_foot():
+		_say_if_away()
+		return
+	if event.is_action_pressed(&"build_mode"):
+		_build_on = not _build_on
+		_build_carrying = false
+		_update_build_preview()
+		return
+	if event.is_action_pressed(&"build_next"):
+		_build_kind = Structures.next_kind(_build_kind)
+		_build_rot = 0
+		_build_carrying = false
+		_update_build_preview()
+		return
+	if event.is_action_pressed(&"build_rotate"):
+		_build_rot = 1 - _build_rot
+		_update_build_preview()
+		return
+	if event.is_action_pressed(&"build_remove"):
+		_build_remove_or_repair(event)
+		return
+	if event.is_action_pressed(&"place_stone"):
+		_build_place()
+
+
+func _build_stopped() -> bool:
+	return CoopWalkers.on_foot() or _rover.is_stopped()
+
+
+func _build_remove_or_repair(event: InputEvent) -> void:
+	if not _build_stopped():
+		_hud.push_log("BUILD: stop the rover first.")
+		return
+	var at: Vector2i = _build_cell()
+	var key := event as InputEventKey
+	var repair: bool = key != null and key.shift_pressed
+	var problem: String
+	if repair:
+		problem = await FarmCommands.request(&"repair_structure", [Vector3i(at.x, 0, at.y)])
+	else:
+		problem = await FarmCommands.request(&"remove_structure", [Vector3i(at.x, 0, at.y)])
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_hud.push_log("BUILD REFUSED: %s" % problem)
+	else:
+		_hud.push_log("BUILD: repaired." if repair else "BUILD: taken down.")
+	_build_carrying = false
+	_update_build_preview()
+
+
+func _build_place() -> void:
+	if not _build_stopped():
+		_hud.push_log("BUILD: stop the rover first.")
+		return
+	var at: Vector2i = _build_cell()
+	if _build_carrying:
+		var moved: String = await FarmCommands.request(&"move_structure", [Vector3i(_build_carry.x, 0, _build_carry.y), Vector3i(at.x, 0, at.y), _build_rot])
+		if not is_inside_tree():
+			return
+		if moved != "":
+			_hud.push_log("BUILD REFUSED: %s" % moved)
+		else:
+			_build_carrying = false
+			_hud.push_log("BUILD: moved.")
+		_update_build_preview()
+		return
+	var existing: Vector2i = Structures.find_origin(at, GameState.structures)
+	if existing != Structures.NO_ORIGIN:
+		var rec: Dictionary = GameState.structures[existing]
+		var target: String = Structures.upgrade_to(str(rec.get("kind", "")))
+		if target != "" and target == _build_kind:
+			var upgraded: String = await FarmCommands.request(&"upgrade_structure", [Vector3i(at.x, 0, at.y)])
+			if not is_inside_tree():
+				return
+			_hud.push_log("BUILD: upgraded." if upgraded == "" else "BUILD REFUSED: %s" % upgraded)
+			_update_build_preview()
+			return
+		_build_carrying = true
+		_build_carry = existing
+		_build_kind = str(rec.get("kind", _build_kind))
+		_build_rot = int(rec.get("rot", 0))
+		_hud.push_log("BUILD: carry it, then place it.")
+		_update_build_preview()
+		return
+	var problem: String = await FarmCommands.request(&"place_structure", [Vector3i(at.x, 0, at.y), _build_kind, _build_rot])
+	if not is_inside_tree():
+		return
+	if problem != "":
+		_hud.push_log("BUILD REFUSED: %s" % problem)
+	else:
+		_hud.push_log("BUILD: placed a %s." % Structures.spec_of(_build_kind).get("name", _build_kind))
+	_update_build_preview()
 
 
 ## B: builds the chosen piece on the cell in front of the stopped rover, or takes
@@ -1152,6 +1322,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
+		# Before the on-foot swallow: a walker can raise a structure where they stand.
+		get_viewport().set_input_as_handled()
+		_handle_build(event)
 	elif CoopWalkers.away_from_own_rover():
 		if (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
 				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):

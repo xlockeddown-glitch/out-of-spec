@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
 const MENU_ONLY: Array[StringName] = [
-	&"place_stone", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery",
+	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery",
 	&"open_robots", &"open_quests", &"open_skills", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 

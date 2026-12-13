@@ -1,0 +1,462 @@
+class_name Structures
+## Farm structures the Building skill places: fences, paths, sheds and the
+## later families. Rules and data only. GameState keeps the stock and the
+## records (origin cell of Terrain -> {kind, rot, day_built, wear, upgraded,
+## repaired_day}). StructuresView draws them. Stone walls, pads and channels
+## stay in StonePieces.
+##
+## A structure sits on whole 2 m cells. `rot` 0 is wide by deep; `rot` 1 swaps
+## the two. The origin is the low-x, low-z corner. Numbers are [PLACEHOLDER].
+
+## No structure (find_origin) and "do not ignore a record" (problem's skip).
+const NO_ORIGIN := Vector2i(1000000, 1000000)
+## Wear tops out here. A day adds WEAR_DAY, a storm or dust day WEAR_STORM,
+## and only to kinds that weather [PLACEHOLDER].
+const MAX_WEAR: int = 100
+const WEAR_DAY: int = 2
+const WEAR_STORM: int = 8
+## Ground that rises or falls more than this across a cell is too steep [PLACEHOLDER].
+const STEEP_M: float = 1.5
+## How many cells (Chebyshev) a windbreak still counts as "near" [PLACEHOLDER].
+const WIND_CELLS: int = 2
+## A save may not hold more than this [PLACEHOLDER].
+const MAX_STRUCTURES: int = 400
+const TAKEN_DOWN: String = "A structure is built here. Take it down first."
+
+## id, name, wide, deep (cells, 1..3), cost (stone and credits only), Building
+## level, family, xp source, build xp, repair credits, and flags.
+const KINDS: Array[Dictionary] = [
+	{"id": "fence", "name": "Fence", "wide": 1, "deep": 1, "cost": {"stone": 2}, "level": 1, "family": "fence", "source": "build_fence", "xp": 8, "repair": 4, "weathers": true, "blocks": true, "height": 0.9, "upgrade": "long_fence"},
+	{"id": "path", "name": "Path", "wide": 1, "deep": 1, "cost": {"stone": 1}, "level": 8, "family": "path", "source": "build_path", "xp": 8, "repair": 2, "weathers": false, "blocks": false, "height": 0.08},
+	{"id": "windbreak", "name": "Windbreak", "wide": 1, "deep": 2, "cost": {"stone": 3}, "level": 15, "family": "windbreak", "source": "build_windbreak", "xp": 8, "repair": 4, "weathers": true, "blocks": true, "height": 1.4, "wind": true},
+	{"id": "shed", "name": "Shed", "wide": 2, "deep": 2, "cost": {"stone": 6, "credits": 10}, "level": 18, "family": "shed", "source": "build_shed", "xp": 14, "repair": 8, "weathers": true, "blocks": true, "height": 2.2, "upgrade": "tool_barn"},
+	{"id": "light_post", "name": "Light post", "wide": 1, "deep": 1, "cost": {"stone": 2, "credits": 5}, "level": 22, "family": "light", "source": "build_light", "xp": 8, "repair": 4, "weathers": true, "blocks": true, "height": 2.4, "light": true},
+	{"id": "small_greenhouse", "name": "Small greenhouse", "wide": 2, "deep": 2, "cost": {"stone": 8, "credits": 20}, "level": 30, "family": "greenhouse", "source": "build_greenhouse", "xp": 16, "repair": 10, "weathers": true, "blocks": true, "height": 1.8, "upgrade": "big_greenhouse"},
+	{"id": "storage_crate", "name": "Storage crate", "wide": 1, "deep": 1, "cost": {"stone": 3, "credits": 8}, "level": 38, "family": "storage", "source": "build_structure", "xp": 10, "repair": 4, "weathers": true, "blocks": true, "height": 0.7, "storage": true},
+	{"id": "stone_planter", "name": "Stone planter", "wide": 1, "deep": 1, "cost": {"stone": 4}, "level": 42, "family": "planter", "source": "build_planter", "xp": 10, "repair": 3, "weathers": false, "blocks": true, "height": 0.5},
+	{"id": "wide_path", "name": "Wide path", "wide": 2, "deep": 1, "cost": {"stone": 3}, "level": 46, "family": "path", "source": "build_path", "xp": 8, "repair": 2, "weathers": false, "blocks": false, "height": 0.1},
+	{"id": "tool_barn", "name": "Tool barn", "wide": 3, "deep": 2, "cost": {"stone": 12, "credits": 30}, "level": 50, "family": "large", "source": "build_large", "xp": 18, "repair": 12, "weathers": true, "blocks": true, "height": 2.8},
+	{"id": "long_fence", "name": "Long fence", "wide": 3, "deep": 1, "cost": {"stone": 6}, "level": 54, "family": "fence", "source": "build_fence", "xp": 8, "repair": 6, "weathers": true, "blocks": true, "height": 0.9},
+	{"id": "big_greenhouse", "name": "Big greenhouse", "wide": 3, "deep": 3, "cost": {"stone": 14, "credits": 40}, "level": 62, "family": "greenhouse", "source": "build_greenhouse", "xp": 16, "repair": 16, "weathers": true, "blocks": true, "height": 2.4},
+	{"id": "workshop_shed", "name": "Workshop shed", "wide": 3, "deep": 2, "cost": {"stone": 16, "credits": 50}, "level": 70, "family": "large", "source": "build_large", "xp": 18, "repair": 14, "weathers": true, "blocks": true, "height": 2.6},
+	{"id": "water_butt", "name": "Water butt", "wide": 1, "deep": 1, "cost": {"stone": 4, "credits": 10}, "level": 74, "family": "storage", "source": "build_structure", "xp": 10, "repair": 4, "weathers": false, "blocks": true, "height": 1.1},
+	{"id": "lookout_tower", "name": "Lookout tower", "wide": 2, "deep": 2, "cost": {"stone": 20, "credits": 60}, "level": 82, "family": "large", "source": "build_large", "xp": 18, "repair": 16, "weathers": true, "blocks": true, "height": 3.2},
+	{"id": "wind_wall_long", "name": "Long wind wall", "wide": 3, "deep": 1, "cost": {"stone": 8, "credits": 15}, "level": 86, "family": "windbreak", "source": "build_windbreak", "xp": 8, "repair": 8, "weathers": true, "blocks": true, "height": 1.6, "wind": true},
+]
+
+static var _by_id: Dictionary = {}
+
+
+static func _ensure() -> void:
+	if not _by_id.is_empty():
+		return
+	for spec: Dictionary in KINDS:
+		_by_id[str(spec["id"])] = spec
+
+
+static func kinds() -> Array[String]:
+	_ensure()
+	var out: Array[String] = []
+	for spec: Dictionary in KINDS:
+		out.append(str(spec["id"]))
+	return out
+
+
+static func has_kind(kind: String) -> bool:
+	_ensure()
+	return _by_id.has(kind)
+
+
+static func spec_of(kind: String) -> Dictionary:
+	_ensure()
+	return _by_id.get(kind, {})
+
+
+static func next_kind(kind: String) -> String:
+	var order: Array[String] = kinds()
+	var at: int = order.find(kind)
+	return order[(at + 1) % order.size()] if at >= 0 else order[0]
+
+
+static func level_of(kind: String) -> int:
+	return int(spec_of(kind).get("level", 1))
+
+
+static func source_of(kind: String) -> String:
+	return str(spec_of(kind).get("source", "build_structure"))
+
+
+static func family_of(kind: String) -> String:
+	return str(spec_of(kind).get("family", ""))
+
+
+static func height_of(kind: String) -> float:
+	return float(spec_of(kind).get("height", 1.0))
+
+
+static func repair_cost(kind: String) -> int:
+	return int(spec_of(kind).get("repair", 0))
+
+
+static func weathers(kind: String) -> bool:
+	return bool(spec_of(kind).get("weathers", false))
+
+
+static func blocks(kind: String) -> bool:
+	return bool(spec_of(kind).get("blocks", false))
+
+
+static func is_light(kind: String) -> bool:
+	return bool(spec_of(kind).get("light", false))
+
+
+static func is_windbreak(kind: String) -> bool:
+	return bool(spec_of(kind).get("wind", false))
+
+
+## Storage crates carry the flag only. This slice keeps nothing in them.
+static func stores(kind: String) -> bool:
+	return bool(spec_of(kind).get("storage", false))
+
+
+static func upgrade_to(kind: String) -> String:
+	var target: String = str(spec_of(kind).get("upgrade", ""))
+	return target if has_kind(target) else ""
+
+
+static func cost_of(kind: String) -> Dictionary:
+	var cost: Variant = spec_of(kind).get("cost", {})
+	return (cost as Dictionary).duplicate() if cost is Dictionary else {}
+
+
+## What an upgrade spends: the target's cost less this kind's, per stock, never below 0.
+static func upgrade_cost(kind: String) -> Dictionary:
+	var target: String = upgrade_to(kind)
+	if target == "":
+		return {}
+	var have: Dictionary = cost_of(kind)
+	var need: Dictionary = cost_of(target)
+	var out: Dictionary = {}
+	for stock: Variant in need:
+		var diff: int = int(need[stock]) - int(have.get(stock, 0))
+		if diff > 0:
+			out[str(stock)] = diff
+	return out
+
+
+## Half the cost back, whole units, per stock [PLACEHOLDER].
+static func refund_of(kind: String) -> Dictionary:
+	var out: Dictionary = {}
+	for stock: Variant in cost_of(kind):
+		@warning_ignore("integer_division")
+		var half: int = int(cost_of(kind)[stock]) / 2
+		if half > 0:
+			out[str(stock)] = half
+	return out
+
+
+static func afford_problem(cost: Dictionary, stone: int, credits: int) -> String:
+	var need_stone: int = int(cost.get("stone", 0))
+	var need_credits: int = int(cost.get("credits", 0))
+	var short_stone: bool = stone < need_stone
+	var short_credits: bool = credits < need_credits
+	if short_stone and short_credits:
+		return "Needs %d stone and %d credits; carrying %d stone and %d credits." % [need_stone, need_credits, stone, credits]
+	if short_stone:
+		return "Needs %d stone; carrying %d." % [need_stone, stone]
+	if short_credits:
+		return "Needs %d credits; carrying %d." % [need_credits, credits]
+	return ""
+
+
+static func can_afford(kind: String, stone: int, credits: int) -> bool:
+	return afford_problem(cost_of(kind), stone, credits) == ""
+
+
+static func cost_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	if int(cost.get("stone", 0)) > 0:
+		parts.append("%d stone" % int(cost["stone"]))
+	if int(cost.get("credits", 0)) > 0:
+		parts.append("%d credits" % int(cost["credits"]))
+	return ", ".join(parts) if not parts.is_empty() else "nothing"
+
+
+static func footprint_size(kind: String, rot: int) -> Vector2i:
+	var spec: Dictionary = spec_of(kind)
+	var wide: int = int(spec.get("wide", 1))
+	var deep: int = int(spec.get("deep", 1))
+	return Vector2i(deep, wide) if rot == 1 else Vector2i(wide, deep)
+
+
+static func footprint(origin: Vector2i, kind: String, rot: int) -> Array[Vector2i]:
+	var size: Vector2i = footprint_size(kind, rot)
+	var cells: Array[Vector2i] = []
+	for x: int in size.x:
+		for z: int in size.y:
+			cells.append(origin + Vector2i(x, z))
+	return cells
+
+
+## The origin of the structure covering `cell`, or NO_ORIGIN.
+static func find_origin(cell: Vector2i, structures: Dictionary) -> Vector2i:
+	for origin: Variant in structures:
+		if not origin is Vector2i:
+			continue
+		var rec: Variant = structures[origin]
+		if not rec is Dictionary:
+			continue
+		var kind: String = str((rec as Dictionary).get("kind", ""))
+		if not has_kind(kind):
+			continue
+		var rot: int = int((rec as Dictionary).get("rot", 0))
+		if footprint(origin, kind, rot).has(cell):
+			return origin
+	return NO_ORIGIN
+
+
+static func covers_cell(cell: Vector2i, structures: Dictionary) -> bool:
+	return find_origin(cell, structures) != NO_ORIGIN
+
+
+## True when a windbreak's footprint is within WIND_CELLS of `cell`. Crop code
+## may read this later. It does not change a yield.
+static func windbreak_near(cell: Vector2i, structures: Dictionary) -> bool:
+	for origin: Variant in structures:
+		if not origin is Vector2i:
+			continue
+		var rec: Variant = structures[origin]
+		if not rec is Dictionary:
+			continue
+		var kind: String = str((rec as Dictionary).get("kind", ""))
+		if not is_windbreak(kind):
+			continue
+		for foot: Vector2i in footprint(origin, kind, int((rec as Dictionary).get("rot", 0))):
+			if maxi(absi(foot.x - cell.x), absi(foot.y - cell.y)) <= WIND_CELLS:
+				return true
+	return false
+
+
+## Why `kind` cannot be built at `origin`, or "". `skip` is an origin to ignore
+## (the structure being upgraded). Not about the stock. `builder_level` is the
+## acting player's Building level.
+static func problem(origin: Vector2i, kind: String, rot: int, structures: Dictionary, pieces: Dictionary, rovers: Array, dug: Dictionary, world_seed: int, walkers: Array, builder_level: int, skip: Vector2i = NO_ORIGIN) -> String:
+	if not has_kind(kind):
+		return "There is no such structure."
+	if rot != 0 and rot != 1:
+		return "That way around does not fit."
+	if builder_level < level_of(kind):
+		return "Needs Building %d." % level_of(kind)
+	var cells: Array[Vector2i] = footprint(origin, kind, rot)
+	for cell: Vector2i in cells:
+		var cell_problem: String = _cell_problem(cell, structures, pieces, dug, world_seed, skip)
+		if cell_problem != "":
+			return cell_problem
+	for cell: Vector2i in cells:
+		for pose: Variant in rovers:
+			if pose is Transform3D and StonePieces.covers(cell, pose):
+				return "The rover is in the way. Back it up."
+		for at: Variant in walkers:
+			if at is Vector2 and Terrain.cell_at(at) == cell:
+				return "Someone is standing there."
+	if _traps(origin, kind, rot, structures, pieces, rovers, skip):
+		return "That would trap the rover."
+	return ""
+
+
+## A plain Dictionary as the typed cell map the scatter rules take.
+static func _typed(source: Dictionary) -> Dictionary[Vector2i, int]:
+	var out: Dictionary[Vector2i, int] = {}
+	for key: Variant in source:
+		if key is Vector2i:
+			out[key] = int(source[key])
+	return out
+
+
+static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	if _off_land(cell):
+		return "Nothing can be built on this ground."
+	if GameState.PLOT.has_point(cell):
+		return "The plot stays clear."
+	if BiomeData.is_road_cell(cell) or _on_relay_road(cell):
+		return BiomeData.ROAD_TEXT
+	if BiomeMarkers.is_blocked_cell(cell):
+		return BiomeMarkers.BLOCKED_TEXT
+	if Terrain.is_near_water(cell):
+		return "Too near the water to build."
+	if _boulder_hit(cell, world_seed) or HillDressing.is_at_rock(cell):
+		return "A boulder is in the way."
+	if _building_hit(cell, world_seed):
+		return "A building is in the way."
+	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
+	if scatter != "":
+		return scatter
+	if StonePieces.cell_range_m(cell, _typed(dug)) > STEEP_M:
+		return "Too steep to build."
+	if int(dug.get(cell, 0)) > 0:
+		return "Fill it in first."
+	if pieces.has(cell):
+		return "Stone is built here. Take it up first."
+	var other: Vector2i = find_origin(cell, structures)
+	if other != NO_ORIGIN and other != skip:
+		return "Something is built here."
+	return ""
+
+
+static func _off_land(cell: Vector2i) -> bool:
+	@warning_ignore("integer_division")
+	var edge: int = Terrain.HALF_M / Terrain.CELL_M - 1
+	return cell.x < -edge or cell.y < -edge or cell.x >= edge or cell.y >= edge
+
+
+## The levelled strip from the farm to the relay, wider than the painted road.
+static func _on_relay_road(cell: Vector2i) -> bool:
+	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+	var reach: float = Terrain.ROAD_LEVEL_M + Terrain.CELL_M * 0.5
+	return BiomeData.segment_gap(middle, Vector2.ZERO, Terrain.RELAY) < reach
+
+
+static func _cell_hits_box(cell: Vector2i, center: Vector2, half: Vector2) -> bool:
+	var low := Vector2(cell) * Terrain.CELL_M
+	var high := low + Vector2(Terrain.CELL_M, Terrain.CELL_M)
+	var box_min := center - half
+	var box_max := center + half
+	return low.x < box_max.x and high.x > box_min.x and low.y < box_max.y and high.y > box_min.y
+
+
+static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
+	var laid: Dictionary = FarmBoulders.layout(world_seed)
+	for id: Variant in laid:
+		if not id is StringName:
+			continue
+		if _cell_hits_box(cell, laid[id], FarmBoulders.half_size(id)):
+			return true
+	return false
+
+
+static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
+	for box: Vector4 in BiomeData.spots(world_seed):
+		if _authored_rock(box):
+			continue
+		if _cell_hits_box(cell, Vector2(box.x, box.y), Vector2(box.z, box.w)):
+			return true
+	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
+	for foot: Rect2 in FarmYard.landmark_footprints().values():
+		if rect.intersects(foot):
+			return true
+	for sign_data: Dictionary in ExitSignposts.signs():
+		var at: Vector2 = sign_data["at"]
+		var half := Vector2(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.FOOTPRINT_HALF_M)
+		if _cell_hits_box(cell, at, half):
+			return true
+	for id: StringName in RoadLamps.lamp_ids():
+		for spot: Vector2 in RoadLamps.spots(id):
+			if _cell_hits_box(cell, spot, Vector2(0.4, 0.4)):
+				return true
+	return false
+
+
+## Seed-0 rocks are also in BiomeData.SCENE_SPOTS. Layout owns them, so a moved
+## boulder is not still a "building" at the authored box.
+static func _authored_rock(box: Vector4) -> bool:
+	for authored: Vector4 in FarmBoulders.ROCKS.values():
+		if is_equal_approx(authored.x, box.x) and is_equal_approx(authored.y, box.y) and is_equal_approx(authored.z, box.z) and is_equal_approx(authored.w, box.w):
+			return true
+	return false
+
+
+## True when this footprint would finish boxing a rover in. Paths do not block.
+## A rover that is already boxed, and that this footprint does not touch, is left.
+static func _traps(origin: Vector2i, kind: String, rot: int, structures: Dictionary, pieces: Dictionary, rovers: Array, skip: Vector2i) -> bool:
+	if not blocks(kind):
+		return false
+	var fresh: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in footprint(origin, kind, rot):
+		fresh[cell] = true
+	var blocked: Dictionary[Vector2i, bool] = fresh.duplicate()
+	for other: Variant in structures:
+		if not other is Vector2i or other == skip:
+			continue
+		var rec: Dictionary = structures[other]
+		var other_kind: String = str(rec.get("kind", ""))
+		if not has_kind(other_kind) or not blocks(other_kind):
+			continue
+		for cell: Vector2i in footprint(other, other_kind, int(rec.get("rot", 0))):
+			blocked[cell] = true
+	for cell: Variant in pieces:
+		if cell is Vector2i and int(pieces[cell]) == StonePieces.WALL:
+			blocked[cell] = true
+	for pose: Variant in rovers:
+		if not pose is Transform3D:
+			continue
+		var middle: Vector2i = Terrain.cell_at(Vector2((pose as Transform3D).origin.x, (pose as Transform3D).origin.z))
+		var sides: Array[Vector2i] = [
+			middle + Vector2i.LEFT, middle + Vector2i.RIGHT, middle + Vector2i.UP, middle + Vector2i.DOWN]
+		var touches: bool = false
+		var sealed: bool = true
+		for around: Vector2i in sides:
+			if fresh.has(around):
+				touches = true
+			if not blocked.has(around):
+				sealed = false
+		if touches and sealed:
+			return true
+	return false
+
+
+## Why `raw` cannot be a save's structures, or "". Out-of-range wear and days
+## are clamped later (clamp_records), not refused.
+static func saved_problem(raw: Variant) -> String:
+	if not raw is Dictionary:
+		return "is not a dictionary."
+	var records: Dictionary = raw
+	if records.size() > MAX_STRUCTURES:
+		return "has too many."
+	var occupied: Dictionary[Vector2i, bool] = {}
+	for origin: Variant in records:
+		if not origin is Vector2i:
+			return "has an entry that is not a structure."
+		var rec: Variant = records[origin]
+		if not rec is Dictionary:
+			return "has an entry that is not a structure."
+		var row: Dictionary = rec
+		var kind: Variant = row.get("kind", "")
+		var rot: Variant = row.get("rot", -1)
+		if not kind is String or not has_kind(kind) or not rot is int or (rot != 0 and rot != 1):
+			return "has an entry that is not a structure."
+		if row.has("wear") and not row["wear"] is int:
+			return "has an entry that is not a structure."
+		if row.has("day_built") and not row["day_built"] is int:
+			return "has an entry that is not a structure."
+		if row.has("repaired_day") and not row["repaired_day"] is int:
+			return "has an entry that is not a structure."
+		if row.has("upgraded") and not row["upgraded"] is bool:
+			return "has an entry that is not a structure."
+		for cell: Vector2i in footprint(origin, kind, rot):
+			if _off_land(cell):
+				return "has a structure where nothing can be built."
+			if occupied.has(cell):
+				return "has structures on top of each other."
+			occupied[cell] = true
+	return ""
+
+
+## Pull wear, days, rot and the upgraded flag into range. A copy of each record,
+## so the save's own dictionary is left as it was.
+static func clamp_records(structures: Dictionary) -> void:
+	for origin: Variant in structures.keys():
+		if not origin is Vector2i:
+			continue
+		var rec: Variant = structures[origin]
+		if not rec is Dictionary:
+			continue
+		var row: Dictionary = (rec as Dictionary).duplicate()
+		var rot: int = int(row.get("rot", 0))
+		row["rot"] = 0 if rot <= 0 else 1
+		row["wear"] = clampi(int(row.get("wear", 0)), 0, MAX_WEAR)
+		row["day_built"] = clampi(int(row.get("day_built", 0)), 0, 1000000)
+		var repaired: int = int(row.get("repaired_day", -1))
+		row["repaired_day"] = -1 if repaired < 0 else clampi(repaired, 0, 1000000)
+		row["upgraded"] = bool(row.get("upgraded", false))
+		row["kind"] = str(row.get("kind", ""))
+		structures[origin] = row
