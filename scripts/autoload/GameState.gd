@@ -344,6 +344,12 @@ var walk_heaters: Dictionary = {}
 
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
+
+signal workshop_changed
+var parts: Dictionary = {}
+var tools: Dictionary = {}
+var gear_condition: Dictionary = MechRules.DEFAULT_CONDITION.duplicate()
+var upgrades_done: Dictionary = {}
 ## Cooking (slice 330), per player: { player: { recipe id: times cooked } } for each recipe learned (a card,
 ## an experiment, a quest; 0 = learned, never cooked), and { player: { dish id: count } } for dishes in hand.
 ## Host-run, saved (SAVED_LATER: an old save loads {}).
@@ -1114,7 +1120,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "recipes_known", "dishes_held", "player_pets"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "player_pets"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1415,6 +1421,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return pet_problem
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
+	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data)]:
+		if problem != "":
+			return problem
 	if data.has("walk_collectibles") and WalkAreaState.items_problem(data["walk_collectibles"]) != "":
 		return WalkAreaState.items_problem(data["walk_collectibles"])
 	if data.has("decor_found") and WalkPuzzles.decor_problem(data["decor_found"]) != "":
@@ -4734,6 +4743,7 @@ func _wear_robot(robot_id: String, job: String) -> void:
 		var sensor: DriftingSensor = get_sensor("%s@%s" % [model, robot_id])
 		if sensor != null:
 			sensor.add_usage(1.0)
+	MechRules.wear(self, "robot", MechRules.ROBOT_WEAR_PER_JOB)
 
 
 ## How far off a robot's work is, as a share of the unit's MPE, when its worst
@@ -6694,6 +6704,7 @@ func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
 	fissures_changed.emit()
+	MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	return true
 
 
@@ -6805,13 +6816,15 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	add_tire_usage(meters * heat)
 	# The wheels that wear are the farm rover's: a field rover's metres are not
 	# counted unless it is the farm rover lent to the zone.
-	if rover_id == TUNNEL_ROVER and not rover_lent:
-		return
-	var were_due: bool = wheels_due()
-	wheel_meters += meters
-	if wheels_due() and not were_due:
-		post_phone("BRAM: Your wheel nuts are due a re-torque. Bring the rover by my bay when you pass.")
-		wheels_changed.emit()
+	if not (rover_id == TUNNEL_ROVER and not rover_lent):
+		var were_due: bool = wheels_due()
+		wheel_meters += meters
+		if wheels_due() and not were_due:
+			post_phone("BRAM: Your wheel nuts are due a re-torque. Bring the rover by my bay when you pass.")
+			wheels_changed.emit()
+	# Condition is the last workshop write, so the bench hears it after the rest of this tick.
+	if count_driving:
+		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M)
 
 
 ## Meters between two wheel services [PLACEHOLDER].
@@ -9537,6 +9550,34 @@ func use_walk_piece(area_id: String, piece_id: String, value: String, player_id:
 	return result
 
 
+func fab_craft(recipe_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can fabricate."
+	return FabRules.craft(self, recipe_id, _player(player_id))
+
+
+func mech_repair(target: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can repair equipment."
+	var player := _player(player_id)
+	return MechRules.apply(self, MechRules.service(self, target, player), player, true)
+
+
+func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can upgrade equipment."
+	var upgrade: Dictionary = DataManager.get_record(&"upgrades", upgrade_id, "upgrades")
+	if upgrade.get("target", "") != target or upgrade.is_empty():
+		return "Unknown upgrade for this equipment."
+	return MechRules.apply(self, upgrade, _player(player_id), false)
+
+
+func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can mine a deposit."
+	return HandMining.mine(self, area_id, node_id, _player(player_id))
+
+
 ## Host: takes a cache of an on-foot area, once, paying its credits into the shared wallet. "" or why not.
 func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -12134,6 +12175,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			crystal_ore += OrePocket.ORE
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
+		MechRules.wear(self, "rover", MechRules.DIG_WEAR)
 	return problem
 
 

@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help",
+	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
@@ -122,6 +123,8 @@ func cancel_wait() -> void:
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
+	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
+		return "Use the fabrication bench in the dome."
 	if reason == "" and action in WalkPuzzles.AREA_ACTIONS:
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
@@ -134,7 +137,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var cell: Vector2i = walk.piece_cell(target) if action == &"use_walk_piece" else target.cell
 		if not walk.reachable(area.spawn_cell).has(area.world_to_cell(_walkers().spot(pose))):
 			return "The path is blocked."
-		if action == &"loot_walk_cache" and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
+		if action in [&"loot_walk_cache", &"walk_mine_node"] and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
 			return "The path is blocked."
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M:
 			return "Too far."
