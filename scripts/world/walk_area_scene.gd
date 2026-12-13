@@ -11,6 +11,14 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
+## Vent visit rewards and map unlock [PLACEHOLDER].
+const EXPLORE_CELLS: int = 20
+const EXPLORE_XP: int = 1
+const MAP_LEVEL: int = 5
+const MAP_XP: int = 3
+const REFILL_XP: int = 1
+const FAN_XP: int = 2
+const FAR_XP: int = 5
 ## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
 const SLICK_ACCEL: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
@@ -48,6 +56,9 @@ var keypad: HBoxContainer
 var _keypad_piece: Dictionary = {}
 var valve_labels: Dictionary = {}
 var hatch_click: Clickable
+var vent_map: VentMap
+var mapped: bool = false
+var _vents := VentLook.new()
 ## Slice 322: the puzzle pieces' scene side.
 var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
@@ -132,7 +143,18 @@ func _process(delta: float) -> void:
 func tick_hazards(delta: float) -> void:
 	if _leaving:  # one "Out of air" toast, not one a frame until the scene swaps
 		return
-	state.tick_air(delta)
+	var cell: Vector2i = area.world_to_cell(walker.global_position)
+	state.tick_clock(delta)
+	state.tick_air_at(delta, cell)
+	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % EXPLORE_CELLS == 0:
+		_skill_xp("navigation", EXPLORE_XP)
+		_skill_xp("spelunking", EXPLORE_XP)
+	if not area.blast.is_empty():
+		_vents.phase(state.blast_phase())
+		if state.blast_hits(cell):
+			walker.global_position = area.cell_to_world(area.blast.reset)
+			walker.velocity = Vector3.ZERO
+			_toast("Vent blast! Blown back out of the corridor.")
 	state.tick_cold(delta)
 	if state.air_out():
 		_toast("Out of air. You climb back up.")
@@ -150,6 +172,8 @@ func readout_text() -> String:
 	var parts: Array[String] = []
 	if area.has_hazard("air"):
 		parts.append("AIR %d s" % ceili(state.air_left_s()))
+	if area.thin_air.has(area.world_to_cell(walker.global_position)):
+		parts.append("THIN AIR")
 	if area.has_hazard("cold"):
 		parts.append("COLD %d s" % ceili(state.cold_left_s()))
 	if area.has_hazard("air") and not area.refills.is_empty():
@@ -224,6 +248,18 @@ func use_nearest() -> void:
 		if d <= best_d:
 			best_d = d
 			best = _on_piece.bind(piece)
+	for cell: Vector2i in area.air_refills:
+		var d: float = _dist(area.cell_to_world(cell))
+		if d <= best_d:
+			best_d = d
+			best = _refill
+	if vent_map != null and not mapped:
+		for piece: Dictionary in area.pieces:
+			if piece.kind == "map":
+				var d: float = _dist(area.cell_to_world(piece.cell))
+				if d <= best_d:
+					best_d = d
+					best = _reveal_map
 	for piece: Dictionary in pieces.usable():
 		var d: float = _dist(area.cell_to_world(piece["cell"]))
 		if d <= best_d:
@@ -239,6 +275,22 @@ func use_nearest() -> void:
 		best = _on_hatch
 	if best.is_valid():
 		best.call()
+
+
+func _refill() -> void:
+	if state.air_used_s > 0.0:
+		_skill_xp("suit_ops", REFILL_XP)
+	state.refill_air()
+	_toast("Suit air topped up.")
+
+
+func _reveal_map(pickup: bool = true) -> void:
+	mapped = true
+	vent_map.mapped = true
+	vent_map.queue_redraw()
+	if pickup:
+		_skill_xp("navigation", MAP_XP)
+		_toast("Vent map revealed.")
 
 
 func _dist(at: Vector3) -> float:
@@ -262,6 +314,10 @@ func _on_lever(lever_id: String) -> void:
 	if not is_inside_tree():
 		return
 	refresh()
+	if str(problem) == "" and _is_fan(lever.door):
+		_skill_xp("suit_ops", FAN_XP)
+		_toast("Fan shut off.")
+		return
 	_toast(str(problem) if str(problem) != "" else "A door grinds open somewhere.")
 
 
@@ -286,6 +342,8 @@ func _on_cache(cache_id: String) -> void:
 		# No scavenging XP here: GameState.loot_walk_cache awards it once (WalkAreaXp), for guests too.
 		if not (cache["reward"] as Dictionary).get("standards", []).is_empty() or not (cache["reward"] as Dictionary).get("decor", []).is_empty():
 			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
+		if area.id == VentMaze.ID and cache_id == "c4":
+			_skill_xp("scavenging", FAR_XP)  # the far cache pays more
 
 
 func _on_piece(piece: Dictionary) -> void:
@@ -609,7 +667,7 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 			else:
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), chasm_mat if area.char_at(cell) == WalkArea.LEDGE else (level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat)))
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), _vents.floor_mat(area, cell, chasm_mat if area.char_at(cell) == WalkArea.LEDGE else (level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat))))
 
 				_dress_cell(cell, at)
 
@@ -655,6 +713,13 @@ func _box_body(node_name: String, size: Vector3, at: Vector3) -> StaticBody3D:
 	return body
 
 
+func _is_fan(door_id: String) -> bool:
+	for door: Dictionary in area.doors:
+		if door.id == door_id:
+			return door.get("look", "") == "fan"
+	return false
+
+
 func _build_props() -> void:
 	for piece: Dictionary in area.pieces:
 		if not piece.has("label"):
@@ -673,19 +738,25 @@ func _build_props() -> void:
 			var pad := area.cell_to_world(piece.pad)
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.09, 1.6)), pad, TunnelLook.flat_mat(accent)))
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(absf(pad.x - at.x) + 1, 0.06, 0.22)), (at + pad) / 2, TunnelLook.flat_mat(accent)))
+	VentLook.equipment(_root, area)
 	for door: Dictionary in area.doors:
 		var at: Vector3 = area.cell_to_world(door["cell"])
 		var body: StaticBody3D = _box_body("Door_" + str(door["id"]), Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0))
-		body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(Color(0.7, 0.88, 1.0) if str(door.get("kind", "")) == "frozen" else DOOR_COLOR)))
-		if str(door.get("kind", "")) == "frozen":
-			body.add_child(TunnelLook.label("FROZEN", Vector3(0.0, 1.4, 0.0), Color(0.7, 0.88, 1.0)))
+		if door.get("look", "") == "fan":
+			VentLook.fan(body)
+		else:
+			body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(Color(0.7, 0.88, 1.0) if str(door.get("kind", "")) == "frozen" else DOOR_COLOR)))
+			if str(door.get("kind", "")) == "frozen":
+				body.add_child(TunnelLook.label("FROZEN", Vector3(0.0, 1.4, 0.0), Color(0.7, 0.88, 1.0)))
 		_root.add_child(body)
 		door_bodies[str(door["id"])] = body
 	for lever: Dictionary in area.levers:
 		var at: Vector3 = area.cell_to_world(lever["cell"])
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(LEVER_COLOR)))
-		_root.add_child(TunnelLook.label("LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
-		lever_clicks[str(lever["id"])] = _click(at, "Lever: press %s to pull it." % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
+		var fan: bool = _is_fan(lever.door)
+		var hint: String = "Fan switch: press %s to shut the fan off" if fan else "Lever: press %s to pull it."
+		_root.add_child(TunnelLook.label("FAN SWITCH" if fan else "LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
+		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
 		var prop := Node3D.new()
@@ -770,6 +841,12 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	if area.id == VentMaze.ID:
+		vent_map = VentMap.new(area)
+		ui.add_child(vent_map)
+		## Navigation level MAP_LEVEL reveals the map on arrival.
+		if GameState.skill_level("navigation") >= MAP_LEVEL:
+			_reveal_map(false)
 
 
 func _toast(text: String) -> void:
