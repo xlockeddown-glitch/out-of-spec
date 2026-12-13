@@ -26,6 +26,8 @@ const DATA_FILES: Dictionary = {
 	&"day_night": "res://data/day_night.json",
 	&"dialogue_dispatches": "res://data/dialogue_dispatches.json",
 	&"items": "res://data/items.json",
+	&"fab_recipes": "res://data/fab_recipes.json",
+	&"upgrades": "res://data/upgrades.json",
 	&"economy": "res://data/economy.json",
 	&"props": "res://data/props.json",
 	&"skills": "res://data/skills.json",
@@ -55,6 +57,11 @@ const RECORD_SECTIONS: Dictionary = {
 	&"sensor_drift_config": {},
 	&"day_night": {},
 	&"items": {},
+	&"fab_recipes": {"recipes": ["display_name", "inputs", "output_store", "output_id", "count", "min_level", "source"]},
+	&"upgrades": {
+		"repairs": ["display_name", "target", "parts", "credits", "min_level", "source"],
+		"upgrades": ["display_name", "target", "parts", "credits", "min_level", "source", "wear_factor"],
+	},
 	&"economy": {},
 	&"props": {},
 	&"skills": {
@@ -247,6 +254,12 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 		if not missing.is_empty():
 			push_warning("DataManager[%s] '%s' missing %s; skipped." % [label, id, missing])
 			continue
+
+		if label == "fab_recipes/recipes":
+			var recipe_problem: String = FabRules.recipe_problem(record)
+			if recipe_problem != "":
+				push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, recipe_problem])
+				continue
 
 		if label == "zones/zones":
 			freeze(record.get("density"))
