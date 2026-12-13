@@ -34,6 +34,25 @@ const WATER_TILE := Vector3(2, 0.04, 2)
 const LEDGE_LIP := Vector3(2, 0.08, 0.18)
 const CRACK_STRIP := Vector3(1.5, 0.025, 0.07)
 const HATCH_COLOR := Color(0.70, 0.62, 0.20)
+## Slice 324 looks [PLACEHOLDER].
+const BREAKER_OFF_COLOR := Color(0.55, 0.20, 0.18)
+const BREAKER_ON_COLOR := Color(0.30, 0.80, 0.35)
+const KEYPAD_COLOR := Color(0.30, 0.55, 0.85)
+const BULKHEAD_COLOR := Color(0.45, 0.45, 0.50)
+const LOG_COLOR := Color(0.90, 0.85, 0.55)
+const STAIRS_COLOR := Color(0.75, 0.75, 0.80)
+const RUBBLE_COLOR := Color(0.40, 0.33, 0.28)
+const PROP_COLORS: Dictionary = {
+	"bunk": Color(0.45, 0.35, 0.50), "bench": Color(0.70, 0.72, 0.74), "planter": Color(0.30, 0.45, 0.22),
+	"console": Color(0.20, 0.25, 0.32), "rubble": Color(0.40, 0.33, 0.28), "crate": Color(0.55, 0.45, 0.30),
+}
+## Prop sizes, m [PLACEHOLDER]: visual only, they never block.
+const PROP_SIZES: Dictionary = {
+	"bunk": Vector3(1.8, 0.7, 0.9), "bench": Vector3(1.6, 0.9, 0.7), "planter": Vector3(1.4, 0.5, 1.4),
+	"console": Vector3(1.4, 1.1, 0.6), "rubble": Vector3(1.0, 0.4, 0.8), "crate": Vector3(0.8, 0.8, 0.8),
+}
+## How long a read log stays on screen, s [PLACEHOLDER].
+const LOG_SECONDS: float = 12.0
 const PUZZLE_COLOR := Color(0.85, 0.65, 0.25)
 const AIR_COLOR := Color(0.40, 0.75, 0.95)
 const PLATE_COLOR := Color(0.60, 0.55, 0.50)
@@ -41,6 +60,8 @@ const SWITCH_COLOR := Color(0.55, 0.85, 0.45)
 
 ## Which area to build; set by `begin` before the swap here.
 static var area_id: String = ""
+## Slice 324: where the walker starts when it came up or down stairs (else the area's start).
+static var arrive_cell: Vector2i = Vector2i(-1, -1)
 
 var area: WalkArea
 var state: WalkAreaState
@@ -58,6 +79,16 @@ var keypad: HBoxContainer
 var _keypad_piece: Dictionary = {}
 var valve_labels: Dictionary = {}
 var hatch_click: Clickable
+## Slice 324: breaker, bulkhead and log props by id, to show their state.
+var breaker_nodes: Dictionary = {}
+var bulkhead_labels: Dictionary = {}
+var log_nodes: Dictionary = {}
+## The keypad whose panel is open, or "".
+var keypad_open: String = ""
+var keypad_panel: PanelContainer
+var keypad_entry: LineEdit
+var log_panel: PanelContainer
+var log_label: Label
 var vent_map: VentMap
 var mapped: bool = false
 var _vents := VentLook.new()
@@ -78,6 +109,8 @@ var _leaving: bool = false
 var _refresh_s: float = 0.0
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
+var _log_left: float = 0.0
+var _mats: Dictionary = {}
 var _env: Environment
 var _cell: Vector2i = Vector2i(-1, -1)
 var _levels_seen: Array[int] = []
@@ -87,8 +120,10 @@ var _levels_seen: Array[int] = []
 ## the scene it returns to puts the rover back at. Nothing of the rover's own state is touched.
 static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
+	arrive_cell = Vector2i(-1, -1)
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
+	ZoneDepth.arrive_from = for_area
 
 
 func _ready() -> void:
@@ -134,6 +169,11 @@ func _process(delta: float) -> void:
 	_readout.text = readout_text()
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
+	_torch.omni_range = state.light_reach_m(area.world_to_cell(walker.global_position))
+	if _log_left > 0.0:
+		_log_left -= delta
+		if _log_left <= 0.0:
+			log_panel.visible = false
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
@@ -184,6 +224,9 @@ func readout_text() -> String:
 		parts.append("DARK")
 	if area.has_hazard("falls"):
 		parts.append("LEDGES")
+	if area.log_set != "":
+		var counts: Array[int] = GameState.walk_logs_count(area.log_set)
+		parts.append("LOGS %d/%d" % [counts[0], counts[1]])
 	if state.carrying:
 		parts.append("CARRYING HEATER")
 	var level: int = area.level_of(area.world_to_cell(walker.global_position))
@@ -193,6 +236,9 @@ func readout_text() -> String:
 
 
 ## Re-reads the saved lever and cache state (it can change through the host) and shows it.
+# TODO(slice 324 review, 5) [PLACEHOLDER]: a guest gets GameState.walk_areas and walk_collectibles only on join,
+# so a guest upstairs does not see the host throw the lab breaker (no signal carries them; showing them
+# needs a network message and a PROTOCOL bump to 119, with the pins in tests/test_farm_sync.gd).
 func refresh() -> void:
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:
@@ -216,6 +262,16 @@ func refresh() -> void:
 		var click: Clickable = cache_clicks[cache_id]
 		click.enabled = not gone
 		click.collision_layer = 0 if gone else 8
+	for breaker_id: String in breaker_nodes:
+		var on: bool = state.is_thrown(breaker_id)
+		(breaker_nodes[breaker_id] as MeshInstance3D).material_override = _mat(BREAKER_ON_COLOR if on else BREAKER_OFF_COLOR)
+	for bulkhead_id: String in bulkhead_labels:
+		var presses: int = int(area.bulkhead_in(bulkhead_id)["presses"])
+		var label: Label3D = bulkhead_labels[bulkhead_id]
+		label.text = "BULKHEAD: OPEN" if state.bulkhead_open(bulkhead_id) else "JAMMED %d/%d" % [state.presses_on(bulkhead_id), presses]
+	for log_id: String in log_nodes:
+		var read: bool = log_id in state.logs
+		(log_nodes[log_id] as MeshInstance3D).material_override = _mat(LOG_COLOR.darkened(0.5) if read else LOG_COLOR)
 	if pieces != null:
 		pieces.refresh()
 	_refresh_valves()
@@ -228,21 +284,21 @@ func _merged(fresh: WalkAreaState) -> WalkAreaState:
 	return fresh
 
 
-## E: the nearest thing in reach.
+## E: the nearest thing in reach (closes a read log first).
 func use_nearest() -> void:
+	if log_panel != null and log_panel.visible:
+		log_panel.visible = false
+		_log_left = 0.0
+		return
 	var best: Callable = Callable()
 	var best_d: float = REACH_M
-	for lever: Dictionary in area.levers:
-		var d: float = _dist(area.cell_to_world(lever["cell"]))
+	for target: Array in area.targets():
+		if target[0] == "cache" and state.is_looted(target[1]):
+			continue
+		var d: float = _dist(area.cell_to_world(target[2]))
 		if d <= best_d:
 			best_d = d
-			best = _on_lever.bind(str(lever["id"]))
-	for cache: Dictionary in area.caches:
-		if not state.is_looted(str(cache["id"])):
-			var d: float = _dist(area.cell_to_world(cache["cell"]))
-			if d <= best_d:
-				best_d = d
-				best = _on_cache.bind(str(cache["id"]))
+			best = _handler(target[0], target[1])
 	for piece: Dictionary in area.pieces:
 		if not piece_nodes.has(piece.get("id", "")):
 			continue
@@ -277,9 +333,10 @@ func use_nearest() -> void:
 		if d2 <= best_d:
 			best_d = d2
 			best = piece[1]
-	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
-	if hatch_d <= best_d:
-		best = _on_hatch
+	if area.has_exit():
+		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
+		if hatch_d <= best_d:
+			best = _on_hatch
 	if best.is_valid():
 		best.call()
 
@@ -291,6 +348,24 @@ func _fish_at(spot_id: String) -> void:
 		_toast(why)
 		return
 	FishingUI.open_fishing(self, spot_id)
+
+func _handler(kind: String, target_id: String) -> Callable:
+	match kind:
+		"lever":
+			return _on_lever.bind(target_id)
+		"cache":
+			return _on_cache.bind(target_id)
+		"breaker":
+			return _on_breaker.bind(target_id)
+		"keypad":
+			return _on_keypad.bind(target_id)
+		"bulkhead":
+			return _on_bulkhead.bind(target_id)
+		"log":
+			return _on_log.bind(target_id)
+		"stairs":
+			return _on_stairs.bind(target_id)
+	return Callable()
 
 
 func _refill() -> void:
@@ -425,6 +500,140 @@ func _submit_piece(piece: Dictionary, value: String) -> void:
 		_toast("Pressure rising." if piece.kind == "valve" else "The sled moves along its track.")
 
 
+# --- Slice 324: breakers, keypads, bulkheads, logs, stairs. ----------------------
+
+func _on_breaker(breaker_id: String) -> void:
+	var breaker: Dictionary = area.breaker_in(breaker_id)
+	if _busy or breaker.is_empty() or not _near(area.cell_to_world(breaker["cell"])):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"throw_walk_breaker", [area.id, breaker_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	_toast(str(problem) if str(problem) != "" else "The breaker holds. Power hums back into the %s." % breaker_id)
+
+
+func _on_keypad(keypad_id: String) -> void:
+	var pad: Dictionary = area.keypad_in(keypad_id)
+	if _busy or pad.is_empty() or not _near(area.cell_to_world(pad["cell"])):
+		return
+	if keypad_id in state.keypads:
+		_toast("The door is already open.")
+	elif not state.powered(str(pad.get("breaker", ""))):
+		_toast("The keypad is dead. No power.")
+	else:
+		open_keypad(keypad_id)
+
+
+func open_keypad(keypad_id: String) -> void:
+	keypad_open = keypad_id
+	keypad_entry.text = ""
+	keypad_panel.visible = true
+	keypad_entry.grab_focus()
+
+
+func close_keypad() -> void:
+	keypad_open = ""
+	keypad_panel.visible = false
+
+
+## The host checks the code; the code itself is only in the logs.
+func submit_code(code: String) -> void:
+	if _busy or keypad_open == "":
+		return
+	var keypad_id: String = keypad_open
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"enter_walk_keypad", [area.id, keypad_id, code])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) == "":
+		close_keypad()
+		_toast("The keypad chirps. The door unlocks.")
+	else:
+		keypad_entry.text = ""
+		_toast(str(problem))
+
+
+func _on_bulkhead(bulkhead_id: String) -> void:
+	var bulkhead: Dictionary = area.bulkhead_in(bulkhead_id)
+	if _busy or bulkhead.is_empty() or not _near(area.cell_to_world(bulkhead["cell"])):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"pry_walk_bulkhead", [area.id, bulkhead_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))
+	elif state.bulkhead_open(bulkhead_id):
+		_toast("The bulkhead grinds open and stays open.")
+	else:
+		_toast("The bulkhead shifts a little (%d/%d)." % [state.presses_on(bulkhead_id), int(bulkhead["presses"])])
+
+
+func _on_log(log_id: String) -> void:
+	var entry: Dictionary = area.log_in(log_id)
+	if _busy or entry.is_empty() or not _near(area.cell_to_world(entry["cell"])):
+		return
+	if not state.log_readable(log_id):
+		_toast("The terminal is dark. No power.")
+		return
+	var first: bool = not log_id in state.logs
+	if not first:
+		# Already collected: read it again here, no trip to the host (which would refuse it).
+		show_log(log_id)
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"read_walk_log", [area.id, log_id])
+	_busy = false
+	if not is_inside_tree():
+		return
+	refresh()
+	if str(problem) != "":
+		_toast(str(problem))  # a refused read shows no text
+		return
+	show_log(log_id)
+	if first:
+		var counts: Array[int] = GameState.walk_logs_count(area.log_set)
+		_toast("Log collected (%d/%d)." % [counts[0], counts[1]] if area.log_set != "" else "Log collected.")
+
+
+## The log's text on screen (anyone near a readable log may read it again).
+func show_log(log_id: String) -> void:
+	var entry: Dictionary = ColonyRuin.log_entry(log_id)
+	log_label.text = "%s\n\n%s" % [str(entry.get("title", log_id)).to_upper(), str(entry.get("text", "(unreadable)"))]
+	log_panel.visible = true
+	_log_left = LOG_SECONDS
+
+
+func _on_stairs(stair_id: String) -> void:
+	var stair: Dictionary = area.stair_in(stair_id)
+	if stair.is_empty() or not _near(area.cell_to_world(stair["cell"])):
+		return
+	use_stairs(stair_id)
+
+
+## Up or down: the same scene on the other floor, landing at the stair's cell. The rover's
+## pose (ZoneDepth.arrive_at) is left as `begin` set it, for the real exit later.
+func use_stairs(stair_id: String) -> void:
+	var stair: Dictionary = area.stair_in(stair_id)
+	if stair.is_empty() or _leaving:
+		return
+	_leaving = true
+	# TODO(319): award navigation XP (optional)
+	area_id = str(stair["to_area"])
+	arrive_cell = stair["to_cell"]
+	if change_scene.is_valid():
+		change_scene.call(SCENE_PATH)
+	else:
+		SceneSwitcher.go_to(SCENE_PATH)
+
+
 func _on_hatch() -> void:
 	if _near(area.cell_to_world(area.hatch_cell)):
 		leave()
@@ -435,6 +644,7 @@ func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	arrive_cell = Vector2i(-1, -1)
 	var path: String = area.exit_scene if area.exit_scene != "" else SceneSwitcher.FARM_SCENE
 	if change_scene.is_valid():
 		change_scene.call(path)
@@ -668,12 +878,8 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
-	var floor_mat: Material = TunnelLook.flat_mat(area.look.get("floor", area.theme.get("floor", FLOOR_COLOR)))
-	var level_mats: Array[Material] = []
-	for level: Dictionary in area.levels:
-		level_mats.append(TunnelLook.flat_mat(level["tint"]))
-	var wall_mat: Material = TunnelLook.flat_mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
-	var chasm_mat: Material = TunnelLook.flat_mat(Color(0.05, 0.03, 0.03))
+	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
+	var chasm_color := Color(0.05, 0.03, 0.03)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -682,10 +888,30 @@ func _build_floor_and_walls() -> void:
 				if _touches_floor(cell):
 					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
-			else:
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), _vents.floor_mat(area, cell, chasm_mat if area.char_at(cell) == WalkArea.LEDGE else (level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat))))
+				continue
+			# A room's own floor colour (slice 324), else its level's tint (slice 323), else the plain floor.
+			var room: Dictionary = area.room_at(cell)
+			var level: int = area.level_of(cell)
+			var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", FLOOR_COLOR))
+			if area.char_at(cell) == WalkArea.LEDGE:
+				base = chasm_color
+			var floor_mat: Material = _vents.floor_mat(area, cell, _mat(room.get("floor", base)))
+			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
+			if area.char_at(cell) == WalkArea.RUBBLE:
+				# A collapse: a heap of slabs, solid as a wall.
+				var rubble: Material = _mat(RUBBLE_COLOR)
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.95, 0.7, WalkArea.CELL_M * 0.9)), at + Vector3(0.0, 0.35, 0.0), rubble))
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.6, 1.2)), at + Vector3(0.3, 0.95, -0.2), _mat(RUBBLE_COLOR.lightened(0.15))))
+				_root.add_child(_box_body("Rubble", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
+			_dress_cell(cell, at)
 
-				_dress_cell(cell, at)
+
+## One flat material per colour.
+func _mat(color: Color) -> Material:
+	if not _mats.has(color):
+		_mats[color] = TunnelLook.flat_mat(color)
+	return _mats[color]
+
 
 
 func _dress_cell(cell: Vector2i, at: Vector3) -> void:
@@ -790,11 +1016,58 @@ func _build_props() -> void:
 	pieces = WalkAreaPieces.new(self)
 	pieces.build(_root)
 	_build_puzzle_props()
-	var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
-	_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
-	_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
-	hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch)
+	_build_ruin_props()
+	if area.has_exit():
+		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
+		_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
+		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch)
 	refresh()
+
+
+## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.
+func _build_ruin_props() -> void:
+	var press: String = Controls.prompt(&"interact")
+	for breaker: Dictionary in area.breakers:
+		var at: Vector3 = area.cell_to_world(breaker["cell"])
+		var box: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.9, 0.3)), at + Vector3(0.0, 0.9, 0.0), _mat(BREAKER_OFF_COLOR))
+		_root.add_child(box)
+		breaker_nodes[str(breaker["id"])] = box
+		_root.add_child(TunnelLook.label("BREAKER: " + str(breaker["id"]).to_upper(), at + Vector3(0.0, 1.8, 0.0), BREAKER_ON_COLOR))
+		_click(at, "Breaker: press %s to throw it." % press, _on_breaker.bind(str(breaker["id"])))
+	for keypad: Dictionary in area.keypads:
+		var at: Vector3 = area.cell_to_world(keypad["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 0.5, 0.2)), at + Vector3(0.0, 1.1, 0.0), _mat(KEYPAD_COLOR)))
+		_root.add_child(TunnelLook.label("KEYPAD", at + Vector3(0.0, 1.7, 0.0), KEYPAD_COLOR))
+		_click(at, "Keypad: press %s to enter a code." % press, _on_keypad.bind(str(keypad["id"])))
+	for bulkhead: Dictionary in area.bulkheads:
+		var at: Vector3 = area.cell_to_world(bulkhead["cell"])
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), _mat(BULKHEAD_COLOR)))
+		var label: Label3D = TunnelLook.label("JAMMED", at + Vector3(0.0, 1.6, 0.0), BULKHEAD_COLOR.lightened(0.3))
+		_root.add_child(label)
+		bulkhead_labels[str(bulkhead["id"])] = label
+		_click(at, "Jammed bulkhead: press %s to heave on it." % press, _on_bulkhead.bind(str(bulkhead["id"])))
+	for entry: Dictionary in area.logs:
+		var at: Vector3 = area.cell_to_world(entry["cell"])
+		var slate: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.08, 0.4)), at + Vector3(0.0, 0.8, 0.0), _mat(LOG_COLOR))
+		_root.add_child(slate)
+		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
+		log_nodes[str(entry["id"])] = slate
+		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])))
+	for stair: Dictionary in area.stairs:
+		var at: Vector3 = area.cell_to_world(stair["cell"])
+		for step: int in 4:
+			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.9, 0.12, 0.4)), at + Vector3(0.0, 0.06 + float(step) * 0.2, -0.6 + float(step) * 0.4), _mat(STAIRS_COLOR)))
+		var other: WalkArea = WalkArea.get_area(str(stair["to_area"]))
+		var going: String = "UP" if other != null and other.id.ends_with("upper") else "DOWN"
+		_root.add_child(TunnelLook.label("STAIRS " + going, at + Vector3(0.0, 1.8, 0.0), STAIRS_COLOR))
+		_click(at, "Stairs: press %s to take them." % press, _on_stairs.bind(str(stair["id"])))
+	for piece: Dictionary in area.scenery:
+		var kind: String = str(piece.get("kind", ""))
+		if not PROP_SIZES.has(kind):
+			continue
+		var size: Vector3 = PROP_SIZES[kind]
+		_root.add_child(TunnelLook.part(TunnelLook.box(size), area.cell_to_world(piece["cell"]) + Vector3(0.0, size.y / 2.0, 0.0), _mat(PROP_COLORS[kind])))
 
 
 func _click(at: Vector3, hint: String, on_click: Callable) -> Clickable:
@@ -826,7 +1099,9 @@ func _build_walker() -> void:
 	walker.slick_accel = SLICK_ACCEL if area.slippery else 0.0
 	walker.camera = camera
 	add_child(walker)
-	walker.position = area.cell_to_world(area.spawn_cell)
+	var start: Vector2i = arrive_cell if arrive_cell.x >= 0 and not area.is_solid(arrive_cell) else area.spawn_cell
+	arrive_cell = Vector2i(-1, -1)
+	walker.position = area.cell_to_world(start)
 	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_torch = OmniLight3D.new()
 	_torch.name = "Torch"
@@ -868,6 +1143,54 @@ func _build_hud() -> void:
 		## Navigation level MAP_LEVEL reveals the map on arrival.
 		if GameState.skill_level("navigation") >= MAP_LEVEL:
 			_reveal_map(false)
+	_build_keypad_panel(ui)
+	log_panel = PanelContainer.new()
+	log_panel.name = "LogPanel"
+	log_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	log_panel.offset_top = 80.0
+	log_panel.custom_minimum_size = Vector2(560.0, 0.0)
+	log_panel.position.x -= 280.0
+	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_panel.visible = false
+	log_label = Label.new()
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_label.custom_minimum_size = Vector2(540.0, 0.0)
+	log_label.add_theme_font_size_override(&"font_size", 18)
+	log_panel.add_child(log_label)
+	ui.add_child(log_panel)
+
+
+## The keypad's small panel: four digits, Enter and Close. In the modal group, so E is not
+## taken for the world while it is up.
+func _build_keypad_panel(ui: CanvasLayer) -> void:
+	keypad_panel = PanelContainer.new()
+	keypad_panel.name = "KeypadPanel"
+	keypad_panel.add_to_group(QuestsUI.MODAL_GROUP)
+	keypad_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	keypad_panel.visible = false
+	var column := VBoxContainer.new()
+	keypad_panel.add_child(column)
+	var title := Label.new()
+	title.text = "KEYPAD - ENTER CODE"
+	column.add_child(title)
+	keypad_entry = LineEdit.new()
+	keypad_entry.name = "Code"
+	keypad_entry.max_length = 4
+	keypad_entry.placeholder_text = "0000"
+	keypad_entry.custom_minimum_size = Vector2(160.0, 0.0)
+	keypad_entry.text_submitted.connect(func(text: String) -> void: submit_code(text))
+	column.add_child(keypad_entry)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var enter := Button.new()
+	enter.text = "Enter"
+	enter.pressed.connect(func() -> void: submit_code(keypad_entry.text))
+	row.add_child(enter)
+	var close := Button.new()
+	close.text = "Close"
+	close.pressed.connect(close_keypad)
+	row.add_child(close)
+	ui.add_child(keypad_panel)
 
 
 func _toast(text: String) -> void:

@@ -57,13 +57,22 @@ static func target(area: WalkArea, action: StringName, object_id: String) -> Dic
 			return area.plate_in(object_id)
 		&"pull_walk_switch":
 			return area.switch_in(object_id)
+		&"throw_walk_breaker":
+			return area.breaker_in(object_id)
+		&"enter_walk_keypad":
+			return area.keypad_in(object_id)
+		&"pry_walk_bulkhead":
+			return area.bulkhead_in(object_id)
+		&"read_walk_log":
+			return area.log_in(object_id)
 		&"use_walk_piece":
 			return area.piece_in(object_id)
 	return {}
 
 
 ## Which actions work on an object in an area, for the host's "in the area and close" check.
-const AREA_ACTIONS: Array[StringName] = [&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece"]
+const AREA_ACTIONS: Array[StringName] = [&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log"]
 
 
 # --- Decor ------------------------------------------------------------------------
@@ -86,7 +95,14 @@ static func decor_problem(raw: Variant) -> String:
 
 ## What a cache gave, for the toast: "You take 250 CR, a rubidium reference and a vent lamp."
 static func reward_text(reward: Dictionary) -> String:
-	var bits: Array[String] = ["%d CR" % int(reward.get("credits", 0))]
+	var bits: Array[String] = []
+	if int(reward.get("credits", 0)) > 0 or (reward.get("items", {}) as Dictionary).is_empty():
+		bits.append("%d CR" % int(reward.get("credits", 0)))
+	# Slice 324: found items (data/items.json) by display name.
+	for item_id: Variant in reward.get("items", {}):
+		var item_name: String = str(DataManager.get_value(&"items", "%s/display_name" % item_id, str(item_id)))
+		var count: int = int(reward["items"][item_id])
+		bits.append(item_name if count == 1 else "%d × %s" % [count, item_name])
 	for standard_id: Variant in reward.get("standards", []):
 		bits.append("the " + str(standard_id).replace("_", " "))
 	for decor_id: Variant in reward.get("decor", []):

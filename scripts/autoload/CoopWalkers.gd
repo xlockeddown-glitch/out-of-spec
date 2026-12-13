@@ -570,8 +570,8 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	farm.add_walk_distance(step, player_id)
 
 
-## Where each on-foot area is entered from: area id -> [the zone it hangs off, a Callable taking the
-## rover's spot and saying whether it is parked at that hub's hatch]. One more line for a new area.
+## Where each hub-hatch on-foot area is entered from: area id -> [the zone it hangs off, a Callable
+## taking the rover's spot and saying whether it is parked at that hub's hatch]. One more line for a new area.
 func _area_entries() -> Dictionary:
 	return {
 		MineCrawl.ID: [MineDepth.ZONE, MineCrawl.near_hub_hatch],
@@ -584,17 +584,47 @@ func _area_entries() -> Dictionary:
 	}
 
 
-## Host: a guest may start in an area only from the hub hatch it leads from (the host
-## has it in the zone, its rover parked at the hatch), and at the area's own start.
+## Host: a guest may start in an area only from the place it leads from, and at one of the
+## area's own ways in. A hub crawl (mine, Olympus): the host has the guest in the zone with the
+## trip rover parked at the hub hatch, and the entry is at the start. The colony ruin (slice 324):
+## the guest is on the farm with their own rover parked at the ruin's entrance (the guest's
+## screen checks that it stopped; the host checks the place only, see below); the
+## entry is at the airlock start or where a stair from the other floor lands.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	if is_out(player_id):
+		return false
 	var entry: Array = _area_entries().get(area.id, [])
-	if entry.is_empty() or is_out(player_id):
-		return false
-	if farm.place_of(player_id) != entry[0] or farm.depth_of(player_id) != 0:
-		return false
-	if not (entry[1] as Callable).call(rovers.place(GameState.TUNNEL_ROVER).origin):
-		return false
-	return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if not entry.is_empty():
+		if farm.place_of(player_id) != entry[0] or farm.depth_of(player_id) != 0:
+			return false
+		if not (entry[1] as Callable).call(rovers.place(GameState.TUNNEL_ROVER).origin):
+			return false
+		return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if ColonyRuin.is_ruin(area.id):
+		if farm.place_of(player_id) != ZonePresence.FARM:
+			return false
+		var rover_id: String = farm.rover_for(player_id)
+		# The place only: the guest's farm scene is gone once inside, so the last streamed pose is
+		# never refreshed and its speed may predate the stop (the guest's own screen checks that).
+		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, 0.0):
+			return false
+		for cell: Vector2i in _entry_cells(area):
+			if at.distance_to(area.cell_to_world(cell)) <= AREA_ENTRY_M:
+				return true
+	return false
+
+
+## Where a walker may first appear in `area`: its start, when it has a hatch of its own, and
+## every cell a stair from another area lands on.
+static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if area.has_exit():
+		out.append(area.spawn_cell)
+	for other_id: String in WalkArea.ids():
+		for stair: Dictionary in WalkArea.get_area(other_id).stairs:
+			if str(stair["to_area"]) == area.id:
+				out.append(stair["to_cell"])
+	return out
 
 
 ## Host: a guest says where it walks.

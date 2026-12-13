@@ -1,0 +1,41 @@
+{
+	"_note": "Slice 324: crew logs of the collapsed first-colony habitat (ColonyRuin). Placeholder text [PLACEHOLDER]. The keypad code (ColonyRuin.KEYPAD_CODE) is given in lab_terminal.",
+	"logs": {
+		"airlock_board": {
+			"title": "Airlock notice board",
+			"text": "Notice 14. Outer seal checked at 06:00 and found within tolerance. Tolerance has been widened to make this true. Wipe your boots."
+		},
+		"hab_rationing": {
+			"title": "Hab memo: power rationing",
+			"text": "From the duty officer. Heater draw is capped at sixty percent until the array is cleaned. Blankets are now classed as infrastructure. Please do not file blankets as personal items on the inventory form."
+		},
+		"hab_bunk_note": {
+			"title": "Note under a bunk",
+			"text": "Hollis has started keeping her own mass standard under her pillow. She says the reference kilo in the lab reads light and nobody will believe her. I believe her. I just don't want to sleep next to it."
+		},
+		"lab_terminal": {
+			"title": "Lab terminal: calibration record",
+			"text": "Reference mass R-1 re-weighed against the travel standard: 0.9997 kg. Discrepancy logged, not corrected, at the commander's request. Command room door changed to 4071 after the incident. Writing it here because the commander will forget it again."
+		},
+		"store_ledger": {
+			"title": "Storeroom ledger",
+			"text": "Issued: four lamps, two seed trays, one plaque (commemorative, unwanted). Received: nothing, since sol 211. The ledger balances only if you stop counting at sol 211, which we have."
+		},
+		"landing_notice": {
+			"title": "Upper landing notice",
+			"text": "Stairwell lights are on the greenhouse circuit. If the greenhouse is dark, so are you. Report this to Facilities. Facilities is also dark."
+		},
+		"greenhouse_blight": {
+			"title": "Greenhouse log: the blight",
+			"text": "Sol 198. Leaf spotting on trays 3 through 9. Sol 203. Trays 1 through 12. Humidity sensor reads 41 percent. Humidity sensor was calibrated against the lab hygrometer, which was calibrated against R-1. Noted for the record."
+		},
+		"greenhouse_terminal": {
+			"title": "Greenhouse terminal: dosing",
+			"text": "Nutrient dose computed from tray mass. Tray mass computed from the lab scale. Every tray got slightly less than it needed, every day, for ninety sols. The plants were precise. They were precisely starving."
+		},
+		"command_last": {
+			"title": "Commander's last entry",
+			"text": "Hollis was right about R-1. We built the whole colony a fraction of a gram short. Sealing command and moving everyone to the relay. Whoever reads this: weigh twice. Leave the plaque."
+		}
+	}
+}
