@@ -31,6 +31,7 @@ static func near_hub_hatch(at: Vector3) -> bool:
 static func build() -> WalkArea:
 	var area := WalkArea.new()
 	area.id = ID
+	area.nodes = HandMining.nodes_for(ID)
 	area.hub_place = LavaHub.ZONE
 	area.near_hub = near_hub_hatch
 	area.title = "Basalt service tubes"
