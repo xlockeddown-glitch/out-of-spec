@@ -18,6 +18,10 @@ const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words. In the order they are shown.
 const ENTRIES: Array[Dictionary] = [
 	{ "action": &"place_stone", "label": "PLACE A STONE" },
+	{ "action": &"build_mode", "label": "BUILD MODE (structures)" },
+	{ "action": &"build_next", "label": "NEXT STRUCTURE" },
+	{ "action": &"build_rotate", "label": "ROTATE STRUCTURE" },
+	{ "action": &"build_remove", "label": "REMOVE STRUCTURE" },
 	{ "action": &"check_block", "label": "CHECK WITH A BLOCK" },
 	{ "action": &"block_stack", "label": "BUILD A BLOCK STACK" },
 	{ "action": &"survey", "label": "SURVEY" },
