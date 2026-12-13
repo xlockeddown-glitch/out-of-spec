@@ -96,6 +96,11 @@ static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
+	# A typo in a definition (a cross-floor breaker ref, a stair) is loud, not a silent dead end.
+	for area_id: String in _registry:
+		var why: String = (_registry[area_id] as WalkArea).problem()
+		if why != "":
+			push_error("WalkArea '%s' is bad: %s" % [area_id, why])
 
 
 func width() -> int:
@@ -265,8 +270,15 @@ func problem() -> String:
 				return "'%s' waits on a breaker '%s' that is not there." % [str(entry["id"]), breaker_id]
 	for breaker: Dictionary in breakers:
 		for need: Variant in breaker.get("needs", []):
-			if not ":" in str(need) and breaker_in(str(need)).is_empty():
-				return "Breaker '%s' needs '%s', which is not there." % [str(breaker["id"]), str(need)]
+			if not ":" in str(need):
+				if breaker_in(str(need)).is_empty():
+					return "Breaker '%s' needs '%s', which is not there." % [str(breaker["id"]), str(need)]
+				continue
+			# A breaker of another floor, "area_id:breaker_id" (slice 324): both must exist.
+			var parts: PackedStringArray = str(need).split(":")
+			var other_area: WalkArea = _registry.get(parts[0])
+			if parts.size() != 2 or other_area == null or parts[0] == id or other_area.breaker_in(parts[1]).is_empty():
+				return "Breaker '%s' needs '%s', a breaker of no other area." % [str(breaker["id"]), str(need)]
 	for stair: Dictionary in stairs:
 		var other: WalkArea = _registry.get(str(stair["to_area"]))
 		if other == null:

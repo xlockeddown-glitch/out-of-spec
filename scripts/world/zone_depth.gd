@@ -139,6 +139,9 @@ static var local_layout: Dictionary = {}
 ## Where the rover starts in the scene built after the rover changed depth.
 static var arrive_at: Transform3D = Transform3D.IDENTITY
 static var arrive_pending: bool = false
+## Slice 324: the walk area a pending arrival came from ("" for every other flow). The farm puts
+## its rover back only for a colony-ruin tag, so another flow's pose is never taken for it.
+static var arrive_from: String = ""
 
 
 # --- The hash -------------------------------------------------------------------

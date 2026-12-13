@@ -91,6 +91,7 @@ static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	arrive_cell = Vector2i(-1, -1)
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true
+	ZoneDepth.arrive_from = for_area
 
 
 func _ready() -> void:
@@ -179,6 +180,9 @@ func readout_text() -> String:
 
 
 ## Re-reads the saved lever and cache state (it can change through the host) and shows it.
+# TODO(slice 324 review, 5) [PLACEHOLDER]: a guest gets GameState.walk_areas and colony_items only on join,
+# so a guest upstairs does not see the host throw the lab breaker (no signal carries them; showing them
+# needs a network message and a PROTOCOL bump to 119, with the pins in tests/test_farm_sync.gd).
 func refresh() -> void:
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:
@@ -391,14 +395,21 @@ func _on_log(log_id: String) -> void:
 		_toast("The terminal is dark. No power.")
 		return
 	var first: bool = not log_id in state.logs
+	if not first:
+		# Already collected: read it again here, no trip to the host (which would refuse it).
+		show_log(log_id)
+		return
 	_busy = true
 	var problem: Variant = await FarmCommands.request(&"read_walk_log", [area.id, log_id])
 	_busy = false
 	if not is_inside_tree():
 		return
 	refresh()
+	if str(problem) != "":
+		_toast(str(problem))  # a refused read shows no text
+		return
 	show_log(log_id)
-	if first and str(problem) == "":
+	if first:
 		var counts: Array[int] = GameState.walk_logs_count(area.log_set)
 		_toast("Log collected (%d/%d)." % [counts[0], counts[1]] if area.log_set != "" else "Log collected.")
 

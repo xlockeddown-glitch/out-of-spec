@@ -539,7 +539,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 ## Host: a guest may start in an area only from the place it leads from, and at one of the
 ## area's own ways in. The mine crawl: the host has the guest in the mine zone with the trip
 ## rover parked at the hub hatch, and the entry is at the start. The colony ruin (slice 324):
-## the guest is on the farm with their own rover parked, stopped, at the ruin's entrance; the
+## the guest is on the farm with their own rover parked at the ruin's entrance (the guest's
+## screen checks that it stopped; the host checks the place only, see below); the
 ## entry is at the airlock start or where a stair from the other floor lands.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 	if is_out(player_id):
@@ -554,7 +555,9 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 		if farm.place_of(player_id) != ZonePresence.FARM:
 			return false
 		var rover_id: String = farm.rover_for(player_id)
-		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, rovers.speed(rover_id)):
+		# The place only: the guest's farm scene is gone once inside, so the last streamed pose is
+		# never refreshed and its speed may predate the stop (the guest's own screen checks that).
+		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, 0.0):
 			return false
 		for cell: Vector2i in _entry_cells(area):
 			if at.distance_to(area.cell_to_world(cell)) <= AREA_ENTRY_M:

@@ -1670,6 +1670,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	if problem != "":
 		return problem
 	var judged_before: Dictionary = _debris_judged
+	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	put_farm(data)
 	_hold_deep_rover()
 	_nudge_surface_rovers()
@@ -11697,6 +11698,8 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
+	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
+		return ColonyRuin.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	var pocket: bool = not found_pockets.has(at) and (at in OrePocket.cells(world_seed) or at in new_pockets)
@@ -11741,6 +11744,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if not rover_lent:
 		for pose: Array in CoopWalkers.out.values():
 			walkers.append(Vector2(pose[0], pose[2]))
+	if ColonyRuin.on_footprint(at):
+		return ColonyRuin.DIG_REFUSAL
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
 	if problem != "":
 		return problem

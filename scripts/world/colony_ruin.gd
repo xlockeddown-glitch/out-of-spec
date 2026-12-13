@@ -16,14 +16,25 @@ const LOGS_FILE: String = "res://data/colony_ruin_logs.json"
 const ENTRANCE_AT := Vector2(94.0, 10.0)
 ## Where the rover parks: west of the airlock door.
 const PARK_AT := Vector2(88.0, 10.0)
-## A rover this close to PARK_AT, and stopped, may let its driver walk in (the host's check too).
-const PARK_REACH_M: float = 5.0
+## A rover this close to PARK_AT, and stopped, may let its driver walk in. The host checks
+## the place only: its word of the rover's speed can lag a stop (CoopWalkers._may_enter_area).
+const PARK_REACH_M: float = 5.5
 const PARK_STOPPED_MPS: float = 0.5
-## The parking pad's trigger box.
-const PARK_PAD_SIZE := Vector3(8.0, 3.0, 8.0)
-## What scatter and roads keep clear: the outcrop and the parking ground.
-const FOOTPRINT_AT := Vector2(92.0, 10.0)
-const FOOTPRINT_HALF := Vector2(7.0, 5.0)
+## The parking pad's trigger box. Its corners (3.5 m out) plus the rover body's own overlap
+## stay inside PARK_REACH_M, so a rover that trips the pad is always close enough.
+const PARK_PAD_SIZE := Vector3(5.0, 3.0, 5.0)
+## What scatter and roads keep clear: the outcrop and the whole parking circle
+## (x 82.5-93.5; the outcrop reaches x 98).
+const FOOTPRINT_AT := Vector2(91.0, 10.0)
+const FOOTPRINT_HALF := Vector2(9.0, 6.0)
+## The outcrop's solid blocks as [size, offset from ENTRANCE_AT, m]: drawn and collided from these.
+const OUTCROP_BLOCKS: Array = [
+	[Vector3(5.0, 2.6, 7.0), Vector3(1.5, 1.3, 0.0)], [Vector3(2.2, 3.4, 2.4), Vector3(2.4, 1.7, -2.6)],
+	[Vector3(2.0, 1.8, 2.6), Vector3(0.6, 0.9, 3.0)], [Vector3(1.4, 1.0, 1.4), Vector3(-1.4, 0.5, -3.4)],
+]
+## The world's solid props are on layer 1 (BigScatter.WORLD_LAYER); the rover collides with it.
+const OUTCROP_LAYER: int = 1
+const DIG_REFUSAL: String = "Old colony ground: nothing can be dug or built here."
 const ENTRANCE_HINT: String = "Collapsed habitat"
 const ENTRANCE_LABEL: String = "OLD COLONY HAB"
 const OUTCROP_COLOR := Color(0.48, 0.30, 0.22)
@@ -219,6 +230,21 @@ static func landmark_footprints() -> Dictionary[String, Rect2]:
 	return { "ColonyRuin": LandmarkDressing.footprint(FOOTPRINT_AT, FOOTPRINT_HALF) }
 
 
+## True once, and clears the mark, if the farm is being built after a ruin visit (its rover is
+## to be put back at ZoneDepth.arrive_at). A pending arrival of any other flow is left alone.
+static func take_arrival() -> bool:
+	if not ZoneDepth.arrive_pending or not is_ruin(ZoneDepth.arrive_from):
+		return false
+	ZoneDepth.arrive_pending = false
+	ZoneDepth.arrive_from = ""
+	return true
+
+
+## True when farm cell `at` lies under the ruin's footprint: nothing is dug or built there.
+static func on_footprint(at: Vector2i) -> bool:
+	return LandmarkDressing.footprint(FOOTPRINT_AT, FOOTPRINT_HALF).has_point(Vector2(at) + Vector2(0.5, 0.5))
+
+
 ## A rover parked for the ruin: within PARK_REACH_M of PARK_AT and stopped.
 static func parked_at_entrance(rover_at: Vector3, speed_mps: float) -> bool:
 	return Vector2(rover_at.x, rover_at.z).distance_to(PARK_AT) <= PARK_REACH_M and absf(speed_mps) <= PARK_STOPPED_MPS
@@ -234,9 +260,19 @@ static func build_entrance() -> Node3D:
 	var rock: Material = TunnelLook.flat_mat(OUTCROP_COLOR)
 	var drift: Material = TunnelLook.flat_mat(DRIFT_COLOR)
 	var steel: Material = TunnelLook.flat_mat(AIRLOCK_COLOR)
-	for block: Array in [[Vector3(5.0, 2.6, 7.0), Vector3(1.5, 1.3, 0.0)], [Vector3(2.2, 3.4, 2.4), Vector3(2.4, 1.7, -2.6)],
-			[Vector3(2.0, 1.8, 2.6), Vector3(0.6, 0.9, 3.0)], [Vector3(1.4, 1.0, 1.4), Vector3(-1.4, 0.5, -3.4)]]:
+	var body := StaticBody3D.new()
+	body.name = "OutcropBody"
+	body.collision_layer = OUTCROP_LAYER
+	body.collision_mask = 0
+	root.add_child(body)
+	for block: Array in OUTCROP_BLOCKS:
 		root.add_child(TunnelLook.part(TunnelLook.box(block[0]), block[1], rock))
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = block[0]
+		shape.shape = box
+		shape.position = block[1]
+		body.add_child(shape)
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.0, 0.6, 5.0)), Vector3(-0.4, 0.3, -0.2), drift))
 	# The airlock: a steel frame sunk into the west face, with a ramp of boxes down to it.
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 2.2, 2.6)), Vector3(-1.1, 0.6, 0.0), steel))

@@ -104,14 +104,26 @@ func test_the_entrance_is_kept_clear_and_parking_is_checked() -> String:
 		return "A moving rover is not parked."
 	if ColonyRuin.parked_at_entrance(park + Vector3(ColonyRuin.PARK_REACH_M + 1.0, 0.0, 0.0), 0.0):
 		return "A rover off the pad is not parked."
+	# The whole park circle, and the pad's far corner, are inside what scatter keeps clear.
+	var circle := Rect2(ColonyRuin.PARK_AT - Vector2.ONE * ColonyRuin.PARK_REACH_M, Vector2.ONE * ColonyRuin.PARK_REACH_M * 2.0)
+	if not foot.encloses(circle):
+		return "The footprint must cover the whole parking circle."
+	var corner: float = Vector2(ColonyRuin.PARK_PAD_SIZE.x, ColonyRuin.PARK_PAD_SIZE.z).length() * 0.5
+	if corner > ColonyRuin.PARK_REACH_M - 1.0:
+		return "A rover in the pad's corner must still be within the park radius (%.1f m)." % corner
 	var entrance: Node3D = ColonyRuin.build_entrance()
 	var pad: ParkingPad = ColonyRuin.build_pad()
 	var problem: String = ""
+	var body: StaticBody3D = entrance.get_node_or_null("OutcropBody") as StaticBody3D
+	if body == null or body.get_child_count() != ColonyRuin.OUTCROP_BLOCKS.size() or body.collision_layer != ColonyRuin.OUTCROP_LAYER:
+		problem = "The outcrop needs a solid body with one shape per block."
 	var labels: int = 0
 	for child: Node in entrance.get_children():
 		if child is Label3D and (child as Label3D).text == ColonyRuin.ENTRANCE_LABEL:
 			labels += 1
-	if labels != 1:
+	if problem != "":
+		pass
+	elif labels != 1:
 		problem = "The entrance needs its label."
 	elif pad.collision_mask != 2:
 		problem = "The pad senses the rover's layer."
@@ -155,7 +167,7 @@ func test_entry_stairs_and_exit() -> String:
 			problem = "The stairs must land on their cell upstairs."
 		elif scene.hatch_click != null:
 			problem = "The upper floor has no hatch of its own."
-		elif not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != pose:
+		elif not ZoneDepth.arrive_pending or ZoneDepth.arrive_at != pose or not ColonyRuin.is_ruin(ZoneDepth.arrive_from):
 			problem = "The stairs must keep the rover's parked pose for the exit."
 		if problem == "":
 			scene.walker.position = upper.cell_to_world(upper.stairs[0]["cell"])
@@ -178,7 +190,12 @@ func test_entry_stairs_and_exit() -> String:
 			elif ZoneDepth.arrive_at != pose:
 				problem = "The exit must keep the rover's pose."
 		scene.free()
+	if problem == "":
+		# The farm then takes the arrival once, and only a ruin's.
+		if not ColonyRuin.take_arrival() or ZoneDepth.arrive_pending or ColonyRuin.take_arrival():
+			problem = "The farm takes a ruin visit's parked pose once."
 	ZoneDepth.arrive_pending = false
+	ZoneDepth.arrive_from = ""
 	WalkAreaScene.area_id = ""
 	GameState.walk_areas = held_areas
 	return problem
@@ -438,13 +455,18 @@ func test_a_guest_walks_in_only_beside_the_parked_rover() -> String:
 	mine.rovers._poses[rover_id] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]
 	if mine._may_enter_area(GUEST_ID, lower, spawn):
 		return _end_with("A guest with the rover far from the ruin walked in.")
-	# Someone else still driving it through the pad: not parked.
-	mine.rovers._drivers[rover_id] = ["player_9", now]
-	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, ColonyRuin.PARK_STOPPED_MPS + 2.0, true], now]
-	if mine._may_enter_area(GUEST_ID, lower, spawn):
+	# The host's last pose of the guest's rover predates the full stop (its speed is stale and the
+	# guest's farm scene is gone, so it never updates): the place alone decides, or entry and every
+	# stair change would be refused for good.
+	mine.rovers._drivers[rover_id] = [GUEST_ID, now]
+	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, ColonyRuin.PARK_STOPPED_MPS + 2.0, true], now - 60000]
+	if not mine._may_enter_area(GUEST_ID, lower, spawn) or not mine._may_enter_area(GUEST_ID, upper, landing):
 		mine.rovers._drivers.erase(rover_id)
-		return _end_with("A guest walked in from a moving rover.")
+		return _end_with("A stale moving pose at the pad must not lock the guest out.")
 	mine.rovers._drivers.erase(rover_id)
+	mine.rovers._poses[rover_id] = [[park.x + ColonyRuin.PARK_PAD_SIZE.x * 0.5, 0.0, park.y + ColonyRuin.PARK_PAD_SIZE.z * 0.5, 0.0, 0.0, true], now]
+	if not mine._may_enter_area(GUEST_ID, lower, spawn):
+		return _end_with("A rover in the pad's corner is parked.")
 	mine.rovers._poses[rover_id] = [[park.x, 0.0, park.y, 0.0, 0.0, true], now]
 	if mine._may_enter_area(GUEST_ID, lower, lower.cell_to_world(lower.cache_in("c_store")["cell"])):
 		return _end_with("A guest appeared deep inside the ruin.")
@@ -461,3 +483,111 @@ func test_a_guest_walks_in_only_beside_the_parked_rover() -> String:
 	if mine._may_enter_area(GUEST_ID, WalkArea.get_area(MineCrawl.ID), WalkArea.get_area(MineCrawl.ID).cell_to_world(WalkArea.get_area(MineCrawl.ID).spawn_cell)):
 		return _end_with("The mine rule must still refuse a guest on the farm.")
 	return _end_with("")
+
+
+## Puts the guest in `area` standing on `cell`, as the host holds a walker who got there.
+func _stand(mine: Node, area: WalkArea, cell: Vector2i) -> void:
+	var at: Vector3 = area.cell_to_world(cell)
+	mine.enter_area(GUEST_ID, area.id, [at.x, at.y, at.z, 0.0, 0.0])
+
+
+func test_a_guest_works_the_puzzles_through_the_host() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_guest(host)
+	var lower: WalkArea = WalkArea.get_area(LOWER)
+	var upper: WalkArea = WalkArea.get_area(UPPER)
+	var run := func(action: StringName, args: Array) -> String: return str(host.commands.execute(GUEST_ID, action, args))
+	var farm: Node = mine.farm
+	# Reach: at the airlock start every target is too far, and nothing changed.
+	_stand(mine, lower, lower.spawn_cell)
+	if run.call(&"throw_walk_breaker", [LOWER, "hab"]) == "" or farm.walk_area_state(LOWER).is_thrown("hab"):
+		return _end_with("A breaker out of reach was thrown.")
+	if run.call(&"pry_walk_bulkhead", [LOWER, "bh_store"]) == "" or run.call(&"enter_walk_keypad", [UPPER, "kp_command", ColonyRuin.KEYPAD_CODE]) == "":
+		return _end_with("A bulkhead or keypad out of reach (or out of the area) was used.")
+	# The breakers, one floor each way.
+	_stand(mine, lower, lower.breaker_in("hab")["cell"])
+	if run.call(&"throw_walk_breaker", [LOWER, "hab"]) != "":
+		return _end_with("The hab breaker must throw from beside it.")
+	_stand(mine, lower, lower.breaker_in("lab")["cell"])
+	if run.call(&"throw_walk_breaker", [LOWER, "lab"]) != "":
+		return _end_with("The lab breaker must throw after the hab's.")
+	_stand(mine, upper, upper.breaker_in("greenhouse")["cell"])
+	if run.call(&"throw_walk_breaker", [UPPER, "greenhouse"]) != "":
+		return _end_with("The greenhouse breaker needs the lab breaker downstairs, which is on.")
+	# The command keypad is dead until the command breaker is thrown.
+	_stand(mine, upper, upper.keypad_in("kp_command")["cell"])
+	if run.call(&"enter_walk_keypad", [UPPER, "kp_command", ColonyRuin.KEYPAD_CODE]) == "" or farm.walk_area_state(UPPER).door_open("d_command"):
+		return _end_with("A dead keypad must refuse even the right code.")
+	_stand(mine, upper, upper.breaker_in("command")["cell"])
+	if run.call(&"throw_walk_breaker", [UPPER, "command"]) != "":
+		return _end_with("The command breaker needs hab, lab and greenhouse.")
+	_stand(mine, upper, upper.keypad_in("kp_command")["cell"])
+	var wrong: String = run.call(&"enter_walk_keypad", [UPPER, "kp_command", "0000"])
+	if wrong == "" or wrong.contains(ColonyRuin.KEYPAD_CODE):
+		return _end_with("A wrong code is refused without giving the code away: %s" % wrong)
+	if run.call(&"enter_walk_keypad", [UPPER, "kp_command", ColonyRuin.KEYPAD_CODE]) != "" or not farm.walk_area_state(UPPER).door_open("d_command"):
+		return _end_with("The right code must open the command door.")
+	# The bulkhead takes its presses, one request each.
+	_stand(mine, lower, lower.bulkhead_in("bh_store")["cell"])
+	for press: int in ColonyRuin.BULKHEAD_PRESSES:
+		if run.call(&"pry_walk_bulkhead", [LOWER, "bh_store"]) != "":
+			return _end_with("Heave %d on the bulkhead was refused." % press)
+	if not farm.walk_area_state(LOWER).bulkhead_open("bh_store"):
+		return _end_with("The guest's heaves must open the bulkhead.")
+	# The keypad's code never leaves the host: not in the farm sent to guests, nor in a refusal.
+	var hex: String = FarmSync.capture(farm).hex_encode()
+	if not hex.contains("kp_command".to_utf8_buffer().hex_encode()):
+		return _end_with("The sync check must see the walk areas it is checking.")
+	if hex.contains(ColonyRuin.KEYPAD_CODE.to_utf8_buffer().hex_encode()):
+		return _end_with("The keypad code is in the farm sent to guests.")
+	return _end_with("")
+
+
+func test_a_pending_arrival_of_another_flow_is_not_the_ruins() -> String:
+	var held_pending: bool = ZoneDepth.arrive_pending
+	var held_from: String = ZoneDepth.arrive_from
+	var pose := Transform3D(Basis.IDENTITY, Vector3(5.0, 1.0, 5.0))
+	var problem: String = ""
+	WalkAreaScene.begin(MineCrawl.ID, pose)
+	if ColonyRuin.take_arrival() or not ZoneDepth.arrive_pending:
+		problem = "The mine crawl's pending arrival is not the farm's."
+	WalkAreaScene.begin(LOWER, pose)
+	if problem == "" and ZoneDepth.arrive_from != LOWER:
+		problem = "A ruin visit tags its arrival."
+	# A load (or a join) forgets a visit left unfinished.
+	var farm: Node = _farm()
+	if problem == "" and (farm.farm_from_dict(farm.farm_to_dict()) != "" or ColonyRuin.take_arrival()):
+		problem = "A load must not put a rover back at another save's pose."
+	farm.free()
+	ZoneDepth.arrive_pending = held_pending
+	ZoneDepth.arrive_from = held_from
+	return problem
+
+
+func test_nothing_is_dug_or_built_on_the_ruin() -> String:
+	return _as_host(func(farm: Node) -> String:
+		var inside := Vector2i(int(ColonyRuin.ENTRANCE_AT.x), int(ColonyRuin.ENTRANCE_AT.y))
+		var park := Vector2i(int(ColonyRuin.PARK_AT.x), int(ColonyRuin.PARK_AT.y))
+		for cell: Vector2i in [inside, park]:
+			if not ColonyRuin.on_footprint(cell) or farm.dig_problem(cell) != ColonyRuin.DIG_REFUSAL:
+				return "Digging at %s must be refused." % cell
+			farm.stone = 99
+			if farm.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.PAD) != ColonyRuin.DIG_REFUSAL:
+				return "Building at %s must be refused." % cell
+		if ColonyRuin.on_footprint(Vector2i(0, 0)):
+			return "The ruin's footprint must not reach the farm."
+		return "")
+
+
+func test_a_cross_floor_breaker_that_is_not_there_is_an_error() -> String:
+	for area_id: String in ColonyRuin.area_ids():
+		if WalkArea.get_area(area_id).problem() != "":
+			return "The shipped %s must be valid." % area_id
+	var upper: WalkArea = ColonyRuin.build_upper()
+	for bad: String in [LOWER + ":nope", "no_such_area:hab", LOWER + ":hab:extra", UPPER + ":command"]:
+		var command: Dictionary = upper.breakers[1]
+		upper.breakers.assign([{ "id": "greenhouse", "cell": Vector2i(5, 4), "needs": [bad] }, command])
+		if upper.problem() == "":
+			return "A breaker need '%s' that is not a breaker of another area must be a problem." % bad
+	return ""

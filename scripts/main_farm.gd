@@ -169,8 +169,8 @@ func _ready() -> void:
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	# Back from the colony ruin on foot (slice 324): the rover where it was parked.
-	if ZoneDepth.arrive_pending:
-		ZoneDepth.arrive_pending = false
+	# Only an arrival tagged with the ruin: the mine crawl's (or any other flow's) is not ours.
+	if ColonyRuin.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
 	_sync_other_rovers()
@@ -1756,12 +1756,11 @@ func _say_if_away() -> void:
 		_hud.push_log(_rover.away_text())
 
 
-## Takes the rover in and goes with it: into the tunnels at the mouth, or down the
-## Aquifer's sinkhole.
 ## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
-## farm; the walk area's exit brings the farm back with the rover at this pose.
+## farm; the walk area's exit brings the farm back with the rover at this pose. Only from
+## the driver's seat: someone on foot (or riding) beside the pad does not go in.
 func _enter_ruin() -> void:
-	if _moving:
+	if _moving or _refuse_on_foot():
 		return
 	if not ColonyRuin.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
 		_hud.push_log("%s: stop the rover on the pad first." % ColonyRuin.ENTRANCE_LABEL)
@@ -1779,6 +1778,8 @@ func _build_colony_ruin() -> void:
 	world.add_child(_ruin_pad)
 
 
+## Takes the rover in and goes with it: into the tunnels at the mouth, or down the
+## Aquifer's sinkhole.
 func _enter_zone(zone: StringName) -> void:
 	if _moving:
 		return
