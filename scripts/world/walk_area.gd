@@ -22,6 +22,9 @@ const REACH_M: float = 2.6
 const LADDER_SLACK_M: float = 1.0
 
 var id: String = ""
+## F cells form a flooded hall until this puzzle opens it.
+var flood_gate: String = ""
+var theme: Dictionary = {}
 var title: String = ""
 var rows: PackedStringArray = PackedStringArray()
 var spawn_cell: Vector2i = Vector2i.ZERO
@@ -141,6 +144,8 @@ static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
+	_registry[LavaCrawl.ID] = LavaCrawl.build()
+	_registry[AquiferCrawl.ID] = AquiferCrawl.build()
 	_registry[VentMaze.ID] = VentMaze.for_seed(0)
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
@@ -389,6 +394,7 @@ func problem() -> String:
 		if seen.has(key):
 			return "'%s' repeats the %s id '%s'." % [id, target[0], target[1]]
 		seen[key] = true
+	var orders: Dictionary = {}
 	for piece: Dictionary in pieces:
 		if not piece.has("id") or not piece.has("kind") or not piece.has("cell"):
 			return "A piece of '%s' needs an id, a kind and a cell." % id
@@ -397,11 +403,24 @@ func problem() -> String:
 		seen_ids[str(piece["id"])] = true
 		if char_at(piece["cell"]) == WALL:
 			return "Piece '%s' of '%s' is in a wall." % [piece["id"], id]
-		if piece.has("door") and not str(piece["door"]) in door_ids():
+		var door: String = str(piece.get("door", ""))
+		if door != "" and not door in door_ids() and door != flood_gate:
 			return "Piece '%s' of '%s' opens a door that is not there." % [piece["id"], id]
+		if piece.get("kind") == "socket" and cache_in(str(piece.get("requires", ""))).is_empty():
+			return "A socket of '%s' needs a cache that is not there." % id
+		if piece.get("kind") == "valve":
+			if not orders.has(door):
+				orders[door] = []
+			(orders[door] as Array).append(int(piece.get("order", -1)))
 		for covered: Vector2i in piece.get("covers", []):
 			if char_at(covered) != LEDGE:
 				return "Piece '%s' of '%s' covers a cell that is not a ledge." % [piece["id"], id]
+	for door: String in orders:
+		var seq: Array = orders[door]
+		seq.sort()
+		for index: int in seq.size():
+			if seq[index] != index:
+				return "The valves of '%s' do not run in order." % id
 	for door_id: String in door_ids():
 		if seen_ids.has(door_id):
 			return "'%s' uses the id '%s' twice." % [id, door_id]

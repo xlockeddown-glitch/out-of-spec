@@ -104,6 +104,7 @@ func _build_ambience() -> void:
 ## The pump house stands over the basin, with drainage runs on the north and west
 ## walls. The hut and its pipes stay clear of the gallery floor [PLACEHOLDER].
 func _build_hub_decor() -> void:
+	_build_walk_hatch(_decor, AquiferCrawl.ID, AquiferCrawl.hub_position())
 	AquiferLook.add_stalactite_cluster(_decor, Vector3(-1.5, 3.2, -17.7), 5.2, 0.90, 0.0)
 	AquiferLook.add_stalactite_cluster(_decor, Vector3(-17.7, 3.1, -7.5), 4.0, 0.85, 90.0)
 	AquiferLook.add_pipe_run(_decor, Vector3(-17.7, 0.0, -7.5), 7.2, 1.70, 90.0)
@@ -317,7 +318,10 @@ func _aquifer_near() -> Dictionary:
 			return { "kind": CRATE, "id": "" }
 		if AquiferDepth.near_sign(at):
 			return { "kind": SIGN, "id": "" }
-		return _camp_near()
+		var camp: Dictionary = _camp_near()
+		if camp.is_empty() and AquiferCrawl.near_hub_hatch(at):
+			return { "kind": "walk_hatch", "id": AquiferCrawl.ID }  # last, so it never hides another hub spot
+		return camp
 	if ZoneDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 		return { "kind": HATCH, "id": "" }
 	var found: Dictionary = _nearest_find()
@@ -350,6 +354,8 @@ func _tell_hub() -> void:
 		return
 	_told_hub = key
 	match _hub_near.get("kind", ""):
+		"walk_hatch":
+			_hud.push_log("CRAWLSPACE: park and press %s to enter." % Controls.prompt(&"interact"))
 		HATCH:
 			var shut: String = GameState.deep_problem(AquiferDepth.ZONE) if ZoneDepth.is_deep(_built_depth + 1) else ""
 			_hud.push_log("WAY DOWN: press " + Controls.prompt(&"interact") + " to go down." if shut == "" else "WAY DOWN: " + shut)

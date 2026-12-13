@@ -45,6 +45,8 @@ func build(root: Node3D) -> void:
 	_beam.name = "Beam"
 	root.add_child(_beam)
 	for piece: Dictionary in area.pieces:
+		if not str(piece["kind"]) in ["heater", "lamp", "mirror", "receiver", "ladder", "winch"]:
+			continue  # slice 321's mechanisms are built by WalkAreaScene
 		var id: String = str(piece["id"])
 		var at: Vector3 = area.cell_to_world(piece["cell"])
 		var prop := Node3D.new()
@@ -271,9 +273,9 @@ func _thaw(door_id: String) -> void:
 	_xp("bypass", 2)
 
 
-## Slice 319's skill hook: the host gives the XP (a guest's call does nothing there). [PLACEHOLDER] amounts.
+## Slice 319's skill hook, through the scene's one helper (WalkAreaXp; a guest's call does nothing). [PLACEHOLDER] amounts.
 func _xp(skill: String, points: int) -> void:
-	GameState.add_skill_xp(GameState.local_player_id, skill, points, "crawl_" + skill)
+	scene._skill_xp(skill, points)
 
 
 ## Scavenging XP for a cache, called by the scene when one pays.

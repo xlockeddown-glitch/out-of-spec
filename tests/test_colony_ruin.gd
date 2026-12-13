@@ -37,7 +37,7 @@ func _as_host(body: Callable) -> String:
 ## The save with the ruin's keys through JSON, as on disk (numbers come back as floats).
 func _json_save(farm: Node) -> Dictionary:
 	var saved: Dictionary = farm.farm_to_dict()
-	for key: String in ["walk_areas", "colony_items"]:
+	for key: String in ["walk_areas", "walk_collectibles"]:
 		if saved.has(key):
 			saved[key] = JSON.parse_string(JSON.stringify(saved[key]))
 	return saved
@@ -377,7 +377,7 @@ func test_every_target_is_reachable_once_the_puzzles_are_done() -> String:
 func test_an_old_save_without_the_new_keys_loads() -> String:
 	return _as_host(func(farm: Node) -> String:
 		var saved: Dictionary = farm.farm_to_dict()
-		saved.erase("colony_items")
+		saved.erase("walk_collectibles")
 		saved["walk_areas"] = { MineCrawl.ID: { "levers": ["l0"], "looted": [] } }
 		var old: Node = _farm()
 		var problem: String = old.farm_from_dict(saved)
@@ -388,7 +388,7 @@ func test_an_old_save_without_the_new_keys_loads() -> String:
 		old.free()
 		if problem != "":
 			return problem
-		for bad: Array in [["colony_items", "junk"], ["colony_items", { "x": -1 }], ["walk_areas", { LOWER: { "breakers": "hab" } }], ["walk_areas", { LOWER: { "pry": { "bh_store": "two" } } }]]:
+		for bad: Array in [["walk_collectibles", "junk"], ["walk_collectibles", { "x": -1 }], ["walk_areas", { LOWER: { "breakers": "hab" } }], ["walk_areas", { LOWER: { "pry": { "bh_store": "two" } } }]]:
 			var broken: Dictionary = farm.farm_to_dict()
 			broken[bad[0]] = bad[1]
 			var malformed: Node = _farm()
@@ -396,8 +396,8 @@ func test_an_old_save_without_the_new_keys_loads() -> String:
 			malformed.free()
 			if not refused:
 				return "A bad %s must be refused: %s" % [bad[0], bad[1]]
-		if not GameStateScript.SAVED_LATER.has("colony_items"):
-			return "colony_items must be in SAVED_LATER."
+		if not GameStateScript.SAVED_LATER.has("walk_collectibles"):
+			return "walk_collectibles must be in SAVED_LATER."
 		for action: StringName in [&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log"]:
 			if not FarmCommands.ACTIONS.has(action):
 				return "%s must be a host command." % action
