@@ -124,7 +124,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
-		var target := area.cache_in(arguments[1]) if action == &"loot_walk_cache" else area.lever_in(arguments[1])
+		var target := area.cache_in(arguments[1]) if action == &"loot_walk_cache" else area.target_in(arguments[1])
 		if target.is_empty():
 			return "There is no such object here."
 		var pose: Array = _walkers().in_area[player_id].pose

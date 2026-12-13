@@ -9,6 +9,8 @@ extends "res://scripts/basalt_tunnels.gd"
 const CRATE: String = "crate"
 const SIGN: String = "sign"
 const POD: String = "pod"
+## The hatch down into the on-foot crawlspace (slice 322).
+const CRAWL: String = "crawl_hatch"
 const POD_OPENED_TEXT: String = "The pod unseals with a breath of warm air."
 
 ## The cold reading last told, in steps of COLD_STEP percent, and whether it was past the threshold.
@@ -60,6 +62,15 @@ func _build_hub_decor() -> void:
 	_add_frost_and_icicles(ZoneDepth.grid_for(0, GameState.world_seed, 0, IceDepth.ZONE), {}, IceDressing.HANG_M)
 	IceLook.add_frozen_probe(_decor, Vector3(4.6, 0.0, 19.2), -28.0)
 	IceLook.add_drill_rack(_decor, Vector3(-6.2, 0.0, 15.4), 0.0)
+	_build_crawl_hatch()
+
+
+## A frosted plate with a label over the crawlspace hatch (slice 322) [PLACEHOLDER].
+func _build_crawl_hatch() -> void:
+	var at: Vector3 = IceCrawl.hub_position()
+	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.08, 1.8)), at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(Color(0.55, 0.75, 0.9))))
+	_decor.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.10, 1.4)), at + Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(Color(0.10, 0.14, 0.2))))
+	_decor.add_child(TunnelLook.label("CRAWLSPACE", at + Vector3(0.0, 1.0, 0.0), Color(0.7, 0.88, 1.0)))
 
 
 ## Depth dressing: flush frost patches on open floor and icicles hung from passage walls, none
@@ -255,6 +266,8 @@ func _ice_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if IceDepth.near_pod(at):
 		return { "kind": POD, "id": "" }
+	if IceCrawl.near_hub_hatch(at):
+		return { "kind": CRAWL, "id": "" }
 	return _camp_near()
 
 
@@ -312,6 +325,9 @@ func _tell_hub() -> void:
 				IceDepth.HEATER_COST_CREDITS, Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CRAWL:
+			var shut_crawl: String = _crawl_problem()
+			_hud.push_log("CRAWLSPACE: press %s to climb in on foot (cold: it drains your suit)." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
 		POD:
 			_hud.push_log("TEST POD: " + IceDepth.POD_LINE + (" Opened today." if GameState.test_pod_opened_today() else " Press " + Controls.prompt(&"interact") + " to open it."))
 		CAMP:
@@ -320,6 +336,8 @@ func _tell_hub() -> void:
 
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		CRAWL:
+			return "Climb into the crawlspace" if _crawl_problem() == "" else ""
 		HATCH:
 			return VERB_DOWN if GameState.ice_depth_problem(_built_depth + 1) == "" else ""
 		LIFT:
@@ -333,6 +351,8 @@ func _hub_verb(target: Dictionary) -> String:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		CRAWL:
+			_go_crawl()
 		CRATE:
 			_use_crate()
 		SIGN:
@@ -343,6 +363,21 @@ func _use_hub(target: Dictionary) -> void:
 			_use_pod()
 		_:
 			super._use_hub(target)
+
+
+## "" or why the crawlspace hatch is shut: the rover must be parked at the hatch (stopped).
+func _crawl_problem() -> String:
+	return "" if _rover.is_stopped() else "Park the rover first."
+
+
+## Climbs down on foot; the rover stays parked and the area's exit puts this scene back.
+func _go_crawl() -> void:
+	if _crawl_problem() != "":
+		_hud.push_log("CRAWLSPACE: " + _crawl_problem())
+		return
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(IceCrawl.ID, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
 ## Opens the test pod: the host decides (once a day for the farm, only from the Ice Caves).
