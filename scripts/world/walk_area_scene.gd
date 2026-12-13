@@ -48,6 +48,7 @@ var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
 var cache_nodes: Dictionary = {}
+var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
 var piece_clicks: Dictionary = {}
@@ -214,6 +215,12 @@ func refresh() -> void:
 		var click: Clickable = cache_clicks[cache_id]
 		click.enabled = not gone
 		click.collision_layer = 0 if gone else 8
+	var day := floori(GameClock.elapsed_days)
+	for node: Dictionary in area.nodes:
+		var click: Clickable = deposit_clicks[node.id]
+		click.visible = HandMining.available(state, node, day)
+		click.enabled = click.visible
+		click.collision_layer = 8 if click.visible else 0
 	if pieces != null:
 		pieces.refresh()
 	_refresh_valves()
@@ -270,6 +277,12 @@ func use_nearest() -> void:
 		if d2 <= best_d:
 			best_d = d2
 			best = piece[1]
+	for node: Dictionary in area.nodes:
+		if HandMining.available(state, node, floori(GameClock.elapsed_days)):
+			var distance := _dist(area.cell_to_world(node.cell))
+			if distance <= best_d:
+				best_d = distance
+				best = _on_deposit.bind(node)
 	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 	if hatch_d <= best_d:
 		best = _on_hatch
@@ -344,6 +357,16 @@ func _on_cache(cache_id: String) -> void:
 			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
 		if area.id == VentMaze.ID and cache_id == "c4":
 			_skill_xp("scavenging", FAR_XP)  # the far cache pays more
+
+
+func _on_deposit(node: Dictionary) -> void:
+	if _busy or not _near(area.cell_to_world(node.cell)):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"walk_mine_node", [area.id, node.id])
+	_busy = false
+	refresh()
+	_toast(str(problem) if problem != "" else "Collected %d %s." % [int(node.count), FabRules.material_name(node.reward)])
 
 
 func _on_piece(piece: Dictionary) -> void:
@@ -757,6 +780,20 @@ func _build_props() -> void:
 		var hint: String = "Fan switch: press %s to shut the fan off" if fan else "Lever: press %s to pull it."
 		_root.add_child(TunnelLook.label("FAN SWITCH" if fan else "LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
 		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
+	for node: Dictionary in area.nodes:
+		var at := area.cell_to_world(node.cell)
+		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node))
+		var mesh := MeshInstance3D.new()
+		var crystal := PrismMesh.new()
+		crystal.size = Vector3(0.55, 0.65, 0.55)
+		var material := StandardMaterial3D.new()
+		var colors := {"ore": Color("c9956d"), "crystal": Color("a689df"), "ice": Color("8fdbeb")}
+		material.albedo_color = colors[node.kind]
+		mesh.mesh = crystal
+		mesh.material_override = material
+		mesh.position.y = -0.65
+		click.add_child(mesh)
+		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
 		var prop := Node3D.new()

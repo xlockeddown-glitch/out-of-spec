@@ -1,0 +1,86 @@
+class_name HandMining
+extends RefCounted
+## Deposit layouts, yields, tool gates and respawn times are [PLACEHOLDER].
+const PICKAXES: Array[String] = ["stone_pickaxe", "crystal_pickaxe", "ice_pickaxe"]
+const NODES: Dictionary = {
+	"mine_crawl": [
+		{ "id": "stone_seam", "display_name": "Stone Seam", "kind": "ore", "cell": Vector2i(3, 1), "reward": "stone", "count": 2, "tool": "", "respawn_days": 1, "min_level": 1, "source": "mine_stone_seam" },
+		{ "id": "ironstone_vein", "display_name": "Ironstone Vein", "kind": "ore", "cell": Vector2i(4, 1), "reward": "stone", "count": 3, "tool": "", "respawn_days": 1, "min_level": 6, "source": "mine_ironstone_vein" },
+		{ "id": "quartz_seam", "display_name": "Quartz Seam", "kind": "crystal", "cell": Vector2i(5, 1), "reward": "crystal_ore", "count": 1, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 16, "source": "mine_quartz_seam" },
+		{ "id": "banded_quartz", "display_name": "Banded Quartz", "kind": "crystal", "cell": Vector2i(6, 1), "reward": "crystal_ore", "count": 3, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 31, "source": "mine_banded_quartz" },
+		{ "id": "citrine_pocket", "display_name": "Citrine Pocket", "kind": "crystal", "cell": Vector2i(6, 2), "reward": "crystal_ore", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 46, "source": "mine_citrine_pocket" },
+		{ "id": "prismatic_vein", "display_name": "Prismatic Vein", "kind": "crystal", "cell": Vector2i(5, 3), "reward": "crystal_ore", "count": 6, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 61, "source": "mine_prismatic_vein" },
+		{ "id": "deep_quartz", "display_name": "Deep Quartz", "kind": "crystal", "cell": Vector2i(4, 3), "reward": "crystal_ore", "count": 7, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 76, "source": "mine_deep_quartz" },
+	],
+	"lava_crawl": [
+		{ "id": "basalt_nodule", "display_name": "Basalt Nodule", "kind": "ore", "cell": Vector2i(3, 1), "reward": "stone", "count": 4, "tool": "", "respawn_days": 1, "min_level": 11, "source": "mine_basalt_nodule" },
+		{ "id": "smoky_quartz", "display_name": "Smoky Quartz", "kind": "crystal", "cell": Vector2i(4, 1), "reward": "crystal_ore", "count": 2, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 21, "source": "mine_smoky_quartz" },
+		{ "id": "glassy_basalt", "display_name": "Glassy Basalt", "kind": "ore", "cell": Vector2i(5, 2), "reward": "stone", "count": 6, "tool": "stone_pickaxe", "respawn_days": 2, "min_level": 36, "source": "mine_glassy_basalt" },
+		{ "id": "vug_crystals", "display_name": "Vug Crystals", "kind": "crystal", "cell": Vector2i(5, 3), "reward": "crystal_ore", "count": 5, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 51, "source": "mine_vug_crystals" },
+		{ "id": "obsidian_cluster", "display_name": "Obsidian Cluster", "kind": "ore", "cell": Vector2i(6, 3), "reward": "stone", "count": 9, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 66, "source": "mine_obsidian_cluster" },
+		{ "id": "fire_quartz", "display_name": "Fire Quartz", "kind": "crystal", "cell": Vector2i(7, 3), "reward": "crystal_ore", "count": 8, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 81, "source": "mine_fire_quartz" },
+		{ "id": "deep_basalt", "display_name": "Deep Basalt", "kind": "ore", "cell": Vector2i(7, 4), "reward": "stone", "count": 12, "tool": "crystal_pickaxe", "respawn_days": 3, "min_level": 91, "source": "mine_deep_basalt" },
+	],
+	"ice_crawl": [
+		{ "id": "frost_crust", "display_name": "Frost Crust", "kind": "ice", "cell": Vector2i(3, 1), "reward": "ice_shard", "count": 2, "tool": "stone_pickaxe", "respawn_days": 1, "min_level": 26, "source": "mine_frost_crust" },
+		{ "id": "blue_ice", "display_name": "Blue Ice", "kind": "ice", "cell": Vector2i(1, 2), "reward": "ice_shard", "count": 3, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 41, "source": "mine_blue_ice" },
+		{ "id": "clear_ice", "display_name": "Clear Ice", "kind": "ice", "cell": Vector2i(1, 3), "reward": "ice_shard", "count": 4, "tool": "crystal_pickaxe", "respawn_days": 2, "min_level": 56, "source": "mine_clear_ice" },
+		{ "id": "frost_prisms", "display_name": "Frost Prisms", "kind": "ice", "cell": Vector2i(1, 4), "reward": "ice_shard", "count": 5, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 71, "source": "mine_frost_prisms" },
+		{ "id": "glacial_lens", "display_name": "Glacial Lens", "kind": "ice", "cell": Vector2i(1, 5), "reward": "ice_shard", "count": 6, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 86, "source": "mine_glacial_lens" },
+		{ "id": "glacial_crystal", "display_name": "Glacial Crystal", "kind": "ice", "cell": Vector2i(2, 5), "reward": "ice_shard", "count": 8, "tool": "ice_pickaxe", "respawn_days": 3, "min_level": 96, "source": "mine_glacial_crystal" },
+	],
+}
+
+
+static func nodes_for(area_id: String) -> Array[Dictionary]:
+	var nodes: Array[Dictionary] = []
+	nodes.assign((NODES.get(area_id, []) as Array).duplicate(true))
+	return nodes
+
+
+static func available(state: WalkAreaState, node: Dictionary, day: int) -> bool:
+	var id: String = node.id
+	return not state.node_taken_days.has(id) or day >= int(state.node_taken_days[id]) + int(node.respawn_days)
+
+
+static func mine(farm: Node, area_id: String, node_id: String, player_id: String) -> String:
+	var state: WalkAreaState = farm.walk_area_state(area_id)
+	if state == null:
+		return "There is no such area."
+	var node := state.area.node_in(node_id)
+	if node.is_empty() or not state.reachable(state.area.spawn_cell).has(node.cell):
+		return "The deposit is inaccessible."
+	var day := floori(GameClock.elapsed_days)
+	if not available(state, node, day):
+		return "This deposit is depleted."
+	if farm.skill_level("hand_mining", player_id) < int(node.min_level):
+		return "Requires Hand Mining %d." % int(node.min_level)
+	var tool: String = node.tool
+	if tool != "" and not has_pickaxe(farm.tools, tool):
+		return "Requires a %s." % FabRules.material_name(tool)
+	state.node_taken_days[node_id] = day
+	farm.walk_areas[area_id] = state.to_dict()
+	var count: int = int(node.count)
+	match node.reward:
+		"stone":
+			farm.stone += count
+			farm.stone_changed.emit()
+		"crystal_ore":
+			farm.crystal_ore += count
+			farm.ore_changed.emit(farm.crystal_ore)
+		_:
+			farm.walk_collectibles[node.reward] = int(farm.walk_collectibles.get(node.reward, 0)) + count
+	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE)
+	farm._award_xp(node.source, player_id)
+	farm.workshop_changed.emit()
+	return ""
+
+
+static func has_pickaxe(tools: Dictionary, required: String) -> bool:
+	var tier: int = PICKAXES.find(required)
+	if tier < 0:
+		return false
+	for index: int in range(tier, PICKAXES.size()):
+		if int(tools.get(PICKAXES[index], 0)) > 0:
+			return true
+	return false

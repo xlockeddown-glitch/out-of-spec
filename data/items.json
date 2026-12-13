@@ -1,4 +1,14 @@
 {
+  "_fabrication_note": "Fabricated decor names are [PLACEHOLDER].",
+  "decor_basalt_bookend": { "display_name": "Basalt Bookend" },
+  "decor_crystal_lantern": { "display_name": "Crystal Lantern" },
+  "decor_silk_wall_hanging": { "display_name": "Silk Wall Hanging" },
+  "decor_frosted_vase": { "display_name": "Frosted Vase" },
+  "decor_braided_floor_mat": { "display_name": "Braided Floor Mat" },
+  "decor_prism_sculpture": { "display_name": "Prism Sculpture" },
+  "decor_ice_mosaic": { "display_name": "Ice Mosaic" },
+  "decor_silk_room_divider": { "display_name": "Silk Room Divider" },
+  "decor_crystal_chandelier": { "display_name": "Crystal Chandelier" },
   "optical_silk_spool": {
     "display_name": "Optical Silk Spool",
     "relay_lag_reduction_pct": 60,

@@ -47,6 +47,8 @@ static func forget_player(player_id: String) -> void:
 ## The thing an action works on in `area`, or {} (used by the host to check where a player stands).
 static func target(area: WalkArea, action: StringName, object_id: String) -> Dictionary:
 	match action:
+		&"walk_mine_node":
+			return area.node_in(object_id)
 		&"loot_walk_cache":
 			return area.cache_in(object_id)
 		&"pull_walk_lever":
@@ -63,7 +65,7 @@ static func target(area: WalkArea, action: StringName, object_id: String) -> Dic
 
 
 ## Which actions work on an object in an area, for the host's "in the area and close" check.
-const AREA_ACTIONS: Array[StringName] = [&"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece"]
+const AREA_ACTIONS: Array[StringName] = [&"walk_mine_node", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece"]
 
 
 # --- Decor ------------------------------------------------------------------------

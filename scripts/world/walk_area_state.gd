@@ -18,6 +18,7 @@ const REFILL_USES: int = 3
 var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
+var node_taken_days: Dictionary = {}
 ## Slice 321: a puzzle step count per piece or door, and who has been here.
 var progress: Dictionary = {}
 var visitors: Array[String] = []
@@ -50,6 +51,8 @@ const MAX_BEAM_STEPS: int = 80
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
+	for node_id: String in saved.get("node_taken_days", {}):
+		node_taken_days[node_id] = int(saved.node_taken_days[node_id])
 	for step: Variant in saved.get("progress", {}):
 		progress[step] = int(saved.progress[step])  # a JSON round trip gives whole floats
 	visitors.assign(saved.get("visitors", []))
@@ -71,6 +74,8 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 func to_dict() -> Dictionary:
 	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate(),
 		"solved": solved.duplicate(), "progress": progress.duplicate(), "visitors": visitors.duplicate() }
+	if not node_taken_days.is_empty():
+		out["node_taken_days"] = node_taken_days.duplicate()
 	if not valve_pos.is_empty():
 		out["valves"] = valve_pos.duplicate()
 	if not counters.is_empty():
@@ -448,6 +453,12 @@ static func saved_problem(raw: Variant) -> String:
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
 			return "'walk_areas' holds a bad entry."
+		var taken: Variant = entry.get("node_taken_days", {})
+		if not taken is Dictionary:
+			return "Mining deposit days must be a dictionary."
+		for node_id: Variant in taken:
+			if not node_id is String or not is_count(taken[node_id]):
+				return "Invalid mining deposit day."
 		var steps: Variant = entry.get("progress", {})
 		if not steps is Dictionary:
 			return "Walk puzzle progress must be a dictionary."

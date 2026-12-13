@@ -14,6 +14,7 @@ const SENDER: String = "The host's farm"
 
 ## Each signal is emitted when one of these variables changed.
 const SHOWN_BY: Dictionary = {
+	&"workshop_changed": ["parts", "tools", "gear_condition", "upgrades_done", "walk_areas", "walk_collectibles", "decor_found"],
 	&"lab_xp_changed": ["lab_xp"],
 	&"quests_changed": ["quest_state", "quest_points", "player_quest_state"],
 	&"xp_certificates_changed": ["xp_certificates", "xp_certificates_spent"],

@@ -1,0 +1,261 @@
+{
+  "_note": "All recipes, names, costs and quantities are [PLACEHOLDER].",
+  "recipes": [
+    {
+      "id": "service_bracket",
+      "display_name": "Service Bracket",
+      "inputs": {
+        "stone": 2
+      },
+      "output_store": "parts",
+      "output_id": "service_bracket",
+      "count": 1,
+      "min_level": 1,
+      "source": "craft_service_bracket"
+    },
+    {
+      "id": "stone_pickaxe",
+      "display_name": "Stone Pickaxe",
+      "inputs": {
+        "stone": 3,
+        "crystal_ore": 1
+      },
+      "output_store": "tools",
+      "output_id": "stone_pickaxe",
+      "count": 1,
+      "min_level": 6,
+      "source": "craft_stone_pickaxe"
+    },
+    {
+      "id": "decor_basalt_bookend",
+      "display_name": "Basalt Bookend",
+      "inputs": {
+        "stone": 3
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_basalt_bookend",
+      "count": 1,
+      "min_level": 11,
+      "source": "craft_decor_basalt_bookend"
+    },
+    {
+      "id": "drive_coupling",
+      "display_name": "Drive Coupling",
+      "inputs": {
+        "stone": 2,
+        "crystal_ore": 2
+      },
+      "output_store": "parts",
+      "output_id": "drive_coupling",
+      "count": 1,
+      "min_level": 16,
+      "source": "craft_drive_coupling"
+    },
+    {
+      "id": "crystal_pickaxe",
+      "display_name": "Crystal Pickaxe",
+      "inputs": {
+        "stone": 3,
+        "crystal_ore": 4
+      },
+      "output_store": "tools",
+      "output_id": "crystal_pickaxe",
+      "count": 1,
+      "min_level": 21,
+      "source": "craft_crystal_pickaxe"
+    },
+    {
+      "id": "decor_crystal_lantern",
+      "display_name": "Crystal Lantern",
+      "inputs": {
+        "stone": 2,
+        "crystal_ore": 3
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_crystal_lantern",
+      "count": 1,
+      "min_level": 26,
+      "source": "craft_decor_crystal_lantern"
+    },
+    {
+      "id": "pressure_fitting",
+      "display_name": "Pressure Fitting",
+      "inputs": {
+        "stone": 1,
+        "crystal_ore": 4
+      },
+      "output_store": "parts",
+      "output_id": "pressure_fitting",
+      "count": 1,
+      "min_level": 31,
+      "source": "craft_pressure_fitting"
+    },
+    {
+      "id": "ice_pickaxe",
+      "display_name": "Ice Pickaxe",
+      "inputs": {
+        "crystal_ore": 4,
+        "walk_collectibles/ice_shard": 2
+      },
+      "output_store": "tools",
+      "output_id": "ice_pickaxe",
+      "count": 1,
+      "min_level": 36,
+      "source": "craft_ice_pickaxe"
+    },
+    {
+      "id": "decor_silk_wall_hanging",
+      "display_name": "Silk Wall Hanging",
+      "inputs": {
+        "optical_silk_spools": 1,
+        "stone": 2
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_silk_wall_hanging",
+      "count": 1,
+      "min_level": 41,
+      "source": "craft_decor_silk_wall_hanging"
+    },
+    {
+      "id": "bearing_set",
+      "display_name": "Bearing Set",
+      "inputs": {
+        "stone": 4,
+        "crystal_ore": 4
+      },
+      "output_store": "parts",
+      "output_id": "bearing_set",
+      "count": 1,
+      "min_level": 46,
+      "source": "craft_bearing_set"
+    },
+    {
+      "id": "decor_frosted_vase",
+      "display_name": "Frosted Vase",
+      "inputs": {
+        "walk_collectibles/ice_shard": 3,
+        "crystal_ore": 3
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_frosted_vase",
+      "count": 1,
+      "min_level": 51,
+      "source": "craft_decor_frosted_vase"
+    },
+    {
+      "id": "servo_housing",
+      "display_name": "Servo Housing",
+      "inputs": {
+        "stone": 4,
+        "crystal_ore": 6
+      },
+      "output_store": "parts",
+      "output_id": "servo_housing",
+      "count": 1,
+      "min_level": 56,
+      "source": "craft_servo_housing"
+    },
+    {
+      "id": "decor_braided_floor_mat",
+      "display_name": "Braided Floor Mat",
+      "inputs": {
+        "optical_silk_spools": 2
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_braided_floor_mat",
+      "count": 1,
+      "min_level": 61,
+      "source": "craft_decor_braided_floor_mat"
+    },
+    {
+      "id": "thermal_manifold",
+      "display_name": "Thermal Manifold",
+      "inputs": {
+        "crystal_ore": 7,
+        "walk_collectibles/ice_shard": 3
+      },
+      "output_store": "parts",
+      "output_id": "thermal_manifold",
+      "count": 1,
+      "min_level": 66,
+      "source": "craft_thermal_manifold"
+    },
+    {
+      "id": "decor_prism_sculpture",
+      "display_name": "Prism Sculpture",
+      "inputs": {
+        "crystal_ore": 10
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_prism_sculpture",
+      "count": 1,
+      "min_level": 71,
+      "source": "craft_decor_prism_sculpture"
+    },
+    {
+      "id": "suspension_link",
+      "display_name": "Suspension Link",
+      "inputs": {
+        "stone": 8,
+        "crystal_ore": 8
+      },
+      "output_store": "parts",
+      "output_id": "suspension_link",
+      "count": 1,
+      "min_level": 76,
+      "source": "craft_suspension_link"
+    },
+    {
+      "id": "decor_ice_mosaic",
+      "display_name": "Ice Mosaic",
+      "inputs": {
+        "walk_collectibles/ice_shard": 8,
+        "stone": 6
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_ice_mosaic",
+      "count": 1,
+      "min_level": 81,
+      "source": "craft_decor_ice_mosaic"
+    },
+    {
+      "id": "sensor_mount",
+      "display_name": "Sensor Mount",
+      "inputs": {
+        "crystal_ore": 10,
+        "optical_silk_spools": 1
+      },
+      "output_store": "parts",
+      "output_id": "sensor_mount",
+      "count": 1,
+      "min_level": 86,
+      "source": "craft_sensor_mount"
+    },
+    {
+      "id": "decor_silk_room_divider",
+      "display_name": "Silk Room Divider",
+      "inputs": {
+        "optical_silk_spools": 3,
+        "stone": 6
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_silk_room_divider",
+      "count": 1,
+      "min_level": 91,
+      "source": "craft_decor_silk_room_divider"
+    },
+    {
+      "id": "decor_crystal_chandelier",
+      "display_name": "Crystal Chandelier",
+      "inputs": {
+        "crystal_ore": 15,
+        "optical_silk_spools": 2
+      },
+      "output_store": "decor_found",
+      "output_id": "decor_crystal_chandelier",
+      "count": 1,
+      "min_level": 96,
+      "source": "craft_decor_crystal_chandelier"
+    }
+  ]
+}

@@ -26,6 +26,8 @@ const DATA_FILES: Dictionary = {
 	&"day_night": "res://data/day_night.json",
 	&"dialogue_dispatches": "res://data/dialogue_dispatches.json",
 	&"items": "res://data/items.json",
+	&"recipes": "res://data/recipes.json",
+	&"upgrades": "res://data/upgrades.json",
 	&"economy": "res://data/economy.json",
 	&"props": "res://data/props.json",
 	&"skills": "res://data/skills.json",
@@ -54,6 +56,11 @@ const RECORD_SECTIONS: Dictionary = {
 	&"sensor_drift_config": {},
 	&"day_night": {},
 	&"items": {},
+	&"recipes": {"recipes": ["display_name", "inputs", "output_store", "output_id", "count", "min_level", "source"]},
+	&"upgrades": {
+		"repairs": ["display_name", "target", "parts", "credits", "min_level", "source"],
+		"upgrades": ["display_name", "target", "parts", "credits", "min_level", "source", "wear_factor"],
+	},
 	&"economy": {},
 	&"props": {},
 	&"skills": {

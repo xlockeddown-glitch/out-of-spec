@@ -38,6 +38,8 @@ var blast: Dictionary = {}
 var pets_allowed: bool = true
 ## [{ "id": String, "cell": Vector2i, "reward": { "credits": int } }]
 var caches: Array[Dictionary] = []
+## Optional hand-mining deposits.
+var nodes: Array[Dictionary] = []
 ## [{ "id": String, "cell": Vector2i, "door": String }]
 var levers: Array[Dictionary] = []
 ## [{ "id": String, "cell": Vector2i }]; a closed door is a wall.
@@ -201,6 +203,10 @@ func target_in(target_id: String) -> Dictionary:
 	return found
 
 
+func node_in(node_id: String) -> Dictionary:
+	return _find(nodes, "id", node_id)
+
+
 func cache_in(cache_id: String) -> Dictionary:
 	for cache: Dictionary in caches:
 		if cache["id"] == cache_id:
@@ -334,6 +340,10 @@ func problem() -> String:
 	for cache: Dictionary in caches:
 		if char_at(cache["cell"]) == WALL:
 			return "A cache of '%s' is in a wall." % id
+	for node: Dictionary in nodes:
+		if char_at(node.cell) != FLOOR or seen_ids.has(node.id):
+			return "A mining deposit of '%s' needs a distinct id and a floor cell." % id
+		seen_ids[node.id] = true
 	for cell: Vector2i in thin_air.keys() + air_refills + blast.get("cells", []):
 		if char_at(cell) != FLOOR:
 			return "A hazard or refill of '%s' needs floor." % id
