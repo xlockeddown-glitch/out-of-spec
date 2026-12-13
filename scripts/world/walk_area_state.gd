@@ -20,12 +20,28 @@ var levers: Array[String] = []
 var looted: Array[String] = []
 ## Slice 323, saved under optional keys: valve positions and the doors a puzzle opened for good.
 var valve_pos: Dictionary = {}
+## Slice 322, saved too: the puzzle pieces done for good (a lowered ladder, a thawed door's id, a
+## beam that hit its receiver), and a counter for the ones turned in steps (a mirror's turn, a
+## winch's cranks) [PLACEHOLDER].
 var solved: Array[String] = []
+var counters: Dictionary = {}
 ## This visit's clocks.
 var air_used_s: float = 0.0
 var cold_used_s: float = 0.0
 ## This visit's refills taken (not saved).
 var refills_used: int = 0
+## This visit only: a carried heater, and the seconds each frozen door has been heated.
+var carrying: bool = false
+var thaw_s: Dictionary = {}
+
+## Seconds a carried heater must stand by a frozen door to thaw it, and how near, m [PLACEHOLDER].
+const THAW_S: float = 3.0
+const THAW_REACH_M: float = 2.4
+## Presses a winch needs [PLACEHOLDER] (the piece may say its own with "turns").
+const WINCH_TURNS: int = 5
+## A mirror's four ways, by turn: up, right, down, left (a lamp's "dir" uses them too).
+const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const MAX_BEAM_STEPS: int = 80
 
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
@@ -39,6 +55,9 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	var saved_valves: Dictionary = saved.get("valves", {})
 	for valve_id: Variant in saved_valves:
 		valve_pos[str(valve_id)] = int(saved_valves[valve_id])
+	var saved_counters: Dictionary = saved.get("counters", {})
+	for key: Variant in saved_counters:
+		counters[str(key)] = int(saved_counters[key])
 
 
 ## The new keys are written only when used, so an old area saves as it always did.
@@ -48,12 +67,20 @@ func to_dict() -> Dictionary:
 		out["solved"] = solved.duplicate()
 	if not valve_pos.is_empty():
 		out["valves"] = valve_pos.duplicate()
+	if not counters.is_empty():
+		out["counters"] = counters.duplicate()
 	return out
 
 
-## "" or why not.
+## "" or why not. The one host command (`pull_walk_lever`) also thaws a frozen door and works a
+## puzzle piece (slice 322), so no new message is needed. A thaw needs `carrying`, which the host
+## sets from its own record of who picked the heater up (GameState.walk_heaters), never the client's.
 func pull_lever(lever_id: String) -> String:
 	if area.lever_in(lever_id).is_empty():
+		if area.door_kind(lever_id) == "frozen":
+			return thaw(lever_id)
+		if not area.piece_in(lever_id).is_empty():
+			return use_piece(lever_id)
 		return "There is no lever '%s' here." % lever_id
 	if lever_id in levers:
 		return "The lever is already down."
@@ -65,15 +92,143 @@ func door_open(door_id: String) -> bool:
 	for lever_id: String in levers:
 		if str(area.lever_in(lever_id).get("door", "")) == door_id:
 			return true
-	return door_id in solved or WalkPuzzles.valves_match(self, door_id)
+	if door_id in solved or WalkPuzzles.valves_match(self, door_id):
+		return true
+	for piece: Dictionary in area.pieces:
+		if str(piece.get("door", "")) == door_id and str(piece["id"]) in solved:
+			return true
+	return false
 
 
-## The cell a walker may stand in: not a wall and not a closed door.
+## The cell a walker may stand in: not a wall, not a closed door, and where falls are on, not a
+## ledge nothing has been lowered or run across (reachability never goes over a drop).
 func passable(cell: Vector2i) -> bool:
 	if area.char_at(cell) == WalkArea.WALL:
 		return false
+	if is_fall(cell):
+		return false
 	var door_id: String = area.door_at(cell)
 	return door_id == "" or door_open(door_id)
+
+
+## True when a solved piece (a lowered ladder, a run-out bridge) covers the ledge `cell`.
+func covered(cell: Vector2i) -> bool:
+	for piece: Dictionary in area.pieces:
+		if str(piece["id"]) in solved and cell in piece.get("covers", []):
+			return true
+	return false
+
+
+# --- Puzzle pieces (slice 322): pure logic, the host applies it. -----------------
+
+## Works the piece `piece_id` once (a mirror turns a quarter, a ladder comes down, a winch is cranked
+## a turn). "" or why not.
+func use_piece(piece_id: String) -> String:
+	var piece: Dictionary = area.piece_in(piece_id)
+	if piece.is_empty():
+		return "There is nothing like that here."
+	match str(piece["kind"]):
+		"heater":
+			carrying = true
+			return ""
+		"mirror":
+			counters[piece_id] = (mirror_turn(piece_id) + 1) % DIRS.size()
+			update_beam()
+			return ""
+		"ladder":
+			if piece_id in solved:
+				return "The ladder is already down."
+			solved.append(piece_id)
+			return ""
+		"winch":
+			if piece_id in solved:
+				return "The bridge is already out."
+			counters[piece_id] = int(counters.get(piece_id, 0)) + 1
+			if int(counters[piece_id]) >= int(piece.get("turns", WINCH_TURNS)):
+				solved.append(piece_id)
+			return ""
+	return "Nothing happens."
+
+
+func winch_turns_left(piece_id: String) -> int:
+	var piece: Dictionary = area.piece_in(piece_id)
+	return 0 if piece_id in solved else int(piece.get("turns", WINCH_TURNS)) - int(counters.get(piece_id, 0))
+
+
+## A mirror's way now (an index into DIRS): the saved turn, else the piece's own "start".
+func mirror_turn(piece_id: String) -> int:
+	return posmod(int(counters.get(piece_id, int(area.piece_in(piece_id).get("start", 0)))), DIRS.size())
+
+
+## Heats the frozen door `door_id` for `delta` s with a carried heater. True once it has been warmed
+## for THAW_S s (the scene then asks the host to thaw it); without a heater the warmth is lost.
+func heat_door(door_id: String, delta: float) -> bool:
+	if area.door_kind(door_id) != "frozen" or door_id in solved:
+		return false
+	if not carrying:
+		thaw_s.erase(door_id)
+		return false
+	thaw_s[door_id] = float(thaw_s.get(door_id, 0.0)) + delta
+	return float(thaw_s[door_id]) >= THAW_S
+
+
+## Thaws a frozen door for good. "" or why not.
+func thaw(door_id: String) -> String:
+	if area.door_kind(door_id) != "frozen":
+		return "That door is not frozen."
+	if door_id in solved:
+		return "It is already thawed."
+	if not carrying:
+		return "You need a heater to melt this."
+	solved.append(door_id)
+	return ""
+
+
+## Where the lamps' beams go: { "cells": every cell lit, "hits": the receivers they reach }. A beam
+## runs on from its lamp until a wall or a closed door; a mirror sends it its own way; a receiver
+## ends it.
+func trace_beam() -> Dictionary:
+	var lit: Array[Vector2i] = []
+	var hits: Array[String] = []
+	for lamp: Dictionary in area.pieces:
+		if str(lamp["kind"]) != "lamp":
+			continue
+		var at: Vector2i = lamp["cell"]
+		var way: Vector2i = DIRS[int(lamp.get("dir", 1))]
+		for step: int in MAX_BEAM_STEPS:
+			at += way
+			if area.char_at(at) == WalkArea.WALL or (area.door_at(at) != "" and not door_open(area.door_at(at))):
+				break
+			lit.append(at)
+			var piece: Dictionary = _piece_at(at)
+			if piece.is_empty():
+				continue
+			if str(piece["kind"]) == "mirror":
+				way = DIRS[mirror_turn(str(piece["id"]))]
+			elif str(piece["kind"]) == "receiver":
+				if not str(piece["id"]) in hits:
+					hits.append(str(piece["id"]))
+				break
+			elif str(piece["kind"]) == "lamp":
+				break
+	return { "cells": lit, "hits": hits }
+
+
+## Marks every receiver the beam reaches as solved (for good). The ids newly solved.
+func update_beam() -> Array[String]:
+	var fresh: Array[String] = []
+	for hit: String in trace_beam()["hits"]:
+		if not hit in solved:
+			solved.append(hit)
+			fresh.append(hit)
+	return fresh
+
+
+func _piece_at(cell: Vector2i) -> Dictionary:
+	for piece: Dictionary in area.pieces:
+		if piece["cell"] == cell and str(piece["kind"]) in ["mirror", "receiver", "lamp"]:
+			return piece
+	return {}
 
 
 ## The reward of a cache, once: {} for one already looted or unknown.
@@ -168,13 +323,22 @@ func refills_left() -> int:
 
 ## True when stepping to `cell` is a fall (a ledge, in an area with falls).
 func is_fall(cell: Vector2i) -> bool:
-	return area.has_hazard("falls") and area.char_at(cell) == WalkArea.LEDGE
+	return area.has_hazard("falls") and area.char_at(cell) == WalkArea.LEDGE and not covered(cell)
 
 
 ## Resting at the hatch refills the clocks.
 func rest() -> void:
 	air_used_s = 0.0
 	cold_used_s = 0.0
+
+
+## The visit-only parts, handed to a fresh read of the saved state.
+func copy_visit_to(other: WalkAreaState) -> void:
+	other.air_used_s = air_used_s
+	other.cold_used_s = cold_used_s
+	other.refills_used = refills_used
+	other.carrying = carrying
+	other.thaw_s = thaw_s.duplicate()
 
 
 ## Why `raw` is not a saved walk_areas dictionary, or "".
@@ -206,4 +370,11 @@ static func saved_problem(raw: Variant) -> String:
 			var position: Variant = (valve_map as Dictionary)[valve_id]
 			if not valve_id is String or not (position is int or (position is float and position == floorf(position))):
 				return "'walk_areas' valves holds a bad position."
+		var counts: Variant = (entry as Dictionary).get("counters", {})
+		if not counts is Dictionary:
+			return "'walk_areas' counters is not a dictionary."
+		for count_key: Variant in (counts as Dictionary):
+			var count: Variant = (counts as Dictionary)[count_key]
+			if not count_key is String or not (count is int or count is float):
+				return "'walk_areas' counters holds a bad entry."
 	return ""

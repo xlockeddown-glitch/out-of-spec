@@ -11,6 +11,8 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
+## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
+const SLICK_ACCEL: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
 const WALL_COLOR := Color(0.36, 0.28, 0.24)
 const DOOR_COLOR := Color(0.55, 0.40, 0.16)
@@ -36,6 +38,8 @@ var cache_nodes: Dictionary = {}
 var door_bodies: Dictionary = {}
 var valve_labels: Dictionary = {}
 var hatch_click: Clickable
+## Slice 322: the puzzle pieces' scene side.
+var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
 ## Where scene swaps go; only tests set it.
@@ -100,6 +104,7 @@ func _process(delta: float) -> void:
 		_refresh_s = 0.0
 		refresh()
 	tick_hazards(delta)
+	pieces.tick(delta)
 	track_cell()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
@@ -142,6 +147,8 @@ func readout_text() -> String:
 		parts.append("DARK")
 	if area.has_hazard("falls"):
 		parts.append("LEDGES")
+	if state.carrying:
+		parts.append("CARRYING HEATER")
 	var level: int = area.level_of(area.world_to_cell(walker.global_position))
 	if level >= 0:
 		parts.append(str(area.levels[level]["name"]))
@@ -164,13 +171,14 @@ func refresh() -> void:
 		var click: Clickable = cache_clicks[cache_id]
 		click.enabled = not gone
 		click.collision_layer = 0 if gone else 8
+	if pieces != null:
+		pieces.refresh()
 	_refresh_valves()
 
 
 ## The hazard clocks are this visit's; the lever and loot are the farm's.
 func _merged(fresh: WalkAreaState) -> WalkAreaState:
-	fresh.air_used_s = state.air_used_s
-	fresh.cold_used_s = state.cold_used_s
+	state.copy_visit_to(fresh)
 	fresh.refills_used = state.refills_used
 	return fresh
 
@@ -190,10 +198,15 @@ func use_nearest() -> void:
 			if d <= best_d:
 				best_d = d
 				best = _on_cache.bind(str(cache["id"]))
-	for piece: Array in _puzzle_pieces():
-		var d: float = _dist(piece[0])
+	for piece: Dictionary in pieces.usable():
+		var d: float = _dist(area.cell_to_world(piece["cell"]))
 		if d <= best_d:
 			best_d = d
+			best = pieces.use.bind(str(piece["id"]))
+	for piece: Array in _puzzle_pieces():
+		var d2: float = _dist(piece[0])
+		if d2 <= best_d:
+			best_d = d2
 			best = piece[1]
 	var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 	if hatch_d <= best_d:
@@ -467,11 +480,11 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.03, 0.04)
+	env.background_color = area.look.get("bg", Color(0.03, 0.03, 0.04))
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.50, 0.46)
+	env.ambient_light_color = area.look.get("ambient", Color(0.55, 0.50, 0.46))
 	# The dark hazard takes the ambient light away [PLACEHOLDER].
-	env.ambient_light_energy = 0.35 if area.has_hazard("dark") else 0.8
+	env.ambient_light_energy = 0.35 if area.has_hazard("dark") else float(area.look.get("ambient_energy", 0.8))
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Sky"
 	world_env.environment = env
@@ -485,11 +498,12 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
-	var floor_mat: Material = TunnelLook.flat_mat(FLOOR_COLOR)
+	var floor_mat: Material = TunnelLook.flat_mat(area.look.get("floor", FLOOR_COLOR))
 	var level_mats: Array[Material] = []
 	for level: Dictionary in area.levels:
 		level_mats.append(TunnelLook.flat_mat(level["tint"]))
-	var wall_mat: Material = TunnelLook.flat_mat(WALL_COLOR)
+	var wall_mat: Material = TunnelLook.flat_mat(area.look.get("wall", WALL_COLOR))
+	var chasm_mat: Material = TunnelLook.flat_mat(Color(0.05, 0.03, 0.03))
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -499,7 +513,7 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 			else:
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat))
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), chasm_mat if area.char_at(cell) == WalkArea.LEDGE else (level_mats[area.level_of(cell)] if area.level_of(cell) >= 0 else floor_mat)))
 
 
 func _touches_floor(cell: Vector2i) -> bool:
@@ -526,7 +540,9 @@ func _build_props() -> void:
 	for door: Dictionary in area.doors:
 		var at: Vector3 = area.cell_to_world(door["cell"])
 		var body: StaticBody3D = _box_body("Door_" + str(door["id"]), Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0))
-		body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(DOOR_COLOR)))
+		body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(Color(0.7, 0.88, 1.0) if str(door.get("kind", "")) == "frozen" else DOOR_COLOR)))
+		if str(door.get("kind", "")) == "frozen":
+			body.add_child(TunnelLook.label("FROZEN", Vector3(0.0, 1.4, 0.0), Color(0.7, 0.88, 1.0)))
 		_root.add_child(body)
 		door_bodies[str(door["id"])] = body
 	for lever: Dictionary in area.levers:
@@ -543,6 +559,8 @@ func _build_props() -> void:
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])))
+	pieces = WalkAreaPieces.new(self)
+	pieces.build(_root)
 	_build_puzzle_props()
 	var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 	_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
@@ -577,6 +595,7 @@ func _build_walker() -> void:
 	walker.moon = MoonGravity.MARS
 	walker.edge_m = 1000.0
 	walker.stamina = stamina
+	walker.slick_accel = SLICK_ACCEL if area.slippery else 0.0
 	walker.camera = camera
 	add_child(walker)
 	walker.position = area.cell_to_world(area.spawn_cell)
