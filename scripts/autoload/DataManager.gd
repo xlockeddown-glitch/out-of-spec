@@ -37,6 +37,7 @@ const DATA_FILES: Dictionary = {
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
+	&"fish": "res://data/fish.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -90,6 +91,11 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"farm_stops": {
 		"": ["name", "position"],
+	},
+	&"fish": {
+		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
+		"spots": ["name", "min_level", "xp_source"],
+		"rarity": ["weight"],
 	},
 }
 

@@ -5,6 +5,8 @@ extends Node
 
 ## Phone-log lines replayed into the HUD when the farm loads.
 const LOG_REPLAY_LINES: int = 6
+## Slice 326: how far from a frozen pool's edge the player can fish [PLACEHOLDER].
+const FROST_FISH_REACH_M: float = 2.5
 ## A dig key press counts as this screen's own for this long, ms.
 const OWN_DIG_MS: int = 3000
 ## With the rover in the other scene, these only say where it is.
@@ -446,9 +448,9 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0:
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return {}
+		return _frost_pool_target()
 	if GameState.rover_is_away(_rover.rover_id):
-		return {}
+		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
 	var pad: ParkingPad = null
 	if _notice_pad.rover_inside:
@@ -474,8 +476,25 @@ func verb_target() -> Dictionary:
 	elif _bram_bay.rover_inside:
 		pad = _bram_bay if not GameState.has_wide_treads else null
 	if pad == null:
-		return {}
+		return _frost_pool_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
+
+
+## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
+func _frost_pool_target() -> Dictionary:
+	if CoopWalkers.is_riding(GameState.local_player_id):
+		return {}
+	var frost_pool: Dictionary = _frost_pool_in_reach()
+	if frost_pool.is_empty():
+		return {}
+	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
+
+
+## True when the key would fish the frost pool: it is the verb verb_target settles on
+## (so riders, and the rover and pad verbs, win over it).
+func _frost_pool_chosen() -> bool:
+	var frost_pool: Dictionary = _frost_pool_in_reach()
+	return not frost_pool.is_empty() and verb_target().get("verb", null) == frost_pool["verb"]
 
 
 ## True when the tunnel mouth would take the rover: open, and no one else drives.
@@ -1257,6 +1276,26 @@ func _animal_in_reach() -> Dictionary:
 	return _animals.interact_target(at)
 
 
+## Slice 326: the Frost Flats frozen pool the local player stands beside, as a verb target, or {}.
+func _frost_pool_in_reach() -> Dictionary:
+	var at: Variant = GameState.standing_at(GameState.local_player_id)
+	if not at is Vector3:
+		return {}
+	var pool: Dictionary = FrostDressing.pool_near(Vector2((at as Vector3).x, (at as Vector3).z), FROST_FISH_REACH_M)
+	if pool.is_empty():
+		return {}
+	var shape: Vector4 = pool["shape"]
+	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish"}
+
+
+func _fish_frost_pool() -> void:
+	var why: String = Fishing.gate_reason("frost_hole", GameState.skill_level("fishing"))
+	if why != "":
+		_hud.push_log(why)
+		return
+	FishingUI.open_fishing(_hud.get_parent(), "frost_hole")
+
+
 func _weigh_animal_in_reach() -> Dictionary:
 	if _animals == null:
 		return {}
@@ -1356,6 +1395,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_interact_animal(_animal_in_reach())
+	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_fish_frost_pool()
 	elif event.is_action_pressed(&"survey") and not _weigh_animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_weigh_animal(_weigh_animal_in_reach())
