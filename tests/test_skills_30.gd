@@ -461,8 +461,8 @@ func test_shuttle_npc_and_building_hooks_give_xp() -> String:
 
 func test_ways_to_train_come_from_the_data() -> String:
 	var problems: Array[String] = []
-	if GameState.skill_ways_text("cooking") != "Ways to train: coming soon":
-		problems.append("A skill with no source: %s" % GameState.skill_ways_text("cooking"))
+	if GameState.skill_ways_text("metrology_theory") != "Ways to train: coming soon":
+		problems.append("A skill with no source: %s" % GameState.skill_ways_text("metrology_theory"))
 	if GameState.skill_ways_text("driving") != "Ways to train: drive the rovers":
 		problems.append("Driving: %s" % GameState.skill_ways_text("driving"))
 	if not GameState.skill_ways_text("relationships").contains("give gifts"):

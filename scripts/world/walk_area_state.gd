@@ -40,6 +40,8 @@ var counters: Dictionary = {}
 ## This visit's clocks.
 var clock_s: float = 0.0
 var air_used_s: float = 0.0
+## Slice 330: a meal's suit_air buff, below 1 (MealBuffs.factor): the scene sets it each tick.
+var air_use_mult: float = 1.0
 var cold_used_s: float = 0.0
 ## This visit's refills taken (not saved).
 var refills_used: int = 0
@@ -493,7 +495,7 @@ func refill_air() -> void:
 
 func tick_air(delta: float) -> void:
 	if area.has_hazard("air"):
-		air_used_s += delta
+		air_used_s += delta * air_use_mult
 
 
 func tick_cold(delta: float) -> void:
