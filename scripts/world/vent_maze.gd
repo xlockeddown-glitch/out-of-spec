@@ -14,6 +14,9 @@ const FAN_AT: Array[float] = [0.30, 0.82]
 const FAN_TOLERANCE: float = 0.08
 const PATCH_AT: Array[float] = [0.15, 0.52, 0.90]
 const RADIUS: int = 3
+## Shortest solution the air tanks can sit on [PLACEHOLDER]. The first tank's index is
+## round(length * 0.15) - RADIUS - 1, which stays past the spawn only from this length up.
+const MIN_PATH: int = 30
 const AIR_S: float = 40.0
 const MAP_AT: float = 0.35
 const CACHE_AT: Array[float] = [0.2, 0.45, 0.65, 0.85]
@@ -38,11 +41,16 @@ static func near_hub_hatch(at: Vector3) -> bool:
 
 static func for_seed(seed_value: int) -> WalkArea:
 	if not _areas.has(seed_value):
-		_areas[seed_value] = build(seed_value)
+		var area: WalkArea = build(seed_value)
+		var fault: String = area.problem()
+		if fault != "":
+			push_error("VentMaze seed %d: %s" % [seed_value, fault])
+		_areas[seed_value] = area
 	return _areas[seed_value]
 
 
-## Continue the same private RNG stream if a braid leaves too few branches or bypasses a gate.
+## Continue the same private RNG stream if a braid leaves too few branches, bypasses a gate,
+## or the visit checks (problem, a safe entrance, a tank before each patch) fail.
 static func build(seed_value: int) -> WalkArea:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -57,9 +65,22 @@ static func build(seed_value: int) -> WalkArea:
 	area.hazards.dark = true
 	area.pets_allowed = false
 	area.air_limit_s = AIR_S
-	while not _layout(area, rng):
-		area.doors.clear()
+	var ready := false
+	while not ready:
+		_clear_layout(area)
+		ready = _layout(area, rng) and area.problem() == "" and _safe_entrance(area) and _tanks_before_patches(area)
 	return area
+
+
+static func _clear_layout(area: WalkArea) -> void:
+	area.doors.clear()
+	area.levers.clear()
+	area.caches.clear()
+	area.pieces.clear()
+	area.rows.clear()
+	area.thin_air.clear()
+	area.refills.clear()
+	area.blast = {}
 
 
 ## Carve depth first, forcing the first step east through spawn. Prefer short loops
@@ -92,7 +113,8 @@ static func _carve(rng: RandomNumberGenerator) -> Dictionary:
 					walls.append(at + step)
 					cost[at + step] = absi(cells[at] - cells[other]) + rng.randf()
 	walls.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return cost[a] < cost[b])
-	for i: int in roundi(((WIDTH >> 1) - 1) * ((HEIGHT >> 1) - 1) * BRAID):
+	var count: int = roundi(((WIDTH >> 1) - 1) * ((HEIGHT >> 1) - 1) * BRAID)
+	for i: int in mini(count, walls.size()):
 		cells[walls[i]] = 0
 	return cells
 
@@ -132,7 +154,7 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 	for cell: Vector2i in distances:
 		if cell != HATCH and cell != far and _degree(cells, cell) == 1:
 			ends.append(cell)
-	if _degree(cells, far) != 1 or ends.size() < CACHE_AT.size() + 1:
+	if _degree(cells, far) != 1 or ends.size() < CACHE_AT.size() + 1 or length < MIN_PATH:
 		return false
 	var path: Array[Vector2i] = [far]
 	while path[0] != SPAWN:
@@ -143,8 +165,16 @@ static func _layout(area: WalkArea, rng: RandomNumberGenerator) -> bool:
 				break
 	var tanks: Array[Vector2i] = []
 	for fraction: float in PATCH_AT:
-		tanks.append(path[roundi(length * fraction) - RADIUS - 1])
-	tanks.append(path[length - 1])
+		var index: int = roundi(length * fraction) - RADIUS - 1
+		assert(index >= 1)
+		if index < 1:
+			return false
+		tanks.append(path[index])
+	var last: int = length - 1
+	assert(last >= 1)
+	if last < 1:
+		return false
+	tanks.append(path[last])
 	var sides: Array[Dictionary] = []
 	for fraction: float in FAN_AT:
 		var target: int = roundi(length * fraction)
@@ -205,6 +235,59 @@ static func _take_end(ends: Array[Vector2i], distances: Dictionary, target: floa
 			best = cell
 	ends.erase(best)
 	return best
+
+
+static func _safe_entrance(area: WalkArea) -> bool:
+	return not area.thin_air.has(area.spawn_cell) and not area.thin_air.has(area.hatch_cell)
+
+
+## The cell just before each thin-air run on the opened solution is a tank.
+static func _tanks_before_patches(area: WalkArea) -> bool:
+	if area.caches.is_empty():
+		return false
+	var state := WalkAreaState.new(area)
+	var reach: Dictionary = state.reachable(area.spawn_cell)
+	var before: int = -1
+	while before != state.levers.size():
+		before = state.levers.size()
+		for lever: Dictionary in area.levers:
+			if reach.has(lever.cell) and str(lever.id) not in state.levers:
+				state.pull_lever(str(lever.id))
+		reach = state.reachable(area.spawn_cell)
+	var far: Vector2i = area.cache_in("c4").cell
+	var distances: Dictionary = { area.spawn_cell: 0 }
+	var queue: Array[Vector2i] = [area.spawn_cell]
+	var i: int = 0
+	while i < queue.size():
+		var at: Vector2i = queue[i]
+		i += 1
+		for step: Vector2i in STEPS:
+			var next: Vector2i = at + step
+			if state.passable(next) and not distances.has(next):
+				distances[next] = distances[at] + 1
+				queue.append(next)
+	if not distances.has(far):
+		return false
+	var path: Array[Vector2i] = [far]
+	while path[0] != area.spawn_cell:
+		var stepped := false
+		for step: Vector2i in STEPS:
+			var prev: Vector2i = path[0] + step
+			if distances.get(prev, -1) == distances[path[0]] - 1:
+				path.push_front(prev)
+				stepped = true
+				break
+		if not stepped:
+			return false
+	var in_patch := false
+	for j: int in path.size():
+		if area.thin_air.has(path[j]):
+			if not in_patch and (j == 0 or path[j - 1] not in area.refills):
+				return false
+			in_patch = true
+		else:
+			in_patch = false
+	return true
 
 
 static func _corridor(area: WalkArea, path: Array[Vector2i], tanks: Array[Vector2i]) -> Array[Vector2i]:

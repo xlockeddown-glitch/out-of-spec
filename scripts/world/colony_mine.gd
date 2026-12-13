@@ -9,8 +9,9 @@ extends "res://scripts/basalt_tunnels.gd"
 const DECOR_TIMBER_AT := Vector3(-1.5, 0.0, 24.8)
 const DECOR_STENCIL_AT := Vector3(2.4, 0.0, 23.4)
 const CRATE: String = "crate"
-## The hatch down into the on-foot crawlspace (slice 320).
+## The hatch down into the vent maze (slice 325).
 const VENT: String = "vent_hatch"
+## The hatch down into the on-foot crawlspace (slice 320).
 const CRAWL: String = "crawl_hatch"
 const FAN_CRATE: String = "fan_crate"
 const SIGN: String = "sign"
@@ -324,19 +325,38 @@ func _process(_delta: float) -> void:
 		_ambience.set_bad_air(_below and _rover.away_text() == "" and MineDepth.in_pocket(ZoneDepth.local_layout, _rover.global_position))
 
 
+## The way down, the lift, the vent hatch or the crawl hatch nearest to `at`, or "".
+## Where two reaches overlap the closer one wins, so the vent hatch is not hidden by the
+## lift check or by being tested before the crawl hatch. A tie keeps the earlier kind.
+static func nearest_hub_hatch(at: Vector3) -> String:
+	var best: String = ""
+	var best_d: float = ZoneDepth.REACH_M
+	var places: Array[Vector3] = [
+		MineDepth.hatch_position(),
+		ZoneDepth.lift_position(0),
+		VentMaze.hub_position(),
+		MineCrawl.hub_position(),
+	]
+	var kinds: Array[String] = [HATCH, LIFT, VENT, CRAWL]
+	for i: int in places.size():
+		var there: Vector3 = places[i]
+		var d: float = Vector2(there.x - at.x, there.z - at.z).length()
+		if d <= ZoneDepth.REACH_M and (best == "" or d < best_d):
+			best = kinds[i]
+			best_d = d
+	return best
+
+
 ## The way down, the crate or the sign at the hub; below, the nearest find, else the
 ## nearest rockfall still standing: or {}.
 func _mine_near() -> Dictionary:
 	var at: Vector3 = _rover.global_position
 	if not _below:
-		if MineDepth.near_hatch(at):
-			return { "kind": HATCH, "id": "" }
-		if ZoneDepth.near_lift(at, 0):
-			return _station_near()
-		if VentMaze.near_hub_hatch(at):
-			return { "kind": VENT, "id": "" }
-		if MineCrawl.near_hub_hatch(at):
-			return { "kind": CRAWL, "id": "" }
+		var kind: String = nearest_hub_hatch(at)
+		if kind == LIFT:
+			return { "kind": LIFT, "id": "repaired" if GameState.is_lift_repaired(_zone_id(), _lift_depth()) else "broken" }
+		if kind != "":
+			return { "kind": kind, "id": "" }
 		var crate_kind: String = MineDepth.crate_kind_near(at)
 		if crate_kind == "fan":
 			return { "kind": FAN_CRATE, "id": "" }
@@ -469,7 +489,8 @@ func _use_hub(target: Dictionary) -> void:
 			super._use_hub(target)
 
 
-## "" or why the crawlspace hatch is shut: the rover must be parked at the hatch (stopped).
+## "" or why an on-foot hatch is shut. The vent maze and the crawlspace share this:
+## the rover must be parked (stopped). Nothing here is crawl-only.
 func _crawl_problem() -> String:
 	if not _rover.is_stopped():
 		return "Park the rover first."

@@ -1,6 +1,10 @@
 extends RefCounted
 ## Slice 325. Check the generated floor graph independently of the carver.
 
+## Godot's String.hash of seed 7's rows and prop cells (doors, levers, caches, pieces, tanks, blast).
+const FINGERPRINT_SEED: int = 7
+const FINGERPRINT: int = 751008440
+
 func test_seeded_ducts() -> String:
 	for seed_value: int in range(1, 201) + [4294967297, 888888888888888888, 9223372036854775807]:
 		var area: WalkArea = VentMaze.build(seed_value)
@@ -167,16 +171,45 @@ func test_the_hub_vent_hatch_is_free_and_apart() -> String:
 		return "The vent hatch needs its own floor cell."
 	if cell == MineDepth.HATCH_CELL:
 		return "The vent hatch sits on the mine hatch."
-	if VentMaze.hub_position().distance_to(MineCrawl.hub_position()) <= ZoneDepth.REACH_M:
-		return "The two hatches must not share a reach."
-	if not VentMaze.near_hub_hatch(VentMaze.hub_position()) or VentMaze.near_hub_hatch(MineCrawl.hub_position()):
+	var vent: Vector3 = VentMaze.hub_position()
+	var crawl: Vector3 = MineCrawl.hub_position()
+	var lift: Vector3 = ZoneDepth.lift_position(0)
+	var mine: Vector3 = MineDepth.hatch_position()
+	var apart: float = 2.0 * ZoneDepth.REACH_M
+	if vent.distance_to(lift) <= apart or ZoneDepth.near_lift(vent, 0):
+		return "The lift reach covers the vent hatch."
+	if vent.distance_to(mine) <= apart or MineDepth.near_hatch(vent):
+		return "The mine hatch reach covers the vent hatch."
+	if not VentMaze.near_hub_hatch(vent) or VentMaze.near_hub_hatch(crawl):
 		return "near_hub_hatch must match its own hatch."
+	if ColonyMine.nearest_hub_hatch(vent) != ColonyMine.VENT:
+		return "Standing on the vent hatch must offer the vent."
+	if ColonyMine.nearest_hub_hatch(crawl) != ColonyMine.CRAWL:
+		return "Standing on the crawl hatch must offer the crawlspace."
+	if ColonyMine.nearest_hub_hatch(lift) != ColonyMine.LIFT:
+		return "Standing on the lift must offer the lift."
+	if ColonyMine.nearest_hub_hatch(mine) != ColonyMine.HATCH:
+		return "Standing on the mine hatch must offer the way down."
+	if vent.distance_to(crawl) <= apart:
+		var by_crawl: Vector3 = crawl.lerp(vent, 0.35)
+		var by_vent: Vector3 = crawl.lerp(vent, 0.65)
+		if by_crawl.distance_to(crawl) > ZoneDepth.REACH_M or by_crawl.distance_to(vent) > ZoneDepth.REACH_M:
+			return "The crawl-side sample is outside a shared reach."
+		if by_vent.distance_to(crawl) > ZoneDepth.REACH_M or by_vent.distance_to(vent) > ZoneDepth.REACH_M:
+			return "The vent-side sample is outside a shared reach."
+		if ColonyMine.nearest_hub_hatch(by_crawl) != ColonyMine.CRAWL:
+			return "The nearer crawl hatch must win where the reaches overlap."
+		if ColonyMine.nearest_hub_hatch(by_vent) != ColonyMine.VENT:
+			return "The nearer vent hatch must win where the reaches overlap."
 	return ""
 
 
 func test_the_scene_builds_leaves_on_air_out_and_maps() -> String:
 	var held_seed: int = GameState.world_seed
 	var held_areas: Dictionary = GameState.walk_areas
+	var held_area_id: String = WalkAreaScene.area_id
+	var held_arrive: Transform3D = ZoneDepth.arrive_at
+	var held_pending: bool = ZoneDepth.arrive_pending
 	GameState.world_seed = 5
 	GameState.walk_areas = {}
 	WalkAreaScene.begin(VentMaze.ID, Transform3D.IDENTITY)
@@ -194,18 +227,42 @@ func test_the_scene_builds_leaves_on_air_out_and_maps() -> String:
 			problem = "Spawn is outside a patch and unmapped."
 	if problem == "":
 		scene.walker.position = scene.area.cell_to_world(scene.area.blast.cells[0])
+		scene.state.clock_s = 6.0
+		if scene.state.blast_phase() != "warn":
+			problem = "Clock 6 should be the warn phase, was %s." % scene.state.blast_phase()
+		else:
+			scene.tick_hazards(0.0)
+			if scene.area.world_to_cell(scene.walker.global_position) != scene.area.blast.cells[0]:
+				problem = "A warning must not blow the walker back."
+	if problem == "":
+		scene.walker.position = scene.area.cell_to_world(scene.area.blast.cells[0])
 		scene.state.clock_s = 8.0
 		scene.tick_hazards(0.0)
 		if scene.area.world_to_cell(scene.walker.global_position) != scene.area.blast.reset:
 			problem = "A blast must send the walker back to the reset cell."
 	if problem == "":
-		scene.walker.position = scene.area.cell_to_world(scene.area.thin_air.keys()[0])
+		scene.state.clock_s = 4.25
+		scene.state.air_used_s = 3.5
+		scene.refresh()
+		if not is_equal_approx(scene.state.clock_s, 4.25) or not is_equal_approx(scene.state.air_used_s, 3.5):
+			problem = "refresh() must keep the visit clock and the air used."
+	if problem == "":
+		var patch: Vector2i = scene.area.thin_air.keys()[0]
+		scene.walker.position = scene.area.cell_to_world(patch)
 		if not scene.readout_text().contains("THIN AIR"):
 			problem = "The readout must say THIN AIR inside a patch."
-		scene.state.air_used_s = scene.area.air_limit_s
+	if problem == "":
+		scene.walker.position = scene.area.cell_to_world(scene.area.spawn_cell)
+		scene.state.air_used_s = scene.area.air_limit_s - 0.05
+		scene.tick_hazards(0.1)
+		if not exits.is_empty() or scene.state.air_out():
+			problem = "Air just under the limit must not run out at spawn."
+	if problem == "":
+		scene.walker.position = scene.area.cell_to_world(scene.area.thin_air.keys()[0])
+		scene.state.air_used_s = scene.area.air_limit_s - 0.05
 		scene.tick_hazards(0.1)
 		if exits != [SceneSwitcher.MINE_SCENE]:
-			problem = "Running out of air must leave to the mine: %s" % [exits]
+			problem = "Running out of air in a patch must leave to the mine: %s" % [exits]
 	if problem == "":
 		var terminal: Dictionary = {}
 		for piece: Dictionary in scene.area.pieces:
@@ -218,4 +275,84 @@ func test_the_scene_builds_leaves_on_air_out_and_maps() -> String:
 	scene.free()
 	GameState.world_seed = held_seed
 	GameState.walk_areas = held_areas
+	WalkAreaScene.area_id = held_area_id
+	ZoneDepth.arrive_at = held_arrive
+	ZoneDepth.arrive_pending = held_pending
 	return problem
+
+
+func test_one_seed_keeps_its_fingerprint() -> String:
+	var got: int = _fingerprint(VentMaze.build(FINGERPRINT_SEED))
+	if got != FINGERPRINT:
+		return "Seed %d fingerprint is %d." % [FINGERPRINT_SEED, got]
+	return ""
+
+
+func _fingerprint(area: WalkArea) -> int:
+	var text: String = "|".join(area.rows)
+	for cell: Vector2i in _prop_cells(area):
+		text += "|%d,%d" % [cell.x, cell.y]
+	return text.hash()
+
+
+func _prop_cells(area: WalkArea) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for door: Dictionary in area.doors:
+		cells.append(door.cell)
+	for lever: Dictionary in area.levers:
+		cells.append(lever.cell)
+	for cache: Dictionary in area.caches:
+		cells.append(cache.cell)
+	for piece: Dictionary in area.pieces:
+		cells.append(piece.cell)
+	for cell: Vector2i in area.refills:
+		cells.append(cell)
+	for cell: Vector2i in area.blast.get("cells", []):
+		cells.append(cell)
+	cells.append(area.blast.reset)
+	return cells
+
+
+func test_a_rover_at_a_hatch_may_enter_only_that_area() -> String:
+	var player := "vent_maze_guest"
+	var had_place: bool = GameState.player_places.has(player)
+	var held_place: Variant = GameState.player_places.get(player)
+	var had_out: bool = CoopWalkers.out.has(player)
+	var held_out: Variant = CoopWalkers.out.get(player)
+	var had_pose: bool = CoopRovers._poses.has(GameState.TUNNEL_ROVER)
+	var held_pose: Variant = CoopRovers._poses.get(GameState.TUNNEL_ROVER)
+	CoopWalkers.out.erase(player)
+	GameState.player_places[player] = ["colony_mine", 0]
+	var vent: WalkArea = WalkArea.get_area(VentMaze.ID)
+	var crawl: WalkArea = WalkArea.get_area(MineCrawl.ID)
+	var vent_at: Vector3 = vent.cell_to_world(vent.spawn_cell)
+	var crawl_at: Vector3 = crawl.cell_to_world(crawl.spawn_cell)
+	var problem: String = ""
+	_park_tunnel(VentMaze.hub_position())
+	if not CoopWalkers._may_enter_area(player, vent, vent_at):
+		problem = "A rover parked at the vent hatch must be let into the vent maze."
+	elif CoopWalkers._may_enter_area(player, crawl, crawl_at):
+		problem = "A rover parked at the vent hatch must not enter the crawlspace."
+	if problem == "":
+		_park_tunnel(MineCrawl.hub_position())
+		if not CoopWalkers._may_enter_area(player, crawl, crawl_at):
+			problem = "A rover parked at the crawl hatch must be let into the crawlspace."
+		elif CoopWalkers._may_enter_area(player, vent, vent_at):
+			problem = "A rover parked at the crawl hatch must not enter the vent maze."
+	if had_place:
+		GameState.player_places[player] = held_place
+	else:
+		GameState.player_places.erase(player)
+	if had_out:
+		CoopWalkers.out[player] = held_out
+	else:
+		CoopWalkers.out.erase(player)
+	if had_pose:
+		CoopRovers._poses[GameState.TUNNEL_ROVER] = held_pose
+	else:
+		CoopRovers._poses.erase(GameState.TUNNEL_ROVER)
+	return problem
+
+
+func _park_tunnel(at: Vector3) -> void:
+	CoopRovers._poses[GameState.TUNNEL_ROVER] = [[at.x, at.y, at.z, 0.0, 0.0, true], Time.get_ticks_msec()]
