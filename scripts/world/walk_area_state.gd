@@ -18,6 +18,7 @@ const REFILL_USES: int = 3
 var area: WalkArea
 var levers: Array[String] = []
 var looted: Array[String] = []
+var node_taken_days: Dictionary = {}
 ## Slice 321: a puzzle step count per piece or door, and who has been here.
 var progress: Dictionary = {}
 var visitors: Array[String] = []
@@ -61,6 +62,11 @@ const MAX_BEAM_STEPS: int = 80
 
 func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	area = for_area
+	for node_id: String in saved.get("node_taken_days", {}):
+		# A retired deposit id is not a seam. Keep the count out of play; the save itself was valid.
+		if area != null and area.node_in(node_id).is_empty():
+			continue
+		node_taken_days[node_id] = int(saved.node_taken_days[node_id])
 	for step: Variant in saved.get("progress", {}):
 		progress[step] = int(saved.progress[step])  # a JSON round trip gives whole floats
 	visitors.assign(saved.get("visitors", []))
@@ -93,6 +99,8 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 func to_dict() -> Dictionary:
 	var out: Dictionary = { "levers": levers.duplicate(), "looted": looted.duplicate(),
 		"solved": solved.duplicate(), "progress": progress.duplicate(), "visitors": visitors.duplicate() }
+	if not node_taken_days.is_empty():
+		out["node_taken_days"] = node_taken_days.duplicate()
 	if not valve_pos.is_empty():
 		out["valves"] = valve_pos.duplicate()
 	if not breakers.is_empty():
@@ -570,6 +578,9 @@ const COLLECTIBLES_MAX: int = 1000
 
 ## A saved count: a whole number from 0 to COUNT_MAX (JSON gives whole floats).
 static func is_count(value: Variant) -> bool:
+	# A bool is an int in GDScript, and it is not a count.
+	if typeof(value) == TYPE_BOOL:
+		return false
 	if value is int:
 		return value >= 0 and value <= COUNT_MAX
 	if value is float:
@@ -597,6 +608,14 @@ static func saved_problem(raw: Variant) -> String:
 		var entry: Variant = (raw as Dictionary)[key]
 		if not key is String or not entry is Dictionary:
 			return "'walk_areas' holds a bad entry."
+		var taken: Variant = entry.get("node_taken_days", {})
+		if not taken is Dictionary:
+			return "Mining deposit days must be a dictionary."
+		# Shape only. A node id the area no longer has still loads; an unknown id is ignored in play.
+		for node_id: Variant in taken:
+			var day: Variant = taken[node_id]
+			if typeof(day) == TYPE_BOOL or not node_id is String or not is_count(day):
+				return "Invalid mining deposit day."
 		var steps: Variant = entry.get("progress", {})
 		if not steps is Dictionary:
 			return "Walk puzzle progress must be a dictionary."

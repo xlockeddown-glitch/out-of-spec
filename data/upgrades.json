@@ -1,0 +1,244 @@
+{
+  "_note": "All repairs, upgrades, costs and wear factors are [PLACEHOLDER].",
+  "repairs": [
+    {
+      "id": "repair_rover",
+      "display_name": "Rover alignment",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 1
+      },
+      "credits": 8,
+      "min_level": 1,
+      "source": "repair_rover"
+    },
+    {
+      "id": "repair_suit",
+      "display_name": "Suit patch",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 1
+      },
+      "credits": 10,
+      "min_level": 6,
+      "source": "repair_suit"
+    },
+    {
+      "id": "repair_robot",
+      "display_name": "Robot lubrication",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 1
+      },
+      "credits": 12,
+      "min_level": 11,
+      "source": "repair_robot"
+    },
+    {
+      "id": "service_rover_drive",
+      "display_name": "Rover drivetrain overhaul",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 2
+      },
+      "credits": 20,
+      "min_level": 31,
+      "source": "service_rover_drive"
+    },
+    {
+      "id": "service_suit_valves",
+      "display_name": "Suit valve overhaul",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 2
+      },
+      "credits": 22,
+      "min_level": 36,
+      "source": "service_suit_valves"
+    },
+    {
+      "id": "service_robot_bearings",
+      "display_name": "Robot bearing overhaul",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 2
+      },
+      "credits": 24,
+      "min_level": 41,
+      "source": "service_robot_bearings"
+    },
+    {
+      "id": "service_rover_hubs",
+      "display_name": "Rover hub rebuild",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 3
+      },
+      "credits": 32,
+      "min_level": 61,
+      "source": "service_rover_hubs"
+    },
+    {
+      "id": "service_suit_regulator",
+      "display_name": "Suit regulator rebuild",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 3
+      },
+      "credits": 34,
+      "min_level": 66,
+      "source": "service_suit_regulator"
+    },
+    {
+      "id": "service_robot_gears",
+      "display_name": "Robot gear rebuild",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 3
+      },
+      "credits": 36,
+      "min_level": 71,
+      "source": "service_robot_gears"
+    },
+    {
+      "id": "service_rover_frame",
+      "display_name": "Rover frame restoration",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 4
+      },
+      "credits": 44,
+      "min_level": 91,
+      "source": "service_rover_frame"
+    },
+    {
+      "id": "service_suit_liner",
+      "display_name": "Suit liner restoration",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 4
+      },
+      "credits": 46,
+      "min_level": 96,
+      "source": "service_suit_liner"
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "rover_tires",
+      "display_name": "Reinforced rover tires",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 1
+      },
+      "credits": 14,
+      "min_level": 16,
+      "source": "rover_tires",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "suit_seals",
+      "display_name": "Reinforced suit seals",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 1,
+        "pressure_fitting": 1
+      },
+      "credits": 16,
+      "min_level": 21,
+      "source": "suit_seals",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "robot_servo",
+      "display_name": "Low-wear robot servo",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 1,
+        "drive_coupling": 1
+      },
+      "credits": 18,
+      "min_level": 26,
+      "source": "robot_servo",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "rover_shocks",
+      "display_name": "Rover shock absorbers",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 2,
+        "bearing_set": 1
+      },
+      "credits": 26,
+      "min_level": 46,
+      "source": "rover_shocks",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "suit_weave",
+      "display_name": "Abrasion-resistant suit weave",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 2,
+        "pressure_fitting": 1
+      },
+      "credits": 28,
+      "min_level": 51,
+      "source": "suit_weave",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "robot_bushings",
+      "display_name": "Robot ceramic bushings",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 2,
+        "servo_housing": 1
+      },
+      "credits": 30,
+      "min_level": 56,
+      "source": "robot_bushings",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "rover_axles",
+      "display_name": "Sealed rover axles",
+      "target": "rover",
+      "parts": {
+        "service_bracket": 3,
+        "suspension_link": 1
+      },
+      "credits": 38,
+      "min_level": 76,
+      "source": "rover_axles",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "suit_joints",
+      "display_name": "Sealed suit joints",
+      "target": "suit",
+      "parts": {
+        "service_bracket": 3,
+        "thermal_manifold": 1
+      },
+      "credits": 40,
+      "min_level": 81,
+      "source": "suit_joints",
+      "wear_factor": 0.9
+    },
+    {
+      "id": "robot_gaskets",
+      "display_name": "Sealed robot gaskets",
+      "target": "robot",
+      "parts": {
+        "service_bracket": 3,
+        "sensor_mount": 1
+      },
+      "credits": 42,
+      "min_level": 86,
+      "source": "robot_gaskets",
+      "wear_factor": 0.9
+    }
+  ]
+}

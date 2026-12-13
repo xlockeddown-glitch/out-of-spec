@@ -69,6 +69,7 @@ var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
 var cache_nodes: Dictionary = {}
+var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
 var piece_nodes: Dictionary = {}
 var piece_clicks: Dictionary = {}
@@ -105,6 +106,9 @@ var _toast_left: float = 0.0
 var _busy: bool = false
 var _leaving: bool = false
 var _refresh_s: float = 0.0
+## Day index deposits were last refreshed for. Set before the first refresh so the
+## first guest_time_shown (guests never get day_started) does not refresh twice.
+var _deposit_day: int = -1
 var _torch: OmniLight3D
 var _keep_pose: Transform3D
 var _log_left: float = 0.0
@@ -137,10 +141,50 @@ func _ready() -> void:
 	_build_hud()
 	_readout.text = readout_text()
 	_toast(area.title)
+	_bind_deposits()
+	_deposit_day = GameClock.get_day_index()
+	_refresh_deposits()
 
 
 func _exit_tree() -> void:
+	_unbind_deposits()
 	CoopWalkers.leave_area(GameState.local_player_id)
+
+
+func _bind_deposits() -> void:
+	if not GameState.workshop_changed.is_connected(_refresh_deposits):
+		GameState.workshop_changed.connect(_refresh_deposits)
+	if not GameClock.day_started.is_connected(_on_deposit_day):
+		GameClock.day_started.connect(_on_deposit_day)
+	if not GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
+		GameClock.guest_time_shown.connect(_on_guest_time_for_deposits)
+
+
+func _unbind_deposits() -> void:
+	if GameState.workshop_changed.is_connected(_refresh_deposits):
+		GameState.workshop_changed.disconnect(_refresh_deposits)
+	if GameClock.day_started.is_connected(_on_deposit_day):
+		GameClock.day_started.disconnect(_on_deposit_day)
+	if GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
+		GameClock.guest_time_shown.disconnect(_on_guest_time_for_deposits)
+
+
+func _on_deposit_day(day: int) -> void:
+	_deposit_day = day
+	_refresh_deposits()
+
+
+func _on_guest_time_for_deposits() -> void:
+	var day := GameClock.get_day_index()
+	if day == _deposit_day:
+		return
+	_deposit_day = day
+	_refresh_deposits()
+
+
+func _refresh_deposits() -> void:
+	if is_inside_tree():
+		refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -237,7 +281,7 @@ func readout_text() -> String:
 ## Re-reads the saved lever and cache state (it can change through the host) and shows it.
 # TODO(slice 324 review, 5) [PLACEHOLDER]: a guest gets GameState.walk_areas and walk_collectibles only on join,
 # so a guest upstairs does not see the host throw the lab breaker (no signal carries them; showing them
-# needs a network message and a PROTOCOL bump to 119, with the pins in tests/test_farm_sync.gd).
+# needs a network message and a PROTOCOL bump to 121, with the pins in tests/test_farm_sync.gd).
 func refresh() -> void:
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:
@@ -271,6 +315,12 @@ func refresh() -> void:
 	for log_id: String in log_nodes:
 		var read: bool = log_id in state.logs
 		(log_nodes[log_id] as MeshInstance3D).material_override = _mat(LOG_COLOR.darkened(0.5) if read else LOG_COLOR)
+	var day := floori(GameClock.elapsed_days)
+	for node: Dictionary in area.nodes:
+		var click: Clickable = deposit_clicks[node.id]
+		click.visible = HandMining.available(state, node, day)
+		click.enabled = click.visible
+		click.collision_layer = 8 if click.visible else 0
 	if pieces != null:
 		pieces.refresh()
 	_refresh_valves()
@@ -327,6 +377,12 @@ func use_nearest() -> void:
 		if d2 <= best_d:
 			best_d = d2
 			best = piece[1]
+	for node: Dictionary in area.nodes:
+		if HandMining.available(state, node, floori(GameClock.elapsed_days)):
+			var distance := _dist(area.cell_to_world(node.cell))
+			if distance <= best_d:
+				best_d = distance
+				best = _on_deposit.bind(node)
 	if area.has_exit():
 		var hatch_d: float = _dist(area.cell_to_world(area.hatch_cell))
 		if hatch_d <= best_d:
@@ -421,6 +477,16 @@ func _on_cache(cache_id: String) -> void:
 			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
 		if area.id == VentMaze.ID and cache_id == "c4":
 			_skill_xp("scavenging", FAR_XP)  # the far cache pays more
+
+
+func _on_deposit(node: Dictionary) -> void:
+	if _busy or not _near(area.cell_to_world(node.cell)):
+		return
+	_busy = true
+	var problem: Variant = await FarmCommands.request(&"walk_mine_node", [area.id, node.id])
+	_busy = false
+	refresh()
+	_toast(str(problem) if problem != "" else "Collected %d %s." % [int(node.count), FabRules.material_name(node.reward)])
 
 
 func _on_piece(piece: Dictionary) -> void:
@@ -985,6 +1051,20 @@ func _build_props() -> void:
 		var hint: String = "Fan switch: press %s to shut the fan off" if fan else "Lever: press %s to pull it."
 		_root.add_child(TunnelLook.label("FAN SWITCH" if fan else "LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
 		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])))
+	for node: Dictionary in area.nodes:
+		var at := area.cell_to_world(node.cell)
+		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node))
+		var mesh := MeshInstance3D.new()
+		var crystal := PrismMesh.new()
+		crystal.size = Vector3(0.55, 0.65, 0.55)
+		var material := StandardMaterial3D.new()
+		var colors := {"ore": Color(0.79, 0.58, 0.43), "crystal": Color(0.65, 0.54, 0.87), "ice": Color(0.56, 0.86, 0.92)}
+		material.albedo_color = colors[node.kind]
+		mesh.mesh = crystal
+		mesh.material_override = material
+		mesh.position.y = -0.65
+		click.add_child(mesh)
+		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
 		var prop := Node3D.new()
