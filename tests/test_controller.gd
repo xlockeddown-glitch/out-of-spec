@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
 const MENU_ONLY: Array[StringName] = [
-	&"place_stone", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery",
+	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery",
 	&"open_robots", &"open_quests", &"open_skills", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 
@@ -277,7 +277,7 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	elif menu._rows.get_child_count() != ActionsMenuUI.ENTRIES.size() or not (menu._rows.get_child(0) as Button).has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		(menu._rows.get_child(3) as Button).pressed.emit()
+		(menu._rows.get_child(7) as Button).pressed.emit()
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()
