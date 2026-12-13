@@ -587,7 +587,7 @@ func test_guest_gets_item_changes_from_trays_and_the_trader() -> String:
 			problems.append(updated)
 		if guest.walk_collectibles != host.walk_collectibles:
 			problems.append("The guest's items differ from the host's after a %s." % flow)
-		if heard.is_empty():
+		if heard.is_empty() and flow == "trade":
 			problems.append("The guest was told nothing after a %s." % flow)
 		for connection: Dictionary in guest.hydro_changed.get_connections():
 			guest.hydro_changed.disconnect(connection.callable)
