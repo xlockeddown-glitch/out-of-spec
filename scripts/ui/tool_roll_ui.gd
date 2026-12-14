@@ -157,6 +157,9 @@ func open() -> void:
 		_blocked_before = RoverController.input_blocked
 		_focus_before = get_viewport().gui_get_focus_owner()
 	RoverController.input_blocked = true
+	# Slice 336: checking the roll while carrying the coupling moves the job on.
+	if GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY and not FarmCommands.guest:
+		FarmCommands.request(&"tractor_inventory_opened")
 	_refresh()
 	show()
 	_scroll.scroll_vertical = 0
@@ -261,6 +264,8 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 				out.append(_slot("blocks_found", "Blocks dug up", SP811.integer(GameState.found_blocks.size()),
 					"Each block fills the next free size", ""))
 		TAB_SUPPLIES:
+			if int(GameState.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) > 0:
+				out.append(_slot("tractor_part", "Drive coupling", SP811.integer(int(GameState.walk_collectibles[GameState.TRACTOR_PART_ID])), "For the tractor", ""))
 			if GameState.credits != 0:
 				out.append(_slot("credits", "Credits", SP811.integer(GameState.credits), "CR", ""))
 			if GameState.stone > 0:

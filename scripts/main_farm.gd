@@ -110,6 +110,9 @@ var _dug_depth: int = 0
 ## When this screen last pressed dig, so a snapshot or the other player's dig isn't ours.
 var _dig_pressed_msec: int = -OWN_DIG_MS
 var _walkers: FarmWalkers
+## Slice 336: small markers along the errand route, while the job is at RUN.
+var _tractor_markers: Node3D
+var _tractor_shown_step: int = -1
 var _animals: WildAnimals
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
@@ -388,6 +391,11 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)
 	_bram_bay.get_parent().add_child(robot_stand)
+	_tractor_markers = Node3D.new()
+	_tractor_markers.name = "TractorRouteMarkers"
+	$WorldView/WorldViewport/World.add_child(_tractor_markers)
+	GameState.tractor_job_changed.connect(_refresh_tractor_markers)
+	_refresh_tractor_markers()
 
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
@@ -423,6 +431,82 @@ func _flat_text() -> String:
 	return RoverController.FLAT_TEXT
 
 
+## Slice 336: rebuilds the errand route markers for the current step.
+func _refresh_tractor_markers() -> void:
+	if _tractor_markers == null:
+		return
+	for child: Node in _tractor_markers.get_children():
+		_tractor_markers.remove_child(child)
+		child.queue_free()
+	_tractor_shown_step = GameState.tractor_job
+	if not GameState.tractor_job in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP] or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+		return
+	if GameState.tractor_job == GameState.TRACTOR_JOB_PICK_UP:
+		var site: Vector2 = GameState.tractor_errand_at()
+		if site != Vector2.INF:
+			var part := MeshInstance3D.new()
+			var part_mesh := BoxMesh.new()
+			part_mesh.size = Vector3(0.5, 0.3, 0.5)
+			part.mesh = part_mesh
+			var part_material := StandardMaterial3D.new()
+			part_material.albedo_color = Color(0.9, 0.3, 0.2)
+			part.material_override = part_material
+			part.position = Vector3(site.x, Terrain.height(site, GameState.dug) + 0.35, site.y)
+			_tractor_markers.add_child(part)
+		return
+	var route: Array[Vector2] = GameState.tractor_route()
+	for i: int in route.size():
+		var at: Vector2 = route[i]
+		var marker := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.35 if i == route.size() - 1 else 0.18
+		mesh.height = mesh.radius * 2.0
+		marker.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.75, 0.2)
+		marker.material_override = material
+		marker.position = Vector3(at.x, Terrain.height(at, GameState.dug) + 0.4, at.y)
+		_tractor_markers.add_child(marker)
+
+
+## Slice 336: the E verb of the tractor job where the player stands, or {}.
+func _tractor_target() -> Dictionary:
+	if not CoopWalkers.is_out(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+		return {}
+	var pose: Array = CoopWalkers.out.get(GameState.local_player_id, [])
+	if pose.size() < 3:
+		return {}
+	var at := Vector3(float(pose[0]), float(pose[1]), float(pose[2]))
+	if GameState.tractor_job == GameState.TRACTOR_JOB_PICK_UP:
+		var site: Vector2 = GameState.tractor_errand_at()
+		if site != Vector2.INF and Vector2(at.x, at.z).distance_to(site) <= GameState.TRACTOR_REACH_M:
+			return {"at": Vector3(site.x, at.y, site.y), "verb": "Pick up the %s" % GameState.TRACTOR_PART_NAME, "action": &"interact"}
+	elif GameState.tractor_job == GameState.TRACTOR_JOB_FIT and _walkers != null and _walkers.rover_in_reach():
+		return {"at": _rover.global_position, "verb": "Fit the %s" % GameState.TRACTOR_PART_NAME, "action": &"interact"}
+	return {}
+
+
+## Slice 336: E at the errand place picks the part up; E at the tractor fits it.
+func _tractor_interact() -> void:
+	var target: Dictionary = _tractor_target()
+	if target.is_empty():
+		return
+	var pose: Array = CoopWalkers.out[GameState.local_player_id]
+	var at := Vector3(float(pose[0]), float(pose[1]), float(pose[2]))
+	var picking: bool = GameState.tractor_job == GameState.TRACTOR_JOB_PICK_UP
+	var problem: String
+	if picking:
+		problem = str(await FarmCommands.request(&"tractor_pick_up", [at.x, at.z]))
+	else:
+		problem = str(await FarmCommands.request(&"tractor_fit", [at.x, at.z]))
+	if not is_inside_tree():
+		return
+	if problem == "":
+		_hud.push_log("TRACTOR: " + ("Picked up the %s." % GameState.TRACTOR_PART_NAME if picking else GameState.TRACTOR_FITTED_LINE))
+	else:
+		_hud.push_log("TRACTOR: " + problem)
+
+
 ## What the interact/action key would do now, as {at, verb, action}
 ## (at = where in the world to mark), or {} when nothing is in reach. The order is
 ## the one _unhandled_input answers in, so the prompt never promises another verb.
@@ -443,11 +527,15 @@ func verb_target() -> Dictionary:
 			return {"at": ride_node.global_position, "verb": VERB_HOP_OFF, "action": &"get_out_in"}
 		return {}
 	if CoopWalkers.on_foot():
-		if _walkers != null and _walkers.rover_in_reach():
+		var tractor_target: Dictionary = _tractor_target()
+		if not tractor_target.is_empty():
+			return tractor_target
+		# A locked tractor shows no get-in verb; the lock line is in the hint line.
+		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
 		if _walkers != null:
 			var other: RoverController = _walkers.nearby_other_rover()
-			if other != null and CoopWalkers.free_seats(other.rover_id) > 0:
+			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
 		return _frost_pool_target()
 	if GameState.rover_is_away(_rover.rover_id):
@@ -534,6 +622,8 @@ func _process(delta: float) -> void:
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
+	if _tractor_shown_step != GameState.tractor_job:
+		_refresh_tractor_markers()
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
@@ -555,7 +645,7 @@ func _process(delta: float) -> void:
 		return
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	for line: String in [_rover.away_text(), _flat_text(), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -1401,7 +1491,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_rover.ground.show_biomes(not _rover.ground.is_showing_biomes())
 		return
 	var away: bool = _rover.away_text() != ""
-	if event.is_action_pressed(&"get_out_in"):
+	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_tractor_interact()
+	elif event.is_action_pressed(&"get_out_in"):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
 	elif event.is_action_pressed(&"interact") and (_terminal_in_reach() or _larder_crate_in_reach()):

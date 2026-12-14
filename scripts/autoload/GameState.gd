@@ -117,6 +117,8 @@ signal xp_certificates_changed
 signal one_use_changed
 ## A player's character name or loadout changed (player_loadouts).
 signal loadouts_changed
+## The earn-the-tractor job moved on (tractor_job).
+signal tractor_job_changed
 
 enum MoltStage { ACTIVE, PRE_MOLT, MOLTED }
 
@@ -137,6 +139,30 @@ const PROBE_DEPTH_PREFIX: String = "probe_depth:"
 const PROBE_LIFT_PREFIX: String = "probe_lift:"
 ## The phone line of a new farm's first morning, pointing at the farm notice board.
 const FARM_BOARD_LINE: String = "Notices are up on the farm board."
+## Slice 336: earn the tractor. Steps of the first job, in order.
+const TRACTOR_JOB_WALK: int = 0
+const TRACTOR_JOB_RUN: int = 1
+const TRACTOR_JOB_PICK_UP: int = 2
+const TRACTOR_JOB_INVENTORY: int = 3
+const TRACTOR_JOB_FIT: int = 4
+const TRACTOR_JOB_BOARD: int = 5
+const TRACTOR_JOB_DONE: int = 6
+## The spare part, in walk_collectibles like other on-foot finds.
+const TRACTOR_PART_ID: String = "drive_coupling"
+const TRACTOR_PART_NAME: String = "drive coupling"
+## The errand place: PathNetwork.route("rover_start", this) is about 55 m.
+const TRACTOR_ERRAND_SITE: String = "field_cal_pad"
+const TRACTOR_ERRAND_NAME: String = "the field cal pad"
+const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
+const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
+const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
+const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
+const TRACTOR_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
+## How far the first walk must go, and how much of the errand must be run (m).
+const TRACTOR_WALK_M: float = 5.0
+const TRACTOR_RUN_M: float = 5.0
+## This near the errand place, the part, or the tractor counts as there (m).
+const TRACTOR_REACH_M: float = 6.0
 ## What a built stack of gauge blocks is counted under in action_counts
 ## (build_block_stack). Kept in saves.
 const BLOCK_STACK_COUNT: String = "build_block_stack"
@@ -346,6 +372,15 @@ var walk_areas: Dictionary = {}
 var player_pets: Dictionary = {}
 ## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
+## Slice 336: the earn-the-tractor step. Host-run, saved (SAVED_LATER: an old save
+## loads the declared default DONE, so it keeps its tractor and skips the job).
+## Only begin_tractor_job (SaveGame.start_new, the real new game) sets it to TRACTOR_JOB_WALK.
+var tractor_job: int = TRACTOR_JOB_DONE
+## Session-only job progress (never saved): metres walked in the walk step,
+## metres run in the run step, and where the current on-foot spell started.
+var _tractor_walked_m: float = 0.0
+var _tractor_ran_m: float = 0.0
+var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
 
@@ -1192,7 +1227,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1202,6 +1237,7 @@ const NOT_SAVED: Array[String] = [
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
+	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 ]
 
 
@@ -1297,6 +1333,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoseRules.dose_problem(data["dose_state"])
 	if data.has("badge_dose") and DoseRules.badge_dose_problem(data["badge_dose"]) != "":
 		return DoseRules.badge_dose_problem(data["badge_dose"])
+	if data.has("tractor_job") and (not data["tractor_job"] is int or int(data["tractor_job"]) < 0 or int(data["tractor_job"]) > TRACTOR_JOB_DONE):
+		return "'tractor_job' is out of range."
 	if data.has("ice_cores_held") and (int(data["ice_cores_held"]) < 0 or int(data["ice_cores_held"]) > ICE_CORES_CAP):
 		return "'ice_cores_held' is out of range."
 	if data.has("deep_ice_cores_held") and (int(data["deep_ice_cores_held"]) < 0 or int(data["deep_ice_cores_held"]) > ICE_CORES_CAP):
@@ -1832,6 +1870,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	_prune_cold()
 	_cold_kept.clear()
 	_belt_miss_at.clear()
+	_tractor_walked_m = 0.0
+	_tractor_ran_m = 0.0
+	_tractor_start = Vector3.INF
 	_debris_judged = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
@@ -1916,6 +1957,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	pets_changed.emit()
 	shuttle_license_changed.emit()
 	shuttle_trips_changed.emit()
+	tractor_job_changed.emit()
 	return ""
 
 
@@ -2745,17 +2787,203 @@ func get_out_of_rover(x: float, z: float, player_id: String = "") -> String:
 
 func get_into_rover(player_id: String = "") -> String:
 	SaveGame.saving.emit()
-	return _walkers().get_in(_player(player_id))
+	var who: String = _player(player_id)
+	var locked: String = tractor_lock_for(who)
+	if locked != "":
+		return locked
+	var problem: String = _walkers().get_in(who)
+	if problem == "":
+		tractor_boarded(who)
+	return problem
 
 
 func ride_rover(rover_id: String, player_id: String = "") -> String:
 	SaveGame.saving.emit()
+	var locked: String = tractor_board_refusal(player_id, rover_id)
+	if locked != "":
+		return locked
 	return _walkers().ride(_player(player_id), rover_id)
 
 
 func hop_off_rover(x: float, z: float, player_id: String = "") -> String:
 	SaveGame.saving.emit()
 	return _walkers().hop_off(_player(player_id), x, z)
+
+
+# --- Slice 336: earn the tractor ---------------------------------------------
+
+## The real new game's start: the first job step, and the host on foot beside
+## the parked rover. Not part of new_farm, so test fixtures keep a working tractor.
+func begin_tractor_job() -> void:
+	tractor_job = TRACTOR_JOB_WALK
+	_tractor_walked_m = 0.0
+	_tractor_ran_m = 0.0
+	_tractor_start = Vector3.INF
+	post_phone(TRACTOR_JOB_LINE)
+	tractor_job_changed.emit()
+	_walkers().stand_host_for_tractor()
+
+## True while the host's rover (rover_1) is locked: before the fit is done.
+func tractor_locked(rover_id: String = ROVER) -> bool:
+	return rover_id == ROVER and tractor_job < TRACTOR_JOB_BOARD
+
+
+## "" if `player_id` may board `rover_id`, else why not. The lock is only on the
+## host's rover; a guest asking to ride it hears that the host is still earning it.
+func tractor_board_refusal(player_id: String, rover_id: String) -> String:
+	if not tractor_locked(rover_id):
+		return ""
+	if _player(player_id) == HOST_PLAYER_ID and rover_for(player_id) == rover_id:
+		return TRACTOR_LOCK_TEXT
+	return TRACTOR_GUEST_TEXT
+
+
+## The host rover is locked for this player (their own rover is the host's).
+func tractor_lock_for(player_id: String = "") -> String:
+	return tractor_board_refusal(player_id, rover_for(player_id))
+
+
+## The current step's line for the HUD hint line, or "" when there is no job.
+## A guest on a host whose job is unfinished only hears the guest line.
+func tractor_hint(player_id: String = "") -> String:
+	if tractor_job >= TRACTOR_JOB_DONE:
+		return ""
+	if _player(player_id) != HOST_PLAYER_ID:
+		return TRACTOR_GUEST_TEXT + "."
+	match tractor_job:
+		TRACTOR_JOB_WALK:
+			return "Use W/A/S/D (or the stick) to walk"
+		TRACTOR_JOB_RUN:
+			return "Hold %s to run to %s" % [Controls.prompt(&"walk_run"), TRACTOR_ERRAND_NAME]
+		TRACTOR_JOB_PICK_UP:
+			return "Press %s to pick up the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
+		TRACTOR_JOB_INVENTORY:
+			return "Press %s to check your inventory" % Controls.prompt(&"inventory")
+		TRACTOR_JOB_FIT:
+			return "Press %s at the tractor to fit the part" % Controls.prompt(&"interact")
+		TRACTOR_JOB_BOARD:
+			return "Press %s to get in" % Controls.prompt(&"get_out_in")
+	return ""
+
+
+## The road to the errand place, as PathNetwork works it out.
+func tractor_route() -> Array[Vector2]:
+	return PathNetwork.route("rover_start", TRACTOR_ERRAND_SITE)
+
+
+## Where the errand place is (x, z), or INF.
+func tractor_errand_at() -> Vector2:
+	return StationLayout.site_at(TRACTOR_ERRAND_SITE)
+
+
+## Whether the host carries the part.
+func tractor_has_part(player_id: String = "") -> bool:
+	return _player(player_id) == HOST_PLAYER_ID and int(walk_collectibles.get(TRACTOR_PART_ID, 0)) > 0
+
+
+func _tractor_set(step: int) -> void:
+	if tractor_job == step:
+		return
+	tractor_job = step
+	tractor_job_changed.emit()
+
+
+func _tractor_only_host(player_id: String) -> String:
+	return "" if _player(player_id) == HOST_PLAYER_ID else TRACTOR_GUEST_TEXT
+
+
+## Notes one on-foot move of the host. `running` says walk_run was held.
+## Guests never advance the job: anyone else is refused at once.
+func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: bool = false) -> void:
+	if _player(player_id) != HOST_PLAYER_ID or FarmCommands.guest:
+		return
+	if not from.is_finite() or not to.is_finite():
+		return
+	if _tractor_start == Vector3.INF:
+		_tractor_start = from
+	var step_m: float = Vector2(to.x - from.x, to.z - from.z).length()
+	if step_m <= 0.0:
+		return
+	if tractor_job == TRACTOR_JOB_WALK:
+		_tractor_walked_m += step_m
+		if _tractor_walked_m >= TRACTOR_WALK_M or (_tractor_start != Vector3.INF and Vector2(to.x - _tractor_start.x, to.z - _tractor_start.z).length() >= TRACTOR_WALK_M):
+			_tractor_ran_m = 0.0
+			_tractor_set(TRACTOR_JOB_RUN)
+	elif tractor_job == TRACTOR_JOB_RUN:
+		if running:
+			_tractor_ran_m += step_m
+		tractor_note_position(player_id, to)
+
+
+## Notes where the host stands: the errand is done when they reach the place
+## after running at least part of the way.
+func tractor_note_position(player_id: String, at: Vector3) -> void:
+	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_RUN:
+		return
+	if _tractor_ran_m < TRACTOR_RUN_M:
+		return
+	var site: Vector2 = tractor_errand_at()
+	if site == Vector2.INF:
+		return
+	if Vector2(at.x, at.z).distance_to(site) <= TRACTOR_REACH_M:
+		_tractor_set(TRACTOR_JOB_PICK_UP)
+
+
+## Host: picks the part up at the errand place (x, z). "" or why not.
+func tractor_pick_up(x: float, z: float, player_id: String = "") -> String:
+	var host_problem: String = _tractor_only_host(player_id)
+	if host_problem != "":
+		return host_problem
+	if tractor_job != TRACTOR_JOB_PICK_UP:
+		return "There is nothing to pick up yet."
+	var site: Vector2 = tractor_errand_at()
+	if site == Vector2.INF or Vector2(x, z).distance_to(site) > TRACTOR_REACH_M:
+		return "The %s is at %s." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
+	walk_collectibles[TRACTOR_PART_ID] = int(walk_collectibles.get(TRACTOR_PART_ID, 0)) + 1
+	_tractor_set(TRACTOR_JOB_INVENTORY)
+	return ""
+
+
+## Host: the tool roll was opened. "" or why not.
+func tractor_inventory_opened(player_id: String = "") -> String:
+	var host_problem: String = _tractor_only_host(player_id)
+	if host_problem != "":
+		return host_problem
+	if tractor_job == TRACTOR_JOB_INVENTORY and tractor_has_part(player_id):
+		_tractor_set(TRACTOR_JOB_FIT)
+	return ""
+
+
+## Host: fits the part at the tractor (x, z). Consumes it and unlocks it.
+func tractor_fit(x: float, z: float, player_id: String = "") -> String:
+	var host_problem: String = _tractor_only_host(player_id)
+	if host_problem != "":
+		return host_problem
+	if tractor_job != TRACTOR_JOB_FIT:
+		return "Fit the %s after you have checked your inventory." % TRACTOR_PART_NAME
+	if not tractor_has_part(player_id):
+		return "You need the %s." % TRACTOR_PART_NAME
+	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
+	if Vector2(rover_at.x, rover_at.z).distance_to(Vector2(x, z)) > TRACTOR_REACH_M:
+		return "Fit the part at the tractor."
+	var left: int = int(walk_collectibles.get(TRACTOR_PART_ID, 0)) - 1
+	if left > 0:
+		walk_collectibles[TRACTOR_PART_ID] = left
+	else:
+		walk_collectibles.erase(TRACTOR_PART_ID)
+	post_phone(TRACTOR_FITTED_LINE)
+	_tractor_set(TRACTOR_JOB_BOARD)
+	return ""
+
+
+## Host: the first boarding after the fit finishes the job and says the controls.
+## Returns true only on that first boarding.
+func tractor_boarded(player_id: String = "") -> bool:
+	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_BOARD:
+		return false
+	post_phone(TRACTOR_CONTROLS_LINE)
+	_tractor_set(TRACTOR_JOB_DONE)
+	return true
 
 
 func _player(player_id: String) -> String:

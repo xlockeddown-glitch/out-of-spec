@@ -287,9 +287,13 @@ func hint() -> String:
 	if _own == null:
 		return ""
 	if rover_in_reach():
+		if GameState.tractor_locked(rover.rover_id):
+			return GameState.TRACTOR_LOCK_TEXT
 		return "%s: get in the rover" % Controls.prompt(&"get_out_in")
 	var other: RoverController = nearby_other_rover()
 	if other != null:
+		if GameState.tractor_locked(other.rover_id):
+			return GameState.TRACTOR_GUEST_TEXT
 		if CoopWalkers.free_seats(other.rover_id) > 0:
 			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(GameState.owner_of_rover(other.rover_id))]
 		return "No free seat"

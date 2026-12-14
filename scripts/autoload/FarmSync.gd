@@ -82,6 +82,7 @@ const SHOWN_BY: Dictionary = {
 	&"wheels_changed": ["wheel_meters"],
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
+	&"tractor_job_changed": ["tractor_job"],
 }
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed"]
