@@ -20,8 +20,10 @@ const OLD_POCKETS_HASH: int = 4071943878
 const OLD_REPLACEMENTS_HASH: int = 1133285566
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
-const OLD_PLANTS: int = 525
-const OLD_PLANTS_HASH: int = 3519304982
+## Slice 335 keeps plants off every network road cell and out of plazas while
+## preserving the random draw and the positions of the remaining plants.
+const OLD_PLANTS: int = 479
+const OLD_PLANTS_HASH: int = 3786037491
 
 
 func test_the_land_is_240_m_and_keeps_the_old_edge() -> String:
@@ -175,4 +177,18 @@ func test_240_old_farms_keep_their_pockets_and_replacements() -> String:
 			from = grown
 	if cells_hash != OLD_POCKETS_HASH or next_hash != OLD_REPLACEMENTS_HASH:
 		return "Old farms' pockets changed: %d, %d." % [cells_hash, next_hash]
+	return ""
+
+
+func test_no_plant_footprint_touches_a_network_road_cell() -> String:
+	for seed_value: int in [SEED, SEED_B]:
+		for plant: HillDressing.Placed in HillDressing.plants(seed_value):
+			var at := Vector2(plant.at.x, plant.at.z)
+			var half: Vector2 = Vector2.ONE * plant.half_m()
+			var first: Vector2i = Terrain.cell_at(at - half)
+			var last: Vector2i = Terrain.cell_at(at + half)
+			for x: int in range(first.x, last.x + 1):
+				for z: int in range(first.y, last.y + 1):
+					if BiomeData.is_road_cell(Vector2i(x, z)):
+						return "Seed %d: plant at %s covers road cell (%d, %d)" % [seed_value, at, x, z]
 	return ""

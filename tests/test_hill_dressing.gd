@@ -5,7 +5,7 @@ const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
 ## Retaken in slices 205 and 206: plants on the branch roads are dropped after the draw.
-const HASH: int = 846095798
+const HASH: int = 1857635657  # slice 335: the plants keep off the path network's roads and the plazas
 
 var _none: Dictionary[Vector2i, int] = {}
 
@@ -399,7 +399,7 @@ func test_seed_zero_keeps_off_the_roads_and_keeps_its_spins() -> String:
 			if HillDressing.spin(at, 0) != index:
 				return "Seed 0: the rock from %s turns %d, not %d." % [base, HillDressing.spin(at, 0), index]
 		index += 1
-	return "" if moved >= 1 else "Seed 0 moved no rock off the road at (3, 65)."
+	return "" if moved >= 1 else "Seed 0 lost the historical shift at (3, 65)."
 
 
 func test_the_ring_caches_are_read_only_and_reload_clears_them() -> String:

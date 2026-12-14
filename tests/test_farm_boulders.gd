@@ -100,13 +100,21 @@ func test_scatter_reserves_seeded_centres() -> String:
 
 
 func test_most_rocks_leave_their_legacy_spot() -> String:
+	# Slice 335: the network's roads cover more of the farm surround, so fewer free spots are
+	# left and seed 1 now keeps two rocks where they were (retaking the draw would move rocks on
+	# every existing farm). Every seed must still move at least two, and all but one seed three.
+	var short: Array[int] = []
 	for world_seed: int in range(1, 13):
 		var moved: int = 0
 		for id: StringName in LEGACY:
 			if FarmBoulders.position_of(id, world_seed) != LEGACY[id]:
 				moved += 1
-		if moved < 3:
+		if moved < 2:
 			return "Seed %d left %d rocks at legacy spots" % [world_seed, 4 - moved]
+		if moved < 3:
+			short.append(world_seed)
+	if short.size() > 1:
+		return "Seeds %s each left two rocks at legacy spots" % [short]
 	return ""
 
 

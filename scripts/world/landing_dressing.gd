@@ -113,6 +113,9 @@ static func clear(part: Vector4) -> bool:
 	var reach: float = maxf(half.x, half.y)
 	if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + reach:
 		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, reach):
+		return false
 	var first: Vector2i = Terrain.cell_at(at - half)
 	var last: Vector2i = Terrain.cell_at(at + half)
 	for x: int in range(first.x, last.x + 1):
@@ -425,11 +428,11 @@ const SCRAPYARD_HINT: String = "Scrapyard"
 # [PLACEHOLDER] The approach is open down the middle. Cargo rows sit to the west,
 # away from the terminal and Larder delivery spot to the east.
 const TAXI_X_M: Array[float] = [-2.4, 2.4]
-const TAXI_Z_M: Array[float] = [94.0, 96.0, 98.0, 100.0, 103.5, 105.5, 107.5]
+const TAXI_Z_M: Array[float] = [94.6, 96.0, 98.0, 100.0, 103.5, 105.5, 107.5]
 const CARGO_X_M: Array[float] = [-12.5, -8.5]
 const CARGO_Z_M: Array[float] = [99.0, 103.0, 107.0]
 const TANK_SPOTS: Array[Vector2] = [Vector2(12, 95), Vector2(12, 98)]
-const POST_SPOTS: Array[Vector2] = [Vector2(-5.5, 93), Vector2(5.5, 93), Vector2(-5.5, 108), Vector2(5.5, 108)]
+const POST_SPOTS: Array[Vector2] = [Vector2(-5.5, 93), Vector2(5.5, 95), Vector2(-5.5, 108), Vector2(5.5, 108)]
 const TAXI_YELLOW := Color(0.86, 0.64, 0.25)
 const PROP_STEEL := Color(0.32, 0.34, 0.36) # [PLACEHOLDER]
 ## [PLACEHOLDER] Voxel props standing in for the old flat crates, drums and lamp posts.

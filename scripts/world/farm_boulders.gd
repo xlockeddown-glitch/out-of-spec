@@ -99,6 +99,9 @@ static func _clear(at: Vector2, id: StringName, result: Dictionary[StringName, V
 			return false
 	if BiomeData.on_road(at) or BiomeData.branch_gap(at) < BigScatter.BRANCH_HALF_M + BRANCH_CLEAR_M + reach:
 		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, reach):
+		return false
 	var first: Vector2i = Terrain.cell_at(at - half)
 	var last: Vector2i = Terrain.cell_at(at + half)
 	for x: int in range(first.x, last.x + 1):

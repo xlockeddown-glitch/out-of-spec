@@ -108,6 +108,43 @@ func test_clearance_rules() -> String:
 		problems.append("The road refusal must stay the road's own text.")
 	if not _seen.has(BiomeMarkers.BLOCKED_TEXT):
 		problems.append("A pad must be refused.")
+	# Slice 335 (6b): building on a plaza cell and on a pad is refused, with its own text.
+	var plaza_cell := Vector2i(1 << 30, 1 << 30)
+	for plaza: Dictionary in StationLayout.plazas():
+		var at: Vector2 = StationLayout.point(plaza.get("at"))
+		var radius: int = ceili(StationLayout.plaza_radius(plaza) / Terrain.CELL_M) + 1
+		var middle := Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))
+		for dx: int in range(-radius, radius + 1):
+			for dz: int in range(-radius, radius + 1):
+				var found: Vector2i = middle + Vector2i(dx, dz)
+				if BiomeData.is_plaza_cell(found) and not BiomeData.is_road_cell(found):
+					plaza_cell = found
+					break
+			if plaza_cell.x != 1 << 30:
+				break
+		if plaza_cell.x != 1 << 30:
+			break
+	if plaza_cell.x == 1 << 30:
+		problems.append("No plaza cell found.")
+	elif Structures.problem(plaza_cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99) != BiomeData.PLAZA_TEXT:
+		problems.append("A plaza cell must be refused with the plaza text.")
+	var pad_at := Vector2(GameState.AQUIFER_PAD.x, GameState.AQUIFER_PAD.z)
+	var pad_cells: int = 0
+	for dx: int in range(-3, 4):
+		for dz: int in range(-3, 4):
+			var pad_cell: Vector2i = Terrain.cell_at(pad_at) + Vector2i(dx, dz)
+			if not BiomeMarkers.is_pad_cell(pad_cell):
+				continue
+			# A network approach can share an edge cell with the pad. Road clearance is
+			# checked first there. Every remaining pad cell must give the pad's own text.
+			var expected: String = BiomeData.ROAD_TEXT if BiomeData.is_road_cell(pad_cell) else BiomeMarkers.BLOCKED_TEXT
+			if expected == BiomeMarkers.BLOCKED_TEXT:
+				pad_cells += 1
+			var actual: String = Structures.problem(pad_cell, "fence", 0, none, none, rovers, none, SEED, walkers, 99)
+			if actual != expected:
+				problems.append("Pad cell %s must give '%s', got '%s'." % [pad_cell, expected, actual])
+	if pad_cells == 0:
+		problems.append("The Aquifer pad needs cells beyond the road.")
 	if not _seen.has("Too near the water to build."):
 		problems.append("Water must be refused.")
 	if not _seen.has("A building is in the way."):

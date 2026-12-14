@@ -6,7 +6,7 @@ extends RefCounted
 const SEED: int = 424242
 
 ## Open, dug-able ground: nearly flat, a gentle hillside, and one so steep a pit drains.
-const FLAT := Vector2i(-21, 3)
+const FLAT := Vector2i(-21, 6)
 const SLOPE := Vector2i(9, -21)
 const STEEP := Vector2i(21, -12)
 
@@ -382,7 +382,7 @@ func test_fill_levels_with_one_level_is_fill() -> String:
 
 func test_three_hundred_dug_cells_are_worked_out() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
-	for site: Vector2i in [Vector2i(-21, 3), Vector2i(-27, -9), Vector2i(21, -12), Vector2i(-21, -12), Vector2i(9, -21), Vector2i(-15, -30)]:
+	for site: Vector2i in [FLAT, Vector2i(34, 32), Vector2i(-27, -9), Vector2i(21, -12), Vector2i(-21, -12), Vector2i(9, -21), Vector2i(-15, -30)]:
 		for x: int in range(-3, 4):
 			for z: int in range(-3, 4):
 				var cell: Vector2i = site + Vector2i(x, z)

@@ -21,8 +21,8 @@ Plazas (painted ground, lamps, a district sign): Station Square (6,32),
 Science Plaza (-40,-60), Works Yard (6,-43), Market Square (-14,88),
 East Post (90,28). Each plaza is flat to under 1 m over its whole painted reach (radius plus 1 m), keeps 1 m
 clear of every pad box and built thing, and has its lamps and its sign off the road cells. The sign
-stands at the plaza's north edge (1 m inside the radius) and faces the middle, so the middle (the
-junction Slice 335 routes through) stays free. Science Plaza sits off the relay road's level strip.
+faces the middle from 1 m inside the rim. It starts at the north edge and moves along the rim
+if a path blocks that spot. Science Plaza sits off the relay road's level strip.
 
 Plazas are kept clear of digging and building by `BiomeData.is_plaza_cell`, which is separate from
 `is_road_cell`, so road lamps and the land's dressing do not treat a plaza as a road.
@@ -34,11 +34,27 @@ into the Science Quarter at about (-30,-46). Old saves get `layout_version`
 0 and are remapped on load (host only): rovers and rover-route points within 6 m of the
 old pad move by the same offset and are set back on the ground there. Dug and tilled cells are left alone.
 
-## Junctions for Slice 335
+## Path network (Slice 335)
 
-`data/station_layout.json` lists junction nodes (four station gates, three
-district hubs, three outpost gates) and the suggested trunk links between
-them and the sites. Slice 335 builds the path network on these nodes.
+The `paths` list in `data/station_layout.json` connects 37 nodes with 39 paths.
+The older `links` record the original plan. To change a road, edit its `from`
+and `to` node IDs and optional `via` bends in metres. `PathNetwork` resolves
+each end to a junction, pad edge or building apron. The `served_by` entries
+link the house to the cal lab airlock and the rover start to the farm.
+
+`BiomeData.road_lines()` supplies each path once for paint, ribbons and cell
+checks. `road(id)` finds the shortest route from the farm. `branches()` gives
+the route from each fork to its zone pad. Signs and lamps use `lit_road(id)`,
+which includes the approach from the previous junction on short branches.
+
+Run `tests/test_path_network.gd` after changing a path. It checks connectivity,
+destination coverage, dead ends and clearance. Paths enter plaza paint only
+to meet at the centre. Road lamps stay beyond the painted radius, including
+the 1 m soft edge. Away from junctions and ends, paths stay 3 m apart.
+
+Rover routes store stop IDs, so the layout stays at version 1. Existing
+structures and dug cells load even where roads now cross them. Road
+restrictions apply when placing a structure or digging a new cell.
 
 ## Tools
 

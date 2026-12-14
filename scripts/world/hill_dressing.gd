@@ -306,22 +306,14 @@ static func _sync_with_biomes() -> void:
 		reset()
 
 
-## Every surface road line (the biome roads, then the branches), read from the raw rows of
-## data/biomes.json. BiomeData.rows() checks the file against the rocks, so asking it from here
-## would recurse; raw_rows() does not.
+## Every surface road line: the path network's (slice 335). PathNetwork reads the biomes raw,
+## as BiomeData.rows() checks the file against the rocks and asking it from here would recurse.
 static func _road_lines() -> Array:
 	_sync_with_biomes()
 	if not _road_ready:
-		for row: Variant in BiomeData.raw_rows():
-			var main: Array[Vector2] = BiomeData.road_in(row as Dictionary)
-			if main.size() > 1:
-				_road_cache.append(main)
-			for branch: Variant in (row as Dictionary).get("branches", []):
-				var line: Array[Vector2] = BiomeData.road_in(branch as Dictionary)
-				if line.size() > 1:
-					_road_cache.append(line)
-		for line: Array in _road_cache:
-			line.make_read_only()
+		for line: Array in PathNetwork.lines():
+			if line.size() > 1:
+				_road_cache.append(line)
 		_road_cache.make_read_only()
 		_road_ready = true
 	return _road_cache
@@ -335,8 +327,15 @@ static func _gap_to_road(at: Vector2) -> float:
 ## rover's width to spare, whatever the seed and however it turns (the footprint is taken as the
 ## circle round its longest side, so a turned terrace piece is covered).
 static func _off_roads(at: Vector2i, kind: Rock) -> bool:
+	# The ore draw skips rock cells. Keep the previously excluded shifts of the
+	# two basalt columns so reopening a route cannot reshuffle old pockets.
+	if (at.x == 37 and at.y in [53, 55]) or (at.x >= -1 and at.x <= 3 and at.y >= 61 and at.y <= 69):
+		return false
 	var size: Vector3 = ROCK_SIZE_M[kind]
 	var reach: float = maxf(size.x, size.z) * 0.5 * sqrt(2.0) + BiomeData.ROAD_HALF_M + ROCK_GAP_M
+	# Off the plazas (slice 335).
+	if StationPlazas.near(Vector2(at), maxf(size.x, size.z) * 0.5):
+		return false
 	return _gap_to_road(Vector2(at)) > reach
 
 
@@ -500,10 +499,21 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 			if high and not crowded and _is_free(middle + out, world_seed):
 				drift.append(middle + out)
 				found.append(poppy)
-	# Filtered after the draw, so every other plant stays where it was.
+	# Filter after the draw to preserve the random sequence and the spacing within each drift.
 	var kept: Array[Placed] = []
 	for placed: Placed in found:
-		if BiomeData.branch_gap(Vector2(placed.at.x, placed.at.z)) > BiomeData.ROAD_HALF_M + placed.half_m():
+		var at := Vector2(placed.at.x, placed.at.z)
+		var half: Vector2 = Vector2.ONE * placed.half_m()
+		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
+			continue
+		var first: Vector2i = Terrain.cell_at(at - half)
+		var last: Vector2i = Terrain.cell_at(at + half)
+		var on_road: bool = false
+		for x: int in range(first.x, last.x + 1):
+			for z: int in range(first.y, last.y + 1):
+				if BiomeData.is_road_cell(Vector2i(x, z)):
+					on_road = true
+		if not on_road:
 			kept.append(placed)
 	return kept
 
@@ -537,6 +547,9 @@ static func _is_free(at: Vector2, world_seed: int) -> bool:
 		return false
 	# Nothing grows in the wash or its banks [ASSUMPTION].
 	if Terrain.wash_out(at) < Terrain.WASH_REACH:
+		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at):
 		return false
 	for x: int in range(-1, 2):
 		for z: int in range(-1, 2):

@@ -85,8 +85,9 @@ func test_no_part_is_on_a_road_the_sign_the_pad_or_an_entrance() -> String:
 
 func test_the_clearance_rules_refuse_the_road_the_sign_the_plot_and_the_edge() -> String:
 	var pad: Vector2 = BiomeData.marker(LANDING)
-	# The road runs up to z 85 at the sign, inside the field (reach 30 round z 100).
-	if BiomeData.biome_at(Vector2(0.0, 78.0)) != LANDING or LandingDressing.clear(Vector4(0.0, 78.0, 2.0, 2.0)):
+	# Slice 335: the road runs in from the Port Gate at z 91 to the field's pad edge,
+	# inside the field (reach 30 round z 100).
+	if BiomeData.biome_at(Vector2(0.0, 90.0)) != LANDING or LandingDressing.clear(Vector4(0.0, 90.0, 2.0, 2.0)):
 		return "A slab was allowed on the road inside the field"
 	if LandingDressing.clear(Vector4(pad.x + 2.7, pad.y, 0.5, 0.5)):
 		return "A part was allowed on the sign"

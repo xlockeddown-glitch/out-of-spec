@@ -95,7 +95,8 @@ static func site_ids() -> Array[String]:
 static func site_at(id: String) -> Vector2:
 	match id:
 		"farm":
-			return BiomeData.centre(&"farm")
+			# Read raw: the path network ends here, and BiomeData.rows() checks against its roads.
+			return BiomeData.raw_centre(&"farm")
 		"cal_lab", "house":
 			return LandMeasure.AIRLOCK
 		"field_cal_pad":
@@ -110,7 +111,7 @@ static func site_at(id: String) -> Vector2:
 		"tunnel_exit":
 			return Vector2(GameState.TUNNEL_EXIT.x, GameState.TUNNEL_EXIT.z)
 		"lab_quarter":
-			return BiomeData.marker(&"lab_quarter")
+			return BiomeData.raw_marker(&"lab_quarter")
 		"satellite_relay":
 			return Terrain.RELAY
 		"aquifer_pad":
@@ -120,9 +121,9 @@ static func site_at(id: String) -> Vector2:
 		"tunnel_pad":
 			return Vector2(GameState.TUNNEL_PAD.x, GameState.TUNNEL_PAD.z)
 		"basalt_ridge":
-			return BiomeData.marker(&"basalt_ridge")
+			return BiomeData.raw_marker(&"basalt_ridge")
 		"landing_field":
-			return BiomeData.marker(&"landing_field")
+			return BiomeData.raw_marker(&"landing_field")
 		"landing_slab":
 			return LandingDressing.SLAB_AT
 		"shuttle_terminal":
@@ -130,7 +131,7 @@ static func site_at(id: String) -> Vector2:
 		"ice_pad":
 			return Vector2(GameState.ICE_PAD.x, GameState.ICE_PAD.z)
 		"frost_flats":
-			return BiomeData.marker(&"frost_flats")
+			return BiomeData.raw_marker(&"frost_flats")
 		"valles_pad":
 			return Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
 		"colony_ruin":
@@ -181,7 +182,7 @@ static func to_dict() -> Dictionary:
 	for id: String in site_ids():
 		var at: Vector2 = site_at(id)
 		sites.append({"id": id, "at": [at.x, at.y], "district": district_of(id)})
-	return {"districts": districts(), "plazas": plazas(), "junctions": junctions(), "links": links(), "sites": sites}
+	return {"districts": districts(), "plazas": plazas(), "junctions": junctions(), "links": links(), "paths": PathNetwork.paths(), "served_by": PathNetwork.served_by(), "sites": sites}
 
 
 ## Slice 334 moved the flooded aquifer's pad. A farm saved before (from_version 0) has its

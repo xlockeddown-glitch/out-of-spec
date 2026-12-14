@@ -562,6 +562,9 @@ static func season_decals(world_seed: int, day: int) -> Array[Dictionary]:
 ## True when every point within `reach` metres of `at` (1 m grid) is clear and flat and no higher or lower
 ## than the centre by more than a hand's width, so a decal never hangs over a road, a keep-clear cell or a step.
 static func _footprint_ok(at: Vector2, reach: float) -> bool:
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, reach):
+		return false
 	var centre_h: float = Terrain.height(at, {}, true)
 	var steps: int = int(ceilf(reach / FOOTPRINT_GRID_M))
 	for dz: int in range(-steps, steps + 1):
@@ -717,6 +720,9 @@ static func _is_point_clear(at: Vector2, terrain_cell: Vector2i) -> bool:
 	if absf(at.x) >= float(Terrain.HALF_M) or absf(at.y) >= float(Terrain.HALF_M):
 		return false
 	if _blocked.has(terrain_cell) or BiomeData.is_road_cell(terrain_cell):
+		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at):
 		return false
 	var biome: StringName = BiomeData.biome_at(at)
 	if biome == BiomeData.FARM or biome == &"":

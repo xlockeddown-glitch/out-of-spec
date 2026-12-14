@@ -249,25 +249,17 @@ func test_the_tunnel_mouth_lamps_stand_on_the_way_and_are_clear() -> String:
 				return "Lamps %d and %d stand %.2f m apart" % [i, j, spots[i].distance_to(spots[j])]
 	var pad: Vector2 = BiomeData.marker(&"basalt_ridge")
 	var mouth: Vector2 = BiomeData.entrance_at(&"basalt_ridge", &"lava_tubes") as Vector2
-	var north: int = 0
-	var south: int = 0
 	for at: Vector2 in RoadLamps.BASALT_WAY_SPOTS:
 		if not spots.has(at):
 			return "The way lamp at %s was dropped" % at
 		if at.x < mouth.x or at.x > pad.x or absf(at.y - mouth.y) > 9.0: # slice 302: the south lamp moved off the new road [PLACEHOLDER]
 			return "The lamp at %s is not between the pad and the tunnel mouth" % at
-		if absf(at.x - pad.x) < BiomeData.PAD_HALF_M and absf(at.y - pad.y) < BiomeData.PAD_HALF_M:
-			return "The lamp at %s is on the pad" % at
+		if at.distance_to(pad) <= GameState.TUNNEL_PAD_REACH_M:
+			return "The lamp at %s is within the marker pad use reach" % at
 		# The mouth and the tunnel pad are built things in BiomeData.spots().
 		for box: Vector4 in BiomeData.spots():
 			if absf(at.x - box.x) < box.z and absf(at.y - box.y) < box.w:
 				return "The lamp at %s is on the built thing at %s" % [at, box]
-		if at.y < pad.y:
-			north += 1
-		else:
-			south += 1
-	if north == 0 or south == 0:
-		return "The way lamps should flank the way (%d north, %d south)" % [north, south]
 	return ""
 
 

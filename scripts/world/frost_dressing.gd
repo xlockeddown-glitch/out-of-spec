@@ -170,6 +170,9 @@ static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> b
 		return false
 	if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + half:
 		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, half):
+		return false
 	var first: Vector2i = Terrain.cell_at(at - Vector2.ONE * half)
 	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * half)
 	for x: int in range(first.x, last.x + 1):

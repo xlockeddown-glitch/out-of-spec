@@ -34,7 +34,7 @@ const LANE_HALF_M: float = 3.0
 ## How far from the road line a piece's middle is tried, nearest first.
 const SIDE_M: Array[float] = [3.7, 4.2, 4.7]
 ## How far along the road a bend's switchback slides when both sides of the bend are blocked.
-const BEND_SLIDE_M: Array[float] = [1.5, 3.0]
+const BEND_SLIDE_M: Array[float] = [1.5, 3.0, 3.5, 4.0, 4.5]
 ## A waypoint turning this much is a bend.
 const BEND_DEG: float = 10.0
 ## How far before and after a bend its endcaps stand.
@@ -258,6 +258,9 @@ static func _clear(foot: Rect2, at: Vector2, yaw: float, kind: Kind) -> bool:
 		if Terrain.wash_out(point) < Terrain.WASH_REACH:
 			return false
 	if lane_gap(kind, at, yaw) < LANE_HALF_M:
+		return false
+	# Off the plazas (slice 335).
+	if StationPlazas.near(at, maxf(foot.size.x, foot.size.y) * 0.5):
 		return false
 	var first: Vector2i = Terrain.cell_at(foot.position)
 	var last: Vector2i = Terrain.cell_at(foot.end)

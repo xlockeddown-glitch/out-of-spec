@@ -51,14 +51,26 @@ func test_the_farm_green_fades_into_the_rust_without_a_step() -> String:
 	ground._ready()
 	var fail: String = ""
 	var green_at: int = 0
-	var last: Color = ground._tints[ground._index(0, 0)]
+	# Read the built tints. The path network's roads cross every row out of the farm, and
+	# their paint is meant to step, so compare only neighbours that are both off the paint.
+	var paint_m: float = BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M + Terrain.CELL_M
+	var last: Color = ground._tints[ground._index(0, 3)]
+	var last_painted: bool = BiomeData.road_gap(Vector2(0, 3)) < paint_m
+	var compared: int = 0
 	for x: int in range(1, 60):
+		# The tints are per vertex, one a metre.
 		var here: Color = ground._tints[ground._index(x, 3)]
+		var painted: bool = BiomeData.road_gap(Vector2(x, 3)) < paint_m
 		if _is_green(here):
 			green_at = x
-		if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:
-			fail = "The ground steps by more than 0.12 between %d m and %d m" % [x - 1, x]
+		if not painted and not last_painted:
+			compared += 1
+			if absf(here.r - last.r) + absf(here.g - last.g) + absf(here.b - last.b) > 0.12:
+				fail = "The ground steps by more than 0.12 between %d m and %d m" % [x - 1, x]
 		last = here
+		last_painted = painted
+	if compared < 40:
+		fail = "Only %d steps of the transect are off the road paint" % compared
 	if green_at < 15:
 		fail = "The green ends %d m from the farm middle" % green_at
 	if _is_green(last):

@@ -25,11 +25,16 @@ const SPOT_CLEAR_M: float = 0.5
 ## A zone pad's corner lamps (Aquifer, Mine, Valles) keep outside the pad's use reach
 ## (GameState.TUNNEL_PAD_REACH_M), so they stand this far off on each axis.
 const WAY_IN_LAMP_M: float = 4.5
-## The Basalt Ridge's extra lamps (step 10), along the lit way from its pad to the
-## tunnel mouth: two north of the way and one south of it, all clear of the pad's own
-## corner lamps and the mouth, and outside the tunnel pad's use reach
-## (GameState.TUNNEL_PAD_REACH_M) [PLACEHOLDER].
-const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.6, -10.4)]
+## The ring round a zone pad tried when its corners and road leave it under two lamps,
+## just outside the pad's use reach (GameState.TUNNEL_PAD_REACH_M) [PLACEHOLDER].
+const RING_LAMP_M: float = 6.5
+## The first Basalt road lamp starts farther along to clear the tunnel and marker pads.
+const BASALT_FIRST_M: float = 6.0
+## The Basalt Ridge's extra lamps along the north side of the way to the tunnel mouth.
+## The two pad approaches and the road leave room on this side [PLACEHOLDER].
+const BASALT_WAY_SPOTS: Array[Vector2] = [Vector2(25.2, -22.6), Vector2(22.5, -22.8), Vector2(26.5, -24.0)]
+## No road lamp stands within a plaza's radius plus this (slice 335): the plaza has its own ring.
+const PLAZA_CLEAR_M: float = 1.0
 ## No two lamps of a biome stand closer than this.
 const MIN_GAP_M: float = 1.5
 const POST_HEIGHT_M: float = 1.1
@@ -58,35 +63,49 @@ static func lamp_ids() -> Array[StringName]:
 ## sides (the Basalt Ridge adds three along its way to the tunnel mouth). Spots that would sit on a road
 ## cell, a pad or sign cell, or a built thing are dropped. Worked out once.
 static func spots(id: StringName) -> Array[Vector2]:
-	if not lamp_ids().has(id):
-		return []
-	if not _spots.has(id):
+	if _spots.is_empty():
+		_work_out_spots()
+	var empty: Array[Vector2] = []
+	return _spots.get(id, empty)
+
+
+## Place in layout order so shared stretches have the same spacing whichever
+## biome is queried first. Pad and tunnel-mouth lamps have their own spacing.
+static func _work_out_spots() -> void:
+	var used: Dictionary = {}
+	var branches: Dictionary = BiomeData.branches()
+	for id: StringName in lamp_ids():
 		var found: Array[Vector2] = []
-		var line: Array[Vector2] = BiomeData.road(id)
-		if BiomeData.branches().has(id):
-			found = _along(BiomeData.branches()[id], BRANCH_SIDE_M)
-			# A short branch (Valles, Aquifer, Mine) has little room beside it: light its pad's corners too.
+		var line: Array[Vector2] = PathNetwork.lit_road(id)
+		if branches.has(id):
+			found = _along(line, BRANCH_SIDE_M, FIRST_M, used)
+			# Short branches also light the usable corners of their pads.
 			if found.size() < 2:
 				for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-					# Valles leaves its north-west corner dark: the one legal spot for its
-					# fork signpost (ExitSignposts) is beside it. (_clear already drops the
-					# south-west one: it is nearer the branch road than BRANCH_SIDE_M.)
+					# Keep Valles's north-west corner available for its fork sign.
 					if id == &"valles_marineris" and corner == Vector2(-1, -1):
 						continue
 					var spot: Vector2 = BiomeData.zone_pad(id) + corner * WAY_IN_LAMP_M
 					if _clear(spot) and _apart(spot, found):
 						found.append(spot)
+			# A branch whose whole approach another biome lights (the Mine's, slice 335) still
+			# needs its own pair: try a ring round the pad, off every road's paint.
+			if found.size() < 2:
+				for step: int in 24:
+					var angle: float = deg_to_rad(step * 15.0)
+					var spot: Vector2 = BiomeData.zone_pad(id) + Vector2(cos(angle), sin(angle)) * RING_LAMP_M
+					if _clear(spot) and BiomeData.road_gap(spot) >= BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M \
+							and found.all(func(other: Vector2) -> bool: return spot.distance_to(other) >= SPACING_M * 0.5):
+						found.append(spot)
+						if found.size() >= 2:
+							break
 		elif line.size() >= 2:
-			found = _along(line, SIDE_M)
-		# The Basalt Ridge's road lamps stand along the road from the farm (slice 302); its way
-		# lamps to the tunnel mouth are a separate trio west of the pad, so the road and the
-		# tunnel way never share a lamp.
+			found = _along(line, SIDE_M, BASALT_FIRST_M if id == &"basalt_ridge" else FIRST_M, used)
 		if id == &"basalt_ridge":
 			for spot: Vector2 in BASALT_WAY_SPOTS:
 				if _clear(spot) and _apart(spot, found):
 					found.append(spot)
 		_spots[id] = found
-	return _spots[id]
 
 
 ## Forget the worked-out spots (for tests that reload the table).
@@ -94,30 +113,49 @@ static func reset() -> void:
 	_spots.clear()
 
 
-static func _along(line: Array, side_m: float) -> Array[Vector2]:
+static func _along(line: Array, side_m: float, first_m: float, used: Dictionary) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var walked: float = 0.0
-	var next: float = FIRST_M
+	var next: float = first_m
 	var side: float = 1.0
 	for i: int in range(line.size() - 1):
 		var run: Vector2 = line[i + 1] - line[i]
 		var length: float = run.length()
 		if length <= 0.0:
 			continue
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		var segment: Array = [a, b] if a < b else [b, a]
+		var earlier: Array = used.get(segment, [])
+		var placed_here: Array[Vector2] = []
 		var across: Vector2 = Vector2(-run.y, run.x) / length
 		while next <= walked + length:
 			var on_line: Vector2 = line[i] + run * ((next - walked) / length)
 			var placed: bool = false
 			for trial: float in [side, -side]:
 				var spot: Vector2 = on_line + across * side_m * trial
-				if _clear(spot):
+				if _clear(spot) and not earlier.any(func(other: Vector2) -> bool:
+						return spot.distance_to(other) < SPACING_M):
 					out.append(spot)
+					placed_here.append(spot)
 					placed = true
 					break
 			if placed:
 				side = -side
 			next += SPACING_M
+		if not placed_here.is_empty():
+			used[segment] = earlier + placed_here
 		walked += length
+	return out
+
+
+## Every pad a rover is used from: the tunnel pad, the zone pads and the biome markers.
+static func _pads() -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2(GameState.TUNNEL_PAD.x, GameState.TUNNEL_PAD.z)]
+	for zone: StringName in PathNetwork.ZONE_SITES:
+		out.append(BiomeData.zone_pad(zone))
+	for id: StringName in BiomeMarkers.spoke_ids():
+		out.append(BiomeData.marker(id))
 	return out
 
 
@@ -141,6 +179,13 @@ static func _clear(at: Vector2) -> bool:
 		return false
 	if BiomeData.branch_gap(at) < BRANCH_SIDE_M - 0.01:
 		return false
+	# A plaza has its own ring of lamps (StationPlazas): no road lamp on its paint or the metre round it.
+	if StationPlazas.near(at, PLAZA_CLEAR_M):
+		return false
+	# No lamp stands where a rover pad is used from (a route to another biome may pass one).
+	for pad: Vector2 in _pads():
+		if at.distance_to(pad) <= GameState.TUNNEL_PAD_REACH_M:
+			return false
 	# Lamp and sign positions are fixed, including when the world seed is loaded later.
 	for box: Vector4 in BiomeData.spots(0):
 		if absf(at.x - box.x) < box.z + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + SPOT_CLEAR_M:

@@ -23,7 +23,14 @@ func _cells(count: int) -> Array[Vector2i]:
 	for x: int in range(-20, 20, 4):
 		for z: int in range(-20, 20, 4):
 			var cell := Vector2i(x, z)
-			if found.size() < count and StonePieces.problem(cell, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed) == "":
+			if found.size() >= count:
+				continue
+			# The cell and its four neighbours must be open: a test builds walls around it.
+			var open: bool = true
+			for around: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if StonePieces.problem(cell + around, StonePieces.WALL, _no_pieces, _none, _no_dug, GameState.world_seed) != "":
+					open = false
+			if open:
 				found.append(cell)
 	return found
 
