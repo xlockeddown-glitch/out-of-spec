@@ -286,3 +286,158 @@ func test_run_markers_outnumber_the_route_points() -> String:
 	if count <= route.size():
 		return "RUN built %d markers for %d route points." % [count, route.size()]
 	return ""
+
+
+## Fix round 3: a guest's zone change, a depth change or a field rover's scoped
+## emit must not put a host who is out on the errand back beside the tractor.
+func test_rover_place_changed_leaves_an_on_foot_host_where_they_stand() -> String:
+	var all: Array = _host_walkers(GameState.TRACTOR_JOB_RUN)
+	var state: Node = all[1]
+	var walkers: Node = all[2]
+	var far := Vector3(41.0, 0.0, -37.0)
+	walkers.stand(HOST, far)
+	state.rover_place_changed.emit()
+	if not walkers.is_out(HOST):
+		return _end_with("An unscoped rover_place_changed put the host back in the seat.")
+	if walkers.spot(walkers.out[HOST]).distance_to(far) > 0.01:
+		return _end_with("An unscoped rover_place_changed moved the host to %s." % walkers.spot(walkers.out[HOST]))
+	state.rover_place_scope = GameState.TUNNEL_ROVER
+	state.rover_place_changed.emit()
+	state.rover_place_scope = ""
+	if not walkers.is_out(HOST) or walkers.spot(walkers.out[HOST]).distance_to(far) > 0.01:
+		return _end_with("A scoped rover_place_changed moved the host.")
+	# A host who is not on foot (as after a load) is still stood beside the tractor.
+	walkers.out.erase(HOST)
+	state.rover_place_changed.emit()
+	if not walkers.is_out(HOST):
+		return _end_with("A seated host mid-job must be stood beside the tractor.")
+	# A finished job keeps the old rule: the walkers are cleared.
+	state.tractor_job = GameState.TRACTOR_JOB_DONE
+	state.rover_place_changed.emit()
+	if walkers.is_out(HOST):
+		return _end_with("With the job done, rover_place_changed must clear the walkers as before.")
+	return _end_with("")
+
+
+## A save with the part fitted but the tractor not yet boarded loads on foot,
+## so getting in still finishes the job and posts the controls line.
+func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> String:
+	return _with_live(func() -> String:
+		GameState.tractor_job = GameState.TRACTOR_JOB_BOARD
+		GameState.ensure_player_rover(HOST)
+		var farm_data: Dictionary = GameState.farm_to_dict()
+		CoopWalkers.forget()
+		var problem: String = GameState.farm_from_dict(farm_data)
+		if problem != "":
+			return problem
+		GameState.rover_place_changed.emit()  # as SaveGame does after a load
+		if GameState.tractor_job != GameState.TRACTOR_JOB_BOARD:
+			return "A BOARD load is at step %d." % GameState.tractor_job
+		if not CoopWalkers.is_out(HOST):
+			return "A BOARD load must put the host on foot beside the tractor."
+		var said_before: int = GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE)
+		var boarding: String = GameState.get_into_rover(HOST)
+		if boarding != "":
+			return "Boarding after a BOARD load gave '%s'." % boarding
+		if GameState.tractor_job != GameState.TRACTOR_JOB_DONE or CoopWalkers.is_out(HOST):
+			return "Boarding after a BOARD load must finish the job, at %d." % GameState.tractor_job
+		if GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE) != said_before + 1:
+			return "Boarding must post the controls line once."
+		return ""
+	)
+
+
+func test_burst_speed_covers_a_buffed_run() -> String:
+	var fastest: float = Walker.speed_for(true) * (1.0 + MealBuffs.MAX_MAGNITUDE)
+	if MealBuffs.MAX_MAGNITUDE < 0.15 or WalkersScript.BURST_MPS <= Walker.speed_for(true) * 1.15:
+		return "BURST_MPS %s does not cover a 1.15x run." % WalkersScript.BURST_MPS
+	if WalkersScript.BURST_MPS <= fastest:
+		return "BURST_MPS %s must be above the fastest run %s." % [WalkersScript.BURST_MPS, fastest]
+	var walkers: Node = WalkersScript.new()
+	var sane: bool = walkers.is_sane([0.0, 0.0, 0.0, 0.0, fastest])
+	walkers.free()
+	if not sane:
+		return "A pose at the buffed run speed %s must be sane." % fastest
+	return ""
+
+
+func test_farm_dict_problem_rejects_a_bad_tractor_job() -> String:
+	var gs: GameStateScript = _state()
+	gs._set_up_farm(424242)
+	var data: Dictionary = gs.farm_to_dict()
+	if gs.farm_dict_problem(data) != "":
+		return _end_with("A fresh farm must be valid: %s" % gs.farm_dict_problem(data))
+	for bad: Variant in [-1, 7, "3", 2.0, null]:
+		var copy: Dictionary = data.duplicate(true)
+		copy["tractor_job"] = bad
+		if gs.farm_dict_problem(copy) == "":
+			return _end_with("tractor_job %s must be rejected." % [bad])
+	for good: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_DONE]:
+		var copy: Dictionary = data.duplicate(true)
+		copy["tractor_job"] = good
+		if gs.farm_dict_problem(copy) != "":
+			return _end_with("tractor_job %d must be accepted." % good)
+	return _end_with("")
+
+
+func test_the_step_is_sent_to_guests_when_it_changes() -> String:
+	if FarmSync.SHOWN_BY.get(&"tractor_job_changed") != ["tractor_job"]:
+		return "FarmSync.SHOWN_BY must map tractor_job_changed to tractor_job."
+	var gs: GameStateScript = _state()
+	gs._set_up_farm(424242)
+	var heard: Array[int] = []
+	gs.tractor_job_changed.connect(func() -> void: heard.append(gs.tractor_job))
+	gs.begin_tractor_job()
+	gs.tractor_note_move(HOST, Vector3(0, 0, 2), Vector3(6, 0, 2))
+	if heard != [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_RUN]:
+		return _end_with("tractor_job_changed was heard at %s." % [heard])
+	return _end_with("")
+
+
+## The guest's requests go through FarmCommands.execute as they do over the wire.
+func test_execute_refuses_a_guest_on_every_job_step() -> String:
+	var all: Array = _host_walkers(GameState.TRACTOR_JOB_PICK_UP)
+	var host: Node = all[0]
+	var state: Node = all[1]
+	var walkers: Node = all[2]
+	host.commands.state = state
+	var site: Vector2 = state.tractor_errand_at()
+	var rover_at: Vector3 = state.parked_rover_transform(GameState.ROVER).origin
+	# The guest stands where the host's request would work.
+	walkers.stand(GUEST, Vector3(site.x, 0.0, site.y))
+	var picked: Variant = host.commands.execute(GUEST, &"tractor_pick_up", [site.x, site.y])
+	if not picked is String or picked == "" or state.tractor_job != GameState.TRACTOR_JOB_PICK_UP:
+		return _end_with("A guest tractor_pick_up gave '%s', step %d." % [picked, state.tractor_job])
+	if int(state.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) != 0:
+		return _end_with("A guest pick-up must not give the part.")
+	state.walk_collectibles[GameState.TRACTOR_PART_ID] = 1
+	state.tractor_job = GameState.TRACTOR_JOB_INVENTORY
+	var opened: Variant = host.commands.execute(GUEST, &"tractor_inventory_opened", [])
+	if not opened is String or opened == "" or state.tractor_job != GameState.TRACTOR_JOB_INVENTORY:
+		return _end_with("A guest tractor_inventory_opened gave '%s', step %d." % [opened, state.tractor_job])
+	state.tractor_job = GameState.TRACTOR_JOB_FIT
+	walkers.stand(GUEST, rover_at + Vector3(1.5, 0.0, 0.0))
+	var fitted: Variant = host.commands.execute(GUEST, &"tractor_fit", [rover_at.x, rover_at.z])
+	if not fitted is String or fitted == "" or state.tractor_job != GameState.TRACTOR_JOB_FIT:
+		return _end_with("A guest tractor_fit gave '%s', step %d." % [fitted, state.tractor_job])
+	if int(state.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) != 1 or not state.tractor_locked():
+		return _end_with("A guest fit must not consume the part or unlock the tractor.")
+	return _end_with("")
+
+
+func test_execute_refuses_move_rover_from_the_host_in_the_locked_rover() -> String:
+	var all: Array = _host_walkers(GameState.TRACTOR_JOB_RUN)
+	var host: Node = all[0]
+	var state: Node = all[1]
+	var walkers: Node = all[2]
+	host.commands.state = state
+	if walkers.is_out(HOST) or walkers.is_riding(HOST):
+		return _end_with("The host must be seated for this check.")
+	var zone_before: String = state.rover_zone
+	for action: StringName in [&"move_rover", &"move_rover_aquifer", &"move_rover_ice"]:
+		var refused: Variant = host.commands.execute(HOST, action, [true])
+		if refused != GameState.TRACTOR_LOCK_TEXT:
+			return _end_with("%s in the locked rover gave '%s'." % [action, refused])
+	if state.rover_zone != zone_before:
+		return _end_with("A refused move_rover changed the rover's zone.")
+	return _end_with("")

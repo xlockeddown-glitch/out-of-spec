@@ -31,8 +31,9 @@ const WALK_SLACK_M: float = 0.05
 ## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
 const AREA_SLACK_M: float = 1.0
 const AREA_ENTRY_M: float = 3.0
-## Above the farm walker's run speed (4.0 * 1.8, slice 336), for a late message.
-const BURST_MPS: float = 8.0
+## Above the farm walker's run with the best meal buff (4.0 * 1.8 * 1.15 = 8.28,
+## slice 336), for a late message.
+const BURST_MPS: float = 9.0
 ## A guest farther than this from where the host has it goes there. Below
 ## BURST_M, so the host can always take what is left [PLACEHOLDER].
 const SNAP_M: float = 17.0
@@ -452,10 +453,20 @@ func _on_rover_place() -> void:
 			var rid: String = str(riding[pid])
 			if farm.rover_is_away(rid):
 				away_riders[str(pid)] = rid
+	# Slice 336: a host on foot earning the tractor stays where they stand
+	# (a guest's zone change or a depth change is not theirs).
+	var host_id: String = GameState.HOST_PLAYER_ID
+	var keep_host: bool = _tractor_job_open() and is_out(host_id)
+	var host_pose: Variant = out[host_id] if keep_host else null
+	var host_heard: Variant = _heard_at.get(host_id) if keep_host else null
 	for player_id: String in out:
 		_heard_at.erase(player_id)
 	out.clear()
 	_reach.clear()
+	if keep_host:
+		out[host_id] = host_pose
+		if host_heard != null:
+			_heard_at[host_id] = host_heard
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -484,14 +495,21 @@ func _on_rover_place() -> void:
 
 ## Slice 336: on the host, a loaded farm with an unfinished tractor job starts
 ## on foot beside the host rover. A finished job (and every old save) does not.
+## BOARD is still the job: boarding is what finishes it. A host already on foot
+## is left where they stand.
 func stand_host_for_tractor() -> void:
-	if farm == null or _is_guest():
-		return
-	if not farm.get("tractor_job") is int or int(farm.tractor_job) >= GameState.TRACTOR_JOB_BOARD:
-		return
-	if not farm.rover_transforms.has(GameState.ROVER) or farm.rover_is_away(GameState.ROVER):
+	if not _tractor_job_open() or is_out(GameState.HOST_PLAYER_ID):
 		return
 	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, 0))
+
+
+## Host: the tractor job is unfinished and the host rover is at the farm.
+func _tractor_job_open() -> bool:
+	if farm == null or _is_guest():
+		return false
+	if not farm.get("tractor_job") is int or int(farm.tractor_job) >= GameState.TRACTOR_JOB_DONE:
+		return false
+	return farm.rover_transforms.has(GameState.ROVER) and not farm.rover_is_away(GameState.ROVER)
 
 
 func forget() -> void:
