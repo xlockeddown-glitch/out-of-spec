@@ -31,7 +31,9 @@ const WALK_SLACK_M: float = 0.05
 ## Late-message slack on an area move, and how near the start a guest enters [PLACEHOLDER].
 const AREA_SLACK_M: float = 1.0
 const AREA_ENTRY_M: float = 3.0
-const BURST_MPS: float = 5.0
+## Above the farm walker's run with the best meal buff (4.0 * 1.8 * 1.15 = 8.28,
+## slice 336), for a late message.
+const BURST_MPS: float = 9.0
 ## A guest farther than this from where the host has it goes there. Below
 ## BURST_M, so the host can always take what is left [PLACEHOLDER].
 const SNAP_M: float = 17.0
@@ -49,7 +51,7 @@ const GRACE_MS: int = 1500
 const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
-const ON_FOOT: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure"]
+const ON_FOOT: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure"]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
 const WHILE_RIDING: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight"]
 const REFUSAL: String = "On foot. Get in the rover first."
@@ -105,8 +107,14 @@ func start(with_session: Node, with_farm: Node, with_rovers: Node) -> void:
 	session.player_left.connect(_on_player_left)
 	session.joined.connect(forget.unbind(1))
 	farm.farm_loaded.connect(forget)
+	# Slice 336: after the forget above, a farm whose tractor job is unfinished
+	# puts its host back on foot beside the parked rover.
+	farm.farm_loaded.connect(stand_host_for_tractor)
 	# The rover is in another scene, and everyone with it [ASSUMPTION].
 	farm.rover_place_changed.connect(_on_rover_place)
+	# A load emits rover_place_changed after farm_loaded, which clears walkers:
+	# stand the host again after it (never when that rover is away).
+	farm.rover_place_changed.connect(stand_host_for_tractor)
 
 
 func _process(_delta: float) -> void:
@@ -253,9 +261,15 @@ func heard(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 func get_in(player_id: String) -> String:
 	if is_riding(player_id):
 		return "Hop off first."
+	if farm.has_method(&"tractor_lock_for"):
+		var locked: String = farm.tractor_lock_for(player_id)
+		if locked != "":
+			return locked
 	if is_out(player_id) and not _near_rover(player_id, spot(out[player_id])):
 		return "The rover is too far away."
 	_go_in(player_id)
+	if farm.has_method(&"tractor_boarded"):
+		farm.tractor_boarded(player_id)
 	return ""
 
 
@@ -267,6 +281,10 @@ func ride(player_id: String, rover_id: String) -> String:
 		return "Get out on foot first."
 	if rover_id == "" or rover_id == farm.TUNNEL_ROVER:
 		return "You cannot ride that rover."
+	if farm.has_method(&"tractor_board_refusal"):
+		var locked: String = farm.tractor_board_refusal(player_id, rover_id)
+		if locked != "":
+			return locked
 	if rover_id == farm.rover_for(player_id):
 		return "That is your own rover. Get in instead."
 	if farm.rover_is_away(rover_id) or not farm.rover_transforms.has(rover_id):
@@ -368,14 +386,16 @@ func went_hopped_off(x: float, z: float) -> void:
 	out[farm.local_player_id] = [x, Terrain.height(Vector2(x, z), farm.dug), z, 0.0, 0.0]
 
 
-## Where this screen's walker is now. Each tick.
-func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
+## Where this screen's walker is now. Each tick. `running` says walk_run is held.
+func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec(), running: bool = false) -> void:
 	# The walker has a tick left after its player got in.
 	if not is_out(farm.local_player_id):
 		return
 	var pose: Array = [at.x, at.y, at.z, yaw, speed_mps]
 	if not _is_guest() and speed_mps > 0.0:
 		_count_walk(farm.local_player_id, spot(out[farm.local_player_id]), at)
+		if farm.has_method(&"tractor_note_move"):
+			farm.tractor_note_move(farm.local_player_id, spot(out[farm.local_player_id]), at, running)
 	out[farm.local_player_id] = pose
 	if _is_guest() and _is_due(pose, now):
 		session.walk(pose)
@@ -433,10 +453,20 @@ func _on_rover_place() -> void:
 			var rid: String = str(riding[pid])
 			if farm.rover_is_away(rid):
 				away_riders[str(pid)] = rid
+	# Slice 336: a host on foot earning the tractor stays where they stand
+	# (a guest's zone change or a depth change is not theirs).
+	var host_id: String = GameState.HOST_PLAYER_ID
+	var keep_host: bool = _tractor_job_open() and is_out(host_id)
+	var host_pose: Variant = out[host_id] if keep_host else null
+	var host_heard: Variant = _heard_at.get(host_id) if keep_host else null
 	for player_id: String in out:
 		_heard_at.erase(player_id)
 	out.clear()
 	_reach.clear()
+	if keep_host:
+		out[host_id] = host_pose
+		if host_heard != null:
+			_heard_at[host_id] = host_heard
 	asking = false
 	_own_changed_at = -GRACE_MS
 	if _is_guest():
@@ -461,6 +491,25 @@ func _on_rover_place() -> void:
 			_heard_at[pid] = now
 		_broadcast_crew()
 		_sent_at = -STILL_MS
+
+
+## Slice 336: on the host, a loaded farm with an unfinished tractor job starts
+## on foot beside the host rover. A finished job (and every old save) does not.
+## BOARD is still the job: boarding is what finishes it. A host already on foot
+## is left where they stand.
+func stand_host_for_tractor() -> void:
+	if not _tractor_job_open() or is_out(GameState.HOST_PLAYER_ID):
+		return
+	stand(GameState.HOST_PLAYER_ID, _clear_side_spot(GameState.ROVER, 0))
+
+
+## Host: the tractor job is unfinished and the host rover is at the farm.
+func _tractor_job_open() -> bool:
+	if farm == null or _is_guest():
+		return false
+	if not farm.get("tractor_job") is int or int(farm.tractor_job) >= GameState.TRACTOR_JOB_DONE:
+		return false
+	return farm.rover_transforms.has(GameState.ROVER) and not farm.rover_is_away(GameState.ROVER)
 
 
 func forget() -> void:
@@ -655,6 +704,8 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var elapsed_s: float = maxf(0.0, (now - heard) / 1000.0)
 	if speed > STOPPED_MPS:
 		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M)
+		if farm.has_method(&"tractor_note_move"):
+			farm.tractor_note_move(player_id, spot(out[player_id]), to, speed > Walker.SPEED_MPS + 0.1)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
 

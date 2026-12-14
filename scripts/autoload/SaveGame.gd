@@ -89,6 +89,7 @@ func start_new(path: String = "") -> String:
 	farm_open = false
 	GameClock.elapsed_days = 0.0
 	GameState.new_farm()
+	GameState.begin_tractor_job()
 	# The first quests are offered before the first save.
 	GameState.update_quests()
 	if playtest():

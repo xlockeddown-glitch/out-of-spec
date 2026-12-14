@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 ## [PLACEHOLDER]
 const SPEED_MPS: float = 4.0
+## Holding walk_run (Shift) runs this much faster on the farm (slice 336).
+const RUN_MULTIPLIER: float = 1.8
 const RADIUS_M: float = 0.3
 const TALL_M: float = 1.6
 const CLIMB_DEG: float = 50.0
@@ -23,6 +25,8 @@ const FREE_WAYS: int = 24
 
 var camera: Camera3D
 var model := WalkerModel.new()
+## True while walk_run is held (set each physics tick, and by walk()).
+var running: bool = false
 
 
 func _init() -> void:
@@ -55,8 +59,9 @@ func _physics_process(delta: float) -> void:
 	var keys := Vector2.ZERO if RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) else Vector2(
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
+	running = Input.is_action_pressed(&"walk_run")
 	walk(heading(keys, camera.global_basis), delta)
-	CoopWalkers.moved(global_position, rotation.y, model.speed_mps)
+	CoopWalkers.moved(global_position, rotation.y, model.speed_mps, Time.get_ticks_msec(), running)
 
 
 ## Lifts it out of ground that rose under it. To ground that sank it falls.
@@ -116,9 +121,15 @@ static func _is_free(at: Vector2) -> bool:
 	return true
 
 
+## The speed for a held (or not held) walk_run key, before wading.
+static func speed_for(is_running: bool) -> float:
+	return SPEED_MPS * RUN_MULTIPLIER if is_running else SPEED_MPS
+
+
 func walk(to: Vector3, delta: float) -> void:
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
-	var speed_mps: float = SPEED_MPS * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
+	running = Input.is_action_pressed(&"walk_run")
+	var speed_mps: float = speed_for(running) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
 	# Wading, as the rover does.
 	var here := Vector2(global_position.x, global_position.z)
 	if Terrain.water_depth_m(here) > 0.0 or PitWater.is_wading(here):

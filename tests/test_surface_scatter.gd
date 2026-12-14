@@ -421,7 +421,7 @@ func test_pinned_land_hashes_and_protocol_after_build() -> String:
 	for result: String in results:
 		if not result.is_empty():
 			return result
-	return "" if CoopSession.PROTOCOL == 127 else "Expected co-op protocol 127"
+	return "" if CoopSession.PROTOCOL == 128 else "Expected co-op protocol 128"
 
 
 func _use_seed(seed_value: int) -> Dictionary:
