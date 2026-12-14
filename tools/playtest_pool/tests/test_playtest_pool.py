@@ -1,9 +1,14 @@
+import io
 import json
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import cards as cardlib  # noqa: E402
@@ -125,10 +130,48 @@ class Rotation(unittest.TestCase):
                 self.assertTrue({"style", "area"} <= {c["meta"]["type"] for c in got})
                 self.assertEqual(len({c["meta"]["focus"] for c in got}), len(got))
 
-    def test_tiny_pool_not_whole(self):
-        pool = fake_pool()[:5]
-        got = rotation.pick(pool, {"last_used": {}, "last_set": []}, 5, random.Random(1))
-        self.assertLess(len(got), len(pool))
+    def test_pool_of_five_or_fewer_rejected(self):
+        for size in range(6):
+            for n in (4, 5):
+                with self.subTest(size=size, n=n):
+                    with self.assertRaisesRegex(ValueError, "at least 6 cards"):
+                        rotation.pick(fake_pool()[:size], {}, n)
+
+    def test_pool_without_enough_distinct_focuses_rejected(self):
+        pool = fake_pool()
+        for card in pool:
+            card["meta"]["focus"] = "same"
+        with self.assertRaisesRegex(ValueError, "pick 4 cards with distinct focuses"):
+            rotation.pick(pool, {})
+
+    def test_focus_deduplication_can_leave_five_card_pick_short(self):
+        pool = fake_pool()
+        for i, card in enumerate(pool):
+            card["meta"]["focus"] = f"focus{i % 4}"
+        self.assertEqual(len(rotation.pick(pool, {}, 4)), 4)
+        with self.assertRaisesRegex(ValueError, "pick 5 cards with distinct focuses"):
+            rotation.pick(pool, {}, 5)
+
+    def test_pool_without_style_rejected(self):
+        pool = fake_pool()
+        for card in pool:
+            card["meta"]["type"] = "area"
+        with self.assertRaisesRegex(ValueError, "no style card"):
+            rotation.pick(pool, {})
+
+    def test_pool_without_area_rejected(self):
+        with self.assertRaisesRegex(ValueError, "no area card"):
+            rotation.pick(fake_pool()[:7], {})
+
+    def test_area_can_replace_style_with_same_focus(self):
+        pool = fake_pool()[:5] + fake_pool()[7:8]
+        area = pool[-1]
+        area["meta"]["focus"] = pool[0]["meta"]["focus"]
+        state = {"last_used": {"c4": 1, "c7": 1}}
+        picked = rotation.pick(pool, state, 4, random.Random(0))
+        self.assertIn(area, picked)
+        self.assertNotIn(pool[0], picked)
+        self.assertEqual(len({card["meta"]["focus"] for card in picked}), 4)
 
     def test_favours_longest_unused(self):
         pool = fake_pool()
@@ -306,6 +349,30 @@ class Models(unittest.TestCase):
         self.assertIsNone(routerlib.extract_json("none"))
 
 
+class RouterURL(unittest.TestCase):
+    def test_local_http_and_https_urls_accepted(self):
+        for scheme in ("http", "https"):
+            for host in ("localhost", "127.0.0.1", "[::1]"):
+                url = f"{scheme}://{host}:8765/mcp"
+                with self.subTest(url=url):
+                    self.assertEqual(routerlib.Router(url=url).url, url)
+
+    def test_remote_and_non_http_urls_rejected(self):
+        for url in (
+            "http://example.com/mcp",
+            "https://localhost.example.com/mcp",
+            "http://localhost@example.com/mcp",
+            "http://127.0.0.2/mcp",
+            "http://[::2]/mcp",
+            "ftp://localhost/mcp",
+            "//localhost/mcp",
+            "http:///mcp",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    routerlib.Router(url=url)
+
+
 class _CannedRouter(routerlib.Router):
     """Router with no network: start_job gives a job id, job_result plays `replies` in order."""
 
@@ -424,6 +491,96 @@ class Script(unittest.TestCase):
         found, notes = run_round.clean_findings(routerlib.extract_json(fr.ask("grok", ".", "PHASE 2 report")))
         self.assertEqual(len(found), 1)
         self.assertTrue(notes)
+
+
+class RunRound(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "playtest"
+        self.agents = root / "agents"
+        self.agents.mkdir(parents=True)
+        self.card = self.agents / "sample.md"
+        self.card.write_bytes(SAMPLE.replace("\n", "\r\n").encode("utf-8"))
+        self.state = self.agents / "rotation_state.json"
+        self.findings = root / "findings"
+        self.findings.mkdir()
+        self.runs = root / "runs"
+        self.enterContext(patch.object(run_round, "RUNS_DIR", self.runs))
+        self.enterContext(patch.object(rotation, "STATE_PATH", self.state))
+        self.enterContext(patch.object(findlib, "FINDINGS_DIR", self.findings))
+        self.enterContext(patch.object(cardlib, "CARDS_DIR", self.agents))
+        load_all = cardlib.load_all
+        self.enterContext(patch.object(cardlib, "load_all", lambda: load_all(self.agents)))
+        self.client = routerlib.FakeRouter(script={"steps": [{"do": "state"}]})
+        self.enterContext(patch.object(routerlib, "Router", return_value=self.client))
+        self.ask = self.enterContext(patch.object(self.client, "ask", wraps=self.client.ask))
+        self.subprocess_run = self.enterContext(patch.object(subprocess, "run"))
+        self.subprocess_run.side_effect = AssertionError("unexpected subprocess")
+        self.output = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def test_rejected_phase2_notes_preserve_card_and_round_completes(self):
+        before = self.card.read_bytes()
+        self.client.findings = {"findings": [], "notes": "## Invalid heading"}
+        with patch.object(run_round, "run_driver", return_value=True) as driver:
+            self.assertEqual(run_round.main(["--cards", "sample"]), 0)
+        driver.assert_called_once()
+        self.assertIn("notes edit rejected", self.output.getvalue())
+        self.assertEqual(self.card.read_bytes(), before)
+        self.assertEqual(rotation.load_state(self.state)["last_set"], ["sample"])
+        self.assertTrue((self.findings / "runs.jsonl").is_file())
+
+    def test_dry_run_preserves_repo_state_and_findings(self):
+        repo = run_round.REPO / "playtest"
+        originals = {
+            self.state: repo / "agents" / "rotation_state.json",
+            self.findings / "ledger.jsonl": repo / "findings" / "ledger.jsonl",
+            self.findings / "runs.jsonl": repo / "findings" / "runs.jsonl",
+        }
+        for copy, original in originals.items():
+            shutil.copyfile(original, copy)
+        before = {path: path.read_bytes() for path in [*originals, *originals.values(), self.card]}
+        with patch.object(run_round, "run_driver") as driver:
+            self.assertEqual(run_round.main(["--cards", "sample", "--dry-run"]), 0)
+        driver.assert_not_called()
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+        sandbox, = self.runs.glob("*/_dry")
+        self.assertTrue((sandbox / "rotation_state.json").is_file())
+        self.assertTrue((sandbox / "findings" / "ledger.jsonl").is_file())
+        self.assertTrue((sandbox / "findings" / "runs.jsonl").is_file())
+
+    def test_driver_timeout_returns_false_and_logs(self):
+        self.subprocess_run.side_effect = subprocess.TimeoutExpired("godot", run_round.DRIVER_TIMEOUT_S)
+        logs = []
+        self.assertIs(
+            run_round.run_driver("godot", self.runs / "script.json", self.runs, None, False, logs.append),
+            False,
+        )
+        self.assertIn("driver failed", logs[0])
+        self.assertIn("timed out", logs[0])
+
+    def test_timeout_still_reaches_phase2(self):
+        self.subprocess_run.side_effect = subprocess.TimeoutExpired("godot", run_round.DRIVER_TIMEOUT_S)
+        self.assertEqual(run_round.main(["--cards", "sample", "--no-edit"]), 0)
+        self.subprocess_run.assert_called_once()
+        self.assertIn("driver failed", self.output.getvalue())
+        self.assertIn("timed out", self.output.getvalue())
+        self.assertEqual(self.ask.call_count, 2)
+        self.assertIn("PHASE 2", self.ask.call_args.args[2])
+
+    def test_partial_result_reaches_phase2_with_early_end_note(self):
+        def partial_driver(godot, script_path, out_dir, seed, playtest, log):
+            result = {"complete": False, "ended_by": "game_quit", "steps": [{"i": 0}, {"i": 4}]}
+            (out_dir / "result.json").write_text(json.dumps(result), encoding="utf-8")
+            return False
+
+        with patch.object(run_round, "run_driver", side_effect=partial_driver) as driver:
+            self.assertEqual(run_round.main(["--cards", "sample", "--no-edit"]), 0)
+        driver.assert_called_once()
+        self.assertEqual(self.ask.call_count, 2)
+        prompt = self.ask.call_args.args[2]
+        self.assertIn("PHASE 2", prompt)
+        self.assertIn("ended early after step 4", prompt)
+        self.assertIn('"complete": false', prompt)
+        self.assertIn('"ended_by": "game_quit"', prompt)
 
 
 if __name__ == "__main__":

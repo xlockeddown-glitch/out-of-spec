@@ -10,6 +10,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 URL = "http://localhost:8765/mcp"
 PROTOCOL = "2025-03-26"
@@ -80,6 +81,9 @@ def _parse_body(raw: str) -> dict:
 
 class Router:
     def __init__(self, url: str = URL, timeout_s: float = 20 * 60, poll_wait_s: int = 25):
+        parsed = urlsplit(url)
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("router URL must use HTTP or HTTPS with a localhost, 127.0.0.1, or ::1 host")
         self.url = url
         self.timeout_s = timeout_s
         self.poll_wait_s = poll_wait_s
