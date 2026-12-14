@@ -102,12 +102,13 @@ func _physics_process(_delta: float) -> void:
 		_own.position = at
 		_own.rotation.y = rover.global_rotation.y
 		add_child(_own)
-		camera.target = _own
 	elif _own.global_position.distance_to(at) > MOVED_M:
 		_own.global_position = at
 		_own.velocity = Vector3.ZERO
 		# The host may have refused its way out of water that turned deep.
 		_own.leave_deep_water()
+	# Every step, so the view stays on the walker for the whole time they are out.
+	camera.target = _own
 	_own.model.set_suit(WalkerModel.suit_for(own, CoopSession.players))
 	_own.model.set_loadout(_parts_of(own))
 	_own.model.set_coat_color(_coat_of(own))

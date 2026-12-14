@@ -265,3 +265,24 @@ func test_the_farm_walker_runs_faster_with_walk_run_held() -> String:
 	if ran <= walked * 1.5:
 		return "With walk_run held the walker goes %s, walking %s." % [ran, walked]
 	return ""
+
+
+## RUN places a disc about every 2.5 m, so the marker node has more children than corners.
+func test_run_markers_outnumber_the_route_points() -> String:
+	var saved_local: String = GameState.local_player_id
+	var saved_job: int = GameState.tractor_job
+	GameState.local_player_id = GameState.HOST_PLAYER_ID
+	GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+	var farm: Node = (load("res://scripts/main_farm.gd") as GDScript).new()
+	var markers := Node3D.new()
+	farm.set(&"_tractor_markers", markers)
+	farm.call(&"_refresh_tractor_markers")
+	var route: Array = GameState.tractor_route()
+	var count: int = markers.get_child_count()
+	markers.free()
+	farm.free()
+	GameState.local_player_id = saved_local
+	GameState.tractor_job = saved_job
+	if count <= route.size():
+		return "RUN built %d markers for %d route points." % [count, route.size()]
+	return ""

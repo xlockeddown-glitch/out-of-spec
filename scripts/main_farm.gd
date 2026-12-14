@@ -110,7 +110,7 @@ var _dug_depth: int = 0
 ## When this screen last pressed dig, so a snapshot or the other player's dig isn't ours.
 var _dig_pressed_msec: int = -OWN_DIG_MS
 var _walkers: FarmWalkers
-## Slice 336: small markers along the errand route, while the job is at RUN.
+## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
 var _animals: WildAnimals
@@ -163,6 +163,17 @@ const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
 const HINT_CLEAR_PX: float = 90.0
+## Slice 336: discs along the errand, far enough apart to read at the farm zoom.
+const TRACTOR_MARK_STEP_M: float = 2.5
+const TRACTOR_DISC_R_M: float = 0.3
+const TRACTOR_DISC_H_M: float = 0.08
+## Disc centre above the ground height the walker uses.
+const TRACTOR_DISC_LIFT_M: float = 0.14
+const TRACTOR_BEACON_R_M: float = 0.2
+const TRACTOR_BEACON_H_M: float = 3.0
+## The fit post starts above the parked cab.
+const TRACTOR_FIT_LIFT_M: float = 2.2
+const TRACTOR_PART_H_M: float = 0.38
 
 
 func _exit_tree() -> void:
@@ -431,7 +442,7 @@ func _flat_text() -> String:
 	return RoverController.FLAT_TEXT
 
 
-## Slice 336: rebuilds the errand route markers for the current step.
+## Slice 336: rebuilds the errand markers for the current step. WALK shows none.
 func _refresh_tractor_markers() -> void:
 	if _tractor_markers == null:
 		return
@@ -439,34 +450,124 @@ func _refresh_tractor_markers() -> void:
 		_tractor_markers.remove_child(child)
 		child.queue_free()
 	_tractor_shown_step = GameState.tractor_job
-	if not GameState.tractor_job in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP] or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+	if GameState.local_player_id != GameState.HOST_PLAYER_ID:
 		return
-	if GameState.tractor_job == GameState.TRACTOR_JOB_PICK_UP:
-		var site: Vector2 = GameState.tractor_errand_at()
-		if site != Vector2.INF:
-			var part := MeshInstance3D.new()
-			var part_mesh := BoxMesh.new()
-			part_mesh.size = Vector3(0.5, 0.3, 0.5)
-			part.mesh = part_mesh
-			var part_material := StandardMaterial3D.new()
-			part_material.albedo_color = Color(0.9, 0.3, 0.2)
-			part.material_override = part_material
-			part.position = Vector3(site.x, Terrain.height(site, GameState.dug) + 0.35, site.y)
-			_tractor_markers.add_child(part)
+	var step: int = GameState.tractor_job
+	if step == GameState.TRACTOR_JOB_RUN:
+		_tractor_show_route()
+	elif step == GameState.TRACTOR_JOB_PICK_UP:
+		_tractor_show_part()
+	elif step == GameState.TRACTOR_JOB_FIT:
+		_tractor_show_fit_beacon()
+
+
+## Points about every `step_m` along the route, including the start of the first leg.
+func _tractor_route_samples(route: Array[Vector2], step_m: float) -> Array[Vector2]:
+	var samples: Array[Vector2] = []
+	if route.is_empty() or step_m <= 0.0:
+		return samples
+	samples.append(route[0])
+	var next_m: float = step_m
+	var walked_m: float = 0.0
+	for i: int in range(route.size() - 1):
+		var a: Vector2 = route[i]
+		var b: Vector2 = route[i + 1]
+		var leg_m: float = a.distance_to(b)
+		if leg_m <= 0.001:
+			continue
+		while next_m <= walked_m + leg_m + 0.001:
+			var along: float = clampf((next_m - walked_m) / leg_m, 0.0, 1.0)
+			var at: Vector2 = a.lerp(b, along)
+			if samples.back().distance_squared_to(at) > 0.01:
+				samples.append(at)
+			next_m += step_m
+		walked_m += leg_m
+	return samples
+
+
+func _tractor_flat_mat(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	return material
+
+
+func _tractor_glow_mat(color: Color) -> StandardMaterial3D:
+	var material := _tractor_flat_mat(color)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 2.5
+	return material
+
+
+func _tractor_add(mesh: Mesh, material: Material, at: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = at
+	_tractor_markers.add_child(node)
+
+
+func _tractor_ground(at: Vector2) -> float:
+	return Terrain.height(at, GameState.dug)
+
+
+func _tractor_disc(at: Vector2, material: Material) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = TRACTOR_DISC_R_M
+	mesh.bottom_radius = TRACTOR_DISC_R_M
+	mesh.height = TRACTOR_DISC_H_M
+	mesh.radial_segments = 10
+	_tractor_add(mesh, material, Vector3(at.x, _tractor_ground(at) + TRACTOR_DISC_LIFT_M, at.y))
+
+
+## `base_y` is the bottom of the post.
+func _tractor_beacon(at: Vector2, base_y: float, material: Material) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = TRACTOR_BEACON_R_M
+	mesh.bottom_radius = TRACTOR_BEACON_R_M
+	mesh.height = TRACTOR_BEACON_H_M
+	mesh.radial_segments = 8
+	_tractor_add(mesh, material, Vector3(at.x, base_y + TRACTOR_BEACON_H_M * 0.5, at.y))
+
+
+func _tractor_show_route() -> void:
+	var disc_mat: StandardMaterial3D = _tractor_flat_mat(Color(1.0, 0.9, 0.2))
+	for at: Vector2 in _tractor_route_samples(GameState.tractor_route(), TRACTOR_MARK_STEP_M):
+		_tractor_disc(at, disc_mat)
+	var site: Vector2 = GameState.tractor_errand_at()
+	if site != Vector2.INF:
+		_tractor_beacon(site, _tractor_ground(site) + 0.05, _tractor_glow_mat(Color(1.0, 0.72, 0.12)))
+
+
+func _tractor_show_part() -> void:
+	var site: Vector2 = GameState.tractor_errand_at()
+	if site == Vector2.INF:
 		return
-	var route: Array[Vector2] = GameState.tractor_route()
-	for i: int in route.size():
-		var at: Vector2 = route[i]
-		var marker := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.35 if i == route.size() - 1 else 0.18
-		mesh.height = mesh.radius * 2.0
-		marker.mesh = mesh
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(1.0, 0.75, 0.2)
-		marker.material_override = material
-		marker.position = Vector3(at.x, Terrain.height(at, GameState.dug) + 0.4, at.y)
-		_tractor_markers.add_child(marker)
+	var ground: float = _tractor_ground(site)
+	var body := CylinderMesh.new()
+	body.top_radius = 0.12
+	body.bottom_radius = 0.17
+	body.height = TRACTOR_PART_H_M
+	body.radial_segments = 12
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.62, 0.64, 0.66)
+	steel.metallic = 0.75
+	steel.roughness = 0.32
+	_tractor_add(body, steel, Vector3(site.x, ground + TRACTOR_PART_H_M * 0.5 + 0.02, site.y))
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.16
+	ring.outer_radius = 0.30
+	ring.rings = 8
+	ring.ring_segments = 12
+	_tractor_add(ring, _tractor_glow_mat(Color(1.0, 0.88, 0.05)), Vector3(site.x, ground + TRACTOR_PART_H_M * 0.62, site.y))
+	_tractor_beacon(site, ground + TRACTOR_PART_H_M + 0.06, _tractor_glow_mat(Color(1.0, 0.72, 0.12)))
+
+
+func _tractor_show_fit_beacon() -> void:
+	var origin: Vector3 = _rover.global_position if is_instance_valid(_rover) else GameState.parked_rover_transform(GameState.ROVER).origin
+	_tractor_beacon(Vector2(origin.x, origin.z), origin.y + TRACTOR_FIT_LIFT_M, _tractor_glow_mat(Color(1.0, 0.72, 0.12)))
 
 
 ## Slice 336: the E verb of the tractor job where the player stands, or {}.
