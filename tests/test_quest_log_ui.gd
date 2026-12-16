@@ -464,6 +464,9 @@ func test_the_host_sees_the_tractor_job_change_live() -> String:
 		if want == "" or _job_card(ui) == null or _job_step_text(ui) != want:
 			problem = "Step %d: the card says '%s', not '%s'." % [step, _job_step_text(ui), want]
 			break
+		if (QuestsUI.PIN_HINT % Controls.key_label(&"ui_accept")) in _label_texts(ui._rows):
+			problem = "The tractor job alone must not show the pin hint."
+			break
 		if QuestsUI.NONE_OPEN in _label_texts(ui._rows):
 			problem = "Step %d: a card is shown, so the panel must not say nothing is open." % step
 			break
@@ -535,6 +538,8 @@ func test_the_job_card_is_above_the_quests_and_not_a_quest() -> String:
 	var quest_card: PanelContainer = _card_of(ui, "farm_q")
 	if job == null or quest_card == null:
 		problem = "Both the job card and the quest card must show."
+	elif (QuestsUI.PIN_HINT % Controls.key_label(&"ui_accept")) not in _label_texts(ui._rows):
+		problem = "An open quest must show the pin hint."
 	elif job.get_index() > quest_card.get_index() or job.get_index() > ui._rows.find_children("Heading_*", "Label", false, false)[0].get_index():
 		problem = "The job card must come above the quest cards."
 	elif job.focus_mode != Control.FOCUS_ALL or job.find_child("FocusRing", true, false) == null:

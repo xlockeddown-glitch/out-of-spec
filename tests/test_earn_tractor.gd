@@ -452,6 +452,12 @@ func test_route_discs_are_evenly_spaced_and_reach_the_errand() -> String:
 ## A guest that joins mid-job gets the step, sees the host's changes, and keeps its rover.
 func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 	var elapsed: float = GameClock.elapsed_days
+	var speed: float = GameClock.seconds_per_day
+	var paused: bool = GameClock.paused
+	var host_days: float = GameClock._host_days
+	var host_limit: float = GameClock._host_limit
+	var was_guest: bool = FarmCommands.guest
+	var saved_local: String = GameState.local_player_id
 	var open: bool = SaveGame.farm_open
 	var events: Array = []
 	var host: Node = _host()
@@ -499,8 +505,13 @@ func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 	problem = _finish(problem)
 	host_sync.free()
 	guest_sync.free()
-	FarmCommands.guest = false
+	FarmCommands.guest = was_guest
 	GameClock.elapsed_days = elapsed
+	GameClock.seconds_per_day = speed
+	GameClock.paused = paused
+	GameClock._host_days = host_days
+	GameClock._host_limit = host_limit
+	GameState.local_player_id = saved_local
 	SaveGame.farm_open = open
 	return problem
 

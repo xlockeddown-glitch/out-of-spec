@@ -112,12 +112,22 @@ func test_the_panel_says_where_to_join_unless_a_guest() -> String:
 
 
 func test_the_join_words_are_the_title_menu_s_button() -> String:
+	var paused: bool = GameClock.paused
+	var speed: float = GameClock.seconds_per_day
+	var offer_next: bool = PickerUI.offer_next
+	var note: String = CoopScenes._note
+	var leaving: bool = CoopScenes._leaving
 	var title: Control = TitleScript.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(title)
 	var words: Array[String] = []
 	for button: Node in title.find_children("*", "Button", true, false):
 		words.append((button as Button).text)
 	title.free()
+	GameClock.paused = paused
+	GameClock.seconds_per_day = speed
+	PickerUI.offer_next = offer_next
+	CoopScenes._note = note
+	CoopScenes._leaving = leaving
 	if not CoopUI.JOIN_BUTTON in words:
 		return "The title menu has no button called '%s': %s" % [CoopUI.JOIN_BUTTON, words]
 	return ""

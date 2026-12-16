@@ -163,7 +163,8 @@ func _refresh() -> void:
 	var open_rows: Array = lists[QuestLog.OPEN]
 	_open_rows = open_rows
 	var done_rows: Array = lists[QuestLog.DONE]
-	_rows.add_child(_text(PIN_HINT % Controls.key_label(&"ui_accept"), DIM, 16))
+	if not open_rows.is_empty():
+		_rows.add_child(_text(PIN_HINT % Controls.key_label(&"ui_accept"), DIM, 16))
 	var job: Dictionary = QuestLog.tractor_job_card(GameState, GameState.local_player_id)
 	if not job.is_empty():
 		_rows.add_child(_job_card(job))
