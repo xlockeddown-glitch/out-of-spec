@@ -259,7 +259,7 @@ func test_no_script_hard_codes_a_key_in_a_prompt() -> String:
 			var n: int = 0
 			for line: String in FileAccess.get_file_as_string(dir + "/" + file).split("\n"):
 				n += 1
-				if line.strip_edges().begins_with("#") or "A picks, B closes." in line:
+				if line.strip_edges().begins_with("#"):
 					continue
 				if spot.search(line) != null and "\"" in line:
 					found.append("%s/%s:%d" % [dir, file, n])

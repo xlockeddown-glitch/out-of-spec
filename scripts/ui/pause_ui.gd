@@ -13,7 +13,7 @@ var _reduced_effects_button: CheckButton
 var _resume_button: Button
 var _quit_button: Button
 var _glyph: Label
-## True after the first press of QUIT that warned the guests.
+## True after the first press of QUIT: the next press really quits.
 var _armed: bool = false
 ## The rover block as it was when the panel opened, put back on close.
 var _blocked_before: bool = false
@@ -75,6 +75,7 @@ func _ready() -> void:
 	column.add_child(_resume_button)
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
 	_quit_button.pressed.connect(_on_quit)
+	_quit_button.focus_exited.connect(_disarm)
 	column.add_child(_quit_button)
 	CoopSession.player_joined.connect(_on_players_changed.unbind(1))
 	CoopSession.player_left.connect(_on_players_changed.unbind(1))
@@ -116,8 +117,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	if not visible:
 		_blocked_before = RoverController.input_blocked
-	_armed = false
-	_note.text = ""
+	_disarm()
 	if _reduced_effects_button != null:
 		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
 	var alone: bool = is_alone()
@@ -138,8 +138,7 @@ func _on_lost() -> void:
 func _on_players_changed() -> void:
 	if visible:
 		# The guests it warned about may be other ones now.
-		_armed = false
-		_note.text = ""
+		_disarm()
 		_apply(is_alone())
 		_text.text = _body(is_alone())
 
@@ -163,6 +162,7 @@ func _body(alone: bool) -> String:
 
 
 func close() -> void:
+	_disarm()
 	RoverController.input_blocked = _blocked_before
 	if is_inside_tree():
 		get_tree().paused = false
@@ -171,17 +171,34 @@ func close() -> void:
 		get_parent().move_child(self, 0)
 
 
+## Forgets a first QUIT press and its note.
+func _disarm() -> void:
+	_armed = false
+	if _note != null:
+		_note.text = ""
+
+
+## The first press only arms and says what the second will do.
 func _on_quit() -> void:
+	if not _armed:
+		_armed = true
+		_note.text = _arm_note()
+		return
 	if FarmCommands.guest:
 		quitter.call()
-		return
-	if CoopSession.players.size() > 1 and not _armed:
-		_armed = true
-		_note.text = "Guests will be dropped. Press again to save and quit."
 		return
 	if SaveGame.farm_open:
 		var problem: String = saver.call()
 		if problem != "":
+			# Stays armed: the next press tries the save again.
 			_note.text = "SAVE FAILED: " + problem
 			return
 	quitter.call()
+
+
+func _arm_note() -> String:
+	if FarmCommands.guest:
+		return "Press again to leave. The farm runs on at the host's."
+	if CoopSession.players.size() > 1:
+		return "Guests will be dropped. Press again to save and quit."
+	return "Press again to save and quit."

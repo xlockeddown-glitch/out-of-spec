@@ -12,10 +12,17 @@ const TEXT: Color = SkillsUI.TEXT
 const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words.
 const TITLE: String = "CONTROLS"
-const CHORD_LINE: String = "LB + RB together open the actions menu: the verbs that have no button of their own."
+## Filled with the actions menu's key (F2) and ActionsMenuUI.CHORD_TEXT.
+const CHORD_LINE: String = "%s, or %s together on a pad, opens the actions menu: every verb, also the ones with no pad button."
 ## How fast the D-pad, the stick or the arrow keys scroll it, px per second
 ## (the stick scrolls slower the less it is pushed).
 const SCROLL_SPEED: float = 600.0
+## Every row and group title is this tall, with no gap, so the list scrolls a whole
+## row at a time (a multiple of 3, so it stays whole at 1280x720 too: the UI is
+## drawn at 1920x1080 and scaled).
+const ROW_H: int = 30
+## Rows shown at once. The list's visible height is VISIBLE_ROWS * ROW_H.
+const VISIBLE_ROWS: int = 15
 ## [PLACEHOLDER] The groups, in the order shown. Each line is a verb and its action;
 ## "actions" is a run of actions shown as one line (the buy keys).
 const GROUPS: Array[Dictionary] = [
@@ -25,7 +32,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Steer left", "action": &"rover_steer_left" },
 		{ "verb": "Steer right", "action": &"rover_steer_right" },
 		{ "verb": "Re-zero the steering", "action": &"rover_zero_steering" },
-		{ "verb": "Lights low or on (the tunnels)", "action": &"rover_lights" },
+		{ "verb": "Lights low or on (tunnels; automatic on the farm)", "action": &"rover_lights" },
 		{ "verb": "Swap farm and dome", "action": &"swap_scene" },
 		{ "verb": "Use what is in front of you (Bram's bay)", "action": &"interact" },
 	] },
@@ -33,7 +40,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Get out of the rover, or back in", "action": &"get_out_in" },
 		{ "verb": "Walk (forward, left, back, right)", "move": [
 			&"rover_forward", &"rover_steer_left", &"rover_reverse", &"rover_steer_right"] },
-		{ "verb": "Run (costs stamina, in on-foot areas)", "action": &"walk_run" },
+		{ "verb": "Run (tires you only in caves and other on-foot areas)", "action": &"walk_run" },
 		{ "verb": "Jump (on Phobos and Deimos)", "action": &"rover_till" },
 		{ "verb": "Tether on or off (moons: flat steps, no jump)", "action": &"moon_tether" },
 	] },
@@ -62,11 +69,12 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Quests", "action": &"open_quests" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
-		{ "verb": "Tool roll (what you hold)", "action": &"inventory" },
+		{ "verb": "Inventory (your tool roll)", "action": &"inventory" },
 		{ "verb": "Character and tractor (name, looks, parts)", "action": &"open_picker" },
 		{ "verb": "Co-op", "action": &"open_coop" },
 		{ "verb": "Robots (at Bram's bay)", "action": &"open_robots" },
 		{ "verb": "This guide", "action": &"open_controls" },
+		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
 	] },
@@ -89,6 +97,8 @@ var _focus_before: Control
 ## The rover's input block as it was when the guide opened: it goes back to that.
 var _blocked_before: bool = false
 var _scroll_carry: float = 0.0
+## Which way the D-pad, stick or arrows last scrolled: 1 down, -1 up, 0 not since the last snap.
+var _scroll_way: int = 0
 
 
 func _ready() -> void:
@@ -106,14 +116,14 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 10)
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label(TITLE, TEAL, 30))
-	column.add_child(PlanBoardUI._label(CHORD_LINE, DIM, 18))
+	column.add_child(PlanBoardUI._label(CHORD_LINE % [Controls.key_label(&"open_actions"), ActionsMenuUI.CHORD_TEXT], DIM, 18))
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(0, 460)
+	_scroll.custom_minimum_size = Vector2(0, VISIBLE_ROWS * ROW_H)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override(&"separation", 4)
+	_rows.add_theme_constant_override(&"separation", 0)
 	_scroll.add_child(_rows)
 	_close_button = PlanBoardUI._button("CLOSE  (%s or %s)" % [Controls.key_label(Controls.CONTROLS_ACTION), Controls.key_label(&"ui_cancel")])
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -129,12 +139,33 @@ func _process(delta: float) -> void:
 	var axis: float = Input.get_axis(&"ui_up", &"ui_down")
 	if is_zero_approx(axis):
 		_scroll_carry = 0.0
+		_snap_to_row()
 		return
+	_scroll_way = int(signf(axis))
 	# Keep the part of a pixel that int() would drop, so a light push still moves.
 	_scroll_carry += axis * SCROLL_SPEED * delta
 	var whole: int = int(_scroll_carry)
 	_scroll_carry -= float(whole)
 	_scroll.scroll_vertical += whole
+
+
+## At rest the list starts on a whole row, so no row is cut off at the top or the
+## bottom. After the D-pad, stick or arrows it goes on to the next row the way it
+## was going (a short tap still moves); after the wheel or a scrollbar drag, to the
+## nearest. Not while the mouse holds the scrollbar.
+func _snap_to_row() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	var at: int = _scroll.scroll_vertical
+	var row: float = float(at) / float(ROW_H)
+	var whole: int = roundi(row)
+	if _scroll_way > 0:
+		whole = ceili(row)
+	elif _scroll_way < 0:
+		whole = floori(row)
+	_scroll_way = 0
+	if whole * ROW_H != at:
+		_scroll.scroll_vertical = whole * ROW_H
 
 
 ## Taken before the button's focus moves: up and down only scroll.
@@ -219,8 +250,11 @@ static func key_text(line: Dictionary) -> String:
 	return Controls.key_labels(line["action"])
 
 
-## The pad text of a line: "menu" for the verbs the actions menu carries.
+## The pad text of a line: "menu" for the verbs the actions menu carries, or the
+## line's own "pad" text (the actions menu's chord).
 static func pad_text(line: Dictionary) -> String:
+	if line.has("pad"):
+		return line["pad"]
 	if line.has("move"):
 		return "LS"
 	var action: StringName = line["actions"][0] if line.has("actions") else line["action"]
@@ -234,22 +268,33 @@ func _refresh() -> void:
 		child.queue_free()
 	_rows.add_child(_line("", "KEY", "PAD", DIM, 16))
 	for group: Dictionary in GROUPS:
-		_rows.add_child(PlanBoardUI._label(group["title"], TEAL, 20))
+		var title: Label = _cell(group["title"], TEAL, 20)
+		title.custom_minimum_size.y = ROW_H
+		_rows.add_child(title)
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 
 
 func _line(verb: String, key: String, pad: String, color: Color, size: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = ROW_H
 	row.add_theme_constant_override(&"separation", 12)
-	var words: Label = PlanBoardUI._label("    " + verb if verb != "" else "", color, size)
+	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
 	words.custom_minimum_size.x = VERB_WIDTH
 	row.add_child(words)
-	var keys: Label = PlanBoardUI._label(key, color, size)
+	var keys: Label = _cell(key, color, size)
 	keys.custom_minimum_size.x = KEY_WIDTH
 	row.add_child(keys)
-	var pads: Label = PlanBoardUI._label(pad, color, size)
+	var pads: Label = _cell(pad, color, size)
 	pads.custom_minimum_size.x = KEY_WIDTH
 	pads.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(pads)
 	return row
+
+
+## One line of text, centred in its row, never wrapped (a wrap would make the row taller).
+func _cell(text: String, color: Color, size: int) -> Label:
+	var label: Label = PlanBoardUI._label(text, color, size)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return label
