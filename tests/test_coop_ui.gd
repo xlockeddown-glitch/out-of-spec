@@ -62,3 +62,62 @@ func test_the_title_menu_ends_a_guest_s_session() -> String:
 	GameClock.paused = paused
 	GameClock.seconds_per_day = speed
 	return problem
+
+
+## The panel's text and its height for one state of the session; the globals are put back.
+func _panel_about(hosting: bool, guest: bool, problem: String) -> Array:
+	var own_id: String = GameState.local_player_id
+	var was_guest: bool = FarmCommands.guest
+	var ui := CoopUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	if hosting:
+		CoopSession.host(0, "127.0.0.1")
+	FarmCommands.guest = guest
+	ui.open()
+	ui._problem = problem
+	ui._refresh()
+	var text: String = ui._about.text
+	var font: Font = ui._about.get_theme_font(&"font")
+	var size: int = ui._about.get_theme_font_size(&"font_size")
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, CoopUI.PANEL_WIDTH - 60.0, size).y
+	ui.get_parent().remove_child(ui)
+	ui.free()
+	CoopSession.leave()
+	FarmCommands.guest = was_guest
+	GameState.local_player_id = own_id
+	return [text, height]
+
+
+func test_the_panel_says_where_to_join_unless_a_guest() -> String:
+	var join: String = CoopUI.JOIN_LINE % CoopUI.JOIN_BUTTON
+	var cases: Dictionary = {
+		"not hosting": [false, false, ""], "hosting": [true, false, ""],
+		"a problem": [false, false, "The port is taken."],
+	}
+	for label: String in cases:
+		var args: Array = cases[label]
+		var got: Array = _panel_about(args[0], args[1], args[2])
+		var text: String = got[0]
+		if not join in text:
+			return "%s: the join line is missing: %s" % [label, text]
+		if label == "a problem" and not "The port is taken." in text:
+			return "The problem was lost: %s" % text
+		# The title and the buttons take about 250 px of the 720 the screen has.
+		if float(got[1]) > 720.0 - 250.0:
+			return "%s: the text is %s px tall and will not fit 1280x720." % [label, got[1]]
+	var guest: Array = _panel_about(false, true, "")
+	if "title screen" in str(guest[0]):
+		return "A guest must not be told to join from the title screen: %s" % guest[0]
+	return ""
+
+
+func test_the_join_words_are_the_title_menu_s_button() -> String:
+	var title: Control = TitleScript.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(title)
+	var words: Array[String] = []
+	for button: Node in title.find_children("*", "Button", true, false):
+		words.append((button as Button).text)
+	title.free()
+	if not CoopUI.JOIN_BUTTON in words:
+		return "The title menu has no button called '%s': %s" % [CoopUI.JOIN_BUTTON, words]
+	return ""

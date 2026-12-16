@@ -12,7 +12,7 @@ const TEXT: Color = SkillsUI.TEXT
 const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words.
 const TITLE: String = "QUESTS"
-const NONE_OPEN: String = "No open quests. A new one comes with the morning."
+const NONE_OPEN: String = "No open quests. New ones come when the next day starts."
 const DONE_TITLE: String = "DONE"
 const KEEPSAKES_TITLE: String = "KEEPSAKES"
 ## Every panel that takes the whole screen joins this group when it is made.
@@ -79,6 +79,7 @@ func _ready() -> void:
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
 	GameState.quests_changed.connect(_on_changed)
+	GameState.tractor_job_changed.connect(_on_changed)
 	# The contract's run is a count the list shows.
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
 	QuestPin.add_listener(_on_changed)
@@ -154,7 +155,7 @@ func _refresh() -> void:
 	if owner != null:
 		focused = stops.find(owner)
 		if focused >= 0:
-			focused_quest_id = str(owner.get_meta(&"quest_id", ""))
+			focused_quest_id = _stop_key(owner)
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -163,7 +164,10 @@ func _refresh() -> void:
 	_open_rows = open_rows
 	var done_rows: Array = lists[QuestLog.DONE]
 	_rows.add_child(_text(PIN_HINT % Controls.key_label(&"ui_accept"), DIM, 16))
-	if open_rows.is_empty():
+	var job: Dictionary = QuestLog.tractor_job_card(GameState, GameState.local_player_id)
+	if not job.is_empty():
+		_rows.add_child(_job_card(job))
+	elif open_rows.is_empty():
 		_rows.add_child(_text(NONE_OPEN, TEXT, 20))
 	var pinned_id: String = QuestPin.pinned()
 	var grouped: Dictionary = QuestLog.sections(open_rows, pinned_id)
@@ -209,7 +213,7 @@ func _refresh() -> void:
 		var target: Control = null
 		if focused_quest_id != "":
 			for node: Node in now:
-				if str(node.get_meta(&"quest_id", "")) == focused_quest_id:
+				if _stop_key(node) == focused_quest_id:
 					target = node as Control
 					break
 		if target != null:
@@ -283,6 +287,39 @@ func _card(row: Dictionary, is_pinned: bool = false) -> PanelContainer:
 	_add_ring(card)
 	card.gui_input.connect(_on_card_gui_input.bind(quest_id, card))
 	return card
+
+
+## What a focus stop is known by across a rebuild: a quest's id, else its name.
+func _stop_key(node: Node) -> String:
+	var quest_id: String = str(node.get_meta(&"quest_id", ""))
+	return quest_id if quest_id != "" else str(node.name)
+
+
+## The earn-the-tractor job above the quests: a focus stop, but not a quest, so it
+## cannot be pinned.
+func _job_card(job: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = &"TractorJobCard"
+	card.theme_type_variation = ScopeTheme.CARD
+	card.focus_mode = Control.FOCUS_ALL
+	var inner := VBoxContainer.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(inner)
+	inner.add_child(_text(str(job["title"]), TEXT, 20))
+	var step: Label = _text(str(job["step"]), DIM, 16)
+	step.name = &"JobStep"
+	inner.add_child(step)
+	_add_ring(card)
+	card.gui_input.connect(_on_job_gui_input.bind(card))
+	return card
+
+
+func _on_job_gui_input(event: InputEvent, card: PanelContainer) -> void:
+	var clicked: bool = event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+	if clicked or event.is_action_pressed(&"ui_accept"):
+		if not card.has_focus():
+			card.grab_focus()
+		card.accept_event()
 
 
 func _on_card_gui_input(event: InputEvent, quest_id: String, card: PanelContainer) -> void:
