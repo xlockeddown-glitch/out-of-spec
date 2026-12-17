@@ -215,3 +215,35 @@ func test_driver_checks_isolation_then_opens_a_real_farm() -> String:
 	if check_at > src.find("DisplayServer.get_name()"):
 		return "the isolation check must run before the headless refusal"
 	return ""
+
+
+## The names the driver sets before start_new exist where it looks: PickerUI.offer_next is
+## a static on a class_name script (not an autoload), the rest are autoload vars.
+func test_driver_start_names_exist() -> String:
+	var picker_path: String = Agent.PICKER_SCRIPT
+	var picker: GDScript = load(picker_path) as GDScript
+	if picker == null:
+		return "picker script missing at " + picker_path
+	if not "offer_next" in picker:
+		return "picker script has no offer_next"
+	var old: bool = bool(picker.get(&"offer_next"))
+	picker.set(&"offer_next", not old)
+	var changed: bool = bool(picker.get(&"offer_next")) != old
+	picker.set(&"offer_next", old)
+	if not changed:
+		return "setting offer_next on the script did not change the static"
+	var needs: Dictionary = {
+		"res://scripts/autoload/GameClock.gd": ["paused"],
+		"res://scripts/autoload/SaveGame.gd": ["open_scene", "farm_open"],
+	}
+	for path: String in needs:
+		var script: GDScript = load(path) as GDScript
+		if script == null:
+			return "cannot load " + path
+		var names: Array[String] = []
+		for prop: Dictionary in script.get_script_property_list():
+			names.append(str(prop["name"]))
+		for want: String in needs[path]:
+			if not names.has(want):
+				return "%s has no var %s" % [path, want]
+	return ""

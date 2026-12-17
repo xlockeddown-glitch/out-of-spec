@@ -17,6 +17,9 @@ extends SceneTree
 
 const Steps: GDScript = preload("res://tools/playtest_agent_steps.gd")
 const SCENE_WAIT_SECS: float = 30.0
+## PickerUI is a class_name script, not an autoload. Loaded at run time (not preloaded)
+## because this tool compiles before the autoloads exist.
+const PICKER_SCRIPT: String = "res://scripts/ui/picker_ui.gd"
 
 var _user_root: String = ""
 var _out_dir: String = ""
@@ -163,9 +166,9 @@ func _run() -> void:
 		_fail("missing an autoload (SaveGame, GameClock, GameState or SceneSwitcher)")
 		return
 	# What the title menu's NEW GAME does: a real new farm, saved in the user folder.
-	var picker: Node = root.get_node_or_null("PickerUI")
+	var picker: GDScript = load(PICKER_SCRIPT) as GDScript
 	if picker == null or not "offer_next" in picker:
-		_fail("missing PickerUI.offer_next")
+		_fail("missing PickerUI.offer_next (%s)" % PICKER_SCRIPT)
 		return
 	if not "paused" in game_clock:
 		_fail("missing GameClock.paused")
@@ -173,7 +176,7 @@ func _run() -> void:
 	if not "open_scene" in save_game:
 		_fail("missing SaveGame.open_scene")
 		return
-	picker.set(&"offer_next", false)  # skip the character picker: it would wait for a click
+	picker.set(&"offer_next", false)  # the static var; skip the character picker: it would wait for a click
 	var problem: String = str(save_game.call("start_new"))
 	if problem != "":
 		_fail("SaveGame.start_new() failed: " + problem)
