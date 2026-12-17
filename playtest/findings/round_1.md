@@ -56,14 +56,14 @@
 ## [med] Badlands ground is one flat colour
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-1
-- state: queued (slice 341)
+- state: fixed (slice 341 (PR 570))
 - At about (-70, 1.5, -118), 09:32 to 10:01, the whole screen is a single ochre fill with no texture and no visible relief, only very faint broad bands. Three to five small props per screen (a striped rock mound, a squiggle, grey-green stubs). Suggestion: pebble scatter, crack or ripple decals, tone patches, and a few larger mesas.
 - evidence: graphics/09_drive_c.png, graphics/10_far_on_foot_scale.png, graphics/11_walk_a.png, graphics/14_end.png
 
 ## [med] Command refusals never reached the HUD
 - kind: bug; seen by 1: co-op-guest
 - ids: F1-co-op-guest-4
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - upgrade_house with tier 1 returned "'upgrade_house' has a bad tier." (the logged arg was 1.0). ask_master_audit returned "The master audit needs Accredited credibility (currently Provisional)." go_to_bed returned "No farm is open." The end snapshot at DAY 1 06:20 still has an empty hud_log_new, and the co-op panel did not gain those lines. The upgrade string is raw action text. None of the three say guest or host. Guess: the tier and credibility lines are progression gates.
 - evidence: co-op-guest/result.json, co-op-guest/08_coop_after_bed.png, co-op-guest/09_end.png
 
@@ -84,7 +84,7 @@
 ## [med] F8 biome map has no legend and leaves a region untinted
 - kind: confusion; seen by 1: graphics
 - ids: F1-graphics-5
-- state: queued (slice 341)
+- state: fixed (slice 341 (PR 570))
 - The overlay tints Badlands tan and Frost Flats cyan, but the top-right region stays untinted behind a ruler-straight diagonal edge. With the overlay off, the ground looks the same on both sides of that edge. Guess: it is a third biome with no overlay colour, or the overlay mesh ends there. There is no colour key, only the 'Biome map (F8)' label.
 - evidence: graphics/07_drive_b.png, graphics/08_biome_overlay.png
 
@@ -112,7 +112,7 @@
 ## [med] Frost Flats and farm grass are flat and low in detail
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-2
-- state: queued (slice 341)
+- state: fixed (slice 341 (PR 570))
 - Frost Flats at 08:42 to 09:06 is a pale grey-teal fill with sparse white dashes that read as stray pixels, and haze washes out contrast. The farm grass at 08:22 is a flat saturated green beside the crisply textured tilled field, so the two detail levels clash. Suggestion: subtle noise or frost-crack patterns on both.
 - evidence: graphics/06_drive_a.png, graphics/07_drive_b.png, graphics/05_morning_same_spot.png
 
@@ -140,7 +140,7 @@
 ## [med] Phone panel is full of unexplained jargon for a first-timer
 - kind: confusion; seen by 1: first-timer
 - ids: F1-first-timer-6
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - From the first frame the phone shows 'STEERING DRIFT (AS-FOUND)', 'MPE ±4.00° ACCEPT ±3.20° (80 %)', 'CRED: PROVISIONAL, 33 % to TRUSTED', 'JOB BOARD opens at TRUSTED', 'LOOM (needs The Gossamer Link, the relay dish)' with no explanation. Drift went from +0.00° to +0.17° after the first drive with nothing saying why or whether it matters.
 - evidence: first-timer/00_start.png, first-timer/04_after_first_move.png
 
@@ -161,7 +161,7 @@
 ## [low] 'RELAY: STOCK ...' is cut off with an ellipsis on the phone
 - kind: look; seen by 1: first-timer
 - ids: F1-first-timer-7
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - The relay status line reads 'RELAY: STOCK ...' in every shot, so its meaning is lost. Guess: text truncation, not intended wording.
 - evidence: first-timer/00_start.png, first-timer/10_end.png
 
@@ -189,7 +189,7 @@
 ## [low] Dispatch log wraps the percent sign onto its own line
 - kind: look; seen by 1: controller-only
 - ids: F1-controller-only-7
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - Plant and set-point lines break so % sits alone on the next line. The relay row reads RELAY: STOCK ... with the rest cut off. Same wrap is on the pause and controls shots.
 - evidence: controller-only/03_pause_focus.png, controller-only/04_pause_down.png, controller-only/05_controls_focus.png, controller-only/06_controls_arrow.png
 
@@ -203,14 +203,14 @@
 ## [low] Duplicate get-in prompt on foot
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-10
-- state: queued (slice 340)
+- state: queued (slice 340 (PR 572) fixed normal play; the first-start hint still doubles the floating label)
 - Near the rover, a floating '[F] Get in rover' label and a bottom caption 'F: get in the rover' show at the same time.
 - evidence: graphics/03_swapped_mode_scale.png, graphics/10_far_on_foot_scale.png, graphics/13_after_swap.png
 
 ## [low] Install silk spool names no key
 - kind: confusion; seen by 1: controller-only
 - ids: F1-controller-only-5
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - The field phone labels ZERO STEERING [R] and ENTER DOME [Tab]. INSTALL SILK SPOOL has no bracketed key. LOOM is greyed, names no key, and says it needs The Gossamer Link. Neither button was pressed. Guess: spool install needs a click. R and Tab were not pressed, so those labels are unchecked.
 - evidence: controller-only/00_start.png, controller-only/01_open_prompts.png, controller-only/02_till_hint.png
 
@@ -238,7 +238,7 @@
 ## [low] Set-point hint does not say which bracket raises
 - kind: confusion; seen by 1: controller-only
 - ids: F1-controller-only-6
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - The till line says [ and ] change the starting set point. After ], the log moved from the planted 40% line to irrigation set point 41% with target 40%. The sheet labels [ as Set point down. ] is past the scrolled area. The key worked; the hint omits direction.
 - evidence: controller-only/02_till_hint.png, controller-only/03_pause_focus.png, controller-only/06_controls_arrow.png
 
@@ -252,7 +252,7 @@
 ## [low] Some path lamps are lit in daylight
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-9
-- state: queued (slice 341)
+- state: fixed (slice 341 (PR 570))
 - At 08:42, four lamps at the lower left glow yellow while two lamps further up are dark. Guess: the lamps do not all follow the same day and night switch.
 - evidence: graphics/06_drive_a.png
 
@@ -266,14 +266,14 @@
 ## [low] Tool Roll gives no hint how to use a tool
 - kind: confusion; seen by 1: first-timer
 - ids: F1-first-timer-11
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - Step 35-37: the Tool Roll lists four tools, three with the same wrench icon and an unexplained 'Reference standard' subtitle. There is no prompt for selecting, equipping or using one; only 'CLOSE (I or Esc)'.
 - evidence: first-timer/09_inventory.png
 
 ## [low] Tractor drive summary is unreadable
 - kind: look; seen by 1: co-op-guest
 - ids: F1-co-op-guest-6
-- state: queued (slice 340)
+- state: fixed (slice 340 (PR 572))
 - CHARACTER AND TRACTOR lists Top speed, Acceleration, Braking, Turning, and Wading with no numbers. Beside them the word Base is stacked as clipped letters and repeated down the column. Head, body, chassis, power, and wheels are marked as looks only and say they do not change driving. The sheet covers the field phone, so that clock and credit line are cut off. No guest or ownership line is on this screen.
 - evidence: co-op-guest/07_picker.png
 
