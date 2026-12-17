@@ -21,9 +21,10 @@ const BODY_LIFT_M: float = 0.05
 const LINE_LIFT_M: float = 0.045
 const KERB_LIFT_M: float = 0.035
 ## Vertex colours in the ground's own space (TerrainGround tints, times the shader base).
+## Zero alpha keeps the ground shader's surface detail off every band.
 const BODY_TINT: Color = TerrainGround.ROAD_TINT
-const LINE_TINT := Color(0.56, 0.42, 0.24)
-const KERB_TINT := Color(0.84, 0.72, 0.5)
+const LINE_TINT := Color(0.56, 0.42, 0.24, 0.0)
+const KERB_TINT := Color(0.84, 0.72, 0.5, 0.0)
 ## The sharpest corner mitre stretch at a waypoint.
 const MITRE_MAX: float = 1.4
 

@@ -89,6 +89,9 @@ const GROUPS: Array[Dictionary] = [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },
 	] },
 ]
+## The phone's terms, after the key groups: one whole row each, so a pad reads them too.
+const TERMS_TITLE: String = "WORDS ON THE PHONE"
+
 const VERB_WIDTH: float = 520.0
 const KEY_WIDTH: float = 150.0
 
@@ -323,6 +326,18 @@ func _refresh() -> void:
 		_rows.add_child(title)
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
+	var terms_title: Label = _cell(TERMS_TITLE, TEAL, 20)
+	terms_title.custom_minimum_size.y = ROW_H
+	_rows.add_child(terms_title)
+	for term: String in terms():
+		var label: Label = _cell("    " + term, TEXT, 18)
+		label.custom_minimum_size.y = ROW_H
+		_rows.add_child(label)
+
+
+## The term lines, with live key names.
+static func terms() -> Array[String]:
+	return [FieldPhoneHUD.drift_term_text(), FieldPhoneHUD.MPE_TERM, FieldPhoneHUD.ACCEPT_TERM, FieldPhoneHUD.CRED_TERM]
 
 
 func _line(verb: String, key: String, pad: String, color: Color, size: int) -> HBoxContainer:

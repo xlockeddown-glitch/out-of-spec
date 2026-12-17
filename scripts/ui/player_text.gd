@@ -5,6 +5,7 @@ extends RefCounted
 ## log, the HUD log).
 
 const TAG: String = "[PLACEHOLDER]"
+const NO_BREAK_SPACE: String = "\u00a0"
 
 
 ## `text` without the tag and the space after it.
@@ -12,6 +13,13 @@ static func clean(text: String) -> String:
 	if not text.contains(TAG):
 		return text
 	return text.replace(TAG + " ", "").replace(TAG, "").strip_edges()
+
+
+## `text` with the space before each "%" made a no-break space (U+00A0), so a wrapping
+## label never leaves "%" alone at the start of a line. Use it where text is SHOWN;
+## keep plain spaces in data and format strings (SP811: "80 %").
+static func glue(text: String) -> String:
+	return text.replace(" %", NO_BREAK_SPACE + "%") if text.contains(" %") else text
 
 
 ## Cleans every string under `value` in place, except under keys that start with "_" (data notes).

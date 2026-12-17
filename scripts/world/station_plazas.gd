@@ -3,6 +3,7 @@ extends Node3D
 ## The station's plazas in the world (slice 334): for each plaza in data/station_layout.json, four
 ## lamp posts around it and a sign with the plaza's name. The ground under a plaza is painted by
 ## TerrainGround and kept free of digging and building by BiomeData.is_plaza_cell (dig, stone, structures and scatter all check it).
+## All plazas glow at night and in storms, whatever the lab level.
 ## Display only: nothing is saved or sent, and the placement comes from the data alone, so every
 ## seed and every guest gets the same plazas. Meshes and numbers are stand-ins [PLACEHOLDER].
 
@@ -15,6 +16,11 @@ const SIGN_POST_M: float = 1.8
 const BOARD_SIZE := Vector3(2.2, 0.6, 0.06)
 ## The sign stands this far inside the plaza's radius, at its north edge.
 const SIGN_INSET_M: float = 1.0
+
+
+var _heads: Array[MeshInstance3D] = []
+var _glowing: bool = false
+var _poll_s: float = 0.0
 
 
 ## The lamp spots (x, z) of one plaza: LAMPS_PER_PLAZA around it, the first at the north-east.
@@ -82,6 +88,18 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_on_terrain_changed)
 
 
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0:
+		return
+	_poll_s = RoadLamps.POLL_S
+	var now: bool = RoadLamps.glow_now()
+	if now != _glowing:
+		_glowing = now
+		for head: MeshInstance3D in _heads:
+			head.material_override = RoadLamps.head_material(now)
+
+
 ## Digging only changes the ground's height: the posts and signs are set back on it, not rebuilt.
 func _on_terrain_changed() -> void:
 	for child: Node in get_children():
@@ -97,11 +115,9 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		child.queue_free()
 	var pole_material := StandardMaterial3D.new()
 	pole_material.albedo_color = Color(0.3, 0.3, 0.33)
-	var lamp_material := StandardMaterial3D.new()
-	lamp_material.albedo_color = Color(1.0, 0.82, 0.5)
-	lamp_material.emission_enabled = true
-	lamp_material.emission = Color(1.0, 0.7, 0.3)
-	lamp_material.emission_energy_multiplier = 1.5
+	_heads.clear()
+	_glowing = RoadLamps.glow_now()
+	var lamp_material := RoadLamps.head_material(_glowing)
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.32, 0.26, 0.2)
 	for plaza: Dictionary in StationLayout.plazas():
@@ -127,6 +143,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			head_mesh.size = Vector3(HEAD_SIZE_M, HEAD_SIZE_M, HEAD_SIZE_M)
 			head.mesh = head_mesh
 			head.material_override = lamp_material
+			_heads.append(head)
 			head.position = Vector3(0.0, POST_HEIGHT_M + HEAD_SIZE_M * 0.5, 0.0)
 			post.add_child(head)
 			add_child(post)

@@ -248,6 +248,9 @@ func _build_stats_card() -> void:
 		row.add_child(name_label)
 		var value_label: Label = PlanBoardUI._label(BASE_TEXT, ScopeTheme.INK_MUTED, STAT_FONT_SIZE)
 		value_label.name = &"Value"
+		# No autowrap: an autowrapping label's minimum width is about 1 px, so the row
+		# squeezed "Base" into single letters beside the expanding name.
+		value_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(value_label)

@@ -494,7 +494,7 @@ func _body_phone_gate() -> String:
 	GameState.lab_xp = GameState.xp_for_level(48)
 	GameState.quest_state[GameState.GOSSAMER_QUEST_ID] = { "done": 10, "steps_done": ["seat_silk", "calibrate_dish"] }
 	GameState.quests_changed.emit()
-	if problem == "" and (phone._loom_button.disabled or phone._loom_button.text != "LOOM"):
+	if problem == "" and (phone._loom_button.disabled or phone._loom_button.text != "LOOM  [click]"):
 		problem = "Phone Loom must unlock once The Gossamer Link is done and the lab gate is open."
 	GameState.lab_xp = 0
 	GameState.lab_xp_changed.emit()

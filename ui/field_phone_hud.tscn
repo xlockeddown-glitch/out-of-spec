@@ -164,15 +164,16 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 26
 text = "ZERO STEERING  [R]"
 
-[node name="RelayRow" type="HBoxContainer" parent="Bezel/Screen/Content"]
-layout_mode = 2
-
-[node name="RelayStatusLabel" type="Label" parent="Bezel/Screen/Content/RelayRow"]
+[node name="RelayStatusLabel" type="Label" parent="Bezel/Screen/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"ScopeCaption"
 theme_override_font_sizes/font_size = 18
 text = "RELAY: STOCK TRANSCEIVER"
+autowrap_mode = 3
+
+[node name="RelayRow" type="HBoxContainer" parent="Bezel/Screen/Content"]
+layout_mode = 2
 
 [node name="RelaySpacer" type="Control" parent="Bezel/Screen/Content/RelayRow"]
 layout_mode = 2
@@ -225,19 +226,26 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 18
 text = "WRAP ENCODER"
 
-[node name="BramPanel" type="VBoxContainer" parent="Bezel/Screen/Content"]
+[node name="BramScroll" type="ScrollContainer" parent="Bezel/Screen/Content"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+horizontal_scroll_mode = 0
 
-[node name="BramLabel" type="Label" parent="Bezel/Screen/Content/BramPanel"]
+[node name="BramPanel" type="VBoxContainer" parent="Bezel/Screen/Content/BramScroll"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BramLabel" type="Label" parent="Bezel/Screen/Content/BramScroll/BramPanel"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 
-[node name="TradeButton" type="Button" parent="Bezel/Screen/Content/BramPanel"]
+[node name="TradeButton" type="Button" parent="Bezel/Screen/Content/BramScroll/BramPanel"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
