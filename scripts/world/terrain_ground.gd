@@ -29,10 +29,10 @@ const BIOME_BLUR: int = 1
 ## vertex colour is 8 bits, 0 to 1, so the road is a pale dusty sand (#dcc59a as
 ## seen), paler than the Badlands' rust and the Basalt, Landing and Lab grounds
 ## [PLACEHOLDER].
-const ROAD_TINT := Color(0.716, 0.559, 0.323)
+const ROAD_TINT := Color(0.716, 0.559, 0.323, 0.0)
 const ROAD_STRENGTH: float = 1.0
 ## A station plaza's paving (slice 334): paler than the road [PLACEHOLDER].
-const PLAZA_TINT := Color(0.8, 0.66, 0.42)
+const PLAZA_TINT := Color(0.8, 0.66, 0.42, 0.0)
 const PLAZA_STRENGTH: float = 0.9
 ## The crisp road ribbon (RoadSurface, slice 317) draws the road's edges, so the paint
 ## stays this far inside the strip: full only within ROAD_HALF_M - ROAD_PAINT_INSET_M of
@@ -54,7 +54,7 @@ var _chunks: Dictionary[Vector2i, MeshInstance3D] = {}
 var _shape := HeightMapShape3D.new()
 ## The ground at every point, row by row along z.
 var _heights := PackedFloat32Array()
-## The natural land's tint at every point, in the same order.
+## Natural tint in the same order. Alpha is the fraction free of paint.
 var _tints := PackedColorArray()
 ## One chunk's triangles by index, built on first use and shared.
 static var _faces := PackedInt32Array()
@@ -71,6 +71,7 @@ var _season_key: String = ""
 
 
 ## The season tints the ground (slice 299): from the seed and the synced day only, so every PC agrees.
+## Writes season_tint only. An F8 biome_map stays as show_biomes set it.
 func _process(_delta: float) -> void:
 	if half_m != Terrain.HALF_M:
 		return
@@ -162,8 +163,8 @@ func _build_apron() -> void:
 	var count: int = ring.size()
 	for i: int in count:
 		var j: int = (i + 1) % count
-		var tint_a: Color = _tints[_index(ring[i].x, ring[i].y)]
-		var tint_b: Color = _tints[_index(ring[j].x, ring[j].y)]
+		var tint_a: Color = _apron_colour(ring[i])
+		var tint_b: Color = _apron_colour(ring[j])
 		var corners: Array[Vector3] = [flat[i * 2], flat[i * 2 + 1], flat[j * 2], flat[j * 2 + 1]]
 		var colours: Array[Color] = [tint_a, tint_a, tint_b, tint_b]
 		for tri: Array in [[0, 1, 2], [2, 1, 3]]:
@@ -184,12 +185,19 @@ func _build_apron() -> void:
 	arrays[Mesh.ARRAY_COLOR] = tints
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var apron := MeshInstance3D.new()
-	apron.name = "Apron"
+	var apron := get_node_or_null("Apron") as MeshInstance3D
+	if apron == null:
+		apron = MeshInstance3D.new()
+		apron.name = "Apron"
+		apron.material_override = material
+		apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(apron)
 	apron.mesh = mesh
-	apron.material_override = material
-	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(apron)
+
+
+func _apron_colour(point: Vector2i) -> Color:
+	var index: int = _index(point.x, point.y)
+	return _biome_tints[index] * 0.5 if _biome_view else _tints[index]
 
 
 ## How far a ground point `gap` metres from a road line leans to the road colour.
@@ -228,13 +236,16 @@ func _paint_roads() -> void:
 				var gap: float = Vector2(x, z).distance_to(middle) - radius
 				if gap < 1.0:
 					var index: int = _index(x, z)
-					_tints[index] = _tints[index].lerp(PLAZA_TINT, PLAZA_STRENGTH * clampf(1.0 - gap, 0.0, 1.0))
+					# Even the slightly translucent paving covers all the detail.
+					var cover: float = clampf(1.0 - gap, 0.0, 1.0)
+					var tint: Color = _tints[index]
+					_tints[index] = Color(tint.lerp(PLAZA_TINT, PLAZA_STRENGTH * cover), tint.a * (1.0 - cover))
 
 
 ## Paints the ground by biome (true) or restores its own tints (false), a debug view.
 ## Heights, collision and digging are untouched. Only play's size has biomes.
 func show_biomes(on: bool) -> void:
-	if on == _biome_view or half_m != Terrain.HALF_M:
+	if not OS.is_debug_build() or on == _biome_view or half_m != Terrain.HALF_M:
 		return
 	_biome_view = on
 	if on and _biome_tints.is_empty():
@@ -248,15 +259,63 @@ func show_biomes(on: bool) -> void:
 				_biome_tints[_index(x, z)] = by_id[id]
 	for chunk: Vector2i in _chunks:
 		_build(chunk)
-	if on and _biome_note == null:
-		_biome_note = CanvasLayer.new()
+	_build_apron()
+	_set_biome_map(on)
+	if _biome_note == null:
+		_build_legend()
+	_biome_note.visible = on
+
+
+## F8 skips the season tint and the surface detail. Off restores the play look.
+## The apron is included when it has its own material. The season poll does not write this.
+func _set_biome_map(on: bool) -> void:
+	var seen: Array[ShaderMaterial] = []
+	_mark_biome_map(material, on, seen)
+	for at: Vector2i in _chunks:
+		_mark_biome_map(_chunks[at].material_override, on, seen)
+	var apron := get_node_or_null("Apron") as MeshInstance3D
+	if apron != null:
+		_mark_biome_map(apron.material_override, on, seen)
+
+
+func _mark_biome_map(mat: Material, on: bool, seen: Array[ShaderMaterial]) -> void:
+	var shader := mat as ShaderMaterial
+	if shader == null or seen.has(shader):
+		return
+	seen.append(shader)
+	shader.set_shader_parameter("biome_map", on)
+
+
+func _build_legend() -> void:
+	_biome_note = CanvasLayer.new()
+	var panel := PanelContainer.new()
+	panel.position = Vector2(8, 8)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.03, 0.04, 0.78)
+	style.set_content_margin_all(8.0)
+	panel.add_theme_stylebox_override("panel", style)
+	_biome_note.add_child(panel)
+	var rows := VBoxContainer.new()
+	panel.add_child(rows)
+	var title := Label.new()
+	title.text = "Biome map (F8)"
+	rows.add_child(title)
+	for id: StringName in BiomeData.ids():
+		var row := HBoxContainer.new()
+		rows.add_child(row)
+		var swatch := ColorRect.new()
+		swatch.custom_minimum_size = Vector2(18, 16)
+		swatch.color = Color((BiomeData.tint(id) * GROUND_BASE).linear_to_srgb(), 1.0)
+		row.add_child(swatch)
 		var label := Label.new()
-		label.text = "Biome map (F8)"
-		label.position = Vector2(8, 8)
-		_biome_note.add_child(label)
-		add_child(_biome_note)
-	if _biome_note != null:
-		_biome_note.visible = on
+		label.text = BiomeData.display_name(id)
+		row.add_child(label)
+	var edge := Label.new()
+	edge.text = "Darker: past the land's edge"
+	rows.add_child(edge)
+	for control: Control in _biome_note.find_children("*", "Control", true, false):
+		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_biome_note)
 
 
 func is_showing_biomes() -> bool:
@@ -388,23 +447,38 @@ func _biome_lean() -> PackedColorArray:
 	var by_id: Dictionary[StringName, Color] = {}
 	var coarse := PackedColorArray()
 	coarse.resize(n * n)
+	var weights := PackedColorArray()
+	weights.resize(n * n)
+	var detail := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for j: int in n:
 		for i: int in n:
 			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
 			if not by_id.has(id):
 				by_id[id] = ground_colour(id)
 			coarse[j * n + i] = by_id[id]
+			match id:
+				&"badlands": weights[j * n + i] = Color(1, 0, 0, 0)
+				&"frost_flats": weights[j * n + i] = Color(0, 1, 0, 0)
+				&"farm": weights[j * n + i] = Color(0, 0, 1, 0)
+				_: weights[j * n + i] = Color(0, 0, 0, 1)
 	var soft := PackedColorArray()
 	soft.resize(n * n)
 	for j: int in n:
 		for i: int in n:
 			var sum := Color(0, 0, 0, 0)
+			var blend := Color(0, 0, 0, 0)
 			var count: int = 0
 			for dj: int in range(maxi(j - BIOME_BLUR, 0), mini(j + BIOME_BLUR, n - 1) + 1):
 				for di: int in range(maxi(i - BIOME_BLUR, 0), mini(i + BIOME_BLUR, n - 1) + 1):
 					sum += coarse[dj * n + di]
+					blend += weights[dj * n + di]
 					count += 1
 			soft[j * n + i] = sum / float(count)
+			detail.set_pixel(i, j, blend / float(count))
+	if material is ShaderMaterial:
+		var shader := material as ShaderMaterial
+		shader.set_shader_parameter("detail_map", ImageTexture.create_from_image(detail))
+		shader.set_shader_parameter("half_m", float(half_m))
 	var lean := PackedColorArray()
 	lean.resize(_heights.size())
 	for z: int in range(-half_m, half_m + 1):

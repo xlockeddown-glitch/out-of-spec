@@ -16,11 +16,60 @@ uniform float band_m = 0.25;
 uniform float strata_mix = 0.8;
 // The season's tint over level ground: rgb, and alpha for how far the ground leans to it (slice 299).
 uniform vec4 season_tint = vec4(1.0, 1.0, 1.0, 0.0);
+// F8 biome map (slice 341). Level ground skips the season tint and the surface detail.
+uniform bool biome_map = false;
+
+// Blurred Badlands, frost, grass and other weights. Only play sets half_m.
+uniform sampler2D detail_map : filter_linear, repeat_disable, hint_default_black;
+uniform float half_m = 0.0;
+// [PLACEHOLDER] Grid sizes in metres and the pixel range for fading out specks.
+uniform float cell_m = 0.15;
+uniform float patch_m = 1.7;
+uniform vec2 fade_px = vec2(1.4, 2.6);
+// [PLACEHOLDER] Brightness by channel, in detail_map order.
+uniform vec4 tone = vec4(0.05, 0.035, 0.04, 0.032);
+uniform vec4 fleck = vec4(0.07, 0.0, 0.06, 0.048);
+uniform vec4 density = vec4(0.09, 0.0, 0.13, 0.065);
+uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
+// [PLACEHOLDER] Broken seams follow a narrow contour through the patches.
+uniform float seam_width = 0.026;
+uniform float seam_break = 0.35;
 
 varying vec3 world_at;
 
 float hash(float n) {
 	return fract(sin(n * 12.9898) * 43758.5453);
+}
+
+float cell_hash(vec2 cell) {
+	uvec2 p = uvec2(ivec2(cell));
+	uint h = (p.x * 0x8da6b343u) + (p.y * 0xd8163841u);
+	h = (h ^ (h >> 16u)) * 0x7feb352du;
+	h = (h ^ (h >> 15u)) * 0x846ca68bu;
+	return float(h ^ (h >> 16u)) / 4294967296.0;
+}
+
+float surface_detail(vec2 at) {
+	vec2 footprint = fwidth(at);
+	float pixels = cell_m / max(max(footprint.x, footprint.y), 0.00001);
+	float near_view = smoothstep(fade_px.x, fade_px.y, pixels);
+	vec2 size = vec2(textureSize(detail_map, 0));
+	vec2 grid = (at + half_m) * (size - 1.0) / (2.0 * max(half_m, 1.0));
+	vec4 weights = texture(detail_map, (grid + 0.5) / size) * step(1.0, half_m);
+
+	vec2 cell = floor(at / cell_m);
+	// Keep the broad tones at distance, dropping the small steps with the specks.
+	vec2 pos = mix(at, (cell + 0.5) * cell_m, near_view) / patch_m;
+	vec2 tile = floor(pos);
+	vec2 f = fract(pos);
+	float a = mix(cell_hash(tile), cell_hash(tile + vec2(1, 0)), f.x);
+	float b = mix(cell_hash(tile + vec2(0, 1)), cell_hash(tile + vec2(1)), f.x);
+	float level = mix(a, b, f.y) * 2.0 - 1.0;
+	float pick = cell_hash(cell + vec2(391, 107));
+	vec4 specks = step(vec4(abs(pick * 2.0 - 1.0)), density) * sign(pick - 0.5);
+	float line = (1.0 - step(seam_width, abs(level))) * step(seam_break, pick);
+	vec4 marks = mix(fleck * specks, -crack, line * step(vec4(0.001), crack));
+	return dot(weights, tone * level + near_view * marks);
 }
 
 void vertex() {
@@ -45,7 +94,11 @@ void fragment() {
 	rock = mix(rock, band_4.rgb, step(3.0, pick));
 	// A dark seam where one layer meets the next.
 	rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
-	ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+	// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
+	if (!biome_map) {
+		ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+		ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
+	}
 	ALBEDO = mix(ground, rock, wall * strata_mix);
 	ROUGHNESS = 1.0;
 }

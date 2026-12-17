@@ -3945,3 +3945,7 @@ Playtest fixes to quitting, pad buttons that clashed, and the controls guide. Th
 - **Guide rows.** Every row is 30 px high with no gap, the list shows 15 whole rows, and at rest the scroll snaps to a row (in the way it was moving, so a short tap always moves), so no row is cut at the top or the bottom. After the wheel, a touchpad or the scrollbar it waits until the list has been still for 0.2 s [PLACEHOLDER], so small steps add up. No snap while the mouse holds the scrollbar.
 - **Tests.** Two guard tests: no two actions usable on foot on the farm share a pad button, and no two farm actions share a key, except listed place-dependent pairs (L and T in the bay, B and N kept from before) each with its reason.
 - `CoopSession.PROTOCOL` and the save are unchanged.
+
+## 2026-12-16 - Ground and lamps (slice 341)
+
+Plaza lamps follow the road lamps at night and in storms, with no unlock needed. The ground uses the blurred biome grid for subtle square patches, specks and cracks [PLACEHOLDER]. Vertex alpha keeps detail off roads and plazas. F8 sets biome_map on the ground shader, so level ground skips the season tint and the surface detail and shows the vertex colour times the base. F8 names the colours and darkens the apron so the land's edge stays clear.
