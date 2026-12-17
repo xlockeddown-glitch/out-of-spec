@@ -65,6 +65,7 @@ func _snapshot() -> Dictionary:
 		"xp_certificates_spent": GameState.xp_certificates_spent.duplicate(true),
 		"one_use_held": GameState.one_use_held.duplicate(true),
 		"contract_run": GameState.contract_run,
+		"tractor_job": GameState.tractor_job,
 		"elapsed_days": GameClock.elapsed_days,
 		"players": CoopSession.players.duplicate(),
 		"guest": FarmCommands.guest,
@@ -99,6 +100,7 @@ func _restore(snap: Dictionary) -> void:
 	GameState.xp_certificates_spent = snap["xp_certificates_spent"]
 	GameState.one_use_held = snap["one_use_held"]
 	GameState.contract_run = int(snap["contract_run"])
+	GameState.tractor_job = int(snap["tractor_job"])
 	GameClock.elapsed_days = float(snap["elapsed_days"])
 	CoopSession.players.assign(snap["players"])
 	FarmCommands.guest = bool(snap["guest"])
@@ -130,6 +132,7 @@ func _setup_clean_farm(fixtures: Array = [], replace_table: bool = true) -> void
 	GameState.xp_certificates_spent = {}
 	GameState.one_use_held = {}
 	GameState.contract_run = 0
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 	GameClock.elapsed_days = 0.0
 	CoopSession.players.clear()
 	FarmCommands.guest = false
@@ -424,6 +427,270 @@ func test_phone_log_shows_quest_lines_in_order() -> String:
 
 ## Owner scoping of the log: a personal quest held only by the guest is not in the
 ## host's list, and is in the guest's own.
+const JOB_STEPS: Array[int] = [
+	GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP,
+	GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_FIT, GameState.TRACTOR_JOB_BOARD,
+]
+
+
+func _job_card(ui: QuestsUI) -> PanelContainer:
+	return ui._rows.find_child("TractorJobCard", false, false) as PanelContainer
+
+
+func _job_step_text(ui: QuestsUI) -> String:
+	var card: PanelContainer = _job_card(ui)
+	return "" if card == null else (card.find_child("JobStep", true, false) as Label).text
+
+
+func _set_job(step: int) -> void:
+	GameState.tractor_job = step
+	GameState.tractor_job_changed.emit()
+
+
+func test_the_host_sees_the_tractor_job_change_live() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	_setup_clean_farm([])
+	GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var problem: String = ""
+	for step: int in JOB_STEPS:
+		_set_job(step)
+		var want: String = GameState.tractor_hint(HOST)
+		if want == "" or _job_card(ui) == null or _job_step_text(ui) != want:
+			problem = "Step %d: the card says '%s', not '%s'." % [step, _job_step_text(ui), want]
+			break
+		if (QuestsUI.PIN_HINT % Controls.key_label(&"ui_accept")) in _label_texts(ui._rows):
+			problem = "The tractor job alone must not show the pin hint."
+			break
+		if QuestsUI.NONE_OPEN in _label_texts(ui._rows):
+			problem = "Step %d: a card is shown, so the panel must not say nothing is open." % step
+			break
+	if problem == "":
+		_set_job(GameState.TRACTOR_JOB_DONE)
+		if _job_card(ui) != null:
+			problem = "The card must be gone when the job is done."
+		elif not QuestsUI.NONE_OPEN in _label_texts(ui._rows):
+			problem = "With no card and no quests the empty line must show."
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func test_a_guest_sees_the_hosts_step_without_key_prompts() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	_setup_clean_farm([])
+	GameState.local_player_id = GUEST
+	GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var problem: String = ""
+	var seen: Array[String] = []
+	for step: int in JOB_STEPS:
+		_set_job(step)
+		var text: String = _job_step_text(ui)
+		if _job_card(ui) == null or not "host's job" in text or text.contains("Press") or text.contains("Hold"):
+			problem = "Step %d: the guest card says '%s'." % [step, text]
+			break
+		if text in seen:
+			problem = "Step %d repeats an earlier step's words: '%s'." % [step, text]
+			break
+		seen.append(text)
+	if problem == "":
+		_set_job(GameState.TRACTOR_JOB_RUN)
+		if not GameState.TRACTOR_ERRAND_NAME in _job_step_text(ui):
+			problem = "The run step must name the place: '%s'." % _job_step_text(ui)
+		_set_job(GameState.TRACTOR_JOB_PICK_UP)
+		if not GameState.TRACTOR_PART_NAME in _job_step_text(ui):
+			problem = "The pick-up step must name the part: '%s'." % _job_step_text(ui)
+	if problem == "":
+		_set_job(GameState.TRACTOR_JOB_DONE)
+		if _job_card(ui) != null:
+			problem = "The guest's card must be gone when the job is done."
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func test_the_job_card_is_above_the_quests_and_not_a_quest() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var farm_q: Dictionary = _quest("farm_q", "story", "farm", [_till_step("t1", 3)])
+	_setup_clean_farm([farm_q])
+	GameState.update_quests()
+	var open_before: int = (QuestLog.of(GameState, HOST)[QuestLog.OPEN] as Array).size()
+	GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var problem: String = ""
+	var job: PanelContainer = _job_card(ui)
+	var quest_card: PanelContainer = _card_of(ui, "farm_q")
+	if job == null or quest_card == null:
+		problem = "Both the job card and the quest card must show."
+	elif (QuestsUI.PIN_HINT % Controls.key_label(&"ui_accept")) not in _label_texts(ui._rows):
+		problem = "An open quest must show the pin hint."
+	elif job.get_index() > quest_card.get_index() or job.get_index() > ui._rows.find_children("Heading_*", "Label", false, false)[0].get_index():
+		problem = "The job card must come above the quest cards."
+	elif job.focus_mode != Control.FOCUS_ALL or job.find_child("FocusRing", true, false) == null:
+		problem = "The job card must be a focus stop with the ring."
+	elif job.has_meta(&"quest_id") or (QuestLog.of(GameState, HOST)[QuestLog.OPEN] as Array).size() != open_before or open_before != 1:
+		problem = "The job must not be a quest in the open list."
+	else:
+		QuestPin.toggle("farm_q")
+		if QuestPin.pinned() != "farm_q":
+			problem = "The quest did not pin."
+		else:
+			# The pin rebuilt the list: take the new card.
+			job = _job_card(ui)
+			job.grab_focus()
+			await _frame()
+			await _send(_accept())
+			if QuestPin.pinned() != "farm_q":
+				problem = "Accept on the job card changed the pin to '%s'." % QuestPin.pinned()
+			else:
+				await _send(_accept(false))
+				if QuestPin.pinned() != "farm_q":
+					problem = "Releasing accept on the job card changed the pin to '%s'." % QuestPin.pinned()
+				else:
+					var click := InputEventMouseButton.new()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.pressed = true
+					_job_card(ui).gui_input.emit(click)
+					if QuestPin.pinned() != "farm_q":
+						problem = "A click on the job card changed the pin to '%s'." % QuestPin.pinned()
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func _three_quests() -> Array:
+	return [
+		_quest("q_a", "story", "farm", [_till_step("t1", 3)]),
+		_quest("q_b", "story", "farm", [_till_step("t2", 4)]),
+		_quest("q_c", "story", "farm", [_till_step("t3", 5)]),
+	]
+
+
+func _focus_stops(ui: QuestsUI) -> Array:
+	return ui._rows.get_children().filter(func(n: Node) -> bool: return n is Control and (n as Control).focus_mode == Control.FOCUS_ALL)
+
+
+## "" when CLOSE and the last stop point at each other, or CLOSE points nowhere if the list is empty.
+func _neighbour_problem(ui: QuestsUI) -> String:
+	var stops: Array = _focus_stops(ui)
+	if stops.is_empty():
+		if ui._close_button.focus_neighbor_top != NodePath():
+			return "CLOSE still points at a stop."
+		return ""
+	var last: Control = stops[stops.size() - 1] as Control
+	if ui._close_button.focus_neighbor_top != ui._close_button.get_path_to(last):
+		return "CLOSE does not point at the last stop."
+	if last.focus_neighbor_bottom != last.get_path_to(ui._close_button):
+		return "The last stop does not point at CLOSE."
+	return ""
+
+
+## Focus sits on q_b, between other stops, and must still be there after the job card is removed.
+func _middle_keeps_focus(ui: QuestsUI) -> String:
+	var middle: PanelContainer = _card_of(ui, "q_b")
+	var stops: Array = _focus_stops(ui)
+	var at: int = stops.find(middle)
+	if middle == null or _card_of(ui, "q_a") == null or _card_of(ui, "q_c") == null or at <= 0 or at >= stops.size() - 1:
+		return "q_b must be the middle stop, at %d of %d." % [at, stops.size()]
+	middle.grab_focus()
+	await _frame()
+	var before: String = _neighbour_problem(ui)
+	if before != "":
+		return before
+	_set_job(GameState.TRACTOR_JOB_DONE)
+	await _frame()
+	var owner: Control = ui.get_viewport().gui_get_focus_owner()
+	if owner != _card_of(ui, "q_b"):
+		return "The focus left the middle quest q_b when the job card went, now on %s." % owner
+	var after: String = _neighbour_problem(ui)
+	return "" if after == "" else "After the job card went: %s" % after
+
+
+func test_focus_stays_on_the_job_card_and_moves_on_when_it_ends() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	_setup_clean_farm(_three_quests())
+	GameState.update_quests()
+	GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var problem: String = ""
+	_job_card(ui).grab_focus()
+	await _frame()
+	_set_job(GameState.TRACTOR_JOB_RUN)
+	await _frame()
+	var owner: Control = ui.get_viewport().gui_get_focus_owner()
+	if owner == null or owner != _job_card(ui):
+		problem = "A step change must leave the focus on the (new) job card, not on %s." % owner
+	if problem == "":
+		problem = await _middle_keeps_focus(ui)
+	if problem == "":
+		# With nothing else to stop on, it goes to CLOSE.
+		ui.close()
+		GameState.quest_state = {}
+		GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+		ui.open()
+		await _frame()
+		problem = _neighbour_problem(ui)
+		if problem == "":
+			_job_card(ui).grab_focus()
+			await _frame()
+			_set_job(GameState.TRACTOR_JOB_DONE)
+			await _frame()
+			if ui.get_viewport().gui_get_focus_owner() != ui._close_button:
+				problem = "With nothing else the focus must go to CLOSE."
+			else:
+				var cleared: String = _neighbour_problem(ui)
+				if cleared != "":
+					problem = "With nothing else: %s" % cleared
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func test_a_quest_card_keeps_the_focus_when_the_job_card_ends() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	_setup_clean_farm(_three_quests())
+	GameState.update_quests()
+	GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var problem: String = await _middle_keeps_focus(ui)
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func test_the_empty_line_does_not_promise_the_morning() -> String:
+	var line: String = "No open quests. New ones can come when the next day starts."
+	if QuestsUI.NONE_OPEN != line:
+		return "NONE_OPEN says '%s'." % QuestsUI.NONE_OPEN
+	return ""
+
+
 func test_personal_quest_is_listed_only_for_its_owner() -> String:
 	while SceneSwitcher.is_busy():
 		await _frame()

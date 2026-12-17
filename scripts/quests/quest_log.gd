@@ -231,3 +231,28 @@ static func reward_text(rewards: Dictionary) -> String:
 	if (cert_raw is int or cert_raw is float) and int(cert_raw) > 0:
 		parts.append("a certificate")
 	return ", ".join(parts)
+
+
+## [PLACEHOLDER] The earn-the-tractor card on the quests view.
+const JOB_TITLE: String = "Earn the tractor"
+const JOB_GUEST_LINE: String = "This is the host's job."
+const JOB_GUEST_STEPS: Dictionary = {
+	GameState.TRACTOR_JOB_WALK: "The host is walking.",
+	GameState.TRACTOR_JOB_RUN: "The host is running to %s." % GameState.TRACTOR_ERRAND_NAME,
+	GameState.TRACTOR_JOB_PICK_UP: "The host is picking up the %s." % GameState.TRACTOR_PART_NAME,
+	GameState.TRACTOR_JOB_INVENTORY: "The host is checking the inventory.",
+	GameState.TRACTOR_JOB_FIT: "The host is fitting the part.",
+	GameState.TRACTOR_JOB_BOARD: "The host is getting in.",
+}
+
+
+## The card for the earn-the-tractor job, { "title", "step" } (the step may be two
+## lines), or {} once it is done. It is not a quest, so it is not in build()'s lists.
+## A guest is told the host's step in plain words: it has no keys for it.
+static func tractor_job_card(farm: Node, player_id: String) -> Dictionary:
+	var job: int = int(farm.get("tractor_job"))
+	if job >= GameState.TRACTOR_JOB_DONE:
+		return {}
+	if player_id == GameState.HOST_PLAYER_ID:
+		return { "title": JOB_TITLE, "step": farm.tractor_hint(player_id) }
+	return { "title": JOB_TITLE, "step": JOB_GUEST_LINE + "\n" + str(JOB_GUEST_STEPS.get(job, "")) }

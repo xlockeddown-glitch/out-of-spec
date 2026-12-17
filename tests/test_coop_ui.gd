@@ -4,6 +4,79 @@ extends RefCounted
 const TitleScript: GDScript = preload("res://scripts/ui/title_menu.gd")
 
 
+## clear_other_places is a no-op, but guest and the local id still follow the real farm.
+class _QuietFarm extends Node:
+	var local_player_id: String:
+		get:
+			return GameState.local_player_id
+		set(value):
+			GameState.local_player_id = value
+
+	func clear_other_places() -> void:
+		pass
+
+
+class _QuietCommands extends Node:
+	var _farm_node: Node
+	var guest: bool:
+		get:
+			return FarmCommands.guest
+		set(value):
+			FarmCommands.guest = value
+	var remote: Callable:
+		get:
+			return FarmCommands.remote
+		set(value):
+			FarmCommands.remote = value
+
+	func _farm() -> Node:
+		return _farm_node
+
+
+## Host and leave forget every other player on the autoload farm. Point them at a
+## stand-in so places, transit and shuttle trips stay, then put back what leave() clears anyway.
+func _hold_coop() -> Dictionary:
+	var farm := _QuietFarm.new()
+	var commands := _QuietCommands.new()
+	commands._farm_node = farm
+	var held := {
+		"farm": farm,
+		"commands": commands,
+		"old_commands": CoopSession.commands,
+		"players": CoopSession.players.duplicate(),
+		"places": GameState.player_places.duplicate(true),
+		"transit": GameState._in_transit.duplicate(true),
+		"trips": GameState.shuttle_trips.duplicate(true),
+		"own_id": CoopSession._own_id,
+		"guest": FarmCommands.guest,
+		"local": GameState.local_player_id,
+		"ack": ZonePresence._acknowledged.duplicate(true),
+		"latest": ZonePresence._latest.duplicate(true),
+		"sending": ZonePresence._sending,
+		"session": ZonePresence._session,
+	}
+	CoopSession.commands = commands
+	return held
+
+
+func _release_coop(held: Dictionary) -> void:
+	CoopSession.leave()
+	CoopSession.commands = held["old_commands"]
+	(held["commands"] as Node).free()
+	(held["farm"] as Node).free()
+	CoopSession.players.assign(held["players"])
+	GameState.player_places = held["places"]
+	GameState._in_transit = held["transit"]
+	GameState.shuttle_trips = held["trips"]
+	CoopSession._own_id = str(held["own_id"])
+	FarmCommands.guest = bool(held["guest"])
+	GameState.local_player_id = str(held["local"])
+	ZonePresence._acknowledged = held["ack"]
+	ZonePresence._latest = held["latest"]
+	ZonePresence._sending = bool(held["sending"])
+	ZonePresence._session = int(held["session"])
+
+
 func test_the_strip_says_who_is_in() -> String:
 	var nobody: Array[String] = []
 	var alone: Array[String] = ["player_1"]
@@ -36,6 +109,7 @@ func test_the_host_is_told_its_addresses() -> String:
 func test_the_title_menu_ends_a_guest_s_session() -> String:
 	var paused: bool = GameClock.paused
 	var speed: float = GameClock.seconds_per_day
+	var held: Dictionary = _hold_coop()
 	var own_id: String = GameState.local_player_id
 	CoopSession._own_id = own_id
 	GameState.local_player_id = "player_2"
@@ -56,9 +130,89 @@ func test_the_title_menu_ends_a_guest_s_session() -> String:
 		if title._join_button.disabled or title._note.text == "":
 			problem = "A bad address must be refused, and another tried"
 	title.free()
-	CoopSession.leave()
-	FarmCommands.guest = false
-	GameState.local_player_id = own_id
 	GameClock.paused = paused
 	GameClock.seconds_per_day = speed
+	_release_coop(held)
 	return problem
+
+
+## The panel's text, its height, why host() failed, and the other player shown while hosting.
+## The globals are put back on every return.
+func _panel_about(hosting: bool, guest: bool, problem: String) -> Array:
+	var held: Dictionary = _hold_coop()
+	var ui := CoopUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
+	var host_problem: String = ""
+	var other: String = ""
+	if hosting:
+		# Port 0 is the free port the other co-op tests bind, so a taken default port is not a failure.
+		CoopSession.leave()
+		host_problem = CoopSession.host(0, "127.0.0.1")
+		if host_problem == "":
+			other = "player_8" if GameState.local_player_id == "player_9" else "player_9"
+			CoopSession.players.append(other)
+	FarmCommands.guest = guest
+	ui.open()
+	ui._problem = problem
+	ui._refresh()
+	var text: String = ui._about.text
+	var font: Font = ui._about.get_theme_font(&"font")
+	var size: int = ui._about.get_theme_font_size(&"font_size")
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, CoopUI.PANEL_WIDTH - 60.0, size).y
+	ui.get_parent().remove_child(ui)
+	ui.free()
+	_release_coop(held)
+	return [text, height, host_problem, other]
+
+
+func test_the_panel_says_where_to_join_unless_a_guest() -> String:
+	var join: String = CoopUI.JOIN_LINE % CoopUI.JOIN_BUTTON
+	var cases: Dictionary = {
+		"not hosting": [false, false, ""], "hosting": [true, false, ""],
+		"a problem": [false, false, "The port is taken."],
+	}
+	for label: String in cases:
+		var args: Array = cases[label]
+		var got: Array = _panel_about(args[0], args[1], args[2])
+		var text: String = got[0]
+		if label == "hosting":
+			if str(got[2]) != "":
+				return "Hosting failed, so this would be the solo panel: %s" % got[2]
+			var who: String = str(got[3]).replace("_", " ").to_upper()
+			if not "Hosting on UDP port" in text or not who in text:
+				return "The host panel does not name the port and the other player: %s" % text
+		if not join in text:
+			return "%s: the join line is missing: %s" % [label, text]
+		if label == "a problem" and not "The port is taken." in text:
+			return "The problem was lost: %s" % text
+		# The title and the buttons take about 250 px of the 720 the screen has.
+		if float(got[1]) > 720.0 - 250.0:
+			return "%s: the text is %s px tall and will not fit 1280x720." % [label, got[1]]
+	var guest: Array = _panel_about(false, true, "")
+	if "title screen" in str(guest[0]):
+		return "A guest must not be told to join from the title screen: %s" % guest[0]
+	return ""
+
+
+func test_the_join_words_are_the_title_menu_s_button() -> String:
+	var held: Dictionary = _hold_coop()
+	var paused: bool = GameClock.paused
+	var speed: float = GameClock.seconds_per_day
+	var offer_next: bool = PickerUI.offer_next
+	var note: String = CoopScenes._note
+	var leaving: bool = CoopScenes._leaving
+	var title: Control = TitleScript.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(title)
+	var words: Array[String] = []
+	for button: Node in title.find_children("*", "Button", true, false):
+		words.append((button as Button).text)
+	title.free()
+	GameClock.paused = paused
+	GameClock.seconds_per_day = speed
+	PickerUI.offer_next = offer_next
+	CoopScenes._note = note
+	CoopScenes._leaving = leaving
+	_release_coop(held)
+	if not CoopUI.JOIN_BUTTON in words:
+		return "The title menu has no button called '%s': %s" % [CoopUI.JOIN_BUTTON, words]
+	return ""
