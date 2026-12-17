@@ -93,7 +93,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | O | Quests panel |
 | F7 | Co-op panel (host or see who is here) |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
-| F2 | Actions menu: every verb, also the ones with no pad button (LB + RB together on a pad). F2 or Esc closes it |
+| F2 | F2, or LB + RB together on a pad, opens the actions menu: the verbs that have no button of their own. F2 or Esc closes it |
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |

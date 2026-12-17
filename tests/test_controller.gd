@@ -366,17 +366,26 @@ func test_a_running_minigame_consumes_back_and_l3() -> String:
 	var problem: String = ""
 	var scenes: Array[String] = ["wring_the_blocks", "thread_the_spool", "torque_to_spec"]
 	for name: String in scenes:
-		var game: Control = (load("res://ui/minigames/%s.tscn" % name) as PackedScene).instantiate()
-		tree.root.add_child(game)
-		game._stage = 1
-		game.set_process(false)
 		for index: int in [JOY_BUTTON_BACK, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_DPAD_UP]:
-			tree.root.set_input_as_handled()
+			# A fresh viewport per press: nothing is handled before the press,
+			# so a handler that ignores D-pad up cannot pass on a stale mark.
+			var viewport := SubViewport.new()
+			viewport.size = Vector2i(1920, 1080)
+			tree.root.add_child(viewport)
+			var game: Control = (load("res://ui/minigames/%s.tscn" % name) as PackedScene).instantiate()
+			viewport.add_child(game)
+			game._stage = 1
+			game.show()
+			game.set_process(false)
+			await tree.process_frame
+			await tree.process_frame
+			if viewport.is_input_handled():
+				problem = "%s: the viewport must start unhandled for pad button %d." % [name, index]
 			var press := InputEventJoypadButton.new()
 			press.button_index = index
 			press.pressed = true
-			game._unhandled_input(press)
-			if not tree.root.is_input_handled():
+			viewport.push_input(press)
+			if problem == "" and not viewport.is_input_handled():
 				problem = "%s must consume pad button %d while running." % [name, index]
-		game.free()
+			viewport.free()
 	return problem

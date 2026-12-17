@@ -1634,7 +1634,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
 	elif CoopWalkers.away_from_own_rover():
-		if event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
+		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
 			get_viewport().set_input_as_handled()
 			_say_now_and_then(HEADLIGHTS_AUTOMATIC)

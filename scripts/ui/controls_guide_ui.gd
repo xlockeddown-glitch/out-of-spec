@@ -13,10 +13,13 @@ const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words.
 const TITLE: String = "CONTROLS"
 ## Filled with the actions menu's key (F2) and ActionsMenuUI.CHORD_TEXT.
-const CHORD_LINE: String = "%s, or %s together on a pad, opens the actions menu: every verb, also the ones with no pad button."
+const CHORD_LINE: String = "%s, or %s together on a pad, opens the actions menu: the verbs that have no button of their own."
 ## How fast the D-pad, the stick or the arrow keys scroll it, px per second
 ## (the stick scrolls slower the less it is pushed).
 const SCROLL_SPEED: float = 600.0
+## [PLACEHOLDER] The wheel, a touchpad or a scrollbar drag snaps only once the
+## scroll has not moved for this long, s, so small steps add up first.
+const SNAP_SETTLE_S: float = 0.2
 ## Every row and group title is this tall, with no gap, so the list scrolls a whole
 ## row at a time (a multiple of 3, so it stays whole at 1280x720 too: the UI is
 ## drawn at 1920x1080 and scaled).
@@ -99,6 +102,14 @@ var _blocked_before: bool = false
 var _scroll_carry: float = 0.0
 ## Which way the D-pad, stick or arrows last scrolled: 1 down, -1 up, 0 not since the last snap.
 var _scroll_way: int = 0
+## The scroll the last _process saw, and how long it has sat still since then:
+## a wheel, touchpad or scrollbar move is snapped only after SNAP_SETTLE_S
+## still, and the snap stays pending (never dropped) while the mouse is held.
+var _scroll_seen: int = 0
+var _snap_idle_s: float = 0.0
+var _snap_pending: bool = false
+## True while the D-pad, stick or arrows are held: their release snaps at once.
+var _nav_scrolling: bool = false
 
 
 func _ready() -> void:
@@ -139,20 +150,54 @@ func _process(delta: float) -> void:
 	var axis: float = Input.get_axis(&"ui_up", &"ui_down")
 	if is_zero_approx(axis):
 		_scroll_carry = 0.0
-		_snap_to_row()
+		if _nav_scrolling:
+			# A stick, D-pad or arrow release snaps at once, the way it was going.
+			_nav_scrolling = false
+			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				# Not while the mouse holds the scrollbar: stay pending instead.
+				_snap_pending = true
+				_snap_idle_s = 0.0
+				return
+			_snap_pending = false
+			_snap_to_row()
+			_scroll_seen = _scroll.scroll_vertical
+			return
+		# Wheel, touchpad or scrollbar: snap only once the scroll has settled,
+		# so steps smaller than a row add up instead of snapping back each time.
+		if _scroll.scroll_vertical != _scroll_seen:
+			_scroll_seen = _scroll.scroll_vertical
+			_snap_pending = true
+			_snap_idle_s = 0.0
+			return
+		if _snap_pending:
+			# Held (the scrollbar): stay pending, and start the wait again on
+			# release, so the snap still comes and never lands mid-drag.
+			if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				_snap_idle_s = 0.0
+				return
+			_snap_idle_s += delta
+			if _snap_idle_s >= SNAP_SETTLE_S:
+				_snap_pending = false
+				_snap_idle_s = 0.0
+				_snap_to_row()
+				_scroll_seen = _scroll.scroll_vertical
 		return
+	_nav_scrolling = true
+	_snap_pending = false
 	_scroll_way = int(signf(axis))
 	# Keep the part of a pixel that int() would drop, so a light push still moves.
 	_scroll_carry += axis * SCROLL_SPEED * delta
 	var whole: int = int(_scroll_carry)
 	_scroll_carry -= float(whole)
 	_scroll.scroll_vertical += whole
+	_scroll_seen = _scroll.scroll_vertical
 
 
 ## At rest the list starts on a whole row, so no row is cut off at the top or the
 ## bottom. After the D-pad, stick or arrows it goes on to the next row the way it
-## was going (a short tap still moves); after the wheel or a scrollbar drag, to the
-## nearest. Not while the mouse holds the scrollbar.
+## was going (a short tap still moves); after the wheel or a scrollbar drag has
+## settled (SNAP_SETTLE_S still), to the nearest. Not while the mouse holds the
+## scrollbar: _process keeps that snap pending until the hold ends.
 func _snap_to_row() -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
@@ -198,6 +243,11 @@ func open() -> void:
 		_focus_before = get_viewport().gui_get_focus_owner()
 	RoverController.input_blocked = true
 	_scroll_carry = 0.0
+	_scroll_way = 0
+	_scroll_seen = 0
+	_snap_idle_s = 0.0
+	_snap_pending = false
+	_nav_scrolling = false
 	_refresh()
 	show()
 	_scroll.scroll_vertical = 0

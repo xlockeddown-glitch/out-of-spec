@@ -5,7 +5,7 @@ extends Control
 ## LB and RB pressed together open it, and so does F2 (open_actions) on a keyboard,
 ## which also closes it. D-pad, stick or arrows move; accept picks, cancel closes.
 ## A pick sends the same named action the key sends, so it does exactly what the
-## key does, refusals included. On a keyboard it lists every verb with no need to
+## key does, refusals included. On a keyboard it lists them with no need to
 ## remember the keys.
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
@@ -51,8 +51,14 @@ var offered: Array[StringName] = []
 var sender: Callable
 var _rows: VBoxContainer
 var _close_button: Button
-## "A picks, B closes.", with the keys of the device in use when it opens.
+## "A picks, B closes.", with the keys of the device whose event opened the
+## menu (the chord is the pad, F2 the keyboard), refreshed on a device switch
+## while it is open. No settling delay here: Controls.prompt() would wait for
+## the device to settle, so the opener's device names the keys at once.
 var _hint: Label
+var _pad_keys: bool = false
+## True when the event that is opening the menu has just said its device.
+var _pad_keys_from_event: bool = false
 var _focus_before: Control
 var _blocked_before: bool = false
 ## When each shoulder went down (msec); far in the past when up.
@@ -125,8 +131,29 @@ func rows() -> Array[Dictionary]:
 	return made
 
 
+## The device an event speaks for: 1 pad, 0 keyboard, -1 neither (a release,
+## a faint stick drift). Only a press counts, as in Controls.note_event().
+static func _event_device(event: InputEvent) -> int:
+	if event is InputEventJoypadButton:
+		return 1 if (event as InputEventJoypadButton).pressed else -1
+	if event is InputEventJoypadMotion:
+		return 1 if absf((event as InputEventJoypadMotion).axis_value) >= Controls.STICK_NOTICE else -1
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return 0 if key.pressed and not key.echo else -1
+	if event is InputEventMouseButton:
+		return 0 if (event as InputEventMouseButton).pressed else -1
+	return -1
+
+
 ## Opens on LB and RB held together; keeps count of the two.
 func _input(event: InputEvent) -> void:
+	# A switch of device while the menu is open renames its keys at once.
+	if visible:
+		var device: int = _event_device(event)
+		if device >= 0 and (device == 1) != _pad_keys:
+			_pad_keys = device == 1
+			_name_keys()
 	var pad := event as InputEventJoypadButton
 	if pad == null:
 		return
@@ -152,6 +179,8 @@ func _input(event: InputEvent) -> void:
 		still_down = Input.is_joy_button_pressed(pad.device, JOY_BUTTON_RIGHT_SHOULDER if lb else JOY_BUTTON_LEFT_SHOULDER)
 	if in_time and still_down and not visible and not QuestsUI.other_panel_open(get_tree(), self):
 		get_viewport().set_input_as_handled()
+		_pad_keys = true
+		_pad_keys_from_event = true
 		open()
 
 
@@ -160,6 +189,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The key's way in, with the chord's guard: not over another panel.
 		if event.is_action_pressed(&"open_actions") and not QuestsUI.other_panel_open(get_tree(), self):
 			get_viewport().set_input_as_handled()
+			# F2 is a key, whatever device the player used before it.
+			_pad_keys = false
+			_pad_keys_from_event = true
 			open()
 		return
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"open_actions"):
@@ -171,6 +203,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	chord_token += 1
+	# No opening event (a test, another panel's pick): the device in use now,
+	# unsettled, rather than the settled wording Controls.prompt() waits for.
+	if not _pad_keys_from_event:
+		_pad_keys = Controls.using_pad()
+	_pad_keys_from_event = false
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_blocked_before = RoverController.input_blocked
 	# The stick moves the menu's focus, not the rover.
@@ -203,10 +240,15 @@ func close() -> void:
 		_close_button.release_focus()
 
 
-## The pick and close keys of the device in use: A and B on a pad, Space and Esc on a keyboard.
+## The pick and close keys of the menu's device: A and B on a pad, Space and
+## Esc on a keyboard, read from the InputMap for that device only.
 func _name_keys() -> void:
-	var pick: String = Controls.prompt(&"ui_accept")
-	var cancel: String = Controls.prompt(&"ui_cancel")
+	var pick: String = Controls.pad_label(&"ui_accept") if _pad_keys else Controls.key_label(&"ui_accept")
+	var cancel: String = Controls.pad_label(&"ui_cancel") if _pad_keys else Controls.key_label(&"ui_cancel")
+	if pick == "":
+		pick = Controls.key_label(&"ui_accept")
+	if cancel == "":
+		cancel = Controls.key_label(&"ui_cancel")
 	_hint.text = "%s picks, %s closes." % [pick, cancel]
 	_close_button.text = "CLOSE  (%s)" % cancel
 

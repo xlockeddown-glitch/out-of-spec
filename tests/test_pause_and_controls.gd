@@ -42,6 +42,44 @@ func _pad(index: JoyButton) -> InputEventJoypadButton:
 func _reset_controls() -> void:
 	Controls.last_device = Controls.Device.KEY
 	Controls.pad_present_override = false
+	Controls.reset_shown()
+
+
+## Every global the tests below touch, as it came in, so a test puts back what
+## it found rather than forcing the defaults it happens to prefer.
+func _global_state() -> Dictionary:
+	return {
+		"device": Controls.last_device, "pad": Controls.pad_present_override,
+		"settle": Controls.settle_text, "shown_known": Controls._shown_known,
+		"shown_pad": Controls._shown_pad, "raw_pad": Controls._raw_pad, "raw_msec": Controls._raw_msec,
+		"players": CoopSession.players.duplicate(), "guest": FarmCommands.guest,
+		"farm_open": SaveGame.farm_open, "blocked": RoverController.input_blocked,
+		"paused": _tree().paused, "local": GameState.local_player_id,
+		"tractor_job": GameState.tractor_job,
+		"out": CoopWalkers.out.duplicate(true), "riding": CoopWalkers.riding.duplicate(true),
+		"in_area": CoopWalkers.in_area.duplicate(true), "asking": CoopWalkers.asking,
+	}
+
+
+func _restore_global(state: Dictionary) -> void:
+	Controls.last_device = state["device"]
+	Controls.pad_present_override = state["pad"]
+	Controls.settle_text = state["settle"]
+	Controls._shown_known = state["shown_known"]
+	Controls._shown_pad = state["shown_pad"]
+	Controls._raw_pad = state["raw_pad"]
+	Controls._raw_msec = state["raw_msec"]
+	CoopSession.players.assign(state["players"])
+	FarmCommands.guest = state["guest"]
+	SaveGame.farm_open = state["farm_open"]
+	RoverController.input_blocked = state["blocked"]
+	_tree().paused = state["paused"]
+	GameState.local_player_id = state["local"]
+	GameState.tractor_job = state["tractor_job"]
+	CoopWalkers.out = (state["out"] as Dictionary).duplicate(true)
+	CoopWalkers.riding = (state["riding"] as Dictionary).duplicate(true)
+	CoopWalkers.in_area = (state["in_area"] as Dictionary).duplicate(true)
+	CoopWalkers.asking = state["asking"]
 
 
 # --- Quit takes two presses -------------------------------------------------
@@ -56,20 +94,14 @@ func _pause_with(calls: Array[String]) -> PauseUI:
 	return pause
 
 
-func _end_pause(pause: PauseUI, guest: bool, farm_open: bool, blocked: bool) -> void:
+func _end_pause(pause: PauseUI, state: Dictionary) -> void:
 	pause.close()
 	pause.free()
-	CoopSession.players = []
-	FarmCommands.guest = guest
-	SaveGame.farm_open = farm_open
-	RoverController.input_blocked = blocked
-	_tree().paused = false
+	_restore_global(state)
 
 
 func test_quit_needs_two_presses_alone_with_guests_and_as_a_guest() -> String:
-	var guest: bool = FarmCommands.guest
-	var farm_open: bool = SaveGame.farm_open
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var problem: String = ""
 	# [players, guest, first-press note, what the second press does]
 	var cases: Array = [
@@ -90,14 +122,12 @@ func test_quit_needs_two_presses_alone_with_guests_and_as_a_guest() -> String:
 		pause._quit_button.pressed.emit()
 		if problem == "" and str(calls) != str(case[3]):
 			problem = "The second press must do %s, did %s." % [case[3], calls]
-		_end_pause(pause, guest, farm_open, blocked)
+		_end_pause(pause, state)
 	return problem
 
 
 func test_closing_or_moving_focus_disarms_quit() -> String:
-	var guest: bool = FarmCommands.guest
-	var farm_open: bool = SaveGame.farm_open
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var calls: Array[String] = []
 	var pause := _pause_with(calls)
 	SaveGame.farm_open = true
@@ -122,14 +152,12 @@ func test_closing_or_moving_focus_disarms_quit() -> String:
 		problem = "A change in the players must disarm QUIT."
 	if problem == "" and not calls.is_empty():
 		problem = "Nothing may be saved or quit without a second press: %s" % [calls]
-	_end_pause(pause, guest, farm_open, blocked)
+	_end_pause(pause, state)
 	return problem
 
 
 func test_a_failed_save_stays_armed_and_retries() -> String:
-	var guest: bool = FarmCommands.guest
-	var farm_open: bool = SaveGame.farm_open
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var calls: Array[String] = []
 	var pause := _pause_with(calls)
 	var answers: Array[String] = ["Disk full.", ""]
@@ -147,12 +175,12 @@ func test_a_failed_save_stays_armed_and_retries() -> String:
 	pause._on_quit()
 	if problem == "" and str(calls) != str(["save", "save", "quit"]):
 		problem = "The next press must save again and quit: %s" % [calls]
-	_end_pause(pause, guest, farm_open, blocked)
+	_end_pause(pause, state)
 	return problem
 
 
 func test_up_from_resume_reaches_reduced_effects() -> String:
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var pause := PauseUI.new()
 	_tree().root.add_child(pause)
 	pause.open()
@@ -164,9 +192,7 @@ func test_up_from_resume_reaches_reduced_effects() -> String:
 	var problem: String = "" if owner == pause._reduced_effects_button else "Up from RESUME must reach Reduced effects, reached %s." % owner
 	pause.close()
 	pause.free()
-	RoverController.input_blocked = blocked
-	_tree().paused = false
-	_reset_controls()
+	_restore_global(state)
 	return problem
 
 
@@ -275,9 +301,7 @@ func _share(a: Array, b: Array, pad: bool) -> bool:
 
 
 func test_the_tractor_hints_name_l3_and_dpad_up_on_a_pad() -> String:
-	var job: int = GameState.tractor_job
-	var local: String = GameState.local_player_id
-	var settle: bool = Controls.settle_text
+	var state: Dictionary = _global_state()
 	Controls.settle_text = false
 	Controls.pad_present_override = true
 	Controls.last_device = Controls.Device.PAD
@@ -291,20 +315,17 @@ func test_the_tractor_hints_name_l3_and_dpad_up_on_a_pad() -> String:
 	var board: String = GameState.tractor_hint(GameState.HOST_PLAYER_ID)
 	if problem == "" and board != "Press D-pad up to get in":
 		problem = "On a pad the board step must say 'Press D-pad up to get in', got '%s'." % board
-	GameState.tractor_job = job
-	GameState.local_player_id = local
-	Controls.settle_text = settle
-	_reset_controls()
+	_restore_global(state)
 	return problem
 
 
 # --- The farm: U, F6, F or D-pad up, E and L ----------------------------------
 
 ## The farm scene, with this screen the host in its own rover, parked well away
-## from the pads. Returns [farm, held snapshot, saved local id, saved guest].
+## from the pads. Returns [farm, held snapshot, the globals as they came in].
 func _farm() -> Array:
 	var held: Dictionary = SaveGame.snapshot()
-	var saved: Array = [GameState.local_player_id, FarmCommands.guest, RoverController.input_blocked]
+	var saved: Dictionary = _global_state()
 	GameState.local_player_id = "player_1"
 	FarmCommands.guest = false
 	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
@@ -318,15 +339,11 @@ func _farm() -> Array:
 
 func _end_farm(made: Array, problem: String) -> String:
 	var farm: Node = made[0]
-	CoopWalkers.forget()
 	_tree().root.remove_child(farm)
 	farm.free()
-	GameState.local_player_id = made[2][0]
-	FarmCommands.guest = made[2][1]
-	RoverController.input_blocked = made[2][2]
 	SaveGame.restore(made[1])
-	_tree().paused = false
-	_reset_controls()
+	# The walker state (and every other global) as it came in, not cleared.
+	_restore_global(made[2])
 	return problem
 
 
@@ -369,19 +386,47 @@ func test_u_on_the_farm_reaches_build_mode_and_f6_opens_pets() -> String:
 
 func test_get_out_in_waits_while_a_panel_is_open() -> String:
 	var made: Array = _farm()
+	var farm: Node = made[0]
 	var problem: String = ""
 	var panel := Control.new()
 	panel.add_to_group(QuestsUI.MODAL_GROUP)
 	_tree().root.add_child(panel)
+	# Each press is judged on its own: two toggles must not cancel out unseen.
 	_tree().root.push_input(_pad(JOY_BUTTON_DPAD_UP))
-	_tree().root.push_input(_press(KEY_F))
+	await _tree().process_frame
+	await _tree().process_frame
 	if CoopWalkers.on_foot():
-		problem = "With a panel open, D-pad up and F must not get out of the rover."
+		problem = "With a panel open, D-pad up must not get out of the rover."
+	_tree().root.push_input(_press(KEY_F))
+	await _tree().process_frame
+	await _tree().process_frame
+	if problem == "" and CoopWalkers.on_foot():
+		problem = "With a panel open, F must not get out of the rover."
 	panel.free()
 	_tree().root.gui_release_focus()
 	_tree().root.push_input(_pad(JOY_BUTTON_DPAD_UP))
+	await _tree().process_frame
+	await _tree().process_frame
 	if problem == "" and not CoopWalkers.on_foot():
 		problem = "With no panel open, D-pad up must get out of the stopped rover."
+	CoopWalkers.out.erase("player_1")
+	_tree().root.push_input(_press(KEY_F))
+	await _tree().process_frame
+	await _tree().process_frame
+	if problem == "" and not CoopWalkers.on_foot():
+		problem = "With no panel open, F must get out of the stopped rover."
+	# Starting on foot, beside the rover: one press gets back in.
+	CoopWalkers.out.erase("player_1")
+	var rover: RoverController = farm.get(&"_rover")
+	var at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
+	CoopWalkers.out["player_1"] = [at.x, at.y, at.z, 0.0, 0.0]
+	await _tree().process_frame
+	await _tree().process_frame
+	_tree().root.push_input(_press(KEY_F))
+	await _tree().process_frame
+	await _tree().process_frame
+	if problem == "" and CoopWalkers.on_foot():
+		problem = "On foot beside the rover, F must get back in."
 	return _end_farm(made, problem)
 
 
@@ -407,13 +452,32 @@ func test_e_with_nothing_in_reach_says_so_now_and_then() -> String:
 	_tree().root.push_input(_press(KEY_E))
 	if problem == "" and _said(farm, line) != 3:
 		problem = "After 30 s it must say it again."
-	# A real target wins: in Bram's bay, E trades.
+	# Riding as a passenger: E keeps the riding refusal, never the fallback.
+	CoopWalkers.riding["player_1"] = GameState.ROVER
+	_forget_last_log(farm)
+	_tree().root.push_input(_press(KEY_E))
+	if problem == "" and (_said(farm, CoopWalkers.RIDING_REFUSAL) != 1 or _said(farm, line) != 3):
+		problem = "E while riding must say the riding refusal, not the nothing-to-use line."
+	CoopWalkers.riding.erase("player_1")
+	# On foot: E keeps the on-foot refusal.
+	var foot_at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
+	CoopWalkers.out["player_1"] = [foot_at.x, foot_at.y, foot_at.z, 0.0, 0.0]
+	_forget_last_log(farm)
+	_tree().root.push_input(_press(KEY_E))
+	if problem == "" and (_said(farm, CoopWalkers.REFUSAL) != 1 or _said(farm, line) != 3):
+		problem = "E on foot must say the on-foot refusal, not the nothing-to-use line."
+	CoopWalkers.out.erase("player_1")
+	# A real target wins: in Bram's bay, E really trades (treads go on, ore goes).
+	GameState.crystal_ore = GameState.treads_ore_cost()
+	GameState.has_wide_treads = false
 	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = true
 	farm.get(&"_hints_said").clear()
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_E))
-	if problem == "" and _said(farm, line) != 3:
-		problem = "In Bram's bay, E must trade, not say there is nothing to use."
+	await _tree().process_frame
+	await _tree().process_frame
+	if problem == "" and (not GameState.has_wide_treads or GameState.crystal_ore != 0 or _said(farm, line) != 3):
+		problem = "In Bram's bay, E must trade: treads %s, ore %d, fallback said %d." % [GameState.has_wide_treads, GameState.crystal_ore, _said(farm, line)]
 	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = false
 	return _end_farm(made, problem)
 
@@ -437,6 +501,13 @@ func test_l_on_the_farm_says_the_headlights_are_automatic() -> String:
 	if problem == "" and (_said(farm, line) != 1 or _said(farm, "LIN: Nothing in your bin. Bring me crops, and keep that spider away from my stall.") != 1):
 		problem = "L in Bram's bay must still sell to Lin."
 	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = false
+	# Riding as a passenger: the riding refusal, not the headlights line.
+	CoopWalkers.riding["player_1"] = GameState.ROVER
+	_forget_last_log(farm)
+	_tree().root.push_input(_press(KEY_L))
+	if problem == "" and (_said(farm, CoopWalkers.RIDING_REFUSAL) != 1 or _said(farm, line) != 1):
+		problem = "L while riding must say the riding refusal, not the headlights line."
+	CoopWalkers.riding.erase("player_1")
 	# On foot: the headlights line, not the on-foot refusal.
 	var rover: RoverController = farm.get(&"_rover")
 	var at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
@@ -452,18 +523,26 @@ func test_l_on_the_farm_says_the_headlights_are_automatic() -> String:
 # --- F2 and the actions menu ---------------------------------------------------
 
 func test_f2_opens_and_closes_the_actions_menu_but_not_over_a_panel() -> String:
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var viewport := SubViewport.new()
 	_tree().root.add_child(viewport)
 	var menu := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
 	viewport.add_child(menu)
+	await _tree().process_frame
 	var problem: String = ""
-	viewport.push_input(_press(KEY_F2))
-	if not menu.visible or not viewport.is_input_handled():
-		problem = "F2 must open the actions menu."
-	viewport.push_input(_press(KEY_F2))
-	if problem == "" and menu.visible:
-		problem = "F2 again must close it."
+	# From each starting value: blocked while open, that value back on close.
+	for was_blocked: bool in [false, true]:
+		RoverController.input_blocked = was_blocked
+		viewport.push_input(_press(KEY_F2))
+		if not menu.visible or not viewport.is_input_handled():
+			problem = "F2 must open the actions menu."
+		elif not RoverController.input_blocked:
+			problem = "While the menu is open, rover input must be blocked (was %s)." % was_blocked
+		viewport.push_input(_press(KEY_F2))
+		if problem == "" and menu.visible:
+			problem = "F2 again must close it."
+		elif problem == "" and RoverController.input_blocked != was_blocked:
+			problem = "Closing must put back input_blocked=%s, got %s." % [was_blocked, RoverController.input_blocked]
 	var other := Control.new()
 	other.add_to_group(QuestsUI.MODAL_GROUP)
 	viewport.add_child(other)
@@ -471,33 +550,53 @@ func test_f2_opens_and_closes_the_actions_menu_but_not_over_a_panel() -> String:
 	if problem == "" and menu.visible:
 		problem = "F2 must not open the menu over another panel."
 	viewport.free()
-	RoverController.input_blocked = blocked
-	_reset_controls()
+	_restore_global(state)
 	return problem
 
 
 func test_the_menu_names_the_keys_of_the_device_in_use() -> String:
-	var blocked: bool = RoverController.input_blocked
-	var settle: bool = Controls.settle_text
-	Controls.settle_text = false
-	var menu := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
-	_tree().root.add_child(menu)
-	var problem: String = ""
-	_reset_controls()
-	menu.open()
-	if menu._hint.text != "Space picks, Esc closes." or menu._close_button.text != "CLOSE  (Esc)":
-		problem = "On a keyboard it must name Space and Esc: '%s', '%s'." % [menu._hint.text, menu._close_button.text]
-	menu.close()
+	var state: Dictionary = _global_state()
+	# The real settling case, settling left ON: pad play has settled the shown
+	# device on the pad, then F2 arrives well inside the settle time.
+	Controls.settle_text = true
 	Controls.pad_present_override = true
 	Controls.last_device = Controls.Device.PAD
-	menu.open()
+	Controls.reset_shown()
+	if not Controls.shown_pad():
+		_restore_global(state)
+		return "Setup must settle the shown device on the pad first."
+	var menu := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
+	_tree().root.add_child(menu)
+	await _tree().process_frame
+	var problem: String = ""
+	Controls.note_event(_press(KEY_F2))
+	if problem == "" and not Controls.shown_pad():
+		problem = "Setup must still be inside the settle time when F2 arrives."
+	menu._unhandled_input(_press(KEY_F2))
+	if not menu.visible or menu._hint.text != "Space picks, Esc closes." or menu._close_button.text != "CLOSE  (Esc)":
+		problem = "F2 after pad play must name Space and Esc at once, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
+	# Switching device while it is open renames the keys, no settle wait.
+	Controls.note_event(_pad(JOY_BUTTON_A))
+	menu._input(_pad(JOY_BUTTON_A))
+	await _tree().process_frame
 	if problem == "" and (menu._hint.text != "A picks, B closes." or menu._close_button.text != "CLOSE  (B)"):
-		problem = "On a pad it must name A and B: '%s', '%s'." % [menu._hint.text, menu._close_button.text]
+		problem = "Switching to a pad while open must name A and B, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
+	Controls.note_event(_press(KEY_A))
+	menu._input(_press(KEY_A))
+	await _tree().process_frame
+	if problem == "" and menu._hint.text != "Space picks, Esc closes.":
+		problem = "Switching to a keyboard while open must name Space and Esc, got '%s'." % menu._hint.text
+	menu.close()
+	# The chord is the pad, whatever the last device was.
+	_reset_controls()
+	Controls.pad_present_override = true
+	menu._input(_pad(JOY_BUTTON_LEFT_SHOULDER))
+	menu._input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
+	if problem == "" and (not menu.visible or menu._hint.text != "A picks, B closes." or menu._close_button.text != "CLOSE  (B)"):
+		problem = "The LB + RB chord must name A and B, got '%s', '%s'." % [menu._hint.text, menu._close_button.text]
 	menu.close()
 	menu.free()
-	Controls.settle_text = settle
-	RoverController.input_blocked = blocked
-	_reset_controls()
+	_restore_global(state)
 	return problem
 
 
@@ -527,7 +626,7 @@ func _rows_cut(guide: ControlsGuideUI) -> String:
 
 
 func test_the_guide_shows_whole_rows_at_both_sizes() -> String:
-	var blocked: bool = RoverController.input_blocked
+	var state: Dictionary = _global_state()
 	var problem: String = ""
 	for size: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		var viewport := SubViewport.new()
@@ -554,20 +653,97 @@ func test_the_guide_shows_whole_rows_at_both_sizes() -> String:
 		var end: int = guide._scroll.scroll_vertical
 		if problem == "" and (end <= 0 or end % row_h != 0 or _rows_cut(guide) != ""):
 			problem = "%s at the end (scroll %d): %s" % [size, end, _rows_cut(guide)]
-		# At rest it snaps to a row, on in the way it was going, so a tap never sticks.
-		for way: int in [1, -1, 0]:
-			guide._scroll.scroll_vertical = row_h * 3 + 8
-			guide._scroll_way = way
-			guide._process(0.016)
-			var want: int = row_h * (4 if way > 0 else 3)
-			if problem == "" and guide._scroll.scroll_vertical != want:
-				problem = "%s: at rest after going %d it must snap to %d, is %d." % [size, way, want, guide._scroll.scroll_vertical]
-		guide._scroll.scroll_vertical = end - 4
-		guide._scroll_way = 1
-		guide._process(0.016)
-		if problem == "" and guide._scroll.scroll_vertical != end:
-			problem = "%s: a push down near the end must reach the end, is %d." % [size, guide._scroll.scroll_vertical]
 		guide.close()
 		viewport.free()
-	RoverController.input_blocked = blocked
+	_restore_global(state)
+	return problem
+
+
+func _wheel(down: bool, factor: float = 1.0) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
+	event.pressed = true
+	event.factor = factor
+	return event
+
+
+func _mouse_left(pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	return event
+
+
+## Real input only: wheel steps through the viewport, the arrow keys through
+## Input, and the mouse button through Input while the scrollbar is held.
+func test_the_guide_snaps_only_once_scrolling_settles() -> String:
+	var state: Dictionary = _global_state()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	_tree().root.add_child(viewport)
+	var guide := ControlsGuideUI.new()
+	viewport.add_child(guide)
+	guide.open()
+	await _tree().process_frame
+	await _tree().process_frame
+	var row_h: int = ControlsGuideUI.ROW_H
+	var problem: String = ""
+	# Small wheel steps, one per frame: nothing snaps back between them, the
+	# steps add up, and the snap lands on a whole row once they settle.
+	var before: int = guide._scroll.scroll_vertical
+	for i: int in 3:
+		var step := _wheel(true, 0.2)
+		step.position = guide._scroll.get_global_rect().get_center()
+		viewport.push_input(step)
+		await _tree().process_frame
+		if guide._scroll.scroll_vertical < before:
+			problem = "A wheel step must not snap back: %d then %d." % [before, guide._scroll.scroll_vertical]
+		before = guide._scroll.scroll_vertical
+	if problem == "" and before <= 0:
+		problem = "Wheel steps must scroll the guide, it is still at %d." % before
+	await _tree().create_timer(ControlsGuideUI.SNAP_SETTLE_S + 0.15).timeout
+	await _tree().process_frame
+	if problem == "" and guide._scroll.scroll_vertical % row_h != 0:
+		problem = "Once the wheel settles it must snap to a whole row, is %d." % guide._scroll.scroll_vertical
+	# The arrow keys scroll while held and snap the way they were going, at once
+	# on release (no settle wait).
+	Input.parse_input_event(_press(KEY_DOWN))
+	await _tree().process_frame
+	await _tree().process_frame
+	var held_at: int = guide._scroll.scroll_vertical
+	var release := InputEventKey.new()
+	release.keycode = KEY_DOWN
+	release.physical_keycode = KEY_DOWN
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _tree().process_frame
+	await _tree().process_frame
+	if problem == "" and (guide._scroll.scroll_vertical % row_h != 0 or guide._scroll.scroll_vertical < held_at):
+		problem = "Releasing Down must snap on to a whole row at once, held %d, now %d." % [held_at, guide._scroll.scroll_vertical]
+	# While the mouse holds (the scrollbar), no snap; after it lets go, the
+	# pending snap still lands, so it cannot stay unsnapped forever.
+	var dragged: int = guide._scroll.scroll_vertical
+	for i: int in 4:
+		if dragged % row_h != 0:
+			break
+		var drag_step := _wheel(true, 0.2)
+		drag_step.position = guide._scroll.get_global_rect().get_center()
+		viewport.push_input(drag_step)
+		await _tree().process_frame
+		dragged = guide._scroll.scroll_vertical
+	if problem == "" and dragged % row_h == 0:
+		problem = "Setup must leave the scroll off a whole row, it is at %d." % dragged
+	Input.parse_input_event(_mouse_left(true))
+	await _tree().create_timer(ControlsGuideUI.SNAP_SETTLE_S + 0.15).timeout
+	await _tree().process_frame
+	if problem == "" and guide._scroll.scroll_vertical != dragged:
+		problem = "While the mouse holds the scrollbar it must not snap, %d became %d." % [dragged, guide._scroll.scroll_vertical]
+	Input.parse_input_event(_mouse_left(false))
+	await _tree().create_timer(ControlsGuideUI.SNAP_SETTLE_S + 0.15).timeout
+	await _tree().process_frame
+	if problem == "" and guide._scroll.scroll_vertical % row_h != 0:
+		problem = "After the scrollbar is let go the snap must land, is %d." % guide._scroll.scroll_vertical
+	guide.close()
+	viewport.free()
+	_restore_global(state)
 	return problem
