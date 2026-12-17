@@ -515,7 +515,29 @@ class RunRound(unittest.TestCase):
         self.ask = self.enterContext(patch.object(self.client, "ask", wraps=self.client.ask))
         self.subprocess_run = self.enterContext(patch.object(subprocess, "run"))
         self.subprocess_run.side_effect = AssertionError("unexpected subprocess")
+        # Never look at the player's real user folder from a test.
+        self.fake_real = root / "real_user"
+        self.fake_real.mkdir()
+        self.enterContext(patch.object(run_round, "real_user_dir", return_value=self.fake_real))
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def test_picked_round_prints_forced_repeats(self):
+        sample = cardlib.load_all()[0]
+        info = {
+            "repeats": [{"model": "grok", "cards": ["sample", "other"], "forced": True, "reason": "only 1 models in the pool for 2 cards"}],
+            "last_set_repeated": False,
+        }
+        with patch.object(rotation, "pick_with_info", return_value=([sample], info)), patch.object(run_round, "run_driver", return_value=True):
+            self.assertEqual(run_round.main(["--no-edit"]), 0)
+        self.assertIn("rotation: forced repeat: model grok on sample, other", self.output.getvalue())
+        self.assertEqual(rotation.load_state(self.state)["log"][-1]["repeats"], info["repeats"])
+
+    def test_cards_by_hand_log_is_not_forced(self):
+        with patch.object(run_round, "run_driver", return_value=True):
+            self.assertEqual(run_round.main(["--cards", "sample", "--no-edit"]), 0)
+        entry = rotation.load_state(self.state)["log"][-1]
+        self.assertEqual(entry["cards"], ["sample"])
+        self.assertNotIn("forced repeat", self.output.getvalue())
 
     def test_rejected_phase2_notes_preserve_card_and_round_completes(self):
         before = self.card.read_bytes()

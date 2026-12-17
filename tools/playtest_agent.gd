@@ -1,16 +1,24 @@
 extends SceneTree
 ## Model-driven playtest driver: plays a JSON action script in a windowed run, taking
 ## screenshots and state snapshots, then writes result.json.
-## Run: godot --path . --script res://tools/playtest_agent.gd -- script=<abs .json> out=<abs dir> [seed=N] [playtest]
-## `playtest` is the unlocked start (passed only for cards with start: unlocked).
-## Never writes a save (SaveGame.farm_open stays false). Never assumes the player starts
-## in the rover; the first snapshot reports on_foot.
+## Run: godot --path . --script res://tools/playtest_agent.gd -- script=<abs .json> user_root=<abs dir> out=<abs dir> [seed=N] [playtest]
+## with APPDATA and LOCALAPPDATA (elsewhere also HOME and XDG_*) pointing inside user_root,
+## so the game's user folder is a throwaway one (docs/playtest_agents.md has the by-hand
+## command). Before any farm is made the driver checks OS.get_user_data_dir() is inside
+## user_root; if not, it says why, writes no save and exits 1.
+## It then starts a real new game (SaveGame.start_new, as the title menu's NEW GAME does,
+## picker skipped), so hosting, sleeping and saving all work. `seed=N` rebuilds that new
+## farm from seed N and saves it again; `playtest` is the unlocked start (cards with
+## start: unlocked). The farm is the tree's current scene; the game may change scene
+## itself, so the driver never keeps a scene node. Never assumes the player starts in the
+## rover; the first snapshot reports on_foot.
 ## result.json is rewritten after every step, with "complete": false until the script
 ## finishes. A quit or crash leaves that partial file. An early quit sets "ended_by": "game_quit".
 
 const Steps: GDScript = preload("res://tools/playtest_agent_steps.gd")
+const SCENE_WAIT_SECS: float = 30.0
 
-var _farm: Node = null
+var _user_root: String = ""
 var _out_dir: String = ""
 var _seed: int = 0
 var _has_seed: bool = false
@@ -27,8 +35,6 @@ var _phone_new: Array = []
 var _hud: Node = null
 var _hud_last: Array = []  # the HUD's log lines at the last snapshot
 var _hud_new: Array = []
-var _save_game: Node = null
-var _unsafe: bool = false  # set when farm_open turns true mid-run; the run stops
 var _playing: bool = false
 var _quit_noted: bool = false
 var _ended_by: String = ""
@@ -64,26 +70,48 @@ func _arm_quit_watch() -> void:
 
 func _fail(message: String) -> void:
 	printerr("playtest_agent: " + message)
-	_close_farm()
+	if _out_dir != "" and _playing:
+		_errors.append(message)
+		_write_result(false)
+	_shut_down()
 	_end(1)
 
 
-func _close_farm() -> void:
-	# Never quit with the farm open: SaveGame saves on close while farm_open is true.
-	var save_game: Node = root.get_node_or_null("SaveGame")
-	if save_game != null:
-		save_game.set(&"farm_open", false)
-	if _farm != null and is_instance_valid(_farm):
-		root.remove_child(_farm)
-		_farm.free()
-		_farm = null
+## Stops hosting so the port closes; the farm itself is left to the engine's own exit
+## (the save folder is a throwaway one, so a last autosave there does no harm).
+func _shut_down() -> void:
+	var coop: Node = root.get_node_or_null("CoopSession")
+	if coop != null and coop.has_method(&"is_hosting") and bool(coop.call("is_hosting")):
+		coop.call("leave")
 
 
-func _farm_open_state(save_game: Node) -> int:
-	var value: Variant = save_game.get(&"farm_open")
-	if typeof(value) != TYPE_BOOL:
-		return -1
-	return 1 if bool(value) else 0
+## "" when this run's user folder is inside user_root (see Steps.user_dir_problem).
+func _isolation_problem() -> String:
+	return Steps.user_dir_problem(OS.get_user_data_dir(), _user_root, OS.get_name() == "Windows")
+
+
+## Rebuilds the farm start_new() made from seed `p_seed`, the way GameState.new_farm()
+## and SaveGame.start_new() do. Returns "" or why not.
+func _reseed(game_state: Node, p_seed: int) -> String:
+	var fresh: Node = (game_state.get_script() as GDScript).new()
+	fresh.call("_set_up_farm", p_seed)
+	var problem: String = str(game_state.call("farm_from_dict", fresh.call("farm_to_dict")))
+	fresh.free()
+	if problem != "":
+		return problem
+	game_state.call("begin_tractor_job")
+	game_state.call("update_quests")
+	return ""
+
+
+## Waits (up to SCENE_WAIT_SECS) until the current scene is `path`. True when it is.
+func _wait_for_scene(path: String) -> bool:
+	var end_ms: int = Time.get_ticks_msec() + int(SCENE_WAIT_SECS * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await process_frame
+		if current_scene != null and is_instance_valid(current_scene) and current_scene.scene_file_path == path:
+			return true
+	return false
 
 
 func _parse_args() -> Dictionary:
@@ -105,10 +133,16 @@ func _run() -> void:
 	var args: Dictionary = _parse_args()
 	_script_path = str(args.get("script", ""))
 	_out_dir = str(args.get("out", ""))
+	_user_root = str(args.get("user_root", ""))
 	_playtest = bool(args.get("playtest", false))
 	if args.has("seed"):
 		_has_seed = true
 		_seed = int(str(args["seed"]))
+	# First, before any farm is opened, made or saved: the user folder must be the throwaway one.
+	var isolation: String = _isolation_problem()
+	if isolation != "":
+		_fail("refusing to play: " + isolation)
+		return
 	if _script_path == "" or _out_dir == "":
 		_fail("need script=<abs path> and out=<abs dir>")
 		return
@@ -118,39 +152,51 @@ func _run() -> void:
 		_fail("script is not {\"steps\": [...]}")
 		return
 
-	var farm_scene: PackedScene = load("res://scenes/main_farm.tscn") as PackedScene
 	var save_game: Node = root.get_node_or_null("SaveGame")
 	var game_clock: Node = root.get_node_or_null("GameClock")
 	var game_state: Node = root.get_node_or_null("GameState")
-	if farm_scene == null or save_game == null or game_clock == null or game_state == null:
-		_fail("missing main_farm.tscn or an autoload")
+	var switcher: Node = root.get_node_or_null("SceneSwitcher")
+	if save_game == null or game_clock == null or game_state == null or switcher == null:
+		_fail("missing an autoload (SaveGame, GameClock, GameState or SceneSwitcher)")
 		return
-	if _farm_open_state(save_game) < 0:
-		_fail("SaveGame.farm_open is missing or not a bool")
+	# What the title menu's NEW GAME does: a real new farm, saved in the user folder.
+	var picker: Node = root.get_node_or_null("PickerUI")
+	if picker != null:
+		picker.set(&"offer_next", false)  # skip the character picker: it would wait for a click
+	var problem: String = str(save_game.call("start_new"))
+	if problem != "":
+		_fail("SaveGame.start_new() failed: " + problem)
 		return
-	save_game.set(&"farm_open", false)
-	game_clock.set(&"elapsed_days", 0.0)
-	game_state.call("new_farm")
+	var resave: bool = false
 	if _has_seed:
-		game_state.call("set_world_seed", _seed)
-	else:
-		_seed = int(game_state.get(&"world_seed"))
+		problem = _reseed(game_state, _seed)
+		if problem != "":
+			_fail("could not rebuild the farm from seed %d: %s" % [_seed, problem])
+			return
+		resave = true
+	_seed = int(game_state.get(&"world_seed"))
 	if _playtest:
 		var unlock: GDScript = load("res://scripts/autoload/PlaytestUnlock.gd") as GDScript
-		if unlock != null:
-			unlock.call("apply", game_state)
-	var farm: Node = farm_scene.instantiate()
-	if farm == null:
-		_fail("could not instantiate main_farm.tscn")
+		if unlock == null:
+			_fail("PlaytestUnlock.gd is missing")
+			return
+		unlock.call("apply", game_state)
+		resave = true
+	# Then what the title menu's open does: the clock runs and the farm opens as the scene.
+	game_clock.set(&"paused", false)
+	var farm_path: String = str(save_game.get(&"open_scene"))
+	switcher.call("go_to", farm_path)
+	var opened: bool = await _wait_for_scene(farm_path)
+	if not opened:
+		_fail("the farm (%s) did not open within %.0f s" % [farm_path, SCENE_WAIT_SECS])
 		return
-	root.add_child(farm)
-	_farm = farm
-	if _farm_open_state(save_game) != 0:
-		_fail("SaveGame.farm_open is not false after adding the farm; refusing to play (could autosave).")
-		return
+	if resave:
+		problem = str(save_game.call("write"))
+		if problem != "":
+			_fail("could not save the seeded or unlocked farm: " + problem)
+			return
 	# Phone lines from the new game's start count as new in the first snapshot.
 	_phone_seen = 0
-	_save_game = save_game
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	_fps_next_ms = Time.get_ticks_msec() + 1000
 
@@ -199,30 +245,16 @@ func _run() -> void:
 			if _quit_noted:
 				aborted = true
 				break
-			if _unsafe or _farm_open_state(save_game) != 0:
-				save_game.set(&"farm_open", false)
-				_errors.append("SaveGame.farm_open became true by step %d; aborting" % i)
-				aborted = true
-				break
-			if not is_instance_valid(_farm):
-				_errors.append("farm freed after step %d; aborting" % i)
-				aborted = true
-				break
 		if not aborted and not _quit_noted:
 			await _sleep(0.5)
 			if not _quit_noted:
 				await _shot("end")
 				_snapshot()
-	if _quit_noted:
-		if _save_game != null and is_instance_valid(_save_game):
-			_save_game.set(&"farm_open", false)
-		_write_result(false)
-	else:
-		_write_result(not aborted)
+	_write_result(not aborted and not _quit_noted)
 	_playing = false
 	if _quit_noted:
 		return
-	_close_farm()
+	_shut_down()
 	_end(0)
 
 
@@ -230,13 +262,20 @@ func _do_step(step: Dictionary, farm_commands: Node) -> Dictionary:
 	var what: String = str(step["do"])
 	match what:
 		"hold":
-			var action: StringName = StringName(str(step["action"]))
-			if not InputMap.has_action(action):
-				return {"ok": false, "error": "no InputMap action '%s'" % str(action)}
-			Input.action_press(action)
+			# One action, or several held together (e.g. a move and walk_run).
+			var held: Array[StringName] = []
+			for act_name: String in Steps.hold_actions(step):
+				if not InputMap.has_action(StringName(act_name)):
+					return {"ok": false, "error": "no InputMap action '%s'" % act_name}
+				held.append(StringName(act_name))
+			for act: StringName in held:
+				Input.action_press(act)
 			await _sleep(float(step["secs"]))
-			Input.action_release(action)
+			for act: StringName in held:
+				Input.action_release(act)
 			return {"ok": true}
+		"button":
+			return _press_button(str(step["text"]))
 		"press":
 			var action2: StringName = StringName(str(step["action"]))
 			if not InputMap.has_action(action2):
@@ -287,18 +326,38 @@ func _do_step(step: Dictionary, farm_commands: Node) -> Dictionary:
 	return {"ok": false, "error": "unhandled"}
 
 
-## Waits `secs` of real time, sampling fps once a second. Stops early (and marks the
-## run unsafe) if SaveGame.farm_open ever turns true, so nothing autosaves.
+## Presses the visible, enabled button whose text is `text` (case and end spaces ignored),
+## e.g. HOST THIS FARM in the co-op panel (F7). Emits its pressed signal, as a click does.
+func _press_button(text: String) -> Dictionary:
+	var found: Array[BaseButton] = []
+	_find_buttons(root, text, found, 0)
+	if found.is_empty():
+		return {"ok": false, "error": "no visible button '%s' (open its panel first)" % text}
+	for btn: BaseButton in found:
+		if not btn.disabled:
+			btn.pressed.emit()
+			return {"ok": true, "result": str(btn.get(&"text"))}
+	return {"ok": false, "error": "button '%s' is disabled" % text}
+
+
+func _find_buttons(node: Node, text: String, out: Array[BaseButton], depth: int) -> void:
+	if node == null or depth > 40:
+		return
+	if node is BaseButton and (node as CanvasItem).is_visible_in_tree():
+		var shown: Variant = node.get(&"text")
+		if typeof(shown) == TYPE_STRING and Steps.button_matches(str(shown), text):
+			out.append(node as BaseButton)
+	for child: Node in node.get_children():
+		_find_buttons(child, text, out, depth + 1)
+
+
+## Waits `secs` of real time, sampling fps once a second.
 func _sleep(secs: float) -> void:
 	var end_ms: int = Time.get_ticks_msec() + int(secs * 1000.0)
 	while Time.get_ticks_msec() < end_ms:
 		if _quit_noted:
 			return
 		await process_frame
-		if _save_game != null and _farm_open_state(_save_game) != 0:
-			_save_game.set(&"farm_open", false)
-			_unsafe = true
-			return
 		var now: int = Time.get_ticks_msec()
 		if now >= _fps_next_ms:
 			_fps.append(float(Engine.get_frames_per_second()))
@@ -337,9 +396,21 @@ func _snapshot() -> Dictionary:
 	snap["on_foot"] = _safe_call(cw, &"on_foot")
 	var pid: Variant = _safe_get(gs, &"local_player_id")
 	snap["place"] = _safe_call(gs, &"place_of", [pid]) if typeof(pid) == TYPE_STRING else null
+	var sg: Node = root.get_node_or_null("SaveGame")
+	var coop: Node = root.get_node_or_null("CoopSession")
+	snap["farm_open"] = _safe_get(sg, &"farm_open")
+	snap["hosting"] = _safe_call(coop, &"is_hosting")
+	snap["save_exists"] = _safe_call(sg, &"exists")
+	snap["save_mtime"] = null
+	if sg != null and sg.has_method(&"farm_path"):
+		var save_path: String = ProjectSettings.globalize_path(str(sg.call("farm_path")))
+		snap["save_mtime"] = FileAccess.get_modified_time(save_path) if FileAccess.file_exists(save_path) else 0
+	var scene: Node = current_scene
+	snap["scene"] = null
 	snap["rover_position"] = null
-	if _farm != null and is_instance_valid(_farm):
-		var rover: Node3D = _farm.get_node_or_null("WorldView/WorldViewport/World/Rover") as Node3D
+	if scene != null and is_instance_valid(scene):
+		snap["scene"] = scene.scene_file_path
+		var rover: Node3D = scene.get_node_or_null("WorldView/WorldViewport/World/Rover") as Node3D
 		if rover != null:
 			var p: Vector3 = rover.global_position
 			snap["rover_position"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
@@ -402,8 +473,8 @@ func _find_hud() -> Node:
 	if _hud != null and is_instance_valid(_hud):
 		return _hud
 	_hud = null
-	if _farm != null and is_instance_valid(_farm):
-		_hud = _farm.get_node_or_null("%FieldPhoneHUD")
+	if current_scene != null and is_instance_valid(current_scene):
+		_hud = current_scene.get_node_or_null("%FieldPhoneHUD")
 	if _hud == null:
 		_hud = _search_hud(root, 0)
 	return _hud

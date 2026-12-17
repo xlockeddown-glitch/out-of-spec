@@ -5,7 +5,9 @@ const MAX_STEPS: int = 40
 const MAX_GAME_SECS: float = 150.0
 const MAX_HOLD_SECS: float = 10.0
 const MAX_WAIT_SECS: float = 30.0
-const DOS: Array[String] = ["hold", "press", "key", "click", "cmd", "wait", "shot", "state"]
+const MAX_BUTTON_TEXT: int = 60
+const MAX_HOLD_ACTIONS: int = 4
+const DOS: Array[String] = ["hold", "press", "key", "click", "button", "cmd", "wait", "shot", "state"]
 const SHOT_PATTERN: String = "^[a-z0-9_]{1,40}$"
 
 
@@ -21,10 +23,16 @@ static func validate(step: Variant, cmd_names: Array = []) -> String:
 		return "unknown do '%s'" % what
 	match what:
 		"hold":
-			var err: String = _check_action(s)
+			var err: String = _check_hold_actions(s) if s.has("actions") else _check_action(s)
 			if err != "":
 				return err
 			return _check_secs(s, MAX_HOLD_SECS)
+		"button":
+			var bt: Variant = s.get("text", null)
+			if typeof(bt) != TYPE_STRING or str(bt).strip_edges() == "":
+				return "button needs its text"
+			if str(bt).length() > MAX_BUTTON_TEXT:
+				return "button text too long"
 		"press":
 			return _check_action(s)
 		"key":
@@ -68,6 +76,84 @@ static func _check_action(s: Dictionary) -> String:
 	if typeof(a) != TYPE_STRING or str(a) == "":
 		return "needs an action name"
 	return ""
+
+
+## A hold of several actions at once: "actions" is 1..MAX_HOLD_ACTIONS names (not with "action").
+static func _check_hold_actions(s: Dictionary) -> String:
+	if s.has("action"):
+		return "give action or actions, not both"
+	var acts: Variant = s["actions"]
+	if typeof(acts) != TYPE_ARRAY or (acts as Array).is_empty() or (acts as Array).size() > MAX_HOLD_ACTIONS:
+		return "actions must be 1-%d action names" % MAX_HOLD_ACTIONS
+	for a: Variant in (acts as Array):
+		if typeof(a) != TYPE_STRING or str(a) == "":
+			return "actions must be 1-%d action names" % MAX_HOLD_ACTIONS
+	return ""
+
+
+## The action names a hold step holds ("action" or "actions").
+static func hold_actions(step: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if step.has("actions"):
+		for a: Variant in (step["actions"] as Array):
+			out.append(str(a))
+	else:
+		out.append(str(step.get("action", "")))
+	return out
+
+
+## True if a button showing `shown` is the one a button step asks for: the same text,
+## ignoring case and spaces at the ends.
+static func button_matches(shown: String, wanted: String) -> bool:
+	var a: String = shown.strip_edges().to_lower()
+	return a != "" and a == wanted.strip_edges().to_lower()
+
+
+## "" when `user_dir` (OS.get_user_data_dir()) is `user_root` or inside it, else why not.
+## Slashes are normalised, Windows compares without case, a match must end at a path
+## separator (".../u" does not hold ".../u2"), and any ".." segment is refused.
+static func user_dir_problem(user_dir: String, user_root: String, windows: bool) -> String:
+	if user_root.strip_edges() == "":
+		return "no user_root= given: run with the isolated environment (see docs/playtest_agents.md)"
+	if user_dir.strip_edges() == "":
+		return "the user data folder is unknown"
+	var dir: String = _norm_path(user_dir, windows)
+	var root: String = _norm_path(user_root, windows)
+	if dir == "" or root == "":
+		return "a path has a '..' segment or is not absolute (user dir %s, user_root %s)" % [user_dir, user_root]
+	if dir == root or dir.begins_with(root + "/") or (root.ends_with("/") and dir.begins_with(root)):
+		return ""
+	return "the user data folder %s is not inside user_root %s" % [user_dir, user_root]
+
+
+## Forward slashes, no repeated or trailing slash, no "." segments; lower case on Windows.
+## "" when the path has a ".." segment or is not absolute.
+static func _norm_path(path: String, windows: bool) -> String:
+	var p: String = path.strip_edges().replace("\\", "/")
+	var unc: bool = p.begins_with("//")
+	var parts: PackedStringArray = p.split("/", false)
+	var kept: PackedStringArray = PackedStringArray()
+	for part: String in parts:
+		if part == "..":
+			return ""
+		if part != ".":
+			kept.append(part)
+	var out: String = "/".join(kept)
+	if unc:
+		out = "//" + out
+	elif windows and kept.size() > 0 and kept[0].length() == 2 and kept[0].ends_with(":"):
+		if kept.size() == 1:
+			out += "/"
+	elif p.begins_with("/"):
+		out = "/" + out
+	else:
+		return ""  # relative
+	if windows:
+		var is_abs: bool = unc or (kept.size() > 0 and kept[0].length() == 2 and kept[0].ends_with(":"))
+		if not is_abs:
+			return ""
+		out = out.to_lower()
+	return out
 
 
 static func _check_secs(s: Dictionary, cap: float) -> String:

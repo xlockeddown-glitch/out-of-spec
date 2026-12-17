@@ -79,6 +79,18 @@ def _parse_body(raw: str) -> dict:
     return last
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuses every redirect: the router is on localhost and has no reason to send us elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} refused", headers, fp)
+
+
+def make_opener() -> urllib.request.OpenerDirector:
+    """An opener that ignores proxy settings (HTTP_PROXY and the rest) and follows no redirects."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 class Router:
     def __init__(self, url: str = URL, timeout_s: float = 20 * 60, poll_wait_s: int = 25):
         parsed = urlsplit(url)
@@ -89,6 +101,7 @@ class Router:
         self.poll_wait_s = poll_wait_s
         self.session_id: str | None = None
         self._id = 0
+        self._opener = make_opener()
 
     def _post(self, payload: dict, timeout: float = 120) -> tuple[dict | None, dict]:
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -96,7 +109,7 @@ class Router:
             headers["Mcp-Session-Id"] = self.session_id
         req = urllib.request.Request(self.url, json.dumps(payload).encode(), headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with self._opener.open(req, timeout=timeout) as resp:
                 body = resp.read().decode("utf-8", "replace")
                 hdrs = {k.lower(): v for k, v in resp.headers.items()}
         except urllib.error.HTTPError as e:
