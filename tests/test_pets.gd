@@ -512,7 +512,8 @@ func test_pets_shortcut_only_handles_input_when_toggling_the_panel() -> String:
 	var panel := PetsUI.new()
 	viewport.add_child(panel)
 	var shortcut := InputEventKey.new()
-	shortcut.physical_keycode = KEY_U
+	shortcut.keycode = KEY_F6
+	shortcut.physical_keycode = KEY_F6
 	shortcut.pressed = true
 	viewport.push_input(shortcut)
 	var ignored_away := not panel.visible and not viewport.is_input_handled()
@@ -533,7 +534,7 @@ func test_pets_shortcut_only_handles_input_when_toggling_the_panel() -> String:
 	GameState._walkers().in_area = previous_areas
 	RoverController.input_blocked = previous_blocked
 	if not (ignored_away and ignored_modal and opened and closed):
-		return "U should only consume input when opening or closing Pets (away %s, modal %s, opened %s, closed %s)." % [ignored_away, ignored_modal, opened, closed]
+		return "F6 should only consume input when opening or closing Pets (away %s, modal %s, opened %s, closed %s)." % [ignored_away, ignored_modal, opened, closed]
 	return ""
 
 

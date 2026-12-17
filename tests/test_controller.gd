@@ -62,6 +62,11 @@ func test_every_action_has_a_pad_button_or_a_menu_entry() -> String:
 	for action: StringName in InputMap.get_actions():
 		if String(action).begins_with("ui_") or not _kinds(action)["key"]:
 			continue
+		# The one exception: F2 opens the actions menu itself, which the pad opens with LB + RB.
+		if action == &"open_actions":
+			if _kinds(action)["pad"]:
+				bad.append("open_actions (the pad has LB + RB)")
+			continue
 		var pad: bool = _kinds(action)["pad"]
 		if pad == MENU_ONLY.has(action):
 			bad.append(String(action))
@@ -89,8 +94,8 @@ func test_the_pad_layout_is_what_the_table_says() -> String:
 		&"setpoint_down": JOY_BUTTON_LEFT_SHOULDER, &"setpoint_up": JOY_BUTTON_RIGHT_SHOULDER,
 		&"rover_lights": JOY_BUTTON_DPAD_UP, &"rover_zero_steering": JOY_BUTTON_DPAD_DOWN,
 		&"cycle_seed": JOY_BUTTON_DPAD_LEFT, &"stone_kind": JOY_BUTTON_DPAD_RIGHT,
-		&"rover_till": JOY_BUTTON_RIGHT_STICK, &"get_out_in": JOY_BUTTON_LEFT_STICK,
-		&"open_pause": JOY_BUTTON_START, &"swap_scene": JOY_BUTTON_BACK}
+		&"rover_till": JOY_BUTTON_RIGHT_STICK, &"get_out_in": JOY_BUTTON_DPAD_UP,
+		&"walk_run": JOY_BUTTON_LEFT_STICK, &"open_pause": JOY_BUTTON_START, &"swap_scene": JOY_BUTTON_BACK}
 	var bad: PackedStringArray = []
 	for action: StringName in want:
 		var held: bool = false
@@ -113,6 +118,7 @@ func test_the_actions_keep_the_old_keys() -> String:
 		&"block_stack": KEY_J, &"survey": KEY_V, &"cycle_seed": KEY_C, &"sell_lin": KEY_L, &"wheel_service": KEY_Y, &"check_battery": KEY_M,
 		&"open_robots": KEY_T, &"setpoint_down": KEY_BRACKETLEFT, &"setpoint_up": KEY_BRACKETRIGHT,
 		&"open_quests": KEY_O, &"open_skills": KEY_K, &"inventory": KEY_I, &"open_picker": KEY_P, &"open_coop": KEY_F7, &"open_pause": KEY_ESCAPE,
+		&"open_pets": KEY_F6, &"open_actions": KEY_F2, &"open_controls": KEY_F1, &"build_mode": KEY_U,
 		&"interact": KEY_E, &"swap_scene": KEY_TAB, &"rover_forward": KEY_W, &"rover_reverse": KEY_S,
 		&"rover_steer_left": KEY_A, &"rover_steer_right": KEY_D, &"rover_till": KEY_SPACE,
 		&"rover_zero_steering": KEY_R, &"rover_dig": KEY_G, &"rover_lights": KEY_L, &"rover_fill": KEY_H }
@@ -360,17 +366,26 @@ func test_a_running_minigame_consumes_back_and_l3() -> String:
 	var problem: String = ""
 	var scenes: Array[String] = ["wring_the_blocks", "thread_the_spool", "torque_to_spec"]
 	for name: String in scenes:
-		var game: Control = (load("res://ui/minigames/%s.tscn" % name) as PackedScene).instantiate()
-		tree.root.add_child(game)
-		game._stage = 1
-		game.set_process(false)
-		for index: int in [JOY_BUTTON_BACK, JOY_BUTTON_LEFT_STICK]:
-			tree.root.set_input_as_handled()
+		for index: int in [JOY_BUTTON_BACK, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_DPAD_UP]:
+			# A fresh viewport per press: nothing is handled before the press,
+			# so a handler that ignores D-pad up cannot pass on a stale mark.
+			var viewport := SubViewport.new()
+			viewport.size = Vector2i(1920, 1080)
+			tree.root.add_child(viewport)
+			var game: Control = (load("res://ui/minigames/%s.tscn" % name) as PackedScene).instantiate()
+			viewport.add_child(game)
+			game._stage = 1
+			game.show()
+			game.set_process(false)
+			await tree.process_frame
+			await tree.process_frame
+			if viewport.is_input_handled():
+				problem = "%s: the viewport must start unhandled for pad button %d." % [name, index]
 			var press := InputEventJoypadButton.new()
 			press.button_index = index
 			press.pressed = true
-			game._unhandled_input(press)
-			if not tree.root.is_input_handled():
+			viewport.push_input(press)
+			if problem == "" and not viewport.is_input_handled():
 				problem = "%s must consume pad button %d while running." % [name, index]
-		game.free()
+			viewport.free()
 	return problem

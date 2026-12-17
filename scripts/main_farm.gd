@@ -19,6 +19,13 @@ const FARM_KEYS: Array[StringName] = [
 const ON_FOOT_REFUSED: Array[StringName] = [
 	&"place_stone", &"block_stack", &"sell_lin", &"stone_kind", &"check_block", &"open_robots", &"survey", &"wheel_service",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
+## Slice 338: interact in your own rover with nothing in reach.
+const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
+## Slice 338: the lights key on the farm, where the headlights switch themselves.
+const HEADLIGHTS_AUTOMATIC: String = "The rover's headlights are automatic here: on at night and in storms."
+## [PLACEHOLDER] A hint line comes again only after the rover moves this far, or this long.
+const HINT_AGAIN_M: float = 5.0
+const HINT_AGAIN_MSEC: int = 30000
 ## Bram's standards, in catalog order.
 const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
@@ -109,6 +116,8 @@ var _round_helper: String = ""
 var _dug_depth: int = 0
 ## When this screen last pressed dig, so a snapshot or the other player's dig isn't ours.
 var _dig_pressed_msec: int = -OWN_DIG_MS
+## _say_now_and_then: each line's [rover position, msec] when it was last said.
+var _hints_said: Dictionary[String, Array] = {}
 var _walkers: FarmWalkers
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
@@ -1595,7 +1604,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_tractor_interact()
-	elif event.is_action_pressed(&"get_out_in"):
+	elif event.is_action_pressed(&"get_out_in") and not QuestsUI.other_panel_open(get_tree()):
+		# D-pad up also moves focus in a panel: an open one keeps the press.
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
 	elif event.is_action_pressed(&"interact") and (_terminal_in_reach() or _larder_crate_in_reach()):
@@ -1624,7 +1634,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
 	elif CoopWalkers.away_from_own_rover():
-		if (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
+		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
+			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
+			get_viewport().set_input_as_handled()
+			_say_now_and_then(HEADLIGHTS_AUTOMATIC)
+		elif (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
 				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 			get_viewport().set_input_as_handled()
 			_refuse_on_foot()
@@ -1682,6 +1696,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"open_robots") and _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree(), _robots_ui):
 		get_viewport().set_input_as_handled()
 		_robots_ui.open()
+	elif event.is_action_pressed(&"rover_lights") and not away and not QuestsUI.other_panel_open(get_tree()):
+		# After sell_lin: L in Bram's bay still sells to Lin.
+		get_viewport().set_input_as_handled()
+		_say_now_and_then(HEADLIGHTS_AUTOMATIC)
 	elif event.is_action_pressed(&"rover_dig"):
 		get_viewport().set_input_as_handled()
 		_rover.queue_command(RoverController.Command.DIG)
@@ -1723,6 +1741,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if GameState.tier1_unlocked and index >= 0 and index < catalog.size():
 			get_viewport().set_input_as_handled()
 			_try_buy_standard(catalog[index])
+	elif event.is_action_pressed(&"interact") and not away and not QuestsUI.other_panel_open(get_tree()):
+		# The last interact case (slice 338): in your own rover with nothing in reach.
+		get_viewport().set_input_as_handled()
+		_say_now_and_then(NOTHING_TO_USE)
+
+
+## Says a hint line for a press, but not again until the rover has moved HINT_AGAIN_M
+## from where it was said or HINT_AGAIN_MSEC has passed (slice 338).
+func _say_now_and_then(line: String) -> void:
+	var at: Vector3 = _rover.global_position
+	var now: int = Time.get_ticks_msec()
+	var last: Array = _hints_said.get(line, [])
+	if not last.is_empty() and (last[0] as Vector3).distance_to(at) <= HINT_AGAIN_M and now - int(last[1]) < HINT_AGAIN_MSEC:
+		return
+	_hints_said[line] = [at, now]
+	_hud.push_log(line)
 
 
 func _adjust_setpoint(cell: Vector3i, step: int) -> void:

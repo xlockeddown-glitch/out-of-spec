@@ -78,21 +78,22 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | V | Ore survey from the stopped rover: bearing to the nearest ore pocket |
 | Q | Check the stopped rover's steering encoder (or the dish, at the relay) against a block |
 | J | Wring a stack of gauge blocks to a named length from the stopped rover (Wring the Blocks; needs two blocks; Esc skips) |
-| F | Get out of the stopped rover on the farm and walk (WASD), or get back in from 6 m |
+| F (D-pad up on a pad) | Get out of the stopped rover on the farm and walk (WASD), or get back in from 6 m |
 | R or ZERO STEERING button | Re-zero steering drift remotely |
 | E | At a pad, bay, tunnel mouth or the catch cup: use it (field cal pad, enter or leave the tunnels, trade 6 crystal ore for wide treads, open the catch cup by the Sentinel) |
 | 1, 2, 3, 4, 5, 6, 7, 8, 9 (in Bram's bay) | Buy Bram's Tier 1 standards in catalog order, once unlocked (press twice to confirm) |
 | L (in Bram's bay) | Sell the harvest bin to Lin |
-| L (in the tunnels) | Rover lights on or low (the Sentinel bolts from lights on) |
+| L (in the tunnels) | Rover lights on or low (the Sentinel bolts from lights on). On the farm the headlights are automatic: on at night and in storms |
 | T (in Bram's bay) | Robots panel |
 | Y (in Bram's bay) | Bram re-torques the rover's wheel nuts, once they are due. While his quest "To the Click" is open, Torque to Spec plays first: hold Space, let go at the click line, Esc skips |
 | K | Skills panel |
-| U | Pets panel at the farm or in the lab |
+| F6 | Pets panel at the farm or in the lab |
 | I | Tool Roll (what you hold: tools, crops, blocks, supplies) |
 | P | Character and tractor: name your character and pick its six parts (offered once on a new farm) |
 | O | Quests panel |
 | F7 | Co-op panel (host or see who is here) |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
+| F2 | F2, or LB + RB together on a pad, opens the actions menu: the verbs that have no button of their own. F2 or Esc closes it |
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
