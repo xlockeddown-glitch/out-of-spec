@@ -57,7 +57,10 @@ func _ready() -> void:
 	_sitter_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sitter_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sitter.add_child(_sitter_label)
-	sitter.add_child(PlanBoardUI._label(LabSitter.text("days_label"), TEXT, 18))
+	# "Days" sits beside an expanding line. Autowrap would collapse it to one letter wide.
+	var days_label: Label = PlanBoardUI._label(LabSitter.text("days_label"), TEXT, 18)
+	days_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sitter.add_child(days_label)
 	_sitter_days = OptionButton.new()
 	for count: int in range(1, LabSitter.max_days() + 1):
 		_sitter_days.add_item(SP811.integer(count))

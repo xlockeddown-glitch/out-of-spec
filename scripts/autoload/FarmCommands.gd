@@ -37,6 +37,9 @@ const BELOW_ONLY: Array[StringName] = [
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
+## What a player reads when a request fails the argument checks. The technical reason
+## (problem()'s text, with the action id) goes to the log only.
+const BAD_REQUEST_REFUSAL: String = "That didn't work. Try it again from its panel." # [PLACEHOLDER]
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
@@ -89,8 +92,9 @@ func _ready() -> void:
 func request(action: StringName, arguments: Array = []) -> Variant:
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
-	if problem(action, arguments) != "":
-		return refusal(action, problem(action, arguments))
+	var checked: String = problem(action, arguments)
+	if checked != "":
+		return refusal(action, _bad_request(action, checked))
 	if not remote.is_valid():
 		return refusal(action, "Not connected to the host.")
 	# A second press before the answer must not act twice.
@@ -125,6 +129,8 @@ func cancel_wait() -> void:
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
+	if reason != "" and player_id != "":
+		reason = _bad_request(action, reason)
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -330,6 +336,12 @@ func _near_footprint(origin: Vector2i, kind: String, rot: int, stand: Vector2) -
 func _near_cell(cell: Vector3i, stand: Vector2) -> bool:
 	var middle := Vector2((cell.x + 0.5) * Terrain.CELL_M, (cell.z + 0.5) * Terrain.CELL_M)
 	return middle.distance_to(stand) <= CELL_REACH_M
+
+
+## The player's line for a request that failed problem(); the technical reason is only printed.
+func _bad_request(action: StringName, technical: String) -> String:
+	print("FarmCommands: refused %s: %s" % [action, technical])
+	return BAD_REQUEST_REFUSAL
 
 
 ## Why these can't be asked for, or "". The values are GameState's to judge.

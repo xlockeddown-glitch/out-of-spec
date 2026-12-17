@@ -755,10 +755,28 @@ func _process(delta: float) -> void:
 		return
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	for line: String in [_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), _walkers.hint(), _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), walker_caption(), _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
+
+
+## The walkers' caption line, or "" when the world prompt on screen already says the
+## same (get in, ride with, hop off): one prompt, not two. Locked, "No free seat" and
+## "N m away" lines have no world prompt, and the caption returns whenever the prompt
+## is hidden or names another verb.
+func walker_caption() -> String:
+	var caption: String = _walkers.hint()
+	if caption == "" or _verb_prompt == null or not _verb_prompt.visible:
+		return caption
+	var target: Dictionary = verb_target()
+	if target.get("action", &"") != &"get_out_in":
+		return caption
+	var key: String = Controls.prompt(&"get_out_in")
+	var verb: String = String(target.get("verb", ""))
+	if caption == "%s: %s" % [key, verb] or (verb == VERB_ROVER and caption == "%s: %s" % [key, FarmWalkers.GET_IN_CAPTION]):
+		return ""
+	return caption
 
 
 ## The hover label's colour for `text`: the band colour when the text names a
@@ -938,11 +956,16 @@ func _refresh_relay_hud() -> void:
 	_hud.set_encoder_wrap(GameState.terracotta_wrap_open(), GameState.whole_spools_of(StringName(GameState.TERRACOTTA_KNEE)) > 0)
 
 
+## "[ lowers and ] raises" (or the pad buttons): which key moves the set point which way.
+static func set_point_keys_text() -> String:
+	return "%s lowers and %s raises" % [Controls.prompt(&"setpoint_down"), Controls.prompt(&"setpoint_up")]
+
+
 func _on_soil_tilled(cell: Vector3i) -> void:
-	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed); %s changes the seed, %s and %s its starting set point." % [
+	_hud.push_log("Tilled cell (%s, %s). %s again plants %s (%s CR seed); %s changes the seed; %s its starting set point." % [
 		SP811.integer(cell.x), SP811.integer(cell.z), Controls.prompt(&"rover_till"), GameState.crop_name(GameState.current_seed()),
 		SP811.integer(GameState.seed_cost(GameState.current_seed())), Controls.prompt(&"cycle_seed"),
-		Controls.prompt(&"setpoint_down"), Controls.prompt(&"setpoint_up")])
+		set_point_keys_text()])
 
 
 ## Space on tilled soil: harvest a ready crop, report a growing one, or plant.
@@ -960,7 +983,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 		_hud.push_log("HARVESTED %s, %s.%s" % [GameState.crop_name(entry["crop_id"]), grade, "" if FarmCommands.guest
 			else " Bin: %s items for Lin at Bram's bay." % SP811.integer(GameState.harvest_bin.size())])
 	elif GameState.plantings.has(cell):
-		_hud.push_log(GameState.crop_status_text(cell) + ". %s and %s move the set point." % [Controls.prompt(&"setpoint_down"), Controls.prompt(&"setpoint_up")])
+		_hud.push_log(GameState.crop_status_text(cell) + ". %s the set point." % set_point_keys_text())
 	else:
 		var problem: String = await FarmCommands.request(&"plant_crop", [cell, seed_id, offset_steps])
 		if not is_inside_tree():

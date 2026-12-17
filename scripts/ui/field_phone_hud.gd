@@ -26,11 +26,19 @@ const BASE_WIDTH_FRACTION: float = 0.32
 ## and the panels beside the phone end here.
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
+## The bracket on a phone button that only a mouse click presses.
+const CLICK_WORD: String = "click" # [PLACEHOLDER]
+## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
+## guide's TERMS group (a pad cannot hover). Each is one short line.
+const DRIFT_TERM: String = "Steering drift: how far the steering reads from true. %s zeroes it."
+const MPE_TERM: String = "MPE: the maximum permissible error, the limit."
+const ACCEPT_TERM: String = "ACCEPT: the tighter limit a job needs to pass."
+const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contracts."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
 const LOG_MIN_HEIGHT: float = 80.0
-const JOBS_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE; the job list shrinks to this on a short screen
+const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
 const MIN_LOG_ENTRIES: int = 3
 const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
@@ -97,7 +105,8 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _clock_label: Label = %ClockLabel
 @onready var _credits_label: Label = %CreditsLabel
 @onready var _ore_label: Label = %OreLabel
-@onready var _bram_panel: Control = %BramPanel
+@onready var _bram_scroll: ScrollContainer = %BramScroll
+@onready var _bram_panel: VBoxContainer = %BramPanel
 @onready var _bram_label: Label = %BramLabel
 @onready var _trade_button: Button = %TradeButton
 
@@ -130,6 +139,8 @@ func _refresh_keys() -> void:
 	_keys_pad = Controls.shown_pad()
 	_zero_button.text = "ZERO STEERING  [%s]" % Controls.short_prompt(&"rover_zero_steering")
 	_dome_button.text = "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+	# The drift tooltip names the zero key, so it follows the device with the buttons.
+	_drift_value.tooltip_text = drift_term_text()
 	if _trade_told:
 		_draw_trade()
 	if _wheels_button != null:
@@ -147,12 +158,23 @@ func _ready() -> void:
 	_style_case()
 	_refresh_keys()
 	_scale_scene_nodes(self)
-	# A long relay line is trimmed (full text in the tooltip) instead of widening the
-	# phone past the screen edge.
-	_relay_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# The relay line has its own row and wraps (never trimmed), so the whole status is
+	# readable and a long one cannot widen the phone past the screen edge.
+	_relay_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_relay_status_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_relay_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_relay_status_label.custom_minimum_size.x = scaled(60.0)
+	# These three phone actions have no input action, world verb or actions-menu row.
+	# The buttons skip keyboard and pad focus, so the bracket says click.
+	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % CLICK_WORD
+	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % CLICK_WORD
+	# The spool label is the long one on the shared row, so it takes more of the width than ENTER DOME.
+	_slot_spool_button.size_flags_stretch_ratio = 1.35
+	for button: Button in [_slot_spool_button, _wrap_encoder_button]:
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_drift_value.mouse_filter = Control.MOUSE_FILTER_PASS
+	_tolerance_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_tolerance_label.tooltip_text = MPE_TERM + "\n" + ACCEPT_TERM
 	_zero_button.pressed.connect(func() -> void: zero_steering_pressed.emit())
 	_slot_spool_button.pressed.connect(func() -> void: slot_spool_pressed.emit())
 	_wrap_encoder_button.pressed.connect(func() -> void: wrap_encoder_pressed.emit())
@@ -184,6 +206,8 @@ func _ready() -> void:
 	_log_label.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_credibility_label = Label.new()
 	_credibility_label.name = "CredibilityLabel"
+	_credibility_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_credibility_label.tooltip_text = CRED_TERM
 	_credibility_label.add_theme_font_size_override("font_size", scaled_font(16))
 	# A long contract line wraps rather than widening the phone off the screen.
 	_credibility_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -229,6 +253,7 @@ func _ready() -> void:
 	clock_row.get_parent().add_child(_jobs_scroll)
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
+	_bram_panel.minimum_size_changed.connect(_queue_fit_to_viewport)
 	resized.connect(_queue_fit_to_viewport)
 	_bezel.get_node("Screen/Content").minimum_size_changed.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
@@ -270,7 +295,7 @@ func set_loom(problem: String) -> void:
 	if _loom_button == null:
 		return
 	_loom_button.disabled = problem != ""
-	_loom_button.text = "LOOM" if problem == "" else "LOOM (%s)" % problem
+	_loom_button.text = "LOOM  [%s]" % CLICK_WORD if problem == "" else "LOOM (%s)" % problem
 
 
 func _on_credibility_changed(_points: int) -> void:
@@ -290,7 +315,7 @@ func _refresh_pinned() -> void:
 	for row: Dictionary in lists.get(QuestLog.OPEN, []):
 		if str(row.get("id", "")) == pinned_id:
 			var step: String = QuestLog.step_text(row)
-			_pinned_label.text = "PINNED: %s%s" % [str(row.get("title", "")), "" if step == "" else " - " + step]
+			_pinned_label.text = PlayerText.glue("PINNED: %s%s" % [str(row.get("title", "")), "" if step == "" else " - " + step])
 			_pinned_label.show()
 			return
 	_pinned_label.hide()
@@ -427,10 +452,15 @@ func _scale_scene_nodes(node: Node) -> void:
 		_scale_scene_nodes(child)
 
 
+## The drift line, with the live zero-steering key.
+static func drift_term_text() -> String:
+	return DRIFT_TERM % Controls.prompt(&"rover_zero_steering")
+
+
 func configure(relay_name: String, mpe_deg: float, acceptance_ratio: float) -> void:
 	_relay_label.text = relay_name
-	_tolerance_label.text = "MPE ±%s°   ACCEPT ±%s° (%d %%)" % [
-		SP811.number(mpe_deg, 2), SP811.number(mpe_deg * acceptance_ratio, 2), roundi(acceptance_ratio * 100.0)]
+	_tolerance_label.text = PlayerText.glue("MPE ±%s°   ACCEPT ±%s° (%d %%)" % [
+		SP811.number(mpe_deg, 2), SP811.number(mpe_deg * acceptance_ratio, 2), roundi(acceptance_ratio * 100.0)])
 
 
 func set_uplink(has_los: bool, quality: float, lag_s: float) -> void:
@@ -523,20 +553,20 @@ func set_credits(credits: int) -> void:
 ## the open contract objective (GameState.contract_text()) on a second line.
 ## `lab` is the lab's level (GameState.lab_phone_text()), on a line between them.
 func set_credibility(text: String, contract: String = "", lab: String = "") -> void:
-	_credibility_label.text = "CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract)
+	_credibility_label.text = PlayerText.glue("CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract))
 
 
 ## The gauge set's progress (GaugeSet.text), "" to hide the row.
 func set_gauge_set(text: String) -> void:
 	_gauge_label.visible = text != ""
-	_gauge_label.text = text
+	_gauge_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
 
 
 ## The enclosure's molt, "" to hide the row.
 func set_molt(text: String) -> void:
 	_molt_label.visible = text != ""
-	_molt_label.text = text
+	_molt_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
 
 
@@ -547,7 +577,7 @@ func set_build(text: String) -> void:
 	if _build_label.text == text and _build_label.visible == (text != ""):
 		return
 	_build_label.visible = text != ""
-	_build_label.text = text
+	_build_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
 
 
@@ -556,7 +586,7 @@ func set_storm_badge(text: String) -> void:
 	if _storm_badge_label.text == text and _storm_badge_label.visible == (text != ""):
 		return
 	_storm_badge_label.visible = text != ""
-	_storm_badge_label.text = text
+	_storm_badge_label.text = PlayerText.glue(text)
 	_queue_fit_to_viewport()
 
 
@@ -573,12 +603,13 @@ func set_ore(ore: int) -> void:
 
 ## Bram's panel while the rover is parked in his bay.
 func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
-	_bram_panel.visible = true
+	_bram_panel.show()
+	_bram_scroll.show()
 	# The job list steps aside for his shop so the dispatch log stays on screen.
 	_jobs_scroll.visible = false
 	# His stock needs the room; the log gives way as it did before jobs.
 	_log_label.custom_minimum_size.y = 0.0
-	_bram_label.text = "BRAM: " + line
+	_bram_label.text = PlayerText.glue("BRAM: " + line)
 	_trade_cost = cost
 	_trade_owned = owned
 	_trade_told = true
@@ -615,7 +646,7 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 	if not ids.is_empty() and ids == _standard_ids and _standards_box.get_child_count() == ids.size():
 		for i: int in offers.size():
 			var existing := _standards_box.get_child(i) as Button
-			existing.text = str(offers[i]["text"])
+			existing.text = PlayerText.glue(str(offers[i]["text"]))
 			existing.disabled = bool(offers[i]["disabled"])
 		return
 	_standard_ids = ids
@@ -625,7 +656,7 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 	if offers.is_empty():
 		if note != "":
 			var label := Label.new()
-			label.text = note
+			label.text = PlayerText.glue(note)
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.add_theme_font_size_override("font_size", scaled_font(14))
 			label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
@@ -633,11 +664,12 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		return
 	for offer: Dictionary in offers:
 		var button := Button.new()
-		button.text = str(offer["text"])
+		button.text = PlayerText.glue(str(offer["text"]))
 		button.disabled = bool(offer["disabled"])
 		button.focus_mode = Control.FOCUS_NONE
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.custom_minimum_size = Vector2(0, scaled(40.0))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.add_theme_font_size_override("font_size", scaled_font(15))
 		var id: String = str(offer["id"])
 		button.pressed.connect(func() -> void: buy_standard_pressed.emit(id))
@@ -666,7 +698,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 			order.append(i)
 	for i: int in order:
 		var button := Button.new()
-		button.text = "ACCEPT " + str(offers[i]["text"])
+		button.text = PlayerText.glue("ACCEPT " + str(offers[i]["text"]))
 		button.disabled = bool(offers[i]["disabled"])
 		button.tooltip_text = str(offers[i].get("tooltip", ""))
 		button.focus_mode = Control.FOCUS_NONE
@@ -683,7 +715,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 
 func _add_jobs_label(text: String, muted: bool) -> void:
 	var label := Label.new()
-	label.text = text
+	label.text = PlayerText.glue(text)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", scaled_font(14))
 	if muted:
@@ -698,7 +730,7 @@ func _fit_jobs_scroll() -> void:
 
 
 ## playtest.md #4: when every row is filled (Trusted), the panel must still fit the
-## viewport. The job list shrinks first (it scrolls), then the log shows fewer lines.
+## viewport. The job list or Bram's shop shrinks first, then the log shows fewer lines.
 func _queue_fit_to_viewport() -> void:
 	if _fit_queued or not is_inside_tree():
 		return
@@ -730,6 +762,8 @@ func _fit_once() -> void:
 	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
 	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
+	if _bram_scroll.visible:
+		_bram_scroll.custom_minimum_size.y = _bram_panel.get_combined_minimum_size().y
 	var avail: float = size.y - _bezel.offset_top + _bezel.offset_bottom
 	if avail <= 0.0:
 		return
@@ -742,12 +776,14 @@ func _fit_once() -> void:
 	over = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
-	var jobs_min: float = scaled(JOBS_MIN_HEIGHT)
-	var jobs_now: float = _jobs_scroll.custom_minimum_size.y
-	var cut: float = minf(over, maxf(jobs_now - jobs_min, 0.0))
+	var scroll: ScrollContainer = _bram_scroll if _bram_scroll.visible else _jobs_scroll
+	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
+	var scroll_now: float = scroll.custom_minimum_size.y
+	var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
 	if cut > 0.0:
-		_jobs_cap = jobs_now - cut
-		_jobs_scroll.custom_minimum_size.y = _jobs_cap
+		scroll.custom_minimum_size.y = scroll_now - cut
+		if scroll == _jobs_scroll:
+			_jobs_cap = scroll.custom_minimum_size.y
 		over -= cut
 	while over > 0.0 and _log_shown > MIN_LOG_ENTRIES:
 		_log_shown -= 1
@@ -756,7 +792,8 @@ func _fit_once() -> void:
 
 
 func hide_bram() -> void:
-	_bram_panel.visible = false
+	_bram_panel.hide()
+	_bram_scroll.hide()
 	_jobs_scroll.visible = true
 	_log_label.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 
@@ -775,7 +812,7 @@ var _last_log_msec: int = -100000
 
 
 func push_log(line: String) -> void:
-	var clean: String = PlayerText.clean(line)
+	var clean: String = PlayerText.glue(PlayerText.clean(line))
 	# The same line twice in a row within a moment (a signal firing twice) shows once.
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:
