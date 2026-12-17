@@ -27,6 +27,9 @@ const EMPTY_TEXT: Dictionary[StringName, String] = {
 	TAB_BLOCKS: "No gauge blocks yet. Dig for them.",
 	TAB_SUPPLIES: "Nothing in store.",
 }
+## [PLACEHOLDER] The one line under the tabs. Tools are never equipped: each has its own key.
+## Filled with the check-against-a-block key and the survey key.
+const HOW_TO_LINE: String = "Nothing to equip. %s checks a block of known size. %s surveys."
 const ICON_DIR: String = "res://assets/icons/%s.png"
 const ICON_SIZE: float = 64.0
 const SEED_ICON: String = "seed_packet"
@@ -46,6 +49,9 @@ var _scroll: ScrollContainer
 var _empty: Label
 var _close_button: Button
 var _glyph: Label
+## The one line under the tabs. Its keys follow the device, as the phone's buttons do.
+var _how_to: Label
+var _how_pad: bool = false
 ## What had the focus when the roll opened: it gets it back.
 var _focus_before: Control
 ## The rover's input block as it was when the roll opened: it goes back to that.
@@ -78,6 +84,12 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", 8)
 	column.add_child(tabs)
+	# Dark secondary ink: the shell is cream, and the pale glass caption ink washes out.
+	# Same colour as a slot's "Reference standard" line.
+	_how_to = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
+	_how_to.name = &"HowToLine"
+	column.add_child(_how_to)
+	_refresh_how_to()
 	var group := ButtonGroup.new()
 	for entry: Dictionary in TABS:
 		var button := Button.new()
@@ -132,6 +144,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
+		if Controls.shown_pad() != _how_pad:
+			_refresh_how_to()
+
+
+func _refresh_how_to() -> void:
+	_how_pad = Controls.shown_pad()
+	_how_to.text = how_to_text()
+
+
+static func how_to_text() -> String:
+	return HOW_TO_LINE % [Controls.prompt(&"check_block"), Controls.prompt(&"survey")]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -157,6 +180,7 @@ func open() -> void:
 		_blocked_before = RoverController.input_blocked
 		_focus_before = get_viewport().gui_get_focus_owner()
 	RoverController.input_blocked = true
+	_refresh_how_to()
 	# Slice 336: checking the roll while carrying the coupling moves the job on.
 	if GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY and not FarmCommands.guest:
 		FarmCommands.request(&"tractor_inventory_opened")

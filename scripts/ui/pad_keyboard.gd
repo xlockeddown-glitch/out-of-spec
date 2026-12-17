@@ -120,6 +120,8 @@ func _ready() -> void:
 	buf_row.add_child(_buffer_label)
 	_count_label = PlanBoardUI._label("", ScopeTheme.INK_MUTED, PROMPT_FONT_SIZE)
 	_count_label.name = &"CountLabel"
+	# "12 / 24" beside the expanding buffer. Autowrap would stack it one character wide.
+	_count_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	buf_row.add_child(_count_label)
 
 	var card := PanelContainer.new()

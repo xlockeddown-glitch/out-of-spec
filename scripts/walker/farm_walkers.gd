@@ -2,6 +2,8 @@ class_name FarmWalkers
 extends Node3D
 ## Everyone on foot on the farm, as CoopWalkers has them.
 
+## The caption after the key, when the rover is in reach (the world prompt says "Get in rover").
+const GET_IN_CAPTION: String = "get in the rover"
 ## Where to get out, from the rover's middle: left, right, behind, in front.
 const SPOTS: Array[Vector3] = [Vector3(-2, 0, 0), Vector3(2, 0, 0), Vector3(0, 0, 2.6), Vector3(0, 0, -2.6)]
 ## The spot is tried this far above the ground, for a slope.
@@ -290,7 +292,7 @@ func hint() -> String:
 	if rover_in_reach():
 		if GameState.tractor_locked(rover.rover_id):
 			return GameState.TRACTOR_LOCK_TEXT
-		return "%s: get in the rover" % Controls.prompt(&"get_out_in")
+		return "%s: %s" % [Controls.prompt(&"get_out_in"), GET_IN_CAPTION]
 	var other: RoverController = nearby_other_rover()
 	if other != null:
 		if GameState.tractor_locked(other.rover_id):
