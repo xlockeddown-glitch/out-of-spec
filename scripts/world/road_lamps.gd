@@ -48,8 +48,8 @@ var _poll_s: float = 0.0
 const POLL_S: float = 0.5 # [PLACEHOLDER]
 var _heads: Dictionary[StringName, Array] = {}
 var _posts: Array[Node3D] = []
-var _unlit_material: StandardMaterial3D
-var _lit_material: StandardMaterial3D
+static var _unlit_material: StandardMaterial3D
+static var _lit_material: StandardMaterial3D
 
 
 ## What carries lamps: the spoke biomes, then the zones with a branch road.
@@ -208,15 +208,28 @@ func _process(delta: float) -> void:
 	if _poll_s > 0.0:
 		return
 	_poll_s = POLL_S
-	var now: bool = _glow_now()
+	var now: bool = glow_now()
 	if now != _glowing:
 		refresh()
 
 
-func _glow_now() -> bool:
+static func glow_now() -> bool:
 	return RoverLights.surface_wants_lights(GameClock.get_hour(), StormLook.storm_today(),
 			DataManager.get_number(RoverLights.CONFIG_TABLE, "dawn_hour", 4.5),
 			DataManager.get_number(RoverLights.CONFIG_TABLE, "dusk_hour", 19.5))
+
+
+## Shared by the roads and the always-open plazas.
+static func head_material(glowing: bool) -> StandardMaterial3D:
+	if _unlit_material == null:
+		_unlit_material = StandardMaterial3D.new()
+		_unlit_material.albedo_color = Color(0.16, 0.16, 0.18)
+		_lit_material = StandardMaterial3D.new()
+		_lit_material.albedo_color = Color(1.0, 0.82, 0.5)
+		_lit_material.emission_enabled = true
+		_lit_material.emission = Color(1.0, 0.7, 0.3)
+		_lit_material.emission_energy_multiplier = 2.5
+	return _lit_material if glowing else _unlit_material
 
 
 func _on_audit_completed(_report: Dictionary) -> void:
@@ -235,14 +248,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_posts.clear()
 	_heads.clear()
 	_lit.clear()
-	if _unlit_material == null:
-		_unlit_material = StandardMaterial3D.new()
-		_unlit_material.albedo_color = Color(0.16, 0.16, 0.18)
-		_lit_material = StandardMaterial3D.new()
-		_lit_material.albedo_color = Color(1.0, 0.82, 0.5)
-		_lit_material.emission_enabled = true
-		_lit_material.emission = Color(1.0, 0.7, 0.3)
-		_lit_material.emission_energy_multiplier = 2.5
 	var pole_material := StandardMaterial3D.new()
 	pole_material.albedo_color = Color(0.3, 0.3, 0.33)
 	for id: StringName in lamp_ids():
@@ -287,12 +292,12 @@ static func is_open(id: StringName, level: int, audits: int) -> bool:
 func refresh() -> void:
 	var level: int = GameState.lab_level()
 	var audits: int = GameState.audit_log.size()
-	_glowing = _glow_now()
+	_glowing = glow_now()
 	for id: StringName in lamp_ids():
 		var open: bool = is_open(id, level, audits)
 		_lit[id] = open
 		for head: MeshInstance3D in _heads.get(id, []) as Array:
-			head.material_override = _lit_material if open and _glowing else _unlit_material
+			head.material_override = head_material(open and _glowing)
 
 
 ## Whether a biome's lamps are switched on (its road is open); they only glow at night or in a storm.
