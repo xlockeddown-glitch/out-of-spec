@@ -1,0 +1,162 @@
+{
+  "F1-co-op-guest-1": {
+    "ref": "playtest state had no open farm; hosting and sleeping work in the game",
+    "state": "noise"
+  },
+  "F1-co-op-guest-2": {
+    "ref": "slice 339 (PR 569)",
+    "state": "fixed"
+  },
+  "F1-co-op-guest-3": {
+    "ref": "playtest state had no open farm; hosting and sleeping work in the game",
+    "state": "noise"
+  },
+  "F1-co-op-guest-4": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-co-op-guest-5": {
+    "ref": "F7 is listed lower in the controls guide",
+    "state": "noise"
+  },
+  "F1-co-op-guest-6": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-controller-only-1": {
+    "ref": "Reduced effects sits above Resume and is reached with Up; tested in 338",
+    "state": "noise"
+  },
+  "F1-controller-only-2": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-controller-only-3": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-controller-only-4": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-controller-only-5": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-controller-only-6": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-controller-only-7": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-first-timer-1": {
+    "ref": "slice 339 (PR 569)",
+    "state": "fixed"
+  },
+  "F1-first-timer-10": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-first-timer-11": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-first-timer-12": {
+    "ref": "slice 339 (PR 569)",
+    "state": "fixed"
+  },
+  "F1-first-timer-13": {
+    "ref": "slice 342",
+    "state": "fixed"
+  },
+  "F1-first-timer-14": {
+    "ref": "single frame-rate dip; watch in round 2",
+    "state": "noise"
+  },
+  "F1-first-timer-2": {
+    "ref": "slice 339 (PR 569)",
+    "state": "fixed"
+  },
+  "F1-first-timer-3": {
+    "ref": "slice 339 (PR 569)",
+    "state": "fixed"
+  },
+  "F1-first-timer-4": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-first-timer-5": {
+    "ref": "the game does say: On foot. Get in the rover first.",
+    "state": "noise"
+  },
+  "F1-first-timer-6": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-first-timer-7": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-first-timer-8": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-first-timer-9": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-graphics-1": {
+    "ref": "slice 341",
+    "state": "queued"
+  },
+  "F1-graphics-10": {
+    "ref": "slice 340",
+    "state": "queued"
+  },
+  "F1-graphics-11": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-graphics-12": {
+    "ref": "single frame-rate dip; watch in round 2",
+    "state": "noise"
+  },
+  "F1-graphics-13": {
+    "ref": "praise, not an issue: keep the dawn farm look",
+    "state": "noise"
+  },
+  "F1-graphics-2": {
+    "ref": "slice 341",
+    "state": "queued"
+  },
+  "F1-graphics-3": {
+    "ref": "slice 338 (PR 568)",
+    "state": "fixed"
+  },
+  "F1-graphics-4": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-graphics-5": {
+    "ref": "slice 341",
+    "state": "queued"
+  },
+  "F1-graphics-6": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-graphics-7": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-graphics-8": {
+    "ref": "art pass (no slice yet)",
+    "state": "queued"
+  },
+  "F1-graphics-9": {
+    "ref": "slice 341",
+    "state": "queued"
+  }
+}

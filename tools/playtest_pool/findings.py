@@ -1,6 +1,7 @@
 """Findings ledger: append, de-duplicate within a round, link to fixes, score cards.
 
-  python tools/playtest_pool/findings.py link <finding_id> <slice-or-PR>
+  python tools/playtest_pool/findings.py mark <finding_id> <fixed|queued|noise> <ref or reason>
+  python tools/playtest_pool/findings.py link <finding_id> <slice-or-PR>   (= mark ... fixed)
   python tools/playtest_pool/findings.py report
   python tools/playtest_pool/findings.py render <round>
 """
@@ -23,6 +24,8 @@ SEVERITY_RANK = {"high": 3, "med": 2, "low": 1}
 MIN_ROUNDS = 3
 MIN_HIT_RATE = 0.10
 MAX_DUP_SHARE = 0.70
+# Finding states, strongest first: in a merged group that disagrees, fixed beats queued beats noise.
+STATES = ("fixed", "queued", "noise")
 STOP = {"a", "an", "the", "of", "to", "in", "on", "is", "are", "and", "for", "with", "at", "it", "when"}
 
 
@@ -212,12 +215,14 @@ def add_round(round_no: int, run_id: str, per_card: dict, findings_dir: Path = F
     _append_jsonl(findings_dir / "ledger.jsonl", rows)
     _append_jsonl(findings_dir / "runs.jsonl", runs)
     merged = dedupe(rows)
-    text = render_round(round_no, run_id, merged, len(rows), card_table(rows, runs))
+    text = render_round(round_no, run_id, merged, len(rows), card_table(rows, runs), load_marks(findings_dir))
     (findings_dir / f"round_{round_no}.md").write_text(text, encoding="utf-8", newline="\n")
     return merged
 
 
-def render_round(round_no: int, run_id: str, merged: list[dict], raw_count: int, cards: list[dict] | None = None) -> str:
+def render_round(
+    round_no: int, run_id: str, merged: list[dict], raw_count: int, cards: list[dict] | None = None, marks: dict | None = None
+) -> str:
     out = [f"# Playtest round {round_no} ({run_id})", "", f"{raw_count} findings from agent playtests, merged to {len(merged)} issues. Agent reports add to Ryan's playtests; they do not replace them.", ""]
     if cards is not None:
         out.append("## Cards")
@@ -231,6 +236,9 @@ def render_round(round_no: int, run_id: str, merged: list[dict], raw_count: int,
         out.append(f"## [{m['severity']}] {m['title']}")
         out.append(f"- kind: {m['kind']}; seen by {len(m['seen_by'])}: {', '.join(m['seen_by'])}")
         out.append(f"- ids: {', '.join(i for i in m['ids'] if i)}")
+        if marks is not None:
+            gm = group_mark(m["ids"], marks)
+            out.append(f"- state: {gm['state']} ({gm['ref']})" if gm else "- state: unmarked")
         if m["detail"]:
             out.append(f"- {m['detail']}")
         if m["evidence"]:
@@ -254,7 +262,7 @@ def render(round_no: int, findings_dir: Path = FINDINGS_DIR) -> Path:
         if run_id:
             break
     merged = dedupe(rows)
-    text = render_round(round_no, run_id, merged, len(rows), card_table(rows, runs))
+    text = render_round(round_no, run_id, merged, len(rows), card_table(rows, runs), load_marks(findings_dir))
     path = findings_dir / f"round_{round_no}.md"
     path.write_text(text, encoding="utf-8", newline="\n")
     return path
@@ -265,29 +273,81 @@ def load_fixes(findings_dir: Path = FINDINGS_DIR) -> dict:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
-def link(finding_id: str, ref: str, findings_dir: Path = FINDINGS_DIR) -> None:
+def _entry_mark(value) -> dict | None:
+    """One fixes.json value as {"state", "ref"}. Old entries (a plain string, or a list of
+    them from `link`) read as fixed. None when it holds nothing usable."""
+    if isinstance(value, dict) and value.get("state") in STATES:
+        return {"state": value["state"], "ref": str(value.get("ref", ""))}
+    if isinstance(value, str) and value.strip():
+        return {"state": "fixed", "ref": value.strip()}
+    if isinstance(value, list):
+        refs = [str(v).strip() for v in value if str(v).strip()]
+        if refs:
+            return {"state": "fixed", "ref": ", ".join(refs)}
+    return None
+
+
+def load_marks(findings_dir: Path = FINDINGS_DIR) -> dict[str, dict]:
+    """{finding id: {"state": fixed|queued|noise, "ref": str}} from fixes.json."""
+    out = {}
+    for fid, value in load_fixes(findings_dir).items():
+        m = _entry_mark(value)
+        if m is not None:
+            out[fid] = m
+    return out
+
+
+def group_mark(ids, marks: dict[str, dict]) -> dict | None:
+    """The mark of a merged group: fixed beats queued beats noise. The ref lists every
+    member's ref for that state. None when no member is marked."""
+    found = [marks[i] for i in ids if i in marks]
+    if not found:
+        return None
+    best = min(found, key=lambda m: STATES.index(m["state"]))["state"]
+    refs: list[str] = []
+    for m in found:
+        if m["state"] == best and m["ref"] and m["ref"] not in refs:
+            refs.append(m["ref"])
+    return {"state": best, "ref": "; ".join(refs)}
+
+
+def mark(finding_id: str, state: str, ref: str, findings_dir: Path = FINDINGS_DIR) -> None:
+    """Sets a finding's state (fixed, queued or noise) with a ref or reason. Marking again
+    replaces it. Raises KeyError for an unknown id, ValueError for a bad state or empty ref."""
     findings_dir = Path(findings_dir)
+    if state not in STATES:
+        raise ValueError(f"unknown state {state!r}: use one of {', '.join(STATES)}")
+    ref = str(ref or "").strip()
+    if not ref:
+        raise ValueError("a mark needs a ref (slice or PR) or a reason")
     ledger = _read_jsonl(findings_dir / "ledger.jsonl")
-    if not any(r["id"] == finding_id for r in ledger):
+    if not any(r.get("id") == finding_id for r in ledger):
         raise KeyError(f"no finding {finding_id} in the ledger")
     fixes = load_fixes(findings_dir)
-    refs = fixes.setdefault(finding_id, [])
-    if ref not in refs:
-        refs.append(ref)
+    fixes[finding_id] = {"state": state, "ref": ref}
     (findings_dir / "fixes.json").write_text(json.dumps(fixes, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
+def link(finding_id: str, ref: str, findings_dir: Path = FINDINGS_DIR) -> None:
+    """Shorthand for mark(finding_id, "fixed", ref)."""
+    mark(finding_id, "fixed", ref, findings_dir)
+
+
 def card_stats(findings_dir: Path = FINDINGS_DIR) -> dict:
-    """Per card: rounds, findings, hits (finding or a cluster-mate linked to a fix),
-    dups (not the first of a cluster that another card also hit), hit_rate, dup_share, flag."""
+    """Per card: rounds, findings, and how its merged groups are marked: fixed (hits),
+    queued (pending, left out of the rate), noise and unmarked (misses); dups (not the
+    first of a cluster that another card also hit), hit_rate (fixed / settled, where
+    settled = findings - queued), dup_share, flag."""
     findings_dir = Path(findings_dir)
     ledger = _read_jsonl(findings_dir / "ledger.jsonl")
     runs = _read_jsonl(findings_dir / "runs.jsonl")
-    fixes = load_fixes(findings_dir)
+    marks = load_marks(findings_dir)
     stats: dict[str, dict] = {}
 
     def st(card: str) -> dict:
-        return stats.setdefault(card, {"rounds": 0, "findings": 0, "hits": 0, "dups": 0, "model": ""})
+        return stats.setdefault(
+            card, {"rounds": 0, "findings": 0, "hits": 0, "queued": 0, "noise": 0, "unmarked": 0, "dups": 0, "model": ""}
+        )
 
     for r in runs:
         s = st(r["card"])
@@ -298,21 +358,29 @@ def card_stats(findings_dir: Path = FINDINGS_DIR) -> dict:
         by_round[row["round"]].append(row)
     for rows in by_round.values():
         for group in cluster(rows):
-            linked = any(f["id"] in fixes for f in group)
+            gm = group_mark([f["id"] for f in group], marks)
+            state = gm["state"] if gm else ""
             first = min(group, key=lambda f: f["id"])
             cards_in = {f["card"] for f in group}
             for f in group:
                 s = st(f["card"])
                 s["findings"] += 1
-                if linked:
+                if state == "fixed":
                     s["hits"] += 1
+                elif state == "queued":
+                    s["queued"] += 1
+                elif state == "noise":
+                    s["noise"] += 1
+                else:
+                    s["unmarked"] += 1
                 if len(cards_in) > 1 and f is not first and f["card"] != first["card"]:
                     s["dups"] += 1
     for card, s in stats.items():
-        s["hit_rate"] = s["hits"] / s["findings"] if s["findings"] else 0.0
+        s["settled"] = s["findings"] - s["queued"]
+        s["hit_rate"] = s["hits"] / s["settled"] if s["settled"] else 0.0
         s["dup_share"] = s["dups"] / s["findings"] if s["findings"] else 0.0
         reasons = []
-        if s["rounds"] >= MIN_ROUNDS and s["hit_rate"] < MIN_HIT_RATE:
+        if s["rounds"] >= MIN_ROUNDS and s["settled"] and s["hit_rate"] < MIN_HIT_RATE:
             reasons.append(f"hit rate {s['hit_rate']:.0%} < {MIN_HIT_RATE:.0%}")
         if s["rounds"] >= MIN_ROUNDS and s["findings"] and s["dup_share"] >= MAX_DUP_SHARE:
             reasons.append(f"{s['dup_share']:.0%} of findings were duplicates of other cards'")
@@ -324,14 +392,21 @@ def report(findings_dir: Path = FINDINGS_DIR) -> str:
     stats = card_stats(findings_dir)
     if not stats:
         return "No findings recorded yet."
-    lines = [f"{'card':20} {'model':10} {'rounds':>6} {'found':>5} {'fixed':>5} {'hit%':>5} {'dup%':>5}"]
+    lines = [
+        f"{'card':20} {'model':10} {'rounds':>6} {'found':>5} {'fixed':>5} {'queued':>6} {'noise':>5} {'unmkd':>5} {'hit%':>5} {'dup%':>5}"
+    ]
     flagged = []
     for card in sorted(stats):
         s = stats[card]
-        lines.append(f"{card:20} {s['model']:10} {s['rounds']:6d} {s['findings']:5d} {s['hits']:5d} {s['hit_rate']*100:5.0f} {s['dup_share']*100:5.0f}")
+        hit = f"{s['hit_rate']*100:5.0f}" if s["settled"] else f"{'-':>5}"
+        lines.append(
+            f"{card:20} {s['model']:10} {s['rounds']:6d} {s['findings']:5d} {s['hits']:5d} {s['queued']:6d} "
+            f"{s['noise']:5d} {s['unmarked']:5d} {hit} {s['dup_share']*100:5.0f}"
+        )
         if s["flag"]:
             flagged.append(f"FLAG for Ryan (retire or rewrite): {card}: {s['flag']}")
-    return "\n".join(lines + [""] + flagged)
+    legend = "hit% = fixed / (found - queued); queued is pending, noise and unmarked are misses; '-' = nothing settled yet"
+    return "\n".join(lines + [legend, ""] + flagged)
 
 
 def main(argv: list[str]) -> int:
@@ -341,19 +416,27 @@ def main(argv: list[str]) -> int:
         except ValueError:
             print("render needs a round number")
             return 2
-        path = render(round_no)
+        path = render(round_no, FINDINGS_DIR)
         print(f"wrote {path}")
+        return 0
+    if len(argv) >= 5 and argv[1] == "mark":
+        try:
+            mark(argv[2], argv[3], " ".join(argv[4:]), FINDINGS_DIR)
+        except (KeyError, ValueError) as e:
+            print(e.args[0] if e.args else e)
+            return 1
+        print(f"marked {argv[2]} {argv[3]}: {' '.join(argv[4:]).strip()}")
         return 0
     if len(argv) >= 4 and argv[1] == "link":
         try:
-            link(argv[2], argv[3])
-        except KeyError as e:
-            print(e)
+            link(argv[2], " ".join(argv[3:]), FINDINGS_DIR)
+        except (KeyError, ValueError) as e:
+            print(e.args[0] if e.args else e)
             return 1
-        print(f"linked {argv[2]} -> {argv[3]}")
+        print(f"linked {argv[2]} -> {' '.join(argv[3:]).strip()} (fixed)")
         return 0
     if len(argv) >= 2 and argv[1] == "report":
-        print(report())
+        print(report(FINDINGS_DIR))
         return 0
     print(__doc__)
     return 2
