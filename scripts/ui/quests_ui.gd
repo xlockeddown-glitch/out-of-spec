@@ -12,7 +12,7 @@ const TEXT: Color = SkillsUI.TEXT
 const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words.
 const TITLE: String = "QUESTS"
-const NONE_OPEN: String = "No open quests. New ones come when the next day starts."
+const NONE_OPEN: String = "No open quests. New ones can come when the next day starts."
 const DONE_TITLE: String = "DONE"
 const KEEPSAKES_TITLE: String = "KEEPSAKES"
 ## Every panel that takes the whole screen joins this group when it is made.

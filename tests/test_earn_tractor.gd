@@ -459,6 +459,7 @@ func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 	var was_guest: bool = FarmCommands.guest
 	var saved_local: String = GameState.local_player_id
 	var open: bool = SaveGame.farm_open
+	SaveGame.farm_open = false
 	var events: Array = []
 	var host: Node = _host()
 	var host_sync: Node = SyncScript.new()
@@ -473,10 +474,12 @@ func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
 	var guest_sync: Node = SyncScript.new()
 	guest_sync.start(guest, guest.commands.state)
 	guest_sync.farm_ready.connect(func() -> void: events.append("ready"))
-	guest.join(LOCAL, host.port())
+	var why: String = guest.join(LOCAL, host.port())
 	var gstate: Node = guest.commands.state
 	var problem: String = "The farm must come after joining."
-	if _until(func() -> bool: return events.has("ready")):
+	if why != "":
+		problem = "Joining was refused: %s" % why
+	elif _until(func() -> bool: return events.has("ready")):
 		problem = ""
 		var heard: Array[int] = []
 		gstate.tractor_job_changed.connect(func() -> void: heard.append(gstate.tractor_job))
