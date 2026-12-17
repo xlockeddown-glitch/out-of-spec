@@ -7,6 +7,10 @@ const TEAL: Color = Color("38E1C6")
 const TEXT: Color = Color(0.85, 0.95, 0.88)
 const STRIP_TOP: float = 8.0
 const PANEL_WIDTH: float = 820.0
+## The title screen's button for joining a friend; the title menu uses these words too.
+const JOIN_BUTTON: String = "JOIN A FRIEND"
+## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
+const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, then start the game again and choose %s on the title screen."
 
 var _strip: Label
 var _panel: Control
@@ -115,6 +119,8 @@ func _refresh() -> void:
 	else:
 		_action.text = "HOST THIS FARM"
 		_about.text = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
+	if not FarmCommands.guest:
+		_about.text += "\n\n" + JOIN_LINE % JOIN_BUTTON
 	_bed.visible = true
 	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else "GO TO BED"
 	var here: String = CoopBeds.here_refusal()

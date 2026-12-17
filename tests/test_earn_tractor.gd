@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 const PATH: String = "user://test_earn_tractor.save"
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -345,6 +346,177 @@ func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> S
 			return "Boarding must post the controls line once."
 		return ""
 	)
+
+
+## How many markers main_farm shows for `step` to `player`; the globals are put back.
+func _marker_count(step: int, player: String) -> int:
+	var saved_local: String = GameState.local_player_id
+	var saved_job: int = GameState.tractor_job
+	GameState.local_player_id = player
+	GameState.tractor_job = step
+	var farm: Node = (load("res://scripts/main_farm.gd") as GDScript).new()
+	var markers := Node3D.new()
+	farm.set(&"_tractor_markers", markers)
+	farm.call(&"_refresh_tractor_markers")
+	var count: int = markers.get_child_count()
+	markers.free()
+	farm.free()
+	GameState.local_player_id = saved_local
+	GameState.tractor_job = saved_job
+	return count
+
+
+func test_the_markers_follow_the_step_and_clear_when_done() -> String:
+	for step: int in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
+		if _marker_count(step, HOST) == 0:
+			return "Step %d must show markers to the host." % step
+	for step: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
+		var count: int = _marker_count(step, HOST)
+		if count != 0:
+			return "Step %d must show no markers, not %d." % [step, count]
+	# The same node, rebuilt as the job moves: DONE leaves nothing behind.
+	var saved_local: String = GameState.local_player_id
+	var saved_job: int = GameState.tractor_job
+	GameState.local_player_id = HOST
+	var farm: Node = (load("res://scripts/main_farm.gd") as GDScript).new()
+	var markers := Node3D.new()
+	farm.set(&"_tractor_markers", markers)
+	var seen: Array[int] = []
+	for step: int in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
+		GameState.tractor_job = step
+		farm.call(&"_refresh_tractor_markers")
+		# Freed children leave the node at once (remove_child), so this is the live count.
+		seen.append(markers.get_child_count())
+	markers.free()
+	farm.free()
+	GameState.local_player_id = saved_local
+	GameState.tractor_job = saved_job
+	if seen[0] == 0 or seen[1] == 0 or seen[2] == 0 or seen[3] != 0 or seen[4] != 0:
+		return "The markers by step were %s: they must show for RUN, PICK_UP and FIT, then none." % [seen]
+	return ""
+
+
+## Today's behaviour: only the host is shown the way.
+func test_a_guest_sees_no_markers_on_the_errand_steps() -> String:
+	for step: int in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
+		var count: int = _marker_count(step, GUEST)
+		if count != 0:
+			return "A guest at step %d sees %d markers." % [step, count]
+	return ""
+
+
+func _check_spacing(samples: Array[Vector2], route: Array[Vector2], step_m: float, label: String) -> String:
+	if samples.size() < 2 or samples[0] != route[0]:
+		return "%s: the samples must start at the route's start: %s" % [label, samples]
+	var length: float = 0.0
+	for i: int in range(route.size() - 1):
+		length += route[i].distance_to(route[i + 1])
+	for i: int in range(samples.size() - 1):
+		var gap: float = samples[i].distance_to(samples[i + 1])
+		if gap > step_m + 0.01:
+			return "%s: a gap of %.2f m between discs %d and %d (step %.2f)." % [label, gap, i, i + 1, step_m]
+		# A bend shortens the straight line, never below 0.7 of the step.
+		if gap < step_m * 0.5:
+			return "%s: discs %d and %d are %.2f m apart, stacked (step %.2f)." % [label, i, i + 1, gap, step_m]
+	if samples.back().distance_to(route.back()) > step_m + 0.01:
+		return "%s: the last disc is %.2f m short of the route's end." % [label, samples.back().distance_to(route.back())]
+	var want: int = int(floor(length / step_m)) + 1
+	if absi(samples.size() - want) > 1:
+		return "%s: %d discs for %.1f m, about %d expected." % [label, samples.size(), length, want]
+	return ""
+
+
+func test_route_discs_are_evenly_spaced_and_reach_the_errand() -> String:
+	var script: GDScript = load("res://scripts/main_farm.gd") as GDScript
+	var step_m: float = float(script.get_script_constant_map()["TRACTOR_MARK_STEP_M"])
+	var farm: Node = script.new()
+	var real: Array[Vector2] = GameState.tractor_route()
+	var bent: Array[Vector2] = [Vector2(0, 0), Vector2(11.3, 0), Vector2(11.3, 7.9), Vector2(4.0, 7.9), Vector2(4.0, 25.0)]
+	var problem: String = ""
+	for case: Array in [["real route", real], ["bent route", bent]]:
+		var route: Array[Vector2] = case[1]
+		var samples: Array[Vector2] = farm.call(&"_tractor_route_samples", route, step_m)
+		problem = _check_spacing(samples, route, step_m, str(case[0]))
+		if problem != "":
+			break
+	if problem == "":
+		var site: Vector2 = GameState.tractor_errand_at()
+		var samples: Array[Vector2] = farm.call(&"_tractor_route_samples", real, step_m)
+		# The route ends within a reach of the place (checked above); the last disc is at most a step short of that.
+		if samples.back().distance_to(site) > GameState.TRACTOR_REACH_M + step_m:
+			problem = "The last disc is %.1f m from the errand place." % samples.back().distance_to(site)
+	farm.free()
+	return problem
+
+
+## A guest that joins mid-job gets the step, sees the host's changes, and keeps its rover.
+func test_a_guest_joining_mid_job_follows_the_step_to_done() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var speed: float = GameClock.seconds_per_day
+	var paused: bool = GameClock.paused
+	var host_days: float = GameClock._host_days
+	var host_limit: float = GameClock._host_limit
+	var was_guest: bool = FarmCommands.guest
+	var saved_local: String = GameState.local_player_id
+	var open: bool = SaveGame.farm_open
+	SaveGame.farm_open = false
+	var events: Array = []
+	var host: Node = _host()
+	var host_sync: Node = SyncScript.new()
+	host_sync.start(host, host.commands.state)
+	var state: Node = host.commands.state
+	state.set_world_seed(99)
+	state.ensure_player_rover(HOST)
+	state.ensure_player_rover(GUEST)
+	state.tractor_job = GameState.TRACTOR_JOB_PICK_UP
+	FarmCommands.guest = true
+	var guest: Node = _session()
+	var guest_sync: Node = SyncScript.new()
+	guest_sync.start(guest, guest.commands.state)
+	guest_sync.farm_ready.connect(func() -> void: events.append("ready"))
+	var why: String = guest.join(LOCAL, host.port())
+	var gstate: Node = guest.commands.state
+	var problem: String = "The farm must come after joining."
+	if why != "":
+		problem = "Joining was refused: %s" % why
+	elif _until(func() -> bool: return events.has("ready")):
+		problem = ""
+		var heard: Array[int] = []
+		gstate.tractor_job_changed.connect(func() -> void: heard.append(gstate.tractor_job))
+		if gstate.tractor_job != GameState.TRACTOR_JOB_PICK_UP:
+			problem = "The guest joined at step %d, not PICK_UP." % gstate.tractor_job
+		elif QuestLog.tractor_job_card(gstate, GUEST).get("step", "") != QuestLog.JOB_GUEST_LINE + "\n" + QuestLog.JOB_GUEST_STEPS[GameState.TRACTOR_JOB_PICK_UP]:
+			problem = "The guest's card says %s." % [QuestLog.tractor_job_card(gstate, GUEST)]
+		elif gstate.rover_for(GUEST) != GUEST_ROVER or gstate.tractor_lock_for(GUEST) != "":
+			problem = "The guest must keep its own unlocked rover (%s, '%s')." % [gstate.rover_for(GUEST), gstate.tractor_lock_for(GUEST)]
+		else:
+			state.tractor_job = GameState.TRACTOR_JOB_FIT
+			host_sync.send_farm()
+			_until(func() -> bool: return gstate.tractor_job == GameState.TRACTOR_JOB_FIT)
+			if gstate.tractor_job != GameState.TRACTOR_JOB_FIT or QuestLog.tractor_job_card(gstate, GUEST).get("step", "") != QuestLog.JOB_GUEST_LINE + "\n" + QuestLog.JOB_GUEST_STEPS[GameState.TRACTOR_JOB_FIT]:
+				problem = "The guest did not get FIT (step %d)." % gstate.tractor_job
+			elif not GameState.TRACTOR_JOB_FIT in heard:
+				problem = "The guest's tractor_job_changed was not emitted: %s." % [heard]
+		if problem == "":
+			state.tractor_job = GameState.TRACTOR_JOB_DONE
+			host_sync.send_farm()
+			_until(func() -> bool: return gstate.tractor_job == GameState.TRACTOR_JOB_DONE)
+			if gstate.tractor_job != GameState.TRACTOR_JOB_DONE or not QuestLog.tractor_job_card(gstate, GUEST).is_empty():
+				problem = "DONE must reach the guest and clear its card (step %d)." % gstate.tractor_job
+			elif gstate.rover_for(GUEST) != GUEST_ROVER or gstate.tractor_lock_for(GUEST) != "":
+				problem = "The guest lost its own rover at DONE."
+	problem = _finish(problem)
+	host_sync.free()
+	guest_sync.free()
+	FarmCommands.guest = was_guest
+	GameClock.elapsed_days = elapsed
+	GameClock.seconds_per_day = speed
+	GameClock.paused = paused
+	GameClock._host_days = host_days
+	GameClock._host_limit = host_limit
+	GameState.local_player_id = saved_local
+	SaveGame.farm_open = open
+	return problem
 
 
 func test_burst_speed_covers_a_buffed_run() -> String:

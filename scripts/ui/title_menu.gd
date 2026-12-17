@@ -76,7 +76,7 @@ func _build() -> void:
 	if _save.has("data"):
 		_button(_main_buttons, "CONTINUE (DAY %d)" % SaveGame.day_of(_save["data"]), _on_continue)
 	_button(_main_buttons, "NEW FARM", _on_new_farm)
-	_button(_main_buttons, "JOIN A FRIEND", _show_join)
+	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
 	_button(_main_buttons, "QUIT", get_tree().quit)
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
