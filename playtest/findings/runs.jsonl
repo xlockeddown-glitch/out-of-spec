@@ -2,3 +2,8 @@
 {"round": 1, "run_id": "r1_20261213-221604", "card": "first-timer", "model": "fable-cli", "count": 14}
 {"round": 1, "run_id": "r1_20261213-221604", "card": "co-op-guest", "model": "grok", "count": 6}
 {"round": 1, "run_id": "r1_20261213-221604", "card": "graphics", "model": "fable-cli", "count": 13}
+{"round": 2, "run_id": "r2_20261216-195558", "card": "explorer", "model": "grok", "count": 5}
+{"round": 2, "run_id": "r2_20261216-195558", "card": "bug-hunter", "model": "sol-6.2", "count": 4}
+{"round": 2, "run_id": "r2_20261216-195558", "card": "world-layout", "model": "fable-cli", "count": 3}
+{"round": 2, "run_id": "r2_20261216-195558", "card": "co-op-host", "model": "astra-6.3", "count": 3}
+{"round": 2, "run_id": "r2_20261216-195558", "card": "economy-balance", "model": "sol-6.2", "count": 7}

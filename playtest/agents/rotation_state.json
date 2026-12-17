@@ -1,15 +1,51 @@
 {
   "last_set": [
-    "controller-only",
-    "first-timer",
-    "co-op-guest",
-    "graphics"
+    "explorer",
+    "bug-hunter",
+    "world-layout",
+    "co-op-host",
+    "economy-balance"
   ],
   "last_used": {
+    "bug-hunter": 2,
     "co-op-guest": 1,
+    "co-op-host": 2,
     "controller-only": 1,
+    "economy-balance": 2,
+    "explorer": 2,
     "first-timer": 1,
-    "graphics": 1
+    "graphics": 1,
+    "world-layout": 2
   },
-  "round": 1
+  "log": [
+    {
+      "cards": [
+        "explorer",
+        "bug-hunter",
+        "world-layout",
+        "co-op-host",
+        "economy-balance"
+      ],
+      "models": [
+        "grok",
+        "sol-6.2",
+        "fable-cli",
+        "astra-6.3",
+        "sol-6.2"
+      ],
+      "repeats": [
+        {
+          "cards": [
+            "bug-hunter",
+            "economy-balance"
+          ],
+          "forced": true,
+          "model": "sol-6.2",
+          "reason": "only 4 models in the pool for 5 cards"
+        }
+      ],
+      "round": 2
+    }
+  ],
+  "round": 2
 }
