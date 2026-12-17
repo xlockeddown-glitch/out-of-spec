@@ -26,6 +26,10 @@ func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	plazas.build(GameState.dug)
 	if fail == "":
 		fail = _check_heads(plazas, true)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(clear, 12.0)
+	plazas._process(RoadLamps.POLL_S)
+	if fail == "":
+		fail = _check_heads(plazas, false)
 	plazas.free()
 	GameClock.elapsed_days = saved
 	return fail
@@ -37,6 +41,8 @@ func _check_heads(plazas: StationPlazas, lit: bool) -> String:
 		return "Missing plaza heads."
 	for head: MeshInstance3D in heads:
 		var mat := head.material_override as StandardMaterial3D
+		if mat != RoadLamps.head_material(lit):
+			return "Plaza head does not share the road lamp material."
 		if mat == null or mat.emission_enabled != lit or RoadLamps.glow_now() != lit:
 			return "Wrong plaza light at %s." % GameClock.format_now()
 	return ""
@@ -85,6 +91,19 @@ func test_detail_map_and_shader() -> String:
 			var c: Color = image.get_pixel(x, y)
 			if absf(c.r + c.g + c.b + c.a - 1.0) > 0.015:
 				return "Detail weights do not sum to one."
+	return ""
+
+
+func test_road_ribbon_alpha() -> String:
+	var mesh: ArrayMesh = RoadSurface.line_mesh(BiomeData.road(&"frost_flats"), {})
+	if mesh == null:
+		return "Missing road ribbon."
+	var colours: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	if colours.size() != mesh.surface_get_array_len(0):
+		return "Missing road ribbon colours."
+	for tint: Color in colours:
+		if tint.a != 0.0:
+			return "Surface detail on the road ribbon."
 	return ""
 
 
@@ -148,6 +167,8 @@ func test_show_biomes_sets_biome_map() -> String:
 	var mat := ground.material as ShaderMaterial
 	var apron := ground.get_node("Apron") as MeshInstance3D
 	var apron_mat := apron.material_override as ShaderMaterial
+	var chunk: MeshInstance3D = ground._chunks[ground._chunk_of(Vector2i.ZERO)]
+	var before: PackedColorArray = chunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var fail: String = ""
 	ground.show_biomes(true)
 	if mat.get_shader_parameter("biome_map") != true or apron_mat.get_shader_parameter("biome_map") != true:
@@ -158,7 +179,14 @@ func test_show_biomes_sets_biome_map() -> String:
 		fail = "A season update changed biome_map."
 	if fail == "" and apron_mat != mat and apron_mat.get_shader_parameter("biome_map") != true:
 		fail = "A season update changed the apron's biome_map."
+	var dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	dug[Vector2i.ZERO] = dug.get(Vector2i.ZERO, 0) + 1
+	ground.show_dug(dug)
+	if fail == "" and (mat.get_shader_parameter("biome_map") != true or apron_mat.get_shader_parameter("biome_map") != true):
+		fail = "show_dug changed biome_map."
 	ground.show_biomes(false)
+	if fail == "" and chunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != before:
+		fail = "F8 did not restore play tints after digging."
 	if fail == "" and (mat.get_shader_parameter("biome_map") != false or apron_mat.get_shader_parameter("biome_map") != false):
 		fail = "show_biomes(false) left biome_map on."
 	ground._season_key = "stale"

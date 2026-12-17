@@ -305,6 +305,7 @@ func _build_legend() -> void:
 		rows.add_child(row)
 		var swatch := ColorRect.new()
 		swatch.custom_minimum_size = Vector2(18, 16)
+		# ColorRect draws unconverted (hdr_2d is off), so encode the linear albedo tint * GROUND_BASE once here.
 		swatch.color = Color((BiomeData.tint(id) * GROUND_BASE).linear_to_srgb(), 1.0)
 		row.add_child(swatch)
 		var label := Label.new()
