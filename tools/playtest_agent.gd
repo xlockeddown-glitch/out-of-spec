@@ -126,10 +126,6 @@ func _parse_args() -> Dictionary:
 
 
 func _run() -> void:
-	if DisplayServer.get_name() == "headless":
-		print("playtest_agent: requires a windowed display (DisplayServer is headless).")
-		quit(1)
-		return
 	var args: Dictionary = _parse_args()
 	_script_path = str(args.get("script", ""))
 	_out_dir = str(args.get("out", ""))
@@ -140,8 +136,16 @@ func _run() -> void:
 		_seed = int(str(args["seed"]))
 	# First, before any farm is opened, made or saved: the user folder must be the throwaway one.
 	var isolation: String = _isolation_problem()
+	var save_game: Node = root.get_node_or_null("SaveGame")
 	if isolation != "":
-		_fail("refusing to play: " + isolation)
+		if save_game != null and "farm_open" in save_game:
+			save_game.set(&"farm_open", false)
+		printerr("playtest_agent: refusing to play: " + isolation)
+		_end(1)
+		return
+	if DisplayServer.get_name() == "headless":
+		print("playtest_agent: requires a windowed display (DisplayServer is headless).")
+		quit(1)
 		return
 	if _script_path == "" or _out_dir == "":
 		_fail("need script=<abs path> and out=<abs dir>")
@@ -152,7 +156,6 @@ func _run() -> void:
 		_fail("script is not {\"steps\": [...]}")
 		return
 
-	var save_game: Node = root.get_node_or_null("SaveGame")
 	var game_clock: Node = root.get_node_or_null("GameClock")
 	var game_state: Node = root.get_node_or_null("GameState")
 	var switcher: Node = root.get_node_or_null("SceneSwitcher")
@@ -161,8 +164,16 @@ func _run() -> void:
 		return
 	# What the title menu's NEW GAME does: a real new farm, saved in the user folder.
 	var picker: Node = root.get_node_or_null("PickerUI")
-	if picker != null:
-		picker.set(&"offer_next", false)  # skip the character picker: it would wait for a click
+	if picker == null or not "offer_next" in picker:
+		_fail("missing PickerUI.offer_next")
+		return
+	if not "paused" in game_clock:
+		_fail("missing GameClock.paused")
+		return
+	if not "open_scene" in save_game:
+		_fail("missing SaveGame.open_scene")
+		return
+	picker.set(&"offer_next", false)  # skip the character picker: it would wait for a click
 	var problem: String = str(save_game.call("start_new"))
 	if problem != "":
 		_fail("SaveGame.start_new() failed: " + problem)

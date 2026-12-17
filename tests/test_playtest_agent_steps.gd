@@ -174,6 +174,28 @@ func test_user_dir_outside_root() -> String:
 	return ""
 
 
+func test_user_root_depth_and_drive_relative_paths() -> String:
+	var shallow: Array = [
+		["C:/x/Game", "C:\\", true],
+		["C:/x/Game", "C:\\x", true],
+		["/tmp/Game", "/", false],
+		["/tmp/Game", "/tmp", false],
+		["/tmp/Game", "/tmp/.", false],
+		["//server/share/x/Game", "//server/share", true],
+		["//server/share/x/Game", "//server/share/x", true],
+	]
+	for paths: Array in shallow:
+		var why: String = Steps.user_dir_problem(str(paths[0]), str(paths[1]), bool(paths[2]))
+		if not why.contains("at least two folder segments"):
+			return "expected a depth refusal for %s, got '%s'" % [paths[1], why]
+	for path: String in ["C:foo", "C:foo/u", "C:", "C:./x/u"]:
+		if not Steps.user_dir_problem("C:/x/u/Game", path, true).contains("not absolute"):
+			return "drive-relative user_root accepted: " + path
+	if Steps.user_dir_problem("//server/share/x/u/Game", "//server/share/x/u", true) != "":
+		return "UNC path with two folders below the share refused"
+	return ""
+
+
 ## The driver checks isolation before it starts a farm, plays a real one, and has no
 ## farm_open abort left. (Its scene work needs a window, so this reads the source.)
 func test_driver_checks_isolation_then_opens_a_real_farm() -> String:
@@ -190,4 +212,6 @@ func test_driver_checks_isolation_then_opens_a_real_farm() -> String:
 	var check_at: int = src.find("= _isolation_problem()")
 	if check_at < 0 or check_at > src.find("call(\"start_new\")"):
 		return "the isolation check must run before start_new"
+	if check_at > src.find("DisplayServer.get_name()"):
+		return "the isolation check must run before the headless refusal"
 	return ""

@@ -42,15 +42,24 @@ Godot with a copied environment (its own `os.environ` is never changed): `APPDAT
 `LOCALAPPDATA=u/l`; on Linux and macOS also `HOME=u/h`, `XDG_DATA_HOME=u/d`,
 `XDG_CONFIG_HOME=u/c` and `XDG_CACHE_HOME=u/k`. It passes `user_root=<abs u>` to the driver.
 Before it opens, creates or saves any farm, the driver checks that `OS.get_user_data_dir()` is
-inside `user_root` (slashes normalised, no case on Windows, a whole-folder match so `.../u` does
-not cover `.../u2`, and any `..` refused; `user_dir_problem` in
-`tools/playtest_agent_steps.gd`). If not, it prints why, writes no save and exits 1.
+inside `user_root`. It normalises slashes, ignores case on Windows and requires a whole-folder
+match. It refuses any `..` segment, drive-relative paths such as `C:foo`, and roots with fewer
+than two folder segments below the drive, share or `/`. The check does not resolve links.
+On refusal the driver prints why and exits 1 without creating a save, output folder or result.
+If `u` already contains files or cannot be prepared, the runner logs a driver failure for that
+card and continues the round.
+
 `run_round` lists the real user folder (path, size, modified time) before and after each run and
-writes `isolation.json` in the card folder (`unchanged`, `changed`, `added`, `removed`); a
-change is logged as a loud warning naming the files (it may be you playing at the same time).
-Afterwards it deletes the run's `shader_cache` folders (only inside `u`; a failed delete is only
-logged). The save itself stays in `u/r/Godot/app_userdata/Out of Spec/` for a look. `--dry-run`
-starts no driver, so it skips all of this.
+writes `isolation.json` in the card folder (`checked`, `unchanged`, `changed`, `added`, `removed`).
+A change triggers a warning naming the files. If the real folder is unknown or the parent
+environment points inside this run's `u`, the runner logs a warning and records
+`"checked": false`, `"unchanged": null` and a reason.
+Each run starts with cold shader caches. One short FPS dip early in a run is expected and
+should be excluded from findings. Afterwards the runner deletes `shader_cache` folders and
+the `vulkan` pipeline cache directly under `app_userdata/Out of Spec/` inside `u`. Cleanup
+skips symlinks and junctions and logs failed deletions. The save stays in
+`u/r/Godot/app_userdata/Out of Spec/` for inspection on Windows. `--dry-run` skips the driver
+and these checks.
 
 Run the driver by hand (Windows PowerShell; `$u` is any empty folder):
 
@@ -133,11 +142,12 @@ prefers a set in which no model appears twice (it never trades staleness, the mi
 focuses or the last-set rule for that). State is `playtest/agents/rotation_state.json`
 (`round`, `last_used`, `last_set`, `log`; an older file without `log` still loads).
 Each round appends to `log`: `round`, `cards`, `models`, and `repeats`, one
-`{model, cards, forced, reason}` per model used more than once. `forced` is true only when the
-picker could not avoid it (for example fewer models in the pool than cards); cards given with
-`--cards` are logged `forced: false`, `"picked by hand"`. When the exact last set played again
-because no swap existed, the entry has `last_set_repeated` and `last_set_reason`. `run_round`
-prints forced repeats and a repeated set as `rotation: ...` lines.
+`{model, cards, forced, reason}` per known model used more than once. `forced` means the search
+established a minimum total repeat count for the chosen staleness profile and the stronger rules.
+The search is capped. With `--cards`, the log uses `forced: false` and `"picked by hand"`.
+When the exact last set plays again, the entry records `last_set_repeated` and
+`last_set_reason`, including whether the search exceeded its cap. `run_round` prints forced
+repeats and a repeated set as `rotation: ...` lines.
 
 ## Self-edit bounds and revert
 
@@ -163,9 +173,10 @@ Rebuild one round from the ledger without adding lines:
 
 - Mark a finding: `python tools/playtest_pool/findings.py mark <finding_id> <fixed|queued|noise> <ref or reason>`
   (`fixed` with the slice or PR, `queued` with the slice it waits on, `noise` with why it is not
-  a real issue). `link <finding_id> <slice-or-PR>` is shorthand for `mark ... fixed`. Unknown
-  ids, unknown states and an empty ref are refused; marking again replaces the old mark. Marks
-  are kept in `playtest/findings/fixes.json`; old plain-string entries read as `fixed`.
+  a real issue). `link <finding_id> <slice-or-PR>` is shorthand for `mark ... fixed` and
+  now replaces any earlier mark on that finding. Unknown IDs, unknown states and empty refs
+  are refused. Marks are kept in `playtest/findings/fixes.json`. Old string and list entries
+  read as `fixed`.
 - A mark applies to the whole merged group. When members disagree, fixed beats queued beats
   noise. `render <round>` shows each merged finding's state and ref (or `unmarked`).
 - `python tools/playtest_pool/findings.py report` prints per card the findings and how many are

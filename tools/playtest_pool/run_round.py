@@ -174,6 +174,7 @@ def write_guide(path: Path, actions: list[str], commands: list[str], start: str 
         "Snapshots show `farm_open`, `save_exists` and `save_mtime` (unix seconds, 0 when there is no save).\n\n"
         "## Harness limits\n\n"
         "These are limits of the driver, not bugs in the game. Do not report them as game bugs.\n"
+        "- Each run starts with cold shader caches. One short FPS dip early in the run is expected and should be excluded from findings.\n"
         "- No gamepad. Pad-only checks are guesses.\n"
         "- No audio capture. You cannot hear the game; say what you could not hear.\n"
         "- One player only. You can host, but nobody can join: co-op cards check the host side, menus and wording, "
@@ -393,37 +394,52 @@ def listing_changes(before: dict, after: dict) -> dict[str, list[str]]:
 def remove_shader_cache(user_root: Path, log) -> None:
     """Deletes the shader cache folders under the run's own `user_root` (never outside it).
     The save and settings files stay for inspection. A failed delete is only logged."""
-    root = filesystem_path(Path(user_root).resolve())
-    if not root.is_dir():
+    root = filesystem_path(Path(user_root).absolute())
+    if root.is_symlink() or root.is_junction() or not root.is_dir():
         return
+    root = filesystem_path(root.resolve())
     found: list[Path] = []
     for dirpath, dirs, _files in os.walk(root):
+        parent = Path(dirpath)
         for name in list(dirs):
-            if name in SHADER_CACHE_NAMES:
-                found.append(Path(dirpath) / name)
+            path = parent / name
+            is_cache = name in SHADER_CACHE_NAMES or (
+                name == "vulkan" and parent.name == GAME_NAME and parent.parent.name == "app_userdata"
+            )
+            if path.is_symlink() or path.is_junction():
+                dirs.remove(name)
+            elif is_cache:
+                found.append(path)
                 dirs.remove(name)
     for path in found:
         try:
             real = filesystem_path(path.resolve())
-            if path.is_symlink() or not real.is_relative_to(root) or real == root:
-                log(f"  shader cache not deleted (outside the run folder): {path}")
+            if path.is_symlink() or path.is_junction() or not real.is_relative_to(root) or real == root:
+                log(f"  shader cache not deleted (linked or outside the run folder): {path}")
                 continue
             shutil.rmtree(real)
         except OSError as e:
             log(f"  could not delete shader cache {path}: {e}")
 
 
-def check_real_user_dir(before: dict, real_dir: Path | None, out_dir: Path, log) -> dict:
-    """Compares the real user folder with `before`, writes isolation.json in `out_dir` and
-    logs the outcome (a loud warning naming the files when anything changed)."""
-    changes = listing_changes(before, folder_listing(real_dir))
-    unchanged = not any(changes.values())
-    record = {"real_user_dir": str(real_dir) if real_dir else None, "unchanged": unchanged, **changes}
+def check_real_user_dir(before: dict | None, real_dir: Path | None, out_dir: Path, log) -> dict:
+    """Writes isolation.json and logs changes or why the real folder could not be checked."""
+    checked = before is not None and real_dir is not None
+    changes = listing_changes(before, folder_listing(real_dir)) if checked else listing_changes({}, {})
+    unchanged = not any(changes.values()) if checked else None
+    record = {"real_user_dir": str(real_dir) if real_dir else None, "checked": checked, "unchanged": unchanged, **changes}
+    if not checked:
+        record["reason"] = (
+            "the parent environment does not identify the real user folder"
+            if real_dir is None else "the parent environment points to a user folder inside this run's u folder"
+        )
     try:
         (Path(out_dir) / "isolation.json").write_text(json.dumps(record, indent=2), encoding="utf-8", newline="\n")
     except OSError as e:
         log(f"  could not write isolation.json: {e}")
-    if unchanged:
+    if not checked:
+        log(f"  WARNING: real user folder isolation was not checked: {record['reason']}")
+    elif unchanged:
         log("  real user folder unchanged")
     else:
         names = ", ".join(
@@ -439,10 +455,24 @@ def check_real_user_dir(before: dict, real_dir: Path | None, out_dir: Path, log)
 def run_driver(godot: str, script_path: Path, out_dir: Path, seed: int | None, playtest: bool, log) -> bool:
     """Runs the driver with its own user folder (`out_dir/u`), watching the real one."""
     out_dir = Path(out_dir)
-    user_root = (out_dir / USER_ROOT_NAME).resolve()
-    user_root.mkdir(parents=True, exist_ok=True)
+    user_root = out_dir / USER_ROOT_NAME
+    try:
+        if user_root.is_symlink() or user_root.is_junction():
+            log(f"  driver refused: user root is a linked folder: {user_root}")
+            return False
+        user_root = user_root.resolve()
+        io_root = filesystem_path(user_root)
+        io_root.mkdir(parents=True, exist_ok=True)
+        if next(io_root.iterdir(), None) is not None:
+            log(f"  driver refused: user root is not empty: {user_root}")
+            return False
+    except OSError as e:
+        log(f"  driver refused: could not prepare user root {user_root}: {e}")
+        return False
     real_dir = real_user_dir()
-    before = folder_listing(real_dir)
+    before = None
+    if real_dir is not None and not real_dir.resolve().is_relative_to(user_root):
+        before = folder_listing(real_dir)
     cmd = driver_command(godot, script_path, out_dir, seed, playtest, user_root)
     try:
         try:

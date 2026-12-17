@@ -122,6 +122,7 @@ class RealFolderWatch(unittest.TestCase):
         before = run_round.folder_listing(self.real)
         logs = []
         rec = run_round.check_real_user_dir(before, self.real, out, logs.append)
+        self.assertTrue(rec["checked"])
         self.assertTrue(rec["unchanged"])
         self.assertIn("real user folder unchanged", "\n".join(logs))
         (self.real / "farm.save").write_bytes(b"overwritten!")
@@ -194,6 +195,76 @@ class ShaderCache(unittest.TestCase):
         self.assertTrue(save.exists(), "the save stays for inspection")
         self.assertTrue(outside.exists(), "nothing outside the run folder is deleted")
 
+    def link_folder(self, link, target):
+        try:
+            if os.name == "nt":
+                proc = subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True
+                )
+                if proc.returncode != 0:
+                    self.skipTest(f"could not create junction: {proc.stdout}{proc.stderr}")
+                self.addCleanup(link.rmdir)
+            else:
+                link.symlink_to(target, target_is_directory=True)
+                self.addCleanup(link.unlink)
+        except OSError as e:
+            self.skipTest(f"could not link folder: {e}")
+
+    def test_link_named_shader_cache_is_preserved(self):
+        tmp = tmpdir(self)
+        root = tmp / "u"
+        root.mkdir()
+        target = tmp / "outside"
+        target.mkdir()
+        blob = target / "blob"
+        blob.write_bytes(b"cache")
+        link = root / "shader_cache"
+        self.link_folder(link, target)
+
+        run_round.remove_shader_cache(root, self.fail)
+
+        self.assertEqual(link.resolve(), target)
+        self.assertEqual(blob.read_bytes(), b"cache")
+
+    def test_walk_prunes_linked_folders(self):
+        tmp = tmpdir(self)
+        root = tmp / "u"
+        root.mkdir()
+        cache = tmp / "outside" / "shader_cache"
+        cache.mkdir(parents=True)
+        blob = cache / "blob"
+        blob.write_bytes(b"cache")
+        link = root / "linked"
+        self.link_folder(link, cache.parent)
+        walk = os.walk
+        visited = []
+
+        def track_walk(*args, **kwargs):
+            for entry in walk(*args, **kwargs):
+                visited.append(Path(entry[0]))
+                yield entry
+
+        with patch.object(run_round.os, "walk", side_effect=track_walk):
+            run_round.remove_shader_cache(root, self.fail)
+        self.assertEqual(visited, [run_round.filesystem_path(root.resolve())])
+        self.assertEqual(blob.read_bytes(), b"cache")
+
+    def test_only_game_vulkan_pipeline_cache_is_removed(self):
+        root = tmpdir(self) / "u"
+        game = root / "r" / "Godot" / "app_userdata" / run_round.GAME_NAME
+        cache = game / "vulkan"
+        nested = game / "other" / "vulkan"
+        unrelated = game.with_name("Other Game") / "vulkan"
+        for folder in (cache, nested, unrelated):
+            folder.mkdir(parents=True)
+            (folder / "pipeline").write_bytes(b"cache")
+
+        run_round.remove_shader_cache(root, self.fail)
+
+        self.assertFalse(cache.exists())
+        self.assertTrue((nested / "pipeline").is_file())
+        self.assertTrue((unrelated / "pipeline").is_file())
+
     def test_failed_delete_is_only_logged(self):
         root = tmpdir(self) / "u"
         (root / "l" / "shader_cache").mkdir(parents=True)
@@ -255,10 +326,81 @@ class RunDriverIsolation(unittest.TestCase):
         rec = json.loads((self.out / "isolation.json").read_text(encoding="utf-8"))
         self.assertEqual(rec["changed"], ["farm.save"])
 
+    def test_unknown_or_redirected_real_dir_is_unchecked(self):
+        for label, real_dir in (
+            ("unknown", None),
+            ("redirected", self.out / "redirected" / "u" / "r" / "Godot" / "app_userdata" / run_round.GAME_NAME),
+        ):
+            with self.subTest(label=label):
+                out = self.out / label
+                out.mkdir()
+                logs = []
+                with (
+                    patch.object(run_round, "real_user_dir", return_value=real_dir),
+                    patch.object(run_round, "folder_listing") as listing,
+                    patch.object(run_round.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")),
+                ):
+                    self.assertFalse(run_round.run_driver("godot", out / "s.json", out, None, False, logs.append))
+                listing.assert_not_called()
+                rec = json.loads((out / "isolation.json").read_text(encoding="utf-8"))
+                self.assertIs(rec["checked"], False)
+                self.assertIsNone(rec["unchanged"])
+                self.assertTrue(rec["reason"])
+                self.assertIn("WARNING: real user folder isolation was not checked", "\n".join(logs))
+                self.assertNotIn("unchanged", "\n".join(logs))
+
+    def test_nonempty_user_root_is_refused_without_touching_files(self):
+        root = self.out / "u"
+        root.mkdir()
+        existing = root / "farm.save"
+        existing.write_bytes(b"keep me")
+        logs = []
+        with patch.object(run_round.subprocess, "run") as run:
+            self.assertFalse(run_round.run_driver("godot", self.out / "s.json", self.out, None, False, logs.append))
+        run.assert_not_called()
+        self.assertIn("user root is not empty", "\n".join(logs))
+        self.assertEqual(list(root.iterdir()), [existing])
+        self.assertEqual(existing.read_bytes(), b"keep me")
+
+    def test_mkdir_error_is_a_driver_failure(self):
+        logs = []
+        with (
+            patch.object(Path, "mkdir", side_effect=OSError("permission denied")),
+            patch.object(run_round.subprocess, "run") as run,
+        ):
+            self.assertFalse(run_round.run_driver("godot", self.out / "s.json", self.out, None, False, logs.append))
+        run.assert_not_called()
+        self.assertIn("driver refused: could not prepare user root", "\n".join(logs))
+        self.assertIn("permission denied", "\n".join(logs))
+
     def test_timeout_still_checks_the_real_folder(self):
         with patch.object(run_round.subprocess, "run", side_effect=subprocess.TimeoutExpired("godot", 1)):
             self.assertFalse(run_round.run_driver("godot", self.out / "s.json", self.out, None, False, lambda s: None))
         self.assertTrue((self.out / "isolation.json").is_file())
+
+
+class GodotIsolationRefusal(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("OOS_GODOT"), "OOS_GODOT is unset")
+    def test_headless_with_mismatched_user_root_refuses_before_saving(self):
+        tmp = tmpdir(self)
+        child_root = tmp / "child" / "u"
+        env = run_round.isolated_env(child_root, windows=False)
+        script = tmp / "steps.json"
+        script.write_text('{"steps": [{"do": "state"}]}', encoding="utf-8")
+        out = tmp / "out"
+        cmd = run_round.driver_command(
+            os.environ["OOS_GODOT"], script, out, None, False, tmp / "wrong" / "u"
+        )
+        cmd.insert(1, "--headless")
+
+        proc = subprocess.run(cmd, env=env, cwd=run_round.REPO, capture_output=True, text=True, timeout=60)
+
+        message = proc.stdout + proc.stderr
+        self.assertEqual(proc.returncode, 1, message)
+        self.assertIn("playtest_agent: refusing to play: the user data folder", message)
+        self.assertIn("is not inside user_root", message)
+        self.assertFalse(out.exists())
+        self.assertEqual(list(tmp.rglob("*.save")), [])
 
 
 # --- 4. Router opener -----------------------------------------------------------------
@@ -385,14 +527,53 @@ class RotationModels(unittest.TestCase):
         for seed in range(10):
             got, info = rotation.pick_with_info(pool, state, 4, random.Random(seed))
             self.assertNotEqual(sorted(c["id"] for c in got), state["last_set"])
+            self.assertIs(info["last_set_repeated"], False)
             self.assertTrue(info["repeats"][0]["forced"])
             self.assertIn("last-set", info["repeats"][0]["reason"])
+
+    def test_two_card_change_avoids_last_set_even_with_more_model_repeats(self):
+        pool = [
+            card("a", "area", "f0", "m0"),
+            card("b", "style", "f1", "m1"),
+            card("c", "other", "f2", "m2"),
+            card("d", "other", "f3", "m3"),
+            card("e", "style", "f0", "m2"),
+            card("f", "area", "f1", "m3"),
+        ]
+        state = {"last_set": ["a", "b", "c", "d"]}
+        rng = random.Random(0)
+        with patch.object(rng, "shuffle"):
+            got, info = rotation.pick_with_info(pool, state, 4, rng)
+        self.assertEqual(sorted(c["id"] for c in got), ["c", "d", "e", "f"])
+        self.assertIs(info["last_set_repeated"], False)
+
+        with patch.object(rng, "shuffle"), patch.object(rotation, "SEARCH_CAP", 0):
+            got, info = rotation.pick_with_info(pool, state, 4, rng)
+        self.assertEqual(sorted(c["id"] for c in got), state["last_set"])
+        self.assertIs(info["last_set_repeated"], True)
+        self.assertIn("exceeded its cap", info["last_set_reason"])
+
+    def test_empty_and_missing_models_are_not_repeats(self):
+        pool = [
+            card("a", "area", "f0", ""),
+            card("b", "style", "f1", ""),
+            card("c", "style", "f2", ""),
+            card("d", "area", "f3", "m"),
+            card("e", "area", "f4", "m"),
+            card("f", "style", "f5", "m"),
+        ]
+        del pool[2]["meta"]["model"]
+        got, info = rotation.pick_with_info(pool, {}, 4, random.Random(0))
+        self.assertEqual({c["id"] for c in got} & {"a", "b", "c"}, {"a", "b", "c"})
+        self.assertEqual(info["repeats"], [])
+        self.assertEqual([r["model"] for r in rotation.repeat_entries(pool, by_hand=True)], ["m"])
 
     def test_not_forced_when_the_search_is_skipped(self):
         pool = [card(f"c{i}", "style" if i < 7 else "area", f"f{i}", "same") for i in range(12)]
         with patch.object(rotation, "SEARCH_CAP", 0):
             _got, info = rotation.pick_with_info(pool, {}, 4, random.Random(0))
         self.assertFalse(info["repeats"][0]["forced"])
+        self.assertIn("did not establish", info["repeats"][0]["reason"])
 
     def test_exact_last_set_repeated_when_no_swap_exists(self):
         # c5 shares the only area card's focus: dropping c0 loses the mix, dropping any
@@ -502,6 +683,14 @@ class FindingStates(unittest.TestCase):
         self.assertEqual(marks["F1-a-1"], {"state": "fixed", "ref": "PR 12"})
         self.assertEqual(marks["F1-c-1"], {"state": "fixed", "ref": "PR 1, PR 2"})
         self.assertEqual(findlib.card_stats(self.dir)["c"]["hits"], 1)
+
+    def test_link_replaces_a_mark_on_an_old_list_entry(self):
+        path = self.dir / "fixes.json"
+        path.write_text(json.dumps({"F1-c-1": ["PR 1", "PR 2"]}), encoding="utf-8")
+        findlib.mark("F1-c-1", "queued", "slice 345", self.dir)
+        self.assertEqual(self.fixes()["F1-c-1"], {"state": "queued", "ref": "slice 345"})
+        findlib.link("F1-c-1", "PR 9", self.dir)
+        self.assertEqual(self.fixes()["F1-c-1"], {"state": "fixed", "ref": "PR 9"})
 
     def test_mixed_group_fixed_beats_queued_beats_noise(self):
         marks = {"x": {"state": "noise", "ref": "n"}, "y": {"state": "queued", "ref": "q"}, "z": {"state": "fixed", "ref": "f"}}

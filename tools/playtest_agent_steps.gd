@@ -121,7 +121,12 @@ static func user_dir_problem(user_dir: String, user_root: String, windows: bool)
 	var root: String = _norm_path(user_root, windows)
 	if dir == "" or root == "":
 		return "a path has a '..' segment or is not absolute (user dir %s, user_root %s)" % [user_dir, user_root]
-	if dir == root or dir.begins_with(root + "/") or (root.ends_with("/") and dir.begins_with(root)):
+	var anchor_parts: int = 0
+	if windows:
+		anchor_parts = 2 if root.begins_with("//") else 1
+	if root.split("/", false).size() - anchor_parts < 2:
+		return "user_root must have at least two folder segments below the drive, share or /"
+	if dir == root or dir.begins_with(root + "/"):
 		return ""
 	return "the user data folder %s is not inside user_root %s" % [user_dir, user_root]
 
@@ -130,30 +135,21 @@ static func user_dir_problem(user_dir: String, user_root: String, windows: bool)
 ## "" when the path has a ".." segment or is not absolute.
 static func _norm_path(path: String, windows: bool) -> String:
 	var p: String = path.strip_edges().replace("\\", "/")
-	var unc: bool = p.begins_with("//")
-	var parts: PackedStringArray = p.split("/", false)
+	var unc: bool = windows and p.begins_with("//")
+	var drive: bool = windows and p.length() >= 3 and p.substr(1, 2) == ":/" and "abcdefghijklmnopqrstuvwxyz".contains(p[0].to_lower())
+	if not (unc or drive or (not windows and p.begins_with("/"))):
+		return ""
 	var kept: PackedStringArray = PackedStringArray()
-	for part: String in parts:
+	for part: String in p.split("/", false):
 		if part == "..":
 			return ""
 		if part != ".":
 			kept.append(part)
-	var out: String = "/".join(kept)
-	if unc:
-		out = "//" + out
-	elif windows and kept.size() > 0 and kept[0].length() == 2 and kept[0].ends_with(":"):
-		if kept.size() == 1:
-			out += "/"
-	elif p.begins_with("/"):
-		out = "/" + out
-	else:
-		return ""  # relative
-	if windows:
-		var is_abs: bool = unc or (kept.size() > 0 and kept[0].length() == 2 and kept[0].ends_with(":"))
-		if not is_abs:
-			return ""
-		out = out.to_lower()
-	return out
+	if unc and kept.size() < 2:
+		return ""
+	var prefix: String = "//" if unc else ("" if drive else "/")
+	var out: String = prefix + "/".join(kept)
+	return out.to_lower() if windows else out
 
 
 static func _check_secs(s: Dictionary, cap: float) -> String:
