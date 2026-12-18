@@ -9,6 +9,13 @@ const STRIP_TOP: float = 8.0
 const PANEL_WIDTH: float = 820.0
 ## The title screen's button for joining a friend; the title menu uses these words too.
 const JOIN_BUTTON: String = "JOIN A FRIEND"
+## [PLACEHOLDER] The one outside lookup: HTTPS, a plain GET carrying no game data.
+const PUBLIC_IP_URL: String = "https://api.ipify.org"
+const PUBLIC_IP_TIMEOUT_S: float = 4.0
+const MAX_ADDRESS_LINES: int = 4
+const SHARED_CREDITS_LINE: String = "Everyone here spends the same shared credits."
+## [PLACEHOLDER] Said when the public address could not be looked up.
+const PUBLIC_HOW_TO: String = "search \"what is my IP\""
 ## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
 const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, then start the game again and choose %s on the title screen."
 
@@ -20,6 +27,13 @@ var _bed: Button
 var _close_button: Button
 var _addresses: PackedStringArray = []
 var _problem: String = ""
+## The host's public address, looked up once after HOST THIS FARM and shown only in
+## this panel: never logged, saved or sent to a peer. "" until found or on failure.
+var _public_ip: String = ""
+## Bumped when hosting stops, so a lookup still running then is ignored.
+var _lookup_id: int = 0
+## Returns the public address as text ("" on any failure). Tests swap it for a stub.
+var public_ip_fetcher: Callable = Callable()
 ## What the bed button last said, shown as its own line.
 var _bed_note: String = ""
 
@@ -109,13 +123,13 @@ func open() -> void:
 
 
 func _refresh() -> void:
-	var who: String = players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true)
+	var who: String = players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
 	if FarmCommands.guest:
 		_action.text = "LEAVE THIS FARM"
-		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who
+		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who + "\n" + SHARED_CREDITS_LINE
 	elif CoopSession.is_hosting():
 		_action.text = "STOP HOSTING"
-		_about.text = host_text(CoopSession.port(), _addresses) + "\n\n" + who
+		_about.text = host_text(CoopSession.port(), _addresses, _public_ip) + "\n" + who + "\n" + SHARED_CREDITS_LINE
 	else:
 		_action.text = "HOST THIS FARM"
 		_about.text = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
@@ -125,10 +139,7 @@ func _refresh() -> void:
 	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else "GO TO BED"
 	var here: String = CoopBeds.here_refusal()
 	_bed.disabled = here != "" and not GameState.local_player_id in CoopBeds.in_bed
-	if FarmCommands.guest or CoopBeds.together():
-		_about.text += "\n\nThe day ends when everyone is in bed, and waits at 06:00 for anyone still up."
-	else:
-		_about.text += "\n\nGO TO BED ends the day."
+	_about.text += "\n\n" + bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
 	if _bed.disabled:
 		_about.text += " " + here
 	if _bed_note != "":
@@ -154,9 +165,47 @@ func _on_action() -> void:
 		return
 	if CoopSession.is_hosting():
 		CoopSession.leave()
+		_public_ip = ""
+		_lookup_id += 1
 	else:
 		_problem = CoopSession.host()
+		if _problem == "" and CoopSession.is_hosting():
+			_lookup_id += 1
+			_look_up_public_ip(_lookup_id)
 	_refresh()
+
+
+## One plain HTTPS GET, only now that the host chose to host; the answer is shown in this panel only.
+func _look_up_public_ip(lookup_id: int) -> void:
+	var fetch: Callable = public_ip_fetcher if public_ip_fetcher.is_valid() else _fetch_public_ip
+	var found: String = parse_public_ip(str(await fetch.call()))
+	if _accept_public_ip(found, lookup_id, CoopSession.is_hosting()) and is_inside_tree():
+		_refresh()
+
+
+## Keeps the answer only while hosting, and only for the lookup that is still current.
+func _accept_public_ip(found: String, lookup_id: int, hosting: bool) -> bool:
+	if found == "" or not hosting or lookup_id != _lookup_id:
+		return false
+	_public_ip = found
+	return true
+
+
+func _fetch_public_ip() -> String:
+	var request := HTTPRequest.new()
+	request.timeout = PUBLIC_IP_TIMEOUT_S
+	request.max_redirects = 0
+	request.body_size_limit = 64
+	request.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(request)
+	if request.request(PUBLIC_IP_URL) != OK:
+		request.queue_free()
+		return ""
+	var done: Array = await request.request_completed
+	request.queue_free()
+	if int(done[0]) != HTTPRequest.RESULT_SUCCESS or int(done[1]) != 200:
+		return ""
+	return (done[3] as PackedByteArray).get_string_from_utf8()
 
 
 static func player_name(player_id: String) -> String:
@@ -184,7 +233,7 @@ static func strip_text(players: Array[String], own_id: String, hosting: bool, to
 ## The host is first. With `show_places`, each line also says where that player is
 ## (`places`: player -> [place, depth], GameState.player_places), in the same
 ## capitals; a player not in it is on the farm.
-static func players_text(players: Array[String], own_id: String, places: Dictionary = {}, show_places: bool = false, farm: Node = GameState) -> String:
+static func players_text(players: Array[String], own_id: String, places: Dictionary = {}, show_places: bool = false, farm: Node = GameState, own_rover: String = "") -> String:
 	var lines: PackedStringArray = []
 	for index: int in players.size():
 		var line: String = player_name(players[index])
@@ -196,6 +245,8 @@ static func players_text(players: Array[String], own_id: String, places: Diction
 			line += "  HOST"
 		if players[index] == own_id:
 			line += "  YOU"
+			if own_rover != "":
+				line += "  " + player_name(own_rover)
 		if show_places:
 			var at: Array = places.get(players[index], [ZonePresence.DEFAULT_PLACE, 0])
 			line += "  " + ZonePresence.label(str(at[0]), int(at[1])).to_upper()
@@ -203,11 +254,79 @@ static func players_text(players: Array[String], own_id: String, places: Diction
 	return "\n".join(lines)
 
 
-static func host_text(port: int, addresses: PackedStringArray) -> String:
-	var here: String = "Friends on your network join %s." % " or ".join(addresses)
+static func host_text(port: int, addresses: PackedStringArray, public_ip: String = "") -> String:
+	var lines: PackedStringArray = []
 	if addresses.is_empty():
-		here = "This PC is on no network that friends could join."
-	return "Hosting on UDP port %d. %s Over the internet they join your public address, and your router must forward that port to this PC." % [port, here]
+		lines.append("Hosting on UDP port %d. This PC is on no network that friends could join." % port)
+	else:
+		lines.append("Hosting on UDP port %d. Friends on your network join one of these, best first:" % port)
+		var ordered: Array[String] = []
+		ordered.assign(addresses)
+		ordered.sort_custom(func(a: String, b: String) -> bool: return address_rank(a) < address_rank(b) or (address_rank(a) == address_rank(b) and a < b))
+		for address: String in ordered.slice(0, MAX_ADDRESS_LINES):
+			lines.append("    %s  (%s)" % [address, address_label(address)])
+		if ordered.size() > MAX_ADDRESS_LINES:
+			lines.append("    and %d more" % (ordered.size() - MAX_ADDRESS_LINES))
+	if public_ip != "":
+		lines.append("Internet friends join %s, with port %d forwarded on your router." % [public_ip, port])
+	else:
+		lines.append("Internet friends: your public address (%s), port %d forwarded." % [PUBLIC_HOW_TO, port])
+	return "\n".join(lines)
+
+
+## What kind of network an address belongs to, by its range: a home or office LAN,
+## a VPN (Tailscale and the like), or a virtual adapter (VM, WSL, Docker) no friend can reach.
+static func address_label(address: String) -> String:
+	var parts: PackedStringArray = address.split(".")
+	if parts.size() != 4:
+		return "other"
+	var a: int = int(parts[0])
+	var b: int = int(parts[1])
+	if a == 100 and b >= 64 and b <= 127:
+		return "VPN, only for friends on the same VPN"
+	if (a == 172 and b >= 16 and b <= 31) or (a == 192 and b == 168 and (int(parts[2]) == 56 or int(parts[2]) == 99)):
+		return "probably a virtual adapter (VM, WSL, Docker)"
+	if a == 10 or (a == 192 and b == 168):
+		return "local network"
+	return "other"
+
+
+## Lower is listed first: the local network, then everything else, virtual adapters last.
+static func address_rank(address: String) -> int:
+	var label: String = address_label(address)
+	if label == "local network":
+		return 0
+	return 2 if "virtual" in label else 1
+
+
+## What the bed button does. Before anyone joins the rule is not in force yet, but it will be.
+static func bed_text(together: bool, hosting: bool) -> String:
+	if together:
+		return "The day ends when everyone is in bed, and waits at 06:00 for anyone still up."
+	if hosting:
+		return "GO TO BED ends the day now. Once friends join, it waits for everyone to be in bed."
+	return "GO TO BED ends the day. In co-op the day ends when everyone is in bed."
+
+
+## The address in a lookup answer, or "" if the text is anything else.
+static func parse_public_ip(body: String) -> String:
+	var text: String = body.strip_edges()
+	var parts: PackedStringArray = text.split(".")
+	if parts.size() != 4 or not text.is_valid_ip_address():
+		return ""
+	for part: String in parts:
+		if not part.is_valid_int() or part.length() > 3:
+			return ""
+	var a: int = int(parts[0])
+	var b: int = int(parts[1])
+	var c: int = int(parts[2])
+	if address_label(text) != "other" or a == 0 or a == 127 or a >= 224 or (a == 169 and b == 254):
+		return ""
+	if (a == 198 and (b == 18 or b == 19)) or (a == 192 and ((b == 0 and (c == 0 or c == 2)) or (b == 88 and c == 99))):
+		return ""
+	if (a == 198 and b == 51 and c == 100) or (a == 203 and b == 0 and c == 113):
+		return ""
+	return text
 
 
 ## This PC's addresses on its own networks.

@@ -96,14 +96,84 @@ func test_the_strip_says_who_is_in() -> String:
 
 
 func test_the_host_is_told_its_addresses() -> String:
-	var two: String = CoopUI.host_text(24711, ["10.0.0.2", "10.0.0.3"])
+	var two: String = CoopUI.host_text(24711, ["172.17.0.1", "192.168.1.5"])
 	var none: String = CoopUI.host_text(24711, [])
-	if not "port 24711" in two or not "10.0.0.2 or 10.0.0.3" in two or not "no network" in none:
+	if not "port 24711" in two or not "no network" in none:
 		return "Got %s and %s" % [two, none]
+	if " or " in two.split("\n")[1] or two.find("192.168.1.5") > two.find("172.17.0.1"):
+		return "Addresses must be labelled, LAN first, not joined with 'or': %s" % two
 	for address: String in CoopUI.local_addresses():
 		if not address.is_valid_ip_address() or address.begins_with("127."):
 			return "Not an address to share: %s" % address
 	return ""
+
+
+func test_addresses_are_labelled_by_kind() -> String:
+	var want: Dictionary = {"192.168.1.5": "local network", "10.0.0.2": "local network", "100.101.2.3": "VPN", "172.20.0.1": "virtual", "192.168.56.1": "virtual"}
+	for address: String in want:
+		if not str(want[address]) in CoopUI.address_label(address):
+			return "%s is %s, not %s" % [address, CoopUI.address_label(address), want[address]]
+	return ""
+
+
+func test_the_public_address_is_shown_or_explained() -> String:
+	var found: String = CoopUI.host_text(24711, ["192.168.1.5"], "203.0.113.9")
+	var missing: String = CoopUI.host_text(24711, ["192.168.1.5"])
+	if not "203.0.113.9" in found or "what is my IP" in found:
+		return "Found address text wrong: %s" % found
+	if not "what is my IP" in missing:
+		return "Fallback how-to missing: %s" % missing
+	if CoopUI.parse_public_ip("93.184.216.34\n") != "93.184.216.34" or CoopUI.parse_public_ip("<html>") != "" or CoopUI.parse_public_ip("::1") != "":
+		return "The lookup answer is not checked"
+	return ""
+
+
+func test_the_lookup_answer_is_checked_strictly() -> String:
+	for bad: String in ["", "<html>", "::1", "10.0.0.2", "192.168.1.5", "127.0.0.1", "0.0.0.0", "1.2.3", "1.2.3.4.5", "a.b.c.d", "1.2.3.-4", "255.255.255.255", "203.0.113.9 x", "203.0.113.9", "169.254.1.2", "198.18.0.1", "+1.2.3.4", "1.2.3.4444", "224.0.0.1"]:
+		if CoopUI.parse_public_ip(bad) != "":
+			return "Accepted %s" % bad
+	if CoopUI.address_label("172.15.0.1") != "other" or CoopUI.address_label("172.32.0.1") != "other":
+		return "Only 172.16 to 172.31 are private"
+	return ""
+
+
+func test_the_public_address_is_kept_only_while_hosting_and_current() -> String:
+	var ui := CoopUI.new()
+	var first: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id, false)
+	var empty_ok: bool = ui._public_ip == ""
+	var stale: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id - 1, true)
+	var blank: bool = ui._accept_public_ip("", ui._lookup_id, true)
+	var good: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id, true)
+	var kept: String = ui._public_ip
+	ui.free()
+	if first or stale or blank or not empty_ok:
+		return "An address was kept when not hosting, stale or blank"
+	return "" if good and kept == "93.184.216.34" else "The current answer while hosting was dropped"
+
+
+func test_the_address_list_is_capped_and_says_so() -> String:
+	var many: PackedStringArray = ["192.168.1.2", "10.0.0.2", "10.0.0.3", "10.0.0.4", "172.20.0.1"]
+	var text: String = CoopUI.host_text(24711, many)
+	if not "and 1 more" in text:
+		return "Hidden addresses not mentioned: %s" % text
+	if CoopUI.address_rank("172.20.0.1") != 2 or CoopUI.address_rank("100.100.0.1") != 1 or CoopUI.address_rank("10.0.0.2") != 0:
+		return "Ranking wrong"
+	return ""
+
+
+func test_the_bed_line_says_what_happens_once_friends_join() -> String:
+	var waiting: String = CoopUI.bed_text(false, true)
+	var together: String = CoopUI.bed_text(true, true)
+	if not "Once friends join" in waiting or not "now" in waiting:
+		return "Waiting-for-friends bed text: %s" % waiting
+	if "Once friends join" in together or not "everyone is in bed" in together:
+		return "Together bed text: %s" % together
+	return ""
+
+
+func test_the_solo_roster_names_the_rover() -> String:
+	var line: String = CoopUI.players_text(["player_1"], "player_1", {}, false, null, "rover_1")
+	return "" if line == "PLAYER 1  HOST  YOU  ROVER 1" else "Got %s" % line
 
 
 func test_the_title_menu_ends_a_guest_s_session() -> String:
