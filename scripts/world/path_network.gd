@@ -237,11 +237,11 @@ static func _passable(id: String) -> bool:
 
 
 ## The nodes on the shortest way along the paths from `from` to `to` (both included), or empty.
-static func route_nodes(from: String, to: String) -> Array[String]:
+static func route_nodes(from: String, to: String, through_farm: bool = false) -> Array[String]:
 	var aliases: Dictionary = _served_by()
 	from = String(aliases.get(from, from))
 	to = String(aliases.get(to, to))
-	var key: String = "%s>%s" % [from, to]
+	var key: String = "%s>%s%s" % [from, to, ">farm" if through_farm else ""]
 	if _routes.has(key):
 		return _routes[key]
 	var all: Array[Array] = lines()
@@ -265,7 +265,7 @@ static func route_nodes(from: String, to: String) -> Array[String]:
 				at = back[at]
 				out.push_front(at)
 			break
-		if best != from and not _passable(best):
+		if best != from and not (through_farm and best == FARM) and not _passable(best):
 			continue
 		for i: int in rows.size():
 			var a: String = String(rows[i].get("from", ""))
@@ -277,6 +277,12 @@ static func route_nodes(from: String, to: String) -> Array[String]:
 			if not dist.has(next) or cost < dist[next]:
 				dist[next] = cost
 				back[next] = best
+	if out.is_empty() and not through_farm and from != FARM and to != FARM:
+		# Every road starts at the farm, a building and so not a way through; two gates
+		# are still joined by it (the line crosses the plot between its two doors).
+		out = route_nodes(from, to, true)
+		_routes[key] = out
+		return out
 	out.make_read_only()
 	_routes[key] = out
 	return out
