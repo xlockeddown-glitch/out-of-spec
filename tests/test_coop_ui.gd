@@ -128,15 +128,29 @@ func test_the_public_address_is_shown_or_explained() -> String:
 	return ""
 
 
-func test_the_lookup_does_not_run_before_hosting() -> String:
+func test_the_lookup_answer_is_checked_strictly() -> String:
+	for bad: String in ["", "<html>", "::1", "10.0.0.2", "192.168.1.5", "127.0.0.1", "0.0.0.0", "1.2.3", "1.2.3.4.5", "a.b.c.d", "1.2.3.-4", "255.255.255.255", "203.0.113.9 x"]:
+		if CoopUI.parse_public_ip(bad) != "":
+			return "Accepted %s" % bad
+	if CoopUI.address_label("172.15.0.1") != "other" or CoopUI.address_label("172.32.0.1") != "other":
+		return "Only 172.16 to 172.31 are private"
+	return ""
+
+
+func test_the_lookup_runs_only_when_asked_and_keeps_nothing_unhosted() -> String:
 	var ui := CoopUI.new()
 	var calls: Array[int] = [0]
 	ui.public_ip_fetcher = func() -> String:
 		calls[0] += 1
 		return "203.0.113.9"
+	ui._addresses = PackedStringArray()
+	var before: int = calls[0]
+	ui._look_up_public_ip(ui._lookup_id)
 	var shown: String = ui._public_ip
 	ui.free()
-	return "" if calls[0] == 0 and shown == "" else "A lookup ran before the host chose to host"
+	if before != 0:
+		return "A lookup ran before the host chose to host"
+	return "" if shown == "" else "The address was kept while not hosting: %s" % shown
 
 
 func test_the_bed_line_says_what_happens_once_friends_join() -> String:

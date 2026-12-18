@@ -9,13 +9,14 @@ const STRIP_TOP: float = 8.0
 const PANEL_WIDTH: float = 820.0
 ## The title screen's button for joining a friend; the title menu uses these words too.
 const JOIN_BUTTON: String = "JOIN A FRIEND"
-## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
 ## [PLACEHOLDER] The one outside lookup: HTTPS, a plain GET carrying no game data.
 const PUBLIC_IP_URL: String = "https://api.ipify.org"
 const PUBLIC_IP_TIMEOUT_S: float = 4.0
+const MAX_ADDRESS_LINES: int = 4
 const SHARED_CREDITS_LINE: String = "Everyone here spends the same shared credits."
 ## [PLACEHOLDER] Said when the public address could not be looked up.
 const PUBLIC_HOW_TO: String = "search \"what is my IP\""
+## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
 const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, then start the game again and choose %s on the title screen."
 
 var _strip: Label
@@ -29,6 +30,8 @@ var _problem: String = ""
 ## The host's public address, looked up once after HOST THIS FARM and shown only in
 ## this panel: never logged, saved or sent to a peer. "" until found or on failure.
 var _public_ip: String = ""
+## Bumped when hosting stops, so a lookup still running then is ignored.
+var _lookup_id: int = 0
 ## Returns the public address as text ("" on any failure). Tests swap it for a stub.
 var public_ip_fetcher: Callable = Callable()
 ## What the bed button last said, shown as its own line.
@@ -113,7 +116,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	_problem = ""
 	_bed_note = ""
-	_public_ip = ""
 	_addresses = local_addresses()
 	_refresh()
 	_panel.show()
@@ -124,7 +126,7 @@ func _refresh() -> void:
 	var who: String = players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
 	if FarmCommands.guest:
 		_action.text = "LEAVE THIS FARM"
-		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who
+		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who + "\n" + SHARED_CREDITS_LINE
 	elif CoopSession.is_hosting():
 		_action.text = "STOP HOSTING"
 		_about.text = host_text(CoopSession.port(), _addresses, _public_ip) + "\n" + who + "\n" + SHARED_CREDITS_LINE
@@ -163,18 +165,21 @@ func _on_action() -> void:
 		return
 	if CoopSession.is_hosting():
 		CoopSession.leave()
+		_public_ip = ""
+		_lookup_id += 1
 	else:
 		_problem = CoopSession.host()
 		if _problem == "" and CoopSession.is_hosting():
-			_look_up_public_ip()
+			_lookup_id += 1
+			_look_up_public_ip(_lookup_id)
 	_refresh()
 
 
 ## One plain HTTPS GET, only now that the host chose to host; the answer is shown in this panel only.
-func _look_up_public_ip() -> void:
+func _look_up_public_ip(lookup_id: int) -> void:
 	var fetch: Callable = public_ip_fetcher if public_ip_fetcher.is_valid() else _fetch_public_ip
 	var found: String = parse_public_ip(str(await fetch.call()))
-	if found != "" and is_inside_tree() and CoopSession.is_hosting():
+	if found != "" and is_inside_tree() and CoopSession.is_hosting() and lookup_id == _lookup_id:
 		_public_ip = found
 		_refresh()
 
@@ -182,6 +187,9 @@ func _look_up_public_ip() -> void:
 func _fetch_public_ip() -> String:
 	var request := HTTPRequest.new()
 	request.timeout = PUBLIC_IP_TIMEOUT_S
+	request.max_redirects = 0
+	request.body_size_limit = 64
+	request.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(request)
 	if request.request(PUBLIC_IP_URL) != OK:
 		request.queue_free()
@@ -247,13 +255,13 @@ static func host_text(port: int, addresses: PackedStringArray, public_ip: String
 		lines.append("Hosting on UDP port %d. Friends on your network join one of these, best first:" % port)
 		var ordered: Array[String] = []
 		ordered.assign(addresses)
-		ordered.sort_custom(func(a: String, b: String) -> bool: return address_rank(a) < address_rank(b))
-		for address: String in ordered:
+		ordered.sort_custom(func(a: String, b: String) -> bool: return address_rank(a) < address_rank(b) or (address_rank(a) == address_rank(b) and a < b))
+		for address: String in ordered.slice(0, MAX_ADDRESS_LINES):
 			lines.append("    %s  (%s)" % [address, address_label(address)])
 	if public_ip != "":
 		lines.append("Internet friends join %s, with port %d forwarded on your router." % [public_ip, port])
 	else:
-		lines.append("Internet friends join your public address (%s), with port %d forwarded." % [PUBLIC_HOW_TO, port])
+		lines.append("Internet friends: your public address (%s), port %d forwarded." % [PUBLIC_HOW_TO, port])
 	return "\n".join(lines)
 
 
@@ -267,8 +275,8 @@ static func address_label(address: String) -> String:
 	var b: int = int(parts[1])
 	if a == 100 and b >= 64 and b <= 127:
 		return "VPN, only for friends on the same VPN"
-	if a == 172 or (a == 192 and b == 168 and (int(parts[2]) == 56 or int(parts[2]) == 99)):
-		return "virtual adapter, friends cannot use this"
+	if (a == 172 and b >= 16 and b <= 31) or (a == 192 and b == 168 and (int(parts[2]) == 56 or int(parts[2]) == 99)):
+		return "probably a virtual adapter (VM, WSL, Docker)"
 	if a == 10 or (a == 192 and b == 168):
 		return "local network"
 	return "other"
@@ -294,7 +302,13 @@ static func bed_text(together: bool, hosting: bool) -> String:
 ## The address in a lookup answer, or "" if the text is anything else.
 static func parse_public_ip(body: String) -> String:
 	var text: String = body.strip_edges()
-	return text if text.length() <= 15 and text.is_valid_ip_address() and not ":" in text else ""
+	var parts: PackedStringArray = text.split(".")
+	if parts.size() != 4 or not text.is_valid_ip_address():
+		return ""
+	for part: String in parts:
+		if not part.is_valid_int() or part.length() > 3:
+			return ""
+	return text if address_label(text) == "other" and int(parts[0]) != 0 and int(parts[0]) < 224 and int(parts[0]) != 127 else ""
 
 
 ## This PC's addresses on its own networks.
