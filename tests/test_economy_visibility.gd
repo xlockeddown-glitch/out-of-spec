@@ -162,3 +162,24 @@ func test_bench_job_quest_shows_its_pay() -> String:
 		if str(row.get("id", "")) == "certified_in_three_fonts":
 			return "" if "no pay (bench job: 200 CR)" in QuestLog.title_text(row) else "Got: " + QuestLog.title_text(row)
 	return "The quest was not listed."
+
+
+func test_guest_sale_timeout_is_not_a_refusal() -> String:
+	var was_guest: bool = FarmCommands.guest
+	var was_remote: Callable = FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return null
+	var paid: Variant = await FarmCommands.request(&"sell_harvest_to_lin")
+	var stalled: String = FarmCommands.nothing_sold_text("", "player_1")
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return 0
+	var refused: Variant = await FarmCommands.request(&"sell_harvest_to_lin")
+	var refused_text: String = FarmCommands.nothing_sold_text("", "player_1")
+	FarmCommands.guest = was_guest
+	FarmCommands.remote = was_remote
+	if paid != 0 or refused != 0:
+		return "Both must still read as 0: %s / %s" % [paid, refused]
+	if stalled != "No answer from the host; try again.":
+		return "A timeout must say so: " + stalled
+	if "No answer" in refused_text or not "No sale confirmed." in refused_text:
+		return "A host 0 must stay a plain no-sale line, and clear the timeout: " + refused_text
+	return ""
