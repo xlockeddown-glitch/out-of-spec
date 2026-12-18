@@ -12817,12 +12817,13 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 		return "Mount a fish or display a dish for that piece."
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
+	var stored_rot: int = House.placement_rot(piece_id, rot)
 	var check: Dictionary = _house_check(player_id)
-	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
+	var why: String = House.problem(piece_id, grid, stored_rot, check, floor_idx)
 	if why != "":
 		return why
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": _player(player_id), "extra": {} }
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
@@ -12839,11 +12840,13 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 	if index < 0:
 		return "Nothing is placed there."
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
-	var why: String = House.problem(str(entry["piece"]), to_grid, rot, _house_check(player_id, index), to_cell.z)
+	var piece_id: String = str(entry["piece"])
+	var stored_rot: int = House.moved_rot(piece_id, rot, int(entry.get("rot", 0)))
+	var why: String = House.problem(piece_id, to_grid, stored_rot, _house_check(player_id, index), to_cell.z)
 	if why != "":
 		return why
 	entry["cell"] = to_grid
-	entry["rot"] = House.placement_rot(entry["piece"], rot)
+	entry["rot"] = stored_rot
 	entry["floor"] = to_cell.z
 	house_changed.emit()
 	return ""
@@ -12917,15 +12920,16 @@ func mount_trophy(fish_id: String, piece_id: String, cell: Vector3i, rot: int, p
 		return "You hold no such fish."
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
+	var stored_rot: int = House.placement_rot(piece_id, rot)
 	var check: Dictionary = _house_check(who)
-	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
+	var why: String = House.problem(piece_id, grid, stored_rot, check, floor_idx)
 	if why != "":
 		return why
 	var taken: Dictionary = Fishing.take_fish(self, who, fish_id)
 	if taken.is_empty():
 		return "You hold no such fish."
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": who,
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": who,
 		"extra": { "fish_id": fish_id, "species": str(taken["species"]), "length_cm": float(taken["length_cm"]), "weight_kg": float(taken["weight_kg"]), "stars": int(taken["stars"]) } }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, who, int(check["level"]))
@@ -12944,12 +12948,13 @@ func display_dish_at(dish_id: String, piece_id: String, cell: Vector3i, rot: int
 		return "You hold no %s." % Cooking.dish_name(dish_id)
 	var grid: Vector2i = Vector2i(cell.x, cell.y)
 	var floor_idx: int = cell.z
+	var stored_rot: int = House.placement_rot(piece_id, rot)
 	var check: Dictionary = _house_check(who)
-	var why: String = House.problem(piece_id, grid, rot, check, floor_idx)
+	var why: String = House.problem(piece_id, grid, stored_rot, check, floor_idx)
 	if why != "":
 		return why
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": stored_rot, "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, who, int(check["level"]))
 	display_dish(dish_id, who)

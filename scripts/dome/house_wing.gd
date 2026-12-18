@@ -212,13 +212,20 @@ func placing() -> bool:
 
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera and camera.global_basis != _label_basis:
-		_label_basis = camera.global_basis
-		for label: Label3D in _piece_labels:
-			label.global_basis = _label_basis
+	if camera:
+		var facing: Basis = _basis_facing_camera(camera.global_basis)
+		if facing != _label_basis:
+			_label_basis = facing
+			for label: Label3D in _piece_labels:
+				label.global_basis = _label_basis
 	if _mode == "":
 		return
 	_update_ghost(get_viewport().get_mouse_position())
+
+
+## Label3D draws on its local -Z face. Flip X and Z so that face points at the camera.
+func _basis_facing_camera(camera_basis: Basis) -> Basis:
+	return Basis(-camera_basis.x, camera_basis.y, -camera_basis.z)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -229,7 +236,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cancel_placement()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		get_viewport().set_input_as_handled()
-		_rot = (_rot + 1) % 4
+		_rot = House.placement_rot(_piece, (_rot + 1) % 4)
 		_update_ghost(get_viewport().get_mouse_position())
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:

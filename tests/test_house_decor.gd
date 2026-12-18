@@ -485,19 +485,50 @@ func test_rotated_wall_piece_stays_on_the_wall() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
 	for rot: int in 4:
-		_expect(problems, House.footprint("decor_shop_curtain", rot), Vector2i(2, 1))
+		var size: Vector2i = Vector2i(1, 2) if rot % 2 == 1 else Vector2i(2, 1)
+		_expect(problems, House.footprint("decor_shop_curtain", rot), size)
 	_expect(problems, House.footprint("decor_shop_wardrobe", 1), Vector2i(1, 2))
 	_level(gs, "decorating", 20)
 	gs.credits = 500
 	_expect(problems, gs.buy_decor("decor_shop_curtain", ME), "")
 	_expect(problems, gs.place_decor("decor_shop_curtain", Vector3i(0, 0, 0), 1, ME), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 0)
 	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
 	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(0, 1, 0), 0, ME), "")
 	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
 	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(1, 0, 0), 0, ME), "Something is already there.")
+	_expect(problems, gs.move_decor(Vector3i(0, 0, 0), Vector3i(2, 0, 0), 3, ME), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 0)
+	_expect(problems, gs.house_state["pieces"][0]["cell"], Vector2i(2, 0))
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(2, 1, 0), 0, ME), "")
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(3, 0, 0), 0, ME), "Something is already there.")
 	var old: Dictionary = gs.house_state.duplicate(true)
 	old["pieces"][0]["rot"] = 3
-	_expect(problems, House.clean(old)["pieces"][0]["rot"], 0)
+	_expect(problems, House.clean(old)["pieces"][0]["rot"], 3)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_old_wall_rotation_saves_keep_their_cells() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var saved: Dictionary = gs.farm_to_dict()
+	var curtain: Dictionary = _entry("decor_shop_curtain", Vector2i(5, 0), 1)
+	saved["house_state"] = {"tier": 0, "pieces": [curtain], "xp": {}}
+	_expect(problems, gs.farm_from_dict(saved), "")
+	var loaded: Dictionary = gs.house_state["pieces"][0]
+	_expect(problems, loaded["cell"], curtain["cell"])
+	_expect(problems, loaded["rot"], curtain["rot"])
+	_expect(problems, House.footprint(str(loaded["piece"]), int(loaded["rot"])), Vector2i(1, 2))
+	var beside: Dictionary = _entry("decor_shop_curtain", Vector2i.ZERO, 1)
+	var chair: Dictionary = _entry("decor_shop_chair", Vector2i(1, 0))
+	saved["house_state"] = {"tier": 0, "pieces": [beside, chair], "xp": {}}
+	_expect(problems, gs.farm_from_dict(saved), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 1)
+	_expect(problems, gs.house_state["pieces"][0]["cell"], Vector2i.ZERO)
+	_expect(problems, gs.house_state["pieces"][1]["cell"], Vector2i(1, 0))
 	_done(gs)
 	return "\n".join(problems)
 

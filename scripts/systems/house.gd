@@ -71,20 +71,27 @@ static func slots_used(state: Dictionary) -> int:
 	return used
 
 
-## Store wall mounts flush against the back wall, including legacy odd turns.
+## Rot stored for a newly placed piece. A wall mount stores 0 so it stays on the wall.
 static func placement_rot(piece_id: String, rot: int) -> int:
 	return 0 if piece(piece_id).get("surface") == "wall" else rot
 
 
+## Rot stored when a placed piece is moved or turned.
+## An unchanged wall rot is kept, so an old save keeps its cells.
+## A new turn uses placement_rot, so a wall mount cannot swing into the room.
+static func moved_rot(piece_id: String, rot: int, current: int) -> int:
+	if piece(piece_id).get("surface") == "wall" and rot == current:
+		return current
+	return placement_rot(piece_id, rot)
+
+
 ## The grid footprint (width, height) of a piece turned `rot` quarter-turns.
-## A wall piece keeps its data size and cannot swing into the room.
+## Odd turns swap width and height, including wall mounts, so old saves keep their cells.
 static func footprint(piece_id: String, rot: int) -> Vector2i:
 	var row: Dictionary = piece(piece_id)
 	var size: Array = row.get("size", [1, 1])
 	var w: int = int(size[0]) if size.size() > 0 else 1
 	var h: int = int(size[1]) if size.size() > 1 else 1
-	if str(row.get("surface", "floor")) == "wall":
-		return Vector2i(w, h)
 	return Vector2i(h, w) if rot % 2 == 1 else Vector2i(w, h)
 
 
@@ -257,7 +264,6 @@ static func clean(raw: Variant) -> Dictionary:
 			if piece(piece_id).is_empty():
 				push_warning("House: saved decor '%s' is unknown; skipped." % piece_id)
 				continue
-			e["rot"] = placement_rot(piece_id, int(e.get("rot", 0)))
 			e["floor"] = int(e.get("floor", 0))
 			if not e.get("cell") is Vector2i and e.get("cell") is Array and (e.get("cell") as Array).size() == 2:
 				e["cell"] = Vector2i(int((e["cell"] as Array)[0]), int((e["cell"] as Array)[1]))

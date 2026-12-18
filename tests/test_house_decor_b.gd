@@ -315,7 +315,10 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 		camera.global_basis = original.rotated(Vector3.RIGHT, angle)
 		await tree.process_frame
 		await tree.process_frame
-		if not decor_label.global_basis.z.is_equal_approx(camera.global_basis.z):
+		# Label3D draws on its -Z face. That normal must point toward the camera.
+		var visible_normal: Vector3 = -decor_label.global_basis.z
+		var toward_camera: Vector3 = camera.global_position - decor_label.global_position
+		if visible_normal.dot(toward_camera) <= 0.0:
 			problems.append("The chair label must face the house camera at %s." % angle)
 	for line: String in ["UPGRADES", "DECOR STOCK", "PLACED", "FISH TROPHIES", "DISHES TO DISPLAY", "Reed Porridge", "Tilapia"]:
 		if not _has_label(panel._rows, line):
