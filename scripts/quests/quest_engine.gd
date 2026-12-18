@@ -479,6 +479,9 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	if is_new:
 		# `offer_line`: what the giver says with the offer, a path or the words.
 		var said: String = phone_line(str(quest.get("offer_line", "")))
+		if quest.get("id") in ["thirsty_probe", "masa_as_found"]:
+			var quote: String = farm.lin_crop_quote("dust_turnip", owner)
+			said = said.trim_suffix(MASA_TAIL) + " " + quote + (MASA_TAIL if said.ends_with(MASA_TAIL) else "")
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.
 			_post_phone(farm, daily_ask_line(giver_name(quest), said, next), posted, owner)
@@ -1209,7 +1212,7 @@ static func gates_hold(farm: Node, gates: Dictionary, present: Array[String], ow
 				if not gate is Dictionary or _best_level(farm, str(gate.get("id", "")), present) < int(gate.get("level", 1)):
 					return false
 			"total_level":
-				# The gate's level was set for the seven skills of before slice 319: scaled to the skill count, so 31 skills at level 1 open nothing early.
+				# Scale earned levels from the original seven skills, just like milestone titles.
 				if _best_level(farm, "total", present) < Cosmetics.title_level(int(gate), farm.skill_ids().size()):
 					return false
 			"quest_points":
@@ -1285,12 +1288,9 @@ static func best_quest_points(farm: Node, present: Array[String]) -> int:
 	return best
 
 
-## A player's levels added up (section 4.3).
+## A player's earned levels above 1 (section 4.3).
 static func total_level(farm: Node, player_id: String) -> int:
-	var total: int = 0
-	for skill: String in farm.skill_ids():
-		total += farm.skill_level(skill, player_id)
-	return total
+	return Cosmetics.total_level(farm, player_id)
 
 
 ## The lab's level, or the best of those present in a skill or in total.

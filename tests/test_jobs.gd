@@ -216,7 +216,7 @@ func test_score_cap_is_what_the_result_reports() -> String:
 	var result: Dictionary = gs.complete_job(job_id)
 	var text: String = gs.job_result_text(result)
 	_done(gs)
-	if int(result["points"]) != 1 or text.find("credibility +1") < 0:
+	if int(result["points"]) != 1 or text.find("Trust +1: job done") < 0:
 		return "At 99 points a clean job must report +1, got '%s'." % text
 	return ""
 
@@ -269,12 +269,11 @@ func test_abandoned_job_is_cancelled_after_grace() -> String:
 	gs._expire_jobs(due + grace + 1)
 	var gone: bool = gs.active_job(job_id).is_empty()
 	var credibility: int = gs.credibility
-	var points: int = _cfg(gs, "abandoned_job_points")
 	_done(gs)
 	if not kept or not gone:
 		return "A job must stay through its grace days and be cancelled after."
-	if credibility != 30 + points:
-		return "A cancelled job must cost %d credibility, now %d." % [points, credibility]
+	if credibility != 30:
+		return "Expiry alone must not cost trust."
 	return ""
 
 

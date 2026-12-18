@@ -180,8 +180,8 @@ func _check_morning(gs: GameStateScript) -> String:
 	gs.set_rover_uplink("rover_1", false)
 	GameClock.elapsed_days = float(day)
 	gs._on_day_started(day + 1)
-	if gs.credibility >= start or not "\n".join(gs.phone_log).contains("out of lock too long"):
-		return "Out of lock it must lapse and be charged the same morning."
+	if gs.credibility != start or not "\n".join(gs.phone_log).contains("out of lock too long"):
+		return "Out of lock it must lapse the same morning without a trust charge."
 	return ""
 
 

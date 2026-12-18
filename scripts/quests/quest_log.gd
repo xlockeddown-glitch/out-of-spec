@@ -66,6 +66,11 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 					row["reward"] = reward_text(rewards_raw) if rewards_raw is Dictionary else ""
 					done.append(row)
 				continue
+			var rewards: Variant = quest.get("rewards")
+			var pay: int = int(rewards.get("credits", 0)) if rewards is Dictionary else 0
+			row["pay"] = "%s CR" % SP811.integer(pay) if pay > 0 else "no pay"
+			if quest.get("job") is Dictionary and quest.job.has("pay"):
+				row["pay"] += " (bench job: %s CR)" % SP811.integer(int(quest.job.pay))
 			var step: Dictionary = open_step(quest, entry)
 			if step.is_empty():
 				continue
@@ -181,10 +186,11 @@ static func of(farm: Node, player_id: String) -> Dictionary:
 		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()] })
 
 
-## A row's first line: "LIN: The Thirsty Probe  (story)". A daily ask says "today".
+## Open rows quote the base reward before any minigame bonus. A daily ask says "today".
 static func title_text(row: Dictionary) -> String:
 	var kind: String = str(row.get("kind", ""))
-	return "%s: %s  (%s)" % [row.get("giver", ""), row.get("title", ""), "today" if kind == QuestEngine.KIND_DAILY else kind]
+	var title := "%s: %s  (%s)" % [row.get("giver", ""), row.get("title", ""), "today" if kind == QuestEngine.KIND_DAILY else kind]
+	return title + ("  -  " + str(row["pay"]) if row.has("pay") else "")
 
 
 ## An open row's second line: its step, and "2 of 3" when it counts.
@@ -234,7 +240,7 @@ static func reward_text(rewards: Dictionary) -> String:
 
 
 ## [PLACEHOLDER] The earn-the-tractor card on the quests view.
-const JOB_TITLE: String = "Earn the tractor"
+const JOB_TITLE: String = "Earn the tractor  -  no pay"
 const JOB_GUEST_LINE: String = "This is the host's job."
 const JOB_GUEST_STEPS: Dictionary = {
 	GameState.TRACTOR_JOB_WALK: "The host is walking.",

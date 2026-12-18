@@ -222,14 +222,8 @@ func _check_audit(gs: GameStateScript) -> String:
 			return "Audited before release."
 	if gs.audit_log.back().get("suspect_units", 0) != 0:
 		return "A suspect sensor of an unreleased robot isn't fined."
-	gs.credibility = 80
-	var before: int = gs.credibility
-	gs._charge_overdue_credibility(10)
-	var charged: int = before - gs.credibility
 	gs.robots["TR-1"]["state"] = "released"
-	before = gs.credibility
-	gs._charge_overdue_credibility(10)
-	return "" if before - gs.credibility > charged else "Only a released robot's overdue sensors cost credibility."
+	return "" if SENSORS[0] in gs.unit_ids() else "Released sensors must enter service."
 
 
 func test_drift_and_stable_seed() -> String:

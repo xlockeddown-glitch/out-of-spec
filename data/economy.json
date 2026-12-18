@@ -6,7 +6,6 @@
     "clean_audit_points": 10,
     "warning_audit_points": -5,
     "failed_audit_points": -10,
-    "overdue_points_per_instrument_day": -1,
     "overdue_standard_used_points": -5,
     "bands": [
       { "name": "Provisional", "min_points": 0 },
@@ -19,7 +18,7 @@
       "on_time_calibrations": 5,
       "discount_pct": 50
     },
-    "_note": "Ryan, 2026-11-22: audits and overdue instruments feed credibility; the phone shows a named band with the next one hinted; the first contract offers a lower-uncertainty standard at a discount for a run of on-time calibrations. Every number and band name here is [PLACEHOLDER]. Points stay between 0 and max_points. The discount applies to credits, not ore."
+    "_note": "Ryan, 2026-11-22: audits, completed jobs and using overdue standards affect credibility; the phone shows a named band with the next one hinted; the first contract offers a lower-uncertainty standard at a discount for a run of on-time calibrations. Every number and band name here is [PLACEHOLDER]. Points stay between 0 and max_points. The discount applies to credits, not ore."
   },
   "crops": {
     "seed_cost_pct": 25,
@@ -33,7 +32,6 @@
     "clean_job_points": 2,
     "late_job_points": -3,
     "untraceable_job_points": -5,
-    "abandoned_job_points": -5,
     "disciplines": {
       "angle": ["rotary_table"],
       "humidity": ["humidity_generator"],
@@ -53,7 +51,7 @@
       { "id": "survey_theodolite", "customer": "Survey team", "item": "a theodolite (tight tolerance)", "discipline": "angle", "min_band": "Accredited", "min_tier": 0, "pay": 350, "due_in_days": 3, "bench_minutes": 90, "area": "large" },
       { "id": "medbay_incubator", "customer": "Medical bay", "item": "an incubator thermometer (tight tolerance)", "discipline": "temperature", "min_band": "Accredited", "min_tier": 1, "pay": 320, "due_in_days": 2, "bench_minutes": 60, "area": "medium" }
     ],
-    "_note": "Paid calibration jobs (Ryan, 2026-11-22): customers post jobs to the phone board each morning once the lab is Trusted; Accredited adds tighter-tolerance, better-paying jobs. A job needs an owned standard of its discipline at min_tier or better, not at OIRM and traceable (in date) when the job is accepted, and a lab area of its discipline with room (see lab). A job with \"area\" needs an area at least that size. Late (after due_day) or untraceable (standard overdue) work pays less and costs credibility; a clean, on-time job earns a small bonus. A job not done by due_day + late_grace_days is cancelled and costs abandoned_job_points. Every customer, number and discipline mapping here is [PLACEHOLDER]."
+    "_note": "Paid calibration jobs (Ryan, 2026-11-22): customers post jobs to the phone board each morning once the lab is Trusted; Accredited adds tighter-tolerance, better-paying jobs. A job needs an owned standard of its discipline at min_tier or better, not at OIRM and traceable (in date) when the job is accepted, and a lab area of its discipline with room (see lab). A job with \"area\" needs an area at least that size. Late (after due_day) or untraceable (standard overdue) work pays less and costs credibility; a clean, on-time job earns a small bonus. A job not done by due_day + late_grace_days is cancelled without a trust penalty. Every customer, number and discipline mapping here is [PLACEHOLDER]."
   },
   "lab": {
     "sizes": [

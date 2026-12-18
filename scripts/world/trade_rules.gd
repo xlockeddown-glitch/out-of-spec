@@ -216,12 +216,23 @@ static func _log(farm: Node, player_id: String, line_id: String, day: int) -> vo
 	farm.trade_log[player_id] = mine
 
 
+## A one-unit sale rounds down separately from a batch.
+static func sell_quote(farm: Node, line_id: String, player_id: String) -> String:
+	var line: Dictionary = DataManager.get_record(&"trade_rates", line_id, "lines")
+	if line.get("kind") != "sell":
+		return ""
+	var rate := sell_pay(value_of(line.good), 1, farm.skill_level("trading", player_id))
+	return "Trader pays %d CR for one." % rate
+
+
 static func execute(farm: Node, line_id: String, kind: String, units: int, player_id: String, day: int = -1) -> String:
 	if day < 0:
 		day = GameClock.get_day_index()
 	var line: Dictionary = DataManager.get_record(&"trade_rates", line_id, "lines")
 	var refusal: String = problem(farm, line, kind, units, player_id, day)
 	if refusal != "":
+		if kind == "sell":
+			return (refusal + " " + sell_quote(farm, line_id, player_id)).strip_edges()
 		return refusal
 	var level: int = farm.skill_level("trading", player_id)
 	var good: String = line.good
@@ -234,7 +245,9 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 			touched.append(good)
 		"sell":
 			_add(farm, good, -units)
-			farm.add_credits(sell_pay(value, units, level))
+			var paid := sell_pay(value, units, level)
+			farm.add_credits(paid)
+			farm.post_phone("Sold %d %s for %d CR. %s" % [units, good_name(good), paid, sell_quote(farm, line_id, player_id)])
 			touched.append(good)
 		"barter":
 			var target: String = line.get("get")

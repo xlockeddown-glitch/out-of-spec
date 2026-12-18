@@ -498,7 +498,7 @@ func test_l_on_the_farm_says_the_headlights_are_automatic() -> String:
 	farm.get(&"_hints_said").clear()
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_L))
-	if problem == "" and (_said(farm, line) != 1 or _said(farm, "LIN: Nothing in your bin. Bring me crops, and keep that spider away from my stall.") != 1):
+	if problem == "" and (_said(farm, line) != 1 or _said(farm, "LIN: " + GameState.lin_bin_quote(GameState.local_player_id)) != 1):
 		problem = "L in Bram's bay must still sell to Lin."
 	(farm.get(&"_bram_bay") as ParkingPad).rover_inside = false
 	# Riding as a passenger: the riding refusal, not the headlights line.
