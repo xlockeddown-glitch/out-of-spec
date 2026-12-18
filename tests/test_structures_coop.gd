@@ -106,6 +106,45 @@ func test_a_guest_move_refuses_a_far_source_even_with_a_near_destination() -> St
 	return result
 
 
+## Slice 343: a guest whose rover is away (lent out to the tunnels) can't place or move anything.
+func test_an_away_guest_cannot_place_or_move_structures() -> String:
+	var commands: Node = CommandsScript.new()
+	commands.state = _make()
+	var gs: Node = commands.state
+	gs.local_player_id = "player_1"
+	var guest: String = "player_2"
+	var cell: Vector2i = _open(gs)
+	_park(gs, guest, cell + Vector2i(3, 0))  # beside the cell: a rover on it is in the way
+	var at := Vector3i(cell.x, 0, cell.y)
+	var problems: PackedStringArray = []
+	if not commands.is_within_reach(&"place_structure", [at, "fence", 0], guest):
+		problems.append("A guest at their parked rover must reach the cell.")
+	gs.stone = 10
+	var first: String = str(commands.execute(guest, &"place_structure", [at, "fence", 0]))
+	if first != "":
+		problems.append("A guest at their parked rover must place, got '%s'." % first)
+	gs.rover_zone = MineDepth.ZONE
+	gs.rover_lent = true
+	gs.rover_lent_from = gs.rover_for(guest)
+	if not gs.rover_is_away(gs.rover_for(guest)):
+		problems.append("The test's rover must be away.")
+	if commands.is_within_reach(&"place_structure", [at, "fence", 0], guest) or commands.is_within_reach(&"move_structure", [at, at + Vector3i(0, 0, 3), 0], guest):
+		problems.append("An away guest must not place or move.")
+	var before: int = gs.structures.size()
+	var answer: String = str(commands.execute(guest, &"place_structure", [at + Vector3i(6, 0, 0), "fence", 0]))
+	if answer != CommandsScript.FAR_REFUSAL or gs.structures.size() != before:
+		problems.append("An away guest's place must be refused, got '%s'." % answer)
+	if not commands.is_within_reach(&"till", [at], guest):
+		problems.append("Only building is refused for an away guest; other cell actions are judged as before.")
+	gs.rover_lent = false
+	gs.rover_zone = ""
+	if not commands.is_within_reach(&"place_structure", [at, "fence", 0], guest):
+		problems.append("A guest with the rover home again must build: away=%s lent=%s zone=%s." % [gs.rover_is_away(gs.rover_for(guest)), gs.rover_lent, gs.rover_zone])
+	gs.free()
+	commands.free()
+	return "\n".join(problems)
+
+
 func test_structure_reach_refuses_malformed_arguments_and_missing_sources() -> String:
 	for case: Array in [
 		[&"move_structure", [Vector3i.ZERO, Vector3i.ZERO]],
