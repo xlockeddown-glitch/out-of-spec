@@ -150,7 +150,7 @@ func test_guest_sell_shows_refusal_not_a_quote() -> String:
 		return "An unreachable host must refuse locally with 0, got %s / '%s'" % [paid, why]
 	if not why in local_text or "empty" in local_text:
 		return "A local refusal must be shown as is: " + local_text
-	if "empty" in host_text or not "Nothing sold." in host_text or not " CR for a Dust Turnip (in spec)" in host_text:
+	if "empty" in host_text or "bay" in host_text or "bin" in host_text or not "Nothing sold." in host_text or not " CR for a Dust Turnip (in spec)" in host_text:
 		return "A host 0 needs a neutral line without an empty claim: " + host_text
 	return ""
 
