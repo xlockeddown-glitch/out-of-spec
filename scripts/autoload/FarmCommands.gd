@@ -367,7 +367,9 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 		&"buy_pump":
 			return "On foot. The pump costs %d CR, bought with the rover at the aquifer crate. %s" % [AquiferDepth.PUMP_COST_CREDITS, need]
 		&"buy_standard":
-			var price: String = _farm().standard_price_text(str(arguments[0]), player_id) if not arguments.is_empty() else ""
+			# Only what Bram's panel offers has a price to quote; anything else would read "0 CR".
+			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
+			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 

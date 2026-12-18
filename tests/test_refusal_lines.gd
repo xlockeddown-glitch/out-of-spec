@@ -137,23 +137,59 @@ func test_buy_pump_on_foot_quotes_the_price() -> String:
 	var said: String = str(commands.execute("player_2", &"buy_pump", []))
 	CoopWalkers.out = saved
 	_free(commands)
-	var price: String = str(AquiferDepth.PUMP_COST_CREDITS)
-	if said == CoopWalkers.REFUSAL or not said.contains(price) or not said.contains("rover"):
-		return "The pump refusal must say the rover is needed and quote %s, got '%s'." % [price, said]
+	if AquiferDepth.PUMP_COST_CREDITS != 150:
+		return "The pump costs 150 CR, got %d." % AquiferDepth.PUMP_COST_CREDITS
+	if said == CoopWalkers.REFUSAL or not said.contains("150 CR") or not said.contains("rover"):
+		return "The pump refusal must say the rover is needed and quote 150 CR, got '%s'." % said
 	return ""
 
 
-func test_buy_standard_on_foot_quotes_the_price() -> String:
+## The standard's price straight from the data file, not through DriftingSensor or GameState.
+func _data_price(id: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/sensor_drift_config.json"))
+	if not parsed is Dictionary:
+		return {}
+	return (parsed as Dictionary).get("instruments", {}).get(id, {})
+
+
+func test_buy_standard_on_foot_quotes_the_price_bram_shows() -> String:
+	var made: Array = _farm_on_foot(GameState.TRACTOR_JOB_DONE)
+	var farm: Node = made[0]
+	GameState.tier1_unlocked = true
+	var catalog: Array[String] = GameState.bram_catalog()
+	if catalog.is_empty():
+		return _end(made, "Bram's catalog is empty with tier 1 open.")
+	var id: String = catalog[0]
+	GameState.owned_standards.erase(id)
+	farm.call(&"_refresh_bram")
+	var hud: FieldPhoneHUD = farm.get(&"_hud")
+	var at: int = Array(hud._standard_ids).find(id)
+	var shown: String = (hud._standards_box.get_child(at) as Button).text if at >= 0 else ""
+	var data: Dictionary = _data_price(id)
+	var credits: int = int(data.get("price_credits", 0))
+	var ore: int = int(data.get("price_ore", 0))
+	var said: String = str(FarmCommands.execute("player_1", &"buy_standard", [id]))
+	var quoted: String = said.get_slice("(", 1).get_slice(")", 0) if said.contains("(") else ""
+	var problem: String = ""
+	if credits <= 0 or ore <= 0:
+		problem = "'%s' has no price in the data file." % id
+	elif shown == "" or not shown.contains(" CR + "):
+		problem = "Bram's panel must show a price for '%s', got '%s'." % [id, shown]
+	elif quoted == "" or not shown.contains(quoted.to_upper()):
+		problem = "The refusal must quote the price Bram's panel shows ('%s'), got '%s'." % [shown, said]
+	elif not quoted.begins_with("%s CR + %d crystal ore" % [SP811.integer(credits), ore]):
+		problem = "The refusal must quote the data file's %d CR + %d ore, got '%s'." % [credits, ore, said]
+	elif not said.contains("rover"):
+		problem = "The standard's refusal must say the rover is needed, got '%s'." % said
+	return _end(made, problem)
+
+
+func test_buy_standard_on_foot_for_a_non_standard_quotes_no_price() -> String:
 	var commands: Node = _commands()
-	var id: String = commands.state.HYGROMETER_ID
-	var price: String = commands.state.standard_price_text(id, "player_2")
-	var saved: Dictionary = CoopWalkers.out.duplicate(true)
-	CoopWalkers.out["player_2"] = [0.0, 0.0, 0.0, 0.0, 0.0]
-	var said: String = str(commands.execute("player_2", &"buy_standard", [id]))
-	CoopWalkers.out = saved
+	var said: String = commands.on_foot_line(&"buy_standard", [commands.state.HYGROMETER_ID], "player_2")
 	_free(commands)
-	if price == "" or said == CoopWalkers.REFUSAL or not said.contains(price) or not said.contains("rover"):
-		return "The standard's refusal must say the rover is needed and quote '%s', got '%s'." % [price, said]
+	if said.contains(" CR") or not said.contains("rover"):
+		return "Something Bram does not sell must not get a price, got '%s'." % said
 	return ""
 
 
@@ -167,6 +203,46 @@ func test_buy_standard_on_foot_with_a_locked_tractor_names_the_errand() -> Strin
 	if errand == "" or not said.contains(errand) or said.contains("Get in the rover first"):
 		return "A host whose tractor is locked must hear the errand, got '%s'." % said
 	return ""
+
+
+## A guest's FarmCommands whose requests reach `host` as player_2, the way the link sends them.
+func _guest_of(host: Node) -> Node:
+	var guest: Node = CommandsScript.new()
+	guest.state = host.state
+	guest.guest = true
+	guest.remote = func(action: StringName, arguments: Array) -> Variant:
+		return host.execute("player_2", action, arguments)
+	return guest
+
+
+func test_a_guest_on_foot_hears_the_refusals_through_request() -> String:
+	var host: Node = _commands()
+	var guest: Node = _guest_of(host)
+	var gs: Node = host.state
+	gs.tractor_job = gs.TRACTOR_JOB_PICK_UP
+	var saved: Dictionary = CoopWalkers.out.duplicate(true)
+	CoopWalkers.out["player_1"] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	CoopWalkers.out["player_2"] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var pump: String = str(await guest.request(&"buy_pump", []))
+	var id: String = gs.bram_catalog()[0] if not gs.bram_catalog().is_empty() else ""
+	var standard: String = str(await guest.request(&"buy_standard", [id]))
+	var treads_guest: String = str(await guest.request(&"buy_wide_treads", []))
+	var treads_host: String = str(host.execute("player_1", &"buy_wide_treads", []))
+	var errand: String = gs.tractor_errand_line("player_1")
+	var price: String = gs.standard_price_text(id, "player_2")
+	CoopWalkers.out = saved
+	guest.free()
+	_free(host)
+	var bad: PackedStringArray = []
+	if not pump.contains("150 CR") or not pump.ends_with("Get in the rover first."):
+		bad.append("guest pump: '%s'" % pump)
+	if id == "" or price == "" or not standard.contains(price) or not standard.ends_with("Get in the rover first."):
+		bad.append("guest standard (%s): '%s'" % [price, standard])
+	if treads_guest != CoopWalkers.REFUSAL:
+		bad.append("guest, host's tractor locked, must get the plain on-foot line: '%s'" % treads_guest)
+	if errand == "" or treads_host != "On foot. " + errand:
+		bad.append("host, tractor locked, must hear the errand: '%s'" % treads_host)
+	return "" if bad.is_empty() else "; ".join(bad)
 
 
 # --- 4. Rejected arguments are named ------------------------------------------------------
