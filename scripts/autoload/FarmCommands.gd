@@ -38,6 +38,10 @@ const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harve
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
+## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
+## tunnels, lent out) has no farm to build on, so these are refused with AWAY_REFUSAL.
+const BUILD_AT_CELL: Array[StringName] = [&"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure"]
+const AWAY_REFUSAL: String = "Your rover is away from the farm. Bring it home to build." # [PLACEHOLDER]
 ## What a player reads when a request fails the argument checks. The technical reason
 ## (problem()'s text, with the action id) goes to the log only.
 const BAD_REQUEST_REFUSAL: String = "That request was rejected." # [PLACEHOLDER]
@@ -203,8 +207,12 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and (Shuttle.is_moon(_farm().place_of(player_id)) or Shuttle.is_long_haul(_farm().place_of(player_id))) and not action in ON_A_MOON:
 		reason = MOON_REFUSAL
 	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
-		reason = FAR_REFUSAL
-		CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
+		if _builds_while_away(action, player_id):
+			reason = AWAY_REFUSAL
+			CoopSession.note_refusal(player_id, "refused %s: the rover is away from the farm" % action)
+		else:
+			reason = FAR_REFUSAL
+			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
 	if reason != "":
 		return refusal(action, reason)
 	# Whoever does something is up, but for what can be done from bed.
@@ -353,7 +361,7 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 		# Slice 343: a guest whose rover is away (the tunnels, lent out) has no farm to build on;
 		# other cell actions are judged elsewhere, and a rover not yet placed has no reach to hold to.
 		if farm.rover_is_away(rover_id):
-			return not (moving or placing)
+			return not action in BUILD_AT_CELL  # slice 352: every build/edit, not only place/move
 		if not farm.rover_transforms.has(rover_id):
 			return true
 		var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
@@ -364,6 +372,14 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 		var target: Vector3i = arguments[1] if moving else arguments[0]
 		return _near_footprint(Vector2i(target.x, target.z), kind, arguments[2], stand)
 	return _near_cell(arguments[0], stand)
+
+
+## True when is_within_reach refused `action` because the player's rover is away, not far:
+## a build at a cell, judged by the rover (not on foot), with that rover away.
+func _builds_while_away(action: StringName, player_id: String) -> bool:
+	if not action in BUILD_AT_CELL or _walkers().is_out(player_id):
+		return false
+	return _farm().rover_is_away(_farm().rover_for(player_id))
 
 
 ## The footprint's near edge can be in reach while its origin is farther away.

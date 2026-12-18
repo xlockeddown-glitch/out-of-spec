@@ -241,8 +241,10 @@ static func take_arrival() -> bool:
 
 
 ## True when farm cell `at` lies under the ruin's footprint: nothing is dug or built there.
+## The footprint is in metres, so the cell's middle is taken in metres (slice 352: it was
+## compared as a cell index, which missed the ruin and refused cells far from it).
 static func on_footprint(at: Vector2i) -> bool:
-	return LandmarkDressing.footprint(FOOTPRINT_AT, FOOTPRINT_HALF).has_point(Vector2(at) + Vector2(0.5, 0.5))
+	return LandmarkDressing.footprint(FOOTPRINT_AT, FOOTPRINT_HALF).has_point((Vector2(at) + Vector2(0.5, 0.5)) * Terrain.CELL_M)
 
 
 ## A rover parked for the ruin: within PARK_REACH_M of PARK_AT and stopped.
