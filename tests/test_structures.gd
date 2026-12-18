@@ -198,7 +198,7 @@ func test_colony_ruin_refuses_preview_and_placement() -> String:
 	gs.stone = 20
 	var problems: PackedStringArray = []
 	for point: Vector2 in [ColonyRuin.ENTRANCE_AT, ColonyRuin.PARK_AT]:
-		var cell := Vector2i(point)
+		var cell := Terrain.cell_at(point)  # metres to a farm cell (slice 352)
 		if not ColonyRuin.on_footprint(cell):
 			problems.append("Expected %s to be on the Colony Ruin footprint." % cell)
 		var preview: String = gs.preview_structure(_at(cell), "fence", 0)

@@ -859,8 +859,9 @@ func test_a_pending_arrival_of_another_flow_is_not_the_ruins() -> String:
 
 func test_nothing_is_dug_or_built_on_the_ruin() -> String:
 	return _as_host(func(farm: Node) -> String:
-		var inside := Vector2i(int(ColonyRuin.ENTRANCE_AT.x), int(ColonyRuin.ENTRANCE_AT.y))
-		var park := Vector2i(int(ColonyRuin.PARK_AT.x), int(ColonyRuin.PARK_AT.y))
+		# The spots are in metres; a farm cell is Terrain.CELL_M across (slice 352).
+		var inside := Terrain.cell_at(ColonyRuin.ENTRANCE_AT)
+		var park := Terrain.cell_at(ColonyRuin.PARK_AT)
 		for cell: Vector2i in [inside, park]:
 			if not ColonyRuin.on_footprint(cell) or farm.dig_problem(cell) != ColonyRuin.DIG_REFUSAL:
 				return "Digging at %s must be refused." % cell
