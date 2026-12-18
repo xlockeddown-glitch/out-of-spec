@@ -100,7 +100,10 @@ func _ready() -> void:
 	GameState.silk_changed.connect(_on_silk_changed)
 	GameState.relay_changed.connect(_on_relay_changed)
 	GameState.quests_changed.connect(_on_quests_changed)
-	GameState.phone_message.connect(_hud.push_log)
+	# Replay first, then listen (see main_farm.gd).
+	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
+		_hud.push_log(line)
+	GameState.phone_message.connect(_log_phone_line)
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)
 	GameState.rover_place_changed.connect(_on_rover_place_changed)
@@ -112,8 +115,6 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_refresh_jobs_hud)
 	GameState.oirm_changed.connect(_refresh_jobs_hud)
 
-	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
-		_hud.push_log(line)
 	_hud.configure(_rover.satellite_relay.relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_last_band = _rover.get_drift_band()
 	_gossamer_up = GameState.gossamer_link_up()
@@ -893,6 +894,12 @@ func _on_relay_changed(_slotted: bool) -> void:
 	_gossamer_up = GameState.gossamer_link_up()
 	_refresh_relay_hud()
 	_rover.broadcast_state()
+
+
+## A live phone line: logged, and marked shown so the next scene does not replay it.
+func _log_phone_line(text: String) -> void:
+	_hud.push_log(text)
+	GameState.phone_mark_shown()
 
 
 func _on_quests_changed() -> void:

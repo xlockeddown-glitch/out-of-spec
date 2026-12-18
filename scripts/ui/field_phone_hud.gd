@@ -770,6 +770,8 @@ func _fit_once() -> void:
 	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
 	if _bram_scroll.visible:
 		_bram_scroll.custom_minimum_size.y = _bram_panel.get_combined_minimum_size().y
+	# Bram's stock needs the room, so the log starts at its floor beside his shop.
+	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT if _bram_scroll.visible else LOG_MIN_HEIGHT)
 	var avail: float = size.y - _bezel.offset_top + _bezel.offset_bottom
 	if avail <= 0.0:
 		return
@@ -782,14 +784,20 @@ func _fit_once() -> void:
 	over = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
-	var scroll: ScrollContainer = _bram_scroll if _bram_scroll.visible else _jobs_scroll
+	# Then the job list or Bram's shop (whichever is open), then the log: each gives up
+	# only what is still over, down to SCROLL_MIN_HEIGHT. All three scroll.
 	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
-	var scroll_now: float = scroll.custom_minimum_size.y
-	var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
-	if cut > 0.0:
+	for scroll: ScrollContainer in [_bram_scroll if _bram_scroll.visible else _jobs_scroll, _log_scroll]:
+		var scroll_now: float = scroll.custom_minimum_size.y
+		var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
+		if cut <= 0.0:
+			continue
 		scroll.custom_minimum_size.y = scroll_now - cut
 		if scroll == _jobs_scroll:
 			_jobs_cap = scroll.custom_minimum_size.y
+		over -= cut
+		if over <= 0.0:
+			return
 
 
 func hide_bram() -> void:
@@ -800,16 +808,19 @@ func hide_bram() -> void:
 	_queue_fit_to_viewport()
 
 
-## Newest first, with the full text available by scrolling the log.
+## Newest first, with the full text available by scrolling the log (mouse wheel or
+## touch drag; there is no pad binding for it yet). A reader who has scrolled down
+## keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
+	var kept: int = _log_scroll.scroll_vertical
 	_log_label.text = "\n".join(newest_first)
-	_log_scroll.scroll_vertical = 0
+	_log_scroll.scroll_vertical = kept
 
 
 const DUPLICATE_LOG_MSEC: int = 1500 # [PLACEHOLDER]
-## The same "press E" or LOS line again inside this window is dropped. [PLACEHOLDER]
+## The same "press E" line again inside this window is dropped. [PLACEHOLDER]
 const PROMPT_COOLDOWN_MSEC: int = 8000
 ## LOS must hold this long before the log says lost or restored. A flap logs nothing. [PLACEHOLDER]
 const LOS_HOLD_MSEC: int = 2000
@@ -841,8 +852,20 @@ func _commit_los() -> void:
 	push_log("SYS: LOS %s" % ("restored" if _los_want else "lost; uplink lag rising"))
 
 
-func _is_prompt(line: String) -> bool:
-	return line.begins_with("SYS: LOS") or line.to_lower().contains("press ")
+## A "press E" style line: the whole word "press", then a key (a capital, a digit or
+## a glyph, as Controls.prompt writes them). Not "compress", "pressure" or "the press
+## is down", and not LOS lines: their 2 s hold is their only limit, so the log always
+## ends on the link's true state.
+static func _is_prompt(line: String) -> bool:
+	var lower: String = line.to_lower()
+	var at: int = lower.find("press ")
+	while at >= 0:
+		var before: int = lower.unicode_at(at - 1) if at > 0 else 32
+		var key: int = line.unicode_at(at + 6) if at + 6 < line.length() else 32
+		if not (before >= 97 and before <= 122) and key != 32 and not (key >= 97 and key <= 122):
+			return true
+		at = lower.find("press ", at + 1)
+	return false
 
 
 func push_log(line: String) -> void:
@@ -851,9 +874,12 @@ func push_log(line: String) -> void:
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:
 		return
-	# A hub prompt or an LOS line repeats whenever the rover fidgets. Keep the last one for a few seconds.
+	# A hub prompt repeats whenever the rover fidgets. Keep the last one for a few seconds.
 	if _is_prompt(clean):
-		if now_msec - int(_prompt_at.get(clean, -100000)) < PROMPT_COOLDOWN_MSEC:
+		for old: String in _prompt_at.keys():
+			if now_msec - int(_prompt_at[old]) >= PROMPT_COOLDOWN_MSEC:
+				_prompt_at.erase(old)
+		if _prompt_at.has(clean):
 			return
 		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec

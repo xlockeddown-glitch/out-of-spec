@@ -481,7 +481,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		var said: String = phone_line(str(quest.get("offer_line", "")))
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.
-			_post_phone(farm, "%s: %sToday's ask: %s" % [giver_name(quest), "" if said == "" else said + " ", next], posted, owner)
+			_post_phone(farm, daily_ask_line(giver_name(quest), said, next), posted, owner)
 		else:
 			# The offer already says the step on a few early quests; say that objective once.
 			# Masa's sign-off is its own line, not glued to the step.
@@ -901,6 +901,18 @@ static func giver_name(quest: Dictionary) -> String:
 ## Givers whose phone name is not their id in capitals.
 const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T" }
 const MASA_TAIL: String = " - Desk 4, MASA"
+
+
+## The giver's own line, then what counts today. Masa's sign-off is its own last line.
+static func daily_ask_line(giver: String, said: String, step: String) -> String:
+	var body: String = said.strip_edges()
+	var signed: bool = body.ends_with(MASA_TAIL)
+	if signed:
+		body = body.trim_suffix(MASA_TAIL).strip_edges()
+	var line: String = "%s: %sToday's ask: %s" % [giver, "" if body == "" else body + " ", step]
+	if signed:
+		line += "\n" + MASA_TAIL.strip_edges()
+	return line
 
 
 ## Append the objective unless it is already in the offer, then sign off.

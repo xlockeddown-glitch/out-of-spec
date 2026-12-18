@@ -622,8 +622,12 @@ var credits: int = 0
 var phone_log: Array[String] = []
 ## Lines ever posted, so a guest knows which of the kept ones are new.
 var phone_count: int = 0
-## Phone messages posted before a scene has connected its listener.
-var _unheard_phone: Dictionary = {}
+## The contiguous serial (phone_count) drained by a phone HUD. Later lines can
+## remain unheard after a toast or a replay that filled the HUD. Per machine, not saved.
+var _phone_shown: int = 0
+## Live delivery can overtake a backlog of unheard notices.
+var _phone_shown_ahead: Dictionary = {}
+var _phone_delivery_serial: int = 0
 ## Last day the evening storm forecast / the storm-morning line was posted to the phone (-1 = never).
 ## Saved, so neither repeats after a scene change or a load.
 var _storm_forecast_day: int = -1
@@ -1071,6 +1075,9 @@ func new_farm() -> void:
 	fresh.free()
 	if problem != "":
 		push_error("GameState: the new farm did not load: " + problem)
+	else:
+		_phone_shown = 0
+		_phone_shown_ahead.clear()
 
 
 ## A new farm gets a new seed once; everything random follows from it.
@@ -1234,7 +1241,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_unheard_phone",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -1850,6 +1857,11 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	# Treat a loaded or joined farm's history as read. The quests view still
+	# shows the open steps. A guest's later updates go through
+	# put_farm alone, so lines a toast-only scene received stay unheard for the phone.
+	_phone_shown = phone_count
+	_phone_shown_ahead.clear()
 	_hold_deep_rover()
 	_nudge_surface_rovers()
 	_skid_last = []
@@ -1977,7 +1989,6 @@ func _nudge_surface_rovers() -> void:
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
-	_unheard_phone.clear()
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -5289,12 +5300,17 @@ func post_phone(text_in: String) -> void:
 	var text: String = PlayerText.clean(text_in)
 	phone_log.append(text)
 	phone_count += 1
-	if phone_message.get_connections().is_empty():
-		_unheard_phone[phone_count] = true
 	while phone_log.size() > PHONE_LOG_MAX:
-		_unheard_phone.erase(phone_count - phone_log.size() + 1)
 		phone_log.remove_at(0)
+	phone_deliver(text, phone_count)
+
+
+## Emit a retained line with its serial, including when FarmSync delivers a batch.
+func phone_deliver(text: String, serial: int) -> void:
+	var previous: int = _phone_delivery_serial
+	_phone_delivery_serial = serial
 	phone_message.emit(text)
+	_phone_delivery_serial = previous
 
 
 ## Quest offers, quest progress and job-board lines. A scene reload must not
@@ -5307,19 +5323,48 @@ static func is_quest_or_job_notice(line: String) -> bool:
 		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
 
 
-## Recent phone lines, oldest first. Undelivered notices (such as the first
-## quests on a new farm) are shown once when the first HUD opens.
+## A HUD acknowledges the particular retained line delivered to it.
+func phone_mark_shown(serial: int = 0) -> void:
+	if serial == 0:
+		serial = _phone_delivery_serial
+	if serial <= _phone_shown:
+		return
+	_phone_shown_ahead[serial] = true
+	# Lines evicted from the retained log cannot be replayed.
+	_phone_shown = maxi(_phone_shown, phone_count - phone_log.size())
+	while _phone_shown_ahead.has(_phone_shown + 1):
+		_phone_shown += 1
+		_phone_shown_ahead.erase(_phone_shown)
+	for old: int in _phone_shown_ahead.keys():
+		if old <= _phone_shown:
+			_phone_shown_ahead.erase(old)
+
+
+## Replay unheard lines in serial order, leaving any excess for the next HUD.
+## Fill spare room with recent ordinary lines, within a bounded lookback.
 func phone_replay_lines(count: int) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
+	if count <= 0:
+		return out
 	var dialogue: Dictionary = QuestEngine.dialogue_notices()
-	var index: int = phone_log.size() - 1
-	while index >= 0 and out.size() < count:
+	var first_serial: int = phone_count - phone_log.size() + 1
+	var first_unheard: int = phone_log.size()
+	for index: int in phone_log.size():
+		var serial: int = first_serial + index
+		if serial <= _phone_shown or _phone_shown_ahead.has(serial):
+			continue
+		first_unheard = mini(first_unheard, index)
+		out.append(phone_log[index])
+		phone_mark_shown(serial)
+		if out.size() >= count:
+			return out
+	var oldest_heard: int = maxi(phone_log.size() - count * 2, 0)
+	for index: int in range(first_unheard - 1, oldest_heard - 1, -1):
 		var line: String = phone_log[index]
-		var serial: int = phone_count - phone_log.size() + index + 1
-		if _unheard_phone.has(serial) or (not is_quest_or_job_notice(line) and not dialogue.has(line)):
+		if not is_quest_or_job_notice(line) and not dialogue.has(line):
 			out.insert(0, line)
-		index -= 1
-	_unheard_phone.clear()
+			if out.size() >= count:
+				break
 	return out
 
 

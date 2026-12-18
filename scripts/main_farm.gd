@@ -297,7 +297,11 @@ func _ready() -> void:
 	GameState.silk_changed.connect(_on_silk_changed)
 	GameState.relay_changed.connect(_on_relay_changed)
 	GameState.quests_changed.connect(_on_quests_changed)
-	GameState.phone_message.connect(_hud.push_log)
+	# Replay first, then listen: lines no phone has shown, and recent lines that are
+	# not quest or job notices, so a scene change does not paint those again.
+	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
+		_hud.push_log(line)
+	GameState.phone_message.connect(_log_phone_line)
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)
 	SaveGame.saved.connect(_hud.push_log.bind("Saved."))
@@ -344,10 +348,6 @@ func _ready() -> void:
 	GameState.oirm_changed.connect(_refresh_jobs_hud)
 	GameState.credibility_changed.connect(_refresh_jobs_hud.unbind(1))
 
-	# Replay recent lines that are not quest or job notices, so a scene change
-	# does not paint those again. Fresh SYS lines still land on top.
-	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
-		_hud.push_log(line)
 	# Once per game run, and not saved: a line that points to the controls guide.
 	Controls.tell_once(_hud)
 	var relay_name: String = _rover.satellite_relay.relay_name if _rover.satellite_relay else "NO RELAY"
@@ -954,6 +954,12 @@ func _on_relay_changed(_slotted: bool) -> void:
 	_gossamer_up = GameState.gossamer_link_up()
 	_refresh_relay_hud()
 	_rover.broadcast_state()  # lag readout picks up the relay multiplier
+
+
+## A live phone line: logged, and marked shown so the next scene does not replay it.
+func _log_phone_line(text: String) -> void:
+	_hud.push_log(text)
+	GameState.phone_mark_shown()
 
 
 func _on_quests_changed() -> void:
