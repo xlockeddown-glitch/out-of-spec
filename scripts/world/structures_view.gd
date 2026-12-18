@@ -39,8 +39,16 @@ func _ready() -> void:
 	refresh()
 
 
-func _process(_delta: float) -> void:
-	_cap_lights()
+## The lamps are sorted by distance when the set changes (refresh) and on this timer
+## for a moving camera or the night falling, not every frame.
+const CAP_EVERY_S: float = 0.5
+var _cap_left: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_cap_left -= delta
+	if _cap_left <= 0.0:
+		_cap_lights()
 
 
 ## Draws what changed. Gone structures are freed at once.
@@ -70,7 +78,10 @@ func refresh(terrain_changed: bool = false) -> void:
 		add_child(built)
 		_nodes[origin] = built
 		_shown[origin] = sig
+	# Cap now so new lamps never flash on, then again on the next frame: at _ready the
+	# camera may not be current yet. The 0.5 s timer is only for idle re-caps.
 	_cap_lights()
+	_cap_left = 0.0
 
 
 ## The green or red preview. `on` false removes it. Freed at once.
@@ -173,6 +184,7 @@ func _night() -> bool:
 
 
 func _cap_lights() -> void:
+	_cap_left = CAP_EVERY_S
 	var lamps: Array[OmniLight3D] = []
 	for origin: Vector2i in _nodes:
 		var lamp: OmniLight3D = _nodes[origin].get_node_or_null(^"Lamp") as OmniLight3D
@@ -188,6 +200,10 @@ func _cap_lights() -> void:
 		var camera: Camera3D = get_viewport().get_camera_3d()
 		if camera != null:
 			focus = camera.global_position
+		else:
+			_cap_left = 0.0  # no camera yet: try again next frame, not in 0.5 s
+	else:
+		_cap_left = 0.0
 	lamps.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
 		return a.global_position.distance_squared_to(focus) < b.global_position.distance_squared_to(focus))
 	for i: int in lamps.size():

@@ -391,6 +391,51 @@ func test_loading_three_veins_backfills_its_recipe_once() -> String:
 	return problem
 
 
+func test_player_scope_backfill_teaches_each_owner_from_the_whole_map() -> String:
+	var gs: GameStateScript = _state()
+	var third := "player_3"
+	gs.player_skill_xp[GUEST] = { "cooking": HIGH_XP }
+	gs.player_skill_xp[third] = { "cooking": HIGH_XP }
+	# No shipped player-scope quest pays a recipe, so a player-scope copy of Three Veins is used.
+	var quest: Dictionary = (DataManager.get_record(&"quests", "three_veins", "quests") as Dictionary).duplicate(true)
+	quest["scope"] = QuestEngine.SCOPE_PLAYER
+	# Only GUEST and the third player finished it; ME has not.
+	for who: String in [GUEST, third]:
+		var solo: Array[String] = [who]
+		var entry: Dictionary = QuestEngine._accepted(gs, quest, solo, who)
+		entry["steps_done"] = ["veins"]
+		entry["done"] = entry["accepted"]
+		gs.player_quest_state[who] = { "three_veins": entry }
+	gs.recipes_known.clear()
+	QuestEngine.backfill_recipe_rewards(gs, [quest])
+	var problem := ""
+	if problem == "":
+		if not Cooking.is_known(gs, GUEST, QUEST_RECIPE) or not Cooking.is_known(gs, third, QUEST_RECIPE):
+			problem = "Backfill must teach every owner who finished their own Three Veins."
+		elif Cooking.is_known(gs, ME, QUEST_RECIPE):
+			problem = "Backfill must not teach a player who never finished Three Veins."
+	gs.free()
+	return problem
+
+
+func test_validator_needs_recipe_rewards_to_name_a_real_recipe() -> String:
+	var quest: Dictionary = (DataManager.get_record(&"quests", "three_veins", "quests") as Dictionary).duplicate(true)
+	if QuestEngine.data_problem(quest) != "":
+		return "Three Veins should validate: %s" % QuestEngine.data_problem(quest)
+	var rewards: Dictionary = quest["rewards"]
+	rewards["recipe_no_such_dish"] = true
+	if QuestEngine.data_problem(quest) == "":
+		return "A recipe_<id> reward naming no recipe must be a data problem."
+	rewards.erase("recipe_no_such_dish")
+	rewards["recipe_" + QUEST_RECIPE] = "yes"
+	if QuestEngine.data_problem(quest) == "":
+		return "A recipe_<id> reward that is not true must be a data problem."
+	rewards["recipe_" + QUEST_RECIPE] = false
+	if QuestEngine.data_problem(quest) == "":
+		return "A recipe_<id> reward of false must be a data problem."
+	return ""
+
+
 func test_experiment_refusal_points_to_the_quest() -> String:
 	var gs: GameStateScript = _state()
 	gs.walk_collectibles = { "aquifer_moss": 1 }

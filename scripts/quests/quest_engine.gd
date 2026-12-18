@@ -526,9 +526,9 @@ static func complete_now(farm: Node, quest_id: String, present: Array[String]) -
 
 
 ## Restores recipes added to quests after a farm already completed them.
-static func backfill_recipe_rewards(farm: Node) -> void:
+static func backfill_recipe_rewards(farm: Node, from: Array[Dictionary] = []) -> void:
 	var known: Array[String] = farm._known_players()
-	for quest: Dictionary in quests():
+	for quest: Dictionary in (from if not from.is_empty() else quests()):
 		var id: String = str(quest["id"])
 		var rewards: Dictionary = quest.get("rewards", {})
 		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM:
@@ -536,9 +536,10 @@ static func backfill_recipe_rewards(farm: Node) -> void:
 			_backfill_entry_recipes(farm, quest, rewards, entry, known, "")
 		else:
 			for owner: Variant in farm.player_quest_state:
+				# player id -> quest id -> entry: look the quest up in each player's map.
 				var own: Variant = farm.player_quest_state[owner]
-				if own is Dictionary:
-					_backfill_entry_recipes(farm, quest, rewards, own as Dictionary, known, str(owner))
+				if own is Dictionary and (own as Dictionary).get(id) is Dictionary:
+					_backfill_entry_recipes(farm, quest, rewards, (own as Dictionary)[id] as Dictionary, known, str(owner))
 
 
 static func _backfill_entry_recipes(farm: Node, quest: Dictionary, rewards: Dictionary, entry: Dictionary, known: Array[String], owner: String) -> void:
@@ -1040,6 +1041,9 @@ static func data_problem(quest: Dictionary) -> String:
 				return "its pet reward has no pet_quest_<species> xp source."
 			if str(quest.get("scope", SCOPE_FARM)) != SCOPE_PLAYER or is_daily(quest) or quest.has("closed_when"):
 				return "a pet reward is for a player's own quest that is not a daily ask and has no closed_when."
+	for key: String in pet_rewards:
+		if key.begins_with(RECIPE_REWARD_PREFIX) and (typeof(pet_rewards[key]) != TYPE_BOOL or not pet_rewards[key] or Cooking.recipe(key.trim_prefix(RECIPE_REWARD_PREFIX)).is_empty()):
+			return "its recipe reward must name a real recipe and be true."
 	var keepsake: Variant = (quest.get("rewards", {}) as Dictionary).get(KEEPSAKE)
 	if keepsake != null:
 		if not keepsake is String or not DataManager.has_record(TABLE, keepsake, KEEPSAKES):

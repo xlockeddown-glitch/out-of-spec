@@ -77,6 +77,12 @@ func _exit_tree() -> void:
 	CoopWalkers.riding.erase(GameState.local_player_id)
 
 
+## Points the camera at `node`, and only when that is not already what it follows.
+func _aim(node: Node3D) -> void:
+	if camera.target != node:
+		camera.target = node
+
+
 func _physics_process(_delta: float) -> void:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
@@ -86,15 +92,15 @@ func _physics_process(_delta: float) -> void:
 		var ride_node: RoverController = _rover_node(CoopWalkers.riding_rover(own))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
 			_sync_rider(own, ride_node)
-			camera.target = _riders.get(own, ride_node)
+			_aim(_riders.get(own, ride_node))
 		else:
-			camera.target = rover
+			_aim(rover)
 		return
 	if not CoopWalkers.is_out(own):
 		if _own != null:
 			_own.queue_free()
 			_own = null
-		camera.target = rover
+		_aim(rover)
 		return
 	var at: Vector3 = CoopWalkers.spot(CoopWalkers.out[own])
 	if _own == null:
@@ -110,7 +116,7 @@ func _physics_process(_delta: float) -> void:
 		# The host may have refused its way out of water that turned deep.
 		_own.leave_deep_water()
 	# Every step, so the view stays on the walker for the whole time they are out.
-	camera.target = _own
+	_aim(_own)
 	_own.model.set_suit(WalkerModel.suit_for(own, CoopSession.players))
 	_own.model.set_loadout(_parts_of(own))
 	_own.model.set_coat_color(_coat_of(own))
