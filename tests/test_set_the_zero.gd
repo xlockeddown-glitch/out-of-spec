@@ -474,7 +474,7 @@ func test_a_request_carries_the_score() -> String:
 	# As a guest nothing is done here; a bad score is refused before it is sent.
 	commands.guest = true
 	var refused: Dictionary = await commands.request(&"calibrate_at_bench", [id, 99.5])
-	if refused.get("ok", true) or str(refused.get("reason", "")) != commands.BAD_REQUEST_REFUSAL:
+	if refused.get("ok", true) or str(refused.get("reason", "")) != commands.bad_argument_text("score"):
 		bad.append("a guest's request with 99.5 was not refused: %s" % [refused])
 	var unsent: Dictionary = await commands.request(&"calibrate_at_bench", [id, 90])
 	if str(unsent.get("reason", "")) != "Not connected to the host.":
