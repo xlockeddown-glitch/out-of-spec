@@ -13769,15 +13769,43 @@ func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
 	return "%s: %d CR each in spec, %d CR off spec." % [crop(crop_id).name, full, lin_pays(entry, player_id)]
 
 
+## The base price, before any Agronomy bonus: what a quote may promise to a
+## seller whose skills are not known yet (a quest offer).
+func lin_base_quote(crop_id: String) -> String:
+	var entry := { "crop_id": crop_id, "in_spec": true }
+	var full := crop_sale_price(entry)
+	entry["in_spec"] = false
+	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, crop_sale_price(entry)]
+
+
+## What Lin pays for one bin entry after taking out its seed advance.
+func lin_net_pays(entry: Dictionary, player_id: String = "") -> int:
+	return maxi(0, lin_pays(entry, player_id) - int(entry.get("advance", 0)))
+
+
+## The gift's own name from data/animals.json ("Egg", "Goat cashmere").
+func gift_item_name(entry: Dictionary) -> String:
+	var group_id: String = str(entry.get("group_id", ""))
+	if group_id != "" and animal_group_exists(group_id):
+		var named: String = str(animal_group(group_id).get("gift_name", ""))
+		if named != "":
+			return named
+	return str(entry.gift_id).capitalize()
+
+
 func lin_bin_quote(player_id: String = "") -> String:
 	if harvest_bin.is_empty():
 		return "Nothing in your bin. " + lin_crop_quote("dust_turnip", player_id)
 	var prices: Array[String] = []
 	for entry: Dictionary in harvest_bin:
-		var item: String = str(entry.gift_id).capitalize() if entry.has("gift_id") else str(crop(entry.crop_id).name)
+		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
 			item += " (off spec)"
-		var line := "%s %d CR each" % [item, lin_pays(entry, player_id)]
+		# What the seller is paid: net of any seed advance, so it adds up to the lot.
+		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
+		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
+		if advance > 0:
+			line += " after the %d CR seed advance" % advance
 		if not prices.has(line):
 			prices.append(line)
 	return ", ".join(prices) + "."
@@ -13787,7 +13815,7 @@ func lin_bin_quote(player_id: String = "") -> String:
 func harvest_bin_value(player_id: String = "") -> int:
 	var total: int = 0
 	for entry: Dictionary in harvest_bin:
-		total += maxi(0, lin_pays(entry, player_id) - int(entry.get("advance", 0)))
+		total += lin_net_pays(entry, player_id)
 	return total
 
 

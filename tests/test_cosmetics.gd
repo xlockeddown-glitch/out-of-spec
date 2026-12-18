@@ -389,6 +389,22 @@ func test_total_level_milestone_titles() -> String:
 		if got != str(pair[1]):
 			return "At total level %d expected '%s', got '%s'." % [int(pair[0]), pair[1], got]
 	var gs: GameStateScript = _make_gs()
+	# The 31-skill boundary: 190 earned levels are untitled, 191 is Apprentice.
+	var ids: Array[String] = gs.skill_ids()
+	if ids.size() != 31:
+		gs.free()
+		return "Expected 31 skills, found %d." % ids.size()
+	for target: int in [190, 191]:
+		var left: int = target
+		for skill: String in ids:
+			var step: int = mini(left, 98)
+			_set_skill_level(gs, skill, 1 + step, "player_2")
+			left -= step
+		var earned: int = Cosmetics.total_level(gs, "player_2")
+		var title: String = Cosmetics.player_title(gs, "player_2")
+		if earned != target or title != ("Apprentice" if target == 191 else ""):
+			gs.free()
+			return "With 31 skills, %d earned levels must give '%s', got %d and '%s'." % [target, "Apprentice" if target == 191 else "", earned, title]
 	gs.set_loadout("Quill", Loadout.encode(Loadout.default_parts()), "player_1")
 	# 7 skills at level 1 -> total 0 -> no title.
 	var problem: String = ""

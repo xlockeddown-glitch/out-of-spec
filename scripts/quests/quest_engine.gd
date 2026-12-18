@@ -480,7 +480,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		# `offer_line`: what the giver says with the offer, a path or the words.
 		var said: String = phone_line(str(quest.get("offer_line", "")))
 		if quest.get("id") in ["thirsty_probe", "masa_as_found"]:
-			var quote: String = farm.lin_crop_quote("dust_turnip", owner)
+			var quote: String = farm.lin_base_quote("dust_turnip")
 			said = said.trim_suffix(MASA_TAIL) + " " + quote + (MASA_TAIL if said.ends_with(MASA_TAIL) else "")
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.

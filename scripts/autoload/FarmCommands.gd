@@ -69,6 +69,8 @@ var rovers: Node
 var watch: Node
 
 var _waiting: bool = false
+## Why the last request() was refused ("" when GameState itself answered).
+var last_refusal: String = ""
 ## Bumped whenever a wait starts or is cancelled on timeout, so a late reply from
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
@@ -91,6 +93,7 @@ func _ready() -> void:
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
+	last_refusal = ""
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
 	var checked: String = problem(action, arguments)
@@ -409,6 +412,7 @@ func problem(action: StringName, arguments: Array) -> String:
 ## `reason`, shaped as the action's own answer. "no_answer" tells a screen
 ## that this is not GameState's answer, so it may try again.
 func refusal(action: StringName, reason: String) -> Variant:
+	last_refusal = reason
 	match (_method(action)["return"]["type"] as int) if action in ACTIONS else TYPE_STRING:
 		TYPE_BOOL:
 			return false

@@ -82,3 +82,70 @@ func test_trust_reason_reports_actual_loss() -> String:
 	var ok := gs.credibility == 0 and "Trust −2: used an overdue standard" in gs.phone_log
 	gs.free()
 	return "" if ok else "Expected the reason and clamped trust loss."
+
+
+func test_fronted_seed_quote_is_what_is_paid() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.harvest_bin.append({ "crop_id": "dust_turnip", "in_spec": true, "advance": 9 })
+	var quote := gs.lin_bin_quote()
+	var value := gs.harvest_bin_value()
+	gs.harvest_bin.append({ "crop_id": "dust_turnip", "in_spec": true })
+	var mixed := gs.lin_bin_quote()
+	gs.harvest_bin.pop_back()
+	var before := gs.credits
+	var paid := gs.sell_harvest_to_lin()
+	var credited := gs.credits - before
+	gs.free()
+	if value != 27 or paid != 27 or credited != 27:
+		return "A fronted turnip pays 27 CR: %d / %d / %d" % [value, paid, credited]
+	if not "Dust Turnip 27 CR each after the 9 CR seed advance" in quote or "36 CR" in quote:
+		return "The quote must be net of the advance: %s" % quote
+	if not "27 CR each after" in mixed or not "Dust Turnip 36 CR each" in mixed:
+		return "Fronted and paid-up turnips need separate quotes: %s" % mixed
+	return ""
+
+
+func test_trader_batch_is_not_unit_times_count() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.walk_collectibles["hydro_greens"] = 10
+	var level := gs.skill_level("trading")
+	var value := TradeRules.value_of("walk_collectibles/hydro_greens")
+	var quote := TradeRules.sell_quote(gs, "sell_greens", gs.local_player_id)
+	var before := gs.credits
+	var refused := gs.trade_sell("sell_greens", 10)
+	var got := gs.credits - before
+	gs.free()
+	if refused != "" or got != TradeRules.sell_pay(value, 10, level):
+		return "A batch pays sell_pay(value, units): got %d (%s)" % [got, refused]
+	return "" if quote == "Trader pays %d CR for one." % TradeRules.sell_pay(value, 1, level) else "Unit quote wrong: " + quote
+
+
+func test_gift_quote_uses_gift_name() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.harvest_bin.append({ "gift_id": "hen_egg", "group_id": "dome_hen", "gift_price": 12 })
+	var quote := gs.lin_bin_quote()
+	gs.free()
+	if not "Egg 12 CR" in quote or "Hen Egg" in quote:
+		return "A hen gift is named from animals.json: %s" % quote
+	return ""
+
+
+func test_guest_sell_shows_refusal_not_a_quote() -> String:
+	var was_guest: bool = FarmCommands.guest
+	var was_remote: Callable = FarmCommands.remote
+	FarmCommands.guest = true
+	FarmCommands.remote = Callable()
+	var paid: Variant = await FarmCommands.request(&"sell_harvest_to_lin")
+	var why: String = FarmCommands.last_refusal
+	FarmCommands.guest = was_guest
+	FarmCommands.remote = was_remote
+	return "" if paid == 0 and why != "" else "An unreachable host must leave a refusal reason, got %s / '%s'" % [paid, why]
+
+
+func test_bench_job_quest_shows_its_pay() -> String:
+	var state := { "certified_in_three_fonts": { "steps_done": [], "done": -1 } }
+	var rows: Array = QuestLog.build(QuestEngine.quests(), state, state)[QuestLog.OPEN]
+	for row: Dictionary in rows:
+		if str(row.get("id", "")) == "certified_in_three_fonts":
+			return "" if "no pay (bench job: 200 CR)" in QuestLog.title_text(row) else "Got: " + QuestLog.title_text(row)
+	return "The quest was not listed."
