@@ -2018,6 +2018,13 @@ func put_farm(data: Dictionary) -> void:
 			player_pets = Pets.clean(value)
 		elif field == "hydro_trays":
 			hydro_trays = HydroRules.clean(value)
+		elif field == "decor_found":
+			decor_found = {}
+			for id: String in value:
+				if House.piece(id).is_empty():
+					push_warning("House: unknown stock '%s' skipped." % id)
+					continue
+				decor_found[id] = int(value[id])
 		elif field == "house_state":
 			house_state = House.clean(value)
 		elif field == "trade_log":
@@ -12772,12 +12779,10 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 # --- House (slice 331) ---------------------------------------------------------
 
 ## The house state with the checker's view House.problem() needs for `player_id`.
-func _house_check(player_id: String, bypass: Array = [], ignore: int = -1) -> Dictionary:
+func _house_check(player_id: String, ignore: int = -1) -> Dictionary:
 	var check: Dictionary = house_state.duplicate()
 	check["stock"] = decor_found
-	if ignore < 0:  # Moving an existing piece consumes no new slots.
-		check["level"] = skill_level("decorating", player_id)
-	check["bypass"] = bypass
+	check["level"] = skill_level("decorating", player_id)
 	check["ignore"] = ignore
 	return check
 
@@ -12817,7 +12822,7 @@ func place_decor(piece_id: String, cell: Vector3i, rot: int, player_id: String =
 	if why != "":
 		return why
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": _player(player_id), "extra": {} }
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": _player(player_id), "extra": {} }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, player_id, int(check["level"]))
 	house_changed.emit()
@@ -12834,11 +12839,11 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 	if index < 0:
 		return "Nothing is placed there."
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
-	var why: String = House.problem(str(entry["piece"]), to_grid, rot, _house_check(player_id, [str(entry["piece"])], index), to_cell.z)
+	var why: String = House.problem(str(entry["piece"]), to_grid, rot, _house_check(player_id, index), to_cell.z)
 	if why != "":
 		return why
 	entry["cell"] = to_grid
-	entry["rot"] = rot
+	entry["rot"] = House.placement_rot(entry["piece"], rot)
 	entry["floor"] = to_cell.z
 	house_changed.emit()
 	return ""
@@ -12855,18 +12860,32 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
 	var piece_id: String = str(entry["piece"])
 	if House.piece(piece_id).get("kind") == "trophy":
-		var extra: Dictionary = entry["extra"]
-		var who: String = str(entry["by"])
-		var bag: Array = (fish_bags.get_or_add(who, {}) as Dictionary).get_or_add(extra["species"], [])
-		if bag.size() >= Fishing.BAG_CAP:
-			return "Make room in the fish bag before removing this trophy."
-		# Restore the original catch without recording another catch or issuing a new id.
-		var uid: int = int(str(extra["fish_id"]).substr(1))
-		bag.append([extra["length_cm"], extra["weight_kg"], extra["stars"], uid])
+		var extra: Dictionary = entry.get("extra", {})
+		var uid: int = House.trophy_uid(extra)
+		if uid > 0 and uid <= fish_next_id and not _fish_in_bags(uid):
+			var who: String = str(entry["by"])
+			var species: String = extra.get("species", "")
+			var bags: Dictionary = fish_bags.get(who, {})
+			var bag: Array = bags.get(species, [])
+			if bag.size() >= Fishing.BAG_CAP:
+				return "Make room in the fish bag before removing this trophy."
+			bag.append([extra.get("length_cm"), extra.get("weight_kg"), extra.get("stars"), uid])
+			bags[species] = bag
+			fish_bags[who] = bags
 	(house_state["pieces"] as Array).remove_at(index)
 	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
 	return ""
+
+
+## Catch ids are shared by every player and species.
+func _fish_in_bags(uid: int) -> bool:
+	for bags: Dictionary in fish_bags.values():
+		for bag: Array in bags.values():
+			for fish: Array in bag:
+				if int(fish[3]) == uid:
+					return true
+	return false
 
 
 ## The placed index covering `cell` on `floor_idx`, or -1.
@@ -12906,7 +12925,7 @@ func mount_trophy(fish_id: String, piece_id: String, cell: Vector3i, rot: int, p
 	if taken.is_empty():
 		return "You hold no such fish."
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": who,
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": who,
 		"extra": { "fish_id": fish_id, "species": str(taken["species"]), "length_cm": float(taken["length_cm"]), "weight_kg": float(taken["weight_kg"]), "stars": int(taken["stars"]) } }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, who, int(check["level"]))
@@ -12930,7 +12949,7 @@ func display_dish_at(dish_id: String, piece_id: String, cell: Vector3i, rot: int
 	if why != "":
 		return why
 	_take_decor_stock(piece_id)
-	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": rot, "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
+	var entry: Dictionary = { "piece": piece_id, "cell": grid, "rot": House.placement_rot(piece_id, rot), "floor": floor_idx, "by": who, "extra": { "dish": dish_id } }
 	(house_state["pieces"] as Array).append(entry)
 	_award_house_xp(entry, who, int(check["level"]))
 	display_dish(dish_id, who)

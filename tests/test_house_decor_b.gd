@@ -44,6 +44,7 @@ func test_guest_request_path_and_sync() -> String:
 		[&"mount_trophy", [fish_id, "decor_trophy_mount", Vector3i.ZERO, 0]],
 		[&"display_dish_at", ["reed_porridge", "decor_dish_stand", Vector3i(3, 1, 0), 0]],
 		[&"remove_decor", [Vector3i(1, 2, 2)]],
+		[&"remove_decor", [Vector3i.ZERO]],
 	]:
 		var answer: Variant = await guest_cmd.request(step[0], step[1])
 		if answer != "" or routed.back() != step[0]:
@@ -55,6 +56,7 @@ func test_guest_request_path_and_sync() -> String:
 		_fixtures._expect(problems, guest_updates.size(), before_updates + 1)
 		_fixtures._expect(problems, guest_state.house_state, host.house_state)
 		_fixtures._expect(problems, guest_state.decor_found, host.decor_found)
+		_fixtures._expect(problems, guest_state.fish_bags, host.fish_bags)
 		_fixtures._expect(problems, guest_state.credits, host.credits)
 		var guest_answer: Variant = guest_state.callv(step[0], step[1] + [OTHER])
 		if not str(guest_answer).begins_with("Only the host"):
@@ -63,6 +65,11 @@ func test_guest_request_path_and_sync() -> String:
 		_fixtures._expect(problems, guest_state.decor_found, host.decor_found)
 		FarmCommands.guest = false
 	_fixtures._expect(problems, guest_updates.size(), routed.size())
+	var before: Dictionary = host.house_state.duplicate(true)
+	var refused: Variant = await guest_cmd.request(&"move_decor", [Vector3i(3, 1, 0), Vector3i(0, 0, 3), 0])
+	_fixtures._expect(problems, refused, "That floor is not built yet.")
+	_fixtures._expect(problems, host.house_state, before)
+	_fixtures._expect(problems, Fishing.fish_items(guest_state, OTHER)[0]["id"], fish_id)
 	_fixtures._expect(problems, host.credits, 5000 - 400 - 750 - 1200 - 80 - 65 - int(House.piece("decor_shop_chair")["price"]))
 	_fixtures._expect(problems, CoopSession.PROTOCOL, 129)
 	FarmCommands.guest = good_guest
@@ -302,9 +309,14 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 	_fixtures._expect(problems, panel.visible, true)
 	_fixtures._expect(problems, camera != dome_camera, true)
 	var chair: Node3D = wing.get_node("Pieces/Piece_decor_shop_chair")
-	var decor_label: Label3D = chair.get_child(1)
-	if decor_label.billboard != BaseMaterial3D.BILLBOARD_ENABLED and not decor_label.global_basis.z.is_equal_approx(camera.global_basis.z):
-		problems.append("The chair label must face the house camera.")
+	var decor_label: Label3D = chair.find_children("*", "Label3D", false, false).front()
+	var original: Basis = camera.global_basis
+	for angle: float in [0.4, -0.4, 0.0]:
+		camera.global_basis = original.rotated(Vector3.RIGHT, angle)
+		await tree.process_frame
+		await tree.process_frame
+		if not decor_label.global_basis.z.is_equal_approx(camera.global_basis.z):
+			problems.append("The chair label must face the house camera at %s." % angle)
 	for line: String in ["UPGRADES", "DECOR STOCK", "PLACED", "FISH TROPHIES", "DISHES TO DISPLAY", "Reed Porridge", "Tilapia"]:
 		if not _has_label(panel._rows, line):
 			problems.append("First open missed %s." % line)

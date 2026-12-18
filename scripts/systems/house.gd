@@ -71,9 +71,13 @@ static func slots_used(state: Dictionary) -> int:
 	return used
 
 
+## Store wall mounts flush against the back wall, including legacy odd turns.
+static func placement_rot(piece_id: String, rot: int) -> int:
+	return 0 if piece(piece_id).get("surface") == "wall" else rot
+
+
 ## The grid footprint (width, height) of a piece turned `rot` quarter-turns.
-## A wall piece keeps its data size: the turn stays on the mount and does not
-## swing the piece into the room.
+## A wall piece keeps its data size and cannot swing into the room.
 static func footprint(piece_id: String, rot: int) -> Vector2i:
 	var row: Dictionary = piece(piece_id)
 	var size: Array = row.get("size", [1, 1])
@@ -86,9 +90,8 @@ static func footprint(piece_id: String, rot: int) -> Vector2i:
 
 ## Why a piece cannot go at `cell` (turned `rot`) on `floor_idx` of `state`, or "".
 ## `state` may carry the checker's view: "stock" ({ piece id: count }), "level"
-## (the placing player's Decorating level), "bypass" (pieces already owned
-## when moving) and "ignore" (a placed index to skip,
-## for a move). Without "stock"/"level" those two checks are skipped.
+## (the placing player's Decorating level) and "ignore" (the index being moved).
+## An existing piece belongs to the shared house and already occupies its slots.
 static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionary, floor_idx: int = 0) -> String:
 	var row: Dictionary = piece(piece_id)
 	if row.is_empty():
@@ -105,10 +108,13 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 	if str(row.get("surface", "floor")) == "wall" and cell.y != 0:
 		return "Wall pieces hang on the back wall."
 	var level: int = int(state.get("level", -1))
-	if level >= 0 and level < int(row.get("min_decorating_level", 1)):
-		return "Needs Decorating %d." % int(row.get("min_decorating_level", 1))
 	var placed: Array = state.get("pieces", [])
 	var ignore: int = int(state.get("ignore", -1))
+	var moving: bool = ignore >= 0
+	if moving and (ignore >= placed.size() or not placed[ignore] is Dictionary or placed[ignore].get("piece") != piece_id):
+		return "Nothing is placed there."
+	if not moving and level >= 0 and level < int(row.get("min_decorating_level", 1)):
+		return "Needs Decorating %d." % int(row.get("min_decorating_level", 1))
 	if str(row.get("kind", "")) == "pet_bed":
 		for i: int in placed.size():
 			if i != ignore and placed[i] is Dictionary and str(piece(str((placed[i] as Dictionary).get("piece", ""))).get("kind", "")) == "pet_bed":
@@ -124,16 +130,13 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 		if cell.x < other_cell.x + other_size.x and other_cell.x < cell.x + size.x \
 				and cell.y < other_cell.y + other_size.y and other_cell.y < cell.y + size.y:
 			return "Something is already there."
-	if level >= 0:
-		var used: int = 0
-		for i: int in placed.size():
-			if i != ignore and placed[i] is Dictionary:
-				used += int(piece(str((placed[i] as Dictionary).get("piece", ""))).get("slots", 0))
+	if not moving and level >= 0:
+		var used: int = slots_used(state)
 		var needed: int = int(row.get("slots", 1))
 		var available: int = maxi(0, slot_cap(level) - used)
 		if needed > available:
 			return "Needs %d decor slots. %d available." % [needed, available]
-	if state.has("stock") and not piece_id in (state.get("bypass", []) as Array):
+	if not moving and state.has("stock"):
 		if int((state.get("stock", {}) as Dictionary).get(piece_id, 0)) <= 0:
 			return "You have no %s in stock." % str(row.get("name", piece_id))
 	return ""
@@ -151,7 +154,7 @@ static func saved_problem(raw: Variant) -> String:
 	var tier: int = int(raw_tier)
 	if not state.get("pieces") is Array or (state.get("pieces") as Array).size() > MAX_PIECES:
 		return "'house_state' has a bad pieces list."
-	var check: Dictionary = { "tier": tier, "pieces": [], "level": 99, "bypass": piece_ids() }
+	var check: Dictionary = { "tier": tier, "pieces": [], "level": 99 }
 	for entry: Variant in state.get("pieces", []):
 		if not entry is Dictionary:
 			return "'house_state' has a bad piece."
@@ -192,7 +195,11 @@ static func _ledger_valid(raw: Variant) -> bool:
 			return false
 		var seen: Dictionary = {}
 		for source: Variant in ledger["paid"]:
-			if not source is String or not sources.has(source) or seen.has(source):
+			if not source is String or seen.has(source):
+				return false
+			if not sources.has(source) and source.begins_with("decor_"):
+				continue
+			if not sources.has(source):
 				return false
 			seen[source] = true
 	return true
@@ -201,8 +208,13 @@ static func _ledger_valid(raw: Variant) -> bool:
 static func _display_payload_valid(kind: String, extra: Dictionary) -> bool:
 	match kind:
 		"trophy":
-			return extra.size() == 5 and extra.get("fish_id") is String and _fish_id_valid(extra["fish_id"]) \
-				and extra.get("species") is String and not Fishing.species(extra["species"]).is_empty() \
+			# Older trophies may lack the catch id. They can be taken down without a refund.
+			if extra.has("fish_id"):
+				if extra.size() != 5 or _fish_uid(extra.get("fish_id")) <= 0:
+					return false
+			elif extra.size() != 4:
+				return false
+			return extra.get("species") is String and not Fishing.species(extra["species"]).is_empty() \
 				and _positive_measurement(extra.get("length_cm")) and _positive_measurement(extra.get("weight_kg")) \
 				and extra.get("stars") is int and extra["stars"] >= 1 and extra["stars"] <= Fishing.MAX_STARS
 		"dish":
@@ -211,9 +223,20 @@ static func _display_payload_valid(kind: String, extra: Dictionary) -> bool:
 			return extra.is_empty()
 
 
-static func _fish_id_valid(id: String) -> bool:
+static func trophy_uid(extra: Dictionary) -> int:
+	if not extra.has("fish_id") or not _display_payload_valid("trophy", extra):
+		return 0
+	return _fish_uid(extra.get("fish_id"))
+
+
+static func _fish_uid(id: Variant) -> int:
+	if not id is String or not id.begins_with("f"):
+		return 0
 	var number: String = id.substr(1)
-	return id.begins_with("f") and number.is_valid_int() and int(number) > 0 and id == "f%d" % int(number)
+	if not number.is_valid_int():
+		return 0
+	var uid: int = int(number)
+	return uid if uid > 0 and id == "f%d" % uid else 0
 
 
 static func _positive_measurement(value: Variant) -> bool:
@@ -234,7 +257,7 @@ static func clean(raw: Variant) -> Dictionary:
 			if piece(piece_id).is_empty():
 				push_warning("House: saved decor '%s' is unknown; skipped." % piece_id)
 				continue
-			e["rot"] = int(e.get("rot", 0))
+			e["rot"] = placement_rot(piece_id, int(e.get("rot", 0)))
 			e["floor"] = int(e.get("floor", 0))
 			if not e.get("cell") is Vector2i and e.get("cell") is Array and (e.get("cell") as Array).size() == 2:
 				e["cell"] = Vector2i(int((e["cell"] as Array)[0]), int((e["cell"] as Array)[1]))
@@ -242,4 +265,10 @@ static func clean(raw: Variant) -> Dictionary:
 	out["pieces"] = kept
 	if (raw as Dictionary).get("xp") is Dictionary:
 		out["xp"] = ((raw as Dictionary)["xp"] as Dictionary).duplicate(true)
+		var sources: Array = training().map(func(row: Dictionary) -> String: return row["source"])
+		for ledger: Dictionary in out["xp"].values():
+			for source: String in ledger["paid"].duplicate():
+				if source not in sources:
+					push_warning("House: unknown Decorating source '%s' skipped." % source)
+					ledger["paid"].erase(source)
 	return out
