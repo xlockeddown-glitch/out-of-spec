@@ -793,7 +793,8 @@ func test_dome_gate_covers_tend_harvest_sell_and_barter() -> String:
 		if str(FarmCommands.execute(ME, call[0], call[1])) != "Use the hydroponic trays in the dome.":
 			problems.append("%s should need the dome." % call[0])
 	for call: Array in [[&"trade_sell", ["sell_greens", 1]], [&"trade_barter", ["barter_ore_ice", 1]]]:
-		if str(FarmCommands.execute(ME, call[0], call[1])) != "Use the trader in the dome.":
+		var reply := str(FarmCommands.execute(ME, call[0], call[1]))
+		if not reply.begins_with("Use the trader in the dome.") or (call[0] == &"trade_sell") != reply.contains("CR for one"):
 			problems.append("%s should need the dome." % call[0])
 	FarmCommands.state = previous
 	farm.free()

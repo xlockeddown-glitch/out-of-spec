@@ -372,31 +372,48 @@ func test_personal_cosmetics_lab_coat_initials_and_99_title() -> String:
 
 func test_total_level_milestone_titles() -> String:
 	var cases: Array = [
-		[7, ""],
-		[49, ""],
-		[50, "Apprentice"],
-		[149, "Apprentice"],
-		[150, "Technician"],
-		[299, "Technician"],
-		[300, "Metrologist"],
-		[499, "Metrologist"],
-		[500, "Principal"],
-		[692, "Principal"],
-		[693, "In Spec"],
+		[0, ""],
+		[42, ""],
+		[43, "Apprentice"],
+		[142, "Apprentice"],
+		[143, "Technician"],
+		[292, "Technician"],
+		[293, "Metrologist"],
+		[492, "Metrologist"],
+		[493, "Principal"],
+		[685, "Principal"],
+		[686, "In Spec"],
 	]
 	for pair: Array in cases:
 		var got: String = Cosmetics.total_level_title(int(pair[0]))
 		if got != str(pair[1]):
 			return "At total level %d expected '%s', got '%s'." % [int(pair[0]), pair[1], got]
 	var gs: GameStateScript = _make_gs()
+	# The 31-skill boundary: 190 earned levels are untitled, 191 is Apprentice.
+	var ids: Array[String] = gs.skill_ids()
+	if ids.size() != 31:
+		gs.free()
+		return "Expected 31 skills, found %d." % ids.size()
+	for target: int in [190, 191]:
+		var left: int = target
+		for skill: String in ids:
+			var step: int = mini(left, 98)
+			_set_skill_level(gs, skill, 1 + step, "player_2")
+			left -= step
+		var earned: int = Cosmetics.total_level(gs, "player_2")
+		var title: String = Cosmetics.player_title(gs, "player_2")
+		if earned != target or title != ("Apprentice" if target == 191 else ""):
+			gs.free()
+			return "With 31 skills, %d earned levels must give '%s', got %d and '%s'." % [target, "Apprentice" if target == 191 else "", earned, title]
 	gs.set_loadout("Quill", Loadout.encode(Loadout.default_parts()), "player_1")
-	# 7 skills at level 1 -> total 7 -> no title.
+	# 7 skills at level 1 -> total 0 -> no title.
 	var problem: String = ""
 	if "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
-		problem = "No title should show at total level 7."
+		problem = "No title should show at total level 0."
 	# The table's levels are for 7 skills and scale with the skill count, so 31 skills at level 1 open nothing.
-	var need: int = Cosmetics.title_level(50, gs.skill_ids().size()) - gs.skill_ids().size()
-	if Cosmetics.title_level(50, gs.skill_ids().size()) <= gs.skill_ids().size() or Cosmetics.title_level(50, 7) != 50:
+	var need: int = Cosmetics.title_level(43, gs.skill_ids().size())
+	var need_total: int = need
+	if Cosmetics.title_level(43, gs.skill_ids().size()) <= gs.skill_ids().size() or Cosmetics.title_level(43, 7) != 43:
 		return "Apprentice must scale with the skill count."
 	for skill: String in gs.skill_ids():
 		var step: int = mini(need, 98)
@@ -404,7 +421,7 @@ func test_total_level_milestone_titles() -> String:
 			_set_skill_level(gs, skill, 1 + step, "player_1")
 			need -= step
 	if problem == "" and not "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
-		problem = "SKILLS view must show Apprentice at total 50."
+		problem = "SKILLS view must show Apprentice at total %d." % need_total
 	if problem == "" and Cosmetics.name_tag_text(gs, "player_1") != "Quill · Apprentice":
 		problem = "Name tag must show 'Quill · Apprentice', got '%s'." % Cosmetics.name_tag_text(gs, "player_1")
 	var coop_text: String = CoopUI.players_text(["player_1"], "player_1", {}, false, gs)

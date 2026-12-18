@@ -34,13 +34,13 @@ const COAT_COLORS: Array[Dictionary] = [
 	{ "id": "terra", "name": "Terracotta", "color": ScopeTheme.TERRA },
 ]
 
-## [PLACEHOLDER] Total-level milestone titles (§4.3), ordered ascending by level.
+## Earned levels across the original seven skills, excluding their seven starting levels.
 const TOTAL_LEVEL_TITLES: Array[Dictionary] = [
-	{ "level": 50, "title": "Apprentice" },
-	{ "level": 150, "title": "Technician" },
-	{ "level": 300, "title": "Metrologist" },
-	{ "level": 500, "title": "Principal" },
-	{ "level": 693, "title": "In Spec" },
+	{ "level": 43, "title": "Apprentice" },
+	{ "level": 143, "title": "Technician" },
+	{ "level": 293, "title": "Metrologist" },
+	{ "level": 493, "title": "Principal" },
+	{ "level": 686, "title": "In Spec" },
 ]
 
 ## [PLACEHOLDER] Odalys's mug phone line and bench prop text (lab level 99, once only).
@@ -179,11 +179,11 @@ static func skill_99_title(farm: Node, player_id: String = "") -> String:
 	return ""
 
 
-## Sum of a player's personal skill levels (one per skill at the least, 99 per skill at most).
+## Sum of a player's personal skill levels (earned levels above 1).
 static func total_level(farm: Node, player_id: String = "") -> int:
 	var total: int = 0
 	for skill: String in farm.skill_ids():
-		total += farm.skill_level(skill, player_id)
+		total += maxi(0, farm.skill_level(skill, player_id) - 1)
 	return total
 
 

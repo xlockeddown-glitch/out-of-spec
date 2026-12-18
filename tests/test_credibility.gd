@@ -1,6 +1,6 @@
 extends RefCounted
 ## Lab credibility and the first OIRM contract (Ryan, 2026-11-22): audits and
-## overdue instruments move the score, the phone shows a rating band, and at
+## using overdue standards move the score, the phone shows a rating band, and at
 ## TRUSTED OIRM offers the HB-700 at a discount for a run of on-time
 ## calibrations. Points and thresholds come from data/economy.json
 ## ([PLACEHOLDER] values); the tests read them rather than hard-coding them.
@@ -119,33 +119,6 @@ func test_run_audit_moves_credibility() -> String:
 	if got != clampi(expected, 0, 100000):
 		return "_run_audit must apply the audit's points: expected %d, got %d." % [expected, got]
 	return ""
-
-
-func test_overdue_charge_per_instrument_day() -> String:
-	var saved: float = GameClock.elapsed_days
-	var gs: GameStateScript = _make_state()
-	var problem: String = ""
-	var per: int = _points(gs, "overdue_points_per_instrument_day")
-	gs.change_credibility(50)
-	var before: int = gs.credibility
-	gs._charge_overdue_credibility(DAY)
-	if gs.credibility != before:
-		problem = "Nothing overdue must cost nothing, got %d from %d." % [gs.credibility, before]
-	gs.get_sensor(UNIT).cal_due_day = DAY - 1
-	gs.get_sensor(UNIT_STANDARD).cal_due_day = DAY - 3
-	before = gs.credibility
-	gs._charge_overdue_credibility(DAY)
-	if problem == "" and gs.credibility != before + 2 * per:
-		problem = "Two overdue instruments must cost 2 × per day, got %d from %d." % [gs.credibility, before]
-	# A standard away at OIRM is not charged.
-	gs.at_oirm[UNIT_STANDARD] = DAY + 5
-	before = gs.credibility
-	gs._charge_overdue_credibility(DAY)
-	if problem == "" and gs.credibility != before + per:
-		problem = "A standard at OIRM must not be charged, got %d from %d." % [gs.credibility, before]
-	gs.free()
-	GameClock.elapsed_days = saved
-	return problem
 
 
 func test_overdue_standard_used_costs_more() -> String:
@@ -293,67 +266,19 @@ func test_contract_untraceable_restarts_run() -> String:
 	return ""
 
 
-## A unit that fell due while its standard was at OIRM is not charged until
-## the audit after the standard came back has passed (Vance's grace).
-func test_overdue_excused_through_oirm_grace() -> String:
-	var saved: float = GameClock.elapsed_days
-	var gs: GameStateScript = _make_state()
-	var problem: String = ""
-	var per: int = _points(gs, "overdue_points_per_instrument_day")
-	gs.change_credibility(50)
-	# GPT's case (cadence 5): away days 6 to 13, unit due day 11. The day-15
-	# audit excuses it until the day-20 audit, so no charge before day 21.
-	var sent: int = 6
-	var back: int = 13
-	var unit: DriftingSensor = gs.get_sensor(UNIT)
-	unit.cal_due_day = 11
-	gs.oirm_trips.append({ "standard_id": UNIT_STANDARD, "sent_day": sent, "return_day": back, "courier": true })
-	# The latest deadline Vance grants at any audit.
-	var deadline: int = -1
-	for audit: int in range(1, 60):
-		if audit % maxi(int(gs._schedule("cadence_days", 5.0)), 1) == 0:
-			deadline = maxi(deadline, int(gs._excused_units(audit).get(UNIT, -1)))
-	if deadline <= gs.next_audit_day(back):
-		problem = "The test needs a grace that runs past the first audit after the return, got %d." % deadline
-	var before: int = gs.credibility
-	for day: int in range(back + 1, deadline + 1):
-		gs._charge_overdue_credibility(day)
-	if gs.credibility != before:
-		problem = "No charge through the audit after the standard came back (day %d), got %d from %d." % [deadline, gs.credibility, before]
-	before = gs.credibility
-	gs._charge_overdue_credibility(deadline + 1)
-	if problem == "" and gs.credibility != before + per:
-		problem = "The morning after that audit the unit must be charged, got %d from %d." % [gs.credibility, before]
-	# A unit that fell due before the trip is not excused.
-	unit.cal_due_day = sent - 1
-	before = gs.credibility
-	gs._charge_overdue_credibility(DAY)
-	if problem == "" and gs.credibility != before + per:
-		problem = "A unit due before the trip must be charged, got %d from %d." % [gs.credibility, before]
-	gs.free()
-	GameClock.elapsed_days = saved
-	return problem
-
-
 ## A unit that fell due between two trips, with its standard home, gets no
 ## grace from the later trip still being away.
 func test_overdue_between_trips_not_excused() -> String:
 	var saved: float = GameClock.elapsed_days
 	var gs: GameStateScript = _make_state()
-	var per: int = _points(gs, "overdue_points_per_instrument_day")
 	gs.change_credibility(50)
 	gs.get_sensor(UNIT).cal_due_day = 12
 	gs.oirm_trips.append({ "standard_id": UNIT_STANDARD, "sent_day": 5, "return_day": 10, "courier": true })
 	gs.oirm_trips.append({ "standard_id": UNIT_STANDARD, "sent_day": 15, "return_day": 20, "courier": true })
 	gs.at_oirm[UNIT_STANDARD] = 20
-	var before: int = gs.credibility
-	gs._charge_overdue_credibility(16)
-	var got: int = gs.credibility
 	var audit_excused: bool = gs._excused_units(16).has(UNIT)
 	gs.free()
 	GameClock.elapsed_days = saved
-	if got != before + per:
-		return "A unit due while its standard was home must be charged, got %d from %d." % [got, before]
 	if audit_excused:
 		return "Vance must not excuse a unit due between trips."
 	return ""

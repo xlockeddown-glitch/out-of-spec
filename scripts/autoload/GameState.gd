@@ -831,7 +831,7 @@ var house_state: Dictionary = House.default_state()
 ## (SAVED_LATER: an old save has none, is read as 0, and is remapped on load by StationLayout.migrate_poses).
 var layout_version: int = StationLayout.VERSION
 
-## Lab credibility (Ryan, 2026-11-22): audits and overdue instruments move it;
+## Lab credibility (Ryan, 2026-11-22): audits, jobs and using overdue standards move it;
 ## the phone shows its band. See data/economy.json "credibility".
 var credibility: int = 0
 ## Highest band index reached so far, so a band is announced once.
@@ -5328,7 +5328,8 @@ func phone_deliver(text: String, serial: int) -> void:
 static func is_quest_or_job_notice(line: String) -> bool:
 	if line.contains("New quest,") or line.contains("Today's ask:"):
 		return true
-	return line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
+	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
+		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
 		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
 
@@ -6077,7 +6078,7 @@ func _on_day_started(day: int) -> void:
 	_hold_relay_lock()
 	_note_holdover_lapses(day)
 	_morning = true
-	_charge_overdue_credibility(day)
+	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
 	# sitter (on her booked day and the one after), so her trims count for the
@@ -11557,10 +11558,14 @@ func credibility_text() -> String:
 
 ## Moves credibility by `points` (kept between 0 and the maximum), announces a
 ## new best band, and offers the first contract once its band is reached.
-func change_credibility(points: int) -> void:
+func change_credibility(points: int, reason: String = "adjustment") -> void:
 	if points == 0:
 		return
+	var before := credibility
 	credibility = clampi(credibility + points, 0, int(_cred_number("max_points", 100.0)))
+	var delta := credibility - before
+	if delta != 0 and reason != "":
+		post_phone("Trust %s%s: %s" % ["+" if delta > 0 else "", SP811.integer(delta), reason])
 	credibility_changed.emit(credibility)
 	var index: int = credibility_band_index()
 	if index > _best_band:
@@ -11576,68 +11581,21 @@ func change_credibility(points: int) -> void:
 
 func _credibility_after_audit(report: Dictionary) -> void:
 	if report.get("warning", false):
-		change_credibility(int(_cred_number("warning_audit_points", -5.0)))
+		change_credibility(int(_cred_number("warning_audit_points", -5.0)), "audit warning")
 	elif report["passed"]:
-		change_credibility(int(_cred_number("clean_audit_points", 10.0)))
+		change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
 	else:
-		change_credibility(int(_cred_number("failed_audit_points", -10.0)))
+		change_credibility(int(_cred_number("failed_audit_points", -10.0)), "failed audit")
 
 
-## Each morning, every instrument on the colony that is overdue costs a
-## little: units in service and standards here (not at OIRM), except units
-## excused because their standard was away when they fell due.
-func _charge_overdue_credibility(day: int) -> void:
-	var count: int = 0
-	for id: String in unit_ids() + standard_ids():
-		if at_oirm.has(id) or _excused_until_audit(id, day):
-			continue
-		if (sensors[id] as DriftingSensor).is_overdue(day):
-			count += 1
-	change_credibility(count * int(_cred_number("overdue_points_per_instrument_day", -1.0)))
-
-
-## True while a unit that fell due with its standard away at OIRM is still
-## within the grace Vance gives at audit (_excused_units): until the latest
-## deadline any audit would grant it, so the daily charge starts only after
-## the audit that would fail it.
-func _excused_until_audit(unit_id: String, day: int) -> bool:
-	var sensor: DriftingSensor = sensors[unit_id]
-	if sensor.role != "unit":
-		return false
-	var due: int = sensor.cal_due_day
-	var cadence: int = maxi(int(_schedule("cadence_days", 5.0)), 1)
-	for i: int in oirm_trips.size():
-		var trip: Dictionary = oirm_trips[i]
-		if is_sample_oirm_trip(trip):
-			continue
-		if trip["standard_id"] != sensor.calibrated_by:
-			continue
-		if int(trip["sent_day"]) >= due:
-			continue
-		if _trip_is_open(i):
-			return true  # still away, so Vance still excuses it
-		var back: int = int(trip["return_day"])
-		if due >= back:
-			continue
-		# Every audit after it fell due that excuses it, as _excused_units does.
-		var deadline: int = -1
-		var audit: int = next_audit_day(due)
-		while audit <= maxi(due + cadence, back):
-			deadline = maxi(deadline, next_audit_day(maxi(audit, back)))
-			audit += cadence
-		if day <= deadline:
-			return true
-	return false
-
-
-## Using an overdue standard costs more. The contract counts a run of on-time,
+## Using an overdue standard costs trust. The contract counts a run of on-time,
 ## traceable calibrations by the player; a late or untraceable one restarts it.
 ## The manager's one-time favor counts for nothing either way.
 func _credibility_after_calibration(record: Dictionary) -> void:
 	if record.get("performed_by", "") == MANAGER_ID:
 		return
 	if record.get("standard_overdue", false):
-		change_credibility(int(_cred_number("overdue_standard_used_points", -5.0)))
+		change_credibility(int(_cred_number("overdue_standard_used_points", -5.0)), "used an overdue standard")
 	if is_commissioning(record["instrument_id"]):
 		return  # not the colony's unit until its robot is released
 	if contract_state != "active":
@@ -12064,14 +12022,14 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	_xp_after_job(result, player_id)
 	# Report the change the score actually made (it stops at 0 and the maximum).
 	var before: int = credibility
-	change_credibility(points)
+	change_credibility(points, "")  # The job receipt includes the trust reason.
 	result["points"] = credibility - before
 	post_phone(job_result_text(result))
 	jobs_changed.emit()
 	return result
 
 
-## "JOB-0003 done for Lin: 100 CR, on time and traceable, credibility +2."
+## "JOB-0003 done for Lin: 100 CR, on time and traceable. Trust +2: job done."
 func job_result_text(result: Dictionary) -> String:
 	var problems: PackedStringArray = []
 	if not result["on_time"]:
@@ -12082,15 +12040,20 @@ func job_result_text(result: Dictionary) -> String:
 	var bonus: String = ""
 	if int(result.get("grade_bonus", 0)) > 0:
 		bonus = " (+%s CR for a %s standard)" % [SP811.integer(int(result["grade_bonus"])), result.get("grade", "")]
-	return "%s done for %s: %s CR%s%s, credibility %s%s." % [
+	var trust := ""
+	if points != 0:
+		var reason := "job done"
+		if not problems.is_empty():
+			reason = "late job" if result["traceable"] else ("untraceable job" if result["on_time"] else "late, untraceable job")
+		trust = " Trust %s%s: %s." % ["+" if points > 0 else "", SP811.integer(points), reason]
+	return "%s done for %s: %s CR%s%s.%s" % [
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
 			else " of %s, %s" % [SP811.integer(result["offered"]), " and ".join(problems)],
-		bonus, "+" if points > 0 else "", SP811.integer(points)]
+		bonus, trust]
 
 
-## Each morning: jobs left past their grace days are cancelled and cost
-## credibility.
+## Jobs left past their grace days are cancelled without a trust penalty.
 func _expire_jobs(day: int) -> void:
 	var grace: int = maxi(int(_jobs_number("late_grace_days", 3.0)), 0)
 	for job: Dictionary in active_jobs.duplicate():
@@ -12104,7 +12067,6 @@ func _expire_jobs(day: int) -> void:
 				post_phone("%s ran out: %s went back to %s." % [job["job_id"], job.get("item", "?"), job.get("customer", "?")])
 				jobs_changed.emit()
 				continue
-			change_credibility(int(_jobs_number("abandoned_job_points", -5.0)))
 			var note: String = "%s cancelled: %s took %s elsewhere." % [job["job_id"], job.get("customer", "?"), job.get("item", "?")]
 			if _morning:
 				_morning_notes.append(note)
@@ -13800,11 +13762,60 @@ func lin_pays(entry: Dictionary, player_id: String = "") -> int:
 	return roundi(crop_sale_price(entry) * skill_factor("lin_price", player_id))
 
 
+func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
+	var entry := { "crop_id": crop_id, "in_spec": true }
+	var full := lin_pays(entry, player_id)
+	entry["in_spec"] = false
+	return "%s: %d CR each in spec, %d CR off spec." % [crop(crop_id).name, full, lin_pays(entry, player_id)]
+
+
+## The base price, before any Agronomy bonus: what a quote may promise to a
+## seller whose skills are not known yet (a quest offer).
+func lin_base_quote(crop_id: String) -> String:
+	var entry := { "crop_id": crop_id, "in_spec": true }
+	var full := crop_sale_price(entry)
+	entry["in_spec"] = false
+	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, crop_sale_price(entry)]
+
+
+## What Lin pays for one bin entry after taking out its seed advance.
+func lin_net_pays(entry: Dictionary, player_id: String = "") -> int:
+	return maxi(0, lin_pays(entry, player_id) - int(entry.get("advance", 0)))
+
+
+## The gift's own name from data/animals.json ("Egg", "Goat cashmere").
+func gift_item_name(entry: Dictionary) -> String:
+	var group_id: String = str(entry.get("group_id", ""))
+	if group_id != "" and animal_group_exists(group_id):
+		var named: String = str(animal_group(group_id).get("gift_name", ""))
+		if named != "":
+			return named
+	return str(entry.gift_id).capitalize()
+
+
+func lin_bin_quote(player_id: String = "") -> String:
+	if harvest_bin.is_empty():
+		return "Nothing in your bin. " + lin_crop_quote("dust_turnip", player_id)
+	var prices: Array[String] = []
+	for entry: Dictionary in harvest_bin:
+		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
+		if not entry.has("gift_id") and not entry.get("in_spec", false):
+			item += " (off spec)"
+		# What the seller is paid: net of any seed advance, so it adds up to the lot.
+		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
+		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
+		if advance > 0:
+			line += " after the %d CR seed advance" % advance
+		if not prices.has(line):
+			prices.append(line)
+	return ", ".join(prices) + "."
+
+
 ## What the bin brings if `player_id` ("" = the local player) sells it.
 func harvest_bin_value(player_id: String = "") -> int:
 	var total: int = 0
 	for entry: Dictionary in harvest_bin:
-		total += maxi(0, lin_pays(entry, player_id) - int(entry.get("advance", 0)))
+		total += lin_net_pays(entry, player_id)
 	return total
 
 
@@ -13815,6 +13826,7 @@ func harvest_bin_value(player_id: String = "") -> int:
 func sell_harvest_to_lin(player_id: String = "") -> int:
 	if harvest_bin.is_empty():
 		return 0
+	var quote := lin_bin_quote(player_id)
 	var total: int = harvest_bin_value(player_id)
 	var count: int = harvest_bin.size()
 	var crop_count: int = 0
@@ -13844,7 +13856,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	if advanced > 0:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
-	post_phone("LIN: Bought %s %s for %s CR.%s" % [SP811.integer(count), what, SP811.integer(total), note])
+	post_phone("LIN: Bought %s %s for %s CR. %s%s" % [SP811.integer(count), what, SP811.integer(total), quote, note])
 	return total
 
 

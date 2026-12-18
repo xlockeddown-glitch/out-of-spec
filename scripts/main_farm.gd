@@ -1866,12 +1866,13 @@ func _is_key(event: InputEvent, keycode: Key) -> bool:
 func _sell_to_lin() -> void:
 	# A guest's copy of the bin may lag: the host says whether it is empty.
 	if not FarmCommands.guest and GameState.harvest_bin.is_empty():
-		_hud.push_log("LIN: Nothing in your bin. Bring me crops, and keep that spider away from my stall.")
+		_hud.push_log("LIN: " + GameState.lin_bin_quote(GameState.local_player_id))
 		return
+	var local_reason: String = FarmCommands.local_refusal(&"sell_harvest_to_lin") if FarmCommands.guest else ""
 	var paid: int = await FarmCommands.request(&"sell_harvest_to_lin")
 	if FarmCommands.guest and paid <= 0 and is_inside_tree():
-		# 0 is also the answer when the host can't be reached.
-		_hud.push_log("NOTHING SOLD.")
+		# 0 may be an empty bin, a host refusal or a local one: say only what is true.
+		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id))
 
 
 func _refresh_jobs_hud() -> void:
@@ -2002,8 +2003,8 @@ func _on_rover_entered_bay() -> void:
 		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
 	if lin_greeted:
-		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. Press %s to sell." % [
-			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), Controls.prompt(&"sell_lin")])
+		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. %s Press %s to sell." % [
+			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), GameState.lin_bin_quote(GameState.local_player_id), Controls.prompt(&"sell_lin")])
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
 	if GameState.wheels_due():

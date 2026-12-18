@@ -113,7 +113,7 @@ func _refresh() -> void:
 			_quote.text = "Costs %d CR for %d. You hold %d CR." % [TradeRules.buy_cost(value, units, level), units, GameState.credits]
 			_trade.text = "Buy"
 		"sell":
-			_quote.text = "Pays %d CR for %d. You hold %d." % [TradeRules.sell_pay(value, units, level), units, TradeRules.stock(GameState, line.good)]
+			_quote.text = "Pays %d CR for one, %d CR for %d. You hold %d." % [TradeRules.sell_pay(value, 1, level), TradeRules.sell_pay(value, units, level), units, TradeRules.stock(GameState, line.good)]
 			_trade.text = "Sell"
 		_:
 			var target: String = line.get("get", "")

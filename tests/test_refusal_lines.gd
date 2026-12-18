@@ -156,6 +156,7 @@ func test_buy_standard_on_foot_quotes_the_price_bram_shows() -> String:
 	var made: Array = _farm_on_foot(GameState.TRACTOR_JOB_DONE)
 	var farm: Node = made[0]
 	GameState.tier1_unlocked = true
+	GameState.lab_gates_kept = GameState.all_lab_gate_ids()  # Exercise the priced catalog row.
 	var catalog: Array[String] = GameState.bram_catalog()
 	if catalog.is_empty():
 		return _end(made, "Bram's catalog is empty with tier 1 open.")

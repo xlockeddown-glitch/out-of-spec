@@ -272,8 +272,8 @@ func test_a_quest_is_offered_only_when_its_gates_hold() -> String:
 		_quest("lab", wait, {}, { "lab_level": 2 }),
 		_quest("band", wait, {}, { "band": "Trusted" }),
 		_quest("skill", wait, {}, { "skill": { "id": "calibration", "level": 2 } }),
-		# The gate scales with the skill count (set for 7 skills): 8 is skills*8/7, rounded up, over; Calibration 2 and Agronomy 5 open it below.
-		_quest("total", wait, {}, { "total_level": 8 }),
+		# The gate scales with the skill count (set for 7 skills): 1 earned level scales to 5 across 31 skills; Calibration 2 and Agronomy 5 open it below.
+		_quest("total", wait, {}, { "total_level": 1 }),
 		_quest("points", wait, {}, { "quest_points": 1 }),
 		_quest("both", wait, {}, { "lab_level": 2, "quest_done": ["first", "never"] }),
 		_quest("unknown", wait, {}, { "moon_phase": 3 }),
@@ -317,8 +317,8 @@ func _check_gates(gs: GameStateScript) -> String:
 	gs.update_quests(both)
 	if not gs.quest_state.has("skill") or gs.quest_state.has("total"):
 		return "The skill gate reads the best player present: %s" % [_offered(gs)]
-	if QuestEngine.total_level(gs, GUEST) != gs.skill_ids().size() + 1:
-		return "Total level is the levels added up."
+	if QuestEngine.total_level(gs, GUEST) != 1:
+		return "Total level counts only earned levels."
 	if gs.quest_state.has("total"):
 		return "31 skills at level 1 must not open a total level gate early."
 	gs.give_skill_xp("agronomy", gs.xp_for_level(5), GUEST)
@@ -401,7 +401,7 @@ func _check_checks(gs: GameStateScript) -> String:
 	gs.give_skill_xp("agronomy", gs.xp_for_level(4), HOST)
 	gs.give_lab_xp(gs.xp_for_level(3))
 	if _value(gs, "level", { "skill": "agronomy" }) != 4 or _value(gs, "level", { "skill": "lab" }) != 3 \
-			or _value(gs, "level", { "skill": "total" }) != gs.skill_ids().size() + 3:
+			or _value(gs, "level", { "skill": "total" }) != 3:
 		return "level reads a skill, the lab and the total."
 	if not gs.till(CELL, HOST) or not gs.till(CELL + Vector3i(1, 0, 0), GUEST):
 		return "The test's cells must till."

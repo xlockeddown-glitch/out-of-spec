@@ -216,8 +216,28 @@ func test_score_cap_is_what_the_result_reports() -> String:
 	var result: Dictionary = gs.complete_job(job_id)
 	var text: String = gs.job_result_text(result)
 	_done(gs)
-	if int(result["points"]) != 1 or text.find("credibility +1") < 0:
+	if int(result["points"]) != 1 or text.find("Trust +1: job done") < 0:
 		return "At 99 points a clean job must report +1, got '%s'." % text
+	return ""
+
+
+## The receipt states the trust that moved, not the points asked for.
+func test_receipts_use_the_clamped_trust_delta() -> String:
+	var cases := [["lin_soil_probe", true, false, "late job"], ["relay_inclinometer", false, true, "untraceable job"], ["relay_inclinometer", true, true, "late, untraceable job"]]
+	for case: Array in cases:
+		var gs: GameStateScript = _make_state()
+		var job_id: String = _take(gs, case[0])
+		gs.credibility = 2
+		if case[1]:
+			GameClock.elapsed_days = float(int(gs.active_job(job_id)["due_day"])) + 0.25
+		if case[2]:
+			gs.get_sensor("rotary_table").cal_due_day = GameClock.get_day_index() - 1
+		var result: Dictionary = gs.complete_job(job_id)
+		var text: String = gs.job_result_text(result)
+		var left: int = gs.credibility
+		_done(gs)
+		if left != 0 or int(result["points"]) != -2 or text.find("Trust −2: %s." % case[3]) < 0:
+			return "At 2 trust a %s must report Trust −2, got %d and '%s'." % [case[3], int(result.get("points", 0)), text]
 	return ""
 
 
@@ -269,12 +289,11 @@ func test_abandoned_job_is_cancelled_after_grace() -> String:
 	gs._expire_jobs(due + grace + 1)
 	var gone: bool = gs.active_job(job_id).is_empty()
 	var credibility: int = gs.credibility
-	var points: int = _cfg(gs, "abandoned_job_points")
 	_done(gs)
 	if not kept or not gone:
 		return "A job must stay through its grace days and be cancelled after."
-	if credibility != 30 + points:
-		return "A cancelled job must cost %d credibility, now %d." % [points, credibility]
+	if credibility != 30:
+		return "Expiry alone must not cost trust."
 	return ""
 
 

@@ -32,7 +32,7 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	var quests: Array = [
 		_quest("lab_q", "lab", "farm", [_step("a"), _step("b")], "orin"),
 		_quest("story_q", "story", "farm", [_step("a"), _step("b"), _step("c")]),
-		_quest("own_q", "personal", "player", [_step("dig", "counter", { "counter": "dig", "at_least": 3 })], "orin"),
+		_quest("own_q", "personal", "player", [_step("dig", "counter", { "counter": "dig", "at_least": 3 })], "orin").merged({ "rewards": { "credits": 75 } }, true),
 		_quest("not_offered", "story", "farm", [_step("a")]),
 	]
 	var farm_state: Dictionary = { "lab_q": _entry(), "story_q": _entry(["a"]), "own_q": _entry(["dig"], 2), "gone_from_data": _entry() }
@@ -42,10 +42,13 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	# Story first, then lab, then the player's own: by kind, not by the file.
 	if _ids(open) != ["story_q", "lab_q", "own_q"] or not (lists[QuestLog.DONE] as Array).is_empty():
 		return "Got %s" % [lists]
-	if open[0] != { "id": "story_q", "kind": "story", "giver": "LIN", "title": "Title of story_q", "step": "Do b.", "have": 0, "need": 0, "day": -1, "reward": "" }:
+	if open[0] != { "id": "story_q", "kind": "story", "giver": "LIN", "title": "Title of story_q", "step": "Do b.", "have": 0, "need": 0, "day": -1, "reward": "", "pay": "no pay" }:
 		return "The row is the giver, the title and the first step not done: %s" % [open[0]]
-	if QuestLog.title_text(open[0]) != "LIN: Title of story_q  (story)" or QuestLog.step_text(open[0]) != "Do b.":
+	if QuestLog.title_text(open[0]) != "LIN: Title of story_q  (story)  -  no pay" or QuestLog.step_text(open[0]) != "Do b.":
 		return "Got '%s' and '%s'" % [QuestLog.title_text(open[0]), QuestLog.step_text(open[0])]
+	# A quest that pays shows its real reward.
+	if open[2]["pay"] != "75 CR" or QuestLog.title_text(open[2]) != "ORIN: Title of own_q  (personal)  -  75 CR":
+		return "A paying quest shows its credits: %s" % [open[2]]
 	# A player's own quest is read from their own entries, never the farm's.
 	if open[2]["have"] != 2 or open[2]["need"] != 3 or QuestLog.step_text(open[2]) != "Do dig.  2 of 3":
 		return "A counting step says how far it is: %s" % [open[2]]
@@ -183,7 +186,7 @@ func test_only_the_latest_ask_is_listed() -> String:
 	var open: Array = lists[QuestLog.OPEN]
 	if _ids(open) != ["ask_a"] or not (lists[QuestLog.DONE] as Array).is_empty():
 		return "The older ask is gone, done or not: %s" % [lists]
-	if QuestLog.title_text(open[0]) != "ORIN: Title of ask_a  (today)" or QuestLog.step_text(open[0]) != "Do till.  4 of 6":
+	if QuestLog.title_text(open[0]) != "ORIN: Title of ask_a  (today)  -  no pay" or QuestLog.step_text(open[0]) != "Do till.  4 of 6":
 		return "Got '%s' and '%s'" % [QuestLog.title_text(open[0]), QuestLog.step_text(open[0])]
 	own_state["ask_a"] = _entry(["till"], DAY, { "till": 6 }, DAY)
 	lists = QuestLog.build(quests, {}, own_state)

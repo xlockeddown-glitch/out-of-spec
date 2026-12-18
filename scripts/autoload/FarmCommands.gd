@@ -93,15 +93,10 @@ func _ready() -> void:
 func request(action: StringName, arguments: Array = []) -> Variant:
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
-	var checked: String = problem(action, arguments)
-	if checked != "":
-		return refusal(action, _bad_request(action, checked))
-	if not remote.is_valid():
-		return refusal(action, "Not connected to the host.")
-	# A second press before the answer must not act twice.
+	var local: String = local_refusal(action, arguments)
+	if local != "":
+		return refusal(action, local)
 	var presence: bool = action in SIDE_ACTIONS
-	if _waiting_side.has(action) if presence else _waiting:
-		return refusal(action, "Still waiting for the host.")
 	var my_id: int = 0
 	if presence:
 		_waiting_side[action] = true
@@ -117,6 +112,29 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if typeof(answer) != _method(action)["return"]["type"]:
 		return refusal(action, "The host gave no answer.")
 	return answer
+
+
+## Why a guest's request would be refused here, before it reaches the host ("" if
+## it would be sent). A host's own answer never comes through this.
+func local_refusal(action: StringName, arguments: Array = []) -> String:
+	var checked: String = problem(action, arguments)
+	if checked != "":
+		return _bad_request(action, checked)
+	if not remote.is_valid():
+		return "Not connected to the host."
+	# A second press before the answer must not act twice.
+	if _waiting_side.has(action) if action in SIDE_ACTIONS else _waiting:
+		return "Still waiting for the host."
+	return ""
+
+
+## What a guest is told when a sale answer is 0 (the host's reason is not sent).
+## Only says what is true whatever the reason: it does not claim the bin is empty.
+func nothing_sold_text(local_reason: String, player_id: String) -> String:
+	if local_reason != "":
+		return "No sale confirmed. " + local_reason
+	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
+	return "No sale confirmed. Lin pays %d CR for a Dust Turnip (in spec)." % pays
 
 
 ## Clears the command wait flag when a caller gives up on a reply (e.g. airlock
@@ -139,7 +157,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
-		return "Use the trader in the dome."
+		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""
+		return ("Use the trader in the dome. " + quote).strip_edges()
 	if reason == "" and action in WalkPuzzles.AREA_ACTIONS:
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):

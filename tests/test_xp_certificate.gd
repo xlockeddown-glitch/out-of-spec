@@ -360,7 +360,7 @@ func _check_s1(gs: GameStateScript) -> String:
 	# The kit is founding stock, so its step is done as the quest is accepted.
 	if entry.is_empty() or entry["steps_done"] != ["kit"] or int(entry["done"]) >= 0:
 		return "S1 is offered the morning of day 2, the kit already owned: %s" % [entry]
-	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation thinks the bed is at 40 %. Your turnip disagrees. I trust the turnip. Calibrate the soil probe against the gravimetric kit.") != 1:
+	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation thinks the bed is at 40 %. Your turnip disagrees. I trust the turnip. Dust Turnip: from 36 CR each in spec, 29 CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit.") != 1:
 		return "Lin offers it in her own words: %s" % [gs.phone_log]
 	# A turnip sold before the probe is calibrated is not the quest's crate: the
 	# sale counts from when the calibration step is done.
