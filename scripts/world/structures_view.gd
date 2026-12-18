@@ -200,6 +200,10 @@ func _cap_lights() -> void:
 		var camera: Camera3D = get_viewport().get_camera_3d()
 		if camera != null:
 			focus = camera.global_position
+		else:
+			_cap_left = 0.0  # no camera yet: try again next frame, not in 0.5 s
+	else:
+		_cap_left = 0.0
 	lamps.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
 		return a.global_position.distance_squared_to(focus) < b.global_position.distance_squared_to(focus))
 	for i: int in lamps.size():
