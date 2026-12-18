@@ -453,6 +453,8 @@ func test_the_tunnel_rover_and_unknown_rovers_never_post_a_surface_biome() -> St
 	var rovers: Node = _rovers(_session())
 	var state: Node = rovers.farm
 	state.rover_transforms[state.TUNNEL_ROVER] = Transform3D.IDENTITY
+	# A zone trip is on: the zone rover is not "away", yet tunnel coordinates are no surface map.
+	state.rover_zone = "lava_tubes"
 	_drive_to_lab(rovers, state.TUNNEL_ROVER)
 	_drive_to_lab(rovers, "rover_not_on_the_farm")
 	return _end_with("" if state.phone_log.is_empty() else "Off the surface posted %s" % [state.phone_log])
