@@ -213,7 +213,7 @@ func placing() -> bool:
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera:
-		var facing: Basis = _basis_facing_camera(camera.global_basis)
+		var facing: Basis = camera.global_basis
 		if facing != _label_basis:
 			_label_basis = facing
 			for label: Label3D in _piece_labels:
@@ -221,11 +221,6 @@ func _process(_delta: float) -> void:
 	if _mode == "":
 		return
 	_update_ghost(get_viewport().get_mouse_position())
-
-
-## Label3D draws on its local -Z face. Flip X and Z so that face points at the camera.
-func _basis_facing_camera(camera_basis: Basis) -> Basis:
-	return Basis(-camera_basis.x, camera_basis.y, -camera_basis.z)
 
 
 func _unhandled_input(event: InputEvent) -> void:

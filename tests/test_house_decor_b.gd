@@ -315,8 +315,10 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 		camera.global_basis = original.rotated(Vector3.RIGHT, angle)
 		await tree.process_frame
 		await tree.process_frame
-		# Label3D draws on its -Z face. That normal must point toward the camera.
-		var visible_normal: Vector3 = -decor_label.global_basis.z
+		# Label3D reads on its +Z face (billboard basis = camera basis). +Z must point toward the camera and X must match, or the text is mirrored.
+		var visible_normal: Vector3 = decor_label.global_basis.z
+		if not decor_label.global_basis.x.is_equal_approx(camera.global_basis.x):
+			problems.append("The chair label text is mirrored at %s." % angle)
 		var toward_camera: Vector3 = camera.global_position - decor_label.global_position
 		if visible_normal.dot(toward_camera) <= 0.0:
 			problems.append("The chair label must face the house camera at %s." % angle)
