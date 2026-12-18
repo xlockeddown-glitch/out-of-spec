@@ -78,7 +78,10 @@ func refresh(terrain_changed: bool = false) -> void:
 		add_child(built)
 		_nodes[origin] = built
 		_shown[origin] = sig
+	# Cap now so new lamps never flash on, then again on the next frame: at _ready the
+	# camera may not be current yet. The 0.5 s timer is only for idle re-caps.
 	_cap_lights()
+	_cap_left = 0.0
 
 
 ## The green or red preview. `on` false removes it. Freed at once.

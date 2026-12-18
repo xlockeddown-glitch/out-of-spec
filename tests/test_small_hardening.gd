@@ -10,6 +10,29 @@ func test_route_between_two_gates_is_not_empty() -> String:
 		return "route_nodes(gate_west, gate_south) is empty: %s" % [nodes]
 	if PathNetwork.route("gate_west", "gate_south").is_empty():
 		return "route(gate_west, gate_south) has no line, nodes %s." % [nodes]
+	if not nodes.has(PathNetwork.FARM):
+		return "The gate-to-gate route should cross the farm: %s" % [nodes]
+	return ""
+
+
+func test_route_with_no_road_stays_empty() -> String:
+	var nodes: Array[String] = PathNetwork.route_nodes("gate_west", "no_such_node")
+	if not nodes.is_empty():
+		return "A pair with no road must give no route: %s" % [nodes]
+	if not PathNetwork.route("gate_west", "no_such_node").is_empty():
+		return "A pair with no road must give no line."
+	return ""
+
+
+## refresh() leaves the light cap due on the next frame (the camera may not be ready at _ready).
+func test_structures_refresh_leaves_the_light_cap_due() -> String:
+	var view := StructuresView.new()
+	view._cap_left = 99.0
+	view.refresh()
+	var left: float = view._cap_left
+	view.free()
+	if left > 0.0:
+		return "After refresh the next _process should re-cap at once, timer is %s." % left
 	return ""
 
 

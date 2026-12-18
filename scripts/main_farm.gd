@@ -748,8 +748,8 @@ func _process(delta: float) -> void:
 	if _inspect_left > 0.0:
 		_inspect_left -= delta
 		return
-	# The bottom hint is the farm's own status lines. A hovered prop (mouse or pad)
-	# adds its text in front but no longer owns the line.
+	# The bottom hint is the farm's own status lines. A prop under the mouse
+	# (only mouse hover sets Clickable.hovered on the farm) adds its text in front but no longer owns the line.
 	var hovered: Clickable = Clickable.hovered
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if hover_text != "" else ScopeTheme.INK)

@@ -430,6 +430,9 @@ func test_validator_needs_recipe_rewards_to_name_a_real_recipe() -> String:
 	rewards["recipe_" + QUEST_RECIPE] = "yes"
 	if QuestEngine.data_problem(quest) == "":
 		return "A recipe_<id> reward that is not true must be a data problem."
+	rewards["recipe_" + QUEST_RECIPE] = false
+	if QuestEngine.data_problem(quest) == "":
+		return "A recipe_<id> reward of false must be a data problem."
 	return ""
 
 
