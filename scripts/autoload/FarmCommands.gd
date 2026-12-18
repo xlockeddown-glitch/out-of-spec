@@ -39,7 +39,8 @@ const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
 ## What a player reads when a request fails the argument checks. The technical reason
 ## (problem()'s text, with the action id) goes to the log only.
-const BAD_REQUEST_REFUSAL: String = "That didn't work. Try it again from its panel." # [PLACEHOLDER]
+const BAD_REQUEST_REFUSAL: String = "That request was rejected." # [PLACEHOLDER]
+const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not accepted." # [PLACEHOLDER]
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
@@ -156,7 +157,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M:
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
-		reason = CoopWalkers.REFUSAL
+		reason = on_foot_line(action, arguments, player_id)
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
 		reason = CoopWalkers.RIDING_REFUSAL
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
@@ -342,10 +343,35 @@ func _near_cell(cell: Vector3i, stand: Vector2) -> bool:
 	return middle.distance_to(stand) <= CELL_REACH_M
 
 
-## The player's line for a request that failed problem(); the technical reason is only printed.
+## The player's line for a request that failed problem(): it names the argument that was
+## rejected when problem() did. The technical reason (with the action id) is only printed.
 func _bad_request(action: StringName, technical: String) -> String:
 	print("FarmCommands: refused %s: %s" % [action, technical])
-	return BAD_REQUEST_REFUSAL
+	var named: RegEx = RegEx.create_from_string("has a bad (\\w+)\\.")
+	var found: RegExMatch = named.search(technical)
+	return bad_argument_text(found.get_string(1)) if found != null else BAD_REQUEST_REFUSAL
+
+
+## "That request was rejected: its units were not accepted." for the argument `argument`.
+func bad_argument_text(argument: String) -> String:
+	return BAD_ARGUMENT_REFUSAL % argument.replace("_", " ")
+
+
+## What someone on foot reads for `action` when the farm does not take it from them. The pump
+## and Bram's standards say what is needed and the price; the rest use the on-foot line,
+## or the tractor's errand while the host's tractor is still locked.
+func on_foot_line(action: StringName, arguments: Array, player_id: String) -> String:
+	var errand: String = _farm().tractor_errand_line(player_id)
+	var need: String = errand if errand != "" else "Get in the rover first."
+	match action:
+		&"buy_pump":
+			return "On foot. The pump costs %d CR, bought with the rover at the aquifer crate. %s" % [AquiferDepth.PUMP_COST_CREDITS, need]
+		&"buy_standard":
+			# Only what Bram's panel offers has a price to quote; anything else would read "0 CR".
+			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
+			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
+			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 
 ## Why these can't be asked for, or "". The values are GameState's to judge.

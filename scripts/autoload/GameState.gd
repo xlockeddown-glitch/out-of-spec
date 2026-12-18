@@ -2888,6 +2888,16 @@ func tractor_hint(player_id: String = "") -> String:
 	return ""
 
 
+## What the host on foot must do before the tractor will take them, or "" when it is not
+## locked for this player. Not yet picked up: fetch the part. Picked up: fit it.
+func tractor_errand_line(player_id: String = "") -> String:
+	if not tractor_locked() or _player(player_id) != HOST_PLAYER_ID:
+		return ""
+	if tractor_job >= TRACTOR_JOB_INVENTORY or tractor_has_part(player_id):
+		return "The %s is in your pack. Fit it at the tractor first." % TRACTOR_PART_NAME
+	return "The tractor needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
+
+
 ## The road to the errand place, as PathNetwork works it out.
 func tractor_route() -> Array[Vector2]:
 	return PathNetwork.route("rover_start", TRACTOR_ERRAND_SITE)

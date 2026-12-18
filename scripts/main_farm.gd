@@ -1677,8 +1677,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
+			# On foot comes first: the headlights are the rover's, and no one is in it.
 			get_viewport().set_input_as_handled()
-			_say_now_and_then(HEADLIGHTS_AUTOMATIC)
+			_refuse_on_foot()
 		elif (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
 				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 			get_viewport().set_input_as_handled()
@@ -2092,7 +2093,7 @@ func _try_buy_studs() -> void:
 
 
 func _try_buy_standard(standard_id: String) -> void:
-	if _refuse_on_foot():
+	if _refuse_on_foot(&"buy_standard", [standard_id]):
 		return
 	if not _bram_bay.rover_inside:
 		return
@@ -2281,12 +2282,12 @@ func _get_out_or_in() -> void:
 
 
 ## Farm work is done from the rover. True, and says so, if the player is out or riding.
-func _refuse_on_foot() -> bool:
+func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		_hud.push_log(CoopWalkers.RIDING_REFUSAL)
 		return true
 	if CoopWalkers.on_foot():
-		_hud.push_log(CoopWalkers.REFUSAL)
+		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id))
 		return true
 	return false
 

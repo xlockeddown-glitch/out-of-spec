@@ -411,7 +411,7 @@ func test_no_refusal_shown_to_a_player_has_an_action_id() -> String:
 		# One apostrophe is a contraction ("didn't"). A technical id is quoted on both sides.
 		var quote: int = text.find("'")
 		var quoted_id: bool = quote >= 0 and text.find("'", quote + 1) > quote
-		if text == "" or text.contains("upgrade_house") or text.contains("tier") or quoted_id:
+		if text == "" or text.contains("upgrade_house") or not text.contains("tier") or quoted_id:
 			problem = "A refusal shown to a player shows a technical reason: '%s'" % text
 	commands.state.free()
 	commands.free()

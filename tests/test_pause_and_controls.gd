@@ -508,15 +508,16 @@ func test_l_on_the_farm_says_the_headlights_are_automatic() -> String:
 	if problem == "" and (_said(farm, CoopWalkers.RIDING_REFUSAL) != 1 or _said(farm, line) != 1):
 		problem = "L while riding must say the riding refusal, not the headlights line."
 	CoopWalkers.riding.erase("player_1")
-	# On foot: the headlights line, not the on-foot refusal.
+	# On foot: the on-foot refusal, not the headlights line (slice 348).
+	var lights_said: int = _said(farm, line)
 	var rover: RoverController = farm.get(&"_rover")
 	var at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
 	CoopWalkers.out["player_1"] = [at.x, at.y, at.z, 0.0, 0.0]
 	farm.get(&"_hints_said").clear()
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_L))
-	if problem == "" and _said(farm, line) != 2:
-		problem = "L on foot on the farm must say the headlights are automatic."
+	if problem == "" and (_said(farm, CoopWalkers.REFUSAL) != 1 or _said(farm, line) != lights_said):
+		problem = "L on foot on the farm must give the on-foot refusal, not the headlights line."
 	return _end_farm(made, problem)
 
 
