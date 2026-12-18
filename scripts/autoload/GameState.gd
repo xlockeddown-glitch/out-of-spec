@@ -8318,8 +8318,23 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
 		_settle_orphaned_rover()
+	var line: String = _crossing_line(zone, into_tunnels)
+	if line != "":
+		post_phone(line)
 	rover_place_changed.emit()
 	return ""
+
+
+## The one phone line for the mouth: the zone's name going in, the surface biome
+## at the mouth coming out. Underground the surface area check stays silent.
+func _crossing_line(zone: String, into_tunnels: bool) -> String:
+	var title: String = ""
+	if into_tunnels:
+		title = str(ZoneData.zone(StringName(zone)).get("name", ""))
+	else:
+		var mouth: Vector3 = _mouth_of(zone)
+		title = BiomeData.display_name(BiomeData.biome_at(Vector2(mouth.x, mouth.z)))
+	return "Entering %s." % title if title != "" else ""
 
 
 # --- Fast travel (zones doc section 8.1, build step 7) ---------------------------
