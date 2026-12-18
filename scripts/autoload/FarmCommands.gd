@@ -58,8 +58,9 @@ const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_rela
 
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
-## The host gave no usable reply to the last request.
-var last_no_answer: bool = false
+## Per action: the host gave no usable reply to its last request (other
+## requests, like a place report, must not touch another action's entry).
+var _no_answer: Dictionary = {}
 ## A guest's way to the host: called with (action, arguments), it returns the
 ## host's answer, maybe later.
 var remote: Callable
@@ -94,7 +95,7 @@ func _ready() -> void:
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
-	last_no_answer = false
+	_no_answer[action] = false
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
 	var local: String = local_refusal(action, arguments)
@@ -114,7 +115,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:
-		last_no_answer = true
+		_no_answer[action] = true
 		return refusal(action, "The host gave no answer.")
 	return answer
 
@@ -138,7 +139,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 func nothing_sold_text(local_reason: String, player_id: String) -> String:
 	if local_reason != "":
 		return "No sale confirmed. " + local_reason
-	if last_no_answer:
+	if _no_answer.get(&"sell_harvest_to_lin", false):
 		return NO_ANSWER_SALE_TEXT
 	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
 	return "No sale confirmed. Lin pays %d CR for a Dust Turnip (in spec)." % pays

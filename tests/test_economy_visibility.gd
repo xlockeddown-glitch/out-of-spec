@@ -174,12 +174,19 @@ func test_guest_sale_timeout_is_not_a_refusal() -> String:
 	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return 0
 	var refused: Variant = await FarmCommands.request(&"sell_harvest_to_lin")
 	var refused_text: String = FarmCommands.nothing_sold_text("", "player_1")
+	# A stalled side request must not turn a later host 0 into a timeout.
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return null
+	await FarmCommands.request(&"report_place", ["dome"])
+	var side_text: String = FarmCommands.nothing_sold_text("", "player_1")
+	var local_text: String = FarmCommands.nothing_sold_text("The host is far.", "player_1")
 	FarmCommands.guest = was_guest
 	FarmCommands.remote = was_remote
 	if paid != 0 or refused != 0:
 		return "Both must still read as 0: %s / %s" % [paid, refused]
 	if stalled != "No answer from the host; try again.":
 		return "A timeout must say so: " + stalled
+	if "No answer" in side_text or not "The host is far." in local_text:
+		return "A side request must not set the sale timeout, and a local reason must win: %s / %s" % [side_text, local_text]
 	if "No answer" in refused_text or not "No sale confirmed." in refused_text:
 		return "A host 0 must stay a plain no-sale line, and clear the timeout: " + refused_text
 	return ""
