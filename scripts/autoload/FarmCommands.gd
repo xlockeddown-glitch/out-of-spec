@@ -98,15 +98,17 @@ func _ready() -> void:
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
-	_request_count += 1
-	var number: int = _request_count
-	_newest[action] = number
-	_no_answer[action] = false
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
 	var local: String = local_refusal(action, arguments)
 	if local != "":
+		_no_answer[action] = false
 		return refusal(action, local)
+	# Only a request that reaches the host counts: a refused press is not the newest.
+	_request_count += 1
+	var number: int = _request_count
+	_newest[action] = number
+	_no_answer[action] = false
 	var presence: bool = action in SIDE_ACTIONS
 	var my_id: int = 0
 	if presence:
