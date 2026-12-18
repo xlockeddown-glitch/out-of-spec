@@ -32,7 +32,7 @@ func test_open_quests_are_listed_with_giver_title_and_next_step() -> String:
 	var quests: Array = [
 		_quest("lab_q", "lab", "farm", [_step("a"), _step("b")], "orin"),
 		_quest("story_q", "story", "farm", [_step("a"), _step("b"), _step("c")]),
-		_quest("own_q", "personal", "player", [_step("dig", "counter", { "counter": "dig", "at_least": 3 })], "orin").merged({ "rewards": { "credits": 75 } }),
+		_quest("own_q", "personal", "player", [_step("dig", "counter", { "counter": "dig", "at_least": 3 })], "orin").merged({ "rewards": { "credits": 75 } }, true),
 		_quest("not_offered", "story", "farm", [_step("a")]),
 	]
 	var farm_state: Dictionary = { "lab_q": _entry(), "story_q": _entry(["a"]), "own_q": _entry(["dig"], 2), "gone_from_data": _entry() }
