@@ -296,9 +296,13 @@ func test_trophy_takes_the_fish_and_dish_displays() -> String:
 	_expect(problems, gs.decor_stock("decor_dish_cabinet"), 0)
 	_expect(problems, House.saved_problem(gs.house_state), "")
 	_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
+	_expect(problems, Fishing.fish_items(gs, ME), held)
+	_expect(problems, gs.mount_trophy(fish_id, "decor_trophy_plaque", Vector3i.ZERO, 0, ME), "")
+	_expect(problems, Fishing.fish_items(gs, ME), [])
+	_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
 	_expect(problems, gs.remove_decor(Vector3i(3, 2, 0), ME), "")
 	_expect(problems, gs.decor_found, {"decor_trophy_plaque": 1, "decor_dish_cabinet": 1})
-	_expect(problems, Fishing.fish_items(gs, ME), [])
+	_expect(problems, Fishing.fish_items(gs, ME), held)
 	_done(gs)
 	return "\n".join(problems)
 
@@ -403,6 +407,173 @@ func test_shop_buy_and_quest_decor_rewards() -> String:
 	gs.update_quests([ME], false)
 	_expect(problems, gs.decor_stock("decor_quest_case"), 1)
 	_expect(problems, changes.size(), 1)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_legacy_and_duplicate_trophies_do_not_create_fish() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var id: String = _catch(gs, "tilapia", OTHER)
+	var before: Dictionary = gs.fish_bags.duplicate(true)
+	var extra: Dictionary = {"species": "tilapia", "length_cm": 30.0, "weight_kg": 1.0, "stars": 2}
+	var saved: Dictionary = gs.farm_to_dict()
+	saved["house_state"]["pieces"] = [_entry("decor_trophy_mount", Vector2i.ZERO, 0, 0, extra)]
+	_expect(problems, gs.farm_from_dict(saved), "")
+	_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
+	for bad_id: String in [id, "f0", "x1", "f1x"]:
+		extra["fish_id"] = bad_id
+		gs.house_state["pieces"].append(_entry("decor_trophy_mount", Vector2i.ZERO, 0, 0, extra))
+		_expect(problems, gs.remove_decor(Vector3i.ZERO, ME), "")
+	_expect(problems, gs.fish_bags, before)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_full_bag_keeps_trophy_mounted() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	_level(gs, "decorating", 20)
+	gs.credits = 200
+	var fish_id: String = _catch(gs, "tilapia")
+	_expect(problems, gs.buy_decor("decor_trophy_mount", ME), "")
+	_expect(problems, gs.mount_trophy(fish_id, "decor_trophy_mount", Vector3i.ZERO, 0, ME), "")
+	for i: int in Fishing.BAG_CAP:
+		_catch(gs, "tilapia")
+	var held: Array[Dictionary] = Fishing.fish_items(gs, ME)
+	var before: Dictionary = gs.fish_bags.duplicate(true)
+	if gs.remove_decor(Vector3i.ZERO, OTHER) == "":
+		problems.append("Removing a trophy with a full bag would lose a fish.")
+	_expect(problems, Fishing.fish_items(gs, ME), held)
+	_expect(problems, gs.fish_bags, before)
+	_expect(problems, gs.decor_stock("decor_trophy_mount"), 0)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_moving_decor_skips_level_and_slot_checks() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	_level(gs, "decorating", 18)
+	gs.credits = 5000
+	_expect(problems, gs.buy_decor("decor_shop_wardrobe", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_wardrobe", Vector3i(0, 0, 0), 0, ME), "")
+	for i: int in 6:
+		_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+		_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(i, 1, 0), 0, ME), "")
+	_level(gs, "decorating", 1)
+	var before: Dictionary = gs.house_state.duplicate(true)
+	for dest: Vector3i in [Vector3i(0, 1, 0), Vector3i(5, 0, 0), Vector3i(0, 0, 1)]:
+		if gs.move_decor(Vector3i.ZERO, dest, 0, ME) == "":
+			problems.append("Invalid move accepted at %s." % dest)
+		_expect(problems, gs.house_state, before)
+	_expect(problems, gs.move_decor(Vector3i(0, 1, 0), Vector3i(0, 2, 0), 0, ME), "")
+	_expect(problems, gs.move_decor(Vector3i(0, 0, 0), Vector3i(2, 2, 0), 1, ME), "")
+	_expect(problems, gs.decor_stock("decor_shop_wardrobe"), 0)
+	if not gs.house_state["pieces"].is_empty():
+		_expect(problems, gs.house_state["pieces"][0]["cell"], Vector2i(2, 2))
+		_expect(problems, gs.house_state["pieces"][0]["rot"], 1)
+	_expect(problems, gs.buy_decor("decor_shop_wardrobe", ME), "")
+	var refused: String = gs.place_decor("decor_shop_wardrobe", Vector3i(4, 2, 0), 0, ME)
+	if not refused.contains("Decorating"):
+		problems.append("Placing must still check the decorating level, got '%s'." % refused)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_rotated_wall_piece_stays_on_the_wall() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	for rot: int in 4:
+		var size: Vector2i = Vector2i(1, 2) if rot % 2 == 1 else Vector2i(2, 1)
+		_expect(problems, House.footprint("decor_shop_curtain", rot), size)
+	_expect(problems, House.footprint("decor_shop_wardrobe", 1), Vector2i(1, 2))
+	_level(gs, "decorating", 20)
+	gs.credits = 500
+	_expect(problems, gs.buy_decor("decor_shop_curtain", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_curtain", Vector3i(0, 0, 0), 1, ME), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 0)
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(0, 1, 0), 0, ME), "")
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(1, 0, 0), 0, ME), "Something is already there.")
+	_expect(problems, gs.move_decor(Vector3i(0, 0, 0), Vector3i(2, 0, 0), 3, ME), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 0)
+	_expect(problems, gs.house_state["pieces"][0]["cell"], Vector2i(2, 0))
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(2, 1, 0), 0, ME), "")
+	_expect(problems, gs.buy_decor("decor_shop_chair", ME), "")
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(3, 0, 0), 0, ME), "Something is already there.")
+	var old: Dictionary = gs.house_state.duplicate(true)
+	old["pieces"][0]["rot"] = 3
+	_expect(problems, House.clean(old)["pieces"][0]["rot"], 3)
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_old_wall_rotation_saves_keep_their_cells() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var saved: Dictionary = gs.farm_to_dict()
+	var curtain: Dictionary = _entry("decor_shop_curtain", Vector2i(5, 0), 1)
+	saved["house_state"] = {"tier": 0, "pieces": [curtain], "xp": {}}
+	_expect(problems, gs.farm_from_dict(saved), "")
+	var loaded: Dictionary = gs.house_state["pieces"][0]
+	_expect(problems, loaded["cell"], curtain["cell"])
+	_expect(problems, loaded["rot"], curtain["rot"])
+	_expect(problems, House.footprint(str(loaded["piece"]), int(loaded["rot"])), Vector2i(1, 2))
+	var beside: Dictionary = _entry("decor_shop_curtain", Vector2i.ZERO, 1)
+	var chair: Dictionary = _entry("decor_shop_chair", Vector2i(1, 0))
+	saved["house_state"] = {"tier": 0, "pieces": [beside, chair], "xp": {}}
+	_expect(problems, gs.farm_from_dict(saved), "")
+	_expect(problems, gs.house_state["pieces"][0]["rot"], 1)
+	_expect(problems, gs.house_state["pieces"][0]["cell"], Vector2i.ZERO)
+	_expect(problems, gs.house_state["pieces"][1]["cell"], Vector2i(1, 0))
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_unknown_decor_in_an_old_save_is_skipped() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	var saved: Dictionary = gs.farm_to_dict()
+	var chair: Dictionary = _entry("decor_shop_chair", Vector2i(2, 1))
+	var table: Dictionary = _entry("decor_shop_table", Vector2i.ZERO)
+	var unknown: Dictionary = _entry("decor_from_an_old_catalog", Vector2i(2, 1))
+	saved["house_state"] = {"tier": 0, "pieces": [table, unknown, chair]}
+	saved["decor_found"] = {unknown["piece"]: 2, chair["piece"]: 1}
+	saved["house_state"]["xp"] = {ME: {"day": 1, "paid": [unknown["piece"], "decor_place_shop"]}}
+	# Keep the expected unknown-id warning out of the clean test log.
+	var printing: bool = Engine.print_error_messages
+	Engine.print_error_messages = false
+	var loaded: String = gs.farm_from_dict(saved)
+	var was_guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	var bytes: PackedByteArray = SaveGame.to_bytes({"clock": FarmSync.clock(gs), "farm": saved})
+	_expect(problems, FarmSync.update(bytes, gs), "")
+	FarmCommands.guest = was_guest
+	Engine.print_error_messages = printing
+	_expect(problems, loaded, "")
+	_expect(problems, gs.house_state["pieces"], [table, chair])
+	_expect(problems, gs.house_state["xp"], {ME: {"day": 1, "paid": ["decor_place_shop"]}})
+	_expect(problems, gs.decor_found, {"decor_shop_chair": 1})
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_all_floors_reward_needs_more_than_one_floor() -> String:
+	var gs: GameStateScript = _state()
+	var problems: Array[String] = []
+	_level(gs, "decorating", 90)
+	gs.decor_found["decor_shop_chair"] = 4
+	for tier: int in 3:
+		_expect(problems, House.rooms(tier).size(), [1, 1, 2][tier])
+		gs.house_state["tier"] = tier
+		_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(tier, 0, 0), 0, ME), "")
+		if "decor_all_floors" in gs.house_state["xp"][ME]["paid"]:
+			problems.append("Tier %d paid decor_all_floors with only one decorated floor." % tier)
+	_expect(problems, gs.place_decor("decor_shop_chair", Vector3i(0, 0, 1), 0, ME), "")
+	_expect(problems, "decor_all_floors" in gs.house_state["xp"][ME]["paid"], true)
 	_done(gs)
 	return "\n".join(problems)
 

@@ -28,6 +28,8 @@ const GHOST_OK := Color(0.40, 0.95, 0.50, 0.55)
 const GHOST_BAD := Color(0.95, 0.35, 0.30, 0.55)
 
 var _pieces_root: Node3D
+var _piece_labels: Array[Label3D] = []
+var _label_basis: Basis
 var _rooms_root: Node3D
 var _camera: Camera3D
 var _previous_camera: Camera3D
@@ -81,6 +83,7 @@ func refresh() -> void:
 	for child: Node in _rooms_root.get_children():
 		_rooms_root.remove_child(child)
 		child.queue_free()
+	_piece_labels.clear()
 	for child: Node in _pieces_root.get_children():
 		_pieces_root.remove_child(child)
 		child.queue_free()
@@ -208,6 +211,13 @@ func placing() -> bool:
 
 
 func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera:
+		var facing: Basis = camera.global_basis
+		if facing != _label_basis:
+			_label_basis = facing
+			for label: Label3D in _piece_labels:
+				label.global_basis = _label_basis
 	if _mode == "":
 		return
 	_update_ghost(get_viewport().get_mouse_position())
@@ -221,7 +231,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cancel_placement()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		get_viewport().set_input_as_handled()
-		_rot = (_rot + 1) % 4
+		_rot = House.placement_rot(_piece, (_rot + 1) % 4)
 		_update_ghost(get_viewport().get_mouse_position())
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -286,7 +296,7 @@ func _update_ghost(screen: Vector2) -> void:
 	(_ghost.mesh as BoxMesh).size = Vector3(size.x * CELL_M * 0.9, height, size.y * CELL_M * 0.9)
 	var moving: bool = _mode == "move"
 	var index: int = GameState._house_index_at(Vector2i(_from.x, _from.y), _from.z) if moving else -1
-	var check: Dictionary = GameState._house_check(GameState.local_player_id, [_piece] if moving else [], index)
+	var check: Dictionary = GameState._house_check(GameState.local_player_id, index)
 	var can_place: bool = (not moving or index >= 0) and House.problem(_piece, _cell, _rot, check, _floor) == ""
 	_ghost_material.albedo_color = GHOST_OK if can_place else GHOST_BAD
 	_ghost.visible = not row.is_empty()
@@ -438,9 +448,11 @@ func _add_piece_box(entry: Dictionary) -> void:
 		label.text = "Dish: %s" % Cooking.dish_name(str(extra["dish"]))
 	label.pixel_size = 0.003
 	label.font_size = 32
-	label.position = Vector3(0, 1.1, 0)
+	label.position = Vector3(0, maxf(1.1, mesh.position.y + height * 0.5 + 0.05), 0)
 	node.add_child(label)
 	_pieces_root.add_child(node)
+	label.global_basis = _label_basis
+	_piece_labels.append(label)
 
 
 func _piece_height(row: Dictionary) -> float:
