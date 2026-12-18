@@ -169,6 +169,8 @@ func _exit_tree() -> void:
 func _bind_deposits() -> void:
 	if not GameState.workshop_changed.is_connected(_refresh_deposits):
 		GameState.workshop_changed.connect(_refresh_deposits)
+	if not GameState.walk_areas_changed.is_connected(_on_walk_areas_changed):
+		GameState.walk_areas_changed.connect(_on_walk_areas_changed)
 	if not GameClock.day_started.is_connected(_on_deposit_day):
 		GameClock.day_started.connect(_on_deposit_day)
 	if not GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
@@ -178,6 +180,8 @@ func _bind_deposits() -> void:
 func _unbind_deposits() -> void:
 	if GameState.workshop_changed.is_connected(_refresh_deposits):
 		GameState.workshop_changed.disconnect(_refresh_deposits)
+	if GameState.walk_areas_changed.is_connected(_on_walk_areas_changed):
+		GameState.walk_areas_changed.disconnect(_on_walk_areas_changed)
 	if GameClock.day_started.is_connected(_on_deposit_day):
 		GameClock.day_started.disconnect(_on_deposit_day)
 	if GameClock.guest_time_shown.is_connected(_on_guest_time_for_deposits):
@@ -195,6 +199,11 @@ func _on_guest_time_for_deposits() -> void:
 		return
 	_deposit_day = day
 	_refresh_deposits()
+
+
+func _on_walk_areas_changed(changed_id: String) -> void:
+	if changed_id == area.id and is_inside_tree():
+		refresh()
 
 
 func _refresh_deposits() -> void:
@@ -323,9 +332,8 @@ func readout_text() -> String:
 
 
 ## Re-reads the saved lever and cache state (it can change through the host) and shows it.
-# TODO(slice 324 review, 5) [PLACEHOLDER]: a guest gets GameState.walk_areas and walk_collectibles only on join,
-# so a guest upstairs does not see the host throw the lab breaker (no signal carries them; showing them
-# needs a network message and a PROTOCOL bump to 121, with the pins in tests/test_farm_sync.gd).
+# Slice 343: the host sends a guest each changed area at once (CoopSync walk_area), and the scene
+# refreshes on GameState.walk_areas_changed as well as every 0.5 s.
 func refresh() -> void:
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:

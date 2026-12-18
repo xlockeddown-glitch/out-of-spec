@@ -59,7 +59,7 @@ static func mine(farm: Node, area_id: String, node_id: String, player_id: String
 	if tool != "" and not has_pickaxe(farm.tools, tool):
 		return "Requires a %s." % FabRules.material_name(tool)
 	state.node_taken_days[node_id] = day
-	farm.walk_areas[area_id] = state.to_dict()
+	farm.save_walk_area(area_id, state)
 	var count: int = int(node.count)
 	match node.reward:
 		"stone":

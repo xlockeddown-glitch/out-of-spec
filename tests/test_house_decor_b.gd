@@ -64,7 +64,7 @@ func test_guest_request_path_and_sync() -> String:
 		FarmCommands.guest = false
 	_fixtures._expect(problems, guest_updates.size(), routed.size())
 	_fixtures._expect(problems, host.credits, 5000 - 400 - 750 - 1200 - 80 - 65 - int(House.piece("decor_shop_chair")["price"]))
-	_fixtures._expect(problems, CoopSession.PROTOCOL, 128)
+	_fixtures._expect(problems, CoopSession.PROTOCOL, 129)
 	FarmCommands.guest = good_guest
 	guest_cmd.free()
 	host_cmd.free()

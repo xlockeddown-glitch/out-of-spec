@@ -313,7 +313,11 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 		stand = Vector2((pose as Array)[0], (pose as Array)[2])
 	else:
 		var rover_id: String = farm.rover_for(player_id)
-		if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
+		# Slice 343: a guest whose rover is away (the tunnels, lent out) has no farm to build on;
+		# other cell actions are judged elsewhere, and a rover not yet placed has no reach to hold to.
+		if farm.rover_is_away(rover_id):
+			return not (moving or placing)
+		if not farm.rover_transforms.has(rover_id):
 			return true
 		var rover: Vector3 = farm.parked_rover_transform(rover_id).origin
 		stand = Vector2(rover.x, rover.z)
