@@ -412,6 +412,7 @@ func test_total_level_milestone_titles() -> String:
 		problem = "No title should show at total level 0."
 	# The table's levels are for 7 skills and scale with the skill count, so 31 skills at level 1 open nothing.
 	var need: int = Cosmetics.title_level(43, gs.skill_ids().size())
+	var need_total: int = need
 	if Cosmetics.title_level(43, gs.skill_ids().size()) <= gs.skill_ids().size() or Cosmetics.title_level(43, 7) != 43:
 		return "Apprentice must scale with the skill count."
 	for skill: String in gs.skill_ids():
@@ -420,7 +421,7 @@ func test_total_level_milestone_titles() -> String:
 			_set_skill_level(gs, skill, 1 + step, "player_1")
 			need -= step
 	if problem == "" and not "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
-		problem = "SKILLS view must show Apprentice at total 50."
+		problem = "SKILLS view must show Apprentice at total %d." % need_total
 	if problem == "" and Cosmetics.name_tag_text(gs, "player_1") != "Quill · Apprentice":
 		problem = "Name tag must show 'Quill · Apprentice', got '%s'." % Cosmetics.name_tag_text(gs, "player_1")
 	var coop_text: String = CoopUI.players_text(["player_1"], "player_1", {}, false, gs)

@@ -114,10 +114,14 @@ func test_trader_batch_is_not_unit_times_count() -> String:
 	var before := gs.credits
 	var refused := gs.trade_sell("sell_greens", 10)
 	var got := gs.credits - before
+	var receipt: String = "\n".join(gs.phone_log)
 	gs.free()
-	if refused != "" or got != TradeRules.sell_pay(value, 10, level):
-		return "A batch pays sell_pay(value, units): got %d (%s)" % [got, refused]
-	return "" if quote == "Trader pays %d CR for one." % TradeRules.sell_pay(value, 1, level) else "Unit quote wrong: " + quote
+	# Numbers pinned independently of TradeRules: at level 1, one green pays 2 CR, ten pay 21 CR.
+	if level != 1 or refused != "" or got != 21 or got != TradeRules.sell_pay(value, 10, level):
+		return "Ten greens at level %d must pay 21 CR: got %d (%s)" % [level, got, refused]
+	if not "Sold 10 " in receipt or not "for 21 CR" in receipt or not "Trader pays 2 CR for one." in receipt:
+		return "The receipt must show 10 sold for 21 CR and the 2 CR unit quote: " + receipt
+	return "" if quote == "Trader pays 2 CR for one." else "Unit quote wrong: " + quote
 
 
 func test_gift_quote_uses_gift_name() -> String:
@@ -135,11 +139,20 @@ func test_guest_sell_shows_refusal_not_a_quote() -> String:
 	var was_remote: Callable = FarmCommands.remote
 	FarmCommands.guest = true
 	FarmCommands.remote = Callable()
+	var why: String = FarmCommands.local_refusal(&"sell_harvest_to_lin")
 	var paid: Variant = await FarmCommands.request(&"sell_harvest_to_lin")
-	var why: String = FarmCommands.last_refusal
+	var local_text: String = FarmCommands.nothing_sold_text(why, "player_1")
+	# A host answer of plain 0 carries no reason: no 'empty' claim, quote stays true.
+	var host_text: String = FarmCommands.nothing_sold_text("", "player_1")
 	FarmCommands.guest = was_guest
 	FarmCommands.remote = was_remote
-	return "" if paid == 0 and why != "" else "An unreachable host must leave a refusal reason, got %s / '%s'" % [paid, why]
+	if paid != 0 or why == "":
+		return "An unreachable host must refuse locally with 0, got %s / '%s'" % [paid, why]
+	if not why in local_text or "empty" in local_text:
+		return "A local refusal must be shown as is: " + local_text
+	if "empty" in host_text or not "Nothing sold." in host_text or not " CR for a Dust Turnip (in spec)" in host_text:
+		return "A host 0 needs a neutral line without an empty claim: " + host_text
+	return ""
 
 
 func test_bench_job_quest_shows_its_pay() -> String:

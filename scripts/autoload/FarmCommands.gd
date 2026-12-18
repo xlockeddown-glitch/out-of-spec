@@ -69,8 +69,6 @@ var rovers: Node
 var watch: Node
 
 var _waiting: bool = false
-## Why the last request() was refused ("" when GameState itself answered).
-var last_refusal: String = ""
 ## Bumped whenever a wait starts or is cancelled on timeout, so a late reply from
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
@@ -93,18 +91,12 @@ func _ready() -> void:
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
-	last_refusal = ""
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
-	var checked: String = problem(action, arguments)
-	if checked != "":
-		return refusal(action, _bad_request(action, checked))
-	if not remote.is_valid():
-		return refusal(action, "Not connected to the host.")
-	# A second press before the answer must not act twice.
+	var local: String = local_refusal(action, arguments)
+	if local != "":
+		return refusal(action, local)
 	var presence: bool = action in SIDE_ACTIONS
-	if _waiting_side.has(action) if presence else _waiting:
-		return refusal(action, "Still waiting for the host.")
 	var my_id: int = 0
 	if presence:
 		_waiting_side[action] = true
@@ -120,6 +112,29 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if typeof(answer) != _method(action)["return"]["type"]:
 		return refusal(action, "The host gave no answer.")
 	return answer
+
+
+## Why a guest's request would be refused here, before it reaches the host ("" if
+## it would be sent). A host's own answer never comes through this.
+func local_refusal(action: StringName, arguments: Array = []) -> String:
+	var checked: String = problem(action, arguments)
+	if checked != "":
+		return _bad_request(action, checked)
+	if not remote.is_valid():
+		return "Not connected to the host."
+	# A second press before the answer must not act twice.
+	if _waiting_side.has(action) if action in SIDE_ACTIONS else _waiting:
+		return "Still waiting for the host."
+	return ""
+
+
+## What a guest is told when a sale answer is 0 (the host's reason is not sent).
+## Only says what is true whatever the reason: it does not claim the bin is empty.
+func nothing_sold_text(local_reason: String, player_id: String) -> String:
+	if local_reason != "":
+		return "Nothing sold. " + local_reason
+	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
+	return "Nothing sold. Lin pays %d CR for a Dust Turnip (in spec) once crops are in your bay." % pays
 
 
 ## Clears the command wait flag when a caller gives up on a reply (e.g. airlock
@@ -412,7 +427,6 @@ func problem(action: StringName, arguments: Array) -> String:
 ## `reason`, shaped as the action's own answer. "no_answer" tells a screen
 ## that this is not GameState's answer, so it may try again.
 func refusal(action: StringName, reason: String) -> Variant:
-	last_refusal = reason
 	match (_method(action)["return"]["type"] as int) if action in ACTIONS else TYPE_STRING:
 		TYPE_BOOL:
 			return false

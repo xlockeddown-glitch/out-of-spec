@@ -1868,13 +1868,11 @@ func _sell_to_lin() -> void:
 	if not FarmCommands.guest and GameState.harvest_bin.is_empty():
 		_hud.push_log("LIN: " + GameState.lin_bin_quote(GameState.local_player_id))
 		return
+	var local_reason: String = FarmCommands.local_refusal(&"sell_harvest_to_lin") if FarmCommands.guest else ""
 	var paid: int = await FarmCommands.request(&"sell_harvest_to_lin")
 	if FarmCommands.guest and paid <= 0 and is_inside_tree():
-		# 0 is also what a refusal returns: show the reason unless the host answered.
-		if FarmCommands.last_refusal != "":
-			_hud.push_log("LIN: Nothing sold. " + FarmCommands.last_refusal)
-		else:
-			_hud.push_log("LIN: Nothing sold. Your bin is empty. " + GameState.lin_crop_quote("dust_turnip", GameState.local_player_id))
+		# 0 may be an empty bin, a host refusal or a local one: say only what is true.
+		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id))
 
 
 func _refresh_jobs_hud() -> void:
