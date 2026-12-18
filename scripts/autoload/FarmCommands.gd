@@ -61,6 +61,9 @@ var guest: bool = false
 ## Per action: the host gave no usable reply to its last request (other
 ## requests, like a place report, must not touch another action's entry).
 var _no_answer: Dictionary = {}
+## Per action: the newest request's number, so a stale reply writes nothing.
+var _newest: Dictionary = {}
+var _request_count: int = 0
 ## A guest's way to the host: called with (action, arguments), it returns the
 ## host's answer, maybe later.
 var remote: Callable
@@ -95,6 +98,9 @@ func _ready() -> void:
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
+	_request_count += 1
+	var number: int = _request_count
+	_newest[action] = number
 	_no_answer[action] = false
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
@@ -115,7 +121,8 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:
-		_no_answer[action] = true
+		if _newest.get(action, 0) == number:
+			_no_answer[action] = true
 		return refusal(action, "The host gave no answer.")
 	return answer
 

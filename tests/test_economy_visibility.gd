@@ -164,6 +164,9 @@ func test_bench_job_quest_shows_its_pay() -> String:
 	return "The quest was not listed."
 
 
+signal stall()
+
+
 func test_guest_sale_timeout_is_not_a_refusal() -> String:
 	var was_guest: bool = FarmCommands.guest
 	var was_remote: Callable = FarmCommands.remote
@@ -176,15 +179,28 @@ func test_guest_sale_timeout_is_not_a_refusal() -> String:
 	var refused_text: String = FarmCommands.nothing_sold_text("", "player_1")
 	# A stalled side request must not turn a later host 0 into a timeout.
 	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return null
-	await FarmCommands.request(&"report_place", ["dome"])
+	var side: Variant = await FarmCommands.request(&"report_place", ["dome", 0])
 	var side_text: String = FarmCommands.nothing_sold_text("", "player_1")
 	var local_text: String = FarmCommands.nothing_sold_text("The host is far.", "player_1")
+	# A stalled sale whose wait was cancelled must not taint the next sale's 0.
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		await stall
+		return null
+	var first: Callable = func() -> void: await FarmCommands.request(&"sell_harvest_to_lin")
+	first.call()
+	FarmCommands.cancel_wait()
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return 0
+	await FarmCommands.request(&"sell_harvest_to_lin")
+	stall.emit()
+	var stale_text: String = FarmCommands.nothing_sold_text("", "player_1")
 	FarmCommands.guest = was_guest
 	FarmCommands.remote = was_remote
 	if paid != 0 or refused != 0:
 		return "Both must still read as 0: %s / %s" % [paid, refused]
 	if stalled != "No answer from the host; try again.":
 		return "A timeout must say so: " + stalled
+	if side != "The host gave no answer." or "No answer" in stale_text:
+		return "The side request must have timed out (%s), and a stale reply must not taint a sale: %s" % [side, stale_text]
 	if "No answer" in side_text or not "The host is far." in local_text:
 		return "A side request must not set the sale timeout, and a local reason must win: %s / %s" % [side_text, local_text]
 	if "No answer" in refused_text or not "No sale confirmed." in refused_text:
