@@ -248,6 +248,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
 	$WorldView/WorldViewport/World.add_child(StationPlazas.new())
 	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
+	$WorldView/WorldViewport/World.add_child(PlaceLabels.new())
 	var road_surface := RoadSurface.new()
 	road_surface.name = "RoadSurface"
 	$WorldView/WorldViewport/World.add_child(road_surface)
@@ -754,7 +755,13 @@ func _process(delta: float) -> void:
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if hover_text != "" else ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), walker_caption(), _terminal_prompt(), _weigh_prompt()]:
+	# Slice 349: on the errand's run and pick-up steps the hint also says where the pad is
+	# from the walker; the rover-distance caption steps aside so only one distance shows.
+	var errand: String = PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, _walkers.own_at(), GameState.tractor_errand_at())
+	var caption: String = walker_caption()
+	if PlaceBearing.drops_caption(errand, caption):
+		caption = ""
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), errand, caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
