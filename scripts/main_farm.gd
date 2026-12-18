@@ -748,14 +748,13 @@ func _process(delta: float) -> void:
 	if _inspect_left > 0.0:
 		_inspect_left -= delta
 		return
+	# The bottom hint is the farm's own status lines. A hovered prop (mouse or pad)
+	# adds its text in front but no longer owns the line.
 	var hovered: Clickable = Clickable.hovered
-	if hovered:
-		_hover_hint.text = hovered.hint
-		_hover_hint.add_theme_color_override(&"font_color", hint_color(hovered.hint))
-		return
-	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
+	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
+	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if hover_text != "" else ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	for line: String in [_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), walker_caption(), _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), walker_caption(), _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)

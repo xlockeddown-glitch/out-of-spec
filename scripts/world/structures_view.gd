@@ -39,8 +39,16 @@ func _ready() -> void:
 	refresh()
 
 
-func _process(_delta: float) -> void:
-	_cap_lights()
+## The lamps are sorted by distance when the set changes (refresh) and on this timer
+## for a moving camera or the night falling, not every frame.
+const CAP_EVERY_S: float = 0.5
+var _cap_left: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_cap_left -= delta
+	if _cap_left <= 0.0:
+		_cap_lights()
 
 
 ## Draws what changed. Gone structures are freed at once.
@@ -173,6 +181,7 @@ func _night() -> bool:
 
 
 func _cap_lights() -> void:
+	_cap_left = CAP_EVERY_S
 	var lamps: Array[OmniLight3D] = []
 	for origin: Vector2i in _nodes:
 		var lamp: OmniLight3D = _nodes[origin].get_node_or_null(^"Lamp") as OmniLight3D
