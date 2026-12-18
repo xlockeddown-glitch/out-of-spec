@@ -481,9 +481,11 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		var said: String = phone_line(str(quest.get("offer_line", "")))
 		if is_daily(quest):
 			# An ask is the giver's own line, then what counts.
-			_post_phone(farm, "%s: %sToday's ask: %s" % [giver_name(quest), "" if said == "" else said + " ", next], posted, owner)
+			_post_phone(farm, daily_ask_line(giver_name(quest), said, next), posted, owner)
 		else:
-			_post_phone(farm, "%s: New quest, %s. %s%s" % [giver_name(quest), title, "" if said == "" else said + " ", next], posted, owner)
+			# The offer already says the step on a few early quests; say that objective once.
+			# Masa's sign-off is its own line, not glued to the step.
+			_post_phone(farm, new_quest_line(giver_name(quest), title, said, next), posted, owner)
 		if not issued.is_empty():
 			# A job belongs to one player's farm view, so it stays raw (not deduplicated).
 			farm.post_phone(farm.quest_job_text(issued))
@@ -853,6 +855,26 @@ static func phone_line(reward: String) -> String:
 	return found if found is String else reward
 
 
+## Quest dialogue has no QUEST prefix in the saved phone log. Recover those
+## notices from the quest data when a HUD is rebuilt.
+static func dialogue_notices() -> Dictionary:
+	var notices: Dictionary = {}
+	for quest: Dictionary in quests():
+		var rewards: Dictionary = quest.get("rewards", {})
+		var lines: Array[String] = [str(rewards.get("phone", "")), str(quest.get(JOB_AGAIN_LINE, ""))]
+		for ending: Dictionary in quest.get(ENDINGS, []):
+			lines.append(str(ending.get("phone", "")))
+		for step: Dictionary in quest.get("steps", []):
+			lines.append(str(step.get(MINIGAME_LINE, "")))
+		for path: String in lines:
+			if path != "":
+				notices[PlayerText.clean("%s: %s" % [giver_name(quest), phone_line(path)])] = true
+		var held: String = one_use_held_line(str(rewards.get(ONE_USE, "")))
+		if held != "":
+			notices[PlayerText.clean(held)] = true
+	return notices
+
+
 ## What the giver says when the quest is paid, as a path or the words: the
 ## `phone` of the first of the quest's `endings` whose check holds, or the
 ## reward's own `phone` when it has no endings or none holds. _finish() asks
@@ -878,6 +900,35 @@ static func giver_name(quest: Dictionary) -> String:
 
 ## Givers whose phone name is not their id in capitals.
 const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T" }
+const MASA_TAIL: String = " - Desk 4, MASA"
+
+
+## The giver's own line, then what counts today. Masa's sign-off is its own last line.
+static func daily_ask_line(giver: String, said: String, step: String) -> String:
+	var body: String = said.strip_edges()
+	var signed: bool = body.ends_with(MASA_TAIL)
+	if signed:
+		body = body.trim_suffix(MASA_TAIL).strip_edges()
+	var line: String = "%s: %sToday's ask: %s" % [giver, "" if body == "" else body + " ", step]
+	if signed:
+		line += "\n" + MASA_TAIL.strip_edges()
+	return line
+
+
+## Append the objective unless it is already in the offer, then sign off.
+static func new_quest_line(giver: String, title: String, said: String, step: String) -> String:
+	var body: String = said.strip_edges()
+	var signed: bool = body.ends_with(MASA_TAIL)
+	if signed:
+		body = body.trim_suffix(MASA_TAIL)
+	var line: String = "%s: New quest, %s." % [giver, title]
+	if body != "":
+		line += " " + body
+	if step != "" and not body.contains(step):
+		line += " " + step
+	if signed:
+		line += "\n" + MASA_TAIL.strip_edges()
+	return line
 
 
 ## "" or what is wrong with a quest as the data file has it. update() leaves

@@ -115,7 +115,7 @@
       "id": "warmly_dispatch",
       "kind": "story",
       "giver": "odalys",
-      "title": "Warmly, Dispatch",
+      "title": "The Audit on File",
       "scope": "farm",
       "gates": {},
       "offer": { "when": "always" },

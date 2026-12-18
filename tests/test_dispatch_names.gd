@@ -32,3 +32,10 @@ func test_every_morning_dispatch_is_from_bnh_and_signed() -> String:
 		if not str(entry.get("text", "")).ends_with(SIGN_OFF):
 			return "%s does not close with '%s'" % [entry.get("id", "?"), SIGN_OFF]
 	return ""
+
+
+func test_odalys_signoff_is_not_a_quest_title() -> String:
+	for quest: Dictionary in QuestEngine.quests():
+		if str(quest.get("title", "")) == SIGN_OFF.trim_suffix("."):
+			return "Odalys's sign-off is still a quest title."
+	return ""

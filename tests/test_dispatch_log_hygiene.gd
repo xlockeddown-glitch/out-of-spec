@@ -1,0 +1,637 @@
+extends RefCounted
+## Slice 346: the dispatch log says a thing once. A quest offer states its
+## objective once, Masa's sign-off is its own line, a scene change does not
+## paint quest or job notices again, the coupling fit is one line, "press E"
+## lines are rate-limited, LOS is logged only when it holds, and long notices
+## remain readable by scrolling.
+## Every GameState and HUD made here is freed.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
+const RESTATED: Array[String] = ["first_water", "read_the_probe", "first_calibration", "masa_as_found", "masa_sticky_catch"]
+const SIGN_OFF: String = "- Desk 4, MASA"
+
+
+func _shipped(id: String) -> Dictionary:
+	for quest: Dictionary in QuestEngine.quests():
+		if str(quest["id"]) == id:
+			return quest
+	return {}
+
+
+## The offer line the phone gets for a shipped quest's first step.
+func _offer(id: String) -> String:
+	var quest: Dictionary = _shipped(id)
+	if quest.is_empty():
+		return ""
+	var said: String = QuestEngine.phone_line(str(quest.get("offer_line", "")))
+	var step: String = QuestEngine.step_text((quest["steps"] as Array)[0])
+	return QuestEngine.new_quest_line(QuestEngine.giver_name(quest), str(quest["title"]), said, step)
+
+
+func _hud() -> FieldPhoneHUD:
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	return hud
+
+
+## What main_farm.gd and basalt_tunnels.gd do with a live line: log it, mark it shown.
+func _listen(gs: GameStateScript, hud: FieldPhoneHUD) -> void:
+	gs.phone_message.connect(func(text: String) -> void:
+		hud.push_log(text)
+		gs.phone_mark_shown())
+
+
+func _frames(count: int = 6) -> void:
+	for _i: int in count:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+func _count(lines: PackedStringArray, part: String) -> int:
+	var count: int = 0
+	for line: String in lines:
+		if line.contains(part):
+			count += 1
+	return count
+
+
+# --- 1. The objective is said once ----------------------------------------------
+
+func test_the_five_offers_state_the_objective_once() -> String:
+	for id: String in RESTATED:
+		var quest: Dictionary = _shipped(id)
+		if quest.is_empty():
+			return "%s must ship." % id
+		var said: String = QuestEngine.phone_line(str(quest.get("offer_line", "")))
+		var step: String = QuestEngine.step_text((quest["steps"] as Array)[0])
+		var line: String = _offer(id)
+		if said == "" or step == "":
+			return "%s needs an offer line and a first step." % id
+		if line.count(step) != 1:
+			return "%s says its step after an offer that already says it: %s" % [id, line]
+		var body: String = said.trim_suffix(" " + SIGN_OFF).strip_edges()
+		if line.count(body) != 1:
+			return "%s keeps the giver's own words, once: %s" % [id, line]
+		if not line.begins_with("%s: New quest, %s. " % [QuestEngine.giver_name(quest), str(quest["title"])]):
+			return "%s still opens with the giver and the title: %s" % [id, line]
+	return ""
+
+
+func test_an_offer_that_does_not_say_the_step_still_gets_it() -> String:
+	var line: String = QuestEngine.new_quest_line("LIN", "A Title", "Good morning.", "Till a cell of the plot.")
+	if line != "LIN: New quest, A Title. Good morning. Till a cell of the plot.":
+		return "Offer, then step: %s" % line
+	line = QuestEngine.new_quest_line("LIN", "A Title", "", "Till a cell of the plot.")
+	if line != "LIN: New quest, A Title. Till a cell of the plot.":
+		return "No offer line, the step alone: %s" % line
+	# A different objective still gets appended.
+	line = QuestEngine.new_quest_line("LIN", "First Water", "Good morning.", "Till a cell of the plot.")
+	return "" if line.ends_with("Till a cell of the plot.") else "A step the offer did not say is still said: %s" % line
+
+
+func test_a_new_farm_is_offered_first_water_without_the_step_twice() -> String:
+	var saved_day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var gs: GameStateScript = GameStateScript.new()
+	gs.lab_gates_kept = gs.all_lab_gate_ids()
+	gs.build_registry()
+	gs.set_world_seed(77)
+	gs.update_quests()
+	var offers: int = _count(gs.phone_log, "LIN: New quest, First Water.")
+	var objective_count: int = 0
+	for line: String in gs.phone_log:
+		if line.begins_with("LIN: New quest, First Water."):
+			objective_count += line.count("Till a cell of the plot")
+	var log: String = str(gs.phone_log)
+	gs.free()
+	GameClock.elapsed_days = saved_day
+	if offers != 1:
+		return "A new farm is offered First Water once: %s" % log
+	return "" if objective_count == 1 else "The offer already says to till and plant: %s" % log
+
+
+# --- 2. Masa's sign-off, Odalys's title ------------------------------------------
+
+func test_masa_signs_off_on_its_own_line() -> String:
+	for id: String in ["masa_as_found", "masa_sticky_catch"]:
+		var rows: PackedStringArray = _offer(id).split("\n")
+		if rows.size() != 2 or rows[1] != SIGN_OFF:
+			return "%s: the sign-off is the last line, alone: %s" % [id, rows]
+		if rows[0].contains("Desk 4") or not rows[0].ends_with("."):
+			return "%s: the first line ends with the offer, not the sign-off: %s" % [id, rows[0]]
+	# A sign-off with a step still to say: the step comes before it.
+	var line: String = QuestEngine.new_quest_line("MASA", "T", "Hello. " + SIGN_OFF, "Do the thing.")
+	return "" if line == "MASA: New quest, T. Hello. Do the thing.\n" + SIGN_OFF else "Step, then sign-off: %s" % line
+
+
+## The two lines survive the real path: the saved phone log (PlayerText.clean) and the HUD.
+func test_masa_two_line_offer_survives_the_phone() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var hud: FieldPhoneHUD = _hud()
+	_listen(gs, hud)
+	var ask: String = QuestEngine.daily_ask_line("MASA", "Count the spares. " + SIGN_OFF, "Count 3 spares.")
+	gs.post_phone(_offer("masa_as_found"))
+	gs.post_phone(ask)
+	var problem: String = ""
+	var both: Array[String] = gs.phone_log.duplicate()
+	for shown: String in hud._log_lines:
+		both.append(shown)
+	for line: String in both:
+		var rows: PackedStringArray = line.split("\n")
+		if rows.size() != 2 or rows[1] != SIGN_OFF or rows[0].contains("Desk 4"):
+			problem = "The sign-off stays its own last line: %s" % [rows]
+	if problem == "" and (both.size() != 4 or PlayerText.clean(ask) != ask):
+		problem = "Both lines reach the saved log and the phone whole: %s" % [both]
+	if problem == "" and ask != "MASA: Count the spares. Today's ask: Count 3 spares.\n" + SIGN_OFF:
+		problem = "A daily ask signs off after what counts: %s" % ask
+	if problem == "" and (QuestEngine.daily_ask_line("LIN", "Morning.", "Till.") != "LIN: Morning. Today's ask: Till." \
+			or QuestEngine.daily_ask_line("LIN", "", "Till.") != "LIN: Today's ask: Till."):
+		problem = "An unsigned ask is one line, as before."
+	if problem == "" and not hud._log_label.text.ends_with(SIGN_OFF + "\n" + _offer("masa_as_found")):
+		problem = "The phone shows both lines of each: %s" % hud._log_label.text
+	hud.free()
+	gs.free()
+	return problem
+
+
+func test_odalys_quest_has_a_title_of_its_own() -> String:
+	var quest: Dictionary = _shipped("warmly_dispatch")
+	if quest.is_empty():
+		return "Odalys's first quest must ship."
+	var title: String = str(quest["title"])
+	if title.strip_edges() == "" or title.contains("Warmly") or title.contains("Dispatch"):
+		return "The title is not her sign-off: %s" % title
+	return ""
+
+
+# --- 3. A scene change -----------------------------------------------------------
+
+func test_a_scene_change_does_not_replay_quest_or_job_notices() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var quest: Dictionary = _shipped("first_water")
+	var ending: String = "LIN: " + QuestEngine.phone_line(str(quest["rewards"]["phone"]))
+	var notices: Array[String] = [
+		ending,
+		GameStateScript.TRACTOR_JOB_LINE,
+		GameStateScript.TRACTOR_FITTED_LINE,
+		"LIN: New quest, First Water. Till a cell and plant a seed.",
+		"ODALYS: The steering check. Today's ask: Check the steering.",
+		"QUEST First Water: step done. Next: Plant.",
+		"QUEST DONE: First Water. Reward: 25 CR.",
+		"JOB BOARD: 3 new calibration jobs from the domes and rover crews. Accept one on the phone.",
+		"JOB-0004 is yours, not the board's: a gauge for Chet. Calibrate it at the bench by day 4 with a traceable standard for 100 CR.",
+	]
+	var original: FieldPhoneHUD = _hud()
+	_listen(gs, original)
+	gs.post_phone("SYS: one")
+	for notice: String in notices:
+		gs.post_phone(notice)
+	gs.post_phone("OIRM: two")
+	var replay: PackedStringArray = gs.phone_replay_lines(6)
+	var kept: PackedStringArray = gs.phone_log.duplicate()
+	original.free()
+	gs.free()
+	for notice: String in notices:
+		if replay.has(notice):
+			return "A new scene must not post this again: %s" % notice
+		if not kept.has(notice):
+			return "The saved phone log still holds it: %s" % notice
+	if replay != PackedStringArray(["SYS: one", "OIRM: two"]):
+		return "Other lines replay, oldest first: %s" % [replay]
+	# Both scenes that rebuild the phone use the filtered replay.
+	for path: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd"]:
+		var source: String = FileAccess.get_file_as_string(path)
+		if source.contains("phone_log.slice(") or not source.contains("phone_replay_lines("):
+			return "%s must replay through phone_replay_lines." % path
+		if source.contains("phone_message.connect(_hud.push_log)") or not source.contains("GameState.phone_mark_shown()"):
+			return "%s must mark a live line shown." % path
+	return ""
+
+
+func test_an_undelivered_new_farm_notice_is_shown_once() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var notice: String = _offer("first_water")
+	gs.post_phone(notice)
+	var first: PackedStringArray = gs.phone_replay_lines(6)
+	var second: PackedStringArray = gs.phone_replay_lines(6)
+	gs.free()
+	return "" if first.has(notice) and not second.has(notice) else "An unheard offer must appear on the first HUD only."
+
+
+## A dome or moon scene listens too, but only toasts: the phone has still not shown the line.
+func test_a_toast_listener_does_not_make_a_notice_heard() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var toasts: Array[String] = []
+	gs.phone_message.connect(func(text: String) -> void: toasts.append(text))
+	var notice: String = "QUEST DONE: First Water. Reward: 25 CR."
+	gs.post_phone(notice)
+	var first: PackedStringArray = gs.phone_replay_lines(6)
+	var second: PackedStringArray = gs.phone_replay_lines(6)
+	gs.free()
+	if toasts != [notice]:
+		return "The listener hears the line: %s" % [toasts]
+	return "" if first.has(notice) and not second.has(notice) else "A toast is not the phone log: the next HUD shows the notice once."
+
+
+func test_more_unheard_notices_than_the_replay_count_are_all_shown() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	var hud: FieldPhoneHUD = _hud()
+	var problem: String = ""
+	var posted: PackedStringArray = PackedStringArray()
+	for i: int in 10:
+		posted.append("QUEST DONE: Quest %d. Reward: 25 CR." % i)
+		gs.post_phone(posted[-1])
+	var replay: PackedStringArray = gs.phone_replay_lines(6)
+	hud.replay_log(replay)
+	if replay != posted or hud._log_lines != posted:
+		problem = "Every unheard line must be available in the first HUD: %s, %s" % [replay, hud._log_lines]
+	_listen(gs, hud)
+	gs.post_phone("QUEST DONE: A live notice. Reward: 25 CR.")
+	if problem == "" and not gs.phone_replay_lines(6).is_empty():
+		problem = "The backlog and live notice should both be heard."
+	hud.free()
+	gs.free()
+	return problem
+
+
+func test_the_first_farm_hud_shows_all_starter_offers() -> String:
+	var saved_day: float = GameClock.elapsed_days
+	var saved_speed: float = GameClock.seconds_per_day
+	var saved_paused: bool = GameClock.paused
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	# The initialization sequence in SaveGame.start_new, before the first save.
+	GameClock.elapsed_days = 0.0
+	gs.new_farm()
+	gs.begin_tractor_job()
+	gs.update_quests()
+	var hud: FieldPhoneHUD = _hud()
+	hud.replay_log(gs.phone_replay_lines(6))
+	var problem: String = ""
+	for id: String in ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"]:
+		var title: String = str(_shipped(id)["title"])
+		if _count(hud._log_lines, "New quest, %s." % title) != 1:
+			problem = "The first HUD must show %s: %s" % [title, hud._log_lines]
+			break
+	if problem == "" and (gs.phone_log.size() <= 6 or gs._phone_shown != gs.phone_count):
+		problem = "The first HUD must drain a backlog larger than its usual replay budget."
+	for line: String in gs.phone_replay_lines(6):
+		if problem == "" and GameStateScript.is_quest_or_job_notice(line):
+			problem = "A later HUD must not repeat a starter offer: %s" % line
+	hud.free()
+	gs.free()
+	GameClock.elapsed_days = saved_day
+	GameClock.seconds_per_day = saved_speed
+	GameClock.paused = saved_paused
+	return problem
+
+
+func test_replay_does_not_reach_far_back_for_plain_lines() -> String:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.post_phone("SYS: very old")
+	for i: int in 12:
+		gs.post_phone("QUEST DONE: Quest %d. Reward: 25 CR." % i)
+	gs.post_phone("SYS: recent")
+	for serial: int in range(1, gs.phone_count + 1):
+		gs.phone_mark_shown(serial)
+	var replay: PackedStringArray = gs.phone_replay_lines(6)
+	gs.free()
+	return "" if replay == PackedStringArray(["SYS: recent"]) else "Only the last 12 lines are looked at: %s" % [replay]
+
+
+## After a load the log's notices stay quiet (the pinned row says the open step). A
+## guest's later updates come through put_farm alone and stay unheard until a phone shows them.
+func test_a_load_is_quiet_and_a_guest_update_is_not_lost() -> String:
+	var saved_day: float = GameClock.elapsed_days
+	var saved_speed: float = GameClock.seconds_per_day
+	var saved_paused: bool = GameClock.paused
+	var saved_open: bool = SaveGame.farm_open
+	var saved_guest: bool = FarmCommands.guest
+	var host: GameStateScript = GameStateScript.new()
+	host.build_registry()
+	host.set_world_seed(77)
+	var notice: String = "QUEST DONE: First Water. Reward: 25 CR."
+	host.update_quests()
+	host.post_phone("SYS: before the save")
+	host.post_phone(notice)
+	var other: GameStateScript = GameStateScript.new()
+	other.build_registry()
+	var problem: String = other.farm_from_dict(host.farm_to_dict())
+	var loaded: PackedStringArray = other.phone_replay_lines(6)
+	if problem == "" and (loaded.has(notice) or not loaded.has("SYS: before the save")):
+		problem = "A load replays plain lines, not notices: %s" % [loaded]
+	if problem == "" and (QuestLog.of(host, host.local_player_id)[QuestLog.OPEN].is_empty() or QuestLog.of(other, other.local_player_id)[QuestLog.OPEN] != QuestLog.of(host, host.local_player_id)[QuestLog.OPEN]):
+		problem = "The open quest objectives must survive a load."
+	FarmCommands.guest = true
+	if problem == "":
+		problem = FarmSync.join(FarmSync.capture(host), other)
+	other.local_player_id = "player_2"
+	if problem == "" and QuestLog.of(other, other.local_player_id)[QuestLog.OPEN].is_empty():
+		problem = "The guest must see active quest objectives after joining."
+	# The host posts while this machine has no phone HUD open (a guest in the dome).
+	other.phone_message.connect(func(_text: String) -> void: pass)
+	var later: String = "QUEST DONE: Read the Probe. Reward: 25 CR."
+	host.post_phone(later)
+	if problem == "":
+		problem = FarmSync.update(FarmSync.capture(host), other)
+		var update: PackedStringArray = other.phone_replay_lines(6)
+		if not update.has(later) or update.has(notice):
+			problem = "A guest's next phone shows the notice it missed, once: %s" % [update]
+	other.free()
+	host.free()
+	GameClock.elapsed_days = saved_day
+	GameClock.seconds_per_day = saved_speed
+	GameClock.paused = saved_paused
+	SaveGame.farm_open = saved_open
+	FarmCommands.guest = saved_guest
+	return problem
+
+
+func test_a_rebuilt_tunnel_hud_does_not_repost_notices() -> String:
+	var scene: PackedScene = load("res://scenes/basalt_tunnels.tscn")
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var saved_log: Array[String] = GameState.phone_log.duplicate()
+	var saved_count: int = GameState.phone_count
+	var saved_shown: int = GameState._phone_shown
+	var saved_ahead: Dictionary = GameState._phone_shown_ahead.duplicate()
+	var saved_zone: String = GameState.rover_zone
+	var saved_depth: int = GameState.rover_depth
+	var saved_heat: bool = GameState.zone_heat_trip
+	var saved_lent: bool = GameState.rover_lent
+	var saved_lent_from: String = GameState.rover_lent_from
+	GameState.rover_zone = ZoneDepth.ZONE
+	var first: Node = scene.instantiate()
+	root.add_child(first)
+	var first_hud: FieldPhoneHUD = first.get_node("HUDLayer/FieldPhoneHUD")
+	var offer: String = _offer("first_water")
+	var job: String = "JOB BOARD: 3 new calibration jobs."
+	GameState.post_phone(offer)
+	GameState.post_phone(job)
+	var problem: String = ""
+	if not first_hud._log_lines.has(offer) or not first_hud._log_lines.has(job):
+		problem = "The original scene must receive the notices live."
+	first.free()
+	var second: Node = scene.instantiate()
+	root.add_child(second)
+	var second_hud: FieldPhoneHUD = second.get_node("HUDLayer/FieldPhoneHUD")
+	if problem == "" and (second_hud._log_lines.has(offer) or second_hud._log_lines.has(job)):
+		problem = "The rebuilt scene replayed a quest or job notice."
+	second.free()
+	GameState.phone_log = saved_log
+	GameState.phone_count = saved_count
+	GameState._phone_shown = saved_shown
+	GameState._phone_shown_ahead = saved_ahead
+	GameState.rover_zone = saved_zone
+	GameState.rover_depth = saved_depth
+	GameState.zone_heat_trip = saved_heat
+	GameState.rover_lent_from = saved_lent_from
+	GameState.rover_lent = saved_lent
+	return problem
+
+
+# --- 4. The coupling fit ----------------------------------------------------------
+
+func test_the_coupling_fit_is_logged_once() -> String:
+	var farm: GDScript = load("res://scripts/main_farm.gd") as GDScript
+	if farm == null:
+		return "main_farm.gd must load."
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(77)
+	var hud: FieldPhoneHUD = _hud()
+	_listen(gs, hud)
+	gs.tractor_job = GameStateScript.TRACTOR_JOB_FIT
+	gs.walk_collectibles[GameStateScript.TRACTOR_PART_ID] = 1
+	var at: Vector3 = gs.parked_rover_transform(GameStateScript.ROVER).origin
+	# The real fit posts its line; then the farm logs what tractor_result_line makes of the result.
+	var result: String = gs.tractor_fit(at.x, at.z)
+	var own: String = str(farm.call(&"tractor_result_line", false, result))
+	if own != "":
+		hud.push_log(own)
+	var fitted: int = _count(hud._log_lines, "Drive coupling fitted")
+	var lines: String = str(hud._log_lines)
+	var pickup: String = str(farm.call(&"tractor_result_line", true, ""))
+	var refusal: String = str(farm.call(&"tractor_result_line", false, "Too far."))
+	hud.free()
+	gs.free()
+	if result != "":
+		return "The fit must succeed here: %s" % result
+	if fitted != 1 or own != "":
+		return "The fit is one line on the phone, not %d: %s" % [fitted, lines]
+	if not pickup.begins_with("TRACTOR: Picked up") or refusal != "TRACTOR: Too far.":
+		return "Pickup and a refusal still log: '%s' '%s'" % [pickup, refusal]
+	return ""
+
+
+# --- 5. Prompts -------------------------------------------------------------------
+
+func test_a_repeated_prompt_is_logged_once_in_its_cooldown() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	var lift: String = "LIFT: press E to ride it up to the hub."
+	var spot: String = "BEACON SPOT: press E to set a beacon down."
+	for i: int in 4:
+		hud.push_log(lift)
+		hud.push_log(spot)
+	var problem: String = ""
+	if _count(hud._log_lines, lift) != 1 or _count(hud._log_lines, spot) != 1:
+		problem = "Each prompt once while it is fresh: %s" % [hud._log_lines]
+	else:
+		# Other lines are not rate-limited, apart from the old same-as-previous rule.
+		hud.push_log("SYS: a")
+		hud.push_log("SYS: b")
+		hud.push_log("SYS: a")
+		if _count(hud._log_lines, "SYS: a") != 2:
+			problem = "A plain line may come back: %s" % [hud._log_lines]
+	if problem == "":
+		# Once the cooldown has run out the prompt may be said again, and stale marks are dropped.
+		for line: String in [lift, spot]:
+			hud._prompt_at[line] = Time.get_ticks_msec() - FieldPhoneHUD.PROMPT_COOLDOWN_MSEC - 1
+		hud.push_log(lift)
+		if _count(hud._log_lines, lift) != 2:
+			problem = "After the cooldown the prompt is said again: %s" % [hud._log_lines]
+		elif hud._prompt_at.size() != 1:
+			problem = "Marks older than the cooldown are dropped: %s" % [hud._prompt_at]
+	if problem == "" and FieldPhoneHUD.PROMPT_COOLDOWN_MSEC < 3000:
+		problem = "The cooldown is several seconds."
+	hud.free()
+	return problem
+
+
+func test_only_a_press_key_line_is_a_prompt() -> String:
+	for line: String in ["LIFT: press E to ride it up.", "SENTINEL: in reach. Press A for the catch cup.", "Press [E] to get up."]:
+		if not FieldPhoneHUD._is_prompt(line):
+			return "A prompt: %s" % line
+	for line: String in ["OIRM: compress the report before filing.", "SYS: tire pressure low", "SYS: LOS lost; uplink lag rising", "BRAM: the press is down today.", "SYS: do not suppress alarms"]:
+		if FieldPhoneHUD._is_prompt(line):
+			return "Not a prompt: %s" % line
+	var hud: FieldPhoneHUD = _hud()
+	hud.push_log("OIRM: compress the report before filing.")
+	hud.push_log("SYS: other")
+	hud.push_log("OIRM: compress the report before filing.")
+	var twice: int = _count(hud._log_lines, "compress")
+	hud.free()
+	return "" if twice == 2 else "A line that only contains the letters is not rate-limited."
+
+
+## Time passing is `_los_want_at` moving into the past by that many msec.
+func _los_wait(hud: FieldPhoneHUD, msec: int) -> void:
+	hud._los_want_at -= msec
+	hud._commit_los()
+
+
+func test_a_flapping_los_logs_nothing_and_a_held_loss_logs_once() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	var hold: int = FieldPhoneHUD.LOS_HOLD_MSEC
+	var problem: String = ""
+	for i: int in 6:
+		hud.note_los(i % 2 == 1)
+		hud._commit_los()
+	if _count(hud._log_lines, "SYS: LOS") != 0:
+		problem = "A flap inside the hold time logs nothing: %s" % [hud._log_lines]
+	if problem == "":
+		# Lost for most of the hold, back for a moment, lost again: the hold starts over.
+		hud.note_los(false)
+		_los_wait(hud, hold - 500)
+		hud.note_los(true)
+		hud._commit_los()
+		hud.note_los(false)
+		_los_wait(hud, hold - 500)
+		if _count(hud._log_lines, "SYS: LOS") != 0:
+			problem = "A flap restarts the hold: %d msec of loss either side of it logs nothing: %s" % [hold - 500, hud._log_lines]
+	if problem == "":
+		# The same loss reported again each frame keeps the timer running.
+		hud.note_los(false)
+		_los_wait(hud, 501)
+		hud._commit_los()
+		if _count(hud._log_lines, "SYS: LOS lost") != 1:
+			problem = "A loss that holds is logged once: %s" % [hud._log_lines]
+	if problem == "":
+		hud.note_los(true)
+		_los_wait(hud, hold + 1)
+		if _count(hud._log_lines, "SYS: LOS restored") != 1:
+			problem = "Contact that holds is logged once: %s" % [hud._log_lines]
+	hud.free()
+	return problem
+
+
+## Each state that holds is logged, however soon after the last: the log ends on the truth.
+func test_los_lost_restored_lost_ends_on_lost() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	for has_los: bool in [false, true, false]:
+		hud.note_los(has_los)
+		_los_wait(hud, FieldPhoneHUD.LOS_HOLD_MSEC + 1)
+	var seen: PackedStringArray = PackedStringArray()
+	for line: String in hud._log_lines:
+		if line.begins_with("SYS: LOS"):
+			seen.append(line.get_slice(";", 0))
+	hud.free()
+	return "" if seen == PackedStringArray(["SYS: LOS lost", "SYS: LOS restored", "SYS: LOS lost"]) else "Lost, restored, lost: %s" % [seen]
+
+
+# --- 6. Long notices ---------------------------------------------------------------
+
+func test_long_notices_are_readable_by_scrolling() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	var notice: String = _offer("masa_as_found")
+	var long: String = notice + " The reading was 4.5 kPa and Dr. Lin signed for it at the bench.".repeat(40)
+	hud.push_log("SYS: short")
+	hud.push_log(long)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for i: int in 4:
+		await tree.process_frame
+	var problem: String = ""
+	if hud._log_label.text != long + "\nSYS: short":
+		problem = "Every notice must retain its full text."
+	elif hud._log_label.clip_text or hud._log_label.get_visible_line_count() != hud._log_label.get_line_count():
+		problem = "The log label must show every wrapped line."
+	elif hud._log_scroll.get_v_scroll_bar().max_value <= hud._log_scroll.get_v_scroll_bar().page:
+		problem = "Long notices must be scrollable."
+	hud.free()
+	return problem
+
+
+func test_a_push_does_not_move_a_reader_who_scrolled() -> String:
+	var hud: FieldPhoneHUD = _hud()
+	for i: int in 4:
+		hud.push_log("SYS: line %d. " % i + "The reading was 4.5 kPa and Dr. Lin signed for it at the bench. ".repeat(6))
+	await _frames()
+	var problem: String = ""
+	if hud._log_scroll.scroll_vertical != 0:
+		problem = "Unscrolled, the newest line is on top."
+	hud._log_scroll.scroll_vertical = 60
+	await _frames(2)
+	var held: int = hud._log_scroll.scroll_vertical
+	var old_height: float = hud._log_label.size.y
+	hud.push_log("SYS: lands while reading. " + "A wrapped notice. ".repeat(10))
+	hud.push_log("SYS: another line before layout settles")
+	await _frames()
+	var added: int = roundi(hud._log_label.size.y - old_height)
+	if problem == "" and (held <= 0 or added <= 0 or hud._log_scroll.scroll_vertical != held + added):
+		problem = "A new passage must shift the scroll by its rendered height: %d + %d, got %d" % [held, added, hud._log_scroll.scroll_vertical]
+	# A full rolling log drops its oldest message. That must not cancel the
+	# downward shift of the passage still being read near the top.
+	while hud._log_lines.size() < FieldPhoneHUD.MAX_LOG_LINES:
+		hud.push_log("SYS: fill %d" % hud._log_lines.size())
+	await _frames()
+	hud._log_scroll.scroll_vertical = 60
+	await _frames(2)
+	held = hud._log_scroll.scroll_vertical
+	var previous_top: float = hud._log_label.get_character_bounds(0).position.y
+	var inserted: String = "SYS: full log receives a line"
+	hud.push_log(inserted)
+	await _frames()
+	var displaced: float = hud._log_label.get_character_bounds(inserted.length() + 1).position.y - previous_top
+	if problem == "" and (displaced <= 0 or hud._log_scroll.scroll_vertical != held + roundi(displaced)):
+		problem = "Evicting an older message must preserve the reader's passage."
+	hud._log_scroll.scroll_vertical = 0
+	hud.push_log("SYS: lands at the top")
+	await _frames()
+	if problem == "" and (hud._log_scroll.scroll_vertical != 0 or not hud._log_label.text.begins_with("SYS: lands at the top")):
+		problem = "At the top the newest line is in view."
+	hud.free()
+	return problem
+
+
+## A short screen: the job list gives way first, then the log, and the phone still fits.
+func test_the_phone_fits_a_short_viewport() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var problem: String = ""
+	var log_gave: bool = false
+	# The game's logical height is always 1080; 860 is far shorter than it ever lays out.
+	for height: int in [1080, 900, 860]:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1920, height)
+		viewport.disable_3d = true
+		tree.root.add_child(viewport)
+		var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+		viewport.add_child(hud)
+		hud.set_credibility("TRUSTED, 40 % to ACCREDITED", "OIRM CONTRACT: On-time calibrations 3/5", "Lab bench certified, Tier 1 standards open")
+		hud.show_jobs(PackedStringArray(["JOB-0003 Lin: a soil probe, due day 7, 100 CR", "JOB-0004 Dome: a hygrometer, due day 9, 80 CR"]), [
+			{ "text": "Rover crew: a tire pressure gauge (pressure), 150 CR, 2 days", "disabled": false },
+			{ "text": "Lin: a soil probe (moisture), 100 CR, 3 days", "disabled": false },
+		], "", "A fourth job at lab level 28.")
+		for i: int in FieldPhoneHUD.MAX_LOG_LINES:
+			hud.push_log("SYS: dispatch line %d. " % i + "The reading was 4.5 kPa. ".repeat(4))
+		await _frames(10)
+		var bezel: Control = hud.get_node("Bezel")
+		var bottom: float = bezel.get_global_rect().end.y
+		var log_min: float = hud._log_scroll.custom_minimum_size.y
+		var jobs_min: float = hud._jobs_scroll.custom_minimum_size.y
+		var floor_min: float = FieldPhoneHUD.scaled(FieldPhoneHUD.SCROLL_MIN_HEIGHT)
+		if log_min < FieldPhoneHUD.scaled(FieldPhoneHUD.LOG_MIN_HEIGHT) - 0.5:
+			log_gave = true
+			if jobs_min > floor_min + 0.5:
+				problem = "The job list gives way before the log at %d." % height
+		if problem == "" and (log_min < floor_min - 0.5 or jobs_min < floor_min - 0.5):
+			problem = "Nothing is cut below its floor at %d: jobs %.1f, log %.1f." % [height, jobs_min, log_min]
+		if problem == "" and bottom > float(height) + 0.5:
+			problem = "The phone runs off a %d px screen: bottom %.1f." % [height, bottom]
+		viewport.remove_child(hud)
+		hud.free()
+		tree.root.remove_child(viewport)
+		viewport.free()
+		if problem != "":
+			break
+	if problem == "" and not log_gave:
+		problem = "One of these screens must be short enough to cut the log."
+	return problem

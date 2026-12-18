@@ -311,7 +311,7 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 		if not reports.is_empty() and reports[0].get("phone_count", 0) <= number:
 			farm.audit_completed.emit(reports.pop_front())
 		elif number < farm.phone_count:
-			farm.phone_message.emit(farm.phone_log[number - farm.phone_count])
+			farm.phone_deliver(farm.phone_log[number - farm.phone_count], number + 1)
 			number += 1
 		else:
 			farm.audit_completed.emit(reports.pop_front())

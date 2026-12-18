@@ -39,7 +39,6 @@ const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five of
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
 const LOG_MIN_HEIGHT: float = 80.0
 const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
-const MIN_LOG_ENTRIES: int = 3
 const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
 const COLOR_BAR_OFF := ScopeTheme.GLASS_LINE
@@ -48,6 +47,10 @@ const COLOR_WARN := DriftingSensor.COLOR_GUARDBAND
 const COLOR_FAIL := DriftingSensor.COLOR_OUT_OF_TOLERANCE
 
 var _log_lines: PackedStringArray = []
+var _log_capacity: int = MAX_LOG_LINES
+var _log_scroll_anchor: int = 0
+var _log_scroll_origin: float = 0.0
+var _log_scroll_kept: int = 0
 ## Bram's Tier 1 buttons, built in code under the trade button.
 var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
@@ -79,7 +82,7 @@ var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
 var _fit_runs: int = 0 # for tests: how often the fit has run
-var _log_shown: int = MAX_LOG_LINES
+var _log_scroll: ScrollContainer
 var _last_fit_height: float = 0.0
 @onready var _bezel: Control = $Bezel
 ## The state chip on the drift card, and its three styles (one per band colour), built once.
@@ -132,6 +135,7 @@ var _wheels_due: bool = false
 func _process(_delta: float) -> void:
 	if not _keys_known or Controls.shown_pad() != _keys_pad:
 		_refresh_keys()
+	_commit_los()
 
 
 func _refresh_keys() -> void:
@@ -203,7 +207,6 @@ func _ready() -> void:
 	_standards_box.name = "StandardsBox"
 	_bram_panel.add_child(_standards_box)
 	_log_label.text = ""
-	_log_label.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_credibility_label = Label.new()
 	_credibility_label.name = "CredibilityLabel"
 	_credibility_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -422,7 +425,15 @@ func _card_the_log() -> void:
 	content.add_child(card)
 	content.move_child(card, caption.get_index())
 	caption.reparent(rows, false)
-	_log_label.reparent(rows, false)
+	_log_scroll = ScrollContainer.new()
+	_log_scroll.name = "LogScroll"
+	_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
+	rows.add_child(_log_scroll)
+	_log_label.reparent(_log_scroll, false)
+	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_ink(caption as Label, ScopeTheme.CARD_INK_MUTED)
 	_ink(_log_label)
 
@@ -501,6 +512,7 @@ func set_battery_away() -> void:
 
 ## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
+	_los_pending = false
 	set_uplink(false, 0.0, 0.0)
 	_link_label.text = "NO ROVER HERE"
 	_link_label.add_theme_color_override("font_color", COLOR_WARN)
@@ -608,7 +620,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	# The job list steps aside for his shop so the dispatch log stays on screen.
 	_jobs_scroll.visible = false
 	# His stock needs the room; the log gives way as it did before jobs.
-	_log_label.custom_minimum_size.y = 0.0
+	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT)
 	_bram_label.text = PlayerText.glue("BRAM: " + line)
 	_trade_cost = cost
 	_trade_owned = owned
@@ -730,7 +742,7 @@ func _fit_jobs_scroll() -> void:
 
 
 ## playtest.md #4: when every row is filled (Trusted), the panel must still fit the
-## viewport. The job list or Bram's shop shrinks first, then the log shows fewer lines.
+## viewport. The job list or Bram's shop shrinks while the dispatch log remains scrollable.
 func _queue_fit_to_viewport() -> void:
 	if _fit_queued or not is_inside_tree():
 		return
@@ -757,13 +769,13 @@ func _fit_to_viewport() -> void:
 func _fit_once() -> void:
 	_fit_runs += 1
 	_jobs_cap = INF
-	_log_shown = MAX_LOG_LINES
-	_draw_log()
 	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
 	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
 	if _bram_scroll.visible:
 		_bram_scroll.custom_minimum_size.y = _bram_panel.get_combined_minimum_size().y
+	# Bram's stock needs the room, so the log starts at its floor beside his shop.
+	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT if _bram_scroll.visible else LOG_MIN_HEIGHT)
 	var avail: float = size.y - _bezel.offset_top + _bezel.offset_bottom
 	if avail <= 0.0:
 		return
@@ -776,39 +788,117 @@ func _fit_once() -> void:
 	over = _bezel.get_combined_minimum_size().y - avail
 	if over <= 0.0:
 		return
-	var scroll: ScrollContainer = _bram_scroll if _bram_scroll.visible else _jobs_scroll
+	# Then the job list or Bram's shop (whichever is open), then the log: each gives up
+	# only what is still over, down to SCROLL_MIN_HEIGHT. All three scroll.
 	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
-	var scroll_now: float = scroll.custom_minimum_size.y
-	var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
-	if cut > 0.0:
+	for scroll: ScrollContainer in [_bram_scroll if _bram_scroll.visible else _jobs_scroll, _log_scroll]:
+		var scroll_now: float = scroll.custom_minimum_size.y
+		var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
+		if cut <= 0.0:
+			continue
 		scroll.custom_minimum_size.y = scroll_now - cut
 		if scroll == _jobs_scroll:
 			_jobs_cap = scroll.custom_minimum_size.y
 		over -= cut
-	while over > 0.0 and _log_shown > MIN_LOG_ENTRIES:
-		_log_shown -= 1
-		_draw_log()
-		over = _bezel.get_combined_minimum_size().y - avail
+		if over <= 0.0:
+			return
 
 
 func hide_bram() -> void:
 	_bram_panel.hide()
 	_bram_scroll.hide()
 	_jobs_scroll.visible = true
-	_log_label.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
+	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
+	_queue_fit_to_viewport()
 
 
-## Newest first, like a phone's notification list: long wrapped lines
-## would otherwise push the latest message (e.g. an audit) out of view.
-## On a short screen only the newest `_log_shown` entries are drawn.
+## Newest first, with the full text available by scrolling the log (mouse wheel or
+## touch drag; there is no pad binding for it yet). A reader who has scrolled down
+## keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
-	_log_label.text = "\n".join(newest_first.slice(0, _log_shown))
+	if _log_scroll_anchor > 0:
+		_log_scroll_anchor += newest_first[0].length() + 1
+	elif _log_scroll.scroll_vertical > 0 and not _log_label.text.is_empty():
+		_log_scroll_kept = _log_scroll.scroll_vertical
+		_log_scroll_origin = _log_label.get_character_bounds(0).position.y
+		_log_scroll_anchor = newest_first[0].length() + 1
+		_restore_log_scroll()
+	_log_label.text = "\n".join(newest_first)
+
+
+## Follow the previous first character after the wrapped label and scrollbar settle.
+## Several pushes in the same frame share the anchor, even if the oldest line is evicted.
+func _restore_log_scroll() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _log_scroll.scroll_vertical == 0:
+		_log_scroll_anchor = 0
+		return
+	if _log_scroll_anchor < _log_label.text.length():
+		var shifted: float = _log_label.get_character_bounds(_log_scroll_anchor).position.y - _log_scroll_origin
+		_log_scroll.scroll_vertical = _log_scroll_kept + roundi(shifted)
+	else:
+		_log_scroll.scroll_vertical = roundi(_log_scroll.get_v_scroll_bar().max_value)
+	_log_scroll_anchor = 0
+
+
+## The initial unread backlog must remain accessible in this HUD, even when it
+## exceeds the usual rolling log capacity.
+func replay_log(lines: PackedStringArray) -> void:
+	_log_capacity = maxi(MAX_LOG_LINES, lines.size())
+	for line: String in lines:
+		push_log(line)
 
 
 const DUPLICATE_LOG_MSEC: int = 1500 # [PLACEHOLDER]
+## The same "press E" line again inside this window is dropped. [PLACEHOLDER]
+const PROMPT_COOLDOWN_MSEC: int = 8000
+## LOS must hold this long before the log says lost or restored. A flap logs nothing. [PLACEHOLDER]
+const LOS_HOLD_MSEC: int = 2000
 var _last_log_msec: int = -100000
+var _prompt_at: Dictionary = {}
+## The LOS state already written to the log. Starts true so a scene that opens in contact stays quiet.
+var _los_logged: bool = true
+var _los_want: bool = true
+var _los_want_at: int = 0
+var _los_pending: bool = false
+
+
+func note_los(has_los: bool) -> void:
+	if has_los == _los_logged:
+		_los_pending = false
+		return
+	if _los_pending and has_los == _los_want:
+		return
+	_los_want = has_los
+	_los_want_at = Time.get_ticks_msec()
+	_los_pending = true
+
+
+func _commit_los() -> void:
+	if not _los_pending or Time.get_ticks_msec() - _los_want_at < LOS_HOLD_MSEC:
+		return
+	_los_pending = false
+	_los_logged = _los_want
+	push_log("SYS: LOS %s" % ("restored" if _los_want else "lost; uplink lag rising"))
+
+
+## A "press E" style line: the whole word "press", then a key (a capital, a digit or
+## a glyph, as Controls.prompt writes them). Not "compress", "pressure" or "the press
+## is down", and not LOS lines: their 2 s hold is their only limit, so the log always
+## ends on the link's true state.
+static func _is_prompt(line: String) -> bool:
+	var lower: String = line.to_lower()
+	var at: int = lower.find("press ")
+	while at >= 0:
+		var before: int = lower.unicode_at(at - 1) if at > 0 else 32
+		var key: int = line.unicode_at(at + 6) if at + 6 < line.length() else 32
+		if not (before >= 97 and before <= 122) and key != 32 and not (key >= 97 and key <= 122):
+			return true
+		at = lower.find("press ", at + 1)
+	return false
 
 
 func push_log(line: String) -> void:
@@ -817,9 +907,17 @@ func push_log(line: String) -> void:
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:
 		return
+	# A hub prompt repeats whenever the rover fidgets. Keep the last one for a few seconds.
+	if _is_prompt(clean):
+		for old: String in _prompt_at.keys():
+			if now_msec - int(_prompt_at[old]) >= PROMPT_COOLDOWN_MSEC:
+				_prompt_at.erase(old)
+		if _prompt_at.has(clean):
+			return
+		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec
 	_log_lines.append(clean)
-	while _log_lines.size() > MAX_LOG_LINES:
+	while _log_lines.size() > _log_capacity:
 		_log_lines.remove_at(0)
 	_draw_log()
 	_queue_fit_to_viewport()
