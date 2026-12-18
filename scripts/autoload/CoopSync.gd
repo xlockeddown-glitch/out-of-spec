@@ -43,6 +43,9 @@ func start(with_session: Node, with_farm: Node) -> void:
 	session.player_left.connect(send_farm.unbind(1), CONNECT_DEFERRED)  # a drop may have moved the rover
 	session.joined.connect(_on_joined.unbind(1))
 	session.state_received.connect(_on_state_received)
+	# Deferred: a write may be half made inside the signal (see send_farm).
+	if farm.has_signal(&"walk_areas_changed"):
+		farm.walk_areas_changed.connect(_on_walk_area_saved, CONNECT_DEFERRED)
 
 
 func _process(_delta: float) -> void:
@@ -82,6 +85,29 @@ func send_farm(player_id: String = "") -> int:
 	return packed.size() if session.send_state({ "farm": packed, "size": bytes.size() }, player_id) else 0
 
 
+## Host: one on-foot area's saved state to the guests the moment it changes (slice 343), so a guest
+## upstairs sees the breaker thrown without waiting for the next whole farm.
+func _on_walk_area_saved(area_id: String) -> void:
+	if not session.is_hosting() or session.players.size() < 2 or not farm.walk_areas.get(area_id) is Dictionary:
+		return
+	session.send_state({ "walk_area": { "id": area_id, "state": (farm.walk_areas[area_id] as Dictionary).duplicate(true) } })
+
+
+## Guest: takes one area's state from the host. "" or why not; an area this game doesn't have is ignored.
+func _take_walk_area(data: Dictionary) -> String:
+	var id: Variant = data.get("id")
+	var saved: Variant = data.get("state")
+	if data.size() != 2 or not id is String or not saved is Dictionary:
+		return "The host sent a bad on-foot area."
+	if not _has_farm or WalkArea.get_area(id) == null:
+		return ""
+	if WalkAreaState.saved_problem({ id: saved }) != "":
+		return "The host sent a bad on-foot area."
+	farm.walk_areas[id] = (saved as Dictionary).duplicate(true)
+	farm.walk_areas_changed.emit(id)
+	return ""
+
+
 ## Host: the farm was too big to send when it was last tried.
 func is_too_big() -> bool:
 	return _was_too_big
@@ -113,6 +139,8 @@ func _take(data: Dictionary) -> String:
 	if data.size() == 1 and data.get("clock") is Dictionary:
 		# Before the farm there is nothing to show the time of.
 		return FarmSync.follow_clock(data["clock"], farm) if _has_farm else ""
+	if data.size() == 1 and data.get("walk_area") is Dictionary:
+		return _take_walk_area(data["walk_area"])
 	if data.size() == 1 and data.get("too_big") is bool:
 		return "The host's farm is too big to share."
 	if data.size() != 2 or not data.get("farm") is PackedByteArray or not data.get("size") is int:
