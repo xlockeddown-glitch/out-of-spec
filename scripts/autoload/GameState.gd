@@ -8318,8 +8318,9 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
 		_settle_orphaned_rover()
-	if who == local_player_id:
-		post_phone(_crossing_line(zone, into_tunnels))
+	var line: String = _crossing_line(zone, into_tunnels)
+	if line != "":
+		post_phone(line)
 	rover_place_changed.emit()
 	return ""
 

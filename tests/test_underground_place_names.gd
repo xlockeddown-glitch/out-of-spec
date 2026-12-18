@@ -15,10 +15,10 @@ func _state() -> GameStateScript:
 	return gs
 
 
-func _enter(gs: GameStateScript) -> String:
+func _enter(gs: GameStateScript, who: String = "") -> String:
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
-	var problem: String = gs.move_rover(true, gs.local_player_id)
+	var problem: String = gs.move_rover(true, who if who != "" else gs.local_player_id)
 	GameClock.elapsed_days = held
 	return problem
 
@@ -48,3 +48,35 @@ func test_leaving_the_tubes_posts_the_surface_name() -> String:
 	if problem != "":
 		return "Leaving refused: %s" % problem
 	return "" if log == [want] else "Expected %s, got %s" % [[want], log]
+
+
+func test_a_guest_taking_the_mouth_posts_the_line_too() -> String:
+	var gs: GameStateScript = _state()
+	var problem: String = _enter(gs, "player_2")
+	var log: Array = gs.phone_log.duplicate()
+	gs.free()
+	if problem != "":
+		return "Guest entry refused: %s" % problem
+	return "" if log == ["Entering Lava Tubes."] else "Expected one line for a guest's trip, got %s" % [log]
+
+
+func test_another_zone_posts_its_own_name() -> String:
+	var gs: GameStateScript = _state()
+	gs.zones_unlocked.append(AquiferDepth.ZONE)
+	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, gs.AQUIFER_PAD)
+	var held: float = GameClock.elapsed_days
+	GameClock.elapsed_days = TunnelRecall.at_hour(1, 12.0)
+	var problem: String = gs.move_rover_aquifer(true, gs.local_player_id)
+	GameClock.elapsed_days = held
+	var log: Array = gs.phone_log.duplicate()
+	gs.free()
+	if problem != "":
+		return "Aquifer entry refused: %s" % problem
+	return "" if log == ["Entering Flooded Aquifer."] else "Expected the Aquifer's name, got %s" % [log]
+
+
+func test_an_unnamed_zone_posts_nothing() -> String:
+	var gs: GameStateScript = _state()
+	var line: String = gs._crossing_line("no_such_zone", true)
+	gs.free()
+	return "" if line == "" else "An unnamed zone made a line: %s" % line
