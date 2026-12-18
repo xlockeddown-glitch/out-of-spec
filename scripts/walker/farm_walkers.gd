@@ -21,6 +21,9 @@ var rover_for_id: Callable
 ## Returns Array[RoverController] of other players' farm rovers on this farm.
 var other_rovers: Callable
 
+## How the rover-distance caption starts (slice 349 drops it while an errand line shows a distance).
+const AWAY_PREFIX: String = "On foot. The rover is"
+
 var _own: Walker
 ## Player -> model (on foot).
 var _friends: Dictionary[String, WalkerModel] = {}
@@ -289,6 +292,13 @@ func nearby_other_rover() -> RoverController:
 	return best
 
 
+## This screen's walker's (x, z) on the farm, or Vector2.INF when the player is not on foot.
+func own_at() -> Vector2:
+	if not is_instance_valid(_own):
+		return Vector2.INF
+	return Vector2(_own.global_position.x, _own.global_position.z)
+
+
 func hint() -> String:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
@@ -309,4 +319,4 @@ func hint() -> String:
 	if rover.away_text() != "":
 		return ""
 	var far_m: float = _own.global_position.distance_to(rover.global_position)
-	return "On foot. The rover is %d m away." % ceili(far_m)
+	return "%s %d m away." % [AWAY_PREFIX, ceili(far_m)]

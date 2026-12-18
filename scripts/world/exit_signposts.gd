@@ -24,12 +24,20 @@ const FOOTPRINT_HALF_M: float = 0.3
 const APART_M: float = 2.0
 const POST_HEIGHT_M: float = 1.6
 const BOARD_SIZE := Vector3(1.1, 0.55, 0.06)
+## Slice 349: how high above the post's foot the floating copy of the board's text sits
+## (m). The board's own glyphs are about 0.12 m, too small to read from the cab.
+const BILLBOARD_HEIGHT_M: float = 2.4
+const BILLBOARD_NAME: String = "Billboard"
+## The floating text's colour when the sign is lit, and when it is dark.
+const BILLBOARD_LIT: Color = LavaHubProps.CYAN
+const BILLBOARD_UNLIT := Color(0.55, 0.55, 0.6)
 
 static var _signs: Array[Dictionary] = []
 static var _ready_signs: bool = false
 
 var _boards: Dictionary[StringName, MeshInstance3D] = {}
 var _labels: Dictionary[StringName, Label3D] = {}
+var _billboards: Dictionary[StringName, Label3D] = {}
 var _lit: Dictionary[StringName, bool] = {}
 var _posts: Array[Node3D] = []
 var _unlit_material: StandardMaterial3D
@@ -158,6 +166,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_posts.clear()
 	_boards.clear()
 	_labels.clear()
+	_billboards.clear()
 	_lit.clear()
 	if _unlit_material == null:
 		_unlit_material = StandardMaterial3D.new()
@@ -222,6 +231,11 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			wing.rotation.y = 0.7 * side
 			arrow.add_child(wing)
 		post.add_child(arrow)
+		# The same text again, floating and facing the camera, big enough to read from the cab.
+		var billboard: Label3D = TunnelLook.label(label.text, Vector3(0.0, BILLBOARD_HEIGHT_M, 0.0), BILLBOARD_UNLIT)
+		billboard.name = BILLBOARD_NAME
+		post.add_child(billboard)
+		_billboards[id] = billboard
 		add_child(post)
 		_posts.append(post)
 		_boards[id] = board
@@ -238,6 +252,7 @@ func refresh() -> void:
 		_lit[id] = open
 		_boards[id].material_override = _lit_material if open else _unlit_material
 		_labels[id].modulate = Color(0.1, 0.07, 0.03) if open else Color(0.55, 0.55, 0.6)
+		_billboards[id].modulate = BILLBOARD_LIT if open else BILLBOARD_UNLIT
 
 
 ## Whether a destination's sign is lit right now.
@@ -248,6 +263,11 @@ func is_lit(id: StringName) -> bool:
 ## The text on a destination's board.
 func text_of(id: StringName) -> String:
 	return _labels[id].text if _labels.has(id) else ""
+
+
+## The floating, camera-facing copy of a destination's board text (slice 349), or "".
+func billboard_text_of(id: StringName) -> String:
+	return _billboards[id].text if _billboards.has(id) else ""
 
 
 ## How many signs stand.
