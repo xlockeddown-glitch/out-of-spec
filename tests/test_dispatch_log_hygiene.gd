@@ -3,7 +3,8 @@ extends RefCounted
 ## objective once, Masa's sign-off is its own line, a scene change does not
 ## paint quest or job notices again, the coupling fit is one line, "press E"
 ## lines are rate-limited, LOS is logged only when it holds, and long notices
-## remain readable by scrolling.
+## remain readable by scrolling. Page Up, Page Down and the right stick scroll
+## a log that is taller than the card, and a burst keeps a reader's place.
 ## Every GameState and HUD made here is freed.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -634,4 +635,299 @@ func test_the_phone_fits_a_short_viewport() -> String:
 			break
 	if problem == "" and not log_gave:
 		problem = "One of these screens must be short enough to cut the log."
+	return problem
+
+
+# --- 7. Keyboard and pad scroll ------------------------------------------------
+
+func _phone_view() -> Array:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	viewport.disable_3d = true
+	(Engine.get_main_loop() as SceneTree).root.add_child(viewport)
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	viewport.add_child(hud)
+	return [viewport, hud]
+
+
+func _close_phone(viewport: SubViewport) -> void:
+	var hud: Node = viewport.get_child(0)
+	viewport.remove_child(hud)
+	hud.free()
+	(Engine.get_main_loop() as SceneTree).root.remove_child(viewport)
+	viewport.free()
+
+
+func _page_key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+
+func _log_page_step(hud: FieldPhoneHUD) -> int:
+	var page: int = roundi(hud._log_scroll.get_v_scroll_bar().page)
+	var line: int = maxi(hud._log_label.get_line_height(), 1)
+	return maxi(page - line, 1)
+
+
+func _log_limit(hud: FieldPhoneHUD) -> int:
+	var bar := hud._log_scroll.get_v_scroll_bar()
+	return maxi(roundi(bar.max_value - bar.page), 0)
+
+
+func _fill_long_log(hud: FieldPhoneHUD) -> void:
+	for i: int in 5:
+		hud.push_log("SYS: line %d. " % i + "The reading was 4.5 kPa and Dr. Lin signed for it at the bench. ".repeat(8))
+
+
+func _release_log_stick() -> void:
+	if InputMap.has_action(&"phone_scroll_down"):
+		Input.action_release(&"phone_scroll_down")
+	if InputMap.has_action(&"phone_scroll_up"):
+		Input.action_release(&"phone_scroll_up")
+
+
+func test_page_keys_scroll_the_log_by_a_page() -> String:
+	var down := _page_key(KEY_PAGEDOWN)
+	var up := _page_key(KEY_PAGEUP)
+	if down.is_action(&"setpoint_down") or down.is_action(&"setpoint_up") or up.is_action(&"setpoint_down") or up.is_action(&"setpoint_up"):
+		return "Page Up and Page Down must not reuse the set point."
+	if not down.is_action(&"phone_scroll_down") or not up.is_action(&"phone_scroll_up"):
+		return "Page Down and Page Up must scroll the dispatch log."
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	_fill_long_log(hud)
+	await _frames()
+	var problem: String = ""
+	var step: int = _log_page_step(hud)
+	var limit: int = _log_limit(hud)
+	if step <= 1 or limit <= step:
+		problem = "The log must be longer than one page: step %d, limit %d." % [step, limit]
+	if problem == "":
+		viewport.push_input(down)
+		if not viewport.is_input_handled() or hud._log_scroll.scroll_vertical != step:
+			problem = "Page Down must move one page minus a line and be handled: want %d, at %d, handled %s." % [step, hud._log_scroll.scroll_vertical, viewport.is_input_handled()]
+	if problem == "":
+		Input.parse_input_event(down)
+		Input.flush_buffered_events()
+		hud._process(0.1)
+		if hud._log_scroll.scroll_vertical != step:
+			problem = "Holding Page Down must not also scroll at the stick rate."
+		var released := _page_key(KEY_PAGEDOWN)
+		released.pressed = false
+		Input.parse_input_event(released)
+		Input.flush_buffered_events()
+	if problem == "":
+		viewport.push_input(up)
+		if not viewport.is_input_handled() or hud._log_scroll.scroll_vertical != 0:
+			problem = "Page Up must move back to the top: at %d, handled %s." % [hud._log_scroll.scroll_vertical, viewport.is_input_handled()]
+	_close_phone(viewport)
+	return problem
+
+
+func test_page_keys_clamp_at_the_ends() -> String:
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	_fill_long_log(hud)
+	await _frames()
+	var down := _page_key(KEY_PAGEDOWN)
+	var up := _page_key(KEY_PAGEUP)
+	var problem: String = ""
+	var guard: int = 0
+	var last: int = -1
+	while hud._log_scroll.scroll_vertical != last and guard < 200:
+		last = hud._log_scroll.scroll_vertical
+		viewport.push_input(down)
+		guard += 1
+	var limit: int = _log_limit(hud)
+	if last <= 0 or hud._log_scroll.scroll_vertical != limit:
+		problem = "Page Down must reach the end of the log: at %d of %d after %d presses." % [hud._log_scroll.scroll_vertical, limit, guard]
+	if problem == "":
+		viewport.push_input(down)
+		if hud._log_scroll.scroll_vertical != limit:
+			problem = "Page Down must stop at the end: %d then %d." % [limit, hud._log_scroll.scroll_vertical]
+	guard = 0
+	last = -1
+	while problem == "" and hud._log_scroll.scroll_vertical != last and guard < 200:
+		last = hud._log_scroll.scroll_vertical
+		viewport.push_input(up)
+		guard += 1
+	if problem == "" and hud._log_scroll.scroll_vertical != 0:
+		problem = "Page Up must reach the top, at %d after %d presses." % [hud._log_scroll.scroll_vertical, guard]
+	if problem == "":
+		viewport.push_input(up)
+		if hud._log_scroll.scroll_vertical != 0:
+			problem = "Page Up must stay at the top."
+	_close_phone(viewport)
+	return problem
+
+
+func test_a_page_key_does_nothing_when_the_log_fits() -> String:
+	if not InputMap.has_action(&"phone_scroll_down"):
+		return "phone_scroll_down is missing."
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	hud.push_log("SYS: short")
+	await _frames()
+	var problem: String = ""
+	var bar := hud._log_scroll.get_v_scroll_bar()
+	if bar.max_value > bar.page:
+		problem = "This notice must fit on the card."
+	if problem == "":
+		viewport.push_input(_page_key(KEY_PAGEDOWN))
+		if viewport.is_input_handled() or hud._log_scroll.scroll_vertical != 0:
+			problem = "A log that fits must ignore Page Down: at %d, handled %s." % [hud._log_scroll.scroll_vertical, viewport.is_input_handled()]
+	# The same key still scrolls once the log is taller than the card.
+	if problem == "":
+		_fill_long_log(hud)
+		await _frames()
+		viewport.push_input(_page_key(KEY_PAGEDOWN))
+		if not viewport.is_input_handled() or hud._log_scroll.scroll_vertical <= 0:
+			problem = "Once the log overflows, Page Down must scroll it: at %d, handled %s." % [hud._log_scroll.scroll_vertical, viewport.is_input_handled()]
+	_close_phone(viewport)
+	return problem
+
+
+## The skills list scrolls on the same stick, so the log stands down under a panel.
+func test_the_log_does_not_scroll_under_an_open_panel() -> String:
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	_fill_long_log(hud)
+	await _frames()
+	var panel := Control.new()
+	panel.add_to_group(QuestsUI.MODAL_GROUP)
+	viewport.add_child(panel)
+	var problem: String = ""
+	viewport.push_input(_page_key(KEY_PAGEDOWN))
+	if viewport.is_input_handled() or hud._log_scroll.scroll_vertical != 0:
+		problem = "Under an open panel Page Down must not scroll the log: at %d." % hud._log_scroll.scroll_vertical
+	panel.hide()
+	if problem == "":
+		viewport.push_input(_page_key(KEY_PAGEDOWN))
+		if hud._log_scroll.scroll_vertical <= 0:
+			problem = "With the panel closed Page Down must scroll the log again."
+	viewport.remove_child(panel)
+	panel.free()
+	_close_phone(viewport)
+	return problem
+
+
+func test_a_key_scroll_keeps_the_readers_place_through_a_burst() -> String:
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	for i: int in FieldPhoneHUD.MAX_LOG_LINES - 5:
+		hud.push_log("SYS: older line %d" % i)
+	_fill_long_log(hud)
+	await _frames()
+	viewport.push_input(_page_key(KEY_PAGEDOWN))
+	await _frames(2)
+	var problem: String = ""
+	var held: int = hud._log_scroll.scroll_vertical
+	var limit: int = _log_limit(hud)
+	if held <= 0 or held >= limit:
+		problem = "Page Down must leave the reader part way down the log: at %d of %d." % [held, limit]
+	var old_top: float = hud._log_label.get_character_bounds(0).position.y
+	if problem == "":
+		var first: String = "SYS: lands while reading. " + "A wrapped notice. ".repeat(10)
+		var second: String = "SYS: another line before layout settles"
+		hud.push_log(first)
+		hud.push_log(second)
+		await _frames()
+		var anchor: int = first.length() + second.length() + 2
+		var added: int = roundi(hud._log_label.get_character_bounds(anchor).position.y - old_top)
+		if added <= 0 or hud._log_scroll.scroll_vertical != held + added:
+			problem = "A burst after Page Down must keep the reader's place: %d + %d, got %d." % [held, added, hud._log_scroll.scroll_vertical]
+	_close_phone(viewport)
+	return problem
+
+
+func test_the_right_stick_scrolls_the_log_while_held() -> String:
+	if not InputMap.has_action(&"phone_scroll_down") or not InputMap.has_action(&"phone_scroll_up"):
+		return "The log scroll actions are missing."
+	var down := InputEventJoypadMotion.new()
+	down.axis = JOY_AXIS_RIGHT_Y
+	down.axis_value = 1.0
+	var up := InputEventJoypadMotion.new()
+	up.axis = JOY_AXIS_RIGHT_Y
+	up.axis_value = -1.0
+	var left := InputEventJoypadMotion.new()
+	left.axis = JOY_AXIS_LEFT_Y
+	left.axis_value = 1.0
+	# Without exact_match a stick event matches both ends of its axis, so ask for the sign.
+	if not down.is_action(&"phone_scroll_down", true) or down.is_action(&"phone_scroll_up", true):
+		return "Right stick down must be phone_scroll_down."
+	if not up.is_action(&"phone_scroll_up", true) or up.is_action(&"phone_scroll_down", true):
+		return "Right stick up must be phone_scroll_up."
+	if left.is_action(&"phone_scroll_down") or left.is_action(&"phone_scroll_up"):
+		return "The left stick must keep driving, not scroll the log."
+	var zone: float = InputMap.action_get_deadzone(&"phone_scroll_down")
+	if zone < 0.2 - 0.001:
+		_release_log_stick()
+		return "The log stick needs a deadzone, got %s." % zone
+	var opened: Array = _phone_view()
+	var viewport := opened[0] as SubViewport
+	var hud := opened[1] as FieldPhoneHUD
+	_fill_long_log(hud)
+	await _frames()
+	hud.set_process(false)
+	var problem: String = ""
+	viewport.push_input(down)
+	if not viewport.is_input_handled() or hud._log_scroll.scroll_vertical != 0:
+		problem = "Right stick motion must be handled and wait for the process tick."
+	var nudge: float = zone * 0.5
+	# A real stick event: Input.action_press would skip the action's deadzone.
+	var resting := InputEventJoypadMotion.new()
+	resting.axis = JOY_AXIS_RIGHT_Y
+	resting.axis_value = nudge
+	Input.parse_input_event(resting)
+	Input.flush_buffered_events()
+	var stayed: int = hud._log_scroll.scroll_vertical
+	hud._process(1.0)
+	if problem == "" and hud._log_scroll.scroll_vertical != stayed:
+		problem = "Inside the deadzone the stick must not scroll: at %d." % hud._log_scroll.scroll_vertical
+	resting = InputEventJoypadMotion.new()
+	resting.axis = JOY_AXIS_RIGHT_Y
+	resting.axis_value = 0.0
+	Input.parse_input_event(resting)
+	Input.flush_buffered_events()
+	hud._process(0.016)
+	if problem == "":
+		Input.parse_input_event(down)
+		Input.flush_buffered_events()
+		var slice: float = 0.4 / FieldPhoneHUD.LOG_STICK_SPEED
+		var steps: int = 0
+		var before: int = hud._log_scroll.scroll_vertical
+		while hud._log_scroll.scroll_vertical == before and steps < 8:
+			hud._process(slice)
+			steps += 1
+		if steps < 2 or hud._log_scroll.scroll_vertical != before + 1:
+			problem = "A light push must add up one pixel at a time, not jitter: %d steps, at %d." % [steps, hud._log_scroll.scroll_vertical]
+	if problem == "":
+		var at: int = hud._log_scroll.scroll_vertical
+		hud._process(30.0 / FieldPhoneHUD.LOG_STICK_SPEED)
+		var moved: int = hud._log_scroll.scroll_vertical - at
+		if moved < 28 or moved > 32:
+			problem = "The stick must scroll with how long it is held: moved %d." % moved
+	if problem == "":
+		Input.parse_input_event(resting.duplicate())
+		Input.flush_buffered_events()
+		hud._process(0.016)
+		Input.parse_input_event(up)
+		Input.flush_buffered_events()
+		var from: int = hud._log_scroll.scroll_vertical
+		hud._process(30.0 / FieldPhoneHUD.LOG_STICK_SPEED)
+		var back: int = from - hud._log_scroll.scroll_vertical
+		if back < 28 or back > 32:
+			problem = "Right stick up must scroll back up: moved %d." % back
+	Input.parse_input_event(resting.duplicate())
+	Input.flush_buffered_events()
+	_release_log_stick()
+	_close_phone(opened[0] as SubViewport)
 	return problem

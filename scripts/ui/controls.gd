@@ -20,7 +20,7 @@ const PAD_BUTTONS: Dictionary[int, String] = {
 const KEY_NAMES: Dictionary[int, String] = {
 	KEY_ESCAPE: "Esc", KEY_SPACE: "Space", KEY_TAB: "Tab", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter",
 	KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_UP: "Up", KEY_DOWN: "Down",
-	KEY_LEFT: "Left", KEY_RIGHT: "Right",
+	KEY_LEFT: "Left", KEY_RIGHT: "Right", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
 }
 ## A stick must be pushed this far to count as the player using the pad.
 const STICK_NOTICE: float = 0.5

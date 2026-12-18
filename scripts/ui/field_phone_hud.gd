@@ -39,6 +39,8 @@ const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five of
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
 const LOG_MIN_HEIGHT: float = 80.0
 const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
+## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
+const LOG_STICK_SPEED: float = 600.0
 const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
 const COLOR_BAR_OFF := ScopeTheme.GLASS_LINE
@@ -51,6 +53,8 @@ var _log_capacity: int = MAX_LOG_LINES
 var _log_scroll_anchor: int = 0
 var _log_scroll_origin: float = 0.0
 var _log_scroll_kept: int = 0
+## The fraction of a pixel the stick scroll has not applied yet.
+var _log_stick_carry: float = 0.0
 ## Bram's Tier 1 buttons, built in code under the trade button.
 var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
@@ -132,10 +136,11 @@ var _wheels_text: String = ""
 var _wheels_due: bool = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _keys_known or Controls.shown_pad() != _keys_pad:
 		_refresh_keys()
 	_commit_los()
+	_scroll_log_stick(delta)
 
 
 func _refresh_keys() -> void:
@@ -812,9 +817,69 @@ func hide_bram() -> void:
 	_queue_fit_to_viewport()
 
 
-## Newest first, with the full text available by scrolling the log (mouse wheel or
-## touch drag; there is no pad binding for it yet). A reader who has scrolled down
-## keeps their place; at the top the newest line is in view as it lands.
+## True while the phone is on screen, no panel is open over it (the skills list
+## scrolls on the same stick) and the dispatch log is taller than its card.
+func _phone_log_listening() -> bool:
+	if _log_scroll == null or not _log_scroll.is_visible_in_tree():
+		return false
+	if QuestsUI.other_panel_open(get_tree(), self):
+		return false
+	var bar := _log_scroll.get_v_scroll_bar()
+	return bar.max_value > bar.page
+
+
+## One page, minus a line, so the line that was at the bottom of the card stays in view.
+func _log_page_step() -> int:
+	var line: int = maxi(_log_label.get_line_height(), 1)
+	return maxi(roundi(_log_scroll.get_v_scroll_bar().page) - line, 1)
+
+
+func _scroll_log_by(pixels: int) -> void:
+	var bar := _log_scroll.get_v_scroll_bar()
+	var limit: int = maxi(roundi(bar.max_value - bar.page), 0)
+	_log_scroll.scroll_vertical = clampi(_log_scroll.scroll_vertical + pixels, 0, limit)
+
+
+## Page Up and Page Down move the log. The right stick is held, so it scrolls in _process.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _phone_log_listening():
+		return
+	if event is InputEventJoypadMotion:
+		if event.is_action(&"phone_scroll_up") or event.is_action(&"phone_scroll_down"):
+			get_viewport().set_input_as_handled()
+		return
+	var direction: int = 0
+	if event.is_action_pressed(&"phone_scroll_down"):
+		direction = 1
+	elif event.is_action_pressed(&"phone_scroll_up"):
+		direction = -1
+	if direction == 0:
+		return
+	_scroll_log_by(direction * _log_page_step())
+	get_viewport().set_input_as_handled()
+
+
+## The stick scrolls while it is held. Input.get_axis applies the action deadzone.
+## The fraction int() would drop is kept, so a light push still moves and does not jitter.
+func _scroll_log_stick(delta: float) -> void:
+	# The actions also have page keys, which move only on a key press above.
+	if not _phone_log_listening() or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_PAGEDOWN):
+		_log_stick_carry = 0.0
+		return
+	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+	if is_zero_approx(axis):
+		_log_stick_carry = 0.0
+		return
+	_log_stick_carry += axis * LOG_STICK_SPEED * delta
+	var whole: int = int(_log_stick_carry)
+	_log_stick_carry -= float(whole)
+	if whole != 0:
+		_scroll_log_by(whole)
+
+
+## Newest first, with the full text available by scrolling the log: the mouse wheel,
+## a touch drag, Page Up and Page Down, or the right stick. A reader who has
+## scrolled down keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
