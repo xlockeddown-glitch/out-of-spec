@@ -222,7 +222,7 @@ func test_gold_border_only_on_certificates_after_99_and_odalys_mug_once() -> Str
 	# Cross to lab 99 via give_lab_xp -> mug arrives once, pays nothing.
 	var needed: int = gs.xp_for_level(99) - gs.lab_xp
 	gs.give_lab_xp(needed)
-	var mug_lines: int = gs.phone_log.filter(func(l: String) -> bool: return "Warmly, Dispatch." in l and "mug" in l).size()
+	var mug_lines: int = gs.phone_log.filter(func(l: String) -> bool: return l == Cosmetics.ODALYS_MUG_PHONE).size()
 	if problem == "" and (not gs.odalys_mug_sent or mug_lines != 1):
 		problem = "Odalys's mug must arrive once at lab 99 (sent=%s, lines=%d)." % [gs.odalys_mug_sent, mug_lines]
 	if problem == "" and gs.credits != credits_before:
@@ -230,7 +230,7 @@ func test_gold_border_only_on_certificates_after_99_and_odalys_mug_once() -> Str
 	# Extra XP and a new morning must NOT send the mug a second time.
 	gs.give_lab_xp(1000)
 	gs._deliver_odalys_mug_if_due()
-	var mug_lines_after: int = gs.phone_log.filter(func(l: String) -> bool: return "Warmly, Dispatch." in l and "mug" in l).size()
+	var mug_lines_after: int = gs.phone_log.filter(func(l: String) -> bool: return l == Cosmetics.ODALYS_MUG_PHONE).size()
 	if problem == "" and mug_lines_after != 1:
 		problem = "Odalys's mug must only arrive once, got %d lines." % mug_lines_after
 	# At lab 99: IN_HOUSE gets gold_border; OIRM and maker/Bram certificates do NOT.
@@ -655,7 +655,7 @@ func test_mug_old_save_arrives_next_morning_not_resent_and_never_on_guest() -> S
 	# Next morning delivers the mug once.
 	GameClock.elapsed_days = 16.0
 	loaded._on_day_started(16)
-	var count_1: int = loaded.phone_log.filter(func(l: String) -> bool: return "Warmly, Dispatch." in l and "mug" in l).size()
+	var count_1: int = loaded.phone_log.filter(func(l: String) -> bool: return l == Cosmetics.ODALYS_MUG_PHONE).size()
 	if problem == "" and (not loaded.odalys_mug_sent or count_1 != 1):
 		problem = "Old save at 99 must receive Odalys's mug on the next morning (sent=%s, count=%d)." % [loaded.odalys_mug_sent, count_1]
 	# Save and reload at 99: advancing another morning must NOT re-send it.
@@ -665,7 +665,7 @@ func test_mug_old_save_arrives_next_morning_not_resent_and_never_on_guest() -> S
 		problem = reloaded.farm_from_dict(reloaded_data)
 	GameClock.elapsed_days = 17.0
 	reloaded._on_day_started(17)
-	var count_2: int = reloaded.phone_log.filter(func(l: String) -> bool: return "Warmly, Dispatch." in l and "mug" in l).size()
+	var count_2: int = reloaded.phone_log.filter(func(l: String) -> bool: return l == Cosmetics.ODALYS_MUG_PHONE).size()
 	if problem == "" and count_2 != 1:
 		problem = "Reloaded save at 99 must not re-send Odalys's mug (count=%d)." % count_2
 	# Never sent on a guest.

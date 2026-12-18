@@ -45,7 +45,6 @@ const TORQUE_SCENE: PackedScene = preload("res://ui/minigames/torque_to_spec.tsc
 const DISH_REACH_M: float = 8.0
 const DISH_ID: String = "relay_dish_azimuth"
 
-var _had_los: bool = true
 var _gossamer_up: bool = false
 ## The blocks this screen has told about.
 var _blocks_told: Array[Vector2i] = []
@@ -344,8 +343,9 @@ func _ready() -> void:
 	GameState.oirm_changed.connect(_refresh_jobs_hud)
 	GameState.credibility_changed.connect(_refresh_jobs_hud.unbind(1))
 
-	# Replay the persistent phone log first, so fresh SYS lines land on top of it.
-	for line: String in GameState.phone_log.slice(-LOG_REPLAY_LINES):
+	# Replay recent lines that are not quest or job notices, so a scene change
+	# does not paint those again. Fresh SYS lines still land on top.
+	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
 		_hud.push_log(line)
 	# Once per game run, and not saved: a line that points to the controls guide.
 	Controls.tell_once(_hud)
@@ -596,6 +596,15 @@ func _tractor_target() -> Dictionary:
 	return {}
 
 
+## "" when the fit succeeded: tractor_fit already posted TRACTOR_FITTED_LINE, and the HUD hears phone_message.
+static func tractor_result_line(picking: bool, problem: String) -> String:
+	if problem != "":
+		return "TRACTOR: " + problem
+	if picking:
+		return "TRACTOR: Picked up the %s." % GameState.TRACTOR_PART_NAME
+	return ""
+
+
 ## Slice 336: E at the errand place picks the part up; E at the tractor fits it.
 func _tractor_interact() -> void:
 	var target: Dictionary = _tractor_target()
@@ -611,10 +620,10 @@ func _tractor_interact() -> void:
 		problem = str(await FarmCommands.request(&"tractor_fit", [at.x, at.z]))
 	if not is_inside_tree():
 		return
-	if problem == "":
-		_hud.push_log("TRACTOR: " + ("Picked up the %s." % GameState.TRACTOR_PART_NAME if picking else GameState.TRACTOR_FITTED_LINE))
-	else:
-		_hud.push_log("TRACTOR: " + problem)
+	# A fit already reached the phone through post_phone. Pickup and a refusal still log here.
+	var line: String = tractor_result_line(picking, problem)
+	if line != "":
+		_hud.push_log(line)
 
 
 ## What the interact/action key would do now, as {at, verb, action}
@@ -798,9 +807,7 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 		_hud.set_rover_away()
 		return
 	_hud.set_uplink(has_los, quality, lag_s)
-	if _had_los != has_los:
-		_hud.push_log("SYS: LOS %s" % ("restored" if has_los else "lost; uplink lag rising"))
-	_had_los = has_los
+	_hud.note_los(has_los)
 
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:

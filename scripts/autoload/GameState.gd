@@ -622,6 +622,8 @@ var credits: int = 0
 var phone_log: Array[String] = []
 ## Lines ever posted, so a guest knows which of the kept ones are new.
 var phone_count: int = 0
+## Phone messages posted before a scene has connected its listener.
+var _unheard_phone: Dictionary = {}
 ## Last day the evening storm forecast / the storm-morning line was posted to the phone (-1 = never).
 ## Saved, so neither repeats after a scene change or a load.
 var _storm_forecast_day: int = -1
@@ -1232,7 +1234,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"walk_heaters", "_fish_bites", "_fish_last_bite",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_unheard_phone",
 	"_pad_problems",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -1975,6 +1977,7 @@ func _nudge_surface_rovers() -> void:
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
+	_unheard_phone.clear()
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -5286,9 +5289,38 @@ func post_phone(text_in: String) -> void:
 	var text: String = PlayerText.clean(text_in)
 	phone_log.append(text)
 	phone_count += 1
+	if phone_message.get_connections().is_empty():
+		_unheard_phone[phone_count] = true
 	while phone_log.size() > PHONE_LOG_MAX:
+		_unheard_phone.erase(phone_count - phone_log.size() + 1)
 		phone_log.remove_at(0)
 	phone_message.emit(text)
+
+
+## Quest offers, quest progress and job-board lines. A scene reload must not
+## paint them again: they are already in the log, and a second copy pushes the rest out.
+static func is_quest_or_job_notice(line: String) -> bool:
+	if line.contains("New quest,") or line.contains("Today's ask:"):
+		return true
+	return line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
+		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+
+
+## Recent phone lines, oldest first. Undelivered notices (such as the first
+## quests on a new farm) are shown once when the first HUD opens.
+func phone_replay_lines(count: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var dialogue: Dictionary = QuestEngine.dialogue_notices()
+	var index: int = phone_log.size() - 1
+	while index >= 0 and out.size() < count:
+		var line: String = phone_log[index]
+		var serial: int = phone_count - phone_log.size() + index + 1
+		if _unheard_phone.has(serial) or (not is_quest_or_job_notice(line) and not dialogue.has(line)):
+			out.insert(0, line)
+		index -= 1
+	_unheard_phone.clear()
+	return out
 
 
 func add_credits(amount: int) -> void:

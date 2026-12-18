@@ -8,7 +8,6 @@ const LOG_REPLAY_LINES: int = 6
 const ROVER_KEYS: Array[StringName] = [
 	&"rover_forward", &"rover_reverse", &"rover_till", &"rover_zero_steering", &"rover_dig", &"rover_fill", &"rover_lights"]
 
-var _had_los: bool = true
 var _gossamer_up: bool = false
 var _last_band: int = DriftingSensor.Band.IN_BAND
 ## This player asked to move the rover; the host said yes.
@@ -113,7 +112,7 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_refresh_jobs_hud)
 	GameState.oirm_changed.connect(_refresh_jobs_hud)
 
-	for line: String in GameState.phone_log.slice(-LOG_REPLAY_LINES):
+	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
 		_hud.push_log(line)
 	_hud.configure(_rover.satellite_relay.relay_name, _rover.steering.mpe, _rover.steering.acceptance_ratio)
 	_last_band = _rover.get_drift_band()
@@ -846,9 +845,7 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 		_hud.set_rover_away()
 		return
 	_hud.set_uplink(has_los, quality, lag_s)
-	if _had_los != has_los:
-		_hud.push_log("SYS: LOS %s" % ("restored" if has_los else "lost; uplink lag rising"))
-	_had_los = has_los
+	_hud.note_los(has_los)
 
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:

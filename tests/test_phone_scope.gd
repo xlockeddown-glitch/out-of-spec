@@ -95,7 +95,7 @@ func test_the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 	for card_name: String in ["HeaderCard", "DriftCard", "LogCard"]:
 		cards.append(hud.get_node("Bezel/Screen/Content/" + card_name) as PanelContainer)
 	var captions: Array[Label] = [hud._tolerance_label, hud._drift_value.get_parent().get_child(0) as Label,
-		hud._log_label.get_parent().get_child(0) as Label]
+		hud._log_scroll.get_parent().get_child(0) as Label]
 	var plain: Array[Label] = [hud._clock_label, hud._credits_label, hud._drift_value, hud._log_label]
 	hud.set_credits(5)
 	hud.set_drift(0.3, DriftingSensor.Band.GUARDBAND)
@@ -125,7 +125,7 @@ func test_the_cards_are_cream_with_dark_ink_and_a_state_chip() -> String:
 		problem = "The chip must sit on the drift card."
 	if problem == "" and hud._clock_label.get_parent().get_parent().get_parent() != cards[0]:
 		problem = "Day, time and credits must sit on the header card."
-	if problem == "" and (hud._zero_button.get_parent().get_parent() != cards[1] or hud._log_label.get_parent().get_parent() != cards[2]):
+	if problem == "" and (hud._zero_button.get_parent().get_parent() != cards[1] or hud._log_scroll.get_parent().get_parent() != cards[2]):
 		problem = "The zero key belongs on the drift card and the log on the log card."
 	if problem == "" and hud._zero_button.theme_type_variation != ScopeTheme.PHONE_KEY_OUTLINE:
 		problem = "The zero key must be outlined."

@@ -1,5 +1,5 @@
 extends RefCounted
-## Quests S2 "Warmly, Dispatch" and L2 "Paperwork From Orbit" (build order step
+## Quests S2 "The Audit on File" and L2 "Paperwork From Orbit" (build order step
 ## 12, part 1, of docs/design/quests_levels_story.md), a quest's endings, and
 ## the mug ring on the dome's bench.
 ## GameClock.elapsed_days is saved and restored; every GameState is freed.
@@ -10,7 +10,7 @@ const HOST: String = "player_1"
 const S2: String = "warmly_dispatch"
 const L2: String = "paperwork_from_orbit"
 const FM3: String = "field_meter_dc"
-const OFFER: String = "ODALYS: New quest, Warmly, Dispatch."
+const OFFER: String = "ODALYS: New quest, The Audit on File."
 const DOME: String = "res://scenes/dome_interior.tscn"
 
 
@@ -168,7 +168,7 @@ func _check_s2_clean(gs: GameStateScript) -> String:
 		return "The test needs a clean first audit: %s" % [gs.audit_log]
 	if not QuestEngine.is_done(gs, S2) or _lines(gs, _clean_note()) != 1 or _lines(gs, _grace_note()) != 0:
 		return "A clean first audit is ending A, with its note: %s" % [gs.phone_log]
-	if _lines(gs, "QUEST DONE: Warmly, Dispatch. Reward: 100 lab XP, 1 quest point.") != 1:
+	if _lines(gs, "QUEST DONE: The Audit on File. Reward: 100 lab XP, 1 quest point.") != 1:
 		return "Finishing is a phone line: %s" % [gs.phone_log]
 	return "" if gs.quest_points.get(HOST, {}).get(S2, 0) == 1 else "S2 pays 1 quest point: %s" % [gs.quest_points]
 
