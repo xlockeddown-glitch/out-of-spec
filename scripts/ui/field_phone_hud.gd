@@ -47,6 +47,10 @@ const COLOR_WARN := DriftingSensor.COLOR_GUARDBAND
 const COLOR_FAIL := DriftingSensor.COLOR_OUT_OF_TOLERANCE
 
 var _log_lines: PackedStringArray = []
+var _log_capacity: int = MAX_LOG_LINES
+var _log_scroll_anchor: int = 0
+var _log_scroll_origin: float = 0.0
+var _log_scroll_kept: int = 0
 ## Bram's Tier 1 buttons, built in code under the trade button.
 var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
@@ -814,9 +818,38 @@ func hide_bram() -> void:
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
-	var kept: int = _log_scroll.scroll_vertical
+	if _log_scroll_anchor > 0:
+		_log_scroll_anchor += newest_first[0].length() + 1
+	elif _log_scroll.scroll_vertical > 0 and not _log_label.text.is_empty():
+		_log_scroll_kept = _log_scroll.scroll_vertical
+		_log_scroll_origin = _log_label.get_character_bounds(0).position.y
+		_log_scroll_anchor = newest_first[0].length() + 1
+		_restore_log_scroll()
 	_log_label.text = "\n".join(newest_first)
-	_log_scroll.scroll_vertical = kept
+
+
+## Follow the previous first character after the wrapped label and scrollbar settle.
+## Several pushes in the same frame share the anchor, even if the oldest line is evicted.
+func _restore_log_scroll() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _log_scroll.scroll_vertical == 0:
+		_log_scroll_anchor = 0
+		return
+	if _log_scroll_anchor < _log_label.text.length():
+		var shifted: float = _log_label.get_character_bounds(_log_scroll_anchor).position.y - _log_scroll_origin
+		_log_scroll.scroll_vertical = _log_scroll_kept + roundi(shifted)
+	else:
+		_log_scroll.scroll_vertical = roundi(_log_scroll.get_v_scroll_bar().max_value)
+	_log_scroll_anchor = 0
+
+
+## The initial unread backlog must remain accessible in this HUD, even when it
+## exceeds the usual rolling log capacity.
+func replay_log(lines: PackedStringArray) -> void:
+	_log_capacity = maxi(MAX_LOG_LINES, lines.size())
+	for line: String in lines:
+		push_log(line)
 
 
 const DUPLICATE_LOG_MSEC: int = 1500 # [PLACEHOLDER]
@@ -884,7 +917,7 @@ func push_log(line: String) -> void:
 		_prompt_at[clean] = now_msec
 	_last_log_msec = now_msec
 	_log_lines.append(clean)
-	while _log_lines.size() > MAX_LOG_LINES:
+	while _log_lines.size() > _log_capacity:
 		_log_lines.remove_at(0)
 	_draw_log()
 	_queue_fit_to_viewport()

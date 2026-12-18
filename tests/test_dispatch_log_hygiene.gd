@@ -242,17 +242,47 @@ func test_more_unheard_notices_than_the_replay_count_are_all_shown() -> String:
 		posted.append("QUEST DONE: Quest %d. Reward: 25 CR." % i)
 		gs.post_phone(posted[-1])
 	var replay: PackedStringArray = gs.phone_replay_lines(6)
-	for line: String in replay:
-		hud.push_log(line)
+	hud.replay_log(replay)
+	if replay != posted or hud._log_lines != posted:
+		problem = "Every unheard line must be available in the first HUD: %s, %s" % [replay, hud._log_lines]
 	_listen(gs, hud)
 	gs.post_phone("QUEST DONE: A live notice. Reward: 25 CR.")
-	var again: PackedStringArray = gs.phone_replay_lines(6)
-	if replay != posted.slice(0, 6) or again != posted.slice(6):
-		problem = "Every unheard line must be returned once: %s, %s" % [replay, again]
 	if problem == "" and not gs.phone_replay_lines(6).is_empty():
-		problem = "The backlog should be drained."
+		problem = "The backlog and live notice should both be heard."
 	hud.free()
 	gs.free()
+	return problem
+
+
+func test_the_first_farm_hud_shows_all_starter_offers() -> String:
+	var saved_day: float = GameClock.elapsed_days
+	var saved_speed: float = GameClock.seconds_per_day
+	var saved_paused: bool = GameClock.paused
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	# The initialization sequence in SaveGame.start_new, before the first save.
+	GameClock.elapsed_days = 0.0
+	gs.new_farm()
+	gs.begin_tractor_job()
+	gs.update_quests()
+	var hud: FieldPhoneHUD = _hud()
+	hud.replay_log(gs.phone_replay_lines(6))
+	var problem: String = ""
+	for id: String in ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"]:
+		var title: String = str(_shipped(id)["title"])
+		if _count(hud._log_lines, "New quest, %s." % title) != 1:
+			problem = "The first HUD must show %s: %s" % [title, hud._log_lines]
+			break
+	if problem == "" and (gs.phone_log.size() <= 6 or gs._phone_shown != gs.phone_count):
+		problem = "The first HUD must drain a backlog larger than its usual replay budget."
+	for line: String in gs.phone_replay_lines(6):
+		if problem == "" and GameStateScript.is_quest_or_job_notice(line):
+			problem = "A later HUD must not repeat a starter offer: %s" % line
+	hud.free()
+	gs.free()
+	GameClock.elapsed_days = saved_day
+	GameClock.seconds_per_day = saved_speed
+	GameClock.paused = saved_paused
 	return problem
 
 
@@ -531,10 +561,28 @@ func test_a_push_does_not_move_a_reader_who_scrolled() -> String:
 	hud._log_scroll.scroll_vertical = 60
 	await _frames(2)
 	var held: int = hud._log_scroll.scroll_vertical
-	hud.push_log("SYS: lands while reading")
+	var old_height: float = hud._log_label.size.y
+	hud.push_log("SYS: lands while reading. " + "A wrapped notice. ".repeat(10))
+	hud.push_log("SYS: another line before layout settles")
 	await _frames()
-	if problem == "" and (held <= 0 or hud._log_scroll.scroll_vertical != held):
-		problem = "A new line must not snap the log to the top: %d, then %d" % [held, hud._log_scroll.scroll_vertical]
+	var added: int = roundi(hud._log_label.size.y - old_height)
+	if problem == "" and (held <= 0 or added <= 0 or hud._log_scroll.scroll_vertical != held + added):
+		problem = "A new passage must shift the scroll by its rendered height: %d + %d, got %d" % [held, added, hud._log_scroll.scroll_vertical]
+	# A full rolling log drops its oldest message. That must not cancel the
+	# downward shift of the passage still being read near the top.
+	while hud._log_lines.size() < FieldPhoneHUD.MAX_LOG_LINES:
+		hud.push_log("SYS: fill %d" % hud._log_lines.size())
+	await _frames()
+	hud._log_scroll.scroll_vertical = 60
+	await _frames(2)
+	held = hud._log_scroll.scroll_vertical
+	var previous_top: float = hud._log_label.get_character_bounds(0).position.y
+	var inserted: String = "SYS: full log receives a line"
+	hud.push_log(inserted)
+	await _frames()
+	var displaced: float = hud._log_label.get_character_bounds(inserted.length() + 1).position.y - previous_top
+	if problem == "" and (displaced <= 0 or hud._log_scroll.scroll_vertical != held + roundi(displaced)):
+		problem = "Evicting an older message must preserve the reader's passage."
 	hud._log_scroll.scroll_vertical = 0
 	hud.push_log("SYS: lands at the top")
 	await _frames()

@@ -101,8 +101,7 @@ func _ready() -> void:
 	GameState.relay_changed.connect(_on_relay_changed)
 	GameState.quests_changed.connect(_on_quests_changed)
 	# Replay first, then listen (see main_farm.gd).
-	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
-		_hud.push_log(line)
+	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES))
 	GameState.phone_message.connect(_log_phone_line)
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)

@@ -299,8 +299,7 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_on_quests_changed)
 	# Replay first, then listen: lines no phone has shown, and recent lines that are
 	# not quest or job notices, so a scene change does not paint those again.
-	for line: String in GameState.phone_replay_lines(LOG_REPLAY_LINES):
-		_hud.push_log(line)
+	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES))
 	GameState.phone_message.connect(_log_phone_line)
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)

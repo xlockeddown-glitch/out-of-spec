@@ -5340,8 +5340,8 @@ func phone_mark_shown(serial: int = 0) -> void:
 			_phone_shown_ahead.erase(old)
 
 
-## Replay unheard lines in serial order, leaving any excess for the next HUD.
-## Fill spare room with recent ordinary lines, within a bounded lookback.
+## Replay every unheard line in serial order during this HUD session.
+## Fill spare room up to count with recent ordinary lines, within a bounded lookback.
 func phone_replay_lines(count: int) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	if count <= 0:
@@ -5356,8 +5356,8 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 		first_unheard = mini(first_unheard, index)
 		out.append(phone_log[index])
 		phone_mark_shown(serial)
-		if out.size() >= count:
-			return out
+	if out.size() >= count:
+		return out
 	var oldest_heard: int = maxi(phone_log.size() - count * 2, 0)
 	for index: int in range(first_unheard - 1, oldest_heard - 1, -1):
 		var line: String = phone_log[index]

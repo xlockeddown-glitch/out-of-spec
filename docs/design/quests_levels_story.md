@@ -478,7 +478,7 @@ Lin weighs one of your turnips on her own scale and texts: "Your irrigation thin
 
 Reward: 150 CR, 1 quest point, an XP certificate, Lin's line: "Your probe is lying to you. Was. Better." This quest teaches the whole loop: a drifting sensor costs you crops, and a calibration fixes it.
 
-**S2. Warmly, Dispatch** (giver: Odalys Brandt). Introduces Odalys. Gate: none. Offered with the first morning dispatch.
+**S2. The Audit on File** (giver: Odalys Brandt). Introduces Odalys. Gate: none. Offered with the first morning dispatch.
 
 Odalys's note asks you to be ready for the first audit. There are two endings and both finish the quest.
 
