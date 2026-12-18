@@ -301,6 +301,10 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 	var camera: Camera3D = viewport.get_camera_3d()
 	_fixtures._expect(problems, panel.visible, true)
 	_fixtures._expect(problems, camera != dome_camera, true)
+	var chair: Node3D = wing.get_node("Pieces/Piece_decor_shop_chair")
+	var decor_label: Label3D = chair.get_child(1)
+	if decor_label.billboard != BaseMaterial3D.BILLBOARD_ENABLED and not decor_label.global_basis.z.is_equal_approx(camera.global_basis.z):
+		problems.append("The chair label must face the house camera.")
 	for line: String in ["UPGRADES", "DECOR STOCK", "PLACED", "FISH TROPHIES", "DISHES TO DISPLAY", "Reed Porridge", "Tilapia"]:
 		if not _has_label(panel._rows, line):
 			problems.append("First open missed %s." % line)

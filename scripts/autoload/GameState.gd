@@ -12768,7 +12768,8 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 func _house_check(player_id: String, bypass: Array = [], ignore: int = -1) -> Dictionary:
 	var check: Dictionary = house_state.duplicate()
 	check["stock"] = decor_found
-	check["level"] = skill_level("decorating", player_id)
+	if ignore < 0:  # Moving an existing piece consumes no new slots.
+		check["level"] = skill_level("decorating", player_id)
 	check["bypass"] = bypass
 	check["ignore"] = ignore
 	return check
@@ -12837,7 +12838,7 @@ func move_decor(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id: Str
 
 
 ## Host: takes the piece at `cell` (x, y, floor) back into stock.
-## A mount returns empty. Displayed dishes were never taken out of inventory.
+## A mounted fish goes back to the player who hung it. A displayed dish was never taken from inventory.
 func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host removes decor."
@@ -12845,8 +12846,17 @@ func remove_decor(cell: Vector3i, player_id: String = "") -> String:
 	if index < 0:
 		return "Nothing is placed there."
 	var entry: Dictionary = (house_state["pieces"] as Array)[index]
-	(house_state["pieces"] as Array).remove_at(index)
 	var piece_id: String = str(entry["piece"])
+	if House.piece(piece_id).get("kind") == "trophy":
+		var extra: Dictionary = entry["extra"]
+		var who: String = str(entry["by"])
+		var bag: Array = (fish_bags.get_or_add(who, {}) as Dictionary).get_or_add(extra["species"], [])
+		if bag.size() >= Fishing.BAG_CAP:
+			return "Make room in the fish bag before removing this trophy."
+		# Restore the original catch without recording another catch or issuing a new id.
+		var uid: int = int(str(extra["fish_id"]).substr(1))
+		bag.append([extra["length_cm"], extra["weight_kg"], extra["stars"], uid])
+	(house_state["pieces"] as Array).remove_at(index)
 	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
 	return ""
@@ -13035,7 +13045,8 @@ func _award_house_xp(entry: Dictionary, player_id: String, level: int) -> void:
 		sources.append("decor_room_set")
 	if themes.size() >= 3:
 		sources.append("decor_three_themes")
-	if floors_seen.size() >= House.rooms(int(house_state.get("tier", 0))).size():
+	var built_floors: int = House.rooms(int(house_state.get("tier", 0))).size()
+	if built_floors > 1 and floors_seen.size() >= built_floors:
 		sources.append("decor_all_floors")
 	if House.slots_used(house_state) >= House.slot_cap(level):
 		sources.append("decor_fill_room")

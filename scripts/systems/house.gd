@@ -72,10 +72,15 @@ static func slots_used(state: Dictionary) -> int:
 
 
 ## The grid footprint (width, height) of a piece turned `rot` quarter-turns.
+## A wall piece keeps its data size: the turn stays on the mount and does not
+## swing the piece into the room.
 static func footprint(piece_id: String, rot: int) -> Vector2i:
-	var size: Array = piece(piece_id).get("size", [1, 1])
+	var row: Dictionary = piece(piece_id)
+	var size: Array = row.get("size", [1, 1])
 	var w: int = int(size[0]) if size.size() > 0 else 1
 	var h: int = int(size[1]) if size.size() > 1 else 1
+	if str(row.get("surface", "floor")) == "wall":
+		return Vector2i(w, h)
 	return Vector2i(h, w) if rot % 2 == 1 else Vector2i(w, h)
 
 
@@ -135,6 +140,7 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 
 
 ## Why a saved house state is not one, or "". Mirrors problem() for placement.
+## An unknown piece id is left out here; House.clean drops it and warns.
 static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'house_state' is not a dictionary."
@@ -150,9 +156,12 @@ static func saved_problem(raw: Variant) -> String:
 		if not entry is Dictionary:
 			return "'house_state' has a bad piece."
 		var e: Dictionary = entry
-		if not e.get("piece") is String or piece(e["piece"]).is_empty() or not e.get("cell") is Vector2i \
-				or not e.get("rot") is int or not e.get("floor") is int or not e.get("by") is String \
-				or not e.get("extra") is Dictionary:
+		if not e.get("piece") is String:
+			return "'house_state' has a bad piece."
+		if piece(str(e["piece"])).is_empty():
+			continue
+		if not e.get("cell") is Vector2i or not e.get("rot") is int or not e.get("floor") is int \
+				or not e.get("by") is String or not e.get("extra") is Dictionary:
 			return "'house_state' has a bad piece."
 		if not _display_payload_valid(str(piece(e["piece"])["kind"]), e["extra"]):
 			return "'house_state' has bad display metadata."
@@ -221,6 +230,10 @@ static func clean(raw: Variant) -> Dictionary:
 	for entry: Variant in (raw as Dictionary).get("pieces", []):
 		if entry is Dictionary:
 			var e: Dictionary = (entry as Dictionary).duplicate(true)
+			var piece_id: String = str(e.get("piece", ""))
+			if piece(piece_id).is_empty():
+				push_warning("House: saved decor '%s' is unknown; skipped." % piece_id)
+				continue
 			e["rot"] = int(e.get("rot", 0))
 			e["floor"] = int(e.get("floor", 0))
 			if not e.get("cell") is Vector2i and e.get("cell") is Array and (e.get("cell") as Array).size() == 2:

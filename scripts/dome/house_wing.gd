@@ -438,7 +438,8 @@ func _add_piece_box(entry: Dictionary) -> void:
 		label.text = "Dish: %s" % Cooking.dish_name(str(extra["dish"]))
 	label.pixel_size = 0.003
 	label.font_size = 32
-	label.position = Vector3(0, 1.1, 0)
+	label.position = Vector3(0, maxf(1.1, mesh.position.y + height * 0.5 + 0.05), 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	node.add_child(label)
 	_pieces_root.add_child(node)
 
