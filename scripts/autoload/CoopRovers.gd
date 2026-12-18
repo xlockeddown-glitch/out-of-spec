@@ -186,9 +186,10 @@ func reset_biome_crossing(rover_id: String) -> void:
 func _sample_biome(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if _is_guest() or not farm.has_method("post_phone"):
 		return
-	# Only surface rovers: farm.rover_transforms never holds TUNNEL_ROVER (the zone rover),
-	# and a rover that is away (lent to a zone trip) is not on the surface map.
-	if not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
+	# Only surface rovers. farm.rover_transforms does hold TUNNEL_ROVER during a zone trip
+	# (park_rover), and tunnel coordinates are not the surface map. A rover that is away
+	# (lent to a zone trip) is not on it either.
+	if rover_id == farm.TUNNEL_ROVER or not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
 		return
 	if not _biome_crossings.has(rover_id):
 		_biome_crossings[rover_id] = BiomeCrossing.new()
