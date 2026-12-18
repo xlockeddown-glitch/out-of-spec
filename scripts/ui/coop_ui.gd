@@ -179,9 +179,16 @@ func _on_action() -> void:
 func _look_up_public_ip(lookup_id: int) -> void:
 	var fetch: Callable = public_ip_fetcher if public_ip_fetcher.is_valid() else _fetch_public_ip
 	var found: String = parse_public_ip(str(await fetch.call()))
-	if found != "" and is_inside_tree() and CoopSession.is_hosting() and lookup_id == _lookup_id:
-		_public_ip = found
+	if _accept_public_ip(found, lookup_id, CoopSession.is_hosting()) and is_inside_tree():
 		_refresh()
+
+
+## Keeps the answer only while hosting, and only for the lookup that is still current.
+func _accept_public_ip(found: String, lookup_id: int, hosting: bool) -> bool:
+	if found == "" or not hosting or lookup_id != _lookup_id:
+		return false
+	_public_ip = found
+	return true
 
 
 func _fetch_public_ip() -> String:
@@ -258,6 +265,8 @@ static func host_text(port: int, addresses: PackedStringArray, public_ip: String
 		ordered.sort_custom(func(a: String, b: String) -> bool: return address_rank(a) < address_rank(b) or (address_rank(a) == address_rank(b) and a < b))
 		for address: String in ordered.slice(0, MAX_ADDRESS_LINES):
 			lines.append("    %s  (%s)" % [address, address_label(address)])
+		if ordered.size() > MAX_ADDRESS_LINES:
+			lines.append("    and %d more" % (ordered.size() - MAX_ADDRESS_LINES))
 	if public_ip != "":
 		lines.append("Internet friends join %s, with port %d forwarded on your router." % [public_ip, port])
 	else:
@@ -287,7 +296,7 @@ static func address_rank(address: String) -> int:
 	var label: String = address_label(address)
 	if label == "local network":
 		return 0
-	return 2 if label.begins_with("virtual") else 1
+	return 2 if "virtual" in label else 1
 
 
 ## What the bed button does. Before anyone joins the rule is not in force yet, but it will be.
@@ -308,7 +317,16 @@ static func parse_public_ip(body: String) -> String:
 	for part: String in parts:
 		if not part.is_valid_int() or part.length() > 3:
 			return ""
-	return text if address_label(text) == "other" and int(parts[0]) != 0 and int(parts[0]) < 224 and int(parts[0]) != 127 else ""
+	var a: int = int(parts[0])
+	var b: int = int(parts[1])
+	var c: int = int(parts[2])
+	if address_label(text) != "other" or a == 0 or a == 127 or a >= 224 or (a == 169 and b == 254):
+		return ""
+	if (a == 198 and (b == 18 or b == 19)) or (a == 192 and ((b == 0 and (c == 0 or c == 2)) or (b == 88 and c == 99))):
+		return ""
+	if (a == 198 and b == 51 and c == 100) or (a == 203 and b == 0 and c == 113):
+		return ""
+	return text
 
 
 ## This PC's addresses on its own networks.

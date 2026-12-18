@@ -123,13 +123,13 @@ func test_the_public_address_is_shown_or_explained() -> String:
 		return "Found address text wrong: %s" % found
 	if not "what is my IP" in missing:
 		return "Fallback how-to missing: %s" % missing
-	if CoopUI.parse_public_ip("203.0.113.9\n") != "203.0.113.9" or CoopUI.parse_public_ip("<html>") != "" or CoopUI.parse_public_ip("::1") != "":
+	if CoopUI.parse_public_ip("93.184.216.34\n") != "93.184.216.34" or CoopUI.parse_public_ip("<html>") != "" or CoopUI.parse_public_ip("::1") != "":
 		return "The lookup answer is not checked"
 	return ""
 
 
 func test_the_lookup_answer_is_checked_strictly() -> String:
-	for bad: String in ["", "<html>", "::1", "10.0.0.2", "192.168.1.5", "127.0.0.1", "0.0.0.0", "1.2.3", "1.2.3.4.5", "a.b.c.d", "1.2.3.-4", "255.255.255.255", "203.0.113.9 x"]:
+	for bad: String in ["", "<html>", "::1", "10.0.0.2", "192.168.1.5", "127.0.0.1", "0.0.0.0", "1.2.3", "1.2.3.4.5", "a.b.c.d", "1.2.3.-4", "255.255.255.255", "203.0.113.9 x", "203.0.113.9", "169.254.1.2", "198.18.0.1", "+1.2.3.4", "1.2.3.4444", "224.0.0.1"]:
 		if CoopUI.parse_public_ip(bad) != "":
 			return "Accepted %s" % bad
 	if CoopUI.address_label("172.15.0.1") != "other" or CoopUI.address_label("172.32.0.1") != "other":
@@ -137,20 +137,28 @@ func test_the_lookup_answer_is_checked_strictly() -> String:
 	return ""
 
 
-func test_the_lookup_runs_only_when_asked_and_keeps_nothing_unhosted() -> String:
+func test_the_public_address_is_kept_only_while_hosting_and_current() -> String:
 	var ui := CoopUI.new()
-	var calls: Array[int] = [0]
-	ui.public_ip_fetcher = func() -> String:
-		calls[0] += 1
-		return "203.0.113.9"
-	ui._addresses = PackedStringArray()
-	var before: int = calls[0]
-	ui._look_up_public_ip(ui._lookup_id)
-	var shown: String = ui._public_ip
+	var first: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id, false)
+	var empty_ok: bool = ui._public_ip == ""
+	var stale: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id - 1, true)
+	var blank: bool = ui._accept_public_ip("", ui._lookup_id, true)
+	var good: bool = ui._accept_public_ip("93.184.216.34", ui._lookup_id, true)
+	var kept: String = ui._public_ip
 	ui.free()
-	if before != 0:
-		return "A lookup ran before the host chose to host"
-	return "" if shown == "" else "The address was kept while not hosting: %s" % shown
+	if first or stale or blank or not empty_ok:
+		return "An address was kept when not hosting, stale or blank"
+	return "" if good and kept == "93.184.216.34" else "The current answer while hosting was dropped"
+
+
+func test_the_address_list_is_capped_and_says_so() -> String:
+	var many: PackedStringArray = ["192.168.1.2", "10.0.0.2", "10.0.0.3", "10.0.0.4", "172.20.0.1"]
+	var text: String = CoopUI.host_text(24711, many)
+	if not "and 1 more" in text:
+		return "Hidden addresses not mentioned: %s" % text
+	if CoopUI.address_rank("172.20.0.1") != 2 or CoopUI.address_rank("100.100.0.1") != 1 or CoopUI.address_rank("10.0.0.2") != 0:
+		return "Ranking wrong"
+	return ""
 
 
 func test_the_bed_line_says_what_happens_once_friends_join() -> String:
