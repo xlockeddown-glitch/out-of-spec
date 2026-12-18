@@ -360,7 +360,7 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 ## True when is_within_reach refused `action` because the player's rover is away, not far:
 ## a build at a cell, judged by the rover (not on foot), with that rover away.
 func _builds_while_away(action: StringName, player_id: String) -> bool:
-	if not action in BUILD_AT_CELL or (action in CoopWalkers.ON_FOOT and _walkers().is_out(player_id)):
+	if not action in BUILD_AT_CELL or _walkers().is_out(player_id):
 		return false
 	return _farm().rover_is_away(_farm().rover_for(player_id))
 

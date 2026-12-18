@@ -232,6 +232,7 @@ func test_an_on_foot_guest_whose_rover_is_away_builds_where_they_stand() -> Stri
 		problems.append("An on-foot guest whose rover is away must take the fence down, got '%s'." % removed)
 	# Stone is laid from the rover only: on foot it is refused for that, not as away.
 	var laid: String = str(_send(guest, &"place_stone", _arguments(&"place_stone", at)))
-	if laid == "" or laid == CommandsScript.AWAY_REFUSAL:
-		problems.append("place_stone on foot must be refused as on foot, got '%s'." % laid)
+	var on_foot_text: String = str(host.commands.on_foot_line(&"place_stone", _arguments(&"place_stone", at), GUEST_ID))
+	if laid == "" or laid == CommandsScript.AWAY_REFUSAL or on_foot_text == "" or not laid.contains(on_foot_text):
+		problems.append("place_stone on foot must be refused with the on-foot line '%s', got '%s'." % [on_foot_text, laid])
 	return _end("\n".join(problems))
