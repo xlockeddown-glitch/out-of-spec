@@ -107,6 +107,55 @@ func test_a_bad_farm_ends_the_connection() -> String:
 	return ""
 
 
+## Slice 343: the host throws a breaker (as the host, whatever the shared guest flag says).
+func _host_throws(host: Node, area_id: String, breaker_id: String) -> String:
+	FarmCommands.guest = false
+	var problem: String = host.commands.state.throw_walk_breaker(area_id, breaker_id)
+	FarmCommands.guest = true
+	return problem
+
+
+func test_a_thrown_breaker_reaches_a_guest_without_the_next_farm() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
+		var area_id: String = ColonyRuin.ID
+		if not host.commands.state.walk_areas_changed.is_connected(host_sync._on_walk_area_saved):
+			return "The host must send an area when it is saved"
+		var problem: String = _host_throws(host, area_id, "hab")
+		if problem != "":
+			return "The host could not throw the breaker: " + problem
+		if not (guest.commands.state.walk_area_state(area_id) as WalkAreaState).breakers.is_empty():
+			return "The guest must not know the breaker yet"
+		var seen: Array = []
+		guest.commands.state.walk_areas_changed.connect(func(id: String) -> void: seen.append(id))
+		host_sync._on_walk_area_saved(area_id)  # CoopSync's deferred call
+		if not _until(func() -> bool: return not seen.is_empty()):
+			return "The area must reach the guest at once"
+		if seen != [area_id] or not "hab" in (guest.commands.state.walk_area_state(area_id) as WalkAreaState).breakers:
+			return "The guest must see the breaker on: %s" % [seen]
+		return "" if _events == ["ready"] else "Got %s" % [_events])
+
+
+func test_a_bad_or_unknown_walk_area_message() -> String:
+	var unknown: String = _play_together(func(host: Node, guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
+		host.send_state({ "walk_area": { "id": "no_such_area", "state": { "breakers": ["x"] } } })
+		_until(func() -> bool: return _got(guest, "lost"))
+		if _got(guest, "lost") or guest.commands.state.walk_areas.has("no_such_area"):
+			return "An area this game lacks must be ignored, not end the connection"
+		return "")
+	if unknown != "":
+		return unknown
+	for bad: Dictionary in [{ "walk_area": {} }, { "walk_area": { "id": 3, "state": {} } }, { "walk_area": { "id": ColonyRuin.ID, "state": { "breakers": "hab" } } },
+			{ "walk_area": { "id": ColonyRuin.ID, "state": {}, "more": 1 } }]:
+		var problem: String = _play_together(func(host: Node, guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
+			host.send_state(bad)
+			if not _until(func() -> bool: return _got(guest, "lost")):
+				return "%s must end the connection" % [bad]
+			return "" if not guest.commands.state.walk_areas.has(ColonyRuin.ID) else "%s must change nothing" % [bad])
+		if problem != "":
+			return problem
+	return ""
+
+
 func test_alone_nothing_is_sent() -> String:
 	var host: Node = _host()
 	var sync: Node = _sync(host)

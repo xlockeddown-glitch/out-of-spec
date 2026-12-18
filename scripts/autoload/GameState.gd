@@ -87,6 +87,7 @@ signal stone_changed
 signal structures_changed
 ## Slice 331: the house tier, placed decor or shared decor stock changed.
 signal house_changed
+signal walk_areas_changed(area_id: String)  # an on-foot area's saved state changed (host: written; guest: shown)
 ## A boulder was hit or broken.
 signal boulders_changed
 ## The rover went into the tunnels or came out.
@@ -9720,6 +9721,12 @@ func walk_area_state(area_id: String) -> WalkAreaState:
 	return state
 
 
+## Host: saves an area's state and says so (slice 343), so guests are sent it at once.
+func save_walk_area(area_id: String, state: WalkAreaState) -> void:
+	walk_areas[area_id] = state.to_dict()
+	walk_areas_changed.emit(area_id)
+
+
 ## The count of a found item in the farm's store (slice 324).
 func colony_item_count(item_id: String) -> int:
 	return int(walk_collectibles.get(item_id, 0))
@@ -9742,7 +9749,7 @@ func throw_walk_breaker(area_id: String, breaker_id: String, player_id: String =
 		return "The breaker is inaccessible."
 	var problem: String = state.throw_breaker(breaker_id)
 	if problem == "":
-		walk_areas[area_id] = state.to_dict()
+		save_walk_area(area_id, state)
 		_walk_xp("electrics", WALK_XP_BREAKER, player_id)
 	return problem
 
@@ -9760,7 +9767,7 @@ func enter_walk_keypad(area_id: String, keypad_id: String, code: String, player_
 		return "The keypad is inaccessible."
 	var problem: String = state.enter_code(keypad_id, code)
 	if problem == "":
-		walk_areas[area_id] = state.to_dict()
+		save_walk_area(area_id, state)
 		_walk_xp("bypass", WALK_XP_KEYPAD, player_id)
 	return problem
 
@@ -9777,7 +9784,7 @@ func pry_walk_bulkhead(area_id: String, bulkhead_id: String, player_id: String =
 		return "The bulkhead is inaccessible."
 	var problem: String = state.press_bulkhead(bulkhead_id)
 	if problem == "":
-		walk_areas[area_id] = state.to_dict()
+		save_walk_area(area_id, state)
 		if state.bulkhead_open(bulkhead_id):
 			_walk_xp("bypass", WALK_XP_BULKHEAD, player_id)
 	return problem
@@ -9797,7 +9804,7 @@ func read_walk_log(area_id: String, log_id: String, player_id: String = "") -> S
 	var problem: String = state.read_log(log_id)
 	if problem != "":
 		return problem
-	walk_areas[area_id] = state.to_dict()
+	save_walk_area(area_id, state)
 	_walk_xp("archaeology", WALK_XP_LOG, player_id)
 	_reward_all_logs(state.area.log_set)
 	return ""
@@ -9832,7 +9839,7 @@ func _reward_all_logs(log_set: String) -> void:
 	if home == null or home.logs_rewarded:
 		return
 	home.logs_rewarded = true
-	walk_areas[log_set] = home.to_dict()
+	save_walk_area(log_set, home)
 	_pay_walk_reward(home.area.log_reward)
 
 
@@ -9875,7 +9882,7 @@ func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") 
 	state.carrying = walk_heaters.get(player_id, "") == area_id
 	var problem: String = state.pull_lever(lever_id)
 	if problem == "":
-		walk_areas[area_id] = state.to_dict()
+		save_walk_area(area_id, state)
 		if not lever.is_empty():
 			WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
 			WalkAreaXp.award("bypass", 1, _player(player_id), self) # [PLACEHOLDER]
@@ -9895,7 +9902,7 @@ func visit_walk_area(area_id: String, player_id: String) -> void:
 	if FarmCommands.guest or state == null or state.area.pieces.is_empty() or player_id in state.visitors:
 		return
 	state.visitors.append(player_id)
-	walk_areas[area_id] = state.to_dict()
+	save_walk_area(area_id, state)
 	WalkAreaXp.award("spelunking", 1, player_id, self) # [PLACEHOLDER]
 	WalkAreaXp.award("navigation", 1, player_id, self) # [PLACEHOLDER]
 
@@ -9909,7 +9916,7 @@ func use_walk_piece(area_id: String, piece_id: String, value: String, player_id:
 	var before := state.solved.size()
 	var result := state.use_piece(piece_id, value)
 	# A wrong turn of a valve also changes the saved pressure.
-	walk_areas[area_id] = state.to_dict()
+	save_walk_area(area_id, state)
 	if state.solved.size() > before:
 		var kind: String = state.area.piece_in(piece_id).kind
 		WalkAreaXp.award("spelunking", 1, _player(player_id), self) # [PLACEHOLDER]
@@ -10003,7 +10010,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 	var reward: Dictionary = state.loot(cache_id)
 	if reward.is_empty():
 		return "There is nothing left in it."
-	walk_areas[area_id] = state.to_dict()
+	save_walk_area(area_id, state)
 	_pay_walk_reward(reward, player_id)
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
 	_grant_walk_reward(reward, _player(player_id))
@@ -10141,7 +10148,7 @@ func _walk_puzzle(area_id: String, object_id: String, action: StringName, step: 
 	if not state.reachable(state.area.spawn_cell).has(thing["cell"]):
 		return "It is out of reach."
 	var answer: String = step.call(state)
-	walk_areas[area_id] = state.to_dict()
+	save_walk_area(area_id, state)
 	return answer
 
 

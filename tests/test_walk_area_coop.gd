@@ -278,6 +278,39 @@ func test_farm_ground_and_distance_checks_still_hold() -> String:
 	return _end_with("")
 
 
+## Slice 343: a guest who leaves an on-foot area is judged by their rover again (not a stale pose),
+## and a guest whose rover is away can't build.
+func test_a_guest_who_leaves_an_area_builds_by_their_rover() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var farm: Node = mine.farm
+	var area := WalkArea.get_area(MineCrawl.ID)
+	var spawn := area.cell_to_world(area.spawn_cell)
+	var rover := Vector3(40.0, 0.0, 40.0)
+	farm.rover_transforms[farm.rover_for(GUEST_ID)] = Transform3D(Basis.IDENTITY, rover)
+	var near := Vector3i(int(rover.x / Terrain.CELL_M), 0, int(rover.z / Terrain.CELL_M))
+	var far := near + Vector3i(40, 0, 0)
+	var commands: Node = host.commands
+	mine.enter_area(GUEST_ID, area.id, [spawn.x, spawn.y, spawn.z, 0.0, 0.0])
+	mine.leave_area(GUEST_ID)
+	var problem: String = ""
+	if mine.is_in_area(GUEST_ID) or mine.is_out(GUEST_ID):
+		problem = "A guest who left the area is neither in it nor out on foot."
+	elif not commands.is_within_reach(&"place_structure", [near, "fence", 0], GUEST_ID):
+		problem = "After leaving, the guest must reach the cells by their parked rover."
+	elif commands.is_within_reach(&"place_structure", [far, "fence", 0], GUEST_ID):
+		problem = "After leaving, a cell far from the rover must be out of reach."
+	else:
+		farm.rover_zone = MineDepth.ZONE
+		farm.rover_lent = true
+		farm.rover_lent_from = farm.rover_for(GUEST_ID)
+		if commands.is_within_reach(&"place_structure", [near, "fence", 0], GUEST_ID):
+			problem = "A guest whose rover is away must not place."
+		farm.rover_lent = false
+		farm.rover_zone = ""
+	return _end_with(problem)
+
+
 func test_the_scene_shows_a_friend_in_the_area() -> String:
 	WalkAreaScene.begin(MineCrawl.ID, Transform3D.IDENTITY)
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
