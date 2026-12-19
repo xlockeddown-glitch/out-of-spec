@@ -26,6 +26,8 @@ const DEFAULT_CROP_MODEL_SET := "crop_stage"
 const CROP_VOXEL_M := 0.1
 
 var _crop_models: Dictionary[Vector3i, Node3D] = {}
+## Cute look: how far the soil tiles (and the crops on them) sit below the voxel tiles.
+var _soil_drop_m: float = 0.0
 
 
 func _ready() -> void:
@@ -95,7 +97,7 @@ func refresh_crops() -> void:
 			shown.queue_free()
 		var model: Node3D = _make_crop_model(path)
 		model.set_meta(&"model_path", path)
-		model.position = map_to_local(cell) + Vector3(0.0, cell_size.y * 0.5, 0.0)
+		model.position = map_to_local(cell) + Vector3(0.0, cell_size.y * 0.5 - _soil_drop_m, 0.0)
 		add_child(model)
 		_crop_models[cell] = model
 
@@ -163,7 +165,7 @@ func _soften_soil_tiles() -> void:
 		var original := mesh_library.get_item_mesh_transform(id)
 		var bounds: AABB = original * source.get_aabb()
 		# Hairline gap. The old 5 cm crack plus a deep chamfer read as black grid lines.
-		var size := Vector3(cell_size.x - 0.024, bounds.size.y, cell_size.z - 0.024)
+		var size := Vector3(cell_size.x - 0.012, bounds.size.y, cell_size.z - 0.012)
 		var mesh := CuteLook.box_mesh(size, 0.07).duplicate() as Mesh
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/ground.gdshader") as Shader
@@ -172,4 +174,6 @@ func _soften_soil_tiles() -> void:
 		material.set_shader_parameter("farm_shade", 0.9 if id == Tile.SOIL_TILLED else 1.0)
 		mesh.surface_set_material(0, material)
 		mesh_library.set_item_mesh(id, mesh)
-		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center()))
+		# Tops just over the ground, so tyres and boots stand on the soil, not in it.
+		_soil_drop_m = CuteLook.SOIL_DROP_M
+		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
