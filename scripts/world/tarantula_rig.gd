@@ -39,13 +39,15 @@ var _facing: float = 0.0
 func _ready() -> void:
 	_facing = rotation.y
 	_turn_to = _facing
-	_body = _part(load(CuteLook.model_path(BODY_PATH)) as PackedScene)
+	var body_scene := load(CuteLook.model_path(BODY_PATH)) as PackedScene
+	var leg_scene := load(CuteLook.model_path(LEG_PATH)) as PackedScene
+	_body = _part(body_scene)
 	add_child(_body)
 	for side: int in 2:
 		for pair: int in HIP_Z_M.size():
 			var hip := Node3D.new()
 			hip.position = Vector3(HIP_X_M * (1 if side else -1), 0.0, HIP_Z_M[pair])
-			var leg: Node3D = _part(load(CuteLook.model_path(LEG_PATH)) as PackedScene)
+			var leg: Node3D = _part(leg_scene)
 			leg.position.x = -HIP_VOXELS * VOXEL_M
 			hip.add_child(leg)
 			add_child(hip)

@@ -12,9 +12,8 @@ import build_models as bm
 SHIPPED_SIZE = {"dome_hen": (5, 6, 6), "dome_goat": (8, 14, 14), "dome_rabbit": (6, 8, 6),
                 "live_tarantula": (7, 3, 7), "curlyhair": (7, 3, 7), "mexican_redknee": (7, 3, 7),
                 "brazilian_black": (7, 3, 7), "cobalt_body": (8, 5, 12), "cobalt_leg": (6, 4, 2)}
-TOLERANCE = {"dome_hen": 0.25, "dome_goat": 0.25, "dome_rabbit": 0.25, "live_tarantula": 0.4}
-TOLERANCE.update(dome_hen=0.5, dome_rabbit=0.5, dome_goat=0.5, live_tarantula=1.2, curlyhair=1.2, mexican_redknee=1.2,
-                 brazilian_black=1.2, cobalt_body=0.5, cobalt_leg=0.6)  # bigger heads
+TOLERANCE = {"dome_hen": 0.5, "dome_goat": 0.5, "dome_rabbit": 0.5, "live_tarantula": 0.5, "curlyhair": 0.5,
+             "mexican_redknee": 0.5, "brazilian_black": 0.5, "cobalt_body": 0.3, "cobalt_leg": 0.3}  # fraction of shipped size
 
 
 @pytest.mark.parametrize("name", cc.NAMES)
@@ -38,7 +37,8 @@ def test_model_non_empty_and_fits_bounds(name):
 
 
 def test_sheets_match_original_names():
-    assert set(cc.NAMES) == set(bm.ANIMALS) | set(SHIPPED_SIZE)
+    assert set(cc.NAMES) == set(SHIPPED_SIZE)
+    assert all((cc.SHIPPED / f"{n}.glb").exists() for n in cc.NAMES)
     assert cc.SHEET_DIR.name == "sheets_cute"
 
 

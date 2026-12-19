@@ -156,7 +156,7 @@ spider("curlyhair", "#4A2E20", "#6A4430", "#D4A359", speckle=True, wide=1.3)
 spider("mexican_redknee", "#3E3A42", "#5C5254", "#D8B794", knee="#D44E1C", wide=1.3)
 spider("brazilian_black", "#4A5468", "#68748C", "#AABCD4", wide=1.3)
 
-# ---------------- Cobalt Sentinel rig parts (0.0125 m voxels; rig scales them 0.5 to match 0.025)
+# ---------------- Cobalt Sentinel rig parts (drawn at 2x; the builder bakes vertices to half, so GLB units match the shipped parts and the rig's VOXEL_M scale applies unchanged)
 g = G("cobalt_body", 16, 24, 10, dict(B1="#1F4E8C", B2="#3A7BC8", H1="#5CA8C9", F1="#2E3844"), DESC)
 g.ell((8, 12.5, 4.6), (7.4, 10.8, 4.2), lambda x, y, z: "H1" if abs(x + .5 - 8) < 1.2 and z > 6.5 and y > 8 else ("B2" if z > 5.5 else "B1"))
 g.eye(4, 4); g.eye(10, 4)
