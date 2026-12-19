@@ -58,3 +58,17 @@ Target 42/50 not reached (4 short; environmental identity still below 7). Astra:
 Still missing: Olympus and tunnels are overwhelmingly brick geology; soil still reads as terracotta bathroom tiles (too clean/geometric); contact shadows nearly invisible, tyres look partly buried; mint instrument overlaps the rover's eye; rover small in the farm composition.
 Next: (1) rebuild geology (irregular outcrops, round exposed corners, connected mineral veins); (2) clay-like soil with mottling across tile boundaries, halve seam contrast; (3) zoom farm 20%, move the mint instrument, fix tyre grounding, stronger contact shadows.
 Round 4 was built by a Claude Opus 5.5 subagent (router repo_build cannot pin a builder; Grok is not used for visual builds).
+
+# Round 5 (router job 1219-124006-b572, gpt-6.3-astra, pinned)
+
+| Criterion | Before | R3 | R4 | R5 |
+|---|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 6 | 7 | 7 |
+| Character appeal | 5 | 7 | 9 | 9 |
+| Colour and lighting | 6 | 7 | 8 | 8 |
+| Environmental identity | 6 | 6 | 6 | 7 |
+| Readability and humour | 8 | 8 | 8 | 8 |
+| **Total** | **28** | **34** | **38** | **39** |
+
+Target 42 not reached (3 short). Still missing: geology still rectangular (veins look painted on paving stones); farm empty with straight seams; surrounding voxel machinery looks older than the rover. Next: break rock silhouettes; art-direct farm perimeter (tufts, pebbles, worn edges); unify machinery with rover's moulded look. "Stop iterating on the rover."
+Round 5 built by a Claude Opus subagent. Unlisted: the losing Luna answer scored 42; ignored (pair loser).
