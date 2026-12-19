@@ -24,6 +24,7 @@ func _ready() -> void:
 	rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
 	if target:
 		global_position = _desired_position()
+	CuteLook.install(self)
 
 
 func _process(delta: float) -> void:

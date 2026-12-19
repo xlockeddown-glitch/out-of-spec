@@ -91,6 +91,9 @@ func _process(_delta: float) -> void:
 			fposmod(_dawn_hour - hour, GameClock.HOURS_PER_DAY))
 		light_color = COLOR_LOW_SUN.lerp(COLOR_MOON, clampf(hours_into_night / _twilight_hours, 0.0, 1.0))
 
+	if CuteLook.enabled() and is_day:
+		light_color = light_color.lerp(Color("#FFF0D8"), daylight * 0.5)
+
 	if environment_node and environment_node.environment:
 		var env: Environment = environment_node.environment
 		var level: float = lerpf(min_ambient, 1.0, daylight)

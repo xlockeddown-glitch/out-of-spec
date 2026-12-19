@@ -30,6 +30,7 @@ const SEATED_ARM_RAD: float = 0.35
 var speed_mps: float = 0.0
 
 var _seated: bool = false
+var _hip_voxels: float = HIP_VOXELS
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -48,10 +49,16 @@ var _name_tag: Label3D = null
 func _init() -> void:
 	# Place and size in voxels: 4 wide, 8 tall, 3 deep.
 	add_child(_upper)
+	if CuteLook.enabled():
+		_hip_voxels *= 0.7
+		_upper.position.y = (_hip_voxels - HIP_VOXELS) * VOXEL_M
 	for x: float in [-1.0, 1.0]:
-		var leg: MeshInstance3D = _made(Vector3(x * 0.75, HIP_VOXELS / 2.0, 0.0), Vector3(1.0, HIP_VOXELS, 1.0), SUIT)
+		var leg: MeshInstance3D = _made(Vector3(x * 0.75, _hip_voxels / 2.0, 0.0), Vector3(1.0, _hip_voxels, 1.0), SUIT)
 		add_child(leg)
-		leg.add_child(_made(Vector3(0.0, -1.0, -0.1), Vector3(1.1, 1.0, 1.3), BOOT))
+		var boot_size := Vector3(1.1, 1.0, 1.3)
+		if CuteLook.enabled():
+			boot_size.x *= 1.4
+		leg.add_child(_made(Vector3(0.0, 0.5 - _hip_voxels / 2.0, -0.1), boot_size, BOOT))
 		_legs.append(leg)
 		# The arm hangs from the shoulder, so it swings about it.
 		var arm := Node3D.new()
@@ -68,8 +75,37 @@ func _init() -> void:
 		_box(Vector3(x, 4.4, 1.95), Vector3(0.6, 1.5, 0.5), GEAR)
 	_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
 	_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
-	_box(Vector3(0.0, 6.75, 0.0), Vector3(2.5, 2.5, 2.5), SUIT)
-	_box(Vector3(0.0, 6.75, -1.15), Vector3(2.0, 1.2, 0.5), VISOR)
+	var helmet_size := Vector3(2.5, 2.5, 2.5)
+	var helmet_at := Vector3(0.0, 6.75, 0.0)
+	var visor_size := Vector3(2.0, 1.2, 0.5)
+	var visor_at := Vector3(0.0, 6.75, -1.15)
+	if CuteLook.enabled():
+		# Head and helmet 35% bigger, keeping the neck seam where it was.
+		helmet_size *= 1.35
+		helmet_at.y = 5.5 + helmet_size.y / 2.0
+		visor_size.x *= 1.35
+		visor_size.y *= 1.35
+		visor_at = Vector3(0.0, helmet_at.y, -(helmet_size.z / 2.0 - 0.1))
+	_box(helmet_at, helmet_size, SUIT)
+	_box(visor_at, visor_size, VISOR)
+	if CuteLook.enabled():
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.35
+		disc.bottom_radius = 0.35
+		disc.height = 0.01
+		disc.radial_segments = 24
+		disc.rings = 1
+		var blob := StandardMaterial3D.new()
+		blob.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blob.albedo_color = Color(0.0, 0.0, 0.0, 0.35)
+		var shadow := MeshInstance3D.new()
+		shadow.name = "BlobShadow"
+		shadow.mesh = disc
+		shadow.material_override = blob
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shadow.position.y = 0.02
+		add_child(shadow)
 
 
 func _process(delta: float) -> void:
@@ -95,10 +131,12 @@ func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
 	_seated = on
-	var hip_height: float = HIP_VOXELS * VOXEL_M
+	var hip_height: float = _hip_voxels * VOXEL_M
 	var half_leg: Vector3 = Vector3.DOWN * (hip_height / 2.0)
 	var seated_center: Vector3 = half_leg.rotated(Vector3.RIGHT, SEATED_LEG_RAD)
 	_upper.position.y = -hip_height if on else 0.0
+	if CuteLook.enabled():
+		_upper.position.y += (_hip_voxels - HIP_VOXELS) * VOXEL_M
 	if _coat_root != null:
 		_coat_root.position.y = _upper.position.y
 	for leg: MeshInstance3D in _legs:
@@ -142,7 +180,9 @@ func set_loadout(parts: Dictionary) -> void:
 				# Leg gear swings with its leg.
 				var side: int = 0 if at.x < 0.0 else 1
 				parent = _legs[side]
-				at -= Vector3(-0.75 if side == 0 else 0.75, HIP_VOXELS / 2.0, 0.0)
+				if CuteLook.enabled():
+					at.y *= _hip_voxels / HIP_VOXELS
+				at -= Vector3(-0.75 if side == 0 else 0.75, _hip_voxels / 2.0, 0.0)
 			var box: MeshInstance3D = _made(at, spec["size"], spec["color"])
 			parent.add_child(box)
 			_dressing.append(box)
@@ -253,17 +293,24 @@ func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 
 
 func _made(at: Vector3, size: Vector3, color: Color, pad: bool = false) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size * VOXEL_M
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.9
-	mesh.material = material
 	if color == SUIT:
 		(_pads_materials if pad else _suit_materials).append(material)
 	if pad:
 		material.albedo_color = color.darkened(0.25)
 	var made := MeshInstance3D.new()
-	made.mesh = mesh
+	if CuteLook.enabled():
+		made.mesh = CuteLook.box_mesh(size * VOXEL_M, 0.2 if color == SUIT and size.x >= 2.0 else 0.14)
+		made.material_override = material
+		material.roughness = 0.75
+		if color == VISOR:
+			material.roughness = 0.25
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = size * VOXEL_M
+		mesh.material = material
+		made.mesh = mesh
 	made.position = at * VOXEL_M
 	return made
