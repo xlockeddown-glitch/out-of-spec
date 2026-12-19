@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("names", nargs="*", help="structure names (default: all)")
     parser.add_argument("--bevel", type=float, default=0.12)
-    parser.add_argument("--out", type=Path, default=Path("assets/voxels_cute"))
+    parser.add_argument("--out", type=Path, default=SHIPPED.parent / "voxels_cute")
     args = parser.parse_args(argv)
     out = args.out.resolve()
     if inside_shipped(out):

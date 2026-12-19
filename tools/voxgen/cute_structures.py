@@ -1,4 +1,8 @@
-"""Toy machinery in the shipped models’ coordinate systems."""
+"""Toy machinery in the shipped models’ coordinate systems.
+
+build_cute_structures.py is authoritative for the STRUCTURES names: it writes their GLBs into
+assets/voxels_cute, overriding any same-named GLB from the older build_cute.py list.
+"""
 from __future__ import annotations
 
 from itertools import groupby
@@ -121,8 +125,7 @@ PAINT = {
     },
 }
 
-PORTHOLES = {"geodesic_lab", "bram_bay"}
-LAMPS = {"relay_mast", "cal_station", "drop_pod"}
+LAMPS = {"cal_station"}  # the other DRESS models place their own lamps
 DETAIL_PARTS = {"porthole", "cute_lamp", "emit_cute_lamp"}
 
 NEIGHBOURS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
@@ -159,10 +162,11 @@ def build_structure(name: str) -> tuple[Model, float]:
         _round_top(model, 2)
     elif name == "cal_station":
         # The reference standard shares its part with several separate tools.
-        # Round its rear corners while preserving the screen and front bezel.
+        # Trim two front-edge columns (min z, the -Z face) to soften the silhouette.
+        front_z = model.bounds()[0][2]
         for x in (-7, -3):
             for y in range(1, 6):
-                model.clear(x, y, -4)
+                model.clear(x, y, front_z)
     return model, voxel_m
 
 
@@ -378,14 +382,6 @@ def _spots(cx: int, cy: int, reach: int = 3) -> list:
     return sorted(near, key=lambda s: (abs(s[0] - cx) + abs(s[1] - cy), s[1], s[0]))
 
 
-def add_portholes(model: Model) -> int:
-    lo, hi = model.bounds()
-    w, h = hi[0] - lo[0] + 1, hi[1] - lo[1] + 1
-    cy = lo[1] + round(0.55 * (h - 1))
-    xs = [lo[0] + round(f * (w - 1)) for f in ((0.3, 0.7) if w >= 12 else (0.5,))]
-    return sum(_place(model, [("porthole", PLUS, PORTHOLE)], _spots(x, cy)) for x in xs)
-
-
 def add_lamp(model: Model) -> bool:
     lo, hi = model.bounds()
     lit = any(p.startswith("emit_") for p, _ in model.voxels.values())
@@ -398,8 +394,6 @@ def add_lamp(model: Model) -> bool:
 
 def add_details(model: Model) -> Model:
     """Small friendly additions, in place; returns the model for chaining."""
-    if model.name in PORTHOLES:
-        add_portholes(model)
     if model.name in LAMPS:
         add_lamp(model)
     return model

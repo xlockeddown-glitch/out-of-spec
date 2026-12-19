@@ -77,7 +77,7 @@ def test_box_corners_round_but_box_stays():
 
 def test_small_part_is_never_emptied():
     model = Model("tiny")
-    model.box("knob", 0, 1, 0, 1, 0, 1, "#808080")
+    model.box("body", 0, 1, 0, 1, 0, 1, "#808080")
     assert len(cs.cutify(model).voxels) == 8
 
 
@@ -97,22 +97,35 @@ def test_full_build_keeps_bounds(bases):
 
 
 def test_details_land():
-    for name, parts in (("geodesic_lab", {"porthole"}), ("relay_mast", None),
-                        ("water_cistern", None)):
-        model, _ = cs.build_structure(name)
-        colors = {c for _, c in model.voxels.values()}
-        if parts:
-            assert parts <= set(cs.part_cells(model)) or cs.PORTHOLE in colors, name
-        elif name in cs.LAMPS:
-            assert cs.YELLOW in colors, name
-        else:
-            assert cs.INK in colors, name
+    geo, _ = cs.build_structure("geodesic_lab")
+    assert "porthole" in cs.part_cells(geo)
+    cal, _ = cs.build_structure("cal_station")
+    assert cs.YELLOW in {c for _, c in cal.voxels.values()}
+    assert cs.INK in {c for _, c in cs.build_structure("water_cistern")[0].voxels.values()}
+
+
+def test_add_lamp_on_plain_model():
+    model = Model("lamp_probe")
+    model.box("body", 0, 7, 0, 7, 0, 7, cs.CREAM)
+    assert cs.add_lamp(model)
+    lamps = [p for p, (_, c) in model.voxels.items() if c == cs.YELLOW]
+    assert len(lamps) == 1  # bbox is protected, so the lamp paints the front face
+    assert lamps[0][2] == 0 and lamps[0][1] >= 4
+
+
+def test_structure_names_are_authoritative_here():
+    assert len(set(cs.STRUCTURES)) == len(cs.STRUCTURES)
+    assert "build_cute_structures.py is authoritative" in cs.__doc__
 
 
 def test_output_refuses_shipped_assets(tmp_path):
+    shipped = ROOT / "assets" / "voxels"
+    before = sorted(p.name for p in shipped.iterdir())
     for bad in (ROOT / "assets" / "voxels", ROOT / "assets" / "voxels" / "sub"):
         with pytest.raises(SystemExit):
             bcs.main(["harvest_crate", "--out", str(bad)])
+    assert sorted(p.name for p in shipped.iterdir()) == before
+    assert not (shipped / "sub").exists()
     bcs.main(["harvest_crate", "--out", str(tmp_path)])
     assert (tmp_path / "harvest_crate.glb").stat().st_size > 0
 
@@ -122,10 +135,26 @@ def glb_bounds(path):
     assert data[:4] == b"glTF"
     length, = struct.unpack_from("<I", data, 12)
     document = json.loads(data[20:20 + length])
-    positions = [document["accessors"][p["attributes"]["POSITION"]]
-                 for mesh in document["meshes"] for p in mesh["primitives"]]
-    return tuple(f(p[key][axis] for p in positions)
-                 for key, f in (("min", min), ("max", max)) for axis in range(3))
+    lo, hi = [float("inf")] * 3, [float("-inf")] * 3
+    for node in document["nodes"]:
+        if "mesh" not in node:
+            continue
+        t, sc = node.get("translation", (0, 0, 0)), node.get("scale", (1, 1, 1))
+        for prim in document["meshes"][node["mesh"]]["primitives"]:
+            acc = document["accessors"][prim["attributes"]["POSITION"]]
+            for i in range(3):
+                for v in (acc["min"][i], acc["max"][i]):
+                    w = v * sc[i] + t[i]
+                    lo[i], hi[i] = min(lo[i], w), max(hi[i], w)
+    return tuple(lo) + tuple(hi)
+
+
+@pytest.mark.parametrize("name", cs.STRUCTURES)
+def test_committed_glb_bounds_match_shipped(name):
+    cute = ROOT / "assets" / "voxels_cute" / (name + ".glb")
+    assert cute.exists(), name
+    assert glb_bounds(cute) == pytest.approx(
+        glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
 
 
 @pytest.mark.parametrize("name", ["geodesic_lab", "dome_hvac_chiller"])

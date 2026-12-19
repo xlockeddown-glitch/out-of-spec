@@ -1,7 +1,7 @@
 extends SceneTree
 ## Lane 359 close-ups: lines up the structure models on a soil plane and saves PNGs.
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_structures_capture.gd -- out=<abs dir> [cute_look=1]
+##     --script res://tools/cute_structures_capture.gd -- out=<abs dir>
 ## Needs a window (not headless). Uses the shipped model scales.
 
 const GROUPS: Array = [
@@ -31,6 +31,10 @@ func _run() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("out="):
 			_out = arg.substr(4)
+	if _out.is_empty():
+		printerr("usage: -- out=<abs dir>")
+		quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(_out)
 	var slot_script: GDScript = load("res://scripts/world/model_slot.gd") as GDScript
 	var cute: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
@@ -57,7 +61,6 @@ func _run() -> void:
 		mat.albedo_color = Color("#C99070")
 		ground.material_override = mat
 		scene.add_child(ground)
-		var x: float = 0.0
 		var models: Array = group[3]
 		var spacing: float = float(group[2])
 		var start: float = -spacing * (models.size() - 1) * 0.5
