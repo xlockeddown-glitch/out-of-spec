@@ -14,3 +14,9 @@ Round 1 (stand-ins, not Astra): Grok 4.7 19->31, Fable 5.2 20->35.
 ## Still missing
 - Cobalt/redknee/brazilian/curlyhair tarantula rigs not redone; no models for Banded Regolith Runner or crew (left alone by request).
 - Astra's subtractive polish list above.
+
+## Round 3 (Astra 6.3, job 1219-121839-896e)
+- Four creatures: 25 -> 41/50 (geometry 8, appeal 9, colour 8, identity 8, readability 8). Target 42 missed by one.
+- Five spiders (tarantula, curlyhair, redknee, brazilian black, cobalt rig at 4x): 22 -> 38/50.
+- Changes: tapered rabbit ears with pink insides, smoother goat horns, simpler hen comb, wider spider leg fan, cute redraws of curlyhair, redknee, brazilian black and the cobalt rig parts (`before_spiders.png` / `after_spiders.png`).
+- Still missing (Astra): fewer micro-blocks on goat wool and hen forehead, rounded rabbit-ear tips, distinct silhouettes for curlyhair (fluffier) and brazilian (smoother, darker), cobalt face and cyan accents, contact shadows (357's code).
