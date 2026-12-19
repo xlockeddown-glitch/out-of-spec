@@ -41,19 +41,20 @@ def main() -> None:
         model = build()
         if model.name not in names:
             continue
-        rover = model.name in ("tractor", "tractor_wide")
-        if rover:
-            model = cute_tractor.tractor(model.name == "tractor_wide")
+        target = out / f"{model.name}.glb"
+        if shipped in target.resolve().parents:
+            parser.error(f"output points into shipped assets: {target}")
+        if model.name in ("tractor", "tractor_wide"):
+            # Smooth mesh, not bevelled voxels: see cute_tractor.
+            cute_tractor.tractor(model.name == "tractor_wide").write_glb(target)
+            found.add(model.name)
+            print(f"Built {model.name} (mesh)")
+            continue
         if model.name not in bm.BORDER_SKIP:
             model.border_lit(bm.SHADOW, bm.BORDER_MAX_PART_VOXELS)
         bevel = args.bevel * (0.5 if voxel_m <= 0.025 else 1.0)
         if model.name.startswith(ROCK_PREFIXES):
             bevel = 0.18
-        elif rover:
-            bevel = 0.22
-        target = out / f"{model.name}.glb"
-        if shipped in target.resolve().parents:
-            parser.error(f"output points into shipped assets: {target}")
         model.write_glb(target, bevel=bevel)
         found.add(model.name)
         print(f"Built {model.name}")

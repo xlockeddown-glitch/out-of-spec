@@ -58,28 +58,47 @@ float cell_hash(vec2 cell) {
 	return float(h ^ (h >> 16u)) / 4294967296.0;
 }
 
-// Farm cells are 2 m. Patches span about 8 cells (inside 6-10). Per-cell hash
-// swings brightness and hue by about +/-12%. Terrain keeps clay_color.
+// Smooth value noise on the integer lattice.
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	float a = mix(cell_hash(i), cell_hash(i + vec2(1.0, 0.0)), f.x);
+	float b = mix(cell_hash(i + vec2(0.0, 1.0)), cell_hash(i + vec2(1.0)), f.x);
+	return mix(a, b, f.y);
+}
+
+// Farm cells are 2 m. Patches are domain-warped noise (two octaves, fixed seed
+// offset), so they wander across the plot instead of meeting in a cross at the
+// origin, and their edges blend over a few metres. Clay mottling (blotches and a
+// fine grain, in world space) runs straight across tile edges, and each tile keeps
+// only a faint brightness step, so the 2 m grid shows without reading as tiles.
+vec3 farm_mottle(vec2 at, vec3 soil) {
+	float blot = value_noise(at * 1.3 + vec2(13.1, 5.7)) * 0.6 + value_noise(at * 3.1 + vec2(2.3, 17.9)) * 0.4;
+	float grain = value_noise(at * 9.0 + vec2(7.7, 3.3));
+	soil *= mix(0.84, 1.1, blot) * mix(0.95, 1.03, grain);
+	soil = mix(soil, soil_rose.rgb, 0.2 * smoothstep(0.62, 0.85, blot));
+	// Lift the rim of each tile a touch, so the seam's shade is about half as dark.
+	vec2 edge = abs(fract(at / 2.0) - 0.5) * 2.0;
+	return soil * (1.0 + 0.08 * smoothstep(0.93, 0.995, max(edge.x, edge.y)));
+}
+
 vec3 farm_albedo(vec2 at) {
 	vec2 tile = floor(at / 2.0);
-	float jitter = cell_hash(tile);
-	float hue = cell_hash(tile + vec2(17.0, 5.0));
-	float gain = mix(0.88, 1.12, jitter);
-	vec3 shove = mix(soil_rust.rgb, soil_rose.rgb, hue);
+	float gain = mix(0.96, 1.04, cell_hash(tile));
 	if (farm_shade < 0.99) {
-		return mix(soil_tilled.rgb, soil_brown.rgb, 0.2) * gain * farm_shade;
+		return farm_mottle(at, mix(soil_tilled.rgb, soil_brown.rgb, 0.2) * gain * farm_shade);
 	}
-	vec2 block = floor(tile / 8.0);
-	vec2 edge = smoothstep(0.78, 1.0, fract(tile / 8.0));
-	float a = mix(cell_hash(block), cell_hash(block + vec2(1.0, 0.0)), edge.x);
-	float b = mix(cell_hash(block + vec2(0.0, 1.0)), cell_hash(block + vec2(1.0, 1.0)), edge.x);
-	float t = mix(a, b, edge.y);
-	vec3 patch = soil_brown.rgb;
-	patch = mix(patch, soil_rust.rgb, step(0.34, t));
-	patch = mix(patch, soil_rose.rgb, step(0.67, t));
-	float turned = step(0.945, cell_hash(tile + vec2(41.0, 13.0)));
-	patch = mix(patch, soil_tilled.rgb, turned);
-	return mix(patch, shove, 0.12) * gain;
+	vec2 q = at / 15.0 + vec2(37.4, 91.7);
+	vec2 warp = vec2(value_noise(q * 0.8 + vec2(3.1, 7.7)), value_noise(q * 0.8 + vec2(11.3, 2.9)));
+	q += (warp - 0.5) * 1.8;
+	float n = value_noise(q) * 0.68 + value_noise(q * 2.07 + vec2(5.2, 1.3)) * 0.32;
+	float light = value_noise(q * 0.6 + vec2(21.0, 4.0));
+	// Brown to rust, with only a breath of the rose: soil, not tiles of colour.
+	vec3 patch = mix(soil_brown.rgb, soil_rust.rgb, smoothstep(0.32, 0.72, n));
+	patch = mix(patch, soil_rose.rgb, 0.3 * smoothstep(0.55, 0.9, light));
+	float turned = step(0.95, cell_hash(tile + vec2(41.0, 13.0)));
+	patch = mix(patch, soil_tilled.rgb, 0.35 * turned);
+	return farm_mottle(at, patch * gain);
 }
 
 // Broad, continuous patches span several two-metre farm cells.

@@ -370,6 +370,7 @@ func _add_shape(body_name: String, layer: int, middle: Vector3, shape: Shape3D) 
 
 
 func _build_blocks() -> void:
+	var cute := CuteLook.enabled()
 	var rock: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
 	var magma: Array[Transform3D] = []
@@ -401,9 +402,28 @@ func _build_blocks() -> void:
 					var color: Color = BASALT_FLOOR.darkened(pick * FLOOR_DARKEN_MAX)
 					if kind == "#":
 						var low_wall: bool = _hides_floor(cell)
-						top_m = 0.5 + 0.35 * pick if low_wall else 2.2 + 1.2 * pick
+						# Cute look: neighbours rise and fall together (outcrops, not bricks).
+						var rise: float = _cute_rise(part, pick) if cute else pick
+						top_m = 0.5 + 0.35 * rise if low_wall else 2.2 + 1.2 * rise
 						color = BASALT.lightened(pick * WALL_LIGHTEN_MAX)
-						if low_wall:
+						if cute:
+							# Overlapping columns bury the rounded shoulders of interior edges.
+							# Mix full outcrops, long ribs and split shoulders in each cell.
+							var layout := _hash(x + 37, y + 53)
+							var join_x := layout < 0.48
+							var join_z := layout < 0.21 or (layout >= 0.48 and layout < 0.76)
+							if (join_x and east == 1) or (join_z and south == 1):
+								continue
+							var size := Vector3(half * (1.14 + 0.16 * pick2), top_m + 1.0, half * (1.3 - 0.16 * pick2))
+							if join_x:
+								part.x += half * 0.5
+								size.x += half
+							if join_z:
+								part.z += half * 0.5
+								size.z += half
+							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, size))
+							rock_colors.append(color)
+						elif low_wall:
 							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
 							rock_colors.append(color)
 						else:
@@ -472,6 +492,10 @@ func _block(middle: Vector3, size: Vector3) -> Transform3D:
 
 func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[Color], material: Material) -> void:
 	var mesh := BoxMesh.new()
+	if blocks_name == "Blocks" and CuteLook.enabled():
+		mesh.subdivide_width = 3
+		mesh.subdivide_depth = 3
+		mesh.subdivide_height = 4
 	mesh.material = material
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -485,6 +509,46 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 	node.name = blocks_name
 	node.multimesh = multi
 	add_child(node)
+	if blocks_name == "Blocks" and CuteLook.enabled() and material is StandardMaterial3D:
+		_cute_rock(node, material as StandardMaterial3D)
+
+
+## Cute look only: a wall part's height pick from a smooth field over the map, with a
+## little of its own hash, so tops roll instead of stepping part by part.
+func _cute_rise(part: Vector3, pick: float) -> float:
+	var wave: float = sin(part.x * 0.31 + 1.7) * cos(part.z * 0.27 - 0.6) * 0.5 + sin((part.x + part.z) * 0.13) * 0.25
+	return clampf(0.5 + wave * 1.5 + (pick - 0.5) * 0.55, -0.45, 1.6)
+
+
+## Cute look only: the rock blocks get the outcrop shader (cute_rock.gdshader). Its
+## colour means are set next frame, after a zone (Olympus) has repainted the blocks.
+func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
+	node.extra_cull_margin = 1.5
+	var cute := ShaderMaterial.new()
+	cute.shader = load("res://assets/shaders/cute_rock.gdshader") as Shader
+	cute.set_shader_parameter("tint", stone.albedo_color)
+	cute.set_shader_parameter("roughness_value", stone.roughness)
+	if ZoneDepth.local_zone == OlympusDepth.ZONE:
+		cute.set_shader_parameter("vein_color", Color("#FF9A5C"))
+	elif ZoneDepth.local_zone == AquiferDepth.ZONE:
+		cute.set_shader_parameter("vein_color", Color("#CFEFFF"))
+	(node.multimesh.mesh as PrimitiveMesh).material = cute
+	_cute_rock_means.call_deferred(node, cute)
+
+
+func _cute_rock_means(node: MultiMeshInstance3D, cute: ShaderMaterial) -> void:
+	if not is_instance_valid(node):
+		return
+	var multi: MultiMesh = node.multimesh
+	var sums: Array[Color] = [Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+	for i: int in multi.instance_count:
+		var wall: int = 1 if multi.get_instance_transform(i).origin.y > -0.3 else 0
+		var c: Color = multi.get_instance_color(i)
+		sums[wall] += Color(c.r, c.g, c.b, 1.0)
+	for wall: int in 2:
+		if sums[wall].a > 0.0:
+			var mean := Color(sums[wall].r / sums[wall].a, sums[wall].g / sums[wall].a, sums[wall].b / sums[wall].a)
+			cute.set_shader_parameter("wall_mean" if wall == 1 else "floor_mean", mean)
 
 
 ## How far a stepped course reaches in from its end, never past the middle of

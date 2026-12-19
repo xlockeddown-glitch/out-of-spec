@@ -31,6 +31,12 @@ func _process(_delta: float) -> void:
 		visible = false
 		return
 	var from: Vector3 = get_parent_node_3d().global_position
+	if CuteLook.enabled():
+		var slot := rover.get_node_or_null("VisualRoot") as ModelSlot
+		if slot != null and slot.has_model():
+			# Receiver in cute_tractor.py model units, including the short stalk.
+			var receiver := Vector3(2.5, 17.5, 4.5) + Vector3(-0.25, 1.0, -0.55).normalized() * 0.75
+			from = slot.to_global(receiver * slot.model_scale)
 	var to: Vector3 = rover.satellite_relay.get_uplink_point()
 	if from.is_equal_approx(to):
 		visible = false

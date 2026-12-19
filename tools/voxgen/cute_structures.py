@@ -13,7 +13,7 @@ import build_models as bm
 from voxlib import Model, hex_rgb
 
 STRUCTURES = (
-    "tractor", "tractor_wide", "bram_bay", "drop_pod", "aud1t", "relay_mast",
+    "bram_bay", "drop_pod", "aud1t", "relay_mast",
     "geodesic_lab", "dome_room", "dome_bench", "cal_station", "dome_hvac_chiller",
     "cal_pad_sign", "water_cistern", "solar_array_skid", "twin_column_air_dryer",
     "portable_core_drill", "px1_rotary_table", "seismic_thumper", "rover_docking_pad",
@@ -525,7 +525,6 @@ def plateau_weather_mast(m, paint):
 
 
 HEROES = {
-    "tractor": tractor, "tractor_wide": tractor,
     "water_cistern": water_cistern, "dome_hvac_chiller": dome_hvac_chiller,
     "solar_array_skid": solar_array_skid, "twin_column_air_dryer": twin_column_air_dryer,
     "portable_core_drill": portable_core_drill, "plateau_weather_mast": plateau_weather_mast,

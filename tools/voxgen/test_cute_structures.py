@@ -51,8 +51,8 @@ def test_cutify_keeps_bounds_lit_glass_and_parts(bases):
 def test_cutify_softens_and_recolours(bases):
     removed = sum(len(m.voxels) - len(cs.cutify(m).voxels) for m in bases.values())
     assert removed > 0
-    tractor = cs.cutify(bases["tractor"])
-    assert set(tractor.colors()) != set(bases["tractor"].colors())
+    bay = cs.cutify(bases["bram_bay"])
+    assert set(bay.colors()) != set(bases["bram_bay"].colors())
 
 
 def test_cutify_is_deterministic_and_pure(bases):
@@ -201,7 +201,7 @@ ROUND3 = (
     "geodesic_lab", "drop_pod", "bram_bay", "relay_mast", "dome_hvac_chiller",
     "aud1t", "cal_pad_sign", "px1_rotary_table", "ore_sorting_skip", "seismic_thumper",
     "rover_docking_pad", "irrigation_junction", "harvest_crate", "shipping_pallet",
-    "dome_room", "dome_bench", "cal_station", "terrarium", "tractor_wide",
+    "dome_room", "dome_bench", "cal_station", "terrarium",
 )
 
 

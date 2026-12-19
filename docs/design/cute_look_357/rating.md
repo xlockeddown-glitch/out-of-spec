@@ -42,3 +42,33 @@ Next: (1) make the rover the mascot (oversized rounded tyres, taller shell, twin
 
 Target 42/50 not reached (8 short). Astra: the operator is "genuinely cute now"; the farm is cleaner. Still missing: the rover (stepped bonnet reads as a staircase, eyes compete with roof instruments, smile nearly invisible, a detached grey cube; "still machinery" at gameplay zoom); farm colour patches form a symmetric cross ("ceramic flooring"); Olympus and tunnels are still brick geology.
 Next: (1) rebuild the rover with the operator's smooth geometry (rounded shell, cylindrical tyres, huge paired lenses, clear smile; zoom farm 20%); (2) merge terrain into irregular formations and asymmetric soil patches; (3) stronger soft contact shadows under boots and tyres, fix detached parts.
+
+# Round 4 (router job 1219-110507-163d, gpt-6.3-astra, pinned)
+
+| Criterion | Before | Round 3 | Round 4 | Delta vs before |
+|---|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 6 | 7 | +4 |
+| Character appeal | 5 | 7 | 9 | +4 |
+| Colour and lighting | 6 | 7 | 8 | +2 |
+| Environmental identity | 6 | 6 | 6 | 0 |
+| Readability and humour | 8 | 8 | 8 | 0 |
+| **Total** | **28** | **34** | **38** | **+10** |
+
+Target 42/50 not reached (4 short; environmental identity still below 7). Astra: "The rover is finally a mascot. The world is still catching up. Keep the mascot designs. Spend the next round on the world."
+Still missing: Olympus and tunnels are overwhelmingly brick geology; soil still reads as terracotta bathroom tiles (too clean/geometric); contact shadows nearly invisible, tyres look partly buried; mint instrument overlaps the rover's eye; rover small in the farm composition.
+Next: (1) rebuild geology (irregular outcrops, round exposed corners, connected mineral veins); (2) clay-like soil with mottling across tile boundaries, halve seam contrast; (3) zoom farm 20%, move the mint instrument, fix tyre grounding, stronger contact shadows.
+Round 4 was built by a Claude Opus 5.5 subagent (router repo_build cannot pin a builder; Grok is not used for visual builds).
+
+# Round 5 (router job 1219-124006-b572, gpt-6.3-astra, pinned)
+
+| Criterion | Before | R3 | R4 | R5 |
+|---|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 6 | 7 | 7 |
+| Character appeal | 5 | 7 | 9 | 9 |
+| Colour and lighting | 6 | 7 | 8 | 8 |
+| Environmental identity | 6 | 6 | 6 | 7 |
+| Readability and humour | 8 | 8 | 8 | 8 |
+| **Total** | **28** | **34** | **38** | **39** |
+
+Target 42 not reached (3 short). Still missing: geology still rectangular (veins look painted on paving stones); farm empty with straight seams; surrounding voxel machinery looks older than the rover. Next: break rock silhouettes; art-direct farm perimeter (tufts, pebbles, worn edges); unify machinery with rover's moulded look. "Stop iterating on the rover."
+Round 5 built by a Claude Opus subagent. Unlisted: the losing Luna answer scored 42; ignored (pair loser).
