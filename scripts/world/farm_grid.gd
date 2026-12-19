@@ -37,6 +37,7 @@ func _ready() -> void:
 		mesh_library = _build_greybox_library()
 	if CuteLook.enabled():
 		_soften_soil_tiles()
+		_cute_border()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
 	GameState.soil_tilled.connect(_on_soil_tilled)
@@ -177,3 +178,65 @@ func _soften_soil_tiles() -> void:
 		# Tops just over the ground, so tyres and boots stand on the soil, not in it.
 		_soil_drop_m = CuteLook.SOIL_DROP_M
 		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center() + Vector3.DOWN * _soil_drop_m))
+
+## One batch of flattened clay patches, stones and fanned leaves outside the plot.
+func _cute_border() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 357
+	var plot: Rect2i = GameState.PLOT
+	var first := map_to_local(Vector3i(plot.position.x, 0, plot.position.y))
+	var corner := Vector3(first.x - cell_size.x * 0.5, -global_position.y, first.z - cell_size.z * 0.5)
+	var span := Vector3(plot.size.x * cell_size.x, 0, plot.size.y * cell_size.z)
+	var pieces: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for side: int in 4:
+		var along := Vector3.RIGHT if side < 2 else Vector3.BACK
+		var outward := Vector3.BACK if side < 2 else Vector3.RIGHT
+		var start := corner
+		if side % 2 == 0:
+			outward = -outward
+		else:
+			start += outward * span
+		var frame := Basis(along, Vector3.UP, along.cross(Vector3.UP))
+		var distance := 0.0
+		while distance < along.dot(span):
+			var edge := start + along * distance
+			var width := rng.randf_range(0.12, 0.46)
+			# Unit-diameter ellipsoids. The inner edge meets the cell boundary.
+			var patch := Vector3(rng.randf_range(0.7, 1.65), 0.045, width)
+			pieces.append(Transform3D(frame * Basis.from_scale(patch), edge + outward * width * 0.5))
+			colors.append(Color("#C99070").darkened(rng.randf_range(0.0, 0.14)))
+			var at := edge + outward * rng.randf_range(0.36, 1.15)
+			if rng.randf() < 0.52:
+				for blade: int in range(-2, 3):
+					var length_m := rng.randf_range(0.22, 0.46)
+					var lean := frame * Basis(Vector3.BACK, blade * 0.44)
+					var size := Vector3(0.095, length_m, 0.08)
+					pieces.append(Transform3D(lean * Basis.from_scale(size), at + lean.y * length_m * 0.43))
+					colors.append(Color("#91B950").darkened(rng.randf_range(0.0, 0.25)))
+			else:
+				for stone: int in rng.randi_range(1, 3):
+					var size := Vector3(1.0, 0.62, 0.78) * rng.randf_range(0.1, 0.32)
+					pieces.append(Transform3D(Basis.from_scale(size), at + along * stone * 0.2))
+					colors.append(Color("#887581").lightened(rng.randf_range(0.0, 0.25)))
+			distance += rng.randf_range(0.45, 1.65)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color("#CECECE")
+	material.roughness = 0.94
+	var shape := SphereMesh.new()
+	shape.radial_segments = 7
+	shape.rings = 3
+	shape.material = material
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.mesh = shape
+	batch.instance_count = pieces.size()
+	for i: int in pieces.size():
+		batch.set_instance_transform(i, pieces[i])
+		batch.set_instance_color(i, colors[i].srgb_to_linear())
+	var border := MultiMeshInstance3D.new()
+	border.multimesh = batch
+	border.name = "FieldBorder"
+	add_child(border)

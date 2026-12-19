@@ -1,11 +1,8 @@
 shader_type spatial;
 render_mode world_vertex_coords;
 // Cute look only (slice 357): TunnelRock's block MultiMesh (tunnels, Olympus).
-// Every vertex is pushed by one smooth world-space field, so corners that blocks
-// share move together: the brick grid turns into leaning, irregular outcrops with
-// no cracks, while the floor keeps its height. Faces are lit as the facets they
-// become. Block colours are pulled toward the zone's mean and mottled in world
-// space, and thin veins wind through the walls across block edges.
+// Overlapping wall columns share a world-space warp and mineral field.
+// Only the exposed shoulders show through neighbouring columns.
 
 // Means of the instance colours (sRGB), set by TunnelRock once the zone has painted them.
 uniform vec4 wall_mean : source_color = vec4(0.3, 0.28, 0.27, 1.0);
@@ -41,6 +38,18 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	vec3 w = VERTEX;
+	vec3 center = MODEL_MATRIX[3].xyz;
+	vec3 extent = 0.5 * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	if (center.y + extent.y > 0.25 && extent.x > 0.8) {
+		// Project box corners onto a rounded core and lean each crown separately.
+		vec3 local = w - center;
+		vec3 core = extent - vec3(0.46);
+		vec3 closest = clamp(local, -core, core);
+		w = center + closest + normalize(local - closest) * 0.46;
+		float crown = smoothstep(0.0, 1.0, local.y / extent.y);
+		w.xz += crown * vec2(sin(center.z * 1.6), cos(center.x * 1.3)) * 0.29;
+		w.y += crown * dot(local.xz, vec2(sin(center.x), cos(center.z))) * 0.23;
+	}
 	float up = smoothstep(0.15, 0.6, w.y);
 	vec3 p = w * 0.42;
 	vec2 push = vec2(noise3(p), noise3(p + vec3(17.3, 5.1, 9.7))) - 0.5;
@@ -63,11 +72,16 @@ void fragment() {
 	// Soft strata: a gentle lighter band that wanders, not ruled courses.
 	float band = sin(world_at.y * 2.2 + noise3(world_at * 0.25) * 5.0);
 	rock *= 1.0 + 0.06 * band * wall;
-	// Connected veins: where a smooth 3D field crosses its middle value.
-	float v = noise3(world_at * vec3(0.32, 0.45, 0.32) + vec3(7.0, 1.0, 3.0));
-	// Only on the steep sides, thin, so they read as seams of mineral, not paint.
-	float steep = 1.0 - smoothstep(0.3, 0.6, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y));
-	float vein = (1.0 - smoothstep(0.003, 0.009, abs(v - 0.5))) * wall * steep;
+	// Patchy deposits pinch out along a folded stratum, with a darker rim.
+	vec3 q = world_at * vec3(0.46, 0.8, 0.46);
+	float pocket = smoothstep(0.39, 0.72, noise3(q + vec3(4.2, 0.0, 8.1)));
+	float fold = noise3(q) + 0.23 * noise3(q * 3.1) + 0.07 * noise3(q * 8.0);
+	float dist = abs(fold - 0.65);
+	float steep = 1.0 - smoothstep(0.45, 0.85, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y));
+	float width = 0.035 * pocket;
+	float deposit = pocket * wall * steep;
+	rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
+	float vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
 	rock = mix(rock, vein_color.rgb, vein * vein_mix);
 	ALBEDO = rock * tint.rgb;
 	EMISSION = vein_color.rgb * vein * 0.03;

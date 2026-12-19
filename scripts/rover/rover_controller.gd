@@ -985,6 +985,8 @@ func _refresh_loadout() -> void:
 	_look_node = Loadout.build_look(parts)
 	if _look_node == null:
 		return
+	if CuteLook.enabled():
+		_look_node.scale *= CuteLook.ROVER_SCALE
 	(_visual if _visual != null else self).add_child(_look_node)
 
 
