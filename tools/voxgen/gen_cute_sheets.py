@@ -86,7 +86,8 @@ g.write()
 # ---------------- rabbit
 g = G("dome_rabbit", 14, 16, 24, dict(C1="#D9B67E", C2="#B48B58", B1="#F4ECDA"), DESC)
 for fx in (3, 9):
-    g.ell((fx + 1, 4.8, 1.2), (1.8, 2.4, 1.2), "B1")                           # front paws
+    g.ell((fx + 1, 6.2, 1.3), (1.9, 2.4, 1.3), "B1")                           # front paws
+    g.ell((fx + 1, 7.6, 3.4), (1.6, 2.0, 2.6), "B1")                           # forelegs join paws to chest
 g.ell((7, 10, 6.0), (5.2, 5.0, 4.8), "C1")                                     # round body
 g.ell((7, 7.0, 5.0), (3.0, 2.6, 3.4), "B1")                                    # chest
 g.ell((3.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")                                   # haunches
@@ -102,7 +103,7 @@ g.face(6, 10, "P1"); g.face(7, 10, "P1")                                        
 g.write()
 
 # ---------------- goat
-g = G("dome_goat", 18, 24, 28, dict(C1="#F0E6DC", C2="#CDBFB2", D1="#6A6670", H1="#C89E62"), DESC)
+g = G("dome_goat", 18, 24, 28, dict(C1="#EBDCC2", C2="#CDBA9C", D1="#6A6670", H1="#C89E62", D2="#8A7660"), DESC)
 for lx, ly in ((4, 6), (11, 6), (4, 15), (11, 15)):                             # stubby legs
     g.ell((lx + 1.5, ly + 1.5, 2.8), (2.0, 2.0, 3.0), "C2")
     g.ell((lx + 1.5, ly + 1.5, 0.9), (2.1, 2.1, 1.0), "D1")                     # hooves
@@ -110,10 +111,11 @@ g.ell((9, 12.5, 9.6), (6.6, 8.2, 5.4), "C1")                                   #
 g.ell((9, 20.2, 10.4), (2.0, 2.0, 2.2), "C1")                                  # tail tuft
 g.ell((9, 6.0, 17.6), (5.8, 5.0, 5.2), "C1")                                   # big head
 g.ell((9, 2.0, 15.8), (3.0, 2.6, 2.6), "C2")                                   # muzzle
-g.ell((9, 4.2, 12.2), (1.9, 1.7, 2.4), "C2")                                   # beard
-for hx, s_ in ((4.4, -1), (13.6, 1)):                                           # curly horns
-    g.ell((hx, 7.0, 22.6), (2.0, 2.0, 2.0), "H1")
-    g.ell((hx + 0.9 * s_, 7.0, 24.4), (1.5, 1.5, 1.4), "H1")
+g.ell((9, 3.4, 11.4), (1.6, 1.4, 2.8), "D2")                                   # beard
+g.ell((9, 3.6, 9.8), (1.0, 1.0, 1.4), "D2")
+for hx, s_ in ((4.4, -1), (13.6, 1)):                                           # horns swept back in a smooth arc
+    for (dx, y, z, r) in ((0, 7.4, 22.2, 2.0), (-0.2, 8.8, 23.4, 1.8), (-0.5, 10.4, 24.0, 1.6), (-0.3, 11.9, 23.6, 1.3)):
+        g.ell((hx + dx * s_, y, z), (r, r, r), "H1")
 for ex, s_ in ((2.0, -1), (16.0, 1)):                                            # floppy ears
     g.ell((ex, 7.0, 18.2), (1.3, 2.4, 1.7), "C2")
 g.eye(5, 17); g.eye(11, 17)
@@ -121,15 +123,18 @@ g.cheek(4, 15); g.cheek(12, 15)
 g.face(8, 15, INK); g.face(9, 15, INK)                                          # nose
 g.write()
 
-# ---------------- tarantula (friendly round fuzzball)
-g = G("live_tarantula", 17, 17, 9, dict(B1="#4A3326", B2="#6A4A36", E2="#E5B45E", C1="#F6E8CC"), DESC)
-g.ell((8.5, 11.4, 4.2), (5.2, 5.2, 3.8), lambda x, y, z: "E2" if abs(x + .5 - 8.5) < 1.1 and z > 4.5 and y > 9 else "B1")  # abdomen with stripe
-g.ell((8.5, 5.6, 3.6), (4.4, 3.8, 3.2), "B2")                                   # head/thorax
-for side in (-1, 1):                                                            # four stubby legs a side
-    for i, ly in enumerate((4.0, 6.4, 8.8, 11.2)):
-        lx = 8.5 + side * (5.6 + (1.0 if i in (1, 2) else 0.0))
-        g.ell((lx, ly, 1.7), (2.0, 1.2, 1.6), "B2")
-        g.ell((lx + side * 1.6, ly + (-0.8 if i < 2 else 0.8), 1.0), (1.2, 1.0, 1.0), "E2")
+# ---------------- tarantula (friendly round fuzzball on chunky banded legs)
+g = G("live_tarantula", 17, 17, 9, dict(B1="#5A4030", B2="#7E5A42", E2="#E5B45E", C1="#F6E8CC"), DESC)
+g.ell((8.5, 11.4, 4.8), (4.8, 4.8, 3.4), lambda x, y, z: "E2" if abs(x + .5 - 8.5) < 1.1 and z > 5.2 and y > 9 else "B1")  # abdomen with stripe
+g.ell((8.5, 5.8, 4.4), (4.0, 3.6, 3.0), "B2")                                   # head/thorax
+for side in (-1, 1):                                                            # four arched legs a side
+    for i, ly in enumerate((4.6, 7.0, 9.4, 11.8)):
+        sp = 0.6 * (1 if i in (1, 2) else 0)
+        yo = (-1.0, -0.4, 0.4, 1.0)[i]
+        g.ell((8.5 + side * 4.2, ly, 5.2), (1.9, 1.3, 1.3), "B2")                # upper leg
+        g.ell((8.5 + side * (6.0 + sp), ly + yo * 0.6, 6.0), (1.5, 1.3, 1.3), "B2")  # knee, highest point
+        g.ell((8.5 + side * (7.2 + sp), ly + yo, 3.4), (1.2, 1.2, 2.4), "B2")    # shin down
+        g.ell((8.5 + side * (7.4 + sp), ly + yo, 1.0), (1.3, 1.3, 1.1), "E2")    # banded foot
 g.eye(5, 4); g.eye(10, 4)
 g.cheek(4, 3); g.cheek(11, 3)
 g.write()
