@@ -92,23 +92,8 @@ func _init() -> void:
 		_upper.add_child(_oval(Vector3(0, head_y, 0), Vector3.ONE * diameter, SUIT))
 		_upper.add_child(_oval(Vector3(0, head_y, -1.35), Vector3(3.2, 2.15, 1.45), VISOR))
 		_upper.add_child(_oval(Vector3(-0.65, head_y + 0.4, -1.97), Vector3(0.6, 0.24, 0.15), Color("#FFF5DF")))
-		var disc := CylinderMesh.new()
-		disc.top_radius = 0.45
-		disc.bottom_radius = 0.45
-		disc.height = 0.01
-		disc.radial_segments = 24
-		disc.rings = 1
-		var blob := StandardMaterial3D.new()
-		blob.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		blob.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
-		var shadow := MeshInstance3D.new()
-		shadow.name = "BlobShadow"
-		shadow.mesh = disc
-		shadow.material_override = blob
-		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shadow.position.y = 0.02
-		add_child(shadow)
+		# Soft contact shadow, a little wider than the boots so they sit in it.
+		CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
 	else:
 		_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
 		_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
