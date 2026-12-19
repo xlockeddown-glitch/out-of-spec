@@ -61,7 +61,7 @@ func _refresh() -> void:
 
 func _build_visual() -> Node3D:
 	if ResourceLoader.exists(MODEL_PATH):
-		var scene := load(MODEL_PATH) as PackedScene
+		var scene := load(CuteLook.model_path(MODEL_PATH)) as PackedScene
 		var model: Node3D = null
 		if scene != null:
 			var loaded: Node = scene.instantiate()

@@ -266,7 +266,7 @@ func _build_ground_dressing() -> void:
 		placed += 1
 	for i: int in DRESS_PROPS.size():
 		var entry: Array = DRESS_PROPS[i]
-		var scene: PackedScene = load("res://assets/voxels/%s.glb" % String(entry[0])) as PackedScene
+		var scene: PackedScene = load(CuteLook.model_path("res://assets/voxels/%s.glb" % String(entry[0]))) as PackedScene
 		if scene == null:
 			continue
 		var prop: Node3D = scene.instantiate() as Node3D

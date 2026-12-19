@@ -304,6 +304,8 @@ static func stone_mesh(kind: StringName, size: Vector3, salt: int) -> ArrayMesh:
 	var file: String = files[pick % files.size()]
 	var yaw: int = (pick >> 4) & (STONE_YAW_STEPS - 1)
 	var key := "%s|%s|%s|%d" % [kind, file, size, yaw]
+	if _stone_path(file) != _shipped_stone_path(file):
+		key += "|cute"
 	if _stone_meshes.has(key):
 		return _stone_meshes[key]
 	var baked: ArrayMesh = _bake_stone(file, size, yaw)
@@ -320,15 +322,25 @@ static func clear_stone_cache() -> void:
 	_stone_scenes.clear()
 
 
+static func _shipped_stone_path(file: String) -> String:
+	return "res://assets/voxels/%s.glb" % file
+
+
+## The stone glb actually loaded (the cute copy when that look is on and has one).
+static func _stone_path(file: String) -> String:
+	return CuteLook.model_path(_shipped_stone_path(file))
+
+
 static func _stone_scene(file: String) -> PackedScene:
-	if _stone_scenes.has(file):
-		return _stone_scenes[file]
-	var path := "res://assets/voxels/%s.glb" % file
+	# Keyed by the loaded path, so toggling the cute look never reuses the other scene.
+	var path := _stone_path(file)
+	if _stone_scenes.has(path):
+		return _stone_scenes[path]
 	if not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene
 	if scene != null:
-		_stone_scenes[file] = scene
+		_stone_scenes[path] = scene
 	return scene
 
 

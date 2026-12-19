@@ -220,7 +220,7 @@ static func target_model(part_name: String, size: Vector3, colour: Color) -> Nod
 ## The committed ore chunk model, one on each hold's rock, off the grip, find, hatch, drop and beacon spots
 ## (those sit on the hold's x axis at -1.8, 1.3 and 1.8, and the beacons on z 0.95 and 1.0).
 func _add_ore_chunk(at: Vector3, index: int) -> void:
-	var scene: PackedScene = load(ORE_CHUNK_PATH) as PackedScene
+	var scene: PackedScene = load(CuteLook.model_path(ORE_CHUNK_PATH)) as PackedScene
 	if scene == null:
 		return
 	var chunk: Node3D = scene.instantiate() as Node3D

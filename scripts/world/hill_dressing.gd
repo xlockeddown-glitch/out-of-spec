@@ -638,7 +638,8 @@ func _add_plants() -> void:
 
 
 func _mesh_of(path: String) -> Mesh:
-	var model: Node = (load(path) as PackedScene).instantiate()
+	# After the season variant is chosen, so a missing cute variant falls back to the shipped one.
+	var model: Node = (load(CuteLook.model_path(path)) as PackedScene).instantiate()
 	var mesh: Mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate()
 	model.free()
 	# Instance colors only show on materials that read vertex colors.

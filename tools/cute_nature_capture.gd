@@ -86,6 +86,7 @@ func _run() -> void:
 		var models: Array = group[3]
 		var spacing: float = float(group[2])
 		var start: float = -spacing * (models.size() - 1) * 0.5
+		var slots: Array[Node3D] = []
 		for i: int in models.size():
 			var slot := Node3D.new()
 			slot.set_script(slot_script)
@@ -93,6 +94,7 @@ func _run() -> void:
 			slot.set(&"model_scale", float(models[i][1]))
 			slot.position = Vector3(start + spacing * i, 0.0, 0.0)
 			scene.add_child(slot)
+			slots.append(slot)
 		var cam := Camera3D.new()
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.size = float(group[1])
@@ -104,7 +106,19 @@ func _run() -> void:
 		for f: int in SETTLE_FRAMES:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var saved: Error = root.get_texture().get_image().save_png(_out.path_join(str(group[0]) + ".png"))
+		for i: int in slots.size():
+			if not slots[i].call("has_model"):
+				printerr("model failed to load: %s" % models[i][0])
+				push_error("model failed to load: %s" % models[i][0])
+				quit(1)
+				return
+		var image: Image = root.get_texture().get_image()
+		if image == null:
+			printerr("no viewport image for %s" % group[0])
+			push_error("no viewport image for %s" % group[0])
+			quit(1)
+			return
+		var saved: Error = image.save_png(_out.path_join(str(group[0]) + ".png"))
 		if saved != OK:
 			push_error("save_png failed for %s (%d)" % [group[0], saved])
 			quit(1)

@@ -1,6 +1,8 @@
 """Checks for the cuter nature models (cute_nature.py, build_cute_nature.py)."""
+import ast
 import json
 import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -45,10 +47,32 @@ def test_every_nature_model_resolves(bases):
         assert not name.endswith(SEASON)
 
 
+def cute_structure_names():
+    """Slice 359's STRUCTURES, read from its branch; None when that ref is not fetched."""
+    try:
+        source = subprocess.run(
+            ["git", "show", "origin/feat/cute-structures:tools/voxgen/cute_structures.py"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "STRUCTURES" for t in node.targets):
+            return set(ast.literal_eval(node.value))
+    return None
+
+
 def test_names_are_disjoint_from_build_cute():
     owned = existing_cute_names()
     assert owned
     assert not set(cn.NATURE) & owned
+
+
+def test_names_are_disjoint_from_cute_structures():
+    structures = cute_structure_names()
+    if structures is None:
+        pytest.skip("origin/feat/cute-structures not available")
+    assert structures
+    assert not set(cn.NATURE) & structures
 
 
 def test_cutify_keeps_bounds_and_does_not_split(bases):
@@ -138,6 +162,17 @@ def test_tubers_fruit_then_wilt():
     assert mature.bounds()[1][0] - mature.bounds()[0][0] > mature.bounds()[1][1] - mature.bounds()[0][1]
     assert _count(wilt, cn.HONEY) == 0
     assert _count(wilt, cn.CLAY) + _count(wilt, cn.GROUND) > _count(wilt, cn.SAGE)
+
+
+@pytest.mark.parametrize("name", [f"{s}_stage_{i}" for s in ("crop", "tuber") for i in (1, 2, 3)])
+def test_grown_heroes_are_not_flat(name):
+    # bounds() is pinned to the shipped box, so measure the sculpted voxels themselves:
+    # a flat disc plus a one-voxel spike has few layers and almost nothing up top.
+    model, _ = cn.build_nature(name)
+    ys = [y for _, y, _ in model.voxels]
+    assert len(set(ys)) >= 3, name
+    middle = (min(ys) + max(ys)) / 2
+    assert sum(y > middle for y in ys) >= 0.15 * len(ys), name
 
 
 def test_plants_have_round_fruit_or_flowers():
