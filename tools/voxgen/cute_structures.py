@@ -748,9 +748,11 @@ def _crate(s):
     s.body(CREAM, (5, 3.55, 4), (4.55, .42, 4))
     s.body(ORANGE, (5, 3.74, 4), (4.45, 2.26, 3.94), .8, .46)
     for side in (-1, 1):
-        x = 5 + side*4.65
-        s.pipe(YELLOW, .35, [(x - side*.5, 3, 2), (x, 2.7, 2), (x, 1.7, 2.6),
-                              (x, 1.7, 5.4), (x, 2.7, 6), (x - side*.5, 3, 6)])
+        x = 5 + side*4.6
+        s.pipe(YELLOW, .4, [(x, 3.24-1.65*np.sin(t), 4+2.15*np.cos(t))
+                             for t in np.linspace(0, np.pi, 17)])
+        for z in (1.85, 6.15):
+            s.body(CELL, (x-side*.3, 3.15, z), (.51, .54, .54), .8, 1)
         s.body(INK, (5, 3.56, 4 + side*3.77), (.88, .83, .23))
         s.body(YELLOW, (5, 3.66, 4 + side*3.9), (.56, .54, .1))
 
@@ -760,19 +762,23 @@ def _pallet(s):
         for z in (1.6, 6, 10.4):
             s.drum(CLAY, x, z, 0, 1.55, 1.38)
         s.body(SAGE, (x, 1.6, 6), (1.45, .48, 6))
-    for i in range(5):
-        z = 1.08 + 2.46*i
-        s.body(CREAM, (7, 2.49, z), (7, .51, 1.08), .32, .3)
+    for i in range(4):
+        z = 1.32 + 3.12*i
+        s.body(CREAM if i in (1, 2) else YELLOW, (7, 2.49, z), (7, .51, 1.32), .52, .36)
         for x in (1.7, 12.3):
             s.drum(CLAY, x, z, 2.92, 3, .24)
 
 
 def _sign(s):
     s.body(SAGE, (4, .6, 2.5), (2.4, .6, 1.5))
-    s.drum(ORANGE, 4, 2.5, .8, 5, .86)
+    s.drum(ORANGE, 4, 2.5, .8, 5, 1.05)
+    s.drum(CELL, 4, 2.5, 1, 1.65, 1.3)
     s.body(CREAM, (4, 6, 2.5), (3, 2.15, 1.12), .54, .48)
-    s.body(INK, (4, 6, 1.6), (2.6, 1.72, .51), .56)
-    s.light("emit_display", (4, 6, 1.34), (2.19, 1.28, .34))
+    s.body(INK, (4, 6, 1.72), (2.6, 1.72, .51), .56)
+    s.light("emit_display", (4, 6, 1.46), (2.19, 1.28, .34))
+    s.pipe(INK, .21, [(3, 6, 1.21), (5, 6, 1.21)])
+    for y in (6.66, 5.34):
+        s.pipe(INK, .21, [(4.36, y, 1.21), (5, 6, 1.21)])
     s.light("emit_beacon", (2, 8.13, 2.5), (.62, .87, .62), .85, 1)
 
 
@@ -780,11 +786,13 @@ def _junction(s):
     s.drum(SAGE, 6, 6, 0, 4, 3)
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         s.pipe(CREAM, 1.22, [(6 + dx*r, y, 6 + dz*r)
-                             for r, y in ((1, 3.5), (3, 3.5), (4, 3.2), (4.46, 2.4), (4.6, 1.3))])
+                             for r, y in [(1, 3.5)] + [(2.6+2*np.sin(t), 1.5+2*np.cos(t))
+                                               for t in np.linspace(0, np.pi/2, 10)]])
         s.drum(TEAL, 6 + 4.6*dx, 6 + 4.6*dz, 0, 1.67, 1.4)
     s.drum(INK, 6, 6, 3, 7.25, .9)
-    s.ring(ORANGE, 6, 7.34, 6, 3.86, .66)
-    for dx, dz in ((3.8, 0), (0, 3.8)):
+    s.ring(ORANGE, 6, 7.34, 6, 4.15, .66)
+    for a in np.arange(3)*np.pi/3:
+        dx, dz = 4.15*np.cos(a), 4.15*np.sin(a)
         s.pipe(ORANGE, .43, [(6-dx, 7.34, 6-dz), (6+dx, 7.34, 6+dz)])
     s.drum(YELLOW, 6, 6, 6.8, 8, 1.15)
 
@@ -796,7 +804,9 @@ def _dock(s):
         s.body(CREAM, (x, 2, 13), (1.22, .86, 10))
         for z in (5, 21):
             s.body(ORANGE, (x, 2.51, z), (1.28, .49, 1.4))
-    s.ring(TEAL, 11, 1.75, 13, 5.6, .45)
+    for z in (3.7, 22.3):
+        s.pipe(CREAM, .45, [(8, 1.77, z), (11, 1.77, z+(13-z)*.18), (14, 1.77, z)])
+    s.ring(TEAL, 11, 1.75, 13, 5.6, .63)
     s.pipe(YELLOW, .78, [(12.4, 1.95, 9.5), (9, 1.95, 13), (13, 1.95, 13), (9.6, 1.95, 16.5)])
 
 
@@ -805,18 +815,21 @@ def _rotary(s):
     s.light("emit_display", (3, .63, .25), (1, .42, .25))
     s.drum(INK, 3, 3, 1.28, 2.3, 2.7)
     s.ring(YELLOW, 3, 2.27, 3, 2.38, .24)
+    s.drum(TEAL, 3, 3, 2.24, 2.55, .72)
+    s.drum(INK, 3, 3, 2.52, 2.59, .43)
     for angle in np.arange(3)*2*np.pi/3:
         dx, dz = np.cos(angle), np.sin(angle)
-        s.pipe(CREAM, .43, [(3+r*dx, 2.57, 3+r*dz) for r in (.95, 2.05)])
+        s.pipe(CREAM, .43, [(3+r*dx, 2.57, 3+r*dz) for r in (1.12, 2.05)])
+        s.drum(ORANGE, 3+1.1*dx, 3+1.1*dz, 2.32, 3, .46)
 
 
 def _thumper(s):
     s.drum(SAGE, 4, 4, 0, 1.69, 4)
     s.drum(INK, 4, 4, 1.5, 6, 1.72)
-    for y in (2, 3.2, 4.4):
-        s.ring(YELLOW, 4, y, 4, 1.89, .48)
-    s.drum(ORANGE, 4, 4, 5, 9.2, 3.4)
-    s.drum(CREAM, 4, 4, 8, 10, 3.35, .76)
+    s.pipe(YELLOW, .41, [(4+2.15*np.cos(t), 1.46+t*.21, 4+2.15*np.sin(t))
+                          for t in np.linspace(0, 6*np.pi, 109)])
+    s.drum(ORANGE, 4, 4, 5.35, 9.2, 3.77)
+    s.drum(CREAM, 4, 4, 8, 10, 3.7, .76)
     for x in (.65, 7.35):
         s.drum(CREAM, x, 4, .9, 8, .64)
 
@@ -830,20 +843,32 @@ def _drill(s):
     s.drum(ORANGE, 6, 6, 8, 16, 3.45, .63)
     s.drum(INK, 6, 6, 7, 9, 2.55)
     s.drum(CELL, 6, 6, .3, 8, 1.07)
-    s.pipe(CREAM, .48, [(6+1.25*np.cos(t), .65+t/3, 6+1.25*np.sin(t))
+    s.drum(YELLOW, 6, 6, 12.2, 13.1, 3.51)
+    s.pipe(CREAM, .69, [(6+1.58*np.cos(t), .8+t/3, 6+1.58*np.sin(t))
                          for t in np.linspace(0, 6*np.pi, 96)])
 
 
 def _skip(s):
-    s.body(INK, (7, .8, 6), (5.6, .8, 4.8))
-    s.body(SAGE, (7, 3.8, 6), (6.67, 3.3, 5.7))
-    s.body(CREAM, (7, 6.66, 6), (7, .83, 6))
-    s.body(CLAY, (7, 7, 6), (6.38, .65, 5.3))
-    for x, z, r, color in ((4, 5, 2.3, TEAL), (9, 4, 1.85, YELLOW), (7, 7, 3, CELL),
-                           (10.6, 7, 1.62, TEAL), (3.8, 8.3, 1.46, ORANGE)):
-        s.body(color, (x, 7, z), (r, r, r), .75, .74)
-    for x in (1, 13):
-        s.drum(ORANGE, x, 6, 3, 7, 1)
+    s.body(INK, (7, .67, 6), (6.6, .67, 6))
+    # Flared hopper with a forward discharge chute over two sorting bins.
+    p, n, faces = superquadric((0, 4.55, 0), (6.4, 3.4, 3.42), .28, .47)
+    width = .52 + .06*p[:, 1]
+    n[:, (0, 2)] /= width[:, None]
+    n[:, 1] -= .06*(p[:, 0]*n[:, 0]+p[:, 2]*n[:, 2])
+    p[:, (0, 2)] *= width[:, None]
+    s.add(s.part, SAGE, (p+(7, 0, 8.2), n/np.linalg.norm(n, axis=1)[:, None], faces))
+    s.body(CREAM, (7, 7.72, 8.2), (7, .64, 3.8))
+    s.body(INK, (7, 8.09, 8.2), (6.25, .37, 3.1))
+    for x, r, color in ((3.6, 1.39, CELL), (6.7, 1.8, TEAL), (10, 1.57, YELLOW)):
+        s.body(color, (x, 8.2, 8.2), (r, r, r), .77, .8)
+    for x, color in ((3.7, TEAL), (10.3, YELLOW)):
+        s.drum(ORANGE, x, 2.69, .7, 4.12, 2.5)
+        s.ring(CREAM, x, 4.06, 2.69, 2.28, .37)
+        s.drum(CELL, x, 2.69, 4, 4.15, 2)
+        s.drum(color, x, 2.69, 4.12, 4.24, 1.42)
+        for offset in (-.61, 0, .61):
+            s.pipe(CLAY if offset == 0 else CREAM, .47,
+                   [(x+offset, 6.5, 6.1), (x+offset, 4.7, 3.6)])
 
 
 def _tower(s, x, z, radius, height):
@@ -867,7 +892,9 @@ def _weather(s):
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         x, z = 5+3.8*dx, 5+2.8*dz
         s.pipe(INK, .34, [(5, 14, 5), (x, 14, z)])
-        s.body(TEAL, (x, 14, z), (1.2, 1.36, 1.2), .88, 1)
+        s.body(TEAL, (x, 14, z), (1.2, 1.55, 1.2), .82, 1)
+        s.ring(CREAM, x, 14.91, z, .89, .22)
+        s.drum(CELL, x, z, 15.35, 15.57, .68)
 
 
 def _windsock(s):

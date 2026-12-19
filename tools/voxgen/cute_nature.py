@@ -4,18 +4,22 @@ build_cute_nature.py is authoritative for the NATURE names: it writes their GLBs
 assets/voxels_cute. assets/voxels/ is never written. Placement stays put because every
 model keeps the shipped name, offset and bounding box.
 
-Crops, tubers and the key plants are hand-built heroes: chunky round leaves, a dark
+The voxel guides for crops, tubers and key plants use chunky leaves and a dark
 soil cup so they sit on the ground, and clear growth steps. The rocks, ice and zone
 props are rebuilt from the shipped silhouette as smooth rounded mounds (column heights
 blurred, plan corners rounded) and painted in a few flat bands: cool lilac rock with a
 light upper half, a shadow foot and a cream or sage topper. Crystal models keep their
-shape and their glowing voxels; the rock around them goes lilac with a deep-teal lining.
+glowing voxels. write_nature fits smooth plant and ice shells and faceted crystals
+to these guides, carrying the emission parts and colours onto the crystal faces.
 """
 from __future__ import annotations
 
 import math
 from collections import deque
 from functools import lru_cache
+
+import numpy as np
+from cute_mesh_glb import MeshModel, superquadric, tube
 
 import build_models as bm
 import build_new_sheets as sheets
@@ -865,3 +869,187 @@ def build_hero(model: Model) -> Model:
     out = _blank(model)
     HEROES[model.name](out, _ints(model.bounds()))
     return _finish(model, out)
+
+
+# Smooth render shells. The source grid remains authoritative for placement and parts.
+ICE_FORMS = {
+    # Main lobe centre, horizontal radii, shoulder height, profile exponent.
+    "polar_ice_spire": (.52, .56, .29, .32, .51, .97),
+    "polar_frost_drift": (.36, .55, .36, .43, .62, 1),
+    "env_ice_cliff_chunk": (.61, .59, .38, .4, .76, .64),
+    "zone_polar_co2_slab": (.47, .49, .46, .45, .47, .56),
+}
+GEMS = {"zone_lava_glass_shard", "crystal_ore_fissure", "crystal_ore_fissure_depleted",
+        "ore_fissure", "cavern_crystal_grotto"}
+PLANTS = {name for name in HEROES if "_stage_" in name} | {"bitterberry_shrub", "plateau_poppy"}
+
+
+class NatureShell(MeshModel):
+    def __init__(self, model):
+        super().__init__(model.name, model.offset)
+        self.part = _body_part(model)
+        self.glass_parts = set(model.glass_parts)
+        self.glow = next((v for v in model.voxels.values() if v[0].startswith("emit_")), None)
+
+    def blob(self, color, center, radii, profile=1):
+        self.add(self.part, color, superquadric(center, radii, profile, .96, lat=12, lon=20))
+
+    def fit(self, bounds):
+        # Fit the whole composition once, including off-centre and buried origins.
+        low, high = np.asarray(self.bounds()) - self.offset
+        scale = (np.subtract(bounds[1], bounds[0]) + 1) / (high - low)
+        for colors in self.parts.values():
+            for chunks in colors.values():
+                for p, n, _ in chunks:
+                    p[:] = (p - low) * scale + bounds[0]
+                    n /= scale
+                    n /= np.linalg.norm(n, axis=1, keepdims=True)
+
+
+def _ice(s):
+    x, z, rx, rz, shoulder, profile = ICE_FORMS[s.name]
+    s.blob(TEAL_DARK_LIGHT, (.5, .11, .5), (.5, .11, .5))
+    s.blob(ICE, (.5, .175, .5), (.49, .17, .49))
+    # A continuous taper with a slight sideways curl at the crest.
+    p, n, faces = superquadric((0, .55, 0), (rx, .45, rz), profile, .89)
+    y = p[:, 1]
+    taper = .83 if s.name == "polar_ice_spire" else .34
+    width = 1 + taper*(.5-y)
+    n[:, (0, 2)] /= width[:, None]
+    n[:, 1] += taper*(p[:, 0]*n[:, 0] + p[:, 2]*n[:, 2]) - .27*y*n[:, 0]
+    p[:, 0] = x + width*p[:, 0] + .135*y*y
+    p[:, 2] = z + width*p[:, 2]
+    crest = y[faces].mean(axis=1) > .79
+    for mask, color in ((crest, ICE_LIGHT), (~crest, ICE)):
+        s.add(s.part, color, (p.copy(), n.copy(), faces[mask]))
+    for u, v, h, r in ((.2, .46, shoulder, .19), (.74, .35, .7*shoulder, .22),
+                       (.38, .23, .48*shoulder, .18)):
+        s.blob(ICE_LIGHT, (u, .15+h/2, v), (r, h/2, r), .88)
+
+
+def _gem(s, x, z, dx, dz, height, radius, base=.15):
+    """Six flat faces, a bevelled crown and a narrow luminous front facet."""
+    def ring(t, r):
+        return np.array([(x+t*dx+r*radius*math.cos(a), base+t*(height-base),
+                          z+t*dz+r*radius*math.sin(a)) for a in np.arange(6)*math.pi/3])
+
+    foot, rim = ring(0, 1), ring(.71, .66)
+    tip = ring(1, 0)[0]
+    for i in range(6):
+        a, b, c, d = foot[i-1], foot[i], rim[i], rim[i-1]
+        for points, color in (([a, d, c, b], (DEEP_TEAL, TEAL_DARK_LIGHT, ICE,
+                                             TEAL_DARK_LIGHT, DEEP_TEAL, ICE)[i]),
+                              ([d, tip, c], ICE_LIGHT if i % 2 else ICE)):
+            part = s.part
+            if s.glow and i == 5 and len(points) == 4:
+                part, color = s.glow
+            normal = np.cross(points[1]-points[0], points[2]-points[0])
+            normal /= np.linalg.norm(normal)
+            faces = [(0, 1, 2)] if len(points) == 3 else [(0, 1, 2), (0, 2, 3)]
+            s.add(part, color, (points, [normal]*len(points), faces))
+
+
+def _crystals(s):
+    cave = s.name == "cavern_crystal_grotto"
+    spent = s.name.endswith("depleted")
+    s.blob(ROCK, (.5, .14, .5), (.5, .14, .5))
+    s.blob(ROCK_SHADOW, (.49, .21, .52), (.38, .09, .29))
+    if cave:
+        s.blob(INK, (.5, .45, .84), (.39, .44, .14))
+        for i, a in enumerate(np.linspace(0, math.pi, 9)):
+            s.blob((ROCK, ROCK_SHADOW, ROCK, ROCK_LIGHT)[i % 4],
+                   (.5+.42*math.cos(a), .23+.59*math.sin(a), .69+.045*math.sin(3*a)),
+                   (.155, .23, .28), .82)
+    for x, z, r in ((.21, .33, .14), (.66, .22, .1), (.78, .64, .17), (.36, .81, .09)):
+        s.blob(ROCK_LIGHT, (x, .19, z), (r, .83*r, r))
+    if spent:
+        s.blob(INK, (.49, .27, .5), (.28, .04, .14))
+        for x, z in ((.24, .55), (.64, .32), (.72, .56)):
+            s.blob(TEAL_DARK_LIGHT, (x, .29, z), (.08, .08, .07), .68)
+        return
+    scale = .63 if cave else 1
+    lava = s.name == "zone_lava_glass_shard"
+    lean = -1 if s.name == "ore_fissure" else 1
+    for x, z, dx, dz, h, r in ((.51, .6, .14, .09, 1, .16), (.39, .51, -.24, .04, .74, .13),
+                               (.63, .46, .26, -.11, .61, .12), (.48, .36, -.09, -.19, .52, .105),
+                               (.29, .63, -.14, .17, .46, .08)):
+        if lava:
+            dx, dz = -1.56*dx, -.8*dz
+            if h < 1:
+                h *= .81
+        _gem(s, .5+lean*(x-.5), z-(.21 if cave else 0), lean*dx, dz,
+             .2+(h-.2)*scale, r*(.7 if cave else 1))
+
+
+def _leaf(s, angle, y, length, rise, drop, wilt):
+    # Bend a thin oval along its midrib, keeping a shared edge at the pale tip.
+    p, n, faces = superquadric((.5, 0, 0), (.5, .038, .24), 1, 1.23, lat=8, lon=20)
+    t = p[:, 0].copy()
+    p[:, 1] += rise*t - drop*t*t
+    n[:, 0] -= (rise-2*drop*t)*n[:, 1]
+    c, b = math.cos(angle), math.sin(angle)
+    rot = np.array([[c, 0, b], [0, 1, 0], [-b, 0, c]])
+    pale = t[faces].mean(axis=1) > .76
+    for mask, color in ((pale, WILT if wilt else SAGE_LIGHT), (~pale, WILT_DARK if wilt else SAGE)):
+        s.add(s.part, color, (p @ rot * length + (.5, y, .5), n @ rot, faces[mask]))
+
+
+def _plant(s):
+    stage = s.name.split("_")[-1]
+    wilt = stage == "wilted"
+    tuber = s.name.startswith("tuber")
+    young = stage in ("0", "1")
+    r = .49 if young else .39
+    s.blob(SOIL_TOP, (.5, .08, .5), (r, .08, r))
+    for x, z, size in ((.34, .39, .57), (.64, .55, .62), (.45, .7, .4)):
+        s.blob(SOIL, (x, .09, z), (size*r, .085, size*r))
+    s.blob(ROCK, (.31, .138, .27), (.065, .04, .05))
+    s.blob(ROCK_LIGHT, (.68, .134, .3), (.045, .032, .038))
+    if s.name == "bitterberry_shrub":
+        for x, y, z in ((.32, .42, .4), (.66, .45, .6), (.49, .65, .5)):
+            s.blob(SAGE, (x, y, z), (.35, .33, .39))
+        for i in range(9):
+            a = i*2.4
+            s.blob(HONEY if i%2 else ORANGE, (.5+.41*math.cos(a), .42+.16*(i%3),
+                                               .5+.38*math.sin(a)), (.1, .11, .1))
+        return
+    poppy = s.name == "plateau_poppy"
+    stem = .27 if tuber and wilt else .2 if young or tuber else .56 if wilt else .73
+    s.add(s.part, WILT_DARK if wilt else SAGE_DARK, tube([(.5, .1, .5), (.5, stem, .5)], .034))
+    count = {"0": 2, "1": 3, "2": 5}.get(stage, 7)
+    for i in range(count):
+        y = .16 + (stem-.16)*i/count if not poppy else .16
+        if wilt:
+            y += .065
+        _leaf(s, .32+i*2.4, y, .46+.08*math.cos(i*1.7),
+              .76 if wilt else .9+i*.08, .91 if wilt else .81, wilt)
+    if tuber:
+        for i, (x, z) in enumerate(((.4, .28), (.71, .4), (.25, .62))):
+            if i and (young or (stage == "2" and i == 2)):
+                break
+            size = .085 if young else .145
+            s.blob(CLAY if wilt else HONEY if i == 0 else ORANGE,
+                   (x, .17, z), (size, size*.91, size*.87))
+    elif poppy:
+        for a in np.arange(6)*math.pi/3:
+            s.blob(HONEY, (.5+.17*math.cos(a), .76, .5+.17*math.sin(a)), (.14, .09, .14))
+        s.blob(INK, (.5, .81, .5), (.1, .09, .1))
+    elif stage in ("2", "3"):
+        size = .21 if stage == "3" else .115
+        s.blob(HONEY, (.5, .78, .5), (size, size, size))
+        s.blob(CREAM, (.5-size*.45, .78+size*.65, .5-size*.55), (size*.21,)*3)
+
+
+def write_nature(model, target, bevel):
+    if model.name not in PLANTS | GEMS | ICE_FORMS.keys():
+        model.write_glb(target, bevel=bevel)
+        return
+    shell = NatureShell(model)
+    if model.name in PLANTS:
+        _plant(shell)
+    elif model.name in GEMS:
+        _crystals(shell)
+    else:
+        _ice(shell)
+    shell.fit(model.bounds())
+    shell.write_glb(target)

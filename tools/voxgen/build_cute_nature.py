@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
         target = out / f"{model.name}.glb"
         if inside_shipped(target):
             parser.error(f"output points into shipped assets: {target}")
-        model.write_glb(target, bevel=args.bevel * (0.5 if voxel_m <= 0.025 else 1.0))
+        cn.write_nature(model, target, bevel=args.bevel * (0.5 if voxel_m <= 0.025 else 1.0))
         print(f"Built {model.name}")
 
 
