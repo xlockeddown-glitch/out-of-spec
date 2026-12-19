@@ -889,7 +889,11 @@ class NatureShell(MeshModel):
         super().__init__(model.name, model.offset)
         self.part = _body_part(model)
         self.glass_parts = set(model.glass_parts)
-        self.glow = next((v for v in model.voxels.values() if v[0].startswith("emit_")), None)
+        # Each sculpted cluster shares one material across all its guide crystals.
+        materials = {v for v in model.voxels.values() if v[0].startswith("emit_")}
+        if len(materials) > 1:
+            raise ValueError(f"{model.name} needs per-crystal material mapping")
+        self.glow = materials.pop() if materials else None
 
     def blob(self, color, center, radii, profile=1):
         self.add(self.part, color, superquadric(center, radii, profile, .96, lat=12, lon=20))
@@ -928,7 +932,7 @@ def _ice(s):
 
 
 def _gem(s, x, z, dx, dz, height, radius, base=.15):
-    """Six flat faces, a bevelled crown and a narrow luminous front facet."""
+    """Six flat sides and a bevelled crown."""
     def ring(t, r):
         return np.array([(x+t*dx+r*radius*math.cos(a), base+t*(height-base),
                           z+t*dz+r*radius*math.sin(a)) for a in np.arange(6)*math.pi/3])
@@ -941,7 +945,7 @@ def _gem(s, x, z, dx, dz, height, radius, base=.15):
                                              TEAL_DARK_LIGHT, DEEP_TEAL, ICE)[i]),
                               ([d, tip, c], ICE_LIGHT if i % 2 else ICE)):
             part = s.part
-            if s.glow and i == 5 and len(points) == 4:
+            if s.glow:
                 part, color = s.glow
             normal = np.cross(points[1]-points[0], points[2]-points[0])
             normal /= np.linalg.norm(normal)
