@@ -92,6 +92,7 @@ func _ready() -> void:
 		shader.set_shader_parameter("cute_amount", 1.0)
 		shader.set_shader_parameter("cute_clay", CuteLook.CLAY)
 		shader.set_shader_parameter("cute_sand", CuteLook.SAND)
+		shader.set_shader_parameter("cute_rim", CuteLook.RIM)
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()

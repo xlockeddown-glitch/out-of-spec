@@ -32,6 +32,12 @@ func _check_original() -> String:
 
 
 func _check_cute() -> String:
+	if CuteLook.SAND != Color("#EBD6AA") or CuteLook.RIM != Color("#CFA978"):
+		return "Packed sand or rim differs from the palette"
+	if CuteLook.CLAY != Color("#D99A72") or CuteLook.BIOMES[&"badlands"] != Color("#C9806A"):
+		return "Clay or badlands differs from the palette"
+	if CuteLook.BIOMES[&"farm"] != Color("#8FBF7A") or CuteLook.BIOMES[&"frost_flats"] != Color("#CCC5E1"):
+		return "Lawn or frost differs from the palette"
 	for id: StringName in CuteLook.BIOMES:
 		if not TerrainGround.ground_colour(id).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
 			return "Ground swatch mismatch for %s" % id
@@ -84,6 +90,10 @@ func test_cute_sky_and_haze() -> String:
 		problem = "Sky gradient differs from the palette"
 	elif not env.fog_enabled or env.fog_light_color != CuteLook.HAZE:
 		problem = "Cute haze differs from the palette"
+	elif sky.ground_bottom_color != CuteLook.FRAME or sky.ground_horizon_color != CuteLook.FRAME:
+		problem = "Expected a warm frame below the horizon"
+	elif env.fog_mode != Environment.FOG_MODE_DEPTH or env.fog_depth_begin < 60.0 or env.fog_density > 0.061 or env.fog_sky_affect != 0.0:
+		problem = "Haze must be faint and confined to the distance"
 	scope.free()
 	CuteLook._command_line = previous
 	return problem

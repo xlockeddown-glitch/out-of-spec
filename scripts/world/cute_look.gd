@@ -3,20 +3,21 @@ extends RefCounted
 ## Opt-in miniature look. All scene changes happen during construction.
 
 ## sRGB swatches. Ground mesh colours are converted to linear before packing.
-const SAND := Color("#E9D2A6")
-const RIM := Color("#D7B383")
-const CLAY := Color("#D9977D")
+const SAND := Color("#EBD6AA")
+const RIM := Color("#CFA978")
+const CLAY := Color("#D99A72")
 const BIOMES: Dictionary[StringName, Color] = {
-	&"farm": Color("#99BE99"),
-	&"badlands": Color("#C47F73"),
+	&"farm": Color8(143, 191, 122),  # sage lawn
+	&"badlands": Color8(201, 128, 106),  # dusty rose-rust
 	&"basalt_ridge": Color("#927E8C"),
-	&"frost_flats": Color("#E3DDEF"),
-	&"landing_field": Color("#D9B292"),
-	&"lab_quarter": Color("#DBC1AC"),
+	&"frost_flats": Color("#CCC5E1"),
+	&"landing_field": Color("#D99A72"),
+	&"lab_quarter": Color("#D3AA91"),
 }
 const SKY := Color("#B7D7F3")
 const HORIZON := Color("#FFDFCB")
 const HAZE := Color("#EFD9E2")
+const FRAME := Color("#835344")
 const SUN := Color("#FFF0D8")
 const AMBIENT := Color("#C9B8E8")
 
@@ -206,12 +207,17 @@ static func install(camera: Camera3D) -> void:
 			env.sky.sky_material = sky
 			sky.sky_top_color = SKY
 			sky.sky_horizon_color = HORIZON
-			sky.ground_horizon_color = HAZE
-			sky.ground_bottom_color = HAZE
+			sky.ground_horizon_color = FRAME
+			sky.ground_bottom_color = FRAME
 			env.fog_enabled = true
 			env.fog_light_color = HAZE
-			env.fog_density = 0.00045
-			env.ambient_light_sky_contribution = 0.65
+			env.fog_mode = Environment.FOG_MODE_DEPTH
+			env.fog_depth_begin = 60.0
+			env.fog_depth_end = 120.0
+			env.fog_density = 0.06
+			env.fog_sky_affect = 0.0
+			env.glow_bloom = 0.0
+			env.ambient_light_sky_contribution = 0.32
 		env.ssao_enabled = true
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 1.0

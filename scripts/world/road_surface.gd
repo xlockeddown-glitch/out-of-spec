@@ -25,8 +25,8 @@ const KERB_LIFT_M: float = 0.035
 const BODY_TINT: Color = TerrainGround.ROAD_TINT
 const LINE_TINT := Color(0.56, 0.42, 0.24, 0.0)
 const KERB_TINT := Color(0.84, 0.72, 0.5, 0.0)
-const RIM_AT_M: float = 1.22
-const BODY_AT_M: float = 0.85
+const RIM_AT_M: float = 1.26
+const BODY_AT_M: float = 1.16
 const CAP_STEPS: int = 6
 ## The sharpest corner mitre stretch at a waypoint.
 const MITRE_MAX: float = 1.4
@@ -228,7 +228,7 @@ static func line_mesh(line: Array, dug: Dictionary[Vector2i, int], ground: Terra
 							var soil: Color = ground.surface_colour(Vector2(vertex.x, vertex.z)) if ground != null else CuteLook.CLAY.srgb_to_linear()
 							var edge: bool = offset >= BiomeData.ROAD_HALF_M
 							tints.append(soil if edge else Color(colour, soil.a))
-							coverage.append(Vector2(0.0 if edge else 1.0, 0.0))
+							coverage.append(Vector2(0.0 if edge else 1.0, BiomeData.ROAD_HALF_M - offset))
 						else:
 							tints.append(tint)
 			previous = current

@@ -36,6 +36,7 @@ uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
 uniform vec4 cute_sand : source_color;
+uniform vec4 cute_rim : source_color;
 uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
 // Farm plot only. source_color so the hex stays the sRGB swatch, not a lighter linear guess.
 uniform float farm_shade = 1.0;
@@ -190,7 +191,10 @@ void fragment() {
 				float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
 				ground = mix(ground, clay_color(world_at.xz), 0.18 * warmth * soil);
 				ground *= 1.0 + surface_detail(world_at.xz) * soil * (1.0 - wall);
-				ground = mix(cute_sand.rgb, ground, smoothstep(0.44, 0.54, COLOR.a)) * base.rgb;
+				// Use the deeper inset at junctions so no plaza rim crosses a road.
+				float inset = max((0.5 - COLOR.a) * 4.0, UV.y);
+				vec3 plaza = mix(cute_rim.rgb, cute_sand.rgb, smoothstep(0.24, 0.34, inset));
+				ground = mix(ground, plaza, smoothstep(0.0, 0.24, inset)) * base.rgb;
 			} else {
 				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
 				ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
