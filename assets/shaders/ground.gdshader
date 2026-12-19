@@ -35,6 +35,7 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
+uniform vec4 cute_sand : source_color;
 uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
 // Farm plot only. source_color so the hex stays the sRGB swatch, not a lighter linear guess.
 uniform float farm_shade = 1.0;
@@ -180,13 +181,20 @@ void fragment() {
 		rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
 		// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
 		if (!biome_map) {
-			ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
 			if (cute_amount > 0.0) {
-				float cute_soil = 1.0 - smoothstep(0.0, 0.08, ground.g - ground.r);
-				ground = mix(ground, clay_color(world_at.xz), cute_amount * 0.8 * COLOR.a * cute_soil);
-				ground = mix(ground, ground * vec3(0.92, 1.06, 0.82), cute_amount * (1.0 - cute_soil) * 0.6);
+				// Apply the base after blending linear swatches. UV.x covers the ribbon,
+				// while vertex alpha encodes plaza distance over +/- two metres.
+				float soil = 1.0 - UV.x;
+				ground = COLOR.rgb;
+				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * soil * 0.25);
+				float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
+				ground = mix(ground, clay_color(world_at.xz), 0.18 * warmth * soil);
+				ground *= 1.0 + surface_detail(world_at.xz) * soil * (1.0 - wall);
+				ground = mix(cute_sand.rgb, ground, smoothstep(0.44, 0.54, COLOR.a)) * base.rgb;
+			} else {
+				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+				ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
 			}
-			ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
 		}
 		ALBEDO = mix(ground, rock, wall * strata_mix);
 	}

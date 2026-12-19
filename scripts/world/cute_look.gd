@@ -2,6 +2,24 @@ class_name CuteLook
 extends RefCounted
 ## Opt-in miniature look. All scene changes happen during construction.
 
+## sRGB swatches. Ground mesh colours are converted to linear before packing.
+const SAND := Color("#E9D2A6")
+const RIM := Color("#D7B383")
+const CLAY := Color("#D9977D")
+const BIOMES: Dictionary[StringName, Color] = {
+	&"farm": Color("#99BE99"),
+	&"badlands": Color("#C47F73"),
+	&"basalt_ridge": Color("#927E8C"),
+	&"frost_flats": Color("#E3DDEF"),
+	&"landing_field": Color("#D9B292"),
+	&"lab_quarter": Color("#DBC1AC"),
+}
+const SKY := Color("#B7D7F3")
+const HORIZON := Color("#FFDFCB")
+const HAZE := Color("#EFD9E2")
+const SUN := Color("#FFF0D8")
+const AMBIENT := Color("#C9B8E8")
+
 ## The mascot rover is drawn this much bigger than the production model (look only).
 const ROVER_SCALE: float = 1.2
 ## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
@@ -181,14 +199,26 @@ static func install(camera: Camera3D) -> void:
 	if environment != null and environment.environment != null:
 		environment.environment = environment.environment.duplicate() as Environment
 		var env: Environment = environment.environment
-		env.ambient_light_color = env.ambient_light_color.lerp(Color("#C9B8E8"), 0.15)
+		env.ambient_light_color = env.ambient_light_color.lerp(AMBIENT, 0.15)
+		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+			env.sky = env.sky.duplicate() as Sky
+			var sky := env.sky.sky_material.duplicate() as ProceduralSkyMaterial
+			env.sky.sky_material = sky
+			sky.sky_top_color = SKY
+			sky.sky_horizon_color = HORIZON
+			sky.ground_horizon_color = HAZE
+			sky.ground_bottom_color = HAZE
+			env.fog_enabled = true
+			env.fog_light_color = HAZE
+			env.fog_density = 0.00045
+			env.ambient_light_sky_contribution = 0.65
 		env.ssao_enabled = true
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 1.0
 		env.ssao_power = 1.2
 	if light != null:
 		light.shadow_blur = 2.5
-		light.light_color = Color("#FFF0D8")
+		light.light_color = SUN
 
 
 ## Prefer the camera's own world, including scenes still entering the tree.

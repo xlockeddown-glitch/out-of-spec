@@ -92,7 +92,7 @@ func _process(_delta: float) -> void:
 		light_color = COLOR_LOW_SUN.lerp(COLOR_MOON, clampf(hours_into_night / _twilight_hours, 0.0, 1.0))
 
 	if CuteLook.enabled() and is_day:
-		light_color = light_color.lerp(Color("#FFF0D8"), daylight * 0.5)
+		light_color = light_color.lerp(CuteLook.SUN, daylight * 0.5)
 
 	if environment_node and environment_node.environment:
 		var env: Environment = environment_node.environment
@@ -148,6 +148,9 @@ func _update_season_sky() -> void:
 	var sky: Dictionary = EnvScatter.sky_season(season)
 	_sky_top_written = sky.get(&"sky_top", _default_sky_top)
 	_sky_horizon_written = sky.get(&"sky_horizon", _default_sky_horizon)
+	if CuteLook.enabled():
+		_sky_top_written = CuteLook.SKY
+		_sky_horizon_written = CuteLook.HORIZON
 	sky_material.sky_top_color = _sky_top_written
 	sky_material.sky_horizon_color = _sky_horizon_written
 	_sky_season = season

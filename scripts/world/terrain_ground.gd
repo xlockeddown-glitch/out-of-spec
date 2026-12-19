@@ -88,7 +88,10 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	if CuteLook.enabled() and material is ShaderMaterial:
 		material = material.duplicate() as ShaderMaterial
-		(material as ShaderMaterial).set_shader_parameter("cute_amount", 1.0)
+		var shader := material as ShaderMaterial
+		shader.set_shader_parameter("cute_amount", 1.0)
+		shader.set_shader_parameter("cute_clay", CuteLook.CLAY)
+		shader.set_shader_parameter("cute_sand", CuteLook.SAND)
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()
@@ -216,6 +219,19 @@ static func paint_weight(gap: float) -> float:
 ## Mixes the road colour into the tint of every point well inside a road's strip, with a
 ## short fade. Only the points near each road line are visited. Paint only: no height.
 func _paint_roads() -> void:
+	if CuteLook.enabled():
+		# The ribbon supplies all road colour. Store signed plaza distance in
+		# alpha so the shader can resolve a narrow edge across metre-wide cells.
+		for plaza: Dictionary in StationLayout.plazas():
+			var centre: Vector2 = StationLayout.point(plaza.get("at"))
+			var size_m: float = StationLayout.plaza_radius(plaza)
+			var extent: int = ceili(size_m) + 2
+			for z: int in range(maxi(-half_m, floori(centre.y) - extent), mini(half_m, ceili(centre.y) + extent) + 1):
+				for x: int in range(maxi(-half_m, floori(centre.x) - extent), mini(half_m, ceili(centre.x) + extent) + 1):
+					var distance_m: float = Vector2(x, z).distance_to(centre) - size_m
+					var idx: int = _index(x, z)
+					_tints[idx].a = minf(_tints[idx].a, clampf(0.5 + distance_m * 0.25, 0.0, 1.0))
+		return
 	var weights: Dictionary[int, float] = {}
 	var reach: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M + ROAD_PAINT_FADE_M
 	for line: Array in BiomeData.road_lines():
@@ -502,6 +518,9 @@ func _biome_lean() -> PackedColorArray:
 ## The colour the vertex carries on level ground in biome `id`: its ground_tint (an
 ## sRGB colour as seen) in the shader's linear terms, led by BIOME_STRENGTH from white.
 static func ground_colour(id: StringName) -> Color:
+	if CuteLook.enabled():
+		var swatch: Color = CuteLook.BIOMES.get(id, CuteLook.CLAY)
+		return swatch.srgb_to_linear()
 	return Color.WHITE.lerp(BiomeData.ground_tint(id).srgb_to_linear(), BIOME_STRENGTH)
 
 
@@ -509,6 +528,18 @@ func _tint(natural_m: float) -> Color:
 	if natural_m >= 0.0:
 		return Color.WHITE.lerp(HIGH_TINT, minf(natural_m / HIGH_M, 1.0))
 	return Color.WHITE.lerp(LOW_TINT, minf(natural_m / LOW_M, 1.0))
+
+
+## The ribbon's outside vertices meet the same biome and plaza as the ground.
+func surface_colour(at: Vector2) -> Color:
+	var p: Vector2 = at.clampf(-half_m, half_m)
+	var low := Vector2i(p.floor()).mini(half_m - 1)
+	var t: Vector2 = p - Vector2(low)
+	var a: Color = _tints[_index(low.x, low.y)]
+	var b: Color = _tints[_index(low.x + 1, low.y)]
+	var c: Color = _tints[_index(low.x, low.y + 1)]
+	var d: Color = _tints[_index(low.x + 1, low.y + 1)]
+	return a.lerp(b, t.x).lerp(c.lerp(d, t.x), t.y)
 
 
 func _point(x: int, z: int) -> Vector3:
