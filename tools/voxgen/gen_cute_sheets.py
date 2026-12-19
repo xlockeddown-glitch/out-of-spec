@@ -28,6 +28,16 @@ class G:
                         if t:
                             s.c[(x, y, z)] = t
 
+    def tiers(s, cx, cy, base, profiles, token):
+        """Stack oval sections, sharing a contour across adjacent layers."""
+        for height, rx, ry in profiles:
+            for x in range(s.w):
+                for y in range(s.d):
+                    if ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1:
+                        for z in range(base, base + height):
+                            s.c[x, y, z] = token
+            base += height
+
     def front(s, x, z):
         ys = [y for (xx, y, zz) in s.c if xx == x and zz == z]
         return min(ys) if ys else None
@@ -75,8 +85,9 @@ g.ell((7, 6.3, 5.4), (3.8, 3.2, 3.2), "C1")                                    #
 g.ell((3.2, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")                                  # wings
 g.ell((10.8, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")
 g.ell((7, 12.8, 9.0), (2.0, 1.8, 3.0), "R2")                                   # tail tuft
-g.ell((7, 5.0, 11.2), (4.4, 3.8, 4.0), "C1")                                   # big head
-g.ell((7, 5.0, 14.8), (2.2, 1.7, 1.8), "K1")                                   # comb
+g.ell((7, 5.0, 11.2), (4.4, 3.8, 4.0), lambda x, y, z: "C1" if z < 13 else None)
+g.tiers(7, 5, 13, [(1, 3.2, 2.8), (1, 2.3, 1.9)], "C1")
+g.ell((7, 5.0, 15.2), (2.2, 1.7, 1.8), "K1")                                   # comb
 g.ell((7, 1.4, 10.4), (1.4, 1.3, 1.0), "B1")                                   # beak
 g.eye(4, 10); g.eye(9, 10)
 g.cheek(3, 9); g.cheek(10, 9)
@@ -93,11 +104,12 @@ g.ell((3.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")                                   #
 g.ell((11.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")
 g.ell((7, 14.2, 5.2), (2.3, 2.0, 2.3), "B1")                                   # cotton tail
 g.ell((7, 5.6, 11.6), (4.8, 4.0, 4.2), "C1")                                   # big head
-for ex, sg in ((4.4, -1), (9.6, 1)):                                            # tapered ears leaning out, pink inside
-    for k in range(6):
-        cx, rx = ex + sg * 0.1 * k, 2.1 - 0.15 * k
-        g.ell((cx, 8.0, 15.4 + 1.25 * k), (rx, 1.5 - 0.09 * k, 1.5),
-              lambda x, y, z, cx=cx, rx=rx: "P1" if abs(x + .5 - cx) < rx * 0.62 and y < 7.9 else "C1")
+for cx in (4, 10):
+    # Keep the rim continuous around the pink lining.
+    g.tiers(cx, 7.5, 14, [(2, 1.6, 1.4), (6, 2.2, 1.6), (1, 1.8, 1.3), (1, 1.1, .9)], "C1")
+    for z in range(16, 22):
+        for x in (cx - 1, cx):
+            g.face(x, z, BLUSH)
 g.eye(4, 11); g.eye(9, 11)
 g.cheek(3, 10); g.cheek(10, 10)
 g.face(6, 10, "P1"); g.face(7, 10, "P1")                                        # nose
@@ -108,7 +120,8 @@ g = G("dome_goat", 18, 24, 28, dict(C1="#EBDCC2", C2="#CDBA9C", D1="#6A6670", H1
 for lx, ly in ((4, 6), (11, 6), (4, 15), (11, 15)):                             # stubby legs
     g.ell((lx + 1.5, ly + 1.5, 2.8), (2.0, 2.0, 3.0), "C2")
     g.ell((lx + 1.5, ly + 1.5, 0.9), (2.1, 2.1, 1.0), "D1")                     # hooves
-g.ell((9, 12.5, 9.6), (6.6, 8.2, 5.4), "C1")                                   # fluffy round body
+g.tiers(9, 12.5, 4, [(1, 3.5, 4.5), (2, 5.5, 7), (1, 6, 7.7), (3, 6.6, 8.2), (1, 6, 7.7),
+                     (2, 5.5, 7), (1, 3.5, 4.5)], "C1")
 g.ell((9, 20.2, 10.4), (2.0, 2.0, 2.2), "C1")                                  # tail tuft
 g.ell((9, 6.0, 17.6), (5.8, 5.0, 5.2), "C1")                                   # big head
 g.ell((9, 2.0, 15.8), (3.0, 2.6, 2.6), "C2")                                   # muzzle
@@ -127,21 +140,36 @@ g.face(8, 15, INK); g.face(9, 15, INK)                                          
 g.write()
 
 # ---------------- tarantulas (friendly round fuzzballs on chunky banded legs)
-def spider(name, body, body2, tip, stripe=None, speckle=None, knee=None, wide=1.0):
+def spider(name, body, body2, tip, stripe=None, fluffy=False, heavy=False, knee=None, wide=1.0):
     pal = dict(B1=body, B2=body2, E2=tip, C1="#F6E8CC", K1=knee or body2)
     g = G(name, 17, 17, 9, pal, DESC)
     def abd(x, y, z):
         if stripe and abs(x + .5 - 8.5) < 1.1 and z > 5.2 and y > 9:
             return "E2"
-        if speckle and (x * 7 + y * 3 + z * 5) % 9 == 0 and z > 4:
-            return "E2"
         return "B1"
-    g.ell((8.5, 11.4, 4.8), (4.8, 4.8, 3.4), abd)
+    if stripe:
+        g.ell((8.5, 11.8, 5.2), (4.3, 5.1, 3.8), abd)
+    elif heavy:
+        g.tiers(8.5, 11, 1, [(1, 4, 4), (4, 6, 5.8), (2, 5.3, 5.2), (1, 3.8, 3.8)], "B1")
+    else:
+        g.ell((8.5, 11.4, 4.8), (4.8, 4.8, 3.4), abd)
+    if fluffy:
+        # Overlapping curls break the skyline in broad copper scallops.
+        for dx, y, z in ((0, 14, 7), (-3, 13, 7), (3, 13, 7),
+                         (-4, 10, 6), (4, 10, 6), (0, 10, 7)):
+            g.ell((8.5 + dx, y, z), (2.3, 2.2, 2.1), "K1")
     g.ell((8.5, 5.8, 4.4), (4.0, 3.6, 3.0), "B2")
     for side in (-1, 1):
         for i, ly in enumerate((4.2, 6.8, 9.6, 12.4)):
             sp = 0.6 * (1 if i in (1, 2) else 0)
             yo = (-2.2, -0.8, 0.8, 2.2)[i] * wide                              # feet fan out front and back
+            if heavy:
+                g.ell((8.5 + side * 6.2, ly + yo * .7, 3.6), (2.1, 1.24, 2.6), "B1")
+                g.ell((8.5 + side * 7, ly + yo, 1.2), (1.6, 1.2, 1.3), "B2")
+                g.ell((8.5 + side * 6.4, ly + yo * .7, 5.5), (1.4, 1, .7), "E2")
+                continue
+            if fluffy:
+                g.ell((8.5 + side * 6.5, ly + yo * .65, 6.3), (2, 1.6, 1.9), "K1")
             g.ell((8.5 + side * 4.2, ly, 5.2), (1.9, 1.3, 1.3), "B2")
             g.ell((8.5 + side * (6.0 + sp), ly + yo * 0.5, 6.0), (1.5, 1.3, 1.3), "K1")
             g.ell((8.5 + side * (7.2 + sp), ly + yo, 3.4), (1.2, 1.2, 2.4), "B2")
@@ -152,17 +180,22 @@ def spider(name, body, body2, tip, stripe=None, speckle=None, knee=None, wide=1.
 
 
 spider("live_tarantula", "#5A4030", "#7E5A42", "#E5B45E", stripe=True, wide=1.3)
-spider("curlyhair", "#4A2E20", "#6A4430", "#D4A359", speckle=True, wide=1.3)
+spider("curlyhair", "#4A2E20", "#6A4430", "#D4A359", fluffy=True, knee="#A56A40", wide=1.3)
 spider("mexican_redknee", "#3E3A42", "#5C5254", "#D8B794", knee="#D44E1C", wide=1.3)
-spider("brazilian_black", "#4A5468", "#68748C", "#AABCD4", wide=1.3)
+spider("brazilian_black", "#202338", "#414964", "#596888", heavy=True, wide=1.3)
 
 # ---------------- Cobalt Sentinel rig parts (drawn at 2x; the builder bakes vertices to half, so GLB units match the shipped parts and the rig's VOXEL_M scale applies unchanged)
-g = G("cobalt_body", 16, 24, 10, dict(B1="#1F4E8C", B2="#3A7BC8", H1="#5CA8C9", F1="#2E3844"), DESC)
-g.ell((8, 12.5, 4.6), (7.4, 10.8, 4.2), lambda x, y, z: "H1" if abs(x + .5 - 8) < 1.2 and z > 6.5 and y > 8 else ("B2" if z > 5.5 else "B1"))
-g.eye(4, 4); g.eye(10, 4)
+cobalt = dict(B1="#193E81", B2="#3377CE", H1="#46F5EF", F1="#243153")
+g = G("cobalt_body", 16, 24, 10, cobalt, DESC)
+g.ell((8, 14, 4.6), (7.4, 9.8, 4.6), lambda x, y, z: "B2" if z >= 6 else "B1")
+g.tiers(8, 5, 1, [(1, 4, 4), (5, 5.6, 5), (1, 5, 4), (1, 4, 3)], "B2")
+for x in (5, 9):
+    g.eye(x, 4)
+    for dx in (0, 1):
+        g.face(x + dx, 7, "H1")
 g.write()
-g = G("cobalt_leg", 12, 4, 8, dict(B1="#1F4E8C", B2="#3A7BC8", F1="#2E3844"), DESC)
+g = G("cobalt_leg", 12, 4, 8, cobalt, DESC)
 for t_, (x, z, r) in enumerate(((1.8, 3.4, 1.8), (3.6, 5.2, 1.8), (6.2, 5.8, 1.7), (8.6, 4.2, 1.5), (10.0, 2.2, 1.3))):
-    g.ell((x, 2.0, z), (r, 1.8, r), "B2" if t_ < 3 else "B1")
+    g.ell((x, 2.0, z), (r, 1.8, r), ("B2", "B2", "H1", "B1", "B1")[t_])
 g.ell((10.3, 2.0, 1.0), (1.4, 1.8, 1.1), "F1")
 g.write()
