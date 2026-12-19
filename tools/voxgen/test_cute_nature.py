@@ -5,6 +5,7 @@ import struct
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import build_cute_nature as bcn
@@ -233,15 +234,49 @@ def test_committed_glb_bounds_match_shipped(name):
         glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
 
 
-@pytest.mark.parametrize("name", ["crop_stage_3", "crystal_ore_fissure", "polar_ice_spire"])
+@pytest.mark.parametrize("name", cn.NATURE)
 def test_export_bounds_and_determinism(name, tmp_path):
     first, second = tmp_path / "first", tmp_path / "second"
     bcn.main([name, "--out", str(first)])
     bcn.main([name, "--out", str(second)])
     filename = name + ".glb"
-    assert (first / filename).read_bytes() == (second / filename).read_bytes()
+    data = (first / filename).read_bytes()
+    assert data == (second / filename).read_bytes()
+    assert data == (ROOT / "assets/voxels_cute" / filename).read_bytes()
     assert glb_bounds(first / filename) == pytest.approx(
         glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
+
+
+@pytest.mark.parametrize("name", cn.NATURE)
+def test_export_parts_and_geometry(name):
+    model, _ = cn.build_nature(name)
+    expected = set(emit_voxels(model).values())
+    data = (ROOT / "assets/voxels_cute" / (name + ".glb")).read_bytes()
+    length, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + length])
+    emitted = set()
+    emit_indices = 0
+    for node in doc["nodes"]:
+        if "mesh" not in node:
+            continue
+        for prim in doc["meshes"][node["mesh"]]["primitives"]:
+            if node["name"].startswith("emit_"):
+                mat = doc["materials"][prim["material"]]
+                assert any(mat["emissiveFactor"])
+                emitted.add((node["name"], "#" + mat["name"].removeprefix("emit_")))
+                emit_indices += doc["accessors"][prim["indices"]]["count"]
+            for attr in ("POSITION", "NORMAL"):
+                acc = doc["accessors"][prim["attributes"][attr]]
+                view = doc["bufferViews"][acc["bufferView"]]
+                offset = 28 + length + view["byteOffset"] + acc.get("byteOffset", 0)
+                values = np.frombuffer(data, "<f4", 3 * acc["count"], offset).reshape(-1, 3)
+                assert np.isfinite(values).all()
+                if attr == "NORMAL":
+                    assert np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-5)
+    assert emitted == expected
+    if name in cn.GEMS and expected:
+        # Five crystals, each with six side quads and six crown triangles.
+        assert emit_indices == 5 * (6 * 2 + 6) * 3
 
 
 @pytest.mark.parametrize("name", cn.NATURE)
