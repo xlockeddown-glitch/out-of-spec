@@ -22,11 +22,14 @@ def bevel_geometry(model, bevel: float) -> dict:
         positions, normals, indices = geo.setdefault(part, {}).setdefault(color, ([], [], []))
 
         def point(face, corner):
+            # Inset an edge only where a strip will fill it: the strip predicate needs both this
+            # face and the in-plane neighbour truly empty. Faces drawn toward emit/glass stay flush.
             axis = _AXIS[face]
             return tuple(
                 p[i] + model.offset[i] + corner[i]
                 - (bevel * (2 * corner[i] - 1)
-                   if i != axis and tuple((2 * corner[i] - 1) if j == i else 0 for j in range(3)) in empty
+                   if i != axis and face in empty
+                   and tuple((2 * corner[i] - 1) if j == i else 0 for j in range(3)) in empty
                    else 0.0)
                 for i in range(3)
             )
