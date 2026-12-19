@@ -100,7 +100,7 @@ def test_details_land():
     geo, _ = cs.build_structure("geodesic_lab")
     assert "porthole" in cs.part_cells(geo)
     cal, _ = cs.build_structure("cal_station")
-    assert cs.YELLOW in {c for _, c in cal.voxels.values()}
+    assert any(part == "emit_cute_lamp" and c == cs.YELLOW for part, c in cal.voxels.values())
     assert cs.INK in {c for _, c in cs.build_structure("water_cistern")[0].voxels.values()}
 
 
@@ -115,7 +115,11 @@ def test_add_lamp_on_plain_model():
 
 def test_structure_names_are_authoritative_here():
     assert len(set(cs.STRUCTURES)) == len(cs.STRUCTURES)
-    assert "build_cute_structures.py is authoritative" in cs.__doc__
+    import build_cute
+    kept, skipped = build_cute.split_owned(set(cs.STRUCTURES) | {"boulder_a"})
+    assert kept == {"boulder_a"}
+    assert skipped == set(cs.STRUCTURES)
+    assert not kept & set(cs.STRUCTURES)
 
 
 def test_output_refuses_shipped_assets(tmp_path):
@@ -286,3 +290,14 @@ def test_rounding_runs_full_height(width, radius):
     assert cs.soften(model) > 0
     for y in range(7):
         assert min(x for x, row, z in model.voxels if row == y and z == 0) == radius
+
+
+def test_slab_rounding_and_symmetry():
+    model = Model("slab")
+    model.box("floor", 0, 13, 0, 0, 0, 13, cs.CREAM)
+    assert cs.soften(model) == 4  # radius 1 trims one corner voxel each
+    xs = {x for x, y, z in model.voxels if z == 0}
+    assert min(xs) == 1 and max(xs) == 12  # symmetric in x
+    assert (0, 0, 0) not in model.voxels and (13, 0, 13) not in model.voxels
+    assert (0, 0, 13) not in model.voxels and (13, 0, 0) not in model.voxels
+

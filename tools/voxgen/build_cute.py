@@ -5,7 +5,18 @@ from pathlib import Path
 import build_models as bm
 import cute_tractor
 
+try:
+    from cute_structures import STRUCTURES as OWNED
+except ImportError:  # guarded: structure generator is optional here
+    OWNED = ()
+
 ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
+
+
+def split_owned(names: set) -> tuple[set, set]:
+    """Split names into (build here, owned by build_cute_structures.py)."""
+    skipped = {n for n in names if n in OWNED}
+    return names - skipped, skipped
 
 
 def main() -> None:
@@ -21,6 +32,9 @@ def main() -> None:
     names = {Path(line.strip()).stem for line in args.models.read_text().splitlines() if line.strip()}
     if "tractor" in names:
         names.add("tractor_wide")
+    names, skipped = split_owned(names)
+    if skipped:
+        print("Skipping (owned by build_cute_structures.py):", ", ".join(sorted(skipped)))
     out.mkdir(parents=True, exist_ok=True)
     found = set()
     for build, voxel_m in bm.MODELS:

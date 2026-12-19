@@ -1,7 +1,8 @@
 extends SceneTree
 ## Lane 359 close-ups: lines up the structure models on a soil plane and saves PNGs.
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1600x900 \
-##     --script res://tools/cute_structures_capture.gd -- out=<abs dir>
+##     --script res://tools/cute_structures_capture.gd -- cute_look=1 out=<abs dir>
+## The command MUST include `cute_look=1`; the script exits 1 if CuteLook is off.
 ## Needs a window (not headless). Uses the shipped model scales.
 
 const GROUPS: Array = [
@@ -35,7 +36,16 @@ func _run() -> void:
 		printerr("usage: -- out=<abs dir>")
 		quit(1)
 		return
-	DirAccess.make_dir_recursive_absolute(_out)
+	if not (load("res://scripts/world/cute_look.gd") as GDScript).call("enabled"):
+		printerr("cute look is off: add `cute_look=1` after `--`")
+		push_error("cute look is off")
+		quit(1)
+		return
+	var mk: Error = DirAccess.make_dir_recursive_absolute(_out)
+	if mk != OK:
+		push_error("cannot create %s (%d)" % [_out, mk])
+		quit(1)
+		return
 	var slot_script: GDScript = load("res://scripts/world/model_slot.gd") as GDScript
 	var cute: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
 	for group: Array in GROUPS:
@@ -82,7 +92,11 @@ func _run() -> void:
 		for f: int in SETTLE_FRAMES:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(_out.path_join(str(group[0]) + ".png"))
+		var saved: Error = root.get_texture().get_image().save_png(_out.path_join(str(group[0]) + ".png"))
+		if saved != OK:
+			push_error("save_png failed for %s (%d)" % [group[0], saved])
+			quit(1)
+			return
 		print("saved ", group[0])
 		root.remove_child(scene)
 		scene.free()
