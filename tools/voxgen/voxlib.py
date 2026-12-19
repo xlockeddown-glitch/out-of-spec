@@ -172,27 +172,31 @@ class Model:
         return sorted({c for _, c in self.voxels.values()})
 
     # --- .glb -----------------------------------------------------------
-    def write_glb(self, path: Path) -> None:
-        occupied = self.voxels
-        # part -> color -> lists
-        geo: dict[str, dict[str, tuple[list, list, list]]] = {}
-        for (x, y, z), (part, color) in occupied.items():
-            for normal, corners in _FACES:
-                n = (x + normal[0], y + normal[1], z + normal[2])
-                neighbor = occupied.get(n)
-                if neighbor is not None:
-                    # Hide the face only behind a neighbor that is always there and opaque:
-                    # emit_* parts can be hidden by the game, and glass is see-through.
-                    n_part = neighbor[0]
-                    if n_part == part or (not n_part.startswith("emit_")
-                                          and n_part not in self.glass_parts):
-                        continue
-                pos, nor, idx = geo.setdefault(part, {}).setdefault(color, ([], [], []))
-                base = len(pos)
-                for c in corners:
-                    pos.append((x + c[0] + self.offset[0], y + c[1] + self.offset[1], z + c[2] + self.offset[2]))
-                    nor.append(normal)
-                idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
+    def write_glb(self, path: Path, bevel: float = 0.0) -> None:
+        if bevel > 0.0:
+            from voxbevel import bevel_geometry
+            geo = bevel_geometry(self, bevel)
+        else:
+            occupied = self.voxels
+            # part -> color -> lists
+            geo: dict[str, dict[str, tuple[list, list, list]]] = {}
+            for (x, y, z), (part, color) in occupied.items():
+                for normal, corners in _FACES:
+                    n = (x + normal[0], y + normal[1], z + normal[2])
+                    neighbor = occupied.get(n)
+                    if neighbor is not None:
+                        # Hide the face only behind a neighbor that is always there and opaque:
+                        # emit_* parts can be hidden by the game, and glass is see-through.
+                        n_part = neighbor[0]
+                        if n_part == part or (not n_part.startswith("emit_")
+                                              and n_part not in self.glass_parts):
+                            continue
+                    pos, nor, idx = geo.setdefault(part, {}).setdefault(color, ([], [], []))
+                    base = len(pos)
+                    for c in corners:
+                        pos.append((x + c[0] + self.offset[0], y + c[1] + self.offset[1], z + c[2] + self.offset[2]))
+                        nor.append(normal)
+                    idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
 
         gltf: dict = {
             "asset": {"version": "2.0", "generator": "out-of-spec voxgen"},

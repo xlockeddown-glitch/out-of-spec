@@ -33,6 +33,8 @@ func _ready() -> void:
 		mesh_library = mesh_library_override
 	elif mesh_library == null:
 		mesh_library = _build_greybox_library()
+	if CuteLook.enabled():
+		_soften_soil_tiles()
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
 	GameState.soil_tilled.connect(_on_soil_tilled)
@@ -149,3 +151,26 @@ func _add_box_item(lib: MeshLibrary, id: int, item_name: String, color: Color) -
 	lib.create_item(id)
 	lib.set_item_name(id, item_name)
 	lib.set_item_mesh(id, mesh)
+
+
+
+## The plot uses the voxel MeshLibrary instead of TerrainGround's shader.
+## Soften its palette on private mesh copies; keep the tilled state readable.
+func _soften_soil_tiles() -> void:
+	mesh_library = mesh_library.duplicate() as MeshLibrary
+	for id: int in mesh_library.get_item_list():
+		var source: Mesh = mesh_library.get_item_mesh(id)
+		if source == null:
+			continue
+		var mesh: Mesh = source.duplicate() as Mesh
+		var base: Color = Color("#78563B") if id == Tile.SOIL_UNTILLED else Color("#442E21")
+		var clay: Color = Color("#C99070") if id == Tile.SOIL_UNTILLED else Color("#91624B")
+		for surface: int in mesh.get_surface_count():
+			var original: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
+			if original == null:
+				continue
+			var material: StandardMaterial3D = original.duplicate() as StandardMaterial3D
+			material.albedo_color = clay + (original.albedo_color - base) * 0.3
+			material.albedo_color.a = original.albedo_color.a
+			mesh.surface_set_material(surface, material)
+		mesh_library.set_item_mesh(id, mesh)

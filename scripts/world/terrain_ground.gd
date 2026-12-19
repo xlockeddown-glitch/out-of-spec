@@ -86,6 +86,9 @@ func _process(_delta: float) -> void:
 
 
 func _ready() -> void:
+	if CuteLook.enabled() and material is ShaderMaterial:
+		material = material.duplicate() as ShaderMaterial
+		(material as ShaderMaterial).set_shader_parameter("cute_amount", 1.0)
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()

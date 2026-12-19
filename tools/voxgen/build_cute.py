@@ -1,0 +1,38 @@
+"""Build optional bevelled GLBs from a list of existing voxel model names."""
+import argparse
+from pathlib import Path
+
+import build_models as bm
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("models", type=Path)
+    parser.add_argument("--bevel", type=float, default=0.12)
+    parser.add_argument("--out", type=Path, default=Path("assets/voxels_cute"))
+    args = parser.parse_args()
+    shipped = (Path(__file__).resolve().parents[2] / "assets/voxels").resolve()
+    out = args.out.resolve()
+    if out == shipped or shipped in out.parents:
+        parser.error("output must be outside assets/voxels")
+    names = {Path(line.strip()).stem for line in args.models.read_text().splitlines() if line.strip()}
+    out.mkdir(parents=True, exist_ok=True)
+    found = set()
+    for build, voxel_m in bm.MODELS:
+        model = build()
+        if model.name not in names:
+            continue
+        if model.name not in bm.BORDER_SKIP:
+            model.border_lit(bm.SHADOW, bm.BORDER_MAX_PART_VOXELS)
+        bevel = args.bevel * (0.5 if voxel_m <= 0.025 else 1.0)
+        target = out / f"{model.name}.glb"
+        if shipped in target.resolve().parents:
+            parser.error(f"output points into shipped assets: {target}")
+        model.write_glb(target, bevel=bevel)
+        found.add(model.name)
+        print(f"Built {model.name}")
+    print("Not found:", ", ".join(sorted(names - found)) or "(none)")
+
+
+if __name__ == "__main__":
+    main()

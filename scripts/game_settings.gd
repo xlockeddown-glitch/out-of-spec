@@ -53,3 +53,15 @@ static func _config() -> ConfigFile:
 			push_warning("GameSettings: could not read %s (error %d); using defaults" % [path, err])
 		_loaded_from = path
 	return _file
+
+
+## Opt-in prototype look, local to this PC.
+static func cute_look() -> bool:
+	return bool(_config().get_value("look", "cute", false))
+
+
+static func set_cute_look(enabled: bool) -> void:
+	_config().set_value("look", "cute", enabled)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])

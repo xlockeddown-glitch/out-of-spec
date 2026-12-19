@@ -34,6 +34,8 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 // [PLACEHOLDER] Broken seams follow a narrow contour through the patches.
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
+uniform float cute_amount = 0.0;
+uniform vec4 cute_clay : source_color = vec4(0.788235, 0.564706, 0.439216, 1.0);
 
 varying vec3 world_at;
 
@@ -69,6 +71,9 @@ float surface_detail(vec2 at) {
 	vec4 specks = step(vec4(abs(pick * 2.0 - 1.0)), density) * sign(pick - 0.5);
 	float line = (1.0 - step(seam_width, abs(level))) * step(seam_break, pick);
 	vec4 marks = mix(fleck * specks, -crack, line * step(vec4(0.001), crack));
+	if (cute_amount > 0.0) {
+		marks = mix(fleck * specks * (1.0 - 0.7 * cute_amount), -crack * (1.0 - 0.5 * cute_amount), line * step(vec4(0.001), crack));
+	}
 	return dot(weights, tone * level + near_view * marks);
 }
 
@@ -97,6 +102,11 @@ void fragment() {
 	// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
 	if (!biome_map) {
 		ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+		if (cute_amount > 0.0) {
+			float cute_soil = 1.0 - smoothstep(0.0, 0.08, ground.g - ground.r);
+			ground = mix(ground, cute_clay.rgb, cute_amount * 0.8 * COLOR.a * cute_soil);
+			ground = mix(ground, ground * vec3(0.92, 1.06, 0.82), cute_amount * (1.0 - cute_soil) * 0.6);
+		}
 		ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
 	}
 	ALBEDO = mix(ground, rock, wall * strata_mix);
