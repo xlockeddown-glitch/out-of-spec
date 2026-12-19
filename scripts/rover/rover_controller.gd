@@ -651,6 +651,11 @@ func _lie_on_ground(delta: float) -> void:
 	# Another player's rover is told its height late, so it is seen on the ground.
 	var sits_m: float = middle_m - (global_position.y if _following else highest_m)
 	_visual.position.y = lerpf(_visual.position.y, sits_m, share)
+	# The cute contact shadow lies on the ground like the tyres, but without the lean.
+	var blob := get_node_or_null(^"CuteBlobShadow") as Node3D
+	if blob != null:
+		blob.basis = Basis(_tip)
+		blob.position.y = _visual.position.y + 0.02
 
 
 ## Roll into turns and pitch on throttle and brake, measured from how the body
