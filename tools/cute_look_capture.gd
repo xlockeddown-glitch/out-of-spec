@@ -13,6 +13,7 @@ const VIEWS: Array = [
 	["03_tunnels", "res://scenes/basalt_tunnels.tscn", 22.0],
 	["04_character", "res://scenes/main_farm.tscn", 4.2],
 	["05_phone", "res://scenes/main_farm.tscn", 22.0],
+	["06_rover", "res://scenes/main_farm.tscn", 5.0],
 ]
 const SETTLE_FRAMES: int = 90
 

@@ -153,24 +153,23 @@ func _add_box_item(lib: MeshLibrary, id: int, item_name: String, color: Color) -
 	lib.set_item_mesh(id, mesh)
 
 
-
-## The plot uses the voxel MeshLibrary instead of TerrainGround's shader.
-## Soften its palette on private mesh copies; keep the tilled state readable.
+## Replace the voxel tiles on a private library, preserving their surface height.
 func _soften_soil_tiles() -> void:
 	mesh_library = mesh_library.duplicate() as MeshLibrary
-	for id: int in mesh_library.get_item_list():
+	for id: int in [Tile.SOIL_UNTILLED, Tile.SOIL_TILLED]:
 		var source: Mesh = mesh_library.get_item_mesh(id)
 		if source == null:
 			continue
-		var mesh: Mesh = source.duplicate() as Mesh
-		var base: Color = Color("#78563B") if id == Tile.SOIL_UNTILLED else Color("#442E21")
-		var clay: Color = Color("#C99070") if id == Tile.SOIL_UNTILLED else Color("#91624B")
-		for surface: int in mesh.get_surface_count():
-			var original: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
-			if original == null:
-				continue
-			var material: StandardMaterial3D = original.duplicate() as StandardMaterial3D
-			material.albedo_color = clay + (original.albedo_color - base) * 0.3
-			material.albedo_color.a = original.albedo_color.a
-			mesh.surface_set_material(surface, material)
+		var original := mesh_library.get_item_mesh_transform(id)
+		var bounds: AABB = original * source.get_aabb()
+		# Hairline gap. The old 5 cm crack plus a deep chamfer read as black grid lines.
+		var size := Vector3(cell_size.x - 0.024, bounds.size.y, cell_size.z - 0.024)
+		var mesh := CuteLook.box_mesh(size, 0.07).duplicate() as Mesh
+		var material := ShaderMaterial.new()
+		material.shader = load("res://assets/shaders/ground.gdshader") as Shader
+		material.set_shader_parameter("cute_amount", 1.0)
+		material.set_shader_parameter("farm_tile", true)
+		material.set_shader_parameter("farm_shade", 0.9 if id == Tile.SOIL_TILLED else 1.0)
+		mesh.surface_set_material(0, material)
 		mesh_library.set_item_mesh(id, mesh)
+		mesh_library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, bounds.get_center()))
