@@ -4,11 +4,7 @@ from pathlib import Path
 
 import build_models as bm
 import cute_tractor
-
-try:
-    from cute_structures import STRUCTURES as OWNED
-except ImportError:  # guarded: structure generator is optional here
-    OWNED = ()
+from cute_structures import STRUCTURES as OWNED
 
 ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
 

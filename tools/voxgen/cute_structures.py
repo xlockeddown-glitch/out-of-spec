@@ -1,7 +1,7 @@
 """Toy machinery in the shipped models’ coordinate systems.
 
-build_cute_structures.py is authoritative for the STRUCTURES names: it writes their GLBs into
-assets/voxels_cute, overriding any same-named GLB from the older build_cute.py list.
+build_cute_structures.py builds the STRUCTURES names, which build_cute.py skips.
+Slice 357 owns tractor and tractor_wide through build_cute.py and cute_tractor.
 """
 from __future__ import annotations
 
@@ -30,13 +30,7 @@ TEAL, CELL, INK, YELLOW = "#4DDFCB", "#355E70", "#303447", "#FFC857"
 PORTHOLE = "#A9E6DC"
 PALETTE = frozenset({CREAM, SAGE, CLAY, ORANGE, TEAL, CELL, INK, YELLOW, PORTHOLE})
 
-TRACTOR_PAINT = {
-    "#101216": INK, "#2A2F38": CELL, "#8C96A6": CREAM, "#1D222B": INK,
-    "#C85A2A": ORANGE, "#C9962E": YELLOW, "#E2E8F0": CREAM,
-}
 PAINT = {
-    "tractor": TRACTOR_PAINT,
-    "tractor_wide": TRACTOR_PAINT,
     "water_cistern": {
         "#1D222B": INK, "#2E3844": CLAY, "#4A607A": SAGE,
         "#6C7A89": CREAM, "#D9A13B": ORANGE,
@@ -440,34 +434,6 @@ def water_cistern(m, paint):
     m.box("prop", 11, 13, 3, 4, 0, 3, YELLOW)
     m.box("prop", 12, 13, 2, 2, 0, 1, CELL)
     m.box("prop", 11, 13, 5, 5, 1, 2, ORANGE)
-
-
-def tractor(m, paint):
-    wide = m.name == "tractor_wide"
-    span = 10 if wide else 8
-    orange = paint["#C85A2A"]
-    m.box("body", -4, 3, 3, 5, -10, 12, CELL)
-    _box(m, -5, 4, 5, 9, -12, 0, orange, part="body")
-    _box(m, -4, 3, 10, 10, -11, -3, orange, part="body")
-    _box(m, -5, 4, 6, 8, -2, 9, orange, part="body")
-    for x in (-5, 4):
-        for z in (-2, 7):
-            m.box("body", x, x, 9, 13, z, z, CREAM)
-    m.box("body", -3, 2, 9, 11, 4, 5, CLAY)
-    _box(m, -6, 5, 14, 14, -4, 9, CREAM, part="body")
-    _box(m, -5, 4, 15, 15, -1, 8, CREAM, part="body")
-    m.box("body", -1, 0, 15, 17, 5, 6, ORANGE)
-    m.box("body", -1, 0, 18, 18, 5, 6, YELLOW)
-    for side in (-1, 1):
-        lo, hi = (-span, -5) if side < 0 else (4, span-1)
-        hub = lo if side < 0 else hi
-        for z, r in ((-8, 4), (7, 6)):
-            m.disc_x("wheels", lo, hi, r, z, r, paint["#101216"])
-            m.disc_x("wheels", hub, hub, r, z, r*.62, CREAM)
-            m.disc_x("wheels", hub, hub, r, z, 1.3, ORANGE)
-    _box(m, -5, 4, 6, 10, -12, -9, CREAM, 1, "body")
-    for x in (-3, 2):
-        _lens(m, x, 8, -12, YELLOW, large=True, part="body")
 
 
 def dome_hvac_chiller(m, paint):

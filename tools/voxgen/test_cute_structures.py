@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
+import build_cute
 import build_cute_structures as bcs
+import build_models as bm
 import cute_structures as cs
 from voxlib import Model
 
@@ -115,11 +117,26 @@ def test_add_lamp_on_plain_model():
 
 def test_structure_names_are_authoritative_here():
     assert len(set(cs.STRUCTURES)) == len(cs.STRUCTURES)
-    import build_cute
     kept, skipped = build_cute.split_owned(set(cs.STRUCTURES) | {"boulder_a"})
     assert kept == {"boulder_a"}
     assert skipped == set(cs.STRUCTURES)
     assert not kept & set(cs.STRUCTURES)
+
+
+def test_tractor_ownership():
+    tractors = {"tractor", "tractor_wide"}
+    assert tractors.isdisjoint(cs.STRUCTURES)
+    assert build_cute.split_owned(tractors) == (tractors, set())
+
+
+def test_every_cute_model_has_one_builder():
+    cute = {path.stem for path in (ROOT / "assets/voxels_cute").glob("*.glb")}
+    models = {build().name for build, _ in bm.MODELS} & cute
+    remaining, skipped = build_cute.split_owned(models)
+    structures = set(cs.STRUCTURES) & models
+    assert skipped == structures
+    assert structures.isdisjoint(remaining)
+    assert structures | remaining == models
 
 
 def test_output_refuses_shipped_assets(tmp_path):
@@ -161,13 +178,30 @@ def test_committed_glb_bounds_match_shipped(name):
         glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
 
 
-@pytest.mark.parametrize("name", ["geodesic_lab", "dome_hvac_chiller"])
+# Slice 357's smooth tractors have round tyres and omit the rear hitch.
+# Pin the signed changes in voxel units while preserving the ground and X pivot.
+@pytest.mark.parametrize("name, delta", [
+    ("tractor", (-0.832, 0, -0.2, 0.832, -0.47232, -1.5)),
+    ("tractor_wide", (-0.35, 0, -0.2, 0.35, -0.47232, -1.7)),
+])
+def test_tractor_bounds_and_origin_vs_shipped(name, delta):
+    filename = name + ".glb"
+    cute = glb_bounds(ROOT / "assets/voxels_cute" / filename)
+    shipped = glb_bounds(ROOT / "assets/voxels" / filename)
+    assert cute[1] == shipped[1] == 0
+    assert cute[0] + cute[3] == pytest.approx(shipped[0] + shipped[3], abs=1e-5)
+    assert tuple(c - s for c, s in zip(cute, shipped)) == pytest.approx(delta, abs=1e-5)
+
+
+@pytest.mark.parametrize("name", cs.STRUCTURES)
 def test_export_bounds_and_determinism(name, tmp_path):
     first, second = tmp_path / "first", tmp_path / "second"
     bcs.main([name, "--out", str(first)])
     bcs.main([name, "--out", str(second)])
     filename = name + ".glb"
-    assert (first / filename).read_bytes() == (second / filename).read_bytes()
+    exported = (first / filename).read_bytes()
+    assert exported == (ROOT / "assets/voxels_cute" / filename).read_bytes()
+    assert exported == (second / filename).read_bytes()
     assert glb_bounds(first / filename) == pytest.approx(
         glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
 
@@ -190,7 +224,6 @@ def test_hero_rebuild(name, bases):
 
 
 def test_paint_is_material_specific():
-    assert cs.remap_color("#C85A2A", "tractor") == cs.ORANGE
     assert cs.remap_color("#C84B31", "portable_core_drill") == cs.ORANGE
     assert cs.remap_color("#243B55", "solar_array_skid") == cs.CELL
     for color in ("#101216", "#C85A2A", "#243B55", "#808080"):
@@ -201,7 +234,7 @@ ROUND3 = (
     "geodesic_lab", "drop_pod", "bram_bay", "relay_mast", "dome_hvac_chiller",
     "aud1t", "cal_pad_sign", "px1_rotary_table", "ore_sorting_skip", "seismic_thumper",
     "rover_docking_pad", "irrigation_junction", "harvest_crate", "shipping_pallet",
-    "dome_room", "dome_bench", "cal_station", "terrarium",
+    "dome_room", "dome_bench", "cal_station", "terrarium", "env_wind_sock_mast",
 )
 
 
@@ -241,7 +274,8 @@ def test_geodesic_is_cream_sage_with_a_hut():
 
 def test_drop_pod_has_a_round_cap_cream_hatch_and_feet():
     model, _ = cs.build_structure("drop_pod")
-    cap = {c for (x, y, z), (_, c) in model.voxels.items() if y >= 18}
+    cap = {c for (x, y, z), (part, c) in model.voxels.items()
+           if y >= 18 and not cs.protected_part(model, part)}
     feet = {c for (x, y, z), (_, c) in model.voxels.items() if y == 0}
     assert cs.YELLOW in cap
     assert feet == {cs.CREAM}
