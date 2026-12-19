@@ -18,6 +18,7 @@ const MOON_FLOOR: float = 0.40
 @export var night_energy: float = 0.16
 @export var min_ambient: float = MOON_FLOOR
 
+var _cute: bool = CuteLook.enabled()
 var _dawn_hour: float
 var _dusk_hour: float
 var _dawn_yaw_deg: float
@@ -91,7 +92,7 @@ func _process(_delta: float) -> void:
 			fposmod(_dawn_hour - hour, GameClock.HOURS_PER_DAY))
 		light_color = COLOR_LOW_SUN.lerp(COLOR_MOON, clampf(hours_into_night / _twilight_hours, 0.0, 1.0))
 
-	if CuteLook.enabled() and is_day:
+	if _cute and is_day:
 		light_color = light_color.lerp(CuteLook.SUN, daylight * 0.5)
 
 	if environment_node and environment_node.environment:
@@ -148,7 +149,7 @@ func _update_season_sky() -> void:
 	var sky: Dictionary = EnvScatter.sky_season(season)
 	_sky_top_written = sky.get(&"sky_top", _default_sky_top)
 	_sky_horizon_written = sky.get(&"sky_horizon", _default_sky_horizon)
-	if CuteLook.enabled():
+	if _cute:
 		_sky_top_written = CuteLook.SKY
 		_sky_horizon_written = CuteLook.HORIZON
 	sky_material.sky_top_color = _sky_top_written

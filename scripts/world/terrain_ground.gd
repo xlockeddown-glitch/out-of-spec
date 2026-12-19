@@ -42,6 +42,7 @@ const ROAD_PAINT_INSET_M: float = 1.0
 const ROAD_PAINT_FADE_M: float = 0.3
 
 @export var material: Material
+var cute: bool = CuteLook.enabled()
 ## How far the land reaches from its middle. Only LandMeasure sets it, before the
 ## ground is added, to build a bigger land than play has: 2 * half_m must be a
 ## multiple of CHUNK_M, and show_dug (digging) is for play's size only.
@@ -86,7 +87,7 @@ func _process(_delta: float) -> void:
 
 
 func _ready() -> void:
-	if CuteLook.enabled() and material is ShaderMaterial:
+	if cute and material is ShaderMaterial:
 		material = material.duplicate() as ShaderMaterial
 		var shader := material as ShaderMaterial
 		shader.set_shader_parameter("cute_amount", 1.0)
@@ -220,7 +221,7 @@ static func paint_weight(gap: float) -> float:
 ## Mixes the road colour into the tint of every point well inside a road's strip, with a
 ## short fade. Only the points near each road line are visited. Paint only: no height.
 func _paint_roads() -> void:
-	if CuteLook.enabled():
+	if cute:
 		# The ribbon supplies all road colour. Store signed plaza distance in
 		# alpha so the shader can resolve a narrow edge across metre-wide cells.
 		for plaza: Dictionary in StationLayout.plazas():
@@ -475,7 +476,7 @@ func _biome_lean() -> PackedColorArray:
 		for i: int in n:
 			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
 			if not by_id.has(id):
-				by_id[id] = ground_colour(id)
+				by_id[id] = ground_colour(id, cute)
 			coarse[j * n + i] = by_id[id]
 			match id:
 				&"badlands": weights[j * n + i] = Color(1, 0, 0, 0)
@@ -518,8 +519,8 @@ func _biome_lean() -> PackedColorArray:
 
 ## The colour the vertex carries on level ground in biome `id`: its ground_tint (an
 ## sRGB colour as seen) in the shader's linear terms, led by BIOME_STRENGTH from white.
-static func ground_colour(id: StringName) -> Color:
-	if CuteLook.enabled():
+static func ground_colour(id: StringName, use_cute: bool = CuteLook.enabled()) -> Color:
+	if use_cute:
 		var swatch: Color = CuteLook.BIOMES.get(id, CuteLook.CLAY)
 		return swatch.srgb_to_linear()
 	return Color.WHITE.lerp(BiomeData.ground_tint(id).srgb_to_linear(), BIOME_STRENGTH)
