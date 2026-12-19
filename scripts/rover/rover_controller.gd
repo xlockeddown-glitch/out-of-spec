@@ -218,8 +218,9 @@ func _ready() -> void:
 	floor_snap_length = ground_snap_m
 	_visual = get_node_or_null("VisualRoot") as Node3D
 	if CuteLook.enabled():
-		# Soft contact shadow sized to the wheelbase, so the tyres stand in it.
-		CuteLook.add_blob_shadow(_visual if _visual != null else self, Vector2(1.2, 1.55), 0.45)
+		# Soft contact shadow sized to the wheelbase. Parented to the body, not VisualRoot,
+		# so it does not inherit the acceleration/cornering lean and stays on the ground.
+		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55), 0.45)
 	_start_transform = global_transform
 	_apply_player_tint()
 	_show_place()
