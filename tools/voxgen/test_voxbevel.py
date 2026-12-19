@@ -135,8 +135,22 @@ def main():
             gltf = json.loads(data[20:20 + size])
             names = {node["name"] for node in gltf["nodes"]}
             assert {"emit_headlights", "emit_beacon", "wheels"} <= names
-            lamps = [mat for mat in gltf["materials"] if mat["name"].startswith("emit_")]
-            assert lamps and all("emissiveFactor" in mat for mat in lamps)
+            # Every emit_* node (headlights, beacon, the wide model's roof lights) glows
+            # on each of its own primitives; no other node does.
+            emit_nodes = [node for node in gltf["nodes"] if node["name"].startswith("emit_")]
+            assert {node["name"] for node in emit_nodes} == {p for p in cute.parts if p.startswith("emit_")}
+            for node in gltf["nodes"]:
+                if "mesh" not in node:
+                    continue
+                for prim in gltf["meshes"][node["mesh"]]["primitives"]:
+                    mat = gltf["materials"][prim["material"]]
+                    glows = node["name"].startswith("emit_")
+                    assert ("emissiveFactor" in mat) == glows, (node["name"], mat["name"])
+                    assert mat["name"].startswith("emit_") == glows, (node["name"], mat["name"])
+            # Smooth but cheap: round 4 reached ~33k triangles.
+            triangles = sum(gltf["accessors"][prim["indices"]]["count"] // 3
+                            for mesh in gltf["meshes"] for prim in mesh["primitives"])
+            assert triangles <= 12000, triangles
     print("voxbevel tests passed")
 
 

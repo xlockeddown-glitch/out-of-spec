@@ -51,49 +51,49 @@ def _shell(m: MeshModel, part: str, color: str, shell, lat: int = 28, lon: int =
 def _eye(m: MeshModel, cx: float, cz: float, radius: float) -> None:
     cy = _top(BODY, cx, cz) + 0.9
     center = np.array([cx, cy, cz])
-    m.add("lenses", SCLERA, sphere(center, radius, 20, 32))
+    m.add("lenses", SCLERA, sphere(center, radius, 14, 22))
     pupil_r = radius * 0.56
     pupil = center + LOOK * (radius - pupil_r * 0.55)
     m.add("lenses", PUPIL, superquadric(pupil, (pupil_r, pupil_r * 0.75, pupil_r), 1.0, 1.0,
-                                        rotation_to(LOOK), 14, 24))
+                                        rotation_to(LOOK), 8, 16))
     # Catchlight up and to the left of the pupil, as the sun sees it.
     side = np.cross(LOOK, [0.0, 1.0, 0.0])
     side /= np.linalg.norm(side)
     up = np.cross(side, LOOK)
     spark_dir = LOOK + up * 0.45 - side * 0.35
     spark_dir /= np.linalg.norm(spark_dir)
-    m.add("lenses", SPARK, sphere(pupil + spark_dir * pupil_r * 0.82, radius * 0.17, 8, 12))
+    m.add("lenses", SPARK, sphere(pupil + spark_dir * pupil_r * 0.82, radius * 0.17, 4, 8))
 
 
 def _wheel(m: MeshModel, x: float, cy: float, cz: float, radius: float, half_width: float, hub: float) -> None:
     out = math.copysign(1.0, x)
-    m.add("wheels", TYRE, superquadric((x, cy, cz), (radius, half_width, radius), 0.25, 1.0, Y_TO_X, 16, 40))
+    m.add("wheels", TYRE, superquadric((x, cy, cz), (radius, half_width, radius), 0.25, 1.0, Y_TO_X, 10, 28))
     face = x + out * half_width
-    m.add("wheels", HUB, superquadric((face - out * 0.15, cy, cz), (hub, 0.4, hub), 0.6, 1.0, Y_TO_X, 10, 28))
+    m.add("wheels", HUB, superquadric((face - out * 0.15, cy, cz), (hub, 0.4, hub), 0.6, 1.0, Y_TO_X, 6, 20))
     m.add("wheels", HUB_LIT, superquadric((face + out * 0.2, cy, cz), (hub * 0.45, 0.25, hub * 0.45),
-                                          0.7, 1.0, Y_TO_X, 8, 20))
-    m.add("wheels", GOLD, sphere((face + out * 0.4, cy, cz), max(0.35, hub * 0.16), 8, 12))
+                                          0.7, 1.0, Y_TO_X, 4, 14))
+    m.add("wheels", GOLD, sphere((face + out * 0.4, cy, cz), max(0.35, hub * 0.16), 4, 8))
 
 
 def _track(m: MeshModel, side: int) -> None:
     x = 7.5 * side
-    m.add("wheels", TYRE, superquadric((x, 4.3, 0.0), (4.3, 2.5, 11.3), 0.2, 0.35, Y_TO_X, 16, 64))
+    m.add("wheels", TYRE, superquadric((x, 4.3, 0.0), (4.3, 2.5, 11.3), 0.2, 0.35, Y_TO_X, 10, 40))
     face = x + 2.5 * side
     for cy, cz, hub in ((4.3, 7.2, 2.15), (4.3, -7.2, 1.75), (3.4, 0.0, 1.25)):
-        m.add("wheels", HUB, superquadric((face - side * 0.15, cy, cz), (hub, 0.35, hub), 0.6, 1.0, Y_TO_X, 10, 24))
+        m.add("wheels", HUB, superquadric((face - side * 0.15, cy, cz), (hub, 0.35, hub), 0.6, 1.0, Y_TO_X, 6, 16))
         m.add("wheels", HUB_LIT, superquadric((face + side * 0.15, cy, cz), (hub * 0.42, 0.2, hub * 0.42),
-                                              0.7, 1.0, Y_TO_X, 8, 16))
+                                              0.7, 1.0, Y_TO_X, 4, 12))
 
 
 def tractor(wide: bool) -> MeshModel:
     m = MeshModel("tractor_wide" if wide else "tractor")
 
     # Loaf body with a gold skirt peeking out low, a set-back cab and its roof cap.
-    _shell(m, "body", ORANGE, BODY, 32, 56)
-    _shell(m, "body", GOLD, ((0.0, 4.9, -1.2), (5.25, 1.3, 11.0), 0.6, 0.45))
-    _shell(m, "body", ORANGE, ((0.0, 11.0, 5.0), (4.5, 2.8, 3.9), 0.45, 0.5))
-    _shell(m, "windows", WINDOW, ((0.0, 11.8, 5.0), (4.65, 1.25, 4.05), 0.3, 0.5))
-    _shell(m, "body", ORANGE, ROOF)
+    _shell(m, "body", ORANGE, BODY, 20, 36)
+    _shell(m, "body", GOLD, ((0.0, 4.9, -1.2), (5.25, 1.3, 11.0), 0.6, 0.45), 10, 32)
+    _shell(m, "body", ORANGE, ((0.0, 11.0, 5.0), (4.5, 2.8, 3.9), 0.45, 0.5), 14, 32)
+    _shell(m, "windows", WINDOW, ((0.0, 11.8, 5.0), (4.65, 1.25, 4.05), 0.3, 0.5), 10, 32)
+    _shell(m, "body", ORANGE, ROOF, 12, 32)
 
     for side in (-1, 1):
         if wide:
@@ -110,24 +110,28 @@ def tractor(wide: bool) -> MeshModel:
         x = -1.6 + 3.2 * i / 12
         z = -2.9 + 0.6 * (1.0 - (x / 1.6) ** 2)
         smile.append((x, _top(BODY, x, z) + 0.05, z))
-    m.add("face", MOUTH, tube(smile, 0.36))
+    m.add("face", MOUTH, tube(smile, 0.36, 8))
     for cx in (-3.5, 3.5):
         cz = -3.0
-        m.add("face", CHEEK, superquadric((cx, _top(BODY, cx, cz) - 0.05, cz), (0.95, 0.28, 0.75), 1.0, 1.0))
+        m.add("face", CHEEK, superquadric((cx, _top(BODY, cx, cz) - 0.05, cz), (0.95, 0.28, 0.75), 1.0, 1.0, None, 6, 12))
 
     # Lamps on the nose; RoverLights toggles this part by name.
     for cx in (-3.0, 3.0):
-        m.add("emit_headlights", bm.AMBER, superquadric((cx, 7.6, -11.5), (0.95, 0.95, 0.55), 1.0, 1.0, None, 10, 16))
+        m.add("emit_headlights", bm.AMBER, superquadric((cx, 7.6, -11.5), (0.95, 0.95, 0.55), 1.0, 1.0, None, 6, 12))
 
     # Uplink dish on its post at the Antenna marker, beacon at the back-left of the roof.
     roof_y = _top(ROOF, DISH_CENTER[0], DISH_CENTER[2])
-    post_top = np.array(DISH_CENTER) - np.array(DISH_NORMAL) / np.linalg.norm(DISH_NORMAL) * 0.4
-    m.add("body", POST, tube([(DISH_CENTER[0], roof_y - 0.3, DISH_CENTER[2]), tuple(post_top)], 0.35, 10))
     normal = np.array(DISH_NORMAL) / np.linalg.norm(DISH_NORMAL)
-    m.add("body", DISH, superquadric(DISH_CENTER, (2.0, 0.3, 2.0), 1.0, 1.0, rotation_to(normal), 10, 28))
-    m.add("body", POST, sphere(np.array(DISH_CENTER) + normal * 0.85, 0.3, 8, 12))
-    m.add("emit_beacon", bm.TEAL, sphere((-2.6, _top(ROOF, -2.6, 6.6) + 0.2, 6.6), 0.75, 12, 16))
+    centre = np.array(DISH_CENTER)
+    # The post ends inside the dish, and the receiver sits on a short stalk that
+    # starts inside the dish too, so nothing floats.
+    post_top = centre - normal * 0.1
+    m.add("body", POST, tube([(DISH_CENTER[0], roof_y - 0.3, DISH_CENTER[2]), tuple(post_top)], 0.35, 8))
+    m.add("body", DISH, superquadric(DISH_CENTER, (2.0, 0.3, 2.0), 1.0, 1.0, rotation_to(normal), 6, 20))
+    m.add("body", POST, tube([tuple(centre), tuple(centre + normal * 0.6)], 0.14, 6))
+    m.add("body", POST, sphere(centre + normal * 0.75, 0.3, 6, 10))
+    m.add("emit_beacon", bm.TEAL, sphere((-2.6, _top(ROOF, -2.6, 6.6) + 0.2, 6.6), 0.75, 8, 12))
     if wide:
         for cx in (-3.6, 3.6):
-            m.add("emit_roof_lights", bm.AMBER, sphere((cx, _top(ROOF, cx, 8.0), 8.0), 0.55, 10, 14))
+            m.add("emit_roof_lights", bm.AMBER, sphere((cx, _top(ROOF, cx, 8.0), 8.0), 0.55, 6, 10))
     return m

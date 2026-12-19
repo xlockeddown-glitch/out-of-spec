@@ -220,7 +220,8 @@ func _ready() -> void:
 	if CuteLook.enabled():
 		# Soft contact shadow sized to the wheelbase. Parented to the body, not VisualRoot,
 		# so it does not inherit the acceleration/cornering lean and stays on the ground.
-		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55), 0.45)
+		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55) * CuteLook.ROVER_SCALE, 0.8, CuteLook.BLOB_LIFT_M)
+		_cute_rover_parts()
 	_start_transform = global_transform
 	_apply_player_tint()
 	_show_place()
@@ -655,7 +656,24 @@ func _lie_on_ground(delta: float) -> void:
 	var blob := get_node_or_null(^"CuteBlobShadow") as Node3D
 	if blob != null:
 		blob.basis = Basis(_tip)
-		blob.position.y = _visual.position.y + 0.02
+		blob.position.y = _visual.position.y + CuteLook.BLOB_LIFT_M
+
+
+## Cute look only: the mascot model is drawn bigger than the collision, and the
+## parts outside the ModelSlot follow it. The Antenna marker stays put (the uplink
+## line-of-sight ray starts there), so gameplay is unchanged.
+func _cute_rover_parts() -> void:
+	var slot := _visual as ModelSlot
+	if slot != null:
+		slot.model_scale *= CuteLook.ROVER_SCALE
+		if slot.has_model():
+			slot.swap_model(slot.model_path)
+	for child: Node in get_children():
+		if child is CabReadout and slot != null and slot.has_model():
+			# Off the hood (it sat on the eyes), onto the back of the cab roof.
+			(child as Node3D).position = CuteLook.ROVER_READOUT_AT * CuteLook.ROVER_SCALE
+		elif child is RoverLights:
+			(child as Node3D).position *= CuteLook.ROVER_SCALE
 
 
 ## Roll into turns and pitch on throttle and brake, measured from how the body

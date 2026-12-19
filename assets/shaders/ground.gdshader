@@ -69,13 +69,24 @@ float value_noise(vec2 p) {
 
 // Farm cells are 2 m. Patches are domain-warped noise (two octaves, fixed seed
 // offset), so they wander across the plot instead of meeting in a cross at the
-// origin, and their edges blend over a few metres. Each tile keeps its own small
-// brightness step; a few hash-picked tiles read as freshly turned.
+// origin, and their edges blend over a few metres. Clay mottling (blotches and a
+// fine grain, in world space) runs straight across tile edges, and each tile keeps
+// only a faint brightness step, so the 2 m grid shows without reading as tiles.
+vec3 farm_mottle(vec2 at, vec3 soil) {
+	float blot = value_noise(at * 1.3 + vec2(13.1, 5.7)) * 0.6 + value_noise(at * 3.1 + vec2(2.3, 17.9)) * 0.4;
+	float grain = value_noise(at * 9.0 + vec2(7.7, 3.3));
+	soil *= mix(0.84, 1.1, blot) * mix(0.95, 1.03, grain);
+	soil = mix(soil, soil_rose.rgb, 0.2 * smoothstep(0.62, 0.85, blot));
+	// Lift the rim of each tile a touch, so the seam's shade is about half as dark.
+	vec2 edge = abs(fract(at / 2.0) - 0.5) * 2.0;
+	return soil * (1.0 + 0.08 * smoothstep(0.93, 0.995, max(edge.x, edge.y)));
+}
+
 vec3 farm_albedo(vec2 at) {
 	vec2 tile = floor(at / 2.0);
-	float gain = mix(0.92, 1.08, cell_hash(tile));
+	float gain = mix(0.96, 1.04, cell_hash(tile));
 	if (farm_shade < 0.99) {
-		return mix(soil_tilled.rgb, soil_brown.rgb, 0.2) * gain * farm_shade;
+		return farm_mottle(at, mix(soil_tilled.rgb, soil_brown.rgb, 0.2) * gain * farm_shade);
 	}
 	vec2 q = at / 15.0 + vec2(37.4, 91.7);
 	vec2 warp = vec2(value_noise(q * 0.8 + vec2(3.1, 7.7)), value_noise(q * 0.8 + vec2(11.3, 2.9)));
@@ -86,8 +97,8 @@ vec3 farm_albedo(vec2 at) {
 	vec3 patch = mix(soil_brown.rgb, soil_rust.rgb, smoothstep(0.32, 0.72, n));
 	patch = mix(patch, soil_rose.rgb, 0.3 * smoothstep(0.55, 0.9, light));
 	float turned = step(0.95, cell_hash(tile + vec2(41.0, 13.0)));
-	patch = mix(patch, soil_tilled.rgb, 0.65 * turned);
-	return patch * gain;
+	patch = mix(patch, soil_tilled.rgb, 0.35 * turned);
+	return farm_mottle(at, patch * gain);
 }
 
 // Broad, continuous patches span several two-metre farm cells.

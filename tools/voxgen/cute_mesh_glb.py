@@ -109,7 +109,7 @@ def tube(points, radius: float, sides: int = 12):
             idx += [(a, b, c), (a, c, d)]
     shapes = [(np.array(pos), np.array(nor), np.array(idx))]
     for end in (pts[0], pts[-1]):
-        shapes.append(sphere(end, radius, 8, sides))
+        shapes.append(sphere(end, radius, max(4, sides // 2), sides))
     return shapes
 
 

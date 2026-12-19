@@ -2,6 +2,16 @@ class_name CuteLook
 extends RefCounted
 ## Opt-in miniature look. All scene changes happen during construction.
 
+## The mascot rover is drawn this much bigger than the production model (look only).
+const ROVER_SCALE: float = 1.2
+## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
+const ROVER_READOUT_AT := Vector3(0.0, 1.48, 0.84)
+## Contact shadows sit this far over the rover's ground, above the cute soil tiles' tops.
+const BLOB_LIFT_M: float = 0.05
+## Cute soil tiles are lowered by this so their tops sit just over the ground, where
+## the tyres and boots stand (the voxel tiles' tops are 0.15 m up).
+const SOIL_DROP_M: float = 0.12
+
 static var _command_line: bool = OS.get_cmdline_user_args().has("cute_look=1") or OS.get_cmdline_user_args().has("cute_look")
 static var _boxes: Dictionary = {}
 static var _blob: GradientTexture2D = null
@@ -96,7 +106,7 @@ static func _add_polygon(points: Array[Vector3], face_normals: Array[Vector3],
 ## centre. It sits in a plain Node3D holder so ModelSlot's greybox hiding (which
 ## hides direct GeometryInstance3D children) never touches it. Returns the holder;
 ## a second call on the same parent returns the existing one.
-static func add_blob_shadow(parent: Node3D, half_size: Vector2, alpha: float = 0.45, lift: float = 0.02) -> Node3D:
+static func add_blob_shadow(parent: Node3D, half_size: Vector2, alpha: float = 0.45, lift: float = BLOB_LIFT_M) -> Node3D:
 	var existing := parent.get_node_or_null(^"CuteBlobShadow") as Node3D
 	if existing != null:
 		return existing
