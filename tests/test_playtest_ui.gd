@@ -21,7 +21,12 @@ func test_offers_you_can_accept_come_first_with_their_own_index() -> String:
 	for child: Node in hud._jobs_box.get_children():
 		buttons.append(child as Button)
 	var problem: String = ""
-	if buttons.size() != 3 or buttons[0].text != "ACCEPT B" or buttons[1].text != "ACCEPT A" or buttons[2].text != "ACCEPT C":
+	# Each button names the key of the board's own offer, not of its row.
+	var want: Array[String] = []
+	for pair: Array in [["B", 1], ["A", 0], ["C", 2]]:
+		var tag: String = "" if Controls.shown_pad() else "  [%s]" % Controls.key_label(ActionsMenuUI.JOB_ACTIONS[int(pair[1])])
+		want.append("ACCEPT %s%s" % [pair[0], tag])
+	if buttons.size() != 3 or buttons[0].text != want[0] or buttons[1].text != want[1] or buttons[2].text != want[2]:
 		problem = "Acceptable offers must come first, then the rest in order."
 	else:
 		buttons[0].pressed.emit()

@@ -100,7 +100,10 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |
 | Click (dome) | Bench calibration, terrarium info, collect silk spool |
-| INSTALL SILK SPOOL (phone) | Slot a spool into the relay (cuts uplink lag); a whole one may replace a damaged one |
+| F3 or INSTALL SILK SPOOL (phone) | Slot a spool into the relay (cuts uplink lag); a whole one may replace a damaged one |
+| F4 or WRAP ENCODER (phone, on the farm) | Wrap the steering encoder with a terracotta spool, once the wrap is open |
+| F5 or LOOM (phone) | Open the Loom, once it is unlocked |
+| Comma / Period / Slash / Semicolon / Apostrophe (the `, . / ; '` keys) | Accept job offer 1 / 2 / 3 / 4 / 5 on the phone's board (each ACCEPT button names its key; offers 4 and 5 need their lab gates) |
 
 The on-screen prompts name the key, or the Xbox button once you use a pad (read from the Input Map, so they follow it). The game tells you about F1 once when the farm opens.
 

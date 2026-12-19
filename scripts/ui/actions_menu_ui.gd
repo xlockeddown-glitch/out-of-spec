@@ -31,6 +31,9 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"sell_lin", "label": "SELL TO LIN (at Bram's bay)" },
 	{ "action": &"wheel_service", "label": "WHEEL SERVICE (at Bram's bay)" },
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },
+	{ "action": &"install_spool", "label": "INSTALL SILK SPOOL" },
+	{ "action": &"wrap_encoder", "label": "WRAP ENCODER" },
+	{ "action": &"open_loom", "label": "LOOM" },
 	{ "action": &"open_quests", "label": "QUESTS" },
 	{ "action": &"open_skills", "label": "SKILLS" },
 	{ "action": &"open_pets", "label": "PETS" },
@@ -42,7 +45,11 @@ const ENTRIES: Array[Dictionary] = [
 ## Bram's standards: one entry for each in his catalog, at the bay.
 const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
-## What the dome and the tunnels have: no farm verbs there.
+## The phone's job offers: one for each offer the board can hold (3, and 2 more behind lab gates).
+const JOB_ACTIONS: Array[StringName] = [&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
+## The phone's own buttons that the tunnels show too (slice 355): the wrap is the farm's only.
+const PHONE_ACTIONS: Array[StringName] = [&"install_spool", &"open_loom"]
+## What the dome has, and the tunnels under their phone verbs: no farm verbs there.
 const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"inventory", &"open_picker", &"open_coop", &"open_controls"]
 
 ## The actions this scene offers.
@@ -114,6 +121,15 @@ static func farm_actions() -> Array[StringName]:
 	for entry: Dictionary in ENTRIES:
 		all.append(entry["action"])
 	all.append_array(BUY_ACTIONS)
+	all.append_array(JOB_ACTIONS)
+	return all
+
+
+## What the tunnels offer: the phone's buttons there, the panels, the job offers.
+static func tunnel_actions() -> Array[StringName]:
+	var all: Array[StringName] = PHONE_ACTIONS.duplicate()
+	all.append_array(PANEL_ACTIONS)
+	all.append_array(JOB_ACTIONS)
 	return all
 
 
@@ -128,6 +144,11 @@ func rows() -> Array[Dictionary]:
 		for i: int in mini(catalog.size(), BUY_ACTIONS.size()):
 			made.append({ "action": BUY_ACTIONS[i],
 				"label": "BUY %s (at Bram's bay)" % GameState.instrument_name(catalog[i], true) })
+	if offered.has(JOB_ACTIONS[0]):
+		# One row for each offer on the board, in the board's order: the index the phone's button sends.
+		for i: int in mini(GameState.job_board.size(), JOB_ACTIONS.size()):
+			made.append({ "action": JOB_ACTIONS[i],
+				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
 	return made
 
 

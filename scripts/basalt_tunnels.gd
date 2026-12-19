@@ -48,6 +48,8 @@ const VERB_HEIGHT_M: float = 2.2
 ## The rack, the board or a beacon spot the rover is by (LavaHub.nearest), or {}.
 var _hub_near: Dictionary = {}
 var _told_hub: String = ""
+## The phone's Loom panel: its button and its key (open_loom) both open it.
+var _loom_ui: LoomUI
 ## This player took a beacon from the rack and has not set it down [PLACEHOLDER:
 ## it is not kept if they leave the tunnels].
 var _holding_beacon: bool = false
@@ -143,12 +145,8 @@ func _ready() -> void:
 	loom_ui.robots_ui = loom_robots
 	loom_ui.bench_ui = loom_bench
 	_hud.get_parent().add_child(loom_ui)
-	_hud.loom_pressed.connect(func() -> void:
-		var problem: String = GameState.phone_loom_problem()
-		if problem != "":
-			_hud.push_log("Loom " + problem)
-		elif not QuestsUI.other_panel_open(get_tree()):
-			loom_ui.open())
+	_loom_ui = loom_ui
+	_hud.loom_pressed.connect(_on_loom_pressed)
 	_hud.get_parent().add_child(_cup)
 	_verb_prompt = VerbPrompt.new()
 	_hud.get_parent().add_child(_verb_prompt)
@@ -350,7 +348,24 @@ func _enter_walk_hatch(id: String) -> void:
 
 ## What the pad's actions menu offers here. The zones add their own.
 func _menu_actions() -> Array[StringName]:
-	return ActionsMenuUI.PANEL_ACTIONS
+	return ActionsMenuUI.tunnel_actions()
+
+
+## The phone's LOOM button, and its key.
+func _on_loom_pressed() -> void:
+	var problem: String = GameState.phone_loom_problem()
+	if problem != "":
+		_hud.push_log("Loom " + problem)
+	elif not QuestsUI.other_panel_open(get_tree()):
+		_loom_ui.open()
+
+
+## Which job offer a press accepts: 0 for accept_job_1, and so on; -1 for no such press.
+func _job_index(event: InputEvent) -> int:
+	for i: int in ActionsMenuUI.JOB_ACTIONS.size():
+		if event.is_action_pressed(ActionsMenuUI.JOB_ACTIONS[i]):
+			return i
+	return -1
 
 
 ## What E would do now, in the order _unhandled_input answers it: { "at": Vector3, "verb": String },
@@ -436,7 +451,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return  # a swap is under way; a second one would be dropped
 	var away: bool = _rover.away_text() != ""
-	if away and event.is_action_pressed(&"interact"):
+	if event.is_action_pressed(&"install_spool"):
+		# The phone's own buttons (slice 355): each key calls what its button calls, refusals and all.
+		get_viewport().set_input_as_handled()
+		_on_slot_spool_pressed()
+	elif event.is_action_pressed(&"open_loom"):
+		get_viewport().set_input_as_handled()
+		_on_loom_pressed()
+	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
+		# Only an offer that is on the board has a button, so only it has a key.
+		get_viewport().set_input_as_handled()
+		_try_accept_job(_job_index(event))
+	elif away and event.is_action_pressed(&"interact"):
 		get_viewport().set_input_as_handled()
 		SceneSwitcher.airlock_to(SceneSwitcher.FARM_SCENE)
 	elif away and not event is InputEventJoypadMotion and ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key)):
