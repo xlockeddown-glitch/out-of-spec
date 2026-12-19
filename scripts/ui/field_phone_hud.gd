@@ -39,6 +39,8 @@ const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five of
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
 const LOG_MIN_HEIGHT: float = 80.0
 const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
+## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
+const LOG_STICK_SPEED: float = 600.0
 const TIGHT_SEPARATION: int = 4
 const COLOR_BAR_ON := DriftingSensor.COLOR_IN_BAND
 const COLOR_BAR_OFF := ScopeTheme.GLASS_LINE
@@ -51,6 +53,9 @@ var _log_capacity: int = MAX_LOG_LINES
 var _log_scroll_anchor: int = 0
 var _log_scroll_origin: float = 0.0
 var _log_scroll_kept: int = 0
+var _log_scroll_restore_pending: bool = false
+## The fraction of a pixel the stick scroll has not applied yet.
+var _log_stick_carry: float = 0.0
 ## Bram's Tier 1 buttons, built in code under the trade button.
 var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
@@ -132,10 +137,11 @@ var _wheels_text: String = ""
 var _wheels_due: bool = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _keys_known or Controls.shown_pad() != _keys_pad:
 		_refresh_keys()
 	_commit_los()
+	_scroll_log_stick(delta)
 
 
 func _refresh_keys() -> void:
@@ -812,9 +818,94 @@ func hide_bram() -> void:
 	_queue_fit_to_viewport()
 
 
-## Newest first, with the full text available by scrolling the log (mouse wheel or
-## touch drag; there is no pad binding for it yet). A reader who has scrolled down
-## keeps their place; at the top the newest line is in view as it lands.
+## Maximum scroll offset in whole pixels, shared by input eligibility and clamping.
+func _log_scroll_limit() -> int:
+	var bar := _log_scroll.get_v_scroll_bar()
+	return maxi(roundi(bar.max_value - bar.page), 0)
+
+
+## True while the phone is on screen, no panel is open over it, and the log can
+## move at least one pixel. The skills list is the other reader of this stick: it
+## polls the axis only while its own panel is open, and that panel makes this
+## false. The camera does not look with the stick. The set point is the bracket
+## keys and the shoulders. The controls guide scrolls on ui_up and ui_down.
+func _phone_log_listening() -> bool:
+	if _log_scroll == null or not _log_scroll.is_visible_in_tree():
+		return false
+	if QuestsUI.other_panel_open(get_tree(), self):
+		return false
+	return _log_scroll_limit() > 0
+
+
+## One page, minus a line, so the line that was at the bottom of the card stays in view.
+func _log_page_step() -> int:
+	var line: int = maxi(_log_label.get_line_height(), 1)
+	return maxi(roundi(_log_scroll.get_v_scroll_bar().page) - line, 1)
+
+
+func _scroll_log_by(pixels: int) -> void:
+	var before: int = _log_scroll.scroll_vertical
+	_log_scroll.scroll_vertical = clampi(before + pixels, 0, _log_scroll_limit())
+	# _restore_log_scroll puts the reader back from _log_scroll_kept once the new
+	# line has its height. A key or the stick in that window has to live in the
+	# kept value, or the restore wipes it and the log jumps.
+	if _log_scroll.scroll_vertical == 0:
+		# Back at the newest line, even if the reader scrolls down again before restore.
+		_log_scroll_anchor = 0
+	elif _log_scroll_anchor > 0:
+		_log_scroll_kept += _log_scroll.scroll_vertical - before
+
+
+## Page Up and Page Down move one page. A held key repeats, because key echo is a
+## press. Godot's ui_page_* actions use the same keys; a focused text field takes
+## them in the GUI, before this runs. The right stick is held, so it scrolls in
+## _process instead. Mouse motion never asks whether the log is listening.
+func _unhandled_input(event: InputEvent) -> void:
+	var motion := event as InputEventJoypadMotion
+	var key := event as InputEventKey
+	if motion != null:
+		if motion.axis != JOY_AXIS_RIGHT_Y:
+			return
+		if not event.is_action(&"phone_scroll_up") and not event.is_action(&"phone_scroll_down"):
+			return
+	elif key == null or not key.pressed:
+		return
+	elif not event.is_action_pressed(&"phone_scroll_down", true) and not event.is_action_pressed(&"phone_scroll_up", true):
+		return
+	if not _phone_log_listening():
+		return
+	if motion != null:
+		get_viewport().set_input_as_handled()
+		return
+	var direction: int = 1 if event.is_action_pressed(&"phone_scroll_down", true) else -1
+	_scroll_log_by(direction * _log_page_step())
+	get_viewport().set_input_as_handled()
+
+
+## The stick scrolls while it is held. Input.get_axis applies the action deadzone
+## and rescales the rest of the throw onto 0..1.
+## The fraction int() would drop is kept, so a light push still moves and does not jitter.
+## While Page Up or Page Down is held, key echo owns the log and the stick waits,
+## so a held key and the stick do not add. The check is the key, not the action:
+## the action is also this stick.
+func _scroll_log_stick(delta: float) -> void:
+	if not _phone_log_listening() or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_PAGEDOWN):
+		_log_stick_carry = 0.0
+		return
+	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+	if is_zero_approx(axis):
+		_log_stick_carry = 0.0
+		return
+	_log_stick_carry += axis * LOG_STICK_SPEED * delta
+	var whole: int = int(_log_stick_carry)
+	_log_stick_carry -= float(whole)
+	if whole != 0:
+		_scroll_log_by(whole)
+
+
+## Newest first, with the full text available by scrolling the log: the mouse wheel,
+## a touch drag, Page Up and Page Down, or the right stick. A reader who has
+## scrolled down keeps their place; at the top the newest line is in view as it lands.
 func _draw_log() -> void:
 	var newest_first: PackedStringArray = _log_lines.duplicate()
 	newest_first.reverse()
@@ -824,16 +915,19 @@ func _draw_log() -> void:
 		_log_scroll_kept = _log_scroll.scroll_vertical
 		_log_scroll_origin = _log_label.get_character_bounds(0).position.y
 		_log_scroll_anchor = newest_first[0].length() + 1
-		_restore_log_scroll()
+		if not _log_scroll_restore_pending:
+			_restore_log_scroll()
 	_log_label.text = "\n".join(newest_first)
 
 
 ## Follow the previous first character after the wrapped label and scrollbar settle.
 ## Several pushes in the same frame share the anchor, even if the oldest line is evicted.
 func _restore_log_scroll() -> void:
+	_log_scroll_restore_pending = true
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if _log_scroll.scroll_vertical == 0:
+	_log_scroll_restore_pending = false
+	if _log_scroll_anchor == 0 or _log_scroll.scroll_vertical == 0:
 		_log_scroll_anchor = 0
 		return
 	if _log_scroll_anchor < _log_label.text.length():

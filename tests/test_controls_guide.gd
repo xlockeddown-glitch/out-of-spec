@@ -124,9 +124,26 @@ func test_every_group_has_a_title_and_lines() -> String:
 		if (group["lines"] as Array).is_empty():
 			return "%s has no lines" % group["title"]
 		titles.append(group["title"])
-	for want: String in ["DRIVING", "ON FOOT", "FARMING", "BUILDING AND STONE", "MENUS", "SHOPPING"]:
+	for want: String in ["DRIVING", "ON FOOT", "FARMING", "BUILDING AND STONE", "MENUS", "SHOPPING", "PHONE"]:
 		if not want in titles:
 			return "No %s group" % want
+	return ""
+
+
+func test_the_guide_names_the_dispatch_log_scroll() -> String:
+	var verbs: Dictionary = {}
+	for group: Dictionary in ControlsGuideUI.GROUPS:
+		for line: Dictionary in group["lines"]:
+			if line.has("action") and String(line["action"]).begins_with("phone_scroll"):
+				verbs[line["action"]] = line["verb"]
+	if verbs.get(&"phone_scroll_up", "") != "Scroll the dispatch log up":
+		return "The guide must name scrolling the log up, got %s." % verbs
+	if verbs.get(&"phone_scroll_down", "") != "Scroll the dispatch log down":
+		return "The guide must name scrolling the log down, got %s." % verbs
+	if Controls.key_label(&"phone_scroll_up") != "Page Up" or Controls.pad_label(&"phone_scroll_up") != "RS up":
+		return "Scroll up reads %s / %s." % [Controls.key_label(&"phone_scroll_up"), Controls.pad_label(&"phone_scroll_up")]
+	if Controls.key_label(&"phone_scroll_down") != "Page Down" or Controls.pad_label(&"phone_scroll_down") != "RS down":
+		return "Scroll down reads %s / %s." % [Controls.key_label(&"phone_scroll_down"), Controls.pad_label(&"phone_scroll_down")]
 	return ""
 
 
