@@ -1,170 +1,133 @@
-"""Toy rover, in the same 10 cm grid as the production tractor.
+"""Toy rover as a smooth mesh, in the production tractor's 10 cm voxel units.
 
-Front is -Z (build_models.tractor, rover_controller forward = -basis.z).
-The gameplay camera sits at the rear-right and above (iso yaw 45, pitch -35),
-so it sees +Y, +X and +Z. The face is a pair of domes on the hood top, aimed
-up and toward that camera, not a grille on the hidden -Z nose.
+Round 3 built this from bevelled voxels and the bonnet read as a staircase, so the
+shell is now parametric (cute_mesh_glb): a rounded loaf body, a set-back cab with a
+teal window band, round tyres with light hubs and two big lens eyes on the hood.
+
+Front is -Z (build_models.tractor, rover_controller forward = -basis.z). The
+gameplay camera sits at the rear-right and above (iso yaw 45, pitch -35), so it
+sees +Y, +X and +Z: the eyes sit on the hood top with their pupils turned up
+toward it, the smile and cheeks between the eyes and the cab.
+
+Kept from the production model: the pivot (ground at y = 0, centred on x), the
+uplink dish at the Rover/Antenna marker, and the part names the game uses
+(emit_headlights for RoverLights, emit_beacon, emit_roof_lights on the wide one).
+The detached rear hitch block and the hood-top instruments are gone.
 """
 import math
 
+import numpy as np
+
 import build_models as bm
-from voxlib import Model
+from cute_mesh_glb import MeshModel, Y_TO_X, rotation_to, sphere, superquadric, tube
 
-ORANGE, GOLD, INK = "#FF8748", "#FFC857", "#22263A"
-TYRE, HUB, HUB_LIT, CREAM = "#303447", "#E4EBF3", "#F7F8F4", "#FFF5DF"
-GLASS = "#408992"
+ORANGE, GOLD = "#FF8748", "#FFC857"
+TYRE, HUB, HUB_LIT = "#303447", "#E4EBF3", "#F7F8F4"
+WINDOW, POST, DISH = "#408992", "#4A5068", "#AEB9CC"
+SCLERA, PUPIL, SPARK = "#FFFDF7", "#15161F", "#FFFFFF"
+MOUTH, CHEEK = "#2A1E2A", "#FF9E9E"
 
-
-def _squircle(x: int, z: int, hx: float, z0: float, z1: float) -> bool:
-    zmid = (z0 + z1) * 0.5
-    zrad = max((z1 - z0) * 0.5, 0.5)
-    nx = (x + 0.5) / hx
-    nz = (z + 0.5 - zmid) / zrad
-    return nx * nx * nx * nx + nz * nz * nz * nz <= 1.0
-
-
-def _fill(m: Model, y: int, hx: float, z0: float, z1: float, color: str) -> None:
-    for x in range(math.floor(-hx - 1), math.ceil(hx + 1)):
-        for z in range(math.floor(z0 - 1), math.ceil(z1 + 1)):
-            if not _squircle(x, z, hx, z0, z1):
-                continue
-            # Dish, post and hitch stay where the production model put them.
-            if y >= 15 and z > 0 and (x, y, z) in m.voxels:
-                continue
-            m.put("body", x, y, z, color)
+# (center, radii, e1, e2) of the shells other parts sit on.
+BODY = ((0.0, 7.2, -1.2), (5.0, 3.4, 10.8), 0.5, 0.45)
+ROOF = ((0.0, 13.6, 5.0), (4.8, 0.75, 4.3), 0.5, 0.45)
+# Toward the iso camera, tipped up so the eyes look up at the player.
+LOOK = np.array([0.52, 0.68, 0.52]) / np.linalg.norm([0.52, 0.68, 0.52])
+DISH_CENTER = (2.5, 17.5, 4.5)  # Rover/Antenna marker in the scenes
+DISH_NORMAL = (-0.25, 1.0, -0.55)
 
 
-def _dome_eye(m: Model, cx: float, cy: float, cz: float) -> None:
-    """Raised lens: cream ring, ink pupil, one white catchlight. Diameter ~4.5."""
-    radius = 2.25
-    # Toward the iso camera (+X right, +Y up, +Z rear).
-    aim = (0.48, 0.74, 0.47)
-    norm = math.sqrt(sum(v * v for v in aim))
-    aim = tuple(v / norm for v in aim)
-    # Horizontal axis across the eye, then the eye's up axis.
-    ux, uy, uz = -aim[2], 0.0, aim[0]
-    ul = math.sqrt(ux * ux + uz * uz)
-    u = (ux / ul, uy / ul, uz / ul)
-    v = (
-        u[1] * aim[2] - u[2] * aim[1],
-        u[2] * aim[0] - u[0] * aim[2],
-        u[0] * aim[1] - u[1] * aim[0],
-    )
-    pupil: list[tuple[tuple[int, int, int], float]] = []
-    for x in range(math.floor(cx - radius), math.ceil(cx + radius) + 1):
-        for y in range(math.floor(cy - radius), math.ceil(cy + radius) + 1):
-            for z in range(math.floor(cz - radius), math.ceil(cz + radius) + 1):
-                offset = (x + 0.5 - cx, y + 0.5 - cy, z + 0.5 - cz)
-                dist = math.sqrt(sum(p * p for p in offset))
-                if dist > radius or dist < 1e-4:
-                    continue
-                facing = sum(offset[i] * aim[i] for i in range(3)) / dist
-                # Back of the dome stays orange so the bump reads as hood.
-                if facing < 0.18:
-                    m.put("body", x, y, z, ORANGE)
-                    continue
-                pu = sum(offset[i] * u[i] for i in range(3))
-                pv = sum(offset[i] * v[i] for i in range(3))
-                if math.hypot(pu, pv) <= 1.05:
-                    m.put("lenses", x, y, z, INK)
-                    pupil.append(((x, y, z), pv + 0.35 * pu))
-                else:
-                    m.put("lenses", x, y, z, CREAM)
-    if pupil:
-        spot = max(pupil, key=lambda item: item[1])[0]
-        m.put("lenses", spot[0], spot[1], spot[2], "#FFFFFF")
+def _top(shell, x: float, z: float) -> float:
+    """Height of an axis-aligned superquadric's upper surface over (x, z)."""
+    (cx, cy, cz), (rx, ry, rz), e1, e2 = shell
+    across = (abs((x - cx) / rx) ** (2 / e2) + abs((z - cz) / rz) ** (2 / e2)) ** (e2 / e1)
+    return cy + ry * max(0.0, 1.0 - across) ** (e1 / 2)
 
 
-def _wheel(m: Model, side: int, outer: int, cy: float, cz: float, radius: float, hub: float) -> None:
-    def lateral(i: int) -> int:
-        return i if side > 0 else -i - 1
-
-    inner, edge = lateral(5), lateral(outer - 1)
-    m.disc_x("wheels", min(inner, edge), max(inner, edge), cy, cz, radius, TYRE)
-    # Outer slice is the full disc the iso camera sees, not a small cap on a block.
-    m.disc_x("wheels", lateral(outer), lateral(outer), cy, cz, radius - 0.2, TYRE)
-    m.disc_x("wheels", lateral(outer), lateral(outer), cy, cz, hub, HUB)
-    m.disc_x("wheels", lateral(outer), lateral(outer), cy, cz, hub * 0.48, HUB_LIT)
-    m.disc_x("wheels", lateral(outer), lateral(outer), cy, cz, max(0.55, hub * 0.18), GOLD)
+def _shell(m: MeshModel, part: str, color: str, shell, lat: int = 28, lon: int = 48) -> None:
+    center, radii, e1, e2 = shell
+    m.add(part, color, superquadric(center, radii, e1, e2, None, lat, lon))
 
 
-def _track(m: Model, side: int) -> None:
-    def lateral(i: int) -> int:
-        return i if side > 0 else -i - 1
+def _eye(m: MeshModel, cx: float, cz: float, radius: float) -> None:
+    cy = _top(BODY, cx, cz) + 0.9
+    center = np.array([cx, cy, cz])
+    m.add("lenses", SCLERA, sphere(center, radius, 20, 32))
+    pupil_r = radius * 0.56
+    pupil = center + LOOK * (radius - pupil_r * 0.55)
+    m.add("lenses", PUPIL, superquadric(pupil, (pupil_r, pupil_r * 0.75, pupil_r), 1.0, 1.0,
+                                        rotation_to(LOOK), 14, 24))
+    # Catchlight up and to the left of the pupil, as the sun sees it.
+    side = np.cross(LOOK, [0.0, 1.0, 0.0])
+    side /= np.linalg.norm(side)
+    up = np.cross(side, LOOK)
+    spark_dir = LOOK + up * 0.45 - side * 0.35
+    spark_dir /= np.linalg.norm(spark_dir)
+    m.add("lenses", SPARK, sphere(pupil + spark_dir * pupil_r * 0.82, radius * 0.17, 8, 12))
 
-    def stadium(y: int, z: int, r: float) -> bool:
-        dy = y + 0.5 - 4.3
-        for cz in (-7.2, 7.2):
-            if dy * dy + (z + 0.5 - cz) ** 2 <= r * r:
-                return True
-        return -7.2 <= z + 0.5 <= 7.2 and abs(dy) <= r
 
-    for i in range(5, 11):
-        radius = 4.15 if i == 10 else 4.55
-        for y in range(0, 10):
-            for z in range(-11, 12):
-                if stadium(y, z, radius):
-                    m.put("wheels", lateral(i), y, z, TYRE)
+def _wheel(m: MeshModel, x: float, cy: float, cz: float, radius: float, half_width: float, hub: float) -> None:
+    out = math.copysign(1.0, x)
+    m.add("wheels", TYRE, superquadric((x, cy, cz), (radius, half_width, radius), 0.25, 1.0, Y_TO_X, 16, 40))
+    face = x + out * half_width
+    m.add("wheels", HUB, superquadric((face - out * 0.15, cy, cz), (hub, 0.4, hub), 0.6, 1.0, Y_TO_X, 10, 28))
+    m.add("wheels", HUB_LIT, superquadric((face + out * 0.2, cy, cz), (hub * 0.45, 0.25, hub * 0.45),
+                                          0.7, 1.0, Y_TO_X, 8, 20))
+    m.add("wheels", GOLD, sphere((face + out * 0.4, cy, cz), max(0.35, hub * 0.16), 8, 12))
+
+
+def _track(m: MeshModel, side: int) -> None:
+    x = 7.5 * side
+    m.add("wheels", TYRE, superquadric((x, 4.3, 0.0), (4.3, 2.5, 11.3), 0.2, 0.35, Y_TO_X, 16, 64))
+    face = x + 2.5 * side
     for cy, cz, hub in ((4.3, 7.2, 2.15), (4.3, -7.2, 1.75), (3.4, 0.0, 1.25)):
-        m.disc_x("wheels", lateral(10), lateral(10), cy, cz, hub, HUB)
-        m.disc_x("wheels", lateral(10), lateral(10), cy, cz, hub * 0.42, HUB_LIT)
+        m.add("wheels", HUB, superquadric((face - side * 0.15, cy, cz), (hub, 0.35, hub), 0.6, 1.0, Y_TO_X, 10, 24))
+        m.add("wheels", HUB_LIT, superquadric((face + side * 0.15, cy, cz), (hub * 0.42, 0.2, hub * 0.42),
+                                              0.7, 1.0, Y_TO_X, 8, 16))
 
 
-def tractor(wide: bool) -> Model:
-    # Keep the uplink dish, its post and the hitch. Front of the model is -Z.
-    m = bm.tractor(wide)
-    m.voxels = {p: v for p, v in m.voxels.items()
-                if (p[1] >= 15 and p[2] > 0) or p[2] == 12}
-    m.border_protect.add(("lenses", None))
-    m.glass_parts.add("glass")
+def tractor(wide: bool) -> MeshModel:
+    m = MeshModel("tractor_wide" if wide else "tractor")
 
-    # Loaf body. Corners are a squircle so the roof and bonnet aren't slabs.
-    # The cab sits back at +Z; the hood top (toward -Z) is what the camera looks down on.
-    for y, hx, z0, z1, color in (
-        (3, 3.3, -7, 6, GOLD),
-        (4, 4.3, -10, 8, GOLD),
-        (5, 4.8, -11, 9, GOLD),
-        (6, 5.0, -12, 10, ORANGE),
-        (7, 5.0, -12, 10, ORANGE),
-        (8, 4.9, -11, 9, ORANGE),
-        (9, 4.7, -10, 8, ORANGE),
-        (10, 4.4, -9, 7, ORANGE),
-        (11, 4.0, -8, 5, ORANGE),
-        (12, 3.5, -6, 4, ORANGE),
-        (13, 4.4, 1, 8, ORANGE),
-        (14, 3.8, 2, 7, ORANGE),
-    ):
-        _fill(m, y, hx, z0, z1, color)
-    for x in range(-4, 4):
-        if not _squircle(x, 0, 4.2, -1, 7):
-            continue
-        for y in range(10, 14):
-            for z in range(0, 7):
-                if _squircle(x, z, 4.0, 0, 6):
-                    m.put("glass", x, y, z, GLASS)
-    m.box("emit_beacon", -1, 0, 16, 16, -1, 0, bm.TEAL)
+    # Loaf body with a gold skirt peeking out low, a set-back cab and its roof cap.
+    _shell(m, "body", ORANGE, BODY, 32, 56)
+    _shell(m, "body", GOLD, ((0.0, 4.9, -1.2), (5.25, 1.3, 11.0), 0.6, 0.45))
+    _shell(m, "body", ORANGE, ((0.0, 11.0, 5.0), (4.5, 2.8, 3.9), 0.45, 0.5))
+    _shell(m, "windows", WINDOW, ((0.0, 11.8, 5.0), (4.65, 1.25, 4.05), 0.3, 0.5))
+    _shell(m, "body", ORANGE, ROOF)
 
     for side in (-1, 1):
         if wide:
             _track(m, side)
         else:
-            _wheel(m, side, 7, 5.15, 6.3, 5.15, 2.7)
-            _wheel(m, side, 6, 3.45, -8.2, 3.45, 1.85)
+            _wheel(m, 6.5 * side, 5.2, 6.3, 5.2, 1.5, 2.7)
+            _wheel(m, 6.0 * side, 3.5, -8.2, 3.5, 1.25, 1.85)
 
-    # Domes on the top-front of the hood, high enough to clear the set-back cab.
-    for cx in (-2.15, 2.15):
-        _dome_eye(m, cx, 12.15, -6.4)
-    # Smile on the hood top, closer to the camera than the eyes (+Z, lower on screen).
-    for x in range(-3, 3):
-        droop = 1 if abs(x) <= 1 else 0
-        for y, z in ((12, -4 + droop), (13, -4 + droop)):
-            pos = (x, y, z)
-            if pos not in m.voxels or m.voxels[pos][0] != "lenses":
-                m.put("body", x, y, z, INK)
-    # Short curve on the right flank (+X), the side the iso camera sees.
-    for z, y in ((-7, 11), (-6, 10), (-5, 10), (-4, 11)):
-        if (4, y, z) not in m.voxels or m.voxels[(4, y, z)][0] != "lenses":
-            m.put("body", 4, y, z, INK)
-    for x in (-3, 2):
-        m.put("emit_headlights", x, 6, -12, bm.AMBER)
+    # Face on the hood top. Eyes ~43 % of the body width each.
+    for cx in (-2.45, 2.45):
+        _eye(m, cx, -6.0, 2.15)
+    smile = []
+    for i in range(13):
+        x = -1.6 + 3.2 * i / 12
+        z = -2.9 + 0.6 * (1.0 - (x / 1.6) ** 2)
+        smile.append((x, _top(BODY, x, z) + 0.05, z))
+    m.add("face", MOUTH, tube(smile, 0.36))
+    for cx in (-3.5, 3.5):
+        cz = -3.0
+        m.add("face", CHEEK, superquadric((cx, _top(BODY, cx, cz) - 0.05, cz), (0.95, 0.28, 0.75), 1.0, 1.0))
+
+    # Lamps on the nose; RoverLights toggles this part by name.
+    for cx in (-3.0, 3.0):
+        m.add("emit_headlights", bm.AMBER, superquadric((cx, 7.6, -11.5), (0.95, 0.95, 0.55), 1.0, 1.0, None, 10, 16))
+
+    # Uplink dish on its post at the Antenna marker, beacon at the back-left of the roof.
+    roof_y = _top(ROOF, DISH_CENTER[0], DISH_CENTER[2])
+    post_top = np.array(DISH_CENTER) - np.array(DISH_NORMAL) / np.linalg.norm(DISH_NORMAL) * 0.4
+    m.add("body", POST, tube([(DISH_CENTER[0], roof_y - 0.3, DISH_CENTER[2]), tuple(post_top)], 0.35, 10))
+    normal = np.array(DISH_NORMAL) / np.linalg.norm(DISH_NORMAL)
+    m.add("body", DISH, superquadric(DISH_CENTER, (2.0, 0.3, 2.0), 1.0, 1.0, rotation_to(normal), 10, 28))
+    m.add("body", POST, sphere(np.array(DISH_CENTER) + normal * 0.85, 0.3, 8, 12))
+    m.add("emit_beacon", bm.TEAL, sphere((-2.6, _top(ROOF, -2.6, 6.6) + 0.2, 6.6), 0.75, 12, 16))
+    if wide:
+        for cx in (-3.6, 3.6):
+            m.add("emit_roof_lights", bm.AMBER, sphere((cx, _top(ROOF, cx, 8.0), 8.0), 0.55, 10, 14))
     return m

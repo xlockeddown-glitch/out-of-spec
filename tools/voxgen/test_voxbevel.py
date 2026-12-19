@@ -1,5 +1,6 @@
 """Geometry checks for the optional bevelled GLB writer."""
 import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -109,10 +110,33 @@ def main():
         original = bm.tractor(wide)
         cute = cute_tractor.tractor(wide)
         assert cute.offset == original.offset
-        points = np.array(list(cute.voxels))
-        assert points[:, 1].min() == 0
-        ratio = (np.ptp(points, axis=0) + 1) / (np.ptp(list(original.voxels), axis=0) + 1)
+        lo, hi = cute.bounds()
+        # Same pivot: wheels on the ground, centred on x like the voxel model.
+        assert abs(lo[1]) < 1e-6 and abs(lo[0] + hi[0]) < 1e-6, (lo, hi)
+        ratio = (hi - lo) / (np.ptp(list(original.voxels), axis=0) + 1)
         assert np.all((ratio >= 0.85) & (ratio <= 1.15)), ratio
+        # Parts the game finds by name.
+        for part in ("emit_headlights", "emit_beacon", "wheels", "body"):
+            assert part in cute.parts, part
+        assert ("emit_roof_lights" in cute.parts) == wide
+        for part, colors in cute.parts.items():
+            for color in colors:
+                p, n, i = cute.merged(part, color)
+                assert np.isfinite(p).all() and np.allclose(np.linalg.norm(n, axis=1), 1.0), part
+                t = p[i]
+                face = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                assert (np.sum(face * n[i].sum(axis=1), axis=1) > 0).all(), part
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "rover.glb"
+            cute.write_glb(path)
+            data = path.read_bytes()
+            assert data[:4] == b"glTF" and int.from_bytes(data[8:12], "little") == len(data)
+            size = int.from_bytes(data[12:16], "little")
+            gltf = json.loads(data[20:20 + size])
+            names = {node["name"] for node in gltf["nodes"]}
+            assert {"emit_headlights", "emit_beacon", "wheels"} <= names
+            lamps = [mat for mat in gltf["materials"] if mat["name"].startswith("emit_")]
+            assert lamps and all("emissiveFactor" in mat for mat in lamps)
     print("voxbevel tests passed")
 
 
