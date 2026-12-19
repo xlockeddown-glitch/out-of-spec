@@ -487,3 +487,18 @@ func test_no_script_hides_a_byte_order_mark() -> String:
 			if file.ends_with(".gd") and mark in FileAccess.get_file_as_string(dir + "/" + file):
 				return "%s has a byte order mark in its text: write String.chr(0xFEFF)" % file
 	return ""
+
+
+func test_a_stalled_host_is_no_answer_not_a_refusal_for_a_sale() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	guest.answer_timeout_ms = -1
+	var got: Array = _request(guest, &"sell_harvest_to_lin")
+	# The host is never polled again: its answer never comes, the guest's wait runs out.
+	guest.poll()
+	if got != [0]:
+		return _finish("A timed-out sale must still read as 0, got %s" % [got])
+	var text: String = guest.commands.nothing_sold_text("", "player_1")
+	if text != "No answer from the host; try again.":
+		return _finish("A timed-out sale must say so, got '%s'" % text)
+	return _finish("")

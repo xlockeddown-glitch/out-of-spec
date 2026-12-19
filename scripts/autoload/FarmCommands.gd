@@ -37,6 +37,7 @@ const BELOW_ONLY: Array[StringName] = [
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
+const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
 ## tunnels, lent out) has no farm to build on, so these are refused with AWAY_REFUSAL.
 const BUILD_AT_CELL: Array[StringName] = [&"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure"]
@@ -61,6 +62,12 @@ const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_rela
 
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
+## Per action: the host gave no usable reply to its last request (other
+## requests, like a place report, must not touch another action's entry).
+var _no_answer: Dictionary = {}
+## Per action: the newest request's number, so a stale reply writes nothing.
+var _newest: Dictionary = {}
+var _request_count: int = 0
 ## A guest's way to the host: called with (action, arguments), it returns the
 ## host's answer, maybe later.
 var remote: Callable
@@ -99,7 +106,13 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		return execute(_farm().local_player_id, action, arguments)
 	var local: String = local_refusal(action, arguments)
 	if local != "":
+		_no_answer[action] = false
 		return refusal(action, local)
+	# Only a request that reaches the host counts: a refused press is not the newest.
+	_request_count += 1
+	var number: int = _request_count
+	_newest[action] = number
+	_no_answer[action] = false
 	var presence: bool = action in SIDE_ACTIONS
 	var my_id: int = 0
 	if presence:
@@ -114,6 +127,8 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	elif _waiting_id == my_id:
 		_waiting = false
 	if typeof(answer) != _method(action)["return"]["type"]:
+		if _newest.get(action, 0) == number:
+			_no_answer[action] = true
 		return refusal(action, "The host gave no answer.")
 	return answer
 
@@ -137,6 +152,8 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 func nothing_sold_text(local_reason: String, player_id: String) -> String:
 	if local_reason != "":
 		return "No sale confirmed. " + local_reason
+	if _no_answer.get(&"sell_harvest_to_lin", false):
+		return NO_ANSWER_SALE_TEXT
 	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
 	return "No sale confirmed. Lin pays %d CR for a Dust Turnip (in spec)." % pays
 
