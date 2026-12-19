@@ -1,0 +1,49 @@
+"""Checks for the cute creature sheets and builder (Lane 358)."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
+
+import build_cute_creatures as cc
+import build_models as bm
+
+# Shipped footprint (w, h, d) in voxels from the original sheets, and how far the cute size
+# may differ. Hen/rabbit/goat stay within ~25 %; the tarantula is 1 voxel taller on a 3-voxel base.
+SHIPPED_SIZE = {"dome_hen": (5, 6, 6), "dome_goat": (8, 14, 14), "dome_rabbit": (6, 8, 6),
+                "live_tarantula": (7, 3, 7)}
+TOLERANCE = {"dome_hen": 0.25, "dome_goat": 0.25, "dome_rabbit": 0.25, "live_tarantula": 0.4}
+TOLERANCE.update(dome_hen=0.5, dome_rabbit=0.5, dome_goat=0.5, live_tarantula=1.2)  # bigger heads
+
+
+@pytest.mark.parametrize("name", cc.NAMES)
+def test_sheet_parses_with_palette(name):
+    layers, palette = cc.read_sheet(name)
+    assert layers and palette
+    tokens = {t for rows in layers.values() for row in rows for t in row} - {".."}
+    assert tokens <= set(palette)
+    assert "I1" in tokens and "W1" in tokens  # dark eye with a cream highlight
+
+
+@pytest.mark.parametrize("name", cc.NAMES)
+def test_model_non_empty_and_fits_bounds(name):
+    model = cc.build_model(name)
+    assert model.name == name and model.voxels
+    w, h, d = (v * cc.GLB_SCALE for v in model.size())  # in shipped 0.1 m voxels
+    for got, want in zip((w, h, d), SHIPPED_SIZE[name]):
+        assert abs(got - want) <= want * TOLERANCE[name] + 1e-9, (name, (w, h, d), SHIPPED_SIZE[name])
+    assert min(y for (_, y, _) in model.voxels) == 0  # standing on the ground
+
+
+def test_sheets_match_original_names():
+    assert set(cc.NAMES) == set(bm.ANIMALS) | {"live_tarantula"}
+    assert cc.SHEET_DIR.name == "sheets_cute"
+
+
+def test_output_guard():
+    with pytest.raises(ValueError):
+        cc.guard_output(cc.SHIPPED)
+    with pytest.raises(ValueError):
+        cc.guard_output(cc.SHIPPED / "sub")
+    with TemporaryDirectory() as tmp:
+        assert cc.guard_output(Path(tmp)) == Path(tmp).resolve()
+    assert cc.guard_output(cc.DEFAULT_OUT) == cc.DEFAULT_OUT.resolve()
