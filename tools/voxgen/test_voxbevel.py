@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+import build_models as bm
+import cute_tractor
 from voxbevel import bevel_geometry
 from voxlib import Model
 
@@ -103,6 +105,14 @@ def main():
         top = p[np.all(n == (0, 1, 0), axis=1)]
         assert len(top) == 4 and np.allclose(sorted(set(top[:, 0])), [0, 1]), neighbour_part
     assert open_inset_edges(cube()) == []
+    for wide in (False, True):
+        original = bm.tractor(wide)
+        cute = cute_tractor.tractor(wide)
+        assert cute.offset == original.offset
+        points = np.array(list(cute.voxels))
+        assert points[:, 1].min() == 0
+        ratio = (np.ptp(points, axis=0) + 1) / (np.ptp(list(original.voxels), axis=0) + 1)
+        assert np.all((ratio >= 0.85) & (ratio <= 1.15)), ratio
     print("voxbevel tests passed")
 
 
