@@ -3,6 +3,9 @@ import argparse
 from pathlib import Path
 
 import build_models as bm
+import cute_tractor
+
+ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
 
 
 def main() -> None:
@@ -16,15 +19,24 @@ def main() -> None:
     if out == shipped or shipped in out.parents:
         parser.error("output must be outside assets/voxels")
     names = {Path(line.strip()).stem for line in args.models.read_text().splitlines() if line.strip()}
+    if "tractor" in names:
+        names.add("tractor_wide")
     out.mkdir(parents=True, exist_ok=True)
     found = set()
     for build, voxel_m in bm.MODELS:
         model = build()
         if model.name not in names:
             continue
+        rover = model.name in ("tractor", "tractor_wide")
+        if rover:
+            model = cute_tractor.tractor(model.name == "tractor_wide")
         if model.name not in bm.BORDER_SKIP:
             model.border_lit(bm.SHADOW, bm.BORDER_MAX_PART_VOXELS)
         bevel = args.bevel * (0.5 if voxel_m <= 0.025 else 1.0)
+        if model.name.startswith(ROCK_PREFIXES):
+            bevel = 0.18
+        elif rover:
+            bevel = 0.22
         target = out / f"{model.name}.glb"
         if shipped in target.resolve().parents:
             parser.error(f"output points into shipped assets: {target}")

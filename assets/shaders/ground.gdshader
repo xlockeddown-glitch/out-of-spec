@@ -35,8 +35,15 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
-uniform vec4 cute_clay : source_color = vec4(0.788235, 0.564706, 0.439216, 1.0);
+uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
+// Farm plot only. source_color so the hex stays the sRGB swatch, not a lighter linear guess.
+uniform float farm_shade = 1.0;
+uniform vec4 soil_brown : source_color = vec4(0.658824, 0.392157, 0.247059, 1.0);
+uniform vec4 soil_rust : source_color = vec4(0.709804, 0.333333, 0.227451, 1.0);
+uniform vec4 soil_rose : source_color = vec4(0.788235, 0.541176, 0.470588, 1.0);
+uniform vec4 soil_tilled : source_color = vec4(0.478431, 0.250980, 0.188235, 1.0);
 
+uniform bool farm_tile = false;
 varying vec3 world_at;
 
 float hash(float n) {
@@ -49,6 +56,42 @@ float cell_hash(vec2 cell) {
 	h = (h ^ (h >> 16u)) * 0x7feb352du;
 	h = (h ^ (h >> 15u)) * 0x846ca68bu;
 	return float(h ^ (h >> 16u)) / 4294967296.0;
+}
+
+// Farm cells are 2 m. Patches span about 8 cells (inside 6-10). Per-cell hash
+// swings brightness and hue by about +/-12%. Terrain keeps clay_color.
+vec3 farm_albedo(vec2 at) {
+	vec2 tile = floor(at / 2.0);
+	float jitter = cell_hash(tile);
+	float hue = cell_hash(tile + vec2(17.0, 5.0));
+	float gain = mix(0.88, 1.12, jitter);
+	vec3 shove = mix(soil_rust.rgb, soil_rose.rgb, hue);
+	if (farm_shade < 0.99) {
+		return mix(soil_tilled.rgb, soil_brown.rgb, 0.2) * gain * farm_shade;
+	}
+	vec2 block = floor(tile / 8.0);
+	vec2 edge = smoothstep(0.78, 1.0, fract(tile / 8.0));
+	float a = mix(cell_hash(block), cell_hash(block + vec2(1.0, 0.0)), edge.x);
+	float b = mix(cell_hash(block + vec2(0.0, 1.0)), cell_hash(block + vec2(1.0, 1.0)), edge.x);
+	float t = mix(a, b, edge.y);
+	vec3 patch = soil_brown.rgb;
+	patch = mix(patch, soil_rust.rgb, step(0.34, t));
+	patch = mix(patch, soil_rose.rgb, step(0.67, t));
+	float turned = step(0.945, cell_hash(tile + vec2(41.0, 13.0)));
+	patch = mix(patch, soil_tilled.rgb, turned);
+	return mix(patch, shove, 0.12) * gain;
+}
+
+// Broad, continuous patches span several two-metre farm cells.
+vec3 clay_color(vec2 at) {
+	vec2 p = at / 7.0;
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	float a = mix(cell_hash(i), cell_hash(i + vec2(1, 0)), f.x);
+	float b = mix(cell_hash(i + vec2(0, 1)), cell_hash(i + vec2(1)), f.x);
+	float t = mix(a, b, f.y);
+	vec3 tint = mix(vec3(0.79, 0.81, 0.75), vec3(1.08, 0.94, 0.87), smoothstep(0.1, 0.55, t));
+	return cute_clay.rgb * mix(tint, vec3(1.12, 1.08, 1.26), smoothstep(0.55, 0.95, t));
 }
 
 float surface_detail(vec2 at) {
@@ -72,7 +115,7 @@ float surface_detail(vec2 at) {
 	float line = (1.0 - step(seam_width, abs(level))) * step(seam_break, pick);
 	vec4 marks = mix(fleck * specks, -crack, line * step(vec4(0.001), crack));
 	if (cute_amount > 0.0) {
-		marks = mix(fleck * specks * (1.0 - 0.7 * cute_amount), -crack * (1.0 - 0.5 * cute_amount), line * step(vec4(0.001), crack));
+		marks = mix(fleck * specks * (1.0 - 0.7 * cute_amount), -crack * (1.0 - 0.75 * cute_amount), line * step(vec4(0.001), crack));
 	}
 	return dot(weights, tone * level + near_view * marks);
 }
@@ -82,33 +125,37 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 ground = COLOR.rgb * base.rgb;
-	// The face's own slope, from the screen, though the vertex normals are smooth.
-	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-	face *= sign(dot(face, VIEW));
-	float wall = 1.0 - smoothstep(wall_to, wall_from, (INV_VIEW_MATRIX * vec4(face, 0.0)).y);
-	// Walls are lit as the flat faces they are, so their layers show.
-	NORMAL = normalize(mix(NORMAL, face, wall));
-	// Layers are level, a little wavy so they are not ruled lines.
-	float layer = world_at.y / band_m + 0.3 * sin(world_at.x * 1.7 + world_at.z * 2.3);
-	float id = floor(layer);
-	float pick = hash(id) * 4.0;
-	vec3 rock = band_1.rgb;
-	rock = mix(rock, band_2.rgb, step(1.0, pick));
-	rock = mix(rock, band_3.rgb, step(2.0, pick));
-	rock = mix(rock, band_4.rgb, step(3.0, pick));
-	// A dark seam where one layer meets the next.
-	rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
-	// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
-	if (!biome_map) {
-		ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
-		if (cute_amount > 0.0) {
-			float cute_soil = 1.0 - smoothstep(0.0, 0.08, ground.g - ground.r);
-			ground = mix(ground, cute_clay.rgb, cute_amount * 0.8 * COLOR.a * cute_soil);
-			ground = mix(ground, ground * vec3(0.92, 1.06, 0.82), cute_amount * (1.0 - cute_soil) * 0.6);
+	if (cute_amount > 0.0 && farm_tile) {
+		ALBEDO = farm_albedo(world_at.xz);
+	} else {
+		vec3 ground = COLOR.rgb * base.rgb;
+		// The face's own slope, from the screen, though the vertex normals are smooth.
+		vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		face *= sign(dot(face, VIEW));
+		float wall = 1.0 - smoothstep(wall_to, wall_from, (INV_VIEW_MATRIX * vec4(face, 0.0)).y);
+		// Walls are lit as the flat faces they are, so their layers show.
+		NORMAL = normalize(mix(NORMAL, face, wall));
+		// Layers are level, a little wavy so they are not ruled lines.
+		float layer = world_at.y / band_m + 0.3 * sin(world_at.x * 1.7 + world_at.z * 2.3);
+		float id = floor(layer);
+		float pick = hash(id) * 4.0;
+		vec3 rock = band_1.rgb;
+		rock = mix(rock, band_2.rgb, step(1.0, pick));
+		rock = mix(rock, band_3.rgb, step(2.0, pick));
+		rock = mix(rock, band_4.rgb, step(3.0, pick));
+		// A dark seam where one layer meets the next.
+		rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
+		// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
+		if (!biome_map) {
+			ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+			if (cute_amount > 0.0) {
+				float cute_soil = 1.0 - smoothstep(0.0, 0.08, ground.g - ground.r);
+				ground = mix(ground, clay_color(world_at.xz), cute_amount * 0.8 * COLOR.a * cute_soil);
+				ground = mix(ground, ground * vec3(0.92, 1.06, 0.82), cute_amount * (1.0 - cute_soil) * 0.6);
+			}
+			ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
 		}
-		ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
+		ALBEDO = mix(ground, rock, wall * strata_mix);
 	}
-	ALBEDO = mix(ground, rock, wall * strata_mix);
 	ROUGHNESS = 1.0;
 }

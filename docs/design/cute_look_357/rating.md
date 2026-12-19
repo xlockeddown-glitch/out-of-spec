@@ -28,3 +28,17 @@ Next changes: (1) restore lighting depth: less lavender ambient, keep contact sh
 
 Target 42/50 not reached. Astra: "Keep round 2's lighting. Stop tweaking shaders. The remaining problem is overwhelmingly geometry and silhouette."
 Next: (1) make the rover the mascot (oversized rounded tyres, taller shell, twin lenses, zoom farm 20%); (2) finish the astronaut (round limbs, big boots, antenna silhouette, stronger ground contact); (3) break terrain repetition (terracotta soil, half seam contrast, merged irregular rock formations, bevelled corners).
+
+# Round 3 "reshape" (router job 1219-093414-0397, gpt-6.3-astra, pinned)
+
+| Criterion | Before | Round 2 | Round 3 | Delta vs before |
+|---|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 4 | 6 | +3 |
+| Character appeal | 5 | 6 | 7 | +2 |
+| Colour and lighting | 6 | 7 | 7 | +1 |
+| Environmental identity | 6 | 6 | 6 | 0 |
+| Readability and humour | 8 | 8 | 8 | 0 |
+| **Total** | **28** | **31** | **34** | **+6** |
+
+Target 42/50 not reached (8 short). Astra: the operator is "genuinely cute now"; the farm is cleaner. Still missing: the rover (stepped bonnet reads as a staircase, eyes compete with roof instruments, smile nearly invisible, a detached grey cube; "still machinery" at gameplay zoom); farm colour patches form a symmetric cross ("ceramic flooring"); Olympus and tunnels are still brick geology.
+Next: (1) rebuild the rover with the operator's smooth geometry (rounded shell, cylindrical tyres, huge paired lenses, clear smile; zoom farm 20%); (2) merge terrain into irregular formations and asymmetric soil patches; (3) stronger soft contact shadows under boots and tyres, fix detached parts.
