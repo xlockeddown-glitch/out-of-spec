@@ -72,3 +72,16 @@ Round 4 was built by a Claude Opus 5.5 subagent (router repo_build cannot pin a 
 
 Target 42 not reached (3 short). Still missing: geology still rectangular (veins look painted on paving stones); farm empty with straight seams; surrounding voxel machinery looks older than the rover. Next: break rock silhouettes; art-direct farm perimeter (tufts, pebbles, worn edges); unify machinery with rover's moulded look. "Stop iterating on the rover."
 Round 5 built by a Claude Opus subagent. Unlisted: the losing Luna answer scored 42; ignored (pair loser).
+
+# Round 6 (router job 1219-130343-fc0d, gpt-6.3-astra, pinned; built by Astra via repo_build pin)
+
+| Criterion | Before | R3 | R4 | R5 | R6 |
+|---|---:|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 6 | 7 | 7 | 8 |
+| Character appeal | 5 | 7 | 9 | 9 | 9 |
+| Colour and lighting | 6 | 7 | 8 | 8 | 8 |
+| Environmental identity | 6 | 6 | 6 | 7 | 8 |
+| Readability and humour | 8 | 8 | 8 | 8 | 8 |
+| **Total** | **28** | **34** | **38** | **39** | **41** |
+
+One point short of 42. Still missing: farm still an empty terracotta chessboard (seams, no tracks or multi-cell patches); dome/tower/lift/tunnel machinery look like the old game (lane 359); Olympus and tunnels share similar rock and checkered floors. Next: remodel machinery; finish farm surface (intermittent seam breaks, tyre tracks, multi-cell clay patches); differentiate biomes (rust strata for Olympus, purple shadows/crystals for tunnels).
