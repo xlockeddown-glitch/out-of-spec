@@ -422,6 +422,8 @@ func pad_step(direction: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	_pad_pointer.handle_input(event)
 
 

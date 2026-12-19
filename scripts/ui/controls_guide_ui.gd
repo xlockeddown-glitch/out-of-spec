@@ -76,6 +76,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Character and tractor (name, looks, parts)", "action": &"open_picker" },
 		{ "verb": "Co-op", "action": &"open_coop" },
 		{ "verb": "Robots (at Bram's bay)", "action": &"open_robots" },
+		{ "verb": "Playtest note", "action": &"playtest_note", "pad": "Keyboard only" },
 		{ "verb": "This guide", "action": &"open_controls" },
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
@@ -159,7 +160,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var axis: float = Input.get_axis(&"ui_up", &"ui_down")
+	var axis: float = 0.0 if PlaytestNotes.is_typing() else Input.get_axis(&"ui_up", &"ui_down")
 	if is_zero_approx(axis):
 		_scroll_carry = 0.0
 		if _nav_scrolling:
@@ -227,6 +228,8 @@ func _snap_to_row() -> void:
 
 ## Taken before the button's focus moves: up and down only scroll.
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if visible and (event.is_action(&"ui_down") or event.is_action(&"ui_up")):
 		get_viewport().set_input_as_handled()
 

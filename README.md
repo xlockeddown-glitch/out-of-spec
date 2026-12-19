@@ -98,6 +98,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
+| F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |
 | Click (dome) | Bench calibration, terrarium info, collect silk spool |
 | F3 or INSTALL SILK SPOOL (phone) | Slot a spool into the relay (cuts uplink lag); a whole one may replace a damaged one |
@@ -131,6 +132,10 @@ docs/design/equipment_skills_robots.md  test equipment, OIRM, skills, robots
 tests/             headless tests (run_tests.gd finds test_*.gd)
 tools/             check_sp811.py, voxgen/ (voxel model generator)
 ```
+
+## Playtest notes (F11)
+
+Press F11 to type a local note while the game keeps running. Enter saves it with the time, location and a screenshot when available. Esc or F11 cancels. Use **Open folder** in the box to find the daily Markdown files in `user://playtest_notes/` (Windows `%APPDATA%\Godot\app_userdata\Out of Spec\playtest_notes`).
 
 ## Playtest unlock
 

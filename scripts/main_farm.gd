@@ -1492,6 +1492,8 @@ func other_rover_nodes() -> Array[RoverController]:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if event.is_action_pressed(&"rover_dig") and not RoverController.input_blocked and not (is_inside_tree() and get_tree().paused):
 		_dig_pressed_msec = Time.get_ticks_msec()
 
@@ -1649,6 +1651,8 @@ func _interact_animal(target: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	# Debug builds only: F8 paints the ground by biome (biomes.md section 6, step 4).
 	# Caught here, outside the world viewport, and handed to the ground.
 	var key := event as InputEventKey

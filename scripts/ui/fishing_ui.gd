@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker.
-	var pressed: bool = not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	var pressed: bool = not PlaytestNotes.is_typing() and not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
 	_skip_input = false
 	_step(delta, pressed)
 
