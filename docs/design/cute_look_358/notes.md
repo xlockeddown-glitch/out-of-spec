@@ -6,10 +6,11 @@ Regenerate: `python tools/voxgen/gen_cute_sheets.py && python tools/voxgen/build
 Close-up: `tools/cute_creature_closeup.gd` -> `before.png` / `after.png`.
 
 ## Rating (creatures only, Astra rubric /50, target 42)
-Astra 6.3 image review was not available (image routes retired; router rotation answered with other models).
-- Grok 4.7: BEFORE 19, AFTER 31.
-- Claude Fable 5.2: BEFORE 20, AFTER 35 (criterion 5 = 6, below the floor of 7).
+Round 2, **Astra 6.3 (router job 1219-105832-c291, pinned pair incumbent gpt-6.3-astra): BEFORE 25, AFTER 40.**
+Geometry 3->7, appeal 4->9, colour 6->8, identity 5->8, readability 7->8. Misses 42 by 2; no criterion below 7.
+Astra next pass is subtractive: fewer micro-blocks (goat wool, hen forehead), tapered rounded rabbit ears with pink inside, continuous horns, wider tarantula leg fan, softer contact shadows.
+Round 1 (stand-ins, not Astra): Grok 4.7 19->31, Fable 5.2 20->35.
 
 ## Still missing
-- Tarantula lost its separate banded legs (weakest); goat reads as sheep (needs beard, back-curved horns); rabbit feet detached.
-- No 3D models exist for Banded Regolith Runner, Bram, Masa or other crew; cobalt/redknee/brazilian/curlyhair tarantula rigs not redone.
+- Cobalt/redknee/brazilian/curlyhair tarantula rigs not redone; no models for Banded Regolith Runner or crew (left alone by request).
+- Astra's subtractive polish list above.

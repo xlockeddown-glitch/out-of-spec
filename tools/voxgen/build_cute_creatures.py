@@ -57,19 +57,42 @@ def build_model(name: str, sheet_dir: Path = SHEET_DIR) -> bm.Model:
 
 
 def scale_glb(path: Path, scale: float = GLB_SCALE) -> None:
-    """Puts a uniform scale on the root node of a written GLB (JSON chunk only)."""
+    """Bakes a uniform scale into the POSITION data of a written GLB.
+
+    Baked (not a node transform) because the game assigns Node3D.scale absolutely from
+    model_scale, which would discard a root-node scale.
+    """
     import json
     import struct
     data = path.read_bytes()
     jlen, jtype = struct.unpack_from("<II", data, 12)
     assert jtype == 0x4E4F534A
     gltf = json.loads(data[20:20 + jlen])
-    gltf["nodes"][0]["scale"] = [scale] * 3
-    blob = json.dumps(gltf, separators=(",", ":")).encode()
-    blob += b" " * (-len(blob) % 4)
-    rest = data[20 + jlen:]
-    header = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(blob) + len(rest))
-    path.write_bytes(header + struct.pack("<II", len(blob), 0x4E4F534A) + blob + rest)
+    binoff = 20 + jlen
+    blen, btype = struct.unpack_from("<II", data, binoff)
+    assert btype == 0x004E4942
+    blob = bytearray(data[binoff + 8:binoff + 8 + blen])
+    done = set()
+    for mesh in gltf["meshes"]:
+        for prim in mesh["primitives"]:
+            ai = prim["attributes"]["POSITION"]
+            if ai in done:
+                continue
+            done.add(ai)
+            acc = gltf["accessors"][ai]
+            bv = gltf["bufferViews"][acc["bufferView"]]
+            start = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            vals = list(struct.unpack_from("<%df" % (acc["count"] * 3), blob, start))
+            struct.pack_into("<%df" % len(vals), blob, start, *[v * scale for v in vals])
+            acc["min"] = [m * scale for m in acc["min"]]
+            acc["max"] = [m * scale for m in acc["max"]]
+    js = json.dumps(gltf, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    tail = data[binoff + 8 + blen:]
+    total = 12 + 8 + len(js) + 8 + len(blob) + len(tail)
+    out = struct.pack("<III", 0x46546C67, 2, total) + struct.pack("<II", len(js), 0x4E4F534A) + js
+    out += struct.pack("<II", len(blob), 0x004E4942) + bytes(blob) + tail
+    path.write_bytes(out)
 
 
 def guard_output(out: Path) -> Path:
