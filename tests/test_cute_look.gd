@@ -40,7 +40,7 @@ func test_default_off() -> String:
 ## Slice 360: the nature placers load through CuteLook, and a zone prop's cached mesh follows the toggle.
 func test_nature_placers_swap() -> String:
 	for script_path: String in ["env_dressing", "hill_dressing", "farm_grid", "zone_scatter", "big_scatter",
-			"belt_hub", "belt_claim", "ore_fissure", "tunnel_rock"]:
+			"belt_hub", "belt_claim", "ore_fissure", "tunnel_rock", "landmark_dressing"]:
 		var script := load("res://scripts/world/%s.gd" % script_path) as GDScript
 		if script == null or not script.source_code.contains("CuteLook.model_path("):
 			return "%s does not load through CuteLook.model_path" % script_path
