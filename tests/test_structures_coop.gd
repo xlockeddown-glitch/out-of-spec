@@ -132,7 +132,7 @@ func test_an_away_guest_cannot_place_or_move_structures() -> String:
 		problems.append("An away guest must not place or move.")
 	var before: int = gs.structures.size()
 	var answer: String = str(commands.execute(guest, &"place_structure", [at + Vector3i(6, 0, 0), "fence", 0]))
-	if answer != CommandsScript.FAR_REFUSAL or gs.structures.size() != before:
+	if answer != CommandsScript.AWAY_REFUSAL or gs.structures.size() != before:
 		problems.append("An away guest's place must be refused, got '%s'." % answer)
 	if not commands.is_within_reach(&"till", [at], guest):
 		problems.append("Only building is refused for an away guest; other cell actions are judged as before.")
