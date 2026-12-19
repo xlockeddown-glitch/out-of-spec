@@ -4,6 +4,7 @@ extends RefCounted
 
 static var _command_line: bool = OS.get_cmdline_user_args().has("cute_look=1") or OS.get_cmdline_user_args().has("cute_look")
 static var _boxes: Dictionary = {}
+static var _blob: GradientTexture2D = null
 
 
 static func enabled() -> bool:
@@ -88,6 +89,57 @@ static func _add_polygon(points: Array[Vector3], face_normals: Array[Vector3],
 	normals.append_array(PackedVector3Array(face_normals))
 	for i: int in range(1, points.size() - 1):
 		indices.append_array([start, start + i + 1, start + i] if reverse else [start, start + i, start + i + 1])
+
+
+## Soft round contact shadow on the ground under `parent`: an unshaded quad with a
+## radial falloff, `half_size` metres across in x and z, darkest (`alpha`) at the
+## centre. It sits in a plain Node3D holder so ModelSlot's greybox hiding (which
+## hides direct GeometryInstance3D children) never touches it. Returns the holder;
+## a second call on the same parent returns the existing one.
+static func add_blob_shadow(parent: Node3D, half_size: Vector2, alpha: float = 0.45, lift: float = 0.02) -> Node3D:
+	var existing := parent.get_node_or_null(^"CuteBlobShadow") as Node3D
+	if existing != null:
+		return existing
+	var quad := PlaneMesh.new()
+	quad.size = half_size * 2.0
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.0, 0.0, 0.0, alpha)
+	material.albedo_texture = _blob_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	var shadow := MeshInstance3D.new()
+	shadow.name = "Blob"
+	shadow.mesh = quad
+	shadow.material_override = material
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var holder := Node3D.new()
+	holder.name = "CuteBlobShadow"
+	holder.position.y = lift
+	holder.add_child(shadow)
+	parent.add_child(holder)
+	return holder
+
+
+## White with a radial alpha falloff: solid core, soft edge reaching zero at the rim.
+static func _blob_texture() -> GradientTexture2D:
+	if _blob != null:
+		return _blob
+	var gradient := Gradient.new()
+	gradient.set_offset(0, 0.0)
+	gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	gradient.set_offset(1, 1.0)
+	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	gradient.add_point(0.45, Color(1.0, 1.0, 1.0, 0.95))
+	gradient.add_point(0.75, Color(1.0, 1.0, 1.0, 0.45))
+	_blob = GradientTexture2D.new()
+	_blob.gradient = gradient
+	_blob.fill = GradientTexture2D.FILL_RADIAL
+	_blob.fill_from = Vector2(0.5, 0.5)
+	_blob.fill_to = Vector2(1.0, 0.5)
+	_blob.width = 128
+	_blob.height = 128
+	return _blob
 
 
 ## Install once per camera, after its projection has been chosen.
