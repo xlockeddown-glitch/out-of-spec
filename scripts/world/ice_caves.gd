@@ -204,7 +204,7 @@ func _process(_delta: float) -> void:
 
 ## The soil probe has its own action (survey), so it never takes E from the lift or a find.
 func _menu_actions() -> Array[StringName]:
-	var actions: Array[StringName] = ActionsMenuUI.PANEL_ACTIONS.duplicate()
+	var actions: Array[StringName] = super._menu_actions()
 	actions.append(&"survey")
 	return actions
 

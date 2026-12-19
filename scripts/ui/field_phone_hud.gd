@@ -26,8 +26,6 @@ const BASE_WIDTH_FRACTION: float = 0.32
 ## and the panels beside the phone end here.
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
-## The bracket on a phone button that only a mouse click presses.
-const CLICK_WORD: String = "click" # [PLACEHOLDER]
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
 ## guide's TERMS group (a pad cannot hover). Each is one short line.
 const DRIFT_TERM: String = "Steering drift: how far the steering reads from true. %s zeroes it."
@@ -135,6 +133,13 @@ var _trade_owned: bool = false
 var _trade_told: bool = false
 var _wheels_text: String = ""
 var _wheels_due: bool = false
+## What the Loom button and the jobs were last told, for the same redraw.
+var _loom_problem: String = ""
+var _jobs_told: bool = false
+var _jobs_active: PackedStringArray = []
+var _jobs_offers: Array[Dictionary] = []
+var _jobs_note: String = ""
+var _jobs_slot_note: String = ""
 
 
 func _process(delta: float) -> void:
@@ -149,6 +154,11 @@ func _refresh_keys() -> void:
 	_keys_pad = Controls.shown_pad()
 	_zero_button.text = "ZERO STEERING  [%s]" % Controls.short_prompt(&"rover_zero_steering")
 	_dome_button.text = "ENTER DOME  [%s]" % Controls.short_prompt(&"swap_scene")
+	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool")
+	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % Controls.short_prompt(&"wrap_encoder")
+	set_loom(_loom_problem)
+	if _jobs_told:
+		show_jobs(_jobs_active, _jobs_offers, _jobs_note, _jobs_slot_note)
 	# The drift tooltip names the zero key, so it follows the device with the buttons.
 	_drift_value.tooltip_text = drift_term_text()
 	if _trade_told:
@@ -174,10 +184,8 @@ func _ready() -> void:
 	_relay_status_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_relay_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_relay_status_label.custom_minimum_size.x = scaled(60.0)
-	# These three phone actions have no input action, world verb or actions-menu row.
-	# The buttons skip keyboard and pad focus, so the bracket says click.
-	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % CLICK_WORD
-	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % CLICK_WORD
+	# The spool, wrap and Loom buttons skip focus like the rest: each has its own key and an
+	# actions-menu row (slice 355), named in its brackets by _refresh_keys.
 	# The spool label is the long one on the shared row, so it takes more of the width than ENTER DOME.
 	_slot_spool_button.size_flags_stretch_ratio = 1.35
 	for button: Button in [_slot_spool_button, _wrap_encoder_button]:
@@ -301,10 +309,11 @@ func _refresh_loom() -> void:
 
 
 func set_loom(problem: String) -> void:
+	_loom_problem = problem
 	if _loom_button == null:
 		return
 	_loom_button.disabled = problem != ""
-	_loom_button.text = "LOOM  [%s]" % CLICK_WORD if problem == "" else "LOOM (%s)" % problem
+	_loom_button.text = "LOOM  [%s]" % Controls.short_prompt(&"open_loom") if problem == "" else "LOOM (%s)" % problem
 
 
 func _on_credibility_changed(_points: int) -> void:
@@ -694,9 +703,22 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		_standards_box.add_child(button)
 
 
+## The key's tag on an offer's ACCEPT button: "  [,]" on the keyboard, nothing on a pad
+## (the actions menu lists the offers), as for Bram's standards.
+func _job_tag(index: int) -> String:
+	if Controls.shown_pad() or index >= ActionsMenuUI.JOB_ACTIONS.size():
+		return ""
+	return "  [%s]" % Controls.key_label(ActionsMenuUI.JOB_ACTIONS[index])
+
+
 ## Accepted jobs as lines, today's offers as ACCEPT buttons. Each offer is
 ## { "text", "disabled" }; `note` shows when there are no offers.
 func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: String, slot_note: String = "") -> void:
+	_jobs_told = true
+	_jobs_active = active
+	_jobs_offers = offers
+	_jobs_note = note
+	_jobs_slot_note = slot_note
 	for child: Node in _jobs_box.get_children():
 		_jobs_box.remove_child(child)
 		child.queue_free()
@@ -716,7 +738,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 			order.append(i)
 	for i: int in order:
 		var button := Button.new()
-		button.text = PlayerText.glue("ACCEPT " + str(offers[i]["text"]))
+		button.text = PlayerText.glue("ACCEPT " + str(offers[i]["text"])) + _job_tag(i)
 		button.disabled = bool(offers[i]["disabled"])
 		button.tooltip_text = str(offers[i].get("tooltip", ""))
 		button.focus_mode = Control.FOCUS_NONE

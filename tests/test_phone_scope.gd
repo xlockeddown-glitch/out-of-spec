@@ -224,7 +224,7 @@ func test_every_row_the_phone_showed_is_still_there() -> String:
 		problem = "The drift reading must sit on its card: %s" % hud._drift_value.text
 	# The keys the phone had are still its buttons.
 	if problem == "" and (not hud._zero_button.text.begins_with("ZERO STEERING") or not hud._dome_button.text.begins_with("ENTER DOME") \
-			or hud._slot_spool_button.text != "INSTALL SILK SPOOL  [click]" or hud._slot_spool_button.disabled):
+			or hud._slot_spool_button.text != "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool") or hud._slot_spool_button.disabled):
 		problem = "The phone's keys changed: %s | %s | %s" % [hud._zero_button.text, hud._dome_button.text, hud._slot_spool_button.text]
 	_free(hud)
 	return problem
@@ -263,7 +263,7 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 		problem = "The wheel key changed: %s" % hud._wheels_button.text
 	elif not hud._molt_label.visible or hud._molt_label.text != "MOLT: DUE":
 		problem = "The molt row must show its text."
-	elif (hud._jobs_box.get_child(0) as Label).text != "Dome seal check" or accept.text != "ACCEPT Recal" \
+	elif (hud._jobs_box.get_child(0) as Label).text != "Dome seal check" or accept.text != "ACCEPT Recal" + ("" if Controls.shown_pad() else "  [%s]" % Controls.key_label(&"accept_job_1")) \
 			or accept.theme_type_variation != ScopeTheme.PHONE_KEY:
 		problem = "The job list changed."
 	else:

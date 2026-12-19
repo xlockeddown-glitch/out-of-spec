@@ -257,6 +257,38 @@ phone_scroll_down={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":4194324), Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":1.0)]
 }
+install_spool={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":4194334)]
+}
+wrap_encoder={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":4194335)]
+}
+open_loom={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":4194336)]
+}
+accept_job_1={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":44)]
+}
+accept_job_2={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":46)]
+}
+accept_job_3={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":47)]
+}
+accept_job_4={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":59)]
+}
+accept_job_5={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":39)]
+}
 
 [layer_names]
 

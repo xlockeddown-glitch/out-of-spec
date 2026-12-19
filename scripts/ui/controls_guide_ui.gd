@@ -91,6 +91,11 @@ const GROUPS: Array[Dictionary] = [
 	{ "title": "PHONE", "lines": [
 		{ "verb": "Scroll the dispatch log up", "action": &"phone_scroll_up" },
 		{ "verb": "Scroll the dispatch log down", "action": &"phone_scroll_down" },
+		{ "verb": "Install a silk spool in the relay", "action": &"install_spool" },
+		{ "verb": "Wrap the steering encoder (on the farm)", "action": &"wrap_encoder" },
+		{ "verb": "Open the Loom", "action": &"open_loom" },
+		{ "verb": "Accept job offer 1, 2 or 3 on the board", "actions": [&"accept_job_1", &"accept_job_2", &"accept_job_3"] },
+		{ "verb": "Accept job offer 4 or 5 on the board", "actions": [&"accept_job_4", &"accept_job_5"] },
 	] },
 ]
 ## The phone's terms, after the key groups: one whole row each, so a pad reads them too.

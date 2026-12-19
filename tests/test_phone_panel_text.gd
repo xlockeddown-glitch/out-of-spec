@@ -283,7 +283,7 @@ func test_set_point_hint_names_both_keys_for_keyboard_and_pad() -> String:
 	return problem
 
 
-## Item 5: the spool button says [click] and the phone does not widen.
+## Item 5: the spool button names its key (slice 355; it said [click]) and the phone does not widen.
 func test_spool_button_says_click_and_phone_does_not_widen() -> String:
 	var problem: String = ""
 	for screen: Vector2i in SIZES:
@@ -297,9 +297,9 @@ func test_spool_button_says_click_and_phone_does_not_widen() -> String:
 		var padding: float = spool.get_theme_stylebox(&"normal").get_minimum_size().x
 		var bezel: Control = hud.get_node("Bezel")
 		var intended: float = _bezel_width(LOGICAL.x)
-		if spool.text != "INSTALL SILK SPOOL  [%s]" % FieldPhoneHUD.CLICK_WORD:
+		if spool.text != "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool"):
 			problem = "Spool button text is '%s'" % spool.text
-		elif not wrap.text.ends_with("[%s]" % FieldPhoneHUD.CLICK_WORD):
+		elif not wrap.text.ends_with("[%s]" % Controls.short_prompt(&"wrap_encoder")):
 			problem = "The wrap encoder button text is '%s'" % wrap.text
 		elif spool.get_parent() != dome.get_parent() or text_width + padding > spool.size.x + 0.5:
 			problem = "The spool label must fit on one line beside ENTER DOME"

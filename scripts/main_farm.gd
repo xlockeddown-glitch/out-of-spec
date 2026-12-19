@@ -108,6 +108,8 @@ var _bram_pad: bool = false
 ## Wring the Blocks, made the first time J opens it.
 var _wring_game: WringTheBlocks
 var _spool_game: ThreadTheSpool
+## The phone's Loom panel: its button and its key (open_loom) both open it.
+var _loom_ui: LoomUI
 var _torque_game: TorqueToSpec
 ## The co-op helper decided when the real farm round started, or "".
 var _round_helper: String = ""
@@ -401,12 +403,8 @@ func _ready() -> void:
 	loom_ui.robots_ui = loom_robots
 	loom_ui.bench_ui = loom_bench
 	_hud.get_parent().add_child(loom_ui)
-	_hud.loom_pressed.connect(func() -> void:
-		var problem: String = GameState.phone_loom_problem()
-		if problem != "":
-			_hud.push_log("Loom " + problem)
-		elif not QuestsUI.other_panel_open(get_tree()):
-			loom_ui.open())
+	_loom_ui = loom_ui
+	_hud.loom_pressed.connect(_on_loom_pressed)
 	var robot_stand := RobotStand.new()
 	robot_stand.name = "RobotStand"
 	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)
@@ -842,6 +840,23 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		else "Next due day %d (%d d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
 	_hud.push_log("As-found %s°  As-left %s°  %s" % [
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
+
+
+## The phone's LOOM button, and its key.
+func _on_loom_pressed() -> void:
+	var problem: String = GameState.phone_loom_problem()
+	if problem != "":
+		_hud.push_log("Loom " + problem)
+	elif not QuestsUI.other_panel_open(get_tree()):
+		_loom_ui.open()
+
+
+## Which job offer a press accepts: 0 for accept_job_1, and so on; -1 for no such press.
+func _job_index(event: InputEvent) -> int:
+	for i: int in ActionsMenuUI.JOB_ACTIONS.size():
+		if event.is_action_pressed(ActionsMenuUI.JOB_ACTIONS[i]):
+			return i
+	return -1
 
 
 func _on_wrap_encoder_pressed() -> void:
@@ -1670,6 +1685,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"install_spool"):
+		# The phone's own buttons (slice 355): each key calls what its button calls, so the
+		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
+		get_viewport().set_input_as_handled()
+		_on_slot_spool_pressed()
+	elif event.is_action_pressed(&"wrap_encoder"):
+		get_viewport().set_input_as_handled()
+		_on_wrap_encoder_pressed()
+	elif event.is_action_pressed(&"open_loom"):
+		get_viewport().set_input_as_handled()
+		_on_loom_pressed()
+	elif _job_index(event) >= 0 and _job_index(event) < GameState.job_board.size():
+		# Only an offer that is on the board has a button, so only it has a key.
+		get_viewport().set_input_as_handled()
+		_try_accept_job(_job_index(event))
 	elif event.is_action_pressed(&"build_mode") or (_build_on and _build_pressed(event)):
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
