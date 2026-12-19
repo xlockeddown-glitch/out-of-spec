@@ -301,3 +301,31 @@ def test_slab_rounding_and_symmetry():
     assert (0, 0, 0) not in model.voxels and (13, 0, 13) not in model.voxels
     assert (0, 0, 13) not in model.voxels and (13, 0, 0) not in model.voxels
 
+
+
+@pytest.mark.parametrize("name", [*cs.SCULPTS, *cs.CANOPIES])
+def test_smooth_export_parts_and_geometry(name):
+    import numpy as np
+
+    model, _ = cs.build_structure(name)
+    data = (ROOT / "assets/voxels_cute" / (name + ".glb")).read_bytes()
+    length, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20 + length])
+    parts = {mesh["name"]: mesh["primitives"] for mesh in doc["meshes"]}
+    assert set(cs.part_cells(model)) <= parts.keys()
+    for part, primitives in parts.items():
+        for prim in primitives:
+            mat = doc["materials"][prim["material"]]
+            if part.startswith("emit_"):
+                assert any(mat["emissiveFactor"])
+            if part in model.glass_parts or part == "glass":
+                assert mat["alphaMode"] == "BLEND" and mat["doubleSided"]
+                assert 0 < mat["pbrMetallicRoughness"]["baseColorFactor"][3] < 1
+            for attr in ("POSITION", "NORMAL"):
+                acc = doc["accessors"][prim["attributes"][attr]]
+                view = doc["bufferViews"][acc["bufferView"]]
+                values = np.frombuffer(data, "<f4", 3 * acc["count"],
+                                       28 + length + view["byteOffset"]).reshape(-1, 3)
+                assert np.isfinite(values).all()
+                if attr == "NORMAL":
+                    assert np.allclose(np.linalg.norm(values, axis=1), 1, atol=1e-5)

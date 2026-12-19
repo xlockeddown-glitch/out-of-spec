@@ -9,6 +9,10 @@ from itertools import groupby
 from collections import deque
 from functools import lru_cache
 
+import numpy as np
+from cute_mesh_glb import MeshModel, superquadric, tube
+from voxbevel import bevel_geometry
+
 import build_models as bm
 from voxlib import Model, hex_rgb
 
@@ -18,7 +22,7 @@ STRUCTURES = (
     "cal_pad_sign", "water_cistern", "solar_array_skid", "twin_column_air_dryer",
     "portable_core_drill", "px1_rotary_table", "seismic_thumper", "rover_docking_pad",
     "ore_sorting_skip", "plateau_weather_mast", "irrigation_junction", "harvest_crate",
-    "shipping_pallet", "terrarium",
+    "shipping_pallet", "terrarium", "env_wind_sock_mast",
 )
 
 CREAM, SAGE, CLAY, ORANGE = "#FFE4AC", "#A8BE78", "#CD8065", "#FF8748"
@@ -141,6 +145,9 @@ def _index() -> dict[str, tuple]:
         name = build().name
         if name in wanted and name not in found:
             found[name] = (build, voxel_m)
+    # The scatter sheet is outside the main build_models registry.
+    colors = dict(M1=SAGE, M2=CREAM, M3=CLAY, B1=YELLOW, T1=TEAL, T2=CREAM, T3=SAGE, S=INK)
+    found["env_wind_sock_mast"] = (lambda: bm.prop_sheet("env_wind_sock_mast", colors), 3 / 16)
     return found
 
 
@@ -730,3 +737,344 @@ def build_hero(base: Model) -> Model:
         if protected_part(base, voxel[0]):
             out.voxels[pos] = voxel
     return out
+
+
+class Shell(MeshModel):
+    """Smooth render layer in the source grid. Keep interactive parts independently addressable."""
+
+    def __init__(self, model):
+        super().__init__(model.name, model.offset)
+        self.glass_parts = set(model.glass_parts)
+        self.part = "prop"
+        self.lights = {p: c for p, c in model.voxels.values() if p.startswith("emit_")}
+
+    def body(self, color, center, radii, profile=.32, section=.4, part=None):
+        self.add(part or self.part, color, superquadric(center, radii, profile, section,
+                                                       lat=16, lon=32))
+
+    def drum(self, color, x, z, bottom, top, radius, profile=.32):
+        self.body(color, (x, (bottom + top) / 2, z), (radius, (top - bottom) / 2, radius),
+                  profile, 1)
+
+    def light(self, part, center, radii, profile=.55, section=.55):
+        self.body(self.lights[part], center, radii, profile, section, part)
+
+    def pipe(self, color, radius, points):
+        self.add(self.part, color, tube(points, radius))
+
+    def ring(self, color, x, y, z, radius, width):
+        self.pipe(color, width, [(x + radius*np.cos(t), y, z + radius*np.sin(t))
+                                 for t in np.linspace(0, 2*np.pi, 49)])
+
+    def retain(self, model, bevel, keep):
+        fragment = copy_model(model)
+        fragment.offset = (0, 0, 0)
+        fragment.voxels = {p: v for p, v in model.voxels.items() if keep(*p, v[0])}
+        for part, colors in bevel_geometry(fragment, bevel).items():
+            for color, shape in colors.items():
+                self.add(part, color, shape)
+
+
+def _crate(s):
+    s.body(CLAY, (5, 2, 4), (4.25, 2, 3.8))
+    for y in (1, 2.45):
+        s.body(ORANGE, (5, y, 4), (4.45, .64, 4))
+    s.body(CREAM, (5, 3.55, 4), (4.55, .42, 4))
+    s.body(ORANGE, (5, 3.74, 4), (4.45, 2.26, 3.94), .8, .46)
+    for side in (-1, 1):
+        x = 5 + side*4.65
+        s.pipe(YELLOW, .35, [(x - side*.5, 3, 2), (x, 2.7, 2), (x, 1.7, 2.6),
+                              (x, 1.7, 5.4), (x, 2.7, 6), (x - side*.5, 3, 6)])
+        s.body(INK, (5, 3.56, 4 + side*3.77), (.88, .83, .23))
+        s.body(YELLOW, (5, 3.66, 4 + side*3.9), (.56, .54, .1))
+
+
+def _pallet(s):
+    for x in (1.7, 7, 12.3):
+        for z in (1.6, 6, 10.4):
+            s.drum(CLAY, x, z, 0, 1.55, 1.38)
+        s.body(SAGE, (x, 1.6, 6), (1.45, .48, 6))
+    for i in range(5):
+        z = 1.08 + 2.46*i
+        s.body(CREAM, (7, 2.49, z), (7, .51, 1.08), .32, .3)
+        for x in (1.7, 12.3):
+            s.drum(CLAY, x, z, 2.92, 3, .24)
+
+
+def _sign(s):
+    s.body(SAGE, (4, .6, 2.5), (2.4, .6, 1.5))
+    s.drum(ORANGE, 4, 2.5, .8, 5, .86)
+    s.body(CREAM, (4, 6, 2.5), (3, 2.15, 1.12), .54, .48)
+    s.body(INK, (4, 6, 1.6), (2.6, 1.72, .51), .56)
+    s.light("emit_display", (4, 6, 1.34), (2.19, 1.28, .34))
+    s.light("emit_beacon", (2, 8.13, 2.5), (.62, .87, .62), .85, 1)
+
+
+def _junction(s):
+    s.drum(SAGE, 6, 6, 0, 4, 3)
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        s.pipe(CREAM, 1.22, [(6 + dx*r, y, 6 + dz*r)
+                             for r, y in ((1, 3.5), (3, 3.5), (4, 3.2), (4.46, 2.4), (4.6, 1.3))])
+        s.drum(TEAL, 6 + 4.6*dx, 6 + 4.6*dz, 0, 1.67, 1.4)
+    s.drum(INK, 6, 6, 3, 7.25, .9)
+    s.ring(ORANGE, 6, 7.34, 6, 3.86, .66)
+    for dx, dz in ((3.8, 0), (0, 3.8)):
+        s.pipe(ORANGE, .43, [(6-dx, 7.34, 6-dz), (6+dx, 7.34, 6+dz)])
+    s.drum(YELLOW, 6, 6, 6.8, 8, 1.15)
+
+
+def _dock(s):
+    s.body(SAGE, (11, .68, 13), (11, .68, 13))
+    s.body(INK, (11, 1.3, 13), (10.2, .4, 12.2))
+    for x in (2.7, 19.3):
+        s.body(CREAM, (x, 2, 13), (1.22, .86, 10))
+        for z in (5, 21):
+            s.body(ORANGE, (x, 2.51, z), (1.28, .49, 1.4))
+    s.ring(TEAL, 11, 1.75, 13, 5.6, .45)
+    s.pipe(YELLOW, .78, [(12.4, 1.95, 9.5), (9, 1.95, 13), (13, 1.95, 13), (9.6, 1.95, 16.5)])
+
+
+def _rotary(s):
+    s.drum(SAGE, 3, 3, 0, 1.35, 3)
+    s.light("emit_display", (3, .63, .25), (1, .42, .25))
+    s.drum(INK, 3, 3, 1.28, 2.3, 2.7)
+    s.ring(YELLOW, 3, 2.27, 3, 2.38, .24)
+    for angle in np.arange(3)*2*np.pi/3:
+        dx, dz = np.cos(angle), np.sin(angle)
+        s.pipe(CREAM, .43, [(3+r*dx, 2.57, 3+r*dz) for r in (.95, 2.05)])
+
+
+def _thumper(s):
+    s.drum(SAGE, 4, 4, 0, 1.69, 4)
+    s.drum(INK, 4, 4, 1.5, 6, 1.72)
+    for y in (2, 3.2, 4.4):
+        s.ring(YELLOW, 4, y, 4, 1.89, .48)
+    s.drum(ORANGE, 4, 4, 5, 9.2, 3.4)
+    s.drum(CREAM, 4, 4, 8, 10, 3.35, .76)
+    for x in (.65, 7.35):
+        s.drum(CREAM, x, 4, .9, 8, .64)
+
+
+def _drill(s):
+    s.ring(SAGE, 6, 1, 6, 5, 1)
+    for x in (1.3, 10.7):
+        s.drum(CREAM, x, 6, 1, 13, .82)
+        s.drum(INK, x, 6, 1, 3, 1.27)
+    s.body(YELLOW, (6, 11, 6), (5.9, 1, 1.6))
+    s.drum(ORANGE, 6, 6, 8, 16, 3.45, .63)
+    s.drum(INK, 6, 6, 7, 9, 2.55)
+    s.drum(CELL, 6, 6, .3, 8, 1.07)
+    s.pipe(CREAM, .48, [(6+1.25*np.cos(t), .65+t/3, 6+1.25*np.sin(t))
+                         for t in np.linspace(0, 6*np.pi, 96)])
+
+
+def _skip(s):
+    s.body(INK, (7, .8, 6), (5.6, .8, 4.8))
+    s.body(SAGE, (7, 3.8, 6), (6.67, 3.3, 5.7))
+    s.body(CREAM, (7, 6.66, 6), (7, .83, 6))
+    s.body(CLAY, (7, 7, 6), (6.38, .65, 5.3))
+    for x, z, r, color in ((4, 5, 2.3, TEAL), (9, 4, 1.85, YELLOW), (7, 7, 3, CELL),
+                           (10.6, 7, 1.62, TEAL), (3.8, 8.3, 1.46, ORANGE)):
+        s.body(color, (x, 7, z), (r, r, r), .75, .74)
+    for x in (1, 13):
+        s.drum(ORANGE, x, 6, 3, 7, 1)
+
+
+def _tower(s, x, z, radius, height):
+    s.drum(SAGE, x, z, 0, height*.14, radius, .51)
+    s.drum(ORANGE, x, z, height*.085, height*.18, radius*.78)
+    # Taper the shaft and transform its normals by the inverse transpose.
+    p, n, faces = superquadric((0, height*.52, 0), (radius*.52, height*.39, radius*.52), .26)
+    scale = 1.1 - .72*p[:, 1]/height
+    n[:, 1] += .72*(p[:, (0, 2)]*n[:, (0, 2)]).sum(1)/height/scale
+    n[:, (0, 2)] /= scale[:, None]
+    p[:, (0, 2)] *= scale[:, None]
+    s.add(s.part, CREAM, (p + (x, 0, z), n/np.linalg.norm(n, axis=1)[:, None], faces))
+    for h in (.37, .68):
+        s.drum(SAGE, x, z, height*h, height*(h+.06), radius*(.75-.42*h))
+    s.drum(YELLOW, x, z, height*.84, height, radius*.59, .83)
+
+
+def _weather(s):
+    _tower(s, 5, 5, 4, 18)
+    # Four bright cups make the anemometer legible from above.
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        x, z = 5+3.8*dx, 5+2.8*dz
+        s.pipe(INK, .34, [(5, 14, 5), (x, 14, z)])
+        s.body(TEAL, (x, 14, z), (1.2, 1.36, 1.2), .88, 1)
+
+
+def _windsock(s):
+    _tower(s, 9, 3, 3, 20)
+    s.body(CLAY, (13, 1, 3), (1, 1, 1.55))
+    s.pipe(INK, .27, [(13, 1.5, 3), (9, 12, 3)])
+    s.pipe(YELLOW, .42, [(9, 17, 3), (6, 17, 3)])
+    # Hollow fabric sleeve with a drooping centreline and a rolled mouth.
+    t, angle = np.meshgrid(np.linspace(0, 1, 21), np.linspace(0, 2*np.pi, 33), indexing="ij")
+    radius = 2.35 - 1.46*t
+    grid = np.stack((7*(1-t), 17-4*t*t + radius*np.cos(angle),
+                     3 + radius*np.sin(angle)), axis=-1)
+    normals = np.cross(*np.gradient(grid, axis=(0, 1)))
+    normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+    for i in range(5):
+        j = (np.arange(4)[:, None] * 33 + np.arange(32)).ravel()
+        faces = np.vstack((np.column_stack((j, j+1, j+33)), np.column_stack((j+33, j+1, j+34))))
+        band = slice(4*i, 4*i+5)
+        points = grid[band].reshape(-1, 3)
+        n = normals[band].reshape(-1, 3)
+        color = ORANGE if i % 2 == 0 else CREAM
+        s.add("prop", color, [(points, n, faces), (points, -n, faces)])
+    _arch(s, YELLOW, 7, 17, 3, 2.35, 2.35, .23, np.pi/2)
+    _arch(s, YELLOW, 7, 17, 3, 2.35, -2.35, .23, np.pi/2)
+
+
+def _relay(s):
+    s.part = "mast"
+    _tower(s, 0, 0, 5, 34)
+    s.light("emit_beacon", (0, 34, 0), (1, 1, 1), 1, 1)
+    s.body(SAGE, (2, 7, 0), (3, 2.4, 2.35))
+    s.light("emit_bay_lamp", (4, 7.5, -1.55), (.73, .65, .64))
+    s.pipe(CLAY, .66, [(2, 8, 1), (3.5, 10, 3), (3.5, 26, 3), (0, 31, 0)])
+    s.add("emit_fiber", s.lights["emit_fiber"], tube([(4, 10, 3.4), (4, 26, 3.4), (1, 30, .4)], .38))
+    s.pipe(INK, .88, [(0, 22, 0), (2, 25, 3)])
+    s.body(CREAM, (2, 25, 3.5), (5, 5, 2), 1, 1)
+    s.body(TEAL, (2, 25, 4.32), (4.27, 4.27, 1.5), 1, 1)
+    s.pipe(YELLOW, .69, [(2, 25, 5), (2, 25, 6.31)])
+
+
+def _pod(s):
+    s.part = "hull"
+    for x in (-7.4, 7.4):
+        for z in (-7.4, 7.4):
+            s.drum(CREAM, x, z, 0, 2, 1.6)
+            s.pipe(CLAY, 1, [(x, 1, z), (.49*x, 5, .49*z)])
+    s.drum(INK, 0, 0, 2, 5, 7)
+    s.drum(ORANGE, 0, 0, 3, 19.2, 6.18, .79)
+    s.ring(CREAM, 0, 12.4, 0, 5.94, .52)
+    s.drum(YELLOW, 0, 0, 17.7, 20.22, 3.7, .82)
+    s.light("emit_beacon", (0, 20, 0), (1, 1, 1), 1, 1)
+    s.body(CREAM, (0, 8, 5.4), (3.72, 4.62, 1.26), .54)
+    s.light("emit_hatch", (0, 8, 6.37), (3.1, 3.93, .63))
+    s.body(INK, (0, 9, 6.9), (2, 2, .45), 1, 1, "porthole")
+    s.body(TEAL, (0, 9, 7.15), (1.56, 1.56, .41), 1, 1, "porthole")
+
+
+def _audit(s):
+    s.part = "shell"
+    s.body(CREAM, (.5, .68, .5), (2.5, 2.32, 2.5), .77, .86)
+    s.body(INK, (.5, .48, 2.1), (2.21, 1.49, .74), .76, .8)
+    s.light("emit_eye", (1, .5, 2.6), (1.09, 1.09, .4), 1, 1)
+    s.light("emit_lift_ring", (.5, -1.52, .5), (1.62, .48, 1.62), .5, 1)
+
+
+def _station(s):
+    s.part = "kit"
+    s.body(SAGE, (-.5, .48, 0), (6.5, .48, 4))
+    s.body(CREAM, (-4.36, 3, -.64), (2.64, 2.95, 2.45), .57)
+    s.body(INK, (-4.36, 3.5, 1.5), (2.29, 1.87, .6))
+    s.light("emit_screen", (-4.36, 3.5, 1.96), (1.93, 1.47, .33))
+    s.light("emit_meter", (-4.36, 1.25, 2.52), (1.57, .46, .69))
+    s.drum(CLAY, 2.3, 0, .7, 2, 3)
+    s.drum(CREAM, 2.3, 0, 1.6, 7.9, 2.34, .76)
+    s.ring(ORANGE, 2.3, 4.1, 0, 2.34, .38)
+    s.drum(INK, .5, -2.5, .7, 7.28, .41)
+    s.light("emit_cute_lamp", (.5, 7.35, -2.5), (.66, .65, .66), 1, 1)
+
+
+def _arch(s, color, cx, y, z, rx, ry, width, angle=0):
+    # Generate in XZ so tube's reference axis stays perpendicular to the curve.
+    c, a = np.cos(angle), np.sin(angle)
+    rotation = np.array([[c, a, 0], [0, 0, 1], [a, -c, 0]])
+    path = [(rx*np.cos(t), 0, ry*np.sin(t)) for t in np.linspace(0, np.pi, 49)]
+    for p, n, f in tube(path, width):
+        s.add(s.part, color, (p @ rotation.T + (cx, y, z), n @ rotation.T, f))
+
+
+def _canopy(s, center, radii, color=TEAL):
+    # One double-sided skin, without a second transparent layer below the rim.
+    p, n, f = superquadric(center, radii, lat=40, lon=64)
+    s.glass_parts.add("glass")
+    faces = f[(p[f, 1] >= center[1]).all(1)]
+    used, indices = np.unique(faces, return_inverse=True)
+    s.add("glass", color, (p[used], n[used], indices.reshape(-1, 3)))
+
+
+def _lab(s, m, bevel):
+    s.part = "shell"
+    s.retain(m, bevel, lambda x, y, z, part: part != "glass" and (
+        part != "shell" or y < 6 or (-8 <= x < 8 and z <= -21 and y < 17)
+        or (y == 13 and -2 <= x < 2 and -2 <= z < 2)))
+    _canopy(s, (0, 6, 0), (23.3, 23.3, 23.3))
+    s.ring(SAGE, 0, 6, 0, 23.42, 1.13)
+    for angle in np.arange(4)*np.pi/4 + np.pi/8:
+        _arch(s, CREAM, 0, 6, 0, 23.53, 23.53, 1.03, angle)
+    s.drum(SAGE, 0, 0, 28, 31, 4.15, .74)
+    s.drum(CREAM, 0, 0, 30, 36.5, 1.03)
+    s.drum(YELLOW, 0, 0, 34.5, 36.4, 1.88)
+
+
+def _terrarium(s, m, bevel):
+    s.part = "frame"
+    s.retain(m, bevel, lambda x, y, z, part: part in ("decor", "substrate", "emit_heat_lamp"))
+    s.body(CREAM, (0, 1.36, 0), (7, 1.36, 5))
+    _canopy(s, (0, 2.5, 0), (6.5, 9.75, 4.5), PORTHOLE)
+    _arch(s, CREAM, 0, 2.5, 0, 6.53, 9.86, .45)
+    _arch(s, CREAM, 0, 2.5, 0, 4.53, 9.86, .45, np.pi/2)
+    s.body(SAGE, (0, 13.74, 0), (3.72, 1.26, 3.72), .85, 1, "lamp")
+
+
+def _room(s, m, bevel):
+    s.part = "shell"
+    s.retain(m, bevel, lambda x, y, z, part: part != "shell" or
+             (z > -20 and z <= -17 and -11 <= x <= 13 and y <= 16))
+    # An open-ended barrel vault, with a solid half-ellipse behind the airlock.
+    t = np.linspace(0, np.pi, 65)
+    curve = np.column_stack((34.5*np.cos(t), 27.5*np.sin(t), np.zeros_like(t)))
+    normal = curve / (34.5**2, 27.5**2, 1)
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    i = np.arange(64)
+    back = np.vstack((curve, (0, 0, 0)))
+    s.add("shell", CREAM, (back - (0, 0, 20), np.tile((0, 0, 1), (66, 1)),
+                            np.column_stack((i, i+1, i*0+65))))
+    s.glass_parts.add("glass")
+    faces = np.vstack((np.column_stack((i, i+1, i+65)), np.column_stack((i+65, i+1, i+66))))
+    s.add("glass", PORTHOLE, (np.vstack((curve-(0, 0, 20), curve+(0, 0, 30))),
+                              np.vstack((normal, normal)), faces))
+    for x, z in ((-14.5, .5), (.5, -4.5), (15.5, .5)):
+        top = 27.5*np.sqrt(1-(x/34.5)**2)
+        s.add("lamps", INK, tube([(x, 21, z), (x, top, z)], .32))
+    for z in (-18.5, 5, 28.5):
+        _arch(s, SAGE, 0, .6, z, 34.5, 26.9, 1.5)
+
+
+def _bay(s, m, bevel):
+    s.retain(m, bevel, lambda x, y, z, part: part != "roof")
+    s.body(CREAM, (0, 15.98, -5), (12, 2.02, 5), .8, .27, "roof")
+    s.body(ORANGE, (0, 15.44, -.55), (11.9, .55, .55), .63, .36, "roof")
+
+
+SCULPTS = {
+    "harvest_crate": _crate, "shipping_pallet": _pallet, "cal_pad_sign": _sign,
+    "irrigation_junction": _junction, "rover_docking_pad": _dock,
+    "px1_rotary_table": _rotary, "seismic_thumper": _thumper,
+    "portable_core_drill": _drill, "ore_sorting_skip": _skip,
+    "plateau_weather_mast": _weather, "env_wind_sock_mast": _windsock,
+    "relay_mast": _relay, "drop_pod": _pod, "aud1t": _audit, "cal_station": _station,
+}
+CANOPIES = {"geodesic_lab": _lab, "dome_room": _room, "terrarium": _terrarium, "bram_bay": _bay}
+
+
+def write_structure(model, target, bevel):
+    if model.name not in SCULPTS and model.name not in CANOPIES:
+        model.write_glb(target, bevel=bevel)
+        return
+    shell = Shell(model)
+    if model.name in SCULPTS:
+        SCULPTS[model.name](shell)
+    else:
+        CANOPIES[model.name](shell, model, bevel)
+    lo, hi = model.bounds()
+    expected = np.array([lo, np.add(hi, 1)]) + model.offset
+    if not np.allclose(shell.bounds(), expected, atol=1e-5, rtol=0):
+        raise ValueError(f"{model.name}: render bounds {shell.bounds()} differ from {expected}")
+    shell.write_glb(target)
