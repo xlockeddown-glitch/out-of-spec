@@ -1,0 +1,259 @@
+"""Checks for the cuter structure models (cute_structures.py, build_cute_structures.py)."""
+import json
+import struct
+from pathlib import Path
+
+import pytest
+
+import build_cute_structures as bcs
+import cute_structures as cs
+from voxlib import Model
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="module")
+def bases():
+    return {name: cs.base_model(name)[0] for name in cs.STRUCTURES}
+
+
+def protected_voxels(model):
+    return {p: v for p, v in model.voxels.items() if cs.protected_part(model, v[0])}
+
+
+def emit_voxels(model):
+    return {p: v for p, v in model.voxels.items() if v[0].startswith("emit_")}
+
+
+def glass_cells(model):
+    return {p: part for p, (part, _) in model.voxels.items() if part in model.glass_parts}
+
+
+def test_every_structure_resolves(bases):
+    assert set(bases) == set(cs.STRUCTURES)
+    for name, model in bases.items():
+        assert model.name == name and model.voxels
+
+
+def test_cutify_keeps_bounds_lit_glass_and_parts(bases):
+    for name, model in bases.items():
+        cute = cs.cutify(model)
+        assert cute.name == model.name and cute.offset == model.offset, name
+        assert cute.bounds() == model.bounds(), name
+        assert protected_voxels(cute) == protected_voxels(model), name
+        before, after = cs.part_cells(model), cs.part_cells(cute)
+        assert set(after) == set(before), name
+        for part, cells in after.items():
+            assert cells, (name, part)
+            assert cs._components(cells) <= cs._components(before[part]), (name, part)
+
+
+def test_cutify_softens_and_recolours(bases):
+    removed = sum(len(m.voxels) - len(cs.cutify(m).voxels) for m in bases.values())
+    assert removed > 0
+    tractor = cs.cutify(bases["tractor"])
+    assert set(tractor.colors()) != set(bases["tractor"].colors())
+
+
+def test_cutify_is_deterministic_and_pure(bases):
+    model = bases["geodesic_lab"]
+    snapshot = dict(model.voxels)
+    a, b = cs.cutify(model), cs.cutify(model)
+    assert a.voxels == b.voxels
+    assert list(a.voxels) == list(b.voxels)
+    assert model.voxels == snapshot
+
+
+def test_box_corners_round_but_box_stays():
+    model = Model("box")
+    model.box("body", 0, 7, 0, 5, 0, 7, "#808080")
+    model.box("emit_led", 3, 3, 6, 6, 3, 3, "#FFEE88")
+    cute = cs.cutify(model)
+    assert (0, 0, 0) not in cute.voxels and (7, 5, 7) not in cute.voxels
+    assert (1, 0, 0) not in cute.voxels  # radius two along the entire upright
+    assert cute.bounds() == model.bounds()
+    assert cute.voxels[(3, 6, 3)] == ("emit_led", "#FFEE88")
+
+
+def test_small_part_is_never_emptied():
+    model = Model("tiny")
+    model.box("knob", 0, 1, 0, 1, 0, 1, "#808080")
+    assert len(cs.cutify(model).voxels) == 8
+
+
+def test_full_build_keeps_bounds(bases):
+    for name in cs.STRUCTURES:
+        model, _ = cs.build_structure(name)
+        base = bases[name]
+        assert model.bounds() == base.bounds(), name
+        assert model.offset == base.offset and model.glass_parts == base.glass_parts, name
+        assert emit_voxels(base).items() <= model.voxels.items(), name
+        assert glass_cells(model) == glass_cells(base), name
+        if name == "geodesic_lab":
+            glass = {c for part, c in model.voxels.values() if part in model.glass_parts}
+            assert glass == {cs.TEAL}
+        else:
+            assert protected_voxels(base).items() <= model.voxels.items(), name
+
+
+def test_details_land():
+    for name, parts in (("geodesic_lab", {"porthole"}), ("relay_mast", None),
+                        ("water_cistern", None)):
+        model, _ = cs.build_structure(name)
+        colors = {c for _, c in model.voxels.values()}
+        if parts:
+            assert parts <= set(cs.part_cells(model)) or cs.PORTHOLE in colors, name
+        elif name in cs.LAMPS:
+            assert cs.YELLOW in colors, name
+        else:
+            assert cs.INK in colors, name
+
+
+def test_output_refuses_shipped_assets(tmp_path):
+    for bad in (ROOT / "assets" / "voxels", ROOT / "assets" / "voxels" / "sub"):
+        with pytest.raises(SystemExit):
+            bcs.main(["harvest_crate", "--out", str(bad)])
+    bcs.main(["harvest_crate", "--out", str(tmp_path)])
+    assert (tmp_path / "harvest_crate.glb").stat().st_size > 0
+
+
+def glb_bounds(path):
+    data = path.read_bytes()
+    assert data[:4] == b"glTF"
+    length, = struct.unpack_from("<I", data, 12)
+    document = json.loads(data[20:20 + length])
+    positions = [document["accessors"][p["attributes"]["POSITION"]]
+                 for mesh in document["meshes"] for p in mesh["primitives"]]
+    return tuple(f(p[key][axis] for p in positions)
+                 for key, f in (("min", min), ("max", max)) for axis in range(3))
+
+
+@pytest.mark.parametrize("name", ["geodesic_lab", "dome_hvac_chiller"])
+def test_export_bounds_and_determinism(name, tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    bcs.main([name, "--out", str(first)])
+    bcs.main([name, "--out", str(second)])
+    filename = name + ".glb"
+    assert (first / filename).read_bytes() == (second / filename).read_bytes()
+    assert glb_bounds(first / filename) == pytest.approx(
+        glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
+
+
+@pytest.mark.parametrize("name", cs.HEROES)
+def test_hero_rebuild(name, bases):
+    base = bases[name]
+    hero = cs.build_hero(base)
+    built, scale = cs.build_structure(name)
+    assert scale == cs.base_model(name)[1]
+    assert (hero.name, hero.offset, hero.bounds()) == (name, base.offset, base.bounds())
+    assert list(hero.voxels.items()) == list(built.voxels.items())
+    assert protected_voxels(hero) == protected_voxels(base)
+    assert hero.glass_parts == base.glass_parts
+    assert cs._components(set(hero.voxels)) == 1
+    assert set(hero.voxels) != set(base.voxels)
+    for part, color in base.voxels.values():
+        if not cs.protected_part(base, part):
+            assert color in cs.PAINT[name]
+
+
+def test_paint_is_material_specific():
+    assert cs.remap_color("#C85A2A", "tractor") == cs.ORANGE
+    assert cs.remap_color("#C84B31", "portable_core_drill") == cs.ORANGE
+    assert cs.remap_color("#243B55", "solar_array_skid") == cs.CELL
+    for color in ("#101216", "#C85A2A", "#243B55", "#808080"):
+        assert max(cs.hex_rgb(cs.remap_color(color))) > max(cs.hex_rgb(color))
+
+
+ROUND3 = (
+    "geodesic_lab", "drop_pod", "bram_bay", "relay_mast", "dome_hvac_chiller",
+    "aud1t", "cal_pad_sign", "px1_rotary_table", "ore_sorting_skip", "seismic_thumper",
+    "rover_docking_pad", "irrigation_junction", "harvest_crate", "shipping_pallet",
+    "dome_room", "dome_bench", "cal_station", "terrarium", "tractor_wide",
+)
+
+
+def test_round3_is_deterministic_and_in_palette(bases):
+    for name in ROUND3:
+        base = bases[name]
+        first, scale = cs.build_structure(name)
+        second, scale2 = cs.build_structure(name)
+        assert scale == scale2 == cs.base_model(name)[1]
+        assert list(first.voxels.items()) == list(second.voxels.items())
+        assert first.bounds() == base.bounds()
+        assert first.offset == base.offset
+        assert first.hidden_parts == base.hidden_parts
+        assert cs._components(set(first.voxels)) <= cs._components(set(base.voxels))
+        assert emit_voxels(base).items() <= first.voxels.items()
+        assert glass_cells(first) == glass_cells(base)
+        for part, color in first.voxels.values():
+            if not cs.protected_part(first, part):
+                assert color in cs.PALETTE, (name, color)
+
+
+def test_geodesic_is_cream_sage_with_a_hut():
+    model, _ = cs.build_structure("geodesic_lab")
+    counts = {}
+    for part, color in model.voxels.values():
+        if part.startswith("emit_") or part in model.glass_parts:
+            continue
+        counts[color] = counts.get(color, 0) + 1
+    light = counts.get(cs.CREAM, 0) + counts.get(cs.SAGE, 0)
+    assert light / sum(counts.values()) > 0.75
+    assert "porthole" in cs.part_cells(model)
+    assert cs.YELLOW in counts
+    ring = [c for (x, y, z), (_, c) in model.voxels.items()
+            if y == 0 and (x + 0.5) ** 2 + (z + 0.5) ** 2 >= 22 ** 2]
+    assert ring and set(ring) <= {cs.SAGE}
+
+
+def test_drop_pod_has_a_round_cap_cream_hatch_and_feet():
+    model, _ = cs.build_structure("drop_pod")
+    cap = {c for (x, y, z), (_, c) in model.voxels.items() if y >= 18}
+    feet = {c for (x, y, z), (_, c) in model.voxels.items() if y == 0}
+    assert cs.YELLOW in cap
+    assert feet == {cs.CREAM}
+    assert "porthole" in cs.part_cells(model)
+    for y in range(13, 20):
+        layer = {(x, z) for x, yy, z in model.voxels if yy == y}
+        assert layer == {(-1 - x, -1 - z) for x, z in layer}
+    for cx in (-8, 7):
+        for cz in (-8, 7):
+            for dx, dz in cs.PLUS:
+                assert model.voxels[(cx + dx, 1, cz + dz)][1] == cs.CREAM
+    assert cs._components(set(model.voxels)) == 1
+
+
+def test_bram_and_relay_pick_up_honey_and_teal():
+    bay, _ = cs.build_structure("bram_bay")
+    mast, _ = cs.build_structure("relay_mast")
+    assert cs.YELLOW in {c for _, c in bay.voxels.values()}
+    assert cs.YELLOW in {c for _, c in mast.voxels.values()}
+    assert cs.TEAL in {c for _, c in mast.voxels.values()}
+    assert cs._components(set(bay.voxels)) == 1
+    base, _ = cs.base_model("relay_mast")
+    assert cs._components(set(mast.voxels)) <= cs._components(set(base.voxels))
+
+
+def test_hvac_roof_is_two_clean_fans():
+    model, _ = cs.build_structure("dome_hvac_chiller")
+    roof = {(x, z): c for (x, y, z), (_, c) in model.voxels.items() if y == 7}
+    assert cs.CELL not in set(roof.values())
+    assert set(roof) == {(cx + dx, 4 + dz) for cx in (2, 6) for dx, dz in cs.PLUS}
+    assert roof[(2, 4)] == roof[(6, 4)] == cs.CREAM
+    assert {c for p, c in roof.items() if p not in {(2, 4), (6, 4)}} == {cs.SAGE}
+    for y in range(7):
+        assert (0, y, 1) not in model.voxels
+        assert (8, y, 7) not in model.voxels
+    assert cs._components(set(model.voxels)) == 1
+
+
+@pytest.mark.parametrize("width,radius", [(5, 1), (8, 2), (14, 3), (25, 5)])
+def test_rounding_runs_full_height(width, radius):
+    model = Model("housing")
+    model.box("body", 0, width-1, 0, 6, 0, width-1, cs.CREAM)
+    model.box("rail", 0, width-1, 7, 7, 0, 0, cs.INK)
+    assert cs.soften(model) == 0  # Attached rail blocks the entire cut.
+    model.clear_box(0, width-1, 7, 7, 0, 0)
+    assert cs.soften(model) > 0
+    for y in range(7):
+        assert min(x for x, row, z in model.voxels if row == y and z == 0) == radius
