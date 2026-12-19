@@ -77,9 +77,23 @@ vec3 farm_mottle(vec2 at, vec3 soil) {
 	float grain = value_noise(at * 9.0 + vec2(7.7, 3.3));
 	soil *= mix(0.84, 1.1, blot) * mix(0.95, 1.03, grain);
 	soil = mix(soil, soil_rose.rgb, 0.2 * smoothstep(0.62, 0.85, blot));
-	// Lift the rim of each tile a touch, so the seam's shade is about half as dark.
+	// Skew the clay patches across several cells, with ragged edges from the blotches.
+	float clay = value_noise(vec2(at.x + 0.35 * at.y, at.y - 0.35 * at.x) / 5.5 + vec2(6.4, 2.7));
+	float ochre = smoothstep(0.34, 0.68, clay + 0.18 * (blot - 0.5));
+	soil *= mix(vec3(0.91, 0.87, 0.90), vec3(1.06, 1.12, 1.04), ochre);
+
+	// Two winding passes, each with a soft pair of tyre marks.
+	float pass_a = at.y + 4.3 - 0.23 * at.x - 0.85 * sin(at.x * 0.39);
+	float pass_b = at.x - 4.8 + 0.34 * at.y + 1.1 * sin(at.y * 0.31);
+	float rut = min(abs(abs(pass_a) - 0.65), abs(abs(pass_b) - 0.65));
+	soil *= 1.0 - (0.05 + 0.09 * blot) * (1.0 - smoothstep(0.035, 0.21, rut));
+
+	// Vary how much of the bevel shadow is lifted. Keep tilled edges clearer.
+	float wear = smoothstep(0.25, 0.75, value_noise(at * 0.72 + vec2(8.3, 3.7)));
+	wear *= farm_shade < 0.99 ? 0.45 : 1.0;
 	vec2 edge = abs(fract(at / 2.0) - 0.5) * 2.0;
-	return soil * (1.0 + 0.08 * smoothstep(0.93, 0.995, max(edge.x, edge.y)));
+	float rim = smoothstep(mix(0.96, 0.89, wear), 0.995, max(edge.x, edge.y));
+	return soil * (1.0 + mix(0.02, 0.18, wear) * rim);
 }
 
 vec3 farm_albedo(vec2 at) {
