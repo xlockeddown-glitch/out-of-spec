@@ -311,9 +311,10 @@ static func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 func _ready() -> void:
 	_ground = get_parent().get_node_or_null("Ground") as TerrainGround
 	if _ground != null:
-		if not _ground.is_node_ready():
-			await _ground.ready
+		# Ground fixes `cute` when it is built; only the cute look waits for its material.
 		_cute = _ground.cute
+		if _cute and not _ground.is_node_ready():
+			await _ground.ready
 		if material == null or _cute:
 			material = _ground.material
 	else:
