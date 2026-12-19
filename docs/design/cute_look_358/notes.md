@@ -20,3 +20,8 @@ Round 1 (stand-ins, not Astra): Grok 4.7 19->31, Fable 5.2 20->35.
 - Five spiders (tarantula, curlyhair, redknee, brazilian black, cobalt rig at 4x): 22 -> 38/50.
 - Changes: tapered rabbit ears with pink insides, smoother goat horns, simpler hen comb, wider spider leg fan, cute redraws of curlyhair, redknee, brazilian black and the cobalt rig parts (`before_spiders.png` / `after_spiders.png`).
 - Still missing (Astra): fewer micro-blocks on goat wool and hen forehead, rounded rabbit-ear tips, distinct silhouettes for curlyhair (fluffier) and brazilian (smoother, darker), cobalt face and cyan accents, contact shadows (357's code).
+
+## Round 4 (built by Astra 6.3 via router pin; scored by Astra, job 1219-130131-76d6)
+- Four creatures: 42/50 (PASS; geometry 9, appeal 9, colour 8, identity 7, readability 9).
+- Five spiders: 41/50 (geometry 8, appeal 9, colour 9, identity 7, readability 8), one short.
+- Still missing: sharper spider silhouettes (shaggier curlyhair, domed Brazilian back, angular redknee), facial contrast on Brazilian/tarantula muzzles, cobalt cyan concentrated at the eyes, soft contact shadows (357's code), more spacing in the lineup.
