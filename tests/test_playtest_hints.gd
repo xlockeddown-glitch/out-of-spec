@@ -155,16 +155,23 @@ func test_the_readme_key_table_lists_every_key() -> String:
 	if start < 0 or end < 0:
 		return "The key table is missing."
 	var listed: Dictionary = {}
+	var log_cell: String = ""
 	for row: String in readme.substr(start, end - start).split("\n"):
 		var cells: PackedStringArray = row.split("|")
 		if cells.size() < 3:
 			continue
 		var first: String = cells[1].strip_edges()
+		if "dispatch log" in row:
+			log_cell = first
 		for token: String in first.replace("(", " ").replace(")", " ").replace(",", " ").replace("/", " ").split(" ", false):
 			listed[token] = true
 		if "WASD" in first:
 			for letter: String in ["W", "A", "S", "D"]:
 				listed[letter] = true
+	# The dispatch row is one cell, and Godot names these keys PageUp and PageDown.
+	var log_halves: PackedStringArray = log_cell.replace("/", " ").split(" ", false)
+	if log_halves.size() != 2 or log_halves[0] != "PageUp" or log_halves[1] != "PageDown":
+		return "The dispatch log cell must list both PageUp and PageDown, got '%s'." % log_cell
 	var wanted: Dictionary = {}
 	for action: StringName in InputMap.get_actions():
 		if String(action).begins_with("ui_"):
@@ -173,7 +180,7 @@ func test_the_readme_key_table_lists_every_key() -> String:
 			if event is InputEventKey:
 				var pressed := event as InputEventKey
 				var shown: String = OS.get_keycode_string(pressed.physical_keycode if pressed.physical_keycode != 0 else pressed.keycode)
-				wanted[{"BracketLeft": "[", "BracketRight": "]", "Escape": "Esc", "Page Up": "PageUp", "Page Down": "PageDown"}.get(shown, shown)] = String(action)
+				wanted[{"BracketLeft": "[", "BracketRight": "]", "Escape": "Esc"}.get(shown, shown)] = String(action)
 	var names: Dictionary = {"Bracketleft": "[", "Bracketright": "]", "BracketLeft": "[", "BracketRight": "]", "Escape": "Esc"}
 	var key := RegEx.create_from_string("\\bKEY_([A-Z0-9]+)\\b")
 	for path: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd", "res://scripts/ui/skills_ui.gd",
