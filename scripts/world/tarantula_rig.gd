@@ -3,8 +3,8 @@ extends Node3D
 ## The Cobalt Sentinel: Ryan's body and eight of his legs, walking four at a time
 ## when it moves. It faces -Z, at the size his rig gave it.
 
-const BODY: PackedScene = preload("res://assets/voxels/cobalt_body.glb")
-const LEG: PackedScene = preload("res://assets/voxels/cobalt_leg.glb")
+const BODY_PATH: String = "res://assets/voxels/cobalt_body.glb"
+const LEG_PATH: String = "res://assets/voxels/cobalt_leg.glb"
 const VOXEL_M: float = 0.025
 ## Where each pair of legs meets the body, and how far it points forward.
 const HIP_X_M: float = 0.025
@@ -39,13 +39,13 @@ var _facing: float = 0.0
 func _ready() -> void:
 	_facing = rotation.y
 	_turn_to = _facing
-	_body = _part(BODY)
+	_body = _part(load(CuteLook.model_path(BODY_PATH)) as PackedScene)
 	add_child(_body)
 	for side: int in 2:
 		for pair: int in HIP_Z_M.size():
 			var hip := Node3D.new()
 			hip.position = Vector3(HIP_X_M * (1 if side else -1), 0.0, HIP_Z_M[pair])
-			var leg: Node3D = _part(LEG)
+			var leg: Node3D = _part(load(CuteLook.model_path(LEG_PATH)) as PackedScene)
 			leg.position.x = -HIP_VOXELS * VOXEL_M
 			hip.add_child(leg)
 			add_child(hip)

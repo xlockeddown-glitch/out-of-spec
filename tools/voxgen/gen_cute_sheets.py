@@ -76,8 +76,7 @@ g.ell((3.2, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")                                  #
 g.ell((10.8, 8.5, 6.8), (1.6, 3.2, 2.8), "R2")
 g.ell((7, 12.8, 9.0), (2.0, 1.8, 3.0), "R2")                                   # tail tuft
 g.ell((7, 5.0, 11.2), (4.4, 3.8, 4.0), "C1")                                   # big head
-g.ell((7, 5.0, 15.2), (1.6, 1.5, 1.3), "K1")                                   # comb
-g.ell((7, 4.8, 14.4), (2.4, 1.6, 1.0), "K1")
+g.ell((7, 5.0, 14.8), (2.2, 1.7, 1.8), "K1")                                   # comb
 g.ell((7, 1.4, 10.4), (1.4, 1.3, 1.0), "B1")                                   # beak
 g.eye(4, 10); g.eye(9, 10)
 g.cheek(3, 9); g.cheek(10, 9)
@@ -94,9 +93,11 @@ g.ell((3.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")                                   #
 g.ell((11.0, 11, 4.2), (2.4, 3.0, 3.2), "C2")
 g.ell((7, 14.2, 5.2), (2.3, 2.0, 2.3), "B1")                                   # cotton tail
 g.ell((7, 5.6, 11.6), (4.8, 4.0, 4.2), "C1")                                   # big head
-for ex in (4.4, 9.6):                                                           # long ears
-    g.ell((ex, 8.0, 18.6), (1.8, 1.5, 4.6),
-          lambda x, y, z, ex=ex: "P1" if abs(x + .5 - ex) < 0.8 and y < 7 else "C1")
+for ex, sg in ((4.4, -1), (9.6, 1)):                                            # tapered ears leaning out, pink inside
+    for k in range(6):
+        cx, rx = ex + sg * 0.1 * k, 2.1 - 0.15 * k
+        g.ell((cx, 8.0, 15.4 + 1.25 * k), (rx, 1.5 - 0.09 * k, 1.5),
+              lambda x, y, z, cx=cx, rx=rx: "P1" if abs(x + .5 - cx) < rx * 0.62 and y < 7.9 else "C1")
 g.eye(4, 11); g.eye(9, 11)
 g.cheek(3, 10); g.cheek(10, 10)
 g.face(6, 10, "P1"); g.face(7, 10, "P1")                                        # nose
@@ -114,8 +115,10 @@ g.ell((9, 2.0, 15.8), (3.0, 2.6, 2.6), "C2")                                   #
 g.ell((9, 3.4, 11.4), (1.6, 1.4, 2.8), "D2")                                   # beard
 g.ell((9, 3.6, 9.8), (1.0, 1.0, 1.4), "D2")
 for hx, s_ in ((4.4, -1), (13.6, 1)):                                           # horns swept back in a smooth arc
-    for (dx, y, z, r) in ((0, 7.4, 22.2, 2.0), (-0.2, 8.8, 23.4, 1.8), (-0.5, 10.4, 24.0, 1.6), (-0.3, 11.9, 23.6, 1.3)):
-        g.ell((hx + dx * s_, y, z), (r, r, r), "H1")
+    for k in range(9):                                                         # tapering arc, small steps
+        t = k / 8.0
+        r = 2.0 - 1.2 * t
+        g.ell((hx - s_ * 0.5 * t, 7.4 + 5.2 * t, 22.2 + 2.2 * (1 - (2 * t - 1) ** 2) * 0.6 + 0.4 * t), (r, r, r), "H1")
 for ex, s_ in ((2.0, -1), (16.0, 1)):                                            # floppy ears
     g.ell((ex, 7.0, 18.2), (1.3, 2.4, 1.7), "C2")
 g.eye(5, 17); g.eye(11, 17)
@@ -123,18 +126,43 @@ g.cheek(4, 15); g.cheek(12, 15)
 g.face(8, 15, INK); g.face(9, 15, INK)                                          # nose
 g.write()
 
-# ---------------- tarantula (friendly round fuzzball on chunky banded legs)
-g = G("live_tarantula", 17, 17, 9, dict(B1="#5A4030", B2="#7E5A42", E2="#E5B45E", C1="#F6E8CC"), DESC)
-g.ell((8.5, 11.4, 4.8), (4.8, 4.8, 3.4), lambda x, y, z: "E2" if abs(x + .5 - 8.5) < 1.1 and z > 5.2 and y > 9 else "B1")  # abdomen with stripe
-g.ell((8.5, 5.8, 4.4), (4.0, 3.6, 3.0), "B2")                                   # head/thorax
-for side in (-1, 1):                                                            # four arched legs a side
-    for i, ly in enumerate((4.6, 7.0, 9.4, 11.8)):
-        sp = 0.6 * (1 if i in (1, 2) else 0)
-        yo = (-1.0, -0.4, 0.4, 1.0)[i]
-        g.ell((8.5 + side * 4.2, ly, 5.2), (1.9, 1.3, 1.3), "B2")                # upper leg
-        g.ell((8.5 + side * (6.0 + sp), ly + yo * 0.6, 6.0), (1.5, 1.3, 1.3), "B2")  # knee, highest point
-        g.ell((8.5 + side * (7.2 + sp), ly + yo, 3.4), (1.2, 1.2, 2.4), "B2")    # shin down
-        g.ell((8.5 + side * (7.4 + sp), ly + yo, 1.0), (1.3, 1.3, 1.1), "E2")    # banded foot
-g.eye(5, 4); g.eye(10, 4)
-g.cheek(4, 3); g.cheek(11, 3)
+# ---------------- tarantulas (friendly round fuzzballs on chunky banded legs)
+def spider(name, body, body2, tip, stripe=None, speckle=None, knee=None, wide=1.0):
+    pal = dict(B1=body, B2=body2, E2=tip, C1="#F6E8CC", K1=knee or body2)
+    g = G(name, 17, 17, 9, pal, DESC)
+    def abd(x, y, z):
+        if stripe and abs(x + .5 - 8.5) < 1.1 and z > 5.2 and y > 9:
+            return "E2"
+        if speckle and (x * 7 + y * 3 + z * 5) % 9 == 0 and z > 4:
+            return "E2"
+        return "B1"
+    g.ell((8.5, 11.4, 4.8), (4.8, 4.8, 3.4), abd)
+    g.ell((8.5, 5.8, 4.4), (4.0, 3.6, 3.0), "B2")
+    for side in (-1, 1):
+        for i, ly in enumerate((4.2, 6.8, 9.6, 12.4)):
+            sp = 0.6 * (1 if i in (1, 2) else 0)
+            yo = (-2.2, -0.8, 0.8, 2.2)[i] * wide                              # feet fan out front and back
+            g.ell((8.5 + side * 4.2, ly, 5.2), (1.9, 1.3, 1.3), "B2")
+            g.ell((8.5 + side * (6.0 + sp), ly + yo * 0.5, 6.0), (1.5, 1.3, 1.3), "K1")
+            g.ell((8.5 + side * (7.2 + sp), ly + yo, 3.4), (1.2, 1.2, 2.4), "B2")
+            g.ell((8.5 + side * (7.4 + sp), ly + yo, 1.0), (1.3, 1.3, 1.1), "E2")
+    g.eye(5, 4); g.eye(10, 4)
+    g.cheek(4, 3); g.cheek(11, 3)
+    g.write()
+
+
+spider("live_tarantula", "#5A4030", "#7E5A42", "#E5B45E", stripe=True, wide=1.3)
+spider("curlyhair", "#4A2E20", "#6A4430", "#D4A359", speckle=True, wide=1.3)
+spider("mexican_redknee", "#3E3A42", "#5C5254", "#D8B794", knee="#D44E1C", wide=1.3)
+spider("brazilian_black", "#4A5468", "#68748C", "#AABCD4", wide=1.3)
+
+# ---------------- Cobalt Sentinel rig parts (0.0125 m voxels; rig scales them 0.5 to match 0.025)
+g = G("cobalt_body", 16, 24, 10, dict(B1="#1F4E8C", B2="#3A7BC8", H1="#5CA8C9", F1="#2E3844"), DESC)
+g.ell((8, 12.5, 4.6), (7.4, 10.8, 4.2), lambda x, y, z: "H1" if abs(x + .5 - 8) < 1.2 and z > 6.5 and y > 8 else ("B2" if z > 5.5 else "B1"))
+g.eye(4, 4); g.eye(10, 4)
+g.write()
+g = G("cobalt_leg", 12, 4, 8, dict(B1="#1F4E8C", B2="#3A7BC8", F1="#2E3844"), DESC)
+for t_, (x, z, r) in enumerate(((1.8, 3.4, 1.8), (3.6, 5.2, 1.8), (6.2, 5.8, 1.7), (8.6, 4.2, 1.5), (10.0, 2.2, 1.3))):
+    g.ell((x, 2.0, z), (r, 1.8, r), "B2" if t_ < 3 else "B1")
+g.ell((10.3, 2.0, 1.0), (1.4, 1.8, 1.1), "F1")
 g.write()

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Lane 358 close-ups: the four creatures on clay ground, shipped or cute models.
 ##   godot --path . --resolution 1200x700 --script res://tools/cute_creature_closeup.gd -- out=<abs png> [cute_look=1]
-const NAMES: Array = ["dome_hen", "dome_goat", "dome_rabbit", "live_tarantula"]
+var NAMES: Array = ["dome_hen", "dome_goat", "dome_rabbit", "live_tarantula"]
+const SPIDERS: Array = ["live_tarantula", "curlyhair", "mexican_redknee", "brazilian_black"]
 const SCALE: float = 0.1
 
 
@@ -15,6 +16,9 @@ func _run() -> void:
 		if arg.begins_with("out="):
 			out = arg.substr(4)
 	var cute: bool = OS.get_cmdline_user_args().has("cute_look=1")
+	var spiders: bool = OS.get_cmdline_user_args().has("set=spiders")
+	if spiders:
+		NAMES = SPIDERS
 	var scene := Node3D.new()
 	root.add_child(scene)
 	var env := Environment.new()
@@ -44,12 +48,18 @@ func _run() -> void:
 		var packed: PackedScene = load(base + str(NAMES[i]) + ".glb") as PackedScene
 		var node := packed.instantiate() as Node3D
 		node.scale = Vector3.ONE * SCALE
-		node.position = Vector3(-1.8 + 1.2 * i, 0.0, 0.0)
+		node.position = Vector3(-2.2 + 1.1 * i, 0.0, 0.0) if spiders else Vector3(-1.8 + 1.2 * i, 0.0, 0.0)
 		node.rotation_degrees.y = 205.0
 		scene.add_child(node)
+	if spiders:
+		var rig: Node3D = (load("res://scripts/world/tarantula_rig.gd") as GDScript).new() as Node3D
+		rig.scale = Vector3.ONE * 4.0
+		rig.position = Vector3(-2.2 + 1.1 * 4, 0.0, 0.0)
+		rig.rotation_degrees.y = 205.0
+		scene.add_child(rig)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 2.6
+	cam.size = 3.8 if spiders else 2.6
 	scene.add_child(cam)
 	cam.position = Vector3(0, 1.6, 3.0)
 	cam.look_at(Vector3(0.0, 0.25, 0.0))
