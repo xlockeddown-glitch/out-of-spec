@@ -242,3 +242,10 @@ def test_export_bounds_and_determinism(name, tmp_path):
     assert (first / filename).read_bytes() == (second / filename).read_bytes()
     assert glb_bounds(first / filename) == pytest.approx(
         glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
+
+
+@pytest.mark.parametrize("name", cn.NATURE)
+def test_committed_glb_is_not_a_copy_of_shipped(name):
+    cute = (ROOT / "assets" / "voxels_cute" / (name + ".glb")).read_bytes()
+    shipped = (ROOT / "assets" / "voxels" / (name + ".glb")).read_bytes()
+    assert cute != shipped, name

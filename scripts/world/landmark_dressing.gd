@@ -126,7 +126,7 @@ static func primitive(piece: Node3D, shape: String, size: Vector3, offset: Vecto
 
 
 static func model(piece: Node3D, file: String, voxel_m: float) -> Node3D:
-	var scene := load("res://assets/voxels/" + file + ".glb") as PackedScene
+	var scene := load(CuteLook.model_path("res://assets/voxels/" + file + ".glb")) as PackedScene
 	if scene == null:
 		return null
 	var instance := scene.instantiate() as Node3D
