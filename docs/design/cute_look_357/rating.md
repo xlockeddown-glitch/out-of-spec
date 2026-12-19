@@ -85,3 +85,16 @@ Round 5 built by a Claude Opus subagent. Unlisted: the losing Luna answer scored
 | **Total** | **28** | **34** | **38** | **39** | **41** |
 
 One point short of 42. Still missing: farm still an empty terracotta chessboard (seams, no tracks or multi-cell patches); dome/tower/lift/tunnel machinery look like the old game (lane 359); Olympus and tunnels share similar rock and checkered floors. Next: remodel machinery; finish farm surface (intermittent seam breaks, tyre tracks, multi-cell clay patches); differentiate biomes (rust strata for Olympus, purple shadows/crystals for tunnels).
+
+# Round 7 (router job 1219-141955-1e9c, gpt-6.3-astra; farm-floor pass built by Astra, tree includes merged lanes 588-590)
+
+| Criterion | Before | R3 | R5 | R6 | R7 |
+|---|---:|---:|---:|---:|---:|
+| Distinctive geometry | 3 | 6 | 7 | 8 | 9 |
+| Character appeal | 5 | 7 | 9 | 9 | 9 |
+| Colour and lighting | 6 | 7 | 8 | 8 | 8 |
+| Environmental identity | 6 | 6 | 7 | 8 | 8 |
+| Readability and humour | 8 | 8 | 8 | 8 | 8 |
+| **Total** | **28** | **34** | **39** | **41** | **42** |
+
+Target reached narrowly (Astra's own score; the Luna challenger said 41 and won the blind pair, 8.25 vs 7.0, so treat 42 as borderline). Still missing: farm seams still too continuous and tyre tracks barely register (make curved trails and broad clay stains unmistakable); Olympus and tunnels share geology/floor/light (rust strata vs violet crystal tunnels); lift/gantry/beacon rack still old-game. Next round: environmental art only.
