@@ -179,6 +179,8 @@ const RECIPES: Dictionary[StringName, Array] = {
 static var _model_meshes: Dictionary[StringName, Mesh] = {}
 ## Model kind -> the mesh node's transform relative to the GLB scene root.
 static var _model_offsets: Dictionary[StringName, Transform3D] = {}
+## Model kind -> the glb path its cached mesh came from (shipped or cute copy).
+static var _model_sources: Dictionary[StringName, String] = {}
 
 ## Zone id -> [[kind, running weight end], ...] for the kinds that have a recipe.
 static var _weights_by_zone: Dictionary = {}
@@ -188,6 +190,7 @@ static func reset() -> void:
 	_weights_by_zone.clear()
 	_model_meshes.clear()
 	_model_offsets.clear()
+	_model_sources.clear()
 
 
 # --- The roll (generic) ----------------------------------------------------------
@@ -783,7 +786,13 @@ static func model_fit(kind: StringName) -> Transform3D:
 
 
 static func _model_mesh(kind: StringName, path: String) -> Mesh:
+	path = CuteLook.model_path(path)
+	# Toggling the cute look must not reuse the other look's mesh.
+	if _model_meshes.has(kind) and _model_sources.get(kind, path) != path:
+		_model_meshes.erase(kind)
+		_model_offsets.erase(kind)
 	if not _model_meshes.has(kind):
+		_model_sources[kind] = path
 		var mesh: Mesh
 		var offset := Transform3D.IDENTITY
 		if ResourceLoader.exists(path, "PackedScene"):

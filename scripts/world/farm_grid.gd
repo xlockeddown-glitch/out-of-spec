@@ -90,7 +90,8 @@ func refresh_crops() -> void:
 			_crop_models.erase(cell)
 	for key: Variant in GameState.plantings:
 		var cell: Vector3i = key
-		var path: String = _crop_model_path(cell)
+		# The path actually loaded, so toggling the cute look re-swaps shown crops.
+		var path: String = CuteLook.model_path(_crop_model_path(cell))
 		var shown: Node3D = _crop_models.get(cell, null)
 		if shown != null and shown.get_meta(&"model_path", "") == path:
 			continue

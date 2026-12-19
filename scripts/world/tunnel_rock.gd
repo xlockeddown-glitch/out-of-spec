@@ -616,7 +616,7 @@ func _build_arch(cell: Vector2i, along: Vector2i) -> void:
 ## Not a ModelSlot, which would light its crystals.
 func _build_piece(cell: Vector2i, kind: String) -> void:
 	var size: Vector3 = PIECES[kind][1]
-	var model: Node3D = (load("res://assets/voxels/%s.glb" % PIECES[kind][0]) as PackedScene).instantiate()
+	var model: Node3D = (load(CuteLook.model_path("res://assets/voxels/%s.glb" % PIECES[kind][0])) as PackedScene).instantiate()
 	model.name = "Piece%s" % kind
 	model.scale = Vector3.ONE * PIECE_VOXEL_M
 	model.rotation.y = PIECE_YAW[kind]

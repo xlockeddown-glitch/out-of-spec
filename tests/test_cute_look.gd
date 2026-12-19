@@ -37,6 +37,39 @@ func test_default_off() -> String:
 	return problem
 
 
+## Slice 360: the nature placers load through CuteLook, and a zone prop's cached mesh follows the toggle.
+func test_nature_placers_swap() -> String:
+	for script_path: String in ["env_dressing", "hill_dressing", "farm_grid", "zone_scatter", "big_scatter",
+			"belt_hub", "belt_claim", "ore_fissure", "tunnel_rock", "landmark_dressing"]:
+		var script := load("res://scripts/world/%s.gd" % script_path) as GDScript
+		if script == null or not script.source_code.contains("CuteLook.model_path("):
+			return "%s does not load through CuteLook.model_path" % script_path
+	var previous: String = GameSettings.path
+	GameSettings.path = "user://test_cute_look_nature.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	ZoneScatter.reset()
+	var problem: String = ""
+	var shipped: String = "res://assets/voxels/polar_ice_spire.glb"
+	var cute: String = "res://assets/voxels_cute/polar_ice_spire.glb"
+	var off_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
+	if CuteLook.model_path(shipped) != shipped or ZoneScatter._model_sources.get(&"polar_ice_spire", "") != shipped:
+		problem = "Cute look off still swapped the zone prop"
+	GameSettings.set_cute_look(true)
+	if ResourceLoader.exists(cute):
+		if CuteLook.model_path(shipped) != cute:
+			problem = "Cute nature model was not selected"
+		var on_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
+		if ZoneScatter._model_sources.get(&"polar_ice_spire", "") != cute or (off_mesh != null and on_mesh == off_mesh):
+			problem = "Zone prop cache reused the shipped mesh after turning the cute look on"
+	GameSettings.set_cute_look(false)
+	ZoneScatter.reset()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = previous
+	GameSettings.reset()
+	return problem
+
+
 func test_box_mesh() -> String:
 	var size := Vector3(0.5, 0.4, 0.3)
 	var mesh: Mesh = CuteLook.box_mesh(size)
