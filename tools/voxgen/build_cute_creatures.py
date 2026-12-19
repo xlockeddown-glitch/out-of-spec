@@ -15,7 +15,7 @@ SHEET_DIR = HERE / "sheets_cute"
 SHIPPED = (HERE.parents[1] / "assets" / "voxels").resolve()
 DEFAULT_OUT = HERE.parents[1] / "assets" / "voxels_cute"
 NAMES = ("dome_hen", "dome_goat", "dome_rabbit", "live_tarantula")
-GLB_SCALE = 0.5  # sheets are drawn at 0.05 m voxels; the root node halves them to the shipped size
+GLB_SCALE = 0.5  # sheets are drawn at 0.05 m voxels; the vertices are baked to half, matching the shipped size
 PART = "spider"  # same part name the shipped creatures use
 
 
