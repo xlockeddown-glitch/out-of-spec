@@ -24,7 +24,7 @@ func test_layout_ignores_the_active_seed() -> String:
 	return problem
 
 
-## A load checks the save before its seed is active, and the check draws the pockets.
+## Whoever asks for a farm's pockets before its seed is active gets that farm's.
 func test_ore_pockets_ignore_the_active_seed() -> String:
 	var saved: int = GameState.world_seed
 	var problem: String = ""
@@ -41,6 +41,32 @@ func test_ore_pockets_ignore_the_active_seed() -> String:
 			break
 	_start_on(saved)
 	return problem
+
+
+## An older farm whose first pockets were drawn round another seed's rocks could grow a
+## new one on a cell that is a first pocket now. It must still load, and pay once there.
+func test_older_farm_with_a_grown_pocket_on_a_first_one_loads() -> String:
+	var saved: Dictionary = GameState.farm_to_dict().duplicate(true)
+	var older: Dictionary = saved.duplicate(true)
+	var first: Array[Vector2i] = OrePocket.cells(POCKET_SEEDS[0]).duplicate()
+	var grown: Array[Vector2i] = [first[1]]
+	older["world_seed"] = POCKET_SEEDS[0]
+	older["dug"] = {}
+	older["found_pockets"] = {first[0]: true}
+	older["new_pockets"] = grown
+	older["pocket_pending"] = {}
+	var problem: String = GameState.farm_from_dict(older)
+	if problem == "" and not GameState.is_live_pocket(first[1]):
+		problem = "The pocket on both lists is not live"
+	if problem == "":
+		GameState.found_pockets[first[1]] = true
+		if GameState.is_live_pocket(first[1]):
+			problem = "The pocket on both lists can be dug twice"
+		else:
+			problem = GameState.farm_dict_problem(GameState.farm_to_dict())
+	var restored: String = GameState.farm_from_dict(saved)
+	PathNetwork.reset()
+	return problem if problem != "" else restored
 
 
 ## The seed stamp still matches after a reset, so the cells themselves must go.

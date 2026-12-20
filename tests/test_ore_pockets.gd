@@ -370,11 +370,15 @@ func test_a_save_is_refused_if_its_new_pockets_cant_be_there() -> String:
 	good["new_pockets"] = [fine]
 	if gs.farm_dict_problem(good) != "":
 		problems.append("New pockets must load: %s" % gs.farm_dict_problem(good))
+	# Older farms can hold one on a first pocket's cell (see test_scatter_seed_history.gd).
+	var overlap: Dictionary = good.duplicate(true)
+	overlap["new_pockets"] = [OrePocket.cells(SEED)[2]]
+	if gs.farm_dict_problem(overlap) != "":
+		problems.append("A new pocket on a first one must load: %s" % gs.farm_dict_problem(overlap))
 	var bads: Array[Array] = [
 		["new_pockets", [Vector2i(9999, 0)]], ["new_pockets", [fine, fine]], ["new_pockets", ["x"]],
 		["new_pockets", {}], ["pocket_pending", { Vector2i(6, 6): 3 }], ["pocket_pending", { cell: -1 }],
 		["pocket_pending", { cell: "3" }], ["pocket_pending", []],
-		["new_pockets", [OrePocket.cells(SEED)[2]]],
 		["pocket_pending", { cell: 3, other: 3 }],
 	]
 	for bad: Array in bads:
