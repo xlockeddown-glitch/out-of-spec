@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 
 import cute_nature as cn
+from build_cute_props import PROPS, write_prop
 
 SHIPPED = (Path(__file__).resolve().parents[2] / "assets/voxels").resolve()
 
@@ -28,6 +29,9 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("not a nature model: " + ", ".join(unknown))
     out.mkdir(parents=True, exist_ok=True)
     for name in args.names or cn.NATURE:
+        if name in PROPS:
+            write_prop(name, out / f"{name}.glb")
+            continue
         model, voxel_m = cn.build_nature(name)
         target = out / f"{model.name}.glb"
         if inside_shipped(target):

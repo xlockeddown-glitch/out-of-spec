@@ -6,6 +6,8 @@ extends Node3D
 ## find markers, and cracked thermal vents. Shows only; no rules.
 ## Palette and sizes are [PLACEHOLDER].
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 const ORE: Color = TunnelLook.CRYSTAL
 const MINERAL: Color = TunnelLook.BRASS
 const SAMPLE: Color = TunnelLook.ICE
@@ -56,6 +58,9 @@ func build_lift(depth: int, repaired: bool) -> void:
 	lift.position = ZoneDepth.lift_position(depth)
 	add_child(lift)
 	LiftBeacon.add_to_lift(lift, repaired)
+	if CuteLook.enabled():
+		CuteProps.lift(lift, repaired)
+		return
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.55, 0.10, 2.55)), Vector3(0.0, 0.05, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.35, 0.08, 2.35)), Vector3(0.0, 0.10, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
 	var post_mat: Material = TunnelLook.flat_mat(TunnelLook.STEEL if repaired else TunnelLook.BASALT_DARK)

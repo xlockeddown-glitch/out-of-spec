@@ -4,6 +4,8 @@ extends RefCounted
 ## Built from the lift's own position only (seeded for the zone depths via ZoneDepth.lift_position, the fixed
 ## MoonDepth.LIFT_AT for the Outer Moons' depth 3), with no collision, so host and guest match.
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 const EMISSION_ENERGY := 2.6  # [PLACEHOLDER]
 const AMBER := Color("#ffb000")
 ## A broken lift's beacon is dim and dull red, not amber: it reads as dead from afar. It follows the synced
@@ -48,6 +50,10 @@ static func make(repaired: bool = true) -> Node3D:
 	cap.mesh = cap_mesh
 	cap.position.y = POST_SIZE.y + 0.17
 	beacon.add_child(cap)
+	if CuteLook.enabled():
+		CuteProps.marker(post, cap)
+		post.material_override = amber
+		cap.material_override = amber
 	return beacon
 
 
@@ -71,6 +77,8 @@ static func set_repaired(beacon: Node3D, repaired: bool) -> void:
 		var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
 		if box != null:
 			box.material = mat
+		elif mesh != null and CuteLook.enabled():
+			mesh.material_override = mat
 
 
 ## True when the beacon is drawn in its broken look.
@@ -80,6 +88,9 @@ static func is_broken(beacon: Node3D) -> bool:
 	var mesh := beacon.get_node_or_null("Lamp") as MeshInstance3D
 	var box: BoxMesh = null if mesh == null else mesh.mesh as BoxMesh
 	if box == null:
+		if mesh != null and CuteLook.enabled():
+			var glow := mesh.material_override as StandardMaterial3D
+			return glow != null and glow.emission_energy_multiplier < EMISSION_ENERGY * 0.5
 		return false
 	var mat := box.material as StandardMaterial3D
 	return mat != null and mat.emission_energy_multiplier < EMISSION_ENERGY * 0.5

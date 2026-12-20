@@ -119,6 +119,7 @@ class MeshModel:
     def __init__(self, name: str, offset: tuple[float, float, float] = (0.0, 0.0, 0.0)):
         self.name = name
         self.offset = offset
+        self.roughness: float | None = None
         self.glass_parts: set[str] = set()
         # part -> colour -> [positions, normals, indices] chunks
         self.parts: dict[str, dict[str, list]] = {}
@@ -185,6 +186,8 @@ class MeshModel:
                 "pbrMetallicRoughness": {"baseColorFactor": lin + [GLASS_ALPHA if glass else 1.0],
                                          "metallicFactor": 0.0, "roughnessFactor": 0.1 if glass else 0.85},
             }
+            if self.roughness is not None:
+                mat["pbrMetallicRoughness"]["roughnessFactor"] = self.roughness
             if glass:
                 mat["alphaMode"] = "BLEND"
                 mat["doubleSided"] = True
