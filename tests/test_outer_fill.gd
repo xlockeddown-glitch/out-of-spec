@@ -174,6 +174,38 @@ func test_live_seed_and_stale_masks() -> String:
 	return "Missing relay mast near %s" % downlink
 
 
+func test_drawn_size_matches_reserved_footprint() -> String:
+	var saved := GameState.world_seed
+	GameState.world_seed = 357
+	var fill := OuterFill.new()
+	fill.build(357)
+	var reach := {}
+	var problem := ""
+	for p: Dictionary in fill.pieces:
+		if not reach.has(p.model):
+			var info: Dictionary = fill._model_info(p.model)
+			var furthest := 0.0
+			if info.has("mesh"):
+				for v: Vector3 in info.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					furthest = maxf(furthest, Vector2(v.x, v.z).length())
+			reach[p.model] = furthest
+		if reach[p.model] <= 0.0:
+			problem = "No mesh for %s" % p.model
+			break
+		var pose: Transform3D = p.pose
+		var drawn: float = reach[p.model] * Vector2(pose.basis.x.x, pose.basis.x.z).length()
+		var corner: Vector2 = (p.at / OuterFill.CHUNK).floor() * OuterFill.CHUNK
+		var off: float = (Vector2(pose.origin.x, pose.origin.z) + corner).distance_to(p.at)
+		if off + drawn > p.radius + 0.01:
+			problem = "%s draws outside its footprint at %s" % [p.model, p.at]
+			break
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	fill.free()
+	return problem
+
+
 func test_drawn_path_points() -> String:
 	var pad := BiomeData.marker(BiomeMarkers.spoke_ids()[0])
 	if not OuterFill.on_drawn_path(pad, 0.0):
