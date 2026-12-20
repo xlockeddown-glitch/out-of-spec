@@ -1,0 +1,171 @@
+extends RefCounted
+
+
+func test_seeded_clearance_and_density() -> String:
+	var fill := OuterFill.new()
+	var first: Array[Dictionary] = []
+	var problem := ""
+	for world_seed: int in [357, 357, 7, 424242, 99]:
+		fill.layout(world_seed)
+		if first.is_empty():
+			first = fill.pieces
+		elif (first == fill.pieces) != (world_seed == 357):
+			problem = "Unexpected repeatability for seed %d" % world_seed
+			break
+		problem = _check_layout(fill.pieces, world_seed)
+		if problem != "":
+			problem = "%d: %s" % [world_seed, problem]
+			break
+	fill.free()
+	return problem
+
+
+func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
+	var blocked := SurfaceScatter.keep_clear(world_seed, true)
+	blocked.merge(BigScatter.keep_clear(world_seed, true, true))
+	for rock: Dictionary in BigScatter.props(world_seed):
+		for cell: Vector2i in rock.cells:
+			blocked[cell] = true
+	var centres := {}
+	var counts := {}
+	var shoulders := 0
+	var checked := {}
+	var lamps: Array[Vector2] = []
+	for id: StringName in RoadLamps.lamp_ids():
+		lamps.append_array(RoadLamps.spots(id))
+	for p: Dictionary in list:
+		var at: Vector2 = p.at
+		var r: float = p.radius
+		if not checked.has(p.model):
+			if not ResourceLoader.exists(OuterFill.ROOT + p.model + ".glb"):
+				return "Missing cute model " + p.model
+			checked[p.model] = true
+		if not OuterFill.SITES.has(p.biome) or BiomeData.biome_at(at) != p.biome:
+			return "Wrong biome at %s" % at
+		for i: int in 24:
+			if BiomeData.biome_at(at + Vector2.from_angle(i * TAU / 24) * r) != p.biome:
+				return "Footprint crosses a biome boundary at %s" % at
+		if OuterFill.on_drawn_path(at, r):
+			return "Drawn road or pad under %s" % at
+		if p.site == "" and OuterFill.on_drawn_path(at, r + 5.3):
+			shoulders += 1
+		for plaza: Dictionary in StationLayout.plazas():
+			if at.distance_to(StationLayout.point(plaza.at)) < StationLayout.plaza_radius(plaza) + 5.0 + r:
+				return "Plaza encroachment at %s" % at
+		for point: Vector2 in [LarderWing.PAD_CRATE_AT, Shuttle.TERMINAL_AT]:
+			if at.distance_to(point) < r + Shuttle.REACH_M:
+				return "Shuttle or harvest interaction at %s" % at
+		if at.distance_to(Vector2(GameState.SENTINEL_AT.x, GameState.SENTINEL_AT.z)) < r + GameState.SENTINEL_REACH_M:
+			return "Sentinel interaction at %s" % at
+		if not FrostDressing.pool_near(at, r, world_seed).is_empty():
+			return "Fishing pool under %s" % at
+		for door: Vector3 in BigScatter.surface_ways_in():
+			if at.distance_to(Vector2(door.x, door.z)) < r + SurfaceScatter.ENTRANCE_CLEAR_M:
+				return "Entrance at %s" % at
+		for sign: Dictionary in ExitSignposts.signs():
+			if at.distance_to(sign.at) < r + BigScatter.SIGN_CLEAR_M:
+				return "Sign at %s" % at
+		for lamp: Vector2 in lamps:
+			if at.distance_to(lamp) < r + RoadLamps.HEAD_SIZE_M * 0.5:
+				return "Lamp at %s" % at
+		for i: int in p.cluster:
+			var other := list[i]
+			if at.distance_to(other.at) < r + float(other.radius) + 4.0:
+				return "Driving gap under four metres at %s" % at
+		var cells: Dictionary[Vector2i, bool] = {}
+		SurfaceScatter._mark_circle(cells, at, r)
+		for cell: Vector2i in cells:
+			if blocked.has(cell) or BiomeMarkers.is_blocked_cell(cell) or not cell in p.cells:
+				return "Reserved or untracked cell %s at %s" % [cell, at]
+		if p.site != "":
+			centres.get_or_add(p.site, at)
+			counts[p.site] = int(counts.get(p.site, 0)) + 1
+	if shoulders < 5:
+		return "Too few shoulder pieces"
+	for biome: StringName in OuterFill.SITES:
+		for site: String in OuterFill.SITES[biome]:
+			if counts.get(site, 0) != OuterFill.RECIPES[site].size():
+				return "Missing or incomplete " + site
+		# Compare filler per square metre inside 6 m to the next equal-area annulus.
+		var inner := 0
+		var ring := 0
+		var open := 0
+		for p: Dictionary in list:
+			if p.biome != biome or p.site != "":
+				continue
+			var distance := INF
+			for site: String in OuterFill.SITES[biome]:
+				distance = minf(distance, centres[site].distance_squared_to(p.at))
+			if distance <= 36:
+				inner += 1
+			elif distance <= 72:
+				ring += 1
+			else:
+				open += 1
+		if inner <= ring or open < 8:
+			return "%s filler density %d near, %d ring, %d open" % [biome, inner, ring, open]
+	return ""
+
+
+func test_install_follows_cute_look() -> String:
+	var world := Node3D.new()
+	var old_path := GameSettings.path
+	var old_flag := CuteLook._command_line
+	GameSettings.path = "user://test_outer_fill_off.cfg"
+	CuteLook._command_line = false
+	OuterFill.install(world)
+	var empty := world.get_child_count() == 0
+	CuteLook._command_line = true
+	OuterFill.install(world)
+	var installed := world.get_child_count() == 1 and world.get_child(0) is OuterFill
+	CuteLook._command_line = old_flag
+	GameSettings.path = old_path
+	GameSettings.reset()
+	world.free()
+	if not empty:
+		return "Disabled look added outer dressing"
+	return "" if installed else "Cute look did not add outer dressing"
+
+
+func test_render_only_and_edits() -> String:
+	var fill := OuterFill.new()
+	fill.build(357)
+	var problem := ""
+	for child: Node in fill.get_children():
+		if not (child is MultiMeshInstance3D or child is CPUParticles3D):
+			problem = "Unexpected outer node " + child.get_class()
+	if not fill.find_children("*", "CollisionObject3D", true, false).is_empty():
+		problem = "Decoration introduced collisions"
+	var saved_dug := GameState.dug
+	var saved_stone := GameState.stone_pieces
+	var saved_structures := GameState.structures
+	GameState.dug = {}
+	GameState.stone_pieces = {}
+	GameState.structures = {}
+	fill._refresh()
+	var before := _visible(fill)
+	var cell: Vector2i = fill.pieces[0].cells.back()
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.structures]:
+		if is_same(edits, GameState.structures):
+			edits[cell] = {"kind": Structures.kinds()[0], "rot": 0}
+		else:
+			edits[cell] = 1
+		fill._refresh()
+		if _visible(fill) >= before:
+			problem = "An edit left a covered piece visible"
+		edits.clear()
+		fill._refresh()
+		if _visible(fill) != before:
+			problem = "Cleared edit left a piece hidden"
+	GameState.dug = saved_dug
+	GameState.stone_pieces = saved_stone
+	GameState.structures = saved_structures
+	fill.free()
+	return problem
+
+
+func _visible(fill: OuterFill) -> int:
+	var count := 0
+	for node: MultiMeshInstance3D in fill.find_children("*", "MultiMeshInstance3D", true, false):
+		count += node.multimesh.visible_instance_count
+	return count

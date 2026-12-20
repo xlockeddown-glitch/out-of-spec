@@ -1097,7 +1097,74 @@ def mug_ring() -> Model:
     return m
 
 
+# Slice 370: ground-centred outer biome miniatures, in decimetres.
+def steam_vent() -> Model:
+    m = Model("steam_vent", (-8, 0, -8))
+    for y, (radius, tint) in enumerate([(7.7, "#57495F"), (7, "#796578"),
+                                         (5.8, "#998190"), (4.6, "#B59495")]):
+        m.disc_y("vent", 8, 8, radius, y, tint, hollow=2)
+    m.disc_y("vent", 8, 8, 2, 1, "#493E56")
+    for x, z, h in [(3, 6, 4), (10, 12, 3), (12, 5, 5)]:
+        for y in range(h):
+            m.disc_y("vent", x, z, 2 if y < h - 1 else 1.5, y,
+                     "#F0BF83" if y == h - 1 else "#766276")
+    return m
+
+
+def frozen_pond() -> Model:
+    m = Model("frozen_pond", (-23, 0, -19))
+    for x in range(46):
+        for z in range(38):
+            u, v = (x - 22.5) / 21, (z - 18.5) / 16
+            a = math.atan2(v, u)
+            d = math.hypot(u, v) + .06 * math.sin(3*a) + .035 * math.cos(5*a)
+            if d > 1:
+                continue
+            m.put("pond", x, 0, z, "#839FBF")
+            color = "#68C2D4" if d < .61 else "#99DAE4"
+            if (x + z in (31, 32, 36) and .16 < d < .54) or (x + z == 50 and d < .44):
+                color = "#D5F5F1"
+            m.put("pond", x, 1, z, color if d < .84 else "#C4DEEF")
+            if d >= .86:
+                m.put("pond", x, 2, z, "#EEF4FF")
+                if math.sin(5*a) > .52 and d > .91:
+                    m.put("pond", x, 3, z, "#FCF8FA")
+    return m
+
+
+def snow_pebbles() -> Model:
+    m = Model("snow_pebbles", (-7, 0, -5))
+    for x, z, r in [(4, 4, 3.4), (10, 6, 2.6), (8, 2, 1.55), (2, 8, 1.45)]:
+        m.disc_y("stones", x, z, r, 0, "#807D9F")
+        m.disc_y("stones", x, z, r * .88, 1, "#B3CADE")
+        m.disc_y("stones", x, z, r * .73, 2, "#F3F8FF")
+    return m
+
+
+def cracked_crater() -> Model:
+    m = Model("cracked_crater", (-16, 0, -16))
+    for x in range(32):
+        for z in range(32):
+            u, v = x - 15.5, z - 15.5
+            a = math.atan2(v, u)
+            d = math.hypot(u, v) + .7 * math.cos(5*a)
+            if d > 15:
+                continue
+            crack = abs(math.sin(2*a + .14*math.sin(d))) * d < 1.1
+            m.put("bowl", x, 0, z, "#534258" if crack else "#976E72")
+            if d > 9 and not crack:
+                h = 1 + int(10 < d < 14) + int(11 < d < 13 and math.cos(7*a) > 0)
+                m.box("bowl", x, x, 1, h, z, z, "#BA8879")
+                m.put("bowl", x, h, z, "#DDA784" if h > 1 else "#B7877B")
+    return m
+
+
+OUTER_MODELS = [(steam_vent, .1), (frozen_pond, .1), (snow_pebbles, .1), (cracked_crater, .1)]
+# End slice 370.
+
+
 MODELS = [
+    *OUTER_MODELS,
     (lambda: tractor(False), 0.1), (lambda: tractor(True), 0.1),
     (terrarium, 0.1), (curlyhair, 0.1), (bram_bay, 0.2), (ore_fissure, 0.2),
     (drop_pod, 0.2), (aud1t, 0.2), (relay_mast, 0.5),

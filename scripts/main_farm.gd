@@ -269,6 +269,7 @@ func _ready() -> void:
 	var env := EnvDressing.new()
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
+	OuterFill.install($WorldView/WorldViewport/World)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)

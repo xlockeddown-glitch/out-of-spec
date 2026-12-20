@@ -1,0 +1,460 @@
+class_name OuterFill
+extends Node3D
+## Cute-only surface miniatures. Distances and recipe radii are metres.
+const ROOT := "res://assets/voxels_cute/"
+const CHUNK := 32.0
+const GAP := 4.0
+const B := &"basalt_ridge"
+const F := &"frost_flats"
+const L := &"lab_quarter"
+const P := &"landing_field"
+# Preferred locations. Search outwards for an undisturbed site on each seed.
+const SITES := {
+	B: {"chimneys": Vector2(39, -41), "impact": Vector2(54, -21)},
+	F: {"pond": Vector2(11, -86), "ridge": Vector2(-15, -103)},
+	L: {"survey": Vector2(-54, -42), "wreck": Vector2(-31, -49)},
+	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106)},
+}
+# Model, radius, local x and z. The first piece is the centre.
+const RECIPES := {
+	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
+		["basalt_column_cluster", 1.05, -2.3, -1.2], ["steam_vent", 0.65, -1, 2.1]],
+	"impact": [["cracked_crater", 1.85, 0, 0], ["env_basalt_rubble_variant", 0.85, -2.7, 0.6],
+		["env_ventifact_rock_b", 0.7, 2.3, -1.3], ["env_basalt_rubble_variant", 0.55, -1, -2.3]],
+	"pond": [["frozen_pond", 2.85, 0, 0], ["polar_ice_spire", 1.15, -3.7, -1.7],
+		["env_frost_rock", 1.15, 0, -4.1], ["polar_ice_spire", 0.76, 3.7, 0.7],
+		["env_frost_rock", 0.83, -3.3, 1.9], ["env_frost_rock", 0.94, 2.8, -2.7],
+		["snow_pebbles", 0.7, 1.1, 3.5]],
+	"ridge": [["env_ice_cliff_chunk", 1.75, 0, 0], ["env_ice_cliff_chunk", 1.37, -3.2, 0.2],
+		["env_ice_cliff_chunk", 1.16, 3.0, 0.6], ["polar_ice_spire", 0.92, -1.9, -2.1]],
+	"survey": [["plateau_weather_mast", 0.85, 0, 0], ["env_wind_sock_mast", 1.23, -2.3, -0.5],
+		["field_survey_tripod", 0.79, 1.4, 1.2], ["env_survey_stake_flag", 0.38, -1.6, 1.8],
+		["env_survey_stake_flag", 0.35, 2.2, -1.4]],
+	"wreck": [["cracked_crater", 2.0, 0, 0], ["env_old_lander_debris", 1.04, 0, 0],
+		["env_crater_rim_small", 0.88, -2.8, -0.9], ["env_old_lander_debris", 0.58, 2.6, 0.4]],
+	"cargo": [["drop_pod", 1.42, 0, 0], ["shipping_pallet", 1.08, 2.6, 0.2],
+		["harvest_crate", 0.69, 2.6, 0.2], ["shipping_pallet", 0.86, -0.5, 2.4],
+		["harvest_crate", 0.58, -0.5, 2.4]],
+	"corner": [["env_wind_sock_mast", 1.35, 0, 0], ["env_storm_marker_beacon", 0.5, -2.1, 0],
+		["env_storm_marker_beacon", 0.45, 0, 2.2], ["env_survey_stake_flag", 0.43, 2, 0]],
+}
+const FILL := {
+	B: [["env_basalt_rubble_variant", 0.85], ["env_ventifact_rock", 0.94], ["env_layered_outcrop", 1.2],
+		["scatter_pebbles_cluster", 0.69], ["env_lichen_crust_rock", 0.71], ["env_dust_drift", 0.87]],
+	F: [["polar_frost_drift", 1.14], ["env_frost_patch", 1.12], ["env_frost_rock", 0.83],
+		["snow_pebbles", 0.76], ["zone_polar_co2_slab", 0.92]],
+	L: [["env_hematite_blueberries", 0.83], ["env_greenhouse_moss_patch", 0.87],
+		["env_lichen_crust_rock", 0.7], ["scatter_pebbles_cluster", 0.61], ["plateau_poppy", 0.47]],
+	P: [["scatter_pebbles_cluster", 0.77], ["env_dust_drift", 1.1], ["env_old_lander_debris", 0.42],
+		["env_dust_drift", 0.8], ["scatter_pebbles_cluster", 0.58]],
+}
+
+static var _roads: Array[Array] = []
+static var _pads: Array[Rect2] = []
+static var _circles: Array[Vector3] = []
+var pieces: Array[Dictionary] = []
+var _blocked: Dictionary[Vector2i, bool] = {}
+var _occupied: Dictionary[Vector2i, Array] = {}
+var _seed: int
+var _roll: int
+var _groups: Dictionary = {}
+var _steam: Dictionary = {}
+var _clay := StandardMaterial3D.new()
+
+
+static func on_drawn_path(at: Vector2, margin: float) -> bool:
+	if _roads.is_empty():
+		_pads = RoadSurface.pad_rects()
+		for i: int in PathNetwork.paths().size():
+			var rows := RoadSurface.samples(RoadSurface.drawing_line(i), true)
+			if rows.is_empty():
+				continue
+			var bounds := Rect2(rows[0][0], Vector2.ZERO)
+			for row: Array in rows:
+				bounds = bounds.expand(row[0])
+			_roads.append([bounds, rows])
+		for id: String in PathNetwork.nodes():
+			if PathNetwork.is_junction(id):
+				continue
+			var box := RoadSurface.destination(id)
+			if box.has_area():
+				_pads.append(box)
+			else:
+				var pos := PathNetwork.node_at(id)
+				_circles.append(Vector3(pos.x, pos.y, 2))
+		for plaza: Dictionary in StationLayout.plazas():
+			var pos := StationLayout.point(plaza.at)
+			_circles.append(Vector3(pos.x, pos.y, RoadSurface.plaza_m(plaza)))
+	var extra := margin + RoadSurface.FILLET_M
+	for pad: Rect2 in _pads:
+		if pad.grow(extra).has_point(at):
+			return true
+	for circle: Vector3 in _circles:
+		if at.distance_to(Vector2(circle.x, circle.y)) <= extra + circle.z:
+			return true
+	var width := RoadSurface.reach_m(true) + extra
+	for road: Array in _roads:
+		if not road[0].grow(width).has_point(at):
+			continue
+		var rows: Array = road[1]
+		for i: int in rows.size() - 1:
+			if BiomeData.segment_gap(at, rows[i][0], rows[i + 1][0]) <= width:
+				return true
+	return false
+
+
+func _reserve() -> void:
+	# Use the drive-limit versions of both masks. The default planting slope
+	# vetoes whole cells on the ridge, including tiny level shelves.
+	_blocked = SurfaceScatter.keep_clear(_seed, true)
+	_blocked.merge(BigScatter.keep_clear(_seed, true, true))
+	# The shared fixed mask may have been populated before a save changed
+	# the world seed. Include the current hill layout on a live reload too.
+	for box: Vector4 in BiomeData.spots(_seed):
+		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))
+	var plants := LandingDressing.plants() if _seed == GameState.world_seed else HillDressing.plants(_seed)
+	for plant: HillDressing.Placed in plants:
+		SurfaceScatter._mark_box(_blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
+	for prop: Dictionary in BigScatter.props(_seed):
+		for cell: Vector2i in prop.cells:
+			_blocked[cell] = true
+	_occupied.clear()
+	_obstacle(LarderWing.PAD_CRATE_AT, Shuttle.REACH_M)
+	_obstacle(Shuttle.TERMINAL_AT, Shuttle.REACH_M)
+	_obstacle(GameState.tractor_errand_at(), GameState.TRACTOR_REACH_M)
+	_obstacle(Vector2(GameState.SENTINEL_AT.x, GameState.SENTINEL_AT.z), GameState.SENTINEL_REACH_M)
+	for edge: Dictionary in RoadEdges.pieces(_seed):
+		_obstacle(edge.at, RoadEdges.piece_reach_m())
+	for prop: Dictionary in SurfaceScatter.props(_seed):
+		var size: Vector3i = SurfaceScatter.SMALL[prop.kind][1]
+		_obstacle(prop.at, Vector2(size.x, size.z).length() * prop.scale / 32.0)
+	for plaza: Dictionary in StationLayout.plazas():
+		_obstacle(StationLayout.point(plaza.at), StationLayout.plaza_radius(plaza) + 5.0)
+	for prop: Dictionary in EnvScatter.permanent_props(_seed):
+		_obstacle(prop.at, 13.0 * EnvDressing.draw_scale(prop))
+	# Winter includes frost and moss, summer adds track scars. Reserve lee
+	# drifts too, so a change of season never moves these miniatures.
+	for season: StringName in [&"winter", &"summer"]:
+		for prop: Dictionary in EnvScatter._seasonal_for(_seed, season, season == &"winter"):
+			_obstacle(prop.at, 14.0 * EnvDressing.draw_scale(prop))
+
+
+func _obstacle(at: Vector2, radius: float) -> void:
+	# Index expanded circles by 8 m squares. Three metres covers the largest
+	# candidate radius, so each trial needs just its own bucket.
+	var extent := Vector2.ONE * (radius + 3.0)
+	var lo := Vector2i(((at - extent) / 8.0).floor())
+	var hi := Vector2i(((at + extent) / 8.0).floor())
+	for z: int in range(lo.y, hi.y + 1):
+		for x: int in range(lo.x, hi.x + 1):
+			_occupied.get_or_add(Vector2i(x, z), []).append(Vector3(at.x, at.y, radius))
+
+
+func _random() -> float:
+	_roll += 1
+	return SurfaceScatter.cell_hash(_seed, _roll, 370, 13) / 4294967296.0
+
+
+func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: float,
+		site: String, start: int) -> bool:
+	if maxf(absf(at.x), absf(at.y)) + r >= Terrain.HALF_M:
+		return false
+	if at.distance_to(BiomeData.centre(biome)) + r > BiomeData.reach(biome):
+		return false
+	var cells: Dictionary[Vector2i, bool] = {}
+	SurfaceScatter._mark_circle(cells, at, r)
+	for cell: Vector2i in cells:
+		if _blocked.has(cell):
+			return false
+	for other: Vector3 in _occupied.get(Vector2i((at / 8.0).floor()), []):
+		if at.distance_to(Vector2(other.x, other.y)) < r + other.z:
+			return false
+	for i: int in pieces.size():
+		var other := pieces[i]
+		var gap := GAP if i < start else 0.04
+		if at.distance_to(other.at) < r + float(other.radius) + gap:
+			return false
+	if on_drawn_path(at, r + (2.5 if site != "" else 0.82)):
+		return false
+	# A spoke wins within its reach on its side of the nearest-centre
+	# bisector. Check the full disc, including between the slope samples.
+	var centre := BiomeData.centre(biome)
+	if at.length() <= BiomeData.reach(BiomeData.FARM) + r or BiomeData.biome_at(at) != biome:
+		return false
+	for id: StringName in SITES:
+		if id == biome:
+			continue
+		var rival := BiomeData.centre(id)
+		if at.distance_to(rival) > BiomeData.reach(id) + r:
+			continue
+		if (at - centre.lerp(rival, 0.5)).dot(rival.direction_to(centre)) <= r:
+			return false
+	var height := Terrain.height(at, {}, true)
+	# Fit a plane through opposite samples. Keep verticals upright and
+	# conform the base to the grade, rejecting steep or uneven footprints.
+	var slope := Vector2.ZERO
+	if not model in ["frozen_pond", "shipping_pallet", "drop_pod"]:
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			var rise := Terrain.height(at + axis * r, {}, true) - Terrain.height(at - axis * r, {}, true)
+			slope += axis * rise / (2.0 * r)
+	if slope.length() > 0.32:
+		return false
+	var low := height
+	var high := height
+	for i: int in (18 if r > 1.0 else 12):
+		var point := at + Vector2.from_angle(TAU * i / (12 if i < 12 else 6)) * r * (1.0 if i < 12 else 0.55)
+		if Terrain.is_deep(point, true):
+			return false
+		var h := Terrain.height(point, {}, true) - slope.dot(point - at)
+		low = minf(low, h)
+		high = maxf(high, h)
+	if high - low > minf(0.13, r * 0.23):
+		return false
+	pieces.append({"at": at, "radius": r, "model": model, "yaw": yaw, "y": low - 0.012, "slope": slope,
+		"biome": biome, "site": site, "cluster": start, "cells": cells.keys()})
+	return true
+
+
+func _landmark(biome: StringName, site: String, target: Vector2) -> void:
+	var start := pieces.size()
+	var recipe: Array = RECIPES[site]
+	var phase := _random() * TAU
+	for attempt: int in 1800:
+		var angle := phase + attempt * 2.399963
+		var radius := sqrt(float(attempt % 600)) * 1.35
+		var centre: Vector2 = target + Vector2.from_angle(angle) * radius
+		var factor := 1.0 if attempt < 600 else (0.8 if attempt < 1200 else 0.63)
+		for item: Array in recipe:
+			var offset := Vector2(item[2], item[3]).rotated(angle) * factor
+			var at := centre + offset
+			var r: float = item[1] * factor
+			if item[0] == "harvest_crate" or (item[0] == "env_old_lander_debris" and offset == Vector2.ZERO):
+				# Nested in the crater or sitting on the preceding pallet.
+				var base: Dictionary = pieces.back()
+				var top := base.duplicate()
+				top.model = item[0]
+				top.radius = r
+				top.support = pieces.size() - 1
+				pieces.append(top)
+			elif not _try_piece(biome, at, item[0], r, -angle, site, start):
+				if offset == Vector2.ZERO:
+					break
+				# Fan companions around the centre to adapt to existing rocks.
+				var found := false
+				for turn: int in range(1, 12):
+					at = centre + offset.rotated(turn * 2.399963)
+					if _try_piece(biome, at, item[0], r, -angle, site, start):
+						found = true
+						break
+				if not found:
+					break
+		if pieces.size() - start == recipe.size():
+			return
+		pieces.resize(start)
+	push_warning("No clear site for " + site)
+
+
+func _filler(biome: StringName, centre: Vector2, count: int, start: int) -> void:
+	var menu: Array = FILL[biome]
+	for attempt: int in count * 10:
+		var item: Array = menu[int(_random() * menu.size())]
+		var at := centre
+		if pieces.size() > start:
+			var span := 5.8 if pieces[start].site != "" else 2.9
+			at += Vector2.from_angle(_random() * TAU) * (1.1 + _random() * (span - 1.1))
+		var r: float = item[1] * (0.72 + _random() * 0.58)
+		if _try_piece(biome, at, item[0], r, _random() * TAU, "", start):
+			count -= 1
+			if count == 0:
+				return
+		elif pieces.size() == start:
+			return
+
+
+func layout(world_seed: int) -> void:
+	_seed = world_seed
+	_roll = 0
+	pieces = []
+	_reserve()
+	for biome: StringName in SITES:
+		for site: String in SITES[biome]:
+			var start := pieces.size()
+			_landmark(biome, site, SITES[biome][site])
+			if pieces.size() > start:
+				_filler(biome, pieces[start].at, 9, start)
+	for biome: StringName in SITES:
+		var c := BiomeData.centre(biome)
+		var reach := BiomeData.reach(biome)
+		for i: int in 650:
+			var at: Vector2 = c + Vector2.from_angle(_random() * TAU) * sqrt(_random()) * reach
+			_filler(biome, at, 2 + int(_random() * 3), pieces.size())
+
+
+static func install(world: Node) -> void:
+	if CuteLook.enabled():
+		world.add_child(OuterFill.new())
+
+
+func _ready() -> void:
+	name = "OuterFill"
+	build(GameState.world_seed)
+	GameState.terrain_changed.connect(_refresh)
+	GameState.stone_changed.connect(_refresh)
+	GameState.structures_changed.connect(_refresh)
+	GameState.world_seed_changed.connect(_reseed, CONNECT_DEFERRED)
+
+
+func _reseed() -> void:
+	if _seed != GameState.world_seed:
+		build(GameState.world_seed)
+
+
+# The GLBs use voxel units, sometimes with an asymmetric origin (windsock).
+# Fit the furthest actual vertex to the reserved circle, including emit parts.
+func _model_info(model: String) -> Dictionary:
+	var scene := load(ROOT + model + ".glb") as PackedScene
+	var root := scene.instantiate()
+	# Collapse the GLB colour surfaces into one draw per model per chunk.
+	var parts: Array[Dictionary] = []
+	BigScatter._gather_stone(root, Transform3D.IDENTITY, parts)
+	root.free()
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var radius := 0.0
+	var bottom := INF
+	var top := -INF
+	for part: Dictionary in parts:
+		# At this scale the library cream reads as sand against lavender.
+		# Cool only the snow on these instances, leaving the GLBs untouched.
+		var color: Color = part.color
+		if model in ["env_frost_rock", "env_frost_patch"] and color.is_equal_approx(Color("#FFE4AC")):
+			color = Color("#EFF7FF")
+		var offset := vertices.size()
+		for v: Vector3 in part.verts:
+			radius = maxf(radius, Vector2(v.x, v.z).length())
+			bottom = minf(bottom, v.y)
+			top = maxf(top, v.y)
+			colors.append(color)
+		vertices.append_array(part.verts)
+		normals.append_array(part.norms)
+		if part.indices.is_empty():
+			for i: int in range(offset, vertices.size()):
+				indices.append(i)
+		else:
+			for index: int in part.indices:
+				indices.append(offset + index)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _clay)
+	return {"mesh": mesh, "radius": radius, "bottom": bottom, "height": top - bottom}
+
+
+func build(world_seed: int) -> void:
+	for child: Node in get_children():
+		child.free()
+	_groups.clear()
+	_steam.clear()
+	layout(world_seed)
+	_clay.vertex_color_use_as_albedo = true
+	_clay.vertex_color_is_srgb = true
+	_clay.roughness = 0.74
+	var models := {}
+	for i: int in pieces.size():
+		var p := pieces[i]
+		if not models.has(p.model):
+			models[p.model] = _model_info(p.model)
+			models[p.model].index = models.size() - 1
+		var info: Dictionary = models[p.model]
+		var s: float = p.radius / info.radius
+		var y: float = p.y
+		if p.has("support"):
+			var support: Dictionary = pieces[p.support]
+			y += support.height if p.model == "harvest_crate" else support.height * 0.25
+		p.height = s * info.height
+		var at: Vector2 = p.at
+		var chunk := Vector2i((at / CHUNK).floor())
+		var origin := Vector3(chunk.x * CHUNK, 0, chunk.y * CHUNK)
+		var pos := Vector3(at.x, y, at.y)
+		var plane := Basis.IDENTITY
+		plane.x.y = p.slope.x
+		plane.z.y = p.slope.y
+		p.pose = Transform3D(plane * Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * s), pos - origin - Vector3.UP * s * info.bottom)
+		if p.model == "steam_vent":
+			_steam[i] = _puffs(pos + Vector3.UP * p.height * 0.55)
+		var key := Vector3i(chunk.x, info.index, chunk.y)
+		if not _groups.has(key):
+			_groups[key] = {"ids": [], "origin": origin, "mesh": info.mesh}
+		_groups[key].ids.append(i)
+	for group: Dictionary in _groups.values():
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = group.mesh
+		multi.instance_count = group.ids.size()
+		group.multi = multi
+		var drawing := MultiMeshInstance3D.new()
+		drawing.position = group.origin
+		drawing.multimesh = multi
+		drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(drawing)
+	_refresh()
+
+
+func _puffs(pos: Vector3) -> CPUParticles3D:
+	var puff := SphereMesh.new()
+	puff.radial_segments = 8
+	puff.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	puff.material = mat
+	var mist := CPUParticles3D.new()
+	mist.mesh = puff
+	mist.amount = 6
+	mist.lifetime = 2.6
+	mist.preprocess = 2.6
+	mist.direction = Vector3(0.18, 1, 0)
+	mist.spread = 12
+	mist.gravity = Vector3.ZERO
+	mist.initial_velocity_min = 0.62
+	mist.initial_velocity_max = 0.85
+	mist.scale_amount_min = 0.36
+	mist.scale_amount_max = 0.65
+	mist.color_ramp = Gradient.new()
+	mist.color_ramp.colors = PackedColorArray([Color(1, 0.95, 0.87, 0.55), Color(0.84, 0.92, 1, 0)])
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist.position = pos
+	add_child(mist)
+	return mist
+
+
+func _refresh() -> void:
+	# Expand each structure once per edit, including its rotated footprint.
+	var built: Dictionary[Vector2i, bool] = {}
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, rec.kind, int(rec.get("rot", 0))):
+			built[cell] = true
+	for group: Dictionary in _groups.values():
+		var multi: MultiMesh = group.multi
+		var shown := 0
+		for i: int in group.ids:
+			var p := pieces[i]
+			var clear := true
+			for cell: Vector2i in p.cells:
+				if GameState.dug.has(cell) or GameState.stone_pieces.has(cell) or built.has(cell):
+					clear = false
+					break
+			if _steam.has(i):
+				_steam[i].visible = clear
+			if clear:
+				multi.set_instance_transform(shown, p.pose)
+				shown += 1
+		multi.visible_instance_count = shown
