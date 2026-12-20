@@ -91,6 +91,7 @@ const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(-3, 14, 2.0, 2.0),      # drop pod
 	Vector4(1.5, 17.5, 3.5, 3.5),   # farm notice board (its pad is 7 by 7)
 	Vector4(16.5, -2, 4.0, 3.5),    # Bram's bay, the rover pad and the air dryer
+	Vector4(21.2, -1.6, 0.7, 0.4),  # Bram's fuel stand
 	Vector4(-11.6, 13.2, 1.5, 1.5), # water cistern
 	Vector4(-9, 13.2, 1.0, 1.0),    # irrigation junction
 	Vector4(-7.8, 12.5, 0.5, 0.5),  # soil probe

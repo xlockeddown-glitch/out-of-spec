@@ -213,7 +213,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	var at: Vector3 = CoopWalkers.spot(pose)
 	var share: float = 1.0 - exp(-SMOOTH_PER_S * delta)
 	if not _friends.has(player_id):
-		_friends[player_id] = WalkerModel.new()
+		_friends[player_id] = WalkerModel.new(player_id)
 		add_child(_friends[player_id])
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]

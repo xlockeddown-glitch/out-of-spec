@@ -90,4 +90,4 @@ func test_chamber_guard_rejects_a_flooded_required_cell() -> String:
 
 
 func test_protocol_is_87() -> String:
-	return "" if CoopSession.PROTOCOL == 131 else "Expected protocol 131, got %d." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 132 else "Expected protocol 132, got %d." % CoopSession.PROTOCOL

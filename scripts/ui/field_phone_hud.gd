@@ -12,6 +12,7 @@ signal enter_dome_pressed
 signal loom_pressed
 signal trade_pressed
 signal wheel_service_pressed
+signal fuel_can_pressed
 ## A Tier 1 standard's buy button (milestone 3a).
 signal buy_standard_pressed(standard_id: String)
 ## An ACCEPT button on the job board (paid calibration jobs).
@@ -58,6 +59,7 @@ var _standards_box: VBoxContainer
 ## The offer ids the standard buttons were built for.
 var _standard_ids: PackedStringArray = []
 var _wheels_button: Button
+var _fuel_can_button: Button
 var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
@@ -74,6 +76,7 @@ const STORM_BADGE_COLOR := Color(0.85, 0.52, 0.10) # [PLACEHOLDER]
 ## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
 var _lights_label: Label
 var _battery_label: Label
+var _fuel_label: Label
 ## "GAUGE SET n/81" once a reference block is found; hidden until then.
 var _gauge_label: Label
 ## Accepted jobs and today's offers, under the credibility row.
@@ -164,6 +167,8 @@ func _refresh_keys() -> void:
 		_draw_trade()
 	if _wheels_button != null:
 		_draw_wheels()
+	if _fuel_can_button != null and _fuel_can_button.visible:
+		_draw_fuel_can()
 
 
 ## A font size at the phone's scale.
@@ -216,6 +221,16 @@ func _ready() -> void:
 	_wheels_button.add_theme_font_size_override("font_size", scaled_font(15))
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
+	_fuel_can_button = Button.new()
+	_fuel_can_button.name = "FuelCanButton"
+	_fuel_can_button.focus_mode = Control.FOCUS_NONE
+	_fuel_can_button.theme_type_variation = ScopeTheme.PHONE_KEY
+	_fuel_can_button.custom_minimum_size = Vector2(0, scaled(40.0))
+	_fuel_can_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_fuel_can_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fuel_can_button.pressed.connect(func() -> void: fuel_can_pressed.emit())
+	_fuel_can_button.hide()
+	_bram_panel.add_child(_fuel_can_button)
 	for npc_id: String in ["bram", "lin"]:
 		var talk := Button.new()
 		talk.name = "Talk" + npc_id.capitalize()
@@ -259,6 +274,10 @@ func _ready() -> void:
 	_battery_label.name = "BatteryLabel"
 	_battery_label.text = "BATTERY  --"
 	_speed_label.add_sibling(_battery_label)
+	_fuel_label = _speed_label.duplicate()
+	_fuel_label.name = "FuelLabel"
+	_fuel_label.text = "FUEL  --"
+	_battery_label.add_sibling(_fuel_label)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()
@@ -536,6 +555,26 @@ func set_battery_away() -> void:
 	_battery_label.remove_theme_color_override("font_color")
 
 
+func set_fuel(liters: float, with_can: bool = false) -> void:
+	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
+	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
+	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
+		_fuel_label.text += " ?"
+	var color: Color = COLOR_OK
+	match RoverFuel.band(liters):
+		RoverFuel.WARN:
+			color = COLOR_WARN
+		RoverFuel.FAIL:
+			color = COLOR_FAIL
+	_fuel_label.add_theme_color_override("font_color", color)
+	_fuel_label.show()
+
+
+func set_fuel_away() -> void:
+	_fuel_label.text = "FUEL  --"
+	_fuel_label.remove_theme_color_override("font_color")
+
+
 ## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
 	_los_pending = false
@@ -545,6 +584,7 @@ func set_rover_away() -> void:
 	_lag_label.text = "UPLINK LAG  --"
 	_speed_label.text = "SPEED  --"
 	set_battery_away()
+	set_fuel_away()
 
 
 ## band is a DriftingSensor.Band value.
@@ -672,6 +712,18 @@ func show_wheel_service(text: String, due: bool) -> void:
 
 func _draw_wheels() -> void:
 	_wheels_button.text = _wheels_text + ("  [%s]" % Controls.short_prompt(&"wheel_service") if _wheels_due else "")
+
+
+## Bram's fuel can, inside the scrolling bay panel.
+func show_fuel_can() -> void:
+	if _fuel_can_button == null:
+		return
+	_fuel_can_button.show()
+	_draw_fuel_can()
+
+
+func _draw_fuel_can() -> void:
+	_fuel_can_button.text = "FUEL CAN  %d CR  [%s]" % [RoverFuel.CAN_PRICE_CR, Controls.short_prompt(&"fuel_can")]
 
 
 ## Bram's Tier 1 stock. Each offer is { "id", "text", "disabled" }; `note`

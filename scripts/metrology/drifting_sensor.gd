@@ -385,6 +385,8 @@ func quantity_name() -> String:
 			return "fractional frequency"
 		"kg":
 			return "mass"
+		"L":
+			return "volume"
 		_:
 			return error_unit
 
