@@ -148,6 +148,7 @@ static func _ensure() -> void:
 ## factory in its own file.
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
+	_registry[MaybeShed.ID] = MaybeShed.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -309,6 +310,9 @@ func room_at(cell: Vector2i) -> Dictionary:
 ## Every cell a walker is meant to use, with what it is: [[kind, id, cell]].
 func targets() -> Array:
 	var out: Array = []
+	if id == MaybeShed.ID:
+		for station: String in MaybeRoom.CELLS:
+			out.append(["maybe", station, MaybeRoom.CELLS[station]])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])

@@ -1,0 +1,335 @@
+extends RefCounted
+## The Maybe case screen (slice 376).
+
+const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
+const FarmScript := preload("res://scripts/autoload/GameState.gd")
+const RoversScript := preload("res://scripts/autoload/CoopRovers.gd")
+const OTHER := "player_2"
+
+signal answered
+
+var _tree: SceneTree
+var _holder: Button
+var _screen: MaybeUI
+var _problems: Array[String] = []
+var _helper := StateHelper.new()
+
+
+func _run(body: Callable) -> String:
+	_tree = Engine.get_main_loop() as SceneTree
+	var old_areas := CoopWalkers.in_area
+	var was_guest := CoopWalkers._was_guest
+	CoopWalkers._was_guest = false
+	var old_holder := GameState.maybe_holder
+	var old_remote := FarmCommands.remote
+	var old_block := RoverController.input_blocked
+	var old_seen := QuestSeen.path
+	QuestSeen.path = "user://test_maybe_seen.cfg"
+	DirAccess.remove_absolute(QuestSeen.path)
+	QuestSeen.reset()
+	CoopWalkers.in_area = {}
+	for who: String in [GameState.local_player_id, OTHER]:
+		CoopWalkers.in_area[who] = {"area": MaybeCase.AREA, "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
+	_holder = Button.new()
+	_tree.root.add_child(_holder)
+	_holder.grab_focus()
+	_problems.clear()
+	var result := await _helper._with_state(func() -> String:
+		GameState.maybe_holder = ""
+		GameState.maybe_state = MaybeCase.clean()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 8.0)
+		await body.call()
+		if is_instance_valid(_screen):
+			_screen.free()
+		return "\n".join(_problems))
+	_holder.free()
+	CoopWalkers.in_area = old_areas
+	CoopWalkers._was_guest = was_guest
+	GameState.maybe_holder = old_holder
+	FarmCommands.remote = old_remote
+	RoverController.input_blocked = old_block
+	DirAccess.remove_absolute(QuestSeen.path)
+	QuestSeen.path = old_seen
+	QuestSeen.reset()
+	return result
+
+
+func _open(view: String) -> void:
+	if is_instance_valid(_screen):
+		_screen.free()
+	if not MaybeUI.open_for(_holder, view):
+		_problems.append("Couldn't open " + view)
+	_screen = _tree.get_first_node_in_group(MaybeUI.GROUP) as MaybeUI
+
+
+func _press(prefix: String) -> void:
+	var button: Button = _helper._find_button(_screen, prefix)
+	if button == null or button.disabled:
+		_problems.append("Missing or disabled: " + prefix)
+		return
+	button.grab_focus()
+	button.pressed.emit()
+
+
+func _shows(line: String) -> bool:
+	for label: Label in _screen.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and line in label.text:
+			return true
+	return false
+
+
+func test_views_and_focus() -> String:
+	return await _run(_views)
+
+
+func _views() -> void:
+	if not MaybeUI.first_visit() or MaybeUI.first_visit():
+		_problems.append("Expected one board hint.")
+	for view: String in ["board", "bench", "machine", "tube"]:
+		RoverController.input_blocked = view == "tube"
+		var blocked := RoverController.input_blocked
+		_open(view)
+		MaybeUI.open_for(_holder, "bench")
+		if _tree.get_nodes_in_group(MaybeUI.GROUP).size() != 1 or not QuestsUI.other_panel_open(_tree):
+			_problems.append("Expected one modal.")
+		if not RoverController.input_blocked or _tree.root.gui_get_focus_owner() != _screen._stops.front():
+			_problems.append("Missing lock or first focus for " + view)
+		if view == "bench":
+			_screen._tea_button.grab_focus()
+			GameState.maybe_changed.emit()
+			if _tree.root.gui_get_focus_owner() != _screen._tea_button:
+				_problems.append("Lost focus on refresh.")
+		if view == "tube":
+			var pad := InputEventJoypadButton.new()
+			pad.button_index = JOY_BUTTON_B
+			pad.pressed = true
+			_tree.root.push_input(pad)
+		else:
+			var key := InputEventKey.new()
+			key.keycode = KEY_ESCAPE
+			key.pressed = true
+			_tree.root.push_input(key)
+		await _tree.process_frame
+		await _tree.process_frame
+		if is_instance_valid(_screen) or RoverController.input_blocked != blocked or not _holder.has_focus():
+			_problems.append("Didn't restore focus and input for " + view)
+	_open("board")
+	CoopWalkers.in_area.clear()
+	await _tree.process_frame
+	await _tree.process_frame
+	if is_instance_valid(_screen) or MaybeUI.open_for(_holder, "board"):
+		_problems.append("Board stayed open outside.")
+
+
+func test_both_episodes_by_button() -> String:
+	return await _run(_episodes)
+
+
+func _episodes() -> void:
+	var before := GameState.phone_log.count(MaybeCase.episode("second_nose").phone)
+	for story: Dictionary in MaybeCase.episodes():
+		_open("board")
+		_press("Open the case: " + story.title)
+		if not _shows(story.opening.back()) or not _shows(MaybeCase.needs_problem(GameState.maybe_state)):
+			_problems.append("Missing opening or lock.")
+		for card: Dictionary in story.causes:
+			var locked := _helper._find_button(_screen, card.name)
+			if locked == null or not locked.disabled:
+				_problems.append("Early guess available.")
+			else:
+				locked.pressed.emit()
+		if _screen._armed != "":
+			_problems.append("Armed a locked card.")
+		_open("tube")
+		for witness: Dictionary in story.witnesses:
+			_press(witness.name)
+		for witness: Dictionary in story.witnesses:
+			if not _shows(witness.line):
+				_problems.append("Lost a witness.")
+		_open("machine")
+		_press(story.tests[0].label)
+		if story.id == "air_mail":
+			_open("bench")
+			_press("Have a cup")
+			if not _shows(MaybeCase.line("tea")):
+				_problems.append("Missing tea line.")
+			_open("machine")
+			_press(story.tests[0].label)
+			if not _shows("Morning 0.00 kg, midday +0.30 kg."):
+				_problems.append("Missing times.")
+		else:
+			_press(story.tests[1].label)
+			if not _shows("From the left −1.2 mm, from the right +1.2 mm."):
+				_problems.append("Missing directions.")
+		_open("board")
+		if _shows(story.opening.back()):
+			_problems.append("Opening wasn't folded.")
+		for deck: String in ["causes", "fixes"]:
+			var wrong: Dictionary = story[deck][1]
+			var right: Dictionary = story[deck][0]
+			var time := GameClock.elapsed_days
+			_press(wrong.name)
+			if GameClock.elapsed_days != time or not _shows("costs an hour"):
+				_problems.append("Missing confirmation.")
+			_press("Confirm: " + wrong.name)
+			if not _shows(wrong.wrong) or not _shows("OOPS") or not _helper._find_button(_screen, wrong.name).disabled:
+				_problems.append("Wrong card or clue missing.")
+			_press(right.name)
+			_press("Confirm: " + right.name)
+			if not _shows(right.found if deck == "causes" else right.done):
+				_problems.append("Missing right answer.")
+		_press("Test again")
+		if not _shows("YES") or not _shows(story.closing.back()) or not _shows(story.kit.name) or not _shows(story.changed):
+			_problems.append("Missing ending for " + story.title)
+		_press("Back to the board")
+	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose"]:
+		_problems.append("Missing completed kit.")
+	if GameState.phone_log.count(MaybeCase.episode("second_nose").phone) != before + 1:
+		_problems.append("Expected one more invitation.")
+
+
+func test_waiting_row_and_refusal() -> String:
+	return await _run(_waiting_row)
+
+
+func _waiting_row() -> void:
+	_open("board")
+	_press("Open the case")
+	_open("bench")
+	_press("Hold the other end")
+	_open("machine")
+	_press("Weigh nothing")
+	if not _shows("Let go first"):
+		_problems.append("Refusal wasn't on screen.")
+	_open("bench")
+	_press("Let go")
+	GameState.maybe_hold_bench(true, OTHER)
+	_open("machine")
+	_press("Weigh it three times")
+	var row: Dictionary = GameState.maybe_state.case.readings.back()
+	var samples: PackedStringArray = []
+	for sample: float in row.values:
+		samples.append(SP811.number(sample, 2) + " kg")
+	if not _shows(", ".join(samples)) or not _shows("Should read   —"):
+		_problems.append("Wrong reader view.")
+	row.by = OTHER
+	row.with = GameState.local_player_id
+	GameState.maybe_changed.emit()
+	if not _shows("Chute scale   —") or not _shows("Should read   5.00 kg") or _shows(", ".join(samples)):
+		_problems.append("Wrong holder view.")
+	row.with = "player_3"
+	GameState.maybe_changed.emit()
+	if not _shows("Chute scale   —") or not _shows("Should read   —") or _shows(", ".join(samples)):
+		_problems.append("Bystander saw a reading.")
+	_press("Compare")
+	if not _shows(", ".join(samples)) or not _shows("Should read   5.00 kg") or _shows("Difference   —"):
+		_problems.append("Comparison missing.")
+
+
+func test_close_before_host_answers() -> String:
+	return await _run(_close_early)
+
+
+func _close_early() -> void:
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> String:
+		await answered
+		return ""
+	_open("board")
+	_press("Open the case")
+	if not FarmCommands._waiting or not _screen._stops.front().disabled:
+		_problems.append("Button live during request.")
+	_screen.close()
+	await _tree.process_frame
+	await _tree.process_frame
+	answered.emit()
+	if is_instance_valid(_screen) or not _holder.has_focus() or FarmCommands._waiting:
+		_problems.append("Didn't close during request.")
+
+
+func test_phone_once_after_save() -> String:
+	var guest := FarmCommands.guest
+	FarmCommands.guest = false
+	var farm := FarmScript.new()
+	farm._set_up_farm(376)
+	var rovers := RoversScript.new()
+	rovers.start(CoopSession, farm)
+	var pad := MaybeShed.PARK_AT
+	var at := Transform3D(Basis.IDENTITY, Vector3(pad.x, 0, pad.y))
+	var line: String = MaybeCase.episode("air_mail").phone
+	rovers.moved(farm.ROVER, at, 0.0, true)
+	rovers.moved(farm.ROVER, at, 0.0, true)
+	var result := ""
+	if farm.phone_log.count(line) != 1:
+		result = "First stop should invite once."
+	for i: int in farm.PHONE_LOG_MAX:
+		farm.post_phone("Other news")
+	var saved := farm.farm_to_dict()
+	farm.maybe_invited = false
+	if farm.farm_from_dict(saved) != "":
+		result = "Couldn't load invitation."
+	MaybeCase.invite(farm)
+	if line in farm.phone_log or not farm.maybe_invited:
+		result = "Repeated after load."
+	rovers.free()
+	farm.free()
+	FarmCommands.guest = guest
+	return result
+
+
+func test_guest_hears_the_invitation_once() -> String:
+	var old_guest := FarmCommands.guest
+	var old_open := SaveGame.farm_open
+	var host := FarmScript.new()
+	var guest := FarmScript.new()
+	FarmCommands.guest = false
+	host._set_up_farm(376)
+	guest.build_registry()
+	var before := FarmSync.capture(host)
+	MaybeCase.invite(host)
+	var after := FarmSync.capture(host)
+	var heard: Array[String] = []
+	FarmCommands.guest = true
+	var result := FarmSync.join(before, guest)
+	guest.phone_message.connect(func(line: String) -> void: heard.append(line))
+	for packet: PackedByteArray in [after, after]:
+		if result == "":
+			result = FarmSync.update(packet, guest)
+	if result == "" and (heard != [MaybeCase.episode("air_mail").phone] or not guest.maybe_invited):
+		result = "Guest missed the invitation or got a second copy."
+	guest.free()
+	host.free()
+	SaveGame.farm_open = old_open
+	FarmCommands.guest = old_guest
+	return result
+
+
+func test_keyboard_and_pad() -> String:
+	return await _run(_keys)
+
+
+func _keys() -> void:
+	_open("board")
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	_tree.root.push_input(key)
+	if GameState.maybe_state.open != "air_mail":
+		_problems.append("Enter didn't open the case.")
+		return
+	_open("tube")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	_tree.root.push_input(tab)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	_tree.root.push_input(pad)
+	if GameState.maybe_state.case.heard != ["lin"] or not _screen._stops[1].has_focus():
+		_problems.append("Tab or pad accept missed the second witness.")
+	_open("bench")
+	_press("Have a cup")
+	_press("Have a cup")
+	if not _shows("tomorrow") or _helper._find_button(_screen, "Have a cup") != null:
+		_problems.append("Tea still available in the evening.")

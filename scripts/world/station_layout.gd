@@ -134,6 +134,8 @@ static func site_at(id: String) -> Vector2:
 			return BiomeData.raw_marker(&"frost_flats")
 		"valles_pad":
 			return Vector2(GameState.VALLES_PAD.x, GameState.VALLES_PAD.z)
+		MaybeShed.ID:
+			return MaybeShed.ENTRANCE_AT
 		"colony_ruin":
 			return ColonyRuin.ENTRANCE_AT
 		"olympus_pad":

@@ -17,6 +17,8 @@ func _friendship(farm: Node, who: String) -> int:
 
 
 func test_shipped_characters_validate() -> String:
+	if "tibby" not in NpcMoods.IDS or NpcRounds.has("tibby"):
+		return "Tibby needs a character file and no round."
 	for id: String in NpcMoods.IDS:
 		var character: Dictionary = NpcMoods.definition(id)
 		var problem: String = NpcMoods.problem(character)
@@ -24,6 +26,8 @@ func test_shipped_characters_validate() -> String:
 			return "%s: %s" % [id, problem]
 		if character["id"] != id:
 			return "Character id does not match its file: " + id
+		if NpcTalk.verb(id) != "Talk to " + character["name"]:
+			return "Missing talk prompt for " + id
 	return ""
 
 
@@ -38,6 +42,7 @@ func test_broken_character_files_are_refused() -> String:
 		["unknown mood", func(c: Dictionary) -> void: c["daily"][0]["mood"] = "absent"],
 		["unknown event", func(c: Dictionary) -> void: c["triggers"][0]["on"] = "power_failure"],
 		["bad is value", func(c: Dictionary) -> void: c["triggers"][0]["is"] = "great"],
+		["qualified case event", func(c: Dictionary) -> void: c["triggers"].append({"on": "case_wrong", "is": "poor", "mood": "grumpy", "strength": 1, "friendship": 0, "reason": "Test"})],
 		["unknown crop", func(c: Dictionary) -> void: c["gifts"]["liked"] = ["absent"]],
 		["missing reply fallback", func(c: Dictionary) -> void: c["choices"][0]["replies"].erase("steady")],
 		["unknown nested key", func(c: Dictionary) -> void: c["daily"][0]["typo"] = 1],
@@ -65,6 +70,33 @@ func test_old_save_defaults_and_read_api() -> String:
 	var character: Dictionary = NpcMoods.definition("bram")
 	if problem == "" and (bram.size() != 5 or bram["mood"] != character["normal_mood"] or bram["strength"] != 0 or not farm.npc_mood("nobody").is_empty()):
 		problem = "Read API did not return the implicit normal mood."
+	farm.free()
+	return problem
+
+
+func test_save_before_tibby() -> String:
+	var farm: GameStateScript = _farm()
+	NpcMoods.event(farm, "talk", "", FIRST, "bram")
+	var old: Dictionary = farm.farm_to_dict()
+	NpcMoods.event(farm, "quest_done", "", FIRST, "tibby")
+	var problem: String = farm.farm_from_dict(old)
+	if problem == "" and (farm.npc_mood("tibby").mood != "steady" or NpcMoods.bond(farm, "tibby", FIRST).friendship != 0 or _friendship(farm, FIRST) <= 0):
+		problem = "A pre-shed save should keep Bram and default Tibby."
+	farm.free()
+	return problem
+
+
+func test_tibby_reacts_only_to_her_case() -> String:
+	var farm: GameStateScript = _farm()
+	var problem: String = ""
+	if NpcMoods.event(farm, "case_wrong", "", FIRST) or farm.npc_mood("tibby").mood != "steady":
+		problem = "A wrong card needs a target."
+	NpcMoods.event(farm, "case_wrong", "", FIRST, "tibby")
+	if farm.npc_mood("tibby").mood != "frazzled":
+		problem = "A wrong card should rattle Tibby."
+	NpcMoods.dawn(farm, GameClock.get_day_index() + 1)
+	if farm.npc_mood("tibby").mood != "steady":
+		problem = "Tibby should settle by dawn."
 	farm.free()
 	return problem
 

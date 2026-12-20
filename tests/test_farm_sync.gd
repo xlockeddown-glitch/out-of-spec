@@ -7,7 +7,7 @@ const PATH: String = "user://test_farm_sync.save"
 const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
-	"npc_rounds",
+	"npc_rounds", "maybe_invited",
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
@@ -115,12 +115,13 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	for fields: Array in FarmSync.SHOWN_BY.values():
 		shown += fields
 	var gs: GameStateScript = GameStateScript.new()
-	var saved: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
+	var expected: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
+	expected.append("maybe_holder")  # Guests only (slice 376).
 	gs.free()
-	for field: String in saved:
+	for field: String in expected:
 		if shown.count(field) != 1:
 			return "'%s' must be in exactly one of SHOWN_BY, NEWS and NO_SIGNAL." % field
-	return "" if shown.size() == saved.size() else "A listed variable is not saved."
+	return "" if shown.size() == expected.size() else "A listed variable is not shared."
 
 
 func test_guest_has_the_hosts_farm_after_join_and_update() -> String:

@@ -23,6 +23,7 @@ const DATA_FILES: Dictionary = {
 	&"character_bram": "res://data/character_bram.json",
 	&"character_lin": "res://data/character_lin.json",
 	&"character_kestrel": "res://data/character_kestrel.json",
+	&"character_tibby": "res://data/character_tibby.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -39,6 +40,7 @@ const DATA_FILES: Dictionary = {
 	&"skills": "res://data/skills.json",
 	&"robots": "res://data/robots.json",
 	&"quests": "res://data/quests.json",
+	&"maybe_cases": "res://data/maybe_cases.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
@@ -92,6 +94,10 @@ const RECORD_SECTIONS: Dictionary = {
 	&"robots": {
 		"frames": ["display_name", "id_prefix", "required_standard", "sensors"],
 		"jobs": ["skill_gate"],
+	},
+	&"maybe_cases": {
+		"episodes": ["title", "number", "after", "machine", "machine_name", "opening", "look", "witnesses",
+			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit"],
 	},
 	&"quests": {
 		"quests": ["kind", "giver", "title", "steps"],

@@ -15,6 +15,7 @@ signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
+signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -446,6 +447,9 @@ var prestige_cell_owned: bool = false
 ## call for the harvest crate has been posted; absent in a slice 62-63 save, read as false). Host-run, saved (SAVED_LATER, so an
 ## old save loads these defaults), shown to guests by larder_changed. Never a pack item.
 var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0, "harvest_announced": false }
+var maybe_state: Dictionary = MaybeCase.clean()
+var maybe_invited: bool = false
+var maybe_holder: String = ""  # Just for this visit (slice 376).
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1271,6 +1275,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+	"maybe_state", "maybe_invited",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1281,6 +1286,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"maybe_holder",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1582,6 +1588,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
 		return larder_dict_problem(data["larder_state"])
+	if data.has("maybe_state"):
+		var maybe_problem := MaybeCase.problem(data["maybe_state"])
+		if maybe_problem != "":
+			return maybe_problem
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2001,6 +2011,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
+	maybe_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2061,6 +2072,7 @@ func _nudge_surface_rovers() -> void:
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
+	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -3547,6 +3559,8 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 
 ## Shared reachability checks for conversation actions.
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
+	if npc_id == "tibby":
+		return maybe_reach_problem(player_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -5571,7 +5585,7 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -6315,6 +6329,8 @@ func _on_day_started(day: int) -> void:
 	var watered: bool = cistern_liters > 0.0
 	cistern_liters = CISTERN_CAPACITY_L
 	_post_morning_dispatch(day)
+	if day >= 2:  # [PLACEHOLDER] slice 376
+		MaybeCase.invite(self)
 	# Courier returns land in the morning, before an audit that day.
 	_receive_oirm_returns(day)
 	_grow_pockets(day)
@@ -13459,6 +13475,8 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
 		return ColonyRuin.DIG_REFUSAL
+	if MaybeShed.on_footprint(at):
+		return MaybeShed.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -13507,6 +13525,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 			walkers.append(Vector2(pose[0], pose[2]))
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
+	if MaybeShed.on_footprint(at):
+		return MaybeShed.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
@@ -15412,6 +15432,47 @@ func _repair_belt_station(who: String) -> String:
 	lifts_changed.emit()
 	post_phone(Shuttle.text("belt_station_done"))
 	return ""
+
+
+# --- The Maybe (slice 376) ----------------------------------------------------
+
+func maybe_reach_problem(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or robots.has(who) or not _walkers().is_in_area(who, MaybeCase.AREA):
+		return MaybeCase.WALK_IN
+	return ""
+
+
+func maybe_open(episode_id: String, player_id: String = "") -> String:
+	return MaybeCase.open(self, episode_id, _player(player_id))
+
+
+func maybe_hear(witness_id: String, player_id: String = "") -> String:
+	return MaybeCase.hear(self, witness_id, _player(player_id))
+
+
+func maybe_hold_bench(on: bool, player_id: String = "") -> String:
+	return MaybeCase.hold_bench(self, on, _player(player_id))
+
+
+func maybe_read(test_id: String, player_id: String = "") -> String:
+	return MaybeCase.read(self, test_id, _player(player_id))
+
+
+func maybe_compare(row_index: int, player_id: String = "") -> String:
+	return MaybeCase.compare(self, row_index, _player(player_id))
+
+
+func maybe_name_cause(cause_id: String, player_id: String = "") -> String:
+	return MaybeCase.choose(self, cause_id, false, _player(player_id))
+
+
+func maybe_fix(fix_id: String, player_id: String = "") -> String:
+	return MaybeCase.choose(self, fix_id, true, _player(player_id))
+
+
+func maybe_tea(player_id: String = "") -> String:
+	return MaybeCase.tea(self, _player(player_id))
 
 
 # --- The Larder (docs/design/larder.md, slices 62–63) --------------------------------

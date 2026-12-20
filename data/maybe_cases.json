@@ -1,0 +1,97 @@
+{
+  "_note": "Slice 376: The Maybe, Dr. Tibby Overton's test shed. Rules: scripts/quest/maybe_case.gd. [PLACEHOLDER] Every number and line is pending review.",
+  "wrong_hours": 1.0,
+  "tea": "Tibby: \"The lemon comes through about a minute before you sip.\"",
+  "building": "Tibby is building something under a tea towel. It just sneezed.",
+  "episodes": [
+    {
+      "id": "air_mail",
+      "title": "Air Mail",
+      "phone": "Dr. Overton: \"The parcel chute is posting things to the ceiling. Could you look? Lab Quarter, round shed, three chimneys. The sign says MAYBE.\"",
+      "changed": "The empty pan reads zero again, and the chute gives each parcel the right puff.",
+      "number": 1,
+      "after": "",
+      "machine": "chute",
+      "machine_name": "Parcel chute",
+      "opening": [
+        "THOOMP. A parcel leaves the chute, hits the ceiling and stays there.",
+        "Tibby: \"Good news! It's doing something.\"",
+        "Tibby: \"The chute weighs each parcel, then puffs just hard enough. Today it puffs like it's posting an anvil. I changed the spring, the fuse and my mind. One of those helped.\""
+      ],
+      "look": "The chute's scale pan is empty and clean. There are four parcels on the ceiling. One is ticking. It's a kitchen timer.",
+      "witnesses": [
+        { "id": "bram", "name": "Bram", "line": "\"First post of the day lands in the tray, sweet as a nut. By supper it's in the rafters. I built it the right way up this time. I checked twice.\"" },
+        { "id": "lin", "name": "Dr. Lin", "line": "\"My seed packets weigh 20 g every day. The evening label said 620 g. I was flattered, then suspicious.\"" }
+      ],
+      "kinds": { "unit": "kg", "decimals": 2, "resolution": 0.01, "machine_label": "Chute scale", "bench_label": "Should read" },
+      "tests": [
+        { "id": "empty_scale", "label": "Weigh nothing", "about": "Read the empty pan. An honest scale says zero.", "by_day_part": true, "reference": 0.0, "reads": { "morning": 0.0, "midday": 0.3, "evening": 0.6 } },
+        { "id": "known_weight", "label": "Weigh the 5 kg check weight", "about": "Tibby's brass check weight. If the scale is off by the same amount with and without it, the scale isn't stretching.", "by_day_part": true, "reference": 5.0, "reads": { "morning": 5.0, "midday": 5.3, "evening": 5.6 } },
+        { "id": "same_again", "label": "Weigh it three times", "about": "The same weight, on and off, three times in a row. A sticky pan gives three different answers.", "by_day_part": true, "reference": 5.0, "repeats": 3, "reads": { "morning": 5.0, "midday": 5.3, "evening": 5.6 } }
+      ],
+      "needs": { "witnesses": 2, "day_parts": { "empty_scale": 2 }, "hint": "Weigh nothing at two different times of day. Then compare." },
+      "causes": [
+        { "id": "zero_drift", "name": "Zero drift", "about": "\"Nothing\" slowly stops reading zero. Everything is off by the same amount.", "right": true, "found": "Tibby stops dead. \"It thinks NOTHING weighs something. And it thinks so more and more all day. Oh, you poor thing. You've been weighing the afternoon.\"" },
+        { "id": "sticky_pan", "name": "Sticky pan", "about": "The pan catches, so the same parcel reads differently each time.", "wrong": "An hour of polishing later, the pan is gorgeous. New clue: the same weight reads the same three times in a row. Nothing is sticking.", "points_to": "same_again" },
+        { "id": "stretched_scale", "name": "Stretched scale", "about": "The scale reads true at zero, and further off the heavier the parcel.", "wrong": "An hour of heavier and heavier parcels later, Tibby needs a sit-down. New clue: it's off by the same amount with 5 kg on the pan and with nothing on it.", "points_to": "known_weight" }
+      ],
+      "fixes": [
+        { "id": "re_zero", "name": "Re-zero it, and check it more often", "about": "Set empty to zero now. Then check it every morning and every noon.", "right": true, "done": "You press ZERO with the pan empty. Tibby draws a tiny clock on the checklist, and then a smiling clock." },
+        { "id": "softer_spring", "name": "Fit a softer spring", "about": "Puff less hard at everything.", "wrong": "An hour later the evening post is perfect and the morning post won't leave the chute. New clue: the spring was doing what the scale told it." },
+        { "id": "ceiling_net", "name": "Hang a net under the ceiling", "about": "The parcels land somewhere, at least.", "wrong": "An hour later you own a hammock full of post. New clue: the empty pan still doesn't read zero. The net only fixed the landing." }
+      ],
+      "retest": { "test": "empty_scale", "value": 0.0 },
+      "closing": [
+        "Puff. The parcel drops into the tray and rocks to a stop.",
+        "Tibby flips the sign to YES, very slowly, in case it's a trick.",
+        "Tibby: \"First try! If you don't count the others.\" She hands you a cup of tea. It tastes faintly of 0.6 more sugars than you asked for."
+      ],
+      "kit": { "id": "zero_check", "name": "Zero check", "about": "Measure nothing first. If nothing reads something, start there." }
+    },
+    {
+      "id": "second_nose",
+      "title": "Vance's Second Nose",
+      "number": 2,
+      "after": "air_mail",
+      "phone": "Dr. Overton: \"Inspector Vance has two noses now. It's not a compliment. Come when you can.\"",
+      "changed": "The arm now approaches every mark from the same side, so the lines meet.",
+      "machine": "robot",
+      "machine_name": "Mural robot",
+      "opening": [
+        "The mural robot has finished Inspector Vance's portrait. Vance has two noses. They are both excellent.",
+        "Tibby: \"Don't touch it. It's wrong in a very interesting way.\"",
+        "Tibby: \"It paints every line twice, side by side. I've turned it off and on. I've turned ME off and on. I had a nap.\""
+      ],
+      "look": "Two wet noses, one just beside the other. The robot's arm paints one going right, and the other coming back. A gear goes tick when it turns around.",
+      "witnesses": [
+        { "id": "vance", "name": "Inspector Vance", "line": "\"I have a form for an unauthorized nose. I have never had to use it. For the record, the left one is more accurate.\"" },
+        { "id": "bram", "name": "Bram", "line": "\"Gears are a bit loose, aye. Turn that arm about and there's a tick before it bites. Goes grand so long as it keeps going one way.\"" }
+      ],
+      "kinds": { "unit": "mm", "decimals": 1, "resolution": 0.1, "machine_label": "Paint mark", "bench_label": "Should be at" },
+      "tests": [
+        { "id": "from_left", "short": "From the left", "label": "Come at the mark from the left", "about": "Send the arm to 250.0 mm from the left. Then measure the dot.", "reference": 250.0, "reads": 248.8 },
+        { "id": "from_right", "short": "From the right", "label": "Come at the mark from the right", "about": "The same mark, from the other side. Then measure the dot.", "reference": 250.0, "reads": 251.2 },
+        { "id": "same_side", "label": "Three dots from the same side", "about": "Three goes at one mark, all from the left. A wobbly brush scatters them.", "reference": 250.0, "repeats": 3, "reads": 248.8 },
+        { "id": "far_mark", "label": "Try a mark twice as far away", "about": "From the left again, to 500.0 mm. A stretched ruler is twice as wrong at twice the distance.", "reference": 500.0, "reads": 498.8 }
+      ],
+      "needs": { "witnesses": 2, "tests": ["from_left", "from_right"], "hint": "Come at the same mark from the left and from the right. Then compare." },
+      "causes": [
+        { "id": "backlash", "name": "Backlash", "about": "Loose gears. The arm stops in a different place depending on which side it comes from.", "right": true, "found": "Tibby stops dead. \"It isn't two noses. It's ONE nose, from two directions.\" She writes that on her sleeve, the one that isn't singed." },
+        { "id": "wobbly_brush", "name": "Wobbly brush", "about": "The brush shakes, so every dot lands somewhere new.", "wrong": "An hour and one very firm brush later, there are still two noses. New clue: three dots from the same side land right on top of each other.", "points_to": "same_side" },
+        { "id": "stretched_ruler", "name": "Stretched ruler", "about": "The robot's ruler is wrong, and more wrong the further it reaches.", "wrong": "An hour later you have a new ruler and the same two noses. New clue: a mark twice as far away is off by the same amount, not by twice as much.", "points_to": "far_mark" }
+      ],
+      "fixes": [
+        { "id": "one_side", "name": "Always come at a line from the same side", "about": "Overshoot a little, then come back the same way every time.", "right": true, "done": "The arm swings past, turns, and comes back from the left. Every time. What's left over is always the same 1.2 mm, so Tibby just adds it back." },
+        { "id": "oil_gears", "name": "Grease the gears with marmalade", "about": "It's what Tibby had on her toast.", "wrong": "An hour later the gears don't tick, and the shed smells like breakfast. There are still two noses. New clue: the robot is quieter, but the gap between left and right hasn't changed." },
+        { "id": "paint_over", "name": "Paint out the extra nose", "about": "One coat, nobody would know.", "wrong": "An hour later the robot has painted over the extra nose, twice. Now there are two patches. New clue: it doubles every line, so it's the arm and not the picture." }
+      ],
+      "retest": { "test": "from_right", "value": 250.0, "label": "Come from the right, then swing past and back" },
+      "closing": [
+        "One dot. One line. One nose.",
+        "Vance, over the tube: \"Adequate.\" There is a long pause. \"Could I keep the other one?\"",
+        "Tibby flips the sign to YES. She gives you tea with marmalade in it. \"That one's on purpose,\" she says. \"Mostly.\""
+      ],
+      "kit": { "id": "both_ways", "name": "Both-ways check", "about": "Come at it from both sides. If the answer changes, something is loose." }
+    }
+  ]
+}

@@ -3,6 +3,24 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Quest lines: Ryan's picks
+
+- **Order.** The Maybe comes first. The rest of the order is a suggestion, not a decision: Marmalade Patch, The Second Opinion, Give or Take.
+- **Names.** Official: Roz Tandy, Dr. Tibby Overton, Captain Ondine Quill, Pim, Nana Bea, Ballast. Rows are in `docs/canon.md`.
+- **Marmalade Patch** is a new surface patch in the Badlands. Refining its wax into tractor fuel is an idea that Ryan hasn't confirmed.
+- **The Second Opinion.** The colony is off from its published position by a small, funny, harmless distance. Nothing moves. The reveal comes after Orin's confession.
+- **Still to ask Ryan.** Does Chet learn to measure? Did the first crew get home? When does Give or Take happen? Does marmalade stay on Mars until certified silk is the first export?
+
+## 2026-12-20: Slice 376: The Maybe, first playable part
+
+- **What's in it.** Dr. Tibby Overton, her shed The Maybe in the Lab Quarter (walk in from a rover pad), the case board, bench, machine and speaking tube, and two episodes: Air Mail (zero drift) and Vance's Second Nose (backlash). Story text lives in `data/maybe_cases.json`; rules in `scripts/quest/maybe_case.gd`. Episodes 2 to 7 and the Wall of Sorry are slices 377 to 379.
+- **No dead ends.** Readings cost nothing. A wrong cause or fix costs 1 hour and adds a clue, and the card stays crossed out. Cause cards stay locked until the needed readings are in, so every wrong guess comes after a fair clue. Tea skips to the next part of the day, so a solo player never has to wait for real.
+- **Moods never block.** Tibby's mood changes after a wrong guess (frazzled) and a solved case (upbeat), but no `maybe_*` result depends on it.
+- **Co-op.** The host owns `maybe_state`. A partner can hold the bench end; then the reading row waits for Compare and each side sees only its own number. Alone, Tibby holds the other end and rows are compared at once. Every command needs the player to be inside the shed. Who holds the bench is synced but never saved; it goes back to Tibby when the holder leaves.
+- **How a player finds it.** One phone message from Dr. Overton, the first time the rover stops at the shed pad or on day 2, and one more when Air Mail is solved. Each is sent once per farm and saved.
+- **Saves.** `maybe_state` and `maybe_invited` are new saved fields; old saves load with a fresh state. A save with an impossible case (wrong order, unknown card, impossible reading, a guess without the evidence) is refused with a reason.
+- **[PLACEHOLDER] numbers.** Day parts start at 5:00, 11:00 and 16:00; a wrong guess costs 1 hour; the notebook keeps 24 rows; the invitation falls back to day 2; every reading and tolerance in `data/maybe_cases.json`.
+
 ## 2026-12-20: Slice 374: tractor fuel
 
 - **Range.** [PLACEHOLDER] A full tank holds 20 L. Driving costs 0.004 L per horizontal metre, or 5 km per tank at base capacity. The power unit scales range and storms cut it to 70 %. The host charges for distance travelled, including autopilot. A dry tractor can brake and be towed. Dawn recharges the battery but leaves the tank alone. Missing tanks in old saves start full.

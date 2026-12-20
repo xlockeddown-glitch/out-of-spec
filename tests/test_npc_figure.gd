@@ -13,8 +13,9 @@ class StandIn extends Node3D:
 
 
 func test_different_silhouettes() -> String:
-	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack"}
+	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack", "tibby": "Teacup"}
 	var sizes: Dictionary = {}
+	var heights: Dictionary = {}
 	for id: String in NpcFigure.IDS:
 		var figure := NpcFigure.make(id)
 		var prop := figure.find_child(parts[id], true, false)
@@ -27,16 +28,33 @@ func test_different_silhouettes() -> String:
 				transform = parent.transform * transform
 				parent = parent.get_parent() as Node3D
 			bounds = bounds.merge(transform * mesh.get_aabb())
-		var valid: bool = figure.npc_id == id and prop != null and bounds.size.y > 1.5 and bounds.size.y < 1.9
+		var tag := figure.get_node("NameTag") as Label3D
+		var icon := figure.get_node("MoodIcon") as Sprite3D
+		heights[id] = Vector3(bounds.size.y, tag.position.y, icon.position.y)
+		var valid: bool = figure.npc_id == id and prop != null and tag.text == NpcMoods.definition(id).name
+		if id != "tibby":
+			valid = valid and bounds.size.y > 1.5 and bounds.size.y < 1.9
 		figure.free()
 		if not valid or sizes.has(bounds.size):
 			return "%s missing signature prop or unexpected dimensions %s" % [id, bounds.size]
 		sizes[bounds.size] = true
+	var lin: Vector3 = heights.lin
+	var tibby: Vector3 = heights.tibby
+	if absf(tibby.x / lin.x - 0.75) > 0.05 or tibby.y >= lin.y or tibby.z >= lin.z or tibby.y <= tibby.x or tibby.z <= tibby.y:
+		return "Tibby and her billboards should sit below Lin's."
 	return ""
 
 
 func test_moods_and_fallback() -> String:
-	var figure := NpcFigure.make("lin")
+	for id: String in NpcFigure.IDS:
+		var problem := _check_moods(id)
+		if problem != "":
+			return id + ": " + problem
+	return ""
+
+
+func _check_moods(id: String) -> String:
+	var figure := NpcFigure.make(id)
 	var icon := figure.get_node("MoodIcon") as Sprite3D
 	var head := figure.get_node("Body/Upper/Head") as Node3D
 	var poses: Array[Vector3] = []
@@ -56,7 +74,15 @@ func test_moods_and_fallback() -> String:
 
 
 func test_walk_and_stop() -> String:
-	var figure := NpcFigure.make("bram")
+	for id: String in NpcFigure.IDS:
+		var problem := _check_walk(id)
+		if problem != "":
+			return id + ": " + problem
+	return ""
+
+
+func _check_walk(id: String) -> String:
+	var figure := NpcFigure.make(id)
 	var left := figure.get_node("Body/LegL") as Node3D
 	var right := figure.get_node("Body/LegR") as Node3D
 	figure.speed_mps = WalkerModel.STEP_M

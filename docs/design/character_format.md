@@ -7,6 +7,7 @@ Each character has a separate text file in the `data` folder. You can edit your 
 | `character_bram.json` | Bram, scrapyard rover mechanic |
 | `character_lin.json` | Dr. Lin, botanist and substrate dealer |
 | `character_kestrel.json` | Kestrel, orbital trader |
+| `character_tibby.json` | Dr. Tibby Overton, test engineer in The Maybe |
 
 Keep dialogue short, in the fine-print comedy tone of Out of Spec. Check [canon](../canon.md) before adding facts. Mark provisional dialogue and tuning `[PLACEHOLDER]`. All dialogue is written here in advance. Moods never prevent story progress, existing quests or shopping.
 
@@ -19,7 +20,7 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | Field | What to put there |
 |---|---|
 | `_note` | Optional writer note, including the link to this guide. |
-| `id` | The character's fixed ID, `bram`, `lin` or `kestrel`. |
+| `id` | The character's fixed ID, `bram`, `lin`, `kestrel` or `tibby`. |
 | `name` | Name the player sees. |
 | `role` | Short description of the character's work. |
 | `normal_mood` | ID of the character's ordinary mood. It must appear in `moods`. |
@@ -103,9 +104,12 @@ Friendship belongs to the acting player. Managers and robots earn no friendship.
 | `repair` | omit | Successful mechanical repair | Broadcast |
 | `purchase` | omit | Successful purchase from Kestrel | Broadcast |
 | `calibration` | `good`, `poor` | Recorded calibration result | Broadcast |
-| `quest_done` | omit | Complete a quest | Quest giver |
+| `case_wrong` | omit | Pick a wrong cause or fix and get a clue | Tibby |
+| `quest_done` | omit | Complete a quest or pass a case retest | Quest giver or Tibby |
 | `quest_declined` | omit | Decline a mood quest | Quest giver |
 | `quest_ignored` | omit | A seen mood quest offer expires | Quest giver |
+
+Tibby stays in The Maybe and has no daily round. Her mood follows the latest wrong card or successful retest, even if both episodes happen on the same day. The usual daily limits on friendship still apply.
 
 ### World events
 
@@ -161,7 +165,9 @@ Each player has their own history with each character. The game stores up to six
 
 ## Mood quests
 
-The `quests` list contains one non-repeatable mood quest per character. Use the existing quest format in `data/quests.json` and the [quest design](quests_levels_story.md#5-the-quest-system). The quest needs a stable `id`, a `title`, the character's fixed ID as `giver`, `scope` set to `"player"`, `accept` set to `true`, `steps` with checks the game already supports, and modest `rewards`. Use `kind` from the existing quest format. An offer is shown in conversation while its gates hold. Once the player accepts it, it stays accepted regardless of later changes to mood or friendship.
+The `quests` list contains one non-repeatable mood quest per character. Leave it empty for Tibby, whose episodes start at the case board.
+
+Use the existing quest format in `data/quests.json` and the [quest design](quests_levels_story.md#5-the-quest-system). The quest needs a stable `id`, a `title`, the character's fixed ID as `giver`, `scope` set to `"player"`, `accept` set to `true`, `steps` with checks the game already supports, and modest `rewards`. Use `kind` from the existing quest format. An offer is shown in conversation while its gates hold. Once the player accepts it, it stays accepted regardless of later changes to mood or friendship.
 
 The new gates go inside the quest's `gates` object. `mood` names the character in `npc` and lists permitted mood IDs in `in`. `friendship` names the character in `npc` and the minimum friendship in `at_least` (a whole number from 0 to 100). Both use the same character and mood IDs as the rest of this guide. For example, the following gates require Bram to be cheerful and have at least 20 friendship with the player.
 
