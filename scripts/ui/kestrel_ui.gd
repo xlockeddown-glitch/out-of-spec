@@ -39,6 +39,10 @@ func _ready() -> void:
 	column.add_child(_rows)
 	_result = PlanBoardUI._label("", AMBER, 20)
 	column.add_child(_result)
+	var talk := PlanBoardUI._button("Talk")
+	talk.name = "TalkKestrel"
+	talk.pressed.connect(func() -> void: ConversationUI.open_for(self, "kestrel"))
+	column.add_child(talk)
 	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
@@ -79,6 +83,9 @@ func open() -> void:
 ## The other player may spend or buy while this is open.
 func _on_farm_changed() -> void:
 	if not visible:
+		return
+	if get_tree().get_first_node_in_group(ConversationUI.GROUP) != null:
+		_refresh()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var row: String = str(focused.get_meta(&"standard", "")) if focused != null else ""

@@ -3441,6 +3441,7 @@ var npc_moods: Dictionary = {}
 var npc_bonds: Dictionary = {}
 
 
+## Slice 372 walking figures read this shared host/guest mood view.
 func npc_mood(npc_id: String) -> Dictionary:
 	return NpcMoods.view(self, npc_id)
 
