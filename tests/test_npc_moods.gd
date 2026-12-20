@@ -534,18 +534,19 @@ func test_repair_price_and_event() -> String:
 	farm.credits = 1000
 	farm.gear_condition["rover"] = 50.0
 	var job: Dictionary = MechRules.service(farm, "rover", FIRST)
-	if farm.mech_repair("rover", FIRST) == "" or not farm.npc_moods.is_empty():
+	if farm.mech_repair("rover", "", FIRST) == "" or not farm.npc_moods.is_empty():
 		problems.append("A repair without parts fired.")
 	farm.parts["service_bracket"] = 5
 	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 30, "reason": "Test", "fired": {}}
 	var quote: int = MechRules.credit_cost(farm, job, FIRST, true)
 	var before: int = farm.credits
-	if quote != ceili(float(job["credits"]) * farm.skill_factor("repair_cost", FIRST) * 1.05) or farm.mech_repair("rover", FIRST) != "" or before - farm.credits != quote or _friendship(farm, FIRST) <= 0:
+	if quote != ceili(float(job["credits"]) * farm.skill_factor("repair_cost", FIRST) * 1.05) or farm.mech_repair("rover", "", FIRST) != "" or before - farm.credits != quote or _friendship(farm, FIRST) <= 0:
 		problems.append("Repair quote, charge or event failed.")
 	var mood: Dictionary = farm.npc_mood("bram")
 	var bond: Dictionary = NpcMoods.bond(farm, "bram", FIRST).duplicate(true)
-	farm.gear_condition["rover"] = 50.0
-	farm.mech_repair("rover", FIRST)
+	# Slice 380: the first repair gave FIRST's rover its own condition, so wear that one.
+	farm.rover_condition[farm.rover_for(FIRST)] = 50.0
+	farm.mech_repair("rover", "", FIRST)
 	if farm.npc_mood("bram") != mood or NpcMoods.bond(farm, "bram", FIRST) != bond:
 		problems.append("Repeat repair farmed the event.")
 	farm.free()

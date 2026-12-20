@@ -415,6 +415,13 @@ var parts: Dictionary = {}
 var tools: Dictionary = {}
 var gear_condition: Dictionary = MechRules.DEFAULT_CONDITION.duplicate()
 var upgrades_done: Dictionary = {}
+## Slice 380: each rover's own condition, rover id -> 0..100 (TUNNEL_ROVER too). A rover with
+## no entry reads the old shared gear_condition["rover"] (MechRules.condition), so an old save
+## keeps its wear. Host-run, saved (SAVED_LATER: an old save loads {}), sent with workshop_changed.
+var rover_condition: Dictionary = {}
+## Slice 380: lifetime repairs of each rover, rover id -> count, whoever did them. A quest step
+## with "rover": "own" reads it. Host-run, saved (SAVED_LATER: an old save loads {}).
+var rover_repairs: Dictionary = {}
 ## Cooking (slice 330), per player: { player: { recipe id: times cooked } } for each recipe learned (a card,
 ## an experiment, a quest; 0 = learned, never cooked), and { player: { dish id: count } } for dishes in hand.
 ## Host-run, saved (SAVED_LATER: an old save loads {}).
@@ -1295,7 +1302,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2215,6 +2222,16 @@ func put_farm(data: Dictionary) -> void:
 		# An old save had one farm rover: it goes to the host, and guests get
 		# their own on their first join (Ryan, 2026-11-28).
 		rover_owners[ROVER] = HOST_PLAYER_ID
+	if not data.has("rover_condition") and not FarmCommands.guest:
+		# Slice 380: a save from before per-rover wear had one shared rover condition. Every
+		# rover then on the farm keeps it, and the shared value goes back to full, so a rover
+		# registered later starts at 100.
+		var shared_wear: float = MechRules.condition(self, MechRules.ROVER_TARGET)
+		var old_rovers: Array[String] = farm_rover_ids()
+		old_rovers.append(TUNNEL_ROVER)
+		for rid: String in old_rovers:
+			rover_condition[rid] = shared_wear
+		gear_condition[MechRules.ROVER_TARGET] = MechRules.FULL
 	if not data.has("rover_zone") and data.get("rover_in_tunnels", false):
 		# A save from before zones: the bool said the tunnels.
 		rover_zone = TUNNELS_ZONE
@@ -3858,6 +3875,11 @@ func _drop_farm_rover(rid: String) -> void:
 		fuel_moved = true
 	if fuel_moved:
 		fuel_changed.emit()
+	var bench_moved: bool = rover_condition.erase(rid)
+	if rover_repairs.erase(rid):
+		bench_moved = true
+	if bench_moved:
+		workshop_changed.emit()
 
 
 ## Whether `rover_id`'s owner is the host or a guest the farm still knows.
@@ -7464,7 +7486,7 @@ func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
 	fissures_changed.emit()
-	MechRules.wear(self, "rover", MechRules.DIG_WEAR)
+	_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return true
 
 
@@ -7585,7 +7607,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 			wheels_changed.emit()
 	# Condition is the last workshop write, so the bench hears it after the rest of this tick.
 	if count_driving:
-		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M)
+		# Each rover wears on its own (slice 380), the shared field rover too.
+		MechRules.wear(self, "rover", meters * MechRules.ROVER_WEAR_PER_M, rover_id if rover_id != "" else rover_for(player_id))
 
 
 ## Meters between two wheel services [PLACEHOLDER].
@@ -11130,11 +11153,31 @@ func _prospect_xp(player_id: String, activity: String, key: String, once: bool =
 		ProspectRules.award(self, _player(player_id), activity, key, GameClock.get_day_index(), once)
 
 
-func mech_repair(target: String, player_id: String = "") -> String:
+## Wears `player_id`'s own rover by `amount` (slice 380), when the player has a farm rover:
+## a player with none wears nothing (no shared value to fall back on).
+func _wear_own_rover(player_id: String, amount: float) -> void:
+	var rid: String = rover_for(player_id)
+	if rid in farm_rover_ids():
+		MechRules.wear(self, MechRules.ROVER_TARGET, amount, rid)
+
+
+## Repairs `target` ("rover", "suit" or "robot"). `rover_id` names which rover (slice 380):
+## "" is the repairing player's own, and anything else must be a farm rover or TUNNEL_ROVER.
+## It sits before `player_id` because FarmCommands sends only what comes before the player.
+func mech_repair(target: String, rover_id: String = "", player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can repair equipment."
 	var player := _player(player_id)
-	var result: String = MechRules.apply(self, MechRules.service(self, target, player), player, true)
+	var rid: String = ""
+	if target == MechRules.ROVER_TARGET:
+		rid = rover_id if rover_id != "" else rover_for(player)
+		if rover_id != "" and rover_id != TUNNEL_ROVER and not rover_id in farm_rover_ids():
+			return "Unknown rover."
+		if rid != TUNNEL_ROVER and not rid in farm_rover_ids():
+			return "You have no rover."
+	elif rover_id != "":
+		return "Only a rover repair names a rover."
+	var result: String = MechRules.apply(self, MechRules.service(self, target, player, rid), player, true, rid)
 	if result == "":
 		NpcMoods.event(self, "repair", "", player)
 	return result
@@ -13720,7 +13763,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
-		MechRules.wear(self, "rover", MechRules.DIG_WEAR)
+		_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return problem
 
 

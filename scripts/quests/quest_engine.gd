@@ -105,6 +105,12 @@ const STATES: Array[String] = ["contract_state"]
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
 const COUNTING: Array[String] = ["count", "counter"]
+## Slice 380: a `counter` step on ROVER_COUNTER may carry "rover": "own". It then counts the
+## repairs of the quest taker's own rover (GameState.rover_repairs), not the taker's repairs
+## of any rover.
+const ROVER_FIELD: String = "rover"
+const ROVER_OWN: String = "own"
+const ROVER_COUNTER: String = "repair_rover"
 ## The quest key that puts a quest on the farm notice board (NoticeBoard), and the
 ## step key that names an input action for the board to show the key of.
 const BOARD_KEY: String = "board"
@@ -1026,6 +1032,11 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 			return "step '%s' checks probe_read for a read nobody can make." % id
 		if str(step.get("check", "")) == "field_calibrated" and not _names_field_calibration(step):
 			return "step '%s' checks field_calibrated for a calibration nobody can make." % id
+		if step.has(ROVER_FIELD):
+			if str(step.get("check", "")) != "counter" or str(step.get("counter", "")) != ROVER_COUNTER:
+				return "step '%s' names a rover and is not a %s counter." % [id, ROVER_COUNTER]
+			if not step[ROVER_FIELD] is String or step[ROVER_FIELD] != ROVER_OWN:
+				return "step '%s' names a rover that is not '%s'." % [id, ROVER_OWN]
 		if step.has(MINIGAME_LINE) and not step.has("minigame"):
 			return "step '%s' has a mini-game line and no mini-game." % id
 		if step.has("minigame"):
@@ -1447,6 +1458,10 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			# The farm's, whoever dug them up: the blocks are shared.
 			if str(step.get("counter", "")) == BLOCKS_FOUND:
 				return (farm.found_blocks as Dictionary).size()
+			# `rover` own (slice 380): the repairs of the taker's own rover, whoever did
+			# them. A farm quest has no taker, so it reads the host's rover.
+			if str(step.get(ROVER_FIELD, "")) == ROVER_OWN:
+				return int((farm.rover_repairs as Dictionary).get(farm.rover_for(owner if owner != "" else GameState.HOST_PLAYER_ID), 0))
 			# `whose` farm: every player's doing counts, in a player's own quest too.
 			if owner != "" and str(step.get("whose", "")) != WHOSE_FARM:
 				return _action_count(farm, str(step.get("counter", "")), owner)
