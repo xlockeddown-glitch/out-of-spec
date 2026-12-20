@@ -67,25 +67,34 @@
   ],
   "choices": [
     {
-      "id": "ask_tea",
-      "text": "What's in the tea?",
+      "id": "ask_day",
+      "text": "How's your day going?",
       "replies": {
-        "steady": "Leaves, water, a squeeze of lemon. Here's yours. The lemon comes through about a minute before you sip.",
-        "upbeat": "Mint! Try some. Your cup smells like the garden just before it rains. Mine smells like the shed just after.",
-        "frazzled": "Just chamomile. Here, take mine. Yours has a little head of foam on the bottom."
+        "steady": "Quiet. I changed one spring and wrote it down. Then I wrote down that I wrote it down.",
+        "upbeat": "Wonderful! The bench light came on the first time. I'm never touching it again.",
+        "frazzled": "I changed three things before lunch and now nothing works. Which one was it? All of them, probably."
       },
       "moods": [],
       "min_friendship": 0
     },
     {
-      "id": "ask_work",
+      "id": "ask_about_tea",
+      "text": "What's in the tea?",
+      "replies": {
+        "steady": "Leaves, water, a squeeze of lemon. Here's yours. The lemon comes through about a minute before you sip.",
+        "upbeat": "Mint! Try some. Your cup smells like the garden just before it rains. Mine smells like the shed just after."
+      },
+      "moods": ["steady", "upbeat"],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_work",
       "text": "What are you building?",
       "replies": {
         "steady": "A little cart that follows you around and catches the screws you drop. So far it follows the screws.",
-        "upbeat": "A click counter! I clicked it once and the dial went round and stopped at... One. Oh, I could kiss it.",
         "frazzled": "A pencil finder. I drew it, cut it out, put it together and now I need to make a note. Could I borrow a pencil?"
       },
-      "moods": [],
+      "moods": ["frazzled"],
       "min_friendship": 0
     },
     {

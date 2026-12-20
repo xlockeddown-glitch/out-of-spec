@@ -50,7 +50,7 @@ static func open_for(from: Node, view: String) -> bool:
 	var tree := from.get_tree()
 	if tree.get_first_node_in_group(GROUP) != null:
 		return true
-	if QuestsUI.other_panel_open(tree) or GameState.maybe_reach_problem() != "":
+	if QuestsUI.other_panel_open(tree) or GameState.maybe_reach_problem(GameState.local_player_id) != "":
 		return false
 	var screen := MaybeUI.new()
 	screen._view = view
@@ -121,7 +121,7 @@ func close() -> void:
 
 
 func _process(_delta: float) -> void:
-	if GameState.maybe_reach_problem() != "":
+	if GameState.maybe_reach_problem(GameState.local_player_id) != "":
 		close()
 	elif _part != MaybeCase.day_part(GameClock.get_hour()):
 		_changed()

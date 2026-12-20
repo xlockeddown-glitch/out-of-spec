@@ -79,7 +79,7 @@
     {"from": "gate_northwest", "to": "aquifer_pad"},
     {"from": "gate_northwest", "to": "science_hub"},
     {"from": "science_hub", "to": "satellite_relay"},
-    {"from": "gate_northwest", "to": "the_maybe", "via": [[-45, -46]]},
+    {"from": "gate_northwest", "to": "the_maybe", "via": [[-45, -49]]},
     {"from": "science_hub", "to": "frost_gate"},
     {"from": "gate_north", "to": "mine_pad"},
     {"from": "gate_north", "to": "frost_gate"},

@@ -88,6 +88,8 @@ const SHOWN_BY: Dictionary = {
 	&"maybe_changed": ["maybe_state", "maybe_holder"],
 	&"tractor_job_changed": ["tractor_job"],
 }
+## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
+const VISIT_ONLY: Array[String] = ["maybe_holder"]
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed"]
 ## The variables some of them carry.
@@ -257,7 +259,9 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 	for shown: StringName in SHOWN_BY:
 		var changed: bool = (new_day and shown in SHOW_THE_DAY) or (levels_moved and shown == &"terrain_changed")
 		for field: String in SHOWN_BY[shown]:
-			changed = changed or farm.get(field) != before[field]
+			# A visit-only field is not in farm_to_dict(); a "before" built without it counts as unchanged.
+			var was: Variant = before.get(field, farm.get(field)) if field in VISIT_ONLY else before[field]
+			changed = changed or farm.get(field) != was
 		if changed:
 			if shown == &"rover_place_changed":
 				farm.rover_place_scope = _place_scope(farm, before)  # as the host's own emit says it
