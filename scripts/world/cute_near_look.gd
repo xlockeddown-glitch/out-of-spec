@@ -50,10 +50,13 @@ static func mesh_of(model: StringName) -> Mesh:
 	if not _meshes.has(model):
 		var found: Mesh = null
 		var path: String = MODELS % model
-		if ResourceLoader.exists(path):
-			var source: Node = (load(path) as PackedScene).instantiate()
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene != null:
+			var source: Node = scene.instantiate()
 			for node: Node in source.find_children("*", "MeshInstance3D", true, false):
-				found = _tinted((node as MeshInstance3D).mesh)
+				if (node as MeshInstance3D).mesh != null:
+					found = _tinted((node as MeshInstance3D).mesh)
+					break
 			source.free()
 		_meshes[model] = found
 	return _meshes[model]
@@ -75,7 +78,7 @@ static func _tinted(mesh: Mesh) -> Mesh:
 static func scatter_mesh(kind: StringName, height_m: float) -> Mesh:
 	if not CuteLook.enabled():
 		return null
-	var key := StringName("scatter_" + kind)
+	var key := StringName("scatter_%s_%.3f" % [kind, height_m])
 	if _meshes.has(key):
 		return _meshes[key]
 	var source: Mesh = mesh_of(StringName("cute_scatter_" + kind))
@@ -113,8 +116,10 @@ static func add_post(post: Node3D, height: float) -> bool:
 static func dress_sinkhole(world: Node3D) -> void:
 	var rim := world.get_node_or_null("SinkholeRim") as Node3D
 	var hollow := world.get_node_or_null("SinkholeHollow") as Node3D
-	var mesh: Mesh = mesh_of(&"cute_sinkhole") if CuteLook.enabled() else null
-	if rim == null or hollow == null or mesh == null:
+	if rim == null or hollow == null or world.has_node("SoftSinkhole") or not CuteLook.enabled():
+		return
+	var mesh: Mesh = mesh_of(&"cute_sinkhole")
+	if mesh == null:
 		return
 	rim.visible = false
 	hollow.visible = false
@@ -224,7 +229,8 @@ static func add_pool(parent: Node3D) -> void:
 			lie = maxf(lie, _ground_m(at + Vector2.from_angle(TAU * side / 8.0) * 0.1))
 		lie += BANK_LIFT_M
 		if from_m >= 0.0 and from_m < 1.0:
-			lie = maxf(lie, level)
+			# Eased out, so the sand has no step where this ends.
+			lie = maxf(lie, lerpf(level, lie, smoothstep(0.6, 1.0, from_m)))
 		tool.add_vertex(Vector3(at.x, lie, at.y)))
 	var sand := StandardMaterial3D.new()
 	sand.vertex_color_use_as_albedo = true

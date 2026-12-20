@@ -164,6 +164,13 @@ class TestNearLab(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 cli.main([CHILLER, "--out", directory])
             self.assertFalse(target.exists())
+            target.unlink()
+            original = Path(directory) / "original.glb"
+            original.write_bytes(b"shipped")
+            target.hardlink_to(original)
+            with self.assertRaises(SystemExit):
+                cli.main([CHILLER, "--out", directory])
+            self.assertEqual(original.read_bytes(), b"shipped")
 
 
 if __name__ == "__main__":

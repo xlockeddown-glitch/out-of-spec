@@ -33,6 +33,7 @@ class Small(Garden):
         data = np.vstack(vertices)
         data[np.abs(data) < 1e-9] = 0
         v, inverse = np.unique(data.astype("<f4"), axis=0, return_inverse=True)
+        assert len(v) <= 65535, "too many points for 16-bit indices"
         indices = inverse.ravel()[np.vstack(triangles)].astype("<u2")
         blob = bytearray()
         views, accessors = [], []

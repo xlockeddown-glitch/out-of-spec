@@ -103,6 +103,37 @@ func test_no_sand_hangs_over_a_dug_hole() -> String:
 	return problem if problem != "" or tried > 0 else "No cell by the bank could be dug, so nothing was checked"
 
 
+func test_digging_by_the_pool_reaches_the_bank() -> String:
+	if GameSettings.cute_look():
+		return ""
+	var ford: Ford = _with_look(true, _ford)
+	var bank := ford.get_node("Bank") as MeshInstance3D
+	var cell: Vector2i = Terrain.cell_at(Terrain.WASH_AT + Vector2(0.0, Terrain.WASH_RADII.y + 3.0))
+	var middle: Vector2 = Vector2(cell * Terrain.CELL_M) + Vector2.ONE * Terrain.CELL_M * 0.5
+	var was: Dictionary[Vector2i, int] = GameState.dug
+	var before: float = _sand_over(bank, middle)
+	GameState.dug = {cell: 1} as Dictionary[Vector2i, int]
+	GameState.terrain_changed.emit()
+	var dug: float = _sand_over(bank, middle)
+	var late: Ford = _with_look(true, _ford)
+	var loaded: float = _sand_over(late.get_node("Bank") as MeshInstance3D, middle)
+	GameState.dug = was
+	GameState.terrain_changed.emit()
+	var after: float = _sand_over(bank, middle)
+	ford.free()
+	late.free()
+	if before <= 0.0:
+		return "There must be sand at %s to clear" % cell
+	if dug > 0.0 or loaded > 0.0:
+		return "Sand hangs over a hole dug now (%.2f) or before the farm loaded (%.2f)" % [dug, loaded]
+	return "" if is_equal_approx(after, before) else "The sand did not come back"
+
+
+func test_a_missing_model_keeps_the_plain_look() -> String:
+	var check := func() -> bool: return CuteNearLook.mesh_of(&"no_such_model") == null and CuteNearLook.scatter_mesh(&"no_such_kind", 1.0) == null
+	return "" if _with_look(true, check) else "A missing model must give no mesh"
+
+
 func test_posts_follow_the_look() -> String:
 	if GameSettings.cute_look():
 		return ""
@@ -163,8 +194,11 @@ func test_sinkhole_is_only_dressed_in_the_cute_look() -> String:
 			disc.name = called
 			world.add_child(disc)
 		_with_look(cute, CuteNearLook.dress_sinkhole.bind(world))
+		_with_look(cute, CuteNearLook.dress_sinkhole.bind(world))
 		var hidden: bool = not (world.get_node("SinkholeRim") as Node3D).visible
 		var problem: String = "" if hidden == cute and world.has_node("SoftSinkhole") == cute else "The sinkhole does not follow the look (%s)" % cute
+		if world.get_child_count() != (3 if cute else 2):
+			problem = "Dressing the sinkhole again added another"
 		if world.find_children("*", "CollisionObject3D", true, false).size() > 0:
 			problem = "The soft sinkhole is solid"
 		world.free()

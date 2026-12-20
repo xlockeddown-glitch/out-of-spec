@@ -28,7 +28,8 @@ def main(argv: list[str] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name in args.names or NEAR_LAB:
         target = out / f"{name}.glb"
-        if inside_shipped(target) or target.is_symlink():
+        if (target.is_symlink() or inside_shipped(target)
+                or (target.exists() and target.stat().st_nlink > 1)):
             parser.error(f"unsafe output path {target}")
         model = NEAR_LAB[name]()
         model.write_glb(target)
