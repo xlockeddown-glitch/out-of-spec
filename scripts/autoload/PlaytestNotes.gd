@@ -10,15 +10,23 @@ var _mouse_mode: Input.MouseMode
 var _previous_focus: Control
 var _shot: Image
 var _printed: bool = false
-## The process frame the box last closed in; game polls stay blocked through it.
-var _closed_frame: int = -1
+## Set when the box closes; cleared by this autoload's own _process, which runs after
+## every other node's (high process_priority), so the closing Esc or Enter stays blocked
+## through that whole iteration: input flush, physics steps and every _process.
+var _closing: bool = false
 
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000
+
+
+func _process(_delta: float) -> void:
+	_closing = false
 
 
 func _ready() -> void:
+	set_process_shortcut_input(true)
 	var layer := CanvasLayer.new()
 	layer.layer = 120
 	add_child(layer)
@@ -76,10 +84,10 @@ func _ready() -> void:
 	_toast.hide()
 
 
-## True while the box is open and through the end of the frame it closed in, so a
+## True while the box is open and through the end of the iteration it closed in, so a
 ## polled is_action_just_pressed for the closing Esc or Enter does not reach the game.
 func is_typing() -> bool:
-	return is_open() or _closed_frame == Engine.get_process_frames()
+	return is_open() or _closing
 
 
 func is_open() -> bool:
@@ -94,7 +102,7 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null:
 		# Pad buttons, sticks and synthetic actions never reach the game while typing.
-		if is_open() and (event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+		if is_typing() and (event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 			get_viewport().set_input_as_handled()
 		return
 	var toggle: bool = key.physical_keycode == KEY_F11
@@ -136,7 +144,7 @@ func _open() -> void:
 
 func _close(submit: bool) -> void:
 	_box.hide()
-	_closed_frame = Engine.get_process_frames()
+	_closing = true
 	Input.mouse_mode = _mouse_mode
 	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
 		_previous_focus.grab_focus()

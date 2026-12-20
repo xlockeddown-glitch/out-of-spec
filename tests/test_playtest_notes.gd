@@ -74,7 +74,7 @@ func test_typing_blocks_debug_keys() -> String:
 	if notes.is_open():
 		notes._input(_key(KEY_ESCAPE))
 	# The autoload stays blocked through its closing frame; free the suites that follow.
-	notes._closed_frame = -1
+	notes._closing = false
 	if problem != "":
 		return problem
 	return "" if CoopSession.PROTOCOL == 129 else "Unexpected protocol"
@@ -132,7 +132,7 @@ func test_shortcut_swallows_game_key() -> String:
 	viewport.push_input(_key(KEY_F9))
 	var unseen: bool = probe.seen == 0
 	notes._close(false)
-	notes._closed_frame = -1  # As on the next frame.
+	notes._closing = false  # As on the next frame.
 	viewport.push_input(_key(KEY_F9))
 	var passes_when_closed: bool = probe.seen == 1
 	viewport.free()
@@ -167,11 +167,16 @@ func test_typing_holds_through_closing_frame() -> String:
 	viewport.push_input(_key(KEY_F11))
 	viewport.push_input(_key(KEY_ESCAPE))
 	var held: bool = not notes.is_open() and notes.is_typing() and notes.blocks_game_input()
+	# The block is cleared by the notes' own _process, which must run after game nodes'.
+	var still_held: bool = notes.is_typing() and notes.process_priority >= 1000
+	await tree.process_frame
 	await tree.process_frame
 	var released: bool = not notes.is_typing()
 	viewport.free()
 	if not held:
 		return "Closing Esc frame was not blocked"
+	if not still_held:
+		return "Notes _process does not run after game nodes"
 	return "" if released else "Still blocked a frame after closing"
 
 
