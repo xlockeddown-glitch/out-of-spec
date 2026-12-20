@@ -91,7 +91,6 @@ static var _ready_grid := false
 static var _pieces: Array[Dictionary] = []
 static var _blocked: Dictionary[Vector2i, bool] = {}
 static var _heroes: Dictionary[Vector2i, bool] = {}
-static var _paths: Dictionary[Vector2i, Array] = {}
 static var _plazas: Array[Vector3] = []
 static var _occupied: Dictionary[Vector2i, Array] = {}
 static var _beds: Array[Vector2] = []
@@ -114,80 +113,15 @@ static func model_path(kind: StringName) -> String:
 	return ROOT + String(kind) + ".glb"
 
 
-## RoadSurface.drawing_line asks for raw biome data at every endpoint to
-## avoid a dependency cycle during road generation. Here the biome table is
-## ready. Use the cached junctions and marker pads for ordinary links, and
-## keep the renderer in charge of custom forks, doors and apron adjustments.
-static func _drawing_line(i: int) -> Array:
-	var path: Dictionary = PathNetwork.paths()[i]
-	var line: Array = PathNetwork.lines()[i]
-	if path.from == "farm" and PathNetwork.is_junction(path.to):
-		var farm := PathNetwork.footprint("farm").grow(-PathNetwork.DOOR_CLEAR_M)
-		var exit_line := line.duplicate()
-		var at: Vector2 = line[0]
-		exit_line[0] = at.clamp(farm.position, farm.end)
-		if at.x > BiomeData.PLOT_HALF_M and at.y < -BiomeData.PLOT_HALF_M:
-			exit_line[0] = Vector2(BiomeData.PLOT_HALF_M - BiomeData.ROAD_HALF_M, -BiomeData.PLOT_HALF_M)
-		return exit_line
-	if not PathNetwork.is_junction(path.from) or path.to == "badlands":
-		return RoadSurface.drawing_line(i)
-	if PathNetwork.is_junction(path.to):
-		return line
-	if path.to in ["landing_slab", "colony_ruin"]:
-		var margin := PathNetwork.APRON_CLEAR_M if path.to == "landing_slab" else PathNetwork.DOOR_CLEAR_M
-		var box := PathNetwork.footprint(path.to).grow(-margin)
-		var approach := line.duplicate()
-		approach[-1] = line[-1].clamp(box.position, box.end)
-		return approach
-	var pad: Vector2
-	if path.to in PathNetwork.PAD_SITES:
-		pad = StationLayout.site_at(path.to)
-	elif StringName(path.to) in BiomeData.ids() and path.to != "farm":
-		pad = BiomeData.marker(path.to)
-	else:
-		return RoadSurface.drawing_line(i)
-	# The drawn cap stops one spur radius short of the pad face.
-	var result := line.duplicate()
-	var axis := ((line[-1] as Vector2) - pad).abs().max_axis_index()
-	var landing := pad
-	landing[axis] += signf(line[-1][axis] - pad[axis]) * (BiomeData.PAD_HALF_M + RoadSurface.SPUR_HALF_M)
-	result[-1] = landing
-	return result
-
-
-## Index rounded spans together with the original road and branch segments.
-static func _index_paths() -> void:
-	var lines: Array[Array] = BiomeData.road_lines().duplicate()
-	for i: int in PathNetwork.lines().size():
-		var arc: Array[Vector2] = []
-		for row: Array in RoadSurface._rounded_samples(_drawing_line(i), true):
-			arc.append(row[0])
-		lines.append(arc)
-	lines.append_array(BiomeData.branches().values())
-	for line: Array in lines:
-		for i: int in range(1, line.size()):
-			var a: Vector2 = line[i - 1]
-			var b: Vector2 = line[i]
-			var low := Vector2i(((a.min(b) - Vector2.ONE * 10) / 8).floor())
-			var high := Vector2i(((a.max(b) + Vector2.ONE * 10) / 8).floor())
-			for x: int in range(low.x, high.x + 1):
-				for z: int in range(low.y, high.y + 1):
-					_paths.get_or_add(Vector2i(x, z), []).append(Vector4(a.x, a.y, b.x, b.y))
+static func _index_plazas() -> void:
 	for plaza: Dictionary in StationLayout.plazas():
 		var at := StationLayout.point(plaza.at)
-		_plazas.append(Vector3(at.x, at.y, RoadSurface.plaza_m(plaza)))
+		_plazas.append(Vector3(at.x, at.y, DrawnPaths.plaza_m(plaza)))
 
 
-## Conservative distance to paint. Include the fillet and use the full width on narrow spurs.
+## Distance to the paths, plazas and doorsteps as the cute look draws them (up to 8 m).
 static func path_gap(at: Vector2) -> float:
-	if _paths.is_empty():
-		_index_paths()
-	var gap := 7.0
-	for span: Vector4 in _paths.get(Vector2i((at / 8).floor()), []):
-		gap = minf(gap, BiomeData.segment_gap(at, Vector2(span.x, span.y), Vector2(span.z, span.w)) - RoadSurface.reach_m(true))
-	for plaza: Vector3 in _plazas:
-		gap = minf(gap, at.distance_to(Vector2(plaza.x, plaza.y)) - plaza.z)
-	return gap - RoadSurface.FILLET_M
+	return -DrawnPaths.inset_at(at)
 
 
 static func _pad(at: Vector2, half: Vector2) -> void:
@@ -250,8 +184,15 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 	_pad(Vector2(13.5, 14.5), Vector2(3.5, 3))
 	_pad(Vector2(16.5, -2), Vector2(4, 3.5))
 	_pad(Vector2(1.5, 17.5), Vector2.ONE * 3.5)
+	# The cute look draws its posts beside the drawn path, away from the rules' own spots.
+	for entry: Dictionary in ExitSignposts.signs():
+		SurfaceScatter._mark_circle(_blocked, DrawnPosts.exit_sign(entry), 1.5)
+	for plaza: Dictionary in StationLayout.plazas():
+		SurfaceScatter._mark_circle(_blocked, DrawnPosts.plaza_sign(plaza), 1.5)
+		for at: Vector2 in DrawnPosts.plaza_lamps(plaza):
+			SurfaceScatter._mark_circle(_blocked, at, 1.0)
 	for lamp_id: StringName in RoadLamps.lamp_ids():
-		for at: Vector2 in RoadLamps.spots(lamp_id):
+		for at: Vector2 in RoadLamps.spots(lamp_id) + DrawnPosts.lamps(lamp_id):
 			SurfaceScatter._mark_circle(_blocked, at, 1.0)
 	# Summer covers the spring tracks too. Include drift and winter variants.
 	for season: StringName in [&"summer", &"winter"]:
@@ -259,8 +200,8 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 	for prop: Dictionary in env:
 		SurfaceScatter._mark_circle(_blocked, prop.at, 1.6 * float(prop.scale))
 	_ready_grid = true
-	if _paths.is_empty():
-		_index_paths()
+	if _plazas.is_empty():
+		_index_plazas()
 
 
 static func _region(at: Vector2, radius: float) -> bool:

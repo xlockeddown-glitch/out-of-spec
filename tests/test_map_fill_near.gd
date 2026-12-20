@@ -4,7 +4,7 @@ extends RefCounted
 const SEEDS := [1, 357, 9001, 369]
 const FARM := "res://scenes/main_farm.tscn"
 
-var _roads: Array[PackedVector2Array] = []
+var _roads: Array[Array] = []
 var _bounds: Array[Rect2] = []
 var _boxes: Array[Rect2] = []
 var _circles: Array[Vector3] = []
@@ -33,26 +33,23 @@ func _geometry() -> void:
 	var farm := (load(FARM) as PackedScene).instantiate()
 	_scene(farm.get_node("WorldView/WorldViewport/World"), Transform3D.IDENTITY)
 	farm.free()
-	for i: int in PathNetwork.lines().size():
-		var samples := PackedVector2Array()
-		for row: Array in RoadSurface.samples(RoadSurface.drawing_line(i), true):
-			samples.append(row[0])
-		var box := Rect2(samples[0], Vector2.ZERO)
-		for point: Vector2 in samples:
-			box = box.expand(point)
-		_roads.append(samples)
-		_bounds.append(box.grow(6))
+	# The strokes the renderer bakes, rather than the finished distance field the fill reads.
+	for stroke: Array in DrawnPaths.strokes():
+		_roads.append(stroke)
+		_bounds.append(Rect2(stroke[0], Vector2.ZERO).expand(stroke[1]).grow(8))
 	for plaza: Dictionary in StationLayout.plazas():
-		_circle(StationLayout.point(plaza.at), RoadSurface.plaza_m(plaza) + 1.2)
+		_circle(StationLayout.point(plaza.at), DrawnPaths.plaza_m(plaza) + 0.6)
 		_circle(StationPlazas.sign_at(plaza), 1.2)
-		for at: Vector2 in StationPlazas.lamp_spots(plaza):
+		_circle(DrawnPosts.plaza_sign(plaza), 1.2)
+		for at: Vector2 in DrawnPosts.plaza_lamps(plaza):
 			_circle(at, 0.4)
 	for id: StringName in BiomeMarkers.spoke_ids():
 		_circle(BiomeData.marker(id) + Vector2.RIGHT * BiomeMarkers.SIGN_OFFSET_M, BiomeMarkers.BOARD_SIZE.x * 0.5)
 	for entry: Dictionary in ExitSignposts.signs():
 		_circle(entry.at, ExitSignposts.FOOTPRINT_HALF_M)
+		_circle(DrawnPosts.exit_sign(entry), ExitSignposts.FOOTPRINT_HALF_M)
 	for id: StringName in RoadLamps.lamp_ids():
-		for lamp: Vector2 in RoadLamps.spots(id):
+		for lamp: Vector2 in RoadLamps.spots(id) + DrawnPosts.lamps(id):
 			_circle(lamp, RoadLamps.HEAD_SIZE_M * 0.5)
 	for door: Vector2 in PathNetwork.entrances():
 		_circle(door, 4)
@@ -81,21 +78,18 @@ func _check(piece: Dictionary) -> String:
 	for i: int in _roads.size():
 		if not _bounds[i].has_point(at):
 			continue
-		var line := _roads[i]
-		for j: int in range(1, line.size()):
-			var closest := Geometry2D.get_closest_point_to_segment(at, line[j - 1], line[j])
-			if at.distance_to(closest) < radius + RoadSurface.reach_m(true) + margin:
-				return "drawn road %d" % i
+		var stroke := _roads[i]
+		var gap := -DrawnPaths.stroke_inset(at, stroke[0], stroke[1], stroke[2], stroke[3])
+		# The baked field is a few centimetres coarse.
+		if gap < radius + margin - 0.05:
+			return "drawn path %d" % i
+	for apron: Dictionary in DrawnPaths.aprons():
+		if -DrawnPaths.apron_inset(apron, at) < radius + margin - 0.05:
+			return "doorstep %s" % apron.id
 	for i: int in 17:
 		var sample := at if i == 16 else at + Vector2.from_angle(i * TAU / 16) * radius
 		if BiomeData.biome_at(sample) in [&"basalt_ridge", &"frost_flats"]:
 			return "outer biome"
-		for i_road: int in _roads.size():
-			if not _bounds[i_road].has_point(sample):
-				continue
-			for point: Vector2 in _roads[i_road]:
-				if point.distance_to(sample) < RoadSurface.reach_m(true) + margin:
-					return "road sample"
 	return ""
 
 
@@ -132,9 +126,6 @@ func _coverage(pieces: Array[Dictionary], world_seed: int) -> String:
 
 func test_layout() -> String:
 	_geometry()
-	for i: int in PathNetwork.lines().size():
-		if MapFillNear._drawing_line(i) != RoadSurface.drawing_line(i):
-			return "Near fill disagrees with painted road %d" % i
 	var held := SaveGame.snapshot()
 	var issue := ""
 	for world_seed: int in SEEDS:
