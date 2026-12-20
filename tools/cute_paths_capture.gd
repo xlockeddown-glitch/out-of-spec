@@ -1,5 +1,5 @@
 extends SceneTree
-## Slice 362 look test: saves the roads and the overall palette as PNGs, from the
+## Slice 362 and 364 look test: saves the roads and the overall palette as PNGs, from the
 ## farm scene, at a fixed clear-day noon and seed. The camera follows a marker
 ## placed on a road instead of the rover.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
@@ -15,6 +15,7 @@ const VIEWS: Array = [
 	["03_badlands_road", "badlands", -14.0, 22.0],
 	["04_frost_road", "frost_flats", -14.0, 22.0],
 	["05_wide_palette", "", 0.0, 64.0],
+	["06_road_close", "badlands", -14.0, 10.0],
 ]
 const SETTLE_FRAMES: int = 90
 
