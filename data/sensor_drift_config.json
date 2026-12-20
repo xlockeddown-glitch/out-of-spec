@@ -377,7 +377,7 @@
       "display_name": "10 L Fuel Prover Can",
       "short_name": "Prover can",
       "error_unit": "L / 10 L",
-      "daily_drift_rate": 0.0002,
+      "daily_drift_rate": 0.00005,
       "max_permissible_error": 0.04,
       "spec_confidence_pct": null,
       "certificate_uncertainty": 0.02,
