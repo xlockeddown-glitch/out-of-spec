@@ -37,6 +37,20 @@ const DIGGABLE_M2: Dictionary[Vector2i, float] = {
 const SLIVER_M2: float = 0.25
 
 
+func test_the_lab_quarter_branch_leaves_the_road_level_with_its_pad() -> String:
+	for i: int in PathNetwork.paths().size():
+		var path: Dictionary = PathNetwork.paths()[i]
+		if path.to != "lab_quarter":
+			continue
+		var line: Array[Vector2] = DrawnPaths.line(i)
+		if line[0].distance_to(PathNetwork.node_at(path.from)) < 1.0:
+			return "The branch starts at the shared junction and loops back"
+		if absf(line[0].y - line[1].y) > 0.01:
+			return "The branch leaves the road at a slant: %s to %s" % [line[0], line[1]]
+		return ""
+	return "No path ends at lab_quarter"
+
+
 func test_every_end_is_square_and_centred() -> String:
 	var seen: int = 0
 	for i: int in PathNetwork.paths().size():
