@@ -177,3 +177,44 @@ func test_cute_farm_names() -> String:
 	GameSettings.path = previous
 	GameSettings.reset()
 	return problem
+
+
+func test_cute_lantern_normals_and_rebuild() -> String:
+	var previous := GameSettings.path
+	GameSettings.path = "user://test_cute_lantern_settings.cfg"
+	GameSettings.reset()
+	GameSettings.set_cute_look(true)
+	var problem := ""
+	var lamps := RoadLamps.new()
+	lamps.build({})
+	var first: int = lamps.find_children("Head", "MeshInstance3D", true, false).size()
+	var head := lamps.find_child("Head", true, false) as MeshInstance3D
+	var pole := head.get_parent().get_child(0) as MeshInstance3D
+	var arrays: Array = pole.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i: int in points.size():
+		var radial := Vector3(points[i].x, 0, points[i].z)
+		if radial.length() > 0.01 and normals[i].dot(radial.normalized()) < -0.01:
+			problem = "Cute lantern normal points into the pole"
+	if head.material_override == null:
+		problem = "Cute lamp Head has no material after refresh"
+	lamps.build({})
+	var again: int = 0
+	for found: Node in lamps.find_children("Head", "MeshInstance3D", true, false):
+		if not found.is_queued_for_deletion():
+			again += 1
+	if first == 0 or again != first:
+		problem = "Rebuilding cute lamps changed the Head count"
+	lamps.free()
+	GameSettings.set_cute_look(false)
+	var plain := RoadLamps.new()
+	plain.build({})
+	var box := plain.find_child("Head", true, false) as MeshInstance3D
+	if box == null or not box.mesh is BoxMesh:
+		problem = "Switch-off road lamp head is not the box"
+	plain.free()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = previous
+	GameSettings.reset()
+	return problem
