@@ -7,7 +7,7 @@ const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 
 ## Pad buttons two actions may share, each with why it is safe.
 const PAD_SHARED_OK: Dictionary[String, String] = {
-	"get_out_in+rover_lights": "D-pad up: the farm reads get_out_in first and switches its headlights itself; the tunnels read rover_lights and have no get_out_in.",
+	"get_out_in+rover_lights": "D-pad up: the farm reads get_out_in first and switches its headlights itself. In tunnel scenes it switches lights aboard and gets back in while on foot.",
 	"cycle_seed+moon_tether": "D-pad left: moon_tether is read only on Phobos, cycle_seed only on the farm.",
 	"leave_marker+stone_kind": "D-pad right: leave_marker is read only in the on-foot areas off the farm.",
 }

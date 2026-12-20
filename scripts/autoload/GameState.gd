@@ -2812,11 +2812,15 @@ func get_out_of_rover(x: float, z: float, player_id: String = "") -> String:
 func get_into_rover(player_id: String = "") -> String:
 	SaveGame.saving.emit()
 	var who: String = _player(player_id)
-	var locked: String = tractor_lock_for(who)
-	if locked != "":
-		return locked
+	# Slice 367: someone on foot in the tunnels boards the trip rover, not the farm's
+	# tractor: its lock and its job are not theirs.
+	var in_zone: bool = _walkers().is_in_zone(who)
+	if not in_zone:
+		var locked: String = tractor_lock_for(who)
+		if locked != "":
+			return locked
 	var problem: String = _walkers().get_in(who)
-	if problem == "":
+	if problem == "" and not in_zone:
 		tractor_boarded(who)
 	return problem
 
@@ -5502,7 +5506,9 @@ func shuttle_party(player_id: String = "") -> Array[String]:
 
 func _at_terminal_for_party(player_id: String) -> bool:
 	var w: Node = _walkers()
-	if w.is_out(player_id):
+	if w.is_in_zone(player_id):
+		return false
+	if w.is_out_on_farm(player_id):
 		return Shuttle.terminal_near(w.spot(w.out[player_id]), Shuttle.HOST_SLACK_M)
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)
@@ -5927,7 +5933,9 @@ func _settle_trips_on_load() -> void:
 ## is here (they are in it), else null.
 func standing_at(player_id: String) -> Variant:
 	var w: Node = _walkers()
-	if w.is_out(player_id):
+	if w.is_in_zone(player_id):
+		return null
+	if w.is_out_on_farm(player_id):
 		return w.spot(w.out[player_id])
 	if w.is_riding(player_id):
 		var ride_id: String = w.riding_rover(player_id)

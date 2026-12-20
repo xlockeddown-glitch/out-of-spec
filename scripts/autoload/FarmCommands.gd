@@ -334,6 +334,8 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 		return false
 	if not action in AT_CELL or arguments.is_empty() or not arguments[0] is Vector3i:
 		return true
+	if _walkers().is_in_zone(player_id):
+		return false
 	var farm: Node = _farm()
 	var origin := Structures.NO_ORIGIN
 	var kind: String = ""
@@ -351,7 +353,7 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 	elif placing:
 		kind = arguments[1]
 	var stand := Vector2(INF, INF)
-	if action in CoopWalkers.ON_FOOT and _walkers().is_out(player_id):
+	if action in CoopWalkers.ON_FOOT and _walkers().is_out_on_farm(player_id):
 		var pose: Variant = _walkers().out.get(player_id, [])
 		if not pose is Array or (pose as Array).size() < 3:
 			return true
@@ -377,9 +379,9 @@ func is_within_reach(action: StringName, arguments: Array, player_id: String = "
 ## True when is_within_reach refused `action` because the player's rover is away, not far:
 ## a build at a cell, judged by the rover (not on foot), with that rover away.
 func _builds_while_away(action: StringName, player_id: String) -> bool:
-	if not action in BUILD_AT_CELL or _walkers().is_out(player_id):
+	if not action in BUILD_AT_CELL or _walkers().is_out_on_farm(player_id):
 		return false
-	return _farm().rover_is_away(_farm().rover_for(player_id))
+	return _walkers().is_in_zone(player_id) or _farm().rover_is_away(_farm().rover_for(player_id))
 
 
 ## The footprint's near edge can be in reach while its origin is farther away.
@@ -413,6 +415,8 @@ func bad_argument_text(argument: String) -> String:
 ## and Bram's standards say what is needed and the price; the rest use the on-foot line,
 ## or the tractor's errand while the host's tractor is still locked.
 func on_foot_line(action: StringName, arguments: Array, player_id: String) -> String:
+	if _walkers().is_in_zone(player_id):
+		return CoopWalkers.REFUSAL
 	var errand: String = _farm().tractor_errand_line(player_id)
 	var need: String = errand if errand != "" else "Get in the rover first."
 	match action:
