@@ -39,6 +39,7 @@ func _press(code: Key) -> InputEventKey:
 func _saved() -> Dictionary:
 	return {
 		"held": SaveGame.snapshot(), "days": GameClock.elapsed_days, "rounds": GameState.npc_rounds.duplicate(true),
+		"moods": GameState.npc_moods.duplicate(true), "lent": GameState.rover_lent, "lent_from": GameState.rover_lent_from, "places": GameState.player_places.duplicate(true),
 		"talked": GameState._talked_on.duplicate(true), "guest": FarmCommands.guest, "local": GameState.local_player_id,
 		"tractor_job": GameState.tractor_job, "out": CoopWalkers.out.duplicate(true), "riding": CoopWalkers.riding.duplicate(true),
 		"in_area": CoopWalkers.in_area.duplicate(true), "device": Controls.last_device, "pad": Controls.pad_present_override,
@@ -46,7 +47,12 @@ func _saved() -> Dictionary:
 
 
 func _put_back(saved: Dictionary) -> void:
+	_shut_conversations()
 	SaveGame.restore(saved["held"])
+	GameState.npc_moods = saved["moods"]
+	GameState.rover_lent = saved["lent"]
+	GameState.rover_lent_from = saved["lent_from"]
+	GameState.player_places = saved["places"]
 	GameClock.elapsed_days = saved["days"]
 	GameState.npc_rounds = saved["rounds"]
 	GameState._talked_on = saved["talked"]
@@ -219,18 +225,21 @@ func _verb(farm: Node) -> String:
 	return str(farm.verb_target().get("verb", ""))
 
 
-## Presses E and waits for the talk to come back; true when Bram was talked to.
+## Closes and frees every conversation screen open now; returns whom they were with.
+func _shut_conversations() -> Array[String]:
+	var ids: Array[String] = []
+	for node: Node in _tree().get_nodes_in_group(ConversationUI.GROUP):
+		ids.append((node as ConversationUI).npc_id)
+		node.get_parent().remove_child(node)
+		node.free()
+	return ids
+
+
+## Presses E; true when that opened Bram's conversation.
 func _e_talks(_farm: Node) -> bool:
 	_tree().root.push_input(_press(KEY_E))
 	await _frames(3)
-	return GameState.talked_today("bram", "player_1")
-
-
-func _said_bram(farm: Node) -> bool:
-	for line: Variant in (farm.get(&"_hud") as FieldPhoneHUD)._log_lines:
-		if str(line).begins_with("BRAM: ") and str(line).length() > 6:
-			return true
-	return false
+	return "bram" in _shut_conversations()
 
 
 func test_e_talks_from_the_own_rover_near_a_figure() -> String:
@@ -250,8 +259,8 @@ func test_e_talks_from_the_own_rover_near_a_figure() -> String:
 		problem = "In the rover 1.8 m from Bram the prompt should be %s, got %s." % [NpcTalk.verb("bram"), farm.verb_target()]
 	if problem == "" and not await _e_talks(farm):
 		problem = "E beside Bram should talk to him."
-	if problem == "" and not _said_bram(farm):
-		problem = "Talking to Bram should put one of his lines in the log."
+	if problem == "" and not GameState.talked_today("bram", "player_1"):
+		problem = "Opening Bram's conversation should count the day's talk."
 	_end_farm(made)
 	_put_back(saved)
 	return problem
@@ -484,8 +493,8 @@ func test_dome_figure_talks_through_its_click() -> String:
 	if problem == "":
 		click.activate()
 		await _frames(3)
-		if not GameState.talked_today("lin", "player_1"):
-			problem = "Clicking Dr. Lin should talk to her."
+		if _shut_conversations() != ["lin"] or not GameState.talked_today("lin", "player_1"):
+			problem = "Clicking Dr. Lin should open her conversation."
 	_drop(dome)
 	_put_back(saved)
 	return problem
@@ -499,6 +508,58 @@ func test_a_figure_in_front_of_a_console_gives_up_its_click() -> String:
 	if NpcView.hidden_share(eye, console, Vector3(3.0, 0.0, -1.5)) > 0.0:
 		return "A figure off to the side should hide none of it."
 	return ""
+
+
+# --- Moods and the conversation rules (slice 371) ---------------------------------------
+
+func test_every_mood_has_a_pose_and_the_figure_takes_it() -> String:
+	for id: String in NpcMoods.IDS:
+		for mood: String in NpcMoods.definition(id)["moods"]:
+			if not NpcTalk.FIGURE_MOODS.has(mood) or not NpcFigure.SYMBOLS.has(NpcTalk.FIGURE_MOODS[mood]):
+				return "%s's mood %s has no pose on a figure." % [id, mood]
+	var saved: Dictionary = _saved()
+	FarmCommands.guest = false
+	_quiet_hour(7.0)
+	GameState.npc_moods["bram"] = {"mood": "grumpy", "strength": 30, "reason": "Test", "fired": {}}
+	var view: NpcView = _view(NpcRounds.FARM)
+	var problem: String = ""
+	if view.figure("bram").mood() != "grumpy" or view.figure("bram").icon_mood() != "grumpy":
+		problem = "A grumpy Bram should look it, got %s." % view.figure("bram").mood()
+	GameState.npc_moods["bram"]["mood"] = "cheerful"
+	view.sync(DT)
+	if problem == "" and view.figure("bram").mood() != "happy":
+		problem = "A cheerful Bram should look happy, got %s." % view.figure("bram").mood()
+	_drop(view)
+	_put_back(saved)
+	return problem
+
+
+func test_dr_lin_in_the_dome_talks_while_the_rover_is_away() -> String:
+	var saved: Dictionary = _saved()
+	GameState.local_player_id = "player_1"
+	FarmCommands.guest = false
+	GameState.ensure_player_rover("player_1")
+	_quiet_hour(7.0)  # Dr. Lin at her dome bench.
+	GameState.rover_zone = GameState.TUNNELS_ZONE  # lent means out in a zone
+	GameState.rover_lent = true
+	GameState.rover_lent_from = GameState.rover_for("player_1")
+	var problem: String = ""
+	if not GameState.rover_is_away(GameState.rover_for("player_1")):
+		problem = "Test setup: the rover should be away."
+	GameState.player_places["player_1"] = [ZonePresence.DOME, 0]
+	if problem == "" and GameState.npc_reach_problem("lin", "player_1") != "":
+		problem = "In the dome with Dr. Lin, the rover away: she should talk, got %s." % GameState.npc_reach_problem("lin", "player_1")
+	if problem == "" and GameState.npc_reach_problem("bram", "player_1") == "":
+		problem = "Bram is not in the dome: the rover rule still holds for him."
+	GameState.player_places["player_1"] = [ZonePresence.FARM, 0]
+	if problem == "" and GameState.npc_reach_problem("lin", "player_1") == "":
+		problem = "From the farm (the phone) the rover rule still holds for Dr. Lin."
+	_quiet_hour(11.0)  # Out on the farm.
+	GameState.player_places["player_1"] = [ZonePresence.DOME, 0]
+	if problem == "" and GameState.npc_reach_problem("lin", "player_1") == "":
+		problem = "With Dr. Lin out of the dome the rover rule still holds."
+	_put_back(saved)
+	return problem
 
 
 # --- No bodies ---------------------------------------------------------------------------

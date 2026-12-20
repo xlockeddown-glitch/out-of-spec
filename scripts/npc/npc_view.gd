@@ -143,7 +143,7 @@ func sync(delta: float) -> void:
 		var yaw: float = atan2(dir.x, dir.y) if walking else float(pose["yaw"])
 		var turn: float = wrapf(yaw + PI, -PI, PI)
 		shown.rotation.y = turn if fresh or was_hidden else lerp_angle(shown.rotation.y, turn, 1.0 - exp(-TURN_RATE * delta))
-		shown.set_mood(NpcTalk.mood_of(id, GameState.local_player_id))
+		shown.set_mood(NpcTalk.mood_of(id))
 		if _clicks.has(id) and not _clicks[id].enabled and was_hidden:
 			_cover_in = 0.0
 	_cover_in -= delta

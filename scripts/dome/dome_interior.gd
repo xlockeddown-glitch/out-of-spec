@@ -96,16 +96,16 @@ const VERB_LOOK: String = "Look"
 ## wait flag (FarmCommands.SIDE_ACTIONS), so it never holds up a purchase.
 func _talk_to_kestrel() -> void:
 	if not GameState.talked_today("kestrel", GameState.local_player_id):
-		await NpcTalk.talk("kestrel")
+		await FarmCommands.request(&"talk_to_npc", ["kestrel"])
 
 
 ## Slice 372: a click on a walking figure. Kestrel's does what her crate does (the shop
-## and the talk); Dr. Lin's talks, with her line in a toast.
+## and the talk; the shop has its own Talk button); Dr. Lin's opens her conversation.
 func _on_npc_talk(npc_id: String) -> void:
 	if npc_id == "kestrel":
 		_kestrel_click.activate()
 	else:
-		await NpcTalk.talk(npc_id, _toast)
+		NpcTalk.talk(self, npc_id)
 
 
 func _ready() -> void:

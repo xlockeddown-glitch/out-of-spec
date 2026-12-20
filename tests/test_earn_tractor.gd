@@ -71,8 +71,8 @@ func _clean_files() -> void:
 
 
 func test_protocol_is_128_and_the_errand_route_is_real() -> String:
-	if CoopSession.PROTOCOL != 130:
-		return "CoopSession.PROTOCOL is %d, not 130." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 131:
+		return "CoopSession.PROTOCOL is %d, not 131." % CoopSession.PROTOCOL
 	var gs: GameStateScript = _state()
 	var route: Array[Vector2] = gs.tractor_route()
 	if route.size() < 2:

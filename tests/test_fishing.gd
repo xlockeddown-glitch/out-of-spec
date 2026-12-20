@@ -454,7 +454,7 @@ func test_fish_ids_stay_with_their_fish_after_another_is_taken() -> String:
 
 
 func test_the_protocol_is_120() -> String:
-	return "" if CoopSession.PROTOCOL == 130 else "PROTOCOL is %d, expected 130." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 131 else "PROTOCOL is %d, expected 131." % CoopSession.PROTOCOL
 
 
 func test_a_guest_keeps_the_reply_and_json_round_trips_the_log() -> String:

@@ -1,0 +1,209 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] All writing and tuning pending review.",
+  "id": "bram",
+  "name": "Bram",
+  "role": "Scrapyard rover mechanic",
+  "normal_mood": "steady",
+  "drift": 30,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "[PLACEHOLDER] Business as usual.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] The wrench is within tolerance."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] I have a spare moment between torque readings."
+      ]
+    },
+    "cheerful": {
+      "label": "Cheerful",
+      "icon": "+",
+      "reason": "[PLACEHOLDER] The figures look promising.",
+      "price_scale": 0.95,
+      "lines": [
+        "[PLACEHOLDER] Even the wrench is behaving."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] I might waive the conversational surcharge."
+      ]
+    },
+    "grumpy": {
+      "label": "Grumpy",
+      "icon": "-",
+      "reason": "[PLACEHOLDER] A minor discrepancy.",
+      "price_scale": 1.05,
+      "lines": [
+        "[PLACEHOLDER] The paperwork has seized up."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Stay a minute. The paperwork is going nowhere."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "grumpy",
+      "chance": 15,
+      "strength": 40,
+      "reason": "[PLACEHOLDER] A small discrepancy on the morning sheet."
+    },
+    {
+      "mood": "cheerful",
+      "chance": 20,
+      "strength": 40,
+      "reason": "[PLACEHOLDER] An unexpectedly tidy morning sheet."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "calibration",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A change in the daily figures.",
+      "is": "good"
+    },
+    {
+      "on": "repair",
+      "mood": "cheerful",
+      "strength": 25,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "storm",
+      "mood": "grumpy",
+      "strength": 40,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "calibration",
+      "mood": "grumpy",
+      "strength": 30,
+      "friendship": -1,
+      "reason": "[PLACEHOLDER] A change in the daily figures.",
+      "is": "poor"
+    },
+    {
+      "on": "talk",
+      "mood": "cheerful",
+      "strength": 10,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Conversation acknowledged."
+    },
+    {
+      "on": "choice",
+      "mood": "cheerful",
+      "strength": 10,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A reasonable enquiry.",
+      "is": "ask_day"
+    },
+    {
+      "on": "gift",
+      "mood": "cheerful",
+      "strength": 25,
+      "friendship": 5,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "liked"
+    },
+    {
+      "on": "gift",
+      "mood": "steady",
+      "strength": 10,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "neutral"
+    },
+    {
+      "on": "gift",
+      "mood": "grumpy",
+      "strength": 25,
+      "friendship": -3,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "disliked"
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "[PLACEHOLDER] How is your day?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Within permissible limits.",
+        "grumpy": "[PLACEHOLDER] Outside the preferred range.",
+        "cheerful": "[PLACEHOLDER] Better than the forecast."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_work",
+      "text": "[PLACEHOLDER] How is the workshop?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Everything has a tolerance, including the wrench."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "biscuit_reed"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "replies": {
+      "liked": "[PLACEHOLDER] Accepted with unusual enthusiasm.",
+      "neutral": "[PLACEHOLDER] Receipt acknowledged.",
+      "disliked": "[PLACEHOLDER] Accepted under protest."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] That gift was a pleasant surprise.",
+    "gift_disliked": "[PLACEHOLDER] The last gift is still under review.",
+    "quest_done": "[PLACEHOLDER] Your work passed inspection.",
+    "quest_declined": "[PLACEHOLDER] The offer was filed away.",
+    "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
+  },
+  "quests": [
+    {
+      "id": "bram_mood_request",
+      "kind": "personal",
+      "giver": "bram",
+      "title": "[PLACEHOLDER] A Small Request",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "bram",
+          "in": [
+            "cheerful"
+          ]
+        },
+        "friendship": {
+          "npc": "bram",
+          "at_least": 2
+        }
+      },
+      "offer_line": "[PLACEHOLDER] One small item for the form.",
+      "steps": [
+        {
+          "id": "request",
+          "text": "[PLACEHOLDER] Calibrate an instrument.",
+          "check": "counter",
+          "counter": "calibrate_player"
+        }
+      ],
+      "rewards": {
+        "credits": 20,
+        "phone": "[PLACEHOLDER] Form complete."
+      }
+    }
+  ]
+}
