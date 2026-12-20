@@ -84,33 +84,6 @@ def _flag(s):
     s.light("emit_flag_light", (x, 16.52, z), (1.32, 1.48, 1.32), .93, 1)
 
 
-def _tripod(s):
-    # Constant-angle legs with sliding cuffs, planted on three flat soles.
-    hub = np.array([3.5, 8, 3.5])
-    for x, z in ((.86, .86), (6.14, .86), (3.5, 6.14)):
-        foot = np.array([x, .64, z])
-        leg = hub - foot
-        axis = rotation_to(leg)
-        _disc(s, TEAL, foot, .86, .64)
-        s.pipe(CREAM, .52, [foot, hub])
-        _disc(s, CORAL, foot + .28*leg, .64, .26*np.linalg.norm(leg), axis, .26)
-        _disc(s, GOLD, foot + .51*leg, .71, .42, axis)
-    _disc(s, TEAL, hub, 1.89, .82)
-    _disc(s, GOLD, (3.5, 8.69, 3.5), 1.51, .45)
-    # Soft theodolite case, side pivots and a bright sight on either end.
-    # Sweep the cradle in the horizontal plane, then stand it upright.
-    cradle = [(2.42*np.cos(t), 0, 2.42*np.sin(t)) for t in np.linspace(0, np.pi, 21)]
-    for p, n, faces in tube(cradle, .46):
-        s.add(s.part, CORAL, (p @ Z_AXIS.T + (3.5, 11.84, 3.5), n @ Z_AXIS.T, faces))
-    _disc(s, CREAM, (3.5, 11.84, 3.5), 2.16, 1.84, Z_AXIS, .6)
-    for side in (-1, 1):
-        _disc(s, CORAL, (3.5+side*2.4, 11.84, 3.5), .9, .49, Y_TO_X)
-        _disc(s, GOLD, (3.5+side*2.87, 11.84, 3.5), .58, .27, Y_TO_X)
-        _disc(s, TEAL, (3.5, 11.84, 3.5+side*1.81), 1.55, .47, Z_AXIS)
-        _disc(s, "#275775", (3.5, 11.84, 3.5+side*2.14), 1.17, .48, Z_AXIS, .93)
-        _disc(s, MINT, (2.99, 12.3, 3.5+side*2.51), .34, .16, Z_AXIS, .95)
-
-
 def _lander_debris(s):
     paint, _ = sheets.palette(s.name)
 
@@ -169,5 +142,4 @@ SCULPTS = {
     "env_old_lander_debris": _lander_debris,
     "env_storm_marker_beacon": _beacon,
     "env_survey_stake_flag": _flag,
-    "field_survey_tripod": _tripod,
 }

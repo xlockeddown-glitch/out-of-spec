@@ -70,7 +70,7 @@ def _pond(s):
     drift = .55*np.sin(3*a+.5) + .45*np.cos(5*a-.7)
     drift = (drift - drift.min()) / np.ptp(drift)
     edge = .855 - .08*drift
-    s.roughness.update({"#A6E2EA": .46, "#72C9DB": .46})
+    s.roughness = .46
     _loft(s, (22.5, 20), plan, [
         (0, 0), (.92, 0), (.977, .25), (1, .93), (.997, 1.72),
         (.979, 2.36+.54*drift), (.951, 2.74+.94*drift),
@@ -98,7 +98,7 @@ def _hematite(s):
     # A loose handful pressed into the rock. Paint a glint even on the
     # vertex-colour scatter instances that share a single clay material.
     blue, slate, pale = "#587798", "#486382", "#7797B3"
-    s.roughness.update({color: .28 for color in (blue, slate, pale)})
+    s.roughness = .5
     shine = np.array([-.42, .88, .22])
     shine /= np.linalg.norm(shine)
     for x, y, z, r, color in (
