@@ -280,7 +280,11 @@ static func build_entrance() -> Node3D:
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 2.2, 2.6)), Vector3(-1.1, 0.6, 0.0), steel))
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 1.6, 1.6)), Vector3(-1.2, 0.3, 0.0), TunnelLook.flat_mat(Color(0.15, 0.15, 0.16))))
 	for step: int in 3:
-		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.2, 1.8)), Vector3(-2.0 - float(step), -0.2 + float(step) * 0.12, 0.0), drift))
+		var at := Vector3(-2.0 - float(step), -0.2 + float(step) * 0.12, 0.0)
+		if CuteLook.enabled():
+			# Each step's top clears the ground under it, so the two do not flicker.
+			at.y = maxf(at.y, LandingDressing.highest_under(Vector4(ENTRANCE_AT.x + at.x, ENTRANCE_AT.y, 0.5, 0.9), {}, true) - ground - 0.1 + CuteFloors.CLEAR_M)
+		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.2, 1.8)), at, drift))
 	root.add_child(TunnelLook.label(ENTRANCE_LABEL, Vector3(-1.0, 3.6, 0.0), LABEL_COLOR))
 	return root
 

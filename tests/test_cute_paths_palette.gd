@@ -130,9 +130,9 @@ func _check_cute(scope: Node3D) -> String:
 	if ground.surface_colour(Vector2(29, -10)) != Color.WHITE:
 		return "Ribbon paint leaked onto terrain"
 	for plaza: Dictionary in StationLayout.plazas():
-		if RoadSurface.plaza_m(plaza) != StationLayout.plaza_radius(plaza) * 0.625:
+		if DrawnPaths.plaza_m(plaza) != StationLayout.plaza_radius(plaza) * 0.625:
 			return "Expected a compact drawn plaza"
-	if RoadSurface.plaza_m(StationLayout.plazas()[0]) != 3.75:
+	if DrawnPaths.plaza_m(StationLayout.plazas()[0]) != 3.75:
 		return "Station Square should retain its six metre gameplay radius"
 	if CuteLook.SAND != Color("#EBD6AA") or CuteLook.RIM != Color("#CFA978"):
 		return "Packed sand or rim differs from the palette"
@@ -287,30 +287,32 @@ func test_path_web() -> String:
 
 
 func test_drawn_destinations() -> String:
-	if RoadSurface.plaza_m({"radius_m": 4}) != 3.0:
+	if DrawnPaths.plaza_m({"radius_m": 4}) != 3.0:
 		return "Small plazas need a 3 m minimum"
+	# Each line stops one half width short of its target, so its round end fills the doorstep.
+	var half: float = DrawnPaths.SPUR_HALF_M
 	var ends := {
-		"cal_lab": Vector2(22.6, 11.1) + Vector2.ONE.normalized() * 1.25,
-		"bram_bay": Vector2(20.05, -3),
-		"notice_board": Vector2(1.5, 18.75),
-		"badlands": Vector2(65.75, 21),
-		"frost_flats": Vector2(0, -74.75),
-		"shuttle_terminal": Vector2(7.5, 98.4),
+		"cal_lab": LandMeasure.AIRLOCK + Vector2.ONE.normalized() * half,
+		"bram_bay": Vector2(18.4 + half, -3.3),
+		"notice_board": PathNetwork.node_at("notice_board") + Vector2(0, 0.25 + half),
+		"badlands": PathNetwork.node_at("badlands") - Vector2(BiomeData.PAD_HALF_M + half, 0),
+		"frost_flats": Vector2(0, -76 + half),
+		"shuttle_terminal": LandingDressing.TERMINAL_AT - Vector2(0, LandingDressing.TERMINAL_HALF.y + half),
 	}
 	for i: int in PathNetwork.paths().size():
 		var path: Dictionary = PathNetwork.paths()[i]
 		var original: Array = PathNetwork.lines()[i].duplicate()
-		var line: Array = RoadSurface.drawing_line(i)
+		var line: Array = DrawnPaths.line(i)
 		if ends.has(path.to):
 			if not (line.back() as Vector2).is_equal_approx(ends[path.to]):
-				return "Wrong landing at %s" % path.to
+				return "Wrong landing at %s: %s" % [path.to, line.back()]
 			ends.erase(path.to)
-		if path.from == "farm" and path.to == "gate_north" and line.front() != Vector2(10.5, -12):
+		if path.from == "farm" and path.to == "gate_north" and line.front() != Vector2(9.4, -12 - BiomeData.ROAD_HALF_M):
 			return "North-east farm path missed the north face"
-		if path.to == "landing_slab" and line.back() != Vector2(0, 102):
+		if path.to == "landing_slab" and line.back() != Vector2(0, 102 - BiomeData.ROAD_HALF_M):
 			return "Landing approach must reach the slab"
 		var start: Vector2 = line.front()
-		if path.from == "farm" and maxf(absf(start.x), absf(start.y)) != 12.0:
+		if path.from == "farm" and not is_equal_approx(maxf(absf(start.x), absf(start.y)), 12.0 + BiomeData.ROAD_HALF_M):
 			return "Farm approach stops short"
 		if PathNetwork.lines()[i] != original:
 			return "Drawing changed a gameplay line"
