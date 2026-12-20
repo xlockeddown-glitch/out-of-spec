@@ -46,6 +46,10 @@ static func gap_m(at: Vector2) -> float:
 
 
 func _ready() -> void:
+	if CuteLook.enabled():
+		CuteNearLook.add_pool(self)
+		_build_blocks()
+		return
 	var water := VoxelWater.new()
 	water.name = "Water"
 	water.fill(area(), Terrain.WASH_LEVEL_M, ground_m)

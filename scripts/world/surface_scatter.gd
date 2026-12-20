@@ -773,6 +773,10 @@ func _mesh_of(kind: StringName) -> Mesh:
 		return _meshes[kind]
 	var recipe: Array = SMALL[kind]
 	var size: Vector3 = Vector3(recipe[1]) / _PARTS
+	var soft: Mesh = CuteNearLook.scatter_mesh(kind, size.y)
+	if soft != null:
+		_meshes[kind] = soft
+		return soft
 	var mesh: PrimitiveMesh
 	match recipe[0]:
 		Shape.PRISM:
@@ -820,7 +824,10 @@ func _refresh() -> void:
 
 func _pack_group(group: Vector3i) -> void:
 	var multi: MultiMesh = _drawings[group]
-	var tint: Color = SMALL[SMALL.keys()[group.y]][2]
+	var kind: StringName = SMALL.keys()[group.y]
+	# The soft models bring their own colours.
+	var soft: bool = CuteNearLook.scatter_mesh(kind, float(SMALL[kind][1].y) / _PARTS) != null
+	var tint: Color = Color.WHITE if soft else SMALL[kind][2]
 	var origin := Vector3(group.x * CHUNK_M, 0, group.z * CHUNK_M)
 	var shown: int = 0
 	for index: int in _groups[group]:

@@ -20,6 +20,7 @@ const VIEWS: Array = [
 	["10_market_square", Vector2(-14, 84), 30.0],
 	["11_science_plaza", Vector2(-40, -60), 28.0],
 	["12_south_road", Vector2(0, 56), 40.0],
+	["13_wash_pool", Vector2(62, 9), 18.0],
 ]
 const SETTLE_FRAMES: int = 60
 const TIMED_FRAMES: int = 240
