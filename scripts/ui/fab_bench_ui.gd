@@ -99,6 +99,7 @@ func _ready() -> void:
 	_equipment.item_selected.connect(_select_equipment.unbind(1))
 	_tabs.tab_changed.connect(_refresh.unbind(1))
 	GameState.workshop_changed.connect(_refresh)
+	GameState.npc_moods_changed.connect(_refresh)
 	_select_equipment()
 	hide()
 

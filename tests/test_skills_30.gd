@@ -465,7 +465,7 @@ func test_ways_to_train_come_from_the_data() -> String:
 		problems.append("A skill with no source: %s" % GameState.skill_ways_text("metrology_theory"))
 	if GameState.skill_ways_text("driving") != "Ways to train: drive the rovers":
 		problems.append("Driving: %s" % GameState.skill_ways_text("driving"))
-	if not GameState.skill_ways_text("relationships").contains("give gifts"):
+	if not GameState.skill_ways_text("relationships").contains("give gifts") or GameState.skill_ways_text("relationships").contains("coming soon"):
 		problems.append("Relationships: %s" % GameState.skill_ways_text("relationships"))
 	# Every skill with an XP source shows a real line, from the source's own how text.
 	for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):

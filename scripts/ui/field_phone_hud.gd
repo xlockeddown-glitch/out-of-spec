@@ -231,6 +231,18 @@ func _ready() -> void:
 	_fuel_can_button.pressed.connect(func() -> void: fuel_can_pressed.emit())
 	_fuel_can_button.hide()
 	_bram_panel.add_child(_fuel_can_button)
+	for npc_id: String in ["bram", "lin"]:
+		var talk := Button.new()
+		talk.name = "Talk" + npc_id.capitalize()
+		talk.text = "Talk to " + str(NpcMoods.definition(npc_id)["name"])
+		talk.theme_type_variation = ScopeTheme.PHONE_KEY
+		talk.custom_minimum_size.y = scaled(40.0)
+		talk.add_theme_font_size_override("font_size", scaled_font(15))
+		talk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		talk.focus_mode = Control.FOCUS_NONE
+		talk.pressed.connect(func() -> void: ConversationUI.open_for(self, npc_id))
+		_bram_panel.add_child(talk)
+
 	_standards_box = VBoxContainer.new()
 	_standards_box.name = "StandardsBox"
 	_bram_panel.add_child(_standards_box)
