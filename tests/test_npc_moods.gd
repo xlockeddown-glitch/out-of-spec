@@ -57,6 +57,17 @@ func test_shipped_mood_quests_can_be_reached() -> String:
 			for step: Dictionary in quest["steps"]:
 				if str(step["check"]) == "counter" and not MOOD_QUEST_COUNTERS.has(str(step["counter"])):
 					problems.append("%s counts %s, which a new farm cannot reach" % [quest["id"], step["counter"]])
+				# A distance step must say the same meters the counter needs.
+				var per_m: int = 0
+				if str(step.get("counter", "")) == "walk_on_foot":
+					per_m = 100
+				elif str(step.get("counter", "")) == "drive_distance":
+					per_m = 50
+				if per_m > 0 and not str(step["text"]).contains("%d meters" % (int(step["at_least"]) * per_m)):
+					problems.append("%s says a different distance than its counter needs" % quest["id"])
+				# A count step may only ask for a traceable soil probe calibration, which the bench gives from day one.
+				if str(step["check"]) == "count" and (str(step.get("log", "")) != "cal_log" or str(step.get("where", {}).get("instrument_id", "")) != "soil_probe"):
+					problems.append("%s counts a log entry a new farm may not reach" % quest["id"])
 	return "; ".join(problems)
 
 
