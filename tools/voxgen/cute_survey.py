@@ -3,7 +3,7 @@ import numpy as np
 
 import build_models as bm
 import build_new_sheets as sheets
-from cute_landing import CREAM, CORAL, GOLD, MINT, TEAL, Z_AXIS
+from cute_landing import CREAM, CORAL, GOLD, TEAL, Z_AXIS
 from cute_mesh_glb import Y_TO_X, rotation_to, superquadric, tube
 
 # These scatter sheets live outside bm.MODELS. Keep their named light parts.

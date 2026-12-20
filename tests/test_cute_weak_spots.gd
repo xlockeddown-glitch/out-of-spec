@@ -119,14 +119,17 @@ func _glb_bounds(path: String) -> AABB:
 	var root := scene.instantiate() as Node3D
 	var box := AABB()
 	var first := true
-	var todo: Array = [root]
+	var todo: Array = [[root, Transform3D.IDENTITY]]
 	while not todo.is_empty():
-		var node: Node = todo.pop_back()
-		todo.append_array(node.get_children())
+		var item: Array = todo.pop_back()
+		var node: Node = item[0]
+		var to_root: Transform3D = item[1]
+		if node != root and node is Node3D:
+			to_root = to_root * (node as Node3D).transform
+		for child in node.get_children():
+			todo.append([child, to_root])
 		if node is MeshInstance3D and node.mesh != null:
-			var part: AABB = (node as MeshInstance3D).transform * node.mesh.get_aabb()
-			if node != root and node.get_parent() != root:
-				part = (node.get_parent() as Node3D).transform * part
+			var part: AABB = to_root * node.mesh.get_aabb()
 			box = part if first else box.merge(part)
 			first = false
 	root.free()
