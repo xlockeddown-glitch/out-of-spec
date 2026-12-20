@@ -352,6 +352,8 @@ func build(world_seed: int, dug: Dictionary[Vector2i, int]) -> void:
 	for entry: Dictionary in pieces(world_seed):
 		var kind: Kind = entry["kind"]
 		var yaw: float = entry["yaw"]
+		if CuteLook.enabled() and corners(kind, entry["at"], yaw).any(DrawnPaths.on_drawn_path.bind(0.3)):
+			continue
 		var piece: Node3D = place("Edge_%d" % index, entry["foot"])
 		var at: Vector2 = entry["at"]
 		# Sunk to the lowest ground under it, so no corner is in the air on a slope.

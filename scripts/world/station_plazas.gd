@@ -123,7 +123,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for plaza: Dictionary in StationLayout.plazas():
 		var id: String = String(plaza.get("id", ""))
 		var index: int = 0
-		for at: Vector2 in lamp_spots(plaza):
+		for at: Vector2 in (DrawnPosts.plaza_lamps(plaza) if CuteLook.enabled() else lamp_spots(plaza)):
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)
@@ -148,11 +148,11 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			post.add_child(head)
 			add_child(post)
 			index += 1
-		var sign_spot: Vector2 = sign_at(plaza)
+		var sign_spot: Vector2 = DrawnPosts.plaza_sign(plaza) if CuteLook.enabled() else sign_at(plaza)
 		var board_post := Node3D.new()
 		board_post.name = "Sign_%s" % id
 		board_post.position = Vector3(sign_spot.x, Terrain.height(sign_spot, dug), sign_spot.y)
-		board_post.rotation.y = sign_yaw(plaza)
+		board_post.rotation.y = DrawnPosts.plaza_sign_yaw(plaza) if CuteLook.enabled() else sign_yaw(plaza)
 		board_post.set_meta("spot", sign_spot)
 		var sign_pole := MeshInstance3D.new()
 		var sign_pole_mesh := BoxMesh.new()

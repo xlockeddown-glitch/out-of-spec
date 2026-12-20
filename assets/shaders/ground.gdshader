@@ -35,6 +35,7 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
+// Stone paving: red 0.5 is a paved edge, one metre across its range; green is 1 at a plaza centre, falling 1 a metre.
 uniform sampler2D path_plazas : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D path_field : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D path_cuts : filter_nearest, repeat_disable, hint_default_black;
@@ -133,7 +134,7 @@ vec3 clay_color(vec2 at) {
 }
 
 // Distances in metres, sampled in world space with the same footprint as the soil.
-vec3 paving(vec2 at, float inset, float plaza, float pixel, float sunward) {
+vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 	float fine = 1.0 - smoothstep(0.024, 0.065, pixel);
 	float broad = value_noise(at * 0.53) - 0.5;
 	float grain = (value_noise(at * 12.0) - 0.5) * fine;
@@ -150,7 +151,9 @@ vec3 paving(vec2 at, float inset, float plaza, float pixel, float sunward) {
 	// Sparse, soft patches of compacted sand survive the fine-detail fade.
 	float patch_level = value_noise(at * 0.63 + 39.0) - 0.5;
 	sand *= 1.0 + 0.14 * sign(patch_level) * smoothstep(0.23, 0.43, abs(patch_level));
-	if (plaza > 0.0) {
+	float edge = plaza.x - 0.5;
+	float laid = smoothstep(0.0, 0.06, edge);
+	if (laid > 0.0) {
 		vec2 tile = at * vec2(0.88, 1.24) + 0.08 * vec2(broad, patch_level);
 		tile.x += 0.5 * mod(floor(tile.y), 2.0);
 		vec2 corner = abs(fract(tile) - 0.5) - 0.34;
@@ -160,12 +163,17 @@ vec3 paving(vec2 at, float inset, float plaza, float pixel, float sunward) {
 		// Inset cream diamond on a clay centre stone. Plaza centres are integral.
 		vec2 local = abs(fract(at + 0.5) - 0.5);
 		vec3 inlay = mix(vec3(1.0, 0.94, 0.74), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
-		stonework = mix(stonework, inlay, smoothstep(0.83, 0.88, plaza));
-		sand = mix(sand, stonework, 0.83 * smoothstep(0.02, 0.09, plaza));
+		stonework = mix(stonework, inlay, smoothstep(0.50, 0.58, plaza.y));
+		// A pale kerb all round, with a clay joint inside it, so the paving ends on purpose.
+		float course = fract((at.x + at.y) * 0.9);
+		vec3 kerb = mix(vec3(1.0, 0.90, 0.69), cute_clay.rgb, 0.30 * smoothstep(0.06, 0.02, min(course, 1.0 - course)));
+		stonework = mix(stonework, mix(cute_clay.rgb, kerb, smoothstep(0.34, 0.28, edge)), smoothstep(0.40, 0.34, edge));
+		sand = mix(sand, stonework, 0.83 * laid);
 	}
 	vec3 lip = mix(cute_rim.rgb * 0.63, vec3(0.90, 0.76, 0.52), smoothstep(-0.5, 0.86, sunward));
-	vec3 shoulder = mix(lip, cute_rim.rgb, smoothstep(0.07, 0.15, inset));
-	return mix(shoulder, sand, smoothstep(0.12, 0.25, inset));
+	// The rim fades into the sand over a hand's width, so it reads as worn and not as a ribbon.
+	vec3 shoulder = mix(lip, mix(cute_rim.rgb, sand, 0.3), smoothstep(0.05, 0.16, inset));
+	return mix(shoulder, sand, smoothstep(0.10, 0.34, inset));
 }
 
 float surface_detail(vec2 at) {
@@ -226,8 +234,11 @@ void fragment() {
 				vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
 				float inset = texture(path_field, uv).r * 2.0 - 1.0;
 				float pixel = length(fwidth(at));
+				vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
 				if (abs(inset) < 0.55) {
-					inset += 0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5);
+					// Sand edges wander a little. Laid stone keeps its line.
+					float loose = 1.0 - smoothstep(0.1, 0.45, plaza.x);
+					inset += loose * (0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5));
 				}
 				float cover = smoothstep(0.0, max(0.06, pixel), inset) * (1.0 - texture(path_cuts, uv).r);
 				ground = COLOR.rgb;
@@ -239,7 +250,7 @@ void fragment() {
 					// Compare inset toward the noon sun (yaw -30 degrees).
 					vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
 					float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
-					ground = mix(ground, paving(at, inset, textureLod(path_plazas, uv, 0.0).r, pixel, sunward), cover);
+					ground = mix(ground, paving(at, inset, plaza, pixel, sunward), cover);
 				}
 				ground *= base.rgb;
 			} else {
