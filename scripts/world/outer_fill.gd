@@ -14,7 +14,8 @@ const SITES := {
 		"organ": Vector2(35, -31), "arch": Vector2(52, -18)},
 	F: {"pond": Vector2(11, -86), "ridge": Vector2(-15, -103)},
 	L: {"survey": Vector2(-54, -42), "wreck": Vector2(-31, -49)},
-	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106)},
+	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106),
+		"downlink": Vector2(6, 118)},
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
@@ -44,6 +45,8 @@ const RECIPES := {
 	"cargo": [["drop_pod", 1.42, 0, 0], ["shipping_pallet", 1.08, 2.6, 0.2],
 		["harvest_crate", 0.69, 2.6, 0.2], ["shipping_pallet", 0.86, -0.5, 2.4],
 		["harvest_crate", 0.58, -0.5, 2.4]],
+	"downlink": [["relay_mast", 1.38, 0, 0], ["solar_array_skid", 1.0, -2.55, 0],
+		["solar_array_skid", 1.0, 2.55, 0]],
 	"corner": [["env_wind_sock_mast", 1.35, 0, 0], ["env_storm_marker_beacon", 0.5, -2.1, 0],
 		["env_storm_marker_beacon", 0.45, 0, 2.2], ["env_survey_stake_flag", 0.43, 2, 0]],
 }
@@ -186,6 +189,8 @@ func _random() -> float:
 
 func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: float,
 		site: String, start: int) -> bool:
+	if site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
+		return false
 	if maxf(absf(at.x), absf(at.y)) + r >= Terrain.HALF_M:
 		return false
 	if at.distance_to(BiomeData.centre(biome)) + r > BiomeData.reach(biome):
@@ -252,7 +257,7 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 		var angle := phase + attempt * 2.399963
 		var radius := sqrt(float(attempt % 600)) * 1.35
 		var factor := 1.0 if attempt < 600 else (0.8 if attempt < 1200 else 0.63)
-		if site in RIDGE_INFILL:
+		if site in RIDGE_INFILL or site == "downlink":
 			# Search narrow shelves densely. Try smaller footprints nearby
 			# before moving out to the rim, favouring full height.
 			radius = attempt * (33.0 / 1800.0)
@@ -345,7 +350,7 @@ func layout(world_seed: int) -> void:
 	var ridge_roll := 0
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:
-			if site in RIDGE_INFILL:
+			if site in RIDGE_INFILL or site == "downlink":
 				continue
 			var start := pieces.size()
 			_place_site(biome, site)
@@ -354,6 +359,13 @@ func layout(world_seed: int) -> void:
 		if biome == B:
 			ridge_roll = _roll
 	for biome: StringName in SITES:
+		# Reserve the narrow strip behind the gantry before scattering field
+		# clumps, without changing the earlier biomes' random sequence.
+		if biome == P:
+			var start := pieces.size()
+			_place_site(P, "downlink")
+			if pieces.size() > start:
+				centres.append(pieces[start].at)
 		var c := BiomeData.centre(biome)
 		var reach := BiomeData.reach(biome)
 		for i: int in 350:

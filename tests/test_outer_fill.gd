@@ -85,6 +85,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 		for cell: Vector2i in cells:
 			if blocked.has(cell) or BiomeMarkers.is_blocked_cell(cell) or not cell in p.cells:
 				return "Reserved or untracked cell %s at %s" % [cell, at]
+		if p.site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
+			return "Downlink must be beyond the gantry at %s" % at
 		if p.site != "":
 			counts[p.site] = int(counts.get(p.site, 0)) + 1
 		elif list[p.cluster].site != "":
@@ -164,7 +166,12 @@ func test_live_seed_and_stale_masks() -> String:
 				break
 		if not found:
 			return "Missing full-size ridge landmark near %s" % target
-	return problem
+	# A site beside the windsock leaves the far side of the gantry looking empty.
+	var downlink: Vector2 = OuterFill.SITES[OuterFill.P]["downlink"]
+	for p: Dictionary in clean:
+		if p.site == "downlink" and p.model == "relay_mast" and p.at.distance_to(downlink) <= 2.0:
+			return problem
+	return "Missing relay mast near %s" % downlink
 
 
 func test_drawn_path_points() -> String:
