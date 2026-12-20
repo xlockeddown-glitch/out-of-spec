@@ -99,7 +99,7 @@ func _physics_process(_delta: float) -> void:
 		else:
 			_aim(rover)
 		return
-	if not CoopWalkers.is_out(own):
+	if not CoopWalkers.is_out_on_farm(own):
 		if _own != null:
 			_own.queue_free()
 			_own = null
@@ -141,7 +141,7 @@ func keep_above_ground() -> void:
 
 func _process(delta: float) -> void:
 	for player_id: String in _friends.keys():
-		if not CoopWalkers.is_out(player_id):
+		if not CoopWalkers.is_out_on_farm(player_id):
 			_friends[player_id].queue_free()
 			_friends.erase(player_id)
 	for player_id: String in CoopWalkers.out:

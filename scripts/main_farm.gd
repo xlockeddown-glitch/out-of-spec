@@ -579,7 +579,7 @@ func _tractor_show_fit_beacon() -> void:
 
 ## Slice 336: the E verb of the tractor job where the player stands, or {}.
 func _tractor_target() -> Dictionary:
-	if not CoopWalkers.is_out(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+	if not CoopWalkers.is_out_on_farm(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
 		return {}
 	var pose: Array = CoopWalkers.out.get(GameState.local_player_id, [])
 	if pose.size() < 3:
