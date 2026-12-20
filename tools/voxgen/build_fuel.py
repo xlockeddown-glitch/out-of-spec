@@ -112,8 +112,155 @@ def bram_fuel_stand() -> Model:
     return m
 
 
+def farm_fuel_tank() -> Model:
+    m = Model("farm_fuel_tank", offset=(-20, 0, -11))
+    # Two flared saddles. The barrel cuts the curve into their upper edges.
+    for x in (7, 28):
+        m.box("saddles", x - 2, x + 3, 0, 0, 2, 19, IRON)
+        m.box("saddles", x - 1, x + 2, 1, 5, 4, 17, STEEL)
+        m.box("saddles", x - 1, x + 2, 5, 8, 3, 18, STEEL)
+        for z in (3, 18):
+            m.box("saddles", x, x + 1, 2, 5, z, z, IRON)
+            m.box("saddles", x, x + 1, 3, 3, z, z, BRASS)
+
+    # Dished ends, a faded crown and a cream stripe around both cheeks.
+    radii = (4.5, 7, 8.5, 9.5, 10)
+    for x in range(37):
+        m.disc_x("tank", x, x, 15, 11, radii[min(x, 36 - x, 4)], TEAL)
+    for (x, y, z), (part, _) in m.voxels.items():
+        if part == "tank":
+            if y < 10:
+                m.put(part, x, y, z, DEEP)
+            elif y in (16, 17):
+                m.put(part, x, y, z, CREAM if y == 17 else SAND)
+            elif y >= 21:
+                m.put(part, x, y, z, SEA)
+    for x in (7, 28):
+        m.disc_x("straps", x, x + 1, 15, 11, 11, STEEL)
+        for z in (0, 21):
+            m.box("straps", x, x + 1, 12, 13, z, z, IRON)
+            m.box("straps", x, x + 1, 13, 13, z, z, BRASS)
+            m.box("straps", x, x + 1, 18, 18, z, z, EDGE)
+        m.box("straps", x, x + 1, 25, 25, 8, 13, EDGE)
+
+    # Painted drop medallion and a brass-ended sight tube on +Z.
+    for y, half in enumerate((1, 3, 4, 4, 4, 4, 4, 3, 1), 11):
+        m.box("badge", 17 - half, 17 + half, y, y, 20, 20, DEEP)
+    for y, half in enumerate((1, 2, 2, 1, 1, 0, 0), 12):
+        m.box("badge", 17 - half, 17 + half, y, y, 20, 20, GOLD)
+    m.box("badge", 16, 16, 14, 15, 20, 20, GLINT)
+    for y in (9, 20):
+        m.box("gauge", 23, 25, y, y, 18, 21, BRASS)
+        m.put("gauge", 24, y, 21, GLINT)
+    m.box("gauge", 24, 24, 10, 19, 21, 21, CREAM)
+    m.box("gauge", 24, 24, 10, 15, 21, 21, GOLD)
+    for y in range(11, 20, 2):
+        m.put("gauge", 23, y, 20, DEEP)
+
+    # Red filler cap and a short flanged outlet on the pump end.
+    m.disc_y("cap", 13, 11, 3, 24, DEEP)
+    m.disc_y("cap", 13, 11, 2, 25, BRASS)
+    m.disc_y("cap", 13, 11, 3, 26, OXIDE)
+    m.disc_y("cap", 13, 11, 2.5, 27, RED)
+    m.box("cap", 11, 14, 27, 27, 10, 10, LIGHT)
+    m.disc_x("outlet", 35, 36, 12, 11, 3, STEEL)
+    m.disc_x("outlet", 37, 38, 12, 11, 1.5, BRASS)
+    m.disc_x("outlet", 39, 39, 12, 11, 2.2, GOLD)
+    m.disc_x("outlet", 39, 39, 12, 11, 1, IRON)
+    return m
+
+
+def farm_fuel_pump() -> Model:
+    m = Model("farm_fuel_pump", offset=(-6, 0, -5))
+
+    # Round off the cast base, narrow pedestal and broad meter housing.
+    def course(y, width, depth, color):
+        x0, z0 = 6 - width // 2, 5 - depth // 2
+        m.box("enamel", x0, 11 - x0, y, y, z0, 9 - z0, color)
+        for x in (x0, 11 - x0):
+            for z in (z0, 9 - z0):
+                m.clear(x, y, z)
+
+    course(0, 12, 10, IRON)
+    course(1, 12, 10, STEEL)
+    course(2, 10, 8, WINE)
+    for y in range(3, 14):
+        course(y, 8, 8, OXIDE if y < 5 else RED)
+    course(14, 10, 8, BRASS)
+    course(15, 10, 8, GOLD)
+    for y in range(16, 23):
+        course(y, 10, 8, RED)
+    course(23, 8, 8, LIGHT)
+    course(24, 6, 6, RED)
+    # Leave the whole cream window clear for the game's numbers.
+    m.box("bezel", 1, 10, 16, 22, 8, 9, IRON)
+    m.box("meter", 2, 9, 17, 21, 9, 9, CREAM)
+    for x in (1, 10):
+        for y in (16, 22):
+            m.clear(x, y, 9)
+            m.put("bezel", x, y, 8, GOLD)
+    # Repeat the tank's drop on the service door.
+    m.box("enamel", 3, 3, 5, 13, 8, 8, LIGHT)
+    for y, half in enumerate((1, 2, 2, 2, 1, 1), 6):
+        m.box("enamel", 6 - half, 5 + half, y, y, 8, 8, CREAM if y > 6 else SAND)
+    m.put("enamel", 5, 8, 8, GLINT)
+    m.disc_y("globe", 6, 5, 2, 25, BRASS)
+    for y, radius in enumerate((2, 3, 3, 2), 26):
+        m.disc_y("globe", 6, 5, radius, y, SAND if y == 26 else CREAM)
+
+    # Rubber hose hangs in a U on +X, with the nozzle hooked into its cradle.
+    m.box("hose", 10, 11, 18, 19, 2, 3, BRASS)
+    m.box("hose", 11, 11, 6, 17, 2, 2, IRON)
+    m.box("hose", 11, 11, 5, 6, 2, 3, IRON)
+    m.box("hose", 11, 11, 4, 5, 3, 6, IRON)
+    m.box("hose", 11, 11, 5, 6, 6, 7, IRON)
+    m.box("hose", 11, 11, 6, 11, 7, 7, IRON)
+    m.box("nozzle", 11, 11, 12, 12, 7, 8, GOLD)
+    m.box("nozzle", 11, 11, 13, 16, 8, 8, TEAL)
+    m.box("nozzle", 11, 11, 13, 15, 6, 6, STEEL)
+    m.box("nozzle", 11, 11, 13, 13, 6, 8, STEEL)
+    m.box("nozzle", 11, 11, 16, 17, 6, 8, SEA)
+    m.box("nozzle", 10, 11, 17, 17, 5, 6, EDGE)
+    # Crank with a turned wooden grip on the opposite side.
+    m.disc_x("lever", 0, 1, 13, 5, 1.5, BRASS)
+    m.box("lever", 0, 0, 13, 16, 5, 5, STEEL)
+    m.box("lever", 0, 0, 16, 18, 5, 6, EDGE)
+    m.box("lever", 0, 0, 18, 19, 6, 9, WOOD)
+    m.box("lever", 0, 0, 19, 19, 7, 9, HONEY)
+    return m
+
+
+def prover_can() -> Model:
+    m = Model("prover_can", offset=(-4, 0, -4))
+    # Rolled brass foot, polished steel belly and sloping shoulders.
+    m.disc_y("body", 4, 4, 3.5, 0, BRASS)
+    for y, radius in enumerate((4, 4, 4, 3.5, 2.8), 1):
+        m.disc_y("body", 4, 4, radius, y, STEEL if y == 1 else EDGE)
+    for z in (0, 7):
+        m.box("body", 3, 3, 2, 3, z, z, CREAM)
+        m.box("body", 5, 5, 1, 3, z, z, STEEL)
+    for x in (0, 7):
+        m.box("body", x, x, 2, 3, 4, 4, CREAM)
+    m.disc_y("body", 4, 4, 3, 5, GOLD)
+    # Narrow neck with an open lip and alternating long and short graduations.
+    for y in range(6, 10):
+        m.disc_y("neck", 4, 4, 2.2, y, EDGE)
+        m.put("sight", 3, y, 6, TEAL if y < 8 else SEA)
+        m.box("sight", 4, 5 if y % 2 == 0 else 4, y, y, 6, 6, IRON)
+    m.disc_y("neck", 4, 4, 1.5, 9, IRON)
+    m.disc_y("neck", 4, 4, 3, 10, GOLD, hollow=1.5)
+    m.box("neck", 2, 3, 10, 10, 6, 6, GLINT)
+    m.box("handle", 0, 0, 4, 8, 3, 4, BRASS)
+    m.box("handle", 0, 2, 8, 8, 3, 4, GOLD)
+    m.box("seal", 6, 6, 5, 6, 5, 6, BRASS)
+    m.box("seal", 6, 7, 4, 5, 7, 7, RED)
+    m.put("seal", 6, 5, 7, LIGHT)
+    return m
+
+
 if __name__ == "__main__":
-    for model in (fuel_can(), fuel_dipstick(), bram_fuel_stand()):
+    for model in (fuel_can(), fuel_dipstick(), bram_fuel_stand(),
+                  farm_fuel_tank(), farm_fuel_pump(), prover_can()):
         model.write_glb(OUT / f"{model.name}.glb")
         model.write_vox(OUT / "source" / f"{model.name}.vox")
         print(model.name, model.size())
