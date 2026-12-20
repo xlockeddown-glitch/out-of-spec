@@ -65,6 +65,7 @@ const SHOWN_BY: Dictionary = {
 	&"routes_changed": ["rover_routes"],
 	&"battery_changed": ["rover_battery"],
 	&"fuel_changed": ["rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day"],
+	&"farm_fuel_changed": ["farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"],
 	&"sentinel_changed": ["sentinel_out", "sentinel_days_unseen"],
 	&"rover_lights_changed": ["rover_lights"],
 	&"beacons_changed": ["beacons_placed"],

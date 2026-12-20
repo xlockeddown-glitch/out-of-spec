@@ -356,6 +356,37 @@
       "display_decimals": 2,
       "_note": "Slice 374 [PLACEHOLDER]: comes with the tractor, not for sale. 0.25 L marks, about 4:1 against the gauge's 1.0 L. Barely drifts; long interval."
     },
+    "pump_meter": {
+      "role": "unit",
+      "display_name": "Farm Pump Meter",
+      "short_name": "Pump meter",
+      "error_unit": "L / 10 L",
+      "daily_drift_rate": 0.02,
+      "usage_drift_rate": 0.001,
+      "usage_unit": "liter_pumped",
+      "max_permissible_error": 0.3,
+      "as_left_residual": 0.02,
+      "resolution": 0.02,
+      "display_decimals": 2,
+      "calibrated_by": "fuel_prover",
+      "bench_minutes": 10,
+      "_note": "Slice 375 [PLACEHOLDER] until playtest: farm fuel pump meter. Error in liters per 10 L; usage drift per liter pumped. Calibrated at the pump against the 10 L prover can."
+    },
+    "fuel_prover": {
+      "role": "standard",
+      "display_name": "10 L Fuel Prover Can",
+      "short_name": "Prover can",
+      "error_unit": "L / 10 L",
+      "daily_drift_rate": 0.0002,
+      "max_permissible_error": 0.04,
+      "spec_confidence_pct": null,
+      "certificate_uncertainty": 0.02,
+      "certificate_k": 2,
+      "initial_interval_days": 120,
+      "resolution": 0.05,
+      "display_decimals": 2,
+      "_note": "Slice 375 [PLACEHOLDER]: 10 L at 15 degC prover can, resolution 0.05 L, owned from the start."
+    },
     "_note": "role unit = audited and calibrated at the bench against calibrated_by; role standard = Tier 0 reference, drifts, audited for a lapsed certificate only (not while at OIRM); starts with a founding-stock OIRM certificate. Tier 0 standards' daily_drift_rate takes one from zero to its MPE in about 60 days, Tier 1 in about 120 days (Ryan, 2026-11-22), so skipping an OIRM cycle risks a recall. resolution (one digit of the unit under test), bench_minutes and the standards' specs and drift rates are placeholders (docs/design/equipment_skills_robots.md section 1.5). tier 0 (or absent) = owned from the start; tier 1+ = bought, arrives with a maker's certificate traceable to OIRM (section 1.7). A unit is in service (audited, on the bench) only while its calibrated_by standard is owned. standard_sensitivity (default 1) converts the standard's unit into the unit's own. display_decimals sets how many decimals readings show."
   },
   "robot_sensors": {

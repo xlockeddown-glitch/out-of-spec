@@ -432,6 +432,7 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)
 	_bram_bay.get_parent().add_child(robot_stand)
+	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
 	$WorldView/WorldViewport/World.add_child(_tractor_markers)
@@ -681,6 +682,10 @@ func verb_target() -> Dictionary:
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
+		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
+		var pump_target: Dictionary = FarmPumpUI.verb_target()
+		if not pump_target.is_empty():
+			return pump_target
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
