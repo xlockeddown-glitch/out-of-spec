@@ -433,9 +433,11 @@ func test_switch_on_and_new_seed() -> String:
 func test_shared_masks_are_untouched() -> String:
 	var world_seed := GameState.world_seed
 	MapFillNear.reset()
-	var keep := SurfaceScatter.shared_keep_clear(world_seed, true)
+	# Copy every reference first: a cached table would compare equal to itself.
+	var keep := SurfaceScatter.shared_keep_clear(world_seed, true).duplicate()
 	var lab := SurfaceScatter.lab_quarter_blocked().duplicate()
-	var lanes := BigScatter.lane_cells()
+	var lanes := BigScatter.lane_cells().duplicate()
+	var props := EnvScatter.permanent_props(world_seed).duplicate(true)
 	var reserved := EnvScatter.reserved_cells(world_seed).duplicate()
 	var branches := BigScatter.branch_cells().duplicate()
 	MapFillNear.layout(world_seed)
@@ -446,6 +448,8 @@ func test_shared_masks_are_untouched() -> String:
 		issue = "Fill changed the Lab Quarter mask"
 	elif BigScatter.lane_cells() != lanes:
 		issue = "Fill changed the rover lanes"
+	elif EnvScatter.permanent_props(world_seed) != props:
+		issue = "Fill changed the permanent props"
 	elif EnvScatter.reserved_cells(world_seed) != reserved:
 		issue = "Fill changed the reserved cells"
 	elif BigScatter.branch_cells() != branches:
