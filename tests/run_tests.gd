@@ -4,7 +4,8 @@ extends SceneTree
 ## `-- --only=<pattern>` runs a subset of the files (see helpers/test_filter.gd).
 
 
-const TIMEOUT_S: float = 60.0
+## Only catches a hung run. Game time; the whole suite takes about 62 s (slice 367).
+const TIMEOUT_S: float = 180.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.

@@ -5,6 +5,12 @@ extends Node
 ## Phone-log lines replayed into the HUD when the tunnels load.
 const LOG_REPLAY_LINES: int = 6
 const BACK_ABOARD: String = "The rover moved. You are back aboard."
+const DAY_ABOARD: String = "A new day. You are back aboard."
+const PUT_ABOARD: String = "You are back aboard."
+const MOVED_FIRST: String = "ROVER: The rover moved before you could get out."
+## On a guest, the host's word can come before its clock: PUT_ABOARD waits this long for
+## the new day that explains it [PLACEHOLDER].
+const DAY_WAIT_MS: int = 1000
 ## With the rover in the other scene, these only say where it is.
 const ROVER_KEYS: Array[StringName] = [
 	&"rover_forward", &"rover_reverse", &"rover_till", &"rover_zero_steering", &"rover_dig", &"rover_fill", &"rover_lights"]
@@ -78,8 +84,16 @@ var _near_vent: String = ""
 var _verb_prompt: VerbPrompt
 var _walkers: TunnelWalkers
 var _was_on_foot: bool = false
-## A local notice carried to the rebuilt depth's phone.
-static var _return_notice_pending: bool = false
+## The day this player got out.
+var _foot_day: int = 0
+## Why this player is aboard again, not yet said, and since when. A scene about to be
+## rebuilt leaves it to the next one's phone (CoopWalkers.carried_notice).
+var _notice: String = ""
+var _notice_at: int = 0
+## This scene is being swapped for its own rebuild.
+var _rebuilding: bool = false
+## This scene waits for the host's answer to getting out or in.
+var _asked: bool = false
 
 
 func _ready() -> void:
@@ -171,9 +185,11 @@ func _ready() -> void:
 	if _rover.away_text() == "":
 		_hud.push_log("LIGHTS: press " + Controls.prompt(&"rover_lights") + " to turn them low or on.")
 	_say_if_away()
-	if _can_walk_here() and _return_notice_pending:
-		_return_notice_pending = false
-		_hud.push_log(BACK_ABOARD)
+	CoopWalkers.forgotten.connect(_on_walkers_forgotten)
+	var carried: Dictionary = CoopWalkers.carried_notice
+	CoopWalkers.carried_notice = {}
+	if not carried.is_empty() and carried["zone"] == _zone_id() and carried["depth"] == _built_depth:
+		_hud.push_log(carried["text"])
 
 
 ## Builds this scene's depth and props. The Lava Tubes' are here; the Flooded Aquifer's
@@ -252,20 +268,50 @@ func _on_foot() -> bool:
 
 
 func _check_walker_return() -> void:
-	if _was_on_foot and (GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth):
+	var moved: bool = GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth
+	if _was_on_foot and moved:
 		CoopWalkers.went_in()
 		_was_on_foot = false
-		_return_notice_pending = true
-	# A depth rebuild carries this notice to the new phone. If the rover leaves
-	# the zone, or returns to this depth before the rebuild, say it here.
-	if _return_notice_pending and _can_walk_here() and (GameState.rover_zone != _zone_id() or GameState.rover_depth == _built_depth):
-		_return_notice_pending = false
-		_hud.push_log(BACK_ABOARD)
+		_set_notice(BACK_ABOARD)
+	elif _was_on_foot and not _on_foot() and not CoopWalkers.asking:
+		# Not by their own key, which clears _was_on_foot itself.
+		_was_on_foot = false
+		_set_notice(PUT_ABOARD)
+	_say_notice()
+
+
+func _set_notice(text: String) -> void:
+	_notice = text
+	_notice_at = Time.get_ticks_msec()
+
+
+## Says the notice here, unless this scene is about to be rebuilt: the new phone says it then.
+func _say_notice() -> void:
+	if _notice == "":
+		return
+	var today: int = GameClock.get_day_index()
+	if _notice == PUT_ABOARD and today != _foot_day:
+		_notice = DAY_ABOARD
+	if GameState.rover_zone == _zone_id() and _rover.away_text() == "" and ZoneDepth.needs_rebuild(_built_depth, _built_day, GameState.rover_depth, today):
+		return
+	if _notice == PUT_ABOARD and FarmCommands.guest and Time.get_ticks_msec() - _notice_at < DAY_WAIT_MS:
+		return
+	_hud.push_log(_notice)
+	_notice = ""
+
+
+## A load or another session: nothing of the walk before it is left to say.
+func _on_walkers_forgotten() -> void:
+	_was_on_foot = false
+	_notice = ""
 
 
 func _process(_delta: float) -> void:
 	_check_walker_return()
-	_was_on_foot = _on_foot()
+	if not CoopWalkers.asking:
+		if _on_foot() and not _was_on_foot:
+			_foot_day = GameClock.get_day_index()
+		_was_on_foot = _on_foot()
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
@@ -352,6 +398,12 @@ func _tell_tip(kind: StringName) -> void:
 
 
 func _exit_tree() -> void:
+	if _notice != "" and _rebuilding:
+		CoopWalkers.carried_notice = { "zone": _zone_id(), "depth": ZoneDepth.local_depth, "text": _notice }
+	if _asked:
+		# The answer finds no scene to wait for it. Left set, the flag would keep this screen's
+		# own state against the host's for good, and the next scene's key dead.
+		CoopWalkers.asking = false
 	if RenderingServer.frame_pre_draw.is_connected(_update_verb_prompt):
 		RenderingServer.frame_pre_draw.disconnect(_update_verb_prompt)
 	if RenderingServer.frame_pre_draw.is_connected(_update_phone_speed):
@@ -393,7 +445,8 @@ func _menu_actions() -> Array[StringName]:
 	return actions
 
 
-## The phone's LOOM button, and its key.
+## The phone's LOOM button, and its key. A panel to read, so it opens on foot as on the
+## farm; the host refuses what it asks of a rover then (FarmCommands).
 func _on_loom_pressed() -> void:
 	var problem: String = GameState.phone_loom_problem()
 	if problem != "":
@@ -557,7 +610,9 @@ func _get_out_or_in() -> void:
 		return
 	if _on_foot():
 		CoopWalkers.asking = true
+		_asked = true
 		var refused: String = await FarmCommands.request(&"get_into_rover")
+		_asked = false
 		CoopWalkers.asking = false
 		if refused == "":
 			CoopWalkers.went_in()
@@ -576,14 +631,21 @@ func _get_out_or_in() -> void:
 		_hud.push_log("ROVER: There is no room to get out here.")
 		return
 	CoopWalkers.asking = true
+	_asked = true
 	var problem: String = await FarmCommands.request(&"get_out_of_rover", [at.x, at.z])
+	_asked = false
 	CoopWalkers.asking = false
 	if problem == "" and is_inside_tree():
-		_was_on_foot = true
 		if GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth:
 			# The host granted the request, then the rover moved before its answer arrived.
-			_check_walker_return()
+			# This player was never seen to get out.
+			CoopWalkers.went_in()
+			_set_notice(MOVED_FIRST)
+			_say_notice()
 			return
+		_was_on_foot = true
+		_foot_day = GameClock.get_day_index()
+		_notice = ""
 		CoopWalkers.went_out(at.x, at.z)
 		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
 	elif is_inside_tree():
@@ -893,7 +955,8 @@ func _rebuild_for_depth() -> void:
 		_rover.global_transform = _rover_pose_for_rebuild()
 		ZoneDepth.arrive_at = _rover.global_transform
 		ZoneDepth.arrive_pending = true
-	SceneSwitcher.swap_to(SceneSwitcher.scene_for_zone(_zone_id()))
+	_rebuilding = true
+	SceneSwitcher.swap_to(SceneSwitcher.scene_for_zone(_zone_id()), func() -> void: _rebuilding = false)
 
 
 ## Where the rebuilt scene's rover starts: where the rover is, if that is inside
@@ -1086,12 +1149,18 @@ func _refresh_jobs_hud() -> void:
 
 
 func _try_accept_job(index: int) -> void:
+	if _on_foot():
+		_hud.push_log(CoopWalkers.REFUSAL)
+		return
 	var problem: String = await FarmCommands.request(&"accept_job", [index])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("JOB NOT ACCEPTED: " + problem)
 
 
 func _go_to_dome() -> void:
+	if _on_foot():
+		_hud.push_log(CoopWalkers.REFUSAL)
+		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
 

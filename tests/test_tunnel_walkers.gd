@@ -553,3 +553,126 @@ func test_zone_walking_replaces_an_old_area_pose() -> String:
 	if walkers.get_out("player_1", at.x, at.z) != "" or not walkers.is_in_zone("player_1") or not walkers.in_area.is_empty():
 		return _end_with("A walker beside the trip rover has only a zone pose")
 	return _end_with("")
+
+
+func test_the_host_keeps_a_walker_out_of_the_pool() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var state: Node = mine.farm
+	var sump: Vector3 = TunnelRock.SUMP
+	var shore: Vector3 = sump + Vector3(0.0, 0.0, 3.0)
+	_below(state, 0, shore)
+	if mine.get_out("player_2", shore.x, shore.z, 1000) != "":
+		return _end_with("Out on the pool's shore")
+	mine._on_walked("player_2", _step(sump + Vector3(0.0, 0.0, 2.0)), 2000)
+	if _at(mine, "player_2") != shore:
+		return _end_with("A pose in the pool is refused")
+	# The edge itself is floor: the middle of the body counts, as on the guest's screen.
+	var edge: Vector3 = sump + Vector3(0.0, 0.0, 2.21)
+	mine._on_walked("player_2", _step(edge), 3000)
+	if _at(mine, "player_2") != edge:
+		return _end_with("An honest walker at the edge is taken")
+	# Both ends on the shore, the line through the deep over floor cells.
+	var west: Vector3 = sump + Vector3(-2.5, 0.0, 1.7)
+	var east: Vector3 = sump + Vector3(2.5, 0.0, 1.7)
+	var grid: PackedStringArray = _grid(state, 0)
+	for part: int in 11:
+		if not TunnelRock.holds_in(grid, west.lerp(east, part / 10.0)):
+			return _end_with("The line must be on floor cells, so only the pool stops it")
+	mine.in_zone["player_2"]["pose"] = [west.x, 0.0, west.z, 0.0, 0.0]
+	mine._on_walked("player_2", _step(east), 5000)
+	if _at(mine, "player_2") != west:
+		return _end_with("A step across the pool is refused")
+	# Round the corner in two honest poses: the straight line clips it.
+	var before: Vector3 = sump + Vector3(2.21, 0.0, 1.95)
+	var after: Vector3 = sump + Vector3(1.95, 0.0, 2.21)
+	mine.in_zone["player_2"]["pose"] = [before.x, 0.0, before.z, 0.0, 0.0]
+	mine._on_walked("player_2", _step(after), 7000)
+	return _end_with("" if TunnelRock.in_deep(before.lerp(after, 0.5)) and _at(mine, "player_2") == after else "Walking round the corner is taken")
+
+
+func test_the_host_levels_a_pose_and_drops_a_late_one_quietly() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var session: Node = all[0]
+	var state: Node = mine.farm
+	var at: Vector3 = _cells(state, 0)[0]
+	_below(state, 0, at)
+	if mine.get_out("player_2", at.x, at.z, 1000) != "":
+		return _end_with("Out first")
+	mine._on_walked("player_2", _step(at + Vector3(0.0, 0.8, 0.25)), 2000)
+	if _at(mine, "player_2") != at + Vector3(0.0, 0.0, 0.25):
+		return _end_with("The floor is level: at %s" % [_at(mine, "player_2")])
+	mine.get_in("player_2")
+	session._noted_at.erase("player_2")
+	mine._on_walked("player_2", _step(at), 2100)
+	if mine.is_out("player_2") or session._noted_at.has("player_2"):
+		return _end_with("A late pose after boarding is no fault")
+	if mine.get_out("player_2", at.x, at.z, 3000) != "":
+		return _end_with("Out again")
+	for bad: Array in [_step(at, 1), [at.x, 0.0, at.z, 0.0, 4.0, "zone:nowhere:0"]]:
+		session._noted_at.erase("player_2")
+		mine._on_walked("player_2", bad, 4000)
+		if not session._noted_at.has("player_2"):
+			return _end_with("Someone on foot with the tag %s is refused" % bad[5])
+	return _end_with("")
+
+
+func test_a_zone_pose_does_nothing_in_a_build_from_before() -> String:
+	var walkers: Node = _walkers(_session())
+	var state: Node = walkers.farm
+	var at: Vector3 = _cells(state, 0)[0]
+	_below(state, 0, at)
+	var pose: Array = _step(at)
+	if WalkArea.get_area(pose[5]) != null:
+		return _end_with("A zone tag is no WalkArea")
+	walkers.area_walked("player_2", pose, 1000)
+	return _end_with("" if walkers.in_area.is_empty() and walkers.out.is_empty() and walkers.in_zone.is_empty() else "The old path changes nothing")
+
+
+func test_another_player_drives_off_at_the_same_depth() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var state: Node = mine.farm
+	var at: Vector3 = TunnelRock.at_in(_grid(state, 0), Vector2i(4, 5))
+	_below(state, 0, at)
+	if mine.get_out("player_1", at.x, at.z) != "":
+		return _end_with("Out on the long corridor")
+	var now: int = Time.get_ticks_msec()
+	var away: Vector3 = at + Vector3(WalkersScript.REACH_M + 2.0, 0.0, 0.0)
+	mine.rovers._on_driven("player_2", TUNNEL, [away.x, away.y, away.z, 0.0, 0.0, true, state.rover_epoch], now)
+	if mine.rovers.place(TUNNEL).origin.distance_to(away) > 0.1:
+		return _end_with("The other player must be able to drive the trip rover")
+	mine.tick(now)
+	if not mine.is_in_zone("player_1") or mine.get_in("player_1") != TOO_FAR:
+		return _end_with("The walker stays on foot, out of reach")
+	mine.rovers._on_driven("player_2", TUNNEL, [at.x, at.y, at.z, 0.0, 0.0, true, state.rover_epoch], now + 5000)
+	mine.tick(now)
+	return _end_with("" if mine.is_in_zone("player_1") and mine.get_in("player_1") == "" and not mine.is_out("player_1") else "Boards once it is in reach")
+
+
+## The guest's scene is rebuilt under it: its screen has it aboard (TunnelWalkers._exit_tree)
+## while the host has it on foot.
+func test_a_rebuilt_scene_settles_with_the_host() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var theirs: Node = all[3]
+	var at: Vector3 = _cells(mine.farm, 0)[0]
+	_below(mine.farm, 0, at)
+	_below(theirs.farm, 0, at)
+	if mine.get_out("player_2", at.x, at.z) != "":
+		return _end_with("Out on the host")
+	theirs.went_out(at.x, at.z)
+	theirs.went_in()
+	var now: int = Time.get_ticks_msec()
+	theirs._on_told({"player_2": _step(at)}, now)
+	if theirs.is_out("player_2"):
+		return _end_with("Aboard at first")
+	theirs._on_told({"player_2": _step(at)}, now + WalkersScript.GRACE_MS + 100)
+	if not theirs.is_in_zone("player_2") or _at(theirs, "player_2") != at:
+		return _end_with("On foot again where the host has it")
+	# A load longer than the host waits: aboard on both.
+	theirs.went_in()
+	mine.tick(now + WalkersScript.SILENT_MS + 1000)
+	theirs._on_told({}, now + WalkersScript.SILENT_MS + 1000)
+	return _end_with("" if not mine.is_out("player_2") and not theirs.is_out("player_2") else "Aboard on both")

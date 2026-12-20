@@ -6,6 +6,9 @@ extends Node
 ##
 ## A pose is [x, y, z, yaw, speed in m/s].
 
+## Everyone was put back in without a word: a load, a join or leaving the host's farm.
+signal forgotten
+
 ## Out and in are this near the rover's middle: what the tunnel pad asks of it.
 const REACH_M: float = 6.0
 ## Passenger seats on every farm rover (the owner is still the only driver) [PLACEHOLDER].
@@ -84,6 +87,9 @@ var in_area: Dictionary = {}
 var in_zone: Dictionary = {}
 ## True while the host is asked, so nobody leaves the farm meanwhile.
 var asking: bool = false
+## A zone scene's unsaid line for the scene it is rebuilt as: { zone, depth, text }. That
+## scene takes it; a load or another session drops it.
+var carried_notice: Dictionary = {}
 ## Only tests set others.
 var session: Node
 var farm: Node
@@ -363,17 +369,25 @@ func _zone_floor(at: Vector3, radius_m: float) -> bool:
 			var nearest: Vector2 = centre.clamp(Vector2(middle.x, middle.z) - Vector2.ONE * half, Vector2(middle.x, middle.z) + Vector2.ONE * half)
 			if nearest.distance_to(centre) <= radius_m and not TunnelRock.holds_in(map, middle):
 				return false
-	if farm.rover_zone == ZoneDepth.ZONE and farm.rover_depth == 0 and TunnelRock.in_deep(at):
-		return false
-	return true
+	return not _in_pool(at)
+
+
+## True in the deep of the hub's pool. The middle of the body counts, as on the walker's
+## own screen (TunnelWalker.clear_on_floor).
+func _in_pool(at: Vector3, edge_m: float = TunnelRock.DEEP_EDGE_M) -> bool:
+	return farm.rover_zone == ZoneDepth.ZONE and farm.rover_depth == 0 and TunnelRock.in_deep(at, edge_m)
 
 
 ## A burst may span several cells. Check the intervening floor as well as the endpoint.
+## Between two honest poses the straight line may clip the pool's corner that the walker
+## went round, so only there the pool is a body's radius smaller.
 func _zone_step_clear(from: Vector3, to: Vector3) -> bool:
 	var map: PackedStringArray = ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared)
 	var steps: int = maxi(1, ceili(from.distance_to(to) / Walker.RADIUS_M))
 	for step: int in range(1, steps + 1):
-		if not TunnelRock.holds_in(map, from.lerp(to, float(step) / steps)):
+		var at: Vector3 = to if step == steps else from.lerp(to, float(step) / steps)
+		var edge_m: float = TunnelRock.DEEP_EDGE_M - (0.0 if step == steps else Walker.RADIUS_M)
+		if not TunnelRock.holds_in(map, at) or _in_pool(at, edge_m):
 			return false
 	return true
 
@@ -747,6 +761,8 @@ func forget() -> void:
 	_told_riding_own = false
 	_crew_sent_at = -STILL_MS
 	_crew_sent_hash = 0
+	carried_notice = {}
+	forgotten.emit()
 
 
 ## Puts a player on foot in the walk area `area_id` at `pose`.
@@ -942,9 +958,11 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 ## clock, the reach budget, the speed and Stamina; the place must be floor on today's map.
 func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	prune_zone()
+	if not is_in_zone(player_id):
+		return  # a late pose after getting in, as on the farm
 	var where: Array = zone_of_tag(pose[5])
-	if where.is_empty() or not is_in_zone(player_id):
-		_refuse(player_id, "a zone pose without a matching walker", now)
+	if where.is_empty():
+		_refuse(player_id, "a zone pose with a junk tag", now)
 		return
 	var entry: Dictionary = in_zone[player_id]
 	if entry["zone"] != where[0] or entry["depth"] != where[1]:
@@ -964,9 +982,10 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	if distance > left:
 		_refuse(player_id, "a zone walker %.1f m away, %.1f m allowed" % [distance, left], now)
 		return
-	if absf(to.y) > ZONE_HEIGHT_M or not _zone_step_clear(from, to):
-		_refuse(player_id, "a zone walker in the rock at %s" % [to], now)
+	if absf(to.y) > ZONE_HEIGHT_M or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
+		_refuse(player_id, "a zone walker in the rock or the pool at %s" % [to], now)
 		return
+	said[1] = 0.0  # the floor is level
 	var speed: float = absf(float(said[4]))
 	if speed > STOPPED_MPS:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)

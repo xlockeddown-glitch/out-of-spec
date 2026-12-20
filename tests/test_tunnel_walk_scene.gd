@@ -12,6 +12,11 @@ var _keys: Dictionary
 var _outside: String
 var _layout: Array
 var _arrival: Array
+var _guest: bool
+var _remote: Callable
+## Never sent: an answer that does not come.
+@warning_ignore("unused_signal")
+signal _never
 
 
 func _tree() -> SceneTree:
@@ -26,6 +31,8 @@ func _open(depth: int = 0, zone: String = ZONE) -> Node:
 	_layout = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
 	_arrival = [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
 	_keys = {}
+	_guest = FarmCommands.guest
+	_remote = FarmCommands.remote
 	for action: StringName in DRIVE_ACTIONS:
 		_keys[action] = Input.get_action_strength(action)
 		Input.action_release(action)
@@ -50,6 +57,9 @@ func _open(depth: int = 0, zone: String = ZONE) -> Node:
 func _finish(problem: String) -> String:
 	if is_instance_valid(_scene):
 		_scene.free()
+	FarmCommands.guest = _guest
+	FarmCommands.remote = _remote
+	FarmCommands._waiting = false
 	CoopWalkers.forget()
 	SaveGame.restore(_saved)
 	GameClock.paused = _paused
@@ -96,6 +106,15 @@ func _hud() -> FieldPhoneHUD:
 
 func _said(line: String) -> bool:
 	return _hud()._log_lines.has(PlayerText.glue(PlayerText.clean(line)))
+
+
+## How many lines on this phone say that the player is aboard again.
+func _aboard_lines() -> int:
+	var count: int = 0
+	for line: String in _hud()._log_lines:
+		if "back aboard" in line or "before you could get out" in line:
+			count += 1
+	return count
 
 
 func _out() -> bool:
@@ -186,6 +205,8 @@ func test_flat_rover_and_pad_lights_or_board() -> String:
 			if candidate is ActionsMenuUI:
 				menu = candidate as ActionsMenuUI
 				break
+	if menu == null:
+		return _finish("The tunnels have no actions menu")
 	var found: bool = false
 	for row: Dictionary in menu.rows():
 		if row["action"] == &"get_out_in" and row["label"] == "Get out of the rover, or back in":
@@ -210,6 +231,7 @@ func test_flat_rover_and_pad_lights_or_board() -> String:
 	if not _out():
 		return _finish("F must allow getting out of a flat rover")
 	_key(KEY_F)
+	await _settle()
 	if _out():
 		return _finish("F must allow boarding a flat rover")
 	return _finish("")
@@ -230,6 +252,11 @@ func test_panel_ignores_f_and_other_zones_refuse() -> String:
 		_key(KEY_F)
 		if not _said(CoopWalkers.NOT_HERE) or CoopWalkers.is_out(GameState.local_player_id) or _walkers() != null or &"get_out_in" in (_scene.call("_menu_actions") as Array):
 			return _finish("F must refuse in %s" % zone)
+		_hud()._log_lines.clear()
+		var lights: bool = GameState.rover_lights
+		_pad_up()
+		if lights == GameState.rover_lights or _said(CoopWalkers.NOT_HERE):
+			return _finish("D-pad up must only switch the lights in %s" % zone)
 		_finish("")
 	return ""
 
@@ -274,9 +301,13 @@ func test_save_while_on_foot_loads_aboard() -> String:
 	var saved: Dictionary = SaveGame.snapshot()
 	var problem: String = SaveGame.restore(saved)
 	var loaded_out: bool = _out()
+	_scene.call("_process", 0.0)
+	var told: int = _aboard_lines()
 	_tree().current_scene = null
 	_scene.free()
 	_scene = null
+	if told != 0:
+		return _finish("A load says nothing of getting back aboard")
 	if problem != "" or SaveGame.open_scene != SceneSwitcher.TUNNELS_SCENE or loaded_out or GameState.parked_rover_transform(GameState.TUNNEL_ROVER).origin.distance_to(actual) > 0.05:
 		return _finish("Save must load aboard at the rover's parked position: " + problem)
 	_scene = TunnelsScene.instantiate()
@@ -566,3 +597,162 @@ func test_props_do_not_seal_or_trap_at_any_depth() -> String:
 			return _finish("The hub has only %d prop colliders" % props)
 		_finish("")
 	return ""
+
+
+## Opens the scene the last one would be rebuilt as.
+func _reopen(depth: int) -> void:
+	ZoneDepth.follow(depth, GameState.world_seed, GameClock.get_day_index(), ZONE, GameState.basalt_cleared)
+	_scene = TunnelsScene.instantiate()
+	_tree().root.add_child(_scene)
+
+
+func test_a_stale_aboard_notice_is_never_said_later() -> String:
+	await _open()
+	_key(KEY_F)
+	GameState.rover_depth = 1
+	_scene.call("_check_walker_return")
+	if _out() or _aboard_lines() != 0 or _scene.get("_notice") == "":
+		return _finish("A notice waits for the rebuild")
+	# The scene goes without its rebuild: the player left for elsewhere.
+	_scene.free()
+	if not CoopWalkers.carried_notice.is_empty():
+		return _finish("Only a rebuild carries the notice on")
+	GameState.rover_depth = 0
+	_reopen(0)
+	if _aboard_lines() != 0:
+		return _finish("A later visit must not hear the old notice")
+	# A rebuild was under way, and a load came before its scene.
+	_scene.set("_notice", "You are back aboard.")
+	_scene.set("_rebuilding", true)
+	_scene.free()
+	if CoopWalkers.carried_notice.is_empty():
+		return _finish("A rebuild carries the notice")
+	GameState.farm_loaded.emit()
+	if not CoopWalkers.carried_notice.is_empty():
+		return _finish("A load drops the notice")
+	# One for another depth is not said, nor kept.
+	CoopWalkers.carried_notice = { "zone": ZONE, "depth": 1, "text": "You are back aboard." }
+	_reopen(0)
+	if _aboard_lines() != 0 or not CoopWalkers.carried_notice.is_empty():
+		return _finish("A notice for another depth is dropped")
+	return _finish("")
+
+
+func test_put_back_aboard_is_said_once_with_its_cause() -> String:
+	await _open()
+	_key(KEY_F)
+	_scene.call("_process", 0.0)
+	CoopWalkers._go_in(GameState.local_player_id)
+	_scene.call("_process", 0.0)
+	_scene.call("_process", 0.0)
+	if not _said("You are back aboard.") or _aboard_lines() != 1:
+		return _finish("Put aboard by the host is said once: %s" % _hud()._log_lines)
+	_hud()._log_lines.clear()
+	_key(KEY_F)
+	_key(KEY_F)
+	_scene.call("_process", 0.0)
+	if _out() or _aboard_lines() != 0:
+		return _finish("The player's own F needs no notice")
+	# The hub is not rebuilt on a new day.
+	_key(KEY_F)
+	_scene.call("_process", 0.0)
+	GameClock.elapsed_days += 1.0
+	CoopWalkers.prune_zone()
+	_scene.call("_process", 0.0)
+	_scene.call("_process", 0.0)
+	if _out() or not _said("A new day. You are back aboard.") or _aboard_lines() != 1:
+		return _finish("A new day is said once: %s" % _hud()._log_lines)
+	# A guest hears the host's word before its clock: it waits for the day.
+	_hud()._log_lines.clear()
+	_key(KEY_F)
+	_scene.call("_process", 0.0)
+	CoopWalkers._go_in(GameState.local_player_id)
+	FarmCommands.guest = true
+	_scene.call("_check_walker_return")
+	var early: int = _aboard_lines()
+	GameClock.elapsed_days += 1.0
+	_scene.call("_check_walker_return")
+	FarmCommands.guest = false
+	if early != 0 or not _said("A new day. You are back aboard.") or _aboard_lines() != 1:
+		return _finish("A guest's notice waits for the new day")
+	_finish("")
+	# A level down is rebuilt for the day: the new phone says it.
+	await _open(1)
+	_key(KEY_F)
+	if not _out():
+		return _finish("Could not get out a level down")
+	GameClock.elapsed_days += 1.0
+	CoopWalkers.prune_zone()
+	_scene.call("_check_walker_return")
+	if _aboard_lines() != 0:
+		return _finish("The phone about to go does not say it")
+	_scene.set("_rebuilding", true)
+	ZoneDepth.follow(1, GameState.world_seed, GameClock.get_day_index(), ZONE, GameState.basalt_cleared)
+	_scene.free()
+	_reopen(1)
+	if not _said("A new day. You are back aboard.") or _aboard_lines() != 1:
+		return _finish("The rebuilt phone says the new day once: %s" % _hud()._log_lines)
+	return _finish("")
+
+
+func test_a_rover_that_moves_before_the_answer_and_an_answer_to_no_scene() -> String:
+	await _open()
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		GameState.rover_zone = ""
+		return ""
+	_key(KEY_F)
+	_scene.call("_check_walker_return")
+	if _out() or not _said("ROVER: The rover moved before you could get out.") or _aboard_lines() != 1:
+		return _finish("The rover moved first, said once: %s" % _hud()._log_lines)
+	GameState.rover_zone = ZONE
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		await _never
+		return ""
+	_key(KEY_F)
+	if not CoopWalkers.asking:
+		return _finish("The request waits for its answer")
+	_scene.free()
+	return _finish("A scene that goes must not leave its request open" if CoopWalkers.asking else "")
+
+
+func _press(action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	_scene.call("_unhandled_input", event)
+
+
+func test_phone_buttons_and_menu_rows_on_foot() -> String:
+	await _open()
+	GameState.job_board.append(GameState._job_templates()[0].duplicate(true))
+	var offers: int = GameState.job_board.size()
+	_key(KEY_F)
+	if not _out():
+		return _finish("Could not get out")
+	var presses: Dictionary = {
+		"DOME": func() -> void: _hud().enter_dome_pressed.emit(),
+		"ACCEPT JOB": func() -> void: _hud().accept_job_pressed.emit(0),
+		"ZERO": func() -> void: _hud().zero_steering_pressed.emit(),
+		"SPOOL": func() -> void: _hud().slot_spool_pressed.emit(),
+		"accept_job_1": _press.bind(&"accept_job_1"),
+		"install_spool": _press.bind(&"install_spool"),
+	}
+	for what: String in presses:
+		_hud()._log_lines.clear()
+		(presses[what] as Callable).call()
+		if _hud()._log_lines.size() != 1 or not _said(CoopWalkers.REFUSAL):
+			return _finish("%s on foot must only refuse: %s" % [what, _hud()._log_lines])
+		if SceneSwitcher.is_busy() or SceneSwitcher._airlock_pending or GameState.job_board.size() != offers or not _out():
+			return _finish("%s on foot must do nothing" % what)
+	# Plain panels are not the rover's. What the Loom asks of one, the host refuses.
+	for row: StringName in ActionsMenuUI.tunnel_actions():
+		if row in ActionsMenuUI.JOB_ACTIONS or row == &"install_spool":
+			continue
+		_hud()._log_lines.clear()
+		_press(row)
+		if _said(CoopWalkers.REFUSAL):
+			return _finish("%s must stay usable on foot" % row)
+	if FarmCommands.execute(GameState.local_player_id, &"set_rover_route", [GameState.TUNNEL_ROVER, []]) != CoopWalkers.REFUSAL:
+		return _finish("A route from the Loom is refused on foot")
+	return _finish("")
