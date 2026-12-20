@@ -79,19 +79,22 @@ func test_drawing_lies_on_undiggable_ground() -> String:
 	var field: Image = DrawnPaths.field_image()
 	var cuts: Image = DrawnPaths.cut_image()
 	var texel: float = 1.0 / RoadSurface.SCALE
-	var protected: Dictionary[Vector2i, bool] = {}
+	var drawn: Dictionary[Vector2i, float] = {}
 	var none: Dictionary[Vector2i, int] = {}
 	for z: int in RoadSurface.SIDE:
 		for x: int in RoadSurface.SIDE:
 			if field.get_pixel(x, z).r < 0.5 or cuts.get_pixel(x, z).r > 0.5:
 				continue
 			var cell: Vector2i = Terrain.cell_at((Vector2(x, z) + Vector2.ONE * 0.5) * texel - RoadSurface.ORIGIN)
-			if not protected.has(cell):
-				# The real rule, in every world: clutter and rocks move with the seed.
-				protected[cell] = SEEDS.all(func(world_seed: int) -> bool:
-					return Terrain.dig_problem(cell, none, world_seed, none) != "")
-			if not protected[cell]:
-				bare[cell] = bare.get(cell, 0.0) + texel * texel
+			drawn[cell] = drawn.get(cell, 0.0) + texel * texel
+	# The real rule, in every world: clutter and rocks move with the seed.
+	var was: int = GameState.world_seed
+	for world_seed: int in SEEDS:
+		_enter_world(world_seed)
+		for cell: Vector2i in drawn:
+			if Terrain.dig_problem(cell, none, world_seed, none) == "":
+				bare[cell] = drawn[cell]
+	_enter_world(was)
 	for cell: Vector2i in bare:
 		if bare[cell] > DIGGABLE_M2.get(cell, SLIVER_M2):
 			return "%.2f m2 of path at cell %s can be dug (all: %s)" % [bare[cell], cell, bare]
@@ -178,6 +181,12 @@ func test_signs_stand_off_the_path() -> String:
 	return ""
 
 
+## Makes a seed the active world. Hill rocks read it, and the scatter's clear ground keeps them.
+func _enter_world(world_seed: int) -> void:
+	GameState.world_seed = world_seed
+	SurfaceScatter.reset()
+
+
 func _forget() -> void:
 	PathNetwork.reset()
 	RoadLamps.reset()
@@ -235,19 +244,30 @@ func _deepest(at: Vector2, half: Vector2) -> float:
 
 
 func test_solid_things_keep_off_the_drawn_path() -> String:
-	var lamps: Array = _all_lamps().keys()
+	var was: int = GameState.world_seed
+	var problem: String = ""
 	for world_seed: int in SEEDS:
-		var boxes: Array[Array] = []
-		for rock: Vector2i in HillDressing.rocks(world_seed):
-			boxes.append(["hill rock", Vector2(rock), HillDressing.rock_half_m(rock, world_seed)])
-		for id: StringName in FarmBoulders.layout(world_seed):
-			boxes.append([id, FarmBoulders.position_of(id, world_seed), FarmBoulders.half_size(id)])
-		for prop: Dictionary in BigScatter.props(world_seed):
-			boxes.append([prop.kind, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5])
-		for box: Array in boxes:
-			if _deepest(box[1], box[2]) > 0.0:
-				return "seed %d: %s at %s stands %.2f m into the path" % [world_seed, box[0], box[1], _deepest(box[1], box[2])]
-			for at: Vector2 in lamps:
-				if LandmarkDressing.footprint(box[1], box[2]).has_point(at):
-					return "seed %d: a lamp at %s stands in %s" % [world_seed, at, box[0]]
+		_enter_world(world_seed)
+		problem = _solid_on_path(world_seed)
+		if problem != "":
+			break
+	_enter_world(was)
+	return problem
+
+
+func _solid_on_path(world_seed: int) -> String:
+	var lamps: Array = _all_lamps().keys()
+	var boxes: Array[Array] = []
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		boxes.append(["hill rock", Vector2(rock), HillDressing.rock_half_m(rock, world_seed)])
+	for id: StringName in FarmBoulders.layout(world_seed):
+		boxes.append([id, FarmBoulders.position_of(id, world_seed), FarmBoulders.half_size(id)])
+	for prop: Dictionary in BigScatter.props(world_seed):
+		boxes.append([prop.kind, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5])
+	for box: Array in boxes:
+		if _deepest(box[1], box[2]) > 0.0:
+			return "seed %d: %s at %s stands %.2f m into the path" % [world_seed, box[0], box[1], _deepest(box[1], box[2])]
+		for at: Vector2 in lamps:
+			if LandmarkDressing.footprint(box[1], box[2]).has_point(at):
+				return "seed %d: a lamp at %s stands in %s" % [world_seed, at, box[0]]
 	return ""

@@ -166,8 +166,8 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 		stonework = mix(stonework, inlay, smoothstep(0.50, 0.58, plaza.y));
 		// A pale kerb all round, with a clay joint inside it, so the paving ends on purpose.
 		float course = fract((at.x + at.y) * 0.9);
-		vec3 kerb = mix(vec3(1.0, 0.90, 0.69), cute_clay.rgb, 0.30 * smoothstep(0.06, 0.02, min(course, 1.0 - course)));
-		stonework = mix(stonework, mix(cute_clay.rgb, kerb, smoothstep(0.34, 0.28, edge)), smoothstep(0.40, 0.34, edge));
+		vec3 kerb = mix(vec3(1.0, 0.90, 0.69), cute_clay.rgb, 0.30 * (1.0 - smoothstep(0.02, 0.06, min(course, 1.0 - course))));
+		stonework = mix(stonework, mix(cute_clay.rgb, kerb, 1.0 - smoothstep(0.28, 0.34, edge)), 1.0 - smoothstep(0.34, 0.40, edge));
 		sand = mix(sand, stonework, 0.83 * laid);
 	}
 	vec3 lip = mix(cute_rim.rgb * 0.63, vec3(0.90, 0.76, 0.52), smoothstep(-0.5, 0.86, sunward));
