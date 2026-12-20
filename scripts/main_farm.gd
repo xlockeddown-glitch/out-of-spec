@@ -2722,6 +2722,9 @@ func _use_fuel_gauge(action: StringName) -> void:
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
 		if answer is Dictionary:
 			_dipped_rover = tank["rover_id"]
+			var target: RoverController = rover_node_for_id(_dipped_rover)
+			if target != null:
+				target.show_dipstick()
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
 		if answer is String and answer == "":

@@ -581,6 +581,9 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 		var farm: bool = file == "main_farm"
 		var rid: String = "rover_player_2" if farm else GameState.TUNNEL_ROVER
 		GameState.rover_zone = "" if farm else GameState.TUNNELS_ZONE
+		if farm:
+			# Spawn the other tractor so the local dip can target its model.
+			GameState.rover_transforms[rid] = Transform3D(Basis.IDENTITY, AT)
 		var scene: Node = (load("res://scenes/%s.tscn" % file) as PackedScene).instantiate()
 		(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 		FarmCommands.guest = true
@@ -608,9 +611,17 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 				scene._update_verb_prompt()
 				if scene._calibrate_prompt.visible:
 					problem = "%s must not offer calibration after a refused dip." % file
+				var target: RoverController = scene.rover_node_for_id(rid) if farm else scene._rover
+				if target.has_node("VisualRoot/FuelDipstick"):
+					problem = "%s showed a dipstick on refusal." % file
 				FarmCommands.remote = _host_dips
 				scene._use_fuel_gauge(&"dip_fuel_tank")
 				FarmCommands.remote = _host
+				var stick := target.get_node_or_null("VisualRoot/FuelDipstick") as ModelSlot
+				if stick == null or not stick.has_model() or not stick.visible:
+					problem = "%s did not show the dipstick on the selected tractor." % file
+				if farm and scene._rover.has_node("VisualRoot/FuelDipstick"):
+					problem = "Dipping a teammate's tank showed a stick on our tractor."
 				scene._update_verb_prompt()
 			var prompt: VerbPrompt = scene._dip_prompt if dip else scene._calibrate_prompt
 			var verb: String = "Dip the tank" if dip else "Calibrate fuel gauge"

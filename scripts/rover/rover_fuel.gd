@@ -78,6 +78,14 @@ static func verb_buy() -> String:
 	return "Buy fuel can (%d CR)" % CAN_PRICE_CR
 
 
+static func make_can() -> ModelSlot:
+	var can := ModelSlot.new()
+	can.name = "FuelCan"
+	can.model_path = "res://assets/voxels/fuel_can.glb"
+	can.model_scale = 0.05
+	return can
+
+
 static func holding(litres: float) -> bool:
 	return is_finite(litres) and litres > RESIDUE
 

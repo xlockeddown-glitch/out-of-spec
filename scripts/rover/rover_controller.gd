@@ -189,6 +189,9 @@ var _start_transform: Transform3D
 var _following: bool = false
 var _was_flat: bool = false
 var _visual: Node3D
+var _rack_can: ModelSlot
+var _dipstick: ModelSlot
+var _dip_timer: Timer
 ## The picker's parts this rover is drawn and driven with, and whose they are (Loadout).
 ## A new one is drawn when the driver or their parts change. The defaults are all 1.
 var _look_of: String = ""
@@ -218,6 +221,8 @@ func _ready() -> void:
 	SaveGame.saving.connect(_park)
 	add_to_group(GameState.LIVE_ROVER_GROUP)
 	GameState.farm_loaded.connect(_unpark)
+	GameState.farm_loaded.connect(_refresh_rack)
+	GameState.fuel_changed.connect(_refresh_rack)
 	GameState.rover_place_changed.connect(_show_place)
 	_apply_upgrades()
 	floor_snap_length = ground_snap_m
@@ -490,6 +495,7 @@ func _show_place() -> void:
 	var only: String = GameState.rover_place_scope
 	if only != "" and only != rover_id:
 		return
+	_refresh_rack()
 	var away: bool = GameState.rover_is_away(rover_id)
 	visible = not away
 	process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
@@ -905,7 +911,7 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	peer.antenna = peer.get_node_or_null("Antenna") as Node3D
 	var peer_visual: Node = peer.get_node_or_null("VisualRoot")
 	if peer_visual != null:
-		var runtime_names: Array[String] = ["OwnerTrim"]
+		var runtime_names: Array[String] = ["OwnerTrim", "FuelCan", "FuelDipstick"]
 		if template._visual != null:
 			if template._visual is ModelSlot and (template._visual as ModelSlot)._model != null:
 				runtime_names.append((template._visual as ModelSlot)._model.name)
@@ -929,6 +935,49 @@ static func spawn_peer_from(template: RoverController, peer_rover_id: String) ->
 	if beam != null:
 		beam.rover = peer
 	return peer
+
+
+func _refresh_rack() -> void:
+	if _visual == null:
+		return
+	var stowed: bool = GameState.fuel_can_on_rover(rover_id) > 0.0
+	if stowed and _rack_can == null:
+		_rack_can = RoverFuel.make_can()
+		_rack_can.rotation.y = PI / 2.0
+		_place_rack_can()
+		_visual.add_child(_rack_can)
+	if _rack_can != null:
+		_rack_can.visible = stowed
+
+
+func _place_rack_can() -> void:
+	if _rack_can == null:
+		return
+	# Rear right fender, outside the power packs and hitch. The wide tractor's
+	# deck drops from 13 to 9 voxels, unless the rock wheels rise above it.
+	var wide: bool = _visual is ModelSlot and _visual.model_path == wide_tread_model_path
+	var height: float = 1.1 if _look_parts[Loadout.WHEELS] == &"rock_climber_wheels" else 0.9
+	_rack_can.position = Vector3(0.8, height, 1.0) if wide else Vector3(0.75, 1.3, 1.0)
+
+
+## Only the screen receiving a successful dip shows the tool.
+func show_dipstick() -> void:
+	if _visual == null:
+		return
+	if _dipstick == null:
+		_dipstick = ModelSlot.new()
+		_dipstick.name = "FuelDipstick"
+		_dipstick.model_path = "res://assets/voxels/fuel_dipstick.glb"
+		_dipstick.model_scale = 0.05
+		_dipstick.position = Vector3(0.22, 0.9, -0.8)
+		_dipstick.rotation.z = -0.25
+		_dip_timer = Timer.new()
+		_dip_timer.one_shot = true
+		_dip_timer.timeout.connect(_dipstick.hide)
+		_dipstick.add_child(_dip_timer)
+		_visual.add_child(_dipstick)
+	_dipstick.show()
+	_dip_timer.start(1.5)
 
 
 func _on_loadouts_changed() -> void:
@@ -957,6 +1006,7 @@ func _refresh_loadout() -> void:
 		return
 	_look_of = who
 	_look_parts = parts
+	_place_rack_can()
 	_factors = Loadout.drive(parts)
 	if _look_node != null:
 		_look_node.get_parent().remove_child(_look_node)
@@ -976,6 +1026,7 @@ func _apply_upgrades() -> void:
 	var slot := visual as ModelSlot
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
+		_place_rack_can()
 	for child: Node in visual.get_children():
 		if child is CSGCylinder3D and child.name.begins_with("Wheel"):
 			(child as CSGCylinder3D).height = width
