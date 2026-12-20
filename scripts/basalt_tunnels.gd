@@ -71,7 +71,7 @@ var _near_vent: String = ""
 @onready var _rover: RoverController = %Rover
 @onready var _hud: FieldPhoneHUD = %FieldPhoneHUD
 @onready var _exit_pad: ParkingPad = %ExitPad
-@onready var _world_view: Control = $WorldView as Control
+@onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 ## The "[E] verb" label over what the interact key would use.
 var _verb_prompt: VerbPrompt
@@ -440,7 +440,7 @@ func _update_verb_prompt() -> void:
 	if _world_camera.is_position_behind(at):
 		_verb_prompt.clear()
 		return
-	_verb_prompt.limit = _world_view.size
+	_verb_prompt.limit = _world_view.clear_rect().size
 	_verb_prompt.label_camera = _world_camera
 	_verb_prompt.label_origin = _world_view.position
 	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]))

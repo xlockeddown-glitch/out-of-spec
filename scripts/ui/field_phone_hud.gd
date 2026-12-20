@@ -22,8 +22,7 @@ signal accept_job_pressed(index: int)
 const PHONE_SCALE: float = 0.8 # [PLACEHOLDER] Ryan: 20 % smaller
 ## The phone's width on the screen before PHONE_SCALE (0.32 of the screen).
 const BASE_WIDTH_FRACTION: float = 0.32
-## Where the phone starts, as a fraction of the screen width. The world view
-## and the panels beside the phone end here.
+## Where the phone starts, as a fraction of the screen width. Panels beside it end here.
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls

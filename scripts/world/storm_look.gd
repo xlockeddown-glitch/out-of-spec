@@ -597,6 +597,7 @@ func _process(delta: float) -> void:
 		var ground_y: float = Terrain.height(at, GameState.dug)
 		_focus_ground = Vector3(at.x, ground_y, at.y)
 		_dust.global_position = Vector3(at.x, ground_y + (HAZE_MIN_M + HAZE_MAX_M) * 0.5, at.y)
+		FrostWind.fit_wind(camera, _dust, WIND_DIRECTION, DUST_BOX_HALF_M, dust_amount(GameSettings.reduced_effects()))
 		_refresh_grounds()
 		_update_fog_energy()
 	apply(active)

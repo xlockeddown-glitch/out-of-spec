@@ -7,6 +7,8 @@ const DRIFT_COUNT: int = 24
 const CHECK_INTERVAL_S: float = 0.25
 const WIND_DIRECTION := Vector3(0.707107, 0.0, 0.707107)
 const DRIFT_HEIGHT_M: float = 1.25
+## Half size of the drift box at DRIFT_COUNT; the box grows with the view at the same density.
+const DRIFT_BOX_HALF_M: float = 12.0
 
 var _drift: CPUParticles3D
 var _until_check: float = 0.0
@@ -22,10 +24,33 @@ static func focus_of(camera: Camera3D) -> Variant:
 		return null
 	if camera is IsoCamera and is_instance_valid(camera.target) and camera.target.is_inside_tree():
 		return camera.target.global_position
-	var centre: Vector2 = camera.get_viewport().get_visible_rect().get_center()
+	var viewport: Viewport = camera.get_viewport()
+	var view := viewport.get_parent() as PhoneWorldView
+	var centre: Vector2 = view.clear_rect().get_center() if view else viewport.get_visible_rect().get_center()
 	var origin: Vector3 = camera.project_ray_origin(centre)
 	var direction: Vector3 = camera.project_ray_normal(centre)
 	return Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
+
+
+## Align the box with the screen and keep the same particles per square metre.
+static func fit_wind(camera: Camera3D, particles: CPUParticles3D, wind: Vector3,
+		half_m: float, count: int) -> void:
+	var viewport: Viewport = camera.get_viewport()
+	if not viewport.get_parent() is PhoneWorldView or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return
+	var pixels: Vector2 = viewport.get_visible_rect().size
+	var pitch: float = absf(camera.global_basis.z.y)
+	if pixels.y <= 1.0 or pitch < 0.2:
+		return
+	var half_width: float = ceilf(camera.size * pixels.x * 0.5 / pixels.y) + 2.0
+	var half_depth: float = ceilf(camera.size * 0.5 / pitch) + 2.0
+	particles.global_rotation = Vector3(0.0, camera.global_rotation.y, 0.0)
+	particles.global_position += camera.global_basis.x * camera.h_offset
+	particles.direction = particles.global_basis.inverse() * wind
+	particles.emission_box_extents = Vector3(half_width, particles.emission_box_extents.y, half_depth)
+	var amount: int = roundi(count * half_width * half_depth / (half_m * half_m))
+	if particles.amount != amount:
+		particles.amount = amount
 
 
 func _ready() -> void:
@@ -52,7 +77,7 @@ func _ready() -> void:
 	_drift.mesh = chip
 	_drift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_drift.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_drift.emission_box_extents = Vector3(12.0, 0.75, 12.0)
+	_drift.emission_box_extents = Vector3(DRIFT_BOX_HALF_M, 0.75, DRIFT_BOX_HALF_M)
 	_drift.direction = WIND_DIRECTION
 	_drift.spread = 4.0
 	_drift.gravity = Vector3(0.0, -0.12, 0.0)
@@ -70,7 +95,8 @@ func _process(delta: float) -> void:
 	if _until_check > 0.0:
 		return
 	_until_check = CHECK_INTERVAL_S
-	var focus: Variant = focus_of(get_viewport().get_camera_3d())
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var focus: Variant = focus_of(camera)
 	if focus == null:
 		_drift.emitting = false
 		return
@@ -79,4 +105,5 @@ func _process(delta: float) -> void:
 	if active:
 		var ground_y: float = Terrain.height(at, GameState.dug)
 		_drift.global_position = Vector3(at.x, ground_y + DRIFT_HEIGHT_M, at.y)
+		fit_wind(camera, _drift, WIND_DIRECTION, DRIFT_BOX_HALF_M, DRIFT_COUNT)
 	_drift.emitting = active
