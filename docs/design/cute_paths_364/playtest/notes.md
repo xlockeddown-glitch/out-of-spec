@@ -36,6 +36,10 @@ face looks. The path comes in straight, centred, and ends in a paved apron cut s
 
 - Lab Quarter: the path goes to the 4 m marker pad, not to one of the 4.8 m decks, so the
   suspected 0.4 m gap does not apply.
+- Lab Quarter: the branch leaves the main path level with the pad's north approach, so there is no loop.
+  It does not use the nearer east edge, because the pad's fixed, clickable sign stands there.
+- Doorsteps are 1.6 m deep, or 1.0 m at the aquifer, mine, ice ramp, landing slab, shuttle terminal,
+  Lab Quarter (more would reach diggable ground) and Frost Flats (a bend is close).
 - Colony ruin: the path stops at a paved apron short of the hab. That is the last protected ground.
 
 ### Dig protection
@@ -78,3 +82,9 @@ Not this slice. The big solid rocks for one world seed depend on which seed the 
 changes. Seed 357 gives 25, 27 or 28 big rocks by history, the same with the look on or off.
 The capture tool starts each view from a random seed, so its rocks vary. Needs its own fix: the
 rocks are solid, so a host and a guest with different histories could disagree.
+
+## Who built this round
+- Base: a Claude subagent, with small fixes by the Claude session running the slice.
+- Deeper doorsteps: Astra (router job 1220-010838-6448).
+- Earlier job 1219-223607-1f84 left a mix of Astra, Grok and Claude edits. It was rendered and compared.
+  None of its code is here. Its deeper doorsteps and loop-free Lab Quarter branch were used as reference.
