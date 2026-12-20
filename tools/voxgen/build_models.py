@@ -1165,12 +1165,88 @@ def cracked_crater() -> Model:
     return m
 
 
+def basalt_arch() -> Model:
+    """Two stacks meet above a high window. The span runs diagonally in XZ."""
+    m = Model("basalt_arch", (-16, 0, -16))
+    for x, z, radius, base, top, tint in (
+        (9, 23, 4.7, 0, 42, "#48405D"), (23, 9, 4.7, 0, 46, "#514560"),
+        (6, 26, 3.2, 0, 26, "#655673"), (26, 6, 3.2, 0, 34, "#6E5D79"),
+        (12, 26, 3.2, 0, 17, "#77647B"), (26, 12, 3.2, 0, 23, "#443B56"),
+        (6, 20, 3.2, 0, 32, "#655673"), (20, 6, 3.2, 0, 14, "#564860"),
+        (12, 20, 4, 28, 45, "#665371"), (20, 12, 4, 30, 50, "#635675"),
+        (16, 16, 4.7, 33, 47, "#564764"),
+    ):
+        for y in range(base, top):
+            stone = tint
+            if y == top - 1:
+                stone = "#C99893"
+            elif y >= top - 4:
+                stone = "#916E82"
+            elif (top - y) % 12 == 0:
+                stone = "#38304B"
+            m.disc_y("arch", x, z, radius, y, stone)
+        m.disc_y("arch", x, z, radius - 1.2, top - 1, "#A07D90")
+    # A vein of exposed magma in the keystone, trailing down both faces.
+    for y in range(36, 48):
+        shift = (47 - y) // 4
+        for d in range(-4, 5):
+            x, z = 16 + d + shift, 16 + d - shift
+            if (x, y, z) in m.voxels:
+                m.box("emit_lava", x - 1, x, y, y, z, z + 1, "#FF8846")
+                m.put("emit_lava", x, y, z, "#FFE18B")
+    return m
+
+
+def basalt_organ() -> Model:
+    """A fan of jointed pipes with a hot core inside each broken crown."""
+    m = Model("basalt_organ", (-9, 0, -8))
+    for x, z, r, height, stone in (
+        (8, 6, 4.2, 51, "#413D59"), (14, 8, 3.4, 37, "#57516D"),
+        (4, 9, 3.6, 28, "#514763"), (10, 12, 3.5, 19, "#67566F"),
+        (4, 4, 2.6, 14, "#71617B"), (15, 4, 2.3, 10, "#393750"),
+    ):
+        for y in range(height):
+            # Offset the cooling joints so they don't line up across shafts.
+            joint = (height - y) % 13
+            tint = "#312E47" if joint == 0 else stone
+            if y >= height - 3:
+                tint = "#AC8191" if y == height - 1 else "#786381"
+            m.disc_y("pipes", x, z, r, y, tint)
+        m.disc_y("emit_lava", x, z, r - .8, height - 1, "#FF793F")
+        m.disc_y("emit_lava", x, z, r - 1.7, height - 1, "#FFE690")
+    return m
+
+
+def basalt_fault() -> Model:
+    """Split lava crust with toppled lengths of basalt on either bank."""
+    m = Model("basalt_fault", (-10, 0, -8))
+    for x in range(20):
+        seam = 7 + round(1.6 * math.sin(x * .52))
+        for z in range(16):
+            d = math.hypot((x - 9.5) / 10, (z - 7.5) / 7.6)
+            if d > 1:
+                continue
+            m.put("crust", x, 0, z, "#393750")
+            if abs(z - seam) <= 2:
+                m.put("emit_lava", x, 1, z, "#FFDA72" if z == seam else "#FF713C")
+            else:
+                m.put("crust", x, 1, z, "#61516A")
+                if d < .83:
+                    m.put("crust", x, 2, z, "#86697D")
+    for start, end, z, tint in [(2, 7, 12, "#514763"), (9, 14, 12, "#665675"),
+                                (8, 16, 3, "#443F5C")]:
+        m.disc_x("logs", start, end, 4, z, 2.7, tint)
+        m.disc_x("logs", start, start, 4, z, 2.7, "#A88999")
+    return m
+
+
 OUTER_MODELS = [(steam_vent, .1), (frozen_pond, .1), (snow_pebbles, .1), (cracked_crater, .1)]
 # End slice 370.
 
 
 MODELS = [
     *OUTER_MODELS,
+    (basalt_organ, .1), (basalt_fault, .1), (basalt_arch, .1),
     (lambda: tractor(False), 0.1), (lambda: tractor(True), 0.1),
     (terrarium, 0.1), (curlyhair, 0.1), (bram_bay, 0.2), (ore_fissure, 0.2),
     (drop_pod, 0.2), (aud1t, 0.2), (relay_mast, 0.5),

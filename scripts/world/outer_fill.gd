@@ -10,17 +10,26 @@ const L := &"lab_quarter"
 const P := &"landing_field"
 # Preferred locations. Search outwards for an undisturbed site on each seed.
 const SITES := {
-	B: {"chimneys": Vector2(39, -41), "impact": Vector2(54, -21)},
+	B: {"chimneys": Vector2(39, -41), "impact": Vector2(54, -21),
+		"organ": Vector2(35, -31), "arch": Vector2(52, -18)},
 	F: {"pond": Vector2(11, -86), "ridge": Vector2(-15, -103)},
 	L: {"survey": Vector2(-54, -42), "wreck": Vector2(-31, -49)},
 	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106)},
 }
+# Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
+const RIDGE_INFILL := ["organ", "arch"]
 # Model, radius, local x and z. The first piece is the centre.
 const RECIPES := {
 	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
 		["basalt_column_cluster", 1.05, -2.3, -1.2], ["steam_vent", 0.65, -1, 2.1]],
 	"impact": [["cracked_crater", 1.85, 0, 0], ["env_basalt_rubble_variant", 0.85, -2.7, 0.6],
 		["env_ventifact_rock_b", 0.7, 2.3, -1.3], ["env_basalt_rubble_variant", 0.55, -1, -2.3]],
+	"organ": [["basalt_organ", 0.98, 0, 0], ["basalt_fault", 0.35, -0.11, -2.56],
+		["basalt_organ", 0.82, -0.91, 4.38], ["basalt_fault", 0.93, -2.84, 4.89],
+		["basalt_organ", 0.61, -2.33, 6.83]],
+	"arch": [["basalt_arch", 1.97, 0, 0], ["basalt_fault", 0.96, -2.77, 1.52],
+		["zone_basalt_pillar_stub", 0.74, -4.74, 1.88], ["basalt_fault", 0.88, 2.41, -3.49],
+		["env_basalt_rubble_variant", 0.68, 4.74, -1.88]],
 	"pond": [["frozen_pond", 2.85, 0, 0], ["polar_ice_spire", 1.15, -3.7, -1.7],
 		["env_frost_rock", 1.15, 0, -4.1], ["polar_ice_spire", 0.76, 3.7, 0.7],
 		["env_frost_rock", 0.83, -3.3, 1.9], ["env_frost_rock", 0.94, 2.8, -2.7],
@@ -38,15 +47,20 @@ const RECIPES := {
 	"corner": [["env_wind_sock_mast", 1.35, 0, 0], ["env_storm_marker_beacon", 0.5, -2.1, 0],
 		["env_storm_marker_beacon", 0.45, 0, 2.2], ["env_survey_stake_flag", 0.43, 2, 0]],
 }
+# Main model, base radius and a related model for the fringe.
 const FILL := {
-	B: [["env_basalt_rubble_variant", 0.85], ["env_ventifact_rock", 0.94], ["env_layered_outcrop", 1.2],
-		["scatter_pebbles_cluster", 0.69], ["env_lichen_crust_rock", 0.71], ["env_dust_drift", 0.87]],
-	F: [["polar_frost_drift", 1.14], ["env_frost_patch", 1.12], ["env_frost_rock", 0.83],
-		["polar_frost_drift", 0.72], ["zone_polar_co2_slab", 0.92]],
-	L: [["env_hematite_blueberries", 0.83], ["env_greenhouse_moss_patch", 0.87],
-		["env_lichen_crust_rock", 0.7], ["env_dust_drift", 0.75], ["plateau_poppy", 0.47]],
-	P: [["scatter_pebbles_cluster", 0.77], ["env_dust_drift", 1.1], ["env_old_lander_debris", 0.42],
-		["env_dust_drift", 0.8], ["env_greenhouse_moss_patch", 0.7]],
+	B: [["env_layered_outcrop", 1.2, "env_basalt_rubble_variant"],
+		["env_ventifact_rock", 0.94, "scatter_pebbles_cluster"],
+		["env_basalt_rubble_variant", 0.85, "env_lichen_crust_rock"]],
+	F: [["polar_frost_drift", 1.14, "env_frost_patch"],
+		["env_frost_rock", 0.83, "polar_frost_drift"],
+		["zone_polar_co2_slab", 0.92, "env_frost_rock"]],
+	L: [["env_greenhouse_moss_patch", 0.87, "plateau_poppy"],
+		["env_lichen_crust_rock", 0.7, "env_greenhouse_moss_patch"],
+		["env_hematite_blueberries", 0.83, "env_lichen_crust_rock"]],
+	P: [["scatter_pebbles_cluster", 0.77, "env_old_lander_debris"],
+		["env_dust_drift", 1.1, "scatter_pebbles_cluster"],
+		["env_greenhouse_moss_patch", 0.7, "env_dust_drift"]],
 }
 
 static var _pads: Array[Rect2] = []
@@ -237,8 +251,14 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 	for attempt: int in 1800:
 		var angle := phase + attempt * 2.399963
 		var radius := sqrt(float(attempt % 600)) * 1.35
-		var centre: Vector2 = target + Vector2.from_angle(angle) * radius
 		var factor := 1.0 if attempt < 600 else (0.8 if attempt < 1200 else 0.63)
+		if site in RIDGE_INFILL:
+			# Search narrow shelves densely. Try smaller footprints nearby
+			# before moving out to the rim, favouring full height.
+			radius = attempt * (33.0 / 1800.0)
+			var step := attempt % 9
+			factor = 1.0 if step < 5 else (0.8 if step < 8 else 0.63)
+		var centre: Vector2 = target + Vector2.from_angle(angle) * radius
 		for item: Array in recipe:
 			var offset := Vector2(item[2], item[3]).rotated(angle) * factor
 			var at := centre + offset
@@ -271,19 +291,47 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 
 func _filler(biome: StringName, centre: Vector2, count: int, start: int) -> void:
 	var menu: Array = FILL[biome]
-	for attempt: int in count * 10:
-		var item: Array = menu[int(_random() * menu.size())]
-		var at := centre
-		if pieces.size() > start:
-			var span := 5.8 if pieces[start].site != "" else 2.9
-			at += Vector2.from_angle(_random() * TAU) * (1.1 + _random() * (span - 1.1))
-		var r: float = item[1] * (0.72 + _random() * 0.58)
-		if _try_piece(biome, at, item[0], r, _random() * TAU, "", start):
-			count -= 1
-			if count == 0:
+	var pair: Array = menu[int(_random() * menu.size())]
+	var base: float = pair[1]
+	var landmark := pieces.size() > start
+	var large := 0 if landmark else 1 + int(_random() * 2)
+	var core := 2 if landmark else 4 + int(_random() * 2)
+	# Attach the fringe directly to the core so small pieces cannot form
+	# long chains when one side of the clump is blocked.
+	var core_end := start
+	for i: int in count:
+		var scale: float
+		if i < large:
+			scale = 1.55 + _random() * 0.25
+		elif i < core:
+			scale = 0.88 + _random() * 0.29
+		else:
+			scale = 0.48 + _random() * 0.24
+		var r := base * scale
+		var model: String = pair[0] if i < core else pair[2]
+		if pieces.size() == start:
+			if not _try_piece(biome, centre, model, r, _random() * TAU, "", start):
 				return
-		elif pieces.size() == start:
-			return
+			continue
+		if i <= core:
+			core_end = pieces.size()
+		for attempt: int in 18:
+			var parent := pieces[start + int(_random() * (core_end - start))]
+			var offset := Vector2.from_angle(_random() * TAU) * (float(parent.radius) + r + 0.06)
+			var at: Vector2 = parent.at + offset
+			if at.distance_to(centre) > (5.8 if landmark else 4.5):
+				continue
+			if _try_piece(biome, at, model, r, _random() * TAU, "", start):
+				break
+	if not landmark and pieces.size() - start < 7:
+		_truncate(start)
+
+
+func _place_site(biome: StringName, site: String) -> void:
+	var start := pieces.size()
+	_landmark(biome, site, SITES[biome][site])
+	if pieces.size() > start:
+		_filler(biome, pieces[start].at, 5, start)
 
 
 func layout(world_seed: int) -> void:
@@ -293,18 +341,39 @@ func layout(world_seed: int) -> void:
 	_near.clear()
 	_pads.clear()
 	_reserve()
+	var centres: Array[Vector2] = []
+	var ridge_roll := 0
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:
+			if site in RIDGE_INFILL:
+				continue
 			var start := pieces.size()
-			_landmark(biome, site, SITES[biome][site])
+			_place_site(biome, site)
 			if pieces.size() > start:
-				_filler(biome, pieces[start].at, 9, start)
+				centres.append(pieces[start].at)
+		if biome == B:
+			ridge_roll = _roll
 	for biome: StringName in SITES:
 		var c := BiomeData.centre(biome)
 		var reach := BiomeData.reach(biome)
-		for i: int in 650:
+		for i: int in 350:
 			var at: Vector2 = c + Vector2.from_angle(_random() * TAU) * sqrt(_random()) * reach
-			_filler(biome, at, 2 + int(_random() * 3), pieces.size())
+			var spacing := 12.0 + _random() * 6.0
+			var clear := true
+			for other: Vector2 in centres:
+				if at.distance_to(other) < spacing:
+					clear = false
+					break
+			if clear:
+				var start := pieces.size()
+				_filler(biome, at, 10 + int(_random() * 7), start)
+				if pieces.size() > start:
+					centres.append(at)
+
+	# Continue the ridge sequence independently of rolls spent on the other biomes.
+	_roll = ridge_roll
+	for site: String in RIDGE_INFILL:
+		_place_site(B, site)
 
 
 static func install(world: Node) -> void:

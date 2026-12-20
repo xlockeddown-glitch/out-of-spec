@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-func test_seeded_clearance_and_density() -> String:
+func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
 	var first: Array[Dictionary] = []
 	var problem := ""
@@ -26,7 +26,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 	for rock: Dictionary in BigScatter.props(world_seed):
 		for cell: Vector2i in rock.cells:
 			blocked[cell] = true
-	var centres := {}
+	var clumps := {}
+	var attached := {}
 	var counts := {}
 	var shoulders := 0
 	var checked := {}
@@ -85,32 +86,54 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 			if blocked.has(cell) or BiomeMarkers.is_blocked_cell(cell) or not cell in p.cells:
 				return "Reserved or untracked cell %s at %s" % [cell, at]
 		if p.site != "":
-			centres.get_or_add(p.site, at)
 			counts[p.site] = int(counts.get(p.site, 0)) + 1
+		elif list[p.cluster].site != "":
+			attached[list[p.cluster].site] = true
+		else:
+			clumps.get_or_add(p.cluster, []).append(p)
 	if shoulders < 5:
 		return "Too few shoulder pieces"
 	for biome: StringName in OuterFill.SITES:
 		for site: String in OuterFill.SITES[biome]:
 			if counts.get(site, 0) != OuterFill.RECIPES[site].size():
 				return "Missing or incomplete " + site
-		# Compare filler per square metre inside 6 m to the next equal-area annulus.
-		var inner := 0
-		var ring := 0
-		var open := 0
-		for p: Dictionary in list:
-			if p.biome != biome or p.site != "":
-				continue
-			var distance := INF
-			for site: String in OuterFill.SITES[biome]:
-				distance = minf(distance, centres[site].distance_squared_to(p.at))
-			if distance <= 36:
-				inner += 1
-			elif distance <= 72:
-				ring += 1
-			else:
-				open += 1
-		if inner <= ring or open < 8:
-			return "%s filler density %d near, %d ring, %d open" % [biome, inner, ring, open]
+			if not attached.has(site):
+				return "No shoulder filler at " + site
+		var groups := 0
+		for start: int in clumps:
+			if list[start].biome == biome:
+				groups += 1
+		if groups < (6 if biome == OuterFill.L else 2):
+			return "Too few clumps in %s: %d" % [biome, groups]
+	for start: int in clumps:
+		var centre: Vector2 = list[start].at
+		for other: int in clumps:
+			if other < start and centre.distance_to(list[other].at) < 12.0:
+				return "Clump centres too close at %s" % centre
+		var group: Array = clumps[start]
+		if group.size() < 7 or group.size() > 16:
+			return "Unexpected clump size %d at %s" % [group.size(), centre]
+		var models := {}
+		var small := 0
+		for i: int in group.size():
+			var p: Dictionary = group[i]
+			models[p.model] = true
+			# Each piece should touch the growing clump, allowing a small seam.
+			var joined := i == 0
+			for j: int in i:
+				var gap: float = p.at.distance_to(group[j].at) - p.radius - group[j].radius
+				if gap < 0.0:
+					return "Overlapping filler at %s" % p.at
+				if gap < 0.2:
+					joined = true
+			if not joined:
+				return "Detached filler at %s" % p.at
+			if centre.distance_to(p.at) > 4.5:
+				return "Stray piece outside clump at %s" % p.at
+			if p.radius < list[start].radius * 0.5:
+				small += 1
+		if small < 2 or models.size() > 2:
+			return "Expected a large centre and related small pieces at %s" % centre
 	return ""
 
 
@@ -131,6 +154,16 @@ func test_live_seed_and_stale_masks() -> String:
 	SurfaceScatter.reset()
 	EnvScatter.reset()
 	fill.free()
+	# On the capture seed both full-size silhouettes should fit near their targets.
+	for site: String in OuterFill.RIDGE_INFILL:
+		var target: Vector2 = OuterFill.SITES[OuterFill.B][site]
+		var found := false
+		for p: Dictionary in clean:
+			if p.site == site:
+				found = p.at.distance_to(target) <= 2.0 and p.radius >= OuterFill.RECIPES[site][0][1]
+				break
+		if not found:
+			return "Missing full-size ridge landmark near %s" % target
 	return problem
 
 
