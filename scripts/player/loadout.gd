@@ -28,7 +28,7 @@ const DRIVE_KEYS: Array[StringName] = [&"speed", &"accel", &"brake", &"turn", &"
 ## accepts a rover pose only up to CoopRovers.REACH_MPS, and the base is 7.5 m/s (RoverController.max_speed_mps). The best
 ## pair of parts gives 1.21; drive() clamps to this, so no table edit can pass it.
 const MAX_SPEED_FACTOR: float = 1.21
-## Bounds on the Power Unit's battery capacity factor (slice 256); separate from DRIVE_KEYS.
+## Bounds on the Power Unit's fuel range factor (slice 256); separate from DRIVE_KEYS.
 const MIN_CAPACITY: float = 0.5
 const MAX_CAPACITY: float = 2.0
 ## The zone gear the belt outpost's shop sells (BeltHazards). A player's entry may list the ones
@@ -247,7 +247,7 @@ static func drive(parts: Variant) -> Dictionary:
 	return out
 
 
-## Battery capacity factor of the POWER unit in `parts` (slice 256), separate from
+## Fuel range factor of the POWER unit in `parts` (slice 256), separate from
 ## DRIVE_KEYS and outside the speed clamp. Unknown or missing parts give 1.0; clamped
 ## to [MIN_CAPACITY, MAX_CAPACITY].
 static func capacity(parts: Variant) -> float:

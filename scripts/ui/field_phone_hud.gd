@@ -74,6 +74,7 @@ const STORM_BADGE_COLOR := Color(0.85, 0.52, 0.10) # [PLACEHOLDER]
 ## "LIGHTS: LOW" or "LIGHTS: ON" in the tunnels; hidden elsewhere.
 var _lights_label: Label
 var _battery_label: Label
+var _fuel_label: Label
 ## "GAUGE SET n/81" once a reference block is found; hidden until then.
 var _gauge_label: Label
 ## Accepted jobs and today's offers, under the credibility row.
@@ -247,6 +248,10 @@ func _ready() -> void:
 	_battery_label.name = "BatteryLabel"
 	_battery_label.text = "BATTERY  --"
 	_speed_label.add_sibling(_battery_label)
+	_fuel_label = _speed_label.duplicate()
+	_fuel_label.name = "FuelLabel"
+	_fuel_label.text = "FUEL  --"
+	_battery_label.add_sibling(_fuel_label)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()
@@ -524,6 +529,25 @@ func set_battery_away() -> void:
 	_battery_label.remove_theme_color_override("font_color")
 
 
+func set_fuel(litres: float) -> void:
+	_fuel_label.text = "FUEL  " + RoverFuel.text(RoverFuel.shown_litres(litres))
+	if RoverFuel.is_empty(litres):
+		_fuel_label.text += "  EMPTY"
+	var color: Color = COLOR_OK
+	match RoverFuel.band(litres):
+		RoverFuel.WARN:
+			color = COLOR_WARN
+		RoverFuel.FAIL:
+			color = COLOR_FAIL
+	_fuel_label.add_theme_color_override("font_color", color)
+	_fuel_label.show()
+
+
+func set_fuel_away() -> void:
+	_fuel_label.text = "FUEL  --"
+	_fuel_label.remove_theme_color_override("font_color")
+
+
 ## The rover is in the other scene, so there is no link or speed to show.
 func set_rover_away() -> void:
 	_los_pending = false
@@ -533,6 +557,7 @@ func set_rover_away() -> void:
 	_lag_label.text = "UPLINK LAG  --"
 	_speed_label.text = "SPEED  --"
 	set_battery_away()
+	set_fuel_away()
 
 
 ## band is a DriftingSensor.Band value.

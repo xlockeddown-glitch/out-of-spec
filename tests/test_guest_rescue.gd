@@ -116,7 +116,7 @@ func test_a_guest_below_is_warned_once_on_their_own_phone() -> String:
 func test_leave_zone_off_the_pad_carries_out_only_when_the_rescue_runs() -> String:
 	var gs: GameStateScript = _state()
 	gs.rover_zone = ZONE
-	gs.rover_battery[gs.TUNNEL_ROVER] = 0.0  # a dead field rover: the tow path
+	gs.rover_fuel[gs.TUNNEL_ROVER] = 0.0  # a dead field rover: the tow path
 	gs.player_places["player_2"] = [ZONE, 0]
 	gs._trip_players["player_2"] = true
 	gs.credits = 500

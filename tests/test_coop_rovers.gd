@@ -56,15 +56,15 @@ func test_the_host_does_not_move_an_empty_rover_for_a_guest() -> String:
 	var theirs: Node = all[3]
 	var state: Node = host.commands.state
 	var now: int = Time.get_ticks_msec()
-	# Charged control: driving 4 m works normally.
+	# Fuelled control: driving 4 m works normally.
 	mine._on_driven("player_2", GUEST_ID, _pose(4.0), now)
 	if state.rover_transforms[GUEST_ID].origin.x != 4.0:
-		return _end_with("A charged rover must drive normally")
+		return _end_with("A fuelled rover must drive normally")
 	# Going empty while holding the guest lease grants one coast budget.
-	state.rover_battery[GUEST_ID] = RoverBattery.DRAIN_PER_M * 2.0
+	state.rover_fuel[GUEST_ID] = RoverFuel.LITRES_PER_M * 2.0
 	mine._on_driven("player_2", GUEST_ID, _pose(8.0), now + 500)
-	if not RoverBattery.is_empty(state.rover_charge(GUEST_ID)) or state.rover_transforms[GUEST_ID].origin.x != 8.0:
-		return _end_with("The drive that drains the pack to 0 must be accepted")
+	if not RoverFuel.is_empty(state.rover_fuel_litres(GUEST_ID)) or state.rover_transforms[GUEST_ID].origin.x != 8.0:
+		return _end_with("The drive that drains the tank to 0 must be accepted")
 	# Coasting within EMPTY_COAST_M is accepted.
 	mine._on_driven("player_2", GUEST_ID, _pose(12.0), now + 1000)
 	if state.rover_transforms[GUEST_ID].origin.x != 12.0:
@@ -81,10 +81,10 @@ func test_the_host_does_not_move_an_empty_rover_for_a_guest() -> String:
 	mine._on_driven("player_2", GUEST_ID, _pose(13.0), now + 2200)
 	if state.rover_transforms[GUEST_ID].origin.x != 12.0:
 		return _end_with("An already-stopped rover must not be given a fresh coast budget")
-	# Recharge restores driving.
-	state.rover_battery.erase(GUEST_ID)
+	# Refuelling restores driving.
+	state.rover_fuel.erase(GUEST_ID)
 	mine._on_driven("player_2", GUEST_ID, _pose(14.0), now + 2300)
-	return _end_with("" if state.rover_transforms[GUEST_ID].origin.x == 14.0 else "A recharge must restore driving")
+	return _end_with("" if state.rover_transforms[GUEST_ID].origin.x == 14.0 else "Refuelling must restore driving")
 
 
 func test_an_empty_rover_in_pit_water_may_only_move_to_the_clear_spot() -> String:
@@ -103,17 +103,17 @@ func test_an_empty_rover_in_pit_water_may_only_move_to_the_clear_spot() -> Strin
 	var start := Transform3D(Basis.IDENTITY, Vector3(in_water.x, 0.0, in_water.y))
 	var now: int = Time.get_ticks_msec()
 	var wrong: Vector2 = in_water + (in_water - clear).normalized() * 3.0
-	# Charged control: moving to `wrong` is within bounds and reach.
+	# Fuelled control: moving to `wrong` is within bounds and reach.
 	state.rover_transforms[GUEST_ID] = start
 	mine._poses.erase(GUEST_ID)
 	mine._reach.erase(GUEST_ID)
 	mine._on_driven("player_2", GUEST_ID, [wrong.x, 0.0, wrong.y, 0.0, 0.0, true], now)
 	if Vector2(state.rover_transforms[GUEST_ID].origin.x, state.rover_transforms[GUEST_ID].origin.z) != wrong:
 		PitWater.clear()
-		return _end_with("Precondition: wrong-direction pose must be valid when charged")
+		return _end_with("Precondition: wrong-direction pose must be valid when fuelled")
 	# Moving in another direction (not to clear) is refused when empty, even from water.
 	state.rover_transforms[GUEST_ID] = start
-	state.rover_battery[GUEST_ID] = 0.0
+	state.rover_fuel[GUEST_ID] = 0.0
 	mine._poses.erase(GUEST_ID)
 	mine._reach.erase(GUEST_ID)
 	mine._on_driven("player_2", GUEST_ID, [wrong.x, 0.0, wrong.y, 0.0, 0.0, true], now + 500)
@@ -125,7 +125,7 @@ func test_an_empty_rover_in_pit_water_may_only_move_to_the_clear_spot() -> Strin
 	if Vector2(state.rover_transforms[GUEST_ID].origin.x, state.rover_transforms[GUEST_ID].origin.z) != clear:
 		PitWater.clear()
 		return _end_with("An empty rover in farm water must be allowed onto the clear spot")
-	# TUNNEL_ROVER at a valid zone-grid pose (charged control succeeds) is never exempted by farm water.
+	# TUNNEL_ROVER at a valid zone-grid pose (fuelled control succeeds) is never exempted by farm water.
 	var shared: String = state.TUNNEL_ROVER
 	state.rover_zone = state.TUNNELS_ZONE
 	state.rover_depth = 1
@@ -134,9 +134,9 @@ func test_an_empty_rover_in_pit_water_may_only_move_to_the_clear_spot() -> Strin
 	mine._on_driven("player_2", shared, [clear.x, 0.0, clear.y, 0.0, 0.0, true, state.rover_epoch], now + 1500)
 	if Vector2(state.rover_transforms[shared].origin.x, state.rover_transforms[shared].origin.z) != clear:
 		PitWater.clear()
-		return _end_with("Precondition: clear pose must be valid in the zone grid when charged")
+		return _end_with("Precondition: clear pose must be valid in the zone grid when fuelled")
 	state.rover_transforms[shared] = start
-	state.rover_battery[shared] = 0.0
+	state.rover_fuel[shared] = 0.0
 	mine._poses.erase(shared)
 	mine._reach.erase(shared)
 	mine._on_driven("player_2", shared, [clear.x, 0.0, clear.y, 0.0, 0.0, true, state.rover_epoch], now + 2000)

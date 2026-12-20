@@ -149,7 +149,7 @@ func _ready() -> void:
 	_gossamer_up = GameState.gossamer_link_up()
 	_update_phone_speed()
 	_rover.broadcast_state()
-	_rover.battery_refused.connect(_on_battery_refused)
+	_rover.fuel_refused.connect(_on_fuel_refused)
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
 	_hud.set_ore(GameState.crystal_ore)
@@ -410,13 +410,14 @@ func _exit_tree() -> void:
 		RenderingServer.frame_pre_draw.disconnect(_update_phone_speed)
 
 
-## Updates the phone's speed and battery rows (or clears them when the rover is away).
+## Updates the phone's speed, battery and fuel rows (or clears them when the rover is away).
 func _update_phone_speed() -> void:
 	if _rover.away_text() != "":
 		_hud.set_rover_away()
 	else:
 		_hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
+		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id))
 
 
 ## A plate and label over a crawlspace hatch; the interact key enters [PLACEHOLDER].
@@ -652,7 +653,7 @@ func _get_out_or_in() -> void:
 		_hud.push_log("ROVER: " + problem)
 
 
-func _on_battery_refused(reason: String) -> void:
+func _on_fuel_refused(reason: String) -> void:
 	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
 
 

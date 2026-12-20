@@ -444,7 +444,7 @@ func _flat_text() -> String:
 		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
-	if GameState.rover_is_away(rover_id) or not RoverBattery.is_empty(GameState.rover_charge(rover_id)):
+	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_litres(rover_id)):
 		return ""
 	return RoverController.FLAT_TEXT
 
@@ -745,8 +745,10 @@ func _process(delta: float) -> void:
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
 		_hud.set_battery_away()
+		_hud.set_fuel_away()
 	else:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
+		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id))
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	# Bram's number tags follow the device in use.

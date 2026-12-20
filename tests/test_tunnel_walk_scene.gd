@@ -192,7 +192,7 @@ func test_on_foot_e_and_dig_refuse_and_drive_keys_walk() -> String:
 
 func test_flat_rover_and_pad_lights_or_board() -> String:
 	await _open()
-	GameState.rover_battery[GameState.TUNNEL_ROVER] = 0.0
+	GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
 	var lights: bool = GameState.rover_lights
 	_pad_up()
 	if _out() or lights == GameState.rover_lights:

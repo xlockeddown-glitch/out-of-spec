@@ -98,6 +98,8 @@ signal rovers_changed
 signal routes_changed
 ## A rover's battery reading changed by a display step, or all were recharged (rover_battery).
 signal battery_changed
+## A tank changed display step, band or empty state.
+signal fuel_changed
 ## The job board or the accepted jobs changed (paid calibration jobs).
 signal jobs_changed
 ## The lab grew, a build started or finished, or an area changed.
@@ -671,6 +673,9 @@ var rover_routes: Dictionary = {}
 ## Rover id -> battery charge 0..1 (slice 219); a rover not in it is full. Host only
 ## changes it (drain_rover_battery), and the day rollover recharges it.
 var rover_battery: Dictionary = {}
+## Physical rover id -> litres. Only the host drains a tank. Missing means full.
+var rover_fuel: Dictionary = {}
+const FIELD_RESERVE_L: float = 10.0  # [PLACEHOLDER]
 const AUTOPILOT_FLARE_SPECIES: StringName = &"orbital_silk_spinner"
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
 ## only "lava_tubes", the tunnels, has a scene yet). It has an id in each place,
@@ -1239,7 +1244,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1394,13 +1399,14 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var route_problem: String = RoverAutopilot.routes_problem(data.get("rover_routes", {}))
 	if route_problem != "":
 		return route_problem
-	var battery: Variant = data.get("rover_battery", {})
-	if not battery is Dictionary or (battery as Dictionary).size() > MAX_KNOWN_GUESTS + 2:
-		return "'rover_battery' is not a short list of rovers."
-	for rid: Variant in battery:
-		var charge: Variant = battery[rid]
-		if not rid is String or rid == "" or (rid as String).length() > CoopSession.MAX_TEXT or not (charge is float or charge is int) or not is_finite(float(charge)):
-			return "'rover_battery' has a bad entry."
+	for field: String in ["rover_battery", "rover_fuel"]:
+		var levels: Variant = data.get(field, {})
+		if not levels is Dictionary or (levels as Dictionary).size() > MAX_KNOWN_GUESTS + 2:
+			return "'%s' is not a short list of rovers." % field
+		for rid: Variant in levels:
+			var level: Variant = levels[rid]
+			if not rid is String or rid == "" or (rid as String).length() > CoopSession.MAX_TEXT or not (level is float or level is int) or not is_finite(float(level)):
+				return "'%s' has a bad entry." % field
 	var seen_owners: Array[String] = []
 	for rid: Variant in owners:
 		var owner_id: Variant = owners[rid]
@@ -1966,6 +1972,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	rovers_changed.emit()
 	routes_changed.emit()
 	battery_changed.emit()
+	fuel_changed.emit()
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
@@ -2070,6 +2077,8 @@ func put_farm(data: Dictionary) -> void:
 	Structures.clamp_records(structures)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
+	for rid: Variant in rover_fuel:
+		rover_fuel[rid] = clampf(float(rover_fuel[rid]), 0.0, RoverFuel.TANK_L)
 	if not data.has("rover_owners"):
 		# An old save had one farm rover: it goes to the host, and guests get
 		# their own on their first join (Ryan, 2026-11-28).
@@ -3481,7 +3490,11 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 			player_id = "player_%d" % next_player_number
 			next_player_number += 1
 		if guest_ids.size() >= MAX_KNOWN_GUESTS:
-			_forget_a_guest(players)
+			# A loan still needs its owner slot and tank until the trip ends.
+			var keep: Array[String] = players.duplicate()
+			if rover_lent:
+				keep.append(owner_of_rover(lent_rover()))
+			_forget_a_guest(keep)
 		guest_ids[hashed] = player_id
 	_restore_trip_on_return(player_id)
 	if not player_skill_xp.has(player_id):
@@ -3575,11 +3588,21 @@ func _settle_orphaned_rover() -> void:
 	if _rover_owner_present(_orphaned_rover):
 		_orphaned_rover = ""  # its owner came back: it is theirs again
 		return
-	rover_owners.erase(_orphaned_rover)
-	rover_transforms.erase(_orphaned_rover)
-	rover_uplinks.erase(_orphaned_rover)
+	_drop_farm_rover(_orphaned_rover)
 	_orphaned_rover = ""
 	rovers_changed.emit()
+
+
+## Permanent removal only. A disconnected guest keeps their rover and its levels.
+func _drop_farm_rover(rid: String) -> void:
+	rover_owners.erase(rid)
+	rover_transforms.erase(rid)
+	rover_uplinks.erase(rid)
+	clear_rover_route(rid)
+	if rover_battery.erase(rid):
+		battery_changed.emit()
+	if rover_fuel.erase(rid):
+		fuel_changed.emit()
 
 
 ## Whether `rover_id`'s owner is the host or a guest the farm still knows.
@@ -3622,10 +3645,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 					if rover_lent and lent_rover() == rid:
 						_orphaned_rover = rid  # in a zone: it is dropped when the trip ends
 						continue
-					rover_owners.erase(rid)
-					rover_transforms.erase(rid)
-					rover_uplinks.erase(rid)
-					clear_rover_route(rid)
+					_drop_farm_rover(rid)
 			for entry: Variant in quest_state.values():
 				if entry is Dictionary and entry.get("players") is Array:
 					(entry["players"] as Array).erase(player_id)
@@ -7284,7 +7304,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
-	drain_rover_battery(rover_id, meters, player_id)
+	drain_rover_battery(rover_id, meters)
+	drain_rover_fuel(rover_id, meters, player_id)
 	if count_driving:
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
@@ -8470,6 +8491,9 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		zone_heat_trip = false  # a new trip from the hub
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_epoch += 1
+	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_litres(TUNNEL_ROVER) < FIELD_RESERVE_L:
+		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
+		fuel_changed.emit()
 	_in_transit.erase(player_id)
 	_set_place(player_id, zone_id, rover_depth)
 	if zone_id != "" and _player(player_id) != MANAGER_ID:
@@ -8982,11 +9006,10 @@ func rover_charge(rover_id: String) -> float:
 	return clampf(charge, 0.0, 1.0) if is_finite(charge) else 1.0
 
 
-## Battery capacity factor for `rover_id` (slice 256), using the same pack-owner rule as
+## Fuel range factor for `rover_id` (slice 256), using the same pack-owner rule as
 ## RoverController.loadout_owner(): a guest's own farm rover uses its owner's Power Unit;
 ## otherwise `player_id` if given, else the active driver, else the host's own.
-## Swapping drivers changes which pack's capacity applies to the same 0..1 charge fraction
-## (accepted; charge stays in 0..1).
+## Swapping drivers can change range without changing the litres in the tank.
 func rover_capacity(rover_id: String, player_id: String = "") -> float:
 	var who: String = ""
 	if rover_id != TUNNEL_ROVER and rover_id != ROVER and rover_owners.has(rover_id):
@@ -9042,24 +9065,68 @@ func storm_range_factor(day: int = -1) -> float:
 
 ## Host: `metres` driven take charge off `rover_id`. Tells everyone only when the
 ## reading the phone shows (a 0.1 V step) changes, so driving does not spam the net.
-func drain_rover_battery(rover_id: String, metres: float, player_id: String = "") -> void:
+func drain_rover_battery(rover_id: String, metres: float, _player_id: String = "") -> void:
 	if FarmCommands.guest or rover_id == "":
 		return
 	var before: float = rover_charge(rover_id)
-	var after: float = RoverBattery.drained(before, metres, rover_capacity(rover_id, player_id))
+	var after: float = RoverBattery.drained(before, metres)
 	if after == before:
 		return
 	rover_battery[rover_id] = after
 	var step_moved: bool = not is_equal_approx(RoverBattery.shown_voltage(before), RoverBattery.shown_voltage(after))
-	# A band change too, so every phone shows the same colour; and running empty, which
-	# stops a guest's rover.
+	# Colour and EMPTY can change without a voltage step.
 	if step_moved or RoverBattery.band(before) != RoverBattery.band(after) or RoverBattery.is_empty(after):
 		battery_changed.emit()
 
 
-## True when the rover in the zones (TUNNEL_ROVER, the field or lent one) has no charge.
+## The zone scene borrows the farm tank directly. The shared field tank stays parked.
+func _tank_id(rover_id: String) -> String:
+	return lent_rover() if rover_id == TUNNEL_ROVER and rover_lent else rover_id
+
+
+func rover_fuel_litres(rover_id: String) -> float:
+	var litres: float = float(rover_fuel.get(_tank_id(rover_id), RoverFuel.TANK_L))
+	return clampf(litres, 0.0, RoverFuel.TANK_L) if is_finite(litres) else RoverFuel.TANK_L
+
+
+## Gauge input for the phone, warnings and route planning.
+func rover_fuel_reading(rover_id: String) -> float:
+	return rover_fuel_litres(rover_id)
+
+
+func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "") -> void:
+	if FarmCommands.guest or rover_id == "":
+		return
+	var before: float = rover_fuel_litres(rover_id)
+	var after: float = RoverFuel.drained(before, metres, rover_capacity(rover_id, player_id))
+	if before == after:
+		return
+	var previous: float = rover_fuel_reading(rover_id)
+	var tank: String = _tank_id(rover_id)
+	# A valid imported save can already be at the limit with stale ids.
+	if not rover_fuel.has(tank) and rover_fuel.size() >= MAX_KNOWN_GUESTS + 2:
+		var known: Array[String] = farm_rover_ids()
+		for rid: String in rover_fuel.keys():
+			if rid != TUNNEL_ROVER and rid != ROVER and rid != lent_rover() and not rid in known:
+				rover_fuel.erase(rid)
+		if rover_fuel.size() >= MAX_KNOWN_GUESTS + 2:
+			return
+	rover_fuel[tank] = after
+	var reading: float = rover_fuel_reading(rover_id)
+	var band: int = RoverFuel.band(reading)
+	var changed: bool = band != RoverFuel.band(previous)
+	if changed:
+		if band == RoverFuel.WARN:
+			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
+		elif band == RoverFuel.FAIL:
+			post_phone("TRACTOR: Fuel critical. Less than a tenth of a tank left.")
+	if changed or RoverFuel.shown_litres(previous) != RoverFuel.shown_litres(reading) or RoverFuel.is_empty(after):
+		fuel_changed.emit()
+
+
+## A dry field or lent rover can be towed home.
 func _zone_rover_empty() -> bool:
-	return rover_zone != "" and RoverBattery.is_empty(rover_charge(TUNNEL_ROVER))
+	return rover_zone != "" and RoverFuel.is_empty(rover_fuel_litres(TUNNEL_ROVER))
 
 
 ## True when solar-flare interference holds farm autopilot routes.
@@ -9078,7 +9145,7 @@ func autopilot_flare_reason() -> String:
 ## True if `rover_id` has an active route and is not away or held by a flare.
 func is_autopilot_moving(rover_id: String) -> bool:
 	return rover_routes.has(rover_id) and not rover_is_away(rover_id) and not autopilot_holding() and CoopRovers.driver(rover_id) == "" \
-			and not RoverBattery.is_empty(rover_charge(rover_id))
+			and not RoverFuel.is_empty(rover_fuel_litres(rover_id))
 
 
 ## Host command: sets or clears an autopilot loop route for `rover_id`.
@@ -9106,6 +9173,24 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		clean_stops.append(stop as String)
 	if clean_stops.count(clean_stops[0]) == clean_stops.size():
 		return "Pick at least two different stops."
+	# Match step_toward's horizontal travel, including the approach and closing leg.
+	var here: Vector3 = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN)).origin
+	var metres: float = 0.0
+	for i: int in range(clean_stops.size() + 1):
+		var target: Vector3 = RoverAutopilot.stop_position(clean_stops[i % clean_stops.size()])
+		target.y = here.y
+		metres += here.distance_to(target)
+		here = target
+	var needed: float = RoverFuel.litres_for(metres, rover_capacity(rover_id))
+	var reading: float = rover_fuel_reading(rover_id)
+	if reading < needed:
+		var cost: String = RoverFuel.text(needed)
+		var gauge: String = RoverFuel.text(reading)
+		# Short loops can round both sides to the same tenth.
+		if cost == gauge:
+			cost = SP811.number(ceilf(needed * 100.0) / 100.0, 2) + " L"
+			gauge = SP811.number(floorf(reading * 100.0) / 100.0, 2) + " L"
+		return "Not enough fuel for one loop: it needs %s and the gauge reads %s." % [cost, gauge]
 	rover_routes[rover_id] = { "stops": clean_stops, "index": 0 }
 	routes_changed.emit()
 	return ""
@@ -9131,7 +9216,7 @@ func step_autopilot(delta_s: float) -> void:
 			clear_rover_route(rover_id)
 			continue
 		# An empty rover waits where it is and keeps its route.
-		if holding or RoverBattery.is_empty(rover_charge(rover_id)):
+		if holding or RoverFuel.is_empty(rover_fuel_litres(rover_id)):
 			continue
 		var route: Dictionary = rover_routes[rover_id]
 		var stops: Array = route["stops"]
@@ -9140,7 +9225,11 @@ func step_autopilot(delta_s: float) -> void:
 		var current: Transform3D = parked_rover_transform(rover_id, Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN))
 		var step_result: Dictionary = RoverAutopilot.step_toward(current, target_pos, delta_s)
 		park_rover(rover_id, step_result["transform"] as Transform3D)
-		drain_rover_battery(rover_id, current.origin.distance_to((step_result["transform"] as Transform3D).origin))
+		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
+		drain_rover_battery(rover_id, metres)
+		drain_rover_fuel(rover_id, metres)
+		if RoverFuel.is_empty(rover_fuel_litres(rover_id)):
+			post_phone("AUTOPILOT: Out of fuel. Waiting to resume the route.")
 		if step_result["arrived"]:
 			route["index"] = (idx + 1) % stops.size()
 			routes_changed.emit()  # once per leg, so a guest's Loom follows

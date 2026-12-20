@@ -1,5 +1,5 @@
 extends "res://tests/coop_net.gd"
-## Slice 231: field calibration (218) and the rover battery (219) between a host and a guest
+## Slice 231: field calibration (218) and rover battery and fuel between a host and a guest
 ## over a real connection on this machine. Both ends share this process, so each is polled with
 ## FarmCommands.guest saying what its own machine would say.
 
@@ -261,6 +261,8 @@ func test_a_guest_s_drained_battery_is_full_after_the_day_rollover() -> String:
 			return "The host's rollover left the pack at %s." % gs.rover_charge(rover)
 		if not _synced(func() -> bool: return copy.rover_charge(rover) == 1.0):
 			return "The guest's pack is still at %s after the rollover." % copy.rover_charge(rover)
+		if gs.rover_fuel_litres(rover) != 0.0 or copy.rover_fuel_litres(rover) != 0.0:
+			return "The overnight charge must leave the guest's tank empty on both ends."
 		if drained_heard != 1 or heard[0] != 2:
 			return "The guest's phone must hear the drain and the recharge once each, heard %d then %d." % [drained_heard, heard[0]]
 		return "")
@@ -290,13 +292,18 @@ func test_a_guest_s_driving_drains_the_battery_on_both_ends() -> String:
 		FarmCommands.guest = false
 		var arrived: bool = _both(func() -> bool: return mine.driver(rover) == gid)
 		var charge: float = gs.rover_charge(rover)
+		var litres: float = gs.rover_fuel_litres(rover)
 		var problem: String = ""
 		if not may or not arrived:
 			problem = "Setup: the host did not take the guest's drive."
-		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0 / gs.storm_range_factor()):
+		elif not is_equal_approx(charge, 1.0 - 10.0 / 5000.0):
 			problem = "The guest's 10 m must drain the host's pack, got %f." % charge
+		elif not is_equal_approx(litres, RoverFuel.TANK_L - 0.04 / gs.storm_range_factor()):
+			problem = "The guest's 10 m must drain fuel at the weather-adjusted rate."
 		elif not _synced(func() -> bool: return is_equal_approx(copy.rover_charge(rover), charge)):
 			problem = "The guest's pack is at %f, the host's at %f." % [copy.rover_charge(rover), charge]
+		elif not is_equal_approx(copy.rover_fuel_litres(rover), litres):
+			problem = "The guest must see the host's fuel after driving."
 		mine.free()
 		theirs.free()
 		return problem)
