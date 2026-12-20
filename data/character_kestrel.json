@@ -1,5 +1,5 @@
 {
-  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] All writing and tuning pending review.",
+  "_note": "Format: docs/design/character_format.md. Writing for slice 373: Bram by GPT, Dr. Lin by Claude, Kestrel by Grok, then one editor pass. The [PLACEHOLDER] tags come off when Ryan approves the lines.",
   "id": "kestrel",
   "name": "Kestrel",
   "role": "Orbital trader",
@@ -7,39 +7,60 @@
   "drift": 30,
   "moods": {
     "steady": {
-      "label": "Steady",
+      "label": "Listed",
       "icon": "=",
-      "reason": "[PLACEHOLDER] Business as usual.",
+      "reason": "[PLACEHOLDER] The case is open and the prices match the list.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] All enquiries subject to the usual terms."
+        "[PLACEHOLDER] Case open. Prices as listed. The sky can mind itself.",
+        "[PLACEHOLDER] Credits first. I will still be here when you have them.",
+        "[PLACEHOLDER] If you need a signature on it, try a different door.",
+        "[PLACEHOLDER] One case tonight. I pack when the sky goes quiet.",
+        "[PLACEHOLDER] The numbers are honest. The paperwork can find its own ride."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] There is room for an informal enquiry."
+        "[PLACEHOLDER] You again. I left the latch off.",
+        "[PLACEHOLDER] Friends get the short price list. Same prices. Fewer clauses.",
+        "[PLACEHOLDER] Stand in, out of the dust. The list will keep.",
+        "[PLACEHOLDER] Your name has its own line now. A short one. I like it."
       ]
     },
     "upbeat": {
-      "label": "Upbeat",
+      "label": "Easy",
       "icon": "+",
-      "reason": "[PLACEHOLDER] The figures look promising.",
+      "reason": "[PLACEHOLDER] Kestrel's figures came out clean, so she cut her prices a little.",
       "price_scale": 0.95,
       "lines": [
-        "[PLACEHOLDER] Today the terms are unusually legible."
+        "[PLACEHOLDER] Good stock tonight. The prices came down to meet it.",
+        "[PLACEHOLDER] Thin margin tonight. You can read the price without squinting.",
+        "[PLACEHOLDER] Ask me a price. Tonight the answer comes quickly.",
+        "[PLACEHOLDER] Dust is down and the case is full. A good night for the door.",
+        "[PLACEHOLDER] Every standard in the case is honest. Tonight they are cheap as well."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] The small print is looking rather friendly."
+        "[PLACEHOLDER] For you, the doubt comes off the price. The math is already done.",
+        "[PLACEHOLDER] Front of the case. A clean standard. No name on it. Your credits fit.",
+        "[PLACEHOLDER] Ask the awkward thing. Tonight it gets a straight figure.",
+        "[PLACEHOLDER] Stay a minute. Tonight I am in no hurry to pack."
       ]
     },
     "wary": {
       "label": "Wary",
       "icon": "-",
-      "reason": "[PLACEHOLDER] A minor discrepancy.",
+      "reason": "[PLACEHOLDER] A figure on Kestrel's list did not add up, so she raised her prices a little.",
       "price_scale": 1.05,
       "lines": [
-        "[PLACEHOLDER] Allow for considerable uncertainty in the quote."
+        "[PLACEHOLDER] Read the extra on the price. I put it there on purpose.",
+        "[PLACEHOLDER] Something on my list does not add up. Prices stay high until it does.",
+        "[PLACEHOLDER] I am open. I am not careless. Those are different lines.",
+        "[PLACEHOLDER] Round numbers can wait outside. I sell the exact ones.",
+        "[PLACEHOLDER] If a gauge says fine, I still want the second look."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] You may skip the preliminary formalities."
+        "[PLACEHOLDER] The price is sharp tonight. You are still on the fair side of it.",
+        "[PLACEHOLDER] Skip the preamble. I know your step.",
+        "[PLACEHOLDER] My figures are tight. The door is still open to you.",
+        "[PLACEHOLDER] I will point at the line I do not trust. That is the fair version."
       ]
     }
   },
@@ -48,13 +69,13 @@
       "mood": "wary",
       "chance": 15,
       "strength": 40,
-      "reason": "[PLACEHOLDER] A small discrepancy on the morning sheet."
+      "reason": "[PLACEHOLDER] One of Kestrel's morning prices did not match her list."
     },
     {
       "mood": "upbeat",
       "chance": 20,
       "strength": 40,
-      "reason": "[PLACEHOLDER] An unexpectedly tidy morning sheet."
+      "reason": "[PLACEHOLDER] Kestrel's morning figures came out clean."
     }
   ],
   "triggers": [
@@ -63,42 +84,42 @@
       "mood": "upbeat",
       "strength": 35,
       "friendship": 3,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] Kestrel made a sale and eased her next price."
     },
     {
       "on": "trade",
       "mood": "upbeat",
       "strength": 20,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] A trade went through clean, so Kestrel thinned her margin."
     },
     {
       "on": "flare",
       "mood": "upbeat",
       "strength": 30,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] A flare night. Kestrel has her case open at the dome door."
     },
     {
       "on": "storm",
       "mood": "wary",
       "strength": 25,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] Dust is on Kestrel's route, and she is pricing in the wait."
     },
     {
       "on": "talk",
       "mood": "upbeat",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Conversation acknowledged."
+      "reason": "[PLACEHOLDER] Someone stopped to talk, so Kestrel kept the case open a little longer."
     },
     {
       "on": "choice",
       "mood": "upbeat",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] A reasonable enquiry.",
+      "reason": "[PLACEHOLDER] Someone asked about Kestrel's night, and she stayed to answer.",
       "is": "ask_day"
     },
     {
@@ -106,7 +127,7 @@
       "mood": "upbeat",
       "strength": 25,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Kestrel got a lensberry and put it at the front of her case.",
       "is": "liked"
     },
     {
@@ -114,7 +135,7 @@
       "mood": "steady",
       "strength": 10,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Kestrel got a gift she had no price for. She took it calmly.",
       "is": "neutral"
     },
     {
@@ -122,7 +143,7 @@
       "mood": "wary",
       "strength": 25,
       "friendship": -3,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Kestrel got biscuit reed, and her prices went back up.",
       "is": "disliked"
     },
     {
@@ -131,7 +152,7 @@
       "mood": "wary",
       "strength": 25,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] Seasonal terms are due for review."
+      "reason": "[PLACEHOLDER] Summer glare is on the hatch glass, and Kestrel trusts her readings less."
     },
     {
       "on": "npc_mood",
@@ -140,26 +161,71 @@
       "mood": "wary",
       "strength": 20,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] Another discrepancy has been noted."
+      "reason": "[PLACEHOLDER] Word is Dr. Lin is frazzled, so Kestrel is going carefully too."
+    },
+    {
+      "on": "calibration",
+      "is": "good",
+      "mood": "upbeat",
+      "strength": 20,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A gauge came back good, so Kestrel trimmed her prices."
+    },
+    {
+      "on": "calibration",
+      "is": "poor",
+      "mood": "wary",
+      "strength": 25,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] A gauge came back poor, so Kestrel is looking harder at her own standards."
     }
   ],
   "choices": [
     {
       "id": "ask_day",
-      "text": "[PLACEHOLDER] How is your day?",
+      "text": "[PLACEHOLDER] How is the night?",
       "replies": {
-        "steady": "[PLACEHOLDER] Within permissible limits.",
-        "wary": "[PLACEHOLDER] Outside the preferred range.",
-        "upbeat": "[PLACEHOLDER] Better than the forecast."
+        "steady": "[PLACEHOLDER] Inside the lines I wrote this morning. That counts as a good night.",
+        "upbeat": "[PLACEHOLDER] Better than I priced it. I will say that much.",
+        "wary": "[PLACEHOLDER] Not quite right. The case is open anyway."
       },
       "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_bram",
+      "text": "[PLACEHOLDER] How is Bram?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Treads on, torque spec ignored. The rovers run. That is his whole filing system.",
+        "upbeat": "[PLACEHOLDER] Fuel cans, with the price written where you can read it. A price that stays still is a good thing to have.",
+        "wary": "[PLACEHOLDER] He strikes the panel. I want the reading he skipped. Different trades."
+      },
+      "moods": [
+        "steady",
+        "upbeat"
+      ],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_lin",
+      "text": "[PLACEHOLDER] How is Dr. Lin?",
+      "replies": {
+        "steady": "[PLACEHOLDER] She sells moss and buys at the bay. She does not come into the dome. I leave it there.",
+        "upbeat": "[PLACEHOLDER] Her moss is counted and her bay prices are posted. That is a tidy way to work.",
+        "wary": "[PLACEHOLDER] She keeps to the bay. I keep to the door. Tonight that split can stand."
+      },
+      "moods": [
+        "wary"
+      ],
       "min_friendship": 0
     },
     {
       "id": "ask_work",
       "text": "[PLACEHOLDER] How is business?",
       "replies": {
-        "steady": "[PLACEHOLDER] Subject to terms of unusual length."
+        "steady": "[PLACEHOLDER] One case, on flare nights, with no name on the goods. That is the whole trade.",
+        "upbeat": "[PLACEHOLDER] Better than listed. I am discounting the doubt. It will not become a habit.",
+        "wary": "[PLACEHOLDER] Open, with an extra on every price. Pay it, or come back when my figures behave."
       },
       "moods": [],
       "min_friendship": 0
@@ -173,25 +239,25 @@
       "biscuit_reed"
     ],
     "replies": {
-      "liked": "[PLACEHOLDER] Accepted with unusual enthusiasm.",
-      "neutral": "[PLACEHOLDER] Receipt acknowledged.",
-      "disliked": "[PLACEHOLDER] Accepted under protest."
+      "liked": "[PLACEHOLDER] A lensberry. Grown to a spec, by the look of it. This one I keep.",
+      "neutral": "[PLACEHOLDER] Received. Not my favorite, and not a complaint. It can sit in the case.",
+      "disliked": "[PLACEHOLDER] Biscuit reed. Not my trade. Next time, a lensberry."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] That gift was a pleasant surprise.",
-    "gift_disliked": "[PLACEHOLDER] The last gift is still under review.",
-    "quest_done": "[PLACEHOLDER] Your work passed inspection.",
-    "quest_declined": "[PLACEHOLDER] The offer was filed away.",
-    "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
+    "gift_liked": "[PLACEHOLDER] That lensberry is still the best line I wrote all week.",
+    "gift_disliked": "[PLACEHOLDER] My price on biscuit reed has not moved. It is still no.",
+    "quest_done": "[PLACEHOLDER] Your job closed. The number held. I noticed.",
+    "quest_declined": "[PLACEHOLDER] You left the offer where it was. I have not crossed it out.",
+    "quest_ignored": "[PLACEHOLDER] The offer sat until the line expired. I closed it as written."
   },
   "quests": [
     {
       "id": "kestrel_mood_request",
       "kind": "personal",
       "giver": "kestrel",
-      "title": "[PLACEHOLDER] A Small Request",
+      "title": "[PLACEHOLDER] An Unsigned Gauge",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -206,18 +272,161 @@
           "at_least": 2
         }
       },
-      "offer_line": "[PLACEHOLDER] One small item for the form.",
+      "offer_line": "[PLACEHOLDER] One gauge at the bench. I want the reading, and I want my name left off it.",
       "steps": [
         {
           "id": "request",
-          "text": "[PLACEHOLDER] Talk to a character.",
+          "text": "[PLACEHOLDER] Calibrate 1 gauge at the bench.",
           "check": "counter",
-          "counter": "talk_npc"
+          "counter": "calibrate_player",
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 25,
+        "lab_xp": 15,
+        "phone": "[PLACEHOLDER] Reading is in. It holds. My name is still off it."
+      }
+    },
+    {
+      "id": "kestrel_counted_walk",
+      "kind": "personal",
+      "giver": "kestrel",
+      "title": "[PLACEHOLDER] A Paid Walk",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "kestrel",
+          "in": [
+            "upbeat"
+          ]
+        },
+        "friendship": {
+          "npc": "kestrel",
+          "at_least": 4
+        }
+      },
+      "offer_line": "[PLACEHOLDER] Stretch your legs for me. Tonight I pay for plain work.",
+      "steps": [
+        {
+          "id": "walk",
+          "text": "[PLACEHOLDER] Walk 300 meters on foot.",
+          "check": "counter",
+          "counter": "walk_on_foot",
+          "at_least": 3
+        }
+      ],
+      "rewards": {
+        "credits": 15,
+        "phone": "[PLACEHOLDER] 300 meters, on foot. Paid in full. The case is still open."
+      }
+    },
+    {
+      "id": "kestrel_soil_row",
+      "kind": "personal",
+      "giver": "kestrel",
+      "title": "[PLACEHOLDER] One Traceable Row",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "kestrel",
+          "in": [
+            "upbeat"
+          ]
+        },
+        "friendship": {
+          "npc": "kestrel",
+          "at_least": 7
+        }
+      },
+      "offer_line": "[PLACEHOLDER] Run the soil probe against a traceable standard. I like seeing one honest row in a log.",
+      "steps": [
+        {
+          "id": "row",
+          "text": "[PLACEHOLDER] Log 1 traceable soil probe calibration.",
+          "check": "count",
+          "log": "cal_log",
+          "where": {
+            "instrument_id": "soil_probe",
+            "traceable": true
+          },
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 30,
+        "lab_xp": 20,
+        "phone": "[PLACEHOLDER] Soil probe row is traceable. I can stand next to a number like that."
+      }
+    },
+    {
+      "id": "kestrel_two_digs",
+      "kind": "personal",
+      "giver": "kestrel",
+      "title": "[PLACEHOLDER] Two Digs",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "kestrel",
+          "in": [
+            "wary"
+          ]
+        },
+        "friendship": {
+          "npc": "kestrel",
+          "at_least": 0
+        }
+      },
+      "offer_line": "[PLACEHOLDER] Dig twice for me. Simple work keeps my figures honest.",
+      "steps": [
+        {
+          "id": "dig",
+          "text": "[PLACEHOLDER] Dig 2 times.",
+          "check": "counter",
+          "counter": "dig",
+          "at_least": 2
         }
       ],
       "rewards": {
         "credits": 20,
-        "phone": "[PLACEHOLDER] Form complete."
+        "phone": "[PLACEHOLDER] Two digs, done. The night feels square again."
+      }
+    },
+    {
+      "id": "kestrel_clean_repair",
+      "kind": "personal",
+      "giver": "kestrel",
+      "title": "[PLACEHOLDER] A Clean Repair",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "kestrel",
+          "in": [
+            "wary"
+          ]
+        },
+        "friendship": {
+          "npc": "kestrel",
+          "at_least": 3
+        }
+      },
+      "offer_line": "[PLACEHOLDER] Fix one rover for me. A job that closes clean is good for the night.",
+      "steps": [
+        {
+          "id": "repair",
+          "text": "[PLACEHOLDER] Repair a rover once.",
+          "check": "counter",
+          "counter": "repair_rover",
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 25,
+        "phone": "[PLACEHOLDER] Rover repaired. Good. Thank you."
       }
     }
   ]
