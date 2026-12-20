@@ -369,14 +369,21 @@ func test_residue_sized_tank_conserves_fuel() -> String:
 			problem = "Fuel must be conserved at residue size, before=%f after=%f." % [before, after]
 	elif absf(gs.farm_fuel_tank - 0.03) > 0.0001:
 		problem = "A refused pump must leave the tank untouched, got %f." % gs.farm_fuel_tank
-	# A tank just above residue pumps out and keeps no phantom dust.
-	gs.farm_fuel_tank = 0.2
-	gs.rover_fuel[gs.ROVER] = 5.0
+	# A preset that leaves less than RESIDUE behind must keep that dust, not wipe it.
+	gs.get_sensor(gs.PUMP_METER_ID).error = 0.0
+	GameClock.elapsed_days = (15.0 - 6.0) / 24.0
+	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
+	var want_15: float = FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PRESET_L, temp_c, 0.0)
+	var dust: float = FarmFuel.RESIDUE * 0.5
+	gs.farm_fuel_tank = want_15 + dust
+	gs.rover_fuel[gs.ROVER] = 0.0
 	before = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
-	gs.pump_into_tractor(gs.ROVER, true, gs.HOST_PLAYER_ID)
+	var res2: Dictionary = gs.pump_into_tractor(gs.ROVER, false, gs.HOST_PLAYER_ID)
 	var after2: float = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
-	if problem == "" and absf(after2 - before) > 0.0001:
-		problem = "Fuel must be conserved for a small tank, before=%f after=%f." % [before, after2]
+	if problem == "" and not bool(res2.get("ok", false)):
+		problem = "The preset pump must succeed with a nearly empty tank: %s" % [res2]
+	elif problem == "" and (absf(after2 - before) > 1e-9 or absf(gs.farm_fuel_tank - dust) > 1e-9):
+		problem = "Dust below the residue must stay in the tank, tank=%.9f dust=%.9f before=%.9f after=%.9f." % [gs.farm_fuel_tank, dust, before, after2]
 	_restore(held, gs)
 	return problem
 
