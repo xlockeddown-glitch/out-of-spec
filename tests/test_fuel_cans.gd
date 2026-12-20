@@ -98,6 +98,44 @@ func test_commands_menus_and_the_fuel_row() -> String:
 	return ""
 
 
+func test_a_parked_rover_does_not_shop_for_an_absent_player() -> String:
+	var held: Dictionary = _hold()
+	FarmCommands.guest = false
+	var gs: GameStateScript = _state()
+	var who: String = gs.HOST_PLAYER_ID
+	var bay: Vector3 = _bay()
+	var far := Vector3(80.0, 0.0, 80.0)
+	var places: Dictionary = gs.player_places.duplicate(true)
+	var areas: Dictionary = CoopWalkers.in_area.duplicate(true)
+	CoopWalkers.in_area.clear()
+	CoopWalkers.out.erase(who)
+	gs.credits = 100
+	_park(gs, gs.ROVER, bay)
+	var problem: String = "" if gs.fuel_at_bram_bay(who) else "Aboard a rover in the bay should count as at the bay."
+	for place: String in [ZonePresence.DOME, "basalt_tunnels"]:
+		gs.player_places[who] = [place, 0]
+		if problem == "" and (gs.buy_fuel_can(who) == "" or gs.credits != 100 or _hand(gs, who) != 0.0):
+			problem = "A player in %s must not buy through a rover parked in the bay." % place
+	gs.player_places[who] = [ZonePresence.FARM, 0]
+	CoopWalkers.in_area[who] = {"area": "anywhere", "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
+	if problem == "" and gs.buy_fuel_can(who) == "":
+		problem = "A player in a walk area must not buy through a parked rover."
+	CoopWalkers.in_area.clear()
+	# A passenger is wherever the friend's rover is.
+	var other: String = gs.TUNNEL_ROVER
+	for rid: String in gs.rover_transforms:
+		if rid != gs.ROVER:
+			other = rid
+	_park(gs, other, far)
+	CoopWalkers.riding[who] = other
+	if problem == "" and gs.fuel_at_bram_bay(who):
+		problem = "A passenger far away must not buy through their own rover in the bay."
+	gs.player_places = places
+	CoopWalkers.in_area = areas
+	_restore(held, gs)
+	return problem
+
+
 func test_buy_on_foot_and_in_the_bay() -> String:
 	var held: Dictionary = _hold()
 	FarmCommands.guest = false

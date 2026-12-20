@@ -27,8 +27,6 @@ signal fill_rejected(reason: String)
 ## The local player's rover ran empty, or they tried to drive an empty one.
 signal fuel_refused(reason: String)
 
-const FLAT_TEXT: String = "TRACTOR: Out of fuel. Hop off and pour in a can. Bram sells them."
-
 
 ## Names the get-out and fuel-can keys. Screens show this when the tank is empty.
 static func flat_line() -> String:

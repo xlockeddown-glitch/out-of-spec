@@ -212,7 +212,7 @@ func test_flat_text_for_driver_passenger_and_on_foot() -> String:
 	farm.free()
 	if driver_text != RoverController.flat_line() or passenger_text != RoverController.flat_line():
 		return "Driver and passenger on a flat rover must see the out-of-fuel line."
-	return "" if foot_text == "" else "A player on foot must not see FLAT_TEXT, got '%s'." % foot_text
+	return "" if foot_text == "" else "A player on foot must not see the out-of-fuel line, got '%s'." % foot_text
 
 
 func test_driving_a_lent_rover_drains_tunnel_rover_and_triggers_zone_empty() -> String:

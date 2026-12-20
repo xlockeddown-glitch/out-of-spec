@@ -435,10 +435,6 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
-		&"buy_fuel_can":
-			return "On foot. Bram sells a fuel can for %d CR; walk to his bay with the tractor. %s" % [RoverFuel.CAN_PRICE_CR, need]
-		&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge":
-			return CoopWalkers.REFUSAL
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 

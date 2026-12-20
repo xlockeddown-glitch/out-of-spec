@@ -9352,16 +9352,18 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	return _flat_near(at, there, CoopWalkers.REACH_M)
 
 
-## On foot near Bram's bay, or aboard a rover parked in it.
+## On foot near Bram's bay, or aboard a rover parked in it. A parked rover does not
+## shop for a player who is in the dome, a zone or a walk area.
 func fuel_at_bram_bay(player_id: String) -> bool:
 	var walkers: Node = _walkers()
-	if walkers.is_in_zone(player_id):
+	if walkers.is_in_zone(player_id) or walkers.is_in_area(player_id) or place_of(player_id) != ZonePresence.FARM:
 		return false
 	var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
 	if walkers.is_out_on_farm(player_id):
 		var at: Variant = _walker_point(player_id)
 		return at != null and _flat_near(at, bay, RoverFuel.BAY_REACH_M)
-	var rid: String = rover_for(player_id)
+	# A passenger is where the rover they ride is, not where their own is parked.
+	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else rover_for(player_id)
 	if rid == "" or rover_is_away(rid):
 		return false
 	var parked: Variant = _rover_pose_now(rid)
