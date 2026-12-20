@@ -11,7 +11,7 @@ Rated by GPT-6.3 Astra from the before/after sheets in this folder (seed 357). A
 | Readability and humour | 5 / 6 / 6 | 7 | 7 | 7 |
 | **Total / 50** | **25 / 25 / 26** | **33** | **34** | **35** |
 
-"Before" was scored in each round (round 2 / round 3 / shipped).
+"Before" was scored in each round (round 2 / round 3 / shipped). The last score predates slice 364's deeper doorsteps; the sheets were retaken after them.
 
 - Best: the Badlands picnic, the Science Plaza telescopes, the works yard clutter.
 - Weak: plants that read as speckle from far out, similar plant islands at East Post, props repeated along the south road.
