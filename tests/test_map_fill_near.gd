@@ -3,6 +3,12 @@ extends RefCounted
 
 const SEEDS := [1, 357, 9001, 369]
 const FARM := "res://scenes/main_farm.tscn"
+## The spots that looked bare: scene, a point in the middle of the spot, and how far off it may sit.
+const SPOTS := [
+	["mailstop", Vector2(98, 28), 18.0], ["homestead", Vector2(98, 4), 18.0], ["relics", Vector2(98, 4), 18.0],
+	["potting", Vector2(38, 19), 7.0], ["apiary", Vector2(20, 45), 22.0], ["orchard", Vector2(20, 45), 22.0],
+	["market", Vector2(-14, 84), 24.0], ["fair", Vector2(-14, 84), 24.0], ["nursery", Vector2(-14, 84), 24.0],
+]
 
 var _roads: Array[Array] = []
 var _bounds: Array[Rect2] = []
@@ -213,7 +219,7 @@ func _check_seed(world_seed: int) -> String:
 						plazas[plaza.id] = true
 		if piece.patch:
 			patches += 1
-			if piece.radius >= 1.5:
+			if piece.radius >= 2.5:
 				large += 1
 		elif piece.place == &"" and (piece.scale < 0.8 or piece.scale > 2.3):
 			return "Filler scale outside 0.8 to 2.3"
@@ -221,7 +227,7 @@ func _check_seed(world_seed: int) -> String:
 		return "Expected cafes at three different plazas"
 	for cafe: Array in cafes.values():
 		var stools := cafe.count(&"cute_fill_cafe_stool")
-		if stools < 2 or stools > 3 or not cafe.has(&"cute_fill_parasol") or not cafe.has(&"cute_fill_flower_b"):
+		if stools < 2 or stools > 3 or not (cafe.has(&"cute_fill_parasol") or cafe.has(&"cute_fill_pot_tree")) or not cafe.has(&"cute_fill_flower_b"):
 			return "Incomplete cafe"
 	for count: int in counts.values():
 		if count < 3 or count > 10:
@@ -238,13 +244,86 @@ func _check_seed(world_seed: int) -> String:
 	if not issue.is_empty():
 		return "Seed %d: %s" % [world_seed, issue]
 	issue = _coverage(pieces, world_seed)
+	if issue.is_empty():
+		issue = _clumps(pieces)
+	if issue.is_empty():
+		issue = _spots(places)
 	if not issue.is_empty():
-		return issue
+		return "Seed %d: %s" % [world_seed, issue]
 	if places.size() < 28 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
 		return "Too few places or cafes on seed %d" % world_seed
-	if patches < 100 or large < 40 or patches - large < 10 or pieces.size() < 1800 or pieces.size() > 2600:
+	if patches < 90 or patches > 160 or large < 15 or pieces.size() < 700 or pieces.size() > 1200:
 		return "Wrong decoration density on seed %d" % world_seed
 	return "" if saved == GameState.farm_to_dict() else "Layout changed world state or RNG"
+
+
+## Plants grow in separate masses: each soil patch either runs into its own neighbours or
+## leaves clear ground before the next clump. No filler plant stands outside a patch.
+func _clumps(pieces: Array[Dictionary]) -> String:
+	var patches := pieces.filter(func(piece: Dictionary) -> bool: return piece.patch)
+	var clump: Array[int] = []
+	clump.resize(patches.size())
+	clump.fill(-1)
+	var count := 0
+	for i: int in patches.size():
+		if clump[i] >= 0:
+			continue
+		var reached := [i]
+		clump[i] = count
+		while not reached.is_empty():
+			var from: int = reached.pop_back()
+			for j: int in patches.size():
+				if clump[j] < 0 and patches[from].at.distance_to(patches[j].at) < patches[from].radius + patches[j].radius:
+					clump[j] = count
+					reached.append(j)
+		count += 1
+	print("Near clumps %d" % count)
+	if count < 30 or count > 75:
+		return "%d clumps is too few or too many" % count
+	for i: int in patches.size():
+		for j: int in i:
+			var gap: float = patches[i].at.distance_to(patches[j].at) - patches[i].radius - patches[j].radius
+			if clump[i] != clump[j] and gap < 3.4:
+				return "Clumps at %s and %s are only %.1f m apart" % [patches[i].at, patches[j].at, gap]
+	for piece: Dictionary in pieces:
+		if piece.patch or piece.place != &"":
+			continue
+		if not patches.any(func(patch: Dictionary) -> bool: return piece.at.distance_to(patch.at) + piece.radius <= patch.radius + 0.001):
+			return "Loose %s at %s" % [piece.kind, piece.at]
+	var parasols := 0
+	for piece: Dictionary in pieces:
+		if piece.kind == &"harvest_crate":
+			return "Orange crates are back"
+		if piece.kind == &"cute_fill_parasol":
+			parasols += 1
+	return "%d parasols" % parasols if parasols > 2 else ""
+
+
+func _spots(places: Dictionary) -> String:
+	for spot: Array in SPOTS:
+		var found := false
+		for place: StringName in places:
+			if String(place).get_slice("_", 0) == spot[0] and places[place].distance_to(spot[1]) <= spot[2]:
+				found = true
+		if not found:
+			return "No %s near %s" % [spot[0], spot[1]]
+	return ""
+
+
+## A model wider than its footprint would reach over a path or into its neighbour.
+func test_models_fit_their_footprint() -> String:
+	for key: StringName in MapFillNear.SIZE:
+		var kind := key if key in MapFillNear.LIBRARY else StringName("cute_fill_" + String(key))
+		var mesh := MapFillNear._model((load(MapFillNear.model_path(kind)) as PackedScene).instantiate())
+		# The lean allowance is for slopes, so leave it out here.
+		var radius: float = MapFillNear._piece(key, Vector2.ZERO, 0, 1).radius - (0.4 if key in MapFillNear.TALL else 0.0)
+		var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var reach := 0.0
+		for vertex: Vector3 in vertices:
+			reach = maxf(reach, Vector2(vertex.x, vertex.z).length())
+		if vertices.is_empty() or reach > radius + 0.005:
+			return "%s reaches %.3f m, past its %.3f m footprint" % [key, reach, radius]
+	return ""
 
 
 func test_models_exist() -> String:

@@ -2,7 +2,7 @@ class_name MapFillNear
 extends Node3D
 ## Cosmetic surface vignettes. All distances and offsets are in metres in the XZ plane.
 ## Salts 3690–3691 choose site offset and turn, 3693–3699 choose cluster centres,
-## 3700–3712 choose plants, scales, turns, shoulders and open ground. No gameplay random stream.
+## 3700–3717 choose plants, scales, turns, lobes and open ground. No gameplay random stream.
 
 # [PLACEHOLDER] Maximum rise per metre under a prop, and spacing between sites.
 const MAX_SLOPE := 0.25
@@ -12,7 +12,8 @@ const CHUNK_M := 64.0
 const CHUNK_ORIGIN := Vector2(-80, -80)
 const SMALL_KINDS := [&"cute_fill_grass_a", &"cute_fill_grass_b", &"cute_fill_fern",
 	&"cute_fill_flower_a", &"cute_fill_flower_b", &"cute_fill_succulent",
-	&"cute_fill_pebbles_a", &"cute_fill_pebbles_b"]
+	&"cute_fill_pebbles_a", &"cute_fill_pebbles_b", &"cute_fill_bush_a", &"cute_fill_bush_b",
+	&"cute_fill_tall_grass", &"cute_fill_flower_mound", &"cute_fill_ground_cover"]
 const SITE_GAP := 10.0
 const REPEAT_GAP := 22.0
 const ROOT := "res://assets/voxels_cute/"
@@ -32,42 +33,70 @@ const SIZE := {
 	&"flower_b": Vector2(0.4, 0.4), &"succulent": Vector2(0.4, 0.4),
 	&"pebbles_a": Vector2(0.7, 0.55), &"pebbles_b": Vector2(0.5, 0.4),
 	&"fern": Vector2(0.7, 0.7), &"boulder_a": Vector2(25, 20),
-	&"boulder_b": Vector2(20, 25), &"harvest_crate": Vector2(10, 8),
+	&"boulder_b": Vector2(20, 25),
 	&"field_survey_tripod": Vector2(7, 7), &"mesa_scrub_bush": Vector2(10, 10),
 	&"shipping_pallet": Vector2(14, 12), &"plateau_poppy": Vector2(8, 8),
+	&"shelter": Vector2(2.8, 1.6), &"parcel_cart": Vector2(1.5, 0.9),
+	&"hoop_ruin": Vector2(3, 2.1), &"old_dish": Vector2(1.8, 1.6),
+	&"old_tank": Vector2(2.2, 1.3), &"flower_cart": Vector2(2, 1.3),
+	&"bunting": Vector2(3.2, 0.4), &"basket": Vector2(0.8, 0.7),
+	&"pot_tree": Vector2(1.3, 1.3), &"sapling": Vector2(1, 1),
+	&"beehive": Vector2(0.8, 0.8), &"seedling_rack": Vector2(1.8, 0.8),
+	&"bush_a": Vector2(1.5, 1.3), &"bush_b": Vector2(1.3, 1.1),
+	&"tall_grass": Vector2(0.95, 0.95), &"flower_mound": Vector2(1.1, 1),
+	&"ground_cover": Vector2(1.8, 1.5),
 }
-## [PLACEHOLDER] Metres between the centres of separate beds, and of beds in one drift.
-const BED_GAP := 4.25
-const JOINED_GAP := 2.5
-const LIBRARY := [&"boulder_a", &"boulder_b", &"harvest_crate", &"field_survey_tripod",
+## [PLACEHOLDER] Metres of clear ground between the rims of separate clumps.
+const CLEAR_GAP := 3.5
+const LIBRARY := [&"boulder_a", &"boulder_b", &"field_survey_tripod",
 	&"mesa_scrub_bush", &"shipping_pallet", &"plateau_poppy"]
-# [PLACEHOLDER] Anchor, composition. Entries in each recipe are model, x, z, yaw, scale.
+## Nearly circular models, which never reach the corners of their square.
+const ROUND := [&"pot_tree", &"sapling", &"beehive", &"bush_a", &"bush_b", &"tall_grass", &"flower_mound"]
+## Props tall enough to lean past their own base on a slope.
+const TALL := [&"wind_spinner", &"parasol", &"field_survey_tripod", &"shelter", &"flower_cart",
+	&"bunting", &"pot_tree", &"sapling"]
+# [PLACEHOLDER] Anchor, composition, and how far the search may wander (23 m if left out).
+# The quiet spots come first, so nothing else takes their ground.
 const SITES := [
-	[Vector2(6, 32), "cafe"], [Vector2(90, 28), "cafe"],
-	[Vector2(-14, 88), "cafe"], [Vector2(-40, -60), "lab"], [Vector2(6, -43), "workshop"],
+	[Vector2(6, 32), "cafe"], [Vector2(90, 28), "cafe"], [Vector2(-14, 88), "cafe"],
+	# East Post: somewhere to wait for the mail.
+	[Vector2(101, 24), "mailstop", 8], [Vector2(96, 41), "mailstop", 9],
+	# Old Colony Hab: what its first settlers left outside.
+	[Vector2(107, 8), "homestead", 9], [Vector2(88, -2), "homestead", 9],
+	[Vector2(88, -1), "relics", 9], [Vector2(104, 18), "relics", 9],
+	# The one gap between the dome and the east road that is off every keep-clear area.
+	[Vector2(35, 17), "potting", 2], [Vector2(41, 17), "potting", 2], [Vector2(41, 23), "potting", 2],
+	# Between the south forks: hives beside a young orchard.
+	[Vector2(32, 33), "apiary", 5], [Vector2(0, 50), "orchard", 10], [Vector2(34, 55), "orchard", 8],
+	# Market Square: a flower cart and a decorated table.
+	[Vector2(-25, 80), "market", 9], [Vector2(-25, 94), "fair", 9], [Vector2(0, 76), "nursery", 8],
+	[Vector2(-40, -60), "lab"], [Vector2(6, -43), "workshop"],
 	[Vector2(-21, -5), "garden"], [Vector2(-22, 9), "bath"],
-	[Vector2(-9, 23), "picnic"], [Vector2(6, 43), "spinner"],
-	[Vector2(-16, -22), "stars"], [Vector2(0, -21), "pipe"],
+	[Vector2(-9, 23), "picnic"], [Vector2(-16, -22), "stars"], [Vector2(0, -21), "pipe"],
 	[Vector2(-10, 36), "garden"], [Vector2(-36, 10), "survey"],
 	[Vector2(-6, -43), "drop"], [Vector2(-48, -56), "bath"],
-	[Vector2(-33, -68), "survey"], [Vector2(-46, -21), "rocks"],
-	[Vector2(86, -4), "wreck"], [Vector2(74, 4), "survey"],
-	[Vector2(71, 35), "pipe"], [Vector2(97, 22), "drop"],
-	[Vector2(96, 36), "stars"], [Vector2(80, 54), "rocks"],
+	[Vector2(-46, -21), "rocks"], [Vector2(74, 4), "survey"],
+	[Vector2(71, 35), "pipe"], [Vector2(80, 54), "rocks"],
 	[Vector2(68, 55), "picnic"], [Vector2(-57, -36), "drop"],
-	[Vector2(-31, 68), "wreck"], [Vector2(-23, 89), "spinner"],
-	[Vector2(-9, 80), "stall"], [Vector2(-57, 20), "pipe"],
-	[Vector2(-34, 36), "spinner"], [Vector2(-53, 39), "garden"],
-	[Vector2(-56, -6), "wreck"], [Vector2(32, 39), "bath"],
-	[Vector2(19, 30), "rocks"], [Vector2(-28, 22), "stars"],
-	[Vector2(48, 53), "trail"], [Vector2(-42, 23), "trail"],
-	[Vector2(85, 42), "trail"], [Vector2(-4, 52), "stall"],
-	[Vector2(-44, -6), "stall"], [Vector2(55, 24), "stall"],
+	[Vector2(-31, 68), "wreck"], [Vector2(-57, 20), "pipe"],
+	[Vector2(-34, 36), "spinner"], [Vector2(-53, 39), "nursery"],
+	[Vector2(-56, -6), "wreck"], [Vector2(-28, 22), "apiary"],
+	[Vector2(48, 53), "trail"], [Vector2(85, 42), "trail"], [Vector2(55, 24), "orchard"],
 ]
+## Scenes with their own reason to be where they are. Later anchors are fallbacks.
+const ONCE := ["mailstop", "homestead", "relics", "potting", "market", "fair"]
 const RECIPES := {
 	"cafe": [["cafe_table", 0, 0], ["cafe_stool", 0.87, 0], ["cafe_stool", -0.87, 0], ["cafe_stool", 0, 0.87], ["parasol", 0.35, -1.24], ["flower_b", -0.85, -0.83]],
 	"trail": [["wind_spinner", 0, 0], ["boulder_b", -1.1, 0.3, 0.3, 0.05], ["fern", 0.65, 0.44], ["pebbles_b", 0.4, -0.6]],
-	"stall": [["harvest_crate", 0, 0, 0, 0.11], ["harvest_crate", -1.3, -0.25, 0.35, 0.09], ["planter", 1.6, 0.1, 1.4], ["watering_can", -0.5, 1.0], ["flower_a", -1.35, 0.75]],
+	"mailstop": [["shelter", 0, 0], ["parcel_cart", 2.35, 0.7, -0.35], ["basket", -0.95, 1.4, 0.3], ["flower_mound", -2.1, 0.15]],
+	"homestead": [["hoop_ruin", 0, 0], ["planter", 2.45, 0.6, 1.4], ["low_fence", 0.1, -1.5, 0.08], ["watering_can", 0.95, 1.4, -0.5], ["sapling", -2.2, 0.5]],
+	"relics": [["old_dish", 0, 0], ["old_tank", 2.25, 0.35, 0.2], ["toolbox", 0.75, 1.4, -0.4], ["bush_b", -1.65, 0.7]],
+	"potting": [["seedling_rack", 0, 0, 1.57, 0.9], ["watering_can", 0.1, 1.3, 0.4], ["flower_mound", -0.05, -1.45, 0, 0.8]],
+	"nursery": [["seedling_rack", 0, 0], ["pot_tree", -1.75, 0.1], ["sapling", 1.6, -0.3], ["basket", 0.45, 1.05, -0.3]],
+	"apiary": [["beehive", 0, 0], ["beehive", 1.2, 0.4, -0.3], ["beehive", -1.15, 0.45, 0.3], ["sapling", -0.2, -1.25], ["flower_mound", 0.15, 1.5]],
+	"orchard": [["sapling", 0, 0], ["sapling", 1.9, 0.5, 2], ["sapling", 0.8, -1.65, 4], ["basket", 0.85, 1.2, 0.3], ["tall_grass", -1.05, -0.95]],
+	"market": [["flower_cart", 0, 0], ["basket", 1.55, 0.5, 0.2], ["basket", -0.85, 1.15, -0.3, 0.85], ["planter", -1.95, -0.1, 1.4], ["flower_mound", 1.6, -0.7]],
+	"fair": [["bunting", 0, -1.3], ["picnic_table", 0, 0.65], ["pot_tree", -2.1, 0.2], ["basket", 1.6, 0.9, 0.3]],
 	"lab": [["field_survey_tripod", 0, 0, 0, 0.13], ["bench_telescope", -2.1, 0.2, 0.3], ["toolbox", 1.2, 0.5, -0.4], ["camp_stool", 0.35, -1.35, 2.2], ["flower_b", -0.9, 1.15]],
 	"workshop": [["pipe_straight", 0, 0], ["pipe_elbow", 0.2, 1.0, 0.5], ["rover_wheel", -1.75, 0.35, 0.3], ["toolbox", 1.55, 0.45, -0.5], ["shipping_pallet", 1.0, -1.35, 0.2, 0.1]],
 	"garden": [["planter", 0, 0], ["low_fence", -0.3, -1.1], ["watering_can", 1.3, 0.55, -0.5], ["flower_a", -1, 0.85]],
@@ -76,13 +105,19 @@ const RECIPES := {
 	"spinner": [["wind_spinner", 0, 0], ["low_fence", 1, -0.83, 0.24], ["planter", -1.28, 0.35, -1.2], ["flower_b", 0.64, 0.55]],
 	"stars": [["bench_telescope", 0, 0], ["camp_stool", 1.55, 0.48, -0.55], ["plateau_poppy", -1.35, -0.5, 0, 0.08], ["grass_b", -1.23, 0.53]],
 	"pipe": [["pipe_valve", 0, 0], ["pipe_straight", -1.6, 0], ["pipe_elbow", 1.05, 0], ["fern", 1.08, 0.86], ["grass_a", 0.38, 0.63]],
-	"survey": [["field_survey_tripod", 0, 0, 0, 0.13], ["camp_stool", -1.25, 0.4, 0.6], ["harvest_crate", 1.08, -0.7, -0.25, 0.1], ["succulent", 0.7, 0.72]],
+	"survey": [["field_survey_tripod", 0, 0, 0, 0.13], ["camp_stool", -1.25, 0.4, 0.6], ["basket", 1.08, -0.7, -0.25], ["succulent", 0.7, 0.72]],
 	"drop": [["supply_drop", 0, 0], ["shipping_pallet", -2, 0.22, -0.28, 0.1], ["toolbox", 1.55, 0.88, 0.42], ["grass_a", 1.42, -0.9]],
 	"rocks": [["boulder_a", 0, 0, 0, 0.097], ["boulder_b", 1.63, 0.83, 1.4, 0.05], ["mesa_scrub_bush", -1.42, 0.87, 0, 0.09], ["flower_b", -0.56, 1.37]],
 	"wreck": [["rover_wreck", 0, 0], ["rover_wheel", 1.94, 0.54, 0.3], ["toolbox", -1.38, 1.24, -0.6], ["succulent", 0.75, -1.22]],
 }
-const GREEN := ["grass_a", "grass_b", "grass_a", "flower_a", "flower_b", "succulent"]
-const DRY := ["succulent", "grass_b", "flower_b", "grass_a", "succulent"]
+# [PLACEHOLDER] What one clump is made of: large plants (model, number in a large clump,
+# number in a small one), then the little ones gathered along one side of it.
+const CLUMPS := {
+	"bush": [[["bush_a", 3, 1], ["bush_b", 1, 0], ["tall_grass", 1, 1]], ["fern", "flower_b"]],
+	"meadow": [[["flower_mound", 4, 2], ["bush_b", 1, 0], ["tall_grass", 1, 1]], ["flower_b", "flower_a"]],
+	"straw": [[["tall_grass", 5, 2], ["bush_b", 1, 1]], ["grass_b", "pebbles_a"]],
+	"dry": [[["bush_b", 2, 1], ["tall_grass", 2, 1], ["flower_mound", 1, 0]], ["succulent", "pebbles_b"]],
+}
 
 static var _site_slopes: Dictionary[Vector2i, bool] = {}
 static var _slopes: Dictionary[Vector2i, bool] = {}
@@ -93,7 +128,7 @@ static var _blocked: Dictionary[Vector2i, bool] = {}
 static var _heroes: Dictionary[Vector2i, bool] = {}
 static var _plazas: Array[Vector3] = []
 static var _occupied: Dictionary[Vector2i, Array] = {}
-static var _beds: Array[Vector2] = []
+static var _beds: Array[Vector3] = []
 static var _centres: Array[Vector2] = []
 static var _themes: Array[String] = []
 
@@ -256,11 +291,13 @@ static func _roll(i: int, j: int, salt: int) -> float:
 static func _piece(key: StringName, at: Vector2, turn: float, size: float, place: StringName = &"") -> Dictionary:
 	var patch := key == &"patch"
 	var radius := size if patch else (SIZE[key] as Vector2).length() * 0.5 * size
+	if key in ROUND:
+		radius = maxf(SIZE[key].x, SIZE[key].y) * 0.565 * size
 	# The rounded fence post caps reach 1.6 mm past the nominal diagonal.
 	if key == &"low_fence":
 		radius += 0.002 * size
 	# Allow room for tall props leaning downhill.
-	if key in [&"wind_spinner", &"parasol", &"field_survey_tripod"]:
+	if key in TALL:
 		radius += 0.4 * minf(1.0, size * 8.0)
 	var kind := key if patch or key in LIBRARY else StringName("cute_fill_" + String(key))
 	return {"at": at, "radius": radius, "scale": size, "turn": turn, "kind": kind, "place": place, "patch": patch}
@@ -295,7 +332,9 @@ static func _site(i: int) -> void:
 	# Change supporting plants and tools between visits to the same theme.
 	if key in _themes:
 		match key:
-			"picnic": recipe[3][0] = "fern"
+			"picnic":
+				recipe[1] = ["pot_tree", -1.85, -0.5]
+				recipe[3][0] = "fern"
 			"garden": recipe[3][0] = "flower_b"
 			"bath": recipe[3][0] = "flower_a"
 			"pipe": recipe[4][0] = "succulent"
@@ -305,10 +344,16 @@ static func _site(i: int) -> void:
 			"stars": recipe[3][0] = "pebbles_a"
 			"rocks": recipe[3][0] = "grass_a"
 			"survey": recipe[3][0] = "grass_b" if _themes.count(key) == 1 else "flower_b"
-	if _themes.count(key) >= 3:
+			# One parasol each for the cafes and the picnics. Trees shade the rest.
+			"cafe": recipe[4] = ["pot_tree", 0.2, -1.4]
+	if _themes.count(key) >= (1 if key in ONCE else 3):
 		return
-	for j: int in 300:
-		var distance := 9.5 + j * 0.024 if key in ["cafe", "lab", "workshop"] else j * 0.078
+	var tries := 1200 if SITES[i].size() > 2 else 300
+	var reach: float = SITES[i][2] if SITES[i].size() > 2 else 23.4
+	for j: int in tries:
+		var distance := reach * j / tries
+		if key in ["cafe", "lab", "workshop"]:
+			distance = 9.5 + j * 0.024
 		var offset := Vector2.from_angle(TAU * _roll(i, j, 3690)) * distance
 		var at: Vector2 = SITES[i][0] + offset.snapped(Vector2.ONE / 16)
 		var turn := TAU * floorf(_roll(i, j, 3691) * 32) / 32
@@ -317,7 +362,7 @@ static func _site(i: int) -> void:
 			var pos := Vector2(part[1], part[2]).rotated(-turn)
 			var yaw: float = turn + (part[3] if part.size() > 3 else 0.0)
 			var size: float = part[4] if part.size() > 4 else 1.0
-			var shrink := 1.0 if j < 65 else 0.84
+			var shrink := 1.0 if j < 65 or tries > 300 else 0.84
 			var piece := _piece(part[0], at + (pos * shrink).snapped(Vector2.ONE / 1024), yaw, size * shrink, place)
 			if not _fits(piece) or not _seats_well(piece):
 				break
@@ -360,86 +405,111 @@ static func _seats_well(piece: Dictionary) -> bool:
 	return true
 
 
-## Irregular rings leave the tallest foliage in the heart and stones on the rim.
-## A patch reserves the whole disk, so only overhanging leaves need a second
-## terrain check. Reject sparse beds rather than painting empty ground.
-## `gap` is the least distance to the next bed; a joined drift passes a short one.
-static func _bed(at: Vector2, i: int, large: bool, gap: float = BED_GAP) -> bool:
-	var radius := 1.96 if large else 1.05 + _roll(i, 0, 3697) * 0.45
+## Plant one clump: a few large plants packed against each other in the middle, a moss
+## mat or two under them, and small plants along one side. A patch of soil holds it all.
+## `chain` holds the earlier lobes of the same clump: this one runs into the last of them
+## and may brush the rest. Every other clump stays CLEAR_GAP away.
+static func _bed(at: Vector2, i: int, large: bool, chain: Array[Vector3] = []) -> bool:
+	var joined := not chain.is_empty()
+	var radius := (2.5 if large else 1.55) + _roll(i, 0, 3697) * (0.8 if large else 0.35)
 	at = at.snapped(Vector2.ONE / 64)
 	if _blocked.has(Terrain.cell_at(at)):
 		return false
+	for other: Vector3 in _beds:
+		var gap := at.distance_to(Vector2(other.x, other.y)) - radius - other.z
+		var wanted_gap := CLEAR_GAP
+		if joined and other in chain:
+			wanted_gap = -1.2 if other == chain[-1] else 0.0
+		if gap < wanted_gap:
+			return false
 	var turn := TAU * _roll(i, 0, 3696)
 	var patch := _piece(&"patch", at, turn, radius)
-	# A joined bed may share its neighbour's rim: its own plants are checked below.
-	var joined := gap < BED_GAP
 	if not _fits(patch, joined):
 		return false
-	for other: Vector2 in _beds:
-		if at.distance_to(other) < gap:
-			return false
-	var palette: Array = GREEN if at.length() < 44 else DRY
+	var styles: Array = ["bush", "meadow", "bush", "straw"] if at.length() < 48 else ["dry", "straw", "meadow", "dry"]
+	var style: Array = CLUMPS[styles[int(_roll(i, 0, 3702) * styles.size())]]
 	var plants: Array[Dictionary] = []
-	var target := (14 if large else 6) + int(_roll(i, 0, 3698) * (7 if large else 5))
-	# A loose oval clump: a golden-angle spiral, crowded and tall in the middle,
-	# thinning to small plants and pebbles at the edge.
-	var squash := 0.6 + 0.3 * _roll(i, 1, 3700)
-	var slots := target * 2
-	for j: int in slots:
-		var t := sqrt((j + 0.35 * _roll(i, j, 3701)) / float(slots))
-		var angle := j * 2.39996 + 0.9 * (_roll(i, j, 3700) - 0.5)
-		var pos := (Vector2.from_angle(angle) * t * (radius - 0.3) * Vector2(1, squash)).rotated(turn)
-		# Runs of the same plant read as drifts; a new kind starts every few slots.
-		var key: StringName = palette[int(_roll(i, j / 3, 3702) * palette.size())]
-		var size := lerpf(1.95, 0.95, t) * (0.85 + 0.3 * _roll(i, j, 3704))
-		if j == 0:
-			key = &"fern" if i % 3 == 0 else &"grass_b"
-		elif t > 0.6 and _roll(i, j, 3706) < 0.24:
-			key = &"pebbles_b" if i % 2 else &"pebbles_a"
-			size = minf(size, 1.2)
-		var piece := _piece(key, at + pos.snapped(Vector2.ONE / 64), TAU * _roll(i, j, 3703), size)
-		var clear := true
-		for neighbour: Dictionary in plants:
-			# Leaves may mingle; stems stay apart.
-			if piece.at.distance_to(neighbour.at) < (piece.radius + neighbour.radius) * 0.62:
-				clear = false
+	var low: Array[Dictionary] = []
+	var squash := 0.68 + 0.25 * _roll(i, 1, 3700)
+	for j: int in (2 if large else 1):
+		var out := Vector2.from_angle(turn + PI * j + 0.6) * radius * 0.4
+		var mat := _piece(&"ground_cover", at + out.snapped(Vector2.ONE / 64), TAU * _roll(i, j, 3698), 1.0 + 0.2 * _roll(i, j, 3699))
+		if at.distance_to(mat.at) + mat.radius <= radius and (not joined or _fits(mat)):
+			low.append(mat)
+	var wanted: Array[StringName] = []
+	for part: Array in style[0]:
+		for j: int in (part[1] if large else part[2]):
+			wanted.append(part[0])
+	# Largest first along a golden spiral, so the mass grows outward from one heart.
+	for k: int in wanted.size():
+		var size := (1.2 if k == 0 else 1.0) + 0.22 * _roll(i, k, 3704)
+		for j: int in 40:
+			var out := Vector2.from_angle(j * 2.39996 + turn) * sqrt(j / 40.0) * radius
+			var pos := (out * Vector2(1, squash)).rotated(turn)
+			if _plant(plants, _piece(wanted[k], at + pos.snapped(Vector2.ONE / 64), TAU * _roll(i, k, 3703), size), at, radius, joined, 0.62):
 				break
-		if clear and ((not joined and at.distance_to(piece.at) + piece.radius <= radius) or _fits(piece)):
-			plants.append(piece)
-			if plants.size() == target:
-				break
-	if plants.size() < (9 if large else 5):
+	if plants.size() < (4 if large else 2):
 		return false
-	_beds.append(at)
+	var little: Array = style[1]
+	var accents := (6 if large else 3) + int(3 * _roll(i, 2, 3698))
+	for k: int in accents:
+		var key: StringName = little[0] if k % 4 < 3 else little[1]
+		for j: int in 10:
+			var angle := turn + 2.2 * (_roll(i, k * 10 + j, 3700) - 0.5)
+			var out := Vector2.from_angle(angle) * radius * lerpf(0.35, 0.92, _roll(i, k * 10 + j, 3701))
+			if _plant(plants, _piece(key, at + out.snapped(Vector2.ONE / 64), TAU * _roll(i, k, 3712), 1.2 + 0.5 * _roll(i, k, 3706)), at, radius, joined, 0.75):
+				break
+	_beds.append(Vector3(at.x, at.y, radius))
 	_add(patch)
-	for plant: Dictionary in plants:
-		_add(plant)
+	for piece: Dictionary in low + plants:
+		_add(piece)
 	return true
 
 
-## Grow a finished bed into one long, uneven drift with two to four smaller beds
-## down a wandering line.
-static func _spread(i: int) -> void:
-	var at: Vector2 = _beds[-1]
+## Leaves may mingle up to `close` of the combined radii. The soil patch already reserves
+## the ground inside its rim, except where a joined lobe shares it with a neighbour.
+static func _plant(plants: Array[Dictionary], piece: Dictionary, at: Vector2, radius: float, joined: bool, close: float) -> bool:
+	if at.distance_to(piece.at) + piece.radius > radius or (joined and not _fits(piece)):
+		return false
+	for other: Dictionary in plants:
+		if piece.at.distance_to(other.at) < (piece.radius + other.radius) * close:
+			return false
+	plants.append(piece)
+	return true
+
+
+## Grow the clump just planted by a few smaller lobes down a wandering line, so the
+## biggest ones are long and uneven and still find their way between rocks.
+static func _spread(i: int, lobes: int) -> void:
 	var heading := TAU * _roll(i, 0, 3713)
-	for j: int in 2 + int(_roll(i, 1, 3713) * 3):
-		# Bend further each time the way ahead is taken.
-		for k: int in 8:
-			var bend := heading + (_roll(i, j * 8 + k, 3714) - 0.5) * (1.5 + k * 0.6)
-			var next := at + Vector2.from_angle(bend) * (JOINED_GAP + 0.1 + 0.4 * _roll(i, j * 8 + k, 3715))
-			if _bed(next, i * 100 + 20 + j * 8 + k, j == 0, JOINED_GAP):
-				at = _beds[-1]
+	var chain: Array[Vector3] = [_beds[-1]]
+	for lobe: int in lobes:
+		var from := chain[-1]
+		for k: int in 16:
+			var bend := heading + (_roll(i, lobe * 16 + k, 3714) - 0.5) * (1.4 + k * 0.4)
+			if _bed(Vector2(from.x, from.y) + Vector2.from_angle(bend) * (from.z + 0.9), i * 100 + 20 + lobe * 16 + k, false, chain):
 				heading = bend
+				chain.append(_beds[-1])
 				break
+		if chain[-1] == from:
+			return
 
 
-## Try nearby gaps in the 2 m obstacle grid. Four neighbouring clear cells can
-## carry a four metre bed even where the next cell is already reserved.
+## One mass of plants: a wide clump if there is room, else a run of small ones.
+static func _mass(source: Vector2, i: int, distance: float) -> bool:
+	if _drift(source, i, distance, 24, true):
+		_spread(i, int(_roll(i, 0, 3717) * 3))
+		return true
+	if _drift(source, i + 5000, distance, 24, false):
+		_spread(i, 2 + int(_roll(i, 0, 3717) * 2))
+		return true
+	return false
+
+
+## Look around a spot for room, close in first.
 static func _drift(source: Vector2, i: int, distance: float, tries: int, large: bool) -> bool:
 	for j: int in tries:
-		var at := source + Vector2.from_angle(TAU * _roll(i, j, 3694)) * (distance + _roll(i, j, 3693) * 6)
-		if large:
-			at = at.snapped(Vector2.ONE * Terrain.CELL_M)
+		var at := source + Vector2.from_angle(TAU * _roll(i, j, 3694)) * (distance + _roll(i, j, 3693) * (2 + 5.0 * j / tries))
 		if _bed(at, i * 100 + j, large):
 			return true
 	return false
@@ -452,64 +522,27 @@ static func layout(world_seed: int) -> Array[Dictionary]:
 		return _pieces
 	for i: int in SITES.size():
 		_site(i)
+	# One clump beside each small place and rock, and a few around each plaza.
 	var sources: Array[Vector2] = _centres.duplicate()
+	for plaza: Vector3 in _plazas:
+		for j: int in 4:
+			sources.append(Vector2(plaza.x, plaza.y))
 	sources.append_array(FarmBoulders.layout(world_seed).values())
 	for rock: Vector2i in HillDressing.rocks(world_seed):
 		if _region(Vector2(rock), 1):
 			sources.append(Vector2(rock))
-	for plaza: Vector3 in _plazas:
-		for j: int in 4:
-			sources.append(Vector2(plaza.x, plaza.y))
 	for k: int in sources.size():
-		var distance := 3.5 if k < _centres.size() else 6.0
-		if _drift(sources[k], k, distance, 22, true) and _roll(k, 0, 3717) < 0.3:
-			_spread(k)
-		_drift(sources[k], k + 500, distance, 12, false)
-	# Search the wedges between the south spokes and the bare sides of East
-	# Post more closely than the open hills. Prefer the mouths of the wedges.
-	for plaza: Vector2 in [Vector2(6, 32), Vector2(90, 28)]:
-		for j: int in 10:
-			_drift(plaza, 800 + int(plaza.x) + j, 8, 12, j % 3 == 0)
-	# Skip whole spans, then pick one shoulder and a short run along it.
-	var serial := 1000
-	for line: Array in BiomeData.road_lines():
-		for k: int in range(1, line.size()):
-			var start: Vector2 = line[k - 1]
-			var delta: Vector2 = line[k] - start
-			var side := delta.normalized().orthogonal()
-			for step: int in ceili(delta.length() / 18):
-				serial += 1
-				if _roll(serial, 0, 3705) < 0.42:
-					continue
-				var shoulder := side if serial % 2 else -side
-				for j: int in 5:
-					var f := (step + _roll(serial, j, 3706)) / ceili(delta.length() / 18)
-					var at := start + delta * f + shoulder * (4.2 + 2.4 * _roll(serial, j, 3707))
-					if _bed(at, serial * 100 + j, false):
-						break
-	# Roam the open ground too, sampling in seeded order so no compass
-	# direction gets all the planting budget.
+		_mass(sources[k], k, 4.5 if k < _centres.size() else 6.0)
+	# Then a share of the open ground, in seeded order so no side gets it all.
 	var squares: Array[Vector2] = []
-	for x: int in range(-12, 12):
-		for z: int in range(-12, 12):
-			var at := Vector2(x, z) * 10 + Vector2.ONE * 5
-			if _region(at, -7.1):
+	for x: int in range(-8, 8):
+		for z: int in range(-8, 8):
+			var at := Vector2(x, z) * 15 + Vector2.ONE * 7.5
+			if _region(at, -10.6):
 				squares.insert(int(_roll(x, z, 3708) * (squares.size() + 1)), at)
 	for i: int in squares.size():
-		var at := squares[i]
-		# A few long drifts, some single clumps, and quiet ground between them.
-		var kind := _roll(i, 0, 3716)
-		if _pieces.size() < 2120 and kind < 0.72 and _drift(at, i + 2000, 0, 9, kind < 0.4):
-			if kind < 0.3:
-				_spread(i + 2000)
-			continue
-		if _roll(i, 0, 3709) < 0.52:
-			for j: int in 5:
-				var pos := at + Vector2.from_angle(TAU * _roll(i, j, 3710)) * 4
-				var tuft := _piece(&"grass_a", pos, TAU * _roll(i, j, 3711), 0.8 + _roll(i, j, 3712) * 0.8)
-				if _fits(tuft):
-					_add(tuft)
-					break
+		if _roll(i, 0, 3716) < 0.8:
+			_mass(squares[i], i + 2000, 0)
 	return _pieces
 
 
@@ -638,7 +671,7 @@ func _refresh() -> void:
 				if multi.use_colors:
 					var p := _poses[index].origin
 					var data := _patch_data[index]
-					var tint := Color("cc9978") if data.g < PI else Color("904d40")
+					var tint := Color("a98f5e") if data.g < PI else Color("97835a")
 					if Vector2(p.x, p.z).length() < 44:
 						tint = Color("89a678") if data.g < PI else Color("74936e")
 					multi.set_instance_color(shown, tint.srgb_to_linear())
@@ -696,19 +729,19 @@ static func _mesh(vertices: PackedVector3Array, normals: PackedVector3Array, col
 static func _patch_mesh() -> Mesh:
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for x: int in 6:
-		for z: int in 6:
-			vertices.append(Vector3(x - 2, 0, z - 2))
-			if x < 5 and z < 5:
-				var a := x * 6 + z
-				indices.append_array([a, a + 6, a + 1, a + 6, a + 7, a + 1])
+	for x: int in 10:
+		for z: int in 10:
+			vertices.append(Vector3(x - 4, 0, z - 4))
+			if x < 9 and z < 9:
+				var a := x * 10 + z
+				indices.append_array([a, a + 10, a + 1, a + 10, a + 11, a + 1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 2, 6))
+	mesh.custom_aabb = AABB(Vector3(-5, -2, -5), Vector3(10, 4, 10))
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
@@ -733,7 +766,7 @@ void fragment() {
 	float a = atan(offset.y, offset.x + 0.00001) + angle;
 	float rim = 0.91 + 0.055 * sin(3.0 * a) + 0.035 * cos(5.0 * a);
 	ALBEDO = COLOR.rgb;
-	ALPHA = 0.48 * (1.0 - smoothstep(0.2, rim, length(offset)));
+	ALPHA = 0.6 * (1.0 - smoothstep(0.2, rim, length(offset)));
 }
 """
 	var mat := ShaderMaterial.new()
