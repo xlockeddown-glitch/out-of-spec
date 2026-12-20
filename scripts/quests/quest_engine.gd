@@ -706,6 +706,9 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 			if step.has("minigame") and said != "":
 				_post_phone(farm, "%s: %s" % [giver_name(quest), said], posted, owner)
 
+	# Farm quest participants are recorded by presence, so only a personal quest
+	# identifies a definite player to credit.
+	NpcMoods.event(farm, "quest_done", "", owner, str(quest.get("giver", "")))
 
 ## Posts `line` to the phone log, unless a different owner already posted it in this
 ## scope (`posted`: line -> first owner). One owner's repeated lines all post.

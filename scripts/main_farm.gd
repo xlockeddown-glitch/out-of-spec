@@ -2036,9 +2036,6 @@ func _on_rover_entered_bay() -> void:
 	else:
 		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
-	if lin_greeted:
-		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. %s Press %s to sell." % [
-			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), GameState.lin_bin_quote(GameState.local_player_id), Controls.prompt(&"sell_lin")])
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
 	if GameState.wheels_due():
@@ -2050,6 +2047,10 @@ func _on_rover_entered_bay() -> void:
 		await FarmCommands.request(&"talk_to_npc", ["bram"])
 	if lin_greeted and not GameState.talked_today("lin", GameState.local_player_id):
 		await FarmCommands.request(&"talk_to_npc", ["lin"])
+	# The conversation can change Lin's mood and therefore the price of the bin.
+	if is_inside_tree() and _bram_bay.rover_inside and not GameState.harvest_bin.is_empty():
+		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. %s Press %s to sell." % [
+			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), GameState.lin_bin_quote(GameState.local_player_id), Controls.prompt(&"sell_lin")])
 
 
 ## The number key's tag on one of Bram's buttons: "  [3]" on the keyboard, nothing

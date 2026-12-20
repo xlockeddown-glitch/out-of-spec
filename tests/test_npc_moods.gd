@@ -292,3 +292,291 @@ func test_non_player_events_do_not_give_friendship() -> String:
 	var problem: String = "" if farm.npc_bonds.is_empty() else "Manager, robot or world event gained a bond."
 	farm.free()
 	return problem
+
+
+func test_conversation_actions_through_host_commands() -> String:
+	var farm: GameStateScript = _farm()
+	var commands: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = farm
+	var guest: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+	guest.state = _farm()
+	guest.guest = true
+	guest.remote = func(action: StringName, arguments: Array) -> Variant:
+		return commands.execute(SECOND, action, arguments)
+	var walkers: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	walkers.farm = farm
+	walkers.session = CoopSession
+	commands.walkers = walkers
+	walkers.out[SECOND] = [2.0, 0.0, 0.0, 0.0, 0.0]
+	var problems: Array[String] = []
+	var liked: String = "biscuit_reed"
+	farm.harvest_bin = [
+		{"crop_id": liked, "in_spec": true, "advance": 3},
+		{"crop_id": liked, "gift_id": "egg", "in_spec": true},
+		{"crop_id": liked, "in_spec": true},
+		{"crop_id": liked, "in_spec": false},
+	]
+	if await guest.request(&"talk_to_npc", ["bram"]) != "":
+		problems.append("Guest talk failed.")
+	if await guest.request(&"npc_choose", ["bram", "ask_day"]) != "":
+		problems.append("Guest choice failed.")
+	var before: Dictionary = farm.npc_mood("bram")
+	var friendship: int = _friendship(farm, SECOND)
+	commands.execute(SECOND, &"talk_to_npc", ["bram"])
+	commands.execute(SECOND, &"npc_choose", ["bram", "ask_day"])
+	if before != farm.npc_mood("bram") or friendship != _friendship(farm, SECOND) or friendship <= 0:
+		problems.append("Repeated talk or choice farmed mood or friendship.")
+	if commands.execute(FIRST, &"npc_choose", ["bram", "ask_day"]) != "" or _friendship(farm, FIRST) >= friendship:
+		problems.append("The players should have different friendship.")
+	walkers.out.erase(SECOND)
+	walkers.riding[SECOND] = farm.ROVER
+	if await guest.request(&"npc_gift", ["bram", liked]) != "" or farm.harvest_bin.size() != 3:
+		problems.append("Guest gift must consume exactly one crop.")
+	if farm.harvest_bin.size() == 3 and (int(farm.harvest_bin[0]["advance"]) != 3 or not farm.harvest_bin[1].has("gift_id") or farm.harvest_bin[2]["in_spec"]):
+		problems.append("Gift removed a reserved or wrong crop.")
+	var xp: int = farm.skill_xp("relationships", SECOND)
+	if farm.action_count("gift_npc", SECOND) != 1 or xp <= int(DataManager.get_record(&"skills", "talk_npc", "xp_sources")["xp"]):
+		problems.append("Gift did not give Relationships XP.")
+	before = farm.npc_mood("bram")
+	friendship = _friendship(farm, SECOND)
+	if await guest.request(&"npc_gift", ["bram", liked]) == "" or farm.harvest_bin.size() != 3 or farm.skill_xp("relationships", SECOND) != xp or before != farm.npc_mood("bram") or friendship != _friendship(farm, SECOND):
+		problems.append("A second gift was allowed or paid.")
+	if commands.execute(FIRST, &"npc_gift", ["bram", liked]) != "" or farm.harvest_bin.size() != 2:
+		problems.append("The other player's gift should be allowed.")
+	if commands.execute(FIRST, &"npc_choose", ["bram", "absent"]) == "" or commands.problem(&"npc_gift", ["bram", liked, SECOND]) == "":
+		problems.append("Invalid choice or forged player was accepted.")
+	farm.harvest_bin.clear()
+	var saved: Dictionary = farm.farm_to_dict()
+	if farm.farm_from_dict(saved) != "" or not NpcMoods.gifted_today(farm, "bram", SECOND):
+		problems.append("The daily gift stamp did not survive a save.")
+	var was_guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	if farm.npc_gift("bram", liked, FIRST) == "" or farm.npc_choose("bram", "ask_day", FIRST) == "" or farm.talk_to_npc("lin", FIRST) == "":
+		problems.append("Guest copy accepted a direct action.")
+	FarmCommands.guest = was_guest
+	walkers.free()
+	guest.state.free()
+	guest.free()
+	commands.free()
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_choice_mood_and_friendship_requirements() -> String:
+	var farm: GameStateScript = _farm()
+	var choice: Dictionary = NpcMoods.definition("bram")["choices"][0]
+	var original: Dictionary = choice.duplicate(true)
+	choice["moods"] = ["cheerful"]
+	choice["min_friendship"] = 2
+	var problems: Array[String] = []
+	if farm.npc_choose("bram", "ask_day", FIRST) == "":
+		problems.append("A gated choice was available before talking.")
+	farm.talk_to_npc("bram", FIRST)
+	if farm.npc_choose("bram", "ask_day", FIRST) != "" or farm.npc_choose("bram", "ask_day", SECOND) == "":
+		problems.append("Choice friendship must be checked for the acting player.")
+	choice["moods"] = ["grumpy"]
+	if farm.npc_choose("bram", "ask_day", FIRST) == "":
+		problems.append("Choice mood gate was ignored.")
+	choice.merge(original, true)
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_trade_success_hooks() -> String:
+	var problems: Array[String] = []
+	for action: Array in [["trade_buy", "buy_stone"], ["trade_sell", "sell_greens"], ["trade_barter", "barter_ore_ice"]]:
+		var farm: GameStateScript = _farm()
+		farm.credits = 1000
+		farm.crystal_ore = 50
+		farm.walk_collectibles["hydro_greens"] = 30
+		farm.add_skill_xp(FIRST, "trading", farm.xp_for_level(16))
+		if farm.call(action[0], "absent", 5, FIRST) == "" or not farm.npc_moods.is_empty():
+			problems.append("Refused trade fired an event.")
+		if farm.call(action[0], action[1], 5, FIRST) != "" or NpcMoods.bond(farm, "kestrel", FIRST)["friendship"] <= 0:
+			problems.append("%s did not fire on success." % action[0])
+		var mood: Dictionary = farm.npc_mood("kestrel")
+		var bond: Dictionary = NpcMoods.bond(farm, "kestrel", FIRST).duplicate(true)
+		farm.call(action[0], action[1], 5, FIRST)
+		if farm.npc_mood("kestrel") != mood or NpcMoods.bond(farm, "kestrel", FIRST) != bond:
+			problems.append("Repeat trade farmed the event.")
+		farm.free()
+	return "\n".join(problems)
+
+
+func test_harvest_and_sale_events_and_quote() -> String:
+	var farm: GameStateScript = _farm()
+	var problems: Array[String] = []
+	var cell := Vector3i(1, 0, 2)
+	var crop_id: String = "lensberry"
+	if not farm.harvest_crop(cell, FIRST).is_empty() or farm.sell_harvest_to_lin(FIRST) != 0 or not farm.npc_moods.is_empty():
+		problems.append("An empty harvest or sale fired.")
+	farm.plantings[cell] = {"crop_id": crop_id, "days_grown": int(farm.crop(crop_id)["growth_days"]), "out_of_band_days": 0}
+	var entry: Dictionary = farm.harvest_crop(cell, FIRST)
+	if entry.is_empty() or farm.npc_mood("lin")["mood"] != "pleased" or not farm.npc_bonds.is_empty():
+		problems.append("Harvest should change Lin's mood without friendship.")
+	var before: int = farm.credits
+	var quote: int = farm.harvest_bin_value(SECOND)
+	if quote != roundi(farm.crop_sale_price(entry) * farm.skill_factor("lin_price", SECOND) / 0.95):
+		problems.append("Lin's friendly price was not applied.")
+	if farm.sell_harvest_to_lin(SECOND) != quote or farm.credits != before + quote or NpcMoods.bond(farm, "lin", SECOND)["friendship"] <= 0:
+		problems.append("Sale did not match its quote or fire the player event.")
+	var mood: Dictionary = farm.npc_mood("lin")
+	var bond: Dictionary = NpcMoods.bond(farm, "lin", SECOND).duplicate(true)
+	farm.harvest_bin.append(entry)
+	farm.sell_harvest_to_lin(SECOND)
+	if farm.npc_mood("lin") != mood or NpcMoods.bond(farm, "lin", SECOND) != bond:
+		problems.append("Repeat sale farmed the mood or bond.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_repair_price_and_event() -> String:
+	var farm: GameStateScript = _farm()
+	var problems: Array[String] = []
+	farm.credits = 1000
+	farm.gear_condition["rover"] = 50.0
+	var job: Dictionary = MechRules.service(farm, "rover", FIRST)
+	if farm.mech_repair("rover", FIRST) == "" or not farm.npc_moods.is_empty():
+		problems.append("A repair without parts fired.")
+	farm.parts["service_bracket"] = 5
+	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 30, "reason": "Test", "fired": {}}
+	var quote: int = MechRules.credit_cost(farm, job, FIRST, true)
+	var before: int = farm.credits
+	if quote != ceili(float(job["credits"]) * farm.skill_factor("repair_cost", FIRST) * 1.05) or farm.mech_repair("rover", FIRST) != "" or before - farm.credits != quote or _friendship(farm, FIRST) <= 0:
+		problems.append("Repair quote, charge or event failed.")
+	var mood: Dictionary = farm.npc_mood("bram")
+	var bond: Dictionary = NpcMoods.bond(farm, "bram", FIRST).duplicate(true)
+	farm.gear_condition["rover"] = 50.0
+	farm.mech_repair("rover", FIRST)
+	if farm.npc_mood("bram") != mood or NpcMoods.bond(farm, "bram", FIRST) != bond:
+		problems.append("Repeat repair farmed the event.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_flare_and_kestrel_purchase_price() -> String:
+	var farm: GameStateScript = _farm()
+	var saved: float = GameClock.elapsed_days
+	var problems: Array[String] = []
+	var id: String = "multi_source_calibrator"
+	var fm: String = "field_meter_dc"
+	farm.lab_gates_kept = farm.all_lab_gate_ids()
+	farm.tier1_unlocked = true
+	farm.credits = 100000
+	farm.crystal_ore = 100
+	GameClock.elapsed_days = farm._flare_start(int(farm._flare_number("first_day", 10.0))) + 1.0 / 24.0
+	farm._note_flare_start(2.0 / 24.0)
+	if farm.npc_mood("kestrel")["mood"] != "upbeat" or not farm.npc_bonds.is_empty():
+		problems.append("Flare did not trigger a world mood.")
+	farm.buy_standard(fm)
+	farm.oirm_calibrate(fm, GameClock.get_day_index())
+	farm.send_to_oirm(fm)
+	farm.at_oirm.clear()
+	var price: int = farm.standard_price_credits(id, SECOND)
+	var before: int = farm.credits
+	if price != roundi(farm.get_sensor(id).price_credits * 0.95) or farm.buy_from_kestrel(id, SECOND) != "" or before - farm.credits != price or NpcMoods.bond(farm, "kestrel", SECOND)["friendship"] <= 0:
+		problems.append("Kestrel quote, charge or purchase event failed.")
+	var mood: Dictionary = farm.npc_mood("kestrel")
+	var bond: Dictionary = NpcMoods.bond(farm, "kestrel", SECOND).duplicate(true)
+	if farm.buy_from_kestrel(id, SECOND) == "" or farm.npc_mood("kestrel") != mood or NpcMoods.bond(farm, "kestrel", SECOND) != bond:
+		problems.append("A refused purchase changed the mood or bond.")
+	GameClock.elapsed_days = saved
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_price_scale_caps_and_normal_prices() -> String:
+	var farm: GameStateScript = _farm()
+	var mood: Dictionary = NpcMoods.definition("bram")["moods"]["grumpy"]
+	var original: float = float(mood["price_scale"])
+	var problems: Array[String] = []
+	for id: String in NpcMoods.IDS:
+		if farm.npc_price_scale(id) != 1.0:
+			problems.append("Normal mood changed a price.")
+	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 30, "reason": "Test", "fired": {}}
+	mood["price_scale"] = 1.5
+	if farm.npc_price_scale("bram") != 1.05:
+		problems.append("Upper scale cap failed.")
+	mood["price_scale"] = 0.5
+	if farm.npc_price_scale("bram") != 0.95:
+		problems.append("Lower scale cap failed.")
+	mood["price_scale"] = original
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_calibration_record_event() -> String:
+	var farm: GameStateScript = _farm()
+	var problems: Array[String] = []
+	var record: Dictionary = farm.calibrate(farm.HYGROMETER_ID, FIRST)
+	if record.is_empty() or record.get("refused", false):
+		problems.append("Calibration fixture refused.")
+	else:
+		var good: bool = record["traceable"] and record["result"] == CalUncertainty.PASS
+		var expected: String = "cheerful" if good else "grumpy"
+		if farm.npc_mood("bram")["mood"] != expected:
+			problems.append("Calibration record did not move the mood.")
+	var mood: Dictionary = farm.npc_mood("bram")
+	farm.calibrate(farm.HYGROMETER_ID, FIRST)
+	if farm.npc_mood("bram") != mood:
+		problems.append("Repeat calibration farmed mood.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_rescue_and_quest_payment_hooks() -> String:
+	var farm: GameStateScript = _farm()
+	var triggers: Array = NpcMoods.definition("lin")["triggers"]
+	triggers.append({"on": "rescue", "mood": "pleased", "strength": 10, "friendship": 0, "reason": "Test"})
+	triggers.append({"on": "quest_done", "mood": "pleased", "strength": 15, "friendship": 3, "reason": "Test"})
+	var problems: Array[String] = []
+	farm.rescue_from_tunnels(FIRST)
+	if farm.npc_mood("lin")["strength"] != 10 or not farm.npc_bonds.is_empty():
+		problems.append("Rescue did not fire as a world event.")
+	var present: Array[String] = [FIRST, SECOND]
+	if not QuestEngine.complete_now(farm, "first_water", present) or farm.npc_mood("lin")["strength"] != 25 or not farm.npc_bonds.is_empty():
+		problems.append("Farm quest payment must move only its giver and credit no individual.")
+	var quest: Dictionary = DataManager.get_record(&"quests", "a_small_companion", "quests")
+	var entry: Dictionary = QuestEngine._accepted(farm, quest, present, SECOND)
+	QuestEngine._finish(farm, quest, entry, present, SECOND)
+	if NpcMoods.bond(farm, "lin", SECOND)["friendship"] != 3 or farm.npc_bonds.has(FIRST) or NpcMoods.bond(farm, "lin", SECOND)["memory"].is_empty():
+		problems.append("Personal quest payment must credit its owner and giver only.")
+	triggers.pop_back()
+	triggers.pop_back()
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_storm_and_season_at_dawn() -> String:
+	var farm: GameStateScript = _farm()
+	var saved: float = GameClock.elapsed_days
+	var problems: Array[String] = []
+	var storm_day: int = 2
+	while not Weather.storm_on(farm.world_seed, storm_day):
+		storm_day += 1
+	GameClock.elapsed_days = float(storm_day - 1)
+	farm._on_day_started(storm_day)
+	if farm._storm_dawn_day != storm_day:
+		problems.append("The storm fixture did not reach the dawn notice.")
+	for id: String in NpcMoods.IDS:
+		var triggers: Array = NpcMoods.definition(id)["triggers"]
+		for index: int in triggers.size():
+			if triggers[index]["on"] == "storm" and farm.npc_moods[id]["fired"].get(str(index), -1) != storm_day:
+				problems.append("%s did not react to the dawn storm." % id)
+	var summer_day: int = 2
+	while Weather.season_for_day(summer_day) != &"summer":
+		summer_day += 1
+	GameClock.elapsed_days = float(summer_day - 1)
+	farm._on_day_started(summer_day)
+	var kestrel_triggers: Array = NpcMoods.definition("kestrel")["triggers"]
+	for index: int in kestrel_triggers.size():
+		if kestrel_triggers[index]["on"] == "season" and farm.npc_moods["kestrel"]["fired"].get(str(index), -1) != summer_day:
+			problems.append("The season change did not fire.")
+	GameClock.elapsed_days += 1.0
+	farm._on_day_started(summer_day + 1)
+	for index: int in kestrel_triggers.size():
+		if kestrel_triggers[index]["on"] == "season" and farm.npc_moods["kestrel"]["fired"].get(str(index), -1) != summer_day:
+			problems.append("Season event repeated during the same season.")
+	GameClock.elapsed_days = saved
+	farm.free()
+	return "\n".join(problems)

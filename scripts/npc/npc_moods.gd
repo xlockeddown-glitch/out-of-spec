@@ -218,6 +218,47 @@ static func bond(farm: Node, npc_id: String, player_id: String, create: bool = f
 	return farm.npc_bonds.get(player_id, {}).get(npc_id, initial)
 
 
+## Choices that can currently be offered to this player.
+static func available_choices(farm: Node, npc_id: String, player_id: String) -> Array[Dictionary]:
+	var choices: Array[Dictionary] = []
+	var character: Dictionary = definition(npc_id)
+	if character.is_empty():
+		return choices
+	var mood: String = view(farm, npc_id)["mood"]
+	var friendship: int = int(bond(farm, npc_id, player_id)["friendship"])
+	for choice: Dictionary in character["choices"]:
+		if (choice["moods"].is_empty() or mood in choice["moods"]) and friendship >= int(choice["min_friendship"]):
+			choices.append(choice)
+	return choices
+
+
+static func gifted_today(farm: Node, npc_id: String, player_id: String) -> bool:
+	return int(bond(farm, npc_id, player_id)["fired"].get("gift", -1)) == GameClock.get_day_index()
+
+
+static func record_gift(farm: Node, npc_id: String, crop_id: String, player_id: String) -> void:
+	if FarmCommands.guest:
+		return
+	var gifts: Dictionary = definition(npc_id)["gifts"]
+	var kind: String = "neutral"
+	if crop_id in gifts["liked"]:
+		kind = "liked"
+	elif crop_id in gifts["disliked"]:
+		kind = "disliked"
+	bond(farm, npc_id, player_id, true)["fired"]["gift"] = GameClock.get_day_index()
+	if not event(farm, "gift", kind, player_id, npc_id):
+		# Even a gift without a matching trigger must sync the daily stamp.
+		farm.npc_moods_changed.emit()
+
+
+static func price_scale(farm: Node, npc_id: String) -> float:
+	var character: Dictionary = definition(npc_id)
+	if character.is_empty():
+		return 1.0
+	var mood: String = view(farm, npc_id)["mood"]
+	return clampf(float(character["moods"][mood]["price_scale"]), 0.95, 1.05)
+
+
 static func _move(state: Dictionary, character: Dictionary, row: Dictionary) -> void:
 	var old: int = int(state["strength"])
 	var old_mood: String = state["mood"]
@@ -286,18 +327,20 @@ static func _remember(farm: Node, npc_id: String, who: String, kind: String, day
 
 ## Host event entry point. Empty is_value for unqualified events. Only dawn
 ## evaluates npc_mood, because it needs the source character as well as its mood.
-static func event(farm: Node, event_name: String, is_value: String, player_id: String, only_npc: String = "") -> void:
+static func event(farm: Node, event_name: String, is_value: String, player_id: String, only_npc: String = "") -> bool:
 	if FarmCommands.guest or event_name == "npc_mood" or (event_name not in PLAYER_EVENTS and event_name not in WORLD_EVENTS):
-		return
+		return false
 	if event_name in TARGETED and only_npc not in IDS:
-		return
+		return false
 	if only_npc != "" and only_npc not in IDS:
-		return
+		return false
 	var who: String = player_id
 	if event_name in WORLD_EVENTS or who == GameState.MANAGER_ID or farm.robots.has(who):
 		who = ""
 	if _event(farm, event_name, is_value, who, only_npc, GameClock.get_day_index()):
 		farm.npc_moods_changed.emit()
+		return true
+	return false
 
 
 static func _event(farm: Node, event_name: String, is_value: String, who: String, only_npc: String, day: int) -> bool:

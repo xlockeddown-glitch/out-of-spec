@@ -2579,6 +2579,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_certify_on_bench(record)
 	_recall_after_robot_failure(record)
 	calibration_recorded.emit(record)
+	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
 	_xp_after_calibration(record, MinigameScore.xp_factor(played))
@@ -3141,6 +3142,7 @@ func _note_flare_start(delta_days: float) -> void:
 		# Kestrel's quest first_flare_night offers on. A guest's count would only be a second one.
 		if not FarmCommands.guest:
 			_count_quest_action(local_player_id, FLARE_NIGHT_COUNT)
+			NpcMoods.event(self, "flare", "", "")
 
 
 ## Flare nights counted for any player on this farm.
@@ -3174,6 +3176,8 @@ func kestrel_purchase_problem(standard_id: String) -> String:
 ## happen. It comes with no certificate, so it is due at OIRM at once, and work
 ## done with it is not traceable until OIRM has certified it.
 func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can buy equipment."
 	var problem: String = kestrel_purchase_problem(standard_id)
 	if problem != "":
 		return problem
@@ -3189,6 +3193,7 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 	_award_lab_xp("buy_standard", player_id, calibration_xp_scale(standard_id))
 	_count_quest_action(_player(player_id), TEST_POD_KESTREL_COUNT)
 	_count_quest_action(_player(player_id), FLARE_BUY_COUNT)
+	NpcMoods.event(self, "purchase", "", _player(player_id))
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
@@ -3446,24 +3451,81 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 	return int((_talked_on.get(_player(player_id), {}) as Dictionary).get(npc_id, -1)) == GameClock.get_day_index()
 
 
-## Host: the player talks to an NPC ("kestrel", ...): Relationships XP (talk_npc),
-## at most once per NPC per day per player. Returns "" or why not.
-func talk_to_npc(npc_id: String, player_id: String = "") -> String:
-	if npc_id not in ["lin", "bram", "kestrel"] or (npc_id == "kestrel" and not kestrel_present()):
+## Shared reachability checks for conversation actions.
+func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
+	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
+	var who: String = _player(player_id)
+	if robots.has(who):
+		return "Only players can talk to characters."
+	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)):
+		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
+	return ""
+
+
+## Host: Relationships XP and mood effects, once per NPC per day per player.
+func talk_to_npc(npc_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can record conversations."
+	var problem: String = npc_reach_problem(npc_id, player_id)
+	if problem != "":
+		return problem
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
-	# Lin and Bram are at the bay on the farm, as for Bram's own services.
-	if npc_id != "kestrel" and rover_is_away(rover_for(who)):
-		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
 	if talked_today(npc_id, who):
 		return ""
 	var day: int = GameClock.get_day_index()
 	var own: Dictionary = _talked_on.get_or_add(who, {})
 	own[npc_id] = day
 	_award_xp("talk_npc", who)
+	NpcMoods.event(self, "talk", "", who, npc_id)
 	return ""
+
+
+func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can record conversations."
+	var problem: String = npc_reach_problem(npc_id, player_id)
+	if problem != "":
+		return problem
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		return "Only players can talk to characters."
+	for choice: Dictionary in NpcMoods.available_choices(self, npc_id, who):
+		if choice["id"] == choice_id:
+			NpcMoods.event(self, "choice", choice_id, who, npc_id)
+			return ""
+	return "That choice is not available."
+
+
+func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can give gifts."
+	var problem: String = npc_reach_problem(npc_id, player_id)
+	if problem != "":
+		return problem
+	var who: String = _player(player_id)
+	if who == MANAGER_ID:
+		return "Only players can give gifts."
+	if NpcMoods.gifted_today(self, npc_id, who):
+		return "You have already given a gift today."
+	if crop(crop_id).is_empty():
+		return "Unknown crop."
+	for index: int in harvest_bin.size():
+		var entry: Dictionary = harvest_bin[index]
+		if entry.has("gift_id") or entry.get("crop_id", "") != crop_id or int(entry.get("advance", 0)) > 0:
+			continue
+		harvest_bin.remove_at(index)
+		NpcMoods.record_gift(self, npc_id, crop_id, who)
+		_award_xp("gift_npc", who)
+		crops_changed.emit()
+		return ""
+	return "No crop available to give."
+
+
+func npc_price_scale(npc_id: String) -> float:
+	return NpcMoods.price_scale(self, npc_id)
 
 
 ## What each player has been paid Building XP for, saved: {player: {key: 1}},
@@ -8950,6 +9012,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	if bill["waived"] > 0 and bill["credits"] > 0:
 		line += " " + TunnelRecall.text("cost_waived_text") % SP811.integer(int(bill["credits"]))
 	_rescue_notes.append(line)
+	NpcMoods.event(self, "rescue", "", "")
 	return bill
 
 
@@ -9392,6 +9455,8 @@ func standard_price_credits(standard_id: String, player_id: String = "") -> int:
 	var price: int = sensor.price_credits
 	if _is_contract_stock(standard_id):
 		price = _discounted(price)
+	if sensor.seller == "kestrel" and not _is_contract_stock(standard_id):
+		price = roundi(price * npc_price_scale("kestrel"))
 	return price * (100 - standard_discount_pct(standard_id, player_id)) / 100
 
 
@@ -10095,19 +10160,28 @@ func hydro_harvest(slot: int, player_id: String = "") -> String:
 func trade_buy(line_id: String, units: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host trades."
-	return TradeRules.execute(self, line_id, "buy", units, _player(player_id))
+	var result: String = TradeRules.execute(self, line_id, "buy", units, _player(player_id))
+	if result == "":
+		NpcMoods.event(self, "trade", "", _player(player_id))
+	return result
 
 
 func trade_sell(line_id: String, units: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host trades."
-	return TradeRules.execute(self, line_id, "sell", units, _player(player_id))
+	var result: String = TradeRules.execute(self, line_id, "sell", units, _player(player_id))
+	if result == "":
+		NpcMoods.event(self, "trade", "", _player(player_id))
+	return result
 
 
 func trade_barter(line_id: String, units: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host trades."
-	return TradeRules.execute(self, line_id, "barter", units, _player(player_id))
+	var result: String = TradeRules.execute(self, line_id, "barter", units, _player(player_id))
+	if result == "":
+		NpcMoods.event(self, "trade", "", _player(player_id))
+	return result
 
 
 ## Slice 328B: pays a prospecting activity's xp (ProspectRules). Host only; a repeat today pays nothing.
@@ -10120,7 +10194,10 @@ func mech_repair(target: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can repair equipment."
 	var player := _player(player_id)
-	return MechRules.apply(self, MechRules.service(self, target, player), player, true)
+	var result: String = MechRules.apply(self, MechRules.service(self, target, player), player, true)
+	if result == "":
+		NpcMoods.event(self, "repair", "", player)
+	return result
 
 
 func mech_upgrade(target: String, upgrade_id: String, player_id: String = "") -> String:
@@ -13749,7 +13826,7 @@ func adjust_setpoint(cell: Vector3i, steps: int) -> float:
 ## Harvests a ready crop into the bin. Returns the bin entry, or {} if not ready.
 ## One in spec gives XP by what Lin pays for it.
 func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
-	if not is_crop_ready(cell):
+	if FarmCommands.guest or not is_crop_ready(cell):
 		return {}
 	var planting: Dictionary = plantings[cell]
 	var entry: Dictionary = {
@@ -13766,6 +13843,7 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 		animals_changed.emit()
 	if entry["in_spec"]:
 		_award_xp("harvest_in_spec", player_id, crop_sale_price(entry))
+	NpcMoods.event(self, "harvest", "", "")
 	crops_changed.emit()
 	return entry
 
@@ -13790,7 +13868,11 @@ func crop_sale_price(entry: Dictionary) -> int:
 ## price, and more with the seller's Agronomy (the lin_price effect). Animal
 ## gifts get the same bonus as crops (Ryan, 2026-11-28).
 func lin_pays(entry: Dictionary, player_id: String = "") -> int:
-	return roundi(crop_sale_price(entry) * skill_factor("lin_price", player_id))
+	return _lin_adjusted_price(entry, skill_factor("lin_price", player_id))
+
+
+func _lin_adjusted_price(entry: Dictionary, agronomy_factor: float = 1.0) -> int:
+	return roundi(crop_sale_price(entry) * agronomy_factor / npc_price_scale("lin"))
 
 
 func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
@@ -13804,9 +13886,9 @@ func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
 ## seller whose skills are not known yet (a quest offer).
 func lin_base_quote(crop_id: String) -> String:
 	var entry := { "crop_id": crop_id, "in_spec": true }
-	var full := crop_sale_price(entry)
+	var full := _lin_adjusted_price(entry)
 	entry["in_spec"] = false
-	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, crop_sale_price(entry)]
+	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, _lin_adjusted_price(entry)]
 
 
 ## What Lin pays for one bin entry after taking out its seed advance.
@@ -13855,7 +13937,7 @@ func harvest_bin_value(player_id: String = "") -> int:
 ## and without what their Agronomy adds. Gift entries pay their gift price, with
 ## the same Agronomy bonus, and never count toward crops_sold_in_spec.
 func sell_harvest_to_lin(player_id: String = "") -> int:
-	if harvest_bin.is_empty():
+	if FarmCommands.guest or harvest_bin.is_empty():
 		return 0
 	var quote := lin_bin_quote(player_id)
 	var total: int = harvest_bin_value(player_id)
@@ -13888,6 +13970,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
 	post_phone("LIN: Bought %s %s for %s CR. %s%s" % [SP811.integer(count), what, SP811.integer(total), quote, note])
+	NpcMoods.event(self, "sale", "", _player(player_id))
 	return total
 
 

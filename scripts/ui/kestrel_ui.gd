@@ -48,6 +48,7 @@ func _ready() -> void:
 	GameState.ore_changed.connect(_on_farm_changed.unbind(1))
 	GameState.upgrades_changed.connect(_on_farm_changed)
 	GameState.lab_xp_changed.connect(_on_farm_changed)
+	GameState.npc_moods_changed.connect(_on_farm_changed)
 
 
 func _process(_delta: float) -> void:

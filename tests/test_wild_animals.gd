@@ -176,7 +176,7 @@ func test_gifts_threshold_collect_xp_and_lin_sale() -> String:
 			gs._grow_crops()
 		var crop_entry: Dictionary = gs.harvest_crop(CELL)
 		var crop_price: int = gs.lin_pays(crop_entry, gs.local_player_id)
-		var gift_price: int = int(gs.animal_group("dome_goat")["gift_price"]) * 2
+		var gift_price: int = 2 * roundi(float(gs.animal_group("dome_goat")["gift_price"]) * gs.skill_factor("lin_price", gs.local_player_id) / gs.npc_price_scale("lin"))
 		var credits_before: int = gs.credits
 		var lin_lines: Array[String] = []
 		gs.phone_message.connect(func(line: String) -> void: lin_lines.append(line))

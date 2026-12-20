@@ -77,14 +77,15 @@ func test_crop_ready_after_growth_days_and_sells_in_spec() -> String:
 	_grow(gs, 1)
 	var entry: Dictionary = gs.harvest_crop(CELL)
 	var before: int = gs.credits
+	var expected: int = roundi(int(gs.crop(seed)["base_sell_credits"]) / gs.npc_price_scale("lin"))
 	var paid: int = gs.sell_harvest_to_lin()
 	var problem: String = ""
 	if early:
 		problem = "A crop must not be ready before its growth days."
 	elif entry.is_empty() or not entry["in_spec"]:
 		problem = "A crop grown with a true probe must harvest in spec, got %s." % entry
-	elif paid != int(gs.crop(seed)["base_sell_credits"]) or gs.credits != before + paid:
-		problem = "Lin must pay the base price in spec, paid %d." % paid
+	elif paid != expected or gs.credits != before + paid:
+		problem = "Lin must pay the mood-adjusted price in spec, paid %d." % paid
 	elif not gs.harvest_bin.is_empty() or gs.plantings.has(CELL):
 		problem = "Selling must empty the bin and harvesting must clear the cell."
 	_done(gs)
@@ -158,8 +159,9 @@ func test_excursion_between_mornings_makes_crop_off_spec() -> String:
 	var back_in_band: bool = gs.is_soil_in_band(CELL)
 	_grow(gs, int(spec["growth_days"]))
 	var entry: Dictionary = gs.harvest_crop(CELL)
+	var base: int = roundi(int(spec["base_sell_credits"]) * (1.0 - float(spec["out_of_spec_penalty_pct"]) / 100.0))
+	var expected: int = roundi(base / gs.npc_price_scale("lin"))
 	var paid: int = gs.sell_harvest_to_lin()
-	var expected: int = roundi(int(spec["base_sell_credits"]) * (1.0 - float(spec["out_of_spec_penalty_pct"]) / 100.0))
 	_done(gs)
 	if not back_in_band:
 		return "The probe set back to true must put the soil back in band."
@@ -183,8 +185,8 @@ func test_lin_fronts_a_seed_when_broke() -> String:
 	_grow(gs, int(gs.crop(seed)["growth_days"]))
 	gs.harvest_crop(CELL)
 	gs.harvest_crop(other)
+	var expected: int = 2 * (roundi(int(gs.crop(seed)["base_sell_credits"]) / gs.npc_price_scale("lin")) - cost)
 	var paid: int = gs.sell_harvest_to_lin()
-	var expected: int = 2 * (int(gs.crop(seed)["base_sell_credits"]) - cost)
 	var credits_end: int = gs.credits
 	_done(gs)
 	if first != "":
@@ -194,7 +196,7 @@ func test_lin_fronts_a_seed_when_broke() -> String:
 	if credits_after_plant != -50:
 		return "A fronted seed must not charge credits, credits are %d." % credits_after_plant
 	if paid != expected or credits_end != -50 + expected:
-		return "Lin must pay the base price less the fronted %d CR per crop (%d CR), paid %d." % [cost, expected, paid]
+		return "Lin must pay the mood-adjusted price less the fronted %d CR per crop (%d CR), paid %d." % [cost, expected, paid]
 	return ""
 
 

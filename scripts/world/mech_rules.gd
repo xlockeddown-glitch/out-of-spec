@@ -47,7 +47,7 @@ static func service(farm: Node, target: String, player_id: String) -> Dictionary
 
 
 static func credit_cost(farm: Node, job: Dictionary, player_id: String, repair: bool) -> int:
-	var factor: float = farm.skill_factor("repair_cost", player_id) if repair else 1.0
+	var factor: float = farm.skill_factor("repair_cost", player_id) * farm.npc_price_scale("bram") if repair else 1.0
 	return ceili(float(job.credits) * factor)
 
 
