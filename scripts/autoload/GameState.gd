@@ -110,6 +110,8 @@ signal skill_xp_changed(player_id: String, skill_id: String)
 signal skill_leveled(player_id: String, skill_id: String, level: int)
 ## The lab's XP changed (lab_xp).
 signal lab_xp_changed
+## A character mood or a player's bond changed, or a new day began.
+signal npc_moods_changed
 ## A quest was offered, moved on or finished (quest_state, quest_points).
 signal quests_changed
 ## A player was given an XP certificate or spent one (xp_certificates).
@@ -1236,7 +1238,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
-	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
@@ -1666,6 +1668,11 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var fishing_problem: String = Fishing.saved_problem(data)
 	if fishing_problem != "":
 		return fishing_problem
+	var npc_problem: String = NpcMoods.moods_problem(data.get("npc_moods", {}))
+	if npc_problem == "":
+		npc_problem = NpcMoods.bonds_problem(data.get("npc_bonds", {}))
+	if npc_problem != "":
+		return npc_problem
 	var talks: Dictionary = data.get("_talked_on", {})
 	for player: Variant in talks:
 		if not player is String or not QuestEngine._text_to_counts(talks[player]):
@@ -1920,6 +1927,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	if not FarmCommands.guest:
 		QuestEngine.backfill_recipe_rewards(self)
 	farm_loaded.emit()
+	npc_moods_changed.emit()
 	lab_xp_changed.emit()
 	quests_changed.emit()
 	xp_certificates_changed.emit()
@@ -2030,6 +2038,8 @@ func put_farm(data: Dictionary) -> void:
 				walk_collectibles[String(item)] = int(value[item])  # JSON gives whole floats
 		elif field in ["recipes_known", "dishes_held"] and value is Dictionary:
 			set(field, Cooking.clean_counts(value))  # JSON gives whole floats
+		elif field in ["npc_moods", "npc_bonds"]:
+			set(field, NpcMoods.clean(value))
 		elif field == "player_pets" and value is Dictionary:
 			player_pets = Pets.clean(value)
 		elif field == "hydro_trays":
@@ -3421,6 +3431,14 @@ func add_skill_xp(player_id: String, skill_id: String, amount: int, source: Stri
 ## The saved day each player last talked to each NPC: {player: {npc: day}}.
 var _talked_on: Dictionary = {}
 
+## Farm-wide character moods and each player's separate bonds. Host-run, saved.
+var npc_moods: Dictionary = {}
+var npc_bonds: Dictionary = {}
+
+
+func npc_mood(npc_id: String) -> Dictionary:
+	return NpcMoods.view(self, npc_id)
+
 
 ## True once the player has talked to `npc_id` today (from the synced _talked_on,
 ## so a guest's screen can skip sending a talk that would give nothing).
@@ -3604,6 +3622,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			skill_effect_floor.erase(player_id)
 			action_counts.erase(player_id)
 			_talked_on.erase(player_id)
+			if npc_bonds.erase(player_id):
+				npc_moods_changed.emit()
 			_built_paid.erase(player_id)
 			_drive_m_left.erase(player_id)
 			_walk_m_left.erase(player_id)
@@ -6043,6 +6063,7 @@ func _age_structures() -> void:
 
 func _on_day_started(day: int) -> void:
 	_post_storm_dawn(day)
+	NpcMoods.dawn(self, day)
 	_age_structures()
 	_in_transit.clear()
 	if not FarmCommands.guest:

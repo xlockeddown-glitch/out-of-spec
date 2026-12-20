@@ -1,0 +1,190 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] All writing and tuning pending review.",
+  "id": "kestrel",
+  "name": "Kestrel",
+  "role": "Orbital trader",
+  "normal_mood": "steady",
+  "drift": 30,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "[PLACEHOLDER] Business as usual.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] All enquiries subject to the usual terms."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] There is room for an informal enquiry."
+      ]
+    },
+    "upbeat": {
+      "label": "Upbeat",
+      "icon": "+",
+      "reason": "[PLACEHOLDER] The figures look promising.",
+      "price_scale": 0.95,
+      "lines": [
+        "[PLACEHOLDER] Today the terms are unusually legible."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] The small print is looking rather friendly."
+      ]
+    },
+    "wary": {
+      "label": "Wary",
+      "icon": "-",
+      "reason": "[PLACEHOLDER] A minor discrepancy.",
+      "price_scale": 1.05,
+      "lines": [
+        "[PLACEHOLDER] Allow for considerable uncertainty in the quote."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] You may skip the preliminary formalities."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "wary",
+      "chance": 15,
+      "strength": 40,
+      "reason": "[PLACEHOLDER] A small discrepancy on the morning sheet."
+    },
+    {
+      "mood": "upbeat",
+      "chance": 20,
+      "strength": 40,
+      "reason": "[PLACEHOLDER] An unexpectedly tidy morning sheet."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "purchase",
+      "mood": "upbeat",
+      "strength": 35,
+      "friendship": 3,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "trade",
+      "mood": "upbeat",
+      "strength": 20,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "flare",
+      "mood": "upbeat",
+      "strength": 30,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "storm",
+      "mood": "wary",
+      "strength": 25,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] A change in the daily figures."
+    },
+    {
+      "on": "talk",
+      "mood": "upbeat",
+      "strength": 10,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Conversation acknowledged."
+    },
+    {
+      "on": "choice",
+      "mood": "upbeat",
+      "strength": 10,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] A reasonable enquiry.",
+      "is": "ask_day"
+    },
+    {
+      "on": "gift",
+      "mood": "upbeat",
+      "strength": 25,
+      "friendship": 5,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "liked"
+    },
+    {
+      "on": "gift",
+      "mood": "steady",
+      "strength": 10,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "neutral"
+    },
+    {
+      "on": "gift",
+      "mood": "wary",
+      "strength": 25,
+      "friendship": -3,
+      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "is": "disliked"
+    },
+    {
+      "on": "season",
+      "is": "summer",
+      "mood": "wary",
+      "strength": 25,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] Seasonal terms are due for review."
+    },
+    {
+      "on": "npc_mood",
+      "npc": "lin",
+      "is": "frazzled",
+      "mood": "wary",
+      "strength": 20,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] Another discrepancy has been noted."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "[PLACEHOLDER] How is your day?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Within permissible limits.",
+        "wary": "[PLACEHOLDER] Outside the preferred range.",
+        "upbeat": "[PLACEHOLDER] Better than the forecast."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_work",
+      "text": "[PLACEHOLDER] How is business?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Subject to terms of unusual length."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "lensberry"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "replies": {
+      "liked": "[PLACEHOLDER] Accepted with unusual enthusiasm.",
+      "neutral": "[PLACEHOLDER] Receipt acknowledged.",
+      "disliked": "[PLACEHOLDER] Accepted under protest."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] That gift was a pleasant surprise.",
+    "gift_disliked": "[PLACEHOLDER] The last gift is still under review.",
+    "quest_done": "[PLACEHOLDER] Your work passed inspection.",
+    "quest_declined": "[PLACEHOLDER] The offer was filed away.",
+    "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
+  },
+  "quests": []
+}

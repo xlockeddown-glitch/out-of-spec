@@ -1,0 +1,189 @@
+# Writing character moods and conversations
+
+Each character has a separate text file in the `data` folder. You can edit your character's file in a plain text editor.
+
+| File | Character |
+|---|---|
+| `character_bram.json` | Bram, scrapyard rover mechanic |
+| `character_lin.json` | Dr. Lin, botanist and substrate dealer |
+| `character_kestrel.json` | Kestrel, orbital trader |
+
+Keep dialogue short, in the fine-print comedy tone of Out of Spec. Check [canon](../canon.md) before adding facts. Mark provisional dialogue and tuning `[PLACEHOLDER]`. All dialogue is written here in advance. Moods never prevent story progress, existing quests or shopping.
+
+## Editing JSON
+
+Text goes inside straight double quotes. Lists use square brackets `[]`, and groups of named fields use curly braces `{}`. Put a comma between entries, with no comma after the last entry. Numbers have no quotes. To put a quotation mark inside a line, write `\"`. JSON has no comments, so put writer notes in `_note`. Keep the spelling and case of field names exactly as shown. IDs are short, stable names (for example `ask_day`), and should stay the same when you revise the text.
+
+## The main fields
+
+| Field | What to put there |
+|---|---|
+| `_note` | Optional writer note, including the link to this guide. |
+| `id` | The character's fixed ID, `bram`, `lin` or `kestrel`. |
+| `name` | Name the player sees. |
+| `role` | Short description of the character's work. |
+| `normal_mood` | ID of the character's ordinary mood. It must appear in `moods`. |
+| `drift` | Whole number from 1 to 100. Every dawn, the current mood loses this much strength. At zero it returns to normal. |
+| `moods` | The named mood descriptions, including the normal mood. There must be 2 to 6. |
+| `daily` | List of possible moods when the character is normal at dawn. |
+| `triggers` | List of reactions to things that happen in the game. |
+| `choices` | List of conversation choices. |
+| `gifts` | Crop preferences and replies. |
+| `friend_at` | Whole number from 0 to 100. From this friendship onward, the character uses `friend_lines`. |
+| `memory_lines` | Short remarks recalling recent gifts and quest outcomes. |
+| `quests` | List of mood quest objects in the `data/quests.json` format. Leave as `[]` while writing this first pass. See [quest design](quests_levels_story.md) for quest fields. |
+
+## Moods
+
+Inside `moods`, each mood has its own ID and the following fields. Use the same ID wherever the mood is referenced.
+
+```json
+"steady": {
+  "label": "Steady",
+  "icon": "=",
+  "reason": "[PLACEHOLDER] Business as usual.",
+  "price_scale": 1.0,
+  "lines": ["[PLACEHOLDER] Within permissible limits."],
+  "friend_lines": ["[PLACEHOLDER] The paperwork can wait a moment."]
+}
+```
+
+- `label` is the mood's visible name.
+- `icon` is a short symbol displayed beside it.
+- `reason` is the default explanation for the mood.
+- `price_scale` is a number between 0.95 and 1.05 inclusive. Use 1.0 for ordinary prices, 0.95 for the friendliest and 1.05 for the least friendly. Bram's repairs, Kestrel's standards and Lin's crop purchases use this scale. Lin pays more when the scale is below 1.0.
+- `lines` is a list of ordinary greetings or remarks, with at least one.
+- `friend_lines` is a list of greetings or remarks for a friend, with at least one. The conversation's selected line stays the same within a day.
+
+A shared mood has strength from 0 to 100. A reaction to the same mood adds strength up to 100. A competing mood reduces that strength and takes over with any excess after reaching zero. A reaction naming the normal mood calms the character toward zero. The reaction's reason appears whenever it changes the mood or strength.
+
+## Daily moods
+
+Each entry has four fields.
+
+```json
+{"mood": "grumpy", "chance": 15, "strength": 40, "reason": "[PLACEHOLDER] A small discrepancy on the morning sheet."}
+```
+
+- `mood` is one of this character's mood IDs.
+- `chance` is a whole number from 0 to 100. A value of 15 means a 15 % chance; the chances across the entire daily list must add up to at most 100. The remaining chance leaves the character normal.
+- `strength` is a whole number from 0 to 100.
+- `reason` describes today's mood.
+
+The daily roll is fixed by the farm seed, day and character. After drift, only a character in their normal mood rolls. Storm and season reactions follow, then reactions to the other characters' moods. Those last reactions use a snapshot of everyone's mood before any of them runs.
+
+## Triggers
+
+Each entry describes one reaction.
+
+```json
+{"on": "calibration", "is": "good", "mood": "cheerful", "strength": 40,
+ "friendship": 2, "reason": "[PLACEHOLDER] A favourable reading."}
+```
+
+- `on` is an event name from the tables below.
+- `is` specifies which result to react to, when the event has one. For events with no result, omit `is` or use `""`.
+- `npc` appears only for `npc_mood` and names the other character.
+- `mood`, `strength` and `reason` are as in a daily mood.
+- `friendship` is a whole number from −100 to 100. Positive values add friendship, negative values lose it, and zero changes no friendship. World events must use zero.
+
+A trigger can move the shared mood once each day. Each player can receive that trigger's friendship change once that day. Total positive friendship gained per player per character is capped at 10 each day, and friendship itself is between 0 and 100. Losses do not reopen the daily gain allowance. A repeat of the same action gives no further movement or friendship from that trigger. Keep trigger entries in a stable order when editing a live game, since their list positions identify their daily history.
+
+### Player events
+
+Friendship belongs to the acting player. Managers and robots earn no friendship. Targeted events reach only the character involved. Broadcast events reach each character whose file has a matching trigger.
+
+| `on` | `is` | When | Who |
+|---|---|---|---|
+| `talk` | omit | Talk to a character | Targeted |
+| `choice` | A choice ID from this file, e.g. `ask_day` | Select a conversation choice | Targeted |
+| `gift` | `liked`, `neutral`, `disliked` | Give a crop to a character | Targeted |
+| `trade` | omit | Successfully buy, sell or barter in trade | Broadcast |
+| `sale` | omit | Sell at least one harvest entry to Lin | Broadcast |
+| `repair` | omit | Successful mechanical repair | Broadcast |
+| `purchase` | omit | Successful purchase from Kestrel | Broadcast |
+| `calibration` | `good`, `poor` | Recorded calibration result | Broadcast |
+| `quest_done` | omit | Complete a quest | Quest giver |
+| `quest_declined` | omit | Decline a mood quest | Quest giver |
+| `quest_ignored` | omit | A seen mood quest offer expires | Quest giver |
+
+### World events
+
+| `on` | `is` | When |
+|---|---|---|
+| `storm` | omit | Dawn with a dust storm |
+| `flare` | omit | Solar flare begins |
+| `season` | `spring`, `summer`, `autumn`, `winter` | Dawn on the first day of the new season |
+| `harvest` | omit | Successful crop harvest |
+| `rescue` | omit | Successful rescue from the tunnels |
+| `npc_mood` | A mood ID from the character named in `npc` | Dawn, after other mood changes |
+
+For example, Lin could react to Bram's `grumpy` mood with this trigger, provided that both characters have the named moods.
+
+```json
+{"on": "npc_mood", "npc": "bram", "is": "grumpy", "mood": "frazzled",
+ "strength": 20, "friendship": 0, "reason": "[PLACEHOLDER] A discrepancy at the next desk."}
+```
+
+## Choices
+
+```json
+{"id": "ask_day", "text": "[PLACEHOLDER] How is your day?",
+ "replies": {"steady": "[PLACEHOLDER] Within tolerance.", "grumpy": "[PLACEHOLDER] Barely."},
+ "moods": [], "min_friendship": 0}
+```
+
+- `id` is a unique choice ID within this character's file. `choice` triggers refer to it.
+- `text` is the button text the player sees.
+- `replies` maps mood IDs to reply text. Always include the normal mood reply so it can serve as the fallback for any mood without its own reply.
+- `moods` lists the mood IDs in which this choice is available. An empty list means every mood.
+- `min_friendship` is a whole number from 0 to 100. The choice appears at or above that friendship.
+
+The conversation displays up to three choices, including the gift button when there is a gift available. Write choices that fit in this space.
+
+## Gifts and memories
+
+`gifts.liked` and `gifts.disliked` are lists of crop IDs. The lists may be empty, and a crop can appear only once between them. The current IDs from `data/crops.json` are `biscuit_reed`, `dust_turnip`, `bubble_pods`, `suncatch_squash` and `lensberry`. Crops absent from both lists are neutral.
+
+`gifts.replies` must contain short texts for each of `liked`, `neutral` and `disliked`. The gift is one eligible crop from the player's farm harvest bin, once per player per character per day. Use a gift trigger to set the mood and friendship changes.
+
+`memory_lines` must contain one line for each of these keys.
+
+| Key | What the character recalls |
+|---|---|
+| `gift_liked` | A gift they liked |
+| `gift_disliked` | A gift they disliked |
+| `quest_done` | A completed quest |
+| `quest_declined` | A declined quest offer |
+| `quest_ignored` | A seen offer that expired |
+
+Each player has their own history with each character. The game stores up to six memories, and displays the newest if it is at most three days old. Keep the line general enough that it works for any gift or quest of that kind.
+
+## Mood quests
+
+The `quests` list is reserved for one non-repeatable mood quest per character in the next writing pass. Use the existing quest format in `data/quests.json` and the [quest design](quests_levels_story.md#5-the-quest-system). The quest needs a stable `id`, a `title`, the character's fixed ID as `giver`, `scope` set to `"player"`, `accept` set to `true`, `steps` with checks the game already supports, and modest `rewards`. Use `kind` from the existing quest format. An offer is shown in conversation while its gates hold. Once the player accepts it, it stays accepted regardless of later changes to mood or friendship.
+
+The new gates go inside the quest's `gates` object. `mood` names the character in `npc` and lists permitted mood IDs in `in`. `friendship` names the character in `npc` and the minimum friendship in `at_least` (a whole number from 0 to 100). Both use the same character and mood IDs as the rest of this guide. For example, the following gates require Bram to be cheerful and have at least 20 friendship with the player.
+
+```json
+"gates": {
+  "mood": {"npc": "bram", "in": ["cheerful"]},
+  "friendship": {"npc": "bram", "at_least": 20}
+}
+```
+
+Declining an offer hides it for the rest of the day. If an offer the player saw expires before acceptance, it can create a `quest_ignored` memory. A declined offer can create `quest_declined` and a completed quest can create `quest_done`.
+
+## Checking your work
+
+From the repository folder, run these commands in a terminal. On Windows, use the path to your Godot console executable in place of `godot` if it is not on your PATH.
+
+```sh
+python -m json.tool data/character_bram.json
+python tools/check_sp811.py
+godot --headless --path . --script res://tests/run_tests.gd -- --only=npc
+```
+
+Replace the filename in the first command with your character's file. It prints the JSON if the punctuation is valid, or tells you where to fix it. The second command checks player-facing text against [SP 811](../sp811.md). The Godot test checks all the character files for missing fields, unknown keys, invalid mood references, event names, crop IDs and out-of-range numbers. Look for `PASS` and a final count with zero failures. The runner deliberately prints one script error as part of its guard probe. A failure names the character or field to correct. Ask a developer to run the checks if you do not have Godot installed.
+
+The initial character files use provisional lines, mood IDs, triggers, gift preferences and numeric tuning. The conversation, gift actions and mood quests are added in the subsequent jobs of this slice.
