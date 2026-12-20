@@ -15,10 +15,13 @@ const SITES := {
 	F: {"pond": Vector2(11, -86), "ridge": Vector2(-15, -103)},
 	L: {"survey": Vector2(-54, -42), "wreck": Vector2(-31, -49)},
 	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106),
-		"downlink": Vector2(6, 118)},
+		"downlink": Vector2(6, 118), "depot": Vector2(-10, 121),
+		"salvage": Vector2(-22, 112), "touchdown": Vector2(-25, 99)},
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
+# Groups on the open ground behind the gantry, placed just before the field clumps.
+const GANTRY_SOUTH := ["downlink", "depot", "touchdown", "salvage"]
 # Model, radius, local x and z. The first piece is the centre.
 const RECIPES := {
 	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
@@ -49,6 +52,13 @@ const RECIPES := {
 		["solar_array_skid", 1.0, 2.55, 0]],
 	"corner": [["env_wind_sock_mast", 1.35, 0, 0], ["env_storm_marker_beacon", 0.5, -2.1, 0],
 		["env_storm_marker_beacon", 0.45, 0, 2.2], ["env_survey_stake_flag", 0.43, 2, 0]],
+	"depot": [["water_cistern", 1.7, 0, 0], ["twin_column_air_dryer", 1.3, 3.1, 0.5],
+		["ore_sorting_skip", 1.25, -3.1, 0.8], ["shipping_pallet", 1.15, 0.3, 3.1],
+		["harvest_crate", 0.8, 0.3, 3.1]],
+	"salvage": [["ore_sorting_skip", 1.1, 0, 0], ["env_old_lander_debris", 1.25, 2.45, -0.5],
+		["env_old_lander_debris", 0.8, -2.0, 1.0], ["env_dust_drift", 0.8, 0.3, 2.1]],
+	"touchdown": [["cracked_crater", 1.7, 0, 0], ["field_survey_tripod", 1.0, 2.8, 0.2],
+		["env_survey_stake_flag", 0.6, -2.4, 0.9], ["env_survey_stake_flag", 0.6, -0.4, -2.4]],
 }
 # Main model, base radius and a related model for the fringe.
 const FILL := {
@@ -257,6 +267,9 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 		var angle := phase + attempt * 2.399963
 		var radius := sqrt(float(attempt % 600)) * 1.35
 		var factor := 1.0 if attempt < 600 else (0.8 if attempt < 1200 else 0.63)
+		if site != "downlink" and site in GANTRY_SOUTH and attempt < 600:
+			# Stay by the chosen spot first, so each group reads where it was put.
+			radius = sqrt(float(attempt)) * 0.6
 		if site in RIDGE_INFILL or site == "downlink":
 			# Search narrow shelves densely. Try smaller footprints nearby
 			# before moving out to the rim, favouring full height.
@@ -350,7 +363,7 @@ func layout(world_seed: int) -> void:
 	var ridge_roll := 0
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:
-			if site in RIDGE_INFILL or site == "downlink":
+			if site in RIDGE_INFILL or site in GANTRY_SOUTH:
 				continue
 			var start := pieces.size()
 			_place_site(biome, site)
@@ -359,13 +372,14 @@ func layout(world_seed: int) -> void:
 		if biome == B:
 			ridge_roll = _roll
 	for biome: StringName in SITES:
-		# Reserve the narrow strip behind the gantry before scattering field
+		# Reserve the ground behind the gantry before scattering field
 		# clumps, without changing the earlier biomes' random sequence.
 		if biome == P:
-			var start := pieces.size()
-			_place_site(P, "downlink")
-			if pieces.size() > start:
-				centres.append(pieces[start].at)
+			for site: String in GANTRY_SOUTH:
+				var start := pieces.size()
+				_place_site(P, site)
+				if pieces.size() > start:
+					centres.append(pieces[start].at)
 		var c := BiomeData.centre(biome)
 		var reach := BiomeData.reach(biome)
 		for i: int in 350:

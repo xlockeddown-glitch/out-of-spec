@@ -259,11 +259,15 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_lit_material.emission_enabled = true
 		_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lit_material.emission_energy_multiplier = 2.5
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
-	concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	concrete.roughness = 0.95
-	VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
+	var concrete: StandardMaterial3D
+	if CuteLook.enabled():
+		concrete = CuteLook.cream_pad(SLAB_HALF_M)
+	else:
+		concrete = StandardMaterial3D.new()
+		concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
+		concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		concrete.roughness = 0.95
+		VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
 	var screen_material := StandardMaterial3D.new()
 	screen_material.albedo_color = Color(0.1, 0.4, 0.38)
 	screen_material.emission_enabled = true
