@@ -141,3 +141,39 @@ func test_cute_props_switch_on() -> String:
 	GameSettings.path = previous
 	GameSettings.reset()
 	return problem
+
+
+func test_cute_farm_names() -> String:
+	var previous := GameSettings.path
+	GameSettings.path = "user://test_cute_farm_settings.cfg"
+	GameSettings.reset()
+	GameSettings.set_cute_look(true)
+	var problem := ""
+	var lamps := RoadLamps.new()
+	lamps.build({})
+	var head := lamps.find_child("Head", true, false) as MeshInstance3D
+	if head == null or not head.mesh is SphereMesh or not RoadLamps.head_material(true).emission_enabled:
+		problem = "Cute road lamp lost its glowing Head"
+	lamps.free()
+	var signs := ExitSignposts.new()
+	signs.build({})
+	if signs.get_child_count() == 0:
+		problem = "Cute farm has no exit signs"
+	for post: Node in signs.get_children():
+		if not post.has_node("Board/Text") or not post.has_node("Arrow"):
+			problem = "Cute exit post lost Board/Text or Arrow"
+	signs.free()
+	var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var world := farm.get_node("WorldView/WorldViewport/World")
+	farm.call("_build_mine_gate")
+	CuteProps.tunnel(world.get_node("TunnelMouth"))
+	CuteProps.cal_pad(world.get_node("TunnelPad"), true)
+	CuteProps.cal_pad(world.get_node("FieldCalPad"), false)
+	for path: String in ["MineGate/Leaves", "MineGatePad", "TunnelMouth/Back", "TunnelPad/Shape", "FieldCalPad/Shape"]:
+		if not world.has_node(path):
+			problem = "Cute farm lost " + path
+	farm.free()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = previous
+	GameSettings.reset()
+	return problem

@@ -8,6 +8,8 @@ extends Node3D
 ## its sign can not be dug (is_blocked_cell). The meshes are simple stand-ins
 ## [PLACEHOLDER], not art.
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 ## The sign stands just off the pad's +x edge: its middle this far from the pad's.
 const SIGN_OFFSET_M: float = BiomeData.PAD_HALF_M + 0.7
 ## The sign's collider and footprint depth (z), in metres; its width is BOARD_SIZE.x.
@@ -183,5 +185,10 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		board.mesh = board_mesh
 		board.position = Vector3(0.0, POST_HEIGHT_M - BOARD_SIZE.y * 0.5, 0.0)
 		post.add_child(board)
+		if CuteLook.enabled():
+			CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
+			board.material_override = TunnelLook.flat_mat(CuteProps.INK)
+			CuteProps.parking_mark(board, BOARD_SIZE.z * 0.5)
+			CuteProps.marker_deck(slab, slab_mesh.size)
 		add_child(post)
 	refresh_hints()
