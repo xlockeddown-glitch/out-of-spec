@@ -266,6 +266,10 @@ func _ready() -> void:
 	var scatter := SurfaceScatter.new()
 	scatter.name = "SurfaceScatter"
 	$WorldView/WorldViewport/World.add_child(scatter)
+	if CuteLook.enabled():
+		var near_fill := MapFillNear.new()
+		near_fill.name = "MapFillNear"
+		$WorldView/WorldViewport/World.add_child(near_fill)
 	var env := EnvDressing.new()
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)

@@ -1,0 +1,366 @@
+extends RefCounted
+## Independent samples from the road renderer and authored scene, with no live edits.
+
+const SEEDS := [1, 357, 9001, 369]
+const FARM := "res://scenes/main_farm.tscn"
+
+var _roads: Array[PackedVector2Array] = []
+var _bounds: Array[Rect2] = []
+var _boxes: Array[Rect2] = []
+var _circles: Array[Vector3] = []
+
+
+func _circle(at: Vector2, radius: float) -> void:
+	_circles.append(Vector3(at.x, at.y, radius))
+
+
+func _scene(node: Node3D, parent: Transform3D) -> void:
+	var pose := parent * node.transform
+	if node is CollisionShape3D and not node.disabled:
+		var shape := (node as CollisionShape3D).shape
+		if shape is BoxShape3D:
+			var size: Vector3 = shape.size
+			var box := pose * AABB(-size * 0.5, size)
+			_boxes.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z))
+		elif shape is CylinderShape3D:
+			_circle(Vector2(pose.origin.x, pose.origin.z), shape.radius)
+	for child: Node in node.get_children():
+		if child is Node3D:
+			_scene(child, pose)
+
+
+func _geometry() -> void:
+	var farm := (load(FARM) as PackedScene).instantiate()
+	_scene(farm.get_node("WorldView/WorldViewport/World"), Transform3D.IDENTITY)
+	farm.free()
+	for i: int in PathNetwork.lines().size():
+		var samples := PackedVector2Array()
+		for row: Array in RoadSurface.samples(RoadSurface.drawing_line(i), true):
+			samples.append(row[0])
+		var box := Rect2(samples[0], Vector2.ZERO)
+		for point: Vector2 in samples:
+			box = box.expand(point)
+		_roads.append(samples)
+		_bounds.append(box.grow(6))
+	for plaza: Dictionary in StationLayout.plazas():
+		_circle(StationLayout.point(plaza.at), RoadSurface.plaza_m(plaza) + 1.2)
+		_circle(StationPlazas.sign_at(plaza), 1.2)
+		for at: Vector2 in StationPlazas.lamp_spots(plaza):
+			_circle(at, 0.4)
+	for id: StringName in BiomeMarkers.spoke_ids():
+		_circle(BiomeData.marker(id) + Vector2.RIGHT * BiomeMarkers.SIGN_OFFSET_M, BiomeMarkers.BOARD_SIZE.x * 0.5)
+	for entry: Dictionary in ExitSignposts.signs():
+		_circle(entry.at, ExitSignposts.FOOTPRINT_HALF_M)
+	for id: StringName in RoadLamps.lamp_ids():
+		for lamp: Vector2 in RoadLamps.spots(id):
+			_circle(lamp, RoadLamps.HEAD_SIZE_M * 0.5)
+	for door: Vector2 in PathNetwork.entrances():
+		_circle(door, 4)
+	for door: Vector3 in BigScatter.surface_ways_in():
+		_circle(Vector2(door.x, door.z), 4)
+	for pad: Vector2 in RoadLamps._pads():
+		var half := Vector2.ONE * (BiomeData.PAD_HALF_M + 2)
+		_boxes.append(Rect2(pad - half, half * 2))
+	var plot := Vector2.ONE * (BiomeData.PLOT_HALF_M + 1)
+	_boxes.append(Rect2(-plot, plot * 2))
+
+
+func _check(piece: Dictionary) -> String:
+	var at: Vector2 = piece.at
+	var radius: float = piece.radius
+	if radius <= 0 or piece.scale <= 0:
+		return "empty footprint"
+	for box: Rect2 in _boxes:
+		if at.distance_to(at.clamp(box.position, box.end)) <= radius:
+			return "pad, plot or scene shape %s" % box
+	for circle: Vector3 in _circles:
+		if at.distance_to(Vector2(circle.x, circle.y)) < circle.z + radius:
+			return "lamp, door, sign or plaza %s" % circle
+	# Distance from each segment to the entire disk, plus samples around its rim.
+	var margin := 0.6 if piece.place == &"" else 1.2
+	for i: int in _roads.size():
+		if not _bounds[i].has_point(at):
+			continue
+		var line := _roads[i]
+		for j: int in range(1, line.size()):
+			var closest := Geometry2D.get_closest_point_to_segment(at, line[j - 1], line[j])
+			if at.distance_to(closest) < radius + RoadSurface.reach_m(true) + margin:
+				return "drawn road %d" % i
+	for i: int in 17:
+		var sample := at if i == 16 else at + Vector2.from_angle(i * TAU / 16) * radius
+		if BiomeData.biome_at(sample) in [&"basalt_ridge", &"frost_flats"]:
+			return "outer biome"
+		for i_road: int in _roads.size():
+			if not _bounds[i_road].has_point(sample):
+				continue
+			for point: Vector2 in _roads[i_road]:
+				if point.distance_to(sample) < RoadSurface.reach_m(true) + margin:
+					return "road sample"
+	return ""
+
+
+## One metre samples of a full-size grass tuft, before any near decoration.
+## Count each eligible 10 m square once regardless of bed size.
+func _coverage(pieces: Array[Dictionary], world_seed: int) -> String:
+	var occupied := {}
+	for piece: Dictionary in pieces:
+		occupied[Vector2i((piece.at / 10.0).floor())] = true
+	var eligible := 0
+	var filled := 0
+	for x: int in range(-12, 12):
+		for z: int in range(-12, 12):
+			var square := Vector2i(x, z)
+			var corner := Vector2(square * 10)
+			var accepted := 0
+			for j: int in 100:
+				var at := corner + Vector2(j % 10, floori(j / 10.0)) + Vector2.ONE * 0.5
+				if not MapFillNear._region(at, 0.0):
+					continue
+				var tuft := MapFillNear._piece(&"grass_a", at, 0, 1)
+				if MapFillNear.problem(tuft, world_seed).is_empty():
+					accepted += 1
+				if accepted >= 25:
+					eligible += 1
+					if occupied.has(square):
+						filled += 1
+					break
+	print("Near %d coverage %d/%d eligible squares" % [world_seed, filled, eligible])
+	if eligible == 0 or filled * 100 < 45 * eligible:
+		return "Seed %d covered fewer than 45%% of eligible squares" % world_seed
+	return ""
+
+
+func test_layout() -> String:
+	_geometry()
+	for i: int in PathNetwork.lines().size():
+		if MapFillNear._drawing_line(i) != RoadSurface.drawing_line(i):
+			return "Near fill disagrees with painted road %d" % i
+	var held := SaveGame.snapshot()
+	var issue := ""
+	for world_seed: int in SEEDS:
+		# LandingDressing and the fixed hill mask use the active farm seed.
+		GameState.set_world_seed(world_seed)
+		SurfaceScatter.reset()
+		EnvScatter.reset()
+		issue = _check_seed(world_seed)
+		if not issue.is_empty():
+			break
+	SaveGame.restore(held)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
+
+
+func _check_seed(world_seed: int) -> String:
+	var saved := GameState.farm_to_dict()
+	var scatter := SurfaceScatter.new()
+	scatter.build(world_seed)
+	var env := EnvDressing.new()
+	env.build(world_seed)
+	MapFillNear.reset()
+	var start := Time.get_ticks_msec()
+	MapFillNear._prepare(world_seed, scatter)
+	var prepare := Time.get_ticks_msec() - start
+	start = Time.get_ticks_msec()
+	var pieces := MapFillNear.layout(world_seed)
+	var elapsed := Time.get_ticks_msec() - start
+	var node := MapFillNear.new()
+	start = Time.get_ticks_msec()
+	node.build(world_seed)
+	var build_ms := Time.get_ticks_msec() - start
+	env.free()
+	scatter.free()
+	var batches := node.get_child_count()
+	# Other suites may leave farm edits. Count allocated instances here.
+	var drawn := 0
+	var shadow_batches := 0
+	for drawing: MultiMeshInstance3D in node.get_children():
+		drawn += drawing.multimesh.instance_count
+		if drawing.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shadow_batches += 1
+		if drawing.visibility_range_end > 0 and drawing.visibility_range_end < 150:
+			node.free()
+			return "Overview would cull decoration"
+	node.free()
+	print("Near %d prepare %d, layout %d, build %d, total %d ms, %d batches (%d casting shadows)" % [
+		world_seed, prepare, elapsed, build_ms, prepare + elapsed + build_ms, batches, shadow_batches])
+	MapFillNear.reset()
+	if pieces != MapFillNear.layout(world_seed):
+		return "Seed %d changed after reset or without live scatter" % world_seed
+	if drawn != pieces.size():
+		return "Seed %d lost pieces while building" % world_seed
+	var places := {}
+	var counts := {}
+	var kinds := {}
+	var patches := 0
+	var large := 0
+	var cafes := {}
+	var plazas := {}
+	for piece: Dictionary in pieces:
+		var issue := _check(piece)
+		if issue.is_empty():
+			issue = MapFillNear.problem(piece, world_seed)
+		if not issue.is_empty():
+			return "Seed %d %s at %s hits %s" % [world_seed, piece.kind, piece.at, issue]
+		if piece.place != &"" and not places.has(piece.place):
+			var theme := String(piece.place).get_slice("_", 0)
+			for other: StringName in places:
+				if String(other).get_slice("_", 0) == theme and piece.at.distance_to(places[other]) < 22:
+					return "Repeated %s within 22 m" % theme
+			places[piece.place] = piece.at
+			kinds[theme] = int(kinds.get(theme, 0)) + 1
+			if kinds[theme] > 3:
+				return "Repeated %s more than three times" % theme
+		if piece.place != &"":
+			counts[piece.place] = int(counts.get(piece.place, 0)) + 1
+		if String(piece.place).begins_with("cafe_"):
+			cafes.get_or_add(piece.place, []).append(piece.kind)
+			if piece.kind == &"cute_fill_cafe_table":
+				for plaza: Dictionary in StationLayout.plazas():
+					if piece.at.distance_to(StationLayout.point(plaza.at)) <= 17:
+						plazas[plaza.id] = true
+		if piece.patch:
+			patches += 1
+			if piece.radius >= 1.5:
+				large += 1
+		elif piece.place == &"" and (piece.scale < 0.8 or piece.scale > 2.3):
+			return "Filler scale outside 0.8 to 2.3"
+	if plazas.size() < 3:
+		return "Expected cafes at three different plazas"
+	for cafe: Array in cafes.values():
+		var stools := cafe.count(&"cute_fill_cafe_stool")
+		if stools < 2 or stools > 3 or not cafe.has(&"cute_fill_parasol") or not cafe.has(&"cute_fill_flower_b"):
+			return "Incomplete cafe"
+	for count: int in counts.values():
+		if count < 3 or count > 10:
+			return "Invalid group size on seed %d" % world_seed
+	print("Near %d, %d pieces, %d patches (%d large), %d places" % [
+		world_seed, pieces.size(), patches, large, places.size()])
+	for area: Rect2 in [Rect2(-30, 25, 70, 20), Rect2(-60, -10, 35, 55), Rect2(76, 14, 28, 28), Rect2(35, 30, 50, 30)]:
+		var local := 0
+		for piece: Dictionary in pieces:
+			if area.has_point(piece.at):
+				local += 1
+		print(area, " pieces ", local)
+	var issue := _coverage(pieces, world_seed)
+	if not issue.is_empty():
+		return issue
+	if places.size() < 28 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
+		return "Too few places or cafes on seed %d" % world_seed
+	if patches < 100 or large < 40 or patches - large < 10 or pieces.size() < 1800 or pieces.size() > 2600:
+		return "Wrong decoration density on seed %d" % world_seed
+	return "" if saved == GameState.farm_to_dict() else "Layout changed world state or RNG"
+
+
+func test_models_exist() -> String:
+	for key: StringName in MapFillNear.SIZE:
+		var kind := key if key in MapFillNear.LIBRARY else StringName("cute_fill_" + String(key))
+		var path := MapFillNear.model_path(kind)
+		if not FileAccess.file_exists(path):
+			return "Missing near decoration %s" % path
+		if not ResourceLoader.exists(path):
+			if key not in [&"cafe_table", &"cafe_stool"] or GLTFDocument.new().append_from_file(path, GLTFState.new()) != OK:
+				return "Cannot load near decoration %s" % path
+	return ""
+
+
+func _shown(node: MapFillNear) -> int:
+	var total := 0
+	for child: MultiMeshInstance3D in node.get_children():
+		total += child.multimesh.visible_instance_count
+	return total
+
+
+func _edits(node: MapFillNear) -> String:
+	if not node.find_children("*", "CollisionObject3D", true, false).is_empty() or not node.find_children("*", "CollisionShape3D", true, false).is_empty():
+		return "Decoration has physics or interaction nodes"
+	var before := _shown(node)
+	var pieces := MapFillNear.layout(GameState.world_seed)
+	if before == 0 or before != pieces.size():
+		return "Expected every piece to draw before edits (%d/%d)" % [before, pieces.size()]
+	var edge := false
+	for chosen: Dictionary in pieces:
+		var cell := Terrain.cell_at(chosen.at + Vector2.RIGHT * chosen.radius)
+		if (edge and not chosen.patch) or cell == Terrain.cell_at(chosen.at):
+			continue
+		var issue := _edit_cell(node, pieces, before, cell)
+		if not issue.is_empty():
+			return issue
+		if chosen.patch:
+			return "" if edge else "No prop tested before patch"
+		edge = true
+	return "Missing patch crossing a cell boundary"
+
+
+func _edit_cell(node: MapFillNear, pieces: Array[Dictionary], before: int, cell: Vector2i) -> String:
+	var expected := before
+	for piece: Dictionary in pieces:
+		var at: Vector2 = piece.at
+		var low := Vector2(cell * Terrain.CELL_M)
+		if at.distance_to(at.clamp(low, low + Vector2.ONE * Terrain.CELL_M)) <= piece.radius + 0.001:
+			expected -= 1
+	for edit: Array in [[GameState.dug, GameState.terrain_changed, 1], [GameState.stone_pieces, GameState.stone_changed, 1], [GameState.structures, GameState.structures_changed, {}]]:
+		var store: Dictionary = edit[0]
+		var changed: Signal = edit[1]
+		store[cell] = edit[2]
+		changed.emit()
+		var hidden := _shown(node)
+		store.erase(cell)
+		changed.emit()
+		if hidden >= before or hidden != expected or _shown(node) != before:
+			return "Wrong visibility on %s at %s" % [changed.get_name(), cell]
+	return ""
+
+
+func test_drawing_and_edits() -> String:
+	var held := SaveGame.snapshot()
+	GameState.new_farm()
+	GameState.set_world_seed(357)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	var saved := GameState.farm_to_dict()
+	MapFillNear.reset()
+	var world := Node3D.new()
+	var scatter := SurfaceScatter.new()
+	scatter.name = "SurfaceScatter"
+	world.add_child(scatter)
+	world.add_child(EnvDressing.new())
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	var node := MapFillNear.new()
+	var start := Time.get_ticks_msec()
+	world.add_child(node)
+	print("Near first build with neighbours %d ms, %d batches" % [Time.get_ticks_msec() - start, node.get_child_count()])
+	var issue := _edits(node)
+	MapFillNear.reset()
+	start = Time.get_ticks_msec()
+	node.build(GameState.world_seed)
+	print("Near rebuild with cached models %d ms" % [Time.get_ticks_msec() - start])
+	world.free()
+	if saved != GameState.farm_to_dict():
+		issue = "Build or edits changed the farm or RNG"
+	SaveGame.restore(held)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
+
+
+func test_switch_off() -> String:
+	var held := SaveGame.snapshot()
+	var previous := CuteLook._command_line
+	var config := GameSettings._file
+	var loaded := GameSettings._loaded_from
+	GameSettings._file = ConfigFile.new()
+	GameSettings._loaded_from = GameSettings.path
+	CuteLook._command_line = false
+	var farm := (load(FARM) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var world := farm.get_node("WorldView/WorldViewport/World")
+	var ok := not CuteLook.enabled() and world.has_node("SurfaceScatter") and not world.has_node("MapFillNear")
+	farm.free()
+	CuteLook._command_line = previous
+	GameSettings._file = config
+	GameSettings._loaded_from = loaded
+	SaveGame.restore(held)
+	return "" if ok else "Original farm must omit MapFillNear"
