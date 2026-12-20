@@ -170,7 +170,7 @@ func test_standard_drift_reaches_mpe_in_about_60_days() -> String:
 	for id: String in gs.standard_ids():
 		var sensor: DriftingSensor = gs.get_sensor(id)
 		var days: float = sensor.mpe / sensor.daily_drift_rate
-		if id == gs.DIPSTICK_ID:
+		if id == gs.DIPSTICK_ID or id == gs.PROVER_ID:
 			if sensor.cal_interval_days < 100 or days < 4 * sensor.cal_interval_days:
 				problem = "The dipstick should drift very little in its long interval."
 		elif days < 55.0 or days > 65.0:

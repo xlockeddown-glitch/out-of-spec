@@ -100,6 +100,8 @@ signal routes_changed
 signal battery_changed
 ## A tank changed display step, band or empty state.
 signal fuel_changed
+## The farm storage tank, bulk order, book stock or proving run changed (slice 375).
+signal farm_fuel_changed
 ## The job board or the accepted jobs changed (paid calibration jobs).
 signal jobs_changed
 ## The lab grew, a build started or finished, or an area changed.
@@ -146,6 +148,12 @@ const FUEL_DIP_COUNT: String = "fuel_dip"
 const FUEL_DIP_MINUTES: float = 5.0
 ## The bench, the field pad and robots never calibrate the fuel gauge: only a dip does.
 const FUEL_GAUGE_BENCH_REFUSAL: String = "The fuel gauge is calibrated beside the tractor, after a dip."
+## Slice 375: farm storage tank, pump meter and prover can.
+const PUMP_METER_ID: String = FarmFuel.METER_ID
+const PROVER_ID: String = FarmFuel.PROVER_ID
+const PUMP_METER_BENCH_REFUSAL: String = "The pump meter is calibrated at the pump, after a proving run."
+const TANK_SPOT: Vector3 = FarmFuel.TANK_SPOT
+const PUMP_SPOT: Vector3 = FarmFuel.PUMP_SPOT
 const FM3_ID: String = "field_meter_dc"
 ## A soil probe read below ground is counted under these (+ "<zone>:<depth>") in
 ## action_counts: any read at that depth, and one at its repaired lift.
@@ -705,6 +713,11 @@ var fuel_in_hand: Dictionary = {}
 var rover_cans: Dictionary = {}
 ## Once-per-day kindness can stamp, stored alongside _talked_on.
 var _fuel_kind_day: Dictionary = {}
+## Farm storage tank liters at 15 degC, pending bulk order, book stock, and today's proving run (slice 375).
+var farm_fuel_tank: float = 0.0
+var farm_fuel_pending: float = 0.0
+var farm_fuel_book: float = 0.0
+var farm_fuel_proving: Dictionary = {}
 const FIELD_RESERVE_L: float = 10.0  # [PLACEHOLDER]
 const AUTOPILOT_FLARE_SPECIES: StringName = &"orbital_silk_spinner"
 ## Where the one rover is: "" on the farm, else a zone id (data/zones.json;
@@ -1277,7 +1290,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1464,6 +1477,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 		for id: Variant in kindness:
 			if not id is String or id == "" or (id as String).length() > CoopSession.MAX_TEXT or not kindness[id] is int or int(kindness[id]) < 0:
 				return "'_fuel_kind_day' has a bad entry."
+	var farm_fuel_problem: String = FarmFuel.saved_problem(data)
+	if farm_fuel_problem != "":
+		return farm_fuel_problem
 	var seen_owners: Array[String] = []
 	for rid: Variant in owners:
 		var owner_id: Variant = owners[rid]
@@ -2036,6 +2052,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	routes_changed.emit()
 	battery_changed.emit()
 	fuel_changed.emit()
+	farm_fuel_changed.emit()
 	sentinel_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
@@ -2159,6 +2176,20 @@ func put_farm(data: Dictionary) -> void:
 		dipstick.last_cal_day = today
 		dipstick.cal_due_day = today + dipstick.cal_interval_days
 		_issue_certificate(DIPSTICK_ID, today, null, null, true)
+	# Slice 375: grant pump meter and prover can to old saves, like the dipstick.
+	farm_fuel_tank = clampf(float(farm_fuel_tank), 0.0, FarmFuel.TANK_CAPACITY_L)
+	farm_fuel_pending = clampf(float(farm_fuel_pending), 0.0, FarmFuel.BULK_ORDER_L)
+	farm_fuel_book = clampf(float(farm_fuel_book), 0.0, FarmFuel.TANK_CAPACITY_L)
+	if not data["sensors"].has(PUMP_METER_ID):
+		var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
+		if meter != null:
+			meter.cal_due_day = today + meter.cal_interval_days
+	var prover: DriftingSensor = get_sensor(PROVER_ID)
+	if prover != null and not data["sensors"].has(PROVER_ID):
+		owned_standards[PROVER_ID] = today
+		prover.last_cal_day = today
+		prover.cal_due_day = today + prover.cal_interval_days
+		_issue_certificate(PROVER_ID, today, null, null, true)
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -2434,6 +2465,8 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 	var missing: String = _bench_problem(instrument_id)
 	if instrument_id == FUEL_GAUGE_ID and not at_tank and performed_by != MANAGER_ID:
 		missing = FUEL_GAUGE_BENCH_REFUSAL
+	if instrument_id == PUMP_METER_ID and not at_tank and performed_by != MANAGER_ID:
+		missing = PUMP_METER_BENCH_REFUSAL
 	if missing != "":
 		return {
 			"instrument_id": instrument_id,
@@ -6314,6 +6347,7 @@ func _on_day_started(day: int) -> void:
 	# now means it ran dry and the crops had no water.
 	var watered: bool = cistern_liters > 0.0
 	cistern_liters = CISTERN_CAPACITY_L
+	_deliver_farm_fuel()
 	_post_morning_dispatch(day)
 	# Courier returns land in the morning, before an audit that day.
 	_receive_oirm_returns(day)
@@ -9651,6 +9685,243 @@ func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 		post_phone("TRACTOR: Fuel gauge calibrated against the dipstick. Next due day %d." % record["due_day"])
 	else:
 		post_phone("TRACTOR: Fuel gauge adjusted. Not traceable (%s)." % record["standard_problem"])
+	return ""
+
+
+# --- Farm fuel tank and pump (slice 375) --------------------------------------
+
+## True when `player_id` stands on foot on the farm within reach of the pump.
+func farm_fuel_actor_near_pump(player_id: String = "") -> bool:
+	var who: String = _player(player_id)
+	var walkers: Node = _walkers()
+	if walkers.is_riding(who) or not walkers.is_out_on_farm(who) or place_of(who) != ZonePresence.FARM:
+		return false
+	var at: Variant = _walker_point(who)
+	return at != null and _flat_near(at, FarmFuel.PUMP_SPOT, FarmFuel.PUMP_REACH_M)
+
+
+## True when `rover_id` is a parked farm rover at the pump and `player_id` is beside or aboard it.
+func farm_fuel_tractor_near_pump(rover_id: String, player_id: String = "") -> bool:
+	var who: String = _player(player_id)
+	if rover_id == "" or rover_id == TUNNEL_ROVER or rover_is_away(rover_id) or place_of(who) != ZonePresence.FARM:
+		return false
+	var there: Variant = _rover_pose_now(rover_id)
+	if not there is Vector3 or not _flat_near(there, FarmFuel.PUMP_SPOT, FarmFuel.PUMP_REACH_M):
+		return false
+	var walkers: Node = _walkers()
+	if walkers.is_out(who):
+		return farm_fuel_actor_near_pump(who)
+	if walkers.is_riding(who):
+		return walkers.riding_rover(who) == rover_id
+	return rover_for(who) == rover_id
+
+
+## Sight tube reading, pump book stock, pending delivery, temperature and clue flag.
+func farm_fuel_status() -> Dictionary:
+	return FarmFuel.status(farm_fuel_tank, farm_fuel_book, farm_fuel_pending, FarmFuel.ambient_temp_c(GameClock.get_hour()))
+
+
+## Host: orders a 100 L bulk fuel delivery from Bram for 270 CR, delivered next morning.
+func order_bulk_fuel(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles bulk fuel orders."
+	var who: String = _player(player_id)
+	if place_of(who) not in [ZonePresence.FARM, ZonePresence.DOME]:
+		return "Order bulk fuel from the farm."
+	if farm_fuel_pending > FarmFuel.RESIDUE:
+		return "A bulk fuel delivery is already on the way."
+	if FarmFuel.TANK_CAPACITY_L - farm_fuel_tank < FarmFuel.BULK_ORDER_L - FarmFuel.RESIDUE:
+		return "The farm tank lacks room for %s L." % SP811.integer(int(FarmFuel.BULK_ORDER_L))
+	if credits < FarmFuel.BULK_ORDER_PRICE_CR:
+		return "Bulk fuel costs %s CR; balance %s CR." % [SP811.integer(FarmFuel.BULK_ORDER_PRICE_CR), SP811.integer(credits)]
+	add_credits(-FarmFuel.BULK_ORDER_PRICE_CR)
+	farm_fuel_pending = FarmFuel.BULK_ORDER_L
+	farm_fuel_changed.emit()
+	post_phone("BRAM: Bulk fuel order logged (%s L for %s CR). Delivery arrives tomorrow morning." % [
+		SP811.integer(int(FarmFuel.BULK_ORDER_L)), SP811.integer(FarmFuel.BULK_ORDER_PRICE_CR)])
+	return ""
+
+
+## Morning delivery of pending bulk fuel. Partial room delivers what fits and keeps the rest.
+func _deliver_farm_fuel() -> void:
+	if FarmCommands.guest or farm_fuel_pending <= FarmFuel.RESIDUE:
+		return
+	var room: float = maxf(0.0, FarmFuel.TANK_CAPACITY_L - farm_fuel_tank)
+	var delivered: float = minf(room, farm_fuel_pending)
+	if delivered <= FarmFuel.RESIDUE:
+		post_phone("BRAM: The farm fuel tank is full. %s L stays pending for tomorrow morning." % SP811.number(farm_fuel_pending, 1))
+		return
+	farm_fuel_tank = clampf(farm_fuel_tank + delivered, 0.0, FarmFuel.TANK_CAPACITY_L)
+	farm_fuel_pending = maxf(0.0, farm_fuel_pending - delivered)
+	if farm_fuel_pending < FarmFuel.RESIDUE:
+		farm_fuel_pending = 0.0
+	# Re-base the book on a new delivery so a stale clue does not stick forever.
+	farm_fuel_book = farm_fuel_tank
+	farm_fuel_changed.emit()
+	if farm_fuel_pending <= 0.0:
+		post_phone("BRAM: Delivered %s L to the farm fuel tank." % SP811.number(delivered, 1))
+	else:
+		post_phone("BRAM: Delivered %s L to the farm fuel tank; %s L stays pending for tomorrow morning." % [
+			SP811.number(delivered, 1), SP811.number(farm_fuel_pending, 1)])
+
+
+## Host: pours a held fuel can into the farm storage tank on foot at the pump.
+func pour_into_farm_tank(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles the farm fuel tank."
+	var who: String = _player(player_id)
+	if not farm_fuel_actor_near_pump(who):
+		return "Stand on foot beside the pump."
+	var can: float = fuel_can_in_hand(who)
+	var split: Dictionary = FarmFuel.pour_into_tank(farm_fuel_tank, can)
+	if not bool(split["ok"]):
+		if FarmFuel.TANK_CAPACITY_L - farm_fuel_tank < FarmFuel.POUR_MIN_SPACE_L:
+			return "The farm tank is full."
+		return "You have no fuel can in your hands."
+	var left: float = float(split["can"])
+	var poured: float = can - left
+	farm_fuel_tank = float(split["tank"])
+	farm_fuel_book = clampf(farm_fuel_book + poured, 0.0, FarmFuel.TANK_CAPACITY_L)
+	if RoverFuel.holding(left):
+		fuel_in_hand[who] = left
+	else:
+		fuel_in_hand.erase(who)
+	fuel_changed.emit()
+	farm_fuel_changed.emit()
+	post_phone("FUEL: %s L poured into the farm tank." % SP811.number(poured, 1))
+	return ""
+
+
+## Host: pumps from the farm tank into a parked tractor within reach of the pump.
+## `fill_up` = false pumps a preset 10 L as shown on the meter; true fills to capacity.
+func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "The host handles the farm fuel pump." }
+	var who: String = _player(player_id)
+	if not farm_fuel_tractor_near_pump(rover_id, who):
+		return { "ok": false, "reason": "Park the tractor beside the pump." }
+	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
+		return { "ok": false, "reason": "Wait for the tractor to stand still." }
+	if farm_fuel_tank <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "The farm fuel tank is empty." }
+	var tank_id: String = _tank_id(rover_id)
+	var before_15: float = rover_fuel_liters(rover_id)
+	var room_15: float = maxf(0.0, RoverFuel.TANK_L - before_15)
+	if room_15 <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "The tractor tank is full." }
+	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
+	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
+	var err: float = meter.error if meter != null else 0.0
+	var want_15: float = room_15 if fill_up else FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PRESET_L, temp_c, err)
+	var delivered_15: float = minf(want_15, minf(room_15, farm_fuel_tank))
+	if delivered_15 <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "Nothing to pump." }
+	farm_fuel_tank = maxf(0.0, farm_fuel_tank - delivered_15)
+	rover_fuel[tank_id] = clampf(before_15 + delivered_15, 0.0, RoverFuel.TANK_L)
+	_fuel_dips.erase(tank_id)
+	_fuel_clues.erase(tank_id)
+	var shown_l: float = FarmFuel.meter_reading_for_15(delivered_15, temp_c, err)
+	farm_fuel_book = maxf(0.0, farm_fuel_book - FarmFuel.liters_at_15_from_temp(shown_l, temp_c))
+	if meter != null and is_in_service(PUMP_METER_ID):
+		meter.add_usage(delivered_15)
+	fuel_changed.emit()
+	farm_fuel_changed.emit()
+	post_phone("PUMP: Meter %s L into tractor." % SP811.number(shown_l, 2))
+	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
+
+
+## Host: pumps from the farm tank into the player's can on foot at the pump.
+func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "The host handles the farm fuel pump." }
+	var who: String = _player(player_id)
+	if not farm_fuel_actor_near_pump(who):
+		return { "ok": false, "reason": "Stand on foot beside the pump." }
+	if farm_fuel_tank <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "The farm fuel tank is empty." }
+	var before_15: float = fuel_can_in_hand(who)
+	var room_15: float = maxf(0.0, RoverFuel.CAN_L - before_15)
+	if room_15 <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "Your can is full." }
+	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
+	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
+	var err: float = meter.error if meter != null else 0.0
+	var want_15: float = room_15 if fill_up else FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PRESET_L, temp_c, err)
+	var delivered_15: float = minf(want_15, minf(room_15, farm_fuel_tank))
+	if delivered_15 <= FarmFuel.RESIDUE:
+		return { "ok": false, "reason": "Nothing to pump." }
+	farm_fuel_tank = maxf(0.0, farm_fuel_tank - delivered_15)
+	fuel_in_hand[who] = clampf(before_15 + delivered_15, 0.0, RoverFuel.CAN_L)
+	var shown_l: float = FarmFuel.meter_reading_for_15(delivered_15, temp_c, err)
+	farm_fuel_book = maxf(0.0, farm_fuel_book - FarmFuel.liters_at_15_from_temp(shown_l, temp_c))
+	if meter != null and is_in_service(PUMP_METER_ID):
+		meter.add_usage(delivered_15)
+	fuel_changed.emit()
+	farm_fuel_changed.emit()
+	post_phone("PUMP: Meter %s L into fuel can." % SP811.number(shown_l, 2))
+	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
+
+
+## Host: runs a 10 L proving run into the prover can and returns the fuel to the tank (net zero).
+func prove_pump_meter(player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "The host handles the farm fuel pump." }
+	var who: String = _player(player_id)
+	if not farm_fuel_actor_near_pump(who):
+		return { "ok": false, "reason": "Stand on foot beside the pump." }
+	if not owned_standards.has(PROVER_ID):
+		return { "ok": false, "reason": "The prover can is not on the colony." }
+	if at_oirm.has(PROVER_ID):
+		return { "ok": false, "reason": "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID] }
+	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
+	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
+	var meter_err: float = meter.error if meter != null else 0.0
+	var nominal_15: float = FarmFuel.liters_at_15_for_meter_reading(FarmFuel.PROVER_NOMINAL_L, temp_c, meter_err)
+	if farm_fuel_tank < maxf(FarmFuel.PROVER_MIN_TANK_L, nominal_15):
+		return { "ok": false, "reason": "Need at least 10 L in the farm tank to prove the meter." }
+	var meter_reading: float = FarmFuel.PROVER_NOMINAL_L
+	var prover: DriftingSensor = get_sensor(PROVER_ID)
+	var true_vol_at_t: float = FarmFuel.volume_at_temp(nominal_15, temp_c)
+	var prover_reading: float = snappedf(maxf(0.0, true_vol_at_t + (prover.error if prover != null else 0.0)),
+		prover.resolution if prover != null and prover.resolution > 0.0 else 0.05)
+	if meter != null and is_in_service(PUMP_METER_ID):
+		meter.add_usage(nominal_15)
+	var today: int = GameClock.get_day_index()
+	farm_fuel_proving = {
+		"day": today,
+		"meter_reading": meter_reading,
+		"prover_reading": prover_reading,
+		"temp_c": temp_c,
+	}
+	farm_fuel_changed.emit()
+	var line: String = "PROVER: Meter %s L, prover %s L at %s °C." % [
+		SP811.number(meter_reading, 2), SP811.number(prover_reading, 2), SP811.number(temp_c, 1)]
+	post_phone(line)
+	return { "ok": true, "meter_reading": meter_reading, "prover_reading": prover_reading, "temp_c": temp_c, "day": today, "text": line, "reason": "" }
+
+
+## Host: adjusts the pump meter against the prover can after a same-day proving run.
+func adjust_pump_meter(player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "The host handles the farm fuel pump."
+	var who: String = _player(player_id)
+	if not farm_fuel_actor_near_pump(who):
+		return "Stand on foot beside the pump."
+	if farm_fuel_proving.is_empty() or int(farm_fuel_proving.get("day", -1)) != GameClock.get_day_index():
+		return "Prove the pump meter first today."
+	var record: Dictionary = calibrate(PUMP_METER_ID, who, true, 0.0, "", true)
+	if record.is_empty():
+		return "The pump meter could not be calibrated."
+	if record.get("refused", false):
+		return str(record.get("reason", "The pump meter could not be calibrated."))
+	farm_fuel_proving = {}
+	farm_fuel_book = farm_fuel_tank
+	farm_fuel_changed.emit()
+	if record["traceable"]:
+		post_phone("PUMP: Meter calibrated against the prover can. Next due day %d." % record["due_day"])
+	else:
+		post_phone("PUMP: Meter adjusted. Not traceable (%s)." % record["standard_problem"])
 	return ""
 
 

@@ -5,7 +5,10 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 ## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
-const NO_SCREEN_YET: Array[StringName] = []
+const NO_SCREEN_YET: Array[StringName] = [
+	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
+	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
+]
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
