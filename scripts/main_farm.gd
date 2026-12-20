@@ -78,7 +78,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
-@onready var _world_view: Control = $WorldView as Control
+@onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 @onready var _bram_bay: BramBay = %BramBay
 ## Ryan, 2026-11-22: "Pad by the airlock". Park here and press E to calibrate
@@ -711,7 +711,7 @@ func _tunnel_open() -> bool:
 ## Puts the verb prompt over the target, or hides it.
 func _update_verb_prompt() -> void:
 	var camera: Camera3D = _world_camera
-	var view: Control = _world_view
+	var view: PhoneWorldView = _world_view
 	var target: Dictionary = verb_target()
 	if target.is_empty() or camera == null:
 		_verb_prompt.clear()
@@ -720,7 +720,7 @@ func _update_verb_prompt() -> void:
 	if camera.is_position_behind(at):
 		_verb_prompt.clear()
 		return
-	_verb_prompt.limit = view.size
+	_verb_prompt.limit = view.clear_rect().size
 	_verb_prompt.label_origin = view.position
 	_verb_prompt.point_at(view.position + camera.unproject_position(at), String(target["verb"]), target["action"] as StringName)
 
