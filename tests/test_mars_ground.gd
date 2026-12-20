@@ -8,7 +8,7 @@ const MIN_APART: float = 0.06
 
 
 func _seen(id: StringName) -> Color:
-	return TerrainGround.ground_colour(id) * TerrainGround.GROUND_BASE
+	return TerrainGround.ground_colour(id, false) * TerrainGround.GROUND_BASE
 
 
 func _is_green(c: Color) -> bool:

@@ -27,7 +27,7 @@ func test_paths_palette() -> String:
 
 
 func _check_original(scope: Node3D) -> String:
-	var bands: Array[Array] = RoadSurface.bands()
+	var bands: Array[Array] = RoadSurface.bands(false)
 	if CuteLook.enabled() or bands.size() != 5:
 		return "Expected the original five road bands by default"
 	if TerrainGround.ROAD_TINT != Color(0.716, 0.559, 0.323, 0.0) or TerrainGround.PLAZA_TINT != Color(0.8, 0.66, 0.42, 0.0):
@@ -41,15 +41,35 @@ func _check_original(scope: Node3D) -> String:
 		return "Original ground shading changed"
 	# Godot 4.7.2, pre-slice 7ebe7549. The middle row includes a stretched mitre.
 	var line: Array = [Vector2(-2, 0), Vector2.ZERO, Vector2(0, 2)]
-	var rows: Array[Array] = RoadSurface.samples(line)
-	if rows.size() != 9 or not is_equal_approx(rows[4][1].length(), 1.4) or RoadSurface.reach_m() != 1.75:
+	var rows: Array[Array] = RoadSurface.samples(line, false)
+	if rows.size() != 9 or not is_equal_approx(rows[4][1].length(), 1.4) or RoadSurface.reach_m(false) != 1.75:
 		return "Original samples or clearance changed"
-	var arrays: Array = RoadSurface.line_mesh(line, {}).surface_get_arrays(0)
+	var arrays: Array = RoadSurface.line_mesh(line, {}, null, false).surface_get_arrays(0)
 	if arrays[Mesh.ARRAY_TEX_UV] != null or arrays[Mesh.ARRAY_VERTEX].size() != 480:
 		return "Original ribbon format changed"
-	if hash(arrays[Mesh.ARRAY_VERTEX]) != 306630201 or hash(arrays[Mesh.ARRAY_COLOR]) != 1119458752:
-		return "Original positions or colours changed"
-	if not TerrainGround.ground_colour(&"farm").is_equal_approx(BiomeData.ground_tint(&"farm").srgb_to_linear()):
+	# The flat first span runs east. Check every column boundary, lift and
+	# packed vertex colour against the shipped cross section.
+	var edges: Array[float] = [-1.75, -1.5, -1.35, 1.35, 1.5, 1.75]
+	var lifts: Array[float] = [0.035, 0.045, 0.05, 0.045, 0.035]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var start: int = 0
+	for i: int in bands.size():
+		if not is_equal_approx(bands[i][0], edges[i]) or not is_equal_approx(bands[i][1], edges[i + 1]) or bands[i][2] != lifts[i]:
+			return "Original band %d geometry changed" % i
+		var tint: Color = bands[mini(i, 4 - i)][3]
+		var finish: int = start + (288 if i == 2 else 48)
+		var bounds := AABB(points[start], Vector3.ZERO)
+		for k: int in range(start, finish):
+			var delta: Color = colours[k] - tint
+			if maxf(absf(delta.r), maxf(absf(delta.g), absf(delta.b))) > 1.0 / 255.0 or colours[k].a != 0.0:
+				return "Original band %d vertex tint changed" % i
+			if k < start + (36 if i == 2 else 6):
+				bounds = bounds.expand(points[k])
+		if not bounds.position.is_equal_approx(Vector3(-2, lifts[i], -edges[i + 1])) or not bounds.end.is_equal_approx(Vector3(-1.5, lifts[i], -edges[i])):
+			return "Original band %d first span changed: %s" % [i, bounds]
+		start = finish
+	if not TerrainGround.ground_colour(&"farm", false).is_equal_approx(BiomeData.ground_tint(&"farm").srgb_to_linear()):
 		return "Original biome multiplier changed"
 	var ground: TerrainGround = _painted_ground(scope)
 	if ground.surface_colour(Vector2(29, -10)) != TerrainGround.ROAD_TINT:
@@ -72,15 +92,15 @@ func _painted_ground(scope: Node3D) -> TerrainGround:
 func _check_cute(scope: Node3D) -> String:
 	var ground: TerrainGround = _painted_ground(scope)
 	ground._heights.resize(ground._tints.size())
-	for multiplier: Color in ground._biome_lean():
-		if multiplier.a != 1.0:
-			return "Biome alpha conflicts with plaza distance"
+	if ground.surface_colour(Vector2(6, 32)) != Color.WHITE:
+		return "Plaza colour must come only from the shared field"
 	if ground.surface_colour(Vector2(29, -10)) != Color.WHITE:
 		return "Ribbon paint leaked onto terrain"
-	for offset: float in [-2.0, -0.5, 0.0, 0.5, 2.0]:
-		var soil: Color = ground.surface_colour(Vector2(12.0 + offset, 32))
-		if not soil.is_equal_approx(Color(1, 1, 1, 0.5 + offset * 0.25)):
-			return "Station Square signed distance changed at %s" % offset
+	for plaza: Dictionary in StationLayout.plazas():
+		if RoadSurface.plaza_m(plaza) != StationLayout.plaza_radius(plaza) * 0.625:
+			return "Expected a compact drawn plaza"
+	if RoadSurface.plaza_m(StationLayout.plazas()[0]) != 3.75:
+		return "Station Square should retain its six metre gameplay radius"
 	if CuteLook.SAND != Color("#EBD6AA") or CuteLook.RIM != Color("#CFA978"):
 		return "Packed sand or rim differs from the palette"
 	if CuteLook.CLAY != Color("#D99A72") or CuteLook.BIOMES[&"badlands"] != Color8(201, 128, 106):
@@ -88,11 +108,11 @@ func _check_cute(scope: Node3D) -> String:
 	if CuteLook.BIOMES[&"farm"] != Color8(143, 191, 122) or CuteLook.BIOMES[&"frost_flats"] != Color("#CCC5E1"):
 		return "Lawn or frost differs from the palette"
 	for id: StringName in CuteLook.BIOMES:
-		if not TerrainGround.ground_colour(id).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
+		if not TerrainGround.ground_colour(id, true).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
 			return "Ground swatch mismatch for %s" % id
 	var bend: Array = [Vector2(-8, 0), Vector2.ZERO, Vector2(0, 8)]
 	var curved: int = 0
-	for row: Array in RoadSurface.samples(bend):
+	for row: Array in RoadSurface.samples(bend, true):
 		var point: Vector2 = row[0]
 		var side: Vector2 = row[1]
 		if not is_equal_approx(side.length(), 1.0):
@@ -101,7 +121,7 @@ func _check_cute(scope: Node3D) -> String:
 			curved += 1
 	if curved < 4:
 		return "Expected intermediate points through the bend"
-	var mesh: ArrayMesh = RoadSurface.line_mesh(bend, {})
+	var mesh: ArrayMesh = RoadSurface.line_mesh(bend, {}, null, true)
 	var colours: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	for swatch: Color in [CuteLook.SAND, CuteLook.RIM]:
 		var found: bool = false
@@ -133,13 +153,13 @@ func _check_geometry(_scope: Node3D) -> String:
 		[Vector2(0, -2), origin],
 	]:
 		# A winding correction could hide an inside edge that runs backwards.
-		var rows: Array[Array] = RoadSurface.samples(line)
+		var rows: Array[Array] = RoadSurface.samples(line, true)
 		for i: int in range(1, rows.size()):
 			var travel: Vector2 = rows[i][0] - rows[i - 1][0]
 			var across: Vector2 = rows[i][1] - rows[i - 1][1]
 			if travel != Vector2.ZERO and travel.length() <= across.length() * BiomeData.ROAD_HALF_M:
 				return "Inner edge folded for %s" % [line]
-		var mesh: ArrayMesh = RoadSurface.line_mesh(line, {})
+		var mesh: ArrayMesh = RoadSurface.line_mesh(line, {}, null, true)
 		if mesh == null:
 			return "Missing ribbon for %s" % [line]
 		var arrays: Array = mesh.surface_get_arrays(0)
@@ -161,9 +181,9 @@ func _check_geometry(_scope: Node3D) -> String:
 		# Four straight strips of eight quads, then 14 triangles per cap step.
 		if line.size() == 2 and (not junction or points.size() != 4 * 48 + 2 * RoadSurface.CAP_STEPS * 42):
 			return "Both capped roads must cover their shared centre"
-		if line == [origin, end] and (mesh.get_aabb().position.x != -RoadSurface.reach_m() or mesh.get_aabb().end.x != end.x + RoadSurface.reach_m()):
+		if line == [origin, end] and (mesh.get_aabb().position.x != -RoadSurface.reach_m(true) or mesh.get_aabb().end.x != end.x + RoadSurface.reach_m(true)):
 			return "Dead end clearance differs from the cap radius"
-	if RoadSurface.line_mesh([end, end], {}) != null:
+	if RoadSurface.line_mesh([end, end], {}, null, true) != null:
 		return "Coincident endpoints must produce no mesh"
 	return ""
 
@@ -212,6 +232,42 @@ func _check_sky(scope: Node3D) -> String:
 	return problem
 
 
+func _inset(image: Image, x: float, z: float) -> float:
+	var p := Vector2i((Vector2(x, z) + RoadSurface.ORIGIN) * RoadSurface.SCALE)
+	return image.get_pixelv(p).r * 2.0 - 1.0
+
+
+func test_path_web() -> String:
+	var field := PackedFloat32Array()
+	field.resize(RoadSurface.SIDE * RoadSurface.SIDE)
+	field.fill(-3.0)
+	var active := PackedInt32Array()
+	RoadSurface._stroke(field, active, Vector2(-10, 0), Vector2(10, 0), 1.5)
+	RoadSurface._stroke(field, active, Vector2.ZERO, Vector2(0, 10), 1.5)
+	RoadSurface._stroke(field, active, Vector2(-10, -3.6), Vector2(10, -3.6), 1.5)
+	var image: Image = RoadSurface.close_field(field, active)
+	if _inset(image, 1.6, 1.6) <= 0.0 or _inset(image, 2.1, 2.1) >= 0.0:
+		return "Expected a rounded inner web at the T"
+	if _inset(image, 0, 1.5) < 0.4 or _inset(image, 6, -1.8) < 0.4:
+		return "A rim crosses the body or splits two close lanes"
+	return ""
+
+
+func test_drawn_destinations() -> String:
+	for i: int in PathNetwork.paths().size():
+		var path: Dictionary = PathNetwork.paths()[i]
+		var original: Array = PathNetwork.lines()[i].duplicate()
+		var line: Array = RoadSurface.drawing_line(i)
+		if path.to == "landing_slab" and line.back() != Vector2(0, 102):
+			return "Landing approach must reach the slab"
+		var start: Vector2 = line.front()
+		if path.from == "farm" and maxf(absf(start.x), absf(start.y)) != 12.0:
+			return "Farm approach stops short"
+		if PathNetwork.lines()[i] != original:
+			return "Drawing changed a gameplay line"
+	return ""
+
+
 func test_ground_ready_and_rebuild() -> String:
 	return _in_mode(true, _check_rebuild)
 
@@ -227,14 +283,25 @@ func _check_rebuild(scope: Node3D) -> String:
 	scope.add_child(roads)
 	scope.add_child(ground)
 	(Engine.get_main_loop() as SceneTree).root.add_child(scope)
-	if ground.material == source or roads.material != ground.material or roads.get_child_count() == 0:
+	if ground.material == source or roads.material != ground.material or roads._mask == null:
 		return "Roads did not wait for Ground's private material"
 	var chunk: MeshInstance3D = ground._chunks[Vector2i(-8, -8)]
 	if chunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null:
 		return "Terrain UVs conflict with road coverage"
 	CuteLook._command_line = false
-	roads._build(0)
-	var ribbon := roads.get_node("Road_0") as MeshInstance3D
-	if ribbon.material_override != ground.material or ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] == null:
+	var cell := Vector2i(0, 48)
+	var old: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	GameState.dug[cell] = 1
+	roads._on_terrain_changed()
+	var cut: bool = _inset(roads._coverage_mask(), 1, 97) > 0.0
+	GameState.dug = old
+	roads._on_terrain_changed()
+	if not cut or roads._dug != old or roads.material != ground.material or _inset(roads._coverage_mask(), 1, 97) > 0.0:
 		return "A setting flip changed the active road mode"
+	for pad: Rect2 in RoadSurface.pad_rects():
+		var centre: Vector2 = pad.get_center()
+		if _inset(roads._cuts, centre.x, centre.y) < 0.0:
+			return "Missing marker cut at %s" % centre
+	if _inset(roads._cuts, 0, 103) < 0.0 or _inset(roads._cuts, 0, 101) > 0.0:
+		return "Mask must cut the slab but leave its approach"
 	return ""

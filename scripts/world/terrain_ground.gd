@@ -222,17 +222,7 @@ static func paint_weight(gap: float) -> float:
 ## short fade. Only the points near each road line are visited. Paint only: no height.
 func _paint_roads() -> void:
 	if cute:
-		# The ribbon supplies all road colour. Store signed plaza distance in
-		# alpha so the shader can resolve a narrow edge across metre-wide cells.
-		for plaza: Dictionary in StationLayout.plazas():
-			var centre: Vector2 = StationLayout.point(plaza.get("at"))
-			var size_m: float = StationLayout.plaza_radius(plaza)
-			var extent: int = ceili(size_m) + 2
-			for z: int in range(maxi(-half_m, floori(centre.y) - extent), mini(half_m, ceili(centre.y) + extent) + 1):
-				for x: int in range(maxi(-half_m, floori(centre.x) - extent), mini(half_m, ceili(centre.x) + extent) + 1):
-					var distance_m: float = Vector2(x, z).distance_to(centre) - size_m
-					var idx: int = _index(x, z)
-					_tints[idx].a = minf(_tints[idx].a, clampf(0.5 + distance_m * 0.25, 0.0, 1.0))
+		# RoadSurface bakes roads and plazas together on the private material.
 		return
 	var weights: Dictionary[int, float] = {}
 	var reach: float = BiomeData.ROAD_HALF_M - ROAD_PAINT_INSET_M + ROAD_PAINT_FADE_M
@@ -519,7 +509,7 @@ func _biome_lean() -> PackedColorArray:
 
 ## The colour the vertex carries on level ground in biome `id`: its ground_tint (an
 ## sRGB colour as seen) in the shader's linear terms, led by BIOME_STRENGTH from white.
-static func ground_colour(id: StringName, use_cute: bool = CuteLook.enabled()) -> Color:
+static func ground_colour(id: StringName, use_cute: bool) -> Color:
 	if use_cute:
 		var swatch: Color = CuteLook.BIOMES.get(id, CuteLook.CLAY)
 		return swatch.srgb_to_linear()

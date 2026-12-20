@@ -95,7 +95,7 @@ func test_detail_map_and_shader() -> String:
 
 
 func test_road_ribbon_alpha() -> String:
-	var mesh: ArrayMesh = RoadSurface.line_mesh(BiomeData.road(&"frost_flats"), {})
+	var mesh: ArrayMesh = RoadSurface.line_mesh(BiomeData.road(&"frost_flats"), {}, null, false)
 	if mesh == null:
 		return "Missing road ribbon."
 	var colours: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -118,7 +118,7 @@ func test_ground_alpha_and_height() -> String:
 			fail = "Detail on paint at %s." % at
 	for p: Vector2i in [Vector2i.ZERO, Vector2i(-70, -118), Vector2i(0, -95)]:
 		var i: int = ground._index(p.x, p.y)
-		var expected: Color = ground._tint(Terrain.natural(p)) * TerrainGround.ground_colour(BiomeData.biome_at(Vector2(p)))
+		var expected: Color = ground._tint(Terrain.natural(p)) * TerrainGround.ground_colour(BiomeData.biome_at(Vector2(p)), false)
 		if ground._tints[i].a != 1.0 or not ground._tints[i].is_equal_approx(expected):
 			fail = "Open tint changed at %s." % p
 		if not is_equal_approx(ground._heights[i], Terrain.point_height(p, GameState.dug)):

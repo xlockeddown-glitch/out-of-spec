@@ -275,7 +275,7 @@ func test_a_rock_is_dressing_only() -> String:
 ## Guards pure Frost ground only; near the biome edge the paint blends with a neighbour's.
 func test_the_road_still_shows_against_the_frost_ground() -> String:
 	var ground := TerrainGround.new()
-	var tint: Color = TerrainGround.ground_colour(&"frost_flats")
+	var tint: Color = TerrainGround.ground_colour(&"frost_flats", false)
 	var worst: float = INF
 	for height: float in [0.0, 1.0, 2.0, 3.0]:
 		var plain: Color = ground._tint(height) * tint

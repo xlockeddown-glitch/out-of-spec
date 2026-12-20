@@ -148,9 +148,9 @@ func test_level_ground_keeps_its_color() -> String:
 	var problem: String = ""
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
-			if Terrain.is_level(Vector2(x, z)) and absi(x) <= int(BiomeData.PLOT_HALF_M) and absi(z) <= int(BiomeData.PLOT_HALF_M) and not ground._tints[ground._index(x, z)].is_equal_approx(TerrainGround.ground_colour(&"farm")):
+			if Terrain.is_level(Vector2(x, z)) and absi(x) <= int(BiomeData.PLOT_HALF_M) and absi(z) <= int(BiomeData.PLOT_HALF_M) and not ground._tints[ground._index(x, z)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
 				problem = "Level ground is tinted at (%d, %d)." % [x, z]
-	if ground._tints[ground._index(48, 47)].is_equal_approx(TerrainGround.ground_colour(&"farm")):
+	if ground._tints[ground._index(48, 47)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
 		problem = "A hill must not look like level ground."
 	ground.free()
 	return problem

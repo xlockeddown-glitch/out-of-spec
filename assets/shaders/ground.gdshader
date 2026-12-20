@@ -35,6 +35,9 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
+uniform sampler2D path_rings : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D path_field : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D path_cuts : filter_nearest, repeat_disable, hint_default_black;
 uniform vec4 cute_sand : source_color;
 uniform vec4 cute_rim : source_color;
 uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
@@ -129,6 +132,28 @@ vec3 clay_color(vec2 at) {
 	return cute_clay.rgb * mix(tint, vec3(1.12, 1.08, 1.26), smoothstep(0.55, 0.95, t));
 }
 
+// Distances in metres, sampled in world space with the same footprint as the soil.
+vec3 paving(vec2 at, float inset, float plaza, float pixel) {
+	float fine = 1.0 - smoothstep(0.024, 0.065, pixel);
+	float broad = value_noise(at * 0.53) - 0.5;
+	float grain = (value_noise(at * 12.0) - 0.5) * fine;
+	vec3 sand = cute_sand.rgb * (1.0 + 0.17 * broad + 0.12 * grain);
+	vec2 grid = at * 1.65;
+	vec2 cell = floor(grid);
+	float seed = cell_hash(cell);
+	vec2 offset = vec2(cell_hash(cell + 31.0), cell_hash(cell - 57.0));
+	vec2 d = fract(grid) - 0.22 - offset * 0.56;
+	float radius = mix(0.07, 0.18, fract(seed * 43.0));
+	float pebble = 1.0 - smoothstep(radius * 0.65, radius + 0.035, length(d * vec2(1.0, 1.45)));
+	vec3 stone = mix(cute_clay.rgb, vec3(1.0, 0.91, 0.71), smoothstep(0.77, 0.94, seed));
+	sand = mix(sand, stone, 0.72 * pebble * step(0.68, seed) * fine);
+	float ring = abs(plaza - 1.23);
+	sand = mix(sand, cute_clay.rgb, 0.43 * (1.0 - smoothstep(0.07, 0.14, ring)));
+	sand = mix(sand, vec3(1.0, 0.90, 0.68), 0.55 * (1.0 - smoothstep(0.03, 0.09, abs(plaza - 1.46))));
+	vec3 rim = cute_rim.rgb * mix(0.73, 1.0, smoothstep(0.02, 0.18, inset));
+	return mix(rim, sand, smoothstep(0.12, 0.30, inset));
+}
+
 float surface_detail(vec2 at) {
 	vec2 footprint = fwidth(at);
 	float pixels = cell_m / max(max(footprint.x, footprint.y), 0.00001);
@@ -183,18 +208,20 @@ void fragment() {
 		// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
 		if (!biome_map) {
 			if (cute_amount > 0.0) {
-				// Apply the base after blending linear swatches. UV.x covers the ribbon,
-				// while vertex alpha encodes plaza distance over +/- two metres.
-				float soil = 1.0 - UV.x;
+				vec2 at = world_at.xz;
+				vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
+				float inset = texture(path_field, uv).r * 2.0 - 1.0;
+				float pixel = length(fwidth(at));
+				float cover = smoothstep(0.0, max(0.075, pixel), inset) * (1.0 - texture(path_cuts, uv).r);
 				ground = COLOR.rgb;
-				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * soil * 0.25);
+				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * 0.25);
 				float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
-				ground = mix(ground, clay_color(world_at.xz), 0.18 * warmth * soil);
-				ground *= 1.0 + surface_detail(world_at.xz) * soil * (1.0 - wall);
-				// Use the deeper inset at junctions so no plaza rim crosses a road.
-				float inset = max((0.5 - COLOR.a) * 4.0, UV.y);
-				vec3 plaza = mix(cute_rim.rgb, cute_sand.rgb, smoothstep(0.24, 0.34, inset));
-				ground = mix(ground, plaza, smoothstep(0.0, 0.24, inset)) * base.rgb;
+				ground = mix(ground, clay_color(at), 0.18 * warmth);
+				ground *= 1.0 + surface_detail(at) * (1.0 - wall);
+				if (cover > 0.0) {
+					ground = mix(ground, paving(at, inset, textureLod(path_rings, uv, 0.0).r * 2.0, pixel), cover);
+				}
+				ground *= base.rgb;
 			} else {
 				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
 				ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
