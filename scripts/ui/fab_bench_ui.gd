@@ -84,9 +84,7 @@ func _ready() -> void:
 	mechanics.add_child(_cost)
 	_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mechanics.add_child(_service)
-	for target: String in MechRules.DEFAULT_CONDITION:
-		_equipment.add_item(target.capitalize())
-		_equipment.set_item_metadata(_equipment.item_count - 1, target)
+	_list_equipment()
 	_service.pressed.connect(_work)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,6 +98,7 @@ func _ready() -> void:
 	_tabs.tab_changed.connect(_refresh.unbind(1))
 	GameState.workshop_changed.connect(_refresh)
 	GameState.npc_moods_changed.connect(_refresh)
+	GameState.rovers_changed.connect(_list_equipment)
 	_select_equipment()
 	hide()
 
@@ -108,8 +107,40 @@ func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
 	_result.text = ""
+	_list_equipment()
 	_refresh()
 	show()
+
+
+## The equipment rows (slice 380): one per rover, the player's own first, then the shared
+## field rover, then the other players' by owner name, and after them the other equipment
+## kinds. Each row's metadata is { "target", "rover" }; "rover" is "" for a suit or a robot.
+## The row that was picked stays picked when it is still there.
+func _list_equipment() -> void:
+	var picked: Dictionary = _equipment.get_selected_metadata() if _equipment.selected >= 0 else {}
+	_equipment.clear()
+	var own: String = GameState.rover_for(GameState.local_player_id)
+	_add_equipment("Your rover", MechRules.ROVER_TARGET, own)
+	_add_equipment("Tunnel rover", MechRules.ROVER_TARGET, GameState.TUNNEL_ROVER)
+	for rid: String in GameState.farm_rover_ids():
+		if rid != own:
+			_add_equipment("%s's rover" % Loadout.shown_name(str(GameState.loadout_of(GameState.owner_of_rover(rid)).get("name", ""))), MechRules.ROVER_TARGET, rid)
+	for target: String in MechRules.DEFAULT_CONDITION:
+		if target != MechRules.ROVER_TARGET:
+			_add_equipment(target.capitalize(), target, "")
+	for row: int in _equipment.item_count:
+		if _equipment.get_item_metadata(row) == picked:
+			_equipment.select(row)
+			return
+	_equipment.select(0)
+	if not picked.is_empty():
+		# The picked rover is gone, so the jobs and the lines are the first row's now.
+		_select_equipment()
+
+
+func _add_equipment(text: String, target: String, rover_id: String) -> void:
+	_equipment.add_item(text)
+	_equipment.set_item_metadata(_equipment.item_count - 1, { "target": target, "rover": rover_id })
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -129,7 +160,12 @@ func _select_equipment() -> void:
 
 
 func _target() -> String:
-	return str(_equipment.get_selected_metadata())
+	return str((_equipment.get_selected_metadata() as Dictionary).get("target", ""))
+
+
+## The picked row's rover id, or "" for a suit or a robot.
+func _rover() -> String:
+	return str((_equipment.get_selected_metadata() as Dictionary).get("rover", ""))
 
 
 func _refresh() -> void:
@@ -146,13 +182,13 @@ func _refresh() -> void:
 		_craft.disabled = _busy or refusal != ""
 	if _jobs.selected < 0:
 		return
-	var condition: float = MechRules.condition(GameState, _target())
+	var condition: float = MechRules.condition(GameState, _target(), _rover())
 	_condition.text = "Condition · %.1f %%" % condition
 	if condition < MechRules.WARN_AT:
 		_condition.text += " · Service recommended"
 	var repair: bool = _jobs.selected == 0
-	var job: Dictionary = MechRules.service(GameState, _target(), player) if repair else _jobs.get_selected_metadata()
-	var reason := MechRules.problem(GameState, job, player, repair)
+	var job: Dictionary = MechRules.service(GameState, _target(), player, _rover()) if repair else _jobs.get_selected_metadata()
+	var reason := MechRules.problem(GameState, job, player, repair, _rover())
 	_cost.text = reason
 	if not job.is_empty():
 		var parts: PackedStringArray = []
@@ -173,7 +209,7 @@ func _make() -> void:
 
 func _work() -> void:
 	if _jobs.selected == 0:
-		await _request(FarmCommands.request.bind(&"mech_repair", [_target()]), "Condition restored.")
+		await _request(FarmCommands.request.bind(&"mech_repair", [_target(), _rover()]), "Condition restored.")
 	else:
 		var upgrade: Dictionary = _jobs.get_selected_metadata()
 		await _request(FarmCommands.request.bind(&"mech_upgrade", [_target(), upgrade.id]), "Installed %s." % upgrade.display_name)
