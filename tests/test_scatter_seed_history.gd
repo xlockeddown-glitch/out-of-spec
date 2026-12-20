@@ -31,12 +31,25 @@ func test_ore_pockets_ignore_the_active_seed() -> String:
 	for world_seed: int in POCKET_SEEDS:
 		_start_on(world_seed)
 		var expected: Array[Vector2i] = OrePocket.cells(world_seed).duplicate()
+		var regrown: Array[Vector2i] = _replacements(world_seed, expected)
 		_start_on(0)
 		if OrePocket.cells(world_seed) != expected:
 			problem = "Seed %d's ore pockets moved with seed 0 active" % world_seed
 			break
+		if _replacements(world_seed, expected) != regrown:
+			problem = "Seed %d's replacement pockets moved with seed 0 active" % world_seed
+			break
 	_start_on(saved)
 	return problem
+
+
+## The seed stamp still matches after a reset, so the cells themselves must go.
+func test_reset_drops_the_layout_cells() -> String:
+	SurfaceScatter.shared_keep_clear(GameState.world_seed, false)
+	if SurfaceScatter._layout_clear.is_empty():
+		return "The layout cells were never built"
+	SurfaceScatter.reset()
+	return "" if SurfaceScatter._layout_clear.is_empty() else "reset() kept the layout cells"
 
 
 ## A second save in one run, or a guest who had a farm of their own open before joining
@@ -59,6 +72,13 @@ func test_second_farm_in_one_run_gets_its_own_layout() -> String:
 	var restored: String = GameState.farm_from_dict(saved)
 	PathNetwork.reset()
 	return problem if problem != "" else restored
+
+
+func _replacements(world_seed: int, pockets: Array[Vector2i]) -> Array[Vector2i]:
+	var grown: Array[Vector2i] = []
+	for from: Vector2i in pockets:
+		grown.append(OrePocket.replacement(world_seed, from, {}, {}, []))
+	return grown
 
 
 func _compare(switch_seed: bool) -> String:
@@ -94,4 +114,7 @@ func _layout() -> Dictionary[String, PackedByteArray]:
 		"big clutter": var_to_bytes(BigScatter.props(SEED)),
 		"small clutter": var_to_bytes(SurfaceScatter.props(SEED)),
 		"ore pockets": var_to_bytes(OrePocket.cells(SEED)),
+		"vents": var_to_bytes(BasaltDressing.spots(SEED)),
+		"clear cells": var_to_bytes(SurfaceScatter.shared_keep_clear(SEED, false)),
+		"drive clear cells": var_to_bytes(SurfaceScatter.shared_keep_clear(SEED, true)),
 	}
