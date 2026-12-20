@@ -70,10 +70,14 @@ func test_the_phone_size_follows_its_one_scale() -> String:
 	elif not is_equal_approx(hud.anchor_left, FieldPhoneHUD.LEFT_ANCHOR):
 		problem = "The phone must start at LEFT_ANCHOR."
 	hud.free()
-	for path: String in ["res://scenes/main_farm.tscn", "res://scenes/basalt_tunnels.tscn"]:
+	for zone: String in ["main_farm", "basalt_tunnels", "colony_mine", "flooded_aquifer",
+			"ice_caves", "olympus_caves", "polar_caps", "valles_marineris"]:
+		var path: String = "res://scenes/%s.tscn" % zone
 		var world: Control = (load(path) as PackedScene).instantiate().get_node("WorldView")
-		if not is_equal_approx(world.anchor_right, FieldPhoneHUD.LEFT_ANCHOR):
-			problem = "The world view in %s must end where the phone begins." % path
+		if not world is PhoneWorldView or world.anchor_right != 1.0 or world.anchor_bottom != 1.0:
+			problem = "The world in %s must use a full-window PhoneWorldView." % path
+		if world.get_node_or_null("WorldViewport") == null or not world.get_node_or_null("../HUDLayer/FieldPhoneHUD") is FieldPhoneHUD:
+			problem = "PhoneWorldView must find the world and the phone in %s." % path
 		world.get_parent().free()
 	return problem
 
@@ -271,3 +275,126 @@ func test_zero_steering_and_the_dig_stamp_are_gated() -> String:
 	if not stamp_ok:
 		return "A dig press while blocked must not count as ours."
 	return "" if stamp_set else "An ordinary dig press must be stamped."
+
+
+func test_phone_world_framing() -> String:
+	var host := Control.new()
+	var view := PhoneWorldView.new()
+	view.name = "WorldView"
+	view.stretch = true
+	host.add_child(view)
+	var viewport := SubViewport.new()
+	viewport.name = "WorldViewport"
+	view.add_child(viewport)
+	var target := Node3D.new()
+	viewport.add_child(target)
+	var camera := IsoCamera.new()
+	camera.target = target
+	camera.current = true
+	viewport.add_child(camera)
+	var layer := Control.new()
+	layer.name = "HUDLayer"
+	host.add_child(layer)
+	var phone: FieldPhoneHUD = HudScene.instantiate()
+	layer.add_child(phone)
+	var prompt := VerbPrompt.new()
+	host.add_child(prompt)
+	(Engine.get_main_loop() as SceneTree).root.add_child(host)
+	var problem: String = ""
+	if phone.mouse_filter != Control.MOUSE_FILTER_STOP or phone.mouse_force_pass_scroll_events:
+		problem = "The phone must catch mouse buttons and scrolling across its margin."
+	var start: Vector3 = camera.global_position
+	for pixels: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440),
+			Vector2(3440, 1440), Vector2(1280, 800)]:
+		layer.size = pixels
+		view.size = pixels
+		view._process(0.0)
+		var centre := Vector2(phone.position.x, pixels.y) * 0.5
+		if camera.unproject_position(target.global_position).distance_to(centre) > 0.5:
+			problem = "The target missed the clear centre at %s." % pixels
+		prompt.limit = view.clear_rect().size
+		if not prompt.point_at(pixels, "Inspect") or prompt.get_rect().end.x > phone.position.x or prompt.limit.y != pixels.y:
+			problem = "The prompt must stay beside the phone at %s." % pixels
+	camera.size = 32.0
+	view._process(0.0)
+	if camera.unproject_position(target.global_position).distance_to(view.clear_rect().get_center()) > 0.5:
+		problem = "Zoom must preserve the clear centre."
+	phone.hide()
+	view._process(0.0)
+	if camera.h_offset != 0.0 or camera.unproject_position(target.global_position).distance_to(view.size * 0.5) > 0.5:
+		problem = "Hiding the phone must restore full-window framing."
+	if camera.global_position != start:
+		problem = "Framing must leave the camera node in place."
+	host.free()
+	return problem
+
+
+func test_phone_world_without_a_phone_and_camera_swaps() -> String:
+	var view := PhoneWorldView.new()
+	var viewport := SubViewport.new()
+	viewport.name = "WorldViewport"
+	view.add_child(viewport)
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.size = Vector2(1920, 1080)
+	view._process(0.0)
+	var problem: String = ""
+	if view.clear_rect() != Rect2(0, 0, 1920, 1080):
+		problem = "With no phone the whole view is clear."
+	var first := IsoCamera.new()
+	var second := IsoCamera.new()
+	viewport.add_child(first)
+	viewport.add_child(second)
+	var phone := Control.new()
+	view.add_child(phone)
+	view._phone = phone
+	first.make_current()
+	view._process(0.0)
+	if problem.is_empty() and first.h_offset != 0.0:
+		problem = "A phone that is not laid out yet must not shift the view."
+	phone.position.x = 1428.0
+	view._process(0.0)
+	if problem.is_empty() and first.h_offset <= 0.0:
+		problem = "The phone must shift the current camera."
+	second.make_current()
+	view._process(0.0)
+	if problem.is_empty() and (first.h_offset != 0.0 or second.h_offset <= 0.0):
+		problem = "A camera swap must move the shift to the new camera."
+	view.free()
+	return problem
+
+
+func test_wind_fits_the_wide_view() -> String:
+	var view := PhoneWorldView.new()
+	var viewport := SubViewport.new()
+	viewport.name = "WorldViewport"
+	viewport.size = Vector2i(1920, 1080)
+	view.add_child(viewport)
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	var camera := IsoCamera.new()
+	viewport.add_child(camera)
+	var dust := CPUParticles3D.new()
+	dust.emission_box_extents = Vector3(16.0, 1.0, 16.0)
+	viewport.add_child(dust)
+	var wind: Vector3 = Vector3(1.0, 0.0, 0.5).normalized()
+	camera.h_offset = 5.0
+	FrostWind.fit_wind(camera, dust, wind, 16.0, 70)
+	var problem: String = ""
+	var fitted: int = dust.amount
+	if dust.emission_box_extents.x < camera.size * 0.5 * 1920.0 / 1080.0 or dust.emission_box_extents.y != 1.0:
+		problem = "The dust box must reach both sides of the view and keep its height."
+	elif not (dust.global_basis * dust.direction).is_equal_approx(wind):
+		problem = "Turning the box must not turn the wind."
+	elif not dust.global_position.is_equal_approx(camera.global_basis.x * 5.0):
+		problem = "The dust box must follow the shifted view centre."
+	elif fitted <= 70:
+		problem = "A wider box needs more dust to keep its density."
+	camera.size = 22.5
+	FrostWind.fit_wind(camera, dust, wind, 16.0, 70)
+	if problem.is_empty() and dust.amount != fitted:
+		problem = "A small view change must not restart the dust."
+	camera.size = 200.0
+	FrostWind.fit_wind(camera, dust, wind, 16.0, 70)
+	if problem.is_empty() and dust.amount != 70 * FrostWind.MAX_FIT_GAIN:
+		problem = "The dust count must stay capped."
+	view.free()
+	return problem
