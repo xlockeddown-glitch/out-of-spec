@@ -4,6 +4,7 @@ extends Node
 
 ## Phone-log lines replayed into the HUD when the tunnels load.
 const LOG_REPLAY_LINES: int = 6
+const BACK_ABOARD: String = "The rover moved. You are back aboard."
 ## With the rover in the other scene, these only say where it is.
 const ROVER_KEYS: Array[StringName] = [
 	&"rover_forward", &"rover_reverse", &"rover_till", &"rover_zero_steering", &"rover_dig", &"rover_fill", &"rover_lights"]
@@ -75,6 +76,10 @@ var _near_vent: String = ""
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 ## The "[E] verb" label over what the interact key would use.
 var _verb_prompt: VerbPrompt
+var _walkers: TunnelWalkers
+var _was_on_foot: bool = false
+## A local notice carried to the rebuilt depth's phone.
+static var _return_notice_pending: bool = false
 
 
 func _ready() -> void:
@@ -89,6 +94,15 @@ func _ready() -> void:
 		_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
+	if _can_walk_here():
+		_walkers = TunnelWalkers.new()
+		_walkers.name = "TunnelWalkers"
+		_walkers.rover = _rover
+		_walkers.camera = _world_camera as IsoCamera
+		_walkers.zone = _zone_id()
+		_walkers.depth = _built_depth
+		_walkers.grid = TunnelRock.grid()
+		_rover.get_parent().add_child(_walkers)
 	_hud.set_lights(GameState.rover_lights)
 	GameState.rover_lights_changed.connect(_show_lights)
 	var pause := PauseUI.new()
@@ -157,6 +171,9 @@ func _ready() -> void:
 	if _rover.away_text() == "":
 		_hud.push_log("LIGHTS: press " + Controls.prompt(&"rover_lights") + " to turn them low or on.")
 	_say_if_away()
+	if _can_walk_here() and _return_notice_pending:
+		_return_notice_pending = false
+		_hud.push_log(BACK_ABOARD)
 
 
 ## Builds this scene's depth and props. The Lava Tubes' are here; the Flooded Aquifer's
@@ -226,13 +243,35 @@ func _zone_id() -> String:
 	return ZoneDepth.ZONE
 
 
+func _can_walk_here() -> bool:
+	return _zone_id() in CoopWalkers.WALK_ZONES
+
+
+func _on_foot() -> bool:
+	return _can_walk_here() and CoopWalkers.is_in_zone(GameState.local_player_id, _zone_id())
+
+
+func _check_walker_return() -> void:
+	if _was_on_foot and (GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth):
+		CoopWalkers.went_in()
+		_was_on_foot = false
+		_return_notice_pending = true
+	# A depth rebuild carries this notice to the new phone. If the rover leaves
+	# the zone, or returns to this depth before the rebuild, say it here.
+	if _return_notice_pending and _can_walk_here() and (GameState.rover_zone != _zone_id() or GameState.rover_depth == _built_depth):
+		_return_notice_pending = false
+		_hud.push_log(BACK_ABOARD)
+
+
 func _process(_delta: float) -> void:
+	_check_walker_return()
+	_was_on_foot = _on_foot()
 	_resync_depth()
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	var reach: bool = _can_catch()
-	var rover_free: bool = _rover.away_text() == ""
+	var rover_free: bool = _rover.away_text() == "" and not _on_foot()
 	# A held beacon and an empty spot in reach: the spot wins over the Sentinel's
 	# catch, so the prompt and E agree on one target.
 	var spot_wins: bool = reach and rover_free and _holding_beacon \
@@ -348,7 +387,10 @@ func _enter_walk_hatch(id: String) -> void:
 
 ## What the pad's actions menu offers here. The zones add their own.
 func _menu_actions() -> Array[StringName]:
-	return ActionsMenuUI.tunnel_actions()
+	var actions: Array[StringName] = ActionsMenuUI.tunnel_actions()
+	if _can_walk_here():
+		actions.append(&"get_out_in")
+	return actions
 
 
 ## The phone's LOOM button, and its key.
@@ -374,6 +416,8 @@ func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
 	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
+	if _on_foot():
+		return { "at": at, "verb": "Get in rover", "action": &"get_out_in" } if _walkers.rover_in_reach() else {}
 	if _rover.away_text() != "":
 		return { "at": at, "verb": VERB_FARM }
 	if _exit_pad.rover_inside:
@@ -443,10 +487,21 @@ func _update_verb_prompt() -> void:
 	_verb_prompt.limit = _world_view.size
 	_verb_prompt.label_camera = _world_camera
 	_verb_prompt.label_origin = _world_view.position
-	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]))
+	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]), target.get("action", &"interact") as StringName)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var shared_pad_press: bool = event is InputEventJoypadButton and event.is_action_pressed(&"rover_lights")
+	if event.is_action_pressed(&"get_out_in") and (_on_foot() or not shared_pad_press):
+		get_viewport().set_input_as_handled()
+		_get_out_or_in()
+		return
+	if _on_foot() and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
+		get_viewport().set_input_as_handled()
+		# The drive axes walk the player; the remaining rover controls are refused.
+		if event.is_action_pressed(&"interact") or not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
+			_hud.push_log(CoopWalkers.REFUSAL)
+		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
 		get_viewport().set_input_as_handled()
 		return  # a swap is under way; a second one would be dropped
@@ -494,11 +549,54 @@ func _unhandled_input(event: InputEvent) -> void:
 		_rover.queue_command(RoverController.Command.FILL)
 
 
+func _get_out_or_in() -> void:
+	if CoopWalkers.asking or QuestsUI.other_panel_open(get_tree()) or SceneSwitcher.is_busy() or _moving or PlaytestNotes.is_typing():
+		return
+	if not _can_walk_here():
+		_hud.push_log(CoopWalkers.NOT_HERE)
+		return
+	if _on_foot():
+		CoopWalkers.asking = true
+		var refused: String = await FarmCommands.request(&"get_into_rover")
+		CoopWalkers.asking = false
+		if refused == "":
+			CoopWalkers.went_in()
+			_was_on_foot = false
+		elif is_inside_tree():
+			_hud.push_log("ON FOOT: " + refused)
+		return
+	if _rover.away_text() != "":
+		_say_if_away()
+		return
+	if not _rover.is_stopped():
+		_hud.push_log("ROVER: Stop the rover first.")
+		return
+	var at: Vector3 = _walkers.clear_spot()
+	if not at.is_finite():
+		_hud.push_log("ROVER: There is no room to get out here.")
+		return
+	CoopWalkers.asking = true
+	var problem: String = await FarmCommands.request(&"get_out_of_rover", [at.x, at.z])
+	CoopWalkers.asking = false
+	if problem == "" and is_inside_tree():
+		_was_on_foot = true
+		if GameState.rover_zone != _zone_id() or GameState.rover_depth != _built_depth:
+			# The host granted the request, then the rover moved before its answer arrived.
+			_check_walker_return()
+			return
+		CoopWalkers.went_out(at.x, at.z)
+		_hud.push_log("On foot. " + Controls.prompt(&"get_out_in") + " gets back in the rover.")
+	elif is_inside_tree():
+		_hud.push_log("ROVER: " + problem)
+
+
 func _on_battery_refused(reason: String) -> void:
 	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
 
 
 func _on_rover_entered_exit() -> void:
+	if _on_foot():
+		return
 	_hud.push_log("WAY UP: press " + Controls.prompt(&"interact") + " to go up." if _below else ("WAY HOME: press " + Controls.prompt(&"interact") + " to go back to the dome." if not GameState.rover_lent else "TUNNEL MOUTH: press " + Controls.prompt(&"interact") + " to leave."))
 
 
@@ -834,6 +932,8 @@ func _rebuild_basalt(cleared: bool) -> void:
 	var rock: TunnelRock = get_node_or_null("WorldView/WorldViewport/World/Rock") as TunnelRock
 	if rock != null:
 		rock.rebuild_from_layout()
+	if _walkers != null:
+		_walkers.grid = TunnelRock.grid()
 	_add_trail({"cleared": cleared})
 	_told_hub = ""
 
@@ -845,7 +945,7 @@ func _on_new_day(_day: int) -> void:
 
 
 func _can_catch() -> bool:
-	return (_rover.away_text() == "" and _rover.is_stopped() and not GameState.rover_lights
+	return (not _on_foot() and _rover.away_text() == "" and _rover.is_stopped() and not GameState.rover_lights
 		and GameState.sentinel_in_reach(_rover.global_position))
 
 
@@ -882,6 +982,9 @@ func _on_drift_changed(drift_deg: float, band: int) -> void:
 
 
 func _on_zero_pressed() -> void:
+	if _on_foot():
+		_hud.push_log(CoopWalkers.REFUSAL)
+		return
 	if _rover.away_text() != "":
 		_say_if_away()
 		return
@@ -901,6 +1004,9 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 
 
 func _on_slot_spool_pressed() -> void:
+	if _on_foot():
+		_hud.push_log(CoopWalkers.REFUSAL)
+		return
 	var replaced: bool = GameState.relay_slotted
 	if await FarmCommands.request(&"slot_spool_into_relay") and is_inside_tree():
 		if FarmCommands.guest:
@@ -1042,6 +1148,7 @@ func _leave_tunnels() -> void:
 
 ## A guest's copy of the farm may come after the host's yes.
 func _on_rover_place_changed() -> void:
+	_check_walker_return()
 	if GameState.rover_zone == _zone_id() and GameState.rover_depth != _built_depth and _rover.away_text() == "":
 		_rebuild_for_depth()
 	elif _move_granted and _rover.away_text() != "":

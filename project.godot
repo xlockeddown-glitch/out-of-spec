@@ -302,6 +302,7 @@ accept_job_5={
 3d_physics/layer_2="rover"
 3d_physics/layer_3="signal_occluder"
 3d_physics/layer_4="interactable"
+3d_physics/layer_5="walker_only"
 
 [rendering]
 

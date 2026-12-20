@@ -84,6 +84,7 @@ func _build_rack() -> void:
 	rack.name = "BeaconRack"
 	rack.position = LavaHub.rack_position()
 	add_child(rack)
+	TunnelWalker.prop_box(rack, Vector3(0, 0.8, 0), Vector3(2.0, 1.6, 0.84))
 	# Stepped basalt plinth, steel posts with brass gussets, timber top beam [PLACEHOLDER].
 	rack.add_child(_part(_box(Vector3(2.0, 0.16, 0.84)), Vector3(0.0, 0.08, 0.0), _flat(DARK)))
 	rack.add_child(_part(_box(Vector3(1.8, 0.10, 0.64)), Vector3(0.0, 0.20, 0.0), _flat(TunnelLook.BASALT_MID)))
@@ -115,6 +116,7 @@ func _build_board() -> void:
 	var board: Node3D = board_node("NOTICE BOARD")
 	board.position = LavaHub.board_position()
 	add_child(board)
+	TunnelWalker.prop_box(board, Vector3(0, 0.85, 0), Vector3(1.94, 1.7, 0.28))
 	# Frame the hub board under a sturdy support-beam arch [PLACEHOLDER].
 	TunnelLook.add_support_arch(board, Vector3(0.0, 0.0, -0.35), ARCH_SPAN_M, ARCH_HEIGHT_M)
 

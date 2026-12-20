@@ -136,6 +136,8 @@ static func tunnel_actions() -> Array[StringName]:
 ## The action each row sends: the entries this scene offers, then Bram's standards.
 func rows() -> Array[Dictionary]:
 	var made: Array[Dictionary] = []
+	if offered.has(&"get_out_in"):
+		made.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 	for entry: Dictionary in ENTRIES:
 		if offered.has(entry["action"]):
 			made.append(entry)
