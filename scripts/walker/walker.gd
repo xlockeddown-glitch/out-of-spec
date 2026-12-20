@@ -24,7 +24,7 @@ const FREE_SEARCH_M: float = 16.0
 const FREE_WAYS: int = 24
 
 var camera: Camera3D
-var model := WalkerModel.new()
+var model := WalkerModel.new(GameState.local_player_id)
 ## True while walk_run is held (set each physics tick, and by walk()).
 var running: bool = false
 

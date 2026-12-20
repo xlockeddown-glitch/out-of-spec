@@ -86,6 +86,10 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | L (in the tunnels) | Rover lights on or low (the Sentinel bolts from lights on). On the farm the headlights are automatic: on at night and in storms |
 | T (in Bram's bay) | Robots panel |
 | Y (in Bram's bay) | Bram re-torques the rover's wheel nuts, once they are due. While his quest "To the Click" is open, Torque to Spec plays first: hold Space, let go at the click line, Esc skips |
+| \ | On foot: buy a fuel can at Bram's bay, or pour the one you carry into the rover beside you |
+| = | On foot: put the fuel can on the rover's rack, or take it off |
+| - | On foot beside a rover: dip the fuel tank for its true level |
+| 0 | On foot beside a rover, after a dip: calibrate the fuel gauge |
 | K | Skills panel |
 | F6 | Pets panel at the farm or in the lab |
 | I | Tool Roll (what you hold: tools, crops, blocks, supplies) |

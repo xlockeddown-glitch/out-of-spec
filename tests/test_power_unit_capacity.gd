@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 256: Power Unit battery capacity. Pure Loadout/RoverBattery rules, host-only
+## Slice 256: Power Unit fuel range. Pure Loadout/RoverBattery rules, host-only
 ## GameState drain with owner/driver pack selection, old-save compatibility and empty stop.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -72,16 +72,16 @@ func test_twin_cell_host_loadout_drains_less_than_diesel() -> String:
 	var diesel: GameStateScript = _state()
 	diesel.set_loadout("", Loadout.encode({ Loadout.POWER: &"thermal_diesel_block" }))
 	diesel.add_rover_usage(1500.0, diesel.HOST_PLAYER_ID, diesel.ROVER)
-	var diesel_left: float = diesel.rover_charge(diesel.ROVER)
+	var diesel_left: float = diesel.rover_fuel_liters(diesel.ROVER)
 	var twin: GameStateScript = _state()
 	twin.set_loadout("", Loadout.encode({ Loadout.POWER: &"twin_cell_battery_pack" }))
 	twin.add_rover_usage(1500.0, twin.HOST_PLAYER_ID, twin.ROVER)
-	var twin_left: float = twin.rover_charge(twin.ROVER)
+	var twin_left: float = twin.rover_fuel_liters(twin.ROVER)
 	FarmCommands.guest = held
 	diesel.free()
 	twin.free()
-	if not is_equal_approx(diesel_left, 0.7) or not is_equal_approx(twin_left, 0.8):
-		return "Twin-cell must drain less than diesel (expected 0.8 vs 0.7, got %f vs %f)." % [twin_left, diesel_left]
+	if not is_equal_approx(diesel_left, 14.0) or not is_equal_approx(twin_left, 16.0):
+		return "Twin-cell must drain less than diesel (expected 16 L vs 14 L, got %f vs %f)." % [twin_left, diesel_left]
 	return ""
 
 
@@ -96,12 +96,12 @@ func test_guest_own_rover_uses_owners_pack_not_hosts() -> String:
 	var cap_no_arg: float = gs.rover_capacity(guest_rover)
 	var cap_host_arg: float = gs.rover_capacity(guest_rover, gs.HOST_PLAYER_ID)
 	gs.add_rover_usage(1000.0, gs.HOST_PLAYER_ID, guest_rover)
-	var left: float = gs.rover_charge(guest_rover)
+	var left: float = gs.rover_fuel_liters(guest_rover)
 	FarmCommands.guest = held
 	gs.free()
 	if not is_equal_approx(cap_no_arg, 0.8) or not is_equal_approx(cap_host_arg, 0.8):
 		return "Guest's own rover must use owner's capacity 0.8, got %f / %f." % [cap_no_arg, cap_host_arg]
-	return "" if is_equal_approx(left, 0.75) else "Guest's own rover must drain at 0.8 capacity (0.75 left), got %f." % left
+	return "" if is_equal_approx(left, 15.0) else "Guest's own rover must drain at 0.8 capacity (15 L left), got %f." % left
 
 
 func test_drivers_pack_is_used_when_driver_is_passed_or_active() -> String:
@@ -112,18 +112,18 @@ func test_drivers_pack_is_used_when_driver_is_passed_or_active() -> String:
 	gs.set_loadout("", Loadout.encode({ Loadout.POWER: &"thermal_diesel_block" }), gs.HOST_PLAYER_ID)
 	gs.set_loadout("", Loadout.encode({ Loadout.POWER: &"twin_cell_battery_pack" }), "player_2")
 	gs.add_rover_usage(1500.0, "player_2", gs.TUNNEL_ROVER)
-	var passed_left: float = gs.rover_charge(gs.TUNNEL_ROVER)
+	var passed_left: float = gs.rover_fuel_liters(gs.TUNNEL_ROVER)
 	# Without player_id, active CoopRovers.driver() supplies the pack.
 	CoopRovers._drivers[gs.ROVER] = ["player_2", Time.get_ticks_msec() + 5000]
 	var active_cap: float = gs.rover_capacity(gs.ROVER)
-	gs.drain_rover_battery(gs.ROVER, 1500.0)
-	var active_left: float = gs.rover_charge(gs.ROVER)
+	gs.drain_rover_fuel(gs.ROVER, 1500.0)
+	var active_left: float = gs.rover_fuel_liters(gs.ROVER)
 	CoopRovers._drivers = held_drivers
 	FarmCommands.guest = held
 	gs.free()
-	if not is_equal_approx(passed_left, 0.8):
-		return "Passing player_2 must drain with their 1.5 pack (0.8 left), got %f." % passed_left
-	if not is_equal_approx(active_cap, 1.5) or not is_equal_approx(active_left, 0.8):
+	if not is_equal_approx(passed_left, 16.0):
+		return "Passing player_2 must drain with their 1.5 pack (16 L left), got %f." % passed_left
+	if not is_equal_approx(active_cap, 1.5) or not is_equal_approx(active_left, 16.0):
 		return "Active driver's pack must be used when player_id is omitted, got cap=%f left=%f." % [active_cap, active_left]
 	return ""
 
@@ -152,26 +152,26 @@ func test_old_save_loads_and_drains_identically() -> String:
 	return ""
 
 
-func test_empty_pack_still_stops_with_big_capacity_part() -> String:
+func test_empty_tank_still_stops_with_big_capacity_part() -> String:
 	var gs: GameStateScript = _state()
 	var held: bool = FarmCommands.guest
 	FarmCommands.guest = false
 	gs.set_loadout("", Loadout.encode({ Loadout.POWER: &"twin_cell_battery_pack" }), gs.HOST_PLAYER_ID)
-	# Full 1.5x pack is 7500 m; 5000 m leaves 1/3, another 2500 m empties it.
+	# Full 1.5x tank is 7500 m; 5000 m leaves 1/3, another 2500 m empties it.
 	gs.add_rover_usage(5000.0, gs.HOST_PLAYER_ID, gs.ROVER)
-	var mid_empty: bool = RoverBattery.is_empty(gs.rover_charge(gs.ROVER))
+	var mid_empty: bool = RoverFuel.is_empty(gs.rover_fuel_liters(gs.ROVER))
 	gs.add_rover_usage(2500.0, gs.HOST_PLAYER_ID, gs.ROVER)
-	var at_zero: float = gs.rover_charge(gs.ROVER)
-	var now_empty: bool = RoverBattery.is_empty(at_zero)
+	var at_zero: float = gs.rover_fuel_liters(gs.ROVER)
+	var now_empty: bool = RoverFuel.is_empty(at_zero)
 	gs.rover_zone = gs.TUNNELS_ZONE
 	gs.add_rover_usage(7500.0, gs.HOST_PLAYER_ID, gs.TUNNEL_ROVER)
 	var zone_empty: bool = gs._zone_rover_empty()
 	FarmCommands.guest = held
 	gs.free()
 	if mid_empty:
-		return "A 1.5x pack must not be empty after 5000 m."
+		return "A 1.5x tank must not be empty after 5000 m."
 	if at_zero != 0.0 or not now_empty or not zone_empty:
-		return "A 1.5x pack at 0 must report empty (charge=%f, empty=%s, zone=%s)." % [at_zero, now_empty, zone_empty]
+		return "A 1.5x tank at 0 must report empty (liters=%f, empty=%s, zone=%s)." % [at_zero, now_empty, zone_empty]
 	return ""
 
 

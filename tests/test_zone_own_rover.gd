@@ -195,6 +195,7 @@ func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
 		var err: String = gs.move_rover(true, GUEST)
 		if err != "":
 			problems.append("Lend failed: %s" % err))
+	gs.rover_fuel[guest_rover] = 3.5
 	# The lender is forgotten mid-trip (evicted for room).
 	var players: Array[String] = [HOST]
 	gs._forget_a_guest(players)
@@ -207,7 +208,11 @@ func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
 		problems.append("A save made mid-trip after the lender left must load: %s / %s" % [err_load, back.rover_lent_from])
 	if back._orphaned_rover != guest_rover:
 		problems.append("Loading that save must mark the departed lender's rover to drop.")
+	if back.rover_fuel_liters(back.TUNNEL_ROVER) != 3.5:
+		problems.append("The lent tank must survive a save after the lender leaves.")
 	back.bring_rover_home()
+	if back.rover_fuel.has(guest_rover):
+		problems.append("A permanently dropped rover must release its tank.")
 	if back.rover_lent or back.rover_lent_from != "":
 		problems.append("Rescue after load must clear the lent state.")
 	if back.rover_owners.has(guest_rover) or back.rover_transforms.has(guest_rover):
@@ -238,6 +243,8 @@ func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
 	gs._forget_a_guest(players)
 	if gs._orphaned_rover != guest_rover:
 		problems.append("The forgotten lender's rover must be marked to drop.")
+	gs.drain_rover_fuel(gs.TUNNEL_ROVER, 100.0, GUEST)
+	var remaining: float = gs.rover_fuel_liters(gs.TUNNEL_ROVER)
 	# The same player id is known again before the trip ends.
 	gs.guest_ids["hashed_guest"] = GUEST
 	gs.ensure_player_rover(GUEST)
@@ -246,6 +253,9 @@ func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
 	gs.bring_rover_home()
 	if not gs.rover_owners.has(guest_rover) or gs.rover_owners[guest_rover] != GUEST:
 		problems.append("The returning owner keeps their rover when the trip ends.")
+	if remaining >= RoverFuel.TANK_L or gs.rover_fuel_liters(guest_rover) != remaining:
+		problems.append("The returning owner must keep the fuel used during the loan deducted.")
+	gs.free()
 	return "; ".join(problems)
 
 
@@ -513,8 +523,8 @@ func test_guest_cannot_lend_someone_elses_rover() -> String:
 
 func test_sync_and_protocol_include_rover_lent_from() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 131:
-		problems.append("Expected PROTOCOL 131, got %d" % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != 132:
+		problems.append("Expected PROTOCOL 132, got %d" % SessionScript.PROTOCOL)
 	if not "rover_lent_from" in SyncScript.SHOWN_BY[&"rover_place_changed"]:
 		problems.append("FarmSync.SHOWN_BY[rover_place_changed] must include rover_lent_from.")
 

@@ -19,7 +19,7 @@ const HOP_EASE_MPS: float = 0.5
 static var tethered: bool = false
 
 var camera: Camera3D
-var model := WalkerModel.new()
+var model := WalkerModel.new(GameState.local_player_id)
 ## Which moon the walker stands on (the hubs set it); any other place has the farm's pull.
 var moon: String = Shuttle.PHOBOS
 var _walked_s: float = 0.0

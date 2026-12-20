@@ -58,6 +58,7 @@ func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool
 	hud.set_uplink(true, 0.9, 171.0)
 	hud.set_speed(3.4)
 	hud.set_battery(0.62)
+	hud.set_fuel(0.0)
 	hud.set_drift(1.2, 1)
 	hud.set_relay(true, damaged, "2 (1 DAMAGED)", true, gossamer, false)
 	hud.set_encoder_wrap(true, true)

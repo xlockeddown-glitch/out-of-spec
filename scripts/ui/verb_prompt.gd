@@ -58,7 +58,11 @@ func _process(_delta: float) -> void:
 
 ## "[E] Calibrate": the key or button now in use and the verb ("Use" when it has none).
 static func text_for(verb: String, action: StringName = &"interact") -> String:
-	return "[%s] %s" % [Controls.prompt(action), verb if verb != "" else FALLBACK_VERB]
+	var key: String = Controls.prompt(action)
+	# On a pad the menu path can already spell out the whole verb.
+	if verb != "" and key == Controls.MENU_WORDS % verb.to_upper():
+		return "[%s]" % key
+	return "[%s] %s" % [key, verb if verb != "" else FALLBACK_VERB]
 
 
 ## The verb a target names: its `verb` property, or the fallback.

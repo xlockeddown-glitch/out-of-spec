@@ -470,6 +470,7 @@ func test_copied_positions_match_the_scene() -> String:
 		var pad: Node3D = world.get_node_or_null("FieldCalPad")
 		var lab: Node3D = world.get_node_or_null("Airlock")
 		var bay: Node3D = world.get_node_or_null("BramBay")
+		var stand: StaticBody3D = world.get_node_or_null("BramFuelStand")
 		if pad == null or lab == null or bay == null:
 			problem = "main_farm.tscn lacks FieldCalPad, Airlock or BramBay."
 		elif Vector2(pad.position.x, pad.position.z) != StationLayout.FIELD_CAL_PAD:
@@ -478,5 +479,13 @@ func test_copied_positions_match_the_scene() -> String:
 			problem = "The dome airlock is not LandMeasure.AIRLOCK."
 		elif Vector2(bay.position.x, bay.position.z) != StationLayout.site_at("bram_bay"):
 			problem = "Bram's bay node is not at the bay stop."
+		elif stand == null:
+			problem = "Bram's fuel stand is missing."
+		else:
+			var shape: CollisionShape3D = stand.get_node("Shape")
+			var half: Vector3 = (shape.shape as BoxShape3D).size * 0.5
+			var at: Vector3 = stand.transform * shape.position
+			if not Vector4(at.x, at.z, half.x, half.z) in BiomeData.SCENE_SPOTS:
+				problem = "Bram's fuel stand footprint differs from SCENE_SPOTS."
 	scene.free()
 	return problem

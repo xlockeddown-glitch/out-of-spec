@@ -3,6 +3,17 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Slice 374: tractor fuel
+
+- **Range.** [PLACEHOLDER] A full tank holds 20 L. Driving costs 0.004 L per horizontal metre, or 5 km per tank at base capacity. The power unit scales range and storms cut it to 70 %. The host charges for distance travelled, including autopilot. A dry tractor can brake and be towed. Dawn recharges the battery but leaves the tank alone. Missing tanks in old saves start full.
+- **One tractor, one tank.** A lent farm rover uses its own tank and rack throughout the trip. The shared field rover keeps its separate tank, with no rack. [PLACEHOLDER] Starting a fresh field trip brings that tank up to at least 10 L. Joining a trip or borrowing a farm rover adds nothing.
+- **Cans.** [PLACEHOLDER] Bram sells 10 L for 30 CR at his bay, on foot or parked. Each new farm rover starts with one spare. An older farm gets one on the host rover. Carry one can and rack one per farm rover. Walk up to any tractor to pour, from the hand first, then the rack on a separate pour. Leave the excess in the can and refuse with less than 0.5 L of room. A player short of the price with no can in hand or on their rover and under 1 L in their tank (true or on the gauge) gets a 4 L kindness can once a day.
+- **The dash.** All rovers share one drifting unit, `rover_fuel_gauge`. [PLACEHOLDER] Drift is 0.06 L/day plus 0.00008 L/m, with 1 L MPE, 3 L maximum error and an initial 5-day interval. Clamp to the tank and round to 0.5 L. The phone colours and warnings follow the reading (amber below 25 %, red below 10 %). A late gauge gets the usual notice and a question mark. Autopilot prices a loop against the gauge. Only the real tank stops motion, so a fooled autopilot waits with its route until refuelled.
+- **Dip, then calibrate.** The certified `fuel_dipstick` comes with the tractor and has its own drift and OIRM cycle. [PLACEHOLDER] It has 0.25 L marks, 0.125 L MPE and a 120-day initial interval. A dip costs 5 minutes and compares the two readings. On foot beside any stopped tractor on the farm or in the Basalt Tunnels, use **Dip the tank** (`-`) then **Calibrate fuel gauge** (`0`), or use the actions menu. A dip applies to that tank for the day and expires on driving, pouring, loading or use. Calibration goes through the usual uncertainty, traceability, record and XP rules. An overdue dipstick can adjust the gauge but breaks traceability. The one exception to "dip first" is the existing one-time audit grace, when the manager sets right whatever Vance would have cited. The bench and robots are refused.
+- **Fair warning.** [PLACEHOLDER] At 1.5 L remaining (about 375 m at base range) the engine coughs. If the gauge reads higher, the tractor quotes it. At a displayed zero with fuel left, the engine keeps going and gets one dry line. The host remembers each clue per tank until refuelling and shares it through the phone. A pour suggests the dipstick only when the gauge is out of tolerance and its movement or promised space disagrees with the can. No clue gives away the actual liters. A pour does report what left the can: if fuel is left over, the tank is at the brim, which anyone can see, and calibrating still needs a fresh dip.
+- **Slice 375** adds a farm pump and fuel growing with temperature.
+
+
 ## 2026-12-08: Test runner subsets (slice 238)
 
 - `tests/run_tests.gd` takes `-- --only=<pattern>[,...]` (substring of a test file name, or a glob on the whole name). With no argument it runs everything, as before.
