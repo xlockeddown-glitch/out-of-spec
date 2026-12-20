@@ -27,6 +27,54 @@ func test_shipped_characters_validate() -> String:
 	return ""
 
 
+## Counters a mood quest may ask for: every one can be done early in a game.
+const MOOD_QUEST_COUNTERS: Array[String] = [
+	"calibrate_player", "calibrate_found_oot", "calibrate_on_time", "till", "plant_crop", "harvest_in_spec",
+	"sell_crop", "dig", "mine_fissure", "walk_on_foot", "drive_distance", "talk_npc", "gift_npc",
+	"repair_rover", "repair_suit", "place_structure", "build_path", "build_fence", "build_light", "cook_basic",
+]
+
+
+func test_shipped_mood_quests_can_be_reached() -> String:
+	var problems: Array[String] = []
+	for id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(id)
+		var quests: Array = character["quests"]
+		if quests.size() < 4 or quests.size() > 6:
+			problems.append("%s has %d mood quests, not 4 to 6" % [id, quests.size()])
+		for quest: Dictionary in quests:
+			var gates: Dictionary = quest.get("gates", {})
+			var moods: Array = gates.get("mood", {}).get("in", [])
+			if moods.has(str(character["normal_mood"])):
+				problems.append("%s offers a quest on an ordinary day" % quest["id"])
+			if str(gates.get("mood", {}).get("npc", "")) != id or moods.is_empty():
+				problems.append("%s is not gated on its giver's mood" % quest["id"])
+			for mood: Variant in moods:
+				if not character["moods"].has(mood):
+					problems.append("%s waits for a mood %s does not have" % [quest["id"], id])
+			if int(gates.get("friendship", {}).get("at_least", 0)) > int(character["friend_at"]):
+				problems.append("%s asks for more than friendship %d" % [quest["id"], int(character["friend_at"])])
+			for step: Dictionary in quest["steps"]:
+				if str(step["check"]) == "counter" and not MOOD_QUEST_COUNTERS.has(str(step["counter"])):
+					problems.append("%s counts %s, which a new farm cannot reach" % [quest["id"], step["counter"]])
+	return "; ".join(problems)
+
+
+func test_shipped_choices_show_an_opinion_in_every_mood() -> String:
+	var problems: Array[String] = []
+	for id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(id)
+		for mood: String in character["moods"]:
+			var shown: Array[String] = []
+			for choice: Dictionary in character["choices"]:
+				if (choice["moods"] as Array).is_empty() or (choice["moods"] as Array).has(mood):
+					shown.append(str(choice["id"]))
+			# The gift button takes the third place, so the first two are what always shows.
+			if shown.size() < 2 or shown[0] != "ask_day" or not shown[1].begins_with("ask_about_"):
+				problems.append("%s in %s opens with %s" % [id, mood, str(shown.slice(0, 2))])
+	return "; ".join(problems)
+
+
 func test_broken_character_files_are_refused() -> String:
 	var original: Dictionary = NpcMoods.definition("bram")
 	var edits: Array[Array] = [

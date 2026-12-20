@@ -1,5 +1,5 @@
 {
-  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] All writing and tuning pending review.",
+  "_note": "Format: docs/design/character_format.md. Writing for slice 373: Bram by GPT, Dr. Lin by Claude, Kestrel by Grok, then one editor pass. The [PLACEHOLDER] tags come off when Ryan approves the lines.",
   "id": "lin",
   "name": "Dr. Lin",
   "role": "Botanist and substrate dealer",
@@ -9,37 +9,55 @@
     "steady": {
       "label": "Steady",
       "icon": "=",
-      "reason": "[PLACEHOLDER] Business as usual.",
+      "reason": "[PLACEHOLDER] Dr. Lin has labeled every tray. Nothing is overdue.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] The crops have submitted no complaints."
+        "[PLACEHOLDER] Moss, two kinds. Both damp. Both labeled. Please do not peel the labels, they are load-bearing.",
+        "[PLACEHOLDER] I buy crops by weight. I check the weight by hand. Then I check my hand.",
+        "[PLACEHOLDER] My notebook has a page for each seedling. The seedlings do not know. It is better that way.",
+        "[PLACEHOLDER] The dome is your side of the door. This bay is mine. The arrangement works.",
+        "[PLACEHOLDER] Spiders are not on my supplier list. I checked. I would like it to stay that way."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] I can spare a moment before the next reading."
+        "[PLACEHOLDER] I saved you the good moss. It is the same as the other moss. I just like it more.",
+        "[PLACEHOLDER] You sign your records clearly. I noticed. I notice handwriting.",
+        "[PLACEHOLDER] Sit if you like. That crate is rated for one botanist and one contractor. I wrote the rating myself."
       ]
     },
     "pleased": {
       "label": "Pleased",
       "icon": "+",
-      "reason": "[PLACEHOLDER] The figures look promising.",
+      "reason": "[PLACEHOLDER] Dr. Lin's seedlings all rooted on schedule.",
       "price_scale": 0.95,
       "lines": [
-        "[PLACEHOLDER] A favourable reading for once."
+        "[PLACEHOLDER] Every tray rooted. Every one. I have started a second page just for the word \"every\".",
+        "[PLACEHOLDER] The moss grew 2 millimeters overnight. I measured. I would like a witness for next time.",
+        "[PLACEHOLDER] Prices are a little lower today. Do not ask why. It is because I am in a good mood, and I would rather not discuss it.",
+        "[PLACEHOLDER] I underlined something in my notebook. I almost never underline.",
+        "[PLACEHOLDER] A seedling leaned toward the lamp exactly as the textbook says. I find that very reassuring."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] A good day to discuss the small print."
+        "[PLACEHOLDER] I brought two lunches by mistake. That is not true. Take one.",
+        "[PLACEHOLDER] You have a good eye for a healthy leaf. I am putting that in writing.",
+        "[PLACEHOLDER] If you ever want to know which moss is which, ask. I have been waiting for someone to ask."
       ]
     },
     "frazzled": {
       "label": "Frazzled",
       "icon": "-",
-      "reason": "[PLACEHOLDER] A minor discrepancy.",
+      "reason": "[PLACEHOLDER] Dr. Lin found a smudge on a label and cannot read the date under it.",
       "price_scale": 1.05,
       "lines": [
-        "[PLACEHOLDER] The figures require a little more gardening."
+        "[PLACEHOLDER] One of my trays has no label. It had a label. Labels do not walk.",
+        "[PLACEHOLDER] My pen ran out halfway through a seven. It is now a one. I have to start the page again.",
+        "[PLACEHOLDER] Something in the moss crate moved. It was the moss. I am almost sure it was the moss.",
+        "[PLACEHOLDER] Prices are up a little. So is my pulse. These are unrelated, officially.",
+        "[PLACEHOLDER] Please do not lean on the bench. I have it at a very specific angle."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Your company is a welcome deviation."
+        "[PLACEHOLDER] It is you. Good. You are the only thing today that is where I left it.",
+        "[PLACEHOLDER] Stand there a moment. You are very steady. I am borrowing it.",
+        "[PLACEHOLDER] I will be fine by tomorrow. I have written that down, so it has to happen."
       ]
     }
   },
@@ -48,13 +66,13 @@
       "mood": "frazzled",
       "chance": 15,
       "strength": 40,
-      "reason": "[PLACEHOLDER] A small discrepancy on the morning sheet."
+      "reason": "[PLACEHOLDER] Dr. Lin's notebook has a number she did not write."
     },
     {
       "mood": "pleased",
       "chance": 20,
       "strength": 40,
-      "reason": "[PLACEHOLDER] An unexpectedly tidy morning sheet."
+      "reason": "[PLACEHOLDER] Every total in Dr. Lin's notebook came out right."
     }
   ],
   "triggers": [
@@ -63,28 +81,28 @@
       "mood": "pleased",
       "strength": 35,
       "friendship": 3,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] Dr. Lin bought a crop at exactly the weight it claimed."
     },
     {
       "on": "harvest",
       "mood": "pleased",
       "strength": 20,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] Dr. Lin heard there was a harvest. She has started a new page."
     },
     {
       "on": "storm",
       "mood": "frazzled",
       "strength": 35,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] A change in the daily figures."
+      "reason": "[PLACEHOLDER] The storm got grit into Dr. Lin's moss. She is picking it out by hand."
     },
     {
       "on": "npc_mood",
       "mood": "frazzled",
       "strength": 20,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] A change in the daily figures.",
+      "reason": "[PLACEHOLDER] Bram is hitting something again. Dr. Lin's labels can feel it.",
       "is": "grumpy",
       "npc": "bram"
     },
@@ -93,14 +111,14 @@
       "mood": "pleased",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Conversation acknowledged."
+      "reason": "[PLACEHOLDER] Dr. Lin logged the conversation under \"pleasant\"."
     },
     {
       "on": "choice",
       "mood": "pleased",
       "strength": 10,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] A reasonable enquiry.",
+      "reason": "[PLACEHOLDER] Somebody asked Dr. Lin about her day. She wrote that down too.",
       "is": "ask_day"
     },
     {
@@ -108,7 +126,7 @@
       "mood": "pleased",
       "strength": 25,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Dr. Lin cleared a whole shelf for the gift.",
       "is": "liked"
     },
     {
@@ -116,7 +134,7 @@
       "mood": "steady",
       "strength": 10,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Dr. Lin logged the gift as received, in good order.",
       "is": "neutral"
     },
     {
@@ -124,8 +142,24 @@
       "mood": "frazzled",
       "strength": 25,
       "friendship": -3,
-      "reason": "[PLACEHOLDER] Gift received and logged.",
+      "reason": "[PLACEHOLDER] Dr. Lin accepted the gift. She is holding it at arm's length.",
       "is": "disliked"
+    },
+    {
+      "on": "calibration",
+      "mood": "pleased",
+      "strength": 15,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Dr. Lin read your calibration record and found nothing to correct.",
+      "is": "good"
+    },
+    {
+      "on": "calibration",
+      "mood": "frazzled",
+      "strength": 15,
+      "friendship": 0,
+      "reason": "[PLACEHOLDER] Dr. Lin read your calibration record and reached for her red pen.",
+      "is": "poor"
     }
   ],
   "choices": [
@@ -133,18 +167,45 @@
       "id": "ask_day",
       "text": "[PLACEHOLDER] How is your day?",
       "replies": {
-        "steady": "[PLACEHOLDER] Within permissible limits.",
-        "frazzled": "[PLACEHOLDER] Outside the preferred range.",
-        "pleased": "[PLACEHOLDER] Better than the forecast."
+        "steady": "[PLACEHOLDER] Ordinary. Forty trays, forty labels. I counted the labels first.",
+        "frazzled": "[PLACEHOLDER] Two trays swapped places overnight. Or I did. So, three hours of looking at moss.",
+        "pleased": "[PLACEHOLDER] Good. Measurably good. I have the numbers if you want them. You do not have to want them."
       },
       "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_bram",
+      "text": "[PLACEHOLDER] What do you think of Bram?",
+      "replies": {
+        "steady": "[PLACEHOLDER] He fixes things by hitting them. It works more often than it should. I keep a tally.",
+        "pleased": "[PLACEHOLDER] He lets me use his bay and never asks me to sign anything. I find that alarming and generous."
+      },
+      "moods": [
+        "steady",
+        "pleased"
+      ],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_kestrel",
+      "text": "[PLACEHOLDER] What about the trader at the door?",
+      "replies": {
+        "steady": "[PLACEHOLDER] Hood up, prices exact, flare nights only. She has her own page in my notebook. It is a short page.",
+        "frazzled": "[PLACEHOLDER] She sells standards with no name on them. Today I cannot think about anything without a name on it."
+      },
+      "moods": [
+        "frazzled"
+      ],
       "min_friendship": 0
     },
     {
       "id": "ask_work",
       "text": "[PLACEHOLDER] How are the crops?",
       "replies": {
-        "steady": "[PLACEHOLDER] The plants have yet to file a complaint."
+        "steady": "[PLACEHOLDER] Yours are your business. Mine are growing at the expected rate. I expected it in writing.",
+        "pleased": "[PLACEHOLDER] Ahead of schedule. I am trying not to tell them. It goes to their roots.",
+        "frazzled": "[PLACEHOLDER] Fine. Probably fine. Bring me one and I will tell you for certain."
       },
       "moods": [],
       "min_friendship": 0
@@ -158,25 +219,25 @@
       "dust_turnip"
     ],
     "replies": {
-      "liked": "[PLACEHOLDER] Accepted with unusual enthusiasm.",
-      "neutral": "[PLACEHOLDER] Receipt acknowledged.",
-      "disliked": "[PLACEHOLDER] Accepted under protest."
+      "liked": "[PLACEHOLDER] A suncatch squash. Even color, no soft spots, sound stem. I am giving it a label with my good pen.",
+      "neutral": "[PLACEHOLDER] Thank you. It is in good order. I will log it under \"received, kindly\".",
+      "disliked": "[PLACEHOLDER] A dust turnip. It is dusty. I know that is the name. I had hoped the name was a joke."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] That gift was a pleasant surprise.",
-    "gift_disliked": "[PLACEHOLDER] The last gift is still under review.",
-    "quest_done": "[PLACEHOLDER] Your work passed inspection.",
-    "quest_declined": "[PLACEHOLDER] The offer was filed away.",
-    "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
+    "gift_liked": "[PLACEHOLDER] That suncatch squash is still on its own shelf. I check on it in the mornings.",
+    "gift_disliked": "[PLACEHOLDER] The dust turnip is in a sealed box. The box has a label. The label says \"no\".",
+    "quest_done": "[PLACEHOLDER] I filed your work under \"done properly\". The folder is thin. You are in it.",
+    "quest_declined": "[PLACEHOLDER] You said no, clearly and on time. I can work with a clear no.",
+    "quest_ignored": "[PLACEHOLDER] I left a gap in my notebook for that favor. It is still a gap. That is all right."
   },
   "quests": [
     {
       "id": "lin_mood_request",
       "kind": "personal",
       "giver": "lin",
-      "title": "[PLACEHOLDER] A Small Request",
+      "title": "[PLACEHOLDER] One for the Notebook",
       "scope": "player",
       "accept": true,
       "gates": {
@@ -191,18 +252,160 @@
           "at_least": 2
         }
       },
-      "offer_line": "[PLACEHOLDER] One small item for the form.",
+      "offer_line": "[PLACEHOLDER] I have a good page going. It wants one more good entry. Yours, ideally.",
       "steps": [
         {
           "id": "request",
-          "text": "[PLACEHOLDER] Harvest a crop in spec.",
+          "text": "[PLACEHOLDER] Harvest 1 crop in spec.",
           "check": "counter",
-          "counter": "harvest_in_spec"
+          "counter": "harvest_in_spec",
+          "at_least": 1
         }
       ],
       "rewards": {
         "credits": 20,
-        "phone": "[PLACEHOLDER] Form complete."
+        "phone": "[PLACEHOLDER] Entry received. In spec. It is the best line on the page."
+      }
+    },
+    {
+      "id": "lin_seed_rows",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] Rows Worth Counting",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "pleased"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 6
+        }
+      },
+      "offer_line": "[PLACEHOLDER] I am in a counting mood. Plant some crops and give me something to count.",
+      "steps": [
+        {
+          "id": "plant",
+          "text": "[PLACEHOLDER] Plant 4 crops.",
+          "check": "counter",
+          "counter": "plant_crop",
+          "at_least": 4
+        }
+      ],
+      "rewards": {
+        "credits": 25,
+        "phone": "[PLACEHOLDER] Four. I wrote it down. Then I wrote it down again, neater."
+      }
+    },
+    {
+      "id": "lin_turn_the_bed",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] Loose Soil, Tidy Notes",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "pleased"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 10
+        }
+      },
+      "offer_line": "[PLACEHOLDER] My moss does better on soil someone has turned. I would like to test that. Politely. You till, and I will do the noticing.",
+      "steps": [
+        {
+          "id": "till",
+          "text": "[PLACEHOLDER] Till 3 tiles of soil.",
+          "check": "counter",
+          "counter": "till",
+          "at_least": 3
+        }
+      ],
+      "rewards": {
+        "credits": 15,
+        "phone": "[PLACEHOLDER] Three tiles. Noted. The moss has not said anything yet, but it looks interested."
+      }
+    },
+    {
+      "id": "lin_one_good_gauge",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] Something That Agrees",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "frazzled"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 3
+        }
+      },
+      "offer_line": "[PLACEHOLDER] Small favor. Very small. I just want to hear that something today agrees with itself.",
+      "steps": [
+        {
+          "id": "gauge",
+          "text": "[PLACEHOLDER] Calibrate 1 gauge at the bench.",
+          "check": "counter",
+          "counter": "calibrate_player",
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 15,
+        "phone": "[PLACEHOLDER] It agreed with itself? Good. I feel 10 % better. I measured."
+      }
+    },
+    {
+      "id": "lin_probe_witness",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] A Witness for the Soil",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "frazzled"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 10
+        }
+      },
+      "offer_line": "[PLACEHOLDER] I sell substrate by what the soil probe says. Today I would rest easier if the probe had a paper trail. Traceable, please. I will ask to see the chain.",
+      "steps": [
+        {
+          "id": "probe",
+          "text": "[PLACEHOLDER] Log 1 traceable soil probe calibration.",
+          "check": "count",
+          "log": "cal_log",
+          "where": {
+            "instrument_id": "soil_probe",
+            "traceable": true
+          },
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 40,
+        "lab_xp": 25,
+        "phone": "[PLACEHOLDER] Traceable. Every link. I read the whole chain and enjoyed it more than I should admit."
       }
     }
   ]
