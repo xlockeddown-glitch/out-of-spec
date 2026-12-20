@@ -31,7 +31,7 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | `gifts` | Crop preferences and replies. |
 | `friend_at` | Whole number from 0 to 100. From this friendship onward, the character uses `friend_lines`. |
 | `memory_lines` | Short remarks recalling recent gifts and quest outcomes. |
-| `quests` | List of mood quest objects in the `data/quests.json` format. Leave as `[]` while writing this first pass. See [quest design](quests_levels_story.md) for quest fields. |
+| `quests` | List of mood quest objects in the `data/quests.json` format. Use unique IDs across all quest files. See [quest design](quests_levels_story.md) for quest fields. |
 
 ## Moods
 
@@ -161,7 +161,7 @@ Each player has their own history with each character. The game stores up to six
 
 ## Mood quests
 
-The `quests` list is reserved for one non-repeatable mood quest per character in the next writing pass. Use the existing quest format in `data/quests.json` and the [quest design](quests_levels_story.md#5-the-quest-system). The quest needs a stable `id`, a `title`, the character's fixed ID as `giver`, `scope` set to `"player"`, `accept` set to `true`, `steps` with checks the game already supports, and modest `rewards`. Use `kind` from the existing quest format. An offer is shown in conversation while its gates hold. Once the player accepts it, it stays accepted regardless of later changes to mood or friendship.
+The `quests` list contains one non-repeatable mood quest per character. Use the existing quest format in `data/quests.json` and the [quest design](quests_levels_story.md#5-the-quest-system). The quest needs a stable `id`, a `title`, the character's fixed ID as `giver`, `scope` set to `"player"`, `accept` set to `true`, `steps` with checks the game already supports, and modest `rewards`. Use `kind` from the existing quest format. An offer is shown in conversation while its gates hold. Once the player accepts it, it stays accepted regardless of later changes to mood or friendship.
 
 The new gates go inside the quest's `gates` object. `mood` names the character in `npc` and lists permitted mood IDs in `in`. `friendship` names the character in `npc` and the minimum friendship in `at_least` (a whole number from 0 to 100). Both use the same character and mood IDs as the rest of this guide. For example, the following gates require Bram to be cheerful and have at least 20 friendship with the player.
 
@@ -172,7 +172,7 @@ The new gates go inside the quest's `gates` object. `mood` names the character i
 }
 ```
 
-Declining an offer hides it for the rest of the day. If an offer the player saw expires before acceptance, it can create a `quest_ignored` memory. A declined offer can create `quest_declined` and a completed quest can create `quest_done`.
+Declining an offer hides it for the rest of the day. If an offer the player saw no longer holds at dawn, the game records a `quest_ignored` memory. Offers that still hold remain available. A declined offer can create `quest_declined` and a completed quest can create `quest_done`.
 
 ## Checking your work
 
@@ -186,4 +186,4 @@ godot --headless --path . --script res://tests/run_tests.gd -- --only=npc
 
 Replace the filename in the first command with your character's file. It prints the JSON if the punctuation is valid, or tells you where to fix it. The second command checks player-facing text against [SP 811](../sp811.md). The Godot test checks all the character files for missing fields, unknown keys, invalid mood references, event names, crop IDs and out-of-range numbers. Look for `PASS` and a final count with zero failures. The runner deliberately prints one script error as part of its guard probe. A failure names the character or field to correct. Ask a developer to run the checks if you do not have Godot installed.
 
-The initial character files use provisional lines, mood IDs, triggers, gift preferences and numeric tuning. The conversation, gift actions and mood quests are added in the subsequent jobs of this slice.
+The initial character files use provisional lines, mood IDs, triggers, gift preferences and numeric tuning. Conversation UI will use the mood quest offers and actions.

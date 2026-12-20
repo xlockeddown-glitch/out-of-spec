@@ -77,9 +77,8 @@ extends RefCounted
 ## each player the quest pays and is for a player's own quest; one of holder farm
 ## is the farm's and is for a farm quest. A daily ask pays none.
 ##
-## Not built yet: accept and turn-in by the player (the quest log, build step 7;
-## until then an offered quest is accepted at once and paid when its last step
-## holds).
+## Quests with accept true wait for an explicit conversation answer. Other
+## quests are accepted at once. All pay when the last step holds.
 
 const TABLE: StringName = &"quests"
 const SECTION: String = "quests"
@@ -401,7 +400,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		state.erase(id)
 	var is_new: bool = not state.has(id)
 	if is_new:
-		if not offers:
+		if not offers or quest.get("accept", false):
 			return false
 		if not is_offered(farm, quest, present, owner):
 			# What it waits for can no longer come: closed, and nothing is paid.
@@ -939,7 +938,28 @@ static func new_quest_line(giver: String, title: String, said: String, step: Str
 
 ## "" or what is wrong with a quest as the data file has it. update() leaves
 ## such a quest alone, and tests/test_quests.gd holds the shipped file to this.
-static func data_problem(quest: Dictionary) -> String:
+static func data_problem(quest: Dictionary, character: Dictionary = {}) -> String:
+	if quest.has("accept") and not quest["accept"] is bool:
+		return "accept must be true or false."
+	if quest.get("accept", false):
+		if quest.get("scope") != SCOPE_PLAYER or is_daily(quest) or quest.get("repeatable", false):
+			return "accept quests must be non-repeatable player quests."
+		if quest.get("giver") not in NpcMoods.IDS:
+			return "accept quests need a known character giver."
+	var gate_sets: Array = [quest.get("gates", {})]
+	if quest.get(ANY_GATE) is Array:
+		gate_sets.append_array(quest[ANY_GATE])
+	for gates: Variant in gate_sets:
+		if not gates is Dictionary:
+			return "gates must be an object."
+		for key: String in ["mood", "friendship"]:
+			if not gates.has(key):
+				continue
+			var issue: String = npc_gate_problem(key, gates[key], character)
+			if issue != "":
+				return issue
+			if key == "friendship" and quest.get("scope") != SCOPE_PLAYER:
+				return "friendship gates require scope player."
 	var steps: Variant = quest.get("steps")
 	if not steps is Array or (steps as Array).is_empty():
 		return "it has no steps."
@@ -1169,6 +1189,36 @@ static func data_problem(quest: Dictionary) -> String:
 	return ""
 
 
+static func npc_gate_problem(key: String, gate: Variant, character: Dictionary = {}) -> String:
+	var field: String = "in" if key == "mood" else "at_least"
+	var issue: String = NpcMoods._fields(gate, ["npc", field])
+	if issue != "":
+		return key + ": " + issue
+	if gate["npc"] not in NpcMoods.IDS:
+		return key + ": unknown npc '%s'." % str(gate["npc"])
+	if key == "friendship":
+		if not NpcMoods._whole(gate[field], 0, 100):
+			return "friendship at_least must be a whole number from 0 to 100."
+	else:
+		var definition: Dictionary = character if character.get("id") == gate["npc"] else NpcMoods.definition(gate["npc"])
+		var moods: Variant = definition.get("moods", {})
+		if not gate[field] is Array or gate[field].is_empty():
+			return "mood in must be a non-empty list."
+		for mood: Variant in gate[field]:
+			if not moods is Dictionary or not moods.has(mood):
+				return "mood: unknown mood '%s' for %s." % [str(mood), gate["npc"]]
+	return ""
+
+
+## Host: start a validated explicit offer with the usual counting baselines.
+static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
+	var present: Array[String] = [owner]
+	var own: Dictionary = farm.player_quest_state.get_or_add(owner, {})
+	own[quest["id"]] = _accepted(farm, quest, present, owner)
+	_update_one(farm, quest, own, present, false, owner)
+	farm.quests_changed.emit()
+
+
 # --- Offering -----------------------------------------------------------------
 
 ## Whether the quest's own gates and its offer hold.
@@ -1198,6 +1248,12 @@ static func gates_hold(farm: Node, gates: Dictionary, present: Array[String], ow
 	for key: Variant in gates:
 		var gate: Variant = gates[key]
 		match str(key):
+			"mood":
+				if npc_gate_problem("mood", gate) != "" or NpcMoods.view(farm, gate["npc"]).get("mood") not in gate["in"]:
+					return false
+			"friendship":
+				if owner == "" or npc_gate_problem("friendship", gate) != "" or int(NpcMoods.bond(farm, gate["npc"], owner)["friendship"]) < int(gate["at_least"]):
+					return false
 			"lab_level":
 				if farm.lab_level() < int(gate):
 					return false

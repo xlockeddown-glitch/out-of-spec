@@ -141,10 +141,72 @@ static func problem(character: Variant) -> String:
 	issue = _text_map_problem(character["memory_lines"], MEMORY_KINDS)
 	if issue != "":
 		return "memory_lines: " + issue
-	# Quest contents are checked by QuestEngine when mood quests are introduced.
+	var quest_ids: Array = []
 	for quest: Variant in character["quests"]:
 		if not quest is Dictionary:
 			return "quests must contain quest objects"
+		var id: Variant = quest.get("id")
+		if not _text(id) or id in quest_ids or id in DataManager.base_quest_ids:
+			return "quests: missing or duplicate id '%s'" % str(id)
+		quest_ids.append(id)
+		for other: String in IDS:
+			if other == character["id"]:
+				continue
+			var other_quests: Variant = definition(other).get("quests", [])
+			if other_quests is Array:
+				for row: Variant in other_quests:
+					if row is Dictionary and row.get("id") == id:
+						return "quests: duplicate id '%s' in %s" % [id, other]
+		if quest.get("giver") != character["id"]:
+			return "quest '%s': giver must be %s" % [id, character["id"]]
+		if quest.get("accept") != true or not _text(quest.get("title")) or quest.get("kind") not in ["story", "lab", "personal"]:
+			return "quest '%s': needs accept true, a title and a valid kind" % id
+		issue = QuestEngine.data_problem(quest, character)
+		if issue != "":
+			return "quest '%s': %s" % [id, issue]
+		var gate_sets: Array = [quest.get("gates", {})]
+		gate_sets.append_array(quest.get("any_gate", []))
+		for gates: Dictionary in gate_sets:
+			for key: String in gates:
+				if key not in ["mood", "friendship", "lab_level", "lab_gate", "band", "credibility", "skill", "total_level", "quest_points", "quest_done", "found_blocks"]:
+					return "quest '%s': unknown gate %s" % [id, key]
+				if key in ["lab_level", "credibility", "total_level", "quest_points", "found_blocks"] and not _whole(gates[key], 0, 2147483647):
+					return "quest '%s': invalid numeric gate %s" % [id, key]
+				if key == "skill":
+					var skill: Variant = gates[key]
+					if _fields(skill, ["id", "level"]) != "" or not DataManager.has_record(&"skills", str(skill["id"]), "skills") or not _whole(skill["level"], 1, 99):
+						return "quest '%s': invalid skill gate" % id
+		for step: Dictionary in quest["steps"]:
+			if step.get("check") not in QuestEngine.CHECKS or not _text(step.get("text")):
+				return "quest '%s': step needs a known check and text" % id
+			if step.has("at_least") and not _whole(step["at_least"], 1, 2147483647):
+				return "quest '%s': invalid step at_least" % id
+			if step.get("check") == "counter":
+				var counter: Variant = step.get("counter")
+				if not _text(counter):
+					return "quest '%s': counter step needs a counter" % id
+				if counter not in [QuestEngine.SOLD_IN_SPEC, QuestEngine.SURVEY_WEIGHINGS, QuestEngine.BLOCKS_FOUND] and not counter.ends_with("*") and not DataManager.has_record(&"skills", counter, "xp_sources"):
+					return "quest '%s': unknown counter %s" % [id, counter]
+			if step.get("check") == "count" and step.get("log") not in QuestEngine.LOGS:
+				return "quest '%s': unknown count log" % id
+			if step.get("check") == "stat_at_least" and step.get("stat") not in QuestEngine.STATS:
+				return "quest '%s': unknown stat" % id
+			if step.get("check") == "flag" and step.get("flag") not in QuestEngine.FLAGS + ["oirm_account"]:
+				return "quest '%s': unknown flag" % id
+			if step.get("check") == "state_is" and step.get("state") not in QuestEngine.STATES:
+				return "quest '%s': unknown state" % id
+		for key: String in quest.get("rewards", {}):
+			var reward: Variant = quest["rewards"][key]
+			if key in ["credits", "lab_xp", "quest_points", "xp_certificate"] or key.begins_with("xp_"):
+				if key.begins_with("xp_") and key != "xp_certificate" and QuestEngine._reward_skill(key) == "":
+					return "quest '%s': unknown skill reward %s" % [id, key]
+				if not _whole(reward, 0, 2147483647):
+					return "quest '%s': invalid reward %s" % [id, key]
+			elif key == "phone":
+				if not _text(reward):
+					return "quest '%s': invalid reward phone" % id
+			elif key not in ["decor", "keepsake", "one_use", "shuttle_license", "mine_gate", "intrinsic_standard"] and not key.begins_with("pet_") and not key.begins_with("recipe_"):
+				return "quest '%s': unknown reward %s" % [id, key]
 	return ""
 
 
@@ -230,6 +292,73 @@ static func available_choices(farm: Node, npc_id: String, player_id: String) -> 
 		if (choice["moods"].is_empty() or mood in choice["moods"]) and friendship >= int(choice["min_friendship"]):
 			choices.append(choice)
 	return choices
+
+
+## Read the first currently available explicit quest for this character.
+static func offer(farm: Node, npc_id: String, who: String) -> Dictionary:
+	if npc_id not in IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who):
+		return {}
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.get("giver") == npc_id and quest.get("accept", false) and _offer_holds(farm, quest, who, GameClock.get_day_index()):
+			return quest
+	return {}
+
+
+static func _offer_holds(farm: Node, quest: Dictionary, who: String, day: int) -> bool:
+	var id: String = quest["id"]
+	var own: Dictionary = bond(farm, quest["giver"], who)
+	var present: Array[String] = [who]
+	return QuestEngine.data_problem(quest) == "" and not farm.player_quest_state.get(who, {}).has(id) and int(own["declined"].get(id, -1)) != day and QuestEngine.is_offered(farm, quest, present, who)
+
+
+static func offer_seen(farm: Node, npc_id: String, who: String) -> void:
+	if FarmCommands.guest:
+		return
+	var quest: Dictionary = offer(farm, npc_id, who)
+	if quest.is_empty():
+		return
+	var own: Dictionary = bond(farm, npc_id, who, true)
+	own["offer"] = {"id": quest["id"], "day": GameClock.get_day_index()}
+	farm.npc_moods_changed.emit()
+
+
+static func answer_offer(farm: Node, quest_id: String, who: String, accept: bool) -> String:
+	if FarmCommands.guest:
+		return "Only the host can record quest answers."
+	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
+	var npc_id: String = str(quest.get("giver", ""))
+	if offer(farm, npc_id, who).get("id", "") != quest_id or quest_id == "":
+		return "That quest is not available."
+	var own: Dictionary = bond(farm, npc_id, who, true)
+	if own["offer"].get("id") == quest_id:
+		own["offer"] = {}
+	if accept:
+		QuestEngine.accept_offer(farm, quest, who)
+	else:
+		own["declined"][quest_id] = GameClock.get_day_index()
+		event(farm, "quest_declined", "", who, npc_id)
+	farm.npc_moods_changed.emit()
+	return ""
+
+
+## Decide all lapses before their reactions can change another offer's gates.
+static func _expire_offers(farm: Node, day: int) -> void:
+	var ignored: Array[Array] = []
+	for who: String in farm.npc_bonds:
+		for npc_id: String in farm.npc_bonds[who]:
+			var own: Dictionary = bond(farm, npc_id, who)
+			var seen: Dictionary = own["offer"]
+			if seen.is_empty() or int(seen["day"]) >= day:
+				continue
+			var id: String = seen["id"]
+			var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
+			if quest.is_empty() or farm.player_quest_state.get(who, {}).has(id) or int(own["declined"].get(id, -1)) >= int(seen["day"]):
+				own["offer"] = {}
+			elif not _offer_holds(farm, quest, who, day):
+				own["offer"] = {}
+				ignored.append([who, npc_id])
+	for pair: Array in ignored:
+		_event(farm, "quest_ignored", "", pair[0], pair[1], day)
 
 
 static func gifted_today(farm: Node, npc_id: String, player_id: String) -> bool:
@@ -397,6 +526,7 @@ static func dawn(farm: Node, day: int) -> void:
 			var row: Dictionary = triggers[index]
 			if row["on"] == "npc_mood" and snapshot.get(row["npc"]) == row["is"]:
 				_apply_trigger(farm, character, row, str(index), day, "")
+	_expire_offers(farm, day)
 	farm.npc_moods_changed.emit()
 
 

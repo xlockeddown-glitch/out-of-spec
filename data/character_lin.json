@@ -171,5 +171,39 @@
     "quest_declined": "[PLACEHOLDER] The offer was filed away.",
     "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
   },
-  "quests": []
+  "quests": [
+    {
+      "id": "lin_mood_request",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] A Small Request",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "pleased"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 2
+        }
+      },
+      "offer_line": "[PLACEHOLDER] One small item for the form.",
+      "steps": [
+        {
+          "id": "request",
+          "text": "[PLACEHOLDER] Harvest a crop in spec.",
+          "check": "counter",
+          "counter": "harvest_in_spec"
+        }
+      ],
+      "rewards": {
+        "credits": 20,
+        "phone": "[PLACEHOLDER] Form complete."
+      }
+    }
+  ]
 }

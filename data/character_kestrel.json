@@ -186,5 +186,39 @@
     "quest_declined": "[PLACEHOLDER] The offer was filed away.",
     "quest_ignored": "[PLACEHOLDER] The offer expired, as indicated in the fine print."
   },
-  "quests": []
+  "quests": [
+    {
+      "id": "kestrel_mood_request",
+      "kind": "personal",
+      "giver": "kestrel",
+      "title": "[PLACEHOLDER] A Small Request",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "kestrel",
+          "in": [
+            "upbeat"
+          ]
+        },
+        "friendship": {
+          "npc": "kestrel",
+          "at_least": 2
+        }
+      },
+      "offer_line": "[PLACEHOLDER] One small item for the form.",
+      "steps": [
+        {
+          "id": "request",
+          "text": "[PLACEHOLDER] Talk to a character.",
+          "check": "counter",
+          "counter": "talk_npc"
+        }
+      ],
+      "rewards": {
+        "credits": 20,
+        "phone": "[PLACEHOLDER] Form complete."
+      }
+    }
+  ]
 }

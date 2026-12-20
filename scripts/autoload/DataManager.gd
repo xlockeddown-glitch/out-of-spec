@@ -118,6 +118,7 @@ const RECORD_SECTIONS: Dictionary = {
 const ANIMAL_FIND_KINDS: Array[String] = ["crystal_ore", "credits"]
 
 var is_loaded: bool = false
+var base_quest_ids: Array[StringName] = []
 
 var _raw: Dictionary = {}      # StringName table -> Variant (parsed JSON root)
 var _records: Dictionary = {}  # StringName table -> { String section -> { StringName id -> Dictionary } }
@@ -136,6 +137,19 @@ func reload_all() -> bool:
 		var table: StringName = table_key
 		if not _load_table(table, DATA_FILES[table] as String):
 			all_ok = false
+	base_quest_ids = get_ids(&"quests", "quests")
+	for npc_id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(npc_id)
+		var issue: String = NpcMoods.problem(character)
+		if issue != "":
+			all_ok = _fail(StringName("character_" + npc_id), issue) and all_ok
+			continue
+		if not _raw.get(&"quests") is Dictionary or not _raw[&"quests"].get("quests") is Array:
+			all_ok = false
+			continue
+		var records: Array = character["quests"]
+		_section_index(&"quests", "quests").merge(_index_records("quests/" + npc_id, records, RECORD_SECTIONS[&"quests"]["quests"]))
+		_raw[&"quests"]["quests"].append_array(records)
 	is_loaded = true
 	data_loaded.emit(all_ok)
 	return all_ok

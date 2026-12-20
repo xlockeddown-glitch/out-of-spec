@@ -3499,6 +3499,38 @@ func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> St
 	return "That choice is not available."
 
 
+func npc_mood_quest(npc_id: String, player_id: String = "") -> Dictionary:
+	return NpcMoods.offer(self, npc_id, _player(player_id))
+
+
+func npc_offer_seen(npc_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can record offers."
+	var issue: String = npc_reach_problem(npc_id, player_id)
+	if issue != "":
+		return issue
+	NpcMoods.offer_seen(self, npc_id, _player(player_id))
+	return ""
+
+
+func accept_mood_quest(quest_id: String, player_id: String = "") -> String:
+	return _answer_mood_quest(quest_id, player_id, true)
+
+
+func decline_mood_quest(quest_id: String, player_id: String = "") -> String:
+	return _answer_mood_quest(quest_id, player_id, false)
+
+
+func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> String:
+	if FarmCommands.guest:
+		return "Only the host can record quest answers."
+	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
+	var issue: String = npc_reach_problem(str(quest.get("giver", "")), player_id)
+	if issue != "":
+		return issue
+	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
+
+
 func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can give gifts."

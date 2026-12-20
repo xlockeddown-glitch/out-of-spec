@@ -580,3 +580,111 @@ func test_storm_and_season_at_dawn() -> String:
 	GameClock.elapsed_days = saved
 	farm.free()
 	return "\n".join(problems)
+
+
+func test_mood_quest_offer_lifecycle() -> String:
+	var farm: GameStateScript = _farm()
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var id: String = "bram_mood_request"
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	var problems: Array[String] = []
+	NpcMoods.bond(farm, "bram", FIRST, true)["friendship"] = 2
+	if not farm.npc_mood_quest("bram", FIRST).is_empty():
+		problems.append("Mood gate failed.")
+	farm.npc_moods["bram"] = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+	if farm.npc_mood_quest("bram", FIRST).get("id") != id or not farm.npc_mood_quest("bram", SECOND).is_empty():
+		problems.append("Friendship gate failed.")
+	farm.update_quests([FIRST, SECOND])
+	if farm.player_quest_state.get(FIRST, {}).has(id):
+		problems.append("Explicit quest was auto-accepted.")
+	var commands: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+	commands.state = farm
+	var guest: Node = preload("res://scripts/autoload/FarmCommands.gd").new()
+	guest.state = _farm()
+	guest.guest = true
+	guest.remote = func(action: StringName, arguments: Array) -> Variant:
+		return commands.execute(SECOND, action, arguments)
+	var walkers: Node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	walkers.farm = farm
+	walkers.session = CoopSession
+	commands.walkers = walkers
+	walkers.out[SECOND] = [2.0, 0.0, 0.0, 0.0, 0.0]
+	NpcMoods.bond(farm, "bram", SECOND, true)["friendship"] = 2
+	var triggers: Array = NpcMoods.definition("bram")["triggers"]
+	triggers.append({"on": "quest_declined", "mood": "cheerful", "strength": 5, "friendship": 2, "reason": "Test"})
+	if await guest.request(&"npc_offer_seen", ["bram"]) != "" or await guest.request(&"decline_mood_quest", [id]) != "":
+		problems.append("Guest seen or decline failed.")
+	var bond: Dictionary = NpcMoods.bond(farm, "bram", SECOND).duplicate(true)
+	var mood: Dictionary = farm.npc_mood("bram")
+	if bond["memory"].is_empty() or bond["memory"].back()["kind"] != "quest_declined":
+		problems.append("Decline memory missing.")
+	if await guest.request(&"decline_mood_quest", [id]) == "" or await guest.request(&"accept_mood_quest", [id]) == "" or NpcMoods.bond(farm, "bram", SECOND) != bond or farm.npc_mood("bram") != mood:
+		problems.append("Decline could be farmed or undone today.")
+	triggers.pop_back()
+	if farm.npc_offer_seen("bram", FIRST) != "":
+		problems.append("Host seen failed.")
+	var saved: Dictionary = farm.farm_to_dict()
+	if farm.farm_from_dict(saved) != "" or NpcMoods.bond(farm, "bram", FIRST)["offer"].get("id") != id or not farm.npc_mood_quest("bram", SECOND).is_empty():
+		problems.append("Seen or declined state did not survive load.")
+	GameClock.elapsed_days = 1
+	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 100, "reason": "Test", "fired": {}}
+	triggers.append({"on": "quest_ignored", "mood": "grumpy", "strength": 5, "friendship": 1, "reason": "Test"})
+	var friendship_before: int = _friendship(farm, FIRST)
+	NpcMoods.dawn(farm, 2)
+	if _friendship(farm, FIRST) != friendship_before + 1 or farm.npc_moods["bram"]["fired"].get(str(triggers.size() - 1)) != 2:
+		problems.append("Ignored trigger did not run.")
+	var after_dawn: int = _friendship(farm, FIRST)
+	NpcMoods.dawn(farm, 2)
+	if _friendship(farm, FIRST) != after_dawn:
+		problems.append("Ignored offer was counted twice.")
+	triggers.pop_back()
+	var memory: Array = NpcMoods.bond(farm, "bram", FIRST)["memory"]
+	if memory.is_empty() or memory.back()["kind"] != "quest_ignored" or not NpcMoods.bond(farm, "bram", FIRST)["offer"].is_empty():
+		problems.append("Lapsed seen offer was not ignored.")
+	farm.npc_moods["bram"] = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+	walkers.out.erase(SECOND)
+	walkers.riding[SECOND] = farm.ROVER
+	if await guest.request(&"accept_mood_quest", [id]) != "" or not farm.player_quest_state.get(SECOND, {}).has(id):
+		problems.append("Guest acceptance while riding failed.")
+	if farm.farm_from_dict(farm.farm_to_dict()) != "" or not farm.player_quest_state.get(SECOND, {}).has(id):
+		problems.append("Accepted state did not survive load.")
+	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 50, "reason": "Test", "fired": {}}
+	var counter: String = quest["steps"][0]["counter"]
+	farm.action_counts.get_or_add(SECOND, {})[counter] = {"count": farm.action_count(counter, SECOND) + 1, "xp": 0}
+	farm.update_quests([FIRST, SECOND], false)
+	if not QuestEngine.is_done(farm, id, SECOND) or QuestEngine.is_done(farm, id, FIRST):
+		problems.append("Accepted quest did not complete independently of mood.")
+	memory = NpcMoods.bond(farm, "bram", SECOND)["memory"]
+	if memory.is_empty() or memory.back()["kind"] != "quest_done":
+		problems.append("Completion memory missing.")
+	farm.npc_moods["bram"] = {"mood": "cheerful", "strength": 40, "reason": "Test", "fired": {}}
+	if await guest.request(&"accept_mood_quest", [id]) == "" or not farm.npc_mood_quest("bram", SECOND).is_empty():
+		problems.append("Completed quest could be repeated.")
+	GameClock.elapsed_days = elapsed
+	walkers.free()
+	guest.state.free()
+	guest.free()
+	commands.free()
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_mood_quest_validation() -> String:
+	var original: Dictionary = NpcMoods.definition("bram")
+	var edits: Array[Callable] = [
+		func(q: Dictionary) -> void: q["giver"] = "lin",
+		func(q: Dictionary) -> void: q["id"] = "first_water",
+		func(q: Dictionary) -> void: q["scope"] = "farm",
+		func(q: Dictionary) -> void: q["gates"]["mood"]["npc"] = "nobody",
+		func(q: Dictionary) -> void: q["gates"]["mood"]["in"] = ["frazzled"],
+		func(q: Dictionary) -> void: q["gates"]["friendship"]["at_least"] = 2.5,
+		func(q: Dictionary) -> void: q["steps"][0]["check"] = "unknown",
+		func(q: Dictionary) -> void: q["rewards"]["credits"] = -1,
+	]
+	for edit: Callable in edits:
+		var broken: Dictionary = original.duplicate(true)
+		edit.call(broken["quests"][0])
+		if NpcMoods.problem(broken) == "":
+			return "Accepted an invalid character quest: %s" % broken["quests"][0]
+	return ""
