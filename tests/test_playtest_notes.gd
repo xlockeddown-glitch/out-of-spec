@@ -66,13 +66,15 @@ func test_typing_blocks_debug_keys() -> String:
 		tree.root.get_node("GameState").call("_unhandled_input", skip)
 		var blocked: bool = notes.blocks_game_input() and clock.call("format_now") == before
 		notes._input(_key(KEY_ESCAPE))
-		var closed: bool = not notes.blocks_game_input()
+		var closed: bool = not notes.is_open()
 		notes._input(toggle)
 		notes._input(toggle)
-		if not blocked or not closed or notes.blocks_game_input():
+		if not blocked or not closed or notes.is_open():
 			problem = "F11 toggle, Esc or F9 guard failed"
-	if notes.blocks_game_input():
+	if notes.is_open():
 		notes._input(_key(KEY_ESCAPE))
+	# The autoload stays blocked through its closing frame; free the suites that follow.
+	notes._closed_frame = -1
 	if problem != "":
 		return problem
 	return "" if CoopSession.PROTOCOL == 129 else "Unexpected protocol"
@@ -93,6 +95,101 @@ func test_focused_field_receives_text() -> String:
 	viewport.push_input(letter)
 	var typed: bool = notes.is_typing() and notes._field.text == "w"
 	viewport.push_input(_key(KEY_ESCAPE))
-	var closed: bool = not notes.is_typing()
+	var closed: bool = not notes.is_open()
 	viewport.free()
 	return "" if typed and closed else "Focused field did not receive the movement key or Esc"
+
+
+## Counts the events that reach _unhandled_input, where the game's handlers live.
+class Probe extends Node:
+	var seen: int = 0
+
+	func _unhandled_input(_event: InputEvent) -> void:
+		seen += 1
+
+
+func _open_in_viewport() -> Array:
+	var tree := Engine.get_main_loop() as SceneTree
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	tree.root.add_child(viewport)
+	var probe := Probe.new()
+	viewport.add_child(probe)
+	var notes: Notes = Notes.new()
+	viewport.add_child(notes)
+	return [viewport, notes, probe]
+
+
+func test_shortcut_swallows_game_key() -> String:
+	var parts: Array = _open_in_viewport()
+	var viewport := parts[0] as SubViewport
+	var notes := parts[1] as Notes
+	var probe := parts[2] as Probe
+	notes._open()
+	var fresh: bool = not viewport.is_input_handled()
+	notes._shortcut_input(_key(KEY_F9))
+	var swallowed: bool = viewport.is_input_handled()
+	viewport.push_input(_key(KEY_F9))
+	var unseen: bool = probe.seen == 0
+	notes._close(false)
+	notes._closed_frame = -1  # As on the next frame.
+	viewport.push_input(_key(KEY_F9))
+	var passes_when_closed: bool = probe.seen == 1
+	viewport.free()
+	return "" if fresh and swallowed and unseen and passes_when_closed else "Game key reached _unhandled_input while typing"
+
+
+func test_joypad_swallowed_while_typing() -> String:
+	var parts: Array = _open_in_viewport()
+	var viewport := parts[0] as SubViewport
+	var notes := parts[1] as Notes
+	var probe := parts[2] as Probe
+	viewport.push_input(_key(KEY_F11))
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_START
+	button.pressed = true
+	viewport.push_input(button)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_RIGHT_Y
+	stick.axis_value = 1.0
+	viewport.push_input(stick)
+	var unseen: bool = notes.is_open() and probe.seen == 0
+	viewport.push_input(_key(KEY_ESCAPE))
+	viewport.free()
+	return "" if unseen else "Joypad event reached the game while typing"
+
+
+func test_typing_holds_through_closing_frame() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var parts: Array = _open_in_viewport()
+	var viewport := parts[0] as SubViewport
+	var notes := parts[1] as Notes
+	viewport.push_input(_key(KEY_F11))
+	viewport.push_input(_key(KEY_ESCAPE))
+	var held: bool = not notes.is_open() and notes.is_typing() and notes.blocks_game_input()
+	await tree.process_frame
+	var released: bool = not notes.is_typing()
+	viewport.free()
+	if not held:
+		return "Closing Esc frame was not blocked"
+	return "" if released else "Still blocked a frame after closing"
+
+
+func test_focus_restored_after_close() -> String:
+	var parts: Array = _open_in_viewport()
+	var viewport := parts[0] as SubViewport
+	var notes := parts[1] as Notes
+	var button := Button.new()
+	viewport.add_child(button)
+	button.grab_focus()
+	var mode: Input.MouseMode = Input.mouse_mode
+	viewport.push_input(_key(KEY_F11))
+	var moved: bool = notes._field.has_focus()
+	viewport.push_input(_key(KEY_ESCAPE))
+	var restored: bool = button.has_focus() and Input.mouse_mode == mode
+	viewport.free()
+	return "" if moved and restored else "Focus or mouse mode not restored after close"
+
+
+func test_build_git_only_off_template() -> String:
+	return "" if Notes._asks_git(false) and not Notes._asks_git(true) else "Git fallback must run only off an exported template"

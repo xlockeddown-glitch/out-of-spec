@@ -10,6 +10,8 @@ var _mouse_mode: Input.MouseMode
 var _previous_focus: Control
 var _shot: Image
 var _printed: bool = false
+## The process frame the box last closed in; game polls stay blocked through it.
+var _closed_frame: int = -1
 
 
 func _init() -> void:
@@ -74,7 +76,13 @@ func _ready() -> void:
 	_toast.hide()
 
 
+## True while the box is open and through the end of the frame it closed in, so a
+## polled is_action_just_pressed for the closing Esc or Enter does not reach the game.
 func is_typing() -> bool:
+	return is_open() or _closed_frame == Engine.get_process_frames()
+
+
+func is_open() -> bool:
 	return _box != null and _box.visible
 
 
@@ -85,9 +93,12 @@ func blocks_game_input() -> bool:
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null:
+		# Pad buttons, sticks and synthetic actions never reach the game while typing.
+		if is_open() and (event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+			get_viewport().set_input_as_handled()
 		return
 	var toggle: bool = key.physical_keycode == KEY_F11
-	if not is_typing():
+	if not is_open():
 		if toggle and key.pressed and not key.echo:
 			get_viewport().set_input_as_handled()
 			_open()
@@ -125,6 +136,7 @@ func _open() -> void:
 
 func _close(submit: bool) -> void:
 	_box.hide()
+	_closed_frame = Engine.get_process_frames()
 	Input.mouse_mode = _mouse_mode
 	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
 		_previous_focus.grab_focus()
@@ -286,7 +298,8 @@ static func _build() -> String:
 			var stamped: String = file.get_line().strip_edges()
 			if not stamped.is_empty():
 				return stamped
-	if OS.has_feature("editor"):
+	# F5 and `godot --path` runs lack the "editor" feature; only exports have "template".
+	if _asks_git(OS.has_feature("template")):
 		var output: Array = []
 		var args: PackedStringArray = ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short", "HEAD"]
 		if OS.execute("git", args, output) == 0 and not output.is_empty():
@@ -294,3 +307,8 @@ static func _build() -> String:
 			if not commit.is_empty():
 				return commit
 	return "unknown"
+
+
+## Ask git for the commit only from a source run, never from an exported template.
+static func _asks_git(exported: bool) -> bool:
+	return not exported
