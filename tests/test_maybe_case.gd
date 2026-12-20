@@ -73,12 +73,12 @@ func test_episodes_and_cards() -> String:
 
 
 func test_day_parts_and_repeatability() -> String:
-	for pair: Array in [[0.0, "evening"], [4.99, "evening"], [5.0, "morning"], [10.99, "morning"],
+	for pair: Array in [[0.0, "evening"], [5.0, "evening"], [5.99, "evening"], [6.0, "morning"], [10.99, "morning"],
 			[11.0, "midday"], [15.99, "midday"], [16.0, "evening"], [23.99, "evening"]]:
 		if MaybeCase.day_part(pair[0]) != pair[1]:
 			return "Wrong part at %s." % pair[0]
-	if MaybeCase.next_part(23.0) != "morning" or MaybeCase.hours_to_next_part(23.0) != 6.0:
-		return "The next morning starts at five."
+	if MaybeCase.next_part(23.0) != "morning" or MaybeCase.hours_to_next_part(23.0) != 7.0:
+		return "The next morning starts at six."
 	for story: Dictionary in MaybeCase.episodes():
 		for test: Dictionary in story.tests:
 			for part: String in MaybeCase.PARTS:
@@ -453,5 +453,28 @@ func test_junk_saves_are_refused() -> String:
 			saved.maybe_state = bad
 			if MaybeCase.problem(bad) == "" or farm.farm_dict_problem(saved) == "":
 				return "Accepted bad save %s." % [bad]
+		return ""
+	)
+
+
+## Before 06:00 it is still last night's game day, so a reading then is an evening one (review, slice 376).
+func test_a_pre_dawn_reading_is_an_evening_reading() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var story := MaybeCase.episode(AIR)
+		if farm.maybe_open(AIR) != "":
+			return "Couldn't open Air Mail."
+		for witness: Dictionary in story.witnesses:
+			farm.maybe_hear(witness.id)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 5.5)
+		if farm.maybe_read("empty_scale") != "":
+			return "Couldn't weigh nothing before dawn."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 16.5)
+		if farm.maybe_read("empty_scale") != "":
+			return "Couldn't weigh nothing in the evening."
+		var rows: Array = farm.maybe_state.case.readings
+		if rows[0].part != "evening" or rows[0].values != rows[1].values:
+			return "A 05:30 reading should match the evening one: %s." % [rows]
+		if MaybeCase.needs_problem(farm.maybe_state) != story.needs.hint:
+			return "Two evening readings must not unlock the cause cards."
 		return ""
 	)

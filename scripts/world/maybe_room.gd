@@ -170,7 +170,9 @@ func _machines(at: Vector3) -> void:
 	if chute != null:
 		# The model includes a wrapped parcel in the tray.
 		for piece: String in ["parcel", "string", "tag"]:
-			_tray.append(chute.find_child(piece, true, false) as Node3D)
+			var found := chute.find_child(piece, true, false) as Node3D
+			if found != null:
+				_tray.append(found)
 	else:
 		_part(_chute, TunnelLook.box(Vector3(0.8, 2.2, 1)), Vector3(-0.4, 1.1, 0), TEAL)
 		_part(_chute, TunnelLook.box(Vector3(0.9, 1, 1)), Vector3(0.45, 0.5, 0), BRASS)

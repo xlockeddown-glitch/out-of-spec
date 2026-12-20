@@ -19,7 +19,7 @@ Short log of calls that shape code and data. Newest first.
 - **Co-op.** The host owns `maybe_state`. A partner can hold the bench end; then the reading row waits for Compare and each side sees only its own number. Alone, Tibby holds the other end and rows are compared at once. Every command needs the player to be inside the shed. Who holds the bench is synced but never saved; it goes back to Tibby when the holder leaves.
 - **How a player finds it.** One phone message from Dr. Overton, the first time the rover stops at the shed pad or on day 2, and one more when Air Mail is solved. Each is sent once per farm and saved.
 - **Saves.** `maybe_state` and `maybe_invited` are new saved fields; old saves load with a fresh state. A save with an impossible case (wrong order, unknown card, impossible reading, a guess without the evidence) is refused with a reason.
-- **[PLACEHOLDER] numbers.** Day parts start at 5:00, 11:00 and 16:00; a wrong guess costs 1 hour; the notebook keeps 24 rows; the invitation falls back to day 2; every reading and tolerance in `data/maybe_cases.json`.
+- **[PLACEHOLDER] numbers.** Day parts start at 6:00 (with the game day), 11:00 and 16:00; a wrong guess costs 1 hour; the notebook keeps 24 rows; the invitation falls back to day 2; every reading and tolerance in `data/maybe_cases.json`.
 
 ## 2026-12-20: Slice 374: tractor fuel
 

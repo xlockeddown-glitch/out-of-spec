@@ -22,6 +22,7 @@ func _run(body: Callable) -> String:
 	CoopWalkers._was_guest = false
 	var old_holder := GameState.maybe_holder
 	var old_remote := FarmCommands.remote
+	var old_guest := FarmCommands.guest
 	var old_block := RoverController.input_blocked
 	var old_seen := QuestSeen.path
 	QuestSeen.path = "user://test_maybe_seen.cfg"
@@ -47,6 +48,7 @@ func _run(body: Callable) -> String:
 	CoopWalkers._was_guest = was_guest
 	GameState.maybe_holder = old_holder
 	FarmCommands.remote = old_remote
+	FarmCommands.guest = old_guest
 	RoverController.input_blocked = old_block
 	DirAccess.remove_absolute(QuestSeen.path)
 	QuestSeen.path = old_seen

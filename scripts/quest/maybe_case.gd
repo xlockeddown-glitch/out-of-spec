@@ -6,7 +6,8 @@ const AREA: String = "the_maybe"
 const TABLE: StringName = &"maybe_cases"
 const MAX_ROWS: int = 24  # [PLACEHOLDER]
 const PARTS: Array[String] = ["morning", "midday", "evening"]
-const STARTS: Array[float] = [5.0, 11.0, 16.0]  # [PLACEHOLDER]
+## Morning starts with the game day, so the hour before dawn is still last evening.
+const STARTS: Array[float] = [GameClock.DAY_START_HOUR, 11.0, 16.0]  # [PLACEHOLDER] midday, evening
 const WALK_IN: String = "Dr. Overton's test shed is in the Lab Quarter. Walk in first."
 const NO_CASE: String = "Open a case with Dr. Overton first."  # [PLACEHOLDER]
 
