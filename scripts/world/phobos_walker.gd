@@ -66,7 +66,7 @@ static func hint_text() -> String:
 
 func _physics_process(delta: float) -> void:
 	var keys := Vector2.ZERO
-	var blocked: bool = RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) \
+	var blocked: bool = PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) \
 			or QuestsUI.other_panel_open(get_tree())
 	if camera != null and not blocked:
 		keys = Vector2(Input.get_axis(&"rover_steer_left", &"rover_steer_right"),

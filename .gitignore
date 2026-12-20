@@ -15,3 +15,5 @@ __pycache__/
 
 # Local Windows exports
 /build/
+
+build_commit.txt

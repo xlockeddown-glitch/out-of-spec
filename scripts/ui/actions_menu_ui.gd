@@ -169,6 +169,8 @@ static func _event_device(event: InputEvent) -> int:
 
 ## Opens on LB and RB held together; keeps count of the two.
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	# A switch of device while the menu is open renames its keys at once.
 	if visible:
 		var device: int = _event_device(event)

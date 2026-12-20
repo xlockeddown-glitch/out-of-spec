@@ -53,7 +53,7 @@ static func is_key(event: InputEvent, debug_build: bool = OS.is_debug_build()) -
 ## With no farm open (title screen, lobby) or as a guest, nothing happens and the
 ## key is left alone.
 static func on_key(event: InputEvent, state: Node, debug_build: bool = OS.is_debug_build()) -> bool:
-	if not is_key(event, debug_build) or not SaveGame.farm_open or FarmCommands.guest:
+	if PlaytestNotes.is_typing() or not is_key(event, debug_build) or not SaveGame.farm_open or FarmCommands.guest:
 		return false
 	return apply(state) == ""
 

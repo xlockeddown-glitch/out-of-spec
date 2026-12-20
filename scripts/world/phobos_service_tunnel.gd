@@ -105,6 +105,8 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	# Block Tab farm/dome swap while inside the Phobos service tunnel.
 	if event.is_action_pressed(&"swap_scene"):
 		get_viewport().set_input_as_handled()

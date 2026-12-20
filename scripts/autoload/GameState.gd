@@ -1103,6 +1103,8 @@ func _set_up_farm(p_seed: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	# Debug builds only: F9 skips to the next 06:00 (sensors drift for the skipped time).
 	var key := event as InputEventKey
 	if OS.is_debug_build() and key and key.pressed and not key.echo and key.physical_keycode == KEY_F9:

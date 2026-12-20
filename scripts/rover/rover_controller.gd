@@ -357,6 +357,8 @@ func _park() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if not is_local_rover():
 		return
 	if event.is_action_pressed(&"rover_till", false) and not input_blocked and not _panel_open() and not CoopWalkers.away_from_own_rover():
@@ -382,7 +384,7 @@ func _physics_process(delta: float) -> void:
 		_till_presses.clear()
 		_applied_throttle = 0.0
 		_applied_steer = 0.0
-	var throttle: float = 0.0 if on_foot else 0.0 if input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_reverse", &"rover_forward")
+	var throttle: float = 0.0 if on_foot else 0.0 if PlaytestNotes.is_typing() or input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_reverse", &"rover_forward")
 	var flat: bool = is_flat()
 	if on_foot:
 		_was_flat = false
@@ -531,12 +533,12 @@ func _raycast_to_relay() -> bool:
 
 func _sample_local_input(throttle: float) -> void:
 	# +steer = left = +yaw about Y.
-	var steer: float = 0.0 if input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_steer_right", &"rover_steer_left")
+	var steer: float = 0.0 if PlaytestNotes.is_typing() or input_blocked or panel_has_stick(get_tree()) else Input.get_axis(&"rover_steer_right", &"rover_steer_left")
 	_frames.append(UplinkFrame.new(_uplink_clock, throttle, steer))
 	for press: Dictionary in _till_presses:
 		queue_command(Command.TILL, str(press["seed"]), int(press["offset"]))
 	_till_presses.clear()
-	if not input_blocked and not _panel_open() and Input.is_action_just_pressed(&"rover_zero_steering"):
+	if not PlaytestNotes.is_typing() and not input_blocked and not _panel_open() and Input.is_action_just_pressed(&"rover_zero_steering"):
 		queue_command(Command.ZERO_STEERING)
 
 

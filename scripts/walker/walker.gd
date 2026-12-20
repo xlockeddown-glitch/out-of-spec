@@ -56,10 +56,10 @@ static func heading(keys: Vector2, view: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	var keys := Vector2.ZERO if RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) else Vector2(
+	var keys := Vector2.ZERO if PlaytestNotes.is_typing() or RoverController.input_blocked or RoverController.panel_has_stick(get_tree()) else Vector2(
 		Input.get_axis(&"rover_steer_left", &"rover_steer_right"),
 		Input.get_axis(&"rover_forward", &"rover_reverse"))
-	running = Input.is_action_pressed(&"walk_run")
+	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
 	walk(heading(keys, camera.global_basis), delta)
 	CoopWalkers.moved(global_position, rotation.y, model.speed_mps, Time.get_ticks_msec(), running)
 
@@ -128,7 +128,7 @@ static func speed_for(is_running: bool) -> float:
 
 func walk(to: Vector3, delta: float) -> void:
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
-	running = Input.is_action_pressed(&"walk_run")
+	running = not PlaytestNotes.is_typing() and Input.is_action_pressed(&"walk_run")
 	var speed_mps: float = speed_for(running) * MealBuffs.factor(MealBuffs.MOVE_SPEED, GameState.local_player_id)
 	# Wading, as the rover does.
 	var here := Vector2(global_position.x, global_position.z)

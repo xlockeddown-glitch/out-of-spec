@@ -165,6 +165,8 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if not visible:
 		return
 	if event is InputEventMouseButton or event is InputEventMouseMotion:

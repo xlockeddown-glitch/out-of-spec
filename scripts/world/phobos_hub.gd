@@ -120,6 +120,8 @@ func _can_prompt(pick: Clickable) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if _pad_pointer != null:
 		_pad_pointer.handle_input(event)
 
