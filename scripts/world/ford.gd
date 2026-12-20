@@ -48,6 +48,8 @@ static func gap_m(at: Vector2) -> float:
 func _ready() -> void:
 	if CuteLook.enabled():
 		CuteNearLook.add_pool(self)
+		GameState.terrain_changed.connect(_settle_bank)
+		_settle_bank()
 		_build_blocks()
 		return
 	var water := VoxelWater.new()
@@ -55,6 +57,10 @@ func _ready() -> void:
 	water.fill(area(), Terrain.WASH_LEVEL_M, ground_m)
 	add_child(water)
 	_build_blocks()
+
+
+func _settle_bank() -> void:
+	CuteNearLook.settle_bank($Bank, GameState.dug)
 
 
 ## One box for each run along x of deep blocks.

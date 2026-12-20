@@ -68,6 +68,41 @@ func test_bank_covers_the_drawn_ground() -> String:
 	return ""
 
 
+func _sand_over(bank: MeshInstance3D, middle: Vector2) -> float:
+	var arrays: Array = (bank.mesh as ArrayMesh).surface_get_arrays(0)
+	var most: float = -1.0
+	for index: int in arrays[Mesh.ARRAY_VERTEX].size():
+		var point: Vector3 = arrays[Mesh.ARRAY_VERTEX][index]
+		if absf(point.x - middle.x) < 1.2 and absf(point.z - middle.y) < 1.2:
+			most = maxf(most, arrays[Mesh.ARRAY_COLOR][index].a)
+	return most
+
+
+func test_no_sand_hangs_over_a_dug_hole() -> String:
+	var holder := Node3D.new()
+	CuteNearLook.add_pool(holder)
+	var bank := holder.get_node("Bank") as MeshInstance3D
+	var none: Dictionary[Vector2i, int] = {}
+	var problem: String = ""
+	var tried: int = 0
+	for x: int in range(-6, 7):
+		for z: int in range(-4, 5):
+			var cell: Vector2i = Terrain.cell_at(Terrain.WASH_AT) + Vector2i(x, z)
+			var middle: Vector2 = Vector2(cell * Terrain.CELL_M) + Vector2.ONE * Terrain.CELL_M * 0.5
+			if problem != "" or Terrain.is_near_water(cell) or not Terrain.can_dig(cell) or _sand_over(bank, middle) < 0.1:
+				continue
+			tried += 1
+			var before: float = _sand_over(bank, middle)
+			CuteNearLook.settle_bank(bank, {cell: 1} as Dictionary[Vector2i, int])
+			if _sand_over(bank, middle) > 0.0:
+				problem = "Sand hangs over the hole at %s" % cell
+			CuteNearLook.settle_bank(bank, none)
+			if not is_equal_approx(_sand_over(bank, middle), before):
+				problem = "The sand did not come back at %s" % cell
+	holder.free()
+	return problem if problem != "" or tried > 0 else "No cell by the bank could be dug, so nothing was checked"
+
+
 func test_posts_follow_the_look() -> String:
 	if GameSettings.cute_look():
 		return ""

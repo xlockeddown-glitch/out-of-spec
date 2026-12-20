@@ -15,6 +15,8 @@ const WATER_LIFT_M: float = 0.03
 ## The bank lies this far over the ground, so the ground's own bands stay under it.
 const BANK_LIFT_M: float = 0.06
 const BEACH_M: float = 0.9
+## How far round a dug or levelled point the bank is cleared: the metre its ground slopes over, and a vertex more.
+const CLEAR_M: float = 1.75
 const SAND := Color("#CBA77C")
 const WET := Color("#9C6A50")
 const GROUND := Color("#AB6950")
@@ -214,6 +216,8 @@ static func add_pool(parent: Node3D) -> void:
 		var colour: Color = WET.lerp(SAND, smoothstep(0.0, 0.3, from_m)).lerp(GROUND, smoothstep(BEACH_M * 0.6, BEACH_M * 1.6, from_m))
 		colour.a = 1.0 - smoothstep(0.75, 1.0, share)
 		tool.set_color(colour)
+		# Kept for settle_bank, which clears and restores the colour's own.
+		tool.set_uv(Vector2(colour.a, 0.0))
 		# The highest ground close by, so no fold in it pokes through between two points.
 		var lie: float = _ground_m(at)
 		for side: int in 8 if from_m < BEACH_M else 0:
@@ -231,3 +235,37 @@ static func add_pool(parent: Node3D) -> void:
 	var beach: MeshInstance3D = _drawn(bank, "Bank")
 	beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beach)
+
+
+## Clears the bank where the ground under it has been dug or levelled, so no sand hangs over a
+## hole, and brings it back once the ground is as it was. The water's own cells can't be dug.
+static func settle_bank(bank: MeshInstance3D, dug: Dictionary[Vector2i, int]) -> void:
+	var reach: Vector2 = Terrain.WASH_RADII * (Terrain.WASH_REACH + 0.25) + Vector2.ONE * CLEAR_M
+	var low := Vector2i((Terrain.WASH_AT - reach).floor())
+	var high := Vector2i((Terrain.WASH_AT + reach).ceil())
+	var moved: Array[Vector2] = []
+	for x: int in range(low.x, high.x + 1):
+		for z: int in range(low.y, high.y + 1):
+			var point := Vector2i(x, z)
+			if not is_equal_approx(Terrain.point_height(point, dug), Terrain.natural(point)):
+				moved.append(Vector2(point))
+	if moved == bank.get_meta(&"moved", [] as Array[Vector2]):
+		return
+	bank.set_meta(&"moved", moved)
+	var mesh := bank.mesh as ArrayMesh
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var kept: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for index: int in points.size():
+		var at := Vector2(points[index].x, points[index].z)
+		colours[index].a = kept[index].x
+		for point: Vector2 in moved:
+			if absf(point.x - at.x) < CLEAR_M and absf(point.y - at.y) < CLEAR_M:
+				colours[index].a = 0.0
+				break
+	arrays[Mesh.ARRAY_COLOR] = colours
+	var look: Material = mesh.surface_get_material(0)
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, look)
