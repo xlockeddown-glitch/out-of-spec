@@ -94,3 +94,40 @@ func test_landing_and_flow_materials() -> String:
 	GameSettings.path = old_path
 	GameSettings.reset()
 	return problem
+
+
+# The rounded models of the last art round must keep the drawn footprint,
+# because the placement recipes and keep-clear radii use the plain sizes.
+func test_round_four_models_keep_their_bounds() -> String:
+	var names := [
+		"steam_vent", "frozen_pond", "cracked_crater", "snow_pebbles", "env_old_lander_debris",
+		"basalt_organ", "basalt_arch", "basalt_fault", "env_hematite_blueberries",
+		"env_storm_marker_beacon", "env_survey_stake_flag",
+	]
+	for model in names:
+		var plain := _glb_bounds("res://assets/voxels/%s.glb" % model)
+		var cute := _glb_bounds("res://assets/voxels_cute/%s.glb" % model)
+		if plain.size == Vector3.ZERO or not cute.position.is_equal_approx(plain.position) or not cute.end.is_equal_approx(plain.end):
+			return "%s: cute bounds %s differ from plain %s" % [model, cute, plain]
+	return ""
+
+
+func _glb_bounds(path: String) -> AABB:
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return AABB()
+	var root := scene.instantiate() as Node3D
+	var box := AABB()
+	var first := true
+	var todo: Array = [root]
+	while not todo.is_empty():
+		var node: Node = todo.pop_back()
+		todo.append_array(node.get_children())
+		if node is MeshInstance3D and node.mesh != null:
+			var part: AABB = (node as MeshInstance3D).transform * node.mesh.get_aabb()
+			if node != root and node.get_parent() != root:
+				part = (node.get_parent() as Node3D).transform * part
+			box = part if first else box.merge(part)
+			first = false
+	root.free()
+	return box
