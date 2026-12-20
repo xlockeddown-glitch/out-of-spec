@@ -23,6 +23,7 @@ from cute_mesh_glb import MeshModel, superquadric, tube
 
 import build_models as bm
 import build_new_sheets as sheets
+import cute_terrain
 from voxlib import Model, hex_rgb
 
 NATURE = (
@@ -1045,6 +1046,12 @@ def _plant(s):
 
 
 def write_nature(model, target, bevel):
+    if model.name in cute_terrain.NATURE_SCULPTS:
+        shell = NatureShell(model)
+        cute_terrain.NATURE_SCULPTS[model.name](shell)
+        shell.fit(model.bounds())
+        shell.write_glb(target)
+        return
     if model.name not in PLANTS | GEMS | ICE_FORMS.keys():
         model.write_glb(target, bevel=bevel)
         return

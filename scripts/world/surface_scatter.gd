@@ -769,12 +769,21 @@ func _add_group(group: Vector3i, kind: StringName) -> void:
 
 
 func _mesh_of(kind: StringName) -> Mesh:
-	if _meshes.has(kind):
-		return _meshes[kind]
+	var cute_shard := kind == &"glass_shard" and CuteLook.enabled()
+	var key := &"glass_pebble" if cute_shard else kind
+	if _meshes.has(key):
+		return _meshes[key]
 	var recipe: Array = SMALL[kind]
 	var size: Vector3 = Vector3(recipe[1]) / _PARTS
 	var mesh: PrimitiveMesh
 	match recipe[0]:
+		Shape.PRISM when cute_shard:
+			var pebble := SphereMesh.new()
+			pebble.radius = minf(size.x, size.z) * 0.5
+			pebble.height = size.y
+			pebble.radial_segments = 12
+			pebble.rings = 6
+			mesh = pebble
 		Shape.PRISM:
 			var prism := PrismMesh.new()
 			prism.size = size
@@ -792,9 +801,11 @@ func _mesh_of(kind: StringName) -> Mesh:
 			box.size = size
 			mesh = box
 	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
+	material.vertex_color_use_as_albedo = not cute_shard
+	if cute_shard:
+		material.albedo_color = Color("#B5ADCE")
 	mesh.material = material
-	_meshes[kind] = mesh
+	_meshes[key] = mesh
 	return mesh
 
 

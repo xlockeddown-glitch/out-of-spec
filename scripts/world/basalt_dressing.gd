@@ -165,6 +165,43 @@ func _process(_delta: float) -> void:
 	_apply_flow_season()
 
 
+static func _vent_mesh(cute: bool) -> PrimitiveMesh:
+	var ring_material := StandardMaterial3D.new()
+	ring_material.roughness = 1.0
+	if cute:
+		ring_material.albedo_color = Color("#654654")
+		var mound := SphereMesh.new()
+		mound.radius = FOOT_RADIUS_M
+		mound.height = RING_HEIGHT_M * 2.0
+		mound.radial_segments = 24
+		mound.rings = 12
+		mound.material = ring_material
+		return mound
+	ring_material.albedo_color = Color(0.1, 0.1, 0.12)
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = LIP_RADIUS_M
+	ring_mesh.bottom_radius = FOOT_RADIUS_M
+	ring_mesh.height = RING_HEIGHT_M
+	ring_mesh.radial_segments = 8
+	ring_mesh.rings = 1
+	ring_mesh.material = ring_material
+	return ring_mesh
+
+
+## A raised clay lip leaves the darker centre visible under the steam.
+static func _vent_lip() -> TorusMesh:
+	var lip := TorusMesh.new()
+	lip.inner_radius = 0.17
+	lip.outer_radius = LIP_RADIUS_M
+	lip.rings = 24
+	lip.ring_segments = 10
+	var clay := StandardMaterial3D.new()
+	clay.albedo_color = Color("#AD7063")
+	clay.roughness = 0.9
+	lip.material = clay
+	return lip
+
+
 ## Puts the vents in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
@@ -174,30 +211,26 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_vents.clear()
 	_flow = null
 	_flow_extras.clear()
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = Color(0.1, 0.1, 0.12)
-	ring_material.roughness = 1.0
-	var ring_mesh := CylinderMesh.new()
-	ring_mesh.top_radius = LIP_RADIUS_M
-	ring_mesh.bottom_radius = FOOT_RADIUS_M
-	ring_mesh.height = RING_HEIGHT_M
-	ring_mesh.radial_segments = 8
-	ring_mesh.rings = 1
-	ring_mesh.material = ring_material
+	var cute := CuteLook.enabled()
+	var ring_mesh := _vent_mesh(cute)
+	var lip_mesh := _vent_lip() if cute else null
 	var puff_material := StandardMaterial3D.new()
 	puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	puff_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	puff_material.billboard_keep_scale = true
 	puff_material.vertex_color_use_as_albedo = true
-	puff_material.albedo_color = PUFF_GREY
+	puff_material.albedo_color = Color("#F5EAE0") if cute else PUFF_GREY
+	if cute:
+		puff_material.albedo_texture = CuteLook._blob_texture()
+		puff_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	var puff_mesh := QuadMesh.new()
-	puff_mesh.size = Vector2.ONE * PUFF_SIZE_M
+	puff_mesh.size = Vector2.ONE * (0.65 if cute else PUFF_SIZE_M)
 	puff_mesh.material = puff_material
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0.0))
 	fade.set_color(1, Color(1, 1, 1, 0.0))
-	fade.add_point(0.2, Color(1, 1, 1, 0.35))
+	fade.add_point(0.2, Color(1, 1, 1, 0.55 if cute else 0.35))
 	var index: int = 0
 	for at: Vector2 in spots():
 		var vent := Node3D.new()
@@ -207,7 +240,14 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		ring.name = "Ring"
 		ring.mesh = ring_mesh
 		vent.add_child(ring)
+		if cute:
+			var lip := MeshInstance3D.new()
+			lip.mesh = lip_mesh
+			lip.position.y = RING_HEIGHT_M - 0.03
+			ring.add_child(lip)
 		var puff := CPUParticles3D.new()
+		if cute:
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		puff.name = "Puff"
 		puff.amount = PUFF_COUNT
 		puff.lifetime = PUFF_LIFETIME_S
@@ -290,9 +330,10 @@ func _seat(vent: Node3D, dug: Dictionary[Vector2i, int]) -> void:
 	var foot: float = ground_y(at, dug)
 	var height: float = maxf(top_y(at, dug) - foot, RING_HEIGHT_M)
 	vent.position.y = foot
-	var ring: Node3D = vent.get_node("Ring") as Node3D
+	var ring := vent.get_node("Ring") as MeshInstance3D
 	ring.scale = Vector3(1.0, height / RING_HEIGHT_M, 1.0)
-	ring.position = Vector3(0.0, height * 0.5, 0.0)
+	# Bury the lower half of the mound so its widest part meets the ground.
+	ring.position = Vector3.ZERO if ring.mesh is SphereMesh else Vector3(0.0, height * 0.5, 0.0)
 	(vent.get_node("Puff") as Node3D).position = Vector3(0.0, height, 0.0)
 
 
@@ -361,15 +402,23 @@ static func _lane_marker_clear(foot: Rect2, points: Array, half: float) -> bool:
 
 func _build_landmarks() -> void:
 	_lane_caps.clear()
+	var cute := CuteLook.enabled()
+	var globe: SphereMesh
+	if cute:
+		globe = SphereMesh.new()
+		globe.radius = 0.165
+		globe.height = 0.24
+		globe.radial_segments = 16
+		globe.rings = 8
 	if _lane_unlit_material == null:
 		# Lane cap colours and glow strength [PLACEHOLDER].
 		_lane_unlit_material = StandardMaterial3D.new()
-		_lane_unlit_material.albedo_color = Color(0.32, 0.21, 0.10)
 		_lane_lit_material = StandardMaterial3D.new()
 		_lane_lit_material.albedo_color = Color(0.92, 0.62, 0.27)
 		_lane_lit_material.emission_enabled = true
 		_lane_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lane_lit_material.emission_energy_multiplier = 2.0
+	_lane_unlit_material.albedo_color = Color("#ED8750") if cute else Color(0.32, 0.21, 0.10)
 	_landmarks = LandmarkDressing.new()
 	_landmarks.name = "Landmarks"
 	add_child(_landmarks)
@@ -379,10 +428,24 @@ func _build_landmarks() -> void:
 		if label == "CooledFlow":
 			_flow_surface(piece)
 		elif label.begins_with("LaneMarker_"):
-			LandmarkDressing.primitive(piece, "box", Vector3(0.23, 0.55, 0.23),
-				Vector3.UP * 0.21, Color(0.27, 0.28, 0.32))
-			var cap: MeshInstance3D = LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
-				Vector3.UP * 0.52, _lane_unlit_material.albedo_color)
+			var cap: MeshInstance3D
+			if cute:
+				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.28, 0.17, 0.28),
+					Vector3.UP * 0.02, Color("#664653"))
+				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.21, 0.29, 0.21),
+					Vector3.UP * 0.24, CuteLook.CLAY)
+				LandmarkDressing.primitive(piece, "cylinder", Vector3(0.32, 0.07, 0.32),
+					Vector3.UP * 0.37, Color("#F1B553"))
+				cap = MeshInstance3D.new()
+				cap.mesh = globe
+				cap.position.y = 0.46
+				cap.visibility_range_end = LandmarkDressing.RANGE_M
+				piece.add_child(cap)
+			else:
+				LandmarkDressing.primitive(piece, "box", Vector3(0.23, 0.55, 0.23),
+					Vector3.UP * 0.21, Color(0.27, 0.28, 0.32))
+				cap = LandmarkDressing.primitive(piece, "box", Vector3(0.33, 0.12, 0.33),
+					Vector3.UP * 0.52, _lane_unlit_material.albedo_color)
 			cap.name = "Cap"
 			_lane_caps.append(cap)
 			LandmarkDressing.add_hint(piece, LANE_POST_HINT,

@@ -283,6 +283,11 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			var pool: bool = feature["kind"] == Kind.POOL
 			material.albedo_color = Color(0.33, 0.58, 0.69) if pool else Color(0.87, 0.94, 0.97)
 			material.roughness = 0.16 if pool else 0.92
+			if CuteLook.enabled():
+				material.albedo_color = Color.WHITE
+				material.vertex_color_use_as_albedo = true
+				material.vertex_color_is_srgb = true
+				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			patch.material_override = material
 			node.add_child(patch)
 		Kind.RIDGE:
@@ -324,12 +329,21 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			puffs.position.y = mound.scale.y * 5.0
 		Kind.BOULDERS:
 			var count: int = 4 + roll % 5
+			var cute := CuteLook.enabled()
 			for i: int in count:
 				var variation: int = SurfaceScatter.cell_hash(roll, i, 0, LAYOUT_SALT)
 				var distance: float = shape.z * lerpf(0.44, 0.73, float(variation & 255) / 255.0)
 				var offset := Vector2.from_angle(angle + TAU * float(i) / float(count)) * distance
-				var file: String = BOULDER_MODELS[(variation >> 8) % BOULDER_MODELS.size()]
-				var boulder: Node3D = LandmarkDressing.model(node, file, shape.z * lerpf(0.009, 0.014, float((variation >> 16) & 255) / 255.0))
+				var size_roll := float((variation >> 16) & 255) / 255.0
+				var boulder: Node3D
+				if cute:
+					var size := shape.z * lerpf(0.15, 0.24, size_roll)
+					var snow := Color("#E7F6FF") if variation & 256 else Color("#C4E4EF")
+					boulder = LandmarkDressing.primitive(node, "sphere", Vector3(1.0, 0.83, 0.78) * size,
+						Vector3.ZERO, snow)
+				else:
+					var file: String = BOULDER_MODELS[(variation >> 8) % BOULDER_MODELS.size()]
+					boulder = LandmarkDressing.model(node, file, shape.z * lerpf(0.009, 0.014, size_roll))
 				boulder.position = _offset(offset)
 				boulder.rotation.y = float(variation % 32) * TAU / 32.0
 	_seat_feature(node, feature, dug)
@@ -350,24 +364,29 @@ func _seat_feature(node: Node3D, feature: Dictionary, dug: Dictionary[Vector2i, 
 	if kind == Kind.VENT:
 		node.position.y = Terrain.height(at, dug) - 0.11
 		return
+	var sink := 0.025 if kind == Kind.BOULDERS and CuteLook.enabled() else 0.11
 	for prop: Node3D in node.get_children():
 		var point := at + Vector2(prop.position.x, prop.position.z)
-		prop.position.y = Terrain.height(point, dug) - 0.11
+		prop.position.y = Terrain.height(point, dug) - sink
 
 
 ## A shallow polygon sampled against the terrain, including any digging.
 static func _ground_patch(shape: Vector4, roll: int, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
 	const SIDES: int = 12
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var at := Vector2(shape.x, shape.y)
-	var rim: Array[Vector3] = []
-	var inner: Array[Vector3] = []
-	var middle := Vector3(0, Terrain.height(at, dug) + (0.06 if pool else 0.13), 0)
+	var outline := PackedVector2Array()
 	for i: int in SIDES:
 		var noise: int = SurfaceScatter.cell_hash(roll, i, 0, LAYOUT_SALT)
 		var radius: float = shape.z * lerpf(0.64, 0.98, float(noise & 255) / 255.0)
-		var offset: Vector2 = Vector2.from_angle(TAU * float(i) / SIDES) * radius
+		outline.append(Vector2.from_angle(TAU * float(i) / SIDES) * radius)
+	var at := Vector2(shape.x, shape.y)
+	if CuteLook.enabled():
+		return _soft_patch(at, outline, pool, dug)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim: Array[Vector3] = []
+	var inner: Array[Vector3] = []
+	var middle := Vector3(0, Terrain.height(at, dug) + (0.06 if pool else 0.13), 0)
+	for offset: Vector2 in outline:
 		var edge: Vector3 = _offset(offset)
 		edge.y = Terrain.height(at + offset, dug) + 0.026
 		rim.append(edge)
@@ -378,6 +397,50 @@ static func _ground_patch(shape: Vector4, roll: int, pool: bool, dug: Dictionary
 		var next: int = (i + 1) % SIDES
 		for vertex: Vector3 in [middle, inner[i], inner[next], inner[i], rim[i], rim[next], inner[i], rim[next], inner[next]]:
 			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
+
+
+## Round each seeded corner with a quadratic arc between the adjacent midpoints.
+## The outer two rings turn down and fade into the ground.
+static func _soft_patch(at: Vector2, outline: PackedVector2Array, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
+	var rim := PackedVector2Array()
+	for i: int in outline.size():
+		var corner := outline[i]
+		var start := corner.lerp(outline[i - 1], 0.5)
+		var end := corner.lerp(outline[(i + 1) % outline.size()], 0.5)
+		for step: int in 5:
+			var t := step / 5.0
+			rim.append(start.lerp(corner, t).lerp(corner.lerp(end, t), t))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cache: Dictionary[Vector2i, float] = {}
+	var centre := Color("#71C6DE") if pool else Color("#ECF7FF")
+	var edge := Color("#D4F6F9") if pool else Color("#BCD9E8")
+	var rise := 0.04 if pool else 0.13
+	surface.set_color(centre)
+	surface.add_vertex(Vector3.UP * (RoadSurface.ground_m(at, dug, cache) + 0.03 + rise))
+	var count := rim.size()
+	var first := 1
+	for radius: float in [0.45, 0.76, 0.89, 1.0]:
+		var tint := centre.lerp(edge, smoothstep(0.55, 0.95, radius))
+		tint.a = 1.0 - smoothstep(0.76, 1.0, radius)
+		surface.set_color(tint)
+		var lift := 0.03 + rise * sqrt(1.0 - radius * radius)
+		for offset: Vector2 in rim:
+			var point := offset * radius
+			surface.add_vertex(_offset(point) + Vector3.UP * (RoadSurface.ground_m(at + point, dug, cache) + lift))
+		for i: int in count:
+			var a := first + i
+			var b := first + (i + 1) % count
+			if first > 1:
+				surface.add_index(a - count)
+				surface.add_index(b)
+				surface.add_index(b - count)
+			surface.add_index(0 if first == 1 else a - count)
+			surface.add_index(a)
+			surface.add_index(b)
+		first += count
 	surface.generate_normals()
 	return surface.commit()
 
@@ -484,10 +547,14 @@ func _build_landmarks() -> void:
 	var pole := Node3D.new()
 	pole.rotation_degrees.z = -12.0
 	mast.add_child(pole)
-	LandmarkDressing.primitive(pole, "box", Vector3(0.4, PROBE_MAST_HEIGHT_M, 0.4),
-		Vector3.UP * (PROBE_MAST_HEIGHT_M * 0.5), Color(0.27, 0.31, 0.34), 0.0)
-	var cap: MeshInstance3D = LandmarkDressing.primitive(pole, "box", Vector3(0.65, 0.36, 0.65),
-		Vector3.UP * PROBE_MAST_HEIGHT_M, Color(0.95, 0.48, 0.19), 0.0)
+	var cap: MeshInstance3D
+	if CuteLook.enabled():
+		cap = _cute_mast(pole)
+	else:
+		LandmarkDressing.primitive(pole, "box", Vector3(0.4, PROBE_MAST_HEIGHT_M, 0.4),
+			Vector3.UP * (PROBE_MAST_HEIGHT_M * 0.5), Color(0.27, 0.31, 0.34), 0.0)
+		cap = LandmarkDressing.primitive(pole, "box", Vector3(0.65, 0.36, 0.65),
+			Vector3.UP * PROBE_MAST_HEIGHT_M, Color(0.95, 0.48, 0.19), 0.0)
 	cap.name = "Cap"
 	var glow := cap.material_override.duplicate() as StandardMaterial3D
 	glow.emission_enabled = true
@@ -506,3 +573,21 @@ func _build_landmarks() -> void:
 			Vector3(-0.49, 0.22, 0.0), ROCK_COLOR)
 		LandmarkDressing.primitive(rock, "rock", Vector3(1.0, height * 0.76, 1.45),
 			Vector3(0.55, 0.16, -0.12), Color(0.67, 0.77, 0.83))
+
+
+static func _cute_mast(pole: Node3D) -> MeshInstance3D:
+	const CORAL := Color("#F4874C")
+	const TEAL := Color("#46757B")
+	LandmarkDressing.primitive(pole, "cylinder", Vector3(0.46, PROBE_MAST_HEIGHT_M - 0.3, 0.46),
+		Vector3.UP * ((PROBE_MAST_HEIGHT_M - 0.3) * 0.5), Color("#FFE8B4"), 0.0)
+	LandmarkDressing.primitive(pole, "cylinder", Vector3(0.62, 0.92, 0.62),
+		Vector3.UP * 0.38, TEAL, 0.0)
+	for height: float in [0.86, 3.6, 6.34, 8.82]:
+		LandmarkDressing.primitive(pole, "cylinder", Vector3(0.56, 0.36, 0.56),
+			Vector3.UP * height, CORAL, 0.0)
+		LandmarkDressing.primitive(pole, "sphere", Vector3(0.64, 0.24, 0.64),
+			Vector3.UP * (height + 0.16), Color("#FFC35D"), 0.0)
+	LandmarkDressing.primitive(pole, "cylinder", Vector3(0.56, 0.2, 0.56),
+		Vector3.UP * (PROBE_MAST_HEIGHT_M - 0.39), TEAL, 0.0)
+	return LandmarkDressing.primitive(pole, "sphere", Vector3(0.65, 0.72, 0.65),
+		Vector3.UP * (PROBE_MAST_HEIGHT_M - 0.18), CORAL, 0.0)

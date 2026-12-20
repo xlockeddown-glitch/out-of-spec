@@ -4,6 +4,7 @@ from pathlib import Path
 
 import build_models as bm
 import cute_tractor
+import cute_terrain
 from cute_structures import STRUCTURES as OWNED
 
 ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
@@ -12,6 +13,7 @@ ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
 def split_owned(names: set) -> tuple[set, set]:
     """Split names into (build here, owned by build_cute_structures.py)."""
     skipped = {n for n in names if n in OWNED}
+    skipped.update(names.intersection(cute_terrain.NATURE_SCULPTS))
     return names - skipped, skipped
 
 
@@ -29,6 +31,10 @@ def main() -> None:
     if "tractor" in names:
         names.add("tractor_wide")
     names, skipped = split_owned(names)
+    nature = skipped.intersection(cute_terrain.NATURE_SCULPTS)
+    if nature:
+        print("Skipping (owned by build_cute_nature.py):", ", ".join(sorted(nature)))
+        skipped -= nature
     if skipped:
         print("Skipping (owned by build_cute_structures.py):", ", ".join(sorted(skipped)))
     out.mkdir(parents=True, exist_ok=True)
