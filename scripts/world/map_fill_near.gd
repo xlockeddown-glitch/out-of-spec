@@ -47,7 +47,7 @@ const SIZE := {
 	&"ground_cover": Vector2(1.8, 1.5),
 }
 ## [PLACEHOLDER] Metres of clear ground between the rims of separate clumps.
-const CLEAR_GAP := 3.5
+const CLEAR_GAP := 5.0
 const LIBRARY := [&"boulder_a", &"boulder_b", &"field_survey_tripod",
 	&"mesa_scrub_bush", &"shipping_pallet", &"plateau_poppy"]
 ## Nearly circular models, which never reach the corners of their square.
@@ -426,8 +426,7 @@ static func _bed(at: Vector2, i: int, large: bool, chain: Array[Vector3] = []) -
 	var patch := _piece(&"patch", at, turn, radius)
 	if not _fits(patch, joined):
 		return false
-	var styles: Array = ["bush", "meadow", "bush", "straw"] if at.length() < 48 else ["dry", "straw", "meadow", "dry"]
-	var style: Array = CLUMPS[styles[int(_roll(i, 0, 3702) * styles.size())]]
+	var style: Array = CLUMPS[_style_at(Vector2(chain[0].x, chain[0].y) if joined else at)]
 	var plants: Array[Dictionary] = []
 	var low: Array[Dictionary] = []
 	var squash := 0.68 + 0.25 * _roll(i, 1, 3700)
@@ -478,6 +477,15 @@ static func _plant(plants: Array[Dictionary], piece: Dictionary, at: Vector2, ra
 	return true
 
 
+## Plants change by district, about 50 m across, so places look different from each other
+## and one clump stays one kind. The farm's own ground is always green.
+static func _style_at(at: Vector2) -> String:
+	if at.length() < 48:
+		return "bush" if at.y < 0 else "meadow"
+	var district := Vector2i((at / 50).round())
+	return ["dry", "straw", "meadow", "bush"][posmod(district.x + 2 * district.y, 4)]
+
+
 ## Grow the clump just planted by a few smaller lobes down a wandering line, so the
 ## biggest ones are long and uneven and still find their way between rocks.
 static func _spread(i: int, lobes: int) -> void:
@@ -496,12 +504,13 @@ static func _spread(i: int, lobes: int) -> void:
 
 
 ## One mass of plants: a wide clump if there is room, else a run of small ones.
-static func _mass(source: Vector2, i: int, distance: float) -> bool:
+## `lobes` is how far it may spread from there.
+static func _mass(source: Vector2, i: int, distance: float, lobes: int) -> bool:
 	if _drift(source, i, distance, 24, true):
-		_spread(i, int(_roll(i, 0, 3717) * 3))
+		_spread(i, lobes)
 		return true
 	if _drift(source, i + 5000, distance, 24, false):
-		_spread(i, 2 + int(_roll(i, 0, 3717) * 2))
+		_spread(i, lobes + 1)
 		return true
 	return false
 
@@ -522,27 +531,27 @@ static func layout(world_seed: int) -> Array[Dictionary]:
 		return _pieces
 	for i: int in SITES.size():
 		_site(i)
-	# One clump beside each small place and rock, and a few around each plaza.
+	# One clump beside each small place and about half the rocks, and a few around each plaza.
 	var sources: Array[Vector2] = _centres.duplicate()
 	for plaza: Vector3 in _plazas:
 		for j: int in 4:
 			sources.append(Vector2(plaza.x, plaza.y))
 	sources.append_array(FarmBoulders.layout(world_seed).values())
 	for rock: Vector2i in HillDressing.rocks(world_seed):
-		if _region(Vector2(rock), 1):
+		if _region(Vector2(rock), 1) and _roll(rock.x, rock.y, 3718) < 0.5:
 			sources.append(Vector2(rock))
-	for k: int in sources.size():
-		_mass(sources[k], k, 4.5 if k < _centres.size() else 6.0)
-	# Then a share of the open ground, in seeded order so no side gets it all.
+	# Open ground first, while there is room: a few long colonies, in seeded order.
 	var squares: Array[Vector2] = []
-	for x: int in range(-8, 8):
-		for z: int in range(-8, 8):
-			var at := Vector2(x, z) * 15 + Vector2.ONE * 7.5
+	for x: int in range(-5, 5):
+		for z: int in range(-5, 5):
+			var at := Vector2(x, z) * 24 + Vector2.ONE * 12
 			if _region(at, -10.6):
 				squares.insert(int(_roll(x, z, 3708) * (squares.size() + 1)), at)
 	for i: int in squares.size():
-		if _roll(i, 0, 3716) < 0.8:
-			_mass(squares[i], i + 2000, 0)
+		if _roll(i, 0, 3716) < 0.7:
+			_mass(squares[i], i + 2000, 0, 4 + int(_roll(i, 0, 3717) * 4))
+	for k: int in sources.size():
+		_mass(sources[k], k, 4.5 if k < _centres.size() else 6.0, int(_roll(k, 0, 3717) * 3))
 	return _pieces
 
 

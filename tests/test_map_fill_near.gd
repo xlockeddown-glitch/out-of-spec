@@ -252,7 +252,7 @@ func _check_seed(world_seed: int) -> String:
 		return "Seed %d: %s" % [world_seed, issue]
 	if places.size() < 28 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
 		return "Too few places or cafes on seed %d" % world_seed
-	if patches < 90 or patches > 160 or large < 15 or pieces.size() < 700 or pieces.size() > 1200:
+	if patches < 70 or patches > 130 or large < 8 or pieces.size() < 600 or pieces.size() > 1000:
 		return "Wrong decoration density on seed %d" % world_seed
 	return "" if saved == GameState.farm_to_dict() else "Layout changed world state or RNG"
 
@@ -278,12 +278,12 @@ func _clumps(pieces: Array[Dictionary]) -> String:
 					reached.append(j)
 		count += 1
 	print("Near clumps %d" % count)
-	if count < 30 or count > 75:
+	if count < 25 or count > 55:
 		return "%d clumps is too few or too many" % count
 	for i: int in patches.size():
 		for j: int in i:
 			var gap: float = patches[i].at.distance_to(patches[j].at) - patches[i].radius - patches[j].radius
-			if clump[i] != clump[j] and gap < 3.4:
+			if clump[i] != clump[j] and gap < MapFillNear.CLEAR_GAP - 0.1:
 				return "Clumps at %s and %s are only %.1f m apart" % [patches[i].at, patches[j].at, gap]
 	for piece: Dictionary in pieces:
 		if piece.patch or piece.place != &"":
