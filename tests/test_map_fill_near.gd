@@ -409,9 +409,11 @@ func test_switch_on_and_new_seed() -> String:
 		GameState.set_world_seed(GameState.world_seed + 1)
 		await (Engine.get_main_loop() as SceneTree).process_frame
 		await (Engine.get_main_loop() as SceneTree).process_frame
+		# Read the seed first: layout() would switch to the new seed by itself.
+		var rebuilt_for := MapFillNear._seed
 		# Compare the drawn poses with the new seed's own layout.
 		var pieces := MapFillNear.layout(GameState.world_seed)
-		if MapFillNear._seed != GameState.world_seed or node._poses.size() != pieces.size():
+		if rebuilt_for != GameState.world_seed or node._poses.size() != pieces.size():
 			issue = "New seed kept the old decoration"
 		for i: int in mini(node._poses.size(), pieces.size()):
 			if not Vector2(node._poses[i].origin.x, node._poses[i].origin.z).is_equal_approx(pieces[i].at):
@@ -422,5 +424,31 @@ func test_switch_on_and_new_seed() -> String:
 	SaveGame.restore(held)
 	SurfaceScatter.reset()
 	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
+
+
+## The fill starts from other systems' masks. Writing into their cached tables
+## would move solid rocks for players with the cute look on.
+func test_shared_masks_are_untouched() -> String:
+	var world_seed := GameState.world_seed
+	MapFillNear.reset()
+	var keep := SurfaceScatter.shared_keep_clear(world_seed, true)
+	var lab := SurfaceScatter.lab_quarter_blocked().duplicate()
+	var lanes := BigScatter.lane_cells()
+	var reserved := EnvScatter.reserved_cells(world_seed).duplicate()
+	var branches := BigScatter.branch_cells().duplicate()
+	MapFillNear.layout(world_seed)
+	var issue := ""
+	if SurfaceScatter.shared_keep_clear(world_seed, true) != keep:
+		issue = "Fill changed the shared keep-clear mask"
+	elif SurfaceScatter.lab_quarter_blocked() != lab:
+		issue = "Fill changed the Lab Quarter mask"
+	elif BigScatter.lane_cells() != lanes:
+		issue = "Fill changed the rover lanes"
+	elif EnvScatter.reserved_cells(world_seed) != reserved:
+		issue = "Fill changed the reserved cells"
+	elif BigScatter.branch_cells() != branches:
+		issue = "Fill changed the branch cells"
 	MapFillNear.reset()
 	return issue
