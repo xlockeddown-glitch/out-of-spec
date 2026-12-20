@@ -172,7 +172,7 @@ func test_fuel_refused_emits_on_empty_and_resets_on_foot() -> String:
 	GameState.rover_transforms = held_transforms
 	if while_in != 1 or on_foot_count != 1:
 		return "fuel_refused must emit once on becoming flat and stay quiet on foot, got %d/%d." % [while_in, on_foot_count]
-	return "" if reboarded_count == 2 and heard[0] == RoverController.FLAT_TEXT else "Re-boarding a flat rover must emit again, got %d." % reboarded_count
+	return "" if reboarded_count == 2 and heard[0] == RoverController.flat_line() else "Re-boarding a flat rover must emit again, got %d." % reboarded_count
 
 
 func test_flat_text_for_driver_passenger_and_on_foot() -> String:
@@ -199,8 +199,8 @@ func test_flat_text_for_driver_passenger_and_on_foot() -> String:
 	CoopWalkers.riding = held_riding
 	rover.free()
 	farm.free()
-	if driver_text != RoverController.FLAT_TEXT or passenger_text != RoverController.FLAT_TEXT:
-		return "Driver and passenger on a flat rover must see FLAT_TEXT."
+	if driver_text != RoverController.flat_line() or passenger_text != RoverController.flat_line():
+		return "Driver and passenger on a flat rover must see the out-of-fuel line."
 	return "" if foot_text == "" else "A player on foot must not see FLAT_TEXT, got '%s'." % foot_text
 
 

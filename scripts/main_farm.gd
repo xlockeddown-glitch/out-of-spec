@@ -78,6 +78,8 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+## The fuel-can key's own verb. It never replaces E.
+var _fuel_prompt: VerbPrompt
 @onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 @onready var _bram_bay: BramBay = %BramBay
@@ -337,6 +339,7 @@ func _ready() -> void:
 	_notice_pad.rover_entered.connect(func() -> void: _hud.push_log("FARM NOTICE BOARD: press " + Controls.prompt(&"interact") + " to read it."))
 	_hud.trade_pressed.connect(_try_trade)
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
+	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
 	_hud.buy_standard_pressed.connect(_try_buy_standard)
 	_hud.accept_job_pressed.connect(_try_accept_job)
@@ -436,6 +439,11 @@ func _setup_hint_and_prompt() -> void:
 	_verb_prompt.floor_px = HINT_CLEAR_PX
 	_verb_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_verb_prompt)
+	_fuel_prompt = VerbPrompt.new()
+	_fuel_prompt.name = "FuelVerbPrompt"
+	_fuel_prompt.floor_px = HINT_CLEAR_PX
+	_fuel_prompt.label_camera = _world_camera
+	_hover_hint.get_parent().add_child(_fuel_prompt)
 
 
 ## Why the rover this player is in (their own, or the one they ride) will not move, or "".
@@ -446,7 +454,7 @@ func _flat_text() -> String:
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
 	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_litres(rover_id)):
 		return ""
-	return RoverController.FLAT_TEXT
+	return RoverController.flat_line()
 
 
 ## Slice 336: rebuilds the errand markers for the current step. WALK shows none.
@@ -686,6 +694,14 @@ func verb_target() -> Dictionary:
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
 
 
+## What the fuel-can key will do. E's verb stays on verb_target.
+func event_fuel_target() -> Dictionary:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
+	if plan.is_empty():
+		return {}
+	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
+
+
 ## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
 func _frost_pool_target() -> Dictionary:
 	if CoopWalkers.is_riding(GameState.local_player_id):
@@ -708,21 +724,26 @@ func _tunnel_open() -> bool:
 	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 
 
-## Puts the verb prompt over the target, or hides it.
+## Puts E's verb and the fuel-can verb up together. Neither replaces the other.
 func _update_verb_prompt() -> void:
+	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
+	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
+
+
+func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
 	var camera: Camera3D = _world_camera
 	var view: PhoneWorldView = _world_view
-	var target: Dictionary = verb_target()
-	if target.is_empty() or camera == null:
-		_verb_prompt.clear()
+	if prompt == null or target.is_empty() or camera == null:
+		if prompt != null:
+			prompt.clear()
 		return
 	var at: Vector3 = (target["at"] as Vector3) + Vector3(0.0, VERB_HEIGHT_M, 0.0)
 	if camera.is_position_behind(at):
-		_verb_prompt.clear()
+		prompt.clear()
 		return
-	_verb_prompt.limit = view.clear_rect().size
-	_verb_prompt.label_origin = view.position
-	_verb_prompt.point_at(view.position + camera.unproject_position(at), String(target["verb"]), target["action"] as StringName)
+	prompt.limit = view.clear_rect().size
+	prompt.label_origin = view.position
+	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
 
 func _process(delta: float) -> void:
@@ -748,7 +769,7 @@ func _process(delta: float) -> void:
 		_hud.set_fuel_away()
 	else:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
-		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id))
+		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	# Bram's number tags follow the device in use.
@@ -1691,6 +1712,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"fuel_can"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can()
+	elif event.is_action_pressed(&"fuel_can_rack"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can(true)
 	elif event.is_action_pressed(&"install_spool"):
 		# The phone's own buttons (slice 355): each key calls what its button calls, so the
 		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
@@ -2065,6 +2092,7 @@ func _buy_tag(index: int) -> String:
 func _refresh_bram() -> void:
 	_bram_pad = Controls.shown_pad()
 	_hud.show_bram(_bram_line, GameState.treads_ore_cost(), GameState.crystal_ore, GameState.has_wide_treads)
+	_hud.show_fuel_can()
 	_hud.show_wheel_service(GameState.wheel_service_text(), GameState.wheels_due())
 	var offers: Array[Dictionary] = []
 	if GameState.tier1_unlocked:
@@ -2652,6 +2680,22 @@ func _check_battery() -> void:
 		else:
 			_hud.push_log("BATTERY: " + str(result.get("text", "")))
 	elif answer is String and answer != "":
+		_hud.push_log(answer)
+
+
+func _buy_can_from_phone() -> void:
+	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
+	if answer != "" and is_inside_tree():
+		_hud.push_log(answer)
+
+
+func _use_fuel_can(rack_only: bool = false) -> void:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+	if plan.is_empty():
+		_hud.push_log("No fuel can in reach.")
+		return
+	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
+	if answer != "" and is_inside_tree():
 		_hud.push_log(answer)
 
 

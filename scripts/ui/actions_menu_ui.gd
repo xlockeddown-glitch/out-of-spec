@@ -28,6 +28,8 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"block_stack", "label": "BUILD A BLOCK STACK" },
 	{ "action": &"survey", "label": "SURVEY" },
 	{ "action": &"check_battery", "label": "CHECK ROVER BATTERY (FM-3)" },
+	{ "action": &"fuel_can", "label": "FUEL CAN" },
+	{ "action": &"fuel_can_rack", "label": "TAKE OR STOW FUEL CAN" },
 	{ "action": &"sell_lin", "label": "SELL TO LIN (at Bram's bay)" },
 	{ "action": &"wheel_service", "label": "WHEEL SERVICE (at Bram's bay)" },
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },

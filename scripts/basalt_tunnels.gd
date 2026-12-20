@@ -82,6 +82,7 @@ var _near_vent: String = ""
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 ## The "[E] verb" label over what the interact key would use.
 var _verb_prompt: VerbPrompt
+var _fuel_prompt: VerbPrompt
 var _walkers: TunnelWalkers
 var _was_on_foot: bool = false
 ## The day this player got out.
@@ -178,6 +179,9 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_cup)
 	_verb_prompt = VerbPrompt.new()
 	_hud.get_parent().add_child(_verb_prompt)
+	_fuel_prompt = VerbPrompt.new()
+	_fuel_prompt.name = "FuelVerbPrompt"
+	_hud.get_parent().add_child(_fuel_prompt)
 	# After every _process (the zone scenes each run their own), so the prompt reads this frame's target.
 	RenderingServer.frame_pre_draw.connect(_update_verb_prompt)
 	RenderingServer.frame_pre_draw.connect(_update_phone_speed)
@@ -417,7 +421,7 @@ func _update_phone_speed() -> void:
 	else:
 		_hud.set_speed(_rover.speed_mps())
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
-		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id))
+		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 
 
 ## A plate and label over a crawlspace hatch; the interact key enters [PLACEHOLDER].
@@ -443,6 +447,8 @@ func _menu_actions() -> Array[StringName]:
 	var actions: Array[StringName] = ActionsMenuUI.tunnel_actions()
 	if _can_walk_here():
 		actions.append(&"get_out_in")
+		actions.append(&"fuel_can")
+		actions.append(&"fuel_can_rack")
 	return actions
 
 
@@ -469,6 +475,8 @@ func _job_index(event: InputEvent) -> int:
 func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
+	if CoopWalkers.on_foot() and not event_fuel_target().is_empty():
+		return event_fuel_target()
 	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
 	if _on_foot():
 		return { "at": at, "verb": "Get in rover", "action": &"get_out_in" } if _walkers.rover_in_reach() else {}
@@ -482,6 +490,13 @@ func verb_target() -> Dictionary:
 	if verb != "":
 		return { "at": at, "verb": verb }
 	return { "at": at, "verb": _tow_verb() } if _hub_near.is_empty() and _rover.is_flat() else {}
+
+
+func event_fuel_target() -> Dictionary:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
+	if plan.is_empty():
+		return {}
+	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
 
 
 ## "Call tow (<cost>)" from the existing rescue cost rules (TunnelRecall.cost).
@@ -528,20 +543,25 @@ func _hub_verb(target: Dictionary) -> String:
 	return ""
 
 
-## Puts the verb prompt over the target, or hides it.
+## Puts E's verb and the fuel-can verb up together. Neither replaces the other.
 func _update_verb_prompt() -> void:
-	var target: Dictionary = verb_target()
-	if target.is_empty() or _world_camera == null:
-		_verb_prompt.clear()
+	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
+	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
+
+
+func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
+	if prompt == null or target.is_empty() or _world_camera == null:
+		if prompt != null:
+			prompt.clear()
 		return
 	var at: Vector3 = (target["at"] as Vector3) + Vector3(0.0, VERB_HEIGHT_M, 0.0)
 	if _world_camera.is_position_behind(at):
-		_verb_prompt.clear()
+		prompt.clear()
 		return
-	_verb_prompt.limit = _world_view.clear_rect().size
-	_verb_prompt.label_camera = _world_camera
-	_verb_prompt.label_origin = _world_view.position
-	_verb_prompt.point_at(_world_view.position + _world_camera.unproject_position(at), String(target["verb"]), target.get("action", &"interact") as StringName)
+	prompt.limit = _world_view.clear_rect().size
+	prompt.label_camera = _world_camera
+	prompt.label_origin = _world_view.position
+	prompt.point_at(_world_view.position + _world_camera.unproject_position(at) + shift, String(target["verb"]), target.get("action", &"interact") as StringName)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -549,6 +569,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"get_out_in") and (_on_foot() or not shared_pad_press):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
+		return
+	if event.is_action_pressed(&"fuel_can"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can()
+		return
+	if event.is_action_pressed(&"fuel_can_rack"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can(true)
 		return
 	if _on_foot() and (event.is_action_pressed(&"interact") or event.is_action_pressed(&"install_spool") or ROVER_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
 		get_viewport().set_input_as_handled()
@@ -655,6 +683,16 @@ func _get_out_or_in() -> void:
 
 func _on_fuel_refused(reason: String) -> void:
 	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
+
+
+func _use_fuel_can(rack_only: bool = false) -> void:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+	if plan.is_empty():
+		_hud.push_log("No fuel can in reach.")
+		return
+	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
+	if answer != "" and is_inside_tree():
+		_hud.push_log(answer)
 
 
 func _on_rover_entered_exit() -> void:

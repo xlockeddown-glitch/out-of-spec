@@ -22,6 +22,7 @@ const KEY_NAMES: Dictionary[int, String] = {
 	KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_UP: "Up", KEY_DOWN: "Down",
 	KEY_LEFT: "Left", KEY_RIGHT: "Right", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
 	KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'",
+	KEY_BACKSLASH: "\\", KEY_EQUAL: "=", KEY_MINUS: "-",
 }
 ## A stick must be pushed this far to count as the player using the pad.
 const STICK_NOTICE: float = 0.5

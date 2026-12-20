@@ -13,7 +13,7 @@ const ACTIONS: Array[StringName] = [
 	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
-	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads",
+	&"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"pour_fuel", &"stow_fuel_can", &"take_fuel_can",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc",
@@ -198,6 +198,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = on_foot_line(action, arguments, player_id)
+	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
+		reason = "Stand on foot beside the rover to handle its can."
+	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
+		reason = "Walk to Bram's bay or park the rover in it before buying a can."
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
 		reason = CoopWalkers.RIDING_REFUSAL
 	# Slice 336: rover work (at a cell, or moving a rover) does not run for a
@@ -427,6 +431,10 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+		&"buy_fuel_can":
+			return "On foot. Bram sells a fuel can for %d CR; walk to his bay with the tractor. %s" % [RoverFuel.CAN_PRICE_CR, need]
+		&"pour_fuel", &"stow_fuel_can", &"take_fuel_can":
+			return CoopWalkers.REFUSAL
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 

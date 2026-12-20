@@ -303,7 +303,9 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 			for found: RegExMatch in asks.search_all(text):
 				asked[StringName(found.get_string(1))] = true
 	for action: StringName in CommandsScript.ACTIONS:
-		if not asked.has(action) and not action in NO_SCREEN_YET:
+		if action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can"]:
+			continue # Sent through GameState.fuel_can_plan; checked below.
+		elif not asked.has(action) and not action in NO_SCREEN_YET:
 			problems.append("No screen asks for %s" % action)
 	for action: StringName in asked:
 		if not action in CommandsScript.ACTIONS:
@@ -313,6 +315,9 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 			problems.append("NO_SCREEN_YET lists %s but a screen asks for it" % action)
 		if not action in CommandsScript.ACTIONS:
 			problems.append("NO_SCREEN_YET lists %s but it is not an action" % action)
+	for scene: String in ["res://scripts/main_farm.gd", "res://scripts/basalt_tunnels.gd"]:
+		if not "FarmCommands.request(plan[\"action\"], plan[\"args\"])" in FileAccess.get_file_as_string(scene):
+			problems.append("%s must send the fuel-can plan through FarmCommands.request" % scene)
 	return "\n".join(problems)
 
 

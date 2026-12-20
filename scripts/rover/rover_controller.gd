@@ -29,6 +29,11 @@ signal fuel_refused(reason: String)
 
 const FLAT_TEXT: String = "TRACTOR: Out of fuel. Hop off and pour in a can. Bram sells them."
 
+
+## Names the get-out and fuel-can keys. Screens show this when the tank is empty.
+static func flat_line() -> String:
+	return "TRACTOR: Out of fuel. Hop off (%s) and pour in a can (%s). Bram sells them." % [Controls.prompt(&"get_out_in"), Controls.prompt(&"fuel_can")]
+
 ## Set by the menu panel while the game runs on behind it (co-op): this screen
 ## then reads no driving keys, as with none held. Rover and walker both obey it.
 static var input_blocked: bool = false
@@ -390,7 +395,7 @@ func _physics_process(delta: float) -> void:
 		_was_flat = false
 	else:
 		if flat and (not _was_flat or (throttle != 0.0 and (Input.is_action_just_pressed(&"rover_forward") or Input.is_action_just_pressed(&"rover_reverse")))):
-			fuel_refused.emit(FLAT_TEXT)
+			fuel_refused.emit(flat_line())
 		_was_flat = flat
 	var moves: bool = CoopRovers.moves_here(rover_id, (throttle != 0.0 and not flat) or (not _following and not is_stopped()))
 	if moves == _following:
