@@ -2,6 +2,25 @@ class_name CuteLook
 extends RefCounted
 ## Opt-in miniature look. All scene changes happen during construction.
 
+## sRGB swatches. Ground mesh colours are converted to linear before packing.
+const SAND := Color("#EBD6AA")
+const RIM := Color("#CFA978")
+const CLAY := Color("#D99A72")
+const BIOMES: Dictionary[StringName, Color] = {
+	&"farm": Color8(143, 191, 122),  # sage lawn
+	&"badlands": Color8(201, 128, 106),  # dusty rose-rust
+	&"basalt_ridge": Color("#927E8C"),
+	&"frost_flats": Color("#CCC5E1"),
+	&"landing_field": Color("#D99A72"),
+	&"lab_quarter": Color("#D3AA91"),
+}
+const SKY := Color("#B7D7F3")
+const HORIZON := Color("#FFDFCB")
+const HAZE := Color("#EFD9E2")
+const FRAME := Color("#835344")
+const SUN := Color("#FFF0D8")
+const AMBIENT := Color("#C9B8E8")
+
 ## The mascot rover is drawn this much bigger than the production model (look only).
 const ROVER_SCALE: float = 1.2
 ## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
@@ -181,14 +200,31 @@ static func install(camera: Camera3D) -> void:
 	if environment != null and environment.environment != null:
 		environment.environment = environment.environment.duplicate() as Environment
 		var env: Environment = environment.environment
-		env.ambient_light_color = env.ambient_light_color.lerp(Color("#C9B8E8"), 0.15)
+		env.ambient_light_color = env.ambient_light_color.lerp(AMBIENT, 0.15)
+		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+			env.sky = env.sky.duplicate() as Sky
+			var sky := env.sky.sky_material.duplicate() as ProceduralSkyMaterial
+			env.sky.sky_material = sky
+			sky.sky_top_color = SKY
+			sky.sky_horizon_color = HORIZON
+			sky.ground_horizon_color = FRAME
+			sky.ground_bottom_color = FRAME
+			env.fog_enabled = true
+			env.fog_light_color = HAZE
+			env.fog_mode = Environment.FOG_MODE_DEPTH
+			env.fog_depth_begin = 60.0
+			env.fog_depth_end = 120.0
+			env.fog_density = 0.06
+			env.fog_sky_affect = 0.0
+			env.glow_bloom = 0.0
+			env.ambient_light_sky_contribution = 0.32
 		env.ssao_enabled = true
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 1.0
 		env.ssao_power = 1.2
 	if light != null:
 		light.shadow_blur = 2.5
-		light.light_color = Color("#FFF0D8")
+		light.light_color = SUN
 
 
 ## Prefer the camera's own world, including scenes still entering the tree.

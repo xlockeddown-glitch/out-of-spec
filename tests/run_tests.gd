@@ -104,7 +104,11 @@ func _run_tests() -> void:
 	for file: String in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd"):
 			files.append(file)
-	var parsed: Dictionary = TestFilter.parse(OS.get_cmdline_user_args(), OS.get_cmdline_args())
+	# Leave the look switch visible to CuteLook but out of the test file filters.
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	filters.erase("cute_look=1")
+	filters.erase("cute_look")
+	var parsed: Dictionary = TestFilter.parse(filters, OS.get_cmdline_args())
 	var patterns: Array[String] = parsed["patterns"]
 	var problem: String = parsed["error"]
 	var subset: String = ""
