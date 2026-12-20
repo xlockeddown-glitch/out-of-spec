@@ -251,6 +251,8 @@ func _finish(with_score: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if _stage == Stage.IDLE or not is_visible_in_tree():
 		return
 	if event.is_action_pressed(&"ui_accept"):

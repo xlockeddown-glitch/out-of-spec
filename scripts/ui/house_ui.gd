@@ -82,6 +82,8 @@ func open() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if visible and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		hide()

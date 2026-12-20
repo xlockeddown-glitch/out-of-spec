@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	ScopeTheme.refresh_badge(_glyph)
-	if _picker.visible:
+	if _picker.visible or PlaytestNotes.is_typing():
 		return
 	# Any pad plugged in, not only the first: the one tilted most.
 	var tilt: float = 0.0

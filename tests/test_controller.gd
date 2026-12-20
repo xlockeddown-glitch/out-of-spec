@@ -65,7 +65,13 @@ func test_every_action_has_a_pad_button_or_a_menu_entry() -> String:
 	for action: StringName in InputMap.get_actions():
 		if String(action).begins_with("ui_") or not _kinds(action)["key"]:
 			continue
-		# The one exception: F2 opens the actions menu itself, which the pad opens with LB + RB.
+		# The local playtest tool requires a keyboard for text entry.
+		if action == &"playtest_note":
+			var events: Array[InputEvent] = InputMap.action_get_events(action)
+			if events.size() != 1 or not events[0] is InputEventKey or (events[0] as InputEventKey).physical_keycode != KEY_F11:
+				bad.append("playtest_note (F11 only)")
+			continue
+		# F2 opens the actions menu itself, which the pad opens with LB + RB.
 		if action == &"open_actions":
 			if _kinds(action)["pad"]:
 				bad.append("open_actions (the pad has LB + RB)")

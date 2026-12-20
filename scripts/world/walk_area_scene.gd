@@ -212,11 +212,15 @@ func _refresh_deposits() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if event.is_action_pressed(&"swap_scene"):
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if event.is_action_pressed(&"interact") and not RoverController.input_blocked and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		use_nearest()
@@ -596,7 +600,7 @@ func _open_keypad(piece: Dictionary) -> void:
 func _close_keypad_if_away() -> void:
 	if not is_instance_valid(keypad) or keypad.is_queued_for_deletion():
 		return
-	if Input.is_action_just_pressed(&"ui_cancel") or _dist(area.cell_to_world(state.piece_cell(_keypad_piece))) > REACH_M:
+	if (not PlaytestNotes.is_typing() and Input.is_action_just_pressed(&"ui_cancel")) or _dist(area.cell_to_world(state.piece_cell(_keypad_piece))) > REACH_M:
 		keypad.queue_free()
 
 

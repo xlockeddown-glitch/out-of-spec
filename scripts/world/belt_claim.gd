@@ -247,7 +247,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not _busy and not _leaving and _seen_trip:
 		var keys: Vector2 = Vector2.ZERO
-		if not RoverController.input_blocked and not RoverController.panel_has_stick(get_tree()):
+		if not PlaytestNotes.is_typing() and not RoverController.input_blocked and not RoverController.panel_has_stick(get_tree()):
 			keys = Input.get_vector(&"rover_steer_left", &"rover_steer_right", &"rover_forward", &"rover_reverse")
 		drift.tick(Walker.heading(keys, camera.global_basis), delta)
 
@@ -255,7 +255,7 @@ func _physics_process(delta: float) -> void:
 func _push_to(index: int) -> void:
 	if _busy or _leaving or not _seen_trip:
 		return
-	var charge: float = 1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.5
+	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Input.is_physical_key_pressed(KEY_SHIFT) else 0.5
 	drift.push_off(drift.holds[index] - drift.position, charge)
 
 

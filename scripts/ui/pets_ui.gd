@@ -42,6 +42,8 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
 	if event.is_action_pressed(&"open_pets"):
 		if visible:
 			_close()
