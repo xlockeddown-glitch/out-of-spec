@@ -594,7 +594,7 @@ func test_book_expedition_is_a_host_run_command_a_moon_traveller_cannot_use() ->
 
 
 func test_the_protocol_is_48_for_the_new_command_and_row() -> String:
-	return "" if CoopSession.PROTOCOL == 130 else "PROTOCOL is %d, not 130." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 132 else "PROTOCOL is %d, not 132." % CoopSession.PROTOCOL
 
 
 func test_an_expedition_and_the_open_camp_are_saved_and_an_old_save_loads() -> String:

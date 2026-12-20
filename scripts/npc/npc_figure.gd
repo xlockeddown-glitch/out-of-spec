@@ -1,0 +1,275 @@
+class_name NpcFigure
+extends Node3D
+## Feet at zero, facing -Z. To swap the boxes for a rounded model, assign
+## body_builder a Callable taking the id and returning a fresh Node3D.
+## The figure keeps both billboards and calls optional step(front) (-1..1,
+## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
+
+const IDS: Array[String] = ["bram", "lin", "kestrel"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel"}
+const V := WalkerModel.VOXEL_M
+const DARK := Color("#24232e")
+const BRASS := Color("#ffca70")
+const NAVY := Color("#2b3c65")
+const COAT := Color("#c2e5d9")
+const CLOAK := Color("#514565")
+const SIDES: Array[float] = [-1.0, 1.0]
+# Ellipsis, heart, zigzag, question mark, star.
+const SYMBOLS := {
+	"neutral": [".........",".........",".........","##.##.##.","##.##.##.",".........",".........",".........","........."],
+	"happy": [".........",".###.###.","#########","#########","#########",".#######.","..#####..","...###...","....#...."],
+	"grumpy": [".........","..##...##",".###..###","####.###.","##.####..","...###...","...##....",".........","........."],
+	"worried": ["..#####..",".#######.",".##...##.",".....###.","...####..","...##....",".........","...##....","...##...."],
+	"excited": ["....#....","...###...","...###...","#########",".#######.","..#####..","..#####..",".###.###.",".##...##."],
+}
+
+static var body_builder: Callable
+
+var npc_id: String
+var speed_mps: float = 0.0
+var _body: Node3D
+var _upper: Node3D
+var _head: Node3D
+var _legs: Array[Node3D] = []
+var _arms: Array[Node3D] = []
+var _icon: Sprite3D
+var _mood: String = ""
+var _time: float = 0.0
+var _phase: float = 0.0
+var _materials: Dictionary[Color, StandardMaterial3D] = {}
+
+
+static func make(npc_id: String) -> NpcFigure:
+	var figure := NpcFigure.new()
+	figure.npc_id = npc_id
+	if body_builder.is_valid():
+		figure._body = body_builder.call(npc_id) as Node3D
+	if figure._body == null:
+		figure._build()
+	else:
+		figure.add_child(figure._body)
+	figure._billboards()
+	figure.set_mood("neutral")
+	return figure
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+func advance(delta: float) -> void:
+	_time += delta
+	var walking: bool = speed_mps > 0.1
+	if walking:
+		_phase = fmod(_phase + delta * speed_mps * PI / WalkerModel.STEP_M, TAU)
+	else:
+		_phase = 0.0
+	var front: float = sin(_phase)
+	if _upper == null:
+		if _body.has_method("step"):
+			_body.call("step", front)
+		return
+	var lift: float = 0.04 * absf(front) if walking else 0.012 * sin(_time * 2.4)
+	var spread: float = 0.04
+	var reach: float = 0.0
+	_head.rotation = Vector3(0.10, 0, 0)
+	_upper.rotation.x = 0.0
+	match _mood:
+		"happy":
+			_head.rotation.z = 0.23
+			spread = 0.52
+		"grumpy":
+			_head.rotation.x = -0.16
+			_upper.rotation.x = -0.13
+			reach = -0.35
+		"worried":
+			_head.rotation.z = -0.26
+			_upper.rotation.x = 0.10
+			reach = 0.95
+		"excited":
+			_head.rotation.x = 0.25
+			spread = 2.05
+			lift += 0.11 * absf(sin(_time * 6.0))
+	_upper.position.y = 3.0 * V + lift
+	for i: int in 2:
+		var side: float = SIDES[i]
+		_legs[i].position.z = side * front * WalkerModel.SWING_M
+		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
+
+
+func set_mood(value: String) -> void:
+	var next: String = value if SYMBOLS.has(value) else "neutral"
+	if next == _mood:
+		return
+	_mood = next
+	_icon.texture = _draw_icon(next)
+	if _upper != null:
+		advance(0.0)
+	elif _body.has_method("set_mood"):
+		_body.call("set_mood", next)
+
+
+func mood() -> String:
+	return _mood
+
+
+func icon_mood() -> String:
+	return _icon.texture.resource_name
+
+
+func _billboards() -> void:
+	var tag := Label3D.new()
+	tag.name = "NameTag"
+	tag.text = NAMES.get(npc_id, npc_id)
+	tag.pixel_size = 0.004
+	tag.font_size = 28
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate = ScopeTheme.INK
+	tag.position.y = 2.46
+	add_child(tag)
+	_icon = Sprite3D.new()
+	_icon.name = "MoodIcon"
+	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_icon.pixel_size = 0.024
+	_icon.position.y = 2.77
+	add_child(_icon)
+
+
+func _draw_icon(value: String) -> ImageTexture:
+	var pixels := Image.create(11, 11, false, Image.FORMAT_RGBA8)
+	var rows: Array = SYMBOLS[value]
+	for y: int in 9:
+		for x: int in 9:
+			if rows[y][x] == "#":
+				pixels.fill_rect(Rect2i(x, y, 3, 3), DARK)
+	for y: int in 9:
+		for x: int in 9:
+			if rows[y][x] == "#":
+				pixels.set_pixel(x + 1, y + 1, Color("#fff19c"))
+	var texture := ImageTexture.create_from_image(pixels)
+	texture.resource_name = value
+	return texture
+
+
+# All construction coordinates are in walker voxels, relative to the joint.
+func _joint(parent: Node3D, part: String, at: Vector3) -> Node3D:
+	var node := Node3D.new()
+	node.name = part
+	node.position = at * V
+	parent.add_child(node)
+	return node
+
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	if not _materials.has(tint):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = tint
+		material.roughness = 0.9
+		_materials[tint] = material
+	var box := BoxMesh.new()
+	box.size = size * V
+	box.material = _materials[tint]
+	var part := MeshInstance3D.new()
+	part.mesh = box
+	part.position = at * V
+	parent.add_child(part)
+	return part
+
+
+func _build() -> void:
+	_body = _joint(self, "Body", Vector3.ZERO)
+	_upper = _joint(_body, "Upper", Vector3(0, 3, 0))
+	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
+	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
+	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
+	var hand: Color = Color("#d99b78") if npc_id == "bram" else DARK
+	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
+	for side: float in SIDES:
+		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
+		_legs.append(leg)
+		_box(leg, Vector3(0, 1.95, 0), Vector3(width * 0.36, 2.3, 1), NAVY if npc_id == "bram" else Color("#465464"))
+		_box(leg, Vector3(0, 0.48, -0.14), Vector3(width * 0.4, 0.96, 1.42), DARK)
+		var arm := _joint(_upper, "ArmL" if side < 0 else "ArmR", Vector3(side * (width / 2 + 0.36), 1.85, 0))
+		_arms.append(arm)
+		_box(arm, Vector3(0, -0.6, 0), Vector3(0.8, 1.85, 1.22), cloth)
+		_box(arm, Vector3(0, -1.72, -0.08), Vector3(0.74, 0.64, 1), hand)
+	match npc_id:
+		"bram":
+			_bram()
+		"lin":
+			_lin()
+		"kestrel":
+			_kestrel()
+
+
+func _bram() -> void:
+	var hair := Color("#6b3f1f")
+	_box(_upper, Vector3.ZERO, Vector3(3, 0.56, 1.72), Color("#70482b"))
+	_box(_upper, Vector3(0, 0, -0.91), Vector3(0.64, 0.42, 0.18), BRASS)
+	_box(_head, Vector3(0, 1.2, 0), Vector3(2.9, 2.4, 2.5), Color("#d99b78"))
+	_box(_head, Vector3(0, 2.46, 0), Vector3(3.1, 0.66, 2.7), hair)
+	_box(_head, Vector3(0, 1.99, 0), Vector3(3.06, 0.4, 2.64), DARK)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.74, 2.9, side * 0.49), Vector3(1.1, 0.42, 1.2), hair)
+		_box(_head, Vector3(side * 0.66, 0.92, -1.26), Vector3(0.3, 0.48, 0.1), DARK)
+		_box(_head, Vector3(side * 0.7, 2.04, -1.4), Vector3(1.16, 0.91, 0.4), Color("#2a3a40"))
+		_box(_head, Vector3(side * 0.7, 2.04, -1.62), Vector3(0.79, 0.55, 0.1), Color("#7ebccc"))
+	var wrench := _joint(_arms[0], "PipeWrench", Vector3(-0.18, -1.72, -0.64))
+	wrench.rotation.z = 0.46
+	var steel := Color("#a3afbb")
+	_box(wrench, Vector3(0, 0.48, 0), Vector3(0.4, 3.2, 0.42), Color("#b0392b"))
+	_box(wrench, Vector3(0.12, 1.9, 0), Vector3(1.0, 0.4, 0.58), steel)
+	_box(wrench, Vector3(-0.31, 2.32, 0), Vector3(0.32, 0.94, 0.52), steel)
+	_box(wrench, Vector3(0.08, 2.78, 0), Vector3(1.1, 0.34, 0.58), steel)
+
+
+func _lin() -> void:
+	var hair := Color("#382c39")
+	var leaf := Color("#80c856")
+	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), Color("#ecb48c"))
+	_box(_head, Vector3(0, 2.33, 0), Vector3(2.76, 0.8, 2.55), hair)
+	_box(_head, Vector3(0, 1.44, 0.94), Vector3(2.68, 1.96, 0.8), hair)
+	_box(_head, Vector3(0, 2.79, 0.82), Vector3(1.05, 0.32, 1.0), leaf)
+	_box(_head, Vector3(0, 3.28, 0.82), Vector3(1.42, 0.94, 1.36), hair)
+	_box(_head, Vector3(0, 1.14, -1.2), Vector3(2.72, 0.19, 0.18), DARK)
+	for side: float in SIDES:
+		var x: float = side * 0.67
+		_box(_head, Vector3(x, 1.08, -1.26), Vector3(1.06, 0.88, 0.2), DARK)
+		_box(_head, Vector3(x, 1.08, -1.38), Vector3(0.8, 0.61, 0.09), Color("#e8f7ed"))
+		_box(_head, Vector3(x, 1.08, -1.44), Vector3(0.23, 0.38, 0.08), DARK)
+		_box(_upper, Vector3(side * 0.69, -0.61, 0), Vector3(0.87, 1.27, 1.65), COAT)
+	_box(_upper, Vector3(0, 1, -0.81), Vector3(0.52, 2.4, 0.12), Color("#377568"))
+	_box(_upper, Vector3(0, 1, -0.93), Vector3(0.26, 2.88, 0.16), Color("#785039")).rotation.z = -0.68
+	var bag := _joint(_upper, "SpecimenSatchel", Vector3(-1, -0.27, -1.22))
+	_box(bag, Vector3.ZERO, Vector3(1.48, 1.22, 0.82), Color("#975531"))
+	_box(bag, Vector3(0, 0.32, -0.42), Vector3(1.52, 0.52, 0.2), Color("#d59a55"))
+	_box(bag, Vector3(0, 0, -0.54), Vector3(0.29, 0.39, 0.12), BRASS)
+	_box(bag, Vector3(0, 0.95, 0), Vector3(0.18, 0.9, 0.2), leaf)
+	for side: float in SIDES:
+		_box(bag, Vector3(side * 0.37, 1.28 + side * 0.18, 0), Vector3(0.81, 0.42, 0.42), leaf).rotation.z = side * 0.55
+
+
+func _kestrel() -> void:
+	var trim := Color("#887598")
+	_box(_upper, Vector3(0, -0.54, 0), Vector3(2.96, 1.65, 2), CLOAK)
+	_box(_upper, Vector3(0, -1.58, 0), Vector3(3.42, 0.84, 2.36), CLOAK)
+	_box(_upper, Vector3(0, -1.91, 0), Vector3(3.46, 0.2, 2.4), trim)
+	_box(_upper, Vector3(0, 1.93, 0), Vector3(3.58, 0.7, 2.24), trim)
+	_box(_upper, Vector3(0, 1.64, -1.17), Vector3(0.49, 0.49, 0.21), BRASS).rotation.z = PI / 4
+	_box(_head, Vector3(0, 1.38, 0), Vector3(3.12, 2.68, 2.84), CLOAK)
+	_box(_head, Vector3(0, 2.81, 0), Vector3(2.45, 0.54, 2.4), CLOAK)
+	_box(_head, Vector3(0, 1.26, -1.44), Vector3(2.34, 1.95, 0.2), Color("#191a2b"))
+	_box(_head, Vector3(0, 2.36, -1.48), Vector3(2.64, 0.37, 0.48), trim)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 1.29, 1.21, -1.48), Vector3(0.39, 2.06, 0.48), trim)
+		_box(_head, Vector3(side * 0.49, 1.22, -1.57), Vector3(0.27, 0.42, 0.12), Color("#62ffe0"))
+	var pack := _joint(_upper, "TraderPack", Vector3(0, 2.81, 2.22))
+	_box(pack, Vector3.ZERO, Vector3(2.76, 5.55, 1.42), DARK)
+	for level: int in 3:
+		var y: float = (level - 1) * 1.85
+		_box(pack, Vector3(0, y, 0), Vector3(3.36, 1.74, 1.56), Color("#a56242"))
+		_box(pack, Vector3(0, y + 0.63, 0), Vector3(3.52, 0.36, 1.64), Color("#d69c63"))
+	for side: float in SIDES:
+		_box(pack, Vector3(side * 1.03, 0, 0), Vector3(0.34, 5.64, 1.72), Color("#493349"))
+		_box(pack, Vector3(side * 1.03, 0.12, 0.88), Vector3(0.47, 0.52, 0.16), BRASS)

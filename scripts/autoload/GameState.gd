@@ -419,6 +419,15 @@ var hydro_trays: Dictionary = {}
 var trade_day: int = 0
 var trade_log: Dictionary = {}
 var prospect_log: Dictionary = {}
+## Where Bram, Dr. Lin and Kestrel are on their rounds (slice 372): character id ->
+## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
+## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
+var npc_rounds: Dictionary = {}
+## The rovers and walkers the figures step round, looked up every NPC_SCAN_S and not each frame.
+var _npc_vehicles: Array[Vector2] = []
+var _npc_people: Array[Vector2] = []
+var _npc_scan_in: float = 0.0
+const NPC_SCAN_S: float = 0.1
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
@@ -1088,6 +1097,7 @@ func _ready() -> void:
 		changed.connect(_forget_pad_problems)
 	GameClock.time_advanced.connect(_on_time_advanced)
 	GameClock.clock_ran.connect(_tick_molt)
+	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
 	GameClock.day_started.connect(_on_day_started)
 	GameClock.night_passing.connect(_post_bedtime_forecast)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
@@ -1267,7 +1277,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1278,6 +1288,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
+	"_npc_vehicles", "_npc_people", "_npc_scan_in",
 ]
 
 
@@ -2106,6 +2117,8 @@ func put_farm(data: Dictionary) -> void:
 			house_state = House.clean(value)
 		elif field == "trade_log":
 			trade_log = TradeRules.clean_log(value)
+		elif field == "npc_rounds":
+			npc_rounds = NpcRounds.clean(value)
 		elif field == "prospect_log":
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
@@ -3539,9 +3552,15 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if robots.has(who):
 		return "Only players can talk to characters."
-	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)):
+	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not _beside_in_dome(npc_id, who):
 		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
 	return ""
+
+
+## Slice 372: Dr. Lin walks into the dome, and a player in there with her talks face to
+## face, rover or no rover. The phone is not in the dome, so its rule is as it was.
+func _beside_in_dome(npc_id: String, player_id: String) -> bool:
+	return place_of(player_id) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
@@ -10239,6 +10258,69 @@ static func _molt_stage_at(progress: float) -> MoltStage:
 	if progress >= 1.0:
 		return MoltStage.MOLTED
 	return MoltStage.PRE_MOLT if progress >= PRE_MOLT_AT else MoltStage.ACTIVE
+
+
+func _on_clock_ran_npc_rounds(delta_days: float) -> void:
+	tick_npc_rounds(delta_days * GameClock.seconds_per_day)
+
+
+## True while this character is somewhere to be seen: Kestrel only at the dome on a flare night.
+func npc_present(id: String) -> bool:
+	return NpcRounds.has(id) and (not NpcRounds.flare_only(id) or kestrel_present())
+
+
+## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
+## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
+## the figures walk on while the host is in the dome or away.
+func tick_npc_rounds(seconds: float) -> void:
+	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
+		return
+	var hour: float = GameClock.get_hour()
+	var day: int = GameClock.get_day_index()
+	_npc_scan_in -= seconds
+	var looked: bool = false
+	for id: String in NpcRounds.ids():
+		if not npc_present(id):
+			npc_rounds.erase(id)
+			continue
+		var before: Variant = npc_rounds.get(id)
+		var state: Dictionary = before if before is Dictionary else {}
+		# Only a figure out on the farm has anything to step round.
+		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0))).get("zone") == NpcRounds.FARM:
+			looked = true
+			if _npc_scan_in <= 0.0:
+				_npc_scan_in = NPC_SCAN_S
+				_look_for_npc_obstacles()
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people)
+
+
+## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
+## anyone walking a zone or an on-foot area are not in the figures' way.
+func _look_for_npc_obstacles() -> void:
+	_npc_vehicles.clear()
+	_npc_people.clear()
+	for rover_id: String in farm_rover_ids():
+		if rover_is_away(rover_id):
+			continue
+		var at: Variant = _rover_pose_now(rover_id)
+		if at is Vector3 and (at as Vector3).is_finite():
+			_npc_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
+	var out: Variant = _walkers().get("out")
+	if not out is Dictionary:
+		return
+	for pose: Variant in (out as Dictionary).values():
+		if pose is Array and (pose as Array).size() >= 3 and (pose[0] is float or pose[0] is int) and (pose[2] is float or pose[2] is int) \
+				and is_finite(float(pose[0])) and is_finite(float(pose[2])):
+			_npc_people.append(Vector2(float(pose[0]), float(pose[2])))
+
+
+## Where to draw a character: { "zone": "farm" or "dome", "at": Vector2 (x, z), "s", "side",
+## "walking": bool, "yaw" } (NpcRounds.pose). The hour's stop when it has not been walked
+## yet; {} when it is not there (Kestrel off a flare night) or is no character.
+func npc_pose(id: String) -> Dictionary:
+	if not npc_present(id):
+		return {}
+	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour())
 
 
 func _tick_molt(delta_days: float) -> void:
