@@ -15,7 +15,7 @@
         "[PLACEHOLDER] Moss, two kinds. Both damp. Both labeled. Please do not peel the labels, they are load-bearing.",
         "[PLACEHOLDER] I buy crops by weight. I check the weight by hand. Then I check my hand.",
         "[PLACEHOLDER] My notebook has a page for each seedling. The seedlings do not know. It is better that way.",
-        "[PLACEHOLDER] The dome is your side of the door. This bay is mine. The arrangement works.",
+        "[PLACEHOLDER] The dome is your side of the door. This corner of the bay is mine. The arrangement works.",
         "[PLACEHOLDER] Spiders are not on my supplier list. I checked. I would like it to stay that way."
       ],
       "friend_lines": [
@@ -150,7 +150,7 @@
       "mood": "pleased",
       "strength": 15,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Dr. Lin read your calibration record and found nothing to correct.",
+      "reason": "[PLACEHOLDER] Dr. Lin read the calibration record and found nothing to correct.",
       "is": "good"
     },
     {
@@ -158,7 +158,7 @@
       "mood": "frazzled",
       "strength": 15,
       "friendship": 0,
-      "reason": "[PLACEHOLDER] Dr. Lin read your calibration record and reached for her red pen.",
+      "reason": "[PLACEHOLDER] Dr. Lin read the calibration record and reached for her red pen.",
       "is": "poor"
     }
   ],
@@ -354,7 +354,7 @@
           "at_least": 3
         }
       },
-      "offer_line": "[PLACEHOLDER] Small favor. Very small. I just want to hear that something today agrees with itself.",
+      "offer_line": "[PLACEHOLDER] A tiny ask. I just want to hear that something today agrees with itself.",
       "steps": [
         {
           "id": "gauge",

@@ -197,7 +197,7 @@
       "text": "[PLACEHOLDER] How is Bram?",
       "replies": {
         "steady": "[PLACEHOLDER] Treads on, torque spec ignored. The rovers run. That is his whole filing system.",
-        "upbeat": "[PLACEHOLDER] Fuel cans, 30 credits for 10 liters, written where you can read them. I respect a price that stays still.",
+        "upbeat": "[PLACEHOLDER] Fuel cans, with the price written where you can read it. A price that stays still is a good thing to have.",
         "wary": "[PLACEHOLDER] He strikes the panel. I want the reading he skipped. Different trades."
       },
       "moods": [
@@ -211,7 +211,7 @@
       "text": "[PLACEHOLDER] How is Dr. Lin?",
       "replies": {
         "steady": "[PLACEHOLDER] She sells moss and buys at the bay. She does not come into the dome. I leave it there.",
-        "upbeat": "[PLACEHOLDER] Her moss is counted and her bay prices are posted. I respect a posted price.",
+        "upbeat": "[PLACEHOLDER] Her moss is counted and her bay prices are posted. That is a tidy way to work.",
         "wary": "[PLACEHOLDER] She keeps to the bay. I keep to the door. Tonight that split can stand."
       },
       "moods": [
@@ -380,7 +380,7 @@
           "at_least": 0
         }
       },
-      "offer_line": "[PLACEHOLDER] Small favor. Dig twice for me. Simple work settles my figures.",
+      "offer_line": "[PLACEHOLDER] Dig twice for me. Simple work keeps my figures honest.",
       "steps": [
         {
           "id": "dig",
@@ -396,7 +396,7 @@
       }
     },
     {
-      "id": "kestrel_logged_alignment",
+      "id": "kestrel_clean_repair",
       "kind": "personal",
       "giver": "kestrel",
       "title": "[PLACEHOLDER] A Clean Repair",
@@ -414,10 +414,10 @@
           "at_least": 3
         }
       },
-      "offer_line": "[PLACEHOLDER] Small favor. Fix one rover. A job that closes clean steadies my night.",
+      "offer_line": "[PLACEHOLDER] Fix one rover for me. A job that closes clean is good for the night.",
       "steps": [
         {
-          "id": "align",
+          "id": "repair",
           "text": "[PLACEHOLDER] Repair a rover once.",
           "check": "counter",
           "counter": "repair_rover",
@@ -426,7 +426,7 @@
       ],
       "rewards": {
         "credits": 25,
-        "phone": "[PLACEHOLDER] Rover repaired. That steadies the night. Thank you."
+        "phone": "[PLACEHOLDER] Rover repaired. Good. Thank you."
       }
     }
   ]

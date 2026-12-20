@@ -40,6 +40,8 @@ func test_shipped_mood_quests_can_be_reached() -> String:
 	for id: String in NpcMoods.IDS:
 		var character: Dictionary = NpcMoods.definition(id)
 		var quests: Array = character["quests"]
+		if str(quests[0]["id"]) != "%s_mood_request" % id:
+			problems.append("%s must offer its mood request first" % id)
 		if quests.size() < 4 or quests.size() > 6:
 			problems.append("%s has %d mood quests, not 4 to 6" % [id, quests.size()])
 		for quest: Dictionary in quests:
@@ -63,10 +65,10 @@ func test_shipped_mood_quests_can_be_reached() -> String:
 					per_m = 100
 				elif str(step.get("counter", "")) == "drive_distance":
 					per_m = 50
-				if per_m > 0 and not str(step["text"]).contains("%d meters" % (int(step["at_least"]) * per_m)):
+				if per_m > 0 and not str(step["text"]).contains(" %d meters" % (int(step["at_least"]) * per_m)):
 					problems.append("%s says a different distance than its counter needs" % quest["id"])
 				# A count step may only ask for a traceable soil probe calibration, which the bench gives from day one.
-				if str(step["check"]) == "count" and (str(step.get("log", "")) != "cal_log" or str(step.get("where", {}).get("instrument_id", "")) != "soil_probe"):
+				if str(step["check"]) == "count" and (str(step.get("log", "")) != "cal_log" or str(step.get("where", {}).get("instrument_id", "")) != "soil_probe" or step.get("where", {}).get("traceable", false) != true):
 					problems.append("%s counts a log entry a new farm may not reach" % quest["id"])
 	return "; ".join(problems)
 

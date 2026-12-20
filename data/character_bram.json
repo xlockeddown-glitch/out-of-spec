@@ -12,7 +12,7 @@
       "reason": "[PLACEHOLDER] Bram has the right socket within reach.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Morning, Doc. Mind the tray of screws. That's a whole afternoon in there.",
+        "[PLACEHOLDER] Hello, Doc. Mind the tray of screws. That's a whole afternoon in there.",
         "[PLACEHOLDER] I like a dent with good edges. Gives you somewhere to put the next dent.",
         "[PLACEHOLDER] This one's a signal booster. You can tell by how often I have to say it twice.",
         "[PLACEHOLDER] The torque figure's right there on the sheet. I'll use the long handle instead.",
@@ -31,7 +31,7 @@
       "price_scale": 0.95,
       "lines": [
         "[PLACEHOLDER] Doc! Look at that thread. You could charge admission to turn that nut.",
-        "[PLACEHOLDER] Found the little washer. It was under my boot all week. Lovely morning.",
+        "[PLACEHOLDER] Found the little washer. It was under my boot all week. Lovely day.",
         "[PLACEHOLDER] Lovely sound, that click. Could put a frame around it if it sat still.",
         "[PLACEHOLDER] Look at the fuel rack. Handles all facing out. Anybody would think we had a shelf inspector.",
         "[PLACEHOLDER] Even the grease cap went on straight. I'd sign something if you put it in front of me quick."
@@ -162,7 +162,7 @@
       "id": "ask_about_lin",
       "text": "[PLACEHOLDER] How's Lin?",
       "replies": {
-        "steady": "[PLACEHOLDER] Lin buys the crops here at my bay. Keep your lettuce on the scale and your wrench off it. She's quite right about that.",
+        "steady": "[PLACEHOLDER] Lin buys the crops here in the bay. Keep your crop on the scale and your wrench off it. She's quite right about that.",
         "cheerful": "[PLACEHOLDER] Good setup, that. Lin deals in things with roots and I deal in things with wheels. Plenty of room till somebody puts a crate down."
       },
       "moods": [
@@ -187,7 +187,7 @@
       "id": "ask_work",
       "text": "[PLACEHOLDER] What do you work on?",
       "replies": {
-        "steady": "[PLACEHOLDER] Treads, batteries, signal boosters. I charge 30 credits for 10 liters of fuel. The can even comes with the cap on."
+        "steady": "[PLACEHOLDER] Treads, batteries, signal boosters, and fuel cans. The can even comes with the cap on."
       },
       "moods": [],
       "min_friendship": 0
