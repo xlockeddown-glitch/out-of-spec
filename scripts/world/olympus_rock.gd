@@ -18,6 +18,8 @@ func _ready() -> void:
 		_breakdown = ZoneDepth.local_layout["blocks"]
 	super._ready()
 	_apply_olympus_look()
+	if CuteLook.enabled():
+		_cave_light.call_deferred(Color("#FFCCAA"), Color("#FFE0AC"), Color8(68, 32, 42))
 
 
 ## The slabs replace the wall meshes on their cells. TunnelRock still builds the collision.

@@ -953,17 +953,30 @@ def _gem(s, x, z, dx, dz, height, radius, base=.15):
             s.add(part, color, (points, [normal]*len(points), faces))
 
 
+def _grotto(s):
+    # Face -Z. Recess the opening behind two staggered basalt buttresses.
+    s.blob("#453664", (.5, .065, .46), (.51, .075, .49), .48)
+    s.blob("#201636", (.5, .39, .72), (.48, .53, .27), .57)
+    s.blob("#100D29", (.5, .31, .51), (.34, .42, .09), .72)
+    for x, y, z, w, h, color in (
+            (.11, .23, .47, .16, .23, "#655689"),
+            (.14, .55, .51, .14, .21, "#8875AE"),
+            (.86, .31, .53, .14, .32, "#76649E"),
+            (.80, .68, .54, .18, .19, "#9684BD"),
+            (.27, .77, .52, .21, .16, "#A292C6"),
+            (.53, .85, .55, .24, .15, "#8272AD")):
+        s.blob(color, (x, y, z), (w, h, .31), .46)
+    for x, dx, height in ((.12, -.09, .39), (.21, .04, .26), (.72, -.06, .23),
+                          (.81, -.01, .42), (.90, .1, .32)):
+        _gem(s, x, .16, dx, -.06, height, .075, base=.06)
+
+
 def _crystals(s):
-    cave = s.name == "cavern_crystal_grotto"
+    if s.name == "cavern_crystal_grotto":
+        return _grotto(s)
     spent = s.name.endswith("depleted")
     s.blob(ROCK, (.5, .14, .5), (.5, .14, .5))
     s.blob(ROCK_SHADOW, (.49, .21, .52), (.38, .09, .29))
-    if cave:
-        s.blob(INK, (.5, .45, .84), (.39, .44, .14))
-        for i, a in enumerate(np.linspace(0, math.pi, 9)):
-            s.blob((ROCK, ROCK_SHADOW, ROCK, ROCK_LIGHT)[i % 4],
-                   (.5+.42*math.cos(a), .23+.59*math.sin(a), .69+.045*math.sin(3*a)),
-                   (.155, .23, .28), .82)
     for x, z, r in ((.21, .33, .14), (.66, .22, .1), (.78, .64, .17), (.36, .81, .09)):
         s.blob(ROCK_LIGHT, (x, .19, z), (r, .83*r, r))
     if spent:
@@ -971,7 +984,6 @@ def _crystals(s):
         for x, z in ((.24, .55), (.64, .32), (.72, .56)):
             s.blob(TEAL_DARK_LIGHT, (x, .29, z), (.08, .08, .07), .68)
         return
-    scale = .63 if cave else 1
     lava = s.name == "zone_lava_glass_shard"
     lean = -1 if s.name == "ore_fissure" else 1
     for x, z, dx, dz, h, r in ((.51, .6, .14, .09, 1, .16), (.39, .51, -.24, .04, .74, .13),
@@ -981,8 +993,7 @@ def _crystals(s):
             dx, dz = -1.56*dx, -.8*dz
             if h < 1:
                 h *= .81
-        _gem(s, .5+lean*(x-.5), z-(.21 if cave else 0), lean*dx, dz,
-             .2+(h-.2)*scale, r*(.7 if cave else 1))
+        _gem(s, .5+lean*(x-.5), z, lean*dx, dz, .2+(h-.2), r)
 
 
 def _leaf(s, angle, y, length, rise, drop, wilt):
