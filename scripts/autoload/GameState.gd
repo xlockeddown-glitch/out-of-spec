@@ -2210,6 +2210,16 @@ func put_farm(data: Dictionary) -> void:
 		# An old save had one farm rover: it goes to the host, and guests get
 		# their own on their first join (Ryan, 2026-11-28).
 		rover_owners[ROVER] = HOST_PLAYER_ID
+	if not data.has("rover_condition") and not FarmCommands.guest:
+		# Slice 380: a save from before per-rover wear had one shared rover condition. Every
+		# rover then on the farm keeps it, and the shared value goes back to full, so a rover
+		# registered later starts at 100.
+		var shared_wear: float = MechRules.condition(self, MechRules.ROVER_TARGET)
+		var old_rovers: Array[String] = farm_rover_ids()
+		old_rovers.append(TUNNEL_ROVER)
+		for rid: String in old_rovers:
+			rover_condition[rid] = shared_wear
+		gear_condition[MechRules.ROVER_TARGET] = MechRules.FULL
 	if not data.has("rover_zone") and data.get("rover_in_tunnels", false):
 		# A save from before zones: the bool said the tunnels.
 		rover_zone = TUNNELS_ZONE
@@ -7460,7 +7470,7 @@ func mine_fissure(fissure_id: StringName, player_id: String = "") -> bool:
 	_award_xp("mine_fissure", player_id)
 	ore_changed.emit(crystal_ore)
 	fissures_changed.emit()
-	MechRules.wear(self, "rover", MechRules.DIG_WEAR, rover_for(player_id))
+	_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return true
 
 
@@ -11127,6 +11137,14 @@ func _prospect_xp(player_id: String, activity: String, key: String, once: bool =
 		ProspectRules.award(self, _player(player_id), activity, key, GameClock.get_day_index(), once)
 
 
+## Wears `player_id`'s own rover by `amount` (slice 380), when the player has a farm rover:
+## a player with none wears nothing (no shared value to fall back on).
+func _wear_own_rover(player_id: String, amount: float) -> void:
+	var rid: String = rover_for(player_id)
+	if rid in farm_rover_ids():
+		MechRules.wear(self, MechRules.ROVER_TARGET, amount, rid)
+
+
 ## Repairs `target` ("rover", "suit" or "robot"). `rover_id` names which rover (slice 380):
 ## "" is the repairing player's own, and anything else must be a farm rover or TUNNEL_ROVER.
 ## It sits before `player_id` because FarmCommands sends only what comes before the player.
@@ -11139,6 +11157,8 @@ func mech_repair(target: String, rover_id: String = "", player_id: String = "") 
 		rid = rover_id if rover_id != "" else rover_for(player)
 		if rover_id != "" and rover_id != TUNNEL_ROVER and not rover_id in farm_rover_ids():
 			return "Unknown rover."
+		if rid != TUNNEL_ROVER and not rid in farm_rover_ids():
+			return "You have no rover."
 	elif rover_id != "":
 		return "Only a rover repair names a rover."
 	var result: String = MechRules.apply(self, MechRules.service(self, target, player, rid), player, true, rid)
@@ -13727,7 +13747,7 @@ func dig(cell: Vector3i, player_id: String = "") -> String:
 			pockets_changed.emit()
 			ore_changed.emit(crystal_ore)
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
-		MechRules.wear(self, "rover", MechRules.DIG_WEAR, rover_for(player_id))
+		_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return problem
 
 

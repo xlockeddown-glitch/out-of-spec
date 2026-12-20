@@ -3,6 +3,7 @@ extends "res://tests/coop_net.gd"
 ## the repairs of the quest taker's own rover.
 
 const KEY_A: String = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const KEY_B: String = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const HOST: String = "player_1"
 const OWN_STEP: Dictionary = { "id": "repair", "check": "counter", "counter": "repair_rover", "rover": "own", "at_least": 1 }
 
@@ -128,19 +129,26 @@ func test_old_save_gives_every_rover_the_shared_wear() -> String:
 	var loaded: Node = _loaded(old)
 	if loaded == null:
 		return _end("An old save without the per-rover keys should load.")
-	if not loaded.rover_condition.is_empty() or not loaded.rover_repairs.is_empty():
-		return _end("An old save should load no per-rover entries.")
-	for rid: String in [loaded.ROVER, theirs, loaded.TUNNEL_ROVER]:
-		if MechRules.condition(loaded, "rover", rid) != 40.0:
-			return _end("%s should read the old shared 40, got %s." % [rid, MechRules.condition(loaded, "rover", rid)])
+	# The load hands the shared wear to every rover then on the farm and retires the shared value.
+	if loaded.rover_condition != { loaded.ROVER: 40.0, theirs: 40.0, loaded.TUNNEL_ROVER: 40.0 } or not loaded.rover_repairs.is_empty():
+		return _end("An old save should give each existing rover the shared 40: %s %s." % [loaded.rover_condition, loaded.rover_repairs])
+	if float(loaded.gear_condition["rover"]) != MechRules.FULL:
+		return _end("The old shared rover value should go back to full, got %s." % loaded.gear_condition["rover"])
+	var later: String = loaded.rover_for(loaded.let_in_guest(KEY_B, {}, [HOST] as Array[String], ProfileScript.no_record()))
+	if later == theirs or not later in loaded.farm_rover_ids() or MechRules.condition(loaded, "rover", later) != MechRules.FULL:
+		return _end("A rover registered after the load should start at 100, got %s (%s)." % [MechRules.condition(loaded, "rover", later), later])
 	if loaded.mech_repair("rover", "", HOST) != "":
 		return _end("The old save's rover could not be repaired.")
 	if MechRules.condition(loaded, "rover", loaded.ROVER) != MechRules.FULL or MechRules.condition(loaded, "rover", theirs) != 40.0 or MechRules.condition(loaded, "rover", loaded.TUNNEL_ROVER) != 40.0:
 		return _end("A repair should restore only its rover: %s shared %s." % [loaded.rover_condition, loaded.gear_condition])
-	# Wear starts from the shared value too.
 	loaded.add_rover_usage(1000.0, "player_2", theirs)
-	if not is_equal_approx(float(loaded.rover_condition.get(theirs, -1.0)), 39.0) or float(loaded.gear_condition["rover"]) != 40.0:
-		return _end("A rover from an old save should wear down from the shared value: %s." % loaded.rover_condition)
+	if not is_equal_approx(float(loaded.rover_condition.get(theirs, -1.0)), 39.0) or float(loaded.gear_condition["rover"]) != MechRules.FULL:
+		return _end("A rover from an old save should wear down from its own 40: %s." % loaded.rover_condition)
+	# A save that has the key keeps it as saved: the migration runs once.
+	loaded.gear_condition["rover"] = 55.0
+	var again: Node = _loaded(loaded.farm_to_dict())
+	if again == null or again.rover_condition != loaded.rover_condition or float(again.gear_condition["rover"]) != 55.0:
+		return _end("A save with per-rover entries should load them as they are.")
 	return _end("")
 
 
@@ -333,4 +341,126 @@ func test_bench_lists_each_rover_and_shows_its_condition() -> String:
 	var other: int = rows.find("%s's rover" % Loadout.UNNAMED)
 	if not "63.5" in shown[other] or not "|rover_player_9|" in shown[other]:
 		return _end("Another player's row should show that rover: %s." % shown[other])
+	return _end("")
+
+
+func test_a_player_without_a_rover_repairs_and_wears_nothing() -> String:
+	var gs: Node = _fresh_farm()
+	var nobody: String = "player_7"
+	var shared: Dictionary = gs.gear_condition.duplicate()
+	var credits: int = gs.credits
+	if gs.rover_for(nobody) in gs.farm_rover_ids():
+		return _end("The test player should have no farm rover.")
+	if gs.mech_repair("rover", "", nobody) != "You have no rover." or gs.credits != credits or not gs.rover_repairs.is_empty():
+		return _end("A repair of no rover should be refused cleanly.")
+	gs.rover_condition[gs.ROVER] = 50.0
+	if not gs.mine_fissure(&"FissureA", nobody):
+		return _end("Mining fissure A must work.")
+	var dug: String = gs.dig(Vector3i(20, 0, 20), nobody)
+	if dug != "":
+		return _end("The dig failed: %s" % dug)
+	if gs.rover_condition != { gs.ROVER: 50.0 } or gs.gear_condition != shared:
+		return _end("A player without a rover wore something: %s %s." % [gs.rover_condition, gs.gear_condition])
+	return _end("")
+
+
+func test_mine_fissure_wears_the_miners_own_rover() -> String:
+	var gs: Node = _fresh_farm()
+	var theirs: String = _guest_rover(gs)
+	if not gs.mine_fissure(&"FissureA", gs.owner_of_rover(theirs)):
+		return _end("Mining fissure A must work.")
+	if not is_equal_approx(MechRules.condition(gs, "rover", theirs), MechRules.FULL - MechRules.DIG_WEAR) or gs.rover_condition.size() != 1:
+		return _end("The guest's fissure should wear the guest's rover alone: %s." % gs.rover_condition)
+	if not gs.mine_fissure(&"FissureB", HOST):
+		return _end("Mining fissure B must work.")
+	if not is_equal_approx(MechRules.condition(gs, "rover", gs.ROVER), MechRules.FULL - MechRules.DIG_WEAR) or not is_equal_approx(MechRules.condition(gs, "rover", theirs), MechRules.FULL - MechRules.DIG_WEAR) or gs.rover_condition.has(gs.TUNNEL_ROVER):
+		return _end("The host's fissure should wear the host's rover alone: %s." % gs.rover_condition)
+	return _end("")
+
+
+func test_host_runs_a_guests_bench_repair() -> String:
+	var gs: Node = _fresh_farm()
+	var theirs: String = _guest_rover(gs)
+	var guest_id: String = gs.owner_of_rover(theirs)
+	gs.rover_condition[theirs] = 30.0
+	gs.player_places[guest_id] = [ZonePresence.DOME, 0]
+	var previous: Node = FarmCommands.state
+	FarmCommands.state = gs
+	var short: Variant = FarmCommands.execute(guest_id, &"mech_repair", ["rover"])
+	var short_condition: float = float(gs.rover_condition[theirs])
+	var done: Variant = FarmCommands.execute(guest_id, &"mech_repair", ["rover", theirs])
+	FarmCommands.state = previous
+	if str(short) == "" or short_condition != 30.0:
+		return _end("A repair with one argument should be refused, got '%s'." % short)
+	if str(done) != "" or float(gs.rover_condition[theirs]) != MechRules.FULL or gs.rover_repairs != { theirs: 1 }:
+		return _end("The host should run the guest's repair of their rover: '%s' %s %s." % [done, gs.rover_condition, gs.rover_repairs])
+	return _end("")
+
+
+func test_saved_problem_takes_exactly_the_most_rovers() -> String:
+	var gs: Node = _fresh_farm()
+	var conditions: Dictionary = {}
+	var repairs: Dictionary = {}
+	for i: int in gs.MAX_KNOWN_GUESTS + 2:
+		conditions["rover_player_%d" % i] = 50.0
+		repairs["rover_player_%d" % i] = 1
+	var data: Dictionary = gs.farm_to_dict()
+	data["rover_condition"] = conditions
+	data["rover_repairs"] = repairs
+	if MechRules.saved_problem(data) != "":
+		return _end("MAX_KNOWN_GUESTS + 2 rovers should be accepted: %s" % MechRules.saved_problem(data))
+	conditions["rover_one_more"] = 50.0
+	if MechRules.saved_problem(data) == "":
+		return _end("One rover more than MAX_KNOWN_GUESTS + 2 should be refused.")
+	return _end("")
+
+
+func test_filled_state_survives_bytes_and_load_with_ints() -> String:
+	var gs: Node = _fresh_farm()
+	var theirs: String = _guest_rover(gs)
+	gs.rover_condition = { gs.ROVER: 12.5, theirs: 99.0, gs.TUNNEL_ROVER: 0.0 }
+	gs.rover_repairs = { gs.ROVER: 4, theirs: 7, gs.TUNNEL_ROVER: 1 }
+	var back: Variant = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	if not back is Dictionary:
+		return _end("The farm did not survive var_to_bytes.")
+	var loaded: Node = _loaded(back)
+	if loaded == null:
+		return _end("The farm from bytes did not load.")
+	if loaded.rover_condition != gs.rover_condition or loaded.rover_repairs != gs.rover_repairs:
+		return _end("The per-rover state changed in bytes: %s %s." % [loaded.rover_condition, loaded.rover_repairs])
+	for rid: Variant in loaded.rover_repairs:
+		if typeof(loaded.rover_repairs[rid]) != TYPE_INT:
+			return _end("%s's repair count is no longer an int." % rid)
+	return _end("")
+
+
+func test_bench_tells_apart_rovers_with_the_same_name() -> String:
+	var labels: Array[String] = ["Your rover", "Tunnel rover", "Sam's rover", "Ana's rover", "Sam's rover", "Sam's rover", "Suit"]
+	var want: Array[String] = ["Your rover", "Tunnel rover", "Sam's rover", "Ana's rover", "Sam's rover (2)", "Sam's rover (3)", "Suit"]
+	var got: Array[String] = FabBenchUI.unique_labels(labels)
+	if got != want:
+		return _end("The bench labels are %s." % got)
+	return _end("")
+
+
+func test_own_rover_quest_through_accept_counts_from_the_start() -> String:
+	var gs: Node = _fresh_farm()
+	var theirs: String = _guest_rover(gs)
+	var taker: String = gs.owner_of_rover(theirs)
+	var present: Array[String] = [taker]
+	gs.rover_repairs[theirs] = 2
+	var quest: Dictionary = { "id": "own_rover_test", "giver": "kestrel", "title": "[PLACEHOLDER] Own rover", "steps": [OWN_STEP.merged({ "at_least": 5 }, true)] }
+	QuestEngine.accept_offer(gs, quest, taker)
+	var entry: Dictionary = (gs.player_quest_state.get(taker, {}) as Dictionary).get("own_rover_test", {})
+	if entry.is_empty():
+		return _end("accept_offer should start the quest for the taker.")
+	var step: Dictionary = quest["steps"][0]
+	if QuestEngine.step_count(gs, step, entry, present, taker) != 0:
+		return _end("The step should read 0 at the start, with two old repairs.")
+	gs.rover_condition[gs.ROVER] = 50.0
+	if gs.mech_repair("rover", gs.ROVER, taker) != "" or QuestEngine.step_count(gs, step, entry, present, taker) != 0:
+		return _end("A repair of another rover should leave the step at 0.")
+	gs.rover_condition[theirs] = 50.0
+	if gs.mech_repair("rover", "", taker) != "" or QuestEngine.step_count(gs, step, entry, present, taker) != 1:
+		return _end("A repair of the taker's own rover should make the step 1.")
 	return _end("")

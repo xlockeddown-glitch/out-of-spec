@@ -120,14 +120,19 @@ func _list_equipment() -> void:
 	var picked: Dictionary = _equipment.get_selected_metadata() if _equipment.selected >= 0 else {}
 	_equipment.clear()
 	var own: String = GameState.rover_for(GameState.local_player_id)
-	_add_equipment("Your rover", MechRules.ROVER_TARGET, own)
-	_add_equipment("Tunnel rover", MechRules.ROVER_TARGET, GameState.TUNNEL_ROVER)
+	var labels: Array[String] = ["Your rover", "Tunnel rover"]
+	var rows: Array[Dictionary] = [{ "target": MechRules.ROVER_TARGET, "rover": own }, { "target": MechRules.ROVER_TARGET, "rover": GameState.TUNNEL_ROVER }]
 	for rid: String in GameState.farm_rover_ids():
 		if rid != own:
-			_add_equipment("%s's rover" % Loadout.shown_name(str(GameState.loadout_of(GameState.owner_of_rover(rid)).get("name", ""))), MechRules.ROVER_TARGET, rid)
+			labels.append("%s's rover" % Loadout.shown_name(str(GameState.loadout_of(GameState.owner_of_rover(rid)).get("name", ""))))
+			rows.append({ "target": MechRules.ROVER_TARGET, "rover": rid })
 	for target: String in MechRules.DEFAULT_CONDITION:
 		if target != MechRules.ROVER_TARGET:
-			_add_equipment(target.capitalize(), target, "")
+			labels.append(target.capitalize())
+			rows.append({ "target": target, "rover": "" })
+	labels = unique_labels(labels)
+	for i: int in rows.size():
+		_add_equipment(labels[i], str(rows[i].target), str(rows[i].rover))
 	for row: int in _equipment.item_count:
 		if _equipment.get_item_metadata(row) == picked:
 			_equipment.select(row)
@@ -136,6 +141,18 @@ func _list_equipment() -> void:
 	if not picked.is_empty():
 		# The picked rover is gone, so the jobs and the lines are the first row's now.
 		_select_equipment()
+
+
+## `labels` with each repeat told apart (two players with the same name): the first keeps
+## its label, the later ones get " (2)", " (3)"...
+static func unique_labels(labels: Array[String]) -> Array[String]:
+	var seen: Dictionary = {}
+	var out: Array[String] = []
+	for label: String in labels:
+		var n: int = int(seen.get(label, 0)) + 1
+		seen[label] = n
+		out.append(label if n == 1 else "%s (%d)" % [label, n])
+	return out
 
 
 func _add_equipment(text: String, target: String, rover_id: String) -> void:
