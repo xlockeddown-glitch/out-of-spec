@@ -1102,12 +1102,13 @@ def steam_vent() -> Model:
     m = Model("steam_vent", (-8, 0, -8))
     for y, (radius, tint) in enumerate([(7.7, "#57495F"), (7, "#796578"),
                                          (5.8, "#998190"), (4.6, "#B59495")]):
-        m.disc_y("vent", 8, 8, radius, y, tint, hollow=2)
-    m.disc_y("vent", 8, 8, 2, 1, "#493E56")
-    for x, z, h in [(3, 6, 4), (10, 12, 3), (12, 5, 5)]:
-        for y in range(h):
-            m.disc_y("vent", x, z, 2 if y < h - 1 else 1.5, y,
-                     "#F0BF83" if y == h - 1 else "#766276")
+        m.disc_y("vent", 8, 8, radius, y, tint, hollow=2.6)
+    # Keep the hot centre visible one step below the lip.
+    m.disc_y("emit_throat", 8, 8, 2.6, 2, "#F58C46")
+    m.disc_y("emit_throat", 8, 8, 2, 2, "#FFC857")
+    for x, z, y in [(2, 6, 2), (10, 13, 2), (12, 5, 3)]:
+        m.disc_y("emit_crystal", x + .5, z + .5, 1, y, "#F0A363")
+        m.put("emit_crystal", x, y + 1, z, "#FFE1A0")
     return m
 
 
@@ -1134,10 +1135,15 @@ def frozen_pond() -> Model:
 
 def snow_pebbles() -> Model:
     m = Model("snow_pebbles", (-7, 0, -5))
-    for x, z, r in [(4, 4, 3.4), (10, 6, 2.6), (8, 2, 1.55), (2, 8, 1.45)]:
-        m.disc_y("stones", x, z, r, 0, "#807D9F")
-        m.disc_y("stones", x, z, r * .88, 1, "#B3CADE")
-        m.disc_y("stones", x, z, r * .73, 2, "#F3F8FF")
+    # Offset the smaller caps half a voxel to leave a crescent of stone.
+    for x, z, radius, cap_x, cap_radius, stone in (
+        (3.5, 3, 2.45, 3.5, 1.65, "#91A4BD"),
+        (8.5, 6.5, 2.55, 8.5, 2.05, "#807D9F"),
+        (11, 2.5, 1.7, 10.5, 1.1, "#B3CADE"),
+        (3, 7.5, 1.6, 3.5, 1.1, "#9999B8"),
+    ):
+        m.disc_y("stones", x, z, radius, 0, stone)
+        m.disc_y("stones", cap_x, z, cap_radius, 1, "#F7FBFF")
     return m
 
 
