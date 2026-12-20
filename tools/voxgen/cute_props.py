@@ -2,6 +2,7 @@
 from math import cos, sin, pi
 import numpy as np
 from cute_mesh_glb import MeshModel, superquadric, tube, rotation_to
+from cute_landforms import LANDFORMS, landform
 
 # Width, height, depth, clay, lean, shoulder roundness
 STONES = {
@@ -18,11 +19,14 @@ STONES = {
     "zone_phobos_grooved_rock": (8,5,6,"#AE7974",-.22,.84),
 }
 CROPS = ("crop_stage_wilted", "tuber_stage_wilted")
-PROPS = (*STONES, *CROPS, *(f"boulder_{i}_{s}" for i in "abcd"
+PROPS = (*STONES, *CROPS, *LANDFORMS, *(f"boulder_{i}_{s}" for i in "abcd"
                             for s in ("mossy","rain","snow","overrun")))
 
 
 class Prop(MeshModel):
+    def rings(self, grid, colors):
+        skin(self, grid, colors)
+
     def put(self, color, shape):
         self.add("Body", color, shape)
 
@@ -80,6 +84,14 @@ def stone(m):
     phase = list(STONES).index(name)*1.79
     angles = np.arange(48)*pi/24
     blocks = BLOCKS.get(name, [(0,0,1,1,1.4,lean,.19)])
+    if season == "mossy":
+        phase += .63
+        blocks = {
+            "boulder_a": [(-.42,.17,.71,.84,1.02,-.13,.17),(.27,-.1,.77,.95,1.74,.26,-.19)],
+            "boulder_b": [(0,0,.88,1,1.55,.38,-.27)],
+            "boulder_c": [(-.32,.08,.84,1,1.38,-.12,.22),(.47,-.22,.64,.73,.88,.14,-.1)],
+            "boulder_d": [(-.19,-.21,.83,.89,1.46,.33,-.24),(.46,.31,.73,.72,.81,.32,.08)],
+        }[name]
     for i,(cx,cz,rx,rz,height,shear,slope) in enumerate(blocks):
         a = angles+phase+i
         # Six broad planes with a radiused transition at each corner.
@@ -244,4 +256,6 @@ def wilt(m):
 
 
 def build(name):
+    if name in LANDFORMS:
+        return landform(Prop(name))
     return (wilt if name in CROPS else stone)(Prop(name))

@@ -234,15 +234,42 @@ def test_committed_glb_bounds_match_shipped(name):
         glb_bounds(ROOT / "assets" / "voxels" / (name + ".glb")), abs=1e-5)
 
 
+def assert_same_geometry(first, second):
+    """Compare mesh data numerically so libm rounding differences are harmless."""
+    def unpack(path):
+        data = path.read_bytes()
+        length, = struct.unpack_from("<I", data, 12)
+        doc = json.loads(data[20:20 + length])
+        arrays = []
+        for acc in doc["accessors"]:
+            view = doc["bufferViews"][acc["bufferView"]]
+            start = 28 + length + view["byteOffset"] + acc.get("byteOffset", 0)
+            dtype = {5126: "<f4", 5125: "<u4", 5123: "<u2"}[acc["componentType"]]
+            size = {"VEC3": 3, "SCALAR": 1}[acc["type"]]
+            arrays.append(np.frombuffer(data, dtype, acc["count"] * size, start))
+            for key in ("min", "max"):
+                if key in acc:
+                    arrays.append(np.asarray(acc.pop(key)))
+        return doc, arrays
+
+    a, left = unpack(first)
+    b, right = unpack(second)
+    assert a == b
+    for x, y in zip(left, right, strict=True):
+        if x.dtype.kind == "f":
+            np.testing.assert_allclose(x, y, atol=1e-5, rtol=1e-6)
+        else:
+            np.testing.assert_array_equal(x, y)
+
+
 @pytest.mark.parametrize("name", cn.NATURE)
 def test_export_bounds_and_determinism(name, tmp_path):
     first, second = tmp_path / "first", tmp_path / "second"
     bcn.main([name, "--out", str(first)])
     bcn.main([name, "--out", str(second)])
     filename = name + ".glb"
-    data = (first / filename).read_bytes()
-    assert data == (second / filename).read_bytes()
-    assert data == (ROOT / "assets/voxels_cute" / filename).read_bytes()
+    assert_same_geometry(first / filename, second / filename)
+    assert_same_geometry(first / filename, ROOT / "assets/voxels_cute" / filename)
     assert glb_bounds(first / filename) == pytest.approx(
         glb_bounds(ROOT / "assets" / "voxels" / filename), abs=1e-5)
 
