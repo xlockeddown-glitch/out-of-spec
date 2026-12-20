@@ -312,7 +312,7 @@ static func can_dig(cell: Vector2i) -> bool:
 ## seed's pocket there is not lost; the pocket is drawn from the seed and can't move.
 static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_seed: int, stones: Dictionary[Vector2i, int], pad_ok: bool = false) -> String:
 	# Not in can_dig, so a save with older digging here still loads.
-	if not can_dig(cell) or HillDressing.is_at_rock(cell):
+	if not can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):
 		return "This ground can't be dug."
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT

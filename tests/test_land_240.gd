@@ -15,9 +15,10 @@ const OLD_DUG_CELLS: Array[Vector2i] = [Vector2i(30, 30), Vector2i(31, 30), Vect
 const OLD_DUG_COUNT: int = 5
 const OLD_DUG_HASH: int = 2385797109
 ## Pocket cells of 240 farms (seeds 7919 * 1..240) and four chained replacements for
-## each, hashed.
-const OLD_POCKETS_HASH: int = 4071943878
-const OLD_REPLACEMENTS_HASH: int = 1133285566
+## each, hashed. Retaken with each farm's own rocks: since slice 300 the rocks follow the
+## seed, and the first pins were drawn round seed 0's.
+const OLD_POCKETS_HASH: int = 4225423299
+const OLD_REPLACEMENTS_HASH: int = 1492358550
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
 ## Slice 335 keeps plants off every network road cell and out of plazas while

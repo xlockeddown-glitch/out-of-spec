@@ -1,0 +1,97 @@
+extends RefCounted
+## A world seed's layout is the same whatever seed the process used before. Big clutter has
+## colliders, so a guest or a second save with another history must not get other rocks.
+
+const SEED: int = 357
+## The seeds the process ran first. 0 is the authored rock layout.
+const EARLIER: Array[int] = [0, 1, 2, 222]
+## Seeds whose first ore pockets moved when they were drawn with seed 0 active.
+const POCKET_SEEDS: Array[int] = [27, 29, 31]
+
+
+func test_layout_ignores_the_seed_used_before() -> String:
+	var saved: int = GameState.world_seed
+	var problem: String = _compare(true)
+	_start_on(saved)
+	return problem
+
+
+## Asking for a seed that is not the active one gives that seed's layout too.
+func test_layout_ignores_the_active_seed() -> String:
+	var saved: int = GameState.world_seed
+	var problem: String = _compare(false)
+	_start_on(saved)
+	return problem
+
+
+## A load checks the save before its seed is active, and the check draws the pockets.
+func test_ore_pockets_ignore_the_active_seed() -> String:
+	var saved: int = GameState.world_seed
+	var problem: String = ""
+	for world_seed: int in POCKET_SEEDS:
+		_start_on(world_seed)
+		var expected: Array[Vector2i] = OrePocket.cells(world_seed).duplicate()
+		_start_on(0)
+		if OrePocket.cells(world_seed) != expected:
+			problem = "Seed %d's ore pockets moved with seed 0 active" % world_seed
+			break
+	_start_on(saved)
+	return problem
+
+
+## A second save in one run, or a guest who had a farm of their own open before joining
+## (FarmSync.join loads the host's farm the same way).
+func test_second_farm_in_one_run_gets_its_own_layout() -> String:
+	var saved: Dictionary = GameState.farm_to_dict().duplicate(true)
+	var second: Dictionary = saved.duplicate(true)
+	second["world_seed"] = SEED
+	_start_on(SEED)
+	var expected: Dictionary[String, PackedByteArray] = _layout()
+	_start_on(222)
+	BigScatter.props(222)
+	var problem: String = GameState.farm_from_dict(second)
+	if problem == "":
+		var got: Dictionary[String, PackedByteArray] = _layout()
+		for part: String in expected:
+			if got[part] != expected[part]:
+				problem = "The second farm's %s came from the first farm's seed" % part
+				break
+	var restored: String = GameState.farm_from_dict(saved)
+	PathNetwork.reset()
+	return problem if problem != "" else restored
+
+
+func _compare(switch_seed: bool) -> String:
+	_start_on(SEED)
+	var expected: Dictionary[String, PackedByteArray] = _layout()
+	var count: int = BigScatter.props(SEED).size()
+	if count == 0:
+		return "Seed %d has no big clutter to compare" % SEED
+	var problems: PackedStringArray = []
+	for earlier: int in EARLIER:
+		_start_on(earlier)
+		# What a farm on the earlier seed works out.
+		BigScatter.props(earlier)
+		BasaltDressing.spots()
+		OrePocket.cells(earlier)
+		if switch_seed:
+			GameState.world_seed = SEED
+		var got: Dictionary[String, PackedByteArray] = _layout()
+		for part: String in expected:
+			if got[part] != expected[part]:
+				problems.append("%s after seed %d (%d big props, not %d)" % [part, earlier, BigScatter.props(SEED).size(), count])
+	return "" if problems.is_empty() else "Seed %d changed: %s" % [SEED, ", ".join(problems)]
+
+
+## A process that has only ever had this seed.
+func _start_on(world_seed: int) -> void:
+	GameState.world_seed = world_seed
+	PathNetwork.reset()
+
+
+func _layout() -> Dictionary[String, PackedByteArray]:
+	return {
+		"big clutter": var_to_bytes(BigScatter.props(SEED)),
+		"small clutter": var_to_bytes(SurfaceScatter.props(SEED)),
+		"ore pockets": var_to_bytes(OrePocket.cells(SEED)),
+	}
