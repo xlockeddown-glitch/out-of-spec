@@ -68,6 +68,9 @@ func _check_original(scope: Node3D) -> String:
 				bounds = bounds.expand(points[k])
 		if not bounds.position.is_equal_approx(Vector3(-2, lifts[i], -edges[i + 1])) or not bounds.end.is_equal_approx(Vector3(-1.5, lifts[i], -edges[i])):
 			return "Original band %d first span changed: %s" % [i, bounds]
+		var fault: String = _check_band_rows(points.slice(start, finish), edges[i], edges[i + 1], lifts[i])
+		if fault != "":
+			return "Original band %d: %s" % [i, fault]
 		start = finish
 	if not TerrainGround.ground_colour(&"farm", false).is_equal_approx(BiomeData.ground_tint(&"farm").srgb_to_linear()):
 		return "Original biome multiplier changed"
@@ -77,6 +80,36 @@ func _check_original(scope: Node3D) -> String:
 	var plaza := Color(TerrainGround.ROAD_TINT.lerp(TerrainGround.PLAZA_TINT, 0.9), 0.0)
 	if not ground.surface_colour(Vector2(6, 32)).is_equal_approx(plaza):
 		return "Original plaza paint changed"
+	return ""
+
+
+## Every vertex of an original band sits on one of the bent line's nine sample rows, between
+## the band's two edges, and every row reaches both edges. Row 4 is the stretched mitre.
+func _check_band_rows(points: PackedVector3Array, from: float, to: float, lift: float) -> String:
+	var low := PackedFloat32Array()
+	var high := PackedFloat32Array()
+	low.resize(9)
+	low.fill(INF)
+	high.resize(9)
+	high.fill(-INF)
+	for vertex: Vector3 in points:
+		var flat := Vector2(vertex.x, vertex.z)
+		var found: bool = false
+		for row: int in 9:
+			var at := Vector2(minf(0.5 * row - 2.0, 0.0), maxf(0.5 * row - 2.0, 0.0))
+			var side := Vector2.UP if row < 4 else Vector2.RIGHT
+			if row == 4:
+				side = Vector2(1, -1).normalized() * 1.4
+			var s: float = (flat - at).dot(side) / side.length_squared()
+			if flat.distance_to(at + side * s) < 0.001 and s > from - 0.001 and s < to + 0.001:
+				found = true
+				low[row] = minf(low[row], s)
+				high[row] = maxf(high[row], s)
+		if not found or absf(vertex.y - lift) > 0.001:
+			return "vertex %s is off the sample rows" % vertex
+	for row: int in 9:
+		if absf(low[row] - from) > 0.001 or absf(high[row] - to) > 0.001:
+			return "row %d spans %.3f to %.3f" % [row, low[row], high[row]]
 	return ""
 
 
@@ -254,10 +287,26 @@ func test_path_web() -> String:
 
 
 func test_drawn_destinations() -> String:
+	if RoadSurface.plaza_m({"radius_m": 4}) != 3.0:
+		return "Small plazas need a 3 m minimum"
+	var ends := {
+		"cal_lab": Vector2(22.6, 11.1) + Vector2.ONE.normalized() * 1.25,
+		"bram_bay": Vector2(20.05, -3),
+		"notice_board": Vector2(1.5, 18.75),
+		"badlands": Vector2(65.75, 21),
+		"frost_flats": Vector2(0, -74.75),
+		"shuttle_terminal": Vector2(7.5, 98.4),
+	}
 	for i: int in PathNetwork.paths().size():
 		var path: Dictionary = PathNetwork.paths()[i]
 		var original: Array = PathNetwork.lines()[i].duplicate()
 		var line: Array = RoadSurface.drawing_line(i)
+		if ends.has(path.to):
+			if not (line.back() as Vector2).is_equal_approx(ends[path.to]):
+				return "Wrong landing at %s" % path.to
+			ends.erase(path.to)
+		if path.from == "farm" and path.to == "gate_north" and line.front() != Vector2(10.5, -12):
+			return "North-east farm path missed the north face"
 		if path.to == "landing_slab" and line.back() != Vector2(0, 102):
 			return "Landing approach must reach the slab"
 		var start: Vector2 = line.front()
@@ -265,11 +314,14 @@ func test_drawn_destinations() -> String:
 			return "Farm approach stops short"
 		if PathNetwork.lines()[i] != original:
 			return "Drawing changed a gameplay line"
-	return ""
+	return "" if ends.is_empty() else "Missing destinations"
 
 
 func test_ground_ready_and_rebuild() -> String:
-	return _in_mode(true, _check_rebuild)
+	GameState.new_farm()
+	var result: String = _in_mode(true, _check_rebuild)
+	GameState.new_farm()
+	return result
 
 
 func _check_rebuild(scope: Node3D) -> String:
@@ -288,20 +340,50 @@ func _check_rebuild(scope: Node3D) -> String:
 	var chunk: MeshInstance3D = ground._chunks[Vector2i(-8, -8)]
 	if chunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null:
 		return "Terrain UVs conflict with road coverage"
+	var field: Image = ground.material.get_shader_parameter("path_field").get_image()
+	for at: Vector2 in [Vector2(22.9, 11.4), Vector2(19.25, -3), Vector2(1.5, 18.25), Vector2(66.5, 21), Vector2(0, -75.5), Vector2(7.5, 99)]:
+		if _inset(field, at.x, at.y) < 0.15 or _inset(roads._cuts, at.x, at.y) > 0.0:
+			return "Missing visible cap at %s" % at
+	if _inset(field, 2.25, 32) <= 0.0 or _inset(field, 2, 32) >= 0.0:
+		return "Station Square must cross the west radius at 3.75 m"
 	CuteLook._command_line = false
-	var cell := Vector2i(0, 48)
-	var old: Dictionary[Vector2i, int] = GameState.dug.duplicate()
-	GameState.dug[cell] = 1
-	roads._on_terrain_changed()
-	var cut: bool = _inset(roads._coverage_mask(), 1, 97) > 0.0
-	GameState.dug = old
-	roads._on_terrain_changed()
-	if not cut or roads._dug != old or roads.material != ground.material or _inset(roads._coverage_mask(), 1, 97) > 0.0:
-		return "A setting flip changed the active road mode"
+	# The drawn extension beyond the protected road is diggable.
+	var cell := Vector3i(0, 0, 50)
+	if _inset(field, 0.5, 101) < 0.3 or _inset(roads._coverage_mask(), 0.5, 101) > 0.0:
+		return "Expected paving before digging"
+	var problem: String = GameState.dig(cell)
+	if problem != "":
+		return "Dig on approach failed: " + problem
+	var saved: Dictionary = GameState.farm_to_dict()
+	var cut: bool = _inset(roads._coverage_mask(), 0.5, 101) > 0.0
+	problem = GameState.fill(cell)
+	if problem != "" or not cut or roads.material != ground.material or _inset(roads._coverage_mask(), 0.5, 101) > 0.0:
+		return "Dig and fill must hide and restore the active paving"
+	var filled: PackedByteArray = FarmSync.capture()
+	if GameState.farm_from_dict(saved) != "" or _inset(roads._coverage_mask(), 0.5, 101) <= 0.0:
+		return "Loading the pit should hide the approach"
+	var was_guest: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	problem = FarmSync.update(filled)
+	FarmCommands.guest = was_guest
+	if problem != "" or _inset(roads._coverage_mask(), 0.5, 101) > 0.0:
+		return "Guest fill did not restore the approach " + problem
 	for pad: Rect2 in RoadSurface.pad_rects():
 		var centre: Vector2 = pad.get_center()
 		if _inset(roads._cuts, centre.x, centre.y) < 0.0:
 			return "Missing marker cut at %s" % centre
 	if _inset(roads._cuts, 0, 103) < 0.0 or _inset(roads._cuts, 0, 101) > 0.0:
 		return "Mask must cut the slab but leave its approach"
+	# The running scene keeps its latched mode. A subsequent scene reads OFF.
+	var fresh := Node3D.new()
+	var plain := TerrainGround.new()
+	plain.name = "Ground"
+	plain.material = source
+	plain.half_m = 8
+	var ribbons := RoadSurface.new()
+	fresh.add_child(plain)
+	fresh.add_child(ribbons)
+	scope.add_child(fresh)
+	if plain.cute or ribbons._mask != null or ribbons.get_child_count() == 0 or source.get_shader_parameter("path_field") != null:
+		return "Fresh OFF scene retained the cute field"
 	return ""

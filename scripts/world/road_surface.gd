@@ -15,11 +15,12 @@ extends Node3D
 ## A quad over a dug cell is left out, so a pit beside the road shows as a pit.
 ## All sizes and colours [PLACEHOLDER].
 
-## A quarter-metre field on the ground itself. Expand every stroke by 1.25 m,
+## A quarter-metre field on the ground itself. Expand every stroke by 0.7 m,
 ## union them, then roll that radius back inside the exposed outline.
 const SCALE: int = 4
 const SIDE: int = 2 * Terrain.HALF_M * SCALE
-const FILLET_M: float = 1.25
+const FILLET_M: float = 0.7
+const SPUR_HALF_M: float = 1.25
 const ORIGIN := Vector2.ONE * Terrain.HALF_M
 const SWEEP: int = ceili((FILLET_M + 0.5) * SCALE)
 
@@ -343,10 +344,16 @@ static func destination(id: String) -> Rect2:
 	return box.grow(-PathNetwork.APRON_CLEAR_M if apron else -PathNetwork.DOOR_CLEAR_M)
 
 
-## Keep the original approach. Extend its last point to the nearest face.
+## Adjust only the drawing copy, keeping the routes used by gameplay intact.
 static func drawing_line(index: int) -> Array:
 	var line: Array = PathNetwork.lines()[index].duplicate()
 	var path: Dictionary = PathNetwork.paths()[index]
+	# Separate acute three-way fans into staggered forks on the same trunk.
+	if path.to == "badlands":
+		# Wash Fork to the first East Hub bend, level with the pad centre.
+		line[0] = (line[0] as Vector2).lerp(Vector2(66, 26), 4.0 / 9.0)
+	elif path.to == "field_cal_pad":
+		line[0] = (line[0] as Vector2).lerp(PathNetwork.node_at("gate_south"), 0.2)
 	for key: String in ["from", "to"]:
 		var box: Rect2 = destination(path[key])
 		if box.has_area():
@@ -357,22 +364,22 @@ static func drawing_line(index: int) -> Array:
 			# curling around the far side of a sign or the corner of a pad.
 			match path[key]:
 				"notice_board":
-					line[i] = box.get_center() + Vector2.DOWN * 1.25
+					line[i] = box.get_center() + Vector2.DOWN * SPUR_HALF_M
 				"cal_lab":
-					line[i] = LandMeasure.AIRLOCK + Vector2.ONE.normalized() * 1.25
+					line[i] = LandMeasure.AIRLOCK + Vector2.ONE.normalized() * SPUR_HALF_M
 				"bram_bay":
-					line[i] = Vector2(box.end.x + BiomeData.ROAD_HALF_M, -3.0)
+					line[i] = Vector2(box.end.x + SPUR_HALF_M, -3.0)
 				"shuttle_terminal":
-					line[i] = box.get_center()
+					line[i] = box.get_center() + Vector2.UP * (LandingDressing.TERMINAL_HALF.y + SPUR_HALF_M)
 				"farm":
 					if at.x > BiomeData.PLOT_HALF_M and at.y < -BiomeData.PLOT_HALF_M:
 						line[i] = Vector2(BiomeData.PLOT_HALF_M - BiomeData.ROAD_HALF_M, -BiomeData.PLOT_HALF_M)
 				_:
-					if PathNetwork.PAD_SITES.has(path[key]):
+					if PathNetwork.is_pad(path[key]):
 						var approach: Vector2 = at - box.get_center()
 						var axis: int = approach.abs().max_axis_index()
 						var landing: Vector2 = box.get_center()
-						landing[axis] += signf(approach[axis]) * (BiomeData.PAD_HALF_M + 1.25)
+						landing[axis] += signf(approach[axis]) * (BiomeData.PAD_HALF_M + SPUR_HALF_M)
 						line[i] = landing
 	return line
 
@@ -433,10 +440,18 @@ static func close_field(field: PackedFloat32Array, active: PackedInt32Array) -> 
 	return Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, result)
 
 
-func _cut(box: Rect2) -> void:
+func _cut(box: Rect2, dome: bool = false) -> void:
 	var low := Vector2i(((box.position + ORIGIN) * SCALE).floor())
 	var high := Vector2i(((box.end + ORIGIN) * SCALE).ceil())
-	_cuts.fill_rect(Rect2i(low, high - low), Color.WHITE)
+	if dome:
+		# The cylindrical lab leaves room for the diagonal vestibule.
+		for z: int in range(low.y, high.y):
+			for x: int in range(low.x, high.x):
+				var at := (Vector2(x, z) + Vector2.ONE * 0.5) / SCALE - ORIGIN
+				if at.distance_to(box.get_center()) <= box.size.x * 0.5:
+					_cuts.set_pixel(x, z, Color.WHITE)
+	else:
+		_cuts.fill_rect(Rect2i(low, high - low), Color.WHITE)
 
 
 func _build_field(shader: ShaderMaterial) -> void:
@@ -456,15 +471,18 @@ func _build_field(shader: ShaderMaterial) -> void:
 			landings[id] = true
 			var box: Rect2 = destination(id)
 			if box.has_area():
-				_cut(box)
+				_cut(box, id == "cal_lab")
 			elif not PathNetwork.is_junction(id):
 				var at: Vector2 = PathNetwork.node_at(id)
 				_stroke(field, active, at, at, 2.0)
 		# Keep the tangent bends but rasterise long straight runs in one pass.
 		var rows: Array[Array] = _rounded_samples(line, true)
+		# Narrow the short branches in crowded fans and the terminal apron.
+		var narrow: bool = path.to in ["badlands", "field_cal_pad", "cal_lab", "shuttle_terminal", "bram_bay"]
+		var width: float = SPUR_HALF_M if narrow else BiomeData.ROAD_HALF_M
 		for j: int in rows.size() - 1:
-			_stroke(field, active, rows[j][0], rows[j + 1][0], BiomeData.ROAD_HALF_M)
-	var rings := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
+			_stroke(field, active, rows[j][0], rows[j + 1][0], width)
+	var plazas := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_R8)
 	for plaza: Dictionary in StationLayout.plazas():
 		var at: Vector2 = StationLayout.point(plaza.at)
 		var radius: float = plaza_m(plaza)
@@ -474,8 +492,8 @@ func _build_field(shader: ShaderMaterial) -> void:
 		for z: int in range(-extent, extent):
 			for x: int in range(-extent, extent):
 				var gap: float = (Vector2(x, z) + Vector2.ONE * 0.5).length() / SCALE
-				rings.set_pixel(center.x + x, center.y + z, Color(clampf((radius - gap) * 0.5, 0.0, 1.0), 0, 0))
-	shader.set_shader_parameter("path_rings", ImageTexture.create_from_image(rings))
+				plazas.set_pixel(center.x + x, center.y + z, Color(maxf(0.0, 1.0 - gap / radius), 0, 0))
+	shader.set_shader_parameter("path_plazas", ImageTexture.create_from_image(plazas))
 	shader.set_shader_parameter("path_field", ImageTexture.create_from_image(close_field(field, active)))
 	_update_mask()
 	shader.set_shader_parameter("path_cuts", _mask)
