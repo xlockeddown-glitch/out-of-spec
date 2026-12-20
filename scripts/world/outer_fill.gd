@@ -42,11 +42,11 @@ const FILL := {
 	B: [["env_basalt_rubble_variant", 0.85], ["env_ventifact_rock", 0.94], ["env_layered_outcrop", 1.2],
 		["scatter_pebbles_cluster", 0.69], ["env_lichen_crust_rock", 0.71], ["env_dust_drift", 0.87]],
 	F: [["polar_frost_drift", 1.14], ["env_frost_patch", 1.12], ["env_frost_rock", 0.83],
-		["snow_pebbles", 0.76], ["zone_polar_co2_slab", 0.92]],
+		["polar_frost_drift", 0.72], ["zone_polar_co2_slab", 0.92]],
 	L: [["env_hematite_blueberries", 0.83], ["env_greenhouse_moss_patch", 0.87],
-		["env_lichen_crust_rock", 0.7], ["scatter_pebbles_cluster", 0.61], ["plateau_poppy", 0.47]],
+		["env_lichen_crust_rock", 0.7], ["env_dust_drift", 0.75], ["plateau_poppy", 0.47]],
 	P: [["scatter_pebbles_cluster", 0.77], ["env_dust_drift", 1.1], ["env_old_lander_debris", 0.42],
-		["env_dust_drift", 0.8], ["scatter_pebbles_cluster", 0.58]],
+		["env_dust_drift", 0.8], ["env_greenhouse_moss_patch", 0.7]],
 }
 
 static var _roads: Array[Array] = []
