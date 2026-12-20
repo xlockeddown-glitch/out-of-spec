@@ -16,7 +16,9 @@ const WOBBLE_M: float = 0.12
 ## The straight run before a doorstep.
 const LEAD_M: float = 2.4
 const APRON_HALF_M: float = 2.0
-const APRON_DEPTH_M: float = 1.0
+const APRON_DEPTH_M: float = 1.6
+## Short steps where the full depth would reach diggable ground or crowd a bend.
+const SHORT_APRON_DEPTH_M: float = 1.0
 ## A doorstep runs this far under its target, so no rim shows along the shared edge.
 const TUCK_M: float = 0.3
 ## Width is worked out at knots this far apart.
@@ -103,27 +105,30 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 		"field_cal_pad": _pad_edge("field_cal_pad", Vector2.RIGHT, {
 			"lead": 3.0, "fork": ["gate_south", "lab_yard", 0, 25.2]}),
 		"notice_board": _edge(LandmarkDressing.footprint(board, Vector2(1.35, 0.25)), Vector2.DOWN).merged({
-			"half": 1.6, "depth": 1.2, "lead": 5.5}),
+			"half": 1.6, "lead": 5.5}),
 		# The way in between the stall's back post and the air dryer.
-		"bram_bay": {"at": Vector2(18.4, -3.3), "out": Vector2.RIGHT, "half": 1.2, "depth": 0.9, "lead": 4.2,
+		"bram_bay": {"at": Vector2(18.4, -3.3), "out": Vector2.RIGHT, "half": 1.2, "lead": 4.2,
 			"cut": Rect2(13.2, -4.8, 5.2, 4.6), "fork": ["farm", "works_gate", 0, 22.6]},
 		"tunnel_pad": _pad_edge("tunnel_pad", Vector2.DOWN, {"fork": ["farm", "works_gate", 0, 20.5]}),
 		"basalt_ridge": _pad_edge("basalt_ridge", Vector2.DOWN, {"lead": 3.0, "via": []}),
-		"lab_quarter": _pad_edge("lab_quarter", Vector2.UP, {"lead": 3.0}),
+		# The pad's fixed sign stands at its east edge, so the branch comes in from the north.
+		"lab_quarter": _pad_edge("lab_quarter", Vector2.UP, {"lead": 3.0, "depth": SHORT_APRON_DEPTH_M,
+			"fork": ["gate_west", "gate_northwest", 1, PathNetwork.node_at("lab_quarter").y - BiomeData.PAD_HALF_M - 3.0]}),
 		"badlands": _pad_edge("badlands", Vector2.LEFT, {"fork": ["wash_fork", "east_hub", 1, 21.0]}),
 		"landing_field": _pad_edge("landing_field", Vector2.DOWN),
-		"frost_flats": _pad_edge("frost_flats", Vector2.DOWN, {"lead": 1.7}),
-		"landing_slab": _edge(slab, Vector2.UP),
+		"frost_flats": _pad_edge("frost_flats", Vector2.DOWN, {"lead": 1.7, "depth": SHORT_APRON_DEPTH_M}),
+		"landing_slab": _edge(slab, Vector2.UP).merged({"depth": SHORT_APRON_DEPTH_M}),
 		"shuttle_terminal": _edge(terminal, Vector2.UP).merged({
-			"half": 1.5, "via": [Vector2(terminal.get_center().x, PathNetwork.node_at("port_gate").y)]}),
+			"half": 1.5, "depth": SHORT_APRON_DEPTH_M,
+			"via": [Vector2(terminal.get_center().x, PathNetwork.node_at("port_gate").y)]}),
 		# The hole's rim is round, so any side is square on: the doorstep faces the path and runs
 		# in under the rim's widest part.
-		"aquifer_pad": {"at": aquifer + to_aquifer * 2.6, "out": to_aquifer, "tuck": 1.5},
+		"aquifer_pad": {"at": aquifer + to_aquifer * 2.6, "out": to_aquifer, "tuck": 1.5, "depth": SHORT_APRON_DEPTH_M},
 		# The doors face the farm, so the branch leaves the trunk south of them and turns in.
 		"mine_pad": {"at": mine + Vector2(0.0, 0.3), "out": Vector2.DOWN, "half": 1.95, "lead": 1.6,
-			"fork": ["farm", "gate_north", 1, mine.y + 3.0], "via": [mine + Vector2(0.0, 3.0)]},
+			"depth": SHORT_APRON_DEPTH_M, "fork": ["farm", "gate_north", 1, mine.y + 3.0], "via": [mine + Vector2(0.0, 3.0)]},
 		"ice_pad": {"at": ice + Vector2(0.0, 2.7), "out": Vector2.DOWN, "tuck": 0.5,
-			"fork": ["science_hub", "frost_gate", 0, ice.x]},
+			"depth": SHORT_APRON_DEPTH_M, "fork": ["science_hub", "frost_gate", 0, ice.x]},
 		"olympus_pad": {"at": olympus + Vector2(0.0, -0.4), "out": Vector2.UP, "tuck": 0.4, "half": 1.95},
 		# These two gates stand end on to their road, so the road runs onto a paved sill that
 		# carries both posts.
