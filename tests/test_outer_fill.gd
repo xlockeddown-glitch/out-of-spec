@@ -107,6 +107,38 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 	return ""
 
 
+func test_live_seed_and_stale_masks() -> String:
+	var saved := GameState.world_seed
+	var fill := OuterFill.new()
+	GameState.world_seed = 357
+	fill.layout(357)
+	var clean := fill.pieces
+	# Fill the shared masks as another farm would, then come back.
+	GameState.world_seed = 999
+	SurfaceScatter.reset()
+	SurfaceScatter.keep_clear(999, true)
+	GameState.world_seed = 357
+	fill.layout(357)
+	var problem := "" if fill.pieces == clean else "An earlier farm's masks moved the layout"
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	fill.free()
+	return problem
+
+
+func test_drawn_path_points() -> String:
+	var pad := BiomeData.marker(BiomeMarkers.spoke_ids()[0])
+	if not OuterFill.on_drawn_path(pad, 0.0):
+		return "Pad centre %s not on a drawn path" % pad
+	var far := Vector2.ONE * (Terrain.HALF_M - 2.0)
+	for line: Array in PathNetwork.lines():
+		for i: int in line.size() - 1:
+			if BiomeData.segment_gap(far, line[i], line[i + 1]) < 20.0:
+				return "Test point %s is near a path" % far
+	return "Open ground %s counted as a drawn path" % far if OuterFill.on_drawn_path(far, 0.0) else ""
+
+
 func test_install_follows_cute_look() -> String:
 	var world := Node3D.new()
 	var old_path := GameSettings.path
@@ -134,7 +166,8 @@ func test_render_only_and_edits() -> String:
 	for child: Node in fill.get_children():
 		if not (child is MultiMeshInstance3D or child is CPUParticles3D):
 			problem = "Unexpected outer node " + child.get_class()
-	if not fill.find_children("*", "CollisionObject3D", true, false).is_empty():
+			break
+	if problem == "" and not fill.find_children("*", "CollisionObject3D", true, false).is_empty():
 		problem = "Decoration introduced collisions"
 	var saved_dug := GameState.dug
 	var saved_stone := GameState.stone_pieces
@@ -151,11 +184,11 @@ func test_render_only_and_edits() -> String:
 		else:
 			edits[cell] = 1
 		fill._refresh()
-		if _visible(fill) >= before:
+		if problem == "" and _visible(fill) >= before:
 			problem = "An edit left a covered piece visible"
 		edits.clear()
 		fill._refresh()
-		if _visible(fill) != before:
+		if problem == "" and _visible(fill) != before:
 			problem = "Cleared edit left a piece hidden"
 	GameState.dug = saved_dug
 	GameState.stone_pieces = saved_stone

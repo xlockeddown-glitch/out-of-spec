@@ -55,6 +55,8 @@ static var _circles: Array[Vector3] = []
 var pieces: Array[Dictionary] = []
 var _blocked: Dictionary[Vector2i, bool] = {}
 var _occupied: Dictionary[Vector2i, Array] = {}
+var _near: Dictionary[Vector2i, Array] = {}
+var _refresh_queued := false
 var _seed: int
 var _roll: int
 var _groups: Dictionary = {}
@@ -65,6 +67,7 @@ var _clay := StandardMaterial3D.new()
 static func on_drawn_path(at: Vector2, margin: float) -> bool:
 	if _roads.is_empty():
 		_pads = RoadSurface.pad_rects()
+		_circles.clear()
 		for i: int in PathNetwork.paths().size():
 			var rows := RoadSurface.samples(RoadSurface.drawing_line(i), true)
 			if rows.is_empty():
@@ -104,17 +107,14 @@ static func on_drawn_path(at: Vector2, margin: float) -> bool:
 
 
 func _reserve() -> void:
+	# The shared masks are cached from whichever world seed was live when first
+	# asked for. Rebuild them, so a farm loaded earlier cannot move a miniature.
+	SurfaceScatter.reset()
+	EnvScatter.reset()
 	# Use the drive-limit versions of both masks. The default planting slope
 	# vetoes whole cells on the ridge, including tiny level shelves.
 	_blocked = SurfaceScatter.keep_clear(_seed, true)
 	_blocked.merge(BigScatter.keep_clear(_seed, true, true))
-	# The shared fixed mask may have been populated before a save changed
-	# the world seed. Include the current hill layout on a live reload too.
-	for box: Vector4 in BiomeData.spots(_seed):
-		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))
-	var plants := LandingDressing.plants() if _seed == GameState.world_seed else HillDressing.plants(_seed)
-	for plant: HillDressing.Placed in plants:
-		SurfaceScatter._mark_box(_blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
 	for prop: Dictionary in BigScatter.props(_seed):
 		for cell: Vector2i in prop.cells:
 			_blocked[cell] = true
@@ -150,6 +150,32 @@ func _obstacle(at: Vector2, radius: float) -> void:
 			_occupied.get_or_add(Vector2i(x, z), []).append(Vector3(at.x, at.y, radius))
 
 
+func _buckets(at: Vector2, radius: float) -> Array[Vector2i]:
+	# As _obstacle, plus the widest gap two pieces can need.
+	var extent := Vector2.ONE * (radius + 3.0 + GAP)
+	var lo := Vector2i(((at - extent) / 8.0).floor())
+	var hi := Vector2i(((at + extent) / 8.0).floor())
+	var keys: Array[Vector2i] = []
+	for z: int in range(lo.y, hi.y + 1):
+		for x: int in range(lo.x, hi.x + 1):
+			keys.append(Vector2i(x, z))
+	return keys
+
+
+func _add(piece: Dictionary) -> void:
+	for key: Vector2i in _buckets(piece.at, piece.radius):
+		_near.get_or_add(key, []).append(pieces.size())
+	pieces.append(piece)
+
+
+# Undo the latest pieces, newest first, so each index is last in its buckets.
+func _truncate(size: int) -> void:
+	while pieces.size() > size:
+		var piece: Dictionary = pieces.pop_back()
+		for key: Vector2i in _buckets(piece.at, piece.radius):
+			_near[key].pop_back()
+
+
 func _random() -> float:
 	_roll += 1
 	return SurfaceScatter.cell_hash(_seed, _roll, 370, 13) / 4294967296.0
@@ -169,7 +195,7 @@ func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: fl
 	for other: Vector3 in _occupied.get(Vector2i((at / 8.0).floor()), []):
 		if at.distance_to(Vector2(other.x, other.y)) < r + other.z:
 			return false
-	for i: int in pieces.size():
+	for i: int in _near.get(Vector2i((at / 8.0).floor()), []):
 		var other := pieces[i]
 		var gap := GAP if i < start else 0.04
 		if at.distance_to(other.at) < r + float(other.radius) + gap:
@@ -210,7 +236,7 @@ func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: fl
 		high = maxf(high, h)
 	if high - low > minf(0.13, r * 0.23):
 		return false
-	pieces.append({"at": at, "radius": r, "model": model, "yaw": yaw, "y": low - 0.012, "slope": slope,
+	_add({"at": at, "radius": r, "model": model, "yaw": yaw, "y": low - 0.012, "slope": slope,
 		"biome": biome, "site": site, "cluster": start, "cells": cells.keys()})
 	return true
 
@@ -235,7 +261,7 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 				top.model = item[0]
 				top.radius = r
 				top.support = pieces.size() - 1
-				pieces.append(top)
+				_add(top)
 			elif not _try_piece(biome, at, item[0], r, -angle, site, start):
 				if offset == Vector2.ZERO:
 					break
@@ -250,7 +276,7 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 					break
 		if pieces.size() - start == recipe.size():
 			return
-		pieces.resize(start)
+		_truncate(start)
 	push_warning("No clear site for " + site)
 
 
@@ -275,6 +301,8 @@ func layout(world_seed: int) -> void:
 	_seed = world_seed
 	_roll = 0
 	pieces = []
+	_near.clear()
+	_roads.clear()
 	_reserve()
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:
@@ -298,9 +326,9 @@ static func install(world: Node) -> void:
 func _ready() -> void:
 	name = "OuterFill"
 	build(GameState.world_seed)
-	GameState.terrain_changed.connect(_refresh)
-	GameState.stone_changed.connect(_refresh)
-	GameState.structures_changed.connect(_refresh)
+	GameState.terrain_changed.connect(_queue_refresh)
+	GameState.stone_changed.connect(_queue_refresh)
+	GameState.structures_changed.connect(_queue_refresh)
 	GameState.world_seed_changed.connect(_reseed, CONNECT_DEFERRED)
 
 
@@ -309,10 +337,21 @@ func _reseed() -> void:
 		build(GameState.world_seed)
 
 
+# One redraw at the end of the frame, however many edits it held.
+func _queue_refresh() -> void:
+	if not _refresh_queued:
+		_refresh_queued = true
+		_refresh.call_deferred()
+
+
 # The GLBs use voxel units, sometimes with an asymmetric origin (windsock).
 # Fit the furthest actual vertex to the reserved circle, including emit parts.
 func _model_info(model: String) -> Dictionary:
-	var scene := load(ROOT + model + ".glb") as PackedScene
+	var path := ROOT + model + ".glb"
+	if not ResourceLoader.exists(path):
+		push_warning("OuterFill: missing model " + path)
+		return {}
+	var scene := load(path) as PackedScene
 	var root := scene.instantiate()
 	# Collapse the GLB colour surfaces into one draw per model per chunk.
 	var parts: Array[Dictionary] = []
@@ -373,6 +412,9 @@ func build(world_seed: int) -> void:
 			models[p.model] = _model_info(p.model)
 			models[p.model].index = models.size() - 1
 		var info: Dictionary = models[p.model]
+		if not info.has("mesh"):
+			p.height = 0.0
+			continue
 		var s: float = p.radius / info.radius
 		var y: float = p.y
 		if p.has("support"):
@@ -436,6 +478,7 @@ func _puffs(pos: Vector3) -> CPUParticles3D:
 
 
 func _refresh() -> void:
+	_refresh_queued = false
 	# Expand each structure once per edit, including its rotated footprint.
 	var built: Dictionary[Vector2i, bool] = {}
 	for origin: Vector2i in GameState.structures:
