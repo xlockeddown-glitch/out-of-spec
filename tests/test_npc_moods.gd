@@ -670,6 +670,39 @@ func test_mood_quest_offer_lifecycle() -> String:
 	return "\n".join(problems)
 
 
+func test_shipped_quests_ignore_the_givers_mood() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0
+	var problems: Array[String] = []
+	# quest, giver's mood, the counter that opens it ("" if none), the counter that completes it
+	for row: Array in [["first_water", "frazzled", "", "plant_crop"],
+			["test_pod", "wary", "reached_ice_caves", "test_pod:any"],
+			["brams_ore_run", "grumpy", "", "mine_fissure"]]:
+		var farm: GameStateScript = _farm()
+		var id: String = row[0]
+		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		var giver: String = quest["giver"]
+		farm.npc_moods[giver] = {"mood": row[1], "strength": 100, "reason": "Test", "fired": {}}
+		if quest["gates"].has("lab_level"):
+			farm.lab_xp = 1000000
+		var counts: Dictionary = farm.action_counts.get_or_add(FIRST, {})
+		if row[2] != "":
+			counts[row[2]] = {"count": 1, "xp": 0}
+		var present: Array[String] = [FIRST]
+		var personal: bool = quest["scope"] == "player"
+		farm.update_quests(present)
+		var state: Dictionary = farm.player_quest_state.get(FIRST, {}) if personal else farm.quest_state
+		if not state.has(id) or farm.npc_mood(giver)["mood"] != row[1]:
+			problems.append("%s was not offered while %s was %s." % [id, giver, row[1]])
+		counts[row[3]] = {"count": 10, "xp": 0}
+		farm.update_quests(present, false)
+		if not QuestEngine.is_done(farm, id, FIRST if personal else ""):
+			problems.append("%s could not be completed while %s was %s." % [id, giver, row[1]])
+		farm.free()
+	GameClock.elapsed_days = elapsed
+	return "\n".join(problems)
+
+
 func test_mood_quest_validation() -> String:
 	var original: Dictionary = NpcMoods.definition("bram")
 	var edits: Array[Callable] = [
