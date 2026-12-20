@@ -253,4 +253,4 @@ func test_a_guest_over_the_wire_takes_the_day_and_the_host_records_it_for_the_co
 
 
 func test_the_protocol_is_one_past_the_floaters() -> String:
-	return "" if CoopSession.PROTOCOL == 133 else "PROTOCOL is %d, expected 133." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 134 else "PROTOCOL is %d, expected 134." % CoopSession.PROTOCOL

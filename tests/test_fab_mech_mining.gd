@@ -3,7 +3,9 @@ extends RefCounted
 
 const FarmScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ME: String = "player_1"
-const WORKSHOP_FIELDS: Array[String] = ["parts", "tools", "gear_condition", "upgrades_done"]
+const WORKSHOP_FIELDS: Array[String] = ["parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done"]
+## Slice 380: ME's own rover, whose condition these tests read (each rover has its own).
+const HOST_ROVER: String = "rover_1"
 
 
 func _farm() -> FarmScript:
@@ -45,16 +47,16 @@ func test_crafting_checks_inputs_and_level_then_grants_the_recipe_output() -> St
 func test_mechanics_restores_condition_and_charges_for_each_service_once() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
-	farm.gear_condition["rover"] = 65.0
+	farm.rover_condition[HOST_ROVER] = 65.0
 	farm.credits = 100
-	if farm.mech_repair("rover", ME) == "" or farm.credits != 100 or farm.gear_condition["rover"] != 65.0:
+	if farm.mech_repair("rover", "", ME) == "" or farm.credits != 100 or farm.rover_condition[HOST_ROVER] != 65.0:
 		problems.append("Repair without parts changed the farm.")
 	farm.parts["service_bracket"] = 3
-	if farm.mech_repair("rover", ME) != "" or farm.credits != 92 or farm.parts["service_bracket"] != 2 or farm.gear_condition["rover"] != 100.0:
+	if farm.mech_repair("rover", "", ME) != "" or farm.credits != 92 or farm.parts["service_bracket"] != 2 or farm.rover_condition[HOST_ROVER] != 100.0:
 		problems.append("Repair should restore the rover and charge one bracket and eight credits.")
 	if farm.skill_xp("mechanics", ME) != _xp("repair_rover"):
 		problems.append("The successful repair should grant its Mechanics XP.")
-	if farm.mech_repair("rover", ME) == "" or farm.credits != 92 or farm.parts["service_bracket"] != 2:
+	if farm.mech_repair("rover", "", ME) == "" or farm.credits != 92 or farm.parts["service_bracket"] != 2:
 		problems.append("Repairing equipment in full condition should leave resources alone.")
 	if farm.mech_upgrade("rover", "rover_tires", ME) == "" or not farm.upgrades_done.is_empty():
 		problems.append("The upgrade's level gate was ignored.")
@@ -164,7 +166,7 @@ func test_workshop_state_round_trips_and_old_saves_take_defaults() -> String:
 			problems.append("Round trip setup could not craft %s. %s" % [recipe, refusal])
 	if farm.mech_upgrade("rover", "rover_tires", ME) != "" or farm.walk_mine_node(MineCrawl.ID, "stone_seam", ME) != "":
 		problems.append("Round trip setup could not install the upgrade or mine the seam.")
-	farm.gear_condition["rover"] = 64.5
+	farm.rover_condition[HOST_ROVER] = 64.5
 	var old: Dictionary = farm.farm_to_dict()
 	var bytes := SaveGame.to_bytes({"clock": {"elapsed_days": GameClock.elapsed_days}, "farm": old})
 	var read := SaveGame.from_bytes(bytes, "workshop test")
@@ -235,25 +237,25 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	var signals: Array[int] = [0]
 	farm.workshop_changed.connect(func() -> void: signals[0] += 1)
 	var dug := farm.dig(Vector3i(20, 0, 20))
-	if dug != "" or not is_equal_approx(float(farm.gear_condition["rover"]), MechRules.FULL - MechRules.DIG_WEAR):
-		problems.append("Digging should wear the rover by %s, got %s (%s)." % [MechRules.DIG_WEAR, farm.gear_condition["rover"], dug])
+	if dug != "" or not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), MechRules.FULL - MechRules.DIG_WEAR):
+		problems.append("Digging should wear the rover by %s, got %s (%s)." % [MechRules.DIG_WEAR, farm.rover_condition[HOST_ROVER], dug])
 	elif signals[0] != 1:
 		problems.append("A whole percent of dig wear should emit workshop_changed once, got %d." % signals[0])
-	farm.gear_condition["rover"] = 50.4
+	farm.rover_condition[HOST_ROVER] = 50.4
 	var before_signal := signals[0]
 	farm.add_rover_usage(100.0)
-	if not is_equal_approx(float(farm.gear_condition["rover"]), 50.3) or signals[0] != before_signal:
-		problems.append("A tenth of a percent of driving should wear without a new signal: %s signals %d." % [farm.gear_condition["rover"], signals[0] - before_signal])
-	farm.gear_condition["rover"] = 50.4
+	if not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), 50.3) or signals[0] != before_signal:
+		problems.append("A tenth of a percent of driving should wear without a new signal: %s signals %d." % [farm.rover_condition[HOST_ROVER], signals[0] - before_signal])
+	farm.rover_condition[HOST_ROVER] = 50.4
 	before_signal = signals[0]
 	farm.add_rover_usage(1000.0)
-	if not is_equal_approx(float(farm.gear_condition["rover"]), 49.4) or signals[0] != before_signal + 1:
-		problems.append("A percent of driving should wear and emit: %s signals %d." % [farm.gear_condition["rover"], signals[0] - before_signal])
-	farm.gear_condition["rover"] = 30.4
+	if not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), 49.4) or signals[0] != before_signal + 1:
+		problems.append("A percent of driving should wear and emit: %s signals %d." % [farm.rover_condition[HOST_ROVER], signals[0] - before_signal])
+	farm.rover_condition[HOST_ROVER] = 30.4
 	before_signal = signals[0]
-	MechRules.wear(farm, "rover", 0.8)
-	if not is_equal_approx(float(farm.gear_condition["rover"]), 29.6) or signals[0] != before_signal + 1:
-		problems.append("Wear from 30.4 to 29.6 should emit workshop_changed: %s signals %d." % [farm.gear_condition["rover"], signals[0] - before_signal])
+	MechRules.wear(farm, "rover", 0.8, HOST_ROVER)
+	if not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), 29.6) or signals[0] != before_signal + 1:
+		problems.append("Wear from 30.4 to 29.6 should emit workshop_changed: %s signals %d." % [farm.rover_condition[HOST_ROVER], signals[0] - before_signal])
 	farm.gear_condition["robot"] = MechRules.FULL
 	before_signal = signals[0]
 	farm._wear_robot("no-robot", "calibrate")
@@ -268,21 +270,21 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	elif signals[0] < before_signal + 1:
 		problems.append("Mining wear should emit workshop_changed.")
 	farm.upgrades_done["rover_tires"] = true
-	farm.gear_condition["rover"] = 80.0
+	farm.rover_condition[HOST_ROVER] = 80.0
 	dug = farm.dig(Vector3i(21, 0, 20))
-	if dug != "" or not is_equal_approx(float(farm.gear_condition["rover"]), 80.0 - MechRules.DIG_WEAR * 0.9):
-		problems.append("Reinforced tires should wear at 0.9: %s (%s)." % [farm.gear_condition["rover"], dug])
+	if dug != "" or not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), 80.0 - MechRules.DIG_WEAR * 0.9):
+		problems.append("Reinforced tires should wear at 0.9: %s (%s)." % [farm.rover_condition[HOST_ROVER], dug])
 	farm.upgrades_done.clear()
-	farm.gear_condition["rover"] = 0.1
+	farm.rover_condition[HOST_ROVER] = 0.1
 	farm.dig(Vector3i(22, 0, 20))
-	if float(farm.gear_condition["rover"]) != 0.0:
-		problems.append("Wear should clamp at 0, got %s." % farm.gear_condition["rover"])
+	if float(farm.rover_condition[HOST_ROVER]) != 0.0:
+		problems.append("Wear should clamp at 0, got %s." % farm.rover_condition[HOST_ROVER])
 	farm.dig(Vector3i(23, 0, 20))
-	if float(farm.gear_condition["rover"]) != 0.0:
+	if float(farm.rover_condition[HOST_ROVER]) != 0.0:
 		problems.append("A rover already at 0 should stay there.")
 	var was_guest: bool = FarmCommands.guest
 	FarmCommands.guest = true
-	var held_rover: float = float(farm.gear_condition["rover"])
+	var held_rover: float = float(farm.rover_condition[HOST_ROVER])
 	var held_suit: float = float(farm.gear_condition["suit"])
 	var held_robot: float = float(farm.gear_condition["robot"])
 	before_signal = signals[0]
@@ -290,10 +292,10 @@ func test_wear_lowers_condition_until_zero_and_a_guest_is_spared() -> String:
 	farm.add_rover_usage(5000.0)
 	farm._wear_robot("no-robot", "calibrate")
 	farm.walk_mine_node(MineCrawl.ID, "ironstone_vein", ME)
-	MechRules.wear(farm, "rover", 10.0)
+	MechRules.wear(farm, "rover", 10.0, HOST_ROVER)
 	FarmCommands.guest = was_guest
 	GameClock.elapsed_days = previous_day
-	if not is_equal_approx(float(farm.gear_condition["rover"]), held_rover) or not is_equal_approx(float(farm.gear_condition["suit"]), held_suit) or not is_equal_approx(float(farm.gear_condition["robot"]), held_robot) or signals[0] != before_signal:
+	if not is_equal_approx(float(farm.rover_condition[HOST_ROVER]), held_rover) or not is_equal_approx(float(farm.gear_condition["suit"]), held_suit) or not is_equal_approx(float(farm.gear_condition["robot"]), held_robot) or signals[0] != before_signal:
 		problems.append("A guest must not wear equipment or emit workshop_changed.")
 	farm.free()
 	return "\n".join(problems)
@@ -303,13 +305,13 @@ func test_repair_refuses_equipment_already_in_good_shape() -> String:
 	var farm := _farm()
 	farm.parts["service_bracket"] = 3
 	farm.credits = 100
-	farm.gear_condition["rover"] = MechRules.GOOD_AT
-	var refusal := farm.mech_repair("rover", ME)
+	farm.rover_condition[HOST_ROVER] = MechRules.GOOD_AT
+	var refusal := farm.mech_repair("rover", "", ME)
 	var problems: Array[String] = []
-	if refusal != "Already in good shape." or farm.credits != 100 or float(farm.gear_condition["rover"]) != MechRules.GOOD_AT:
+	if refusal != "Already in good shape." or farm.credits != 100 or float(farm.rover_condition[HOST_ROVER]) != MechRules.GOOD_AT:
 		problems.append("Condition 95 should be refused, got '%s'." % refusal)
-	farm.gear_condition["rover"] = MechRules.GOOD_AT - 0.1
-	if farm.mech_repair("rover", ME) != "" or float(farm.gear_condition["rover"]) != MechRules.FULL:
+	farm.rover_condition[HOST_ROVER] = MechRules.GOOD_AT - 0.1
+	if farm.mech_repair("rover", "", ME) != "" or float(farm.rover_condition[HOST_ROVER]) != MechRules.FULL:
 		problems.append("Condition just under 95 should still be repaired.")
 	farm.free()
 	return "\n".join(problems)
@@ -321,7 +323,7 @@ func test_robot_repair_is_refused_below_mechanics_11() -> String:
 	farm.parts["service_bracket"] = 3
 	farm.credits = 100
 	farm.gear_condition["robot"] = 40.0
-	var refusal := farm.mech_repair("robot", ME)
+	var refusal := farm.mech_repair("robot", "", ME)
 	var problem := ""
 	if refusal == "" or float(farm.gear_condition["robot"]) != 40.0 or farm.credits != 100:
 		problem = "Mechanics 10 repaired the robot ('%s')." % refusal
@@ -349,13 +351,13 @@ func test_a_guest_cannot_craft_repair_or_upgrade() -> String:
 	farm.stone = 5
 	farm.parts["service_bracket"] = 3
 	farm.credits = 100
-	farm.gear_condition["rover"] = 40.0
+	farm.rover_condition[HOST_ROVER] = 40.0
 	var was_guest: bool = FarmCommands.guest
 	FarmCommands.guest = true
 	var problems: Array[String] = []
 	if farm.fab_craft("service_bracket", ME) != "Only the host can fabricate." or farm.stone != 5:
 		problems.append("A guest fabricated.")
-	if farm.mech_repair("rover", ME) != "Only the host can repair equipment." or float(farm.gear_condition["rover"]) != 40.0:
+	if farm.mech_repair("rover", "", ME) != "Only the host can repair equipment." or float(farm.rover_condition[HOST_ROVER]) != 40.0:
 		problems.append("A guest repaired.")
 	if farm.mech_upgrade("rover", "rover_tires", ME) != "Only the host can upgrade equipment." or not farm.upgrades_done.is_empty():
 		problems.append("A guest upgraded.")
@@ -627,6 +629,10 @@ func test_bench_shows_a_condition_delivered_by_workshop_changed() -> String:
 	tree.root.add_child(stage)
 	stage.add_child(ui_layer)
 	var saved: Dictionary = GameState.gear_condition.duplicate(true)
+	# Slice 380: the first row is the player's own rover. With no entry of its own it shows
+	# the shared value, as an old save does.
+	var saved_rovers: Dictionary = GameState.rover_condition.duplicate(true)
+	GameState.rover_condition = {}
 	FabBenchUI.place_bench(stage, ui_layer)
 	var ui := ui_layer.get_child(0) as FabBenchUI
 	(stage.get_node("FabricationBench") as Clickable).clicked.emit()
@@ -635,6 +641,7 @@ func test_bench_shows_a_condition_delivered_by_workshop_changed() -> String:
 	GameState.workshop_changed.emit()
 	var text := ui._condition.text
 	GameState.gear_condition = saved
+	GameState.rover_condition = saved_rovers
 	GameState.workshop_changed.emit()
 	stage.free()
 	return "" if "12.5" in text else "The bench did not show the synced condition: '%s'." % text

@@ -418,9 +418,10 @@
       "steps": [
         {
           "id": "repair",
-          "text": "[PLACEHOLDER] Repair a rover once.",
+          "text": "[PLACEHOLDER] Repair your own rover once.",
           "check": "counter",
           "counter": "repair_rover",
+          "rover": "own",
           "at_least": 1
         }
       ],
