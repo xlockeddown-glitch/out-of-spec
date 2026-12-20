@@ -563,6 +563,10 @@ func _host(action: StringName, arguments: Array) -> Variant:
 	return "Wait for the rover to stand still."
 
 
+func _host_dips(_action: StringName, _arguments: Array) -> Variant:
+	return {"litres": 5.0, "gauge": 5.0, "text": "", "band": 0}
+
+
 func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 	var held: Dictionary = _hold()
 	var remote: Callable = FarmCommands.remote
@@ -595,8 +599,19 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 		var before: int = GameState.phone_count
 		scene._world_camera.look_at_from_position(at + Vector3(8, 12, 8), at)
 		scene._update_verb_prompt()
+		if scene._calibrate_prompt.visible:
+			problem = "%s must not offer calibration before a dip." % file
 		for action: StringName in [&"dip_fuel_tank", &"calibrate_fuel_gauge"]:
 			var dip: bool = action == &"dip_fuel_tank"
+			if not dip:
+				# A refused dip offers nothing. An accepted one brings up the next step.
+				scene._update_verb_prompt()
+				if scene._calibrate_prompt.visible:
+					problem = "%s must not offer calibration after a refused dip." % file
+				FarmCommands.remote = _host_dips
+				scene._use_fuel_gauge(&"dip_fuel_tank")
+				FarmCommands.remote = _host
+				scene._update_verb_prompt()
 			var prompt: VerbPrompt = scene._dip_prompt if dip else scene._calibrate_prompt
 			var verb: String = "Dip the tank" if dip else "Calibrate fuel gauge"
 			if action in preload("res://tests/test_farm_commands.gd").NO_SCREEN_YET or action not in menu or action not in ControlsGuideUI.listed_actions():

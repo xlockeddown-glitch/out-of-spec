@@ -9313,7 +9313,8 @@ func buy_fuel_can(player_id: String = "") -> String:
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
 		return "There is already a can on your rover. Pour that in. The free can is for when you have nothing."
-	if rover_fuel_litres(rid) >= RoverFuel.KIND_BELOW_L:
+	# A needle near empty is as good as an empty tank to Bram.
+	if minf(rover_fuel_litres(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L

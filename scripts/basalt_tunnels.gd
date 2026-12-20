@@ -85,6 +85,8 @@ var _verb_prompt: VerbPrompt
 var _fuel_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
 var _calibrate_prompt: VerbPrompt
+## The rover this player just dipped. Its calibrate verb shows until they walk off.
+var _dipped_rover: String = ""
 var _walkers: TunnelWalkers
 var _was_on_foot: bool = false
 ## The day this player got out.
@@ -557,7 +559,10 @@ func _update_verb_prompt() -> void:
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
 	var tank: Dictionary = GameState.fuel_gauge_target()
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
-	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(tank, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
+	if tank.get("rover_id", "") != _dipped_rover:
+		_dipped_rover = ""
+	var dipped: Dictionary = tank if _dipped_rover != "" else {}
+	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
@@ -712,8 +717,12 @@ func _use_fuel_gauge(action: StringName) -> void:
 	var answer: Variant
 	if action == &"dip_fuel_tank":
 		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+		if answer is Dictionary:
+			_dipped_rover = tank["rover_id"]
 	else:
 		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+		if answer is String and answer == "":
+			_dipped_rover = ""
 	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer)
 
