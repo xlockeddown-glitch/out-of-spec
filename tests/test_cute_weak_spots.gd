@@ -6,6 +6,7 @@ func test_landing_and_flow_materials() -> String:
 	var old_flag := CuteLook._command_line
 	GameSettings.path = "user://test_cute_weak_spots_off.cfg"
 	var problem := ""
+	var hover_boxes: Array = []
 	for cute: bool in [false, true, false]:
 		CuteLook._command_line = cute
 		var markers := BiomeMarkers.new()
@@ -37,9 +38,14 @@ func test_landing_and_flow_materials() -> String:
 				problem = "Decoration gained a collider on %s" % mesh.name
 		if flow.find_children("*", "CollisionShape3D", true, false).size() != 1 or not flow.has_node("HoverHint"):
 			problem = "The flow should have only its hover box"
+		else:
+			var shape := flow.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+			hover_boxes.append([shape.transform, (shape.shape as BoxShape3D).size])
 		markers.free()
 		landing.free()
 		ridge.free()
+	if problem == "" and (hover_boxes.size() != 3 or hover_boxes[0] != hover_boxes[1]):
+		problem = "The flow hover box changed with the look: %s" % [hover_boxes]
 	CuteLook._command_line = old_flag
 	GameSettings.path = old_path
 	GameSettings.reset()

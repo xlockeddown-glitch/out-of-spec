@@ -15,13 +15,13 @@ const SITES := {
 	F: {"pond": Vector2(11, -86), "ridge": Vector2(-15, -103)},
 	L: {"survey": Vector2(-54, -42), "wreck": Vector2(-31, -49)},
 	P: {"cargo": Vector2(12, 101), "corner": Vector2(-14, 106),
-		"downlink": Vector2(6, 118), "depot": Vector2(-10, 121),
+		"downlink": Vector2(6, 118), "depot": Vector2(-12.2, 118.2),
 		"salvage": Vector2(-22, 112), "touchdown": Vector2(-25, 99)},
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
-# Groups on the open ground behind the gantry, placed just before the field clumps.
-const GANTRY_SOUTH := ["downlink", "depot", "touchdown", "salvage"]
+# Groups on the open ground round the gantry (south and west), placed just before the field clumps.
+const GANTRY_GROUPS := ["downlink", "depot", "touchdown", "salvage"]
 # Model, radius, local x and z. The first piece is the centre.
 const RECIPES := {
 	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
@@ -267,7 +267,7 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 		var angle := phase + attempt * 2.399963
 		var radius := sqrt(float(attempt % 600)) * 1.35
 		var factor := 1.0 if attempt < 600 else (0.8 if attempt < 1200 else 0.63)
-		if site != "downlink" and site in GANTRY_SOUTH and attempt < 600:
+		if site != "downlink" and site in GANTRY_GROUPS and attempt < 600:
 			# Stay by the chosen spot first, so each group reads where it was put.
 			radius = sqrt(float(attempt)) * 0.6
 		if site in RIDGE_INFILL or site == "downlink":
@@ -363,7 +363,7 @@ func layout(world_seed: int) -> void:
 	var ridge_roll := 0
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:
-			if site in RIDGE_INFILL or site in GANTRY_SOUTH:
+			if site in RIDGE_INFILL or site in GANTRY_GROUPS:
 				continue
 			var start := pieces.size()
 			_place_site(biome, site)
@@ -375,7 +375,7 @@ func layout(world_seed: int) -> void:
 		# Reserve the ground behind the gantry before scattering field
 		# clumps, without changing the earlier biomes' random sequence.
 		if biome == P:
-			for site: String in GANTRY_SOUTH:
+			for site: String in GANTRY_GROUPS:
 				var start := pieces.size()
 				_place_site(P, site)
 				if pieces.size() > start:
