@@ -2542,11 +2542,16 @@ func _build_ice_ramp() -> void:
 	ramp.name = "IceRamp"
 	ramp.position = GameState.ICE_PAD
 	for side: float in [-1.0, 1.0]:
-		ramp.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 3.0, 0.4)), Vector3(side * 2.4, 1.5, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
-	IceLook.add_ice_wall(ramp, Vector3(0.0, 0.0, -1.0), Vector2(5.0, 1.6), 2.4)
+		var post := TunnelLook.part(TunnelLook.box(Vector3(0.4, 3.0, 0.4)), Vector3(side * 2.4, 1.5, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL))
+		ramp.add_child(post)
+		if CuteLook.enabled():
+			CuteProps.ice_post(post)
+	var wall := IceLook.add_ice_wall(ramp, Vector3(0.0, 0.0, -1.0), Vector2(5.0, 1.6), 2.4)
 	var slab: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(4.0, 0.3, 3.0)), Vector3(0.0, 0.3, 1.2), TunnelLook.flat_mat(IceLook.ICE_BLUE))
 	slab.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 	ramp.add_child(slab)
+	if CuteLook.enabled():
+		CuteProps.ice_ramp(wall, slab)
 	ramp.add_child(TunnelLook.label("POLAR ICE CAVES", Vector3(0.0, 3.6, 0.0), IceLook.ICE_PALE))
 	world.add_child(ramp)
 	_ice_pad = ParkingPad.new()

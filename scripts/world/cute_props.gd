@@ -467,3 +467,37 @@ static func tool_rack(piece: Node3D) -> void:
 	round_part(piece, Vector3(0.31, 0.71, 0.11), 0.054, 0.53, GOLD)
 	block(piece, Vector3(0.31, 0.46, 0.11), Vector3(0.39, 0.16, 0.17), INK)
 	round_part(piece, Vector3(0.31, 0.84, 0.11), 0.069, 0.19, CORAL)
+
+
+static func ice_post(post: MeshInstance3D) -> void:
+	column(post, 3.0, 0.4, CORAL)
+	round_part(post, Vector3.UP * 1.24, 0.27, 0.13, INK)
+	round_part(post, Vector3.UP * 1.43, 0.23, 0.4, GOLD, true)
+
+
+static func ice_ramp(wall: Node3D, slab: MeshInstance3D) -> void:
+	# Roll the edges of each stratum and its frost seams in place.
+	for band: MeshInstance3D in wall.get_children():
+		band.mesh = panel(band.mesh.get_aabb().size)
+		for seam: MeshInstance3D in band.get_children():
+			seam.mesh = panel(seam.mesh.get_aabb().size)
+	slab.mesh = panel(slab.mesh.get_aabb().size)
+	# The terrain rises above the slab here. A frost shelf meets the arch.
+	var shelf := plaque(wall, Vector3(0, 1.16, 2.05), Vector3(3.48, 0.39, 2.45), IceLook.ICE_BLUE)
+	shelf.rotation_degrees.x = 3.0
+	plaque(shelf, Vector3(0, 0.18, 0), Vector3(3.27, 0.09, 2.28), IceLook.ICE_PALE)
+	for side: float in [-1.0, 1.0]:
+		round_part(wall, Vector3(side * 1.65, 2.39, -0.05), 0.8, 0.52, IceLook.FROST_WHITE, true)
+		round_part(wall, Vector3(side * 1.88, 1.12, 1.29), 0.51, 0.65, IceLook.ICE_PALE, true)
+
+	# Nested blue hollows behind an uneven, snow-capped rim.
+	plaque(wall, Vector3(0, 1.18, 0.81), Vector3(3.68, 2.32, 0.24), IceLook.ICE_DEEP)
+	plaque(wall, Vector3(0, 1.03, 0.96), Vector3(3.08, 2.06, 0.18), Color("#385577"))
+	for i: int in 9:
+		var a := PI * i / 8.0
+		var center := Vector3(1.86 * cos(a), 0.72 + 1.65 * sin(a), 0.8)
+		var radius := 0.49 + 0.06 * cos(5.0 * a)
+		var ice := round_part(wall, center, radius, 1.45, IceLook.GLACIER_CYAN if i % 2 else IceLook.ICE_BLUE, true)
+		ice.rotation.z = a
+		if i >= 2 and i <= 6:
+			round_part(wall, center + Vector3(0, 0.34, -0.15), 0.76, 0.54, IceLook.FROST_WHITE, true)

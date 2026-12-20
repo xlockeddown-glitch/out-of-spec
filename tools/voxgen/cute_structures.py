@@ -17,6 +17,7 @@ import build_models as bm
 from voxlib import Model, hex_rgb
 
 STRUCTURES = (
+    "scatter_pebbles_cluster", "field_survey_tripod", "steering_encoder_jig",
     "bram_bay", "drop_pod", "aud1t", "relay_mast",
     "geodesic_lab", "dome_room", "dome_bench", "cal_station", "dome_hvac_chiller",
     "cal_pad_sign", "water_cistern", "solar_array_skid", "twin_column_air_dryer",
@@ -741,6 +742,92 @@ class Shell(MeshModel):
                 self.add(part, color, shape)
 
 
+def _cobbles(s):
+    # Low river stones with a few pale chips around the larger pair.
+    for x, z, w, h, d, color in (
+        (2.35, 2.1, 2.35, 1.5, 2.1, "#E39A77"),
+        (7.9, 2.85, 2.1, 1.18, 1.85, "#B8736B"),
+        (4.45, 6.25, 2.25, .93, 1.75, "#F1B588"),
+        (8.5, 6.45, .88, .56, .73, "#DD8B71"),
+        (1.12, 5.44, .7, .43, .65, "#FFCEA0"),
+    ):
+        s.body(color, (x, h, z), (w, h, d), .8, .86)
+
+
+def _tripod(s):
+    for x, z in ((.74, 6.26), (6.26, 6.26), (3.5, .74)):
+        s.drum(CELL, x, z, 0, .95, .74, .55)
+        foot = np.array([x, .72, z])
+        hub = np.array([3.5, 9, 3.5])
+        joint = .62*foot + .38*hub
+        s.pipe(CREAM, .37, [foot, joint])
+        s.pipe(ORANGE, .51, [joint, hub])
+        s.body(YELLOW, joint, (.59, .59, .59), 1, 1)
+    s.drum(CELL, 3.5, 3.5, 8.55, 9.52, 2.04)
+    s.drum(YELLOW, 3.5, 3.5, 9.45, 10.33, 1.43)
+    s.body(CREAM, (3.5, 11.94, 3.5), (2.28, 2.06, 1.81), .56, .55)
+    # Sight barrel, turquoise objective and a small glint in the glass.
+    s.body(CELL, (3.5, 11.95, 5.29), (1.64, 1.64, .85), .83, .7)
+    s.body(TEAL, (3.5, 11.95, 6), (1.27, 1.27, .49), 1, 1)
+    s.body("#FFFBEA", (3.94, 12.46, 6.4), (.33, .33, .12), 1, 1)
+    s.body(ORANGE, (5.8, 11.9, 3.5), (.43, .85, .85), .77, .8)
+
+
+def _encoder(s):
+    s.body(CELL, (3, .62, 3), (3, .62, 3), .48, .39)
+    s.body(CREAM, (3, 1.22, 3), (2.88, .51, 2.88))
+    s.drum(ORANGE, 3, 3, 1.59, 2.47, 2.12)
+    s.drum(INK, 3, 3, 2.41, 2.8, 1.78)
+    for a in np.arange(8)*np.pi/4:
+        s.drum(YELLOW, 3+1.39*np.cos(a), 3+1.39*np.sin(a), 2.76, 2.92, .18)
+    s.drum(TEAL, 3, 3, 2.74, 3.43, .94)
+    s.drum(CREAM, 3, 3, 3.34, 4, .54)
+    for x in (.78, 5.22):
+        s.drum(SAGE, x, .84, 1.6, 2.47, .39)
+        s.drum(TEAL, x, .84, 2.4, 2.66, .29, .7)
+
+
+def _tank(s):
+    # Keep the +Z face clear for the live sight glass at z = 8 + 6.2.
+    s.drum(CELL, 8, 8, 0, 1.52, 8)
+    s.drum("#81C5BB", 8, 8, 1.22, 15.56, 6.08, .39)
+    s.drum(CREAM, 8, 8, 1.19, 2.04, 6.64)
+    s.drum(CREAM, 8, 8, 13.99, 16.56, 6.42, .66)
+    s.ring(YELLOW, 8, 14.28, 8, 6.07, .35)
+    s.drum(CELL, 8, 8, 16.28, 17.22, 2.8)
+    s.drum(ORANGE, 8, 8, 17.03, 18, 2.37, .55)
+    for x in (4.85, 11.15):
+        s.pipe(CREAM, .34, [(x, 2, 13.32), (x, 14.13, 13.32)])
+    # Return hose and handwheel.
+    s.pipe(YELLOW, .55, [(1, 3.2, 8), (1, 11, 8)])
+    for y in (3.2, 11):
+        s.pipe(YELLOW, .55, [(1, y, 8), (3, y, 8)])
+    s.ring(ORANGE, 1.23, 11.96, 8, .93, .26)
+    s.drum(CELL, 1.23, 8, 11.3, 12.23, .42)
+    s.pipe(ORANGE, .2, [(1.23, 11.96, 7.1), (1.23, 11.96, 8.9)])
+
+
+def _solar(s):
+    for x in (2.6, 13.4):
+        s.body(SAGE, (x, .87, 6), (1.68, .87, 6), .52, .41)
+        s.pipe(CELL, .74, [(x, 1.2, 8.9), (x, 6.71, 6)])
+        s.pipe(CREAM, .63, [(x, 1.3, 2), (x, 6.71, 6)])
+    s.pipe(ORANGE, .86, [(.86, 6.48, 6), (15.14, 6.48, 6)])
+
+    # Tilt the complete panel as one piece, seating its upper lip at y=12.
+    c, sn = .8, .6
+    tilt = np.array([[1, 0, 0], [0, c, sn], [0, -sn, c]])
+    panel = superquadric((0, 0, 0), (8, .76, 6.58), .32, .27, tilt, 12, 32)
+    center = np.array([8, 12-panel[0][:, 1].max(), 6.18])
+    s.add(s.part, CREAM, (panel[0]+center, *panel[1:]))
+    for x in (-4.93, 0, 4.93):
+        for z in (-3, 3):
+            at = center + tilt @ (x, .73, z)
+            s.add(s.part, "#467DA0" if z < 0 else "#568CB0",
+                  superquadric(at, (2.29, .22, 2.82), .4, .29, tilt, 8, 24))
+            s.pipe(PORTHOLE, .067, [at + tilt @ (0, .22, d) for d in (-2.57, 2.57)])
+
+
 def _crate(s):
     s.body(CLAY, (5, 2, 4), (4.25, 2, 3.8))
     for y in (1, 2.45):
@@ -1047,6 +1134,8 @@ def _bay(s, m, bevel):
 
 
 SCULPTS = {
+    "scatter_pebbles_cluster": _cobbles, "field_survey_tripod": _tripod,
+    "steering_encoder_jig": _encoder, "water_cistern": _tank, "solar_array_skid": _solar,
     "harvest_crate": _crate, "shipping_pallet": _pallet, "cal_pad_sign": _sign,
     "irrigation_junction": _junction, "rover_docking_pad": _dock,
     "px1_rotary_table": _rotary, "seismic_thumper": _thumper,

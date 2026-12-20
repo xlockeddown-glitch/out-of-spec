@@ -187,7 +187,7 @@ def shrivel(m, center, radius):
         r = cos(t)*(1+.13*np.cos(fold)+.055*np.sin(9*a+4*t))
         y = .89*sin(t)-.17*sin(t)**9+.06*np.sin(fold)*cos(t)
         rings.append(center + radius*np.stack([r*np.cos(a),y,.88*r*np.sin(a)],axis=1))
-    skin(m,np.array(rings),np.full((14,32),"#926244"))
+    skin(m,np.array(rings),np.full((14,32),"#FFA981"))
 
 
 def wilt(m):
@@ -196,8 +196,8 @@ def wilt(m):
     a = np.arange(64)*pi/32
     rim = 5.37+.32*np.cos(5*a)+.31*np.sin(9*a)+.23*np.cos(3*a)
     soil = []
-    colors = np.full((13,64),"#A46850")
-    colors[:2] = "#714853"
+    colors = np.full((13,64),"#CC8D69")
+    colors[:2] = "#9E6257"
     for j,r in enumerate([.001,.88,1,.96,.9,.8,.7,.6,.5,.4,.3,.2,.1,.001]):
         y = np.full(64,0. if j<2 else 1.33-1.05*r**3)
         if j>=2:
@@ -206,14 +206,14 @@ def wilt(m):
             for k in (5,22,37,54):
                 slot = k+(j//2)%2
                 y[slot] -= .15
-                colors[j,slot-1:slot] = "#603D42"
+                colors[j,slot-1:slot] = "#925854"
                 if j in (4,5,6):
                     y[slot+7-j] -= .14
-                    colors[j,slot+6-j] = "#603D42"
+                    colors[j,slot+6-j] = "#925854"
         soil.append(np.stack([rim*r*np.cos(a),y,rim*r*np.sin(a)],axis=1))
     skin(m,np.array(soil),colors)
     for a,r in ((.2,.86),(.54,.55),(1.87,1.1),(3.1,.75),(4.25,.52),(5.5,.82)):
-        m.oval("#BC7953",(4.4*cos(a),.64,4.4*sin(a)),(r,.61*r,.8*r),.68)
+        m.oval("#E7AB78",(4.4*cos(a),.64,4.4*sin(a)),(r,.61*r,.8*r),.68)
     if tuber:
         for x,z,r in [(-1.75,-1.31,1.14),(1.15,-2.13,1.02),(-2.44,1.18,.94)]:
             shrivel(m,(x,1.58,z),r)
@@ -221,37 +221,35 @@ def wilt(m):
     else:
         stem = [[-3.65*t*t,1+22*t-19*t*t,.63*t] for t in np.linspace(0,1,25)]
         shrivel(m,stem[-1],1.46)
-    m.put("#71653E",tube(stem,.29,9))
-    # The last leaf of each rosette has fallen onto the soil.
-    angles = [.32+i*2.4 for i in range(7)]
-    for i,a in enumerate(angles):
-        fallen = i==len(angles)-1
-        start = np.array(stem[7+2*i])
+    m.put("#D7C47D", tube(stem, .54 if tuber else .58, 12))
+
+    # Broad blades fold over the bent stalk. Rotate each cross-section with
+    # the droop so even the nearly vertical ends retain a plump edge.
+    palette = ("#C1CD94", "#AFBF8D", "#FFBD90", "#FFE098",
+               "#F6D28F", "#D5DCA2", "#F5AD84")
+    t = np.linspace(0, 1, 19)
+    angle = np.arange(12) * pi / 6
+    for i, color in enumerate(palette):
+        fallen = i == len(palette) - 1
+        a = .32 + i * 2.4 if not fallen else -.76
+        start = np.array(stem[7 + 2*i]) if not fallen else np.array([-4.57, 1.35, -.85])
+        outward = np.array([cos(a), 0, sin(a)])
+        side = np.cross(outward, [0, 1, 0])
+        reach = (4.4 + .52*cos(i*1.7)) * (1 - (1-t)**2.25 - .095*t**5)
+        height = start[1] + .76*np.sin(1.65*pi*t) - (start[1]-1.95)*t**1.65
         if fallen:
-            start = np.array([-4.57,1.35,-.85])
-        outward = np.array([cos(a),0,sin(a)]) if not fallen else np.array([.72,0,-.69])
-        side = np.cross(outward,[0,1,0])
-        vertices,faces,rib = [],[],[]
-        for j,t in enumerate(np.linspace(0,1,21)):
-            bend = 1-(1-t)**2.6-.09*t**6
-            pt = start + outward*(4.65+.58*cos(i*1.7))*bend + side*.38*sin(pi*t)
-            pt[1] += .68*sin(2*pi*t) - (start[1]-1.02)*t**1.65
-            if fallen:
-                pt[1] = 1.04+.32*sin(pi*t)+.61*t**8
-            rib.append(pt+[0,.42*sin(pi*t)**.87,0])
-            width = (.92 if tuber else 1.02)*sin(pi*t)**.87+.045
-            for k in range(8):
-                ang = k*pi/4
-                vertices.append(pt+side*(width*cos(ang))+[0,width*(.35*sin(ang)-.18*cos(ang)**2),0])
-                if j:
-                    u,v = j*8+k,j*8+(k+1)%8
-                    faces.extend([(u-8,v-8,u),(u,v-8,v)])
-        p = np.array(vertices).reshape(-1,8,3)
-        n = -np.cross(np.roll(p,-1,axis=1)-np.roll(p,1,axis=1),np.gradient(p,axis=0))
-        n /= np.linalg.norm(n,axis=2,keepdims=True)
-        m.put(("#747448","#A29363","#826043","#68683F","#AC9167","#805B41","#765039")[i],
-              (p.reshape(-1,3),n.reshape(-1,3),faces))
-        m.put("#B29B72",tube(rib,.084,6))
+            height = 1.04 + .4*np.sin(pi*t) + .61*t**8
+            reach = 4.5*t
+        mid = start + np.outer(reach, outward) + np.outer(.4*np.sin(pi*t), side)
+        mid[:, 1] = height
+        up = np.cross(side, np.gradient(mid, axis=0))
+        up /= np.linalg.norm(up, axis=1, keepdims=True)
+        width = (.99 if fallen else 1.66 if tuber else 1.55) * np.sin(pi*t)**.62 + .015
+        profile = .38*np.sin(angle) - .18*np.cos(angle)**2
+        section = np.outer(np.cos(angle), side) + up[:, None, :]*profile[None, :, None]
+        skin(m, mid[:, None, :] + width[:, None, None]*section, np.full((18, 12), color))
+        rib = mid + up * (.38*width[:, None])
+        m.put("#FFF0BD", tube(rib[2:-3], .093, 6))
     return m.fit((12,5 if tuber else 10,12))
 
 
