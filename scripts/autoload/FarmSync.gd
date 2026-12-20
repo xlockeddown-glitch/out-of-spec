@@ -85,10 +85,13 @@ const SHOWN_BY: Dictionary = {
 	&"wheels_changed": ["wheel_meters"],
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
+	&"maybe_changed": ["maybe_state", "maybe_holder"],
 	&"tractor_job_changed": ["tractor_job"],
 }
+## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
+const VISIT_ONLY: Array[String] = ["maybe_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -103,7 +106,9 @@ const CARRIES: Dictionary = {
 ## inside a GameState or GameClock signal, where a change may be half made.
 static func capture(farm: Node = GameState) -> PackedByteArray:
 	SaveGame.saving.emit()  # rovers say where they are
-	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": farm.farm_to_dict() })
+	var snapshot: Dictionary = farm.farm_to_dict()
+	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:
 		return PackedByteArray()
 	return bytes
@@ -176,6 +181,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	if got.has("problem"):
 		return got["problem"]
 	var before: Dictionary = farm.farm_to_dict()
+	before["maybe_holder"] = farm.maybe_holder
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
 	var bad_air_before: Dictionary = farm.bad_air_until.duplicate(true)
@@ -207,6 +213,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 	# curve would be read wrongly. The protocol number stops this first.
 	if (got["data"]["farm"] as Dictionary).get("skill_curve") != GameState.SKILL_CURVE:
 		return { "problem": CoopSession.REASONS["version"] }
+	if not got["data"]["farm"].get("maybe_holder", "") is String:
+		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	var problem: String = _clock_problem(got["data"]["clock"])
 	return got if problem == "" else { "problem": problem }
 
@@ -251,7 +259,9 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 	for shown: StringName in SHOWN_BY:
 		var changed: bool = (new_day and shown in SHOW_THE_DAY) or (levels_moved and shown == &"terrain_changed")
 		for field: String in SHOWN_BY[shown]:
-			changed = changed or farm.get(field) != before[field]
+			# A visit-only field is not in farm_to_dict(); a "before" built without it counts as unchanged.
+			var was: Variant = before.get(field, farm.get(field)) if field in VISIT_ONLY else before[field]
+			changed = changed or farm.get(field) != was
 		if changed:
 			if shown == &"rover_place_changed":
 				farm.rover_place_scope = _place_scope(farm, before)  # as the host's own emit says it

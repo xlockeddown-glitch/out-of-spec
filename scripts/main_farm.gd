@@ -104,6 +104,7 @@ var _ice_pad: ParkingPad
 var _valles_pad: ParkingPad
 var _olympus_pad: ParkingPad
 var _polar_pad: ParkingPad
+var _maybe_pad: ParkingPad  # slice 376
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
@@ -219,9 +220,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
-	# Back from the colony ruin on foot (slice 324): the rover where it was parked.
-	# Only an arrival tagged with the ruin: the mine crawl's (or any other flow's) is not ours.
-	if ColonyRuin.take_arrival():
+	# Back from the ruin or The Maybe, leave the rover where it was parked.
+	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
 	_sync_other_rovers()
@@ -230,6 +230,9 @@ func _ready() -> void:
 	_build_sinkhole()
 	_build_mine_gate()
 	_build_colony_ruin()
+	_maybe_pad = MaybeShed.build_pad()
+	$WorldView/WorldViewport/World.add_child(MaybeShed.build_entrance())
+	$WorldView/WorldViewport/World.add_child(_maybe_pad)
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -334,6 +337,7 @@ func _ready() -> void:
 	_aquifer_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_mine_pad.rover_entered.connect(func() -> void: _hud.push_log("MINE GATE: " + ("press " + Controls.prompt(&"interact") + " to go in." if GameState.mine_gate_open else "sealed. Press " + Controls.prompt(&"interact") + " to try it.")))
 	_mine_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
+	_maybe_pad.rover_entered.connect(func() -> void: _hud.push_log("The Maybe: stop, then press %s to visit." % Controls.prompt(&"interact")))  # [PLACEHOLDER]
 	_ruin_pad.rover_entered.connect(func() -> void: _hud.push_log("%s: stop, then press %s to walk in." % [ColonyRuin.ENTRANCE_LABEL, Controls.prompt(&"interact")]))
 	GameState.mine_changed.connect(_refresh_mine_gate)
 	_ice_pad.rover_entered.connect(func() -> void: _hud.push_log("ICE RAMP: press " + Controls.prompt(&"interact") + " to go in."))
@@ -708,6 +712,8 @@ func verb_target() -> Dictionary:
 		pad = _aquifer_pad if _tunnel_open() else null
 	elif _mine_pad != null and _mine_pad.rover_inside:
 		pad = _mine_pad if _tunnel_open() and GameState.mine_gate_open else null
+	elif _maybe_pad != null and _maybe_pad.rover_inside:
+		pad = _maybe_pad if _rover.is_stopped() else null
 	elif _ruin_pad != null and _ruin_pad.rover_inside:
 		pad = _ruin_pad if _rover.is_stopped() else null
 	elif _ice_pad != null and _ice_pad.rover_inside:
@@ -742,7 +748,7 @@ func _frost_pool_or_npc() -> Dictionary:
 
 ## True while this player's rover sits on a pad whose interact press answers (or refuses).
 func _rover_on_a_pad() -> bool:
-	for pad: ParkingPad in [_notice_pad, _cal_pad, _tunnel_pad, _aquifer_pad, _mine_pad, _ruin_pad, _ice_pad, _valles_pad, _olympus_pad, _polar_pad, _bram_bay]:
+	for pad: ParkingPad in [_notice_pad, _cal_pad, _tunnel_pad, _aquifer_pad, _mine_pad, _ruin_pad, _maybe_pad, _ice_pad, _valles_pad, _olympus_pad, _polar_pad, _bram_bay]:
 		if pad != null and pad.rover_inside:
 			return true
 	return false
@@ -1867,6 +1873,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _ruin_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_ruin()
+	elif event.is_action_pressed(&"interact") and _maybe_pad.rover_inside:
+		get_viewport().set_input_as_handled()
+		if _moving or _refuse_on_foot():
+			return
+		if not MaybeShed.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
+			_hud.push_log("Stop the rover on the pad first.")  # [PLACEHOLDER]
+			return
+		_moving = true
+		WalkAreaScene.begin(MaybeShed.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	elif event.is_action_pressed(&"interact") and _ice_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(ICE_ZONE)

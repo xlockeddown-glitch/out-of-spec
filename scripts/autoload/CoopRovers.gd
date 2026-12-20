@@ -191,6 +191,8 @@ func _sample_biome(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	# (lent to a zone trip) is not on it either.
 	if rover_id == farm.TUNNEL_ROVER or not farm.rover_transforms.has(rover_id) or farm.rover_is_away(rover_id):
 		return
+	if MaybeShed.parked_at_entrance(at, speed_mps) and farm.get("maybe_invited") == false:
+		MaybeCase.invite(farm)  # slice 376
 	if not _biome_crossings.has(rover_id):
 		_biome_crossings[rover_id] = BiomeCrossing.new()
 	var line: String = _biome_crossings[rover_id].sample(Vector2(at.x, at.z), absf(speed_mps) > BiomeCrossing.MOVING_MPS)

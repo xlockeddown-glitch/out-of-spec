@@ -1,7 +1,6 @@
 class_name NpcTalk
 extends RefCounted
-## The one way the walking figures (slice 372) talk to Bram, Dr. Lin and Kestrel and read
-## their mood: the conversation screen and the moods of slice 371.
+## The figures use the conversation screen and the moods of slice 371.
 
 ## Each mood of data/character_*.json as the pose and icon a figure has for it.
 const FIGURE_MOODS: Dictionary = {
@@ -22,7 +21,7 @@ static func mood_of(npc_id: String) -> String:
 
 ## The verb over a figure: "Talk to Bram".
 static func verb(npc_id: String) -> String:
-	return "Talk to %s" % NpcRounds.display_name(npc_id)
+	return "Talk to %s" % NpcMoods.definition(npc_id).get("name", "")
 
 
 ## Opens the conversation screen, which also counts the day's talk with the host.
