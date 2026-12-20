@@ -707,6 +707,9 @@ func build(world_seed: int) -> void:
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
+	for index: int in (_transforms.size() if CuteLook.enabled() else 0):
+		if DrawnPaths.on_drawn_path(Vector2(_transforms[index].origin.x, _transforms[index].origin.z), 0.4):
+			_landmark_hidden[index] = true
 	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
 		_add_group(group, kinds[group.y])

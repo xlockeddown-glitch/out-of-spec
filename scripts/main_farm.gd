@@ -224,6 +224,7 @@ func _ready() -> void:
 	_build_valles_road()
 	_build_olympus_track()
 	_build_polar_track()
+	CuteFloors.lift($WorldView/WorldViewport/World)
 	_build_notice_board()
 	_build_watch_board()
 	_setup_hint_and_prompt()
