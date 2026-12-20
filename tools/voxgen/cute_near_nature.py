@@ -137,6 +137,55 @@ def env_dust_drift():
     return _fit(m, (16, 4, 10))
 
 
+def env_dust_devil_track():
+    m = MeshModel("env_dust_devil_track")
+    # Mirror the section from the groove floor over a rounded lip to ground level.
+    radius = np.array([0, .13, .23, .32, .41, .5, .59, .68, .77, .85, .92, .98, 1])
+    height = np.array([.14, .16, .22, .34, .53, .76, .93, 1, .95, .8, .55, .24, 0])
+    side = np.r_[-radius[:0:-1], radius]
+    section = np.r_[height[:0:-1], height]
+
+    # Sweep perpendicular to the S curve so the banks stay full through each bend.
+    u = np.linspace(-np.pi/2, np.pi/2, 61)[:, None]
+    t, taper = np.sin(u), np.cos(u)
+    z = 3.15*np.sin(np.pi*t) - .8*t
+    slope = (3.15*np.pi*np.cos(np.pi*t) - .8) / 12
+    offset = 2.85*taper**1.3 * side / np.hypot(1, slope)
+    points = np.stack((12*t - slope*offset,
+                       taper**1.6 * section * (1 + .25*t*side),
+                       z + offset), axis=-1)
+    points[[0, -1]] = points[[0, -1], :1]
+    along, across = np.gradient(points, axis=(0, 1))
+    normals = np.cross(across, along)
+    normals[0] = (-1, 1, -slope[0, 0])
+    normals[-1] = (1, 1, slope[-1, 0])
+    normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+
+    # Share the normals at each paint boundary, including the narrow light crests.
+    center = len(radius) - 1
+    for start, end, color in ((0, 1, "#3E2723"), (1, 4, "#8E3522"), (4, 6, "#C26B4A"),
+                              (6, 8, "#DE9674"), (8, 12, "#C26B4A")):
+        for band in (slice(center-end, center-start+1), slice(center+start, center+end+1)):
+            _grid(m, color, points[:, band], normals[:, band])
+    base = points[:, (0, -1)]
+    _grid(m, "#C26B4A", base, np.broadcast_to([0., -1., 0.], base.shape))
+    return _fit(m, (24, 1, 12))
+
+
+def zone_valles_layered_slab():
+    m = MeshModel("zone_valles_layered_slab")
+    # Stagger the outcrops and tilt the bedding slightly under the marker.
+    _oval(m, ROCK_SHADOW, (.32, .86, -.15), (3.8, .86, 2.89), .64, .72, 12, 28,
+          yaw=-.13)
+    _oval(m, ROCK, (-.25, 2, .19), (3.84, .93, 2.63), .62, .68, 12, 28,
+          yaw=.12, axis=(.06, 1, -.03))
+    _oval(m, ROCK_LIGHT, (-.54, 3.25, -.12), (3.32, .83, 2.35), .67, .74, 12, 28,
+          yaw=-.18, axis=(.09, 1, .04))
+    _oval(m, CREAM, (-1.51, 4.88, .37), (.73, 1.36, .65), .52, .75, 12, 20,
+          yaw=.21, axis=(-.32, 1, .12))
+    return _fit(m, (8, 6, 6))
+
+
 def env_crater_rim_small():
     m = MeshModel("env_crater_rim_small")
     # Stagger the shoulders to make the ridge sweep back at its high point.
@@ -161,4 +210,5 @@ def env_crater_rim_small():
 
 NEAR_NATURE = {build.__name__: build for build in (
     env_greenhouse_moss_patch, env_dust_drift, env_crater_rim_small,
+    zone_valles_layered_slab, env_dust_devil_track,
 )}

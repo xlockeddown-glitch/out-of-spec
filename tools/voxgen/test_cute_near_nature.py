@@ -1,4 +1,4 @@
-"""Check the scatter GLBs against the bounds and surfaces of the original cute copies."""
+"""Check rounded scatter GLBs against shipped bounds and expected cute surfaces."""
 import contextlib
 import io
 import os
@@ -21,6 +21,10 @@ TARGETS = {
         (-8, 0, -5), (8, 4, 5), ["C99070", "F0C894", "FFE4AC"]),
     "env_crater_rim_small": (
         (-10, 0, -5), (10, 6, 5), ["594E66", "887581", "A693A1", "A8BE78"]),
+    "zone_valles_layered_slab": (
+        (-4, 0, -3), (4, 6, 3), ["594E66", "887581", "A693A1", "FFE4AC"]),
+    "env_dust_devil_track": (
+        (-12, 0, -6), (12, 1, 6), ["3E2723", "8E3522", "C26B4A", "DE9674"]),
 }
 
 
@@ -36,9 +40,15 @@ class TestNearNature(unittest.TestCase):
         self.assertEqual(self.files.keys(), TARGETS.keys())
         for name, (low, high, _) in TARGETS.items():
             with self.subTest(name=name):
-                _, points, triangles = read_glb(self.files[name])
+                doc, points, triangles = read_glb(self.files[name])
                 np.testing.assert_array_equal(points.min(0), low)
                 np.testing.assert_array_equal(points.max(0), high)
+                _, shipped, _ = read_glb((cli.SHIPPED / (name + ".glb")).read_bytes())
+                np.testing.assert_array_equal(points.min(0), shipped.min(0))
+                np.testing.assert_array_equal(points.max(0), shipped.max(0))
+                vertices = sum(doc["accessors"][p["attributes"]["POSITION"]]["count"]
+                               for p in doc["meshes"][0]["primitives"])
+                self.assertLess(vertices, 65535)
                 self.assertGreater(triangles, 0)
                 self.assertLessEqual(triangles, 3500)
                 a, b, c = points.reshape(-1, 3, 3).transpose(1, 0, 2)
