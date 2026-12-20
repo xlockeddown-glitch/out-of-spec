@@ -204,24 +204,25 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 	_seed = world_seed
 	var env := EnvScatter.permanent_props(world_seed)
 	_blocked = SurfaceScatter.shared_keep_clear(world_seed, true)
-	_blocked.merge(SurfaceScatter.lab_quarter_blocked())
+	var props: Dictionary[Vector2i, bool] = SurfaceScatter.lab_quarter_blocked().duplicate()
 	# The live scatter already indexed every footprint, including hidden props.
 	# Offline layout queries have no sibling and must produce the same mask.
 	if scatter != null and scatter._built_seed == world_seed and is_instance_valid(scatter.big):
 		for cell: Vector2i in scatter._props_at:
-			_blocked[cell] = true
+			props[cell] = true
 		for cell: Vector2i in scatter.big._props_at:
-			_blocked[cell] = true
+			props[cell] = true
 	else:
 		for prop: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
 			for cell: Vector2i in prop.cells:
-				_blocked[cell] = true
+				props[cell] = true
 	_heroes = BigScatter.lane_cells()
 	var farm: Dictionary[Vector2i, bool] = {}
 	SurfaceScatter._mark_circle(farm, BiomeData.centre(BiomeData.FARM), BiomeData.reach(BiomeData.FARM))
 	for cell: Vector2i in farm:
 		if ReferenceBlock.at(world_seed, cell).is_empty():
 			_blocked.erase(cell)
+	_blocked.merge(props)
 	for cell: Vector2i in OrePocket.cells(world_seed):
 		_blocked[cell] = true
 	_blocked.merge(EnvScatter.reserved_cells(world_seed))
@@ -331,12 +332,15 @@ static func _add(piece: Dictionary) -> void:
 			_occupied.get_or_add(cell, []).append(piece)
 
 
-static func _fits(piece: Dictionary) -> bool:
+## `sites_only` lets a joined bed overlap loose plants, but never a small place.
+static func _fits(piece: Dictionary, sites_only := false) -> bool:
 	if problem(piece, _seed) != "":
 		return false
 	var at: Vector2 = piece.at
 	for cell: Vector2i in _cells(at, piece.radius):
 		for other: Dictionary in _occupied.get(cell, []):
+			if sites_only and other.place == &"":
+				continue
 			if at.distance_to(other.at) < piece.radius + other.radius:
 				return false
 	return true
@@ -428,7 +432,7 @@ static func _bed(at: Vector2, i: int, large: bool, gap: float = BED_GAP) -> bool
 	var patch := _piece(&"patch", at, turn, radius)
 	# A joined bed may share its neighbour's rim: its own plants are checked below.
 	var joined := gap < BED_GAP
-	if problem(patch, _seed) != "" or (not joined and not _fits(patch)):
+	if not _fits(patch, joined):
 		return false
 	for other: Vector2 in _beds:
 		if at.distance_to(other) < gap:
@@ -602,18 +606,15 @@ func build(world_seed: int) -> void:
 	# allocate mesh and material RIDs concurrently, so load serially there.
 	var pending: Dictionary[StringName, String] = {}
 	var loaded: Dictionary[StringName, PackedScene] = {}
-	var raw: Array[StringName] = []
 	for key: StringName in SIZE:
 		var kind := key if key in LIBRARY else StringName("cute_fill_" + String(key))
 		if _models.has(kind):
 			continue
 		var path := model_path(kind)
-		if key in [&"cafe_stool", &"cafe_table"] and not ResourceLoader.exists(path):
-			raw.append(kind)
-		elif DisplayServer.get_name() == "headless":
-			loaded[kind] = ResourceLoader.load(path, "PackedScene") as PackedScene
-		elif ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+		if DisplayServer.get_name() != "headless" and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
 			pending[kind] = path
+		else:
+			loaded[kind] = ResourceLoader.load(path, "PackedScene") as PackedScene
 	var scatter := get_node_or_null("../SurfaceScatter") as SurfaceScatter if get_parent() else null
 	_prepare(world_seed, scatter)
 	var pieces := layout(world_seed)
@@ -622,12 +623,6 @@ func build(world_seed: int) -> void:
 	for kind: StringName in loaded:
 		if loaded[kind] != null:
 			_models[kind] = _model(loaded[kind].instantiate())
-	# New GLBs can precede their first editor import in a headless checkout.
-	for kind: StringName in raw:
-		var doc := GLTFDocument.new()
-		var state := GLTFState.new()
-		if doc.append_from_file(model_path(kind), state) == OK:
-			_models[kind] = _model(doc.generate_scene(state))
 	if not _models.has(&"patch"):
 		_models[&"patch"] = _patch_mesh()
 	var groups := {}
@@ -745,13 +740,14 @@ static func _mesh(vertices: PackedVector3Array, normals: PackedVector3Array, col
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	mesh.surface_set_material(0, mat)
-	return mesh
+	# Merging the parts drops the detail levels made at import, so make them again.
+	var source := ImporterMesh.new()
+	source.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mat)
+	source.generate_lods(60, 25, [])
+	return source.get_mesh()
 
 
 ## Drape a shared grid on the exact metre vertices and diagonal of TerrainGround.
@@ -786,8 +782,8 @@ void vertex() {
 	ivec2 texel = clamp(ivec2(point) + extent / 2, ivec2(0), extent - 1);
 	VERTEX.xz = point - centre.xz;
 	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 - centre.y;
-	float dx = texelFetch(heights, min(texel + ivec2(1, 0), extent - 1), 0).r - texelFetch(heights, texel - ivec2(1, 0), 0).r;
-	float dz = texelFetch(heights, min(texel + ivec2(0, 1), extent - 1), 0).r - texelFetch(heights, texel - ivec2(0, 1), 0).r;
+	float dx = texelFetch(heights, min(texel + ivec2(1, 0), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(1, 0), ivec2(0)), 0).r;
+	float dz = texelFetch(heights, min(texel + ivec2(0, 1), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(0, 1), ivec2(0)), 0).r;
 	NORMAL = normalize(vec3(-dx, 2.0, -dz));
 	offset = VERTEX.xz / INSTANCE_CUSTOM.x;
 	angle = INSTANCE_CUSTOM.y;

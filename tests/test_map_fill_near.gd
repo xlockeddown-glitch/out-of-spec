@@ -243,7 +243,10 @@ func _check_seed(world_seed: int) -> String:
 			if area.has_point(piece.at):
 				local += 1
 		print(area, " pieces ", local)
-	var issue := _coverage(pieces, world_seed)
+	var issue := _clashes(pieces, world_seed)
+	if not issue.is_empty():
+		return "Seed %d: %s" % [world_seed, issue]
+	issue = _coverage(pieces, world_seed)
 	if not issue.is_empty():
 		return issue
 	if places.size() < 28 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
@@ -260,8 +263,7 @@ func test_models_exist() -> String:
 		if not FileAccess.file_exists(path):
 			return "Missing near decoration %s" % path
 		if not ResourceLoader.exists(path):
-			if key not in [&"cafe_table", &"cafe_stool"] or GLTFDocument.new().append_from_file(path, GLTFState.new()) != OK:
-				return "Cannot load near decoration %s" % path
+			return "Cannot load near decoration %s" % path
 	return ""
 
 
@@ -272,7 +274,45 @@ func _shown(node: MapFillNear) -> int:
 	return total
 
 
+## Read the other scatter straight from its own tables, not from the mask that
+## placed these pieces, and compare every small place with everything around it.
+func _clashes(pieces: Array[Dictionary], world_seed: int) -> String:
+	var taken: Dictionary[Vector2i, String] = {}
+	for prop: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
+		for cell: Vector2i in prop.cells:
+			taken[cell] = "scatter prop"
+	for cell: Vector2i in SurfaceScatter.lab_quarter_blocked():
+		taken[cell] = "lab quarter"
+	for cell: Vector2i in OrePocket.cells(world_seed):
+		taken[cell] = "ore"
+	for piece: Dictionary in pieces:
+		var at: Vector2 = piece.at
+		for cell: Vector2i in MapFillNear._cells(at, piece.radius):
+			if taken.has(cell):
+				return "%s at %s sits on a %s" % [piece.kind, at, taken[cell]]
+		for box: Vector4 in BiomeData.spots(world_seed):
+			var half := Vector2(box.z, box.w)
+			var centre := Vector2(box.x, box.y)
+			if at.distance_to(at.clamp(centre - half, centre + half)) < piece.radius:
+				return "%s at %s sits on a dig spot" % [piece.kind, at]
+		for id: StringName in FarmBoulders.ROCKS:
+			var half := FarmBoulders.half_size(id)
+			var rock := FarmBoulders.position_of(id, world_seed)
+			if at.distance_to(at.clamp(rock - half, rock + half)) < piece.radius:
+				return "%s at %s sits on a boulder" % [piece.kind, at]
+	for piece: Dictionary in pieces:
+		if piece.place == &"":
+			continue
+		for other: Dictionary in pieces:
+			if other.place != piece.place and piece.at.distance_to(other.at) < piece.radius + other.radius - 0.001:
+				return "%s at %s overlaps %s" % [other.kind, other.at, piece.place]
+	return ""
+
+
 func _edits(node: MapFillNear) -> String:
+	for child: Node in node.get_children():
+		if not child.get_groups().is_empty() or child.get_script() != null:
+			return "Decoration joined a group or runs a script"
 	if not node.find_children("*", "CollisionObject3D", true, false).is_empty() or not node.find_children("*", "CollisionShape3D", true, false).is_empty():
 		return "Decoration has physics or interaction nodes"
 	var before := _shown(node)
@@ -364,3 +404,32 @@ func test_switch_off() -> String:
 	GameSettings._loaded_from = loaded
 	SaveGame.restore(held)
 	return "" if ok else "Original farm must omit MapFillNear"
+
+
+func test_switch_on_and_new_seed() -> String:
+	var held := SaveGame.snapshot()
+	var previous := CuteLook._command_line
+	CuteLook._command_line = true
+	var farm := (load(FARM) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var node := farm.get_node_or_null("WorldView/WorldViewport/World/MapFillNear") as MapFillNear
+	var issue := "" if node != null and node.get_child_count() > 0 else "Cute farm must build MapFillNear"
+	if issue.is_empty():
+		GameState.set_world_seed(GameState.world_seed + 1)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		# Compare the drawn poses with the new seed's own layout.
+		var pieces := MapFillNear.layout(GameState.world_seed)
+		if MapFillNear._seed != GameState.world_seed or node._poses.size() != pieces.size():
+			issue = "New seed kept the old decoration"
+		for i: int in mini(node._poses.size(), pieces.size()):
+			if not Vector2(node._poses[i].origin.x, node._poses[i].origin.z).is_equal_approx(pieces[i].at):
+				issue = "New seed kept the old decoration"
+				break
+	farm.free()
+	CuteLook._command_line = previous
+	SaveGame.restore(held)
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	MapFillNear.reset()
+	return issue
