@@ -130,14 +130,14 @@ func test_reading_is_true_level_plus_gauge_error_and_stop_uses_truth() -> String
 	gs.rover_fuel[rid] = 0.5
 	if problem == "" and gs.rover_fuel_reading(rid) != 0.0:
 		problem = "A low gauge clamps at empty."
-	if problem == "" and RoverFuel.is_empty(gs.rover_fuel_litres(rid)):
+	if problem == "" and RoverFuel.is_empty(gs.rover_fuel_liters(rid)):
 		problem = "A gauge reading empty must not stop a tractor that still has fuel."
 	gs.rover_fuel[rid] = 19.5
 	gauge.error = 2.5
 	if problem == "" and gs.rover_fuel_reading(rid) != RoverFuel.TANK_L:
 		problem = "A high gauge clamps at a full tank."
 	gs.rover_fuel[rid] = 0.0
-	if problem == "" and not RoverFuel.is_empty(gs.rover_fuel_litres(rid)):
+	if problem == "" and not RoverFuel.is_empty(gs.rover_fuel_liters(rid)):
 		problem = "A dry tank stops whatever the gauge says."
 	_restore(held, gs)
 	return problem
@@ -156,7 +156,7 @@ func test_autopilot_is_fooled_by_a_high_gauge_and_waits() -> String:
 	var log_before: int = gs.phone_log.size()
 	for i: int in range(400):
 		gs.step_autopilot(0.25)
-	if problem == "" and not RoverFuel.is_empty(gs.rover_fuel_litres(rid)):
+	if problem == "" and not RoverFuel.is_empty(gs.rover_fuel_liters(rid)):
 		problem = "The tractor should run dry on its true level."
 	if problem == "" and not gs.rover_routes.has(rid):
 		problem = "A dry tractor waits with its route."
@@ -186,7 +186,7 @@ func test_dip_reads_the_dipstick_and_costs_five_minutes() -> String:
 	var problem: String = ""
 	if result is String:
 		problem = "The dip must work: %s" % result
-	elif float(result["litres"]) != 9.25 or float(result["gauge"]) != 11.0:
+	elif float(result["liters"]) != 9.25 or float(result["gauge"]) != 11.0:
 		problem = "Dip 9.25 L, gauge 11.0 L expected, got %s." % str(result)
 	elif not is_equal_approx(GameClock.elapsed_days - before, 5.0 / 1440.0):
 		problem = "A dip costs 5 minutes."
@@ -357,7 +357,7 @@ func test_dip_expires_after_pouring_or_overnight_and_is_tank_specific() -> Strin
 	if gs.pour_fuel(rid, who) != "":
 		problem = "The can should pour into the dipped tank."
 	gs.drain_rover_fuel(rid, 250.0, who)
-	if gs.rover_fuel_litres(rid) != 10.0 or gs.calibrate_fuel_gauge(rid, who) == "":
+	if gs.rover_fuel_liters(rid) != 10.0 or gs.calibrate_fuel_gauge(rid, who) == "":
 		problem = "Even returning to the dipped level must not revive a stale dip."
 	gs.dip_fuel_tank(rid, who)
 	gs.fuel_in_hand[who] = 1.0
@@ -428,10 +428,10 @@ func test_fuel_warnings_follow_the_gauge_not_the_tank() -> String:
 	_gauge(gs).error = -2.0
 	gs.rover_fuel[rid] = 7.0
 	gs.drain_rover_fuel(rid, 100.0)
-	if gs.phone_log.is_empty() or not gs.phone_log.back().contains("Fuel low") or gs.rover_fuel_litres(rid) <= 5.0:
+	if gs.phone_log.is_empty() or not gs.phone_log.back().contains("Fuel low") or gs.rover_fuel_liters(rid) <= 5.0:
 		problem = "A low gauge warns even with more than a quarter tank left."
 	gs.drain_rover_fuel(rid, 750.0)
-	if gs.phone_log.is_empty() or not gs.phone_log.back().contains("Fuel critical") or gs.rover_fuel_litres(rid) <= 2.0:
+	if gs.phone_log.is_empty() or not gs.phone_log.back().contains("Fuel critical") or gs.rover_fuel_liters(rid) <= 2.0:
 		problem = "The critical warning also follows the gauge."
 	_restore(held, gs)
 	return problem
@@ -458,7 +458,7 @@ func test_cough_once_per_physical_tank_even_after_reload_until_refuel() -> Strin
 		problem = "The engine should be quiet above 1.5 L."
 	gs.drain_rover_fuel(rid, 5.0 * scale)
 	var line: String = "TRACTOR: The engine coughed. The gauge says 3.5 L. One of them is wrong."
-	if _lines(gs, line) != 1 or not is_equal_approx(gs.rover_fuel_litres(rid), 1.5):
+	if _lines(gs, line) != 1 or not is_equal_approx(gs.rover_fuel_liters(rid), 1.5):
 		problem = "A high gauge must be challenged at 1.5 L, before empty: %s" % [gs.phone_log]
 	var back: GameStateScript = _state()
 	var error: String = back.farm_from_dict(gs.farm_to_dict())
@@ -490,12 +490,12 @@ func test_zero_reading_keeps_driving_and_the_host_speaks_once() -> String:
 	FarmCommands.guest = true
 	gs.drain_rover_fuel(rid, 100.0 * scale)
 	var problem: String = ""
-	if _lines(gs, "gauge says empty") or gs.rover_fuel_litres(rid) != 2.4:
+	if _lines(gs, "gauge says empty") or gs.rover_fuel_liters(rid) != 2.4:
 		problem = "Guests must wait for the host's line."
 	FarmCommands.guest = false
 	gs.drain_rover_fuel(rid, 100.0 * scale)
 	gs.drain_rover_fuel(rid, 50.0 * scale)
-	if gs.rover_fuel_reading(rid) != 0.0 or not is_equal_approx(gs.rover_fuel_litres(rid), 1.8) or _lines(gs, "gauge says empty") != 1:
+	if gs.rover_fuel_reading(rid) != 0.0 or not is_equal_approx(gs.rover_fuel_liters(rid), 1.8) or _lines(gs, "gauge says empty") != 1:
 		problem = "An empty reading must allow further driving and one dry line."
 	gs.drain_rover_fuel(rid, 100.0 * scale)
 	if _lines(gs, "coughed") != 1 or _lines(gs, "gauge says empty") != 1 or _lines(gs, " L"):
@@ -522,7 +522,7 @@ func test_pour_only_suggests_a_dip_for_visible_disagreement_out_of_tolerance() -
 		if result != "" or _lines(gs, "dipstick") - hints != int(sample[2]):
 			problem = "Unexpected pour hint for %s: %s, %s" % [sample, result, gs.phone_log]
 			break
-		if _lines(gs, RoverFuel.text(gs.rover_fuel_litres(rid))) or _lines(gs, "16.5 L") or _lines(gs, "0.5 L"):
+		if _lines(gs, RoverFuel.text(gs.rover_fuel_liters(rid))) or _lines(gs, "16.5 L") or _lines(gs, "0.5 L"):
 			problem = "A pour may name the amount poured, never the tank level."
 			break
 	_restore(held, gs)
@@ -564,7 +564,7 @@ func _host(action: StringName, arguments: Array) -> Variant:
 
 
 func _host_dips(_action: StringName, _arguments: Array) -> Variant:
-	return {"litres": 5.0, "gauge": 5.0, "text": "", "band": 0}
+	return {"liters": 5.0, "gauge": 5.0, "text": "", "band": 0}
 
 
 func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:

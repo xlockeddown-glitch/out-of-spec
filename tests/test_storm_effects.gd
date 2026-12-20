@@ -52,8 +52,8 @@ func test_storm_day_drains_more_fuel_for_same_metres() -> String:
 	_set_day(storm_day)
 	storm_gs.drain_rover_fuel(storm_gs.ROVER, 1000.0)
 	GameClock.elapsed_days = held
-	var clear_left: float = clear_gs.rover_fuel_litres(clear_gs.ROVER)
-	var storm_left: float = storm_gs.rover_fuel_litres(storm_gs.ROVER)
+	var clear_left: float = clear_gs.rover_fuel_liters(clear_gs.ROVER)
+	var storm_left: float = storm_gs.rover_fuel_liters(storm_gs.ROVER)
 	clear_gs.free()
 	storm_gs.free()
 	if not is_equal_approx(20.0 - storm_left, (20.0 - clear_left) / 0.7):

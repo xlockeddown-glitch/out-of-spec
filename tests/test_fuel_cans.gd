@@ -90,7 +90,7 @@ func test_commands_menus_and_the_fuel_row() -> String:
 	if not RoverController.flat_line().contains(Controls.prompt(&"fuel_can")) or not RoverController.flat_line().contains(Controls.prompt(&"get_out_in")):
 		return "Out of fuel must name the hop-off key and the can key."
 	if RoverFuel.fuel_row(12.6) != "FUEL  12.5 L" or RoverFuel.fuel_row(12.5, true) != "FUEL  12.5 L +CAN":
-		return "The fuel row must keep its litres and add +CAN for a rack can."
+		return "The fuel row must keep its liters and add +CAN for a rack can."
 	var shown: Array = FarmSync.SHOWN_BY.get(&"fuel_changed", [])
 	for field: String in ["rover_fuel", "fuel_in_hand", "rover_cans", "_fuel_kind_day"]:
 		if not field in shown:
@@ -208,25 +208,25 @@ func test_pour_conserves_and_refuses_a_full_tank() -> String:
 	gs.rover_cans[rid] = 0.0
 	var before: float = 25.0
 	var problem: String = gs.pour_fuel(rid, who)
-	var after: float = gs.rover_fuel_litres(rid) + _hand(gs, who)
-	if problem != "" or not is_equal_approx(gs.rover_fuel_litres(rid), 20.0) or not is_equal_approx(_hand(gs, who), 5.0) or not is_equal_approx(after, before):
-		problem = "A partial pour must keep tank + can, got %f + %f." % [gs.rover_fuel_litres(rid), _hand(gs, who)]
+	var after: float = gs.rover_fuel_liters(rid) + _hand(gs, who)
+	if problem != "" or not is_equal_approx(gs.rover_fuel_liters(rid), 20.0) or not is_equal_approx(_hand(gs, who), 5.0) or not is_equal_approx(after, before):
+		problem = "A partial pour must keep tank + can, got %f + %f." % [gs.rover_fuel_liters(rid), _hand(gs, who)]
 	var retry: String = gs.pour_fuel(rid, who)
-	if problem == "" and (retry == "" or not is_equal_approx(gs.rover_fuel_litres(rid), 20.0) or not is_equal_approx(_hand(gs, who), 5.0)):
+	if problem == "" and (retry == "" or not is_equal_approx(gs.rover_fuel_liters(rid), 20.0) or not is_equal_approx(_hand(gs, who), 5.0)):
 		problem = "A retried pour into a full tank must change nothing, got %s." % retry
 	gs.rover_fuel[rid] = 19.6
 	gs.fuel_in_hand[who] = 10.0
 	var full: String = gs.pour_fuel(rid, who)
-	if problem == "" and (not full.contains("full") or gs.rover_fuel_litres(rid) != 19.6 or _hand(gs, who) != 10.0):
+	if problem == "" and (not full.contains("full") or gs.rover_fuel_liters(rid) != 19.6 or _hand(gs, who) != 10.0):
 		problem = "Less than 0.5 L of room must refuse, got %s." % full
 	var dust: Dictionary = RoverFuel.pour_into(10.0, 10.0 + 5.0e-7)
 	if problem == "" and (not bool(dust["ok"]) or not is_equal_approx(float(dust["tank"]) + float(dust["can"]), 20.0 + 5.0e-7)):
-		problem = "A pour must not create or lose a fraction of a litre."
+		problem = "A pour must not create or lose a fraction of a liter."
 	CoopWalkers.out.erase(who)
 	CoopWalkers.riding[who] = rid
 	gs.rover_fuel[rid] = 0.0
 	var riding: String = gs.pour_fuel(rid, who)
-	if problem == "" and (riding == "" or gs.rover_fuel_litres(rid) != 0.0):
+	if problem == "" and (riding == "" or gs.rover_fuel_liters(rid) != 0.0):
 		problem = "Pouring while riding must refuse."
 	CoopWalkers.riding.erase(who)
 	_stand(who, Vector3(80.0, 0.0, 80.0))
@@ -238,7 +238,7 @@ func test_pour_conserves_and_refuses_a_full_tank() -> String:
 	_stand(who, at)
 	if problem == "" and gs.pour_fuel(rid, who) != "":
 		problem = "The can on the rack should pour when the hands are empty."
-	if problem == "" and (not is_equal_approx(gs.rover_fuel_litres(rid), 4.0) or _rack(gs, rid) != 0.0 or not gs.rover_cans.has(rid)):
+	if problem == "" and (not is_equal_approx(gs.rover_fuel_liters(rid), 4.0) or _rack(gs, rid) != 0.0 or not gs.rover_cans.has(rid)):
 		problem = "An emptied rack can stays as an explicit none."
 	_restore(held, gs)
 	return problem
@@ -262,7 +262,7 @@ func test_pour_into_a_friends_rover_two_guests_and_a_zone() -> String:
 	gs.fuel_in_hand[friend] = 10.0
 	gs.rover_cans[gs.rover_for(friend)] = 0.0
 	var problem: String = gs.pour_fuel(gs.ROVER, friend)
-	if problem != "" or not is_equal_approx(gs.rover_fuel_litres(gs.ROVER), 15.0) or _hand(gs, friend) != 0.0:
+	if problem != "" or not is_equal_approx(gs.rover_fuel_liters(gs.ROVER), 15.0) or _hand(gs, friend) != 0.0:
 		problem = "A friend on foot should pour into the host rover."
 	gs.rover_fuel[gs.ROVER] = 0.0
 	gs.fuel_in_hand[friend] = 10.0
@@ -272,8 +272,8 @@ func test_pour_into_a_friends_rover_two_guests_and_a_zone() -> String:
 		problem = "The first guest pour should fill 10 L."
 	if problem == "" and gs.pour_fuel(gs.ROVER, other) != "":
 		problem = "The second guest pour should fill the rest."
-	var left: float = gs.rover_fuel_litres(gs.ROVER) + _hand(gs, friend) + _hand(gs, other)
-	if problem == "" and (not is_equal_approx(left, 20.0) or not is_equal_approx(gs.rover_fuel_litres(gs.ROVER), 20.0)):
+	var left: float = gs.rover_fuel_liters(gs.ROVER) + _hand(gs, friend) + _hand(gs, other)
+	if problem == "" and (not is_equal_approx(left, 20.0) or not is_equal_approx(gs.rover_fuel_liters(gs.ROVER), 20.0)):
 		problem = "Two pours must conserve the cans, got %f." % left
 	gs.rover_fuel[gs.ROVER] = 0.0
 	gs.fuel_in_hand.erase(friend)
@@ -282,7 +282,7 @@ func test_pour_into_a_friends_rover_two_guests_and_a_zone() -> String:
 	if problem == "" and gs.pour_fuel(gs.ROVER, friend) != "":
 		problem = "The first pour should take the shared rack can."
 	var second: String = gs.pour_fuel(gs.ROVER, other)
-	if problem == "" and (second == "" or not is_equal_approx(gs.rover_fuel_litres(gs.ROVER), 10.0) or _rack(gs, gs.ROVER) != 0.0):
+	if problem == "" and (second == "" or not is_equal_approx(gs.rover_fuel_liters(gs.ROVER), 10.0) or _rack(gs, gs.ROVER) != 0.0):
 		problem = "A second pour of the same can must not create fuel, got %s." % second
 	var spot := Vector3(4.0, 0.0, 4.0)
 	_park(gs, gs.TUNNEL_ROVER, spot)
@@ -293,7 +293,7 @@ func test_pour_into_a_friends_rover_two_guests_and_a_zone() -> String:
 	gs.fuel_in_hand[host] = 2.0
 	if problem == "" and gs.pour_fuel(gs.TUNNEL_ROVER, host) != "":
 		problem = "On foot in a zone, a can should pour into that rover."
-	if problem == "" and not is_equal_approx(gs.rover_fuel_litres(gs.TUNNEL_ROVER), 3.0):
+	if problem == "" and not is_equal_approx(gs.rover_fuel_liters(gs.TUNNEL_ROVER), 3.0):
 		problem = "The zone pour should add the can to that tank."
 	_restore(held, gs)
 	return problem
@@ -480,7 +480,7 @@ func test_hands_survive_and_a_dry_tractor_drives_again() -> String:
 	_stand(who, parked)
 	if problem == "" and gs.pour_fuel(rid, who) != "":
 		problem = "The walk back should pour the can in."
-	if problem == "" and (RoverFuel.is_empty(gs.rover_fuel_litres(rid)) or not is_equal_approx(gs.rover_fuel_litres(rid), RoverFuel.KIND_CAN_L)):
+	if problem == "" and (RoverFuel.is_empty(gs.rover_fuel_liters(rid)) or not is_equal_approx(gs.rover_fuel_liters(rid), RoverFuel.KIND_CAN_L)):
 		problem = "The dry tractor should be holding the poured can."
 	var rover := RoverController.new()
 	rover.rover_id = "rover_can_drive"
@@ -489,7 +489,7 @@ func test_hands_survive_and_a_dry_tractor_drives_again() -> String:
 	rover._applied_throttle = 1.0
 	rover._drive(0.1)
 	var dry: float = rover.speed_mps()
-	GameState.rover_fuel[rover.rover_id] = gs.rover_fuel_litres(rid)
+	GameState.rover_fuel[rover.rover_id] = gs.rover_fuel_liters(rid)
 	rover._drive(0.1)
 	var moving: float = rover.speed_mps()
 	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)

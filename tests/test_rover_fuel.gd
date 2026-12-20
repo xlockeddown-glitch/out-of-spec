@@ -102,13 +102,13 @@ func test_an_empty_zone_rover_tows_through_rescue_and_resets_state() -> String:
 		problem = "Tow must charge the existing rescue cost."
 	# Only the next field trip restores the reserve.
 	gs._on_day_started(1)
-	if problem == "" and gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 0.0:
+	if problem == "" and gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 0.0:
 		problem = "Next day must leave the tank empty."
 	gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
 	if problem == "" and not gs.zones_unlocked.has(gs.TUNNELS_ZONE):
 		gs.zones_unlocked.append(gs.TUNNELS_ZONE)
 	var travel: String = gs.fast_travel(gs.TUNNELS_ZONE, gs.local_player_id)
-	if problem == "" and gs.rover_fuel_litres(gs.TUNNEL_ROVER) != gs.FIELD_RESERVE_L:
+	if problem == "" and gs.rover_fuel_liters(gs.TUNNEL_ROVER) != gs.FIELD_RESERVE_L:
 		problem = "The next trip needs its reserve."
 	if problem == "" and travel != "":
 		problem = "Next day fast travel must not soft-lock: %s" % travel
@@ -228,9 +228,9 @@ func test_driving_a_lent_rover_drains_tunnel_rover_and_triggers_zone_empty() -> 
 	gs._set_place(gs.local_player_id, gs.TUNNELS_ZONE, 1)
 	gs.add_rover_usage(6000.0, gs.local_player_id, gs.TUNNEL_ROVER)
 	var problem: String = ""
-	if not gs._zone_rover_empty() or gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 0.0:
+	if not gs._zone_rover_empty() or gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 0.0:
 		problem = "Driving a lent rover to 0 must drain TUNNEL_ROVER and trigger _zone_rover_empty()."
-	if problem == "" and (gs.rover_fuel_litres(gs.ROVER) != 0.0 or gs.rover_fuel.has(gs.TUNNEL_ROVER)):
+	if problem == "" and (gs.rover_fuel_liters(gs.ROVER) != 0.0 or gs.rover_fuel.has(gs.TUNNEL_ROVER)):
 		problem = "Driving a lent rover must drain only the farm tank."
 	if problem == "" and gs.leave_zone(gs.local_player_id) != "":
 		problem = "Drained lent rover must allow tow through leave_zone."
@@ -390,13 +390,13 @@ func test_tow_out_handles_success_failure_and_guest() -> String:
 func test_tank_rules() -> String:
 	if RoverFuel.drained(20.0, 5000.0) != 0.0 or RoverFuel.drained(20.0, 1250.0) != 15.0:
 		return "A tank should last 5 km."
-	if RoverFuel.litres_for(10000.0, 1.25) != 32.0 or RoverFuel.drained(20.0, 1000.0, 0.8) != 15.0:
+	if RoverFuel.liters_for(10000.0, 1.25) != 32.0 or RoverFuel.drained(20.0, 1000.0, 0.8) != 15.0:
 		return "Range must scale without capping loop costs."
 	for bad: float in [0.0, -1.0, NAN, INF, -INF]:
 		if RoverFuel.drained(8.0, bad) != 8.0 or RoverFuel.drained(8.0, 1000.0, bad) != 4.0:
 			return "Bad distance or capacity mishandled."
-	if RoverFuel.text(RoverFuel.shown_litres(12.6)) != "12.5 L":
-		return "Phone should show half litres."
+	if RoverFuel.text(RoverFuel.shown_liters(12.6)) != "12.5 L":
+		return "Phone should show half liters."
 	if RoverFuel.band(5.0) != RoverFuel.OK or RoverFuel.band(4.99) != RoverFuel.WARN or RoverFuel.band(2.0) != RoverFuel.WARN or RoverFuel.band(1.99) != RoverFuel.FAIL:
 		return "Low and critical thresholds must be strict."
 	return ""
@@ -408,10 +408,10 @@ func test_fuel_save_validation_and_reset() -> String:
 	var data: Dictionary = gs.farm_to_dict()
 	var loaded: GameStateScript = _state()
 	var problem: String = loaded.farm_from_dict(data)
-	if problem == "" and loaded.rover_fuel_litres(gs.ROVER) != 12.345:
-		problem = "Save must keep unsnapped litres."
+	if problem == "" and loaded.rover_fuel_liters(gs.ROVER) != 12.345:
+		problem = "Save must keep unsnapped liters."
 	data.erase("rover_fuel")
-	if problem == "" and (loaded.farm_from_dict(data) != "" or loaded.rover_fuel_litres(gs.ROVER) != 20.0):
+	if problem == "" and (loaded.farm_from_dict(data) != "" or loaded.rover_fuel_liters(gs.ROVER) != 20.0):
 		problem = "Old saves must load full."
 	var crowd: Dictionary = {}
 	for i: int in gs.MAX_KNOWN_GUESTS + 3:
@@ -429,7 +429,7 @@ func test_fuel_save_validation_and_reset() -> String:
 		problem = "New farm inherited old tanks."
 	for bad: float in [NAN, INF, -INF]:
 		gs.rover_fuel[gs.ROVER] = bad
-		if gs.rover_fuel_litres(gs.ROVER) != RoverFuel.TANK_L:
+		if gs.rover_fuel_liters(gs.ROVER) != RoverFuel.TANK_L:
 			problem = "Non-finite runtime level must read full."
 	gs.free()
 	loaded.free()
@@ -450,7 +450,7 @@ func test_guest_sync_and_host_authority() -> String:
 	var problem: String = FarmSync.update(bytes, guest)
 	guest.drain_rover_fuel(host.ROVER, 400.0)
 	guest.add_rover_usage(500.0, "", "rover_2")
-	if problem == "" and (guest.rover_fuel_litres(host.ROVER) != 16.0 or guest.rover_fuel_litres("rover_2") != 18.0):
+	if problem == "" and (guest.rover_fuel_liters(host.ROVER) != 16.0 or guest.rover_fuel_liters("rover_2") != 18.0):
 		problem = "Only the host may drain each rover's own tank."
 	if problem == "" and guest.get_sensor(host.FUEL_GAUGE_ID).error != host.get_sensor(host.FUEL_GAUGE_ID).error:
 		problem = "Guests must keep the host's gauge error."
@@ -473,7 +473,7 @@ func test_reconnect_and_permanent_removal() -> String:
 	gs.forget_place(who)
 	var back: String = gs.let_in_guest("fuel_guest", {}, players)
 	var problem: String = ""
-	if who != back or gs.rover_fuel_litres(gs.rover_for(back)) != 16.0:
+	if who != back or gs.rover_fuel_liters(gs.rover_for(back)) != 16.0:
 		problem = "Disconnecting must not fill the tank."
 	gs.rover_fuel[gs.TUNNEL_ROVER] = 1.0
 	gs.rover_zone = gs.TUNNELS_ZONE
@@ -481,7 +481,7 @@ func test_reconnect_and_permanent_removal() -> String:
 	gs.rover_lent = true
 	gs.drain_rover_fuel(gs.TUNNEL_ROVER, 500.0)
 	gs.rover_zone = ""
-	if gs.rover_fuel_litres(rid) != 14.0 or gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 1.0:
+	if gs.rover_fuel_liters(rid) != 14.0 or gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 1.0:
 		problem = "A returned loan must keep the burn and leave the field tank untouched."
 	gs._forget_a_guest(players)
 	if gs.rover_fuel.has(rid):
@@ -528,7 +528,7 @@ func test_route_prices_approach_and_return_and_announces_dry_once() -> String:
 	var first: Vector3 = RoverAutopilot.stop_position(stops[0])
 	first.y = start.y
 	gs.park_rover(rid, Transform3D(Basis.IDENTITY, start))
-	var need: float = RoverFuel.litres_for(3.0 * start.distance_to(first), gs.rover_capacity(rid))
+	var need: float = RoverFuel.liters_for(3.0 * start.distance_to(first), gs.rover_capacity(rid))
 	gs.rover_fuel[rid] = floorf(need / RoverFuel.DISPLAY_STEP_L) * RoverFuel.DISPLAY_STEP_L
 	var reason: String = gs.set_rover_route(rid, stops)
 	var problem: String = ""
@@ -562,12 +562,12 @@ func test_storm_and_power_unit_scale_fuel_only() -> String:
 			break
 	gs.set_loadout("", Loadout.encode({ Loadout.POWER: &"twin_cell_battery_pack" }))
 	gs.add_rover_usage(1050.0, gs.HOST_PLAYER_ID, gs.ROVER)
-	var litres: float = gs.rover_fuel_litres(gs.ROVER)
+	var liters: float = gs.rover_fuel_liters(gs.ROVER)
 	var charge: float = gs.rover_charge(gs.ROVER)
 	GameClock.elapsed_days = held
 	gs.free()
-	if not is_equal_approx(litres, 16.0) or not is_equal_approx(charge, 0.79):
-		return "Storm and twin cell must scale only fuel, got %f L and charge %f." % [litres, charge]
+	if not is_equal_approx(liters, 16.0) or not is_equal_approx(charge, 0.79):
+		return "Storm and twin cell must scale only fuel, got %f L and charge %f." % [liters, charge]
 	return ""
 
 
@@ -580,7 +580,7 @@ func test_full_save_prunes_only_missing_rovers() -> String:
 		gs.rover_fuel["stale_%d" % i] = 0.0
 	gs.drain_rover_fuel(gs.ROVER, 1000.0)
 	var problem: String = gs.farm_dict_problem(gs.farm_to_dict())
-	if gs.rover_fuel_litres(gs.ROVER) != 16.0 or gs.rover_fuel_litres(guest) != 4.0 or gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 2.0:
+	if gs.rover_fuel_liters(gs.ROVER) != 16.0 or gs.rover_fuel_liters(guest) != 4.0 or gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 2.0:
 		problem = "Pruning must preserve all active tanks and allow the new burn."
 	gs.free()
 	return problem
@@ -593,7 +593,7 @@ func test_reserve_never_tops_up_a_join_or_a_loan() -> String:
 	gs.rover_fuel[gs.TUNNEL_ROVER] = 1.0
 	gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
 	var problem: String = gs.fast_travel(gs.TUNNELS_ZONE, gs.local_player_id)
-	if problem == "" and gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 1.0:
+	if problem == "" and gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 1.0:
 		problem = "Joining a trip must not refill the field rover."
 	gs.rover_lent = true
 	gs.rover_fuel[gs.ROVER] = 2.0
@@ -601,7 +601,7 @@ func test_reserve_never_tops_up_a_join_or_a_loan() -> String:
 	gs._set_place(gs.local_player_id, ZonePresence.DOME, 0)
 	if problem == "":
 		problem = gs.fast_travel(gs.TUNNELS_ZONE, gs.local_player_id)
-	if problem == "" and (gs.rover_depth != 0 or gs.rover_fuel_litres(gs.TUNNEL_ROVER) != 2.0 or gs.rover_fuel[gs.TUNNEL_ROVER] != 1.0):
+	if problem == "" and (gs.rover_depth != 0 or gs.rover_fuel_liters(gs.TUNNEL_ROVER) != 2.0 or gs.rover_fuel[gs.TUNNEL_ROVER] != 1.0):
 		problem = "Re-parking a loan at the hub must leave both tanks alone."
 	gs.free()
 	return problem

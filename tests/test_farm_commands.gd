@@ -123,7 +123,7 @@ func test_guest_dip_accepts_readings_or_a_refusal() -> String:
 	commands.remote = _ask_host
 	var got: Array = []
 	var ask: Callable = func() -> void: got.append(await commands.request(&"dip_fuel_tank", [GameState.ROVER]))
-	var readings: Dictionary = {"litres": 9.25, "gauge": 11.0, "text": "DIPSTICK", "band": DriftingSensor.Band.OUT_OF_TOLERANCE}
+	var readings: Dictionary = {"liters": 9.25, "gauge": 11.0, "text": "DIPSTICK", "band": DriftingSensor.Band.OUT_OF_TOLERANCE}
 	for answer: Variant in [readings, "Stand beside the rover.", null]:
 		ask.call()
 		answered.emit(answer)

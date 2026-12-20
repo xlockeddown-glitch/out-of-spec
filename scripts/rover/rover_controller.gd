@@ -478,7 +478,7 @@ func is_stopped() -> bool:
 
 ## True when its tank is empty, so it cannot drive.
 func is_flat() -> bool:
-	return RoverFuel.is_empty(GameState.rover_fuel_litres(rover_id))
+	return RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id))
 
 
 ## "" if the rover is in this scene, or where it is.

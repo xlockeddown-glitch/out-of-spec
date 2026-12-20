@@ -555,13 +555,13 @@ func set_battery_away() -> void:
 	_battery_label.remove_theme_color_override("font_color")
 
 
-func set_fuel(litres: float, with_can: bool = false) -> void:
-	_fuel_label.text = RoverFuel.fuel_row(litres, with_can)
+func set_fuel(liters: float, with_can: bool = false) -> void:
+	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
 	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
 		_fuel_label.text += " ?"
 	var color: Color = COLOR_OK
-	match RoverFuel.band(litres):
+	match RoverFuel.band(liters):
 		RoverFuel.WARN:
 			color = COLOR_WARN
 		RoverFuel.FAIL:

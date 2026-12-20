@@ -61,9 +61,9 @@ func test_the_host_does_not_move_an_empty_rover_for_a_guest() -> String:
 	if state.rover_transforms[GUEST_ID].origin.x != 4.0:
 		return _end_with("A fuelled rover must drive normally")
 	# Going empty while holding the guest lease grants one coast budget.
-	state.rover_fuel[GUEST_ID] = RoverFuel.LITRES_PER_M * 2.0
+	state.rover_fuel[GUEST_ID] = RoverFuel.LITERS_PER_M * 2.0
 	mine._on_driven("player_2", GUEST_ID, _pose(8.0), now + 500)
-	if not RoverFuel.is_empty(state.rover_fuel_litres(GUEST_ID)) or state.rover_transforms[GUEST_ID].origin.x != 8.0:
+	if not RoverFuel.is_empty(state.rover_fuel_liters(GUEST_ID)) or state.rover_transforms[GUEST_ID].origin.x != 8.0:
 		return _end_with("The drive that drains the tank to 0 must be accepted")
 	# Coasting within EMPTY_COAST_M is accepted.
 	mine._on_driven("player_2", GUEST_ID, _pose(12.0), now + 1000)

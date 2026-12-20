@@ -307,7 +307,7 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	if not _in_bounds(rover_id, to.origin) or (rover_id == farm.TUNNEL_ROVER and not TunnelRock.holds_in(ZoneDepth.grid_for(farm.rover_depth, farm.world_seed, GameClock.get_day_index(), farm.rover_zone, farm.basalt_cleared), to.origin)):
 		_refuse(player_id, rover_id, "a rover out of bounds at %s" % [to.origin], now)
 		return
-	var was_empty: bool = farm.has_method("rover_fuel_litres") and RoverFuel.is_empty(farm.rover_fuel_litres(rover_id))
+	var was_empty: bool = farm.has_method("rover_fuel_liters") and RoverFuel.is_empty(farm.rover_fuel_liters(rover_id))
 	var flood_rescue: bool = false
 	if was_empty:
 		var run: float = Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length()
@@ -335,7 +335,7 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 		CoopSync.send_farm.call_deferred()
 	# A flood rescue is a shove to dry ground, not driving, so it wears nothing into Driving XP.
 	farm.add_rover_usage(Vector2(to.origin.x - from.origin.x, to.origin.z - from.origin.z).length(), player_id, rover_id, not flood_rescue)
-	if not was_empty and farm.has_method("rover_fuel_litres") and RoverFuel.is_empty(farm.rover_fuel_litres(rover_id)):
+	if not was_empty and farm.has_method("rover_fuel_liters") and RoverFuel.is_empty(farm.rover_fuel_liters(rover_id)):
 		_coast[rover_id] = EMPTY_COAST_M
 	farm.park_rover(rover_id, to)
 	_sample_biome(rover_id, to.origin, pose[4])

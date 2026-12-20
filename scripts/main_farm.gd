@@ -462,7 +462,7 @@ func _flat_text() -> String:
 		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
-	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_litres(rover_id)):
+	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
 		return ""
 	return RoverController.flat_line()
 
@@ -738,7 +738,7 @@ func _tunnel_open() -> bool:
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
-	var tank: Dictionary = GameState.fuel_gauge_target()
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
 	if tank.get("rover_id", "") != _dipped_rover:
 		_dipped_rover = ""
@@ -2713,7 +2713,7 @@ func _buy_can_from_phone() -> void:
 
 
 func _use_fuel_gauge(action: StringName) -> void:
-	var tank: Dictionary = GameState.fuel_gauge_target()
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
 		_hud.push_log("Stand on foot beside the rover.")
 		return

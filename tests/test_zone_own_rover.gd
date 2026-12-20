@@ -208,7 +208,7 @@ func test_lender_leaves_mid_trip_then_save_load_and_return() -> String:
 		problems.append("A save made mid-trip after the lender left must load: %s / %s" % [err_load, back.rover_lent_from])
 	if back._orphaned_rover != guest_rover:
 		problems.append("Loading that save must mark the departed lender's rover to drop.")
-	if back.rover_fuel_litres(back.TUNNEL_ROVER) != 3.5:
+	if back.rover_fuel_liters(back.TUNNEL_ROVER) != 3.5:
 		problems.append("The lent tank must survive a save after the lender leaves.")
 	back.bring_rover_home()
 	if back.rover_fuel.has(guest_rover):
@@ -244,7 +244,7 @@ func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
 	if gs._orphaned_rover != guest_rover:
 		problems.append("The forgotten lender's rover must be marked to drop.")
 	gs.drain_rover_fuel(gs.TUNNEL_ROVER, 100.0, GUEST)
-	var remaining: float = gs.rover_fuel_litres(gs.TUNNEL_ROVER)
+	var remaining: float = gs.rover_fuel_liters(gs.TUNNEL_ROVER)
 	# The same player id is known again before the trip ends.
 	gs.guest_ids["hashed_guest"] = GUEST
 	gs.ensure_player_rover(GUEST)
@@ -253,7 +253,7 @@ func test_owner_back_before_trip_ends_keeps_their_rover() -> String:
 	gs.bring_rover_home()
 	if not gs.rover_owners.has(guest_rover) or gs.rover_owners[guest_rover] != GUEST:
 		problems.append("The returning owner keeps their rover when the trip ends.")
-	if remaining >= RoverFuel.TANK_L or gs.rover_fuel_litres(guest_rover) != remaining:
+	if remaining >= RoverFuel.TANK_L or gs.rover_fuel_liters(guest_rover) != remaining:
 		problems.append("The returning owner must keep the fuel used during the loan deducted.")
 	gs.free()
 	return "; ".join(problems)

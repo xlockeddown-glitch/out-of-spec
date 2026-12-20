@@ -557,7 +557,7 @@ func _hub_verb(target: Dictionary) -> String:
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
-	var tank: Dictionary = GameState.fuel_gauge_target()
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
 	if tank.get("rover_id", "") != _dipped_rover:
 		_dipped_rover = ""
@@ -710,7 +710,7 @@ func _on_fuel_refused(reason: String) -> void:
 
 
 func _use_fuel_gauge(action: StringName) -> void:
-	var tank: Dictionary = GameState.fuel_gauge_target()
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
 	if tank.is_empty():
 		_hud.push_log("Stand on foot beside the rover.")
 		return

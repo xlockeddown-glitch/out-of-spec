@@ -684,13 +684,13 @@ var rover_routes: Dictionary = {}
 ## Rover id -> battery charge 0..1 (slice 219); a rover not in it is full. Host only
 ## changes it (drain_rover_battery), and the day rollover recharges it.
 var rover_battery: Dictionary = {}
-## Physical rover id -> litres. Only the host drains a tank. Missing means full.
+## Physical rover id -> liters. Only the host drains a tank. Missing means full.
 var rover_fuel: Dictionary = {}
 ## Clues already heard for this physical tank since the last pour, even across saves.
 const FUEL_COUGH: int = 1
 const FUEL_ZERO: int = 2
 var _fuel_clues: Dictionary = {}
-## Player -> litres in a can held in hand; rover -> litres on its rack.
+## Player -> liters in a can held in hand; rover -> liters on its rack.
 ## Presence with 0 means explicitly empty; absence means legacy/uninitialised.
 var fuel_in_hand: Dictionary = {}
 var rover_cans: Dictionary = {}
@@ -1441,10 +1441,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		if not cans is Dictionary or (cans as Dictionary).size() > MAX_KNOWN_GUESTS + 2:
 			return "'%s' is not a short list of cans." % field
 		for id: Variant in cans:
-			var litres: Variant = cans[id]
-			if not id is String or id == "" or (id as String).length() > CoopSession.MAX_TEXT or (field == "rover_cans" and id == TUNNEL_ROVER) or not (litres is float or litres is int) or not is_finite(float(litres)) or float(litres) < 0.0 or float(litres) > RoverFuel.CAN_L:
+			var liters: Variant = cans[id]
+			if not id is String or id == "" or (id as String).length() > CoopSession.MAX_TEXT or (field == "rover_cans" and id == TUNNEL_ROVER) or not (liters is float or liters is int) or not is_finite(float(liters)) or float(liters) < 0.0 or float(liters) > RoverFuel.CAN_L:
 				return "'%s' has a bad entry." % field
-			if field == "fuel_in_hand" and litres == 0.0:
+			if field == "fuel_in_hand" and liters == 0.0:
 				return "'fuel_in_hand' has an empty can entry."
 	if data.has("_fuel_kind_day"):
 		var kindness: Variant = data["_fuel_kind_day"]
@@ -2138,9 +2138,10 @@ func put_farm(data: Dictionary) -> void:
 	var today: int = GameClock.get_day_index()
 	if not data["sensors"].has(FUEL_GAUGE_ID):
 		var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
-		gauge.cal_due_day = today + gauge.cal_interval_days
-	if not data["sensors"].has(DIPSTICK_ID):
-		var dipstick: DriftingSensor = get_sensor(DIPSTICK_ID)
+		if gauge != null:  # A GameState outside the tree has no instruments yet.
+			gauge.cal_due_day = today + gauge.cal_interval_days
+	var dipstick: DriftingSensor = get_sensor(DIPSTICK_ID)
+	if dipstick != null and not data["sensors"].has(DIPSTICK_ID):
 		owned_standards[DIPSTICK_ID] = today
 		dipstick.last_cal_day = today
 		dipstick.cal_due_day = today + dipstick.cal_interval_days
@@ -8686,7 +8687,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		zone_heat_trip = false  # a new trip from the hub
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_epoch += 1
-	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_litres(TUNNEL_ROVER) < FIELD_RESERVE_L:
+	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_liters(TUNNEL_ROVER) < FIELD_RESERVE_L:
 		_fuel_dips.erase(TUNNEL_ROVER)
 		_fuel_clues.erase(TUNNEL_ROVER)
 		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
@@ -9207,7 +9208,7 @@ func rover_charge(rover_id: String) -> float:
 ## Fuel range factor for `rover_id` (slice 256), using the same pack-owner rule as
 ## RoverController.loadout_owner(): a guest's own farm rover uses its owner's Power Unit;
 ## otherwise `player_id` if given, else the active driver, else the host's own.
-## Swapping drivers can change range without changing the litres in the tank.
+## Swapping drivers can change range without changing the liters in the tank.
 func rover_capacity(rover_id: String, player_id: String = "") -> float:
 	var who: String = ""
 	if rover_id != TUNNEL_ROVER and rover_id != ROVER and rover_owners.has(rover_id):
@@ -9282,9 +9283,9 @@ func _tank_id(rover_id: String) -> String:
 	return lent_rover() if rover_id == TUNNEL_ROVER and rover_lent else rover_id
 
 
-func rover_fuel_litres(rover_id: String) -> float:
-	var litres: float = float(rover_fuel.get(_tank_id(rover_id), RoverFuel.TANK_L))
-	return clampf(litres, 0.0, RoverFuel.TANK_L) if is_finite(litres) else RoverFuel.TANK_L
+func rover_fuel_liters(rover_id: String) -> float:
+	var liters: float = float(rover_fuel.get(_tank_id(rover_id), RoverFuel.TANK_L))
+	return clampf(liters, 0.0, RoverFuel.TANK_L) if is_finite(liters) else RoverFuel.TANK_L
 
 
 func _can_rover_id(rover_id: String) -> String:
@@ -9292,16 +9293,16 @@ func _can_rover_id(rover_id: String) -> String:
 
 
 func fuel_can_in_hand(player_id: String = "") -> float:
-	var litres: float = float(fuel_in_hand.get(_player(player_id), 0.0))
-	return litres if RoverFuel.holding(litres) else 0.0
+	var liters: float = float(fuel_in_hand.get(_player(player_id), 0.0))
+	return liters if RoverFuel.holding(liters) else 0.0
 
 
 func fuel_can_on_rover(rover_id: String) -> float:
 	# The unlent field rover has no rack. A can cannot hide there.
 	if rover_id == TUNNEL_ROVER and not rover_lent:
 		return 0.0
-	var litres: float = float(rover_cans.get(_can_rover_id(rover_id), 0.0))
-	return litres if RoverFuel.holding(litres) else 0.0
+	var liters: float = float(rover_cans.get(_can_rover_id(rover_id), 0.0))
+	return liters if RoverFuel.holding(liters) else 0.0
 
 
 func _flat_near(from: Vector3, to: Vector3, reach: float) -> bool:
@@ -9395,7 +9396,7 @@ func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionar
 	if beside != "":
 		var there: Variant = _rover_pose_now(beside)
 		var at: Vector3 = there if there is Vector3 else Vector3.ZERO
-		var space: float = RoverFuel.TANK_L - rover_fuel_litres(beside)
+		var space: float = RoverFuel.TANK_L - rover_fuel_liters(beside)
 		var hand: bool = RoverFuel.holding(fuel_can_in_hand(who))
 		var rack: bool = RoverFuel.holding(fuel_can_on_rover(beside))
 		var rack_ok: bool = not (beside == TUNNEL_ROVER and not rover_lent)
@@ -9424,19 +9425,19 @@ func buy_fuel_can(player_id: String = "") -> String:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
-		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten litres, thirty credits. Pour it before you name the boulder."))
+		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
 		return ""
 	if int(_fuel_kind_day.get(who, -1)) == GameClock.get_day_index():
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
 		return "There is already a can on your rover. Pour that in. The free can is for when you have nothing."
 	# A needle near empty is as good as an empty tank to Bram.
-	if minf(rover_fuel_litres(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
+	if minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
-	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four litres, on the house. The tractor sounded worse than you."))
+	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
 	return ""
 
 
@@ -9451,7 +9452,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		return "Get out of the rover before you pour."
 	if not fuel_actor_near(who, rover_id):
 		return "Stand on foot beside the rover before pouring."
-	var tank: float = rover_fuel_litres(rover_id)
+	var tank: float = rover_fuel_liters(rover_id)
 	var hand: float = fuel_can_in_hand(who)
 	var rack: float = fuel_can_on_rover(rover_id)
 	var from_hand: bool = RoverFuel.holding(hand)
@@ -9542,11 +9543,11 @@ func take_fuel_can(rover_id: String, player_id: String = "") -> String:
 ## Gauge input for the phone, warnings and route planning: the true level plus
 ## the shared gauge's error, clamped to the tank and snapped to its resolution.
 func rover_fuel_reading(rover_id: String) -> float:
-	var litres: float = rover_fuel_litres(rover_id)
+	var liters: float = rover_fuel_liters(rover_id)
 	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
 	if gauge == null:
-		return litres
-	var shown: float = clampf(litres + gauge.error, 0.0, RoverFuel.TANK_L)
+		return liters
+	var shown: float = clampf(liters + gauge.error, 0.0, RoverFuel.TANK_L)
 	return snappedf(shown, gauge.resolution)
 
 
@@ -9577,7 +9578,7 @@ func _fuel_tank_problem(rover_id: String, who: String) -> String:
 
 
 ## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
-## Returns a refusal string or { litres, gauge, text, band }.
+## Returns a refusal string or { liters, gauge, text, band }.
 ## Counted in action_counts (FUEL_DIP_COUNT, no XP).
 func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var who: String = _player(player_id)
@@ -9591,9 +9592,9 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	if problem != "":
 		return problem
 	GameClock.advance(FUEL_DIP_MINUTES / 1440.0)
-	var litres: float = rover_fuel_litres(rover_id)
+	var liters: float = rover_fuel_liters(rover_id)
 	var dip: DriftingSensor = get_sensor(DIPSTICK_ID)
-	var dipped: float = snappedf(clampf(litres + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
+	var dipped: float = snappedf(clampf(liters + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
 	var gauge: float = rover_fuel_reading(rover_id)
 	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
 	var off: float = gauge - dipped
@@ -9605,7 +9606,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var band: int = get_sensor(FUEL_GAUGE_ID).get_observed_band()
 	_count_quest_action(who, FUEL_DIP_COUNT)
 	post_phone(line)
-	return { "litres": dipped, "gauge": gauge, "text": line, "band": band }
+	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
 
 
 ## Calibrates the shared fuel gauge against the dipstick beside `rover_id`, after
@@ -9642,7 +9643,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 		get_sensor(FUEL_GAUGE_ID).add_usage(gauge_metres)
 	if rover_id == "":
 		return
-	var before: float = rover_fuel_litres(rover_id)
+	var before: float = rover_fuel_liters(rover_id)
 	var after: float = RoverFuel.drained(before, metres, rover_capacity(rover_id, player_id))
 	if before == after:
 		return
@@ -9684,7 +9685,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 
 ## A dry field or lent rover can be towed home.
 func _zone_rover_empty() -> bool:
-	return rover_zone != "" and RoverFuel.is_empty(rover_fuel_litres(TUNNEL_ROVER))
+	return rover_zone != "" and RoverFuel.is_empty(rover_fuel_liters(TUNNEL_ROVER))
 
 
 ## True when solar-flare interference holds farm autopilot routes.
@@ -9703,7 +9704,7 @@ func autopilot_flare_reason() -> String:
 ## True if `rover_id` has an active route and is not away or held by a flare.
 func is_autopilot_moving(rover_id: String) -> bool:
 	return rover_routes.has(rover_id) and not rover_is_away(rover_id) and not autopilot_holding() and CoopRovers.driver(rover_id) == "" \
-			and not RoverFuel.is_empty(rover_fuel_litres(rover_id))
+			and not RoverFuel.is_empty(rover_fuel_liters(rover_id))
 
 
 ## Host command: sets or clears an autopilot loop route for `rover_id`.
@@ -9739,7 +9740,7 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		target.y = here.y
 		metres += here.distance_to(target)
 		here = target
-	var needed: float = RoverFuel.litres_for(metres, rover_capacity(rover_id))
+	var needed: float = RoverFuel.liters_for(metres, rover_capacity(rover_id))
 	var reading: float = rover_fuel_reading(rover_id)
 	if reading < needed:
 		var cost: String = RoverFuel.text(needed)
@@ -9774,7 +9775,7 @@ func step_autopilot(delta_s: float) -> void:
 			clear_rover_route(rover_id)
 			continue
 		# An empty rover waits where it is and keeps its route.
-		if holding or RoverFuel.is_empty(rover_fuel_litres(rover_id)):
+		if holding or RoverFuel.is_empty(rover_fuel_liters(rover_id)):
 			continue
 		var route: Dictionary = rover_routes[rover_id]
 		var stops: Array = route["stops"]
@@ -9786,7 +9787,7 @@ func step_autopilot(delta_s: float) -> void:
 		var metres: float = current.origin.distance_to((step_result["transform"] as Transform3D).origin)
 		drain_rover_battery(rover_id, metres)
 		drain_rover_fuel(rover_id, metres)
-		if RoverFuel.is_empty(rover_fuel_litres(rover_id)):
+		if RoverFuel.is_empty(rover_fuel_liters(rover_id)):
 			post_phone("AUTOPILOT: Out of fuel. Waiting to resume the route.")
 		if step_result["arrived"]:
 			route["index"] = (idx + 1) % stops.size()
