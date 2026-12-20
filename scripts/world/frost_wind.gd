@@ -4,6 +4,8 @@ extends Node3D
 
 # [PLACEHOLDER] Drift budget and wind tuning.
 const DRIFT_COUNT: int = 24
+## Most particles fit_wind may use, as a multiple of the base count.
+const MAX_FIT_GAIN: int = 4
 const CHECK_INTERVAL_S: float = 0.25
 const WIND_DIRECTION := Vector3(0.707107, 0.0, 0.707107)
 const DRIFT_HEIGHT_M: float = 1.25
@@ -48,8 +50,9 @@ static func fit_wind(camera: Camera3D, particles: CPUParticles3D, wind: Vector3,
 	particles.global_position += camera.global_basis.x * camera.h_offset
 	particles.direction = particles.global_basis.inverse() * wind
 	particles.emission_box_extents = Vector3(half_width, particles.emission_box_extents.y, half_depth)
-	var amount: int = roundi(count * half_width * half_depth / (half_m * half_m))
-	if particles.amount != amount:
+	var amount: int = mini(roundi(count * half_width * half_depth / (half_m * half_m)), count * MAX_FIT_GAIN)
+	# Changing the amount restarts the emitter, so small view changes keep the old one.
+	if absf(particles.amount - amount) > amount * 0.15:
 		particles.amount = amount
 
 
