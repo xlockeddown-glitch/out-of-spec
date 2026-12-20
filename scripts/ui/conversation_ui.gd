@@ -1,0 +1,277 @@
+class_name ConversationUI
+extends CanvasLayer
+## Slice 372 calls ConversationUI.open_for(from: Node, npc_id: String) -> bool
+## and GameState.npc_mood(npc_id: String) -> Dictionary from its walking figures.
+
+const GROUP: StringName = &"conversation_screen"
+var npc_id: String
+var _character: Dictionary
+var _blocked_before: bool
+var _focus_before: Control
+var _panel: PanelContainer
+var _rows: VBoxContainer
+var _close_button: Button
+var _choices: Array[Button] = []
+var _stops: Array[Button] = []
+var _reply: String = ""
+var _busy: bool = false
+var _seen_offer: String = ""
+var _seen_day: int = -1
+var _drawn_day: int = -1
+var _closing: bool = false
+
+
+## Opens one screen in the current scene. Local refusals are reported on the phone.
+static func open_for(from: Node, npc_id: String) -> bool:
+	if not is_instance_valid(from) or not from.is_inside_tree():
+		return false
+	var problem: String = GameState.npc_reach_problem(npc_id, GameState.local_player_id)
+	if problem != "":
+		GameState.phone_message.emit(problem)
+		return false
+	var tree: SceneTree = from.get_tree()
+	if tree.get_first_node_in_group(GROUP) != null:
+		return true
+	var screen := ConversationUI.new()
+	screen.npc_id = npc_id
+	screen._character = NpcMoods.definition(npc_id)
+	var scene: Node = tree.current_scene if tree.current_scene != null else from
+	scene.add_child(screen)
+	return not screen._closing
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	layer = 90
+	_blocked_before = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_focus_before = get_viewport().gui_get_focus_owner()
+	var shade := ColorRect.new()
+	shade.color = Color(0.015, 0.025, 0.03, 0.76)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.add_to_group(QuestsUI.MODAL_GROUP)
+	shade.theme = ScopeTheme.theme()
+	add_child(shade)
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	shade.add_child(_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 10)
+	_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override(&"separation", 8)
+	scroll.add_child(_rows)
+	_close_button = _button("Close", close)
+	column.add_child(_close_button)
+	get_viewport().size_changed.connect(_fit)
+	GameState.npc_moods_changed.connect(_changed)
+	GameState.quests_changed.connect(_changed)
+	GameState.crops_changed.connect(_changed)
+	_fit()
+	_begin_talk()
+
+
+func _fit() -> void:
+	var extent: Vector2 = get_viewport().get_visible_rect().size
+	var panel_size := Vector2(minf(760.0, extent.x - 24.0), minf(690.0, extent.y - 24.0))
+	_panel.size = panel_size
+	_panel.position = (extent - panel_size) * 0.5
+
+
+func _exit_tree() -> void:
+	RoverController.input_blocked = _blocked_before
+	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
+
+
+func close() -> void:
+	if _closing:
+		return
+	_closing = true
+	queue_free()
+
+
+func _process(_delta: float) -> void:
+	if npc_id == "kestrel" and not GameState.kestrel_present():
+		close()
+	elif GameClock.get_day_index() != _drawn_day:
+		_refresh()
+
+
+func _begin_talk() -> void:
+	if not GameState.talked_today(npc_id, GameState.local_player_id):
+		_busy = true
+		_refresh()
+		# The bay or shop may already be recording its daily greeting.
+		while FarmCommands.guest and FarmCommands._waiting_side.has(&"talk_to_npc"):
+			await get_tree().process_frame
+			if _closing or not is_inside_tree():
+				return
+		var problem: String = ""
+		if not GameState.talked_today(npc_id, GameState.local_player_id):
+			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
+		if _closing or not is_inside_tree():
+			return
+		_busy = false
+		if problem != "":
+			GameState.phone_message.emit(problem)
+			close()
+			return
+	_refresh()
+
+
+func _changed() -> void:
+	_refresh.call_deferred()
+
+
+func _label(line: String, color: Color, font_size: int) -> void:
+	if line != "":
+		_rows.add_child(PlanBoardUI._label(PlayerText.glue(line), color, font_size))
+
+
+func _button(line: String, action: Callable) -> Button:
+	var button := PlanBoardUI._button(line)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size.y = 42
+	button.pressed.connect(action)
+	return button
+
+
+func _gift_crop() -> String:
+	if NpcMoods.gifted_today(GameState, npc_id, GameState.local_player_id):
+		return ""
+	for entry: Dictionary in GameState.harvest_bin:
+		var crop_id: String = entry.get("crop_id", "")
+		if not entry.has("gift_id") and int(entry.get("advance", 0)) <= 0 and not GameState.crop(crop_id).is_empty():
+			return crop_id
+	return ""
+
+
+func _refresh() -> void:
+	if _closing or not is_inside_tree():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var focus_index: int = _stops.find(focused)
+	for child: Node in _rows.get_children():
+		_rows.remove_child(child)
+		child.queue_free()
+	_choices.clear()
+	_stops.clear()
+	var who: String = GameState.local_player_id
+	var day: int = GameClock.get_day_index()
+	_drawn_day = day
+	var mood: Dictionary = GameState.npc_mood(npc_id)
+	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
+	var friendship: int = int(bond["friendship"])
+	var definition: Dictionary = _character["moods"][mood["mood"]]
+	_label(_character["name"], SkillsUI.TEAL, 32)
+	_label(_character["role"], SkillsUI.DIM, 18)
+	_label("%s  %s    |    Friendship %s / 100" % [mood["icon"], mood["label"], SP811.integer(friendship)], SkillsUI.TEAL, 22)
+	_label(mood["reason"], SkillsUI.DIM, 18)
+	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
+	if not lines.is_empty():
+		_label(lines[posmod(hash([GameState.world_seed, day, npc_id, mood["mood"]]), lines.size())], SkillsUI.TEXT, 24)
+	var memory: Array = bond["memory"]
+	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
+		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
+	_label(_reply, SkillsUI.TEXT, 22)
+	var offer: Dictionary = GameState.npc_mood_quest(npc_id, GameState.local_player_id)
+	if not offer.is_empty():
+		_label(str(offer["title"]), SkillsUI.TEAL, 22)
+		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
+		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
+		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
+		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
+	var crop_id: String = _gift_crop()
+	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
+		if _choices.size() >= (3 if crop_id == "" else 2):
+			break
+		var replies: Dictionary = choice["replies"]
+		_add_choice(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
+	if crop_id != "":
+		var gifts: Dictionary = _character["gifts"]
+		var kind: String = "liked" if crop_id in gifts["liked"] else "disliked" if crop_id in gifts["disliked"] else "neutral"
+		_add_choice("Give a %s" % GameState.crop_name(crop_id), FarmCommands.request.bind(&"npc_gift", [npc_id, crop_id]), gifts["replies"][kind])
+	_stops.append(_close_button)
+	for button: Button in _stops:
+		button.disabled = _busy and button != _close_button
+	var target: Button = _close_button if focused == _close_button or _busy else _stops[clampi(focus_index, 0, _stops.size() - 1)]
+	target.grab_focus()
+	var offer_id: String = offer.get("id", "")
+	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
+		_seen_offer = offer_id
+		_seen_day = day
+		_record_offer()
+	else:
+		_seen_day = day
+
+
+func _record_offer() -> void:
+	var problem: String = await FarmCommands.request(&"npc_offer_seen", [npc_id])
+	if not _closing and is_inside_tree() and problem != "":
+		_reply = problem
+		_refresh()
+
+
+func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
+	var button: Button = _button(line, _act.bind(ask, reply))
+	_rows.add_child(button)
+	_stops.append(button)
+	return button
+
+
+func _add_choice(line: String, ask: Callable, reply: String) -> void:
+	_choices.append(_add_action("%d. %s" % [_choices.size() + 1, line], ask, reply))
+
+
+func _act(ask: Callable, reply: String) -> void:
+	if _busy or _closing:
+		return
+	_busy = true
+	var problem: String = await ask.call()
+	if _closing or not is_inside_tree():
+		return
+	_busy = false
+	_reply = problem if problem != "" else reply
+	_refresh()
+
+
+## Consume keyboard and pad events before the phone, pause menu or world see them.
+## Mouse events use the full-screen GUI shade and normal button signals.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+		return
+	get_viewport().set_input_as_handled()
+	if _closing:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+		return
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo:
+		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
+		var index: int = code - KEY_1
+		if index >= 0 and index < _choices.size() and not _busy:
+			_choices[index].pressed.emit()
+			return
+	var direction: int = 0
+	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
+		direction = -1
+	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+		direction = 1
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if direction != 0 and not _busy:
+		_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
+	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not (focused as Button).disabled:
+		(focused as Button).pressed.emit()
+
+
+func _unhandled_input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()

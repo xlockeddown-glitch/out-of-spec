@@ -14,6 +14,7 @@ const SENDER: String = "The host's farm"
 
 ## Each signal is emitted when one of these variables changed.
 const SHOWN_BY: Dictionary = {
+	&"npc_moods_changed": ["npc_moods", "npc_bonds"],
 	&"workshop_changed": ["parts", "tools", "gear_condition", "upgrades_done"],
 	&"lab_xp_changed": ["lab_xp"],
 	&"quests_changed": ["quest_state", "quest_points", "player_quest_state"],
@@ -85,7 +86,7 @@ const SHOWN_BY: Dictionary = {
 	&"tractor_job_changed": ["tractor_job"],
 }
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
