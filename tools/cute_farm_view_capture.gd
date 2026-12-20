@@ -10,6 +10,7 @@ const VIEWS: Array = [
 	["mine_east", Vector2(32, 4), 24.0],
 	["west", Vector2(-22, 6), 24.0],
 	["lab", Vector2(-4, -74), 40.0],
+	["hab", Vector2(91, 10), 18.0],
 ]
 const SETTLE_FRAMES: int = 60
 
