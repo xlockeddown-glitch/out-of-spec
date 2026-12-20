@@ -19,7 +19,7 @@ STONES = {
     "zone_phobos_grooved_rock": (8,5,6,"#AE7974",-.22,.84),
 }
 CROPS = ("crop_stage_wilted", "tuber_stage_wilted")
-PROPS = (*STONES, *CROPS, *LANDFORMS, *(f"boulder_{i}_{s}" for i in "abcd"
+PROPS = ("mesa_scrub_bush", *STONES, *CROPS, *LANDFORMS, *(f"boulder_{i}_{s}" for i in "abcd"
                             for s in ("mossy","rain","snow","overrun")))
 
 
@@ -253,7 +253,26 @@ def wilt(m):
     return m.fit((12,5 if tuber else 10,12))
 
 
+def scrub_bush():
+    # The original nine-voxel depth runs from -4 to +5.
+    m = Prop("mesa_scrub_bush")
+    m.oval("#765249", (0, .17, 0), (.23, .2, .21), .7)
+    m.oval("#618459", (0, .33, 0), (.44, .27, .41))
+    for i in range(5):
+        x, z = cos(i*2*pi/5), sin(i*2*pi/5)
+        m.oval("#94B566" if i%2 else "#799E5C", (.28*x, .49, .28*z),
+               (.24, .27+.045*cos(3*i), .24), .88, (.44*x, 1, .44*z))
+    m.oval("#A6C574", (-.04, .68, 0), (.32, .3, .32), .89)
+    for s in (-1, 1):
+        m.oval("#D3DF86", (.1*s, .96, .035*s), (.082, .16, .077), .95, (s, .8, .35*s))
+    m.fit((10, 8, 9))
+    m.offset = (0, 0, .5)
+    return m
+
+
 def build(name):
+    if name == "mesa_scrub_bush":
+        return scrub_bush()
     if name in LANDFORMS:
         return landform(Prop(name))
     return (wilt if name in CROPS else stone)(Prop(name))

@@ -1,4 +1,4 @@
-"""Farm entrance in metres and Lab Quarter models in their original voxel units."""
+"""Farm entrances in metres and Lab Quarter models in their original voxel units."""
 from math import cos, pi, sin
 from pathlib import Path
 
@@ -64,6 +64,112 @@ def tunnel():
     for i in (-1, 0, 1):
         m.shell(JADE if i else "#99C96C", (-.89 + i*.17, 3.82, .15),
                 (.11, .35, .15), .88, axis=(i*.94, 1, .32))
+    return m
+
+
+def colony_hab():
+    """Metres relative to ColonyRuin.ENTRANCE_AT. The long axis runs north-south."""
+    m = FarmModel("colony_hab")
+    rust, clay, sand = "#AA5954", "#D88564", "#E89B6C"
+    axis = (0, 0, 1)
+
+    # Buried pressure vessel with rolled end caps and faded hoop bands.
+    def barrel(color, z, radius, depth):
+        m.add("prop", color, superquadric((1.5, .25, z), (radius, depth, radius),
+                                         .32, 1, rotation_to(axis), 12, 40))
+
+    barrel("#F1D197", 0, 2.36, 3.22)
+    for z in (-2.32, 2.32):
+        barrel(rust, z, 2.38, .23)
+        barrel(CORAL, z, 2.43, .15)
+    barrel(INK, -.86, 2.39, .10)
+    barrel(JADE, -.86, 2.44, .066)
+
+    # Sunken airlock on the west face, opening onto the existing rover pad.
+    for x, radius, depth, color in [(-.86, 1.31, .42, INK), (-1.1, 1.23, .24, CORAL),
+                                    (-1.2, 1.02, .18, INK), (-1.38, .74, .06, "#704655")]:
+        m.shell(color, (x, .3, 0), (radius, depth, radius), axis=(-1, 0, 0))
+    m.shell("#FB9547", (-1.34, .3, 0), (.86, .07, .86), axis=(-1, 0, 0), lit=True)
+    m.shell(GOLD, (-1.43, .68, 0), (.09, .06, .35), axis=(-1, 0, 0), lit=True)
+
+    # Remains of the approach, sunk almost flush with the sand.
+    for x, z, tilt in [(-1.79, 0, .07), (-2.32, -.11, -.07), (-2.86, .18, .045)]:
+        m.shell("#B87B60", (x, 0, z), (.22, .11, .83), .33, .27, (0, 1, tilt))
+        m.shell(GOLD, (x, .107, z), (.056, .019, .51), .35, .35, (0, 1, tilt))
+
+    # The camera sees the opposite side. Give the south end a deep brass-rimmed light.
+    for z, r, depth, color in [(3.12, 1.09, .16, rust), (3.23, 1., .11, GOLD),
+                               (3.34, .82, .07, INK)]:
+        m.shell(color, (1.65, 1.04, z), (r, depth, r), axis=axis)
+    m.shell("#FA9144", (1.65, 1.04, 3.39), (.64, .085, .64), axis=axis, lit=True)
+    for a in np.arange(8)*pi/4:
+        m.shell(rust, (1.65+.91*sin(a), 1.04+.91*cos(a), 3.33), (.065,)*3, 1)
+    m.rod(INK, (1.65, .4, 3.47), (1.65, 1.68, 3.47), .055)
+    m.rod(INK, (1.02, 1.04, 3.47), (2.28, 1.04, 3.47), .055)
+
+    # Roof details follow the curve of the hull. Jagged split under a riveted repair.
+    def hull(a, z, r=2.36):
+        return (1.5+r*sin(a), .25+r*cos(a), z)
+
+    for path in [[(-.32, 1.35), (.04, 1.12), (.09, 1.32), (.36, .88), (.39, 1.1),
+                  (.58, .74), (.81, .9), (.84, .66), (1.18, .93)],
+                 [(.09, 1.32), (.16, 1.69), (.32, 1.9)]]:
+        m.add("prop", INK, tube([hull(a, z) for a, z in path], .049, 8))
+    normal = (sin(.56), cos(.56), 0)
+    m.shell(rust, hull(.56, .82), (.55, .105, .68), .21, .23, normal)
+    m.shell(CORAL, hull(.56, .82, 2.44), (.49, .064, .62), .23, .25, normal)
+    for s in (-1, 1):
+        for t in (-1, 1):
+            m.shell(GOLD, hull(.56+s*.14, .82+t*.46, 2.53), (.08,)*3, 1)
+    for z in (.62, .82, 1.02):
+        m.rod(rust, hull(.46, z, 2.51), hull(.66, z, 2.51), .036)
+
+    # Clouded side glass, a glint and a dusty sill.
+    normal = (sin(1.03), cos(1.03), 0)
+    for r, width, color in [(2.31, .70, INK), (2.4, .61, JADE), (2.48, .47, "#37546B")]:
+        m.shell(color, hull(1.03, -1.59, r), (width, .105, width), .55, axis=normal)
+    glint = [hull(.92, -1.61, 2.575), hull(.93, -1.45, 2.575), hull(.98, -1.34, 2.575)]
+    m.add("prop", "#95D9CC", tube(glint, .052, 8))
+    m.shell(clay, hull(1.2, -1.59, 2.52), (.088, .05, .32), .85, axis=normal)
+
+    # Paint chips and run-off under the seals.
+    for a, z, length, width in [(.71, 2.05, .23, .085), (.82, 1.89, .09, .05),
+                                 (.93, 2.0, .17, .065), (.13, -.61, .18, .08),
+                                 (.04, -.46, .07, .04), (1.15, -.64, .24, .09),
+                                 (1.23, -.43, .11, .06), (.48, -1.71, .12, .065)]:
+        m.shell(clay, hull(a, z, 2.345), (length, .036, width), .84, axis=(sin(a), cos(a), 0))
+
+    # The mast buckled at the joint. Its unlit marker hangs over the far shoulder.
+    m.shell(INK, (2.42, 2.41, -2.35), (.46, .35, .46))
+    m.shell(GOLD, (2.42, 2.73, -2.35), (.36, .12, .36))
+    elbow, tip = (2.29, 3.65, -2.32), (3.5, 3.24, -2.97)
+    m.rod(INK, (2.42, 2.8, -2.35), elbow, .095)
+    m.rod(INK, elbow, tip, .074)
+    m.rod(GOLD, (3.11, 3.37, -2.76), (3.22, 3.34, -2.82), .097)
+    m.shell(rust, elbow, (.15,)*3, 1)
+    m.shell(CORAL, tip, (.24,)*3, 1)
+
+    # Wind-packed sand. Steepen the crest against the wall and flatten the toes
+    # where the banks meet the ground. Transform normals by the inverse slope.
+    def drift(color, x, z, width, height, length):
+        p, n, faces = superquadric((0, 0, 0), (width, 1, length), lat=14, lon=20)
+        n[:, 1] /= height * (.1 + 2.7*p[:, 1]**2)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        p[:, 1] = height * (.1*p[:, 1] + .9*p[:, 1]**3)
+        m.add("prop", color, (p + (x, -.14, z), n, faces))
+
+    drift(sand, .48, 3.04, 1.35, 1.58, 1.48)
+    drift(sand, 1.16, 3.35, 1.6, .63, 1.04)
+    drift(clay, 2.81, 2.5, 1.55, .91, 1.24)
+    drift(sand, 3.27, 1.86, 1.14, 1.49, 2.33)
+    drift(sand, 3.54, .71, .83, .64, 2.17)
+    drift(sand, 3.31, -2.6, 1.04, 1.19, 1.54)
+    drift(clay, -1.26, -3.24, 1.13, 1.08, 1.19)
+    drift(sand, -.61, -2.31, 1.47, .89, 1.71)
+    drift(sand, -.47, 1.98, 1.37, .85, 1.56)
+    for x, z, r in [(.1, 4.16, .19), (-.27, 4.01, .12), (2.4, 3.49, .21),
+                    (2.71, 3.42, .14), (4.1, -.6, .23), (4.12, -1.05, .14)]:
+        m.shell(clay, (x, .05, z), (r, r*.78, r*.9), .68, .76)
     return m
 
 
@@ -152,6 +258,7 @@ def tower(kind, height, accent):
 if __name__ == "__main__":
     entrance = tunnel()
     entrance.write_glb(OUT / "tunnel_mouth.glb")
+    colony_hab().write_glb(OUT / "colony_hab.glb")
     deck = pad()
     deck.write_glb(OUT / "lab_quarter_pad.glb")
     for name, height, led in [("antenna", 36, "#38E1C6"), ("radar", 19, "#F5A623"),

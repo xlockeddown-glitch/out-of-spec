@@ -218,3 +218,33 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 	GameSettings.path = previous
 	GameSettings.reset()
 	return problem
+
+
+func test_colony_entrance() -> String:
+	var previous := GameSettings.path
+	GameSettings.path = "user://test_cute_hab.cfg"
+	GameSettings.set_cute_look(false)
+	var plain := ColonyRuin.build_entrance()
+	GameSettings.set_cute_look(true)
+	var cute := ColonyRuin.build_entrance()
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = previous
+	GameSettings.reset()
+	var problem := ""
+	if plain.has_node("ColonyHab") or not cute.has_node("ColonyHab"):
+		problem = "Colony habitat did not follow the cute switch"
+	elif _hab_layout(plain) != _hab_layout(cute):
+		problem = "Cute habitat changed collision or label"
+	plain.free()
+	cute.free()
+	return problem
+
+
+func _hab_layout(entrance: Node3D) -> Array:
+	var body := entrance.get_node("OutcropBody") as StaticBody3D
+	var layout := [entrance.transform, body.transform, body.collision_layer, body.collision_mask]
+	for shape: CollisionShape3D in entrance.find_children("*", "CollisionShape3D", true, false):
+		layout.append([shape.get_parent() == body, shape.transform, (shape.shape as BoxShape3D).size, shape.disabled])
+	for label: Label3D in entrance.find_children("*", "Label3D", true, false):
+		layout.append([label.text, label.transform, label.modulate])
+	return layout
