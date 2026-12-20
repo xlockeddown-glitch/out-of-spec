@@ -83,6 +83,8 @@ var _near_vent: String = ""
 ## The "[E] verb" label over what the interact key would use.
 var _verb_prompt: VerbPrompt
 var _fuel_prompt: VerbPrompt
+var _dip_prompt: VerbPrompt
+var _calibrate_prompt: VerbPrompt
 var _walkers: TunnelWalkers
 var _was_on_foot: bool = false
 ## The day this player got out.
@@ -182,6 +184,12 @@ func _ready() -> void:
 	_fuel_prompt = VerbPrompt.new()
 	_fuel_prompt.name = "FuelVerbPrompt"
 	_hud.get_parent().add_child(_fuel_prompt)
+	_dip_prompt = VerbPrompt.new()
+	_calibrate_prompt = VerbPrompt.new()
+	for prompt: VerbPrompt in [_dip_prompt, _calibrate_prompt]:
+		prompt.floor_px = _fuel_prompt.floor_px
+		prompt.label_camera = _world_camera
+		_hud.get_parent().add_child(prompt)
 	# After every _process (the zone scenes each run their own), so the prompt reads this frame's target.
 	RenderingServer.frame_pre_draw.connect(_update_verb_prompt)
 	RenderingServer.frame_pre_draw.connect(_update_phone_speed)
@@ -449,6 +457,8 @@ func _menu_actions() -> Array[StringName]:
 		actions.append(&"get_out_in")
 		actions.append(&"fuel_can")
 		actions.append(&"fuel_can_rack")
+		actions.append(&"dip_fuel_tank")
+		actions.append(&"calibrate_fuel_gauge")
 	return actions
 
 
@@ -475,8 +485,6 @@ func _job_index(event: InputEvent) -> int:
 func verb_target() -> Dictionary:
 	if SceneSwitcher.is_busy():
 		return {}
-	if CoopWalkers.on_foot() and not event_fuel_target().is_empty():
-		return event_fuel_target()
 	var at: Vector3 = _rover.global_position if _rover.is_inside_tree() else _rover.position
 	if _on_foot():
 		return { "at": at, "verb": "Get in rover", "action": &"get_out_in" } if _walkers.rover_in_reach() else {}
@@ -543,10 +551,13 @@ func _hub_verb(target: Dictionary) -> String:
 	return ""
 
 
-## Puts E's verb and the fuel-can verb up together. Neither replaces the other.
+## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
+	var tank: Dictionary = GameState.fuel_gauge_target()
+	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
+	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(tank, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
@@ -569,6 +580,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"get_out_in") and (_on_foot() or not shared_pad_press):
 		get_viewport().set_input_as_handled()
 		_get_out_or_in()
+		return
+	if event.is_action_pressed(&"dip_fuel_tank"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"dip_fuel_tank")
+		return
+	if event.is_action_pressed(&"calibrate_fuel_gauge"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"calibrate_fuel_gauge")
 		return
 	if event.is_action_pressed(&"fuel_can"):
 		get_viewport().set_input_as_handled()
@@ -683,6 +702,20 @@ func _get_out_or_in() -> void:
 
 func _on_fuel_refused(reason: String) -> void:
 	_hud.push_log(reason + " Press %s to call tow." % Controls.prompt(&"interact"))
+
+
+func _use_fuel_gauge(action: StringName) -> void:
+	var tank: Dictionary = GameState.fuel_gauge_target()
+	if tank.is_empty():
+		_hud.push_log("Stand on foot beside the rover.")
+		return
+	var answer: Variant
+	if action == &"dip_fuel_tank":
+		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+	else:
+		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+	if answer is String and answer != "" and is_inside_tree():
+		_hud.push_log(answer)
 
 
 func _use_fuel_can(rack_only: bool = false) -> void:

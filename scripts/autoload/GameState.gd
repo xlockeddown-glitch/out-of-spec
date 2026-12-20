@@ -684,6 +684,10 @@ var rover_routes: Dictionary = {}
 var rover_battery: Dictionary = {}
 ## Physical rover id -> litres. Only the host drains a tank. Missing means full.
 var rover_fuel: Dictionary = {}
+## Clues already heard for this physical tank since the last pour, even across saves.
+const FUEL_COUGH: int = 1
+const FUEL_ZERO: int = 2
+var _fuel_clues: Dictionary = {}
 ## Player -> litres in a can held in hand; rover -> litres on its rack.
 ## Presence with 0 means explicitly empty; absence means legacy/uninitialised.
 var fuel_in_hand: Dictionary = {}
@@ -1261,7 +1265,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1424,6 +1428,12 @@ func farm_dict_problem(data: Dictionary) -> String:
 			var level: Variant = levels[rid]
 			if not rid is String or rid == "" or (rid as String).length() > CoopSession.MAX_TEXT or not (level is float or level is int) or not is_finite(float(level)):
 				return "'%s' has a bad entry." % field
+	var clues: Variant = data.get("_fuel_clues", {})
+	if not clues is Dictionary:
+		return "'_fuel_clues' is not a list of tanks."
+	for rid: Variant in clues:
+		if not data.get("rover_fuel", {}).has(rid) or not clues[rid] is int or int(clues[rid]) < 1 or int(clues[rid]) > (FUEL_COUGH | FUEL_ZERO):
+			return "'_fuel_clues' has a bad entry."
 	for field: String in ["fuel_in_hand", "rover_cans"]:
 		var cans: Variant = data.get(field, {})
 		if not cans is Dictionary or (cans as Dictionary).size() > MAX_KNOWN_GUESTS + 2:
@@ -3662,6 +3672,7 @@ func _drop_farm_rover(rid: String) -> void:
 	if rover_battery.erase(rid):
 		battery_changed.emit()
 	_fuel_dips.erase(rid)
+	_fuel_clues.erase(rid)
 	var fuel_moved: bool = rover_fuel.erase(rid)
 	if rover_cans.erase(rid):
 		fuel_moved = true
@@ -8561,6 +8572,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		rover_epoch += 1
 	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_litres(TUNNEL_ROVER) < FIELD_RESERVE_L:
 		_fuel_dips.erase(TUNNEL_ROVER)
+		_fuel_clues.erase(TUNNEL_ROVER)
 		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
 		fuel_changed.emit()
 	_in_transit.erase(player_id)
@@ -9249,6 +9261,15 @@ func _fuel_beside(player_id: String) -> String:
 	return best
 
 
+## Both tank keys target the nearest rover, including a teammate's. The host
+## checks the stop, dip and standard again when the command arrives.
+func fuel_gauge_target(player_id: String = "") -> Dictionary:
+	var beside: String = _fuel_beside(_player(player_id))
+	if beside == "":
+		return {}
+	return {"at": _rover_pose_now(beside), "rover_id": beside}
+
+
 ## What the fuel-can key will do, or {}. The verb is the action.
 ## rack_only (the menu's TAKE OR STOW row) never pours or buys.
 func fuel_can_plan(player_id: String = "", rack_only: bool = false) -> Dictionary:
@@ -9293,7 +9314,7 @@ func buy_fuel_can(player_id: String = "") -> String:
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
 		return "There is already a can on your rover. Pour that in. The free can is for when you have nothing."
 	if rover_fuel_litres(rid) >= RoverFuel.KIND_BELOW_L:
-		return "The free can is for a tractor under 1 L. Yours has %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_litres(rid))
+		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
@@ -9323,8 +9344,11 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 			return "The tank is full."
 		return "No can in your hands or on this rover."
 	var left: float = float(split["can"])
-	_fuel_dips.erase(_tank_id(rover_id))
-	rover_fuel[_tank_id(rover_id)] = float(split["tank"])
+	var before: float = rover_fuel_reading(rover_id)
+	var tank_id: String = _tank_id(rover_id)
+	_fuel_dips.erase(tank_id)
+	_fuel_clues.erase(tank_id)
+	rover_fuel[tank_id] = float(split["tank"])
 	if from_hand:
 		if RoverFuel.holding(left):
 			fuel_in_hand[who] = left
@@ -9334,7 +9358,17 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		# 0 stays on the key so a used starter can does not come back.
 		rover_cans[target] = left if RoverFuel.holding(left) else 0.0
 	fuel_changed.emit()
-	post_phone("FUEL: %s poured into the tractor." % RoverFuel.text(float(split["tank"]) - tank))
+	var poured: float = can - left
+	post_phone("FUEL: %s poured into the tractor." % RoverFuel.text(poured))
+	# A constant offset can be invisible mid-tank. Compare both the needle's
+	# travel and the room it promised with what actually left the can.
+	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
+	if gauge != null and gauge.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
+		var rise: float = rover_fuel_reading(rover_id) - before
+		var room: float = RoverFuel.TANK_L - before
+		var expected: float = room if split["tank"] == RoverFuel.TANK_L else minf(can, room)
+		if absf(rise - poured) > gauge.resolution * 0.5 or absf(expected - poured) > gauge.resolution * 0.5:
+			post_phone("TRACTOR: The can and the gauge disagree. Ask the dipstick for a second opinion.")
 	return ""
 
 
@@ -9473,6 +9507,10 @@ func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 		return str(record.get("reason", "The fuel gauge could not be calibrated."))
 	_fuel_dips.erase(_tank_id(rover_id))
 	fuel_changed.emit()
+	if record["traceable"]:
+		post_phone("TRACTOR: Fuel gauge calibrated against the dipstick. Next due day %d." % record["due_day"])
+	else:
+		post_phone("TRACTOR: Fuel gauge adjusted. Not traceable (%s)." % record["standard_problem"])
 	return ""
 
 
@@ -9497,6 +9535,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 		for rid: String in rover_fuel.keys():
 			if rid != TUNNEL_ROVER and rid != ROVER and rid != lent_rover() and not rid in known:
 				rover_fuel.erase(rid)
+				_fuel_clues.erase(rid)
 		if rover_fuel.size() >= MAX_KNOWN_GUESTS + 2:
 			return
 	_fuel_dips.erase(tank)
@@ -9509,6 +9548,18 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
 		elif band == RoverFuel.FAIL:
 			post_phone("TRACTOR: Fuel critical. Less than a tenth of a tank left.")
+	if after > 0.0 and (after <= RoverFuel.COUGH_L or RoverFuel.is_empty(reading)):
+		var heard: int = _fuel_clues.get(tank, 0)
+		if after <= RoverFuel.COUGH_L and not (heard & FUEL_COUGH):
+			heard |= FUEL_COUGH
+			_fuel_clues[tank] = heard
+			if reading > RoverFuel.COUGH_L:
+				post_phone("TRACTOR: The engine coughed. The gauge says %s. One of them is wrong." % RoverFuel.text(reading))
+			else:
+				post_phone("TRACTOR: The engine coughed. Time to find a can.")
+		if RoverFuel.is_empty(reading) and not (heard & FUEL_ZERO):
+			_fuel_clues[tank] = heard | FUEL_ZERO
+			post_phone("TRACTOR: The gauge says empty. The engine has declined to comment.")
 	if previous != reading or RoverFuel.is_empty(after):
 		fuel_changed.emit()
 

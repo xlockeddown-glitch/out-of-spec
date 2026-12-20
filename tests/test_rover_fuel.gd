@@ -42,6 +42,9 @@ func test_an_empty_rover_does_not_drive() -> String:
 	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
 	var held: Dictionary = GameState.rover_fuel.duplicate()
+	var clues: Dictionary = GameState._fuel_clues.duplicate()
+	var log_lines: Array[String] = GameState.phone_log.duplicate()
+	var serial: int = GameState.phone_count
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
 	var saved_error: float = gauge.error
 	gauge.error = 2.0
@@ -58,6 +61,9 @@ func test_an_empty_rover_does_not_drive() -> String:
 	gauge.error = saved_error
 	GameState.rover_battery = batteries
 	GameState.rover_fuel = held
+	GameState._fuel_clues = clues
+	GameState.phone_log = log_lines
+	GameState.phone_count = serial
 	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)
 	rover.free()
 	GameState.rover_transforms = held_transforms

@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 374 job 3A: the tractor fuel gauge drifts, the dipstick checks it.
+## Slice 374: the tractor fuel gauge drifts, the dipstick checks it.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const AT := Vector3(30.0, 0.0, 12.0)
@@ -434,4 +434,195 @@ func test_fuel_warnings_follow_the_gauge_not_the_tank() -> String:
 	if gs.phone_log.is_empty() or not gs.phone_log.back().contains("Fuel critical") or gs.rover_fuel_litres(rid) <= 2.0:
 		problem = "The critical warning also follows the gauge."
 	_restore(held, gs)
+	return problem
+
+
+func _lines(gs: GameStateScript, fragment: String) -> int:
+	var count: int = 0
+	for line: String in gs.phone_log:
+		if fragment in line:
+			count += 1
+	return count
+
+
+func test_cough_once_per_physical_tank_even_after_reload_until_refuel() -> String:
+	var held: Dictionary = _hold()
+	var gs: GameStateScript = _ready_to_dip()
+	var rid: String = gs.ROVER
+	_gauge(gs).error = 2.0
+	gs.rover_fuel[rid] = 1.6
+	var scale: float = gs.rover_capacity(rid)
+	gs.drain_rover_fuel(rid, 20.0 * scale)
+	var problem: String = ""
+	if _lines(gs, "coughed") != 0:
+		problem = "The engine should be quiet above 1.5 L."
+	gs.drain_rover_fuel(rid, 5.0 * scale)
+	var line: String = "TRACTOR: The engine coughed. The gauge says 3.5 L. One of them is wrong."
+	if _lines(gs, line) != 1 or not is_equal_approx(gs.rover_fuel_litres(rid), 1.5):
+		problem = "A high gauge must be challenged at 1.5 L, before empty: %s" % [gs.phone_log]
+	var back: GameStateScript = _state()
+	var error: String = back.farm_from_dict(gs.farm_to_dict())
+	back.rover_lent = true
+	back.drain_rover_fuel(gs.TUNNEL_ROVER, 10.0)
+	if error != "" or _lines(back, "coughed") != 1:
+		problem = "The same tank must stay quiet through a reload and a loan: %s" % error
+	back.free()
+	gs.drain_rover_fuel(rid, 100.0 * scale)
+	if _lines(gs, "coughed") != 1:
+		problem = "Repeated driving must not repeat the cough."
+	gs.fuel_in_hand[gs.HOST_PLAYER_ID] = 1.0
+	if gs.pour_fuel(rid, gs.HOST_PLAYER_ID) != "":
+		problem = "The can should refuel the coughing rover."
+	gs.drain_rover_fuel(rid, 175.0 * scale)
+	if _lines(gs, "coughed") != 2 or _lines(gs, "1.5 L") or _lines(gs, "1.4 L"):
+		problem = "A fresh tank must cough again without printing its level: %s" % [gs.phone_log]
+	_restore(held, gs)
+	return problem
+
+
+func test_zero_reading_keeps_driving_and_the_host_speaks_once() -> String:
+	var held: Dictionary = _hold()
+	var gs: GameStateScript = _ready_to_dip()
+	var rid: String = gs.ROVER
+	_gauge(gs).error = -2.0
+	gs.rover_fuel[rid] = 2.4
+	var scale: float = gs.rover_capacity(rid)
+	FarmCommands.guest = true
+	gs.drain_rover_fuel(rid, 100.0 * scale)
+	var problem: String = ""
+	if _lines(gs, "gauge says empty") or gs.rover_fuel_litres(rid) != 2.4:
+		problem = "Guests must wait for the host's line."
+	FarmCommands.guest = false
+	gs.drain_rover_fuel(rid, 100.0 * scale)
+	gs.drain_rover_fuel(rid, 50.0 * scale)
+	if gs.rover_fuel_reading(rid) != 0.0 or not is_equal_approx(gs.rover_fuel_litres(rid), 1.8) or _lines(gs, "gauge says empty") != 1:
+		problem = "An empty reading must allow further driving and one dry line."
+	gs.drain_rover_fuel(rid, 100.0 * scale)
+	if _lines(gs, "coughed") != 1 or _lines(gs, "gauge says empty") != 1 or _lines(gs, " L"):
+		problem = "A low gauge still gets a cough, without any tank levels: %s" % [gs.phone_log]
+	_restore(held, gs)
+	return problem
+
+
+func test_pour_only_suggests_a_dip_for_visible_disagreement_out_of_tolerance() -> String:
+	var held: Dictionary = _hold()
+	var gs: GameStateScript = _ready_to_dip()
+	var who: String = gs.HOST_PLAYER_ID
+	var rid: String = gs.ROVER
+	var problem: String = ""
+	# [tank, error, hint]. Both sides of full, a clipped zero and an
+	# invisible offset in mid-tank. The exact MPE is still in tolerance.
+	for sample: Array in [[16.5, 2.0, true], [16.5, -2.0, true], [10.0, -2.0, true], [0.5, -2.0, true],
+			[16.5, 1.0, false], [16.5, -1.0, false], [4.5, 2.0, false]]:
+		gs.rover_fuel[rid] = sample[0]
+		_gauge(gs).error = sample[1]
+		gs.fuel_in_hand[who] = RoverFuel.CAN_L
+		var hints: int = _lines(gs, "dipstick")
+		var result: String = gs.pour_fuel(rid, who)
+		if result != "" or _lines(gs, "dipstick") - hints != int(sample[2]):
+			problem = "Unexpected pour hint for %s: %s, %s" % [sample, result, gs.phone_log]
+			break
+		if _lines(gs, RoverFuel.text(gs.rover_fuel_litres(rid))) or _lines(gs, "16.5 L") or _lines(gs, "0.5 L"):
+			problem = "A pour may name the amount poured, never the tank level."
+			break
+	_restore(held, gs)
+	return problem
+
+
+func test_fuel_row_uses_the_gauge_band_and_marks_only_overdue() -> String:
+	var gauge: DriftingSensor = _gauge(GameState)
+	var due: int = gauge.cal_due_day
+	var error: float = gauge.error
+	var levels: Dictionary = GameState.rover_fuel.duplicate()
+	var hud: FieldPhoneHUD = preload("res://ui/field_phone_hud.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
+	GameState.rover_fuel[GameState.ROVER] = 3.0
+	gauge.error = 2.0
+	gauge.cal_due_day = GameClock.get_day_index()
+	hud.set_fuel(GameState.rover_fuel_reading(GameState.ROVER))
+	var problem: String = ""
+	if hud._fuel_label.text != "FUEL  5.0 L" or hud._fuel_label.get_theme_color("font_color") != hud.COLOR_OK:
+		problem = "A due-today gauge reading 5 L should be green with no question mark."
+	gauge.cal_due_day -= 1
+	gauge.error = -2.0
+	hud.set_fuel(GameState.rover_fuel_reading(GameState.ROVER), true)
+	if hud._fuel_label.text != "FUEL  1.0 L +CAN ?" or hud._fuel_label.get_theme_color("font_color") != hud.COLOR_FAIL:
+		problem = "An overdue gauge reading 1 L should be red, marked and keep the can."
+	hud.free()
+	gauge.error = error
+	gauge.cal_due_day = due
+	GameState.rover_fuel = levels
+	return problem
+
+
+var _asked: Array = []
+
+
+func _host(action: StringName, arguments: Array) -> Variant:
+	_asked.append([action, arguments.duplicate()])
+	return "Wait for the rover to stand still."
+
+
+func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
+	var held: Dictionary = _hold()
+	var remote: Callable = FarmCommands.remote
+	var poses: Dictionary = GameState.rover_transforms.duplicate(true)
+	var blocked: bool = RoverController.input_blocked
+	var zone: String = GameState.rover_zone
+	var device: Controls.Device = Controls.last_device
+	Controls.last_device = Controls.Device.KEY
+	var who: String = GameState.local_player_id
+	var problem: String = ""
+	for file: String in ["main_farm", "basalt_tunnels"]:
+		var farm: bool = file == "main_farm"
+		var rid: String = "rover_player_2" if farm else GameState.TUNNEL_ROVER
+		GameState.rover_zone = "" if farm else GameState.TUNNELS_ZONE
+		var scene: Node = (load("res://scenes/%s.tscn" % file) as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+		FarmCommands.guest = true
+		FarmCommands.remote = _host
+		CoopWalkers.riding.erase(who)
+		CoopWalkers.out.erase(who)
+		CoopWalkers.in_zone.erase(who)
+		var at: Vector3 = AT if farm else scene._rover.global_position
+		GameState.rover_transforms[rid] = Transform3D(Basis.IDENTITY, at)
+		var pose: Array = [at.x, at.y, at.z, 0.0, 0.0]
+		if farm:
+			CoopWalkers.out[who] = pose
+		else:
+			CoopWalkers.in_zone[who] = {"zone": GameState.TUNNELS_ZONE, "depth": 0, "pose": pose}
+		var menu: Array = ActionsMenuUI.farm_actions() if farm else scene._menu_actions()
+		var before: int = GameState.phone_count
+		scene._world_camera.look_at_from_position(at + Vector3(8, 12, 8), at)
+		scene._update_verb_prompt()
+		for action: StringName in [&"dip_fuel_tank", &"calibrate_fuel_gauge"]:
+			var dip: bool = action == &"dip_fuel_tank"
+			var prompt: VerbPrompt = scene._dip_prompt if dip else scene._calibrate_prompt
+			var verb: String = "Dip the tank" if dip else "Calibrate fuel gauge"
+			if action in preload("res://tests/test_farm_commands.gd").NO_SCREEN_YET or action not in menu or action not in ControlsGuideUI.listed_actions():
+				problem = "%s must have a screen, a menu entry and a guide entry." % action
+			if not prompt.visible or prompt.text != VerbPrompt.text_for(verb, action):
+				problem = "%s should prompt for %s, got '%s'." % [file, verb, prompt.text]
+			if Controls.menu_name(action) != verb.to_upper():
+				problem = "%s must name the same verb in the pad menu." % action
+			var key := InputEventKey.new()
+			key.keycode = KEY_MINUS if dip else KEY_0
+			key.physical_keycode = key.keycode
+			key.pressed = true
+			_asked.clear()
+			scene._hud._log_lines.clear()
+			scene._unhandled_input(key)
+			if _asked != [[action, [rid]]]:
+				problem = "%s must send %s for the nearby rover, got %s." % [file, action, _asked]
+			elif scene._hud._log_lines.is_empty() or not scene._hud._log_lines[-1].contains("stand still") or GameState.phone_count != before:
+				problem = "%s must show the refusal locally." % file
+		scene.free()
+		if problem != "":
+			break
+	GameState.rover_zone = zone
+	GameState.rover_transforms = poses
+	Controls.last_device = device
+	RoverController.input_blocked = blocked
+	FarmCommands.remote = remote
+	_restore(held)
 	return problem

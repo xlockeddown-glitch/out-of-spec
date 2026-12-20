@@ -9,6 +9,8 @@ const LITRES_PER_M: float = 0.004
 const DISPLAY_STEP_L: float = 0.5
 const WARN_BELOW: float = 0.25
 const FAIL_BELOW: float = 0.10
+## The engine gives about 375 m of notice at base range [PLACEHOLDER].
+const COUGH_L: float = 1.5
 const RESIDUE: float = 1.0e-6
 ## A can's capacity and Bram's price [PLACEHOLDER].
 const CAN_L: float = 10.0
@@ -23,7 +25,6 @@ const KIND_BELOW_L: float = 1.0
 const BAY_REACH_M: float = 6.0
 ## A rover counts as in the bay inside this (the pad is 5 m across) [PLACEHOLDER].
 const BAY_INSIDE_M: float = 3.6
-## Stale accepted walker poses may be this far beyond the ordinary reach [PLACEHOLDER].
 const VERB_POUR: String = "Pour fuel"
 const VERB_STOW: String = "Stow can"
 const VERB_TAKE: String = "Take can"
@@ -63,6 +64,14 @@ static func band(litres: float) -> int:
 	if litres < FAIL_BELOW * TANK_L:
 		return FAIL
 	return WARN if litres < WARN_BELOW * TANK_L else OK
+
+
+## The two tank actions never share a key or replace the can verb.
+static func gauge_verb(tank: Dictionary, action: StringName) -> Dictionary:
+	if tank.is_empty():
+		return {}
+	var verb: String = "Dip the tank" if action == &"dip_fuel_tank" else "Calibrate fuel gauge"
+	return {"at": tank["at"], "action": action, "verb": verb}
 
 
 static func verb_buy() -> String:

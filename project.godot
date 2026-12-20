@@ -154,6 +154,14 @@ fuel_can_rack={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":61)]
 }
+dip_fuel_tank={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":45)]
+}
+calibrate_fuel_gauge={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":48)]
+}
 wheel_service={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":89)]

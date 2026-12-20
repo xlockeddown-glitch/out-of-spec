@@ -80,6 +80,8 @@ var _other_rovers: Dictionary = {}
 var _verb_prompt: VerbPrompt
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
+var _dip_prompt: VerbPrompt
+var _calibrate_prompt: VerbPrompt
 @onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 @onready var _bram_bay: BramBay = %BramBay
@@ -444,6 +446,12 @@ func _setup_hint_and_prompt() -> void:
 	_fuel_prompt.floor_px = HINT_CLEAR_PX
 	_fuel_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_fuel_prompt)
+	_dip_prompt = VerbPrompt.new()
+	_calibrate_prompt = VerbPrompt.new()
+	for prompt: VerbPrompt in [_dip_prompt, _calibrate_prompt]:
+		prompt.floor_px = _fuel_prompt.floor_px
+		prompt.label_camera = _world_camera
+		_hover_hint.get_parent().add_child(prompt)
 
 
 ## Why the rover this player is in (their own, or the one they ride) will not move, or "".
@@ -724,10 +732,13 @@ func _tunnel_open() -> bool:
 	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 
 
-## Puts E's verb and the fuel-can verb up together. Neither replaces the other.
+## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
+	var tank: Dictionary = GameState.fuel_gauge_target()
+	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
+	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(tank, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
@@ -1712,6 +1723,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"dip_fuel_tank"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"dip_fuel_tank")
+	elif event.is_action_pressed(&"calibrate_fuel_gauge"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"calibrate_fuel_gauge")
 	elif event.is_action_pressed(&"fuel_can"):
 		get_viewport().set_input_as_handled()
 		_use_fuel_can()
@@ -2686,6 +2703,20 @@ func _check_battery() -> void:
 func _buy_can_from_phone() -> void:
 	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
 	if answer != "" and is_inside_tree():
+		_hud.push_log(answer)
+
+
+func _use_fuel_gauge(action: StringName) -> void:
+	var tank: Dictionary = GameState.fuel_gauge_target()
+	if tank.is_empty():
+		_hud.push_log("Stand on foot beside the rover.")
+		return
+	var answer: Variant
+	if action == &"dip_fuel_tank":
+		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+	else:
+		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+	if answer is String and answer != "" and is_inside_tree():
 		_hud.push_log(answer)
 
 
