@@ -2,7 +2,7 @@ class_name NpcView
 extends Node3D
 ## Slice 372: draws Bram, Dr. Lin and Kestrel (NpcFigure) where the host has them
 ## (GameState.npc_pose), for one zone: the farm or the dome. A guest hears the host's
-## state about once a second, so the distance shown runs on toward it (NpcRounds.follow,
+## state about once a second, so its distance shown runs on toward it (NpcRounds.follow,
 ## a little ahead of the last state heard while walking) and the side step eases.
 ##
 ## The figures have no bodies: nothing here is on the rover, walker or ground layers.
@@ -105,6 +105,9 @@ func sync(delta: float) -> void:
 		var state: Dictionary = _shown.get_or_add(id, { "s": host_s, "side": pose["side"], "host_s": host_s, "age": 0.0 })
 		var before: float = state["s"]
 		if not fresh:
+			# A round only goes forward, so a host distance behind the last one heard was
+			# put there (a new day, a load): the figure goes straight back to it.
+			var put_back: bool = fposmod(host_s - float(state["host_s"]), length) > length / 2.0
 			if host_s != float(state["host_s"]):
 				state["host_s"] = host_s
 				state["age"] = 0.0
@@ -113,7 +116,10 @@ func sync(delta: float) -> void:
 			var goal: float = _goal(id, pose, float(state["age"]))
 			var ahead: float = fposmod(before - goal, length)
 			# Run on a little past the host while walking: wait there for it, never step back.
-			if ahead <= EPS_M or ahead >= NpcRounds.FOLLOW_SNAP_M:
+			# The host's own screen has the true distance already.
+			if not FarmCommands.guest or put_back:
+				state["s"] = goal
+			elif ahead <= EPS_M or ahead >= NpcRounds.FOLLOW_SNAP_M:
 				state["s"] = NpcRounds.follow(id, before, goal, delta)
 			state["side"] = move_toward(float(state["side"]), float(pose["side"]), SIDE_EASE_MPS * delta)
 		var moved: float = fposmod(float(state["s"]) - before, length)

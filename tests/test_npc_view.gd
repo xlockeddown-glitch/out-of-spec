@@ -107,6 +107,30 @@ func _at_pose(view: NpcView, id: String) -> String:
 
 # --- Where the figures are ------------------------------------------------------------
 
+# A new day or a load can put a round a few metres back; a sleep emits no clock_ran.
+func test_a_round_put_back_is_drawn_there_on_host_and_guest() -> String:
+	var saved: Dictionary = _saved()
+	var problem: String = ""
+	for guest: bool in [false, true]:
+		FarmCommands.guest = guest
+		_quiet_hour(9.0)
+		var length: float = NpcRounds.route_length("bram")
+		var home: float = NpcRounds.target_distance("bram", 6.0)
+		var day: int = GameClock.get_day_index()
+		GameState.npc_rounds["bram"] = {"s": fposmod(home + 5.0, length), "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+		var view: NpcView = _view(NpcRounds.FARM)
+		view.set_process(false)
+		view.sync(DT)
+		GameState.npc_rounds["bram"] = {"s": home, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+		view.sync(DT)
+		var shown: float = view.shown_distance("bram")
+		if problem == "" and absf(shown - home) > 0.01:
+			problem = "Bram put back to %s should be drawn there (guest %s), got %s." % [home, guest, shown]
+		_drop(view)
+	_put_back(saved)
+	return problem
+
+
 func test_figures_appear_in_their_zone_at_the_pose() -> String:
 	var saved: Dictionary = _saved()
 	FarmCommands.guest = false
