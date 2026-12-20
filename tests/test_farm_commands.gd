@@ -5,7 +5,7 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 ## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
-const NO_SCREEN_YET: Array[StringName] = []
+const NO_SCREEN_YET: Array[StringName] = [&"dip_fuel_tank", &"calibrate_fuel_gauge"]
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
 
@@ -36,7 +36,11 @@ func test_every_action_is_a_typed_function() -> String:
 	var bad: PackedStringArray = []
 	for action: StringName in CommandsScript.ACTIONS:
 		var method: Dictionary = commands._method(action)
-		if method.is_empty() or not method["return"]["type"] in [TYPE_STRING, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_DICTIONARY]:
+		# A tank dip returns a Dictionary or a refusal String (test_fuel_gauge).
+		var typed: bool = not method.is_empty() and method["return"]["type"] in [TYPE_STRING, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_DICTIONARY]
+		if action == &"dip_fuel_tank" and not method.is_empty():
+			typed = (method["return"]["usage"] & PROPERTY_USAGE_NIL_IS_VARIANT) != 0
+		if not typed:
 			bad.append(action)
 			continue
 		for arg: Dictionary in method["args"]:
@@ -110,6 +114,22 @@ func test_a_guest_waits_for_the_host() -> String:
 	_free(commands)
 	if got != ["Still waiting for the host.", "Not enough credits.", "The host gave no answer."] or asked != 2 or not lab_build.is_empty():
 		return "Got %s after %d requests" % [got, asked]
+	return ""
+
+
+func test_guest_dip_accepts_readings_or_a_refusal() -> String:
+	var commands: Node = _make()
+	commands.guest = true
+	commands.remote = _ask_host
+	var got: Array = []
+	var ask: Callable = func() -> void: got.append(await commands.request(&"dip_fuel_tank", [GameState.ROVER]))
+	var readings: Dictionary = {"litres": 9.25, "gauge": 11.0, "text": "DIPSTICK", "band": DriftingSensor.Band.OUT_OF_TOLERANCE}
+	for answer: Variant in [readings, "Stand beside the rover.", null]:
+		ask.call()
+		answered.emit(answer)
+	_free(commands)
+	if got != [readings, "Stand beside the rover.", "The host gave no answer."]:
+		return "Unexpected dip answers: %s" % [got]
 	return ""
 
 

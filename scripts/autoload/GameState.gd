@@ -135,6 +135,15 @@ const READ_PROBE_COUNT: String = "read_probe"
 ## What an FM-3 rover battery check is counted under in action_counts (battery_check).
 ## Kept in saves.
 const BATTERY_CHECK_COUNT: String = "battery_check"
+## Slice 374: the shared tractor fuel gauge and its dipstick standard.
+const FUEL_GAUGE_ID: String = "rover_fuel_gauge"
+const DIPSTICK_ID: String = "fuel_dipstick"
+## A dip of the tank is counted under this in action_counts. Kept in saves.
+const FUEL_DIP_COUNT: String = "fuel_dip"
+## A dip takes this long on the game clock [PLACEHOLDER].
+const FUEL_DIP_MINUTES: float = 5.0
+## The bench, the field pad and robots never calibrate the fuel gauge: only a dip does.
+const FUEL_GAUGE_BENCH_REFUSAL: String = "The fuel gauge is calibrated beside the tractor, after a dip."
 const FM3_ID: String = "field_meter_dc"
 ## A soil probe read below ground is counted under these (+ "<zone>:<depth>") in
 ## action_counts: any read at that depth, and one at its repaired lift.
@@ -1257,7 +1266,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems",
+	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
@@ -2104,6 +2113,18 @@ func put_farm(data: Dictionary) -> void:
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
 		rover_fuel[rid] = clampf(float(rover_fuel[rid]), 0.0, RoverFuel.TANK_L)
+	_fuel_dips.clear()
+	# A farm predating the gauge receives fresh instruments even late in a game.
+	var today: int = GameClock.get_day_index()
+	if not data["sensors"].has(FUEL_GAUGE_ID):
+		var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
+		gauge.cal_due_day = today + gauge.cal_interval_days
+	if not data["sensors"].has(DIPSTICK_ID):
+		var dipstick: DriftingSensor = get_sensor(DIPSTICK_ID)
+		owned_standards[DIPSTICK_ID] = today
+		dipstick.last_cal_day = today
+		dipstick.cal_due_day = today + dipstick.cal_interval_days
+		_issue_certificate(DIPSTICK_ID, today, null, null, true)
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -2372,11 +2393,13 @@ func _bench_problem(instrument_id: String) -> String:
 ## against its standard right now (no standard on the colony, TUR under the floor,
 ## the standard at OIRM), or {}. The one source of these checks: `bench_problem()`
 ## and the Loom's bench rows read the same reason.
-func _calibration_refusal(instrument_id: String, performed_by: String, by_robot: bool) -> Dictionary:
+func _calibration_refusal(instrument_id: String, performed_by: String, by_robot: bool, at_tank: bool = false) -> Dictionary:
 	var sensor: DriftingSensor = get_sensor(instrument_id)
 	if sensor == null:
 		return {}
 	var missing: String = _bench_problem(instrument_id)
+	if instrument_id == FUEL_GAUGE_ID and not at_tank and performed_by != MANAGER_ID:
+		missing = FUEL_GAUGE_BENCH_REFUSAL
 	if missing != "":
 		return {
 			"instrument_id": instrument_id,
@@ -2460,8 +2483,9 @@ func zero_steering(player_id: String = "") -> Dictionary:
 ## `performed_by` is a player id or MANAGER_ID; "" means the local player. With
 ## `robot_id` that robot does it to the player's program: u_robot is added, the
 ## robot's own error goes into the unit, and the record is the robot's.
+## Only calibrate_fuel_gauge sets at_tank, after checking the dip and walker.
 func calibrate(instrument_id: String, performed_by: String = "", use_standard: bool = true,
-		bench_minutes: float = 0.0, robot_id: String = "") -> Dictionary:
+		bench_minutes: float = 0.0, robot_id: String = "", at_tank: bool = false) -> Dictionary:
 	if performed_by == "":
 		performed_by = local_player_id
 	var sensor: DriftingSensor = get_sensor(instrument_id)
@@ -2488,7 +2512,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if not MinigameScore.counts_for(performed_by, robot_id) or not MinigameScore.is_graded(played):
 		played = MinigameScore.SKIPPED
 	if use_standard:
-		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "")
+		var refusal: Dictionary = _calibration_refusal(instrument_id, performed_by, robot_id != "", at_tank)
 		if not refusal.is_empty():
 			sensor.next_residual_scale = 1.0
 			return refusal
@@ -3113,6 +3137,8 @@ func _set_seep(next: Dictionary[Vector2i, float], any_change: bool = false) -> v
 
 
 func _on_time_advanced(delta_days: float) -> void:
+	if FarmCommands.guest:
+		return
 	_hold_relay_lock()
 	_post_storm_forecast()
 	for id: Variant in sensors:
@@ -3635,6 +3661,7 @@ func _drop_farm_rover(rid: String) -> void:
 	clear_rover_route(rid)
 	if rover_battery.erase(rid):
 		battery_changed.emit()
+	_fuel_dips.erase(rid)
 	var fuel_moved: bool = rover_fuel.erase(rid)
 	if rover_cans.erase(rid):
 		fuel_moved = true
@@ -4968,6 +4995,8 @@ func robot_calibrate_gaps(robot_id: String, player_id: String = "") -> Dictionar
 func _robot_target_problem(robot_id: String, target: String, player_id: String) -> String:
 	if not target in bench_unit_ids():
 		return "The bench calibrates no such unit."
+	if target == FUEL_GAUGE_ID:
+		return FUEL_GAUGE_BENCH_REFUSAL
 	if robot_of(target) == robot_id:
 		return "A robot never calibrates itself."
 	var budget: Dictionary = calibration_budget(target, player_id, true)
@@ -7322,9 +7351,9 @@ func _award_distance_xp(source: String, meters: float, player_id: String, remain
 		_award_xp(source, who, float(whole))
 
 
-## Distance a rover drove this tick: wears the steering encoder and the tire
-## gauge. There is one of each, whichever rover drove. The driver's Driving
-## skill spares the encoder (or Field Ops, which had it before, if higher).
+## Driving wears the shared steering encoder, tire gauge and fuel gauge,
+## whichever rover drove. The driver's Driving skill spares the encoder
+## (or Field Ops, which had it before, if higher).
 ## Every per_m metres the driver actually drives give Driving XP. `count_driving`
 ## is false for metres that are not driving: a flood shoving the rover, an ice
 ## skid's wear. Fast travel and the autopilot never call this.
@@ -7344,7 +7373,7 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if zone_rover and rover_zone == TUNNELS_ZONE else 1.0
 	drain_rover_battery(rover_id, meters)
-	drain_rover_fuel(rover_id, meters, player_id)
+	drain_rover_fuel(rover_id, meters, player_id, meters * heat)
 	if count_driving:
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
@@ -8531,6 +8560,7 @@ func fast_travel(zone_id: String, player_id: String = "") -> String:
 		rover_transforms[TUNNEL_ROVER] = TUNNEL_START
 		rover_epoch += 1
 	if plan != FastTravel.JOIN and not rover_lent and not FarmCommands.guest and rover_fuel_litres(TUNNEL_ROVER) < FIELD_RESERVE_L:
+		_fuel_dips.erase(TUNNEL_ROVER)
 		rover_fuel[TUNNEL_ROVER] = FIELD_RESERVE_L
 		fuel_changed.emit()
 	_in_transit.erase(player_id)
@@ -9293,6 +9323,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 			return "The tank is full."
 		return "No can in your hands or on this rover."
 	var left: float = float(split["can"])
+	_fuel_dips.erase(_tank_id(rover_id))
 	rover_fuel[_tank_id(rover_id)] = float(split["tank"])
 	if from_hand:
 		if RoverFuel.holding(left):
@@ -9356,19 +9387,109 @@ func take_fuel_can(rover_id: String, player_id: String = "") -> String:
 	return ""
 
 
-## Gauge input for the phone, warnings and route planning.
+## Gauge input for the phone, warnings and route planning: the true level plus
+## the shared gauge's error, clamped to the tank and snapped to its resolution.
 func rover_fuel_reading(rover_id: String) -> float:
-	return rover_fuel_litres(rover_id)
+	var litres: float = rover_fuel_litres(rover_id)
+	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
+	if gauge == null:
+		return litres
+	var shown: float = clampf(litres + gauge.error, 0.0, RoverFuel.TANK_L)
+	return snappedf(shown, gauge.resolution)
 
 
-func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "") -> void:
-	if FarmCommands.guest or rover_id == "":
+## Last dip day by physical tank. Driving, pouring and loading invalidate it.
+var _fuel_dips: Dictionary = {}
+
+
+## Why `who` cannot work at `rover_id`'s tank on foot right now, or "".
+func _fuel_tank_problem(rover_id: String, who: String) -> String:
+	if FarmCommands.guest:
+		return "The host handles the fuel tank."
+	if rover_id == "" or _tank_id(rover_id) == "":
+		return "There is no rover there."
+	if _walkers().is_riding(who) or not _walkers().is_out(who):
+		return "Get out of the rover first."
+	if not fuel_actor_near(who, rover_id):
+		return "Stand on foot beside the rover."
+	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
+	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
+		return "Wait for the rover to stand still."
+	# A solo drive has no network pose. Its controller can still be coasting.
+	if not rovers.together():
+		var tree: SceneTree = Engine.get_main_loop() as SceneTree
+		for node: Node in tree.get_nodes_in_group(LIVE_ROVER_GROUP):
+			if node is RoverController and node.rover_id == rover_id and node.live_transform() != null and not node.is_stopped():
+				return "Wait for the rover to stand still."
+	return ""
+
+
+## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
+## Returns a refusal string or { litres, gauge, text, band }.
+## Counted in action_counts (FUEL_DIP_COUNT, no XP).
+func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
+	var who: String = _player(player_id)
+	var problem: String = _fuel_tank_problem(rover_id, who)
+	if problem == "" and not owned_standards.has(DIPSTICK_ID):
+		problem = "The dipstick is not on the colony."
+	if problem == "" and at_oirm.has(DIPSTICK_ID):
+		problem = "The dipstick is at OIRM until day %d." % at_oirm[DIPSTICK_ID]
+	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
+		problem = NO_TIME_TONIGHT
+	if problem != "":
+		return problem
+	GameClock.advance(FUEL_DIP_MINUTES / 1440.0)
+	var litres: float = rover_fuel_litres(rover_id)
+	var dip: DriftingSensor = get_sensor(DIPSTICK_ID)
+	var dipped: float = snappedf(clampf(litres + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
+	var gauge: float = rover_fuel_reading(rover_id)
+	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
+	var off: float = gauge - dipped
+	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
+	if is_zero_approx(off):
+		line += " They agree."
+	else:
+		line += " It reads %s %s." % [SP811.number(absf(off), 2) + " L", "high" if off > 0.0 else "low"]
+	var band: int = get_sensor(FUEL_GAUGE_ID).get_observed_band()
+	_count_quest_action(who, FUEL_DIP_COUNT)
+	post_phone(line)
+	return { "litres": dipped, "gauge": gauge, "text": line, "band": band }
+
+
+## Calibrates the shared fuel gauge against the dipstick beside `rover_id`, after
+## a dip of that rover the same day with no driving or pouring since. Goes through
+## calibrate(), so it leaves a normal record. Returns "" or the refusal.
+func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var problem: String = _fuel_tank_problem(rover_id, who)
+	if problem != "":
+		return problem
+	if _fuel_dips.get(_tank_id(rover_id), -1) != GameClock.get_day_index():
+		return "Dip the tank first, so the gauge has something to match."
+	var record: Dictionary = calibrate(FUEL_GAUGE_ID, who, true, 0.0, "", true)
+	if record.is_empty():
+		return "The fuel gauge could not be calibrated."
+	if record.get("refused", false):
+		return str(record.get("reason", "The fuel gauge could not be calibrated."))
+	_fuel_dips.erase(_tank_id(rover_id))
+	fuel_changed.emit()
+	return ""
+
+
+## Check for a band crossing from before the drive to after both fuel use and
+## gauge wear. Like steering, the gauge wears only on add_rover_usage calls.
+func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", gauge_metres: float = 0.0) -> void:
+	if FarmCommands.guest:
+		return
+	var previous: float = rover_fuel_reading(rover_id)
+	if gauge_metres > 0.0 and is_in_service(FUEL_GAUGE_ID):
+		get_sensor(FUEL_GAUGE_ID).add_usage(gauge_metres)
+	if rover_id == "":
 		return
 	var before: float = rover_fuel_litres(rover_id)
 	var after: float = RoverFuel.drained(before, metres, rover_capacity(rover_id, player_id))
 	if before == after:
 		return
-	var previous: float = rover_fuel_reading(rover_id)
 	var tank: String = _tank_id(rover_id)
 	# A valid imported save can already be at the limit with stale ids.
 	if not rover_fuel.has(tank) and rover_fuel.size() >= MAX_KNOWN_GUESTS + 2:
@@ -9378,6 +9499,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "") -
 				rover_fuel.erase(rid)
 		if rover_fuel.size() >= MAX_KNOWN_GUESTS + 2:
 			return
+	_fuel_dips.erase(tank)
 	rover_fuel[tank] = after
 	var reading: float = rover_fuel_reading(rover_id)
 	var band: int = RoverFuel.band(reading)
@@ -9387,7 +9509,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "") -
 			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
 		elif band == RoverFuel.FAIL:
 			post_phone("TRACTOR: Fuel critical. Less than a tenth of a tank left.")
-	if changed or RoverFuel.shown_litres(previous) != RoverFuel.shown_litres(reading) or RoverFuel.is_empty(after):
+	if previous != reading or RoverFuel.is_empty(after):
 		fuel_changed.emit()
 
 

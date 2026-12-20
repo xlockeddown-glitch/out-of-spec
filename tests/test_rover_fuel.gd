@@ -42,15 +42,20 @@ func test_an_empty_rover_does_not_drive() -> String:
 	var held_transforms: Dictionary = GameState.rover_transforms.duplicate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(rover)
 	var held: Dictionary = GameState.rover_fuel.duplicate()
+	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
+	var saved_error: float = gauge.error
+	gauge.error = 2.0
 	GameState.rover_fuel[rover.rover_id] = 0.0
 	rover._applied_throttle = 1.0
 	rover._drive(0.1)
 	var flat_speed: float = rover.speed_mps()
-	GameState.rover_fuel.erase(rover.rover_id)
+	gauge.error = -2.0
+	GameState.rover_fuel[rover.rover_id] = 1.0
 	var batteries: Dictionary = GameState.rover_battery.duplicate()
 	GameState.rover_battery[rover.rover_id] = 0.0
 	rover._drive(0.1)
 	var full_speed: float = rover.speed_mps()
+	gauge.error = saved_error
 	GameState.rover_battery = batteries
 	GameState.rover_fuel = held
 	(Engine.get_main_loop() as SceneTree).root.remove_child(rover)
@@ -441,6 +446,8 @@ func test_guest_sync_and_host_authority() -> String:
 	guest.add_rover_usage(500.0, "", "rover_2")
 	if problem == "" and (guest.rover_fuel_litres(host.ROVER) != 16.0 or guest.rover_fuel_litres("rover_2") != 18.0):
 		problem = "Only the host may drain each rover's own tank."
+	if problem == "" and guest.get_sensor(host.FUEL_GAUGE_ID).error != host.get_sensor(host.FUEL_GAUGE_ID).error:
+		problem = "Guests must keep the host's gauge error."
 	if not "rover_fuel" in FarmSync.SHOWN_BY.get(&"fuel_changed", []):
 		problem = "Missing fuel sync."
 	FarmCommands.guest = held
@@ -486,14 +493,14 @@ func test_fuel_signals_and_warnings_per_tank() -> String:
 	var problem: String = ""
 	for rid: String in [gs.ROVER, "rover_2"]:
 		heard[0] = 0
-		gs.rover_fuel[rid] = 5.01
+		gs.rover_fuel[rid] = 4.76
 		gs.drain_rover_fuel(rid, 1.0)
 		gs.drain_rover_fuel(rid, 2.0)
 		gs.drain_rover_fuel(rid, 1.0)
 		if heard[0] != 1:
-			problem = "Crossing amber without a step must signal once."
-		gs.drain_rover_fuel(rid, 100.0)
-		gs.rover_fuel[rid] = 2.01
+			problem = "Crossing from 5.0 L to 4.5 L must signal once."
+		gs.drain_rover_fuel(rid, 150.0)
+		gs.rover_fuel[rid] = 1.76
 		gs.drain_rover_fuel(rid, 5.0)
 		gs.drain_rover_fuel(rid, 1.0)
 		gs.rover_fuel[rid] = 0.001
@@ -516,14 +523,14 @@ func test_route_prices_approach_and_return_and_announces_dry_once() -> String:
 	first.y = start.y
 	gs.park_rover(rid, Transform3D(Basis.IDENTITY, start))
 	var need: float = RoverFuel.litres_for(3.0 * start.distance_to(first), gs.rover_capacity(rid))
-	gs.rover_fuel[rid] = need * 0.8
+	gs.rover_fuel[rid] = floorf(need / RoverFuel.DISPLAY_STEP_L) * RoverFuel.DISPLAY_STEP_L
 	var reason: String = gs.set_rover_route(rid, stops)
 	var problem: String = ""
-	if not reason.contains(RoverFuel.text(need)) or not reason.contains(RoverFuel.text(need * 0.8)) or gs.rover_routes.has(rid):
+	if not reason.contains(RoverFuel.text(need)) or not reason.contains(RoverFuel.text(gs.rover_fuel_reading(rid))) or gs.rover_routes.has(rid):
 		problem = "Loop refusal must include the approach, return and gauge, got " + reason
-	gs.rover_fuel[rid] = need
+	gs.rover_fuel[rid] += RoverFuel.DISPLAY_STEP_L
 	if gs.set_rover_route(rid, stops) != "":
-		problem = "Exactly enough fuel should allow a loop."
+		problem = "The first gauge mark above the cost should allow a loop."
 	gs.rover_fuel[rid] = 0.001
 	gs.rover_battery[rid] = 0.0
 	var lines: Array[String] = []
