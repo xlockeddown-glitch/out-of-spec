@@ -8,6 +8,9 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `fuel_can.glb` | Right hand of each on-foot walker or rear right rack of its tractor (including lent tractors) | 0.05 m voxels, 0.4 × 0.5 × 0.2 m, origin at base center. Built by `tools/voxgen/build_fuel.py`. |
 | `fuel_dipstick.glb` | At the tractor tank beside the hood, briefly on the dipping player’s screen | 0.05 m voxels, 0.8 m tall, origin at bottom tip. Built by `tools/voxgen/build_fuel.py`. |
 | `bram_fuel_stand.glb` | East of Bram's bay on the farm (`BramFuelStand/Model`), facing +Z | 0.1 m voxels, 1.4 × 1.6 × 0.8 m, origin at ground level, open side facing +Z. Built by `tools/voxgen/build_fuel.py`. |
+| `farm_fuel_tank.glb` | Diesel tank on the farm | 0.05 m voxels, 2.0 × 1.4 × 1.1 m, origin at base center, front facing +Z. The outlet faces +X toward the pump. Built by `tools/voxgen/build_fuel.py`. |
+| `farm_fuel_pump.glb` | Fuel pump on the farm | 0.05 m voxels, 0.6 × 1.5 × 0.5 m, origin at base center, blank meter facing +Z. Built by `tools/voxgen/build_fuel.py`. |
+| `prover_can.glb` | Test measure at the farm fuel pump | 0.05 m voxels, 0.4 × 0.55 × 0.4 m, origin at base center, sight glass facing +Z. Built by `tools/voxgen/build_fuel.py`. |
 | `bram_bay.glb` | Bram and his scrapyard bay (`BramBay/Visual`) | Open side faces +Z. The trade zone is the 5 m × 5 m `BramBay/Shape`. |
 | `tractor_wide.glb` | Tractor after Bram's wide treads | Same origin as `tractor.glb`; swapped in when the treads are bought. |
 | `ore_fissure.glb` | Crystal ore fissure greybox (`OreFissure`) | 1.6 m across; hidden while mined. |
