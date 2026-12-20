@@ -374,9 +374,8 @@ static func result_line(id: StringName, answer: Variant, tank_change: float) -> 
 			return "Poured your can into the tank. No meter on the way in."
 		&"tractor_10", &"tractor_fill", &"can_10", &"can_fill":
 			var into: String = "tractor" if id in [&"tractor_10", &"tractor_fill"] else "can"
-			return "The meter said %s L at %s °C. The tank gave %s L as counted at 15 °C, and your %s gained the same." % [
-				SP811.number(float(result.get("shown_l", 0.0)), 2), SP811.number(float(result.get("temp_c", 0.0)), 1),
-				SP811.number(float(result.get("delivered_15_l", 0.0)), 2), into]
+			return "The meter said %s L at %s °C. That went into your %s." % [
+				SP811.number(float(result.get("shown_l", 0.0)), 2), SP811.number(float(result.get("temp_c", 0.0)), 1), into]
 		&"prove":
 			return "The meter said %s L; the prover can read %s L at %s °C. The fuel went back, so the tank gained and lost nothing." % [
 				SP811.number(float(result.get("meter_reading", 0.0)), 2), SP811.number(float(result.get("prover_reading", 0.0)), 2),

@@ -9818,8 +9818,6 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 	if delivered_15 <= FarmFuel.RESIDUE:
 		return { "ok": false, "reason": "Nothing to pump." }
 	farm_fuel_tank = maxf(0.0, farm_fuel_tank - delivered_15)
-	if farm_fuel_tank < FarmFuel.RESIDUE:
-		farm_fuel_tank = 0.0
 	rover_fuel[tank_id] = clampf(before_15 + delivered_15, 0.0, RoverFuel.TANK_L)
 	_fuel_dips.erase(tank_id)
 	_fuel_clues.erase(tank_id)
@@ -9830,7 +9828,7 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
 	post_phone("PUMP: Meter %s L into tractor." % SP811.number(shown_l, 2))
-	return { "ok": true, "shown_l": shown_l, "delivered_15_l": delivered_15, "temp_c": temp_c, "reason": "" }
+	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
 
 
 ## Host: pumps from the farm tank into the player's can on foot at the pump.
@@ -9854,8 +9852,6 @@ func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
 	if delivered_15 <= FarmFuel.RESIDUE:
 		return { "ok": false, "reason": "Nothing to pump." }
 	farm_fuel_tank = maxf(0.0, farm_fuel_tank - delivered_15)
-	if farm_fuel_tank < FarmFuel.RESIDUE:
-		farm_fuel_tank = 0.0
 	fuel_in_hand[who] = clampf(before_15 + delivered_15, 0.0, RoverFuel.CAN_L)
 	var shown_l: float = FarmFuel.meter_reading_for_15(delivered_15, temp_c, err)
 	farm_fuel_book = maxf(0.0, farm_fuel_book - FarmFuel.liters_at_15_from_temp(shown_l, temp_c))
@@ -9864,7 +9860,7 @@ func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
 	post_phone("PUMP: Meter %s L into fuel can." % SP811.number(shown_l, 2))
-	return { "ok": true, "shown_l": shown_l, "delivered_15_l": delivered_15, "temp_c": temp_c, "reason": "" }
+	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
 
 
 ## Host: runs a 10 L proving run into the prover can and returns the fuel to the tank (net zero).

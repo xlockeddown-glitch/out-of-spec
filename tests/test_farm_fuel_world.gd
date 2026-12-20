@@ -387,8 +387,8 @@ func test_guest_button_reaches_the_host_command() -> String:
 			problem = "The press must ask the host to pump into the guest's tractor: %s" % [heard]
 		elif not is_equal_approx(gs.farm_fuel_tank + gs.rover_fuel_liters(guest_rover), 60.0) or gs.rover_fuel_liters(guest_rover) < 9.0:
 			problem = "The host did not pump: tank %s, tractor %s." % [gs.farm_fuel_tank, gs.rover_fuel_liters(guest_rover)]
-		elif not result.text.begins_with("The meter said ") or not result.text.contains("your tractor gained"):
-			problem = "The screen must say what the meter said and what the tank gave: %s" % result.text
+		elif not result.text.begins_with("The meter said ") or not result.text.contains("went into your tractor"):
+			problem = "The screen must say what the meter said: %s" % result.text
 	if problem == "":
 		heard.clear()
 		(screen.find_child("Pump_order", true, false) as Button).pressed.emit()
@@ -434,7 +434,7 @@ func test_screen_text_keeps_sp811() -> String:
 			for id: StringName in FarmPumpUI.BUTTONS:
 				texts.append(str(states[id]["label"]))
 				texts.append(str(states[id]["reason"]))
-	var pumped: Dictionary = {"ok": true, "shown_l": 10.37, "delivered_15_l": 10.0, "temp_c": 31.5}
+	var pumped: Dictionary = {"ok": true, "shown_l": 10.37, "temp_c": 31.5}
 	var proved: Dictionary = {"ok": true, "meter_reading": 10.42, "prover_reading": 10.0, "temp_c": 5.5}
 	for id: StringName in FarmPumpUI.BUTTONS:
 		var line: String = FarmPumpUI.result_line(id, proved if id == &"prove" else pumped, 9.5)

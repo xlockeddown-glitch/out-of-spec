@@ -163,11 +163,12 @@ func test_conservation_and_meter_error_across_temperatures() -> String:
 	meter.error = 1.0  # +1.0 L per 10 L (+10 % over-read)
 	# Pump preset 10 L at 15:00 (27 degC).
 	GameClock.elapsed_days = 0.0 + (15.0 - 6.0) / 24.0
+	var tractor_before: float = gs.rover_fuel_liters(gs.ROVER)
 	var res: Dictionary = gs.pump_into_tractor(gs.ROVER, false, gs.HOST_PLAYER_ID)
 	var problem: String = ""
 	if not bool(res.get("ok", false)):
 		problem = "Pump into tractor failed: %s" % res
-	var delivered: float = float(res.get("delivered_15_l", 0.0))
+	var delivered: float = gs.rover_fuel_liters(gs.ROVER) - tractor_before
 	var shown: float = float(res.get("shown_l", 0.0))
 	if problem == "" and (not is_equal_approx(shown, 10.0) or delivered >= 10.0):
 		problem = "Over-reading meter must show 10 L while delivering < 10 L, got shown=%f delivered=%f." % [shown, delivered]
@@ -348,3 +349,84 @@ func test_bram_free_can_stays_independent_of_farm_tank() -> String:
 	if err != "" or not is_equal_approx(got_can, RoverFuel.KIND_CAN_L):
 		return "Bram's once-a-day free can must still work when farm tank is full, got '%s', can=%f." % [err, got_can]
 	return ""
+
+
+## A tank holding only a few drops moves every drop to the tractor; nothing is destroyed.
+func test_residue_sized_tank_conserves_fuel() -> String:
+	var held: Dictionary = _hold()
+	var gs: GameStateScript = _state()
+	FarmCommands.guest = false
+	_setup_at_pump(gs, gs.HOST_PLAYER_ID, gs.ROVER)
+	gs.farm_fuel_tank = 0.03
+	gs.farm_fuel_book = 0.0
+	gs.rover_fuel[gs.ROVER] = 5.0
+	var before: float = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
+	var res: Dictionary = gs.pump_into_tractor(gs.ROVER, true, gs.HOST_PLAYER_ID)
+	var problem: String = ""
+	if bool(res.get("ok", false)):
+		var after: float = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
+		if absf(after - before) > 0.0001:
+			problem = "Fuel must be conserved at residue size, before=%f after=%f." % [before, after]
+	elif absf(gs.farm_fuel_tank - 0.03) > 0.0001:
+		problem = "A refused pump must leave the tank untouched, got %f." % gs.farm_fuel_tank
+	# A tank just above residue pumps out and keeps no phantom dust.
+	gs.farm_fuel_tank = 0.2
+	gs.rover_fuel[gs.ROVER] = 5.0
+	before = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
+	gs.pump_into_tractor(gs.ROVER, true, gs.HOST_PLAYER_ID)
+	var after2: float = gs.farm_fuel_tank + gs.rover_fuel_liters(gs.ROVER)
+	if problem == "" and absf(after2 - before) > 0.0001:
+		problem = "Fuel must be conserved for a small tank, before=%f after=%f." % [before, after2]
+	_restore(held, gs)
+	return problem
+
+
+## The pending order is charged once, however many day starts and reloads pass.
+func test_pending_order_charged_once_across_day_starts_and_loads() -> String:
+	var held: Dictionary = _hold()
+	var gs: GameStateScript = _state()
+	FarmCommands.guest = false
+	gs.credits = 1000
+	if gs.order_bulk_fuel(gs.HOST_PLAYER_ID) != "":
+		_restore(held, gs)
+		return "Order should be accepted."
+	var cur: GameStateScript = gs
+	var problem: String = ""
+	for day: int in [2, 3, 4]:
+		var next: GameStateScript = _state()
+		next.farm_from_dict(cur.farm_to_dict())
+		next._on_day_started(day)
+		if cur != gs:
+			cur.free()
+		cur = next
+	if cur.credits != 730 or not is_equal_approx(cur.farm_fuel_tank, 100.0) or cur.farm_fuel_pending != 0.0:
+		problem = "Order must charge 270 CR once and deliver 100 L once, got credits=%d tank=%f pending=%f." % [cur.credits, cur.farm_fuel_tank, cur.farm_fuel_pending]
+	if cur != gs:
+		cur.free()
+	_restore(held, gs)
+	return problem
+
+
+func test_saved_problem_rejects_bad_farm_fuel_fields() -> String:
+	var gs: GameStateScript = _state()
+	var loaded: GameStateScript = _state()
+	var base: Dictionary = gs.farm_to_dict()
+	var cases: Array = [
+		["farm_fuel_pending", -1.0], ["farm_fuel_pending", 150.0], ["farm_fuel_pending", NAN],
+		["farm_fuel_book", -5.0], ["farm_fuel_book", 500.0], ["farm_fuel_book", "x"],
+		["farm_fuel_proving", "bad"],
+		["farm_fuel_proving", { "day": 1 }],
+		["farm_fuel_proving", { "day": -1, "meter_reading": 10.0, "prover_reading": 10.0, "temp_c": 15.0 }],
+		["farm_fuel_proving", { "day": 1, "meter_reading": -1.0, "prover_reading": 10.0, "temp_c": 15.0 }],
+		["farm_fuel_proving", { "day": 1, "meter_reading": 10.0, "prover_reading": 10.0, "temp_c": INF }],
+		["farm_fuel_proving", { "day": 1, "meter_reading": 10.0, "prover_reading": "x", "temp_c": 15.0 }],
+	]
+	var problem: String = ""
+	for c: Array in cases:
+		var bad: Dictionary = base.duplicate(true)
+		bad[c[0]] = c[1]
+		if problem == "" and loaded.farm_dict_problem(bad) == "":
+			problem = "Bad %s must be rejected: %s" % [c[0], c[1]]
+	gs.free()
+	loaded.free()
+	return problem
