@@ -21,6 +21,8 @@ const ON_FOOT_REFUSED: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 ## Slice 338: interact in your own rover with nothing in reach.
 const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
+## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
+const NPC_TALK_REACH_M: float = 2.5
 ## Slice 338: the lights key on the farm, where the headlights switch themselves.
 const HEADLIGHTS_AUTOMATIC: String = "The rover's headlights are automatic here: on at night and in storms."
 ## [PLACEHOLDER] A hint line comes again only after the rover moves this far, or this long.
@@ -124,6 +126,8 @@ var _walkers: FarmWalkers
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
 var _animals: WildAnimals
+## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
+var _npc_view: NpcView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
@@ -361,6 +365,18 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_walkers)
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
+	_npc_view = NpcView.make(NpcRounds.FARM)
+	$WorldView/WorldViewport/World.add_child(_npc_view)
+	_npc_view.sync(0.0)
+	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
+	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
+	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
+	if bay_model != null:
+		bay_model.set_part_visible("bram", false)
+		for stand_in: StringName in [&"BramBody", &"BramHead"]:
+			var part: Node3D = bay_model.get_node_or_null(NodePath(stand_in)) as Node3D
+			if part != null:
+				part.visible = false
 	pit_water.changed.connect(_walkers.leave_deep_water)
 	_show_dug()
 	_last_band = _rover.get_drift_band()
@@ -654,7 +670,7 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return _frost_pool_target()
+		return _frost_pool_or_npc()
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -682,8 +698,51 @@ func verb_target() -> Dictionary:
 	elif _bram_bay.rover_inside:
 		pad = _bram_bay if not GameState.has_wide_treads else null
 	if pad == null:
-		return _frost_pool_target()
+		# A pad the rover is on takes the key even when it refuses: no talking there.
+		return _frost_pool_target() if _rover_on_a_pad() else _frost_pool_or_npc()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
+
+
+## Slice 372: the frost pool's verb, or else talking to Bram or Dr. Lin when one is near.
+func _frost_pool_or_npc() -> Dictionary:
+	var frost_pool: Dictionary = _frost_pool_target()
+	return frost_pool if not frost_pool.is_empty() else _npc_target()
+
+
+## True while this player's rover sits on a pad whose interact press answers (or refuses).
+func _rover_on_a_pad() -> bool:
+	for pad: ParkingPad in [_notice_pad, _cal_pad, _tunnel_pad, _aquifer_pad, _mine_pad, _ruin_pad, _ice_pad, _valles_pad, _olympus_pad, _polar_pad, _bram_bay]:
+		if pad != null and pad.rover_inside:
+			return true
+	return false
+
+
+## Slice 372: Bram or Dr. Lin within NPC_TALK_REACH_M of where this player stands, as
+## {at, verb, action, npc}, or {}. Not for a passenger: they hop off first.
+func _npc_target() -> Dictionary:
+	if _npc_view == null or CoopWalkers.is_riding(GameState.local_player_id):
+		return {}
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return {}
+	var id: String = _npc_view.nearest(Vector2((standing as Vector3).x, (standing as Vector3).z), NPC_TALK_REACH_M)
+	if id == "":
+		return {}
+	return {"at": _npc_view.figure(id).global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+
+
+## The character the interact key would talk to now ("" for none): only when it is the
+## verb verb_target settles on, so the prompt and the key always agree.
+func _npc_chosen() -> String:
+	var target: Dictionary = _npc_target()
+	if target.is_empty():
+		return ""
+	return target["npc"] if verb_target().get("npc", "") == target["npc"] else ""
+
+
+## Talks to Bram or Dr. Lin (NpcTalk); the line goes in the log.
+func _talk_to_npc(id: String) -> void:
+	await NpcTalk.talk(id, _hud.push_log)
 
 
 ## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
@@ -1708,6 +1767,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
+	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
+		get_viewport().set_input_as_handled()
+		_talk_to_npc(_npc_chosen())
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
@@ -1763,6 +1826,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_try_trade()
+	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
+		get_viewport().set_input_as_handled()
+		_talk_to_npc(_npc_chosen())
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()

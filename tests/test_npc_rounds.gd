@@ -1056,7 +1056,9 @@ func test_dome_legs_miss_the_furniture_and_stops_hide_no_console() -> String:
 	for node: Node in dome.find_children("*", "CollisionShape3D", true, false):
 		var shape: CollisionShape3D = node as CollisionShape3D
 		var owner_area: Area3D = shape.get_parent() as Area3D
-		if shape.shape != null and owner_area != null and owner_area.collision_layer & 8 != 0 and owner_area.input_ray_pickable:
+		# The figures' own clicks (slice 372) stand where the figures do: not consoles to hide.
+		if shape.shape != null and owner_area != null and owner_area.collision_layer & 8 != 0 and owner_area.input_ray_pickable \
+				and not owner_area.is_in_group(NpcView.CLICK_GROUP):
 			clicked.append(shape)
 	if cameras.is_empty() or clicked.size() < 6:
 		problems.append("The dome scene must have a camera and things to click, got %d and %d." % [cameras.size(), clicked.size()])
