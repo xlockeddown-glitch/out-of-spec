@@ -310,7 +310,6 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	if CuteLook.enabled():
 		for post: MeshInstance3D in _posts:
 			CuteProps.column(post, GANTRY_HEIGHT_M, GANTRY_POST_M * 1.65, CuteProps.INK)
-			CuteProps.round_part(post, Vector3.DOWN * (GANTRY_HEIGHT_M * 0.5 - 0.23), 0.57, 0.46, CuteProps.INK, true)
 		CuteProps.header(beam, GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_POST_M, CuteProps.CORAL)
 	add_child(_gantry)
 	# The terminal: a post, a screen on its north face and a clickable box.
@@ -390,6 +389,8 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 func _seat(post: MeshInstance3D, foot: float, top: float, height: float) -> void:
 	post.position.y = (top + foot) * 0.5
 	post.scale.y = (top - foot) / height
+	if CuteLook.enabled():
+		CuteProps.hold_trims(post, height)
 
 
 ## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.

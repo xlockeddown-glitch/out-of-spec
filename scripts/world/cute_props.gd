@@ -47,6 +47,17 @@ static func column(post: MeshInstance3D, height: float, width: float, trim: Colo
 	round_part(post, Vector3.UP * (height - width) * 0.5, width * 0.5, width, trim)
 
 
+## Keeps a stretched column's trims their own size, at the same distance from its ends.
+static func hold_trims(post: MeshInstance3D, height: float) -> void:
+	for trim: Node3D in post.get_children():
+		if not trim.has_meta(&"held"):
+			trim.set_meta(&"held", Vector2(trim.position.y, trim.scale.y))
+		var held: Vector2 = trim.get_meta(&"held")
+		var end := height * 0.5 * signf(held.x)
+		trim.position.y = end - (end - held.x) / post.scale.y
+		trim.scale.y = held.y / post.scale.y
+
+
 static func arch(span: float, width: float) -> Mesh:
 	var blank := BoxMesh.new()
 	blank.size = Vector3(span, width, width)

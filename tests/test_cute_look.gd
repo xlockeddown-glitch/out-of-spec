@@ -1,4 +1,6 @@
 extends RefCounted
+
+const CuteProps := preload("res://scripts/world/cute_props.gd")
 ## The prototype is local-only and defaults to the shipped look.
 
 
@@ -103,3 +105,39 @@ func test_post_shader() -> String:
 		if not names.has(name):
 			return "Cute post shader lacks %s" % name
 	return ""
+
+
+## Slice 365: cute props keep the broken/repaired look, the seasonal paths and the gantry trims.
+func test_cute_props_switch_on() -> String:
+	var previous: String = GameSettings.path
+	GameSettings.path = "user://test_cute_props_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	GameSettings.set_cute_look(true)
+	var problem: String = ""
+	if CuteLook.model_path("res://assets/voxels/boulder_a_mossy.glb") != "res://assets/voxels_cute/boulder_a_mossy.glb":
+		problem = "Mossy boulder has no cute model"
+	var parent := Node3D.new()
+	LiftBeacon.add_at(parent, Vector3.ZERO, false)
+	var beacon := parent.get_node("LiftBeacon") as Node3D
+	if not LiftBeacon.is_broken(beacon):
+		problem = "Cute beacon added unrepaired does not look broken"
+	LiftBeacon.set_repaired(beacon, true)
+	if LiftBeacon.is_broken(beacon):
+		problem = "Cute beacon still looks broken after repair"
+	var post := MeshInstance3D.new()
+	CuteProps.column(post, 4.0, 0.5, CuteProps.INK)
+	var foot := post.get_child(0) as Node3D
+	var gap: float = foot.position.y + 2.0
+	post.scale.y = 1.5
+	CuteProps.hold_trims(post, 4.0)
+	CuteProps.hold_trims(post, 4.0)
+	if not is_equal_approx((foot.position.y + 2.0) * 1.5, gap) or not is_equal_approx(foot.scale.y * 1.5, 1.0):
+		problem = "Stretched gantry post stretches its foot"
+	post.free()
+	parent.free()
+	GameSettings.set_cute_look(false)
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = previous
+	GameSettings.reset()
+	return problem
