@@ -10,7 +10,7 @@ STONES = {
     "boulder_b": (20,18,25,"#E8A078",-.32,.69),
     "boulder_c": (20,20,20,"#BC7978", .13,1.04),
     "boulder_d": (15,15,15,"#E49A81",-.2,.82),
-    "env_lichen_crust_rock": (10,8,10,"#958294",.22,.76),
+    "env_lichen_crust_rock": (10,8,10,"#A79AAE",.22,.76),
     "env_ventifact_rock": (14,12,10,"#CD9187",.42,.85),
     "env_ventifact_rock_b": (16,7,12,"#BD8391",-.38,.73),
     "env_layered_outcrop": (20,14,12,"#A06F7D",.2,.8),
@@ -68,11 +68,60 @@ BLOCKS = {
 }
 
 
+def lichen_rock(m, clay):
+    # Project both the pebble and its lichen through the same skewed dome.
+    def pebble(cx, cz, rx, rz, height, lean, patches):
+        def surface(directions):
+            x, y, z = np.moveaxis(directions, -1, 0)
+            swell = 1 + .075*z*(3*x*x-z*z) - .1*y
+            return np.stack([cx + rx*x*swell + lean*y,
+                             height*(y + .38)*(1 - .11*x + .06*z),
+                             cz + rz*z*swell - lean*y*y*.5], axis=-1)
+
+        a, t = np.meshgrid(np.arange(28)*pi/14, np.linspace(np.arccos(-.38), .0001, 11))
+        grid = surface(np.stack([np.sin(t)*np.cos(a), np.cos(t), np.sin(t)*np.sin(a)], axis=-1))
+        grid[0, :, 1] = 0
+        base = grid[0].mean(axis=0)
+        grid = np.vstack([base + .0001*(grid[:1]-base), grid])
+        colors = np.full(grid[:-1].shape[:2], clay)
+        colors[:2] = "#958294"
+        skin(m, grid, colors)
+
+        # Scalloped islands with a rolled dark edge that sinks into the stone.
+        a = np.arange(20)*pi/10
+        t = np.array([1, .98, .9, .72, .44, .23, .0001])[:, None]
+        lift = np.array([.975, 1.015, 1.03, 1.04, 1.05, 1.055, 1.055])
+        for axis, width, depth in patches:
+            edge = 1 + .17*np.sin(3*a + axis[0]) + .12*np.cos(5*a + axis[2])
+            r = t*edge
+            # Move the pale growth off centre towards the uphill edge.
+            u = r*np.cos(a) - .45*axis[0]*(1-t)
+            v = r*np.sin(a) - .45*axis[2]*(1-t)
+            local = np.stack([width*u, np.ones_like(r), depth*v], axis=-1)
+            local /= np.linalg.norm(local, axis=-1, keepdims=True)
+            patch = surface((local @ rotation_to(axis).T)*lift[:, None, None])
+            moss = np.full((len(patch)-1, len(a)), "#79AE50")
+            moss[:2] = "#477950"
+            moss[-2:] = "#ABCF58"
+            skin(m, patch, moss)
+
+    pebble(-.23, -.17, .95, .93, 1.13, -.11, [
+        ((.23, 1, .48), .91, .6), ((-.78, .75, -.36), .63, .36),
+        ((.37, .62, -.85), .42, .25)])
+    pebble(.63, -.28, .59, .7, .66, .08, [
+        ((.58, 1, .27), .46, .77)])
+    pebble(.02, .69, .64, .49, .41, -.06, [
+        ((-.25, 1, .53), .42, .37)])
+
+
 def stone(m):
     name, season = m.name, ""
     if name not in STONES:
         name, season = name.rsplit("_",1)
     w,h,d,clay,lean,_ = STONES[name]
+    if name == "env_lichen_crust_rock":
+        lichen_rock(m, clay)
+        return m.fit((w,h,d))
     if season == "rain":
         clay = "#965966"
         m.roughness = .22
@@ -125,7 +174,7 @@ def stone(m):
                 colors[7+k//5,25+k] = "#F5C298"
         skin(m,grid,colors)
 
-        if not (snow or season in ("mossy","overrun") or "lichen" in name):
+        if not (snow or season in ("mossy","overrun")):
             continue
         if name=="boulder_d" and i and season=="mossy":
             continue
@@ -134,7 +183,7 @@ def stone(m):
             edge -= .49*np.maximum(0,-z)**3
         elif name=="boulder_a":
             edge += .26-.52*x*(-1)**i
-        elif name=="boulder_c" or "lichen" in name:
+        elif name=="boulder_c":
             edge += .16+.26*np.sin(3*a)
         if season=="overrun":
             edge -= .19
