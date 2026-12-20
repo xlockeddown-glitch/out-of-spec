@@ -49,7 +49,6 @@ const FILL := {
 		["env_dust_drift", 0.8], ["env_greenhouse_moss_patch", 0.7]],
 }
 
-static var _roads: Array[Array] = []
 static var _pads: Array[Rect2] = []
 static var _circles: Array[Vector3] = []
 var pieces: Array[Dictionary] = []
@@ -64,30 +63,22 @@ var _steam: Dictionary = {}
 var _clay := StandardMaterial3D.new()
 
 
+## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
 static func on_drawn_path(at: Vector2, margin: float) -> bool:
-	if _roads.is_empty():
+	if DrawnPaths.on_drawn_path(at, margin):
+		return true
+	if _pads.is_empty():
 		_pads = RoadSurface.pad_rects()
 		_circles.clear()
-		for i: int in PathNetwork.paths().size():
-			var rows := RoadSurface.samples(RoadSurface.drawing_line(i), true)
-			if rows.is_empty():
-				continue
-			var bounds := Rect2(rows[0][0], Vector2.ZERO)
-			for row: Array in rows:
-				bounds = bounds.expand(row[0])
-			_roads.append([bounds, rows])
 		for id: String in PathNetwork.nodes():
 			if PathNetwork.is_junction(id):
 				continue
-			var box := RoadSurface.destination(id)
+			var box := PathNetwork.footprint(id)
 			if box.has_area():
 				_pads.append(box)
 			else:
 				var pos := PathNetwork.node_at(id)
 				_circles.append(Vector3(pos.x, pos.y, 2))
-		for plaza: Dictionary in StationLayout.plazas():
-			var pos := StationLayout.point(plaza.at)
-			_circles.append(Vector3(pos.x, pos.y, RoadSurface.plaza_m(plaza)))
 	var extra := margin + RoadSurface.FILLET_M
 	for pad: Rect2 in _pads:
 		if pad.grow(extra).has_point(at):
@@ -95,14 +86,6 @@ static func on_drawn_path(at: Vector2, margin: float) -> bool:
 	for circle: Vector3 in _circles:
 		if at.distance_to(Vector2(circle.x, circle.y)) <= extra + circle.z:
 			return true
-	var width := RoadSurface.reach_m(true) + extra
-	for road: Array in _roads:
-		if not road[0].grow(width).has_point(at):
-			continue
-		var rows: Array = road[1]
-		for i: int in rows.size() - 1:
-			if BiomeData.segment_gap(at, rows[i][0], rows[i + 1][0]) <= width:
-				return true
 	return false
 
 
@@ -123,6 +106,12 @@ func _reserve() -> void:
 	_obstacle(Shuttle.TERMINAL_AT, Shuttle.REACH_M)
 	_obstacle(GameState.tractor_errand_at(), GameState.TRACTOR_REACH_M)
 	_obstacle(Vector2(GameState.SENTINEL_AT.x, GameState.SENTINEL_AT.z), GameState.SENTINEL_REACH_M)
+	# Where the cute look draws its lamps and signs.
+	for id: StringName in RoadLamps.lamp_ids():
+		for at: Vector2 in DrawnPosts.lamps(id):
+			_obstacle(at, 0.5)
+	for entry: Dictionary in ExitSignposts.signs():
+		_obstacle(DrawnPosts.exit_sign(entry), 1.0)
 	for edge: Dictionary in RoadEdges.pieces(_seed):
 		_obstacle(edge.at, RoadEdges.piece_reach_m())
 	for prop: Dictionary in SurfaceScatter.props(_seed):
@@ -302,7 +291,7 @@ func layout(world_seed: int) -> void:
 	_roll = 0
 	pieces = []
 	_near.clear()
-	_roads.clear()
+	_pads.clear()
 	_reserve()
 	for biome: StringName in SITES:
 		for site: String in SITES[biome]:

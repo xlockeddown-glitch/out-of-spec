@@ -49,6 +49,13 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 			return "Drawn road or pad under %s" % at
 		if p.site == "" and OuterFill.on_drawn_path(at, r + 5.3):
 			shoulders += 1
+		for id: StringName in RoadLamps.lamp_ids():
+			for post: Vector2 in DrawnPosts.lamps(id):
+				if at.distance_to(post) < r + 0.5:
+					return "Drawn lamp inside a piece at %s" % at
+		for entry: Dictionary in ExitSignposts.signs():
+			if at.distance_to(DrawnPosts.exit_sign(entry)) < r + 1.0:
+				return "Drawn exit sign inside a piece at %s" % at
 		for plaza: Dictionary in StationLayout.plazas():
 			if at.distance_to(StationLayout.point(plaza.at)) < StationLayout.plaza_radius(plaza) + 5.0 + r:
 				return "Plaza encroachment at %s" % at
