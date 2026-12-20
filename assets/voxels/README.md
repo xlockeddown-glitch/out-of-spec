@@ -103,7 +103,7 @@ Rocks: each rock is a `StaticBody3D` on `collision_layer = 5` (world + signal_oc
 | `steam_vent.glb` | Basalt Ridge column field, with steam particles |
 | `cracked_crater.glb` | Basalt Ridge impact site and Lab Quarter lander wreck |
 | `frozen_pond.glb` | Frost Flats, with a snow lip and bands of blue ice |
-| `snow_pebbles.glb` | Frost Flats pond edge and scattered groups |
+| `snow_pebbles.glb` | Frost Flats pond edge |
 | `polar_ice_spire.glb` | Frost Flats pond and ridge |
 | `polar_frost_drift.glb` | Frost Flats snow banks |
 
