@@ -25,7 +25,7 @@ var _closing: bool = false
 static func open_for(from: Node, npc_id: String) -> bool:
 	if not is_instance_valid(from) or not from.is_inside_tree():
 		return false
-	var problem: String = GameState.npc_reach_problem(npc_id)
+	var problem: String = GameState.npc_reach_problem(npc_id, GameState.local_player_id)
 	if problem != "":
 		GameState.phone_message.emit(problem)
 		return false
@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 
 
 func _begin_talk() -> void:
-	if not GameState.talked_today(npc_id):
+	if not GameState.talked_today(npc_id, GameState.local_player_id):
 		_busy = true
 		_refresh()
 		# The bay or shop may already be recording its daily greeting.
@@ -115,7 +115,7 @@ func _begin_talk() -> void:
 			if _closing or not is_inside_tree():
 				return
 		var problem: String = ""
-		if not GameState.talked_today(npc_id):
+		if not GameState.talked_today(npc_id, GameState.local_player_id):
 			problem = await FarmCommands.request(&"talk_to_npc", [npc_id])
 		if _closing or not is_inside_tree():
 			return
@@ -182,23 +182,23 @@ func _refresh() -> void:
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
 	_label(_reply, SkillsUI.TEXT, 22)
-	var offer: Dictionary = GameState.npc_mood_quest(npc_id)
+	var offer: Dictionary = GameState.npc_mood_quest(npc_id, GameState.local_player_id)
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
 		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
-		_add_action("Accept", &"accept_mood_quest", [offer["id"]])
-		_add_action("Not now", &"decline_mood_quest", [offer["id"]])
+		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
+		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var crop_id: String = _gift_crop()
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
 		if _choices.size() >= (3 if crop_id == "" else 2):
 			break
 		var replies: Dictionary = choice["replies"]
-		_add_choice(choice["text"], &"npc_choose", [npc_id, choice["id"]], replies.get(mood["mood"], replies[_character["normal_mood"]]))
+		_add_choice(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
 	if crop_id != "":
 		var gifts: Dictionary = _character["gifts"]
 		var kind: String = "liked" if crop_id in gifts["liked"] else "disliked" if crop_id in gifts["disliked"] else "neutral"
-		_add_choice("Give a %s" % GameState.crop_name(crop_id), &"npc_gift", [npc_id, crop_id], gifts["replies"][kind])
+		_add_choice("Give a %s" % GameState.crop_name(crop_id), FarmCommands.request.bind(&"npc_gift", [npc_id, crop_id]), gifts["replies"][kind])
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
@@ -220,22 +220,22 @@ func _record_offer() -> void:
 		_refresh()
 
 
-func _add_action(line: String, action: StringName, args: Array, reply: String = "") -> Button:
-	var button: Button = _button(line, _act.bind(action, args, reply))
+func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
+	var button: Button = _button(line, _act.bind(ask, reply))
 	_rows.add_child(button)
 	_stops.append(button)
 	return button
 
 
-func _add_choice(line: String, action: StringName, args: Array, reply: String) -> void:
-	_choices.append(_add_action("%d. %s" % [_choices.size() + 1, line], action, args, reply))
+func _add_choice(line: String, ask: Callable, reply: String) -> void:
+	_choices.append(_add_action("%d. %s" % [_choices.size() + 1, line], ask, reply))
 
 
-func _act(action: StringName, args: Array, reply: String) -> void:
+func _act(ask: Callable, reply: String) -> void:
 	if _busy or _closing:
 		return
 	_busy = true
-	var problem: String = await FarmCommands.request(action, args)
+	var problem: String = await ask.call()
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
