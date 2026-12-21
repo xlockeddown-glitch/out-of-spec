@@ -8,6 +8,7 @@ const ZONE_MODELS: Array[String] = [
 	"zone_salt_crust", "zone_polar_co2_slab", "zone_cave_drip_pool",
 	"maybe_shed", "maybe_chute", "maybe_robot",
 	"marmalade_rover", "claim_board", "claim_stake",
+	"sighting_mark", "check_post", "patch_sign",
 ]
 
 

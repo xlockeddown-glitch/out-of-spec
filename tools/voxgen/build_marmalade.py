@@ -384,23 +384,142 @@ def claim_stake() -> Model:
     return m
 
 
+def sighting_mark() -> Model:
+    m = Model("sighting_mark")
+    # Wheel centres match the rover's 1.9 m track. Flush entry, rolled stops at -Z.
+    for side in (-1, 1):
+        for i in range(14):
+            x = side * (12 + i) - int(side < 0)
+            edge = min(i, 13 - i)
+            end = 35 - max(0, 2 - edge)
+            m.box("rails", x, x, 0, 0, -27, end, BARK)
+            for z in range(-27, end + 1):
+                color = ORANGE if (z + i // 2) % 14 < 7 else MILK
+                wear = (x * 23 + z * 7 + x * z + z*z) % 53
+                if edge == 0:
+                    color = BRASS if z in (-19, 1, 21, 31) else BRONZE
+                elif wear < 4 or (edge == 1 and z % 11 < 3):
+                    color = RUST if wear == 0 else BISCUIT
+                m.put("rails", x, int(z <= 32), z, color)
+            for z, h in enumerate((2, 3, 4, 4, 3, 2), -28):
+                m.box("stops", x, x, 0, h - 1, z, z, PINE)
+                m.put("stops", x, h, z, LEAF if z == -26 else SAGE)
+        for z in (-25, 27):
+            x = 26 if side > 0 else -27
+            for j in range(6):
+                w = 3 - max(0, j - 3)
+                m.box("anchors", x + side*j, x + side*j, 0, 0, z - w, z + w, IRON)
+            stack(m, "anchors", side * 29, z, 1, [(1, 2, BRONZE), (1, 1.5, BRASS)])
+        for u in (14, 23):
+            x = side * u - int(side < 0)
+            m.box("stops", x - 1, x + 1, 3, 4, -25, -25, BRONZE)
+            m.put("stops", x, 4, -25, GOLD)
+
+    # Paint sits one voxel off the ground, with a broken tail and scuffed edges.
+    for z in range(-20, 23):
+        if z in (12, 13, 18, 19):
+            continue
+        half = min(10, 1 + (z + 20) * 3 // 4) if z < -6 else 3
+        for x in range(-half, half):
+            edge = x in (-half, half - 1) or z == -7 and abs(x + .5) > 3
+            color = ORANGE if edge else MILK
+            m.put("arrow", x, 0, z, BISCUIT if (x*7 - z*3) % 37 == 0 else color)
+
+    stack(m, "post", 23, -32, 0, [(2, 4, IRON), (1, 4, BRASS), (8, 2.5, MOSS),
+                                  (2, 3, BRONZE), (6, 2.5, SAGE)])
+    m.box("plate", 14, 31, 13, 21, -30, -29, PINE)
+    m.box("plate", 15, 30, 14, 20, -28, -28, MILK)
+    for x in (14, 31):
+        m.put("plate", x, 17, -28, GOLD)
+    return m
+
+
+def check_post() -> Model:
+    m = Model("check_post")
+    stack(m, "concrete", 0, 0, 0, [(1, 6.2, TIN), (4, 6.2, "#B0A49F"), (1, 5.5, SILVER)])
+    for x, z in ((-4, -3), (-3, 3), (3, -4), (3, 2)):
+        m.put("concrete", x, 6, z, IRON)
+    stack(m, "rod", 0, 0, 6, [(2, 4, IRON), (1, 3.5, BRASS), (2, 3, BRONZE)]
+          + [(4, 2.2, c) for c in (INK, MILK, ORANGE, MILK, INK, MILK, ORANGE)]
+          + [(1, 3, BRASS), (3, 2.5, INK)])
+    # A recessed enamel bullseye in a brass bezel, with a dark back.
+    for r, z0, z1, c in ((4, -3, -2, MOSS), (6.1, -1, 0, BRONZE), (6.1, 1, 2, BRASS),
+                         (5, 2, 2, INK), (3.6, 2, 2, MILK), (2, 2, 2, RED)):
+        disc(m, "target", 0, 46, r, z0, z1, c)
+    for x in range(-6, 6):
+        for y in range(40, 52):
+            if 5 < hypot(x + .5, y - 45.5) <= 6.1:
+                m.put("target", x, y, 3, GOLD if y >= 49 else BRASS)
+    return m
+
+
+def patch_sign() -> Model:
+    m = Model("patch_sign")
+    # The lower timber bows left, then a lashed extension leans into the wind.
+    for y in range(81):
+        x = -(min(y, 24) // 6) + max(0, y - 30) // 3
+        m.box("pole", x - 2, x + 1, y, y, -1, 2, CEDAR)
+        m.box("pole", x - 2, x - 2, y, y, -1, 2, OAK)
+        m.put("pole", x, y, -1, HONEY)
+        if y in (9, 10, 48, 50, 51):
+            m.box("lashings", x - 3, x + 2, y, y, -2, 3, BISCUIT if y % 2 else HIDE)
+    stack(m, "shoe", 0, 0, 0, [(2, 5.7, IRON), (4, 5, MOSS), (1, 5, LEAF), (1, 4, BRONZE)])
+    stack(m, "cap", 12, 1, 80, [(1, 3, BRONZE), (2, 3.2, BRASS), (1, 2.2, GOLD)])
+    for y, x in ((60, 6), (76, 11)):
+        m.box("ties", x - 3, x + 2, y, y + 1, -3, 3, BARK)
+        m.put("ties", x, y + 1, -3, GOLD)
+    # A broad waving fly, torn into unequal tails. The sun catches the top hem.
+    for row, tear in enumerate((0, 1, 3, 6, 3, 2, 2, 1, 0, 2, 4, 7, 5, 4, 3, 2, 3, 1, 0, 0)):
+        for x in range(-16 + tear, 5 + row // 3):
+            y = 58 + row + round(2 * sin((x + 5) / 4))
+            z = round(2 * sin(x / 3)) - 1
+            color = PEEL if z > -1 else ORANGE if z > -3 else JAM
+            if row == 19:
+                color = AMBER
+            elif row == 0:
+                color = RED
+            elif x == 2 + row // 3:
+                color = THREAD
+            m.box("flag", x, x, y, y, z, z + 1, color)
+            if -6 <= x <= 0 and 4 <= row <= 9:
+                stitch = (x in (-6, 0) and row % 2) or (row in (4, 9) and x % 2)
+                m.put("patch", x, y, z - 1, MILK if stitch else HIDE)
+
+    # A clear, flat panel on the -Z side. Keep grain and nails on the surround.
+    for y in (28, 34, 40):
+        m.box("board", -16, 15, y, y + 5, -5, -2, HONEY)
+        m.box("board", -16, 15, y, y, -5, -2, OAK)
+        for x in (-16, 14):
+            m.box("board", x, x + 1, y + 1, y + 5, -6, -5, CEDAR)
+            m.put("board", x + 1, y + 3, -6, BRASS)
+    m.box("board", -14, 13, 30, 43, -6, -6, GRAIN)
+    for x, y, width in ((-13, 44, 6), (-9, 45, 5), (5, 45, 7), (2, 29, 5), (-8, 29, 3)):
+        m.box("board", x, x + width, y, y, -5, -5, CEDAR)
+    for x, y in ((-16, 28), (14, 45), (13, 28), (-14, 45)):
+        m.clear_box(x, x + 2, y, y, -6, -2)
+    return m
+
+
 def preview_sheet(models):
     from PIL import Image, ImageDraw, ImageFont
 
-    views = (("Roz’s rover", 980, 36, 35), ("Claim board", 780, -14, 17), ("Claim stake", 470, -20, 19))
-    sheet = Image.new("RGB", (sum(v[1] for v in views) + 24, 836), "#FFF6E9")
+    views = (("Roz’s rover", 980, 36, 35), ("Claim board", 780, -14, 17), ("Claim stake", 470, -20, 19),
+             ("Sighting mark", 1100, 157, 49), ("Check post", 470, 160, 12), ("Patch sign", 660, -17, 11))
+    sheet = Image.new("RGB", (2254, 1666), "#FFF6E9")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=32)
-    left = 6
-    for model, (title, width, yaw, tilt) in zip(models, views):
-        sheet.paste(preview(model, width, 760, yaw, tilt), (left, 6))
-        draw.text((left + 18, 780), title, fill=BARK, font=font)
+    for i, (model, (title, width, yaw, tilt)) in enumerate(zip(models, views)):
+        if i % 3 == 0:
+            left = 6
+        top = i // 3 * 830
+        sheet.paste(preview(model, width, 760, yaw, tilt), (left, top + 6))
+        draw.text((left + 18, top + 780), title, fill=BARK, font=font)
         left += width + 6
     sheet.save(Path(__file__).parent / "sheets" / "marmalade.png")
 
 
 if __name__ == "__main__":
-    models = (marmalade_rover(), claim_board(), claim_stake())
+    models = (marmalade_rover(), claim_board(), claim_stake(), sighting_mark(), check_post(), patch_sign())
     for model in models:
         model.write_glb(OUT / f"{model.name}.glb")
         model.write_vox(OUT / "source" / f"{model.name}.vox")
