@@ -126,7 +126,7 @@ func _turn_to(farm: GameStateScript, notch: int) -> void:
 ## Valve to mid-band by the TRUE pressure, push, pipe: one whole section.
 func _section(farm: GameStateScript) -> String:
 	_turn_to(farm, _valve_near(farm, 120.0))
-	var pushed: Dictionary = farm.well_push(HOST)
+	var pushed: Dictionary = farm.well_push(-1, -1, -1, HOST)
 	if not pushed.ok or farm.well_state.last != "ok":
 		return "A mid-band push should drill: %s" % [pushed.line]
 	var piped: Dictionary = farm.well_pipe(HOST)
@@ -202,9 +202,9 @@ func test_who_may_work_it() -> String:
 			func(who: String) -> Dictionary: return farm.well_trim(who),
 			func(who: String) -> Dictionary: return farm.well_valve(3, who),
 			func(who: String) -> Dictionary: return farm.well_listen(who),
-			func(who: String) -> Dictionary: return farm.well_push(who),
+			func(who: String) -> Dictionary: return farm.well_push(-1, -1, -1, who),
 			func(who: String) -> Dictionary: return farm.well_pipe(who),
-			func(who: String) -> Dictionary: return farm.well_reset(who)]
+			func(who: String) -> Dictionary: return farm.well_reset(-1, -1, -1, who)]
 		var before: Dictionary = farm.well_state.duplicate(true)
 		for call: Callable in calls:
 			if call.call(farm.MANAGER_ID).line != WellRig.line("players_only") or call.call("rover_bot").line != WellRig.line("players_only"):
@@ -244,9 +244,9 @@ func test_push_needs_the_rig_bolted_first() -> String:
 		var why: String = _up(farm, walkers, 18.0)
 		if why != "":
 			return why
-		if farm.well_push(HOST).line != WellRig.line("need_bolted") or farm.well_state.tries != 0:
+		if farm.well_push(-1, -1, -1, HOST).line != WellRig.line("need_bolted") or farm.well_state.tries != 0:
 			return "Push before bolting should be refused."
-		if farm.well_reset(HOST).line != WellRig.line("no_reset") or farm.well_pipe(HOST).ok:
+		if farm.well_reset(-1, -1, -1, HOST).line != WellRig.line("no_reset") or farm.well_pipe(HOST).ok:
 			return "Reset and pipe before bolting should be refused."
 		var legal: Array = WellRig.legal(farm)
 		if legal != ["bolt", "valve", "listen"]:
@@ -262,34 +262,39 @@ func test_push_needs_the_rig_bolted_first() -> String:
 	)
 
 
-func test_a_needle_held_mid_band_never_drills_first_try() -> String:
+func test_a_needle_in_the_green_never_drills() -> String:
 	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 		var signs: Dictionary = {}
-		for seed_value: int in range(1, 81):
+		var seen: int = 0
+		var offsets: Array[float] = [WellRig.num("OFFSET_MIN"), WellRig.num("OFFSET_MAX"), 25.0, 27.3]
+		for seed_value: int in range(1, 41):
 			farm.world_seed = seed_value
 			farm.well_secret = {}
 			_fake(farm, walkers, 0.0)
 			farm.well_secret = {}
-			var offset: float = float(WellRig.ensure_secret(farm).offset)
-			if absf(offset) < WellRig.num("OFFSET_MIN") - 0.051 or absf(offset) > WellRig.num("OFFSET_MAX") + 0.051:
-				return "Seed %d drew an offset of %s." % [seed_value, offset]
-			signs[offset > 0.0] = true
-			WellRig._redial(farm)
-			var probe: Dictionary = farm.well_state.duplicate()
-			var best: int = 0
-			var gap: float = INF
-			for notch: int in WellRig.whole("VALVE_MAX") + 1:
-				probe.valve = notch
-				var shown: float = WellRig.dial_for(probe, offset)
-				if absf(shown - 120.0) < gap:
-					gap = absf(shown - 120.0)
-					best = notch
-			farm.well_valve(best, HOST)
-			if absf(float(farm.well_state.dial) - 120.0) > 3.0:
-				return "Seed %d: no notch puts the dial near mid-band (%s)." % [seed_value, farm.well_state.dial]
-			var pushed: Dictionary = farm.well_push(HOST)
-			if not pushed.ok or farm.well_state.last == "ok" or farm.well_state.depth != 0:
-				return "Seed %d (offset %s): holding the dial mid-band drilled." % [seed_value, offset]
+			var drawn: float = float(WellRig.ensure_secret(farm).offset)
+			if absf(drawn) < WellRig.num("OFFSET_MIN") - 0.051 or absf(drawn) > WellRig.num("OFFSET_MAX") + 0.051:
+				return "Seed %d drew an offset of %s." % [seed_value, drawn]
+			signs[drawn > 0.0] = true
+			offsets.append(drawn)
+		for offset: float in offsets:
+			for sign_value: float in [1.0, -1.0]:
+				_fake(farm, walkers, sign_value * offset)
+				for notch: int in WellRig.whole("VALVE_MAX") + 1:
+					farm.well_valve(notch, HOST)
+					if not WellRig.dial_in_band(farm.well_state):
+						continue
+					seen += 1
+					if WellRig.band(farm.well_state) == GaugeRules.IN:
+						return "Offset %s, notch %d: the dial reads green and the well is truly in band." % [sign_value * offset, notch]
+					var tries: int = int(farm.well_state.tries)
+					var pushed: Dictionary = farm.well_push(-1, -1, -1, HOST)
+					if not pushed.ok or farm.well_state.last == "ok" or farm.well_state.depth != 0 or farm.well_state.tries != tries + 1:
+						return "Offset %s, notch %d: a green dial drilled." % [sign_value * offset, notch]
+					if farm.well_state.stage == "bolted" and farm.well_state.mud < WellRig.whole("MUD_MAX"):
+						farm.well_reset(-1, -1, -1, HOST)
+		if seen < 20:
+			return "The sweep reached only %d green-dial notches." % seen
 		if signs.size() != 2:
 			return "The sweep should see both signs of offset."
 		if WellRig.draw_secret(5) != WellRig.draw_secret(5):
@@ -309,18 +314,18 @@ func test_burp_crack_and_ok_follow_the_true_pressure() -> String:
 		if low_green < 0 or low_grey < 0:
 			return "The test needs a low valve that shows green and one that doesn't."
 		_turn_to(farm, low_grey)
-		var said: Dictionary = farm.well_push(HOST)
+		var said: Dictionary = farm.well_push(-1, -1, -1, HOST)
 		if not said.ok or farm.well_state.last != "burp" or said.line != WellRig.line("burp") or farm.well_state.depth != 0:
 			return "A low, grey push should burp: %s" % [said.line]
 		if farm.well_state.tries != 1 or farm.well_state.burps != 1 or farm.well_state.mud != 6:
 			return "A burp counts a try and a burp and costs no mud."
 		_turn_to(farm, low_green)
-		said = farm.well_push(HOST)
+		said = farm.well_push(-1, -1, -1, HOST)
 		if farm.well_state.last != "burp_green" or said.line != WellRig.line("burp_green") or farm.well_state.burps != 2:
 			return "A low push on a green dial should burp_green: %s" % [said.line]
 		var high: int = _valve_where(farm, GaugeRules.HIGH)
 		_turn_to(farm, high)
-		said = farm.well_push(HOST)
+		said = farm.well_push(-1, -1, -1, HOST)
 		if farm.well_state.last != "crack" or farm.well_state.mud != 3 or farm.well_state.cracks != 1 or farm.well_state.tries != 3:
 			return "A high push should crack and cost 3 mud: %s" % [farm.well_state]
 		if said.line.contains(WellRig.line("crack_green")):
@@ -329,12 +334,12 @@ func test_burp_crack_and_ok_follow_the_true_pressure() -> String:
 			return "A crack drills nothing."
 		var mid: int = _valve_near(farm, 120.0)
 		_turn_to(farm, mid)
-		said = farm.well_push(HOST)
+		said = farm.well_push(-1, -1, -1, HOST)
 		if farm.well_state.last != "ok" or farm.well_state.depth != 1 or farm.well_state.stage != "drilling" or said.line != WellRig.line("drilled"):
 			return "A true in-band push should drill: %s" % [farm.well_state]
 		if farm.well_state.tries != 3:
 			return "A good push is not a failed try."
-		var again: Dictionary = farm.well_push(HOST)
+		var again: Dictionary = farm.well_push(-1, -1, -1, HOST)
 		if again.ok or again.line != WellRig.line("pipe_first"):
 			return "Drilling on before piping should be refused: %s" % [again.line]
 		if WellRig.problem(farm.well_state) != "":
@@ -352,7 +357,7 @@ func test_a_crack_on_a_green_dial_says_so() -> String:
 		if notch < 0:
 			return "A negative offset should leave a high valve that shows green."
 		_turn_to(farm, notch)
-		var said: Dictionary = farm.well_push(HOST)
+		var said: Dictionary = farm.well_push(-1, -1, -1, HOST)
 		if farm.well_state.last != "crack" or not said.line.contains(WellRig.line("crack_green")):
 			return "A crack on a green dial should say the gauge reads low: %s" % [said.line]
 		return ""
@@ -368,10 +373,10 @@ func test_mud_runs_out_and_the_hole_is_ruined() -> String:
 		if why != "":
 			return why
 		_turn_to(farm, 20)
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		if farm.well_state.mud != 3 or farm.well_state.last != "crack":
 			return "The first crack leaves 3 mud: %s" % [farm.well_state]
-		var said: Dictionary = farm.well_push(HOST)
+		var said: Dictionary = farm.well_push(-1, -1, -1, HOST)
 		var state: Dictionary = farm.well_state
 		if state.last != "ruined" or state.stage != "bolted" or state.depth != 0 or state.pipes != 0 or state.mud != 6 \
 				or float(state.ref) != -1.0 or not said.line.contains(WellRig.line("ruined")):
@@ -402,8 +407,9 @@ func test_listening_follows_the_true_band() -> String:
 			seen[want] = true
 		if seen.size() != 3:
 			return "Listening should be heard low, in and high across the valve."
-		if farm.well_state.tries != 0 or farm.well_state.hours != 1.0:
-			return "Listening costs no try and no time (bolting took 1 h)."
+		var want_hours: float = 1.0 + (WellRig.whole("VALVE_MAX") + 1) * WellRig.hours_for("listen")
+		if farm.well_state.tries != 0 or absf(farm.well_state.hours - want_hours) > 0.001:
+			return "Listening costs no try and %s h each (bolting took 1 h): %s." % [WellRig.hours_for("listen"), farm.well_state.hours]
 		return ""
 	)
 
@@ -489,7 +495,7 @@ func test_a_full_run_to_done() -> String:
 			return "The jobs should add up to %s h, got %s." % [want_hours, state.hours]
 		if not (WellRig.legal(farm) as Array).is_empty():
 			return "A done well has no jobs: %s" % [WellRig.legal(farm)]
-		for answer: Dictionary in [farm.well_push(HOST), farm.well_valve(3, HOST), farm.well_listen(HOST), farm.well_reset(HOST),
+		for answer: Dictionary in [farm.well_push(-1, -1, -1, HOST), farm.well_valve(3, HOST), farm.well_listen(HOST), farm.well_reset(-1, -1, -1, HOST),
 				farm.well_bolt(HOST), farm.well_pipe(HOST)]:
 			if answer.ok or answer.line != WellRig.line("done_already"):
 				return "A done well stays capped: %s" % [answer.line]
@@ -526,11 +532,11 @@ func test_reset_keeps_the_trim() -> String:
 		var trim: float = float(farm.well_state.trim)
 		if trim == 0.0:
 			return "The trim should have moved."
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		_turn_to(farm, 20)
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		var tries: int = farm.well_state.tries
-		var said: Dictionary = farm.well_reset(HOST)
+		var said: Dictionary = farm.well_reset(-1, -1, -1, HOST)
 		var state: Dictionary = farm.well_state
 		if not said.ok or state.stage != "bolted" or state.depth != 0 or state.pipes != 0 or state.valve != 0 or state.mud != 6 \
 				or float(state.ref) != -1.0 or state.last != "":
@@ -556,7 +562,8 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 		var spent: float = farm.well_state.hours
 		if absf(spent - WellRig.hours_for("bolt")) > 0.001:
 			return "Bolting took %s h." % spent
-		var steps: Array = [["check", farm.well_check], ["trim", farm.well_trim], ["push", farm.well_push], ["pipe", farm.well_pipe]]
+		var steps: Array = [["check", farm.well_check], ["trim", farm.well_trim], ["push", func(who: String) -> Dictionary: return farm.well_push(-1, -1, -1, who)], ["pipe", farm.well_pipe],
+			["listen", farm.well_listen]]
 		for step: Array in steps:
 			var before: float = GameClock.elapsed_days
 			var answer: Dictionary = (step[1] as Callable).call(HOST)
@@ -565,14 +572,15 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 			var used: float = (GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY
 			if absf(used - WellRig.hours_for(step[0])) > 0.001:
 				return "%s should take %s h of the clock, took %s." % [step[0], WellRig.hours_for(step[0]), used]
-		if absf((GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY - 2.0) > 0.001:
-			return "Check, trim, push and pipe take 2 h."
-		# Free jobs spend nothing.
+		if absf((GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY - 2.5) > 0.001:
+			return "Check, trim, push, pipe and listen take 2.5 h."
+		if WellRig.hours_for("listen") != 0.5:
+			return "Listening costs 0.5 h."
+		# The valve is free.
 		var mark: float = GameClock.elapsed_days
 		farm.well_valve(3, HOST)
-		farm.well_listen(HOST)
 		if GameClock.elapsed_days != mark:
-			return "The valve and listening take no time."
+			return "The valve takes no time."
 		# Late: 05:30 with the morning waiting.
 		GameClock.morning_waits = true
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 5.5)
@@ -580,15 +588,19 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 		var snapshot: Dictionary = farm.well_state.duplicate(true)
 		farm.well_valve(farm.well_state.valve, HOST)
 		snapshot.dial = farm.well_state.dial
-		for job: Dictionary in [farm.well_push(HOST), farm.well_reset(HOST)]:
+		for job: Dictionary in [farm.well_push(-1, -1, -1, HOST), farm.well_reset(-1, -1, -1, HOST), farm.well_listen(HOST)]:
 			if job.ok or job.line != GameState.NO_TIME_TONIGHT:
 				return "A job the night can't take should be refused with NO_TIME_TONIGHT: %s" % [job.line]
 		if farm.well_state != snapshot or GameClock.elapsed_days != late:
 			return "A refused job spends nothing and changes nothing."
 		# A job that fits still works.
-		if not farm.well_listen(HOST).ok:
-			return "Listening is free and fits."
+		if not farm.well_valve(4, HOST).ok:
+			return "The free valve still works late."
+		# With nobody waiting for the morning, listening works late and costs its half hour.
 		GameClock.morning_waits = false
+		var hours_before: float = farm.well_state.hours
+		if not farm.well_listen(HOST).ok or absf(farm.well_state.hours - hours_before - 0.5) > 0.001:
+			return "Listening late with no morning waiting should work and cost 0.5 h."
 		return ""
 	)
 
@@ -637,9 +649,9 @@ func test_there_is_never_a_dead_end() -> String:
 					"listen": answer = farm.well_listen(HOST)
 					"check": answer = farm.well_check(HOST)
 					"trim": answer = farm.well_trim(HOST)
-					"push": answer = farm.well_push(HOST)
+					"push": answer = farm.well_push(-1, -1, -1, HOST)
 					"pipe": answer = farm.well_pipe(HOST)
-					"reset": answer = farm.well_reset(HOST)
+					"reset": answer = farm.well_reset(-1, -1, -1, HOST)
 				if not answer.ok:
 					return "Run %d: a legal job (%s) was refused: %s" % [run, job, answer.line]
 				if WellRig.problem(farm.well_state) != "":
@@ -648,7 +660,7 @@ func test_there_is_never_a_dead_end() -> String:
 				if steps % 3 == 0 and farm.well_state.stage in ["bolted", "drilling"]:
 					farm.well_valve(_valve_near(farm, 120.0), HOST)
 					if farm.well_state.depth == farm.well_state.pipes:
-						farm.well_push(HOST)
+						farm.well_push(-1, -1, -1, HOST)
 					else:
 						farm.well_pipe(HOST)
 			if farm.well_state.stage != "done":
@@ -663,9 +675,9 @@ func test_problem_accepts_a_good_state_and_rejects_bad_ones() -> String:
 		if why != "":
 			return why
 		_turn_to(farm, _valve_near(farm, 120.0))
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		farm.well_pipe(HOST)
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		var good: Dictionary = farm.well_state.duplicate(true)
 		if WellRig.problem(good) != "" or WellRig.problem({}) != "":
 			return "A good state and the empty state should pass: " + WellRig.problem(good)
@@ -702,10 +714,10 @@ func test_problem_accepts_a_good_state_and_rejects_bad_ones() -> String:
 
 
 func test_secret_problem() -> String:
-	for ok: Variant in [{}, { "offset": 17.0 }, { "offset": -20.5 }, { "offset": 14.0 }, { "offset": -24.0 }, { "offset": 20 }]:
+	for ok: Variant in [{}, { "offset": 25.0 }, { "offset": -27.5 }, { "offset": 21.0 }, { "offset": -30.0 }, { "offset": 24 }]:
 		if WellRig.secret_problem(ok) != "":
 			return "Should accept %s: %s" % [ok, WellRig.secret_problem(ok)]
-	for bad: Variant in [null, [], "x", { "offset": 5.0 }, { "offset": 0.0 }, { "offset": 40.0 }, { "offset": -40.0 }, { "offset": "17" },
+	for bad: Variant in [null, [], "x", { "offset": 5.0 }, { "offset": 17.0 }, { "offset": -14.0 }, { "offset": 0.0 }, { "offset": 40.0 }, { "offset": -40.0 }, { "offset": "17" },
 			{ "offset": NAN }, { "offset": 17.0, "junk": 1 }, { "junk": 17.0 }]:
 		if WellRig.secret_problem(bad) == "":
 			return "Should refuse %s." % [bad]
@@ -731,14 +743,14 @@ func test_a_guest_never_draws_the_secret() -> String:
 
 func test_old_save_and_save_round_trip() -> String:
 	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
-		var why: String = _bolted(farm, walkers, 18.0)
+		var why: String = _bolted(farm, walkers, 25.0)
 		if why != "":
 			return why
 		farm.owned_standards[WD1] = 0
 		_turn_to(farm, _valve_near(farm, 120.0))
 		farm.well_check(HOST)
 		farm.well_trim(HOST)
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		var state: Dictionary = farm.well_state.duplicate(true)
 		var secret: Dictionary = farm.well_secret.duplicate(true)
 		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
@@ -752,7 +764,7 @@ func test_old_save_and_save_round_trip() -> String:
 		if farm.well_state != state or farm.well_secret != secret:
 			return "The rig and its secret should survive a save: %s" % [farm.well_state]
 		_walk(walkers, HOST, Vector2(state.site[0], state.site[1]))
-		if not farm.well_pipe(HOST).ok or float(farm.well_state.dial) != WellRig.dial_for(farm.well_state, 18.0):
+		if not farm.well_pipe(HOST).ok or float(farm.well_state.dial) != WellRig.dial_for(farm.well_state, 25.0):
 			return "The loaded rig should keep working with the same offset."
 		# Bad saves.
 		var bad_state: Dictionary = saved.duplicate(true)
@@ -784,12 +796,112 @@ func test_well_changed_fires_on_each_job() -> String:
 			return "Set-up and bolting should each say the rig changed (%d)." % count[0]
 		farm.well_valve(5, HOST)
 		farm.well_listen(HOST)
-		farm.well_push(HOST)
+		farm.well_push(-1, -1, -1, HOST)
 		if count[0] != 5:
 			return "Every successful job emits well_changed (%d)." % count[0]
 		var before: int = count[0]
 		farm.well_pipe(HOST)  # refused: nothing drilled
 		if count[0] != before:
 			return "A refusal should not emit."
+		return ""
+	)
+
+
+func test_a_stale_push_or_reset_is_refused_and_costs_nothing() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _bolted(farm, walkers, 25.0)
+		if why != "":
+			return why
+		_turn_to(farm, _valve_near(farm, 120.0))
+		var valve: int = int(farm.well_state.valve)
+		var before: Dictionary = farm.well_state.duplicate(true)
+		var day: float = GameClock.elapsed_days
+		for seen: Array in [[valve + 1, 0, 0], [valve, 1, 0], [valve, 0, 1]]:
+			for answer: Dictionary in [farm.well_push(seen[0], seen[1], seen[2], HOST), farm.well_reset(seen[0], seen[1], seen[2], HOST)]:
+				if answer.ok or answer.line != WellRig.line("moved_on") or WellRig.line("moved_on") == "":
+					return "A stale or bad %s should be refused with moved_on: %s" % [seen, answer.line]
+			if farm.well_state != before or GameClock.elapsed_days != day:
+				return "A refused stale job changed the state or spent time (%s)." % [seen]
+		var pushed: Dictionary = farm.well_push(valve, 0, 0, HOST)
+		if not pushed.ok or farm.well_state.depth != 1:
+			return "A matching push should drill: %s" % [pushed.line]
+		if farm.well_reset(valve, 0, 0, HOST).ok:
+			return "A reset that saw the well before the drill is stale."
+		var mud: int = int(farm.well_state.mud)
+		if farm.well_state.depth != 1 or farm.well_state.mud != mud:
+			return "A stale reset changed the well."
+		var reset: Dictionary = farm.well_reset(valve, 0, 1, HOST)
+		if not reset.ok or farm.well_state.depth != 0 or farm.well_state.valve != 0:
+			return "A matching reset should pull the rig down: %s" % [reset.line]
+		# An empty `seen` is a direct call: the rules judge it as before.
+		if not farm.well_push(-1, -1, -1, HOST).ok:
+			return "A direct push without `seen` still works."
+		return ""
+	)
+
+
+func test_a_hostile_well_state_is_refused_even_by_a_guest() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _bolted(farm, walkers, 25.0)
+		if why != "":
+			return why
+		var good: Dictionary = farm.well_state.duplicate(true)
+		var hostile: Array[Dictionary] = [{ "trim": 1e300 }, { "trim": 2.0 * WellRig.num("OFFSET_MAX") + 6.0 }, { "cell0": [1000000, 0] },
+			{ "cell0": [0, -513] }, { "dial": NAN }, { "hours": INF }, { "ref": NAN }, { "trim": INF }]
+		for change: Dictionary in hostile:
+			if WellRig.problem(good.merged(change, true)) == "":
+				return "problem() accepted %s." % [change]
+		if WellRig.problem(good.merged({ "trim": 2.0 * WellRig.num("OFFSET_MAX") + 4.0 }, true)) != "":
+			return "A trim within twice the largest offset is fine."
+		var saved: Dictionary = farm.farm_to_dict()
+		saved.claim_state = ClaimCase.clean()
+		var guest: GameStateScript = GameStateScript.new()
+		guest.build_registry()
+		FarmCommands.guest = true
+		var refused: Array[String] = []
+		for change: Dictionary in hostile:
+			var bad: Dictionary = bytes_to_var(var_to_bytes(saved.duplicate(true)))
+			bad.well_state = good.merged(change, true)
+			refused.append(guest.farm_from_dict(bad))
+		FarmCommands.guest = false
+		var kept: bool = guest.well_state.is_empty()
+		guest.free()
+		if refused.has("") or not kept:
+			return "A guest took a hostile well_state: %s (kept empty: %s)." % [refused, kept]
+		return ""
+	)
+
+
+func test_reset_then_push_late_in_the_day() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _bolted(farm, walkers, 25.0)
+		if why != "":
+			return why
+		_turn_to(farm, _valve_near(farm, 120.0))
+		var valve: int = int(farm.well_state.valve)
+		if not farm.well_push(valve, 0, 0, HOST).ok:
+			return "The first push should work."
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 5.5)
+		var late: float = GameClock.elapsed_days
+		var snapshot: Dictionary = farm.well_state.duplicate(true)
+		var answer: Dictionary = farm.well_reset(-1, -1, -1, HOST)
+		if answer.ok or answer.line != GameState.NO_TIME_TONIGHT:
+			return "Late, with the morning waiting, a reset is refused: %s" % [answer.line]
+		if farm.well_state != snapshot or GameClock.elapsed_days != late:
+			return "A late refusal spends nothing."
+		GameClock.morning_waits = false
+		if not farm.well_reset(-1, -1, -1, HOST).ok or farm.well_state.depth != 0:
+			return "With nobody waiting, a late reset works."
+		_turn_to(farm, _valve_near(farm, 120.0))
+		GameClock.elapsed_days = late
+		GameClock.morning_waits = true
+		var before_push: Dictionary = farm.well_state.duplicate(true)
+		answer = farm.well_push(-1, -1, -1, HOST)
+		if answer.ok or answer.line != GameState.NO_TIME_TONIGHT or farm.well_state != before_push:
+			return "Late, the morning waiting, a push is refused and changes nothing: %s" % [answer.line]
+		GameClock.morning_waits = false
+		if not farm.well_push(-1, -1, -1, HOST).ok or farm.well_state.depth != 1:
+			return "With nobody waiting, a late push works after the reset."
 		return ""
 	)

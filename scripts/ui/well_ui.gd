@@ -307,6 +307,11 @@ func _settle(answer: Variant) -> void:
 	_refresh()
 
 
+## What the screen showed, for a job that must not act on a changed well: [valve, pipes, depth].
+func _seen() -> Array:
+	return [int(shown.get("valve", 0)), int(shown.get("pipes", 0)), int(shown.get("depth", 0))]
+
+
 ## One job's button. Each job asks the host by its own name (test_farm_commands greps for the literals).
 func _job(key: String) -> void:
 	if not _begin():
@@ -324,11 +329,11 @@ func _job(key: String) -> void:
 		"listen":
 			answer = await FarmCommands.request(&"well_listen", [])
 		"push":
-			answer = await FarmCommands.request(&"well_push", [])
+			answer = await FarmCommands.request(&"well_push", _seen())
 		"pipe":
 			answer = await FarmCommands.request(&"well_pipe", [])
 		"reset":
-			answer = await FarmCommands.request(&"well_reset", [])
+			answer = await FarmCommands.request(&"well_reset", _seen())
 		_:
 			answer = "No such job."
 	_settle(answer)

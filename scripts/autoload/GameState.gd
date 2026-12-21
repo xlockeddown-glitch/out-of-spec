@@ -16049,16 +16049,18 @@ func well_listen(player_id: String = "") -> Dictionary:
 	return WellRig.listen(self, _player(player_id))
 
 
-func well_push(player_id: String = "") -> Dictionary:
-	return WellRig.push(self, _player(player_id))
+## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
+func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
+	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
 
 
 func well_pipe(player_id: String = "") -> Dictionary:
 	return WellRig.add_pipe(self, _player(player_id))
 
 
-func well_reset(player_id: String = "") -> Dictionary:
-	return WellRig.reset(self, _player(player_id))
+## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
+func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
+	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

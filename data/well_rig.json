@@ -11,8 +11,8 @@
     "SECTIONS": 3,
     "MUD_MAX": 6,
     "CRACK_MUD": 3,
-    "OFFSET_MIN": 14.0,
-    "OFFSET_MAX": 24.0,
+    "OFFSET_MIN": 21.0,
+    "OFFSET_MAX": 30.0,
     "AGREE_KPA": 3.0,
     "DIAL_STEP": 1.0
   },
@@ -23,7 +23,8 @@
     "trim": 0.25,
     "push": 1.0,
     "pipe": 0.5,
-    "reset": 1.0
+    "reset": 1.0,
+    "listen": 0.5
   },
   "not_host": "Only the host can work the rig.",
   "players_only": "Only players can work the rig.",
@@ -32,7 +33,7 @@
   "need_stake": "Stake the seam with Roz first.",
   "rig_up": "The rig is already set up.",
   "no_rig": "Set the rig up on the staked seam first.",
-  "no_pad": "There is no clear 6 m square on or beside the seam. Take something of yours down there first.",
+  "no_pad": "There is no clear 6 m square near the seam. Clear stone, holes and your own builds nearby, then try again.",
   "set_up": "The rig stands on its plate over the seam. Bolt it down before you drill.",
   "set_up_off": "Something stands on the seam, so the rig went up %s m off it.",
   "need_set": "The rig is already bolted down.",
@@ -61,6 +62,7 @@
   "piped": "Pipe in. The back-pressure rises: check the gauge and hold the band again.",
   "done": "The last pipe is in and the wellhead is capped. The well is done.",
   "reset": "The rig is pulled down and set up again. Fresh mud, valve shut, from the top.",
+  "moved_on": "The well has changed since you looked. Look again.",
   "no_reset": "Nothing to pull down yet.",
   "verb_setup": "Set up the drill rig",
   "verb_rig": "Work the drill rig",

@@ -163,6 +163,10 @@ func _secret_hidden(farm: GameStateScript, guest: Node) -> String:
 	var sent: String = var_to_str(SaveGame.from_bytes(FarmSync.capture(farm), "sync"))
 	if sent.contains("well_secret") or not sent.contains("well_state"):
 		return "The sync sends the offset, or not the rig."
+	# Every update is the same payload as the join (CoopSync.tick calls FarmSync.capture).
+	var got: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync")
+	if (got.data.farm as Dictionary).has("well_secret"):
+		return "A sync payload carries well_secret."
 	return ""
 
 
@@ -210,10 +214,22 @@ func test_guest_works_the_rig_through_the_host() -> String:
 		if why != "" or not _same(guest) or copy.well_state.stage != "bolted":
 			return "The guest couldn't bolt: " + why
 		for step: Array in [[&"well_valve", [_valve_near(farm, 120.0)]], [&"well_listen", []], [&"well_check", []],
-				[&"well_trim", []], [&"well_push", []], [&"well_pipe", []]]:
+				[&"well_trim", []], [&"well_push", [_valve_near(farm, 120.0), 0, 0]], [&"well_pipe", []]]:
 			why = _works(guest, step[0], step[1])
 			if why != "":
 				return "The guest's %s failed: %s" % [step[0], why]
+		if not _same(guest):
+			return "The guest should see the same rig as the host."
+		# A stale press is refused by the host; a malformed `seen` never leaves the guest's own check.
+		var state_now: Dictionary = farm.well_state.duplicate(true)
+		why = _works(guest, &"well_push", [0, 0, 0])
+		if why != WellRig.line("moved_on") or farm.well_state != state_now:
+			return "A stale push from a guest should be refused by moved_on: %s" % why
+		for bad: Array in [["1", 0, 0], [1.5, 0, 0], [null, 0, 0], [[1], 0, 0]]:
+			for action: StringName in [&"well_push", &"well_reset"]:
+				var answer: String = _works(guest, action, bad)
+				if answer == "" or farm.well_state != state_now:
+					return "A malformed seen %s should be rejected for %s: %s" % [bad, action, answer]
 		if not _same(guest):
 			return "The guest should see the same rig as the host."
 		var state: Dictionary = copy.well_state
@@ -242,7 +258,7 @@ func test_the_guests_own_call_is_refused_and_a_late_guest_sees_the_rig() -> Stri
 		if not _same(guest):
 			return "The guest should catch up."
 		FarmCommands.guest = true
-		var refused: Dictionary = copy.well_push(copy.local_player_id)
+		var refused: Dictionary = copy.well_push(-1, -1, -1, copy.local_player_id)
 		FarmCommands.guest = false
 		if refused.ok or refused.line != WellRig.line("not_host") or copy.well_state != before:
 			return "A guest's own direct call should be refused with the not_host line: %s" % [refused.line]

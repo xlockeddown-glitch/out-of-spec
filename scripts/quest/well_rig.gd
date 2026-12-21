@@ -19,6 +19,8 @@ const KEYS: Array[String] = ["stage", "site", "cell0", "valve", "pipes", "depth"
 ## The pad is PAD_CELLS x PAD_CELLS terrain cells, looked for up to PAD_SEARCH cells off the seam.
 const PAD_CELLS: int = 3
 const PAD_SEARCH: int = 8
+## A saved pad's lowest cell is within this many cells of the origin on each axis.
+const CELL_LIMIT: int = 512
 const PAD_HALF: int = 1  # PAD_CELLS / 2, rounded down
 ## How near the rig (or the seam, to set it up) a player stands to work it [PLACEHOLDER].
 const REACH_M: float = 3.5
@@ -26,9 +28,9 @@ const REACH_M: float = 3.5
 const WD1_ID: String = "reference_gauge"
 const PAD_REFUSAL: String = "Leave the ground under the drill rig clear."  # [PLACEHOLDER]
 const DEFAULTS: Dictionary = { "BASE_KPA": 60.0, "STEP_KPA": 5.0, "VALVE_MAX": 20, "PIPE_KPA": 6.0, "BAND_LO": 110.0,
-	"BAND_HI": 130.0, "SECTIONS": 3, "MUD_MAX": 6, "CRACK_MUD": 3, "OFFSET_MIN": 14.0, "OFFSET_MAX": 24.0,
+	"BAND_HI": 130.0, "SECTIONS": 3, "MUD_MAX": 6, "CRACK_MUD": 3, "OFFSET_MIN": 21.0, "OFFSET_MAX": 30.0,
 	"AGREE_KPA": 3.0, "DIAL_STEP": 1.0 }
-const HOURS: Dictionary = { "bolt": 1.0, "check": 0.25, "trim": 0.25, "push": 1.0, "pipe": 0.5, "reset": 1.0 }
+const HOURS: Dictionary = { "bolt": 1.0, "check": 0.25, "trim": 0.25, "push": 1.0, "pipe": 0.5, "reset": 1.0, "listen": 0.5 }
 
 
 static func num(key: String) -> float:
@@ -85,8 +87,8 @@ static func dial_in_band(state: Dictionary) -> bool:
 
 # --- The secret ---------------------------------------------------------------
 
-## The well gauge's offset for a seed: OFFSET_MIN to OFFSET_MAX kPa either way, wider than
-## half the band, so a needle held mid-band always misses.
+## The well gauge's offset for a seed: OFFSET_MIN to OFFSET_MAX kPa either way. Every offset is
+## wider than the whole green band, so ANY needle position inside the green misses.
 static func draw_secret(seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:well" % seed_value)
@@ -296,6 +298,19 @@ static func _rig_problem(farm: Node, who: String) -> String:
 	return why
 
 
+## "" when `seen` (what the screen showed, [valve, pipes, depth]) still matches the well, or was not
+## given (a direct call), else the moved_on line. A malformed `seen` never matches.
+static func _stale(farm: Node, seen: Array) -> String:
+	if seen.is_empty():
+		return ""
+	var state: Dictionary = farm.well_state
+	if seen.size() != 3 or not (seen[0] is int and seen[1] is int and seen[2] is int):
+		return line("moved_on")
+	if int(seen[0]) != int(state.valve) or int(seen[1]) != int(state.pipes) or int(seen[2]) != int(state.depth):
+		return line("moved_on")
+	return ""
+
+
 static func _changed(farm: Node) -> void:
 	farm.well_changed.emit()
 
@@ -431,17 +446,22 @@ static func set_valve(farm: Node, notch: int, who: String) -> Dictionary:
 ## A clue by the TRUE pressure, whatever the dial shows.
 static func listen(farm: Node, who: String) -> Dictionary:
 	var why: String = _rig_problem(farm, who)
+	if why == "":
+		why = _time_problem("listen")
 	if why != "":
 		return _no(farm, why)
 	var key: String = "listen_" + str(band(farm.well_state))
 	farm.well_state.last = key
+	_spend(farm, "listen")
 	_changed(farm)
 	return reply(farm, true, line(key))
 
 
-static func push(farm: Node, who: String) -> Dictionary:
+static func push(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _rig_problem(farm, who)
 	var state: Dictionary = farm.well_state
+	if why == "":
+		why = _stale(farm, seen)
 	if why == "" and str(state.stage) == "set":
 		why = line("need_bolted")
 	if why == "" and int(state.depth) > int(state.pipes):
@@ -508,9 +528,11 @@ static func add_pipe(farm: Node, who: String) -> Dictionary:
 
 
 ## Pull the rig down and try again: fresh mud, valve shut, no sections. The gauge keeps its trim.
-static func reset(farm: Node, who: String) -> Dictionary:
+static func reset(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _rig_problem(farm, who)
 	var state: Dictionary = farm.well_state
+	if why == "":
+		why = _stale(farm, seen)
 	if why == "" and str(state.stage) not in ["bolted", "drilling"]:
 		why = line("no_reset")
 	if why == "":
@@ -560,6 +582,8 @@ static func problem(raw: Variant) -> String:
 		return "'well_state' has a bad stage."
 	if not _is_pair(state.site) or not _is_pair(state.cell0) or not state.cell0[0] is int or not state.cell0[1] is int:
 		return "'well_state' has a bad site."
+	if absi(int(state.cell0[0])) > CELL_LIMIT or absi(int(state.cell0[1])) > CELL_LIMIT:
+		return "'well_state' has a site off the map."
 	if site_of(_cell(state.cell0)).distance_to(_v(state.site)) > 0.01:
 		return "'well_state' has a site off its pad."
 	var sections: int = whole("SECTIONS")
@@ -572,7 +596,9 @@ static func problem(raw: Variant) -> String:
 			return "'well_state' has bad tries."
 	if int(state.burps) + int(state.cracks) > int(state.tries):
 		return "'well_state' has more burps and cracks than tries."
-	if not _num(state.trim) or not _num(state.dial) or float(state.dial) < 0.0 or float(state.dial) > GaugeRules.FULL_SCALE_KPA:
+	if not _num(state.trim) or absf(float(state.trim)) > 2.0 * num("OFFSET_MAX") + 5.0:
+		return "'well_state' has a bad gauge."
+	if not _num(state.dial) or float(state.dial) < 0.0 or float(state.dial) > GaugeRules.FULL_SCALE_KPA:
 		return "'well_state' has a bad gauge."
 	if not _num(state.ref) or float(state.ref) != -1.0 and (float(state.ref) < 0.0 or float(state.ref) > GaugeRules.FULL_SCALE_KPA):
 		return "'well_state' has a bad WD-1 reading."

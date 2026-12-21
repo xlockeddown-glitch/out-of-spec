@@ -114,9 +114,6 @@ func test_each_stage_shows_its_parts() -> String:
 	var pipe1: Node3D = site.find_child("Pipe1", true, false)
 	if problem == "" and (not pipe0.visible or pipe1.visible or rod.position.y != raised):
 		problem = "One piped section shows one pipe, the rod raised."
-	site.refresh(_state("done", 3, 3))
-	if problem == "" and (not cap.visible or derrick.visible):
-		problem = "A done well shows its capped wellhead."
 	var solid: StaticBody3D = site.find_child("RigSolid", true, false)
 	if problem == "" and solid == null:
 		problem = "The rig should have a solid."
@@ -124,6 +121,14 @@ func test_each_stage_shows_its_parts() -> String:
 		var box: BoxShape3D = (solid.get_child(0) as CollisionShape3D).shape
 		if box.size.x > 2.0 or box.size.z > 2.0:
 			problem = "The solid should be the rig's, not the whole pad: %s." % box.size
+	site.refresh(_state("done", 3, 3))
+	if problem == "" and (not cap.visible or derrick.visible):
+		problem = "A done well shows its capped wellhead."
+	if problem == "" and (is_instance_valid(solid) or site.find_child("RigSolid", true, false) != null):
+		problem = "A done well has no derrick, so no solid."
+	site.refresh(_state("bolted"))
+	if problem == "" and site.find_child("RigSolid", true, false) == null:
+		problem = "A rig back at an earlier stage has its solid again."
 	site.free()
 	return problem
 
@@ -209,12 +214,16 @@ func test_e_use_by_the_seam_then_by_the_rig() -> String:
 
 func test_free_ground_puts_the_pad_on_the_seam() -> String:
 	var ring_zero: Array[int] = []
+	var ring_off: Array[int] = []
 	for seed_value: int in range(1, SWEEP_SEEDS + 1):
 		var check := func(farm: GameStateScript, _walkers: Node) -> String:
 			var seam: Vector2 = _stake(farm)
 			var pad: Dictionary = WellRig.pad_for(farm)
-			if pad.is_empty() or int(pad.ring) != 0:
+			if pad.is_empty():
 				return ""
+			if int(pad.ring) != 0:
+				ring_off.append(seed_value)
+				return _nearest_in_ring(farm, seam, pad, seed_value)
 			ring_zero.append(seed_value)
 			if pad.cell0 != Terrain.cell_at(seam) - Vector2i.ONE * WellRig.PAD_HALF:
 				return "Seed %d: clear ground should centre the pad on the seam's cell." % seed_value
@@ -224,7 +233,31 @@ func test_free_ground_puts_the_pad_on_the_seam() -> String:
 		var why: String = _with_farm(check, seed_value)
 		if why != "":
 			return why
-	return "" if not ring_zero.is_empty() else "No seed had clear ground at its seam; the check never ran."
+	if ring_zero.is_empty():
+		return "No seed had clear ground at its seam; the centring check never ran."
+	if ring_off.is_empty():
+		return "No seed's pad went off the seam; the ring ordering check never ran."
+	return ""
+
+
+## "" when no other clear pad in the same ring has its middle nearer the seam than `pad`'s.
+func _nearest_in_ring(farm: GameStateScript, seam: Vector2, pad: Dictionary, seed_value: int) -> String:
+	var ring: int = int(pad.ring)
+	var chosen: float = WellRig.site_of(pad.cell0).distance_to(seam)
+	var middle: Vector2i = Terrain.cell_at(seam)
+	for dz: int in range(-ring, ring + 1):
+		for dx: int in range(-ring, ring + 1):
+			if maxi(absi(dx), absi(dz)) != ring:
+				continue
+			var cell0: Vector2i = middle + Vector2i(dx, dz) - Vector2i.ONE * WellRig.PAD_HALF
+			var clear: bool = true
+			for cell: Vector2i in WellRig.pad_cells(cell0):
+				if WellRig.cell_problem(farm, cell, [], []) != "":
+					clear = false
+					break
+			if clear and WellRig.site_of(cell0).distance_to(seam) < chosen - 0.001:
+				return "Seed %d: ring %d has a clear pad nearer the seam than the one chosen." % [seed_value, ring]
+	return ""
 
 
 func test_a_pad_is_found_for_every_fresh_seed() -> String:
@@ -241,6 +274,14 @@ func test_a_pad_is_found_for_every_fresh_seed() -> String:
 					var ground: String = Structures.bare_ground_problem(cell, seed_value)
 					if ground != "":
 						return "Seed %d: the pad is on bad ground at %s: %s" % [seed_value, cell, ground]
+					if Terrain.is_near_water(cell):
+						return "Seed %d: the pad is near the water at %s." % [seed_value, cell]
+					if ClaimPatch.on_footprint(cell):
+						return "Seed %d: the pad is on Roz's claim at %s." % [seed_value, cell]
+				if int(pad.ring) > 0:
+					var why: String = _nearest_in_ring(farm, seam, pad, seed_value)
+					if why != "":
+						return why
 			return ""
 		var why: String = _with_farm(check, seed_value)
 		if why != "":
@@ -290,6 +331,43 @@ func test_a_structure_dug_ground_stone_or_a_rover_moves_the_pad() -> String:
 			walkers.stand("guest_b", Vector3(at.x, 0, at.y))
 			return "")
 	return why
+
+
+## Seeds 1..40 and each of their three seams: the first whose seam cell is in the river's near-water band.
+func test_a_seam_in_the_rivers_band_still_gets_a_pad() -> String:
+	var found: Array[int] = [0]
+	for seed_value: int in range(1, SWEEP_SEEDS + 1):
+		var check := func(farm: GameStateScript, _walkers: Node) -> String:
+			for pair: Array in ClaimCase.ensure_secret(farm).seams:
+				var seam := Vector2(pair[0], pair[1])
+				if not Terrain.is_near_water(Terrain.cell_at(seam)):
+					continue
+				found[0] += 1
+				farm.claim_state.stake = { "good": true, "seam": [seam.x, seam.y] }
+				var pad: Dictionary = WellRig.pad_for(farm)
+				if pad.is_empty() or int(pad.ring) <= 0:
+					return "Seed %d: a seam near the water should still get a pad, off the seam: %s" % [seed_value, pad]
+			return ""
+		var why: String = _with_farm(check, seed_value)
+		if why != "":
+			return why
+	return "" if found[0] > 0 else "No seam in seeds 1-%d was near the water; the check never ran." % SWEEP_SEEDS
+
+
+func test_roz_s_footprint_is_never_a_pad_cell() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var rect: Rect2 = ClaimPatch.footprint()
+		var cell: Vector2i = Terrain.cell_at(rect.get_center())
+		if not ClaimPatch.on_footprint(cell) or WellRig.cell_problem(farm, cell, [], []) == "":
+			return "A cell on the claim's footprint should be refused: '%s'." % WellRig.cell_problem(farm, cell, [], [])
+		# A stake beside the claim must move the pad off the footprint.
+		farm.claim_state.stake = { "good": true, "seam": [rect.get_center().x, rect.get_center().y] }
+		var pad: Dictionary = WellRig.pad_for(farm)
+		if not pad.is_empty():
+			for pad_cell: Vector2i in WellRig.pad_cells(pad.cell0):
+				if ClaimPatch.on_footprint(pad_cell):
+					return "The pad %s lies on Roz's footprint." % [pad]
+		return "")
 
 
 func test_nothing_clear_refuses_setup_with_a_line() -> String:

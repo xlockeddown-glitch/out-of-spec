@@ -128,7 +128,10 @@ func refresh(state: Dictionary, _claim_state: Dictionary = {}) -> void:
 	_rod.visible = not done and stage != "set"
 	_rod.position.y = 1.5 - (ROD_DROP_M if int(state.depth) > pipes else 0.0)
 	_needle.rotation.z = needle_roll(float(state.dial))
-	if not is_instance_valid(_solid):
+	# The derrick is the solid: it goes when the rig is done (the derrick is hidden) and returns with it.
+	if done and is_instance_valid(_solid):
+		_solid.free()
+	elif not done and not is_instance_valid(_solid):
 		_solid = ClaimPatch.solid(_root, SOLID_SIZE)
 		_solid.name = "RigSolid"
 	var tries: int = int(state.tries)
