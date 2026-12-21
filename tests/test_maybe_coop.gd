@@ -416,6 +416,21 @@ func test_the_host_signs_and_the_guest_sees_it() -> String:
 		_all_solved(farm)
 		if _does(_host_end, &"maybe_sign_out", ["wall"]) != "" or not _same(guest) or guest.commands.state.maybe_ending != "wall":
 			return "The guest in the shed missed the host's choice."
+		if _does(guest, &"maybe_sign_out", ["lesson"]) != "The form is already signed." or not _same(guest) or farm.maybe_ending != "wall":
+			return "The guest signed over the host's choice."
+		return "")
+
+
+## Slice 379: a message with the wrong shape never reaches the form.
+func test_a_malformed_signature_is_refused() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_stand(guest)
+		_all_solved(farm)
+		for bad: Array in [[], [123], [null], [["wall"]], ["wall", "lesson"]]:
+			if _host_end.commands.problem(&"maybe_sign_out", bad) == "":
+				return "The host would take %s." % [bad]
+		if _host_end.commands.problem(&"maybe_sign_out", ["wall"]) != "" or farm.maybe_ending != "":
+			return "A good signature was refused, or a check signed the form."
 		return "")
 
 

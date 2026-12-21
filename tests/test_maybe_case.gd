@@ -671,7 +671,7 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 				middle += sample / lead.values.size()
 			var step: float = MaybeCase.kinds_of(story, MaybeCase._find(story.tests, lead.test)).resolution
 			# Slice 379: the choir reads 12.0 high in ice water, and says so.
-			var truth: float = lead.reference + (12.0 if card.id == "cold_mug" else 0.0)
+			var truth: float = lead.reference + (12.0 if lead.test == "ice_check" else 0.0)
 			if absf(middle - truth) > step + 0.000001:
 				return "The lead for %s should be centred on the truth: %s" % [card.id, lead.values]
 			if MaybeCase.problem(state) != "":
@@ -692,6 +692,8 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 			return "Couldn't fix " + id
 		# After the fix every other test reads true (the door's thermometer reads 20.0).
 		var other: Dictionary = story.tests[0] if story.tests[1].id == story.retest.test else story.tests[1]
+		if id == AGREE:
+			other = MaybeCase._find(story.tests, "ice_check") # It read 12.0 before; two singers always agreed.
 		if farm.maybe_read(other.id) != "" or rows.back().values.min() != other.reference or rows.back().values.max() != other.reference:
 			return "A repaired %s should read true." % id
 		if MaybeCase.problem(state) != "":

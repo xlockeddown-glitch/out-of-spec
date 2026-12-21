@@ -304,8 +304,8 @@ func _ending_things(room: MaybeRoom) -> String:
 			var teapot := Vector3(-3.68, 1.14, -5.65)
 			if absf(old.position.y - 0.86) > 0.05 or old.position.x > teapot.x - 0.5 or absf(old.position.z - teapot.z) > 0.5:
 				return "The lesson thermometer isn't on the lowest shelf beside the teapot."
-			if absf(card.position.y - MaybeRoom.ON_SHELF.origin.y) > 0.2 or (card.get_node("Plaque") as Label3D).text == "":
-				return "The lesson card is missing its plaque or sits off the shelf."
+			if absf(card.position.y - MaybeRoom.ON_SHELF.origin.y) > 0.2 or (card.get_node("Plaque") as Label3D).text != MaybeCase._find(MaybeCase.ending().choices, "lesson").plaque:
+				return "The lesson card has the wrong plaque or sits off the shelf."
 		for thing: Node3D in [towel, kettle]:
 			var p := thing.position
 			if not is_equal_approx(p.x, bench_top.x) or not is_equal_approx(p.z, bench_top.z) or absf(p.y - 0.925) > 0.03:

@@ -62,7 +62,6 @@ var _frame := Node3D.new()
 var _lesson_card := Node3D.new()
 var _towel := Node3D.new()
 var _kettle := Node3D.new()
-var _wall_middle := Vector3.ZERO
 
 
 static func caption(station: String) -> String:
@@ -429,7 +428,6 @@ static func wall_slot(i: int) -> Vector3:
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
-	_wall_middle = middle
 	_box(middle, Vector3(0.2, 2.0, 1.8), WOOD)
 	_box(middle + WALL_PANEL_AT, WALL_PANEL, HONEY)
 	var title := Label3D.new()

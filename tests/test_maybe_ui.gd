@@ -630,6 +630,8 @@ func _arm_then_sign() -> void:
 		var kept: bool = GameState.maybe_ending == choice.id
 		if not kept or _screen._armed != "" or _shows(ending.confirm) or _choice_button(choice) != null or _choice_button(other) != null:
 			_problems.append("The second press should sign " + choice.id)
+		if _screen.get_viewport().gui_get_focus_owner() != _screen._close:
+			_problems.append("With nothing left to sign, Close should have the focus.")
 		for line: String in [ending.title, choice.done, ending.closing[0], ending.closing[-1], ending.works, _kit_line()]:
 			if not _shows(line):
 				_problems.append("%s is missing after signing: %s" % [choice.id, line])
@@ -653,6 +655,17 @@ func _partner_signs() -> void:
 	GameState.maybe_changed.emit()
 	if _screen._armed != "" or _shows(ending.confirm) or not _shows(ending.choices[1].done) or _choice_button(ending.choices[0]) != null:
 		_problems.append("The arm should clear when a partner signs first.")
+	# Someone reading the wall keeps their place when the form is signed.
+	_solved_all()
+	_open("wall")
+	await _tree.process_frame
+	await _tree.process_frame
+	_screen._scroll.scroll_vertical = 120
+	var place: int = _screen._scroll.scroll_vertical
+	GameState.maybe_ending = "wall"
+	GameState.maybe_changed.emit()
+	if place == 0 or _screen._scroll.scroll_vertical != place:
+		_problems.append("The wall jumped from %d to %d when a partner signed." % [place, _screen._scroll.scroll_vertical])
 
 
 ## Slice 379: Tibby's tea answer changes once the form is signed.
@@ -662,7 +675,7 @@ func test_the_bench_tea_after_signing() -> String:
 
 func _bench_tea() -> void:
 	var ending := MaybeCase.ending()
-	for signed: String in ["", "wall"]:
+	for signed: String in ["", "wall", "lesson"]:
 		_solved_all(signed)
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 8.0)
 		_open("bench")

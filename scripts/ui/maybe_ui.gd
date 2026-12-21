@@ -168,7 +168,9 @@ func _refresh() -> void:
 		index = 0
 	if _signed != GameState.maybe_ending:
 		_signed = GameState.maybe_ending
-		_scroll.scroll_vertical = 0
+		# Only the board swaps its page; someone reading the wall or the bench keeps their place.
+		if _view == "board":
+			_scroll.scroll_vertical = 0
 	var story := MaybeCase.episode(_episode) if _episode != "" and _view != "wall" else {}
 	_heading(state, story)
 	if _view == "wall":
@@ -365,7 +367,7 @@ func _wall(state: Dictionary) -> void:
 		_text(card, story.sorry.lesson, 20, GREEN)
 	if GameState.maybe_ending == "wall":
 		var plaque := _card(_body, MINT)
-		_text(plaque, MaybeCase._find(MaybeCase.ending().choices, "wall").plaque, 22, GREEN)
+		_text(plaque, MaybeCase._find(MaybeCase.ending().get("choices", []), "wall").get("plaque", ""), 22, GREEN)
 
 
 func _continue() -> void:
