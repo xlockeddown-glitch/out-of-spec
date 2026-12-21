@@ -1,0 +1,8 @@
+{
+  "_note": "Slice 382. Prices in CR and molt_factor are [PLACEHOLDER]. Pairings from docs/canon.md.",
+  "molt_factor": 0.9,
+  "substrates": [
+    { "id": "frontier_moss", "name": "Frontier moss", "price": 30, "likes": "cobalt_sentinel" },
+    { "id": "rust_sand", "name": "Rust sand", "price": 20, "likes": "terracotta_knee" }
+  ]
+}

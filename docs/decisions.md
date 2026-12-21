@@ -9,6 +9,14 @@ Short log of calls that shape code and data. Newest first.
 - **Scope.** Only that face-to-face dome talk: a phone or farm talk is unchanged, and so is Kestrel's.
 - **Figures walk round what players built.** A stop with a building on it moves to the nearest free ground, and a figure whose stop is walled in stands outside the wall. Nobody is ever stuck. A long way round can make a figure late, and it then goes on to the stop for the hour. Host and guests work the same way round out from the same buildings, so nothing new is saved or sent. Building on a spot where somebody stands is refused.
 
+## 2026-12-20: Slice 382: tank substrates
+
+- **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.
+- **Why molt time?** A wider tolerance would reward skipping calibration, and slower drift is hard to notice. The tank always shows molt progress.
+- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR, no daily limit [PLACEHOLDER]).
+- **Lin's stock.** Only morphs with dome tanks get their canon substrates for now. The Cobalt Sentinel likes frontier moss and the Terracotta Knee likes rust sand. Other canon pairings can follow when their tanks arrive.
+- **[PLACEHOLDER] numbers.** Moss costs 30 CR and sand costs 20 CR. A match multiplies molt time by 0.9. Laying a bed earns 15 Husbandry XP and Lin's moss quest pays 35 CR.
+
 ## 2026-12-20: Quest lines: Ryan's picks
 
 - **Order.** The Maybe comes first. The rest of the order is a suggestion, not a decision: Marmalade Patch, The Second Opinion, Give or Take.

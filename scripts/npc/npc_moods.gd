@@ -187,7 +187,7 @@ static func problem(character: Variant) -> String:
 				var counter: Variant = step.get("counter")
 				if not _text(counter):
 					return "quest '%s': counter step needs a counter" % id
-				if counter not in [QuestEngine.SOLD_IN_SPEC, QuestEngine.SURVEY_WEIGHINGS, QuestEngine.BLOCKS_FOUND] and not counter.ends_with("*") and not DataManager.has_record(&"skills", counter, "xp_sources"):
+				if counter not in [QuestEngine.SOLD_IN_SPEC, QuestEngine.SURVEY_WEIGHINGS, QuestEngine.LAY_FRONTIER_MOSS, QuestEngine.BLOCKS_FOUND] and not counter.ends_with("*") and not DataManager.has_record(&"skills", counter, "xp_sources"):
 					return "quest '%s': unknown counter %s" % [id, counter]
 			if step.get("check") == "count" and step.get("log") not in QuestEngine.LOGS:
 				return "quest '%s': unknown count log" % id

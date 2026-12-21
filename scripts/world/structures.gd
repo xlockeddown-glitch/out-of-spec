@@ -301,7 +301,7 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return BiomeMarkers.BLOCKED_TEXT
 	if Terrain.is_near_water(cell):
 		return "Too near the water to build."
-	if _boulder_hit(cell, world_seed) or HillDressing.is_at_rock(cell):
+	if _boulder_hit(cell, world_seed) or HillDressing.is_at_rock(cell, world_seed):
 		return "A boulder is in the way."
 	if _building_hit(cell, world_seed):
 		return "A building is in the way."

@@ -1,0 +1,153 @@
+class_name SubstratePanel
+extends Control
+## Inspecting still works without a bed. Offer only stock that would change this tank.
+
+signal inspected(text: String)
+
+var _tank: String
+var _description: String
+var _rows := VBoxContainer.new()
+var _status := PlanBoardUI._label("", SkillsUI.TEXT, 18)
+var _result := PlanBoardUI._label("", SkillsUI.TEAL, 18)
+var _close := PlanBoardUI._button("Close")
+var _blocked_before: bool
+var _busy: bool = false
+
+
+func _ready() -> void:
+	hide()
+	add_to_group(QuestsUI.MODAL_GROUP)
+	theme = ScopeTheme.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	panel.add_child(column)
+	column.add_child(PlanBoardUI._label("Tank substrate", SkillsUI.TEAL, 26))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override(&"separation", 10)
+	scroll.add_child(_rows)
+	_rows.add_child(_status)
+	column.add_child(_result)
+	_close.pressed.connect(close)
+	column.add_child(_close)
+	resized.connect(_fit.bind(scroll))
+	_fit(scroll)
+	GameState.substrates_changed.connect(_refresh)
+	GameState.molt_changed.connect(_refresh_status.unbind(2))
+	GameState.enclosures_changed.connect(_refresh_status)
+
+
+func _fit(scroll: ScrollContainer) -> void:
+	scroll.custom_minimum_size = Vector2(minf(500, size.x - 100), minf(310, size.y - 260))
+
+
+func _options() -> Array[Dictionary]:
+	var options: Array[Dictionary] = []
+	for row: Dictionary in Substrates.all():
+		if GameState.substrate_stock.get(row.id, 0) > 0 and GameState.tank_substrates.get(_tank) != row.id:
+			options.append(row)
+	return options
+
+
+## A click on a tank: the usual toast, or this panel when the stock holds a bed to lay
+## there. A ready spool has its own click target and is not touched here.
+func inspect(tank: String, description: String) -> void:
+	if visible or _busy or QuestsUI.other_panel_open(get_tree(), self):
+		return
+	_tank = tank
+	_description = description
+	if not Substrates.has_tank(tank, GameState.enclosures) or _options().is_empty():
+		if tank == "main" or tank == String(GameState.TEST_POD_SPECIES):
+			inspected.emit(description + GameState.substrate_line(tank))
+		else:
+			inspected.emit(description + " " + GameState.enclosure_text(tank) + ".")
+		return
+	_blocked_before = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_result.text = ""
+	show()
+	_refresh()
+
+
+## Progress can change while a player is choosing. Keep the focused button in place.
+func _refresh_status() -> void:
+	if visible:
+		var status: String = GameState.molt_text() + GameState.substrate_line(_tank) if _tank == "main" else GameState.enclosure_text(_tank)
+		_status.text = PlayerText.glue(_description + "\n" + status)
+
+
+func _refresh() -> void:
+	if not visible:
+		return
+	# A partner's purchase also lands here: keep the player on the bed they had picked.
+	var focus_close: bool = _close.has_focus()
+	var focused: String = ""
+	for child: Node in _rows.get_children():
+		if child == _status:
+			continue
+		if child is Button and child.has_focus():
+			focused = child.get_meta(&"bed")
+		_rows.remove_child(child)
+		child.queue_free()
+	var species: String = String(GameState.dome_species_id) if _tank == "main" else _tank
+	var title: String = Substrates.species_name(species)
+	_refresh_status()
+	var laid: String = GameState.tank_substrates.get(_tank, "")
+	var options := _options()
+	if laid == "":
+		_rows.add_child(PlanBoardUI._label("No substrate laid.", SkillsUI.DIM, 18))
+	elif not options.is_empty():
+		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), SkillsUI.DIM, 18))
+	var target: Button
+	for row: Dictionary in options:
+		var factor: float = Substrates.factor(row.id, species)
+		var effect: String = "%s likes this: %s" % [title, Substrates.sooner(factor)] if factor < 1.0 else "No bonus for " + title
+		var button := PlanBoardUI._button(PlayerText.glue("Lay %s (you have %d)\n%s" % [row.name.to_lower(), GameState.substrate_stock[row.id], effect]))
+		button.set_meta(&"bed", row.id)
+		button.custom_minimum_size.y = 64
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.pressed.connect(_lay.bind(row.id))
+		_rows.add_child(button)
+		if target == null or row.id == focused:
+			target = button
+	(_close if target == null or focus_close else target).grab_focus()
+
+
+func _lay(id: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var problem: String = await FarmCommands.request(&"lay_substrate", [_tank, id])
+	_busy = false
+	if is_inside_tree() and visible:
+		_result.text = problem if problem != "" else "%s laid." % Substrates.bed(id).name
+
+
+func _input(event: InputEvent) -> void:
+	if visible and not PlaytestNotes.is_typing() and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	if visible:
+		hide()
+		RoverController.input_blocked = _blocked_before
+
+
+func _exit_tree() -> void:
+	close()

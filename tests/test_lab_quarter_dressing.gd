@@ -119,11 +119,12 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 324 retook seeds 7, 99 and 424242: big clutter keeps off the colony ruin's entrance.
 	# Slice 334 retook seeds 0, 7 and 99: scatter keeps off plazas (the props that went stood at the Works Yard and East Post).
 	# Slice 335 keeps big clutter clear of the network.
+	# Seed-history fix retook 7, 99 and 424242: pinned with their own rocks, not seed 0's.
 	var expected: Dictionary[int, String] = {
 		0: "4eef027cfd30d8ac3b8b48e092c29412518af6b58f13ef8796a8f3fbcd2bfbcc",
-		7: "8dd84660e5b68b88403964c1f889851a15dc4a0883e91452913f034ed90de98d",
-		99: "a31792f7a4f9c6308dfcb551ce50fbc55b20fbdb6a6a8dd8b813fe7efdc2680d",
-		424242: "b26ee3bd624f19455c9101a7aaee18c9e045d1c4278e1517fab3e24714830fa6",
+		7: "58fd8f2c04344db3d21a9c1ab500fe0ca386addf5b96a5584495bd7b49358054",
+		99: "70a3ea0f90b981acd4850ec58359f5a7b1be0960581b3edc5a3a8c3238eaebd6",
+		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
 	}
 	var changed: Array[String] = []
 	for world_seed: int in expected:
@@ -154,4 +155,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 135 else "Expected co-op protocol 135"
+	return "" if CoopSession.PROTOCOL == 136 else "Expected co-op protocol 136"
