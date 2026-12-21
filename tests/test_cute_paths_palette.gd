@@ -136,7 +136,7 @@ func _check_cute(scope: Node3D) -> String:
 		return "Station Square should retain its six metre gameplay radius"
 	if CuteLook.SAND != Color("#F0CD8C") or CuteLook.RIM != Color("#C58F55"):
 		return "Packed sand or rim differs from the palette"
-	if CuteLook.CLAY != Color("#D88352") or CuteLook.BIOMES[&"badlands"] != Color("#BE6045"):
+	if CuteLook.CLAY != Color("#D98F62") or CuteLook.BIOMES[&"badlands"] != Color("#C47058"):
 		return "Clay or badlands differs from the palette"
 	if CuteLook.BIOMES[&"farm"] != Color("#75B660") or CuteLook.BIOMES[&"frost_flats"] != Color("#B9B9E4"):
 		return "Lawn or frost differs from the palette"

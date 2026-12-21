@@ -121,7 +121,7 @@ func _check_rover_scale(scope: Node3D) -> String:
 	var copy := RoverController.spawn_peer_from(rover, "rover_peer")
 	copy.keep_parked_on_exit = true
 	scope.add_child(copy)
-	const SCALE := 1.08
+	const SCALE := CuteLook.ROVER_SCALE
 	for body: RoverController in [rover, copy]:
 		var slot := body.get_node("VisualRoot") as ModelSlot
 		if not slot.has_model() or not is_equal_approx(slot.model_scale, 0.1 * SCALE) or slot.scale != Vector3.ONE:

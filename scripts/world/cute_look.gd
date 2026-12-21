@@ -5,15 +5,15 @@ extends RefCounted
 ## sRGB swatches. Ground mesh colours are converted to linear before packing.
 const SAND := Color("#F0CD8C")
 const RIM := Color("#C58F55")
-const CLAY := Color("#D88352")
+const CLAY := Color("#D98F62")
 const CREAM := Color("#FFE0A6")
 const BIOMES: Dictionary[StringName, Color] = {
 	&"farm": Color("#75B660"),
-	&"badlands": Color("#BE6045"),
+	&"badlands": Color("#C47058"),
 	&"basalt_ridge": Color("#806883"),
 	&"frost_flats": Color("#B9B9E4"),
 	&"landing_field": CLAY,
-	&"lab_quarter": Color("#D9A47D"),
+	&"lab_quarter": Color("#D6A787"),
 }
 const SKY := Color("#82BCEC")
 const HORIZON := Color("#FFC9A3")
@@ -22,8 +22,8 @@ const FRAME := Color("#794536")
 const SUN := Color("#FFE6BF")
 const AMBIENT := Color("#B9AFE3")
 
-## The mascot rover is drawn this much bigger than the production model (look only).
-const ROVER_SCALE: float = 1.08
+## How much bigger than the classic rover the mascot is drawn (look only). 1.0 is the same size.
+const ROVER_SCALE: float = 1.0
 ## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
 const ROVER_READOUT_AT := Vector3(0.0, 1.48, 0.84)
 ## Contact shadows sit this far over the rover's ground, above the cute soil tiles' tops.

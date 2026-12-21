@@ -41,13 +41,13 @@ uniform sampler2D path_field : filter_linear, repeat_disable, hint_default_black
 uniform sampler2D path_cuts : filter_nearest, repeat_disable, hint_default_black;
 uniform vec4 cute_sand : source_color;
 uniform vec4 cute_rim : source_color;
-uniform vec4 cute_clay : source_color = vec4(0.847059, 0.513725, 0.321569, 1.0); // #D88352
+uniform vec4 cute_clay : source_color = vec4(0.850980, 0.560784, 0.384314, 1.0); // #D98F62
 // Farm plot only. source_color so the hex stays the sRGB swatch, not a lighter linear guess.
 uniform float farm_shade = 1.0;
-uniform vec4 soil_brown : source_color = vec4(0.686275, 0.368627, 0.203922, 1.0); // #AF5E34
-uniform vec4 soil_rust : source_color = vec4(0.737255, 0.305882, 0.184314, 1.0); // #BC4E2F
-uniform vec4 soil_rose : source_color = vec4(0.800000, 0.474510, 0.368627, 1.0); // #CC795E
-uniform vec4 soil_tilled : source_color = vec4(0.470588, 0.231373, 0.160784, 1.0); // #783B29
+uniform vec4 soil_brown : source_color = vec4(0.674510, 0.380392, 0.227451, 1.0); // #AC613A
+uniform vec4 soil_rust : source_color = vec4(0.725490, 0.317647, 0.207843, 1.0); // #B95135
+uniform vec4 soil_rose : source_color = vec4(0.792157, 0.505882, 0.419608, 1.0); // #CA816B
+uniform vec4 soil_tilled : source_color = vec4(0.474510, 0.243137, 0.172549, 1.0); // #793E2C
 
 uniform bool farm_tile = false;
 varying vec3 world_at;

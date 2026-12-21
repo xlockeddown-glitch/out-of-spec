@@ -206,7 +206,7 @@ func _cute_border() -> void:
 			# Unit-diameter ellipsoids. The inner edge meets the cell boundary.
 			var patch := Vector3(rng.randf_range(0.7, 1.65), 0.045, width)
 			pieces.append(Transform3D(frame * Basis.from_scale(patch), edge + outward * width * 0.5))
-			colors.append(Color("#C77D52").darkened(rng.randf_range(0.0, 0.14)))
+			colors.append(Color("#C88761").darkened(rng.randf_range(0.0, 0.14)))
 			var at := edge + outward * rng.randf_range(0.36, 1.15)
 			if rng.randf() < 0.52:
 				for blade: int in range(-2, 3):

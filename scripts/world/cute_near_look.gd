@@ -19,7 +19,7 @@ const BEACH_M: float = 0.9
 const CLEAR_M: float = 1.75
 const SAND := Color("#D39F60")
 const WET := Color("#94583B")
-const GROUND := Color("#AF5C3C")
+const GROUND := Color("#AD6346")
 const SHALLOW := Color("#459FA2")
 const DEEP := Color("#236C80")
 
