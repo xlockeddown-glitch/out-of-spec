@@ -180,7 +180,10 @@ static func wake_state(farm: Node) -> void:
 	if new_secret:
 		# String keys, not .plant: a StringName key would fail the save check.
 		# The world seed goes to guests, so mix in host-only randomness: the draw is saved once, never redone.
-		(farm.river_secret as Dictionary)["plant"] = draw_secret(hash([farm.world_seed, randi()]))
+		# A generator of its own: the shared one may have been seeded, and stays untouched.
+		var host_dice := RandomNumberGenerator.new()
+		host_dice.randomize()
+		(farm.river_secret as Dictionary)["plant"] = draw_secret(hash([farm.world_seed, host_dice.randi()]))
 	if not state.has("plant"):
 		state["plant"] = clean()
 	elif new_secret:

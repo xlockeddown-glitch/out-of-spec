@@ -190,10 +190,10 @@ func _process(_delta: float) -> void:
 		return
 	# Room in the cistern and owning the WD-1 change outside river_changed: keep the buttons true.
 	var watched: Array = [WaterPlant.farm_room_l(GameState), RiverPump.owns_wd1(GameState)]
-	if watched != _watched:
+	if watched != _watched and not _busy:
+		# Remembered only once drawn: a change that lands while busy is caught on the next frame.
 		_watched = watched
-		if not _busy:
-			_refresh()
+		_refresh()
 
 
 func _view() -> Dictionary:

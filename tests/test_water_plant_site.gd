@@ -331,7 +331,21 @@ func test_plant_builds_in_both_looks() -> String:
 
 
 func test_the_waste_hose_starts_at_the_drum_fitting() -> String:
-	var fitting := Vector3(RiverPumpSite.DRUM_AT.x + 0.35, 0.2, RiverPumpSite.DRUM_AT.y - 0.25)
-	if not RiverPumpSite.HOSE_FROM.is_equal_approx(fitting):
-		return "The waste hose should start at the drum's fitting %s, not %s." % [fitting, RiverPumpSite.HOSE_FROM]
-	return ""
+	# The drum model's fitting, in the drum's own frame (the drain_hose notch in
+	# tools/voxgen/build_river_plant_small.py): change both together.
+	var fitting_in_drum := Vector3(0.35, 0.2, -0.25)
+	var site: RiverPumpSite = RiverPumpSite.build()
+	var drum: Node3D = _site_node(site, "PlantWasteDrum")
+	var hose: MeshInstance3D = _site_node(site, "PlantWasteHose") as MeshInstance3D
+	var problem: String = ""
+	if drum == null or hose == null:
+		problem = "The waste drum and hose should both be built."
+	else:
+		# Where the built hose really starts: its middle, back along its length by half.
+		var length: float = (hose.mesh as CylinderMesh).height
+		var start: Vector3 = hose.position - hose.basis.y.normalized() * length * 0.5
+		var fitting: Vector3 = drum.position + drum.basis * fitting_in_drum
+		if start.distance_to(fitting) > 0.1:
+			problem = "The waste hose should start at the drum's fitting, but it starts %.2f m away." % start.distance_to(fitting)
+	site.free()
+	return problem

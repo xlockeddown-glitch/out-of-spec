@@ -575,6 +575,7 @@ func test_the_plant_makes_water_while_the_host_is_away() -> String:
 func test_the_first_secret_is_not_the_world_seeds_draw() -> String:
 	var from_seed: Dictionary = WaterPlant.draw_secret(390)
 	var differs: bool = false
+	var drawn_secrets: Array[Dictionary] = []
 	for each: int in 6:
 		var farm: GameStateScript = GameStateScript.new()
 		farm.build_registry()
@@ -582,13 +583,21 @@ func test_the_first_secret_is_not_the_world_seeds_draw() -> String:
 		RiverPump.wake(farm)
 		var drawn: Variant = farm.river_secret.get("plant", null)
 		var fits: bool = WaterPlant.secret_fits(drawn)
-		if fits and drawn != from_seed:
-			differs = true
+		if fits:
+			differs = differs or drawn != from_seed
+			drawn_secrets.append((drawn as Dictionary).duplicate(true))
 		farm.free()
 		if not fits:
 			return "A fresh farm should draw a plant secret that fits."
 	if not differs:
 		return "Six fresh farms on world 390 all drew the secret a guest could work out from the seed."
+	# A fixed salt (hash of the seed and 0, say) is also something a guest can work out: the same
+	# seed must give different secrets on different farms.
+	var alike: bool = true
+	for drawn: Dictionary in drawn_secrets:
+		alike = alike and drawn == drawn_secrets[0]
+	if alike:
+		return "Six fresh farms on world 390 all drew the same secret: nothing host-only decides it."
 	return ""
 
 
