@@ -133,6 +133,8 @@ const SOLD_IN_SPEC: String = "crops_sold_in_spec"
 ## A `counter` that is not a source of data/skills.json: accepted wildlife survey
 ## weighings, of the group `where.group_id` names or of every group.
 const SURVEY_WEIGHINGS: String = "survey_weighings"
+## Only moss counts for Lin, while any substrate earns Husbandry XP.
+const LAY_FRONTIER_MOSS: String = "lay_frontier_moss"
 ## A quest's key for the zone whose camp it opens for the farm (Camp, zones doc 6.2).
 const CAMP: String = "camp"
 ## The mini-games a step may carry in `minigame`. A Set the Zero step is a

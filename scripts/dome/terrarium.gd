@@ -32,6 +32,7 @@ var _body_mat := StandardMaterial3D.new()
 ## the multiply blend works on linear values), so both read equally dim.
 var _dim_mat := StandardMaterial3D.new()
 var _time: float = 0.0
+var _bed: ModelSlot
 
 
 func _ready() -> void:
@@ -59,6 +60,7 @@ func _ready() -> void:
 		GameState.molt_changed.connect(_on_molt_changed)
 	else:
 		GameState.enclosures_changed.connect(_apply_molt_visuals)
+	GameState.substrates_changed.connect(_show_bed)
 	_apply_molt_visuals()
 	GameClock.day_started.connect(_on_day_started)
 
@@ -91,6 +93,7 @@ func _on_day_started(_day: int) -> void:
 
 
 func _apply_molt_visuals() -> void:
+	_show_bed()
 	if status_led:
 		status_led.visible = not _is_empty()
 	if heat_lamp:
@@ -113,3 +116,37 @@ func _apply_molt_visuals() -> void:
 	if spool_pickup:
 		spool_pickup.visible = molted
 		spool_pickup.enabled = molted
+
+
+## The bed shares the tank's origin, including the turned crib. Rebuild only
+## when the bed changes, so a missing replacement can't leave the old model.
+func _show_bed() -> void:
+	var tank := get_node_or_null("TankModel") as ModelSlot
+	if tank == null:
+		return
+	var key: String = "main" if species_id == "" else species_id
+	var id: String = GameState.tank_substrates.get(key, "") if not _is_empty() else ""
+	var crib: bool = tank.model_path.ends_with("/sentinel_crib.glb")
+	var path: String = "res://assets/voxels/substrate_%s%s.glb" % [id, "_crib" if crib else ""] if id != "" else ""
+	if _bed != null:
+		if _bed.model_path == path:
+			return
+		remove_child(_bed)
+		_bed.queue_free()
+	_bed = ModelSlot.new()
+	_bed.name = "SubstrateModel"
+	_bed.transform = tank.transform
+	_bed.model_scale = tank.model_scale * 0.5
+	_bed.model_path = path
+	_bed.visible = id != ""
+	if id != "":
+		var fallback := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(12, 0.25, 8) * tank.model_scale
+		fallback.position.y = 3.0 * tank.model_scale
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color("57793f") if id == "frontier_moss" else Color("b95c39")
+		box.material = material
+		fallback.mesh = box
+		_bed.add_child(fallback)
+	add_child(_bed)

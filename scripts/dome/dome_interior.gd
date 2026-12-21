@@ -17,6 +17,7 @@ const TOAST_SECONDS_PER_CHAR: float = 0.04
 @onready var _bench: Clickable = %BenchClick
 @onready var _airlock: Clickable = %AirlockClick
 @onready var _terrarium_click: Clickable = %TerrariumClick
+@onready var _substrates := SubstratePanel.new()
 @onready var _spool: Clickable = %SpoolPickup
 @onready var _sentinel_tank: Terrarium = %SentinelTank
 @onready var _sentinel_click: Clickable = %SentinelClick
@@ -200,6 +201,8 @@ func _ready() -> void:
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))
+	$UI.add_child(_substrates)
+	_substrates.inspected.connect(_toast)
 	_terrarium_click.clicked.connect(_on_terrarium_clicked)
 	_spool.clicked.connect(_on_spool_clicked)
 	_sentinel_click.clicked.connect(_on_sentinel_clicked)
@@ -213,7 +216,7 @@ func _ready() -> void:
 	_refresh_sentinel_hint()
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
 		prop.verb = VERB_LOOK
-		prop.inspected.connect(_toast)
+		prop.inspected.connect(_on_spinner_inspected if prop == _spinner_tank.get_node("Inspect") else _toast)
 	($KeepsakeShelf as KeepsakeShelf).inspected.connect(_toast)
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
 	var cell := TriplePointCell.new()
@@ -467,7 +470,7 @@ func _refresh_status() -> void:
 			"TEMPERATURE", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
-	_molt_label.text = GameState.molt_text()
+	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	var gossamer: String = GameState.gossamer_status_text()
 	if gossamer != "":
@@ -499,7 +502,7 @@ func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
 		else "the hygrometer")
-	_toast("%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE to progress the molt." % [
+	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE to progress the molt." % [
 		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
 
 
@@ -525,9 +528,9 @@ func _on_sentinel_clicked() -> void:
 		return
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
 	var reading: float = GameState.enclosure_humidity_reading(id)
-	_toast("%s: ideal relative humidity (%s ± %s) %%, now %s. %s." % [_sentinel_name(),
+	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %", GameState.enclosure_text(id)])
+		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
 func _enclosure_pet() -> String:
@@ -538,6 +541,10 @@ func _enclosure_pet() -> String:
 func _on_sentinel_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_sentinel_tank.species_id]):
 		_toast("Collected 1 optical silk spool, %s. Install it at the farm relay." % _sentinel_name())
+
+
+func _on_spinner_inspected(text: String) -> void:
+	_substrates.inspect(_spinner_tank.species_id, text)
 
 
 func _on_spinner_spool_clicked() -> void:
@@ -556,10 +563,9 @@ func _refresh_terracotta_tank() -> void:
 func _on_terracotta_clicked() -> void:
 	var id: String = _terracotta_tank.species_id
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
-	_toast("Terracotta Knee: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%. %s." % [
+	_substrates.inspect(id, "Terracotta Knee: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%." % [
 		_field(species, "ideal_temp_c", "?"), _field(species, "temp_tolerance_c", "?"),
-		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		GameState.enclosure_text(id)])
+		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?")])
 
 
 func _on_terracotta_spool_clicked() -> void:

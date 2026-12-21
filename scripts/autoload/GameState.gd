@@ -9,6 +9,7 @@ signal molt_changed(progress: float, stage: int)
 signal silk_changed(spools: int)
 ## A tarantula was caught, or one in a tank of its own molted or gave its spool.
 signal enclosures_changed
+signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
 signal strays_changed  # a Phobos service-tunnel stray was caught today
@@ -376,6 +377,9 @@ var exuvia_until_day: int = 0
 ## The caught tarantulas, each in a tank of its own beside the main terrarium.
 ## Species id (String) -> { molt_progress, molt_stage, exuvia_until_day }.
 var enclosures: Dictionary = {}
+## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
+var substrate_stock: Dictionary = {}
+var tank_substrates: Dictionary = {}
 ## Where a caught tarantula came from, when it is not the wild: species id -> an origin
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
@@ -1297,7 +1301,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"maybe_state", "maybe_invited",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
-	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces", "structures",
+	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
@@ -1366,6 +1370,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
+		# Damaged substrate entries are individually discarded in put_farm.
+		if field in ["substrate_stock", "tank_substrates"]:
+			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
 		if typeof(value) != typeof(mine):
@@ -2030,6 +2037,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	loadouts_changed.emit()
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
+	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
@@ -2129,7 +2137,11 @@ func put_farm(data: Dictionary) -> void:
 	sensors_from_dict(states)
 	for field: String in SAVED_FIELDS + SAVED_LATER:
 		var value: Variant = data.get(field, fresh.get(field))
-		if value is Array:
+		if field == "substrate_stock":
+			substrate_stock = Substrates.clean_stock(value)
+		elif field == "tank_substrates":
+			tank_substrates = Substrates.clean_tanks(value, enclosures)
+		elif value is Array:
 			(get(field) as Array).assign((value as Array).duplicate(true))
 		elif field == "walk_collectibles" and value is Dictionary:
 			walk_collectibles.clear()
@@ -10554,6 +10566,65 @@ func molt_days() -> float:
 	return PLAYTEST_MOLT_DAYS * best_skill_factor("molt_time")
 
 
+## One tank's molt time: molt_days(), a little shorter on a bed its spider likes (slice 382).
+func tank_molt_days(tank_key: String) -> float:
+	var species: String = String(dome_species_id) if tank_key == "main" else tank_key
+	return molt_days() * Substrates.factor(tank_substrates.get(tank_key, ""), species)
+
+
+## The tank's bed as one more status line, or "" on bare soil.
+func substrate_line(tank: String) -> String:
+	if not tank_substrates.has(tank):
+		return ""
+	var label: String = Substrates.bed(tank_substrates[tank])["name"]
+	var factor: float = tank_molt_days(tank) / molt_days()
+	return "\n" + label + (" - " + Substrates.sooner(factor) if factor < 1.0 else "")
+
+
+## Buys one bed from Lin for the farm's stock. "" when done, otherwise the reason.
+func buy_substrate(id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host buys substrate."
+	var problem: String = npc_reach_problem("lin", player_id)
+	if problem != "":
+		return problem
+	var row: Dictionary = Substrates.bed(id)
+	if row.is_empty():
+		return "Lin does not sell that substrate."
+	var price: int = int(row["price"])
+	if credits < price:
+		return "Needs %d CR; the wallet holds %d." % [price, credits]
+	add_credits(-price)
+	substrate_stock[id] = substrate_stock.get(id, 0) + 1
+	substrates_changed.emit()
+	return ""
+
+
+## Lays one bed from stock in a dome tank. "" when done, otherwise the reason.
+func lay_substrate(tank: String, id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host lays substrate."
+	if not Substrates.has_tank(tank, enclosures):
+		return "That spider has no occupied tank in the dome."
+	if Substrates.bed(id).is_empty():
+		return "Unknown substrate."
+	if tank_substrates.get(tank, "") == id:
+		return "That substrate is already in this tank."
+	var count: int = substrate_stock.get(id, 0)
+	if count <= 0:
+		return "None of that substrate is left in stock."
+	if count == 1:
+		substrate_stock.erase(id)
+	else:
+		substrate_stock[id] = count - 1
+	tank_substrates[tank] = id  # The previous bed goes to compost.
+	substrates_changed.emit()
+	if id == "frontier_moss":
+		_count_quest_action(_player(player_id), QuestEngine.LAY_FRONTIER_MOSS)
+	_award_xp("lay_substrate", player_id)
+	return ""
+
+
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
 	return _molt_line(molt_progress, molt_stage, molt_pause_reason())
@@ -10640,7 +10711,7 @@ func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
 	if molt_stage == MoltStage.MOLTED or is_molt_paused():
 		return
-	molt_progress = minf(1.0, molt_progress + delta_days / molt_days())
+	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
 	molt_changed.emit(molt_progress, molt_stage)
 
@@ -12351,21 +12422,22 @@ func enclosure_text(species_id: String) -> String:
 		return ""
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		enclosure_pause_reason(species_id))
+	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
-		return line + ". " + ORIN_LINE
+		return line + ". " + ORIN_LINE + bed
 	if origin == STATION_ORIGIN:
-		return line + ". " + STATION_LINE
+		return line + ". " + STATION_LINE + bed
 	if origin == TEST_POD_ORIGIN:
-		return line + ". " + TEST_POD_LINE
+		return line + ". " + TEST_POD_LINE + bed
 	if origin == CACHE_ORIGIN:
-		return line + ". " + CACHE_LINE
+		return line + ". " + CACHE_LINE + bed
 	if origin == BELT_ORIGIN:
-		return line + ". " + BELT_LINE
+		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
-		return line + ". " + PRESTIGE_LINE
-	return line
+		return line + ". " + PRESTIGE_LINE + bed
+	return line + bed
 
 
 func _tick_enclosures(delta_days: float) -> void:
@@ -12373,7 +12445,7 @@ func _tick_enclosures(delta_days: float) -> void:
 		var tank: Dictionary = enclosures[id]
 		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "":
 			continue
-		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / molt_days())
+		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		enclosures_changed.emit()
 
