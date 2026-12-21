@@ -289,6 +289,43 @@ func test_pockets_out_of_the_river_stay_where_they_were() -> String:
 	return ""
 
 
+## The walking figures' rounds, and their ways round long walls that end by the river
+## (NpcDetours): the first two walls bring them nearest to it.
+func test_no_figure_walks_through_the_river() -> String:
+	var none: Array[Rect2] = []
+	var walls: Array[Array] = [
+		[],
+		[Rect2(-38.0, 10.0, 128.0, 2.0)],
+		[Rect2(-36.0, 14.0, 126.0, 2.0), Rect2(-36.0, 14.0, 2.0, 30.0)],
+		[Rect2(-36.0, 16.0, 90.0, 2.0)],
+		[Rect2(-60.0, -4.0, 90.0, 2.0)],
+	]
+	var walked: int = 0
+	var by_river: int = 0
+	for id: String in NpcRounds.ids():
+		var points: Array[Dictionary] = NpcRounds.route_points(id)
+		for wall: Array in walls:
+			var built: Array[Rect2] = []
+			built.assign(wall)
+			var legs: Dictionary = NpcDetours.compute(points, built, none).get("legs", {})
+			for i: int in points.size():
+				var to: Dictionary = points[(i + 1) % points.size()]
+				if points[i]["zone"] != NpcRounds.FARM or to["zone"] != NpcRounds.FARM:
+					continue
+				var line: PackedVector2Array = legs.get(i, PackedVector2Array([points[i]["at"], to["at"]]))
+				var length: float = NpcDetours.length_of(line)
+				for step: int in ceili(length / 0.25) + 1:
+					var at: Vector2 = NpcDetours.along(line, minf(step * 0.25, length))["at"]
+					var shore: float = WestRiver.shore_m(at)
+					walked += 1
+					by_river += 1 if shore < 8.0 else 0
+					if shore < 1.0:
+						return "%s walks %.1f m from the river's shore at %s round %s" % [id, shore, at, wall]
+	if walked == 0 or by_river == 0:
+		return "The walls must send a figure by the river (%d places, %d by it)" % [walked, by_river]
+	return ""
+
+
 ## Asking far outside the river's land gives no river, and a broken-off test puts it back.
 func test_far_off_and_after_a_broken_test() -> String:
 	for far: Vector2 in [Vector2.ZERO, Vector2(-120.0, -120.0), Vector2(119.9, 119.9)]:
