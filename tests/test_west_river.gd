@@ -274,6 +274,21 @@ func test_pockets_out_of_the_river_stay_where_they_were() -> String:
 	return ""
 
 
+## Big props and the map's fill read the list for driving, small ones the full one.
+func test_both_keep_clear_lists_hold_the_whole_river() -> String:
+	var cells: int = 0
+	for driving: bool in [false, true]:
+		var clear: Dictionary[Vector2i, bool] = SurfaceScatter.shared_keep_clear(1, driving)
+		for z: int in range(-60, 60):
+			for x: int in range(-60, 60):
+				var cell := Vector2i(x, z)
+				if WestRiver.is_near(cell):
+					cells += 1
+					if not clear.has(cell):
+						return "%s by the river isn't kept clear (driving %s)." % [cell, driving]
+	return "" if cells > 1000 else "Only %d cells are by the river." % cells
+
+
 func test_nothing_grows_or_lies_in_the_river() -> String:
 	for placed: HillDressing.Placed in HillDressing.plants(SEED):
 		if WestRiver.shore_m(Vector2(placed.at.x, placed.at.z)) < WestRiver.PLANTS_M:
