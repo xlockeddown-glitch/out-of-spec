@@ -314,6 +314,8 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 				data_problem = TradeRules.good_problem(record)
 			"trade_rates/lines":
 				data_problem = TradeRules.line_problem(record)
+			"maybe_cases/episodes":
+				data_problem = MaybeCase.kinds_problem(record)
 		if data_problem != "":
 			push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, data_problem])
 			continue
