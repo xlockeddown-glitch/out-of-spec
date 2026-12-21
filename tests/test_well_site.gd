@@ -333,25 +333,35 @@ func test_a_structure_dug_ground_stone_or_a_rover_moves_the_pad() -> String:
 	return why
 
 
-## Seeds 1..40 and each of their three seams: the first whose seam cell is in the river's near-water band.
+## The seams a save from before slice 385 holds: drawn with no look at the water.
+static func _older_seams(seed_value: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:seam" % seed_value)
+	var seams: Array = []
+	for _try: int in 20000:
+		var at: Vector2 = ClaimCase.CENTER + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(ClaimCase.SEAM_MIN, ClaimCase.SEAM_MAX)
+		if ClaimCase._seam_ok(at, seams):
+			seams.append([at.x, at.y])
+		if seams.size() == ClaimCase.SEAM_COUNT:
+			break
+	return seams
+
+
+## Seeds 1..40 as an older save drew them: a seam in the river's near-water band still gets a pad.
 func test_a_seam_in_the_rivers_band_still_gets_a_pad() -> String:
-	var found: Array[int] = [0]
-	for seed_value: int in range(1, SWEEP_SEEDS + 1):
-		var check := func(farm: GameStateScript, _walkers: Node) -> String:
-			for pair: Array in ClaimCase.ensure_secret(farm).seams:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var found: int = 0
+		for seed_value: int in range(1, SWEEP_SEEDS + 1):
+			for pair: Array in _older_seams(seed_value):
 				var seam := Vector2(pair[0], pair[1])
 				if not Terrain.is_near_water(Terrain.cell_at(seam)):
 					continue
-				found[0] += 1
+				found += 1
 				farm.claim_state.stake = { "good": true, "seam": [seam.x, seam.y] }
 				var pad: Dictionary = WellRig.pad_for(farm)
 				if pad.is_empty() or int(pad.ring) <= 0:
 					return "Seed %d: a seam near the water should still get a pad, off the seam: %s" % [seed_value, pad]
-			return ""
-		var why: String = _with_farm(check, seed_value)
-		if why != "":
-			return why
-	return "" if found[0] > 0 else "No seam in seeds 1-%d was near the water; the check never ran." % SWEEP_SEEDS
+		return "" if found > 0 else "No older seam in seeds 1-%d was near the water; the check never ran." % SWEEP_SEEDS)
 
 
 func test_roz_s_footprint_is_never_a_pad_cell() -> String:
