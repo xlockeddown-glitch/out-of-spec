@@ -1,6 +1,6 @@
 class_name CuteLook
 extends RefCounted
-## Opt-in miniature look. All scene changes happen during construction.
+## The rounded miniature look, on unless the player picks the classic one. All scene changes happen during construction.
 
 ## sRGB swatches. Ground mesh colours are converted to linear before packing.
 const SAND := Color("#F0CD8C")

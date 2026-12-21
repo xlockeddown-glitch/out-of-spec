@@ -1,7 +1,7 @@
 extends RefCounted
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
-## The prototype is local-only and defaults to the shipped look.
+## The look is local to each PC; test_look_setting.gd covers the default and the menu switch.
 
 
 func test_a_saved_choice() -> String:

@@ -13,6 +13,8 @@ const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 
 ## The look given on the command line: 1 cute, 0 classic, -1 not given.
 var _asked_look: int = -1
+## The look the last test ran in.
+var _last_look: int = -1
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -163,7 +165,12 @@ func _run_tests() -> void:
 			failed += 1
 			continue
 		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`.
-		var classic: bool = script.get_script_constant_map().get("LOOK", "") == "classic"
+		var pinned: Variant = script.get_script_constant_map().get("LOOK", "classic")
+		if pinned != "classic":
+			print("FAIL %s: LOOK must be \"classic\" or left out, got %s" % [file, pinned])
+			failed += 1
+			continue
+		var classic: bool = script.get_script_constant_map().has("LOOK")
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
@@ -192,6 +199,15 @@ func _run_tests() -> void:
 	_finish(1 if failed > 0 else 0)
 
 
+## Models and meshes are cached for a whole run in one look: drop them when the look changes.
+func _forget_models() -> void:
+	for file: String in ["zone_scatter", "env_scatter", "hill_dressing", "frost_dressing", "landing_dressing",
+			"basalt_dressing", "road_lamps", "map_fill_near"]:
+		(load("res://scripts/world/%s.gd" % file) as GDScript).call(&"reset")
+	(load("res://scripts/world/big_scatter.gd") as GDScript).call(&"clear_stone_cache")
+	((load("res://scripts/world/env_dressing.gd") as GDScript).get(&"_decal_meshes") as Dictionary).clear()
+
+
 ## Runs one test method. Returns "" on a pass, else the reason it failed. A test fails if
 ## a script error was logged while it ran, or if it returns anything but a String. A test
 ## that hits a script error is aborted by Godot and a typed `-> String` method then returns
@@ -200,8 +216,13 @@ func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> 
 	var errors_before: int = _errors.count()
 	# A look left behind by the last test must not reach this one.
 	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
+	# Forced, so neither this PC's saved setting nor one a test left behind counts.
+	var forced: int = 0 if classic else (_asked_look if _asked_look >= 0 else 1)
 	look.set(&"_held", -1)
-	look.set(&"_forced", 0 if classic else _asked_look)
+	look.set(&"_forced", forced)
+	if forced != _last_look:
+		_forget_models()
+		_last_look = forced
 	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
 	if state != null:

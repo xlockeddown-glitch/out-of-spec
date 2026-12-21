@@ -44,13 +44,18 @@ func test_the_choice_waits_for_the_next_start() -> String:
 			_start_again()
 			if CuteLook.enabled() != cute:
 				return "The next start forgot the choice cute=%s" % cute
-		# Changing it and back again leaves both this run and the next one alone.
-		CuteLook.choose_for_next_start(false)
-		CuteLook.choose_for_next_start(true)
-		if not CuteLook.enabled():
-			return "Switching there and back changed the running look"
-		_start_again()
-		return "" if CuteLook.enabled() else "Switching there and back changed the next start")
+		# Changing it and back again leaves both this run and the next one alone, in either look.
+		for cute: bool in [true, false]:
+			GameSettings.set_cute_look(cute)
+			_start_again()
+			for choice: bool in [not cute, cute]:
+				CuteLook.choose_for_next_start(choice)
+				if CuteLook.enabled() != cute:
+					return "Switching there and back changed the running look (cute=%s)" % cute
+			_start_again()
+			if CuteLook.enabled() != cute:
+				return "Switching there and back changed the next start (cute=%s)" % cute
+		return "")
 
 
 func test_the_command_line_beats_the_setting() -> String:
@@ -63,6 +68,11 @@ func test_the_command_line_beats_the_setting() -> String:
 			GameSettings.set_cute_look(forced == 0)
 			if CuteLook.enabled() != (forced == 1):
 				return "The setting beat cute_look=%d" % forced
+			CuteLook.choose_for_next_start(forced == 0)
+			CuteLook._held = int(forced == 0)
+			if CuteLook.enabled() != (forced == 1) or GameSettings.cute_look() != (forced == 0):
+				return "A menu choice under cute_look=%d was lost or changed the running look" % forced
+			CuteLook._held = -1
 		return "")
 
 
@@ -87,4 +97,13 @@ func _check_switch(pause: PauseUI) -> String:
 	button.button_pressed = false
 	if not GameSettings.cute_look():
 		return "Switching back did not save the cute look"
+	# Opening the menu shows the saved choice and saves nothing itself.
+	GameSettings.set_cute_look(false)
+	var saves: Array[bool] = []
+	button.toggled.connect(func(on: bool) -> void: saves.append(on))
+	pause.open()
+	var shown := button.button_pressed
+	pause.close()
+	if not shown or not saves.is_empty():
+		return "Opening the menu did not just show the saved choice"
 	return ""
