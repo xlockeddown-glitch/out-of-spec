@@ -93,10 +93,14 @@ func _refresh_status() -> void:
 func _refresh() -> void:
 	if not visible:
 		return
+	# A partner's purchase also lands here: keep the player on the bed they had picked.
 	var focus_close: bool = _close.has_focus()
+	var focused: String = ""
 	for child: Node in _rows.get_children():
 		if child == _status:
 			continue
+		if child is Button and child.has_focus():
+			focused = child.get_meta(&"bed")
 		_rows.remove_child(child)
 		child.queue_free()
 	var species: String = String(GameState.dome_species_id) if _tank == "main" else _tank
@@ -108,18 +112,19 @@ func _refresh() -> void:
 		_rows.add_child(PlanBoardUI._label("No substrate laid.", SkillsUI.DIM, 18))
 	elif not options.is_empty():
 		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), SkillsUI.DIM, 18))
-	var first: Button
+	var target: Button
 	for row: Dictionary in options:
 		var factor: float = Substrates.factor(row.id, species)
 		var effect: String = "%s likes this: %s" % [title, Substrates.sooner(factor)] if factor < 1.0 else "No bonus for " + title
-		var button := PlanBoardUI._button("Lay %s (you have %d)\n%s" % [row.name.to_lower(), GameState.substrate_stock[row.id], effect])
+		var button := PlanBoardUI._button(PlayerText.glue("Lay %s (you have %d)\n%s" % [row.name.to_lower(), GameState.substrate_stock[row.id], effect]))
+		button.set_meta(&"bed", row.id)
 		button.custom_minimum_size.y = 64
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_lay.bind(row.id))
 		_rows.add_child(button)
-		if first == null:
-			first = button
-	(_close if first == null or focus_close else first).grab_focus()
+		if target == null or row.id == focused:
+			target = button
+	(_close if target == null or focus_close else target).grab_focus()
 
 
 func _lay(id: String) -> void:

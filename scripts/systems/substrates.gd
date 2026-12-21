@@ -21,10 +21,12 @@ static func species_name(id: String) -> String:
 	return DataManager.get_record(GameState.SPECIES_TABLE, id).get("common_name", id)
 
 
+## How much of the normal molt time is left on this bed: 1.0 unless the spider likes it.
+## Clamped, so a bad table value can never stop a molt or finish it at once.
 static func factor(id: String, species: String) -> float:
 	if id == "" or bed(id).get("likes") != species:
 		return 1.0
-	return DataManager.get_number(&"substrates", "molt_factor", 1.0)
+	return clampf(DataManager.get_number(&"substrates", "molt_factor", 1.0), 0.1, 1.0)
 
 
 static func sooner(multiplier: float) -> String:

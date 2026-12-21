@@ -114,6 +114,33 @@ func test_main_and_caught_molts_use_their_own_bed_and_keep_it_after_pickup() -> 
 		return "")
 
 
+func test_laying_mid_molt_keeps_progress_and_never_adds_a_spool() -> String:
+	return await _run(func(farm: Farm) -> String:
+		farm.catch_species(SENTINEL)
+		farm.dome_species_id = &"terracotta_knee"
+		farm.substrate_stock = {MOSS: 2, SAND: 2}
+		farm._tick_molt(0.5 * farm.molt_days())
+		if farm.lay_substrate(SENTINEL, MOSS) != "" or farm.lay_substrate("main", SAND) != "":
+			return "Could not lay beds half way through a molt."
+		if farm.molt_progress != 0.5 or farm.enclosures[SENTINEL].molt_progress != 0.5 or farm.is_spool_ready() or farm.is_enclosure_spool_ready(SENTINEL):
+			return "Laying a bed moved the molt."
+		farm._tick_molt(farm.molt_days())
+		var spools: int = farm.optical_silk_spools
+		if farm.lay_substrate(SENTINEL, SAND) != "" or farm.lay_substrate("main", MOSS) != "":
+			return "Could not swap beds in a molted tank."
+		if not farm.collect_spool() or not farm.collect_enclosure_spool(SENTINEL) or farm.collect_spool() or farm.collect_enclosure_spool(SENTINEL):
+			return "Each molted tank should give one spool."
+		if farm.optical_silk_spools != spools + 2:
+			return "Swapping beds changed the number of spools."
+		farm.enclosure_origins[SENTINEL] = Farm.STATION_ORIGIN
+		if not farm.enclosure_text(SENTINEL).ends_with(Farm.STATION_LINE + "\nRust sand"):
+			return "The bed must be its own line after the origin: " + farm.enclosure_text(SENTINEL)
+		if not &"buy_substrate" in CoopWalkers.ON_FOOT or not &"buy_substrate" in CoopWalkers.WHILE_RIDING \
+				or &"lay_substrate" in CoopWalkers.ON_FOOT or &"lay_substrate" in CoopWalkers.WHILE_RIDING:
+			return "Buy anywhere near Lin; lay only in the dome."
+		return "")
+
+
 func test_lins_personal_quest_counts_moss_only_for_its_owner() -> String:
 	return await _run(func(farm: Farm) -> String:
 		var quests: Array = NpcMoods.definition("lin").quests
@@ -275,9 +302,27 @@ func _check_dome() -> String:
 	var moss := helper._find_button(panel, "Lay frontier moss (you have 2)")
 	var sand := helper._find_button(panel, "Lay rust sand")
 	if moss == null or sand == null or not moss.has_focus() or not RoverController.input_blocked \
-			or not moss.text.contains("Cobalt Sentinel likes this: molts 10 % sooner") or not sand.text.contains("No bonus for Cobalt Sentinel"):
+			or not moss.text.contains(PlayerText.glue("Cobalt Sentinel likes this: molts 10 % sooner")) or not sand.text.contains("No bonus for Cobalt Sentinel"):
 		problems.append("Expected two focused, explained choices and a movement lock.")
 	else:
+		# A partner buys sand and then uses up the moss while this player is choosing.
+		sand.grab_focus()
+		GameState.substrate_stock[SAND] = 2
+		GameState.substrates_changed.emit()
+		sand = helper._find_button(panel, "Lay rust sand (you have 2)")
+		if sand == null or not sand.has_focus():
+			problems.append("A partner's purchase moved the focus to another bed.")
+		GameState.substrate_stock.erase(MOSS)
+		GameState.substrates_changed.emit()
+		if helper._find_button(panel, "Lay frontier moss") != null:
+			problems.append("The panel still offers a bed that a partner used up.")
+		GameState.substrate_stock = {MOSS: 2, SAND: 1}
+		GameState.substrates_changed.emit()
+		moss = helper._find_button(panel, "Lay frontier moss (you have 2)")
+		sand = helper._find_button(panel, "Lay rust sand (you have 1)")
+		moss.grab_focus()
+		if not panel._status.text.contains("MOLT"):
+			problems.append("The panel does not show the molt.")
 		await tree.process_frame
 		await tree.process_frame
 		var down := InputEventJoypadButton.new()
@@ -312,10 +357,30 @@ func _check_dome() -> String:
 		sand = helper._find_button(panel, "Lay rust sand")
 		if sand != null:
 			sand.pressed.emit()
-		FarmCommands.remote = remote
-		FarmCommands.guest = false
 		if not panel.visible or panel._result.text != "Stock just ran out." or GameState.tank_substrates.get(SENTINEL) != MOSS:
 			problems.append("The guest did not see the host's refusal in the panel.")
+		var asked: Array[StringName] = []
+		var reply := [false]
+		FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+			asked.append(action)
+			while not reply[0]:
+				await tree.process_frame
+			return "Stock just ran out."
+		if sand != null:
+			sand.pressed.emit()
+			sand.pressed.emit()
+			panel.close()
+			main.activate()
+			if asked != [&"lay_substrate"] or panel.visible:
+				problems.append("A second press or tank click got through while the host was answering.")
+			reply[0] = true
+			await tree.process_frame
+			await tree.process_frame
+			sentinel.activate()
+			if not panel.visible or panel._result.text != "":
+				problems.append("The panel did not open cleanly after the host's late answer.")
+		FarmCommands.remote = remote
+		FarmCommands.guest = false
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
@@ -354,7 +419,19 @@ func _check_dome() -> String:
 	GameState.substrates_changed.emit()
 	if dome.get_node("SentinelTank/SubstrateModel").visible or dome.get_node("Terrarium/SubstrateModel").visible:
 		problems.append("A bed remained in an empty or bare tank.")
+	GameState.tank_substrates["main"] = SAND
+	GameState.substrate_stock = {MOSS: 1}
+	GameState.substrates_changed.emit()
+	dome._process(0.0)
+	if not dome._molt_label.text.contains("Rust sand"):
+		problems.append("The dome readout does not name the main tank's bed.")
+	main.activate()
+	if not panel.visible or not RoverController.input_blocked:
+		problems.append("The panel should be open before the dome is freed.")
 	dome.free()
+	if RoverController.input_blocked != blocked:
+		problems.append("Leaving the dome with the panel open left the player stuck.")
+	RoverController.input_blocked = blocked
 	return "\n".join(problems)
 
 
@@ -390,6 +467,11 @@ func _check_shop() -> String:
 			moss = helper._find_button(screen, "Buy frontier moss")
 			if moss == null or not moss.text.contains("You have 3."):
 				problems.append("An open shop did not see a partner's stock update.")
+			else:
+				await helper._press(moss)
+				if GameState.credits != 20 or GameState.substrate_stock != {MOSS: 3} \
+						or not screen.find_children("*", "Label", true, false).any(func(node: Label) -> bool: return node.text.contains("Needs 30 CR; the wallet holds 20.")):
+					problems.append("Lin did not say why a short wallet bought nothing.")
 		screen.close()
 		await tree.process_frame
 	return "\n".join(problems)

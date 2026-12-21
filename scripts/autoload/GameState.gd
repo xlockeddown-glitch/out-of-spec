@@ -12420,22 +12420,23 @@ func enclosure_text(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		enclosure_pause_reason(species_id)) + substrate_line(species_id)
+		enclosure_pause_reason(species_id))
+	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
-		return line + ". " + ORIN_LINE
+		return line + ". " + ORIN_LINE + bed
 	if origin == STATION_ORIGIN:
-		return line + ". " + STATION_LINE
+		return line + ". " + STATION_LINE + bed
 	if origin == TEST_POD_ORIGIN:
-		return line + ". " + TEST_POD_LINE
+		return line + ". " + TEST_POD_LINE + bed
 	if origin == CACHE_ORIGIN:
-		return line + ". " + CACHE_LINE
+		return line + ". " + CACHE_LINE + bed
 	if origin == BELT_ORIGIN:
-		return line + ". " + BELT_LINE
+		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
-		return line + ". " + PRESTIGE_LINE
-	return line
+		return line + ". " + PRESTIGE_LINE + bed
+	return line + bed
 
 
 func _tick_enclosures(delta_days: float) -> void:
