@@ -119,7 +119,7 @@ func test_old_save_with_spinner_loads_without_instant_molt() -> String:
 		var p: float = float(loaded.enclosures[SPINNER]["molt_progress"])
 		if p <= 0.0 or loaded.is_enclosure_spool_ready(SPINNER):
 			problem = "First day after load must progress normally, got progress=%s." % p
-	if CoopSession.PROTOCOL != 135:
+	if CoopSession.PROTOCOL != 136:
 		problem = "Expected protocol 135, got %d." % CoopSession.PROTOCOL
 	loaded.free()
 	GameClock.elapsed_days = held

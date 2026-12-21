@@ -111,7 +111,7 @@ func test_it_is_a_farm_command_a_moon_player_may_use() -> String:
 		return "catch_stray must be a command, and one a player on a moon may use."
 	if FarmCommands.problem(&"catch_stray", [1, 5]) != "" or FarmCommands.problem(&"catch_stray", []) == "":
 		return "catch_stray takes the stray and the day."
-	if CoopSession.PROTOCOL != 135:
+	if CoopSession.PROTOCOL != 136:
 		return "Expected protocol 135, got %d." % CoopSession.PROTOCOL
 	return ""
 

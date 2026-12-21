@@ -11,6 +11,9 @@ const FIGURE_MOODS: Dictionary = {
 	"frazzled": "worried",
 	"upbeat": "excited",
 	"wary": "worried",
+	"sure": "happy",
+	"grand": "excited",
+	"rueful": "worried",
 }
 
 

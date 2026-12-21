@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton"}
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -221,6 +221,26 @@ func _build() -> void:
 			_kestrel()
 		"tibby":
 			_tibby()
+		"roz":
+			_roz()
+
+
+## Roz Tandy: a wide prospector's hat and a sample tin held out (slice 381). [PLACEHOLDER] look.
+func _roz() -> void:
+	var skin := Color("#c98a62")
+	var hat := Color("#8a5a2b")
+	var orange := Color("#e8842a")
+	_box(_upper, Vector3(0, 0, 0), Vector3(2.56, 0.5, 1.7), Color("#5b4630"))
+	_box(_upper, Vector3(0, 1.2, -0.84), Vector3(1.9, 1.6, 0.14), orange)
+	_box(_head, Vector3(0, 1.2, 0), Vector3(2.5, 2.4, 2.3), skin)
+	_box(_head, Vector3(0, 2.5, 0), Vector3(3.9, 0.24, 3.4), hat)
+	_box(_head, Vector3(0, 2.95, 0), Vector3(2.3, 0.8, 2.1), hat)
+	_box(_head, Vector3(0, 2.66, 0), Vector3(2.36, 0.22, 2.16), orange)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.55, 1.4, -1.18), Vector3(0.36, 0.36, 0.1), DARK)
+	var tin := _joint(_arms[1], "SampleTin", Vector3(0, -1.9, -0.6))
+	_box(tin, Vector3.ZERO, Vector3(0.9, 1.0, 0.9), Color("#b8bcc0"))
+	_box(tin, Vector3(0, 0.45, 0), Vector3(0.8, 0.14, 0.8), orange)
 
 
 func _bram() -> void:

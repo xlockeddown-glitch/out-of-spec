@@ -3,6 +3,16 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Slice 381: The Marmalade Patch, rules and state (part A)
+
+- **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.
+- **Secret on the host.** `claim_secret` (three seams, hook offset, wax) is drawn from the world seed, saved, and never sent to a guest. `claim_state` is shared and saved. The readings are stored in it so every player sees the same numbers.
+- **Lines.** Two are kept. A new line from within 6 m of an old one replaces it, or else the oldest goes. A bad stake says why (planted off, mixed lines, too shallow a crossing, or the encoder) and can be pulled and tried again. After a good stake the board shows the seam and the true bearings.
+- **Check post.** From the sighting mark the rover reads the painted 300.0° post plus its encoder error, any time after meeting Roz.
+- **Quests are offered at once** when the claim changes, so they don't wait for the next sync. All numbers are [PLACEHOLDER].
+- **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
+
+
 ## 2026-12-20: Quest lines: Ryan's picks
 
 - **Order.** The Maybe comes first. The rest of the order is a suggestion, not a decision: Marmalade Patch, The Second Opinion, Give or Take.
