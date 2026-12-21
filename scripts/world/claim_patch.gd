@@ -164,23 +164,28 @@ func _process(delta: float) -> void:
 	_look_left_s -= delta
 	if _look_left_s <= 0.0:
 		_look_left_s = LOOK_EVERY_S
-		_look_at = nearest_player()
-	if _look_at == null:
+		_look_at = nearest_player(ClaimCase.ROZ_AT)
+	turn_to(roz, _look_at, delta)
+
+
+## Turns a standing figure a little further towards `at` (a Vector3, or null for nobody).
+static func turn_to(who: Node3D, at: Variant, delta: float) -> void:
+	if at == null:
 		return
-	var offset: Vector3 = (_look_at as Vector3) - roz.position
+	var offset: Vector3 = (at as Vector3) - who.position
 	if Vector2(offset.x, offset.z).length_squared() > 0.01:
-		roz.rotation.y = lerp_angle(roz.rotation.y, atan2(-offset.x, -offset.z), 1.0 - exp(-TURN_RATE * delta))
+		who.rotation.y = lerp_angle(who.rotation.y, atan2(-offset.x, -offset.z), 1.0 - exp(-TURN_RATE * delta))
 
 
-## Where the nearest player on the farm stands within LOOK_M of Roz, or null.
-func nearest_player() -> Variant:
+## Where the nearest player on the farm stands within LOOK_M of `spot`, or null.
+static func nearest_player(spot: Vector2) -> Variant:
 	var best: Variant = null
 	var best_m: float = LOOK_M
 	for id: String in GameState.players_present():
 		var at: Variant = GameState.standing_at(id)
 		if not at is Vector3:
 			continue
-		var gap: float = Vector2((at as Vector3).x, (at as Vector3).z).distance_to(ClaimCase.ROZ_AT)
+		var gap: float = Vector2((at as Vector3).x, (at as Vector3).z).distance_to(spot)
 		if gap < best_m:
 			best_m = gap
 			best = at

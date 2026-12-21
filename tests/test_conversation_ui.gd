@@ -51,6 +51,8 @@ func _check_screen() -> String:
 		if id == "roz":  # Roz is out at her claim (slice 381).
 			CoopWalkers.in_area.erase(GameState.local_player_id)
 			CoopWalkers.stand(GameState.local_player_id, Vector3(ClaimCase.ROZ_AT.x, 0.0, ClaimCase.ROZ_AT.y))
+		if id == "rill":  # Rill is by the pump house (slice 391).
+			CoopWalkers.stand(GameState.local_player_id, Vector3(DownstreamCase.RILL_AT.x, 0.0, DownstreamCase.RILL_AT.y))
 		if not ConversationUI.open_for(holder, id):
 			problems.append("Could not open " + id)
 			continue

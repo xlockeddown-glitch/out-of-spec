@@ -1,0 +1,166 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 391. The story lines are in data/downstream.json.",
+  "id": "rill",
+  "name": "Rill Mabry",
+  "role": "Keeper of the river pump and the water plant",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "The river's quiet and the clipboard's full.",
+      "price_scale": 1.0,
+      "lines": [
+        "The pump house is warm in the mornings. I have my breakfast on the step.",
+        "I coil the hose the same way every night. It still uncoils its own way.",
+        "My boots are dry today. I'm keeping count. That's two."
+      ],
+      "friend_lines": [
+        "I used to only wave at people from up here. You're the first one who walked over.",
+        "I saved you half the step. It's the half with the sun on it.",
+        "I drew the river on the back page. You're the little one with the bucket."
+      ]
+    },
+    "cheerful": {
+      "label": "Cheerful",
+      "icon": "!",
+      "reason": "The pump's humming along.",
+      "price_scale": 1.0,
+      "lines": [
+        "Hear that hum? That's the good hum. I know the other ones too.",
+        "I held a cup up to the light this morning and there was nothing in it but light.",
+        "I ran out of clipboard. I'm writing on the clip."
+      ],
+      "friend_lines": [
+        "I told the pump you were coming. It didn't say anything, but it hummed.",
+        "I'm not shy about the water any more. Ask me anything. About the water.",
+        "I put your name on the visitors' page. It's a very short page. You're all of it."
+      ]
+    },
+    "wary": {
+      "label": "Wary",
+      "icon": "?",
+      "reason": "Something doesn't add up.",
+      "price_scale": 1.0,
+      "lines": [
+        "The number's fine. It's the same fine as yesterday, though. Exactly the same.",
+        "I tapped the glass and the needle moved. Now I don't know which one to write down.",
+        "I've read the page three times. It says what it said."
+      ],
+      "friend_lines": [
+        "Would you look at it with me? It's easier to be wrong with two.",
+        "I nearly didn't say anything. Then I thought, no, you'd want to know.",
+        "If I say it's fine, ask me how I know. Please."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "quest_done",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 3,
+      "reason": "We looked, and then we checked!"
+    },
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Company on the step."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_clipboard",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked about my clipboard."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 5,
+      "reason": "Something nice for the lunch tin."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A little something from the farm."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "A kind thought."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's your day going?",
+      "replies": {
+        "steady": "Slow and wet. That's a good day, on a river.",
+        "cheerful": "Lovely! Nothing's dripped that wasn't meant to.",
+        "wary": "I've checked the same valve four times. It's been shut all four."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_clipboard",
+      "text": "What's on the clipboard?",
+      "replies": {
+        "steady": "Every number, every hour. My sevens have got really good.",
+        "cheerful": "A full page and a duck! The duck isn't a reading. It just walked past.",
+        "wary": "A question mark. I drew it quite small so it wouldn't worry anybody."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_river",
+      "text": "What's the river like at night?",
+      "replies": {
+        "steady": "Loud, once everybody's gone home. You start to hear which bits are deep."
+      },
+      "moods": [
+        "steady",
+        "cheerful"
+      ],
+      "min_friendship": 10
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "bubble_pods",
+      "lensberry"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "replies": {
+      "liked": "Oh! These go in the top of the lunch tin, where they won't get squashed.",
+      "neutral": "For me? Thank you. I'll have it on the step.",
+      "disliked": "That's kind. It goes soft in river air, so I'll eat it quickly. Very quickly."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I finished your present on the step. I kept the last one for the walk home.",
+    "gift_disliked": "I was thinking how nice it was that you brought me something.",
+    "quest_done": "I put our numbers on the first page. That's where people look.",
+    "quest_declined": "That's all right. The river isn't going anywhere. Well, it is. You know what I mean.",
+    "quest_ignored": "I crossed that old job off. It was getting damp."
+  },
+  "quests": []
+}
