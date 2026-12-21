@@ -65,5 +65,26 @@ func test_guest_direct_call_is_refused_and_late_join_has_state_only() -> String:
 		var seen: GameStateScript = late.commands.state
 		if seen.river_state != farm.river_state or not seen.river_secret.is_empty():
 			return "A late guest should see state and never the secret."
+		# The host's own draw (slice 393), not one written by the test: nothing sent may hold it.
+		farm.river_secret = {}
+		RiverPump.wake(farm)
+		var held: Dictionary = farm.river_secret.duplicate(true)
+		held.erase("plant")
+		if held.size() != 3:
+			return "The host should have drawn a pump secret."
+		if _holds(SaveGame.from_bytes(FarmSync.capture(farm), "sync"), held):
+			return "The host's drawn values are in what is sent to a guest."
 		return ""
 	)
+
+
+## Whether any dictionary inside `value` carries all of the secret's entries. (The salt itself is
+## never stored, so there is nothing else to look for.)
+func _holds(value: Variant, secret: Dictionary) -> bool:
+	if value is Dictionary:
+		if secret.keys().all(func(key: String) -> bool: return value.has(key) and typeof(value[key]) == typeof(secret[key]) and value[key] == secret[key]):
+			return true
+		return (value as Dictionary).values().any(func(each: Variant) -> bool: return _holds(each, secret))
+	if value is Array:
+		return (value as Array).any(func(each: Variant) -> bool: return _holds(each, secret))
+	return false
