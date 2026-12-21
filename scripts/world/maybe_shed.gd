@@ -121,7 +121,9 @@ static func build_entrance() -> Node3D:
 	root.position = Vector3(ENTRANCE_AT.x, Terrain.height(ENTRANCE_AT, {}, true), ENTRANCE_AT.y)
 	root.rotation.y = -PI / 2.0  # The model's door faces -Z. The pad is east.
 	# The ground slopes down a little under the front steps.
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(5.2, 0.4, 4.6)), Vector3(0, -0.2, 0), TunnelLook.flat_mat(TunnelLook.TIMBER)))
+	var base := TunnelLook.part(TunnelLook.box(Vector3(5.2, 0.4, 4.6)), Vector3(0, -0.2, 0), TunnelLook.flat_mat(TunnelLook.TIMBER))
+	base.name = "Base"
+	root.add_child(base)
 	if model(root, "maybe_shed", 0.1) == null:
 		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(6, 3, 4)), Vector3(0, 1.5, 0), TunnelLook.flat_mat(TunnelLook.CREAM)))
 		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(6.6, 0.6, 5)), Vector3(0, 3.3, 0), TunnelLook.flat_mat(TunnelLook.HOSE)))

@@ -153,7 +153,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		slab.name = "Pad_%s" % id
 		var slab_mesh := BoxMesh.new()
 		slab_mesh.size = Vector3(BiomeData.PAD_HALF_M * 2.0, SLAB_THICKNESS_M, BiomeData.PAD_HALF_M * 2.0)
-		slab_mesh.material = CuteLook.cream_pad(BiomeData.PAD_HALF_M) if id == &"landing_field" and CuteLook.enabled() else slab_material
+		slab_mesh.material = slab_material
 		slab.mesh = slab_mesh
 		slab.position = Vector3(at.x, top - SLAB_THICKNESS_M * 0.5, at.y)
 		add_child(slab)

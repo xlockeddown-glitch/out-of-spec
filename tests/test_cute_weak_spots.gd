@@ -66,7 +66,16 @@ func test_landing_and_flow_materials() -> String:
 		var meshes: Array[MeshInstance3D] = [slab, pad, ridge._flow]
 		for i: int in meshes.size():
 			var mesh := meshes[i]
+			if cute and mesh == pad:
+				# The marker's coral and cream deck covers the plain slab.
+				if mesh.mesh is BoxMesh or mesh.material_override == null:
+					problem = "The landing marker has no cute deck"
+				continue
 			var mat := mesh.get_active_material(0) as StandardMaterial3D
+			if mat.albedo_texture == null:
+				# Read on, so the look switch below is always put back.
+				problem = "No texture on %s with cute=%s" % [mesh.name, cute]
+				continue
 			var pixels := mat.albedo_texture.get_image()
 			var unchanged := pixels.get_data() == original[i].get_image().get_data()
 			if unchanged == cute or mat.texture_filter != expected:
