@@ -134,6 +134,11 @@ static func _add_sheet(parent: Node3D, part: Rect2i) -> void:
 		return WestRiver.level_m(at) + WATER_LIFT_M), look, "SoftWater")
 
 
+## How solid the bank's strip is at a point: 1 where it hides the water's edge under it.
+static func bank_cover(at: Vector2, shore: float) -> float:
+	return 0.0 if WestRiver.on_bridge(at, 0.8) else smoothstep(-1.0, -0.6, shore) * (1.0 - smoothstep(0.8, 1.5, shore))
+
+
 static func _add_bank(parent: Node3D, part: Rect2i) -> void:
 	var look := StandardMaterial3D.new()
 	look.vertex_color_use_as_albedo = true
@@ -142,7 +147,7 @@ static func _add_bank(parent: Node3D, part: Rect2i) -> void:
 	look.roughness = 1.0
 	_drawn(parent, _grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
 		var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.6, 1.4, shore))
-		color.a = 0.0 if WestRiver.on_bridge(at, 0.8) else smoothstep(-1.0, -0.6, shore) * (1.0 - smoothstep(0.8, 1.5, shore))
+		color.a = bank_cover(at, shore)
 		tool.set_color(color)
 		return _ground(at) + BANK_LIFT_M), look, "Bank")
 

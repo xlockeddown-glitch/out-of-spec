@@ -4,6 +4,8 @@ extends RefCounted
 
 const GRID_M: float = 0.1
 const CLOSE_M: float = 0.01
+## Ground that climbs more than this for each metre along is a bank, not a floor.
+const STEEP: float = 0.35
 ## A patch smaller than this is a voxel's edge, not a floor.
 const PATCH_M2: float = 0.08
 ## Things that stand this high off the ground are not floors.
@@ -76,6 +78,23 @@ func _rasterise(a: Vector3, b: Vector3, c: Vector3, label: String, cache: Dictio
 			out[square].append([a.y, label])
 
 
+## Whether the ground slopes so much here that a level face crosses it in one clean line, as
+## the river does at its banks. Only faces that run along each other flicker.
+func _steep(square: Vector2i, cache: Dictionary[Vector2i, float]) -> bool:
+	var at: Vector2 = (Vector2(square) + Vector2.ONE * 0.5) * GRID_M
+	var rise := Vector2(
+		RoadSurface.ground_m(at + Vector2(0.2, 0.0), {}, cache) - RoadSurface.ground_m(at - Vector2(0.2, 0.0), {}, cache),
+		RoadSurface.ground_m(at + Vector2(0.0, 0.2), {}, cache) - RoadSurface.ground_m(at - Vector2(0.0, 0.2), {}, cache))
+	return rise.length() / 0.4 > STEEP
+
+
+## Whether the river's solid bank strip lies over this spot. The strip slopes with the land, so
+## it is no floor itself, but nothing shows through it.
+func _under_bank(square: Vector2i) -> bool:
+	var at: Vector2 = (Vector2(square) + Vector2.ONE * 0.5) * GRID_M
+	return RiverLook.bank_cover(at, WestRiver.shore_m(at)) >= 0.95
+
+
 ## "what over what" -> the area in square metres that lies too close to call.
 func _clashes(farm: Node) -> Dictionary[String, float]:
 	var cache: Dictionary[Vector2i, float] = {}
@@ -87,6 +106,8 @@ func _clashes(farm: Node) -> Dictionary[String, float]:
 		levels.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
 		# Only what shows from above can flicker.
 		if levels[0][0] - levels[1][0] < CLOSE_M and levels[0][1] != levels[1][1]:
+			if (levels[0][1] == "ground" or levels[1][1] == "ground") and (_steep(square, cache) or _under_bank(square)):
+				continue
 			var names: Array[String] = [levels[0][1], levels[1][1]]
 			names.sort()
 			var key: String = "%s / %s" % names
