@@ -10,6 +10,8 @@ const PARTS: Array[String] = ["morning", "midday", "evening"]
 const STARTS: Array[float] = [GameClock.DAY_START_HOUR, 11.0, 16.0]  # [PLACEHOLDER] midday, evening
 const WALK_IN: String = "Dr. Overton's test shed is in the Lab Quarter. Walk in first."
 const NO_CASE: String = "Open a case with Dr. Overton first."  # [PLACEHOLDER]
+## What a test's own "kinds" may change (slice 378).
+const KIND_KEYS: Array[String] = ["unit", "decimals", "resolution", "machine_label", "bench_label"]
 
 
 static func clean() -> Dictionary:
@@ -90,8 +92,32 @@ static func _base(test: Dictionary, part: String) -> float:
 	return float(test.reads[part]) if test.reads is Dictionary else float(test.reads)
 
 
+## The episode's units and labels, with this test's own "kinds" on top (slice 378).
+static func kinds_of(story: Dictionary, test: Dictionary) -> Dictionary:
+	return story.kinds.merged(test.get("kinds", {}), true)
+
+
+## Why a story's units can't be read, or "" (slice 378). Checked as the data loads.
+static func kinds_problem(story: Dictionary) -> String:
+	if not story.kinds is Dictionary or not story.tests is Array:
+		return "needs a 'kinds' object and a 'tests' list"
+	for test: Variant in story.tests:
+		if not test is Dictionary:
+			return "has a test that is not an object"
+		var extra: Variant = test.get("kinds", {})
+		if not extra is Dictionary:
+			return "test '%s' has 'kinds' that is not an object" % test.get("id", "")
+		for key: Variant in extra:
+			if key not in KIND_KEYS:
+				return "test '%s' has an unknown kind '%s'" % [test.get("id", ""), key]
+		var step: Variant = story.kinds.merged(extra, true).get("resolution")
+		if not (step is float or step is int) or step <= 0:
+			return "test '%s' needs a positive resolution" % test.get("id", "")
+	return ""
+
+
 static func values(story: Dictionary, test: Dictionary, part: String, seed_value: int) -> Array[float]:
-	var step: float = story.kinds.resolution
+	var step: float = kinds_of(story, test).resolution
 	var base: float = _base(test, part)
 	var rolls := RandomNumberGenerator.new()
 	rolls.seed = seed_value
@@ -388,7 +414,7 @@ static func _valid_row(row: Variant, story: Dictionary, fixed: bool) -> bool:
 	var test: Dictionary = _find(story.tests, row.test)
 	if test.is_empty() or row.reference != test.reference or row.values.size() != int(test.get("repeats", 1)):
 		return false
-	var step: float = story.kinds.resolution
+	var step: float = kinds_of(story, test).resolution
 	var base: float = _base(test, row.part)
 	var allowed: Array[float] = [snappedf(base, step)]
 	if test.has("repeats"):

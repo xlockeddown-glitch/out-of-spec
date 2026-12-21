@@ -317,13 +317,21 @@ func test_heater_and_cannon_with_two_players() -> String:
 		if not _same(guest):
 			return "The guest missed the old solved cases."
 		var xp: int = DataManager.get_record(&"skills", &"calibrate_player", "xp_sources").xp
-		for id: String in ["hiccuping_heater", "seed_cannon"]:
+		for id: String in ["hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]:
 			var story: Dictionary = MaybeCase.episode(id)
+			# Slice 378: the door is read twice, either side of a cup of tea, from a fresh morning.
+			var reads: Array = story.needs.get("tests", [])
+			if story.needs.has("day_parts"):
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index() + 1, 8.0)
+				reads = story.needs.day_parts.keys() + ["tea"] + story.needs.day_parts.keys()
 			var why: String = _steps(guest, [[&"maybe_open", [id]], [&"maybe_hear", [story.witnesses[0].id]],
 				[&"maybe_hear", [story.witnesses[1].id]]])
 			if why == "":
 				why = _does(_host_end, &"maybe_hold_bench", [true])
-			for test: String in story.needs.tests:
+			for test: String in reads:
+				if why == "" and test == "tea":
+					why = _does(guest, &"maybe_tea", [])
+					continue
 				if why == "":
 					why = _does(guest, &"maybe_read", [test])
 				if why == "":
@@ -357,8 +365,9 @@ func test_heater_and_cannon_with_two_players() -> String:
 			return "Expected every case solved."
 		## The wall is drawn from the guest's synchronised copy: one card per solved case, in order.
 		var cards: Array = copy.maybe_state.solved.map(func(id: String) -> String: return MaybeCase.episode(id).sorry.lesson)
-		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon"] or "" in cards or cards.size() != 4:
-			return "The guest's wall would not show all four cards."
+		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"] \
+				or "" in cards or cards.size() != 6:
+			return "The guest's wall would not show all six cards."
 		return "")
 
 

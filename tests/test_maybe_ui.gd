@@ -5,6 +5,7 @@ const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
 const FarmScript := preload("res://scripts/autoload/GameState.gd")
 const RoversScript := preload("res://scripts/autoload/CoopRovers.gd")
 const OTHER := "player_2"
+const DOOR_SUMMARY := "Door width: morning −0.5 mm, midday +0.7 mm. Door temperature: morning −8.0 °C, midday +12.0 °C."
 
 signal answered
 
@@ -154,22 +155,33 @@ func _episodes() -> void:
 		for witness: Dictionary in story.witnesses:
 			if not _shows(witness.line):
 				_problems.append("Lost a witness.")
+		if story.needs.has("day_parts"):
+			# A fresh morning, so there is a midday to wait for (slice 378).
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index() + 1, 8.0)
 		_open("machine")
 		_press(story.tests[0].label)
-		if story.id == "air_mail":
+		if story.needs.has("day_parts"):
+			var parts: Array = story.needs.day_parts.keys()
+			for id: String in parts.slice(1):
+				_press(MaybeCase._find(story.tests, id).label)
+			if _screen._summary(story, GameState.maybe_state.case.readings) != "":
+				_problems.append("Summary before midday for " + story.id)
 			_open("bench")
 			_press("Have a cup")
 			if not _shows(MaybeCase.line("tea")):
 				_problems.append("Missing tea line.")
 			_open("machine")
-			_press(story.tests[0].label)
-			if not _shows("Morning 0.00 kg, midday +0.30 kg."):
-				_problems.append("Missing times.")
+			for id: String in parts:
+				_press(MaybeCase._find(story.tests, id).label)
+			var times: String = {"air_mail": "Morning 0.00 kg, midday +0.30 kg.", "the_noon_door": DOOR_SUMMARY}[story.id]
+			if not _shows(times):
+				_problems.append("Missing times for " + story.id)
 		else:
 			for id: String in story.needs.tests.slice(1):
 				_press(MaybeCase._find(story.tests, id).label)
 			var summary: String = {"second_nose": "From the left −1.2 mm, from the right +1.2 mm.",
-				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": _cannon_summary()}[story.id]
+				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": _cannon_summary(),
+				"the_great_turnip_duel": _duel_summary()}[story.id]
 			if not _shows(summary):
 				_problems.append("Missing summary for " + story.id)
 		_open("board")
@@ -185,6 +197,15 @@ func _episodes() -> void:
 			_press("Confirm: " + wrong.name)
 			if not _shows(wrong.wrong) or not _shows("OOPS") or not _helper._find_button(_screen, wrong.name).disabled:
 				_problems.append("Wrong card or clue missing.")
+			# Slice 378: the clue says which test to try, and the machine marks it.
+			var lead: String = MaybeCase._find(story.tests, wrong.points_to).label
+			if not _shows(MaybeUI.TRY % lead):
+				_problems.append("No lead under %s." % wrong.id)
+			if deck == "causes":
+				_open("machine")
+				if not _shows(MaybeUI.NEW_CLUE) or _helper._find_button(_screen, lead) == null:
+					_problems.append("No new-clue mark for %s." % wrong.points_to)
+				_open("board")
 			_press(right.name)
 			_press("Confirm: " + right.name)
 			if not _shows(right.found if deck == "causes" else right.done):
@@ -193,7 +214,8 @@ func _episodes() -> void:
 		if not _shows("YES") or not _shows(story.closing.back()) or not _shows(story.kit.name) or not _shows(story.changed):
 			_problems.append("Missing ending for " + story.title)
 		_press("Back to the board")
-	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]:
+	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon",
+			"the_noon_door", "the_great_turnip_duel"]:
 		_problems.append("Missing completed kit.")
 	for i: int in phones.size():
 		if GameState.phone_log.count(phones[i]) != before[i] + 1:
@@ -358,6 +380,47 @@ func _cannon_summary() -> String:
 	return "No ten shots recorded."
 
 
+## Slice 378: both ten-round tests, from the rows the case recorded, in kilograms to two places.
+func _duel_summary() -> String:
+	var spreads: Dictionary = {}
+	for row: Dictionary in GameState.maybe_state.case.readings:
+		var ends: PackedStringArray = []
+		for difference: float in [row.values.min() - row.reference, row.values.max() - row.reference]:
+			ends.append("0.00 kg" if is_zero_approx(difference) else "%s%.2f kg" % ["+" if difference > 0.0 else "−", absf(difference)])
+		spreads[row.test] = ends[0] if ends[0] == ends[1] else ends[0] + " to " + ends[1]
+	return "Duel rounds %s, check weight %s." % [spreads.get("duel_rounds", "?"), spreads.get("check_weight", "?")]
+
+
+## Slice 378: two day-part tests, one sentence each, only once both have both parts compared.
+func test_two_test_summary() -> String:
+	return await _run(_two_test_summary)
+
+
+func _two_test_summary() -> void:
+	var story := MaybeCase.episode("the_noon_door")
+	_open("wall")
+	var rows: Array = []
+	for pick: Array in [["door_width", "morning", 1199.5, 1200.0], ["door_temp", "morning", 12.0, 20.0],
+			["door_width", "midday", 1200.7, 1200.0], ["door_temp", "midday", 32.0, 20.0]]:
+		rows.append({ "test": pick[0], "day": 2, "part": pick[1], "values": [pick[2]], "reference": pick[3],
+			"by": GameState.local_player_id, "with": "", "compared": true })
+	if _screen._summary(story, rows.slice(0, 3)) != "":
+		_problems.append("Summary before the temperature had two parts.")
+	var waiting: Dictionary = rows[3].duplicate()
+	waiting.compared = false
+	waiting.with = OTHER
+	if _screen._summary(story, rows.slice(0, 3) + [waiting]) != "":
+		_problems.append("An uncompared row counted.")
+	if _screen._summary(story, rows) != DOOR_SUMMARY:
+		_problems.append("Wrong two-test summary: " + _screen._summary(story, rows))
+	# Evening goes last, and a newer morning replaces the older one.
+	var later: Array = rows + [rows[0].merged({ "part": "evening", "values": [1199.9] }, true),
+		rows[1].merged({ "values": [12.5] }, true)]
+	var expected := "Door width: morning −0.5 mm, midday +0.7 mm, evening −0.1 mm. Door temperature: morning −7.5 °C, midday +12.0 °C."
+	if _screen._summary(story, later) != expected:
+		_problems.append("Wrong order or latest row: " + _screen._summary(story, later))
+
+
 func _signed(difference: float) -> String:
 	if is_zero_approx(difference):
 		return "0 cm"
@@ -370,7 +433,7 @@ func test_wall_of_sorry() -> String:
 
 
 func _wall() -> void:
-	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]
 	for guest: bool in [false, true]:
 		FarmCommands.guest = guest
 		GameState.maybe_state = MaybeCase.clean()

@@ -37,8 +37,8 @@
       ],
       "fixes": [
         { "id": "re_zero", "name": "Re-zero it, and check it more often", "about": "Set empty to zero now. Then check it every morning and every noon.", "right": true, "done": "You press ZERO with the pan empty. Tibby draws a tiny clock on the checklist, and then a smiling clock." },
-        { "id": "softer_spring", "name": "Fit a softer spring", "about": "Puff less hard at everything.", "wrong": "An hour later the evening post is perfect and the morning post won't leave the chute. New clue: the spring was doing what the scale told it." },
-        { "id": "ceiling_net", "name": "Hang a net under the ceiling", "about": "The parcels land somewhere, at least.", "wrong": "An hour later you own a hammock full of post. New clue: the empty pan still doesn't read zero. The net only fixed the landing." }
+        { "id": "softer_spring", "name": "Fit a softer spring", "about": "Puff less hard at everything.", "wrong": "An hour later the evening post is perfect and the morning post won't leave the chute. New clue: the spring was doing what the scale told it.", "points_to": "known_weight" },
+        { "id": "ceiling_net", "name": "Hang a net under the ceiling", "about": "The parcels land somewhere, at least.", "wrong": "An hour later you own a hammock full of post. New clue: the empty pan still doesn't read zero. The net only fixed the landing.", "points_to": "empty_scale" }
       ],
       "retest": { "test": "empty_scale", "value": 0.0 },
       "closing": [
@@ -83,8 +83,8 @@
       ],
       "fixes": [
         { "id": "one_side", "name": "Always come at a line from the same side", "about": "Overshoot a little, then come back the same way every time.", "right": true, "done": "The arm swings past, turns, and comes back from the left. Every time. What's left over is always the same 1.2 mm, so Tibby just adds it back." },
-        { "id": "oil_gears", "name": "Grease the gears with marmalade", "about": "It's what Tibby had on her toast.", "wrong": "An hour later the gears don't tick, and the shed smells like breakfast. There are still two noses. New clue: the robot is quieter, but the gap between left and right hasn't changed." },
-        { "id": "paint_over", "name": "Paint out the extra nose", "about": "One coat, nobody would know.", "wrong": "An hour later the robot has painted over the extra nose, twice. Now there are two patches. New clue: it doubles every line, so it's the arm and not the picture." }
+        { "id": "oil_gears", "name": "Grease the gears with marmalade", "about": "It's what Tibby had on her toast.", "wrong": "An hour later the gears don't tick, and the shed smells like breakfast. There are still two noses. New clue: the robot is quieter, but the gap between left and right hasn't changed.", "points_to": "from_right" },
+        { "id": "paint_over", "name": "Paint out the extra nose", "about": "One coat, nobody would know.", "wrong": "An hour later the robot has painted over the extra nose, twice. Now there are two patches. New clue: it doubles every line, so it's the arm and not the picture.", "points_to": "from_left" }
       ],
       "retest": { "test": "from_right", "value": 250.0, "label": "Come from the right, then swing past and back" },
       "closing": [
@@ -209,13 +209,15 @@
           "id": "turn_down",
           "name": "Turn the heater down a notch",
           "about": "Less heat, less roasting.",
-          "wrong": "An hour later the room is cooler, and still lurching. It roasts at 19 now, and freezes at 18. New clue: the swing is the same size. The heater was never too strong. It just couldn't see in between."
+          "wrong": "An hour later the room is cooler, and still lurching. It roasts at 19 now, and freezes at 18. New clue: the swing is the same size. The heater was never too strong. It just couldn't see in between.",
+          "points_to": "warmer"
         },
         {
           "id": "add_fan",
           "name": "Run a fan over the dial",
           "about": "Mix the air so the dial sees it sooner.",
-          "wrong": "An hour later the lettuce is breezy and still too hot, then too cold. New clue: the fan only moved the lurch around. The dial still jumps a whole degree at once."
+          "wrong": "An hour later the lettuce is breezy and still too hot, then too cold. New clue: the fan only moved the lurch around. The dial still jumps a whole degree at once.",
+          "points_to": "fine_beside"
         }
       ],
       "retest": {
@@ -340,13 +342,15 @@
           "id": "bigger_beans",
           "name": "Use bigger beans",
           "about": "Bigger beans, harder to blow off course.",
-          "wrong": "An hour later the beans are bigger and the damage is worse. New clue: the scatter hasn't changed. It's the same width, just louder."
+          "wrong": "An hour later the beans are bigger and the damage is worse. New clue: the scatter hasn't changed. It's the same width, just louder.",
+          "points_to": "steel_balls"
         },
         {
           "id": "aim_dial",
           "name": "Turn the aim dial a little each time",
           "about": "Correct each shot by hand, after it lands.",
-          "wrong": "An hour later Tibby has corrected eleven shots and the twelfth is in the teapot. New clue: you can't aim away from a barrel that moves by itself."
+          "wrong": "An hour later Tibby has corrected eleven shots and the twelfth is in the teapot. New clue: you can't aim away from a barrel that moves by itself.",
+          "points_to": "ten_shots"
         }
       ],
       "retest": {
@@ -367,6 +371,328 @@
       "sorry": {
         "mistake": "I fired one bean and called it a setting.",
         "lesson": "Fire ten before you trust one."
+      }
+    },
+    {
+      "id": "the_noon_door",
+      "title": "The Noon Door",
+      "number": 5,
+      "after": "seed_cannon",
+      "phone": "Dr. Overton: \"The shed door jams every lunchtime. Bram is inside. He says he is fine. He has said it for an hour. Come when you can.\"",
+      "changed": "The door is cut to a number and a temperature, and it swings at noon as it does at dawn.",
+      "machine": "door",
+      "machine_name": "Noon door",
+      "opening": [
+        "Bump. Bump. Bump. From inside the new storeroom door, a muffled voice: \"It's fine! I'm fine! It's lunch!\"",
+        "Tibby: \"It slides like butter at breakfast. At lunch it won't move an inch. Bram measured it twice and cut it to fit.\"",
+        "Tibby: \"I've oiled the rail, I've pushed the frame and I've said a few words to the door. Something changes between breakfast and lunch. I'd like to know what.\""
+      ],
+      "look": "A tall sliding door in a pale metal frame, with a brass thermometer screwed to its edge. A rail runs along the floor. Bram's tape measure is jammed in the gap, and so is Bram.",
+      "witnesses": [
+        {
+          "id": "bram",
+          "name": "Bram",
+          "line": "\"I cut it on a cool morning. Right on the line. I checked it twice. It fitted like a glove. It's lunchtime now. It fits like a glove two sizes too small for the glove. Could someone push?\""
+        },
+        {
+          "id": "lin",
+          "name": "Dr. Lin",
+          "line": "\"The door was fine when I came in. It was loose, even. I had my coat on then. I've taken my coat off since. It's a bit warm in the shed, with the sun on the door.\""
+        }
+      ],
+      "kinds": {
+        "unit": "mm",
+        "decimals": 1,
+        "resolution": 0.1,
+        "machine_label": "Door width",
+        "bench_label": "Frame opening"
+      },
+      "tests": [
+        {
+          "id": "door_width",
+          "short": "Door width",
+          "label": "Measure the door's width",
+          "about": "Tape across the door, then across the frame opening. Do it at different times of day. Then compare.",
+          "by_day_part": true,
+          "reference": 1200.0,
+          "reads": {
+            "morning": 1199.5,
+            "midday": 1200.7,
+            "evening": 1199.9
+          }
+        },
+        {
+          "id": "door_temp",
+          "short": "Door temperature",
+          "label": "Read the door's thermometer",
+          "about": "The brass thermometer on the door's edge. The door was cut to be measured at 20 °C. Do it at different times of day. Then compare.",
+          "kinds": {
+            "unit": "°C",
+            "decimals": 1,
+            "resolution": 0.5,
+            "machine_label": "Door is at",
+            "bench_label": "Cut for"
+          },
+          "by_day_part": true,
+          "reference": 20.0,
+          "reads": {
+            "morning": 12.0,
+            "midday": 32.0,
+            "evening": 18.0
+          }
+        },
+        {
+          "id": "frame_opening",
+          "label": "Measure the frame opening again",
+          "about": "The frame opening only, in the morning, at noon and in the evening. A swollen frame would creep.",
+          "kinds": {
+            "machine_label": "Frame measures",
+            "bench_label": "Frame drawing"
+          },
+          "reference": 1200.0,
+          "reads": 1200.0
+        },
+        {
+          "id": "rail_check",
+          "label": "Run a straightedge along the rail",
+          "about": "A straightedge laid along the rail. A crooked rail would show a gap under it.",
+          "kinds": {
+            "machine_label": "Gap under the edge",
+            "bench_label": "Straight rail"
+          },
+          "reference": 0.0,
+          "reads": 0.0
+        }
+      ],
+      "needs": {
+        "witnesses": 2,
+        "day_parts": {
+          "door_width": 2,
+          "door_temp": 2
+        },
+        "hint": "Measure the door's width and its temperature at two different times of day. Then compare."
+      },
+      "causes": [
+        {
+          "id": "door_grows",
+          "name": "The door grows in the heat",
+          "about": "A warm door is a wider door. The frame stays the same size.",
+          "right": true,
+          "found": "Tibby stops with the tape in her hand. \"Wider at 32 degrees than at 12. By about as much as the gap used to be. Bram didn't cut it wrong. He cut it cold, and measured it without saying how cold.\""
+        },
+        {
+          "id": "swollen_frame",
+          "name": "The frame swells at lunch",
+          "about": "The frame gets damp and puffs up, so the opening shrinks.",
+          "wrong": "An hour of mopping the frame later, the frame is very dry and the door still sticks. New clue: the frame opening measures the same in the morning, at noon and in the evening. It isn't the frame that moves.",
+          "points_to": "frame_opening"
+        },
+        {
+          "id": "crooked_rail",
+          "name": "The rail is crooked",
+          "about": "A bent rail pinches the door, and more so when the door is in the middle.",
+          "wrong": "An hour with a straightedge later, the rail is the straightest thing in the shed. New clue: there's no gap under the straightedge anywhere. The rail is not the problem.",
+          "points_to": "rail_check"
+        }
+      ],
+      "fixes": [
+        {
+          "id": "cut_for_20",
+          "name": "Pick 20 °C, then recut with room to spare",
+          "about": "Choose one temperature to measure at, and cut the door to fit the frame at that temperature. Then check at noon.",
+          "right": true,
+          "done": "You call 20 °C the number everyone measures at, and write it on the door. Bram recuts the door a hair narrower at 20 °C, so it still fits when the shed is hot. The door slides."
+        },
+        {
+          "id": "plane_door",
+          "name": "Plane the door at noon, while it's stuck",
+          "about": "Take off the extra width when the door is at its widest.",
+          "wrong": "An hour later the door slides at lunch and rattles at breakfast, because it shrinks back in the cool. New clue: you took off exactly what the heat had added. The morning door is now too small.",
+          "points_to": "door_width"
+        },
+        {
+          "id": "oil_rail",
+          "name": "Oil the rail some more",
+          "about": "A slippier rail, a happier door.",
+          "wrong": "An hour later the rail is so slippery that Vance's form slides off the desk. New clue: the door still won't fit through the frame at lunch. Oil can't make it narrower.",
+          "points_to": "rail_check"
+        }
+      ],
+      "retest": {
+        "test": "door_width",
+        "value": 1199.7,
+        "label": "Measure the new door at noon"
+      },
+      "closing": [
+        "The door slides home at noon with a sigh. Bram steps out of the storeroom into the sun and blinks.",
+        "Vance, with a form: \"I need a temperature on this. For the record. And for Bram.\"",
+        "Tibby flips the sign to YES. \"He cut it right,\" she says. \"He just didn't say when.\""
+      ],
+      "kit": {
+        "id": "temperature_note",
+        "name": "Temperature note",
+        "about": "Write down how warm it was. Things grow when they warm up, and a length means little without one."
+      },
+      "sorry": {
+        "mistake": "I measured the door on a cool morning and cut it to fit.",
+        "lesson": "Write down what temperature you measured at."
+      }
+    },
+    {
+      "id": "the_great_turnip_duel",
+      "title": "The Great Turnip Duel",
+      "number": 6,
+      "after": "the_noon_door",
+      "phone": "Dr. Overton: \"Bram and Dr. Lin are dueling over a turnip. The scale picks a new winner every time. Inspector Vance has brought a rosette. Come when you can.\"",
+      "changed": "A gap smaller than the scale's wobble is now a tie, and the rosette stays in its box.",
+      "machine": "scale",
+      "machine_name": "Duel scale",
+      "opening": [
+        "Bram's turnip is on one pan. Dr. Lin's turnip is on the other. Both look like turnips. Both are wearing little flags.",
+        "Tibby: \"Round one, Lin wins. Round two, Bram wins. Round three, Lin wins, and Bram has asked for it in writing.\"",
+        "Tibby: \"Nobody touched the turnips. Nobody touched the scale. Every weighing gives someone a different prize.\""
+      ],
+      "look": "A big dial scale with two pans on a stand, a ribbon on each flagpole, and a rosette on a cushion. A beam balance sits on the shelf next to it, looking smug.",
+      "witnesses": [
+        {
+          "id": "bram",
+          "name": "Bram",
+          "line": "\"Mine's the heavier one. I grew it myself. I was told it was the heavier one. The scale agreed with me three times, and then it started disagreeing. I think it got jealous.\""
+        },
+        {
+          "id": "vance",
+          "name": "Inspector Vance",
+          "line": "\"I have a form for a winner. I have a form for a disputed winner. I do not have a form for a winner who changes by the minute. I have written one on the back of a napkin.\""
+        }
+      ],
+      "kinds": {
+        "unit": "kg",
+        "decimals": 2,
+        "resolution": 0.05,
+        "machine_label": "Scale shows",
+        "bench_label": "Check says"
+      },
+      "tests": [
+        {
+          "id": "duel_rounds",
+          "short": "Duel rounds",
+          "label": "Weigh both turnips, ten rounds",
+          "about": "Each round, weigh Lin's turnip, then Bram's, and note how far ahead Lin is. Then compare with Tibby's careful beam balance.",
+          "kinds": {
+            "machine_label": "Lin ahead by",
+            "bench_label": "Beam balance says"
+          },
+          "repeats": 10,
+          "reference": 0.02,
+          "reads": 0.0
+        },
+        {
+          "id": "check_weight",
+          "short": "Check weight",
+          "label": "Weigh the 2 kg check weight, ten times",
+          "about": "The same brass weight, ten rounds. If the scale gives different answers for the same thing, that's how much it wobbles.",
+          "kinds": {
+            "bench_label": "Check weight is"
+          },
+          "repeats": 10,
+          "reference": 2.0,
+          "reads": 2.0
+        },
+        {
+          "id": "swap_turnips",
+          "label": "Swap the pans, then weigh ten rounds",
+          "about": "Lin's turnip on Bram's pan and Bram's on Lin's. If a pan was favouring someone, the winner swaps with it.",
+          "kinds": {
+            "machine_label": "Lin ahead by",
+            "bench_label": "Beam balance says"
+          },
+          "repeats": 10,
+          "reference": 0.02,
+          "reads": 0.0
+        },
+        {
+          "id": "empty_pan",
+          "label": "Weigh nothing",
+          "about": "Both pans empty. An honest scale says zero, and keeps saying it.",
+          "kinds": {
+            "bench_label": "Should read"
+          },
+          "reference": 0.0,
+          "reads": 0.0
+        }
+      ],
+      "needs": {
+        "witnesses": 2,
+        "tests": [
+          "duel_rounds",
+          "check_weight"
+        ],
+        "hint": "Weigh both turnips for ten rounds, and the check weight for ten more. Then compare."
+      },
+      "causes": [
+        {
+          "id": "gap_smaller",
+          "name": "The gap is smaller than the scale's wobble",
+          "about": "The turnips are almost the same, and the scale can't tell. It just guesses a little differently each time.",
+          "right": true,
+          "found": "Tibby holds up two fingers, then a hair's width. \"The check weight wobbles by 0.05 either way. The turnips differ by 0.02. The scale isn't wrong. It's just being asked a question smaller than it can answer.\""
+        },
+        {
+          "id": "thumb_on_scale",
+          "name": "Somebody has a thumb on the scale",
+          "about": "A thumb on one pan, so one turnip looks heavier. Not necessarily on purpose.",
+          "wrong": "An hour of watching everyone's thumbs later, Vance has written four reports on thumbs. New clue: swap the pans and the winner still changes round by round. It doesn't follow the pan.",
+          "points_to": "swap_turnips"
+        },
+        {
+          "id": "scale_drifting",
+          "name": "The scale is drifting",
+          "about": "It creeps upward through the day, so later weighings come out higher.",
+          "wrong": "An hour of checking the dial later, the dial is exactly where it started. New clue: the empty pan reads zero every time. Nothing creeps. The wobble only shows up when something's on it.",
+          "points_to": "empty_pan"
+        }
+      ],
+      "fixes": [
+        {
+          "id": "declare_tie",
+          "name": "Call anything inside the wobble a tie",
+          "about": "If the gap is smaller than how much the scale wobbles, don't pick a winner. Then weigh again to check.",
+          "right": true,
+          "done": "You write 'Tie, to within 0.05 kg' on the rosette's cushion. Bram and Lin look at each other, then at the beam balance. They shake hands, slowly."
+        },
+        {
+          "id": "bigger_scale",
+          "name": "Buy a bigger scale",
+          "about": "Bigger dial, bigger numbers, fewer arguments.",
+          "wrong": "An hour later a bigger scale has arrived, with a bigger wobble. New clue: it's just as unsure, in larger numbers. Bigger isn't finer.",
+          "points_to": "check_weight"
+        },
+        {
+          "id": "best_of_nine",
+          "name": "Hold a best-of-nine and trust the winner",
+          "about": "Whoever wins most rounds takes the rosette.",
+          "wrong": "An hour later Lin has won five rounds to Bram's four, and Bram has asked for best-of-nineteen. New clue: the count shifts every time you run it, because a gap that small is mostly the wobble.",
+          "points_to": "duel_rounds"
+        }
+      ],
+      "retest": {
+        "test": "duel_rounds",
+        "value": 0.0,
+        "label": "Weigh again, calling anything under 0.05 a tie"
+      },
+      "closing": [
+        "Ten rounds later, ten ties. The turnips sit side by side, flags drooping happily.",
+        "Vance, to the napkin: \"Tie. I have a form for that. It is the one with the box.\"",
+        "Tibby flips the sign to YES and gives each turnip a ribbon. \"Fair is fair,\" she says. \"Even when it's close.\""
+      ],
+      "kit": {
+        "id": "wobble_check",
+        "name": "Wobble check",
+        "about": "Weigh the same thing ten times. How much it wobbles is how small a gap you can't trust."
+      },
+      "sorry": {
+        "mistake": "I gave a prize to a difference smaller than my scale's wobble.",
+        "lesson": "If the gap is smaller than the wobble, call it a tie."
       }
     }
   ]
