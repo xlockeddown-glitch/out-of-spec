@@ -539,6 +539,14 @@ func _reload(farm: GameStateScript) -> String:
 ## Nobody is at the well: the pump runs up to the held morning, through the sleep
 ## and past it, then stops by itself with one line on the phone.
 func test_the_pump_stops_by_itself_while_everyone_sleeps() -> String:
+	# The game's own farm lives through these mornings too, so put it back.
+	var held: Dictionary = SaveGame.snapshot()
+	var why: String = _sleep_story()
+	SaveGame.restore(held)
+	return why
+
+
+func _sleep_story() -> String:
 	for stop: Array in [["full", 6, 400.0], ["brim", -8, 480.0]]:
 		var why: String = _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 			_up(farm, walkers, stop[1])
