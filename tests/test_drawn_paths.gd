@@ -2,7 +2,10 @@ extends RefCounted
 ## The cute look's drawn paths: each end square on its target, all of it on ground nobody can dig
 ## (but for a listed few doorsteps), and no post, rock or boulder standing on it.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SEEDS: Array[int] = [0, 7, 1234, 99991]
+## Worlds for the hill rock check.
+const ROCK_SEEDS: Array[int] = [0, 1234, 424253, 7, 99, 2024, 31337, 555555, 8675309, 1000003]
 
 ## Ground under the drawing that the dig rule does not protect: Terrain cell -> most square metres.
 ## Each is a doorstep at a door or gate with no protected strip in front of it.
@@ -195,12 +198,13 @@ func test_signs_stand_off_the_path() -> String:
 	return ""
 
 
-## Makes a seed the active world. Hill rocks read it, and the scatter's clear ground keeps them.
 ## The sites that came after the drawn posts are on their no-go list too.
 func test_posts_keep_off_the_shed_the_claim_and_the_river_pump() -> String:
 	var posts: Dictionary[Vector2, String] = _all_lamps()
 	for plaza: Dictionary in StationLayout.plazas():
 		posts[DrawnPosts.plaza_sign(plaza)] = "sign of plaza %s" % plaza.get("id", "")
+	for entry: Dictionary in ExitSignposts.signs():
+		posts[DrawnPosts.exit_sign(entry)] = "exit sign %s" % entry.get("id", entry.get("name", ""))
 	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
 		for site: String in feet:
 			var foot: Rect2 = feet[site]
@@ -212,6 +216,7 @@ func test_posts_keep_off_the_shed_the_claim_and_the_river_pump() -> String:
 	return ""
 
 
+## Makes a seed the active world. Hill rocks read it, and the scatter's clear ground keeps them.
 func _enter_world(world_seed: int) -> void:
 	GameState.world_seed = world_seed
 	SurfaceScatter.reset()
@@ -238,6 +243,8 @@ func test_posts_do_not_depend_on_seed_or_order() -> String:
 	var path_again: PackedByteArray = DrawnPaths.field_image().get_data()
 	GameState.world_seed = was
 	_forget()
+	# seed(99) above fixed the global generator: free it for the tests that follow.
+	randomize()
 	if first != again:
 		return "The lamps moved with the seed or the order"
 	return "" if path == path_again else "The path moved with the seed or the order"
@@ -249,6 +256,7 @@ func test_gameplay_spots_stay() -> String:
 	var found: Array = []
 	for cute: bool in [false, true]:
 		CuteLook._forced = int(cute)
+		LookHelper.forget_models()
 		_forget()
 		if cute:
 			_all_lamps()
@@ -260,6 +268,7 @@ func test_gameplay_spots_stay() -> String:
 		row.append(ExitSignposts.signs().duplicate(true))
 		found.append(row)
 	CuteLook._forced = was
+	LookHelper.forget_models()
 	_forget()
 	return "" if found[0] == found[1] else "The look moved a gameplay spot"
 
@@ -301,3 +310,74 @@ func _solid_on_path(world_seed: int) -> String:
 			if LandmarkDressing.footprint(box[1], box[2]).has_point(at):
 				return "seed %d: a lamp at %s stands in %s" % [world_seed, at, box[0]]
 	return ""
+
+
+## Every drawn lamp, plaza sign and exit sign: spot -> what it is.
+func _all_posts() -> Dictionary[Vector2, String]:
+	var posts: Dictionary[Vector2, String] = _all_lamps()
+	for plaza: Dictionary in StationLayout.plazas():
+		posts[DrawnPosts.plaza_sign(plaza)] = "sign of plaza %s" % plaza.get("id", "")
+	for entry: Dictionary in ExitSignposts.signs():
+		posts[DrawnPosts.exit_sign(entry)] = "exit sign %s" % entry.get("id", entry.get("name", ""))
+	return posts
+
+
+## No hill rock's square (its longer side, centred on its spot) holds a drawn lamp or sign.
+func test_no_post_stands_in_a_hill_rock() -> String:
+	var was: int = GameState.world_seed
+	var problem: String = ""
+	for world_seed: int in ROCK_SEEDS:
+		_enter_world(world_seed)
+		_forget()
+		var posts: Dictionary[Vector2, String] = _all_posts()
+		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(world_seed)
+		for rock: Vector2i in rocks:
+			var size: Vector3 = HillDressing.ROCK_SIZE_M[rocks[rock]]
+			var half: float = maxf(size.x, size.z) / 2.0
+			var square := Rect2(Vector2(rock) - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+			for at: Vector2 in posts:
+				if square.has_point(at):
+					problem = "seed %d: %s at %s stands in the hill rock at %s" % [world_seed, posts[at], at, rock]
+					break
+			if problem != "":
+				break
+		if problem != "":
+			break
+	_enter_world(was)
+	_forget()
+	return problem
+
+
+## The drawings are worked out again only when the path network is: the same array until a reset.
+func test_the_path_cache_follows_the_network() -> String:
+	_forget()
+	var first: Array[Array] = PathNetwork.lines()
+	if not is_same(first, PathNetwork.lines()):
+		return "The lines were worked out again with no reset"
+	if not first.is_read_only():
+		return "The lines can be changed from outside"
+	var image: PackedByteArray = DrawnPaths.field_image().get_data()
+	PathNetwork.reset()
+	var second: Array[Array] = PathNetwork.lines()
+	if is_same(first, second):
+		return "A reset gave back the old lines, so the drawings would not be worked out again"
+	if not is_same(second, PathNetwork.lines()):
+		return "The lines were worked out again after the reset with no second reset"
+	if image != DrawnPaths.field_image().get_data():
+		return "The same network drew a different path"
+	return ""
+
+
+## Seed A, then B, then A again gives A's drawing and lamps back.
+func test_going_back_to_a_seed_gives_the_same_drawing() -> String:
+	var was: int = GameState.world_seed
+	var drawn: Array = []
+	for world_seed: int in [7, 1234, 7]:
+		_enter_world(world_seed)
+		_forget()
+		drawn.append([DrawnPaths.field_image().get_data(), _all_lamps().keys()])
+	_enter_world(was)
+	_forget()
+	if drawn[0][0] != drawn[2][0]:
+		return "Seed 7 drew a different path the second time"
+	return "" if drawn[0][1] == drawn[2][1] else "Seed 7 got other lamps the second time"

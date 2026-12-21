@@ -1,15 +1,13 @@
 extends RefCounted
 ## The soft stand-ins near the farm: drawn in the cute look only, and nothing solid.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const CUTE_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"low_fence", &"survey_stake", &"instrument_case", &"cable_run", &"scrap"]
 
 
+## Runs `check` in one look, with the caches dropped on the way in and out.
 func _with_look(cute: bool, check: Callable) -> Variant:
-	var was: int = CuteLook._forced
-	CuteLook._forced = int(cute)
-	var result: Variant = check.call()
-	CuteLook._forced = was
-	return result
+	return LookHelper.with_look(cute, check)
 
 
 func _bodies(ford: Ford) -> Array:
@@ -27,8 +25,6 @@ func _ford() -> Ford:
 
 
 func test_pool_changes_only_what_is_drawn() -> String:
-	if GameSettings.cute_look():
-		return ""
 	var plain: Ford = _with_look(false, _ford)
 	var cute: Ford = _with_look(true, _ford)
 	var problem: String = ""
@@ -104,8 +100,6 @@ func test_no_sand_hangs_over_a_dug_hole() -> String:
 
 
 func test_digging_by_the_pool_reaches_the_bank() -> String:
-	if GameSettings.cute_look():
-		return ""
 	var ford: Ford = _with_look(true, _ford)
 	var bank := ford.get_node("Bank") as MeshInstance3D
 	var cell: Vector2i = Terrain.cell_at(Terrain.WASH_AT + Vector2(0.0, Terrain.WASH_RADII.y + 3.0))
@@ -135,8 +129,6 @@ func test_a_missing_model_keeps_the_plain_look() -> String:
 
 
 func test_posts_follow_the_look() -> String:
-	if GameSettings.cute_look():
-		return ""
 	var parent := Node3D.new()
 	var build := func() -> Node3D: return VallesLook.add_banded_post(parent, Vector3.ZERO, 1.6)
 	var plain: Node3D = _with_look(false, build)
@@ -163,8 +155,6 @@ func _scatter_mesh(kind: StringName) -> Mesh:
 
 
 func test_small_clutter_keeps_its_place_and_size() -> String:
-	if GameSettings.cute_look():
-		return ""
 	for kind: StringName in SurfaceScatter.SMALL:
 		var plain: Mesh = _with_look(false, _scatter_mesh.bind(kind))
 		var cute: Mesh = _with_look(true, _scatter_mesh.bind(kind))
@@ -185,8 +175,6 @@ func test_small_clutter_keeps_its_place_and_size() -> String:
 
 
 func test_sinkhole_is_only_dressed_in_the_cute_look() -> String:
-	if GameSettings.cute_look():
-		return ""
 	for cute: bool in [false, true]:
 		var world := Node3D.new()
 		for called: String in ["SinkholeRim", "SinkholeHollow"]:

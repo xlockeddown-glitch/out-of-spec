@@ -8,6 +8,7 @@ extends SceneTree
 const TIMEOUT_S: float = 180.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 ## What every test file starts from: the runner notes these once and puts them back before
@@ -201,10 +202,14 @@ func _run_tests() -> void:
 			print("FAIL %s: CLASSIC_TESTS names no test: %s" % [file, unknown])
 			failed += 1
 			continue
+		# A file that sets the look itself may leave models of the other look behind: drop them after each test.
+		var flips_look: bool = script.source_code.contains("_forced")
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
 			var reason: String = await _run_one(suite, method_name, classic or method_name in classic_tests)
+			if flips_look:
+				LookHelper.forget_models()
 			if reason.is_empty():
 				print("PASS %s" % label)
 				passed += 1
@@ -229,15 +234,6 @@ func _run_tests() -> void:
 	_finish(1 if failed > 0 else 0)
 
 
-## Models and meshes are cached for a whole run in one look: drop them when the look changes.
-func _forget_models() -> void:
-	for file: String in ["zone_scatter", "env_scatter", "hill_dressing", "frost_dressing", "landing_dressing",
-			"basalt_dressing", "road_lamps", "map_fill_near"]:
-		(load("res://scripts/world/%s.gd" % file) as GDScript).call(&"reset")
-	(load("res://scripts/world/big_scatter.gd") as GDScript).call(&"clear_stone_cache")
-	((load("res://scripts/world/env_dressing.gd") as GDScript).get(&"_decal_meshes") as Dictionary).clear()
-
-
 ## Runs one test method. Returns "" on a pass, else the reason it failed. A test fails if
 ## a script error was logged while it ran, or if it returns anything but a String. A test
 ## that hits a script error is aborted by Godot and a typed `-> String` method then returns
@@ -251,7 +247,7 @@ func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> 
 	look.set(&"_held", -1)
 	look.set(&"_forced", forced)
 	if forced != _last_look:
-		_forget_models()
+		LookHelper.forget_models()
 		_last_look = forced
 	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")

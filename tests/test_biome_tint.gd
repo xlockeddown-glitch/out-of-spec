@@ -2,8 +2,11 @@ extends RefCounted
 ## The ground's normal look leans toward its biome (biomes.md section 6, step 5).
 ## Heights never change, so the land hashes (test_hills, test_land_240) stay frozen.
 
-## These check the classic look's own colours and materials.
-const LOOK := "classic"
+## These read the classic look's biome colours; the cute look paints its own.
+const CLASSIC_TESTS: Array[String] = [
+	"test_deep_in_each_biome_the_tint_leans_to_its_colour",
+	"test_the_farm_centre_is_the_green_ground",
+]
 
 ## The most a neighbouring pair of points (1 m apart) may differ in any channel of the
 ## biome multiplier: no hard line at a biome edge [PLACEHOLDER].

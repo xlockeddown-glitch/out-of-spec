@@ -4,8 +4,11 @@ extends RefCounted
 ## and the land hashes (test_hills, test_land_240) stay as they are. No digging or
 ## stone on a road, but an old save with a dug road cell still loads.
 
-## These check the classic look's own colours and materials.
-const LOOK := "classic"
+## These read the classic look's road colours off the ground; the cute look paints its own. The digging rules in this file run in both looks.
+const CLASSIC_TESTS: Array[String] = [
+	"test_a_road_is_painted_and_ground_off_it_is_not",
+	"test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it",
+]
 
 const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"basalt_ridge", &"frost_flats", &"landing_field"]
 

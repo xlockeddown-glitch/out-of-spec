@@ -163,7 +163,7 @@ static func lift(parent: Node3D, repaired: bool) -> void:
 	round_part(parent, Vector3(0, 0.27, 0), 0.98, 0.04, signal_color).material_override = TunnelLook.glow_mat(signal_color, 1.05)
 	round_part(parent, Vector3(0, 0.29, 0), 0.84, 0.04, INK)
 	for side: int in [-1, 1]:
-		var post := block(parent, Vector3(side * 1.04, 1.4, -0.85), Vector3.ONE, INK)
+		var post := block(parent, Vector3(side, 1.4, -1.0), Vector3.ONE, INK)
 		column(post, 2.6, 0.34, trim)
 		if not repaired and side == 1:
 			post.rotation_degrees.z = 28
@@ -172,7 +172,7 @@ static func lift(parent: Node3D, repaired: bool) -> void:
 		var bar := block(parent, Vector3(0.27 + side * 0.15 if repaired else 0.27, 0.32, -0.22), Vector3(0.16, 0.08, 0.63), signal_color)
 		bar.rotation.y = side * 0.76
 		bar.material_override = TunnelLook.glow_mat(signal_color, 1.3)
-	var beam := block(parent, Vector3(0, 2.75, -0.89), Vector3.ONE, INK)
+	var beam := block(parent, Vector3(0, 2.75, -1.04), Vector3.ONE, INK)
 	header(beam, 2.55, 0.34, trim, Sign.LIFT if repaired else Sign.BROKEN)
 	if not repaired:
 		beam.rotation_degrees.z = -14

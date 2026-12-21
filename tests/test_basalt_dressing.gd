@@ -8,6 +8,8 @@ extends RefCounted
 ## of the farm hub's brightness [PLACEHOLDER].
 const DARK_VS_BADLANDS: float = 0.66
 const DARK_VS_HUB: float = 0.56
+## The cute look's ground colours are its own, so this brightness ranking holds in the classic look only.
+const CLASSIC_TESTS: Array[String] = ["test_basalt_ground_reads_apart_from_the_badlands_and_the_hub"]
 
 var _nodes: Array[Node] = []
 
@@ -37,7 +39,7 @@ func _lamps() -> RoadLamps:
 
 
 func _on_screen(id: StringName) -> Color:
-	return TerrainGround.ground_colour(id, false) * TerrainGround.GROUND_BASE
+	return TerrainGround.ground_colour(id, CuteLook.enabled()) * TerrainGround.GROUND_BASE
 
 
 func test_every_listed_vent_passes_and_lies_in_the_ridge() -> String:

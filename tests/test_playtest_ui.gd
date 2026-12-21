@@ -243,9 +243,12 @@ func test_the_menu_closes_when_the_link_is_lost_and_rearms_on_a_new_guest() -> S
 	if pause._armed or pause._note.text != "":
 		problem = "The guest warning must reset when the guests change."
 	# Only the menu hears it: the real swap to the title would still be running in later tests.
-	CoopSession.lost.disconnect(CoopScenes._on_lost)
+	var was_connected: bool = CoopSession.lost.is_connected(CoopScenes._on_lost)
+	if was_connected:
+		CoopSession.lost.disconnect(CoopScenes._on_lost)
 	CoopSession.lost.emit()
-	CoopSession.lost.connect(CoopScenes._on_lost)
+	if was_connected:
+		CoopSession.lost.connect(CoopScenes._on_lost)
 	if pause.visible or RoverController.input_blocked or tree.paused:
 		problem = "A lost link must close the menu and clear the block."
 	CoopSession.players = []

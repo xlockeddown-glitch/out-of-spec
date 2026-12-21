@@ -236,7 +236,9 @@ static func _plaza_sign_spot(plaza: Dictionary) -> Vector2:
 	return middle + home
 
 
-## Everything fixed a post must not stand in: the same for every seed.
+## Everything fixed a post must not stand in: the same for every seed, so no lamp moves with it.
+## Seeded rocks stay out of the way themselves: they keep off the paths and the plazas, and
+## test_drawn_paths checks them against every post on several seeds.
 static func _solid_boxes() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	var boxes: Array[Vector4] = BiomeData.spots(0)

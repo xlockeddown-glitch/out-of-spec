@@ -21,10 +21,12 @@ const SKIRT_M: float = 0.5
 static func lift(world: Node3D) -> void:
 	if not CuteLook.enabled():
 		return
-	_raise(world.get_node("BramBay/Visual"), BAY_LIFT_M)
-	_raise(world.get_node("RoverPadModel"), DOCK_LIFT_M)
-	for tile: Node in world.get_node("Gulch").get_children():
-		_raise(tile, GULCH_LIFT_M)
+	_raise(world.get_node_or_null("BramBay/Visual"), BAY_LIFT_M)
+	_raise(world.get_node_or_null("RoverPadModel"), DOCK_LIFT_M)
+	var gulch: Node = world.get_node_or_null("Gulch")
+	if gulch != null:
+		for tile: Node in gulch.get_children():
+			_raise(tile, GULCH_LIFT_M)
 	for i: int in LabQuarterDressing.ROAD_SPOTS.size():
 		_raise(world.get_node_or_null("LabQuarterDressing/Pad_%d" % i), LAB_STEP_M * i)
 		_raise(world.get_node_or_null("LabQuarterDressing/Antenna_%d" % i), LAB_STEP_M * i)
@@ -33,7 +35,8 @@ static func lift(world: Node3D) -> void:
 	_lift_ice_ramp(world.get_node_or_null("IceRamp"))
 
 
-## A slot keeps its own place, with its hint and shapes; only the model in it goes up.
+## A slot keeps its own place, with its hint and shapes; only the model in it goes up. Nothing
+## else that is lifted here holds a shape: test_nothing_solid_moves_with_the_look watches that.
 static func _raise(node: Node, by_m: float) -> void:
 	if node is ModelSlot:
 		(node as ModelSlot).raise_model(by_m)
@@ -58,7 +61,9 @@ static func _lift_sinkhole(world: Node3D) -> void:
 static func _lift_maybe_base(shed: Node3D) -> void:
 	if shed == null:
 		return
-	var base := shed.get_node("Base") as MeshInstance3D
+	var base := shed.get_node_or_null("Base") as MeshInstance3D
+	if base == null or base.mesh == null:
+		return
 	# The shed is turned a quarter, so the base's length runs along z.
 	var half: Vector3 = base.mesh.get_aabb().size * 0.5
 	var ground: float = LandingDressing.highest_under(Vector4(shed.position.x, shed.position.z, half.z, half.x), {}, true)

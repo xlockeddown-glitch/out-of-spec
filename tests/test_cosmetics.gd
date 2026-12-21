@@ -3,6 +3,7 @@ extends "res://tests/coop_net.gd"
 ## §3.4 rows 85/92/99, §4.2 rows 50/75/99, §4.3 total-level milestones).
 ## Restores every global it changes and frees every GameState and Node it creates.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 
@@ -303,10 +304,12 @@ func test_personal_cosmetics_lab_coat_initials_and_99_title() -> String:
 	var look: int = CuteLook._forced
 	for forced: int in [0, 1]:
 		CuteLook._forced = forced
+		LookHelper.forget_models()
 		var coat_problem: String = _coat_problem(gs.lab_coat_color("player_1"))
 		if problem == "":
 			problem = coat_problem
 	CuteLook._forced = look
+	LookHelper.forget_models()
 	# Reset coat color with "".
 	if problem == "" and gs.set_lab_coat_color("", "player_1") != "":
 		problem = "set_lab_coat_color('') must succeed to reset coat."

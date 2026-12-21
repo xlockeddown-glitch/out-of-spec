@@ -1,6 +1,8 @@
 extends RefCounted
 ## Independent samples from the road renderer and authored scene, with no live edits.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
+const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
 const SEEDS := [1, 357, 9001, 369]
 const FARM := "res://scenes/main_farm.tscn"
 ## The spots that looked bare: scene, a point in the middle of the spot, and how far off it may sit.
@@ -73,6 +75,9 @@ func _check(piece: Dictionary) -> String:
 	var radius: float = piece.radius
 	if radius <= 0 or piece.scale <= 0:
 		return "empty footprint"
+	var site: String = FillSites.problem(at, radius)
+	if not site.is_empty():
+		return site
 	for box: Rect2 in _boxes:
 		if at.distance_to(at.clamp(box.position, box.end)) <= radius:
 			return "pad, plot or scene shape %s" % box
@@ -464,12 +469,14 @@ func test_switch_off() -> String:
 	GameSettings._file = ConfigFile.new()
 	GameSettings._loaded_from = GameSettings.path
 	CuteLook._forced = 0
+	LookHelper.forget_models()
 	var farm := (load(FARM) as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	var world := farm.get_node("WorldView/WorldViewport/World")
 	var ok := not CuteLook.enabled() and world.has_node("SurfaceScatter") and not world.has_node("MapFillNear")
 	farm.free()
 	CuteLook._forced = previous
+	LookHelper.forget_models()
 	GameSettings._file = config
 	GameSettings._loaded_from = loaded
 	SaveGame.restore(held)
@@ -480,6 +487,7 @@ func test_switch_on_and_new_seed() -> String:
 	var held := SaveGame.snapshot()
 	var previous: int = CuteLook._forced
 	CuteLook._forced = 1
+	LookHelper.forget_models()
 	var farm := (load(FARM) as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	var node := farm.get_node_or_null("WorldView/WorldViewport/World/MapFillNear") as MapFillNear
@@ -500,6 +508,7 @@ func test_switch_on_and_new_seed() -> String:
 				break
 	farm.free()
 	CuteLook._forced = previous
+	LookHelper.forget_models()
 	SaveGame.restore(held)
 	SurfaceScatter.reset()
 	EnvScatter.reset()

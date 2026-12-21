@@ -436,6 +436,9 @@ func _model_info(model: String) -> Dictionary:
 		push_warning("OuterFill: missing model " + path)
 		return {}
 	var scene := load(path) as PackedScene
+	if scene == null:
+		push_warning("OuterFill: unreadable model " + path)
+		return {}
 	var root := scene.instantiate()
 	# Collapse the GLB colour surfaces into one draw per model per chunk.
 	var parts: Array[Dictionary] = []

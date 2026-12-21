@@ -5,8 +5,6 @@ extends RefCounted
 ## Area3D counts, pool/valve/find positions, <= 2 new lights per scene, palette
 ## distinctness from MineLook and IceLook, and sibling-zone isolation.
 
-## These check the classic look's own colours and materials.
-const LOOK := "classic"
 
 const SEED: int = 424242
 
@@ -352,8 +350,9 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 	var expected_hub_shapes: int = _count_type(base_hub_rock, "CollisionShape3D")
 	_free(base_hub_rock)
 
-	if not hub_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT) \
-			or not is_equal_approx(hub_mat.roughness, AquiferLook.ROCK_ROUGHNESS):
+	# The cute look draws the rock with its own meshes, so the classic material is read in the classic look only.
+	if not CuteLook.enabled() and (not hub_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT) \
+			or not is_equal_approx(hub_mat.roughness, AquiferLook.ROCK_ROUGHNESS)):
 		problem = "Hub AquiferRock material not styled with AquiferLook."
 	elif _count_type(hub_world, "Area3D") != 1:
 		problem = "Hub Area3D count changed (expected 1 ExitPad, got %d)." % _count_type(hub_world, "Area3D")
@@ -415,7 +414,7 @@ func test_collision_area_positions_and_light_budget_unchanged_in_hub_and_depth_o
 		var expected_d_shapes: int = _count_type(base_d_rock, "CollisionShape3D")
 		_free(base_d_rock)
 
-		if not d_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT):
+		if not CuteLook.enabled() and not d_mat.albedo_color.is_equal_approx(AquiferLook.ROCK_TINT):
 			problem = "Depth 1 AquiferRock material not styled with AquiferLook.ROCK_TINT."
 		elif _count_type(d_world, "Area3D") != 1:
 			problem = "Depth 1 Area3D count changed (expected 1 ExitPad, got %d)." % _count_type(d_world, "Area3D")
@@ -529,7 +528,7 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		var t_mat: StandardMaterial3D = (t_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
 		if t_rock is AquiferRock:
 			problem = "Lava Tubes Rock must not be an AquiferRock."
-		elif not t_mat.albedo_color.is_equal_approx(Color.WHITE):
+		elif not CuteLook.enabled() and not t_mat.albedo_color.is_equal_approx(Color.WHITE):
 			problem = "Lava Tubes rock material was tinted: %s" % [t_mat.albedo_color]
 		elif t_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Lava Tubes scene must not have AquiferDecor."
@@ -549,7 +548,7 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		var m_mat: StandardMaterial3D = (m_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
 		if m_rock is AquiferRock or not (m_rock is MineRock):
 			problem = "Colony Mine Rock must be MineRock, not AquiferRock."
-		elif not m_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
+		elif not CuteLook.enabled() and not m_mat.albedo_color.is_equal_approx(MineLook.ROCK_TINT):
 			problem = "Colony Mine rock material was altered: %s" % [m_mat.albedo_color]
 		elif m_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Colony Mine scene must not have AquiferDecor."
@@ -569,7 +568,7 @@ func test_sibling_zones_do_not_get_aquifer_look() -> String:
 		var i_mat: StandardMaterial3D = (i_blocks.multimesh.mesh as BoxMesh).material as StandardMaterial3D
 		if i_rock is AquiferRock or not (i_rock is IceRock):
 			problem = "Ice Caves Rock must be IceRock, not AquiferRock."
-		elif not i_mat.albedo_color.is_equal_approx(IceLook.ROCK_TINT):
+		elif not CuteLook.enabled() and not i_mat.albedo_color.is_equal_approx(IceLook.ROCK_TINT):
 			problem = "Ice Caves rock material was altered: %s" % [i_mat.albedo_color]
 		elif i_world.get_node_or_null("AquiferDecor") != null:
 			problem = "Ice Caves scene must not have AquiferDecor."

@@ -1,6 +1,9 @@
 extends RefCounted
 
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
+const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
+
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
 	var first: Array[Dictionary] = []
@@ -48,6 +51,9 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 				return "Footprint crosses a biome boundary at %s" % at
 		if OuterFill.on_drawn_path(at, r):
 			return "Drawn road or pad under %s" % at
+		var site: String = FillSites.problem(at, r)
+		if not site.is_empty():
+			return "Piece at %s stands on %s" % [at, site]
 		if p.site == "" and OuterFill.on_drawn_path(at, r + 5.3):
 			shoulders += 1
 		for id: StringName in RoadLamps.lamp_ids():
@@ -224,12 +230,15 @@ func test_install_follows_cute_look() -> String:
 	var old_flag: int = CuteLook._forced
 	GameSettings.path = "user://test_outer_fill_off.cfg"
 	CuteLook._forced = 0
+	LookHelper.forget_models()
 	OuterFill.install(world)
 	var empty := world.get_child_count() == 0
 	CuteLook._forced = 1
+	LookHelper.forget_models()
 	OuterFill.install(world)
 	var installed := world.get_child_count() == 1 and world.get_child(0) is OuterFill
 	CuteLook._forced = old_flag
+	LookHelper.forget_models()
 	GameSettings.path = old_path
 	GameSettings.reset()
 	world.free()

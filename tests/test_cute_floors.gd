@@ -2,6 +2,7 @@ extends RefCounted
 ## In the cute look no outdoor floor may lie within a centimetre of the ground or of another floor
 ## over it, or the two flicker. Worked out from the meshes the farm scene really shows.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const GRID_M: float = 0.1
 const CLOSE_M: float = 0.01
 ## Ground that climbs more than this for each metre along is a bank, not a floor. Kept under
@@ -101,6 +102,17 @@ func _under_bank(square: Vector2i) -> bool:
 	return RiverLook.bank_cover(at, WestRiver.shore_m(at)) >= 0.95
 
 
+## The highest face of each thing, highest first: one mesh's own two faces must not hide the next thing down.
+func _one_a_label(levels: Array) -> Array:
+	var top: Dictionary = {}
+	for level: Array in levels:
+		if not top.has(level[1]) or level[0] > top[level[1]][0]:
+			top[level[1]] = level
+	var out: Array = top.values()
+	out.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
+	return out
+
+
 ## "what over what" -> the area in square metres that lies too close to call.
 func _clashes(farm: Node) -> Dictionary[String, float]:
 	var cache: Dictionary[Vector2i, float] = {}
@@ -109,9 +121,9 @@ func _clashes(farm: Node) -> Dictionary[String, float]:
 	for square: Vector2i in floors:
 		var ground: float = RoadSurface.ground_m((Vector2(square) + Vector2.ONE * 0.5) * GRID_M, {}, cache)
 		var levels: Array = floors[square] + [[ground, "ground"]]
-		levels.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
+		levels = _one_a_label(levels)
 		# Only what shows from above can flicker.
-		if levels[0][0] - levels[1][0] < CLOSE_M and levels[0][1] != levels[1][1]:
+		if levels[0][0] - levels[1][0] < CLOSE_M:
 			var names: Array[String] = [levels[0][1], levels[1][1]]
 			names.sort()
 			if _is_waterline(names, square, cache):
@@ -122,14 +134,16 @@ func _clashes(farm: Node) -> Dictionary[String, float]:
 
 
 ## Other slices' rocks, ice and clutter. They are not floors, though a chunk may have a level top.
-const SCATTER: Array[String] = ["HillDressing", "BigScatter", "RoadEdges", "SurfaceScatter", "PolarTrack/",
-	"BasaltDressing", "FrostDressing", "EnvDressing"]
+## Only these three clash with the ground in the farm now (the arch rock, an ice chunk and a dust-devil
+## track); a scatter piece over a real floor is still a fault.
+const SCATTER: Array[String] = ["HillDressing", "FrostDressing", "EnvDressing"]
 
 
 ## The farm scene with the look on or off, kept only while `check` runs.
 func _with_farm(cute: bool, check: Callable) -> Variant:
 	var was: int = CuteLook._forced
 	CuteLook._forced = int(cute)
+	LookHelper.forget_models()
 	GameState.new_farm()
 	# A new farm rolls its own seed, and the rocks move with it.
 	GameState.world_seed = WORLD_SEED
@@ -139,6 +153,7 @@ func _with_farm(cute: bool, check: Callable) -> Variant:
 	farm.free()
 	GameState.new_farm()
 	CuteLook._forced = was
+	LookHelper.forget_models()
 	return result
 
 
@@ -147,8 +162,9 @@ func test_no_floor_flickers() -> String:
 	if not found is Dictionary:
 		return "The sweep did not finish"
 	for pair: String in found:
-		# A patch of scatter over anything but a floor is that slice's own business.
-		if found[pair] >= PATCH_M2 and not SCATTER.any(func(part: String) -> bool: return pair.contains(part)):
+		# A patch of scatter over the bare ground is that slice's own business; over a floor it is ours.
+		var over_ground: bool = pair.ends_with(" / ground") and SCATTER.any(func(part: String) -> bool: return pair.contains(part))
+		if found[pair] >= PATCH_M2 and not over_ground:
 			return "%s share %.2f m2 of one height" % [pair, found[pair]]
 	return ""
 
@@ -163,11 +179,38 @@ func test_the_sweep_sees_the_old_fault() -> String:
 	return "" if bay > 5.0 else "Expected the old bay floor clash, found %.2f m2" % bay
 
 
+var _numberless: RegEx = RegEx.create_from_string("(@[A-Za-z0-9]+@)\\d+")
+
+
+## What a shape is and how big, so a look cannot swap in a larger one unseen.
+func _shape_size(shape: Shape3D) -> Variant:
+	if shape is BoxShape3D:
+		return (shape as BoxShape3D).size
+	if shape is SphereShape3D:
+		return (shape as SphereShape3D).radius
+	if shape is CylinderShape3D:
+		return Vector2((shape as CylinderShape3D).radius, (shape as CylinderShape3D).height)
+	if shape is CapsuleShape3D:
+		return Vector2((shape as CapsuleShape3D).radius, (shape as CapsuleShape3D).height)
+	return shape.get_debug_mesh().get_aabb().size
+
+
+## Everything solid in the farm: path -> what it is, where it stands, how big and what it hits.
 func _solids(farm: Node) -> Array:
 	var out: Array = []
 	for node: Node in farm.find_children("*", "", true, false):
-		if node is CollisionObject3D or node is CollisionShape3D:
-			out.append([node.get_class(), (node as Node3D).global_transform])
+		# Godot numbers the nodes it names itself (@CollisionShape3D@2109): the number differs on every build.
+		var entry: Array = [_numberless.sub(str(farm.get_path_to(node)), "$1", true), node.get_class(), (node as Node3D).global_transform if node is Node3D else Transform3D.IDENTITY]
+		if node is CollisionObject3D:
+			entry.append_array([(node as CollisionObject3D).collision_layer, (node as CollisionObject3D).collision_mask])
+		elif node is CollisionShape3D:
+			var shape: Shape3D = (node as CollisionShape3D).shape
+			entry.append_array([(node as CollisionShape3D).disabled, shape.get_class() if shape != null else "", _shape_size(shape) if shape != null else null])
+		elif node is CSGShape3D and (node as CSGShape3D).use_collision:
+			entry.append_array([(node as CSGShape3D).collision_layer, (node as CSGShape3D).collision_mask])
+		else:
+			continue
+		out.append(entry)
 	return out
 
 
@@ -177,9 +220,59 @@ func test_nothing_solid_moves_with_the_look() -> String:
 	if plain.size() < 20 or plain.size() != cute.size():
 		return "The look changed the solid things: %d and %d" % [plain.size(), cute.size()]
 	for i: int in plain.size():
-		if plain[i][0] != cute[i][0] or not (plain[i][1] as Transform3D).is_equal_approx(cute[i][1]):
-			return "%s moved from %s to %s" % [plain[i][0], plain[i][1].origin, cute[i][1].origin]
+		var before: Array = plain[i]
+		var after: Array = cute[i]
+		if before[0] != after[0] or before[1] != after[1]:
+			return "The look changed which solid things stand: %s (%s) against %s (%s)" % [before[0], before[1], after[0], after[1]]
+		if not (before[2] as Transform3D).is_equal_approx(after[2]):
+			return "%s moved from %s to %s" % [before[0], before[2].origin, after[2].origin]
+		# Position is checked above; the rest is shape, size, layers and switches.
+		for part: int in range(3, before.size()):
+			if typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
+				return "%s changed with the look: %s against %s" % [before[0], before.slice(3), after.slice(3)]
 	return ""
+
+
+func _same(left: Variant, right: Variant) -> bool:
+	if left is float or left is Vector2 or left is Vector3:
+		return is_equal_approx(left, right) if left is float else left.is_equal_approx(right)
+	return left == right
+
+
+## [position, box size] of every collider of the underground lift, in the look being forced.
+func _lift_colliders(repaired: bool) -> Array:
+	var props := ZoneDepthProps.new()
+	props.build_lift(0, repaired)
+	var out: Array = []
+	for shape: CollisionShape3D in props.find_children("*", "CollisionShape3D", true, false):
+		var place: Vector3 = Vector3.ZERO
+		for node: Node in [shape, shape.get_parent()]:
+			place += (node as Node3D).position
+		out.append([snappedf(place.x, 0.001), snappedf(place.y, 0.001), snappedf(place.z, 0.001),
+			(shape.shape as BoxShape3D).size if shape.shape is BoxShape3D else shape.shape])
+	props.free()
+	out.sort_custom(func(left: Array, right: Array) -> bool: return str(left) < str(right))
+	return out
+
+
+## The lift's posts stop walkers at the same places and sizes in both looks, mended or broken.
+func test_the_lift_stops_walkers_in_the_same_places_in_both_looks() -> String:
+	var zone: String = ZoneDepth.local_zone
+	ZoneDepth.local_zone = ZoneDepth.ZONE
+	var problem: String = ""
+	if not ZoneDepth.local_zone in CoopWalkers.WALK_ZONES:
+		problem = "The depth zone is not a walk zone, so the lift has no colliders to compare"
+	for repaired: bool in [true, false]:
+		if problem != "":
+			break
+		var plain: Array = LookHelper.with_look(false, _lift_colliders.bind(repaired))
+		var cute: Array = LookHelper.with_look(true, _lift_colliders.bind(repaired))
+		if plain.is_empty():
+			problem = "The plain lift (repaired %s) has no colliders" % repaired
+		elif plain != cute:
+			problem = "The lift's colliders differ with the look (repaired %s): %s against %s" % [repaired, plain, cute]
+	ZoneDepth.local_zone = zone
+	return problem
 
 
 func _posts(farm: Node) -> Dictionary:

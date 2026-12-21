@@ -1,5 +1,6 @@
 extends RefCounted
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 ## The look is local to each PC; test_look_setting.gd covers the default and the menu switch.
 
@@ -96,6 +97,7 @@ func test_cute_rover_scale_once() -> String:
 	# The shipped size, then one where scaling twice or not at all shows. Then the classic rover.
 	for look: Array in [[true, shipped], [true, 1.2], [false, 1.2]]:
 		CuteLook._forced = int(look[0])
+		LookHelper.forget_models()
 		CuteLook.rover_scale = look[1]
 		GameState.player_loadouts = {}
 		var scope := Node3D.new()
@@ -107,6 +109,7 @@ func test_cute_rover_scale_once() -> String:
 	CuteLook.rover_scale = shipped
 	GameState.player_loadouts = loadouts
 	CuteLook._forced = previous
+	LookHelper.forget_models()
 	return problem
 
 
@@ -115,6 +118,7 @@ func test_classic_soil_and_outer_ring() -> String:
 	var problem := ""
 	for cute: bool in [false, true]:
 		CuteLook._forced = int(cute)
+		LookHelper.forget_models()
 		var grid := FarmGrid.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(grid)
 		for id: int in [FarmGrid.Tile.SOIL_UNTILLED, FarmGrid.Tile.SOIL_TILLED]:
@@ -128,6 +132,7 @@ func test_classic_soil_and_outer_ring() -> String:
 			problem = "Unexpected outer ring with cute=%s" % cute
 		world.free()
 	CuteLook._forced = previous
+	LookHelper.forget_models()
 	return problem
 
 
