@@ -1770,24 +1770,28 @@ func _animal_in_reach() -> Dictionary:
 	return _animals.interact_target(at)
 
 
-## Slice 326: the Frost Flats frozen pool the local player stands beside, as a verb target, or {}.
+## Slices 326 and 388: the Frost Flats frozen pool or the West River the local player stands
+## beside, as a verb target with its fishing spot, or {}.
 func _frost_pool_in_reach() -> Dictionary:
 	var at: Variant = GameState.standing_at(GameState.local_player_id)
 	if not at is Vector3:
 		return {}
 	var pool: Dictionary = FrostDressing.pool_near(Vector2((at as Vector3).x, (at as Vector3).z), FROST_FISH_REACH_M)
 	if pool.is_empty():
+		if Fishing.by_river(Vector2((at as Vector3).x, (at as Vector3).z)):
+			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER}
 		return {}
 	var shape: Vector4 = pool["shape"]
-	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish"}
+	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole"}
 
 
 func _fish_frost_pool() -> void:
-	var why: String = Fishing.gate_reason("frost_hole", GameState.skill_level("fishing"))
+	var spot_id: String = str(_frost_pool_in_reach().get("spot", "frost_hole"))
+	var why: String = Fishing.gate_reason(spot_id, GameState.skill_level("fishing"))
 	if why != "":
 		_hud.push_log(why)
 		return
-	FishingUI.open_fishing(_hud.get_parent(), "frost_hole")
+	FishingUI.open_fishing(_hud.get_parent(), spot_id)
 
 
 func _weigh_animal_in_reach() -> Dictionary:

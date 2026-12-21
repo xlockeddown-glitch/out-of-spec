@@ -4,6 +4,7 @@ extends RefCounted
 ## driven, walked and dug. The frozen numbers below were taken on the 160 m land,
 ## before it grew (biomes.md section 6, step 2). Never change them.
 
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const SEED: int = 424242
 const SEED_B: int = 7
 ## A farm's reference blocks over the old land, by seed 424242: how many and a hash.
@@ -46,6 +47,10 @@ func test_every_point_of_the_old_land_has_its_old_height() -> String:
 
 
 func test_an_old_save_digging_is_at_the_same_places_and_heights() -> String:
+	return OldLand.check(_old_land_an_old_save_digging_is_at_the_same_places_and_heights)
+
+
+func _old_land_an_old_save_digging_is_at_the_same_places_and_heights() -> String:
 	var dug: Dictionary[Vector2i, int] = {}
 	for cell: Vector2i in OLD_DUG_CELLS:
 		if Terrain.can_dig(cell):
@@ -62,6 +67,10 @@ func test_an_old_save_digging_is_at_the_same_places_and_heights() -> String:
 
 
 func test_old_found_blocks_and_pockets_are_where_they_were() -> String:
+	return OldLand.check(_old_land_old_found_blocks_and_pockets_are_where_they_were)
+
+
+func _old_land_old_found_blocks_and_pockets_are_where_they_were() -> String:
 	var hashed: int = 17
 	var blocks: int = 0
 	for x: int in range(-40, 40):
@@ -95,6 +104,10 @@ func test_the_new_ring_holds_no_block_or_pocket_for_now() -> String:
 
 
 func test_the_plants_stand_where_they_stood() -> String:
+	return OldLand.check(_old_land_the_plants_stand_where_they_stood)
+
+
+func _old_land_the_plants_stand_where_they_stood() -> String:
 	var plants: Array = HillDressing.plants()
 	var hashed: int = 17
 	for placed: Variant in plants:
@@ -159,6 +172,10 @@ func test_the_walker_reaches_115_m_and_not_past_the_edge() -> String:
 
 
 func test_240_old_farms_keep_their_pockets_and_replacements() -> String:
+	return OldLand.check(_old_land_240_old_farms_keep_their_pockets_and_replacements)
+
+
+func _old_land_240_old_farms_keep_their_pockets_and_replacements() -> String:
 	var cells_hash: int = 17
 	var next_hash: int = 17
 	var none: Dictionary = {}

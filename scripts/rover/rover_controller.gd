@@ -297,7 +297,9 @@ static func clear_of_pit_water(at: Vector2, ahead: Vector2, edge_m: float) -> Ve
 
 static func _touches_pit_water(at: Vector2, heading: Vector2) -> bool:
 	var half: Vector2 = StonePieces.ROVER_HALF + Vector2.ONE * PIT_CLEAR_M
-	return PitWater.box_hits(PitWater.blocks(), at, heading, half) or PitWater.box_hits(Ford.blocks(), at, heading, half)
+	if PitWater.box_hits(PitWater.blocks(), at, heading, half) or PitWater.box_hits(Ford.blocks(), at, heading, half):
+		return true
+	return is_finite(WestRiver.gap_m(at)) and PitWater.box_hits(WestRiver.blocks(), at, heading, half)
 
 
 ## Rocks, at the middle and both ends of the body.

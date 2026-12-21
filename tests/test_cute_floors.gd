@@ -4,6 +4,9 @@ extends RefCounted
 
 const GRID_M: float = 0.1
 const CLOSE_M: float = 0.01
+## Ground that climbs more than this for each metre along is a bank, not a floor. Kept under
+## WestRiver.LIP_SLOPE, so the river's lip always counts as one.
+const STEEP: float = 0.3
 ## A patch smaller than this is a voxel's edge, not a floor.
 const PATCH_M2: float = 0.08
 ## Things that stand this high off the ground are not floors.
@@ -76,6 +79,28 @@ func _rasterise(a: Vector3, b: Vector3, c: Vector3, label: String, cache: Dictio
 			out[square].append([a.y, label])
 
 
+## Whether the ground slopes so much here that a level face crosses it in one clean line, as
+## the river does at its banks. Only faces that run along each other flicker.
+func _steep(square: Vector2i, cache: Dictionary[Vector2i, float]) -> bool:
+	var at: Vector2 = (Vector2(square) + Vector2.ONE * 0.5) * GRID_M
+	var rise := Vector2(
+		RoadSurface.ground_m(at + Vector2(0.2, 0.0), {}, cache) - RoadSurface.ground_m(at - Vector2(0.2, 0.0), {}, cache),
+		RoadSurface.ground_m(at + Vector2(0.0, 0.2), {}, cache) - RoadSurface.ground_m(at - Vector2(0.0, 0.2), {}, cache))
+	return rise.length() / 0.4 > STEEP
+
+
+## Whether this is only the river's water meeting its own bank. Nothing else gets the leave.
+func _is_waterline(names: Array[String], square: Vector2i, cache: Dictionary[Vector2i, float]) -> bool:
+	return names[0].contains("WestRiver/SoftWater") and names[1] == "ground" and (_steep(square, cache) or _under_bank(square))
+
+
+## Whether the river's solid bank strip lies over this spot. The strip slopes with the land, so
+## it is no floor itself, but nothing shows through it.
+func _under_bank(square: Vector2i) -> bool:
+	var at: Vector2 = (Vector2(square) + Vector2.ONE * 0.5) * GRID_M
+	return RiverLook.bank_cover(at, WestRiver.shore_m(at)) >= 0.95
+
+
 ## "what over what" -> the area in square metres that lies too close to call.
 func _clashes(farm: Node) -> Dictionary[String, float]:
 	var cache: Dictionary[Vector2i, float] = {}
@@ -89,6 +114,8 @@ func _clashes(farm: Node) -> Dictionary[String, float]:
 		if levels[0][0] - levels[1][0] < CLOSE_M and levels[0][1] != levels[1][1]:
 			var names: Array[String] = [levels[0][1], levels[1][1]]
 			names.sort()
+			if _is_waterline(names, square, cache):
+				continue
 			var key: String = "%s / %s" % names
 			found[key] = found.get(key, 0.0) + GRID_M * GRID_M
 	return found
@@ -184,3 +211,23 @@ func test_posts_follow_the_look() -> String:
 			if not places.any(func(place: Vector2) -> bool: return place.distance_to(at) < 0.001):
 				return "cute %s: no post at %s" % [cute, at]
 	return ""
+
+
+## Only the river's water is let off, and only at its own bank.
+func test_only_the_waterline_is_let_off() -> String:
+	return _with_farm(true, func(_farm: Node) -> String:
+		var cache: Dictionary[Vector2i, float] = {}
+		var bank := Vector2i.MAX
+		for x: int in range(-900, -600):
+			if _under_bank(Vector2i(x, 500)):
+				bank = Vector2i(x, 500)
+				break
+		if bank == Vector2i.MAX:
+			return "no bank strip found on the river's west side"
+		if not _is_waterline(["WestRiver/SoftWater", "ground"], bank, cache):
+			return "the river's own waterline still counts"
+		if _is_waterline(["Dock", "ground"], bank, cache):
+			return "a floor beside the river is let off"
+		if _is_waterline(["WestRiver/SoftWater", "ground"], Vector2i.ZERO, cache):
+			return "water on level ground is let off"
+		return "")

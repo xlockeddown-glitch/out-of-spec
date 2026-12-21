@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar).",
+  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake.",
   "rarity": [
     { "id": "common", "weight": 60 },
     { "id": "uncommon", "weight": 25 },
@@ -12,7 +12,8 @@
     { "id": "cave_pool", "name": "Cave pool", "min_level": 12, "xp_source": "fish_cave_pool", "areas": ["mine_crawl"] },
     { "id": "ice_hole", "name": "Ice hole", "min_level": 22, "xp_source": "fish_ice_hole", "areas": ["ice_crawl"] },
     { "id": "frost_hole", "name": "Frost Flats ice hole", "min_level": 35, "xp_source": "fish_frost_hole", "areas": [] },
-    { "id": "lava_pool", "name": "Hot basalt pool", "min_level": 50, "xp_source": "fish_lava_pool", "areas": ["lava_crawl"] }
+    { "id": "lava_pool", "name": "Hot basalt pool", "min_level": 50, "xp_source": "fish_lava_pool", "areas": ["lava_crawl"] },
+    { "id": "west_river", "name": "West River", "min_level": 1, "xp_source": "fish_west_river", "areas": [] }
   ],
   "species": [
     { "id": "tilapia", "name": "Tilapia", "spots": ["farm_tank"], "min_fishing_level": 1, "rarity": "common", "length_cm": [12, 38], "weight_per_cm": 0.020, "value": 14, "difficulty": 0.15 },
@@ -54,6 +55,14 @@
     { "id": "ember_carp", "name": "Ember carp", "spots": ["lava_pool"], "min_fishing_level": 58, "rarity": "rare", "length_cm": [30, 80], "weight_per_cm": 0.020, "value": 700, "difficulty": 0.80 },
     { "id": "glow_worm_eel", "name": "Glow-worm eel", "spots": ["lava_pool", "cave_pool"], "min_fishing_level": 60, "rarity": "rare", "length_cm": [40, 120], "weight_per_cm": 0.006, "value": 900, "difficulty": 0.85 },
     { "id": "obsidian_lamprey", "name": "Obsidian lamprey", "spots": ["lava_pool"], "min_fishing_level": 70, "rarity": "rare", "length_cm": [40, 90], "weight_per_cm": 0.009, "value": 1100, "difficulty": 0.90 },
-    { "id": "lava_lamp_leviathan", "name": "Lava-lamp leviathan", "spots": ["lava_pool"], "min_fishing_level": 85, "rarity": "legendary", "length_cm": [150, 260], "weight_per_cm": 0.012, "value": 3000, "difficulty": 0.97 }
+    { "id": "lava_lamp_leviathan", "name": "Lava-lamp leviathan", "spots": ["lava_pool"], "min_fishing_level": 85, "rarity": "legendary", "length_cm": [150, 260], "weight_per_cm": 0.012, "value": 3000, "difficulty": 0.97 },
+    { "id": "red_mud_minnow", "name": "Red mud minnow", "spots": ["west_river"], "min_fishing_level": 1, "rarity": "common", "length_cm": [4, 11], "weight_per_cm": 0.004, "value": 8, "difficulty": 0.15 },
+    { "id": "canal_chub", "name": "Canal chub", "spots": ["west_river"], "min_fishing_level": 1, "rarity": "common", "length_cm": [14, 36], "weight_per_cm": 0.016, "value": 15, "difficulty": 0.15 },
+    { "id": "ford_dace", "name": "Ford dace", "spots": ["west_river"], "min_fishing_level": 6, "rarity": "common", "length_cm": [12, 30], "weight_per_cm": 0.013, "value": 22, "difficulty": 0.32 },
+    { "id": "reed_darter", "name": "Reed darter", "spots": ["west_river"], "min_fishing_level": 8, "rarity": "uncommon", "length_cm": [9, 22], "weight_per_cm": 0.009, "value": 48, "difficulty": 0.32 },
+    { "id": "two_moon_loach", "name": "Two-moon loach", "spots": ["west_river"], "min_fishing_level": 10, "rarity": "uncommon", "length_cm": [15, 42], "weight_per_cm": 0.011, "value": 70, "difficulty": 0.5, "night": true },
+    { "id": "lantern_perch", "name": "Lantern perch", "spots": ["west_river"], "min_fishing_level": 18, "rarity": "rare", "length_cm": [24, 58], "weight_per_cm": 0.021, "value": 190, "difficulty": 0.5, "night": true },
+    { "id": "silt_sturgeon", "name": "Silt sturgeon", "spots": ["west_river"], "min_fishing_level": 24, "rarity": "rare", "length_cm": [70, 160], "weight_per_cm": 0.045, "value": 320, "difficulty": 0.8, "lake": true },
+    { "id": "canal_king", "name": "Canal king", "spots": ["west_river"], "min_fishing_level": 42, "rarity": "legendary", "length_cm": [110, 210], "weight_per_cm": 0.038, "value": 1500, "difficulty": 0.8, "lake": true }
   ]
 }

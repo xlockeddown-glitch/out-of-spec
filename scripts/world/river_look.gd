@@ -1,0 +1,216 @@
+class_name RiverLook
+extends RefCounted
+## Slice 388: how the West River is drawn: stepped columns with drifting streaks in the
+## standard look, a smooth sheet and a sand bank in the cute one, reeds and stones along
+## both, and a fish that leaps now and then. Only drawn, and the same on every PC but
+## for the fish: what stops a rover is WestRiver's.
+## Every number and color here is a [PLACEHOLDER].
+
+## The river is drawn in tiles this long, so those out of sight are not drawn.
+const TILE_M: int = 21
+## The streaks' pattern comes round again after this far.
+const PATTERN_M: float = 96.0
+## The smooth sheet's squares.
+const SHEET_M: float = 0.5
+const WATER_LIFT_M: float = 0.03
+const BANK_LIFT_M: float = 0.06
+const SAND := Color("#CBA77C")
+const WET := Color("#9C6A50")
+const GROUND := Color("#AB6950")
+const SHALLOW := Color("#5FA3A3")
+const DEEP := Color("#2F7482")
+const SOFT: Shader = preload("res://scripts/world/river_soft.gdshader")
+
+const VOXEL_M: float = 0.05
+const WALL_VOXEL_M: float = 0.1
+const PLANT_SEED: int = 388
+const CLUMPS: int = 96
+const CLUMP_PLANTS := Vector2i(4, 8)
+const CLUMP_WIDE_M: float = 2.2
+## Model -> how far from the shore it may stand, and how many of ten in a clump are it.
+const PLANTS: Dictionary[String, Vector3] = {
+	"river_reeds": Vector3(-0.8, 0.2, 4.5),
+	"river_sedge": Vector3(0.15, 1.1, 3.5),
+	"river_pebbles": Vector3(-0.35, 0.7, 2.0),
+}
+
+
+## Whether the cute look is on. Looked up by name, as a build may not have it.
+static func soft() -> bool:
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("class", "")) == "CuteLook":
+			var script: Script = load(str(entry.get("path", ""))) as Script
+			return script != null and bool(script.call(&"enabled"))
+	return false
+
+
+static func _ground(at: Vector2) -> float:
+	var none: Dictionary[Vector2i, int] = {}
+	return Terrain.height(at, none, true)
+
+
+## How plainly the bed shows at a point: 1 where a rover can wade, 0 in deep water, so
+## the ford is seen from afar.
+static func shallow(at: Vector2) -> float:
+	return 1.0 - smoothstep(Terrain.WASH_BLOCK_M - 0.12, Terrain.WASH_BLOCK_M + 0.02, WestRiver.depth_m(at))
+
+
+# --- The water ----------------------------------------------------------------------
+
+static func add_water(parent: Node3D, is_soft: bool) -> void:
+	var area: Rect2i = WestRiver.AREA
+	@warning_ignore("integer_division")
+	for tile: int in area.size.y / TILE_M:
+		var part := Rect2i(area.position.x, area.position.y + tile * TILE_M, area.size.x, TILE_M)
+		if is_soft:
+			_add_sheet(parent, part)
+			_add_bank(parent, part)
+			continue
+		var water := VoxelWater.new()
+		water.name = "Water"
+		parent.add_child(water, true)
+		water.fill_levels(Rect2(part),
+			func(at: Vector2) -> float: return WestRiver.level_m(at) if WestRiver.shore_m(at) < 0.0 else -INF,
+			func(at: Vector2) -> float: return _ground(at) if WestRiver.shore_m(at) < 0.5 else INF,
+			func(at: Vector2) -> Color: return Color(fposmod(WestRiver.along_m(at), PATTERN_M), WestRiver.shore_m(at), WestRiver.current(at), shallow(at)))
+
+
+## One mesh of the squares of `part` with a corner nearer the shore than `out_m` and one
+## past `in_m`. `point` gives a corner's height and sets its color and UVs.
+static func _grid(part: Rect2i, in_m: float, out_m: float, point: Callable) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide: Vector2i = Vector2i(Vector2(part.size) / SHEET_M)
+	var near := PackedFloat32Array()
+	near.resize((wide.x + 1) * (wide.y + 1))
+	for z: int in wide.y + 1:
+		for x: int in wide.x + 1:
+			near[z * (wide.x + 1) + x] = WestRiver.shore_m(Vector2(part.position) + Vector2(x, z) * SHEET_M)
+	var index_of: Dictionary[int, int] = {}
+	for z: int in wide.y:
+		for x: int in wide.x:
+			var first: int = z * (wide.x + 1) + x
+			var corners: Array[int] = [first, first + 1, first + wide.x + 2, first + wide.x + 1]
+			var low: float = INF
+			var high: float = -INF
+			for corner: int in corners:
+				low = minf(low, near[corner])
+				high = maxf(high, near[corner])
+			if low >= out_m or high <= in_m:
+				continue
+			for corner: int in corners:
+				if index_of.has(corner):
+					continue
+				@warning_ignore("integer_division")
+				var at: Vector2 = Vector2(part.position) + Vector2(corner % (wide.x + 1), corner / (wide.x + 1)) * SHEET_M
+				index_of[corner] = index_of.size()
+				tool.set_normal(Vector3.UP)
+				var y: float = point.call(tool, at, near[corner])
+				tool.add_vertex(Vector3(at.x, y, at.y))
+			for turn: int in [0, 1, 2, 0, 2, 3]:
+				tool.add_index(index_of[corners[turn]])
+	return tool.commit() if not index_of.is_empty() else null
+
+
+static func _drawn(parent: Node3D, mesh: ArrayMesh, look: Material, called: String) -> void:
+	if mesh == null:
+		return
+	mesh.surface_set_material(0, look)
+	var drawing := MeshInstance3D.new()
+	drawing.name = called
+	drawing.mesh = mesh
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(drawing, true)
+
+
+static func _add_sheet(parent: Node3D, part: Rect2i) -> void:
+	var look := ShaderMaterial.new()
+	look.shader = SOFT
+	# It runs on under the banks, which hide its square edge.
+	_drawn(parent, _grid(part, -INF, 0.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
+		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.2, 2.2, -shore)).srgb_to_linear())
+		tool.set_uv(Vector2(-shore, WestRiver.along_m(at)))
+		tool.set_uv2(Vector2(WestRiver.current(at), shallow(at)))
+		return WestRiver.level_m(at) + WATER_LIFT_M), look, "SoftWater")
+
+
+## How solid the bank's strip is at a point: 1 where it hides the water's edge under it.
+static func bank_cover(at: Vector2, shore: float) -> float:
+	return 0.0 if WestRiver.on_bridge(at, 0.8) else smoothstep(-1.0, -0.6, shore) * (1.0 - smoothstep(0.8, 1.5, shore))
+
+
+static func _add_bank(parent: Node3D, part: Rect2i) -> void:
+	var look := StandardMaterial3D.new()
+	look.vertex_color_use_as_albedo = true
+	look.vertex_color_is_srgb = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.roughness = 1.0
+	_drawn(parent, _grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
+		var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.6, 1.4, shore))
+		color.a = bank_cover(at, shore)
+		tool.set_color(color)
+		return _ground(at) + BANK_LIFT_M), look, "Bank")
+
+
+# --- Reeds and stones ------------------------------------------------------------------
+
+## Where each model stands: model -> places on the ground, the size in the basis. Clumps
+## beside the deep water, so the ford and the bridge stay open.
+static func plant_places() -> Dictionary[String, Array]:
+	var out: Dictionary[String, Array] = {}
+	for model: String in PLANTS:
+		out[model] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = PLANT_SEED
+	var line: Array[Vector3] = WestRiver.line_points()
+	for clump: int in CLUMPS:
+		var mark: Vector3 = line[rng.randi_range(0, line.size() - 1)]
+		var middle: Vector2 = Vector2(mark.x, mark.y) + Vector2.from_angle(rng.randf() * TAU) * mark.z
+		for plant: int in rng.randi_range(CLUMP_PLANTS.x, CLUMP_PLANTS.y):
+			var roll: float = rng.randf() * 10.0
+			var at: Vector2 = middle + Vector2.from_angle(rng.randf() * TAU) * CLUMP_WIDE_M * sqrt(rng.randf())
+			var turn: float = rng.randf() * TAU
+			var size: float = rng.randf_range(0.75, 1.15)
+			var model: String = ""
+			for each: String in PLANTS:
+				model = each
+				roll -= PLANTS[each].z
+				if roll <= 0.0:
+					break
+			var shore: float = WestRiver.shore_m(at)
+			if shore < PLANTS[model].x or shore > PLANTS[model].y or WestRiver.gap_m(at) > 2.6 or WestRiver.on_bridge(at, 1.2):
+				continue
+			(out[model] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(at.x, _ground(at), at.y)))
+	return out
+
+
+static func add_plants(parent: Node3D) -> void:
+	var places: Dictionary[String, Array] = plant_places()
+	for model: String in places:
+		var mesh: Mesh = mesh_of(model)
+		if mesh == null or places[model].is_empty():
+			continue
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh
+		multi.instance_count = places[model].size()
+		for i: int in places[model].size():
+			var place: Transform3D = places[model][i]
+			multi.set_instance_transform(i, Transform3D(place.basis * VOXEL_M, place.origin))
+		var drawing := MultiMeshInstance3D.new()
+		drawing.name = model.to_pascal_case()
+		drawing.multimesh = multi
+		parent.add_child(drawing)
+
+
+## The single mesh of a voxel model, or null when the file is missing.
+static func mesh_of(model: String) -> Mesh:
+	var path: String = "res://assets/voxels/%s.glb" % model
+	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		return null
+	var root: Node = scene.instantiate()
+	var found: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = null if found.is_empty() else (found[0] as MeshInstance3D).mesh
+	root.free()
+	return mesh
