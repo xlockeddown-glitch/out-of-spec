@@ -284,6 +284,12 @@ static func _typed(source: Dictionary) -> Dictionary[Vector2i, int]:
 	return out
 
 
+## Why nothing could stand on `cell` whatever the players have done, or "": boulders, rocks,
+## buildings, roads, water, steep ground, the plot and the landmarks (slice 384's well pad).
+static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
+	return _cell_problem(cell, {}, {}, {}, world_seed, NO_ORIGIN)
+
+
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
 	if ColonyRuin.on_footprint(cell):
 		return ColonyRuin.DIG_REFUSAL

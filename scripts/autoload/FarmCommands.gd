@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
+	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate",
