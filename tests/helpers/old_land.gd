@@ -6,13 +6,14 @@ extends RefCounted
 static func check(test: Callable) -> String:
 	river(false)
 	var had_scatter: bool = not SurfaceScatter._static_clear.is_empty()
-	var problem: String = test.call()
+	# A test that breaks off gives null: the river must be put back all the same.
+	var answer: Variant = test.call()
 	river(true)
 	# Scatter first worked out without the river must not stay for the next test.
 	if not had_scatter and not SurfaceScatter._static_clear.is_empty():
 		SurfaceScatter.reset()
 		EnvScatter.reset()
-	return problem
+	return answer if answer is String else "The test broke off before its answer"
 
 
 static func river(on: bool) -> void:

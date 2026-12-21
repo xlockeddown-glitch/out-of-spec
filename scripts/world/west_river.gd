@@ -174,14 +174,18 @@ static func shore_m(at: Vector2) -> float:
 	return _blend(_shore, slot, at - Vector2(low))
 
 
-## The water's level by a point near the river.
+## The water's level by a point near the river. -INF where it is nowhere near.
 static func level_m(at: Vector2) -> float:
+	if not _in_area(at):
+		return -INF
 	var low := Vector2i(at.floor())
 	return _blend(_level, _slot(low.x, low.y), at - Vector2(low))
 
 
-## Meters down the river from the spring, by a point near it.
+## Meters down the river from the spring, by a point near it. 0 where it is nowhere near.
 static func along_m(at: Vector2) -> float:
+	if not _in_area(at):
+		return 0.0
 	var low := Vector2i(at.floor())
 	return _blend(_along, _slot(low.x, low.y), at - Vector2(low))
 
@@ -289,11 +293,16 @@ static func depth_m(at: Vector2) -> float:
 	return maxf(level_m(at) - Terrain.height(at, none, true), 0.0)
 
 
+## How many of the Ford's squares the area is wide and long.
+static func _deep_size() -> Vector2i:
+	return Vector2i((Vector2(AREA.size) / Ford.BLOCK_M).round())
+
+
 ## The 0.5 m squares of deep water, as Ford's blocks: a square stands where its middle
 ## or a corner is deep.
 static func _deep_grid() -> PackedByteArray:
 	if _deep.is_empty():
-		var wide: Vector2i = AREA.size * 2
+		var wide: Vector2i = _deep_size()
 		var corners := PackedByteArray()
 		corners.resize((wide.x + 1) * (wide.y + 1))
 		var out := PackedByteArray()
@@ -324,7 +333,7 @@ static func blocks() -> Array[Rect2]:
 	if not _blocks.is_empty():
 		return _blocks
 	var grid: PackedByteArray = _deep_grid()
-	var wide: Vector2i = AREA.size * 2
+	var wide: Vector2i = _deep_size()
 	var out: Array[Rect2] = []
 	for z: int in wide.y:
 		var from: int = -1
@@ -344,7 +353,7 @@ static func gap_m(at: Vector2) -> float:
 	if shore_m(at) > 3.0:
 		return INF
 	var grid: PackedByteArray = _deep_grid()
-	var wide: Vector2i = AREA.size * 2
+	var wide: Vector2i = _deep_size()
 	var local: Vector2 = (at - Vector2(AREA.position)) / Ford.BLOCK_M
 	var middle := Vector2i(local.floor())
 	var best: float = INF

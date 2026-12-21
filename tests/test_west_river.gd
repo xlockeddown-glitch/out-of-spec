@@ -289,6 +289,17 @@ func test_pockets_out_of_the_river_stay_where_they_were() -> String:
 	return ""
 
 
+## Asking far outside the river's land gives no river, and a broken-off test puts it back.
+func test_far_off_and_after_a_broken_test() -> String:
+	for far: Vector2 in [Vector2.ZERO, Vector2(-120.0, -120.0), Vector2(119.9, 119.9)]:
+		if WestRiver.level_m(far) != -INF or WestRiver.along_m(far) != 0.0 or WestRiver.gap_m(far) != INF:
+			return "There must be no river at %s" % far
+	var said: String = OldLand.check(func() -> Variant: return null)
+	if said == "" or not Terrain.river_cut:
+		return "A test that breaks off must fail, and the river be put back"
+	return ""
+
+
 ## Big props and the map's fill read the list for driving, small ones the full one.
 func test_both_keep_clear_lists_hold_the_whole_river() -> String:
 	var cells: int = 0
