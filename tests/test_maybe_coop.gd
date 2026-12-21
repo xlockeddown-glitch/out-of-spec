@@ -355,6 +355,10 @@ func test_heater_and_cannon_with_two_players() -> String:
 				return "Couldn't let go of the bench."
 		if MaybeCase.unlocked(copy.maybe_state) != "":
 			return "Expected every case solved."
+		## The wall is drawn from the guest's synchronised copy: one card per solved case, in order.
+		var cards: Array = copy.maybe_state.solved.map(func(id: String) -> String: return MaybeCase.episode(id).sorry.lesson)
+		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon"] or "" in cards or cards.size() != 4:
+			return "The guest's wall would not show all four cards."
 		return "")
 
 

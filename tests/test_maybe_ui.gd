@@ -169,7 +169,7 @@ func _episodes() -> void:
 			for id: String in story.needs.tests.slice(1):
 				_press(MaybeCase._find(story.tests, id).label)
 			var summary: String = {"second_nose": "From the left −1.2 mm, from the right +1.2 mm.",
-				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": "Ten shots −10 cm to +10 cm."}[story.id]
+				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": _cannon_summary()}[story.id]
 			if not _shows(summary):
 				_problems.append("Missing summary for " + story.id)
 		_open("board")
@@ -347,7 +347,24 @@ func _keys() -> void:
 		_problems.append("Tea still available in the evening.")
 
 
-## Slice 377: the Wall of Sorry is read-only, in episode order, for host and guest.
+## The ten-shot summary, worked out from the shots the case recorded (they wobble by one step), not from fixed numbers.
+func _cannon_summary() -> String:
+	for row: Dictionary in GameState.maybe_state.case.readings:
+		if row.values.size() > 1:
+			var low: float = row.values.min() - row.reference
+			var high: float = row.values.max() - row.reference
+			var text: String = "Ten shots " + _signed(low)
+			return text if is_equal_approx(low, high) else text + " to " + _signed(high)
+	return "No ten shots recorded."
+
+
+func _signed(difference: float) -> String:
+	if is_zero_approx(difference):
+		return "0 cm"
+	return "%s%d cm" % ["+" if difference > 0.0 else "−", int(absf(difference))]
+
+
+## Slice 377: the Wall of Sorry is read-only and in episode order. The guest end's synchronised copy is checked in test_maybe_coop.
 func test_wall_of_sorry() -> String:
 	return await _run(_wall)
 
