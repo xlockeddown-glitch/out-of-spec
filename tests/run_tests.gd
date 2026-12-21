@@ -134,7 +134,13 @@ func _run_tests() -> void:
 		_finish(1)
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
+	# Many tests move the game clock. Every file starts at the same time, so its results
+	# don't depend on which files ran before it (the gate runs them in groups).
+	var clock: Node = root.get_node_or_null("GameClock")
+	var start_days: float = clock.get(&"elapsed_days") if clock != null else 0.0
 	for file: String in files:
+		if clock != null:
+			clock.set(&"elapsed_days", start_days)
 		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
