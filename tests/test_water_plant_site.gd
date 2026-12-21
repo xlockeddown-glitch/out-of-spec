@@ -248,13 +248,14 @@ func test_instruments_follow_the_view() -> String:
 	if problem == "":
 		# The true values never reach the instruments: change them all and nothing moves.
 		var before: Dictionary = _instruments(site)
+		var bar_before: Vector3 = (before.bar as Node3D).scale  # a value: the bar node itself is the same one after refresh
 		farm.river_secret["plant"] = {"clog": 0.9, "stuck": false, "urv": 35.0, "gain": -0.2, "tank": 10.0, "dir": -1}
 		site.refresh_plant(WaterPlant.view(farm))
 		now = _instruments(site)
 		for key: String in ["needle", "ma", "screen", "status"]:
 			if now[key] != before[key]:
 				problem = "The %s changed with a hidden value." % key
-		if problem == "" and absf((now.bar as Node3D).scale.y - (before.bar as Node3D).scale.y) > 1e-6:
+		if problem == "" and not (now.bar as Node3D).scale.is_equal_approx(bar_before):
 			problem = "The level bar changed with a hidden value."
 
 	if problem == "":
@@ -326,4 +327,11 @@ func test_plant_builds_in_both_looks() -> String:
 		var problem: String = LookHelper.with_look(cute, _built_in_this_look)
 		if problem != "":
 			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
+	return ""
+
+
+func test_the_waste_hose_starts_at_the_drum_fitting() -> String:
+	var fitting := Vector3(RiverPumpSite.DRUM_AT.x + 0.35, 0.2, RiverPumpSite.DRUM_AT.y - 0.25)
+	if not RiverPumpSite.HOSE_FROM.is_equal_approx(fitting):
+		return "The waste hose should start at the drum's fitting %s, not %s." % [fitting, RiverPumpSite.HOSE_FROM]
 	return ""

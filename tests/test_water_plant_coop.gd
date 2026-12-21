@@ -73,3 +73,44 @@ func test_guest_direct_calls_are_refused() -> String:
 			return "A guest's direct calls should change nothing."
 		return ""
 	)
+
+
+func test_guest_sends_and_sells_plant_water_through_host() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var gid: String = copy.local_player_id
+		RiverPump.wake(farm)
+		# A proved pump (as a finished 389 job leaves it) and a plant whose four checks passed.
+		var test: Dictionary = {"ref": [62.5, 125.0, 187.5], "dial": [62.5, 125.0, 187.5], "ok": true}
+		var state: Dictionary = farm.river_state
+		state.on = true
+		state.speed = 15
+		state.tests = {"before": test.duplicate(true), "after": test.duplicate(true)}
+		state.proof = {"seconds": 180.0, "tare_kg": 20.0, "gross_kg": 110.0, "meter_l": 90.0, "spilled": false, "ok": true, "error_pct": 0.0}
+		RiverPump._settle(farm)
+		farm.river_secret["plant"] = {"clog": 0.04, "stuck": false, "urv": 60.0, "gain": 0.0, "tank": 250.0, "dir": 1}
+		var plant: Dictionary = state.plant
+		plant.filter.ok = true
+		plant.panel.ok = true
+		plant.level.ok = true
+		plant.balance = {"in": 100.0, "clean": 70.0, "waste": 30.0, "gap": 0.0, "ok": true}
+		WaterPlant._settle(farm)
+		if not WaterPlant.running(farm):
+			return "The host's plant should run for this test."
+		farm.cistern_liters = 0.0
+		_walk(gid, WaterPlant.TANK_AT)
+		if _works(guest, &"plant_deliver", ["farm", 40]) != "":
+			return "The guest could not send plant water to the farm through the host."
+		if farm.cistern_liters != 40.0 or float(farm.river_state.plant.sent) != 40.0:
+			return "The host's cistern should hold the 40 L sent: %s L, sent %s." % [farm.cistern_liters, farm.river_state.plant.sent]
+		var credits: int = farm.credits
+		if _works(guest, &"plant_deliver", ["colony", 30]) != "":
+			return "The guest could not sell plant water to the colony through the host."
+		if farm.credits != credits + 15 or float(farm.river_state.plant.sold) != 30.0:
+			return "Selling 30 L should pay the farm 15 credits: %s -> %s." % [credits, farm.credits]
+		if not _same(guest) or copy.river_state.plant.sent != 40.0 or copy.river_state.plant.sold != 30.0:
+			return "The guest should see what was sent and sold."
+		if not copy.river_secret.is_empty():
+			return "The guest holds the river secret."
+		return ""
+	)

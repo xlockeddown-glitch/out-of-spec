@@ -124,14 +124,14 @@ func test_draw_secret_is_deterministic_and_in_range() -> String:
 		if WaterPlant.draw_secret(seed) != secret:
 			return "The same world should always hide the same plant."
 		if WaterPlant.secret_problem(secret) != "" or not WaterPlant.secret_fits(secret):
-			return "World %d drew a plant secret that does not fit: %s" % [seed, secret]
+			return "World %d drew a plant secret that does not fit." % seed
 		var urv: float = float(secret.urv)
 		if urv == 60.0 or urv < 30.0 or urv > 100.0 or fmod(urv, 5.0) != 0.0:
-			return "World %d: the panel range must start wrong, on a 5 step: %s" % [seed, urv]
+			return "World %d: the panel range must start wrong, on a 5 step." % seed
 		if float(secret.tank) < 70.0 or float(secret.tank) > 110.0 or not bool(secret.stuck):
 			return "World %d: the tank starts 70..110 L with the filter gauge stuck." % seed
 		if absf(float(secret.gain)) * float(secret.tank) < WaterPlant.num("LEVEL_TOL_L") + 2.0:
-			return "World %d: the sensor must start far enough out to be found: %s" % [seed, secret]
+			return "World %d: the sensor must start far enough out to be found." % seed
 		if WaterPlant.dp_true(secret) <= WaterPlant.num("DP_LIMIT_KPA"):
 			return "World %d: the filter must start blocked." % seed
 	return ""
@@ -256,7 +256,7 @@ func test_daily_water_only_when_running_and_drift() -> String:
 			return why
 		var pump_before: Dictionary = farm.river_state.duplicate(true)
 		pump_before.erase("plant")
-		_secret(farm).tank = 100.0  # Balancing ran the plant; leave room for a day's water.
+		_secret(farm).tank = 100.0  # Leave room for a day's water.
 		var tank: float = float(_secret(farm).tank)
 		WaterPlant.day_started(farm)
 		var plant: Dictionary = _plant(farm)
@@ -270,10 +270,12 @@ func test_daily_water_only_when_running_and_drift() -> String:
 			return "Drift must never touch the pump."
 		if not WaterPlant.running(farm):
 			return "Drift does not clear a passed check: the player finds out by checking."
-		if absf(WaterPlant.efficiency(farm) - 0.3) > 0.0001 or plant.eff != 30 or absf(float(plant.made) - 30.0) > 0.01:
-			return "After many days the plant should make 30 %% and no less: %s" % [plant]
 		if float(_secret(farm).tank) > WaterPlant.num("TANK_CAP_L"):
 			return "The tank must never overflow."
+		_secret(farm).tank = 0.0  # Drained, so the whole day's water fits.
+		WaterPlant.day_started(farm)
+		if absf(WaterPlant.efficiency(farm) - 0.3) > 0.0001 or plant.eff != 30 or absf(float(plant.made) - 30.0) > 0.01:
+			return "After many days the plant should make 30 %% and no less: %s" % [plant]
 		# The player rechecks and fixes: it never breaks for good.
 		_plant(farm).filter.ok = false
 		_plant(farm).panel.ok = false
@@ -379,8 +381,9 @@ func test_an_old_389_save_loads_and_wakes() -> String:
 		if farm.farm_from_dict(saved) != "" or farm.river_state.has("plant"):
 			return "A 389 save should load as it is."
 		RiverPump.wake(farm)
-		if not farm.river_state.has("plant") or _secret(farm) != WaterPlant.draw_secret(farm.world_seed):
-			return "Waking should fill in the plant and draw its secret."
+		if not farm.river_state.has("plant") or not WaterPlant.secret_fits(farm.river_secret.get("plant", null)) \
+				or RiverPump.secret_problem(farm.river_secret) != "":
+			return "Waking should fill in the plant and draw a secret that fits."
 		var pump_part: Dictionary = farm.river_secret.duplicate(true)
 		pump_part.erase("plant")
 		if pump_part != saved.river_secret:
@@ -459,10 +462,144 @@ func test_problem_rejects_a_malformed_plant() -> String:
 		for bad: Dictionary in [{"clog": "x"}, {"dir": 0}, {"stuck": 1}, {"wat": 1}]:
 			var changed_secret: Dictionary = secret.merged({"plant": secret.plant.merged(bad, true)}, true)
 			if RiverPump.secret_problem(changed_secret) == "":
-				return "secret_problem() accepted the plant secret %s." % [bad]
+				return "secret_problem() accepted a plant secret with a bad %s." % [bad.keys()]
 		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 		saved.cistern_liters = farm.CISTERN_CAPACITY_L + WaterPlant.TOP_UP_MAX_L + 1.0
 		if farm.farm_dict_problem(saved) == "":
 			return "A cistern over the top-up ceiling should be refused."
+		return ""
+	)
+
+
+func test_a_balance_run_never_fills_the_tank() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_ready_pump(farm)
+		_prime(farm)
+		_at(walkers, WaterPlant.PANEL_AT)
+		for tank: float in [0.0, WaterPlant.num("TANK_CAP_L")]:
+			_secret(farm).tank = tank
+			WaterPlant._settle(farm)
+			if not farm.plant_balance(HOST).ok or float(_secret(farm).tank) != tank:
+				return "A balance run must leave the tank as it was (empty or full)."
+		var why: String = _fix_all(farm, walkers)
+		if why != "":
+			return why
+		var held: float = WaterPlant.num("HEEL_L") + 10.0
+		_secret(farm).tank = held
+		WaterPlant._settle(farm)
+		_at(walkers, WaterPlant.PANEL_AT)
+		for run: int in 3:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
+			if not farm.plant_balance(HOST).ok or float(_secret(farm).tank) != held:
+				return "Balance run %d changed the tank." % (run + 1)
+		_at(walkers, WaterPlant.TANK_AT)
+		var credits: int = farm.credits
+		var said: Dictionary = farm.plant_deliver("colony", 9999, HOST)
+		if not said.ok or float(_plant(farm).sold) != 10.0 or farm.credits != credits + 5:
+			return "After balancing, only the 10 L already above the heel can be sold: %s" % said.line
+		return ""
+	)
+
+
+## The plant runs, with known values set after the fixes: eff = 0.7 exactly.
+func _running_at_70(farm: GameStateScript, walkers: Node) -> String:
+	_ready_pump(farm)
+	_prime(farm)
+	var why: String = _fix_all(farm, walkers)
+	if why != "":
+		return why
+	var secret: Dictionary = _secret(farm)
+	secret.clog = 0.5
+	secret.urv = WaterPlant.num("RANGE_HI_LPM")
+	secret.gain = 0.0
+	WaterPlant._settle(farm)
+	if absf(WaterPlant.efficiency(farm) - 0.7) > 0.0001:
+		return "The known plant should run at 70 %."
+	return ""
+
+
+func test_a_full_tank_makes_nothing_and_a_nearly_full_one_only_its_room() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _running_at_70(farm, walkers)
+		if why != "":
+			return why
+		var cap: float = WaterPlant.num("TANK_CAP_L")
+		_secret(farm).tank = cap
+		var total: float = float(_plant(farm).total)
+		WaterPlant.day_started(farm)
+		if float(_plant(farm).made) != 0.0 or float(_plant(farm).total) != total or float(_secret(farm).tank) != cap:
+			return "A full tank should record nothing made: made %s, total %s (was %s)." % [_plant(farm).made, _plant(farm).total, total]
+		_secret(farm).clog = 0.5
+		_secret(farm).urv = WaterPlant.num("RANGE_HI_LPM")
+		_secret(farm).gain = 0.0
+		_secret(farm).tank = cap - 50.0
+		total = float(_plant(farm).total)
+		WaterPlant.day_started(farm)
+		if float(_plant(farm).made) != 50.0 or float(_plant(farm).total) != total + 50.0 or float(_secret(farm).tank) != cap:
+			return "With 50 L of room only 50 L counts as made: made %s, total %s (was %s)." % [_plant(farm).made, _plant(farm).total, total]
+		return ""
+	)
+
+
+func test_the_day_makes_its_water_before_it_drifts() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _running_at_70(farm, walkers)
+		if why != "":
+			return why
+		_secret(farm).tank = 0.0
+		WaterPlant.day_started(farm)
+		if absf(float(_plant(farm).made) - 70.0) > 0.0001 or _plant(farm).eff != 70:
+			return "The day's water should be 100 L x 70 %% = 70 L, from before the drift: made %s." % _plant(farm).made
+		if absf(WaterPlant.efficiency(farm) - 0.7) < 0.001:
+			return "The day should still drift after it makes its water."
+		return ""
+	)
+
+
+func test_the_plant_makes_water_while_the_host_is_away() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _running_at_70(farm, walkers)
+		if why != "":
+			return why
+		for place: Array in [["lava_tubes", 1], [Shuttle.DEIMOS, 0]]:
+			farm.player_places[HOST] = place
+			_secret(farm).tank = 0.0
+			var days: int = int(_plant(farm).days)
+			farm._on_day_started(GameClock.get_day_index())
+			if int(_plant(farm).days) != days + 1 or float(_plant(farm).made) <= 0.0 or float(_secret(farm).tank) <= 0.0:
+				return "With the host at %s the day start should still run the plant: %s" % [place[0], _plant(farm)]
+		return ""
+	)
+
+
+func test_the_first_secret_is_not_the_world_seeds_draw() -> String:
+	var from_seed: Dictionary = WaterPlant.draw_secret(390)
+	var differs: bool = false
+	for each: int in 6:
+		var farm: GameStateScript = GameStateScript.new()
+		farm.build_registry()
+		farm.set_world_seed(390)
+		RiverPump.wake(farm)
+		var drawn: Variant = farm.river_secret.get("plant", null)
+		var fits: bool = WaterPlant.secret_fits(drawn)
+		if fits and drawn != from_seed:
+			differs = true
+		farm.free()
+		if not fits:
+			return "A fresh farm should draw a plant secret that fits."
+	if not differs:
+		return "Six fresh farms on world 390 all drew the secret a guest could work out from the seed."
+	return ""
+
+
+func test_a_retest_is_the_last_point_shown() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_prime(farm)
+		_at(walkers, WaterPlant.PANEL_AT)
+		for ma: int in [4, 8, 4]:
+			farm.plant_feed(ma, HOST)
+		var keys: Array = (_plant(farm).panel.points as Dictionary).keys()
+		if keys.size() != 2 or str(keys[-1]) != "4":
+			return "A re-test at 4 mA should be the last point: %s" % [keys]
 		return ""
 	)

@@ -83,8 +83,8 @@ const TEE_SIZE := Vector3(1.0, 0.45, 1.5)  # [PLACEHOLDER]
 const FEED_DIVE_AT := Vector2(FILTER_AT.x - 1.0, FILTER_AT.y + 0.15)  # [PLACEHOLDER]
 ## Filter outlet (local (0.50, 0.25, 0) m) to the tank's west face: two straight 2 m lengths.
 const CLEAN_PIPE_XS: Array[float] = [FILTER_AT.x + 1.5, FILTER_AT.x + 3.5]  # [PLACEHOLDER]
-## Waste hose from the drum's flange (local (0.35, 0.2, 0) m) to the filter's west foot.
-const HOSE_FROM := Vector3(DRUM_AT.x + 0.35, 0.2, DRUM_AT.y)  # [PLACEHOLDER]
+## Waste hose from the drum's flange (local (0.35, 0.2, -0.25) m) to the filter's west foot.
+const HOSE_FROM := Vector3(DRUM_AT.x + 0.35, 0.2, DRUM_AT.y - 0.25)  # [PLACEHOLDER]
 const HOSE_TO := Vector3(FILTER_AT.x - 0.5, 0.2, FILTER_AT.y - 0.3)  # [PLACEHOLDER]
 const HOSE_RADIUS_M: float = 0.04  # [PLACEHOLDER]
 const HOSE_COLOR := Color("#3b3f45")  # [PLACEHOLDER]

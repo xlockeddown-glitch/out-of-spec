@@ -333,6 +333,28 @@ func test_tank_dip_zero_and_delivery() -> String:
 		_locked("send_farm", WaterPlant.line("cistern_full")))
 
 
+func test_send_follows_the_cistern_room_without_a_river_signal() -> String:
+	return await _run(func() -> void:
+		_ready_pump()
+		_plant().filter.ok = true
+		_plant().panel.ok = true
+		_plant().level.ok = true
+		_plant().balance = {"in": 100.0, "clean": 70.0, "waste": 30.0, "gap": 0.0, "ok": true}
+		GameState.cistern_liters = 0.0
+		GameState.river_secret.plant.tank = 250.0
+		WaterPlant._settle(GameState)
+		_open(WaterPlant.TANK_AT)
+		await _tree.process_frame
+		_open_button("send_farm")
+		# The cistern fills (crops, the morning refill, another delivery) with no river_changed.
+		GameState.cistern_liters = GameState.CISTERN_CAPACITY_L + WaterPlant.top_up_l()
+		await _tree.process_frame
+		_locked("send_farm", WaterPlant.line("cistern_full"))
+		GameState.cistern_liters = 0.0
+		await _tree.process_frame
+		_open_button("send_farm"))
+
+
 func test_busy_lock_and_pad() -> String:
 	return await _run(func() -> void:
 		_open(WaterPlant.TANK_AT)

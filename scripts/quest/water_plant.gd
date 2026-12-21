@@ -179,7 +179,8 @@ static func wake_state(farm: Node) -> void:
 	var new_secret: bool = not secret_fits((farm.river_secret as Dictionary).get("plant", null))
 	if new_secret:
 		# String keys, not .plant: a StringName key would fail the save check.
-		(farm.river_secret as Dictionary)["plant"] = draw_secret(farm.world_seed)
+		# The world seed goes to guests, so mix in host-only randomness: the draw is saved once, never redone.
+		(farm.river_secret as Dictionary)["plant"] = draw_secret(hash([farm.world_seed, randi()]))
 	if not state.has("plant"):
 		state["plant"] = clean()
 	elif new_secret:
@@ -349,6 +350,7 @@ static func feed(farm: Node, ma: int, who: String) -> Dictionary:
 	var plant: Dictionary = _plant(farm)
 	var points: Dictionary = plant.panel.points
 	var shown: float = _panel_shows(_secret(farm), ma)
+	points.erase(str(ma))  # a re-test moves to the end, so the window shows the latest
 	points[str(ma)] = shown
 	var key: String = "feed"
 	if points.size() == MAS.size():
@@ -448,10 +450,9 @@ static func balance(farm: Node, who: String) -> Dictionary:
 	var plant: Dictionary = _plant(farm)
 	var secret: Dictionary = _secret(farm)
 	var in_true: float = RiverPump.true_flow_lpm_state(farm.river_state) * 60.0 * num("BALANCE_HOURS")
-	var room: float = maxf(num("TANK_CAP_L") - float(secret.tank), 0.0)
-	var clean_true: float = minf(in_true * num("RECOVERY") * _filter_f(secret), room)
+	# A proving run: its clean water goes back to the river, so the tank (and what can be sold) is untouched.
+	var clean_true: float = in_true * num("RECOVERY") * _filter_f(secret)
 	var waste: float = in_true - clean_true
-	secret.tank = minf(float(secret.tank) + clean_true, num("TANK_CAP_L"))
 	var in_shown: float = in_true * float(secret.urv) / num("RANGE_HI_LPM")
 	var clean_shown: float = clean_true * (1.0 + float(secret.gain))
 	var gap: float = in_shown - (clean_shown + waste)
@@ -518,7 +519,8 @@ static func day_started(farm: Node) -> void:
 	var before: Dictionary = (farm.river_state as Dictionary).duplicate(true)
 	var plant: Dictionary = _plant(farm)
 	var eff: float = efficiency(farm)
-	var made: float = num("BASE_L") * eff
+	# Only what the tank has room for counts as made; the rest overflows to the drain.
+	var made: float = minf(num("BASE_L") * eff, maxf(num("TANK_CAP_L") - float(secret.tank), 0.0))
 	secret.tank = minf(float(secret.tank) + made, num("TANK_CAP_L"))
 	plant.made = made
 	plant.eff = roundi(100.0 * eff)

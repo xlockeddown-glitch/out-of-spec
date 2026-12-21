@@ -1,15 +1,17 @@
 extends RefCounted
 ## Slice 390: the Polar caps signpost no longer hides behind the pump house or the water plant,
-## in either look, and no other sign moved.
+## in either look, and no other sign moved (classic spot or cute drawn spot).
 
 const Look := preload("res://tests/helpers/look.gd")
 const POLAR := &"polar_caps"
-## Where the other signs stood before slice 390 (their x, z), so a stray move shows.
+## Where the other signs stood before slice 390 (their x, z), so a stray move shows. Before this
+## slice the cute look drew each of them at this same spot too (checked against the slice-389 scripts).
 const OTHERS: Dictionary[StringName, Vector2] = {
 	&"lab_quarter": Vector2(-17.6, 2.5), &"badlands": Vector2(24.56, -0.92), &"basalt_ridge": Vector2(34.0, -5.0),
 	&"landing_field": Vector2(13.0, 19.6), &"flooded_aquifer": Vector2(-42.37816, -4.467742),
 	&"valles_marineris": Vector2(42.39945, 5.78307), &"olympus_caves": Vector2(6.707108, 39.77818),
-	&"colony_mine": Vector2(19.56925, -23.63385),
+	&"colony_mine": Vector2(19.56925, -23.63385), &"frost_flats": Vector2(8.809269, -23.161926),
+	&"ice_caves": Vector2(-0.77262974, -46.88992),
 }
 
 
@@ -43,6 +45,8 @@ func _check_look(cute: bool) -> String:
 			return "the %s sign is gone" % id
 		if (other["at"] as Vector2).distance_to(OTHERS[id]) > 0.01:
 			return "the %s sign moved to %s" % [id, other["at"]]
+		if cute and DrawnPosts.exit_sign(other).distance_to(OTHERS[id]) > 0.01:
+			return "the cute look draws the %s sign at %s" % [id, DrawnPosts.exit_sign(other)]
 	return ""
 
 

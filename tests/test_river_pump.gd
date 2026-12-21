@@ -86,7 +86,7 @@ func test_secret_draw_and_initial_clue() -> String:
 		var offset: float = float(secret.offset)
 		if absf(offset) < 21.0 or absf(offset) > 30.0 or (secret.gauge == "before" and offset >= 0.0) \
 				or (secret.gauge == "after" and offset <= 0.0) or secret.meter < 1.08 or secret.meter > 1.15:
-			return "A river secret is out of range: %s" % [secret]
+			return "World %d drew a river secret out of range." % seed
 		if RiverPump.draw_secret(seed) != secret:
 			return "The same world should always hide the same errors."
 	if gauges.before == 0 or gauges.after == 0:

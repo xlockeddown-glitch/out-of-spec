@@ -79,11 +79,12 @@ func _worn() -> GameStateScript:
 	return gs
 
 
-func _differs(a: Dictionary, b: Dictionary, when: String) -> String:
+## `host_and_guest`: a is the host's farm and b the guest's. Hidden values stay on the host
+## (FarmSync.capture leaves them out; since slice 390 the host's day start draws the river secret),
+## so only then are the *_secret keys skipped.
+func _differs(a: Dictionary, b: Dictionary, when: String, host_and_guest: bool = false) -> String:
 	for key: Variant in a:
-		# Hidden values stay on the host (FarmSync.capture leaves them out); since slice 390 the
-		# host's day start draws the river secret.
-		if str(key).ends_with("_secret"):
+		if host_and_guest and str(key).ends_with("_secret"):
 			continue
 		if var_to_bytes(a[key]) != var_to_bytes(b.get(key)):
 			return "'%s' differs %s: %s vs %s" % [key, when, a[key], b.get(key)]
@@ -142,13 +143,19 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 		var id: String = guest.local_player_id
 		guest.local_player_id = "guest_2"
 		var problem: String = FarmSync.join(bytes, guest)
-		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after joining")
+		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after joining", true)
+		if problem == "" and not guest.river_secret.is_empty():
+			problem = "The guest must never get the river secret (after joining)."
 		FarmCommands.guest = false
 		_play(host, 7, 5)
 		bytes = FarmSync.capture(host)
 		FarmCommands.guest = true
 		problem += FarmSync.update(bytes, guest)
-		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after an update")
+		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after an update", true)
+		if problem == "" and host.river_secret.is_empty():
+			problem = "The host's day starts should have drawn its river secret."
+		if problem == "" and not guest.river_secret.is_empty():
+			problem = "The guest must never get the river secret (after an update)."
 		if problem == "" and (host.certificates != guest.certificates or host.last_cal_records != guest.last_cal_records):
 			problem = "Certificates and last records must match the host's."
 		if problem == "" and not is_equal_approx(GameClock.elapsed_days, 11.0):

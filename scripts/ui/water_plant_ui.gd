@@ -48,6 +48,8 @@ var shown: Dictionary = {}
 ## On a guest, the host's own view from its last answer. The answer comes before the farm it
 ## changed does, so this stands in until that arrives (_changed()).
 var _ahead: Dictionary = {}
+## The cistern room and WD-1 ownership the page was last drawn with (they change off river_changed).
+var _watched: Array = []
 
 
 static func line(key: String) -> String:
@@ -185,6 +187,13 @@ func _process(_delta: float) -> void:
 	if near != "" and near != _page and not _busy:
 		_page = near
 		_refresh()
+		return
+	# Room in the cistern and owning the WD-1 change outside river_changed: keep the buttons true.
+	var watched: Array = [WaterPlant.farm_room_l(GameState), RiverPump.owns_wd1(GameState)]
+	if watched != _watched:
+		_watched = watched
+		if not _busy:
+			_refresh()
 
 
 func _view() -> Dictionary:
