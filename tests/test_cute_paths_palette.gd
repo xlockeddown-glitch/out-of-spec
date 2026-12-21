@@ -446,3 +446,46 @@ func _check_rebuild(scope: Node3D) -> String:
 	if plain.cute or ribbons._mask != null or ribbons.get_child_count() == 0 or source.get_shader_parameter("path_field") != null:
 		return "Fresh OFF scene retained the cute field"
 	return ""
+
+
+## The shader's own swatches are written as numbers with the hex beside them.
+func test_shader_swatches_match_their_hex() -> String:
+	var code := (load("res://assets/shaders/ground.gdshader") as Shader).code
+	var swatch := RegEx.create_from_string("uniform vec4 (\\w+) : source_color = vec4\\(([^)]+)\\); // (#\\w{6})")
+	var seen: Dictionary[String, Color] = {}
+	for found: RegExMatch in swatch.search_all(code):
+		var part := found.get_string(2).split_floats(",")
+		var color := Color(part[0], part[1], part[2], part[3])
+		if not color.is_equal_approx(Color(found.get_string(3))) and color.to_html(false) != Color(found.get_string(3)).to_html(false):
+			return "%s differs from the hex beside it" % found.get_string(1)
+		seen[found.get_string(1)] = color
+	for name: String in ["cute_clay", "soil_brown", "soil_rust", "soil_rose", "soil_tilled"]:
+		if not seen.has(name):
+			return "No swatch found for %s" % name
+	if seen["cute_clay"].to_html(false) != CuteLook.CLAY.to_html(false):
+		return "The shader's clay differs from CuteLook.CLAY"
+	return ""
+
+
+func test_switched_off_adjustments_stay_off() -> String:
+	return _in_mode(true, _check_adjustments)
+
+
+func _check_adjustments(scope: Node3D) -> String:
+	for was_on: bool in [false, true]:
+		var holder := WorldEnvironment.new()
+		holder.environment = Environment.new()
+		holder.environment.adjustment_enabled = was_on
+		holder.environment.adjustment_brightness = 0.7
+		holder.environment.adjustment_color_correction = GradientTexture1D.new()
+		var place := Node3D.new()
+		var camera := Camera3D.new()
+		place.add_child(holder)
+		place.add_child(camera)
+		scope.add_child(place)
+		CuteLook.install(camera)
+		var env := holder.environment
+		if not is_equal_approx(env.adjustment_brightness, 0.7 if was_on else 1.0) or (env.adjustment_color_correction != null) != was_on:
+			return "Brightness or colour table wrong when adjustments were on=%s" % was_on
+		place.free()
+	return ""

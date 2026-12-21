@@ -228,7 +228,7 @@ func _ready() -> void:
 	if CuteLook.enabled():
 		# Soft contact shadow sized to the wheelbase. Parented to the body, not VisualRoot,
 		# so it does not inherit the acceleration/cornering lean and stays on the ground.
-		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55) * CuteLook.ROVER_SCALE, 0.8, CuteLook.BLOB_LIFT_M)
+		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55) * CuteLook.rover_scale, 0.8, CuteLook.BLOB_LIFT_M)
 		_cute_rover_parts()
 	_start_transform = global_transform
 	_apply_player_tint()
@@ -679,15 +679,15 @@ func _cute_rover_parts() -> void:
 	var scaled := has_meta(&"cute_rover_scaled")
 	var slot := _visual as ModelSlot
 	if slot != null and not scaled:
-		slot.model_scale *= CuteLook.ROVER_SCALE
+		slot.model_scale *= CuteLook.rover_scale
 		if slot.has_model():
 			slot.swap_model(slot.model_path)
 	for child: Node in get_children():
 		if child is CabReadout and slot != null and slot.has_model():
 			# Off the hood (it sat on the eyes), onto the back of the cab roof.
-			(child as Node3D).position = CuteLook.ROVER_READOUT_AT * CuteLook.ROVER_SCALE
+			(child as Node3D).position = CuteLook.ROVER_READOUT_AT * CuteLook.rover_scale
 		elif child is RoverLights and not scaled:
-			(child as Node3D).position *= CuteLook.ROVER_SCALE
+			(child as Node3D).position *= CuteLook.rover_scale
 	set_meta(&"cute_rover_scaled", true)
 
 
@@ -1045,7 +1045,7 @@ func _refresh_loadout() -> void:
 	if _look_node == null:
 		return
 	if CuteLook.enabled():
-		_look_node.scale *= CuteLook.ROVER_SCALE
+		_look_node.scale *= CuteLook.rover_scale
 	(_visual if _visual != null else self).add_child(_look_node)
 
 
