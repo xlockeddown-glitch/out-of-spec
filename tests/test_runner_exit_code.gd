@@ -19,6 +19,7 @@ const CASES: Dictionary = {
 	"pass": ["--only=fixture_pass", 0, "Tests: 1 passed, 0 failed", LIMIT_S],
 	"fail": ["--only=fixture_fail", 1, "test_fails_on_purpose: deliberate failure", LIMIT_S],
 	"unmatched": ["--only=no_such_file", 1, "no test file matches 'no_such_file'", LIMIT_S],
+	"state": ["--only=fixture_state", 0, "Tests: 2 passed, 0 failed", LIMIT_S],
 	"bad": ["--only=", 1, "empty value in '--only='", LIMIT_S],
 	"watchdog": ["--only=fixture_hang", 0, "", WATCHDOG_LIMIT_S],
 }
@@ -41,6 +42,11 @@ func test_an_unmatched_pattern_exits_1() -> String:
 
 func test_a_bad_pattern_exits_1() -> String:
 	return _expect("bad")
+
+
+## The first fixture moves the clock and leaves a player on foot; the second must not see it.
+func test_every_file_starts_from_the_same_state() -> String:
+	return _expect("state")
 
 
 func test_a_child_over_its_time_limit_is_killed() -> String:

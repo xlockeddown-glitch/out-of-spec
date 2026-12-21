@@ -10,6 +10,12 @@ const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
+## What every test file starts from: the runner notes these once and puts them back before
+## each file.
+const RESET_PER_FILE: Dictionary = {
+	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
+	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
+}
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -126,17 +132,21 @@ func _run_tests() -> void:
 	# Some tests move the game clock, tie it to a pretend host or leave a player on foot.
 	# Every file starts from the same state, so its results don't depend on which files
 	# ran before it (the gate runs them in groups).
-	var clock: Node = root.get_node_or_null("GameClock")
-	var walkers: Node = root.get_node_or_null("CoopWalkers")
-	var start_days: float = clock.get(&"elapsed_days") if clock != null else 0.0
+	var start: Dictionary = {}
+	for autoload: String in RESET_PER_FILE:
+		for property: StringName in RESET_PER_FILE[autoload]:
+			var node: Node = root.get_node_or_null(autoload)
+			if node == null or not property in node:
+				# Skipping it quietly would let files affect each other again.
+				print("FAIL the runner cannot reset %s.%s: it no longer exists" % [autoload, property])
+				failed += 1
+				continue
+			var value: Variant = node.get(property)
+			start[[node, property]] = value.duplicate(true) if value is Dictionary else value
 	for file: String in files:
-		if clock != null:
-			clock.set(&"elapsed_days", start_days)
-			clock.set(&"_host_days", 0.0)
-			clock.set(&"_host_limit", 0.0)
-		if walkers != null:
-			(walkers.get(&"out") as Dictionary).clear()
-			(walkers.get(&"_heard_at") as Dictionary).clear()
+		for key: Array in start:
+			var value: Variant = start[key]
+			(key[0] as Node).set(key[1], value.duplicate(true) if value is Dictionary else value)
 		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
