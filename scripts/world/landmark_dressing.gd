@@ -94,6 +94,11 @@ static func _mesh(shape: String) -> PrimitiveMesh:
 				cylinder.height = 1.0
 				cylinder.radial_segments = 24
 				_meshes[shape] = cylinder
+			"sphere":
+				var sphere := SphereMesh.new()
+				sphere.radial_segments = 20
+				sphere.rings = 10
+				_meshes[shape] = sphere
 			"rock":
 				var rock := SphereMesh.new()
 				rock.radial_segments = 6

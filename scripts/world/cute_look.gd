@@ -32,6 +32,7 @@ const BLOB_LIFT_M: float = 0.05
 const SOIL_DROP_M: float = 0.12
 
 static var _command_line: bool = OS.get_cmdline_user_args().has("cute_look=1") or OS.get_cmdline_user_args().has("cute_look")
+static var _pad_textures: Dictionary[float, ImageTexture] = {}
 static var _boxes: Dictionary = {}
 static var _blob: GradientTexture2D = null
 
@@ -45,6 +46,33 @@ static func model_path(path: String) -> String:
 		return path
 	var alternate: String = "res://assets/voxels_cute/" + path.get_file()
 	return alternate if ResourceLoader.exists(alternate) else path
+
+
+## Metre tiles with rounded corners and a continuous sandy lip on the landing pads.
+static func cream_pad(half_m: float) -> StandardMaterial3D:
+	if not _pad_textures.has(half_m):
+		const DENSITY := 32
+		const CREAM := Color("#FFE6B6")
+		var side := roundi(2.0 * half_m * DENSITY)
+		var image := Image.create(side, side, false, Image.FORMAT_RGB8)
+		for y: int in side:
+			for x: int in side:
+				var at := (Vector2(x, y) + Vector2.ONE * 0.5) / DENSITY
+				var corner := ((at - at.floor() - Vector2.ONE * 0.5).abs() - Vector2.ONE * 0.36).maxf(0.0)
+				var tile := CREAM.lerp(RIM, smoothstep(0.08, 0.15, corner.length()) * 0.65)
+				var offset := (at - Vector2.ONE * half_m).abs()
+				var inset := half_m - maxf(offset.x, offset.y)
+				image.set_pixel(x, y, CLAY.lerp(tile, smoothstep(0.04, 0.21, inset)))
+		image.generate_mipmaps()
+		_pad_textures[half_m] = ImageTexture.create_from_image(image)
+	var material := StandardMaterial3D.new()
+	# Match the muted path tiles under the field's noon lighting.
+	material.albedo_color = Color(0.82, 0.82, 0.86)
+	material.albedo_texture = _pad_textures[half_m]
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material.roughness = 0.95
+	VoxelLook.pad_mapping(material, half_m)
+	return material
 
 
 ## A flat-faced chamfered box with smooth shading over its bevels.

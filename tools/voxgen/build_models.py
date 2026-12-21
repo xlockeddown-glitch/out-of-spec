@@ -1097,7 +1097,156 @@ def mug_ring() -> Model:
     return m
 
 
+# Slice 370: ground-centred outer biome miniatures, in decimetres.
+def steam_vent() -> Model:
+    m = Model("steam_vent", (-8, 0, -8))
+    for y, (radius, tint) in enumerate([(7.7, "#57495F"), (7, "#796578"),
+                                         (5.8, "#998190"), (4.6, "#B59495")]):
+        m.disc_y("vent", 8, 8, radius, y, tint, hollow=2.6)
+    # Keep the hot centre visible one step below the lip.
+    m.disc_y("emit_throat", 8, 8, 2.6, 2, "#F58C46")
+    m.disc_y("emit_throat", 8, 8, 2, 2, "#FFC857")
+    for x, z, y in [(2, 6, 2), (10, 13, 2), (12, 5, 3)]:
+        m.disc_y("emit_crystal", x + .5, z + .5, 1, y, "#F0A363")
+        m.put("emit_crystal", x, y + 1, z, "#FFE1A0")
+    return m
+
+
+def frozen_pond() -> Model:
+    m = Model("frozen_pond", (-23, 0, -19))
+    for x in range(46):
+        for z in range(38):
+            u, v = (x - 22.5) / 21, (z - 18.5) / 16
+            a = math.atan2(v, u)
+            d = math.hypot(u, v) + .06 * math.sin(3*a) + .035 * math.cos(5*a)
+            if d > 1:
+                continue
+            m.put("pond", x, 0, z, "#839FBF")
+            color = "#68C2D4" if d < .61 else "#99DAE4"
+            if (x + z in (31, 32, 36) and .16 < d < .54) or (x + z == 50 and d < .44):
+                color = "#D5F5F1"
+            m.put("pond", x, 1, z, color if d < .84 else "#C4DEEF")
+            if d >= .86:
+                m.put("pond", x, 2, z, "#EEF4FF")
+                if math.sin(5*a) > .52 and d > .91:
+                    m.put("pond", x, 3, z, "#FCF8FA")
+    return m
+
+
+def snow_pebbles() -> Model:
+    m = Model("snow_pebbles", (-7, 0, -5))
+    # Offset the smaller caps half a voxel to leave a crescent of stone.
+    for x, z, radius, cap_x, cap_radius, stone in (
+        (3.5, 3, 2.45, 3.5, 1.65, "#91A4BD"),
+        (8.5, 6.5, 2.55, 8.5, 2.05, "#807D9F"),
+        (11, 2.5, 1.7, 10.5, 1.1, "#B3CADE"),
+        (3, 7.5, 1.6, 3.5, 1.1, "#9999B8"),
+    ):
+        m.disc_y("stones", x, z, radius, 0, stone)
+        m.disc_y("stones", cap_x, z, cap_radius, 1, "#F7FBFF")
+    return m
+
+
+def cracked_crater() -> Model:
+    m = Model("cracked_crater", (-16, 0, -16))
+    for x in range(32):
+        for z in range(32):
+            u, v = x - 15.5, z - 15.5
+            a = math.atan2(v, u)
+            d = math.hypot(u, v) + .7 * math.cos(5*a)
+            if d > 15:
+                continue
+            crack = abs(math.sin(2*a + .14*math.sin(d))) * d < 1.1
+            m.put("bowl", x, 0, z, "#534258" if crack else "#976E72")
+            if d > 9 and not crack:
+                h = 1 + int(10 < d < 14) + int(11 < d < 13 and math.cos(7*a) > 0)
+                m.box("bowl", x, x, 1, h, z, z, "#BA8879")
+                m.put("bowl", x, h, z, "#DDA784" if h > 1 else "#B7877B")
+    return m
+
+
+def basalt_arch() -> Model:
+    """Two stacks meet above a high window. The span runs diagonally in XZ."""
+    m = Model("basalt_arch", (-16, 0, -16))
+    for x, z, radius, base, top, tint in (
+        (9, 23, 4.7, 0, 42, "#48405D"), (23, 9, 4.7, 0, 46, "#514560"),
+        (6, 26, 3.2, 0, 26, "#655673"), (26, 6, 3.2, 0, 34, "#6E5D79"),
+        (12, 26, 3.2, 0, 17, "#77647B"), (26, 12, 3.2, 0, 23, "#443B56"),
+        (6, 20, 3.2, 0, 32, "#655673"), (20, 6, 3.2, 0, 14, "#564860"),
+        (12, 20, 4, 28, 45, "#665371"), (20, 12, 4, 30, 50, "#635675"),
+        (16, 16, 4.7, 33, 47, "#564764"),
+    ):
+        for y in range(base, top):
+            stone = tint
+            if y == top - 1:
+                stone = "#C99893"
+            elif y >= top - 4:
+                stone = "#916E82"
+            elif (top - y) % 12 == 0:
+                stone = "#38304B"
+            m.disc_y("arch", x, z, radius, y, stone)
+        m.disc_y("arch", x, z, radius - 1.2, top - 1, "#A07D90")
+    # A vein of exposed magma in the keystone, trailing down both faces.
+    for y in range(36, 48):
+        shift = (47 - y) // 4
+        for d in range(-4, 5):
+            x, z = 16 + d + shift, 16 + d - shift
+            if (x, y, z) in m.voxels:
+                m.box("emit_lava", x - 1, x, y, y, z, z + 1, "#FF8846")
+                m.put("emit_lava", x, y, z, "#FFE18B")
+    return m
+
+
+def basalt_organ() -> Model:
+    """A fan of jointed pipes with a hot core inside each broken crown."""
+    m = Model("basalt_organ", (-9, 0, -8))
+    for x, z, r, height, stone in (
+        (8, 6, 4.2, 51, "#413D59"), (14, 8, 3.4, 37, "#57516D"),
+        (4, 9, 3.6, 28, "#514763"), (10, 12, 3.5, 19, "#67566F"),
+        (4, 4, 2.6, 14, "#71617B"), (15, 4, 2.3, 10, "#393750"),
+    ):
+        for y in range(height):
+            # Offset the cooling joints so they don't line up across shafts.
+            joint = (height - y) % 13
+            tint = "#312E47" if joint == 0 else stone
+            if y >= height - 3:
+                tint = "#AC8191" if y == height - 1 else "#786381"
+            m.disc_y("pipes", x, z, r, y, tint)
+        m.disc_y("emit_lava", x, z, r - .8, height - 1, "#FF793F")
+        m.disc_y("emit_lava", x, z, r - 1.7, height - 1, "#FFE690")
+    return m
+
+
+def basalt_fault() -> Model:
+    """Split lava crust with toppled lengths of basalt on either bank."""
+    m = Model("basalt_fault", (-10, 0, -8))
+    for x in range(20):
+        seam = 7 + round(1.6 * math.sin(x * .52))
+        for z in range(16):
+            d = math.hypot((x - 9.5) / 10, (z - 7.5) / 7.6)
+            if d > 1:
+                continue
+            m.put("crust", x, 0, z, "#393750")
+            if abs(z - seam) <= 2:
+                m.put("emit_lava", x, 1, z, "#FFDA72" if z == seam else "#FF713C")
+            else:
+                m.put("crust", x, 1, z, "#61516A")
+                if d < .83:
+                    m.put("crust", x, 2, z, "#86697D")
+    for start, end, z, tint in [(2, 7, 12, "#514763"), (9, 14, 12, "#665675"),
+                                (8, 16, 3, "#443F5C")]:
+        m.disc_x("logs", start, end, 4, z, 2.7, tint)
+        m.disc_x("logs", start, start, 4, z, 2.7, "#A88999")
+    return m
+
+
+OUTER_MODELS = [(steam_vent, .1), (frozen_pond, .1), (snow_pebbles, .1), (cracked_crater, .1)]
+# End slice 370.
+
+
 MODELS = [
+    *OUTER_MODELS,
+    (basalt_organ, .1), (basalt_fault, .1), (basalt_arch, .1),
     (lambda: tractor(False), 0.1), (lambda: tractor(True), 0.1),
     (terrarium, 0.1), (curlyhair, 0.1), (bram_bay, 0.2), (ore_fissure, 0.2),
     (drop_pod, 0.2), (aud1t, 0.2), (relay_mast, 0.5),

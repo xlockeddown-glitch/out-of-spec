@@ -14,6 +14,10 @@ from cute_mesh_glb import MeshModel, superquadric, tube
 from voxbevel import bevel_geometry
 
 import build_models as bm
+import cute_basalt
+import cute_landing
+import cute_survey
+import cute_terrain
 from voxlib import Model, hex_rgb
 
 STRUCTURES = (
@@ -24,6 +28,10 @@ STRUCTURES = (
     "portable_core_drill", "px1_rotary_table", "seismic_thumper", "rover_docking_pad",
     "ore_sorting_skip", "plateau_weather_mast", "irrigation_junction", "harvest_crate",
     "shipping_pallet", "terrarium", "env_wind_sock_mast",
+    *cute_landing.SCULPTS,
+    *cute_survey.SCULPTS,
+    *cute_basalt.SCULPTS,
+    *cute_terrain.SCULPTS,
 )
 
 CREAM, SAGE, CLAY, ORANGE = "#FFE4AC", "#A8BE78", "#CD8065", "#FF8748"
@@ -143,6 +151,10 @@ def _index() -> dict[str, tuple]:
     # The scatter sheet is outside the main build_models registry.
     colors = dict(M1=SAGE, M2=CREAM, M3=CLAY, B1=YELLOW, T1=TEAL, T2=CREAM, T3=SAGE, S=INK)
     found["env_wind_sock_mast"] = (lambda: bm.prop_sheet("env_wind_sock_mast", colors), 3 / 16)
+    for name, scale in cute_survey.SHEET_SCALES.items():
+        found[name] = (lambda n=name: cute_survey.source_model(n), scale)
+    for name in cute_landing.SOURCE_LIGHTS:
+        found[name] = (lambda n=name: cute_landing.source_model(bm.OUT / "source", n), .2)
     return found
 
 
@@ -1136,6 +1148,10 @@ def _bay(s, m, bevel):
 SCULPTS = {
     "scatter_pebbles_cluster": _cobbles, "field_survey_tripod": _tripod,
     "steering_encoder_jig": _encoder, "water_cistern": _tank, "solar_array_skid": _solar,
+    **cute_landing.SCULPTS,
+    **cute_survey.SCULPTS,
+    **cute_basalt.SCULPTS,
+    **cute_terrain.SCULPTS,
     "harvest_crate": _crate, "shipping_pallet": _pallet, "cal_pad_sign": _sign,
     "irrigation_junction": _junction, "rover_docking_pad": _dock,
     "px1_rotary_table": _rotary, "seismic_thumper": _thumper,
