@@ -244,12 +244,13 @@ func _round_trip(as_guest: bool) -> String:
 	GameState.shuttle_trips[me] = { "moon": Shuttle.PHOBOS, "ends_at": 1.0e9 }
 	GameState.player_places[me] = [Shuttle.PHOBOS, 0]
 	GameState.lab_gates_kept = [PhobosDepth.DEEP_GATE]
+	var problem: String = ""
+	# As in the game: opening deck 1 enters it and dusts the optics, so the wipe comes after.
+	var deep: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
 	GameState.enter_phobos_deep()
 	GameState.wipe_phobos_dust()
-	var problem: String = ""
 	if GameState.is_phobos_dusty(me):
 		problem = "Setup: the wipe should have cleaned the optics."
-	var deep: PhobosDeep = _open(PhobosDeep.SCENE_PATH) as PhobosDeep
 	var seen: Array[String] = []
 	deep.change_scene = func(path: String) -> void: seen.append(path)
 	deep.dusty = false
