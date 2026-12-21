@@ -386,26 +386,27 @@ static func gate_lock(leaves: Node3D) -> void:
 
 static func cal_pad(pad_area: Area3D, entrance: bool) -> void:
 	_hide_boxes(pad_area)
+	# Each layer's top stands 12 mm over the last. Closer than a centimetre, they flicker.
 	plaque(pad_area, Vector3.UP * 0.017, Vector3(4, 0.034, 4), INK)
-	plaque(pad_area, Vector3.UP * 0.036, Vector3(3.94, 0.021, 3.94), CORAL)
-	plaque(pad_area, Vector3.UP * 0.045, Vector3(3.61, 0.02, 3.61), CREAM)
-	round_part(pad_area, Vector3.UP * 0.055, 1.29, 0.01, Color("#438F95"))
-	round_part(pad_area, Vector3.UP * 0.06, 1.16, 0.01, Color("#FFE2A4"))
+	plaque(pad_area, Vector3.UP * 0.0355, Vector3(3.94, 0.021, 3.94), CORAL)
+	plaque(pad_area, Vector3.UP * 0.048, Vector3(3.61, 0.02, 3.61), CREAM)
+	round_part(pad_area, Vector3.UP * 0.064, 1.29, 0.012, Color("#438F95"))
+	round_part(pad_area, Vector3.UP * 0.076, 1.16, 0.012, Color("#FFE2A4"))
 	for i: int in 4:
 		var angle := PI * 0.5 * i
 		var stud := Vector3(cos(angle), 0, sin(angle)) * 1.59
-		round_part(pad_area, stud + Vector3.UP * 0.054, 0.13, 0.018, GOLD)
+		round_part(pad_area, stud + Vector3.UP * 0.061, 0.13, 0.018, GOLD)
 	if entrance:
 		for side: float in [-1.0, 1.0]:
 			for z: float in [-0.32, 0.31]:
-				var bar := block(pad_area, Vector3(side * 0.31, 0.07, z), Vector3(0.89, 0.018, 0.23), INK)
+				var bar := block(pad_area, Vector3(side * 0.31, 0.086, z), Vector3(0.89, 0.018, 0.23), INK)
 				bar.rotation.y = -side * 0.61
 	else:
-		round_part(pad_area, Vector3.UP * 0.066, 0.42, 0.012, CORAL)
+		round_part(pad_area, Vector3.UP * 0.088, 0.42, 0.012, CORAL)
 		for i: int in 4:
 			var angle := PI * 0.5 * i
 			var tick := Vector3(cos(angle), 0, sin(angle)) * 0.8
-			block(pad_area, tick + Vector3.UP * 0.07, Vector3(0.34, 0.018, 0.16), INK).rotation.y = -angle
+			block(pad_area, tick + Vector3.UP * 0.086, Vector3(0.34, 0.018, 0.16), INK).rotation.y = -angle
 
 
 static func marker_deck(slab: MeshInstance3D, size: Vector3) -> void:

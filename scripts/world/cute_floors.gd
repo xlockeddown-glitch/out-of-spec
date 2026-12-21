@@ -28,6 +28,7 @@ static func lift(world: Node3D) -> void:
 	for i: int in LabQuarterDressing.ROAD_SPOTS.size():
 		_raise(world.get_node_or_null("LabQuarterDressing/Pad_%d" % i), LAB_STEP_M * i)
 		_raise(world.get_node_or_null("LabQuarterDressing/Antenna_%d" % i), LAB_STEP_M * i)
+	_lift_maybe_base(world.get_node_or_null("MaybeShedEntrance"))
 	_lift_sinkhole(world)
 	_lift_ice_ramp(world.get_node_or_null("IceRamp"))
 
@@ -51,6 +52,17 @@ static func _lift_sinkhole(world: Node3D) -> void:
 		var cylinder: CSGCylinder3D = disc[0]
 		cylinder.height = SKIRT_M
 		cylinder.position.y = ground + disc[1] - SKIRT_M * 0.5
+
+
+## The Maybe's base ends level with the ground at its middle, and the ground slopes under it.
+static func _lift_maybe_base(shed: Node3D) -> void:
+	if shed == null:
+		return
+	var base := shed.get_node("Base") as MeshInstance3D
+	# The shed is turned a quarter, so the base's length runs along z.
+	var half: Vector3 = base.mesh.get_aabb().size * 0.5
+	var ground: float = LandingDressing.highest_under(Vector4(shed.position.x, shed.position.z, half.z, half.x), {}, true)
+	base.position.y = ground + CLEAR_M - half.y - shed.position.y
 
 
 ## The ramp's low front edge comes out just over the ground in front of it.

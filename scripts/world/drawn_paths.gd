@@ -137,6 +137,8 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 		"satellite_relay": {"at": PathNetwork.node_at("satellite_relay") + diagonal * 2.3, "out": diagonal, "half": 1.7, "tuck": 1.0, "lead": 3.5},
 		# The last protected ground before the ruin: a paved stop facing it.
 		"colony_ruin": {"at": Vector2(PathNetwork.node_at("east_hub").x, ruin.end.y), "out": Vector2.DOWN, "tuck": 0.0, "depth": 1.4},
+		# Paved across the parking pad and up to the shed's front steps.
+		"the_maybe": {"at": MaybeShed.ENTRANCE_AT + Vector2(2.6, 0.0), "out": Vector2.RIGHT, "lead": 9.0},
 	}
 
 

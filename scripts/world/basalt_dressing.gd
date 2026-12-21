@@ -576,7 +576,7 @@ static func _cobble_texture() -> ImageTexture:
 		return _cobbles
 	const SIZE := 384
 	const PERIOD := Vector2(1.0, 1.73205)
-	const SEAM := Color("#34354A")
+	const SEAM := Color8(52, 53, 74)
 	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
 	for z: int in SIZE:
 		for x: int in SIZE:
