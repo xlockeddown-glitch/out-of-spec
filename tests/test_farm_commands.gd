@@ -78,6 +78,8 @@ func test_bad_requests_are_refused() -> String:
 			[&"rover_drove", [1.0]], [&"till", [Vector3(0.0, 0.0, 0.0)]], [&"mine_fissure", ["FissureA"]],
 			[&"calibrate_at_bench", [null]],
 			[&"calibrate_at_bench", ["air_hygrometer", "player_9"]], [&"collect_spool", ["player_9", true, true]],
+			[&"buy_substrate", [1]], [&"buy_substrate", ["rust_sand", "player_9"]],
+			[&"lay_substrate", ["main"]], [&"lay_substrate", [4, "rust_sand"]], [&"lay_substrate", ["main", false]],
 			[&"catch_species", ["cobalt_sentinel"]], [&"collect_enclosure_spool", []], [&"collect_enclosure_spool", [3]],
 			[&"catch_sentinel", ["80"]], [&"catch_sentinel", []], [&"set_rover_lights", [1]], [&"watch_sentinel", ["rover_1_tunnels", Vector3.ZERO, 0.0]]]:
 		if commands.problem(bad[0], bad[1]) == "":

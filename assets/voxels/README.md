@@ -15,6 +15,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `tractor_wide.glb` | Tractor after Bram's wide treads | Same origin as `tractor.glb`; swapped in when the treads are bought. |
 | `ore_fissure.glb` | Crystal ore fissure greybox (`OreFissure`) | 1.6 m across; hidden while mined. |
 | `terrarium.glb` | Tank, substrate, hygrometer pod, lamp hood (`Terrarium/TankModel`) | Leave the hygrometer LED out; the game drives it. |
+| `substrate_frontier_moss.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.2 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
+| `substrate_rust_sand.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.1 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
 | `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | |
 | `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
@@ -101,6 +103,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `way_up_beacon_post.glb` | Teal beacon post at WAY UP pads from depth 1 down in the Lava Tubes, Colony Mine, Flooded Aquifer, Olympus Caves and Valles Marineris | 0.1 m voxels, origin at ground level, 0.6 m × 0.6 m × 3.0 m tall. Built from Gemini’s grid (`tools/voxgen/sheets/way_up_beacon_post.txt`). |
 | `cobalt_body.glb`, `cobalt_leg.glb` | The Cobalt Sentinel's body and one leg, put together and moved by `TarantulaRig` (the wild one in the tunnels and the one in its tank) | 0.025 m voxels, origin at ground level. Built from Ryan's rigged spider grids (`tools/voxgen/sheets/cobalt_body.txt`, `cobalt_leg.txt`). |
 | `sentinel_crib.glb` | The Cobalt Sentinel's tank in the dome | 0.05 m voxels, origin at ground level, glass see-through. Built from Ryan's crib grid (`tools/voxgen/sheets/sentinel_crib.txt`), without its built-in spider. |
+| `substrate_frontier_moss_crib.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.025 m voxels, 0.5 × 0.1 × 0.4 m, same origin as `sentinel_crib.glb`. Built by `tools/voxgen/build_substrates.py`. |
+| `substrate_rust_sand_crib.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.025 m voxels, 0.5 × 0.05 × 0.4 m, same origin as `sentinel_crib.glb`. Built by `tools/voxgen/build_substrates.py`. |
 
 Each slot's `model_scale` sets the voxel size (0.025 m, 0.1 m, 0.2 m or 0.5 m by class), assuming 1 export unit = 1 voxel. Full spec, palettes and the `emit_*` naming rule for glowing parts: `docs/art/voxel_models.md`.
 

@@ -21,6 +21,7 @@ const SHOWN_BY: Dictionary = {
 	&"xp_certificates_changed": ["xp_certificates", "xp_certificates_spent"],
 	&"one_use_changed": ["one_use_held"],
 	&"molt_changed": ["dome_species_id", "molt_progress", "molt_stage", "exuvia_until_day"],
+	&"substrates_changed": ["substrate_stock", "tank_substrates"],
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
