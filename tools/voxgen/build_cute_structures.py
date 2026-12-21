@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from cute_near_lab import NEAR_LAB
 import cute_structures as cs
 
 SHIPPED = (Path(__file__).resolve().parents[2] / "assets/voxels").resolve()
@@ -32,7 +33,11 @@ def main(argv: list[str] | None = None) -> None:
         target = out / f"{model.name}.glb"
         if inside_shipped(target):
             parser.error(f"output points into shipped assets: {target}")
-        cs.write_structure(model, target, bevel=args.bevel * (0.5 if voxel_m <= 0.025 else 1.0))
+        # The rounder rebuild replaces the bevelled one.
+        if name in NEAR_LAB:
+            NEAR_LAB[name]().write_glb(target)
+        else:
+            cs.write_structure(model, target, bevel=args.bevel * (0.5 if voxel_m <= 0.025 else 1.0))
         print(f"Built {model.name}")
 
 

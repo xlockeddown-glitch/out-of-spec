@@ -244,6 +244,8 @@ static func add_banded_post(parent: Node3D, at: Vector3, height: float) -> Node3
 	post.name = "BandedPost"
 	post.position = at
 	parent.add_child(post)
+	if CuteNearLook.add_post(post, height):
+		return post
 	var band_h: float = height / float(BANDS.size())
 	for index: int in BANDS.size():
 		post.add_child(TunnelLook.part(

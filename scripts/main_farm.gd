@@ -225,6 +225,7 @@ func _ready() -> void:
 	_build_olympus_track()
 	_build_polar_track()
 	CuteFloors.lift($WorldView/WorldViewport/World)
+	CuteNearLook.dress_sinkhole($WorldView/WorldViewport/World)
 	_build_notice_board()
 	_build_watch_board()
 	_setup_hint_and_prompt()
@@ -267,6 +268,10 @@ func _ready() -> void:
 	var scatter := SurfaceScatter.new()
 	scatter.name = "SurfaceScatter"
 	$WorldView/WorldViewport/World.add_child(scatter)
+	if CuteLook.enabled():
+		var near_fill := MapFillNear.new()
+		near_fill.name = "MapFillNear"
+		$WorldView/WorldViewport/World.add_child(near_fill)
 	var env := EnvDressing.new()
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
