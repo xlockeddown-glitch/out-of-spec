@@ -542,7 +542,7 @@ func test_a_stake_beside_a_good_crossing_is_planted() -> String:
 	var cross: Vector2 = ClaimCase.crossing(lines)
 	if absf(cross.distance_to(seam) - 0.5) > 0.01:
 		return "The crossing should be 0.5 m off, is %s." % cross.distance_to(seam)
-	var got: Dictionary = ClaimCase.judge(cross + (cross - seam).normalized() * 0.7, lines, seam)
+	var got: Dictionary = ClaimCase.judge(cross + (cross - seam).normalized() * 0.4, lines, seam)
 	return "" if got.miss > ClaimCase.GOOD_M and got.cause == "planted" else "Expected planted: %s" % got
 
 
