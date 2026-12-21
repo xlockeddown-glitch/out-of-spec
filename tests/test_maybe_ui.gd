@@ -22,6 +22,7 @@ func _run(body: Callable) -> String:
 	var was_guest := CoopWalkers._was_guest
 	CoopWalkers._was_guest = false
 	var old_holder := GameState.maybe_holder
+	var old_ending := GameState.maybe_ending
 	var old_remote := FarmCommands.remote
 	var old_guest := FarmCommands.guest
 	var old_block := RoverController.input_blocked
@@ -39,6 +40,7 @@ func _run(body: Callable) -> String:
 	var result := await _helper._with_state(func() -> String:
 		GameState.maybe_holder = ""
 		GameState.maybe_state = MaybeCase.clean()
+		GameState.maybe_ending = ""
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 8.0)
 		await body.call()
 		if is_instance_valid(_screen):
@@ -48,6 +50,7 @@ func _run(body: Callable) -> String:
 	CoopWalkers.in_area = old_areas
 	CoopWalkers._was_guest = was_guest
 	GameState.maybe_holder = old_holder
+	GameState.maybe_ending = old_ending
 	FarmCommands.remote = old_remote
 	FarmCommands.guest = old_guest
 	RoverController.input_blocked = old_block
@@ -147,6 +150,7 @@ func test_both_episodes_by_button() -> String:
 func _episodes() -> void:
 	var phones: Array[String] = []
 	var before: Array[int] = []
+	var ending_calls: int = GameState.phone_log.count(MaybeCase.ending().phone)
 	for story: Dictionary in MaybeCase.episodes().slice(1):
 		phones.append(story.phone)
 		before.append(GameState.phone_log.count(story.phone))
@@ -193,11 +197,12 @@ func _episodes() -> void:
 			if not _shows(times):
 				_problems.append("Missing times for " + story.id)
 		else:
-			for id: String in story.needs.tests.slice(1):
-				_press(MaybeCase._find(story.tests, id).label)
+			for id: String in story.needs.tests:
+				if id != story.tests[0].id:
+					_press(MaybeCase._find(story.tests, id).label)
 			var summary: String = {"second_nose": "From the left −1.2 mm, from the right +1.2 mm.",
 				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": _cannon_summary(),
-				"the_great_turnip_duel": _duel_summary()}[story.id]
+				"the_great_turnip_duel": _duel_summary(), "everyone_agrees": _agree_summary()}[story.id]
 			if not _shows(summary):
 				_problems.append("Missing summary for " + story.id)
 		_open("board")
@@ -208,8 +213,8 @@ func _episodes() -> void:
 			_problems.append("A new-clue tag before any lead for " + story.id)
 		_open("board")
 		for deck: String in ["causes", "fixes"]:
-			var wrong: Dictionary = story[deck][1]
-			var right: Dictionary = story[deck][0]
+			var right: Dictionary = story[deck].filter(func(card: Dictionary) -> bool: return card.get("right", false))[0]
+			var wrong: Dictionary = story[deck][1] if story[deck][1] != right else story[deck][0]
 			var time := GameClock.elapsed_days
 			_press(wrong.name)
 			if GameClock.elapsed_days != time or not _shows("costs an hour"):
@@ -245,11 +250,13 @@ func _episodes() -> void:
 			_problems.append("Missing ending for " + story.title)
 		_press("Back to the board")
 	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon",
-			"the_noon_door", "the_great_turnip_duel"]:
+			"the_noon_door", "the_great_turnip_duel", "everyone_agrees"]:
 		_problems.append("Missing completed kit.")
 	for i: int in phones.size():
 		if GameState.phone_log.count(phones[i]) != before[i] + 1:
 			_problems.append("Expected one more invitation: " + phones[i])
+	if GameState.phone_log.count(MaybeCase.ending().phone) != ending_calls + 1:
+		_problems.append("Expected one call about the form.")
 
 
 func test_waiting_row_and_refusal() -> String:
@@ -410,6 +417,12 @@ func _cannon_summary() -> String:
 	return "No ten shots recorded."
 
 
+## Slice 379: the choir reads 12.0 high in the tea and in ice water, and the new spare reads true.
+func _agree_summary() -> String:
+	var high: String = SP811.signed(12.0, 1)
+	return "Tea %s °C, ice water %s °C, new spare %s °C." % [high, high, SP811.number(0.0, 1)]
+
+
 ## Slice 378: both ten-round tests, from the rows the case recorded, in kilograms to two places.
 func _duel_summary() -> String:
 	var spreads: Dictionary = {}
@@ -515,7 +528,8 @@ func test_wall_of_sorry() -> String:
 
 
 func _wall() -> void:
-	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel",
+		"everyone_agrees"]
 	for guest: bool in [false, true]:
 		FarmCommands.guest = guest
 		GameState.maybe_state = MaybeCase.clean()
@@ -543,3 +557,153 @@ func _wall() -> void:
 		_open("wall")
 		if not _shows("%d of %d cards pinned." % [old.size(), order.size()]):
 			_problems.append("Old save %s: wrong count." % [old])
+
+
+# --- Slice 379: the form on the case board -----------------------------------------
+
+func _solved_all(ending: String = "") -> void:
+	GameState.maybe_state = MaybeCase.clean()
+	GameState.maybe_state.solved.assign(MaybeCase.episodes().map(func(story: Dictionary) -> String: return story.id))
+	GameState.maybe_state.sign = "yes"
+	GameState.maybe_ending = ending
+
+
+func _choice_button(choice: Dictionary) -> Button:
+	return _helper._find_button(_screen, choice.name)
+
+
+## Slice 379: the building line and the form appear only once all seven are solved.
+func test_the_form_waits_for_every_case() -> String:
+	return await _run(_form_waits)
+
+
+func _form_waits() -> void:
+	var ending := MaybeCase.ending()
+	GameState.maybe_state = MaybeCase.clean()
+	GameState.maybe_state.solved.assign(MaybeCase.episodes().slice(0, 6).map(func(story: Dictionary) -> String: return story.id))
+	GameState.maybe_state.sign = "yes"
+	_open("board")
+	if _shows(MaybeCase.line("building")) or _shows(ending.title) or _choice_button(ending.choices[0]) != null:
+		_problems.append("The form showed with a case still to solve.")
+	_solved_all()
+	GameState.maybe_changed.emit()
+	if not _shows(MaybeCase.line("building")) or not _shows(ending.title) or not _shows(_kit_line()):
+		_problems.append("Missing the building line, the title or the kit.")
+	for line: String in ending.opening:
+		if not _shows(line):
+			_problems.append("Missing opening line: " + line)
+	for choice: Dictionary in ending.choices:
+		if _choice_button(choice) == null or not _shows(choice.about) or _shows(choice.done):
+			_problems.append("Wrong form for " + choice.id)
+	if _shows(ending.closing[0]) or _shows(ending.works) or _shows(ending.confirm):
+		_problems.append("The ending showed before anyone signed.")
+
+
+func _is_armed(choice: Dictionary) -> bool:
+	return _helper._find_button(_screen, "Confirm: " + choice.name) != null
+
+
+func _kit_line() -> String:
+	return MaybeCase.episode("everyone_agrees").kit.name
+
+
+## Slice 379: the first press arms, another choice moves the arm, the second press signs.
+func test_the_form_arms_then_signs() -> String:
+	return await _run(_arm_then_sign)
+
+
+func _arm_then_sign() -> void:
+	var ending := MaybeCase.ending()
+	for choice: Dictionary in ending.choices:
+		var other: Dictionary = ending.choices[1] if choice == ending.choices[0] else ending.choices[0]
+		_solved_all()
+		_open("board")
+		_press(choice.name)
+		if _screen._armed != "ending_" + choice.id or GameState.maybe_ending != "" or not _shows(ending.confirm) \
+				or not _is_armed(choice) or _is_armed(other):
+			_problems.append("The first press should only arm " + choice.id)
+		_press(other.name)
+		if _screen._armed != "ending_" + other.id or not _is_armed(other) or _is_armed(choice):
+			_problems.append("The arm should move to " + other.id)
+		_press(choice.name)
+		_press("Confirm: " + choice.name)
+		var kept: bool = GameState.maybe_ending == choice.id
+		if not kept or _screen._armed != "" or _shows(ending.confirm) or _choice_button(choice) != null or _choice_button(other) != null:
+			_problems.append("The second press should sign " + choice.id)
+		if _screen.get_viewport().gui_get_focus_owner() != _screen._close:
+			_problems.append("With nothing left to sign, Close should have the focus.")
+		for line: String in [ending.title, choice.done, ending.closing[0], ending.closing[-1], ending.works, _kit_line()]:
+			if not _shows(line):
+				_problems.append("%s is missing after signing: %s" % [choice.id, line])
+		if _shows(other.done) or _shows(MaybeCase.line("building")):
+			_problems.append("The signed form shows too much for " + choice.id)
+
+
+## Slice 379: a partner signs while this player has a choice armed.
+func test_a_partner_signs_first() -> String:
+	return await _run(_partner_signs)
+
+
+func _partner_signs() -> void:
+	var ending := MaybeCase.ending()
+	_solved_all()
+	_open("board")
+	_press(ending.choices[0].name)
+	if _screen._armed == "" or not _shows(ending.confirm):
+		_problems.append("Couldn't arm a choice.")
+	GameState.maybe_ending = ending.choices[1].id
+	GameState.maybe_changed.emit()
+	if _screen._armed != "" or _shows(ending.confirm) or not _shows(ending.choices[1].done) or _choice_button(ending.choices[0]) != null:
+		_problems.append("The arm should clear when a partner signs first.")
+	# Someone reading the wall keeps their place when the form is signed.
+	_solved_all()
+	_open("wall")
+	await _tree.process_frame
+	await _tree.process_frame
+	_screen._scroll.scroll_vertical = 120
+	var place: int = _screen._scroll.scroll_vertical
+	GameState.maybe_ending = "wall"
+	GameState.maybe_changed.emit()
+	if place == 0 or _screen._scroll.scroll_vertical != place:
+		_problems.append("The wall jumped from %d to %d when a partner signed." % [place, _screen._scroll.scroll_vertical])
+
+
+## Slice 379: Tibby's tea answer changes once the form is signed.
+func test_the_bench_tea_after_signing() -> String:
+	return await _run(_bench_tea)
+
+
+func _bench_tea() -> void:
+	var ending := MaybeCase.ending()
+	for signed: String in ["", "wall", "lesson"]:
+		_solved_all(signed)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 8.0)
+		_open("bench")
+		_press("Have a cup")
+		var wanted: String = ending.tea if signed != "" else MaybeCase.line("tea")
+		var unwanted: String = MaybeCase.line("tea") if signed != "" else ending.tea
+		if not _shows(wanted) or _shows(unwanted):
+			_problems.append("Wrong tea reply with the form '%s'." % signed)
+
+
+## Slice 379: only the framed choice puts a plaque on the Wall of Sorry, after the cards.
+func test_the_plaque_on_the_wall() -> String:
+	return await _run(_wall_plaque)
+
+
+func _wall_plaque() -> void:
+	var count: int = MaybeCase.episodes().size()
+	for signed: String in ["", "wall", "lesson"]:
+		_solved_all(signed)
+		_open("wall")
+		var plaque: String = MaybeCase._find(MaybeCase.ending().choices, "wall").plaque
+		var lesson: String = MaybeCase._find(MaybeCase.ending().choices, "lesson").plaque
+		if not _shows("%d of %d cards pinned." % [count, count]) or _shows(plaque) != (signed == "wall") or _shows(lesson):
+			_problems.append("Wrong plaque on the wall with the form '%s'." % signed)
+		var texts: Array[String] = []
+		for label: Label in _screen.find_children("*", "Label", true, false):
+			if label.is_visible_in_tree():
+				texts.append(label.text)
+		var last_card: int = texts.rfind(MaybeCase.episodes().back().sorry.lesson)
+		if signed == "wall" and texts.rfind(plaque) < last_card:
+			_problems.append("The plaque should come after the sorry cards.")

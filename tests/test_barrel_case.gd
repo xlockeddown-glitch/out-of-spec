@@ -9,6 +9,8 @@ var _commands: CommandsScript
 
 
 func _with_farm(body: Callable) -> String:
+	# Every step takes time, and the game's own farm ages with it. Put it back after.
+	var held: Dictionary = SaveGame.snapshot()
 	var elapsed: float = GameClock.elapsed_days
 	var waits: bool = GameClock.morning_waits
 	var guest: bool = FarmCommands.guest
@@ -34,11 +36,14 @@ func _with_farm(body: Callable) -> String:
 	_commands.free()
 	walkers.free()
 	farm.free()
+	var put_back: String = SaveGame.restore(held)
 	GameClock.elapsed_days = elapsed
 	GameClock.morning_waits = waits
 	FarmCommands.guest = guest
 	SaveGame.farm_open = was_open
 	CoopSession.players.assign(players)
+	if put_back != "":
+		return "The game's own farm should go back as it was: " + put_back
 	return result if result is String else "The test stopped early."
 
 
@@ -539,14 +544,6 @@ func _reload(farm: GameStateScript) -> String:
 ## Nobody is at the well: the pump runs up to the held morning, through the sleep
 ## and past it, then stops by itself with one line on the phone.
 func test_the_pump_stops_by_itself_while_everyone_sleeps() -> String:
-	# The game's own farm lives through these mornings too, so put it back.
-	var held: Dictionary = SaveGame.snapshot()
-	var why: String = _sleep_story()
-	SaveGame.restore(held)
-	return why
-
-
-func _sleep_story() -> String:
 	for stop: Array in [["full", 6, 400.0], ["brim", -8, 480.0]]:
 		var why: String = _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 			_up(farm, walkers, stop[1])

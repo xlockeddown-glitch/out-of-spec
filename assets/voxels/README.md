@@ -41,6 +41,9 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `maybe_cannon.glb` | Seed cannon inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 377). |
 | `maybe_door.glb` | The Noon Door machine in the shed, placed in `scripts/world/maybe_room.gd` | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 378). |
 | `maybe_scale.glb` | Duel scale machine in the shed (The Great Turnip Duel), placed in `scripts/world/maybe_room.gd` | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 378). |
+| `maybe_choir.glb` | Thermometer choir (The Maybe, slice 379) | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Empty cushion top centered at (0, 0.30, −0.45) m. Built by `tools/voxgen/build_maybe.py`. |
+| `maybe_kettle.glb` | Teal whistling kettle (The Maybe, slice 379) | 0.025 m voxels, 0.55 × 0.50 × 0.40 m, origin at foot level, spout pointing +X. Built by `tools/voxgen/build_maybe.py`. |
+| `maybe_old_thermometer.glb` | Professor Pell’s brass thermometer (The Maybe, slice 379) | 0.025 m voxels, 0.175 × 0.50 × 0.10 m, upright with origin at base center, facing −Z, flat back at +Z. A pale gap breaks the red thread. Built by `tools/voxgen/build_maybe.py`. |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |

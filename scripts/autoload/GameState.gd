@@ -479,6 +479,7 @@ var prestige_cell_owned: bool = false
 var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, "calibrated": [], "released_day": -1, "harvests_taken": 0, "harvest_announced": false }
 var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
+var maybe_ending: String = ""  # "" until the form is signed, then a choice id (slice 379).
 var maybe_holder: String = ""  # Just for this visit (slice 376).
 ## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
 ## FarmSync never sends it to a guest.
@@ -1334,7 +1335,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret",
+	"maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1657,6 +1658,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var maybe_problem := MaybeCase.problem(data["maybe_state"])
 		if maybe_problem != "":
 			return maybe_problem
+	if data.has("maybe_ending"):
+		var ending_problem := MaybeCase.ending_save_problem(data["maybe_ending"], data.get("maybe_state", MaybeCase.clean()))
+		if ending_problem != "":
+			return ending_problem
 	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
@@ -16148,6 +16153,10 @@ func maybe_fix(fix_id: String, player_id: String = "") -> String:
 
 func maybe_tea(player_id: String = "") -> String:
 	return MaybeCase.tea(self, _player(player_id))
+
+
+func maybe_sign_out(choice: String, player_id: String = "") -> String:
+	return MaybeCase.sign_out(self, choice, _player(player_id))
 
 
 # --- The Larder (docs/design/larder.md, slices 62–63) --------------------------------
