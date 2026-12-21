@@ -290,6 +290,86 @@ func test_e_talks_on_foot() -> String:
 	return problem
 
 
+func test_e_again_while_the_conversation_is_open_opens_no_second() -> String:
+	var saved: Dictionary = _saved()
+	var made: Array = await _open_farm(7.0)
+	var farm: Node = made[0]
+	var rover: RoverController = farm.get(&"_rover")
+	var bram: Vector3 = _bram_at(farm)
+	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+	await _frames()
+	# Count the talks sent, on a guest's wire.
+	FarmCommands.guest = true
+	var remote_before: Callable = FarmCommands.remote
+	var calls: Array = []
+	FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+		calls.append(action)
+		return ""
+	var problem: String = ""
+	_tree().root.push_input(_press(KEY_E))
+	await _frames(3)
+	var screens: Array[Node] = _tree().get_nodes_in_group(ConversationUI.GROUP)
+	if screens.size() != 1:
+		problem = "E beside Bram must open one conversation, got %d." % screens.size()
+	var talks: int = calls.count(&"talk_to_npc")
+	_tree().root.push_input(_press(KEY_E))
+	await _frames(3)
+	screens = _tree().get_nodes_in_group(ConversationUI.GROUP)
+	if problem == "" and (screens.size() != 1 or calls.count(&"talk_to_npc") != talks):
+		problem = "E again with the conversation open must open no second screen and send no second talk, got %d screens and %s." % [screens.size(), calls]
+	_shut_conversations()
+	FarmCommands.remote = remote_before
+	_end_farm(made)
+	_put_back(saved)
+	return problem
+
+
+func test_lin_in_the_dome_with_the_rover_away_opens_the_real_screen() -> String:
+	var saved: Dictionary = _saved()
+	GameState.local_player_id = "player_1"
+	FarmCommands.guest = false
+	GameState.ensure_player_rover("player_1")
+	_quiet_hour(7.0)  # Dr. Lin at her dome bench.
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	GameState.rover_lent = true
+	GameState.rover_lent_from = GameState.rover_for("player_1")
+	GameState.player_places["player_1"] = [ZonePresence.DOME, 0]
+	var dome: Node = await _open_dome()
+	var view: NpcView = dome.get(&"_npc_view")
+	var click: Clickable = view.click_of("lin")
+	var problem: String = ""
+	if click == null or not click.enabled:
+		problem = "Setup: Dr. Lin's figure should be clickable in the dome."
+	if problem == "":
+		click.activate()
+		await _frames(3)
+		var screens: Array[Node] = _tree().get_nodes_in_group(ConversationUI.GROUP)
+		if screens.size() != 1 or (screens[0] as ConversationUI).npc_id != "lin":
+			problem = "With the rover away, the real screen must open in the dome, got %s." % screens
+		elif not GameState.talked_today("lin", "player_1"):
+			problem = "The dome talk must record the day's talk."
+		else:
+			var screen := screens[0] as ConversationUI
+			if screen._choices.is_empty():
+				problem = "The dome talk must offer choices."
+			else:
+				screen._choices[0].pressed.emit()
+				await _frames(3)
+				if screen._reply == "":
+					problem = "A choice in the dome talk must go through."
+		_shut_conversations()
+	# She is not in the dome at midday: refused.
+	_quiet_hour(11.0)
+	if problem == "" and GameState.npc_reach_problem("lin", "player_1") == "":
+		problem = "With Dr. Lin out of the dome the talk must be refused."
+	if problem == "" and ConversationUI.open_for(dome, "lin"):
+		problem = "Opening Lin's screen with her out of the dome must be refused."
+		_shut_conversations()
+	_drop(dome)
+	_put_back(saved)
+	return problem
+
+
 func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	var saved: Dictionary = _saved()
 	var made: Array = await _open_farm(7.0)

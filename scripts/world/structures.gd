@@ -352,25 +352,44 @@ static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
 
 
 static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
-	for box: Vector4 in BiomeData.spots(world_seed):
-		if _authored_rock(box):
-			continue
-		if _cell_hits_box(cell, Vector2(box.x, box.y), Vector2(box.z, box.w)):
-			return true
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
-	for foot: Rect2 in FarmYard.landmark_footprints().values():
-		if rect.intersects(foot):
+	for solid: Rect2 in _yard_solids(world_seed):
+		if rect.intersects(solid):
 			return true
+	return false
+
+
+## The built things, landmarks, signs and lamps, as ground rects.
+static func _yard_solids(world_seed: int) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for box: Vector4 in BiomeData.spots(world_seed):
+		if not _authored_rock(box):
+			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
+	out.append_array(FarmYard.landmark_footprints().values())
 	for sign_data: Dictionary in ExitSignposts.signs():
-		var at: Vector2 = sign_data["at"]
-		var half := Vector2(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.FOOTPRINT_HALF_M)
-		if _cell_hits_box(cell, at, half):
-			return true
+		out.append(_box_rect(sign_data["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M))
 	for id: StringName in RoadLamps.lamp_ids():
 		for spot: Vector2 in RoadLamps.spots(id):
-			if _cell_hits_box(cell, spot, Vector2(0.4, 0.4)):
-				return true
-	return false
+			out.append(_box_rect(spot, Vector2(0.4, 0.4)))
+	return out
+
+
+static func _box_rect(center: Vector2, half: Vector2) -> Rect2:
+	return Rect2(center - half, half * 2.0)
+
+
+## Everything solid on the farm that no player built, as ground rects: _yard_solids, the
+## boulders not in `broken` and the hill rocks. A walking figure's way round a building
+## (NpcDetours) has to miss these as well.
+static func fixed_solids(world_seed: int, broken: Array[StringName] = []) -> Array[Rect2]:
+	var out: Array[Rect2] = _yard_solids(world_seed)
+	var laid: Dictionary[StringName, Vector2] = FarmBoulders.layout(world_seed)
+	for id: StringName in laid:
+		if not id in broken:
+			out.append(_box_rect(laid[id], FarmBoulders.half_size(id)))
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		out.append(_box_rect(Vector2(rock), HillDressing.rock_half_m(rock, world_seed)))
+	return out
 
 
 ## Seed-0 rocks are also in BiomeData.SCENE_SPOTS. Layout owns them, so a moved

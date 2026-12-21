@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
+
+- **The talk ends with a line from her.** A conversation opened face to face with Dr. Lin in the dome (the local player in the dome with her there) does not stay live once she has walked out: the screen stays up, her goodbye line (`leaving_line` in `data/character_lin.json`) shows, the offers, choices and gifts are gone, and only Close is left, focused. An action already on its way finishes first and its reply still shows. If she comes back into the dome, the ended talk stays ended.
+- **She does not wait.** Holding her for an open screen would, in co-op, hold her for everybody, so she keeps her round; this needs no new co-op message, and the saved shape is unchanged.
+- **Scope.** Only that face-to-face dome talk: a phone or farm talk is unchanged, and so is Kestrel's.
+- **Figures walk round what players built.** A stop with a building on it moves to the nearest free ground, and a figure whose stop is walled in stands outside the wall. Nobody is ever stuck. A long way round can make a figure late, and it then goes on to the stop for the hour. Host and guests work the same way round out from the same buildings, so nothing new is saved or sent. Building on a spot where somebody stands is refused.
 
 ## 2026-12-20: Quest lines: Ryan's picks
 

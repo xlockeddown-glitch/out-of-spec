@@ -290,6 +290,188 @@ func _check_input() -> String:
 	return "\n".join(problems)
 
 
+func _labels_text(screen: ConversationUI) -> String:
+	var out: Array[String] = []
+	for node: Node in screen.find_children("*", "Label", true, false):
+		out.append((node as Label).text)
+	return "\n".join(out)
+
+
+func _key_event(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.unicode = int(code) if int(code) < 128 else 0
+	event.pressed = true
+	return event
+
+
+## Dr. Lin face to face in the dome, the local player in there with her.
+func _lin_in_dome(guest: bool, rover_away: bool) -> Dictionary:
+	var tree := Engine.get_main_loop() as SceneTree
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
+	GameState.npc_rounds.clear()
+	GameState._talked_on.clear()
+	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
+	GameState.rover_lent = rover_away
+	GameState.rover_lent_from = GameState.rover_for(GameState.local_player_id) if rover_away else ""
+	GameState.rover_zone = GameState.TUNNELS_ZONE if rover_away else ""
+	FarmCommands.guest = guest
+	var holder := Node.new()
+	tree.root.add_child(holder)
+	return { "tree": tree, "holder": holder }
+
+
+func test_lin_leaving_the_dome_ends_the_talk() -> String:
+	var helper := StateHelper.new()
+	return await helper._with_state(_check_lin_leaving)
+
+
+func _check_lin_leaving() -> String:
+	var problems: Array[String] = []
+	for guest: bool in [false, true]:
+		for rover_away: bool in [false, true]:
+			var remote_before: Callable = FarmCommands.remote
+			var calls: Array = []
+			FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+				calls.append(action)
+				return ""
+			var setup: Dictionary = _lin_in_dome(guest, rover_away)
+			var tree: SceneTree = setup["tree"]
+			var holder: Node = setup["holder"]
+			if not ConversationUI.open_for(holder, "lin"):
+				problems.append("Lin's dome talk did not open (guest %s, rover away %s)." % [guest, rover_away])
+				holder.free()
+				FarmCommands.remote = remote_before
+				continue
+			await tree.process_frame
+			var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if screen == null or not screen._face_in_dome:
+				problems.append("The dome talk must know it was opened face to face.")
+			else:
+				# She walks out to the farm.
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+				await tree.process_frame
+				await tree.process_frame
+				if not screen._left_dome:
+					problems.append("The talk must end when Lin leaves the dome (guest %s, rover away %s)." % [guest, rover_away])
+				if not _labels_text(screen).contains(screen.leaving_line()):
+					problems.append("Her goodbye line must show: %s" % _labels_text(screen))
+				if not screen._choices.is_empty() or screen._stops != [screen._close_button]:
+					problems.append("Only Close must be left, got %s choices." % screen._choices.size())
+				if tree.root.gui_get_focus_owner() != screen._close_button:
+					problems.append("Close must be focused once she has left.")
+				var reply_before: String = screen._reply
+				tree.root.push_input(_key_event(KEY_1))
+				await tree.process_frame
+				if screen._reply != reply_before or not is_instance_valid(screen):
+					problems.append("Number keys must do nothing once she has left.")
+				# Back in the dome, the ended talk stays ended.
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
+				await tree.process_frame
+				await tree.process_frame
+				if is_instance_valid(screen) and not screen._left_dome:
+					problems.append("The ended talk must stay ended when she returns.")
+				screen._close_button.pressed.emit()
+				await tree.process_frame
+				if tree.get_first_node_in_group(ConversationUI.GROUP) != null:
+					problems.append("Close must close the ended talk.")
+			FarmCommands.remote = remote_before
+			holder.free()
+	# A farm talk is not ended by her leaving the farm.
+	var setup: Dictionary = _lin_in_dome(false, false)
+	var tree: SceneTree = setup["tree"]
+	var holder: Node = setup["holder"]
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+	GameState.player_places[GameState.local_player_id] = [ZonePresence.FARM, 0]
+	if ConversationUI.open_for(holder, "lin"):
+		await tree.process_frame
+		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 14.0)
+		await tree.process_frame
+		await tree.process_frame
+		if screen != null and screen._left_dome:
+			problems.append("A farm talk must not be ended by her moves.")
+		if screen != null:
+			screen.close()
+			await tree.process_frame
+	else:
+		problems.append("A farm talk with Lin must open.")
+	holder.free()
+	return "\n".join(problems)
+
+
+func test_f11_note_over_the_talk() -> String:
+	var helper := StateHelper.new()
+	return await helper._with_state(_check_f11_over_talk)
+
+
+func _check_f11_over_talk() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var notes: Node = tree.root.get_node("PlaytestNotes")
+	var holder := Node.new()
+	tree.root.add_child(holder)
+	var problems: Array[String] = []
+	GameState._talked_on.clear()
+	ConversationUI.open_for(holder, "lin")
+	await tree.process_frame
+	var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	if screen == null:
+		holder.free()
+		return "Setup: the talk did not open."
+	tree.root.push_input(_key_event(KEY_F11))
+	await tree.process_frame
+	if not notes.call("is_open"):
+		problems.append("F11 must open the note over the talk.")
+	# Typing goes only to the note: a digit must not pick a choice.
+	var reply_before: String = screen._reply
+	tree.root.push_input(_key_event(KEY_1))
+	await tree.process_frame
+	if screen._reply != reply_before:
+		problems.append("A digit reached the talk under the note.")
+	if notes.get("_field").text != "1":
+		problems.append("The digit must go to the note, got '%s'." % notes.get("_field").text)
+	# A refresh under the note must not grab focus.
+	screen._refresh()
+	if tree.root.gui_get_focus_owner() != notes.get("_field"):
+		problems.append("The talk grabbed focus while the note was open.")
+	# Escape closes only the note; then the talk has focus and works.
+	tree.root.push_input(_key_event(KEY_ESCAPE))
+	await tree.process_frame
+	await tree.process_frame
+	if notes.call("is_open"):
+		problems.append("Escape must close the note.")
+	if tree.get_first_node_in_group(ConversationUI.GROUP) == null:
+		problems.append("Escape under the note must not close the talk.")
+	elif not (tree.root.gui_get_focus_owner() in screen._stops):
+		problems.append("After the note the talk must take focus back, got %s." % tree.root.gui_get_focus_owner())
+	tree.root.push_input(_key_event(KEY_1))
+	await tree.process_frame
+	await tree.process_frame
+	if screen._reply == reply_before:
+		problems.append("After the note closes the talk must work again.")
+	# Enter closes only the note too.
+	tree.root.push_input(_key_event(KEY_F11))
+	await tree.process_frame
+	tree.root.push_input(_key_event(KEY_ENTER))
+	await tree.process_frame
+	await tree.process_frame
+	if notes.call("is_open") or tree.get_first_node_in_group(ConversationUI.GROUP) == null:
+		problems.append("Enter must close only the note.")
+	# A talk ending under a note must not steal the note's focus.
+	tree.root.push_input(_key_event(KEY_F11))
+	await tree.process_frame
+	screen.close()
+	await tree.process_frame
+	await tree.process_frame
+	if not notes.call("is_open") or tree.root.gui_get_focus_owner() != notes.get("_field"):
+		problems.append("The ended talk stole the note's focus.")
+	tree.root.push_input(_key_event(KEY_ESCAPE))
+	await tree.process_frame
+	holder.free()
+	return "\n".join(problems)
+
+
 func test_talk_entry_buttons() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var phone := preload("res://ui/field_phone_hud.tscn").instantiate()

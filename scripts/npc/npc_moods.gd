@@ -49,9 +49,11 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line"])
 	if issue != "":
 		return issue
+	if character.has("leaving_line") and not _text(character["leaving_line"]):
+		return "leaving_line must be non-empty text"
 	if character["id"] not in IDS:
 		return "id must be bram, lin, kestrel or tibby"
 	for field: String in ["name", "role", "normal_mood"]:

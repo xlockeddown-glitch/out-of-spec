@@ -19,19 +19,31 @@ var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
 var _closing: bool = false
+## Opened face to face with Dr. Lin in the dome, and whether she has left since.
+var _face_in_dome: bool = false
+var _left_dome: bool = false
+var _note_was_open: bool = false
+
+const LEAVING_FALLBACK: String = "I have to get back up to the farm. We can finish this later."
+
+
+## Dr. Lin's goodbye line, from her character file.
+func leaving_line() -> String:
+	var line: Variant = _character.get("leaving_line", "")
+	return str(line) if line is String and not str(line).strip_edges().is_empty() else LEAVING_FALLBACK
 
 
 ## Opens one screen in the current scene. Local refusals are reported on the phone.
 static func open_for(from: Node, npc_id: String) -> bool:
 	if not is_instance_valid(from) or not from.is_inside_tree():
 		return false
+	if from.get_tree().get_first_node_in_group(GROUP) != null:
+		return true
 	var problem: String = GameState.npc_reach_problem(npc_id, GameState.local_player_id)
 	if problem != "":
 		GameState.phone_message.emit(problem)
 		return false
 	var tree: SceneTree = from.get_tree()
-	if tree.get_first_node_in_group(GROUP) != null:
-		return true
 	var screen := ConversationUI.new()
 	screen.npc_id = npc_id
 	screen._character = NpcMoods.definition(npc_id)
@@ -70,6 +82,7 @@ func _ready() -> void:
 	scroll.add_child(_rows)
 	_close_button = _button("Close", close)
 	column.add_child(_close_button)
+	_face_in_dome = npc_id == "lin" and GameState.beside_in_dome(npc_id, GameState.local_player_id)
 	get_viewport().size_changed.connect(_fit)
 	GameState.npc_moods_changed.connect(_changed)
 	GameState.quests_changed.connect(_changed)
@@ -87,6 +100,9 @@ func _fit() -> void:
 
 func _exit_tree() -> void:
 	RoverController.input_blocked = _blocked_before
+	# A talk ending under an open note must not steal the note's focus.
+	if PlaytestNotes.is_open():
+		return
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()
 
@@ -99,10 +115,30 @@ func close() -> void:
 
 
 func _process(_delta: float) -> void:
+	if PlaytestNotes.is_open():
+		_note_was_open = true
+	elif _note_was_open:
+		_note_was_open = false
+		_refocus()
 	if npc_id == "kestrel" and not GameState.kestrel_present():
 		close()
+	elif _face_in_dome and not _left_dome and not _busy and not GameState.beside_in_dome(npc_id, GameState.local_player_id):
+		# She has left the dome: the talk ends with her line, and stays ended.
+		_left_dome = true
+		_refresh()
 	elif GameClock.get_day_index() != _drawn_day:
 		_refresh()
+
+
+## Take focus back after a note over the talk closes (its field had it, and a
+## refresh under the note may have freed the button that held it).
+func _refocus() -> void:
+	if _closing or not is_inside_tree() or _stops.is_empty():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused is Button and focused in _stops:
+		return
+	(_close_button if _left_dome or _busy else _stops[0]).grab_focus()
 
 
 func _begin_talk() -> void:
@@ -158,7 +194,7 @@ func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var focus_index: int = _stops.find(focused)
+	var focus_index: int = _stops.find(focused) if focused is Button else -1
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -167,6 +203,17 @@ func _refresh() -> void:
 	var who: String = GameState.local_player_id
 	var day: int = GameClock.get_day_index()
 	_drawn_day = day
+	if _left_dome:
+		_label(_character["name"], SkillsUI.TEAL, 32)
+		_label(_reply, SkillsUI.TEXT, 22)
+		_label(leaving_line(), SkillsUI.TEXT, 24)
+		_stops.append(_close_button)
+		for button: Button in _stops:
+			button.disabled = false
+		if not PlaytestNotes.is_open():
+			_close_button.grab_focus()
+		_seen_day = day
+		return
 	var mood: Dictionary = GameState.npc_mood(npc_id)
 	var bond: Dictionary = NpcMoods.bond(GameState, npc_id, who)
 	var friendship: int = int(bond["friendship"])
@@ -203,7 +250,8 @@ func _refresh() -> void:
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
 	var target: Button = _close_button if focused == _close_button or _busy else _stops[clampi(focus_index, 0, _stops.size() - 1)]
-	target.grab_focus()
+	if not PlaytestNotes.is_open():
+		target.grab_focus()
 	var offer_id: String = offer.get("id", "")
 	if offer_id != "" and (offer_id != _seen_offer or day != _seen_day):
 		_seen_offer = offer_id
@@ -246,6 +294,12 @@ func _act(ask: Callable, reply: String) -> void:
 ## Consume keyboard and pad events before the phone, pause menu or world see them.
 ## Mouse events use the full-screen GUI shade and normal button signals.
 func _input(event: InputEvent) -> void:
+	# A playtest note over the talk takes every key; F11 is the note's own key.
+	if PlaytestNotes.is_open():
+		return
+	var key_now := event as InputEventKey
+	if key_now != null and key_now.physical_keycode == KEY_F11:
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
 		return
 	get_viewport().set_input_as_handled()
@@ -268,10 +322,11 @@ func _input(event: InputEvent) -> void:
 		direction = 1
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if direction != 0 and not _busy:
-		_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
-	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not (focused as Button).disabled:
+		_stops[posmod((_stops.find(focused) if focused is Button else -1) + direction, _stops.size())].grab_focus()
+	elif event.is_action_pressed(&"ui_accept") and focused is Button and focused in _stops and not (focused as Button).disabled:
 		(focused as Button).pressed.emit()
 
 
 func _unhandled_input(_event: InputEvent) -> void:
-	get_viewport().set_input_as_handled()
+	if not PlaytestNotes.is_open():
+		get_viewport().set_input_as_handled()

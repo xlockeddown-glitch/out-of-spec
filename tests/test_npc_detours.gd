@@ -1,0 +1,419 @@
+extends "res://tests/coop_net.gd"
+## Slice 383: figures walk round what players built (NpcDetours).
+
+const DT: float = 0.2
+
+
+func _make_state(seed: int = 0) -> GameStateScript:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(seed)
+	return gs
+
+
+func _fence(gs: GameStateScript, cell: Vector2i) -> void:
+	gs.structures[cell] = { "kind": "fence", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1 }
+	gs.structures_changed.emit()
+
+
+func _wall(gs: GameStateScript, cell: Vector2i) -> void:
+	gs.stone_pieces[cell] = StonePieces.WALL
+	gs.stone_changed.emit()
+
+
+func _built_rects(gs: GameStateScript) -> Array[Rect2]:
+	return NpcDetours.built_rects(gs.structures, gs.stone_pieces)
+
+
+func _inside_built(gs: GameStateScript, at: Vector2) -> bool:
+	for rect: Rect2 in _built_rects(gs):
+		if rect.grow(0.01).has_point(at):
+			return true
+	return false
+
+
+## A farm leg index of `id` whose middle is on open ground, or -1.
+func _leg_at(id: String, want: int) -> int:
+	var points: Array[Dictionary] = NpcRounds.route_points(id)
+	var seen: int = -1
+	for i: int in points.size():
+		var j: int = (i + 1) % points.size()
+		if points[i]["zone"] == "farm" and points[j]["zone"] == "farm":
+			seen += 1
+			if seen == want:
+				return i
+	return -1
+
+
+func _leg_mid(id: String, leg: int) -> Vector2:
+	var points: Array[Dictionary] = NpcRounds.route_points(id)
+	return (points[leg]["at"] as Vector2).lerp(points[(leg + 1) % points.size()]["at"], 0.5)
+
+
+## Walks a whole clock day at 0.2 s steps; "" or the first problem.
+func _walk_day(gs: GameStateScript, id: String) -> String:
+	var detour: Dictionary = gs.npc_detour(id)
+	var state: Dictionary = {}
+	var day: int = 1
+	var reached: Dictionary = {}
+	for step: int in int(24.0 * 30.0 / DT):
+		var hour: float = fposmod(6.0 + float(step) * DT / 30.0, 24.0)
+		if hour < 6.0 and step > 0:
+			day = 2
+		state = NpcRounds.step(state, id, hour, day, DT, [], [], detour)
+		var pose: Dictionary = NpcRounds.pose(state, id, hour, detour)
+		if pose.get("zone") == "farm" and _inside_built(gs, pose["at"]):
+			return "%s is inside a built cell at %s (hour %.2f)." % [id, pose["at"], hour]
+		if is_equal_approx(float(state["s"]), NpcRounds.target_distance(id, hour)):
+			reached[NpcRounds.target_distance(id, hour)] = true
+	for stop: Dictionary in NpcRounds.stops(id):
+		if not reached.has(stop["s"]):
+			return "%s never reached the %.2f h stop." % [id, stop["hour"]]
+	return ""
+
+
+func test_no_builds_is_exactly_as_authored() -> String:
+	var gs: GameStateScript = _make_state()
+	var problem: String = ""
+	for id: String in NpcRounds.ids():
+		if not gs.npc_detour(id).is_empty():
+			problem = "With no builds %s needs no detour." % id
+		for s: float in [0.0, 3.7, 20.0, 55.5]:
+			if NpcRounds.point_at(id, s, gs.npc_detour(id)) != NpcRounds.point_at(id, s):
+				problem = "With no builds %s at %s must be as authored." % [id, s]
+	gs.free()
+	return problem
+
+
+func test_a_structure_and_a_wall_on_a_leg_are_walked_round() -> String:
+	var problem: String = ""
+	for id: String in ["lin", "bram"]:
+		var gs: GameStateScript = _make_state()
+		var leg: int = _leg_at(id, 1)
+		var other: int = _leg_at(id, 3)
+		_fence(gs, Terrain.cell_at(_leg_mid(id, leg)))
+		if other >= 0:
+			_wall(gs, Terrain.cell_at(_leg_mid(id, other)))
+		if gs.npc_detour(id).is_empty():
+			problem = "A build on %s's leg must make a detour." % id
+		else:
+			problem = _walk_day(gs, id)
+		gs.free()
+		if problem != "":
+			break
+	return problem
+
+
+func test_a_building_right_on_a_stop_moves_the_stop() -> String:
+	var gs: GameStateScript = _make_state()
+	var stop: Dictionary = NpcRounds.stops("lin")[1]  # the midday farm stop
+	_fence(gs, Terrain.cell_at(stop["at"]))
+	var detour: Dictionary = gs.npc_detour("lin")
+	var state: Dictionary = NpcRounds.step({}, "lin", 10.5, 1, 0.0, [], [], detour)
+	var pose: Dictionary = NpcRounds.pose(state, "lin", 10.5, detour)
+	var problem: String = ""
+	if detour.is_empty() or _inside_built(gs, pose["at"]):
+		problem = "Dr. Lin must not stand in the building on her stop, got %s." % pose["at"]
+	gs.free()
+	return problem
+
+
+func test_a_stop_walled_in_on_all_sides_still_gets_reached() -> String:
+	var gs: GameStateScript = _make_state()
+	var stop: Dictionary = NpcRounds.stops("lin")[1]
+	var middle: Vector2i = Terrain.cell_at(stop["at"])
+	for x: int in range(-2, 3):
+		for z: int in range(-2, 3):
+			if maxi(absi(x), absi(z)) == 2:
+				_wall(gs, middle + Vector2i(x, z))
+	var detour: Dictionary = gs.npc_detour("lin")
+	var state: Dictionary = {}
+	var problem: String = ""
+	for step: int in 3000:
+		state = NpcRounds.step(state, "lin", 10.5, 1, DT, [], [], detour)
+		var pose: Dictionary = NpcRounds.pose(state, "lin", 10.5, detour)
+		if _inside_built(gs, pose["at"]):
+			problem = "Dr. Lin is inside the wall round her stop."
+			break
+		if state["s"] == NpcRounds.target_distance("lin", 10.5):
+			break
+	if problem == "" and state.get("s") != NpcRounds.target_distance("lin", 10.5):
+		problem = "A walled-in stop must still be reached (stood beside), got %s." % state
+	gs.free()
+	return problem
+
+
+func test_a_wall_in_front_of_a_walking_figure_does_not_move_it() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 9.0)
+	var gs: GameStateScript = _make_state()
+	gs.tick_npc_rounds(0.1)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.2)
+	for i: int in 20:
+		gs.tick_npc_rounds(0.1)
+	var before: Vector2 = gs.npc_pose("bram")["at"]
+	# Build on the leg Bram is walking, just ahead of him.
+	var s: float = gs.npc_rounds["bram"]["s"]
+	var ahead: Vector2 = NpcRounds.point_at("bram", s + 4.0)["at"]
+	_fence(gs, Terrain.cell_at(ahead))
+	var after: Vector2 = gs.npc_pose("bram")["at"]
+	var problem: String = ""
+	if before.distance_to(after) > 0.6:
+		problem = "Building ahead must not jump Bram: %s to %s." % [before, after]
+	for i: int in 600:
+		gs.tick_npc_rounds(DT)
+		var pose: Dictionary = gs.npc_pose("bram")
+		if _inside_built(gs, pose["at"]):
+			problem = "Bram walked into the new building at %s." % pose["at"]
+			break
+	gs.free()
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+func test_a_rover_beside_a_wall_never_steps_the_figure_into_it() -> String:
+	var gs: GameStateScript = _make_state()
+	var leg: int = _leg_at("bram", 1)
+	var mid: Vector2 = _leg_mid("bram", leg)
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var dir: Vector2 = ((points[(leg + 1) % points.size()]["at"] as Vector2) - (points[leg]["at"] as Vector2)).normalized()
+	var normal: Vector2 = Vector2(-dir.y, dir.x)
+	# A wall where the step aside for a rover on the path would put him.
+	_wall(gs, Terrain.cell_at(mid + normal * 2.9))
+	var detour: Dictionary = gs.npc_detour("bram")
+	var from: Dictionary = NpcRounds.step({}, "bram", 6.0, 1, 0.0, [], [], detour)
+	var state: Dictionary = from
+	var target: float = NpcRounds.target_distance("bram", 8.5)
+	var problem: String = ""
+	for step: int in 3000:
+		state = NpcRounds.step(state, "bram", 8.5, 1, DT, [mid], [], detour)
+		var pose: Dictionary = NpcRounds.pose(state, "bram", 8.5, detour)
+		if _inside_built(gs, pose["at"]):
+			problem = "The side step put Bram in the wall at %s." % pose["at"]
+			break
+		if state["s"] == target:
+			break
+	if problem == "" and state.get("s") != target:
+		problem = "After waiting, Bram must get past the rover by the wall."
+	gs.free()
+	return problem
+
+
+func test_removing_the_building_restores_the_authored_path() -> String:
+	var gs: GameStateScript = _make_state()
+	_fence(gs, Terrain.cell_at(_leg_mid("lin", _leg_at("lin", 1))))
+	var problem: String = "" if not gs.npc_detour("lin").is_empty() else "Setup: the detour is missing."
+	gs.structures.clear()
+	gs.structures_changed.emit()
+	if problem == "" and not gs.npc_detour("lin").is_empty():
+		problem = "With the building gone the authored path is back."
+	gs.free()
+	return problem
+
+
+func test_a_guest_shows_the_host_s_place_on_a_detour() -> String:
+	var host: GameStateScript = _make_state()
+	var guest: GameStateScript = _make_state()
+	_fence(host, Terrain.cell_at(_leg_mid("bram", _leg_at("bram", 1))))
+	guest.structures = host.structures.duplicate(true)
+	guest.stone_pieces = host.stone_pieces.duplicate(true)
+	guest.structures_changed.emit()
+	var elapsed: float = GameClock.elapsed_days
+	var was_guest: bool = FarmCommands.guest
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 9.0)
+	FarmCommands.guest = false
+	host.tick_npc_rounds(0.1)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.2)
+	var problem: String = ""
+	for i: int in 100:
+		host.tick_npc_rounds(DT)
+		guest.npc_rounds = host.npc_rounds.duplicate(true)
+		FarmCommands.guest = true
+		var host_pose: Dictionary = host.npc_pose("bram")
+		var guest_pose: Dictionary = guest.npc_pose("bram")
+		FarmCommands.guest = false
+		if guest_pose != host_pose:
+			problem = "Guest and host show Bram in different places: %s against %s." % [guest_pose, host_pose]
+			break
+		if _inside_built(host, guest_pose["at"]):
+			problem = "The guest's Bram is inside a built cell."
+			break
+	FarmCommands.guest = was_guest
+	GameClock.elapsed_days = elapsed
+	host.free()
+	guest.free()
+	return problem
+
+
+func test_save_load_and_late_join_keep_the_detour() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.0)
+	var gs: GameStateScript = _make_state()
+	_fence(gs, Terrain.cell_at(_leg_mid("lin", _leg_at("lin", 1))))
+	gs.tick_npc_rounds(0.1)
+	var detour: Dictionary = gs.npc_detour("lin")
+	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	var loaded: GameStateScript = _make_state()
+	var problem: String = loaded.farm_from_dict(data)
+	if problem == "" and var_to_bytes(loaded.npc_detour("lin")) != var_to_bytes(detour):
+		problem = "A loaded farm must work out the same detour."
+	if problem == "" and loaded.npc_pose("lin") != gs.npc_pose("lin"):
+		problem = "A loaded farm must show Dr. Lin where the saved one did."
+	loaded.free()
+	# A late joiner loads the same snapshot a join sends.
+	var joiner: GameStateScript = _make_state()
+	if problem == "":
+		problem = joiner.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict())))
+	if problem == "" and var_to_bytes(joiner.npc_detour("lin")) != var_to_bytes(detour):
+		problem = "A late joiner must work out the host's detour."
+	if problem == "" and joiner.npc_pose("lin") != gs.npc_pose("lin"):
+		problem = "A late joiner must show Dr. Lin where the host does."
+	joiner.free()
+	gs.free()
+	FarmCommands.guest = false
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+func test_building_on_a_figure_is_refused() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.5)
+	var gs: GameStateScript = _make_state()
+	gs.stone = 100
+	gs.tick_npc_rounds(0.1)
+	# Stand Dr. Lin on a farm spot where a fence could otherwise go.
+	var cell: Vector2i = Vector2i(1000000, 1000000)
+	var length: float = NpcRounds.route_length("lin")
+	var s: float = 0.0
+	while s < length:
+		gs.npc_rounds["lin"] = { "s": s, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 3 }
+		var pose: Dictionary = gs.npc_pose("lin")
+		if pose.get("zone") == "farm":
+			var here: Vector2i = Terrain.cell_at(pose["at"])
+			if Structures.problem(here, "fence", 0, gs.structures, gs.stone_pieces, [], gs.dug, 0, [], 99) == "":
+				cell = here
+				break
+		s += 0.5
+	var problem: String = "" if cell.x != 1000000 else "Setup: no buildable farm spot found for Dr. Lin."
+	var built: String = gs.place_structure(Vector3i(cell.x, 0, cell.y), "fence", 0) if problem == "" else ""
+	if problem == "" and built != "Someone is standing there.":
+		problem = "Building on Dr. Lin must be refused as for a player, got '%s'." % built
+	if problem == "" and not gs.structures.is_empty():
+		problem = "The refused fence must not be built."
+	# Her places feed the stone walkers too: a pad there is refused, not built.
+	var stone: String = gs.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.PAD) if problem == "" else ""
+	if problem == "" and (stone == "" or not gs.stone_pieces.is_empty()):
+		problem = "Stone on Dr. Lin must be refused and not built, got '%s'." % stone
+	# With her elsewhere the same fence goes up: it was the figure refusing it.
+	gs.npc_rounds["lin"] = { "s": 0.0, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 3 }
+	if problem == "" and gs.place_structure(Vector3i(cell.x, 0, cell.y), "fence", 0) != "":
+		problem = "With Dr. Lin elsewhere the fence must build."
+	gs.free()
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+func test_detour_rebuild_keeps_ground_place_and_updates_revision() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.2)
+	var gs: GameStateScript = _make_state()
+	gs.tick_npc_rounds(0.1)
+	var state: Dictionary = gs.npc_rounds.get("bram", {})
+	var before: Vector2 = gs.npc_pose("bram")["at"]
+	var revision: int = gs.npc_detour_revision()
+	var s: float = float(state.get("s", 0.0))
+	var ahead: Vector2 = NpcRounds.point_at("bram", s + 4.0)["at"]
+	_fence(gs, Terrain.cell_at(ahead))
+	var after: Vector2 = gs.npc_pose("bram")["at"]
+	var problem: String = ""
+	if gs.npc_detour_revision() <= revision:
+		problem = "A changed detour must increment its revision."
+	elif before.distance_to(after) > 0.6:
+		problem = "Bram jumped more than 0.6 m on the new path: %s to %s." % [before, after]
+	gs.free()
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+## Walls strewn along the routes (some right over points and stops), rovers parked about:
+## every figure still gets to its next stop, never through a building.
+func test_walls_strewn_on_the_routes_never_hold_a_figure() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ids: Array[String] = NpcRounds.ids()
+	for trial: int in 36:
+		var id: String = ids[trial % ids.size()]
+		var length: float = NpcRounds.route_length(id)
+		var gs: GameStateScript = _make_state()
+		for i: int in [3, 12, 40, 120][trial % 4]:
+			var on: Dictionary = NpcRounds.point_at(id, rng.randf() * length)
+			if on["zone"] != "farm":
+				continue
+			var cell: Vector2i = Terrain.cell_at(on["at"] + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0)))
+			var way: Vector2i = Vector2i(1, 0) if rng.randf() < 0.5 else Vector2i(0, 1)
+			for k: int in rng.randi_range(1, 6):
+				gs.stone_pieces[cell + way * k] = StonePieces.WALL
+		gs.stone_changed.emit()
+		var detour: Dictionary = gs.npc_detour(id)
+		var rovers: Array[Vector2] = []
+		for i: int in 3:
+			var near: Dictionary = NpcRounds.point_at(id, rng.randf() * length, detour)
+			if near["zone"] == "farm":
+				rovers.append(near["at"] + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0)))
+		var stops: Array[Dictionary] = NpcRounds.stops(id)
+		var first: int = rng.randi() % stops.size()
+		var hour: float = stops[(first + 1) % stops.size()]["hour"]
+		var state: Dictionary = NpcRounds.step({}, id, stops[first]["hour"], 1, 0.0, [], [], detour)
+		var rects: Array[Rect2] = _built_rects(gs)
+		var problem: String = ""
+		var waited: float = 0.0
+		while state["s"] != NpcRounds.target_distance(id, hour) and waited < 900.0 and problem == "":
+			state = NpcRounds.step(state, id, hour, 1, DT, rovers, [], detour)
+			waited += DT
+			var pose: Dictionary = NpcRounds.pose(state, id, hour, detour)
+			for rect: Rect2 in rects:
+				if pose["zone"] == "farm" and rect.has_point(pose["at"]):
+					problem = "inside a wall at %s" % pose["at"]
+		if waited >= 900.0:
+			problem = "stuck at %s" % state
+		gs.free()
+		if problem != "":
+			return "trial %d, %s: %s." % [trial, id, problem]
+	return ""
+
+
+## A wall far longer than the ground first looked at has an end further out: found, not
+## given up on (the stops beyond it stay where they are).
+func test_a_long_wall_is_walked_round_at_its_end() -> String:
+	var gs: GameStateScript = _make_state()
+	var leg: int = _leg_at("bram", 3)
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var from: Vector2 = points[leg]["at"]
+	var to: Vector2 = points[(leg + 1) % points.size()]["at"]
+	var across: Vector2i = Vector2i(1, 0) if absf(to.y - from.y) > absf(to.x - from.x) else Vector2i(0, 1)
+	var middle: Vector2i = Terrain.cell_at(_leg_mid("bram", leg))
+	for k: int in range(-16, 17):
+		gs.stone_pieces[middle + across * k] = StonePieces.WALL
+	gs.stone_changed.emit()
+	var detour: Dictionary = gs.npc_detour("bram")
+	var out: String = "" if (detour.get("legs", {}) as Dictionary).has(leg) else "The leg was not changed."
+	for stop: Dictionary in NpcRounds.stops("bram"):
+		if stop["zone"] == "farm" and out == "" and not _inside_built(gs, stop["at"]):
+			var at: Vector2 = NpcRounds.point_at("bram", stop["s"], detour)["at"]
+			if at.distance_to(stop["at"]) > 0.01:
+				out = "The stop at %s moved to %s." % [stop["at"], at]
+	# Each stop from the one before, the hour held: the way round may outlast a stop's hours.
+	var stops: Array[Dictionary] = NpcRounds.stops("bram")
+	for i: int in stops.size():
+		var hour: float = stops[(i + 1) % stops.size()]["hour"]
+		var state: Dictionary = NpcRounds.step({}, "bram", stops[i]["hour"], 1, 0.0, [], [], detour)
+		var waited: float = 0.0
+		while out == "" and state["s"] != NpcRounds.target_distance("bram", hour):
+			state = NpcRounds.step(state, "bram", hour, 1, DT, [], [], detour)
+			waited += DT
+			if _inside_built(gs, NpcRounds.pose(state, "bram", hour, detour)["at"]):
+				out = "Inside the wall on the way to the %.2f h stop." % hour
+			elif waited > 400.0:
+				out = "The %.2f h stop was never reached." % hour
+	gs.free()
+	return out
