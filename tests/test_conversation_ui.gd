@@ -41,12 +41,16 @@ func _check_screen() -> String:
 	if ConversationUI.open_for(holder, "unknown"):
 		problems.append("Unknown character opened.")
 	var saved_areas := CoopWalkers.in_area
+	var saved_out: Dictionary = CoopWalkers.out.duplicate(true)
 	CoopWalkers.in_area = {}
 	if ConversationUI.open_for(holder, "tibby") or GameState.talk_to_npc("tibby") != MaybeCase.WALK_IN:
 		problems.append("Talked to Tibby outside the shed.")
 	for id: String in NpcMoods.IDS:
 		if id == "tibby":
 			CoopWalkers.in_area[GameState.local_player_id] = {"area": MaybeCase.AREA, "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
+		if id == "roz":  # Roz is out at her claim (slice 381).
+			CoopWalkers.in_area.erase(GameState.local_player_id)
+			CoopWalkers.stand(GameState.local_player_id, Vector3(ClaimCase.ROZ_AT.x, 0.0, ClaimCase.ROZ_AT.y))
 		if not ConversationUI.open_for(holder, id):
 			problems.append("Could not open " + id)
 			continue
@@ -125,6 +129,7 @@ func _check_screen() -> String:
 		if tree.get_first_node_in_group(ConversationUI.GROUP) != null or RoverController.input_blocked != blocked:
 			problems.append("Cancel did not close and restore input.")
 	CoopWalkers.in_area = saved_areas
+	CoopWalkers.out = saved_out
 	# A departed Kestrel closes the screen without a key press.
 	ConversationUI.open_for(holder, "kestrel")
 	GameClock.elapsed_days += 1.0
@@ -486,6 +491,7 @@ func test_talk_entry_buttons() -> String:
 	var bram := phone.find_child("TalkBram", true, false) as Button
 	var lin := phone.find_child("TalkLin", true, false) as Button
 	var remote_tibby: bool = phone.find_child("TalkTibby", true, false) != null or shop.find_child("TalkTibby", true, false) != null
+	var remote_roz: bool = phone.find_child("TalkRoz", true, false) != null or shop.find_child("TalkRoz", true, false) != null
 	var found: bool = bram != null and lin != null and shop.find_child("TalkKestrel", true, false) != null
 	if found:
 		phone.show_bram("Test", 6, 0, false)
@@ -496,6 +502,8 @@ func test_talk_entry_buttons() -> String:
 	shop.free()
 	if remote_tibby:
 		return "Tibby should only be available in The Maybe."
+	if remote_roz:
+		return "Roz should only be available at her claim."
 	return "" if found else "Talk entry button missing."
 
 

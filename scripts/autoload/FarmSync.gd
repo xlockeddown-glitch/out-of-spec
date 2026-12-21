@@ -87,6 +87,7 @@ const SHOWN_BY: Dictionary = {
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
 	&"maybe_changed": ["maybe_state", "maybe_holder"],
+	&"claim_changed": ["claim_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
@@ -109,6 +110,8 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	SaveGame.saving.emit()  # rovers say where they are
 	var snapshot: Dictionary = farm.farm_to_dict()
 	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
+	snapshot.erase("claim_secret")
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:
 		return PackedByteArray()

@@ -889,6 +889,34 @@
           "check": "count", "log": "audit_log", "where": {}, "at_least": 2, "ever": true }
       ],
       "rewards": { "credits": 150, "lab_xp": 10, "phone": "npcs/masa/quests/masa_gray_frequency_done" }
+    },
+    {
+      "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "state_is", "state": "claim_stage", "is": ["called", "met", "scooped", "weighed", "lined", "staked"] },
+      "offer_line": "Come out to the Marmalade Patch. Bring boots. [PLACEHOLDER]",
+      "steps": [
+        { "id": "meet", "text": "Find Roz Tandy at her claim and talk to her.",
+          "check": "state_is", "state": "claim_stage", "is": ["met", "scooped", "weighed", "lined", "staked"] },
+        { "id": "scoop", "text": "Scoop a tin of wax from the puddle by Roz's rover.",
+          "check": "state_is", "state": "claim_stage", "is": ["scooped", "weighed", "lined", "staked"] },
+        { "id": "weigh", "text": "Weigh the wax on the board's hook scale.",
+          "check": "state_is", "state": "claim_stage", "is": ["weighed", "lined", "staked"] }
+      ],
+      "rewards": { "credits": 60, "lab_xp": 40, "phone": "That's real wax, weighed right! Now let's find where it comes from. [PLACEHOLDER]" }
+    },
+    {
+      "id": "two_lines_and_a_stake", "kind": "story", "giver": "roz", "title": "Two Lines and a Stake", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "state_is", "state": "claim_stage", "is": ["weighed", "lined", "staked"] },
+      "offer_line": "Shoot two lines at the seam from the rover, then stake where they cross. [PLACEHOLDER]",
+      "steps": [
+        { "id": "line", "text": "Stop the rover near the claim and survey: that shoots a line at the seam.",
+          "check": "state_is", "state": "claim_stage", "is": ["lined", "staked"] },
+        { "id": "stake", "text": "Plant a stake within 0.75 m of the seam.",
+          "check": "state_is", "state": "claim_stage", "is": ["staked"] }
+      ],
+      "rewards": { "credits": 120, "lab_xp": 80, "phone": "Staked! The Marmalade Patch is on the map, and so are you. [PLACEHOLDER]" }
     }
   ],
   "keepsakes": [
