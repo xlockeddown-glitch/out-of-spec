@@ -188,13 +188,16 @@ func _visit(scene: WalkAreaScene, outside: Node3D) -> String:
 ## Slice 377: one machine at the spot, the heater dial, cannon beans, and the Wall of Sorry.
 func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 	var spot := scene.area.cell_to_world(MaybeRoom.CELLS.machine)
-	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]
 	var heater := room.find_child("Heater", true, false) as Node3D
 	var cannon := room.find_child("SeedCannon", true, false) as Node3D
+	var door := room.find_child("NoonDoor", true, false) as Node3D
+	var weigher := room.find_child("DuelScale", true, false) as Node3D
 	var dial := room.find_child("Dial", true, false) as Label3D
 	var beans := room.find_child("CeilingBeans", true, false) as Node3D
-	if heater == null or cannon == null or dial == null or beans == null or room.sorry_cards.size() != order.size():
-		return "The heater, cannon, dial, beans or sorry cards are missing."
+	if heater == null or cannon == null or door == null or weigher == null or dial == null or beans == null \
+			or room.sorry_cards.size() != order.size() or door.get_child_count() == 0 or weigher.get_child_count() == 0:
+		return "The heater, cannon, door, scale, dial, beans or sorry cards are missing."
 	for solved: int in order.size() + 1:
 		for open: bool in [false, true]:
 			if open and solved == order.size():
@@ -213,7 +216,8 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 				return "%s: %d cards pinned." % [label, pinned]
 			var here := MaybeRoom.machine_at_spot(GameState.maybe_state)
 			var at_spot := 0
-			for pair: Array in [["chute", room._chute], ["robot", room._robot], ["heater", heater], ["cannon", cannon]]:
+			for pair: Array in [["chute", room._chute], ["robot", room._robot], ["heater", heater], ["cannon", cannon],
+					["door", door], ["scale", weigher]]:
 				var node: Node3D = pair[1]
 				if node.visible and node.position.is_equal_approx(spot):
 					at_spot += 1
@@ -222,9 +226,10 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 			if at_spot != 1:
 				return "%s: %d machines at the spot." % [label, at_spot]
 			var heater_seen := solved > 2 or (solved == 2 and open)
-			var cannon_seen := solved > 3 or (solved == 3 and open)
-			if heater.visible != heater_seen or cannon.visible != cannon_seen:
-				return "%s: the heater or cannon shows at the wrong time." % label
+			# The cannon, door and scale have nowhere to wait, so they only show at the spot (slice 378).
+			if heater.visible != heater_seen or cannon.visible != (here == "cannon") or door.visible != (here == "door") \
+					or weigher.visible != (here == "scale"):
+				return "%s: the heater, cannon, door or scale shows at the wrong time." % label
 			if room._face.visible != room._robot.visible:
 				return "%s: the face belongs to the robot." % label
 			if beans.visible != (GameState.maybe_state.open == "seed_cannon"):
@@ -235,8 +240,33 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 		GameState.maybe_state = MaybeCase.clean()
 		GameState.maybe_state.solved.assign(old)
 		GameState.maybe_changed.emit()
-		if heater.visible or cannon.visible or room.sorry_cards.values().filter(func(c: Node3D) -> bool: return c.visible).size() != old.size():
+		if heater.visible or cannon.visible or door.visible or weigher.visible or room.sorry_cards.values().filter(func(c: Node3D) -> bool: return c.visible).size() != old.size():
 			return "An old save %s shows the wrong room." % [old]
 	GameState.maybe_state = MaybeCase.clean()
 	GameState.maybe_changed.emit()
+	return ""
+
+
+## Slice 378: all nine cards, leaning by CARD_TILT, still fit on the honey panel, apart and inside it; extra cards stack on the last slot.
+func test_wall_slots_fit_the_panel() -> String:
+	var half_panel := MaybeRoom.WALL_PANEL * 0.5
+	var half_card := MaybeRoom.SORRY_CARD * 0.5
+	var lean_sin := sin(MaybeRoom.CARD_TILT)
+	var lean_cos := cos(MaybeRoom.CARD_TILT)
+	var reach := Vector2(half_card.y * lean_cos + half_card.z * lean_sin, half_card.z * lean_cos + half_card.y * lean_sin)
+	var slots: Array[Vector3] = []
+	for i: int in MaybeRoom.WALL_SLOTS:
+		var at := MaybeRoom.wall_slot(i)
+		var offset := at - MaybeRoom.WALL_PANEL_AT
+		if absf(offset.y) + reach.x > half_panel.y + 0.001 or absf(offset.z) + reach.y > half_panel.z + 0.001:
+			return "Card %d hangs off the panel at %s." % [i, at]
+		if at.x <= MaybeRoom.WALL_PANEL_AT.x + half_panel.x:
+			return "Card %d is behind the panel's face." % i
+		for other: Vector3 in slots:
+			if absf(other.y - at.y) < reach.x * 2.0 and absf(other.z - at.z) < reach.y * 2.0:
+				return "Card %d overlaps another at %s." % [i, at]
+		slots.append(at)
+	if MaybeRoom.wall_slot(MaybeRoom.WALL_SLOTS + 3) != MaybeRoom.wall_slot(MaybeRoom.WALL_SLOTS - 1) \
+			or MaybeRoom.wall_slot(-1) != MaybeRoom.wall_slot(0):
+		return "Cards past the last slot should share it."
 	return ""

@@ -11,6 +11,13 @@ const CELLS: Dictionary[String, Vector2i] = {
 const ASIDE: Dictionary[String, Vector3] = {
 	"chute": Vector3(5.8, 0, -0.8), "robot": Vector3(5.9, 0, 0.5), "heater": Vector3(0.6, 0, -5.4),
 }
+## The Wall of Sorry (slice 378): its honey panel, from the wall's middle, and one card.
+const WALL_SLOTS := 9
+const WALL_PANEL_AT := Vector3(0.12, 0, 0)
+const WALL_PANEL := Vector3(0.06, 1.8, 1.62)
+const SORRY_CARD := Vector3(0.03, 0.52, 0.44)
+## How far a card leans about the depth axis, one way or the other (radians).
+const CARD_TILT := 0.06
 const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const HONEY := Color("#e4a761")
@@ -32,6 +39,8 @@ var _heater := Node3D.new()
 var _cannon := Node3D.new()
 var _dial: Label3D
 var _beans := Node3D.new()
+var _noon_door := Node3D.new()
+var _duel_scale := Node3D.new()
 ## One card per episode on the Wall of Sorry, by episode id (slice 377).
 var sorry_cards: Dictionary[String, Node3D] = {}
 
@@ -103,9 +112,12 @@ func _refresh() -> void:
 	_dial.text = "21.4" if "hiccuping_heater" in state.solved else "21"  # [PLACEHOLDER]
 	_cannon.visible = _seen(state, "seed_cannon")
 	_beans.visible = state.open == "seed_cannon"
+	_noon_door.visible = _seen(state, "the_noon_door")
+	_duel_scale.visible = _seen(state, "the_great_turnip_duel")
 	# One machine at the spot. The others roll aside (slice 377).
 	var here := machine_at_spot(state)
-	for pair: Array in [["chute", _chute], ["robot", _robot], ["heater", _heater], ["cannon", _cannon]]:
+	for pair: Array in [["chute", _chute], ["robot", _robot], ["heater", _heater], ["cannon", _cannon],
+			["door", _noon_door], ["scale", _duel_scale]]:
 		var machine: Node3D = pair[1]
 		if pair[0] == here:
 			machine.position = _scene.area.cell_to_world(CELLS.machine)
@@ -200,8 +212,10 @@ func _machines(at: Vector3) -> void:
 	_robot.name = "MuralRobot"
 	_heater.name = "Heater"
 	_cannon.name = "SeedCannon"
+	_noon_door.name = "NoonDoor"
+	_duel_scale.name = "DuelScale"
 	_robot.position = at
-	for machine: Node3D in [_chute, _robot, _heater, _cannon]:
+	for machine: Node3D in [_chute, _robot, _heater, _cannon, _noon_door, _duel_scale]:
 		machine.rotation.y = PI
 		add_child(machine)
 	var chute := MaybeShed.model(_chute, "maybe_chute", 0.05)
@@ -220,6 +234,7 @@ func _machines(at: Vector3) -> void:
 		for side: int in [-1, 1]:
 			_part(_robot, TunnelLook.sphere(0.14), Vector3(side * 0.3, 1.1, -0.5), CREAM)
 	_heater_and_cannon(at)
+	_door_and_scale()
 	_parcels.name = "CeilingParcels"
 	add_child(_parcels)
 	for i: int in 4:
@@ -269,11 +284,47 @@ func _heater_and_cannon(at: Vector3) -> void:
 		bean.rotation.y = i * 0.7
 
 
+## Slice 378. Box stand-ins face -Z like the models, about 1.4 m wide, 1.6 m tall and 1.2 m deep.
+func _door_and_scale() -> void:
+	if MaybeShed.model(_noon_door, "maybe_door", 0.05) == null:
+		_part(_noon_door, TunnelLook.box(Vector3(1.4, 0.06, 1.2)), Vector3.UP * 0.03, WOOD)
+		for side: int in [-1, 1]:
+			_part(_noon_door, TunnelLook.box(Vector3(0.1, 1.6, 0.16)), Vector3(side * 0.65, 0.8, 0), CREAM.darkened(0.15))
+		_part(_noon_door, TunnelLook.box(Vector3(1.4, 0.1, 0.16)), Vector3(0, 1.55, 0), CREAM.darkened(0.15))
+		# The floor rail, and the pale door slid a little open along it.
+		_part(_noon_door, TunnelLook.box(Vector3(1.3, 0.04, 0.08)), Vector3(0, 0.08, -0.12), BRASS)
+		_part(_noon_door, TunnelLook.box(Vector3(1.1, 1.38, 0.06)), Vector3(0.08, 0.81, -0.12), CREAM)
+		_part(_noon_door, TunnelLook.box(Vector3(0.06, 0.32, 0.03)), Vector3(0.5, 1.0, -0.16), BRASS)
+		_part(_noon_door, TunnelLook.cylinder(0.035, 0.26), Vector3(0.5, 1.02, -0.18), RED)
+	if MaybeShed.model(_duel_scale, "maybe_scale", 0.05) == null:
+		_part(_duel_scale, TunnelLook.box(Vector3(1.4, 0.15, 1.2)), Vector3.UP * 0.075, WOOD)
+		_part(_duel_scale, TunnelLook.box(Vector3(0.14, 1.1, 0.14)), Vector3(0, 0.7, 0.2), BRASS)
+		_disc(Vector3(0, 1.3, 0.12), 0.3, BRASS, _duel_scale)
+		_disc(Vector3(0, 1.3, 0.06), 0.25, CREAM, _duel_scale)
+		_part(_duel_scale, TunnelLook.box(Vector3(0.04, 0.22, 0.03)), Vector3(0, 1.38, 0.0), RED)
+		for side: int in [-1, 1]:
+			_part(_duel_scale, TunnelLook.cylinder(0.06, 0.35), Vector3(side * 0.45, 0.32, -0.1), BRASS)
+			_part(_duel_scale, TunnelLook.cylinder(0.26, 0.05), Vector3(side * 0.45, 0.52, -0.1), BRASS)
+			_part(_duel_scale, TunnelLook.cylinder(0.015, 0.6), Vector3(side * 0.62, 0.85, -0.1), INK)
+			_part(_duel_scale, TunnelLook.box(Vector3(0.02, 0.12, 0.18)), Vector3(side * 0.62, 1.08, -0.19), LEAF if side < 0 else TEAL)
+		# Vance's rosette, still in its box.
+		_disc(Vector3(0, 0.22, -0.5), 0.1, RED, _duel_scale)
+		_disc(Vector3(0, 0.22, -0.54), 0.05, BRASS, _duel_scale)
+
+
+## Where card i sits on the Wall of Sorry, from the wall's middle (slice 378).
+## Three rows of three, rows 0.6 m apart so a card tilted by CARD_TILT still sits on the panel.
+## Past the ninth, cards share the last slot.
+static func wall_slot(i: int) -> Vector3:
+	i = clampi(i, 0, WALL_SLOTS - 1)
+	return Vector3(0.17, 0.58 - floori(i / 3.0) * 0.6, ((i % 3) - 1) * 0.52)
+
+
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
 	_box(middle, Vector3(0.2, 2.0, 1.8), WOOD)
-	_box(middle + Vector3(0.12, 0, 0), Vector3(0.06, 1.8, 1.62), HONEY)
+	_box(middle + WALL_PANEL_AT, WALL_PANEL, HONEY)
 	var title := Label3D.new()
 	title.text = "SORRY"
 	title.font_size = 48
@@ -287,10 +338,10 @@ func _wall_of_sorry(at: Vector3) -> void:
 	for i: int in stories.size():
 		var card := Node3D.new()
 		card.name = "SorryCard_" + stories[i].id
-		card.position = middle + Vector3(0.17, 0.6 - floori(i / 3.0) * 0.62, ((i % 3) - 1) * 0.52)
-		card.rotation.x = ((i % 2) - 0.5) * 0.12
+		card.position = middle + wall_slot(i)
+		card.rotation.x = ((i % 2) - 0.5) * 2.0 * CARD_TILT
 		add_child(card)
-		_part(card, TunnelLook.box(Vector3(0.03, 0.52, 0.44)), Vector3.ZERO, CREAM)
+		_part(card, TunnelLook.box(SORRY_CARD), Vector3.ZERO, CREAM)
 		_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, 0), RED)
 		for line: int in 3:
 			_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)

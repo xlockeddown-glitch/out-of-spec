@@ -110,7 +110,17 @@ func _play(body: Callable) -> String:
 	return problem
 
 
+## The host hangs up on a guest that sends faster than a hand could (CoopSession.BURST,
+## then RATE a second). The test presses far faster than a hand, and by the last case of
+## the duel the allowance was down to about 2 of 20, so it only passed when a slow machine
+## let the clock refill it. Each press starts from a full allowance instead (slice 378).
+func _refill() -> void:
+	for link: Dictionary in _host_end._links.values():
+		link["tokens"] = float(SessionScript.BURST)
+
+
 func _does(end: Node, action: StringName, args: Array = []) -> String:
+	_refill()
 	var got: Array = _request(end, action, args)
 	if not _both(func() -> bool: return not got.is_empty()):
 		return "No answer to %s." % action
@@ -317,13 +327,21 @@ func test_heater_and_cannon_with_two_players() -> String:
 		if not _same(guest):
 			return "The guest missed the old solved cases."
 		var xp: int = DataManager.get_record(&"skills", &"calibrate_player", "xp_sources").xp
-		for id: String in ["hiccuping_heater", "seed_cannon"]:
+		for id: String in ["hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]:
 			var story: Dictionary = MaybeCase.episode(id)
+			# Slice 378: the door is read twice, either side of a cup of tea, from a fresh morning.
+			var reads: Array = story.needs.get("tests", [])
+			if story.needs.has("day_parts"):
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index() + 1, 8.0)
+				reads = story.needs.day_parts.keys() + ["tea"] + story.needs.day_parts.keys()
 			var why: String = _steps(guest, [[&"maybe_open", [id]], [&"maybe_hear", [story.witnesses[0].id]],
 				[&"maybe_hear", [story.witnesses[1].id]]])
 			if why == "":
 				why = _does(_host_end, &"maybe_hold_bench", [true])
-			for test: String in story.needs.tests:
+			for test: String in reads:
+				if why == "" and test == "tea":
+					why = _does(guest, &"maybe_tea", [])
+					continue
 				if why == "":
 					why = _does(guest, &"maybe_read", [test])
 				if why == "":
@@ -357,8 +375,9 @@ func test_heater_and_cannon_with_two_players() -> String:
 			return "Expected every case solved."
 		## The wall is drawn from the guest's synchronised copy: one card per solved case, in order.
 		var cards: Array = copy.maybe_state.solved.map(func(id: String) -> String: return MaybeCase.episode(id).sorry.lesson)
-		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon"] or "" in cards or cards.size() != 4:
-			return "The guest's wall would not show all four cards."
+		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"] \
+				or "" in cards or cards.size() != 6:
+			return "The guest's wall would not show all six cards."
 		return "")
 
 
