@@ -22,6 +22,9 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |
 | `maybe_chute.glb` | Parcel chute inside the shed | 0.05 m voxels, 1.8 × 2.2 × 1.2 m, origin at floor level, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
 | `maybe_robot.glb` | Mural robot inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
+| `marmalade_rover.glb` | Roz’s stranded truck and wax puddle in the Marmalade Patch | 0.1 m voxels, 6.0 × 2.2 × 6.0 m, origin at ground center, facing −Z. Open wax to the south (+Z) and west (−X). The glowing parts are `emit_wax` and `emit_lights`. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
+| `claim_board.glb` | Marmalade Patch notice board and hanging scale | 0.05 m voxels, 2.6 × 2.4 × 0.8 m, origin at ground center, facing −Z. The blank 1.0 × 0.95 m map face is centered at (0.2, 1.325, −0.15) m. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
+| `claim_stake.glb` | Marmalade Patch survey stake and pennant | 0.05 m voxels, 0.7 × 1.7 × 0.7 m, origin at ground center, facing −Z. The blank 0.45 × 0.2 m name plate is centered at (0.075, 0.7, −0.35) m. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |
