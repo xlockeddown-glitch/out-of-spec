@@ -448,6 +448,11 @@ var npc_rounds: Dictionary = {}
 var _npc_vehicles: Array[Vector2] = []
 var _npc_people: Array[Vector2] = []
 var _npc_scan_in: float = 0.0
+## Detours round what players built (NpcDetours), per character. Not saved.
+var _npc_detours: Dictionary = {}
+var _npc_detour_dirty: bool = true
+var _npc_detour_key: Array = []
+var _npc_detour_revision: int = 0
 const NPC_SCAN_S: float = 0.1
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
@@ -1124,6 +1129,13 @@ const CISTERN_DRY_HINT: String = "Crops lose today's growth. It refills in the m
 const OFFSET_CURRENT: int = -2147483648
 
 
+func _init() -> void:
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
+		changed.connect(_mark_npc_detours_dirty)
+	for changed: Signal in [farm_loaded, world_seed_changed]:
+		changed.connect(_start_npc_detours_over)
+
+
 func _ready() -> void:
 	# Watches the input, for the on-screen key names (Controls). The root is still
 	# busy setting up autoloads, so the node is added a moment later.
@@ -1326,7 +1338,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
-	"_npc_vehicles", "_npc_people", "_npc_scan_in",
+	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 ]
 
 
@@ -3643,15 +3655,16 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if robots.has(who):
 		return "Only players can talk to characters."
-	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not _beside_in_dome(npc_id, who):
+	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not beside_in_dome(npc_id, who):
 		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
 	return ""
 
 
-## Slice 372: Dr. Lin walks into the dome, and a player in there with her talks face to
-## face, rover or no rover. The phone is not in the dome, so its rule is as it was.
-func _beside_in_dome(npc_id: String, player_id: String) -> bool:
-	return place_of(player_id) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
+## True when this player is in the dome with this character there. Slice 372: Dr. Lin walks
+## into the dome, and a player in there with her talks face to face, rover or no rover. The
+## phone is not in the dome, so its rule is as it was.
+func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
+	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
@@ -10673,6 +10686,68 @@ func npc_present(id: String) -> bool:
 	return NpcRounds.has(id) and (not NpcRounds.flare_only(id) or kestrel_present())
 
 
+func _mark_npc_detours_dirty() -> void:
+	_npc_detour_dirty = true
+
+
+## A farm put in place brings figures that already stand right among its own buildings.
+func _start_npc_detours_over() -> void:
+	_npc_detour_dirty = true
+	_npc_detour_key = []
+
+
+## The character's way round what players built (NpcDetours), {} to walk as authored.
+func npc_detour(id: String) -> Dictionary:
+	_ensure_npc_detours()
+	return _npc_detours.get(id, {})
+
+
+## Goes up whenever a detour changes.
+func npc_detour_revision() -> int:
+	_ensure_npc_detours()
+	return _npc_detour_revision
+
+
+## Works the detours out again, but only once something they depend on has changed.
+func _ensure_npc_detours() -> void:
+	if not _npc_detour_dirty:
+		return
+	_npc_detour_dirty = false
+	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces)]
+	if key == _npc_detour_key:
+		return
+	var fresh: bool = _npc_detour_key.is_empty()
+	_npc_detour_key = key
+	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
+	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken)
+	var old: Dictionary = _npc_detours
+	_npc_detours = {}
+	for id: String in NpcRounds.ids():
+		var detour: Dictionary = NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
+		if not detour.is_empty():
+			_npc_detours[id] = detour
+	if _npc_detours == old:
+		return
+	_npc_detour_revision += 1
+	# A guest's figures come from the host, who has done this already.
+	if fresh or FarmCommands.guest:
+		return
+	for id: String in npc_rounds:
+		if npc_rounds[id] is Dictionary:
+			npc_rounds[id] = NpcRounds.carried(npc_rounds[id], id, GameClock.get_hour(), old.get(id, {}), _npc_detours.get(id, {}))
+
+
+## The farm figures' ground places, for building refusals.
+func _npc_farm_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for id: String in NpcRounds.ids():
+		var pose: Dictionary = npc_pose(id)
+		if pose.get("zone") == NpcRounds.FARM:
+			out.append(pose["at"])
+	return out
+
+
 ## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
 ## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
 ## the figures walk on while the host is in the dome or away.
@@ -10681,6 +10756,7 @@ func tick_npc_rounds(seconds: float) -> void:
 		return
 	var hour: float = GameClock.get_hour()
 	var day: int = GameClock.get_day_index()
+	_ensure_npc_detours()  # a change of detour remaps the states before they step
 	_npc_scan_in -= seconds
 	var looked: bool = false
 	for id: String in NpcRounds.ids():
@@ -10690,12 +10766,12 @@ func tick_npc_rounds(seconds: float) -> void:
 		var before: Variant = npc_rounds.get(id)
 		var state: Dictionary = before if before is Dictionary else {}
 		# Only a figure out on the farm has anything to step round.
-		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0))).get("zone") == NpcRounds.FARM:
+		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:
 			looked = true
 			if _npc_scan_in <= 0.0:
 				_npc_scan_in = NPC_SCAN_S
 				_look_for_npc_obstacles()
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id))
 
 
 ## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
@@ -10724,7 +10800,9 @@ func _look_for_npc_obstacles() -> void:
 func npc_pose(id: String) -> Dictionary:
 	if not npc_present(id):
 		return {}
-	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour())
+	# The detour first: a change of detour remaps the state it then reads.
+	var detour: Dictionary = npc_detour(id)
+	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
 
 
 func _tick_molt(delta_days: float) -> void:
@@ -13932,6 +14010,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if not rover_lent:
 		for pose: Array in CoopWalkers.out.values():
 			walkers.append(Vector2(pose[0], pose[2]))
+	walkers.append_array(_npc_farm_places())
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
@@ -14421,6 +14500,7 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 		for pose: Array in CoopWalkers.out.values():
 			if pose.size() >= 3:
 				walkers.append(Vector2(pose[0], pose[2]))
+	walkers.append_array(_npc_farm_places())
 	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
 
 

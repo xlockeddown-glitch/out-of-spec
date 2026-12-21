@@ -1031,6 +1031,48 @@ func test_farm_stops_keep_clear_and_legs_miss_the_scenery() -> String:
 	return "\n".join(problems.slice(0, 12))
 
 
+## True when the line from `from` toward the iso camera stays clear of a box
+## (x, z rect, foot height and top height).
+func _line_hits_box(from: Vector3, way: Vector3, rect: Rect2, foot: float, top: float) -> bool:
+	for step: int in 161:
+		var at: Vector3 = from + way * (float(step) / 160.0) * 40.0
+		if at.y >= foot and at.y <= top and rect.grow(0.05).has_point(Vector2(at.x, at.z)):
+			return true
+	return false
+
+
+func test_farm_stops_near_the_bay_are_visible_from_the_iso_camera() -> String:
+	# The camera direction from the real IsoCamera, not a copied number.
+	var camera := IsoCamera.new()
+	var way: Vector3 = Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0)).z.normalized()
+	camera.free()
+	# Seed 0 scenery as boxes with believable heights: boulders, built things, signs.
+	var boxes: Array = []
+	for id: StringName in FarmBoulders.layout(0):
+		var half: Vector2 = FarmBoulders.half_size(id)
+		boxes.append([Rect2(FarmBoulders.layout(0)[id] - half, half * 2.0), 0.0, 4.5, str(id)])
+	for spot: Vector4 in BiomeData.spots(0):
+		boxes.append([Rect2(Vector2(spot.x, spot.y) - Vector2(spot.z, spot.w), Vector2(spot.z, spot.w) * 2.0), 0.0, 3.0, "a built thing"])
+	for sign_data: Dictionary in ExitSignposts.signs():
+		boxes.append([Rect2((sign_data["at"] as Vector2) - Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M, Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M * 2.0), 0.0, ExitSignposts.POST_HEIGHT_M + 0.6, "a signpost"])
+	var bay: Vector2 = Vector2(16.0, -2.0)
+	var checked: int = 0
+	# Dr. Lin's farm stops near Bram's bay (her midday stop is the one that moved).
+	var id: String = "lin"
+	for stop: Dictionary in NpcRounds.stops(id):
+		if stop["zone"] != "farm" or (stop["at"] as Vector2).distance_to(bay) > 16.0:
+			continue
+		checked += 1
+		for height: float in [0.3, 0.9, 1.6]:
+			var from := Vector3((stop["at"] as Vector2).x, height, (stop["at"] as Vector2).y)
+			for box: Array in boxes:
+				if (box[0] as Rect2).grow(0.05).has_point(stop["at"]):
+					continue  # the thing the stop itself stands at cannot hide it
+				if _line_hits_box(from, way, box[0], box[1], box[2]):
+					return "%s's %s h stop %s at %.1f m is hidden from the camera by %s." % [id, stop["hour"], stop["at"], height, box[3]]
+	return "" if checked >= 1 else "No farm stop near Bram's bay was checked."
+
+
 func test_dome_legs_miss_the_furniture_and_stops_hide_no_console() -> String:
 	var problems: Array[String] = []
 	for id: String in NpcRounds.ids():

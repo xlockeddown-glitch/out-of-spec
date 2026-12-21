@@ -142,11 +142,16 @@ func _open() -> void:
 	_field.edit()
 
 
+## For a screen that ends under the open note: where focus goes when the note closes.
+func return_focus_to(control: Control) -> void:
+	_previous_focus = control
+
+
 func _close(submit: bool) -> void:
 	_box.hide()
 	_closing = true
 	Input.mouse_mode = _mouse_mode
-	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
+	if is_instance_valid(_previous_focus) and _previous_focus.is_inside_tree() and _previous_focus.is_visible_in_tree():
 		_previous_focus.grab_focus()
 	_previous_focus = null
 	if submit and not _field.text.strip_edges().is_empty():
