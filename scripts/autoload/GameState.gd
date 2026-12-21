@@ -382,7 +382,7 @@ var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
 ## A player's Husbandry XP from beds today, in action_counts: "count" is the day index, not a
 ## count, and "xp" is what that day has paid. Kept there so a save and reload can't reset it.
-const BED_XP_TODAY: String = "lay_substrate_today"
+const BED_XP_TODAY: String = "today:lay_substrate"
 ## Where a caught tarantula came from, when it is not the wild: species id -> an origin
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
