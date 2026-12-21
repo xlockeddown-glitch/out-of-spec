@@ -113,6 +113,12 @@ func _e_does(farm: Node, at: Vector2, kind: String) -> String:
 	await _frames(3)
 	if str(farm.get(&"_claim_used")) != kind:
 		return "At %s E should %s like its prompt says, did '%s'." % [at, kind, farm.get(&"_claim_used")]
+	if kind in ["hook", "board"]:
+		var screen: Node = _tree().get_first_node_in_group(ClaimUI.GROUP)
+		if screen == null:
+			return "E for the %s should open the claim screen." % kind
+		screen.queue_free()
+		await _frames(2)
 	return ""
 
 
@@ -135,8 +141,6 @@ func test_e_prompt_and_press_agree_at_every_spot_in_order() -> String:
 		problem = "The scoop should be logged."
 	if problem == "":
 		problem = await _e_does(farm, ClaimCase.BOARD_AT, "hook")
-	if problem == "" and not ResourceLoader.exists("res://scripts/ui/claim_ui.gd") and not _log(farm).has(ClaimCase.line("no_screen")):
-		problem = "Without the claim screen, the hook says so."
 	GameState.claim_state.weighed = true
 	if problem == "":
 		problem = await _e_does(farm, ClaimCase.BOARD_AT, "board")

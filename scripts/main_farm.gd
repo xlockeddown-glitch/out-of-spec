@@ -825,14 +825,16 @@ func _claim_sight_target() -> Dictionary:
 func _use_claim(kind: String) -> void:
 	_claim_used = kind
 	if kind in ["hook", "board"]:
-		# The one place the claim's screen opens; a direct call once claim_ui.gd is merged.
-		var path: String = "res://scripts/ui/claim_ui.gd"
-		if ResourceLoader.exists(path):
-			(load(path) as Script).call("open_for", self, kind)
-		else:
-			_hud.push_log(ClaimCase.line("no_screen"))
+		ClaimUI.open_for(self, kind)
 		return
-	var why: String = str(await FarmCommands.request(StringName("claim_" + kind)))
+	var why: String = ""
+	match kind:
+		"scoop":
+			why = await FarmCommands.request(&"claim_scoop")
+		"plant":
+			why = await FarmCommands.request(&"claim_plant")
+		"pull":
+			why = await FarmCommands.request(&"claim_pull")
 	if is_inside_tree():
 		var said: String = ClaimPatch.use_log(kind, why)
 		if said != "":

@@ -8,10 +8,12 @@ extends Node3D
 ## Says Roz's verdict on a new stake, on every screen on the farm.
 signal stake_judged(text: String)
 
-const COLORS: Array[Color] = [Color("#f08a24"), Color("#ff7fb0")]
+## The same blue and purple as the claim board's map, lighter to show on the orange ground.
+const COLORS: Array[Color] = [Color("#3f9be8"), Color("#b264d6")]
 const RING_COLOR := Color("#ffd23f")
 const LENGTH_M: float = 45.0
-const RING_M: float = ClaimCase.PLANT_M
+## Good lines and a stake inside the ring are always good enough.
+const RING_M: float = ClaimCase.GOOD_M
 const RING_STEPS: int = 32
 const POP_S: float = 0.35
 

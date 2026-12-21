@@ -33,9 +33,9 @@ const LINE_SAME_M: float = 6.0
 const MIN_ANGLE_DEG: float = 15.0
 const PLANT_M: float = 1.5
 const PULL_M: float = 2.0
-const GOOD_M: float = 1.0
+const GOOD_M: float = 0.75
 const MIXED_DEG: float = 0.5
-const SHALLOW_M: float = 1.0
+const SHALLOW_M: float = GOOD_M
 const INVITE_DAY: int = 4
 
 ## The seams: SEAM_MIN to SEAM_MAX from CENTER, SEAM_APART apart, SEAM_CLEAR off the props.

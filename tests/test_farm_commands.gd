@@ -8,8 +8,6 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const NO_SCREEN_YET: Array[StringName] = [
 	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
 	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
-	# Slice 381 part A: part B wires the claim board and the V key.
-	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 ]
 ## Not actions, and not for a screen to call either.
 const RAW: Array[StringName] = [&"add_rover_usage", &"calibrate", &"park_rover", &"set_rover_uplink"]
