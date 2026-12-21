@@ -60,6 +60,12 @@ static func height_m(kind: Kind) -> float:
 static func build(piece: Node3D, kind: Kind) -> Node3D:
 	if kind == Kind.LATTICE:
 		return LandmarkDressing.model(piece, LATTICE_MODEL, VOXEL_M)
+	if CuteLook.enabled():
+		var file := "lab_quarter_" + str(Kind.keys()[kind]).to_lower()
+		var model := LandmarkDressing.model(piece, file, VOXEL_M)
+		if model != null:
+			model.name = "Tower_%s" % Kind.keys()[kind]
+			return model
 	var tower := MeshInstance3D.new()
 	tower.name = "Tower_%s" % Kind.keys()[kind]
 	tower.mesh = mesh(kind)

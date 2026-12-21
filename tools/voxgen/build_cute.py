@@ -5,6 +5,7 @@ from pathlib import Path
 import build_models as bm
 import cute_tractor
 from cute_structures import STRUCTURES as OWNED
+from cute_props import PROPS
 
 ROCK_PREFIXES = ("boulder_", "mesa_", "plateau_", "rim_", "terrace_", "basalt_")
 
@@ -28,6 +29,7 @@ def main() -> None:
     names = {Path(line.strip()).stem for line in args.models.read_text().splitlines() if line.strip()}
     if "tractor" in names:
         names.add("tractor_wide")
+    names.difference_update(PROPS)  # Owned by build_cute_props.py
     names, skipped = split_owned(names)
     if skipped:
         print("Skipping (owned by build_cute_structures.py):", ", ".join(sorted(skipped)))

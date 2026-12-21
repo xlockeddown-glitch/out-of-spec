@@ -11,6 +11,8 @@ extends Node3D
 ## terminal is clickable (a Clickable, layer 8, which blocks nothing); the panel
 ## is ShuttleUI. Every number is a stand-in [PLACEHOLDER].
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 const BIOME: StringName = &"landing_field"
 ## The slab's middle and its half-width (an 8 by 8 m slab), south of the biome's
 ## rover pad and its sign.
@@ -305,6 +307,10 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	beam.position = Vector3(0.0, 0.0, GANTRY_Z_M)
 	_gantry.add_child(beam)
 	_beam = beam
+	if CuteLook.enabled():
+		for post: MeshInstance3D in _posts:
+			CuteProps.column(post, GANTRY_HEIGHT_M, GANTRY_POST_M * 1.65, CuteProps.INK)
+		CuteProps.header(beam, GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_POST_M, CuteProps.CORAL)
 	add_child(_gantry)
 	# The terminal: a post, a screen on its north face and a clickable box.
 	_terminal = Node3D.new()
@@ -383,6 +389,8 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 func _seat(post: MeshInstance3D, foot: float, top: float, height: float) -> void:
 	post.position.y = (top + foot) * 0.5
 	post.scale.y = (top - foot) / height
+	if CuteLook.enabled():
+		CuteProps.hold_trims(post, height)
 
 
 ## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.

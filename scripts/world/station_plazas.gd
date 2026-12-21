@@ -7,6 +7,8 @@ extends Node3D
 ## Display only: nothing is saved or sent, and the placement comes from the data alone, so every
 ## seed and every guest gets the same plazas. Meshes and numbers are stand-ins [PLACEHOLDER].
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 const LAMPS_PER_PLAZA: int = 4
 ## Lamps stand at this fraction of the plaza's radius from its middle.
 const LAMP_RING: float = 0.72
@@ -146,6 +148,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			_heads.append(head)
 			head.position = Vector3(0.0, POST_HEIGHT_M + HEAD_SIZE_M * 0.5, 0.0)
 			post.add_child(head)
+			if CuteLook.enabled():
+				CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
 			add_child(post)
 			index += 1
 		var sign_spot: Vector2 = DrawnPosts.plaza_sign(plaza) if CuteLook.enabled() else sign_at(plaza)
@@ -177,4 +181,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		label.outline_size = 0
 		label.position = Vector3(0.0, 0.0, BOARD_SIZE.z * 0.5 + 0.005)
 		board.add_child(label)
+		if CuteLook.enabled():
+			CuteProps.sign(sign_pole, board, SIGN_POST_M, BOARD_SIZE)
+			board.material_override = TunnelLook.flat_mat(CuteProps.INK)
+			label.modulate = CuteProps.CREAM
 		add_child(board_post)

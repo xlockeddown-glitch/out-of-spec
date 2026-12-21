@@ -5,6 +5,8 @@ extends Node3D
 ## becomes a lit beacon once one is placed. Shows only; no rules.
 ## Palette and sizes are [PLACEHOLDER] via TunnelLook (ScopeTheme colours only).
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 const STEEL: Color = TunnelLook.STEEL
 const DARK: Color = TunnelLook.BASALT_DARK
 const CYAN: Color = TunnelLook.CRYSTAL
@@ -54,6 +56,9 @@ func spot_node(spot_id: String) -> Node3D:
 
 
 func _add_unplaced_pad(spot: Node3D) -> void:
+	if CuteLook.enabled():
+		CuteProps.pad(spot)
+		return
 	# Stepped basalt socket ring with brass anchor lugs and a teal core [PLACEHOLDER].
 	spot.add_child(_part(_cylinder(0.82, 0.08), Vector3(0.0, 0.04, 0.0), _flat(TunnelLook.BASALT_DARK)))
 	spot.add_child(_part(_cylinder(0.68, 0.06), Vector3(0.0, 0.06, 0.0), _flat(TunnelLook.BASALT_MID)))
@@ -64,13 +69,16 @@ func _add_unplaced_pad(spot: Node3D) -> void:
 
 
 func _add_beacon(spot: Node3D) -> void:
-	# Stepped basalt plinth, brass collar, steel mast, and glowing teal cap [PLACEHOLDER].
-	spot.add_child(_part(_cylinder(0.42, 0.12), Vector3(0.0, 0.06, 0.0), _flat(DARK)))
-	spot.add_child(_part(_cylinder(0.28, 0.10), Vector3(0.0, 0.16, 0.0), _flat(TunnelLook.BASALT_MID)))
-	spot.add_child(_part(_cylinder(0.12, 0.12), Vector3(0.0, 0.26, 0.0), _flat(TunnelLook.BRASS)))
-	spot.add_child(_part(_cylinder(0.06, 1.15), Vector3(0.0, 0.80, 0.0), _flat(STEEL)))
-	spot.add_child(_part(_box(Vector3(0.22, 0.06, 0.22)), Vector3(0.0, 1.32, 0.0), _flat(TunnelLook.BRASS)))
-	spot.add_child(_part(_sphere(0.16), Vector3(0.0, 1.44, 0.0), _glow(CYAN, 1.6)))
+	if CuteLook.enabled():
+		CuteProps.beacon(spot, 0.0, false)
+	else:
+		# Stepped basalt plinth, brass collar, steel mast, and glowing teal cap [PLACEHOLDER].
+		spot.add_child(_part(_cylinder(0.42, 0.12), Vector3(0.0, 0.06, 0.0), _flat(DARK)))
+		spot.add_child(_part(_cylinder(0.28, 0.10), Vector3(0.0, 0.16, 0.0), _flat(TunnelLook.BASALT_MID)))
+		spot.add_child(_part(_cylinder(0.12, 0.12), Vector3(0.0, 0.26, 0.0), _flat(TunnelLook.BRASS)))
+		spot.add_child(_part(_cylinder(0.06, 1.15), Vector3(0.0, 0.80, 0.0), _flat(STEEL)))
+		spot.add_child(_part(_box(Vector3(0.22, 0.06, 0.22)), Vector3(0.0, 1.32, 0.0), _flat(TunnelLook.BRASS)))
+		spot.add_child(_part(_sphere(0.16), Vector3(0.0, 1.44, 0.0), _glow(CYAN, 1.6)))
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 1.44, 0.0)
 	light.light_color = CYAN
@@ -84,15 +92,21 @@ func _build_rack() -> void:
 	rack.name = "BeaconRack"
 	rack.position = LavaHub.rack_position()
 	add_child(rack)
-	# Stepped basalt plinth, steel posts with brass gussets, timber top beam [PLACEHOLDER].
-	rack.add_child(_part(_box(Vector3(2.0, 0.16, 0.84)), Vector3(0.0, 0.08, 0.0), _flat(DARK)))
-	rack.add_child(_part(_box(Vector3(1.8, 0.10, 0.64)), Vector3(0.0, 0.20, 0.0), _flat(TunnelLook.BASALT_MID)))
-	for x: float in [-0.85, 0.85]:
-		rack.add_child(_part(_box(Vector3(0.14, 1.35, 0.14)), Vector3(x, 0.82, 0.0), _flat(STEEL)))
-		rack.add_child(_part(_box(Vector3(0.20, 0.14, 0.20)), Vector3(x, 1.42, 0.0), _flat(TunnelLook.BRASS)))
-	rack.add_child(_part(_box(Vector3(2.05, 0.14, 0.18)), Vector3(0.0, 1.52, 0.0), _flat(TunnelLook.TIMBER)))
+	if CuteLook.enabled():
+		CuteProps.rack(rack)
+	else:
+		# Stepped basalt plinth, steel posts with brass gussets, timber top beam [PLACEHOLDER].
+		rack.add_child(_part(_box(Vector3(2.0, 0.16, 0.84)), Vector3(0.0, 0.08, 0.0), _flat(DARK)))
+		rack.add_child(_part(_box(Vector3(1.8, 0.10, 0.64)), Vector3(0.0, 0.20, 0.0), _flat(TunnelLook.BASALT_MID)))
+		for x: float in [-0.85, 0.85]:
+			rack.add_child(_part(_box(Vector3(0.14, 1.35, 0.14)), Vector3(x, 0.82, 0.0), _flat(STEEL)))
+			rack.add_child(_part(_box(Vector3(0.20, 0.14, 0.20)), Vector3(x, 1.42, 0.0), _flat(TunnelLook.BRASS)))
+		rack.add_child(_part(_box(Vector3(2.05, 0.14, 0.18)), Vector3(0.0, 1.52, 0.0), _flat(TunnelLook.TIMBER)))
 	rack.add_child(_label("BEACON RACK", Vector3(0.0, 2.05, 0.0)))
-	TunnelLook.add_rubble_pile(rack, RUBBLE_OFFSET, RUBBLE_SCALE)
+	if CuteLook.enabled():
+		CuteProps.rubble(rack, RUBBLE_OFFSET, RUBBLE_SCALE)
+	else:
+		TunnelLook.add_rubble_pile(rack, RUBBLE_OFFSET, RUBBLE_SCALE)
 	_rack_beacons = Node3D.new()
 	_rack_beacons.name = "Beacons"
 	rack.add_child(_rack_beacons)
@@ -106,6 +120,9 @@ func _show_rack(placed: int) -> void:
 		child.queue_free()
 	for i: int in maxi(LavaHub.SPOTS.size() - placed, 0):
 		var x: float = -0.5 + 0.5 * i
+		if CuteLook.enabled():
+			CuteProps.beacon(_rack_beacons, x, true)
+			continue
 		_rack_beacons.add_child(_part(_cylinder(0.10, 0.08), Vector3(x, 0.29, 0.0), _flat(TunnelLook.BRASS)))
 		_rack_beacons.add_child(_part(_cylinder(0.05, 0.86), Vector3(x, 0.72, 0.0), _flat(STEEL)))
 		_rack_beacons.add_child(_part(_sphere(0.12), Vector3(x, 1.22, 0.0), _glow(CYAN, 1.2)))
