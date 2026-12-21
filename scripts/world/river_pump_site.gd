@@ -6,7 +6,7 @@ extends Node3D
 ## outfall with four distinct flow states, and four corner survey stakes on PLANT_PAD.
 ## Positions, sizes, colours and copy are [PLACEHOLDER].
 
-const STATION := Rect2(-41.0, 10.0, 17.0, 5.6)
+const STATION := Rect2(-41.0, 9.7, 17.0, 5.9)
 const PLANT_PAD := Rect2(-32.0, 5.0, 10.0, 5.6)
 const DIG_REFUSAL: String = "Leave the ground by the river pump clear."  # [PLACEHOLDER]
 

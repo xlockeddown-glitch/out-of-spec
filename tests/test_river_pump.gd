@@ -196,11 +196,17 @@ func test_reach_roles_and_state_validation() -> String:
 			return "The manager must not work the pump."
 		if RiverPump.problem(snapshot) != "":
 			return "A fresh state should validate."
-		for change: Dictionary in [{"speed": 26}, {"factor": NAN}, {"flowing": "flood"}, {"last": "mystery"}, {"trim_before": 41}, {"runs": -1}, {"wat": true}]:
+		for change: Dictionary in [{"speed": 13.5}, {"on": 1}, {"factor": NAN}, {"dial_after": INF}, {"flowing": "flood"}, {"last": "mystery"}, {"trim_before": "x"},
+				{"runs": -1}, {"hours": -1.0}, {"tests": {"before": {}}}, {"proof": {"ok": true}}, {"wat": true}]:
 			if RiverPump.problem(snapshot.merged(change, true)) == "":
 				return "problem() accepted %s." % [change]
-		if RiverPump.secret_problem({"gauge": "before", "offset": 25.0, "meter": 1.1}) == "":
-			return "A positive before offset must be refused."
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		for secret: Dictionary in [{"gauge": "middle", "offset": 25.0, "meter": 1.1}, {"gauge": "after", "offset": "x", "meter": 1.1},
+				{"gauge": "after", "offset": 25.0, "meter": NAN}, {"gauge": "after", "offset": 25.0}, {"gauge": "after", "offset": 25.0, "meter": 1.1, "wat": 1}]:
+			if RiverPump.secret_problem(secret) == "" or farm.farm_from_dict(saved.merged({"river_secret": secret}, true)) == "":
+				return "A save with the secret %s must be refused." % [secret]
+		if farm.farm_from_dict(saved.merged({"river_state": snapshot.merged({"speed": 13.5}, true)}, true)) == "":
+			return "A save with half a speed notch must be refused."
 		return ""
 	)
 
@@ -365,4 +371,180 @@ func test_the_meter_counts_on_when_the_tank_spills() -> String:
 		if not proof.spilled or proof.gross_kg != 140.0 or proof.meter_l < 500.0:
 			return "A ten minute run should leave a full tank and a meter far past it: %s" % [proof]
 		return RiverPump.problem(farm.river_state)
+	)
+
+
+## A pump with both gauges tested, water running and the meter proved, as a save holds it.
+func _worked_save(farm: GameStateScript, walkers: Node) -> Dictionary:
+	_prime(farm)
+	farm.owned_standards[WD1] = 0
+	_test_all(farm)
+	farm.river_trim("after", HOST)
+	farm.river_test("after", MinigameScore.SKIPPED, HOST)
+	farm.river_power(true, HOST)
+	farm.river_speed(15, HOST)
+	_meter(walkers)
+	farm.river_prove(180.0, HOST)
+	farm.river_set_meter(HOST)
+	farm.river_prove(180.0, HOST)
+	return bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+
+
+## Loads `saved`, wakes the pump, and says what is wrong if that isn't settled at once.
+func _reload(farm: GameStateScript, saved: Dictionary) -> String:
+	var refused: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(saved)))
+	if refused != "":
+		return "The save was refused: " + refused
+	RiverPump.wake(farm)
+	if RiverPump.problem(farm.river_state) != "" or RiverPump.secret_problem(farm.river_secret) != "":
+		return "The repaired pump would not save."
+	var state: Dictionary = farm.river_state.duplicate(true)
+	var secret: Dictionary = farm.river_secret.duplicate(true)
+	RiverPump.wake(farm)
+	return "" if farm.river_state == state and farm.river_secret == secret else "A second wake changed the pump again."
+
+
+func test_a_pump_saved_under_other_numbers_loads_and_is_put_right() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var saved: Dictionary = _worked_save(farm, walkers)
+		if not RiverPump.ready(farm):
+			return "The pump should be ready before this test starts: %s" % [farm.river_state]
+		var good: Dictionary = saved.river_state
+		var why: String = _reload(farm, saved)
+		if why != "" or farm.river_state != good:
+			return "A good save should come back as it was. " + why
+		var other_test := {"ref": [100.0, 200.0], "dial": [100.0, 200.0], "ok": true}
+		# What the save holds, then what a farm shows once it is awake.
+		var cases: Array[Array] = [
+			[{"speed": 40}, {"speed": RiverPump.whole("SPEED_MAX"), "tests": good.tests, "proof": good.proof}],
+			[{"trim_before": 55}, {"trim_before": RiverPump.whole("TRIM_MAX"), "tests": {"before": {}, "after": good.tests.after}, "proof": good.proof}],
+			[{"factor": 2.0}, {"factor": RiverPump.num("FACTOR_MAX"), "tests": good.tests, "proof": {}}],
+			[{"proof": good.proof.merged({"tare_kg": 5.0}, true)}, {"factor": good.factor, "tests": good.tests, "proof": {}}],
+			[{"tests": {"before": good.tests.before, "after": other_test}}, {"tests": {"before": good.tests.before, "after": {}}, "proof": good.proof}],
+		]
+		for case: Array in cases:
+			why = _reload(farm, saved.merged({"river_state": good.merged(case[0], true)}, true))
+			if why != "":
+				return "%s: %s" % [case[0], why]
+			for key: String in case[1]:
+				if farm.river_state[key] != case[1][key]:
+					return "Loaded with %s, %s should be %s, got %s." % [case[0], key, case[1][key], farm.river_state[key]]
+		# An error today's numbers can't draw is drawn again, and the work done on it starts over.
+		for secret: Dictionary in [{"gauge": "after", "offset": 60.0, "meter": 1.12}, {"gauge": "before", "offset": 25.0, "meter": 1.12},
+				{"gauge": "after", "offset": 25.0, "meter": 1.5}]:
+			why = _reload(farm, saved.merged({"river_secret": secret}, true))
+			var state: Dictionary = farm.river_state
+			if why != "" or farm.river_secret != RiverPump.draw_secret(farm.world_seed):
+				return "The secret %s should be drawn again. %s" % [secret, why]
+			if state.trim_after != 0 or state.factor != RiverPump.num("FACTOR_START") or state.proof != {} or state.tests != {"before": {}, "after": {}}:
+				return "With a new secret the old trims and results should go: %s" % [state]
+			if not state.on or state.speed != 15 or state.hours != good.hours:
+				return "A new secret should leave the pump running as it was: %s" % [state]
+		return ""
+	)
+
+
+## Runs `body` with some of the data file's numbers changed.
+func _with_numbers(changes: Dictionary, body: Callable) -> String:
+	var model: Dictionary = DataManager._raw[&"river_pump"]["model"]
+	var held: Dictionary = model.duplicate(true)
+	model.merge(changes, true)
+	var result: Variant = body.call()
+	model.clear()
+	model.merge(held)
+	return result if result is String else "The test stopped early."
+
+
+func test_changing_the_data_file_does_not_lock_a_farm_out() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var saved: Dictionary = _worked_save(farm, walkers)
+		for change: Dictionary in [{"OFFSET_MIN": 31, "OFFSET_MAX": 35}, {"METER_MIN": 1.2, "METER_MAX": 1.3}, {"METER_STEP": 0.05},
+				{"SPEED_MAX": 10}, {"TRIM_MAX": 20.0}, {"TARE_KG": 25.0}, {"TANK_L": 60.0}, {"PROVE_MIN_S": 200.0}, {"PROVE_MAX_S": 170.0},
+				{"TEST_POINTS": [100.0, 200.0]}, {"FACTOR_MIN": 0.95}]:
+			var why: String = _with_numbers(change, func() -> String:
+				var refused: String = _reload(farm, saved)
+				if refused != "":
+					return refused
+				return "" if farm.river_state != saved.river_state else "The change made no difference to the pump."
+			)
+			if why != "":
+				return "With %s in the data file: %s" % [change, why]
+		return _reload(farm, saved)
+	)
+
+
+func test_a_short_run_keeps_the_last_good_one() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_worked_save(farm, walkers)
+		var proof: Dictionary = farm.river_state.proof.duplicate(true)
+		var day: float = GameClock.elapsed_days
+		var answer: Dictionary = farm.river_prove(RiverPump.num("PROVE_MIN_S") - 1.0, HOST)
+		if not answer.ok or answer.line != RiverPump.line("prove_short") or farm.river_state.last != "prove_short" or GameClock.elapsed_days == day:
+			return "A short run should cost its time and say it proves nothing: %s" % [answer.line]
+		if farm.river_state.proof != proof or not RiverPump.ready(farm):
+			return "A short run should leave the last good run standing."
+		return ""
+	)
+
+
+func test_a_trim_says_what_it_really_changed() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		return _with_numbers({"TRIM_MAX": 20.0}, func() -> String:
+			_prime(farm)
+			farm.owned_standards[WD1] = 0
+			farm.river_test("after", MinigameScore.SKIPPED, HOST)
+			var said: String = farm.river_trim("after", HOST).line
+			if farm.river_state.trim_after != -20 or said != RiverPump.line("trimmed") % [RiverPump.line("gauge_after"), SP811.number(-20.0, 0)]:
+				return "A trim stopped by its limit should say what it changed: %s, %s." % [farm.river_state.trim_after, said]
+			return ""
+		)
+	)
+
+
+func test_a_spill_goes_by_the_stopwatch() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_prime(farm)
+		farm.river_power(true, HOST)
+		farm.river_speed(18, HOST)
+		_meter(walkers)
+		var day: float = GameClock.elapsed_days
+		var full_s: float = RiverPump.num("TANK_L") * 60.0 / RiverPump.true_flow_lpm(farm)
+		for run: int in 12:
+			GameClock.elapsed_days = day
+			farm.river_prove(full_s, HOST)
+			if farm.river_state.proof.spilled or farm.river_state.proof.gross_kg > 140.0:
+				return "Stopped as the tank fills, run %d should not spill: %s" % [run, farm.river_state.proof]
+			GameClock.elapsed_days = day
+			farm.river_prove(full_s + 0.5, HOST)
+			if not farm.river_state.proof.spilled or farm.river_state.proof.gross_kg != 140.0:
+				return "Stopped after the tank filled, run %d should have spilled: %s" % [run, farm.river_state.proof]
+		return ""
+	)
+
+
+## The panel's hint: "A longer run is surer". One second out counts for less in it.
+func test_a_long_run_always_proves_a_set_meter_and_a_short_one_may_not() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_prime(farm)
+		farm.river_power(true, HOST)
+		farm.river_speed(15, HOST)
+		_meter(walkers)
+		var day: float = GameClock.elapsed_days
+		var failed: Dictionary[float, int] = {RiverPump.num("PROVE_MIN_S"): 0, 180.0: 0}
+		for seconds: float in failed:
+			for run: int in 60:
+				GameClock.elapsed_days = day
+				farm.river_state.factor = 1.0
+				farm.river_state.proof = {}
+				farm.river_state.runs = run * 2
+				RiverPump._settle(farm)
+				farm.river_prove(seconds, HOST)
+				if RiverPump.meter_ok(farm):
+					return "The meter as found should fail a %s s run." % seconds
+				farm.river_set_meter(HOST)
+				farm.river_prove(seconds, HOST)
+				failed[seconds] += 0 if RiverPump.meter_ok(farm) else 1
+		if failed[180.0] != 0 or failed[RiverPump.num("PROVE_MIN_S")] == 0 or failed[RiverPump.num("PROVE_MIN_S")] > 30:
+			return "A set meter should always pass at 180 s, and mostly at the shortest run: %s of 60 failed." % [failed]
+		return ""
 	)

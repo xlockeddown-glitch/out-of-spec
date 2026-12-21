@@ -8,6 +8,7 @@ const MODELS: Array[String] = [
 	"well_gauge", "env_survey_stake_flag",
 ]
 const SEED: int = 389
+const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
 
 
 func _has_fallback(node: Node) -> bool:
@@ -323,3 +324,72 @@ func test_old_save_settling_on_pump_and_plant_pad() -> String:
 	gs.free()
 	FarmCommands.guest = saved_guest
 	return problem
+
+
+func test_every_collider_stands_on_the_kept_ground() -> String:
+	var site: RiverPumpSite = RiverPumpSite.build()
+	var outside: Array[String] = []
+	var count: int = 0
+	for body: Node in site.find_children("*", "StaticBody3D", true, false):
+		var shape_node := body.get_child(0) as CollisionShape3D
+		var box := shape_node.shape as BoxShape3D
+		var at: Vector3 = (body.get_parent() as Node3D).transform * (body as Node3D).transform * shape_node.position
+		var foot := Rect2(at.x - box.size.x * 0.5, at.z - box.size.z * 0.5, box.size.x, box.size.z)
+		count += 1
+		# A hair of slack: positions are 32-bit.
+		if not RiverPumpSite.STATION.grow(0.001).encloses(foot):
+			outside.append("%s %s" % [body.get_parent().name, foot])
+	site.free()
+	if count < 8:
+		return "Expected at least eight colliders, found %d." % count
+	return "" if outside.is_empty() else "Outside the station's kept ground: %s" % [outside]
+
+
+## A whole save from before the pump, loaded with the site up: what the moved boulder landed on
+## goes back to stock before the pump wakes, a rover parked there is pushed out, and it all
+## happens once.
+func test_an_old_save_loads_clear_of_the_moved_boulder() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var saved: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+		var tree := Engine.get_main_loop() as SceneTree
+		var site: RiverPumpSite = RiverPumpSite.build()
+		tree.root.add_child(site)
+		var rock: Vector2 = FarmBoulders.position_of(&"RockA", 1)
+		var under: Vector2i = Terrain.cell_at(rock)
+		var old: Dictionary = saved.duplicate(true)
+		old.erase("river_state")
+		old.erase("river_secret")
+		old.world_seed = 1
+		old.structures = {under: {"kind": "fence", "rot": 0, "wear": 0}}
+		old.stone_pieces = {}
+		old.dug = {}
+		old.stone = 0
+		old.rover_transforms = (old.rover_transforms as Dictionary).merged({GameState.ROVER: Transform3D(Basis.IDENTITY, Vector3(rock.x, 0.0, rock.y))}, true)
+		var problem: String = GameState.farm_from_dict(old)
+		if problem == "":
+			problem = _clear_of_boulder(rock, under)
+		if problem == "" and GameState.river_state.is_empty():
+			problem = "The site should have woken the pump."
+		if problem == "":
+			# The pump is in the save now. A fence put there since is the player's own business.
+			var again: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+			again.structures = {under: {"kind": "fence", "rot": 0, "wear": 0}}
+			problem = GameState.farm_from_dict(again)
+			if problem == "" and not GameState.structures.has(under):
+				problem = "A second load should not clear the ground again."
+		site.free()
+		var restored: String = GameState.farm_from_dict(saved)
+		return problem if problem != "" else restored)
+
+
+func _clear_of_boulder(rock: Vector2, under: Vector2i) -> String:
+	if GameState.structures.has(under) or GameState.stone != int(Structures.cost_of("fence").get("stone", 0)):
+		return "The fence under the moved boulder should be back in stock: %d stone." % GameState.stone
+	var pose: Vector3 = (GameState.rover_transforms[GameState.ROVER] as Transform3D).origin
+	var gap: Vector2 = (Vector2(pose.x, pose.z) - rock).abs()
+	var half: Vector2 = FarmBoulders.half_size(&"RockA")
+	if gap.x < half.x and gap.y < half.y:
+		return "The rover is still under the moved boulder, %s from its middle." % gap
+	if RiverPumpSite.on_footprint(Terrain.cell_at(Vector2(pose.x, pose.z))):
+		return "The rover was pushed onto the pump's ground."
+	return ""

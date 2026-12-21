@@ -50,10 +50,15 @@ func test_guest_direct_call_is_refused_and_late_join_has_state_only() -> String:
 		RiverPump.wake(farm)
 		var before: Dictionary = copy.river_state.duplicate(true)
 		FarmCommands.guest = true
-		var refused: Dictionary = copy.river_speed(15, copy.local_player_id)
+		var me: String = copy.local_player_id
+		var refused: Array[Dictionary] = [copy.river_power(true, me), copy.river_speed(15, me), copy.river_listen(me),
+			copy.river_test("before", 90, me), copy.river_trim("before", me), copy.river_prove(120.0, me), copy.river_set_meter(me)]
 		FarmCommands.guest = false
-		if refused.ok or refused.line != RiverPump.line("not_host") or copy.river_state != before:
-			return "A guest's direct call should be refused."
+		for i: int in refused.size():
+			if refused[i].ok or refused[i].line != RiverPump.line("not_host"):
+				return "A guest's direct call %d should be refused: %s" % [i, refused[i].line]
+		if copy.river_state != before:
+			return "A guest's direct calls should change nothing."
 		var late: Node = _join()
 		if late == null:
 			return "The late guest got no farm."

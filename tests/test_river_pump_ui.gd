@@ -28,6 +28,16 @@ class FakeHelper:
 		return next_score
 
 
+## Plays the panel's own game scene, as the farm does.
+class RealHelper:
+	extends FakeHelper
+
+	func _play_farm_minigame(game: Control, _game_id: String, motion_seed: int, play_round: Callable, _can_continue: Callable, _counts: bool) -> int:
+		calls += 1
+		play_round.call(motion_seed)
+		return await Signal(game, &"finished")
+
+
 var _fake: FakeHelper
 
 
@@ -99,7 +109,7 @@ func _shows(text: String) -> bool:
 	if not is_instance_valid(_screen):
 		return false
 	for label: Label in _screen.find_children("*", "Label", true, false):
-		if not label.is_queued_for_deletion() and text in label.text:
+		if not label.is_queued_for_deletion() and PlayerText.glue(text) in PlayerText.glue(label.text):
 			return true
 	return false
 
@@ -394,3 +404,100 @@ func test_every_ui_line_is_used_and_named() -> String:
 		if RiverPump.line(found.get_string(1)) == "":
 			return "The panel asks for a line that is not in the data: %s." % found.get_string(1)
 	return ""
+
+
+## A guest's answer comes before the farm it changed, so quick presses must build on the answer.
+func test_a_guest_can_press_faster_than_the_farm_arrives() -> String:
+	return await _run(func(_from: Node) -> void:
+		var host: Array[Dictionary] = [GameState.river_state.duplicate(true)]
+		var old_remote: Callable = FarmCommands.remote
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			await _tree.process_frame
+			var seen: Dictionary = GameState.river_state
+			GameState.set_block_signals(true)
+			FarmCommands.guest = false
+			GameState.river_state = host[0]
+			var answer: Variant = GameState.callv(action, arguments)
+			host[0] = GameState.river_state.duplicate(true)
+			GameState.river_state = seen
+			FarmCommands.guest = true
+			GameState.set_block_signals(false)
+			return answer
+		FarmCommands.guest = true
+		var first: int = RiverPump.whole("START_SPEED")
+		_open(_holder)
+		_screen._speed(1)
+		_screen._speed(1)
+		for i: int in 8:
+			await _tree.process_frame
+		if host[0].speed != first + 2 or GameState.river_state.speed != first or not _shows(RiverPump.line("ui_speed_of") % [SP811.number(float(first + 2), 0), SP811.number(RiverPump.num("SPEED_MAX"), 0)]):
+			_problems.append("Two quick presses should be two notches on the host and on the panel: host %s, panel %s." % [host[0].speed, _screen.shown.state.speed])
+		for on: bool in [true, false, true]:
+			_screen._power()
+			for i: int in 4:
+				await _tree.process_frame
+			if host[0].on != on:
+				_problems.append("Each press of the power button should turn it over, got %s for %s." % [host[0].on, on])
+		if GameState.river_state.on or not _screen.shown.state.on:
+			_problems.append("The panel should show the host's answer while the farm is on its way.")
+		# The farm arrives, with a notch someone else turned.
+		GameState.river_state = host[0].merged({"speed": 9}, true)
+		GameState.river_changed.emit()
+		await _tree.process_frame
+		if not _screen._ahead.is_empty() or _screen.shown.state != GameState.river_state:
+			_problems.append("Once the farm arrives the panel should show the farm.")
+		FarmCommands.remote = old_remote)
+
+
+func test_a_short_run_shows_above_the_last_good_one() -> String:
+	return await _run(func(_from: Node) -> void:
+		_stand(RiverPump.METER_AT)
+		GameState.river_state.proof = {"seconds": 120.0, "tare_kg": 20.0, "gross_kg": 80.0, "meter_l": 60.0, "spilled": false, "ok": true, "error_pct": 0.0}
+		GameState.river_state.last = "prove_ok"
+		_open(_holder)
+		if _shows(RiverPump.line("ui_verdict_short")) or not _shows(RiverPump.line("ui_verdict_within") % SP811.number(RiverPump.num("PROVE_TOL_PCT"), 1)):
+			_problems.append("A good run should show its verdict alone.")
+		GameState.river_state.last = "prove_short"
+		GameState.river_changed.emit()
+		await _tree.process_frame
+		if not _shows(RiverPump.line("ui_verdict_short")) or not _shows(RiverPump.line("ui_verdict_within") % SP811.number(RiverPump.num("PROVE_TOL_PCT"), 1)):
+			_problems.append("After a short run both it and the last good run should show."))
+
+
+## Keys go to the real game while it is up: a stroke for accept, a skip for cancel, and the
+## panel stays open.
+func test_the_real_game_takes_the_keys_on_the_panel() -> String:
+	_fake = RealHelper.new()
+	return await _run(func(from: Node) -> void:
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		GameState.owned_standards[WD1] = 0
+		_open(from)
+		_screen.button_for("test_before").pressed.emit()
+		await _tree.process_frame
+		await _tree.process_frame
+		var game: PumpToPoints = _screen._game
+		if game == null or not game.is_playing():
+			_problems.append("The gauge test should start the real game.")
+			return
+		_push(&"ui_accept")
+		if game._pressure <= 0.0:
+			_problems.append("Accept should be a stroke of the hand pump.")
+		_push(&"ui_cancel")
+		for i: int in 4:
+			await _tree.process_frame
+		if not is_instance_valid(_screen) or _screen.is_queued_for_deletion() or _screen._playing:
+			_problems.append("Cancel should end the game and leave the panel open.")
+		elif not bool((GameState.river_state.tests.before as Dictionary).get("ok", false)):
+			_problems.append("A skipped game should still take the test: %s" % [GameState.river_state.tests])
+		_push(&"ui_cancel")
+		await _tree.process_frame
+		if is_instance_valid(_screen) and not _screen.is_queued_for_deletion():
+			_problems.append("With the game done, cancel should close the panel."), _fake)
+
+
+func _push(action: StringName) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		_tree.root.push_input(event)

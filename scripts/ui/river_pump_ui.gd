@@ -47,6 +47,9 @@ var _tank: TankGauge
 var _spill_label: Label
 ## The last view shown (tests read it).
 var shown: Dictionary = {}
+## On a guest, the host's own view from its last answer. The answer comes before the farm it
+## changed does, so this stands in until that arrives (_changed()).
+var _ahead: Dictionary = {}
 
 
 static func line(key: String) -> String:
@@ -179,7 +182,7 @@ func _process(delta: float) -> void:
 	if not _filling:
 		return
 	_fill_seconds += delta * TANK_CLOCK_RATE
-	var view: Dictionary = RiverPump.view(GameState)
+	var view: Dictionary = _view()
 	var state: Dictionary = view.get("state", {}) as Dictionary
 	if bool(state.get("on", false)) != _fill_on or int(state.get("speed", 0)) != _fill_speed:
 		_cancel_fill(line("ui_fill_changed"))
@@ -191,9 +194,21 @@ func _process(delta: float) -> void:
 	_show_fill(view)
 
 
+func _view() -> Dictionary:
+	return RiverPump.view(GameState) if _ahead.is_empty() else _ahead
+
+
+## Keeps what a host's answer says about the pump, when this farm has not caught up with it.
+func _take(answer: Variant) -> void:
+	_message.text = PlayerText.glue(said_by(answer))
+	var told: Variant = (answer as Dictionary).get("view") if answer is Dictionary else null
+	_ahead = told if FarmCommands.guest and told is Dictionary and told.get("state") != GameState.river_state else {}
+
+
 func _changed() -> void:
+	_ahead = {}
 	if _filling:
-		var view: Dictionary = RiverPump.view(GameState)
+		var view: Dictionary = _view()
 		var state: Dictionary = view.get("state", {}) as Dictionary
 		if bool(state.get("on", false)) != _fill_on or int(state.get("speed", 0)) != _fill_speed:
 			_cancel_fill(line("ui_fill_changed"))
@@ -242,7 +257,7 @@ func _refresh() -> void:
 	_clock_label = null
 	_tank = null
 	_spill_label = null
-	var view: Dictionary = RiverPump.view(GameState)
+	var view: Dictionary = _view()
 	shown = view
 	var title := _text(_header, line("ui_meter_title" if _at_meter else "ui_title"), 30, ScopeTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -488,10 +503,11 @@ func _meter_page(view: Dictionary) -> void:
 func _worksheet(parent: Control, view: Dictionary) -> void:
 	var state: Dictionary = view.get("state", {}) as Dictionary
 	var proof: Dictionary = state.get("proof", {}) as Dictionary
+	if str(state.get("last", "")) == "prove_short":
+		# The last good run, if there is one, still stands below.
+		_text(parent, line("ui_verdict_short"), BODY, ScopeTheme.CARD_ALERT)
 	if proof.is_empty():
-		if str(state.get("last", "")) == "prove_short":
-			_text(parent, line("ui_verdict_short"), BODY, ScopeTheme.CARD_ALERT)
-		elif str(state.get("last", "")) == "meter_set":
+		if str(state.get("last", "")) == "meter_set":
 			_text(parent, line("ui_prove_again"), BODY, INK)
 		return
 	var card := _card(parent, SHEET)
@@ -536,7 +552,7 @@ func _settle(answer: Variant) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	_message.text = PlayerText.glue(said_by(answer))
+	_take(answer)
 	_refresh()
 
 
@@ -585,8 +601,8 @@ func _speed(by: int) -> void:
 		if _closing or not is_inside_tree():
 			_speed_sending = false
 			return
-		_message.text = PlayerText.glue(said_by(answer))
-		shown = RiverPump.view(GameState)
+		_take(answer)
+		shown = _view()
 		delta = _speed_pending
 	_speed_sending = false
 	_busy = false

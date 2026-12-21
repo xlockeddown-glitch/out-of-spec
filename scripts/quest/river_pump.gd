@@ -25,7 +25,7 @@ const DEFAULTS: Dictionary = {
 	"METER_STEP": 0.01, "FLOW_MAX": 50.0, "FACTOR_START": 1.0, "FACTOR_MIN": 0.7,
 	"FACTOR_MAX": 1.3, "FACTOR_STEP": 0.001, "TEST_POINTS": [62.5, 125.0, 187.5], "TEST_TOL_KPA": 5.0,
 	"TEST_PASS": 50, "PROVE_MIN_S": 60.0, "PROVE_MAX_S": 600.0, "TIME_ERROR_MAX_S": 1.0,
-	"TARE_KG": 20.0, "TANK_L": 120.0, "WEIGHT_STEP_KG": 0.1, "METER_STEP_L": 0.1,
+	"TARE_KG": 20.0, "TANK_L": 120.0, "WEIGHT_STEP_KG": 0.1, "METER_STEP_L": 0.1, "METER_STEP_LPM": 0.1,
 	"PROVE_TOL_PCT": 2.0, "ERROR_PCT_STEP": 0.1,
 }
 const HOURS: Dictionary = {"listen": 0.5, "test": 0.5, "trim": 0.25, "prove": 0.25, "set_meter": 0.25}
@@ -131,23 +131,71 @@ static func _settle(farm: Node) -> bool:
 	state.dial_before = GaugeRules.shown(true_before(state), before_error + float(state.trim_before), num("DIAL_STEP"))
 	state.dial_after = GaugeRules.shown(true_after(state), after_error + float(state.trim_after), num("DIAL_STEP"))
 	state.flowing = true_flow_state(state)
-	state.meter_lpm = _round_step(true_flow_lpm_state(state) * float(secret.get("meter", 1.0)) * float(state.factor), num("METER_STEP_L"))
+	state.meter_lpm = _round_step(true_flow_lpm_state(state) * float(secret.get("meter", 1.0)) * float(state.factor), num("METER_STEP_LPM"))
 	return state != before
 
 
-## Host initialization only; old saves with no pump get the starting settings.
+## Host only: gives a farm from before the pump its starting settings, and fits a pump saved
+## under other numbers to the ones in the data file now.
 static func wake(farm: Node) -> void:
 	if FarmCommands.guest:
 		return
-	if (farm.river_secret as Dictionary).is_empty():
+	var before: Dictionary = (farm.river_state as Dictionary).duplicate(true)
+	var secret: Dictionary = farm.river_secret
+	if not _secret_fits(secret):
 		farm.river_secret = draw_secret(farm.world_seed)
 	if (farm.river_state as Dictionary).is_empty():
 		farm.river_state = {"on": false, "speed": whole("START_SPEED"), "trim_before": 0, "trim_after": 0,
 			"dial_before": 0.0, "dial_after": 0.0, "flowing": "none", "meter_lpm": 0.0, "factor": num("FACTOR_START"),
 			"tests": {"before": {}, "after": {}}, "proof": {}, "runs": 0, "last": "", "hours": 0.0}
-	var changed: bool = _settle(farm)
-	if changed:
-		farm.river_changed.emit()
+	else:
+		_fit(farm.river_state, not secret.is_empty() and farm.river_secret != secret)
+	_settle(farm)
+	_changed(farm, before)
+
+
+## Whether today's numbers could have drawn this secret.
+static func _secret_fits(secret: Dictionary) -> bool:
+	if secret.is_empty():
+		return false
+	var size: float = float(secret.offset) * (-1.0 if str(secret.gauge) == "before" else 1.0)
+	var meter: float = float(secret.meter)
+	return size >= num("OFFSET_MIN") and size <= num("OFFSET_MAX") \
+		and meter >= num("METER_MIN") - 0.0001 and meter <= num("METER_MAX") + 0.0001 \
+		and absf(meter - snappedf(meter, num("METER_STEP"))) <= 0.0001
+
+
+## Brings settings into range and drops results that were worked out under other numbers.
+## With a newly drawn secret the old trims and results mean nothing, so that work starts again.
+static func _fit(state: Dictionary, new_secret: bool) -> void:
+	state.speed = clampi(int(state.speed), 0, whole("SPEED_MAX"))
+	for gauge: String in ["before", "after"]:
+		var trim: int = 0 if new_secret else clampi(int(state["trim_" + gauge]), -whole("TRIM_MAX"), whole("TRIM_MAX"))
+		if new_secret or trim != int(state["trim_" + gauge]) or not _test_fits(state.tests[gauge]):
+			state.tests[gauge] = {}
+		state["trim_" + gauge] = trim
+	var factor: float = num("FACTOR_START") if new_secret else _factor_in_range(float(state.factor))
+	if new_secret or not is_equal_approx(factor, float(state.factor)) or not _proof_fits(state.proof):
+		state.proof = {}
+		state.factor = factor
+
+
+static func _factor_in_range(factor: float) -> float:
+	return clampf(_round_step(factor, num("FACTOR_STEP")), num("FACTOR_MIN"), num("FACTOR_MAX"))
+
+
+static func _test_points() -> Array:
+	return DataManager.get_value(TABLE, "model/TEST_POINTS", DEFAULTS.TEST_POINTS)
+
+
+static func _test_fits(test: Dictionary) -> bool:
+	return test.is_empty() or (test.ref as Array).size() == _test_points().size()
+
+
+static func _proof_fits(proof: Dictionary) -> bool:
+	return proof.is_empty() or (float(proof.tare_kg) == num("TARE_KG") and float(proof.gross_kg) >= num("TARE_KG") \
+		and float(proof.gross_kg) <= num("TARE_KG") + num("TANK_L") and float(proof.seconds) >= num("PROVE_MIN_S") \
+		and float(proof.seconds) <= num("PROVE_MAX_S"))
 
 
 static func draw_secret(seed_value: int) -> Dictionary:
@@ -161,6 +209,8 @@ static func draw_secret(seed_value: int) -> Dictionary:
 	return {"gauge": gauge, "offset": -float(offset_size) if gauge == "before" else float(offset_size), "meter": meter}
 
 
+## Keys and types only: a number out of today's range is put right by wake(), so changing a
+## number in the data file can't stop a farm from loading.
 static func secret_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'river_secret' is not a dictionary."
@@ -171,14 +221,6 @@ static func secret_problem(raw: Variant) -> String:
 		return "'river_secret' has the wrong keys."
 	if not secret.gauge is String or str(secret.gauge) not in ["before", "after"] or not _num(secret.offset) or not _num(secret.meter):
 		return "'river_secret' has the wrong types."
-	var offset: float = float(secret.offset)
-	if absf(offset) < num("OFFSET_MIN") or absf(offset) > num("OFFSET_MAX") or offset == 0.0 \
-			or (str(secret.gauge) == "before" and offset > 0.0) or (str(secret.gauge) == "after" and offset < 0.0):
-		return "'river_secret' has a bad gauge offset."
-	var meter: float = float(secret.meter)
-	if meter < num("METER_MIN") - 0.0001 or meter > num("METER_MAX") + 0.0001 \
-			or absf(meter - snappedf(meter, num("METER_STEP"))) > 0.0001:
-		return "'river_secret' has a bad meter."
 	return ""
 
 
@@ -348,7 +390,7 @@ static func test_gauge(farm: Node, gauge: String, score: int, who: String) -> Di
 	var dials: Array[float] = []
 	var error: float = float(farm.river_secret.offset) if str(farm.river_secret.gauge) == gauge else 0.0
 	var trim: float = float(state["trim_" + gauge])
-	for point: Variant in DataManager.get_value(TABLE, "model/TEST_POINTS", DEFAULTS.TEST_POINTS):
+	for point: Variant in _test_points():
 		var target: float = float(point)
 		refs.append(_wd1_at(farm, target))
 		dials.append(GaugeRules.shown(target, error + trim, num("DIAL_STEP")))
@@ -394,13 +436,14 @@ static func trim_gauge(farm: Node, gauge: String, who: String) -> Dictionary:
 	for i: int in ref.size():
 		correction += float(ref[i]) - float(dial[i])
 	correction = roundf(correction / float(ref.size()))
-	state["trim_" + gauge] = clampi(int(state["trim_" + gauge]) + roundi(correction), -whole("TRIM_MAX"), whole("TRIM_MAX"))
+	var old_trim: int = state["trim_" + gauge]
+	state["trim_" + gauge] = clampi(old_trim + roundi(correction), -whole("TRIM_MAX"), whole("TRIM_MAX"))
 	state.tests[gauge] = {}
 	state.last = "trim_" + gauge
 	_spend(farm, "trim")
 	_settle(farm)
 	_changed(farm, before)
-	return reply(farm, true, line("trimmed") % [line("gauge_" + gauge), SP811.number(correction, 0)])
+	return reply(farm, true, line("trimmed") % [line("gauge_" + gauge), SP811.number(float(int(state["trim_" + gauge]) - old_trim), 0)])
 
 
 static func prove(farm: Node, seconds: float, who: String) -> Dictionary:
@@ -417,8 +460,8 @@ static func prove(farm: Node, seconds: float, who: String) -> Dictionary:
 	var state: Dictionary = farm.river_state
 	var before: Dictionary = state.duplicate(true)
 	if seconds < num("PROVE_MIN_S"):
+		# It costs the time and proves nothing. The last good run still stands.
 		_spend(farm, "prove")
-		state.proof = {}
 		state.last = "prove_short"
 		_changed(farm, before)
 		return reply(farm, true, line("prove_short"))
@@ -427,12 +470,14 @@ static func prove(farm: Node, seconds: float, who: String) -> Dictionary:
 	rng.seed = hash("%d:river_tank:%d" % [farm.world_seed, run])
 	var timing_error: float = rng.randf_range(-num("TIME_ERROR_MAX_S"), num("TIME_ERROR_MAX_S"))
 	var true_lpm: float = true_flow_lpm_state(state)
-	var delivered: float = true_lpm * (seconds + timing_error) / 60.0
-	var spilled: bool = delivered > num("TANK_L")
-	var gross: float = minf(_round_step(num("TARE_KG") + minf(delivered, num("TANK_L")), num("WEIGHT_STEP_KG")), num("TARE_KG") + num("TANK_L"))
+	# The water runs a little longer or shorter than the stopwatch says. Whether it spilled goes
+	# by the stopwatch, so the scale's line always agrees with what the tank screen showed.
+	var spilled: bool = true_lpm * seconds / 60.0 > num("TANK_L")
+	var caught: float = num("TANK_L") if spilled else minf(true_lpm * (seconds + timing_error) / 60.0, num("TANK_L"))
+	var gross: float = minf(_round_step(num("TARE_KG") + caught, num("WEIGHT_STEP_KG")), num("TARE_KG") + num("TANK_L"))
 	# The water as the scale shows it, so the worksheet's own numbers give its difference.
 	var net: float = gross - num("TARE_KG")
-	# The meter goes on counting when the tank spills over.
+	# The meter shows a rate, not a count: its L/min times the stopwatch time.
 	var meter_l: float = _round_step(float(state.meter_lpm) * seconds / 60.0, num("METER_STEP_L"))
 	var error_pct: float = _round_step((meter_l - net) / net * 100.0, num("ERROR_PCT_STEP")) if net > 0.0 else 0.0
 	var ok: bool = not spilled and net > 0.0 and absf(error_pct) <= num("PROVE_TOL_PCT")
@@ -464,7 +509,7 @@ static func set_meter(farm: Node, who: String) -> Dictionary:
 	var net: float = float(proof.gross_kg) - float(proof.tare_kg)
 	if float(proof.meter_l) <= 0.0 or net <= 0.0:
 		return _no(farm, line("bad_proof"))
-	state.factor = clampf(_round_step(float(state.factor) * net / float(proof.meter_l), num("FACTOR_STEP")), num("FACTOR_MIN"), num("FACTOR_MAX"))
+	state.factor = _factor_in_range(float(state.factor) * net / float(proof.meter_l))
 	state.proof = {}
 	state.last = "meter_set"
 	_spend(farm, "set_meter")
@@ -477,6 +522,7 @@ static func _num(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(float(value))
 
 
+## Keys, types and words only, like secret_problem(): wake() brings the numbers into range.
 static func problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'river_state' is not a dictionary."
@@ -488,19 +534,14 @@ static func problem(raw: Variant) -> String:
 	for key: Variant in state:
 		if not key is String or not STATE_KEYS.has(key):
 			return "'river_state' has the wrong keys."
-	if not state.on is bool or not _int_in(state.speed, 0, whole("SPEED_MAX")):
+	if not state.on is bool or not state.speed is int:
 		return "'river_state' has bad power or speed."
 	for key: String in ["trim_before", "trim_after"]:
-		if not _int_in(state[key], -roundi(num("TRIM_MAX")), roundi(num("TRIM_MAX"))):
+		if not state[key] is int:
 			return "'river_state' has a bad trim."
 	for key: String in ["dial_before", "dial_after", "meter_lpm", "factor"]:
 		if not _num(state[key]):
 			return "'river_state' has a bad reading."
-	if float(state.dial_before) < 0.0 or float(state.dial_before) > GaugeRules.FULL_SCALE_KPA or float(state.dial_after) < 0.0 \
-			or float(state.dial_after) > GaugeRules.FULL_SCALE_KPA or float(state.meter_lpm) < 0.0 \
-			or float(state.factor) < num("FACTOR_MIN") or float(state.factor) > num("FACTOR_MAX") \
-			or absf(float(state.factor) / num("FACTOR_STEP") - roundf(float(state.factor) / num("FACTOR_STEP"))) > 0.001:
-		return "'river_state' has a reading out of range."
 	if not state.flowing is String or str(state.flowing) not in FLOW_STATES:
 		return "'river_state' has a bad flow word."
 	if not state.tests is Dictionary or (state.tests as Dictionary).size() != 2:
@@ -510,7 +551,7 @@ static func problem(raw: Variant) -> String:
 			return "'river_state' has bad gauge tests."
 	if not state.proof is Dictionary or _proof_problem(state.proof) != "":
 		return "'river_state' has a bad proof."
-	if not _int_in(state.runs, 0, 1 << 30) or not state.last is String or str(state.last) not in LASTS:
+	if not state.runs is int or int(state.runs) < 0 or not state.last is String or str(state.last) not in LASTS:
 		return "'river_state' has bad run count or last word."
 	if not _num(state.hours) or float(state.hours) < 0.0:
 		return "'river_state' has bad hours."
@@ -524,11 +565,10 @@ static func _test_problem(raw: Variant) -> String:
 	if test.is_empty():
 		return ""
 	if test.size() != 3 or not test.has("ref") or not test.has("dial") or not test.has("ok") or not test.ok is bool \
-			or not test.ref is Array or not test.dial is Array or test.ref.size() != 3 or test.dial.size() != 3:
+			or not test.ref is Array or not test.dial is Array or test.ref.is_empty() or test.ref.size() != test.dial.size():
 		return "bad"
-	for i: int in 3:
-		if not _num(test.ref[i]) or not _num(test.dial[i]) or float(test.ref[i]) < 0.0 or float(test.ref[i]) > GaugeRules.FULL_SCALE_KPA \
-				or float(test.dial[i]) < 0.0 or float(test.dial[i]) > GaugeRules.FULL_SCALE_KPA:
+	for i: int in test.ref.size():
+		if not _num(test.ref[i]) or not _num(test.dial[i]):
 			return "bad"
 	return ""
 
@@ -545,16 +585,12 @@ static func _proof_problem(raw: Variant) -> String:
 	for key: String in keys:
 		if not proof.has(key):
 			return "bad"
-	if not _num(proof.seconds) or float(proof.seconds) < num("PROVE_MIN_S") or float(proof.seconds) > num("PROVE_MAX_S") \
-			or not _num(proof.tare_kg) or float(proof.tare_kg) != num("TARE_KG") or not _num(proof.gross_kg) \
-			or float(proof.gross_kg) < num("TARE_KG") or float(proof.gross_kg) > num("TARE_KG") + num("TANK_L") \
-			or not _num(proof.meter_l) or float(proof.meter_l) < 0.0 or float(proof.meter_l) > num("TANK_L") * 10.0 \
-			or not proof.spilled is bool or not proof.ok is bool or not _num(proof.error_pct):
+	for key: String in ["seconds", "tare_kg", "gross_kg", "meter_l", "error_pct"]:
+		if not _num(proof[key]):
+			return "bad"
+	if not proof.spilled is bool or not proof.ok is bool:
 		return "bad"
 	if bool(proof.spilled) and bool(proof.ok):
 		return "bad"
 	return ""
 
-
-static func _int_in(value: Variant, low: int, high: int) -> bool:
-	return value is int and int(value) >= low and int(value) <= high
