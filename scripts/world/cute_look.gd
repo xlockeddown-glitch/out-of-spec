@@ -3,27 +3,29 @@ extends RefCounted
 ## Opt-in miniature look. All scene changes happen during construction.
 
 ## sRGB swatches. Ground mesh colours are converted to linear before packing.
-const SAND := Color("#EBD6AA")
-const RIM := Color("#CFA978")
-const CLAY := Color("#D99A72")
+const SAND := Color("#F0CD8C")
+const RIM := Color("#C58F55")
+const CLAY := Color("#D98F62")
+const CREAM := Color("#FFE0A6")
 const BIOMES: Dictionary[StringName, Color] = {
-	&"farm": Color8(143, 191, 122),  # sage lawn
-	&"badlands": Color8(201, 128, 106),  # dusty rose-rust
-	&"basalt_ridge": Color("#927E8C"),
-	&"frost_flats": Color("#CCC5E1"),
-	&"landing_field": Color("#D99A72"),
-	&"lab_quarter": Color("#D3AA91"),
+	&"farm": Color("#75B660"),
+	&"badlands": Color("#C47058"),
+	&"basalt_ridge": Color("#806883"),
+	&"frost_flats": Color("#B9B9E4"),
+	&"landing_field": CLAY,
+	&"lab_quarter": Color("#D6A787"),
 }
-const SKY := Color("#B7D7F3")
-const HORIZON := Color("#FFDFCB")
-const HAZE := Color("#EFD9E2")
-const FRAME := Color("#835344")
-const SUN := Color("#FFF0D8")
-const AMBIENT := Color("#C9B8E8")
+const SKY := Color("#82BCEC")
+const HORIZON := Color("#FFC9A3")
+const HAZE := Color("#E3BCA9")
+const FRAME := Color("#794536")
+const SUN := Color("#FFE6BF")
+const AMBIENT := Color("#B9AFE3")
 
-## The mascot rover is drawn this much bigger than the production model (look only).
-const ROVER_SCALE: float = 1.2
-## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
+## How much bigger than the classic rover the mascot is drawn (look only). 1.0 is the same size.
+## Not a const, so a test can draw it at another size.
+static var rover_scale: float = 1.0
+## Rover-local steering readout on the cute cab roof, back middle, before rover_scale.
 const ROVER_READOUT_AT := Vector3(0.0, 1.48, 0.84)
 ## Contact shadows sit this far over the rover's ground, above the cute soil tiles' tops.
 const BLOB_LIFT_M: float = 0.05
@@ -52,7 +54,6 @@ static func model_path(path: String) -> String:
 static func cream_pad(half_m: float) -> StandardMaterial3D:
 	if not _pad_textures.has(half_m):
 		const DENSITY := 32
-		const CREAM := Color("#FFE6B6")
 		var side := roundi(2.0 * half_m * DENSITY)
 		var image := Image.create(side, side, false, Image.FORMAT_RGB8)
 		for y: int in side:
@@ -228,6 +229,14 @@ static func install(camera: Camera3D) -> void:
 	if environment != null and environment.environment != null:
 		environment.environment = environment.environment.duplicate() as Environment
 		var env: Environment = environment.environment
+		# Bring the baked model colours along with the ground. Keep shadow detail at night.
+		if not env.adjustment_enabled:
+			# A brightness or colour table that was switched off stays off.
+			env.adjustment_brightness = 1.0
+			env.adjustment_color_correction = null
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.1
+		env.adjustment_contrast = 1.0
 		env.ambient_light_color = env.ambient_light_color.lerp(AMBIENT, 0.15)
 		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 			env.sky = env.sky.duplicate() as Sky
@@ -242,7 +251,7 @@ static func install(camera: Camera3D) -> void:
 			env.fog_mode = Environment.FOG_MODE_DEPTH
 			env.fog_depth_begin = 60.0
 			env.fog_depth_end = 120.0
-			env.fog_density = 0.06
+			env.fog_density = 0.04
 			env.fog_sky_affect = 0.0
 			env.glow_bloom = 0.0
 			env.ambient_light_sky_contribution = 0.32

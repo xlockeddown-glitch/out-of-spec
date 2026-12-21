@@ -807,7 +807,7 @@ func _mesh_of(kind: StringName) -> Mesh:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = not cute_shard
 	if cute_shard:
-		material.albedo_color = Color("#B5ADCE")
+		material.albedo_color = Color("#A094C6")
 	mesh.material = material
 	_meshes[key] = mesh
 	return mesh

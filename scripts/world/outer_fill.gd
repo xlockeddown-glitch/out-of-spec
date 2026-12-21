@@ -453,7 +453,7 @@ func _model_info(model: String) -> Dictionary:
 		# Cool only the snow on these instances, leaving the GLBs untouched.
 		var color: Color = part.color
 		if model in ["env_frost_rock", "env_frost_patch"] and color.is_equal_approx(Color("#FFE4AC")):
-			color = Color("#EFF7FF")
+			color = Color("#DEEEFF")
 		var offset := vertices.size()
 		for v: Vector3 in part.verts:
 			radius = maxf(radius, Vector2(v.x, v.z).length())

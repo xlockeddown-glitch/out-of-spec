@@ -41,13 +41,13 @@ uniform sampler2D path_field : filter_linear, repeat_disable, hint_default_black
 uniform sampler2D path_cuts : filter_nearest, repeat_disable, hint_default_black;
 uniform vec4 cute_sand : source_color;
 uniform vec4 cute_rim : source_color;
-uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
+uniform vec4 cute_clay : source_color = vec4(0.850980, 0.560784, 0.384314, 1.0); // #D98F62
 // Farm plot only. source_color so the hex stays the sRGB swatch, not a lighter linear guess.
 uniform float farm_shade = 1.0;
-uniform vec4 soil_brown : source_color = vec4(0.658824, 0.392157, 0.247059, 1.0);
-uniform vec4 soil_rust : source_color = vec4(0.709804, 0.333333, 0.227451, 1.0);
-uniform vec4 soil_rose : source_color = vec4(0.788235, 0.541176, 0.470588, 1.0);
-uniform vec4 soil_tilled : source_color = vec4(0.478431, 0.250980, 0.188235, 1.0);
+uniform vec4 soil_brown : source_color = vec4(0.674510, 0.380392, 0.227451, 1.0); // #AC613A
+uniform vec4 soil_rust : source_color = vec4(0.725490, 0.317647, 0.207843, 1.0); // #B95135
+uniform vec4 soil_rose : source_color = vec4(0.792157, 0.505882, 0.419608, 1.0); // #CA816B
+uniform vec4 soil_tilled : source_color = vec4(0.474510, 0.243137, 0.172549, 1.0); // #793E2C
 
 uniform bool farm_tile = false;
 varying vec3 world_at;
@@ -146,7 +146,9 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 	vec2 d = fract(grid) - 0.22 - offset * 0.56;
 	float radius = mix(0.07, 0.18, fract(seed * 43.0));
 	float pebble = 1.0 - smoothstep(radius * 0.65, radius + 0.035, length(d * vec2(1.0, 1.45)));
-	vec3 stone = mix(cute_clay.rgb, vec3(1.0, 0.91, 0.71), smoothstep(0.77, 0.94, seed));
+	// Bleached path sand, on purpose paler than the solid cream of the pads and props.
+	vec3 pale_stone = mix(cute_sand.rgb, vec3(1.0), 0.43);
+	vec3 stone = mix(cute_clay.rgb, pale_stone, smoothstep(0.77, 0.94, seed));
 	sand = mix(sand, stone, 0.72 * pebble * step(0.68, seed) * fine);
 	// Sparse, soft patches of compacted sand survive the fine-detail fade.
 	float patch_level = value_noise(at * 0.63 + 39.0) - 0.5;
@@ -158,19 +160,19 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 		tile.x += 0.5 * mod(floor(tile.y), 2.0);
 		vec2 corner = abs(fract(tile) - 0.5) - 0.34;
 		float joint = smoothstep(0.09, 0.17, length(max(corner, vec2(0.0))));
-		vec3 block = mix(cute_clay.rgb, vec3(1.0, 0.90, 0.69), 0.56 + 0.32 * cell_hash(floor(tile)));
+		vec3 block = mix(cute_clay.rgb, pale_stone, 0.56 + 0.32 * cell_hash(floor(tile)));
 		vec3 stonework = mix(block, cute_clay.rgb, 0.48 * joint);
 		// Inset cream diamond on a clay centre stone. Plaza centres are integral.
 		vec2 local = abs(fract(at + 0.5) - 0.5);
-		vec3 inlay = mix(vec3(1.0, 0.94, 0.74), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
+		vec3 inlay = mix(mix(pale_stone, vec3(1.0), 0.36), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
 		stonework = mix(stonework, inlay, smoothstep(0.50, 0.58, plaza.y));
 		// A pale kerb all round, with a clay joint inside it, so the paving ends on purpose.
 		float course = fract((at.x + at.y) * 0.9);
-		vec3 kerb = mix(vec3(1.0, 0.90, 0.69), cute_clay.rgb, 0.30 * (1.0 - smoothstep(0.02, 0.06, min(course, 1.0 - course))));
+		vec3 kerb = mix(pale_stone, cute_clay.rgb, 0.30 * (1.0 - smoothstep(0.02, 0.06, min(course, 1.0 - course))));
 		stonework = mix(stonework, mix(cute_clay.rgb, kerb, 1.0 - smoothstep(0.28, 0.34, edge)), 1.0 - smoothstep(0.34, 0.40, edge));
 		sand = mix(sand, stonework, 0.83 * laid);
 	}
-	vec3 lip = mix(cute_rim.rgb * 0.63, vec3(0.90, 0.76, 0.52), smoothstep(-0.5, 0.86, sunward));
+	vec3 lip = mix(cute_rim.rgb * 0.63, cute_sand.rgb * 1.12, smoothstep(-0.5, 0.86, sunward));
 	// The rim fades into the sand over a hand's width, so it reads as worn and not as a ribbon.
 	vec3 shoulder = mix(lip, mix(cute_rim.rgb, sand, 0.3), smoothstep(0.05, 0.16, inset));
 	return mix(shoulder, sand, smoothstep(0.10, 0.34, inset));
