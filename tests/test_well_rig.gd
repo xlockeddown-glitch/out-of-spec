@@ -840,14 +840,38 @@ func test_a_stale_push_or_reset_is_refused_and_costs_nothing() -> String:
 	)
 
 
+func test_a_malformed_seen_never_matches_and_costs_nothing() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _bolted(farm, walkers, 25.0)
+		if why != "":
+			return why
+		_turn_to(farm, _valve_near(farm, 120.0))
+		var valve: int = int(farm.well_state.valve)
+		var before: Dictionary = farm.well_state.duplicate(true)
+		var day: float = GameClock.elapsed_days
+		# What `_stale` sees if a bad array ever reaches the rules (the typed wrappers can't send one).
+		for bad: Array in [[valve, 0], [valve, 0, 0, 0], [str(valve), 0, 0], [float(valve), 0, 0], [null, 0, 0], [[valve], 0, 0]]:
+			for answer: Dictionary in [WellRig.push(farm, HOST, bad), WellRig.reset(farm, HOST, bad)]:
+				if answer.ok or answer.line != WellRig.line("moved_on"):
+					return "A malformed seen %s should be refused with moved_on: %s" % [bad, answer.line]
+			if farm.well_state != before or GameClock.elapsed_days != day:
+				return "A refused malformed job changed the state or spent time (%s)." % [bad]
+		return ""
+	)
+
+
 func test_a_hostile_well_state_is_refused_even_by_a_guest() -> String:
 	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 		var why: String = _bolted(farm, walkers, 25.0)
 		if why != "":
 			return why
 		var good: Dictionary = farm.well_state.duplicate(true)
-		var hostile: Array[Dictionary] = [{ "trim": 1e300 }, { "trim": 2.0 * WellRig.num("OFFSET_MAX") + 6.0 }, { "cell0": [1000000, 0] },
-			{ "cell0": [0, -513] }, { "dial": NAN }, { "hours": INF }, { "ref": NAN }, { "trim": INF }]
+		# A far pad comes with its own matching `site`, so only the bound on the cell can refuse it.
+		var far_east: Vector2 = WellRig.site_of(Vector2i(1000000, 0))
+		var far_north: Vector2 = WellRig.site_of(Vector2i(0, -513))
+		var hostile: Array[Dictionary] = [{ "trim": 1e300 }, { "trim": 2.0 * WellRig.num("OFFSET_MAX") + 6.0 },
+			{ "cell0": [1000000, 0], "site": [far_east.x, far_east.y] }, { "cell0": [0, -513], "site": [far_north.x, far_north.y] },
+			{ "dial": NAN }, { "hours": INF }, { "ref": NAN }, { "trim": INF }]
 		for change: Dictionary in hostile:
 			if WellRig.problem(good.merged(change, true)) == "":
 				return "problem() accepted %s." % [change]
