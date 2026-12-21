@@ -68,6 +68,8 @@ func test_dome_scene_has_spinner_tank_hidden_empty_when_not_caught() -> String:
 	var dome: Node3D = packed.instantiate() as Node3D
 	if dome == null:
 		return "Could not instantiate dome_interior.tscn."
+	# Let the tank build its bed slot and the dome attach its controls.
+	(Engine.get_main_loop() as SceneTree).root.add_child(dome)
 	var problem: String = ""
 	var stand: Node = dome.get_node_or_null("SpinnerStand")
 	var tank: Terrarium = dome.get_node_or_null("%SpinnerTank") as Terrarium
@@ -84,8 +86,10 @@ func test_dome_scene_has_spinner_tank_hidden_empty_when_not_caught() -> String:
 		elif tank.spool_pickup == null:
 			problem = "SpinnerTank must have spool_pickup wired."
 	if problem == "" and not GameState.is_caught(SPINNER):
-		tank._apply_molt_visuals()
-		if not tank._is_empty():
+		var bed := tank.get_node_or_null("SubstrateModel") as ModelSlot
+		if bed == null or bed.visible:
+			problem = "An empty Spinner tank needs a hidden bed slot."
+		elif not tank._is_empty():
 			problem = "SpinnerTank must report _is_empty() when Spinner is not caught."
 		elif tank.status_led.visible or tank.heat_lamp.visible or tank.tarantula.visible:
 			problem = "SpinnerTank LED, heat lamp, and tarantula must be hidden when not caught."
@@ -119,8 +123,8 @@ func test_old_save_with_spinner_loads_without_instant_molt() -> String:
 		var p: float = float(loaded.enclosures[SPINNER]["molt_progress"])
 		if p <= 0.0 or loaded.is_enclosure_spool_ready(SPINNER):
 			problem = "First day after load must progress normally, got progress=%s." % p
-	if CoopSession.PROTOCOL != 135:
-		problem = "Expected protocol 135, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 136:
+		problem = "Expected protocol 136, got %d." % CoopSession.PROTOCOL
 	loaded.free()
 	GameClock.elapsed_days = held
 	return problem

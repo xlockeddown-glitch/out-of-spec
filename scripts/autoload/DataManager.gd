@@ -46,6 +46,7 @@ const DATA_FILES: Dictionary = {
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
+	&"substrates": "res://data/substrates.json",
 	&"decor": "res://data/decor.json",
 }
 
@@ -113,6 +114,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"farm_stops": {
 		"": ["name", "position"],
 	},
+	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
