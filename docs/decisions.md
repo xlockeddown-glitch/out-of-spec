@@ -29,7 +29,7 @@ Short log of calls that shape code and data. Newest first.
 
 - **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.
 - **Why molt time?** A wider tolerance would reward skipping calibration, and slower drift is hard to notice. The tank always shows molt progress.
-- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR, no daily limit [PLACEHOLDER]).
+- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR). Ryan asked for a daily limit: each player gets at most 60 % of the XP between their current Husbandry level and the next from beds in one day [PLACEHOLDER], 30 XP at level 1. Past it a bed can still be laid, helps the molt and counts for quests, with no XP until the next day.
 - **Lin's stock.** Only morphs with dome tanks get their canon substrates for now. The Cobalt Sentinel likes frontier moss and the Terracotta Knee likes rust sand. Other canon pairings can follow when their tanks arrive.
 - **[PLACEHOLDER] numbers.** Moss costs 30 CR and sand costs 20 CR. A match multiplies molt time by 0.9. Laying a bed earns 15 Husbandry XP and Lin's moss quest pays 35 CR.
 
