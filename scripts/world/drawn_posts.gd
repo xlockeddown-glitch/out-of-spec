@@ -200,7 +200,7 @@ static func _post_fits(at: Vector2, half_m: float) -> bool:
 ## Both ends of a board are clear as well as its post.
 static func _board_fits(at: Vector2, yaw: float, half_m: float) -> bool:
 	var across := Vector2(cos(yaw), -sin(yaw)) * half_m
-	return _post_fits(at, 0.1) and not DrawnPaths.on_drawn_path(at + across, 0.1) \
+	return _post_fits(at, 0.1) and not RiverPumpSite.sign_blocked(at) and not DrawnPaths.on_drawn_path(at + across, 0.1) \
 		and not DrawnPaths.on_drawn_path(at - across, 0.1)
 
 

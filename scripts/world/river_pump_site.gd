@@ -8,6 +8,12 @@ extends Node3D
 
 const STATION := Rect2(-41.0, 9.7, 17.0, 5.9)
 const PLANT_PAD := Rect2(-32.0, 5.0, 10.0, 5.6)
+## How far past the station and the plant pad a road signpost keeps away (m).
+const SIGN_CLEAR_M: float = 3.0  # [PLACEHOLDER]
+## Slice 390: where a destination's road signpost is tried first, as (metres along its road,
+## metres to the side; a negative side is the other side). The Polar caps sign stands on the
+## bank before the bridge, north of the road: clear of the pump house, the plant and the road lamp.
+const SIGN_FIRST_TRY: Dictionary[StringName, Vector2] = {&"polar_caps": Vector2(4.0, 6.5)}  # [PLACEHOLDER]
 const DIG_REFUSAL: String = "Leave the ground by the river pump clear."  # [PLACEHOLDER]
 
 const HOUSE_AT := Vector2(-38.0, 11.3)  # [PLACEHOLDER]
@@ -72,6 +78,12 @@ static func landmark_footprints() -> Dictionary[String, Rect2]:
 ## True when `at` lies on STATION or PLANT_PAD grown by `grow` metres.
 static func covers(at: Vector2, grow: float = 0.0) -> bool:
 	return STATION.grow(grow).has_point(at) or PLANT_PAD.grow(grow).has_point(at)
+
+
+## True when a road signpost must not stand at `at` (slice 390): the ground round the
+## pump house and the plant keeps a margin free so no board hides behind them.
+static func sign_blocked(at: Vector2) -> bool:
+	return covers(at, SIGN_CLEAR_M)
 
 
 ## True when any part of Terrain cell `cell` intersects STATION or PLANT_PAD.
