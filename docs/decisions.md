@@ -11,7 +11,7 @@ Short log of calls that shape code and data. Newest first.
 - **Flow meter.** It counts 8 to 15 % too much. Time water into the weighed tank (120 L, tare 20 kg, 1 L taken as 1 kg), compare, set the meter factor, prove again within 2 %. The stopwatch is up to 1 s out each run, so a run under 60 s is refused as too short and a longer run is a better one; too long and the tank spills.
 - **Honest clues.** The sound, the water at the outfall and the tank scale follow the true flow. Only the two dials and the meter can be wrong.
 - **Co-op and saves.** `river_state` is shared on `river_changed`; `river_secret` stays with the host and is never sent. Every job goes through FarmCommands on foot. A save without the pump wakes one on load. As with the well, the secret can be worked out from the world seed; co-op is friends, accepted.
-- **Ground.** The station and the plant's pad (x −32 to −22, z 5 to 10.6, staked, empty) can't be dug or built on. An old save with something there gets it cleared with its refund, as at the river (slice 388).
+- **Ground.** The station and the plant's pad (x −32 to −22, z 5 to 10.6, staked, empty) can't be dug or built on. An old save with something there gets it cleared with its refund, as at the river (slice 388). The four farm boulders are placed by the seed, and on some farms one stood there: only that boulder is drawn again, so every other boulder on a saved farm stays where it was.
 - **Left for later.** Slice 390 reads `RiverPump.ready`, `gauges_ok`, `meter_ok`, `true_flow_lpm` and `meter_lpm` and builds on the pad; slice 391 adds the keeper, quests and rewards. No XP or money here, and the gauges don't drift yet.
 
 ## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
