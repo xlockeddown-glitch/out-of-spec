@@ -95,6 +95,7 @@ func test_guest_enters_at_spawn_from_the_parked_rover() -> String:
 
 func test_room_and_return_to_the_rover() -> String:
 	var old_state := GameState.maybe_state
+	var old_ending := GameState.maybe_ending
 	var old_area := WalkAreaScene.area_id
 	var old_cell := WalkAreaScene.arrive_cell
 	var old_pose := ZoneDepth.arrive_at
@@ -116,6 +117,7 @@ func test_room_and_return_to_the_rover() -> String:
 	if problem == "" and (ZoneDepth.arrive_at != pose or ColonyRuin.take_arrival() or not MaybeShed.take_arrival() or MaybeShed.take_arrival()):
 		problem = "Only the shed should take the parked pose, once."
 	GameState.maybe_state = old_state
+	GameState.maybe_ending = old_ending
 	WalkAreaScene.area_id = old_area
 	WalkAreaScene.arrive_cell = old_cell
 	ZoneDepth.arrive_at = old_pose
@@ -176,6 +178,11 @@ func _visit(scene: WalkAreaScene, outside: Node3D) -> String:
 	if room._extra_nose.visible or not room._robot.visible:
 		return "The robot should stay and the extra nose go."
 	var why := _heater_cannon_and_wall(scene, room)
+	if why == "":
+		why = _ending_things(room)
+	GameState.maybe_state = MaybeCase.clean()
+	GameState.maybe_ending = ""
+	GameState.maybe_changed.emit()
 	if why != "":
 		return why
 	var exits: Array[String] = []
@@ -188,14 +195,15 @@ func _visit(scene: WalkAreaScene, outside: Node3D) -> String:
 ## Slice 377: one machine at the spot, the heater dial, cannon beans, and the Wall of Sorry.
 func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 	var spot := scene.area.cell_to_world(MaybeRoom.CELLS.machine)
-	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel", "everyone_agrees"]
+	var choir := room.find_child("ThermometerChoir", true, false) as Node3D
 	var heater := room.find_child("Heater", true, false) as Node3D
 	var cannon := room.find_child("SeedCannon", true, false) as Node3D
 	var door := room.find_child("NoonDoor", true, false) as Node3D
 	var weigher := room.find_child("DuelScale", true, false) as Node3D
 	var dial := room.find_child("Dial", true, false) as Label3D
 	var beans := room.find_child("CeilingBeans", true, false) as Node3D
-	if heater == null or cannon == null or door == null or weigher == null or dial == null or beans == null \
+	if choir == null or heater == null or cannon == null or door == null or weigher == null or dial == null or beans == null \
 			or room.sorry_cards.size() != order.size() or door.get_child_count() == 0 or weigher.get_child_count() == 0:
 		return "The heater, cannon, door, scale, dial, beans or sorry cards are missing."
 	for solved: int in order.size() + 1:
@@ -217,7 +225,7 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 			var here := MaybeRoom.machine_at_spot(GameState.maybe_state)
 			var at_spot := 0
 			for pair: Array in [["chute", room._chute], ["robot", room._robot], ["heater", heater], ["cannon", cannon],
-					["door", door], ["scale", weigher]]:
+					["door", door], ["scale", weigher], ["choir", choir]]:
 				var node: Node3D = pair[1]
 				if node.visible and node.position.is_equal_approx(spot):
 					at_spot += 1
@@ -228,8 +236,8 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 			var heater_seen := solved > 2 or (solved == 2 and open)
 			# The cannon, door and scale have nowhere to wait, so they only show at the spot (slice 378).
 			if heater.visible != heater_seen or cannon.visible != (here == "cannon") or door.visible != (here == "door") \
-					or weigher.visible != (here == "scale"):
-				return "%s: the heater, cannon, door or scale shows at the wrong time." % label
+					or weigher.visible != (here == "scale") or choir.visible != (here == "choir"):
+				return "%s: the heater, cannon, door, scale or choir shows at the wrong time." % label
 			if room._face.visible != room._robot.visible:
 				return "%s: the face belongs to the robot." % label
 			if beans.visible != (GameState.maybe_state.open == "seed_cannon"):
@@ -240,10 +248,100 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 		GameState.maybe_state = MaybeCase.clean()
 		GameState.maybe_state.solved.assign(old)
 		GameState.maybe_changed.emit()
-		if heater.visible or cannon.visible or door.visible or weigher.visible or room.sorry_cards.values().filter(func(c: Node3D) -> bool: return c.visible).size() != old.size():
+		if heater.visible or cannon.visible or door.visible or weigher.visible or choir.visible or room.sorry_cards.values().filter(func(c: Node3D) -> bool: return c.visible).size() != old.size():
 			return "An old save %s shows the wrong room." % [old]
 	GameState.maybe_state = MaybeCase.clean()
 	GameState.maybe_changed.emit()
+	return ""
+
+
+## Slice 379: one old thermometer that follows the signed form, the frame, the lesson card, the towel and the kettle.
+func _ending_things(room: MaybeRoom) -> String:
+	var olds := room.find_children("OldThermometer", "", true, false)
+	var frame := room.find_child("FramedThermometer", true, false) as Node3D
+	var card := room.find_child("LessonCard", true, false) as Node3D
+	var towel := room.find_child("TeaTowel", true, false) as Node3D
+	var kettle := room.find_child("Kettle", true, false) as Node3D
+	var choir := room.find_child("ThermometerChoir", true, false) as Node3D
+	if olds.size() != 1 or frame == null or card == null or towel == null or kettle == null or choir == null \
+			or not card.get_node_or_null("Plaque") is Label3D:
+		return "The old thermometer, frame, lesson card, towel or kettle is missing or doubled."
+	var old := olds[0] as Node3D
+	# Before the choir is seen there is nothing to hold: no old thermometer, no towel, no kettle.
+	GameState.maybe_state = MaybeCase.clean()
+	GameState.maybe_ending = ""
+	GameState.maybe_changed.emit()
+	if choir.visible or old.visible or frame.visible or card.visible or towel.visible or kettle.visible:
+		return "The ending things show before the last case."
+	# The last case open: the thermometer sits on the choir's cushion, the form not yet open.
+	GameState.maybe_state.open = "everyone_agrees"
+	GameState.maybe_changed.emit()
+	if not choir.visible or not old.visible or towel.visible or kettle.visible or frame.visible or card.visible \
+			or not old.transform.is_equal_approx(choir.transform * MaybeRoom.ON_CUSHION):
+		return "The old thermometer should sit on the choir's cushion while the last case is open."
+	var all: Array[String] = []
+	for story: Dictionary in MaybeCase.episodes():
+		all.append(story.id)
+	var bench_top := MaybeRoom.KETTLE_AT
+	var meter := Vector3(0.35, 0.9, 0.3)
+	for ending: String in ["", "wall", "lesson"]:
+		GameState.maybe_state = MaybeCase.clean()
+		GameState.maybe_state.solved.assign(all)
+		GameState.maybe_ending = ending
+		GameState.maybe_changed.emit()
+		var label := "Ending '%s'" % ending
+		if not old.visible or frame.visible != (ending == "wall") or card.visible != (ending == "lesson") \
+				or towel.visible != (ending == "") or kettle.visible != (ending != ""):
+			return "%s: the frame, card, towel or kettle shows at the wrong time." % label
+		var want := choir.transform * MaybeRoom.ON_CUSHION
+		if ending == "wall":
+			want = frame.transform * MaybeRoom.IN_FRAME
+		elif ending == "lesson":
+			want = MaybeRoom.ON_SHELF
+		if not old.transform.is_equal_approx(want):
+			return "%s: the old thermometer is in the wrong place." % label
+		if ending == "lesson":
+			var teapot := Vector3(-3.68, 1.14, -5.65)
+			if absf(old.position.y - 0.86) > 0.05 or old.position.x > teapot.x - 0.5 or absf(old.position.z - teapot.z) > 0.5:
+				return "The lesson thermometer isn't on the lowest shelf beside the teapot."
+			if absf(card.position.y - MaybeRoom.ON_SHELF.origin.y) > 0.2 or (card.get_node("Plaque") as Label3D).text == "":
+				return "The lesson card is missing its plaque or sits off the shelf."
+		for thing: Node3D in [towel, kettle]:
+			var p := thing.position
+			if not is_equal_approx(p.x, bench_top.x) or not is_equal_approx(p.z, bench_top.z) or absf(p.y - 0.925) > 0.03:
+				return "The %s isn't on the bench top at the free spot." % thing.name
+			if Vector2(p.x - meter.x, p.z - meter.z).length() < 0.6:
+				return "The %s crowds the meter." % thing.name
+			for side: int in [-1, 1]:
+				if Vector2(p.x - side * 0.43, p.z + 0.38).length() < 0.6:
+					return "The %s crowds a dial." % thing.name
+	# An old save: solved all, no ending key at all, behaves as unsigned.
+	GameState.maybe_ending = ""
+	GameState.maybe_changed.emit()
+	if not towel.visible or kettle.visible:
+		return "An unsigned form should leave the towel on."
+	return ""
+
+
+## Slice 379: the frame fits the honey panel and clears the seven cards, leaning like them.
+func test_the_frame_fits_the_panel() -> String:
+	var half_panel := MaybeRoom.WALL_PANEL * 0.5
+	var half := MaybeRoom.FRAME * 0.5
+	var lean_sin := sin(MaybeRoom.CARD_TILT)
+	var lean_cos := cos(MaybeRoom.CARD_TILT)
+	var reach := Vector2(half.y * lean_cos + half.z * lean_sin, half.z * lean_cos + half.y * lean_sin)
+	var at := MaybeRoom.frame_at()
+	var offset := at - MaybeRoom.WALL_PANEL_AT
+	if absf(offset.y) + reach.x > half_panel.y + 0.001 or absf(offset.z) + reach.y > half_panel.z + 0.001:
+		return "The frame hangs off the panel at %s." % at
+	if at.x + half.x <= MaybeRoom.WALL_PANEL_AT.x + half_panel.x:
+		return "The frame doesn't stand proud of the panel."
+	var card_half := MaybeRoom.SORRY_CARD * 0.5
+	var card_reach := Vector2(card_half.y * lean_cos + card_half.z * lean_sin, card_half.z * lean_cos + card_half.y * lean_sin)
+	for i: int in MaybeCase.episodes().size():
+		var slot := MaybeRoom.wall_slot(i)
+		if absf(slot.y - at.y) < reach.x + card_reach.x and absf(slot.z - at.z) < reach.y + card_reach.y:
+			return "The frame overlaps card %d." % i
 	return ""
 
 

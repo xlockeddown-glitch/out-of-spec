@@ -26,6 +26,19 @@ const TEAL := Color("#369c98")
 const LEAF := Color("#508456")
 const RED := Color("#c34843")
 const INK := Color("#453443")
+## The old thermometer (slice 379) stands 0.5 m tall on its bottom, 0.1 m deep, back to +Z, front to -Z.
+## Lying face up on the choir's empty cushion, along the choir's width.
+const CUSHION := Vector3(0, 0.30, -0.45)
+const ON_CUSHION := Transform3D(Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)), CUSHION + Vector3(-0.25, 0.05, 0))
+## Lying along the frame, face to the room, on its cream back.
+const IN_FRAME := Transform3D(Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)), Vector3(0.045, 0, -0.25))
+## Standing on the lowest shelf, left of the teapot and clear of its steam, facing the room.
+const ON_SHELF := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3(-4.55, 0.86, -5.75))
+const LESSON_CARD_AT := Vector3(-4.55, 0.86, -5.45)
+## The frame, from the wall's middle: about 0.38 m by 0.74 m, lying across the two empty slots.
+const FRAME := Vector3(0.1, 0.38, 0.74)
+## A free part of the bench top, clear of the meter and the dials (bench-local).
+const KETTLE_AT := Vector3(-0.6, 0, 0.25)
 
 var _scene: WalkAreaScene
 var _tibby: NpcFigure
@@ -43,6 +56,13 @@ var _noon_door := Node3D.new()
 var _duel_scale := Node3D.new()
 ## One card per episode on the Wall of Sorry, by episode id (slice 377).
 var sorry_cards: Dictionary[String, Node3D] = {}
+var _choir := Node3D.new()
+var _old_thermometer := Node3D.new()
+var _frame := Node3D.new()
+var _lesson_card := Node3D.new()
+var _towel := Node3D.new()
+var _kettle := Node3D.new()
+var _wall_middle := Vector3.ZERO
 
 
 static func caption(station: String) -> String:
@@ -114,10 +134,11 @@ func _refresh() -> void:
 	_beans.visible = state.open == "seed_cannon"
 	_noon_door.visible = _seen(state, "the_noon_door")
 	_duel_scale.visible = _seen(state, "the_great_turnip_duel")
+	_choir.visible = _seen(state, "everyone_agrees")
 	# One machine at the spot. The others roll aside (slice 377).
 	var here := machine_at_spot(state)
 	for pair: Array in [["chute", _chute], ["robot", _robot], ["heater", _heater], ["cannon", _cannon],
-			["door", _noon_door], ["scale", _duel_scale]]:
+			["door", _noon_door], ["scale", _duel_scale], ["choir", _choir]]:
 		var machine: Node3D = pair[1]
 		if pair[0] == here:
 			machine.position = _scene.area.cell_to_world(CELLS.machine)
@@ -127,6 +148,23 @@ func _refresh() -> void:
 			machine.visible = false  # No spot to wait in yet.
 	for id: String in sorry_cards:
 		sorry_cards[id].visible = id in state.solved
+	_ending()
+
+
+## One old thermometer that moves with the signed form; a towel until then, a kettle after (slice 379).
+func _ending() -> void:
+	var ending: String = GameState.maybe_ending
+	_frame.visible = ending == "wall"
+	_lesson_card.visible = ending == "lesson"
+	_old_thermometer.visible = ending != "" or _choir.visible
+	if ending == "wall":
+		_old_thermometer.transform = _frame.transform * IN_FRAME
+	elif ending == "lesson":
+		_old_thermometer.transform = ON_SHELF
+	else:
+		_old_thermometer.transform = _choir.transform * ON_CUSHION
+	_towel.visible = MaybeCase.ending_open(GameState)
+	_kettle.visible = ending != ""
 
 
 func _seen(state: Dictionary, id: String) -> bool:
@@ -170,8 +208,11 @@ func _bench(at: Vector3) -> void:
 	var bench := Node3D.new()
 	bench.position = at
 	add_child(bench)
+	var top := 0.9  # [PLACEHOLDER] the model's top, where the meter sits
 	if MaybeShed.model(bench, "lab_calibration_bench", 0.1) == null:
 		_part(bench, TunnelLook.box(Vector3(2, 0.95, 1.2)), Vector3.UP * 0.475, WOOD)
+		top = 0.95
+	_tea_things(bench, KETTLE_AT + Vector3.UP * top)
 	var meter := MaybeShed.model(bench, "field_meter_fm3", 0.025)
 	if meter != null:
 		meter.position = Vector3(0.35, 0.9, 0.3)
@@ -181,6 +222,39 @@ func _bench(at: Vector3) -> void:
 		_disc(dial, 0.35, BRASS)
 		_disc(dial + Vector3.BACK * 0.06, 0.28, CREAM)
 		_box(dial + Vector3(0, 0.09, 0.13), Vector3(0.045, 0.26, 0.04), RED).rotation.z = side * 0.6
+
+
+## Slice 379. A towel over the kettle while the form waits; the kettle, steaming, once it's signed.
+func _tea_things(bench: Node3D, at: Vector3) -> void:
+	_towel.name = "TeaTowel"
+	_kettle.name = "Kettle"
+	for thing: Node3D in [_towel, _kettle]:
+		thing.position = at
+		bench.add_child(thing)
+	var lump := TunnelLook.cylinder(0.2, 0.26)
+	lump.top_radius = 0.15
+	_part(_towel, lump, Vector3.UP * 0.13, CREAM)
+	_part(_towel, TunnelLook.sphere(0.15), Vector3.UP * 0.26, CREAM).scale.y = 0.6
+	_part(_towel, TunnelLook.box(Vector3(0.18, 0.08, 0.08)), Vector3(-0.2, 0.16, 0), CREAM)
+	for i: int in 3:
+		var stripe := TunnelLook.cylinder(0.205 - i * 0.02, 0.025)
+		_part(_towel, stripe, Vector3.UP * (0.05 + i * 0.08), TEAL if i != 1 else RED)
+	var kettle := MaybeShed.model(_kettle, "maybe_kettle", 0.025)
+	if kettle != null:
+		kettle.rotation.y = PI  # Spout to the bench's near end, flower to the room.
+	else:
+		var body := TunnelLook.cylinder(0.18, 0.22)
+		body.top_radius = 0.13
+		_part(_kettle, body, Vector3.UP * 0.11, TEAL)
+		_part(_kettle, TunnelLook.cylinder(0.11, 0.04), Vector3.UP * 0.24, BRASS)
+		_part(_kettle, TunnelLook.sphere(0.035), Vector3.UP * 0.28, BRASS)
+		_part(_kettle, TunnelLook.cylinder(0.03, 0.2), Vector3(-0.2, 0.16, 0), BRASS, Vector3(0, 0, 50))
+		_ring_on(_kettle, Vector3(0, 0.3, 0), 0.12, 0.02, BRASS).rotation.x = PI / 2.0
+	var steam := MaybeShed.Puffs.new()
+	steam.position = Vector3(-0.24, 0.36, 0)  # The whistle, at the tip of the spout.
+	steam.scale = Vector3.ONE * 0.2
+	steam.add_puff(Vector3.ZERO, CREAM)
+	_kettle.add_child(steam)
 
 
 func _disc(at: Vector3, radius: float, color: Color, parent: Node3D = self) -> MeshInstance3D:
@@ -214,8 +288,9 @@ func _machines(at: Vector3) -> void:
 	_cannon.name = "SeedCannon"
 	_noon_door.name = "NoonDoor"
 	_duel_scale.name = "DuelScale"
+	_choir.name = "ThermometerChoir"
 	_robot.position = at
-	for machine: Node3D in [_chute, _robot, _heater, _cannon, _noon_door, _duel_scale]:
+	for machine: Node3D in [_chute, _robot, _heater, _cannon, _noon_door, _duel_scale, _choir]:
 		machine.rotation.y = PI
 		add_child(machine)
 	var chute := MaybeShed.model(_chute, "maybe_chute", 0.05)
@@ -235,6 +310,7 @@ func _machines(at: Vector3) -> void:
 			_part(_robot, TunnelLook.sphere(0.14), Vector3(side * 0.3, 1.1, -0.5), CREAM)
 	_heater_and_cannon(at)
 	_door_and_scale()
+	_thermometer_choir()
 	_parcels.name = "CeilingParcels"
 	add_child(_parcels)
 	for i: int in 4:
@@ -312,6 +388,36 @@ func _door_and_scale() -> void:
 		_disc(Vector3(0, 0.22, -0.54), 0.05, BRASS, _duel_scale)
 
 
+## Slice 379. Faces -Z like the others: a two-step riser, four singers a step, the soloist's cushion empty.
+func _thermometer_choir() -> void:
+	if MaybeShed.model(_choir, "maybe_choir", 0.05) == null:
+		var steps: Array[float] = [0.4, 0.8]
+		for row: int in 2:
+			var depth := 0.5 if row == 0 else 0.4
+			_part(_choir, TunnelLook.box(Vector3(1.4, steps[row], depth)), Vector3(0, steps[row] * 0.5, -0.05 + row * 0.45), WOOD)
+			for i: int in 4:
+				_singer(Vector3((i - 1.5) * 0.32, steps[row], -0.1 + row * 0.45), [TEAL, LEAF, HONEY, RED][(i + row) % 4])
+		_part(_choir, TunnelLook.box(Vector3(0.4, 0.2, 0.26)), Vector3(0, 0.1, CUSHION.z), WOOD)
+		_part(_choir, TunnelLook.box(Vector3(0.6, 0.1, 0.24)), CUSHION - Vector3.UP * 0.05, RED.darkened(0.35))
+	_old_thermometer.name = "OldThermometer"
+	add_child(_old_thermometer)
+	if MaybeShed.model(_old_thermometer, "maybe_old_thermometer", 0.025) == null:
+		_part(_old_thermometer, TunnelLook.box(Vector3(0.15, 0.5, 0.03)), Vector3.UP * 0.25, BRASS)
+		_part(_old_thermometer, TunnelLook.cylinder(0.03, 0.42), Vector3(0, 0.28, -0.035), CREAM)
+		_part(_old_thermometer, TunnelLook.sphere(0.045), Vector3(0, 0.07, -0.035), RED)
+		# The red thread, with its gap.
+		_part(_old_thermometer, TunnelLook.cylinder(0.012, 0.14), Vector3(0, 0.17, -0.06), RED)
+		_part(_old_thermometer, TunnelLook.cylinder(0.012, 0.12), Vector3(0, 0.36, -0.06), RED)
+
+
+## One thermometer singer on a step, in its scarf.
+func _singer(at: Vector3, scarf: Color) -> void:
+	_part(_choir, TunnelLook.sphere(0.07), at + Vector3.UP * 0.07, RED)
+	_part(_choir, TunnelLook.cylinder(0.04, 0.6), at + Vector3.UP * 0.4, CREAM)
+	_part(_choir, TunnelLook.cylinder(0.014, 0.4), at + Vector3(0, 0.32, -0.042), RED)
+	_part(_choir, TunnelLook.box(Vector3(0.13, 0.06, 0.13)), at + Vector3.UP * 0.52, scarf)
+
+
 ## Where card i sits on the Wall of Sorry, from the wall's middle (slice 378).
 ## Three rows of three, rows 0.6 m apart so a card tilted by CARD_TILT still sits on the panel.
 ## Past the ninth, cards share the last slot.
@@ -323,6 +429,7 @@ static func wall_slot(i: int) -> Vector3:
 ## Slice 377. One paper card per episode, pinned once its case is solved.
 func _wall_of_sorry(at: Vector3) -> void:
 	var middle := at + Vector3(-0.55, 1.55, 0.2)
+	_wall_middle = middle
 	_box(middle, Vector3(0.2, 2.0, 1.8), WOOD)
 	_box(middle + WALL_PANEL_AT, WALL_PANEL, HONEY)
 	var title := Label3D.new()
@@ -346,14 +453,39 @@ func _wall_of_sorry(at: Vector3) -> void:
 		for line: int in 3:
 			_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)
 		sorry_cards[stories[i].id] = card
+	_framed(middle)
+
+
+## Where the frame's middle sits, from the wall's middle: across the two slots past the seventh card (slice 379).
+static func frame_at() -> Vector3:
+	return (wall_slot(7) + wall_slot(8)) * 0.5
+
+
+## Slice 379. A frame for the old thermometer, face to the room, tilted like the cards.
+func _framed(middle: Vector3) -> void:
+	_frame.name = "FramedThermometer"
+	_frame.position = middle + frame_at()
+	_frame.rotation.x = CARD_TILT
+	add_child(_frame)
+	var inner := FRAME - Vector3(0.02, 0.08, 0.08)
+	_part(_frame, TunnelLook.box(Vector3(0.03, inner.y, inner.z)), Vector3(-0.005, 0, 0), CREAM)
+	# The moulding stands proud of the back, so the thermometer sits inside it.
+	var proud := FRAME.x * 0.5 - 0.025
+	for side: int in [-1, 1]:
+		_part(_frame, TunnelLook.box(Vector3(FRAME.x, 0.04, FRAME.z)), Vector3(proud, side * (FRAME.y - 0.04) * 0.5, 0), WOOD)
+		_part(_frame, TunnelLook.box(Vector3(FRAME.x, inner.y, 0.04)), Vector3(proud, 0, side * (FRAME.z - 0.04) * 0.5), WOOD)
 
 
 func _ring(at: Vector3, radius: float, thickness: float, color: Color) -> MeshInstance3D:
+	return _ring_on(self, at, radius, thickness, color)
+
+
+func _ring_on(parent: Node3D, at: Vector3, radius: float, thickness: float, color: Color) -> MeshInstance3D:
 	var ring := TorusMesh.new()
 	ring.outer_radius = radius + thickness
 	ring.inner_radius = radius - thickness
 	ring.ring_segments = 8
-	return _part(self, ring, at, color)
+	return _part(parent, ring, at, color)
 
 
 func _wall(at: Vector3, length: float, along_x: bool, tall: bool) -> void:
@@ -423,6 +555,7 @@ func _shelves(at: Vector3) -> void:
 		_box(shelf, Vector3(2.5, 0.12, 0.7), WOOD)
 		if level == 0:
 			_teapot(shelf + Vector3.UP * 0.34)
+			_label_card()
 			continue
 		for i: int in 4:
 			var item := shelf + Vector3((i - 1.5) * 0.54, 0.1, 0)
@@ -432,6 +565,26 @@ func _shelves(at: Vector3) -> void:
 			else:
 				_part(self, TunnelLook.cylinder(0.18, 0.4), item + Vector3.UP * 0.16, TEAL if level == 1 else RED)
 				_part(self, TunnelLook.cylinder(0.17, 0.08), item + Vector3.UP * 0.4, BRASS)
+
+
+## Slice 379. The little card in front of the kept thermometer.
+func _label_card() -> void:
+	_lesson_card.name = "LessonCard"
+	_lesson_card.position = LESSON_CARD_AT
+	_lesson_card.rotation.x = -0.3
+	add_child(_lesson_card)
+	_part(_lesson_card, TunnelLook.box(Vector3(0.36, 0.16, 0.02)), Vector3.UP * 0.08, CREAM)
+	var words := Label3D.new()
+	words.name = "Plaque"
+	words.text = MaybeCase._find(MaybeCase.ending().get("choices", []), "lesson").get("plaque", "")
+	words.font_size = 24
+	words.pixel_size = 0.0012
+	words.outline_size = 0
+	words.modulate = INK
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.width = 270
+	words.position = Vector3(0, 0.08, 0.012)
+	_lesson_card.add_child(words)
 
 
 func _teapot(at: Vector3) -> void:

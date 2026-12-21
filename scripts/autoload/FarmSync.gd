@@ -86,7 +86,7 @@ const SHOWN_BY: Dictionary = {
 	&"wheels_changed": ["wheel_meters"],
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
-	&"maybe_changed": ["maybe_state", "maybe_holder"],
+	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state"],
 	&"tractor_job_changed": ["tractor_job"],
