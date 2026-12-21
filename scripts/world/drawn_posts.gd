@@ -245,7 +245,8 @@ static func _solid_boxes() -> Array[Rect2]:
 		out.append(LandmarkDressing.footprint(Vector2(box.x, box.y), Vector2(box.z, box.w)).grow(RoadLamps.SPOT_CLEAR_M))
 	for feet: Dictionary in [LabQuarterDressing.landmark_footprints(), FrostDressing.landmark_footprints(),
 			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints(),
-			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints()]:
+			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot.grow(0.2))
 	for id: StringName in BiomeMarkers.spoke_ids():

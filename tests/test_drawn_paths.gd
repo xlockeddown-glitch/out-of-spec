@@ -196,6 +196,22 @@ func test_signs_stand_off_the_path() -> String:
 
 
 ## Makes a seed the active world. Hill rocks read it, and the scatter's clear ground keeps them.
+## The sites that came after the drawn posts are on their no-go list too.
+func test_posts_keep_off_the_shed_the_claim_and_the_river_pump() -> String:
+	var posts: Dictionary[Vector2, String] = _all_lamps()
+	for plaza: Dictionary in StationLayout.plazas():
+		posts[DrawnPosts.plaza_sign(plaza)] = "sign of plaza %s" % plaza.get("id", "")
+	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+		for site: String in feet:
+			var foot: Rect2 = feet[site]
+			for at: Vector2 in posts:
+				if foot.has_point(at):
+					return "%s stands on %s" % [posts[at], site]
+			if not DrawnPosts._solid.any(func(box: Rect2) -> bool: return box.encloses(foot)):
+				return "a post may stand on %s" % site
+	return ""
+
+
 func _enter_world(world_seed: int) -> void:
 	GameState.world_seed = world_seed
 	SurfaceScatter.reset()
