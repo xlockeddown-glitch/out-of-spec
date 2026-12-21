@@ -402,11 +402,11 @@ func _job(key: String) -> void:
 			var to: int = batch.valve + (-1 if key == "valve_down" else 1)
 			answer = await FarmCommands.request(&"marmalade_valve", [to, batch.round, batch.valve])
 		"check":
-			answer = await FarmCommands.request(&"marmalade_check", [])
+			answer = await FarmCommands.request(&"marmalade_check", [batch.round, batch.valve])
 		"trim":
-			answer = await FarmCommands.request(&"marmalade_trim", [])
+			answer = await FarmCommands.request(&"marmalade_trim", [batch.round, batch.valve])
 		"listen":
-			answer = await FarmCommands.request(&"marmalade_listen", [])
+			answer = await FarmCommands.request(&"marmalade_listen", [batch.round, batch.valve])
 		"seal":
 			answer = await FarmCommands.request(&"marmalade_seal", [batch.round] + seen)
 		"setup":

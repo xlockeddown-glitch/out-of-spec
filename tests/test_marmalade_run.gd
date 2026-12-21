@@ -131,10 +131,10 @@ func test_round_trip_bad_saves_and_carrier_removed() -> String:
 		missing.erase("marmalade_secret")
 		if farm.farm_from_dict(missing) == "" or farm.marmalade_state.drum_at != rid:
 			return "A host save with missing contents must fail without changing the drum."
-		for change: Dictionary in [{"phase": "fill"}, {"valve": 21}, {"stamp": -1.0}, {"round": 0}, {"drum_at": ""}, {"sheet": {"paid": 42}}]:
+		for change: Dictionary in [{"phase": "fill"}, {"valve": 1001}, {"valve": -1}, {"stamp": -1.0}, {"round": 0}, {"drum_at": ""}, {"sheet": {"paid": 42}}]:
 			if farm.farm_dict_problem(saved.merged({"marmalade_state": saved.marmalade_state.merged(change, true)}, true)) == "":
 				return "Accepted bad state %s." % [change]
-		for change: Dictionary in [{"junk": 1}, {"settle": 14}, {"knock": 0}, {"drum_kg": 0.0}, {"drum_kg": 32.0}, {"drum_kg": 350.0}, {"drum_cloudy": 1.01}, {"cloudy": 3.0}]:
+		for change: Dictionary in [{"junk": 1}, {"settle": 1001}, {"knock": 1001}, {"drum_kg": 0.0}, {"drum_kg": 32.0}, {"drum_kg": 350.0}, {"drum_cloudy": 1.01}, {"cloudy": 3.0}]:
 			if farm.farm_dict_problem(saved.merged({"marmalade_secret": saved.marmalade_secret.merged(change, true)}, true)) == "":
 				return "Accepted bad secret %s." % [change]
 		farm._drop_farm_rover(rid)
@@ -201,8 +201,8 @@ func test_guest_jobs_and_sync_share_only_readings_until_sale() -> String:
 		var rid: String = farm.ensure_player_rover(who)
 		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
 		farm.owned_standards[WellRig.WD1_ID] = 1
-		for job: Array in [[&"marmalade_next"], [&"marmalade_valve", 8, 1, 10], [&"marmalade_check"], [&"marmalade_trim"],
-				[&"marmalade_listen"], [&"marmalade_seal"], [&"marmalade_load"], [&"marmalade_sell", 1, rid]]:
+		for job: Array in [[&"marmalade_next"], [&"marmalade_valve", 8, 1, 10], [&"marmalade_check", 1, 8], [&"marmalade_trim", 1, 8],
+				[&"marmalade_listen", 1, 8], [&"marmalade_seal"], [&"marmalade_load", 1], [&"marmalade_sell", 1, rid]]:
 			var action: StringName = job[0]
 			var args: Array = job.slice(1)
 			if action == &"marmalade_seal":
@@ -217,7 +217,9 @@ func test_guest_jobs_and_sync_share_only_readings_until_sale() -> String:
 			var answer: Dictionary = _first._commands.execute(who, action, args)
 			if not answer.ok or not CoopSession.is_plain([answer]) or answer.view.keys() != MarmaladeRun.KEYS:
 				return "Bad guest reply %s: %s" % [action, answer]
+			FarmCommands.guest = true
 			var got: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync")
+			FarmCommands.guest = false
 			if got.has("problem"):
 				return got.problem
 			var sent: Dictionary = got.data.farm
@@ -233,4 +235,107 @@ func test_guest_jobs_and_sync_share_only_readings_until_sale() -> String:
 				if why != "" or not private or farm.farm_from_dict(saved) != "":
 					return "A guest must load only shared readings: " + why
 		return "" if NpcMoods.bond(farm, "bram", who).friendship > 0 else "Bram should thank the seller."
+	)
+
+
+## Retune the shipped model, run the body, and always put the numbers back.
+func _retuned(body: Callable) -> String:
+	var model: Dictionary = DataManager.get_value(MarmaladeRun.TABLE, "model")
+	var held: Dictionary = model.duplicate()
+	model["PRICE_A"] = 0.9
+	model["CLOUDY_A"] = 1
+	model["KNOCK_MAX"] = 30
+	model["SETTLE_STEP"] = 7
+	var result: String = body.call()
+	model.assign(held)
+	return result
+
+
+func test_saved_batches_survive_retuned_numbers() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		farm.marmalade_next()
+		farm.marmalade_secret.settle = 0
+		farm.marmalade_valve(8)
+		_full(farm)
+		var saved: Array[Dictionary] = [bytes_to_var(var_to_bytes(farm.farm_to_dict()))]
+		var rid: String = farm.ensure_player_rover(HOST)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		farm.marmalade_seal()
+		saved.append(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		farm.marmalade_load()
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, bay))
+		walkers.stand(HOST, bay)
+		walkers.out.erase(HOST)
+		var sale: Dictionary = farm.marmalade_sell(1, rid)
+		if not sale.ok:
+			return "Could not sell the first drum: %s" % [sale]
+		saved.append(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		return _retuned(func() -> String:
+			for i: int in saved.size():
+				var why: String = farm.farm_dict_problem(saved[i])
+				if why != "":
+					return "Retuned numbers broke saved batch %d: %s" % [i, why]
+			if MarmaladeRun.sheet_line(saved[2].marmalade_state.sheet) != MarmaladeRun.sheet_line(sale.view.sheet) \
+					or saved[2].marmalade_state.sheet.price != 0.5:
+				return "The stored sheet must keep its grades and price."
+			return ""
+		)
+	)
+
+
+func test_non_dictionary_state_or_secret_is_refused_and_host_needs_secrets() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		farm.marmalade_next()
+		_full(farm)
+		farm.marmalade_seal()
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		for bad: Variant in [5, "x", [], null, 1.5]:
+			for key: String in ["marmalade_state", "marmalade_secret"]:
+				var data: Dictionary = saved.duplicate(true)
+				data[key] = bad
+				if MarmaladeRun.save_problem(data) == "" or farm.farm_dict_problem(data) == "":
+					return "Accepted %s = %s." % [key, bad]
+		var snapshot: Dictionary = saved.duplicate(true)
+		snapshot.erase("marmalade_secret")
+		snapshot.erase("barrel_secret")
+		snapshot["maybe_holder"] = ""
+		if MarmaladeRun.save_problem(snapshot) == "":
+			return "A host load with a drum and no secrets must be refused."
+		FarmCommands.guest = true
+		var why: String = MarmaladeRun.save_problem(snapshot)
+		FarmCommands.guest = false
+		return "" if why == "" else "A guest snapshot should load: " + why
+	)
+
+
+func test_stale_check_listen_and_load_change_nothing() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		farm.marmalade_next()
+		_first._trim(farm)
+		farm.owned_standards[WellRig.WD1_ID] = 1
+		var state: Dictionary = farm.marmalade_state
+		var late: int = state.round + 1
+		var before: Array = [GameClock.elapsed_days, state.duplicate(true), farm.barrel_state.duplicate(true)]
+		for answer: Dictionary in [farm.marmalade_check(late, state.valve), farm.marmalade_check(state.round, state.valve + 1),
+				farm.marmalade_trim(late, state.valve), farm.marmalade_listen(late, state.valve),
+				farm.marmalade_listen(state.round, state.valve + 1)]:
+			if answer.ok or answer.line != WellRig.line("moved_on"):
+				return "A stale job was not refused: %s" % [answer]
+		if before != [GameClock.elapsed_days, farm.marmalade_state, farm.barrel_state]:
+			return "A stale job spent time or changed the batch."
+		if not farm.marmalade_check(state.round, state.valve).ok:
+			return "A current check should work."
+		_full(farm)
+		var rid: String = farm.ensure_player_rover(HOST)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		farm.marmalade_seal()
+		var drum: Dictionary = farm.marmalade_state.duplicate(true)
+		var stale: Dictionary = farm.marmalade_load(farm.marmalade_state.round + 1)
+		if stale.ok or stale.line != WellRig.line("moved_on") or farm.marmalade_state != drum:
+			return "A stale load moved the drum."
+		return "" if farm.marmalade_load(farm.marmalade_state.round).ok else "A current load should work."
 	)

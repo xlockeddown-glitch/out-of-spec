@@ -917,7 +917,12 @@ func _barrel_target() -> Dictionary:
 
 
 func _drum_sale_target() -> Dictionary:
-	if not MarmaladeRun.at_bay(GameState, GameState.local_player_id):
+	var me: String = GameState.local_player_id
+	if not MarmaladeRun.at_bay(GameState, me):
+		return {}
+	# Only the player whose own rover carries the drum sells; a passenger keeps hop-off.
+	var carrier: String = str(GameState.marmalade_state.get("drum_at", ""))
+	if GameState.rover_for(me) != carrier or (CoopWalkers.is_riding(me) and CoopWalkers.riding_rover(me) != carrier):
 		return {}
 	return {"at": RoverAutopilot.stop_position("bram_bay"), "verb": MarmaladeRun.line("verb_sell"), "action": &"interact", "barrel": "sell"}
 
@@ -926,7 +931,7 @@ func _use_barrel(job: String) -> void:
 	var answer: Variant
 	match job:
 		"load":
-			answer = await FarmCommands.request(&"marmalade_load", [])
+			answer = await FarmCommands.request(&"marmalade_load", [GameState.marmalade_state.get("round", -1)])
 		"sell":
 			var batch: Dictionary = GameState.marmalade_state
 			answer = await FarmCommands.request(&"marmalade_sell", [batch.round, batch.drum_at])

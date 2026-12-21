@@ -16307,24 +16307,24 @@ func marmalade_valve(notch: int, batch: int = -1, valve: int = 0, player_id: Str
 	return MarmaladeRun.valve(self, player_id, notch, [] if batch == -1 else [batch, valve])
 
 
-func marmalade_check(player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.check(self, player_id)
+func marmalade_check(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.check(self, player_id, [] if batch == -1 else [batch, valve])
 
 
-func marmalade_trim(player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.trim(self, player_id)
+func marmalade_trim(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.trim(self, player_id, [] if batch == -1 else [batch, valve])
 
 
-func marmalade_listen(player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.listen(self, player_id)
+func marmalade_listen(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.listen(self, player_id, [] if batch == -1 else [batch, valve])
 
 
 func marmalade_seal(batch: int = -1, reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return MarmaladeRun.seal(self, player_id, [] if batch == -1 else [batch, reads, span, weight, pumping])
 
 
-func marmalade_load(player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.load_drum(self, player_id)
+func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.load_drum(self, player_id, [] if batch == -1 else [batch])
 
 
 func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:

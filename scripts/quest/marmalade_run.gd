@@ -61,11 +61,17 @@ static func _draw(farm: Node, dice: RandomNumberGenerator) -> void:
 		for error: int in [-magnitude, magnitude]:
 			if absi(error + farm.barrel_state.span) >= whole("SHIFT_MIN"):
 				errors.append(error)
+	if errors.is_empty():
+		errors.append(maxi(BarrelCase.whole("ERROR_MIN"), 1))
 	var shifts: Array[int] = []
-	var limit: int = whole("SETTLE_MAX")
-	for shift: int in range(-limit, limit + 1, whole("SETTLE_STEP")):
-		if _reachable(shift):
-			shifts.append(shift)
+	var step: int = whole("SETTLE_STEP")
+	if step > 0:
+		var most: int = absi(whole("SETTLE_MAX")) / step
+		for k: int in range(-most, most + 1):
+			if _reachable(k * step):
+				shifts.append(k * step)
+	if shifts.is_empty():
+		shifts.append(0)
 	farm.barrel_secret = { "error": errors[rng.randi_range(0, errors.size() - 1)], "kg": 0.0 }
 	var knock: int = rng.randi_range(whole("KNOCK_MIN"), whole("KNOCK_MAX"))
 	farm.marmalade_secret = { "settle": shifts[rng.randi_range(0, shifts.size() - 1)],
@@ -165,22 +171,26 @@ static func valve(farm: Node, who: String, notch: int, seen: Array = []) -> Dict
 	return _done(farm, "valve", WellRig.line("valve") % [str(to), SP811.number(state.dial, 0)])
 
 
-static func check(farm: Node, who: String) -> Dictionary:
+static func check(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _fill_problem(farm, who, "check")
 	if why == "" and not WellRig.owns_wd1(farm):
 		why = WellRig.line("no_wd1")
 	if why != "":
 		return _reply(farm, false, why)
 	var state: Dictionary = farm.marmalade_state
+	if _stale(seen, [state.round, state.valve]):
+		return _reply(farm, false, WellRig.line("moved_on"))
 	_redial(farm)
 	state.ref = WellRig.reference_at(farm, true_kpa(farm))
 	_spend(farm, "check")
 	return _done(farm, "check", WellRig.check_line(state.dial, state.ref))
 
 
-static func trim(farm: Node, who: String) -> Dictionary:
+static func trim(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _fill_problem(farm, who, "trim")
 	var state: Dictionary = farm.marmalade_state
+	if why == "" and _stale(seen, [state.round, state.valve]):
+		why = WellRig.line("moved_on")
 	if why == "" and (not WellRig.owns_wd1(farm) or state.ref < 0.0):
 		why = WellRig.line("check_first")
 	if why != "":
@@ -191,10 +201,12 @@ static func trim(farm: Node, who: String) -> Dictionary:
 	return _done(farm, "trim", WellRig.line("trimmed") % SP811.number(state.dial, 0))
 
 
-static func listen(farm: Node, who: String) -> Dictionary:
+static func listen(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _fill_problem(farm, who, "listen")
 	if why != "":
 		return _reply(farm, false, why)
+	if _stale(seen, [farm.marmalade_state.round, farm.marmalade_state.valve]):
+		return _reply(farm, false, WellRig.line("moved_on"))
 	var clue: String = "listen_" + str(band(farm))
 	_spend(farm, "listen")
 	return _done(farm, clue, WellRig.line(clue))
@@ -241,10 +253,12 @@ static func loader(farm: Node, who: String) -> String:
 	return ""
 
 
-static func load_drum(farm: Node, who: String) -> Dictionary:
+static func load_drum(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _guard(farm, who)
 	if why != "":
 		return _reply(farm, false, why)
+	if _stale(seen, [farm.marmalade_state.get("round", 0)]):
+		return _reply(farm, false, WellRig.line("moved_on"))
 	if farm.marmalade_state.get("drum_at") != "pad":
 		return _reply(farm, false, line("no_drum"))
 	var rid: String = loader(farm, who)
@@ -288,8 +302,9 @@ static func sheet_for(kg: float, stamp: float, cloudy: float) -> Dictionary:
 	var scale: String = _grade(mass_pct, "MASS")
 	var well: String = _grade(cloudy_pct, "CLOUDY")
 	var grade: String = scale if scale > well else well
+	var price: float = num("PRICE_" + grade)
 	return { "kg": kg, "stamp": stamp, "mass_pct": mass_pct, "cloudy_pct": cloudy_pct,
-		"grade": grade, "paid": roundi(kg * num("PRICE_" + grade)) }
+		"mass_grade": scale, "cloudy_grade": well, "grade": grade, "price": price, "paid": roundi(kg * price) }
 
 
 static func limits() -> String:
@@ -299,9 +314,9 @@ static func limits() -> String:
 
 static func sheet_line(sheet: Dictionary) -> String:
 	return line("sheet") % [SP811.number(sheet.stamp, 0), SP811.number(sheet.kg, 1),
-		SP811.number(sheet.mass_pct, 1), _grade(sheet.mass_pct, "MASS"),
-		SP811.number(sheet.cloudy_pct, 1), _grade(sheet.cloudy_pct, "CLOUDY"),
-		sheet.grade, SP811.number(num("PRICE_" + sheet.grade), 2), SP811.number(sheet.paid, 0)]
+		SP811.number(sheet.mass_pct, 1), sheet.mass_grade,
+		SP811.number(sheet.cloudy_pct, 1), sheet.cloudy_grade,
+		sheet.grade, SP811.number(sheet.price, 2), SP811.number(sheet.paid, 0)]
 
 
 static func sell(farm: Node, who: String, seen: Array = []) -> Dictionary:
@@ -336,21 +351,29 @@ static func _keys(value: Dictionary, keys: Array) -> bool:
 	return true
 
 
+## A finite, non-negative float. Saved numbers are checked for shape, never against tuning.
+static func _pos(value: Variant) -> bool:
+	return value is float and is_finite(value) and value >= 0.0
+
+
 static func _stamp(value: Variant) -> bool:
-	var high: float = BarrelCase.factor(BarrelCase.whole("ERROR_MAX"), BarrelCase.whole("SPAN_MAX"))
-	return BarrelCase._mass(value, BarrelCase.reads_for(BarrelCase.num("BRIM_KG"), high)) \
-		and value >= BarrelCase.num("GOOD_LO") and value == BarrelCase.reads_for(value, 1.0)
+	return _pos(value) and value > 0.0 and value == BarrelCase.reads_for(value, 1.0)
 
 
 static func _sheet_ok(sheet: Dictionary) -> bool:
-	if not _keys(sheet, ["kg", "stamp", "mass_pct", "cloudy_pct", "grade", "paid"]):
+	if not _keys(sheet, ["kg", "stamp", "mass_pct", "cloudy_pct", "mass_grade", "cloudy_grade", "grade", "price", "paid"]):
 		return false
-	if not BarrelCase._mass(sheet.kg, BarrelCase.num("BRIM_KG")) or sheet.kg <= 0.0 or not _stamp(sheet.stamp) \
-			or not BarrelCase._mass(sheet.cloudy_pct, 100.0) or not BarrelCase._mass(sheet.mass_pct, 100.0) \
-			or not sheet.grade is String or not sheet.paid is int:
+	for key: String in ["kg", "stamp", "mass_pct", "cloudy_pct", "price"]:
+		if not _pos(sheet[key]):
+			return false
+	for key: String in ["mass_grade", "cloudy_grade", "grade"]:
+		if not sheet[key] is String or sheet[key] not in ["A", "B", "C"]:
+			return false
+	if sheet.kg <= 0.0 or sheet.stamp <= 0.0 or not sheet.paid is int or sheet.paid < 0:
 		return false
-	var expected: Dictionary = sheet_for(sheet.kg, sheet.stamp, sheet.cloudy_pct / 100.0)
-	return sheet.mass_pct == expected.mass_pct and sheet.grade == expected.grade and sheet.paid == expected.paid
+	var worse: String = sheet.mass_grade if sheet.mass_grade > sheet.cloudy_grade else sheet.cloudy_grade
+	return sheet.grade == worse and sheet.paid == roundi(sheet.kg * sheet.price) \
+		and sheet.mass_pct == absf(sheet.kg - sheet.stamp) / sheet.kg * 100.0
 
 
 static func problem(raw: Variant) -> String:
@@ -362,7 +385,7 @@ static func problem(raw: Variant) -> String:
 	if not _keys(state, KEYS) or not state.phase is String or state.phase not in ["fill", "drum", "rest"] \
 			or not state.last is String or state.last not in LASTS or not state.round is int or state.round < 1:
 		return "'marmalade_state' has bad keys, phase, last word or round."
-	if not WellRig._int_in(state.valve, 0, WellRig.whole("VALVE_MAX")) or not WellRig._num(state.trim) \
+	if not WellRig._int_in(state.valve, 0, 1000) or not WellRig._num(state.trim) \
 			or absf(state.trim) > GaugeRules.FULL_SCALE_KPA or not BarrelCase._mass(state.dial, GaugeRules.FULL_SCALE_KPA) \
 			or not state.ref is float or (state.ref != -1.0 and not BarrelCase._mass(state.ref, GaugeRules.FULL_SCALE_KPA)):
 		return "'marmalade_state' has a bad valve or gauge."
@@ -387,27 +410,24 @@ static func secret_problem(raw: Variant) -> String:
 	var keys: Array = ["settle", "knock", "cloudy"]
 	if secret.has("drum_kg"):
 		keys.append_array(["drum_kg", "drum_cloudy"])
-		if not BarrelCase._mass(secret.drum_kg, BarrelCase.num("BRIM_KG")) or secret.drum_kg <= 0.0 \
-				or not BarrelCase._mass(secret.get("drum_cloudy"), 1.0):
+		if not _pos(secret.drum_kg) or secret.drum_kg <= 0.0 or not _pos(secret.get("drum_cloudy")) or secret.drum_cloudy > 1.0:
 			return "'marmalade_secret' has bad drum contents."
-		var max_factor: float = BarrelCase.factor(BarrelCase.whole("ERROR_MAX"), BarrelCase.whole("SPAN_MAX"))
-		if BarrelCase.reads_for(secret.drum_kg, max_factor) < BarrelCase.num("GOOD_LO"):
-			return "'marmalade_secret' holds too little mass to have sealed a drum."
-	if not _keys(secret, keys) or not BarrelCase._mass(secret.cloudy, BarrelCase.num("BRIM_KG")) \
-			or not secret.settle is int or absi(secret.settle) > whole("SETTLE_MAX") or secret.settle % whole("SETTLE_STEP") != 0 \
-			or not _reachable(secret.settle) or not secret.knock is int or not WellRig._int_in(absi(secret.knock), whole("KNOCK_MIN"), whole("KNOCK_MAX")):
+	if not _keys(secret, keys) or not _pos(secret.cloudy) \
+			or not secret.settle is int or absi(secret.settle) > 1000 or not secret.knock is int or absi(secret.knock) > 1000:
 		return "'marmalade_secret' has bad keys, pressure or cloudy mass."
 	return ""
 
 
 static func save_problem(data: Dictionary) -> String:
-	var state: Dictionary = data.get("marmalade_state", {})
-	var secret: Dictionary = data.get("marmalade_secret", {})
-	var why: String = problem(state)
+	var raw_state: Variant = data.get("marmalade_state", {})
+	var raw_secret: Variant = data.get("marmalade_secret", {})
+	var why: String = problem(raw_state)
 	if why == "":
-		why = secret_problem(secret)
+		why = secret_problem(raw_secret)
 	if why != "":
 		return why
+	var state: Dictionary = raw_state
+	var secret: Dictionary = raw_secret
 	if state.is_empty():
 		return "" if secret.is_empty() else "A marmalade secret has no barrel."
 	var tank: Variant = data.get("barrel_state")
@@ -415,7 +435,7 @@ static func save_problem(data: Dictionary) -> String:
 			or tank.checked != 0.0 or (state.phase != "fill" and (tank.weight or tank.pumping or tank.reads != 0.0)):
 		return "The repeat barrel needs a capped well and a matching tank."
 	# FarmSync snapshots carry the bench holder and omit both host secrets.
-	if data.has("maybe_holder") and not data.has("marmalade_secret") and not data.has("barrel_secret"):
+	if FarmCommands.guest:
 		return ""
 	var scale: Variant = data.get("barrel_secret")
 	if secret.is_empty() or BarrelCase.secret_problem(scale) != "" or scale.is_empty() \
