@@ -24,6 +24,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |
 | `maybe_chute.glb` | Parcel chute inside the shed | 0.05 m voxels, 1.8 × 2.2 × 1.2 m, origin at floor level, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
 | `maybe_robot.glb` | Mural robot inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
+| `maybe_heater.glb` | Greenhouse heater inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 377). |
+| `maybe_cannon.glb` | Seed cannon inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 377). |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |
