@@ -55,7 +55,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return "There is no such piece."
 	# Level ground holds the plot, the pads, the gates, the props, the relay and
 	# the spawn; the land's edge and what is near a rock go too.
-	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell):
+	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):
 		return "Nothing can be built on this ground."
 	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):
 		return BiomeMarkers.BLOCKED_TEXT

@@ -54,6 +54,8 @@ static var _frost_clear: Dictionary[Vector2i, bool] = {}
 static var _frost_seed: int
 static var _static_clear: Dictionary[Vector2i, bool] = {}
 static var _drive_clear: Dictionary[Vector2i, bool] = {}
+static var _layout_clear: Dictionary[Vector2i, bool] = {}
+static var _layout_seed: int = 0
 static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
 static var _delta_ready: bool = false
@@ -165,6 +167,7 @@ static func reset() -> void:
 	_frost_clear.clear()
 	_static_clear.clear()
 	_drive_clear.clear()
+	_layout_clear.clear()
 	_delta.clear()
 	_delta_ready = false
 	_weights_by_biome.clear()
@@ -182,13 +185,14 @@ static func keep_clear(world_seed: int, use_drive_limit: bool = false) -> Dictio
 static func shared_keep_clear(world_seed: int, use_drive_limit: bool) -> Dictionary[Vector2i, bool]:
 	var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving() if use_drive_limit else _fixed()
 	var blocked: Dictionary[Vector2i, bool] = fixed.duplicate()
+	blocked.merge(_layout_cells(world_seed))
 	blocked.merge(_seed_delta(world_seed))
 	blocked.merge(_frost_cells(world_seed))
 	return blocked
 
 
 static func _is_blocked(world_seed: int, cell: Vector2i) -> bool:
-	return _fixed().has(cell) or _seed_delta(world_seed).has(cell) or _frost_cells(world_seed).has(cell)
+	return _fixed().has(cell) or _layout_cells(world_seed).has(cell) or _seed_delta(world_seed).has(cell) or _frost_cells(world_seed).has(cell)
 
 
 ## Seeded frost dressing reserves scatter space without affecting reference-block clearance.
@@ -220,11 +224,29 @@ static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
 	return _drive_clear
 
 
+## What stands by the seed's rock layout (rocks, plants, vents), kept for the latest seed
+## only. Apart from `_static_clear`, whose full pass over the land is slow and seed-free.
+static func _layout_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
+	if _layout_seed != world_seed or _layout_clear.is_empty():
+		var blocked: Dictionary[Vector2i, bool] = {}
+		for box: Vector4 in BiomeData.spots(world_seed):
+			_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
+		for plant: HillDressing.Placed in LandingDressing.plants(world_seed):
+			_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
+		for vent: Vector2 in BasaltDressing.spots(world_seed):
+			_mark_circle(blocked, vent, BasaltDressing.VENT_HALF_M + 1.0)
+		_mark_hill_rocks(blocked, world_seed)
+		_layout_clear = blocked
+		_layout_seed = world_seed
+	return _layout_clear
+
+
 ## Ore pockets and reference blocks, kept for the latest seed only.
 static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _delta_seed != world_seed or not _delta_ready:
 		# Include blocks on ground that only packed big clutter can use.
 		var fixed: Dictionary[Vector2i, bool] = _fixed_for_driving().duplicate()
+		fixed.merge(_layout_cells(world_seed))
 		# Preserve reference-block clearance from the original frost rock layout.
 		for rock: Vector4 in FrostDressing.ROCKS:
 			_mark_box(fixed, Vector2(rock.x, rock.y), Vector2.ONE * (rock.z + 1.0))
@@ -250,6 +272,7 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 
 ## One pass fills both fixed sets: `_static_clear` treats ground past the plant slope as
 ## rough, `_drive_clear` only ground past the rover drive limit (a subset of it).
+## Nothing here may read a world seed: the sets are built once (see `_layout_cells`).
 static func _build_fixed() -> void:
 	var blocked: Dictionary[Vector2i, bool] = {}
 	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
@@ -259,7 +282,6 @@ static func _build_fixed() -> void:
 	_mark_biomes(blocked)
 	_mark_branches(blocked)
 	_mark_dressings(blocked)
-	_mark_hill_rocks(blocked)
 	var drive: Dictionary[Vector2i, bool] = blocked.duplicate()
 	var edge: int = _floor_div(Terrain.HALF_M, Terrain.CELL_M)
 	for z: int in range(-edge, edge):
@@ -321,30 +343,23 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints()]:
 		_mark_footprints(blocked, feet)
-	var boxes: Array[Vector4] = BiomeData.spots()
-	boxes.append_array(LandingDressing.parts().values())
-	for box: Vector4 in boxes:
+	for box: Vector4 in LandingDressing.parts().values():
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
-	# LandingDressing.plants() is the cached HillDressing.plants() list.
-	for plant: HillDressing.Placed in LandingDressing.plants():
-		_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
 	for lamp: Vector2 in LandingDressing.light_spots():
 		_mark_circle(blocked, lamp, LandingDressing.LIGHT_SIZE_M * 0.5 + 1.0)
-	for vent: Vector2 in BasaltDressing.spots():
-		_mark_circle(blocked, vent, BasaltDressing.VENT_HALF_M + 1.0)
 
 
 ## Only cells near an authored rock can pass HillDressing's rock-cell test.
-static func _mark_hill_rocks(blocked: Dictionary[Vector2i, bool]) -> void:
+static func _mark_hill_rocks(blocked: Dictionary[Vector2i, bool], world_seed: int) -> void:
 	var margin: float = HillDressing.ROCK_MARGIN_M + Terrain.CELL_M * 0.5
-	for rock: Vector2i in HillDressing.rocks():
-		var half: Vector2 = HillDressing.rock_half_m(rock) + Vector2.ONE * margin
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		var half: Vector2 = HillDressing.rock_half_m(rock, world_seed) + Vector2.ONE * margin
 		var first: Vector2i = Terrain.cell_at(Vector2(rock) - half)
 		var last: Vector2i = Terrain.cell_at(Vector2(rock) + half)
 		for z: int in range(first.y, last.y + 1):
 			for x: int in range(first.x, last.x + 1):
 				var cell := Vector2i(x, z)
-				if not blocked.has(cell) and HillDressing.is_at_rock(cell):
+				if not blocked.has(cell) and HillDressing.is_at_rock(cell, world_seed):
 					blocked[cell] = true
 
 
