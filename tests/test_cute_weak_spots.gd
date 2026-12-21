@@ -73,12 +73,14 @@ func test_landing_and_flow_materials() -> String:
 				problem = "Decoration gained a collider on %s" % mesh.name
 			# The rounded marker deck has a solid coral base and a cream inset.
 			if cute and mesh == pad:
-				var inset := pad.get_child(0) as MeshInstance3D if pad.get_child_count() > 0 else null
-				var cream := inset.get_active_material(0) as StandardMaterial3D if inset != null else null
-				if mat.albedo_color != CuteProps.CORAL or cream == null or cream.albedo_color != CuteLook.CREAM:
-					problem = "Landing marker lost its coral and cream deck"
+				var cream := false
+				for part: MeshInstance3D in pad.find_children("*", "MeshInstance3D", true, false):
+					var paint := part.get_active_material(0) as StandardMaterial3D
+					cream = cream or (paint != null and paint.albedo_color == CuteLook.CREAM)
+				if pad.mesh is BoxMesh or mat == null or mat.albedo_color != CuteProps.CORAL or not cream:
+					problem = "The coral and cream deck did not replace the landing slab"
 				continue
-			if mat.albedo_texture == null:
+			if mat == null or mat.albedo_texture == null:
 				problem = "Missing texture on %s" % mesh.name
 				continue
 			var pixels := mat.albedo_texture.get_image()

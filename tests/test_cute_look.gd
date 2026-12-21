@@ -91,13 +91,42 @@ func test_box_mesh() -> String:
 func test_cute_rover_scale_once() -> String:
 	var previous: int = CuteLook._forced
 	var loadouts := GameState.player_loadouts
-	CuteLook._forced = 1
-	GameState.player_loadouts = {}
-	var scope := Node3D.new()
-	(Engine.get_main_loop() as SceneTree).root.add_child(scope)
-	var problem := _check_rover_scale(scope)
-	scope.free()
+	var shipped := CuteLook.rover_scale
+	var problem := ""
+	# The shipped size, then one where scaling twice or not at all shows. Then the classic rover.
+	for look: Array in [[true, shipped], [true, 1.2], [false, 1.2]]:
+		CuteLook._forced = int(look[0])
+		CuteLook.rover_scale = look[1]
+		GameState.player_loadouts = {}
+		var scope := Node3D.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(scope)
+		var result: Variant = _check_rover_scale(scope)
+		scope.free()
+		if problem == "" and result != "":
+			problem = "cute=%s scale=%s: %s" % [look[0], look[1], result]
+	CuteLook.rover_scale = shipped
 	GameState.player_loadouts = loadouts
+	CuteLook._forced = previous
+	return problem
+
+
+func test_classic_soil_and_outer_ring() -> String:
+	var previous: int = CuteLook._forced
+	var problem := ""
+	for cute: bool in [false, true]:
+		CuteLook._forced = int(cute)
+		var grid := FarmGrid.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(grid)
+		for id: int in [FarmGrid.Tile.SOIL_UNTILLED, FarmGrid.Tile.SOIL_TILLED]:
+			var material := grid.mesh_library.get_item_mesh(id).surface_get_material(0)
+			if (material is ShaderMaterial) != cute:
+				problem = "Unexpected soil material with cute=%s" % cute
+		grid.free()
+		var world := Node3D.new()
+		OuterFill.install(world)
+		if world.get_child_count() != int(cute):
+			problem = "Unexpected outer ring with cute=%s" % cute
+		world.free()
 	CuteLook._forced = previous
 	return problem
 
@@ -125,19 +154,29 @@ func _check_rover_scale(scope: Node3D) -> String:
 	var copy := RoverController.spawn_peer_from(rover, "rover_peer")
 	copy.keep_parked_on_exit = true
 	scope.add_child(copy)
-	const SCALE := CuteLook.ROVER_SCALE
+	if not CuteLook.enabled():
+		for body: RoverController in [rover, copy]:
+			var slot := body.get_node("VisualRoot") as ModelSlot
+			if not is_equal_approx(slot.model_scale, 0.1) or body.has_node("CuteBlobShadow") or body.has_meta(&"cute_rover_scaled"):
+				return "The classic %s took on cute parts" % body.name
+			if (body.get_node("Headlights") as RoverLights).position != lamp_at:
+				return "The classic headlights moved"
+		if rover._look_node == null or not rover._look_node.scale.is_equal_approx(Vector3.ONE):
+			return "The classic loadout changed size"
+		return ""
+	var scale := CuteLook.rover_scale
 	for body: RoverController in [rover, copy]:
 		var slot := body.get_node("VisualRoot") as ModelSlot
-		if not slot.has_model() or not is_equal_approx(slot.model_scale, 0.1 * SCALE) or slot.scale != Vector3.ONE:
+		if not slot.has_model() or not is_equal_approx(slot.model_scale, 0.1 * scale) or slot.scale != Vector3.ONE:
 			return "%s did not scale the model once" % body.name
-		if not slot._model.scale.is_equal_approx(Vector3.ONE * 0.1 * SCALE):
+		if not slot._model.scale.is_equal_approx(Vector3.ONE * 0.1 * scale):
 			return "Loaded tractor differs from its slot"
-		if not (body.get_node("Headlights") as RoverLights).position.is_equal_approx(lamp_at * SCALE):
+		if not (body.get_node("Headlights") as RoverLights).position.is_equal_approx(lamp_at * scale):
 			return "Headlights did not follow the tractor"
-		if not (body.get_node("CabReadout") as CabReadout).position.is_equal_approx(CuteLook.ROVER_READOUT_AT * SCALE):
+		if not (body.get_node("CabReadout") as CabReadout).position.is_equal_approx(CuteLook.ROVER_READOUT_AT * scale):
 			return "Readout missed the cab roof"
 		var blob := body.get_node("CuteBlobShadow/Blob") as MeshInstance3D
-		if not (blob.mesh as PlaneMesh).size.is_equal_approx(Vector2(2.4, 3.1) * SCALE):
+		if not (blob.mesh as PlaneMesh).size.is_equal_approx(Vector2(2.4, 3.1) * scale):
 			return "Contact shadow differs from the wheelbase"
 		if body.antenna.position != antenna_at or (body.get_node("CollisionShape3D") as CollisionShape3D).transform != collision:
 			return "Visual scaling moved a gameplay attachment"
@@ -145,9 +184,9 @@ func _check_rover_scale(scope: Node3D) -> String:
 		beam._process(0.0)
 		var receiver := Vector3(2.5, 17.5, 4.5) + Vector3(-0.25, 1.0, -0.55).normalized() * 0.75
 		var start := beam.global_position - beam.global_basis.y * beam.length_m * 0.5
-		if not start.is_equal_approx(slot.to_global(receiver * 0.1 * SCALE)):
+		if not start.is_equal_approx(slot.to_global(receiver * 0.1 * scale)):
 			return "Beam missed the scaled model receiver"
-	if rover._look_node == null or not rover._look_node.scale.is_equal_approx(Vector3.ONE * SCALE):
+	if rover._look_node == null or not rover._look_node.scale.is_equal_approx(Vector3.ONE * scale):
 		return "Loadout did not follow the tractor"
 	return ""
 

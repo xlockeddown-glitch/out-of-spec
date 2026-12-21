@@ -23,8 +23,9 @@ const SUN := Color("#FFE6BF")
 const AMBIENT := Color("#B9AFE3")
 
 ## How much bigger than the classic rover the mascot is drawn (look only). 1.0 is the same size.
-const ROVER_SCALE: float = 1.0
-## Rover-local steering readout on the cute cab roof, back middle, before ROVER_SCALE.
+## Not a const, so a test can draw it at another size.
+static var rover_scale: float = 1.0
+## Rover-local steering readout on the cute cab roof, back middle, before rover_scale.
 const ROVER_READOUT_AT := Vector3(0.0, 1.48, 0.84)
 ## Contact shadows sit this far over the rover's ground, above the cute soil tiles' tops.
 const BLOB_LIFT_M: float = 0.05
@@ -251,6 +252,10 @@ static func install(camera: Camera3D) -> void:
 		environment.environment = environment.environment.duplicate() as Environment
 		var env: Environment = environment.environment
 		# Bring the baked model colours along with the ground. Keep shadow detail at night.
+		if not env.adjustment_enabled:
+			# A brightness or colour table that was switched off stays off.
+			env.adjustment_brightness = 1.0
+			env.adjustment_color_correction = null
 		env.adjustment_enabled = true
 		env.adjustment_saturation = 1.1
 		env.adjustment_contrast = 1.0
