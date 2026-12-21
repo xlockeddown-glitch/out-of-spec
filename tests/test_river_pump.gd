@@ -24,7 +24,12 @@ func _with_farm(body: Callable) -> String:
 	commands.walkers = walkers
 	RiverPump.wake(farm)
 	walkers.stand(HOST, Vector3(RiverPump.PUMP_AT.x, 0.0, RiverPump.PUMP_AT.y))
+	# The bench time spent here must not age the shared game: its steering drifts with the
+	# clock, and a later test that drives would see it.
+	var quiet: bool = GameClock.is_blocking_signals()
+	GameClock.set_block_signals(true)
 	var result: Variant = body.call(farm, walkers)
+	GameClock.set_block_signals(quiet)
 	commands.free()
 	walkers.free()
 	farm.free()
