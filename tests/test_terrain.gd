@@ -244,6 +244,8 @@ func test_dug_hills_can_be_driven_everywhere() -> String:
 	# Rovers climb 45 degrees, a rise of 1 in 1.
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M):
+			if WestRiver.on_bridge(Vector2(x + 0.5, z + 0.5), 1.5):
+				continue  # The sides of the west river's bridge have walls.
 			var a: float = Terrain.point_height(Vector2i(x, z), dug)
 			var b: float = Terrain.point_height(Vector2i(x + 1, z), dug)
 			var c: float = Terrain.point_height(Vector2i(x, z + 1), dug)

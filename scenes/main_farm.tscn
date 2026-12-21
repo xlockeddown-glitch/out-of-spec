@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://scripts/world/hill_dressing.gd" id="34_dress"]
 [ext_resource type="Shader" path="res://assets/shaders/ground.gdshader" id="35_groundshader"]
 [ext_resource type="Script" path="res://scripts/world/ford.gd" id="36_ford"]
+[ext_resource type="Script" uid="uid://dvsaytronqbd0" path="res://scripts/world/west_river.gd" id="388_river"]
 [ext_resource type="Script" path="res://scripts/world/cistern_gauge.gd" id="37_gauge"]
 [ext_resource type="Script" path="res://scripts/world/lab_exterior.gd" id="38_lab"]
 [ext_resource type="Script" path="res://scripts/world/lab_status_lamp.gd" id="39_lamp"]
@@ -1298,6 +1299,9 @@ model_scale = 0.2
 
 [node name="HillDressing" type="Node3D" parent="WorldView/WorldViewport/World"]
 script = ExtResource("34_dress")
+
+[node name="WestRiver" type="Node3D" parent="WorldView/WorldViewport/World"]
+script = ExtResource("388_river")
 
 [node name="Ford" type="Node3D" parent="WorldView/WorldViewport/World"]
 script = ExtResource("36_ford")
