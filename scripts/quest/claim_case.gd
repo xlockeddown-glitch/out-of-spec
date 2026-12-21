@@ -56,7 +56,7 @@ const WEIGH_KINDS: Array[String] = ["shown", "minus", "plus"]
 const RIGHT_WEIGH: String = "minus"
 const CAUSES: Array[String] = ["planted", "mixed", "shallow", "encoder"]
 const STAGES: Array[String] = ["", "called", "met", "scooped", "weighed", "lined", "staked"]
-const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake"]
+const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel"]
 
 
 static func clean() -> Dictionary:
@@ -211,6 +211,8 @@ static func _seam_ok(at: Vector2, seams: Array) -> bool:
 
 
 ## The host's secret for a seed: three seams, the hook's offset and the wax.
+## New seams keep off the ground too near the river, the lake or the wash. The
+## check is here and not in _seam_ok, which also judges older saves' wet seams.
 static func draw_secret(seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:seam" % seed_value)
@@ -219,7 +221,7 @@ static func draw_secret(seed_value: int) -> Dictionary:
 	while seams.size() < SEAM_COUNT and tries < 20000:
 		tries += 1
 		var at: Vector2 = CENTER + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(SEAM_MIN, SEAM_MAX)
-		if _seam_ok(at, seams):
+		if _seam_ok(at, seams) and not Terrain.is_near_water(Terrain.cell_at(at)):
 			seams.append(_pair(at))
 	var sign_value: float = 1.0 if rng.randf() < 0.5 else -1.0
 	return { "seams": seams, "hook_offset_kg": _kg(sign_value * rng.randf_range(HOOK_MIN, HOOK_MAX)),

@@ -143,6 +143,35 @@ func test_seams_are_stable_spread_and_clear() -> String:
 	return "" if signs.size() == 2 else "The hook offset's sign should come from the seed."
 
 
+## Slice 385: a new seam keeps off the ground too near the river, the lake or the wash.
+func test_new_seams_are_dry() -> String:
+	for seed_value: int in range(1, 401):
+		for at: Array in ClaimCase.draw_secret(seed_value).seams:
+			var v := Vector2(at[0], at[1])
+			if Terrain.is_near_water(Terrain.cell_at(v)) or Terrain.water_depth_m(v) > 0.0:
+				return "Seed %d put a seam at %s, too near the water." % [seed_value, v]
+	return ""
+
+
+## A farm saved before slice 385 may hold a seam by the water: it must still load.
+func test_an_older_saves_wet_seam_still_loads() -> String:
+	var wet: Dictionary = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 385
+	for _try: int in 20000:
+		var at: Vector2 = ClaimCase.CENTER + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(11.0, 23.0)
+		if not Terrain.is_near_water(Terrain.cell_at(at)):
+			continue
+		var secret: Dictionary = ClaimCase.draw_secret(SEED)
+		secret.seams[0] = [at.x, at.y]
+		if ClaimCase.secret_problem(secret) == "":
+			wet = secret
+			break
+	if wet.is_empty():
+		return "secret_problem refused every seam near the water, so an older save could not load."
+	return ""
+
+
 func test_crossing_and_angle() -> String:
 	var seam := Vector2(10.0, -5.0)
 	var square: Array = [_line(seam, 90.0, 20.0, 0.0), _line(seam, 0.0, 20.0, 0.0)]

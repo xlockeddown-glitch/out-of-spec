@@ -7,6 +7,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 func _fresh() -> Node:
 	var state: Node = GameStateScript.new()
+	state.build_registry()
 	state.new_farm()
 	# As a new farm is started: the first quests are offered before the first save.
 	state.update_quests()
@@ -15,6 +16,7 @@ func _fresh() -> Node:
 
 func _state_of(dict: Dictionary) -> Node:
 	var state: Node = GameStateScript.new()
+	state.build_registry()
 	state.new_farm()
 	state.farm_from_dict(dict)
 	return state

@@ -2,6 +2,18 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-21: Slice 385: First Barrel, the pump and tank on the finished well
+
+- **What's in it.** Once the well is capped, E on its pad sets up a pump and a tank on a platform scale. The pump fills the tank over game time and stops itself when the scale reads 400 kg. Roz check-weighs the tank on her own scale and the claim office pays by the true kg. Rules in `scripts/quest/barrel_case.gd`, text and numbers in `data/first_barrel.json`, the scene in `scripts/world/barrel_site.gd`, the screen in `scripts/ui/barrel_ui.gd`, models by `tools/voxgen/build_barrel.py`. All numbers and lines are [PLACEHOLDER].
+- **Right at empty, wrong when full.** The well gauge (384) had a wrong zero. This scale has a right zero and a wrong span: 4 to 8 notches of 2 % either way, drawn from the world seed and kept on the host with the true mass (`barrel_secret`). The smallest error already puts an unchecked tank outside the 390 to 410 kg Roz takes.
+- **The test weight.** A stamped 50 kg weight can be hung at any fill. The screen shows what the scale makes of it, and the span screw turns only while it hangs. One notch is 1 kg on the weight, so the right notch reads exactly 50; one notch out still sells.
+- **Nothing is a dead end.** A short or full tank is refused with both scales' numbers and a true hint. The player can trim, pump on, or let 20 kg run back down the well. A float stops the pump at 480 true kg.
+- **Time.** Set up 1 h, hang the weight ¼, let some out ¼, sale ½, wait 1. Pumping runs at 40 kg an hour on the farm clock, also while the players are away or asleep, and a phone line says when it stops.
+- **One tank, sold on Mars.** The claim office buys it here. Nothing says what the wax is used for, and nothing leaves Mars (the "Still to ask Ryan" line under Quest lines below is still open: silk is the first export). Repeat barrels, grades and hauling are a later slice.
+- **Names.** Everything is `barrel_*`, because `pump` already means the farm's fuel pump (375) and the river pump (389).
+- **Co-op.** Shared `barrel_state` syncs on `barrel_changed`; the reading moves in 2 kg steps, so a filling tank sends little. Each job carries what the screen showed (reading, span, weight, pump) and is refused if the tank has changed. As with the well, the secret is not cheat-proof.
+- **Seams keep dry.** `ClaimCase.draw_secret` now skips spots by the river, the lake and the wash. Only the draw changed: a save from before this slice keeps its seams, wet ones too, and the pad search still copes with them.
+
 ## 2026-12-21: Slice 379: The Maybe, episode 7 and the ending
 
 - **Everyone Agrees.** Eight thermometers match because Tibby set them all by one old brass thermometer from her teacher, Professor Pell. A gap in its red thread makes it read 12.0 °C high. Agreement between copies proves nothing, so the case is solved with Dr. Lin's certified thermometer, ice water (0.0 °C for everyone) and a new spare nobody has set. The fix is to retire the old one and recall its work.

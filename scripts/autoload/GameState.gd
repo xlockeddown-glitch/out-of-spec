@@ -19,6 +19,7 @@ signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
+signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -491,6 +492,12 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+## First Barrel (slice 385). Only the host keeps the span error and the true kg.
+var barrel_state: Dictionary = BarrelCase.clean()
+var barrel_secret: Dictionary = {}
+var barrel_stage: String:
+	get:
+		return BarrelCase.stage_of(self)
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1328,7 +1335,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret",
+	"maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1339,7 +1346,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage",
+	"maybe_holder", "claim_stage", "barrel_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1399,8 +1406,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
-		# Damaged substrate entries are individually discarded in put_farm.
-		if field in ["substrate_stock", "tank_substrates"]:
+		# put_farm discards damaged substrate entries and recovers the barrel separately.
+		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -2087,6 +2094,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	maybe_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
+	barrel_changed.emit()
+	if barrel_stage != "":
+		claim_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2180,7 +2190,15 @@ func put_farm(data: Dictionary) -> void:
 	sensors_from_dict(states)
 	for field: String in SAVED_FIELDS + SAVED_LATER:
 		var value: Variant = data.get(field, fresh.get(field))
-		if field == "substrate_stock":
+		if field == "barrel_state":
+			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
+		elif field == "barrel_secret":
+			barrel_secret = {}
+			if not FarmCommands.guest and BarrelCase.has_barrel(barrel_state):
+				if BarrelCase.secret_problem(value) == "":
+					barrel_secret = value.duplicate()
+				BarrelCase.ensure_secret(self)
+		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
 			tank_substrates = Substrates.clean_tanks(value, enclosures)
@@ -3298,6 +3316,7 @@ func _on_time_advanced(delta_days: float) -> void:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
 	_draw_cistern(delta_days)
+	BarrelCase.fill(self, delta_days)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -15183,7 +15202,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
 	post_phone("LIN: Bought %s %s for %s CR. %s%s" % [SP811.integer(count), what, SP811.integer(total), quote, note])
-	NpcMoods.event(self, "sale", "", _player(player_id))
+	NpcMoods.event(self, "sale", "", _player(player_id), "lin")
 	return total
 
 
@@ -15996,7 +16015,7 @@ func claim_reach_problem(player_id: String = "") -> String:
 	return ""
 
 
-## Host: after the claim moves, its two quests may be offered or move on at once.
+## Host: after the claim moves, its quests may be offered or move on at once.
 func claim_quests() -> void:
 	if FarmCommands.guest:
 		return
@@ -16066,6 +16085,42 @@ func well_pipe(player_id: String = "") -> Dictionary:
 ## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
 func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
 	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+
+
+# --- First Barrel (slice 385) --------------------------------------------------
+
+## Pass the dial, span and two switches separately over co-op. A negative
+## reading means a direct call with no stale check, as on the well.
+func _barrel_seen(reads: float, span: int, weight: bool, pumping: bool) -> Array:
+	return [] if reads < 0.0 else [reads, span, weight, pumping]
+
+
+func barrel_setup(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.setup(self, player_id)
+
+
+func barrel_weight(on: bool, reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.weight(self, player_id, on, _barrel_seen(reads, span, weight, pumping))
+
+
+func barrel_span(notch: int, reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.span(self, player_id, notch, _barrel_seen(reads, span, weight, pumping))
+
+
+func barrel_pump(on: bool, reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.pump(self, player_id, on, _barrel_seen(reads, span, weight, pumping))
+
+
+func barrel_wait(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.wait(self, player_id)
+
+
+func barrel_drain(reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.drain(self, player_id, _barrel_seen(reads, span, weight, pumping))
+
+
+func barrel_sell(reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BarrelCase.sell(self, player_id, _barrel_seen(reads, span, weight, pumping))
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
