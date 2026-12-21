@@ -265,7 +265,7 @@ func _refresh() -> void:
 	# Slice 391: alone on the farm, Rill reads the plant's panel out to you here.
 	var read_out: String = DownstreamCase.solo_line(GameState)
 	if read_out != "":
-		_text(_header, read_out, SMALL)
+		_text(_header, read_out, SMALL, ScopeTheme.INK)
 	if _at_meter:
 		_meter_page(view)
 	else:

@@ -19,7 +19,7 @@ const SUIT := Color("#508456")
 const BOOTS := Color("#733f2c")
 const PEACH := Color("#ffbb8c")
 const RILL_SKIN := Color("#c8754b")
-const RAINCOAT := Color("#f6ab1d")
+const RAINCOAT := Color("#f6ab1e")
 const RUBBER := Color("#338880")
 const SIDES: Array[float] = [-1.0, 1.0]
 # Ellipsis, heart, zigzag, question mark, star.
@@ -476,7 +476,7 @@ func _rill() -> void:
 		_box(_upper, Vector3(s * 1.04, -0.11, -1.28), Vector3(0.16, 0.16, 0.13), BOOTS)
 		var leg := _legs[i]
 		leg.position.x = s * 0.84 * V
-		_box(leg, Vector3(0, 1.32, 0), Vector3(1.45, 0.33, 1.56), Color("#52af9d"))
+		_box(leg, Vector3(0, 1.32, 0), Vector3(1.45, 0.33, 1.56), Color("#52af9e"))
 		_box(leg, Vector3(0, 0.52, -0.82), Vector3(1.41, 0.64, 1.29), RUBBER)
 		_box(leg, Vector3(0, 0.87, -0.8), Vector3(1.18, 0.26, 0.92), RUBBER)
 		_box(leg, Vector3(0, 0.14, -0.41), Vector3(1.51, 0.28, 2.28), Color("#205353"))
