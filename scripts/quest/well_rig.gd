@@ -18,7 +18,7 @@ const KEYS: Array[String] = ["stage", "site", "cell0", "valve", "pipes", "depth"
 	"trim", "dial", "ref", "last", "hours"]
 ## The pad is PAD_CELLS x PAD_CELLS terrain cells, looked for up to PAD_SEARCH cells off the seam.
 const PAD_CELLS: int = 3
-const PAD_SEARCH: int = 3
+const PAD_SEARCH: int = 8
 const PAD_HALF: int = 1  # PAD_CELLS / 2, rounded down
 ## How near the rig (or the seam, to set it up) a player stands to work it [PLACEHOLDER].
 const REACH_M: float = 3.5
@@ -176,8 +176,10 @@ static func cell_problem(farm: Node, cell: Vector2i, rovers: Array, walkers: Arr
 
 
 ## The pad nearest the seam: { cell0: Vector2i, site: Vector2, ring: int }, or {} when no
-## PAD_CELLS square within PAD_SEARCH cells is clear. Rings outward from the seam's cell;
-## inside a ring, north rows first, then west to east.
+## PAD_CELLS square within PAD_SEARCH cells is clear. Rings outward from the seam's cell; inside
+## a ring the clear pad whose middle is nearest the seam wins, north rows first on a tie. The
+## river puts the seam of about one farm in seven in its "too near the water" band, so the
+## search reaches far enough (8 cells, 16 m) to find dry ground on every seed tried.
 static func pad_for(farm: Node, who: String = "") -> Dictionary:
 	var seam: Vector2 = seam_of(farm)
 	if not seam.is_finite():
@@ -197,6 +199,8 @@ static func pad_for(farm: Node, who: String = "") -> Dictionary:
 	var middle: Vector2i = Terrain.cell_at(seam)
 	var judged: Dictionary = {}
 	for ring: int in PAD_SEARCH + 1:
+		var best: Dictionary = {}
+		var best_away: float = INF
 		for dz: int in range(-ring, ring + 1):
 			for dx: int in range(-ring, ring + 1):
 				if maxi(absi(dx), absi(dz)) != ring:
@@ -209,8 +213,11 @@ static func pad_for(farm: Node, who: String = "") -> Dictionary:
 					if not judged[cell]:
 						clear = false
 						break
-				if clear:
-					return { "cell0": cell0, "site": site_of(cell0), "ring": ring }
+				if clear and site_of(cell0).distance_to(seam) < best_away:
+					best_away = site_of(cell0).distance_to(seam)
+					best = { "cell0": cell0, "site": site_of(cell0), "ring": ring }
+		if not best.is_empty():
+			return best
 	return {}
 
 

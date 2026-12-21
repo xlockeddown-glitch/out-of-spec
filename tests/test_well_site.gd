@@ -230,14 +230,17 @@ func test_free_ground_puts_the_pad_on_the_seam() -> String:
 func test_a_pad_is_found_for_every_fresh_seed() -> String:
 	for seed_value: int in range(1, SWEEP_SEEDS + 1):
 		var check := func(farm: GameStateScript, _walkers: Node) -> String:
-			var seam: Vector2 = _stake(farm)
-			var pad: Dictionary = WellRig.pad_for(farm)
-			if pad.is_empty():
-				return "Seed %d: no pad within %d cells of the seam %s." % [seed_value, WellRig.PAD_SEARCH, seam]
-			for cell: Vector2i in WellRig.pad_cells(pad.cell0):
-				var ground: String = Structures.bare_ground_problem(cell, seed_value)
-				if ground != "":
-					return "Seed %d: the pad is on bad ground at %s: %s" % [seed_value, cell, ground]
+			var seams: Array = ClaimCase.ensure_secret(farm).seams
+			for pair: Array in seams:
+				var seam := Vector2(pair[0], pair[1])
+				farm.claim_state.stake = { "good": true, "seam": [seam.x, seam.y] }
+				var pad: Dictionary = WellRig.pad_for(farm)
+				if pad.is_empty():
+					return "Seed %d: no pad within %d cells of the seam %s." % [seed_value, WellRig.PAD_SEARCH, seam]
+				for cell: Vector2i in WellRig.pad_cells(pad.cell0):
+					var ground: String = Structures.bare_ground_problem(cell, seed_value)
+					if ground != "":
+						return "Seed %d: the pad is on bad ground at %s: %s" % [seed_value, cell, ground]
 			return ""
 		var why: String = _with_farm(check, seed_value)
 		if why != "":
