@@ -299,31 +299,19 @@ func test_personal_cosmetics_lab_coat_initials_and_99_title() -> String:
 		problem = "set_loadout must succeed."
 	if problem == "" and gs.lab_coat_color("player_1") != "teal":
 		problem = "set_loadout must preserve lab coat color."
-	var walker := WalkerModel.new()
-	walker.set_coat_color(gs.lab_coat_color("player_1"))
-	var coat_root: Node3D = walker.get_node_or_null("LabCoatColor") as Node3D
-	if problem == "":
-		var back_p: MeshInstance3D = coat_root.get_node_or_null("BackPanel") as MeshInstance3D if coat_root != null else null
-		var left_p: MeshInstance3D = coat_root.get_node_or_null("LeftPanel") as MeshInstance3D if coat_root != null else null
-		var right_p: MeshInstance3D = coat_root.get_node_or_null("RightPanel") as MeshInstance3D if coat_root != null else null
-		if back_p == null or left_p == null or right_p == null:
-			problem = "WalkerModel LabCoatColor must have BackPanel, LeftPanel, and RightPanel."
-		elif (left_p.mesh.material as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
-			problem = "WalkerModel coat panels must use ScopeTheme.TEAL."
-		else:
-			var left_inner: float = left_p.position.x + (left_p.mesh as BoxMesh).size.x * 0.5
-			var right_inner: float = right_p.position.x - (right_p.mesh as BoxMesh).size.x * 0.5
-			if right_inner - left_inner < WalkerModel.VOXEL_M - 0.001:
-				problem = "Open-front lab coat must leave at least 1 voxel chest stripe visible."
+	# The classic coat is built from other meshes than the cute one: check both.
+	var look: int = CuteLook._forced
+	for forced: int in [0, 1]:
+		CuteLook._forced = forced
+		var coat_problem: String = _coat_problem(gs.lab_coat_color("player_1"))
+		if problem == "":
+			problem = coat_problem
+	CuteLook._forced = look
 	# Reset coat color with "".
 	if problem == "" and gs.set_lab_coat_color("", "player_1") != "":
 		problem = "set_lab_coat_color('') must succeed to reset coat."
 	if problem == "" and gs.lab_coat_color("player_1") != "":
 		problem = "Lab coat color must reset to ''."
-	walker.set_coat_color("")
-	if problem == "" and walker.get_node_or_null("LabCoatColor") != null:
-		problem = "Clearing coat color must remove LabCoatColor node."
-	walker.free()
 	# Calibration 75 initials: only for the calibrating player at Calibration 75+ (not robot, not Manager).
 	_set_skill_level(gs, "calibration", 74, "player_1")
 	var rec_74: Dictionary = gs.calibrate(gs.HYGROMETER_ID, "player_1", true)
@@ -472,6 +460,30 @@ func test_save_load_and_old_save_defaults() -> String:
 	loaded.free()
 	old_loaded.free()
 	GameClock.elapsed_days = saved_days
+	return problem
+
+
+func _coat_problem(color: String) -> String:
+	var walker := WalkerModel.new()
+	walker.set_coat_color(color)
+	var problem: String = ""
+	var panels: Array[MeshInstance3D] = []
+	for panel: String in ["BackPanel", "LeftPanel", "RightPanel"]:
+		panels.append(walker.get_node_or_null("LabCoatColor/" + panel) as MeshInstance3D)
+	if panels.has(null):
+		problem = "WalkerModel LabCoatColor must have BackPanel, LeftPanel, and RightPanel."
+	else:
+		for panel: MeshInstance3D in panels:
+			if (panel.get_active_material(0) as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
+				problem = "WalkerModel coat panels must use ScopeTheme.TEAL."
+		var left_inner: float = panels[1].position.x + panels[1].mesh.get_aabb().size.x * 0.5
+		var right_inner: float = panels[2].position.x - panels[2].mesh.get_aabb().size.x * 0.5
+		if right_inner - left_inner < WalkerModel.VOXEL_M - 0.001:
+			problem = "Open-front lab coat must leave at least 1 voxel chest stripe visible."
+	walker.set_coat_color("")
+	if problem == "" and walker.get_node_or_null("LabCoatColor") != null:
+		problem = "Clearing coat color must remove LabCoatColor node."
+	walker.free()
 	return problem
 
 

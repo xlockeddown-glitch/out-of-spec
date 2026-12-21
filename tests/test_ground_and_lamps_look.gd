@@ -2,6 +2,9 @@ extends RefCounted
 ## Slice 341. The headless shader check covers the resource and its uniforms.
 ## The renderer still needs to compile and draw it in the farm.
 
+## The cute ground is one painted field, with its own colours.
+const CLASSIC_TESTS: Array[String] = ["test_ground_alpha_and_height"]
+
 
 func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	var saved: float = GameClock.elapsed_days
@@ -35,9 +38,19 @@ func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	return fail
 
 
+## The cute look leaves out a plaza lamp that has no room beside the drawn paths.
+func _lamps_wanted() -> int:
+	if not CuteLook.enabled():
+		return StationLayout.plazas().size() * StationPlazas.LAMPS_PER_PLAZA
+	var wanted: int = 0
+	for plaza: Dictionary in StationLayout.plazas():
+		wanted += DrawnPosts.plaza_lamps(plaza).size()
+	return wanted
+
+
 func _check_heads(plazas: StationPlazas, lit: bool) -> String:
 	var heads: Array[Node] = plazas.find_children("Head", "MeshInstance3D", true, false)
-	if heads.is_empty() or heads.size() != StationLayout.plazas().size() * StationPlazas.LAMPS_PER_PLAZA:
+	if heads.is_empty() or heads.size() != _lamps_wanted():
 		return "Missing plaza heads."
 	for head: MeshInstance3D in heads:
 		var mat := head.material_override as StandardMaterial3D

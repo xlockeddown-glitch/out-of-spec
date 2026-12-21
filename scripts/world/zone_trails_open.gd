@@ -96,8 +96,8 @@ static func survey(root: Node3D, moon: String, world_seed: int = GameState.world
 	while not stack.is_empty():
 		var entry: Array = stack.pop_back()
 		var node: Node = entry[0]
-		# (A CanvasLayer or Viewport holds the HUD's previews, which are not on the deck.)
-		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker or node is CanvasLayer or node is Viewport:
+		# (A CanvasLayer or Viewport holds the HUD's previews, and a camera the look's screen effect: not on the deck.)
+		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker or node is CanvasLayer or node is Viewport or node is Camera3D:
 			continue
 		var to_root: Transform3D = entry[1]
 		if node is Node3D:

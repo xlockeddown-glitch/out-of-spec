@@ -5,7 +5,7 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 
 func test_landing_and_flow_materials() -> String:
 	var old_path := GameSettings.path
-	var old_flag := CuteLook._command_line
+	var old_flag: int = CuteLook._forced
 	GameSettings.path = "user://test_cute_weak_spots_off.cfg"
 	var problem := ""
 	var hover_boxes: Array = []
@@ -14,7 +14,7 @@ func test_landing_and_flow_materials() -> String:
 	var post_boxes: Array = []
 	var interaction_boxes: Array = []
 	for cute: bool in [false, true, false]:
-		CuteLook._command_line = cute
+		CuteLook._forced = int(cute)
 		var markers := BiomeMarkers.new()
 		var landing := LandingDressing.new()
 		var ridge := BasaltDressing.new()
@@ -104,7 +104,7 @@ func test_landing_and_flow_materials() -> String:
 		problem = "Lane post hover boxes changed with the look"
 	if problem == "" and (hover_boxes.size() != 3 or hover_boxes[0] != hover_boxes[1]):
 		problem = "The flow hover box changed with the look: %s" % [hover_boxes]
-	CuteLook._command_line = old_flag
+	CuteLook._forced = old_flag
 	GameSettings.path = old_path
 	GameSettings.reset()
 	return problem

@@ -162,7 +162,7 @@ vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
 		float joint = smoothstep(0.09, 0.17, length(max(corner, vec2(0.0))));
 		vec3 block = mix(cute_clay.rgb, pale_stone, 0.56 + 0.32 * cell_hash(floor(tile)));
 		vec3 stonework = mix(block, cute_clay.rgb, 0.48 * joint);
-		// Inset cream diamond on a clay centre stone. Plaza centres are integral.
+		// Inset pale stone diamond on a clay centre stone. Plaza centres are integral.
 		vec2 local = abs(fract(at + 0.5) - 0.5);
 		vec3 inlay = mix(mix(pale_stone, vec3(1.0), 0.36), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
 		stonework = mix(stonework, inlay, smoothstep(0.50, 0.58, plaza.y));

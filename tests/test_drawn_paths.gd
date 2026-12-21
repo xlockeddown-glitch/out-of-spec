@@ -229,10 +229,10 @@ func test_posts_do_not_depend_on_seed_or_order() -> String:
 
 ## Working out the drawing leaves the gameplay spots alone.
 func test_gameplay_spots_stay() -> String:
-	var was: bool = CuteLook._command_line
+	var was: int = CuteLook._forced
 	var found: Array = []
 	for cute: bool in [false, true]:
-		CuteLook._command_line = cute
+		CuteLook._forced = int(cute)
 		_forget()
 		if cute:
 			_all_lamps()
@@ -243,7 +243,7 @@ func test_gameplay_spots_stay() -> String:
 			row.append([StationPlazas.lamp_spots(plaza), StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)])
 		row.append(ExitSignposts.signs().duplicate(true))
 		found.append(row)
-	CuteLook._command_line = was
+	CuteLook._forced = was
 	_forget()
 	return "" if found[0] == found[1] else "The look moved a gameplay spot"
 

@@ -4,6 +4,9 @@ extends RefCounted
 ## and the land hashes (test_hills, test_land_240) stay as they are. No digging or
 ## stone on a road, but an old save with a dug road cell still loads.
 
+## These check the classic look's own colours and materials.
+const LOOK := "classic"
+
 const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"basalt_ridge", &"frost_flats", &"landing_field"]
 
 

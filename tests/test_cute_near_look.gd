@@ -5,10 +5,10 @@ const CUTE_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"low_fence", &
 
 
 func _with_look(cute: bool, check: Callable) -> Variant:
-	var was: bool = CuteLook._command_line
-	CuteLook._command_line = cute
+	var was: int = CuteLook._forced
+	CuteLook._forced = int(cute)
 	var result: Variant = check.call()
-	CuteLook._command_line = was
+	CuteLook._forced = was
 	return result
 
 

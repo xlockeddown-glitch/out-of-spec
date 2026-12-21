@@ -1,6 +1,9 @@
 extends RefCounted
 ## Slice 317: the crisp road ribbon.
 
+## The cute look paints its roads on the ground and draws no ribbons.
+const CLASSIC_TESTS: Array[String] = ["test_ribbon_in_the_farm_is_display_only"]
+
 
 func test_bands_are_crisp_and_ordered() -> String:
 	var bands: Array[Array] = RoadSurface.bands(false)

@@ -1,17 +1,19 @@
 extends RefCounted
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
-## The prototype is local-only and defaults to the shipped look.
+## The look is local to each PC; test_look_setting.gd covers the default and the menu switch.
 
 
-func test_default_off() -> String:
+func test_a_saved_choice() -> String:
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_look_settings.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings.set_cute_look(false)
 	var problem: String = ""
 	if GameSettings.cute_look() or CuteLook.enabled():
-		problem = "Cute look should default to off"
+		problem = "The classic choice was not kept"
 	var path: String = "res://assets/voxels/tractor.glb"
 	if CuteLook.model_path(path) != path:
 		problem = "Disabled model lookup changed the shipped path"
@@ -48,8 +50,10 @@ func test_nature_placers_swap() -> String:
 			return "%s does not load through CuteLook.model_path" % script_path
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_look_nature.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings.set_cute_look(false)
 	ZoneScatter.reset()
 	var problem: String = ""
 	var shipped: String = "res://assets/voxels/polar_ice_spire.glb"
@@ -85,13 +89,13 @@ func test_box_mesh() -> String:
 
 
 func test_cute_rover_scale_once() -> String:
-	var previous := CuteLook._command_line
+	var previous: int = CuteLook._forced
 	var loadouts := GameState.player_loadouts
 	var shipped := CuteLook.rover_scale
 	var problem := ""
 	# The shipped size, then one where scaling twice or not at all shows. Then the classic rover.
 	for look: Array in [[true, shipped], [true, 1.2], [false, 1.2]]:
-		CuteLook._command_line = look[0]
+		CuteLook._forced = int(look[0])
 		CuteLook.rover_scale = look[1]
 		GameState.player_loadouts = {}
 		var scope := Node3D.new()
@@ -102,15 +106,15 @@ func test_cute_rover_scale_once() -> String:
 			problem = "cute=%s scale=%s: %s" % [look[0], look[1], result]
 	CuteLook.rover_scale = shipped
 	GameState.player_loadouts = loadouts
-	CuteLook._command_line = previous
+	CuteLook._forced = previous
 	return problem
 
 
 func test_classic_soil_and_outer_ring() -> String:
-	var previous := CuteLook._command_line
+	var previous: int = CuteLook._forced
 	var problem := ""
 	for cute: bool in [false, true]:
-		CuteLook._command_line = cute
+		CuteLook._forced = int(cute)
 		var grid := FarmGrid.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(grid)
 		for id: int in [FarmGrid.Tile.SOIL_UNTILLED, FarmGrid.Tile.SOIL_TILLED]:
@@ -123,7 +127,7 @@ func test_classic_soil_and_outer_ring() -> String:
 		if world.get_child_count() != int(cute):
 			problem = "Unexpected outer ring with cute=%s" % cute
 		world.free()
-	CuteLook._command_line = previous
+	CuteLook._forced = previous
 	return problem
 
 
@@ -214,6 +218,7 @@ func test_post_shader() -> String:
 func test_cute_props_switch_on() -> String:
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_props_settings.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
@@ -249,6 +254,7 @@ func test_cute_props_switch_on() -> String:
 func test_cute_farm_names() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_farm_settings.cfg"
+	CuteLook._forced = -1
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
 	var problem := ""
@@ -285,6 +291,7 @@ func test_cute_farm_names() -> String:
 func test_cute_lantern_normals_and_rebuild() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_lantern_settings.cfg"
+	CuteLook._forced = -1
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
 	var problem := ""
@@ -326,6 +333,7 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 func test_colony_entrance() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_hab.cfg"
+	CuteLook._forced = -1
 	GameSettings.set_cute_look(false)
 	var plain := ColonyRuin.build_entrance()
 	GameSettings.set_cute_look(true)

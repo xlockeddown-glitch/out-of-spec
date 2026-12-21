@@ -5,6 +5,9 @@ extends RefCounted
 ## Area3D counts, pool/valve/find positions, <= 2 new lights per scene, palette
 ## distinctness from MineLook and IceLook, and sibling-zone isolation.
 
+## These check the classic look's own colours and materials.
+const LOOK := "classic"
+
 const SEED: int = 424242
 
 

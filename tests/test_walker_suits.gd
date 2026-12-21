@@ -1,6 +1,11 @@
 extends RefCounted
 ## Each walking character's suit color, and its arms.
 
+const LookProbe := preload("res://tests/look_probe.gd")
+
+## The cute figure has a big round head and a mast bulb over it.
+const CLASSIC_TESTS: Array[String] = ["test_height_unchanged"]
+
 
 func _roster(ids: Array) -> Array[String]:
 	var roster: Array[String] = []
@@ -94,7 +99,7 @@ func test_set_suit_recolors_the_suit_only() -> String:
 	model.set_suit(Color("#2b4fb0"))
 	var suits: int = 0
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var color: Color = (mesh.mesh as BoxMesh).material.albedo_color
+		var color: Color = LookProbe.material_of(mesh).albedo_color
 		if color == Color("#2b4fb0"):
 			suits += 1
 		if color == WalkerModel.SUIT:
@@ -104,7 +109,7 @@ func test_set_suit_recolors_the_suit_only() -> String:
 		return "%d suit parts, expected 6" % suits
 	var visor: bool = false
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		visor = visor or (mesh.mesh as BoxMesh).material.albedo_color == WalkerModel.VISOR
+		visor = visor or LookProbe.material_of(mesh).albedo_color == WalkerModel.VISOR
 	model.free()
 	return "" if visor else "the visor changed"
 
@@ -178,7 +183,7 @@ func test_boots_are_lighter_than_the_old_dark_ones() -> String:
 	var boots: int = 0
 	var model := WalkerModel.new()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if (mesh.mesh as BoxMesh).material.albedo_color == WalkerModel.BOOT:
+		if LookProbe.material_of(mesh).albedo_color == WalkerModel.BOOT:
 			boots += 1
 	model.free()
 	return "" if boots == 2 else "Two boots must be drawn in BOOT, found %d" % boots

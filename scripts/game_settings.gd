@@ -55,9 +55,10 @@ static func _config() -> ConfigFile:
 	return _file
 
 
-## Opt-in prototype look, local to this PC.
+## The rounded look, on unless this player picked the classic one. Local to this PC.
+## Ask CuteLook.enabled() what to draw: a change made in the menu waits for the next start.
 static func cute_look() -> bool:
-	return bool(_config().get_value("look", "cute", false))
+	return bool(_config().get_value("look", "cute", true))
 
 
 static func set_cute_look(enabled: bool) -> void:
