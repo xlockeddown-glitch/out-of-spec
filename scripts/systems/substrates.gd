@@ -29,6 +29,11 @@ static func factor(id: String, species: String) -> float:
 	return clampf(DataManager.get_number(&"substrates", "molt_factor", 1.0), 0.1, 1.0)
 
 
+## The most Husbandry XP one day's beds give a player, as a share of the XP to their next level.
+static func xp_day_share() -> float:
+	return clampf(DataManager.get_number(&"substrates", "xp_day_share", 0.6), 0.0, 1.0)
+
+
 static func sooner(multiplier: float) -> String:
 	var percent: int = roundi(100.0 * (1.0 - multiplier))
 	return "molts " + SP811.integer(percent) + " % sooner"

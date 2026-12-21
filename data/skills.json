@@ -623,7 +623,7 @@
     { "id": "calibrate_clean_tur", "skill": "uncertainty", "xp": 25, "how": "calibrate with a clean TUR" },
     { "id": "clean_audit", "skill": "uncertainty", "xp": 100, "how": "pass an audit clean" },
     { "id": "collect_spool", "skill": "husbandry", "xp": 50, "how": "collect silk spools" },
-    { "id": "lay_substrate", "skill": "husbandry", "xp": 15, "how": "lay substrate in a tank" },
+    { "id": "lay_substrate", "skill": "husbandry", "xp": 15, "how": "lay substrate in a tank (up to a daily limit)" },
     { "id": "slot_spool", "skill": "husbandry", "xp": 25, "how": "slot spools into the relay" },
     { "id": "mine_fissure", "skill": "field_ops", "xp": 10, "how": "mine fissures" },
     { "id": "till", "skill": "agronomy", "xp": 5, "how": "till the ground" },
