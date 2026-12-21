@@ -93,12 +93,15 @@ static func build() -> WellSite:
 
 func _ready() -> void:
 	GameState.well_changed.connect(_on_changed)
+	GameState.marmalade_changed.connect(_on_changed)
 	GameState.claim_changed.connect(_on_changed)
 	_on_changed()
 
 
 func _on_changed() -> void:
 	refresh(GameState.well_state, GameState.claim_state)
+	if not GameState.marmalade_state.is_empty():
+		_needle.rotation.z = needle_roll(GameState.marmalade_state.dial)
 
 
 ## The needle's roll for a dial reading: the screen angle as seen from in front of the face.

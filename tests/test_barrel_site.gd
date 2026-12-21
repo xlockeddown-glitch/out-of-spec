@@ -173,7 +173,7 @@ func test_the_beam_rocks_only_while_pumping_and_rests_after_sale() -> String:
 	return problem
 
 
-func test_e_only_answers_at_a_done_well_until_sale() -> String:
+func test_e_still_answers_at_a_done_well_after_sale() -> String:
 	var well: Dictionary = _well()
 	var at: Vector2 = Vector2(well.site[0], well.site[1])
 	if not BarrelSite.use_at({}, at, {}).is_empty() or not BarrelSite.use_at({}, at, WellTests._state("drilling")).is_empty():
@@ -187,4 +187,4 @@ func test_e_only_answers_at_a_done_well_until_sale() -> String:
 			return "Too far to work the pump."
 		state = _state()
 	state.stage = "sold"
-	return "" if BarrelSite.use_at(state, at, well).is_empty() else "Nothing to do after sale."
+	return "" if BarrelSite.use_at(state, at, well).get("barrel") == "pump" else "Return to the pad for another barrel."

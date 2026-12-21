@@ -709,6 +709,9 @@ func verb_target() -> Dictionary:
 	var weigh: Dictionary = _weigh_animal_in_reach()
 	if not weigh.is_empty() and GameState.wildlife_survey_active():
 		return {"at": weigh["at"], "verb": weigh["verb"], "action": &"survey"}
+	var sale: Dictionary = _drum_sale_target()
+	if not sale.is_empty() and not CoopWalkers.on_foot():
+		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
@@ -728,6 +731,8 @@ func verb_target() -> Dictionary:
 				nearest = target
 		if not nearest.is_empty():
 			return nearest
+		if not sale.is_empty():
+			return sale
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -895,11 +900,35 @@ func _barrel_target() -> Dictionary:
 	var use: Dictionary = BarrelSite.use_at(GameState.barrel_state, at, GameState.well_state)
 	if use.is_empty():
 		return {}
+	if GameState.marmalade_state.get("drum_at") == "pad" and MarmaladeRun.loader(GameState, GameState.local_player_id) != "":
+		use.barrel = "load"
+		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
 
 
+func _drum_sale_target() -> Dictionary:
+	if not MarmaladeRun.at_bay(GameState, GameState.local_player_id):
+		return {}
+	return {"at": RoverAutopilot.stop_position("bram_bay"), "verb": MarmaladeRun.line("verb_sell"), "action": &"interact", "barrel": "sell"}
+
+
+func _use_barrel(job: String) -> void:
+	var answer: Variant
+	match job:
+		"load":
+			answer = await FarmCommands.request(&"marmalade_load", [])
+		"sell":
+			var batch: Dictionary = GameState.marmalade_state
+			answer = await FarmCommands.request(&"marmalade_sell", [batch.round, batch.drum_at])
+		_:
+			BarrelUI.open_for(self)
+			return
+	if is_inside_tree():
+		_hud.push_log(WellUI.said_by(answer))
+
+
 func _barrel_chosen() -> String:
-	return str(verb_target().get("barrel", "")) if not _barrel_target().is_empty() else ""
+	return str(verb_target().get("barrel", ""))
 
 
 ## Whether `a` is nearer than `b` to where this player stands (flat distance).
@@ -1998,7 +2027,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			RiverPumpUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
-		BarrelUI.open_for(self)
+		_use_barrel(_barrel_chosen())
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()

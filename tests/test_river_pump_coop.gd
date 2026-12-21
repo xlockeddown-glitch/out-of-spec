@@ -5,8 +5,8 @@ const WD1: String = "reference_gauge"
 
 
 func test_protocol_and_sync_lists_include_river_pump() -> String:
-	if CoopSession.PROTOCOL != 143:
-		return "The protocol should be 143 after slice 389, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 144:
+		return "The protocol should be 144 after slice 394, got %d." % CoopSession.PROTOCOL
 	if FarmSync.SHOWN_BY.get(&"river_changed") != ["river_state"]:
 		return "river_changed should show river_state alone."
 	for action: StringName in [&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter"]:

@@ -90,6 +90,8 @@ static func _redial(state: Dictionary, secret: Dictionary) -> void:
 # --- What the screen shows ----------------------------------------------------
 
 static func legal(farm: Node) -> Array[String]:
+	if farm.marmalade_state.get("phase", "fill") != "fill":
+		return []
 	match stage_of(farm):
 		"capped":
 			return ["setup"]
@@ -103,7 +105,9 @@ static func legal(farm: Node) -> Array[String]:
 			if state.reads < num("FULL_KG") and state.last != "brim":
 				out.append("pump")
 			if state.reads > 0.0:
-				out.append_array(["drain", "sell"])
+				out.append("drain")
+				if farm.marmalade_state.is_empty():
+					out.append("sell")
 			return out
 	return []
 
@@ -140,6 +144,8 @@ static func _guard(farm: Node, who: String, seen: Array = [], setting_up: bool =
 		return line("need_well")
 	if stage == "sold":
 		return line("done_already")
+	if farm.marmalade_state.get("phase", "fill") != "fill":
+		return MarmaladeRun.line("no_fill")
 	if setting_up and stage == "set":
 		return line("already_set")
 	if not setting_up and stage == "capped":
@@ -174,14 +180,18 @@ static func _spend(farm: Node, job: String) -> void:
 	GameClock.advance(hours / GameClock.HOURS_PER_DAY)
 
 
+static func new_tank(notch: int) -> Dictionary:
+	return { "stage": "set", "span": notch, "weight": false, "weight_reads": 0.0, "reads": 0.0,
+		"pumping": false, "checked": 0.0, "checked_reads": 0.0, "paid": 0, "hours": 0.0, "last": "" }
+
+
 static func setup(farm: Node, who: String) -> Dictionary:
 	var why: String = _guard(farm, who, [], true)
 	if why == "":
 		why = _time_problem("setup")
 	if why != "":
 		return reply(farm, false, why)
-	farm.barrel_state = { "stage": "set", "span": 0, "weight": false, "weight_reads": 0.0, "reads": 0.0,
-		"pumping": false, "checked": 0.0, "checked_reads": 0.0, "paid": 0, "hours": 0.0, "last": "" }
+	farm.barrel_state = new_tank(0)
 	farm.barrel_secret = draw_secret(farm.world_seed)
 	_spend(farm, "setup")
 	_changed(farm)
@@ -284,7 +294,10 @@ static func drain(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	if why != "":
 		return reply(farm, false, why)
 	var secret: Dictionary = farm.barrel_secret
-	secret.kg = maxf(0.0, float(secret.kg) - num("DRAIN_KG"))
+	var before: float = secret.kg
+	secret.kg = maxf(0.0, before - num("DRAIN_KG"))
+	if not farm.marmalade_state.is_empty():
+		farm.marmalade_secret.cloudy = minf(secret.kg, farm.marmalade_secret.cloudy * (secret.kg / before))
 	var state: Dictionary = farm.barrel_state
 	_redial(state, secret)
 	state.last = "drained"
@@ -297,6 +310,8 @@ static func drain(farm: Node, who: String, seen: Array = []) -> Dictionary:
 static func sell(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _tank_problem(farm, who, seen)
 	var state: Dictionary = farm.barrel_state
+	if why == "" and not farm.marmalade_state.is_empty():
+		why = MarmaladeRun.line("bram_only")
 	if why == "" and state.reads <= 0.0:
 		why = line("no_reading")
 	if why == "":
@@ -339,10 +354,14 @@ static func fill(farm: Node, delta_days: float) -> void:
 	var brim: float = num("BRIM_KG")
 	var stop: float = minf(full, brim)
 	var before: float = state.reads
-	var kg: float = secret.kg + delta_days * GameClock.HOURS_PER_DAY * num("RATE_KG_H")
+	var old_kg: float = secret.kg
+	var kg: float = old_kg + delta_days * GameClock.HOURS_PER_DAY * num("RATE_KG_H")
 	# Allow for roundoff when the last of many ticks lands on the cut-out.
 	var stopped: bool = kg >= stop - 1e-9
 	secret.kg = stop if stopped else kg
+	if farm.marmalade_state.get("phase") == "fill" and MarmaladeRun.band(farm) != GaugeRules.IN:
+		# Only the part of this tick before cut-out was pumped.
+		farm.marmalade_secret.cloudy = minf(secret.kg, farm.marmalade_secret.cloudy + (secret.kg - old_kg))
 	state.reads = reads_for(secret.kg, scale)
 	if stopped:
 		state.pumping = false

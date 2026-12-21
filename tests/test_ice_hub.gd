@@ -143,4 +143,4 @@ func test_ice_hub_loads_old_rover_parking() -> String:
 
 
 func test_ice_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 143 else "The Ice hall requires protocol 143."
+	return "" if CoopSession.PROTOCOL == 144 else "The Ice hall requires protocol 144."
