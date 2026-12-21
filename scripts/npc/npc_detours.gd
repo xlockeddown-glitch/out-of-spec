@@ -219,15 +219,17 @@ static func _try_run(points: Array[Dictionary], run: Array[int], ours: Array[Rec
 			groups.append([index])
 		else:
 			home.append(index)
+	# The others move to the biggest group, but never into a walled-in one while another is open.
 	var most: Array = []
-	for group: Array in groups:
-		if group.size() > most.size():
-			most = group
+	var most_open: bool = false
 	# Further out only helps groups that both reach the edge; one walled in stays walled in.
 	var open: int = 0
-	if groups.size() > 1:
-		for group: Array in groups:
-			open += 1 if _reaches_edge(grid, cells[group[0]]) else 0
+	for group: Array in groups:
+		var is_open: bool = groups.size() > 1 and _reaches_edge(grid, cells[group[0]])
+		open += 1 if is_open else 0
+		if most.is_empty() or (is_open and not most_open) or (is_open == most_open and group.size() > most.size()):
+			most = group
+			most_open = is_open
 	# Built over at every point: they all move, to ground open to the land outside.
 	var sample: Vector2i = _outside(grid) if most.is_empty() else cells[most[0]]
 	if sample == Vector2i.MAX:

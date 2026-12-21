@@ -330,6 +330,73 @@ func test_building_on_a_figure_is_refused() -> String:
 	return problem
 
 
+## A shut ring round most of a stretch's points: she walks past outside, not in there.
+func test_a_ring_round_most_points_is_not_walked_into() -> String:
+	var gs: GameStateScript = _make_state()
+	var points: Array[Dictionary] = NpcRounds.route_points("lin")
+	var low: Vector2i = Terrain.cell_at(points[5]["at"]) - Vector2i(2, 2)
+	var high: Vector2i = Terrain.cell_at(points[8]["at"]) + Vector2i(2, 1)
+	for x: int in range(low.x, high.x + 1):
+		for z: int in range(low.y, high.y + 1):
+			if x in [low.x, high.x] or z in [low.y, high.y]:
+				gs.stone_pieces[Vector2i(x, z)] = StonePieces.WALL
+	gs.stone_changed.emit()
+	var ring := Rect2(Vector2(low) * Terrain.CELL_M, Vector2(high - low + Vector2i.ONE) * Terrain.CELL_M)
+	var detour: Dictionary = gs.npc_detour("lin")
+	var problem: String = ""
+	for i: int in range(3, 10):
+		var inside: bool = ring.has_point(points[i]["at"])
+		if inside != (i in [4, 5, 7, 8]):
+			problem = "Setup: point %d should be on the other side of the ring." % i
+		var at: Vector2 = NpcRounds.point_at("lin", points[i]["s"], detour)["at"]
+		# The last farm point shares its distance with the dome's side of the airlock.
+		if problem == "" and i < 9 and (ring.has_point(at) or (not inside and at != points[i]["at"])):
+			problem = "Point %d went to %s." % [i, at]
+	if problem == "":
+		problem = _walk_to_midday(gs)
+	gs.free()
+	return problem
+
+
+## As many points in the ring as out of it, and the ones inside first: still outside.
+func test_a_ring_round_half_the_points_is_not_walked_into() -> String:
+	var points: Array[Dictionary] = []
+	for at: Vector2 in [Vector2(20, 20), Vector2(21, 20), Vector2(40, 20), Vector2(40, 30)]:
+		points.append({ "zone": "farm", "at": at, "s": 0.0 })
+	points.append({ "zone": "dome", "at": Vector2.ZERO, "s": 0.0 })
+	var built: Array[Rect2] = [Rect2(15, 15, 11, 1), Rect2(15, 25, 11, 1), Rect2(15, 15, 1, 11), Rect2(25, 15, 1, 11)]
+	var none: Array[Rect2] = []
+	var legs: Dictionary = NpcDetours.compute(points, built, none)["legs"]
+	if legs.has(2):
+		return "The points outside must stay where they are."
+	for leg: int in [0, 1]:
+		for at: Vector2 in legs[leg]:
+			if Rect2(15, 15, 11, 11).has_point(at):
+				return "Leg %d goes through the ring at %s." % [leg, at]
+	return ""
+
+
+## Stepped aside at a sharp turn when something is built: she stays where she stood.
+func test_a_rebuild_at_a_sharp_turn_does_not_swing_the_side_step() -> String:
+	var points: Array[Dictionary] = NpcRounds.route_points("lin")
+	var hour: float = 14.0
+	var built: Array[Rect2] = [Rect2(points[5]["at"] + Vector2(2.0, -1.0), Vector2.ONE)]
+	var none: Array[Rect2] = []
+	var detour: Dictionary = NpcDetours.compute(points, built, none)
+	if detour.is_empty():
+		return "Setup: a building this near must matter."
+	for side: float in [-2.0, -0.5, 0.5, 2.0]:
+		for turn: int in [4, 5, 6, 7, 8]:
+			for short: float in [0.01, 0.04, 0.3]:
+				var state: Dictionary = { "s": float(points[turn]["s"]) - short, "side": side, "held": 0.0, "yaw": 0.0, "day": 1 }
+				var stood: Vector2 = NpcRounds.pose(state, "lin", hour)["at"]
+				var moved: Dictionary = NpcRounds.carried(state, "lin", hour, {}, detour)
+				var stands: Vector2 = NpcRounds.pose(moved, "lin", hour, detour)["at"]
+				if stood.distance_to(stands) > 0.1 and not NpcDetours.hits_any(stood, stood, NpcDetours._grown(built)):
+					return "Point %d, side %.1f: moved from %s to %s." % [turn, side, stood, stands]
+	return ""
+
+
 func test_detour_rebuild_keeps_ground_place_and_updates_revision() -> String:
 	var elapsed: float = GameClock.elapsed_days
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.2)
@@ -389,8 +456,8 @@ func test_walls_strewn_on_the_routes_never_hold_a_figure() -> String:
 			waited += DT
 			var pose: Dictionary = NpcRounds.pose(state, id, hour, detour)
 			for rect: Rect2 in rects:
-				if pose["zone"] == "farm" and rect.has_point(pose["at"]):
-					problem = "inside a wall at %s" % pose["at"]
+				if pose["zone"] == "farm" and rect.grow(NpcDetours.BODY_M - 0.01).has_point(pose["at"]):
+					problem = "in or against a wall at %s" % pose["at"]
 		if waited >= 900.0:
 			problem = "stuck at %s" % state
 		gs.free()

@@ -170,6 +170,86 @@ func test_a_new_detour_is_shown_at_once_on_a_guest() -> String:
 	return problem
 
 
+## True when the figure is drawn in (or too near for its body to) something built.
+func _in_a_wall(view: NpcView, id: String) -> bool:
+	var at: Vector3 = view.figure(id).position
+	for rect: Rect2 in NpcDetours.built_rects(GameState.structures, GameState.stone_pieces):
+		if rect.grow(NpcDetours.BODY_M - 0.01).has_point(Vector2(at.x, at.z)):
+			return true
+	return false
+
+
+## A wall goes up where the host last had him stepped aside: the guest draws him clear of it.
+func test_a_guest_never_draws_a_side_step_in_a_new_wall() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var s: float = float(points[0]["s"]) + 4.0
+	GameState.npc_rounds["bram"] = {"s": s, "side": 2.5, "held": 0.0, "yaw": 0.0, "day": GameClock.get_day_index()}
+	var view: NpcView = _view(NpcRounds.FARM)
+	view.set_process(false)
+	view.sync(DT)
+	var at: Vector3 = view.figure("bram").position
+	GameState.stone_pieces[Terrain.cell_at(Vector2(at.x, at.z))] = StonePieces.WALL
+	GameState.stone_changed.emit()
+	var problem: String = "" if _in_a_wall(view, "bram") else "Setup: the wall must be where he stood."
+	for i: int in 10:
+		view.sync(DT)
+		if problem == "" and _in_a_wall(view, "bram"):
+			problem = "Bram is drawn in the new wall at %s." % view.figure("bram").position
+	_drop(view)
+	_put_back(saved)
+	return problem
+
+
+## The host's word comes once a second, now and then an old one: running on between them,
+## the guest's figure still never steps aside into a wall.
+func test_a_guest_running_on_beside_walls_stays_out_of_them() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var day: int = GameClock.get_day_index()
+	var hour: float = GameClock.get_hour()
+	var length: float = NpcRounds.route_length("bram")
+	var problem: String = ""
+	var aside: int = 0
+	for trial: int in 12:
+		GameState.stone_pieces.clear()
+		var rovers: Array[Vector2] = []
+		for i: int in 14:
+			var spot: Dictionary = NpcRounds.point_at("bram", rng.randf() * length)
+			var by := Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+			if i % 2 == 0:
+				GameState.stone_pieces[Terrain.cell_at(spot["at"] + by)] = StonePieces.WALL
+			else:
+				rovers.append(spot["at"] + by)
+		GameState.stone_changed.emit()
+		var detour: Dictionary = GameState.npc_detour("bram")
+		var goal: float = NpcRounds.target_distance("bram", hour)
+		var state: Dictionary = {"s": fposmod(goal + 1.0, length), "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+		var heard: Dictionary = state
+		GameState.npc_rounds["bram"] = state
+		var view: NpcView = _view(NpcRounds.FARM)
+		view.set_process(false)
+		for tick: int in 900:
+			state = NpcRounds.step(state, "bram", hour, day, 0.1, rovers, [], detour)
+			if tick % 10 == 0:
+				GameState.npc_rounds["bram"] = heard if tick % 70 == 0 else state
+				heard = state
+			view.sync(0.1)
+			aside += 1 if absf(float(view._shown["bram"]["side"])) > 0.5 else 0
+			if problem == "" and _in_a_wall(view, "bram"):
+				problem = "Trial %d: Bram is drawn in a wall at %s." % [trial, view.figure("bram").position]
+		_drop(view)
+	if problem == "" and aside < 100:
+		problem = "Setup: he should step aside for the rovers, did %d times." % aside
+	_put_back(saved)
+	return problem
+
+
 func test_figures_appear_in_their_zone_at_the_pose() -> String:
 	var saved: Dictionary = _saved()
 	FarmCommands.guest = false

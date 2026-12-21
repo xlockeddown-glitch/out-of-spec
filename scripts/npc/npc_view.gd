@@ -132,6 +132,7 @@ func sync(delta: float) -> void:
 			elif ahead <= EPS_M or ahead >= NpcRounds.FOLLOW_SNAP_M:
 				state["s"] = NpcRounds.follow(id, before, goal, delta, detour)
 			state["side"] = move_toward(float(state["side"]), float(pose["side"]), SIDE_EASE_MPS * delta)
+		state["side"] = NpcRounds.fitting_side(id, state["s"], state["side"], detour)
 		var moved: float = fposmod(float(state["s"]) - before, length)
 		if moved > NpcRounds.FOLLOW_SNAP_M:
 			moved = 0.0  # put straight there: no steps for it

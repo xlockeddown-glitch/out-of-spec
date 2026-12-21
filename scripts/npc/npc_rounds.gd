@@ -402,6 +402,28 @@ static func _side_fits(solids: Array[Rect2], base: Vector2, normal: Vector2, sid
 	return absf(side) < 0.001 or not NpcDetours.hits_any(base, base + normal * side, solids)
 
 
+## The side step nearest to `side` that is clear of what was built, `s` metres along the loop:
+## a guest's figure is not quite where the host checked its side step.
+static func fitting_side(id: String, s: float, side: float, detour: Dictionary) -> float:
+	_read()
+	var solids: Array[Rect2] = _solids_of(detour)
+	if solids.is_empty() or not _routes.has(id):
+		return side
+	var spot: Dictionary = _point(_routes[id], s, detour)
+	var normal := Vector2(-spot["dir"].y, spot["dir"].x)
+	if spot["zone"] != FARM or _side_fits(solids, spot["at"], normal, side):
+		return side
+	var fits: float = 0.0
+	var not_fits: float = side
+	for i: int in 8:
+		var half: float = (fits + not_fits) / 2.0
+		if _side_fits(solids, spot["at"], normal, half):
+			fits = half
+		else:
+			not_fits = half
+	return fits
+
+
 ## A state carried over from one detour to another without moving the figure on the
 ## ground more than it must: the nearest place on the same leg's new line, stepped aside
 ## to where it stood (it eases back in as it walks). At its stop it stays at its stop.
@@ -429,7 +451,11 @@ static func carried(state: Dictionary, id: String, hour: float, old: Dictionary,
 			tries.append(float(i) / float(count))
 	var best: float = INF
 	for part: float in tries:
-		var spot: Dictionary = NpcDetours.along(line, part * ground)
+		# As it will be drawn there: a leg's last place is the first of the next leg, which may turn.
+		var at_s: float = lerpf(cum[leg], cum[leg + 1], part)
+		var spot: Dictionary = _point(route, at_s, new)
+		if spot["zone"] != FARM:
+			continue
 		var normal := Vector2(-spot["dir"].y, spot["dir"].x)
 		var aside: float = clampf((stood - (spot["at"] as Vector2)).dot(normal), -SIDE_MAX_M, SIDE_MAX_M)
 		if not _side_fits(solids, spot["at"], normal, aside):
@@ -438,7 +464,7 @@ static func carried(state: Dictionary, id: String, hour: float, old: Dictionary,
 		# Of two places as near, the one further in on the path.
 		if off + 0.05 * absf(aside) < best:
 			best = off + 0.05 * absf(aside)
-			now["s"] = lerpf(cum[leg], cum[leg + 1], part)
+			now["s"] = at_s
 			now["side"] = aside
 	return clean_state(now, id)
 
