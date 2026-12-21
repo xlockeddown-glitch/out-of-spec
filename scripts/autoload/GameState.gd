@@ -1532,7 +1532,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		if not cell is Vector2i or not data["found_pockets"][cell] is bool or not data["found_pockets"][cell] \
 				or not Terrain.can_dig(cell):
 			return "'found_pockets' has a cell that can't be dug."
-	var regrow: String = OrePocket.regrow_problem(data.get("new_pockets", []), data.get("pocket_pending", {}), data.get("found_pockets", {}), data.get("world_seed", 0))
+	var regrow: String = OrePocket.regrow_problem(data.get("new_pockets", []), data.get("pocket_pending", {}), data.get("found_pockets", {}))
 	if regrow != "":
 		return regrow
 	if data.get("stone", 0) < 0 or data.get("stone", 0) > StonePieces.MAX_STONE:

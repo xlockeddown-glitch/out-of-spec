@@ -37,10 +37,12 @@ const PUFF_GREY: Color = Color(0.66, 0.66, 0.66)
 
 static var _spots: Array[Vector2] = []
 static var _spots_ready: bool = false
-## The hill's natural plants, worked out once: HillDressing.plants() rebuilds the
+## The hill's natural plants, kept for the latest seed: HillDressing.plants() rebuilds the
 ## whole list on every call, and `clear` runs once per vent.
 static var _plants: Array[HillDressing.Placed] = []
 static var _plants_ready: bool = false
+static var _plants_seed: int = 0
+static var _spots_seed: int = 0
 
 var _landmarks: LandmarkDressing
 
@@ -55,13 +57,14 @@ static var _flow_texture: ImageTexture
 var _lane_lit: bool = false
 
 
-## The vents that pass the clearance rules, in list order. Worked out once.
-static func spots() -> Array[Vector2]:
-	if not _spots_ready:
-		_spots.clear()
+## The vents that pass the clearance rules, in list order. Kept for the latest seed.
+static func spots(world_seed: int = GameState.world_seed) -> Array[Vector2]:
+	if not _spots_ready or _spots_seed != world_seed:
+		_spots = []  # not cleared: a caller may still hold the last seed's list
 		for at: Vector2 in VENTS:
-			if clear(at):
+			if clear(at, world_seed):
 				_spots.append(at)
+		_spots_seed = world_seed
 		_spots_ready = true
 	return _spots
 
@@ -73,16 +76,17 @@ static func reset() -> void:
 
 
 ## The natural hill plants (shrubs and poppies), cached.
-static func plants() -> Array[HillDressing.Placed]:
-	if not _plants_ready:
-		_plants = HillDressing.plants()
+static func plants(world_seed: int = GameState.world_seed) -> Array[HillDressing.Placed]:
+	if not _plants_ready or _plants_seed != world_seed:
+		_plants = HillDressing.plants(world_seed)
+		_plants_seed = world_seed
 		_plants_ready = true
 	return _plants
 
 
 ## Whether a vent may stand at `at`: inside the Basalt Ridge, off the plot, roads,
 ## pads and signs, a way in, a built thing, rock or fissure, and a lamp.
-static func clear(at: Vector2) -> bool:
+static func clear(at: Vector2, world_seed: int = GameState.world_seed) -> bool:
 	if absf(at.x) > Terrain.HALF_M - 2.0 or absf(at.y) > Terrain.HALF_M - 2.0:
 		return false
 	if BiomeData.biome_at(at) != &"basalt_ridge":
@@ -99,7 +103,7 @@ static func clear(at: Vector2) -> bool:
 		var cell := Vector2i(floori(point.x / Terrain.CELL_M), floori(point.y / Terrain.CELL_M))
 		if BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
 			return false
-	for box: Vector4 in BiomeData.spots():
+	for box: Vector4 in BiomeData.spots(world_seed):
 		if absf(at.x - box.x) < box.z + VENT_HALF_M + SPOT_CLEAR_M and absf(at.y - box.y) < box.w + VENT_HALF_M + SPOT_CLEAR_M:
 			return false
 	for id: StringName in BiomeData.ids():
@@ -107,7 +111,7 @@ static func clear(at: Vector2) -> bool:
 			var way: Variant = BiomeData.entrance_at(id, zone)
 			if way is Vector2 and at.distance_to(way as Vector2) < ENTRANCE_CLEAR_M:
 				return false
-	for plant: HillDressing.Placed in plants():
+	for plant: HillDressing.Placed in plants(world_seed):
 		if absf(at.x - plant.at.x) < plant.half_m() + VENT_HALF_M and absf(at.y - plant.at.z) < plant.half_m() + VENT_HALF_M:
 			return false
 	for lamp: Vector2 in RoadLamps.spots(&"basalt_ridge"):
