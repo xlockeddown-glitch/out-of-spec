@@ -116,11 +116,11 @@ static func build() -> ClaimPatch:
 	var flag := _piece(root, "PatchSign", ClaimCase.FLAG_AT, FACE_VIEW_DEG)
 	model(flag, "patch_sign", 0.05, SIGN_SIZE)
 	solid(flag, SIGN_SIZE)
-	var sign := label(ClaimCase.line("sign_text"), 40, 0.004)
-	sign.name = "SignText"
-	sign.position = Vector3(0, 1.85, -0.32)
-	sign.rotation.y = PI  # The board face looks along -Z; a Label3D reads from +Z.
-	flag.add_child(sign)
+	var sign_label := label(ClaimCase.line("sign_text"), 40, 0.004)
+	sign_label.name = "SignText"
+	sign_label.position = Vector3(0, 1.85, -0.32)
+	sign_label.rotation.y = PI  # The board face looks along -Z; a Label3D reads from +Z.
+	flag.add_child(sign_label)
 	# The mark's arrow (-Z) points along the painted bearing, at the post.
 	var mark := _piece(root, "SightingMark", ClaimCase.MARK_AT, ClaimCase.POST_BEARING)
 	model(mark, "sighting_mark", 0.05, Vector3(3.2, 0.1, 3.6))
@@ -186,7 +186,8 @@ func nearest_player() -> Variant:
 static func use_at(state: Dictionary, at: Vector2) -> Dictionary:
 	if bool(state.met) and not bool(state.scooped) and at.distance_to(ClaimCase.PUDDLE_AT) <= ClaimCase.SCOOP_M:
 		return _use("scoop", ClaimCase.PUDDLE_AT)
-	if bool(state.scooped) and at.distance_to(ClaimCase.BOARD_AT) <= ClaimCase.BOARD_M:
+	# Roz stands close by: nearer to her, E talks to her instead.
+	if bool(state.scooped) and at.distance_to(ClaimCase.BOARD_AT) <= minf(ClaimCase.BOARD_M, at.distance_to(ClaimCase.ROZ_AT)):
 		return _use("board" if bool(state.weighed) else "hook", ClaimCase.BOARD_AT)
 	var stake: Dictionary = state.stake
 	var cross: Vector2 = ClaimCase.crossing(state.lines)
@@ -216,7 +217,7 @@ static func use_log(kind: String, why: String) -> String:
 
 
 ## The log lines for a claim survey's `record` (ClaimCase.survey), with the state after it.
-static func survey_log(record: Dictionary, state: Dictionary) -> Array[String]:
+static func survey_log(record: Dictionary) -> Array[String]:
 	if bool(record.get("refused", false)):
 		return ["CLAIM: " + str(record.get("reason", ""))]
 	var bearing: float = float(record["bearing"])
@@ -225,7 +226,7 @@ static func survey_log(record: Dictionary, state: Dictionary) -> Array[String]:
 	var out: Array[String] = [ClaimCase.line("line_log") % [SP811.number(bearing, 1), SP811.number(float(record["mpe"]), 1)]]
 	if str(record.get("problem", "")) != "":
 		out.append(str(record["problem"]))
-	elif (state.lines as Array).size() >= 2:
+	elif int(record["lines"]) >= 2:
 		out.append(ClaimCase.line("roz_second_line"))
 	else:
 		out.append(ClaimCase.line("roz_first_line"))

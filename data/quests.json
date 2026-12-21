@@ -911,7 +911,7 @@
       "offer": { "when": "state_is", "state": "claim_stage", "is": ["weighed", "lined", "staked"] },
       "offer_line": "Shoot two lines at the seam from the rover, then stake where they cross. [PLACEHOLDER]",
       "steps": [
-        { "id": "line", "text": "Stop the rover near the claim and press V to shoot a line at the seam.",
+        { "id": "line", "text": "Stop the rover near the claim and survey: that shoots a line at the seam.",
           "check": "state_is", "state": "claim_stage", "is": ["lined", "staked"] },
         { "id": "stake", "text": "Plant a stake within 0.75 m of the seam.",
           "check": "state_is", "state": "claim_stage", "is": ["staked"] }

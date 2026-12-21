@@ -129,6 +129,12 @@ static func crossing(lines: Array) -> Vector2:
 	return p1 + d1 * t1
 
 
+## A bearing as 0 up to 360. fposmod gives 360 itself for a hair under 0.
+static func turn(bearing: float) -> float:
+	var out: float = fposmod(bearing, 360.0)
+	return 0.0 if out >= 360.0 else out
+
+
 static func crosses(at: Vector2) -> bool:
 	return at.is_finite()
 
@@ -138,8 +144,17 @@ static func line_error(row: Dictionary, seam: Vector2) -> float:
 	return _wrap(float(row.bearing) - OrePocket.bearing_deg(_v(row.from), seam))
 
 
+## How far out (m) these two lines would put the crossing if they met at 90 degrees.
+static func square_miss(lines: Array, seam: Vector2) -> float:
+	var out := Vector2.ZERO
+	for i: int in 2:
+		out[i] = _v(lines[i].from).distance_to(seam) * sin(deg_to_rad(line_error(lines[i], seam)))
+	return out.length()
+
+
 ## { miss, cause, good }: how far the stake is from the seam and, if it is out, why,
-## the first of planted, mixed, shallow and encoder that holds.
+## the first of planted, mixed, shallow and encoder that holds. "planted" when the
+## crossing itself was good enough; "shallow" only when wider lines would have been.
 static func judge(stake: Vector2, lines: Array, seam: Vector2) -> Dictionary:
 	var miss: float = stake.distance_to(seam)
 	if miss <= GOOD_M:
@@ -150,11 +165,11 @@ static func judge(stake: Vector2, lines: Array, seam: Vector2) -> Dictionary:
 		cause = "planted"
 	else:
 		var off: float = cross.distance_to(seam)
-		if stake.distance_to(cross) > off:
+		if off <= GOOD_M or stake.distance_to(cross) > off:
 			cause = "planted"
 		elif absf(_wrap(line_error(lines[0], seam) - line_error(lines[1], seam))) > MIXED_DEG:
 			cause = "mixed"
-		elif off * sin(deg_to_rad(crossing_angle_deg(lines))) <= SHALLOW_M:
+		elif square_miss(lines, seam) <= SHALLOW_M:
 			cause = "shallow"
 	return { "miss": miss, "cause": cause, "good": false }
 
@@ -336,7 +351,7 @@ static func _guard(farm: Node, who: String) -> String:
 
 
 ## Where the player stands on foot, or Vector2.INF.
-static func _foot(farm: Node, who: String) -> Vector2:
+static func foot_of(farm: Node, who: String) -> Vector2:
 	var w: Node = farm._walkers()
 	if not w.is_out_on_farm(who):
 		return Vector2.INF
@@ -345,7 +360,7 @@ static func _foot(farm: Node, who: String) -> Vector2:
 
 
 static func _near(farm: Node, who: String, spot: Vector2, reach: float) -> String:
-	var at: Vector2 = _foot(farm, who)
+	var at: Vector2 = foot_of(farm, who)
 	if not at.is_finite():
 		return line("on_foot")
 	if at.distance_to(spot) > reach:
@@ -451,9 +466,10 @@ static func survey(farm: Node, who: String) -> Dictionary:
 	var bearing: float = aim + sensor.error
 	if sensor.resolution > 0.0:
 		bearing = snappedf(bearing, sensor.resolution)
-	bearing = fposmod(bearing, 360.0)
+	bearing = turn(bearing)
+	# "lines" is how many there are now: a guest's own copy is older than this answer.
 	var out: Dictionary = { "refused": false, "kind": kind, "bearing": bearing, "mpe": sensor.mpe,
-		"from": _pair(at), "replaced": -1, "problem": "" }
+		"from": _pair(at), "replaced": -1, "problem": "", "lines": (state.lines as Array).size() }
 	if kind == "post":
 		return out
 	# The line from within LINE_SAME_M goes, or else the oldest once there are two.
@@ -469,6 +485,7 @@ static func survey(farm: Node, who: String) -> Dictionary:
 		lines.remove_at(gone)
 	out.replaced = gone
 	lines.append({ "from": _pair(at), "bearing": bearing })
+	out.lines = lines.size()
 	if lines.size() == 2 and not crosses(crossing(lines)):
 		out.problem = line("no_cross")
 	_changed(farm)
@@ -494,7 +511,7 @@ static func plant(farm: Node, who: String) -> String:
 		why = _near(farm, who, cross, PLANT_M)
 	if why != "":
 		return why
-	var at: Vector2 = _foot(farm, who)
+	var at: Vector2 = foot_of(farm, who)
 	var seam: Vector2 = _v(ensure_secret(farm).seams[0])
 	var result: Dictionary = judge(at, state.lines, seam)
 	var placed: Dictionary = { "at": _pair(at), "miss": result.miss, "cause": result.cause, "good": result.good }

@@ -105,7 +105,7 @@
         "sure": "Because it's orange and it's sticky. I name what I see.",
         "grand": "Look at it! Orange and sticky and it gets on everything. Best name I ever had."
       },
-      "moods": ["grand"],
+      "moods": ["sure", "grand"],
       "min_friendship": 0
     }
   ],

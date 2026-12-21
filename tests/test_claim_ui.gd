@@ -172,7 +172,7 @@ func _stake_for(cause: String) -> Dictionary:
 			"mixed":
 				lines = _lines(90.0, e, -e)
 			"shallow":
-				lines = _lines(20.0, e, e)
+				lines = _lines(160.0, e, e)  # from opposite sides, nearly facing
 			"encoder":
 				lines = _lines(90.0, e, e)
 		var cross: Vector2 = ClaimCase.crossing(lines)
@@ -485,3 +485,54 @@ func _caption(control: Control) -> String:
 	if control is Button:
 		return (control as Button).text
 	return control.name
+
+
+func test_up_and_down_scroll_the_board() -> String:
+	return await _run(_scrolling)
+
+
+func _scrolling() -> void:
+	_ready_to("weighed")
+	_open("board")
+	var tall := Control.new()
+	tall.custom_minimum_size = Vector2(10.0, 4000.0)
+	_screen._side.get_child(0).add_child(tall)
+	await _frames(3)
+	_key(KEY_DOWN)
+	_key(KEY_DOWN)
+	if _screen._side.scroll_vertical != 2 * ClaimUI.SCROLL_PX:
+		_problems.append("Down twice should scroll the notes %d px, got %d." % [2 * ClaimUI.SCROLL_PX, _screen._side.scroll_vertical])
+	_key(KEY_UP)
+	if _screen._side.scroll_vertical != ClaimUI.SCROLL_PX:
+		_problems.append("Up should scroll the notes back, got %d." % _screen._side.scroll_vertical)
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	if _screen._side.scroll_vertical != 2 * ClaimUI.SCROLL_PX:
+		_problems.append("The pad should scroll the notes too, got %d." % _screen._side.scroll_vertical)
+
+
+func test_close_is_reached_while_busy() -> String:
+	return await _run(_busy_focus)
+
+
+func _busy_focus() -> void:
+	_ready_to("scooped")
+	FarmCommands.guest = true
+	GameState.claim_secret = {}
+	var answer: Array[bool] = [false]
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> String:
+		while not answer[0]:
+			await _tree.process_frame
+		return ""
+	_open("hook")
+	_key(KEY_ENTER)
+	if not _screen._busy:
+		_problems.append("The screen should wait for the host.")
+	for code: Key in [KEY_DOWN, KEY_UP, KEY_RIGHT, KEY_TAB]:
+		_screen._stops[0].grab_focus()
+		_key(code)
+		if not _screen._close.has_focus() or _screen._close.disabled:
+			_problems.append("%s should reach Close while waiting." % OS.get_keycode_string(code))
+	answer[0] = true
+	await _frames(3)
+	if _screen._busy:
+		_problems.append("The screen should be free once the host answers.")

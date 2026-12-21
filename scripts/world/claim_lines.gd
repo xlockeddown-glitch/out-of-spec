@@ -21,7 +21,7 @@ var _lines: Array[MeshInstance3D] = []
 var _ring: MeshInstance3D
 var _stake: Node3D
 var _plate: Label3D
-var _tries: int = -1
+var _tries: int = 0  # Stakes already told about
 
 
 func _ready() -> void:
@@ -39,9 +39,10 @@ func _ready() -> void:
 	_plate.rotation.y = PI
 	_stake.add_child(_plate)
 	add_child(_stake)
-	GameState.claim_changed.connect(refresh)
+	GameState.claim_changed.connect(_claim_changed)
 	GameState.terrain_changed.connect(refresh)
-	refresh()
+	GameState.farm_loaded.connect(_forget)
+	_forget()
 
 
 func _ribbon(color: Color) -> MeshInstance3D:
@@ -56,6 +57,22 @@ func _ribbon(color: Color) -> MeshInstance3D:
 	line.visible = false
 	add_child(line)
 	return line
+
+
+## A loaded save or a joined farm brings its stake with it: nothing to announce.
+func _forget() -> void:
+	_tries = int(GameState.claim_state.tries)
+	refresh()
+
+
+func _claim_changed() -> void:
+	refresh()
+	var tries: int = int(GameState.claim_state.tries)
+	var stake: Dictionary = GameState.claim_state.stake
+	if tries > _tries and not stake.is_empty():
+		stake_judged.emit(ClaimCase.stake_line(stake))
+		_pop()
+	_tries = tries
 
 
 func refresh() -> void:
@@ -75,11 +92,6 @@ func refresh() -> void:
 	_stake.visible = not stake.is_empty()
 	if _stake.visible:
 		_stake.position = ClaimPatch.ground(Vector2(float(stake.at[0]), float(stake.at[1])))
-	var tries: int = int(state.tries)
-	if _tries >= 0 and tries > _tries and not stake.is_empty():
-		stake_judged.emit(ClaimCase.stake_line(stake))
-		_pop()
-	_tries = tries
 
 
 ## A small bounce as the stake goes in; none with reduced effects.

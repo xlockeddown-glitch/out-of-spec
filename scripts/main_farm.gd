@@ -109,6 +109,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _claim_lines: ClaimLines
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
+var _claim_asking: bool = false
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
@@ -827,6 +828,9 @@ func _use_claim(kind: String) -> void:
 	if kind in ["hook", "board"]:
 		ClaimUI.open_for(self, kind)
 		return
+	if _claim_asking:
+		return  # A guest's second press before the host has answered the first.
+	_claim_asking = true
 	var why: String = ""
 	match kind:
 		"scoop":
@@ -835,6 +839,7 @@ func _use_claim(kind: String) -> void:
 			why = await FarmCommands.request(&"claim_plant")
 		"pull":
 			why = await FarmCommands.request(&"claim_pull")
+	_claim_asking = false
 	if is_inside_tree():
 		var said: String = ClaimPatch.use_log(kind, why)
 		if said != "":
@@ -850,7 +855,7 @@ func _claim_survey() -> void:
 	if record.is_empty() or not is_inside_tree():
 		return
 	_survey_line.forget()
-	for said: String in ClaimPatch.survey_log(record, GameState.claim_state):
+	for said: String in ClaimPatch.survey_log(record):
 		_hud.push_log(said)
 
 

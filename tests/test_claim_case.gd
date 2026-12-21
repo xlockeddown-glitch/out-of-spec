@@ -165,7 +165,10 @@ func test_every_cause() -> String:
 		["", seam, [_line(seam, 90.0, 20.0, 0.0), _line(seam, 0.0, 20.0, 0.0)]],
 		["planted", seam + Vector2(3.0, 0.0), [_line(seam, 90.0, 20.0, 0.0), _line(seam, 0.0, 20.0, 0.0)]],
 		["mixed", Vector2.INF, [_line(seam, 90.0, 20.0, 0.0), _line(seam, 0.0, 20.0, 5.0)]],
-		["shallow", Vector2.INF, [_line(seam, 90.0, 20.0, 5.0), _line(seam, 110.0, 20.0, 5.0)]],
+		# From opposite sides, the lines nearly facing: a small error slides the crossing far along them.
+		["shallow", Vector2.INF, [_line(seam, 90.0, 20.0, 1.0), _line(seam, 250.0, 20.0, 1.0)]],
+		# From the same side a narrow angle hides nothing: wider lines would miss too.
+		["encoder", Vector2.INF, [_line(seam, 90.0, 20.0, 5.0), _line(seam, 110.0, 20.0, 5.0)]],
 		["encoder", Vector2.INF, [_line(seam, 90.0, 20.0, 5.0), _line(seam, 0.0, 20.0, 5.0)]],
 	]
 	for row: Array in cases:
@@ -512,4 +515,169 @@ func test_quests_progress_and_pay_once() -> String:
 		farm.update_quests()
 		farm._on_day_started(GameClock.get_day_index() + 1)
 		return "" if farm.credits == credits + 180 and farm.lab_xp == lab else "A quest paid twice."
+	)
+
+
+# --- Review fixes -------------------------------------------------------------
+
+func test_small_encoder_errors_are_the_encoder() -> String:
+	var seam := Vector2(-80.0, 100.0)
+	var judged: int = 0
+	for error: float in [2.0, 3.0, 3.5, -2.0, -3.0, -3.5]:
+		for other: float in [0.0, 110.0]:  # square, then narrow from the same side
+			var lines: Array = [_line(seam, 90.0, 20.0, error), _line(seam, other, 20.0, error)]
+			var got: Dictionary = ClaimCase.judge(ClaimCase.crossing(lines), lines, seam)
+			if got.miss <= ClaimCase.GOOD_M:
+				continue
+			judged += 1
+			if got.cause != "encoder" or got.good:
+				return "%s deg on lines at 90 and %s should be the encoder: %s" % [error, other, got]
+	return "" if judged >= 10 else "Only %d of the 12 cases missed." % judged
+
+
+func test_a_stake_beside_a_good_crossing_is_planted() -> String:
+	var seam := Vector2(-80.0, 100.0)
+	var error: float = rad_to_deg(asin(0.5 / (20.0 * sqrt(2.0))))
+	var lines: Array = [_line(seam, 90.0, 20.0, error), _line(seam, 0.0, 20.0, error)]
+	var cross: Vector2 = ClaimCase.crossing(lines)
+	if absf(cross.distance_to(seam) - 0.5) > 0.01:
+		return "The crossing should be 0.5 m off, is %s." % cross.distance_to(seam)
+	var got: Dictionary = ClaimCase.judge(cross + (cross - seam).normalized() * 0.7, lines, seam)
+	return "" if got.miss > ClaimCase.GOOD_M and got.cause == "planted" else "Expected planted: %s" % got
+
+
+func test_bearings_wrap_at_north() -> String:
+	if ClaimCase.turn(-1e-17) != 0.0 or ClaimCase.turn(360.0) != 0.0 or not is_equal_approx(ClaimCase.turn(359.9), 359.9):
+		return "turn should give 0 up to 360: %s, %s, %s" % [ClaimCase.turn(-1e-17), ClaimCase.turn(360.0), ClaimCase.turn(359.9)]
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var seam := Vector2(-80.0, 100.0)
+		# [true bearing, error]: one reads 359.5 for 0, the other 0.3 for 359.8.
+		for row: Array in [[0.0, -0.5, "anticlockwise"], [359.8, 0.5, "clockwise"]]:
+			var lines: Array = [_line(seam, row[0], 20.0, row[1]), _line(seam, 90.0, 20.0, row[1])]
+			lines[0].bearing = ClaimCase.turn(lines[0].bearing)
+			if absf(ClaimCase.line_error(lines[0], seam) - row[1]) > 0.01:
+				return "The error across north should be %s, got %s." % [row[1], ClaimCase.line_error(lines[0], seam)]
+			var cross: Vector2 = ClaimCase.crossing(lines)
+			if not ClaimCase.crosses(cross) or cross.distance_to(seam) > 0.3:
+				return "Lines read across north should cross by the seam, got %s." % cross
+			var got: Dictionary = ClaimCase.judge(cross, lines, seam)
+			if not got.good:
+				return "A good stake across north was judged %s." % got
+			if ClaimCase.judge(seam + Vector2(3.0, 0.0), lines, seam).cause != "planted":
+				return "A stake 3 m off a good crossing should be planted, not the encoder's fault."
+			var state: Dictionary = ClaimCase.clean()
+			state.lines = lines
+			state.stake = { "at": [cross.x, cross.y], "miss": got.miss, "cause": "", "good": true, "seam": [seam.x, seam.y],
+				"true_bearings": lines.map(func(line: Dictionary) -> float:
+					return OrePocket.bearing_deg(Vector2(line.from[0], line.from[1]), seam)) }
+			farm.claim_state = state
+			var said: Array = ClaimCase.board_view(farm).encoder
+			var want: String = ClaimCase.line("encoder_read") % [SP811.number(0.5, 1), ClaimCase.line(row[2])]
+			if said != [want, want]:
+				return "The board should say '%s' for both lines, says %s." % [want, said]
+		return ""
+	)
+
+
+func test_steering_zeroed_between_lines_is_mixed() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_weighed(farm, walkers)
+		if why != "":
+			return why
+		var spots: Array[Vector2] = _spots(_seam(farm))
+		farm.steering.error = 5.0
+		_shoot(farm, walkers, spots[0])
+		farm.steering.error = 0.0
+		_shoot(farm, walkers, spots[1])
+		_walk(walkers, HOST, ClaimCase.crossing(farm.claim_state.lines))
+		why = farm.claim_plant(HOST)
+		return "" if why == "" and farm.claim_state.stake.cause == "mixed" else "Expected mixed: %s %s" % [why, farm.claim_state.stake]
+	)
+
+
+func test_the_newer_line_can_be_replaced() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_weighed(farm, walkers)
+		if why != "":
+			return why
+		var spots: Array[Vector2] = _spots(_seam(farm))
+		_shoot(farm, walkers, spots[0])
+		_shoot(farm, walkers, spots[1])
+		var first: Dictionary = farm.claim_state.lines[0].duplicate(true)
+		var near: Vector2 = spots[1].move_toward(ClaimCase.CENTER, 2.0)
+		var again: Dictionary = _shoot(farm, walkers, near)
+		if again.refused or again.kind != "seam" or again.replaced != 1 or again.lines != 2:
+			return "A line by the newer one should replace it: %s" % again
+		var lines: Array = farm.claim_state.lines
+		if lines.size() != 2 or lines[0] != first or Vector2(lines[1].from[0], lines[1].from[1]).distance_to(near) > 1e-3:
+			return "The older line should stay and the new one follow it: %s" % [lines]
+		return ""
+	)
+
+
+func test_check_post_reads_after_a_good_stake() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_weighed(farm, walkers)
+		var spots: Array[Vector2] = _spots(_seam(farm))
+		_shoot(farm, walkers, spots[0])
+		_shoot(farm, walkers, spots[1])
+		_walk(walkers, HOST, ClaimCase.crossing(farm.claim_state.lines))
+		if why != "" or farm.claim_plant(HOST) != "" or not farm.claim_state.stake.good:
+			return "Couldn't plant a good stake. " + why
+		var before: Dictionary = farm.claim_state.duplicate(true)
+		var got: Dictionary = _shoot(farm, walkers, ClaimCase.MARK_AT)
+		if got.refused or got.kind != "post" or absf(got.bearing - ClaimCase.POST_BEARING) > maxf(farm.steering.resolution, 0.001):
+			return "The check post should still read after a good stake: %s" % got
+		return "" if farm.claim_state == before else "Sighting the post changed the claim."
+	)
+
+
+func test_more_bad_saves_are_refused() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_weighed(farm, walkers)
+		var spots: Array[Vector2] = _spots(_seam(farm))
+		_shoot(farm, walkers, spots[0])
+		_shoot(farm, walkers, spots[1])
+		_walk(walkers, HOST, ClaimCase.crossing(farm.claim_state.lines))
+		if why != "" or farm.claim_plant(HOST) != "" or not farm.claim_state.stake.good:
+			return "Couldn't plant a good stake. " + why
+		var saved: Dictionary = farm.farm_to_dict()
+		var good: Dictionary = saved.claim_state
+		var off: Dictionary = { "at": good.stake.at, "miss": 1.0, "cause": "encoder", "good": false }
+		saved.claim_state = good.merged({ "stake": off }, true)
+		if farm.farm_dict_problem(saved) != "":
+			return "Refused a fair bad stake: " + farm.farm_dict_problem(saved)
+		var bad: Dictionary = {
+			"lines before weighing": { "weighed": false, "stake": {}, "tries": 0 },
+			"a good stake with a cause": { "stake": good.stake.merged({ "cause": "encoder" }, true) },
+			"a good stake that missed": { "stake": good.stake.merged({ "miss": ClaimCase.GOOD_M + 0.01 }, true) },
+			"a bad stake that hit": { "stake": off.merged({ "miss": ClaimCase.GOOD_M }, true) },
+		}
+		for bearing: float in [-0.1, -90.0, NAN, INF]:
+			bad["a bearing of %s" % bearing] = { "lines": [good.lines[0], { "from": good.lines[1].from, "bearing": bearing }] }
+		for label: String in bad:
+			saved.claim_state = good.merged(bad[label], true)
+			if ClaimCase.problem(saved.claim_state) == "" or farm.farm_dict_problem(saved) == "":
+				return "Accepted %s." % label
+		saved.claim_state = good
+		var secret: Dictionary = saved.claim_secret
+		var bad_secrets: Array[Dictionary] = [secret.merged({ "wax_kg": 0.0 }, true)]
+		for offset: float in [0.17, -0.17, 0.0]:
+			bad_secrets.append(secret.merged({ "hook_offset_kg": offset }, true))
+		# A second seam that is fine but for standing within SEAM_APART of the first.
+		var seams: Array = secret.seams
+		var third := Vector2(seams[2][0], seams[2][1])
+		for step: int in 72:
+			var near: Vector2 = _seam(farm) + Vector2.from_angle(step * TAU / 72.0) * (ClaimCase.SEAM_APART - 0.5)
+			if ClaimCase._seam_ok(near, []) and near.distance_to(third) >= ClaimCase.SEAM_APART:
+				bad_secrets.append(secret.merged({ "seams": [seams[0], [near.x, near.y], seams[2]] }, true))
+				break
+		if bad_secrets.size() != 5:
+			return "Found no close seam to try."
+		for bad_secret: Dictionary in bad_secrets:
+			saved.claim_secret = bad_secret
+			if ClaimCase.secret_problem(bad_secret) == "" or farm.farm_dict_problem(saved) == "":
+				return "Accepted a bad claim_secret %s." % [bad_secret]
+		saved.claim_secret = secret
+		return farm.farm_dict_problem(saved)
 	)

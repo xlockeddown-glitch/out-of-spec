@@ -243,3 +243,37 @@ func test_roz_is_reachable_by_talk() -> String:
 	_end_farm(farm)
 	_put_back(saved)
 	return problem
+
+
+func test_a_loaded_stake_is_silent_and_a_new_one_is_told_once() -> String:
+	var saved: Dictionary = _saved()
+	GameState.claim_state = ClaimCase.clean()
+	var lines := ClaimLines.new()
+	var told: Array[String] = []
+	_tree().root.add_child(lines)
+	lines.stake_judged.connect(func(text: String) -> void: told.append(text))
+	var state: Dictionary = ClaimCase.clean()
+	state.merge({"met": true, "scooped": true, "weighed": true, "hook": ["empty", "tin"],
+		"readings": {"empty": 0.2, "tin": 1.9}, "tries": 1,
+		"lines": [{"from": [-100.0, 78.0], "bearing": 90.0}, {"from": [-90.0, 95.0], "bearing": 0.0}],
+		"stake": {"at": [-90.5, 78.0], "miss": 3.0, "cause": "encoder", "good": false}}, true)
+	var farm: Dictionary = GameState.farm_to_dict()
+	farm["claim_state"] = state
+	var problem: String = GameState.farm_from_dict(farm)
+	if problem == "" and (GameState.claim_state.tries != 1 or not (lines.get_node("ClaimStake") as Node3D).visible):
+		problem = "The loaded stake should show."
+	if problem == "" and not told.is_empty():
+		problem = "Loading a farm told its old stake again: %s" % [told]
+	if problem == "":
+		GameState.claim_state.stake = {}
+		GameState.claim_changed.emit()
+		var stake: Dictionary = {"at": [-91.0, 78.0], "miss": 2.0, "cause": "planted", "good": false}
+		GameState.claim_state.stake = stake
+		GameState.claim_state.tries = 2
+		GameState.claim_changed.emit()
+		GameState.claim_changed.emit()
+		if told != [ClaimCase.stake_line(stake)]:
+			problem = "A new stake should be told once: %s" % [told]
+	lines.free()
+	_put_back(saved)
+	return problem

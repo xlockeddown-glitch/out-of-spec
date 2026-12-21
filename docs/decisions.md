@@ -13,6 +13,8 @@ Short log of calls that shape code and data. Newest first.
 - **Tolerance.** A stake is good within 0.75 m of the seam, and the yellow ring where the lines cross has that radius: with good lines, anywhere inside it passes. At 1 m, an encoder 1.4° out could still pass, and the player would never need the check post.
 - **In tolerance, not fit for this job.** The steering's own limit is ±4°, which is fine for driving and over a meter out at 20 m. Zeroing leaves about 0.2°.
 - **Layout.** The board and sign face south-east, toward the farm camera, and stand clear of Roz. The ground lines use the blue and purple of the board's map.
+- **Why it missed.** Planted off: the crossing itself was good enough, or the stake is further from the crossing than the crossing is from the seam. Too shallow: the same bearing errors at a square crossing would have passed. Otherwise it's the encoder, so the advice given always fixes the stake.
+- **V near the claim.** From weighing until the good stake, V from a stopped rover within 32 m of the claim shoots a claim line, not an ore survey. The prompt says which. After the good stake it surveys ore there again.
 - **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
 
 

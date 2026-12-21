@@ -209,3 +209,116 @@ func test_lines_ring_and_stake_follow_the_claim() -> String:
 	lines.free()
 	GameState.claim_state = held
 	return problem
+
+
+# --- What keeps off the claim ---------------------------------------------------
+
+func test_hill_rocks_and_plants_keep_off_the_claim() -> String:
+	var bad: Array[String] = []
+	for world_seed: int in range(1, 41):
+		var rocks: Dictionary[Vector2i, HillDressing.Rock] = HillDressing.rocks(world_seed)
+		for rock: Vector2i in rocks:
+			var half: Vector2 = HillDressing.rock_half_m(rock, world_seed)
+			if ClaimPatch.covers(Vector2(rock), maxf(half.x, half.y)):
+				bad.append("seed %d %s at %s" % [world_seed, HillDressing.Rock.find_key(rocks[rock]), rock])
+	if not bad.is_empty():
+		return "%d hill rocks stand on the claim: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
+	for world_seed: int in range(1, 11):
+		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
+			if ClaimPatch.covers(Vector2(plant.at.x, plant.at.z), plant.half_m()):
+				return "Seed %d grows a plant on the claim at %s." % [world_seed, plant.at]
+	return ""
+
+
+func test_scatter_and_road_edges_keep_off_the_claim() -> String:
+	for world_seed: int in range(1, 6):
+		for prop: Dictionary in SurfaceScatter.props(world_seed):
+			if ClaimPatch.covers(prop["at"]):
+				return "Seed %d scatters %s on the claim at %s." % [world_seed, prop["kind"], prop["at"]]
+		for prop: Dictionary in BigScatter.props(world_seed):
+			var size: Vector3 = prop["size"]
+			for foot: Rect2 in _feet():
+				if foot.intersects(LandmarkDressing.footprint(prop["at"], Vector2(size.x, size.z))):
+					return "Seed %d puts a big %s on the claim at %s." % [world_seed, prop["kind"], prop["at"]]
+		for piece: Dictionary in RoadEdges.pieces(world_seed):
+			for foot: Rect2 in _feet():
+				if foot.intersects(piece["foot"]):
+					return "Seed %d puts a road edge piece on the claim at %s." % [world_seed, piece["at"]]
+	return ""
+
+
+func test_the_layout_sweep_knows_the_claims_solids() -> String:
+	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
+	for spot: Vector2 in [ClaimCase.ROVER_AT, ClaimCase.BOARD_AT, ClaimCase.FLAG_AT, ClaimCase.POST_AT]:
+		if not str(fixed.get(Terrain.cell_at(spot), "")).begins_with("Solid/"):
+			return "The sweep sees '%s' at %s, not the claim's solid." % [fixed.get(Terrain.cell_at(spot), ""), spot]
+	return ""
+
+
+# --- E, V and what is said --------------------------------------------------------
+
+func _scooped() -> Dictionary:
+	var state: Dictionary = ClaimCase.clean()
+	state.met = true
+	state.scooped = true
+	return state
+
+
+func test_e_goes_to_whichever_of_roz_and_the_board_is_nearer() -> String:
+	var state: Dictionary = _scooped()
+	var toward: Vector2 = ClaimCase.BOARD_AT.direction_to(ClaimCase.ROZ_AT)
+	var by_board: Vector2 = ClaimCase.BOARD_AT + toward * 2.0
+	var by_roz: Vector2 = ClaimCase.BOARD_AT + toward * 2.6
+	for at: Vector2 in [by_board, by_roz]:
+		if at.distance_to(ClaimCase.BOARD_AT) > ClaimCase.BOARD_M or at.distance_to(ClaimCase.ROZ_AT) > ClaimCase.ROZ_TALK_M:
+			return "%s should be in reach of both." % at
+	for weighed: bool in [false, true]:
+		state.weighed = weighed
+		var want: String = "board" if weighed else "hook"
+		if ClaimPatch.use_at(state, by_board).get("claim", "") != want:
+			return "Nearer the board E should open the %s: %s" % [want, ClaimPatch.use_at(state, by_board)]
+		if not ClaimPatch.use_at(state, by_roz).is_empty():
+			return "Nearer Roz E should be hers: %s" % ClaimPatch.use_at(state, by_roz)
+	return ""
+
+
+func test_sight_at_names_what_v_reads() -> String:
+	var state: Dictionary = ClaimCase.clean()
+	if not ClaimPatch.sight_at(state, ClaimCase.MARK_AT).is_empty():
+		return "V reads the post before Roz is met."
+	state = _scooped()
+	if not ClaimPatch.sight_at(state, ClaimCase.CENTER).is_empty():
+		return "V reads the seam before weighing."
+	state.weighed = true
+	for row: Array in [["post", ClaimCase.MARK_AT], ["seam", ClaimCase.CENTER]]:
+		var want: Dictionary = {"kind": row[0], "verb": ClaimCase.line("verb_sight_" + row[0])}
+		if ClaimPatch.sight_at(state, row[1]) != want:
+			return "Expected %s, got %s." % [want, ClaimPatch.sight_at(state, row[1])]
+	if not ClaimPatch.sight_at(state, ClaimCase.CENTER + Vector2(ClaimCase.FIELD_M + 1.0, 0.0)).is_empty():
+		return "V reads the seam from outside the field."
+	state.stake = {"at": [-90.0, 78.0], "miss": 0.1, "cause": "", "good": true}
+	if not ClaimPatch.sight_at(state, ClaimCase.CENTER).is_empty() or ClaimPatch.sight_at(state, ClaimCase.MARK_AT).get("kind", "") != "post":
+		return "After a good stake only the post is left to read."
+	return ""
+
+
+func test_survey_log_for_every_answer() -> String:
+	var shot: Dictionary = {"refused": false, "kind": "seam", "bearing": 41.26, "mpe": 0.5, "from": [0.0, 0.0],
+		"replaced": -1, "problem": "", "lines": 1}
+	var read: String = ClaimCase.line("line_log") % [SP811.number(41.26, 1), SP811.number(0.5, 1)]
+	var no_cross: String = ClaimCase.line("no_cross")
+	var cases: Array = [
+		[{"refused": true, "reason": "No."}, ["CLAIM: No."]],
+		[shot.merged({"kind": "post"}, true), [ClaimCase.post_line(41.26), ClaimCase.line("roz_post")]],
+		[shot, [read, ClaimCase.line("roz_first_line")]],
+		[shot.merged({"lines": 2}, true), [read, ClaimCase.line("roz_second_line")]],
+		[shot.merged({"lines": 2, "problem": no_cross}, true), [read, no_cross]],
+	]
+	for row: Array in cases:
+		if Array(ClaimPatch.survey_log(row[0])) != row[1]:
+			return "Expected %s, got %s." % [row[1], ClaimPatch.survey_log(row[0])]
+	return ""
+
+
+func test_the_ring_is_the_good_distance() -> String:
+	return "" if ClaimLines.RING_M == ClaimCase.GOOD_M else "The ring is %s m, a good stake %s m." % [ClaimLines.RING_M, ClaimCase.GOOD_M]

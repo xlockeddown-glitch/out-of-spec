@@ -20,6 +20,8 @@ var _view: String
 var _blocked_before: bool
 var _focus_before: Control
 var _closing := false
+const SCROLL_PX: int = 60
+
 var _busy := false
 var _panel := PanelContainer.new()
 var _header := HBoxContainer.new()
@@ -40,7 +42,7 @@ static func line(key: String) -> String:
 
 ## "" when the local player stands on foot by the board, or why not.
 static func reach_problem(slack: float = 0.0) -> String:
-	var at: Vector2 = ClaimCase._foot(GameState, GameState.local_player_id)
+	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	if not at.is_finite():
 		return line("on_foot")
 	if at.distance_to(ClaimCase.BOARD_AT) > ClaimCase.BOARD_M + slack:
@@ -378,11 +380,15 @@ func _input(event: InputEvent) -> void:
 		return
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	var direction := 0
-	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
+	if event.is_action_pressed(&"ui_up", _side != null) or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		direction = -1
-	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+	elif event.is_action_pressed(&"ui_down", _side != null) or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
 		direction = 1
-	if direction != 0 and not _busy:
+	if direction != 0 and _side != null and (event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true)):
+		_side.scroll_vertical += direction * SCROLL_PX  # The board page: its notes can be taller than the screen.
+	elif direction != 0 and _busy:
+		_close.grab_focus()  # The only button that works until the answer comes.
+	elif direction != 0:
 		_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not focused.disabled:
 		focused.pressed.emit()
