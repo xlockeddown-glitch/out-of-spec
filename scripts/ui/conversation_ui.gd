@@ -74,6 +74,8 @@ func _ready() -> void:
 	GameState.npc_moods_changed.connect(_changed)
 	GameState.quests_changed.connect(_changed)
 	GameState.crops_changed.connect(_changed)
+	if npc_id == "lin":
+		GameState.substrates_changed.connect(_changed)
 	_fit()
 	_begin_talk()
 
@@ -199,6 +201,12 @@ func _refresh() -> void:
 		var gifts: Dictionary = _character["gifts"]
 		var kind: String = "liked" if crop_id in gifts["liked"] else "disliked" if crop_id in gifts["disliked"] else "neutral"
 		_add_choice("Give a %s" % GameState.crop_name(crop_id), FarmCommands.request.bind(&"npc_gift", [npc_id, crop_id]), gifts["replies"][kind])
+	if npc_id == "lin":
+		for row: Dictionary in Substrates.all():
+			var id: String = row["id"]
+			_add_action("Buy %s (%d CR) - %s likes it. You have %d." % [row["name"].to_lower(), row["price"],
+				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
+				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button

@@ -407,6 +407,40 @@
         "lab_xp": 25,
         "phone": "[PLACEHOLDER] Traceable. Every link. I read the whole chain and enjoyed it more than I should admit."
       }
+    },
+    {
+      "id": "lin_frontier_moss",
+      "kind": "personal",
+      "giver": "lin",
+      "title": "[PLACEHOLDER] A Bed of My Own Growing",
+      "scope": "player",
+      "accept": true,
+      "gates": {
+        "mood": {
+          "npc": "lin",
+          "in": [
+            "frazzled"
+          ]
+        },
+        "friendship": {
+          "npc": "lin",
+          "at_least": 3
+        }
+      },
+      "offer_line": "[PLACEHOLDER] I grew that frontier moss from six little tips. Would you lay some in a tank? I want to know how it settles. You can leave out what walks on it.",
+      "steps": [
+        {
+          "id": "moss",
+          "text": "[PLACEHOLDER] Lay 1 frontier moss in a tank.",
+          "check": "counter",
+          "counter": "lay_frontier_moss",
+          "at_least": 1
+        }
+      ],
+      "rewards": {
+        "credits": 35,
+        "phone": "[PLACEHOLDER] The moss took! Thank you for cropping the photo. I counted only two legs."
+      }
     }
   ]
 }

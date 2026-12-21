@@ -46,6 +46,8 @@ func _worn() -> GameStateScript:
 	gs._spool_damaged.append(true)
 	gs.slotted_spool_damaged = true
 	gs.optical_silk_spools = 1
+	gs.substrate_stock = { "frontier_moss": 2 }
+	gs.tank_substrates = { "main": "rust_sand" }
 	_play(gs, 1, 6)
 	return gs
 
