@@ -158,6 +158,8 @@ func test_shuttle_puts_pet_away_and_restores_it_on_return() -> String:
 	passed = passed and returned == "" and farm.pet_out_allowed() and farm.active_pet() == "hen"
 	GameClock.elapsed_days = clock
 	_free(farm)
+	# Coming home puts the player on foot in the real CoopWalkers too; the next file starts clean.
+	CoopWalkers.forget()
 	return "" if passed else "Shuttle gate failed (booking '%s', return '%s')." % [booked, returned]
 
 
