@@ -31,7 +31,9 @@ there. The door returns each driver to the farm at their parked rover.
 the torch is off, and the visit uses no suit air or battery. Walking and running
 use the usual stamina rules. `MaybeRoom` shows Tibby, the case board, bench,
 machine and speaking tube. Both door signs and the machine follow the shared
-case, including for guests who arrive partway through.
+case, including for guests who arrive partway through. Slice 377 adds the heater
+and seed cannon (one machine at the spot, the rest moved aside) and the Wall of
+Sorry station, with one card per solved case.
 
 ## Puzzle framework (slice 323)
 
