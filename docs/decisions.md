@@ -3,6 +3,14 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Slice 382: tank substrates
+
+- **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.
+- **Why molt time?** A wider tolerance would reward skipping calibration, and slower drift is hard to notice. The tank always shows molt progress.
+- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP.
+- **Lin's stock.** Only morphs with dome tanks get their canon substrates for now. The Cobalt Sentinel likes frontier moss and the Terracotta Knee likes rust sand. Other canon pairings can follow when their tanks arrive.
+- **[PLACEHOLDER] numbers.** Moss costs 30 CR and sand costs 20 CR. A match multiplies molt time by 0.9. Laying a bed earns 15 Husbandry XP and Lin's moss quest pays 35 CR.
+
 ## 2026-12-20: Quest lines: Ryan's picks
 
 - **Order.** The Maybe comes first. The rest of the order is a suggestion, not a decision: Marmalade Patch, The Second Opinion, Give or Take.

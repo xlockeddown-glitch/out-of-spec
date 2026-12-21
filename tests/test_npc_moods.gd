@@ -35,7 +35,7 @@ func test_shipped_characters_validate() -> String:
 const MOOD_QUEST_COUNTERS: Array[String] = [
 	"calibrate_player", "calibrate_found_oot", "calibrate_on_time", "till", "plant_crop", "harvest_in_spec",
 	"sell_crop", "dig", "mine_fissure", "walk_on_foot", "drive_distance", "talk_npc", "gift_npc",
-	"repair_rover", "repair_suit", "place_structure", "build_path", "build_fence", "build_light", "cook_basic",
+	"repair_rover", "repair_suit", "place_structure", "build_path", "build_fence", "build_light", "cook_basic", "lay_frontier_moss",
 ]
 
 
