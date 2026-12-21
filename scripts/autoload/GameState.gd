@@ -15045,6 +15045,10 @@ func _draw_cistern(delta_days: float) -> void:
 ## "Cistern: 420 L of 600 L."
 func cistern_text() -> String:
 	# Rounded up, so only an empty one reads 0 L.
+	if cistern_liters > CISTERN_CAPACITY_L:
+		# Clean water from the plant (slice 390) stands on top of the free refill until morning.
+		return "Cistern: %s L, with clean water from the plant on top of the free %s L." % [
+			SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
 	var text: String = "Cistern: %s L of %s L." % [SP811.integer(ceili(cistern_liters)), SP811.integer(roundi(CISTERN_CAPACITY_L))]
 	return text + " Empty. " + CISTERN_DRY_HINT if cistern_liters <= 0.0 else text
 

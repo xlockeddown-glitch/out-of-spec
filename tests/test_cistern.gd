@@ -229,6 +229,9 @@ func test_the_text() -> String:
 	gs.cistern_liters = 0.0
 	if problem == "" and gs.cistern_text() != "Cistern: 0 L of 600 L. Empty. " + GameStateScript.CISTERN_DRY_HINT:
 		problem = "Empty got '%s'." % gs.cistern_text()
+	gs.cistern_liters = 700.0  # slice 390: clean water from the plant stands on top of the free refill
+	if problem == "" and gs.cistern_text() != "Cistern: 700 L, with clean water from the plant on top of the free 600 L.":
+		problem = "Above capacity got '%s'." % gs.cistern_text()
 	gs.free()
 	return problem
 
