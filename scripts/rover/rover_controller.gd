@@ -188,6 +188,7 @@ var _following: bool = false
 var _was_flat: bool = false
 var _visual: Node3D
 var _rack_can: ModelSlot
+var _drum: ModelSlot
 var _dipstick: ModelSlot
 var _dip_timer: Timer
 ## The picker's parts this rover is drawn and driven with, and whose they are (Loadout).
@@ -221,6 +222,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_unpark)
 	GameState.farm_loaded.connect(_refresh_rack)
 	GameState.fuel_changed.connect(_refresh_rack)
+	GameState.marmalade_changed.connect(_refresh_rack)
 	GameState.rover_place_changed.connect(_show_place)
 	_apply_upgrades()
 	floor_snap_length = ground_snap_m
@@ -975,20 +977,30 @@ func _refresh_rack() -> void:
 	if stowed and _rack_can == null:
 		_rack_can = RoverFuel.make_can()
 		_rack_can.rotation.y = PI / 2.0
-		_place_rack_can()
 		_visual.add_child(_rack_can)
 	if _rack_can != null:
 		_rack_can.visible = stowed
+	var loaded: bool = rover_id != "" and GameState.marmalade_state.get("drum_at") == rover_id
+	if loaded and _drum == null:
+		_drum = BarrelSite.make_drum()
+		_visual.add_child(_drum)
+	if _drum != null:
+		_drum.visible = loaded
+	_place_cargo()
 
 
-func _place_rack_can() -> void:
-	if _rack_can == null:
+func _place_cargo() -> void:
+	if _rack_can == null and _drum == null:
 		return
 	# Rear right fender, outside the power packs and hitch. The wide tractor's
 	# deck drops from 13 to 9 voxels, unless the rock wheels rise above it.
 	var wide: bool = _visual is ModelSlot and _visual.model_path == wide_tread_model_path
 	var height: float = 1.1 if _look_parts[Loadout.WHEELS] == &"rock_climber_wheels" else 0.9
-	_rack_can.position = Vector3(0.8, height, 1.0) if wide else Vector3(0.75, 1.3, 1.0)
+	var fender := Vector3(0.8, height, 1.0) if wide else Vector3(0.75, 1.3, 1.0)
+	if _rack_can != null:
+		_rack_can.position = fender
+	if _drum != null:
+		_drum.position = Vector3(-fender.x, fender.y, fender.z)
 
 
 ## Only the screen receiving a successful dip shows the tool.
@@ -1037,7 +1049,7 @@ func _refresh_loadout() -> void:
 		return
 	_look_of = who
 	_look_parts = parts
-	_place_rack_can()
+	_place_cargo()
 	_factors = Loadout.drive(parts)
 	if _look_node != null:
 		_look_node.get_parent().remove_child(_look_node)
@@ -1059,7 +1071,7 @@ func _apply_upgrades() -> void:
 	var slot := visual as ModelSlot
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
-		_place_rack_can()
+		_place_cargo()
 	for child: Node in visual.get_children():
 		if child is CSGCylinder3D and child.name.begins_with("Wheel"):
 			(child as CSGCylinder3D).height = width

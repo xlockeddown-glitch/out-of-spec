@@ -32,6 +32,8 @@ func _run(body: Callable) -> String:
 		GameState.well_state = WellTests._state("done", 3, 3)
 		GameState.barrel_state = BarrelCase.clean()
 		GameState.barrel_secret = {}
+		GameState.marmalade_state = {}
+		GameState.marmalade_secret = {}
 		_stand(WellUI.spot())
 		if BarrelUI.open_for(_holder):
 			_screen = _tree.get_first_node_in_group(BarrelUI.GROUP) as BarrelUI
@@ -134,7 +136,7 @@ func test_pump_wait_stop_drain_check_then_sell() -> String:
 			_problems.append("A sold tank shouldn't ask for the test weight.")
 		if _screen.shown.stage != "sold" or _screen._message.text != BarrelCase.line("sold") % ["400", "200"]:
 			_problems.append("Sale should show the mass and pay.")
-		_expect([]))
+		_expect(["next"]))
 
 
 func _action(action: StringName) -> void:
@@ -304,3 +306,78 @@ func test_the_old_pressure_face_keeps_its_scale_and_angles() -> String:
 		if not is_equal_approx(PressureDial.angle_for(kpa), deg_to_rad(135.0 + 270.0 * kpa / GaugeRules.FULL_SCALE_KPA)):
 			return "The old pressure angle changed at %s." % kpa
 	return "" if old else "The pressure dial defaults changed."
+
+
+func _repeat_barrel() -> void:
+	await _press("setup")
+	GameState.barrel_state.span = -GameState.barrel_secret.error
+	await _press("pump")
+	BarrelCase.fill(GameState, 1.0)
+	await _press("sell")
+	await _press("next")
+
+
+func test_repeat_well_focus_check_and_hidden_sale() -> String:
+	return await _run(func() -> void:
+		GameState.owned_standards.erase(WellRig.WD1_ID)
+		await _repeat_barrel()
+		if not _screen._well.visible or _screen._office.visible or _screen.button_for("sell") != null \
+				or _screen.button_for("check") != null or _screen._sheet.visible:
+			_problems.append("Only the well, tank and drum should show. No WD-1 or past sale yet.")
+		var dial: PressureDial = _screen._pressure
+		if dial.value != GameState.marmalade_state.dial or dial.lo != WellRig.band_lo() or dial.hi != WellRig.band_hi():
+			_problems.append("The pressure face should follow the repeat gauge.")
+		_screen.button_for("listen").grab_focus()
+		_action(&"ui_right")
+		if GameState.marmalade_state.valve != 1 or _tree.root.gui_get_focus_owner() != _screen.button_for("listen"):
+			_problems.append("Right should turn the valve without stealing focus.")
+		await _press("listen")
+		GameState.owned_standards[WellRig.WD1_ID] = 1
+		GameState.marmalade_changed.emit()
+		await _press("check")
+		if dial.marker < 0.0:
+			_problems.append("A check should mark the reference pressure.")
+		await _press("trim")
+		await _press("valve_down")
+		if dial.marker >= 0.0 or _screen.button_for("trim") != null:
+			_problems.append("A change of valve must clear the check."))
+
+
+func test_repeat_cards_fit_1280_by_720_including_the_last_sheet() -> String:
+	return await _run(func() -> void:
+		var old_size: Vector2i = _tree.root.content_scale_size
+		var old_window: Vector2i = _tree.root.size
+		_tree.root.content_scale_size = Vector2i(1280, 720)
+		_tree.root.size = Vector2i(1280, 720)
+		GameState.owned_standards[WellRig.WD1_ID] = 1
+		await _repeat_barrel()
+		await _check_fit()
+		await _press("check")
+		await _press("weight")
+		await _check_fit()
+		GameState.barrel_span(-GameState.barrel_secret.error)
+		await _press("weight")
+		await _press("pump")
+		await _check_fit()
+		BarrelCase.fill(GameState, 1.0)
+		await _press("seal")
+		await _check_fit()
+		if _screen.button_for("pump") != null or _screen.button_for("next") != null or _screen._sheet.visible:
+			_problems.append("A waiting drum must keep the tank locked and contents private.")
+		var batch: Dictionary = GameState.marmalade_state
+		batch.phase = "rest"
+		batch.drum_at = ""
+		batch.stamp = 0.0
+		batch.sheet = MarmaladeRun.sheet_for(384.0, 400.0, 0.4)
+		GameState.marmalade_changed.emit()
+		await _check_fit()
+		if _screen.button_for("next") != null or not _screen._sheet.text.contains("Grade C") or not _screen._sheet.text.contains("77 CR"):
+			_problems.append("Show the last sheet and rest the well.")
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(batch.rest_day, 8.0)
+		_screen._refresh()
+		await _press("next")
+		await _check_fit()
+		if not _screen._sheet.visible:
+			_problems.append("The last sheet should stay on the next barrel.")
+		_tree.root.size = old_window
+		_tree.root.content_scale_size = old_size)

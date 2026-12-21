@@ -21,6 +21,7 @@ signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rill's river quests (slice 391)
+signal marmalade_changed  # Repeat barrels (slice 394)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -512,9 +513,11 @@ var downstream_fish_choice: String:
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
+var marmalade_state: Dictionary = {}
+var marmalade_secret: Dictionary = {}
 var barrel_stage: String:
 	get:
-		return BarrelCase.stage_of(self)
+		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -829,12 +832,14 @@ var rover_lent: bool = false:
 			rover_lent_from = ROVER
 		if rover_lent and rover_lent_from != "" and not _putting_farm:
 			clear_rover_route(rover_lent_from)
+			MarmaladeRun.return_drum(self, rover_lent_from)
 ## Farm rover id currently lent into a zone ("" when rover_lent is false).
 var rover_lent_from: String = "":
 	set(value):
 		rover_lent_from = value
 		if rover_lent and value != "" and not _putting_farm:
 			clear_rover_route(value)
+			MarmaladeRun.return_drum(self, value)
 ## How far below the hub the one rover is: 0 is the hub, 1 the first depth
 ## (ZoneDepth). The rover has one depth, so every screen in the tunnels shows it:
 ## nobody is at another depth than the rover. Saved, and sent to guests with
@@ -1355,7 +1360,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1691,6 +1696,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return WellRig.problem(data["well_state"])
 	if data.has("well_secret") and WellRig.secret_problem(data["well_secret"]) != "":
 		return WellRig.secret_problem(data["well_secret"])
+	var run_problem: String = MarmaladeRun.save_problem(data)
+	if run_problem != "":
+		return run_problem
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2124,6 +2132,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	river_changed.emit()
 	downstream_changed.emit()
 	barrel_changed.emit()
+	marmalade_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	deimos_crates_changed.emit()
@@ -2227,6 +2236,8 @@ func put_farm(data: Dictionary) -> void:
 				if BarrelCase.secret_problem(value) == "":
 					barrel_secret = value.duplicate()
 				BarrelCase.ensure_secret(self)
+		elif field == "marmalade_secret" and FarmCommands.guest:
+			marmalade_secret = {}
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -2418,6 +2429,10 @@ func put_farm(data: Dictionary) -> void:
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
 		_keep_open_gates()
+	var carrier: String = marmalade_state.get("drum_at", "")
+	if not FarmCommands.guest and carrier not in ["", "pad"] and (not rover_transforms.has(carrier) or rover_is_away(carrier)):
+		marmalade_state.drum_at = "pad"
+		marmalade_state.last = "sealed"
 	_putting_farm = false
 
 
@@ -3975,6 +3990,7 @@ func _settle_orphaned_rover() -> void:
 
 ## Permanent removal only. A disconnected guest keeps their rover and its levels.
 func _drop_farm_rover(rid: String) -> void:
+	MarmaladeRun.return_drum(self, rid)
 	rover_owners.erase(rid)
 	rover_transforms.erase(rid)
 	rover_uplinks.erase(rid)
@@ -8131,6 +8147,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
 	var transit: Variant = _in_transit.get(player_id)
 	var transit_place: String = str(transit[0]) if transit is Array and not (transit as Array).is_empty() else ""
@@ -9798,16 +9815,20 @@ func _fuel_tank_problem(rover_id: String, who: String) -> String:
 		return "Get out of the rover first."
 	if not fuel_actor_near(who, rover_id):
 		return "Stand on foot beside the rover."
+	return "" if rover_stopped(rover_id) else "Wait for the rover to stand still."
+
+
+func rover_stopped(rover_id: String) -> bool:
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
-		return "Wait for the rover to stand still."
+		return false
 	# A solo drive has no network pose. Its controller can still be coasting.
 	if not rovers.together():
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		for node: Node in tree.get_nodes_in_group(LIVE_ROVER_GROUP):
 			if node is RoverController and node.rover_id == rover_id and node.live_transform() != null and not node.is_stopped():
-				return "Wait for the rover to stand still."
-	return ""
+				return false
+	return true
 
 
 ## Dips `rover_id`'s tank with the dipstick (slice 374). Costs FUEL_DIP_MINUTES.
@@ -16274,6 +16295,40 @@ func barrel_drain(reads: float = -1.0, span: int = 0, weight: bool = false, pump
 
 func barrel_sell(reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BarrelCase.sell(self, player_id, _barrel_seen(reads, span, weight, pumping))
+
+
+# --- Repeat barrels (slice 394) -----------------------------------------------
+
+func marmalade_next(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.next(self, player_id)
+
+
+func marmalade_valve(notch: int, batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.valve(self, player_id, notch, [] if batch == -1 else [batch, valve])
+
+
+func marmalade_check(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.check(self, player_id, [] if batch == -1 else [batch, valve])
+
+
+func marmalade_trim(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.trim(self, player_id, [] if batch == -1 else [batch, valve])
+
+
+func marmalade_listen(batch: int = -1, valve: int = 0, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.listen(self, player_id, [] if batch == -1 else [batch, valve])
+
+
+func marmalade_seal(batch: int = -1, reads: float = -1.0, span: int = 0, weight: bool = false, pumping: bool = false, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.seal(self, player_id, [] if batch == -1 else [batch, reads, span, weight, pumping])
+
+
+func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.load_drum(self, player_id, [] if batch == -1 else [batch])
+
+
+func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
