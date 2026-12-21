@@ -1,5 +1,5 @@
 {
-  "_note": "Downstream (slice 391): Rill Mabry's side of the river quests. Read by scripts/quest/downstream_case.gd. Every line is [PLACEHOLDER]. now_<beat> is what Rill says while that beat is the next one; ask_ is the player's line and reply_ is Rill's answer. read_line is filled in order with the flow (L/min), the filter gauge (kPa) and the tank level (L), all as the plant shows them: a line here must never give away a hidden error.",
+  "_note": "Downstream (slice 391): Rill Mabry's side of the river quests. Read by scripts/quest/downstream_case.gd. Every line is [PLACEHOLDER]. now_<beat> is what Rill says while that beat is the next one; ask_ is the player's line and reply_ is Rill's answer. read_line is filled in order with the flow (L/min), the filter gauge (kPa) and the tank level (L), each as its own instrument shows it: a line here must never give away a hidden error.",
   "not_host": "Only the host can do that.",
   "not_now": "Rill has nothing to say about that right now.",
   "too_far": "Rill is by the pump house on the river. Walk up to them.",
@@ -45,7 +45,7 @@
   "ask_release": "Let's put the Old One back.",
   "reply_release": "Off you go, sir. ...Look at that. You can see him all the way down. You never could before.",
   "ask_read": "What does the panel say now?",
-  "read_line": "Rill reads the panel: flow %s L/min, filter %s kPa, tank %s L.",
+  "read_line": "Rill reads them out: flow meter %s L/min, filter gauge %s kPa, tank sensor %s L.",
   "read_trust": "\"All green!\"",
   "read_check": "\"That's what it says. Did anybody check?\""
 }

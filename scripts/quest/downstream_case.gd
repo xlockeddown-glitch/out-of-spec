@@ -179,7 +179,7 @@ static func old_one_bites(farm: Node) -> bool:
 
 ## Host: `player` landed `got` (Fishing.reel's answer); the fish is the newest one in the bags.
 static func landed(farm: Node, player: String, got: Dictionary) -> void:
-	if not bool(got.get("ok", false)) or str(got.get("species", "")) != OLD_ONE or not old_one_bites(farm):
+	if FarmCommands.guest or not bool(got.get("ok", false)) or str(got.get("species", "")) != OLD_ONE or not old_one_bites(farm):
 		return
 	farm.downstream_state.old_one = {"player": player, "fish": "f%d" % farm.fish_next_id}
 	farm.downstream_state.marks.append("old_one")
@@ -290,10 +290,14 @@ static func problem(raw: Variant) -> String:
 		seen.append(mark)
 	if not is_finite(raw.base_l) or raw.base_l < 0.0:
 		return "'downstream_state' has a bad amount of water."
+	if raw.lent and not "gauge" in seen:
+		return "'downstream_state' has a loan nobody made."
 	if (raw.first_water != "") != ("first_water" in seen) or (raw.first_water != "" and not raw.first_water in DESTS) \
 			or ("delivered" in seen and raw.first_water == ""):
 		return "'downstream_state' has a bad choice for the first water."
 	if (raw.old_one.player != "") != ("old_one" in seen) or (raw.old_one.fish != "") != ("old_one" in seen):
+		return "'downstream_state' has a bad Old One."
+	if raw.old_one.fish != "" and not (raw.old_one.fish.begins_with("f") and raw.old_one.fish.substr(1).is_valid_int()):
 		return "'downstream_state' has a bad Old One."
 	if (raw.ending != "") != ("ending" in seen) or (raw.ending != "" and not raw.ending in ENDINGS) \
 			or ("ending" in seen and not "old_one" in seen):

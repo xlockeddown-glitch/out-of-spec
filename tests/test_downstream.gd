@@ -323,7 +323,8 @@ func test_saves_old_and_new_and_bad() -> String:
 		if old_problem != "" or not blank:
 			return "An older save should load with the story unstarted: %s" % old_problem
 		var bad: Array = [[], {}, {"marks": ["nope"]}, {"marks": ["fish", "fish"]}, {"first_water": "moon"}, {"first_water": "farm"},
-			{"marks": ["first_water"]}, {"ending": "keep"}, {"base_l": -1.0}, {"base_l": NAN}, {"old_one": {"player": "a", "fish": ""}}]
+			{"marks": ["first_water"]}, {"ending": "keep"}, {"base_l": -1.0}, {"base_l": NAN}, {"old_one": {"player": "a", "fish": ""}},
+			{"lent": true}, {"marks": ["old_one"], "old_one": {"player": "a", "fish": "fx"}}]
 		for change: Variant in bad:
 			var raw: Variant = change
 			if change is Dictionary and not change.is_empty():
@@ -344,6 +345,9 @@ func test_rill_reads_the_panel_only_as_the_panel_shows_it() -> String:
 		var before: String = DownstreamCase.panel_line(farm)
 		farm.river_secret["plant"]["clog"] = 0.9
 		farm.river_secret["plant"]["tank"] = 11.0
+		farm.river_secret["plant"]["urv"] = 77.0
+		farm.river_secret["plant"]["gain"] = 0.2
+		farm.river_secret["meter"] = 1.3
 		if DownstreamCase.panel_line(farm) != before or not before.ends_with(DownstreamCase.line("read_trust")):
 			return "Rill's reading must come from the instruments alone: %s" % before
 		var held: Array[String] = CoopSession.players.duplicate()
@@ -379,3 +383,55 @@ func test_rill_stands_clear_and_answers_e() -> String:
 	farm.free()
 	site.free()
 	return problem
+
+
+func test_a_guest_cannot_speak_for_another_and_the_secret_stays_home() -> String:
+	for action: StringName in [&"downstream_talk", &"downstream_water", &"downstream_old_one"]:
+		if FarmCommands.problem(action, ["release", HOST]) == "":
+			return "%s must refuse a player named by the asker." % action
+	var shown: Array = FarmSync.SHOWN_BY[&"downstream_changed"]
+	return "" if shown == ["downstream_state"] else "Only the story may be sent: %s" % [shown]
+
+
+func test_the_loan_works_at_the_pump_and_the_plant_only() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		RiverPump.wake(farm)
+		farm.river_state.on = true
+		farm.owned_standards.erase(WD1)
+		_walk(HOST, RiverPump.PUMP_AT)
+		if farm.river_test("before", MinigameScore.SKIPPED, HOST).ok:
+			return "Without a WD-1 the gauge test should be refused."
+		farm.downstream_state.marks.append("gauge")
+		farm.downstream_state.lent = true
+		var tested: Dictionary = farm.river_test("before", MinigameScore.SKIPPED, HOST)
+		if not tested.ok:
+			return "Rill's WD-1 should test the pump's gauge: %s" % tested.line
+		_walk(HOST, WaterPlant.FILTER_AT)
+		var checked: Dictionary = farm.plant_filter_check(HOST)
+		if not checked.ok:
+			return "Rill's WD-1 should check the filter: %s" % checked.line
+		return "The loan is for the river alone." if WellRig.owns_wd1(farm) else ""
+	)
+
+
+func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		RiverPump.wake(farm)
+		var why: String = _story(farm, "the_old_one")
+		if why != "":
+			return why
+		for i: int in Fishing.BAG_CAP:
+			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": 5})
+		_walk(HOST, _lake())
+		# One that is let slip leaves the next bite to the Old One.
+		farm.fish_bite(Fishing.WEST_RIVER, HOST)
+		farm._fish_bites.erase(HOST)
+		farm._fish_last_bite.erase(HOST)
+		var got: Dictionary = _land(farm, HOST)
+		if str(got.get("species", "")) != DownstreamCase.OLD_ONE or not DownstreamCase.has_mark(farm, "old_one"):
+			return "The Old One should take the next line: %s" % [got]
+		_to_rill(HOST)
+		if DownstreamCase.old_one_choices(farm, HOST) != (["release", "keep"] as Array[String]):
+			return "A full bag must not lose the Old One."
+		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == Fishing.BAG_CAP else "The bag keeps its limit."
+	)

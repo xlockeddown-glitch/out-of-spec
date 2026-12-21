@@ -105,7 +105,7 @@ func advance(delta: float) -> void:
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
 	if npc_id == "rill":
-		# The bent arm keeps the clipboard against her chest.
+		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
