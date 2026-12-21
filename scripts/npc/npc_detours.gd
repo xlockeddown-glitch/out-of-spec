@@ -13,7 +13,7 @@ extends RefCounted
 ## Kept between a figure's middle and a solid.
 const BODY_M: float = 0.35
 const GRID_M: float = 0.5
-## Free ground looked at round a route; doubled up to TRIES times for a long wall.
+## Free ground looked at round a route, and how often: 12, 24, then 48 m for a long wall.
 const MARGIN_M: float = 12.0
 const TRIES: int = 3
 const WALL_CELL := Vector2(Terrain.CELL_M, Terrain.CELL_M)
@@ -223,6 +223,11 @@ static func _try_run(points: Array[Dictionary], run: Array[int], ours: Array[Rec
 	for group: Array in groups:
 		if group.size() > most.size():
 			most = group
+	# Further out only helps groups that both reach the edge; one walled in stays walled in.
+	var open: int = 0
+	if groups.size() > 1:
+		for group: Array in groups:
+			open += 1 if _reaches_edge(grid, cells[group[0]]) else 0
 	# Built over at every point: they all move, to ground open to the land outside.
 	var sample: Vector2i = _outside(grid) if most.is_empty() else cells[most[0]]
 	if sample == Vector2i.MAX:
@@ -248,7 +253,7 @@ static func _try_run(points: Array[Dictionary], run: Array[int], ours: Array[Rec
 			line.append(_middle(cell))
 		line.append(places[j])
 		legs[i] = _pulled(line, near)
-	return { "whole": groups.size() < 2, "legs": legs }
+	return { "whole": open < 2, "legs": legs }
 
 
 ## Ground at the water, as rects (a figure walks no nearer than a rover may build).
@@ -307,12 +312,36 @@ static func _free_cell(grid: AStarGrid2D, at: Vector2, ours: Array[Rect2], near:
 	return best
 
 
-## A free cell on the edge of the ground looked at, or Vector2i.MAX.
+## A free cell on the edge of the ground looked at (any side), or Vector2i.MAX.
 static func _outside(grid: AStarGrid2D) -> Vector2i:
-	for x: int in range(grid.region.position.x, grid.region.end.x):
-		if not grid.is_point_solid(Vector2i(x, grid.region.position.y)):
-			return Vector2i(x, grid.region.position.y)
+	var low: Vector2i = grid.region.position
+	var high: Vector2i = grid.region.end - Vector2i.ONE
+	for x: int in range(low.x, high.x + 1):
+		for z: int in [low.y, high.y]:
+			if not grid.is_point_solid(Vector2i(x, z)):
+				return Vector2i(x, z)
+	for z: int in range(low.y, high.y + 1):
+		for x: int in [low.x, high.x]:
+			if not grid.is_point_solid(Vector2i(x, z)):
+				return Vector2i(x, z)
 	return Vector2i.MAX
+
+
+## True when free ground leads from this cell to the edge of the ground looked at.
+static func _reaches_edge(grid: AStarGrid2D, from: Vector2i) -> bool:
+	var inner: Rect2i = grid.region.grow(-1)
+	var seen: Dictionary[Vector2i, bool] = { from: true }
+	var open: Array[Vector2i] = [from]
+	while not open.is_empty():
+		var cell: Vector2i = open.pop_back()  # depth first: straight out, when nothing is in the way
+		if not inner.has_point(cell):
+			return true
+		for way: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN, Vector2i.RIGHT]:
+			var next: Vector2i = cell + way
+			if not seen.has(next) and not grid.is_point_solid(next):
+				seen[next] = true
+				open.append(next)
+	return false
 
 
 ## The line pulled straight: from each corner on to the last point before the view is lost.

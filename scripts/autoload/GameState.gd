@@ -3640,18 +3640,14 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if robots.has(who):
 		return "Only players can talk to characters."
-	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not _beside_in_dome(npc_id, who):
+	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not beside_in_dome(npc_id, who):
 		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
 	return ""
 
 
-## Slice 372: Dr. Lin walks into the dome, and a player in there with her talks face to
-## face, rover or no rover. The phone is not in the dome, so its rule is as it was.
-func _beside_in_dome(npc_id: String, player_id: String) -> bool:
-	return beside_in_dome(npc_id, player_id)
-
-
-## True when this player is in the dome with this character there.
+## True when this player is in the dome with this character there. Slice 372: Dr. Lin walks
+## into the dome, and a player in there with her talks face to face, rover or no rover. The
+## phone is not in the dome, so its rule is as it was.
 func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
 	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
@@ -10717,7 +10713,8 @@ func _ensure_npc_detours() -> void:
 	if fresh or FarmCommands.guest:
 		return
 	for id: String in npc_rounds:
-		npc_rounds[id] = NpcRounds.carried(npc_rounds[id], id, GameClock.get_hour(), old.get(id, {}), _npc_detours.get(id, {}))
+		if npc_rounds[id] is Dictionary:
+			npc_rounds[id] = NpcRounds.carried(npc_rounds[id], id, GameClock.get_hour(), old.get(id, {}), _npc_detours.get(id, {}))
 
 
 ## The farm figures' ground places, for building refusals.

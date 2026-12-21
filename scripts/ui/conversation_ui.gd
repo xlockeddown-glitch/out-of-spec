@@ -102,10 +102,12 @@ func _fit() -> void:
 
 func _exit_tree() -> void:
 	RoverController.input_blocked = _blocked_before
-	# A talk ending under an open note must not steal the note's focus.
-	if PlaytestNotes.is_open():
+	if not is_instance_valid(_focus_before) or not _focus_before.is_inside_tree() or not _focus_before.is_visible_in_tree():
 		return
-	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+	# A talk ending under an open note must not steal the note's focus: it goes back after.
+	if PlaytestNotes.is_open():
+		PlaytestNotes.return_focus_to(_focus_before)
+	else:
 		_focus_before.grab_focus()
 
 
@@ -124,12 +126,15 @@ func _process(_delta: float) -> void:
 		_refocus()
 	if npc_id == "kestrel" and not GameState.kestrel_present():
 		close()
-	elif _face_in_dome and not _left_dome and not _busy and not GameState.beside_in_dome(npc_id, GameState.local_player_id):
-		# She has left the dome: the talk ends with her line, and stays ended.
-		_left_dome = true
+	elif _has_left():
 		_refresh()
 	elif GameClock.get_day_index() != _drawn_day:
 		_refresh()
+
+
+## True once she has left the dome and nothing asked of her is still on its way.
+func _has_left() -> bool:
+	return _face_in_dome and not _left_dome and not _busy and not GameState.beside_in_dome(npc_id, GameState.local_player_id)
 
 
 ## Take focus back after a note over the talk closes (its field had it, and a
@@ -205,6 +210,8 @@ func _refresh() -> void:
 	var who: String = GameState.local_player_id
 	var day: int = GameClock.get_day_index()
 	_drawn_day = day
+	# She has left the dome: the talk ends with her line, and stays ended.
+	_left_dome = _left_dome or _has_left()
 	if _left_dome:
 		_label(_character["name"], SkillsUI.TEAL, 32)
 		_label(_reply, SkillsUI.TEXT, 22)

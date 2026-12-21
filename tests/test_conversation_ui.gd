@@ -349,6 +349,8 @@ func _check_lin_leaving() -> String:
 			if screen == null or not screen._face_in_dome:
 				problems.append("The dome talk must know it was opened face to face.")
 			else:
+				if screen._stops.size() <= Substrates.all().size():
+					problems.append("Setup: her dome talk must show the shop rows.")
 				# She walks out to the farm.
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
 				await tree.process_frame
@@ -362,9 +364,12 @@ func _check_lin_leaving() -> String:
 				if tree.root.gui_get_focus_owner() != screen._close_button:
 					problems.append("Close must be focused once she has left.")
 				var reply_before: String = screen._reply
+				if not screen._rows.find_children("*", "Button", true, false).is_empty():
+					problems.append("No shop row, offer or choice must be left on the ended talk.")
+				calls.clear()
 				tree.root.push_input(_key_event(KEY_1))
 				await tree.process_frame
-				if screen._reply != reply_before or not is_instance_valid(screen):
+				if not is_instance_valid(screen) or screen._reply != reply_before or not calls.is_empty():
 					problems.append("Number keys must do nothing once she has left.")
 				# Back in the dome, the ended talk stays ended.
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
@@ -492,3 +497,98 @@ func test_talk_entry_buttons() -> String:
 	if remote_tibby:
 		return "Tibby should only be available in The Maybe."
 	return "" if found else "Talk entry button missing."
+
+
+func test_lin_leaving_during_an_action_or_under_a_note() -> String:
+	var helper := StateHelper.new()
+	return await helper._with_state(_check_lin_leaving_midway)
+
+
+func _check_lin_leaving_midway() -> String:
+	var problems: Array[String] = []
+	var setup: Dictionary = _lin_in_dome(false, false)
+	var tree: SceneTree = setup["tree"]
+	var holder: Node = setup["holder"]
+	var notes: Node = tree.root.get_node("PlaytestNotes")
+	ConversationUI.open_for(holder, "lin")
+	await tree.process_frame
+	var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	if screen == null:
+		holder.free()
+		return "Setup: the dome talk did not open."
+	# An action on its way when she walks out finishes first, and its reply shows with her goodbye.
+	var answer := Node.new()
+	answer.add_user_signal("answered")
+	screen._act(func() -> String:
+		await Signal(answer, "answered")
+		return "", "She nods.")
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+	await tree.process_frame
+	await tree.process_frame
+	if screen._left_dome:
+		problems.append("The talk must not end while an action is on its way.")
+	answer.emit_signal("answered")
+	# At once, not a frame later: the full choices never come back.
+	if not screen._left_dome or screen._stops != [screen._close_button]:
+		problems.append("The answer must land on the ended talk.")
+	var text: String = _labels_text(screen)
+	if not text.contains("She nods.") or not text.contains(screen.leaving_line()):
+		problems.append("The reply and her goodbye must both show, got: %s" % text)
+	screen.close()
+	await tree.process_frame
+	# She leaves while a note is open: the note keeps its focus, then Close has it.
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 7.0)
+	GameState.npc_rounds.clear()
+	ConversationUI.open_for(holder, "lin")
+	await tree.process_frame
+	screen = tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	tree.root.push_input(_key_event(KEY_F11))
+	await tree.process_frame
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 11.0)
+	await tree.process_frame
+	await tree.process_frame
+	if not screen._left_dome or tree.root.gui_get_focus_owner() != notes.get("_field"):
+		problems.append("The talk must end under the note and leave it the focus.")
+	tree.root.push_input(_key_event(KEY_ESCAPE))
+	await tree.process_frame
+	await tree.process_frame
+	if tree.root.gui_get_focus_owner() != screen._close_button:
+		problems.append("After the note Close must have the focus, got %s." % tree.root.gui_get_focus_owner())
+	screen.close()
+	await tree.process_frame
+	# A talk that ends under a note hands the focus from before it to the note.
+	var before := Button.new()
+	holder.add_child(before)
+	before.grab_focus()
+	GameState.player_places[GameState.local_player_id] = [ZonePresence.FARM, 0]
+	ConversationUI.open_for(holder, "lin")
+	await tree.process_frame
+	screen = tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	tree.root.push_input(_key_event(KEY_F11))
+	await tree.process_frame
+	screen.close()
+	await tree.process_frame
+	await tree.process_frame
+	if tree.root.gui_get_focus_owner() != notes.get("_field"):
+		problems.append("A talk ending under the note must not take the note's focus.")
+	tree.root.push_input(_key_event(KEY_ESCAPE))
+	await tree.process_frame
+	if tree.root.gui_get_focus_owner() != before:
+		problems.append("After talk and note the focus must be back where it was, got %s." % tree.root.gui_get_focus_owner())
+	answer.free()
+	holder.free()
+	return "\n".join(problems)
+
+
+func test_a_character_without_a_leaving_line_still_says_goodbye() -> String:
+	var screen := ConversationUI.new()
+	screen._character = { "name": "Dr. Lin" }
+	var line: String = screen.leaving_line()
+	screen.free()
+	if line != ConversationUI.LEAVING_FALLBACK or line.strip_edges() == "":
+		return "With no line of her own the fallback must show, got '%s'." % line
+	var character: Dictionary = NpcMoods.definition("lin").duplicate(true)
+	if NpcMoods.problem(character) != "":
+		return "Setup: Dr. Lin's data must be good, got: %s" % NpcMoods.problem(character)
+	character["leaving_line"] = ""
+	return "" if NpcMoods.problem(character).contains("leaving_line") else "An empty leaving_line must be refused."

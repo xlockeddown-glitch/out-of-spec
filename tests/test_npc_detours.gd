@@ -50,12 +50,30 @@ func _leg_mid(id: String, leg: int) -> Vector2:
 	return (points[leg]["at"] as Vector2).lerp(points[(leg + 1) % points.size()]["at"], 0.5)
 
 
+## Walks Dr. Lin from her morning stop to her midday one; "" once she stands there.
+func _walk_to_midday(gs: GameStateScript) -> String:
+	var detour: Dictionary = gs.npc_detour("lin")
+	var state: Dictionary = NpcRounds.step({}, "lin", NpcRounds.stops("lin")[0]["hour"], 1, 0.0, [], [], detour)
+	var target: float = NpcRounds.target_distance("lin", 10.5)
+	if state["s"] == target:
+		return "Setup: the walk must start away from the midday stop."
+	for step: int in 3000:
+		state = NpcRounds.step(state, "lin", 10.5, 1, DT, [], [], detour)
+		var pose: Dictionary = NpcRounds.pose(state, "lin", 10.5, detour)
+		if pose["zone"] == "farm" and _inside_built(gs, pose["at"]):
+			return "Dr. Lin is inside a building at %s." % pose["at"]
+		if state["s"] == target:
+			return ""
+	return "Dr. Lin never got to her stop, left at %s." % state
+
+
 ## Walks a whole clock day at 0.2 s steps; "" or the first problem.
 func _walk_day(gs: GameStateScript, id: String) -> String:
 	var detour: Dictionary = gs.npc_detour(id)
 	var state: Dictionary = {}
 	var day: int = 1
 	var reached: Dictionary = {}
+	var last: Dictionary = {}
 	for step: int in int(24.0 * 30.0 / DT):
 		var hour: float = fposmod(6.0 + float(step) * DT / 30.0, 24.0)
 		if hour < 6.0 and step > 0:
@@ -64,6 +82,10 @@ func _walk_day(gs: GameStateScript, id: String) -> String:
 		var pose: Dictionary = NpcRounds.pose(state, id, hour, detour)
 		if pose.get("zone") == "farm" and _inside_built(gs, pose["at"]):
 			return "%s is inside a built cell at %s (hour %.2f)." % [id, pose["at"], hour]
+		# With nothing to step aside for it walks: never further than its pace.
+		if last.get("zone") == "farm" and pose["zone"] == "farm" and (last["at"] as Vector2).distance_to(pose["at"]) > NpcRounds.walk_speed() * DT + 0.02:
+			return "%s jumped from %s to %s (hour %.2f)." % [id, last["at"], pose["at"], hour]
+		last = pose
 		if is_equal_approx(float(state["s"]), NpcRounds.target_distance(id, hour)):
 			reached[NpcRounds.target_distance(id, hour)] = true
 	for stop: Dictionary in NpcRounds.stops(id):
@@ -108,12 +130,9 @@ func test_a_building_right_on_a_stop_moves_the_stop() -> String:
 	var gs: GameStateScript = _make_state()
 	var stop: Dictionary = NpcRounds.stops("lin")[1]  # the midday farm stop
 	_fence(gs, Terrain.cell_at(stop["at"]))
-	var detour: Dictionary = gs.npc_detour("lin")
-	var state: Dictionary = NpcRounds.step({}, "lin", 10.5, 1, 0.0, [], [], detour)
-	var pose: Dictionary = NpcRounds.pose(state, "lin", 10.5, detour)
-	var problem: String = ""
-	if detour.is_empty() or _inside_built(gs, pose["at"]):
-		problem = "Dr. Lin must not stand in the building on her stop, got %s." % pose["at"]
+	var problem: String = "" if not gs.npc_detour("lin").is_empty() else "A building on her stop must make a detour."
+	if problem == "":
+		problem = _walk_to_midday(gs)
 	gs.free()
 	return problem
 
@@ -126,19 +145,17 @@ func test_a_stop_walled_in_on_all_sides_still_gets_reached() -> String:
 		for z: int in range(-2, 3):
 			if maxi(absi(x), absi(z)) == 2:
 				_wall(gs, middle + Vector2i(x, z))
-	var detour: Dictionary = gs.npc_detour("lin")
-	var state: Dictionary = {}
-	var problem: String = ""
-	for step: int in 3000:
-		state = NpcRounds.step(state, "lin", 10.5, 1, DT, [], [], detour)
-		var pose: Dictionary = NpcRounds.pose(state, "lin", 10.5, detour)
-		if _inside_built(gs, pose["at"]):
-			problem = "Dr. Lin is inside the wall round her stop."
-			break
-		if state["s"] == NpcRounds.target_distance("lin", 10.5):
-			break
-	if problem == "" and state.get("s") != NpcRounds.target_distance("lin", 10.5):
-		problem = "A walled-in stop must still be reached (stood beside), got %s." % state
+	var problem: String = _walk_to_midday(gs)
+	var beside: Vector2 = NpcRounds.point_at("lin", stop["s"], gs.npc_detour("lin"))["at"]
+	if problem == "" and maxf(absf(beside.x - stop["at"].x), absf(beside.y - stop["at"].y)) < 4.0:
+		problem = "She must stand outside the ring, not in it, got %s." % beside
+	# The ring is shut, so looking further out cannot help: the first look is enough.
+	var points: Array[Dictionary] = NpcRounds.route_points("lin")
+	var ours: Array[Rect2] = NpcDetours._grown(_built_rects(gs))
+	var solids: Array[Rect2] = ours + NpcDetours._grown(Structures.fixed_solids(0))
+	for run: Array[int] in NpcDetours._runs(points):
+		if problem == "" and not NpcDetours._try_run(points, run, ours, solids, NpcDetours.MARGIN_M)["whole"]:
+			problem = "A stop that is shut in must not send the search further out."
 	gs.free()
 	return problem
 
@@ -417,3 +434,52 @@ func test_a_long_wall_is_walked_round_at_its_end() -> String:
 				out = "The %.2f h stop was never reached." % hour
 	gs.free()
 	return out
+
+
+## A route with every point built over goes to open ground on whichever side has some.
+func test_open_ground_is_found_on_any_side() -> String:
+	var box := Rect2(0.0, 0.0, 20.0, 20.0)
+	for open: int in 4:
+		var solid: Array[Rect2] = [Rect2(-1, -1, 22, 2), Rect2(-1, 19, 22, 3), Rect2(-1, -1, 2, 23), Rect2(19, -1, 3, 23)]
+		solid.remove_at(open)
+		if NpcDetours._outside(NpcDetours._grid(box, solid)) == Vector2i.MAX:
+			return "Open ground on side %d was not found." % open
+	return ""
+
+
+## NpcDetours works on stretches of farm points, so one alone between dome points would be missed.
+func test_no_route_has_a_lone_farm_point() -> String:
+	for id: String in NpcRounds.ids():
+		var points: Array[Dictionary] = NpcRounds.route_points(id)
+		for i: int in points.size():
+			if points[i]["zone"] == "farm" and points[i - 1]["zone"] != "farm" and points[(i + 1) % points.size()]["zone"] != "farm":
+				return "%s has a farm point alone at %s." % [id, points[i]["at"]]
+	return ""
+
+
+## The host moves a state onto a new detour; a guest only shows what the host sends.
+func test_a_guest_leaves_the_host_s_states_alone() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var was_guest: bool = FarmCommands.guest
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 10.2)
+	var problem: String = ""
+	for guest: bool in [true, false]:
+		FarmCommands.guest = guest
+		var gs: GameStateScript = _make_state()
+		gs.npc_detour("bram")
+		var leg: int = _leg_at("bram", 1)
+		var points: Array[Dictionary] = NpcRounds.route_points("bram")
+		var s: float = float(points[leg]["s"]) + 0.3 * (points[leg]["at"] as Vector2).distance_to(points[leg + 1]["at"])
+		gs.npc_rounds["bram"] = { "s": s, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 3 }
+		var sent: Dictionary = gs.npc_rounds.duplicate(true)
+		_fence(gs, Terrain.cell_at(_leg_mid("bram", leg)))
+		if gs.npc_detour("bram").is_empty():
+			problem = "Setup: the fence makes no detour."
+		elif guest and gs.npc_rounds != sent:
+			problem = "A guest changed the host's states: %s to %s." % [sent, gs.npc_rounds]
+		elif not guest and gs.npc_rounds == sent:
+			problem = "The host must carry its states onto the new detour."
+		gs.free()
+	FarmCommands.guest = was_guest
+	GameClock.elapsed_days = elapsed
+	return problem

@@ -167,10 +167,11 @@ static func step(state: Dictionary, id: String, hour: float, day: int, seconds: 
 		var dir: Vector2 = spot["dir"]
 		var normal: Vector2 = Vector2(-dir.y, dir.x)
 		var base: Vector2 = spot["at"]
-		# Walked to the last hair: every place is one the side step was checked for.
 		var remaining: float = _ahead(target - s, length)
-		if remaining <= 0.0:
+		# Beside a building it walks the last hair too: every place is one the side step was checked for.
+		if remaining <= (EPS if solids.is_empty() else 0.0):
 			s = target
+			remaining = 0.0
 		if spot["zone"] != FARM:
 			# Nothing drives or walks in the dome's view of the figure.
 			side = 0.0

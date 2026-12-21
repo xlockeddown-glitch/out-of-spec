@@ -137,6 +137,39 @@ func test_a_round_put_back_is_drawn_there_on_host_and_guest() -> String:
 	return problem
 
 
+# A wall goes up on Bram's way while a guest's screen still trails the host: the old path
+# is gone, so he is drawn on the new one at once and not eased through the wall.
+func test_a_new_detour_is_shown_at_once_on_a_guest() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var day: int = GameClock.get_day_index()
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var s: float = float(points[0]["s"]) + 1.0
+	GameState.npc_rounds["bram"] = {"s": s, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+	var view: NpcView = _view(NpcRounds.FARM)
+	view.set_process(false)
+	view.sync(DT)
+	# The host's next word: further on, and beside the line.
+	GameState.npc_rounds["bram"] = {"s": s + 1.5, "side": 2.0, "held": 0.0, "yaw": 0.0, "day": day}
+	view.sync(DT)
+	var problem: String = ""
+	if view.shown_distance("bram") > s + 1.0 or float(view._shown["bram"]["side"]) > 1.0:
+		problem = "Setup: the guest's Bram should still trail the host."
+	var revision: int = GameState.npc_detour_revision()
+	var middle: Vector2 = (points[1]["at"] as Vector2).lerp(points[2]["at"], 0.5)
+	GameState.stone_pieces[Terrain.cell_at(middle)] = StonePieces.WALL
+	GameState.stone_changed.emit()
+	view.sync(DT)
+	if problem == "" and GameState.npc_detour_revision() == revision:
+		problem = "Setup: the wall must make a new detour."
+	if problem == "" and (absf(view.shown_distance("bram") - s - 1.5) > 0.1 or absf(float(view._shown["bram"]["side"]) - 2.0) > 0.01):
+		problem = "Bram must be where the host has him, got %s and %s." % [view.shown_distance("bram") - s, view._shown["bram"]["side"]]
+	_drop(view)
+	_put_back(saved)
+	return problem
+
+
 func test_figures_appear_in_their_zone_at_the_pose() -> String:
 	var saved: Dictionary = _saved()
 	FarmCommands.guest = false
@@ -418,6 +451,9 @@ func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	farm.set(&"_animals", animals)
 	stand_in.free()
 	# Nothing else in reach: Bram again, and the key talks.
+	# He has been stepping aside for the rover all this time, further on a slow machine.
+	bram = _bram_at(farm)
+	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
 	if problem == "" and not await _e_talks(farm):
 		problem = "With the pads, bay and animal gone, E should talk to Bram."
 	_end_farm(made)
