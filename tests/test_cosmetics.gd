@@ -301,11 +301,12 @@ func test_personal_cosmetics_lab_coat_initials_and_99_title() -> String:
 		problem = "set_loadout must preserve lab coat color."
 	# The classic coat is built from other meshes than the cute one: check both.
 	var look: int = CuteLook._forced
-	CuteLook._forced = 0
-	var classic_problem: String = _coat_problem(gs.lab_coat_color("player_1"))
+	for forced: int in [0, 1]:
+		CuteLook._forced = forced
+		var coat_problem: String = _coat_problem(gs.lab_coat_color("player_1"))
+		if problem == "":
+			problem = coat_problem
 	CuteLook._forced = look
-	if problem == "":
-		problem = classic_problem if classic_problem != "" else _coat_problem(gs.lab_coat_color("player_1"))
 	# Reset coat color with "".
 	if problem == "" and gs.set_lab_coat_color("", "player_1") != "":
 		problem = "set_lab_coat_color('') must succeed to reset coat."

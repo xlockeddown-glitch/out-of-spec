@@ -68,7 +68,10 @@ func test_the_command_line_beats_the_setting() -> String:
 			GameSettings.set_cute_look(forced == 0)
 			if CuteLook.enabled() != (forced == 1):
 				return "The setting beat cute_look=%d" % forced
+			# Start from the other saved choice, so a choice that is not saved shows.
+			GameSettings.set_cute_look(forced == 1)
 			CuteLook.choose_for_next_start(forced == 0)
+			GameSettings.reset()
 			CuteLook._held = int(forced == 0)
 			if CuteLook.enabled() != (forced == 1) or GameSettings.cute_look() != (forced == 0):
 				return "A menu choice under cute_look=%d was lost or changed the running look" % forced
