@@ -82,6 +82,58 @@ func test_lay_uses_one_composts_the_old_bed_and_trains_the_layer_once() -> Strin
 		return "")
 
 
+## Lays `count` beds in the main tank, moss and sand in turn. False if one was refused.
+func _lay_beds(farm: Farm, count: int, who: String) -> bool:
+	for i: int in count:
+		var id: String = SAND if farm.tank_substrates.get("main", "") == MOSS else MOSS
+		farm.substrate_stock[id] = 1
+		if farm.lay_substrate("main", id, who) != "":
+			return false
+	return true
+
+
+func test_bed_xp_stops_at_a_share_of_the_level_each_day() -> String:
+	return await _run(func(farm: Farm) -> String:
+		# Level 1 to 2 is 50 XP, so 30 a day: two beds of 15.
+		if not _lay_beds(farm, 5, GUEST):
+			return "A bed over the daily limit must still be laid."
+		if farm.skill_xp("husbandry", GUEST) != 30 or farm.action_xp("lay_substrate", GUEST) != 30:
+			return "Level 1 should earn 30 XP a day from beds, not %d." % farm.skill_xp("husbandry", GUEST)
+		if farm.action_count("lay_substrate", GUEST) != 5:
+			return "Beds over the limit must still count as laid."
+		if not _lay_beds(farm, 1, HOST) or farm.skill_xp("husbandry", HOST) != 15 or farm.skill_xp("husbandry", GUEST) != 30:
+			return "Each player has their own limit."
+		# A save and reload on the same day must not open it again.
+		var read := SaveGame.from_bytes(SaveGame.to_bytes({"clock": FarmSync.clock(farm), "farm": farm.farm_to_dict()}), "bed xp test")
+		if not read.has("data") or farm.farm_from_dict(read.data.farm) != "":
+			return "The farm did not load again."
+		if not _lay_beds(farm, 1, GUEST) or farm.skill_xp("husbandry", GUEST) != 30:
+			return "A reload opened the day's limit again."
+		GameClock.elapsed_days = 0.99
+		if not _lay_beds(farm, 1, GUEST) or farm.skill_xp("husbandry", GUEST) != 30:
+			return "The limit must last the whole day."
+		GameClock.elapsed_days = 1.0
+		if not _lay_beds(farm, 1, GUEST) or farm.skill_xp("husbandry", GUEST) != 45:
+			return "A new day must pay again."
+		return "")
+
+
+func test_bed_xp_limit_follows_the_current_level_and_spares_other_xp() -> String:
+	return await _run(func(farm: Farm) -> String:
+		for level: int in [2, 10, 40]:
+			var who: String = "player_%d" % (level + 10)
+			var start: int = farm.xp_for_level(level)
+			farm.give_skill_xp("husbandry", start, who)
+			var cap: int = roundi(0.6 * (farm.xp_for_level(level + 1) - start))
+			if not _lay_beds(farm, ceili(cap / 15.0) + 2, who) or farm.skill_xp("husbandry", who) != start + cap:
+				return "Level %d should stop at %d XP, the last bed paying only the rest." % [level, cap]
+			farm.add_skill_xp(who, "husbandry", 50, "collect_spool")
+			if farm.skill_xp("husbandry", who) != start + cap + 50:
+				return "The limit is for beds only."
+		farm.lay_substrate("main", MOSS, Farm.MANAGER_ID)
+		return "" if not farm.action_counts.has(Farm.MANAGER_ID) else "The manager has no bed record.")
+
+
 func test_main_and_caught_molts_use_their_own_bed_and_keep_it_after_pickup() -> String:
 	return await _run(func(farm: Farm) -> String:
 		farm.catch_species(SENTINEL)
