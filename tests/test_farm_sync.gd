@@ -10,6 +10,8 @@ const NO_SIGNAL: Array[String] = [
 	"npc_rounds", "maybe_invited",
 	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
 	"claim_secret",
+	# well_secret (slice 384): the gauge's hidden offset, the host's alone; FarmSync.capture leaves it out.
+	"well_secret",
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",

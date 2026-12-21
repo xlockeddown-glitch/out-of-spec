@@ -18,6 +18,7 @@ signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
+signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -477,6 +478,10 @@ var claim_secret: Dictionary = {}
 var claim_stage: String:
 	get:
 		return ClaimCase.stage(claim_state)
+## The drill rig on the staked seam (slice 384): shown to everyone; {} = no rig. The secret
+## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
+var well_state: Dictionary = WellRig.clean()
+var well_secret: Dictionary = {}
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1307,7 +1312,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited", "claim_state", "claim_secret",
+	"maybe_state", "maybe_invited", "claim_state", "claim_secret", "well_state", "well_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1634,6 +1639,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
 		return ClaimCase.secret_problem(data["claim_secret"])
+	if data.has("well_state") and WellRig.problem(data["well_state"]) != "":
+		return WellRig.problem(data["well_state"])
+	if data.has("well_secret") and WellRig.secret_problem(data["well_secret"]) != "":
+		return WellRig.secret_problem(data["well_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2056,6 +2065,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	larder_changed.emit()
 	maybe_changed.emit()
 	claim_changed.emit()
+	well_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -13886,6 +13896,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if WellRig.on_pad(well_state, at):  # slice 384
+		return WellRig.PAD_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -13938,6 +13950,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if WellRig.on_pad(well_state, at):  # slice 384
+		return WellRig.PAD_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
@@ -14412,6 +14426,10 @@ func upgrade_structure(cell: Vector3i, player_id: String = "") -> String:
 
 
 func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: String, skip: Vector2i = Structures.NO_ORIGIN) -> String:
+	if Structures.has_kind(kind) and (rot == 0 or rot == 1):
+		for cell: Vector2i in Structures.footprint(origin, kind, rot):
+			if WellRig.on_pad(well_state, cell):  # slice 384
+				return WellRig.PAD_REFUSAL
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):
@@ -15897,6 +15915,44 @@ func claim_plant(player_id: String = "") -> String:
 
 func claim_pull(player_id: String = "") -> String:
 	return ClaimCase.pull(self, _player(player_id))
+
+
+# --- The Marmalade Patch drill rig (slice 384) ----------------------------------
+
+func well_setup(player_id: String = "") -> Dictionary:
+	return WellRig.setup(self, _player(player_id))
+
+
+func well_bolt(player_id: String = "") -> Dictionary:
+	return WellRig.bolt(self, _player(player_id))
+
+
+func well_check(player_id: String = "") -> Dictionary:
+	return WellRig.check_gauge(self, _player(player_id))
+
+
+func well_trim(player_id: String = "") -> Dictionary:
+	return WellRig.trim_gauge(self, _player(player_id))
+
+
+func well_valve(notch: int, player_id: String = "") -> Dictionary:
+	return WellRig.set_valve(self, notch, _player(player_id))
+
+
+func well_listen(player_id: String = "") -> Dictionary:
+	return WellRig.listen(self, _player(player_id))
+
+
+func well_push(player_id: String = "") -> Dictionary:
+	return WellRig.push(self, _player(player_id))
+
+
+func well_pipe(player_id: String = "") -> Dictionary:
+	return WellRig.add_pipe(self, _player(player_id))
+
+
+func well_reset(player_id: String = "") -> Dictionary:
+	return WellRig.reset(self, _player(player_id))
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

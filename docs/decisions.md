@@ -3,6 +3,20 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Slice 384: The Marmalade Patch drill rig, well gauge and pressure
+
+- **What's in it.** After a good stake, E by the seam sets up a drill rig on a 6 m pad (3×3 cells). Bolt it down, then hold the line pressure in the green band and drill three sections, adding a pipe after each. The well is then capped and done. Rules in `scripts/quest/well_rig.gd`, gauge maths in `scripts/quest/gauge_rules.gd` (shared with the river pump later), text and numbers in `data/well_rig.json`, the rig in `scripts/world/well_site.gd`, the screen in `scripts/ui/well_ui.gd` with `scripts/ui/pressure_dial.gd`. All numbers and lines are [PLACEHOLDER].
+- **Pressure.** True kPa = 60 + 5 per valve notch + 6 per pipe in. The band is 110 to 130 kPa of TRUE pressure. Each pipe raises the back-pressure, so the valve has to come down again after it.
+- **The gauge is wrong.** A hidden offset of 14 to 24 kPa, either sign, drawn from the world seed and kept on the host (`well_secret`, never sent to a guest). A needle held mid-band therefore always misses. The WD-1 reference gauge (Bram's `reference_gauge`) checks the well gauge at the present valve setting; trim then makes them agree. A trim survives a reset.
+- **No WD-1, still solvable.** Listen says low, right or high from the true pressure, and a burp under a green needle says the gauge reads high, a crack under a green needle says it reads low. The check and trim buttons only show with the WD-1; the screen says it's missing.
+- **Outcomes.** Too low: burp, nothing drilled, nothing lost. Too high: crack, 3 of 6 mud lost; at 0 the hole caves in and drilling starts again from the top (the rig stays bolted, the trim stays). Reset pulls the rig down and starts again at any time. Nothing is a dead end.
+- **Time.** Each job costs game hours (bolt 1, check and trim ¼, drill 1, pipe ½, reset 1); the valve and listening are free. A job the day can't fit is refused like other farm jobs.
+- **Pad.** The pad is the 3×3 cells centred on the seam's cell, or the nearest clear one within 3 rings (north rows first, then west to east), and the screen says how far off it went. Then no digging, stone or building there. The walker setting up is ignored when picking the pad (they stand on the seam to press E); other walkers and rovers block cells.
+- **Co-op.** Shared `well_state` syncs on `well_changed`; every job goes to the host through FarmCommands and is allowed on foot. PROTOCOL 138.
+- **Honest clues.** The dial shows the gauge's reading (true + offset + trim), but every clue (listening, a burp or crack under a green needle) follows the TRUE pressure, so a lying gauge can always be found out, with or without the WD-1.
+- **Reuse.** `GaugeRules` and `PressureDial` know nothing of the well, so slice 389 (river pump and pipes) can use them as they are. Slice 385 (pump, tank, selling) may read a done `well_state` and its `hours`. The two-player split (one drills, one works the valve) is a later slice.
+
+
 ## 2026-12-20: Slice 381: The Marmalade Patch, rules, world and screen
 
 - **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.

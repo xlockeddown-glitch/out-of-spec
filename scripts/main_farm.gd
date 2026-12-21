@@ -106,6 +106,7 @@ var _olympus_pad: ParkingPad
 var _polar_pad: ParkingPad
 var _maybe_pad: ParkingPad  # slice 376
 var _claim_patch: ClaimPatch  # slice 381
+var _well_site: WellSite  # slice 384
 var _claim_lines: ClaimLines
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
@@ -240,6 +241,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_maybe_pad)
 	_claim_patch = ClaimPatch.build()
 	$WorldView/WorldViewport/World.add_child(_claim_patch)
+	_well_site = WellSite.build()  # slice 384: refreshes itself on well_changed and load
+	$WorldView/WorldViewport/World.add_child(_well_site)
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
@@ -701,6 +704,9 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var claim_target: Dictionary = _claim_target()  # slice 381
+		var well_target: Dictionary = _well_target()  # slice 384: the nearer of the two wins
+		if not well_target.is_empty() and (claim_target.is_empty() or _nearer_to_me(well_target["at"], claim_target["at"])):
+			return well_target
 		if not claim_target.is_empty():
 			return claim_target
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
@@ -811,6 +817,37 @@ func _claim_chosen() -> String:
 	if target.is_empty():
 		return ""
 	return target["claim"] if verb_target().get("claim", "") == target["claim"] else ""
+
+
+## Slice 384: E's use of the drill rig where this player stands on foot, as
+## {at, verb, action, well}, or {} (WellSite.use_at says which).
+func _well_target() -> Dictionary:
+	if _well_site == null or not CoopWalkers.on_foot():
+		return {}
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return {}
+	var use: Dictionary = WellSite.use_at(GameState.well_state, Vector2((standing as Vector3).x, (standing as Vector3).z), GameState.claim_state)
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "well": use["well"]}
+
+
+## The rig use E would do now ("" for none): only when verb_target settles on it.
+func _well_chosen() -> String:
+	var target: Dictionary = _well_target()
+	if target.is_empty():
+		return ""
+	return target["well"] if verb_target().get("well", "") == target["well"] else ""
+
+
+## Whether `a` is nearer than `b` to where this player stands (flat distance).
+func _nearer_to_me(a: Vector3, b: Vector3) -> bool:
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return false
+	var me := Vector2((standing as Vector3).x, (standing as Vector3).z)
+	return me.distance_to(Vector2(a.x, a.z)) < me.distance_to(Vector2(b.x, b.z))
 
 
 ## Slice 381: V's prompt from this player's stopped rover where V reads for the claim.
@@ -1885,6 +1922,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _claim_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 381: on foot at Roz's claim
 		_use_claim(_claim_chosen())
+	elif event.is_action_pressed(&"interact") and _well_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 384: the drill rig screen
+		WellUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
