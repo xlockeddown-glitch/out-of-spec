@@ -137,6 +137,119 @@ func test_a_round_put_back_is_drawn_there_on_host_and_guest() -> String:
 	return problem
 
 
+# A wall goes up on Bram's way while a guest's screen still trails the host: the old path
+# is gone, so he is drawn on the new one at once and not eased through the wall.
+func test_a_new_detour_is_shown_at_once_on_a_guest() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var day: int = GameClock.get_day_index()
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var s: float = float(points[0]["s"]) + 1.0
+	GameState.npc_rounds["bram"] = {"s": s, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+	var view: NpcView = _view(NpcRounds.FARM)
+	view.set_process(false)
+	view.sync(DT)
+	# The host's next word: further on, and beside the line.
+	GameState.npc_rounds["bram"] = {"s": s + 1.5, "side": 2.0, "held": 0.0, "yaw": 0.0, "day": day}
+	view.sync(DT)
+	var problem: String = ""
+	if view.shown_distance("bram") > s + 1.0 or float(view._shown["bram"]["side"]) > 1.0:
+		problem = "Setup: the guest's Bram should still trail the host."
+	var revision: int = GameState.npc_detour_revision()
+	var middle: Vector2 = (points[1]["at"] as Vector2).lerp(points[2]["at"], 0.5)
+	GameState.stone_pieces[Terrain.cell_at(middle)] = StonePieces.WALL
+	GameState.stone_changed.emit()
+	view.sync(DT)
+	if problem == "" and GameState.npc_detour_revision() == revision:
+		problem = "Setup: the wall must make a new detour."
+	if problem == "" and (absf(view.shown_distance("bram") - s - 1.5) > 0.1 or absf(float(view._shown["bram"]["side"]) - 2.0) > 0.01):
+		problem = "Bram must be where the host has him, got %s and %s." % [view.shown_distance("bram") - s, view._shown["bram"]["side"]]
+	_drop(view)
+	_put_back(saved)
+	return problem
+
+
+## True when the figure is drawn in (or too near for its body to) something built.
+func _in_a_wall(view: NpcView, id: String) -> bool:
+	var at: Vector3 = view.figure(id).position
+	for rect: Rect2 in NpcDetours.built_rects(GameState.structures, GameState.stone_pieces):
+		if rect.grow(NpcDetours.BODY_M - 0.01).has_point(Vector2(at.x, at.z)):
+			return true
+	return false
+
+
+## A wall goes up where the host last had him stepped aside: the guest draws him clear of it.
+func test_a_guest_never_draws_a_side_step_in_a_new_wall() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var points: Array[Dictionary] = NpcRounds.route_points("bram")
+	var s: float = float(points[0]["s"]) + 4.0
+	GameState.npc_rounds["bram"] = {"s": s, "side": 2.5, "held": 0.0, "yaw": 0.0, "day": GameClock.get_day_index()}
+	var view: NpcView = _view(NpcRounds.FARM)
+	view.set_process(false)
+	view.sync(DT)
+	var at: Vector3 = view.figure("bram").position
+	GameState.stone_pieces[Terrain.cell_at(Vector2(at.x, at.z))] = StonePieces.WALL
+	GameState.stone_changed.emit()
+	var problem: String = "" if _in_a_wall(view, "bram") else "Setup: the wall must be where he stood."
+	for i: int in 10:
+		view.sync(DT)
+		if problem == "" and _in_a_wall(view, "bram"):
+			problem = "Bram is drawn in the new wall at %s." % view.figure("bram").position
+	_drop(view)
+	_put_back(saved)
+	return problem
+
+
+## The host's word comes once a second, now and then an old one: running on between them,
+## the guest's figure still never steps aside into a wall.
+func test_a_guest_running_on_beside_walls_stays_out_of_them() -> String:
+	var saved: Dictionary = _saved()
+	_quiet_hour(10.2)
+	FarmCommands.guest = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var day: int = GameClock.get_day_index()
+	var hour: float = GameClock.get_hour()
+	var length: float = NpcRounds.route_length("bram")
+	var problem: String = ""
+	var aside: int = 0
+	for trial: int in 12:
+		GameState.stone_pieces.clear()
+		var rovers: Array[Vector2] = []
+		for i: int in 14:
+			var spot: Dictionary = NpcRounds.point_at("bram", rng.randf() * length)
+			var by := Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+			if i % 2 == 0:
+				GameState.stone_pieces[Terrain.cell_at(spot["at"] + by)] = StonePieces.WALL
+			else:
+				rovers.append(spot["at"] + by)
+		GameState.stone_changed.emit()
+		var detour: Dictionary = GameState.npc_detour("bram")
+		var goal: float = NpcRounds.target_distance("bram", hour)
+		var state: Dictionary = {"s": fposmod(goal + 1.0, length), "side": 0.0, "held": 0.0, "yaw": 0.0, "day": day}
+		var heard: Dictionary = state
+		GameState.npc_rounds["bram"] = state
+		var view: NpcView = _view(NpcRounds.FARM)
+		view.set_process(false)
+		for tick: int in 900:
+			state = NpcRounds.step(state, "bram", hour, day, 0.1, rovers, [], detour)
+			if tick % 10 == 0:
+				GameState.npc_rounds["bram"] = heard if tick % 70 == 0 else state
+				heard = state
+			view.sync(0.1)
+			aside += 1 if absf(float(view._shown["bram"]["side"])) > 0.5 else 0
+			if problem == "" and _in_a_wall(view, "bram"):
+				problem = "Trial %d: Bram is drawn in a wall at %s." % [trial, view.figure("bram").position]
+		_drop(view)
+	if problem == "" and aside < 100:
+		problem = "Setup: he should step aside for the rovers, did %d times." % aside
+	_put_back(saved)
+	return problem
+
+
 func test_figures_appear_in_their_zone_at_the_pose() -> String:
 	var saved: Dictionary = _saved()
 	FarmCommands.guest = false
@@ -290,6 +403,86 @@ func test_e_talks_on_foot() -> String:
 	return problem
 
 
+func test_e_again_while_the_conversation_is_open_opens_no_second() -> String:
+	var saved: Dictionary = _saved()
+	var made: Array = await _open_farm(7.0)
+	var farm: Node = made[0]
+	var rover: RoverController = farm.get(&"_rover")
+	var bram: Vector3 = _bram_at(farm)
+	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
+	await _frames()
+	# Count the talks sent, on a guest's wire.
+	FarmCommands.guest = true
+	var remote_before: Callable = FarmCommands.remote
+	var calls: Array = []
+	FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+		calls.append(action)
+		return ""
+	var problem: String = ""
+	_tree().root.push_input(_press(KEY_E))
+	await _frames(3)
+	var screens: Array[Node] = _tree().get_nodes_in_group(ConversationUI.GROUP)
+	if screens.size() != 1:
+		problem = "E beside Bram must open one conversation, got %d." % screens.size()
+	var talks: int = calls.count(&"talk_to_npc")
+	_tree().root.push_input(_press(KEY_E))
+	await _frames(3)
+	screens = _tree().get_nodes_in_group(ConversationUI.GROUP)
+	if problem == "" and (screens.size() != 1 or calls.count(&"talk_to_npc") != talks):
+		problem = "E again with the conversation open must open no second screen and send no second talk, got %d screens and %s." % [screens.size(), calls]
+	_shut_conversations()
+	FarmCommands.remote = remote_before
+	_end_farm(made)
+	_put_back(saved)
+	return problem
+
+
+func test_lin_in_the_dome_with_the_rover_away_opens_the_real_screen() -> String:
+	var saved: Dictionary = _saved()
+	GameState.local_player_id = "player_1"
+	FarmCommands.guest = false
+	GameState.ensure_player_rover("player_1")
+	_quiet_hour(7.0)  # Dr. Lin at her dome bench.
+	GameState.rover_zone = GameState.TUNNELS_ZONE
+	GameState.rover_lent = true
+	GameState.rover_lent_from = GameState.rover_for("player_1")
+	GameState.player_places["player_1"] = [ZonePresence.DOME, 0]
+	var dome: Node = await _open_dome()
+	var view: NpcView = dome.get(&"_npc_view")
+	var click: Clickable = view.click_of("lin")
+	var problem: String = ""
+	if click == null or not click.enabled:
+		problem = "Setup: Dr. Lin's figure should be clickable in the dome."
+	if problem == "":
+		click.activate()
+		await _frames(3)
+		var screens: Array[Node] = _tree().get_nodes_in_group(ConversationUI.GROUP)
+		if screens.size() != 1 or (screens[0] as ConversationUI).npc_id != "lin":
+			problem = "With the rover away, the real screen must open in the dome, got %s." % screens
+		elif not GameState.talked_today("lin", "player_1"):
+			problem = "The dome talk must record the day's talk."
+		else:
+			var screen := screens[0] as ConversationUI
+			if screen._choices.is_empty():
+				problem = "The dome talk must offer choices."
+			else:
+				screen._choices[0].pressed.emit()
+				await _frames(3)
+				if screen._reply == "":
+					problem = "A choice in the dome talk must go through."
+		_shut_conversations()
+	# She is not in the dome at midday: refused.
+	_quiet_hour(11.0)
+	if problem == "" and GameState.npc_reach_problem("lin", "player_1") == "":
+		problem = "With Dr. Lin out of the dome the talk must be refused."
+	if problem == "" and ConversationUI.open_for(dome, "lin"):
+		problem = "Opening Lin's screen with her out of the dome must be refused."
+		_shut_conversations()
+	_drop(dome)
+	_put_back(saved)
+	return problem
+
+
 func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	var saved: Dictionary = _saved()
 	var made: Array = await _open_farm(7.0)
@@ -338,6 +531,9 @@ func test_a_pad_bram_trade_or_animal_keeps_e() -> String:
 	farm.set(&"_animals", animals)
 	stand_in.free()
 	# Nothing else in reach: Bram again, and the key talks.
+	# He has been stepping aside for the rover all this time, further on a slow machine.
+	bram = _bram_at(farm)
+	rover.global_position = Vector3(bram.x - 1.8, rover.global_position.y, bram.z)
 	if problem == "" and not await _e_talks(farm):
 		problem = "With the pads, bay and animal gone, E should talk to Bram."
 	_end_farm(made)
