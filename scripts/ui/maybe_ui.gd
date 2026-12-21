@@ -10,6 +10,7 @@ const INK := ScopeTheme.CARD_INK
 const GREEN := Color("#126056")
 const RUST := Color("#943e2b")
 const STEPS := ["Look", "Name it", "Change one thing", "Test again"]
+const EMPTY_WALL: String = "Nothing pinned yet. Tibby says that's the worst sign."  # [PLACEHOLDER]
 
 var _view: String
 var _blocked_before: bool
@@ -45,7 +46,7 @@ static func first_visit() -> bool:
 
 
 static func open_for(from: Node, view: String) -> bool:
-	if not is_instance_valid(from) or not from.is_inside_tree() or view not in ["board", "bench", "machine", "tube"]:
+	if not is_instance_valid(from) or not from.is_inside_tree() or view not in ["board", "bench", "machine", "tube", "wall"]:
 		return false
 	var tree := from.get_tree()
 	if tree.get_first_node_in_group(GROUP) != null:
@@ -160,9 +161,11 @@ func _refresh() -> void:
 		_scroll.scroll_vertical = 0
 		_message.text = ""
 		index = 0
-	var story := MaybeCase.episode(_episode) if _episode != "" else {}
+	var story := MaybeCase.episode(_episode) if _episode != "" and _view != "wall" else {}
 	_heading(state, story)
-	if _ending != "":
+	if _view == "wall":
+		_wall(state)
+	elif _ending != "":
 		_finish(MaybeCase.episode(_ending))
 	elif _view == "bench":
 		_bench(state)
@@ -303,6 +306,23 @@ func _finish(story: Dictionary) -> void:
 	_text(kit, "New in Tibby's kit   /   " + story.kit.name, 22, GREEN)
 	_text(kit, story.kit.about)
 	_button(kit, "continue", "Back to the board" if _view == "board" else "Continue", _continue)
+
+
+## The Wall of Sorry (slice 377): read only, built from the solved list.
+func _wall(state: Dictionary) -> void:
+	var stories := MaybeCase.episodes()
+	var pinned: Array[Dictionary] = []
+	for story: Dictionary in stories:
+		if story.id in state.solved:
+			pinned.append(story)
+	_text(_body, "%d of %d cards pinned." % [pinned.size(), stories.size()], 20, ScopeTheme.INK)
+	if pinned.is_empty():
+		_text(_card(_body), EMPTY_WALL)
+	for story: Dictionary in pinned:
+		var card := _card(_body)
+		_text(card, story.title, 24, GREEN)
+		_text(card, story.sorry.mistake)
+		_text(card, story.sorry.lesson, 20, GREEN)
 
 
 func _continue() -> void:
@@ -498,7 +518,7 @@ func _summary(story: Dictionary, rows: Array) -> String:
 	for row: Dictionary in rows:
 		if row.compared and (row.test in tests or row.test in parts):
 			var key: String = row.part if row.test in parts else row.test
-			found[key] = row.values[0] - row.reference
+			found[key] = row
 	var lines: PackedStringArray = []
 	var order: Array = MaybeCase.PARTS if not parts.is_empty() else tests
 	for key: String in order:
@@ -507,9 +527,19 @@ func _summary(story: Dictionary, rows: Array) -> String:
 		var label: String = key.capitalize() if not parts.is_empty() else MaybeCase._find(story.tests, key).short
 		if not lines.is_empty():
 			label = label.to_lower()
-		lines.append(label + " " + _value(story.kinds, found[key], not is_zero_approx(found[key])))
+		lines.append(label + " " + _spread(story.kinds, found[key]))
 	var need: int = parts.values()[0] if not parts.is_empty() else tests.size()
 	return ", ".join(lines) + "." if lines.size() >= need else ""
+
+
+## One difference, or for a needed repeated test, how far apart the samples land (slice 377).
+func _spread(kinds: Dictionary, row: Dictionary) -> String:
+	var low: float = row.values.min() - row.reference
+	var high: float = row.values.max() - row.reference
+	var first: String = _value(kinds, low, not is_zero_approx(low))
+	if row.values.size() == 1 or is_equal_approx(low, high):
+		return first
+	return first + " to " + _value(kinds, high, not is_zero_approx(high))
 
 
 func _input(event: InputEvent) -> void:
@@ -537,6 +567,11 @@ func _input(event: InputEvent) -> void:
 func _move(focused: Button, direction: int) -> void:
 	var target := _stops[posmod(_stops.find(focused) + direction, _stops.size())]
 	var page := int(_scroll.size.y * 0.75)
+	if _stops.size() == 1:
+		# Read-only views like the Wall of Sorry (slice 377) just scroll.
+		_scroll.scroll_vertical += page * direction
+		target.grab_focus()
+		return
 	var top := _scroll.global_position.y
 	var bottom := top + _scroll.size.y
 	var edge := target.global_position.y if target != _close else _body.get_global_rect().end.y

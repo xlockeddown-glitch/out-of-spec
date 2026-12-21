@@ -19,6 +19,13 @@ Short log of calls that shape code and data. Newest first.
 - **The Second Opinion.** The colony is off from its published position by a small, funny, harmless distance. Nothing moves. The reveal comes after Orin's confession.
 - **Still to ask Ryan.** Does Chet learn to measure? Did the first crew get home? When does Give or Take happen? Does marmalade stay on Mars until certified silk is the first export?
 
+## 2026-12-20: Slice 377: The Maybe, heater, cannon and Wall of Sorry
+
+- **Episodes 3 and 4.** The Hiccuping Heater (a dial that shows whole degrees, so a 21.4 °C cup reads 21) and The Seed Cannon (a loose clamp; ten shots spread ±10 cm around 120 cm). Both use the existing case rules unchanged. Each opens after the one before it, and each solve sends the next phone line. The "building" line comes only after the cannon.
+- **Machines.** One machine stands at the machine spot: the open case's machine, or else the last solved one. The chute, robot and heater move to the side. [PLACEHOLDER] The cannon has no side spot yet, so it is hidden once a later case takes the spot. Tibby's face belongs to the robot. Beans hang in the ceiling only while the cannon case is open.
+- **Wall of Sorry.** A new station, `wall`, on the west wall south of the door. It shows one card per solved case in episode order, with the title, Tibby's mistake and the lesson, and the line "N of M cards pinned". It is read only for everyone and derived from `maybe_state.solved`, so there are no new saved fields or co-op messages and the PROTOCOL is unchanged. Every episode must have a `sorry` entry (DataManager checks), so episodes 5 to 7 add their cards automatically.
+- **[PLACEHOLDER] numbers.** The heater dial reads 21 before the fix and 21.4 after. The cannon spread and all other readings live in `data/maybe_cases.json`.
+
 ## 2026-12-20: Slice 376: The Maybe, first playable part
 
 - **What's in it.** Dr. Tibby Overton, her shed The Maybe in the Lab Quarter (walk in from a rover pad), the case board, bench, machine and speaking tube, and two episodes: Air Mail (zero drift) and Vance's Second Nose (backlash). Story text lives in `data/maybe_cases.json`; rules in `scripts/quest/maybe_case.gd`. Episodes 2 to 7 and the Wall of Sorry are slices 377 to 379.
