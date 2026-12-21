@@ -3,6 +3,42 @@
   "wrong_hours": 1.0,
   "tea": "Tibby: \"The lemon comes through about a minute before you sip.\"",
   "building": "Tibby is building something under a tea towel. It just sneezed.",
+  "ending": {
+    "after": "everyone_agrees",
+    "title": "Out of Service",
+    "phone": "Dr. Overton: \"There's a form on the case board. I have to sign something, and I'd rather not do it alone.\"",
+    "opening": [
+      "Inspector Vance has left a form on the case board. It has one line on it, for one thermometer.",
+      "Tibby: \"Professor Pell gave it to me the day I left. 'Check everything,' she said. I checked everything. Except this.\" She signs it out of service in her best handwriting. It takes her a moment to let go of the pen.",
+      "Tibby: \"It isn't a bad thermometer. It just can't be the one that decides. Where should it go?\""
+    ],
+    "confirm": "Tibby is holding it very carefully. Press again if you're sure.",
+    "choices": [
+      {
+        "id": "wall",
+        "name": "Frame it on the Wall of Sorry",
+        "about": "In a proper frame, with all the other mistakes.",
+        "plaque": "Professor Pell's thermometer. My favorite mistake.",
+        "done": "You hold the frame while Tibby hammers. She steps back, straightens it, and straightens it again. \"There,\" she says. \"My favorite mistake.\""
+      },
+      {
+        "id": "lesson",
+        "name": "Keep it on the shelf, with a label",
+        "about": "Next to the teapot, where she'll see it every day.",
+        "plaque": "Reads 12.0 high. Ask me how I know.",
+        "done": "Tibby writes the label herself: 'Reads 12.0 high. Ask me how I know.' She stands it next to the teapot, and turns it a little so it can see out."
+      }
+    ],
+    "closing": [
+      "Under its tea towel, the thing on the bench sneezes again. Tibby pulls the towel off. It's a kettle, and it's nearly finished.",
+      "\"I was going to change the spring, the whistle and the lid,\" she says. \"All at once. Before lunch.\" She puts the whistle down. She puts the lid down. She changes the spring, and writes it in the notebook.",
+      "The kettle hums. It steams. At 100.0 degrees, by the certified thermometer, it whistles. It works the first time.",
+      "Tibby doesn't touch it. She pulls up a stool, and she sits and watches it for the whole whistle.",
+      "Then there's tea. It's hot. It tastes like tea."
+    ],
+    "works": "Tibby: \"It still works. I've only checked once.\"",
+    "tea": "Tibby: \"It's hot. It's just hot! Have another.\""
+  },
   "episodes": [
     {
       "id": "air_mail",
@@ -693,6 +729,155 @@
       "sorry": {
         "mistake": "I gave a prize to a difference smaller than my scale's wobble.",
         "lesson": "If the gap is smaller than the wobble, call it a tie."
+      }
+    },
+    {
+      "id": "everyone_agrees",
+      "title": "Everyone Agrees",
+      "number": 7,
+      "after": "the_great_turnip_duel",
+      "phone": "Dr. Overton: \"Every thermometer in The Maybe agrees. All eight! So why is my tea cold?\"",
+      "changed": "All eight are set by the certified thermometer now, and every job the old one touched has been done again.",
+      "machine": "choir",
+      "machine_name": "Thermometer choir",
+      "opening": [
+        "Eight thermometers stand on a little wooden riser, each in its own knitted scarf. Every one of them says 60.0.",
+        "Tibby: \"Good news! They agree! Eight out of eight! Nothing in this shed has ever agreed before!\"",
+        "She takes a long, happy sip, and stops. \"So why is it cold?\""
+      ],
+      "look": "Two rows of thermometers in scarves, all red to exactly the same line. In front, on a velvet cushion, lies an old brass one. Its label says, 'From Professor Pell, who checked everything.' The mug of tea isn't steaming.",
+      "witnesses": [
+        {
+          "id": "bram",
+          "name": "Bram",
+          "line": "\"Every loaf I bake comes out pale. It can't be the oven thermometer. Tibby set that one herself, and it matches all of hers.\""
+        },
+        {
+          "id": "lin",
+          "name": "Dr. Lin",
+          "line": "\"My thermometer has a certificate. I asked Tibby what hers has, and she said a cushion. You may borrow mine. I'd like it back dry.\""
+        }
+      ],
+      "kinds": {
+        "unit": "°C",
+        "decimals": 1,
+        "resolution": 0.1,
+        "machine_label": "The choir says",
+        "bench_label": "Certified one says"
+      },
+      "tests": [
+        {
+          "id": "two_singers",
+          "label": "Put two of the choir in one mug",
+          "about": "Same tea, two thermometers. If they disagree, one of them is wrong. If they agree, that's nice.",
+          "kinds": {
+            "machine_label": "They differ by",
+            "bench_label": "Should be"
+          },
+          "reference": 0.0,
+          "reads": 0.0
+        },
+        {
+          "id": "tea_check",
+          "short": "Tea",
+          "label": "Check the choir in the tea",
+          "about": "The choir and Dr. Lin's certified thermometer, side by side in the same mug.",
+          "reference": 48.0,
+          "reads": 60.0
+        },
+        {
+          "id": "ice_check",
+          "short": "Ice water",
+          "label": "Check the choir in ice water",
+          "about": "Ice and water together sit at 0.0 °C, whoever is asking. Put both in and compare.",
+          "reference": 0.0,
+          "reads": 12.0
+        },
+        {
+          "id": "new_spare",
+          "short": "New spare",
+          "label": "Try a brand-new spare in the tea",
+          "about": "Straight out of the box, before Tibby has set it to match the others.",
+          "kinds": {
+            "machine_label": "New spare says"
+          },
+          "reference": 48.0,
+          "reads": 48.0
+        }
+      ],
+      "needs": {
+        "witnesses": 2,
+        "tests": [
+          "tea_check",
+          "ice_check",
+          "new_spare"
+        ],
+        "hint": "Put the choir up against the certified thermometer, in tea and in ice water. Then try the new spare."
+      },
+      "causes": [
+        {
+          "id": "all_wore_out",
+          "name": "All eight wore out together",
+          "about": "Thermometers drift as they get older. Maybe these drifted the same way.",
+          "wrong": "An hour of looking up birthdays later, the oldest is nine and the youngest came on Tuesday. New clue: a spare straight from the box is right. It only goes wrong once Tibby has set it.",
+          "points_to": "new_spare"
+        },
+        {
+          "id": "bad_reference",
+          "name": "The one they were all set by is wrong",
+          "about": "They all copied the same teacher. If the teacher is off, they're all off together.",
+          "right": true,
+          "found": "Tibby stops dead. \"They agree because they all copied the same one. I set every single one by Professor Pell's.\" She holds the old brass thermometer up to the window. There's a tiny gap in the red thread, and everything above it sits 12.0 degrees too high. \"Oh, you poor thing. You were so sure.\""
+        },
+        {
+          "id": "cold_mug",
+          "name": "The mug is stealing the heat",
+          "about": "A cold mug cools the tea before anyone gets a sip.",
+          "wrong": "An hour of warming mugs later, the mugs are lovely and the tea is still cold. New clue: the choir reads 12.0 degrees high in ice water too, and there's no mug to blame for that.",
+          "points_to": "ice_check"
+        }
+      ],
+      "fixes": [
+        {
+          "id": "majority_vote",
+          "name": "Take a vote",
+          "about": "Eight against one. Set the certified thermometer to match the others.",
+          "wrong": "An hour later the certified thermometer has lost, eight votes to one, and Dr. Lin has asked for it back. New clue: ice water still sits at 0.0 °C. It doesn't get a vote, and it doesn't need one.",
+          "points_to": "ice_check"
+        },
+        {
+          "id": "set_again",
+          "name": "Set all eight again, very carefully",
+          "about": "Use Professor Pell's thermometer, the way it's always been done. Only slower.",
+          "wrong": "An hour of very careful setting later, all eight match the old thermometer perfectly, and all eight are 12.0 degrees high. New clue: the spare in the box is still right, and it's the only one nobody has set. Copying carefully copies the mistake.",
+          "points_to": "new_spare"
+        },
+        {
+          "id": "retire_recall",
+          "name": "Retire it, and recall its work",
+          "about": "Stop using the old one. Then find everything it ever set, and set it again by the certified one.",
+          "right": true,
+          "done": "You tie a tag to the old thermometer: DO NOT USE. Then you and Tibby set all eight again by the certified one, and write to everyone she ever set a thermometer for. Bram's oven is first on the list. The duck pond is last."
+        }
+      ],
+      "retest": {
+        "test": "tea_check",
+        "value": 48.0,
+        "label": "Check the choir in the tea again"
+      },
+      "closing": [
+        "\"48.0,\" says the certified thermometer. \"48.0,\" say all eight, one after another, a little shyly.",
+        "Bram phones. His bread is brown. He would like everyone to know.",
+        "Tibby flips the sign to YES and gives the cold tea to a fern. Then she picks up the old brass thermometer. \"There's one more thing,\" she says. \"At the case board. Will you come with me?\""
+      ],
+      "kit": {
+        "id": "outside_check",
+        "name": "Outside check",
+        "about": "When everything agrees, ask one that wasn't set by the same hand."
+      },
+      "sorry": {
+        "mistake": "I set eight thermometers by one I loved, and never checked the one.",
+        "lesson": "Agreeing isn't the same as being right. Check what you check with."
       }
     }
   ]

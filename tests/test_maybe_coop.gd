@@ -132,7 +132,8 @@ func _same(guest: Node) -> bool:
 	var copy: GameStateScript = guest.commands.state
 	_now += 1000000
 	_host_sync.tick(_now)
-	return _both(func() -> bool: return copy.maybe_state == farm.maybe_state and copy.maybe_holder == farm.maybe_holder)
+	return _both(func() -> bool: return copy.maybe_state == farm.maybe_state and copy.maybe_holder == farm.maybe_holder \
+			and copy.maybe_ending == farm.maybe_ending)
 
 
 func _steps(end: Node, steps: Array) -> String:
@@ -212,7 +213,7 @@ func test_guest_outside_is_refused_every_command() -> String:
 		var day: float = GameClock.elapsed_days
 		for step: Array in [[&"maybe_open", [AIR]], [&"maybe_hear", ["bram"]], [&"maybe_hold_bench", [true]],
 				[&"maybe_hold_bench", [false]], [&"maybe_read", [READ]], [&"maybe_compare", [0]],
-				[&"maybe_name_cause", ["zero_drift"]], [&"maybe_fix", ["re_zero"]], [&"maybe_tea", []]]:
+				[&"maybe_name_cause", ["zero_drift"]], [&"maybe_fix", ["re_zero"]], [&"maybe_tea", []], [&"maybe_sign_out", ["wall"]]]:
 			var answer: String = _does(guest, step[0], step[1])
 			if answer != MaybeCase.WALK_IN:
 				return "%s outside answered %s." % [step[0], answer]
@@ -327,7 +328,7 @@ func test_heater_and_cannon_with_two_players() -> String:
 		if not _same(guest):
 			return "The guest missed the old solved cases."
 		var xp: int = DataManager.get_record(&"skills", &"calibrate_player", "xp_sources").xp
-		for id: String in ["hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"]:
+		for id: String in ["hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel", "everyone_agrees"]:
 			var story: Dictionary = MaybeCase.episode(id)
 			# Slice 378: the door is read twice, either side of a cup of tea, from a fresh morning.
 			var reads: Array = story.needs.get("tests", [])
@@ -375,9 +376,86 @@ func test_heater_and_cannon_with_two_players() -> String:
 			return "Expected every case solved."
 		## The wall is drawn from the guest's synchronised copy: one card per solved case, in order.
 		var cards: Array = copy.maybe_state.solved.map(func(id: String) -> String: return MaybeCase.episode(id).sorry.lesson)
-		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel"] \
-				or "" in cards or cards.size() != 6:
-			return "The guest's wall would not show all six cards."
+		if copy.maybe_state.solved != [AIR, "second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel", "everyone_agrees"] \
+				or "" in cards or cards.size() != 7:
+			return "The guest's wall would not show all seven cards."
+		return "")
+
+
+# --- Slice 379: the form on the case board --------------------------------------
+
+func _all_solved(farm: GameStateScript) -> void:
+	farm.maybe_state.solved.assign(MaybeCase.episodes().map(func(story: Dictionary) -> String: return story.id))
+	farm.maybe_state.sign = "yes"
+
+
+## Slice 379.
+func test_a_guest_signs_the_form_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_stand(guest)
+		_all_solved(farm)
+		if not _same(guest) or not MaybeCase.ending_open(guest.commands.state):
+			return "The guest missed the open form."
+		if _does(guest, &"maybe_sign_out", ["lesson"]) != "" or not _same(guest):
+			return "The guest couldn't sign."
+		if farm.maybe_ending != "lesson" or guest.commands.state.maybe_ending != "lesson":
+			return "The choice didn't reach both ends."
+		var before: Dictionary = farm.maybe_state.duplicate(true)
+		for pick: String in ["wall", "lesson"]:
+			if _does(guest, &"maybe_sign_out", [pick]) != "The form is already signed." or not _same(guest):
+				return "A second signature was accepted for " + pick
+		if farm.maybe_ending != "lesson" or farm.maybe_state != before:
+			return "A refused signature changed the form."
+		return "")
+
+
+## Slice 379.
+func test_the_host_signs_and_the_guest_sees_it() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_stand(guest)
+		_all_solved(farm)
+		if _does(_host_end, &"maybe_sign_out", ["wall"]) != "" or not _same(guest) or guest.commands.state.maybe_ending != "wall":
+			return "The guest in the shed missed the host's choice."
+		if _does(guest, &"maybe_sign_out", ["lesson"]) != "The form is already signed." or not _same(guest) or farm.maybe_ending != "wall":
+			return "The guest signed over the host's choice."
+		return "")
+
+
+## Slice 379: a message with the wrong shape never reaches the form.
+func test_a_malformed_signature_is_refused() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_stand(guest)
+		_all_solved(farm)
+		for bad: Array in [[], [123], [null], [["wall"]], ["wall", "lesson"]]:
+			if _host_end.commands.problem(&"maybe_sign_out", bad) == "":
+				return "The host would take %s." % [bad]
+		if _host_end.commands.problem(&"maybe_sign_out", ["wall"]) != "" or farm.maybe_ending != "":
+			return "A good signature was refused, or a check signed the form."
+		return "")
+
+
+## Slice 379.
+func test_a_late_joiner_gets_the_ending() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_all_solved(farm)
+		if _does(_host_end, &"maybe_sign_out", ["lesson"]) != "":
+			return "The host couldn't sign."
+		var late: Node = _join()
+		if late == null or late.commands.state.maybe_ending != "lesson" or late.commands.state.maybe_state != farm.maybe_state:
+			return "A late joiner missed the choice."
+		return "")
+
+
+## Slice 379.
+func test_a_guest_outside_cannot_sign() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_all_solved(farm)
+		var before: Dictionary = farm.maybe_state.duplicate(true)
+		for pick: String in ["wall", "lesson", "nonsense"]:
+			if _does(guest, &"maybe_sign_out", [pick]) != MaybeCase.WALK_IN:
+				return "A guest outside signed or got the wrong answer for " + pick
+		if farm.maybe_ending != "" or farm.maybe_state != before or guest.commands.state.maybe_ending != "":
+			return "A refused signature changed the form."
 		return "")
 
 

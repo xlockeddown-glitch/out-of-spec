@@ -14,6 +14,14 @@ Short log of calls that shape code and data. Newest first.
 - **Ground.** The station and the plant's pad (x −32 to −22, z 5 to 10.6, staked, empty) can't be dug or built on. An old save with something there gets it cleared with its refund, as at the river (slice 388). The four farm boulders are placed by the seed, and on some farms one stood there: only that boulder is drawn again, so every other boulder on a saved farm stays where it was.
 - **Left for later.** Slice 390 reads `RiverPump.ready`, `gauges_ok`, `meter_ok`, `true_flow_lpm` and `meter_lpm` and builds on the pad; slice 391 adds the keeper, quests and rewards. No XP or money here, and the gauges don't drift yet.
 
+## 2026-12-21: Slice 379: The Maybe, episode 7 and the ending
+
+- **Everyone Agrees.** Eight thermometers match because Tibby set them all by one old brass thermometer from her teacher, Professor Pell. A gap in its red thread makes it read 12.0 °C high. Agreement between copies proves nothing, so the case is solved with Dr. Lin's certified thermometer, ice water (0.0 °C for everyone) and a new spare nobody has set. The fix is to retire the old one and recall its work.
+- **The ending.** Once all seven cases are solved, the case board offers Tibby's one-line form and a choice: frame the old thermometer on the Wall of Sorry, or keep it on the shelf with a label. Neither is better, and there is no XP. Then her kettle works the first time. The done text stays on the board, so a player who was away can read it later.
+- **One choice per farm.** Any player in the shed can choose, the first choice stands, and it takes two presses. The host decides and everyone sees it at once. New co-op command `maybe_sign_out`; PROTOCOL 140 (main was 139 when this merged).
+- **Saves.** `maybe_ending` is a new saved field ("", "wall" or "lesson"), kept outside `maybe_state` because that dictionary is matched key for key. Old saves load with no choice made. A choice in a save without all seven cases solved is refused.
+- **[PLACEHOLDER] numbers.** The choir reads 60.0 in 48.0 °C tea and 12.0 in ice water. All of it lives in `data/maybe_cases.json`.
+
 ## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
 
 - **The talk ends with a line from her.** A conversation opened face to face with Dr. Lin in the dome (the local player in the dome with her there) does not stay live once she has walked out: the screen stays up, her goodbye line (`leaving_line` in `data/character_lin.json`) shows, the offers, choices and gifts are gone, and only Close is left, focused. An action already on its way finishes first and its reply still shows. If she comes back into the dome, the ended talk stays ended.

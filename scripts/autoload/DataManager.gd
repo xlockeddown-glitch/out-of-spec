@@ -265,6 +265,10 @@ func _load_table(table: StringName, path: String) -> bool:
 		var find_problem: String = animal_find_kind_problem(get_value(table, "find_reward/kind"))
 		if find_problem != "":
 			all_ok = _fail(table, "%s: %s" % [path, find_problem]) and all_ok
+	if table == &"maybe_cases":
+		var ending_problem: String = MaybeCase.ending_problem(get_value(table, "ending"))
+		if ending_problem != "":
+			push_warning("DataManager[maybe_cases] %s: %s" % [path, ending_problem])
 
 	print_verbose("DataManager: %s loaded." % table)
 	return all_ok
