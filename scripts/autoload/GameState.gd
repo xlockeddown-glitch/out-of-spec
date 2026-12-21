@@ -17,6 +17,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -469,6 +470,13 @@ var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, 
 var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
 var maybe_holder: String = ""  # Just for this visit (slice 376).
+## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
+## FarmSync never sends it to a guest.
+var claim_state: Dictionary = ClaimCase.clean()
+var claim_secret: Dictionary = {}
+var claim_stage: String:
+	get:
+		return ClaimCase.stage(claim_state)
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1299,7 +1307,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited",
+	"maybe_state", "maybe_invited", "claim_state", "claim_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1310,7 +1318,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder",
+	"maybe_holder", "claim_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1622,6 +1630,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var maybe_problem := MaybeCase.problem(data["maybe_state"])
 		if maybe_problem != "":
 			return maybe_problem
+	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
+		return ClaimCase.problem(data["claim_state"])
+	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
+		return ClaimCase.secret_problem(data["claim_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2043,6 +2055,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	maybe_changed.emit()
+	claim_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -3623,6 +3636,8 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	if npc_id == "tibby":
 		return maybe_reach_problem(player_id)
+	if npc_id == "roz":
+		return claim_reach_problem(player_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -3649,6 +3664,10 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
+	if npc_id == "roz" and not bool(claim_state.met):
+		claim_state.met = true  # Finding her before the call counts too (slice 381).
+		claim_changed.emit()
+		claim_quests()
 	if talked_today(npc_id, who):
 		return ""
 	var day: int = GameClock.get_day_index()
@@ -5652,7 +5671,7 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -6399,6 +6418,8 @@ func _on_day_started(day: int) -> void:
 	_post_morning_dispatch(day)
 	if day >= 2:  # [PLACEHOLDER] slice 376
 		MaybeCase.invite(self)
+	if day >= ClaimCase.INVITE_DAY:  # [PLACEHOLDER] slice 381
+		ClaimCase.invite(self)
 	# Courier returns land in the morning, before an audit that day.
 	_receive_oirm_returns(day)
 	_grow_pockets(day)
@@ -13863,6 +13884,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -13913,6 +13936,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
@@ -15827,6 +15852,51 @@ func maybe_reach_problem(player_id: String = "") -> String:
 	if who == MANAGER_ID or robots.has(who) or not _walkers().is_in_area(who, MaybeCase.AREA):
 		return MaybeCase.WALK_IN
 	return ""
+
+
+# --- The Marmalade Patch (slice 381) ------------------------------------------
+
+## Roz is talked to face to face: within ClaimCase.ROZ_TALK_M of her, on foot or in a rover.
+func claim_reach_problem(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or robots.has(who):
+		return "Only players can talk to characters."
+	var at: Variant = standing_at(who)
+	if not at is Vector3 or Vector2(at.x, at.z).distance_to(ClaimCase.ROZ_AT) > ClaimCase.ROZ_TALK_M:
+		return "Roz is out at her claim. Walk up to her."  # [PLACEHOLDER]
+	return ""
+
+
+## Host: after the claim moves, its two quests may be offered or move on at once.
+func claim_quests() -> void:
+	if FarmCommands.guest:
+		return
+	if QuestEngine.update(self, players_present(), true, {}, ClaimCase.QUESTS):
+		quests_changed.emit()
+
+
+func claim_scoop(player_id: String = "") -> String:
+	return ClaimCase.scoop(self, _player(player_id))
+
+
+func claim_hook(which: String, player_id: String = "") -> String:
+	return ClaimCase.hook(self, which, _player(player_id))
+
+
+func claim_weigh(answer_index: int, player_id: String = "") -> String:
+	return ClaimCase.weigh(self, answer_index, _player(player_id))
+
+
+func claim_survey(player_id: String = "") -> Dictionary:
+	return ClaimCase.survey(self, _player(player_id))
+
+
+func claim_plant(player_id: String = "") -> String:
+	return ClaimCase.plant(self, _player(player_id))
+
+
+func claim_pull(player_id: String = "") -> String:
+	return ClaimCase.pull(self, _player(player_id))
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

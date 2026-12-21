@@ -47,7 +47,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
 | Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
 
-The last six names are official (Ryan, 2026-12-20). Only Tibby is in the game so far (slice 376). The others arrive with their quest lines.
+The last six names are official (Ryan, 2026-12-20). Only Tibby (slice 376) and Roz (slice 381) are in the game so far. The others arrive with their quest lines.
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 

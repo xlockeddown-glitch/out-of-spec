@@ -105,6 +105,11 @@ var _valles_pad: ParkingPad
 var _olympus_pad: ParkingPad
 var _polar_pad: ParkingPad
 var _maybe_pad: ParkingPad  # slice 376
+var _claim_patch: ClaimPatch  # slice 381
+var _claim_lines: ClaimLines
+## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
+var _claim_used: String = ""
+var _claim_asking: bool = false
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
@@ -233,6 +238,10 @@ func _ready() -> void:
 	_maybe_pad = MaybeShed.build_pad()
 	$WorldView/WorldViewport/World.add_child(MaybeShed.build_entrance())
 	$WorldView/WorldViewport/World.add_child(_maybe_pad)
+	_claim_patch = ClaimPatch.build()
+	$WorldView/WorldViewport/World.add_child(_claim_patch)
+	_claim_lines = ClaimLines.new()
+	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -338,6 +347,7 @@ func _ready() -> void:
 	_mine_pad.rover_entered.connect(func() -> void: _hud.push_log("MINE GATE: " + ("press " + Controls.prompt(&"interact") + " to go in." if GameState.mine_gate_open else "sealed. Press " + Controls.prompt(&"interact") + " to try it.")))
 	_mine_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_maybe_pad.rover_entered.connect(func() -> void: _hud.push_log("The Maybe: stop, then press %s to visit." % Controls.prompt(&"interact")))  # [PLACEHOLDER]
+	_claim_lines.stake_judged.connect(func(text: String) -> void: _hud.push_log(text))
 	_ruin_pad.rover_entered.connect(func() -> void: _hud.push_log("%s: stop, then press %s to walk in." % [ColonyRuin.ENTRANCE_LABEL, Controls.prompt(&"interact")]))
 	GameState.mine_changed.connect(_refresh_mine_gate)
 	_ice_pad.rover_entered.connect(func() -> void: _hud.push_log("ICE RAMP: press " + Controls.prompt(&"interact") + " to go in."))
@@ -690,6 +700,9 @@ func verb_target() -> Dictionary:
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
 			return pump_target
+		var claim_target: Dictionary = _claim_target()  # slice 381
+		if not claim_target.is_empty():
+			return claim_target
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -728,7 +741,10 @@ func verb_target() -> Dictionary:
 		pad = _bram_bay if not GameState.has_wide_treads else null
 	if pad == null:
 		# A pad the rover is on takes the key even when it refuses: no talking there.
-		return _frost_pool_target() if _rover_on_a_pad() else _frost_pool_or_npc()
+		if _rover_on_a_pad():
+			return _frost_pool_target()
+		var near: Dictionary = _frost_pool_or_npc()
+		return near if not near.is_empty() else _claim_sight_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
 
 
@@ -757,15 +773,90 @@ func _rover_on_a_pad() -> bool:
 ## Slice 372: Bram or Dr. Lin within NPC_TALK_REACH_M of where this player stands, as
 ## {at, verb, action, npc}, or {}. Not for a passenger: they hop off first.
 func _npc_target() -> Dictionary:
-	if _npc_view == null or CoopWalkers.is_riding(GameState.local_player_id):
+	if CoopWalkers.is_riding(GameState.local_player_id):
 		return {}
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return {}
-	var id: String = _npc_view.nearest(Vector2((standing as Vector3).x, (standing as Vector3).z), NPC_TALK_REACH_M)
+	var at := Vector2((standing as Vector3).x, (standing as Vector3).z)
+	var id: String = _npc_view.nearest(at, NPC_TALK_REACH_M) if _npc_view != null else ""
+	var figure: Node3D = _npc_view.figure(id) if id != "" else null
+	# Slice 381: Roz stands at her claim; she answers when no walking figure is nearer.
+	if _claim_patch != null and at.distance_to(ClaimCase.ROZ_AT) <= ClaimCase.ROZ_TALK_M and (figure == null
+			or at.distance_to(ClaimCase.ROZ_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
+		id = "roz"
+		figure = _claim_patch.roz
 	if id == "":
 		return {}
-	return {"at": _npc_view.figure(id).global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+	return {"at": figure.global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+
+
+## Slice 381: E's use of Roz's claim where this player stands on foot, as
+## {at, verb, action, claim}, or {} (ClaimPatch.use_at says which).
+func _claim_target() -> Dictionary:
+	if _claim_patch == null or not CoopWalkers.on_foot():
+		return {}
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return {}
+	var use: Dictionary = ClaimPatch.use_at(GameState.claim_state, Vector2((standing as Vector3).x, (standing as Vector3).z))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "claim": use["claim"]}
+
+
+## The claim use E would do now ("" for none): only when verb_target settles on it.
+func _claim_chosen() -> String:
+	var target: Dictionary = _claim_target()
+	if target.is_empty():
+		return ""
+	return target["claim"] if verb_target().get("claim", "") == target["claim"] else ""
+
+
+## Slice 381: V's prompt from this player's stopped rover where V reads for the claim.
+func _claim_sight_target() -> Dictionary:
+	if _claim_patch == null or not _rover.is_stopped():
+		return {}
+	var sight: Dictionary = ClaimPatch.sight_at(GameState.claim_state, Vector2(_rover.global_position.x, _rover.global_position.z))
+	if sight.is_empty():
+		return {}
+	return {"at": _rover.global_position, "verb": sight["verb"], "action": &"survey"}
+
+
+func _use_claim(kind: String) -> void:
+	_claim_used = kind
+	if kind in ["hook", "board"]:
+		ClaimUI.open_for(self, kind)
+		return
+	if _claim_asking:
+		return  # A guest's second press before the host has answered the first.
+	_claim_asking = true
+	var why: String = ""
+	match kind:
+		"scoop":
+			why = await FarmCommands.request(&"claim_scoop")
+		"plant":
+			why = await FarmCommands.request(&"claim_plant")
+		"pull":
+			why = await FarmCommands.request(&"claim_pull")
+	_claim_asking = false
+	if is_inside_tree():
+		var said: String = ClaimPatch.use_log(kind, why)
+		if said != "":
+			_hud.push_log(said)
+
+
+## V where it reads for the claim: a line to the seam, or the check post from the mark.
+func _claim_survey() -> void:
+	if not _rover.is_stopped():
+		_hud.push_log("CLAIM: stop the rover first.")  # [PLACEHOLDER]
+		return
+	var record: Dictionary = await FarmCommands.request(&"claim_survey")
+	if record.is_empty() or not is_inside_tree():
+		return
+	_survey_line.forget()
+	for said: String in ClaimPatch.survey_log(record):
+		_hud.push_log(said)
 
 
 ## The character the interact key would talk to now ("" for none): only when it is the
@@ -1413,6 +1504,9 @@ func _survey() -> void:
 	if _rover.away_text() != "":
 		_say_if_away()
 		return
+	if ClaimCase.survey_kind(GameState.claim_state, Vector2(_rover.global_position.x, _rover.global_position.z)) != "":
+		_claim_survey()  # slice 381: at the mark, or in Roz's field while the lines are wanted
+		return
 	if not _rover.is_stopped():
 		_hud.push_log("ORE SURVEY: stop the rover first.")
 		return
@@ -1788,6 +1882,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and not _animal_in_reach().is_empty():
 		get_viewport().set_input_as_handled()
 		_interact_animal(_animal_in_reach())
+	elif event.is_action_pressed(&"interact") and _claim_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 381: on foot at Roz's claim
+		_use_claim(_claim_chosen())
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
