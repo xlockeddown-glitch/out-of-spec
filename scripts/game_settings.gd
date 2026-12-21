@@ -53,3 +53,16 @@ static func _config() -> ConfigFile:
 			push_warning("GameSettings: could not read %s (error %d); using defaults" % [path, err])
 		_loaded_from = path
 	return _file
+
+
+## The rounded look, on unless this player picked the classic one. Local to this PC.
+## Ask CuteLook.enabled() what to draw: a change made in the menu waits for the next start.
+static func cute_look() -> bool:
+	return bool(_config().get_value("look", "cute", true))
+
+
+static func set_cute_look(enabled: bool) -> void:
+	_config().set_value("look", "cute", enabled)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])

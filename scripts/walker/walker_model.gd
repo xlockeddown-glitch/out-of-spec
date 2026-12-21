@@ -24,12 +24,16 @@ const ARM_SWING: float = 0.45
 
 ## Standing hip height in voxels and seated joint angles [PLACEHOLDER].
 const HIP_VOXELS: float = 3.0
+const SEATED_BOOT_LIFT_M: float = 0.04
 const SEATED_LEG_RAD: float = PI / 2.0
 const SEATED_ARM_RAD: float = 0.35
 
 var speed_mps: float = 0.0
 
 var _seated: bool = false
+var _hip_voxels: float = HIP_VOXELS
+var _leg_y: float
+var _shadow: Node3D
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -50,28 +54,57 @@ var _fuel_can: Node3D
 func _init(player_id: String = "") -> void:
 	# Place and size in voxels: 4 wide, 8 tall, 3 deep.
 	add_child(_upper)
+	if CuteLook.enabled():
+		_hip_voxels *= 0.6
+		_upper.position.y = (_hip_voxels - HIP_VOXELS) * VOXEL_M
 	for x: float in [-1.0, 1.0]:
-		var leg: MeshInstance3D = _made(Vector3(x * 0.75, HIP_VOXELS / 2.0, 0.0), Vector3(1.0, HIP_VOXELS, 1.0), SUIT)
+		var leg: MeshInstance3D = _made(Vector3(x * 0.75, _hip_voxels / 2.0, 0.0), Vector3(1.0, _hip_voxels, 1.0), SUIT)
+		if CuteLook.enabled():
+			leg.mesh = _limb_mesh(1.38, _hip_voxels)
 		add_child(leg)
-		leg.add_child(_made(Vector3(0.0, -1.0, -0.1), Vector3(1.1, 1.0, 1.3), BOOT))
+		_leg_y = leg.position.y
+		var boot_size := Vector3(1.1, 1.0, 1.3)
+		var boot_drop := 0.5
+		if CuteLook.enabled():
+			boot_size = Vector3(1.78, 1.28, 2.02)
+			boot_drop = boot_size.y * 0.5
+		leg.add_child(_made(Vector3(0.0, boot_drop - _hip_voxels / 2.0, -0.1), boot_size, BOOT))
 		_legs.append(leg)
 		# The arm hangs from the shoulder, so it swings about it.
 		var arm := Node3D.new()
 		arm.position = Vector3(x * 1.625, 5.0, 0.0) * VOXEL_M
 		_upper.add_child(arm)
-		arm.add_child(_made(Vector3(0.0, -1.0, 0.0), Vector3(0.75, 2.0, 1.0), SUIT))
-		arm.add_child(_made(Vector3(0.0, -2.1, 0.0), Vector3(0.8, 0.5, 1.1), DARK))
-		arm.add_child(_made(Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.6, 1.3), SUIT, true))
+		if CuteLook.enabled():
+			var sleeve := _made(Vector3(0, -0.85, 0), Vector3.ONE, SUIT)
+			sleeve.mesh = _limb_mesh(1.24, 2.35)
+			arm.add_child(sleeve)
+			arm.add_child(_oval(Vector3(0, -2, 0), Vector3(1.3, 1.28, 1.48), DARK))
+			arm.add_child(_oval(Vector3(-x * 0.4, -1.9, -0.35), Vector3.ONE * 0.64, DARK))
+			arm.add_child(_oval(Vector3(0, 0, 0), Vector3(1.34, 1.08, 1.5), SUIT, true))
+		else:
+			arm.add_child(_made(Vector3(0.0, -1.0, 0.0), Vector3(0.75, 2.0, 1.0), SUIT))
+			arm.add_child(_made(Vector3(0.0, -2.1, 0.0), Vector3(0.8, 0.5, 1.1), DARK))
+			arm.add_child(_made(Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.6, 1.3), SUIT, true))
 		_arms.append(arm)
 	_box(Vector3(0.0, 4.25, 0.0), Vector3(2.5, 2.5, 1.5), SUIT)
 	_box(Vector3(0.0, 4.5, 1.25), Vector3(2.0, 2.0, 1.0), DARK)
-	# Pack: two side tanks and a short mast. The mast stays under the head's top.
 	for x: float in [-0.8, 0.8]:
 		_box(Vector3(x, 4.4, 1.95), Vector3(0.6, 1.5, 0.5), GEAR)
-	_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
-	_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
-	_box(Vector3(0.0, 6.75, 0.0), Vector3(2.5, 2.5, 2.5), SUIT)
-	_box(Vector3(0.0, 6.75, -1.15), Vector3(2.0, 1.2, 0.5), VISOR)
+	if CuteLook.enabled():
+		_box(Vector3(0.8, 7.4, 2.0), Vector3(0.18, 4.8, 0.18), MAST)
+		_upper.add_child(_oval(Vector3(0.8, 9.65, 2.0), Vector3.ONE * 0.7, Color("#FFC857")))
+		var diameter := 2.5 * 1.45
+		var head_y := 5.35 + diameter * 0.5
+		_upper.add_child(_oval(Vector3(0, head_y, 0), Vector3.ONE * diameter, SUIT))
+		_upper.add_child(_oval(Vector3(0, head_y, -1.35), Vector3(3.2, 2.15, 1.45), VISOR))
+		_upper.add_child(_oval(Vector3(-0.65, head_y + 0.4, -1.97), Vector3(0.6, 0.24, 0.15), Color("#FFF5DF")))
+		# Soft contact shadow, a little wider than the boots so they sit in it.
+		_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
+	else:
+		_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
+		_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
+		_box(Vector3(0.0, 6.75, 0.0), Vector3(2.5, 2.5, 2.5), SUIT)
+		_box(Vector3(0.0, 6.75, -1.15), Vector3(2.0, 1.2, 0.5), VISOR)
 
 	# Only walkers have a carrier. Seated passengers and picker previews do not.
 	if player_id != "":
@@ -118,16 +151,22 @@ func set_seated(on: bool) -> void:
 	_seated = on
 	if _carrier != "":
 		_refresh_can()
-	var hip_height: float = HIP_VOXELS * VOXEL_M
+	var hip_height: float = _hip_voxels * VOXEL_M
 	var half_leg: Vector3 = Vector3.DOWN * (hip_height / 2.0)
 	var seated_center: Vector3 = half_leg.rotated(Vector3.RIGHT, SEATED_LEG_RAD)
 	_upper.position.y = -hip_height if on else 0.0
+	if CuteLook.enabled():
+		_upper.position.y += (_hip_voxels - HIP_VOXELS) * VOXEL_M
+		# The big round boots would sink into the seat.
+		seated_center.y += SEATED_BOOT_LIFT_M
+	if _shadow != null:
+		_shadow.visible = not on
 	if _coat_root != null:
 		_coat_root.position.y = _upper.position.y
 	for leg: MeshInstance3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
-		leg.position.y = seated_center.y if on else hip_height / 2.0
+		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
 	for arm: Node3D in _arms:
 		arm.rotation.x = SEATED_ARM_RAD if on else 0.0
@@ -165,7 +204,9 @@ func set_loadout(parts: Dictionary) -> void:
 				# Leg gear swings with its leg.
 				var side: int = 0 if at.x < 0.0 else 1
 				parent = _legs[side]
-				at -= Vector3(-0.75 if side == 0 else 0.75, HIP_VOXELS / 2.0, 0.0)
+				if CuteLook.enabled():
+					at.y *= _hip_voxels / HIP_VOXELS
+				at -= Vector3(-0.75 if side == 0 else 0.75, _hip_voxels / 2.0, 0.0)
 			var box: MeshInstance3D = _made(at, spec["size"], spec["color"])
 			parent.add_child(box)
 			_dressing.append(box)
@@ -275,18 +316,46 @@ func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	return made
 
 
+func _limb_mesh(diameter: float, length: float) -> CapsuleMesh:
+	var limb := CapsuleMesh.new()
+	limb.radius = diameter * VOXEL_M * 0.5
+	limb.height = length * VOXEL_M
+	limb.radial_segments = 16
+	limb.rings = 6
+	return limb
+
+
+func _oval(at: Vector3, size: Vector3, color: Color, pad: bool = false) -> MeshInstance3D:
+	var oval := _made(at, Vector3.ONE, color, pad)
+	var sphere := SphereMesh.new()
+	sphere.radius = VOXEL_M * 0.5
+	sphere.height = VOXEL_M
+	sphere.radial_segments = 24
+	sphere.rings = 12
+	oval.mesh = sphere
+	oval.scale = size
+	return oval
+
+
 func _made(at: Vector3, size: Vector3, color: Color, pad: bool = false) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size * VOXEL_M
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.9
-	mesh.material = material
 	if color == SUIT:
 		(_pads_materials if pad else _suit_materials).append(material)
 	if pad:
 		material.albedo_color = color.darkened(0.25)
 	var made := MeshInstance3D.new()
-	made.mesh = mesh
+	if CuteLook.enabled():
+		made.mesh = CuteLook.box_mesh(size * VOXEL_M, 0.42 if color == BOOT else 0.2)
+		made.material_override = material
+		material.roughness = 0.75
+		if color == VISOR:
+			material.roughness = 0.25
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = size * VOXEL_M
+		mesh.material = material
+		made.mesh = mesh
 	made.position = at * VOXEL_M
 	return made

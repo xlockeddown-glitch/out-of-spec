@@ -266,6 +266,11 @@ func test_plazas_build_follow_the_ground_and_free() -> String:
 	var none: Dictionary[Vector2i, int] = {}
 	plazas.build(none)
 	var want: int = StationLayout.plazas().size() * (StationPlazas.LAMPS_PER_PLAZA + 1)
+	if CuteLook.enabled():
+		# One sign each, and the lamps that have room beside the drawn paths.
+		want = StationLayout.plazas().size()
+		for plaza: Dictionary in StationLayout.plazas():
+			want += DrawnPosts.plaza_lamps(plaza).size()
 	var problem: String = ""
 	if plazas.get_child_count() != want:
 		problem = "Built %d posts, expected %d." % [plazas.get_child_count(), want]

@@ -1,6 +1,9 @@
 extends RefCounted
 ## The natural land: hills a rover can climb, that leave the farm and its uplink be.
 
+## The cute ground is one painted field, with its own colours.
+const CLASSIC_TESTS: Array[String] = ["test_level_ground_keeps_its_color"]
+
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const STEEPEST_DEG: float = 15.0
 const ANTENNA_M: float = 2.0
@@ -157,9 +160,9 @@ func test_level_ground_keeps_its_color() -> String:
 	var problem: String = ""
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
-			if Terrain.is_level(Vector2(x, z)) and absi(x) <= int(BiomeData.PLOT_HALF_M) and absi(z) <= int(BiomeData.PLOT_HALF_M) and not ground._tints[ground._index(x, z)].is_equal_approx(TerrainGround.ground_colour(&"farm")):
+			if Terrain.is_level(Vector2(x, z)) and absi(x) <= int(BiomeData.PLOT_HALF_M) and absi(z) <= int(BiomeData.PLOT_HALF_M) and not ground._tints[ground._index(x, z)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
 				problem = "Level ground is tinted at (%d, %d)." % [x, z]
-	if ground._tints[ground._index(48, 47)].is_equal_approx(TerrainGround.ground_colour(&"farm")):
+	if ground._tints[ground._index(48, 47)].is_equal_approx(TerrainGround.ground_colour(&"farm", false)):
 		problem = "A hill must not look like level ground."
 	ground.free()
 	return problem

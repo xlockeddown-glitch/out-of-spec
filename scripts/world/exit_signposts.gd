@@ -13,6 +13,8 @@ extends Node3D
 ## An exit is a road that starts at the farm's level circle (a spoke road, or a branch
 ## that leaves the farm); a fork is a branch that leaves another road further out.
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 ## How far the sign's post stands beside the road line: its footprint stays out of the
 ## 6 m lane strip even with the rover's half width (docs/design/layout_density.md section 2).
 const SIDE_M: float = 5.0
@@ -180,7 +182,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	wood.albedo_color = Color(0.32, 0.26, 0.2)
 	for entry: Dictionary in signs():
 		var id: StringName = entry["id"]
-		var at: Vector2 = entry["at"]
+		var at: Vector2 = DrawnPosts.exit_sign(entry) if CuteLook.enabled() else entry["at"]
 		var direction: Vector2 = entry["direction"]
 		var post := Node3D.new()
 		post.name = "Sign_%s" % id
@@ -231,6 +233,9 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			wing.rotation.y = 0.7 * side
 			arrow.add_child(wing)
 		post.add_child(arrow)
+		if CuteLook.enabled():
+			CuteProps.sign(pole, board, POST_HEIGHT_M, BOARD_SIZE)
+			CuteProps.arrow_trim(arrow)
 		# The same text again, floating and facing the camera, big enough to read from the cab.
 		var billboard: Label3D = TunnelLook.label(label.text, Vector3(0.0, BILLBOARD_HEIGHT_M, 0.0), BILLBOARD_UNLIT)
 		billboard.name = BILLBOARD_NAME
@@ -250,8 +255,12 @@ func refresh() -> void:
 	for id: StringName in _boards:
 		var open: bool = RoadLamps.is_open(id, level, audits)
 		_lit[id] = open
-		_boards[id].material_override = _lit_material if open else _unlit_material
-		_labels[id].modulate = Color(0.1, 0.07, 0.03) if open else Color(0.55, 0.55, 0.6)
+		if CuteLook.enabled():
+			_boards[id].material_override = TunnelLook.glow_mat(CuteProps.CREAM, 1.15) if open else TunnelLook.flat_mat(CuteProps.INK)
+			_labels[id].modulate = CuteProps.INK if open else CuteProps.CREAM
+		else:
+			_boards[id].material_override = _lit_material if open else _unlit_material
+			_labels[id].modulate = Color(0.1, 0.07, 0.03) if open else Color(0.55, 0.55, 0.6)
 		_billboards[id].modulate = BILLBOARD_LIT if open else BILLBOARD_UNLIT
 
 

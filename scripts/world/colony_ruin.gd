@@ -252,37 +252,53 @@ static func parked_at_entrance(rover_at: Vector3, speed_mps: float) -> bool:
 	return Vector2(rover_at.x, rover_at.z).distance_to(PARK_AT) <= PARK_REACH_M and absf(speed_mps) <= PARK_STOPPED_MPS
 
 
-## The outside prop: a drifted rock outcrop with a sunken airlock and a ramp down to it,
-## and a label. Voxel-style boxes [PLACEHOLDER look].
+## Both looks share the outcrop body and the entrance label.
 static func build_entrance() -> Node3D:
 	var root := Node3D.new()
 	root.name = "ColonyRuinEntrance"
 	var ground: float = Terrain.height(ENTRANCE_AT, {}, true)
 	root.position = Vector3(ENTRANCE_AT.x, ground, ENTRANCE_AT.y)
-	var rock: Material = TunnelLook.flat_mat(OUTCROP_COLOR)
-	var drift: Material = TunnelLook.flat_mat(DRIFT_COLOR)
-	var steel: Material = TunnelLook.flat_mat(AIRLOCK_COLOR)
 	var body := StaticBody3D.new()
 	body.name = "OutcropBody"
 	body.collision_layer = OUTCROP_LAYER
 	body.collision_mask = 0
 	root.add_child(body)
 	for block: Array in OUTCROP_BLOCKS:
-		root.add_child(TunnelLook.part(TunnelLook.box(block[0]), block[1], rock))
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = block[0]
 		shape.shape = box
 		shape.position = block[1]
 		body.add_child(shape)
+	var hab: PackedScene
+	if CuteLook.enabled():
+		hab = load("res://assets/voxels_cute/colony_hab.glb") as PackedScene
+	if hab != null:
+		var model := hab.instantiate()
+		model.name = "ColonyHab"
+		root.add_child(model)
+	else:
+		_build_outcrop(root)
+	root.add_child(TunnelLook.label(ENTRANCE_LABEL, Vector3(-1.0, 3.6, 0.0), LABEL_COLOR))
+	return root
+
+
+static func _build_outcrop(root: Node3D) -> void:
+	var rock: Material = TunnelLook.flat_mat(OUTCROP_COLOR)
+	var drift: Material = TunnelLook.flat_mat(DRIFT_COLOR)
+	var steel: Material = TunnelLook.flat_mat(AIRLOCK_COLOR)
+	for block: Array in OUTCROP_BLOCKS:
+		root.add_child(TunnelLook.part(TunnelLook.box(block[0]), block[1], rock))
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.0, 0.6, 5.0)), Vector3(-0.4, 0.3, -0.2), drift))
 	# The airlock: a steel frame sunk into the west face, with a ramp of boxes down to it.
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 2.2, 2.6)), Vector3(-1.1, 0.6, 0.0), steel))
 	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 1.6, 1.6)), Vector3(-1.2, 0.3, 0.0), TunnelLook.flat_mat(Color(0.15, 0.15, 0.16))))
 	for step: int in 3:
-		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.2, 1.8)), Vector3(-2.0 - float(step), -0.2 + float(step) * 0.12, 0.0), drift))
-	root.add_child(TunnelLook.label(ENTRANCE_LABEL, Vector3(-1.0, 3.6, 0.0), LABEL_COLOR))
-	return root
+		var at := Vector3(-2.0 - float(step), -0.2 + float(step) * 0.12, 0.0)
+		if CuteLook.enabled():
+			# Each step's top clears the ground under it, so the two do not flicker.
+			at.y = maxf(at.y, LandingDressing.highest_under(Vector4(ENTRANCE_AT.x + at.x, ENTRANCE_AT.y, 0.5, 0.9), {}, true) - root.position.y - 0.1 + CuteFloors.CLEAR_M)
+		root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.2, 1.8)), at, drift))
 
 
 ## The pad the rover parks on (body layer 2, as the other pads).

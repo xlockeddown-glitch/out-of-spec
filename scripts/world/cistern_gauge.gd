@@ -4,6 +4,8 @@ extends Node3D
 ## full as GameState.cistern_liters. It only reads the level, so a guest sees
 ## the host's. Water colors from VoxelWater, no glow.
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 ## Slot size in meters [PLACEHOLDER]: up the tank's body, in a steel frame.
 const SLOT_SIZE: Vector3 = Vector3(0.5, 1.2, 0.04)
 const FRAME_SIZE: Vector3 = Vector3(0.62, 1.32, 0.03)
@@ -19,7 +21,7 @@ var _color: Color = VoxelWater.SHALLOW
 
 
 func _ready() -> void:
-	var frame: MeshInstance3D = _box(FRAME_SIZE, FRAME_COLOR)
+	var frame: MeshInstance3D = _box(FRAME_SIZE, CuteProps.CREAM if CuteLook.enabled() else FRAME_COLOR)
 	frame.position.y = SLOT_SIZE.y * 0.5
 	add_child(frame)
 	var slot: MeshInstance3D = _box(SLOT_SIZE, SLOT_COLOR)
@@ -67,10 +69,13 @@ func _dim() -> void:
 
 
 func _box(size: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
 	var node := MeshInstance3D.new()
-	node.mesh = mesh
+	if CuteLook.enabled():
+		node.mesh = CuteProps.panel(size)
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		node.mesh = mesh
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0

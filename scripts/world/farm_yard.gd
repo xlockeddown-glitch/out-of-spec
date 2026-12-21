@@ -2,6 +2,8 @@ class_name FarmYard
 extends LandmarkDressing
 ## Visual farm supplies and a painted bay west of the plot.
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 # [PLACEHOLDER] Staging rows on the west side, clear of the south-east dome yard.
 const ROW_Z_M: Array[float] = [10.0, 12.5, 15.0]
 const CRATE_X_M: float = -14.5
@@ -48,6 +50,11 @@ static var _hose: TorusMesh
 
 
 static func _tool_rack(piece: Node3D) -> void:
+	if CuteLook.enabled():
+		CuteProps.tool_rack(piece)
+		for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			part.visibility_range_end = RANGE_M
+		return
 	var frame := Color(0.32, 0.37, 0.40)
 	for x: float in [-0.63, 0.63]:
 		primitive(piece, "box", Vector3(0.12, 1.12, 0.48), Vector3(x, 0.55, 0.0), frame)

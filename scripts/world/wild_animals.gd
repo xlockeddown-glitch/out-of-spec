@@ -71,7 +71,7 @@ func _build_groups() -> void:
 
 		var animals: Array[Dictionary] = []
 		var count: int = maxi(1, int(spec.get("group_size", 3)))
-		var model_path: String = str(spec.get("model_path", ""))
+		var model_path: String = CuteLook.model_path(str(spec.get("model_path", "")))
 		var model_scale: float = float(spec.get("model_scale", 0.1))
 		var scene: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
 

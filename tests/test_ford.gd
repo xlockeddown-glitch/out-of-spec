@@ -1,6 +1,9 @@
 extends RefCounted
 ## The wash under the arch: where it is, what it changes, and what it stops.
 
+## The classic look's voxel water; the cute pool is in test_cute_near_look.gd.
+const CLASSIC_TESTS: Array[String] = ["test_water_is_drawn_where_the_ground_is_wet"]
+
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 ## Fixed terrain seed so scatter placement never makes these tests flaky.

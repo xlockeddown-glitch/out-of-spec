@@ -724,6 +724,9 @@ func build(world_seed: int) -> void:
 	for cell: Vector2i in landmark_cells:
 		for index: int in props_at(cell):
 			_landmark_hidden[index] = true
+	for index: int in (_transforms.size() if CuteLook.enabled() else 0):
+		if DrawnPaths.on_drawn_path(Vector2(_transforms[index].origin.x, _transforms[index].origin.z), 0.4):
+			_landmark_hidden[index] = true
 	# _hidden stays empty here, so the first _refresh() hides these in the MultiMesh.
 	for group: Vector3i in _groups:
 		_add_group(group, kinds[group.y])
@@ -783,12 +786,25 @@ func _add_group(group: Vector3i, kind: StringName) -> void:
 
 
 func _mesh_of(kind: StringName) -> Mesh:
-	if _meshes.has(kind):
-		return _meshes[kind]
+	var cute_shard := kind == &"glass_shard" and CuteLook.enabled()
+	var key := &"glass_pebble" if cute_shard else kind
+	if _meshes.has(key):
+		return _meshes[key]
 	var recipe: Array = SMALL[kind]
 	var size: Vector3 = Vector3(recipe[1]) / _PARTS
+	var soft: Mesh = CuteNearLook.scatter_mesh(kind, size.y)
+	if soft != null:
+		_meshes[kind] = soft
+		return soft
 	var mesh: PrimitiveMesh
 	match recipe[0]:
+		Shape.PRISM when cute_shard:
+			var pebble := SphereMesh.new()
+			pebble.radius = minf(size.x, size.z) * 0.5
+			pebble.height = size.y
+			pebble.radial_segments = 12
+			pebble.rings = 6
+			mesh = pebble
 		Shape.PRISM:
 			var prism := PrismMesh.new()
 			prism.size = size
@@ -806,9 +822,11 @@ func _mesh_of(kind: StringName) -> Mesh:
 			box.size = size
 			mesh = box
 	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
+	material.vertex_color_use_as_albedo = not cute_shard
+	if cute_shard:
+		material.albedo_color = Color("#A094C6")
 	mesh.material = material
-	_meshes[kind] = mesh
+	_meshes[key] = mesh
 	return mesh
 
 
@@ -834,7 +852,10 @@ func _refresh() -> void:
 
 func _pack_group(group: Vector3i) -> void:
 	var multi: MultiMesh = _drawings[group]
-	var tint: Color = SMALL[SMALL.keys()[group.y]][2]
+	var kind: StringName = SMALL.keys()[group.y]
+	# The soft models bring their own colours.
+	var soft: bool = CuteNearLook.scatter_mesh(kind, float(SMALL[kind][1].y) / _PARTS) != null
+	var tint: Color = Color.WHITE if soft else SMALL[kind][2]
 	var origin := Vector3(group.x * CHUNK_M, 0, group.z * CHUNK_M)
 	var shown: int = 0
 	for index: int in _groups[group]:

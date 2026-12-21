@@ -58,6 +58,13 @@ static func ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, {}, true), at.y)
 
 
+## The turn that lays a level thing `half` meters either way on the slope at `at`.
+static func lean(at: Vector2, half: float) -> Basis:
+	var rise_x: float = ground(at + Vector2(half, 0)).y - ground(at - Vector2(half, 0)).y
+	var rise_z: float = ground(at + Vector2(0, half)).y - ground(at - Vector2(0, half)).y
+	return Basis(Quaternion(Vector3.UP, Vector3(-rise_x, 2.0 * half, -rise_z).normalized()))
+
+
 ## The model, or a plain box of `fallback` size so nothing breaks when a .glb is missing.
 static func model(parent: Node3D, file: String, voxel_m: float, fallback: Vector3) -> Node3D:
 	var found: Node3D = MaybeShed.model(parent, file, voxel_m)
@@ -108,7 +115,9 @@ static func build() -> ClaimPatch:
 	var root := ClaimPatch.new()
 	root.name = "ClaimPatch"
 	var truck := _piece(root, "RozRover", ClaimCase.ROVER_AT, 0.0)
-	model(truck, "marmalade_rover", 0.1, Vector3(6.0, 2.2, 6.0))
+	# The ground slopes here. A level puddle met it at the uphill edge, and the two flickered.
+	var body := model(truck, "marmalade_rover", 0.1, Vector3(6.0, 2.2, 6.0))
+	body.transform = Transform3D(lean(ClaimCase.ROVER_AT, 3.0), Vector3.ZERO) * body.transform
 	solid(truck, TRUCK_SIZE, TRUCK_OFFSET)
 	var board := _piece(root, "ClaimBoard", ClaimCase.BOARD_AT, FACE_VIEW_DEG)
 	model(board, "claim_board", 0.05, BOARD_SIZE)

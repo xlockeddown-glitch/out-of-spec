@@ -4,6 +4,12 @@ extends RefCounted
 ## and the land hashes (test_hills, test_land_240) stay as they are. No digging or
 ## stone on a road, but an old save with a dug road cell still loads.
 
+## These read the classic look's road colours off the ground; the cute look paints its own. The digging rules in this file run in both looks.
+const CLASSIC_TESTS: Array[String] = [
+	"test_a_road_is_painted_and_ground_off_it_is_not",
+	"test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it",
+]
+
 const WITH_ROAD: Array[StringName] = [&"lab_quarter", &"badlands", &"basalt_ridge", &"frost_flats", &"landing_field"]
 
 
@@ -165,8 +171,8 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	# Paint fades out before the last point under the ribbon, so the 1 m blend between
 	# points ends under the ribbon's edge, not beside it.
 	var last: float = BiomeData.ROAD_HALF_M - TerrainGround.ROAD_PAINT_INSET_M + TerrainGround.ROAD_PAINT_FADE_M
-	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m() + 0.1:
-		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m()]
+	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m(false) + 0.1:
+		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m(false)]
 	var ground := _ground()
 	var lean: PackedColorArray = ground._biome_lean()
 	var fail: String = ""

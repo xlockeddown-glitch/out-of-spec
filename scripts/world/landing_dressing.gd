@@ -11,6 +11,8 @@ extends Node3D
 ## terminal is clickable (a Clickable, layer 8, which blocks nothing); the panel
 ## is ShuttleUI. Every number is a stand-in [PLACEHOLDER].
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 const BIOME: StringName = &"landing_field"
 ## The slab's middle and its half-width (an 8 by 8 m slab), south of the biome's
 ## rover pad and its sign.
@@ -259,11 +261,15 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		_lit_material.emission_enabled = true
 		_lit_material.emission = Color(1.0, 0.7, 0.3)
 		_lit_material.emission_energy_multiplier = 2.5
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
-	concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	concrete.roughness = 0.95
-	VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
+	var concrete: StandardMaterial3D
+	if CuteLook.enabled():
+		concrete = CuteLook.cream_pad(SLAB_HALF_M)
+	else:
+		concrete = StandardMaterial3D.new()
+		concrete.albedo_texture = VoxelLook.pad_texture(SLAB_HALF_M, Color(0.56, 0.52, 0.48), 1)
+		concrete.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		concrete.roughness = 0.95
+		VoxelLook.pad_mapping(concrete, SLAB_HALF_M)
 	var screen_material := StandardMaterial3D.new()
 	screen_material.albedo_color = Color(0.1, 0.4, 0.38)
 	screen_material.emission_enabled = true
@@ -305,23 +311,30 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	beam.position = Vector3(0.0, 0.0, GANTRY_Z_M)
 	_gantry.add_child(beam)
 	_beam = beam
+	if CuteLook.enabled():
+		for post: MeshInstance3D in _posts:
+			CuteProps.column(post, GANTRY_HEIGHT_M, GANTRY_POST_M * 1.65, CuteProps.INK)
+		CuteProps.header(beam, GANTRY_X_M * 2.0 + GANTRY_POST_M, GANTRY_POST_M, CuteProps.CORAL)
 	add_child(_gantry)
 	# The terminal: a post, a screen on its north face and a clickable box.
 	_terminal = Node3D.new()
 	_terminal.name = "Terminal"
-	_terminal_post = VoxelRock.prop("station", Vector3(TERMINAL_HALF.x * 2.0, TERMINAL_HEIGHT_M, TERMINAL_HALF.y * 2.0), PROP_STEEL)
-	_terminal_post.name = "Kiosk"
-	_terminal.add_child(_terminal_post)
-	var screen := MeshInstance3D.new()
-	screen.name = "Screen"
-	var screen_mesh := BoxMesh.new()
-	screen_mesh.size = Vector3(TERMINAL_HALF.x * 2.0 - 0.1, 0.55, 0.05)
-	screen_mesh.material = screen_material
-	screen.mesh = screen_mesh
-	screen.position = Vector3(0.0, 0.0, -TERMINAL_HALF.y - 0.05)
-	screen.rotation_degrees = Vector3(12.0, 0.0, 0.0)
-	_screen = screen
-	_terminal.add_child(screen)
+	if CuteLook.enabled():
+		_build_cute_kiosk(screen_material)
+	else:
+		_terminal_post = VoxelRock.prop("station", Vector3(TERMINAL_HALF.x * 2.0, TERMINAL_HEIGHT_M, TERMINAL_HALF.y * 2.0), PROP_STEEL)
+		_terminal_post.name = "Kiosk"
+		_terminal.add_child(_terminal_post)
+		var screen := MeshInstance3D.new()
+		screen.name = "Screen"
+		var screen_mesh := BoxMesh.new()
+		screen_mesh.size = Vector3(TERMINAL_HALF.x * 2.0 - 0.1, 0.55, 0.05)
+		screen_mesh.material = screen_material
+		screen.mesh = screen_mesh
+		screen.position = Vector3(0.0, 0.0, -TERMINAL_HALF.y - 0.05)
+		screen.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+		_screen = screen
+		_terminal.add_child(screen)
 	terminal_click = Clickable.new()
 	terminal_click.name = "TerminalClick"
 	terminal_click.collision_layer = 8
@@ -346,6 +359,42 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_build_landmarks()
 	settle(dug)
 	refresh()
+
+
+## The barrel stretches with the ground. The display stays just below the canopy.
+func _build_cute_kiosk(screen_material: StandardMaterial3D) -> void:
+	const TEAL := Color("#397577")
+	const APRICOT := Color("#F58C50")
+	var barrel := CylinderMesh.new()
+	barrel.height = TERMINAL_HEIGHT_M
+	barrel.top_radius = 0.39
+	barrel.bottom_radius = 0.43
+	barrel.radial_segments = 24
+	_terminal_post = MeshInstance3D.new()
+	_terminal_post.name = "Kiosk"
+	_terminal_post.mesh = barrel
+	_terminal_post.scale.z = TERMINAL_HALF.y / TERMINAL_HALF.x
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = Color("#FFE9B9")
+	_terminal_post.material_override = enamel
+	_terminal.add_child(_terminal_post)
+	LandmarkDressing.primitive(_terminal_post, "sphere", Vector3(1.02, 0.3, 1.02),
+		Vector3.DOWN * 0.61, TEAL, 0.0)
+	LandmarkDressing.primitive(_terminal_post, "cylinder", Vector3(0.89, 0.09, 0.89),
+		Vector3.DOWN * 0.44, APRICOT, 0.0)
+	LandmarkDressing.primitive(_terminal_post, "sphere", Vector3(1.1, 0.42, 1.14),
+		Vector3.UP * 0.62, APRICOT, 0.0)
+	# A small porthole on the side visible from the field.
+	LandmarkDressing.primitive(_terminal_post, "sphere", Vector3(0.47, 0.47, 0.21),
+		Vector3(0, 0.13, 0.36), TEAL, 0.0)
+	LandmarkDressing.primitive(_terminal_post, "sphere", Vector3(0.32, 0.32, 0.13),
+		Vector3(0, 0.13, 0.43), Color("#96EADB"), 0.0)
+	_screen = LandmarkDressing.primitive(_terminal, "sphere", Vector3(0.72, 0.44, 0.18),
+		Vector3.FORWARD * 0.36, TEAL, 0.0)
+	_screen.name = "Screen"
+	_screen.material_override = screen_material
+	LandmarkDressing.primitive(_screen, "sphere", Vector3(1.16, 1.28, 1.3),
+		Vector3.BACK * 0.34, TEAL, 0.0)
 
 
 ## Re-seats everything on the ground as `dug` leaves it, as FrostDressing does: the
@@ -383,6 +432,8 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 func _seat(post: MeshInstance3D, foot: float, top: float, height: float) -> void:
 	post.position.y = (top + foot) * 0.5
 	post.scale.y = (top - foot) / height
+	if CuteLook.enabled():
+		CuteProps.hold_trims(post, height)
 
 
 ## Lights the pad when the Landing Field is open, dark otherwise, and refreshes the Larder crate.

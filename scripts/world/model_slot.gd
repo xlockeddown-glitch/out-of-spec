@@ -40,6 +40,8 @@ func _ready() -> void:
 ## Loads `path` in place of the greybox (or the current model). Returns false and
 ## leaves things as they are if the file is missing or is not a scene.
 func swap_model(path: String) -> bool:
+	var requested_path: String = path
+	path = CuteLook.model_path(path)
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return false
 	var scene := load(path) as PackedScene
@@ -62,12 +64,18 @@ func swap_model(path: String) -> bool:
 		OccluderFade.convert_tree(instance)
 	add_child(instance)
 	_model = instance
-	model_path = path
+	model_path = requested_path
 	return true
 
 
 func has_model() -> bool:
 	return _model != null
+
+
+## Moves only the loaded model up; hints and colliders under this node stay put.
+func raise_model(by_m: float) -> void:
+	if _model != null:
+		_model.position.y += by_m
 
 
 ## Shows or hides a named part of the loaded model (e.g. "emit_fiber"). Returns

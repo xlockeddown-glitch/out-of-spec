@@ -1,6 +1,9 @@
 extends RefCounted
 ## Slice 313: irregular stones, voxel landing props, crust, decals, crystal fissures.
 
+## These measure the classic look's voxel props; the cute ones are round.
+const CLASSIC_TESTS: Array[String] = ["test_landing_props_are_not_plain_primitives", "test_cooled_flow_is_a_crust_not_a_flat_colour"]
+
 
 func test_stone_meshes_match_the_seed() -> String:
 	var size := Vector3(3.0, 2.5, 2.5)

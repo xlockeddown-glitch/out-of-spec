@@ -1,16 +1,19 @@
 extends RefCounted
 ## Slice 317: the crisp road ribbon.
 
+## The cute look paints its roads on the ground and draws no ribbons.
+const CLASSIC_TESTS: Array[String] = ["test_ribbon_in_the_farm_is_display_only"]
+
 
 func test_bands_are_crisp_and_ordered() -> String:
-	var bands: Array[Array] = RoadSurface.bands()
-	var edge: float = -RoadSurface.reach_m()
+	var bands: Array[Array] = RoadSurface.bands(false)
+	var edge: float = -RoadSurface.reach_m(false)
 	for band: Array in bands:
 		if not is_equal_approx(band[0], edge) or band[1] <= band[0]:
 			return "The bands leave a gap or overlap at %.2f" % edge
 		edge = band[1]
-	if not is_equal_approx(edge, RoadSurface.reach_m()):
-		return "The bands end at %.2f, not %.2f" % [edge, RoadSurface.reach_m()]
+	if not is_equal_approx(edge, RoadSurface.reach_m(false)):
+		return "The bands end at %.2f, not %.2f" % [edge, RoadSurface.reach_m(false)]
 	var body: Array = bands[2]
 	if bands[1][3] == body[3] or bands[0][3] == body[3] or bands[0][3] == bands[1][3]:
 		return "Body, edge line and kerb need three colours"
@@ -18,7 +21,7 @@ func test_bands_are_crisp_and_ordered() -> String:
 		return "The edge line should be darker and the kerb lighter than the body"
 	if body[2] <= bands[1][2] or bands[1][2] < bands[0][2] or bands[0][2] <= 0.0:
 		return "The body must sit highest, then the lines, then the kerb, all above the ground"
-	if RoadSurface.reach_m() > BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M:
+	if RoadSurface.reach_m(false) > BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M:
 		return "The ribbon reaches past the road's reserved strip"
 	return ""
 
@@ -28,11 +31,11 @@ func test_ribbon_follows_the_ground_and_every_road() -> String:
 	if lines.is_empty():
 		return "No roads"
 	for line: Array in lines:
-		var rows: Array[Array] = RoadSurface.samples(line)
+		var rows: Array[Array] = RoadSurface.samples(line, false)
 		for i: int in range(1, rows.size()):
 			if (rows[i][0] as Vector2).distance_to(rows[i - 1][0]) > RoadSurface.STEP_M + 0.001:
 				return "Ribbon samples are more than %.1f m apart" % RoadSurface.STEP_M
-		var mesh: ArrayMesh = RoadSurface.line_mesh(line, {})
+		var mesh: ArrayMesh = RoadSurface.line_mesh(line, {}, null, false)
 		if mesh == null:
 			return "A road line has no ribbon"
 		var arrays: Array = mesh.surface_get_arrays(0)
@@ -87,10 +90,10 @@ func test_ribbon_in_the_farm_is_display_only() -> String:
 
 func test_dug_cells_cut_the_ribbon() -> String:
 	var line: Array = BiomeData.road_lines()[0]
-	var whole: ArrayMesh = RoadSurface.line_mesh(line, {})
+	var whole: ArrayMesh = RoadSurface.line_mesh(line, {}, null, false)
 	var mid: Vector2 = (line[0] as Vector2).lerp(line[1], 0.5)
 	var cell: Vector2i = Terrain.cell_at(mid)
-	var cut: ArrayMesh = RoadSurface.line_mesh(line, {cell: 1})
+	var cut: ArrayMesh = RoadSurface.line_mesh(line, {cell: 1}, null, false)
 	var before: int = (whole.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var after: int = (cut.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	if after >= before:

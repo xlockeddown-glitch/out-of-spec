@@ -10,6 +10,7 @@ var _title: Label
 var _text: Label
 var _note: Label
 var _reduced_effects_button: CheckButton
+var _classic_look_button: CheckButton
 var _resume_button: Button
 var _quit_button: Button
 var _glyph: Label
@@ -70,6 +71,13 @@ func _ready() -> void:
 	var notes: Button = ScopeTheme.button("Open playtest notes folder", 18)
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
+	_classic_look_button = CheckButton.new()
+	_classic_look_button.name = "ClassicLookButton"
+	_classic_look_button.text = "Classic look (from the next start)"
+	_classic_look_button.add_theme_font_size_override(&"font_size", 18)
+	_classic_look_button.button_pressed = not GameSettings.cute_look()
+	_classic_look_button.toggled.connect(func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
+	body.add_child(_classic_look_button)
 	body.add_child(_reduced_effects_button)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_resume_button.pressed.connect(close)
@@ -123,6 +131,8 @@ func open() -> void:
 	_disarm()
 	if _reduced_effects_button != null:
 		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
+	if _classic_look_button != null:
+		_classic_look_button.set_pressed_no_signal(not GameSettings.cute_look())
 	var alone: bool = is_alone()
 	_apply(alone)
 	_text.text = _body(alone)

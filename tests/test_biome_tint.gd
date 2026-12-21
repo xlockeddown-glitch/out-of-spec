@@ -2,6 +2,12 @@ extends RefCounted
 ## The ground's normal look leans toward its biome (biomes.md section 6, step 5).
 ## Heights never change, so the land hashes (test_hills, test_land_240) stay frozen.
 
+## These read the classic look's biome colours; the cute look paints its own.
+const CLASSIC_TESTS: Array[String] = [
+	"test_deep_in_each_biome_the_tint_leans_to_its_colour",
+	"test_the_farm_centre_is_the_green_ground",
+]
+
 ## The most a neighbouring pair of points (1 m apart) may differ in any channel of the
 ## biome multiplier: no hard line at a biome edge [PLACEHOLDER].
 const STEP_MAX: float = 0.08
@@ -35,12 +41,12 @@ func test_deep_in_each_biome_the_tint_leans_to_its_colour() -> String:
 			break
 		var plain: Color = ground._tint(Terrain.natural(at))
 		var got: Color = ground._tints[ground._index(at.x, at.y)]
-		var want: Color = TerrainGround.ground_colour(id)
+		var want: Color = TerrainGround.ground_colour(id, false)
 		if _distance(got, want) >= _distance(plain, want):
 			fail = "The ground at the centre of %s is no nearer its colour than the height tint." % id
 			break
 		# Deep in, the lean is the biome's full strength, not a trace of it.
-		var full: Color = plain * TerrainGround.ground_colour(id)
+		var full: Color = plain * TerrainGround.ground_colour(id, false)
 		if _distance(got, full) > 0.02:
 			fail = "The ground at the centre of %s does not lean the full way." % id
 			break
@@ -53,7 +59,7 @@ func test_the_farm_centre_is_the_green_ground() -> String:
 	var fail: String = ""
 	for at: Vector2i in [Vector2i(0, 0), Vector2i(6, -5), Vector2i(-10, 8)]:
 		var got: Color = ground._tints[ground._index(at.x, at.y)]
-		var want: Color = ground._tint(Terrain.natural(at)) * TerrainGround.ground_colour(&"farm")
+		var want: Color = ground._tint(Terrain.natural(at)) * TerrainGround.ground_colour(&"farm", false)
 		if _distance(got, want) > 0.02:
 			fail = "The farm tint at %s is not the farm green." % at
 	ground.free()
@@ -130,8 +136,8 @@ func test_digging_keeps_the_biome_tint() -> String:
 
 func test_the_ground_shader_still_tells_the_dark_and_brown_biomes_apart() -> String:
 	var base: Color = TerrainGround.GROUND_BASE
-	var basalt: Color = TerrainGround.ground_colour(&"basalt_ridge") * base
-	var badlands: Color = TerrainGround.ground_colour(&"badlands") * base
+	var basalt: Color = TerrainGround.ground_colour(&"basalt_ridge", false) * base
+	var badlands: Color = TerrainGround.ground_colour(&"badlands", false) * base
 	if basalt.get_luminance() > badlands.get_luminance() * 0.75:
 		return "Basalt is not clearly darker than the Badlands on screen."
 	if badlands.r <= badlands.g:

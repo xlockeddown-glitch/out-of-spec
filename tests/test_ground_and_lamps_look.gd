@@ -2,6 +2,9 @@ extends RefCounted
 ## Slice 341. The headless shader check covers the resource and its uniforms.
 ## The renderer still needs to compile and draw it in the farm.
 
+## The cute ground is one painted field, with its own colours.
+const CLASSIC_TESTS: Array[String] = ["test_ground_alpha_and_height"]
+
 
 func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	var saved: float = GameClock.elapsed_days
@@ -35,9 +38,19 @@ func test_plaza_heads_follow_the_clock_and_storm() -> String:
 	return fail
 
 
+## The cute look leaves out a plaza lamp that has no room beside the drawn paths.
+func _lamps_wanted() -> int:
+	if not CuteLook.enabled():
+		return StationLayout.plazas().size() * StationPlazas.LAMPS_PER_PLAZA
+	var wanted: int = 0
+	for plaza: Dictionary in StationLayout.plazas():
+		wanted += DrawnPosts.plaza_lamps(plaza).size()
+	return wanted
+
+
 func _check_heads(plazas: StationPlazas, lit: bool) -> String:
 	var heads: Array[Node] = plazas.find_children("Head", "MeshInstance3D", true, false)
-	if heads.is_empty() or heads.size() != StationLayout.plazas().size() * StationPlazas.LAMPS_PER_PLAZA:
+	if heads.is_empty() or heads.size() != _lamps_wanted():
 		return "Missing plaza heads."
 	for head: MeshInstance3D in heads:
 		var mat := head.material_override as StandardMaterial3D
@@ -95,7 +108,7 @@ func test_detail_map_and_shader() -> String:
 
 
 func test_road_ribbon_alpha() -> String:
-	var mesh: ArrayMesh = RoadSurface.line_mesh(BiomeData.road(&"frost_flats"), {})
+	var mesh: ArrayMesh = RoadSurface.line_mesh(BiomeData.road(&"frost_flats"), {}, null, false)
 	if mesh == null:
 		return "Missing road ribbon."
 	var colours: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -118,7 +131,7 @@ func test_ground_alpha_and_height() -> String:
 			fail = "Detail on paint at %s." % at
 	for p: Vector2i in [Vector2i.ZERO, Vector2i(-70, -118), Vector2i(0, -95)]:
 		var i: int = ground._index(p.x, p.y)
-		var expected: Color = ground._tint(Terrain.natural(p)) * TerrainGround.ground_colour(BiomeData.biome_at(Vector2(p)))
+		var expected: Color = ground._tint(Terrain.natural(p)) * TerrainGround.ground_colour(BiomeData.biome_at(Vector2(p)), false)
 		if ground._tints[i].a != 1.0 or not ground._tints[i].is_equal_approx(expected):
 			fail = "Open tint changed at %s." % p
 		if not is_equal_approx(ground._heights[i], Terrain.point_height(p, GameState.dug)):

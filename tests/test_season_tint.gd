@@ -1,6 +1,9 @@
 extends RefCounted
 ## Slice 315: spring, summer and autumn read clearly apart by ground tint and sky; winter is unchanged.
 
+## The cute look keeps one sky all year.
+const CLASSIC_TESTS: Array[String] = ["test_day_night_writes_the_season_sky"]
+
 const TINTED: Array[StringName] = [&"spring", &"summer", &"autumn"]
 const MIN_GROUND_GAP: float = 0.25
 

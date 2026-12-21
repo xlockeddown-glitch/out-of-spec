@@ -4,6 +4,12 @@ extends RefCounted
 ## Mine isolation, zero added collision on decorations, fresh materials, and
 ## clean teardown with restored GameState.
 
+## These read the classic rock's material. The cute rock has its own shader, coloured by the blocks alone.
+const CLASSIC_TESTS: Array[String] = [
+	"test_ice_caves_scene_builds_with_ice_look_in_hub_and_depth_one",
+	"test_lava_tubes_and_colony_mine_do_not_get_ice_look",
+]
+
 const SEED: int = 424242
 
 

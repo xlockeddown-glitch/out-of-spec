@@ -12,6 +12,8 @@ extends Node3D
 ## OmniLight, only an emissive head. Nothing is saved or sent: it reads lab_xp and
 ## audit_log, which a guest already has.
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 ## Metres along a road to the first lamp, then between lamps [PLACEHOLDER].
 const FIRST_M: float = 3.0
 const SPACING_M: float = 12.0
@@ -223,6 +225,8 @@ static func glow_now() -> bool:
 
 ## Shared by the roads and the always-open plazas.
 static func head_material(glowing: bool) -> StandardMaterial3D:
+	if CuteLook.enabled():
+		return TunnelLook.glow_mat(CuteProps.GOLD, 2.5) if glowing else TunnelLook.flat_mat(CuteProps.CREAM)
 	if _unlit_material == null:
 		_unlit_material = StandardMaterial3D.new()
 		_unlit_material.albedo_color = Color(0.16, 0.16, 0.18)
@@ -255,7 +259,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for id: StringName in lamp_ids():
 		var heads: Array = []
 		var index: int = 0
-		for at: Vector2 in spots(id):
+		for at: Vector2 in (DrawnPosts.lamps(id) if CuteLook.enabled() else spots(id)):
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)
@@ -275,6 +279,8 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 			head.mesh = head_mesh
 			head.position = Vector3(0.0, POST_HEIGHT_M + HEAD_SIZE_M * 0.5, 0.0)
 			post.add_child(head)
+			if CuteLook.enabled():
+				CuteProps.lantern(pole, head, POST_HEIGHT_M, HEAD_SIZE_M)
 			add_child(post)
 			_posts.append(post)
 			heads.append(head)

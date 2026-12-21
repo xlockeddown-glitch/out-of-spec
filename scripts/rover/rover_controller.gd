@@ -225,6 +225,11 @@ func _ready() -> void:
 	_apply_upgrades()
 	floor_snap_length = ground_snap_m
 	_visual = get_node_or_null("VisualRoot") as Node3D
+	if CuteLook.enabled():
+		# Soft contact shadow sized to the wheelbase. Parented to the body, not VisualRoot,
+		# so it does not inherit the acceleration/cornering lean and stays on the ground.
+		CuteLook.add_blob_shadow(self, Vector2(1.2, 1.55) * CuteLook.rover_scale, 0.8, CuteLook.BLOB_LIFT_M)
+		_cute_rover_parts()
 	_start_transform = global_transform
 	_apply_player_tint()
 	_show_place()
@@ -660,6 +665,32 @@ func _lie_on_ground(delta: float) -> void:
 	# Another player's rover is told its height late, so it is seen on the ground.
 	var sits_m: float = middle_m - (global_position.y if _following else highest_m)
 	_visual.position.y = lerpf(_visual.position.y, sits_m, share)
+	# The cute contact shadow lies on the ground like the tyres, but without the lean.
+	var blob := get_node_or_null(^"CuteBlobShadow") as Node3D
+	if blob != null:
+		blob.basis = Basis(_tip)
+		blob.position.y = _visual.position.y + CuteLook.BLOB_LIFT_M
+
+
+## Cute look only: the mascot model is drawn bigger than the collision, and the
+## parts outside the ModelSlot follow it. The Antenna marker stays put (the uplink
+## line-of-sight ray starts there), so gameplay is unchanged.
+func _cute_rover_parts() -> void:
+	# A copy of a live rover inherits its slot scale and lamp position. The
+	# readout resets its own position in _ready(), so always seat it again.
+	var scaled := has_meta(&"cute_rover_scaled")
+	var slot := _visual as ModelSlot
+	if slot != null and not scaled:
+		slot.model_scale *= CuteLook.rover_scale
+		if slot.has_model():
+			slot.swap_model(slot.model_path)
+	for child: Node in get_children():
+		if child is CabReadout and slot != null and slot.has_model():
+			# Off the hood (it sat on the eyes), onto the back of the cab roof.
+			(child as Node3D).position = CuteLook.ROVER_READOUT_AT * CuteLook.rover_scale
+		elif child is RoverLights and not scaled:
+			(child as Node3D).position *= CuteLook.rover_scale
+	set_meta(&"cute_rover_scaled", true)
 
 
 ## Roll into turns and pitch on throttle and brake, measured from how the body
@@ -1015,6 +1046,8 @@ func _refresh_loadout() -> void:
 	_look_node = Loadout.build_look(parts)
 	if _look_node == null:
 		return
+	if CuteLook.enabled():
+		_look_node.scale *= CuteLook.rover_scale
 	(_visual if _visual != null else self).add_child(_look_node)
 
 

@@ -351,7 +351,7 @@ func _roz() -> void:
 	_box(_upper, Vector3(0, 0.18, -1.5), Vector3(3.16, 2.12, 0.76), sage)
 	_box(_upper, Vector3(-0.58, -0.12, -2.08), Vector3(1.36, 1.08, 0.36), moss)
 	_box(_upper, Vector3(-0.58, 0.32, -2.26), Vector3(1.46, 0.22, 0.12), sage)
-	_box(_upper, Vector3(0, 2.02, -0.16), Vector3(3.12, 0.51, 2.74), red)
+	_box(_upper, Vector3(0, 2.12, -0.16), Vector3(3.12, 0.51, 2.74), red)
 	_box(_upper, Vector3(0, 1.8, -1.63), Vector3(0.94, 0.94, 0.31), red).rotation.z = PI / 4
 	for i: int in 2:
 		var s: float = SIDES[i]

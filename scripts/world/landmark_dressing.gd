@@ -94,6 +94,11 @@ static func _mesh(shape: String) -> PrimitiveMesh:
 				cylinder.height = 1.0
 				cylinder.radial_segments = 24
 				_meshes[shape] = cylinder
+			"sphere":
+				var sphere := SphereMesh.new()
+				sphere.radial_segments = 20
+				sphere.rings = 10
+				_meshes[shape] = sphere
 			"rock":
 				var rock := SphereMesh.new()
 				rock.radial_segments = 6
@@ -126,7 +131,7 @@ static func primitive(piece: Node3D, shape: String, size: Vector3, offset: Vecto
 
 
 static func model(piece: Node3D, file: String, voxel_m: float) -> Node3D:
-	var scene := load("res://assets/voxels/" + file + ".glb") as PackedScene
+	var scene := load(CuteLook.model_path("res://assets/voxels/" + file + ".glb")) as PackedScene
 	if scene == null:
 		return null
 	var instance := scene.instantiate() as Node3D

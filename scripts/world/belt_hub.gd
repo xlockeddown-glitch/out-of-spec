@@ -13,6 +13,8 @@ extends PhobosHub
 ## booking (GameState.book_long_haul), not a quest. Every shape, colour and line is a
 ## [PLACEHOLDER].
 
+const CuteProps = preload("res://scripts/world/cute_props.gd")
+
 ## The place this hub is.
 const BELT: String = "asteroid_belt"
 
@@ -266,7 +268,7 @@ func _build_ground_dressing() -> void:
 		placed += 1
 	for i: int in DRESS_PROPS.size():
 		var entry: Array = DRESS_PROPS[i]
-		var scene: PackedScene = load("res://assets/voxels/%s.glb" % String(entry[0])) as PackedScene
+		var scene: PackedScene = load(CuteLook.model_path("res://assets/voxels/%s.glb" % String(entry[0]))) as PackedScene
 		if scene == null:
 			continue
 		var prop: Node3D = scene.instantiate() as Node3D
@@ -414,6 +416,8 @@ func _build_dock() -> void:
 	add_child(_part("ShuttleWingB", at + Vector3(1.0, 0.5, 3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
 	MoonLook.add_shuttle_detail(self, HULL, HULL_WING)
 	add_child(_part("DockGantry", at + Vector3(5.6, 2.0, 0.0), Vector3(0.6, 4.0, 5.0), HAB, true))
+	if CuteLook.enabled():
+		CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
 	add_child(_label("DOCK", at + Vector3(0.0, 4.2, 0.0), 40, MoonLook.SCREEN_GLOW))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"

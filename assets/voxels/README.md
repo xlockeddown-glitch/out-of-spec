@@ -18,7 +18,7 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `substrate_frontier_moss.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.2 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `substrate_rust_sand.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.1 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
-| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | |
+| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | OuterFill in Landing Field (cute look). |
 | `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
 | `lab_quarter_pad.glb` | Pale equipment pads beside the Lab Quarter relay road (`LabQuarterDressing`) | |
 | `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |
@@ -56,11 +56,11 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |
 | `relay_mast.glb` | Mast and dish (`SatelliteRelay/MastModel`) | Model the spool bay empty; the spool is game-driven. |
-| `boulder_a.glb` … `boulder_d.glb` | Farm boulders (`Rocks/Rock<A–D>/Model`) | 0.2 m voxels, origin at ground level. Each fills its rock's box collider, except that B's model is 3.6 m tall against a 3.5 m collider. Built from Gemini's layer grids (`tools/voxgen/sheets/boulder_a.txt` … `boulder_d.txt`). |
+| `boulder_a.glb` … `boulder_d.glb` | Farm boulders (`Rocks/Rock<A–D>/Model`) | 0.2 m voxels, origin at ground level. Each fills its rock's box collider, except that B's model is 3.6 m tall against a 3.5 m collider. Built from Gemini's layer grids (`tools/voxgen/sheets/boulder_a.txt` … `boulder_d.txt`). MapFillNear uses the cute variant for rock gardens with smaller A and B boulders. |
 | `tarantula_exuvia.glb` | Molted skin left after a molt (shown in the terrarium while the spider is molted and until the morning after the spool is taken) | 0.1 m voxels like `curlyhair`, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/tarantula_exuvia.txt`). |
 | `soil_moisture_probe.glb` | Hand soil-moisture probe with a front dial (`SoilProbeModel` in the farm, beside the irrigation junction) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/soil_moisture_probe.txt`). |
 | `steering_encoder_jig.glb` | Steering-encoder calibration jig (`EncoderJig` in the farm, beside the field calibration pad) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid, with Z = 2 corrected by Gemini Neon (`tools/voxgen/sheets/steering_encoder_jig.txt`). |
-| `field_survey_tripod.glb` | Survey tripod with a target head (`FieldCalPad/Tripod` in the farm) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid for Z = 0 and Gemini Neon's corrected grids for Z = 1 to 13 (`tools/voxgen/sheets/field_survey_tripod.txt`). |
+| `field_survey_tripod.glb` | Survey tripod with a target head (`FieldCalPad/Tripod` in the farm) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid for Z = 0 and Gemini Neon's corrected grids for Z = 1 to 13 (`tools/voxgen/sheets/field_survey_tripod.txt`). MapFillNear uses the cute variant for survey camps. OuterFill in Lab Quarter (cute look). |
 | `crop_stage_0.glb` | Sun-pod crop, growth stage 0: seeded mound (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_0.txt`). |
 | `crop_stage_1.glb` | Sun-pod crop, growth stage 1: twin-leaf sprout (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_1.txt`). |
 | `crop_stage_2.glb` | Sun-pod crop, growth stage 2: leafy stalk and tight bud (on planted farm cells) | 0.1 m voxels, origin at ground level. Built from Gemini's layer grid (`tools/voxgen/sheets/crop_stage_2.txt`). |
@@ -73,12 +73,12 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `tuber_stage_wilted.glb` | Fiber-tuber crop, wilted: soft-rotted (on cells planted with Dust Turnip) | 0.1 m voxels, origin at ground level. Built from Ryan's Fiber-Tuber grid (`tools/voxgen/sheets/tuber_stage_wilted.txt`). |
 | `live_tarantula.glb` | Live Curlyhair, matching the exuvia (`Terrarium/Tarantula/SpiderModel`; replaced `curlyhair.glb` on 2026-11-22) | 0.1 m voxels, origin at ground level, same footprint as `curlyhair`. Built from Ryan's Pack 3 grid (`tools/voxgen/sheets/live_tarantula.txt`). |
 | `irrigation_junction.glb` | Drip-line valve and manifold junction (in the farm, just outside the plot's front edge) | 0.1 m voxels, origin at ground level. Built from Ryan's Pack 3 grid (`tools/voxgen/sheets/irrigation_junction.txt`). |
-| `mesa_scrub_bush.glb` | Wind-bent sage scrub, 2.0 m across and 1.6 m tall (two in the farm, scattered outside the plot) | 0.2 m voxels, origin at ground level. Built from Ryan's Plateau Clutter grid (`tools/voxgen/sheets/mesa_scrub_bush.txt`). |
-| `scatter_pebbles_cluster.glb` | Three flat-topped plateau cobbles, 2.0 m × 1.6 m (two in the farm, scattered outside the plot) | 0.2 m voxels, origin at ground level. Built from Ryan's Plateau Clutter grid (`tools/voxgen/sheets/scatter_pebbles_cluster.txt`). |
+| `mesa_scrub_bush.glb` | Wind-bent sage scrub, 2.0 m across and 1.6 m tall (two in the farm, scattered outside the plot) | 0.2 m voxels, origin at ground level. Built from Ryan's Plateau Clutter grid (`tools/voxgen/sheets/mesa_scrub_bush.txt`). MapFillNear uses the cute variant for bird baths and rock gardens. |
+| `scatter_pebbles_cluster.glb` | Three flat-topped plateau cobbles, 2.0 m × 1.6 m (two in the farm, scattered outside the plot) | 0.2 m voxels, origin at ground level. Built from Ryan's Plateau Clutter grid (`tools/voxgen/sheets/scatter_pebbles_cluster.txt`). OuterFill in Basalt Ridge and Landing Field (cute look). |
 | `mesa_dry_stump.glb` | Sun-bleached dry stump on red dust, 1.2 m tall (two in the farm, scattered outside the plot) | 0.2 m voxels, origin at ground level. Built from Ryan's Plateau Clutter grid (`tools/voxgen/sheets/mesa_dry_stump.txt`). |
 | `water_cistern.glb` | Steel water cistern with pipe outlets and a brass handwheel, 1.6 m across and 1.8 m tall (in the farm, beside the irrigation junction) | 0.1 m voxels, origin at ground level. Built from Ryan's Farm Logistics grid (`tools/voxgen/sheets/water_cistern.txt`). |
-| `harvest_crate.glb` | Safety-orange crate packed with sun-pods, 1.0 m × 0.8 m × 0.6 m (in the farm, at the plot's front edge) | 0.1 m voxels, origin at ground level. Built from Ryan's Farm Logistics grid (`tools/voxgen/sheets/harvest_crate.txt`). |
-| `shipping_pallet.glb` | Slatted wood pallet with steel corner shoes, 1.4 m × 1.2 m × 0.3 m (in the farm, beside the harvest crate) | 0.1 m voxels, origin at ground level. Built from Ryan's Farm Logistics grid (`tools/voxgen/sheets/shipping_pallet.txt`). |
+| `harvest_crate.glb` | Safety-orange crate packed with sun-pods, 1.0 m × 0.8 m × 0.6 m (in the farm, at the plot's front edge) | 0.1 m voxels, origin at ground level. Built from Ryan's Farm Logistics grid (`tools/voxgen/sheets/harvest_crate.txt`). MapFillNear uses the cute variant for survey camps. OuterFill in Landing Field (cute look). |
+| `shipping_pallet.glb` | Slatted wood pallet with steel corner shoes, 1.4 m × 1.2 m × 0.3 m (in the farm, beside the harvest crate) | 0.1 m voxels, origin at ground level. Built from Ryan's Farm Logistics grid (`tools/voxgen/sheets/shipping_pallet.txt`). MapFillNear uses the cute variant for supply drops. OuterFill in Landing Field (cute look). |
 | `dry_gulch_straight.glb` | Dry wash channel along X between 1.2 m banks, a seamless 2.0 m terrain tile (six in a row in the farm, behind the plot) | 0.2 m voxels, origin at the center of the 2.0 m cell on the ground. Built from Ryan's Dry Gulch & Plateau Rim grid (`tools/voxgen/sheets/dry_gulch_straight.txt`). |
 | `plateau_rim_straight.glb` | Stepped mesa cliff edge along X, 2.0 m tall, a seamless 2.0 m terrain tile (eight in the farm's plateau rim, behind the gulch) | 0.2 m voxels, origin at the center of the 2.0 m cell on the ground. Built from Ryan's Dry Gulch & Plateau Rim grid (`tools/voxgen/sheets/plateau_rim_straight.txt`). |
 | `plateau_rim_corner.glb` | Outer 90° mesa headland corner, 2.0 m tall, a 2.0 m terrain tile (one at each end of the farm's plateau rim) | 0.2 m voxels, origin at the center of the 2.0 m cell on the ground. Built from Ryan's Dry Gulch & Plateau Rim grid (`tools/voxgen/sheets/plateau_rim_corner.txt`). |
@@ -93,7 +93,7 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `seismic_thumper.glb` | Survey thumper with a yellow hammer weight, 0.8 m × 0.8 m × 1.0 m tall; placed on the farm as set dressing | 0.1 m voxels, origin at ground level. Built from Ryan's Mining & Crystal Extraction grid (`tools/voxgen/sheets/seismic_thumper.txt`). |
 | `crystal_ore_fissure.glb` | Active crystal fissure, 2.0 m × 2.0 m × 1.6 m tall (does not replace `ore_fissure.glb`); not placed in any scene yet | 0.2 m voxels, origin at ground level; crystals are `emit_crystals`. Built from Ryan's Mining & Crystal Extraction grid (`tools/voxgen/sheets/crystal_ore_fissure.txt`). |
 | `crystal_ore_fissure_depleted.glb` | The same fissure mined out, gray stubs, 1.0 m tall; not placed in any scene yet | 0.2 m voxels, origin at ground level. Built from Ryan's Mining & Crystal Extraction grid (`tools/voxgen/sheets/crystal_ore_fissure_depleted.txt`). |
-| `plateau_weather_mast.glb` | Weather mast, 1.8 m tall; placed on the farm as set dressing | 0.1 m voxels, origin at ground level. Built from Ryan's Outdoor Infrastructure grid (`tools/voxgen/sheets/plateau_weather_mast.txt`). |
+| `plateau_weather_mast.glb` | Weather mast, 1.8 m tall; placed on the farm as set dressing | 0.1 m voxels, origin at ground level. Built from Ryan's Outdoor Infrastructure grid (`tools/voxgen/sheets/plateau_weather_mast.txt`). OuterFill in Lab Quarter (cute look). |
 | `gulch_culvert_bridge.glb` | Culvert bridge for the straight gulch, 2.0 m × 2.0 m × 1.2 m tall; placed on the farm as set dressing | 0.2 m voxels, origin at the base. Built from Ryan's Outdoor Infrastructure grid (`tools/voxgen/sheets/gulch_culvert_bridge.txt`). |
 | `solar_array_skid.glb` | Tilted solar panel on a skid, 1.2 m tall; placed on the farm as set dressing | 0.1 m voxels, origin at ground level. Built from Ryan's Outdoor Infrastructure grid (`tools/voxgen/sheets/solar_array_skid.txt`). |
 | `silk_winding_spool.glb` | Hand-crank silk winding spool, 0.2 m × 0.2 m × 0.2 m tall (on the dome's terrarium bench) | **0.025 m voxels**, origin at ground level. Built from Ryan's Tarantula & Optical Silk grid (`tools/voxgen/sheets/silk_winding_spool.txt`). |
@@ -102,8 +102,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `rover_docking_pad.glb` | Rover docking pad with guide curbs, 2.2 m × 2.6 m × 0.3 m tall (in Bram's bay, sunk 0.18 m) | 0.1 m voxels, origin at ground level. Built from Ryan's Rover Docking Pad & Air Dryer grid (`tools/voxgen/sheets/rover_docking_pad.txt`). |
 | `twin_column_air_dryer.glb` | Twin-column desiccant air dryer, 1.0 m × 0.8 m × 1.4 m tall (beside Bram's bay) | 0.1 m voxels, origin at ground level. Built from Ryan's Rover Docking Pad & Air Dryer grid (`tools/voxgen/sheets/twin_column_air_dryer.txt`). |
 | `bitterberry_shrub.glb` | Bitterberry shrub, 1.0 m × 1.0 m × 0.9 m tall; on the farm's hills | 0.1 m voxels, origin at ground level. Built from Ryan's Shrub, Basalt & Poppy grid (`tools/voxgen/sheets/bitterberry_shrub.txt`). |
-| `basalt_column_cluster.glb` | Basalt columns, 2.0 m × 2.0 m × 2.8 m tall; seven on the farm's hills | 0.2 m voxels, origin at ground level. Built from Ryan's Shrub, Basalt & Poppy grid (`tools/voxgen/sheets/basalt_column_cluster.txt`). |
-| `plateau_poppy.glb` | Clump of yellow poppies, 0.8 m × 0.8 m × 1.1 m tall; on the farm's hills, at 0.4 to 0.6 of its size | 0.1 m voxels, origin at ground level. Built from Ryan's Shrub, Basalt & Poppy grid (`tools/voxgen/sheets/plateau_poppy.txt`). |
+| `basalt_column_cluster.glb` | Basalt columns, 2.0 m × 2.0 m × 2.8 m tall; seven on the farm's hills | 0.2 m voxels, origin at ground level. Built from Ryan's Shrub, Basalt & Poppy grid (`tools/voxgen/sheets/basalt_column_cluster.txt`). OuterFill in Basalt Ridge (cute look). |
+| `plateau_poppy.glb` | Clump of yellow poppies, 0.8 m × 0.8 m × 1.1 m tall; on the farm's hills, at 0.4 to 0.6 of its size | 0.1 m voxels, origin at ground level. Built from Ryan's Shrub, Basalt & Poppy grid (`tools/voxgen/sheets/plateau_poppy.txt`). MapFillNear uses the cute variant for telescope benches. OuterFill in Lab Quarter (cute look). |
 | `mesa_butte_stack.glb` | Banded sandstone butte on a talus apron, 2.4 m × 2.4 m × 2.8 m tall; three on the farm's hills | 0.2 m voxels, origin at ground level. Built from Ryan's Environment Variants grid (`tools/voxgen/sheets/mesa_butte_stack.txt`). |
 | `gulch_bend_corner.glb` | 90° bend for the dry gulch, 2.0 m × 2.0 m × 1.2 m tall; at the gulch's west end | 0.2 m voxels, origin at ground level. Built from Ryan's Environment Variants grid (`tools/voxgen/sheets/gulch_bend_corner.txt`). |
 | `cavern_crystal_grotto.glb` | Underground grotto with lit crystals, 2.4 m × 2.4 m × 2.0 m tall; not placed | 0.2 m voxels, origin at ground level. Built from Ryan's Environment Variants grid (`tools/voxgen/sheets/cavern_crystal_grotto.txt`). |
@@ -140,31 +140,47 @@ Soil tiles: `soil_untilled.glb` and `soil_tilled.glb` (0.1 m voxels, centered on
 Rocks: each rock is a `StaticBody3D` on `collision_layer = 5` (world + signal_occluder) with a box `Shape`, so LOS keeps working whatever the `Model` slot shows. Keep that layer if you replace them.
 
 
-## Environment props and season variants (slice 263, none placed)
+## Outer biomes (slice 370)
+
+`OuterFill` uses the rounded models from `assets/voxels_cute/` at varying sizes. The four new models use 0.1 m voxels in `build_models.py`. Regenerate their rounded versions with `build_cute.py <list.txt> --bevel 0.18`. The survey flag, beacon and debris use the existing sheet palettes and emit parts with a 0.12 bevel.
+
+| File | Placement in the cute look |
+|---|---|
+| `steam_vent.glb` | Basalt Ridge column field, with steam particles |
+| `cracked_crater.glb` | Basalt Ridge impact site and Lab Quarter lander wreck |
+| `basalt_arch.glb` | Basalt Ridge, a natural arch with a hot seam in its crown |
+| `basalt_organ.glb` | Basalt Ridge, stepped basalt pipes with hot crowns |
+| `basalt_fault.glb` | Basalt Ridge, fallen columns along a lava seam |
+| `frozen_pond.glb` | Frost Flats, with a snow lip and bands of blue ice |
+| `snow_pebbles.glb` | Frost Flats pond edge |
+| `polar_ice_spire.glb` | Frost Flats pond and ridge |
+| `polar_frost_drift.glb` | Frost Flats snow banks |
+
+## Environment props and season variants (slice 263)
 
 Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.
 
 | File | What | Size | Notes |
 |---|---|---|---|
 | `zone_aquifer_walkway.glb` | Aquifer-zone walkway tile | 1.6 × 0.8 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py`. Placed in the Aquifer hub, slice 279. |
-| `env_ventifact_rock.glb` | Wind-carved ventifact rock, fluted windward flank | 1.4 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_ventifact_rock_b.glb` | Low ventifact rock, second shape | 1.6 × 0.7 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_dust_drift.glb` | Wind-blown dust drift | 1.6 × 0.4 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_frost_patch.glb` | Winter-morning CO2 frost patch (seasonal) | 1.6 × 0.2 × 1.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_frost_rock.glb` | Frost-rimed rock (seasonal) | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_crater_rim_small.glb` | Small crater rim arc | 2.0 × 0.6 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_layered_outcrop.glb` | Layered sedimentary outcrop | 2.0 × 1.4 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_hematite_blueberries.glb` | Scatter of hematite spherules | 1.2 × 0.3 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_ventifact_rock.glb` | Wind-carved ventifact rock, fluted windward flank | 1.4 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge (cute look). |
+| `env_ventifact_rock_b.glb` | Low ventifact rock, second shape | 1.6 × 0.7 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge (cute look). |
+| `env_dust_drift.glb` | Wind-blown dust drift | 1.6 × 0.4 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge, Lab Quarter and Landing Field (cute look). |
+| `env_frost_patch.glb` | Winter-morning CO2 frost patch (seasonal) | 1.6 × 0.2 × 1.6 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Frost Flats (cute look). |
+| `env_frost_rock.glb` | Frost-rimed rock (seasonal) | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Frost Flats (cute look). |
+| `env_crater_rim_small.glb` | Small crater rim arc | 2.0 × 0.6 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter (cute look). |
+| `env_layered_outcrop.glb` | Layered sedimentary outcrop | 2.0 × 1.4 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge (cute look). |
+| `env_hematite_blueberries.glb` | Scatter of hematite spherules | 1.2 × 0.3 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter (cute look). |
 | `env_dust_devil_track.glb` | Dust-devil track scar, one voxel thick | 2.4 × 0.1 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_old_lander_debris.glb` | Old lander debris | 1.6 × 0.8 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_survey_stake_flag.glb` | Survey stake with a flag | 0.6 × 1.8 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Flag lamp `G1` is the `emit_flag_light` part. Placed at the corners of the river plant's pad (`river_pump_site.gd`, slice 389) and round the belt hub (`belt_hub.gd`). |
-| `env_greenhouse_moss_patch.glb` | Greenhouse moss patch, growing | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_old_lander_debris.glb` | Old lander debris | 1.6 × 0.8 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter and Landing Field (cute look). |
+| `env_survey_stake_flag.glb` | Survey stake with a flag | 0.6 × 1.8 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Flag lamp `G1` is the `emit_flag_light` part. Placed at the corners of the river plant's pad (`river_pump_site.gd`, slice 389) and round the belt hub (`belt_hub.gd`). OuterFill in Lab Quarter and Landing Field (cute look). |
+| `env_greenhouse_moss_patch.glb` | Greenhouse moss patch, growing | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter and Landing Field (cute look). |
 | `env_greenhouse_moss_patch_dormant.glb` | Greenhouse moss patch, dormant (swaps with the growing one) | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_lichen_crust_rock.glb` | Lichen-crusted rock | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_storm_marker_beacon.glb` | Storm marker beacon (for the storm event) | 0.6 × 1.6 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Lamp `G` is the `emit_beacon` part. Placed by `EnvScatter.storm_props` on storm days (5 round the farm). |
-| `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
+| `env_lichen_crust_rock.glb` | Lichen-crusted rock | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge and Lab Quarter (cute look). |
+| `env_storm_marker_beacon.glb` | Storm marker beacon (for the storm event) | 0.6 × 1.6 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Lamp `G` is the `emit_beacon` part. Placed by `EnvScatter.storm_props` on storm days (5 round the farm). OuterFill in Landing Field (cute look). |
+| `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter and Landing Field (cute look). |
+| `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Frost Flats (cute look). |
+| `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge (cute look). |
 | `zone_ice_stalactite.glb` | Ice-cave stalactite cluster (hangs from a rock plate) | 1.0 × 1.6 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Not placed: needs a ceiling height (stalactite) / belt wired into ZoneScatter (belt chunk). |
 | `zone_lava_glass_shard.glb` | Lava-tube volcanic glass shards | 1.0 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_basalt_pillar_stub.glb` | Broken basalt column stub | 1.6 × 1.6 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
@@ -175,7 +191,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `zone_valles_layered_slab.glb` | Valles layered sedimentary slab | 1.6 × 1.2 × 1.2 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_olympus_lava_bomb.glb` | Olympus lava bomb | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_salt_crust.glb` | Dry-zone salt crust | 1.6 × 0.3 × 1.6 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
-| `zone_polar_co2_slab.glb` | Polar CO2 ice slab | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
+| `zone_polar_co2_slab.glb` | Polar CO2 ice slab | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). OuterFill in Frost Flats (cute look). |
 | `zone_cave_drip_pool.glb` | Cave drip pool | 1.2 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 
 Season variants (`_mossy`, `_overrun`, `_rain`, `_snow`) of the farm's rocks, shrub and basalt columns. Each swaps in for its base model on the same footprint (some are 1–2 voxels taller or deeper, see the sheet). They regenerate byte for byte from the sheets with `build_new_sheets.py`. Not placed.

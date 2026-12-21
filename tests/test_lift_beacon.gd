@@ -1,6 +1,8 @@
 extends "res://tests/coop_net.gd"
 ## The amber lift beacon stands beside every lift, from the lift's seeded position only.
 
+const LookProbe := preload("res://tests/look_probe.gd")
+
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 
 ## Zones whose lift is a ZoneDepthProps station.
@@ -119,7 +121,7 @@ func test_station_beacons_stand_on_the_walkable_floor() -> String:
 func test_lift_beacon_is_amber_not_teal_and_emissive() -> String:
 	var beacon := LiftBeacon.make()
 	var post := beacon.get_node("Post") as MeshInstance3D
-	var material := post.mesh.material as StandardMaterial3D
+	var material: StandardMaterial3D = LookProbe.material_of(post)
 	var problem := ""
 	if not material.emission_enabled or material.emission_energy_multiplier <= 1.0:
 		problem = "The lift beacon is not glowing."
@@ -395,7 +397,7 @@ func test_broken_lift_beacon_looks_broken_and_repaired_looks_amber() -> String:
 		elif LiftBeacon.is_broken(beacon) == repaired:
 			problem = "Beacon broken look is wrong for repaired=%s." % repaired
 		else:
-			var mat := ((beacon.get_node("Lamp") as MeshInstance3D).mesh as BoxMesh).material as StandardMaterial3D
+			var mat: StandardMaterial3D = LookProbe.material_of(beacon.get_node("Lamp") as MeshInstance3D)
 			var want: Color = LiftBeacon.AMBER if repaired else LiftBeacon.BROKEN
 			if not mat.emission.is_equal_approx(want):
 				problem = "Beacon colour is wrong for repaired=%s." % repaired
@@ -418,7 +420,7 @@ func test_beacon_restyle_covers_post_and_lamp_and_is_null_safe() -> String:
 		problem = "add_at(repaired=false) is not broken."
 	LiftBeacon.set_repaired(beacon, true)
 	for part: String in ["Post", "Lamp"]:
-		var mat := ((beacon.get_node(part) as MeshInstance3D).mesh as BoxMesh).material as StandardMaterial3D
+		var mat: StandardMaterial3D = LookProbe.material_of(beacon.get_node(part) as MeshInstance3D)
 		if problem == "" and not mat.emission.is_equal_approx(LiftBeacon.AMBER):
 			problem = "%s did not turn amber on repair." % part
 	LiftBeacon.set_repaired(null, true)

@@ -8,6 +8,7 @@ extends SceneTree
 const TIMEOUT_S: float = 180.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 ## What every test file starts from: the runner notes these once and puts them back before
@@ -16,6 +17,11 @@ const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
 }
+
+## The look given on the command line: 1 cute, 0 classic, -1 not given.
+var _asked_look: int = -1
+## The look the last test ran in.
+var _last_look: int = -1
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -111,7 +117,13 @@ func _run_tests() -> void:
 	for file: String in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd"):
 			files.append(file)
-	var parsed: Dictionary = TestFilter.parse(OS.get_cmdline_user_args(), OS.get_cmdline_args())
+	# Leave the look switch visible to CuteLook but out of the test file filters.
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	filters.erase("cute_look=1")
+	filters.erase("cute_look=0")
+	filters.erase("cute_look")
+	_asked_look = int((load("res://scripts/world/cute_look.gd") as GDScript).get(&"_forced"))
+	var parsed: Dictionary = TestFilter.parse(filters, OS.get_cmdline_args())
 	var patterns: Array[String] = parsed["patterns"]
 	var problem: String = parsed["error"]
 	var subset: String = ""
@@ -176,10 +188,28 @@ func _run_tests() -> void:
 			print("FAIL %s: script error while the suite was constructed: %s" % [file, _errors.message_from(errors_before_new)])
 			failed += 1
 			continue
+		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`;
+		# one that pins only some of its tests lists them in `const CLASSIC_TESTS: Array[String]`.
+		var pinned: Variant = script.get_script_constant_map().get("LOOK", "classic")
+		if pinned != "classic":
+			print("FAIL %s: LOOK must be \"classic\" or left out, got %s" % [file, pinned])
+			failed += 1
+			continue
+		var classic: bool = script.get_script_constant_map().has("LOOK")
+		var classic_tests: Array = script.get_script_constant_map().get("CLASSIC_TESTS", [])
+		var unknown: Array = classic_tests.filter(func(named: Variant) -> bool: return not String(named) in methods)
+		if not unknown.is_empty():
+			print("FAIL %s: CLASSIC_TESTS names no test: %s" % [file, unknown])
+			failed += 1
+			continue
+		# A file that sets the look itself may leave models of the other look behind: drop them after each test.
+		var flips_look: bool = script.source_code.contains("_forced")
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
-			var reason: String = await _run_one(suite, method_name)
+			var reason: String = await _run_one(suite, method_name, classic or method_name in classic_tests)
+			if flips_look:
+				LookHelper.forget_models()
 			if reason.is_empty():
 				print("PASS %s" % label)
 				passed += 1
@@ -208,8 +238,17 @@ func _run_tests() -> void:
 ## a script error was logged while it ran, or if it returns anything but a String. A test
 ## that hits a script error is aborted by Godot and a typed `-> String` method then returns
 ## "", which the old runner counted as a pass; the logger is what catches it.
-func _run_one(suite: RefCounted, method_name: String) -> String:
+func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> String:
 	var errors_before: int = _errors.count()
+	# A look left behind by the last test must not reach this one.
+	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
+	# Forced, so neither this PC's saved setting nor one a test left behind counts.
+	var forced: int = 0 if classic else (_asked_look if _asked_look >= 0 else 1)
+	look.set(&"_held", -1)
+	look.set(&"_forced", forced)
+	if forced != _last_look:
+		LookHelper.forget_models()
+		_last_look = forced
 	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
 	if state != null:

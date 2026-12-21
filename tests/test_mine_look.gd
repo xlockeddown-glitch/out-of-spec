@@ -3,6 +3,12 @@ extends RefCounted
 ## depth 1 visual dressing and rock tinting, Lava Tubes isolation, zero added
 ## collision on decorations, and clean teardown with restored GameState.
 
+## These read the classic rock's material. The cute rock has its own shader, coloured by the blocks alone.
+const CLASSIC_TESTS: Array[String] = [
+	"test_colony_mine_scene_builds_with_mine_look_in_hub_and_depth_one",
+	"test_lava_tubes_does_not_get_mine_look",
+]
+
 const SEED: int = 424242
 
 

@@ -133,6 +133,8 @@ func _build_decals(list: Array[Dictionary]) -> void:
 	var buckets: Dictionary[String, Array] = {}
 	var order: PackedStringArray = []
 	for decal: Dictionary in list:
+		if CuteLook.enabled() and DrawnPaths.on_drawn_path(decal["at"], float(decal["rx"])):
+			continue
 		var kind := StringName(decal["kind"])
 		var variant: int = _decal_variant(decal["at"])
 		var key := "%s:%d" % [kind, variant]
@@ -157,6 +159,8 @@ func _build_decals(list: Array[Dictionary]) -> void:
 
 func _populate(parent: Node3D, props: Array[Dictionary]) -> void:
 	for prop: Dictionary in props:
+		if CuteLook.enabled() and DrawnPaths.on_drawn_path(prop["at"], 0.5):
+			continue
 		var scene: PackedScene = _load_scene(prop["model"])
 		if scene == null:
 			continue
@@ -180,19 +184,21 @@ static func draw_scale(prop: Dictionary) -> float:
 
 
 func _load_scene(model: StringName) -> PackedScene:
-	if _scene_cache.has(model):
-		return _scene_cache[model]
-	if _missing_models.has(model):
+	# Keyed by the loaded path, so toggling the cute look never reuses the other scene.
+	var path: String = CuteLook.model_path(EnvScatter.model_path(model))
+	var key := StringName(path)
+	if _scene_cache.has(key):
+		return _scene_cache[key]
+	if _missing_models.has(key):
 		return null
-	var path: String = EnvScatter.model_path(model)
 	if not ResourceLoader.exists(path):
-		_missing_models[model] = true
+		_missing_models[key] = true
 		return null
 	var scene := load(path) as PackedScene
 	if scene == null:
-		_missing_models[model] = true
+		_missing_models[key] = true
 		return null
-	_scene_cache[model] = scene
+	_scene_cache[key] = scene
 	return scene
 
 

@@ -243,6 +243,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if _cute_basalt():
+		_cave_light.call_deferred(Color("#B0AEFF"), Color("#CEC5FF"), Color("#19142F"))
 	_build_colliders()
 	_build_blocks()
 	# The Lava hub's sump is in the map's corner; the Aquifer's corner is rock.
@@ -372,6 +374,8 @@ func _add_shape(body_name: String, layer: int, middle: Vector3, shape: Shape3D) 
 
 
 func _build_blocks() -> void:
+	var cute := CuteLook.enabled()
+	var seams := Node3D.new() if _cute_basalt() else null
 	var rock: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
 	var magma: Array[Transform3D] = []
@@ -386,6 +390,11 @@ func _build_blocks() -> void:
 					_add_light(at(cell) + Vector3.UP * 1.5, AMBER, 1.6, 8.0)
 			if kind == "#" and not _is_drawn(cell):
 				continue
+			if seams != null and kind == "#" and _hash(x + 19, y + 73) < 0.38:
+				for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+					if tile(cell + side) == "." and cell + side != ZoneDepth.UP_CELL:
+						_bloom(at(cell) + Vector3(side.x, 0, side.y) * 1.82, 0.46 + _hash(x, y) * 0.28, seams)
+						break
 			for east: int in 2:
 				for south: int in 2:
 					var part: Vector3 = at(cell) + Vector3((east - 0.5) * half, 0.0, (south - 0.5) * half)
@@ -403,9 +412,28 @@ func _build_blocks() -> void:
 					var color: Color = BASALT_FLOOR.darkened(pick * FLOOR_DARKEN_MAX)
 					if kind == "#":
 						var low_wall: bool = _hides_floor(cell)
-						top_m = 0.5 + 0.35 * pick if low_wall else 2.2 + 1.2 * pick
+						# Cute look: neighbours rise and fall together (outcrops, not bricks).
+						var rise: float = _cute_rise(part, pick) if cute else pick
+						top_m = 0.5 + 0.35 * rise if low_wall else 2.2 + 1.2 * rise
 						color = BASALT.lightened(pick * WALL_LIGHTEN_MAX)
-						if low_wall:
+						if cute:
+							# Overlapping columns bury the rounded shoulders of interior edges.
+							# Mix full outcrops, long ribs and split shoulders in each cell.
+							var layout := _hash(x + 37, y + 53)
+							var join_x := layout < 0.48
+							var join_z := layout < 0.21 or (layout >= 0.48 and layout < 0.76)
+							if (join_x and east == 1) or (join_z and south == 1):
+								continue
+							var size := Vector3(half * (1.14 + 0.16 * pick2), top_m + 1.0, half * (1.3 - 0.16 * pick2))
+							if join_x:
+								part.x += half * 0.5
+								size.x += half
+							if join_z:
+								part.z += half * 0.5
+								size.z += half
+							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, size))
+							rock_colors.append(color)
+						elif low_wall:
 							rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
 							rock_colors.append(color)
 						else:
@@ -452,6 +480,10 @@ func _build_blocks() -> void:
 		stone.albedo_color = Color.WHITE.lerp(ScopeTheme.TEAL, 0.25)  # wet, ice-cemented rock [PLACEHOLDER]
 		stone.roughness = 0.5
 	_add_blocks("Blocks", rock, rock_colors, stone)
+	if seams != null:
+		# Rebuilding Blocks when a passage opens also clears its wall decorations.
+		seams.name = "WallCrystals"
+		get_node("Blocks").add_child(seams)
 	var molten := ShaderMaterial.new()
 	molten.shader = load("res://assets/shaders/magma.gdshader")
 	_add_blocks("Magma", magma, magma_colors, molten)
@@ -474,6 +506,10 @@ func _block(middle: Vector3, size: Vector3) -> Transform3D:
 
 func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[Color], material: Material) -> void:
 	var mesh := BoxMesh.new()
+	if blocks_name == "Blocks" and CuteLook.enabled():
+		mesh.subdivide_width = 3
+		mesh.subdivide_depth = 3
+		mesh.subdivide_height = 4
 	mesh.material = material
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -487,6 +523,55 @@ func _add_blocks(blocks_name: String, blocks: Array[Transform3D], colors: Array[
 	node.name = blocks_name
 	node.multimesh = multi
 	add_child(node)
+	if blocks_name == "Blocks" and CuteLook.enabled() and material is StandardMaterial3D:
+		_cute_rock(node, material as StandardMaterial3D)
+
+
+## Cute look only: a wall part's height pick from a smooth field over the map, with a
+## little of its own hash, so tops roll instead of stepping part by part.
+func _cute_rise(part: Vector3, pick: float) -> float:
+	var wave: float = sin(part.x * 0.31 + 1.7) * cos(part.z * 0.27 - 0.6) * 0.5 + sin((part.x + part.z) * 0.13) * 0.25
+	return clampf(0.5 + wave * 1.5 + (pick - 0.5) * 0.55, -0.45, 1.6)
+
+
+## Cute look only: the rock blocks get the outcrop shader (cute_rock.gdshader). Its
+## colour means are set next frame, after a zone (Olympus) has repainted the blocks.
+func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
+	node.extra_cull_margin = 1.5
+	var cute := ShaderMaterial.new()
+	cute.shader = load("res://assets/shaders/cute_rock.gdshader") as Shader
+	cute.set_shader_parameter("tint", stone.albedo_color)
+	cute.set_shader_parameter("roughness_value", stone.roughness)
+	if ZoneDepth.local_zone == OlympusDepth.ZONE:
+		cute.set_shader_parameter("rust_strata", true)
+		cute.set_shader_parameter("vein_color", Color("#FFAD73"))
+		cute.set_shader_parameter("floor_mean", Color("#C3735B"))
+		cute.set_shader_parameter("flatten", 0.91)
+	elif ZoneDepth.local_zone == ZoneDepth.ZONE:
+		cute.set_shader_parameter("floor_mean", Color("#9082AE"))
+		cute.set_shader_parameter("wall_mean", Color("#78639F"))
+		cute.set_shader_parameter("vein_color", Color("#CD9DFF"))
+		cute.set_shader_parameter("flatten", 0.93)
+	elif ZoneDepth.local_zone == AquiferDepth.ZONE:
+		cute.set_shader_parameter("vein_color", Color("#CFEFFF"))
+	(node.multimesh.mesh as PrimitiveMesh).material = cute
+	if ZoneDepth.local_zone not in [OlympusDepth.ZONE, ZoneDepth.ZONE]:
+		_cute_rock_means.call_deferred(node, cute)
+
+
+func _cute_rock_means(node: MultiMeshInstance3D, cute: ShaderMaterial) -> void:
+	if not is_instance_valid(node):
+		return
+	var multi: MultiMesh = node.multimesh
+	var sums: Array[Color] = [Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+	for i: int in multi.instance_count:
+		var wall: int = 1 if multi.get_instance_transform(i).origin.y > -0.3 else 0
+		var c: Color = multi.get_instance_color(i)
+		sums[wall] += Color(c.r, c.g, c.b, 1.0)
+	for wall: int in 2:
+		if sums[wall].a > 0.0:
+			var mean := Color(sums[wall].r / sums[wall].a, sums[wall].g / sums[wall].a, sums[wall].b / sums[wall].a)
+			cute.set_shader_parameter("wall_mean" if wall == 1 else "floor_mean", mean)
 
 
 ## How far a stepped course reaches in from its end, never past the middle of
@@ -554,7 +639,7 @@ func _build_arch(cell: Vector2i, along: Vector2i) -> void:
 ## Not a ModelSlot, which would light its crystals.
 func _build_piece(cell: Vector2i, kind: String) -> void:
 	var size: Vector3 = PIECES[kind][1]
-	var model: Node3D = (load("res://assets/voxels/%s.glb" % PIECES[kind][0]) as PackedScene).instantiate()
+	var model: Node3D = (load(CuteLook.model_path("res://assets/voxels/%s.glb" % PIECES[kind][0])) as PackedScene).instantiate()
 	model.name = "Piece%s" % kind
 	model.scale = Vector3.ONE * PIECE_VOXEL_M
 	model.rotation.y = PIECE_YAW[kind]
@@ -565,11 +650,37 @@ func _build_piece(cell: Vector2i, kind: String) -> void:
 			var unlit: BaseMaterial3D = mesh.get_active_material(i).duplicate()
 			unlit.emission_enabled = false
 			mesh.set_surface_override_material(i, unlit)
+	if kind == "G" and _cute_basalt():
+		model.scale *= 1.36
+		model.rotation.y = -2.27
+		var mouth := at(cell)
+		_bloom(mouth + Vector3(2.05, 0, -0.92), 1.03)
+		_bloom(mouth + Vector3(1.12, 0, 1.52), 0.75)
+		_add_light(mouth + Vector3(2.5, 1.85, 0.7), Color("#84EBFF"), 2.0, 6.0)
 	add_child(model)
 	_add_body("Piece", LAYER_WORLD if kind == "S" else LAYER_WORLD | LAYER_OCCLUDER, model.position + Vector3.UP * size.y * 0.5, size)
 
 
+func _cute_basalt() -> bool:
+	return CuteLook.enabled() and ZoneDepth.local_zone == ZoneDepth.ZONE
+
+
+# Apply after the camera has installed the shared cute lighting.
+func _cave_light(ambient: Color, sun: Color, backdrop: Color) -> void:
+	var sky := get_node_or_null("../WorldEnvironment") as WorldEnvironment
+	if sky != null and sky.environment != null:
+		sky.environment = sky.environment.duplicate() as Environment
+		sky.environment.ambient_light_color = ambient
+		sky.environment.background_color = backdrop
+	var lamp := get_node_or_null("../Lamp") as DirectionalLight3D
+	if lamp != null:
+		lamp.light_color = sun
+
+
 func _build_crystals(cell: Vector2i) -> void:
+	if _cute_basalt():
+		_bloom(at(cell), 1.0)
+		return
 	var glow: StandardMaterial3D = _glow(TEAL, 0.9)
 	for i: int in 5:
 		var pick: float = _hash(cell.x * 7 + i, cell.y * 5 - i)
@@ -612,3 +723,69 @@ func _glow(color: Color, energy: float) -> StandardMaterial3D:
 ## The same for a place every time, from 0 to 1.
 func _hash(x: int, y: int) -> float:
 	return absi((x * 73856093) ^ (y * 19349663)) % 997 / 997.0
+
+
+var _gem: ArrayMesh
+var _gem_materials: Array[StandardMaterial3D] = []
+
+
+# Purely visual. Share one prism and five finishes across all clusters.
+func _bloom(base: Vector3, amount: float, parent: Node3D = self) -> void:
+	var holder := Node3D.new()
+	holder.position = base
+	parent.add_child(holder)
+	if _gem_materials.is_empty():
+		for tone: Color in [Color("#9946FC"), Color("#DB8CFF"), Color("#8140FF"), Color("#57DDDF"), Color("#EAB9FF")]:
+			var mat := _glow(tone, 0.66)
+			mat.vertex_color_use_as_albedo = true
+			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			mat.emission = tone.lightened(0.45)
+			mat.albedo_color = tone
+			mat.roughness = 0.32
+			_gem_materials.append(mat)
+	for i: int in _gem_materials.size():
+		var gem := MeshInstance3D.new()
+		var angle := i * 1.66 + base.x
+		var reach := 0.0 if i == 0 else 0.57
+		var height: float = [2.1, 1.43, 1.18, 0.92, 0.66][i]
+		var radius := 0.18 + height * 0.13
+		gem.mesh = _gem_mesh()
+		gem.scale = Vector3(radius, height, radius) * amount
+		gem.position = Vector3(reach * cos(angle), -0.05, reach * sin(angle)) * amount
+		gem.rotation = Vector3(0, -angle, -0.08 if i == 0 else -0.34)
+		gem.material_override = _gem_materials[i]
+		holder.add_child(gem)
+	var light := OmniLight3D.new()
+	light.position.y = 1.35 * amount
+	light.light_color = Color("#BE80FF")
+	light.light_energy = 2.3 * amount
+	light.omni_range = 4.7 * amount
+	holder.add_child(light)
+
+
+# Rings bevel the foot and round off the crown of a hexagonal prism.
+func _gem_mesh() -> ArrayMesh:
+	if _gem != null:
+		return _gem
+	var rings := [Vector2(0.76, 0), Vector2(1, 0.12), Vector2(0.92, 0.7),
+		Vector2(0.81, 0.79), Vector2(0.31, 0.97), Vector2(0.15, 1.0)]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: Vector2 in rings:
+		for side: int in 6:
+			var angle := side * TAU / 6.0
+			surface.set_color(Color.WHITE * (0.29 + ring.y * 0.71))
+			surface.add_vertex(Vector3(cos(angle) * ring.x, ring.y, sin(angle) * ring.x))
+	for row: int in rings.size() - 1:
+		for side: int in 6:
+			var a := row * 6 + side
+			var b := row * 6 + (side + 1) % 6
+			for index: int in [a, b, a + 6, b, b + 6, a + 6]:
+				surface.add_index(index)
+	var top := (rings.size() - 1) * 6
+	for side: int in range(1, 5):
+		for index: int in [top, top + side, top + side + 1]:
+			surface.add_index(index)
+	surface.generate_normals()
+	_gem = surface.commit()
+	return _gem
