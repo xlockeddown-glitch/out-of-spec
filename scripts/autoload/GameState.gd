@@ -19,6 +19,7 @@ signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
+signal river_changed  # The river pump on the west bank (slice 389)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -490,6 +491,10 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+## Slice 389: the river pump readings are shown to everyone. Its gauge and flow meter
+## errors are held by the host alone; FarmSync never sends river_secret.
+var river_state: Dictionary = RiverPump.clean()
+var river_secret: Dictionary = RiverPump.secret_clean()
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1327,7 +1332,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited", "claim_state", "claim_secret", "well_state", "well_secret",
+	"maybe_state", "maybe_invited", "claim_state", "claim_secret", "well_state", "well_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1658,6 +1663,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return WellRig.problem(data["well_state"])
 	if data.has("well_secret") and WellRig.secret_problem(data["well_secret"]) != "":
 		return WellRig.secret_problem(data["well_secret"])
+	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
+		return RiverPump.problem(data["river_state"])
+	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
+		return RiverPump.secret_problem(data["river_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -16061,6 +16070,37 @@ func well_pipe(player_id: String = "") -> Dictionary:
 ## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
 func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
 	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+
+
+
+# --- The river pump on the west bank (slice 389) --------------------------------
+
+func river_power(on: bool, player_id: String = "") -> Dictionary:
+	return RiverPump.power(self, on, _player(player_id))
+
+
+func river_speed(speed: int, player_id: String = "") -> Dictionary:
+	return RiverPump.speed(self, speed, _player(player_id))
+
+
+func river_listen(player_id: String = "") -> Dictionary:
+	return RiverPump.listen(self, _player(player_id))
+
+
+func river_test(gauge: String, score: int, player_id: String = "") -> Dictionary:
+	return RiverPump.test_gauge(self, gauge, score, _player(player_id))
+
+
+func river_trim(gauge: String, player_id: String = "") -> Dictionary:
+	return RiverPump.trim_gauge(self, gauge, _player(player_id))
+
+
+func river_prove(seconds: float, player_id: String = "") -> Dictionary:
+	return RiverPump.prove(self, seconds, _player(player_id))
+
+
+func river_set_meter(player_id: String = "") -> Dictionary:
+	return RiverPump.set_meter(self, _player(player_id))
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

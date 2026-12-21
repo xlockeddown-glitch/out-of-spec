@@ -2,6 +2,18 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-21: Slice 389: The river pump, its two gauges and the flow meter
+
+- **What's in it.** A pump house on the west bank with a gauge before and after the pump, a pipe line east toward the future plant, and a flow meter with a weighed tank to prove it. Rules in `scripts/quest/river_pump.gd`, numbers and lines (all placeholders) in `data/river_pump.json`, the place in `scripts/world/river_pump_site.gd`, the panel in `scripts/ui/river_pump_ui.gd`.
+- **Pressure.** Pump on: before = 60 − 1 per speed notch, boost = 6 per notch, after = before + boost (kPa). Healthy is a TRUE boost of 90 to 110 kPa (15 to 18 notches). Flow is the boost above 60 kPa, up to 50 L/min; under 60 kPa nothing moves, above the band the relief valve hisses. Pump off: both gauges stand at the same 60 kPa.
+- **One gauge lies, and the seed picks which.** The plan says one gauge reads high. Here the liar is either the "after" gauge reading 21 to 30 kPa high or the "before" gauge reading 21 to 30 kPa low. Either way the boost looks healthy at the start speed while the pipe only dribbles, so the player can't learn the answer once and reuse it. Its own salt (`river_pump`), nothing shared with the well.
+- **Ways to find it.** Turn the pump off (two gauges on one still line must agree), listen, look at the water at the pipe's end, or test each gauge against the WD-1 with the hand pump (the existing Pump to Points game, three points, 5 kPa limit). Only the test and trim need the WD-1. A trimmed gauge must be tested again before it counts.
+- **Flow meter.** It counts 8 to 15 % too much. Time water into the weighed tank (120 L, tare 20 kg, 1 L taken as 1 kg), compare, set the meter factor, prove again within 2 %. The stopwatch is up to 1 s out each run, so a run under 60 s is refused as too short and a longer run is a better one; too long and the tank spills.
+- **Honest clues.** The sound, the water at the outfall and the tank scale follow the true flow. Only the two dials and the meter can be wrong.
+- **Co-op and saves.** `river_state` is shared on `river_changed`; `river_secret` stays with the host and is never sent. Every job goes through FarmCommands on foot. A save without the pump wakes one on load. As with the well, the secret can be worked out from the world seed; co-op is friends, accepted.
+- **Ground.** The station and the plant's pad (x −32 to −22, z 5 to 10.6, staked, empty) can't be dug or built on. An old save with something there gets it cleared with its refund, as at the river (slice 388).
+- **Left for later.** Slice 390 reads `RiverPump.ready`, `gauges_ok`, `meter_ok`, `true_flow_lpm` and `meter_lpm` and builds on the pad; slice 391 adds the keeper, quests and rewards. No XP or money here, and the gauges don't drift yet.
+
 ## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
 
 - **The talk ends with a line from her.** A conversation opened face to face with Dr. Lin in the dome (the local player in the dome with her there) does not stay live once she has walked out: the screen stays up, her goodbye line (`leaving_line` in `data/character_lin.json`) shows, the offers, choices and gifts are gone, and only Close is left, focused. An action already on its way finishes first and its reply still shows. If she comes back into the dome, the ended talk stays ended.
