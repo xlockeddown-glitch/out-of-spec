@@ -439,7 +439,10 @@ func test_a_pump_saved_under_other_numbers_loads_and_is_put_right() -> String:
 				{"gauge": "after", "offset": 25.0, "meter": 1.5}]:
 			why = _reload(farm, saved.merged({"river_secret": secret}, true))
 			var state: Dictionary = farm.river_state
-			if why != "" or farm.river_secret != RiverPump.draw_secret(farm.world_seed):
+			# The plant's part (slice 390) is drawn on its own; the pump's part is the 389 draw.
+			var pump_part: Dictionary = farm.river_secret.duplicate(true)
+			pump_part.erase("plant")
+			if why != "" or pump_part != RiverPump.draw_secret(farm.world_seed):
 				return "The secret %s should be drawn again. %s" % [secret, why]
 			if state.trim_after != 0 or state.factor != RiverPump.num("FACTOR_START") or state.proof != {} or state.tests != {"before": {}, "after": {}}:
 				return "With a new secret the old trims and results should go: %s" % [state]

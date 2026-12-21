@@ -8,7 +8,11 @@ extends RefCounted
 
 const TABLE: StringName = &"river_pump"
 const KEYS: Array[String] = ["on", "speed", "trim_before", "trim_after", "dial_before", "dial_after", "flowing",
-	"meter_lpm", "factor", "tests", "proof", "runs", "last"]
+	"meter_lpm", "factor", "tests", "proof", "runs", "last", "plant"]
+## Keys a farm saved before slice 390 may lack. wake() fills them in.
+const OPTIONAL_KEYS: Array[String] = ["plant"]
+## The pump's own hidden errors (slice 389). The secret may also hold "plant" (slice 390).
+const SECRET_KEYS: Array[String] = ["gauge", "offset", "meter"]
 const STATE_KEYS: Array[String] = KEYS + ["hours"]
 const FLOW_STATES: Array[String] = ["none", "dribble", "steady", "relief"]
 const LASTS: Array[String] = ["", "power_on", "power_off", "speed", "listen_off", "listen_low", "listen_steady",
@@ -142,15 +146,21 @@ static func wake(farm: Node) -> void:
 		return
 	var before: Dictionary = (farm.river_state as Dictionary).duplicate(true)
 	var secret: Dictionary = farm.river_secret
-	if not _secret_fits(secret):
+	var redrawn: bool = not _secret_fits(secret)
+	if redrawn:
+		# The pump's draw is the same as in slice 389; the plant's part, if any, is kept for
+		# WaterPlant.wake_state() to judge on its own.
 		farm.river_secret = draw_secret(farm.world_seed)
+		if secret.has("plant"):
+			(farm.river_secret as Dictionary)["plant"] = secret.plant
 	if (farm.river_state as Dictionary).is_empty():
 		farm.river_state = {"on": false, "speed": whole("START_SPEED"), "trim_before": 0, "trim_after": 0,
 			"dial_before": 0.0, "dial_after": 0.0, "flowing": "none", "meter_lpm": 0.0, "factor": num("FACTOR_START"),
 			"tests": {"before": {}, "after": {}}, "proof": {}, "runs": 0, "last": "", "hours": 0.0}
 	else:
-		_fit(farm.river_state, not secret.is_empty() and farm.river_secret != secret)
+		_fit(farm.river_state, redrawn and not secret.is_empty())
 	_settle(farm)
+	WaterPlant.wake_state(farm)
 	_changed(farm, before)
 
 
@@ -217,10 +227,14 @@ static func secret_problem(raw: Variant) -> String:
 	var secret: Dictionary = raw
 	if secret.is_empty():
 		return ""
-	if secret.size() != 3 or not secret.has("gauge") or not secret.has("offset") or not secret.has("meter"):
+	# A 389 secret has the pump's three keys; a 390 one may add the plant's.
+	if secret.size() != SECRET_KEYS.size() + (1 if secret.has("plant") else 0) \
+			or not secret.has("gauge") or not secret.has("offset") or not secret.has("meter"):
 		return "'river_secret' has the wrong keys."
 	if not secret.gauge is String or str(secret.gauge) not in ["before", "after"] or not _num(secret.offset) or not _num(secret.meter):
 		return "'river_secret' has the wrong types."
+	if secret.has("plant"):
+		return WaterPlant.secret_problem(secret.plant)
 	return ""
 
 
@@ -529,11 +543,14 @@ static func problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	if state.is_empty():
 		return ""
-	if state.size() != STATE_KEYS.size():
-		return "'river_state' has the wrong keys."
 	for key: Variant in state:
 		if not key is String or not STATE_KEYS.has(key):
 			return "'river_state' has the wrong keys."
+	for key: String in STATE_KEYS:
+		if not state.has(key) and key not in OPTIONAL_KEYS:
+			return "'river_state' has the wrong keys."
+	if state.has("plant") and WaterPlant.problem(state.plant) != "":
+		return WaterPlant.problem(state.plant)
 	if not state.on is bool or not state.speed is int:
 		return "'river_state' has bad power or speed."
 	for key: String in ["trim_before", "trim_after"]:
