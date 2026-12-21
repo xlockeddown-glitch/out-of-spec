@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton"}
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -135,6 +135,8 @@ func _billboards() -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.modulate = ScopeTheme.INK
 	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
+	if npc_id == "roz":
+		tag.position.y = 2.02
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
@@ -221,6 +223,8 @@ func _build() -> void:
 			_kestrel()
 		"tibby":
 			_tibby()
+		"roz":
+			_roz()
 
 
 func _bram() -> void:
@@ -329,3 +333,94 @@ func _tibby() -> void:
 	_box(_cup, Vector3(-1.11, 0.14, 0), Vector3(1.12, 0.95, 1.08), CREAM)
 	_box(_cup, Vector3(-1.11, 0.62, 0), Vector3(0.86, 0.05, 0.83), Color("#a44921"))
 	_box(_cup, Vector3(-0.46, 0, 0), Vector3(0.61, 0.47, 0.32), BRASS)
+
+
+func _roz() -> void:
+	_body.scale = Vector3.ONE * 0.68
+	var sage := Color("#829b65")
+	var moss := Color("#526e4c")
+	var hair := Color("#51291f")
+	var tan := Color("#e8aa64")
+	var hide := Color("#bd6632")
+	var red := Color("#d83d29")
+	# Stepped belly, bib pocket and scarf.
+	_box(_upper, Vector3(0, 1.28, 0), Vector3(3.7, 1.96, 2.36), CREAM)
+	_box(_upper, Vector3(0, -0.08, 0), Vector3(4.34, 1.73, 2.55), sage)
+	_box(_upper, Vector3(0, -0.26, 0.08), Vector3(3.75, 2.38, 3.36), sage)
+	_box(_upper, Vector3(0, -0.4, 1.64), Vector3(2.84, 1.43, 0.73), sage)
+	_box(_upper, Vector3(0, 0.18, -1.5), Vector3(3.16, 2.12, 0.76), sage)
+	_box(_upper, Vector3(-0.58, -0.12, -2.08), Vector3(1.36, 1.08, 0.36), moss)
+	_box(_upper, Vector3(-0.58, 0.32, -2.26), Vector3(1.46, 0.22, 0.12), sage)
+	_box(_upper, Vector3(0, 2.12, -0.16), Vector3(3.12, 0.51, 2.74), red)
+	_box(_upper, Vector3(0, 1.8, -1.63), Vector3(0.94, 0.94, 0.31), red).rotation.z = PI / 4
+	for i: int in 2:
+		var s: float = SIDES[i]
+		_box(_upper, Vector3(s * 1.17, 1.64, 0), Vector3(0.51, 1.23, 2.82), moss)
+		_box(_upper, Vector3(s * 1.17, 1.34, -1.51), Vector3(0.51, 0.74, 0.54), sage)
+		_box(_upper, Vector3(s * 1.17, 1.16, -1.95), Vector3(0.36, 0.36, 0.17), BRASS)
+		var leg := _legs[i]
+		leg.position.x = s * V
+		_box(leg, Vector3(0, 2.24, 0), Vector3(1.61, 1.87, 1.14), moss)
+		_box(leg, Vector3(0, 1.39, 0), Vector3(1.78, 0.42, 1.94), tan)
+		_box(leg, Vector3(0, 0.74, 0), Vector3(1.71, 1.12, 1.83), BOOTS)
+		_box(leg, Vector3(0, 0.58, -0.88), Vector3(1.82, 0.72, 1.41), BOOTS)
+		_box(leg, Vector3(0, 0.97, -0.94), Vector3(1.48, 0.24, 0.71), BOOTS)
+		_box(leg, Vector3(s * 0.66, 1.38, -0.99), Vector3(0.22, 0.22, 0.12), BRASS)
+		_box(leg, Vector3(0, 0.16, -0.34), Vector3(1.9, 0.32, 2.62), hair)
+		var arm := _arms[i]
+		arm.position = Vector3(s * 2.42, 1.62, -0.21) * V
+		_box(arm, Vector3(0, -0.24, 0), Vector3(1.16, 1.52, 1.53), CREAM)
+		_box(arm, Vector3(0, -0.96, 0), Vector3(1.32, 0.48, 1.68), Color("#ffdaa1"))
+		_box(arm, Vector3(0, -1.58, -0.2), Vector3(1.02, 1.09, 1.74), PEACH)
+	_box(_upper, Vector3(0.86, -0.11, -1.93), Vector3(1.04, 0.92, 0.14), hide)
+
+	_box(_head, Vector3(0, 1.41, -0.31), Vector3(3.5, 2.72, 2.75), PEACH)
+	_box(_head, Vector3(0, 1.43, -0.23), Vector3(3.94, 2.16, 2.42), PEACH)
+	_box(_head, Vector3(0, 1.05, -1.74), Vector3(0.29, 0.22, 0.22), Color("#ff986c"))
+	_box(_head, Vector3(0, 1.32, 0.83), Vector3(4.1, 2.69, 1.98), hair)
+	_box(_head, Vector3(0, 0.54, -1.7), Vector3(0.48, 0.13, 0.11), BOOTS)
+	for s: float in SIDES:
+		_box(_head, Vector3(s * 0.3, 0.64, -1.7), Vector3(0.14, 0.24, 0.12), BOOTS)
+		_box(_head, Vector3(s * 0.85, 1.31, -1.71), Vector3(0.4, 0.64, 0.13), DARK)
+		_box(_head, Vector3(s * 0.85 + 0.08, 1.46, -1.79), Vector3(0.14, 0.16, 0.06), CREAM)
+		_box(_head, Vector3(s * 1.22, 0.84, -1.7), Vector3(0.74, 0.33, 0.1), Color("#ff7870"))
+		_box(_head, Vector3(s * 1.95, 0.98, -0.55), Vector3(0.53, 0.73, 0.67), PEACH)
+		_box(_head, Vector3(s * 2.02, 1.55, -0.93), Vector3(0.45, 0.75, 0.66), BOOTS).rotation.x = 0.48
+		_box(_head, Vector3(s * 1.88, 1.98, -0.55), Vector3(0.91, 1.35, 1.54), hair).rotation.z = s * 0.31
+		_box(_head, Vector3(s * 1.85, 0.95, 0.73), Vector3(1, 1.5, 1.8), BOOTS).rotation.x = -0.43
+		_box(_head, Vector3(s * 1.46, 2.27, -1.5), Vector3(0.96, 0.9, 0.84), BOOTS).rotation.z = s * 0.54
+	_box(_head, Vector3(0.36, 2.43, -1.64), Vector3(1.34, 0.97, 0.79), hair).rotation.z = 0.35
+
+	# Curl the front up and let the back droop behind her shoulders.
+	var hat := _joint(_head, "SunHat", Vector3(0, 2.84, 0))
+	hat.rotation.z = -0.08
+	_box(hat, Vector3.ZERO, Vector3(6.65, 0.38, 4.7), tan)
+	_box(hat, Vector3(0, 0.05, -2.58), Vector3(5.26, 0.33, 0.86), tan).rotation.x = 0.21
+	_box(hat, Vector3(0, -0.32, 2.75), Vector3(5.82, 0.38, 1.31), tan).rotation.x = 0.54
+	for s: float in SIDES:
+		_box(hat, Vector3(s * 3.61, -0.07 - s * 0.22, 0), Vector3(1.14, 0.35, 3.66), tan).rotation.z = -0.42
+		_box(hat, Vector3(s * 4.23, 0.03 - s * 0.46, 0), Vector3(0.68, 0.34, 2.17), tan).rotation.z = -0.48
+		_box(hat, Vector3(s * 1.05, 2.02 + s * 0.09, 0), Vector3(1.22, 0.72, 2.73), tan).rotation.z = s * 0.28
+		for z: float in [-1.15, 0.0, 1.15]:
+			_box(hat, Vector3(s * 2.11, 0.56, z), Vector3(0.14, 0.25, 0.25), BRASS)
+	_box(hat, Vector3(0, 1.14, 0), Vector3(3.9, 1.65, 3.34), tan)
+	_box(hat, Vector3(0.1, 2.01, 1.17), Vector3(2.68, 0.42, 0.68), tan).rotation.z = 0.08
+	_box(hat, Vector3(0, 0.56, 0), Vector3(4.16, 0.79, 3.68), BOOTS)
+	for x: float in [-1.72, -0.85, 0.0, 1.78]:
+		_box(hat, Vector3(x, 0.62, -1.89), Vector3(0.25, 0.25, 0.15), BRASS)
+	_box(hat, Vector3(-1, 1.5, -1.71), Vector3(1.23, 0.9, 0.13), sage)
+	for s: float in SIDES:
+		for x: float in SIDES:
+			_box(hat, Vector3(-1 + x * 0.31, 1.5 + s * 0.43, -1.8), Vector3(0.11, 0.24, 0.07), BRASS)
+			_box(_upper, Vector3(0.86 + x * 0.46, -0.11 + s * 0.24, -2.03), Vector3(0.24, 0.1, 0.08), BRASS)
+
+	var held := _joint(_arms[0], "HandPhone", Vector3(-0.12, -1.47, -1.13))
+	_box(held, Vector3(0.4, -0.29, -0.03), Vector3(0.28, 0.42, 0.39), PEACH)
+	var pocket := _joint(_upper, "PocketPhone", Vector3(-0.58, 0.48, -2.0))
+	var tucked := _joint(hat, "HatPhone", Vector3(0.97, 1.31, -1.72))
+	tucked.rotation.z = -0.18
+	for phone: Node3D in [held, pocket, tucked]:
+		_box(phone, Vector3.ZERO, Vector3(0.81, 1.37, 0.19), DARK)
+		_box(phone, Vector3(0, 0.01, -0.1), Vector3(0.61, 0.93, 0.06), Color("#29cdbd"))
+		_box(phone, Vector3(0, 0.58, -0.1), Vector3(0.26, 0.07, 0.05), CREAM)
+		_box(phone, Vector3(0.12, 0.28, -0.14), Vector3(0.23, 0.17, 0.04), Color("#acffed"))

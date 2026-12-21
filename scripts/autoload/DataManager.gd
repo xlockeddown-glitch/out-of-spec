@@ -24,6 +24,7 @@ const DATA_FILES: Dictionary = {
 	&"character_lin": "res://data/character_lin.json",
 	&"character_kestrel": "res://data/character_kestrel.json",
 	&"character_tibby": "res://data/character_tibby.json",
+	&"character_roz": "res://data/character_roz.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -41,11 +42,13 @@ const DATA_FILES: Dictionary = {
 	&"robots": "res://data/robots.json",
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
+	&"claim_case": "res://data/claim_case.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
+	&"substrates": "res://data/substrates.json",
 	&"decor": "res://data/decor.json",
 }
 
@@ -97,7 +100,7 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"maybe_cases": {
 		"episodes": ["title", "number", "after", "machine", "machine_name", "opening", "look", "witnesses",
-			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit"],
+			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit", "sorry"],
 	},
 	&"quests": {
 		"quests": ["kind", "giver", "title", "steps"],
@@ -113,6 +116,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"farm_stops": {
 		"": ["name", "position"],
 	},
+	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],

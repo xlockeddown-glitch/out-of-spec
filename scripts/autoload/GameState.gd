@@ -9,6 +9,7 @@ signal molt_changed(progress: float, stage: int)
 signal silk_changed(spools: int)
 ## A tarantula was caught, or one in a tank of its own molted or gave its spool.
 signal enclosures_changed
+signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
 signal strays_changed  # a Phobos service-tunnel stray was caught today
@@ -16,6 +17,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
@@ -376,6 +378,12 @@ var exuvia_until_day: int = 0
 ## The caught tarantulas, each in a tank of its own beside the main terrarium.
 ## Species id (String) -> { molt_progress, molt_stage, exuvia_until_day }.
 var enclosures: Dictionary = {}
+## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
+var substrate_stock: Dictionary = {}
+var tank_substrates: Dictionary = {}
+## A player's Husbandry XP from beds today, in action_counts: "count" is the day index, not a
+## count, and "xp" is what that day has paid. Kept there so a save and reload can't reset it.
+const BED_XP_TODAY: String = "today:lay_substrate"
 ## Where a caught tarantula came from, when it is not the wild: species id -> an origin
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
@@ -443,6 +451,11 @@ var npc_rounds: Dictionary = {}
 var _npc_vehicles: Array[Vector2] = []
 var _npc_people: Array[Vector2] = []
 var _npc_scan_in: float = 0.0
+## Detours round what players built (NpcDetours), per character. Not saved.
+var _npc_detours: Dictionary = {}
+var _npc_detour_dirty: bool = true
+var _npc_detour_key: Array = []
+var _npc_detour_revision: int = 0
 const NPC_SCAN_S: float = 0.1
 ## Daily belt finds, shared by every traveller.
 var belt_finds_taken: Dictionary = {}
@@ -465,6 +478,13 @@ var larder_state: Dictionary = { "stage": 0, "crate": "none", "crate_count": 0, 
 var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
 var maybe_holder: String = ""  # Just for this visit (slice 376).
+## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
+## FarmSync never sends it to a guest.
+var claim_state: Dictionary = ClaimCase.clean()
+var claim_secret: Dictionary = {}
+var claim_stage: String:
+	get:
+		return ClaimCase.stage(claim_state)
 ## Day index of the last accepted belt weighing (-1 = none): one a day for the farm [PLACEHOLDER].
 ## Host-run (weigh_belt_sample), saved, synced via belt_weigh_changed. The running count is the
 ## action count of the "weigh_belt_sample" XP source (saved with action_counts).
@@ -1112,6 +1132,13 @@ const CISTERN_DRY_HINT: String = "Crops lose today's growth. It refills in the m
 const OFFSET_CURRENT: int = -2147483648
 
 
+func _init() -> void:
+	for changed: Signal in [structures_changed, stone_changed, boulders_changed]:
+		changed.connect(_mark_npc_detours_dirty)
+	for changed: Signal in [farm_loaded, world_seed_changed]:
+		changed.connect(_start_npc_detours_over)
+
+
 func _ready() -> void:
 	# Watches the input, for the on-screen key names (Controls). The root is still
 	# busy setting up autoloads, so the node is added a moment later.
@@ -1295,9 +1322,9 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited",
+	"maybe_state", "maybe_invited", "claim_state", "claim_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
-	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "stone", "stone_pieces", "structures",
+	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
@@ -1306,7 +1333,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder",
+	"maybe_holder", "claim_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1314,7 +1341,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
-	"_npc_vehicles", "_npc_people", "_npc_scan_in",
+	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 ]
 
 
@@ -1366,6 +1393,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
+		# Damaged substrate entries are individually discarded in put_farm.
+		if field in ["substrate_stock", "tank_substrates"]:
+			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
 		if typeof(value) != typeof(mine):
@@ -1525,7 +1555,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		if not cell is Vector2i or not data["found_pockets"][cell] is bool or not data["found_pockets"][cell] \
 				or not Terrain.can_dig(cell):
 			return "'found_pockets' has a cell that can't be dug."
-	var regrow: String = OrePocket.regrow_problem(data.get("new_pockets", []), data.get("pocket_pending", {}), data.get("found_pockets", {}), data.get("world_seed", 0))
+	var regrow: String = OrePocket.regrow_problem(data.get("new_pockets", []), data.get("pocket_pending", {}), data.get("found_pockets", {}))
 	if regrow != "":
 		return regrow
 	if data.get("stone", 0) < 0 or data.get("stone", 0) > StonePieces.MAX_STONE:
@@ -1615,6 +1645,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var maybe_problem := MaybeCase.problem(data["maybe_state"])
 		if maybe_problem != "":
 			return maybe_problem
+	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
+		return ClaimCase.problem(data["claim_state"])
+	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
+		return ClaimCase.secret_problem(data["claim_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2029,12 +2063,14 @@ func farm_from_dict(data: Dictionary) -> String:
 	loadouts_changed.emit()
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
+	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	maybe_changed.emit()
+	claim_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2128,7 +2164,11 @@ func put_farm(data: Dictionary) -> void:
 	sensors_from_dict(states)
 	for field: String in SAVED_FIELDS + SAVED_LATER:
 		var value: Variant = data.get(field, fresh.get(field))
-		if value is Array:
+		if field == "substrate_stock":
+			substrate_stock = Substrates.clean_stock(value)
+		elif field == "tank_substrates":
+			tank_substrates = Substrates.clean_tanks(value, enclosures)
+		elif value is Array:
 			(get(field) as Array).assign((value as Array).duplicate(true))
 		elif field == "walk_collectibles" and value is Dictionary:
 			walk_collectibles.clear()
@@ -3611,20 +3651,23 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	if npc_id == "tibby":
 		return maybe_reach_problem(player_id)
+	if npc_id == "roz":
+		return claim_reach_problem(player_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
 	if robots.has(who):
 		return "Only players can talk to characters."
-	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not _beside_in_dome(npc_id, who):
+	if who != MANAGER_ID and npc_id != "kestrel" and rover_is_away(rover_for(who)) and not beside_in_dome(npc_id, who):
 		return "The rover is %s. Lin and Bram are up on the farm." % rover_place_phrase()
 	return ""
 
 
-## Slice 372: Dr. Lin walks into the dome, and a player in there with her talks face to
-## face, rover or no rover. The phone is not in the dome, so its rule is as it was.
-func _beside_in_dome(npc_id: String, player_id: String) -> bool:
-	return place_of(player_id) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
+## True when this player is in the dome with this character there. Slice 372: Dr. Lin walks
+## into the dome, and a player in there with her talks face to face, rover or no rover. The
+## phone is not in the dome, so its rule is as it was.
+func beside_in_dome(npc_id: String, player_id: String = "") -> bool:
+	return place_of(_player(player_id)) == ZonePresence.DOME and str(npc_pose(npc_id).get("zone", "")) == NpcRounds.DOME
 
 
 ## Host: Relationships XP and mood effects, once per NPC per day per player.
@@ -3637,6 +3680,10 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
+	if npc_id == "roz" and not bool(claim_state.met):
+		claim_state.met = true  # Finding her before the call counts too (slice 381).
+		claim_changed.emit()
+		claim_quests()
 	if talked_today(npc_id, who):
 		return ""
 	var day: int = GameClock.get_day_index()
@@ -5640,7 +5687,7 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -6387,6 +6434,8 @@ func _on_day_started(day: int) -> void:
 	_post_morning_dispatch(day)
 	if day >= 2:  # [PLACEHOLDER] slice 376
 		MaybeCase.invite(self)
+	if day >= ClaimCase.INVITE_DAY:  # [PLACEHOLDER] slice 381
+		ClaimCase.invite(self)
 	# Courier returns land in the morning, before an audit that day.
 	_receive_oirm_returns(day)
 	_grow_pockets(day)
@@ -10553,6 +10602,87 @@ func molt_days() -> float:
 	return PLAYTEST_MOLT_DAYS * best_skill_factor("molt_time")
 
 
+## One tank's molt time: molt_days(), a little shorter on a bed its spider likes (slice 382).
+func tank_molt_days(tank_key: String) -> float:
+	var species: String = String(dome_species_id) if tank_key == "main" else tank_key
+	return molt_days() * Substrates.factor(tank_substrates.get(tank_key, ""), species)
+
+
+## The tank's bed as one more status line, or "" on bare soil.
+func substrate_line(tank: String) -> String:
+	if not tank_substrates.has(tank):
+		return ""
+	var label: String = Substrates.bed(tank_substrates[tank])["name"]
+	var factor: float = tank_molt_days(tank) / molt_days()
+	return "\n" + label + (" - " + Substrates.sooner(factor) if factor < 1.0 else "")
+
+
+## Buys one bed from Lin for the farm's stock. "" when done, otherwise the reason.
+func buy_substrate(id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host buys substrate."
+	var problem: String = npc_reach_problem("lin", player_id)
+	if problem != "":
+		return problem
+	var row: Dictionary = Substrates.bed(id)
+	if row.is_empty():
+		return "Lin does not sell that substrate."
+	var price: int = int(row["price"])
+	if credits < price:
+		return "Needs %d CR; the wallet holds %d." % [price, credits]
+	add_credits(-price)
+	substrate_stock[id] = substrate_stock.get(id, 0) + 1
+	substrates_changed.emit()
+	return ""
+
+
+## Lays one bed from stock in a dome tank. "" when done, otherwise the reason.
+func lay_substrate(tank: String, id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host lays substrate."
+	if not Substrates.has_tank(tank, enclosures):
+		return "That spider has no occupied tank in the dome."
+	if Substrates.bed(id).is_empty():
+		return "Unknown substrate."
+	if tank_substrates.get(tank, "") == id:
+		return "That substrate is already in this tank."
+	var count: int = substrate_stock.get(id, 0)
+	if count <= 0:
+		return "None of that substrate is left in stock."
+	if count == 1:
+		substrate_stock.erase(id)
+	else:
+		substrate_stock[id] = count - 1
+	tank_substrates[tank] = id  # The previous bed goes to compost.
+	substrates_changed.emit()
+	if id == "frontier_moss":
+		_count_quest_action(_player(player_id), QuestEngine.LAY_FRONTIER_MOSS)
+	_award_bed_xp(_player(player_id))
+	return ""
+
+
+## Beds cost only credits, so a player's Husbandry XP from laying them is capped per day, at a
+## share of the XP between their level and the next. Past it a bed still counts as laid.
+func _award_bed_xp(who: String) -> void:
+	if who == MANAGER_ID:
+		return
+	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, "lay_substrate", "xp_sources")
+	var skill: String = str(source.get("skill", ""))
+	var level: int = skill_level(skill, who)
+	var cap: int = roundi((xp_for_level(level + 1) - xp_for_level(level)) * Substrates.xp_day_share())
+	var day: int = GameClock.get_day_index()
+	var today: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(BED_XP_TODAY, { "count": day, "xp": 0 })
+	if int(today["count"]) != day:
+		today["count"] = day
+		today["xp"] = 0
+	var gained: int = clampi(cap - int(today["xp"]), 0, int(source.get("xp", 0)))
+	if gained == 0:
+		_count_quest_action(who, "lay_substrate")
+		return
+	today["xp"] = int(today["xp"]) + gained
+	add_skill_xp(who, skill, gained, "lay_substrate")
+
+
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
 	return _molt_line(molt_progress, molt_stage, molt_pause_reason())
@@ -10581,6 +10711,68 @@ func npc_present(id: String) -> bool:
 	return NpcRounds.has(id) and (not NpcRounds.flare_only(id) or kestrel_present())
 
 
+func _mark_npc_detours_dirty() -> void:
+	_npc_detour_dirty = true
+
+
+## A farm put in place brings figures that already stand right among its own buildings.
+func _start_npc_detours_over() -> void:
+	_npc_detour_dirty = true
+	_npc_detour_key = []
+
+
+## The character's way round what players built (NpcDetours), {} to walk as authored.
+func npc_detour(id: String) -> Dictionary:
+	_ensure_npc_detours()
+	return _npc_detours.get(id, {})
+
+
+## Goes up whenever a detour changes.
+func npc_detour_revision() -> int:
+	_ensure_npc_detours()
+	return _npc_detour_revision
+
+
+## Works the detours out again, but only once something they depend on has changed.
+func _ensure_npc_detours() -> void:
+	if not _npc_detour_dirty:
+		return
+	_npc_detour_dirty = false
+	var broken: Array[StringName] = BOULDERS.filter(is_boulder_broken)
+	var key: Array = [world_seed, broken, NpcDetours.built_cells(structures, stone_pieces)]
+	if key == _npc_detour_key:
+		return
+	var fresh: bool = _npc_detour_key.is_empty()
+	_npc_detour_key = key
+	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
+	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken)
+	var old: Dictionary = _npc_detours
+	_npc_detours = {}
+	for id: String in NpcRounds.ids():
+		var detour: Dictionary = NpcDetours.compute(NpcRounds.route_points(id), built, fixed)
+		if not detour.is_empty():
+			_npc_detours[id] = detour
+	if _npc_detours == old:
+		return
+	_npc_detour_revision += 1
+	# A guest's figures come from the host, who has done this already.
+	if fresh or FarmCommands.guest:
+		return
+	for id: String in npc_rounds:
+		if npc_rounds[id] is Dictionary:
+			npc_rounds[id] = NpcRounds.carried(npc_rounds[id], id, GameClock.get_hour(), old.get(id, {}), _npc_detours.get(id, {}))
+
+
+## The farm figures' ground places, for building refusals.
+func _npc_farm_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for id: String in NpcRounds.ids():
+		var pose: Dictionary = npc_pose(id)
+		if pose.get("zone") == NpcRounds.FARM:
+			out.append(pose["at"])
+	return out
+
+
 ## Host: walks Bram, Dr. Lin and Kestrel on by `seconds` of the running clock (so not
 ## while paused). Guests never do: theirs comes in the farm snapshot. It needs no scene:
 ## the figures walk on while the host is in the dome or away.
@@ -10589,6 +10781,7 @@ func tick_npc_rounds(seconds: float) -> void:
 		return
 	var hour: float = GameClock.get_hour()
 	var day: int = GameClock.get_day_index()
+	_ensure_npc_detours()  # a change of detour remaps the states before they step
 	_npc_scan_in -= seconds
 	var looked: bool = false
 	for id: String in NpcRounds.ids():
@@ -10598,12 +10791,12 @@ func tick_npc_rounds(seconds: float) -> void:
 		var before: Variant = npc_rounds.get(id)
 		var state: Dictionary = before if before is Dictionary else {}
 		# Only a figure out on the farm has anything to step round.
-		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0))).get("zone") == NpcRounds.FARM:
+		if not looked and not state.is_empty() and NpcRounds.point_at(id, float(state.get("s", 0.0)), npc_detour(id)).get("zone") == NpcRounds.FARM:
 			looked = true
 			if _npc_scan_in <= 0.0:
 				_npc_scan_in = NPC_SCAN_S
 				_look_for_npc_obstacles()
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id))
 
 
 ## The farm rovers on the farm and the players on foot there, as (x, z). Riders and
@@ -10632,14 +10825,16 @@ func _look_for_npc_obstacles() -> void:
 func npc_pose(id: String) -> Dictionary:
 	if not npc_present(id):
 		return {}
-	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour())
+	# The detour first: a change of detour remaps the state it then reads.
+	var detour: Dictionary = npc_detour(id)
+	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
 
 
 func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
 	if molt_stage == MoltStage.MOLTED or is_molt_paused():
 		return
-	molt_progress = minf(1.0, molt_progress + delta_days / molt_days())
+	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
 	molt_changed.emit(molt_progress, molt_stage)
 
@@ -12350,21 +12545,22 @@ func enclosure_text(species_id: String) -> String:
 		return ""
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		enclosure_pause_reason(species_id))
+	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
-		return line + ". " + ORIN_LINE
+		return line + ". " + ORIN_LINE + bed
 	if origin == STATION_ORIGIN:
-		return line + ". " + STATION_LINE
+		return line + ". " + STATION_LINE + bed
 	if origin == TEST_POD_ORIGIN:
-		return line + ". " + TEST_POD_LINE
+		return line + ". " + TEST_POD_LINE + bed
 	if origin == CACHE_ORIGIN:
-		return line + ". " + CACHE_LINE
+		return line + ". " + CACHE_LINE + bed
 	if origin == BELT_ORIGIN:
-		return line + ". " + BELT_LINE
+		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
-		return line + ". " + PRESTIGE_LINE
-	return line
+		return line + ". " + PRESTIGE_LINE + bed
+	return line + bed
 
 
 func _tick_enclosures(delta_days: float) -> void:
@@ -12372,7 +12568,7 @@ func _tick_enclosures(delta_days: float) -> void:
 		var tank: Dictionary = enclosures[id]
 		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "":
 			continue
-		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / molt_days())
+		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		enclosures_changed.emit()
 
@@ -13791,6 +13987,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -13837,10 +14035,13 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if not rover_lent:
 		for pose: Array in CoopWalkers.out.values():
 			walkers.append(Vector2(pose[0], pose[2]))
+	walkers.append_array(_npc_farm_places())
 	if ColonyRuin.on_footprint(at):
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)
@@ -14324,6 +14525,7 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 		for pose: Array in CoopWalkers.out.values():
 			if pose.size() >= 3:
 				walkers.append(Vector2(pose[0], pose[2]))
+	walkers.append_array(_npc_farm_places())
 	return Structures.problem(origin, kind, rot, structures, stone_pieces, rovers, dug, world_seed, walkers, skill_level("building", _player(player_id)), skip)
 
 
@@ -15755,6 +15957,51 @@ func maybe_reach_problem(player_id: String = "") -> String:
 	if who == MANAGER_ID or robots.has(who) or not _walkers().is_in_area(who, MaybeCase.AREA):
 		return MaybeCase.WALK_IN
 	return ""
+
+
+# --- The Marmalade Patch (slice 381) ------------------------------------------
+
+## Roz is talked to face to face: within ClaimCase.ROZ_TALK_M of her, on foot or in a rover.
+func claim_reach_problem(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or robots.has(who):
+		return "Only players can talk to characters."
+	var at: Variant = standing_at(who)
+	if not at is Vector3 or Vector2(at.x, at.z).distance_to(ClaimCase.ROZ_AT) > ClaimCase.ROZ_TALK_M:
+		return "Roz is out at her claim. Walk up to her."  # [PLACEHOLDER]
+	return ""
+
+
+## Host: after the claim moves, its two quests may be offered or move on at once.
+func claim_quests() -> void:
+	if FarmCommands.guest:
+		return
+	if QuestEngine.update(self, players_present(), true, {}, ClaimCase.QUESTS):
+		quests_changed.emit()
+
+
+func claim_scoop(player_id: String = "") -> String:
+	return ClaimCase.scoop(self, _player(player_id))
+
+
+func claim_hook(which: String, player_id: String = "") -> String:
+	return ClaimCase.hook(self, which, _player(player_id))
+
+
+func claim_weigh(answer_index: int, player_id: String = "") -> String:
+	return ClaimCase.weigh(self, answer_index, _player(player_id))
+
+
+func claim_survey(player_id: String = "") -> Dictionary:
+	return ClaimCase.survey(self, _player(player_id))
+
+
+func claim_plant(player_id: String = "") -> String:
+	return ClaimCase.plant(self, _player(player_id))
+
+
+func claim_pull(player_id: String = "") -> String:
+	return ClaimCase.pull(self, _player(player_id))
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

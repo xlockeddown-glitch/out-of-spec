@@ -73,10 +73,10 @@ static func reset() -> void:
 
 
 ## The natural hill plants, cached.
-static func plants() -> Array[HillDressing.Placed]:
-	if not _plants_ready or _plants_seed != GameState.world_seed:
-		_plants = HillDressing.plants()
-		_plants_seed = GameState.world_seed
+static func plants(world_seed: int = GameState.world_seed) -> Array[HillDressing.Placed]:
+	if not _plants_ready or _plants_seed != world_seed:
+		_plants = HillDressing.plants(world_seed)
+		_plants_seed = world_seed
 		_plants_ready = true
 	return _plants
 

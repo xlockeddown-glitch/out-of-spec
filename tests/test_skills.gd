@@ -54,7 +54,7 @@ func _check_data(gs: GameStateScript) -> String:
 		if not source["skill"] in gs.skill_ids():
 			return "Source %s names an unknown skill." % source["id"]
 	for used: String in ["calibrate_player", "calibrate_found_oot", "calibrate_on_time", "calibrate_clean_tur",
-			"clean_audit", "collect_spool", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
+			"clean_audit", "collect_spool", "lay_substrate", "slot_spool", "mine_fissure", "till", "dig", "find_block"]:
 		if _xp(used) <= 0:
 			return "No XP for '%s'." % used
 	for used: String in ["buy_standard", "calibrate_standard"]:

@@ -439,9 +439,9 @@ static func rock_half_m(rock: Vector2i, world_seed: int = GameState.world_seed) 
 
 
 ## Whether a cell is under a rock or at its side, so it can't be dug [ASSUMPTION].
-static func is_at_rock(cell: Vector2i) -> bool:
+static func is_at_rock(cell: Vector2i, world_seed: int = GameState.world_seed) -> bool:
 	var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
-	return _is_near_rock(middle, ROCK_MARGIN_M + Terrain.CELL_M * 0.5)
+	return _is_near_rock(middle, ROCK_MARGIN_M + Terrain.CELL_M * 0.5, world_seed)
 
 
 ## `at`, or just clear of a rock if a rover there would be inside it.
@@ -505,6 +505,8 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 		var at := Vector2(placed.at.x, placed.at.z)
 		var half: Vector2 = Vector2.ONE * placed.half_m()
 		if MaybeShed.footprint().grow(placed.half_m()).has_point(at):  # slice 376
+			continue
+		if ClaimPatch.covers(at, placed.half_m()):  # slice 381
 			continue
 		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
 			continue

@@ -100,7 +100,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state"]
+const STATES: Array[String] = ["contract_state", "claim_stage"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
@@ -133,6 +133,8 @@ const SOLD_IN_SPEC: String = "crops_sold_in_spec"
 ## A `counter` that is not a source of data/skills.json: accepted wildlife survey
 ## weighings, of the group `where.group_id` names or of every group.
 const SURVEY_WEIGHINGS: String = "survey_weighings"
+## Only moss counts for Lin, while any substrate earns Husbandry XP.
+const LAY_FRONTIER_MOSS: String = "lay_frontier_moss"
 ## A quest's key for the zone whose camp it opens for the farm (Camp, zones doc 6.2).
 const CAMP: String = "camp"
 ## The mini-games a step may carry in `minigame`. A Set the Zero step is a

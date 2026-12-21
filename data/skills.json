@@ -46,7 +46,7 @@
         { "level": 30, "text": "Will spot a broken traceability chain [PLACEHOLDER]." },
         { "level": 60, "text": "Will cut the audit's paperwork [PLACEHOLDER]." },
         { "level": 99, "text": "Will write your own procedures [PLACEHOLDER]." } ] },
-    { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 25, "source": "slot_spool"  } ],
+    { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" } ],
       "description": "Keeping the dome's spiders well: a shorter molt and the silk it gives.",
       "milestones": [
         { "level": 10, "text": "Molt time −7 % (molt progress on the field phone from level 3)." },
@@ -619,6 +619,7 @@
     { "id": "calibrate_clean_tur", "skill": "uncertainty", "xp": 25, "how": "calibrate with a clean TUR" },
     { "id": "clean_audit", "skill": "uncertainty", "xp": 100, "how": "pass an audit clean" },
     { "id": "collect_spool", "skill": "husbandry", "xp": 50, "how": "collect silk spools" },
+    { "id": "lay_substrate", "skill": "husbandry", "xp": 15, "how": "lay substrate in a tank (up to a daily limit)" },
     { "id": "slot_spool", "skill": "husbandry", "xp": 25, "how": "slot spools into the relay" },
     { "id": "mine_fissure", "skill": "field_ops", "xp": 10, "how": "mine fissures" },
     { "id": "till", "skill": "agronomy", "xp": 5, "how": "till the ground" },

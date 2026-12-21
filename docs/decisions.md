@@ -2,6 +2,36 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
+
+- **The talk ends with a line from her.** A conversation opened face to face with Dr. Lin in the dome (the local player in the dome with her there) does not stay live once she has walked out: the screen stays up, her goodbye line (`leaving_line` in `data/character_lin.json`) shows, the offers, choices and gifts are gone, and only Close is left, focused. An action already on its way finishes first and its reply still shows. If she comes back into the dome, the ended talk stays ended.
+- **She does not wait.** Holding her for an open screen would, in co-op, hold her for everybody, so she keeps her round; this needs no new co-op message, and the saved shape is unchanged.
+- **Scope.** Only that face-to-face dome talk: a phone or farm talk is unchanged, and so is Kestrel's.
+- **Dr. Lin's midday stop moved** from behind a rock to open ground by Bram's bay (`data/npc_rounds.json`), which changes the length of her round. A farm saved in the middle of her day may show her walking on once to the new place; the next morning puts her right. The saved and sent shapes are the same, so PROTOCOL stays. Two builds of the same PROTOCOL can show her a few metres apart, as after any change to a round.
+- **Figures walk round what players built.** A stop with a building on it moves to the nearest free ground, and a figure whose stop is walled in stands outside the wall. Nobody is ever stuck. A long way round can make a figure late, and it then goes on to the stop for the hour. Host and guests work the same way round out from the same buildings, so nothing new is saved or sent. Building on a spot where somebody stands is refused.
+
+## 2026-12-20: Slice 381: The Marmalade Patch, rules, world and screen
+
+- **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.
+- **Secret on the host.** `claim_secret` (three seams, hook offset, wax) is drawn from the world seed, saved, and never sent to a guest. `claim_state` is shared and saved. The readings are stored in it so every player sees the same numbers.
+- **Lines.** Two are kept. A new line from within 6 m of an old one replaces it, or else the oldest goes. A bad stake says why (planted off, mixed lines, too shallow a crossing, or the encoder) and can be pulled and tried again. After a good stake the board shows the seam and the true bearings.
+- **Check post.** From the sighting mark the rover reads the painted 300.0° post plus its encoder error, any time after meeting Roz.
+- **Quests are offered at once** when the claim changes, so they don't wait for the next sync. All numbers are [PLACEHOLDER].
+- **Tolerance.** A stake is good within 0.75 m of the seam, and the yellow ring where the lines cross has that radius: with good lines, anywhere inside it passes. At 1 m, an encoder 1.4° out could still pass, and the player would never need the check post.
+- **In tolerance, not fit for this job.** The steering's own limit is ±4°, which is fine for driving and over a meter out at 20 m. Zeroing leaves about 0.2°.
+- **Layout.** The board and sign face south-east, toward the farm camera, and stand clear of Roz. The ground lines use the blue and purple of the board's map.
+- **Why it missed.** Planted off: the crossing itself was good enough, or the stake is further from the crossing than the crossing is from the seam. Too shallow: the same bearing errors at a square crossing would have passed. Otherwise it's the encoder. Only the first cause that holds is told, so a stake planted far off bad lines can need two fixes.
+- **V near the claim.** From weighing until the good stake, V from a stopped rover within 32 m of the claim shoots a claim line, not an ore survey. The prompt says which. After the good stake it surveys ore there again.
+- **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
+
+
+## 2026-12-20: Slice 382: tank substrates
+
+- **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.
+- **Why molt time?** A wider tolerance would reward skipping calibration, and slower drift is hard to notice. The tank always shows molt progress.
+- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR). Ryan asked for a daily limit: each player gets at most 60 % of the XP between their current Husbandry level and the next from beds in one day [PLACEHOLDER], 30 XP at level 1. Past it a bed can still be laid, helps the molt and counts for quests, with no XP until the next day.
+- **Lin's stock.** Only morphs with dome tanks get their canon substrates for now. The Cobalt Sentinel likes frontier moss and the Terracotta Knee likes rust sand. Other canon pairings can follow when their tanks arrive.
+- **[PLACEHOLDER] numbers.** Moss costs 30 CR and sand costs 20 CR. A match multiplies molt time by 0.9. Laying a bed earns 15 Husbandry XP and Lin's moss quest pays 35 CR.
 
 ## 2026-12-20: Quest lines: Ryan's picks
 
@@ -10,6 +40,13 @@ Short log of calls that shape code and data. Newest first.
 - **Marmalade Patch** is a new surface patch in the Badlands. Refining its wax into tractor fuel is an idea that Ryan hasn't confirmed.
 - **The Second Opinion.** The colony is off from its published position by a small, funny, harmless distance. Nothing moves. The reveal comes after Orin's confession.
 - **Still to ask Ryan.** Does Chet learn to measure? Did the first crew get home? When does Give or Take happen? Does marmalade stay on Mars until certified silk is the first export?
+
+## 2026-12-20: Slice 377: The Maybe, heater, cannon and Wall of Sorry
+
+- **Episodes 3 and 4.** The Hiccuping Heater (a dial that shows whole degrees, so a 21.4 °C cup reads 21) and The Seed Cannon (a loose clamp; ten shots spread ±10 cm around 120 cm). Both use the existing case rules unchanged. Each opens after the one before it, and each solve sends the next phone line. The "building" line comes only after the cannon.
+- **Machines.** One machine stands at the machine spot: the open case's machine, or else the last solved one. The chute, robot and heater move to the side. [PLACEHOLDER] The cannon has no side spot yet, so it is hidden once a later case takes the spot. Tibby's face belongs to the robot. Beans hang in the ceiling only while the cannon case is open.
+- **Wall of Sorry.** A new station, `wall`, on the west wall south of the door. It shows one card per solved case in episode order, with the title, Tibby's mistake and the lesson, and the line "N of M cards pinned". It is read only for everyone and derived from `maybe_state.solved`, so there are no new saved fields or co-op messages and the PROTOCOL is unchanged. Every episode must have a `sorry` entry (DataManager checks), so episodes 5 to 7 add their cards automatically.
+- **[PLACEHOLDER] numbers.** The heater dial reads 21 before the fix and 21.4 after. The cannon spread and all other readings live in `data/maybe_cases.json`.
 
 ## 2026-12-20: Slice 376: The Maybe, first playable part
 

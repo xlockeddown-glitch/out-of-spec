@@ -1,0 +1,9 @@
+{
+  "_note": "Slice 382. Prices in CR, molt_factor and xp_day_share are [PLACEHOLDER]. xp_day_share: the most Husbandry XP a player gets from laying beds in one day, as a share of the XP between their level and the next. Pairings from docs/canon.md.",
+  "molt_factor": 0.9,
+  "xp_day_share": 0.6,
+  "substrates": [
+    { "id": "frontier_moss", "name": "Frontier moss", "price": 30, "likes": "cobalt_sentinel" },
+    { "id": "rust_sand", "name": "Rust sand", "price": 20, "likes": "terracotta_knee" }
+  ]
+}
