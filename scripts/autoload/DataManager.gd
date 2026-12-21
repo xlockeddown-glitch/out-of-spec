@@ -45,6 +45,7 @@ const DATA_FILES: Dictionary = {
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
 	&"river_pump": "res://data/river_pump.json",
+	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",

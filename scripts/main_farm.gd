@@ -108,6 +108,7 @@ var _maybe_pad: ParkingPad  # slice 376
 var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
+var _barrel_site: BarrelSite  # slice 385
 var _claim_lines: ClaimLines
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
@@ -246,6 +247,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_well_site)
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
+	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
+	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
@@ -706,15 +709,12 @@ func verb_target() -> Dictionary:
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty():
 			return pump_target
-		var claim_target: Dictionary = _claim_target()  # slice 381
-		var well_target: Dictionary = _well_target()  # slice 384
-		var river_target: Dictionary = _river_target()  # slice 389: the nearer of the three wins
-		var best_target: Dictionary = {}
-		for candidate: Dictionary in [claim_target, well_target, river_target]:
-			if not candidate.is_empty() and (best_target.is_empty() or _nearer_to_me(candidate["at"], best_target["at"])):
-				best_target = candidate
-		if not best_target.is_empty():
-			return best_target
+		var nearest: Dictionary = _claim_target()
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target()]:
+			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
+				nearest = target
+		if not nearest.is_empty():
+			return nearest
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -867,6 +867,21 @@ func _river_chosen() -> String:
 	if target.is_empty():
 		return ""
 	return target["river"] if verb_target().get("river", "") == target["river"] else ""
+
+
+## Slice 385: E at the capped well, before and after the pump goes up.
+func _barrel_target() -> Dictionary:
+	if _barrel_site == null or not CoopWalkers.on_foot():
+		return {}
+	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var use: Dictionary = BarrelSite.use_at(GameState.barrel_state, at, GameState.well_state)
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+func _barrel_chosen() -> String:
+	return str(verb_target().get("barrel", "")) if not _barrel_target().is_empty() else ""
 
 
 ## Whether `a` is nearer than `b` to where this player stands (flat distance).
@@ -1960,6 +1975,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _river_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 389: the river pump panel
 		RiverPumpUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
+		BarrelUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
