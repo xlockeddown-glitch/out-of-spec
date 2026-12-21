@@ -1,4 +1,4 @@
-"""Rebuild The Maybe with python tools/voxgen/build_maybe.py (slice 376).
+"""Rebuild The Maybe with python tools/voxgen/build_maybe.py.
 
 Add --preview for the contact sheet (Pillow 10.1 or later).
 """
@@ -17,6 +17,10 @@ PINE, MOSS, LEAF, LIME = "#49553C", "#778142", "#99A654", "#C6CE65"
 SLATE, STEEL, SILVER = "#423849", "#736779", "#B4A5A1"
 DEEP, SEA, JADE, MINT, WHITE = "#164351", "#197677", "#3BD4B1", "#93FAD1", "#FFFFEC"
 BERRY, PEACH = "#DF405C", "#FF8D78"
+
+# Machine enamel, timber and trim, shaded with the shed colors above.
+IVORY, WOOD, HONEY, POLISHED = "#FFF0CE", "#935435", "#E4A761", "#E7AA47"
+TEAL, BEAN, RED, IRON = "#369C98", "#508456", "#C34843", "#453443"
 
 
 def disc(m, part, cx, cy, r, z0, z1, color):
@@ -422,6 +426,164 @@ def maybe_robot() -> Model:
     return m
 
 
+def stove(m):
+    for x in (-9, 9):
+        for z in (-4, 8):
+            stack(m, "feet", x, z, 0, [(1, 2.8, IRON), (1, 2.6, POLISHED), (2, 2.2, DEEP)])
+
+    # Round the corners and shoulders of the casting, keeping the rear flush.
+    for y in range(3, 25):
+        inset = max(0, 5 - y, y - 21)
+        color = {3: DEEP, 4: SEA, 5: POLISHED, 20: SEA, 21: DEEP, 22: SEA}.get(y, TEAL)
+        for x in range(-13 + inset, 13 - inset):
+            for z in range(-7 + inset, 12):
+                if hypot(max(0, abs(x + .5) - 8), max(0, abs(z - 2) - 4.5)) <= 5 - inset:
+                    m.put("stove", x, y, z, color)
+    for x in (-14, 13):
+        for z in (-1, 2, 5):
+            m.box("fins", x, x, 8, 17, z, z + 1, SEA)
+            m.box("fins", x, x, 17, 18, z, z + 1, TEAL)
+    stack(m, "flue", 6, 5, 24, [(1, 5.2, DEEP), (1, 5, BRASS), (1, 4.6, POLISHED),
+                                (3, 3.6, POLISHED), (1, 4.8, BRASS), (1, 4.8, SUN)])
+    m.disc_y("flue", 6, 5, 3.4, 31, PATINA)
+    m.disc_y("flue", 6, 5, 2.9, 31, IRON)
+    stack(m, "knob", -6, 5, 25, [(1, 3.8, DEEP), (1, 3.4, POLISHED), (2, 2.9, RED)])
+    m.box("knob", -6, -6, 28, 28, 3, 4, IVORY)
+
+    # A few glowing coals behind the bars.
+    m.box("grille", -10, 10, 4, 10, -8, -5, DEEP)
+    m.box("grille", -9, 9, 5, 9, -8, -8, IRON)
+    for x in range(-8, 9, 2):
+        m.box("coals", x, x, 5, 6 + (x // 2) % 3, -8, -8, RED)
+        m.put("coals", x, 5, -8, HONEY)
+    for x in range(-9, 10, 2):
+        m.box("grille", x, x, 5, 9, -9, -9, POLISHED)
+    for y in (4, 10):
+        m.box("grille", -9, 9, y, y, -9, -8, BRASS)
+        for x in (-9, 9):
+            m.put("grille", x, y, -9, SUN)
+
+
+def thermometer(m):
+    # Tip the face up toward the camera. Five whole divisions, no minor ticks.
+    for y in range(9, 27):
+        z = -12 + (y >= 12) + (y >= 15) + (y >= 25)
+        for x in range(-9, 9):
+            r = hypot(x + .5, y - 17.5)
+            if r > 8.9:
+                continue
+            m.box("dial", x, x, y, y, z + 1, -4, PATINA)
+            color = POLISHED if r > 7.3 else IVORY
+            m.put("dial", x, y, z, color)
+            if r > 7.8 and y > 21:
+                m.put("dial", x, y, z, SUN)
+            if (4 <= abs(x + .5) <= 6 and y in (15, 16, 20, 21)
+                    or x in (-1, 0) and y in (23, 24)):
+                m.put("dial", x, y, z, IRON)
+    for y, x in enumerate((-1, -2, -2, -3, -3), 17):
+        m.box("needle", x, x + 1, y, y, -10, -10, RED)
+    disc(m, "needle", 0, 17, 1.6, -11, -10, IRON)
+    disc(m, "needle", 0, 17, 1.1, -11, -11, POLISHED)
+    m.box("dial", -2, 1, 13, 13, -11, -11, HONEY)
+
+
+def maybe_heater() -> Model:
+    m = Model("maybe_heater")
+    stove(m)
+    thermometer(m)
+    return m
+
+
+def trestle(m):
+    # Splayed timber cheeks on two runners with a flat rear crosspiece.
+    m.box("stand", -11, 12, 1, 4, 8, 11, WOOD)
+    m.box("stand", -11, 12, 4, 4, 8, 11, HONEY)
+    m.box("stand", -9, 10, 1, 3, -6, -4, WOOD)
+    for x in (-5, 6):
+        m.put("stand", x, 2, -7, POLISHED)
+    for x in (-9, 10):
+        m.box("runners", x - 2, x + 2, 0, 2, -9, 11, WALNUT)
+        m.box("runners", x - 2, x + 2, 2, 3, -9, 11, HONEY)
+        for z in (-8, 9):
+            m.box("straps", x - 2, x + 2, 1, 3, z, z + 1, SEA)
+            m.put("straps", x, 3, z, SUN)
+        for y in range(4, 15):
+            span = 8 - (y - 3) // 2
+            m.box("stand", x - 1, x + 1, y, y, 1 - span, 1 + span, WOOD)
+            m.box("stand", x - 1, x + 1, y, y, 1 - span, 2 - span, HONEY)
+        m.disc_x("stand", x - 1, x + 1, 14, 1.5, 3.8, WOOD)
+        side = 1 if x > 0 else -1
+        for d, r, color in ((1, 4.5, DEEP), (2, 3.6, TEAL), (3, 2, POLISHED)):
+            u = x + d * side
+            m.disc_x("pivot", u, u, 14, 1.5, r, color)
+
+
+def barrel(m):
+    # Project voxel centers onto the bore axis (0, 4, -3) and its cross section.
+    for y in range(3, 30):
+        for z in range(-12, 12):
+            dy, dz = y - 13.5, z - 1
+            t, v = .8 * dy - .6 * dz, .6 * dy + .8 * dz
+            if not -8 <= t <= 12:
+                continue
+            for x in range(-9, 11):
+                u = x - .5
+                r = hypot(u, v)
+                if t > 9:
+                    radius, color = 7.9, SUN if t > 11 else POLISHED
+                elif t > 7:
+                    radius, color = 7, BRASS
+                elif t < -6:
+                    radius, color = 5.5, PATINA
+                else:
+                    radius, color = 6.3, POLISHED
+                if r <= radius:
+                    if r < 5 and t > 1:
+                        if r >= 4.1:
+                            m.put("bore", x, y, z, PATINA if t < 9 else BRASS)
+                    else:
+                        m.put("barrel", x, y, z, IRON if r < 5 else color)
+                # Dark gasket on either side of a split brass band.
+                if abs(t) <= 3.5 and 6 <= r <= 7.1:
+                    m.put("gasket", x, y, z, DEEP)
+                if abs(t) <= 2.4 and 6.3 <= r <= 9 and (v > 0 or abs(u) > 1):
+                    m.put("clamp", x, y, z, SUN if abs(t) > 1.5 else POLISHED)
+    for x in (-3, 2):
+        m.box("clamp", x, x + 2, 7, 11, -8, -4, POLISHED)
+        m.box("clamp", x, x + 2, 11, 11, -8, -5, SUN)
+    m.box("bolt", -5, 6, 9, 9, -7, -7, IRON)
+    m.disc_x("bolt", 5, 6, 9.5, -6.5, 2.5, IRON)
+    m.disc_x("bolt", 7, 7, 9.5, -6.5, 1.7, SILVER)
+    m.disc_x("bolt", -5, -4, 9.5, -6.5, 1.7, STEEL)
+    disc(m, "sight", 9.5, 19.5, 2.7, -8, -3, DEEP)
+    disc(m, "sight", 9.5, 19.5, 2.7, -9, -9, IRON)
+    disc(m, "emit_aim", 9.5, 19.5, 1.6, -10, -10, RED)
+    m.put("emit_aim", 10, 20, -10, PEACH)
+
+
+def hopper(m):
+    # Feed pipe and flared enamel bowl carried to one side of the muzzle.
+    m.line("feed", (-4, 13, 4), (-9, 18, 4), SEA, 4)
+    stack(m, "hopper", -7, 5, 18, [(3, 3.4, TEAL), (1, 4, BRASS), (1, 4.5, SEA),
+                                   (1, 5, TEAL), (1, 5.5, TEAL), (2, 6, TEAL),
+                                   (1, 6.5, DEEP), (1, 6.8, POLISHED), (1, 6.8, SUN)])
+    m.disc_y("hopper", -7, 5, 5.6, 29, WALNUT)
+    for x, y, z, color in ((-10, 29, 2, BEAN), (-6, 29, 2, RED), (-4, 29, 5, HONEY),
+                            (-11, 29, 5, RED), (-10, 29, 8, IVORY), (-6, 29, 8, BEAN),
+                            (-8, 30, 5, BEAN)):
+        m.box("beans", x - 1, x + 2, y, y + 1, z, z + 1, color)
+        m.box("beans", x, x + 1, y, y + 1, z - 1, z - 1, color)
+        m.put("beans", x, y + 1, z + 1, LIME if color == BEAN else CREAM)
+
+
+def maybe_cannon() -> Model:
+    m = Model("maybe_cannon")
+    trestle(m)
+    barrel(m)
+    hopper(m)
+    return m
+
+
 def preview(m, width, height, yaw, tilt):
     """Orthographic view of the same exposed faces as the GLB."""
     import numpy as np
@@ -470,8 +632,9 @@ def preview_sheet(models):
     from PIL import Image, ImageDraw, ImageFont
 
     # [PLACEHOLDER] Sheet captions and viewing angles.
-    views = (("The Maybe", 960, 26, 20), ("Parcel chute", 610, -22, 21), ("Mural robot", 660, 17, 14))
-    sheet = Image.new("RGB", (sum(v[1] for v in views) + 24, 836), "#FFF6E9")
+    views = (("The Maybe", 960, 26, 20), ("Parcel chute", 610, -22, 21), ("Mural robot", 660, 17, 14),
+             ("Greenhouse heater", 680, 22, 24), ("Seed cannon", 680, 24, 30))
+    sheet = Image.new("RGB", (sum(v[1] + 6 for v in views) + 6, 836), "#FFF6E9")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=32)
     left = 6
@@ -483,7 +646,7 @@ def preview_sheet(models):
 
 
 if __name__ == "__main__":
-    models = (maybe_shed(), maybe_chute(), maybe_robot())
+    models = (maybe_shed(), maybe_chute(), maybe_robot(), maybe_heater(), maybe_cannon())
     for model in models:
         model.write_glb(OUT / f"{model.name}.glb")
         model.write_vox(OUT / "source" / f"{model.name}.vox")

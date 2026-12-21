@@ -100,7 +100,7 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"maybe_cases": {
 		"episodes": ["title", "number", "after", "machine", "machine_name", "opening", "look", "witnesses",
-			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit"],
+			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit", "sorry"],
 	},
 	&"quests": {
 		"quests": ["kind", "giver", "title", "steps"],

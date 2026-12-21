@@ -5,7 +5,11 @@ extends Node3D
 
 const CELLS: Dictionary[String, Vector2i] = {
 	"tibby": Vector2i(3, 2), "board": Vector2i(1, 2), "bench": Vector2i(4, 2),
-	"machine": Vector2i(6, 1), "tube": Vector2i(6, 5),
+	"machine": Vector2i(6, 1), "tube": Vector2i(6, 5), "wall": Vector2i(1, 5),
+}
+## Where each machine waits when another one has the machine spot (slice 377).
+const ASIDE: Dictionary[String, Vector3] = {
+	"chute": Vector3(5.8, 0, -0.8), "robot": Vector3(5.9, 0, 0.5), "heater": Vector3(0.6, 0, -5.4),
 }
 const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
@@ -24,12 +28,25 @@ var _tray: Array[Node3D] = []
 var _parcels := Node3D.new()
 var _extra_nose: MeshInstance3D
 var _face := Node3D.new()
+var _heater := Node3D.new()
+var _cannon := Node3D.new()
+var _dial: Label3D
+var _beans := Node3D.new()
+## One card per episode on the Wall of Sorry, by episode id (slice 377).
+var sorry_cards: Dictionary[String, Node3D] = {}
 
 
 static func caption(station: String) -> String:
 	if station == "tibby":
 		return NpcTalk.verb(station)
-	return {"board": "Case board", "bench": "Bench", "machine": "Machine", "tube": "Speaking tube"}[station]
+	return {"board": "Case board", "bench": "Bench", "machine": "Machine", "tube": "Speaking tube",
+		"wall": "Wall of Sorry"}[station]
+
+
+## The machine at the machine spot: the open case's, else the last one solved.
+static func machine_at_spot(state: Dictionary) -> String:
+	var id: String = state.open if state.open != "" else (state.solved.back() if not state.solved.is_empty() else "air_mail")
+	return MaybeCase.episode(id).get("machine", "chute")
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -57,6 +74,7 @@ func build(scene: WalkAreaScene) -> void:
 	_bench(area.cell_to_world(CELLS.bench))
 	_machines(area.cell_to_world(CELLS.machine))
 	_tube(area.cell_to_world(CELLS.tube))
+	_wall_of_sorry(area.cell_to_world(CELLS.wall))
 	_furnish()
 	GameState.maybe_changed.connect(_refresh)
 	_refresh()
@@ -78,11 +96,29 @@ func _refresh() -> void:
 	_parcels.visible = "air_mail" not in state.solved
 	for part: Node3D in _tray:
 		part.visible = not _parcels.visible
-	_robot.visible = state.open == "second_nose" or "second_nose" in state.solved
+	_robot.visible = _seen(state, "second_nose")
 	_face.visible = _robot.visible
 	_extra_nose.visible = state.open == "second_nose"
-	# Roll the chute aside when the robot takes its place.
-	_chute.position = Vector3(5.8, 0, -0.8) if _robot.visible else _robot.position
+	_heater.visible = _seen(state, "hiccuping_heater")
+	_dial.text = "21.4" if "hiccuping_heater" in state.solved else "21"  # [PLACEHOLDER]
+	_cannon.visible = _seen(state, "seed_cannon")
+	_beans.visible = state.open == "seed_cannon"
+	# One machine at the spot. The others roll aside (slice 377).
+	var here := machine_at_spot(state)
+	for pair: Array in [["chute", _chute], ["robot", _robot], ["heater", _heater], ["cannon", _cannon]]:
+		var machine: Node3D = pair[1]
+		if pair[0] == here:
+			machine.position = _scene.area.cell_to_world(CELLS.machine)
+		elif ASIDE.has(pair[0]):
+			machine.position = ASIDE[pair[0]]
+		else:
+			machine.visible = false  # No spot to wait in yet.
+	for id: String in sorry_cards:
+		sorry_cards[id].visible = id in state.solved
+
+
+func _seen(state: Dictionary, id: String) -> bool:
+	return state.open == id or id in state.solved
 
 
 func _part(parent: Node3D, mesh: Mesh, at: Vector3, color: Color, turn: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -162,8 +198,10 @@ func _parcel(parent: Node3D, at: Vector3) -> Node3D:
 func _machines(at: Vector3) -> void:
 	_chute.name = "Chute"
 	_robot.name = "MuralRobot"
+	_heater.name = "Heater"
+	_cannon.name = "SeedCannon"
 	_robot.position = at
-	for machine: Node3D in [_chute, _robot]:
+	for machine: Node3D in [_chute, _robot, _heater, _cannon]:
 		machine.rotation.y = PI
 		add_child(machine)
 	var chute := MaybeShed.model(_chute, "maybe_chute", 0.05)
@@ -181,6 +219,7 @@ func _machines(at: Vector3) -> void:
 		_part(_robot, TunnelLook.box(Vector3(1.3, 1.5, 1)), Vector3.UP * 0.75, TEAL)
 		for side: int in [-1, 1]:
 			_part(_robot, TunnelLook.sphere(0.14), Vector3(side * 0.3, 1.1, -0.5), CREAM)
+	_heater_and_cannon(at)
 	_parcels.name = "CeilingParcels"
 	add_child(_parcels)
 	for i: int in 4:
@@ -195,6 +234,67 @@ func _machines(at: Vector3) -> void:
 	_part(_face, TunnelLook.box(Vector3(0.49, 0.07, 0.08)), Vector3(0, -0.46, 0.13), INK)
 	_disc(Vector3(0, -0.06, 0.15), 0.18, RED, _face)
 	_extra_nose = _disc(Vector3(0.53, -0.12, 0.15), 0.18, RED, _face)
+
+
+## Slice 377. The models face -Z; the machines are turned to face the room.
+func _heater_and_cannon(at: Vector3) -> void:
+	if MaybeShed.model(_heater, "maybe_heater", 0.05) == null:
+		_part(_heater, TunnelLook.box(Vector3(0.9, 1.1, 0.55)), Vector3.UP * 0.55, RED)
+		for i: int in 4:
+			_part(_heater, TunnelLook.box(Vector3(0.7, 0.04, 0.04)), Vector3(0, 0.25 + i * 0.12, -0.29), INK)
+	# The whole-number dial, on the front either way.
+	_disc(Vector3(0, 0.88, -0.3), 0.2, BRASS, _heater)
+	_disc(Vector3(0, 0.88, -0.36), 0.16, CREAM, _heater)
+	_dial = Label3D.new()
+	_dial.name = "Dial"
+	_dial.font_size = 48
+	_dial.pixel_size = 0.004
+	_dial.outline_size = 0
+	_dial.modulate = INK
+	_dial.position = Vector3(0, 0.88, -0.42)
+	_dial.rotation.y = PI
+	_heater.add_child(_dial)
+	if MaybeShed.model(_cannon, "maybe_cannon", 0.05) == null:
+		_part(_cannon, TunnelLook.cylinder(0.45, 0.2), Vector3.UP * 0.1, WOOD)
+		_part(_cannon, TunnelLook.box(Vector3(0.2, 0.7, 0.2)), Vector3.UP * 0.55, WOOD)
+		_part(_cannon, TunnelLook.cylinder(0.16, 1.2), Vector3(0, 1.05, -0.2), TEAL, Vector3(-60, 0, 0))
+		# The brass clamp round the barrel.
+		_part(_cannon, TunnelLook.cylinder(0.21, 0.14), Vector3(0, 0.98, -0.08), BRASS, Vector3(-60, 0, 0))
+		_part(_cannon, TunnelLook.box(Vector3(0.08, 0.14, 0.12)), Vector3(0.24, 0.98, -0.08), BRASS)
+	_beans.name = "CeilingBeans"
+	add_child(_beans)
+	for i: int in 9:
+		var bean := _part(_beans, TunnelLook.sphere(0.07), at + Vector3((i % 3 - 1) * 0.7 + 0.1 * (i % 2), 3.0, floori(i / 3.0) * 0.6 - 0.6), [LEAF, HONEY, RED][i % 3])
+		bean.scale = Vector3(1.0, 0.7, 1.5)
+		bean.rotation.y = i * 0.7
+
+
+## Slice 377. One paper card per episode, pinned once its case is solved.
+func _wall_of_sorry(at: Vector3) -> void:
+	var middle := at + Vector3(-0.55, 1.55, 0.2)
+	_box(middle, Vector3(0.2, 2.0, 1.8), WOOD)
+	_box(middle + Vector3(0.12, 0, 0), Vector3(0.06, 1.8, 1.62), HONEY)
+	var title := Label3D.new()
+	title.text = "SORRY"
+	title.font_size = 48
+	title.pixel_size = 0.006
+	title.outline_size = 0
+	title.modulate = INK
+	title.position = middle + Vector3(0.11, 1.12, 0)
+	title.rotation.y = PI / 2.0
+	add_child(title)
+	var stories := MaybeCase.episodes()
+	for i: int in stories.size():
+		var card := Node3D.new()
+		card.name = "SorryCard_" + stories[i].id
+		card.position = middle + Vector3(0.17, 0.6 - floori(i / 3.0) * 0.62, ((i % 3) - 1) * 0.52)
+		card.rotation.x = ((i % 2) - 0.5) * 0.12
+		add_child(card)
+		_part(card, TunnelLook.box(Vector3(0.03, 0.52, 0.44)), Vector3.ZERO, CREAM)
+		_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, 0), RED)
+		for line: int in 3:
+			_part(card, TunnelLook.box(Vector3(0.02, 0.04, 0.3 - line * 0.06)), Vector3(0.02, 0.05 - line * 0.11, 0), INK)
+		sorry_cards[stories[i].id] = card
 
 
 func _ring(at: Vector3, radius: float, thickness: float, color: Color) -> MeshInstance3D:

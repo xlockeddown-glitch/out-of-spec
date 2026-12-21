@@ -30,6 +30,8 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `sighting_mark.glb` | Marmalade Patch drive-on aiming spot | 0.05 m voxels, 3.2 × 1.1 × 3.6 m, origin at ground center. Drive toward −Z along the arrow. The blank 0.8 × 0.35 m plate faces +Z at (1.15, 0.875, −1.35) m. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
 | `check_post.glb` | Marmalade Patch survey target | 0.05 m voxels, 0.6 × 2.6 × 0.6 m, origin at ground center. The bullseye faces +Z at (0, 2.3, 0.15) m. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
 | `patch_sign.glb` | Marmalade Patch flag and wooden sign | 0.05 m voxels, 1.6 × 4.2 × 0.6 m, origin at ground center. The blank 1.4 × 0.7 m board face points toward −Z at (0, 1.85, −0.3) m. Built by `tools/voxgen/build_marmalade.py` (slice 381). |
+| `maybe_heater.glb` | Greenhouse heater inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 377). |
+| `maybe_cannon.glb` | Seed cannon inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 377). |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |

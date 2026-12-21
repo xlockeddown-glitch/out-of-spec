@@ -3,13 +3,16 @@
 Short log of calls that shape code and data. Newest first.
 
 
-## 2026-12-20: Slice 381: The Marmalade Patch, rules and state (part A)
+## 2026-12-20: Slice 381: The Marmalade Patch, rules, world and screen
 
 - **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.
 - **Secret on the host.** `claim_secret` (three seams, hook offset, wax) is drawn from the world seed, saved, and never sent to a guest. `claim_state` is shared and saved. The readings are stored in it so every player sees the same numbers.
 - **Lines.** Two are kept. A new line from within 6 m of an old one replaces it, or else the oldest goes. A bad stake says why (planted off, mixed lines, too shallow a crossing, or the encoder) and can be pulled and tried again. After a good stake the board shows the seam and the true bearings.
 - **Check post.** From the sighting mark the rover reads the painted 300.0° post plus its encoder error, any time after meeting Roz.
 - **Quests are offered at once** when the claim changes, so they don't wait for the next sync. All numbers are [PLACEHOLDER].
+- **Tolerance.** A stake is good within 0.75 m of the seam, and the yellow ring where the lines cross has that radius: with good lines, anywhere inside it passes. At 1 m, an encoder 1.4° out could still pass, and the player would never need the check post.
+- **In tolerance, not fit for this job.** The steering's own limit is ±4°, which is fine for driving and over a meter out at 20 m. Zeroing leaves about 0.2°.
+- **Layout.** The board and sign face south-east, toward the farm camera, and stand clear of Roz. The ground lines use the blue and purple of the board's map.
 - **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
 
 
@@ -28,6 +31,13 @@ Short log of calls that shape code and data. Newest first.
 - **Marmalade Patch** is a new surface patch in the Badlands. Refining its wax into tractor fuel is an idea that Ryan hasn't confirmed.
 - **The Second Opinion.** The colony is off from its published position by a small, funny, harmless distance. Nothing moves. The reveal comes after Orin's confession.
 - **Still to ask Ryan.** Does Chet learn to measure? Did the first crew get home? When does Give or Take happen? Does marmalade stay on Mars until certified silk is the first export?
+
+## 2026-12-20: Slice 377: The Maybe, heater, cannon and Wall of Sorry
+
+- **Episodes 3 and 4.** The Hiccuping Heater (a dial that shows whole degrees, so a 21.4 °C cup reads 21) and The Seed Cannon (a loose clamp; ten shots spread ±10 cm around 120 cm). Both use the existing case rules unchanged. Each opens after the one before it, and each solve sends the next phone line. The "building" line comes only after the cannon.
+- **Machines.** One machine stands at the machine spot: the open case's machine, or else the last solved one. The chute, robot and heater move to the side. [PLACEHOLDER] The cannon has no side spot yet, so it is hidden once a later case takes the spot. Tibby's face belongs to the robot. Beans hang in the ceiling only while the cannon case is open.
+- **Wall of Sorry.** A new station, `wall`, on the west wall south of the door. It shows one card per solved case in episode order, with the title, Tibby's mistake and the lesson, and the line "N of M cards pinned". It is read only for everyone and derived from `maybe_state.solved`, so there are no new saved fields or co-op messages and the PROTOCOL is unchanged. Every episode must have a `sorry` entry (DataManager checks), so episodes 5 to 7 add their cards automatically.
+- **[PLACEHOLDER] numbers.** The heater dial reads 21 before the fix and 21.4 after. The cannon spread and all other readings live in `data/maybe_cases.json`.
 
 ## 2026-12-20: Slice 376: The Maybe, first playable part
 
