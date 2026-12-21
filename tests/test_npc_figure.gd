@@ -13,7 +13,7 @@ class StandIn extends Node3D:
 
 
 func test_different_silhouettes() -> String:
-	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack", "tibby": "Teacup", "roz": "SunHat"}
+	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack", "tibby": "Teacup", "roz": "SunHat", "rill": "HoseCoil"}
 	var sizes: Dictionary = {}
 	var heights: Dictionary = {}
 	for id: String in NpcFigure.IDS:
@@ -35,6 +35,8 @@ func test_different_silhouettes() -> String:
 		var valid: bool = figure.npc_id == id and prop != null and tag.text == expected_name
 		if id == "roz":
 			valid = valid and bounds.size.y < 1.6 and tag.position.y > bounds.end.y
+		elif id == "rill":
+			valid = valid and bounds.size.y > 1.2 and bounds.size.y < 1.6 and tag.position.y > bounds.end.y
 		elif id != "tibby":
 			valid = valid and bounds.size.y > 1.5 and bounds.size.y < 1.9
 		figure.free()

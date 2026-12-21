@@ -166,4 +166,4 @@ func test_caverns_guard_rejects_an_isolated_floor_pocket() -> String:
 
 
 func test_protocol_is_97() -> String:
-	return "" if CoopSession.PROTOCOL == 143 else "Expected CoopSession.PROTOCOL == 143, got %d." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == 144 else "Expected CoopSession.PROTOCOL == 144, got %d." % CoopSession.PROTOCOL
