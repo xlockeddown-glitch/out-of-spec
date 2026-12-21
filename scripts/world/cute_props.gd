@@ -3,9 +3,9 @@ extends RefCounted
 
 enum Sign { FLIGHT, BEACONS, LIFT, BROKEN }
 
-const INK := Color("#43516B")
-const CREAM := Color("#FFE6B6")
-const CORAL := Color("#F57951")
+const INK := Color("#364869")
+const CREAM := CuteLook.CREAM
+const CORAL := Color("#EE6941")
 const GOLD := Color("#FFBD50")
 const MINT := Color("#59EAD4")
 const ROSE := Color("#FF6058")
@@ -366,7 +366,7 @@ static func gate_leaf(leaf: MeshInstance3D, side: float) -> void:
 	leaf.mesh = panel(Vector3(1.9, 2.8, 0.18))
 	leaf.material_override = TunnelLook.flat_mat(INK)
 	for face: float in [-1.0, 1.0]:
-		plaque(leaf, Vector3(0, 0, face * 0.097), Vector3(1.66, 2.48, 0.075), Color("#528B92"))
+		plaque(leaf, Vector3(0, 0, face * 0.097), Vector3(1.66, 2.48, 0.075), Color("#3D838D"))
 		for y: float in [-0.85, 0.85]:
 			block(leaf, Vector3(side * 0.56, y, face * 0.15), Vector3(0.85, 0.25, 0.16), GOLD)
 			round_part(leaf, Vector3(side * 0.32, y, face * 0.22), 0.072, 0.145, INK, true)
@@ -389,7 +389,7 @@ static func cal_pad(pad_area: Area3D, entrance: bool) -> void:
 	plaque(pad_area, Vector3.UP * 0.017, Vector3(4, 0.034, 4), INK)
 	plaque(pad_area, Vector3.UP * 0.036, Vector3(3.94, 0.021, 3.94), CORAL)
 	plaque(pad_area, Vector3.UP * 0.045, Vector3(3.61, 0.02, 3.61), CREAM)
-	round_part(pad_area, Vector3.UP * 0.055, 1.29, 0.01, Color("#589599"))
+	round_part(pad_area, Vector3.UP * 0.055, 1.29, 0.01, Color("#438F95"))
 	round_part(pad_area, Vector3.UP * 0.06, 1.16, 0.01, Color("#FFE2A4"))
 	for i: int in 4:
 		var angle := PI * 0.5 * i
@@ -455,7 +455,7 @@ static func tool_rack(piece: Node3D) -> void:
 		round_part(post, Vector3.DOWN * 0.49, 0.13, 0.12, INK)
 	plaque(piece, Vector3.UP * 0.18, Vector3(1.4, 0.13, 0.52), GOLD)
 	plaque(piece, Vector3.UP * 1.06, Vector3(1.44, 0.18, 0.56), CORAL)
-	plaque(piece, Vector3(0, 0.62, -0.13), Vector3(1.22, 0.81, 0.12), Color("#518888"))
+	plaque(piece, Vector3(0, 0.62, -0.13), Vector3(1.22, 0.81, 0.12), Color("#398383"))
 	var reel := Vector3(-0.26, 0.59, 0.1)
 	round_part(piece, reel, 0.32, 0.3, INK).rotation.x = PI * 0.5
 	round_part(piece, reel + Vector3.BACK * 0.16, 0.275, 0.065, CREAM).rotation.x = PI * 0.5

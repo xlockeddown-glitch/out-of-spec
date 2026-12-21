@@ -674,8 +674,11 @@ func _lie_on_ground(delta: float) -> void:
 ## parts outside the ModelSlot follow it. The Antenna marker stays put (the uplink
 ## line-of-sight ray starts there), so gameplay is unchanged.
 func _cute_rover_parts() -> void:
+	# A copy of a live rover inherits its slot scale and lamp position. The
+	# readout resets its own position in _ready(), so always seat it again.
+	var scaled := has_meta(&"cute_rover_scaled")
 	var slot := _visual as ModelSlot
-	if slot != null:
+	if slot != null and not scaled:
 		slot.model_scale *= CuteLook.ROVER_SCALE
 		if slot.has_model():
 			slot.swap_model(slot.model_path)
@@ -683,8 +686,9 @@ func _cute_rover_parts() -> void:
 		if child is CabReadout and slot != null and slot.has_model():
 			# Off the hood (it sat on the eyes), onto the back of the cab roof.
 			(child as Node3D).position = CuteLook.ROVER_READOUT_AT * CuteLook.ROVER_SCALE
-		elif child is RoverLights:
+		elif child is RoverLights and not scaled:
 			(child as Node3D).position *= CuteLook.ROVER_SCALE
+	set_meta(&"cute_rover_scaled", true)
 
 
 ## Roll into turns and pitch on throttle and brake, measured from how the body

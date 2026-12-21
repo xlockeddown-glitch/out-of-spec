@@ -134,11 +134,11 @@ func _check_cute(scope: Node3D) -> String:
 			return "Expected a compact drawn plaza"
 	if DrawnPaths.plaza_m(StationLayout.plazas()[0]) != 3.75:
 		return "Station Square should retain its six metre gameplay radius"
-	if CuteLook.SAND != Color("#EBD6AA") or CuteLook.RIM != Color("#CFA978"):
+	if CuteLook.SAND != Color("#F0CD8C") or CuteLook.RIM != Color("#C58F55"):
 		return "Packed sand or rim differs from the palette"
-	if CuteLook.CLAY != Color("#D99A72") or CuteLook.BIOMES[&"badlands"] != Color8(201, 128, 106):
+	if CuteLook.CLAY != Color("#D88352") or CuteLook.BIOMES[&"badlands"] != Color("#BE6045"):
 		return "Clay or badlands differs from the palette"
-	if CuteLook.BIOMES[&"farm"] != Color8(143, 191, 122) or CuteLook.BIOMES[&"frost_flats"] != Color("#CCC5E1"):
+	if CuteLook.BIOMES[&"farm"] != Color("#75B660") or CuteLook.BIOMES[&"frost_flats"] != Color("#B9B9E4"):
 		return "Lawn or frost differs from the palette"
 	for id: StringName in CuteLook.BIOMES:
 		if not TerrainGround.ground_colour(id, true).is_equal_approx(CuteLook.BIOMES[id].srgb_to_linear()):
@@ -222,16 +222,53 @@ func _check_geometry(_scope: Node3D) -> String:
 
 
 func test_cute_sky_and_haze() -> String:
-	return _in_mode(true, _check_sky)
+	var elapsed := GameClock.elapsed_days
+	var problem := _in_mode(true, _check_sky)
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+func test_original_environment() -> String:
+	return _in_mode(false, _check_sky)
+
+
+func test_cute_cave_lighting() -> String:
+	return _in_mode(true, _check_caves)
+
+
+func _check_caves(scope: Node3D) -> String:
+	for scene: String in ["basalt_tunnels", "olympus_caves"]:
+		var cave := (load("res://scenes/%s.tscn" % scene) as PackedScene).instantiate()
+		scope.add_child(cave)
+		var world := cave.get_node("WorldView/WorldViewport/World")
+		var environment := world.get_node("WorldEnvironment") as WorldEnvironment
+		var original := environment.environment
+		CuteLook.install(world.get_node("IsoCamera") as Camera3D)
+		var env := environment.environment
+		if env == original or env.fog_enabled or env.ambient_light_energy != original.ambient_light_energy:
+			return "%s gained outdoor fog or changed ambient brightness" % scene
+		if not env.adjustment_enabled or not is_equal_approx(env.adjustment_contrast, 1.0):
+			return "%s lost neutral contrast" % scene
+		cave.free()
+	return ""
+
+
+func _lighting(env: Environment) -> Array:
+	return [env.sky, env.sky.sky_material, env.ambient_light_color, env.ambient_light_sky_contribution,
+		env.adjustment_enabled, env.adjustment_saturation, env.adjustment_contrast, env.fog_enabled,
+		env.fog_light_color, env.fog_density, env.ssao_enabled, env.glow_bloom]
 
 
 func _check_sky(scope: Node3D) -> String:
 	var camera := Camera3D.new()
 	var world := WorldEnvironment.new()
 	var original := Environment.new()
+	original.adjustment_saturation = 0.85
+	original.adjustment_contrast = 1.05
 	original.sky = Sky.new()
 	var source := ProceduralSkyMaterial.new()
 	original.sky.sky_material = source
+	var lighting := _lighting(original)
 	var before: Array[Color] = [source.sky_top_color, source.sky_horizon_color, source.ground_bottom_color, source.ground_horizon_color]
 	world.environment = original
 	scope.add_child(camera)
@@ -240,27 +277,47 @@ func _check_sky(scope: Node3D) -> String:
 	scope.add_child(sun)
 	sun.environment_node = world
 	sun._ready()
+	var original_sun := sun.light_color
 	CuteLook.install(camera)
 	var env: Environment = world.environment
 	var sky := env.sky.sky_material as ProceduralSkyMaterial
+	if _lighting(original) != lighting:
+		return "Install changed the shared Environment"
+	if not CuteLook.enabled():
+		if env != original or sun.light_color != original_sun or before != [sky.sky_top_color,
+				sky.sky_horizon_color, sky.ground_bottom_color, sky.ground_horizon_color]:
+			return "Disabled install changed the Environment, sky or sun"
+		return ""
 	if env == original or sky == source or sun._sky_material() != sky:
 		return "Cute sky must leave the shipped resources untouched"
-	if sky.sky_top_color != CuteLook.SKY or sky.sky_horizon_color != CuteLook.HORIZON:
+	if sky.sky_top_color != Color("#82BCEC") or sky.sky_horizon_color != Color("#FFC9A3"):
 		return "Installed gradient differs from the palette"
+	if sun.light_color != Color("#FFE6BF") or not env.ambient_light_color.is_equal_approx(original.ambient_light_color.lerp(CuteLook.AMBIENT, 0.15)):
+		return "Cute sunlight or ambient tint missing"
 	# Force a season update to prove it writes only to the installed copy.
 	sky.sky_top_color = Color.BLACK
 	CuteLook._command_line = false
-	sun._update_season_sky()
+	for hour: float in [12.0, 19.5, 0.0, 12.0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
+		sun._process(0.0)
+		if not env.adjustment_enabled or not is_equal_approx(env.adjustment_saturation, 1.1) or not is_equal_approx(env.adjustment_contrast, 1.0):
+			return "Lost the cute colour adjustment at hour %s" % hour
+		if hour == 12.0 and not sun.light_color.is_equal_approx(DayNight.COLOR_HIGH_SUN.lerp(CuteLook.SUN, 0.5)):
+			return "DayNight lost the warm noon tint"
+		if hour == 19.5 and not sun.light_color.is_equal_approx(DayNight.COLOR_LOW_SUN):
+			return "Cute lighting changed dusk"
+		if hour == 0.0 and (sun.light_color != DayNight.COLOR_MOON or not is_equal_approx(env.ambient_light_energy, sun.min_ambient)):
+			return "Cute lighting changed the moon or night ambient floor"
 	if before != [source.sky_top_color, source.sky_horizon_color, source.ground_bottom_color, source.ground_horizon_color]:
 		return "Installation or DayNight modified the source sky"
 	var problem: String = ""
 	if sky.sky_top_color != CuteLook.SKY or sky.sky_horizon_color != CuteLook.HORIZON:
 		problem = "Sky gradient differs from the palette"
-	elif not env.fog_enabled or env.fog_light_color != CuteLook.HAZE:
+	elif not env.fog_enabled or env.fog_light_color != Color("#E3BCA9"):
 		problem = "Cute haze differs from the palette"
 	elif sky.ground_bottom_color != CuteLook.FRAME or sky.ground_horizon_color != CuteLook.FRAME:
 		problem = "Expected a warm frame below the horizon"
-	elif env.fog_mode != Environment.FOG_MODE_DEPTH or env.fog_depth_begin < 60.0 or env.fog_density > 0.061 or env.fog_sky_affect != 0.0:
+	elif env.fog_mode != Environment.FOG_MODE_DEPTH or env.fog_depth_begin < 60.0 or not is_equal_approx(env.fog_density, 0.04) or env.fog_sky_affect != 0.0:
 		problem = "Haze must be faint and confined to the distance"
 	return problem
 

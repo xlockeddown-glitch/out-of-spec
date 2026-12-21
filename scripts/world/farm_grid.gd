@@ -206,7 +206,7 @@ func _cute_border() -> void:
 			# Unit-diameter ellipsoids. The inner edge meets the cell boundary.
 			var patch := Vector3(rng.randf_range(0.7, 1.65), 0.045, width)
 			pieces.append(Transform3D(frame * Basis.from_scale(patch), edge + outward * width * 0.5))
-			colors.append(Color("#C99070").darkened(rng.randf_range(0.0, 0.14)))
+			colors.append(Color("#C77D52").darkened(rng.randf_range(0.0, 0.14)))
 			var at := edge + outward * rng.randf_range(0.36, 1.15)
 			if rng.randf() < 0.52:
 				for blade: int in range(-2, 3):
@@ -214,12 +214,12 @@ func _cute_border() -> void:
 					var lean := frame * Basis(Vector3.BACK, blade * 0.44)
 					var size := Vector3(0.095, length_m, 0.08)
 					pieces.append(Transform3D(lean * Basis.from_scale(size), at + lean.y * length_m * 0.43))
-					colors.append(Color("#91B950").darkened(rng.randf_range(0.0, 0.25)))
+					colors.append(Color("#7CB33F").darkened(rng.randf_range(0.0, 0.25)))
 			else:
 				for stone: int in rng.randi_range(1, 3):
 					var size := Vector3(1.0, 0.62, 0.78) * rng.randf_range(0.1, 0.32)
 					pieces.append(Transform3D(Basis.from_scale(size), at + along * stone * 0.2))
-					colors.append(Color("#887581").lightened(rng.randf_range(0.0, 0.25)))
+					colors.append(Color("#79647B").lightened(rng.randf_range(0.0, 0.25)))
 			distance += rng.randf_range(0.45, 1.65)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true

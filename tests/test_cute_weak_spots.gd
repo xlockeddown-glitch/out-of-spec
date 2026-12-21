@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CuteProps := preload("res://scripts/world/cute_props.gd")
+
 
 func test_landing_and_flow_materials() -> String:
 	var old_path := GameSettings.path
@@ -67,14 +69,24 @@ func test_landing_and_flow_materials() -> String:
 		for i: int in meshes.size():
 			var mesh := meshes[i]
 			var mat := mesh.get_active_material(0) as StandardMaterial3D
+			if not mesh.find_children("*", "CollisionShape3D", true, false).is_empty():
+				problem = "Decoration gained a collider on %s" % mesh.name
+			# The rounded marker deck has a solid coral base and a cream inset.
+			if cute and mesh == pad:
+				var inset := pad.get_child(0) as MeshInstance3D if pad.get_child_count() > 0 else null
+				var cream := inset.get_active_material(0) as StandardMaterial3D if inset != null else null
+				if mat.albedo_color != CuteProps.CORAL or cream == null or cream.albedo_color != CuteLook.CREAM:
+					problem = "Landing marker lost its coral and cream deck"
+				continue
+			if mat.albedo_texture == null:
+				problem = "Missing texture on %s" % mesh.name
+				continue
 			var pixels := mat.albedo_texture.get_image()
 			var unchanged := pixels.get_data() == original[i].get_image().get_data()
 			if unchanged == cute or mat.texture_filter != expected:
 				problem = "Unexpected material on %s with cute=%s" % [mesh.name, cute]
-			if cute and mesh != ridge._flow and pixels.get_pixel(16, 16).to_html(false) != "ffe6b6":
+			if cute and mesh == slab and not pixels.get_pixel(16, 16).is_equal_approx(CuteLook.CREAM):
 				problem = "Missing cream tile on %s" % mesh.name
-			if not mesh.find_children("*", "CollisionShape3D", true, false).is_empty():
-				problem = "Decoration gained a collider on %s" % mesh.name
 		if flow.find_children("*", "CollisionShape3D", true, false).size() != 1 or not flow.has_node("HoverHint"):
 			problem = "The flow should have only its hover box"
 		else:
