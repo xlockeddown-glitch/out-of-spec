@@ -100,10 +100,20 @@ func sync(delta: float) -> void:
 			_hide(id)
 			continue
 		var length: float = NpcRounds.route_length(id)
+		var detour: Dictionary = GameState.npc_detour(id)
+		var revision: int = GameState.npc_detour_revision()
 		var host_s: float = pose["s"]
 		var fresh: bool = not _shown.has(id)
-		var state: Dictionary = _shown.get_or_add(id, { "s": host_s, "side": pose["side"], "host_s": host_s, "age": 0.0 })
+		var state: Dictionary = _shown.get_or_add(id, { "s": host_s, "side": pose["side"], "host_s": host_s, "age": 0.0, "rev": revision })
 		var before: float = state["s"]
+		if not fresh and int(state.get("rev", revision)) != revision:
+			# A new detour: take the pose as it is, do not ease from the old path.
+			state["s"] = host_s
+			state["side"] = pose["side"]
+			state["host_s"] = host_s
+			state["age"] = 0.0
+			state["rev"] = revision
+			before = host_s
 		if not fresh:
 			# A round only goes forward, so a host distance behind the last one heard was
 			# put there (a new day, a load): the figure goes straight back to it.
@@ -113,19 +123,20 @@ func sync(delta: float) -> void:
 				state["age"] = 0.0
 			else:
 				state["age"] = float(state["age"]) + delta
-			var goal: float = _goal(id, pose, float(state["age"]))
+			var goal: float = _goal(id, pose, float(state["age"]), detour)
 			var ahead: float = fposmod(before - goal, length)
 			# Run on a little past the host while walking: wait there for it, never step back.
 			# The host's own screen has the true distance already.
 			if not FarmCommands.guest or put_back:
 				state["s"] = goal
 			elif ahead <= EPS_M or ahead >= NpcRounds.FOLLOW_SNAP_M:
-				state["s"] = NpcRounds.follow(id, before, goal, delta)
+				state["s"] = NpcRounds.follow(id, before, goal, delta, detour)
 			state["side"] = move_toward(float(state["side"]), float(pose["side"]), SIDE_EASE_MPS * delta)
+		state["side"] = NpcRounds.fitting_side(id, state["s"], state["side"], detour)
 		var moved: float = fposmod(float(state["s"]) - before, length)
 		if moved > NpcRounds.FOLLOW_SNAP_M:
 			moved = 0.0  # put straight there: no steps for it
-		var spot: Dictionary = NpcRounds.point_at(id, state["s"])
+		var spot: Dictionary = NpcRounds.point_at(id, state["s"], detour)
 		if spot.is_empty() or spot["zone"] != zone:
 			_hide(id)
 			continue
@@ -154,13 +165,13 @@ func sync(delta: float) -> void:
 
 ## Where to head: the host's distance, or on a guest a walking figure's distance run on
 ## for the time since it was heard (no further than the stop it walks to).
-func _goal(id: String, pose: Dictionary, age: float) -> float:
+func _goal(id: String, pose: Dictionary, age: float, detour: Dictionary = {}) -> float:
 	var host_s: float = pose["s"]
 	if not FarmCommands.guest or not bool(pose["walking"]):
 		return host_s
 	var length: float = NpcRounds.route_length(id)
 	var left: float = fposmod(NpcRounds.target_distance(id, GameClock.get_hour()) - host_s, length)
-	var run: float = minf(NpcRounds.walk_speed() * minf(age, PREDICT_MAX_S), left)
+	var run: float = minf(NpcRounds.advance(id, host_s, NpcRounds.walk_speed() * minf(age, PREDICT_MAX_S), detour), left)
 	return fposmod(host_s + run, length)
 
 
