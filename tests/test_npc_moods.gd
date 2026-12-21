@@ -44,10 +44,10 @@ func test_shipped_mood_quests_can_be_reached() -> String:
 	for id: String in NpcMoods.IDS:
 		var character: Dictionary = NpcMoods.definition(id)
 		var quests: Array = character["quests"]
-		# Tibby has none: her episodes start at the case board (character_format.md).
-		if id == "tibby":
+		# Tibby and Roz have none: their stories start at a case board and a claim (character_format.md).
+		if id in ["tibby", "roz"]:
 			if not quests.is_empty():
-				problems.append("tibby must have no mood quests")
+				problems.append("%s must have no mood quests" % id)
 			continue
 		if str(quests[0]["id"]) != "%s_mood_request" % id:
 			problems.append("%s must offer its mood request first" % id)

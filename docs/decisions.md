@@ -3,6 +3,21 @@
 Short log of calls that shape code and data. Newest first.
 
 
+## 2026-12-20: Slice 381: The Marmalade Patch, rules, world and screen
+
+- **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.
+- **Secret on the host.** `claim_secret` (three seams, hook offset, wax) is drawn from the world seed, saved, and never sent to a guest. `claim_state` is shared and saved. The readings are stored in it so every player sees the same numbers.
+- **Lines.** Two are kept. A new line from within 6 m of an old one replaces it, or else the oldest goes. A bad stake says why (planted off, mixed lines, too shallow a crossing, or the encoder) and can be pulled and tried again. After a good stake the board shows the seam and the true bearings.
+- **Check post.** From the sighting mark the rover reads the painted 300.0° post plus its encoder error, any time after meeting Roz.
+- **Quests are offered at once** when the claim changes, so they don't wait for the next sync. All numbers are [PLACEHOLDER].
+- **Tolerance.** A stake is good within 0.75 m of the seam, and the yellow ring where the lines cross has that radius: with good lines, anywhere inside it passes. At 1 m, an encoder 1.4° out could still pass, and the player would never need the check post.
+- **In tolerance, not fit for this job.** The steering's own limit is ±4°, which is fine for driving and over a meter out at 20 m. Zeroing leaves about 0.2°.
+- **Layout.** The board and sign face south-east, toward the farm camera, and stand clear of Roz. The ground lines use the blue and purple of the board's map.
+- **Why it missed.** Planted off: the crossing itself was good enough, or the stake is further from the crossing than the crossing is from the seam. Too shallow: the same bearing errors at a square crossing would have passed. Otherwise it's the encoder. Only the first cause that holds is told, so a stake planted far off bad lines can need two fixes.
+- **V near the claim.** From weighing until the good stake, V from a stopped rover within 32 m of the claim shoots a claim line, not an ore survey. The prompt says which. After the good stake it surveys ore there again.
+- **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
+
+
 ## 2026-12-20: Slice 382: tank substrates
 
 - **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.

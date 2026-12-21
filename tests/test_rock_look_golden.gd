@@ -7,7 +7,7 @@ extends RefCounted
 ## hash(kind) is VoxelLook's salt for the kind.
 const SALTS: Dictionary = { "boulder": 2264506322, "fallen_slab": 3437880760, "broken_ledge": 413269638, "basalt_block": 62987846, "flow_ridge": 354759207, "frost_boulder": 1966453535, "frost_slab": 3419473364 }
 ## Digest of BigScatter.props(seed), as a farm on that seed has them (not round seed 0's rocks).
-const PLACEMENT: Dictionary = { 1: "dc1e2404ea81bab2", 11: "9b332e879c18ca7d", 2024: "4f54ebe672cc8209" }  # slice 335: rocks keep off plaza paint and the revised lamp clearances
+const PLACEMENT: Dictionary = { 1: "dc1e2404ea81bab2", 11: "01a58d0ac0452c36", 2024: "4f54ebe672cc8209" }  # slice 335: rocks keep off plaza paint and the revised lamp clearances; slice 381: seed 11's ledge on the Marmalade Patch went
 ## Digest of the block mesh of each recipe at its own size.
 const MESHES: Dictionary = { "boulder": "1:31456789363bb66ebd4101", "fallen_slab": "1:cf2a105ce5e1809d1da6ea", "broken_ledge": "1:8f827a7471cdbe64d0faf3", "basalt_block": "1:9f0199d49f43669464209d", "flow_ridge": "1:1b89f674b2eabbe940613d", "frost_boulder": "1:ee69938102fabb2fa6b219", "frost_slab": "1:3083b42967d2ace2c6c92e" }
 const SEEDS: Array[int] = [1, 11, 2024]
