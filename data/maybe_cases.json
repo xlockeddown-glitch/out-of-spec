@@ -46,7 +46,8 @@
         "Tibby flips the sign to YES, very slowly, in case it's a trick.",
         "Tibby: \"First try! If you don't count the others.\" She hands you a cup of tea. It tastes faintly of 0.6 more sugars than you asked for."
       ],
-      "kit": { "id": "zero_check", "name": "Zero check", "about": "Measure nothing first. If nothing reads something, start there." }
+      "kit": { "id": "zero_check", "name": "Zero check", "about": "Measure nothing first. If nothing reads something, start there." },
+      "sorry": {"mistake": "I weighed nothing, and nothing weighed 0.6 kg by supper.", "lesson": "Check the zero, and check it again later."}
     },
     {
       "id": "second_nose",
@@ -91,7 +92,282 @@
         "Vance, over the tube: \"Adequate.\" There is a long pause. \"Could I keep the other one?\"",
         "Tibby flips the sign to YES. She gives you tea with marmalade in it. \"That one's on purpose,\" she says. \"Mostly.\""
       ],
-      "kit": { "id": "both_ways", "name": "Both-ways check", "about": "Come at it from both sides. If the answer changes, something is loose." }
+      "kit": { "id": "both_ways", "name": "Both-ways check", "about": "Come at it from both sides. If the answer changes, something is loose." },
+      "sorry": {"mistake": "I blamed the picture. It was the arm, and which way it came from.", "lesson": "Come at every mark from the same side."}
+    },
+    {
+      "id": "hiccuping_heater",
+      "title": "The Hiccuping Heater",
+      "number": 3,
+      "after": "second_nose",
+      "phone": "Dr. Overton: \"Lin's lettuce is being roasted, then frozen, by a heater with opinions. Come when you can. Bring a coat and a salad.\"",
+      "changed": "The heater sees tenths of a degree now, so it eases up before the room overshoots.",
+      "machine": "heater",
+      "machine_name": "Greenhouse heater",
+      "opening": [
+        "The greenhouse heater roars, clicks off, and the lettuce wilts. Ten minutes later it is frosted. Then it roars again.",
+        "Tibby: \"Good news! It's doing something. It's doing ALL the somethings.\"",
+        "Tibby: \"The thermometer says the room is a lovely 21. Then, without any warning, 20. The heater panics every time. I've changed the fuse, the fan and my coat.\""
+      ],
+      "look": "The heater's thermometer is a round dial with whole numbers on it. Its needle jumps from one number to the next and never rests in between. The lettuce looks like it has been through a lot.",
+      "witnesses": [
+        {
+          "id": "lin",
+          "name": "Dr. Lin",
+          "line": "\"The lettuce goes crisp, then limp, then crisp. The dial says 21, 21, 21, and then it says 20 and the heater loses its mind. Where did the half a degree go?\""
+        },
+        {
+          "id": "vance",
+          "name": "Inspector Vance",
+          "line": "\"I have a form for a thermometer that is wrong. This one is never off by more than a degree. It simply refuses to say anything in between. Very tidy. Very unhelpful.\""
+        }
+      ],
+      "kinds": {
+        "unit": "°C",
+        "decimals": 1,
+        "resolution": 1.0,
+        "machine_label": "Heater dial",
+        "bench_label": "Fine sensor"
+      },
+      "tests": [
+        {
+          "id": "fine_beside",
+          "short": "Cup, first",
+          "label": "Put the finer sensor in the cup",
+          "about": "Tibby's fine sensor shows tenths. Read both in the same cup of warm water. Then compare.",
+          "reference": 21.4,
+          "reads": 21.0
+        },
+        {
+          "id": "warmer",
+          "short": "Cup, warmer",
+          "label": "Warm the cup a little and read both",
+          "about": "A little warmer. Read the dial and the fine sensor again. Then compare.",
+          "reference": 21.6,
+          "reads": 22.0
+        },
+        {
+          "id": "ice_bath",
+          "label": "Dip both in ice water",
+          "about": "Ice water is 0.0 °C, whatever the hour. A thermometer that drifts will say something else later.",
+          "by_day_part": true,
+          "reference": 0.0,
+          "reads": {
+            "morning": 0.0,
+            "midday": 0.0,
+            "evening": 0.0
+          }
+        },
+        {
+          "id": "hot_water",
+          "label": "Dip both in 60 °C water",
+          "about": "Hot water from the kettle, held at 60.0 °C. A thermometer that stretches is further off the hotter it gets.",
+          "reference": 60.0,
+          "reads": 60.0
+        }
+      ],
+      "needs": {
+        "witnesses": 2,
+        "tests": [
+          "fine_beside",
+          "warmer"
+        ],
+        "hint": "Read the dial next to the fine sensor in a warm cup, and again when it is a little warmer. Then compare."
+      },
+      "causes": [
+        {
+          "id": "coarse_steps",
+          "name": "Coarse steps",
+          "about": "The dial only shows whole degrees. Anything smaller than one step is invisible to it.",
+          "right": true,
+          "found": "Tibby stops dead. \"It rounds. 21.4 is 21. 21.6 is 22. And the heater has never once been told the truth in between. Oh, you poor thing. You've been steering with a staircase.\""
+        },
+        {
+          "id": "drifting_dial",
+          "name": "Drifting dial",
+          "about": "The dial creeps away from the truth as the day goes on.",
+          "wrong": "An hour of recalibrating later, the dial is spotless. New clue: in ice water it reads exactly 0 in the morning, at noon and in the evening. Nothing creeps.",
+          "points_to": "ice_bath"
+        },
+        {
+          "id": "bad_at_heat",
+          "name": "Wrong when hot",
+          "about": "The dial reads right when it's cold, and further off the hotter it gets.",
+          "wrong": "An hour of kettles later, Tibby has a lovely cup of tea and no answer. New clue: in 60 °C water the dial reads exactly 60.",
+          "points_to": "hot_water"
+        }
+      ],
+      "fixes": [
+        {
+          "id": "finer_sensor",
+          "name": "Fit a finer sensor",
+          "about": "A sensor that shows tenths gives the heater something to work with.",
+          "right": true,
+          "done": "You swap the dial for Tibby's tenths sensor. The heater clicks gently, once, and goes back to sleep. The lettuce exhales."
+        },
+        {
+          "id": "turn_down",
+          "name": "Turn the heater down a notch",
+          "about": "Less heat, less roasting.",
+          "wrong": "An hour later the room is cooler, and still lurching. It roasts at 19 now, and freezes at 18. New clue: the swing is the same size. The heater was never too strong. It just couldn't see in between."
+        },
+        {
+          "id": "add_fan",
+          "name": "Run a fan over the dial",
+          "about": "Mix the air so the dial sees it sooner.",
+          "wrong": "An hour later the lettuce is breezy and still too hot, then too cold. New clue: the fan only moved the lurch around. The dial still jumps a whole degree at once."
+        }
+      ],
+      "retest": {
+        "test": "fine_beside",
+        "value": 21.4,
+        "label": "Read the cup with the finer sensor"
+      },
+      "closing": [
+        "The heater hums. The dial reads 21.4. A moment later, 21.5. It hasn't panicked once.",
+        "Lin, over the tube: \"The lettuce just sighed. I didn't know it could.\"",
+        "Tibby flips the sign to YES. She makes tea at exactly 21.4 degrees. It's lukewarm. \"It's the right temperature,\" she says. \"For tea, no.\""
+      ],
+      "kit": {
+        "id": "finer_look",
+        "name": "Finer look",
+        "about": "Read it next to something finer. If the small changes vanish, the steps are too big."
+      },
+      "sorry": {
+        "mistake": "I blamed the heater for a thermometer that couldn't see tenths.",
+        "lesson": "A reading is only as fine as its smallest step."
+      }
+    },
+    {
+      "id": "seed_cannon",
+      "title": "The Seed Cannon",
+      "number": 4,
+      "after": "hiccuping_heater",
+      "phone": "Dr. Overton: \"The seed cannon is firing beans at the whole colony, with the same setting every time. Come when you can. Wear a hat.\"",
+      "changed": "The clamp is torqued, and the cannon puts ten beans in one place.",
+      "machine": "cannon",
+      "machine_name": "Seed cannon",
+      "opening": [
+        "Thwup. A bean lands in the lettuce. Thwup. Another lands in Inspector Vance's hat.",
+        "Tibby: \"Don't touch it. It's wrong in a very interesting way.\"",
+        "Tibby: \"Same setting. Same beans. Same me. Ten shots, ten places. I've changed the beans, the aim and my mind. One of those made it worse.\""
+      ],
+      "look": "The cannon sits on a stand, with a brass clamp holding the barrel. A red aim light shines on the target. There are beans in the rafters, on the rug and in the teapot.",
+      "witnesses": [
+        {
+          "id": "bram",
+          "name": "Bram",
+          "line": "\"I clamped the barrel on myself. Tight enough, I'd say. Mostly. It shifts a bit when she fires. A tiny bit. You'd hardly notice.\""
+        },
+        {
+          "id": "lin",
+          "name": "Dr. Lin",
+          "line": "\"The first bean landed on my shoe. The second on my other shoe, but further away. The third is still missing. The aim light has been right on the mark every time, which is no help to anyone.\""
+        }
+      ],
+      "kinds": {
+        "unit": "cm",
+        "decimals": 0,
+        "resolution": 10.0,
+        "machine_label": "Landed at",
+        "bench_label": "Aimed at"
+      },
+      "tests": [
+        {
+          "id": "ten_shots",
+          "short": "Ten shots",
+          "label": "Fire ten shots",
+          "about": "Ten beans, one setting. Then look at where they landed and how far apart they are.",
+          "reference": 120.0,
+          "repeats": 10,
+          "reads": 120.0
+        },
+        {
+          "id": "steel_balls",
+          "label": "Fire ten steel balls instead",
+          "about": "The same ten shots, but with Tibby's matching steel balls instead of beans. Every one weighs the same.",
+          "reference": 120.0,
+          "repeats": 10,
+          "reads": 120.0
+        },
+        {
+          "id": "aim_light",
+          "label": "Check the aim light",
+          "about": "The red aim light shows where the barrel points. Is it on the mark?",
+          "reference": 120.0,
+          "reads": 120.0
+        }
+      ],
+      "needs": {
+        "witnesses": 2,
+        "tests": [
+          "ten_shots"
+        ],
+        "hint": "Fire ten shots on the same setting. Then compare how far apart they land."
+      },
+      "causes": [
+        {
+          "id": "loose_clamp",
+          "name": "Loose clamp",
+          "about": "The barrel shifts a little every time. The same setting never gives the same shot twice.",
+          "right": true,
+          "found": "Tibby stops dead. \"It isn't missing. It's NOT REPEATING. The middle of ten shots is on the mark. It's the shots that won't agree with each other.\""
+        },
+        {
+          "id": "odd_beans",
+          "name": "Odd beans",
+          "about": "Some beans are heavier than others, so they fly differently.",
+          "wrong": "An hour of sorting beans later, Tibby has a very tidy bean jar. New clue: ten identical steel balls scatter just as much as ten beans.",
+          "points_to": "steel_balls"
+        },
+        {
+          "id": "crooked_aim",
+          "name": "Crooked aim",
+          "about": "The barrel points the wrong way, so every shot lands off to one side.",
+          "wrong": "An hour of nudging the aim later, the cannon points beautifully at the wrong thing. New clue: the aim light was on the mark all along, and the middle of the ten shots is too. The shots just don't agree.",
+          "points_to": "aim_light"
+        }
+      ],
+      "fixes": [
+        {
+          "id": "torque_clamp",
+          "name": "Torque the clamp, then fire ten more",
+          "about": "Tighten the clamp the same amount every time. Then check with ten more shots.",
+          "right": true,
+          "done": "You torque the clamp to the number written on Tibby's sleeve. The barrel stops wandering. Ten more shots go out, and land on top of each other."
+        },
+        {
+          "id": "bigger_beans",
+          "name": "Use bigger beans",
+          "about": "Bigger beans, harder to blow off course.",
+          "wrong": "An hour later the beans are bigger and the damage is worse. New clue: the scatter hasn't changed. It's the same width, just louder."
+        },
+        {
+          "id": "aim_dial",
+          "name": "Turn the aim dial a little each time",
+          "about": "Correct each shot by hand, after it lands.",
+          "wrong": "An hour later Tibby has corrected eleven shots and the twelfth is in the teapot. New clue: you can't aim away from a barrel that moves by itself."
+        }
+      ],
+      "retest": {
+        "test": "ten_shots",
+        "value": 120.0,
+        "label": "Fire ten more"
+      },
+      "closing": [
+        "Thwup. Thwup. Thwup. Ten beans in a heap the size of a saucer.",
+        "Vance, from under his hat: \"All ten in one place. I have a form for that. I do not know which one.\"",
+        "Tibby flips the sign to YES and sweeps up the heap. \"First try,\" she says. \"If you don't count the beans on the rafters.\""
+      ],
+      "kit": {
+        "id": "ten_shots",
+        "name": "Ten shots",
+        "about": "One shot proves nothing. Ten show how much the same setting can change."
+      },
+      "sorry": {
+        "mistake": "I fired one bean and called it a setting.",
+        "lesson": "Fire ten before you trust one."
+      }
     }
   ]
 }

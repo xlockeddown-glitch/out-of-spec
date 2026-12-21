@@ -87,7 +87,7 @@ func test_views_and_focus() -> String:
 func _views() -> void:
 	if not MaybeUI.first_visit() or MaybeUI.first_visit():
 		_problems.append("Expected one board hint.")
-	for view: String in ["board", "bench", "machine", "tube"]:
+	for view: String in ["board", "bench", "machine", "tube", "wall"]:
 		RoverController.input_blocked = view == "tube"
 		var blocked := RoverController.input_blocked
 		_open(view)
@@ -128,8 +128,14 @@ func test_both_episodes_by_button() -> String:
 
 
 func _episodes() -> void:
-	var before := GameState.phone_log.count(MaybeCase.episode("second_nose").phone)
+	var phones: Array[String] = []
+	var before: Array[int] = []
+	for story: Dictionary in MaybeCase.episodes().slice(1):
+		phones.append(story.phone)
+		before.append(GameState.phone_log.count(story.phone))
 	for story: Dictionary in MaybeCase.episodes():
+		if story.id != "air_mail" and _shows(MaybeCase.line("building")):
+			_problems.append("Tibby started building too early.")
 		_open("board")
 		_press("Open the case: " + story.title)
 		if not _shows(story.opening.back()) or not _shows(MaybeCase.needs_problem(GameState.maybe_state)):
@@ -160,9 +166,12 @@ func _episodes() -> void:
 			if not _shows("Morning 0.00 kg, midday +0.30 kg."):
 				_problems.append("Missing times.")
 		else:
-			_press(story.tests[1].label)
-			if not _shows("From the left −1.2 mm, from the right +1.2 mm."):
-				_problems.append("Missing directions.")
+			for id: String in story.needs.tests.slice(1):
+				_press(MaybeCase._find(story.tests, id).label)
+			var summary: String = {"second_nose": "From the left −1.2 mm, from the right +1.2 mm.",
+				"hiccuping_heater": "Cup, first −0.4 °C, cup, warmer +0.4 °C.", "seed_cannon": "Ten shots −10 cm to +10 cm."}[story.id]
+			if not _shows(summary):
+				_problems.append("Missing summary for " + story.id)
 		_open("board")
 		if _shows(story.opening.back()):
 			_problems.append("Opening wasn't folded.")
@@ -184,10 +193,11 @@ func _episodes() -> void:
 		if not _shows("YES") or not _shows(story.closing.back()) or not _shows(story.kit.name) or not _shows(story.changed):
 			_problems.append("Missing ending for " + story.title)
 		_press("Back to the board")
-	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose"]:
+	if not _shows(MaybeCase.line("building")) or GameState.maybe_state.solved != ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]:
 		_problems.append("Missing completed kit.")
-	if GameState.phone_log.count(MaybeCase.episode("second_nose").phone) != before + 1:
-		_problems.append("Expected one more invitation.")
+	for i: int in phones.size():
+		if GameState.phone_log.count(phones[i]) != before[i] + 1:
+			_problems.append("Expected one more invitation: " + phones[i])
 
 
 func test_waiting_row_and_refusal() -> String:
@@ -335,3 +345,39 @@ func _keys() -> void:
 	_press("Have a cup")
 	if not _shows("tomorrow") or _helper._find_button(_screen, "Have a cup") != null:
 		_problems.append("Tea still available in the evening.")
+
+
+## Slice 377: the Wall of Sorry is read-only, in episode order, for host and guest.
+func test_wall_of_sorry() -> String:
+	return await _run(_wall)
+
+
+func _wall() -> void:
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]
+	for guest: bool in [false, true]:
+		FarmCommands.guest = guest
+		GameState.maybe_state = MaybeCase.clean()
+		_open("wall")
+		for solved: int in order.size() + 1:
+			GameState.maybe_state.solved.assign(order.slice(0, solved))
+			GameState.maybe_state.open = order[solved] if solved < order.size() else ""
+			GameState.maybe_changed.emit()
+			var who := "guest" if guest else "host"
+			if not _shows("%d of %d cards pinned." % [solved, order.size()]):
+				_problems.append("%s at %d: no count line." % [who, solved])
+			if _shows(MaybeUI.EMPTY_WALL) != (solved == 0):
+				_problems.append("%s at %d: empty-wall text wrong." % [who, solved])
+			if _screen._stops.size() != 1:
+				_problems.append("%s at %d: the wall should only have Close." % [who, solved])
+			for i: int in order.size():
+				var story := MaybeCase.episode(order[i])
+				for line: String in [story.title, story.sorry.mistake, story.sorry.lesson]:
+					if _shows(line) != (i < solved):
+						_problems.append("%s at %d: %s shown wrong." % [who, solved, order[i]])
+						break
+	for old: Array[String] in [["air_mail"] as Array[String], ["air_mail", "second_nose"] as Array[String]]:
+		GameState.maybe_state = MaybeCase.clean()
+		GameState.maybe_state.solved.assign(old)
+		_open("wall")
+		if not _shows("%d of %d cards pinned." % [old.size(), order.size()]):
+			_problems.append("Old save %s: wrong count." % [old])

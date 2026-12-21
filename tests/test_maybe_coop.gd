@@ -305,6 +305,59 @@ func _check_loaded(farm: GameStateScript, fresh: GameStateScript, walkers: Node,
 	return "" if why == "" and fresh.maybe_state == MaybeCase.clean() else "An old save did not start clean: " + why
 
 
+## Slice 377: the guest reads at the machine, the host holds the bench end and compares.
+func test_heater_and_cannon_with_two_players() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_stand(guest)
+		var copy: GameStateScript = guest.commands.state
+		var gid: String = copy.local_player_id
+		var hid: String = farm.local_player_id
+		farm.maybe_state.solved.assign([AIR, "second_nose"])
+		farm.maybe_state.sign = "yes"
+		if not _same(guest):
+			return "The guest missed the old solved cases."
+		var xp: int = DataManager.get_record(&"skills", &"calibrate_player", "xp_sources").xp
+		for id: String in ["hiccuping_heater", "seed_cannon"]:
+			var story: Dictionary = MaybeCase.episode(id)
+			var why: String = _steps(guest, [[&"maybe_open", [id]], [&"maybe_hear", [story.witnesses[0].id]],
+				[&"maybe_hear", [story.witnesses[1].id]]])
+			if why == "":
+				why = _does(_host_end, &"maybe_hold_bench", [true])
+			for test: String in story.needs.tests:
+				if why == "":
+					why = _does(guest, &"maybe_read", [test])
+				if why == "":
+					why = _does(_host_end, &"maybe_compare", [farm.maybe_state.case.readings.size() - 1])
+			if why != "" or not _same(guest):
+				return "%s: couldn't gather evidence: %s" % [id, why]
+			for row: Dictionary in copy.maybe_state.case.readings:
+				if row.by != gid or row.with != hid or not row.compared:
+					return "%s: wrong reader, holder or comparison." % id
+			var wrong: String = story.causes[2].id
+			why = _does(guest, &"maybe_name_cause", [wrong])
+			if why != "" or not _same(guest) or copy.maybe_state.sign != "oops" or copy.maybe_state.case.clues != [wrong]:
+				return "%s: the wrong cause gave no clue: %s" % [id, why]
+			var host_xp: int = farm.skill_xp("calibration", hid)
+			var guest_xp: int = farm.skill_xp("calibration", gid)
+			var right: Array[String] = []
+			for deck: String in ["causes", "fixes"]:
+				for card: Dictionary in story[deck]:
+					if card.get("right", false):
+						right.append(card.id)
+			why = _steps(guest, [[&"maybe_name_cause", [right[0]]], [&"maybe_fix", [right[1]]], [&"maybe_read", [story.retest.test]]])
+			if why != "" or not _same(guest) or copy.maybe_state.solved.back() != id or copy.maybe_state.sign != "yes":
+				return "%s: the guest couldn't finish: %s" % [id, why]
+			for player: String in [hid, gid]:
+				var expected: int = (host_xp if player == hid else guest_xp) + xp
+				if farm.skill_xp("calibration", player) != expected or copy.skill_xp("calibration", player) != expected:
+					return "%s: the retest didn't pay %s." % [id, player]
+			if _does(_host_end, &"maybe_hold_bench", [false]) != "":
+				return "Couldn't let go of the bench."
+		if MaybeCase.unlocked(copy.maybe_state) != "":
+			return "Expected every case solved."
+		return "")
+
+
 func test_every_command_works_in_every_tibby_mood() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		_stand(guest)
