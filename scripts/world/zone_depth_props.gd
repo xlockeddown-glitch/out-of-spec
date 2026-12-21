@@ -60,6 +60,7 @@ func build_lift(depth: int, repaired: bool) -> void:
 	LiftBeacon.add_to_lift(lift, repaired)
 	if CuteLook.enabled():
 		CuteProps.lift(lift, repaired)
+		_lift_colliders(lift, Vector3(-1.04, 1.4, -0.85), Vector3(1.04, 1.4, -0.85) if repaired else Vector3(1.5, 1.21, -1.0), repaired)
 		return
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.55, 0.10, 2.55)), Vector3(0.0, 0.05, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
 	lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.35, 0.08, 2.35)), Vector3(0.0, 0.10, 0.0), TunnelLook.flat_mat(TunnelLook.STEEL)))
@@ -86,9 +87,14 @@ func build_lift(depth: int, repaired: bool) -> void:
 		TunnelLook.add_rubble_pile(lift, Vector3(0.95, 0.12, -0.75), 0.72)
 		lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.04, 1.4)), Vector3(0.0, 0.16, 0.0), TunnelLook.glow_mat(TunnelLook.BROKEN_RED, 0.6)))
 		lift.add_child(TunnelLook.label("LIFT: BROKEN", Vector3(0.0, 3.3, -1.0)))
+	_lift_colliders(lift, Vector3(-1.0, 1.4, -1.0), second.position, repaired)
+
+
+## The two gantry posts stop walkers in both looks; a post that is down is wider.
+static func _lift_colliders(lift: Node3D, first: Vector3, second: Vector3, repaired: bool) -> void:
 	if ZoneDepth.local_zone in CoopWalkers.WALK_ZONES:
-		TunnelWalker.prop_box(lift, Vector3(-1.0, 1.4, -1.0), Vector3(0.36, 2.8, 0.36))
-		TunnelWalker.prop_box(lift, second.position, Vector3(0.36 if repaired else 0.8, 2.6, 0.36))
+		TunnelWalker.prop_box(lift, first, Vector3(0.36, 2.8, 0.36))
+		TunnelWalker.prop_box(lift, second, Vector3(0.36 if repaired else 0.8, 2.6, 0.36))
 
 
 ## The day's rockfall of a deep depth: a big rubble pile in the floor cell beside the blocked

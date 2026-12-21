@@ -164,17 +164,24 @@ func _run_tests() -> void:
 			print("FAIL %s: script error while the suite was constructed: %s" % [file, _errors.message_from(errors_before_new)])
 			failed += 1
 			continue
-		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`.
+		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`;
+		# one that pins only some of its tests lists them in `const CLASSIC_TESTS: Array[String]`.
 		var pinned: Variant = script.get_script_constant_map().get("LOOK", "classic")
 		if pinned != "classic":
 			print("FAIL %s: LOOK must be \"classic\" or left out, got %s" % [file, pinned])
 			failed += 1
 			continue
 		var classic: bool = script.get_script_constant_map().has("LOOK")
+		var classic_tests: Array = script.get_script_constant_map().get("CLASSIC_TESTS", [])
+		var unknown: Array = classic_tests.filter(func(named: Variant) -> bool: return not String(named) in methods)
+		if not unknown.is_empty():
+			print("FAIL %s: CLASSIC_TESTS names no test: %s" % [file, unknown])
+			failed += 1
+			continue
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
-			var reason: String = await _run_one(suite, method_name, classic)
+			var reason: String = await _run_one(suite, method_name, classic or method_name in classic_tests)
 			if reason.is_empty():
 				print("PASS %s" % label)
 				passed += 1

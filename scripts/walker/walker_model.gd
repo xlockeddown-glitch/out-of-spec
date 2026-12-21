@@ -24,6 +24,7 @@ const ARM_SWING: float = 0.45
 
 ## Standing hip height in voxels and seated joint angles [PLACEHOLDER].
 const HIP_VOXELS: float = 3.0
+const SEATED_BOOT_LIFT_M: float = 0.04
 const SEATED_LEG_RAD: float = PI / 2.0
 const SEATED_ARM_RAD: float = 0.35
 
@@ -31,6 +32,8 @@ var speed_mps: float = 0.0
 
 var _seated: bool = false
 var _hip_voxels: float = HIP_VOXELS
+var _leg_y: float
+var _shadow: Node3D
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -59,6 +62,7 @@ func _init(player_id: String = "") -> void:
 		if CuteLook.enabled():
 			leg.mesh = _limb_mesh(1.38, _hip_voxels)
 		add_child(leg)
+		_leg_y = leg.position.y
 		var boot_size := Vector3(1.1, 1.0, 1.3)
 		var boot_drop := 0.5
 		if CuteLook.enabled():
@@ -95,7 +99,7 @@ func _init(player_id: String = "") -> void:
 		_upper.add_child(_oval(Vector3(0, head_y, -1.35), Vector3(3.2, 2.15, 1.45), VISOR))
 		_upper.add_child(_oval(Vector3(-0.65, head_y + 0.4, -1.97), Vector3(0.6, 0.24, 0.15), Color("#FFF5DF")))
 		# Soft contact shadow, a little wider than the boots so they sit in it.
-		CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
+		_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
 	else:
 		_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
 		_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
@@ -153,12 +157,16 @@ func set_seated(on: bool) -> void:
 	_upper.position.y = -hip_height if on else 0.0
 	if CuteLook.enabled():
 		_upper.position.y += (_hip_voxels - HIP_VOXELS) * VOXEL_M
+		# The big round boots would sink into the seat.
+		seated_center.y += SEATED_BOOT_LIFT_M
+	if _shadow != null:
+		_shadow.visible = not on
 	if _coat_root != null:
 		_coat_root.position.y = _upper.position.y
 	for leg: MeshInstance3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
-		leg.position.y = seated_center.y if on else hip_height / 2.0
+		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
 	for arm: Node3D in _arms:
 		arm.rotation.x = SEATED_ARM_RAD if on else 0.0

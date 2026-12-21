@@ -18,6 +18,12 @@ func _built(world_seed: int) -> RoadEdges:
 	return edges
 
 
+## The pieces that get drawn: the cute look leaves out those on a drawn path.
+func _kept(world_seed: int) -> Array[Dictionary]:
+	return RoadEdges.pieces(world_seed).filter(func(entry: Dictionary) -> bool:
+		return not CuteLook.enabled() or not RoadEdges.corners(entry["kind"], entry["at"], entry["yaw"]).any(DrawnPaths.on_drawn_path.bind(0.3)))
+
+
 func _cleanup() -> void:
 	for node: Node in _nodes:
 		node.free()
@@ -48,7 +54,7 @@ func test_the_drawn_meshes_leave_the_lanes_clear() -> String:
 	var result := ""
 	for world_seed: int in SEEDS:
 		var edges: RoadEdges = _built(world_seed)
-		var list: Array[Dictionary] = RoadEdges.pieces(world_seed)
+		var list: Array[Dictionary] = _kept(world_seed)
 		if edges.get_child_count() != list.size() or list.size() < 20:
 			result = "Seed %d drew %d pieces of %d." % [world_seed, edges.get_child_count(), list.size()]
 			break
@@ -300,7 +306,7 @@ func test_a_new_seed_rebuilds_without_leftovers() -> String:
 	var old: Array[Node] = edges.get_children()
 	GameState.world_seed = 99
 	edges._rebuild_on_seed()
-	var list: Array[Dictionary] = RoadEdges.pieces(99)
+	var list: Array[Dictionary] = _kept(99)
 	var result := ""
 	if old.any(func(node: Variant) -> bool: return is_instance_valid(node)):
 		result = "Old pieces were not freed."

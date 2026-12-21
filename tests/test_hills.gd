@@ -1,6 +1,9 @@
 extends RefCounted
 ## The natural land: hills a rover can climb, that leave the farm and its uplink be.
 
+## The cute ground is one painted field, with its own colours.
+const CLASSIC_TESTS: Array[String] = ["test_level_ground_keeps_its_color"]
+
 const STEEPEST_DEG: float = 15.0
 const ANTENNA_M: float = 2.0
 ## The old 160 m land (|x|, |z| <= 80), frozen before the land grew to 240 m. Never change it.
