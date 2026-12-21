@@ -149,9 +149,12 @@ static func wake(farm: Node) -> void:
 	var secret: Dictionary = farm.river_secret
 	var redrawn: bool = not _secret_fits(secret)
 	if redrawn:
-		# The pump's draw is the same as in slice 389; the plant's part, if any, is kept for
-		# WaterPlant.wake_state() to judge on its own.
-		farm.river_secret = draw_secret(farm.world_seed)
+		# The world seed goes to guests, so mix in host-only randomness: the draw is saved once, and a
+		# saved one that fits is never redone (slice 393). A generator of its own: the shared one may
+		# have been seeded. The plant's part, if any, is kept for WaterPlant.wake_state() to judge.
+		var host_dice := RandomNumberGenerator.new()
+		host_dice.randomize()
+		farm.river_secret = draw_secret(hash([farm.world_seed, host_dice.randi()]))
 		if secret.has("plant"):
 			(farm.river_secret as Dictionary)["plant"] = secret.plant
 	if (farm.river_state as Dictionary).is_empty():
