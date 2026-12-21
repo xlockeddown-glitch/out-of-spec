@@ -7,6 +7,7 @@ render_mode world_vertex_coords;
 // Means of the instance colours (sRGB), set by TunnelRock once the zone has painted them.
 uniform vec4 wall_mean : source_color = vec4(0.3, 0.28, 0.27, 1.0);
 uniform vec4 floor_mean : source_color = vec4(0.3, 0.28, 0.27, 1.0);
+uniform bool rust_strata = false;
 uniform float flatten = 0.55;
 uniform vec4 vein_color : source_color = vec4(0.5, 0.86, 0.8, 1.0);
 uniform float vein_mix = 0.35;
@@ -68,6 +69,18 @@ void fragment() {
 	vec3 mean = mix(floor_mean.rgb, wall_mean.rgb, wall);
 	vec3 rock = mix(to_linear(COLOR.rgb), mean, flatten);
 	float mottle = noise3(world_at * 0.6) * 0.6 + noise3(world_at * 1.7 + vec3(4.1, 9.3, 2.2)) * 0.4;
+	if (rust_strata) {
+		// Broad beds with a thin seam of peach sandstone below each cap.
+		float h = world_at.y + 0.44 * (noise3(world_at * 0.27) - 0.5);
+		float bed = fract(h / 1.55);
+		vec3 rust = to_linear(vec3(0.72, 0.30, 0.22));
+		vec3 clay = to_linear(vec3(0.91, 0.48, 0.31));
+		vec3 peach = to_linear(vec3(1.0, 0.72, 0.49));
+		vec3 layer = mix(rust, clay, smoothstep(0.23, 0.31, bed));
+		layer = mix(layer, peach, smoothstep(0.58, 0.62, bed));
+		layer = mix(layer, rust, smoothstep(0.74, 0.82, bed));
+		rock = mix(rock, mix(layer, clay, 0.38 * smoothstep(0.45, 0.95, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y))), wall);
+	}
 	rock *= mix(0.8, 1.14, mottle);
 	// Soft strata: a gentle lighter band that wanders, not ruled courses.
 	float band = sin(world_at.y * 2.2 + noise3(world_at * 0.25) * 5.0);

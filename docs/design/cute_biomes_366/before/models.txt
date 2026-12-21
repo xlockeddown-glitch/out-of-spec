@@ -1,0 +1,2 @@
+res://assets/voxels/relay_mast.glb
+res://assets/voxels/tractor.glb
