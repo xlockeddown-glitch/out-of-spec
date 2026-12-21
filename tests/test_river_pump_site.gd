@@ -1,11 +1,12 @@
 extends "res://tests/coop_net.gd"
 ## The river pump station and plant pad on the west bank (slice 389):
 ## 3D site, models, flanges, gauges, digits, flow looks, wheel, E use, ground rules and old-save settling.
+## The plant on the pad (slice 390) is covered by test_water_plant_site.gd.
 
 const MODELS: Array[String] = [
 	"river_pump_house", "river_pump_wheel", "river_pipe", "river_pipe_dive",
 	"river_flow_meter", "river_weigh_tank", "river_outfall", "river_spout",
-	"well_gauge", "env_survey_stake_flag",
+	"well_gauge", "river_pipe_tee", "river_plant_filter", "river_plant_panel", "river_plant_tank", "river_plant_drum",
 ]
 const SEED: int = 389
 const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
@@ -34,7 +35,8 @@ func test_models_exist_and_load_without_fallbacks() -> String:
 	var site: RiverPumpSite = RiverPumpSite.build()
 	var problem: String = ""
 	for piece: String in ["PipeWestDive", "PumpHouse", "PumpWheel", "GaugeBefore", "GaugeAfter",
-			"PipeMid", "PipeGapWestDive", "PipeGapEastDive", "FlowMeter", "PipeEast", "Spout", "WeighTank", "Outfall", "PlantPadStakes"]:
+			"PipeMid", "PipeGapWestDive", "PipeGapEastDive", "FlowMeter", "PipeEast", "Spout", "WeighTank", "Outfall",
+			"PlantFeedTee", "PlantFeedDive", "PlantFilter", "PlantPanel", "PlantCleanTank", "PlantWasteDrum"]:
 		var node: Node = site.find_child(piece, true, false)
 		if node == null or _has_fallback(node):
 			problem = "%s failed to load its model." % piece
@@ -337,7 +339,7 @@ func test_every_collider_stands_on_the_kept_ground() -> String:
 		var foot := Rect2(at.x - box.size.x * 0.5, at.z - box.size.z * 0.5, box.size.x, box.size.z)
 		count += 1
 		# A hair of slack: positions are 32-bit.
-		if not RiverPumpSite.STATION.grow(0.001).encloses(foot):
+		if not RiverPumpSite.STATION.grow(0.001).encloses(foot) and not RiverPumpSite.PLANT_PAD.grow(0.001).encloses(foot):
 			outside.append("%s %s" % [body.get_parent().name, foot])
 	site.free()
 	if count < 8:

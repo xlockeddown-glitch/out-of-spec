@@ -83,7 +83,7 @@ func test_a_guest_joins_an_old_save_with_protected_surface_cells() -> String:
 	var state: Node = host.commands.state
 	state.set_world_seed(424242)
 	# An older save can contain edits predating these surface clearances. Send it
-	# through the usual save loader before the host accepts a protocol-142 guest.
+	# through the usual save loader before the host accepts a protocol-143 guest.
 	var payload: Dictionary = {
 		"world_seed": state.world_seed,
 		"rng_state": state.rng.state,

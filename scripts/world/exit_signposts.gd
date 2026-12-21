@@ -97,8 +97,21 @@ static func text_for(sign_name: String, distance_m: float) -> String:
 	return "%s\n%s m" % [sign_name, SP811.integer(roundi(distance_m))]
 
 
-static func _try(id: StringName, line: Array, sign_name: String, taken: Array[Vector2]) -> void:
+## Where to try a destination's sign, as (metres along the road, metres to the side): its own
+## first try if it has one (slice 390), then every distance along, both sides.
+static func _tries(id: StringName) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if RiverPumpSite.SIGN_FIRST_TRY.has(id):
+		out.append(RiverPumpSite.SIGN_FIRST_TRY[id])
 	for along: float in ALONG_M:
+		for trial: float in [-1.0, 1.0]:
+			out.append(Vector2(along, SIDE_M * trial))
+	return out
+
+
+static func _try(id: StringName, line: Array, sign_name: String, taken: Array[Vector2]) -> void:
+	for attempt: Vector2 in _tries(id):
+		var along: float = attempt.x
 		var walked: float = 0.0
 		for i: int in range(line.size() - 1):
 			var run: Vector2 = line[i + 1] - line[i]
@@ -109,26 +122,24 @@ static func _try(id: StringName, line: Array, sign_name: String, taken: Array[Ve
 			var direction: Vector2 = run / length
 			var on_line: Vector2 = line[i] + direction * (along - walked)
 			var across: Vector2 = Vector2(-direction.y, direction.x)
-			# The side away from the road's first lamp side is tried first.
-			for trial: float in [-1.0, 1.0]:
-				var spot: Vector2 = on_line + across * SIDE_M * trial
-				if _clear(spot, taken):
-					taken.append(spot)
-					_signs.append({
-						"id": id,
-						"kind": "exit" if leaves_farm(line) else "fork",
-						"name": sign_name,
-						"at": spot,
-						"direction": direction,
-						"distance_m": line_length(line) - along,
-						"road": line,
-					})
-					return
+			var spot: Vector2 = on_line + across * attempt.y
+			if _clear(spot, taken):
+				taken.append(spot)
+				_signs.append({
+					"id": id,
+					"kind": "exit" if leaves_farm(line) else "fork",
+					"name": sign_name,
+					"at": spot,
+					"direction": direction,
+					"distance_m": line_length(line) - along,
+					"road": line,
+				})
+				return
 			break
 
 
 static func _clear(at: Vector2, taken: Array[Vector2]) -> bool:
-	if not RoadLamps._clear(at):
+	if not RoadLamps._clear(at) or RiverPumpSite.sign_blocked(at):
 		return false
 	for road: Array in BiomeData.road_lines():
 		if BiomeData._gap_to(at, [road]) < SIDE_M - 0.01:

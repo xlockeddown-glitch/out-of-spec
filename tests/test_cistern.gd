@@ -152,7 +152,8 @@ func test_a_bad_level_is_refused() -> String:
 	var gs: GameStateScript = _make_state(0)
 	var good: Dictionary = gs.farm_to_dict()
 	var problem: String = ""
-	for bad: Variant in [-1.0, GameStateScript.CISTERN_CAPACITY_L + 1.0, NAN, INF, "full", null, [1.0]]:
+	# Slice 390: clean water from the plant may stand up to WaterPlant.TOP_UP_MAX_L above capacity.
+	for bad: Variant in [-1.0, GameStateScript.CISTERN_CAPACITY_L + WaterPlant.TOP_UP_MAX_L + 1.0, NAN, INF, "full", null, [1.0]]:
 		var data: Dictionary = good.duplicate(true)
 		data["cistern_liters"] = bad
 		if gs.farm_from_dict(data) == "":
@@ -228,6 +229,9 @@ func test_the_text() -> String:
 	gs.cistern_liters = 0.0
 	if problem == "" and gs.cistern_text() != "Cistern: 0 L of 600 L. Empty. " + GameStateScript.CISTERN_DRY_HINT:
 		problem = "Empty got '%s'." % gs.cistern_text()
+	gs.cistern_liters = 700.0  # slice 390: clean water from the plant stands on top of the free refill
+	if problem == "" and gs.cistern_text() != "Cistern: 700 L, with clean water from the plant on top of the free 600 L.":
+		problem = "Above capacity got '%s'." % gs.cistern_text()
 	gs.free()
 	return problem
 

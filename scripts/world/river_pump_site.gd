@@ -1,13 +1,21 @@
 class_name RiverPumpSite
 extends Node3D
-## The river pump station on the west bank and the clear pad for the future water plant
-## (slice 389): pump house with spinning wheel, before/after gauges, pipe run with a 3 m
+## The river pump station on the west bank and the clean water plant on its pad
+## (slices 389-390): pump house with spinning wheel, before/after gauges, pipe run with a 3 m
 ## walker/rover gap, flow meter with live digits, weigh tank under the filling spout,
-## outfall with four distinct flow states, and four corner survey stakes on PLANT_PAD.
+## outfall with four distinct flow states; and on PLANT_PAD the filter, control panel, clean
+## tank and waste drum, fed by a half-buried tee in the gap, with live instruments that show
+## only what the plant's own instruments say (WaterPlant.view).
 ## Positions, sizes, colours and copy are [PLACEHOLDER].
 
 const STATION := Rect2(-41.0, 9.7, 17.0, 5.9)
 const PLANT_PAD := Rect2(-32.0, 5.0, 10.0, 5.6)
+## How far past the station and the plant pad a road signpost keeps away (m).
+const SIGN_CLEAR_M: float = 3.0  # [PLACEHOLDER]
+## Slice 390: where a destination's road signpost is tried first, as (metres along its road,
+## metres to the side; a negative side is the other side). The Polar caps sign stands on the
+## bank before the bridge, north of the road: clear of the pump house, the plant and the road lamp.
+const SIGN_FIRST_TRY: Dictionary[StringName, Vector2] = {&"polar_caps": Vector2(4.0, 6.5)}  # [PLACEHOLDER]
 const DIG_REFUSAL: String = "Leave the ground by the river pump clear."  # [PLACEHOLDER]
 
 const HOUSE_AT := Vector2(-38.0, 11.3)  # [PLACEHOLDER]
@@ -48,7 +56,60 @@ const PIPE_SIZE := Vector3(2.0, 0.6, 0.6)  # [PLACEHOLDER]
 const METER_SIZE := Vector3(1.0, 1.2, 0.7)  # [PLACEHOLDER]
 const TANK_SIZE := Vector3(1.8, 2.1, 1.8)  # [PLACEHOLDER]
 const OUTFALL_SIZE := Vector3(1.6, 1.3, 1.4)  # [PLACEHOLDER]
-const STAKE_VOXEL_M: float = 1.0 / 16.0  # [PLACEHOLDER]
+
+# --- Slice 390: the clean water plant on PLANT_PAD. Each model faces its standing spot. ---
+## Filter centre and yaw: north of WaterPlant.FILTER_AT, dial facing south to the player.
+const FILTER_AT := Vector2(-30.4, 9.3)  # [PLACEHOLDER]
+const FILTER_YAW: float = 0.0  # [PLACEHOLDER]
+const FILTER_SIZE := Vector3(1.0, 1.9, 0.87)  # [PLACEHOLDER]
+## Control panel cabinet: north of WaterPlant.PANEL_AT, screen facing south.
+const PANEL_AT := Vector2(-27.0, 7.55)  # [PLACEHOLDER]
+const PANEL_YAW: float = 0.0  # [PLACEHOLDER]
+const PANEL_SIZE := Vector3(1.1, 1.9, 0.55)  # [PLACEHOLDER]
+## Clean tank: west of WaterPlant.TANK_AT, level window facing east.
+const CLEAN_TANK_AT := Vector2(-24.95, 8.6)  # [PLACEHOLDER]
+const CLEAN_TANK_YAW: float = 90.0  # [PLACEHOLDER]
+const CLEAN_TANK_SIZE := Vector3(1.85, 2.3, 1.9)  # [PLACEHOLDER]
+## Waste drum beside the filter, scale facing south; its hose flange (+X) toward the filter.
+const DRUM_AT := Vector2(-31.55, 8.0)  # [PLACEHOLDER]
+const DRUM_YAW: float = 0.0  # [PLACEHOLDER]
+const DRUM_SIZE := Vector3(0.7, 1.0, 0.7)  # [PLACEHOLDER]
+## The feed tee sits in the pipe gap, sunk so walkers and rovers cross it (no collider).
+const TEE_X: float = -31.5  # [PLACEHOLDER]
+const TEE_SINK_M: float = 0.25  # [PLACEHOLDER]
+const TEE_SIZE := Vector3(1.0, 0.45, 1.5)  # [PLACEHOLDER]
+## The feed rises from under the pad into the filter inlet, which faces west at local
+## (-0.50, 0.25, 0.15) m (README); the dive's flange meets it.
+const FEED_DIVE_AT := Vector2(FILTER_AT.x - 1.0, FILTER_AT.y + 0.15)  # [PLACEHOLDER]
+## Filter outlet (local (0.50, 0.25, 0) m) to the tank's west face: two straight 2 m lengths.
+const CLEAN_PIPE_XS: Array[float] = [FILTER_AT.x + 1.5, FILTER_AT.x + 3.5]  # [PLACEHOLDER]
+## Waste hose from the drum's flange (local (0.35, 0.2, -0.25) m) to the filter's west foot.
+const HOSE_FROM := Vector3(DRUM_AT.x + 0.35, 0.2, DRUM_AT.y - 0.25)  # [PLACEHOLDER]
+const HOSE_TO := Vector3(FILTER_AT.x - 0.5, 0.2, FILTER_AT.y - 0.3)  # [PLACEHOLDER]
+const HOSE_RADIUS_M: float = 0.04  # [PLACEHOLDER]
+const HOSE_COLOR := Color("#3b3f45")  # [PLACEHOLDER]
+
+## Filter pressure-drop dial in local coordinates (README) and its scale.
+const FILTER_DIAL_AT := Vector3(0.0, 1.30, -0.42)  # [PLACEHOLDER]
+const FILTER_DIAL_FULL_KPA: float = 40.0  # [PLACEHOLDER]
+const FILTER_NEEDLE_SIZE := Vector3(0.13, 0.02, 0.015)  # [PLACEHOLDER]
+const FILTER_LIMIT_MARK_SIZE := Vector3(0.04, 0.025, 0.012)  # [PLACEHOLDER]
+const FILTER_LIMIT_MARK_R_M: float = 0.135  # [PLACEHOLDER]
+const NEEDLE_COLOR := Color("#943e2b")  # [PLACEHOLDER]
+const LIMIT_MARK_COLOR := Color("#d23c2a")  # [PLACEHOLDER]
+## Panel screen and mA window in local coordinates (README).
+const PANEL_SCREEN_AT := Vector3(0.0, 1.35, -0.28)  # [PLACEHOLDER]
+const PANEL_MA_WINDOW_AT := Vector3(0.0, 0.70, -0.28)  # [PLACEHOLDER]
+const SCREEN_TEXT_COLOR := Color("#bfe8ff")  # [PLACEHOLDER]
+const SCREEN_OK_COLOR := Color("#4cd964")  # [PLACEHOLDER]
+const SCREEN_WAIT_COLOR := Color("#ffb340")  # [PLACEHOLDER]
+const STATUS_OK: String = "ALL OK"  # [PLACEHOLDER]
+const STATUS_WAIT: String = "SET-UP PENDING"  # [PLACEHOLDER]
+const NO_READING: String = "--"  # [PLACEHOLDER]
+## Tank level window in local coordinates (README); the bar fills it from the bottom.
+const LEVEL_WINDOW_AT := Vector3(0.0, 1.10, -0.82)  # [PLACEHOLDER]
+const LEVEL_BAR_SIZE := Vector3(0.10, 0.17, 0.02)  # [PLACEHOLDER]
+const LEVEL_BAR_COLOR := Color("#2f7fb3")  # [PLACEHOLDER]
 
 var _wheel: Node3D
 var _needle_before: Node3D
@@ -59,6 +120,12 @@ var _stream_steady: MeshInstance3D
 var _relief_steam: Node3D
 var _steam_age: float = 0.0
 var _pump_on: bool = false
+var _filter_needle: Node3D
+var _ma_window: Label3D
+var _screen_lines: Label3D
+var _screen_status: Label3D
+var _level_bar: MeshInstance3D
+var _drum_water: Node3D
 
 
 static func footprints() -> Array[Rect2]:
@@ -72,6 +139,12 @@ static func landmark_footprints() -> Dictionary[String, Rect2]:
 ## True when `at` lies on STATION or PLANT_PAD grown by `grow` metres.
 static func covers(at: Vector2, grow: float = 0.0) -> bool:
 	return STATION.grow(grow).has_point(at) or PLANT_PAD.grow(grow).has_point(at)
+
+
+## True when a road signpost must not stand at `at` (slice 390): the ground round the
+## pump house and the plant keeps a margin free so no board hides behind them.
+static func sign_blocked(at: Vector2) -> bool:
+	return covers(at, SIGN_CLEAR_M)
 
 
 ## True when any part of Terrain cell `cell` intersects STATION or PLANT_PAD.
@@ -211,24 +284,101 @@ static func build() -> RiverPumpSite:
 	site._stream_steady.visible = false
 	outfall.add_child(site._stream_steady)
 
-	var stakes := Node3D.new()
-	stakes.name = "PlantPadStakes"
-	site.add_child(stakes)
-	var corners: Array[Vector2] = [
-		PLANT_PAD.position,
-		Vector2(PLANT_PAD.end.x, PLANT_PAD.position.y),
-		Vector2(PLANT_PAD.position.x, PLANT_PAD.end.y),
-		PLANT_PAD.end,
-	]
-	for i: int in corners.size():
-		var stake := Node3D.new()
-		stake.name = "Stake%d" % i
-		stake.position = ClaimPatch.ground(corners[i])
-		stakes.add_child(stake)
-		ClaimPatch.model(stake, "env_survey_stake_flag", STAKE_VOXEL_M, Vector3(0.2, 0.9, 0.2))
-
+	site._build_plant()
 	site.refresh({})
+	site.refresh_plant({})
 	return site
+
+
+## Slice 390: the clean water plant on PLANT_PAD, its feed off the river pipe and its instruments.
+func _build_plant() -> void:
+	var plant := Node3D.new()
+	plant.name = "WaterPlant"
+	add_child(plant)
+
+	# The tee is half sunk in the walker/rover gap, so it takes no collider.
+	var tee: Node3D = _place(plant, "PlantFeedTee", Vector2(TEE_X, PIPE_Z), 0.0)
+	tee.position.y = -TEE_SINK_M
+	ClaimPatch.model(tee, "river_pipe_tee", 0.05, TEE_SIZE)
+
+	# The feed runs under the pad and rises into the filter's west inlet.
+	var feed: Node3D = _place(plant, "PlantFeedDive", FEED_DIVE_AT, 180.0)
+	ClaimPatch.model(feed, "river_pipe_dive", 0.05, DIVE_SIZE)
+	ClaimPatch.solid(feed, DIVE_SIZE)
+
+	var filter: Node3D = _place(plant, "PlantFilter", FILTER_AT, FILTER_YAW)
+	ClaimPatch.model(filter, "river_plant_filter", 0.05, FILTER_SIZE)
+	ClaimPatch.solid(filter, FILTER_SIZE)
+	_filter_needle = Node3D.new()
+	_filter_needle.name = "Needle"
+	_filter_needle.position = FILTER_DIAL_AT + Vector3(0.0, 0.0, -0.03)
+	_filter_needle.rotation.y = PI
+	filter.add_child(_filter_needle)
+	var stick := TunnelLook.part(TunnelLook.box(FILTER_NEEDLE_SIZE), Vector3(FILTER_NEEDLE_SIZE.x * 0.5, 0.0, 0.0), TunnelLook.flat_mat(NEEDLE_COLOR))
+	stick.name = "NeedleStick"
+	_filter_needle.add_child(stick)
+	var limit := Node3D.new()
+	limit.name = "LimitMark"
+	limit.position = FILTER_DIAL_AT + Vector3(0.0, 0.0, -0.02)
+	limit.rotation.y = PI
+	limit.rotation.z = filter_roll(WaterPlant.num("DP_LIMIT_KPA"))
+	filter.add_child(limit)
+	var tick := TunnelLook.part(TunnelLook.box(FILTER_LIMIT_MARK_SIZE), Vector3(FILTER_LIMIT_MARK_R_M, 0.0, 0.0), TunnelLook.flat_mat(LIMIT_MARK_COLOR))
+	tick.name = "LimitTick"
+	limit.add_child(tick)
+
+	for i: int in CLEAN_PIPE_XS.size():
+		var pipe: Node3D = _place(plant, "PlantCleanPipe%d" % i, Vector2(CLEAN_PIPE_XS[i], FILTER_AT.y), 0.0)
+		ClaimPatch.model(pipe, "river_pipe", 0.05, PIPE_SIZE)
+		ClaimPatch.solid(pipe, PIPE_SIZE)
+
+	var panel: Node3D = _place(plant, "PlantPanel", PANEL_AT, PANEL_YAW)
+	ClaimPatch.model(panel, "river_plant_panel", 0.05, PANEL_SIZE)
+	ClaimPatch.solid(panel, PANEL_SIZE)
+	_screen_lines = _plant_text("ScreenLines", 20, 0.0022, SCREEN_TEXT_COLOR, PANEL_SCREEN_AT + Vector3(0.0, 0.03, -0.01))
+	panel.add_child(_screen_lines)
+	_screen_status = _plant_text("ScreenStatus", 26, 0.0024, SCREEN_WAIT_COLOR, PANEL_SCREEN_AT + Vector3(0.0, -0.12, -0.01))
+	panel.add_child(_screen_status)
+	_ma_window = _plant_text("MaWindow", 20, 0.002, SCREEN_TEXT_COLOR, PANEL_MA_WINDOW_AT + Vector3(0.0, 0.0, -0.01))
+	panel.add_child(_ma_window)
+
+	var tank: Node3D = _place(plant, "PlantCleanTank", CLEAN_TANK_AT, CLEAN_TANK_YAW)
+	ClaimPatch.model(tank, "river_plant_tank", 0.05, CLEAN_TANK_SIZE)
+	ClaimPatch.solid(tank, CLEAN_TANK_SIZE)
+	_level_bar = TunnelLook.part(TunnelLook.box(LEVEL_BAR_SIZE), LEVEL_WINDOW_AT + Vector3(0.0, 0.0, -0.02), TunnelLook.flat_mat(LEVEL_BAR_COLOR))
+	_level_bar.name = "LevelBar"
+	tank.add_child(_level_bar)
+
+	var drum: Node3D = _place(plant, "PlantWasteDrum", DRUM_AT, DRUM_YAW)
+	ClaimPatch.model(drum, "river_plant_drum", 0.05, DRUM_SIZE)
+	ClaimPatch.solid(drum, DRUM_SIZE)
+	_drum_water = drum.find_child("water*", true, false) as Node3D
+
+	var hose_len: float = HOSE_FROM.distance_to(HOSE_TO)
+	var hose_mesh: CylinderMesh = TunnelLook.cylinder(HOSE_RADIUS_M, hose_len)
+	var hose := TunnelLook.part(hose_mesh, (HOSE_FROM + HOSE_TO) * 0.5, TunnelLook.flat_mat(HOSE_COLOR))
+	hose.name = "PlantWasteHose"
+	hose.basis = Basis(Quaternion(Vector3.UP, (HOSE_TO - HOSE_FROM).normalized()))
+	plant.add_child(hose)
+
+
+static func _plant_text(node_name: String, font_size: int, pixel: float, tint: Color, at: Vector3) -> Label3D:
+	var text := Label3D.new()
+	text.name = node_name
+	text.text = NO_READING
+	text.font_size = font_size
+	text.pixel_size = pixel
+	text.outline_size = 0
+	text.modulate = tint
+	text.double_sided = false
+	text.position = at
+	text.rotation.y = PI
+	return text
+
+
+## The filter needle's roll for a reading on its 0..FILTER_DIAL_FULL_KPA dial.
+static func filter_roll(kpa: float) -> float:
+	return -PressureDial.angle_for(kpa, FILTER_DIAL_FULL_KPA)
 
 
 func _ready() -> void:
@@ -241,10 +391,12 @@ func _wake_and_refresh() -> void:
 	if not FarmCommands.guest:
 		RiverPump.wake(GameState)
 	refresh(GameState.river_state)
+	refresh_plant(WaterPlant.view(GameState))
 
 
 func _on_changed() -> void:
 	refresh(GameState.river_state)
+	refresh_plant(WaterPlant.view(GameState))
 
 
 func _process(delta: float) -> void:
@@ -271,12 +423,57 @@ func refresh(state: Dictionary) -> void:
 	_relief_steam.visible = flowing == "relief"
 
 
-## The E use on foot at `at`: {"spot": "pump"|"meter", "at": Vector2, "verb": String}, or {}.
+## Slice 390: the plant's instruments from a WaterPlant.view (shown values only; {} = a fresh
+## plant). The screen trusts its instruments: "ALL OK" while the plant runs, whatever they hide.
+func refresh_plant(view: Dictionary) -> void:
+	var plant: Dictionary = view.get("plant", {})
+	if plant.is_empty():
+		plant = WaterPlant.clean()
+	var filter: Dictionary = plant.get("filter", {})
+	var level: Dictionary = plant.get("level", {})
+	var gauge: float = float(filter.get("gauge", 0.0))
+	_filter_needle.rotation.z = filter_roll(gauge)
+
+	var points: Dictionary = (plant.get("panel", {}) as Dictionary).get("points", {})
+	var last_ma: String = str(points.keys().back()) if not points.is_empty() else ""
+	var ma_flow: String = SP811.number(float(points[last_ma]), 1) if last_ma != "" else NO_READING
+	_ma_window.text = "%s L/min" % ma_flow
+
+	var balance: Dictionary = plant.get("balance", {})
+	var flow: String = NO_READING
+	if balance.has("in"):
+		flow = SP811.number(float(balance["in"]) / maxf(WaterPlant.num("BALANCE_HOURS") * 60.0, 0.01), 1)
+	var shown_l: float = float(view.get("level_shown", level.get("shown", 0.0)))
+	_screen_lines.text = "FILTER dP %s kPa\nFLOW %s L/min\nLEVEL %s L" % [SP811.number(gauge, 1), flow, SP811.number(shown_l, 1)]
+	var running: bool = bool(view.get("running", false))
+	_screen_status.text = "STATUS %s" % (STATUS_OK if running else STATUS_WAIT)
+	_screen_status.modulate = SCREEN_OK_COLOR if running else SCREEN_WAIT_COLOR
+
+	var cap: float = float(view.get("tank_cap_l", WaterPlant.num("TANK_CAP_L")))
+	var fill: float = clampf(shown_l / cap, 0.0, 1.0) if cap > 0.0 else 0.0
+	_level_bar.visible = fill > 0.0
+	_level_bar.scale = Vector3(1.0, maxf(fill, 0.001), 1.0)
+	_level_bar.position = LEVEL_WINDOW_AT + Vector3(0.0, (fill - 1.0) * LEVEL_BAR_SIZE.y * 0.5, -0.02)
+
+	if _drum_water != null:
+		_drum_water.visible = float(plant.get("total", 0.0)) > 0.0 or not balance.is_empty()
+
+
+## The E use on foot at `at`: {"spot": "pump"|"meter"|"filter"|"panel"|"tank", "at": Vector2,
+## "verb": String} for the nearest spot within RiverPump.REACH_M, or {}.
 static func use_at(at: Vector2) -> Dictionary:
-	var dist_pump: float = at.distance_to(RiverPump.PUMP_AT)
-	var dist_meter: float = at.distance_to(RiverPump.METER_AT)
-	if dist_pump > RiverPump.REACH_M and dist_meter > RiverPump.REACH_M:
-		return {}
-	if dist_pump <= dist_meter:
-		return {"spot": "pump", "at": RiverPump.PUMP_AT, "verb": RiverPump.line("verb_pump")}
-	return {"spot": "meter", "at": RiverPump.METER_AT, "verb": RiverPump.line("verb_meter")}
+	var spots: Array[Dictionary] = [
+		{"spot": "pump", "at": RiverPump.PUMP_AT, "verb": RiverPump.line("verb_pump")},
+		{"spot": "meter", "at": RiverPump.METER_AT, "verb": RiverPump.line("verb_meter")},
+		{"spot": "filter", "at": WaterPlant.FILTER_AT, "verb": WaterPlant.line("verb_filter")},
+		{"spot": "panel", "at": WaterPlant.PANEL_AT, "verb": WaterPlant.line("verb_panel")},
+		{"spot": "tank", "at": WaterPlant.TANK_AT, "verb": WaterPlant.line("verb_tank")},
+	]
+	var best: Dictionary = {}
+	var best_m: float = RiverPump.REACH_M
+	for spot: Dictionary in spots:
+		var dist: float = at.distance_to(spot["at"])
+		if dist <= best_m and (best.is_empty() or dist < best_m):
+			best = spot
+			best_m = dist
+	return best
