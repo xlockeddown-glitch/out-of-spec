@@ -429,12 +429,13 @@ static func prove(farm: Node, seconds: float, who: String) -> Dictionary:
 	var true_lpm: float = true_flow_lpm_state(state)
 	var delivered: float = true_lpm * (seconds + timing_error) / 60.0
 	var spilled: bool = delivered > num("TANK_L")
-	var net: float = minf(delivered, num("TANK_L"))
-	var gross: float = minf(_round_step(num("TARE_KG") + net, num("WEIGHT_STEP_KG")), num("TARE_KG") + num("TANK_L"))
+	var gross: float = minf(_round_step(num("TARE_KG") + minf(delivered, num("TANK_L")), num("WEIGHT_STEP_KG")), num("TARE_KG") + num("TANK_L"))
+	# The water as the scale shows it, so the worksheet's own numbers give its difference.
+	var net: float = gross - num("TARE_KG")
 	# The meter goes on counting when the tank spills over.
 	var meter_l: float = _round_step(float(state.meter_lpm) * seconds / 60.0, num("METER_STEP_L"))
 	var error_pct: float = _round_step((meter_l - net) / net * 100.0, num("ERROR_PCT_STEP")) if net > 0.0 else 0.0
-	var ok: bool = not spilled and absf(error_pct) <= num("PROVE_TOL_PCT")
+	var ok: bool = not spilled and net > 0.0 and absf(error_pct) <= num("PROVE_TOL_PCT")
 	state.proof = {"seconds": seconds, "tare_kg": num("TARE_KG"), "gross_kg": gross, "meter_l": meter_l,
 		"spilled": spilled, "ok": ok, "error_pct": error_pct}
 	state.runs = run + 1

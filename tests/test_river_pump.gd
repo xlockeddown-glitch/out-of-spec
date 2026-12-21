@@ -157,6 +157,33 @@ func test_tank_proof_and_factor_recheck() -> String:
 	)
 
 
+## The worksheet adds up from its own numbers, and one setting is enough on every farm at 120 s.
+func test_a_set_meter_proves_on_every_farm() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var failed: Array[String] = []
+		for seed_value: int in 100:
+			farm.world_seed = seed_value
+			farm.river_state = {}
+			farm.river_secret = {}
+			farm.river_power(true, HOST)
+			farm.river_speed(15 + seed_value % 4, HOST)
+			_meter(walkers)
+			for run: int in 2:
+				farm.river_prove(120.0, HOST)
+				var proof: Dictionary = farm.river_state.proof
+				var net: float = float(proof.gross_kg) - float(proof.tare_kg)
+				if absf((float(proof.meter_l) - net) / net * 100.0 - float(proof.error_pct)) > 0.051:
+					failed.append("%d: %s does not add up" % [seed_value, proof])
+				if bool(proof.ok) != (run == 1):
+					failed.append("%d: run %d gave %s" % [seed_value, run + 1, proof])
+				if run == 0:
+					farm.river_set_meter(HOST)
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+			walkers.stand(HOST, Vector3(RiverPump.PUMP_AT.x, 0.0, RiverPump.PUMP_AT.y))
+		return "" if failed.is_empty() else str(failed.slice(0, 4))
+	)
+
+
 func test_reach_roles_and_state_validation() -> String:
 	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 		_prime(farm)
