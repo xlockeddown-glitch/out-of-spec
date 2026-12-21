@@ -45,22 +45,33 @@ const BRIDGE_CUT_M: float = 5.15
 const BRIDGE_WALL_M: float = 4.65
 const BRIDGE_WALL_LONG_M: float = 11.0
 const BRIDGE_WALL_THICK_M: float = 0.5
+## The walls' feet, and the road's height beside them at each end, where road and hump
+## meet. They stand this far over the road; the model is drawn to the same numbers.
+const BRIDGE_WALL_FOOT_Y: float = -1.85
+const BRIDGE_WALL_ROAD_Y := Vector2(0.15, 1.05)
+const BRIDGE_WALL_OVER_M: float = 0.9
+const BRIDGE_WALL_PARTS: int = 4
+const BRIDGE_WALL_MODEL: String = "river_bridge_wall"
 const BRIDGE_HUMP_M: float = 0.7
 const BRIDGE_HUMP_LONG_M: float = 8.0
 ## No digging or building this near the shore.
 const NEAR_M: float = 1.0
+## Nor on a bank of the river that rises more than this in a meter.
+const DIG_SLOPE: float = 0.35
 ## Nothing grows or lies closer to the water's edge than this.
 const PLANTS_M: float = 1.0
 ## Nor on a bank steeper than this, which would bury it.
 const PLANTS_SLOPE: float = 0.5
 ## Nor does a lamp, a kerb stone or a big prop stand closer.
 const PROPS_M: float = 1.5
+## The lake is south of this line, across the map.
+const LAKE_Z: float = 53.0
 const FAR: float = 99.0
 
 static var _shore: PackedFloat32Array = PackedFloat32Array()
 static var _level: PackedFloat32Array = PackedFloat32Array()
 static var _depth: PackedFloat32Array = PackedFloat32Array()
-static var _flow: PackedVector2Array = PackedVector2Array()
+static var _along: PackedFloat32Array = PackedFloat32Array()
 static var _deep: PackedByteArray = PackedByteArray()
 static var _bridge := Vector2.INF
 static var _caps: Dictionary[Vector2i, int] = {}
@@ -103,9 +114,10 @@ static func _build() -> void:
 	level.resize(count)
 	var depth := PackedFloat32Array()
 	depth.resize(count)
-	var flow := PackedVector2Array()
-	flow.resize(count)
+	var down := PackedFloat32Array()
+	down.resize(count)
 	var line: Array[Vector3] = line_points()
+	var gone: float = 0.0
 	for i: int in line.size() - 1:
 		var from := Vector2(line[i].x, line[i].y)
 		var along: Vector2 = Vector2(line[i + 1].x, line[i + 1].y) - from
@@ -126,10 +138,11 @@ static func _build() -> void:
 					shore[slot] = gap
 					level[slot] = lerpf(start.x, stop.x, t)
 					depth[slot] = lerpf(start.y, stop.y, t)
-					flow[slot] = along.normalized()
+					down[slot] = gone + sqrt(long_2) * t
+		gone += sqrt(long_2)
 	_level = level
 	_depth = depth
-	_flow = flow
+	_along = down
 	_shore = shore
 
 
@@ -166,13 +179,20 @@ static func level_m(at: Vector2) -> float:
 	return _blend(_level, _slot(low.x, low.y), at - Vector2(low))
 
 
-## Which way the water runs by a point; nothing far from the river, still in the lake.
-static func flow_at(at: Vector2) -> Vector2:
-	var near := Vector2i(at.round())
-	var slot: int = _slot(near.x, near.y)
-	if slot < 0:
-		return Vector2.ZERO
-	return _flow[slot] * clampf((58.0 - at.y) / 8.0, 0.0, 1.0)
+## Meters down the river from the spring, by a point near it.
+static func along_m(at: Vector2) -> float:
+	var low := Vector2i(at.floor())
+	return _blend(_along, _slot(low.x, low.y), at - Vector2(low))
+
+
+## How much of the current shows at a point: 1 in the river, down to 0 in the still lake.
+static func current(at: Vector2) -> float:
+	return clampf((LAKE_Z + 5.0 - at.y) / 8.0, 0.0, 1.0)
+
+
+## Whether a point by the river is at the lake.
+static func is_lake(at: Vector2) -> bool:
+	return at.y >= LAKE_Z and shore_m(at) < REACH_M
 
 
 # --- The land --------------------------------------------------------------------
@@ -357,7 +377,7 @@ static func _build_caps() -> void:
 				@warning_ignore("integer_division")
 				var point: Vector2i = cell * Terrain.CELL_M + Vector2i(corner % 3, corner / 3)
 				var slot: int = _slot(point.x, point.y)
-				if slot >= 0 and _shore[slot] < NEAR_M:
+				if slot >= 0 and (_shore[slot] < NEAR_M or (_shore[slot] < REACH_M and _rise(point) > DIG_SLOPE)):
 					caps[cell] = 0
 					edge.append(cell)
 					break
@@ -373,17 +393,50 @@ static func _build_caps() -> void:
 	_caps_ready = true
 
 
+## How much the bare land rises over a meter from a point.
+static func _rise(point: Vector2i) -> float:
+	var here: float = Terrain.natural(point)
+	return Vector2(Terrain.natural(point + Vector2i.RIGHT) - here, Terrain.natural(point + Vector2i.DOWN) - here).length()
+
+
 # --- The node ----------------------------------------------------------------------
 
 func _ready() -> void:
-	var water := VoxelWater.new()
-	water.name = "Water"
-	add_child(water)
-	var none: Dictionary[Vector2i, int] = {}
-	water.fill_levels(Rect2(AREA), func(at: Vector2) -> float: return level_m(at) if shore_m(at) < 0.0 else -INF,
-		func(at: Vector2) -> float: return Terrain.height(at, none, true))
+	if not Terrain.river_cut:
+		return
+	RiverLook.add_water(self, RiverLook.soft())
+	RiverLook.add_plants(self)
+	add_child(RiverLeaper.new())
+	for middle: Vector2 in bridge_walls():
+		_add_wall(middle)
 	for box: Rect2 in blocks():
 		_add_block(box)
+
+
+## One wall of the bridge: the model, and boxes that climb with the road.
+func _add_wall(middle: Vector2) -> void:
+	var road: PackedVector2Array = bridge_road()
+	var way: Vector2 = (road[1] - road[0]).normalized()
+	var along := Vector3(way.x, 0.0, way.y)
+	var body := StaticBody3D.new()
+	body.name = "BridgeWall"
+	body.collision_layer = Ford.LAYER_WORLD
+	body.collision_mask = 0
+	body.transform = Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3(middle.x, BRIDGE_WALL_FOOT_Y, middle.y))
+	var part_m: float = BRIDGE_WALL_LONG_M / BRIDGE_WALL_PARTS
+	for part: int in BRIDGE_WALL_PARTS:
+		var road_y: float = lerpf(BRIDGE_WALL_ROAD_Y.x, BRIDGE_WALL_ROAD_Y.y, (part + 0.5) / BRIDGE_WALL_PARTS)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(part_m, road_y + BRIDGE_WALL_OVER_M - BRIDGE_WALL_FOOT_Y, BRIDGE_WALL_THICK_M)
+		var hull := CollisionShape3D.new()
+		hull.shape = shape
+		hull.position = Vector3((part + 0.5) * part_m - BRIDGE_WALL_LONG_M * 0.5, shape.size.y * 0.5, 0.0)
+		body.add_child(hull)
+	var drawing := MeshInstance3D.new()
+	drawing.mesh = RiverLook.mesh_of(BRIDGE_WALL_MODEL)
+	drawing.scale = Vector3.ONE * RiverLook.WALL_VOXEL_M
+	body.add_child(drawing)
+	add_child(body, true)
 
 
 func _add_block(box: Rect2) -> void:

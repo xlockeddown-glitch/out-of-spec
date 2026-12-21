@@ -111,13 +111,19 @@ static func natural(point: Vector2i) -> float:
 		# The old land first: the ring eases from its edge, so it can reuse those heights.
 		for z: int in range(-OLD_HALF_M, OLD_HALF_M + 1):
 			for x: int in range(-OLD_HALF_M, OLD_HALF_M + 1):
-				found[(z + HALF_M) * width + x + HALF_M] = _work_out(x, z)
+				found[(z + HALF_M) * width + x + HALF_M] = _uncut(x, z)
 		for z: int in range(-HALF_M, HALF_M + 1):
 			for x: int in range(-HALF_M, HALF_M + 1):
 				var out_m: int = maxi(absi(x), absi(z))
 				if out_m > OLD_HALF_M:
 					var edge := Vector2i(clampi(x, -OLD_HALF_M, OLD_HALF_M), clampi(z, -OLD_HALF_M, OLD_HALF_M))
 					found[(z + HALF_M) * width + x + HALF_M] = _ring(Vector2i(x, z), HALF_M, found[(edge.y + HALF_M) * width + edge.x + HALF_M])
+		# The river last, so the ring doesn't carry its bed out from the old edge.
+		if river_cut:
+			for z: int in range(WestRiver.AREA.position.y, WestRiver.AREA.end.y + 1):
+				for x: int in range(WestRiver.AREA.position.x, WestRiver.AREA.end.x + 1):
+					var slot: int = (z + HALF_M) * width + x + HALF_M
+					found[slot] = _with_river(x, z, found[slot])
 		_natural = found
 	return _natural[(clampi(point.y, -HALF_M, HALF_M) + HALF_M) * (SIZE_M + 1) + clampi(point.x, -HALF_M, HALF_M) + HALF_M]
 
@@ -135,10 +141,16 @@ static func _from_level(at: Vector2) -> float:
 
 ## Only adds, multiplies and roots, which come out alike on every PC.
 static func _work_out(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
-	var land_m: float = _wash(Vector2(x, z), _land(x, z, half_m))
-	if river_cut:
-		land_m = WestRiver.cut(x, z, land_m)
-	return roundf(land_m * HEIGHT_PARTS) / HEIGHT_PARTS
+	return _with_river(x, z, _uncut(x, z, half_m))
+
+
+## The same before the river was cut.
+static func _uncut(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
+	return roundf(_wash(Vector2(x, z), _land(x, z, half_m)) * HEIGHT_PARTS) / HEIGHT_PARTS
+
+
+static func _with_river(x: int, z: int, land_m: float) -> float:
+	return roundf(WestRiver.cut(x, z, land_m) * HEIGHT_PARTS) / HEIGHT_PARTS if river_cut else land_m
 
 
 ## The natural ground at a point if the land were `half_m` out from the middle.
@@ -152,7 +164,7 @@ static func natural_on(point: Vector2i, half_m: int) -> float:
 	if out_m <= OLD_HALF_M:
 		return _work_out(point.x, point.y)
 	var edge := Vector2i(clampi(point.x, -OLD_HALF_M, OLD_HALF_M), clampi(point.y, -OLD_HALF_M, OLD_HALF_M))
-	return _ring(point, half_m, _work_out(edge.x, edge.y))
+	return _with_river(point.x, point.y, _ring(point, half_m, _uncut(edge.x, edge.y)))
 
 
 ## A point past the old edge: eased from the old edge's height `edge_m` to the ground
@@ -160,7 +172,7 @@ static func natural_on(point: Vector2i, half_m: int) -> float:
 static func _ring(point: Vector2i, half_m: int, edge_m: float) -> float:
 	var out_m: int = maxi(absi(point.x), absi(point.y))
 	var along: float = float(out_m - OLD_HALF_M) / float(maxi(half_m - OLD_HALF_M, 1))
-	var eased: float = lerpf(edge_m, _work_out(point.x, point.y, half_m), _ease(along))
+	var eased: float = lerpf(edge_m, _uncut(point.x, point.y, half_m), _ease(along))
 	return roundf(eased * HEIGHT_PARTS) / HEIGHT_PARTS
 
 

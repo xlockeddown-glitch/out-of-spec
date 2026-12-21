@@ -144,7 +144,7 @@ func test_every_area_has_a_spot_and_the_surface_kinds_are_defined() -> String:
 				problems.append("%s's spot %s is not in fish.json." % [area_id, pool["id"]])
 		if Fishing.spot_for_area(area_id) == "":
 			problems.append("fish.json lists no spot for %s." % area_id)
-	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool"]:
+	for kind: String in ["farm_tank", "frost_hole", "ice_hole", "aquifer_pool", "cave_pool", "lava_pool", "west_river"]:
 		if Fishing.spot(kind).is_empty() or Fishing.eligible(kind, 99).is_empty():
 			problems.append("Spot %s is missing or has no species." % kind)
 	return "" if problems.is_empty() else "\n".join(problems)
@@ -315,7 +315,7 @@ func test_a_player_can_only_fish_where_they_are() -> String:
 	if bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
 		problems.append("The tank should be refused to someone on the farm.")
 	_in_dome(gs, ME)
-	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool"]:
+	for spot_id: String in ["lava_pool", "ice_hole", "frost_hole", "aquifer_pool", "cave_pool", "west_river"]:
 		if bool(gs.fish_bite(spot_id, ME).get("ok", false)):
 			problems.append("%s should be refused in the dome." % spot_id)
 	if not bool(gs.fish_bite("farm_tank", ME).get("ok", false)):
@@ -519,3 +519,65 @@ func test_forgetting_a_guest_erases_their_fish_data() -> String:
 		problems.append("A forgotten guest's fish data should be gone.")
 	_done(gs)
 	return "" if problems.is_empty() else "\n".join(problems)
+
+
+# --- Slice 388: the West River ---------------------------------------------------
+
+func _by_river(gs: GameStateScript, at: Vector2) -> void:
+	gs.player_places[ME] = [ZonePresence.FARM, 0]
+	gs.rover_transforms[gs.rover_for(ME)] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
+
+
+func test_the_river_is_fished_from_its_bank_at_level_1() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var saved: Dictionary = CoopWalkers.in_area.duplicate(true)
+	CoopWalkers.in_area.erase(ME)
+	_by_river(gs, Vector2(0.0, 0.0))
+	if Fishing.at_spot(gs, ME, "west_river") or bool(gs.fish_bite("west_river", ME).get("ok", false)):
+		problems.append("The river must be out of reach from the middle of the farm.")
+	_by_river(gs, WestRiver.bridge_at())
+	if not Fishing.at_spot(gs, ME, "west_river"):
+		problems.append("The river must be in reach from its bridge.")
+	var bite: Dictionary = gs.fish_bite("west_river", ME)
+	if not bool(bite.get("ok", false)):
+		problems.append("A level 1 player must get a bite: %s" % [bite])
+	for key: Variant in bite:
+		if not str(key) in ["ok", "difficulty", "level"]:
+			problems.append("The bite tells the player its %s." % key)
+	if Fishing.eligible("west_river", 1).size() < 2 or not Fishing.spot("west_river").has("xp_source"):
+		problems.append("The river must have fish at level 1.")
+	CoopWalkers.in_area = saved
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems)
+
+
+func test_night_fish_and_lake_fish_keep_to_their_hour_and_water() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var all: Array[String] = Fishing.eligible("west_river", 99)
+	if all.size() != 8:
+		problems.append("The river has %d species, not 8." % all.size())
+	for id: String in all:
+		var rec: Dictionary = DataManager.get_record(&"fish", StringName(id), "species")
+		for key: String in ["night", "lake"]:
+			var off: Array[String] = Fishing.eligible("west_river", 99, {key: false})
+			if off.has(id) == bool(rec.get(key, false)):
+				problems.append("%s is wrong when %s is false." % [id, key])
+		if rec["rarity"] == "legendary" and not bool(rec.get("lake", false)):
+			problems.append("The legendary fish must keep to the lake.")
+	# The host reads the hour and the place itself.
+	var lake: Vector3 = WestRiver.LINE[WestRiver.LINE.size() - 1]
+	for hour: float in [12.0, 23.0, 2.0]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
+		for at: Vector2 in [WestRiver.bridge_at(), Vector2(lake.x, lake.y)]:
+			_by_river(gs, at)
+			var got: Dictionary = Fishing.water(gs, ME, "west_river")
+			if got != {"night": hour != 12.0, "lake": at.y > WestRiver.LAKE_Z}:
+				problems.append("At %.0f h by %s: %s" % [hour, at, got])
+	for n: int in 60:
+		var id: String = Fishing.pick_species("west_river", 99, _rng(n), {"night": false, "lake": false})
+		if bool(DataManager.get_record(&"fish", StringName(id), "species").get("night", false)) or bool(DataManager.get_record(&"fish", StringName(id), "species").get("lake", false)):
+			problems.append("%s bit by day in the river." % id)
+	_done(gs)
+	return "" if problems.is_empty() else "\n".join(problems.slice(0, 6))
