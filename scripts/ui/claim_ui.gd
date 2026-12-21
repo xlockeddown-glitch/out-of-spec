@@ -512,7 +512,7 @@ class ClaimMap extends Control:
 		_label(rover + Vector2(-1.4 * s, 2.6 * s), ClaimCase.line("map_rover"), ClaimUI.INK, small, true)
 		var board: Vector2 = to_px(ClaimCase.BOARD_AT)
 		draw_rect(Rect2(board - Vector2(0.9, 0.4) * s, Vector2(1.8, 0.8) * s), Color("#7a4f2a"))
-		_label(board + Vector2(1.2 * s, 0.4 * s), ClaimCase.line("map_board"), ClaimUI.INK, small)
+		_label(board + Vector2(0.0, -0.8 * s), ClaimCase.line("map_board"), ClaimUI.INK, small, true)
 		var roz: Vector2 = to_px(ClaimCase.ROZ_AT)
 		draw_circle(roz, 0.7 * s, ClaimUI.RUST)
 		_label(roz + Vector2(-0.6 * s, -1.2 * s), ClaimCase.line("map_roz"), ClaimUI.RUST, small, true)

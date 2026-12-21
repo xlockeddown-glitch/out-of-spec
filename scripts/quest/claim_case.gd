@@ -10,9 +10,9 @@ const CENTER := Vector2(-90.0, 78.0)
 const ROVER_AT := Vector2(-93.0, 81.0)  # Roz's stuck rover, in the puddle
 const PUDDLE_AT := Vector2(-93.0, 81.0)
 const PUDDLE_W: float = 5.0
-const BOARD_AT := Vector2(-86.5, 79.0)
+const BOARD_AT := Vector2(-89.0, 73.0)  # Clear of Roz and the rover as the camera sees them
 const ROZ_AT := Vector2(-88.5, 77.5)
-const FLAG_AT := Vector2(-84.0, 82.0)
+const FLAG_AT := Vector2(-97.0, 76.0)
 const MARK_AT := Vector2(-84.0, 73.0)
 ## The check post: 18 m from the mark on a painted 300.0 deg.
 const POST_BEARING: float = 300.0

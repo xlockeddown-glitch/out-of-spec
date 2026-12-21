@@ -32,7 +32,7 @@ func _ready() -> void:
 	_stake = Node3D.new()
 	_stake.name = "ClaimStake"
 	ClaimPatch.model(_stake, "claim_stake", 0.05, Vector3(0.2, 1.7, 0.2))
-	_stake.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_FARM_DEG)
+	_stake.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG)
 	_plate = ClaimPatch.label(ClaimCase.line("stake_plate"), 24, 0.003)
 	_plate.name = "NamePlate"
 	_plate.position = Vector3(0.075, 0.7, -0.37)

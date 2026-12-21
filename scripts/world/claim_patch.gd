@@ -8,7 +8,7 @@ extends Node3D
 const CENTER: Vector2 = ClaimCase.CENTER
 const DIG_REFUSAL: String = "Leave the ground under Roz's claim clear."  # [PLACEHOLDER]
 ## Every model faces -Z. Bearings turn to a yaw by yaw_for().
-const FACE_FARM_DEG: float = 45.0  # north-east, toward the farm
+const FACE_VIEW_DEG: float = 135.0  # south-east, where the farm camera looks from
 ## Roz's truck, without its puddle: its middle from the model's origin and its size [PLACEHOLDER].
 const TRUCK_OFFSET := Vector3(1.0, 0.0, -1.0)
 const TRUCK_SIZE := Vector3(3.2, 2.2, 3.8)
@@ -88,8 +88,9 @@ static func label(text: String, font_size: int, pixel: float) -> Label3D:
 	out.text = text
 	out.font_size = font_size
 	out.pixel_size = pixel
-	out.outline_size = 0
-	out.modulate = Color("#3a2414")
+	out.outline_size = 10  # Cream on a dark edge reads on the boards in sun and shade.
+	out.outline_modulate = Color("#3a2414")
+	out.modulate = Color("#fff1d3")
 	out.double_sided = false
 	return out
 
@@ -109,10 +110,10 @@ static func build() -> ClaimPatch:
 	var truck := _piece(root, "RozRover", ClaimCase.ROVER_AT, 0.0)
 	model(truck, "marmalade_rover", 0.1, Vector3(6.0, 2.2, 6.0))
 	solid(truck, TRUCK_SIZE, TRUCK_OFFSET)
-	var board := _piece(root, "ClaimBoard", ClaimCase.BOARD_AT, FACE_FARM_DEG)
+	var board := _piece(root, "ClaimBoard", ClaimCase.BOARD_AT, FACE_VIEW_DEG)
 	model(board, "claim_board", 0.05, BOARD_SIZE)
 	solid(board, BOARD_SIZE)
-	var flag := _piece(root, "PatchSign", ClaimCase.FLAG_AT, FACE_FARM_DEG)
+	var flag := _piece(root, "PatchSign", ClaimCase.FLAG_AT, FACE_VIEW_DEG)
 	model(flag, "patch_sign", 0.05, SIGN_SIZE)
 	solid(flag, SIGN_SIZE)
 	var sign := label(ClaimCase.line("sign_text"), 40, 0.004)
@@ -134,7 +135,7 @@ static func build() -> ClaimPatch:
 	root.roz = NpcFigure.make("roz")
 	root.roz.name = "Roz"
 	root.roz.position = ground(ClaimCase.ROZ_AT)
-	root.roz.rotation.y = yaw_for(FACE_FARM_DEG)
+	root.roz.rotation.y = yaw_for(FACE_VIEW_DEG)
 	root.add_child(root.roz)
 	return root
 
