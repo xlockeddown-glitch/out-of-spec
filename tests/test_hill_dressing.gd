@@ -1,6 +1,7 @@
 extends RefCounted
 ## The hills' plants and rocks: where they may stand, and what digging does to them.
 
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const ANTENNA_M: float = 2.0
 const ROVER_M: float = 1.6
 ## Every plant's place in whole centimeters (moved when the arch grew and when the terrace rows came, so shrubs keep clear).
@@ -45,6 +46,10 @@ func test_plants_stand_on_the_hills_only() -> String:
 
 
 func test_the_same_plants_on_every_pc() -> String:
+	return OldLand.check(_old_land_the_same_plants_on_every_pc)
+
+
+func _old_land_the_same_plants_on_every_pc() -> String:
 	var hashed: int = 17
 	for placed: HillDressing.Placed in HillDressing.plants():
 		for part: float in [placed.at.x, placed.at.z, placed.size]:
@@ -106,6 +111,8 @@ func test_hills_are_no_steeper_than_before() -> String:
 	var steepest: float = 0.0
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M):
+			if WestRiver.shore_m(Vector2(x, z)) < WestRiver.REACH_M + 1.0:
+				continue  # test_west_river keeps the river's banks drivable
 			var here: float = Terrain.height(Vector2(x, z), _none)
 			steepest = maxf(steepest, maxf(absf(Terrain.height(Vector2(x + 1, z), _none) - here), absf(Terrain.height(Vector2(x, z + 1), _none) - here)))
 	return "" if steepest <= STEEPEST_BEFORE_M + 0.0001 else "The steepest step is %.4f m per meter." % steepest

@@ -1,6 +1,7 @@
 extends RefCounted
 ## The wash under the arch: where it is, what it changes, and what it stops.
 
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 ## Fixed terrain seed so scatter placement never makes these tests flaky.
 const SEED: int = 424242
@@ -41,6 +42,10 @@ func _ellipse_points() -> Array[Vector2]:
 
 
 func test_the_land_is_the_same_outside_the_wash() -> String:
+	return OldLand.check(_old_land_the_land_is_the_same_outside_the_wash)
+
+
+func _old_land_the_land_is_the_same_outside_the_wash() -> String:
 	var hashed: int = 17
 	var changed: int = 0
 	for z: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M + 1):
