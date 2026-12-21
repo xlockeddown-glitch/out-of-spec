@@ -1,32 +1,59 @@
 class_name RiverSave
 extends RefCounted
-## Settles a farm saved before the west river was cut (slice 388), on the host as it
-## loads. The digging a save holds is kept as it is: the ground of a cell in or by the
-## river just isn't lowered by it (Terrain.dug_steps). What was built there is taken up
-## for all it cost, and a live ore pocket there is grown elsewhere. A rover in the deep
-## water is put on the bank. Nothing of the kind can be made there now, so a farm
-## already settled is left alone.
+## Settles a farm saved before the west river (slice 388) or the river pump and
+## future plant pad (slice 389), on the host as it loads. For the river, digging
+## is kept as it is (Terrain.dug_steps ignores it). For the pump and plant ground,
+## holes are filled. On both, what was built there is taken up for all it cost,
+## live ore pockets grow elsewhere, and parked rovers are moved clear.
 
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
+const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.
 static func settle(gs: Node) -> int:
 	if FarmCommands.guest:
 		return 0
-	var taken: int = _take_up_structures(gs) + _take_up_stone(gs)
-	var moved: int = _move_pockets(gs) + _move_rovers(gs)
+	var taken: int = _take_up_structures(gs, WestRiver.is_near) + _take_up_stone(gs, WestRiver.is_near, true)
+	var moved: int = _move_pockets(gs, WestRiver.is_near) + _move_rovers(gs)
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PHONE_TEXT)
-	return taken + moved
+	var cleared: Callable = _pump_ground(gs)
+	var pump_taken: int = _take_up_structures(gs, cleared) + _take_up_stone(gs, cleared, false)
+	pump_taken += _fill_holes(gs, cleared)
+	var pump_moved: int = _move_pockets(gs, cleared)
+	# Only a save from before the pump can have a rover standing in it. Later on, one
+	# parked by the station was driven there and stays.
+	if gs.river_state.is_empty():
+		pump_moved += _move_pump_rovers(gs)
+	if pump_taken > 0 and gs.is_inside_tree():
+		gs.post_phone(PUMP_PHONE_TEXT)
+	return taken + moved + pump_taken + pump_moved
 
 
-static func _take_up_structures(gs: Node) -> int:
+## Whether a cell is the pump's. In a save from before the pump it is also one under a
+## farm boulder: a boulder that stood where the pump is now stands somewhere else
+## (FarmBoulders), perhaps on something built there.
+static func _pump_ground(gs: Node) -> Callable:
+	if not gs.river_state.is_empty():
+		return RiverPumpSite.on_footprint
+	var boulders: Array[Rect2] = []
+	var laid: Dictionary[StringName, Vector2] = FarmBoulders.layout(gs.world_seed)
+	for id: StringName in laid:
+		if not gs.is_boulder_broken(id):
+			var half: Vector2 = FarmBoulders.half_size(id)
+			boulders.append(Rect2(laid[id] - half, half * 2.0))
+	return func(cell: Vector2i) -> bool:
+		var square := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)
+		return RiverPumpSite.on_footprint(cell) or boulders.any(func(box: Rect2) -> bool: return box.intersects(square))
+
+
+static func _take_up_structures(gs: Node, is_cell_mine: Callable) -> int:
 	var count: int = 0
 	for origin: Vector2i in gs.structures.keys():
 		var record: Dictionary = gs.structures[origin]
 		var kind: String = str(record.get("kind", ""))
-		if not Structures.footprint(origin, kind, int(record.get("rot", 0))).any(WestRiver.is_near):
+		if not Structures.footprint(origin, kind, int(record.get("rot", 0))).any(is_cell_mine):
 			continue
 		var cost: Dictionary = Structures.cost_of(kind)
 		gs.structures.erase(origin)
@@ -36,14 +63,14 @@ static func _take_up_structures(gs: Node) -> int:
 	return count
 
 
-## Walls and pads. A channel may lie by the water, so only one under deep water goes.
-static func _take_up_stone(gs: Node) -> int:
+## Walls and pads. For the river, a channel may lie by the water, so only one under deep water goes.
+static func _take_up_stone(gs: Node, is_cell_mine: Callable, keep_shallow_channel: bool) -> int:
 	var count: int = 0
 	for cell: Vector2i in gs.stone_pieces.keys():
-		if not WestRiver.is_near(cell):
+		if not is_cell_mine.call(cell):
 			continue
 		var kind: int = gs.stone_pieces[cell]
-		if kind == StonePieces.CHANNEL and not Terrain.is_deep((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M):
+		if keep_shallow_channel and kind == StonePieces.CHANNEL and not Terrain.is_deep((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M):
 			continue
 		gs.stone_pieces.erase(cell)
 		gs.stone = mini(gs.stone + StonePieces.cost(kind), StonePieces.MAX_STONE)
@@ -53,9 +80,20 @@ static func _take_up_stone(gs: Node) -> int:
 	return count
 
 
-## The pockets a farm starts with are drawn round the river (OrePocket.cells). One
-## grown since keeps its place in the list, so later ones grow where they would have.
-static func _move_pockets(gs: Node) -> int:
+static func _fill_holes(gs: Node, is_cell_mine: Callable) -> int:
+	var count: int = 0
+	for cell: Vector2i in gs.dug.keys():
+		if not is_cell_mine.call(cell):
+			continue
+		gs.dug.erase(cell)
+		gs.pit_seep.erase(cell)
+		count += 1
+	return count
+
+
+## The pockets a farm starts with are drawn round the river and pump (OrePocket.cells).
+## One grown since keeps its place in the list, so later ones grow where they would have.
+static func _move_pockets(gs: Node, is_cell_mine: Callable) -> int:
 	var count: int = 0
 	# One drawn on ground already dug to the bottom could never be found: count it as
 	# found, with nothing given, and grow another.
@@ -66,7 +104,7 @@ static func _move_pockets(gs: Node) -> int:
 			count += 1
 	for i: int in gs.new_pockets.size():
 		var cell: Vector2i = gs.new_pockets[i]
-		if gs.found_pockets.has(cell) or not WestRiver.is_near(cell):
+		if gs.found_pockets.has(cell) or not is_cell_mine.call(cell):
 			continue
 		var grown: Vector2i = OrePocket.replacement(gs.world_seed, cell, gs.dug, gs.found_pockets, gs.new_pockets, gs.stone_pieces)
 		if grown != OrePocket.NONE:
@@ -92,3 +130,35 @@ static func _move_rovers(gs: Node) -> int:
 		gs.rover_transforms[id] = pose
 		count += 1
 	return count
+
+
+static func _move_pump_rovers(gs: Node) -> int:
+	var count: int = 0
+	for id: Variant in gs.rover_transforms:
+		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+			continue
+		var pose: Transform3D = gs.rover_transforms[id]
+		var at := Vector2(pose.origin.x, pose.origin.z)
+		if not RiverPumpSite.covers(at, Terrain.ROVER_REACH_M):
+			continue
+		var clear: Vector2 = _clear_of_pump(at, gs.dug, gs.stone_pieces)
+		var ground_m: float = Terrain.height(clear, gs.dug)
+		pose.origin = Vector3(clear.x, ground_m + 0.05, clear.y)
+		gs.rover_transforms[id] = pose
+		count += 1
+	return count
+
+
+static func _clear_of_pump(at: Vector2, dug: Dictionary[Vector2i, int], stones: Dictionary[Vector2i, int]) -> Vector2:
+	for ring: int in range(1, 61):
+		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
+			var cand: Vector2 = at + Vector2(way).normalized() * (0.5 * ring)
+			if RiverPumpSite.covers(cand, Terrain.ROVER_REACH_M):
+				continue
+			if WestRiver.gap_m(cand) < Terrain.ROVER_REACH_M + 0.1:
+				continue
+			var cell: Vector2i = Terrain.cell_at(cand)
+			if dug.get(cell, 0) > 0 or stones.has(cell):
+				continue
+			return cand
+	return at

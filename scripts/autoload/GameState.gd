@@ -2091,6 +2091,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	maybe_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
+	river_changed.emit()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -14011,6 +14012,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ClaimPatch.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
+	if RiverPumpSite.on_footprint(at):  # slice 389
+		return RiverPumpSite.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -14066,6 +14069,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ClaimPatch.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
+	if RiverPumpSite.on_footprint(at):  # slice 389
+		return RiverPumpSite.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)

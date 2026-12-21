@@ -150,7 +150,7 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `env_hematite_blueberries.glb` | Scatter of hematite spherules | 1.2 × 0.3 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_dust_devil_track.glb` | Dust-devil track scar, one voxel thick | 2.4 × 0.1 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_old_lander_debris.glb` | Old lander debris | 1.6 × 0.8 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
-| `env_survey_stake_flag.glb` | Survey stake with a flag | 0.6 × 1.8 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Flag lamp `G1` is the `emit_flag_light` part. Not placed. |
+| `env_survey_stake_flag.glb` | Survey stake with a flag | 0.6 × 1.8 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. Flag lamp `G1` is the `emit_flag_light` part. Placed at the corners of the river plant's pad (`river_pump_site.gd`, slice 389) and round the belt hub (`belt_hub.gd`). |
 | `env_greenhouse_moss_patch.glb` | Greenhouse moss patch, growing | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_greenhouse_moss_patch_dormant.glb` | Greenhouse moss patch, dormant (swaps with the growing one) | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
 | `env_lichen_crust_rock.glb` | Lichen-crusted rock | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. Not placed. |
