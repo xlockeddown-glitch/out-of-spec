@@ -247,20 +247,23 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 	return ""
 
 
-## Slice 378: seven cards still fit on the honey panel, apart and inside it; extra cards stack on the last slot.
-func test_wall_slots_fit_seven_cards() -> String:
+## Slice 378: all nine cards, leaning by CARD_TILT, still fit on the honey panel, apart and inside it; extra cards stack on the last slot.
+func test_wall_slots_fit_the_panel() -> String:
 	var half_panel := MaybeRoom.WALL_PANEL * 0.5
 	var half_card := MaybeRoom.SORRY_CARD * 0.5
+	var lean_sin := sin(MaybeRoom.CARD_TILT)
+	var lean_cos := cos(MaybeRoom.CARD_TILT)
+	var reach := Vector2(half_card.y * lean_cos + half_card.z * lean_sin, half_card.z * lean_cos + half_card.y * lean_sin)
 	var slots: Array[Vector3] = []
-	for i: int in 7:
+	for i: int in MaybeRoom.WALL_SLOTS:
 		var at := MaybeRoom.wall_slot(i)
 		var offset := at - MaybeRoom.WALL_PANEL_AT
-		if absf(offset.y) + half_card.y > half_panel.y + 0.001 or absf(offset.z) + half_card.z > half_panel.z + 0.001:
+		if absf(offset.y) + reach.x > half_panel.y + 0.001 or absf(offset.z) + reach.y > half_panel.z + 0.001:
 			return "Card %d hangs off the panel at %s." % [i, at]
 		if at.x <= MaybeRoom.WALL_PANEL_AT.x + half_panel.x:
 			return "Card %d is behind the panel's face." % i
 		for other: Vector3 in slots:
-			if absf(other.y - at.y) < MaybeRoom.SORRY_CARD.y and absf(other.z - at.z) < MaybeRoom.SORRY_CARD.z:
+			if absf(other.y - at.y) < reach.x * 2.0 and absf(other.z - at.z) < reach.y * 2.0:
 				return "Card %d overlaps another at %s." % [i, at]
 		slots.append(at)
 	if MaybeRoom.wall_slot(MaybeRoom.WALL_SLOTS + 3) != MaybeRoom.wall_slot(MaybeRoom.WALL_SLOTS - 1) \

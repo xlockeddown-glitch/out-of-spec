@@ -74,6 +74,22 @@ func _press(prefix: String) -> void:
 	button.pressed.emit()
 
 
+## Slice 378: how many "New clue" tags are on screen, and whether one sits in this button's own row.
+func _new_clues() -> int:
+	var count: int = 0
+	for label: Label in _screen.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text == MaybeUI.NEW_CLUE:
+			count += 1
+	return count
+
+
+func _tagged(button: Button) -> bool:
+	for label: Label in button.get_parent().find_children("*", "Label", false, false):
+		if label.is_visible_in_tree() and label.text == MaybeUI.NEW_CLUE:
+			return true
+	return false
+
+
 func _shows(line: String) -> bool:
 	for label: Label in _screen.find_children("*", "Label", true, false):
 		if label.is_visible_in_tree() and line in label.text:
@@ -187,6 +203,10 @@ func _episodes() -> void:
 		_open("board")
 		if _shows(story.opening.back()):
 			_problems.append("Opening wasn't folded.")
+		_open("machine")
+		if _new_clues() != 0:
+			_problems.append("A new-clue tag before any lead for " + story.id)
+		_open("board")
 		for deck: String in ["causes", "fixes"]:
 			var wrong: Dictionary = story[deck][1]
 			var right: Dictionary = story[deck][0]
@@ -201,11 +221,21 @@ func _episodes() -> void:
 			var lead: String = MaybeCase._find(story.tests, wrong.points_to).label
 			if not _shows(MaybeUI.TRY % lead):
 				_problems.append("No lead under %s." % wrong.id)
-			if deck == "causes":
-				_open("machine")
-				if not _shows(MaybeUI.NEW_CLUE) or _helper._find_button(_screen, lead) == null:
-					_problems.append("No new-clue mark for %s." % wrong.points_to)
-				_open("board")
+			# Slice 378: on the machine tab the tag sits in the lead test's own row, one per distinct lead.
+			var leads: Array[String] = []
+			for id: String in GameState.maybe_state.case.clues:
+				var lead_id: String = MaybeCase._find(story.causes + story.fixes, id).get("points_to", "")
+				if lead_id not in leads:
+					leads.append(lead_id)
+			_open("machine")
+			var marked: Button = _helper._find_button(_screen, lead)
+			if marked == null or not _tagged(marked) or _new_clues() != leads.size():
+				_problems.append("Wrong new-clue marks for %s: %d of %d." % [wrong.points_to, _new_clues(), leads.size()])
+			for test: Dictionary in story.tests:
+				var button: Button = _helper._find_button(_screen, test.label)
+				if button != null and _tagged(button) != (test.id in leads):
+					_problems.append("Wrong new-clue mark on %s." % test.id)
+			_open("board")
 			_press(right.name)
 			_press("Confirm: " + right.name)
 			if not _shows(right.found if deck == "causes" else right.done):
@@ -411,6 +441,15 @@ func _two_test_summary() -> void:
 	waiting.with = OTHER
 	if _screen._summary(story, rows.slice(0, 3) + [waiting]) != "":
 		_problems.append("An uncompared row counted.")
+	# Width read twice in the same part (no midday) isn't two parts, even with the temperature done.
+	var twice: Array = [rows[0], rows[0].merged({ "values": [1199.6] }, true), rows[1], rows[3]]
+	if _screen._summary(story, twice) != "":
+		_problems.append("The same part twice counted as two for the width.")
+	var temp_twice: Array = [rows[0], rows[2], rows[1], rows[1].merged({ "values": [12.5] }, true)]
+	if _screen._summary(story, temp_twice) != "":
+		_problems.append("The same part twice counted as two for the temperature.")
+	if _screen._summary(story, [rows[0], rows[1], rows[3]]) != "":
+		_problems.append("A width with one part still gave a summary.")
 	if _screen._summary(story, rows) != DOOR_SUMMARY:
 		_problems.append("Wrong two-test summary: " + _screen._summary(story, rows))
 	# Evening goes last, and a newer morning replaces the older one.
@@ -419,6 +458,49 @@ func _two_test_summary() -> void:
 	var expected := "Door width: morning −0.5 mm, midday +0.7 mm, evening −0.1 mm. Door temperature: morning −7.5 °C, midday +12.0 °C."
 	if _screen._summary(story, later) != expected:
 		_problems.append("Wrong order or latest row: " + _screen._summary(story, later))
+
+
+## Slice 378: each test's notebook entry uses its own unit and labels, with the episode's as the fallback.
+func test_notebook_units_and_labels() -> String:
+	return await _run(_notebook_units)
+
+
+func _notebook_units() -> void:
+	var me: String = GameState.local_player_id
+	var door := MaybeCase.episode("the_noon_door")
+	GameState.maybe_state = { "open": "the_noon_door", "solved": ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"],
+		"sign": "maybe", "case": MaybeCase._new_case() }
+	for pick: Array in [["door_temp", 12.0, 20.0], ["door_width", 1199.5, 1200.0]]:
+		GameState.maybe_state.case.readings.append({ "test": pick[0], "day": 2, "part": "morning", "values": [pick[1]],
+			"reference": pick[2], "by": me, "with": "", "compared": true })
+	_open("machine")
+	var temp := MaybeCase.kinds_of(door, MaybeCase._find(door.tests, "door_temp"))
+	var width := MaybeCase.kinds_of(door, MaybeCase._find(door.tests, "door_width"))
+	for line: String in ["Door is at   12.0 °C", "Cut for   20.0 °C", "Difference   −8.0 °C", "Door width   1199.5 mm",
+			"Frame opening   1200.0 mm", "Difference   −0.5 mm"]:
+		if not _shows(line):
+			_problems.append("Notebook is missing: " + line)
+	if temp.unit != "°C" or width.unit != "mm" or _shows("Door is at   12.0 mm"):
+		_problems.append("The thermometer shouldn't borrow the door's millimetres.")
+	var duel := MaybeCase.episode("the_great_turnip_duel")
+	GameState.maybe_state = { "open": "the_great_turnip_duel", "solved": ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon",
+		"the_noon_door"], "sign": "maybe", "case": MaybeCase._new_case() }
+	for pick: Array in [["duel_rounds", 0.05, 0.02], ["check_weight", 2.05, 2.0]]:
+		var samples: Array = []
+		samples.resize(10)
+		samples.fill(pick[1])
+		GameState.maybe_state.case.readings.append({ "test": pick[0], "day": 2, "part": "morning", "values": samples,
+			"reference": pick[2], "by": me, "with": "", "compared": true })
+	_open("machine")
+	for line: String in ["Lin ahead by", "Beam balance says", "Scale shows", "Check weight is", "0.05 kg", "2.05 kg", "Should read"]:
+		# "Should read" belongs to the empty pan only, so it must not show here.
+		if _shows(line) == (line == "Should read"):
+			_problems.append("Wrong notebook line for the duel: " + line)
+	var rounds := MaybeCase.kinds_of(duel, MaybeCase._find(duel.tests, "duel_rounds"))
+	var check := MaybeCase.kinds_of(duel, MaybeCase._find(duel.tests, "check_weight"))
+	if rounds.machine_label != "Lin ahead by" or rounds.bench_label != "Beam balance says" or check.machine_label != "Scale shows" \
+			or check.bench_label != "Check weight is":
+		_problems.append("The duel's own labels changed.")
 
 
 func _signed(difference: float) -> String:

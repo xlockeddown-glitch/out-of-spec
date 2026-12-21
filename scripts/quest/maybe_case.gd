@@ -99,9 +99,11 @@ static func kinds_of(story: Dictionary, test: Dictionary) -> Dictionary:
 
 ## Why a story's units can't be read, or "" (slice 378). Checked as the data loads.
 static func kinds_problem(story: Dictionary) -> String:
-	if not story.kinds is Dictionary or not story.tests is Array:
+	var kinds: Variant = story.get("kinds")
+	var tests: Variant = story.get("tests")
+	if not kinds is Dictionary or not tests is Array:
 		return "needs a 'kinds' object and a 'tests' list"
-	for test: Variant in story.tests:
+	for test: Variant in tests:
 		if not test is Dictionary:
 			return "has a test that is not an object"
 		var extra: Variant = test.get("kinds", {})
@@ -110,7 +112,7 @@ static func kinds_problem(story: Dictionary) -> String:
 		for key: Variant in extra:
 			if key not in KIND_KEYS:
 				return "test '%s' has an unknown kind '%s'" % [test.get("id", ""), key]
-		var step: Variant = story.kinds.merged(extra, true).get("resolution")
+		var step: Variant = kinds.merged(extra, true).get("resolution")
 		if not (step is float or step is int) or step <= 0:
 			return "test '%s' needs a positive resolution" % test.get("id", "")
 	return ""

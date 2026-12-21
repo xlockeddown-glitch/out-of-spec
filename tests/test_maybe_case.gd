@@ -630,6 +630,22 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 			for sample: float in rows[0].values:
 				if sample not in [110.0, 120.0, 130.0]:
 					return "A shot landed off the 10 cm grid or too far: %s" % sample
+		if id == DUEL:
+			# Ten rounds of each repeat test, on the scale's 0.05 kg grid, and the rounds must not be flat.
+			var by_test: Dictionary = {}
+			for row: Dictionary in rows:
+				by_test[row.test] = row
+			if not by_test.has("duel_rounds") or not by_test.has("check_weight"):
+				return "The duel needs both repeat tests: %s" % [rows]
+			for test_id: String in ["duel_rounds", "check_weight"]:
+				var samples: Array = by_test[test_id].values
+				if samples.size() != 10:
+					return "%s should give ten rounds: %s" % [test_id, samples]
+				for sample: float in samples:
+					if absf(sample - snappedf(sample, 0.05)) > 0.000001 or absf(sample - snappedf(by_test[test_id].reference, 0.05)) > 0.0501:
+						return "A %s round landed off the 0.05 kg grid or too far: %s" % [test_id, sample]
+			if by_test.duel_rounds.values.min() == by_test.duel_rounds.values.max():
+				return "The duel rounds should scatter."
 		if id == DOOR:
 			# Width and temperature, morning and midday, each on its own scale.
 			var want: Array = [["door_width", "morning", 1199.5], ["door_temp", "morning", 12.0],
@@ -815,7 +831,74 @@ func test_door_rows_keep_their_own_steps() -> String:
 			"by": HOST, "with": "", "compared": true })
 		if (MaybeCase.problem(state) == "") != (i < good.size()):
 			return "Wrong verdict on %s: %s" % [pick, MaybeCase.problem(state)]
+	# The evening part, the duel's 0.05 kg grid, an uncompared row, and a retest.
+	var door_cases: Array = [
+		[_one_row("door_width", "evening", 1199.9, 1200.0), true],
+		[_one_row("door_temp", "evening", 18.0, 20.0), true],
+		[_one_row("door_temp", "evening", 18.2, 20.0), false],
+		[_one_row("door_width", "midday", 1200.7, 1200.0, OTHER, false), true],
+	]
+	for pick: Array in door_cases:
+		var state := _door_state()
+		state.case.readings.append(pick[0])
+		if (MaybeCase.problem(state) == "") != pick[1]:
+			return "Wrong verdict on the door row %s: %s" % [pick[0], MaybeCase.problem(state)]
+	var duel_story := MaybeCase.episode(DUEL)
+	var rounds: Array = []
+	rounds.resize(10)
+	for pick: Array in [[0.05, true], [-0.05, true], [0.0, true], [0.02, false], [2.01, false], [0.1, false]]:
+		var state := _solved_before(DUEL)
+		state.open = DUEL
+		state.sign = "maybe"
+		state.case = MaybeCase._new_case()
+		rounds.fill(pick[0])
+		state.case.readings.append(_one_row("duel_rounds", "morning", 0.0, 0.02).merged({ "values": rounds.duplicate() }, true))
+		if (MaybeCase.problem(state) == "") != pick[1]:
+			return "Wrong verdict on duel rounds of %s: %s" % [pick[0], MaybeCase.problem(state)]
+	# A retest save: the door's other tests may read the reference, the retested one may not.
+	for pick: Array in [["door_temp", 20.0, true], ["door_width", 1200.0, false]]:
+		var state := _door_state()
+		state.case.merge({ "stage": "retest", "cause": "door_grows", "fix": "cut_for_20" }, true)
+		for witness: Dictionary in story.witnesses:
+			state.case.heard.append(witness.id)
+		for good_pick: Array in good:
+			state.case.readings.append(_one_row(good_pick[0], good_pick[1], good_pick[2], good_pick[3]))
+		state.case.readings.append(_one_row(pick[0], "evening", pick[1], pick[1]))
+		if (MaybeCase.problem(state) == "") != pick[2]:
+			return "Wrong verdict on a retest row %s: %s" % [pick, MaybeCase.problem(state)]
+	# Broken unit data comes back as a reason, never a crash; the real episodes are clean.
+	for episode: Dictionary in MaybeCase.episodes():
+		if MaybeCase.kinds_problem(episode) != "":
+			return "Real episode %s has unit trouble: %s" % [episode.id, MaybeCase.kinds_problem(episode)]
+	var broken: Array = []
+	var no_kinds := story.duplicate(true)
+	no_kinds.erase("kinds")
+	var no_tests := story.duplicate(true)
+	no_tests.erase("tests")
+	var odd_kinds := story.duplicate(true)
+	odd_kinds.tests[0].kinds = "mm"
+	var unknown := story.duplicate(true)
+	unknown.tests[0].kinds = { "colour": "red" }
+	var zero := story.duplicate(true)
+	zero.kinds.resolution = 0
+	var missing := story.duplicate(true)
+	missing.kinds.erase("resolution")
+	var negative := story.duplicate(true)
+	negative.tests[1].kinds.resolution = -0.5
+	var odd_test := story.duplicate(true)
+	odd_test.tests[0] = "door_width"
+	broken.append_array([no_kinds, no_tests, odd_kinds, unknown, zero, missing, negative, odd_test])
+	for i: int in broken.size():
+		if MaybeCase.kinds_problem(broken[i]) == "":
+			return "Broken unit data %d was accepted: %s" % [i, broken[i].keys()]
+	if duel_story.kinds.resolution != 0.05:
+		return "The duel scale should read in 0.05 kg steps."
 	return ""
+
+
+func _one_row(test: String, part: String, value: float, reference: float, with: String = "", compared: bool = true) -> Dictionary:
+	return { "test": test, "day": 7, "part": part, "values": [value], "reference": reference,
+		"by": HOST, "with": with, "compared": compared }
 
 
 func test_a_skipped_door_is_refused() -> String:

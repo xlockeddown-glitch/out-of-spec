@@ -16,6 +16,8 @@ const WALL_SLOTS := 9
 const WALL_PANEL_AT := Vector3(0.12, 0, 0)
 const WALL_PANEL := Vector3(0.06, 1.8, 1.62)
 const SORRY_CARD := Vector3(0.03, 0.52, 0.44)
+## How far a card leans about the depth axis, one way or the other (radians).
+const CARD_TILT := 0.06
 const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const HONEY := Color("#e4a761")
@@ -311,10 +313,11 @@ func _door_and_scale() -> void:
 
 
 ## Where card i sits on the Wall of Sorry, from the wall's middle (slice 378).
-## Three rows of three. Past the ninth, cards share the last slot.
+## Three rows of three, rows 0.6 m apart so a card tilted by CARD_TILT still sits on the panel.
+## Past the ninth, cards share the last slot.
 static func wall_slot(i: int) -> Vector3:
 	i = clampi(i, 0, WALL_SLOTS - 1)
-	return Vector3(0.17, 0.6 - floori(i / 3.0) * 0.62, ((i % 3) - 1) * 0.52)
+	return Vector3(0.17, 0.58 - floori(i / 3.0) * 0.6, ((i % 3) - 1) * 0.52)
 
 
 ## Slice 377. One paper card per episode, pinned once its case is solved.
@@ -336,7 +339,7 @@ func _wall_of_sorry(at: Vector3) -> void:
 		var card := Node3D.new()
 		card.name = "SorryCard_" + stories[i].id
 		card.position = middle + wall_slot(i)
-		card.rotation.x = ((i % 2) - 0.5) * 0.12
+		card.rotation.x = ((i % 2) - 0.5) * 2.0 * CARD_TILT
 		add_child(card)
 		_part(card, TunnelLook.box(SORRY_CARD), Vector3.ZERO, CREAM)
 		_part(card, TunnelLook.sphere(0.05), Vector3(0.03, 0.2, 0), RED)
