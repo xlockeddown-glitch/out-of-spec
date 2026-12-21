@@ -46,7 +46,56 @@ static func is_invitation(text: String) -> bool:
 	for story: Dictionary in episodes():
 		if text == story.phone:
 			return true
-	return false
+	return text != "" and text == ending().get("phone", "")
+
+
+## The last form, after every case (slice 379).
+static func ending() -> Dictionary:
+	var block: Variant = DataManager.get_value(TABLE, "ending", {})
+	return block if block is Dictionary else {}
+
+
+static func ending_open(farm: Node) -> bool:
+	var state: Dictionary = farm.maybe_state
+	return state.open == "" and ending().get("after", "") in state.solved and unlocked(state) == "" \
+		and farm.maybe_ending == ""
+
+
+static func _filled(text: Variant) -> bool:
+	return text is String and text.strip_edges() != ""
+
+
+## Why the ending block can't be shown, or "" (slice 379). Checked as the data loads.
+static func ending_problem(block: Variant) -> String:
+	if not block is Dictionary:
+		return "needs an 'ending' object"
+	var after: Variant = block.get("after")
+	if not after is String or episode(after).is_empty():
+		return "ending needs a known 'after'"
+	for key: String in ["title", "phone", "confirm", "works", "tea"]:
+		if not _filled(block.get(key)):
+			return "ending needs a '%s' line" % key
+	for key: String in ["opening", "closing"]:
+		var lines: Variant = block.get(key)
+		if not lines is Array or lines.is_empty():
+			return "ending needs '%s' lines" % key
+		for text: Variant in lines:
+			if not _filled(text):
+				return "ending needs '%s' lines" % key
+	var choices: Variant = block.get("choices")
+	if not choices is Array or choices.size() != 2:
+		return "ending needs exactly two choices"
+	var ids: Array[String] = []
+	for choice: Variant in choices:
+		if not choice is Dictionary:
+			return "ending has a choice that is not an object"
+		for key: String in ["id", "name", "about", "plaque", "done"]:
+			if not _filled(choice.get(key)):
+				return "ending choice needs a '%s'" % key
+		if choice.id in ids:
+			return "ending has two choices called '%s'" % choice.id
+		ids.append(choice.id)
+	return ""
 
 
 static func unlocked(state: Dictionary) -> String:
@@ -263,6 +312,8 @@ static func read(farm: Node, id: String, who: String) -> String:
 		var next := unlocked(state)
 		if next != "":
 			farm.post_phone(episode(next).phone)
+		elif ending().get("phone", "") != "":
+			farm.post_phone(ending().phone)
 		for player: String in [row.by, row.with]:
 			if player != "":
 				farm._award_xp("calibrate_player", player)  # [PLACEHOLDER] one bench calibration each
@@ -335,6 +386,23 @@ static func tea(farm: Node, who: String) -> String:
 	return ""
 
 
+## Sign Dr. Overton's form: what becomes of the old thermometer (slice 379).
+static func sign_out(farm: Node, choice: String, who: String) -> String:
+	var why: String = _guard(farm, who, false)
+	if why != "":
+		return why
+	if farm.maybe_ending != "":
+		return "The form is already signed."  # [PLACEHOLDER]
+	if not ending_open(farm):
+		return "There's nothing to sign yet."  # [PLACEHOLDER]
+	if _find(ending().get("choices", []), choice).is_empty():
+		return "Choose one of the two."  # [PLACEHOLDER]
+	farm.maybe_ending = choice
+	NpcMoods.event(farm, "quest_done", "", who, "tibby")
+	farm.maybe_changed.emit()
+	return ""
+
+
 # --- Saves (slice 376) --------------------------------------------------------
 
 static func _matches(raw: Variant, blank: Dictionary) -> bool:
@@ -389,6 +457,20 @@ static func problem(raw: Variant) -> String:
 			return "'maybe_state' has a bad reading."
 	if (book.stage != "look" or oops) and needs_problem(raw) != "":
 		return "'maybe_state' has a guess without the evidence."
+	return ""
+
+
+## Why a saved 'maybe_ending' can't load next to that save's maybe_state, or "" (slice 379).
+static func ending_save_problem(raw: Variant, state: Variant) -> String:
+	if not raw is String or (raw != "" and _find(ending().get("choices", []), raw).is_empty()):
+		return "'maybe_ending' must be \"\" or a known choice."
+	if raw == "":
+		return ""
+	if not state is Dictionary or state.get("open") != "" or not state.get("solved") is Array:
+		return "'maybe_ending' is chosen before every case is solved."
+	for story: Dictionary in episodes():
+		if story.id not in state.solved:
+			return "'maybe_ending' is chosen before every case is solved."
 	return ""
 
 

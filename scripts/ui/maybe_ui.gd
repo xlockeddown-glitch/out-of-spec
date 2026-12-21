@@ -14,6 +14,7 @@ const EMPTY_WALL: String = "Nothing pinned yet. Tibby says that's the worst sign
 ## Beside a test that a wrong card pointed to (slice 378).
 const NEW_CLUE: String = "New clue"  # [PLACEHOLDER]
 const TRY: String = "Try: %s"  # [PLACEHOLDER]
+const WRONG_COSTS: String = "A wrong guess costs an hour. Press again to confirm."  # [PLACEHOLDER]
 
 var _view: String
 var _blocked_before: bool
@@ -31,6 +32,7 @@ var _episode := ""
 var _ending := ""
 var _expanded := false
 var _armed := ""
+var _signed := ""  # The ending this screen last showed (slice 379).
 var _part := ""
 var _tea_button: Button
 
@@ -164,6 +166,11 @@ func _refresh() -> void:
 		_scroll.scroll_vertical = 0
 		_message.text = ""
 		index = 0
+	if _signed != GameState.maybe_ending:
+		_signed = GameState.maybe_ending
+		# Only the board swaps its page; someone reading the wall or the bench keeps their place.
+		if _view == "board":
+			_scroll.scroll_vertical = 0
 	var story := MaybeCase.episode(_episode) if _episode != "" and _view != "wall" else {}
 	_heading(state, story)
 	if _view == "wall":
@@ -283,9 +290,41 @@ func _next(state: Dictionary) -> void:
 		var card := _card(_body)
 		_text(card, story.title, 28, GREEN)
 		_button(card, "open", "Open the case: " + story.title, _ask.bind(FarmCommands.request.bind(&"maybe_open", [id])))
+	if GameState.maybe_ending != "":
+		_signed_off(state)
+	elif MaybeCase.ending_open(GameState):
+		_sign_here(state)
+	else:
+		_kit(state)
+
+
+## Dr. Overton's form, before anyone signs it (slice 379).
+func _sign_here(state: Dictionary) -> void:
+	var ending := MaybeCase.ending()
+	_text(_card(_body), MaybeCase.line("building"))
+	var card := _card(_body)
+	_text(card, ending.title, 28, GREEN)
+	for line: String in ending.opening:
+		_text(card, line)
+	for choice: Dictionary in ending.choices:
+		var key: String = "ending_" + choice.id
+		var option := _card(_body)
+		var ask := FarmCommands.request.bind(&"maybe_sign_out", [choice.id])
+		_button(option, key, ("Confirm: " if _armed == key else "") + choice.name, _choose.bind(key, ask, ending.confirm))
+		_text(option, choice.about, 18)
 	_kit(state)
-	if id == "":
-		_text(_card(_body), MaybeCase.line("building"))
+
+
+## The form, signed: reads the same for everyone, for good (slice 379).
+func _signed_off(state: Dictionary) -> void:
+	var ending := MaybeCase.ending()
+	var card := _card(_body)
+	_text(card, ending.title, 28, GREEN)
+	_text(card, MaybeCase._find(ending.choices, GameState.maybe_ending).get("done", ""), 20, GREEN)
+	for line: String in ending.closing:
+		_text(card, line)
+	_kit(state)
+	_text(_card(_body), ending.works)
 
 
 func _kit(state: Dictionary) -> void:
@@ -326,6 +365,9 @@ func _wall(state: Dictionary) -> void:
 		_text(card, story.title, 24, GREEN)
 		_text(card, story.sorry.mistake)
 		_text(card, story.sorry.lesson, 20, GREEN)
+	if GameState.maybe_ending == "wall":
+		var plaque := _card(_body, MINT)
+		_text(plaque, MaybeCase._find(MaybeCase.ending().get("choices", []), "wall").get("plaque", ""), 22, GREEN)
 
 
 func _continue() -> void:
@@ -411,12 +453,12 @@ func _strike(button: Button) -> void:
 	button.draw_line(Vector2(8, middle), Vector2(button.size.x - 8, middle), RUST, 3)
 
 
-func _choose(id: String, ask: Callable) -> void:
+func _choose(id: String, ask: Callable, message: String = WRONG_COSTS) -> void:
 	if _armed == id:
 		_ask(ask)
 	else:
 		_armed = id
-		_message.text = "A wrong guess costs an hour. Press again to confirm."
+		_message.text = message
 		_refresh()
 
 
@@ -469,7 +511,8 @@ func _bench(state: Dictionary) -> void:
 	if _part == "evening" or GameClock.get_hour() < GameClock.DAY_START_HOUR:
 		_text(bench, "Morning readings will have to wait until tomorrow.")
 	else:
-		_tea_button = _button(bench, "tea", _tea_text(), _ask.bind(FarmCommands.request.bind(&"maybe_tea", []), MaybeCase.line("tea")))
+		var reply: String = MaybeCase.ending().get("tea", "") if GameState.maybe_ending != "" else MaybeCase.line("tea")
+		_tea_button = _button(bench, "tea", _tea_text(), _ask.bind(FarmCommands.request.bind(&"maybe_tea", []), reply))
 	_kit(state)
 
 

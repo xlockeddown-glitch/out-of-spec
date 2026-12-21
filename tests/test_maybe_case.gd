@@ -10,6 +10,8 @@ const HEAT: String = "hiccuping_heater"
 const CANNON: String = "seed_cannon"
 const DOOR: String = "the_noon_door"
 const DUEL: String = "the_great_turnip_duel"
+const AGREE: String = "everyone_agrees"
+const ALL: Array[String] = [AIR, NOSE, HEAT, CANNON, DOOR, DUEL, AGREE]
 
 
 func _with_farm(body: Callable) -> String:
@@ -44,8 +46,8 @@ func _with_farm(body: Callable) -> String:
 
 
 func test_episodes_and_cards() -> String:
-	if MaybeCase.episodes().size() != 6 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
-		return "Expected six episodes and one hour per wrong card."
+	if MaybeCase.episodes().size() != 7 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
+		return "Expected seven episodes and one hour per wrong card."
 	for story: Dictionary in MaybeCase.episodes():
 		var tests: Array[String] = []
 		var ids: Array[String] = []
@@ -283,7 +285,7 @@ func test_every_command_needs_the_shed_and_the_host() -> String:
 	return _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
 		var actions := { &"maybe_open": [AIR], &"maybe_hear": ["lin"], &"maybe_hold_bench": [true],
 			&"maybe_read": ["empty_scale"], &"maybe_compare": [0], &"maybe_name_cause": ["zero_drift"],
-			&"maybe_fix": ["re_zero"], &"maybe_tea": [] }
+			&"maybe_fix": ["re_zero"], &"maybe_tea": [], &"maybe_sign_out": ["wall"] }
 		for action: StringName in actions:
 			if action not in CoopWalkers.ON_FOOT or commands.execute(OTHER, action, actions[action]) != MaybeCase.WALK_IN:
 				return "Missing action or wrong reach for " + str(action)
@@ -600,7 +602,7 @@ func test_door_and_duel_from_invitation_to_solved() -> String:
 		if why != "":
 			return why
 		var kit := MaybeCase.kit(state)
-		if MaybeCase.unlocked(state) != "" or kit.size() != 6 or kit[2].id != "finer_look" or kit[3].id != "ten_shots" \
+		if MaybeCase.unlocked(state) != AGREE or kit.size() != 6 or kit[2].id != "finer_look" or kit[3].id != "ten_shots" \
 				or kit[4].id != "temperature_note" or kit[5].id != "wobble_check":
 			return "Wrong finish or kit."
 		if state.solved != [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
@@ -615,7 +617,8 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 	var hour: float = DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0)
 	for id: String in ids:
 		var story := MaybeCase.episode(id)
-		if MaybeCase.unlocked(state) != id or farm.phone_log.count(story.phone) != 1 or farm.maybe_open(ids[1 - ids.find(id)]) == "":
+		if MaybeCase.unlocked(state) != id or farm.phone_log.count(story.phone) != 1 \
+				or (ids.size() > 1 and farm.maybe_open(ids[1 - ids.find(id)]) == ""):
 			return "Missing invitation or wrong unlock for " + id
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
 		var why := _evidence(farm, id)
@@ -667,7 +670,9 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 			for sample: float in lead.values:
 				middle += sample / lead.values.size()
 			var step: float = MaybeCase.kinds_of(story, MaybeCase._find(story.tests, lead.test)).resolution
-			if absf(middle - lead.reference) > step + 0.000001:
+			# Slice 379: the choir reads 12.0 high in ice water, and says so.
+			var truth: float = lead.reference + (12.0 if lead.test == "ice_check" else 0.0)
+			if absf(middle - truth) > step + 0.000001:
 				return "The lead for %s should be centred on the truth: %s" % [card.id, lead.values]
 			if MaybeCase.problem(state) != "":
 				return "Bad state after %s: %s" % [card.id, MaybeCase.problem(state)]
@@ -686,7 +691,9 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 		if farm.maybe_fix(_right(story, "fixes")) != "" or state.case.stage != "retest" or state.sign != "maybe":
 			return "Couldn't fix " + id
 		# After the fix every other test reads true (the door's thermometer reads 20.0).
-		var other: Dictionary = story.tests[1]
+		var other: Dictionary = story.tests[0] if story.tests[1].id == story.retest.test else story.tests[1]
+		if id == AGREE:
+			other = MaybeCase._find(story.tests, "ice_check") # It read 12.0 before; two singers always agreed.
 		if farm.maybe_read(other.id) != "" or rows.back().values.min() != other.reference or rows.back().values.max() != other.reference:
 			return "A repaired %s should read true." % id
 		if MaybeCase.problem(state) != "":
@@ -699,7 +706,7 @@ func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
 
 
 func test_heater_and_cannon_save_and_join_at_each_stage() -> String:
-	for id: String in [HEAT, CANNON, DOOR, DUEL]:
+	for id: String in [HEAT, CANNON, DOOR, DUEL, AGREE]:
 		var problem := _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
 			var story := MaybeCase.episode(id)
 			farm.maybe_state = _solved_before(id)
@@ -709,7 +716,7 @@ func test_heater_and_cannon_save_and_join_at_each_stage() -> String:
 			if why != "":
 				return why
 			commands.walkers.enter_area(OTHER, MaybeCase.AREA)
-			var wrong: String = story.causes[1].id
+			var wrong: String = story.causes[1].id if not story.causes[1].get("right", false) else story.causes[0].id
 			for stage: String in ["look", "fix", "retest"]:
 				match stage:
 					"look": farm.maybe_name_cause(wrong)
@@ -914,3 +921,227 @@ func test_a_skipped_door_is_refused() -> String:
 		if MaybeCase.problem(state) == "":
 			return "Accepted the duel before the door: %s" % [state]
 	return ""
+
+
+# --- Slice 379: episode 7 and the ending ---------------------------------------
+
+func _solve_all(farm: GameStateScript) -> String:
+	for id: String in ALL:
+		var why := _solve(farm, id)
+		if why != "":
+			return "%s: %s" % [id, why]
+	return ""
+
+
+func _all_solved_state() -> Dictionary:
+	var state := MaybeCase.clean()
+	state.solved.assign(ALL)
+	state.sign = "yes"
+	return state
+
+
+## Slice 379.
+func test_everyone_agrees_from_invitation_to_solved() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var state := farm.maybe_state
+		for id: String in [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
+			var why := _solve(farm, id)
+			if why != "":
+				return why
+		var story := MaybeCase.episode(AGREE)
+		if story.after != DUEL or story.machine != "choir" or story.kinds.unit != "°C":
+			return "Episode 7 should follow the duel with its own machine."
+		var why := _invitation_to_solved(farm, [AGREE])
+		if why != "":
+			return why
+		var kit := MaybeCase.kit(state)
+		if MaybeCase.unlocked(state) != "" or kit.size() != 7 or kit[6].id != "outside_check" or state.solved != ALL:
+			return "Wrong finish, kit or solved order: %s" % [state.solved]
+		return MaybeCase.problem(state)
+	)
+
+
+## Slice 379: two of the choir in one mug agree exactly.
+func test_two_singers_agree() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		farm.maybe_state = _solved_before(AGREE)
+		var why := _evidence(farm, AGREE)
+		if why != "" or farm.maybe_read("two_singers") != "":
+			return "Couldn't read the two singers. " + why
+		var row: Dictionary = farm.maybe_state.case.readings.back()
+		if row.test != "two_singers" or row.values != [0.0] or row.reference != 0.0:
+			return "Two thermometers in one mug should differ by 0.0: %s" % [row]
+		return MaybeCase.problem(farm.maybe_state)
+	)
+
+
+## Slice 379.
+func test_the_ending_phone_call_comes_once() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var line: String = MaybeCase.ending().phone
+		if not MaybeCase.is_invitation(line) or MaybeCase.ending_open(farm):
+			return "The ending call should be known, and the form not open yet."
+		farm.maybe_state = _solved_before(AGREE)
+		var why := _solve(farm, AGREE)
+		if why != "" or farm.phone_log.count(line) != 1:
+			return "The ending call should come once. %s" % why
+		if not MaybeCase.ending_open(farm) or MaybeCase.unlocked(farm.maybe_state) != "":
+			return "The form should be open once all seven are solved."
+		return ""
+	)
+
+
+## Slice 379.
+func test_each_choice_signs_the_form() -> String:
+	for choice: Dictionary in MaybeCase.ending().choices:
+		var problem := _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+			var why := _solve_all(farm)
+			if why != "":
+				return why
+			var xp: int = farm.skill_xp("calibration")
+			var changes: Array = []
+			farm.maybe_changed.connect(func() -> void: changes.append(farm.maybe_ending))
+			farm.npc_moods["tibby"] = {"mood": "steady", "strength": 0, "reason": "Test", "fired": {}}
+			if farm.maybe_sign_out(choice.id) != "" or farm.maybe_ending != choice.id or changes != [choice.id]:
+				return "Couldn't sign, or the change wasn't announced."
+			if MaybeCase.ending_open(farm) or farm.skill_xp("calibration") != xp or farm.npc_mood("tibby").mood != "upbeat":
+				return "Signing should close the form, pay nothing and cheer Tibby up."
+			return MaybeCase.problem(farm.maybe_state)
+		)
+		if problem != "":
+			return "%s: %s" % [choice.id, problem]
+	return ""
+
+
+## Slice 379: every refusal leaves the farm exactly as it was.
+func test_the_form_refusals_change_nothing() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
+		var notice: Array = ["There's nothing to sign yet.", "Choose one of the two.", MaybeCase.WALK_IN, "Only the host can change a case.",
+			"The form is already signed."]
+		if farm.maybe_sign_out("wall") != notice[0]:
+			return "Signed before any case."
+		for id: String in [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
+			_solve(farm, id)
+		var waiting := farm.maybe_state.duplicate(true)
+		if farm.maybe_open(AGREE) != "" or farm.maybe_sign_out("wall") != notice[0] or MaybeCase.ending_open(farm):
+			return "Signed with a case open."
+		farm.maybe_state = waiting
+		var why := _solve(farm, AGREE)
+		if why != "":
+			return why
+		var before := farm.maybe_state.duplicate(true)
+		var mood: Dictionary = farm.npc_mood("tibby").duplicate(true)
+		if commands.execute(OTHER, &"maybe_sign_out", ["wall"]) != notice[2]:
+			return "Signed from outside."
+		for pick: String in ["", "frame", "Wall"]:
+			if farm.maybe_sign_out(pick) != notice[1]:
+				return "Accepted the choice '%s'." % pick
+		FarmCommands.guest = true
+		var guest_reply: String = farm.maybe_sign_out("wall")
+		FarmCommands.guest = false
+		if guest_reply != notice[3] or farm.maybe_ending != "" or farm.maybe_state != before or farm.npc_mood("tibby") != mood:
+			return "A refusal changed something."
+		if farm.maybe_sign_out("lesson") != "":
+			return "Couldn't sign."
+		for pick: String in ["lesson", "wall"]:
+			if farm.maybe_sign_out(pick) != notice[4] or farm.maybe_ending != "lesson":
+				return "A second signature went through."
+		return ""
+	)
+
+
+## Slice 379.
+func test_the_ending_block_is_checked() -> String:
+	var block: Dictionary = MaybeCase.ending()
+	if MaybeCase.ending_problem(block) != "":
+		return "The real ending was refused: " + MaybeCase.ending_problem(block)
+	var one := block.duplicate(true)
+	one.choices = [block.choices[0]]
+	var same := block.duplicate(true)
+	same.choices[1].id = same.choices[0].id
+	var no_plaque := block.duplicate(true)
+	no_plaque.choices[0].erase("plaque")
+	var no_lines := block.duplicate(true)
+	no_lines.closing = []
+	var blank := block.duplicate(true)
+	blank.opening = ["Hello", " "]
+	var unknown := block.duplicate(true)
+	unknown.after = "missing"
+	var cases: Array = [null, [], one, same, no_plaque, no_lines, blank, unknown]
+	for key: String in ["title", "phone", "confirm", "works", "tea", "opening", "closing", "choices", "after"]:
+		var gap := block.duplicate(true)
+		gap.erase(key)
+		cases.append(gap)
+	for bad: Variant in cases:
+		if MaybeCase.ending_problem(bad) == "":
+			return "Accepted a bad ending: %s" % [bad]
+	return ""
+
+
+func _ending_save(farm: GameStateScript, state: Variant, ending: Variant) -> Dictionary:
+	var saved: Dictionary = farm.farm_to_dict()
+	saved.erase("maybe_state")
+	saved.erase("maybe_ending")
+	if state != null:
+		saved.maybe_state = state
+	if ending != null:
+		saved.maybe_ending = ending
+	return saved
+
+
+## Slice 379: "", "wall" and "lesson" go through the real save file and a joining guest.
+func test_the_ending_saves_and_joins() -> String:
+	for choice: String in ["", "wall", "lesson"]:
+		var problem := _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+			farm.maybe_state = _all_solved_state()
+			farm.maybe_ending = choice
+			var path: String = "user://test_maybe_ending_%s.save" % Time.get_ticks_usec()
+			var why := SaveGame._write_data({"farm": farm.farm_to_dict(), "clock": {"elapsed_days": GameClock.elapsed_days}}, path)
+			var decoded: Dictionary = SaveGame.read_file(path) if why == "" else {"problem": why}
+			DirAccess.remove_absolute(path)
+			if decoded.has("problem"):
+				return decoded.problem
+			farm.maybe_ending = "junk"
+			why = farm.farm_from_dict(decoded.data.farm)
+			if why != "" or farm.maybe_ending != choice or farm.maybe_state != _all_solved_state():
+				return "Bad reload. " + why
+			var guest: GameStateScript = GameStateScript.new()
+			guest.build_registry()
+			FarmCommands.guest = true
+			why = FarmSync.join(FarmSync.capture(farm), guest)
+			FarmCommands.guest = false
+			var got: String = guest.maybe_ending
+			guest.free()
+			return "A joining guest got '%s'. %s" % [got, why] if why != "" or got != choice else ""
+		)
+		if problem != "":
+			return "'%s': %s" % [choice, problem]
+	return ""
+
+
+## Slice 379: saves from before the ending, and saves that can't be right.
+func test_old_and_bad_ending_saves() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var all := _all_solved_state()
+		for state: Variant in [null, _solved_before(AGREE), all]:
+			var saved := _ending_save(farm, state, null)
+			farm.maybe_ending = "wall"
+			if farm.farm_from_dict(saved) != "" or farm.maybe_ending != "":
+				return "An old save without the ending should load with none."
+		for ending: Variant in ["", "wall", "lesson"]:
+			if farm.farm_dict_problem(_ending_save(farm, all, ending)) != "":
+				return "Refused a good ending '%s'." % [ending]
+		var open_one := _solved_before(AGREE)
+		open_one.open = AGREE
+		open_one.sign = "maybe"
+		open_one.case = MaybeCase._new_case()
+		var bad: Array = [[all, 3], [all, "nope"], [all, null], [all, ["wall"]], [all, "Wall"], [_solved_before(AGREE), "wall"],
+			[open_one, "lesson"], [null, "wall"], [MaybeCase.clean(), "lesson"]]
+		for pair: Array in bad:
+			var saved := _ending_save(farm, pair[0], pair[1])
+			if pair[1] == null:
+				saved.maybe_ending = null
+			if farm.farm_dict_problem(saved) == "":
+				return "Accepted a bad ending save %s." % [pair]
+		return ""
+	)
