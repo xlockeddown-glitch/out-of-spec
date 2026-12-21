@@ -98,12 +98,13 @@ func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	return ""
 
 
-func test_place_labels_name_the_four_landmarks_at_their_spots() -> String:
+func test_place_labels_name_the_five_landmarks_at_their_spots() -> String:
 	var want: Dictionary[String, Vector2] = {
 		"FIELD CAL PAD": StationLayout.FIELD_CAL_PAD,
 		"BADLANDS": BiomeData.marker(&"badlands"),
 		"LANDING GANTRY": Vector2(0.0, LandingDressing.GANTRY_Z_M),
 		"BRAM'S STALL": StationLayout.site_at("bram_bay"),
+		"RIVER PUMP": RiverPumpSite.HOUSE_AT,
 	}
 	var entries: Array[Dictionary] = PlaceLabels.entries()
 	if entries.size() != want.size():

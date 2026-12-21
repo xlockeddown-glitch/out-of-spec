@@ -24,6 +24,7 @@ static func entries() -> Array[Dictionary]:
 	# The middle of the gantry's span: its posts stand at +/- GANTRY_X_M.
 	out.append({"name": "LANDING GANTRY", "at": Vector2(0.0, LandingDressing.GANTRY_Z_M), "height_m": GANTRY_HEIGHT_M})
 	out.append({"name": "BRAM'S STALL", "at": StationLayout.site_at(StationLayout.BRAM_BAY_STOP), "height_m": HEIGHT_M})
+	out.append({"name": "RIVER PUMP", "at": RiverPumpSite.HOUSE_AT, "height_m": HEIGHT_M})
 	return out
 
 

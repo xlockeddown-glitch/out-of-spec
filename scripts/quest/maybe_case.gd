@@ -10,6 +10,8 @@ const PARTS: Array[String] = ["morning", "midday", "evening"]
 const STARTS: Array[float] = [GameClock.DAY_START_HOUR, 11.0, 16.0]  # [PLACEHOLDER] midday, evening
 const WALK_IN: String = "Dr. Overton's test shed is in the Lab Quarter. Walk in first."
 const NO_CASE: String = "Open a case with Dr. Overton first."  # [PLACEHOLDER]
+## What a test's own "kinds" may change (slice 378).
+const KIND_KEYS: Array[String] = ["unit", "decimals", "resolution", "machine_label", "bench_label"]
 
 
 static func clean() -> Dictionary:
@@ -44,7 +46,56 @@ static func is_invitation(text: String) -> bool:
 	for story: Dictionary in episodes():
 		if text == story.phone:
 			return true
-	return false
+	return text != "" and text == ending().get("phone", "")
+
+
+## The last form, after every case (slice 379).
+static func ending() -> Dictionary:
+	var block: Variant = DataManager.get_value(TABLE, "ending", {})
+	return block if block is Dictionary else {}
+
+
+static func ending_open(farm: Node) -> bool:
+	var state: Dictionary = farm.maybe_state
+	return state.open == "" and ending().get("after", "") in state.solved and unlocked(state) == "" \
+		and farm.maybe_ending == ""
+
+
+static func _filled(text: Variant) -> bool:
+	return text is String and text.strip_edges() != ""
+
+
+## Why the ending block can't be shown, or "" (slice 379). Checked as the data loads.
+static func ending_problem(block: Variant) -> String:
+	if not block is Dictionary:
+		return "needs an 'ending' object"
+	var after: Variant = block.get("after")
+	if not after is String or episode(after).is_empty():
+		return "ending needs a known 'after'"
+	for key: String in ["title", "phone", "confirm", "works", "tea"]:
+		if not _filled(block.get(key)):
+			return "ending needs a '%s' line" % key
+	for key: String in ["opening", "closing"]:
+		var lines: Variant = block.get(key)
+		if not lines is Array or lines.is_empty():
+			return "ending needs '%s' lines" % key
+		for text: Variant in lines:
+			if not _filled(text):
+				return "ending needs '%s' lines" % key
+	var choices: Variant = block.get("choices")
+	if not choices is Array or choices.size() != 2:
+		return "ending needs exactly two choices"
+	var ids: Array[String] = []
+	for choice: Variant in choices:
+		if not choice is Dictionary:
+			return "ending has a choice that is not an object"
+		for key: String in ["id", "name", "about", "plaque", "done"]:
+			if not _filled(choice.get(key)):
+				return "ending choice needs a '%s'" % key
+		if choice.id in ids:
+			return "ending has two choices called '%s'" % choice.id
+		ids.append(choice.id)
+	return ""
 
 
 static func unlocked(state: Dictionary) -> String:
@@ -90,8 +141,34 @@ static func _base(test: Dictionary, part: String) -> float:
 	return float(test.reads[part]) if test.reads is Dictionary else float(test.reads)
 
 
+## The episode's units and labels, with this test's own "kinds" on top (slice 378).
+static func kinds_of(story: Dictionary, test: Dictionary) -> Dictionary:
+	return story.kinds.merged(test.get("kinds", {}), true)
+
+
+## Why a story's units can't be read, or "" (slice 378). Checked as the data loads.
+static func kinds_problem(story: Dictionary) -> String:
+	var kinds: Variant = story.get("kinds")
+	var tests: Variant = story.get("tests")
+	if not kinds is Dictionary or not tests is Array:
+		return "needs a 'kinds' object and a 'tests' list"
+	for test: Variant in tests:
+		if not test is Dictionary:
+			return "has a test that is not an object"
+		var extra: Variant = test.get("kinds", {})
+		if not extra is Dictionary:
+			return "test '%s' has 'kinds' that is not an object" % test.get("id", "")
+		for key: Variant in extra:
+			if key not in KIND_KEYS:
+				return "test '%s' has an unknown kind '%s'" % [test.get("id", ""), key]
+		var step: Variant = kinds.merged(extra, true).get("resolution")
+		if not (step is float or step is int) or step <= 0:
+			return "test '%s' needs a positive resolution" % test.get("id", "")
+	return ""
+
+
 static func values(story: Dictionary, test: Dictionary, part: String, seed_value: int) -> Array[float]:
-	var step: float = story.kinds.resolution
+	var step: float = kinds_of(story, test).resolution
 	var base: float = _base(test, part)
 	var rolls := RandomNumberGenerator.new()
 	rolls.seed = seed_value
@@ -235,6 +312,8 @@ static func read(farm: Node, id: String, who: String) -> String:
 		var next := unlocked(state)
 		if next != "":
 			farm.post_phone(episode(next).phone)
+		elif ending().get("phone", "") != "":
+			farm.post_phone(ending().phone)
 		for player: String in [row.by, row.with]:
 			if player != "":
 				farm._award_xp("calibrate_player", player)  # [PLACEHOLDER] one bench calibration each
@@ -307,6 +386,23 @@ static func tea(farm: Node, who: String) -> String:
 	return ""
 
 
+## Sign Dr. Overton's form: what becomes of the old thermometer (slice 379).
+static func sign_out(farm: Node, choice: String, who: String) -> String:
+	var why: String = _guard(farm, who, false)
+	if why != "":
+		return why
+	if farm.maybe_ending != "":
+		return "The form is already signed."  # [PLACEHOLDER]
+	if not ending_open(farm):
+		return "There's nothing to sign yet."  # [PLACEHOLDER]
+	if _find(ending().get("choices", []), choice).is_empty():
+		return "Choose one of the two."  # [PLACEHOLDER]
+	farm.maybe_ending = choice
+	NpcMoods.event(farm, "quest_done", "", who, "tibby")
+	farm.maybe_changed.emit()
+	return ""
+
+
 # --- Saves (slice 376) --------------------------------------------------------
 
 static func _matches(raw: Variant, blank: Dictionary) -> bool:
@@ -364,6 +460,20 @@ static func problem(raw: Variant) -> String:
 	return ""
 
 
+## Why a saved 'maybe_ending' can't load next to that save's maybe_state, or "" (slice 379).
+static func ending_save_problem(raw: Variant, state: Variant) -> String:
+	if not raw is String or (raw != "" and _find(ending().get("choices", []), raw).is_empty()):
+		return "'maybe_ending' must be \"\" or a known choice."
+	if raw == "":
+		return ""
+	if not state is Dictionary or state.get("open") != "" or not state.get("solved") is Array:
+		return "'maybe_ending' is chosen before every case is solved."
+	for story: Dictionary in episodes():
+		if story.id not in state.solved:
+			return "'maybe_ending' is chosen before every case is solved."
+	return ""
+
+
 static func _valid_ids(ids: Array, choices: Array) -> bool:
 	var seen: Array[String] = []
 	for id: Variant in ids:
@@ -388,7 +498,7 @@ static func _valid_row(row: Variant, story: Dictionary, fixed: bool) -> bool:
 	var test: Dictionary = _find(story.tests, row.test)
 	if test.is_empty() or row.reference != test.reference or row.values.size() != int(test.get("repeats", 1)):
 		return false
-	var step: float = story.kinds.resolution
+	var step: float = kinds_of(story, test).resolution
 	var base: float = _base(test, row.part)
 	var allowed: Array[float] = [snappedf(base, step)]
 	if test.has("repeats"):

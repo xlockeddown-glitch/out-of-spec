@@ -43,6 +43,9 @@ const DATA_FILES: Dictionary = {
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
 	&"claim_case": "res://data/claim_case.json",
+	&"well_rig": "res://data/well_rig.json",
+	&"river_pump": "res://data/river_pump.json",
+	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
@@ -263,6 +266,10 @@ func _load_table(table: StringName, path: String) -> bool:
 		var find_problem: String = animal_find_kind_problem(get_value(table, "find_reward/kind"))
 		if find_problem != "":
 			all_ok = _fail(table, "%s: %s" % [path, find_problem]) and all_ok
+	if table == &"maybe_cases":
+		var ending_problem: String = MaybeCase.ending_problem(get_value(table, "ending"))
+		if ending_problem != "":
+			push_warning("DataManager[maybe_cases] %s: %s" % [path, ending_problem])
 
 	print_verbose("DataManager: %s loaded." % table)
 	return all_ok
@@ -313,6 +320,8 @@ func _index_records(label: String, raw_records: Array, required: Array) -> Dicti
 				data_problem = TradeRules.good_problem(record)
 			"trade_rates/lines":
 				data_problem = TradeRules.line_problem(record)
+			"maybe_cases/episodes":
+				data_problem = MaybeCase.kinds_problem(record)
 		if data_problem != "":
 			push_warning("DataManager[%s] '%s' %s; skipped." % [label, id, data_problem])
 			continue

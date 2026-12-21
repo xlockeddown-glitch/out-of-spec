@@ -11,6 +11,10 @@ const GREEN := Color("#126056")
 const RUST := Color("#943e2b")
 const STEPS := ["Look", "Name it", "Change one thing", "Test again"]
 const EMPTY_WALL: String = "Nothing pinned yet. Tibby says that's the worst sign."  # [PLACEHOLDER]
+## Beside a test that a wrong card pointed to (slice 378).
+const NEW_CLUE: String = "New clue"  # [PLACEHOLDER]
+const TRY: String = "Try: %s"  # [PLACEHOLDER]
+const WRONG_COSTS: String = "A wrong guess costs an hour. Press again to confirm."  # [PLACEHOLDER]
 
 var _view: String
 var _blocked_before: bool
@@ -28,6 +32,7 @@ var _episode := ""
 var _ending := ""
 var _expanded := false
 var _armed := ""
+var _signed := ""  # The ending this screen last showed (slice 379).
 var _part := ""
 var _tea_button: Button
 
@@ -161,6 +166,11 @@ func _refresh() -> void:
 		_scroll.scroll_vertical = 0
 		_message.text = ""
 		index = 0
+	if _signed != GameState.maybe_ending:
+		_signed = GameState.maybe_ending
+		# Only the board swaps its page; someone reading the wall or the bench keeps their place.
+		if _view == "board":
+			_scroll.scroll_vertical = 0
 	var story := MaybeCase.episode(_episode) if _episode != "" and _view != "wall" else {}
 	_heading(state, story)
 	if _view == "wall":
@@ -280,9 +290,41 @@ func _next(state: Dictionary) -> void:
 		var card := _card(_body)
 		_text(card, story.title, 28, GREEN)
 		_button(card, "open", "Open the case: " + story.title, _ask.bind(FarmCommands.request.bind(&"maybe_open", [id])))
+	if GameState.maybe_ending != "":
+		_signed_off(state)
+	elif MaybeCase.ending_open(GameState):
+		_sign_here(state)
+	else:
+		_kit(state)
+
+
+## Dr. Overton's form, before anyone signs it (slice 379).
+func _sign_here(state: Dictionary) -> void:
+	var ending := MaybeCase.ending()
+	_text(_card(_body), MaybeCase.line("building"))
+	var card := _card(_body)
+	_text(card, ending.title, 28, GREEN)
+	for line: String in ending.opening:
+		_text(card, line)
+	for choice: Dictionary in ending.choices:
+		var key: String = "ending_" + choice.id
+		var option := _card(_body)
+		var ask := FarmCommands.request.bind(&"maybe_sign_out", [choice.id])
+		_button(option, key, ("Confirm: " if _armed == key else "") + choice.name, _choose.bind(key, ask, ending.confirm))
+		_text(option, choice.about, 18)
 	_kit(state)
-	if id == "":
-		_text(_card(_body), MaybeCase.line("building"))
+
+
+## The form, signed: reads the same for everyone, for good (slice 379).
+func _signed_off(state: Dictionary) -> void:
+	var ending := MaybeCase.ending()
+	var card := _card(_body)
+	_text(card, ending.title, 28, GREEN)
+	_text(card, MaybeCase._find(ending.choices, GameState.maybe_ending).get("done", ""), 20, GREEN)
+	for line: String in ending.closing:
+		_text(card, line)
+	_kit(state)
+	_text(_card(_body), ending.works)
 
 
 func _kit(state: Dictionary) -> void:
@@ -323,6 +365,9 @@ func _wall(state: Dictionary) -> void:
 		_text(card, story.title, 24, GREEN)
 		_text(card, story.sorry.mistake)
 		_text(card, story.sorry.lesson, 20, GREEN)
+	if GameState.maybe_ending == "wall":
+		var plaque := _card(_body, MINT)
+		_text(plaque, MaybeCase._find(MaybeCase.ending().get("choices", []), "wall").get("plaque", ""), 22, GREEN)
 
 
 func _continue() -> void:
@@ -353,16 +398,16 @@ func _board(state: Dictionary, story: Dictionary) -> void:
 			_text(notes, line)
 	_text(notes, story.look, 18)
 	_notebook(story, book)
-	_deck(story.causes, book, false, MaybeCase.needs_problem(state))
+	_deck(story.causes, book, false, MaybeCase.needs_problem(state), story.tests)
 	if book.stage != "look":
-		_deck(story.fixes, book, true, "")
+		_deck(story.fixes, book, true, "", story.tests)
 	if book.stage == "retest":
 		var card := _card(_body, MINT)
 		_text(card, story.retest.get("label", MaybeCase._find(story.tests, story.retest.test).label))
 		_button(card, "retest", "Test again", _ask.bind(FarmCommands.request.bind(&"maybe_read", [story.retest.test])))
 
 
-func _deck(cards: Array, book: Dictionary, fixing: bool, problem: String) -> void:
+func _deck(cards: Array, book: Dictionary, fixing: bool, problem: String, tests: Array) -> void:
 	var chosen: String = book.fix if fixing else book.cause
 	if problem != "":
 		_text(_body, problem, 20, ScopeTheme.AMBER)
@@ -390,6 +435,8 @@ func _deck(cards: Array, book: Dictionary, fixing: bool, problem: String) -> voi
 		_text(card, option.about, 18)
 		if wrong:
 			_text(card, option.wrong, 18, RUST)
+			if option.has("points_to"):
+				_text(card, TRY % MaybeCase._find(tests, option.points_to).get("label", ""), 18, RUST)
 
 
 func _show_card(button: Button, row: Control) -> void:
@@ -406,12 +453,12 @@ func _strike(button: Button) -> void:
 	button.draw_line(Vector2(8, middle), Vector2(button.size.x - 8, middle), RUST, 3)
 
 
-func _choose(id: String, ask: Callable) -> void:
+func _choose(id: String, ask: Callable, message: String = WRONG_COSTS) -> void:
 	if _armed == id:
 		_ask(ask)
 	else:
 		_armed = id
-		_message.text = "A wrong guess costs an hour. Press again to confirm."
+		_message.text = message
 		_refresh()
 
 
@@ -430,13 +477,22 @@ func _machine(story: Dictionary, book: Dictionary) -> void:
 	if not book.readings.is_empty():
 		var last: Dictionary = book.readings.back()
 		if last.compared or last.by == GameState.local_player_id:
-			_text(_body, _samples(story.kinds, last), 32, ScopeTheme.TEAL)
+			_text(_body, _samples(MaybeCase.kinds_of(story, MaybeCase._find(story.tests, last.test)), last), 32, ScopeTheme.TEAL)
+	var leads: Array[String] = []
+	for id: String in book.clues:
+		var card := MaybeCase._find(story.causes + story.fixes, id)
+		leads.append(card.get("points_to", ""))
 	for test: Dictionary in story.tests:
 		var row := HBoxContainer.new()
 		_body.add_child(row)
 		row.add_theme_constant_override(&"separation", 20)
 		var button := _button(row, test.id, test.label, _ask.bind(FarmCommands.request.bind(&"maybe_read", [test.id])))
 		button.custom_minimum_size.x = 370
+		if test.id in leads:
+			var lead := _text(row, NEW_CLUE, 18, RUST)
+			lead.autowrap_mode = TextServer.AUTOWRAP_OFF
+			lead.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			lead.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var about := _text(row, test.about, 18, ScopeTheme.INK)
 		about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
@@ -455,7 +511,8 @@ func _bench(state: Dictionary) -> void:
 	if _part == "evening" or GameClock.get_hour() < GameClock.DAY_START_HOUR:
 		_text(bench, "Morning readings will have to wait until tomorrow.")
 	else:
-		_tea_button = _button(bench, "tea", _tea_text(), _ask.bind(FarmCommands.request.bind(&"maybe_tea", []), MaybeCase.line("tea")))
+		var reply: String = MaybeCase.ending().get("tea", "") if GameState.maybe_ending != "" else MaybeCase.line("tea")
+		_tea_button = _button(bench, "tea", _tea_text(), _ask.bind(FarmCommands.request.bind(&"maybe_tea", []), reply))
 	_kit(state)
 
 
@@ -478,12 +535,12 @@ func _notebook(story: Dictionary, book: Dictionary) -> void:
 	if book.readings.is_empty():
 		_text(notes, story.needs.hint, 18)
 		return
-	var kinds: Dictionary = story.kinds
 	for i: int in book.readings.size():
 		var row: Dictionary = book.readings[i]
 		var who: String = GameState.local_player_id
 		var partner := "Tibby" if row.with == "" else CoopUI.player_name(row.with)
 		var test := MaybeCase._find(story.tests, row.test)
+		var kinds := MaybeCase.kinds_of(story, test)
 		var entry := HBoxContainer.new()
 		notes.add_child(entry)
 		var detail := VBoxContainer.new()
@@ -513,6 +570,8 @@ func _notebook(story: Dictionary, book: Dictionary) -> void:
 ## Only compared rows count, even for the person who took the reading.
 func _summary(story: Dictionary, rows: Array) -> String:
 	var parts: Dictionary = story.needs.get("day_parts", {})
+	if parts.size() > 1:
+		return _parts_summary(story, rows)
 	var tests: Array = story.needs.get("tests", [])
 	var found: Dictionary = {}
 	for row: Dictionary in rows:
@@ -527,9 +586,29 @@ func _summary(story: Dictionary, rows: Array) -> String:
 		var label: String = key.capitalize() if not parts.is_empty() else MaybeCase._find(story.tests, key).short
 		if not lines.is_empty():
 			label = label.to_lower()
-		lines.append(label + " " + _spread(story.kinds, found[key]))
+		lines.append(label + " " + _spread(MaybeCase.kinds_of(story, MaybeCase._find(story.tests, found[key].test)), found[key]))
 	var need: int = parts.values()[0] if not parts.is_empty() else tests.size()
 	return ", ".join(lines) + "." if lines.size() >= need else ""
+
+
+## Several tests across the day (slice 378): one sentence each, once every test has its parts.
+func _parts_summary(story: Dictionary, rows: Array) -> String:
+	var parts: Dictionary = story.needs.day_parts
+	var sentences: PackedStringArray = []
+	for id: String in parts:
+		var test := MaybeCase._find(story.tests, id)
+		var found: Dictionary = {}
+		for row: Dictionary in rows:
+			if row.compared and row.test == id:
+				found[row.part] = row
+		if found.size() < parts[id]:
+			return ""
+		var lines: PackedStringArray = []
+		for part: String in MaybeCase.PARTS:
+			if found.has(part):
+				lines.append(part + " " + _spread(MaybeCase.kinds_of(story, test), found[part]))
+		sentences.append(test.short + ": " + ", ".join(lines) + ".")
+	return " ".join(sentences)
 
 
 ## One difference, or for a needed repeated test, how far apart the samples land (slice 377).

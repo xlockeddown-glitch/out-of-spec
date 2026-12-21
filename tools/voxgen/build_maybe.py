@@ -9,7 +9,7 @@ from pathlib import Path
 from build_models import OUT
 from voxlib import Model
 
-# [PLACEHOLDER] Palette and voxel dimensions. The shed uses 0.1 m, the props 0.05 m.
+# Voxel sizes: 0.1 m for the shed, 0.05 m for machines, 0.025 m for handheld props.
 INK, WALNUT, OAK, CEDAR, MAPLE = "#392835", "#63372C", "#8D4930", "#BA6236", "#DF8546"
 PATINA, COPPER, BRASS, GOLD, SUN = "#764331", "#BF5934", "#D48A36", "#FFBC48", "#FFE18B"
 TOAST, BISCUIT, CREAM, MILK = "#C78853", "#E8B67D", "#FFDBA1", "#FFF1CB"
@@ -21,6 +21,7 @@ BERRY, PEACH = "#DF405C", "#FF8D78"
 # Machine enamel, timber and trim, shaded with the shed colors above.
 IVORY, WOOD, HONEY, POLISHED = "#FFF0CE", "#935435", "#E4A761", "#E7AA47"
 TEAL, BEAN, RED, IRON = "#369C98", "#508456", "#C34843", "#453443"
+PLUM, MAUVE, ICE, SCARLET, WINE = "#833E70", "#B86691", "#C1F3F1", "#EC4646", "#642535"
 
 
 def disc(m, part, cx, cy, r, z0, z1, color):
@@ -584,6 +585,300 @@ def maybe_cannon() -> Model:
     return m
 
 
+def door_frame(m):
+    # Broad runners with a pair of knees bracing each upright.
+    for x in (-12, 11):
+        m.box("feet", x - 2, x + 2, 0, 1, -11, 11, WALNUT)
+        m.box("feet", x - 1, x + 1, 0, 1, -12, -12, WOOD)
+        m.box("feet", x - 2, x + 2, 2, 2, -10, 11, HONEY)
+        for z in (-9, 8):
+            m.box("feet", x - 2, x + 2, 1, 2, z, z + 1, SEA)
+            m.put("feet", x, 3, z, POLISHED)
+        for i in range(4):
+            m.box("braces", x - 1, x + 1, 3 + i, 3 + i, -7 + i, 6 - i, WOOD)
+            m.put("braces", x, 3 + i, -7 + i, HONEY)
+        m.box("frame", x - 1, x + 1, 3, 28, -3, 2, WOOD)
+        m.box("frame", x - 1, x + 1, 3, 28, -3, -3, HONEY)
+        for y in (8, 25):
+            m.box("straps", x - 1, x + 1, y, y + 1, -4, 3, SEA)
+            m.put("straps", x, y + 1, -5, POLISHED)
+    m.box("frame", -14, 13, 28, 30, -4, 3, WOOD)
+    m.box("frame", -14, 13, 29, 30, -4, -4, HONEY)
+    m.box("frame", -13, 12, 31, 31, -3, 2, HONEY)
+    for x in (-12, 11):
+        m.put("frame", x, 30, -5, BRASS)
+
+    # Steel floor track and overhead rail with two hanging rollers.
+    m.box("rail", -10, 9, 0, 0, -4, 3, WALNUT)
+    m.box("rail", -10, 9, 1, 1, -4, 3, SLATE)
+    m.box("rail", -10, 9, 2, 2, -3, 1, SILVER)
+    m.box("rail", -12, 11, 27, 28, -5, -4, SLATE)
+    m.box("rail", -12, 11, 28, 28, -5, -5, SILVER)
+    for x in (-6, 6):
+        m.box("rollers", x - 1, x, 24, 27, -6, -3, STEEL)
+        disc(m, "rollers", x, 28, 1.9, -7, -6, IRON)
+        disc(m, "rollers", x, 28, 1, -8, -8, POLISHED)
+        m.box("rollers", x - 1, x, 25, 25, -6, -6, GOLD)
+
+
+def maybe_door() -> Model:
+    m = Model("maybe_door")
+    door_frame(m)
+    # Keep x = -10 open all the way from the sill to the top rail.
+    m.box("panel", -9, 9, 3, 26, -2, 0, STEEL)
+    m.box("panel", -9, 9, 4, 25, -2, -2, SILVER)
+    for x in (-8, 8):
+        for y in (5, 24):
+            m.put("panel", x, y, -3, STEEL)
+
+    # Yellow sun decal with eight stubby rays.
+    disc(m, "sun", 2.5, 18.5, 2.6, -2, -2, GOLD)
+    disc(m, "sun", 2.5, 18.5, 1.5, -2, -2, SUN)
+    for s in (-1, 1):
+        m.put("sun", 2 + 4*s, 18, -2, GOLD)
+        m.put("sun", 2, 18 + 4*s, -2, GOLD)
+        for t in (-1, 1):
+            m.put("sun", 2 + 3*s, 18 + 3*t, -2, GOLD)
+
+    # Slim edge thermometer with a round red bulb and a brass bezel.
+    m.box("thermometer", -8, -4, 8, 20, -3, -3, POLISHED)
+    m.box("thermometer", -7, -5, 21, 21, -3, -3, GOLD)
+    m.box("thermometer", -7, -5, 9, 19, -3, -3, IVORY)
+    for y in (12, 15, 18):
+        m.put("thermometer", -5, y, -3, IRON)
+    disc(m, "thermometer", -5.5, 8.5, 2.5, -3, -3, BRASS)
+    disc(m, "thermometer", -5.5, 8.5, 1.5, -4, -4, BERRY)
+    m.box("thermometer", -6, -6, 10, 16, -4, -4, BERRY)
+    for y in (7, 12):
+        disc(m, "handle", 6, y, 1.7, -3, -3, PATINA)
+        disc(m, "handle", 6, y, 1.1, -5, -4, BRASS)
+    m.box("handle", 5, 6, 6, 12, -6, -6, POLISHED)
+    m.box("handle", 5, 6, 12, 12, -6, -6, SUN)
+    return m
+
+
+def duel_stand(m):
+    # Rounded enamel platform with a straight rear edge.
+    for y, inset, color in ((0, 2, DEEP), (1, 0, SEA), (2, 0, TEAL),
+                            (3, 0, POLISHED), (4, 1, SEA)):
+        for x in range(-14 + inset, 14 - inset):
+            corner = max(0, abs(x + .5) - 10)
+            front = -10 + inset + round(corner**2 / 4)
+            m.box("base", x, x, y, y, front, 11, color)
+    stack(m, "post", 0, 5, 5, [(1, 6, DEEP), (1, 5.5, POLISHED), (2, 5, SEA),
+                                (5, 3.5, TEAL), (1, 4, BRASS), (9, 3.5, SEA)])
+
+    # The beam sits forward of the post, one pan a hair lower than the other.
+    for x, y, flag in ((-9, 7, BERRY), (9, 8, TEAL)):
+        m.box("beam", 0, x, y, y + 1, -4, -2, BRASS)
+        m.box("beam", 0, x, y + 1, y + 1, -4, -4, GOLD)
+        stack(m, "pan", x, -3, y, [(2, 2, PATINA), (1, 3.4, COPPER),
+                                    (1, 4.6, BRASS), (1, 5.2, GOLD)])
+        m.disc_y("pan", x, -3, 4.1, y + 4, HONEY)
+        turnip(m, x, y + 5, flag)
+    disc(m, "pivot", 0, 9, 3.2, -5, 3, DEEP)
+    disc(m, "pivot", 0, 9, 2.5, -6, -6, POLISHED)
+    disc(m, "pivot", 0, 9, 1.1, -7, -7, WALNUT)
+
+
+def duel_dial(m):
+    disc(m, "dial", 0, 24, 8.2, 3, 8, DEEP)
+    disc(m, "dial", 0, 24, 8.2, 1, 2, BRASS)
+    disc(m, "dial", 0, 24, 8.2, 0, 0, GOLD)
+    disc(m, "dial", 0, 24, 7.2, 0, 0, IVORY)
+    for x in (-6, 5):
+        for y in (24, 26):
+            m.put("dial", x, y, 0, IRON)
+    for x in (-5, 4):
+        m.put("dial", x, 22, 0, RED)
+        m.put("dial", x, 28, 0, IRON)
+    m.box("dial", -1, 0, 29, 29, 0, 0, IRON)
+    m.box("dial", -2, 1, 19, 19, 0, 0, HONEY)
+    for y, x in enumerate((-1, -2, -2, -3, -3), 23):
+        m.box("needle", x, x + 1, y, y, -1, -1, BERRY)
+    disc(m, "needle", 0, 23, 1.7, -1, -1, IRON)
+    disc(m, "needle", 0, 23, 1.1, -2, -2, POLISHED)
+
+
+def turnip(m, x, y, flag):
+    # Cream roots taper into the pans, with pink shoulders under the leaves.
+    stack(m, "turnip", x, -3, y, [(1, 1.5, CREAM), (1, 2.6, IVORY), (1, 3.5, IVORY),
+                                   (1, 3.9, WHITE), (1, 3.9, PEACH), (1, 3.5, BERRY),
+                                   (1, 2.5, BERRY)])
+    m.box("turnip", x, x + 1, y + 4, y + 4, -7, -7, WHITE)
+    m.box("leaves", x - 1, x, y + 7, y + 10, -3, -2, LEAF)
+    m.box("leaves", x - 1, x, y + 10, y + 10, -3, -2, LIME)
+    m.box("leaves", x - 2, x + 1, y + 7, y + 8, -5, -4, BEAN)
+    for u in (x - 3, x + 1):
+        m.box("leaves", u, u + 1, y + 8, y + 9, -5, -4, LEAF)
+
+    # Pennant planted behind the root, flying outward.
+    side = 1 if x > 0 else -1
+    pole = x + (1 if x > 0 else -2)
+    m.box("flags", pole, pole, y, y + 13, 1, 1, WOOD)
+    m.put("flags", pole, y + 14, 1, GOLD)
+    m.box("flags", pole + side, pole + 3*side, y + 11, y + 13, 1, 1, flag)
+    m.put("flags", pole + 2*side, y + 12, 1, IVORY)
+
+
+def maybe_scale() -> Model:
+    m = Model("maybe_scale")
+    duel_stand(m)
+    duel_dial(m)
+
+    # Winner's rosette on a plump cushion with gold piping.
+    m.box("cushion", -4, 3, 5, 5, -10, -7, RED)
+    m.box("cushion", -5, 4, 6, 6, -11, -7, GOLD)
+    m.box("cushion", -4, 3, 7, 7, -10, -7, IVORY)
+    for x in (-3, 1):
+        m.box("ribbons", x, x + 1, 2, 5, -11, -11, RED)
+    disc(m, "rosette", 0, 6, 3, -11, -11, BERRY)
+    disc(m, "rosette", 0, 6, 1.9, -12, -12, GOLD)
+    disc(m, "rosette", 0, 6, 1, -12, -12, SUN)
+    return m
+
+
+def choir_stand(m):
+    # Honey boards with projecting nosings, flush against the rear wall.
+    for bottom, top, front in ((0, 3, -6), (4, 16, 3)):
+        m.box("riser", -13, 12, bottom, top - 1, front + 1, 11, WOOD)
+        for y in range(bottom + 1, top - 1, 3):
+            m.box("riser", -13, 12, y, min(y + 1, top - 2), front + 1, 11, TOAST)
+        m.box("riser", -14, 13, top - 1, top - 1, front, 11, CEDAR)
+        m.box("riser", -14, 13, top, top, front, 11, HONEY)
+        for x in (-12, 11):
+            m.put("studs", x, top - 2, front, POLISHED)
+
+    # Empty velvet seat, centered at z = -9 with its flat top at y = 6.
+    for y, width, depth, color in ((0, 5, 2, INK), (1, 6, 3, PLUM), (2, 6, 3, PLUM),
+                                   (3, 6, 3, MAUVE), (4, 6, 3, PLUM), (5, 5, 2, MAUVE)):
+        for x in range(-width, width):
+            cut = int(abs(x + .5) == 5.5)
+            m.box("cushion", x, x, y, y, -9 - depth + cut, -10 + depth - cut, color)
+    for x, side in ((-7, -1), (6, 1)):
+        for z in (-12, -7):
+            m.box("tassels", x, x + side, 1, 1, z, z, GOLD)
+            m.put("tassels", x, 2, z, BRASS)
+            m.box("tassels", x, x - side, 3, 3, z, z, GOLD)
+            m.put("tassels", x, 4, z, SUN)
+
+
+def singer(m, x, y, z, wool, stitch, side):
+    # Rosy cheeks on the round reservoir, just below the scarf.
+    stack(m, "bulbs", x + .5, z + .5, y, [(1, 1.8, RED), (1, 2.5, SCARLET),
+                                          (2, 2.9, SCARLET), (1, 2.5, SCARLET), (1, 1.8, SCARLET)])
+    m.put("bulbs", x + 1, y + 5, z - 1, PEACH)
+    for s in (-1, 1):
+        m.put("faces", x + s, y + 4, z - 2, INK)
+        m.put("faces", x + 2*s, y + 3, z - 2, PEACH)
+    # One round open mouth: two rows of dots read as strawberry seeds.
+    m.box("faces", x, x, y + 1, y + 2, z - 2, z - 2, WINE)
+
+    stack(m, "scarves", x + .5, z + .5, y + 6, [(2, 2.9, wool)])
+    for dx in range(-2, 3):
+        m.put("scarves", x + dx, y + 7 - dx % 2, z - 2, stitch)
+    tail = x + side*3
+    m.box("scarves", tail, tail, y + 3, y + 6, z - 2, z - 1, wool)
+    m.put("scarves", tail, y + 4, z - 2, stitch)
+
+    # Every reading ends on the same tick, measured from its own step.
+    stack(m, "tubes", x + .5, z + .5, y + 8, [(6, 1.5, ICE), (1, 1, WHITE)])
+    m.box("thread", x, x, y + 8, y + 11, z - 1, z - 1, SCARLET)
+    for tick in (9, 11, 13):
+        m.put("ticks", x - 1, y + tick, z - 1, SEA)
+    m.box("glints", x + 1, x + 1, y + 11, y + 13, z - 1, z - 1, WHITE)
+
+
+def maybe_choir() -> Model:
+    m = Model("maybe_choir")
+    choir_stand(m)
+    for y, z, scarves in ((4, -1, ((TEAL, MINT), (GOLD, MILK), (BEAN, LIME), (PLUM, MAUVE))),
+                          (17, 8, ((RED, PEACH), (IVORY, BISCUIT), (SEA, JADE), (LEAF, LIME)))):
+        for x, (wool, stitch) in zip((-11, -4, 3, 10), scarves):
+            singer(m, x, y, z, wool, stitch, 1 if x > 0 else -1)
+    return m
+
+
+def maybe_kettle() -> Model:
+    m = Model("maybe_kettle")
+    for x in (-7, 1):
+        for z in (-4, 4):
+            stack(m, "feet", x, z, 0, [(1, 1.5, PATINA), (2, 1.5, BRASS)])
+    stack(m, "enamel", -3, 0, 2, [(1, 6, DEEP), (1, 7, SEA), (1, 7.6, SEA),
+                                  (4, 8, TEAL), (1, 7.5, TEAL), (1, 6.5, TEAL)])
+    # Hand-painted daisy and a flash of light on the enamel.
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        m.put("flower", -4 + dx, 7 + dy, -8, IVORY)
+    m.put("flower", -4, 7, -8, GOLD)
+    m.put("flower", -3, 5, -8, LIME)
+    m.put("flower", -5, 5, -8, BEAN)
+    m.box("shine", 1, 2, 8, 8, -7, -6, JADE)
+    m.put("shine", 1, 9, -6, MINT)
+    stack(m, "lid", -3, 0, 11, [(1, 5.3, BRASS), (1, 4.5, GOLD), (1, 1, PATINA),
+                                (1, 2.2, POLISHED), (1, 1.5, SUN)])
+
+    # Upturned spout and a little hinged whistle with a red thumb tab.
+    for x, y, r in ((3, 6, 3.2), (4, 6.5, 2.8), (5, 7, 2.4), (6, 8, 2),
+                    (7, 9, 1.9), (8, 10, 1.8), (9, 11, 1.6)):
+        m.disc_x("spout", x, x, y, 0, r, POLISHED if x > 4 else BRASS)
+    stack(m, "whistle", 9, 0, 11, [(1, 2.2, PATINA), (1, 2.2, GOLD), (1, 2.2, POLISHED)])
+    m.box("whistle", 8, 9, 13, 13, -1, 0, INK)
+    m.box("lever", 6, 7, 13, 13, -1, 0, PATINA)
+    m.box("lever", 6, 7, 14, 14, -1, 0, BERRY)
+
+    # Brass bail, with a coil wound around one hinge.
+    for x in range(-11, 5):
+        for y in range(10, 20):
+            r = hypot(x + 3.5, max(y - 11.5, 0))
+            if 6 <= r <= 8:
+                m.box("handle", x, x, y, y, -1, 0, GOLD if r > 7 else BRASS)
+    for x in (-10, 3):
+        disc(m, "hinges", x + .5, 10.5, 1.6, -2, 1, PATINA)
+        m.put("hinges", x, 10, -2, SUN)
+    m.box("hinges", -10, -9, 11, 15, -1, 0, PATINA)
+    for y in (11, 13, 15):
+        m.box("spring", -11, -10, y, y, -2, -2, SUN)
+        m.put("spring", -9, y, -2, BRASS)
+        m.box("spring", -9, -8, y + 1, y + 1, -2, -2, GOLD)
+        m.box("spring", -8, -8, y + 1, y + 1, -1, 1, BRASS)
+        m.box("spring", -11, -9, y + 1, y + 1, 1, 1, POLISHED)
+        m.box("spring", -11, -11, y, y, -1, 1, GOLD)
+    return m
+
+
+def maybe_old_thermometer() -> Model:
+    m = Model("maybe_old_thermometer", offset=(-.5, 0, 0))
+    # Burnished bevel, worn through to darker brass at the edges.
+    for y in range(17):
+        w = 1 if y in (0, 16) else 2 if y in (1, 15) else 3
+        m.box("plate", -w, w, y, y, 0, 1, BRASS)
+        m.box("plate", -w, w, y, y, -1, -1, POLISHED)
+        if 2 <= y <= 14:
+            m.box("scale", -2, 2, y, y, -1, -1, IVORY)
+    for y in (4, 10, 11, 14):
+        m.put("plate", 3, y, -1, SUN)
+    for x, y in ((-3, 3), (-3, 11), (2, 1)):
+        m.put("plate", x, y, -1, PATINA)
+    for s in (-1, 1):
+        m.box("ring", 2*s, 2*s, 17, 18, 0, 0, BRASS)
+        m.put("ring", s, 18, 0, GOLD)
+        m.put("ring", s, 17, 0, POLISHED)
+    m.box("ring", -1, 1, 19, 19, 0, 0, SUN)
+    m.put("plate", 0, 16, -1, PATINA)
+
+    for y in range(6, 15, 2):
+        m.put("ticks", -2, y, -1, IRON)
+        if y % 4 == 2:
+            m.put("ticks", 2, y, -1, IRON)
+    m.box("tube", -1, 1, 5, 15, -1, -1, ICE)
+    m.box("thread", 0, 0, 5, 15, -2, -2, SCARLET)
+    m.box("gap", 0, 0, 12, 13, -2, -2, WHITE)
+    disc(m, "bulb", .5, 3.5, 2.25, -1, -1, RED)
+    disc(m, "bulb", .5, 3.5, 2, -2, -2, SCARLET)
+    m.put("bulb", 1, 4, -2, PEACH)
+    return m
+
+
 def preview(m, width, height, yaw, tilt):
     """Orthographic view of the same exposed faces as the GLB."""
     import numpy as np
@@ -633,7 +928,10 @@ def preview_sheet(models):
 
     # [PLACEHOLDER] Sheet captions and viewing angles.
     views = (("The Maybe", 960, 26, 20), ("Parcel chute", 610, -22, 21), ("Mural robot", 660, 17, 14),
-             ("Greenhouse heater", 680, 22, 24), ("Seed cannon", 680, 24, 30))
+             ("Greenhouse heater", 680, 22, 24), ("Seed cannon", 680, 24, 30),
+             ("Noon door", 650, 7, 16), ("Duel scale", 680, 13, 18),
+             ("Thermometer choir", 730, 9, 25), ("Kettle", 800, 15, 15),
+             ("Old thermometer", 420, 12, 9))
     sheet = Image.new("RGB", (sum(v[1] + 6 for v in views) + 6, 836), "#FFF6E9")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=32)
@@ -646,7 +944,8 @@ def preview_sheet(models):
 
 
 if __name__ == "__main__":
-    models = (maybe_shed(), maybe_chute(), maybe_robot(), maybe_heater(), maybe_cannon())
+    models = (maybe_shed(), maybe_chute(), maybe_robot(), maybe_heater(), maybe_cannon(),
+              maybe_door(), maybe_scale(), maybe_choir(), maybe_kettle(), maybe_old_thermometer())
     for model in models:
         model.write_glb(OUT / f"{model.name}.glb")
         model.write_vox(OUT / "source" / f"{model.name}.vox")

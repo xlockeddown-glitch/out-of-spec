@@ -8,6 +8,10 @@ const AIR: String = "air_mail"
 const NOSE: String = "second_nose"
 const HEAT: String = "hiccuping_heater"
 const CANNON: String = "seed_cannon"
+const DOOR: String = "the_noon_door"
+const DUEL: String = "the_great_turnip_duel"
+const AGREE: String = "everyone_agrees"
+const ALL: Array[String] = [AIR, NOSE, HEAT, CANNON, DOOR, DUEL, AGREE]
 
 
 func _with_farm(body: Callable) -> String:
@@ -42,8 +46,8 @@ func _with_farm(body: Callable) -> String:
 
 
 func test_episodes_and_cards() -> String:
-	if MaybeCase.episodes().size() != 4 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
-		return "Expected both episodes and one hour per wrong card."
+	if MaybeCase.episodes().size() != 7 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
+		return "Expected seven episodes and one hour per wrong card."
 	for story: Dictionary in MaybeCase.episodes():
 		var tests: Array[String] = []
 		var ids: Array[String] = []
@@ -85,7 +89,7 @@ func test_day_parts_and_repeatability() -> String:
 		for test: Dictionary in story.tests:
 			for part: String in MaybeCase.PARTS:
 				var base: float = test.reads[part] if test.reads is Dictionary else test.reads
-				var step: float = story.kinds.resolution
+				var step: float = MaybeCase.kinds_of(story, test).resolution
 				var varied: bool = false
 				for i: int in 12:
 					var reads := MaybeCase.values(story, test, part, i)
@@ -108,9 +112,16 @@ func _evidence(farm: GameStateScript, id: String) -> String:
 	for witness: Dictionary in story.witnesses:
 		if farm.maybe_hear(witness.id) != "":
 			return "Couldn't ask " + witness.id
-	if id == AIR:
-		if farm.maybe_read("empty_scale") != "" or farm.maybe_tea() != "" or farm.maybe_read("empty_scale") != "":
-			return "Couldn't weigh nothing twice."
+	if story.needs.has("day_parts"):
+		# Every day-part test once now, then again after tea (slice 378: the door needs two).
+		for test: String in story.needs.day_parts:
+			if farm.maybe_read(test) != "":
+				return "Couldn't read %s in the %s." % [test, MaybeCase.day_part(GameClock.get_hour())]
+		if farm.maybe_tea() != "":
+			return "Couldn't wait for the next part of the day."
+		for test: String in story.needs.day_parts:
+			if farm.maybe_read(test) != "":
+				return "Couldn't read %s in the %s." % [test, MaybeCase.day_part(GameClock.get_hour())]
 	elif id == NOSE:
 		if farm.maybe_read("from_left") != "" or farm.maybe_name_cause("backlash") != story.needs.hint:
 			return "The other direction should still be needed."
@@ -274,7 +285,7 @@ func test_every_command_needs_the_shed_and_the_host() -> String:
 	return _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
 		var actions := { &"maybe_open": [AIR], &"maybe_hear": ["lin"], &"maybe_hold_bench": [true],
 			&"maybe_read": ["empty_scale"], &"maybe_compare": [0], &"maybe_name_cause": ["zero_drift"],
-			&"maybe_fix": ["re_zero"], &"maybe_tea": [] }
+			&"maybe_fix": ["re_zero"], &"maybe_tea": [], &"maybe_sign_out": ["wall"] }
 		for action: StringName in actions:
 			if action not in CoopWalkers.ON_FOOT or commands.execute(OTHER, action, actions[action]) != MaybeCase.WALK_IN:
 				return "Missing action or wrong reach for " + str(action)
@@ -540,13 +551,23 @@ func test_data_for_every_episode() -> String:
 				return "Missing kit %s on %s." % [key, story.id]
 		if str(story.needs.get("hint", "")).strip_edges() == "" or str(story.get("phone", "")) == "" or not MaybeCase.is_invitation(story.phone):
 			return "Missing hint or phone line on " + story.id
-		for id: String in story.needs.get("tests", []):
+		var parts: Dictionary = story.needs.get("day_parts", {})
+		# A lone day-part test keeps the one-line summary, so only a pair needs short names.
+		for id: String in story.needs.get("tests", []) + (parts.keys() if parts.size() > 1 else []):
 			if str(MaybeCase._find(story.tests, id).get("short", "")) == "":
 				return "A needed test has no short name: " + id
-		# Wrong causes point at a test; wrong fixes only explain (as in slice 376).
-		for card: Dictionary in story.causes:
+		# Every wrong card, cause or fix, points at a test to try next (slice 378).
+		for card: Dictionary in story.causes + story.fixes:
 			if not card.get("right", false) and MaybeCase._find(story.tests, card.get("points_to", "")).is_empty():
-				return "Wrong cause without a real test to point at: " + card.id
+				return "Wrong card without a real test to point at: " + card.id
+		# A test's own kinds only change known keys, and keep a positive resolution.
+		if MaybeCase.kinds_problem(story) != "":
+			return "%s: %s" % [story.id, MaybeCase.kinds_problem(story)]
+		for test: Dictionary in story.tests:
+			var extra: Variant = test.get("kinds", {})
+			if not extra is Dictionary or not extra.keys().all(func(key: Variant) -> bool: return key in MaybeCase.KIND_KEYS) \
+					or not MaybeCase.kinds_of(story, test).resolution > 0.0:
+				return "Bad kinds on " + test.id
 		if _right(story, "causes") == "" or _right(story, "fixes") == "" or MaybeCase._find(story.tests, story.retest.test).is_empty():
 			return "No right path on " + story.id
 	return ""
@@ -559,66 +580,133 @@ func test_heater_and_cannon_from_invitation_to_solved() -> String:
 			var why := _solve(farm, id)
 			if why != "":
 				return why
-		var hour: float = DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0)
-		for id: String in [HEAT, CANNON]:
-			var story := MaybeCase.episode(id)
-			if MaybeCase.unlocked(state) != id or farm.phone_log.count(story.phone) != 1 or farm.maybe_open(HEAT if id == CANNON else CANNON) == "":
-				return "Missing invitation or wrong unlock for " + id
-			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
-			var why := _evidence(farm, id)
-			if why != "":
-				return why
-			var rows: Array = state.case.readings
-			if id == HEAT and (rows[0].values != [21.0] or rows[0].reference != 21.4 or rows[1].values != [22.0] or rows[1].reference != 21.6):
-				return "The dial should only show whole degrees: %s" % [rows]
-			if id == CANNON:
-				if rows[0].values.size() != 10 or rows[0].values.min() == rows[0].values.max():
-					return "Ten shots on one setting should scatter."
-				for sample: float in rows[0].values:
-					if sample not in [110.0, 120.0, 130.0]:
-						return "A shot landed off the 10 cm grid or too far: %s" % sample
-			# Each wrong cause costs the hour, then its lead clears it.
-			for card: Dictionary in story.causes:
-				if card.get("right", false):
-					continue
-				var start: float = GameClock.elapsed_days
-				if farm.maybe_name_cause(card.id) != "" or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, hour):
-					return "Wrong cost for " + card.id
-				if card.id not in state.case.clues or state.sign != "oops" or farm.maybe_read(card.points_to) != "":
-					return "No clue or lead for " + card.id
-				var lead: Dictionary = rows.back()
-				var middle: float = 0.0
-				for sample: float in lead.values:
-					middle += sample / lead.values.size()
-				if absf(middle - lead.reference) > story.kinds.resolution:
-					return "The lead for %s should be centred on the truth: %s" % [card.id, lead.values]
-			for card: Dictionary in story.fixes:
-				if not card.get("right", false) and farm.maybe_fix(card.id) != "That step isn't open.":
-					return "A fix before the cause."
-			if farm.maybe_name_cause(_right(story, "causes")) != "" or state.case.stage != "fix":
-				return "Couldn't name the right cause."
-			for card: Dictionary in story.fixes:
-				if not card.get("right", false) and (farm.maybe_fix(card.id) != "" or card.id not in state.case.fixes_out):
-					return "Wrong fix missed its clue: " + card.id
-			if farm.maybe_fix(_right(story, "fixes")) != "" or state.case.stage != "retest" or state.sign != "maybe":
-				return "Couldn't fix " + id
-			# After the fix every other test reads true.
-			var other: Dictionary = story.tests[1]
-			if farm.maybe_read(other.id) != "" or rows.back().values.min() != other.reference or rows.back().values.max() != other.reference:
-				return "A repaired %s should read true." % id
-			if MaybeCase.problem(state) != "":
-				return "Retest save invalid: " + MaybeCase.problem(state)
-			if farm.maybe_read(story.retest.test) != "" or state.solved.back() != id or state.sign != "yes" or state.open != "":
-				return "The retest didn't close " + id
+		var why := _invitation_to_solved(farm, [HEAT, CANNON])
+		if why != "":
+			return why
 		var kit := MaybeCase.kit(state)
-		if MaybeCase.unlocked(state) != "" or kit.size() != 4 or kit[2].id != "finer_look" or kit[3].id != "ten_shots":
-			return "Wrong finish or kit."
+		if MaybeCase.unlocked(state) != DOOR or kit.size() != 4 or kit[2].id != "finer_look" or kit[3].id != "ten_shots":
+			return "Wrong next case or kit after the cannon."
 		return MaybeCase.problem(state)
 	)
 
 
+## Slice 378.
+func test_door_and_duel_from_invitation_to_solved() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var state := farm.maybe_state
+		for id: String in [AIR, NOSE, HEAT, CANNON]:
+			var why := _solve(farm, id)
+			if why != "":
+				return why
+		var why := _invitation_to_solved(farm, [DOOR, DUEL])
+		if why != "":
+			return why
+		var kit := MaybeCase.kit(state)
+		if MaybeCase.unlocked(state) != AGREE or kit.size() != 6 or kit[2].id != "finer_look" or kit[3].id != "ten_shots" \
+				or kit[4].id != "temperature_note" or kit[5].id != "wobble_check":
+			return "Wrong finish or kit."
+		if state.solved != [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
+			return "Wrong solved order: %s" % [state.solved]
+		return MaybeCase.problem(state)
+	)
+
+
+## Two episodes in a row, each from its phone call to the retest (slices 377 and 378).
+func _invitation_to_solved(farm: GameStateScript, ids: Array[String]) -> String:
+	var state := farm.maybe_state
+	var hour: float = DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0)
+	for id: String in ids:
+		var story := MaybeCase.episode(id)
+		if MaybeCase.unlocked(state) != id or farm.phone_log.count(story.phone) != 1 \
+				or (ids.size() > 1 and farm.maybe_open(ids[1 - ids.find(id)]) == ""):
+			return "Missing invitation or wrong unlock for " + id
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+		var why := _evidence(farm, id)
+		if why != "" or MaybeCase.problem(state) != "":
+			return "%s evidence: %s %s" % [id, why, MaybeCase.problem(state)]
+		var rows: Array = state.case.readings
+		if id == HEAT and (rows[0].values != [21.0] or rows[0].reference != 21.4 or rows[1].values != [22.0] or rows[1].reference != 21.6):
+			return "The dial should only show whole degrees: %s" % [rows]
+		if id == CANNON:
+			if rows[0].values.size() != 10 or rows[0].values.min() == rows[0].values.max():
+				return "Ten shots on one setting should scatter."
+			for sample: float in rows[0].values:
+				if sample not in [110.0, 120.0, 130.0]:
+					return "A shot landed off the 10 cm grid or too far: %s" % sample
+		if id == DUEL:
+			# Ten rounds of each repeat test, on the scale's 0.05 kg grid, and the rounds must not be flat.
+			var by_test: Dictionary = {}
+			for row: Dictionary in rows:
+				by_test[row.test] = row
+			if not by_test.has("duel_rounds") or not by_test.has("check_weight"):
+				return "The duel needs both repeat tests: %s" % [rows]
+			for test_id: String in ["duel_rounds", "check_weight"]:
+				var samples: Array = by_test[test_id].values
+				if samples.size() != 10:
+					return "%s should give ten rounds: %s" % [test_id, samples]
+				for sample: float in samples:
+					if absf(sample - snappedf(sample, 0.05)) > 0.000001 or absf(sample - snappedf(by_test[test_id].reference, 0.05)) > 0.0501:
+						return "A %s round landed off the 0.05 kg grid or too far: %s" % [test_id, sample]
+			if by_test.duel_rounds.values.min() == by_test.duel_rounds.values.max():
+				return "The duel rounds should scatter."
+		if id == DOOR:
+			# Width and temperature, morning and midday, each on its own scale.
+			var want: Array = [["door_width", "morning", 1199.5], ["door_temp", "morning", 12.0],
+				["door_width", "midday", 1200.7], ["door_temp", "midday", 32.0]]
+			for i: int in want.size():
+				if rows.size() != 4 or [rows[i].test, rows[i].part] != want[i].slice(0, 2) or not is_equal_approx(rows[i].values[0], want[i][2]):
+					return "The door should read narrow and cool, then wide and warm: %s" % [rows]
+		# Each wrong cause costs the hour, then its lead reads centred on the truth.
+		for card: Dictionary in story.causes:
+			if card.get("right", false):
+				continue
+			var start: float = GameClock.elapsed_days
+			if farm.maybe_name_cause(card.id) != "" or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, hour):
+				return "Wrong cost for " + card.id
+			if card.id not in state.case.clues or state.sign != "oops" or farm.maybe_read(card.points_to) != "":
+				return "No clue or lead for " + card.id
+			var lead: Dictionary = rows.back()
+			var middle: float = 0.0
+			for sample: float in lead.values:
+				middle += sample / lead.values.size()
+			var step: float = MaybeCase.kinds_of(story, MaybeCase._find(story.tests, lead.test)).resolution
+			# Slice 379: the choir reads 12.0 high in ice water, and says so.
+			var truth: float = lead.reference + (12.0 if lead.test == "ice_check" else 0.0)
+			if absf(middle - truth) > step + 0.000001:
+				return "The lead for %s should be centred on the truth: %s" % [card.id, lead.values]
+			if MaybeCase.problem(state) != "":
+				return "Bad state after %s: %s" % [card.id, MaybeCase.problem(state)]
+		for card: Dictionary in story.fixes:
+			if not card.get("right", false) and farm.maybe_fix(card.id) != "That step isn't open.":
+				return "A fix before the cause."
+		if farm.maybe_name_cause(_right(story, "causes")) != "" or state.case.stage != "fix" or MaybeCase.problem(state) != "":
+			return "Couldn't name the right cause."
+		for card: Dictionary in story.fixes:
+			if card.get("right", false):
+				continue
+			if farm.maybe_fix(card.id) != "" or card.id not in state.case.fixes_out or card.id not in state.case.clues:
+				return "Wrong fix missed its clue: " + card.id
+			if farm.maybe_read(card.points_to) != "" or rows.back().test != card.points_to or MaybeCase.problem(state) != "":
+				return "Couldn't follow the lead for " + card.id
+		if farm.maybe_fix(_right(story, "fixes")) != "" or state.case.stage != "retest" or state.sign != "maybe":
+			return "Couldn't fix " + id
+		# After the fix every other test reads true (the door's thermometer reads 20.0).
+		var other: Dictionary = story.tests[0] if story.tests[1].id == story.retest.test else story.tests[1]
+		if id == AGREE:
+			other = MaybeCase._find(story.tests, "ice_check") # It read 12.0 before; two singers always agreed.
+		if farm.maybe_read(other.id) != "" or rows.back().values.min() != other.reference or rows.back().values.max() != other.reference:
+			return "A repaired %s should read true." % id
+		if MaybeCase.problem(state) != "":
+			return "Retest save invalid: " + MaybeCase.problem(state)
+		if farm.maybe_read(story.retest.test) != "" or state.solved.back() != id or state.sign != "yes" or state.open != "":
+			return "The retest didn't close " + id
+		if MaybeCase.problem(state) != "":
+			return "Solved save invalid: " + MaybeCase.problem(state)
+	return ""
+
+
 func test_heater_and_cannon_save_and_join_at_each_stage() -> String:
-	for id: String in [HEAT, CANNON]:
+	for id: String in [HEAT, CANNON, DOOR, DUEL, AGREE]:
 		var problem := _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
 			var story := MaybeCase.episode(id)
 			farm.maybe_state = _solved_before(id)
@@ -628,7 +716,7 @@ func test_heater_and_cannon_save_and_join_at_each_stage() -> String:
 			if why != "":
 				return why
 			commands.walkers.enter_area(OTHER, MaybeCase.AREA)
-			var wrong: String = story.causes[1].id
+			var wrong: String = story.causes[1].id if not story.causes[1].get("right", false) else story.causes[0].id
 			for stage: String in ["look", "fix", "retest"]:
 				match stage:
 					"look": farm.maybe_name_cause(wrong)
@@ -717,5 +805,343 @@ func test_heater_and_cannon_bad_saves() -> String:
 		for state: Variant in cases:
 			if MaybeCase.problem(state) == "":
 				return "Accepted bad save %s." % [state]
+		return ""
+	)
+
+
+# --- Slice 378: the noon door and the turnip duel ------------------------------
+
+func _door_state() -> Dictionary:
+	var state := _solved_before(DOOR)
+	state.open = DOOR
+	state.sign = "maybe"
+	state.case = MaybeCase._new_case()
+	return state
+
+
+func test_door_rows_keep_their_own_steps() -> String:
+	var story := MaybeCase.episode(DOOR)
+	var temp := MaybeCase._find(story.tests, "door_temp")
+	var width := MaybeCase._find(story.tests, "door_width")
+	if MaybeCase.kinds_of(story, temp).resolution != 0.5 or MaybeCase.kinds_of(story, width).resolution != 0.1 \
+			or MaybeCase.kinds_of(story, temp).unit != "°C" or MaybeCase.kinds_of(story, width).unit != "mm":
+		return "The thermometer should read on its own 0.5 °C steps."
+	# Readings the door can give, then ones it can't: off the 0.5 °C or 0.1 mm grid, or not its reading.
+	var good := [["door_temp", "midday", 32.0, 20.0], ["door_temp", "morning", 12.0, 20.0],
+		["door_width", "morning", 1199.5, 1200.0], ["door_width", "midday", 1200.7, 1200.0]]
+	var bad := [["door_temp", "midday", 32.2, 20.0], ["door_temp", "morning", 12.5, 20.0],
+		["door_width", "morning", 1199.55, 1200.0], ["door_width", "midday", 1200.6, 1200.0]]
+	for i: int in good.size() + bad.size():
+		var pick: Array = good[i] if i < good.size() else bad[i - good.size()]
+		var state := _door_state()
+		state.case.readings.append({ "test": pick[0], "day": 7, "part": pick[1], "values": [pick[2]], "reference": pick[3],
+			"by": HOST, "with": "", "compared": true })
+		if (MaybeCase.problem(state) == "") != (i < good.size()):
+			return "Wrong verdict on %s: %s" % [pick, MaybeCase.problem(state)]
+	# The evening part, the duel's 0.05 kg grid, an uncompared row, and a retest.
+	var door_cases: Array = [
+		[_one_row("door_width", "evening", 1199.9, 1200.0), true],
+		[_one_row("door_temp", "evening", 18.0, 20.0), true],
+		[_one_row("door_temp", "evening", 18.2, 20.0), false],
+		[_one_row("door_width", "midday", 1200.7, 1200.0, OTHER, false), true],
+	]
+	for pick: Array in door_cases:
+		var state := _door_state()
+		state.case.readings.append(pick[0])
+		if (MaybeCase.problem(state) == "") != pick[1]:
+			return "Wrong verdict on the door row %s: %s" % [pick[0], MaybeCase.problem(state)]
+	var duel_story := MaybeCase.episode(DUEL)
+	var rounds: Array = []
+	rounds.resize(10)
+	for pick: Array in [[0.05, true], [-0.05, true], [0.0, true], [0.02, false], [2.01, false], [0.1, false]]:
+		var state := _solved_before(DUEL)
+		state.open = DUEL
+		state.sign = "maybe"
+		state.case = MaybeCase._new_case()
+		rounds.fill(pick[0])
+		state.case.readings.append(_one_row("duel_rounds", "morning", 0.0, 0.02).merged({ "values": rounds.duplicate() }, true))
+		if (MaybeCase.problem(state) == "") != pick[1]:
+			return "Wrong verdict on duel rounds of %s: %s" % [pick[0], MaybeCase.problem(state)]
+	# A retest save: the door's other tests may read the reference, the retested one may not.
+	for pick: Array in [["door_temp", 20.0, true], ["door_width", 1200.0, false]]:
+		var state := _door_state()
+		state.case.merge({ "stage": "retest", "cause": "door_grows", "fix": "cut_for_20" }, true)
+		for witness: Dictionary in story.witnesses:
+			state.case.heard.append(witness.id)
+		for good_pick: Array in good:
+			state.case.readings.append(_one_row(good_pick[0], good_pick[1], good_pick[2], good_pick[3]))
+		state.case.readings.append(_one_row(pick[0], "evening", pick[1], pick[1]))
+		if (MaybeCase.problem(state) == "") != pick[2]:
+			return "Wrong verdict on a retest row %s: %s" % [pick, MaybeCase.problem(state)]
+	# Broken unit data comes back as a reason, never a crash; the real episodes are clean.
+	for episode: Dictionary in MaybeCase.episodes():
+		if MaybeCase.kinds_problem(episode) != "":
+			return "Real episode %s has unit trouble: %s" % [episode.id, MaybeCase.kinds_problem(episode)]
+	var broken: Array = []
+	var no_kinds := story.duplicate(true)
+	no_kinds.erase("kinds")
+	var no_tests := story.duplicate(true)
+	no_tests.erase("tests")
+	var odd_kinds := story.duplicate(true)
+	odd_kinds.tests[0].kinds = "mm"
+	var unknown := story.duplicate(true)
+	unknown.tests[0].kinds = { "colour": "red" }
+	var zero := story.duplicate(true)
+	zero.kinds.resolution = 0
+	var missing := story.duplicate(true)
+	missing.kinds.erase("resolution")
+	var negative := story.duplicate(true)
+	negative.tests[1].kinds.resolution = -0.5
+	var odd_test := story.duplicate(true)
+	odd_test.tests[0] = "door_width"
+	broken.append_array([no_kinds, no_tests, odd_kinds, unknown, zero, missing, negative, odd_test])
+	for i: int in broken.size():
+		if MaybeCase.kinds_problem(broken[i]) == "":
+			return "Broken unit data %d was accepted: %s" % [i, broken[i].keys()]
+	if duel_story.kinds.resolution != 0.05:
+		return "The duel scale should read in 0.05 kg steps."
+	return ""
+
+
+func _one_row(test: String, part: String, value: float, reference: float, with: String = "", compared: bool = true) -> Dictionary:
+	return { "test": test, "day": 7, "part": part, "values": [value], "reference": reference,
+		"by": HOST, "with": with, "compared": compared }
+
+
+func test_a_skipped_door_is_refused() -> String:
+	var duel := _solved_before(DUEL)
+	if MaybeCase.problem(duel) != "" or duel.solved.back() != DOOR:
+		return "Solved up to the door should load: " + MaybeCase.problem(duel)
+	var cases: Array = [
+		{ "open": "", "solved": [AIR, NOSE, HEAT, CANNON, DUEL], "sign": "yes", "case": {} },
+		{ "open": "", "solved": [AIR, NOSE, HEAT, CANNON, DUEL, DOOR], "sign": "yes", "case": {} },
+		_door_state().merged({ "open": DUEL }, true),
+	]
+	for state: Dictionary in cases:
+		if MaybeCase.problem(state) == "":
+			return "Accepted the duel before the door: %s" % [state]
+	return ""
+
+
+# --- Slice 379: episode 7 and the ending ---------------------------------------
+
+func _solve_all(farm: GameStateScript) -> String:
+	for id: String in ALL:
+		var why := _solve(farm, id)
+		if why != "":
+			return "%s: %s" % [id, why]
+	return ""
+
+
+func _all_solved_state() -> Dictionary:
+	var state := MaybeCase.clean()
+	state.solved.assign(ALL)
+	state.sign = "yes"
+	return state
+
+
+## Slice 379.
+func test_everyone_agrees_from_invitation_to_solved() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var state := farm.maybe_state
+		for id: String in [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
+			var why := _solve(farm, id)
+			if why != "":
+				return why
+		var story := MaybeCase.episode(AGREE)
+		if story.after != DUEL or story.machine != "choir" or story.kinds.unit != "°C":
+			return "Episode 7 should follow the duel with its own machine."
+		var why := _invitation_to_solved(farm, [AGREE])
+		if why != "":
+			return why
+		var kit := MaybeCase.kit(state)
+		if MaybeCase.unlocked(state) != "" or kit.size() != 7 or kit[6].id != "outside_check" or state.solved != ALL:
+			return "Wrong finish, kit or solved order: %s" % [state.solved]
+		return MaybeCase.problem(state)
+	)
+
+
+## Slice 379: two of the choir in one mug agree exactly.
+func test_two_singers_agree() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		farm.maybe_state = _solved_before(AGREE)
+		var why := _evidence(farm, AGREE)
+		if why != "" or farm.maybe_read("two_singers") != "":
+			return "Couldn't read the two singers. " + why
+		var row: Dictionary = farm.maybe_state.case.readings.back()
+		if row.test != "two_singers" or row.values != [0.0] or row.reference != 0.0:
+			return "Two thermometers in one mug should differ by 0.0: %s" % [row]
+		return MaybeCase.problem(farm.maybe_state)
+	)
+
+
+## Slice 379.
+func test_the_ending_phone_call_comes_once() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var line: String = MaybeCase.ending().phone
+		if not MaybeCase.is_invitation(line) or MaybeCase.ending_open(farm):
+			return "The ending call should be known, and the form not open yet."
+		farm.maybe_state = _solved_before(AGREE)
+		var why := _solve(farm, AGREE)
+		if why != "" or farm.phone_log.count(line) != 1:
+			return "The ending call should come once. %s" % why
+		if not MaybeCase.ending_open(farm) or MaybeCase.unlocked(farm.maybe_state) != "":
+			return "The form should be open once all seven are solved."
+		return ""
+	)
+
+
+## Slice 379.
+func test_each_choice_signs_the_form() -> String:
+	for choice: Dictionary in MaybeCase.ending().choices:
+		var problem := _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+			var why := _solve_all(farm)
+			if why != "":
+				return why
+			var xp: int = farm.skill_xp("calibration")
+			var changes: Array = []
+			farm.maybe_changed.connect(func() -> void: changes.append(farm.maybe_ending))
+			farm.npc_moods["tibby"] = {"mood": "steady", "strength": 0, "reason": "Test", "fired": {}}
+			if farm.maybe_sign_out(choice.id) != "" or farm.maybe_ending != choice.id or changes != [choice.id]:
+				return "Couldn't sign, or the change wasn't announced."
+			if MaybeCase.ending_open(farm) or farm.skill_xp("calibration") != xp or farm.npc_mood("tibby").mood != "upbeat":
+				return "Signing should close the form, pay nothing and cheer Tibby up."
+			return MaybeCase.problem(farm.maybe_state)
+		)
+		if problem != "":
+			return "%s: %s" % [choice.id, problem]
+	return ""
+
+
+## Slice 379: every refusal leaves the farm exactly as it was.
+func test_the_form_refusals_change_nothing() -> String:
+	return _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
+		var notice: Array = ["There's nothing to sign yet.", "Choose one of the two.", MaybeCase.WALK_IN, "Only the host can change a case.",
+			"The form is already signed."]
+		if farm.maybe_sign_out("wall") != notice[0]:
+			return "Signed before any case."
+		for id: String in [AIR, NOSE, HEAT, CANNON, DOOR, DUEL]:
+			_solve(farm, id)
+		var waiting := farm.maybe_state.duplicate(true)
+		if farm.maybe_open(AGREE) != "" or farm.maybe_sign_out("wall") != notice[0] or MaybeCase.ending_open(farm):
+			return "Signed with a case open."
+		farm.maybe_state = waiting
+		var why := _solve(farm, AGREE)
+		if why != "":
+			return why
+		var before := farm.maybe_state.duplicate(true)
+		var mood: Dictionary = farm.npc_mood("tibby").duplicate(true)
+		if commands.execute(OTHER, &"maybe_sign_out", ["wall"]) != notice[2]:
+			return "Signed from outside."
+		for pick: String in ["", "frame", "Wall"]:
+			if farm.maybe_sign_out(pick) != notice[1]:
+				return "Accepted the choice '%s'." % pick
+		FarmCommands.guest = true
+		var guest_reply: String = farm.maybe_sign_out("wall")
+		FarmCommands.guest = false
+		if guest_reply != notice[3] or farm.maybe_ending != "" or farm.maybe_state != before or farm.npc_mood("tibby") != mood:
+			return "A refusal changed something."
+		if farm.maybe_sign_out("lesson") != "":
+			return "Couldn't sign."
+		for pick: String in ["lesson", "wall"]:
+			if farm.maybe_sign_out(pick) != notice[4] or farm.maybe_ending != "lesson":
+				return "A second signature went through."
+		return ""
+	)
+
+
+## Slice 379.
+func test_the_ending_block_is_checked() -> String:
+	var block: Dictionary = MaybeCase.ending()
+	if MaybeCase.ending_problem(block) != "":
+		return "The real ending was refused: " + MaybeCase.ending_problem(block)
+	var one := block.duplicate(true)
+	one.choices = [block.choices[0]]
+	var same := block.duplicate(true)
+	same.choices[1].id = same.choices[0].id
+	var no_plaque := block.duplicate(true)
+	no_plaque.choices[0].erase("plaque")
+	var no_lines := block.duplicate(true)
+	no_lines.closing = []
+	var blank := block.duplicate(true)
+	blank.opening = ["Hello", " "]
+	var unknown := block.duplicate(true)
+	unknown.after = "missing"
+	var cases: Array = [null, [], one, same, no_plaque, no_lines, blank, unknown]
+	for key: String in ["title", "phone", "confirm", "works", "tea", "opening", "closing", "choices", "after"]:
+		var gap := block.duplicate(true)
+		gap.erase(key)
+		cases.append(gap)
+	for bad: Variant in cases:
+		if MaybeCase.ending_problem(bad) == "":
+			return "Accepted a bad ending: %s" % [bad]
+	return ""
+
+
+func _ending_save(farm: GameStateScript, state: Variant, ending: Variant) -> Dictionary:
+	var saved: Dictionary = farm.farm_to_dict()
+	saved.erase("maybe_state")
+	saved.erase("maybe_ending")
+	if state != null:
+		saved.maybe_state = state
+	if ending != null:
+		saved.maybe_ending = ending
+	return saved
+
+
+## Slice 379: "", "wall" and "lesson" go through the real save file and a joining guest.
+func test_the_ending_saves_and_joins() -> String:
+	for choice: String in ["", "wall", "lesson"]:
+		var problem := _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+			farm.maybe_state = _all_solved_state()
+			farm.maybe_ending = choice
+			var path: String = "user://test_maybe_ending_%s.save" % Time.get_ticks_usec()
+			var why := SaveGame._write_data({"farm": farm.farm_to_dict(), "clock": {"elapsed_days": GameClock.elapsed_days}}, path)
+			var decoded: Dictionary = SaveGame.read_file(path) if why == "" else {"problem": why}
+			DirAccess.remove_absolute(path)
+			if decoded.has("problem"):
+				return decoded.problem
+			farm.maybe_ending = "junk"
+			why = farm.farm_from_dict(decoded.data.farm)
+			if why != "" or farm.maybe_ending != choice or farm.maybe_state != _all_solved_state():
+				return "Bad reload. " + why
+			var guest: GameStateScript = GameStateScript.new()
+			guest.build_registry()
+			FarmCommands.guest = true
+			why = FarmSync.join(FarmSync.capture(farm), guest)
+			FarmCommands.guest = false
+			var got: String = guest.maybe_ending
+			guest.free()
+			return "A joining guest got '%s'. %s" % [got, why] if why != "" or got != choice else ""
+		)
+		if problem != "":
+			return "'%s': %s" % [choice, problem]
+	return ""
+
+
+## Slice 379: saves from before the ending, and saves that can't be right.
+func test_old_and_bad_ending_saves() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var all := _all_solved_state()
+		for state: Variant in [null, _solved_before(AGREE), all]:
+			var saved := _ending_save(farm, state, null)
+			farm.maybe_ending = "wall"
+			if farm.farm_from_dict(saved) != "" or farm.maybe_ending != "":
+				return "An old save without the ending should load with none."
+		for ending: Variant in ["", "wall", "lesson"]:
+			if farm.farm_dict_problem(_ending_save(farm, all, ending)) != "":
+				return "Refused a good ending '%s'." % [ending]
+		var open_one := _solved_before(AGREE)
+		open_one.open = AGREE
+		open_one.sign = "maybe"
+		open_one.case = MaybeCase._new_case()
+		var bad: Array = [[all, 3], [all, "nope"], [all, null], [all, ["wall"]], [all, "Wall"], [_solved_before(AGREE), "wall"],
+			[open_one, "lesson"], [null, "wall"], [MaybeCase.clean(), "lesson"]]
+		for pair: Array in bad:
+			var saved := _ending_save(farm, pair[0], pair[1])
+			if pair[1] == null:
+				saved.maybe_ending = null
+			if farm.farm_dict_problem(saved) == "":
+				return "Accepted a bad ending save %s." % [pair]
 		return ""
 	)

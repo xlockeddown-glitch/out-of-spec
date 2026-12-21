@@ -284,6 +284,12 @@ static func _typed(source: Dictionary) -> Dictionary[Vector2i, int]:
 	return out
 
 
+## Why nothing could stand on `cell` whatever the players have done, or "": boulders, rocks,
+## buildings, roads, water, steep ground, the plot and the landmarks (slice 384's well pad).
+static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
+	return _cell_problem(cell, {}, {}, {}, world_seed, NO_ORIGIN)
+
+
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
 	if ColonyRuin.on_footprint(cell):
 		return ColonyRuin.DIG_REFUSAL
@@ -291,6 +297,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(cell):
 		return ClaimPatch.DIG_REFUSAL
+	if RiverPumpSite.on_footprint(cell):  # slice 389
+		return RiverPumpSite.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):
@@ -368,6 +376,7 @@ static func _yard_solids(world_seed: int) -> Array[Rect2]:
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	out.append(RiverPumpSite.STATION)  # slice 389
 	for sign_data: Dictionary in ExitSignposts.signs():
 		out.append(_box_rect(sign_data["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M))
 	for id: StringName in RoadLamps.lamp_ids():

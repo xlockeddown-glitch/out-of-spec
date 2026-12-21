@@ -917,6 +917,19 @@
           "check": "state_is", "state": "claim_stage", "is": ["staked"] }
       ],
       "rewards": { "credits": 120, "lab_xp": 80, "phone": "Staked! The Marmalade Patch is on the map, and so are you. [PLACEHOLDER]" }
+    },
+    {
+      "id": "first_barrel", "kind": "story", "giver": "roz", "title": "First Barrel", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "state_is", "state": "barrel_stage", "is": ["capped", "set", "sold"] },
+      "offer_line": "Fit a pump to that well. I'll weigh your first tank of wax for the claim office. [PLACEHOLDER]",
+      "steps": [
+        { "id": "setup", "text": "Set up the pump and tank on the well pad.",
+          "check": "state_is", "state": "barrel_stage", "is": ["set", "sold"] },
+        { "id": "sell", "text": "Fill the tank and sell it to the claim office.",
+          "check": "state_is", "state": "barrel_stage", "is": ["sold"] }
+      ],
+      "rewards": { "credits": 100, "lab_xp": 80, "phone": "First barrel weighed and paid for. Good work out there! [PLACEHOLDER]" }
     }
   ],
   "keepsakes": [
