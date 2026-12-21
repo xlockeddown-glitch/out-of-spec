@@ -59,8 +59,9 @@ static func cells(world_seed: int) -> Array[Vector2i]:
 ## Where the pocket that replaces the one dug at `from` appears: drawn from the
 ## seed, `from` and how many new pockets there are (`extra`), so the same farm
 ## gives the same draw on every run. A dug cell stays empty, so it is never one
-## of `dug`, `found` or the live pockets, and it can be dug, is dry, holds no
-## block and has no stone piece (`built`) on it. NONE if no draw fits.
+## of `dug`, `found` or the live pockets, and it can be dug, is dry, is not under
+## The Maybe (slice 376), holds no block and has no stone piece (`built`) on it.
+## NONE if no draw fits.
 static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found: Dictionary, extra: Array[Vector2i], built: Dictionary = {}) -> Vector2i:
 	@warning_ignore("integer_division")
 	var limit: int = Terrain.OLD_HALF_M / Terrain.CELL_M
@@ -71,7 +72,7 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 		var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
 		if maxi(absi(cell.x - from.x), absi(cell.y - from.y)) < MOVE_CELLS or dug.has(cell) or found.has(cell) or built.has(cell):
 			continue
-		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell):
+		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell) or MaybeShed.on_footprint(cell):
 			continue
 		if not HillDressing.is_at_rock(cell, world_seed) and ReferenceBlock.at(world_seed, cell).is_empty():
 			return cell

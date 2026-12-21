@@ -40,6 +40,14 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Kestrel | Hooded orbital trader | Solar-flare nights only; rare slings, gray-market reference standards |
 | Chet | Rival calibration contractor | Neon vest, "eyeballs" everything, fake ISO certs; secretly hires you to fix his jobs |
 | Old Orin | Retired canyon geologist | Teaches underground relay beacons for calibrated thermal probes |
+| Roz Tandy | Patch boss of the Marmalade Patch | Short, round, huge dented hat, three phones; wants one honest well with her name on it; promises the delivery before she drills the hole |
+| Dr. Tibby Overton | Test engineer at The Maybe, the round shed in the Lab Quarter | Tiny, bun-shaped, huge goggles, one singed sleeve; wants to build one thing that works the first time; changes three things at once |
+| Captain Ondine Quill | Navigator of the lost ship | Tall, calm, a pencil behind each ear; never lost, only "early to somewhere else" |
+| Pim | Ondine's son, 11 | Maps everything, including lunch |
+| Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
+| Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
+
+The last six names are official (Ryan, 2026-12-20). Only Tibby is in the game so far (slice 376). The others arrive with their quest lines.
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 

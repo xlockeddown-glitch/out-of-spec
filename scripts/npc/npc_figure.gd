@@ -5,14 +5,19 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel"}
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
 const NAVY := Color("#2b3c65")
 const COAT := Color("#c2e5d9")
 const CLOAK := Color("#514565")
+# Tibby's palette and proportions [PLACEHOLDER] (slice 376).
+const CREAM := Color("#ffebc5")
+const SUIT := Color("#508456")
+const BOOTS := Color("#733f2c")
+const PEACH := Color("#ffbb8c")
 const SIDES: Array[float] = [-1.0, 1.0]
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -32,6 +37,7 @@ var _upper: Node3D
 var _head: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
+var _cup: Node3D
 var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
@@ -95,6 +101,9 @@ func advance(delta: float) -> void:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
+	if _cup != null:
+		# Keep the tea level through a cheer (slice 376).
+		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
 
 
 func set_mood(value: String) -> void:
@@ -125,14 +134,14 @@ func _billboards() -> void:
 	tag.font_size = 28
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.modulate = ScopeTheme.INK
-	tag.position.y = 2.46
+	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
 	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_icon.pixel_size = 0.024
-	_icon.position.y = 2.77
+	_icon.position.y = tag.position.y + 0.31
 	add_child(_icon)
 
 
@@ -184,12 +193,21 @@ func _build() -> void:
 	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
 	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
 	var hand: Color = Color("#d99b78") if npc_id == "bram" else DARK
+	var pants: Color = NAVY if npc_id == "bram" else Color("#465464")
+	var boots: Color = DARK
+	if npc_id == "tibby":
+		_body.scale = Vector3.ONE * 0.66
+		width = 3.5
+		cloth = CREAM
+		hand = PEACH
+		pants = SUIT
+		boots = BOOTS
 	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
 		_legs.append(leg)
-		_box(leg, Vector3(0, 1.95, 0), Vector3(width * 0.36, 2.3, 1), NAVY if npc_id == "bram" else Color("#465464"))
-		_box(leg, Vector3(0, 0.48, -0.14), Vector3(width * 0.4, 0.96, 1.42), DARK)
+		_box(leg, Vector3(0, 1.95, 0), Vector3(width * 0.36, 2.3, 1), pants)
+		_box(leg, Vector3(0, 0.48, -0.14), Vector3(width * 0.4, 0.96, 1.42), boots)
 		var arm := _joint(_upper, "ArmL" if side < 0 else "ArmR", Vector3(side * (width / 2 + 0.36), 1.85, 0))
 		_arms.append(arm)
 		_box(arm, Vector3(0, -0.6, 0), Vector3(0.8, 1.85, 1.22), cloth)
@@ -201,6 +219,8 @@ func _build() -> void:
 			_lin()
 		"kestrel":
 			_kestrel()
+		"tibby":
+			_tibby()
 
 
 func _bram() -> void:
@@ -273,3 +293,39 @@ func _kestrel() -> void:
 	for side: float in SIDES:
 		_box(pack, Vector3(side * 1.03, 0, 0), Vector3(0.34, 5.64, 1.72), Color("#493349"))
 		_box(pack, Vector3(side * 1.03, 0.12, 0.88), Vector3(0.47, 0.52, 0.16), BRASS)
+
+
+func _tibby() -> void:
+	var copper := Color("#c4491c")
+	var curl := Color("#f47729")
+	_box(_head, Vector3(0, 1.32, -0.18), Vector3(3.94, 2.84, 2.96), PEACH)
+	_box(_head, Vector3(0, 1.85, 0.75), Vector3(4.4, 3.18, 2.25), copper)
+	_box(_head, Vector3(0, 2.86, -0.62), Vector3(4.22, 1.0, 2.34), copper)
+	_box(_head, Vector3(0, 3.97, 0.92), Vector3(2.76, 1.94, 2.4), curl).rotation = Vector3(-0.23, 0.09, 0.14)
+	_box(_head, Vector3(0, 2.97, -1.9), Vector3(1.1, 0.25, 0.28), BOOTS)
+	_box(_head, Vector3(0, 0.55, -1.68), Vector3(0.46, 0.14, 0.1), BOOTS)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 2.15, 1.85, -0.63), Vector3(1.0, 1.66, 1.95), curl).rotation.z = side * 0.29
+		_box(_head, Vector3(side * 2.02, 1.26, 1.04), Vector3(1.35, 1.5, 1.58), copper).rotation.x = -0.42
+		_box(_head, Vector3(side * 1.54, 3.28, 0.25), Vector3(1.68, 1.49, 2.15), copper).rotation.z = side * 0.54
+		_box(_head, Vector3(side * 0.94, 2.97, -1.87), Vector3(1.56, 1.32, 0.56), BRASS)
+		_box(_head, Vector3(side * 0.94, 2.97, -2.17), Vector3(1.1, 0.9, 0.13), Color("#21cfc6"))
+		_box(_head, Vector3(side * 0.94 + 0.28, 3.16, -2.25), Vector3(0.29, 0.23, 0.06), Color("#acffed"))
+		_box(_head, Vector3(side * 0.86, 1.35, -1.68), Vector3(0.44, 0.66, 0.12), DARK)
+		_box(_head, Vector3(side * 0.86 + 0.09, 1.52, -1.76), Vector3(0.15, 0.16, 0.06), CREAM)
+		_box(_head, Vector3(side * 1.28, 0.85, -1.68), Vector3(0.64, 0.3, 0.1), Color("#ff7477"))
+		_box(_head, Vector3(side * 0.29, 0.66, -1.68), Vector3(0.14, 0.2, 0.1), BOOTS)
+
+	_box(_upper, Vector3(0, -0.68, 0), Vector3(3.94, 1.45, 2.1), CREAM)
+	_box(_upper, Vector3(0, 0.38, -0.86), Vector3(1.32, 3.51, 0.46), SUIT)
+	_box(_upper, Vector3(0, 0.51, -0.98), Vector3(3.58, 0.47, 0.38), BOOTS)
+	_box(_upper, Vector3(-0.78, 0.42, -1.28), Vector3(0.85, 0.8, 0.37), Color("#ffc21a"))
+	_box(_upper, Vector3(-1, -0.37, -1.26), Vector3(0.28, 1.06, 0.13), Color("#ffdf4a")).rotation.z = -0.12
+	_box(_upper, Vector3(1.28, -0.62, -1.08), Vector3(0.89, 0.72, 0.1), SUIT)
+	for side: float in SIDES:
+		_box(_upper, Vector3(1.28 + side * 0.28, -0.29, -1.15), Vector3(0.12, 0.3, 0.08), BRASS)
+	_box(_arms[0], Vector3(0, -1.28, 0), Vector3(0.93, 0.55, 1.32), DARK)
+	_cup = _joint(_arms[0], "Teacup", Vector3(0, -1.72, -0.35))
+	_box(_cup, Vector3(-1.11, 0.14, 0), Vector3(1.12, 0.95, 1.08), CREAM)
+	_box(_cup, Vector3(-1.11, 0.62, 0), Vector3(0.86, 0.05, 0.83), Color("#a44921"))
+	_box(_cup, Vector3(-0.46, 0, 0), Vector3(0.61, 0.47, 0.32), BRASS)

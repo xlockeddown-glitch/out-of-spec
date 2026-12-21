@@ -153,9 +153,14 @@ func _ready() -> void:
 	_build_floor_and_walls()
 	_build_props()
 	_build_walker()
+	if area.id == MaybeShed.ID:
+		_build_maybe_props()
 	_build_hud()
 	_readout.text = readout_text()
-	_toast(area.title)
+	if area.id == MaybeShed.ID and MaybeUI.first_visit():
+		_toast("Case board: start here.")
+	else:
+		_toast(area.title)
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -1032,7 +1037,8 @@ func _build_floor_and_walls() -> void:
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
+					if area.id != MaybeShed.ID:  # The shed has its own cutaway walls (slice 376).
+						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
 			# A room's own floor colour (slice 324), else its level's tint (slice 323), else the plain floor.
@@ -1187,9 +1193,25 @@ func _build_props() -> void:
 	if area.has_exit():
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
 		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
-		_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
+		if area.id != MaybeShed.ID:
+			_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
 		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch, "hatch")
 	refresh()
+
+
+## The Maybe (slice 376). A visit starts before the first input.
+func _build_maybe_props() -> void:
+	_torch.visible = false
+	GameState.phone_message.connect(_toast)
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := MaybeRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	for station: String in MaybeRoom.CELLS:
+		var at := area.cell_to_world(MaybeRoom.CELLS[station])
+		var use := NpcTalk.talk.bind(self, station) if station == "tibby" else MaybeUI.open_for.bind(self, station)
+		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
+		_click(at, hint, use, "maybe:" + station, true)
 
 
 ## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.

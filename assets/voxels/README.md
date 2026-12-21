@@ -8,6 +8,9 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `fuel_can.glb` | Right hand of each on-foot walker or rear right rack of its tractor (including lent tractors) | 0.05 m voxels, 0.4 × 0.5 × 0.2 m, origin at base center. Built by `tools/voxgen/build_fuel.py`. |
 | `fuel_dipstick.glb` | At the tractor tank beside the hood, briefly on the dipping player’s screen | 0.05 m voxels, 0.8 m tall, origin at bottom tip. Built by `tools/voxgen/build_fuel.py`. |
 | `bram_fuel_stand.glb` | East of Bram's bay on the farm (`BramFuelStand/Model`), facing +Z | 0.1 m voxels, 1.4 × 1.6 × 0.8 m, origin at ground level, open side facing +Z. Built by `tools/voxgen/build_fuel.py`. |
+| `farm_fuel_tank.glb` | Diesel tank on the farm | 0.05 m voxels, 2.0 × 1.4 × 1.1 m, origin at base center, front facing +Z. The outlet faces +X toward the pump. Built by `tools/voxgen/build_fuel.py`. |
+| `farm_fuel_pump.glb` | Fuel pump on the farm | 0.05 m voxels, 0.6 × 1.5 × 0.5 m, origin at base center, blank meter facing +Z. Built by `tools/voxgen/build_fuel.py`. |
+| `prover_can.glb` | Test measure at the farm fuel pump | 0.05 m voxels, 0.4 × 0.55 × 0.4 m, origin at base center, sight glass facing +Z. Built by `tools/voxgen/build_fuel.py`. |
 | `bram_bay.glb` | Bram and his scrapyard bay (`BramBay/Visual`) | Open side faces +Z. The trade zone is the 5 m × 5 m `BramBay/Shape`. |
 | `tractor_wide.glb` | Tractor after Bram's wide treads | Same origin as `tractor.glb`; swapped in when the treads are bought. |
 | `ore_fissure.glb` | Crystal ore fissure greybox (`OreFissure`) | 1.6 m across; hidden while mined. |
@@ -16,6 +19,9 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | |
 | `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
 | `lab_quarter_pad.glb` | Pale equipment pads beside the Lab Quarter relay road (`LabQuarterDressing`) | |
+| `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |
+| `maybe_chute.glb` | Parcel chute inside the shed | 0.05 m voxels, 1.8 × 2.2 × 1.2 m, origin at floor level, flat back at +Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
+| `maybe_robot.glb` | Mural robot inside the shed | 0.05 m voxels, 1.4 × 1.6 × 1.2 m, origin at floor level, facing −Z. Built by `tools/voxgen/build_maybe.py` (slice 376). |
 | `woodlands_generator.glb` | Rusted generator terminal overgrown with ivy, 3.0 m × 2.2 m × 2.2 m (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `city_farm_pumping_engine.glb` | City-farm pumping engine on a cracked concrete pad with rust, weeds and stacked pallets (Landing Field scrapyard) | 0.2 m voxels, origin at ground level. |
 | `aud1t.glb` | AUD-1T drone (`DropPod/AUD1T/DroneModel`) | Center origin. The game bobs it. |
@@ -48,7 +54,7 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `plateau_rim_corner.glb` | Outer 90° mesa headland corner, 2.0 m tall, a 2.0 m terrain tile (one at each end of the farm's plateau rim) | 0.2 m voxels, origin at the center of the 2.0 m cell on the ground. Built from Ryan's Dry Gulch & Plateau Rim grid (`tools/voxgen/sheets/plateau_rim_corner.txt`). |
 | `lab_calibration_bench.glb` | ESD calibration workbench with a backsplash rail, a drawer, a brass ground lug and a brass terminal, 2.0 m × 1.4 m × 1.0 m tall (the dome's calibration bench, under the cal station) | 0.1 m voxels, origin at ground level. Built from Ryan's Metrology Lab grid (`tools/voxgen/sheets/lab_calibration_bench.txt`). |
 | `ref_meter_ls85.glb` | Benchtop reference multimeter with a blank display bay, 0.4 m × 0.35 m × 0.15 m, on the chamber cart's lid in the dome | **0.025 m voxels**, origin at ground level. Built from Ryan's Metrology Lab grid (`tools/voxgen/sheets/ref_meter_ls85.txt`). |
-| `field_meter_fm3.glb` | Yellow handheld digital multimeter lying face up, 0.15 m × 0.25 m × 0.1 m (not placed: the bench shows the FM-3 in its carry case, `fm3_field_meter_case`) | **0.025 m voxels**, origin at ground level. Built from Ryan's Metrology Lab grid (`tools/voxgen/sheets/field_meter_fm3.txt`). |
+| `field_meter_fm3.glb` | Yellow handheld digital multimeter lying face up on Tibby's bench in The Maybe, 0.15 m × 0.25 m × 0.1 m. The dome uses `fm3_field_meter_case`. | **0.025 m voxels**, origin at ground level. Built from Ryan's Metrology Lab grid (`tools/voxgen/sheets/field_meter_fm3.txt`). |
 | `env_chamber_cart.glb` | Environmental chamber on a rolling cart, 1.4 m × 1.0 m × 1.6 m tall (in the dome, right of the calibration bench) | 0.1 m voxels, origin at ground level. Built from Ryan's Environmental Chamber grid (`tools/voxgen/sheets/env_chamber_cart.txt`). |
 | `dry_well_calibrator.glb` | Dry-block temperature calibrator with a keypad, a blank screen bay, a vented tower and a probe well on top, 0.25 m × 0.25 m × 0.35 m tall (on the dome's calibration bench, back right) | **0.025 m voxels**, origin at ground level. Built from Ryan's Environmental Standards grid (`tools/voxgen/sheets/dry_well_calibrator.txt`). |
 | `chilled_mirror_hygrometer.glb` | Chilled-mirror dew-point hygrometer with a blank screen bay, brass gas ports and a brass optical-head cap, 0.35 m × 0.3 m × 0.15 m tall (on the dome's calibration bench, front left) | **0.025 m voxels**, origin at ground level. Built from Ryan's Environmental Standards grid (`tools/voxgen/sheets/chilled_mirror_hygrometer.txt`). |

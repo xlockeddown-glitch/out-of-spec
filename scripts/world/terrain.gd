@@ -314,6 +314,9 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	# Not in can_dig, so a save with older digging here still loads.
 	if not can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):
 		return "This ground can't be dug."
+	# Slice 376: like a pad or road, The Maybe stands on ground that was drawn before it.
+	if not pad_ok and MaybeShed.on_footprint(cell):
+		return MaybeShed.DIG_REFUSAL
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):

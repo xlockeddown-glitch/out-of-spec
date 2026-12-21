@@ -1,0 +1,130 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 376.",
+  "id": "tibby",
+  "name": "Dr. Tibby Overton",
+  "role": "Test engineer",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "A clean page and a sharp pencil.",
+      "price_scale": 1.0,
+      "lines": [
+        "Good news! It's doing something.",
+        "Push here, count the clicks, divide by the number of wheels and we get... Eleven. We have two wheels.",
+        "Tea? Here you go. The first sip's a little square."
+      ],
+      "friend_lines": [
+        "Dr. Lin brings me flowers every Friday. I'm still banned from the greenhouse. She hands them through the vent.",
+        "Can I tell you a secret? Just once I'd like to build something that works the first time. I'd sit and watch it all day.",
+        "I saved you the good cup. The tea sits a little higher on your side."
+      ]
+    },
+    "upbeat": {
+      "label": "Upbeat",
+      "icon": "!",
+      "reason": "The second test agrees!",
+      "price_scale": 1.0,
+      "lines": [
+        "Look, look, we can do it again and get the very same... Oh. Zero. What a lovely zero.",
+        "Bram builds anything I draw. Once he built it upside down. I draw a little patch of grass at the bottom now.",
+        "Tea all around! Yours is humming the high part."
+      ],
+      "friend_lines": [
+        "You know the best bit? That tiny pause before the needle stops. I like having you here for that bit.",
+        "I wrote our names on the test sheet. Yours first. Mine went up the margin and around the staple.",
+        "Here's your tea. Hold it up to the light. See the little tide?"
+      ]
+    },
+    "frazzled": {
+      "label": "Frazzled",
+      "icon": "?",
+      "reason": "A new clue and a pencil behind each ear.",
+      "price_scale": 1.0,
+      "lines": [
+        "I changed the spring, the fuse and my mind. One of those helped.",
+        "We put in a washer, snug it down, count the ones left in the tin and... Minus one.",
+        "Here, have some tea. Mind the warm spot on the handle. The rest is cold."
+      ],
+      "friend_lines": [
+        "Inspector Vance has a form just for me. The first box says, \"Is Tibby all right?\" I do like him.",
+        "Oh, good, it's you. Would you hold these two screwdrivers? I'm trying very hard to use just the other one.",
+        "I made your tea. Give it a moment. The steam's still going down."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {"on": "case_wrong", "mood": "frazzled", "strength": 25, "friendship": 0, "reason": "That's one card out. Where did my pencil go?"},
+    {"on": "quest_done", "mood": "upbeat", "strength": 40, "friendship": 3, "reason": "It passed the retest!"},
+    {"on": "talk", "mood": "steady", "strength": 0, "friendship": 2, "reason": "Company at the bench."},
+    {"on": "choice", "is": "one_thing", "mood": "steady", "strength": 0, "friendship": 2, "reason": "One thing at a time."},
+    {"on": "gift", "is": "liked", "mood": "steady", "strength": 0, "friendship": 5, "reason": "A treat for my lunch break."},
+    {"on": "gift", "is": "neutral", "mood": "steady", "strength": 0, "friendship": 2, "reason": "A little something from the farm."},
+    {"on": "gift", "is": "disliked", "mood": "steady", "strength": 0, "friendship": 1, "reason": "A kind thought."}
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's your day going?",
+      "replies": {
+        "steady": "Quiet. I changed one spring and wrote it down. Then I wrote down that I wrote it down.",
+        "upbeat": "Wonderful! The bench light came on the first time. I'm never touching it again.",
+        "frazzled": "I changed three things before lunch and now nothing works. Which one was it? All of them, probably."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_tea",
+      "text": "What's in the tea?",
+      "replies": {
+        "steady": "Leaves, water, a squeeze of lemon. Here's yours. The lemon comes through about a minute before you sip.",
+        "upbeat": "Mint! Try some. Your cup smells like the garden just before it rains. Mine smells like the shed just after."
+      },
+      "moods": ["steady", "upbeat"],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_work",
+      "text": "What are you building?",
+      "replies": {
+        "steady": "A little cart that follows you around and catches the screws you drop. So far it follows the screws.",
+        "frazzled": "A pencil finder. I drew it, cut it out, put it together and now I need to make a note. Could I borrow a pencil?"
+      },
+      "moods": ["frazzled"],
+      "min_friendship": 0
+    },
+    {
+      "id": "one_thing",
+      "text": "One thing at a time is fine.",
+      "replies": {
+        "steady": "Right. I'll change the spring. You get custody of the fuse and my other hand.",
+        "upbeat": "One little change and we know exactly what did it! Come here, you get to turn the knob.",
+        "frazzled": "Oh. Thank you. I was trying to slow down and sit down and take a deep breath all at once. I'll sit."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": ["biscuit_reed", "bubble_pods"],
+    "disliked": ["dust_turnip"],
+    "replies": {
+      "liked": "For me? Oh, let me get my good plate. The one without the nuts and bolts on it.",
+      "neutral": "Thank you! I'll put it right here where I'll remember to have lunch.",
+      "disliked": "Oh, that's kind of you. I have a little trouble with the texture. Would you mind if I shared it with Bram?"
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I had your present for lunch. I even sat down for it.",
+    "gift_disliked": "I meant to thank you again for thinking of me when you picked that.",
+    "quest_done": "I kept our test sheet. Sometimes I take it out just to see that last little check mark.",
+    "quest_declined": "I'm glad you told me you were busy. I'm practicing saying that myself.",
+    "quest_ignored": "I put that old job away. Found my good pencil under it."
+  },
+  "quests": []
+}

@@ -17,6 +17,8 @@ func _friendship(farm: Node, who: String) -> int:
 
 
 func test_shipped_characters_validate() -> String:
+	if "tibby" not in NpcMoods.IDS or NpcRounds.has("tibby"):
+		return "Tibby needs a character file and no round."
 	for id: String in NpcMoods.IDS:
 		var character: Dictionary = NpcMoods.definition(id)
 		var problem: String = NpcMoods.problem(character)
@@ -24,7 +26,75 @@ func test_shipped_characters_validate() -> String:
 			return "%s: %s" % [id, problem]
 		if character["id"] != id:
 			return "Character id does not match its file: " + id
+		if NpcTalk.verb(id) != "Talk to " + character["name"]:
+			return "Missing talk prompt for " + id
 	return ""
+
+
+## Counters a mood quest may ask for: every one can be done early in a game.
+const MOOD_QUEST_COUNTERS: Array[String] = [
+	"calibrate_player", "calibrate_found_oot", "calibrate_on_time", "till", "plant_crop", "harvest_in_spec",
+	"sell_crop", "dig", "mine_fissure", "walk_on_foot", "drive_distance", "talk_npc", "gift_npc",
+	"repair_rover", "repair_suit", "place_structure", "build_path", "build_fence", "build_light", "cook_basic",
+]
+
+
+func test_shipped_mood_quests_can_be_reached() -> String:
+	var problems: Array[String] = []
+	for id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(id)
+		var quests: Array = character["quests"]
+		# Tibby has none: her episodes start at the case board (character_format.md).
+		if id == "tibby":
+			if not quests.is_empty():
+				problems.append("tibby must have no mood quests")
+			continue
+		if str(quests[0]["id"]) != "%s_mood_request" % id:
+			problems.append("%s must offer its mood request first" % id)
+		if quests.size() < 4 or quests.size() > 6:
+			problems.append("%s has %d mood quests, not 4 to 6" % [id, quests.size()])
+		for quest: Dictionary in quests:
+			var gates: Dictionary = quest.get("gates", {})
+			var moods: Array = gates.get("mood", {}).get("in", [])
+			if moods.has(str(character["normal_mood"])):
+				problems.append("%s offers a quest on an ordinary day" % quest["id"])
+			if str(gates.get("mood", {}).get("npc", "")) != id or moods.is_empty():
+				problems.append("%s is not gated on its giver's mood" % quest["id"])
+			for mood: Variant in moods:
+				if not character["moods"].has(mood):
+					problems.append("%s waits for a mood %s does not have" % [quest["id"], id])
+			if int(gates.get("friendship", {}).get("at_least", 0)) > int(character["friend_at"]):
+				problems.append("%s asks for more than friendship %d" % [quest["id"], int(character["friend_at"])])
+			for step: Dictionary in quest["steps"]:
+				if str(step["check"]) == "counter" and not MOOD_QUEST_COUNTERS.has(str(step["counter"])):
+					problems.append("%s counts %s, which a new farm cannot reach" % [quest["id"], step["counter"]])
+				# A distance step must say the same meters the counter needs.
+				var per_m: int = 0
+				if str(step.get("counter", "")) == "walk_on_foot":
+					per_m = 100
+				elif str(step.get("counter", "")) == "drive_distance":
+					per_m = 50
+				if per_m > 0 and not str(step["text"]).contains(" %d meters" % (int(step["at_least"]) * per_m)):
+					problems.append("%s says a different distance than its counter needs" % quest["id"])
+				# A count step may only ask for a traceable soil probe calibration, which the bench gives from day one.
+				if str(step["check"]) == "count" and (str(step.get("log", "")) != "cal_log" or str(step.get("where", {}).get("instrument_id", "")) != "soil_probe" or step.get("where", {}).get("traceable", false) != true):
+					problems.append("%s counts a log entry a new farm may not reach" % quest["id"])
+	return "; ".join(problems)
+
+
+func test_shipped_choices_show_an_opinion_in_every_mood() -> String:
+	var problems: Array[String] = []
+	for id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(id)
+		for mood: String in character["moods"]:
+			var shown: Array[String] = []
+			for choice: Dictionary in character["choices"]:
+				if (choice["moods"] as Array).is_empty() or (choice["moods"] as Array).has(mood):
+					shown.append(str(choice["id"]))
+			# The gift button takes the third place, so the first two are what always shows.
+			if shown.size() < 2 or shown[0] != "ask_day" or not shown[1].begins_with("ask_about_"):
+				problems.append("%s in %s opens with %s" % [id, mood, str(shown.slice(0, 2))])
+	return "; ".join(problems)
 
 
 func test_broken_character_files_are_refused() -> String:
@@ -38,6 +108,7 @@ func test_broken_character_files_are_refused() -> String:
 		["unknown mood", func(c: Dictionary) -> void: c["daily"][0]["mood"] = "absent"],
 		["unknown event", func(c: Dictionary) -> void: c["triggers"][0]["on"] = "power_failure"],
 		["bad is value", func(c: Dictionary) -> void: c["triggers"][0]["is"] = "great"],
+		["qualified case event", func(c: Dictionary) -> void: c["triggers"].append({"on": "case_wrong", "is": "poor", "mood": "grumpy", "strength": 1, "friendship": 0, "reason": "Test"})],
 		["unknown crop", func(c: Dictionary) -> void: c["gifts"]["liked"] = ["absent"]],
 		["missing reply fallback", func(c: Dictionary) -> void: c["choices"][0]["replies"].erase("steady")],
 		["unknown nested key", func(c: Dictionary) -> void: c["daily"][0]["typo"] = 1],
@@ -65,6 +136,33 @@ func test_old_save_defaults_and_read_api() -> String:
 	var character: Dictionary = NpcMoods.definition("bram")
 	if problem == "" and (bram.size() != 5 or bram["mood"] != character["normal_mood"] or bram["strength"] != 0 or not farm.npc_mood("nobody").is_empty()):
 		problem = "Read API did not return the implicit normal mood."
+	farm.free()
+	return problem
+
+
+func test_save_before_tibby() -> String:
+	var farm: GameStateScript = _farm()
+	NpcMoods.event(farm, "talk", "", FIRST, "bram")
+	var old: Dictionary = farm.farm_to_dict()
+	NpcMoods.event(farm, "quest_done", "", FIRST, "tibby")
+	var problem: String = farm.farm_from_dict(old)
+	if problem == "" and (farm.npc_mood("tibby").mood != "steady" or NpcMoods.bond(farm, "tibby", FIRST).friendship != 0 or _friendship(farm, FIRST) <= 0):
+		problem = "A pre-shed save should keep Bram and default Tibby."
+	farm.free()
+	return problem
+
+
+func test_tibby_reacts_only_to_her_case() -> String:
+	var farm: GameStateScript = _farm()
+	var problem: String = ""
+	if NpcMoods.event(farm, "case_wrong", "", FIRST) or farm.npc_mood("tibby").mood != "steady":
+		problem = "A wrong card needs a target."
+	NpcMoods.event(farm, "case_wrong", "", FIRST, "tibby")
+	if farm.npc_mood("tibby").mood != "frazzled":
+		problem = "A wrong card should rattle Tibby."
+	NpcMoods.dawn(farm, GameClock.get_day_index() + 1)
+	if farm.npc_mood("tibby").mood != "steady":
+		problem = "Tibby should settle by dawn."
 	farm.free()
 	return problem
 
@@ -436,18 +534,19 @@ func test_repair_price_and_event() -> String:
 	farm.credits = 1000
 	farm.gear_condition["rover"] = 50.0
 	var job: Dictionary = MechRules.service(farm, "rover", FIRST)
-	if farm.mech_repair("rover", FIRST) == "" or not farm.npc_moods.is_empty():
+	if farm.mech_repair("rover", "", FIRST) == "" or not farm.npc_moods.is_empty():
 		problems.append("A repair without parts fired.")
 	farm.parts["service_bracket"] = 5
 	farm.npc_moods["bram"] = {"mood": "grumpy", "strength": 30, "reason": "Test", "fired": {}}
 	var quote: int = MechRules.credit_cost(farm, job, FIRST, true)
 	var before: int = farm.credits
-	if quote != ceili(float(job["credits"]) * farm.skill_factor("repair_cost", FIRST) * 1.05) or farm.mech_repair("rover", FIRST) != "" or before - farm.credits != quote or _friendship(farm, FIRST) <= 0:
+	if quote != ceili(float(job["credits"]) * farm.skill_factor("repair_cost", FIRST) * 1.05) or farm.mech_repair("rover", "", FIRST) != "" or before - farm.credits != quote or _friendship(farm, FIRST) <= 0:
 		problems.append("Repair quote, charge or event failed.")
 	var mood: Dictionary = farm.npc_mood("bram")
 	var bond: Dictionary = NpcMoods.bond(farm, "bram", FIRST).duplicate(true)
-	farm.gear_condition["rover"] = 50.0
-	farm.mech_repair("rover", FIRST)
+	# Slice 380: the first repair gave FIRST's rover its own condition, so wear that one.
+	farm.rover_condition[farm.rover_for(FIRST)] = 50.0
+	farm.mech_repair("rover", "", FIRST)
 	if farm.npc_mood("bram") != mood or NpcMoods.bond(farm, "bram", FIRST) != bond:
 		problems.append("Repeat repair farmed the event.")
 	farm.free()

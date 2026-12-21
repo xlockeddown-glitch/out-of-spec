@@ -38,6 +38,7 @@ func _run() -> void:
 		var SL: GDScript = load("res://scripts/world/station_layout.gd")
 		sites["_layout"] = SL.call("to_dict")
 	var extra := {"COLONY_RUIN": ["res://scripts/world/colony_ruin.gd", "ENTRANCE_AT"],
+		"THE_MAYBE": ["res://scripts/world/maybe_shed.gd", "ENTRANCE_AT"],
 		"LANDING_SLAB": ["res://scripts/world/landing_dressing.gd", "SLAB_AT"],
 		"SHUTTLE_TERMINAL": ["res://scripts/world/shuttle.gd", "TERMINAL_AT"],
 		"NOTICE_BOARD": ["res://scripts/world/notice_board.gd", "FARM_POSITION"]}

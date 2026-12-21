@@ -54,9 +54,12 @@ const GRACE_MS: int = 1500
 const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
-const ON_FOOT: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
+const ON_FOOT: Array[StringName] = [
+	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea",
+	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
+const WHILE_RIDING: Array[StringName] = [&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
@@ -749,6 +752,8 @@ func _tractor_job_open() -> bool:
 
 func forget() -> void:
 	in_zone.clear()
+	for player_id: String in in_area:
+		_release_bench(player_id)
 	in_area.clear()
 	_area_at.clear()
 	out.clear()
@@ -768,6 +773,7 @@ func forget() -> void:
 ## Puts a player on foot in the walk area `area_id` at `pose`.
 func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
 	if not _is_guest() and not is_in_area(player_id, area_id):
+		_release_bench(player_id)
 		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
@@ -777,9 +783,17 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
 	if in_area.erase(player_id):
+		_release_bench(player_id)
 		_heard_at.erase(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
+
+
+## The bench end goes back to Tibby when its holder leaves (slice 376).
+func _release_bench(player_id: String) -> void:
+	if farm != null and farm.get("maybe_holder") == player_id and not _is_guest():
+		farm.maybe_holder = ""
+		farm.maybe_changed.emit()
 
 
 func is_in_area(player_id: String, area_id: String = "") -> bool:
@@ -888,6 +902,10 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 		if not (entry[1] as Callable).call(rovers.place(GameState.TUNNEL_ROVER).origin):
 			return false
 		return at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
+	if area.id == MaybeShed.ID:  # slice 376: like the ruin, only the driver knows the stop is fresh
+		var parked: Vector3 = rovers.place(farm.rover_for(player_id)).origin
+		return farm.place_of(player_id) == ZonePresence.FARM and MaybeShed.parked_at_entrance(parked, 0.0) \
+			and area.world_to_cell(at) == area.spawn_cell and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M
 	if ColonyRuin.is_ruin(area.id):
 		if farm.place_of(player_id) != ZonePresence.FARM:
 			return false
@@ -1067,7 +1085,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
-	in_area.erase(player_id)
+	leave_area(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()

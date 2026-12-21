@@ -6,7 +6,7 @@ const GUEST: String = "player_2"
 
 
 func test_fuel_models_load() -> String:
-	for model: String in ["fuel_can", "bram_fuel_stand", "fuel_dipstick"]:
+	for model: String in ["fuel_can", "bram_fuel_stand", "fuel_dipstick", "farm_fuel_tank", "farm_fuel_pump", "prover_can"]:
 		var scene := load("res://assets/voxels/%s.glb" % model) as PackedScene
 		if scene == null:
 			return "%s did not load." % model

@@ -284,6 +284,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 		result["surface way in %s" % entry] = _xz(entry)
 	for pad: String in ["FieldCalPad", "TunnelPad", "BramBay"]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
+	result["The Maybe"] = MaybeShed.PARK_AT
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

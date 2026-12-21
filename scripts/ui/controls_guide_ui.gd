@@ -37,7 +37,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Re-zero the steering", "action": &"rover_zero_steering" },
 		{ "verb": "Lights low or on (tunnels; automatic on the farm)", "action": &"rover_lights" },
 		{ "verb": "Swap farm and dome", "action": &"swap_scene" },
-		{ "verb": "Use what is in front of you (Bram's bay)", "action": &"interact" },
+		{ "verb": "Use what is in front of you (Bram's bay; on foot, the farm fuel pump)", "action": &"interact" },
 	] },
 	{ "title": "ON FOOT", "lines": [
 		{ "verb": "Get out of the rover, or back in", "action": &"get_out_in" },
