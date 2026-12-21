@@ -165,8 +165,8 @@ func test_the_paint_stays_inside_the_ribbon_and_digging_keeps_it() -> String:
 	# Paint fades out before the last point under the ribbon, so the 1 m blend between
 	# points ends under the ribbon's edge, not beside it.
 	var last: float = BiomeData.ROAD_HALF_M - TerrainGround.ROAD_PAINT_INSET_M + TerrainGround.ROAD_PAINT_FADE_M
-	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m() + 0.1:
-		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m()]
+	if TerrainGround.paint_weight(last) != 0.0 or last + 1.0 > RoadSurface.reach_m(false) + 0.1:
+		return "Road paint reaches %.2f m, blending past the ribbon's %.2f m" % [last + 1.0, RoadSurface.reach_m(false)]
 	var ground := _ground()
 	var lean: PackedColorArray = ground._biome_lean()
 	var fail: String = ""

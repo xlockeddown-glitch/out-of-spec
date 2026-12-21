@@ -72,6 +72,12 @@ func has_model() -> bool:
 	return _model != null
 
 
+## Moves only the loaded model up; hints and colliders under this node stay put.
+func raise_model(by_m: float) -> void:
+	if _model != null:
+		_model.position.y += by_m
+
+
 ## Shows or hides a named part of the loaded model (e.g. "emit_fiber"). Returns
 ## false if no model is loaded or the part isn't in it.
 func set_part_visible(part_name: String, shown: bool) -> bool:

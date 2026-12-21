@@ -35,6 +35,10 @@ uniform vec4 crack = vec4(0.07, 0.08, 0.0, 0.0);
 uniform float seam_width = 0.026;
 uniform float seam_break = 0.35;
 uniform float cute_amount = 0.0;
+// Stone paving: red 0.5 is a paved edge, one metre across its range; green is 1 at a plaza centre, falling 1 a metre.
+uniform sampler2D path_plazas : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D path_field : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D path_cuts : filter_nearest, repeat_disable, hint_default_black;
 uniform vec4 cute_sand : source_color;
 uniform vec4 cute_rim : source_color;
 uniform vec4 cute_clay : source_color = vec4(0.709804, 0.443137, 0.309804, 1.0);
@@ -129,6 +133,49 @@ vec3 clay_color(vec2 at) {
 	return cute_clay.rgb * mix(tint, vec3(1.12, 1.08, 1.26), smoothstep(0.55, 0.95, t));
 }
 
+// Distances in metres, sampled in world space with the same footprint as the soil.
+vec3 paving(vec2 at, float inset, vec2 plaza, float pixel, float sunward) {
+	float fine = 1.0 - smoothstep(0.024, 0.065, pixel);
+	float broad = value_noise(at * 0.53) - 0.5;
+	float grain = (value_noise(at * 12.0) - 0.5) * fine;
+	vec3 sand = cute_sand.rgb * (1.0 + 0.17 * broad + 0.12 * grain);
+	vec2 grid = at * 1.65;
+	vec2 cell = floor(grid);
+	float seed = cell_hash(cell);
+	vec2 offset = vec2(cell_hash(cell + 31.0), cell_hash(cell - 57.0));
+	vec2 d = fract(grid) - 0.22 - offset * 0.56;
+	float radius = mix(0.07, 0.18, fract(seed * 43.0));
+	float pebble = 1.0 - smoothstep(radius * 0.65, radius + 0.035, length(d * vec2(1.0, 1.45)));
+	vec3 stone = mix(cute_clay.rgb, vec3(1.0, 0.91, 0.71), smoothstep(0.77, 0.94, seed));
+	sand = mix(sand, stone, 0.72 * pebble * step(0.68, seed) * fine);
+	// Sparse, soft patches of compacted sand survive the fine-detail fade.
+	float patch_level = value_noise(at * 0.63 + 39.0) - 0.5;
+	sand *= 1.0 + 0.14 * sign(patch_level) * smoothstep(0.23, 0.43, abs(patch_level));
+	float edge = plaza.x - 0.5;
+	float laid = smoothstep(0.0, 0.06, edge);
+	if (laid > 0.0) {
+		vec2 tile = at * vec2(0.88, 1.24) + 0.08 * vec2(broad, patch_level);
+		tile.x += 0.5 * mod(floor(tile.y), 2.0);
+		vec2 corner = abs(fract(tile) - 0.5) - 0.34;
+		float joint = smoothstep(0.09, 0.17, length(max(corner, vec2(0.0))));
+		vec3 block = mix(cute_clay.rgb, vec3(1.0, 0.90, 0.69), 0.56 + 0.32 * cell_hash(floor(tile)));
+		vec3 stonework = mix(block, cute_clay.rgb, 0.48 * joint);
+		// Inset cream diamond on a clay centre stone. Plaza centres are integral.
+		vec2 local = abs(fract(at + 0.5) - 0.5);
+		vec3 inlay = mix(vec3(1.0, 0.94, 0.74), cute_clay.rgb, smoothstep(0.30, 0.40, local.x + local.y));
+		stonework = mix(stonework, inlay, smoothstep(0.50, 0.58, plaza.y));
+		// A pale kerb all round, with a clay joint inside it, so the paving ends on purpose.
+		float course = fract((at.x + at.y) * 0.9);
+		vec3 kerb = mix(vec3(1.0, 0.90, 0.69), cute_clay.rgb, 0.30 * (1.0 - smoothstep(0.02, 0.06, min(course, 1.0 - course))));
+		stonework = mix(stonework, mix(cute_clay.rgb, kerb, 1.0 - smoothstep(0.28, 0.34, edge)), 1.0 - smoothstep(0.34, 0.40, edge));
+		sand = mix(sand, stonework, 0.83 * laid);
+	}
+	vec3 lip = mix(cute_rim.rgb * 0.63, vec3(0.90, 0.76, 0.52), smoothstep(-0.5, 0.86, sunward));
+	// The rim fades into the sand over a hand's width, so it reads as worn and not as a ribbon.
+	vec3 shoulder = mix(lip, mix(cute_rim.rgb, sand, 0.3), smoothstep(0.05, 0.16, inset));
+	return mix(shoulder, sand, smoothstep(0.10, 0.34, inset));
+}
+
 float surface_detail(vec2 at) {
 	vec2 footprint = fwidth(at);
 	float pixels = cell_m / max(max(footprint.x, footprint.y), 0.00001);
@@ -183,18 +230,29 @@ void fragment() {
 		// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
 		if (!biome_map) {
 			if (cute_amount > 0.0) {
-				// Apply the base after blending linear swatches. UV.x covers the ribbon,
-				// while vertex alpha encodes plaza distance over +/- two metres.
-				float soil = 1.0 - UV.x;
+				vec2 at = world_at.xz;
+				vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
+				float inset = texture(path_field, uv).r * 2.0 - 1.0;
+				float pixel = length(fwidth(at));
+				vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
+				if (abs(inset) < 0.55) {
+					// Sand edges wander a little. Laid stone keeps its line.
+					float loose = 1.0 - smoothstep(0.1, 0.45, plaza.x);
+					inset += loose * (0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5));
+				}
+				float cover = smoothstep(0.0, max(0.06, pixel), inset) * (1.0 - texture(path_cuts, uv).r);
 				ground = COLOR.rgb;
-				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * soil * 0.25);
+				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * 0.25);
 				float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
-				ground = mix(ground, clay_color(world_at.xz), 0.18 * warmth * soil);
-				ground *= 1.0 + surface_detail(world_at.xz) * soil * (1.0 - wall);
-				// Use the deeper inset at junctions so no plaza rim crosses a road.
-				float inset = max((0.5 - COLOR.a) * 4.0, UV.y);
-				vec3 plaza = mix(cute_rim.rgb, cute_sand.rgb, smoothstep(0.24, 0.34, inset));
-				ground = mix(ground, plaza, smoothstep(0.0, 0.24, inset)) * base.rgb;
+				ground = mix(ground, clay_color(at), 0.18 * warmth);
+				ground *= 1.0 + surface_detail(at) * (1.0 - wall);
+				if (cover > 0.0) {
+					// Compare inset toward the noon sun (yaw -30 degrees).
+					vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
+					float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
+					ground = mix(ground, paving(at, inset, plaza, pixel, sunward), cover);
+				}
+				ground *= base.rgb;
 			} else {
 				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
 				ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);

@@ -253,7 +253,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	for id: StringName in lamp_ids():
 		var heads: Array = []
 		var index: int = 0
-		for at: Vector2 in spots(id):
+		for at: Vector2 in (DrawnPosts.lamps(id) if CuteLook.enabled() else spots(id)):
 			var post := Node3D.new()
 			post.name = "Lamp_%s_%d" % [id, index]
 			post.position = Vector3(at.x, Terrain.height(at, dug), at.y)

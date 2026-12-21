@@ -1,5 +1,5 @@
 extends SceneTree
-## Slice 362 look test: saves the roads and the overall palette as PNGs, from the
+## Slice 362 and 364 look test: saves the roads and the overall palette as PNGs, from the
 ## farm scene, at a fixed clear-day noon and seed. The camera follows a marker
 ## placed on a road instead of the rover.
 ## Needs a window (not headless) and its own user folder, so no save is touched:
@@ -9,12 +9,19 @@ extends SceneTree
 
 ## [name, biome id whose road to follow, metres along that road from the farm's door
 ## (negative: back from the pad end), ortho size]. An empty id keeps the rover.
+## A Vector2 instead of an id is a spot on the ground: the three 19 December playtest notes.
 const VIEWS: Array = [
 	["01_farm_road", "landing_field", 10.0, 18.0],
 	["02_base_pad", "landing_field", -4.0, 22.0],
 	["03_badlands_road", "badlands", -14.0, 22.0],
 	["04_frost_road", "frost_flats", -14.0, 22.0],
 	["05_wide_palette", "", 0.0, 64.0],
+	["06_road_close", "badlands", -14.0, 10.0],
+	["07_note_stall", Vector2(30.7, -0.5), 0.0, 22.0],
+	["08_note_thresholds", Vector2(15.9, 20.1), 0.0, 22.0],
+	["09_note_lamps", Vector2(-7.4, 26.0), 0.0, 22.0],
+	["10_stall_close", Vector2(24.0, -4.0), 0.0, 10.0],
+	["11_lab_quarter", "lab_quarter", -2.0, 22.0],
 ]
 const SETTLE_FRAMES: int = 90
 
@@ -76,15 +83,14 @@ func _run() -> void:
 			return
 		cam.set(&"follow_smoothing", 0.0)
 		cam.size = float(view[3])
-		if str(view[1]) != "":
+		if view[1] is Vector2:
+			_look_at(cam, view[1])
+		elif str(view[1]) != "":
 			var road: Array = biome_data.call("road", StringName(str(view[1])))
 			if road.size() < 2:
 				_fail("no road for " + str(view[1]))
 				return
-			var at: Vector2 = _along(road, float(view[2]))
-			# The scene keeps the camera on the rover, so stop its follow and place it here.
-			cam.set_process(false)
-			cam.global_position = Vector3(at.x, 0.0, at.y) + cam.global_transform.basis.z * float(cam.get(&"distance_m"))
+			_look_at(cam, _along(road, float(view[2])))
 		for i: int in SETTLE_FRAMES:
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -98,6 +104,12 @@ func _run() -> void:
 		await process_frame
 	save_game.set(&"farm_open", false)
 	quit(0)
+
+
+## The scene keeps the camera on the rover, so stop its follow and place it over `at`.
+func _look_at(cam: Camera3D, at: Vector2) -> void:
+	cam.set_process(false)
+	cam.global_position = Vector3(at.x, 0.0, at.y) + cam.global_transform.basis.z * float(cam.get(&"distance_m"))
 
 
 ## The point `metres` along `line` from its start, or back from its end when negative.

@@ -180,7 +180,7 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	wood.albedo_color = Color(0.32, 0.26, 0.2)
 	for entry: Dictionary in signs():
 		var id: StringName = entry["id"]
-		var at: Vector2 = entry["at"]
+		var at: Vector2 = DrawnPosts.exit_sign(entry) if CuteLook.enabled() else entry["at"]
 		var direction: Vector2 = entry["direction"]
 		var post := Node3D.new()
 		post.name = "Sign_%s" % id

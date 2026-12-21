@@ -37,7 +37,7 @@ func _lamps() -> RoadLamps:
 
 
 func _on_screen(id: StringName) -> Color:
-	return TerrainGround.ground_colour(id) * TerrainGround.GROUND_BASE
+	return TerrainGround.ground_colour(id, false) * TerrainGround.GROUND_BASE
 
 
 func test_every_listed_vent_passes_and_lies_in_the_ridge() -> String:
