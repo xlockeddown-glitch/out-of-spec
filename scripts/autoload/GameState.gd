@@ -1966,6 +1966,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_phone_shown = phone_count
 	_phone_shown_ahead.clear()
 	_hold_deep_rover()
+	RiverSave.settle(self)
 	_nudge_surface_rovers()
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())

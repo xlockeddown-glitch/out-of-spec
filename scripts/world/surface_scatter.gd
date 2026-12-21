@@ -293,7 +293,8 @@ static func _build_fixed() -> void:
 			if BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
 				blocked[cell] = true
 				drive[cell] = true
-			elif _rough_ground(cell):
+			# Also the river, its ford and the banks beside them.
+			elif WestRiver.is_near(cell) or _rough_ground(cell):
 				blocked[cell] = true
 				if _rough_ground(cell, Terrain.PAD_STEP_M):
 					drive[cell] = true

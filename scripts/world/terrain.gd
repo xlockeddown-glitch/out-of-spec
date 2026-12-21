@@ -97,6 +97,8 @@ static var level_points: Dictionary[Vector2i, float] = {}
 
 ## What natural() found before, by point.
 static var _natural: PackedFloat32Array = PackedFloat32Array()
+## Off only in tests, which check that the land beside the river is the old land.
+static var river_cut: bool = true
 
 
 ## The land before any digging, at a point in whole meters. Past the land's edge,
@@ -133,7 +135,10 @@ static func _from_level(at: Vector2) -> float:
 
 ## Only adds, multiplies and roots, which come out alike on every PC.
 static func _work_out(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
-	return roundf(_wash(Vector2(x, z), _land(x, z, half_m)) * HEIGHT_PARTS) / HEIGHT_PARTS
+	var land_m: float = _wash(Vector2(x, z), _land(x, z, half_m))
+	if river_cut:
+		land_m = WestRiver.cut(x, z, land_m)
+	return roundf(land_m * HEIGHT_PARTS) / HEIGHT_PARTS
 
 
 ## The natural ground at a point if the land were `half_m` out from the middle.
@@ -200,11 +205,11 @@ static func _wash(at: Vector2, land_m: float) -> float:
 	return lerpf(land_m, cut_m, share)
 
 
-## The water's depth at a point: nothing but in the wash, where it is the
-## level less the natural ground.
+## The water's depth at a point: nothing but in the wash and the west river, where it
+## is the level less the natural ground.
 static func water_depth_m(at: Vector2, natural_only: bool = false) -> float:
 	if wash_out(at) >= 1.0:
-		return 0.0
+		return WestRiver.depth_m(at)
 	var none: Dictionary[Vector2i, int] = {}
 	return maxf(WASH_LEVEL_M - height(at, none, natural_only), 0.0)
 
@@ -219,19 +224,34 @@ static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
 static func clear_of_deep(at: Vector2) -> Vector2:
 	if _gap_m(at) >= ROVER_HALF_WIDTH_M - 0.05:
 		return at
+	if WestRiver.shore_m(at) < ROVER_REACH_M:
+		return _out_of_river(at)
 	var out: Vector2 = at
 	while _gap_m(out) < ROVER_REACH_M + 0.1 and out.y < HALF_M:
 		out.y += 0.25
 	return out
 
 
-## How far a point is from deep water, the ford's or a pit's.
+## The nearest place round `at` that is clear of the river: rings a step apart, eight
+## ways each.
+static func _out_of_river(at: Vector2) -> Vector2:
+	for ring: int in range(1, 81):
+		for way: Vector2i in neighbors(Vector2i.ZERO):
+			var out: Vector2 = at + Vector2(way).normalized() * (0.25 * ring)
+			if _gap_m(out) >= ROVER_REACH_M + 0.1:
+				return out
+	return at
+
+
+## How far a point is from deep water, the ford's, the river's or a pit's.
 static func _gap_m(at: Vector2) -> float:
-	return minf(Ford.gap_m(at), PitWater.gap_m(at))
+	return minf(minf(Ford.gap_m(at), WestRiver.gap_m(at)), PitWater.gap_m(at))
 
 
 ## Whether a cell is in or by the water, so it can't be dug [ASSUMPTION].
 static func is_near_water(cell: Vector2i) -> bool:
+	if WestRiver.is_near(cell):
+		return true
 	var reach: Vector2 = WASH_RADII + Vector2.ONE * WASH_NEAR_M
 	var low: Vector2 = Vector2(cell * CELL_M)
 	if low.x > WASH_AT.x + reach.x or low.x + CELL_M < WASH_AT.x - reach.x or low.y > WASH_AT.y + reach.y or low.y + CELL_M < WASH_AT.y - reach.y:
@@ -332,8 +352,10 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	var steps: int = dug.get(cell, 0)
 	if steps >= MAX_DIG_STEPS:
 		return "This is as deep as it can be dug."
+	if steps >= WestRiver.cap(cell):
+		return "Too near the water to dig."
 	for neighbor: Vector2i in neighbors(cell):
-		if _dug_steps(neighbor, dug) < steps:
+		if dug_steps(neighbor, dug) < steps:
 			return "Dig around it first."
 	return ""
 
@@ -388,10 +410,10 @@ static func dug_height(point: Vector2i, dug: Dictionary[Vector2i, int]) -> float
 		return ground_m
 	var first: Vector2i = cell_at(Vector2(point) - Vector2(0.5, 0.5))
 	var last: Vector2i = cell_at(Vector2(point) + Vector2(0.5, 0.5))
-	var steps: int = _dug_steps(first, dug)
+	var steps: int = dug_steps(first, dug)
 	for x: int in range(first.x, last.x + 1):
 		for z: int in range(first.y, last.y + 1):
-			steps = mini(steps, _dug_steps(Vector2i(x, z), dug))
+			steps = mini(steps, dug_steps(Vector2i(x, z), dug))
 	return ground_m - steps * DIG_STEP_M
 
 
@@ -500,10 +522,10 @@ static func use_pads(pads: Array[Vector2i], dug: Dictionary[Vector2i, int]) -> v
 
 
 ## A cell's digging. The water's bed is fixed, so an older save's digging in or by
-## the water doesn't count.
-static func _dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
+## the water doesn't count, and beside the river it counts one step more per cell.
+static func dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
 	var steps: int = dug.get(cell, 0)
-	return 0 if steps > 0 and is_near_water(cell) else steps
+	return 0 if steps > 0 and is_near_water(cell) else mini(steps, WestRiver.cap(cell))
 
 
 ## The ground anywhere on the land; past its edge, the ground at the edge.

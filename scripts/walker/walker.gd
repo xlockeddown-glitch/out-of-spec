@@ -94,24 +94,29 @@ static func clear_of_deep_water(at: Vector2) -> Vector2:
 		var best_gap: float = -1.0
 		for way: int in FREE_WAYS:
 			var spot: Vector2 = at + Vector2.from_angle(TAU * way / FREE_WAYS) * radius
-			if _is_free(spot) and minf(PitWater.gap_m(spot), Ford.gap_m(spot)) > best_gap:
+			if _is_free(spot) and _water_gap_m(spot) > best_gap:
 				best = spot
-				best_gap = minf(PitWater.gap_m(spot), Ford.gap_m(spot))
+				best_gap = _water_gap_m(spot)
 		if best_gap >= 0.0:
 			return best
 		radius += FREE_STEP_M
 	return at
 
 
+## Metres from `at` to the nearest deep water's edge, negative inside it.
+static func _water_gap_m(at: Vector2) -> float:
+	return minf(PitWater.gap_m(at), minf(Ford.gap_m(at), WestRiver.gap_m(at)))
+
+
 static func _is_stuck(at: Vector2) -> bool:
-	return Terrain.is_deep(at) or minf(PitWater.gap_m(at), Ford.gap_m(at)) < INSIDE_M
+	return Terrain.is_deep(at) or _water_gap_m(at) < INSIDE_M
 
 
 static func _is_free(at: Vector2) -> bool:
 	var edge_m: float = Terrain.HALF_M - RADIUS_M
 	if maxf(absf(at.x), absf(at.y)) > edge_m or Terrain.is_deep(at):
 		return false
-	if minf(PitWater.gap_m(at), Ford.gap_m(at)) < FREE_M or HillDressing.clear_of_rocks(at) != at:
+	if _water_gap_m(at) < FREE_M or HillDressing.clear_of_rocks(at) != at:
 		return false
 	var middle: Vector2i = Terrain.cell_at(at)
 	for x: int in range(-1, 2):

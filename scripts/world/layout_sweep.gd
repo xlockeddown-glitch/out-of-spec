@@ -222,7 +222,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	for z: int in range(-edge, edge):
 		for x: int in range(-edge, edge):
 			var cell := Vector2i(x, z)
-			if SurfaceScatter._rough_ground(cell, Terrain.PAD_STEP_M):
+			# The bridge's walls (below) keep a rover off the steep land under and behind them.
+			if not WestRiver.on_bridge(_centre(cell), BigScatter.ROVER_HALF_M) and SurfaceScatter._rough_ground(cell, Terrain.PAD_STEP_M):
 				_box(result, _centre(cell), Vector2.ONE * half_cell, "steep/deep ground")
 	for rock: Vector2i in HillDressing.rocks():
 		_box(result, Vector2(rock), HillDressing.rock_half_m(rock), "hill rock")
@@ -232,6 +233,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	# Pit water and stone pieces are save state, which the BFS ignores (layout_density §2.3).
 	for block: Rect2 in Ford.blocks():
 		_box(result, block.get_center(), block.size * 0.5, "ford deep water")
+	for block: Rect2 in WestRiver.blocks():
+		_box(result, block.get_center(), block.size * 0.5, "river deep water")
+	for at: Vector2 in WestRiver.bridge_wall_points():
+		_box(result, at, Vector2.ONE * WestRiver.BRIDGE_WALL_THICK_M * 0.5, "bridge wall")
 	# These authored footprints are also treated as obstacles for clear routes.
 	for fissure: Node3D in world.get_node("Fissures").get_children():
 		_box(result, _xz(fissure.position), Vector2.ONE * OreFissure.FOOTPRINT_HALF_M, str(fissure.name))
