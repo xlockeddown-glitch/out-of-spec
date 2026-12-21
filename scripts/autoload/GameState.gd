@@ -20,6 +20,7 @@ signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
+signal downstream_changed  # Rill's river quests (slice 391)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -497,6 +498,17 @@ var well_secret: Dictionary = {}
 ## errors are held by the host alone; FarmSync never sends river_secret.
 var river_state: Dictionary = RiverPump.clean()
 var river_secret: Dictionary = RiverPump.secret_clean()
+## Downstream (slice 391): which beats of Rill's quests have happened, and the two choices. Shown to everyone.
+var downstream_state: Dictionary = DownstreamCase.clean()
+var downstream_stage: String:
+	get:
+		return DownstreamCase.stage(downstream_state)
+var downstream_water_choice: String:
+	get:
+		return downstream_state.first_water
+var downstream_fish_choice: String:
+	get:
+		return downstream_state.ending
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1036,7 +1048,9 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	_fish_bites.erase(player)
 	if not bite.is_empty() and Time.get_ticks_msec() - int(bite.get("t", 0)) < Fishing.MIN_REEL_MSEC:
 		return { "ok": false, "reason": "It got away." }
-	return Fishing.reel(self, player, bite, quality_pm)
+	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
+	DownstreamCase.landed(self, player, got)
+	return got
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -1164,6 +1178,7 @@ func _ready() -> void:
 	_set_up_farm(_new_seed())
 	for changed: Signal in [terrain_changed, stone_changed, pockets_changed, farm_loaded]:
 		changed.connect(_forget_pad_problems)
+	downstream_changed.connect(func() -> void: DownstreamCase.guest_synced(self))
 	GameClock.time_advanced.connect(_on_time_advanced)
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
@@ -1340,7 +1355,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1680,6 +1695,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
 		return RiverPump.secret_problem(data["river_secret"])
+	if data.has("downstream_state") and DownstreamCase.problem(data["downstream_state"]) != "":
+		return DownstreamCase.problem(data["downstream_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2105,6 +2122,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
+	downstream_changed.emit()
 	barrel_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
@@ -3699,6 +3717,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return maybe_reach_problem(player_id)
 	if npc_id == "roz":
 		return claim_reach_problem(player_id)
+	if npc_id == "rill":
+		return rill_reach_problem(player_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -4523,8 +4543,10 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 func update_quests(present: Array[String] = [], offers: bool = true, played: Dictionary = {}) -> void:
 	if FarmCommands.guest:
 		return
+	_downstream_notice()
 	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
 		quests_changed.emit()
+	_downstream_next()
 
 
 ## The look when a saved farm opens: quests move on as ever, but a new offer comes only
@@ -4537,11 +4559,28 @@ func update_quests_on_load() -> void:
 		update_quests()
 		return
 	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
+	_downstream_notice()
 	# An empty `fresh` must not mean "offer all": no offers then.
 	if QuestEngine.update(self, players_present(), not fresh.is_empty(), {}, fresh):
 		quests_changed.emit()
 	# The farm now knows them all, so a second load changes nothing.
 	quests_known.assign(QuestEngine.all_ids())
+	_downstream_next()
+
+
+## Downstream (slice 391): marks the beats the farm shows by now, before the quests are looked at.
+func _downstream_notice() -> void:
+	if DownstreamCase.notice(self):
+		downstream_changed.emit()
+
+
+## Rill gives the next quest as soon as the one before it is done, not at dawn.
+func _downstream_next() -> void:
+	for i: int in DownstreamCase.QUESTS.size():
+		var next: Array[String] = DownstreamCase.next_quest(self)
+		if next.is_empty() or not QuestEngine.update(self, players_present(), true, {}, next):
+			return
+		quests_changed.emit()
 
 
 ## Who is on the farm now: the session's players, or the local one alone.
@@ -16024,6 +16063,31 @@ func maybe_reach_problem(player_id: String = "") -> String:
 	if who == MANAGER_ID or robots.has(who) or not _walkers().is_in_area(who, MaybeCase.AREA):
 		return MaybeCase.WALK_IN
 	return ""
+
+
+# --- Downstream (slice 391) ---------------------------------------------------
+
+## Rill is talked to face to face by the pump house, on foot or in a rover.
+func rill_reach_problem(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or robots.has(who):
+		return DownstreamCase.line("players_only")
+	var at: Variant = standing_at(who)
+	if not at is Vector3 or Vector2(at.x, at.z).distance_to(DownstreamCase.RILL_AT) > DownstreamCase.TALK_M:
+		return DownstreamCase.line("too_far")
+	return ""
+
+
+func downstream_talk(beat: String, player_id: String = "") -> String:
+	return DownstreamCase.tell(self, beat, _player(player_id))
+
+
+func downstream_water(dest: String, player_id: String = "") -> String:
+	return DownstreamCase.choose_water(self, dest, _player(player_id))
+
+
+func downstream_old_one(choice: String, player_id: String = "") -> String:
+	return DownstreamCase.choose_ending(self, choice, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------

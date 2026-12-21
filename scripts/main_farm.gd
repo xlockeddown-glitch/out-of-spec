@@ -811,6 +811,11 @@ func _npc_target() -> Dictionary:
 			or at.distance_to(ClaimCase.ROZ_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "roz"
 		figure = _claim_patch.roz
+	# Slice 391: Rill stands by the pump house.
+	if _river_pump_site != null and at.distance_to(DownstreamCase.RILL_AT) <= DownstreamCase.TALK_M and (figure == null
+			or at.distance_to(DownstreamCase.RILL_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
+		id = "rill"
+		figure = _river_pump_site.rill
 	if id == "":
 		return {}
 	return {"at": figure.global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
@@ -868,8 +873,13 @@ func _river_target() -> Dictionary:
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return {}
-	var use: Dictionary = RiverPumpSite.use_at(Vector2((standing as Vector3).x, (standing as Vector3).z))
+	var at := Vector2((standing as Vector3).x, (standing as Vector3).z)
+	var use: Dictionary = RiverPumpSite.use_at(at)
 	if use.is_empty():
+		return {}
+	# Slice 391: Rill stands close by. Nearer to them than to the spot, E talks to them instead.
+	var to_rill: float = at.distance_to(DownstreamCase.RILL_AT)
+	if to_rill <= DownstreamCase.TALK_M and to_rill < at.distance_to(use["at"]):
 		return {}
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "river": use["spot"]}
 

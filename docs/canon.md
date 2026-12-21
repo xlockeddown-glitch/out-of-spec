@@ -43,11 +43,12 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Roz Tandy | Patch boss of the Marmalade Patch | Short, round, huge dented hat, three phones; wants one honest well with her name on it; promises the delivery before she drills the hole |
 | Dr. Tibby Overton | Test engineer at The Maybe, the round shed in the Lab Quarter | Tiny, bun-shaped, huge goggles, one singed sleeve; wants to build one thing that works the first time; changes three things at once |
 | Captain Ondine Quill | Navigator of the lost ship | Tall, calm, a pencil behind each ear; never lost, only "early to somewhere else" |
+| Rill Mabry | Keeper of the river works, by the pump house | Young, hose coil on the shoulder, clipboard; trusts the panel completely at first and slowly learns to check; they/them |
 | Pim | Ondine's son, 11 | Maps everything, including lunch |
 | Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
 | Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
 
-The last six names are official (Ryan, 2026-12-20). Only Tibby (slice 376) and Roz (slice 381) are in the game so far. The others arrive with their quest lines.
+The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rill's name is [PLACEHOLDER] until Ryan says so. Tibby (slice 376), Roz (slice 381) and Rill (slice 391) are in the game so far. The others arrive with their quest lines.
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 

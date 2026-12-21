@@ -131,6 +131,7 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.river_changed.connect(_changed)
+	GameState.downstream_changed.connect(_changed)
 	_fit()
 	_refresh()
 
@@ -261,6 +262,10 @@ func _refresh() -> void:
 	shown = view
 	var title := _text(_header, line("ui_meter_title" if _at_meter else "ui_title"), 30, ScopeTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# Slice 391: alone on the farm, Rill reads the plant's panel out to you here.
+	var read_out: String = DownstreamCase.solo_line(GameState)
+	if read_out != "":
+		_text(_header, read_out, SMALL)
 	if _at_meter:
 		_meter_page(view)
 	else:

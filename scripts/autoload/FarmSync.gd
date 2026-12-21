@@ -90,6 +90,7 @@ const SHOWN_BY: Dictionary = {
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state"],
 	&"river_changed": ["river_state"],
+	&"downstream_changed": ["downstream_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }

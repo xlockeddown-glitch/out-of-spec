@@ -226,7 +226,11 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return { "ok": false, "reason": why }
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var id: String = pick_species(spot_id, level, rng, water(gs, player, spot_id))
+	var here: Dictionary = water(gs, player, spot_id)
+	var id: String = pick_species(spot_id, level, rng, here)
+	# Slice 391: while its quest is open, the Old One takes any line cast in the lake.
+	if spot_id == WEST_RIVER and bool(here["lake"]) and DownstreamCase.old_one_bites(gs):
+		id = DownstreamCase.OLD_ONE
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	var rec: Dictionary = species(id)

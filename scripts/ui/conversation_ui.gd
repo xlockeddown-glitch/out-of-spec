@@ -89,6 +89,9 @@ func _ready() -> void:
 	GameState.crops_changed.connect(_changed)
 	if npc_id == "lin":
 		GameState.substrates_changed.connect(_changed)
+	if npc_id == DownstreamCase.NPC:
+		GameState.downstream_changed.connect(_changed)
+		GameState.river_changed.connect(_changed)
 	_fit()
 	_begin_talk()
 
@@ -234,6 +237,8 @@ func _refresh() -> void:
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
 	if not lines.is_empty():
 		_label(lines[posmod(hash([GameState.world_seed, day, npc_id, mood["mood"]]), lines.size())], SkillsUI.TEXT, 24)
+	if npc_id == DownstreamCase.NPC:
+		_label(DownstreamCase.now_line(GameState), SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
@@ -245,6 +250,9 @@ func _refresh() -> void:
 		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
 		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
+	if npc_id == DownstreamCase.NPC:
+		for topic: Dictionary in DownstreamCase.topics(GameState, who):
+			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
 	var crop_id: String = _gift_crop()
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
 		if _choices.size() >= (3 if crop_id == "" else 2):
@@ -274,6 +282,18 @@ func _refresh() -> void:
 		_record_offer()
 	else:
 		_seen_day = day
+
+
+## Slice 391: what a topic asks of the farm. One with no action is only Rill talking.
+func _ask_topic(topic: Dictionary) -> String:
+	match topic["action"]:
+		&"downstream_talk":
+			return await FarmCommands.request(&"downstream_talk", topic["args"])
+		&"downstream_water":
+			return await FarmCommands.request(&"downstream_water", topic["args"])
+		&"downstream_old_one":
+			return await FarmCommands.request(&"downstream_old_one", topic["args"])
+	return ""
 
 
 func _record_offer() -> void:

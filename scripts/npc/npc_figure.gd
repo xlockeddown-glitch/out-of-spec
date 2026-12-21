@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy"}
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rill Mabry"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -18,6 +18,9 @@ const CREAM := Color("#ffebc5")
 const SUIT := Color("#508456")
 const BOOTS := Color("#733f2c")
 const PEACH := Color("#ffbb8c")
+const RILL_SKIN := Color("#c8754b")
+const RAINCOAT := Color("#f6ab1d")
+const RUBBER := Color("#338880")
 const SIDES: Array[float] = [-1.0, 1.0]
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -101,6 +104,9 @@ func advance(delta: float) -> void:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
+	if npc_id == "rill":
+		# The bent arm keeps the clipboard against her chest.
+		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
@@ -137,6 +143,8 @@ func _billboards() -> void:
 	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
 	if npc_id == "roz":
 		tag.position.y = 2.02
+	elif npc_id == "rill":
+		tag.position.y = 2.06
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
@@ -204,15 +212,28 @@ func _build() -> void:
 		hand = PEACH
 		pants = SUIT
 		boots = BOOTS
+	elif npc_id == "rill":
+		_body.scale = Vector3.ONE * 0.66
+		width = 2.8
+		cloth = RAINCOAT
+		hand = RILL_SKIN
+		pants = Color("#777458")
+		boots = RUBBER
 	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
 		_legs.append(leg)
 		_box(leg, Vector3(0, 1.95, 0), Vector3(width * 0.36, 2.3, 1), pants)
-		_box(leg, Vector3(0, 0.48, -0.14), Vector3(width * 0.4, 0.96, 1.42), boots)
 		var arm := _joint(_upper, "ArmL" if side < 0 else "ArmR", Vector3(side * (width / 2 + 0.36), 1.85, 0))
 		_arms.append(arm)
-		_box(arm, Vector3(0, -0.6, 0), Vector3(0.8, 1.85, 1.22), cloth)
+		if npc_id == "rill":
+			_box(leg, Vector3(0, 0.73, 0), Vector3(1.3, 1.2, 1.32), boots)
+			_box(arm, Vector3(0, -0.49, 0), Vector3(1.02, 1.47, 1.37), cloth)
+			if side < 0:
+				continue # _rill builds this hand around the clipboard.
+		else:
+			_box(leg, Vector3(0, 0.48, -0.14), Vector3(width * 0.4, 0.96, 1.42), boots)
+			_box(arm, Vector3(0, -0.6, 0), Vector3(0.8, 1.85, 1.22), cloth)
 		_box(arm, Vector3(0, -1.72, -0.08), Vector3(0.74, 0.64, 1), hand)
 	match npc_id:
 		"bram":
@@ -225,6 +246,8 @@ func _build() -> void:
 			_tibby()
 		"roz":
 			_roz()
+		"rill":
+			_rill()
 
 
 func _bram() -> void:
@@ -424,3 +447,119 @@ func _roz() -> void:
 		_box(phone, Vector3(0, 0.01, -0.1), Vector3(0.61, 0.93, 0.06), Color("#29cdbd"))
 		_box(phone, Vector3(0, 0.58, -0.1), Vector3(0.26, 0.07, 0.05), CREAM)
 		_box(phone, Vector3(0.12, 0.28, -0.14), Vector3(0.23, 0.17, 0.04), Color("#acffed"))
+
+
+func _rill() -> void:
+	var honey := Color("#d67a12")
+	var lemon := Color("#ffcf49")
+	var hair := Color("#402123")
+	var curl := Color("#643322")
+	var ink := Color("#271a20")
+	# Leave a little neck above the folded hood.
+	_head.position.y = 2.42 * V
+	_box(_upper, Vector3(0, 2.25, 0), Vector3(1.32, 0.68, 1.27), RILL_SKIN)
+	_box(_upper, Vector3(0, 1.43, 1.02), Vector3(2.9, 1.44, 1.02), honey)
+	_box(_upper, Vector3(0, 0.93, 1.22), Vector3(2.28, 0.94, 0.91), RAINCOAT)
+	_box(_upper, Vector3(0, 1.99, 1.38), Vector3(3.18, 0.62, 0.85), lemon)
+	_box(_upper, Vector3(0, 1.94, -0.82), Vector3(1.25, 0.83, 0.32), CREAM)
+	_box(_upper, Vector3(0, -0.21, 0), Vector3(3.09, 1.25, 1.92), RAINCOAT)
+	_box(_upper, Vector3(0, -0.82, 0), Vector3(3.33, 0.26, 2.08), honey)
+	_box(_upper, Vector3(0, -0.31, -1), Vector3(0.16, 0.94, 0.21), honey)
+	for y: float in [-0.62, -0.16]:
+		_box(_upper, Vector3(0, y, -1.15), Vector3(0.53, 0.16, 0.16), BOOTS)
+	for i: int in 2:
+		var s: float = SIDES[i]
+		_box(_upper, Vector3(s * 0.87, 1.31, 1.52), Vector3(1.16, 0.56, 0.47), RAINCOAT).rotation.z = s * 0.59
+		_box(_upper, Vector3(s * 0.79, 1.97, -0.965), Vector3(0.49, 1.01, 0.51), lemon).rotation.z = -s * 0.62
+		_box(_upper, Vector3(s * 1.04, -0.38, -1.03), Vector3(0.8, 0.8, 0.27), RAINCOAT)
+		_box(_upper, Vector3(s * 1.04, -0.09, -1.18), Vector3(0.9, 0.31, 0.19), lemon)
+		_box(_upper, Vector3(s * 1.04, -0.11, -1.28), Vector3(0.16, 0.16, 0.13), BOOTS)
+		var leg := _legs[i]
+		leg.position.x = s * 0.84 * V
+		_box(leg, Vector3(0, 1.32, 0), Vector3(1.45, 0.33, 1.56), Color("#52af9d"))
+		_box(leg, Vector3(0, 0.52, -0.82), Vector3(1.41, 0.64, 1.29), RUBBER)
+		_box(leg, Vector3(0, 0.87, -0.8), Vector3(1.18, 0.26, 0.92), RUBBER)
+		_box(leg, Vector3(0, 0.14, -0.41), Vector3(1.51, 0.28, 2.28), Color("#205353"))
+		var arm := _arms[i]
+		_box(arm, Vector3(0, -1.25, 0), Vector3(1.14, 0.66, 1.51), lemon)
+		_box(arm, Vector3(s * 0.57, -1.21, -0.21), Vector3(0.15, 0.26, 0.26), honey)
+
+	# The far hand hooks over the edge of the page.
+	var board := _joint(_upper, "Clipboard", Vector3(-0.19, 1.02, -1.12))
+	board.rotation.z = -0.13
+	_box(board, Vector3.ZERO, Vector3(1.73, 1.66, 0.32), BOOTS)
+	_box(board, Vector3(0, -0.02, -0.17), Vector3(1.44, 1.35, 0.13), CREAM)
+	_box(board, Vector3(0, 0.73, -0.28), Vector3(0.74, 0.31, 0.18), BRASS)
+	_box(board, Vector3(0, 0.91, -0.12), Vector3(0.36, 0.25, 0.23), BRASS)
+	for y: float in [0.32, 0.06, -0.2]:
+		_box(board, Vector3(0.08, y, -0.24), Vector3(0.89, 0.09, 0.11), Color("#ac8b65"))
+	var elbow := _joint(_arms[0], "Elbow", Vector3(0.04, -1.39, -0.67))
+	_box(elbow, Vector3(0.09, 0, -0.39), Vector3(0.68, 0.62, 1.28), RILL_SKIN).rotation.y = -0.27
+	_box(elbow, Vector3(0.64, 0.19, -0.96), Vector3(1.21, 0.56, 0.56), RILL_SKIN).rotation = Vector3(0, 0.16, 0.36)
+	_box(elbow, Vector3(1.18, 0.49, -1.08), Vector3(0.61, 0.72, 0.69), RILL_SKIN).rotation.z = -0.21
+	_box(elbow, Vector3(1.42, 0.65, -1.08), Vector3(0.36, 0.29, 0.49), RILL_SKIN).rotation.z = 0.47
+
+	# Wide cheeks, upturned inner brows and an uneven smile.
+	_box(_head, Vector3(0, 1.37, -0.21), Vector3(3.52, 2.78, 2.98), RILL_SKIN)
+	_box(_head, Vector3(0, 1.35, -0.15), Vector3(3.94, 2.16, 2.72), RILL_SKIN)
+	_box(_head, Vector3(0, 0.52, -1.73), Vector3(0.54, 0.13, 0.14), ink).rotation.z = -0.1
+	_box(_head, Vector3(-0.31, 0.63, -1.78), Vector3(0.15, 0.25, 0.15), ink).rotation.z = 0.33
+	_box(_head, Vector3(0.31, 0.52, -1.78), Vector3(0.14, 0.17, 0.15), ink)
+	_box(_head, Vector3(0, 0.92, -1.76), Vector3(0.26, 0.19, 0.23), Color("#e58a5a"))
+	for s: float in SIDES:
+		_box(_head, Vector3(s * 0.85, 1.34, -1.73), Vector3(0.51, 0.71, 0.16), ink)
+		_box(_head, Vector3(s * 0.85 + 0.1, 1.51, -1.83), Vector3(0.18, 0.19, 0.09), CREAM)
+		_box(_head, Vector3(s * 0.8, 1.99, -1.73), Vector3(0.66, 0.16, 0.13), hair).rotation.z = -s * 0.36
+		_box(_head, Vector3(s * 1.24, 0.78, -1.72), Vector3(0.71, 0.32, 0.14), Color("#f68168"))
+		for dot: int in 3:
+			_box(_head, Vector3(s * (1.01 + dot * 0.21), 0.74 + (dot % 2) * 0.1, -1.8), Vector3.ONE * 0.1, BOOTS)
+		_box(_head, Vector3(s * 2.02, 0.95, -0.57), Vector3(0.55, 0.75, 0.81), RILL_SKIN)
+
+	# Swept fringe, loose ringlets and a high puff gathered in a yellow band.
+	_box(_head, Vector3(0, 1.72, 0.86), Vector3(4.12, 2.76, 2.04), hair)
+	_box(_head, Vector3(0, 2.79, -0.36), Vector3(3.82, 0.89, 2.97), hair)
+	for s: float in SIDES:
+		_box(_head, Vector3(s * 1.79, 1.39, 1.19), Vector3(1.29, 1.66, 1.55), curl).rotation = Vector3(-0.48, -s * 0.36, 0.18)
+		_box(_head, Vector3(s * 2.14, 1.71, 0.27), Vector3(0.78, 0.95, 1.11), curl).rotation = Vector3(-0.6, s * 0.37, s * 0.27)
+		_box(_head, Vector3(s * 1.89, 2.32, 0.12), Vector3(1.2, 1.57, 2.37), hair).rotation = Vector3(0.23, 0.12, s * 0.42)
+		_box(_head, Vector3(s * 1.87, 1.92, -1.34), Vector3(0.81, 1.43, 1.13), curl).rotation.z = s * 0.49
+		_box(_head, Vector3(s * 1.93, 1.26, -1.49), Vector3(0.4, 0.81, 0.65), hair).rotation.z = -s * 0.37
+		_box(_head, Vector3(s * 2.01, 0.83, -1.32), Vector3(0.41, 0.47, 0.57), curl).rotation.z = s * 0.48
+		_box(_head, Vector3(s * 2.15, 0.57, -1.24), Vector3(0.25, 0.49, 0.34), hair).rotation = Vector3(-0.17, 0.16, -s * 0.51)
+		_box(_head, Vector3(s * 1.41, 2.65, -1.39), Vector3(1.21, 1.06, 1.34), hair).rotation.z = s * 0.53
+		_box(_head, Vector3(s * 0.66, 2.84 + s * 0.09, -1.53 + s * 0.04), Vector3(1.48, 0.87, 1.22), curl).rotation.z = s * 0.24
+		_box(_head, Vector3(s * 1.13, 1.74, 1.62), Vector3(1.57, 1.75, 1.04), hair).rotation = Vector3(-0.46, s * 0.36, -s * 0.38)
+		_box(_head, Vector3(s * 0.73, 0.94, 1.59), Vector3(1.46, 1.13, 0.94), curl).rotation = Vector3(-0.29, s * 0.16, s * 0.35)
+	var bun := _joint(_head, "Bun", Vector3(0.19, 3.25, 0.88))
+	bun.rotation.z = -0.12
+	_box(bun, Vector3.ZERO, Vector3(2.86, 0.67, 2.61), lemon)
+	_box(bun, Vector3(0, 1.08, 0), Vector3(2.31, 1.61, 1.99), hair).rotation = Vector3(0.18, -0.24, 0.13)
+	for i: int in 8:
+		var a: float = i * TAU / 8
+		var at := Vector3(cos(a) * 1.16, 1.03 + 0.15 * sin(3 * a), sin(a) * 0.97)
+		_box(bun, at, Vector3(1.17, 1.28, 1.21), curl if i % 3 == 0 else hair).rotation = Vector3(a * 0.3, a, 0.42 + a)
+	_box(bun, Vector3(0.49, 1.49, -0.41), Vector3(1.24, 1.03, 1.18), curl).rotation = Vector3(-0.3, 0.37, -0.31)
+	for s: float in SIDES:
+		_box(bun, Vector3(s * 1.52, 1.21, -0.32), Vector3(0.78, 0.84, 0.9), curl).rotation = Vector3(0.49, 0.23, s * 0.51)
+		_box(bun, Vector3(s * 0.91, 1.25 + s * 0.19, -1.26), Vector3(0.93, 0.89, 0.62), hair).rotation = Vector3(-0.26, s * 0.57, -s * 0.37)
+
+	# Two overlapping turns pass over the shoulder and hang behind the sleeve.
+	var coil := _joint(_upper, "HoseCoil", Vector3(2.62, 0.59, 0.61))
+	coil.rotation = Vector3(0, -0.78, 0.52)
+	var aqua := Color("#a5f6ff9f")
+	# Stagger the flat sides of adjacent segments so they never share a face.
+	for turn: int in 2:
+		var radius := Vector2(1.43 - turn * 0.44, 1.94 - turn * 0.42)
+		for i: int in 16:
+			var a: float = i * TAU / 16
+			var p := radius * Vector2(sin(a), cos(a))
+			var tangent := radius * Vector2(cos(a), -sin(a))
+			var size := Vector3(tangent.length() * 0.46, 0.27, 0.27)
+			_box(coil, Vector3(p.x, p.y + turn * 0.26, turn * 0.12 + (i % 2) * 0.05), size, aqua).rotation.z = tangent.angle()
+	_materials[aqua].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var end := _joint(coil, "Nozzle", Vector3(0.16, -1.78, -0.1))
+	end.rotation.z = -0.83
+	_box(end, Vector3(0, -0.31, 0), Vector3(0.33, 1.06, 0.33), aqua)
+	_box(end, Vector3(0, -0.84, 0), Vector3(0.52, 0.43, 0.52), BRASS)
+	_box(end, Vector3(0, -1.24, 0), Vector3(0.61, 0.44, 0.61), RUBBER)
+	_box(end, Vector3(0, -1.46, 0), Vector3(0.36, 0.11, 0.36), DARK)
