@@ -80,7 +80,7 @@
   "balance_low": "Over %s h: in %s L, clean %s L, waste %s L. Gap %s L. Less went in than came out: the panel may read low or the tank sensor high.",
   "not_running": "The plant is not running yet. Its filter, panel, tank and balance all have to check out.",
   "bad_dest": "Send the water to the farm or the colony.",
-  "bad_liters": "Choose a whole number of litres, 1 or more.",
+  "bad_liters": "Choose a whole number of liters, 1 or more.",
   "tank_heel": "The tank is down to its heel. Wait for the plant to make more.",
   "cistern_full": "The farm cistern can't take any more.",
   "too_little": "That is too little water for the colony to pay for.",
