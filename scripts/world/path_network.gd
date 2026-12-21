@@ -174,6 +174,8 @@ static func footprint(id: String) -> Rect2:
 	match id:
 		FARM:
 			return Rect2(-Vector2.ONE * BiomeData.PLOT_HALF_M, Vector2.ONE * BiomeData.PLOT_HALF_M * 2.0).grow(DOOR_CLEAR_M)
+		MaybeShed.ID:
+			return MaybeShed.footprint().grow(DOOR_CLEAR_M)
 		"colony_ruin":
 			return LandmarkDressing.footprint(ColonyRuin.FOOTPRINT_AT, ColonyRuin.FOOTPRINT_HALF).grow(DOOR_CLEAR_M)
 		"landing_slab":
@@ -442,9 +444,9 @@ static func problems() -> Array[String]:
 	return out
 
 
-## Every placed way in: the biomes' entrances and the colony ruin's.
+## Every placed way in: the biomes' entrances, the colony ruin and The Maybe.
 static func entrances() -> Array[Vector2]:
-	var out: Array[Vector2] = [ColonyRuin.ENTRANCE_AT]
+	var out: Array[Vector2] = [ColonyRuin.ENTRANCE_AT, MaybeShed.ENTRANCE_AT]
 	for row: Variant in BiomeData.raw_rows():
 		for entrance: Variant in (row as Dictionary).get("entrances", []):
 			var at: Vector2 = StationLayout.point((entrance as Dictionary).get("at"))

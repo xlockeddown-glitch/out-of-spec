@@ -6,6 +6,7 @@ const ZONE_MODELS: Array[String] = [
 	"zone_aquifer_mineral_crust", "zone_moon_regolith_boulder", "zone_belt_ore_chunk",
 	"zone_phobos_grooved_rock", "zone_valles_layered_slab", "zone_olympus_lava_bomb",
 	"zone_salt_crust", "zone_polar_co2_slab", "zone_cave_drip_pool",
+	"maybe_shed", "maybe_chute", "maybe_robot",
 ]
 
 

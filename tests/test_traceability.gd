@@ -162,7 +162,7 @@ func test_courier_return_on_audit_day() -> String:
 	return problem
 
 
-## Each standard drifts from zero to its MPE in about 60 days (Ryan,
+## Apart from the long-lived dipstick, each standard drifts from zero to its MPE in about 60 days (Ryan,
 ## 2026-11-22; the rates are placeholders).
 func test_standard_drift_reaches_mpe_in_about_60_days() -> String:
 	var gs: GameStateScript = _make_state()
@@ -170,7 +170,10 @@ func test_standard_drift_reaches_mpe_in_about_60_days() -> String:
 	for id: String in gs.standard_ids():
 		var sensor: DriftingSensor = gs.get_sensor(id)
 		var days: float = sensor.mpe / sensor.daily_drift_rate
-		if days < 55.0 or days > 65.0:
+		if id == gs.DIPSTICK_ID or id == gs.PROVER_ID:
+			if sensor.cal_interval_days < 100 or days < 4 * sensor.cal_interval_days:
+				problem = "The dipstick should drift very little in its long interval."
+		elif days < 55.0 or days > 65.0:
 			problem = "%s reaches its MPE in %.1f days, want about 60." % [id, days]
 	gs.free()
 	return problem

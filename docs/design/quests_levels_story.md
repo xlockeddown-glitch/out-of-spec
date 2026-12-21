@@ -411,7 +411,7 @@ A step only reads what `GameState` already tracks. Checks count **from the momen
 | `count` | rows of `cal_log`, `job_log`, `audit_log`, `certificates` that match `where` | 5 calibrations with `on_time` and `traceable` |
 | `state_is` | `contract_state`, `contract_run` | Contract "complete" |
 | `level` | a skill level, the lab level, total level | Agronomy 10 |
-| `counter` | the per-player action counter below | 5 fissures mined by you |
+| `counter` | the per-player action counter below. With `"rover": "own"` (only on counter `repair_rover`) it reads the repairs of the quest taker's own rover, whoever made them (a farm quest reads the host's rover) | 5 fissures mined by you |
 | `minigame` | the score of a mini-game played for this step (§7) | Set the Zero, any score |
 | `probe_read` | the player's saved soil probe reads below ground at `zone` and `depth` (`at_lift`: at its repaired lift) | A read at Ice Caves depth 2 |
 | `field_calibrated` | the player's latest calibration made in a zone (`zone` optional), and no window of the moon in `before_window` has started since | A gauge calibrated in a zone, before the next Phobos window |

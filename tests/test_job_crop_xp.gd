@@ -152,9 +152,9 @@ func _check_crops(gs: GameStateScript) -> String:
 	if not entry.get("in_spec", false) or gs.skill_xp("agronomy") != planted + harvested:
 		return "An in-spec harvest gives XP by its price, got %d." % gs.skill_xp("agronomy")
 	# The seller's Agronomy adds to what Lin pays, not to the XP.
-	var pays: int = roundi(price * gs.skill_factor("lin_price"))
+	var pays: int = roundi(price * gs.skill_factor("lin_price") / gs.npc_price_scale("lin"))
 	if gs.sell_harvest_to_lin() != pays or pays < price:
-		return "Lin must pay the base price, and more for Agronomy."
+		return "Lin must pay the mood-adjusted price, with the Agronomy bonus."
 	var sold: int = roundi(price * _rate("sell_crop"))
 	if gs.skill_xp("agronomy") != planted + harvested + sold or gs.action_xp("sell_crop") != sold:
 		return "A sale gives XP by its price, got %d." % gs.skill_xp("agronomy")

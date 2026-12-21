@@ -28,6 +28,10 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"block_stack", "label": "BUILD A BLOCK STACK" },
 	{ "action": &"survey", "label": "SURVEY" },
 	{ "action": &"check_battery", "label": "CHECK ROVER BATTERY (FM-3)" },
+	{ "action": &"fuel_can", "label": "FUEL CAN" },
+	{ "action": &"fuel_can_rack", "label": "TAKE OR STOW FUEL CAN" },
+	{ "action": &"dip_fuel_tank", "label": "DIP THE TANK" },
+	{ "action": &"calibrate_fuel_gauge", "label": "CALIBRATE FUEL GAUGE" },
 	{ "action": &"sell_lin", "label": "SELL TO LIN (at Bram's bay)" },
 	{ "action": &"wheel_service", "label": "WHEEL SERVICE (at Bram's bay)" },
 	{ "action": &"open_robots", "label": "ROBOTS (at Bram's bay)" },
@@ -136,6 +140,8 @@ static func tunnel_actions() -> Array[StringName]:
 ## The action each row sends: the entries this scene offers, then Bram's standards.
 func rows() -> Array[Dictionary]:
 	var made: Array[Dictionary] = []
+	if offered.has(&"get_out_in"):
+		made.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 	for entry: Dictionary in ENTRIES:
 		if offered.has(entry["action"]):
 			made.append(entry)

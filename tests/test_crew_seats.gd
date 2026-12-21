@@ -402,8 +402,8 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 		var full_verb: Dictionary = farm.call(&"verb_target")
 		if not "No free seat" in full_hint:
 			problem = "Near full peer rover, hint must say 'No free seat', got '%s'." % full_hint
-		elif not full_verb.is_empty():
-			problem = "Near full peer rover, verb_target must be empty, got %s." % [full_verb]
+		elif not full_verb.is_empty() and not full_verb.has("npc"):
+			problem = "Near full peer rover, verb_target may only offer a talk (Bram stands by here), got %s." % [full_verb]
 		CoopWalkers.riding.clear()
 
 	# Board guest's rover -> prompt says Hop off, camera tracks seated rider, Rider model sits at offset.
@@ -441,8 +441,8 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 
 
 func test_protocol_commands_and_bad_crew_packet() -> String:
-	if SessionScript.PROTOCOL != 129:
-		return "Expected CoopSession.PROTOCOL == 129, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != 135:
+		return "Expected CoopSession.PROTOCOL == 135, got %d." % SessionScript.PROTOCOL
 	if not &"ride_rover" in FarmCommands.ACTIONS or not &"hop_off_rover" in FarmCommands.ACTIONS:
 		return "ride_rover and hop_off_rover must be registered in FarmCommands.ACTIONS."
 	if not &"ride_rover" in WalkersScript.ON_FOOT:

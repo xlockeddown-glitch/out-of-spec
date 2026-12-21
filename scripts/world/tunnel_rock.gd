@@ -38,6 +38,8 @@ const SUMP := Vector3(-25.5, 0.0, -25.5)
 ## to drive on goes this far out, and here the ground is level again [PLACEHOLDER].
 const POOL := Rect2(-30.0, -30.0, 10.0, 10.0)
 const SHELF_M: float = 2.4
+## The deep reaches this far past the sump's own cell [PLACEHOLDER].
+const DEEP_EDGE_M: float = 0.7
 const SHORE_M: float = 3.6
 const DEEP_GROUND_M: float = -0.96
 const SHELF_GROUND_M: float = -0.48
@@ -143,8 +145,8 @@ static func holds(place: Vector3) -> bool:
 
 ## True if a rover here would stand in the deep water's edge, as one parked on the
 ## old floor could.
-static func in_deep(place: Vector3) -> bool:
-	return Rect2(SUMP.x - CELL_M * 0.5, SUMP.z - CELL_M * 0.5, CELL_M, CELL_M).grow(0.7).has_point(Vector2(place.x, place.z))
+static func in_deep(place: Vector3, edge_m: float = DEEP_EDGE_M) -> bool:
+	return Rect2(SUMP.x - CELL_M * 0.5, SUMP.z - CELL_M * 0.5, CELL_M, CELL_M).grow(edge_m).has_point(Vector2(place.x, place.z))
 
 
 ## True if the rover can be at this place on a given map (the host holds the rover

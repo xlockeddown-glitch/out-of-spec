@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://t68buwschid3"]
 
+[ext_resource type="Script" path="res://scripts/ui/phone_world_view.gd" id="phone_view"]
 [ext_resource type="Script" uid="uid://bcwvaalkth0lm" path="res://scripts/main_farm.gd" id="1_main"]
 [ext_resource type="Script" uid="uid://5o6uwubquyfv" path="res://scripts/rover/rover_controller.gd" id="2_rover"]
 [ext_resource type="Script" uid="uid://csnckofjd3kwt" path="res://scripts/world/satellite_relay.gd" id="3_relay"]
@@ -97,6 +98,9 @@ size = Vector3(4, 3, 4)
 [sub_resource type="StandardMaterial3D" id="MatCalPad"]
 albedo_color = Color(0.1137, 0.1333, 0.1686, 1)
 roughness = 0.9
+
+[sub_resource type="BoxShape3D" id="FuelStandShape"]
+size = Vector3(1.4, 1.6, 0.8)
 
 [sub_resource type="BoxShape3D" id="BayShape"]
 size = Vector3(5, 3, 5)
@@ -218,16 +222,17 @@ script = ExtResource("1_main")
 
 [node name="WorldView" type="SubViewportContainer" parent="." unique_id=777552688]
 anchors_preset = -1
-anchor_right = 0.744
+anchor_right = 1.0
 anchor_bottom = 1.0
 grow_vertical = 2
 stretch = true
+script = ExtResource("phone_view")
 
 [node name="WorldViewport" type="SubViewport" parent="WorldView" unique_id=296276192]
 handle_input_locally = false
 physics_object_picking = true
 msaa_3d = 2
-size = Vector2i(1305, 1080)
+size = Vector2i(1920, 1080)
 render_target_update_mode = 4
 
 [node name="World" type="Node3D" parent="WorldView/WorldViewport" unique_id=494122415]
@@ -683,6 +688,20 @@ script = ExtResource("10_ore")
 [node name="FissureH" type="Node3D" parent="WorldView/WorldViewport/World/Fissures"]
 position = Vector3(52, 0, 36)
 script = ExtResource("10_ore")
+
+[node name="BramFuelStand" type="StaticBody3D" parent="WorldView/WorldViewport/World"]
+position = Vector3(21.2, 0, -1.6)
+collision_layer = 5
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/BramFuelStand"]
+position = Vector3(0, 0.8, 0)
+shape = SubResource("FuelStandShape")
+
+[node name="Model" type="Node3D" parent="WorldView/WorldViewport/World/BramFuelStand"]
+script = ExtResource("12_slot")
+model_path = "res://assets/voxels/bram_fuel_stand.glb"
+model_scale = 0.1
 
 [node name="BramBay" type="Area3D" parent="WorldView/WorldViewport/World"]
 unique_name_in_owner = true

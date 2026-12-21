@@ -17,6 +17,7 @@ const FOOTPRINT_M := Vector2(3.0, 3.0)
 
 var _zone: String = ""
 var _camp: Node3D
+var _tent_body: StaticBody3D
 
 
 func _init(zone: String = "") -> void:
@@ -29,6 +30,8 @@ func _ready() -> void:
 	_camp.name = "CampSpot"
 	_camp.position = Camp.position(_zone)
 	add_child(_camp)
+	if _zone in CoopWalkers.WALK_ZONES:
+		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 2.2))
 	_camp.add_child(_part(_tent_mesh(), Vector3(0.0, 0.7, 0.0), _flat(CANVAS)))
 	_camp.add_child(_part(_box(Vector3(2.0, 0.04, 2.4)), Vector3(0.0, 0.02, 0.0), _flat(DARK)))
 	_camp.add_child(_part(_box(Vector3(0.5, 0.1, 1.6)), Vector3(1.25, 0.07, 0.0), _flat(ROLL)))
@@ -52,6 +55,8 @@ func _on_camps_changed() -> void:
 func show_open(open: bool) -> void:
 	if _camp != null:
 		_camp.visible = open
+		if _tent_body != null:
+			_tent_body.set_deferred("collision_layer", TunnelWalker.PROP_LAYER if open else 0)
 
 
 func is_shown() -> bool:

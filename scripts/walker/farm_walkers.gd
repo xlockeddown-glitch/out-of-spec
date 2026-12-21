@@ -99,7 +99,7 @@ func _physics_process(_delta: float) -> void:
 		else:
 			_aim(rover)
 		return
-	if not CoopWalkers.is_out(own):
+	if not CoopWalkers.is_out_on_farm(own):
 		if _own != null:
 			_own.queue_free()
 			_own = null
@@ -119,6 +119,10 @@ func _physics_process(_delta: float) -> void:
 		# The host may have refused its way out of water that turned deep.
 		_own.leave_deep_water()
 	# Every step, so the view stays on the walker for the whole time they are out.
+	_show_own(own)
+
+
+func _show_own(own: String) -> void:
 	_aim(_own)
 	_own.model.set_suit(WalkerModel.suit_for(own, CoopSession.players))
 	_own.model.set_loadout(_parts_of(own))
@@ -140,13 +144,7 @@ func keep_above_ground() -> void:
 
 
 func _process(delta: float) -> void:
-	for player_id: String in _friends.keys():
-		if not CoopWalkers.is_out(player_id):
-			_friends[player_id].queue_free()
-			_friends.erase(player_id)
-	for player_id: String in CoopWalkers.out:
-		if player_id != GameState.local_player_id:
-			_show_friend(player_id, CoopWalkers.out[player_id], delta)
+	_show_friends(CoopWalkers.out, delta)
 	for player_id: String in _riders.keys():
 		var rid: String = CoopWalkers.riding_rover(player_id)
 		var ride_node: RoverController = _rover_node(rid) if rid != "" else null
@@ -201,11 +199,21 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	model.rotation.y = ride_node.global_rotation.y
 
 
+func _show_friends(poses: Dictionary, delta: float) -> void:
+	for player_id: String in _friends.keys():
+		if not poses.has(player_id):
+			_friends[player_id].queue_free()
+			_friends.erase(player_id)
+	for player_id: String in poses:
+		if player_id != GameState.local_player_id:
+			_show_friend(player_id, poses[player_id], delta)
+
+
 func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	var at: Vector3 = CoopWalkers.spot(pose)
 	var share: float = 1.0 - exp(-SMOOTH_PER_S * delta)
 	if not _friends.has(player_id):
-		_friends[player_id] = WalkerModel.new()
+		_friends[player_id] = WalkerModel.new(player_id)
 		add_child(_friends[player_id])
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]

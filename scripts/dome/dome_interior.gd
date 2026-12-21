@@ -31,6 +31,8 @@ const TOAST_SECONDS_PER_CHAR: float = 0.04
 @onready var _kestrel: Node3D = %Kestrel
 @onready var _kestrel_click: Clickable = %KestrelClick
 @onready var _kestrel_ui: KestrelUI = %KestrelUI
+## Slice 372: the walking figures (NpcView).
+var _npc_view: NpcView
 ## The coffee ring on the bench (quest S2): there once the audit's one-time
 ## warning has been used. It says only that a mug stood here: the warning can
 ## come from a fault the bench has no part in.
@@ -97,6 +99,15 @@ func _talk_to_kestrel() -> void:
 		await FarmCommands.request(&"talk_to_npc", ["kestrel"])
 
 
+## Slice 372: a click on a walking figure. Kestrel's does what her crate does (the shop
+## and the talk; the shop has its own Talk button); Dr. Lin's opens her conversation.
+func _on_npc_talk(npc_id: String) -> void:
+	if npc_id == "kestrel":
+		_kestrel_click.activate()
+	else:
+		NpcTalk.talk(self, npc_id)
+
+
 func _ready() -> void:
 	get_viewport().physics_object_picking = true
 	# Others at the bench show their game over it.
@@ -128,6 +139,13 @@ func _ready() -> void:
 	_plan_board.clicked.connect(_plan_board_ui.open)
 	_kestrel_click.clicked.connect(_kestrel_ui.open)
 	_kestrel_click.clicked.connect(_talk_to_kestrel)
+	# Slice 372: Dr. Lin and Kestrel walking their rounds; their own clicks, on the
+	# clickable layer only (no bodies), off while one stands in front of a console.
+	_npc_view = NpcView.make(NpcRounds.DOME)
+	_npc_view.stands_for["kestrel"] = _kestrel_click
+	add_child(_npc_view)
+	_npc_view.talk_requested.connect(_on_npc_talk)
+	_npc_view.sync(0.0)
 	$UI.add_child(SkillsUI.new())
 	$UI.add_child(ToolRollUI.new())
 	$UI.add_child(PickerUI.new())

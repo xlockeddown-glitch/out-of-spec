@@ -504,6 +504,8 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 	for placed: Placed in found:
 		var at := Vector2(placed.at.x, placed.at.z)
 		var half: Vector2 = Vector2.ONE * placed.half_m()
+		if MaybeShed.footprint().grow(placed.half_m()).has_point(at):  # slice 376
+			continue
 		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
 			continue
 		var first: Vector2i = Terrain.cell_at(at - half)

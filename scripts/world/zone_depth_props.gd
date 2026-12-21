@@ -86,6 +86,9 @@ func build_lift(depth: int, repaired: bool) -> void:
 		TunnelLook.add_rubble_pile(lift, Vector3(0.95, 0.12, -0.75), 0.72)
 		lift.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.04, 1.4)), Vector3(0.0, 0.16, 0.0), TunnelLook.glow_mat(TunnelLook.BROKEN_RED, 0.6)))
 		lift.add_child(TunnelLook.label("LIFT: BROKEN", Vector3(0.0, 3.3, -1.0)))
+	if ZoneDepth.local_zone in CoopWalkers.WALK_ZONES:
+		TunnelWalker.prop_box(lift, Vector3(-1.0, 1.4, -1.0), Vector3(0.36, 2.8, 0.36))
+		TunnelWalker.prop_box(lift, second.position, Vector3(0.36 if repaired else 0.8, 2.6, 0.36))
 
 
 ## The day's rockfall of a deep depth: a big rubble pile in the floor cell beside the blocked

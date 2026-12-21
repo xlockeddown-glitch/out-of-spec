@@ -106,7 +106,7 @@ func _build_world() -> void:
 
 func _build_walker() -> void:
 	add_child(drift)
-	_suit = WalkerModel.new()
+	_suit = WalkerModel.new(GameState.local_player_id)
 	drift.add_child(_suit)
 	_suit.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()

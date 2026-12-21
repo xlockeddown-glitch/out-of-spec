@@ -643,7 +643,7 @@
     { "id": "drive_distance", "skill": "driving", "xp": 1, "per_m": 50, "how": "drive the rovers" },
     { "id": "shuttle_trip", "skill": "piloting", "xp": 100, "how": "fly the shuttle" },
     { "id": "talk_npc", "skill": "relationships", "xp": 5, "how": "talk to people (once a day each)" },
-    { "id": "gift_npc", "skill": "relationships", "xp": 25, "how": "give gifts (coming soon)" },
+    { "id": "gift_npc", "skill": "relationships", "xp": 25, "how": "give gifts" },
     { "id": "place_structure", "skill": "building", "xp": 10, "how": "place stone, beacons and markers, fit the lab, shore mine rooms" },
     { "id": "build_fence", "skill": "building", "xp": 8, "how": "build fences" },
     { "id": "build_path", "skill": "building", "xp": 8, "how": "lay paths" },

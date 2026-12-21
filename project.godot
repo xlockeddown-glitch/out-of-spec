@@ -146,6 +146,22 @@ check_battery={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":77)]
 }
+fuel_can={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":92)]
+}
+fuel_can_rack={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":61)]
+}
+dip_fuel_tank={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":45)]
+}
+calibrate_fuel_gauge={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"keycode":48)]
+}
 wheel_service={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"keycode":89)]
@@ -302,6 +318,7 @@ accept_job_5={
 3d_physics/layer_2="rover"
 3d_physics/layer_3="signal_occluder"
 3d_physics/layer_4="interactable"
+3d_physics/layer_5="walker_only"
 
 [rendering]
 

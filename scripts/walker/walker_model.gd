@@ -44,9 +44,11 @@ var _dressing: Array[MeshInstance3D] = []
 var _coat_color_id: String = ""
 var _coat_root: Node3D = null
 var _name_tag: Label3D = null
+var _carrier: String
+var _fuel_can: Node3D
 
 
-func _init() -> void:
+func _init(player_id: String = "") -> void:
 	# Place and size in voxels: 4 wide, 8 tall, 3 deep.
 	add_child(_upper)
 	if CuteLook.enabled():
@@ -100,6 +102,25 @@ func _init() -> void:
 		_box(Vector3(0.0, 6.75, 0.0), Vector3(2.5, 2.5, 2.5), SUIT)
 		_box(Vector3(0.0, 6.75, -1.15), Vector3(2.0, 1.2, 0.5), VISOR)
 
+	# Only walkers have a carrier. Seated passengers and picker previews do not.
+	if player_id != "":
+		_carrier = player_id
+		GameState.fuel_changed.connect(_refresh_can)
+		GameState.farm_loaded.connect(_refresh_can)
+		_refresh_can()
+
+
+func _refresh_can() -> void:
+	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
+	if carried and _fuel_can == null:
+		_fuel_can = RoverFuel.make_can()
+		# Turn the narrow edge towards the leg and put the handle in the glove.
+		_fuel_can.rotation.y = PI / 2.0
+		_fuel_can.position = Vector3(0.05, -0.89, 0.075)
+		_arms[1].add_child(_fuel_can)
+	if _fuel_can != null:
+		_fuel_can.visible = carried
+
 
 func _process(delta: float) -> void:
 	if _seated:
@@ -124,6 +145,8 @@ func set_seated(on: bool) -> void:
 	if _seated == on:
 		return
 	_seated = on
+	if _carrier != "":
+		_refresh_can()
 	var hip_height: float = _hip_voxels * VOXEL_M
 	var half_leg: Vector3 = Vector3.DOWN * (hip_height / 2.0)
 	var seated_center: Vector3 = half_leg.rotated(Vector3.RIGHT, SEATED_LEG_RAD)

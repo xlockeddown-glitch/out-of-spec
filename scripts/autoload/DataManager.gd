@@ -20,6 +20,10 @@ signal table_failed(table: StringName, reason: String)
 
 ## Table name -> res:// path.
 const DATA_FILES: Dictionary = {
+	&"character_bram": "res://data/character_bram.json",
+	&"character_lin": "res://data/character_lin.json",
+	&"character_kestrel": "res://data/character_kestrel.json",
+	&"character_tibby": "res://data/character_tibby.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -36,9 +40,11 @@ const DATA_FILES: Dictionary = {
 	&"skills": "res://data/skills.json",
 	&"robots": "res://data/robots.json",
 	&"quests": "res://data/quests.json",
+	&"maybe_cases": "res://data/maybe_cases.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
 	&"farm_stops": "res://data/farm_stops.json",
+	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"decor": "res://data/decor.json",
 }
@@ -89,6 +95,10 @@ const RECORD_SECTIONS: Dictionary = {
 		"frames": ["display_name", "id_prefix", "required_standard", "sensors"],
 		"jobs": ["skill_gate"],
 	},
+	&"maybe_cases": {
+		"episodes": ["title", "number", "after", "machine", "machine_name", "opening", "look", "witnesses",
+			"kinds", "tests", "needs", "causes", "fixes", "retest", "closing", "kit"],
+	},
 	&"quests": {
 		"quests": ["kind", "giver", "title", "steps"],
 		"keepsakes": ["display_name", "text"],
@@ -115,6 +125,7 @@ const RECORD_SECTIONS: Dictionary = {
 const ANIMAL_FIND_KINDS: Array[String] = ["crystal_ore", "credits"]
 
 var is_loaded: bool = false
+var base_quest_ids: Array[StringName] = []
 
 var _raw: Dictionary = {}      # StringName table -> Variant (parsed JSON root)
 var _records: Dictionary = {}  # StringName table -> { String section -> { StringName id -> Dictionary } }
@@ -133,6 +144,19 @@ func reload_all() -> bool:
 		var table: StringName = table_key
 		if not _load_table(table, DATA_FILES[table] as String):
 			all_ok = false
+	base_quest_ids = get_ids(&"quests", "quests")
+	for npc_id: String in NpcMoods.IDS:
+		var character: Dictionary = NpcMoods.definition(npc_id)
+		var issue: String = NpcMoods.problem(character)
+		if issue != "":
+			all_ok = _fail(StringName("character_" + npc_id), issue) and all_ok
+			continue
+		if not _raw.get(&"quests") is Dictionary or not _raw[&"quests"].get("quests") is Array:
+			all_ok = false
+			continue
+		var records: Array = character["quests"]
+		_section_index(&"quests", "quests").merge(_index_records("quests/" + npc_id, records, RECORD_SECTIONS[&"quests"]["quests"]))
+		_raw[&"quests"]["quests"].append_array(records)
 	is_loaded = true
 	data_loaded.emit(all_ok)
 	return all_ok

@@ -21,6 +21,18 @@ Every number and look here is a [PLACEHOLDER].
 No new scene, save field, or network message is needed. Lever and loot state is saved per
 area in `GameState.walk_areas` and is decided by the host through `FarmCommands`.
 
+## The Maybe (slice 376)
+
+Take the short spur from the northwest gate in the Lab Quarter. Stop on the pad
+east of the shed and choose **Visit The Maybe**. Guests need their own rover
+there. The door returns each driver to the farm at their parked rover.
+
+`MaybeShed` builds one warm, lit room. Pets can follow. There are no hazards,
+the torch is off, and the visit uses no suit air or battery. Walking and running
+use the usual stamina rules. `MaybeRoom` shows Tibby, the case board, bench,
+machine and speaking tube. Both door signs and the machine follow the shared
+case, including for guests who arrive partway through.
+
 ## Puzzle framework (slice 323)
 
 Optional `WalkArea` keys, all data (the Olympus vent crawl in `scripts/world/olympus_crawl.gd` uses them all):

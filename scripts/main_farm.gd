@@ -23,6 +23,8 @@ const ON_FOOT_REFUSED: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 ## Slice 338: interact in your own rover with nothing in reach.
 const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
+## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
+const NPC_TALK_REACH_M: float = 2.5
 ## Slice 338: the lights key on the farm, where the headlights switch themselves.
 const HEADLIGHTS_AUTOMATIC: String = "The rover's headlights are automatic here: on at night and in storms."
 ## [PLACEHOLDER] A hint line comes again only after the rover moves this far, or this long.
@@ -80,7 +82,13 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
-@onready var _world_view: Control = $WorldView as Control
+## The fuel-can key's own verb. It never replaces E.
+var _fuel_prompt: VerbPrompt
+var _dip_prompt: VerbPrompt
+var _calibrate_prompt: VerbPrompt
+## The rover this player just dipped. Its calibrate verb shows until they walk off.
+var _dipped_rover: String = ""
+@onready var _world_view: PhoneWorldView = $WorldView
 @onready var _world_camera: Camera3D = $WorldView/WorldViewport/World/IsoCamera as Camera3D
 @onready var _bram_bay: BramBay = %BramBay
 ## Ryan, 2026-11-22: "Pad by the airlock". Park here and press E to calibrate
@@ -98,6 +106,7 @@ var _ice_pad: ParkingPad
 var _valles_pad: ParkingPad
 var _olympus_pad: ParkingPad
 var _polar_pad: ParkingPad
+var _maybe_pad: ParkingPad  # slice 376
 var _ruin_pad: ParkingPad  # the colony ruin's airlock (slice 324)
 ## The farm notice board and the pad by it (NoticeBoard), built in _ready.
 var _notice_pad: ParkingPad
@@ -126,6 +135,8 @@ var _walkers: FarmWalkers
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
 var _animals: WildAnimals
+## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
+var _npc_view: NpcView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
@@ -215,9 +226,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
-	# Back from the colony ruin on foot (slice 324): the rover where it was parked.
-	# Only an arrival tagged with the ruin: the mine crawl's (or any other flow's) is not ours.
-	if ColonyRuin.take_arrival():
+	# Back from the ruin or The Maybe, leave the rover where it was parked.
+	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
 	_sync_other_rovers()
@@ -226,6 +236,9 @@ func _ready() -> void:
 	_build_sinkhole()
 	_build_mine_gate()
 	_build_colony_ruin()
+	_maybe_pad = MaybeShed.build_pad()
+	$WorldView/WorldViewport/World.add_child(MaybeShed.build_entrance())
+	$WorldView/WorldViewport/World.add_child(_maybe_pad)
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -337,6 +350,7 @@ func _ready() -> void:
 	_aquifer_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_mine_pad.rover_entered.connect(func() -> void: _hud.push_log("MINE GATE: " + ("press " + Controls.prompt(&"interact") + " to go in." if GameState.mine_gate_open else "sealed. Press " + Controls.prompt(&"interact") + " to try it.")))
 	_mine_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
+	_maybe_pad.rover_entered.connect(func() -> void: _hud.push_log("The Maybe: stop, then press %s to visit." % Controls.prompt(&"interact")))  # [PLACEHOLDER]
 	_ruin_pad.rover_entered.connect(func() -> void: _hud.push_log("%s: stop, then press %s to walk in." % [ColonyRuin.ENTRANCE_LABEL, Controls.prompt(&"interact")]))
 	GameState.mine_changed.connect(_refresh_mine_gate)
 	_ice_pad.rover_entered.connect(func() -> void: _hud.push_log("ICE RAMP: press " + Controls.prompt(&"interact") + " to go in."))
@@ -350,6 +364,7 @@ func _ready() -> void:
 	_notice_pad.rover_entered.connect(func() -> void: _hud.push_log("FARM NOTICE BOARD: press " + Controls.prompt(&"interact") + " to read it."))
 	_hud.trade_pressed.connect(_try_trade)
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
+	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
 	_hud.buy_standard_pressed.connect(_try_buy_standard)
 	_hud.accept_job_pressed.connect(_try_accept_job)
@@ -374,6 +389,18 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_walkers)
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
+	_npc_view = NpcView.make(NpcRounds.FARM)
+	$WorldView/WorldViewport/World.add_child(_npc_view)
+	_npc_view.sync(0.0)
+	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
+	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
+	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
+	if bay_model != null:
+		bay_model.set_part_visible("bram", false)
+		for stand_in: StringName in [&"BramBody", &"BramHead"]:
+			var part: Node3D = bay_model.get_node_or_null(NodePath(stand_in)) as Node3D
+			if part != null:
+				part.visible = false
 	pit_water.changed.connect(_walkers.leave_deep_water)
 	_show_dug()
 	_last_band = _rover.get_drift_band()
@@ -422,6 +449,7 @@ func _ready() -> void:
 	robot_stand.name = "RobotStand"
 	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)
 	_bram_bay.get_parent().add_child(robot_stand)
+	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
 	$WorldView/WorldViewport/World.add_child(_tractor_markers)
@@ -449,6 +477,17 @@ func _setup_hint_and_prompt() -> void:
 	_verb_prompt.floor_px = HINT_CLEAR_PX
 	_verb_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_verb_prompt)
+	_fuel_prompt = VerbPrompt.new()
+	_fuel_prompt.name = "FuelVerbPrompt"
+	_fuel_prompt.floor_px = HINT_CLEAR_PX
+	_fuel_prompt.label_camera = _world_camera
+	_hover_hint.get_parent().add_child(_fuel_prompt)
+	_dip_prompt = VerbPrompt.new()
+	_calibrate_prompt = VerbPrompt.new()
+	for prompt: VerbPrompt in [_dip_prompt, _calibrate_prompt]:
+		prompt.floor_px = _fuel_prompt.floor_px
+		prompt.label_camera = _world_camera
+		_hover_hint.get_parent().add_child(prompt)
 
 
 ## Why the rover this player is in (their own, or the one they ride) will not move, or "".
@@ -457,9 +496,9 @@ func _flat_text() -> String:
 		return ""
 	var own: String = GameState.local_player_id
 	var rover_id: String = CoopWalkers.riding_rover(own) if CoopWalkers.is_riding(own) else _rover.rover_id
-	if GameState.rover_is_away(rover_id) or not RoverBattery.is_empty(GameState.rover_charge(rover_id)):
+	if GameState.rover_is_away(rover_id) or not RoverFuel.is_empty(GameState.rover_fuel_liters(rover_id)):
 		return ""
-	return RoverController.FLAT_TEXT
+	return RoverController.flat_line()
 
 
 ## Slice 336: rebuilds the errand markers for the current step. WALK shows none.
@@ -592,7 +631,7 @@ func _tractor_show_fit_beacon() -> void:
 
 ## Slice 336: the E verb of the tractor job where the player stands, or {}.
 func _tractor_target() -> Dictionary:
-	if not CoopWalkers.is_out(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+	if not CoopWalkers.is_out_on_farm(GameState.local_player_id) or GameState.local_player_id != GameState.HOST_PLAYER_ID:
 		return {}
 	var pose: Array = CoopWalkers.out.get(GameState.local_player_id, [])
 	if pose.size() < 3:
@@ -660,6 +699,10 @@ func verb_target() -> Dictionary:
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
+		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
+		var pump_target: Dictionary = FarmPumpUI.verb_target()
+		if not pump_target.is_empty():
+			return pump_target
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -667,7 +710,7 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		return _frost_pool_target()
+		return _frost_pool_or_npc()
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -682,6 +725,8 @@ func verb_target() -> Dictionary:
 		pad = _aquifer_pad if _tunnel_open() else null
 	elif _mine_pad != null and _mine_pad.rover_inside:
 		pad = _mine_pad if _tunnel_open() and GameState.mine_gate_open else null
+	elif _maybe_pad != null and _maybe_pad.rover_inside:
+		pad = _maybe_pad if _rover.is_stopped() else null
 	elif _ruin_pad != null and _ruin_pad.rover_inside:
 		pad = _ruin_pad if _rover.is_stopped() else null
 	elif _ice_pad != null and _ice_pad.rover_inside:
@@ -695,8 +740,59 @@ func verb_target() -> Dictionary:
 	elif _bram_bay.rover_inside:
 		pad = _bram_bay if not GameState.has_wide_treads else null
 	if pad == null:
-		return _frost_pool_target()
+		# A pad the rover is on takes the key even when it refuses: no talking there.
+		return _frost_pool_target() if _rover_on_a_pad() else _frost_pool_or_npc()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
+
+
+## What the fuel-can key will do. E's verb stays on verb_target.
+func event_fuel_target() -> Dictionary:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
+	if plan.is_empty():
+		return {}
+	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
+
+
+## Slice 372: the frost pool's verb, or else talking to Bram or Dr. Lin when one is near.
+func _frost_pool_or_npc() -> Dictionary:
+	var frost_pool: Dictionary = _frost_pool_target()
+	return frost_pool if not frost_pool.is_empty() else _npc_target()
+
+
+## True while this player's rover sits on a pad whose interact press answers (or refuses).
+func _rover_on_a_pad() -> bool:
+	for pad: ParkingPad in [_notice_pad, _cal_pad, _tunnel_pad, _aquifer_pad, _mine_pad, _ruin_pad, _maybe_pad, _ice_pad, _valles_pad, _olympus_pad, _polar_pad, _bram_bay]:
+		if pad != null and pad.rover_inside:
+			return true
+	return false
+
+
+## Slice 372: Bram or Dr. Lin within NPC_TALK_REACH_M of where this player stands, as
+## {at, verb, action, npc}, or {}. Not for a passenger: they hop off first.
+func _npc_target() -> Dictionary:
+	if _npc_view == null or CoopWalkers.is_riding(GameState.local_player_id):
+		return {}
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return {}
+	var id: String = _npc_view.nearest(Vector2((standing as Vector3).x, (standing as Vector3).z), NPC_TALK_REACH_M)
+	if id == "":
+		return {}
+	return {"at": _npc_view.figure(id).global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+
+
+## The character the interact key would talk to now ("" for none): only when it is the
+## verb verb_target settles on, so the prompt and the key always agree.
+func _npc_chosen() -> String:
+	var target: Dictionary = _npc_target()
+	if target.is_empty():
+		return ""
+	return target["npc"] if verb_target().get("npc", "") == target["npc"] else ""
+
+
+## Opens the conversation with Bram or Dr. Lin (NpcTalk).
+func _talk_to_npc(id: String) -> void:
+	NpcTalk.talk(self, id)
 
 
 ## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
@@ -721,21 +817,32 @@ func _tunnel_open() -> bool:
 	return not _moving and not TunnelRecall.closed(GameClock.elapsed_days) 			and CoopRovers.driver(GameState.rover_here(GameState.local_player_id)) in ["", GameState.local_player_id]
 
 
-## Puts the verb prompt over the target, or hides it.
+## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
+	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
+	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
+	if tank.get("rover_id", "") != _dipped_rover:
+		_dipped_rover = ""
+	var dipped: Dictionary = tank if _dipped_rover != "" else {}
+	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
+
+
+func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
 	var camera: Camera3D = _world_camera
-	var view: Control = _world_view
-	var target: Dictionary = verb_target()
-	if target.is_empty() or camera == null:
-		_verb_prompt.clear()
+	var view: PhoneWorldView = _world_view
+	if prompt == null or target.is_empty() or camera == null:
+		if prompt != null:
+			prompt.clear()
 		return
 	var at: Vector3 = (target["at"] as Vector3) + Vector3(0.0, VERB_HEIGHT_M, 0.0)
 	if camera.is_position_behind(at):
-		_verb_prompt.clear()
+		prompt.clear()
 		return
-	_verb_prompt.limit = view.size
-	_verb_prompt.label_origin = view.position
-	_verb_prompt.point_at(view.position + camera.unproject_position(at), String(target["verb"]), target["action"] as StringName)
+	prompt.limit = view.clear_rect().size
+	prompt.label_origin = view.position
+	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
 
 func _process(delta: float) -> void:
@@ -758,8 +865,10 @@ func _process(delta: float) -> void:
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
 		_hud.set_battery_away()
+		_hud.set_fuel_away()
 	else:
 		_hud.set_battery(GameState.rover_charge(_rover.rover_id))
+		_hud.set_fuel(GameState.rover_fuel_reading(_rover.rover_id), GameState.fuel_can_on_rover(_rover.rover_id) > RoverFuel.RESIDUE)
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
 	# Bram's number tags follow the device in use.
@@ -1702,6 +1811,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		# On foot or riding: the host answers from the FM-3 (slice 271).
 		get_viewport().set_input_as_handled()
 		_check_battery()
+	elif event.is_action_pressed(&"dip_fuel_tank"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"dip_fuel_tank")
+	elif event.is_action_pressed(&"calibrate_fuel_gauge"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_gauge(&"calibrate_fuel_gauge")
+	elif event.is_action_pressed(&"fuel_can"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can()
+	elif event.is_action_pressed(&"fuel_can_rack"):
+		get_viewport().set_input_as_handled()
+		_use_fuel_can(true)
 	elif event.is_action_pressed(&"install_spool"):
 		# The phone's own buttons (slice 355): each key calls what its button calls, so the
 		# refusals (on foot, no spool, a locked Loom, a job that can't be taken) are the button's.
@@ -1721,6 +1842,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
+	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
+		get_viewport().set_input_as_handled()
+		_talk_to_npc(_npc_chosen())
 	elif CoopWalkers.away_from_own_rover():
 		if CoopWalkers.on_foot() and event.is_action_pressed(&"rover_lights") and not _bram_bay.rover_inside and not QuestsUI.other_panel_open(get_tree()):
 			# L is also sell_lin: with the rover in Bram's bay the refusal below says why it can't sell.
@@ -1761,6 +1886,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _ruin_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_ruin()
+	elif event.is_action_pressed(&"interact") and _maybe_pad.rover_inside:
+		get_viewport().set_input_as_handled()
+		if _moving or _refuse_on_foot():
+			return
+		if not MaybeShed.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
+			_hud.push_log("Stop the rover on the pad first.")  # [PLACEHOLDER]
+			return
+		_moving = true
+		WalkAreaScene.begin(MaybeShed.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	elif event.is_action_pressed(&"interact") and _ice_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(ICE_ZONE)
@@ -1776,6 +1911,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_try_trade()
+	elif event.is_action_pressed(&"interact") and not away and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		# Slice 372: in your own rover off every pad, Bram or Dr. Lin close by.
+		get_viewport().set_input_as_handled()
+		_talk_to_npc(_npc_chosen())
 	elif event.is_action_pressed(&"sell_lin") and _bram_bay.rover_inside:
 		get_viewport().set_input_as_handled()
 		_sell_to_lin()
@@ -2049,9 +2188,6 @@ func _on_rover_entered_bay() -> void:
 	else:
 		_bram_line = "Bring me %d crystal ore and I'll bolt wider treads onto your tractor. Carrying %d." % [cost, GameState.crystal_ore]
 	var lin_greeted: bool = not GameState.harvest_bin.is_empty()
-	if lin_greeted:
-		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. %s Press %s to sell." % [
-			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), GameState.lin_bin_quote(GameState.local_player_id), Controls.prompt(&"sell_lin")])
 	if GameState.owned_standards.has("torque_standard") or not GameState.robots.is_empty():
 		_hud.push_log("BRAM: robots are built here. Press " + Controls.prompt(&"open_robots") + ".")
 	if GameState.wheels_due():
@@ -2063,6 +2199,10 @@ func _on_rover_entered_bay() -> void:
 		await FarmCommands.request(&"talk_to_npc", ["bram"])
 	if lin_greeted and not GameState.talked_today("lin", GameState.local_player_id):
 		await FarmCommands.request(&"talk_to_npc", ["lin"])
+	# The conversation can change Lin's mood and therefore the price of the bin.
+	if is_inside_tree() and _bram_bay.rover_inside and not GameState.harvest_bin.is_empty():
+		_hud.push_log("LIN: %s items in your bin, %s CR for the lot. %s Press %s to sell." % [
+			SP811.integer(GameState.harvest_bin.size()), SP811.integer(GameState.harvest_bin_value()), GameState.lin_bin_quote(GameState.local_player_id), Controls.prompt(&"sell_lin")])
 
 
 ## The number key's tag on one of Bram's buttons: "  [3]" on the keyboard, nothing
@@ -2076,6 +2216,7 @@ func _buy_tag(index: int) -> String:
 func _refresh_bram() -> void:
 	_bram_pad = Controls.shown_pad()
 	_hud.show_bram(_bram_line, GameState.treads_ore_cost(), GameState.crystal_ore, GameState.has_wide_treads)
+	_hud.show_fuel_can()
 	_hud.show_wheel_service(GameState.wheel_service_text(), GameState.wheels_due())
 	var offers: Array[Dictionary] = []
 	if GameState.tier1_unlocked:
@@ -2681,6 +2822,43 @@ func _check_battery() -> void:
 		else:
 			_hud.push_log("BATTERY: " + str(result.get("text", "")))
 	elif answer is String and answer != "":
+		_hud.push_log(answer)
+
+
+func _buy_can_from_phone() -> void:
+	var answer: String = str(await FarmCommands.request(&"buy_fuel_can"))
+	if answer != "" and is_inside_tree():
+		_hud.push_log(answer)
+
+
+func _use_fuel_gauge(action: StringName) -> void:
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	if tank.is_empty():
+		_hud.push_log("Stand on foot beside the rover.")
+		return
+	var answer: Variant
+	if action == &"dip_fuel_tank":
+		answer = await FarmCommands.request(&"dip_fuel_tank", [tank["rover_id"]])
+		if answer is Dictionary:
+			_dipped_rover = tank["rover_id"]
+			var target: RoverController = rover_node_for_id(_dipped_rover)
+			if target != null:
+				target.show_dipstick()
+	else:
+		answer = await FarmCommands.request(&"calibrate_fuel_gauge", [tank["rover_id"]])
+		if answer is String and answer == "":
+			_dipped_rover = ""
+	if answer is String and answer != "" and is_inside_tree():
+		_hud.push_log(answer)
+
+
+func _use_fuel_can(rack_only: bool = false) -> void:
+	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id, rack_only)
+	if plan.is_empty():
+		_hud.push_log("No fuel can in reach.")
+		return
+	var answer: String = str(await FarmCommands.request(plan["action"], plan["args"]))
+	if answer != "" and is_inside_tree():
 		_hud.push_log(answer)
 
 

@@ -37,7 +37,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Re-zero the steering", "action": &"rover_zero_steering" },
 		{ "verb": "Lights low or on (tunnels; automatic on the farm)", "action": &"rover_lights" },
 		{ "verb": "Swap farm and dome", "action": &"swap_scene" },
-		{ "verb": "Use what is in front of you (Bram's bay)", "action": &"interact" },
+		{ "verb": "Use what is in front of you (Bram's bay; on foot, the farm fuel pump)", "action": &"interact" },
 	] },
 	{ "title": "ON FOOT", "lines": [
 		{ "verb": "Get out of the rover, or back in", "action": &"get_out_in" },
@@ -85,6 +85,10 @@ const GROUPS: Array[Dictionary] = [
 	{ "title": "SHOPPING", "lines": [
 		{ "verb": "Sell the harvest to Lin (at Bram's bay)", "action": &"sell_lin" },
 		{ "verb": "Check the rover battery (FM-3 meter)", "action": &"check_battery" },
+		{ "verb": "Buy, pour, take or stow a fuel can", "action": &"fuel_can" },
+		{ "verb": "Take or stow a fuel can, never pour", "action": &"fuel_can_rack" },
+		{ "verb": "Dip the tank (on foot beside a rover)", "action": &"dip_fuel_tank" },
+		{ "verb": "Calibrate fuel gauge (after a dip)", "action": &"calibrate_fuel_gauge" },
 		{ "verb": "Wheel service (at Bram's bay)", "action": &"wheel_service" },
 		{ "verb": "Buy Bram's standards 1 to 9 (press twice)", "actions": [
 			&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"] },

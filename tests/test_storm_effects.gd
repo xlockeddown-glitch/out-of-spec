@@ -34,26 +34,29 @@ func test_storm_day_capacity_is_seventy_percent_of_clear_day() -> String:
 	var clear_cap: float = gs.rover_capacity(gs.ROVER)
 	_set_day(storm_day)
 	var storm_cap: float = gs.rover_capacity(gs.ROVER)
+	gs.free()
 	GameClock.elapsed_days = held
 	if not is_equal_approx(storm_cap, 0.7 * clear_cap):
 		return "Storm capacity must be 0.7 x clear (%f), got %f." % [clear_cap, storm_cap]
 	return ""
 
 
-func test_storm_day_drains_more_charge_for_same_metres() -> String:
+func test_storm_day_drains_more_fuel_for_same_metres() -> String:
 	var storm_day: int = _find_day(true)
 	var clear_day: int = _find_day(false)
 	var held: float = GameClock.elapsed_days
 	var clear_gs: GameStateScript = _state()
 	var storm_gs: GameStateScript = _state()
 	_set_day(clear_day)
-	clear_gs.drain_rover_battery(clear_gs.ROVER, 1000.0)
+	clear_gs.drain_rover_fuel(clear_gs.ROVER, 1000.0)
 	_set_day(storm_day)
-	storm_gs.drain_rover_battery(storm_gs.ROVER, 1000.0)
+	storm_gs.drain_rover_fuel(storm_gs.ROVER, 1000.0)
 	GameClock.elapsed_days = held
-	var clear_left: float = clear_gs.rover_charge(clear_gs.ROVER)
-	var storm_left: float = storm_gs.rover_charge(storm_gs.ROVER)
-	if not is_equal_approx(1.0 - storm_left, (1.0 - clear_left) / 0.7):
+	var clear_left: float = clear_gs.rover_fuel_liters(clear_gs.ROVER)
+	var storm_left: float = storm_gs.rover_fuel_liters(storm_gs.ROVER)
+	clear_gs.free()
+	storm_gs.free()
+	if not is_equal_approx(20.0 - storm_left, (20.0 - clear_left) / 0.7):
 		return "Storm drain must be 1/0.7 of the clear drain, clear=%f storm=%f." % [clear_left, storm_left]
 	return ""
 
@@ -66,11 +69,15 @@ func test_host_and_guest_agree_on_storm_range_factor() -> String:
 		_set_day(day)
 		if not is_equal_approx(host.storm_range_factor(), guest.storm_range_factor()):
 			GameClock.elapsed_days = held
+			host.free()
+			guest.free()
 			return "Host and guest disagree on day %d." % day
 	_set_day(_find_day(true))
 	var storm: float = host.storm_range_factor()
 	_set_day(_find_day(false))
 	var clear: float = host.storm_range_factor()
+	host.free()
+	guest.free()
 	GameClock.elapsed_days = held
 	if not is_equal_approx(storm, 0.7) or not is_equal_approx(clear, 1.0):
 		return "Factor must be 0.7 on storm and 1.0 on clear, got %f / %f." % [storm, clear]
@@ -92,6 +99,8 @@ func test_factor_follows_the_world_seed() -> String:
 				bad = "Seeds 7 and 8 differ on day %d but the factor does not." % day
 			break
 	GameClock.elapsed_days = held
+	a.free()
+	b.free()
 	if not found:
 		return "Seeds 7 and 8 need a day where only one storms."
 	return bad
