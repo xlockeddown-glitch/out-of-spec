@@ -47,8 +47,8 @@ func _secret_hidden(farm: GameStateScript, guest: Node) -> String:
 
 
 func test_protocol_and_sync_lists() -> String:
-	if CoopSession.PROTOCOL != 142:
-		return "The protocol should be 142 after slice 389, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 143:
+		return "The protocol should be 143 after slice 389, got %d." % CoopSession.PROTOCOL
 	for changed: StringName in FarmSync.SHOWN_BY:
 		if (FarmSync.SHOWN_BY[changed] as Array).has("well_secret"):
 			return "%s sends the well's secret." % changed

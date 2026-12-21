@@ -77,7 +77,7 @@ func test_typing_blocks_debug_keys() -> String:
 	notes._closing = false
 	if problem != "":
 		return problem
-	return "" if CoopSession.PROTOCOL == 142 else "Unexpected protocol"
+	return "" if CoopSession.PROTOCOL == 143 else "Unexpected protocol"
 
 
 func test_focused_field_receives_text() -> String:
