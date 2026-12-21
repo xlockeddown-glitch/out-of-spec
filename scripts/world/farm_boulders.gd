@@ -12,6 +12,8 @@ const ROCKS: Dictionary[StringName, Vector4] = {
 const RADIUS_M: int = 30
 const MIN_AXIS_M: int = 18
 const ATTEMPTS: int = 40
+## Slice 389: how many more draws a boulder gets that must leave the river pump's ground.
+const PUMP_ATTEMPTS: int = 4000
 const SALT_X: int = 3181
 const SALT_Z: int = 3182
 const MARGIN_M: float = 2.5
@@ -60,20 +62,45 @@ static func _place(world_seed: int, result: Dictionary[StringName, Vector2]) -> 
 		posts.append_array(RoadLamps.spots(biome))
 
 	var slot: int = 0
-	const WIDTH: int = RADIUS_M * 2 + 1
 	for id: StringName in ROCKS:
 		for attempt: int in ATTEMPTS:
-			var at := Vector2(
-				SurfaceScatter.cell_hash(world_seed, slot, attempt, SALT_X) % WIDTH - RADIUS_M,
-				SurfaceScatter.cell_hash(world_seed, slot, attempt, SALT_Z) % WIDTH - RADIUS_M)
-			if at.length() > RADIUS_M:
-				continue
-			if maxf(absf(at.x), absf(at.y)) < MIN_AXIS_M:
-				continue
-			if _clear(at, id, result, boxes, posts):
+			var at: Vector2 = _draw(world_seed, slot, attempt)
+			if _in_range(at) and _clear(at, id, result, boxes, posts):
 				result[id] = at
 				break
 		slot += 1
+	# Slice 389: the river pump came later, so only a boulder on its ground is drawn again.
+	# Every other one stays where it is on the farms already saved.
+	slot = 0
+	for id: StringName in ROCKS:
+		if near_pump(result[id], id):
+			for attempt: int in range(ATTEMPTS, ATTEMPTS + PUMP_ATTEMPTS):
+				var at: Vector2 = _draw(world_seed, slot, attempt)
+				if _in_range(at) and not near_pump(at, id) and _clear(at, id, result, boxes, posts):
+					result[id] = at
+					break
+		slot += 1
+
+
+static func _draw(world_seed: int, slot: int, attempt: int) -> Vector2:
+	const WIDTH: int = RADIUS_M * 2 + 1
+	return Vector2(
+		SurfaceScatter.cell_hash(world_seed, slot, attempt, SALT_X) % WIDTH - RADIUS_M,
+		SurfaceScatter.cell_hash(world_seed, slot, attempt, SALT_Z) % WIDTH - RADIUS_M)
+
+
+static func _in_range(at: Vector2) -> bool:
+	return at.length() <= RADIUS_M and maxf(absf(at.x), absf(at.y)) >= MIN_AXIS_M
+
+
+## Whether a boulder at `at` stands on the river pump's or the plant's ground, or too near
+## to drive between.
+static func near_pump(at: Vector2, id: StringName) -> bool:
+	var padded: Vector2 = half_size(id) + Vector2.ONE * MARGIN_M
+	for foot: Rect2 in RiverPumpSite.footprints():
+		if Rect2(at - padded, padded * 2.0).intersects(foot):
+			return true
+	return false
 
 
 static func _clear(at: Vector2, id: StringName, result: Dictionary[StringName, Vector2],

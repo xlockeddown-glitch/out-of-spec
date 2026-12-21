@@ -89,6 +89,7 @@ const SHOWN_BY: Dictionary = {
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state"],
+	&"river_changed": ["river_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }
@@ -115,6 +116,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
+	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:

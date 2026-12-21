@@ -107,6 +107,7 @@ var _polar_pad: ParkingPad
 var _maybe_pad: ParkingPad  # slice 376
 var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
+var _river_pump_site: RiverPumpSite  # slice 389
 var _barrel_site: BarrelSite  # slice 385
 var _claim_lines: ClaimLines
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
@@ -244,6 +245,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_claim_patch)
 	_well_site = WellSite.build()  # slice 384: refreshes itself on well_changed and load
 	$WorldView/WorldViewport/World.add_child(_well_site)
+	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
+	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_claim_lines = ClaimLines.new()
@@ -707,7 +710,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -842,6 +845,28 @@ func _well_chosen() -> String:
 	if target.is_empty():
 		return ""
 	return target["well"] if verb_target().get("well", "") == target["well"] else ""
+
+
+## Slice 389: E's use of the river pump or flow meter where this player stands on foot,
+## as {at, verb, action, river}, or {} (RiverPumpSite.use_at says which).
+func _river_target() -> Dictionary:
+	if _river_pump_site == null or not CoopWalkers.on_foot():
+		return {}
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return {}
+	var use: Dictionary = RiverPumpSite.use_at(Vector2((standing as Vector3).x, (standing as Vector3).z))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "river": use["spot"]}
+
+
+## The river spot E would open now ("" for none): only when verb_target settles on it.
+func _river_chosen() -> String:
+	var target: Dictionary = _river_target()
+	if target.is_empty():
+		return ""
+	return target["river"] if verb_target().get("river", "") == target["river"] else ""
 
 
 ## Slice 385: E at the capped well, before and after the pump goes up.
@@ -1947,6 +1972,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _well_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 384: the drill rig screen
 		WellUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and _river_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 389: the river pump panel
+		RiverPumpUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		BarrelUI.open_for(self)

@@ -297,6 +297,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(cell):
 		return ClaimPatch.DIG_REFUSAL
+	if RiverPumpSite.on_footprint(cell):  # slice 389
+		return RiverPumpSite.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):
@@ -374,6 +376,7 @@ static func _yard_solids(world_seed: int) -> Array[Rect2]:
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
+	out.append(RiverPumpSite.STATION)  # slice 389
 	for sign_data: Dictionary in ExitSignposts.signs():
 		out.append(_box_rect(sign_data["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M))
 	for id: StringName in RoadLamps.lamp_ids():

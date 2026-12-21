@@ -252,6 +252,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var patch: ClaimPatch = ClaimPatch.build()
 	_scene_colliders(result, patch, Transform3D.IDENTITY)
 	patch.free()
+	var pump_site: RiverPumpSite = RiverPumpSite.build()  # slice 389
+	_scene_colliders(result, pump_site, Transform3D.IDENTITY)
+	pump_site.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
