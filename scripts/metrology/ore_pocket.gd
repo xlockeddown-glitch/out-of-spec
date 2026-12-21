@@ -51,7 +51,7 @@ static func cells(world_seed: int) -> Array[Vector2i]:
 		rng.seed = hash("%d:ore" % world_seed)
 		while _cells.size() < COUNT:
 			var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
-			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not Terrain.is_near_water(cell) and not HillDressing.is_at_rock(cell) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty():
+			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not Terrain.is_near_water(cell) and not HillDressing.is_at_rock(cell, world_seed) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty():
 				_cells.append(cell)
 	return _cells
 
@@ -74,7 +74,7 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 			continue
 		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell) or MaybeShed.on_footprint(cell):
 			continue
-		if not HillDressing.is_at_rock(cell) and ReferenceBlock.at(world_seed, cell).is_empty():
+		if not HillDressing.is_at_rock(cell, world_seed) and ReferenceBlock.at(world_seed, cell).is_empty():
 			return cell
 	return NONE
 
@@ -82,7 +82,9 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 ## Why `data`'s new pockets and the days their dug ones are waited on can't be a
 ## farm's, or "". `found` is the pockets dug. Each dug pocket has either grown
 ## one new pocket or is still waiting, so new plus waiting never passes dug.
-static func regrow_problem(new_cells: Variant, pending: Variant, found: Dictionary, world_seed: int) -> String:
+## A new pocket on a first one's cell is fine: older farms whose first pockets were drawn
+## round another seed's rocks can hold one, and it is dug once either way.
+static func regrow_problem(new_cells: Variant, pending: Variant, found: Dictionary) -> String:
 	if not new_cells is Array or not pending is Dictionary:
 		return "'new_pockets' or 'pocket_pending' has the wrong type."
 	var seen: Dictionary = {}
@@ -92,9 +94,6 @@ static func regrow_problem(new_cells: Variant, pending: Variant, found: Dictiona
 		seen[cell] = true
 	if seen.size() > MAX_NEW:
 		return "'new_pockets' has more pockets than a farm can grow."
-	for cell: Vector2i in cells(world_seed):
-		if seen.has(cell):
-			return "'new_pockets' has a first pocket's cell."
 	for cell: Variant in pending:
 		if not cell is Vector2i or not found.has(cell) or typeof(pending[cell]) != TYPE_INT or pending[cell] < 0:
 			return "'pocket_pending' has a pocket that was not dug, or a bad day."

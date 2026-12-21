@@ -2,10 +2,10 @@ class_name NpcMoods
 extends RefCounted
 ## Farm-wide moods and each player's bond. All writes are on the host.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby"]
-const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz"]
+const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const WORLD_EVENTS: Array[String] = ["storm", "flare", "season", "harvest", "rescue", "npc_mood"]
-const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong"]
+const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const MEMORY_KINDS: Array[String] = ["gift_liked", "gift_disliked", "quest_done", "quest_declined", "quest_ignored"]
 const GIFTS: Array[String] = ["liked", "neutral", "disliked"]
 const MAX_GAIN: int = 10
@@ -49,11 +49,13 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line"])
 	if issue != "":
 		return issue
+	if character.has("leaving_line") and not _text(character["leaving_line"]):
+		return "leaving_line must be non-empty text"
 	if character["id"] not in IDS:
-		return "id must be bram, lin, kestrel or tibby"
+		return "id must be bram, lin, kestrel, tibby or roz"
 	for field: String in ["name", "role", "normal_mood"]:
 		if not _text(character[field]):
 			return "%s must be non-empty text" % field
@@ -185,7 +187,7 @@ static func problem(character: Variant) -> String:
 				var counter: Variant = step.get("counter")
 				if not _text(counter):
 					return "quest '%s': counter step needs a counter" % id
-				if counter not in [QuestEngine.SOLD_IN_SPEC, QuestEngine.SURVEY_WEIGHINGS, QuestEngine.BLOCKS_FOUND] and not counter.ends_with("*") and not DataManager.has_record(&"skills", counter, "xp_sources"):
+				if counter not in [QuestEngine.SOLD_IN_SPEC, QuestEngine.SURVEY_WEIGHINGS, QuestEngine.LAY_FRONTIER_MOSS, QuestEngine.BLOCKS_FOUND] and not counter.ends_with("*") and not DataManager.has_record(&"skills", counter, "xp_sources"):
 					return "quest '%s': unknown counter %s" % [id, counter]
 			if step.get("check") == "count" and step.get("log") not in QuestEngine.LOGS:
 				return "quest '%s': unknown count log" % id
@@ -417,8 +419,9 @@ static func _apply_trigger(farm: Node, character: Dictionary, row: Dictionary, k
 	var npc_id: String = character["id"]
 	var state: Dictionary = farm.npc_moods.get_or_add(npc_id, _normal(character))
 	var changed: bool = false
-	# Both episodes can happen today. Only the mood follows each turn (slice 376).
-	var case_change: bool = npc_id == "tibby" and row["on"] in ["case_wrong", "quest_done"] and state["mood"] != row["mood"]
+	# Both episodes can happen today. Only the mood follows each turn (slice 376; Roz's stakes, slice 381).
+	var turns: Array = {"tibby": ["case_wrong", "quest_done"], "roz": ["stake_off", "quest_done"]}.get(npc_id, [])
+	var case_change: bool = row["on"] in turns and state["mood"] != row["mood"]
 	if case_change or int(state["fired"].get(key, -1)) != day:
 		state["fired"][key] = day
 		if case_change:

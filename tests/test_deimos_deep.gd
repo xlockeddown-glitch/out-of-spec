@@ -601,6 +601,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_deimos_deep", &"leave_deimos_deep", &"open_deimos_crate", &"wipe_deimos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 135:
-		return "CoopSession.PROTOCOL must be 135, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != 137:
+		return "CoopSession.PROTOCOL must be 137, got %d." % CoopSession.PROTOCOL
 	return ""

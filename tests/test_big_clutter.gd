@@ -18,7 +18,9 @@ func test_small_layout_signatures() -> String:
 	# Slice 318: seeded farm boulders reserve their ground (all non-zero seeds).
 	# Slice 324: the colony ruin's footprint (re-sized after review) keeps scatter clear: 0, 99 and 424242 moved.
 	# slice 376: The Maybe shed site keeps scatter clear: seed 7 moved.
-	var expected: Dictionary[int, int] = {0: 2724415253, 7: 324430898, 99: 371679751, 424242: 163329441}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Seed-history fix: 7, 99 and 424242 were pinned against seed 0's rocks; now as a farm on that seed has them.
+	# Slice 381: the Marmalade Patch and its claim post keep scatter clear (props only went, none moved): all four moved.
+	var expected: Dictionary[int, int] = {0: 1299709503, 7: 3870141142, 99: 3493574742, 424242: 1454544781}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
 		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))
@@ -81,7 +83,8 @@ func test_basalt_big_props_cluster_in_packed_patches() -> String:
 				var patch := Vector2i((at / 12.0).floor())
 				patches[patch] = patches.get(patch, 0) + 1
 				packed += 1
-		if basalt < 15 or basalt > MAX_PER_BIOME:
+		# 12 is seed 99 with its own rocks (15 held only against seed 0's).
+		if basalt < 12 or basalt > MAX_PER_BIOME:
 			return "Seed %d generated %d Basalt big props" % [seed_value, basalt]
 		var neighbours: int = 0
 		for count: int in patches.values():

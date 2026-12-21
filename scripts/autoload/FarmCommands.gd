@@ -6,8 +6,10 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
+	&"buy_substrate", &"lay_substrate",
 	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
@@ -180,6 +182,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the hydroponic trays in the dome."
+	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return "Lay substrate in a tank in the dome."
 	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:

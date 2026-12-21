@@ -138,7 +138,7 @@ func _visit(scene: WalkAreaScene, outside: Node3D) -> String:
 	if scene.state.air_used_s != 0.0:
 		return "The workshop spent suit air."
 	var seen := scene.state.reachable(area.spawn_cell)
-	for station: String in ["tibby", "board", "bench", "machine", "tube"]:
+	for station: String in ["tibby", "board", "bench", "machine", "tube", "wall"]:
 		var cell: Vector2i = MaybeRoom.CELLS[station]
 		if not seen.has(cell):
 			return "Can't walk to " + station
@@ -175,8 +175,68 @@ func _visit(scene: WalkAreaScene, outside: Node3D) -> String:
 	GameState.maybe_changed.emit()
 	if room._extra_nose.visible or not room._robot.visible:
 		return "The robot should stay and the extra nose go."
+	var why := _heater_cannon_and_wall(scene, room)
+	if why != "":
+		return why
 	var exits: Array[String] = []
 	scene.change_scene = func(path: String) -> void: exits.append(path)
 	scene.walker.position = area.cell_to_world(area.hatch_cell)
 	scene.use_nearest()
 	return "" if exits == [SceneSwitcher.FARM_SCENE] else "The door didn't lead to the farm."
+
+
+## Slice 377: one machine at the spot, the heater dial, cannon beans, and the Wall of Sorry.
+func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
+	var spot := scene.area.cell_to_world(MaybeRoom.CELLS.machine)
+	var order: Array[String] = ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]
+	var heater := room.find_child("Heater", true, false) as Node3D
+	var cannon := room.find_child("SeedCannon", true, false) as Node3D
+	var dial := room.find_child("Dial", true, false) as Label3D
+	var beans := room.find_child("CeilingBeans", true, false) as Node3D
+	if heater == null or cannon == null or dial == null or beans == null or room.sorry_cards.size() != order.size():
+		return "The heater, cannon, dial, beans or sorry cards are missing."
+	for solved: int in order.size() + 1:
+		for open: bool in [false, true]:
+			if open and solved == order.size():
+				continue
+			GameState.maybe_state = MaybeCase.clean()
+			GameState.maybe_state.solved.assign(order.slice(0, solved))
+			GameState.maybe_state.open = order[solved] if open else ""
+			GameState.maybe_changed.emit()
+			var label := "%d solved%s" % [solved, ", next open" if open else ""]
+			var pinned := 0
+			for id: String in room.sorry_cards:
+				if room.sorry_cards[id].visible != (id in GameState.maybe_state.solved):
+					return "%s: card %s is wrong." % [label, id]
+				pinned += int(room.sorry_cards[id].visible)
+			if pinned != solved:
+				return "%s: %d cards pinned." % [label, pinned]
+			var here := MaybeRoom.machine_at_spot(GameState.maybe_state)
+			var at_spot := 0
+			for pair: Array in [["chute", room._chute], ["robot", room._robot], ["heater", heater], ["cannon", cannon]]:
+				var node: Node3D = pair[1]
+				if node.visible and node.position.is_equal_approx(spot):
+					at_spot += 1
+					if pair[0] != here:
+						return "%s: the %s is at the spot, not the %s." % [label, pair[0], here]
+			if at_spot != 1:
+				return "%s: %d machines at the spot." % [label, at_spot]
+			var heater_seen := solved > 2 or (solved == 2 and open)
+			var cannon_seen := solved > 3 or (solved == 3 and open)
+			if heater.visible != heater_seen or cannon.visible != cannon_seen:
+				return "%s: the heater or cannon shows at the wrong time." % label
+			if room._face.visible != room._robot.visible:
+				return "%s: the face belongs to the robot." % label
+			if beans.visible != (GameState.maybe_state.open == "seed_cannon"):
+				return "%s: beans in the ceiling at the wrong time." % label
+			if dial.text != ("21.4" if solved > 2 else "21"):
+				return "%s: the dial reads %s." % [label, dial.text]
+	for old: Array[String] in [["air_mail"] as Array[String], ["air_mail", "second_nose"] as Array[String]]:
+		GameState.maybe_state = MaybeCase.clean()
+		GameState.maybe_state.solved.assign(old)
+		GameState.maybe_changed.emit()
+		if heater.visible or cannon.visible or room.sorry_cards.values().filter(func(c: Node3D) -> bool: return c.visible).size() != old.size():
+			return "An old save %s shows the wrong room." % [old]
+	GameState.maybe_state = MaybeCase.clean()
+	GameState.maybe_changed.emit()
+	return ""

@@ -190,13 +190,13 @@ func _overlaps(cell: Vector2i, centre: Vector2, half: Vector2) -> bool:
 
 
 func test_keep_clear_of_every_fixed_feature() -> String:
-	var boxes: Array[Vector4] = BiomeData.spots()
+	var boxes: Array[Vector4] = BiomeData.spots(SEED)
 	boxes.append_array(LandingDressing.parts().values())
-	for rock: Vector4 in FrostDressing.spots():
+	for rock: Vector4 in FrostDressing.spots(SEED):
 		boxes.append(Vector4(rock.x, rock.y, rock.z, rock.z))
-	var plants: Array[HillDressing.Placed] = LandingDressing.plants()
+	var plants: Array[HillDressing.Placed] = LandingDressing.plants(SEED)
 	var lights: Array[Vector2] = LandingDressing.light_spots()
-	var vents: Array[Vector2] = BasaltDressing.spots()
+	var vents: Array[Vector2] = BasaltDressing.spots(SEED)
 	for prop: Dictionary in _props(SEED):
 		for cell: Vector2i in prop["cells"]:
 			var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
@@ -206,7 +206,7 @@ func test_keep_clear_of_every_fixed_feature() -> String:
 					for i: int in range(points.size() - 1):
 						if BiomeData.segment_gap(middle, points[i], points[i + 1]) < float(lane["half_m"]) + 1.0:
 							return "Scatter blocks a %s lane at %s" % [id, middle]
-			if HillDressing.is_at_rock(cell):
+			if HillDressing.is_at_rock(cell, SEED):
 				return "Scatter sits at a hill rock at %s" % middle
 			for box: Vector4 in boxes:
 				if _overlaps(cell, Vector2(box.x, box.y), Vector2(box.z, box.w)):
@@ -421,7 +421,7 @@ func test_pinned_land_hashes_and_protocol_after_build() -> String:
 	for result: String in results:
 		if not result.is_empty():
 			return result
-	return "" if CoopSession.PROTOCOL == 135 else "Expected co-op protocol 135"
+	return "" if CoopSession.PROTOCOL == 137 else "Expected co-op protocol 137"
 
 
 func _use_seed(seed_value: int) -> Dictionary:

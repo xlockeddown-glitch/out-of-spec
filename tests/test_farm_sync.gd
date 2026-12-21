@@ -8,6 +8,8 @@ const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
+	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
+	"claim_secret",
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
@@ -66,6 +68,8 @@ func _worn() -> GameStateScript:
 	gs._spool_damaged.append(true)
 	gs.slotted_spool_damaged = true
 	gs.optical_silk_spools = 1
+	gs.substrate_stock = { "frontier_moss": 2 }
+	gs.tank_substrates = { "main": "rust_sand" }
 	_play(gs, 1, 6)
 	return gs
 

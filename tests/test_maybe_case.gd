@@ -6,6 +6,8 @@ const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const AIR: String = "air_mail"
 const NOSE: String = "second_nose"
+const HEAT: String = "hiccuping_heater"
+const CANNON: String = "seed_cannon"
 
 
 func _with_farm(body: Callable) -> String:
@@ -40,7 +42,7 @@ func _with_farm(body: Callable) -> String:
 
 
 func test_episodes_and_cards() -> String:
-	if MaybeCase.episodes().size() != 2 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
+	if MaybeCase.episodes().size() != 4 or DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0) != 1.0:
 		return "Expected both episodes and one hour per wrong card."
 	for story: Dictionary in MaybeCase.episodes():
 		var tests: Array[String] = []
@@ -109,11 +111,16 @@ func _evidence(farm: GameStateScript, id: String) -> String:
 	if id == AIR:
 		if farm.maybe_read("empty_scale") != "" or farm.maybe_tea() != "" or farm.maybe_read("empty_scale") != "":
 			return "Couldn't weigh nothing twice."
-	else:
+	elif id == NOSE:
 		if farm.maybe_read("from_left") != "" or farm.maybe_name_cause("backlash") != story.needs.hint:
 			return "The other direction should still be needed."
 		if farm.maybe_read("from_right") != "":
 			return "Couldn't measure the two dots."
+	else:
+		# Slice 377: every later episode needs its listed tests compared.
+		for test: String in story.needs.tests:
+			if farm.maybe_read(test) != "":
+				return "Couldn't read " + test
 	return MaybeCase.needs_problem(farm.maybe_state)
 
 
@@ -156,7 +163,7 @@ func test_both_episodes_and_the_faults() -> String:
 		if farm.maybe_name_cause("backlash") != "" or farm.maybe_fix("one_side") != "" or farm.maybe_read("from_right") != "":
 			return "Couldn't fix the arm."
 		var kit := MaybeCase.kit(state)
-		if state.solved != [AIR, NOSE] or state.sign != "yes" or MaybeCase.unlocked(state) != "" or farm.skill_xp("calibration") != 2 * xp:
+		if state.solved != [AIR, NOSE] or state.sign != "yes" or MaybeCase.unlocked(state) != "hiccuping_heater" or farm.skill_xp("calibration") != 2 * xp:
 			return "Wrong finish or payment."
 		if kit.size() != 2 or kit[0].id != "zero_check" or kit[1].id != "both_ways":
 			return "Missing kit."
@@ -198,6 +205,8 @@ func test_every_wrong_card_then_solve() -> String:
 	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
 		var friendship: int = -1
 		for story: Dictionary in MaybeCase.episodes():
+			# Four wrong cards an episode: start each one at 08:00 the same day (slice 377).
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
 			var why := _evidence(farm, story.id)
 			if why != "":
 				return why
@@ -476,5 +485,237 @@ func test_a_pre_dawn_reading_is_an_evening_reading() -> String:
 			return "A 05:30 reading should match the evening one: %s." % [rows]
 		if MaybeCase.needs_problem(farm.maybe_state) != story.needs.hint:
 			return "Two evening readings must not unlock the cause cards."
+		return ""
+	)
+
+
+# --- Slice 377: the heater, the seed cannon and the Wall of Sorry --------------
+
+func _right(story: Dictionary, deck: String) -> String:
+	for card: Dictionary in story[deck]:
+		if card.get("right", false):
+			return card.id
+	return ""
+
+
+func _solve(farm: GameStateScript, id: String) -> String:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	var why := _evidence(farm, id)
+	var story := MaybeCase.episode(id)
+	if why == "":
+		why = farm.maybe_name_cause(_right(story, "causes"))
+	if why == "":
+		why = farm.maybe_fix(_right(story, "fixes"))
+	if why == "":
+		why = farm.maybe_read(story.retest.test)
+	return why
+
+
+## Solved up to (not including) `id`, the way an older save would hold it.
+func _solved_before(id: String) -> Dictionary:
+	var state := MaybeCase.clean()
+	for story: Dictionary in MaybeCase.episodes():
+		if story.id == id:
+			break
+		state.solved.append(story.id)
+	state.sign = "yes" if not state.solved.is_empty() else "maybe"
+	return state
+
+
+func test_data_for_every_episode() -> String:
+	var after: String = ""
+	var machines: Array[String] = []
+	var stories := MaybeCase.episodes()
+	for i: int in stories.size():
+		var story: Dictionary = stories[i]
+		if story.after != after or story.number != i + 1 or story.machine in machines:
+			return "Episodes must chain in list order with their own machine: " + story.id
+		after = story.id
+		machines.append(story.machine)
+		for key: String in ["mistake", "lesson"]:
+			if not story.get("sorry", {}).get(key, "") is String or story.sorry[key].strip_edges() == "":
+				return "Missing sorry %s on %s." % [key, story.id]
+		for key: String in ["id", "name", "about"]:
+			if str(story.kit.get(key, "")).strip_edges() == "":
+				return "Missing kit %s on %s." % [key, story.id]
+		if str(story.needs.get("hint", "")).strip_edges() == "" or str(story.get("phone", "")) == "" or not MaybeCase.is_invitation(story.phone):
+			return "Missing hint or phone line on " + story.id
+		for id: String in story.needs.get("tests", []):
+			if str(MaybeCase._find(story.tests, id).get("short", "")) == "":
+				return "A needed test has no short name: " + id
+		# Wrong causes point at a test; wrong fixes only explain (as in slice 376).
+		for card: Dictionary in story.causes:
+			if not card.get("right", false) and MaybeCase._find(story.tests, card.get("points_to", "")).is_empty():
+				return "Wrong cause without a real test to point at: " + card.id
+		if _right(story, "causes") == "" or _right(story, "fixes") == "" or MaybeCase._find(story.tests, story.retest.test).is_empty():
+			return "No right path on " + story.id
+	return ""
+
+
+func test_heater_and_cannon_from_invitation_to_solved() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		var state := farm.maybe_state
+		for id: String in [AIR, NOSE]:
+			var why := _solve(farm, id)
+			if why != "":
+				return why
+		var hour: float = DataManager.get_number(&"maybe_cases", "wrong_hours", 0.0)
+		for id: String in [HEAT, CANNON]:
+			var story := MaybeCase.episode(id)
+			if MaybeCase.unlocked(state) != id or farm.phone_log.count(story.phone) != 1 or farm.maybe_open(HEAT if id == CANNON else CANNON) == "":
+				return "Missing invitation or wrong unlock for " + id
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+			var why := _evidence(farm, id)
+			if why != "":
+				return why
+			var rows: Array = state.case.readings
+			if id == HEAT and (rows[0].values != [21.0] or rows[0].reference != 21.4 or rows[1].values != [22.0] or rows[1].reference != 21.6):
+				return "The dial should only show whole degrees: %s" % [rows]
+			if id == CANNON:
+				if rows[0].values.size() != 10 or rows[0].values.min() == rows[0].values.max():
+					return "Ten shots on one setting should scatter."
+				for sample: float in rows[0].values:
+					if sample not in [110.0, 120.0, 130.0]:
+						return "A shot landed off the 10 cm grid or too far: %s" % sample
+			# Each wrong cause costs the hour, then its lead clears it.
+			for card: Dictionary in story.causes:
+				if card.get("right", false):
+					continue
+				var start: float = GameClock.elapsed_days
+				if farm.maybe_name_cause(card.id) != "" or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, hour):
+					return "Wrong cost for " + card.id
+				if card.id not in state.case.clues or state.sign != "oops" or farm.maybe_read(card.points_to) != "":
+					return "No clue or lead for " + card.id
+				var lead: Dictionary = rows.back()
+				var middle: float = 0.0
+				for sample: float in lead.values:
+					middle += sample / lead.values.size()
+				if absf(middle - lead.reference) > story.kinds.resolution:
+					return "The lead for %s should be centred on the truth: %s" % [card.id, lead.values]
+			for card: Dictionary in story.fixes:
+				if not card.get("right", false) and farm.maybe_fix(card.id) != "That step isn't open.":
+					return "A fix before the cause."
+			if farm.maybe_name_cause(_right(story, "causes")) != "" or state.case.stage != "fix":
+				return "Couldn't name the right cause."
+			for card: Dictionary in story.fixes:
+				if not card.get("right", false) and (farm.maybe_fix(card.id) != "" or card.id not in state.case.fixes_out):
+					return "Wrong fix missed its clue: " + card.id
+			if farm.maybe_fix(_right(story, "fixes")) != "" or state.case.stage != "retest" or state.sign != "maybe":
+				return "Couldn't fix " + id
+			# After the fix every other test reads true.
+			var other: Dictionary = story.tests[1]
+			if farm.maybe_read(other.id) != "" or rows.back().values.min() != other.reference or rows.back().values.max() != other.reference:
+				return "A repaired %s should read true." % id
+			if MaybeCase.problem(state) != "":
+				return "Retest save invalid: " + MaybeCase.problem(state)
+			if farm.maybe_read(story.retest.test) != "" or state.solved.back() != id or state.sign != "yes" or state.open != "":
+				return "The retest didn't close " + id
+		var kit := MaybeCase.kit(state)
+		if MaybeCase.unlocked(state) != "" or kit.size() != 4 or kit[2].id != "finer_look" or kit[3].id != "ten_shots":
+			return "Wrong finish or kit."
+		return MaybeCase.problem(state)
+	)
+
+
+func test_heater_and_cannon_save_and_join_at_each_stage() -> String:
+	for id: String in [HEAT, CANNON]:
+		var problem := _with_farm(func(farm: GameStateScript, commands: CommandsScript) -> String:
+			var story := MaybeCase.episode(id)
+			farm.maybe_state = _solved_before(id)
+			if MaybeCase.problem(farm.maybe_state) != "":
+				return "An old save with %s solved was refused." % [farm.maybe_state.solved]
+			var why := _evidence(farm, id)
+			if why != "":
+				return why
+			commands.walkers.enter_area(OTHER, MaybeCase.AREA)
+			var wrong: String = story.causes[1].id
+			for stage: String in ["look", "fix", "retest"]:
+				match stage:
+					"look": farm.maybe_name_cause(wrong)
+					"fix": farm.maybe_name_cause(_right(story, "causes"))
+					"retest": farm.maybe_fix(_right(story, "fixes"))
+				farm.maybe_hold_bench(true, OTHER)
+				farm.maybe_read(story.tests[-1].id)
+				var expected := farm.maybe_state.duplicate(true)
+				if expected.case.stage != stage or MaybeCase.problem(expected) != "":
+					return "Bad state at %s: %s" % [stage, MaybeCase.problem(expected)]
+				# The real save file.
+				var path: String = "user://test_maybe_%s_%s.save" % [id, Time.get_ticks_usec()]
+				why = SaveGame._write_data({"farm": farm.farm_to_dict(), "clock": {"elapsed_days": GameClock.elapsed_days}}, path)
+				var decoded: Dictionary = SaveGame.read_file(path) if why == "" else {"problem": why}
+				DirAccess.remove_absolute(path)
+				if decoded.has("problem"):
+					return decoded.problem
+				farm.maybe_state = MaybeCase.clean()
+				why = farm.farm_from_dict(decoded.data.farm)
+				if why != "" or farm.maybe_state != expected or farm.maybe_holder != "":
+					return "Bad reload at %s. %s" % [stage, why]
+				# A guest joining now gets the whole notebook.
+				var guest: GameStateScript = GameStateScript.new()
+				guest.build_registry()
+				FarmCommands.guest = true
+				why = FarmSync.join(FarmSync.capture(farm), guest)
+				FarmCommands.guest = false
+				var copy: Dictionary = guest.maybe_state.duplicate(true)
+				guest.free()
+				if why != "" or copy != expected:
+					return "A joining guest lost the case at %s. %s" % [stage, why]
+			if farm.maybe_read(story.retest.test) != "" or farm.maybe_state.solved.back() != id:
+				return "Couldn't finish after reloading."
+			return ""
+		)
+		if problem != "":
+			return id + ": " + problem
+	return ""
+
+
+func test_heater_and_cannon_bad_saves() -> String:
+	return _with_farm(func(farm: GameStateScript, _commands: Node) -> String:
+		for good: Array in [[AIR], [AIR, NOSE]]:
+			var state := MaybeCase.clean()
+			state.solved.assign(good)
+			state.sign = "yes"
+			var saved := farm.farm_to_dict()
+			saved.maybe_state = state
+			if farm.farm_from_dict(saved) != "" or farm.maybe_state.solved != good:
+				return "An old save with %s didn't load." % [good]
+			if MaybeCase.unlocked(farm.maybe_state) != (NOSE if good.size() == 1 else HEAT):
+				return "Wrong next case after %s." % [good]
+		var heater := _solved_before(HEAT)
+		heater.open = HEAT
+		heater.sign = "maybe"
+		heater.case = MaybeCase._new_case()
+		var cases: Array = []
+		for change: Dictionary in [{ "solved": [AIR] }, { "solved": [] }, { "open": CANNON }]:
+			cases.append(heater.merged(change, true))
+		for solved: Array in [[HEAT], [AIR, HEAT], [AIR, NOSE, CANNON], [AIR, NOSE, CANNON, HEAT], [AIR, HEAT, NOSE, CANNON],
+				[AIR, NOSE, HEAT, HEAT], [NOSE, AIR, HEAT, CANNON]]:
+			cases.append({ "open": "", "solved": solved, "sign": "yes", "case": {} })
+		# Readings the machines can't give: the fine value on the whole-degree dial, nine shots, a far shot.
+		var row := { "test": "fine_beside", "day": 7, "part": "morning", "values": [21.4], "reference": 21.4,
+			"by": HOST, "with": "", "compared": true }
+		var bad := heater.duplicate(true)
+		bad.case.readings.append(row)
+		cases.append(bad)
+		var cannon := _solved_before(CANNON)
+		cannon.open = CANNON
+		cannon.sign = "maybe"
+		cannon.case = MaybeCase._new_case()
+		var shots: Array = []
+		shots.resize(10)
+		shots.fill(120.0)
+		var good_row := { "test": "ten_shots", "day": 7, "part": "morning", "values": shots, "reference": 120.0,
+			"by": HOST, "with": "", "compared": true }
+		var ok := cannon.duplicate(true)
+		ok.case.readings.append(good_row.duplicate(true))
+		if MaybeCase.problem(ok) != "":
+			return "Refused a good cannon row: " + MaybeCase.problem(ok)
+		for values: Array in [shots.slice(1), shots.slice(0, 9) + [140.0], shots.slice(0, 9) + [125.0]]:
+			bad = cannon.duplicate(true)
+			bad.case.readings.append(good_row.merged({ "values": values }, true))
+			cases.append(bad)
+		for state: Variant in cases:
+			if MaybeCase.problem(state) == "":
+				return "Accepted bad save %s." % [state]
 		return ""
 	)
