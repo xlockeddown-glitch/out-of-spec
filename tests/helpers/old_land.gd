@@ -5,8 +5,13 @@ extends RefCounted
 
 static func check(test: Callable) -> String:
 	river(false)
+	var had_scatter: bool = not SurfaceScatter._static_clear.is_empty()
 	var problem: String = test.call()
 	river(true)
+	# Scatter first worked out without the river must not stay for the next test.
+	if not had_scatter and not SurfaceScatter._static_clear.is_empty():
+		SurfaceScatter.reset()
+		EnvScatter.reset()
 	return problem
 
 

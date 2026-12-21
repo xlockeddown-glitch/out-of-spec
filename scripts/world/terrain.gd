@@ -537,7 +537,9 @@ static func use_pads(pads: Array[Vector2i], dug: Dictionary[Vector2i, int]) -> v
 ## the water doesn't count, and beside the river it counts one step more per cell.
 static func dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
 	var steps: int = dug.get(cell, 0)
-	return 0 if steps > 0 and is_near_water(cell) else mini(steps, WestRiver.cap(cell))
+	if steps == 0:
+		return 0
+	return 0 if is_near_water(cell) else mini(steps, WestRiver.cap(cell))
 
 
 ## The ground anywhere on the land; past its edge, the ground at the edge.

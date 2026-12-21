@@ -120,9 +120,10 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 334 retook seeds 0, 7 and 99: scatter keeps off plazas (the props that went stood at the Works Yard and East Post).
 	# Slice 335 keeps big clutter clear of the network.
 	# Seed-history fix retook 7, 99 and 424242: pinned with their own rocks, not seed 0's.
+	# Slice 388 retook seeds 0 and 7: one block each stood by the west river.
 	var expected: Dictionary[int, String] = {
-		0: "4eef027cfd30d8ac3b8b48e092c29412518af6b58f13ef8796a8f3fbcd2bfbcc",
-		7: "58fd8f2c04344db3d21a9c1ab500fe0ca386addf5b96a5584495bd7b49358054",
+		0: "0a031b9d5879ba0d0026d7879caf54fce4e2570709b6d9127057eb0628a6f59f",
+		7: "8dcef0b63c6541d3e3ca465264848c45ceccdd38412c2e542c03ba676bc939a7",
 		99: "70a3ea0f90b981acd4850ec58359f5a7b1be0960581b3edc5a3a8c3238eaebd6",
 		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
 	}

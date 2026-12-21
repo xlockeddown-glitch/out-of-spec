@@ -207,6 +207,8 @@ func test_an_old_farm_on_the_route_loads_and_loses_nothing() -> String:
 	gs.credits = 100
 	var in_deep: Vector2 = _line_at(6)
 	gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, Vector3(in_deep.x, 0.6, in_deep.y))
+	# An upgraded fence is another kind, which is paid back for all that kind costs.
+	gs.structures[Terrain.cell_at(_line_at(8))] = {"kind": "long_fence", "rot": 0, "wear": 0, "upgraded": true}
 	var data: Dictionary = gs.farm_to_dict().duplicate(true)
 	var problem: String = _old_farm_problem(data, pits, fence, wall, kept_wall, pocket, in_deep)
 	GameClock.elapsed_days = saved_clock
@@ -229,8 +231,8 @@ func _old_farm_problem(data: Dictionary, pits: Array[Vector2i], fence: Vector2i,
 		var corner: Vector2i = cell * Terrain.CELL_M + Vector2i.ONE
 		if Terrain.point_height(corner, gs.dug) != Terrain.natural(corner):
 			problems.append("The pit at %s lowers the river's bed." % cell)
-	var stone_back: int = int(Structures.cost_of("fence").get("stone", 0)) + StonePieces.cost(StonePieces.WALL)
-	var credits_back: int = int(Structures.cost_of("fence").get("credits", 0))
+	var stone_back: int = int(Structures.cost_of("fence").get("stone", 0)) + int(Structures.cost_of("long_fence").get("stone", 0)) + StonePieces.cost(StonePieces.WALL)
+	var credits_back: int = int(Structures.cost_of("fence").get("credits", 0)) + int(Structures.cost_of("long_fence").get("credits", 0))
 	if gs.structures.has(fence) or gs.stone_pieces.has(wall):
 		problems.append("What stood in the river must be taken up.")
 	if not gs.stone_pieces.has(kept_wall):
@@ -247,6 +249,19 @@ func _old_farm_problem(data: Dictionary, pits: Array[Vector2i], fence: Vector2i,
 	var before: String = JSON.stringify(gs.farm_to_dict())
 	if RiverSave.settle(gs) != 0 or JSON.stringify(gs.farm_to_dict()) != before:
 		problems.append("Settling a settled farm changed it.")
+	# Nor does saving it and loading it again.
+	var settled: Dictionary = gs.farm_to_dict().duplicate(true)
+	var again: Node = _make()
+	again.farm_from_dict(settled)
+	if again.structures != gs.structures or again.stone_pieces != gs.stone_pieces or again.stone != gs.stone or again.credits != gs.credits or again.new_pockets != gs.new_pockets or again.rover_transforms != gs.rover_transforms or again.dug != gs.dug:
+		problems.append("The settled farm changed when it was loaded again.")
+	# A guest is sent the settled farm: it settles nothing, and stands on the same land.
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	if RiverSave.settle(again) != 0:
+		problems.append("A guest must leave settling to the host.")
+	FarmCommands.guest = held
+	again.free()
 	gs.free()
 	return "" if problems.is_empty() else "\n".join(problems)
 

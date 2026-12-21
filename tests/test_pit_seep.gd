@@ -2,7 +2,7 @@ extends RefCounted
 ## Ground water seeps into a dug pit slowly, up to the level it would reach in the end.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
-const FLAT := Vector2i(-21, 6)
+const FLAT := Vector2i(-14, -29)
 
 var _none: Dictionary[Vector2i, int] = {}
 

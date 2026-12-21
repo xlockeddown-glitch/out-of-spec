@@ -533,6 +533,17 @@ func test_the_river_is_fished_from_its_bank_at_level_1() -> String:
 	var gs: GameStateScript = _state()
 	var saved: Dictionary = CoopWalkers.in_area.duplicate(true)
 	CoopWalkers.in_area.erase(ME)
+	# Just in and just out of the line's reach, all down the bank.
+	for z: int in range(20, 60, 5):
+		var at := Vector2(WestRiver.AREA.position.x, z)
+		while WestRiver.shore_m(at) > Fishing.RIVER_REACH_M and at.x < WestRiver.AREA.end.x:
+			at.x += 0.05
+		_by_river(gs, at)
+		if not Fishing.at_spot(gs, ME, "west_river"):
+			problems.append("The river must be in reach at %s." % at)
+		_by_river(gs, at + Vector2.LEFT * 0.3)
+		if WestRiver.shore_m(at + Vector2.LEFT * 0.3) > Fishing.RIVER_REACH_M and Fishing.at_spot(gs, ME, "west_river"):
+			problems.append("The river must be out of reach just past %s." % at)
 	_by_river(gs, Vector2(0.0, 0.0))
 	if Fishing.at_spot(gs, ME, "west_river") or bool(gs.fish_bite("west_river", ME).get("ok", false)):
 		problems.append("The river must be out of reach from the middle of the farm.")
@@ -575,9 +586,28 @@ func test_night_fish_and_lake_fish_keep_to_their_hour_and_water() -> String:
 			var got: Dictionary = Fishing.water(gs, ME, "west_river")
 			if got != {"night": hour != 12.0, "lake": at.y > WestRiver.LAKE_Z}:
 				problems.append("At %.0f h by %s: %s" % [hour, at, got])
+			gs.player_skill_xp[ME] = { "fishing": gs.xp_for_level(60) }
+			# A bite itself keeps to them: all but certain to fail within 80 if it didn't.
+			for n: int in 80:
+				var rec: Dictionary = Fishing.species(str(Fishing.bite(gs, ME, "west_river").get("species", "")))
+				if (bool(rec.get("night", false)) and not got["night"]) or (bool(rec.get("lake", false)) and not got["lake"]):
+					problems.append("%s bit at %.0f h by %s." % [rec.get("name"), hour, at])
+					break
 	for n: int in 60:
 		var id: String = Fishing.pick_species("west_river", 99, _rng(n), {"night": false, "lake": false})
 		if bool(DataManager.get_record(&"fish", StringName(id), "species").get("night", false)) or bool(DataManager.get_record(&"fish", StringName(id), "species").get("lake", false)):
 			problems.append("%s bit by day in the river." % id)
 	_done(gs)
 	return "" if problems.is_empty() else "\n".join(problems.slice(0, 6))
+
+
+## A guest is told a bite's difficulty for its bar, so no river fish may have one of its own.
+func test_a_river_bites_difficulty_does_not_name_the_fish() -> String:
+	var by_difficulty: Dictionary = {}
+	for id: String in Fishing.eligible("west_river", 99):
+		var difficulty: float = float(Fishing.species(id)["difficulty"])
+		by_difficulty[difficulty] = int(by_difficulty.get(difficulty, 0)) + 1
+	for difficulty: float in by_difficulty:
+		if by_difficulty[difficulty] < 2:
+			return "Only one river fish has the difficulty %s." % difficulty
+	return ""

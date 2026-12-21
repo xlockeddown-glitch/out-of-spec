@@ -73,6 +73,7 @@ static var _level: PackedFloat32Array = PackedFloat32Array()
 static var _depth: PackedFloat32Array = PackedFloat32Array()
 static var _along: PackedFloat32Array = PackedFloat32Array()
 static var _deep: PackedByteArray = PackedByteArray()
+static var _blocks: Array[Rect2] = []
 static var _bridge := Vector2.INF
 static var _caps: Dictionary[Vector2i, int] = {}
 static var _caps_ready: bool = false
@@ -315,10 +316,13 @@ static func _deep_grid() -> PackedByteArray:
 	return _deep
 
 
-## The deep water as rows of squares along x, one box to a run.
+## The deep water as rows of squares along x, one box to a run. Worked out once, as a
+## rover by the river asks every tick: callers must not change it.
 static func blocks() -> Array[Rect2]:
 	if not Terrain.river_cut:
 		return []
+	if not _blocks.is_empty():
+		return _blocks
 	var grid: PackedByteArray = _deep_grid()
 	var wide: Vector2i = AREA.size * 2
 	var out: Array[Rect2] = []
@@ -331,10 +335,11 @@ static func blocks() -> Array[Rect2]:
 			elif not full and from >= 0:
 				out.append(Rect2(Vector2(AREA.position) + Vector2(from, z) * Ford.BLOCK_M, Vector2(x - from, 1) * Ford.BLOCK_M))
 				from = -1
+	_blocks = out
 	return out
 
 
-## How far a point is from the river's deep water, up to 3 m; INF past that.
+## How far a point is from the river's deep water, up to 3 m: 0 in it, INF past that.
 static func gap_m(at: Vector2) -> float:
 	if shore_m(at) > 3.0:
 		return INF
