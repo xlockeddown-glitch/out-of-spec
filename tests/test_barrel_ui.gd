@@ -255,6 +255,47 @@ func test_guest_sends_the_live_guard_and_shows_the_hosts_refusal() -> String:
 			_problems.append("A guest must wait for the host to change the tank."))
 
 
+## Close or free the screen while the host's answer is on its way.
+func test_leaving_before_the_host_answers_is_safe() -> String:
+	for way: String in ["button", "walk", "free"]:
+		var why: String = await _run(_leave_waiting.bind(way))
+		if why != "":
+			return "%s: %s" % [way, why]
+	return ""
+
+
+func _leave_waiting(way: String) -> void:
+	await _press("setup")
+	FarmCommands.guest = true
+	var host: Dictionary = { "asked": 0, "go": false, "answered": 0 }
+	FarmCommands.remote = func(_action: StringName, _args: Array) -> Dictionary:
+		host.asked += 1
+		while not host.go:
+			await _tree.process_frame
+		host.answered += 1
+		return { "ok": false, "reason": BarrelCase.line("moved_on") }
+	_screen.button_for("pump").pressed.emit()
+	await _tree.process_frame
+	if host.asked != 1 or not _screen._busy or _screen._close.disabled:
+		_problems.append("Close should stay live while the host thinks.")
+	match way:
+		"button":
+			_screen._close.pressed.emit()
+		"walk":
+			_stand(WellUI.spot() + Vector2.RIGHT * (WellRig.REACH_M + 2.0))
+		"free":
+			_screen.free()
+	await _tree.process_frame
+	await _tree.process_frame
+	if is_instance_valid(_screen) or RoverController.input_blocked or _tree.root.gui_get_focus_owner() != _holder:
+		_problems.append("Leaving should free the keys and the focus at once.")
+	host.go = true
+	await _tree.process_frame
+	await _tree.process_frame
+	if host.answered != 1 or RoverController.input_blocked or _tree.root.gui_get_focus_owner() != _holder:
+		_problems.append("The late answer should change nothing.")
+
+
 func test_the_old_pressure_face_keeps_its_scale_and_angles() -> String:
 	var dial: PressureDial = PressureDial.new()
 	var old: bool = dial.full_scale == GaugeRules.FULL_SCALE_KPA and dial.major == 50.0 and dial.minor == 10.0 and dial.unit == "kPa"

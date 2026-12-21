@@ -476,3 +476,103 @@ func test_guest_can_work_every_job_through_farm_commands() -> String:
 			return "Roz should thank the player who made the sale."
 		return "" if farm.barrel_stage == "sold" else "The guest could not sell."
 	)
+
+
+## A farm saved before this slice knows neither the tank nor the quest.
+func test_a_save_from_before_the_barrel_offers_it_on_load() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_well(farm, walkers)
+		farm.well_pipe(HOST)
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		for key: String in ["barrel_state", "barrel_secret"]:
+			if not saved.erase(key):
+				return "A save should hold %s." % key
+		if not saved.quest_state.erase("first_barrel") or not "first_barrel" in saved.quests_known:
+			return "The capped well should have offered the quest."
+		saved.quests_known.erase("first_barrel")
+		var credits: int = farm.credits
+		var why: String = farm.farm_from_dict(saved)
+		farm.update_quests_on_load()
+		if why != "" or not farm.barrel_state.is_empty() or farm.barrel_stage != "capped" or BarrelCase.legal(farm) != ["setup"]:
+			return "An older save should load with a capped well ready for the pump: " + why
+		if not farm.quest_state.has("first_barrel") or farm.quest_state.first_barrel.done >= 0 or farm.credits != credits:
+			return "Loading should offer First Barrel and pay nothing."
+		if not farm.barrel_setup().ok or farm.barrel_secret != BarrelCase.draw_secret(SEED) \
+				or farm.quest_state.first_barrel.steps_done != ["setup"]:
+			return "The older farm should set up the pump and tick the first step."
+		return ""
+	)
+
+
+func test_loading_keeps_the_step_and_a_sold_tank_pays_once() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_up(farm, walkers, 6)
+		var why: String = _reload(farm)
+		if why != "" or farm.quest_state.first_barrel.steps_done != ["setup"] or farm.quest_state.first_barrel.done >= 0:
+			return "The quest should come back at the same step: " + why
+		why = _trim(farm)
+		if why == "":
+			why = _pump_to_stop(farm)
+		if why != "" or not farm.barrel_sell().ok:
+			return "Could not fill and sell the tank: " + why
+		var sold: Array = _snapshot(farm)
+		var quest: Dictionary = farm.quest_state.first_barrel.duplicate(true)
+		var xp: int = farm.lab_xp
+		for time: int in 2:
+			why = _reload(farm)
+			if why != "" or farm.barrel_stage != "sold" or _snapshot(farm) != sold or farm.lab_xp != xp or farm.quest_state.first_barrel != quest:
+				return "Loading a sold tank should pay nothing more: " + why
+		if quest.done < 0 or farm.barrel_sell().line != BarrelCase.line("done_already") or _snapshot(farm) != sold:
+			return "A sold tank stays sold after a load."
+		return ""
+	)
+
+
+## Save, load and look at the quests as opening a farm does.
+func _reload(farm: GameStateScript) -> String:
+	var why: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+	farm.update_quests_on_load()
+	farm.claim_quests()
+	return why
+
+
+## Nobody is at the well: the pump runs up to the held morning, through the sleep
+## and past it, then stops by itself with one line on the phone.
+func test_the_pump_stops_by_itself_while_everyone_sleeps() -> String:
+	for stop: Array in [["full", 6, 400.0], ["brim", -8, 480.0]]:
+		var why: String = _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+			_up(farm, walkers, stop[1])
+			var trimmed: String = _trim(farm) if stop[0] == "full" else ""
+			if trimmed != "":
+				return trimmed
+			if stop[0] == "brim":
+				farm.barrel_weight(true)
+				farm.barrel_span(-12)
+				farm.barrel_weight(false)
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 22.0)
+			farm.barrel_pump(true)
+			walkers.out.clear()
+			var calls: Array[String] = []
+			var said: String = BarrelCase.line(stop[0]).split("%")[0]
+			farm.phone_message.connect(func(text: String) -> void:
+				if text.begins_with(said):
+					calls.append(text))
+			GameClock.morning_waits = true
+			GameClock.advance(1.0)
+			if GameClock.get_day_index() != 7 or not farm.barrel_state.pumping or absf(farm.barrel_secret.kg - 320.0) > 0.1 or not calls.is_empty():
+				return "The pump should run through the night to the held morning: %s" % [farm.barrel_secret]
+			GameClock.morning_waits = false
+			GameClock.skip_to_next_morning()
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 22.0)
+			GameClock.skip_to_next_morning()
+			if GameClock.get_day_index() != 9 or farm.barrel_state.pumping or farm.barrel_state.last != stop[0] or farm.barrel_secret.kg != stop[2]:
+				return "The pump should stop by itself in the night: %s %s" % [farm.barrel_state, farm.barrel_secret]
+			GameClock.skip_to_next_morning()
+			GameClock.advance(1.0)
+			if calls.size() != 1 or farm.barrel_secret.kg != stop[2]:
+				return "One stop should make one call: %s" % [calls]
+			return ""
+		)
+		if why != "":
+			return "%s: %s" % [stop[0], why]
+	return ""
