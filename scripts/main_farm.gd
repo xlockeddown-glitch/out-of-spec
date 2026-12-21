@@ -882,6 +882,11 @@ func _river_chosen() -> String:
 	return target["river"] if verb_target().get("river", "") == target["river"] else ""
 
 
+## Whether a river spot is one of the water plant's (slice 390), which open its own panel.
+static func _plant_spot(spot: String) -> bool:
+	return spot in ["filter", "panel", "tank"]
+
+
 ## Slice 385: E at the capped well, before and after the pump goes up.
 func _barrel_target() -> Dictionary:
 	if _barrel_site == null or not CoopWalkers.on_foot():
@@ -1986,8 +1991,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()  # slice 384: the drill rig screen
 		WellUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _river_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
-		get_viewport().set_input_as_handled()  # slice 389: the river pump panel
-		RiverPumpUI.open_for(self)
+		get_viewport().set_input_as_handled()  # slice 389: the river pump panel; slice 390: the water plant's
+		if _plant_spot(_river_chosen()):
+			WaterPlantUI.open_for(self)
+		else:
+			RiverPumpUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		BarrelUI.open_for(self)
