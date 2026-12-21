@@ -152,7 +152,8 @@ func test_a_bad_level_is_refused() -> String:
 	var gs: GameStateScript = _make_state(0)
 	var good: Dictionary = gs.farm_to_dict()
 	var problem: String = ""
-	for bad: Variant in [-1.0, GameStateScript.CISTERN_CAPACITY_L + 1.0, NAN, INF, "full", null, [1.0]]:
+	# Slice 390: clean water from the plant may stand up to WaterPlant.TOP_UP_MAX_L above capacity.
+	for bad: Variant in [-1.0, GameStateScript.CISTERN_CAPACITY_L + WaterPlant.TOP_UP_MAX_L + 1.0, NAN, INF, "full", null, [1.0]]:
 		var data: Dictionary = good.duplicate(true)
 		data["cistern_liters"] = bad
 		if gs.farm_from_dict(data) == "":

@@ -1597,7 +1597,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		if not cell is Vector2i or not Terrain.can_dig(cell) or not level is float or not is_finite(level):
 			return "'pit_seep' has a cell that can't hold water."
 	var liters: Variant = data.get("cistern_liters", CISTERN_CAPACITY_L)
-	if not liters is float or liters < 0.0 or liters > CISTERN_CAPACITY_L:
+	# Clean water from the plant (slice 390) may stand on top of the free refill.
+	if not liters is float or liters < 0.0 or liters > CISTERN_CAPACITY_L + WaterPlant.TOP_UP_MAX_L:
 		return "'cistern_liters' is out of range."
 	var zone: Variant = data.get("rover_zone", "")
 	if zone is String and zone != "" and (not ZoneData.is_playable(StringName(zone)) or Shuttle.is_away_place(zone)):
@@ -6475,6 +6476,11 @@ func _on_day_started(day: int) -> void:
 	# now means it ran dry and the crops had no water.
 	var watered: bool = cistern_liters > 0.0
 	cistern_liters = CISTERN_CAPACITY_L
+	if not FarmCommands.guest:
+		# The clean water plant (slice 390) makes its day's water into its own tank; the free
+		# refill above stays as it is.
+		RiverPump.wake(self)
+		WaterPlant.day_started(self)
 	_deliver_farm_fuel()
 	_post_morning_dispatch(day)
 	if day >= 2:  # [PLACEHOLDER] slice 376
@@ -16130,6 +16136,40 @@ func river_prove(seconds: float, player_id: String = "") -> Dictionary:
 
 func river_set_meter(player_id: String = "") -> Dictionary:
 	return RiverPump.set_meter(self, _player(player_id))
+
+
+# --- The clean water plant (slice 390) ------------------------------------------
+
+func plant_filter_check(player_id: String = "") -> Dictionary:
+	return WaterPlant.filter_check(self, _player(player_id))
+
+
+func plant_filter_service(player_id: String = "") -> Dictionary:
+	return WaterPlant.filter_service(self, _player(player_id))
+
+
+func plant_feed(ma: int, player_id: String = "") -> Dictionary:
+	return WaterPlant.feed(self, ma, _player(player_id))
+
+
+func plant_set_range(urv: int, player_id: String = "") -> Dictionary:
+	return WaterPlant.set_range(self, urv, _player(player_id))
+
+
+func plant_dip(player_id: String = "") -> Dictionary:
+	return WaterPlant.dip(self, _player(player_id))
+
+
+func plant_zero_level(player_id: String = "") -> Dictionary:
+	return WaterPlant.zero_level(self, _player(player_id))
+
+
+func plant_balance(player_id: String = "") -> Dictionary:
+	return WaterPlant.balance(self, _player(player_id))
+
+
+func plant_deliver(dest: String, liters: int, player_id: String = "") -> Dictionary:
+	return WaterPlant.deliver(self, dest, liters, _player(player_id))
 
 
 # --- First Barrel (slice 385) --------------------------------------------------

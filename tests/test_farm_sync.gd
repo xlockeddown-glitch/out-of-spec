@@ -81,6 +81,10 @@ func _worn() -> GameStateScript:
 
 func _differs(a: Dictionary, b: Dictionary, when: String) -> String:
 	for key: Variant in a:
+		# Hidden values stay on the host (FarmSync.capture leaves them out); since slice 390 the
+		# host's day start draws the river secret.
+		if str(key).ends_with("_secret"):
+			continue
 		if var_to_bytes(a[key]) != var_to_bytes(b.get(key)):
 			return "'%s' differs %s: %s vs %s" % [key, when, a[key], b.get(key)]
 	return ""

@@ -2,6 +2,14 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-21: Slice 390: The clean water plant (rules)
+
+- **What's in it.** An automated plant on the river pump's pad whose screen only knows what four lying instruments tell it: a filter gauge stuck at 0 (checked with WD-1, cartridge swapped), a panel set to the wrong 4-20 mA range (fed 4/8/12/16/20 mA, compared with the nameplate's 0-60 L/min, range set), a tank level sensor that reads wrong (dipped, zeroed, dipped again), and a timed balance run (in = clean + waste) that says which way the gap goes but never which instrument lies. Rules in `scripts/quest/water_plant.gd`, numbers and lines (all placeholders) in `data/water_plant.json`.
+- **Hidden values stay on the host.** The true clog, stuck gauge, panel range, sensor error, tank litres and drift way live in `river_secret.plant`, which `FarmSync.capture` never sends. Only their effects (gauge shown, panel readings, sensor level, dip, balance totals, litres delivered) reach `river_state.plant`, `view()` and reply lines. Guests send `plant_*` commands; the host answers.
+- **Clean water goes on top of the free water.** The free morning cistern refill is unchanged. Plant water sent to the farm lands on top of it, up to 200 L over capacity [PLACEHOLDER]; the next morning's refill sets it back to capacity as before, so the plant can only ever add. Water can also be sold to the colony at 0.5 credit per litre [PLACEHOLDER]. A save may now hold `cistern_liters` up to capacity + 200 L; the cistern gauge shows full above capacity.
+- **Drift, floor 30 %.** While running, the filter clogs, the sensor drifts and the panel range creeps every day, so output falls until the player rechecks and fixes them. Drift never clears a passed check (the player finds out by checking again), never touches the pump's own values, and output never falls below 30 % of full. An idle plant does not age. It never breaks for good.
+- **Old saves.** `river_state.plant` and `river_secret.plant` are optional on load; `RiverPump.wake` fills the plant in and draws its secret per world seed without changing the pump's own 389 draw. The host wakes the pump and runs the plant's day at every day start, wherever the host is.
+
 ## 2026-12-21: Slice 389: The river pump, its two gauges and the flow meter
 
 - **What's in it.** A pump house on the west bank with a gauge before and after the pump, a pipe line east toward the future plant, and a flow meter with a weighed tank to prove it. Rules in `scripts/quest/river_pump.gd`, numbers and lines (all placeholders) in `data/river_pump.json`, the place in `scripts/world/river_pump_site.gd`, the panel in `scripts/ui/river_pump_ui.gd`.
