@@ -18,10 +18,13 @@ const OLD_DUG_HASH: int = 2385797109
 ## Pocket cells of 240 farms (seeds 7919 * 1..240) and four chained replacements for
 ## each, hashed. Retaken with each farm's own rocks: since slice 300 the rocks follow the
 ## seed, and the first pins were drawn round seed 0's.
-const OLD_POCKETS_HASH: int = 4225423299
+## Slice 389: five of the 240 had one pocket under the river pump, which moves; the other
+## pockets of those farms, and every pocket of the rest, stay.
+const OLD_POCKETS_HASH: int = 2458062968
 ## Slice 376: The Maybe shed site: a replacement no longer grows under the shed, where it
 ## could not be dug (saved new pockets are kept as they are).
-const OLD_REPLACEMENTS_HASH: int = 43402605
+## Slice 389: nor under the river pump or the plant's pad.
+const OLD_REPLACEMENTS_HASH: int = 1370416230
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
 ## Slice 335 keeps plants off every network road cell and out of plazas while
