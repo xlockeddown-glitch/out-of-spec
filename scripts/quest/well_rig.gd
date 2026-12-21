@@ -524,6 +524,8 @@ static func add_pipe(farm: Node, who: String) -> Dictionary:
 	_redial(farm)
 	_spend(farm, "pipe")
 	_changed(farm)
+	if state.stage == "done":
+		farm.claim_quests()
 	return reply(farm, true, said)
 
 

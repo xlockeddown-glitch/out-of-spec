@@ -63,7 +63,8 @@
     {"on": "choice", "is": "ask_about_measuring", "mood": "sure", "strength": 0, "friendship": 2, "reason": "Measure first, brag after."},
     {"on": "gift", "is": "liked", "mood": "sure", "strength": 0, "friendship": 5, "reason": "Food for the claim."},
     {"on": "gift", "is": "neutral", "mood": "sure", "strength": 0, "friendship": 2, "reason": "Something from the farm."},
-    {"on": "gift", "is": "disliked", "mood": "sure", "strength": 0, "friendship": 1, "reason": "A kind thought."}
+    {"on": "gift", "is": "disliked", "mood": "sure", "strength": 0, "friendship": 1, "reason": "A kind thought."},
+    {"on": "sale", "mood": "grand", "strength": 35, "friendship": 3, "reason": "The claim office bought our first barrel!"}
   ],
   "choices": [
     {

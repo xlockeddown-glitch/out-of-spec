@@ -6,6 +6,8 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 ## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
 const NO_SCREEN_YET: Array[StringName] = [
+	# Slice 385 part A. Part B adds the pump and tank screen.
+	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
 	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
 ]
