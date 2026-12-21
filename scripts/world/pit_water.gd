@@ -232,10 +232,9 @@ static func box_hits(boxes: Array[Rect2], at: Vector2, ahead: Vector2, half: Vec
 
 # --- Working it out ----------------------------------------------------------
 
-## A cell's steps, but nothing by the ford, as in the ground.
+## A cell's steps as they count in the ground (nothing by the water).
 static func _steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
-	var steps: int = dug.get(cell, 0)
-	return 0 if steps > 0 and Terrain.is_near_water(cell) else steps
+	return Terrain.dug_steps(cell, dug)
 
 
 ## A cell's middle is a whole meter, so the ground there is a point of the ground.

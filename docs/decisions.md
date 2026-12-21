@@ -2,6 +2,13 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-20: Slice 383: walking figures, buildings, and a dome talk when Dr. Lin leaves
+
+- **The talk ends with a line from her.** A conversation opened face to face with Dr. Lin in the dome (the local player in the dome with her there) does not stay live once she has walked out: the screen stays up, her goodbye line (`leaving_line` in `data/character_lin.json`) shows, the offers, choices and gifts are gone, and only Close is left, focused. An action already on its way finishes first and its reply still shows. If she comes back into the dome, the ended talk stays ended.
+- **She does not wait.** Holding her for an open screen would, in co-op, hold her for everybody, so she keeps her round; this needs no new co-op message, and the saved shape is unchanged.
+- **Scope.** Only that face-to-face dome talk: a phone or farm talk is unchanged, and so is Kestrel's.
+- **Dr. Lin's midday stop moved** from behind a rock to open ground by Bram's bay (`data/npc_rounds.json`), which changes the length of her round. A farm saved in the middle of her day may show her walking on once to the new place; the next morning puts her right. The saved and sent shapes are the same, so PROTOCOL stays. Two builds of the same PROTOCOL can show her a few metres apart, as after any change to a round.
+- **Figures walk round what players built.** A stop with a building on it moves to the nearest free ground, and a figure whose stop is walled in stands outside the wall. Nobody is ever stuck. A long way round can make a figure late, and it then goes on to the stop for the hour. Host and guests work the same way round out from the same buildings, so nothing new is saved or sent. Building on a spot where somebody stands is refused.
 
 ## 2026-12-20: Slice 384: The Marmalade Patch drill rig, well gauge and pressure
 
@@ -12,7 +19,7 @@ Short log of calls that shape code and data. Newest first.
 - **Outcomes.** Too low: burp, nothing drilled, nothing lost. Too high: crack, 3 of 6 mud lost; at 0 the hole caves in and drilling starts again from the top (the rig stays bolted, the trim stays). Reset pulls the rig down and starts again at any time. Nothing is a dead end.
 - **Time.** Each job costs game hours (bolt 1, check and trim ¼, drill 1, pipe ½, reset 1); the valve and listening are free. A job the day can't fit is refused like other farm jobs.
 - **Pad.** The pad is the 3×3 cells centred on the seam's cell, or the nearest clear one within 3 rings (north rows first, then west to east), and the screen says how far off it went. Then no digging, stone or building there. The walker setting up is ignored when picking the pad (they stand on the seam to press E); other walkers and rovers block cells.
-- **Co-op.** Shared `well_state` syncs on `well_changed`; every job goes to the host through FarmCommands and is allowed on foot. PROTOCOL 138.
+- **Co-op.** Shared `well_state` syncs on `well_changed`; every job goes to the host through FarmCommands and is allowed on foot. PROTOCOL 139 (main was 138 when this merged).
 - **Honest clues.** The dial shows the gauge's reading (true + offset + trim), but every clue (listening, a burp or crack under a green needle) follows the TRUE pressure, so a lying gauge can always be found out, with or without the WD-1.
 - **Reuse.** `GaugeRules` and `PressureDial` know nothing of the well, so slice 389 (river pump and pipes) can use them as they are. Slice 385 (pump, tank, selling) may read a done `well_state` and its `hours`. The two-player split (one drills, one works the valve) is a later slice.
 
@@ -36,7 +43,7 @@ Short log of calls that shape code and data. Newest first.
 
 - **Bonus only (Ryan).** A spider molts sooner on a bed it likes. An empty floor or any other bed leaves the usual timing and calibration rules in place. No substrate is required.
 - **Why molt time?** A wider tolerance would reward skipping calibration, and slower drift is hard to notice. The tank always shows molt progress.
-- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR, no daily limit [PLACEHOLDER]).
+- **Replacement.** The old bed goes to compost, not back into stock. If it came back, swapping the same two beds back and forth would give endless free Husbandry XP. Each lay still uses up a bought bed, so credits can buy Husbandry XP (15 XP for 20 or 30 CR). Ryan asked for a daily limit: each player gets at most 60 % of the XP between their current Husbandry level and the next from beds in one day [PLACEHOLDER], 30 XP at level 1. Past it a bed can still be laid, helps the molt and counts for quests, with no XP until the next day.
 - **Lin's stock.** Only morphs with dome tanks get their canon substrates for now. The Cobalt Sentinel likes frontier moss and the Terracotta Knee likes rust sand. Other canon pairings can follow when their tanks arrive.
 - **[PLACEHOLDER] numbers.** Moss costs 30 CR and sand costs 20 CR. A match multiplies molt time by 0.9. Laying a bed earns 15 Husbandry XP and Lin's moss quest pays 35 CR.
 
