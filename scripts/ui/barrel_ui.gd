@@ -165,8 +165,8 @@ func _fit() -> void:
 	var extent: Vector2 = get_viewport().get_visible_rect().size
 	var size: Vector2 = extent.min(Vector2(1424, 884)) - Vector2.ONE * 24
 	if _repeat:
-		_dial.custom_minimum_size = Vector2.ONE * clampf(size.y - 526.0, 170.0, 320.0)
-		_pressure.custom_minimum_size = Vector2.ONE * clampf(size.y - 496.0, 200.0, 285.0)
+		_dial.custom_minimum_size = Vector2.ONE * clampf(size.y - 556.0, 140.0, 320.0)
+		_pressure.custom_minimum_size = Vector2.ONE * clampf(size.y - 526.0, 170.0, 285.0)
 	else:
 		_dial.custom_minimum_size = Vector2.ONE * clampf(size.y - 260.0, 420.0, 540.0)
 	_panel.custom_minimum_size = size

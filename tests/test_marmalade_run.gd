@@ -134,7 +134,7 @@ func test_round_trip_bad_saves_and_carrier_removed() -> String:
 		for change: Dictionary in [{"phase": "fill"}, {"valve": 21}, {"stamp": -1.0}, {"round": 0}, {"drum_at": ""}, {"sheet": {"paid": 42}}]:
 			if farm.farm_dict_problem(saved.merged({"marmalade_state": saved.marmalade_state.merged(change, true)}, true)) == "":
 				return "Accepted bad state %s." % [change]
-		for change: Dictionary in [{"junk": 1}, {"settle": 14}, {"knock": 0}, {"drum_kg": 0.0}, {"drum_kg": 32.0}, {"drum_cloudy": 1.01}, {"cloudy": 3.0}]:
+		for change: Dictionary in [{"junk": 1}, {"settle": 14}, {"knock": 0}, {"drum_kg": 0.0}, {"drum_kg": 32.0}, {"drum_kg": 350.0}, {"drum_cloudy": 1.01}, {"cloudy": 3.0}]:
 			if farm.farm_dict_problem(saved.merged({"marmalade_secret": saved.marmalade_secret.merged(change, true)}, true)) == "":
 				return "Accepted bad secret %s." % [change]
 		farm._drop_farm_rover(rid)

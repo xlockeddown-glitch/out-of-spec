@@ -390,6 +390,9 @@ static func secret_problem(raw: Variant) -> String:
 		if not BarrelCase._mass(secret.drum_kg, BarrelCase.num("BRIM_KG")) or secret.drum_kg <= 0.0 \
 				or not BarrelCase._mass(secret.get("drum_cloudy"), 1.0):
 			return "'marmalade_secret' has bad drum contents."
+		var max_factor: float = BarrelCase.factor(BarrelCase.whole("ERROR_MAX"), BarrelCase.whole("SPAN_MAX"))
+		if BarrelCase.reads_for(secret.drum_kg, max_factor) < BarrelCase.num("GOOD_LO"):
+			return "'marmalade_secret' holds too little mass to have sealed a drum."
 	if not _keys(secret, keys) or not BarrelCase._mass(secret.cloudy, BarrelCase.num("BRIM_KG")) \
 			or not secret.settle is int or absi(secret.settle) > whole("SETTLE_MAX") or secret.settle % whole("SETTLE_STEP") != 0 \
 			or not _reachable(secret.settle) or not secret.knock is int or not WellRig._int_in(absi(secret.knock), whole("KNOCK_MIN"), whole("KNOCK_MAX")):
