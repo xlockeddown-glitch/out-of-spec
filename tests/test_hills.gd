@@ -1,6 +1,7 @@
 extends RefCounted
 ## The natural land: hills a rover can climb, that leave the farm and its uplink be.
 
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 const STEEPEST_DEG: float = 15.0
 const ANTENNA_M: float = 2.0
 ## The old 160 m land (|x|, |z| <= 80), frozen before the land grew to 240 m. Never change it.
@@ -19,8 +20,8 @@ func test_every_triangle_of_the_land_is_gentle() -> String:
 	var steepest: float = tan(deg_to_rad(STEEPEST_DEG))
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M):
-			# The wash's banks are steeper; test_ford keeps them drivable.
-			if Terrain.wash_out(Vector2(x + 0.5, z + 0.5)) < Terrain.WASH_REACH + 0.3:
+			# The banks of the wash and the river are steeper; test_ford and test_west_river keep them drivable.
+			if Terrain.wash_out(Vector2(x + 0.5, z + 0.5)) < Terrain.WASH_REACH + 0.3 or WestRiver.shore_m(Vector2(x + 0.5, z + 0.5)) < WestRiver.REACH_M + 1.0:
 				continue
 			# Either way a square is cut in two, a triangle has one side along x and one along z.
 			for x_side: float in [_at(x + 1, z) - _at(x, z), _at(x + 1, z + 1) - _at(x, z + 1)]:
@@ -45,6 +46,10 @@ func test_there_are_hills_and_valleys_within_bounds() -> String:
 
 
 func test_the_same_land_on_every_pc() -> String:
+	return OldLand.check(_old_land_the_same_land_on_every_pc)
+
+
+func _old_land_the_same_land_on_every_pc() -> String:
 	# Hashing every height catches any change; saves and co-op count on none.
 	# HASH is the old 160 m land's, frozen before the land grew: the middle is unchanged.
 	var hashed: int = 17
@@ -58,6 +63,10 @@ func test_the_same_land_on_every_pc() -> String:
 
 
 func test_the_same_240_m_land_on_every_pc() -> String:
+	return OldLand.check(_old_land_the_same_240_m_land_on_every_pc)
+
+
+func _old_land_the_same_240_m_land_on_every_pc() -> String:
 	# The whole land, ring included, as heights in whole parts of a meter.
 	var hashed: int = 17
 	for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):

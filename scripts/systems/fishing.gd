@@ -14,6 +14,9 @@ const MAX_STARS: int = 10
 const BAG_CAP: int = 40
 ## Quality counts this much of the grade; size position counts the rest.
 const QUALITY_WEIGHT: float = 0.4
+## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
+const WEST_RIVER: String = "west_river"
+const RIVER_REACH_M: float = 2.5
 const STAR_STEP: float = 0.06
 ## The soonest a reel may follow its bite: three presses of half a second [PLACEHOLDER].
 const MIN_REEL_MSEC: int = 1500
@@ -70,13 +73,18 @@ static func level_needed(species_id: String, spot_id: String) -> int:
 	return maxi(int(species(species_id).get("min_fishing_level", 1)), int(spot(spot_id).get("min_level", 1)))
 
 
-## Species that can be caught at `spot_id` by someone at `level`.
-static func eligible(spot_id: String, level: int) -> Array[String]:
+## Species that can be caught at `spot_id` by someone at `level`. `water` is what water()
+## says of the hour and place; a key left out counts as true, so {} is every species.
+static func eligible(spot_id: String, level: int, water_now: Dictionary = {}) -> Array[String]:
 	var out: Array[String] = []
 	if level < int(spot(spot_id).get("min_level", 1)):
 		return out
 	for id: StringName in species_ids():
 		var rec: Dictionary = species(String(id))
+		if bool(rec.get("night", false)) and not bool(water_now.get("night", true)):
+			continue
+		if bool(rec.get("lake", false)) and not bool(water_now.get("lake", true)):
+			continue
 		if spot_id in (rec.get("spots", []) as Array) and level >= level_needed(String(id), spot_id):
 			out.append(String(id))
 	return out
@@ -97,8 +105,8 @@ static func rarity_weight(rarity: String) -> float:
 
 
 ## Rarity-weighted pick among the eligible species; "" if none.
-static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator) -> String:
-	var ids: Array[String] = eligible(spot_id, level)
+static func pick_species(spot_id: String, level: int, rng: RandomNumberGenerator, water_now: Dictionary = {}) -> String:
+	var ids: Array[String] = eligible(spot_id, level, water_now)
 	if ids.is_empty():
 		return ""
 	var total: float = 0.0
@@ -168,9 +176,25 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 
 # --- Host: bite and reel ---------------------------------------------------------
 
+## Whether a point on the farm is close enough to the West River to fish it.
+static func by_river(at: Vector2) -> bool:
+	return WestRiver.shore_m(at) <= RIVER_REACH_M
+
+
+## Host: the hour and the water where `player` stands: { night, lake }.
+static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
+	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
+	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
+	var at: Variant = gs.standing_at(player) if spot_id == WEST_RIVER else null
+	return {
+		"night": LabExterior.is_night(GameClock.get_hour(), dawn, dusk),
+		"lake": at is Vector3 and WestRiver.is_lake(Vector2((at as Vector3).x, (at as Vector3).z)),
+	}
+
+
 ## Whether `player` is at the water of `spot_id`: in the crawl that has it, in the dome
-## for the tank, or on the farm for the Frost Flats pool (as WalkPuzzles.AREA_ACTIONS
-## checks the area).
+## for the tank, on the farm for the Frost Flats pool (as WalkPuzzles.AREA_ACTIONS checks
+## the area), or by the river's edge for the West River.
 static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var areas: Array = spot(spot_id).get("areas", [])
 	if not areas.is_empty():
@@ -179,7 +203,12 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 				return true
 		return false
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
-	return gs.place_of(player) == place and not gs._walkers().is_in_area(player)
+	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
+		return false
+	if spot_id != WEST_RIVER:
+		return true
+	var at: Variant = gs.standing_at(player)
+	return at is Vector3 and by_river(Vector2((at as Vector3).x, (at as Vector3).z))
 
 
 ## What a client may know of a bite before the reel: not the species.
@@ -197,7 +226,7 @@ static func bite(gs: Node, player: String, spot_id: String) -> Dictionary:
 		return { "ok": false, "reason": why }
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var id: String = pick_species(spot_id, level, rng)
+	var id: String = pick_species(spot_id, level, rng, water(gs, player, spot_id))
 	if id == "":
 		return { "ok": false, "reason": "Nothing bites here yet." }
 	var rec: Dictionary = species(id)

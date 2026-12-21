@@ -34,7 +34,9 @@ func fill(area: Rect2, level_m: float, ground_m: Callable) -> void:
 
 ## The same with a level for each point, `level_at`'s, which is -INF where there is
 ## no water. The ground is asked for once for each column and the ring round them.
-func fill_levels(area: Rect2, level_at: Callable, ground_m: Callable) -> void:
+## `flow_at`, when given, makes the water run: a point's meters down the stream, meters
+## from the shore and share of the current, as a Color.
+func fill_levels(area: Rect2, level_at: Callable, ground_m: Callable, flow_at: Callable = Callable()) -> void:
 	places.clear()
 	colors.clear()
 	var across: int = ceili(area.size.x / COLUMN_M)
@@ -64,15 +66,19 @@ func fill_levels(area: Rect2, level_at: Callable, ground_m: Callable) -> void:
 			colors.append(color)
 	var material := ShaderMaterial.new()
 	material.shader = RIPPLE
+	material.set_shader_parameter(&"runs", flow_at.is_valid())
 	var mesh := BoxMesh.new()
 	mesh.material = material
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
+	multi.use_custom_data = flow_at.is_valid()
 	multi.mesh = mesh
 	multi.instance_count = places.size()
 	for i: int in places.size():
 		multi.set_instance_transform(i, places[i])
 		multi.set_instance_color(i, colors[i])
+		if flow_at.is_valid():
+			multi.set_instance_custom_data(i, flow_at.call(Vector2(places[i].origin.x, places[i].origin.z)))
 	multimesh = multi
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -109,6 +109,11 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `sentinel_crib.glb` | The Cobalt Sentinel's tank in the dome | 0.05 m voxels, origin at ground level, glass see-through. Built from Ryan's crib grid (`tools/voxgen/sheets/sentinel_crib.txt`), without its built-in spider. |
 | `substrate_frontier_moss_crib.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.025 m voxels, 0.5 × 0.1 × 0.4 m, same origin as `sentinel_crib.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `substrate_rust_sand_crib.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.025 m voxels, 0.5 × 0.05 × 0.4 m, same origin as `sentinel_crib.glb`. Built by `tools/voxgen/build_substrates.py`. |
+| `river_reeds.glb` | Reeds along the West River and its lake, placed by `river_look.gd` | 0.05 m voxels, origin at the base. Built by Astra with `tools/voxgen/build_river_plants.py`. |
+| `river_sedge.glb` | Flowering sedge tufts on the West River's banks | 0.05 m voxels, origin at the base. Built by Astra with `tools/voxgen/build_river_plants.py`. |
+| `river_pebbles.glb` | Wet pebbles at the West River's shore | 0.05 m voxels, origin at the base. Built by Astra with `tools/voxgen/build_river_plants.py`. |
+| `river_bridge_wall.glb` | Side wall of the West River's road bridge, 11.0 m × 4.0 m × 0.5 m, one a side | 0.1 m voxels, origin at the base; its foot stands under the water. Built by Astra with `tools/voxgen/build_river_bridge.py`. |
+| `river_leaper.glb` | The fish that jumps out of the West River's deep water (looks only) | 0.05 m voxels. Built by Astra with `tools/voxgen/build_river_bridge.py`. |
 
 Each slot's `model_scale` sets the voxel size (0.025 m, 0.1 m, 0.2 m or 0.5 m by class), assuming 1 export unit = 1 voxel. Full spec, palettes and the `emit_*` naming rule for glowing parts: `docs/art/voxel_models.md`.
 

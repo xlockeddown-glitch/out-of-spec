@@ -381,6 +381,9 @@ var enclosures: Dictionary = {}
 ## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
 var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
+## A player's Husbandry XP from beds today, in action_counts: "count" is the day index, not a
+## count, and "xp" is what that day has paid. Kept there so a save and reload can't reset it.
+const BED_XP_TODAY: String = "today:lay_substrate"
 ## Where a caught tarantula came from, when it is not the wild: species id -> an origin
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
@@ -1997,6 +2000,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_phone_shown = phone_count
 	_phone_shown_ahead.clear()
 	_hold_deep_rover()
+	RiverSave.settle(self)
 	_nudge_surface_rovers()
 	_skid_last = []
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
@@ -10654,8 +10658,30 @@ func lay_substrate(tank: String, id: String, player_id: String = "") -> String:
 	substrates_changed.emit()
 	if id == "frontier_moss":
 		_count_quest_action(_player(player_id), QuestEngine.LAY_FRONTIER_MOSS)
-	_award_xp("lay_substrate", player_id)
+	_award_bed_xp(_player(player_id))
 	return ""
+
+
+## Beds cost only credits, so a player's Husbandry XP from laying them is capped per day, at a
+## share of the XP between their level and the next. Past it a bed still counts as laid.
+func _award_bed_xp(who: String) -> void:
+	if who == MANAGER_ID:
+		return
+	var source: Dictionary = DataManager.get_record(SKILLS_TABLE, "lay_substrate", "xp_sources")
+	var skill: String = str(source.get("skill", ""))
+	var level: int = skill_level(skill, who)
+	var cap: int = roundi((xp_for_level(level + 1) - xp_for_level(level)) * Substrates.xp_day_share())
+	var day: int = GameClock.get_day_index()
+	var today: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(BED_XP_TODAY, { "count": day, "xp": 0 })
+	if int(today["count"]) != day:
+		today["count"] = day
+		today["xp"] = 0
+	var gained: int = clampi(cap - int(today["xp"]), 0, int(source.get("xp", 0)))
+	if gained == 0:
+		_count_quest_action(who, "lay_substrate")
+		return
+	today["xp"] = int(today["xp"]) + gained
+	add_skill_xp(who, skill, gained, "lay_substrate")
 
 
 ## "MOLT  40 %", what pauses it, or that the spool is ready.

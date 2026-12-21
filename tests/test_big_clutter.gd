@@ -20,7 +20,8 @@ func test_small_layout_signatures() -> String:
 	# slice 376: The Maybe shed site keeps scatter clear: seed 7 moved.
 	# Seed-history fix: 7, 99 and 424242 were pinned against seed 0's rocks; now as a farm on that seed has them.
 	# Slice 381: the Marmalade Patch and its claim post keep scatter clear (props only went, none moved): all four moved.
-	var expected: Dictionary[int, int] = {0: 1299709503, 7: 3870141142, 99: 3493574742, 424242: 1454544781}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Slice 388: the props that stood in or by the west river went, and no others: all four moved.
+	var expected: Dictionary[int, int] = {0: 2967233724, 7: 276978011, 99: 2375519176, 424242: 2933761787}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
 		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))
@@ -285,7 +286,7 @@ func test_clearing_dig_keeps_big_prop_hidden_while_stone_covers_it() -> String:
 ## Guards the BFS's obstacle list: every script that builds a surface StaticBody3D at
 ## runtime must be one the BFS models (or save state it may ignore).
 func test_runtime_surface_colliders_are_all_modelled() -> String:
-	var known: Array[String] = ["big_scatter.gd", "ford.gd", "hill_dressing.gd", "pit_water_view.gd", "stone_pieces_view.gd"]
+	var known: Array[String] = ["big_scatter.gd", "ford.gd", "hill_dressing.gd", "pit_water_view.gd", "stone_pieces_view.gd", "west_river.gd"]
 	var farm: String = FileAccess.get_file_as_string(LandMeasure.SCENE_PATH)
 	var dir := DirAccess.open("res://scripts/world")
 	for file: String in dir.get_files():

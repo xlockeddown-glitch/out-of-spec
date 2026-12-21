@@ -552,6 +552,9 @@ static func _is_free(at: Vector2, world_seed: int) -> bool:
 	# Nothing grows in the wash or its banks [ASSUMPTION].
 	if Terrain.wash_out(at) < Terrain.WASH_REACH:
 		return false
+	var shore_m: float = WestRiver.shore_m(at)
+	if shore_m < WestRiver.PLANTS_M or (shore_m < WestRiver.REACH_M and _slope(at) > WestRiver.PLANTS_SLOPE):
+		return false
 	# Off the plazas (slice 335).
 	if StationPlazas.near(at):
 		return false
