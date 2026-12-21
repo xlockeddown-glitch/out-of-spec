@@ -3,16 +3,16 @@ extends RefCounted
 
 # Keep cleanup in the caller so an error inside a check cannot leak the mode.
 func _in_mode(cute: bool, check: Callable) -> String:
-	var previous: bool = CuteLook._command_line
+	var previous: int = CuteLook._forced
 	var config: ConfigFile = GameSettings._file
 	var loaded: String = GameSettings._loaded_from
 	GameSettings._file = ConfigFile.new()
 	GameSettings._loaded_from = GameSettings.path
-	CuteLook._command_line = cute
+	CuteLook._forced = int(cute)
 	var scope := Node3D.new()
 	var result: Variant = check.call(scope)
 	scope.free()
-	CuteLook._command_line = previous
+	CuteLook._forced = previous
 	GameSettings._file = config
 	GameSettings._loaded_from = loaded
 	return result if result is String else "Palette check did not finish"
@@ -296,7 +296,7 @@ func _check_sky(scope: Node3D) -> String:
 		return "Cute sunlight or ambient tint missing"
 	# Force a season update to prove it writes only to the installed copy.
 	sky.sky_top_color = Color.BLACK
-	CuteLook._command_line = false
+	CuteLook._forced = 0
 	for hour: float in [12.0, 19.5, 0.0, 12.0]:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
 		sun._process(0.0)
@@ -405,7 +405,7 @@ func _check_rebuild(scope: Node3D) -> String:
 			return "Missing visible cap at %s" % at
 	if _inset(field, 2.25, 32) <= 0.0 or _inset(field, 2, 32) >= 0.0:
 		return "Station Square must cross the west radius at 3.75 m"
-	CuteLook._command_line = false
+	CuteLook._forced = 0
 	# The drawn extension beyond the protected road is diggable.
 	var cell := Vector3i(0, 0, 50)
 	if _inset(field, 0.5, 101) < 0.3 or _inset(roads._coverage_mask(), 0.5, 101) > 0.0:

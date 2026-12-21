@@ -4,14 +4,16 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 ## The prototype is local-only and defaults to the shipped look.
 
 
-func test_default_off() -> String:
+func test_a_saved_choice() -> String:
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_look_settings.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings.set_cute_look(false)
 	var problem: String = ""
 	if GameSettings.cute_look() or CuteLook.enabled():
-		problem = "Cute look should default to off"
+		problem = "The classic choice was not kept"
 	var path: String = "res://assets/voxels/tractor.glb"
 	if CuteLook.model_path(path) != path:
 		problem = "Disabled model lookup changed the shipped path"
@@ -48,8 +50,10 @@ func test_nature_placers_swap() -> String:
 			return "%s does not load through CuteLook.model_path" % script_path
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_look_nature.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
+	GameSettings.set_cute_look(false)
 	ZoneScatter.reset()
 	var problem: String = ""
 	var shipped: String = "res://assets/voxels/polar_ice_spire.glb"
@@ -85,16 +89,16 @@ func test_box_mesh() -> String:
 
 
 func test_cute_rover_scale_once() -> String:
-	var previous := CuteLook._command_line
+	var previous: int = CuteLook._forced
 	var loadouts := GameState.player_loadouts
-	CuteLook._command_line = true
+	CuteLook._forced = 1
 	GameState.player_loadouts = {}
 	var scope := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scope)
 	var problem := _check_rover_scale(scope)
 	scope.free()
 	GameState.player_loadouts = loadouts
-	CuteLook._command_line = previous
+	CuteLook._forced = previous
 	return problem
 
 
@@ -175,6 +179,7 @@ func test_post_shader() -> String:
 func test_cute_props_switch_on() -> String:
 	var previous: String = GameSettings.path
 	GameSettings.path = "user://test_cute_props_settings.cfg"
+	CuteLook._forced = -1
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
@@ -210,6 +215,7 @@ func test_cute_props_switch_on() -> String:
 func test_cute_farm_names() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_farm_settings.cfg"
+	CuteLook._forced = -1
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
 	var problem := ""
@@ -246,6 +252,7 @@ func test_cute_farm_names() -> String:
 func test_cute_lantern_normals_and_rebuild() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_lantern_settings.cfg"
+	CuteLook._forced = -1
 	GameSettings.reset()
 	GameSettings.set_cute_look(true)
 	var problem := ""
@@ -287,6 +294,7 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 func test_colony_entrance() -> String:
 	var previous := GameSettings.path
 	GameSettings.path = "user://test_cute_hab.cfg"
+	CuteLook._forced = -1
 	GameSettings.set_cute_look(false)
 	var plain := ColonyRuin.build_entrance()
 	GameSettings.set_cute_look(true)

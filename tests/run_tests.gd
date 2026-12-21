@@ -11,6 +11,9 @@ const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 
+## The look given on the command line: 1 cute, 0 classic, -1 not given.
+var _asked_look: int = -1
+
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
 ## are logged. Only ERROR_TYPE_SCRIPT counts. Plain engine errors, warnings, shader errors
@@ -108,7 +111,9 @@ func _run_tests() -> void:
 	# Leave the look switch visible to CuteLook but out of the test file filters.
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
 	filters.erase("cute_look=1")
+	filters.erase("cute_look=0")
 	filters.erase("cute_look")
+	_asked_look = int((load("res://scripts/world/cute_look.gd") as GDScript).get(&"_forced"))
 	var parsed: Dictionary = TestFilter.parse(filters, OS.get_cmdline_args())
 	var patterns: Array[String] = parsed["patterns"]
 	var problem: String = parsed["error"]
@@ -157,10 +162,12 @@ func _run_tests() -> void:
 			print("FAIL %s: script error while the suite was constructed: %s" % [file, _errors.message_from(errors_before_new)])
 			failed += 1
 			continue
+		# Tests see the shipped look. A file that pins the classic one says `const LOOK := "classic"`.
+		var classic: bool = script.get_script_constant_map().get("LOOK", "") == "classic"
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
-			var reason: String = await _run_one(suite, method_name)
+			var reason: String = await _run_one(suite, method_name, classic)
 			if reason.is_empty():
 				print("PASS %s" % label)
 				passed += 1
@@ -189,8 +196,12 @@ func _run_tests() -> void:
 ## a script error was logged while it ran, or if it returns anything but a String. A test
 ## that hits a script error is aborted by Godot and a typed `-> String` method then returns
 ## "", which the old runner counted as a pass; the logger is what catches it.
-func _run_one(suite: RefCounted, method_name: String) -> String:
+func _run_one(suite: RefCounted, method_name: String, classic: bool = false) -> String:
 	var errors_before: int = _errors.count()
+	# A look left behind by the last test must not reach this one.
+	var look: GDScript = load("res://scripts/world/cute_look.gd") as GDScript
+	look.set(&"_held", -1)
+	look.set(&"_forced", 0 if classic else _asked_look)
 	# The ring around the farm follows the world seed (slice 300): every test starts on seed 0, the base ring.
 	var state: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"GameState")
 	if state != null:

@@ -221,15 +221,15 @@ func test_drawn_path_points() -> String:
 func test_install_follows_cute_look() -> String:
 	var world := Node3D.new()
 	var old_path := GameSettings.path
-	var old_flag := CuteLook._command_line
+	var old_flag: int = CuteLook._forced
 	GameSettings.path = "user://test_outer_fill_off.cfg"
-	CuteLook._command_line = false
+	CuteLook._forced = 0
 	OuterFill.install(world)
 	var empty := world.get_child_count() == 0
-	CuteLook._command_line = true
+	CuteLook._forced = 1
 	OuterFill.install(world)
 	var installed := world.get_child_count() == 1 and world.get_child(0) is OuterFill
-	CuteLook._command_line = old_flag
+	CuteLook._forced = old_flag
 	GameSettings.path = old_path
 	GameSettings.reset()
 	world.free()

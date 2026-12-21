@@ -308,11 +308,11 @@ func test_personal_cosmetics_lab_coat_initials_and_99_title() -> String:
 		var right_p: MeshInstance3D = coat_root.get_node_or_null("RightPanel") as MeshInstance3D if coat_root != null else null
 		if back_p == null or left_p == null or right_p == null:
 			problem = "WalkerModel LabCoatColor must have BackPanel, LeftPanel, and RightPanel."
-		elif (left_p.mesh.material as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
+		elif (left_p.get_active_material(0) as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
 			problem = "WalkerModel coat panels must use ScopeTheme.TEAL."
 		else:
-			var left_inner: float = left_p.position.x + (left_p.mesh as BoxMesh).size.x * 0.5
-			var right_inner: float = right_p.position.x - (right_p.mesh as BoxMesh).size.x * 0.5
+			var left_inner: float = left_p.position.x + left_p.mesh.get_aabb().size.x * 0.5
+			var right_inner: float = right_p.position.x - right_p.mesh.get_aabb().size.x * 0.5
 			if right_inner - left_inner < WalkerModel.VOXEL_M - 0.001:
 				problem = "Open-front lab coat must leave at least 1 voxel chest stripe visible."
 	# Reset coat color with "".

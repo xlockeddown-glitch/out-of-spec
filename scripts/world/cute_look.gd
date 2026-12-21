@@ -32,14 +32,36 @@ const BLOB_LIFT_M: float = 0.05
 ## the tyres and boots stand (the voxel tiles' tops are 0.15 m up).
 const SOIL_DROP_M: float = 0.12
 
-static var _command_line: bool = OS.get_cmdline_user_args().has("cute_look=1") or OS.get_cmdline_user_args().has("cute_look")
+## `-- cute_look=1` or `-- cute_look=0` picks the look for this run, over the setting.
+## 1 is cute, 0 is classic, -1 leaves it to the setting.
+static var _forced: int = _look_in(OS.get_cmdline_user_args())
+## The look this run started with, kept once the player picks another for the next start.
+## Models and meshes are cached for the whole run, so the two looks can't be mixed in it.
+static var _held: int = -1
 static var _pad_textures: Dictionary[float, ImageTexture] = {}
 static var _boxes: Dictionary = {}
 static var _blob: GradientTexture2D = null
 
 
 static func enabled() -> bool:
-	return _command_line or GameSettings.cute_look()
+	if _forced >= 0:
+		return _forced == 1
+	if _held >= 0:
+		return _held == 1
+	return GameSettings.cute_look()
+
+
+## Saves the player's look for the next start; what is on screen stays as it is.
+static func choose_for_next_start(cute: bool) -> void:
+	if _held < 0:
+		_held = int(enabled())
+	GameSettings.set_cute_look(cute)
+
+
+static func _look_in(args: PackedStringArray) -> int:
+	if args.has("cute_look=0"):
+		return 0
+	return 1 if args.has("cute_look=1") or args.has("cute_look") else -1
 
 
 static func model_path(path: String) -> String:

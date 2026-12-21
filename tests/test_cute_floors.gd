@@ -101,8 +101,8 @@ const SCATTER: Array[String] = ["HillDressing", "BigScatter", "RoadEdges", "Surf
 
 ## The farm scene with the look on or off, kept only while `check` runs.
 func _with_farm(cute: bool, check: Callable) -> Variant:
-	var was: bool = CuteLook._command_line
-	CuteLook._command_line = cute
+	var was: int = CuteLook._forced
+	CuteLook._forced = int(cute)
 	GameState.new_farm()
 	# A new farm rolls its own seed, and the rocks move with it.
 	GameState.world_seed = WORLD_SEED
@@ -111,7 +111,7 @@ func _with_farm(cute: bool, check: Callable) -> Variant:
 	var result: Variant = check.call(farm)
 	farm.free()
 	GameState.new_farm()
-	CuteLook._command_line = was
+	CuteLook._forced = was
 	return result
 
 
