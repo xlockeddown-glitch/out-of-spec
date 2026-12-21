@@ -200,11 +200,7 @@ func test_signs_stand_off_the_path() -> String:
 
 ## The sites that came after the drawn posts are on their no-go list too.
 func test_posts_keep_off_the_shed_the_claim_and_the_river_pump() -> String:
-	var posts: Dictionary[Vector2, String] = _all_lamps()
-	for plaza: Dictionary in StationLayout.plazas():
-		posts[DrawnPosts.plaza_sign(plaza)] = "sign of plaza %s" % plaza.get("id", "")
-	for entry: Dictionary in ExitSignposts.signs():
-		posts[DrawnPosts.exit_sign(entry)] = "exit sign %s" % entry.get("id", entry.get("name", ""))
+	var posts: Dictionary[Vector2, String] = _all_posts()
 	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
 		for site: String in feet:
 			var foot: Rect2 = feet[site]

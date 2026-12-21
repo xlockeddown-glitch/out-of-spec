@@ -257,10 +257,10 @@ static func settle_bank(bank: MeshInstance3D, dug: Dictionary[Vector2i, int]) ->
 				moved.append(Vector2(point))
 	if moved == bank.get_meta(&"moved", [] as Array[Vector2]):
 		return
-	bank.set_meta(&"moved", moved)
 	var mesh := bank.mesh as ArrayMesh
 	if mesh == null or mesh.get_surface_count() == 0:
 		return
+	bank.set_meta(&"moved", moved)
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var kept: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]

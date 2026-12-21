@@ -239,7 +239,7 @@ func _same(left: Variant, right: Variant) -> bool:
 	return left == right
 
 
-## [position, box size] of every collider of the underground lift, in the look being forced.
+## [position, disabled, layers, box size] of every collider of the underground lift, in the look being forced.
 func _lift_colliders(repaired: bool) -> Array:
 	var props := ZoneDepthProps.new()
 	props.build_lift(0, repaired)
@@ -248,7 +248,9 @@ func _lift_colliders(repaired: bool) -> Array:
 		var place: Vector3 = Vector3.ZERO
 		for node: Node in [shape, shape.get_parent()]:
 			place += (node as Node3D).position
-		out.append([snappedf(place.x, 0.001), snappedf(place.y, 0.001), snappedf(place.z, 0.001),
+		var body := shape.get_parent() as CollisionObject3D
+		out.append([snappedf(place.x, 0.001), snappedf(place.y, 0.001), snappedf(place.z, 0.001), shape.disabled,
+			body.collision_layer if body != null else -1, body.collision_mask if body != null else -1,
 			(shape.shape as BoxShape3D).size if shape.shape is BoxShape3D else shape.shape])
 	props.free()
 	out.sort_custom(func(left: Array, right: Array) -> bool: return str(left) < str(right))

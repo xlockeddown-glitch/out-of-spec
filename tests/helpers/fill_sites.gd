@@ -1,5 +1,5 @@
 extends RefCounted
-## Where no fill piece may stand: on a quest site's footprint, or in the river's water.
+## Where no fill piece may stand: on a quest site's footprint, or in the water of the river or the wash.
 
 
 ## "" if a piece of this reach at `at` clears every quest site and the water, else what it hits.
@@ -12,4 +12,7 @@ static func problem(at: Vector2, radius: float) -> String:
 	# shore_m is below 0 in the water and counts metres from the shore line outside it.
 	if WestRiver.shore_m(at) < radius:
 		return "the river's water (%.2f m from the shore, reach %.2f m)" % [WestRiver.shore_m(at), radius]
+	# The wash's ellipse, grown by the piece's reach.
+	if Terrain._out(at, Terrain.WASH_AT, Terrain.WASH_RADII + Vector2.ONE * radius) < 1.0:
+		return "the wash's water"
 	return ""
