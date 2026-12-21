@@ -13884,6 +13884,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if Structures.covers_cell(at, structures):
@@ -13934,6 +13936,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(at):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if Structures.covers_cell(at, structures):
 		return Structures.TAKEN_DOWN
 	var problem: String = StonePieces.problem(at, kind, stone_pieces, rovers, dug, world_seed, walkers)

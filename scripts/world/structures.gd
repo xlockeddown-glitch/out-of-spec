@@ -289,6 +289,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(cell):
 		return MaybeShed.DIG_REFUSAL
+	if ClaimPatch.on_footprint(cell):
+		return ClaimPatch.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):
