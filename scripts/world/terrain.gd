@@ -349,6 +349,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	# Slice 376: like a pad or road, The Maybe stands on ground that was drawn before it.
 	if not pad_ok and MaybeShed.on_footprint(cell):
 		return MaybeShed.DIG_REFUSAL
+	if not pad_ok and ClaimPatch.on_footprint(cell):  # slice 381
+		return ClaimPatch.DIG_REFUSAL
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):

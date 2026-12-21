@@ -1,0 +1,130 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 381. Roz Tandy: big promises, honest eyes.",
+  "id": "roz",
+  "name": "Roz Tandy",
+  "role": "Prospector",
+  "normal_mood": "sure",
+  "drift": 40,
+  "moods": {
+    "sure": {
+      "label": "Sure",
+      "icon": "=",
+      "reason": "The claim is out there. She can feel it in her boots.",
+      "price_scale": 1.0,
+      "lines": [
+        "This patch is going to be famous. Well. Known. Somebody will know it.",
+        "My rover's resting. In the puddle. On purpose, mostly.",
+        "I've got a good feeling about this one. I had one about the last one too, so let's measure."
+      ],
+      "friend_lines": [
+        "You're the first one who came out here when I called. I wrote that down. In ink.",
+        "When we find it, I'm naming a corner after you. A small corner. A good one.",
+        "I tell everyone I'm sure. I tell you when I'm not. I'm not, a little."
+      ]
+    },
+    "grand": {
+      "label": "Grand",
+      "icon": "!",
+      "reason": "A stake right on the seam!",
+      "price_scale": 1.0,
+      "lines": [
+        "Did you see that? Right on it! I'm going to tell everyone. Twice.",
+        "Marmalade! Orange as a sunset and twice as sticky!",
+        "I knew it. Well, I hoped it very loudly. Same thing today."
+      ],
+      "friend_lines": [
+        "We did that. You and me and two lines and a stake.",
+        "I'll buy the first round when there's a round to buy. Put it on my tab. I'll start a tab.",
+        "Stand there a minute. I want to remember how this looks."
+      ]
+    },
+    "rueful": {
+      "label": "Rueful",
+      "icon": "?",
+      "reason": "The stake went in somewhere else.",
+      "price_scale": 1.0,
+      "lines": [
+        "Close! Ish. Close-ish. The ground's still there, at least.",
+        "I promised the Patch would be easy. I promise a lot. Let's look at the lines again.",
+        "Pull it up, look at the numbers, try again. That's the whole trick."
+      ],
+      "friend_lines": [
+        "I'm not cross with you. I'm cross with the ground. The ground started it.",
+        "You can tell me if it was my idea that went wrong. It usually is.",
+        "One more go? I'll hold the stake. You hold the hope. Mine's tired."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {"on": "stake_off", "mood": "rueful", "strength": 25, "friendship": 0, "reason": "The stake is off the seam."},
+    {"on": "quest_done", "mood": "grand", "strength": 40, "friendship": 3, "reason": "Another step toward the Patch!"},
+    {"on": "talk", "mood": "sure", "strength": 0, "friendship": 2, "reason": "Somebody came out to the claim."},
+    {"on": "choice", "is": "ask_about_measuring", "mood": "sure", "strength": 0, "friendship": 2, "reason": "Measure first, brag after."},
+    {"on": "gift", "is": "liked", "mood": "sure", "strength": 0, "friendship": 5, "reason": "Food for the claim."},
+    {"on": "gift", "is": "neutral", "mood": "sure", "strength": 0, "friendship": 2, "reason": "Something from the farm."},
+    {"on": "gift", "is": "disliked", "mood": "sure", "strength": 0, "friendship": 1, "reason": "A kind thought."}
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's the claim?",
+      "replies": {
+        "sure": "Out there and orange. I just have to put a stake in the right bit of it.",
+        "grand": "Staked! Well, the important bit is. The rest is just paperwork and shouting.",
+        "rueful": "Still there. I'm the one who keeps missing it."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_measuring",
+      "text": "Measure first, then brag.",
+      "replies": {
+        "sure": "Measure first. Then brag. Then measure the brag. Right.",
+        "grand": "I measured! Then I bragged. Now I'm measuring how loud.",
+        "rueful": "Yes. I bragged first last time. You saw how that went."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_rover",
+      "text": "Why is your rover in a puddle?",
+      "replies": {
+        "sure": "It wanted a drink. I wanted to see what was under the drink. We're both still finding out.",
+        "rueful": "I said it was resting. It's stuck. There. I said it."
+      },
+      "moods": ["sure", "rueful"],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_name",
+      "text": "Why the Marmalade Patch?",
+      "replies": {
+        "sure": "Because it's orange and it's sticky. I name what I see.",
+        "grand": "Look at it! Orange and sticky and it gets on everything. Best name I ever had."
+      },
+      "moods": ["sure", "grand"],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": ["suncatch_squash", "lensberry"],
+    "disliked": ["bubble_pods"],
+    "replies": {
+      "liked": "For me? I'll eat it on the claim. It's lucky food now. I've decided.",
+      "neutral": "Thank you! I'll keep it in the rover. The dry part of the rover.",
+      "disliked": "Oh, that's kind. They pop. I jump. We don't get on. I'll find it a good home."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I ate your present on the claim. Lucky, like I said.",
+    "gift_disliked": "I gave those pods to Bram. He popped every one. He looked happy.",
+    "quest_done": "I keep the board's map folded in my pocket. Your lines are on it.",
+    "quest_declined": "That's all right. The claim waits. It's good at waiting.",
+    "quest_ignored": "I put that one aside. The puddle and I had a long talk."
+  },
+  "quests": []
+}

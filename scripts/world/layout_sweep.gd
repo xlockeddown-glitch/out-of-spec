@@ -248,6 +248,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 			_box(result, lamp, Vector2.ONE * RoadLamps.HEAD_SIZE_M * 0.5, "road lamp")
 	for entry: Dictionary in ExitSignposts.signs():
 		_box(result, entry["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M, "exit signpost")
+	# Slice 381: the Marmalade Patch's solid props are built at run time.
+	var patch: ClaimPatch = ClaimPatch.build()
+	_scene_colliders(result, patch, Transform3D.IDENTITY)
+	patch.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
@@ -290,6 +294,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	for pad: String in ["FieldCalPad", "TunnelPad", "BramBay"]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
 	result["The Maybe"] = MaybeShed.PARK_AT
+	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.
