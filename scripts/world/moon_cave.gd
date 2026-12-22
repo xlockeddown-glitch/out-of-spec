@@ -39,6 +39,16 @@ func _title() -> String:
 	return Shuttle.text("moon_depth_title") % [SP811.integer(local_depth), SP811.integer(roundi(dose)), SP811.integer(roundi(cold))]
 
 
+func _process(delta: float) -> void:
+	super(delta)
+	if _leaving:
+		return
+	if GameState.dose_of(GameState.local_player_id) > 0.0:
+		_tell_tip(&"dose")
+	if GameState.cold_of(GameState.local_player_id) > 0.0:
+		_tell_tip(&"moon_cold")
+
+
 func _spots() -> Dictionary[String, Vector3]:
 	return {}
 
