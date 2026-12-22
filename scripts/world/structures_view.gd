@@ -74,7 +74,9 @@ func refresh(terrain_changed: bool = false) -> void:
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
 		var sig := "%s|%d|%d" % [kind, rot, wear]
-		if _shown.get(origin, "") == sig and _nodes.has(origin):
+		# A showpiece stands on its highest ground and sinks by the fall, so after a dig it is rebuilt.
+		var rebuild: bool = terrain_changed and Showpieces.has_kind(kind)
+		if _shown.get(origin, "") == sig and _nodes.has(origin) and not rebuild:
 			if terrain_changed:
 				var node: Node3D = _nodes[origin]
 				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + Structures.height_of(kind) * 0.5
@@ -175,6 +177,8 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		var shape := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
 		box_shape.size = box.size
+		box_shape.size.y += sink  # the stone footing is solid down to the lowest ground
+		shape.position.y = -sink * 0.5
 		shape.shape = box_shape
 		body.add_child(shape)
 		node.add_child(body)
@@ -191,7 +195,7 @@ func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3, sink: f
 	var press := Press.new()
 	press.name = "Press"
 	press.hint = Showpieces.title(kind)
-	press.reach_m = maxf(size.x, size.z) * 0.5
+	press.half_m = Vector2(size.x, size.z) * 0.5
 	press.collision_layer = 8
 	press.collision_mask = 0
 	press.verb = str(Showpieces.row(kind)["verb"])

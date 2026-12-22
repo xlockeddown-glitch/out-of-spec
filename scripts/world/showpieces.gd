@@ -160,7 +160,7 @@ static func _stack_text(said: String, temp_c: float) -> String:
 	var by: String = str(from["exact"])
 	if shown != SP811.number(0.0, 2):
 		by = str(from["longer" if stack_growth_mm(temp_c) > 0.0 else "shorter"]) % shown
-	return said % [SP811.number(temp_c, 0), by]
+	return said % [SP811.number(temp_c, 1), by]
 
 
 ## How far round a moon's arm is on the clock, in turns from the mark, at `elapsed_days`. At the
