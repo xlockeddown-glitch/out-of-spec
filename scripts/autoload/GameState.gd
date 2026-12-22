@@ -19,6 +19,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
@@ -509,6 +510,13 @@ var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
 var maybe_ending: String = ""  # "" until the form is signed, then a choice id (slice 379).
 var maybe_holder: String = ""  # Just for this visit (slice 376).
+## What the Hygrometer Said: what the players read, asked and settled, shown to everyone. The true
+## errors and the true night are the host's alone: FarmSync never sends hygro_secret.
+var hygro_state: Dictionary = HygrometerCase.clean()
+var hygro_secret: Dictionary = {}
+var hygro_stage: String:
+	get:
+		return HygrometerCase.stage_of(self)
 ## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
 ## FarmSync never sends it to a guest.
 var survey_state: Dictionary = SurveyCase.clean()
@@ -1603,6 +1611,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
+	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
@@ -1623,6 +1632,7 @@ const NOT_SAVED: Array[String] = [
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
+	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
@@ -1958,6 +1968,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var ending_problem := MaybeCase.ending_save_problem(data["maybe_ending"], data.get("maybe_state", MaybeCase.clean()))
 		if ending_problem != "":
 			return ending_problem
+	if data.has("hygro_state") and HygrometerCase.problem(data["hygro_state"]) != "":
+		return HygrometerCase.problem(data["hygro_state"])
+	if data.has("hygro_secret") and HygrometerCase.secret_problem(data["hygro_secret"]) != "":
+		return HygrometerCase.secret_problem(data["hygro_secret"])
 	if data.has("survey_state") and SurveyCase.problem(data["survey_state"]) != "":
 		return SurveyCase.problem(data["survey_state"])
 	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
@@ -2432,6 +2446,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	maybe_changed.emit()
+	hygro_changed.emit()
+	hygro_quests()
 	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
@@ -2559,6 +2575,8 @@ func put_farm(data: Dictionary) -> void:
 			survey_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
+		elif field == "hygro_secret" and FarmCommands.guest:
+			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
 		elif field == "substrate_stock":
@@ -16927,6 +16945,44 @@ func downstream_water(dest: String, player_id: String = "") -> String:
 
 func downstream_old_one(choice: String, player_id: String = "") -> String:
 	return DownstreamCase.choose_ending(self, choice, _player(player_id))
+
+
+# --- What the Hygrometer Said: Greenhouse Four --------------------------------------
+
+## Host: its quest may be offered or move on at once.
+func hygro_quests() -> void:
+	if FarmCommands.guest or hygro_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HygrometerCase.QUESTS):
+		quests_changed.emit()
+
+
+func hygro_open(player_id: String = "") -> Dictionary:
+	return HygrometerCase.open(self, _player(player_id))
+
+
+func hygro_clue(id: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.clue(self, _player(player_id), id)
+
+
+func hygro_check(point: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.check(self, _player(player_id), point)
+
+
+func hygro_tie(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.tie(self, _player(player_id), answer)
+
+
+func hygro_fix(way: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.fix(self, _player(player_id), way)
+
+
+func hygro_cause(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.name_cause(self, _player(player_id), answer)
+
+
+func hygro_catch(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.catch_it(self, _player(player_id), answer)
 
 
 # --- Orin's five survey pins (slice 406) ----------------------------------------

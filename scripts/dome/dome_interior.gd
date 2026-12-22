@@ -225,6 +225,11 @@ func _ready() -> void:
 	add_child(house_wing)
 	house_ui.wing = house_wing
 	house_wing.opened.connect(house_ui.open)
+	var old_panel := HygrometerPanel.new()
+	old_panel.name = "HygrometerPanel"
+	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
+	add_child(old_panel)
+	old_panel.clicked.connect(func() -> void: HygrometerCaseUI.open_for(self))
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))

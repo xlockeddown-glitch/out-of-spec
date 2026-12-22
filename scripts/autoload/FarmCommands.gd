@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
@@ -196,6 +197,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:

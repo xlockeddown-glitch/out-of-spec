@@ -237,6 +237,7 @@ func _refresh() -> void:
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
 	if not lines.is_empty():
 		_label(lines[posmod(hash([GameState.world_seed, day, npc_id, mood["mood"]]), lines.size())], SkillsUI.TEXT, 24)
+	_label(HygrometerCase.after_line(GameState, npc_id), SkillsUI.TEXT, 22)  # Once Greenhouse Four is settled; "" shows nothing.
 	if npc_id == DownstreamCase.NPC and DownstreamCase.now_line(GameState) != "":
 		_label(DownstreamCase.now_line(GameState), SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]

@@ -89,6 +89,7 @@ const SHOWN_BY: Dictionary = {
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
+	&"hygro_changed": ["hygro_state"],
 	&"survey_changed": ["survey_state"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state", "well_crew"],
@@ -129,6 +130,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
+	snapshot.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
 	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
