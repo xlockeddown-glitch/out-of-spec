@@ -1,6 +1,6 @@
 class_name GuestTanks
 extends Node3D
-## Homes for the five tarantulas caught away from the farm: a row of small tanks hung from the dome's
+## Homes for the six tarantulas caught away from the farm: a row of small tanks hung from the dome's
 ## ceiling, either side of the middle lamp, in order of how far from Mars each was found. A shelf hangs
 ## there only once its spider is caught. Built from models the dome already has and plain shapes;
 ## Terrarium does the rest, from the species. Places, sizes and cards are [PLACEHOLDER].
@@ -12,6 +12,9 @@ const GUESTS: Array[Dictionary] = [
 	{ "id": "low_g_titan_carapace", "x": 1.12, "name": "TITAN", "from": "Deimos" },
 	{ "id": "tin_can_drifter", "x": 1.95, "name": "DRIFTER", "from": "Asteroid Belt" },
 	{ "id": "frostline_ember_knee", "x": 2.78, "name": "EMBER-KNEE", "from": "Outer moons" },
+	# From Mars itself, so on a second shelf below the first of the row. (The status panel covers the
+	# row's left end, and a lamp its right.)
+	{ "id": "basalt_thermal_vent", "x": -1.95, "below": 0.86, "name": "VENT", "from": "Lava Tubes" },
 ]
 const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const EXUVIA_MODEL: String = "res://assets/voxels/tarantula_exuvia.glb"
@@ -62,7 +65,7 @@ func _tank(guest: Dictionary) -> Terrarium:
 	var tank := Terrarium.new()
 	tank.name = id.to_pascal_case()
 	tank.species_id = id
-	tank.position.x = guest["x"]
+	tank.position = Vector3(guest["x"], -float(guest.get("below", 0.0)), 0.0)
 	_hang_shelf(tank, guest)
 	var glass: ModelSlot = _model(TANK_MODEL)
 	glass.name = "TankModel"  # Terrarium lays the bed by this name
@@ -126,9 +129,9 @@ func _hang_shelf(tank: Terrarium, guest: Dictionary) -> void:
 	_box(tank, Vector3(BOARD_SIZE.x, CARD_HEIGHT, 0.03), Vector3(0.0, -CARD_HEIGHT / 2.0, front), wood)
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color(0.45, 0.42, 0.38)
+	var rod: float = ROD_LENGTH + float(guest.get("below", 0.0))
 	for side: float in [-1.0, 1.0]:
-		_box(tank, Vector3(ROD_WIDTH, ROD_LENGTH, ROD_WIDTH),
-			Vector3(side * (BOARD_SIZE.x - ROD_WIDTH) / 2.0, ROD_LENGTH / 2.0, -0.2), metal)
+		_box(tank, Vector3(ROD_WIDTH, rod, ROD_WIDTH), Vector3(side * (BOARD_SIZE.x - ROD_WIDTH) / 2.0, rod / 2.0, -0.2), metal)
 	_card_line(tank, guest["name"], 32, Vector3(0.0, -0.075, front + 0.02), Color(1.0, 0.86, 0.62))
 	_card_line(tank, guest["from"], 24, Vector3(0.0, -0.18, front + 0.02), Color(0.85, 0.8, 0.72))
 

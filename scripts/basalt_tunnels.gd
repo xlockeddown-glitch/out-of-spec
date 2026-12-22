@@ -21,7 +21,7 @@ var _last_band: int = DriftingSensor.Band.IN_BAND
 var _moving: bool = false
 var _move_granted: bool = false
 @onready var _cup := CatchCupUI.new()
-## The cup can reach the Cobalt Sentinel.
+## The cup can reach the Cobalt Sentinel, or below, the vent spider.
 var _in_reach: bool = false
 var _told_reach: bool = false
 ## What _hub_near calls a way down, a lift station and a find below.
@@ -32,6 +32,7 @@ const SAMPLE: String = "vent_sample"
 const BASALT: String = "basalt"
 ## The camp at the hub, once a quest has opened it (Camp).
 const CAMP: String = "camp"
+const WRAP: String = "wrap_pack"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
 const VERB_FARM: String = "Go to the farm"
 const VERB_TOW: String = "Call tow"
@@ -51,6 +52,7 @@ const VERB_SIGN: String = "Read the sign"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
 const VERB_SUPPLIES: String = "Buy supplies"
+const VERB_WRAP: String = "Wrap the pack in resin"
 ## Metres above the rover the prompt hangs.
 const VERB_HEIGHT_M: float = 2.2
 
@@ -235,6 +237,8 @@ func _build_zone() -> void:
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
 		_depth_props.build_rockfall(ZoneDepth.local_layout)
+		if _zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH:
+			_rover.get_parent().add_child(VentSpider.new())
 		if _zone_id() == ZoneDepth.ZONE:
 			var skylight_at: Vector3 = LavaSkylight.position(ZoneDepth.local_layout, GameState.world_seed, _zone_id(), _built_depth, _built_day)
 			if skylight_at != Vector3.INF:
@@ -342,7 +346,7 @@ func _process(_delta: float) -> void:
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
-	var reach: bool = _can_catch()
+	var reach: bool = _can_catch_vent_spider() if _below else _can_catch()
 	var rover_free: bool = _rover.away_text() == "" and not _on_foot()
 	# A held beacon and an empty spot in reach: the spot wins over the Sentinel's
 	# catch, so the prompt and E agree on one target.
@@ -351,17 +355,20 @@ func _process(_delta: float) -> void:
 	var catching: bool = reach and not spot_wins
 	if catching and not _told_reach:
 		_told_reach = true
-		_hud.push_log("SENTINEL: in reach. Press " + Controls.prompt(&"interact") + " for the catch cup.")
+		_hud.push_log(VentSpider.WORDS["reach"] % [GameState.vent_spider_minutes(), Controls.prompt(&"interact")] if _below
+			else "SENTINEL: in reach. Press " + Controls.prompt(&"interact") + " for the catch cup.")
 	if not catching and _cup.visible:
 		_cup.hide()
+		if _below and not GameState.vent_spider_vent().is_empty() and GameState.vent_spider_minutes() == 0:
+			_hud.push_log(VentSpider.WORDS["gone"])
 	_in_reach = catching
 	if not catching:
 		_told_reach = false
 	# One target for the prompt and for E: the Sentinel's catch comes first, unless
 	# a held beacon has an empty spot in reach.
 	if _below:
-		_hub_near = _nearest_find() if rover_free else {}
-		if _hub_near.is_empty() and rover_free:
+		_hub_near = _nearest_find() if rover_free and not catching else {}
+		if _hub_near.is_empty() and rover_free and not catching:
 			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
 		_hub_near = LavaHub.nearest(_rover.global_position, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
@@ -375,6 +382,8 @@ func _process(_delta: float) -> void:
 		_hub_near = _camp_near()
 		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(_rover.global_position):
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
+	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
+		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
 	_tell_hub()
 	if _below:
 		_watch_vents(rover_free)
@@ -417,7 +426,8 @@ func _enter_vent(vent_id: String) -> void:
 	if problem != "":
 		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
 		return
-	_tell_tip(&"heat")
+	if not GameState.pack_wrapped:
+		_tell_tip(&"heat")
 
 
 ## A hazard's first-contact hint for this PC's player (HazardHints), once per player per farm.
@@ -568,6 +578,8 @@ func _hub_verb(target: Dictionary) -> String:
 			if CoopBeds.in_bed.has(GameState.local_player_id):
 				return VERB_GET_UP
 			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+		WRAP:
+			return VERB_WRAP
 	return ""
 
 
@@ -655,10 +667,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave_tunnels()
 	elif event.is_action_pressed(&"interact") and _in_reach:
 		get_viewport().set_input_as_handled()
-		if GameState.is_tagged(GameState.HYGROMETER_ID):
-			_hud.push_log(TagOut.refusal(GameState, GameState.HYGROMETER_ID))
+		var cup_problem: String = GameState.vent_cup_problem() if _below else TagOut.refusal(GameState, GameState.HYGROMETER_ID)
+		if cup_problem != "":
+			_hud.push_log(cup_problem)
 			return
-		_cup.open()
+		_cup.open(_below)
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
 		_use_hub(_hub_near)
@@ -794,6 +807,8 @@ func _tell_hub() -> void:
 			_tell_tip(&"basalt")
 		CAMP:
 			_tell_camp()
+		WRAP:
+			_hud.push_log(VentSpider.WORDS["wrap"] % Controls.prompt(&"interact"))
 
 
 ## The camp's prompt (the zones that draw their own hub prompts call it too).
@@ -830,6 +845,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_basalt()
 		CAMP:
 			_use_camp()
+		WRAP:
+			_wrap_pack()
 
 
 ## Orin speaks on the phone: he is not here in person [PLACEHOLDER].
@@ -1145,6 +1162,24 @@ func _can_catch() -> bool:
 		and GameState.sentinel_in_reach(_rover.global_position))
 
 
+## The vent spider (VentSpider) is up, on this level, beside the stopped rover.
+func _can_catch_vent_spider() -> bool:
+	return (_zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH and not _on_foot() and _rover.away_text() == ""
+		and _rover.is_stopped() and GameState.vent_spider_in_reach(_rover.global_position))
+
+
+## A spool of her resin is in stock, the pack is not wrapped, and the interact key has nothing else to do.
+func _can_wrap() -> bool:
+	return (not GameState.pack_wrapped and _zone_id() == ZoneDepth.ZONE and GameState.whole_spools_of(StringName(VentSpider.SPECIES)) > 0
+		and _rover.is_stopped() and not _rover.is_flat() and not _exit_pad.rover_inside)
+
+
+func _wrap_pack() -> void:
+	var problem: String = await FarmCommands.request(&"wrap_rover_pack")
+	if is_inside_tree() and problem != "":
+		_hud.push_log("PACK: " + problem)
+
+
 func _show_lights() -> void:
 	_hud.set_lights(GameState.rover_lights)
 
@@ -1156,8 +1191,12 @@ func _toggle_lights() -> void:
 		_hud.push_log("LIGHTS: " + (problem if problem != "" else "on." if on else "low."))
 
 
-func _on_cup_closed(reading_pct: float) -> void:
-	var problem: String = await FarmCommands.request(&"catch_sentinel", [reading_pct])
+func _on_cup_closed(reading: float) -> void:
+	var problem: String = ""
+	if _cup.by_temperature:
+		problem = await FarmCommands.request(&"catch_vent_spider", [reading])
+	else:
+		problem = await FarmCommands.request(&"catch_sentinel", [reading])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("CATCH CUP: " + problem)
 

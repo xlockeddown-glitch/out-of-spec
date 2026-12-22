@@ -1,7 +1,7 @@
 class_name RareSpiderLook
 extends RefCounted
-## Primitive-mesh terrarium looks for the four rare moon/pod tarantulas
-## (data/tarantula_species.json, tier "rare"). Each species has a body colour,
+## Primitive-mesh looks for the four rare moon/pod tarantulas (data/tarantula_species.json,
+## tier "rare") and the Basalt Thermal-Vent. Each species has a body colour,
 ## a leg colour, and one unmistakable visual mark taken from Ryan's concept art
 ## (colour band, frost, glint, size). Uses ScopeTheme colours only; every number
 ## below is a [PLACEHOLDER].
@@ -10,7 +10,8 @@ const BANDED_ID: String = "banded_regolith_runner"
 const RIME_ID: String = "rime_carapace_spinner"
 const GLINT_ID: String = "brass_glint_reticle"
 const TITAN_ID: String = "low_g_titan_carapace"
-const IDS: Array[String] = [BANDED_ID, RIME_ID, GLINT_ID, TITAN_ID]
+const VENT_ID: String = "basalt_thermal_vent"
+const IDS: Array[String] = [BANDED_ID, RIME_ID, GLINT_ID, TITAN_ID, VENT_ID]
 
 ## Default spider scale factor [PLACEHOLDER].
 const BASE_SCALE: float = 1.0
@@ -59,6 +60,14 @@ const GLINT_SPECK_AT := Vector3(0.0, 0.125, 0.14)
 ## Low-G Titan Carapace dorsal armor plate size and position, in metres [PLACEHOLDER].
 const TITAN_PLATE_SIZE := Vector3(0.17, 0.03, 0.14)
 const TITAN_PLATE_AT := Vector3(0.0, 0.098, -0.05)
+## Basalt Thermal-Vent: warm cracks across the abdomen's crust, and a slab of slag on the
+## prosoma, sizes and positions in metres [PLACEHOLDER]. Painted, not glowing.
+const CRACK_LONG_SIZE := Vector3(0.035, 0.02, 0.225)
+const CRACK_LONG_AT := Vector3(-0.02, 0.114, 0.13)
+const CRACK_CROSS_SIZE := Vector3(0.205, 0.02, 0.03)
+const CRACK_CROSS_ATS: Array[Vector3] = [Vector3(0.0, 0.114, 0.08), Vector3(0.0, 0.114, 0.17)]
+const SLAG_SIZE := Vector3(0.12, 0.035, 0.11)
+const SLAG_AT := Vector3(0.0, 0.1, -0.05)
 
 
 ## True if `species_id` has a rare terrarium look defined here.
@@ -104,6 +113,11 @@ static func build(species_id: String) -> Node3D:
 			mark.add_child(_box(&"GlintSpeck", GLINT_SPECK_SIZE, GLINT_SPECK_AT, accent_mat))
 		TITAN_ID:
 			mark.add_child(_box(&"TitanPlate", TITAN_PLATE_SIZE, TITAN_PLATE_AT, mark_mat))
+		VENT_ID:
+			mark.add_child(_box(&"CrackLong", CRACK_LONG_SIZE, CRACK_LONG_AT, mark_mat))
+			for i: int in CRACK_CROSS_ATS.size():
+				mark.add_child(_box(StringName("CrackCross%d" % i), CRACK_CROSS_SIZE, CRACK_CROSS_ATS[i], mark_mat))
+			mark.add_child(_box(&"Slag", SLAG_SIZE, SLAG_AT, accent_mat))
 	return root
 
 
@@ -117,6 +131,8 @@ static func _palette(species_id: String) -> Dictionary:
 			return { "body": ScopeTheme.GLASS_DEEP, "leg": ScopeTheme.SHADOW, "mark": ScopeTheme.AMBER, "accent": ScopeTheme.ENAMEL_TOP, "scale": BASE_SCALE }
 		TITAN_ID:
 			return { "body": ScopeTheme.ENAMEL_LIP, "leg": ScopeTheme.CARD_INK_MUTED, "mark": ScopeTheme.TERRA, "accent": ScopeTheme.ENAMEL_INSET, "scale": TITAN_SCALE }
+		VENT_ID:
+			return { "body": ScopeTheme.SHADOW, "leg": ScopeTheme.ENAMEL_LIP, "mark": ScopeTheme.TERRA, "accent": ScopeTheme.ENAMEL_INSET, "scale": BASE_SCALE }
 	return { "body": ScopeTheme.SHADOW, "leg": ScopeTheme.GLASS_LINE, "mark": ScopeTheme.AMBER, "accent": ScopeTheme.ENAMEL_TOP, "scale": BASE_SCALE }
 
 

@@ -2,6 +2,7 @@ extends RefCounted
 ## The pairing tank (Pairing, PairingUI, PairingTank): the shared band, the window the uncertainty
 ## leaves, the days, what a drifted instrument does to it, co-op, saves and the sale to Kestrel.
 
+const Unset: GDScript = preload("res://tests/helpers/unset_species.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
@@ -138,7 +139,10 @@ func test_the_young_sit_midway_in_a_narrower_band() -> String:
 	var band: Dictionary = Pairing.offspring_band(CURLY, COBALT, Pairing.HUMIDITY)
 	if not _near(band["ideal"], 74.0) or not _near(band["tolerance"], 6.4) or band != Pairing.offspring_band(COBALT, CURLY, Pairing.HUMIDITY):
 		return "Midway between 68 and 80, 80 %% of the narrower ± 8: got %s." % band
-	return "" if Pairing.offspring_band(CURLY, "basalt_thermal_vent", Pairing.HUMIDITY).is_empty() else "An unset species has no offspring band."
+	Unset.add()
+	var unset: Dictionary = Pairing.offspring_band(CURLY, Unset.ID, Pairing.HUMIDITY)
+	Unset.remove()
+	return "" if unset.is_empty() else "An unset species has no offspring band."
 
 
 # --- Starting ----------------------------------------------------------------------
