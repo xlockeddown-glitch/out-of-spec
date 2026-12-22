@@ -2430,7 +2430,8 @@ func put_farm(data: Dictionary) -> void:
 		# From before the lab-level gates: what it had open stays open.
 		_keep_open_gates()
 	var carrier: String = marmalade_state.get("drum_at", "")
-	if not FarmCommands.guest and carrier not in ["", "pad"] and (not rover_transforms.has(carrier) or rover_is_away(carrier)):
+	if not FarmCommands.guest and carrier not in ["", "pad"] and (not rover_transforms.has(carrier) or rover_is_away(carrier) \
+			or owner_of_rover(carrier) not in players_present()):
 		marmalade_state.drum_at = "pad"
 		marmalade_state.last = "sealed"
 	_putting_farm = false
