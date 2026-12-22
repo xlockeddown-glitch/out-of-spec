@@ -81,20 +81,22 @@ func key(words: String, pressed: Callable) -> Button:
 ## The CLOSE key. On a pad it wears the badge of the button that does the same.
 func close_key(words: String, pressed: Callable) -> Button:
 	var button: Button = key(words, pressed)
-	button.add_child(Badge.new())
+	var badge: Label = ScopeTheme.badge(&"ui_cancel")
+	button.add_child(badge)
+	button.add_child(BadgeKeeper.new(badge))
 	return button
 
 
-class Badge extends Node:
-	var _label: Label
+## Keeps a badge up to date while its key can be seen, so no panel has to.
+class BadgeKeeper extends Node:
+	var _badge: Label
 
-	func _ready() -> void:
-		_label = ScopeTheme.badge(&"ui_cancel")
-		get_parent().add_child.call_deferred(_label)
+	func _init(badge: Label) -> void:
+		_badge = badge
 
 	func _process(_delta: float) -> void:
-		if _label.is_inside_tree() and (get_parent() as CanvasItem).is_visible_in_tree():
-			ScopeTheme.refresh_badge(_label)
+		if (get_parent() as CanvasItem).is_visible_in_tree():
+			ScopeTheme.refresh_badge(_badge)
 
 
 # --- Pieces on the glass ---------------------------------------------------------------
