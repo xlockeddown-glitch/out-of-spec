@@ -71,7 +71,7 @@ func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool
 	hud.set_exposure("DRIFT: IN SPEC. Unverified dependence: 100 %%, most from %s" % names[0])
 	hud.set_loom("")
 	hud.set_gauge_set("GAUGE SET 12/81, worst piece grade B")
-	hud.set_molt("MOLT  40 %")
+	hud.set_molt("WEBBING  40 %")
 	hud.set_storm_badge("STORM TOMORROW")
 	hud.set_build("BUILD MODE: Shed  ·  40 stone  ·  Building 2")
 	hud._pinned_label.text = "PINNED: Terracotta Knee - Wrap the steering encoder"

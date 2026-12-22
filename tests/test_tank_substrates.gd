@@ -171,7 +171,7 @@ func test_main_and_caught_molts_use_their_own_bed_and_keep_it_after_pickup() -> 
 		farm.tank_substrates = {"main": SAND, SENTINEL: MOSS}
 		if farm.tank_molt_days("main") != base * 0.9 or farm.tank_molt_days(SENTINEL) != base * 0.9 or farm.molt_days() != base:
 			return "Liked beds must multiply the normal Husbandry time by 0.9."
-		if not farm.enclosure_text(SENTINEL).contains("Frontier moss - molts 10 % sooner"):
+		if not farm.enclosure_text(SENTINEL).contains("Frontier moss - webs 10 % sooner"):
 			return "Missing bed and bonus on the caught tank."
 		farm._tick_molt(base * 0.68)
 		if not farm.is_spool_ready() or not farm.is_enclosure_spool_ready(SENTINEL):
@@ -340,6 +340,7 @@ func _check_dome() -> String:
 	var blocked: bool = RoverController.input_blocked
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 	GameState.enclosures = {}
+	GameState.last_molts = {}
 	GameState.tank_substrates = {}
 	GameState.substrate_stock = {}
 	GameState.molt_stage = GameState.MoltStage.ACTIVE
@@ -374,7 +375,7 @@ func _check_dome() -> String:
 	var moss := helper._find_button(panel, "Lay frontier moss (you have 2)")
 	var sand := helper._find_button(panel, "Lay rust sand")
 	if moss == null or sand == null or not moss.has_focus() or not RoverController.input_blocked \
-			or not moss.text.contains(PlayerText.glue("Cobalt Sentinel likes this: molts 10 % sooner")) or not sand.text.contains("No bonus for Cobalt Sentinel"):
+			or not moss.text.contains(PlayerText.glue("Cobalt Sentinel likes this: webs 10 % sooner")) or not sand.text.contains("No bonus for Cobalt Sentinel"):
 		problems.append("Expected two focused, explained choices and a movement lock.")
 	else:
 		# A partner buys sand and then uses up the moss while this player is choosing.
@@ -393,7 +394,7 @@ func _check_dome() -> String:
 		moss = helper._find_button(panel, "Lay frontier moss (you have 2)")
 		sand = helper._find_button(panel, "Lay rust sand (you have 1)")
 		moss.grab_focus()
-		if not panel._status.text.contains("MOLT"):
+		if not panel._status.text.contains("WEBBING"):
 			problems.append("The panel does not show the molt.")
 		await tree.process_frame
 		await tree.process_frame

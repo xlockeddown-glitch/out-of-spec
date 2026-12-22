@@ -17,6 +17,7 @@ func _calibrated() -> String:
 		GameState.get_sensor(id).error = 0.0
 		GameState.get_sensor(id).cal_due_day = 900
 		GameState.certificates[id] = { "id": "TEST-1", "standard_id": id, "day": 1, "due_day": 900 }
+	GameState.last_molts.clear()
 	for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
 		if not GameState.calibrate(id).get("traceable", false):
 			return "Setup: the %s must calibrate." % id

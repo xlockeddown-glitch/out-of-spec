@@ -341,6 +341,8 @@ func test_she_does_not_molt_until_her_sac_is_done() -> String:
 		farm._tick_molt(farm.molt_days() * 0.5)
 		if not farm.molt_progress > 0.0:
 			return "Home and rested, she molts again."
+		# (Eight days on she is close to a molt of her own, and nobody pairs one of those.)
+		farm.last_molts[COBALT] = GameClock.elapsed_days - 3.0
 		_start(farm, COBALT)
 		farm.enclosures[COBALT].merge({ "molt_progress": 0.0, "molt_stage": int(GameState.MoltStage.ACTIVE) }, true)
 		farm._tick_molt(farm.molt_days() * 0.5)

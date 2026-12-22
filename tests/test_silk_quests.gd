@@ -338,6 +338,7 @@ func test_the_dome_has_a_tank_for_each_sling_shown_only_once_bought() -> String:
 	var held: Dictionary = GameState.enclosures.duplicate(true)
 	var tree := Engine.get_main_loop() as SceneTree
 	GameState.enclosures.clear()
+	GameState.last_molts.clear()
 	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
 	tree.root.add_child(dome)
 	var problem: String = ""

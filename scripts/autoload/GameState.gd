@@ -11,6 +11,8 @@ signal silk_changed(spools: int)
 signal enclosures_changed
 ## The pairing tank started, moved on, ended or sold its slings, or a parent is rested (Pairing).
 signal pairing_changed
+## A tarantula has molted, or got her first `last_molts` entry.
+signal molts_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
@@ -157,6 +159,8 @@ signal loadouts_changed
 ## The earn-the-tractor job moved on (tractor_job).
 signal tractor_job_changed
 
+## How far a tank's silk is: webbing, nearly there, ready. The saved names (molt_progress and so on) are
+## from when silk came out of a molt. A spider's true molt is in Molts.
 enum MoltStage { ACTIVE, PRE_MOLT, MOLTED }
 
 const STEERING_ID: String = "rover_steering_encoder"
@@ -284,16 +288,11 @@ const GROWTH_DAY_MIN: float = 0.5
 const PHONE_LOG_MAX: int = 40
 
 # --- Playtest tuning (Week 2 board: keep the loop under two minutes) ---------
-## Game days for a full molt while the terrarium sensors stay within MPE:
+## Game days for one spool of webbing while the terrarium sensors stay within MPE:
 ## 40 game minutes, which is 20 s at the default 720 s per day.
-## Replace with the species' molt_days once Week 3 lands.
 const PLAYTEST_MOLT_DAYS: float = 40.0 / 1440.0
-## Pre-molt visual state starts at this progress.
+## The spool is nearly ready from this progress.
 const PRE_MOLT_AT: float = 0.8
-## In-game days the shed exuvia stays in the enclosure after the spool is
-## taken (Ryan's call: 1, gone the next morning). The spider stays in its
-## burrow (hidden) until then, since the two can't share the tank floor.
-const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
 const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
@@ -409,9 +408,10 @@ var hygrometer: DriftingSensor
 var dome_species_id: StringName = &"curlyhair"
 var molt_progress: float = 0.0
 var molt_stage: MoltStage = MoltStage.ACTIVE
-## Day index on whose morning the exuvia from the last spool pickup is gone
-## (0 = no exuvia lingering).
+## Not used since silk stopped coming out of a molt (0). Kept, as a saved tank is exactly three fields.
 var exuvia_until_day: int = 0
+## Species id (String) -> when she last molted, in elapsed days (Molts).
+var last_molts: Dictionary = {}
 ## The caught tarantulas, each in a tank of its own beside the main terrarium.
 ## Species id (String) -> { molt_progress, molt_stage, exuvia_until_day }.
 var enclosures: Dictionary = {}
@@ -1757,7 +1757,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
-	"pairing_state",
+	"pairing_state", "last_molts",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
@@ -2103,6 +2103,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var pairing_problem: String = Pairing.problem(data["pairing_state"], kept)
 		if pairing_problem != "":
 			return pairing_problem
+	if data.has("last_molts"):
+		var molts_problem: String = Molts.problem(data["last_molts"])
+		if molts_problem != "":
+			return molts_problem
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
@@ -2522,7 +2526,7 @@ static func _deimos_cache_problem(cache: Variant, field: String = "deimos_cache"
 	return ""
 
 
-## An entry of `enclosures`: a molt, at the stage its progress gives.
+## An entry of `enclosures`: a tank's webbing, at the stage its progress gives.
 static func _is_tank(tank: Variant) -> bool:
 	if not tank is Dictionary or tank.size() != 3 or not tank.has_all(["molt_progress", "molt_stage", "exuvia_until_day"]):
 		return false
@@ -2622,6 +2626,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
 	pairing_changed.emit()
+	molts_changed.emit()
 	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
@@ -4036,6 +4041,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_hold_relay_lock()
 	_hold_waiting_standards()
 	_post_storm_forecast()
+	Molts.tick(self, delta_days)
 	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)) and not standard_awaits_service(str(id)):
@@ -12000,17 +12006,17 @@ func _schedule(key: String, fallback: float) -> float:
 	return DataManager.get_number(DRIFT_TABLE, "audit_schedule/" + key, fallback)
 
 
-# --- Molt & silk ----------------------------------------------------------------
+# --- Webbing & silk -------------------------------------------------------------
 
-## Molt only advances while the hygrometer is within MPE (green or amber),
+## Webbing only goes on while the hygrometer is within MPE (green or amber),
 ## and, once the FM-3 puts it in service, the terrarium thermometer too
 ## (Ryan, 2026-11-22: "Like humidity"). Both use the true error, not the display.
 func is_molt_paused() -> bool:
 	return climate_tag_reason() != "" or not molt_pause_causes().is_empty()
 
 
-## The quantities holding the molt back, in display order: "temperature",
-## "relative humidity". Empty while the molt can advance.
+## The quantities holding the webbing back, in display order: "temperature",
+## "relative humidity". Empty while she webs.
 func molt_pause_causes() -> PackedStringArray:
 	var causes: PackedStringArray = []
 	if is_in_service(THERMOMETER_ID) and not is_tagged(THERMOMETER_ID) \
@@ -12021,11 +12027,11 @@ func molt_pause_causes() -> PackedStringArray:
 	return causes
 
 
-## What holds a molt when the displays read fine: no instrument, amount or direction.
+## What holds her webbing when the displays read fine: no instrument, amount or direction.
 const UNSETTLED: String = "she isn't settled"  # [PLACEHOLDER]
 
 
-## Why nothing molts while a climate instrument is tagged, or "". It comes before any climate
+## Why nobody webs while a climate instrument is tagged, or "". It comes before any climate
 ## check, so it says nothing about how the tagged one reads.
 func climate_tag_reason() -> String:
 	var tagged: PackedStringArray = []
@@ -12035,7 +12041,7 @@ func climate_tag_reason() -> String:
 	return "" if tagged.is_empty() else "%s tagged %s" % [" and ".join(tagged), TagOut.TAG] # [PLACEHOLDER]
 
 
-## "temperature and humidity out of range", or "" while the molt can advance.
+## "temperature and humidity out of range", or "" while she webs.
 func molt_pause_reason() -> String:
 	if climate_tag_reason() != "":
 		return climate_tag_reason()
@@ -12046,7 +12052,7 @@ static func _out_of_range(causes: PackedStringArray) -> String:
 	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
 
 
-## What a screen may say holds a tank's molt ("" is the main tank). molt_pause_reason() and
+## What a screen may say holds a tank's webbing ("" is the main tank). molt_pause_reason() and
 ## enclosure_pause_reason() go by the true climate; this names a cause only when that instrument's
 ## display shows it too. Otherwise the spider is the clue (SpiderMood) and the words stay vague.
 func shown_pause_reason(species_id: String = "") -> String:
@@ -12065,23 +12071,18 @@ func shown_pause_reason(species_id: String = "") -> String:
 	return UNSETTLED if shown.is_empty() else _out_of_range(shown)
 
 
+## Nobody takes silk from one that is molting or still soft: it waits for her.
 func is_spool_ready() -> bool:
-	return molt_stage == MoltStage.MOLTED
+	return molt_stage == MoltStage.MOLTED and not Molts.leave_her_be(self, String(dome_species_id))
 
 
-## The exuvia shows while molted and for EXUVIA_LINGER_DAYS after the spool is
-## taken (it goes at the start of the day after that).
-func is_exuvia_visible() -> bool:
-	return molt_stage == MoltStage.MOLTED or GameClock.get_day_index() < exuvia_until_day
-
-
-## One molt's length. The spiders are the farm's, so the best Husbandry of any
+## How long one spool of webbing takes. The spiders are the farm's, so the best Husbandry of any
 ## player the farm knows shortens it [ASSUMPTION], on the host and a guest alike.
 func molt_days() -> float:
 	return PLAYTEST_MOLT_DAYS * best_skill_factor("molt_time")
 
 
-## One tank's molt time: molt_days(), a little shorter on a bed its spider likes (slice 382).
+## One tank's webbing time: molt_days(), a little shorter on a bed its spider likes (slice 382).
 func tank_molt_days(tank_key: String) -> float:
 	var species: String = String(dome_species_id) if tank_key == "main" else tank_key
 	return molt_days() * Substrates.factor(tank_substrates.get(tank_key, ""), species)
@@ -12162,18 +12163,20 @@ func _award_bed_xp(who: String) -> void:
 	add_skill_xp(who, skill, gained, "lay_substrate")
 
 
-## "MOLT  40 %", what pauses it, or that the spool is ready.
+## "WEBBING  40 %", what pauses it, that the spool is ready, or that she is molting.
 func molt_text() -> String:
+	var molting: String = Molts.STATUS.get(Molts.stage(self, String(dome_species_id)), "")
+	if molting != "":
+		return molting
 	var away: String = Pairing.busy_reason(self, String(dome_species_id))
 	return _molt_line(molt_progress, molt_stage, away if away != "" else shown_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
 	if at == MoltStage.MOLTED:
-		return "MOLTED: optical silk spool ready, click the tank"
-	var stage: String = "PRE-MOLT" if at == MoltStage.PRE_MOLT else "MOLT"
-	return (stage + " PAUSED: " + pause_reason if pause_reason != ""
-		else "%s  %s %%" % [stage, SP811.number(progress * 100.0, 0)])
+		return "SILK READY: click the tank"
+	return ("WEBBING PAUSED: " + pause_reason if pause_reason != ""
+		else "WEBBING  %s %%" % SP811.number(progress * 100.0, 0))
 
 
 static func _molt_stage_at(progress: float) -> MoltStage:
@@ -12384,14 +12387,14 @@ func _tick_molt(delta_days: float) -> void:
 	molt_changed.emit(molt_progress, molt_stage)
 
 
-## Picks up the spool from a molted enclosure and starts the next molt cycle.
+## Picks up the spool from a tank whose web is thick enough, and she starts over.
 ## With `by_robot` a robot does it to that player's program, which trains no
 ## one's hands: only Robotics XP [ASSUMPTION].
 func collect_spool(player_id: String = "", by_robot: bool = false, damaged: bool = false) -> bool:
 	if not is_spool_ready():
 		return false
 	_add_spool(dome_species_id, damaged)
-	exuvia_until_day = GameClock.get_day_index() + EXUVIA_LINGER_DAYS
+	exuvia_until_day = 0
 	molt_progress = 0.0
 	molt_stage = MoltStage.ACTIVE
 	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
@@ -14228,7 +14231,7 @@ func enclosure_humidity_reading(species_id: String) -> float:
 	return _species_number(species_id, "ideal_humidity_pct") + hygrometer.observed_error
 
 
-## What holds this tank's molt back, or "". The true values must be within the species'
+## What holds this tank's webbing back, or "". The true values must be within the species'
 ## own tolerance, temperature too once the thermometer is in service [ASSUMPTION]. A
 ## value the data leaves unset holds it. Held back it only gives no silk: it never dies.
 func enclosure_pause_reason(species_id: String) -> String:
@@ -14263,12 +14266,8 @@ func _species_number(species_id: String, field: String) -> float:
 
 
 func is_enclosure_spool_ready(species_id: String) -> bool:
-	return is_caught(species_id) and not StringName(species_id) in NO_DOME_TANK and enclosures[species_id]["molt_stage"] == MoltStage.MOLTED
-
-
-func is_enclosure_exuvia_visible(species_id: String) -> bool:
-	return is_enclosure_spool_ready(species_id) or (is_caught(species_id)
-		and GameClock.get_day_index() < enclosures[species_id]["exuvia_until_day"])
+	return is_caught(species_id) and not StringName(species_id) in NO_DOME_TANK and enclosures[species_id]["molt_stage"] == MoltStage.MOLTED \
+		and not Molts.leave_her_be(self, species_id)
 
 
 ## As molt_text(), or "" before the catch.
@@ -14278,6 +14277,7 @@ func enclosure_text(species_id: String) -> String:
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else shown_pause_reason(species_id))
+	line = Molts.STATUS.get(Molts.stage(self, species_id), line)
 	var bed: String = substrate_line(species_id) + silk_shelf_line(species_id)
 	if species_id == VentSpider.SPECIES:
 		return line + ". " + VentSpider.WORDS["tank"] + bed
@@ -14301,12 +14301,15 @@ func enclosure_text(species_id: String) -> String:
 
 
 func _tick_enclosures(delta_days: float) -> void:
+	var webbed: bool = false
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
 		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
+		webbed = true
+	if webbed:
 		enclosures_changed.emit()
 
 
@@ -14324,7 +14327,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
-		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
+		"exuvia_until_day": 0 }
 	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
 	if not by_robot:
 		_award_lab_xp("lab_spool", player_id)
