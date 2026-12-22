@@ -1442,8 +1442,8 @@ func _on_blocks_changed() -> void:
 			told.assign(_blocks_told)
 			told.append(cell)
 			var took: int = GaugeSet.size_taken(GameState.world_seed, told, cell)
-			_hud.push_log("GAUGE BLOCK %s in, grade %s: %s." % [SP811.number(GaugeSet.size_in(took), 4),
-					GaugeSet.GRADES[block["grade"]], GAUGE_KIND_TEXT[kind]])
+			_hud.push_log("%sGAUGE BLOCK %s in, grade %s: %s." % ["LOW-EXPANSION " if LowExpansionBlocks.is_low_expansion(cell) else "",
+					SP811.number(GaugeSet.size_in(took), 4), GaugeSet.GRADES[block["grade"]], GAUGE_KIND_TEXT[kind]])
 		_blocks_told.append(cell)
 	_hud.set_gauge_set(GaugeSet.text(GameState.gauge_pieces()))
 

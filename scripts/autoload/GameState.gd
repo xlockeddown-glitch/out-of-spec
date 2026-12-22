@@ -11270,6 +11270,8 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false, false, skill_level("prospecting", who)), find_id)
+	if find_id == PhobosDepth.block_find_id(world_seed, today):
+		_find_moon_block(Shuttle.PHOBOS, who)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -12046,6 +12048,8 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
+	if crate_id == DeimosDepth.block_crate_id(world_seed, today):
+		_find_moon_block(Shuttle.DEIMOS, who)
 	deimos_crates_changed.emit()
 	return ""
 
@@ -14208,6 +14212,14 @@ func _find_block_at(at: Vector2i, player_id: String = "") -> bool:
 	_award_xp("find_block", player_id)
 	blocks_changed.emit()
 	return true
+
+
+## Records the low-expansion block that a moon's find holds, beside the find's own pay.
+## Nothing once the 81-piece set is full, as in the other zones' caches.
+func _find_moon_block(moon: String, player_id: String) -> void:
+	var cell: Variant = LowExpansionBlocks.next_cell(world_seed, moon, found_blocks)
+	if cell is Vector2i:
+		_find_block_at(cell, player_id)
 
 
 const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
