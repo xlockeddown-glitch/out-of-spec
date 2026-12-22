@@ -33,6 +33,10 @@ func _moon() -> String:
 	return MoonDepth.ZONE
 
 
+func _room() -> String:
+	return CoopWalkers.moon_room(MoonDepth.ZONE, local_depth)
+
+
 func _title() -> String:
 	var dose: float = GameState.dose_of(GameState.local_player_id)
 	var cold: float = GameState.cold_of(GameState.local_player_id)
