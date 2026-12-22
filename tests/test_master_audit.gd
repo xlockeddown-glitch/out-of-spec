@@ -357,7 +357,7 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 		return "intrinsic_silk must not be offered before master_audit_passed."
 	# Before intrinsic_standard, traceability_chain ends at OIRM.
 	var before_chain: Dictionary = gs.traceability_chain(gs.STEERING_ID)
-	if not before_chain["traceable"] or not str(before_chain["text"]).ends_with("← OIRM"):
+	if not before_chain["traceable"] or not str(before_chain["text"]).ends_with("<- OIRM"):
 		return "Before intrinsic_standard, chain must end at OIRM: '%s'" % str(before_chain["text"])
 	# With master_audit_passed at lab 55 -> still not offered.
 	gs.master_audit_passed = true
@@ -416,9 +416,9 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 	# Traceability chain now ends at the conservatory.
 	var after_unit: Dictionary = gs.traceability_chain(gs.STEERING_ID)
 	var after_std: Dictionary = gs.traceability_chain("rotary_table")
-	if not str(after_unit["text"]).ends_with("← " + GameStateScript.INTRINSIC_CHAIN_ROOT):
+	if not str(after_unit["text"]).ends_with("<- " + GameStateScript.INTRINSIC_CHAIN_ROOT):
 		return "Unit chain must end at conservatory: '%s'" % str(after_unit["text"])
-	if not str(after_std["text"]).ends_with("← " + GameStateScript.INTRINSIC_CHAIN_ROOT):
+	if not str(after_std["text"]).ends_with("<- " + GameStateScript.INTRINSIC_CHAIN_ROOT):
 		return "Standard chain must end at conservatory: '%s'" % str(after_std["text"])
 	return ""
 

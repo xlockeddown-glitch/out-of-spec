@@ -170,6 +170,10 @@ func _ready() -> void:
 		_toast("Case board: start here.")
 	else:
 		_toast(area.title)
+	GameState.loadouts_changed.connect(_retag_friends)
+	GameState.skill_leveled.connect(_retag_friends.unbind(3))
+	CoopSession.player_joined.connect(_retag_friends.unbind(1))
+	CoopSession.player_left.connect(_retag_friends.unbind(1))
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -1030,6 +1034,12 @@ func _show_friends(delta: float) -> void:
 	for player_id: Variant in poses:
 		if player_id != GameState.local_player_id:
 			_show_friend(str(player_id), poses[player_id], delta)
+
+
+## A friend's tag follows their name and title as they change.
+func _retag_friends() -> void:
+	for player_id: Variant in friends:
+		(friends[player_id] as WalkerModel).set_name_tag(Cosmetics.name_tag_text(GameState, str(player_id)))
 
 
 func _show_friend(player_id: String, pose: Array, delta: float) -> void:

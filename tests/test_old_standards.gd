@@ -285,11 +285,30 @@ func test_bad_states_are_refused() -> String:
 			saved.old_std_state.merge(bad, true)
 			if farm.farm_dict_problem(saved) == "":
 				return "Should be refused: %s" % bad
-		for bad: Variant in [[], { "mass": {} }, { "mass": 1, "block": 1, "thermometer": 1 }]:
+		return "")
+
+
+func test_a_damaged_secret_is_dropped_and_drawn_again_not_refused() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		found(farm)
+		farm.old_std_hear()
+		OldStandards.ensure_secret(farm)
+		var good: Dictionary = farm.farm_to_dict()
+		for damage: Callable in [
+				func(secret: Dictionary) -> void: secret.mass.error = NAN,
+				func(secret: Dictionary) -> void: secret.block.noise = [1, 2, 3],
+				func(secret: Dictionary) -> void: secret.thermometer.creep = "x"]:
 			var saved: Dictionary = good.duplicate(true)
-			saved.old_std_secret = bad
-			if farm.farm_dict_problem(saved) == "":
-				return "A bad secret should be refused: %s" % [bad]
+			damage.call(saved.old_std_secret)
+			var why: String = farm.farm_dict_problem(saved)
+			if why != "":
+				return "A damaged secret should be dropped, not refuse the save: %s" % why
+			farm.old_std_secret = {}
+			farm.farm_from_dict(saved)
+			if not farm.old_std_secret.is_empty():
+				return "The damaged secret should be dropped."
+			if OldStandards.secret_problem(OldStandards.ensure_secret(farm)) != "":
+				return "A new secret should be drawn."
 		return "")
 
 

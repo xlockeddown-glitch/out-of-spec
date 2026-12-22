@@ -77,6 +77,37 @@ func test_a_hostile_name_is_only_ever_text() -> String:
 		return "")
 
 
+## A walker's cached tag is made again when the roster changes (a twin's (1) and (2) go).
+func test_a_cached_tag_follows_the_roster() -> String:
+	return _named({ "player_1": "Ada", "player_2": "ada" }, func() -> String:
+		var walkers := FarmWalkers.new()
+		var before: String = walkers._name_tag_of("player_2")
+		GameState.player_loadouts["player_1"]["name"] = "Bo"  # no signal: only the roster is told
+		CoopSession.players.assign(["player_2", "player_3"] as Array[String])
+		var after: String = walkers._name_tag_of("player_2")
+		walkers.free()
+		return "" if before.begins_with("ada (2)") and after == "ada" else "Got '%s' then '%s'" % [before, after])
+
+
+## The join line waits for the newcomer's name when it is not known yet.
+func test_the_join_line_uses_the_name_once_it_arrives() -> String:
+	return _named({ "player_1": "Ada", "player_2": "" }, func() -> String:
+		var farm: Node = GameStateScript.new()
+		farm.build_registry()
+		farm.player_loadouts = GameState.player_loadouts
+		var said: Array[String] = []
+		farm.phone_message.connect(func(text: String) -> void: said.append(text))
+		var scenes: Node = load("res://scripts/autoload/CoopScenes.gd").new()
+		scenes.farm = farm
+		scenes._say_joined("player_2")
+		var early: int = said.size()
+		GameState.player_loadouts["player_2"] = { "name": "Bo", "parts": {} }
+		farm.loadouts_changed.emit()
+		scenes.free()
+		farm.free()
+		return "" if early == 0 and said == (["Bo joined."] as Array[String]) else "Got %s (%d early)" % [said, early])
+
+
 func test_the_farm_gives_the_name_and_a_returning_friend_keeps_it() -> String:
 	var host: Node = _host()
 	var farm: Node = host.commands.state
@@ -93,4 +124,4 @@ func test_the_farm_gives_the_name_and_a_returning_friend_keeps_it() -> String:
 	_until(func() -> bool: return host.players.size() == 2)
 	var same: bool = guest.commands.state.local_player_id == "player_2" and host.players == TWO
 	scenes.free()
-	return _finish("" if got == [""] and same and said == (["PLAYER 2 joined.", "Ada left.", "Ada joined."] as Array[String]) else "Got %s, %s, %s" % [got, said, host.players])
+	return _finish("" if got == [""] and same and said == (["Ada joined.", "Ada left.", "Ada joined."] as Array[String]) else "Got %s, %s, %s" % [got, said, host.players])

@@ -8,7 +8,7 @@ const READOUT_SIZES: Array[int] = [14, 16, 18, 20, 22, 28, 38, 52]
 
 func test_every_shown_character_has_a_glyph() -> String:
 	var used: String = _used_characters()
-	for needed: String in ["°", "±", "×", "µ", "—", "’", "−", "→"]:
+	for needed: String in ["°", "±", "×", "µ", "—", "’", "−"]:
 		if not used.contains(needed):
 			return "the scan no longer finds %s" % needed
 	for font: Font in [ScopeTheme.display_font(), ScopeTheme.body_font()]:
@@ -22,6 +22,33 @@ func test_every_shown_character_has_a_glyph() -> String:
 	if _missing(alone, "A") != "" or _missing(alone, String.chr(0xE000)) == "":
 		return "the check does not see a missing glyph"
 	return ""
+
+
+## A PC without the machine's own fonts must still draw every shown character: only the
+## game's pixel font and the engine's built-in font count here.
+func test_every_shown_character_has_a_glyph_without_the_machines_fonts() -> String:
+	var own: FontFile = (ScopeTheme.display_font() as FontVariation).base_font.duplicate() as FontFile
+	own.allow_system_fallback = false
+	own.fallbacks = []
+	var engine: Font = ThemeDB.fallback_font
+	var engine_only: Font = engine.duplicate() as Font
+	if engine_only is FontFile:
+		(engine_only as FontFile).allow_system_fallback = false
+	var used: String = _used_characters()
+	var rids: Array[RID] = []
+	rids.append_array(own.get_rids())
+	rids.append_array(engine_only.get_rids())
+	var server: TextServer = TextServerManager.get_primary_interface()
+	var out: String = ""
+	for i: int in used.length():
+		var line: RID = server.create_shaped_text()
+		server.shaped_text_add_string(line, used[i], rids, 20)
+		server.shaped_text_shape(line)
+		for glyph: Dictionary in server.shaped_text_get_glyphs(line):
+			if not (glyph["font_rid"] as RID).is_valid():
+				out += "U+%04X " % used.unicode_at(i)
+		server.free_rid(line)
+	return "" if out == "" else "Neither the game's font nor the engine's draws: %s" % out
 
 
 func test_readout_digits_are_one_width() -> String:

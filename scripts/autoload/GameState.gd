@@ -1531,7 +1531,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 				continue
 			return "'%s' is missing." % field
 		# put_farm discards damaged substrate entries and recovers the barrel separately.
-		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret"]:
+		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -1843,8 +1843,6 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
 		return OldStandards.problem(data["old_std_state"])
-	if data.has("old_std_secret") and OldStandards.secret_problem(data["old_std_secret"]) != "":
-		return OldStandards.secret_problem(data["old_std_secret"])
 	if data.has("chet_state") and ChetCase.problem(data["chet_state"]) != "":
 		return ChetCase.problem(data["chet_state"])
 	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
@@ -2400,6 +2398,9 @@ func put_farm(data: Dictionary) -> void:
 				if BarrelCase.secret_problem(value) == "":
 					barrel_secret = value.duplicate()
 				BarrelCase.ensure_secret(self)
+		elif field == "old_std_secret":
+			# A damaged one is dropped, not refused: the next pass draws it again.
+			old_std_secret = value.duplicate(true) if not FarmCommands.guest and OldStandards.secret_problem(value) == "" else {}
 		elif field == "marmalade_secret" and FarmCommands.guest:
 			marmalade_secret = {}
 		elif field == "survey_secret" and FarmCommands.guest:
@@ -7927,34 +7928,34 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 		if cert.is_empty():
 			return { "traceable": false, "text": "%s: no certificate" % name }
 		if sensor.relay_disciplined and standard_problem(instrument_id) == "":
-			return { "traceable": true, "text": "%s ← %s ← %s" % [name, "relay lock" if is_relay_locked(instrument_id)
+			return { "traceable": true, "text": "%s <- %s <- %s" % [name, "relay lock" if is_relay_locked(instrument_id)
 				else "holdover (good to day %d)" % sensor.cal_due_day,
 				INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM time"] }
 		if sensor.is_overdue(today):
-			return { "traceable": false, "text": "%s ← %s %s" % [name, cert["id"], DriftingSensor.overdue_text(sensor.cal_due_day)] }
+			return { "traceable": false, "text": "%s <- %s %s" % [name, cert["id"], DriftingSensor.overdue_text(sensor.cal_due_day)] }
 		if suspect_units.has(instrument_id):
-			return { "traceable": false, "text": "%s ← %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
+			return { "traceable": false, "text": "%s <- %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
 		if _untraceable_since_cal.has(instrument_id):
-			return { "traceable": false, "text": "%s ← %s: adjusted since without a traceable standard" % [name, cert["id"]] }
+			return { "traceable": false, "text": "%s <- %s: adjusted since without a traceable standard" % [name, cert["id"]] }
 		var root: String = INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM"
 		if cert.has("reference_id"):
-			return { "traceable": true, "text": "%s ← %s (due day %d) ← %s (%s) ← %s" % [name, cert["id"], cert["due_day"],
+			return { "traceable": true, "text": "%s <- %s (due day %d) <- %s (%s) <- %s" % [name, cert["id"], cert["due_day"],
 				instrument_name(cert["reference_id"]), cert["reference_certificate"], root] }
 		# A maker's certificate traces through the maker's own lab to OIRM.
-		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " ← " + str(cert["issuer"])
-		return { "traceable": true, "text": "%s ← %s (due day %d)%s ← %s" % [name, cert["id"], cert["due_day"], via, root] }
+		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " <- " + str(cert["issuer"])
+		return { "traceable": true, "text": "%s <- %s (due day %d)%s <- %s" % [name, cert["id"], cert["due_day"], via, root] }
 	var record: Dictionary = _last_traceable_record(instrument_id)
 	if record.is_empty():
 		return { "traceable": false, "text": "%s: no traceable calibration on record" % name }
 	var standard_name: String = instrument_name(record["standard_id"])
-	var link: String = "%s ← %s (%s, day %d)" % [name, standard_name, record.get("standard_certificate", "?"), record["day"]]
+	var link: String = "%s <- %s (%s, day %d)" % [name, standard_name, record.get("standard_certificate", "?"), record["day"]]
 	if suspect_units.has(instrument_id):
 		return { "traceable": false, "text": "%s: SUSPECT, recalled day %d" % [link, suspect_units[instrument_id]] }
 	if _untraceable_since_cal.has(instrument_id):
 		return { "traceable": false, "text": "%s: adjusted since without a traceable standard" % link }
 	if sensor.is_overdue(today):
 		return { "traceable": false, "text": "%s: %s" % [link, DriftingSensor.overdue_text(sensor.cal_due_day)] }
-	return { "traceable": true, "text": link + " ← " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
+	return { "traceable": true, "text": link + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
 
 
 ## Whether a cal_log entry is whole enough to judge. A partial one is skipped,
