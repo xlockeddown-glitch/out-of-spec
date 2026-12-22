@@ -82,7 +82,9 @@ func test_an_older_farm_gets_the_quest_on_load() -> String:
 		saved.erase("hut_state")
 		saved.erase("hut_secret")
 		saved.quest_state.erase("three_shifts_as_chet")
+		saved.quests_known.erase("three_shifts_as_chet")  # a save that never knew it: only then does a load offer it
 		var why: String = farm.farm_from_dict(saved)
+		farm.update_quests_on_load()
 		return "" if why == "" and farm.quest_state.has("three_shifts_as_chet") and farm.hut_state == HutCase.clean() else "It should be offered on load. " + why)
 
 

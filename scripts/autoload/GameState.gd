@@ -2601,7 +2601,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	larder_changed.emit()
 	maybe_changed.emit()
 	hygro_changed.emit()
-	hygro_quests()
 	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
@@ -2622,11 +2621,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	sticks_changed.emit()
 	certainty_changed.emit()
 	quiet_changed.emit()
-	if barrel_stage != "":
-		claim_quests()
-	old_std_quests()
-	chet_quests()
-	hut_quests()
+	# No *_quests() here: each offers its quest at once, ahead of the queue (QuestEngine.update
+	# with only_offer), so a close and reopen offered them hours early. A load's own look,
+	# update_quests_on_load, moves the known ones on and offers only what the save never knew.
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
