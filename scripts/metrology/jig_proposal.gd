@@ -309,7 +309,7 @@ static func _take_back(farm: Node, robot_id: String, proposal: Dictionary) -> bo
 
 
 ## The line that takes a proposal back, or "": its unit left service, was tagged, or was
-## calibrated or zeroed since the reading, or its standard has another certificate.
+## calibrated or zeroed since the reading, or its standard has another certificate or is no longer the unit's.
 static func withdrawn_by(farm: Node, proposal: Dictionary) -> String:
 	var target: String = proposal["target"]
 	if not farm.is_in_service(target):
@@ -320,6 +320,9 @@ static func withdrawn_by(farm: Node, proposal: Dictionary) -> String:
 		if farm.cal_log[i]["instrument_id"] == target:
 			return "withdrawn_unit"
 	if proposal["state"] == OPEN and str(farm.certificates.get(proposal["standard_id"], {}).get("id", "")) != proposal["certificate"]:
+		return "withdrawn_standard"
+	# Accepting calibrates against the unit's standard as it is now: a proposal that names another kit is stale.
+	if proposal["state"] == OPEN and farm.get_sensor(target).calibrated_by != proposal["standard_id"]:
 		return "withdrawn_standard"
 	return ""
 
