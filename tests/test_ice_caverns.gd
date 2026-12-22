@@ -1,6 +1,8 @@
 extends RefCounted
 ## Tests for slice 87 = LD6b Ice caverns (IceDepth depth 2 broad cavern carves).
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const SEEDS: Array[int] = [1, 7, 99, 424242, 123456]
 const DAYS: Array[int] = [0, 1, 7, 42, 100, 365]
 
@@ -166,4 +168,4 @@ func test_caverns_guard_rejects_an_isolated_floor_pocket() -> String:
 
 
 func test_protocol_is_97() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Expected CoopSession.PROTOCOL == 145, got %d." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]

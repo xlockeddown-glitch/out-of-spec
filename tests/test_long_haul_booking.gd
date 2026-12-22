@@ -419,6 +419,7 @@ func test_a_reconnecting_guest_lands_in_the_camp_never_at_home() -> String:
 # --- Through the command door ------------------------------------------------------------
 
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 
 func _door(gs: GameStateScript) -> Node:
@@ -641,8 +642,8 @@ func test_the_hold_reaches_guests_with_the_oirm_signal() -> String:
 
 func test_the_protocol_is_64_and_the_hold_is_a_saved_field() -> String:
 	var problems: Array[String] = []
-	if CoopSession.PROTOCOL != 145:
-		problems.append("PROTOCOL is %d, expected 145" % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("PROTOCOL is %d, expected %d" % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	var gs: GameStateScript = _state()
 	if gs.audit_held_day != 0:
 		problems.append("A new farm has no hold")

@@ -9,6 +9,7 @@ const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ZONE: String = "ice_caves"
 const GATE: String = "ice_caves_cores"
 
@@ -378,7 +379,7 @@ func test_a_guest_gets_deep_ice_cores_held_on_join_and_on_update() -> String:
 
 
 func test_the_protocol_moved_with_the_new_synced_field() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 # --- Review additions -------------------------------------------------------------------

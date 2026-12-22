@@ -1,6 +1,8 @@
 extends RefCounted
 
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 func test_mine_hub_grid_and_routing() -> String:
 	var grid: PackedStringArray = MineDepth.hub_grid()
 	if grid.size() != TunnelRock.MAP.size():
@@ -69,7 +71,7 @@ func test_mine_depth_one_layout_hash() -> String:
 
 
 func test_mine_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The Mine hub requires protocol 145."
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The Mine hub requires protocol %d." % ProtocolPin.EXPECTED
 
 
 func test_mine_hub_rover_footprint() -> String:

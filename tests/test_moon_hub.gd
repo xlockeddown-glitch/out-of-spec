@@ -3,6 +3,7 @@ extends "res://tests/coop_net.gd"
 
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const PLACE: String = Shuttle.OUTER_MOONS
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -28,7 +29,7 @@ func _farm() -> GameStateScript:
 ## refuses the host's clock while the host is at Frostline: the protocol is 69, one past
 ## the belt claims' 66.
 func test_the_protocol_is_67() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_booking_opens_the_camp_and_saves_the_visit() -> String:

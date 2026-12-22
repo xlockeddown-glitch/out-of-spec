@@ -5,6 +5,7 @@ extends RefCounted
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const JobsTest: GDScript = preload("res://tests/test_robot_jobs.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ROBOT: String = "TR-1"
 const GRIP: String = "robot_grip_torque@TR-1"
 const ENCODER: String = "robot_joint_encoder@TR-1"
@@ -222,7 +223,7 @@ func _check_card_save(gs: GameStateScript) -> String:
 
 
 func test_amber_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Amber cards require co-op protocol 145."
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Amber cards require co-op protocol %d." % ProtocolPin.EXPECTED
 
 
 func test_refusals_are_reported_once() -> String:

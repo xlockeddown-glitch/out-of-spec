@@ -4,6 +4,7 @@ const SEED: int = 424242
 const SEEDS: Array[int] = [1, 7, 99, SEED, 123456]
 const HILLS = preload("res://tests/test_hills.gd")
 const FORD = preload("res://tests/test_ford.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 var _lists: Dictionary[int, Array] = {}
 
@@ -421,7 +422,7 @@ func test_pinned_land_hashes_and_protocol_after_build() -> String:
 	for result: String in results:
 		if not result.is_empty():
 			return result
-	return "" if CoopSession.PROTOCOL == 145 else "Expected co-op protocol 145"
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected co-op protocol %d" % ProtocolPin.EXPECTED
 
 
 func _use_seed(seed_value: int) -> Dictionary:

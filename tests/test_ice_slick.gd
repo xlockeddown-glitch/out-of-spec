@@ -4,6 +4,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const GUEST_2 := "player_3"
@@ -601,7 +602,7 @@ func test_the_commands_are_listed_there_is_no_skid_request_and_the_protocol_is_t
 		return "The studs are bought on the farm."
 	if &"ice_skid" in FarmCommands.ACTIONS or &"ice_skid" in FarmCommands.BELOW_ONLY:
 		return "The host decides the skid: there is no ice_skid request."
-	return "" if CoopSession.PROTOCOL == 145 else "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_the_lava_aquifer_and_mine_floors_have_no_slick_ice() -> String:

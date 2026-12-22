@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## depth rate table, the fold, pause and shelter reset, wear from the fold, and the saved,
 ## validated and synced `dose_state` (player id -> [dose, stamp]). Every number is a [PLACEHOLDER].
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const HOUR: float = 1.0 / 24.0
@@ -224,7 +226,7 @@ func test_a_late_join_sends_the_dose_and_an_update_announces_it() -> String:
 
 
 func test_the_protocol_is_64() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_taken_stops_at_the_cap_and_is_spent_reads_the_limit() -> String:

@@ -1,6 +1,8 @@
 extends RefCounted
 ## LD7b coverage for the permanent chamber basins.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const SEEDS: Array[int] = [0, 1, 7, 99, 424242]
 const DAYS: Array[int] = [0, 1, 7, 42, 100, 333]
 
@@ -90,4 +92,4 @@ func test_chamber_guard_rejects_a_flooded_required_cell() -> String:
 
 
 func test_protocol_is_87() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Expected protocol 145, got %d." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
