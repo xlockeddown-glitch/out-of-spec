@@ -79,12 +79,13 @@ static func comic_look() -> int:
 static func set_comic_look(level: int) -> void:
 	var before: int = comic_look()
 	level = clampi(level, 0, 2)
+	if level == before:
+		return
 	_config().set_value("look", "comic", level)
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
-	if level != before:
-		bus().comic_look_changed.emit(level)
+	bus().comic_look_changed.emit(level)
 
 
 ## How loud the game is, 0 (silent) to 1 (full). Anything unusable in the file counts as full.

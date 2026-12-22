@@ -81,6 +81,8 @@ func test_leaving_puts_everything_back() -> String:
 		ComicLook.enter(camera, place, 0.0)
 		if _quads(camera) != 1 or (cute != null and cute.visible):
 			return "The comic pass did not take the cute one's place"
+		if _values(sun) == sun_before:
+			return "The sun did not change while the look was on"
 		if camera.environment == null or camera.environment == environment:
 			return "The comic environment is not a copy"
 		if world.environment != environment or _values(environment) != world_before:
@@ -90,6 +92,28 @@ func test_leaving_puts_everything_back() -> String:
 			return "Leaving did not bring the cute pass back"
 		if _values(camera) != camera_before or _values(sun) != sun_before or _values(environment) != world_before:
 			return "Leaving left something changed on the camera, the sun or the environment"
+		return "")
+
+
+func test_removing_the_look_puts_a_shared_sun_back() -> String:
+	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		var world := place.get_node(^"World") as WorldEnvironment
+		var sun := place.get_node(^"Sun") as DirectionalLight3D
+		var world_before: Dictionary = _values(world.environment)
+		var sun_before: Dictionary = _values(sun)
+		var camera_before: Dictionary = _values(camera)
+		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
+		if _values(sun) == sun_before:
+			return "The sun did not change while the look was on"
+		camera.remove_child(look)
+		look.free()
+		if _values(sun) != sun_before or _values(world.environment) != world_before or _values(camera) != camera_before:
+			return "Removing the look left the sun, the environment or the camera changed"
+		# Never turned on, and gone twice over: nothing to put back and nothing breaks.
+		var idle := ComicLook.new()
+		camera.add_child(idle)
+		camera.remove_child(idle)
+		idle.free()
 		return "")
 
 
@@ -178,6 +202,13 @@ func test_the_setting_is_kept_here_and_nowhere_else() -> String:
 		GameSettings.set_comic_look(9)
 		if GameSettings.comic_look() != 2:
 			return "A level that does not exist was kept"
+		for saved: Array in [[7, 2], [-3, 0]]:
+			var file := ConfigFile.new()
+			file.set_value("look", "comic", saved[0])
+			file.save(GameSettings.path)
+			GameSettings.reset()
+			if GameSettings.comic_look() != saved[1]:
+				return "A saved %d read as %d, not %d" % [saved[0], GameSettings.comic_look(), saved[1]]
 		for file: String in SHARED:
 			var text: String = FileAccess.get_file_as_string("res://scripts/autoload/%s.gd" % file)
 			if text == "":
@@ -191,7 +222,10 @@ func test_the_pause_menu_goes_round_the_levels() -> String:
 	return _with_settings(func() -> String:
 		var pause := PauseUI.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
-		var button := pause.find_child("BrochureStyleButton", true, false) as Button
+		var body := VBoxContainer.new()
+		pause.add_child(body)
+		pause._add_brochure_row(body)
+		var button := body.find_child("BrochureStyleButton", true, false) as Button
 		var seen: Array[String] = []
 		if button != null:
 			for i: int in 3:
@@ -206,6 +240,15 @@ func test_the_pause_menu_goes_round_the_levels() -> String:
 		var wanted: Array[String] = ["Brochure Style: Full", "Brochure Style: Off", "Brochure Style: Light",
 			"Brochure Style: Full (Light while effects are reduced)"]
 		return "" if seen == wanted else "The button read %s" % [seen])
+
+
+func test_the_pause_menu_has_no_brochure_row_until_a_place_exists() -> String:
+	return _with_settings(func() -> String:
+		var pause := PauseUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
+		var found: bool = pause.find_child("BrochureStyleButton", true, false) != null
+		pause.free()
+		return "" if found == ComicLook.PLACES_IN_BUILD else "The brochure button is %s with PLACES_IN_BUILD %s" % ["shown" if found else "hidden", ComicLook.PLACES_IN_BUILD])
 
 
 func test_the_patch_opens_and_its_keys_work() -> String:

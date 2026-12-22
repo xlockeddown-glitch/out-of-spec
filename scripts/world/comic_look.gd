@@ -9,6 +9,8 @@ enum Level { OFF, LIGHT, FULL }
 
 const NAMES: Array[String] = ["Off", "Light", "Full"]
 const NODE_NAME := "ComicPost"
+## False until a comic place can be reached; set it to true in the slice that adds the first one.
+const PLACES_IN_BUILD: bool = false
 const POST: Shader = preload("res://assets/shaders/comic_post.gdshader")
 const SKY: Shader = preload("res://assets/shaders/comic_sky.gdshader")
 const AMBIENT := Color("#B9A6E0")
@@ -167,17 +169,18 @@ func _turn(on: bool) -> void:
 	if on == _on:
 		return
 	_on = on
-	var cute := _camera.get_node_or_null(^"CutePost") as Node3D
-	if cute != null:
-		cute.visible = not on
-	if on:
-		_environment_before = _camera.environment
-		_offset_before = Vector2(_camera.h_offset, _camera.v_offset)
-		_camera.environment = _comic_environment
-	else:
-		_camera.environment = _environment_before
-		_camera.h_offset = _offset_before.x
-		_camera.v_offset = _offset_before.y
+	if is_instance_valid(_camera):
+		var cute := _camera.get_node_or_null(^"CutePost") as Node3D
+		if cute != null:
+			cute.visible = not on
+		if on:
+			_environment_before = _camera.environment
+			_offset_before = Vector2(_camera.h_offset, _camera.v_offset)
+			_camera.environment = _comic_environment
+		else:
+			_camera.environment = _environment_before
+			_camera.h_offset = _offset_before.x
+			_camera.v_offset = _offset_before.y
 	if is_instance_valid(_sun):
 		if on:
 			_sun_blur_before = _sun.shadow_blur
@@ -186,6 +189,11 @@ func _turn(on: bool) -> void:
 		_sun.shadow_blur = SHADOW_BLUR if on else _sun_blur_before
 		_sun.shadow_reverse_cull_face = on or _sun_reversed_before
 		_sun.shadow_normal_bias = SHADOW_NORMAL_BIAS if on else _sun_normal_bias_before
+
+
+## Whatever takes this node out of the tree, a shared sun or environment is put back.
+func _exit_tree() -> void:
+	_turn(false)
 
 
 func _remove() -> void:

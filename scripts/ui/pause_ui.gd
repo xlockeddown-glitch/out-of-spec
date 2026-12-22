@@ -79,13 +79,8 @@ func _ready() -> void:
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
 	body.add_child(_volume_row())
-	_brochure_button = ScopeTheme.button("", 18)
-	_brochure_button.name = "BrochureStyleButton"
-	_brochure_button.pressed.connect(_on_brochure)
-	body.add_child(_brochure_button)
-	body.add_child(ScopeTheme.label("Ink outlines and flat colors in places drawn like a comic. Off shows them plain.", ScopeTheme.INK_MUTED, 16))
-	_show_brochure()
-	_reduced_effects_button.toggled.connect(_show_brochure.unbind(1))
+	if ComicLook.PLACES_IN_BUILD:
+		_add_brochure_row(body)
 	_classic_look_button = CheckButton.new()
 	_classic_look_button.name = "ClassicLookButton"
 	_classic_look_button.text = "Classic look (from the next start)"
@@ -113,6 +108,17 @@ func _ready() -> void:
 func _on_brochure() -> void:
 	GameSettings.set_comic_look((GameSettings.comic_look() + 1) % ComicLook.NAMES.size())
 	_show_brochure()
+
+
+## The "Brochure Style" button and its hint, added under `body`.
+func _add_brochure_row(body: Container) -> void:
+	_brochure_button = ScopeTheme.button("", 18)
+	_brochure_button.name = "BrochureStyleButton"
+	_brochure_button.pressed.connect(_on_brochure)
+	body.add_child(_brochure_button)
+	body.add_child(ScopeTheme.label("Ink outlines and flat colors in places drawn like a comic. Off shows them plain.", ScopeTheme.INK_MUTED, 16))
+	_show_brochure()
+	_reduced_effects_button.toggled.connect(_show_brochure.unbind(1))
 
 
 func _show_brochure() -> void:
