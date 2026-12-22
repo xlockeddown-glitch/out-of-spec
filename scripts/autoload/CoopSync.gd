@@ -1,8 +1,10 @@
 extends Node
 ## Keeps each guest's copy of the farm up to date. Autoloaded as `CoopSync`.
 ##
-## The host sends a guest the whole farm when it joins, after each change it asks
-## for and then each second, and the clock in between. A guest shows what comes.
+## The host sends a guest the whole farm when it joins. After each change it asks for
+## and then each second it sends a part: the variables that changed since the last one,
+## with a number one higher. The clock goes in between. A guest shows what comes, and
+## asks for the whole farm again if a part is missing or doesn't fit.
 
 ## Guest: the whole farm is here. Its scene must open now.
 signal farm_ready
@@ -18,6 +20,10 @@ const CLOCK_MS: int = 300
 ## A big farm is sent less often: this many bytes a second to each guest, apart
 ## from the farm each guest's command brings [PLACEHOLDER].
 const BYTES_PER_SECOND: int = 64 * 1024
+## Each second's part also brings a few variables that did not change, in turn, this many bytes or one
+## bigger one [PLACEHOLDER]. So a copy that went wrong is right again in about half a minute on a young
+## farm, and in a minute or two on an old one. A log that grows only has its length checked.
+const CHECK_BYTES: int = 8 * 1024
 
 ## Only tests set others.
 var session: Node
@@ -28,6 +34,14 @@ var _has_farm: bool = false
 var _was_too_big: bool = false
 var _farm_at: int = 0
 var _clock_at: int = 0
+## Host: guest -> { number, marks (FarmSync.marks_of() what it was last sent; not there: send the whole farm) }.
+var _sent: Dictionary = {}
+## Host: how many variables have had their turn to be sent again.
+var _checked: int = 0
+## Guest: the number of the last farm or part taken.
+var _number: int = 0
+## Guest: a part is missing, and the whole farm has been asked for.
+var _waiting: bool = false
 
 
 func _ready() -> void:
@@ -40,7 +54,9 @@ func start(with_session: Node, with_farm: Node) -> void:
 	farm = with_farm
 	session.player_joined.connect(_on_player_joined)
 	session.command_done.connect(send_farm)
+	session.player_left.connect(_on_player_left)
 	session.player_left.connect(send_farm.unbind(1), CONNECT_DEFERRED)  # a drop may have moved the rover
+	session.farm_wanted.connect(_on_farm_wanted)
 	session.joined.connect(_on_joined.unbind(1))
 	session.state_received.connect(_on_state_received)
 	# Deferred: a write may be half made inside the signal (see send_farm).
@@ -56,33 +72,83 @@ func _process(_delta: float) -> void:
 func tick(now: int) -> void:
 	if not session.is_hosting():
 		_was_too_big = false
+		_sent.clear()
 		return
 	if session.players.size() < 2:
 		return
 	if now >= _farm_at:
 		@warning_ignore("integer_division")
-		_farm_at = now + maxi(FARM_MS, send_farm() * 1000 / BYTES_PER_SECOND)
+		_farm_at = now + maxi(FARM_MS, send_farm("", true) * 1000 / BYTES_PER_SECOND)
 		_clock_at = now + CLOCK_MS
 	elif now >= _clock_at:
 		_clock_at = now + CLOCK_MS
 		session.send_state({ "clock": FarmSync.clock(farm) })
 
 
-## Host: sends the farm to one guest or ("") to all. Returns its size as sent, or
-## 0. Not from inside a GameState or GameClock signal (see FarmSync.capture).
-func send_farm(player_id: String = "") -> int:
+## Host: brings one guest or ("") all up to date: the whole farm if it has none, else what changed since
+## it was last sent. `check`: with the next few variables to send again. Returns the most bytes sent to
+## a guest, or 0. Not from inside a GameState or GameClock signal (see FarmSync.capture).
+func send_farm(player_id: String = "", check: bool = false) -> int:
 	if not session.is_hosting():
 		return 0
-	var bytes: PackedByteArray = FarmSync.capture(farm)
-	if bytes.is_empty():
-		session.send_state({ "too_big": true }, player_id)
-		if not _was_too_big:
-			_was_too_big = true
-			too_big.emit()
-		return 0
-	_was_too_big = false
-	var packed: PackedByteArray = bytes.compress(FileAccess.COMPRESSION_ZSTD)
-	return packed.size() if session.send_state({ "farm": packed, "size": bytes.size() }, player_id) else 0
+	var taken: Dictionary = FarmSync.snapshot(farm)
+	var now: Dictionary = FarmSync.marks_of(taken)
+	var whole: PackedByteArray = []
+	var whole_made: bool = false
+	var dropped: bool = false
+	var again: Array[String] = []
+	if check:
+		again = _next_to_check(taken)
+	var most: int = 0
+	for guest: String in ([player_id] if player_id != "" else session.players.slice(1)):  # the first is the host
+		var had: Dictionary = _sent.get(guest, {})
+		var number: int = had.get("number", 0) + 1
+		var bytes: PackedByteArray
+		if had.has("marks"):
+			bytes = FarmSync.part(taken, now, had["marks"], again, farm)
+		else:
+			if not whole_made:
+				whole = FarmSync.whole(taken, farm)
+				whole_made = true
+			bytes = whole
+		if bytes.is_empty() or bytes.size() > FarmSync.MAX_BYTES:
+			_say_too_big(guest)  # this guest alone: who has the farm can still take parts
+			dropped = true
+			continue
+		var message: Dictionary = _packed("part" if had.has("marks") else "farm", bytes, number)
+		# What could not be sent is still owed.
+		if session.send_state(message, guest):
+			_sent[guest] = { "number": number, "marks": now }
+			most = maxi(most, (message.values()[0] as PackedByteArray).size())
+	_was_too_big = dropped
+	return most
+
+
+static func _packed(kind: String, bytes: PackedByteArray, number: int) -> Dictionary:
+	return { kind: bytes.compress(FileAccess.COMPRESSION_ZSTD), "size": bytes.size(), "number": number }
+
+
+func _say_too_big(player_id: String) -> void:
+	session.send_state({ "too_big": true }, player_id)
+	if not _was_too_big:
+		_was_too_big = true
+		too_big.emit()
+
+
+## The variables whose turn it is to be sent though they are the same.
+func _next_to_check(taken: Dictionary) -> Array[String]:
+	var names: Array = taken.keys()
+	var out: Array[String] = []
+	var bytes: int = 0
+	while bytes < CHECK_BYTES and out.size() < names.size():
+		var field: String = names[_checked % names.size()]
+		var size: int = 0 if field in FarmSync.GROWS else var_to_bytes(taken[field]).size()
+		if not out.is_empty() and bytes + size > CHECK_BYTES:
+			break
+		out.append(field)
+		bytes += size
+		_checked += 1
+	return out
 
 
 ## Host: one on-foot area's saved state to the guests the moment it changes (slice 343), so a guest
@@ -115,11 +181,24 @@ func is_too_big() -> bool:
 
 ## Emitted on guests too, who send nothing.
 func _on_player_joined(player_id: String) -> void:
+	_sent.erase(player_id)
 	send_farm(player_id)
+
+
+func _on_player_left(player_id: String) -> void:
+	_sent.erase(player_id)
+
+
+## Host: the whole farm goes with the next send, at most a second away, however often it is asked for.
+func _on_farm_wanted(player_id: String) -> void:
+	if _sent.has(player_id):
+		_sent[player_id].erase("marks")
 
 
 func _on_joined() -> void:
 	_has_farm = false
+	_number = 0
+	_waiting = false
 
 
 ## Guest: true once the host's whole farm has come. Until then the farm here is
@@ -143,17 +222,45 @@ func _take(data: Dictionary) -> String:
 		return _take_walk_area(data["walk_area"])
 	if data.size() == 1 and data.get("too_big") is bool:
 		return "The host's farm is too big to share."
-	if data.size() != 2 or not data.get("farm") is PackedByteArray or not data.get("size") is int:
-		return "The host sent something this game can't read."
+	var kind: String = "part" if data.has("part") else "farm"
+	if data.size() != 3 or not data.get(kind) is PackedByteArray or not data.get("size") is int or not data.get("number") is int:
+		return FarmSync.UNREADABLE
+	var packed: PackedByteArray = data[kind]
 	var size: int = data["size"]
-	if size <= 0 or (data["farm"] as PackedByteArray).is_empty() or size > FarmSync.MAX_BYTES:
+	if size <= 0 or packed.is_empty() or size > FarmSync.MAX_BYTES:
 		return "The host's farm has a bad size (%d bytes)." % size
+	var number: int = data["number"]
+	if number <= _number or (kind == "part" and _waiting):
+		return ""  # had already, or it changes a farm this guest doesn't have
+	if kind == "part" and number != _number + 1:
+		_ask_for_the_farm()
+		return ""
 	# Never more than `size`, whatever the bytes would unpack to.
-	var bytes: PackedByteArray = (data["farm"] as PackedByteArray).decompress(size, FileAccess.COMPRESSION_ZSTD)
-	if _has_farm:
-		return FarmSync.update(bytes, farm)
-	var problem: String = FarmSync.join(bytes, farm)
-	if problem == "":
+	var bytes: PackedByteArray = packed.decompress(size, FileAccess.COMPRESSION_ZSTD)
+	if kind == "part":
+		return _take_part(bytes, number)
+	var problem: String = FarmSync.update(bytes, farm) if _has_farm else FarmSync.join(bytes, farm)
+	if problem != "":
+		return problem
+	_number = number
+	_waiting = false
+	if not _has_farm:
 		_has_farm = true
 		farm_ready.emit()
+	return ""
+
+
+func _take_part(bytes: PackedByteArray, number: int) -> String:
+	var problem: String = FarmSync.update_part(bytes, farm)
+	if problem == FarmSync.LACKS:
+		_ask_for_the_farm()
+		return ""
+	if problem == "":
+		_number = number
 	return problem
+
+
+## Guest: until the whole farm comes, parts are left alone.
+func _ask_for_the_farm() -> void:
+	_waiting = true
+	session.want_farm()

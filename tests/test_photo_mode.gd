@@ -57,6 +57,9 @@ func _in_scene(path: String, body: Callable) -> String:
 			scene.set(&"_seen_trip", true)  # or the hub flies home: there is no trip
 		tree.root.add_child(scene)
 		await _frames(3)
+		# The skills view makes its cards one a frame at first: here they are all made at once.
+		for skills: Node in scene.find_children("*", "SkillsUI", true, false):
+			(skills as SkillsUI)._refresh()
 		var found: Variant = await body.call(scene)
 		if is_instance_valid(scene):
 			scene.free()

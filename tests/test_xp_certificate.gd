@@ -509,7 +509,7 @@ func test_the_skills_view_opens_the_picker_and_a_second_click_spends() -> String
 	var view: SkillsUI = SkillsUI.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.open()
-	var out: String = _check_view(view, me)
+	var out: String = await _check_view(view, me)
 	view.free()
 	var back: String = SaveGame.restore(kept)
 	return out if out != "" else back
@@ -525,6 +525,12 @@ func _row(picker: XpCertificateUI, row: String) -> Button:
 
 func _focus(view: Control) -> Control:
 	return view.get_viewport().gui_get_focus_owner()
+
+
+## The views show a change of the farm in the next frame.
+func _shown() -> void:
+	for i: int in 2:
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 
 func _check_view(view: SkillsUI, me: String) -> String:
@@ -574,11 +580,13 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	picker._spent.assign(["lump#1"])
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker.spendable().is_empty() or not _buttons(picker._rows).is_empty() or picker._spent != ["lump#1"]:
 		return "A spent certificate is not listed again from a stale copy."
 	# Once the farm no longer lists it, it is forgotten here.
 	GameState.xp_certificates = {}
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker._spent.is_empty():
 		return "A spent certificate the farm no longer lists is forgotten."
 	# Another farm (a save loaded, a host joined) may hold the same id: it shows.
@@ -586,28 +594,34 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	GameState.farm_loaded.emit()
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker._spent.is_empty() or picker.spendable() != { "lump#1": 200 } or _buttons(picker._rows).is_empty():
 		return "A certificate of another farm is not hidden by one spent on the last."
-	# The rows are built again while one has focus: focus stays on that row.
+	# The rows are brought up to date while one has focus: focus stays on that row.
 	var agronomy: Button = _row(picker, "skill agronomy")
 	agronomy.grab_focus()
 	GameState.xp_certificates_changed.emit()
-	if _focus(view) == agronomy or _focus(view) != _row(picker, "skill agronomy") or agronomy.get_parent() != null:
-		return "Focus stays on the same row when the rows are built again."
+	await _shown()
+	if _focus(view) != _row(picker, "skill agronomy"):
+		return "Focus stays on the same row when the certificates change."
 	# A second certificate: its pick row has focus, then it is gone, so BACK has it.
 	GameState.xp_certificates = { me: { "lump#1": 200, "lump#2": 50 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	_row(picker, "certificate lump#2").grab_focus()
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if _row(picker, "certificate lump#2") != null or _focus(view) != picker._close_button:
 		return "Focus goes to BACK when its row is gone."
 	# Focus elsewhere is left where it is.
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if _focus(view) != picker._close_button:
 		return "Focus on BACK stays on BACK."
 	GameState.xp_certificates = {}
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	# BACK closes the picker and hands focus to the skills view's CLOSE.
 	picker._close_button.pressed.emit()
 	if picker.visible or view._close_button.focus_mode != Control.FOCUS_ALL or _focus(view) != view._close_button:
@@ -617,6 +631,7 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	# Another certificate: Esc steps back from the question, then out, then closes.
 	GameState.xp_certificates = { me: { "lump#2": 50 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	open = _buttons(view._spend_row)
 	if open.size() != 1:
 		return "A new certificate brings the button back."

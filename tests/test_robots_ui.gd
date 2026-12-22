@@ -193,7 +193,7 @@ func _find_button(node: Node, prefix: String) -> Button:
 
 func _row_texts(ui: RobotsUI) -> Array[String]:
 	var out: Array[String] = []
-	for child: Node in ui._rows.get_children():
+	for child: Node in ui._rows.find_children("*", "", true, false):
 		if child is Label:
 			out.append((child as Label).text)
 		elif child is Button:
@@ -722,7 +722,7 @@ func test_coop_guest_behavior_and_player_facing_text() -> String:
 		else:
 			var sensor_rows: int = 0
 			for text: String in texts:
-				if text.begins_with("    ") and ": not calibrated" in text:
+				if ": not calibrated" in text:
 					sensor_rows += 1
 			if sensor_rows < 4:
 				problem = "Expected the four TR-2 sensor rows to be shown, got %d: %s" % [sensor_rows, texts]

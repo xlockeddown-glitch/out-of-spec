@@ -6,6 +6,8 @@ extends Area3D
 ## movement or the satellite LOS ray.
 
 signal clicked
+## A click did what `instead` says, and not the usual thing.
+signal done_instead
 
 ## Shown by scenes that display a hover hint.
 @export var hint: String = ""
@@ -17,6 +19,9 @@ signal clicked
 		input_ray_pickable = value
 		if not value:
 			set_hover(false)
+
+## While set, a click does this and not the usual thing (FeederBox: with the cup in hand a tank is fed).
+var instead: Callable
 
 static var hovered: Clickable = null
 
@@ -39,7 +44,12 @@ func set_hover(on: bool) -> void:
 ## Activates this Clickable as if clicked. Both mouse clicks and pad accept
 ## go through here.
 func activate() -> void:
-	if enabled:
+	if not enabled:
+		return
+	if instead.is_valid():
+		instead.call()
+		done_instead.emit()
+	else:
 		clicked.emit()
 
 

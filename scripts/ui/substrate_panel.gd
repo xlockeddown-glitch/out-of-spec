@@ -12,6 +12,12 @@ var _result := PlanBoardUI._label("", SkillsUI.TEAL, 18)
 var _close := PlanBoardUI._button("Close")
 var _blocked_before: bool
 var _busy: bool = false
+var _box: PanelContainer
+var _scroll: ScrollContainer
+var _holder: MarginContainer
+## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
+const LIST_PX: float = 310.0
+const SHORT_PX: float = 200.0
 
 
 func _ready() -> void:
@@ -20,15 +26,24 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = Color(0, 0, 0, 0.0)  # still stops clicks; the room stays bright for the closer look
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
+	# At the lower left, under the dome's status card, so the tank the camera has gone up to shows
+	# beside it (TankCloseup).
+	var center := MarginContainer.new()
+	center.add_theme_constant_override(&"margin_left", 24)
+	center.add_theme_constant_override(&"margin_bottom", 88)  # clear of the hint line
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
+	_box = panel
+	_holder = center
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -37,6 +52,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	column.add_child(scroll)
+	_scroll = scroll
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 10)
 	scroll.add_child(_rows)
@@ -44,15 +60,34 @@ func _ready() -> void:
 	column.add_child(_result)
 	_close.pressed.connect(close)
 	column.add_child(_close)
-	resized.connect(_fit.bind(scroll))
-	_fit(scroll)
+	_fit()
 	GameState.substrates_changed.connect(_refresh)
 	GameState.molt_changed.connect(_refresh_status.unbind(2))
 	GameState.enclosures_changed.connect(_refresh_status)
+	GameState.silk_changed.connect(_refresh_status.unbind(1))  # its line about a full silk shelf
 
 
-func _fit(scroll: ScrollContainer) -> void:
-	scroll.custom_minimum_size = Vector2(minf(500, size.x - 100), minf(310, size.y - 260))
+func _process(_delta: float) -> void:
+	if visible:
+		_fit()
+
+
+## Never over the dome's status card: the list is as tall as the room under the card allows, and
+## scrolls where that is not all of it.
+func _fit() -> void:
+	var chrome: float = _box.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var tall: float = TankCloseup.panel_room(self) - chrome
+	var left: float = TankCloseup.PANEL_EDGE_PX
+	var card: Control = TankCloseup.status_card(self)
+	if tall < SHORT_PX and card != null:
+		# Too low a screen under the card (the largest text): it stands beside the card.
+		left = card.get_global_rect().end.x + TankCloseup.GAP_PX
+		tall = size.y - TankCloseup.PANEL_FOOT_PX - TankCloseup.PANEL_EDGE_PX - chrome
+	if int(left) != _holder.get_theme_constant(&"margin_left"):
+		_holder.add_theme_constant_override(&"margin_left", int(left))
+	var want := Vector2(minf(500, size.x - 100), clampf(tall, 80.0, LIST_PX))
+	if not want.is_equal_approx(_scroll.custom_minimum_size):
+		_scroll.custom_minimum_size = want
 
 
 func _options() -> Array[Dictionary]:
@@ -81,6 +116,7 @@ func inspect(tank: String, description: String) -> void:
 	_result.text = ""
 	show()
 	_refresh()
+	_fit()
 
 
 ## Progress can change while a player is choosing. Keep the focused button in place.

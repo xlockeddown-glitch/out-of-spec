@@ -5,10 +5,10 @@ extends Control
 
 ## The phone fills the screen from this fraction of its width (field_phone_hud.tscn).
 const PHONE_LEFT_ANCHOR: float = FieldPhoneHUD.LEFT_ANCHOR
-const TEAL: Color = Color("38E1C6")
-const AMBER: Color = Color("F5A623")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
+const TEAL: Color = ScopeTheme.TEAL
+const AMBER: Color = ScopeTheme.AMBER
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
 
 ## The Loom uses the same card editor without the bay controls.
 var cards_only: bool = false
@@ -18,7 +18,10 @@ var cards_only: bool = false
 signal closed
 
 var _funds: Label
+var _shell: DomeShell
 var _rows: VBoxContainer
+## The card that is being filled: one for ordering, one for each robot.
+var _card: VBoxContainer
 var _result: Label
 var _close_button: Button
 var _keyboard: PadKeyboard
@@ -34,41 +37,16 @@ var _typed: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	_shell = DomeShell.new(self, "ROBOTS", DomeShell.WIDE)
 	# Centered in the area left of the phone, not the whole screen.
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.anchor_right = 1.0 if cards_only else PHONE_LEFT_ANCHOR
-	center.offset_right = 0.0
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("ROBOTS", TEAL, 30))
+	(get_child(0) as Control).anchor_right = 1.0 if cards_only else PHONE_LEFT_ANCHOR
 	if not cards_only:
-		column.add_child(PlanBoardUI._label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
-		_funds = PlanBoardUI._label("", TEXT, 20)
-		column.add_child(_funds)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 420)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	column.add_child(scroll)
-	_rows = VBoxContainer.new()
-	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override(&"separation", 6)
-	scroll.add_child(_rows)
-	_result = PlanBoardUI._label("", AMBER, 20)
-	column.add_child(_result)
-	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		_shell.body.add_child(ScopeTheme.label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
+	_rows = _shell.list(_shell.body, 0.5, 560.0)
+	_result = ScopeTheme.label("", AMBER, 20)
+	_shell.body.add_child(_result)
+	_close_button = _shell.close
 	_close_button.pressed.connect(_close)
-	column.add_child(_close_button)
 	_keyboard = PadKeyboard.new()
 	_keyboard.text_changed.connect(_on_keyboard_text)
 	_keyboard.finished.connect(_on_keyboard_finished)
@@ -106,6 +84,7 @@ func open() -> void:
 	_how_id = ""
 	_typed.clear()
 	_result.text = ""
+	_shell.fit()
 	_refresh()
 	show()
 	_focus_row("")
@@ -133,22 +112,42 @@ func _build_rows() -> void:
 		for key: Variant in GameState.robots:
 			var id: String = str(key)
 			if GameState.robots[key]["state"] == "released":
-				_rows.add_child(PlanBoardUI._label(GameState.robot_display_name(id), TEAL, 20))
+				_card = DomeShell.card(_rows)
+				_add_head(GameState.robot_display_name(id), id)
 				_add_card_rows(id)
 		if _rows.get_child_count() == 0:
-			_rows.add_child(PlanBoardUI._label("No released robots.", DIM, 18))
+			_rows.add_child(ScopeTheme.label("No released robots.", DIM, 18))
 		return
-	_funds.text = "You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
-		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()]
+	_card = DomeShell.card(_rows)
+	_funds = ScopeTheme.label("You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
+		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()], TEXT, 20)
+	_card.add_child(_funds)
 	for frame: Dictionary in DataManager.get_records(&"robots", "frames"):
-		_rows.add_child(_order_row(frame))
+		_card.add_child(_order_row(frame))
 	for id: Variant in GameState.robots:
+		_card = DomeShell.card(_rows)
 		_add_robot_rows(str(id))
+
+
+## A robot's name with its state: the words of the line and a chip.
+func _add_head(text: String, id: String) -> void:
+	var state: PanelContainer = DomeShell.chip("RELEASED", DomeShell.GOOD)
+	match GameState.robots[id]["state"]:
+		"assembling":
+			state = DomeShell.chip("ASSEMBLING", DomeShell.OFF)
+		"released":
+			if GameState.is_interlock_overridden(id):
+				state = DomeShell.chip("OVERRIDDEN", DomeShell.BAD)
+			elif GameState.robot_bad_sensor_names(id) != "":
+				state = DomeShell.chip("HOLDING", DomeShell.CARE)
+		_:
+			state = DomeShell.chip("COMMISSIONING", DomeShell.CARE)
+	_card.add_child(DomeShell.row(ScopeTheme.label(text, TEXT, 22), [state]))
 
 
 func _order_row(frame: Dictionary) -> Button:
 	var id: String = frame["id"]
-	var button: Button = PlanBoardUI._button("")
+	var button: Button = DomeShell.primary(DomeShell.long_key(""))
 	PadPlace.tag(button, id, true)
 	var text: String = "%s, %s" % [frame["display_name"], GameState.robot_cost_text(id)]
 	button.text = ("PRESS AGAIN TO BUILD: %s" if id == _armed_id else "BUILD %s") % text
@@ -160,21 +159,22 @@ func _add_robot_rows(id: String) -> void:
 	var robot: Dictionary = GameState.robots[id]
 	match robot["state"]:
 		"assembling":
-			_rows.add_child(PlanBoardUI._label("%s: assembling, ready the morning of day %s" % [
-				GameState.robot_display_name(id), SP811.integer(robot["done_day"])], TEXT, 20))
+			_add_head("%s: assembling, ready the morning of day %s" % [
+				GameState.robot_display_name(id), SP811.integer(robot["done_day"])], id)
 		"released":
 			_add_interlock_rows(id)
 			_add_card_rows(id)
 		_:
-			_rows.add_child(PlanBoardUI._label("%s: commissioning" % GameState.robot_display_name(id), AMBER, 20))
+			_add_head("%s: commissioning" % GameState.robot_display_name(id), id)
 			for sensor_id: String in GameState.robot_sensor_ids(id):
 				var problem: String = GameState.robot_sensor_problem(sensor_id)
-				_rows.add_child(PlanBoardUI._label("    %s: %s" % [GameState.instrument_name(sensor_id, true),
-					"ready" if problem == "" else problem], DIM if problem == "" else AMBER, 18))
-			var release: Button = PlanBoardUI._button("RELEASE %s" % GameState.robot_display_name(id))
+				_card.add_child(DomeShell.row(ScopeTheme.label("%s: %s" % [GameState.instrument_name(sensor_id, true),
+					"ready" if problem == "" else problem], DIM if problem == "" else AMBER, 18),
+					[DomeShell.chip("READY", DomeShell.GOOD) if problem == "" else DomeShell.chip("NOT READY", DomeShell.CARE)]))
+			var release: Button = DomeShell.primary(DomeShell.long_key("RELEASE %s" % GameState.robot_display_name(id)))
 			PadPlace.tag(release, id, true)
 			release.pressed.connect(_on_release_pressed.bind(id))
-			_rows.add_child(release)
+			_card.add_child(release)
 	if GameState.lab_gate_open(Cosmetics.GATE_ROBOT_PAINT):
 		_add_cosmetic_rows(id)
 
@@ -183,11 +183,11 @@ func _add_cosmetic_rows(id: String) -> void:
 	var paint_id: String = GameState.robot_paint(id)
 	var plate: String = str(GameState.robots[id].get("nameplate", ""))
 	var next_paint: String = Cosmetics.next_robot_paint(paint_id)
-	var paint_btn: Button = PlanBoardUI._button("PAINT %s: %s -> %s" % [
+	var paint_btn: Button = DomeShell.long_key("PAINT %s: %s -> %s" % [
 		GameState.robot_display_name(id), Cosmetics.robot_paint_name(paint_id), Cosmetics.robot_paint_name(next_paint)])
 	PadPlace.tag(paint_btn, id + " paint")
 	paint_btn.pressed.connect(_on_paint_pressed.bind(id))
-	_rows.add_child(paint_btn)
+	_card.add_child(paint_btn)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override(&"separation", 8)
 	var field := LineEdit.new()
@@ -199,15 +199,15 @@ func _add_cosmetic_rows(id: String) -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.gui_input.connect(_on_nameplate_field_input.bind(id, field))
 	bar.add_child(field)
-	var type_btn: Button = PlanBoardUI._button("TYPE")
+	var type_btn: Button = DomeShell.key("TYPE")
 	PadPlace.tag(type_btn, id + " type")
 	type_btn.pressed.connect(open_nameplate_keyboard.bind(id, field))
 	bar.add_child(type_btn)
-	var save_btn: Button = PlanBoardUI._button("SET NAMEPLATE")
+	var save_btn: Button = DomeShell.key("SET NAMEPLATE")
 	PadPlace.tag(save_btn, id + " plate")
 	save_btn.pressed.connect(_on_nameplate_pressed.bind(id, field))
 	bar.add_child(save_btn)
-	_rows.add_child(bar)
+	_card.add_child(bar)
 
 
 ## Opens the on-screen pad keyboard for a robot's nameplate LineEdit.
@@ -283,15 +283,15 @@ func _add_interlock_rows(id: String) -> void:
 		state = "INTERLOCK OVERRIDDEN" + (", %s out of tolerance" % bad if bad != "" else "")
 	elif bad != "":
 		state = "%s out of tolerance. Holding." % bad
-	_rows.add_child(PlanBoardUI._label("%s: %s" % [GameState.robot_display_name(id), state], TEAL if state == "released" else AMBER, 20))
+	_add_head("%s: %s" % [GameState.robot_display_name(id), state], id)
 	if state == "released":
 		return
 	var row: String = id + " interlock"
 	var text: String = "ARM INTERLOCK" if overridden else "OVERRIDE INTERLOCK (Vance fines it)"
-	var button: Button = PlanBoardUI._button(("PRESS AGAIN TO " if row == _armed_id else "") + text)
+	var button: Button = DomeShell.long_key(("PRESS AGAIN TO " if row == _armed_id else "") + text)
 	PadPlace.tag(button, row, true)
 	button.pressed.connect(_on_interlock_pressed.bind(id, row, not overridden))
-	_rows.add_child(button)
+	_card.add_child(button)
 
 
 func _on_interlock_pressed(id: String, row: String, on: bool) -> void:
@@ -309,18 +309,20 @@ func _add_card_rows(id: String) -> void:
 	var cards: Array = GameState.robot_cards(id)
 	var credential: String = FormC1.panel_line(GameState, id)
 	if credential != "":
-		_rows.add_child(PlanBoardUI._label("    " + credential, TEXT, 18))
+		_card.add_child(ScopeTheme.label(credential, TEXT, 18))
 	_add_proposal_rows(id)
 	if not cards.is_empty():
-		_rows.add_child(PlanBoardUI._label("    " + JigProposal.works_as(cards), DIM, 18))
+		_card.add_child(ScopeTheme.label(JigProposal.works_as(cards), DIM, 18))
 	if ReviewPlan.in_force(GameState.robots[id]):
 		for text: String in ReviewPlan.panel_lines(GameState.robots[id]):
-			_rows.add_child(PlanBoardUI._label("    " + text, TEXT, 18))
+			_card.add_child(ScopeTheme.label(text, TEXT, 18))
 	var card_keys: Array[String] = _card_keys(cards)
+	_card.add_child(DomeShell.row(DomeShell.head("JOB CARDS"), [DomeShell.chip("%s OF %s IN USE" % [
+		SP811.integer(cards.size()), SP811.integer(GameState.robot_card_slots())], DomeShell.GOOD if not cards.is_empty() else DomeShell.OFF)]))
 	for i: int in cards.size():
 		if cards[i]["job"] == GameState.JOB_CALIBRATE:
 			var now: String = ReviewPlan.how_of(cards[i])
-			_rows.add_child(PlanBoardUI._label("    Card %s now: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + now)], TEXT, 18))
+			_card.add_child(ScopeTheme.label("Card %s now: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + now)], TEXT, 18))
 			# HOWS goes from the strictest to the loosest. The pad never lands by itself on a looser one.
 			for how: String in ReviewPlan.HOWS:
 				if how != now:
@@ -338,7 +340,7 @@ func _add_card_rows(id: String) -> void:
 		_add_card_button("ADD CARD: WATER all plots when the soil reads off target", id + " soil",
 			FarmCommands.request.bind(&"add_robot_card", [id, "soil", 6, 1]), "Card added.")
 	else:
-		_rows.add_child(PlanBoardUI._label("    " + water_gate, DIM, 18))
+		_card.add_child(ScopeTheme.label(water_gate, DIM, 18))
 	if not cards.any(func(card: Dictionary) -> bool: return card["job"] == GameState.JOB_COLLECT):
 		var problem: String = GameState.robot_job_gate(GameState.JOB_COLLECT)
 		if problem == "":
@@ -347,10 +349,10 @@ func _add_card_rows(id: String) -> void:
 			_add_card_button("ADD CARD: COLLECT SPOOL from each tank once a day, from 06:00", id + " spool",
 				FarmCommands.request.bind(&"add_robot_collect_card", [id]), "Card added.")
 		else:
-			_rows.add_child(PlanBoardUI._label("    " + problem, DIM, 18))
+			_card.add_child(ScopeTheme.label(problem, DIM, 18))
 	var gate: String = GameState.robot_job_gate(GameState.JOB_CALIBRATE)
 	if gate != "":
-		_rows.add_child(PlanBoardUI._label("    " + gate, DIM, 18))
+		_card.add_child(ScopeTheme.label(gate, DIM, 18))
 		return
 	for target: String in GameState.robot_calibrate_targets(id):
 		if cards.any(func(card: Dictionary) -> bool: return card.get("target", "") == target):
@@ -363,26 +365,26 @@ func _add_card_rows(id: String) -> void:
 	var gaps: Dictionary = GameState.robot_calibrate_gaps(id)
 	for reason: String in gaps:
 		var names: Array = gaps[reason].map(func(unit: String) -> String: return GameState.instrument_name(unit, true))
-		_rows.add_child(PlanBoardUI._label("    No CALIBRATE card for %s. %s" % [", ".join(names), reason], DIM, 18))
+		_card.add_child(ScopeTheme.label("No CALIBRATE card for %s. %s" % [", ".join(names), reason], DIM, 18))
 
 
 ## The calibration a robot proposes, with its answers (JigProposal).
 func _add_proposal_rows(id: String) -> void:
 	if str(GameState.robot_proposals.get(id, {}).get("state", "")) == JigProposal.READING:
-		_rows.add_child(PlanBoardUI._label("    Reading the %s again." % GameState.instrument_name(GameState.robot_proposals[id]["target"], true), DIM, 18))
+		_card.add_child(ScopeTheme.label("Reading the %s again." % GameState.instrument_name(GameState.robot_proposals[id]["target"], true), DIM, 18))
 		return
 	var proposal: Dictionary = JigProposal.open_one(GameState, id)
 	if proposal.is_empty():
 		return
-	_rows.add_child(JigCardUI.make(GameState, proposal))
+	_card.add_child(JigCardUI.make(GameState, proposal))
 	var number: int = proposal["number"]
 	# HOW? comes first: what gets the focus when a card arrives must not sign it.
-	var how: Button = PlanBoardUI._button("HOW?")
+	var how: Button = DomeShell.key("HOW?")
 	PadPlace.tag(how, id + " how")
 	how.pressed.connect(_on_how_pressed.bind(id))
-	_rows.add_child(how)
+	_card.add_child(how)
 	if _how_id == id:
-		_rows.add_child(PlanBoardUI._label(JigProposal.line("how"), TEXT, 18))
+		_card.add_child(ScopeTheme.label(JigProposal.line("how"), TEXT, 18))
 	_add_card_button("ACCEPT AND SIGN", "%s accept %s" % [id, number],
 		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.", true)
 	_add_card_button("REJECT AND READ AGAIN", "%s reject %s" % [id, number],
@@ -396,10 +398,10 @@ func _on_how_pressed(id: String) -> void:
 
 ## `careful`: the focus never lands on it by itself (PadPlace).
 func _add_card_button(text: String, row: String, action: Callable, done: String, careful: bool = false) -> void:
-	var button: Button = PlanBoardUI._button(text)
+	var button: Button = DomeShell.long_key(text)
 	PadPlace.tag(button, row, careful)
 	button.pressed.connect(_on_card_pressed.bind(action, done))
-	_rows.add_child(button)
+	_card.add_child(button)
 
 
 ## A key for each card that stays with it when another card is removed: what it does, and
@@ -456,8 +458,7 @@ func _find_row(key: String) -> Control:
 func _focus_row(key: String) -> void:
 	var target: Control = _find_row(key)
 	if target == null:
-		for child: Node in _rows.get_children():
-			if child is Button:
-				target = child as Control
-				break
+		var buttons: Array[Node] = _rows.find_children("*", "Button", true, false)
+		if not buttons.is_empty():
+			target = buttons[0] as Control
 	(target if target != null else _close_button).grab_focus()
