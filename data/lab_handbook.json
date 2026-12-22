@@ -3,6 +3,22 @@
   "farm_none": "[PLACEHOLDER] Nothing to show yet. Pick an instrument at the calibration bench in the dome and press {calibrate}.",
   "entries": [
     {
+      "id": "acceptance_sampling",
+      "word": "Acceptance sampling",
+      "plain": "[PLACEHOLDER] Looking at some of the work, picked by a rule, to decide how far to trust all of it.",
+      "more": "[PLACEHOLDER] Looking at everything takes all day, and a tired eye misses things. Looking at nothing finds nothing. So you look at every fifth one, say. If you find a bad one there are probably more, so you look at more of them. After a long clean run you look at fewer, and you go straight back if one is bad. The robots' review plan works like this. A reading that is too close to call always comes to you, whatever the count.",
+      "see": [
+        "calibration",
+        "guard_band",
+        "false_accept"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: {result}. One calibration of many. With a review plan you look at some of a robot's, and not at every one.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] You don't eat the whole pot to see if the soup wants salt."
+      }
+    },
+    {
       "id": "adjustment",
       "word": "Adjustment",
       "bench": [
@@ -198,6 +214,7 @@
       "plain": "[PLACEHOLDER] Passing an instrument that is really out of tolerance, because the measurement could not tell.",
       "more": "[PLACEHOLDER] It gets likelier as the error found gets closer to the limit and as the uncertainty grows. A guard band and a better TUR lower the risk, but never to nothing. The opposite, failing a good instrument, is a false reject. For the same uncertainty, a tighter acceptance limit means fewer of the first and more of the second.",
       "see": [
+        "acceptance_sampling",
         "guard_band",
         "tur",
         "tolerance"

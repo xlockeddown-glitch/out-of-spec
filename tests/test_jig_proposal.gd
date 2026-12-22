@@ -41,7 +41,7 @@ func _ready_robot(gs: GameStateScript) -> void:
 	for id: String in gs.unit_ids():
 		gs.get_sensor(id).cal_due_day = 1000
 	gs.add_robot_calibrate_card(ROBOT, TARGET)
-	gs.set_robot_card_ask(ROBOT, 0, true)
+	gs.set_robot_card_signing(ROBOT, 0, "ask")
 	gs.get_sensor(TARGET).cal_due_day = 8
 
 
@@ -130,7 +130,7 @@ func test_lines_exist_and_never_judge_an_open_card() -> String:
 
 func test_cards_ask_only_when_told_to() -> String:
 	return _run(func(gs: GameStateScript) -> String:
-		gs.set_robot_card_ask(ROBOT, 0, false)
+		gs.set_robot_card_signing(ROBOT, 0, "alone")
 		var count: int = gs.cal_log.size()
 		_tick(gs, 7.01)
 		if gs.cal_log.size() != count + 1 or not gs.robot_proposals.is_empty() or gs.cal_log.back().has("signed_by"):
@@ -148,8 +148,8 @@ func test_cards_ask_only_when_told_to() -> String:
 		if not gs.robot_card_text(gs.robot_cards(ROBOT)[0]).begins_with("PROPOSE A CALIBRATION OF "):
 			return "An ask-first card says so: %s" % gs.robot_card_text(gs.robot_cards(ROBOT)[0])
 		gs.robots[ROBOT]["cards"] = [{ "trigger": "clock", "job": "water", "hour": 6, "every_days": 1, "last_day": 8, "added_by": HOST }]
-		return "" if gs.set_robot_card_ask(ROBOT, 0, true) != "" and gs.set_robot_card_ask(ROBOT, 5, true) != "" \
-			and gs.set_robot_card_ask("TR-9", 0, true) != "" else "Only a CALIBRATE card can ask.")
+		return "" if gs.set_robot_card_signing(ROBOT, 0, "ask") != "" and gs.set_robot_card_signing(ROBOT, 5, "ask") != "" \
+			and gs.set_robot_card_signing("TR-9", 0, "ask") != "" else "Only a CALIBRATE card can ask.")
 
 
 func test_a_reading_adjusts_nothing_and_matches_the_record() -> String:
@@ -571,8 +571,8 @@ func test_the_card_on_the_robots_panel() -> String:
 	if problem == "" and not panel._has_text(ui, "Works as Jig-3"):
 		problem = "A card that does not ask works as Jig-3: %s" % [panel._row_texts(ui)]
 	if problem == "":
-		await panel._press(panel._find_button(ui._rows, "CARD 1: MAKE IT ASK YOU FIRST"))
-		if not GameState.robot_cards(ROBOT)[0]["ask"] or not panel._has_text(ui, "Works as Jig-2") or not panel._has_text(ui, "LET IT SIGN BY ITSELF"):
+		await panel._press(panel._find_button(ui._rows, "CARD 1, CHANGE TO: ASKS EVERY TIME"))
+		if not GameState.robot_cards(ROBOT)[0]["ask"] or not panel._has_text(ui, "Works as Jig-2") or not panel._has_text(ui, "CHANGE TO: SIGNS ALONE"):
 			problem = "The card is switched to ask: %s" % [panel._row_texts(ui)]
 	if problem == "":
 		problem = JigProposal.read(GameState, ROBOT, TARGET, HOST)

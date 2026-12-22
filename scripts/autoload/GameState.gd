@@ -1496,6 +1496,7 @@ func _ready() -> void:
 	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
 	GameClock.day_started.connect(_on_day_started)
 	GameClock.night_passing.connect(_post_bedtime_forecast)
+	GameClock.night_passing.connect(_robots_before_morning)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
 
 
@@ -2308,7 +2309,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for gate: String in kept:
 		if gate == "" or kept.count(gate) != 1:
 			return "'lab_gates_kept' has an entry that is not one gate."
-	var robot_problem: String = _robots_dict_problem(data.get("robots", {}))
+	var robot_problem: String = _robots_dict_problem(data.get("robots", {}), (data["cal_log"] as Array).size() if data.get("cal_log") is Array else 0)
 	if robot_problem == "":
 		robot_problem = JigProposal.table_problem(data.get("robot_proposals", {}), data.get("robots", {}), data["sensors"])
 	if robot_problem != "":
@@ -5578,7 +5579,7 @@ func _sync_robot_sensors(of_robots: Dictionary) -> void:
 
 
 ## Why a save's robots can't load, or "".
-func _robots_dict_problem(saved: Dictionary) -> String:
+func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 	for id: Variant in saved:
 		var robot: Variant = saved[id]
 		if typeof(id) != TYPE_STRING or id == "" or "@" in id:
@@ -5602,6 +5603,8 @@ func _robots_dict_problem(saved: Dictionary) -> String:
 			return "Robot '%s' has a bad override_by." % id
 		if typeof(robot.get("proposals_made", 0)) != TYPE_INT or int(robot.get("proposals_made", 0)) < 0:
 			return "Robot '%s' has a bad proposals_made." % id
+		if robot.has("review") and not ReviewPlan.is_plan(robot["review"], logged):
+			return "Robot '%s' has a bad review plan." % id
 		if robot.has("paint") and not Cosmetics.is_robot_paint(robot["paint"]):
 			return "Robot '%s' has a bad paint." % id
 		if robot.has("nameplate") and (typeof(robot["nameplate"]) != TYPE_STRING or Cosmetics.clean_nameplate(robot["nameplate"]) != robot["nameplate"]):
@@ -5966,16 +5969,20 @@ func remove_robot_card(robot_id: String, index: int) -> String:
 	return ""
 
 
-## Sets a CALIBRATE card to ask first (the robot proposes and a player signs) or to calibrate by
-## itself, as every card did before and as a new one still does. Returns "" or why not.
-func set_robot_card_ask(robot_id: String, index: int, ask: bool) -> String:
+## Sets how a CALIBRATE card signs (ReviewPlan.HOWS): it asks first and a player signs, it works to
+## the review plan, or it signs alone, as every card did before and as a new one still does.
+## Returns "" or why not.
+func set_robot_card_signing(robot_id: String, index: int, how: String) -> String:
 	var problem: String = _robot_program_problem(robot_id)
 	if problem != "":
 		return problem
 	var cards: Array = robot_cards(robot_id).duplicate(true)
-	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE:
+	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE or not how in ReviewPlan.HOWS:
 		return "There is no such job card."
-	cards[index]["ask"] = ask
+	cards[index]["ask"] = how == ReviewPlan.HOW_ASK
+	cards[index].erase("plan")
+	if how == ReviewPlan.HOW_PLAN:
+		cards[index]["plan"] = true
 	robots[robot_id]["cards"] = cards
 	robots_changed.emit()
 	return ""
@@ -6016,7 +6023,9 @@ static func _is_card(card: Variant) -> bool:
 			return false
 	if typeof(card.get("target", "")) != TYPE_STRING or (card["job"] == JOB_CALIBRATE and not card.has("target")):
 		return false
-	if typeof(card.get("ask", false)) != TYPE_BOOL:
+	if typeof(card.get("ask", false)) != TYPE_BOOL or typeof(card.get("plan", false)) != TYPE_BOOL:
+		return false
+	if card.get("plan", false) and (card["job"] != JOB_CALIBRATE or card.get("ask", false)):
 		return false
 	return card["trigger"] in CARD_TRIGGERS.get(card["job"], []) \
 			and card["hour"] >= 0 and card["hour"] < 24 and card["every_days"] >= 1
@@ -6053,14 +6062,24 @@ func _run_robot_cards() -> void:
 			break
 
 
+## Just before 06:00: what a review plan left waiting and can wait no longer (JigProposal).
+func _robots_before_morning(_day_index: int) -> void:
+	for id: Variant in robots:
+		if robots[id]["state"] == "released":
+			_update_interlock(str(id))
+			JigProposal.before_morning(self, str(id))
+
+
 ## Whether one of the sensors `job` uses is tagged: its cards wait, and are not used up.
 func _robot_job_tagged(robot_id: String, job: String) -> bool:
 	return (JOB_WEARS.get(job, []) as Array).any(func(model: String) -> bool: return is_tagged("%s@%s" % [model, robot_id]))
 
 
 func _card_is_due(robot_id: String, card: Dictionary) -> bool:
-	if JigProposal.must_wait(self, robot_id, card):
-		return false
+	return _card_triggered(robot_id, card) and not JigProposal.must_wait(self, robot_id, card)
+
+
+func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 	if card["trigger"] == "clock":
 		return _latest_day_at(card["hour"]) - int(card["last_day"]) >= int(card["every_days"])
 	if card["trigger"] == "spool":
@@ -6151,24 +6170,55 @@ func _robot_water(robot_id: String, player_id: String) -> void:
 
 ## CALIBRATE: the robot calibrates the card's unit against its standard, taking
 ## no bench time [ASSUMPTION]. It won't use a standard that isn't traceable. A card
-## that asks first leaves a proposal instead, unless the interlock is overridden.
+## that asks first leaves a proposal instead, and so does one on the review plan when
+## the reading has to be looked at (ReviewPlan.look_for), unless the interlock is overridden.
 func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	var player: String = card["added_by"]
 	var target: String = card["target"]
-	var record: Dictionary = {}
-	var problem: String = _robot_cal_problem(robot_id, target, player)
-	if problem == "" and card.get("ask", false) and not is_interlock_overridden(robot_id):
-		problem = JigProposal.read(self, robot_id, target, player)
+	var asks: bool = card.get("ask", false)
+	var on_plan: bool = ReviewPlan.on_plan(card)
+	if (asks or on_plan) and not is_interlock_overridden(robot_id):
+		var problem: String = _robot_cal_problem(robot_id, target, player)
 		if problem == "":
+			problem = str(_calibration_refusal(target, player, true).get("reason", ""))
+		if problem != "":
+			_post_robot_refusal(robot_id, target, problem)
 			return
+		var look: String = ReviewPlan.look_for(self, robot_id, JigProposal.reading_of(self, robot_id, target, player)) if on_plan else ""
+		# Every place for a proposal is taken: it signs this one, and the look stays due.
+		# And a unit already overdue does not wait for a sample's sake.
+		if look == ReviewPlan.LOOK_SAMPLE and (not JigProposal.has_place(self, robot_id) or get_sensor(target).is_overdue(GameClock.get_day_index())):
+			look = ""
+		if asks or look != "":
+			problem = JigProposal.read(self, robot_id, target, player, false, look)
+			if problem != "":
+				_post_robot_refusal(robot_id, target, problem)
+			elif look == ReviewPlan.LOOK_SAMPLE:
+				ReviewPlan.look_taken(self, robot_id)
+				robots_changed.emit()
+			return
+		if _robot_calibrate_alone(robot_id, target, player):
+			ReviewPlan.signed_alone(self, robot_id)
+			robots_changed.emit()
+		return
+	_robot_calibrate_alone(robot_id, target, player)
+
+
+## The robot calibrates and signs by itself. False if it would not, and then it said why.
+## `wears` is false for one it had read already: that reading was the wear.
+func _robot_calibrate_alone(robot_id: String, target: String, player_id: String, wears: bool = true) -> bool:
+	var record: Dictionary = {}
+	var problem: String = _robot_cal_problem(robot_id, target, player_id)
 	if problem == "":
-		record = calibrate(target, player, true, 0.0, robot_id)
+		record = calibrate(target, player_id, true, 0.0, robot_id)
 		problem = record.get("reason", "")
 	if problem != "":
 		_post_robot_refusal(robot_id, target, problem)
-		return
-	_wear_robot(robot_id, JOB_CALIBRATE)
-	_report_robot_calibration(robot_id, record, player)
+		return false
+	if wears:
+		_wear_robot(robot_id, JOB_CALIBRATE)
+	_report_robot_calibration(robot_id, record, player_id)
+	return true
 
 
 ## Why a robot would not start on this unit by itself, or "".
@@ -7691,6 +7741,9 @@ func _run_master_audit(day: int) -> void:
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():
 		findings.append("Finding: Conservatory climate out of band (%s)." % " and ".join(climate_causes))
+	var plans: String = ReviewPlan.audit_note(self)
+	if plans != "":
+		notes.append(plans)
 	# Post morning report (header, credited notes, one line per finding, verdict).
 	post_phone("OIRM MASTER AUDIT (day %s, morning %s of %s) — Auditors: %s." % [
 		SP811.integer(day), SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS),
