@@ -100,7 +100,7 @@ func test_last_pipe_and_setup_on_the_same_pad() -> String:
 			return "Keep the capped well and its pad."
 		if not is_equal_approx((GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY, 1.0) or farm.barrel_state.hours != 1.0:
 			return "Setup should cost one hour."
-		if BarrelCase.problem(farm.barrel_state) != "" or farm.barrel_secret != BarrelCase.draw_secret(SEED):
+		if BarrelCase.problem(farm.barrel_state) != "" or BarrelCase.secret_problem(farm.barrel_secret) != "":
 			return "Bad initial state or secret."
 		return ""
 	)
@@ -475,6 +475,8 @@ func test_guest_can_work_every_job_through_farm_commands() -> String:
 			if not CoopSession.plain_arguments(args) or _commands.problem(action, args) != "" or action not in CoopWalkers.ON_FOOT:
 				return "A guest cannot send %s." % action
 			var answer: Dictionary = _commands.execute(player, action, args)
+			if action == &"barrel_setup":  # The draw is salted; the span job below needs a known one.
+				farm.barrel_secret.error = BarrelCase.draw_secret(SEED).error
 			if not answer.ok or not CoopSession.is_plain([answer]) or answer.view.has("kg") or answer.view.has("error"):
 				return "Guest's %s failed or leaked a secret: %s" % [action, answer]
 		if NpcMoods.bond(farm, "roz", player).friendship <= 0 or NpcMoods.bond(farm, "lin", player).friendship != 0:
@@ -502,7 +504,7 @@ func test_a_save_from_before_the_barrel_offers_it_on_load() -> String:
 			return "An older save should load with a capped well ready for the pump: " + why
 		if not farm.quest_state.has("first_barrel") or farm.quest_state.first_barrel.done >= 0 or farm.credits != credits:
 			return "Loading should offer First Barrel and pay nothing."
-		if not farm.barrel_setup().ok or farm.barrel_secret != BarrelCase.draw_secret(SEED) \
+		if not farm.barrel_setup().ok or BarrelCase.secret_problem(farm.barrel_secret) != "" \
 				or farm.quest_state.first_barrel.steps_done != ["setup"]:
 			return "The older farm should set up the pump and tick the first step."
 		return ""
@@ -581,3 +583,54 @@ func test_the_pump_stops_by_itself_while_everyone_sleeps() -> String:
 		if why != "":
 			return "%s: %s" % [stop[0], why]
 	return ""
+
+
+# --- The salt (slice 398) ------------------------------------------------------
+
+func test_setting_up_the_pump_salts_the_error() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_well(farm, walkers)
+		farm.well_pipe(HOST)
+		var seen: Dictionary = {}
+		var start: float = GameClock.elapsed_days
+		for i: int in 40:
+			GameClock.elapsed_days = start
+			farm.barrel_state = BarrelCase.clean()
+			farm.barrel_secret = {}
+			if not farm.barrel_setup().ok or BarrelCase.secret_problem(farm.barrel_secret) != "":
+				return "Set-up should draw a good secret."
+			seen[farm.barrel_secret.error] = true
+		# Only ten errors exist, so two farms can match; the seed alone would give one value.
+		if seen.size() < 4:
+			return "Farms with one seed should not share one error."
+		return ""
+	)
+
+
+func test_saved_and_older_tanks_keep_their_error() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_up(farm, walkers)
+		var seed_only: int = BarrelCase.draw_secret(SEED).error
+		# A salted draw, then the seed-only one an older farm saved, then another error.
+		for error: int in [farm.barrel_secret.error, seed_only, -seed_only]:
+			farm.barrel_secret.error = error
+			var why: String = _reload(farm)
+			if why != "" or farm.barrel_secret.error != error or BarrelCase.ensure_secret(farm).error != error:
+				return "A tank mid-quest should load with the same error: " + why
+		farm.barrel_secret = {}
+		if BarrelCase.ensure_secret(farm).error != seed_only:
+			return "A standing tank with a lost error should not get a new answer."
+		return ""
+	)
+
+
+func test_a_guest_is_sent_nothing_of_the_error() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_up(farm, walkers)
+		var first: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		farm.barrel_secret.error = -farm.barrel_secret.error
+		var second: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		if first.has("barrel_secret") or var_to_bytes(first) != var_to_bytes(second):
+			return "What a guest gets should not depend on the error."
+		return ""
+	)

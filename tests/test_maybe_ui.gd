@@ -505,7 +505,10 @@ func _notebook_units() -> void:
 		GameState.maybe_state.case.readings.append({ "test": pick[0], "day": 2, "part": "morning", "values": samples,
 			"reference": pick[2], "by": me, "with": "", "compared": true })
 	_open("machine")
-	for line: String in ["Lin ahead by", "Beam balance says", "Scale shows", "Check weight is", "0.05 kg", "2.05 kg", "Should read"]:
+	# Label and value together: "0.05 kg" alone also turns up in the check weight's difference (slice 402).
+	var lin: String = "Lin ahead by   " + ", ".join(range(10).map(func(_i: int) -> String: return "0.05 kg"))
+	var shown: String = "Scale shows   " + ", ".join(range(10).map(func(_i: int) -> String: return "2.05 kg"))
+	for line: String in [lin, "Beam balance says   0.02 kg", "Difference   +0.03 kg", shown, "Check weight is   2.00 kg", "Difference   +0.05 kg", "Should read"]:
 		# "Should read" belongs to the empty pan only, so it must not show here.
 		if _shows(line) == (line == "Should read"):
 			_problems.append("Wrong notebook line for the duel: " + line)
@@ -707,3 +710,70 @@ func _wall_plaque() -> void:
 		var last_card: int = texts.rfind(MaybeCase.episodes().back().sorry.lesson)
 		if signed == "wall" and texts.rfind(plaque) < last_card:
 			_problems.append("The plaque should come after the sorry cards.")
+
+
+# --- Slice 402: a followed lead loses its tag -------------------------------------
+
+func _tags() -> Array[String]:
+	var out: Array[String] = []
+	_open("machine")
+	for test: Dictionary in MaybeCase.episode(GameState.maybe_state.open).tests:
+		if _tagged(_helper._find_button(_screen, test.label)):
+			out.append(test.id)
+	return out
+
+
+func test_a_followed_lead_loses_its_tag() -> String:
+	return await _run(_follow_leads)
+
+
+func _follow_leads() -> void:
+	var story := MaybeCase.episode("air_mail")
+	var label := func(id: String) -> String: return MaybeCase._find(story.tests, id).label
+	GameState.maybe_open("air_mail")
+	for witness: Dictionary in story.witnesses:
+		GameState.maybe_hear(witness.id)
+	GameState.maybe_read("empty_scale")
+	# Read before the clue: that doesn't follow it.
+	_open("machine")
+	_press(label.call("same_again"))
+	GameState.maybe_tea()
+	GameState.maybe_read("empty_scale")
+	for card: String in ["sticky_pan", "stretched_scale"]:
+		if GameState.maybe_name_cause(card) != "":
+			_problems.append("Couldn't guess " + card)
+	var both: Array[String] = ["known_weight", "same_again"]
+	if _tags() != both:
+		_problems.append("Both leads should be new: %s" % [_tags()])
+	# A refused reading and a partner's reading leave this player's tag alone.
+	GameState.maybe_hold_bench(true, GameState.local_player_id)
+	_open("machine")
+	_press(label.call("same_again"))
+	GameState.maybe_hold_bench(false, GameState.local_player_id)
+	GameState.maybe_read("same_again", OTHER)
+	if _tags() != both:
+		_problems.append("Only this player's own reading should clear a tag: %s" % [_tags()])
+	var keys: Array = GameState.maybe_state.case.keys()
+	_open("machine")
+	_press(label.call("same_again"))
+	if _tagged(_helper._find_button(_screen, label.call("same_again"))) or _new_clues() != 1:
+		_problems.append("The tag should go as soon as the lead is read.")
+	if _tags() != (["known_weight"] as Array[String]):
+		_problems.append("The tag should stay gone when the screen opens again: %s" % [_tags()])
+	if GameState.maybe_state.case.keys() != keys or MaybeCase.problem(GameState.maybe_state) != "":
+		_problems.append("Following a lead changed the saved case.")
+	_press(label.call("known_weight"))
+	if _new_clues() != 0:
+		_problems.append("Every lead was read.")
+	# A later clue that points at the same test is new again.
+	GameState.maybe_name_cause("zero_drift")
+	GameState.maybe_fix("softer_spring")
+	if _tags() != (["known_weight"] as Array[String]):
+		_problems.append("A second clue for the same test should be new: %s" % [_tags()])
+	_press(label.call("known_weight"))
+	# Another farm with the same guesses hasn't read them.
+	var old_seed: int = GameState.world_seed
+	GameState.world_seed = old_seed + 1
+	if _tags() != both:
+		_problems.append("Another farm's tags were cleared: %s" % [_tags()])
+	GameState.world_seed = old_seed

@@ -3,6 +3,9 @@ extends RefCounted
 ## Repeat barrels (slice 394). The tank still belongs to BarrelCase. Only the
 ## host follows the true line pressure and the cloudy portion of each fill.
 
+## The scale steps every slice 394 drum was sealed with.
+const LEGACY_SPAN_STEP: float = 0.02
+const LEGACY_DIAL_STEP: float = 2.0
 const TABLE: StringName = &"marmalade_run"
 const DEFAULTS: Dictionary = {
 	"SHIFT_MIN": 2, "SETTLE_MAX": 25, "SETTLE_STEP": 5, "KNOCK_MIN": 8, "KNOCK_MAX": 16,
@@ -66,7 +69,7 @@ static func _draw(farm: Node, dice: RandomNumberGenerator) -> void:
 	var shifts: Array[int] = []
 	var step: int = whole("SETTLE_STEP")
 	if step > 0:
-		var most: int = absi(whole("SETTLE_MAX")) / step
+		var most: int = floori(float(absi(whole("SETTLE_MAX"))) / step)
 		for k: int in range(-most, most + 1):
 			if _reachable(k * step):
 				shifts.append(k * step)
@@ -227,6 +230,8 @@ static func seal(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var secret: Dictionary = farm.marmalade_secret
 	secret["drum_kg"] = farm.barrel_secret.kg
 	secret["drum_cloudy"] = clampf(secret.cloudy / secret.drum_kg, 0.0, 1.0)
+	secret["drum_span_step"] = BarrelCase.num("SPAN_STEP")
+	secret["drum_dial_step"] = BarrelCase.num("DIAL_STEP")
 	secret.cloudy = 0.0
 	state.phase = "drum"
 	state.drum_at = "pad"
@@ -335,6 +340,8 @@ static func sell(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	state.drum_at = ""
 	secret.erase("drum_kg")
 	secret.erase("drum_cloudy")
+	secret.erase("drum_span_step")
+	secret.erase("drum_dial_step")
 	farm.add_credits(state.sheet.paid)
 	NpcMoods.event(farm, "sale", "", who, "bram")
 	return _done(farm, "sold", sheet_line(state.sheet) + " " + limits())
@@ -356,8 +363,15 @@ static func _pos(value: Variant) -> bool:
 	return value is float and is_finite(value) and value >= 0.0
 
 
+## What the scale stamped on the sealed drum, by the steps it used then.
+static func _stamped(secret: Dictionary, notches: float) -> float:
+	var span_step: float = secret.get("drum_span_step", LEGACY_SPAN_STEP)
+	var dial_step: float = secret.get("drum_dial_step", LEGACY_DIAL_STEP)
+	return snappedf(secret.drum_kg * (1.0 + span_step * notches), dial_step)
+
+
 static func _stamp(value: Variant) -> bool:
-	return _pos(value) and value > 0.0 and value == BarrelCase.reads_for(value, 1.0)
+	return _pos(value) and value > 0.0
 
 
 static func _sheet_ok(sheet: Dictionary) -> bool:
@@ -412,6 +426,13 @@ static func secret_problem(raw: Variant) -> String:
 		keys.append_array(["drum_kg", "drum_cloudy"])
 		if not _pos(secret.drum_kg) or secret.drum_kg <= 0.0 or not _pos(secret.get("drum_cloudy")) or secret.drum_cloudy > 1.0:
 			return "'marmalade_secret' has bad drum contents."
+	# The scale steps the drum was weighed with, so retuning cannot reject it.
+	# A slice 394 save has neither.
+	if secret.has("drum_span_step") or secret.has("drum_dial_step"):
+		keys.append_array(["drum_span_step", "drum_dial_step"])
+		if not secret.has("drum_kg") or not _pos(secret.get("drum_span_step")) or secret.drum_span_step > 1.0 \
+				or not _pos(secret.get("drum_dial_step")) or secret.drum_dial_step <= 0.0 or secret.drum_dial_step > 100.0:
+			return "'marmalade_secret' has a bad scale record."
 	if not _keys(secret, keys) or not _pos(secret.cloudy) \
 			or not secret.settle is int or absi(secret.settle) > 1000 or not secret.knock is int or absi(secret.knock) > 1000:
 		return "'marmalade_secret' has bad keys, pressure or cloudy mass."
@@ -446,6 +467,6 @@ static func save_problem(data: Dictionary) -> String:
 	# cannot change again until the drum is gone.
 	var factor: float = BarrelCase.factor(scale.error, tank.span)
 	if tank.reads != BarrelCase.reads_for(scale.kg, factor) or (tank.weight and tank.weight_reads != BarrelCase.weight_for(factor)) \
-			or (state.phase == "drum" and state.stamp != BarrelCase.reads_for(secret.drum_kg, factor)):
+			or (state.phase == "drum" and state.stamp != _stamped(secret, scale.error + tank.span)):
 		return "The marmalade readings do not match the saved scale."
 	return ""
