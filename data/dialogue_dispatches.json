@@ -305,6 +305,8 @@
         "warmly_dispatch_offer": "This is Odalys Brandt at BNH Dispatch. Every message BNH sends you goes through my desk first. Inspector Vance's first audit is on the schedule. Have the stickers on your bench in date when he lands.",
         "warmly_dispatch_clean": "Your first audit is on file with nothing in it for me to relay. I had three apology templates ready and have put them back in the drawer. Warmly, Dispatch.",
         "warmly_dispatch_grace": "Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
+        "bad_air_good_ground_offer": "[PLACEHOLDER] A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
+        "bad_air_good_ground_done": "[PLACEHOLDER] I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",
@@ -415,5 +417,11 @@
         "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
     }
+  },
+  "export_launch": {
+    "count": "[PLACEHOLDER] SPACEFLUX-SI: Crate seals verified. Ignition in {count}.",
+    "hold": "[PLACEHOLDER] SPACEFLUX-SI: Holding. Time to ignition is {reading}, k = 2. I do not launch on a bare number. Resuming.",
+    "lin": "[PLACEHOLDER] LIN: There it goes. I sealed those crates myself, and I checked the hygrometer first. Twice.",
+    "kestrel": "[PLACEHOLDER] KESTREL, calling: That manifest has my name on it. My own name, for the first time since Greenhouse Four. Thank your spiders for me."
   }
 }

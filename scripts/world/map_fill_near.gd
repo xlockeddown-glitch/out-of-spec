@@ -199,7 +199,8 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 	SurfaceScatter._mark_biomes(_blocked)
 	# Reopening the farm circle opened these too.
 	for feet: Dictionary in [FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
+			GroundfallCamp.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(_blocked, feet)
 	for box: Vector4 in BiomeData.spots(world_seed):
 		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))

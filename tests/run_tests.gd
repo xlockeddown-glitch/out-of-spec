@@ -103,6 +103,7 @@ func _run_tests() -> void:
 	var failed: int = 0
 	# No suite may write the player's real hazard-hint file (slice 173); loaded at run time like Controls.
 	(load("res://scripts/world/hazard_hints.gd") as GDScript).set(&"path", "user://test_run_hazards_seen.cfg")
+	(load("res://scripts/ui/coop_addresses.gd") as GDScript).set(&"path", "user://test_run_coop_addresses.cfg")
 	# Nor the player's real settings file (slice 195).
 	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
 	DirAccess.remove_absolute("user://test_run_settings.cfg")

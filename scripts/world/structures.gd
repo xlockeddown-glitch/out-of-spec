@@ -299,6 +299,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return ClaimPatch.DIG_REFUSAL
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if GroundfallCamp.on_footprint(cell):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):

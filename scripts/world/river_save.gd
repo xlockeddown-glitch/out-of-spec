@@ -8,6 +8,7 @@ extends RefCounted
 
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const CAMP_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground west of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.
@@ -28,7 +29,17 @@ static func settle(gs: Node) -> int:
 		pump_moved += _move_pump_rovers(gs)
 	if pump_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PUMP_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved
+	return taken + moved + pump_taken + pump_moved + _settle_camp(gs)
+
+
+## The laundry pod's ground (slice 416), kept free on every farm before it lands. A rover
+## parked there stays: GroundfallCamp turns no solid on round one.
+static func _settle_camp(gs: Node) -> int:
+	var mine: Callable = GroundfallCamp.on_footprint
+	var camp_taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if camp_taken > 0 and gs.is_inside_tree():
+		gs.post_phone(CAMP_PHONE_TEXT)
+	return camp_taken
 
 
 ## Whether a cell is the pump's. In a save from before the pump it is also one under a

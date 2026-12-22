@@ -1,5 +1,5 @@
 {
-  "_note": "Hydroponic crops and tray treatments. Every number and name here is [PLACEHOLDER]. Crop 'item' is an items.json id that lands in the farm's item store; 'solution_cost' is credits of nutrient solution; 'source' is an xp_sources id in skills.json.",
+  "_note": "Hydroponic crops and tray treatments. Every number and name here is [PLACEHOLDER]. Crop 'item' is an items.json id that lands in the farm's item store; 'solution_cost' is credits of nutrient solution; 'source' is an xp_sources id in skills.json; a row that shares another's source must share its min_level. 'needs' is what a planting or treatment takes from the item store, all [PLACEHOLDER]; a spice crop needs one of its own item. 'yield_bonus' adds to the harvest instead of cutting days, on spice crops only (spices cannot be sold).",
   "crops": [
     { "id": "hydro_greens", "display_name": "Tray Greens", "item": "hydro_greens", "growth_days": 2, "yield": 3, "min_level": 1, "solution_cost": 4, "source": "hydro_harvest_greens" },
     { "id": "hydro_herb", "display_name": "Tray Herb", "item": "hydro_herb", "growth_days": 3, "yield": 3, "min_level": 11, "solution_cost": 6, "source": "hydro_harvest_herb" },
@@ -7,7 +7,14 @@
     { "id": "hydro_tomato", "display_name": "Tray Tomato", "item": "hydro_tomato", "growth_days": 4, "yield": 4, "min_level": 41, "solution_cost": 10, "source": "hydro_harvest_tomato" },
     { "id": "hydro_berries", "display_name": "Tray Berries", "item": "hydro_berries", "growth_days": 5, "yield": 5, "min_level": 56, "solution_cost": 14, "source": "hydro_harvest_berries" },
     { "id": "hydro_peppers", "display_name": "Tray Peppers", "item": "hydro_peppers", "growth_days": 5, "yield": 5, "min_level": 71, "solution_cost": 18, "source": "hydro_harvest_peppers" },
-    { "id": "hydro_melon", "display_name": "Tray Melon", "item": "hydro_melon", "growth_days": 6, "yield": 6, "min_level": 86, "solution_cost": 24, "source": "hydro_harvest_melon" }
+    { "id": "hydro_melon", "display_name": "Tray Melon", "item": "hydro_melon", "growth_days": 6, "yield": 6, "min_level": 86, "solution_cost": 24, "source": "hydro_harvest_melon" },
+    { "id": "tray_pond_cress", "display_name": "Pond Cress", "item": "pond_cress", "growth_days": 4, "yield": 3, "min_level": 1, "solution_cost": 6, "source": "hydro_harvest_greens", "needs": { "pond_cress": 1, "seed_stock": 1 } },
+    { "id": "tray_aqua_greens", "display_name": "Aqua Greens", "item": "aqua_greens", "growth_days": 4, "yield": 3, "min_level": 1, "solution_cost": 6, "source": "hydro_harvest_greens", "needs": { "aqua_greens": 1, "seed_stock": 1 } },
+    { "id": "tray_mine_cumin", "display_name": "Mine Cumin", "item": "mine_cumin", "growth_days": 4, "yield": 3, "min_level": 11, "solution_cost": 8, "source": "hydro_harvest_herb", "needs": { "mine_cumin": 1, "seed_stock": 1 } },
+    { "id": "tray_vent_pepper", "display_name": "Vent Pepper", "item": "vent_pepper", "growth_days": 4, "yield": 3, "min_level": 26, "solution_cost": 10, "source": "hydro_harvest_beans", "needs": { "vent_pepper": 1, "seed_stock": 1 } },
+    { "id": "tray_canyon_saffron", "display_name": "Canyon Saffron", "item": "canyon_saffron", "growth_days": 6, "yield": 3, "min_level": 41, "solution_cost": 14, "source": "hydro_harvest_tomato", "needs": { "canyon_saffron": 1, "seed_stock": 1 } },
+    { "id": "tray_aquifer_moss", "display_name": "Aquifer Moss", "item": "aquifer_moss", "growth_days": 8, "yield": 3, "min_level": 56, "solution_cost": 18, "source": "hydro_harvest_berries", "needs": { "aquifer_moss": 1, "seed_stock": 1 } },
+    { "id": "tray_olympus_truffle", "display_name": "Olympus Truffle", "item": "olympus_truffle", "growth_days": 8, "yield": 3, "min_level": 71, "solution_cost": 24, "source": "hydro_harvest_peppers", "needs": { "olympus_truffle": 1, "seed_stock": 1 } }
   ],
   "treatments": [
     { "id": "top_up_solution", "display_name": "Top up solution", "min_level": 6, "source": "hydro_tend_top_up" },
@@ -22,6 +29,7 @@
     { "id": "calibrate_ec", "display_name": "Calibrate EC meter", "min_level": 76, "source": "hydro_tend_ec" },
     { "id": "sterilise_tray", "display_name": "Sterilise tray edges", "min_level": 81, "source": "hydro_tend_sterilise" },
     { "id": "balance_micros", "display_name": "Balance micronutrients", "min_level": 91, "source": "hydro_tend_micros" },
-    { "id": "chill_reservoir", "display_name": "Chill the reservoir", "min_level": 96, "source": "hydro_tend_chill" }
+    { "id": "chill_reservoir", "display_name": "Chill the reservoir", "min_level": 96, "source": "hydro_tend_chill" },
+    { "id": "feed_nutrient_pack", "display_name": "Feed a Nutrient Pack", "min_level": 6, "source": "hydro_tend_top_up", "needs": { "nutrient_pack": 1 }, "yield_bonus": 1 }
   ]
 }
