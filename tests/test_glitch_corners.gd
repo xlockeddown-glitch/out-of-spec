@@ -397,6 +397,11 @@ func test_the_curlyhairs_tank_shows_them_and_a_look_says_whose() -> String:
 			var said: String = str(panel.get("_description")) if panel.visible else str(dome.get("_toast_text"))
 			if not said.contains("She has the hygrometer's sticker. She's keeping it."):
 				problem = "A look at her says: %s" % said
+		var parents: Array = GameState.pairing_state["parents"]
+		GameState.pairing_state["parents"] = [String(GameState.dome_species_id)]
+		if problem == "" and tank.hoard_text() != "":
+			problem = "She is in the pairing tank, and her empty tank says she's keeping it."
+		GameState.pairing_state["parents"] = parents
 		GameState.calibrate(HYGRO)
 		tank.show_hoard(GameState, DAY)
 		if problem == "" and tank.hoard_text() != "":
