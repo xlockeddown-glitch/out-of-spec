@@ -7392,10 +7392,17 @@ func _run_audit(day: int) -> void:
 			fineable_suspects[id] = suspect_units[id]
 	var stickered: Array[String] = CertaintyCase.accept(self, audited, fineable_suspects)
 	var excused: Dictionary = _excused_units(day)
+	# The collapse took the sticker off these while their standard was at OIRM. Like a sticker or a tag
+	# it leaves them unjudged, until there was a day to redo them.
+	var waits: Dictionary = CollapseCase.waits(self, day)
+	for id: String in waits.keys():
+		fineable_suspects.erase(id)
+		if not audited.erase(id):
+			waits.erase(id)  # Tagged, which says enough.
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
 	report["tagged"] = tagged
-	if not stickered.is_empty():
-		report["stickered"] = stickered
+	if not stickered.is_empty() or not waits.is_empty():
+		report["stickered"] = stickered + Array(waits.keys(), TYPE_STRING, &"", null)
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
 	if is_in_service(TIRE_ID) and not is_tagged(TIRE_ID):
 		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
@@ -7458,6 +7465,8 @@ func _run_audit(day: int) -> void:
 		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
 	for id: String in stickered:
 		post_phone(CertaintyCase.line("audit_unit") % instrument_name(id))
+	for id: String in waits:
+		post_phone(CollapseCase.line("audit_waits") % [instrument_name(id), SP811.integer(waits[id]), SP811.integer(next_audit_day(waits[id]))])
 	for id: String in unit_ids():
 		if is_tagged(id):
 			continue
@@ -7474,6 +7483,8 @@ func _run_audit(day: int) -> void:
 		post_phone("VANCE: Warning issued. Next time it's a fine.")
 	elif report["passed"] and not stickered.is_empty():
 		post_phone(CertaintyCase.line("audit_verdict"))
+	elif report["passed"] and not waits.is_empty():
+		post_phone(CollapseCase.line("audit_waits_verdict"))
 	elif report["passed"] and not tagged.is_empty():
 		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
 			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
