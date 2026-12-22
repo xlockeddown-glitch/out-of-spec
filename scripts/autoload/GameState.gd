@@ -2446,7 +2446,11 @@ static func _audit_problem(report: Dictionary) -> String:
 		for entry: Variant in entries:
 			if not entry is Dictionary or typeof(entry.get(pair[1])) != TYPE_STRING:
 				return pair[0]
-	return "" if report.get("tire_check", {}) is Dictionary else "tire_check"
+	if report.has("tire_check"):
+		var tire: Variant = report["tire_check"]
+		if not _has_fields(tire, [], ["offset_kpa", "limit_kpa", "fine"]) or not tire.get("violation") is bool:
+			return "tire_check"
+	return ""
 
 
 static func _holds_only_ints(values: Dictionary) -> bool:
@@ -7719,7 +7723,7 @@ func _run_audit(day: int) -> void:
 		post_phone(written_up)
 	if not stickered.is_empty():
 		post_phone(CertaintyCase.line("audit_unit") % AuditReport.names(stickered.map(instrument_name)))
-	for line: String in AuditReport.phone_waits(self, waits):
+	for line: String in AuditReport.phone_waits(self, waits) + AuditReport.phone_excused(self, report, excused):
 		post_phone(line)
 	# Last before the verdict, so the HUD's short log still shows it.
 	if report.has("tire_check"):

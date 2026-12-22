@@ -19,6 +19,7 @@ const MAX_NAMES: int = 3
 const NO_FINE: String = "No fine"
 const WAIVED: String = "WAIVED (one-time warning)"
 const PHONE_FAILED: String = "VANCE: Written up: %s. The audit report, in the actions menu, says what to do about it."
+const PHONE_EXCUSED: String = "VANCE: Overdue, but excused while the standard was at OIRM: %s. Calibrate before the day %s audit."
 const NO_AUDIT: String = "No audit has been held yet. The next one is due on day %s at 06:00."
 const OLD_AUDIT: String = "Only the verdict and the total are kept of this audit. The last %s audits are kept line by line."
 const EARLIER: String = "This is not the latest audit. What is still to be done, and the chains, are on the latest report."
@@ -76,6 +77,19 @@ static func phone_waits(farm: Node, waits: Dictionary) -> Array[String]:
 	for back: int in by_day:
 		var who: String = names(by_day[back]) + (" (each)" if (by_day[back] as Array).size() > 1 else "")
 		out.append(CollapseCase.line("audit_waits") % [who, SP811.integer(back), SP811.integer(farm.next_audit_day(back))])
+	return out
+
+
+## The phone's lines for the instruments this audit let be overdue (`excused`: id -> the day of the audit
+## that won't). One for each such audit.
+static func phone_excused(farm: Node, report: Dictionary, excused: Dictionary) -> Array[String]:
+	var by_day: Dictionary = {}
+	for line: Dictionary in report["lines"]:
+		if line.get("excused", false):
+			(by_day.get_or_add(int(excused[line["instrument_id"]]), []) as Array).append(farm.instrument_name(line["instrument_id"]))
+	var out: Array[String] = []
+	for day: int in by_day:
+		out.append(PHONE_EXCUSED % [names(by_day[day]), SP811.integer(day)])
 	return out
 
 
@@ -176,6 +190,13 @@ static func _needs_you(farm: Node, report: Dictionary, latest: bool) -> Dictiona
 			step = "The tire gauge was calibrated. Nothing more to do."
 		rows.append(_finding("Rover tires: off set point", _fine(tire), step if latest else "", Tone.WARN))
 	if latest:
+		# A standard that ran out, or was recalled, since the audit: everything it calibrated hangs on it.
+		for id: String in farm.standard_ids():
+			if id in listed or farm.is_tagged(id) or farm.at_oirm.has(id):
+				continue
+			var fault: String = RecoveryChain.paper_fault(farm, id)
+			if fault != "":
+				rows.append(_finding("%s: %s" % [farm.instrument_name(id), fault], NO_FINE, _how_to_calibrate(farm, id), Tone.WARN))
 		for id: String in farm.unit_ids():
 			if id in listed or farm.is_tagged(id) or farm.traceability_chain(id)["traceable"]:
 				continue

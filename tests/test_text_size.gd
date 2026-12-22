@@ -154,6 +154,7 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.lab_xp = 900000
 			for id: String in GameState.all_standard_ids():
 				GameState.owned_standards[id] = GameClock.get_day_index()
+			GameState._run_audit(GameClock.get_day_index())
 			var out: PackedStringArray = []
 			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
 					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
@@ -174,6 +175,14 @@ func test_every_panel_fits_at_each_size() -> String:
 			if _outside(menu) != "":
 				out.append("ActionsMenuUI at %s: %s" % [size, _outside(menu)])
 			menu.free()
+			# The audit report is a layer of its own.
+			var report := AuditReportUI.new()
+			report.index = GameState.audit_log.size() - 1
+			holder.add_child(report)
+			await _frames(3)
+			if report.shown()["sections"].is_empty() or _outside(report) != "":
+				out.append("AuditReportUI at %s: %s" % [size, _outside(report)])
+			report.free()
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)

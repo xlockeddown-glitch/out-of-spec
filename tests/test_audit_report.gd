@@ -262,6 +262,8 @@ func test_an_excused_instrument_says_until_when() -> String:
 			return "It should be excused: %s" % [report["lines"]]
 		if said.any(func(line: String) -> bool: return line.contains("Written up")):
 			return "Nothing failed: %s" % [said]
+		if _has(said, ["excused", farm.instrument_name(id), "before the day 65 audit"]) != "":
+			return "The phone must say until when: %s" % [said]
 		var gone: String = missing(farm, report, latest(farm))
 		if gone != "":
 			return gone
@@ -276,6 +278,22 @@ func test_a_broken_chain_is_among_what_needs_you() -> String:
 		if not farm.audit_log[-1]["passed"]:
 			return "The audit passes."
 		return _has(section(latest(farm), "needs"), [farm.instrument_name(farm.STEERING_ID) + ": broken chain", "No fine", "Calibrate it against the"]))
+
+
+## Nothing was wrong at the audit. A standard that runs out or is recalled after it is listed, one at OIRM isn't.
+func test_a_standard_that_lapsed_since_is_among_what_needs_you() -> String:
+	return _farm(func(farm: Node) -> String:
+		farm._run_audit(60)
+		var ids: Array[String] = farm.standard_ids()
+		farm.get_sensor(ids[0]).cal_due_day = 59
+		farm.suspect_units[ids[1]] = 60
+		farm.get_sensor(ids[2]).cal_due_day = 59
+		farm.at_oirm[ids[2]] = 62
+		var needs: Array[String] = section(latest(farm), "needs")
+		if needs.any(func(row: String) -> bool: return row.begins_with(farm.instrument_name(ids[2]) + ": ")):
+			return "It is at OIRM already: %s" % [needs]
+		var said: String = _has(needs, [farm.instrument_name(ids[0]) + ": overdue", "No fine"])
+		return said if said != "" else _has(needs, [farm.instrument_name(ids[1]) + ": suspect", "No fine"]))
 
 
 func test_what_is_done_since_says_so() -> String:
