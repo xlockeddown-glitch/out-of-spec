@@ -63,7 +63,7 @@ static func lines(farm: Node, proposal: Dictionary) -> Array[String]:
 	var looks: PackedStringArray = []
 	for point: float in proposal["trace"]:
 		looks.append(SP811.number(point, decimals))
-	return [
+	var rows: Array[String] = [
 		"PROPOSAL %s: %s, %s" % [SP811.integer(proposal["number"]), farm.instrument_name(proposal["target"], true), unit.quantity_name()],
 		"As-found: %s      MPE: ±%s" % [unit.format_value(proposal["as_found"], decimals),
 			unit.format_value(proposal["mpe"], decimals).trim_prefix("+")],
@@ -71,6 +71,9 @@ static func lines(farm: Node, proposal: Dictionary) -> Array[String]:
 			SP811.number(proposal["k"], 0)],
 		"Standard: " + JigProposal.standard_text(farm, proposal),
 		"Read on day %s, settling from the hookup: %s" % [SP811.integer(floori(proposal["read_at"]) + 1), ",  ".join(looks)],
-		"%s says: %s" % [JigProposal.grade_name(2), str(proposal["verdict"]).to_upper()],
+		"%s says: %s" % [JigProposal.grade_name(3 if proposal.has("look") else 2), str(proposal["verdict"]).to_upper()],
 	]
-
+	# Why the review plan brings this one, not what to think of it.
+	if proposal.has("look"):
+		rows.insert(1, JigProposal.line("plan_card/" + str(proposal["look"])))
+	return rows

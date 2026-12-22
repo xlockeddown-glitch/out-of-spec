@@ -8,7 +8,8 @@
   "grade_text": {
     "1": "Works as Jig-1: it fetches and waters. It does not calibrate.",
     "2": "Works as Jig-2: it proposes a calibration and waits for your signature.",
-    "3": "Works as Jig-3: it signs its own routine calibrations."
+    "3": "Works as Jig-3: it signs its own routine calibrations, and some of them come to you.",
+    "alone": "Works as Jig-3 without a review plan: it signs its own routine calibrations, and nobody looks."
   },
   "how": "Accept a PASS only if the as-found, sign ignored, is within √(MPE² − U²), the trace has gone level and the standard is good on the day you sign; from that limit up to the MPE is the guard band, where the honest word is INDETERMINATE.",
   "proposed": [
@@ -22,11 +23,61 @@
   "rejected": "Rejection logged. Reading again, per human caution. No feelings were recorded, as none are installed.",
   "lapsed": "Proposal {number} lapsed. {unit}. Nobody tapped. I have stopped waiting.",
   "withdrawn_unit": "Proposal {number} withdrawn. A human calibrated the {unit} first. I saw.",
+  "withdrawn_robot": "Proposal {number} withdrawn. Another robot calibrated the {unit} first. We have spoken.",
+  "withdrawn_bad_standard": "Proposal {number} withdrawn. The {standard} is not fit to sign against today, so my reading is history.",
   "withdrawn_standard": "Proposal {number} withdrawn. The {standard} has a new certificate, so my reading is history.",
   "withdrawn_changed": "Proposal {number} withdrawn. The {unit} is calibrated against another standard now, so my reading is history.",
   "withdrawn_tagged": "Proposal {number} withdrawn. The {unit} is tagged DO NOT USE. I did not use it.",
   "withdrawn_gone": "Proposal {number} withdrawn. The unit is no longer in service.",
   "declined": "I decline to propose. This is the safest I have ever been.",
   "overridden": "Safety interlock bypassed. Accepting all readings enthusiastically. Logging disclaimer.",
-  "closed": "That proposal is no longer open."
+  "closed": "That proposal is no longer open.",
+  "signing": {
+    "ask": "ASKS EVERY TIME",
+    "plan": "REVIEW PLAN",
+    "alone": "SIGNS ALONE"
+  },
+  "signing_done": {
+    "ask": "It asks you every time.",
+    "plan": "It works alone, and some readings come to you.",
+    "alone": "It signs alone. Nobody looks."
+  },
+  "plan_level": {
+    "normal": "normal, 1 in {n}",
+    "tightened": "tightened, 1 in {n}",
+    "reduced": "reduced, 1 in {n}",
+    "asks": "lost for now, asks every time"
+  },
+  "plan_now": "Review plan: {level}. Next look in {next}.",
+  "plan_now_asks": "Review plan: {level}. Calibrate its grip and joint encoder and it gets the plan back.",
+  "plan_last_switch": "Last switch: {why}",
+  "plan_switched": "Review plan: {level}. Cause: {why}",
+  "plan_lost": "Two good rejections in a row, so I will ask you every time for now. Please calibrate my grip and my joint encoder, and look at my condition at the fabrication bench. Then I get the plan back.",
+  "plan_why": {
+    "rejected": "your rejection of proposal {number}. It was a good rejection.",
+    "accepted": "proposal {number} made {good} in a row, looked at and accepted.",
+    "lost": "two good rejections in a row. The second was proposal {number}.",
+    "calibrated": "its own grip and joint encoder are calibrated."
+  },
+  "plan_look": {
+    "sample": "Proposal {number}. {unit}. {verdict}. It is this one's turn to be looked at. The rest of my work goes on.",
+    "guard_band": "Proposal {number}. {unit}. {verdict}. Too close to call, so this one is yours.",
+    "fail": "Proposal {number}. {unit}. {verdict}. Out of tolerance, so you see it before I adjust anything.",
+    "second": "Proposal {number}. {unit}. {verdict}. This is the second reading. I took my time.",
+    "asks": "Proposal {number}. {unit}. {verdict}. I ask every time for now."
+  },
+  "plan_card": {
+    "sample": "Why you see it: the review plan's count came to this one.",
+    "guard_band": "Why you see it: the robot calls it too close to call. That does not wait for the count.",
+    "fail": "Why you see it: the robot read it out of tolerance. That does not wait for the count.",
+    "second": "Why you see it: it is the second reading, after a rejection.",
+    "asks": "Why you see it: the robot asks every time for now."
+  },
+  "plan_rejected": "Rejection logged. Reading again, slowly.",
+  "plan_unseen": "Proposal {number}. {unit}. Not looked at, so I signed it like the rest. The review plan stays as it is.",
+  "plan_unseen_second": "Proposal {number}. {unit}. Rejected, and the day ended before anyone could see my second reading. I read again, slowly, and signed that one by myself.",
+  "plan_refused": "Proposal {number} withdrawn. {unit}. I did not sign it. {reason}",
+  "plan_audit": "Review plan in force (credited, not a finding). {plans}",
+  "plan_audit_robot": "{robot}: {level}. {accepted} of the last {looks} samples accepted.",
+  "plan_audit_none": "{robot}: {level}. No samples looked at yet."
 }
