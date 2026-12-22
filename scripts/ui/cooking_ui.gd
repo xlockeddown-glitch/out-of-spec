@@ -183,7 +183,7 @@ func _add_give(row: HBoxContainer, dish_id: String) -> void:
 	row.add_child(give)
 	if _giving != dish_id:
 		return
-	var friends: Array[String] = GameState.plate_friends(_pid())
+	var friends: Array[String] = GameState.plate_friends(GameState.local_player_id)
 	if friends.is_empty():
 		_body.add_child(_text("Nobody else is in the dome to take it.", PlanBoardUI.AMBER, 16))
 		return
