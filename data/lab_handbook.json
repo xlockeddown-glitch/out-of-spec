@@ -6,7 +6,7 @@
       "id": "acceptance_sampling",
       "word": "Acceptance sampling",
       "plain": "[PLACEHOLDER] Looking at some of the work, picked by a rule, to decide how far to trust all of it.",
-      "more": "[PLACEHOLDER] Looking at everything takes all day, and a tired eye misses things. Looking at nothing finds nothing. So you look at every fifth one, say. If you find a bad one there are probably more, so you look at more of them. After a long clean run you look at fewer, and you go straight back if one is bad. The robots' review plan works like this. A reading that is too close to call always comes to you, whatever the count.",
+      "more": "[PLACEHOLDER] Looking at everything takes all day, and a tired eye misses things. Looking at nothing finds nothing. So you look at every fifth one, say. If you find a bad one there are probably more, so you look at more of them. After a long clean run you look at fewer, and you go straight back if one is bad. The robots' review plan works like this. A reading that is too close to call, or out of tolerance, comes to you first, whatever the count. If nobody answers in time, the robot signs it by itself, and a robot with its interlock overridden signs everything. It can only show you what it sees: a badly worn robot stops early and reads too small an error, so a bad unit can look fine to it.",
       "see": [
         "calibration",
         "guard_band",

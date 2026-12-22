@@ -62,17 +62,21 @@
   "plan_look": {
     "sample": "Proposal {number}. {unit}. {verdict}. It is this one's turn to be looked at. The rest of my work goes on.",
     "guard_band": "Proposal {number}. {unit}. {verdict}. Too close to call, so this one is yours.",
+    "fail": "Proposal {number}. {unit}. {verdict}. Out of tolerance, so you see it before I adjust anything.",
     "second": "Proposal {number}. {unit}. {verdict}. This is the second reading. I took my time.",
     "asks": "Proposal {number}. {unit}. {verdict}. I ask every time for now."
   },
   "plan_card": {
     "sample": "Why you see it: the review plan's count came to this one.",
     "guard_band": "Why you see it: the robot calls it too close to call. That does not wait for the count.",
+    "fail": "Why you see it: the robot read it out of tolerance. That does not wait for the count.",
     "second": "Why you see it: it is the second reading, after a rejection.",
     "asks": "Why you see it: the robot asks every time for now."
   },
   "plan_rejected": "Rejection logged. Reading again, slowly.",
   "plan_unseen": "Proposal {number}. {unit}. Not looked at, so I signed it like the rest. The review plan stays as it is.",
+  "plan_unseen_second": "Proposal {number}. {unit}. Rejected, and the day ended before anyone could see my second reading. I read again, slowly, and signed that one by myself.",
+  "plan_refused": "Proposal {number} withdrawn. {unit}. I did not sign it. {reason}",
   "plan_audit": "Review plan in force (credited, not a finding). {plans}",
   "plan_audit_robot": "{robot}: {level}. {accepted} of the last {looks} samples accepted.",
   "plan_audit_none": "{robot}: {level}. No samples looked at yet."

@@ -243,6 +243,44 @@ func test_a_guard_band_reading_comes_at_once_and_moves_nothing() -> String:
 		return "" if _plan(gs) == before else "No look, no count: %s, then %s" % [before, _plan(gs)])
 
 
+## Out of tolerance, off the count: a person sees it before anything is adjusted. It moves the plan
+## and the count no more than a guard band reading does, and on the counted turn it is still one look.
+func test_a_fail_comes_to_you_before_anything_is_adjusted() -> String:
+	for before_it: int in [1, 4]:
+		var problem: String = _run(func(gs: GameStateScript) -> String:
+			for i: int in before_it:
+				_job(gs)
+			var count: int = gs.cal_log.size()
+			var before: Dictionary = _plan(gs).duplicate(true)
+			var proposal: Dictionary = _job(gs, 1.5)
+			var error: float = gs.get_sensor(TARGET).error
+			if proposal.get("look", "") != ReviewPlan.LOOK_FAIL or proposal["verdict"] != CalUncertainty.FAIL or gs.cal_log.size() != count:
+				return "A fail waits for a player: %s" % proposal
+			if not is_equal_approx(error, 1.5 * gs.get_sensor(TARGET).mpe) or _said(gs, "Out of tolerance, so you see it before I adjust anything.") != 1:
+				return "Nothing is adjusted yet, and it says why it came."
+			if not "read it out of tolerance" in "\n".join(PackedStringArray(JigCardUI.lines(gs, proposal))):
+				return "So does the card."
+			if _answer(gs, true, GUEST) != "":
+				return "It can be accepted."
+			_tick(gs, GameClock.elapsed_days + 0.05)
+			var record: Dictionary = gs.cal_log.back()
+			if gs.cal_log.size() != count + 1 or record["signed_by"] != GUEST or record["result"] != CalUncertainty.FAIL or not gs.robot_proposals.is_empty():
+				return "One look, signed as any other: %s" % record
+			if _plan(gs) != before:
+				return "It moves nothing: %s, then %s" % [before, _plan(gs)]
+			if before_it == 4 and _job(gs).get("look", "") != ReviewPlan.LOOK_SAMPLE:
+				return "The counted look is still to come."
+			return "")
+		if problem != "":
+			return "After %d: %s" % [before_it, problem]
+	return _run(func(gs: GameStateScript) -> String:
+		_job(gs, 1.5)
+		var count: int = gs.cal_log.size()
+		_tick(gs, GameClock.elapsed_days + JigProposal.LAPSE_DAYS)
+		return "" if gs.cal_log.size() == count + 1 and not gs.cal_log.back().has("signed_by") and _said(gs, "Not looked at, so I signed it") == 1 \
+			else "Unanswered, it is signed like the rest.")
+
+
 ## The robot will not work against a bad standard, whatever the count, and tells you.
 func test_a_bad_standard_comes_to_you_as_a_refusal() -> String:
 	return _run(func(gs: GameStateScript) -> String:
@@ -272,6 +310,16 @@ func test_a_worn_robot_does_not_flag_itself() -> String:
 		var proposal: Dictionary = _job(gs)
 		return "" if JigProposal.tells(gs, proposal) == (["settling"] as Array[String]) and proposal["look"] == ReviewPlan.LOOK_SAMPLE \
 			else "The look shows it: %s" % proposal)
+
+
+## The Handbook promises no more than that: worn enough, it reads a unit that is out as a pass.
+func test_the_handbook_does_not_promise_too_much() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.gear_condition["robot"] = 10.0
+		if not _job(gs, 1.1).is_empty() or gs.cal_log.back()["result"] != CalUncertainty.FAIL:
+			return "Read low, it looks fine to the robot: %s" % gs.robot_proposals
+		var text: String = FileAccess.get_file_as_string("res://data/lab_handbook.json")
+		return "" if text.contains("a badly worn robot stops early") and not text.contains("always comes to you") else "The Handbook should say so.")
 
 
 # --- An absent player --------------------------------------------------------------------------
@@ -369,6 +417,68 @@ func test_an_unanswered_look_is_signed_after_two_days() -> String:
 		if _plan(gs)["last"] != [] or ReviewPlan.next_look(gs.robots[ROBOT]) != 5:
 			return "Not looked at, and the count starts again: %s" % _plan(gs)
 		return "" if _answer(gs, true) != "" else "There is nothing left to answer.")
+
+
+## Nobody looked, and now the calibration would be refused. It does not say it signed, and the look
+## is not used up. Both ways it can come to that: after two days, and in the last hour.
+func test_a_look_it_may_not_sign_is_given_back() -> String:
+	for what: String in ["tagged", "oirm", "recal"]:
+		for at_night: bool in [false, true]:
+			var problem: String = _run(func(gs: GameStateScript) -> String:
+				var proposal: Dictionary = _sample(gs)
+				var standard: String = gs.get_sensor(TARGET).calibrated_by
+				match what:
+					"tagged":
+						gs.set_tag_out(standard, true)
+					"oirm":
+						gs.at_oirm[standard] = 100
+					"recal":
+						# The standard's own papers hold. What is above it does not.
+						gs.recal_state["began"] = GameClock.get_day_index()
+						gs.certificates[standard]["reference_id"] = "rotary_table"
+						gs.suspect_units["rotary_table"] = 3
+				if gs.standard_problem(standard) != "" or gs._calibration_refusal(TARGET, HOST, true).is_empty():
+					return "Refused, and not for the standard's own papers: %s" % [gs._calibration_refusal(TARGET, HOST, true)]
+				var count: int = gs.cal_log.size()
+				if at_night:
+					gs.get_sensor(TARGET).cal_due_day = GameClock.get_day_index()
+					gs._robots_before_morning(GameClock.get_day_index() + 1)
+				else:
+					_tick(gs, proposal["read_at"] + JigProposal.LAPSE_DAYS)
+				if _said(gs, "so I signed it") != 0 or _said(gs, "Proposal %d withdrawn. Rover Tire Gauge. I did not sign it. " % proposal["number"]) != 1:
+					return "It says what is true: %s" % [gs.phone_log.slice(-3)]
+				if gs.cal_log.size() != count or not gs.robot_proposals.is_empty() or ReviewPlan.next_look(gs.robots[ROBOT]) != 1:
+					return "Nothing signed, and the look stays due: %s" % _plan(gs)
+				gs.set_tag_out(standard, false)
+				gs.at_oirm.erase(standard)
+				gs.suspect_units.clear()
+				gs.recal_state["began"] = -1
+				return "" if _job(gs).get("look", "") == ReviewPlan.LOOK_SAMPLE else "Then it is read again: %s" % [gs.phone_log.slice(-3)])
+			if problem != "":
+				return "%s, at night %s: %s" % [what, at_night, problem]
+	return ""
+
+
+## Rejected on the unit's last good day, and the night comes before the second reading.
+func test_a_night_before_the_second_reading_says_so() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_sample(gs)
+		gs.get_sensor(TARGET).cal_due_day = GameClock.get_day_index()
+		_answer(gs, false)
+		var before: Dictionary = _plan(gs).duplicate(true)
+		var count: int = gs.cal_log.size()
+		# Set to ask meanwhile, the second reading simply comes in the morning.
+		gs.set_robot_card_signing(ROBOT, 0, ReviewPlan.HOW_ASK)
+		gs._robots_before_morning(GameClock.get_day_index() + 1)
+		if gs.robot_proposals.get(ROBOT, {}).get("state", "") != JigProposal.READING or _said(gs, "Nobody tapped") != 0:
+			return "Somebody did tap: %s" % [gs.phone_log.slice(-2)]
+		gs.set_robot_card_signing(ROBOT, 0, ReviewPlan.HOW_PLAN)
+		gs._robots_before_morning(GameClock.get_day_index() + 1)
+		if _said(gs, "Not looked at") != 0 or _said(gs, "Rejected, and the day ended before anyone could see my second reading.") != 1:
+			return "Somebody did look: %s" % [gs.phone_log.slice(-3)]
+		if gs.cal_log.size() != count + 1 or gs.cal_log.back().has("signed_by") or not gs.robot_proposals.is_empty() or _plan(gs) != before:
+			return "Signed by the robot, and the plan stays: %s" % _plan(gs)
+		return "")
 
 
 # --- What can happen to a waiting look -----------------------------------------------------------

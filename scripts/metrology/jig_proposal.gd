@@ -304,18 +304,35 @@ static func before_morning(farm: Node, robot_id: String) -> void:
 
 ## A review plan's proposal that nobody answered. The robot signs it like the rest, and the plan
 ## stays where it is: a look nobody took says nothing about the work. While the robot may not
-## calibrate it goes on waiting, as its other cards do.
+## calibrate it goes on waiting, as its other cards do. When the calibration itself would be
+## refused (its standard is tagged, at OIRM, or held up by the Long Recal) nothing is signed: the
+## proposal is taken back and the look stays due. After a rejection there is no second reading to
+## look at yet, so the robot says what became of it.
 static func _sign_unseen(farm: Node, robot_id: String, proposal: Dictionary) -> void:
 	if _stopped_by(farm, robot_id) != "":
 		return
+	var target: String = proposal["target"]
+	var player: String = proposal["programmed_by"]
+	var rejected: bool = proposal["state"] == READING
+	var card: Dictionary = _card_for(farm, robot_id, target)
+	var signs: bool = not card.is_empty() and not card.get("ask", false)
+	if rejected and not signs:
+		return  # its card no longer signs, so the second reading comes in the morning
 	farm.robot_proposals.erase(robot_id)
-	var card: Dictionary = _card_for(farm, robot_id, proposal["target"])
-	if card.is_empty() or card.get("ask", false):
+	if not signs:
 		say(farm, robot_id, "lapsed", proposal)
 	else:
-		card["last_day"] = farm._latest_day_at(card["hour"])
-		say(farm, robot_id, "plan_unseen", proposal, 3)
-		farm._robot_calibrate_alone(robot_id, proposal["target"], proposal["programmed_by"], false)
+		var problem: String = farm._robot_cal_problem(robot_id, target, player)
+		if problem == "":
+			problem = str(farm._calibration_refusal(target, player, true).get("reason", ""))
+		if problem != "":
+			_give_back(farm, robot_id, proposal, "plan_refused")
+			say(farm, robot_id, "plan_refused", proposal.merged({ "reason": problem }), 3)
+		else:
+			card["last_day"] = farm._latest_day_at(card["hour"])
+			say(farm, robot_id, "plan_unseen_second" if rejected else "plan_unseen", proposal, 3)
+			# A second reading is one more job; the first look's wear is already counted.
+			farm._robot_calibrate_alone(robot_id, target, player, rejected)
 	farm.robots_changed.emit()
 
 

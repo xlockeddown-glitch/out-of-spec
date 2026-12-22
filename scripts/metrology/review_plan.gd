@@ -15,7 +15,8 @@ extends RefCounted
 ##   lost_log   cal_log's size when the plan was lost
 ## A robot that never had the plan has no such key, and one that has it starts at normal.
 ##
-## What the robot flags itself, whatever the count: a reading inside the guard band. Whether a
+## What the robot flags itself, whatever the count: a reading inside the guard band, and one out
+## of tolerance, before anything is adjusted. Neither moves the plan or the count. Whether a
 ## standard is good it checks before it reads: it refuses a bad one and says so on the phone.
 ## What it cannot see is its own worn hand: the wear that makes it stop early is also why the
 ## early reading looks finished to it. Only a person who reads the trace catches that, and that
@@ -36,9 +37,10 @@ const KEEP_LAST: int = 10
 ## Why a proposal came to a player. Only LOOK_SAMPLE moves the plan.
 const LOOK_SAMPLE: String = "sample"
 const LOOK_GUARD_BAND: String = "guard_band"
+const LOOK_FAIL: String = "fail"
 const LOOK_SECOND: String = "second"
 const LOOK_ASKS: String = "asks"
-const LOOKS: Array[String] = [LOOK_SAMPLE, LOOK_GUARD_BAND, LOOK_SECOND, LOOK_ASKS]
+const LOOKS: Array[String] = [LOOK_SAMPLE, LOOK_GUARD_BAND, LOOK_FAIL, LOOK_SECOND, LOOK_ASKS]
 
 const WHYS: Array[String] = ["", "rejected", "accepted", "lost", "calibrated"]
 ## The robot's own instruments that give a lost plan back once they are calibrated.
@@ -122,12 +124,15 @@ static func _open(farm: Node, robot_id: String) -> Dictionary:
 
 
 ## Why this reading has to come to a player, or "": the plan is lost, the reading is inside the
-## guard band, or it is the one whose turn it is.
+## guard band or out of tolerance, or it is the one whose turn it is. One reading, one reason.
 static func look_for(farm: Node, robot_id: String, reading: Dictionary) -> String:
 	if of(farm.robots[robot_id])["level"] == ASKS:
 		return LOOK_ASKS
-	if JigProposal.right_verdict(reading) == CalUncertainty.INDETERMINATE:
-		return LOOK_GUARD_BAND
+	match JigProposal.right_verdict(reading):
+		CalUncertainty.INDETERMINATE:
+			return LOOK_GUARD_BAND
+		CalUncertainty.FAIL:
+			return LOOK_FAIL
 	return LOOK_SAMPLE if next_look(farm.robots[robot_id]) == 1 else ""
 
 
