@@ -2976,9 +2976,9 @@ func _field_cal_one(id: String) -> void:
 		return
 	var verdict: String = ("NOT TRACEABLE (standard %s)" % record["standard_problem"] if record.get("standard_problem", "") != ""
 		else str(record["result"]).to_upper())
-	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due day %d  (%d min)" % [
+	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s  (%d min)" % [
 		label, verdict, sensor.format_value(record["as_found"]), sensor.format_value(record["as_left"]),
-		record["due_day"], roundi(record.get("bench_minutes", 0.0))])
+		DriftingSensor.record_due_words(record), roundi(record.get("bench_minutes", 0.0))])
 
 
 func _on_rover_exited_bay() -> void:

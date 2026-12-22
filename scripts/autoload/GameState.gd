@@ -3385,7 +3385,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var traceable: bool = standard != null and standard_fault == ""
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
-	var enough_service: bool = days_in_service >= ceili(previous_interval / 2.0)
+	# A unit that is also due by distance has run half of it in days or in metres.
+	var enough_service: bool = sensor.has_run_half(days_in_service)
+	var driven_per_day: float = sensor.usage_per_day(today)
 	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
 		_untraceable_since_cal[instrument_id] = true
@@ -3406,9 +3408,10 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		# No interval outlasts the unit's own drift. One an older save let grow past that comes down
 		# here, at its next calibration: the due day already on the sticker is not moved.
 		if sensor.role != "standard":
-			sensor.cal_interval_days = mini(sensor.cal_interval_days, interval_limit_days(instrument_id))
+			sensor.cal_interval_days = mini(sensor.cal_interval_days, interval_limit_days(instrument_id, driven_per_day))
 		sensor.cal_due_day = today + sensor.cal_interval_days
 		sensor.last_cal_day = today
+		sensor.usage_since_cal = 0.0
 	var record: Dictionary = {
 		"instrument_id": instrument_id,
 		"unit": sensor.error_unit,
@@ -3447,6 +3450,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		# correcting for its error changes this result.
 		"suspect": false,
 	}
+	# Only on a unit that is also due by distance: the metres on its sticker from now on.
+	if is_finite(sensor.distance_limit()):
+		record["due_distance_m"] = sensor.distance_limit()
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
@@ -6270,7 +6276,7 @@ func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 			return false
 		var today: int = GameClock.get_day_index()
 		if card["trigger"] == "due":
-			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS
+			return target.cal_due_day - today <= DUE_CARD_LEAD_DAYS or target.runs_out_today(today)
 		# These spec fields come from sensor_drift_config, including the guard-band ratio.
 		return record_reaches_guard_band(last_cal_records.get(card["target"], {}), today,
 			target.daily_drift_rate, target.mpe, target.acceptance_ratio)
@@ -7609,7 +7615,7 @@ func _run_audit(day: int) -> void:
 				instrument_name(line["instrument_id"]),
 				sensor.format_value(line["as_found"]), SP811.number(line["ratio"], 3), DriftingSensor.band_label(line["band"])])
 		if line["overdue"]:
-			label += ", " + DriftingSensor.overdue_text(int(line["due_day"]))
+			label += ", " + sensor.overdue_words(day)
 		if line.get("excused", false):
 			label += ", EXCUSED (its standard was at OIRM when it fell due; calibrate before the day %d audit)" % excused[line["instrument_id"]]
 		if line.get("suspect", false):
@@ -7968,7 +7974,7 @@ func _run_master_audit(day: int) -> void:
 			if sensor.is_overdue(day) and not excused.has(id):
 				findings.append("Finding: Robot %s (%s) calibration overdue (%s)." % [
 					robots[robot_id]["name"], sensor.short_name.trim_prefix(robot_id + " "),
-					DriftingSensor.overdue_text(sensor.cal_due_day)])
+					sensor.overdue_words(day)])
 				continue
 			var r_chain: Dictionary = _master_audit_unit_traceable(id, excused)
 			if not r_chain["traceable"]:
@@ -8198,6 +8204,9 @@ func _excused_units(day: int) -> Dictionary:
 		var due: int = sensor.cal_due_day
 		if not sensor.is_overdue(day):
 			continue
+		# Past its distance before its day: no one wrote down when, so it counts as yesterday [ASSUMPTION].
+		if sensor.is_past_distance():
+			due = mini(due, day - 1)
 		for i: int in oirm_trips.size():
 			var trip: Dictionary = oirm_trips[i]
 			if is_sample_oirm_trip(trip):
@@ -8723,7 +8732,7 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 	if _untraceable_since_cal.has(instrument_id):
 		return { "traceable": false, "text": "%s: adjusted since without a traceable standard" % link }
 	if sensor.is_overdue(today):
-		return { "traceable": false, "text": "%s: %s" % [link, DriftingSensor.overdue_text(sensor.cal_due_day)] }
+		return { "traceable": false, "text": "%s: %s" % [link, sensor.overdue_words(today)] }
 	return { "traceable": true, "text": link + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
 
 
@@ -8827,7 +8836,19 @@ func buy_wide_treads() -> String:
 ## Meters driven also wear the tire gauge, once it is in service.
 func add_tire_usage(meters: float) -> void:
 	if is_in_service(TIRE_ID):
-		get_sensor(TIRE_ID).add_usage(meters)
+		_wear_by_distance(TIRE_ID, meters)
+
+
+## Metres on a gauge that is also due by distance. The phone says it once, as they run out.
+func _wear_by_distance(instrument_id: String, meters: float) -> void:
+	var sensor: DriftingSensor = get_sensor(instrument_id)
+	var held: bool = not sensor.is_past_distance()
+	sensor.add_usage(meters)
+	if held and sensor.is_past_distance():
+		if not is_tagged(instrument_id):
+			post_phone("LAB: %s, %s m since its last calibration. It is OVERDUE from here on." % [ # [PLACEHOLDER]
+				instrument_name(instrument_id), SP811.integer(roundi(sensor.distance_limit()))])
+		_note_exposure(false, GameClock.get_day_index())
 
 
 ## Metres each driver has driven toward their next Driving XP (drive_distance's
@@ -11063,7 +11084,7 @@ func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 	_fuel_dips.erase(_tank_id(rover_id))
 	fuel_changed.emit()
 	if record["traceable"]:
-		post_phone("TRACTOR: Fuel gauge calibrated against the dipstick. Next due day %d." % record["due_day"])
+		post_phone("TRACTOR: Fuel gauge calibrated against the dipstick. Next due %s." % DriftingSensor.record_due_words(record))
 	else:
 		post_phone("TRACTOR: Fuel gauge adjusted. Not traceable (%s)." % record["standard_problem"])
 	return ""
@@ -11319,7 +11340,7 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 		return
 	var previous: float = rover_fuel_reading(rover_id)
 	if gauge_metres > 0.0 and is_in_service(FUEL_GAUGE_ID):
-		get_sensor(FUEL_GAUGE_ID).add_usage(gauge_metres)
+		_wear_by_distance(FUEL_GAUGE_ID, gauge_metres)
 	if rover_id == "":
 		return
 	var before: float = rover_fuel_liters(rover_id)
@@ -11835,6 +11856,7 @@ func _put_units_in_service(standard_id: String) -> Array:
 		unit.cal_due_day = today + unit.cal_interval_days
 		# Put in service today: the first calibration is not interval evidence.
 		unit.last_cal_day = today
+		unit.usage_since_cal = 0.0
 		units.append(_mid_sentence(unit.short_name))
 	var taken_text: String = ""
 	if not taken.is_empty():
@@ -11859,10 +11881,11 @@ func _on_day_started_regrow() -> void:
 
 ## The longest interval a unit may earn, in days: calibration_interval/max_days, or
 ## less when its drift reaches the guard band sooner (DriftingSensor.interval_limit_days).
-func interval_limit_days(instrument_id: String) -> int:
+## `driven_per_day`: metres a day, which only count for a unit that is also due by distance.
+func interval_limit_days(instrument_id: String, driven_per_day: float = 0.0) -> int:
 	var longest: int = int(_interval_cfg("max_days", 15.0))
 	var sensor: DriftingSensor = get_sensor(instrument_id)
-	return sensor.interval_limit_days(int(_interval_cfg("min_days", 2.0)), longest) if sensor != null else longest
+	return sensor.interval_limit_days(int(_interval_cfg("min_days", 2.0)), longest, driven_per_day) if sensor != null else longest
 
 
 func _interval_cfg(key: String, fallback: float) -> float:

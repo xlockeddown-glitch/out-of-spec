@@ -107,7 +107,7 @@
         "OVERDUE"
       ],
       "plain": "[PLACEHOLDER] The time from one calibration to the next, chosen so that the instrument is likely to be in tolerance still when it comes back.",
-      "more": "[PLACEHOLDER] In date does not prove that it is in tolerance, and overdue does not prove that it is not. On this farm the due day is the last day in date. A pass that comes on time, after enough days of use, makes the interval longer. A failed as-found makes it shorter. There is a shortest and a longest, and the longest is shorter for an instrument that drifts fast. A standard keeps the interval it has.",
+      "more": "[PLACEHOLDER] In date does not prove that it is in tolerance, and overdue does not prove that it is not. On this farm the due day is the last day in date. A pass that comes on time, after enough days of use, makes the interval longer. A failed as-found makes it shorter. There is a shortest and a longest, and the longest is shorter for an instrument that drifts fast. The tire gauge and the fuel gauge also wear as you drive, so their stickers have a distance too: whichever comes first, the day or the distance, ends the interval. A standard keeps the interval it has.",
       "see": [
         "drift",
         "as_found",

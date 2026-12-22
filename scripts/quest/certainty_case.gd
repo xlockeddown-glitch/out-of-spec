@@ -202,8 +202,8 @@ static func under_the_stickers(farm: Node) -> Array[String]:
 		return [farm.get_sensor(a).cal_due_day, a] < [farm.get_sensor(b).cal_due_day, b])
 	for id: String in ids:
 		var sensor: DriftingSensor = farm.get_sensor(id)
-		out.append(line("ui_under_row") % [farm.instrument_name(id), DriftingSensor.overdue_text(sensor.cal_due_day)
-			if sensor.is_overdue(GameClock.get_day_index()) else "due day %d" % sensor.cal_due_day])
+		out.append(line("ui_under_row") % [farm.instrument_name(id), sensor.overdue_words(GameClock.get_day_index())
+			if sensor.is_overdue(GameClock.get_day_index()) else "due " + sensor.due_words()])
 	return out
 
 
