@@ -96,6 +96,8 @@ const DATA_FILES: Dictionary = {
 	&"coffee_truck": "res://data/coffee_truck.json",
 	&"showpieces": "res://data/showpieces.json",
 	&"show_tarantulas": "res://data/show_tarantulas.json",
+	&"station_gifts": "res://data/station_gifts.json",
+	&"own_moon": "res://data/own_moon.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -168,6 +170,8 @@ const RECORD_SECTIONS: Dictionary = {
 	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
+	&"station_gifts": { "gifts": ["name", "price", "plaza", "blurb", "press", "verb", "parts", "people"] },
+	&"own_moon": { "rocks": ["name", "blurb"] },
 	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
 	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {

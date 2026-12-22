@@ -1,23 +1,27 @@
 {
   "last_set": [
-    "casual-relaxer",
-    "story-reader",
-    "ui-readability",
-    "lazy-cheeser",
-    "accessibility"
+    "speedrunner",
+    "animal-lover",
+    "completionist",
+    "controller-only",
+    "detail-hunter"
   ],
   "last_used": {
     "accessibility": 3,
+    "animal-lover": 5,
     "bug-hunter": 2,
     "casual-relaxer": 3,
     "co-op-guest": 1,
     "co-op-host": 2,
-    "controller-only": 1,
+    "completionist": 5,
+    "controller-only": 5,
+    "detail-hunter": 5,
     "economy-balance": 2,
     "explorer": 2,
     "first-timer": 1,
     "graphics": 1,
     "lazy-cheeser": 3,
+    "speedrunner": 5,
     "story-reader": 3,
     "ui-readability": 3,
     "world-layout": 2
@@ -81,7 +85,38 @@
         }
       ],
       "round": 3
+    },
+    {
+      "cards": [
+        "speedrunner",
+        "animal-lover",
+        "completionist",
+        "controller-only",
+        "detail-hunter"
+      ],
+      "models": [
+        "cloud",
+        "cloud",
+        "cloud",
+        "cloud",
+        "cloud"
+      ],
+      "repeats": [
+        {
+          "cards": [
+            "speedrunner",
+            "animal-lover",
+            "completionist",
+            "controller-only",
+            "detail-hunter"
+          ],
+          "forced": false,
+          "model": "cloud",
+          "reason": "picked by hand"
+        }
+      ],
+      "round": 5
     }
   ],
-  "round": 3
+  "round": 5
 }

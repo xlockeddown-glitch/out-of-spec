@@ -79,8 +79,9 @@ func _box_of(tank: ShowTank, what: Node) -> AABB:
 	var out := AABB()
 	for part: Node in [what] + what.find_children("*", "MeshInstance3D", true, false):
 		if part is MeshInstance3D:
-			var box: AABB = tank.global_transform.affine_inverse() * (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
-			out = box if out.size == Vector3.ZERO else out.merge(box)
+			var at: Transform3D = tank.global_transform.affine_inverse() * (part as MeshInstance3D).global_transform
+			for corner: Vector3 in at * (part as MeshInstance3D).mesh.get_faces():  # her parts are joined, so a box round each would be too large
+				out = AABB(corner, Vector3.ONE * 0.000001) if out.size == Vector3.ZERO else out.expand(corner)
 	return out
 
 
@@ -154,3 +155,71 @@ func test_none_hides_another_thing_to_click_or_leaves_the_picture() -> String:
 				if spot.intersection(theirs).get_area() > 0.1 * minf(spot.get_area(), theirs.get_area()):
 					return "%s covers %s." % [id, dome.get_path_to(other)]
 		return "", IDS, all)
+
+
+## All three are up there at once, so each is a few meshes and not one for every shape.
+func test_each_is_a_few_meshes_and_casts_no_shadow() -> String:
+	return await _shown(func(_dome: Node, row: ShowTanks) -> String:
+		for id: String in IDS:
+			var parts: Array[Node] = row.tanks[id].find_children("*", "MeshInstance3D", true, false)
+			if parts.size() > 14:
+				return "%s is %d meshes." % [id, parts.size()]
+			for part: Node in parts:
+				if (part as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					return "%s: %s casts a shadow." % [id, part.name]
+		return "")
+
+
+## The plush one moves by herself (PlushSpider): her tank lifts nothing.
+func test_she_still_lifts_each_front_leg_and_nothing_else() -> String:
+	var kept: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(false)
+	var problem: String = await _shown(func(_dome: Node, row: ShowTanks) -> String:
+		for id: String in IDS:
+			var tank: ShowTank = row.tanks[id].get_node("ShowTank")
+			tank.set_process(false)
+			for beat: int in 2:
+				tank._clock_s = beat * ShowTank.LIFT_EVERY_S + ShowTank.LIFT_EVERY_S * 0.9
+				tank._process(0.0)
+				var before: Dictionary[Node, AABB] = {}
+				for part: Node in tank.find_children("*", "MeshInstance3D", true, false):
+					before[part] = _box_of(tank, part)
+				tank._clock_s = beat * ShowTank.LIFT_EVERY_S + ShowTank.LIFT_S / 2.0
+				tank._process(0.0)
+				var moved: Array = before.keys().filter(func(part: Node) -> bool: return not _box_of(tank, part).is_equal_approx(before[part]))
+				if CuteLook.enabled():
+					if not moved.is_empty():
+						return "%s: her tank moves %d meshes of a plush one." % [id, moved.size()]
+				elif moved.size() != 1 or not tank.spider.is_ancestor_of(moved[0]):
+					return "%s: %d meshes move when she lifts a leg." % [id, moved.size()]
+		return "")
+	GameSettings.set_reduced_effects(kept)
+	return problem
+
+
+## The closer look takes away what is round her, mesh by mesh: her floor must not be in one with that.
+func test_up_close_her_frame_goes_and_her_floor_stays() -> String:
+	return await _shown(func(dome: Node, row: ShowTanks) -> String:
+		for id: String in IDS:
+			var tank: ShowTank = row.tanks[id].get_node("ShowTank")
+			ShowTanks.inspect_of(row.tanks[id]).activate()
+			for i: int in 60:
+				dome.closeup.advance(0.05)
+			var gone: Array[GeometryInstance3D] = dome.closeup.faded()
+			if not tank._frame.get_node("Solid") in gone or not tank.get_node("Glass") in gone:
+				return "%s: the frame and the glass are in front of her." % id
+			for paint: Color in [ShowTank.PAINT[id]["bed"], ShowTank.WATER]:
+				if not _is_seen(tank, paint, gone):
+					return "%s: up close her %s is gone." % [id, "water" if paint == ShowTank.WATER else "floor"]
+		return "")
+
+
+## Whether something painted `paint` is left of the tank without the meshes in `gone`.
+func _is_seen(tank: ShowTank, paint: Color, gone: Array[GeometryInstance3D]) -> bool:
+	for part: Node in tank.find_children("Solid*", "MeshInstance3D", true, false):
+		if part in gone:
+			continue
+		for color: Color in (part as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
+			if Vector3(color.r - paint.r, color.g - paint.g, color.b - paint.b).length() < 0.01:
+				return true
+	return false

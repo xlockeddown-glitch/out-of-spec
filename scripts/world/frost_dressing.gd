@@ -25,6 +25,8 @@ const LAMP_CLEAR_M: float = 1.0
 ## edge to this many metres south of the pad's middle, stays open.
 const APPROACH_HALF_M: float = 3.5
 const APPROACH_LENGTH_M: float = 12.0
+## Kept open to each side of where a player stands before the Quiet House's door, m [PLACEHOLDER].
+const DOOR_CLEAR_M: float = 4.0
 const ROCK_COLOR := Color(0.82, 0.9, 0.96)
 ## The classic look's cubes: across a rock, and the side of a pool's or heave's square in metres [PLACEHOLDER].
 const ROCK_CELLS: int = 12
@@ -95,9 +97,7 @@ static func _layout(world_seed: int) -> Layout:
 		layout.rocks.assign(ROCKS)
 		for i: int in ROCKS.size():
 			layout.feet["Rock_%d" % i] = _footprint(ROCKS[i])
-	var centre: Vector2 = BiomeData.centre(&"frost_flats")
-	var reach: float = BiomeData.reach(&"frost_flats")
-	var ticks: int = maxi(1, floori(reach * 4.0))
+	var moving: Array[Dictionary] = []
 	# Place the largest shapes first. Try independent positions for each slot.
 	for kind: int in [Kind.RIDGE, Kind.HEAVE, Kind.POOL, Kind.BOULDERS, Kind.VENT, Kind.ROCK]:
 		if kind == Kind.ROCK and world_seed == 0:
@@ -105,29 +105,64 @@ static func _layout(world_seed: int) -> Layout:
 		var count: int = ROCKS.size() if kind == Kind.ROCK else FEATURE_COUNT
 		for i: int in count:
 			var slot: int = kind * 16 + i
-			for attempt: int in TRIES_PER_FEATURE:
-				var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
-				var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
-				var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
-				var at := centre + Vector2(hash_x % (ticks * 2 + 1) - ticks, hash_z % (ticks * 2 + 1) - ticks) * 0.25
-				var radius: float = lerpf(RADII[kind].x, RADII[kind].y, float(roll & 255) / 255.0)
-				var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
-				if not _clear(shape, blockers, layout.feet):
-					continue
-				var label: String = "%s_%d" % [KIND_NAMES[kind], i]
-				layout.feet[label] = _footprint(shape)
-				if kind == Kind.ROCK:
-					layout.rocks.append(shape)
-				else:
-					var feature: Dictionary = {"label": label, "kind": kind, "shape": shape, "roll": roll}
-					feature.make_read_only()
-					layout.features.append(feature)
-				break
+			var found: Dictionary = _first_clear(world_seed, slot, 0, blockers, layout.feet)
+			if found.is_empty():
+				continue
+			var shape: Vector4 = found["shape"]
+			var label: String = "%s_%d" % [KIND_NAMES[kind], i]
+			layout.feet[label] = _footprint(shape)
+			if on_quiet_ground(layout.feet[label]):
+				moving.append({"label": label, "slot": slot, "attempt": found["attempt"],
+					"at": layout.rocks.size() if kind == Kind.ROCK else layout.features.size()})
+			if kind == Kind.ROCK:
+				layout.rocks.append(shape)
+			else:
+				layout.features.append({"label": label, "kind": kind, "shape": shape, "roll": found["roll"]})
+	# What lies on the Quiet House's ground goes on to its next clear spot once all the rest
+	# lies where it always did, so nothing else on the farm moves.
+	for one: Dictionary in moving:
+		var label: String = one["label"]
+		var others: Dictionary[String, Rect2] = layout.feet.duplicate()
+		others.erase(label)
+		var found: Dictionary = _first_clear(world_seed, one["slot"], one["attempt"] + 1, blockers, others, true)
+		if found.is_empty():
+			continue  # No other place on this farm: it stays, as before.
+		layout.feet[label] = _footprint(found["shape"])
+		if int(one["slot"]) >> 4 == Kind.ROCK:
+			layout.rocks[one["at"]] = found["shape"]
+		else:
+			layout.features[one["at"]].merge({"shape": found["shape"], "roll": found["roll"]}, true)
+	for feature: Dictionary in layout.features:
+		feature.make_read_only()
 	layout.rocks.make_read_only()
 	layout.features.make_read_only()
 	layout.feet.make_read_only()
 	_layouts[world_seed] = layout
 	return layout
+
+
+## The first of a slot's places, from try `attempt` on, that is clear: { shape, roll, attempt }, or {}.
+static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dictionary, placed: Dictionary, off_the_house: bool = false) -> Dictionary:
+	var kind: int = slot >> 4
+	var centre: Vector2 = BiomeData.centre(&"frost_flats")
+	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
+	while attempt < TRIES_PER_FEATURE:
+		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
+		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
+		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
+		var at := centre + Vector2(hash_x % (ticks * 2 + 1) - ticks, hash_z % (ticks * 2 + 1) - ticks) * 0.25
+		var radius: float = lerpf(RADII[kind].x, RADII[kind].y, float(roll & 255) / 255.0)
+		var shape := Vector4(at.x, at.y, radius, lerpf(0.28, 0.65, float((roll >> 8) & 255) / 255.0))
+		if not (off_the_house and on_quiet_ground(_footprint(shape))) and _clear(shape, blockers, placed):
+			return {"shape": shape, "roll": roll, "attempt": attempt}
+		attempt += 1
+	return {}
+
+
+## Whether `foot` lies on the Quiet House's ground (slice 422) or before its door.
+static func on_quiet_ground(foot: Rect2) -> bool:
+	return foot.intersects(QuietHouseDoor.footprint()) \
+		or foot.intersects(LandmarkDressing.footprint(QuietCase.DOOR_AT, Vector2.ONE * DOOR_CLEAR_M))
 
 
 static func _footprint(shape: Vector4) -> Rect2:
@@ -158,9 +193,9 @@ static func _blockers(world_seed: int) -> Dictionary:
 
 ## Whether a rock (x, z, radius, height) may stand: inside the Frost Flats, on the
 ## land, off the plot, roads, the pad's approach, pads and signs, built things,
-## rocks, plants and lamps.
+## rocks, plants and lamps, and off the Quiet House's ground.
 static func clear(rock: Vector4, world_seed: int = GameState.world_seed) -> bool:
-	return _clear(rock, _blockers(world_seed), {})
+	return not on_quiet_ground(_footprint(rock)) and _clear(rock, _blockers(world_seed), {})
 
 
 static func _clear(rock: Vector4, blockers: Dictionary, placed: Dictionary) -> bool:

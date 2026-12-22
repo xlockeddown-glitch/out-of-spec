@@ -44,6 +44,8 @@ var _blocked_before: bool = false
 static func more_pages() -> Array[LongListPage]:
 	return [
 		PetsPage.new(),
+		LongListGifts.new(),
+		LotsPage.new(),
 	]
 
 

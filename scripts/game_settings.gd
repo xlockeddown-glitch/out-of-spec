@@ -216,6 +216,7 @@ class ScreenKeys extends Node:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		get_parent().child_entered_tree.connect(_on_root_child)
 		(get_parent() as Window).size_changed.connect(_on_resized)
+		_on_resized()  # the window may have changed since start_screen()
 
 	func _on_resized() -> void:
 		GameSettings.screen.fit_shape()
@@ -345,9 +346,14 @@ const NARROWEST: float = 1.6
 const WIDEST: float = 2.4
 
 
+static var _drawn := Vector2i.ZERO
+
+
 ## The game is drawn for this many units.
 static func drawn_size() -> Vector2i:
-	return Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	if _drawn == Vector2i.ZERO:
+		_drawn = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	return _drawn
 
 
 ## The units a window of `size` pixels shows at normal text size: never fewer than drawn_size()

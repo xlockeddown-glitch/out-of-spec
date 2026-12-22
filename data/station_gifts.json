@@ -1,0 +1,85 @@
+{
+  "_note": "Gifts to the station, a page of Kestrel's Long List: things a rich farm gives the place it lives in (scripts/world/station_gifts.gd). They earn nothing and can't be taken back. Every price, name, size and line is a [PLACEHOLDER]. plaza is a plaza in data/station_layout.json. Each part stands at a fixed place [x, z] in meters with its front turned 'turn' degrees from south toward east; size is [wide, deep] and height is in meters. The places are off every road, path, lamp, sign, truck and walker (tests/test_station_gifts.gd checks each), so move one only with that test at hand. people: who has something to say about it, by character id, or posy for the coffee truck. Their lines tell no story: they may come before or after any of them.",
+  "words": {
+    "tab": "FOR THE STATION",
+    "intro": "[PLACEHOLDER] For the station, from your farm. Your name goes on a brass plate.",
+    "none": "There is no such gift on the list.",
+    "given": "The farm has given that one already.",
+    "short": "Needs %s CR; the wallet holds %s.",
+    "for_good": "[PLACEHOLDER] It goes to %s. Given is given: it can't be taken back or sold.",
+    "to_go": "%s CR to go.",
+    "building": "[PLACEHOLDER] It is going up at %s. Done by morning.",
+    "standing": "[PLACEHOLDER] It stands at %s, for good.",
+    "thanks": "[PLACEHOLDER] Paid. They have started already.",
+    "morning": "[PLACEHOLDER] [Kestrel] %s: done, at %s. Your farm's name is on the plate.",
+    "plate": "[PLACEHOLDER] The plate says: Given by %s, day %s.",
+    "scaffold": "[PLACEHOLDER] A scaffold, and a note: %s. Ready in the morning.",
+    "nameless": "a farm nearby"
+  },
+  "gifts": [
+    {
+      "id": "square_benches", "name": "Benches and lamps", "price": 1500, "plaza": "station_square",
+      "blurb": "[PLACEHOLDER] Two benches and two lamps. Anyone may sit down. That is the whole idea.",
+      "press": "[PLACEHOLDER] You sit for a moment. It holds.", "verb": "Sit a moment",
+      "parts": [
+        { "kind": "bench", "at": [4.76, 37.45], "size": [1.25, 0.7], "height": 1.0, "turn": 0 },
+        { "kind": "lamp", "at": [5.51, 37.45], "size": [0.24, 0.24], "height": 1.9, "turn": 0 },
+        { "kind": "bench", "at": [2.4, 26.75], "size": [1.25, 0.7], "height": 1.0, "turn": 0 },
+        { "kind": "lamp", "at": [1.65, 26.75], "size": [0.24, 0.24], "height": 1.9, "turn": 0 }
+      ],
+      "people": {
+        "bram": ["[PLACEHOLDER] Sat on your bench last night, Doc. Did nothing at all. I was busy with it for an hour.", "[PLACEHOLDER] That bench on the Square holds two people and one argument. Lin and I tested it."],
+        "lin": ["[PLACEHOLDER] There is a bench now. I have sat on it. It did not need a label.", "[PLACEHOLDER] I read my notebook under your lamp. The light is warm. The notebook did not mind."]
+      }
+    },
+    {
+      "id": "science_garden", "name": "A garden", "price": 3000, "plaza": "science_plaza",
+      "blurb": "[PLACEHOLDER] Two flower beds, one on each side of the sign. Somebody else does the watering.",
+      "press": "[PLACEHOLDER] You smell a flower through your helmet. It smells of helmet.", "verb": "Smell a flower",
+      "parts": [
+        { "kind": "bed", "at": [-42.6, -66.5], "size": [2.6, 2.6], "height": 1.5, "turn": 0 },
+        { "kind": "bed", "at": [-37.4, -66.5], "size": [2.6, 2.6], "height": 1.5, "turn": 0 }
+      ],
+      "people": {
+        "tibby": ["[PLACEHOLDER] There's a garden on the Science Plaza! I walk past it very slowly, with my hands in my pockets.", "[PLACEHOLDER] I counted the flowers twice and got the same number. That never happens."],
+        "lin": ["[PLACEHOLDER] Somebody planted the Science Plaza in straight rows. I measured. They are straight. Thank you.", "[PLACEHOLDER] The flowers by the sign have no labels. I am being very calm about it."]
+      }
+    },
+    {
+      "id": "market_clock", "name": "A town clock", "price": 3500, "plaza": "market_square",
+      "blurb": "[PLACEHOLDER] Four faces on one post, and all four agree. You can see it from the road.",
+      "press": "[PLACEHOLDER] The clock says %s.", "verb": "Read the clock",
+      "parts": [
+        { "kind": "clock", "at": [-20.2, 87.5], "size": [1.6, 1.6], "height": 4.2, "turn": 0 }
+      ],
+      "people": {
+        "posy": ["[PLACEHOLDER] There's a clock at the Market Square, love. I park, I look up, I pour. Lovely.", "[PLACEHOLDER] Your clock has four faces and not one of them has asked me for a refill."],
+        "kestrel": ["[PLACEHOLDER] I like your clock. It asks for nothing. Few things at a market do.", "[PLACEHOLDER] A farm that gives things away. I shall have to raise my opinion. Not my prices."]
+      }
+    },
+    {
+      "id": "bram_second_bay", "name": "A second bay for Bram", "price": 4000, "plaza": "works_yard",
+      "blurb": "[PLACEHOLDER] A roof, a bench and a hook for his lamp. He never asks for anything, so somebody has to.",
+      "press": "[PLACEHOLDER] You tap the lamp. It swings. Bram will say it does that.", "verb": "Tap the lamp",
+      "parts": [
+        { "kind": "bay", "at": [3.7, -37.55], "size": [2.7, 3.0], "height": 2.6, "turn": 90 }
+      ],
+      "people": {
+        "bram": ["[PLACEHOLDER] I've got a second bay, Doc. In the Works Yard. I stood under the roof when nothing was falling. Lovely.", "[PLACEHOLDER] Two benches now. One's for tools. The other one's for tools.", "[PLACEHOLDER] I keep going to the first bay. Habit. The second one knows I mean well."],
+        "posy": ["[PLACEHOLDER] Bram showed me his new roof in the Works Yard. I had to look at it from both sides."]
+      }
+    },
+    {
+      "id": "east_shelter", "name": "A shelter with a kettle", "price": 6000, "plaza": "east_post",
+      "blurb": "[PLACEHOLDER] Three walls, a roof and a kettle, a long way from anything. The kettle is most of it.",
+      "press": "[PLACEHOLDER] The kettle is on. It is always just about to boil.", "verb": "Put the kettle on",
+      "parts": [
+        { "kind": "shelter", "at": [85.3, 24.95], "size": [2.3, 1.7], "height": 2.4, "turn": 0 }
+      ],
+      "people": {
+        "roz": ["[PLACEHOLDER] I waited at the East Post yesterday. I wasn't waiting for anything. There's a kettle.", "[PLACEHOLDER] Best shelter out east. I'm not saying it's the only one. I'm saying I counted."],
+        "posy": ["[PLACEHOLDER] A kettle! At the East Post! On my own route! I had a cup. Don't tell the truck."]
+      }
+    }
+  ]
+}

@@ -274,14 +274,17 @@ func _set_aside(path: String, moved: Array[PackedStringArray]) -> String:
 
 ## Everything a save holds, as plain data. "haul_depth" is how far down a belt claim, an Outer Moons cave, the
 ## Phobos station decks or the Deimos stores the host is (0 elsewhere); a save without it opens at the hub.
+## "lens_wiped" is whether the host has wiped the dust off down on Phobos or Deimos; a save without it is dusty.
 func snapshot() -> Dictionary:
 	saving.emit()
 	var scene: String = get_tree().current_scene.scene_file_path if get_tree().current_scene != null else ""
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var hauled: bool = place in [BeltDepth.ZONE, MoonDepth.ZONE]
+	var deck: int = _moon_decks(place).find(scene) + 1
 	return {
 		# Presence is 0 all over Phobos and Deimos, so there the scene says how far down it is.
-		"haul_depth": GameState.depth_of(GameState.local_player_id) if hauled else (_moon_decks(place).find(scene) + 1),
+		"haul_depth": GameState.depth_of(GameState.local_player_id) if hauled else deck,
+		"lens_wiped": deck > 0 and not (GameState.is_phobos_dusty() if place == Shuttle.PHOBOS else GameState.is_deimos_dusty()),
 		"clock": { "elapsed_days": GameClock.elapsed_days },
 		"farm": GameState.farm_to_dict(),
 		"scene": scene,
@@ -299,14 +302,20 @@ func _moon_decks(place: String) -> Array[String]:
 
 ## After a load has put the host at a moon's hub: the scene of the deck or store they were saved in, `depth`
 ## down, with the host's word that they are in it. "" (they stay at the hub) for a depth that is not there or
-## that the farm has not opened. The dust is back on, as after any trip down.
-func _go_down_on_a_moon(depth: int) -> String:
+## that the farm has not opened. The dust is back on, as after any trip down, unless they had `wiped` it off.
+func _go_down_on_a_moon(depth: int, wiped: bool) -> String:
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var decks: Array[String] = _moon_decks(place)
 	if depth < 1 or depth > decks.size():
 		return ""
 	var refused: String = GameState.enter_phobos_deep() if place == Shuttle.PHOBOS else GameState.enter_deimos_deep()
-	return decks[depth - 1] if refused == "" else ""
+	if refused != "":
+		return ""
+	if wiped and place == Shuttle.PHOBOS:
+		GameState.wipe_phobos_dust()
+	elif wiped:
+		GameState.wipe_deimos_dust()
+	return decks[depth - 1]
 
 
 ## Restores snapshot(). Returns "" or why not; on a problem nothing changes.
@@ -326,7 +335,7 @@ func restore(data: Dictionary) -> String:
 	var moon_scene: String = ZoneData.hub_scene(StringName(GameState.place_of(GameState.local_player_id))) if on_a_moon else ""
 	open_scene = moon_scene if moon_scene != "" else (SceneSwitcher.scene_for_zone(GameState.rover_zone) if in_tunnels else SceneSwitcher.FARM_SCENE)
 	# Saved down in a belt claim or an Outer Moons cave: back down there, where the cold and dose go on.
-	# Below on Phobos or Deimos: back in that deck or store.
+	# Below on Phobos or Deimos: back in that deck or store, or in Phobos's service tunnel.
 	var down: Variant = data.get("haul_depth")
 	if on_a_moon and down is int and GameState.go_down_as_saved(down):
 		if GameState.place_of(GameState.local_player_id) == BeltDepth.ZONE:
@@ -335,9 +344,14 @@ func restore(data: Dictionary) -> String:
 		else:
 			MoonCave.local_depth = down
 			open_scene = MoonCave.SCENE_PATH
-	elif on_a_moon and down is int:
-		var deck: String = _go_down_on_a_moon(down)
-		open_scene = deck if deck != "" else open_scene
+	elif on_a_moon:
+		var wiped: Variant = data.get("lens_wiped")
+		var deck: String = _go_down_on_a_moon(down, wiped is bool and wiped) if down is int else ""
+		if deck != "":
+			open_scene = deck
+		elif GameState.place_of(GameState.local_player_id) == Shuttle.PHOBOS and str(data.get("scene")) == PhobosServiceTunnel.SCENE_PATH:
+			open_scene = PhobosServiceTunnel.SCENE_PATH  # its scene stands them at the hub's end
+			PhobosServiceTunnel.arrive_at_deep_hatch = false
 	return problem
 
 

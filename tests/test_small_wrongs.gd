@@ -450,7 +450,7 @@ func test_every_tank_shows_one_spider() -> String:
 			tanks += 1
 			var seen: PackedStringArray = []
 			for child: Node in tank.tarantula.get_children():
-				if child is Node3D and (child as Node3D).is_visible_in_tree() and (child is ModelSlot or child is TarantulaRig or child.name == &"RareSpider"):
+				if child is Node3D and (child as Node3D).is_visible_in_tree() and (child is ModelSlot or child is TarantulaRig or child is PlushSpider or child.name == &"RareSpider"):
 					seen.append(child.name)
 			if seen.size() != 1:
 				return "%s should show one spider, shows %s." % [tank.name, seen]

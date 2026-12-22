@@ -663,7 +663,9 @@ func in_the_way() -> Array[GeometryInstance3D]:
 	for point: Vector3 in points:
 		bounds = bounds.expand(point)
 	var tank: Node3D = _watched[_at]["tank"]
-	var dish: SpiderDish = _dish_of(_at)
+	var dish: Node3D = _dish_of(_at)
+	if tank is ShowTank:
+		dish = (tank as ShowTank).dish()
 	var around: float = bounds.get_longest_axis_size() * SIGHT
 	var shells: Array[GeometryInstance3D] = []
 	var largest: float = 0.0
@@ -684,6 +686,11 @@ func in_the_way() -> Array[GeometryInstance3D]:
 				continue
 			if box.end.y <= bounds.position.y + bounds.size.y * BED:
 				continue  # what she stands on
+			# A plush spider is round, so her middle is outside the bark she holds on to: what
+			# touches her and lies behind her middle stays, as it does around a flat one.
+			var sight: Vector3 = bounds.get_center() - _goal.origin
+			if CuteLook.enabled() and box.intersects(bounds) and (box.get_center() - bounds.get_center()).dot(sight) > 0.0:
+				continue
 		if box.has_point(bounds.get_center()):
 			continue  # the room around her, or the bed she stands on
 		box = box.grow(around)

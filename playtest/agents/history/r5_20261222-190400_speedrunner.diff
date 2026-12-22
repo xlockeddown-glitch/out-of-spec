@@ -1,0 +1,11 @@
+# card: speedrunner.md
+--- a/speedrunner.md
++++ b/speedrunner.md
+@@ -27,4 +27,6 @@
+ - Report only what the run showed; mark guesses as guesses.
+ ## Learned notes
+ <!-- Only this section is edited after runs. Cap 1500 characters. -->
+-(none yet)
++Round 5, cloud. The farm draws one picture in 1 to 10 s in software: stop the SubViewports between pictures and it plays eight times faster. Press real key events, not actions, or presses leak past open panels.
++The first errand works by keys alone, walking or running, seeds 11 and 52: part at the pad, tractor, drive, till, plant. Read the log file too: an error every frame hid there.
++Next: the first unlock and the first credit from a job, with step counts; the first week.

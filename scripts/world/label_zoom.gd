@@ -14,5 +14,6 @@ static func factor(distance_m: float) -> float:
 
 static func factor_for(camera: Camera3D, label_pos: Vector3) -> float:
 	if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-		return clampf(camera.size / REF_ORTHO_M, 1.0, MAX_SCALE)
+		# A tall screen sees more metres in more units (GameSettings.taller): the words stay as large.
+		return clampf(camera.size / GameSettings.taller() / REF_ORTHO_M, 1.0, MAX_SCALE)
 	return factor(label_pos.distance_to(camera.global_position))
