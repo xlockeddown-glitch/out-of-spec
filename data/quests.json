@@ -546,6 +546,18 @@
       "rewards": { "lab_xp": 150, "phone": "npcs/vance/quests/the_sump_sample_done" }
     },
     {
+      "id": "dry_boots", "kind": "personal", "giver": "vance", "title": "Dry Boots", "scope": "player", "zone": "flooded_aquifer",
+      "gates": { "lab_level": 8 },
+      "offer": { "when": "counter", "counter": "reached_flooded_aquifer", "at_least": 1 },
+      "offer_line": "npcs/vance/quests/dry_boots_offer",
+      "steps": [
+        { "id": "cross", "text": "Pump a deep pool dry in the Flooded Aquifer's depths, then take a find from the far side yourself.",
+          "check": "counter", "counter": "cross_drained_pool" }
+      ],
+      "rewards": { "xp_earthworks": 100, "phone": "npcs/vance/quests/dry_boots_done" },
+      "_note": "Lab level 8 and 100 Earthworks XP [PLACEHOLDER]."
+    },
+    {
       "id": "a_night_on_the_ice", "kind": "personal", "giver": "orin", "title": "A Night on the Ice", "scope": "player", "zone": "ice_caves", "camp": "ice_caves",
       "gates": { "lab_level": 12 },
       "offer": { "when": "counter", "counter": "reached_ice_caves", "at_least": 1 },

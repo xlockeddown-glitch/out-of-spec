@@ -263,6 +263,8 @@
         "a_core_to_certify_done": "[PLACEHOLDER] Core certified and logged. The stratigraphy is clean and the chain of custody holds. Here is the lab credit and a certificate for your own ledger.",
         "the_sump_sample_offer": "[PLACEHOLDER] The water under the Aquifer hub is a sample OIRM would like logged properly, and that takes a night. There is a camp by the pool now. Bring supplies, park the rover beside it, sleep there, and take one find from the depths while you are down. Mind your pack; wet rations spoil.",
         "the_sump_sample_done": "[PLACEHOLDER] A night by the sump and a find from below. The log is in order. Here is the lab credit.",
+        "dry_boots_offer": "[PLACEHOLDER] The Aquifer form has a line for what lies past the deep water, and yours still says NOT INSPECTED. The crate in the hub sells a pump. The water is back by morning, so drain and cross on the same day. Wading a shallow pool does not count.",
+        "dry_boots_done": "[PLACEHOLDER] One find from the far side, and dry boots. I have crossed out NOT and initialed the change. Carry on.",
         "layer_by_layer_offer": "[PLACEHOLDER] The Valles Marineris walls are a book of layers, and OIRM wants three pages of it. Take layered cores from three different bands of the wall and bring the count back. Mind the wind on the open floor and the thin air; the talus at the wall feet is out of the gusts.",
         "layer_by_layer_done": "[PLACEHOLDER] Three bands, three cores, and the layers line up. Here is the lab credit.",
         "under_the_cap_offer": "[PLACEHOLDER] The polar cap keeps a record of old climates in its layers, and OIRM has none from the troughs. Drive north, go down into the ice and take one old-climate core. Mind the cold and the white-out.",

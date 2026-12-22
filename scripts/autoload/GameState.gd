@@ -12146,6 +12146,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 	if aquifer and _player(player_id) != MANAGER_ID:
 		var sampled: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(AQUIFER_FIND_COUNT, { "count": 0, "xp": 0 })
 		sampled["count"] = int(sampled["count"]) + 1
+	if aquifer and AquiferDepth.crosses_drained_pool(today, taken_find["cell"]):
+		_count_quest_action(_player(player_id), AquiferDepth.DRY_CROSSING_COUNT)
 	if mine and _player(player_id) != MANAGER_ID:
 		_count_quest_action(_player(player_id), MINE_FIND_COUNT)
 	if mine and kind == MineDepth.CASE:
