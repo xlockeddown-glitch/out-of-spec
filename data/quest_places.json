@@ -129,6 +129,7 @@
     "count_the_dose": { "log_badge": "shuttle_terminal" },
     "larder": { "colony": "cal_lab", "tolerance": "cal_lab", "crate": "cal_lab", "fly": "shuttle_terminal", "dock": "shuttle_terminal", "calibrate": "shuttle_terminal", "release": "shuttle_terminal" },
     "larder_export": { "harvest": "shuttle_terminal", "export": "shuttle_terminal" },
+    "the_long_recal": { "take": "cal_lab", "chain": "cal_lab", "ask": "cal_lab" },
     "all_gauges_are_fine": { "answer": "cal_lab" },
     "presumed_innocent": { "folder": "cal_lab" }
   },
