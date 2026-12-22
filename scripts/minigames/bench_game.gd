@@ -142,7 +142,7 @@ static func mean_score(scores: Array[int]) -> int:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = ScopeTheme.calibration_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	hide()
@@ -177,7 +177,7 @@ func _build() -> void:
 	content.add_child(title_row)
 	_title_label = Label.new()
 	_title_label.theme_type_variation = ScopeTheme.TITLE
-	_title_label.add_theme_font_size_override(&"font_size", 28)
+	_title_label.add_theme_font_size_override(&"font_size", 50)
 	_title_label.text = game_name().to_upper()
 	title_row.add_child(_title_label)
 	_subject_label = Label.new()

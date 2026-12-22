@@ -319,6 +319,8 @@ func _build_balance() -> void:
 		func() -> bool: return not _busy and _in_reach("Balance"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
+	RedTag.hang(self, GameState.INERTIAL_BALANCE_ID, at + Vector3(0.3, 1.25, 0.26), 1.2)
+	RedTag.hang(self, GameState.HANGING_SCALE_ID, at + Vector3(-0.5, 1.35, 0.12), 1.2)
 
 
 func _on_balance(instrument_id: String) -> void:

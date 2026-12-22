@@ -234,6 +234,18 @@
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_core_done" }
     },
     {
+      "_note": "[PLACEHOLDER] The Lava Tubes' daily ask (zones.md 10.3). vent_samples_left (an offer check): how many of today's vent samples nobody has taken; each vent on depths 1 to 3 gives one a day (ZoneHazards.samples_for), taken with GameState.take_find and paid as REWARDS vent_sample says. whose farm: the samples are shared, so a friend's count too. Asked once Beacon Run is done. Its 50 CR, 25 XP certificate, the three samples and Orin's lines are [PLACEHOLDER].",
+      "id": "daily_orin_vents", "kind": "daily", "giver": "orin", "title": "Vent Samples", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "beacon_run" },
+      "offer": { "when": "vent_samples_left", "at_least": 3 },
+      "offer_line": "npcs/orin/quests/daily_vents_offer",
+      "steps": [
+        { "id": "samples", "text": "Take gas samples at three different vents in the Lava Tubes, depths 1 to 3.",
+          "check": "counter", "counter": "find:lava_tubes:vent_sample", "whose": "farm", "at_least": 3 }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/orin/quests/daily_vents_done" }
+    },
+    {
       "id": "missing_blocks", "kind": "personal", "giver": "orin", "title": "The Missing Blocks", "scope": "player",
       "any_gate": [ { "skill": { "id": "earthworks", "level": 5 } }, { "found_blocks": 2 } ],
       "offer_line": "npcs/orin/quests/missing_blocks_offer",
@@ -378,6 +390,23 @@
       "rewards": { "quest_points": 1, "xp_certificate": 50, "phone": "npcs/orin/quests/beacon_run_done" }
     },
     {
+      "id": "everybodys_map_is_wrong", "kind": "story", "giver": "orin", "title": "Everybody's Map Is Wrong", "scope": "farm",
+      "gates": { "quest_done": "beacon_run" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/everybodys_map_is_wrong_offer",
+      "steps": [
+        { "id": "sight", "text": "Sight the flagged pin from each cross. From the farm: 1 is 135 m NW, 2 is 112 m NE, 3 is 129 m SW, 4 is 100 m S.",
+          "check": "state_is", "state": "survey_stage", "is": ["sighted", "marked", "found", "told"] },
+        { "id": "mark", "text": "On the survey board, name the kind of error. The board marks where that puts pin 5.",
+          "check": "state_is", "state": "survey_stage", "is": ["marked", "found", "told"] },
+        { "id": "dig", "text": "Dig at the mark. The survey board shows where it is. If the hole is empty, ask the board again.",
+          "check": "state_is", "state": "survey_stage", "is": ["found", "told"] },
+        { "id": "tell", "text": "Take the log page into the Lava Tubes, where Orin's beacons carry a call.",
+          "check": "state_is", "state": "survey_stage", "is": ["told"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/everybodys_map_is_wrong_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },
@@ -387,6 +416,18 @@
           "check": "counter", "counter": "camp_night" }
       ],
       "rewards": { "xp_certificate": 30, "phone": "npcs/orin/quests/two_sunsets_done" }
+    },
+    {
+      "_note": "[PLACEHOLDER] Cool Hand (zones.md 10.3). The counter cool_vent_pass is the vents a player has driven through on their cool half (GameState.watch_vents, ZoneHazards.passed_cool; no XP): in by one side and out by another, never hot on the way, and no blast on that trip. Offered once Beacon Run is done. Its gate, the two passes, the 100 Field Ops XP (Bram's Ore Run pays the same) and Orin's lines are [PLACEHOLDER].",
+      "id": "cool_hand", "kind": "personal", "giver": "orin", "title": "Cool Hand", "scope": "player", "zone": "lava_tubes",
+      "gates": { "lab_level": 5, "quest_done": "beacon_run" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/cool_hand_offer",
+      "steps": [
+        { "id": "pass", "text": "Drive the rover through a cool vent twice in the Lava Tubes, depths 1 to 3. If a hot vent catches the rover, drive it out of the Lava Tubes and send it in again (or wait for tomorrow) before you try again.",
+          "check": "counter", "counter": "cool_vent_pass", "at_least": 2 }
+      ],
+      "rewards": { "xp_field_ops": 100, "phone": "npcs/orin/quests/cool_hand_done" }
     },
     {
       "id": "strays", "kind": "personal", "giver": "odalys", "title": "Strays", "scope": "player",
@@ -952,7 +993,8 @@
     {"id": "bucket_and_stopwatch", "kind": "story", "giver": "rill", "title": "Bucket and Stopwatch", "scope": "farm", "gates": {"quest_done": "two_gauges_one_pipe"}, "offer": {"when": "always"}, "offer_line": "The flow meter's got a number. I'd like to know if it's a true one. [PLACEHOLDER]", "steps": [{"id": "meter", "text": "Prove the flow meter with the test tank and the stopwatch.", "check": "state_is", "state": "downstream_stage", "is": ["meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick how the meter did.", "check": "state_is", "state": "downstream_stage", "is": ["meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 80, "lab_xp": 60, "phone": "I timed the kettle with your stopwatch. It's slower than it says on the box. [PLACEHOLDER]"}},
     {"id": "what_the_panel_heard", "kind": "story", "giver": "rill", "title": "What the Panel Heard", "scope": "farm", "gates": {"quest_done": "bucket_and_stopwatch"}, "offer": {"when": "always"}, "offer_line": "The meter's right. The panel's wrong. They're on the same wire! [PLACEHOLDER]", "steps": [{"id": "range", "text": "At the plant's panel, feed it a known current and set the range so it reads true.", "check": "state_is", "state": "downstream_stage", "is": ["range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "report", "text": "Tell Rick what the panel had wrong.", "check": "state_is", "state": "downstream_stage", "is": ["range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 100, "lab_xp": 70, "phone": "I put a note on the panel. It says CHECK ME. [PLACEHOLDER]"}},
     {"id": "in_equals_out", "kind": "story", "giver": "rill", "title": "In Equals Out", "scope": "farm", "gates": {"quest_done": "what_the_panel_heard"}, "offer": {"when": "always"}, "offer_line": "One last sum: what goes in has to come out somewhere. Then there'll be water to send. [PLACEHOLDER]", "steps": [{"id": "balance", "text": "Get the whole plant right and balance what goes in with what comes out.", "check": "state_is", "state": "downstream_stage", "is": ["balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "choose", "text": "Tell Rick where the first clean water goes: the farm or the colony.", "check": "state_is", "state": "downstream_stage", "is": ["first_water", "delivered", "old_one", "ending"]}, {"id": "deliver", "text": "Send that water from the clean tank.", "check": "state_is", "state": "downstream_stage", "is": ["delivered", "old_one", "ending"]}], "endings": [{"id": "farm", "when": "state_is", "state": "downstream_water_choice", "is": ["farm"], "phone": "The first of it went to your farm. The crops don't know how lucky they are. [PLACEHOLDER]"}, {"id": "colony", "when": "state_is", "state": "downstream_water_choice", "is": ["colony"], "phone": "The colony rang. Nobody said anything for a bit. They were drinking it. [PLACEHOLDER]"}], "rewards": {"credits": 140, "lab_xp": 90, "phone": "In equals out! [PLACEHOLDER]"}},
-    {"id": "the_old_one", "kind": "story", "giver": "rill", "title": "The Old One", "scope": "farm", "gates": {"quest_done": "in_equals_out"}, "offer": {"when": "always"}, "offer_line": "The water's running clean, and something very old has come back to the lake. [PLACEHOLDER]", "steps": [{"id": "land", "text": "Catch the Old One from the shore of the lake.", "check": "state_is", "state": "downstream_stage", "is": ["old_one", "ending"]}, {"id": "decide", "text": "Back at the pump house with Rick, keep the Old One or let it go.", "check": "state_is", "state": "downstream_stage", "is": ["ending"]}], "endings": [{"id": "keep", "when": "state_is", "state": "downstream_fish_choice", "is": ["keep"], "phone": "I wrote him down. One Old One, measured properly. Come and fish any time. [PLACEHOLDER]"}, {"id": "release", "when": "state_is", "state": "downstream_fish_choice", "is": ["release"], "phone": "He went by the pump house this morning. Slowly, like he owns it. The colony paid 2000 CR to have him back. [PLACEHOLDER]"}], "rewards": {"credits": 160, "lab_xp": 100, "phone": "What a fish. [PLACEHOLDER]"}}
+    {"id": "the_old_one", "kind": "story", "giver": "rill", "title": "The Old One", "scope": "farm", "gates": {"quest_done": "in_equals_out"}, "offer": {"when": "always"}, "offer_line": "The water's running clean, and something very old has come back to the lake. [PLACEHOLDER]", "steps": [{"id": "land", "text": "Catch the Old One from the shore of the lake.", "check": "state_is", "state": "downstream_stage", "is": ["old_one", "ending"]}, {"id": "decide", "text": "Back at the pump house with Rick, keep the Old One or let it go.", "check": "state_is", "state": "downstream_stage", "is": ["ending"]}], "endings": [{"id": "keep", "when": "state_is", "state": "downstream_fish_choice", "is": ["keep"], "phone": "I wrote him down. One Old One, measured properly. Come and fish any time. [PLACEHOLDER]"}, {"id": "release", "when": "state_is", "state": "downstream_fish_choice", "is": ["release"], "phone": "He went by the pump house this morning. Slowly, like he owns it. The colony paid 2000 CR to have him back. [PLACEHOLDER]"}], "rewards": {"credits": 160, "lab_xp": 100, "phone": "What a fish. [PLACEHOLDER]"}},
+    {"id": "short_measure", "kind": "story", "giver": "bram", "title": "Short Measure", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "short_stage", "is": ["ready", "heard", "scale", "weighed", "named", "quiet", "vance"]}, "offer_line": "BNH left a buying meter in the yard, by the notice board. It has a very big sticker. I'd rather not talk about it. [PLACEHOLDER]", "steps": [{"id": "ask", "text": "Walk up to BNH's meter in the yard by the Farm Notice Board and ask Bram about it.", "check": "state_is", "state": "short_stage", "is": ["heard", "scale", "weighed", "named", "quiet", "vance"]}, {"id": "check", "text": "Check Bram's own scale with the stamped 50 kg weight.", "check": "state_is", "state": "short_stage", "is": ["scale", "weighed", "named", "quiet", "vance"]}, {"id": "weigh", "text": "Weigh a half drum and a full drum on both scales.", "check": "state_is", "state": "short_stage", "is": ["weighed", "named", "quiet", "vance"]}, {"id": "name", "text": "Read the sticker's small print and name what is wrong with the meter.", "check": "state_is", "state": "short_stage", "is": ["named", "quiet", "vance"]}, {"id": "settle", "text": "Get Bram his money: settle it quietly or send it to Vance.", "check": "state_is", "state": "short_stage", "is": ["quiet", "vance"]}], "endings": [{"id": "quiet", "when": "state_is", "state": "short_stage", "is": ["quiet"], "phone": "BNH found my missing kilograms down the back of something. I'm buying a bench. There'll be a plaque. [PLACEHOLDER]"}, {"id": "vance", "when": "state_is", "state": "short_stage", "is": ["vance"], "phone": "Dispatch wrote to me: \"The meter was accurate at the weight at which it was accurate. Warmly, Dispatch.\" I'm framing it over the new bench. [PLACEHOLDER]"}], "rewards": {"lab_xp": 80, "phone": "Scales disagree. Not mine, though. [PLACEHOLDER]"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",

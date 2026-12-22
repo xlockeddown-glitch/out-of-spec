@@ -98,6 +98,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 		var r: Dictionary = report as Dictionary
 		var passed: Variant = r.get("passed")
 		var warning: Variant = r.get("warning")
+		var tagged: Variant = r.get("tagged")
+		if tagged is Array and not (tagged as Array).is_empty():
+			continue  # a pass with an instrument tagged out is not a clean audit
 		if passed is bool and passed and not (warning is bool and warning):
 			var day: int = int(r.get("day", 0))
 			entries.append({
