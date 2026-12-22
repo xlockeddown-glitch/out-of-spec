@@ -680,7 +680,7 @@ func _on_calibration_recorded(record: Dictionary) -> void:
 		var what: String = "Hygrometer" if id == GameState.HYGROMETER_ID else "Thermometer"
 		_toast("%s back in tolerance. %s" % [what,
 			"Molt resumes." if not GameState.is_molt_paused()
-			else "Molt still paused: " + GameState.molt_pause_reason() + "."])
+			else "Molt still paused: " + GameState.shown_pause_reason() + "."])
 
 
 ## Dictionary.get() only falls back when the key is missing; alien morphs carry
