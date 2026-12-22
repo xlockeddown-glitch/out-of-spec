@@ -12,6 +12,7 @@ const WALK_IN: String = "Dr. Overton's test shed is in the Lab Quarter. Walk in 
 const NO_CASE: String = "Open a case with Dr. Overton first."  # [PLACEHOLDER]
 ## What a test's own "kinds" may change (slice 378).
 const KIND_KEYS: Array[String] = ["unit", "decimals", "resolution", "machine_label", "bench_label"]
+const MAX_DECIMALS: int = 6  # [PLACEHOLDER]
 
 
 static func clean() -> Dictionary:
@@ -35,11 +36,30 @@ static func line(key: String) -> String:
 	return DataManager.get_value(TABLE, key, "")
 
 
+## Ring once for the next case. maybe_invited says that call was made; it is cleared while every case
+## is solved, so a case that ships later still gets its own (slice 402).
 static func invite(farm: Node) -> void:
-	if FarmCommands.guest or farm.maybe_invited or farm.maybe_state.open != "" or not farm.maybe_state.solved.is_empty():
+	var state: Dictionary = farm.maybe_state
+	if FarmCommands.guest or state.open != "":
+		return
+	var next: String = unlocked(state)
+	if next == "":
+		farm.maybe_invited = false
+		return
+	if farm.maybe_invited and not _call_missed(farm, next):
 		return
 	farm.maybe_invited = true
-	farm.post_phone(episode(unlocked(farm.maybe_state)).phone)
+	var ring: String = episode(next).phone
+	if ring not in farm.phone_log:
+		farm.post_phone(ring)
+
+
+## Farms saved before slice 402 count as invited even when their next case shipped after they had solved
+## the rest. A solved case's own call is always older than the next one's, and the log drops its oldest
+## lines first, so the older call without the newer one proves the newer never came.
+static func _call_missed(farm: Node, next: String) -> bool:
+	var solved: Array = farm.maybe_state.solved
+	return not solved.is_empty() and episode(solved.back()).phone in farm.phone_log and episode(next).phone not in farm.phone_log
 
 
 static func is_invitation(text: String) -> bool:
@@ -161,9 +181,26 @@ static func kinds_problem(story: Dictionary) -> String:
 		for key: Variant in extra:
 			if key not in KIND_KEYS:
 				return "test '%s' has an unknown kind '%s'" % [test.get("id", ""), key]
-		var step: Variant = kinds.merged(extra, true).get("resolution")
-		if not (step is float or step is int) or step <= 0:
-			return "test '%s' needs a positive resolution" % test.get("id", "")
+		var merged: Dictionary = kinds.merged(extra, true)
+		for key: String in KIND_KEYS:
+			var why: String = _kind_problem(key, merged.get(key))
+			if why != "":
+				return "test '%s' needs %s" % [test.get("id", ""), why]
+	return ""
+
+
+static func _kind_problem(key: String, value: Variant) -> String:
+	var is_number: bool = value is float or value is int
+	match key:
+		"resolution":
+			if not is_number or not value > 0 or not is_finite(value):
+				return "a positive resolution, not %s" % var_to_str(value)
+		"decimals":
+			if not is_number or value != floorf(value) or value < 0 or value > MAX_DECIMALS:
+				return "'decimals' as a whole number from 0 to %d, not %s" % [MAX_DECIMALS, var_to_str(value)]
+		_:
+			if not _filled(value):
+				return "some text for '%s', not %s" % [key, var_to_str(value)]
 	return ""
 
 
@@ -298,8 +335,11 @@ static func read(farm: Node, id: String, who: String) -> String:
 	var samples := values(story, test, part, hash([farm.world_seed, id, day, part, rows.size()]))
 	var fixed: bool = state.case.stage == "retest"
 	var done: bool = fixed and id == story.retest.test
-	if fixed:
-		samples.fill(float(story.retest.value if done else test.reference))
+	if done:
+		samples.fill(float(story.retest.value))
+	elif fixed and test.get("fix_changes", true):
+		# The noon door's fix can't cool the shed, so its thermometer still follows the day (slice 402).
+		samples.fill(float(test.reference))
 	var row := { "test": id, "day": day, "part": part, "values": samples, "reference": float(test.reference),
 		"by": who, "with": partner, "compared": partner == "" }
 	rows.append(row)
@@ -310,6 +350,7 @@ static func read(farm: Node, id: String, who: String) -> String:
 		state.case = {}
 		state.sign = "yes"
 		var next := unlocked(state)
+		farm.maybe_invited = next != ""  # The next call goes out below, or is owed (slice 402).
 		if next != "":
 			farm.post_phone(episode(next).phone)
 		elif ending().get("phone", "") != "":
